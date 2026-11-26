@@ -295,21 +295,40 @@ fn ifd_display_strip<'a>(
         })
 }
 
-/// Resize `img` so the long edge is at most `max_px`, preserving aspect
-/// ratio, never upscaling. Triangle filter: cheap and visually fine at
-/// thumbnail/preview resolutions; Lanczos would be sharper but ~3× slower
-/// with no perceptible win at these sizes.
-pub fn resize_long_edge(img: image::DynamicImage, max_px: u32) -> image::DynamicImage {
+/// 8-bit RGB input, which is what cameras embed and the develop path
+/// produces, runs the triangle filter through `fast_image_resize`: within one
+/// code value of `image`'s `FilterType::Triangle`. Every other layout keeps
+/// `image`'s resize in its own format, because narrowing to 8 bits first
+/// would clamp and round before the filter instead of after it.
+pub fn resize_long_edge(img: image::DynamicImage, max_px: u32) -> image::RgbImage {
     use image::GenericImageView;
     let (w, h) = img.dimensions();
     let long_edge = w.max(h);
     if long_edge <= max_px {
-        return img;
+        return img.into_rgb8();
     }
     let scale = max_px as f32 / long_edge as f32;
     let new_w = ((w as f32) * scale).round().max(1.0) as u32;
     let new_h = ((h as f32) * scale).round().max(1.0) as u32;
-    img.resize_exact(new_w, new_h, image::imageops::FilterType::Triangle)
+    match img {
+        image::DynamicImage::ImageRgb8(rgb) => triangle_rgb8(&rgb, new_w, new_h),
+        other => other
+            .resize_exact(new_w, new_h, image::imageops::FilterType::Triangle)
+            .into_rgb8(),
+    }
+}
+
+fn triangle_rgb8(rgb: &image::RgbImage, width: u32, height: u32) -> image::RgbImage {
+    let options = fast_image_resize::ResizeOptions::new().resize_alg(
+        fast_image_resize::ResizeAlg::Convolution(fast_image_resize::FilterType::Bilinear),
+    );
+    let mut resized = image::RgbImage::new(width, height);
+    match fast_image_resize::Resizer::new().resize(rgb, &mut resized, &options) {
+        Ok(()) => resized,
+        Err(_) => {
+            image::imageops::resize(rgb, width, height, image::imageops::FilterType::Triangle)
+        }
+    }
 }
 
 #[cfg(test)]
@@ -323,6 +342,10 @@ mod dng_layout_tests;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "preview_paged_tests.rs"]
 mod paged_tests;
+
+#[cfg(test)]
+#[path = "preview_resize_tests.rs"]
+mod resize_tests;
 
 #[cfg(test)]
 mod tests {
@@ -343,6 +366,19 @@ mod tests {
             ),
             other => panic!("expected Error::Preview, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn dng_jpeg_preview_decodes_to_the_jpeg_pixels() {
+        let (w, h) = (96, 64);
+        let rgb = image::RgbImage::from_fn(w, h, |x, y| image::Rgb([x as u8 * 2, y as u8 * 3, 90]));
+        let jpeg = crate::jpeg::encode(w, h, rgb.as_raw(), 90).unwrap();
+        let dng = crate::test_support::synth_dng_preview::dng_with_jpeg_preview(&jpeg, w, h);
+        let (img, _) = extract_embedded_preview(&dng, "dng").unwrap();
+        let expected = image::load_from_memory_with_format(&jpeg, image::ImageFormat::Jpeg)
+            .unwrap()
+            .into_rgb8();
+        assert_eq!(img.into_rgb8(), expected);
     }
 
     #[test]
@@ -391,24 +427,6 @@ mod tests {
         let bytes = b"not a real raw file, just some bytes";
         let err = extract_embedded_preview(bytes, "dng").unwrap_err();
         assert!(matches!(err, Error::Preview(_)));
-    }
-
-    #[test]
-    fn resize_long_edge_never_upscales() {
-        let img = image::DynamicImage::new_rgb8(10, 20);
-        let resized = resize_long_edge(img, 1000);
-        use image::GenericImageView;
-        assert_eq!(resized.dimensions(), (10, 20));
-    }
-
-    #[test]
-    fn resize_long_edge_caps_and_preserves_aspect() {
-        let img = image::DynamicImage::new_rgb8(2000, 1000);
-        let resized = resize_long_edge(img, 500);
-        use image::GenericImageView;
-        let (w, h) = resized.dimensions();
-        assert_eq!(w, 500);
-        assert_eq!(h, 250);
     }
 
     /// Fixture-gated happy path: a real DNG's embedded preview extracts

@@ -122,8 +122,9 @@ fn python_diff_available(script: &Path) -> bool {
         .unwrap_or(false)
 }
 
-/// Replicate `raw-ffi`'s `resize_long_edge` exactly (triangle filter, no
-/// upscale) so the reference and the extern downscale identically.
+/// The previous `resize_long_edge` (`image`'s triangle filter, no upscale).
+/// The extern now resizes 8-bit RGB with `fast_image_resize`, within one code
+/// value of this; the ΔE budgets below absorb that (#6224).
 fn resize_long_edge(img: DynamicImage, max_px: u32) -> DynamicImage {
     let (w, h) = img.dimensions();
     let long_edge = w.max(h);

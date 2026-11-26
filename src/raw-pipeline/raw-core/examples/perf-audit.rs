@@ -78,10 +78,7 @@ fn codecs(bytes: &[u8], ext: &str, runs: usize) {
         raw_core::preview::extract_embedded_preview(bytes, ext).expect("embedded preview")
     });
     println!("PREVIEW {}x{}", preview.width(), preview.height());
-    let resized = |edge| {
-        image::DynamicImage::from(raw_core::preview::resize_long_edge(preview.clone(), edge))
-            .into_rgb8()
-    };
+    let resized = |edge| raw_core::preview::resize_long_edge(preview.clone(), edge);
     let jpeg_source = resized(1280);
     let (w, h) = jpeg_source.dimensions();
     timed("jpeg_encode_1280_q85", runs, || {
