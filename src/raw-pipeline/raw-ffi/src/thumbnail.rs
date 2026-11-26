@@ -165,7 +165,7 @@ fn oriented_pixels(
                 8
             }
         })?;
-    let rgb_img = raw_core::preview::resize_long_edge(dyn_img, max_px).to_rgb8();
+    let rgb_img = raw_core::preview::resize_long_edge(dyn_img, max_px);
     let (rw, rh) = rgb_img.dimensions();
     // The re-encode carries no EXIF, so rotating here is the only chance
     // to land an upright thumbnail.
