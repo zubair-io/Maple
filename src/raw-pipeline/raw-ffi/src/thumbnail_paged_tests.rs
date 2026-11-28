@@ -106,8 +106,13 @@ fn assert_matches_whole_file_read(raw: &Path, max_px: u32) -> Pixels {
             .clone()
             .map(|(width, height, rgb)| encode(width, height, &rgb, quality).unwrap())
     };
+    let avif = if max_px <= raw_core::avif::THUMBNAIL_LONG_EDGE_PX {
+        encoded(raw_core::avif::encode_thumbnail, 55)
+    } else {
+        encoded(raw_core::avif::encode, 55)
+    };
     assert!(
-        avif_extern(raw, out_dir.path(), max_px, 55) == encoded(raw_core::avif::encode, 55),
+        avif_extern(raw, out_dir.path(), max_px, 55) == avif,
         "{name}: AVIF differs"
     );
     let jpeg = encoded(raw_core::jpeg::encode, 85);
@@ -146,6 +151,21 @@ fn staged(dir: &Path, name: &str, bytes: &[u8]) -> std::path::PathBuf {
     let path = dir.join(name);
     std::fs::write(&path, bytes).unwrap();
     path
+}
+
+#[test]
+fn thumbnails_take_the_thumbnail_speed_and_previews_keep_the_shared_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let raw = staged(dir.path(), "preview.dng", &raw_with_preview());
+    let avif_at = |max_px: u32, encode: raw_core::avif::Encoder| {
+        let (width, height, rgb) = pixels(&raw, max_px, true).unwrap();
+        encode(width, height, &rgb, 55).unwrap()
+    };
+    let thumbnail = avif_extern(&raw, dir.path(), 512, 55).unwrap();
+    assert_eq!(thumbnail, avif_at(512, raw_core::avif::encode_thumbnail));
+    assert_ne!(thumbnail, avif_at(512, raw_core::avif::encode));
+    let preview = avif_extern(&raw, dir.path(), 1280, 55).unwrap();
+    assert_eq!(preview, avif_at(1280, raw_core::avif::encode));
 }
 
 #[test]

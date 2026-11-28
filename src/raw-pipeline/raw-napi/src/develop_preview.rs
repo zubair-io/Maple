@@ -113,7 +113,7 @@ impl Task for RenderThumbnailAvifToFileTask {
                     self.max_px,
                     self.quality,
                     55,
-                    raw_core::avif::encode,
+                    raw_core::avif::encoder_for_long_edge(self.max_px),
                     "avif",
                 ) {
                     Ok(()) => RasterFileResult {

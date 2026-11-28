@@ -73,7 +73,7 @@ pub(super) fn read_fresh(original: &Path, inputs: Inputs) -> Option<RgbImage> {
 pub(super) type Encode<'a> = &'a dyn Fn(&RgbImage) -> io::Result<Vec<u8>>;
 
 pub(super) fn encode(image: &RgbImage) -> io::Result<Vec<u8>> {
-    raw_core::avif::encode(image.width(), image.height(), image.as_raw(), AVIF_QUALITY)
+    raw_core::avif::encode_thumbnail(image.width(), image.height(), image.as_raw(), AVIF_QUALITY)
         .map_err(io::Error::other)
 }
 

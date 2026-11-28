@@ -1,7 +1,7 @@
 //! Embedded-preview thumbnail extractor — two sibling externs sharing one
 //! extraction/resize/orientation core, differing only in output format:
-//!   - `maple_render_thumbnail_avif_to_file` — the 256px grid-thumbnail tier
-//!     (`.maple/thumbs/`). AVIF, default quality 55.
+//!   - `maple_render_thumbnail_avif_to_file` — the 512 px grid-thumbnail tier
+//!     (`.maple/thumbs/`) and the server's 1280 px previews. AVIF, default quality 55.
 //!   - `maple_render_thumbnail_preview_jpeg_to_file` — the 1280px VLM
 //!     describe/OCR preview tier (`src/api/src/indexer/previewer.ts`).
 //!     JPEG, default quality 85 — every describe provider (Anthropic,
@@ -53,7 +53,7 @@ mod raster;
 
 /// Shared core for every extern below: extract the embedded preview,
 /// downsample to `max_px` on the long edge, bake in EXIF orientation and
-/// encode via `encode` (`raw_core::avif::encode` or `raw_core::jpeg::encode`).
+/// encode via `encode` (`raw_core::avif::encoder_for_long_edge` or `raw_core::jpeg::encode`).
 ///
 /// `quality` is on the target codec's own scale, [1, 100]; pass 0 to use
 /// `default_quality`. Values > 100 are rejected (rc 14).
@@ -248,7 +248,9 @@ unsafe fn render_thumbnail_to_file(
 
 /// Extract an embedded JPEG preview / thumbnail from `raw_path`, downsample
 /// to `max_px` on the long edge if necessary, then AVIF-encode the result to
-/// `out_path` (atomic via exclusive staging + rename). The 256px grid-thumbnail tier.
+/// `out_path` (atomic via exclusive staging + rename). The 512 px grid-thumbnail tier,
+/// and the server's 1280 px unedited-RAW previews; `raw_core::avif::encoder_for_long_edge`
+/// picks the thumbnail speed only up to the thumbnail tier.
 ///
 /// `quality` is AVIF quality in [1, 100] (AVIF's own scale, not JPEG's —
 /// see `raw_core::avif::encode`'s doc comment); pass 0 to use the default
@@ -269,7 +271,7 @@ pub unsafe extern "C" fn maple_render_thumbnail_avif_to_file(
             max_px,
             quality,
             55,
-            raw_core::avif::encode,
+            raw_core::avif::encoder_for_long_edge(max_px),
             "avif",
         )
     })
