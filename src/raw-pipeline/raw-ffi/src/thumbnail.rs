@@ -81,7 +81,7 @@ fn render_thumbnail_bytes(
 
 /// A JPEG or TIFF is decoded from every byte and an X3F preview is found by
 /// scanning the container, so paging those would only add a read.
-fn reads_whole_file(ext: &str) -> bool {
+pub(crate) fn reads_whole_file(ext: &str) -> bool {
     matches!(ext, "jpg" | "jpeg" | "tif" | "tiff" | "x3f")
 }
 

@@ -184,6 +184,7 @@ pub use scene_linear_chain_haze::MapleHazeMap;
 // raw_core::export (JPEG / 16-bit TIFF / PNG, ICC-tagged, long-edge cap).
 mod export_file;
 mod export_recipe;
+mod preview_probe;
 mod raster_develop;
 mod scene_linear_f32;
 mod scene_linear_f32_buffer;

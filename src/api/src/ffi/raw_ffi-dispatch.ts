@@ -68,6 +68,12 @@ export async function handleFfiRequest(
       ? { type: req.type, id: req.id, ok: false, error: verdict.error }
       : { type: req.type, id: req.id, ok: true, authored: verdict.authored };
   }
+  if (req.type === 'previewProbe') {
+    const probe = ffi.embeddedPreviewProbe?.(req.rawPath);
+    return probe
+      ? { type: req.type, id: req.id, ok: true, probe }
+      : { type: req.type, id: req.id, ok: true };
+  }
   if (req.type === 'asShot') {
     const baseline = ffi.asShotWhiteBalance(req.rawPath);
     return baseline

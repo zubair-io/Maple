@@ -74,6 +74,37 @@ describe('handleFfiRequest', () => {
     });
   });
 
+  it('answers the preview probe with the headers, or without a probe when they cannot say or the dylib predates it', async () => {
+    const req: FfiRequest = { type: 'previewProbe', id: 12, rawPath: '/a.dng' };
+    const probe = { pixels: 614_400, path: 'int8' as const };
+    const asked: string[] = [];
+    const current = {
+      ...fakeFfi([]),
+      embeddedPreviewProbe: (rawPath: string) => {
+        asked.push(rawPath);
+        return probe;
+      },
+    } as RawFfi;
+    expect(await handleFfiRequest(current, req)).toEqual({
+      type: 'previewProbe',
+      id: 12,
+      ok: true,
+      probe,
+    });
+    expect(asked).toEqual(['/a.dng']);
+    const cannotTell = { ...fakeFfi([]), embeddedPreviewProbe: () => null } as RawFfi;
+    expect(await handleFfiRequest(cannotTell, req)).toEqual({
+      type: 'previewProbe',
+      id: 12,
+      ok: true,
+    });
+    expect(await handleFfiRequest(fakeFfi([]), req)).toEqual({
+      type: 'previewProbe',
+      id: 12,
+      ok: true,
+    });
+  });
+
   it('reports a missing dylib without touching the binding', async () => {
     const req: FfiRequest = { type: 'histogram', id: 5, rawPath: '/a.dng', xmpPath: null };
     const res = await handleFfiRequest(null, req);

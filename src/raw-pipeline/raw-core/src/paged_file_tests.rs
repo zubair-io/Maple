@@ -282,3 +282,33 @@ fn lazy_views_match_a_borrowed_source() {
     assert_eq!(lazy.buf(), whole.buf());
     assert_eq!(lazy.as_vec().unwrap(), s.bytes);
 }
+
+fn header_only_over(bytes: &[u8]) -> (PagedFile<File>, tempfile::TempDir) {
+    let dir = tempfile::tempdir().unwrap();
+    let path = dir.path().join("source.bin");
+    std::fs::write(&path, bytes).unwrap();
+    let file = PagedFile::header_only(
+        File::open(&path).unwrap(),
+        NonZeroUsize::new(bytes.len()).unwrap(),
+    );
+    (file, dir)
+}
+
+#[test]
+fn a_header_only_source_refuses_to_load_a_large_file_whole() {
+    let bytes = pattern(40 * MIB);
+    let (file, _dir) = header_only_over(&bytes);
+    assert_eq!(file.range(10, 100).unwrap(), &bytes[10..110]);
+    assert!(file.range(0, 30 * MIB).is_err());
+    assert!(file.failure().is_some());
+    assert!(file.all().is_empty());
+    assert!(file.bytes_read() <= (2 * MIB) as u64);
+}
+
+#[test]
+fn a_header_only_source_still_holds_a_small_file_whole() {
+    let bytes = pattern(6 * MIB);
+    let (file, _dir) = header_only_over(&bytes);
+    assert_eq!(file.range(0, 5 * MIB).unwrap(), &bytes[..5 * MIB]);
+    assert_eq!(file.all(), &bytes[..]);
+}

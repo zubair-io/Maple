@@ -123,7 +123,31 @@ export interface AsShotResponse {
   error?: string;
 }
 
+/** How an extraction decodes the image it picked, which sets its memory per pixel. */
+export type PreviewDecodePath = 'cameraJpeg' | 'int8' | 'jpeg' | 'int16' | 'float';
+
+/** The one image an extraction will decode, in RGB-equivalent pixels, and how it is decoded. */
+export interface PreviewProbe {
+  pixels: number;
+  path: PreviewDecodePath;
+}
+
+export interface PreviewProbeRequest {
+  type: 'previewProbe';
+  id: number;
+  rawPath: string;
+}
+export interface PreviewProbeResponse {
+  type: 'previewProbe';
+  id: number;
+  ok: boolean;
+  /** Absent when the headers cannot say. */
+  probe?: PreviewProbe;
+  error?: string;
+}
+
 export type FfiRequest =
+  | PreviewProbeRequest
   | AsShotRequest
   | SidecarAdjustmentsRequest
   | ExportRecipeRequest
@@ -137,6 +161,7 @@ export type FfiRequest =
 /** Every `type` the child dispatches. `Record` rejects both missing and
  * unknown variants; the value below drives the runtime wire guard. */
 const requestTypes = {
+  previewProbe: true,
   asShot: true,
   sidecarAdjustments: true,
   exportRecipe: true,
@@ -207,6 +232,7 @@ export interface ValidateAvifResponse {
 
 export type FfiResponse =
   | { type: 'exportRecipe'; id: number; ok: boolean; error?: string }
+  | PreviewProbeResponse
   | AsShotResponse
   | SidecarAdjustmentsResponse
   | RegisterLensProfileResponse

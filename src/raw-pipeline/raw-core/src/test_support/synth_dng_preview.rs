@@ -6,15 +6,21 @@ use super::synth_dng::*;
 
 const TAG_SUB_IFDS: u16 = 330;
 const TAG_SAMPLE_FORMAT: u16 = 339;
+const TAG_JPEG_INTERCHANGE_FORMAT: u16 = 513;
+const TAG_JPEG_INTERCHANGE_FORMAT_LENGTH: u16 = 514;
+const TAG_ROW_INTERLEAVE_FACTOR: u16 = 50975;
+const TAG_COLUMN_INTERLEAVE_FACTOR: u16 = 52547;
 const SAMPLE_FORMAT_INT: u16 = 2;
 const PHOTOMETRIC_RGB: u16 = 2;
 const PHOTOMETRIC_YCBCR: u16 = 6;
+const PHOTOMETRIC_CFA: u16 = 32803;
 const COMPRESSION_NONE: u16 = 1;
 const COMPRESSION_JPEG: u16 = 7;
 const TAG_TILE_WIDTH: u16 = 322;
 const TAG_TILE_LENGTH: u16 = 323;
 const TAG_TILE_OFFSETS: u16 = 324;
 const TAG_TILE_BYTE_COUNTS: u16 = 325;
+const SAMPLE_FORMAT_FLOAT: u16 = 3;
 const IFD0_AT: u32 = 8;
 const JPEG_SIDE: (u32, u32) = (8, 4);
 
@@ -42,32 +48,96 @@ pub enum StripLayout {
     ZeroRowsPerStrip,
 }
 
+#[derive(Clone)]
+pub struct SubIfd {
+    pub new_subfile_type: u32,
+    pub width: u32,
+    pub height: u32,
+    pub bits: u16,
+    pub samples: u16,
+    pub float: bool,
+    pub signed: bool,
+    pub compression: u16,
+    pub photometric: u16,
+    pub jpeg_interchange: Option<(u32, u32)>,
+    pub row_interleave: Option<u32>,
+    pub column_interleave: Option<u32>,
+    pub layout: StripLayout,
+    pub data: Vec<u8>,
+}
+
+impl SubIfd {
+    pub fn rgb(width: u32, height: u32, bits: u16) -> Self {
+        let bytes = (width as usize) * (height as usize) * 3 * usize::from(bits / 8);
+        Self {
+            data: vec![0x80; bytes],
+            ..Self::declared(width, height, bits)
+        }
+    }
+
+    /// The headers of an uncompressed RGB image, with no sample data behind them.
+    pub fn declared(width: u32, height: u32, bits: u16) -> Self {
+        Self {
+            new_subfile_type: 1,
+            width,
+            height,
+            bits,
+            samples: 3,
+            float: false,
+            signed: false,
+            compression: COMPRESSION_NONE,
+            photometric: PHOTOMETRIC_RGB,
+            jpeg_interchange: None,
+            row_interleave: None,
+            column_interleave: None,
+            layout: StripLayout::Long,
+            data: Vec::new(),
+        }
+    }
+
+    pub fn float_rgb(width: u32, height: u32) -> Self {
+        Self {
+            float: true,
+            bits: 32,
+            ..Self::rgb(width, height, 32)
+        }
+    }
+
+    pub fn jpeg_compressed(jpeg: &[u8], width: u32, height: u32) -> Self {
+        Self {
+            compression: COMPRESSION_JPEG,
+            photometric: PHOTOMETRIC_YCBCR,
+            data: jpeg.to_vec(),
+            ..Self::declared(width, height, 8)
+        }
+    }
+
+    pub fn cfa(width: u32, height: u32) -> Self {
+        Self {
+            samples: 1,
+            photometric: PHOTOMETRIC_CFA,
+            data: vec![0x80; (width as usize) * (height as usize) * 2],
+            ..Self::rgb(width, height, 16)
+        }
+    }
+}
+
 pub fn dng_with_preview_sub_ifd(
     strip: PreviewStrip,
     declared_width: u32,
     declared_height: u32,
 ) -> Vec<u8> {
-    let preview_data = match strip {
-        PreviewStrip::Uncompressed | PreviewStrip::SignedSamples => {
-            vec![0x80; (declared_width * declared_height * 3) as usize]
+    let spec = match strip {
+        PreviewStrip::Uncompressed => SubIfd::rgb(declared_width, declared_height, 8),
+        PreviewStrip::SignedSamples => SubIfd {
+            signed: true,
+            ..SubIfd::rgb(declared_width, declared_height, 8)
+        },
+        PreviewStrip::Jpeg => {
+            SubIfd::jpeg_compressed(&baseline_jpeg(), declared_width, declared_height)
         }
-        PreviewStrip::Jpeg => baseline_jpeg(),
     };
-    let (compression, photometric) = match strip {
-        PreviewStrip::Uncompressed | PreviewStrip::SignedSamples => {
-            (COMPRESSION_NONE, PHOTOMETRIC_RGB)
-        }
-        PreviewStrip::Jpeg => (COMPRESSION_JPEG, PHOTOMETRIC_YCBCR),
-    };
-    assemble(
-        &preview_data,
-        compression,
-        photometric,
-        matches!(strip, PreviewStrip::SignedSamples),
-        StripLayout::Long,
-        declared_width,
-        declared_height,
-    )
+    dng_with_sub_ifds(&[spec])
 }
 
 /// A DNG whose SubIFD preview is the caller's own baseline JPEG.
@@ -82,69 +152,71 @@ pub fn dng_with_jpeg_preview_layout(
     height: u32,
     layout: StripLayout,
 ) -> Vec<u8> {
-    assemble(
-        jpeg,
-        COMPRESSION_JPEG,
-        PHOTOMETRIC_YCBCR,
-        false,
+    dng_with_sub_ifds(&[SubIfd {
         layout,
-        width,
-        height,
-    )
+        ..SubIfd::jpeg_compressed(jpeg, width, height)
+    }])
 }
 
-fn assemble(
-    preview_data: &[u8],
-    compression: u16,
-    photometric: u16,
-    signed_samples: bool,
-    layout: StripLayout,
-    declared_width: u32,
-    declared_height: u32,
-) -> Vec<u8> {
+pub fn dng_with_sub_ifds(images: &[SubIfd]) -> Vec<u8> {
     let grey = SyntheticGreyDng::default();
     let raw_len = grey.width * grey.height * 2;
 
-    let ifd0 = |raw_at: u32, sub_ifd_at: u32| {
+    let ifd0 = |raw_at: u32, sub_ifds_at: &[u32]| {
         let mut ifd = grey.build_ifd0(raw_at);
-        ifd.add_long(TAG_SUB_IFDS, sub_ifd_at);
+        ifd.add_longs(TAG_SUB_IFDS, sub_ifds_at.to_vec());
         ifd
     };
-    let preview = |strips_at: u32| {
+    let sub_ifd = |image: &SubIfd, data_at: u32| {
         let mut ifd = Ifd::new();
-        ifd.add_long(TAG_NEW_SUBFILE_TYPE, 1);
-        ifd.add_long(TAG_IMAGE_WIDTH, declared_width);
-        ifd.add_long(TAG_IMAGE_LENGTH, declared_height);
-        ifd.add_shorts(TAG_BITS_PER_SAMPLE, vec![8, 8, 8]);
-        ifd.add_short(TAG_COMPRESSION, compression);
-        ifd.add_short(TAG_PHOTOMETRIC, photometric);
-        let byte_count = preview_data.len() as u32;
-        match layout {
+        ifd.add_long(TAG_NEW_SUBFILE_TYPE, image.new_subfile_type);
+        ifd.add_long(TAG_IMAGE_WIDTH, image.width);
+        ifd.add_long(TAG_IMAGE_LENGTH, image.height);
+        ifd.add_shorts(
+            TAG_BITS_PER_SAMPLE,
+            vec![image.bits; usize::from(image.samples)],
+        );
+        ifd.add_short(TAG_COMPRESSION, image.compression);
+        ifd.add_short(TAG_PHOTOMETRIC, image.photometric);
+        if let Some((offset, length)) = image.jpeg_interchange {
+            ifd.add_long(TAG_JPEG_INTERCHANGE_FORMAT, offset);
+            ifd.add_long(TAG_JPEG_INTERCHANGE_FORMAT_LENGTH, length);
+        }
+        if let Some(factor) = image.row_interleave {
+            ifd.add_long(TAG_ROW_INTERLEAVE_FACTOR, factor);
+        }
+        if let Some(factor) = image.column_interleave {
+            ifd.add_long(TAG_COLUMN_INTERLEAVE_FACTOR, factor);
+        }
+        let byte_count = image.data.len() as u32;
+        match image.layout {
             StripLayout::Short => {
-                ifd.add_short(TAG_STRIP_OFFSETS, strips_at as u16);
+                ifd.add_short(TAG_STRIP_OFFSETS, data_at as u16);
                 ifd.add_short(TAG_STRIP_BYTE_COUNTS, byte_count as u16);
             }
             StripLayout::Long
             | StripLayout::TiledWithStrayStrip
             | StripLayout::ZeroRowsPerStrip => {
-                ifd.add_long(TAG_STRIP_OFFSETS, strips_at);
+                ifd.add_long(TAG_STRIP_OFFSETS, data_at);
                 ifd.add_long(TAG_STRIP_BYTE_COUNTS, byte_count);
             }
         }
-        if layout == StripLayout::TiledWithStrayStrip {
-            ifd.add_long(TAG_TILE_WIDTH, declared_width);
-            ifd.add_long(TAG_TILE_LENGTH, declared_height);
-            ifd.add_long(TAG_TILE_OFFSETS, strips_at);
+        if image.layout == StripLayout::TiledWithStrayStrip {
+            ifd.add_long(TAG_TILE_WIDTH, image.width);
+            ifd.add_long(TAG_TILE_LENGTH, image.height);
+            ifd.add_long(TAG_TILE_OFFSETS, data_at);
             ifd.add_long(TAG_TILE_BYTE_COUNTS, byte_count);
         }
-        if signed_samples {
+        if image.signed {
             ifd.add_short(TAG_SAMPLE_FORMAT, SAMPLE_FORMAT_INT);
+        } else if image.float {
+            ifd.add_short(TAG_SAMPLE_FORMAT, SAMPLE_FORMAT_FLOAT);
         }
-        ifd.add_short(TAG_SAMPLES_PER_PIXEL, 3);
-        let rows_per_strip = if layout == StripLayout::ZeroRowsPerStrip {
+        ifd.add_short(TAG_SAMPLES_PER_PIXEL, image.samples);
+        let rows_per_strip = if image.layout == StripLayout::ZeroRowsPerStrip {
             0
         } else {
-            declared_height
+            image.height
         };
         ifd.add_long(TAG_ROWS_PER_STRIP, rows_per_strip);
         ifd
@@ -155,15 +227,26 @@ fn assemble(
         probe.len() as u32
     };
 
-    let raw_at = IFD0_AT + serialised_len(ifd0(0, 0), IFD0_AT);
-    let sub_ifd_at = raw_at + raw_len;
-    let preview_at = sub_ifd_at + serialised_len(preview(0), sub_ifd_at);
+    let raw_at = IFD0_AT + serialised_len(ifd0(0, &vec![0; images.len()]), IFD0_AT);
+    let first_ifd_at = raw_at + raw_len;
+
+    let mut ifd_at = Vec::with_capacity(images.len());
+    let mut data_at = Vec::with_capacity(images.len());
+    let mut cursor = first_ifd_at;
+    for image in images {
+        ifd_at.push(cursor);
+        cursor += serialised_len(sub_ifd(image, 0), cursor);
+        data_at.push(cursor);
+        cursor += image.data.len() as u32;
+    }
 
     let mut bytes = vec![0x49, 0x49, 0x2A, 0x00, 8, 0, 0, 0];
-    ifd0(raw_at, sub_ifd_at).serialise_into(&mut bytes, IFD0_AT);
+    ifd0(raw_at, &ifd_at).serialise_into(&mut bytes, IFD0_AT);
     bytes.extend_from_slice(&grey.build_strip());
-    preview(preview_at).serialise_into(&mut bytes, sub_ifd_at);
-    bytes.extend_from_slice(preview_data);
+    for (index, image) in images.iter().enumerate() {
+        sub_ifd(image, data_at[index]).serialise_into(&mut bytes, ifd_at[index]);
+        bytes.extend_from_slice(&image.data);
+    }
     bytes
 }
 
