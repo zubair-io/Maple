@@ -20,75 +20,93 @@ import XCTest
 
 final class RenderedPreviewCacheUpgradeTests: XCTestCase {
 
-    private var tmpDir: URL!
-    private let screenWidth = 900
+  private var tmpDir: URL!
+  private let screenWidth = 900
 
-    override func setUpWithError() throws {
-        tmpDir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("rendered-preview-upgrade-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
-    }
+  override func setUpWithError() throws {
+    tmpDir = FileManager.default.temporaryDirectory
+      .appendingPathComponent("rendered-preview-upgrade-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+  }
 
-    override func tearDownWithError() throws {
-        try? FileManager.default.removeItem(at: tmpDir)
-    }
+  override func tearDownWithError() throws {
+    try? FileManager.default.removeItem(at: tmpDir)
+  }
 
-    func testEntryWrittenByAPreviousBuildIsStillServed() async throws {
-        let asset = tmpDir.appendingPathComponent("upgrade.dng")
-        try Data("raw".utf8).write(to: asset)
-        let sidecar = SidecarPath.sidecarURL(for: asset)
-        try Data("<xmp/>".utf8).write(to: sidecar)
+  func testSlotLessFileWrittenByAPreviousBuildIsStillServed() async throws {
+    let asset = tmpDir.appendingPathComponent("legacy.dng")
+    try Data("raw".utf8).write(to: asset)
+    let previewDir = tmpDir.appendingPathComponent(".maple/previews")
+    try FileManager.default.createDirectory(at: previewDir, withIntermediateDirectories: true)
+    let ctx = CIContext()
+    let jpeg = try XCTUnwrap(
+      ctx.jpegRepresentation(
+        of: swatch(), colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!, options: [:]))
+    try jpeg.write(to: previewDir.appendingPathComponent(slotLessKeyOnDisk(for: asset)))
 
-        await freshCache().storePreview(swatch(), for: asset, screenWidth: screenWidth)
+    let served = await freshCache().preview(for: asset, screenWidth: screenWidth)
+    XCTAssertNotNil(served, "a persisted preview must survive an app upgrade (#4793)")
+  }
 
-        let previewDir = tmpDir.appendingPathComponent(".maple/previews")
-        let written = try FileManager.default
-            .contentsOfDirectory(atPath: previewDir.path)
-            .filter { $0.hasSuffix(".jpg") }
-        XCTAssertEqual(written, [keyOnDisk(for: asset)],
-                       "the on-disk key must be the version-free derivation")
+  func testEntryWrittenByTheCurrentBuildIsServedByTheNext() async throws {
+    let asset = tmpDir.appendingPathComponent("upgrade.dng")
+    try Data("raw".utf8).write(to: asset)
+    let sidecar = SidecarPath.sidecarURL(for: asset)
+    try Data("<xmp/>".utf8).write(to: sidecar)
 
-        let afterUpgrade = await freshCache().preview(for: asset, screenWidth: screenWidth)
-        XCTAssertNotNil(afterUpgrade, "a persisted preview must survive an app upgrade (#4793)")
+    await freshCache().storePreview(swatch(), for: asset, screenWidth: screenWidth)
 
-        try FileManager.default.setAttributes(
-            [.modificationDate: Date().addingTimeInterval(60)], ofItemAtPath: sidecar.path)
-        let afterEdit = await freshCache().preview(for: asset, screenWidth: screenWidth)
-        XCTAssertNil(afterEdit, "a sidecar change must still re-key the entry")
-    }
+    let previewDir = tmpDir.appendingPathComponent(".maple/previews")
+    let written = try FileManager.default
+      .contentsOfDirectory(atPath: previewDir.path)
+      .filter { $0.hasSuffix(".jpg") }
+    XCTAssertEqual(written.count, 1)
+    XCTAssertTrue(
+      written[0].hasSuffix(slotLessKeyOnDisk(for: asset).split(separator: "_")[1].description),
+      "the on-disk key must end in the version-free variant derivation")
 
-    // MARK: - Helpers
+    let afterUpgrade = await freshCache().preview(for: asset, screenWidth: screenWidth)
+    XCTAssertNotNil(afterUpgrade, "a persisted preview must survive an app upgrade (#4793)")
 
-    private func freshCache() async -> RenderedPreviewCache {
-        let cache = RenderedPreviewCache()
-        await cache.configure(folderURL: tmpDir)
-        return cache
-    }
+    try FileManager.default.setAttributes(
+      [.modificationDate: Date().addingTimeInterval(60)], ofItemAtPath: sidecar.path)
+    let afterEdit = await freshCache().preview(for: asset, screenWidth: screenWidth)
+    XCTAssertNil(afterEdit, "a sidecar change must still re-key the entry")
+  }
 
-    private func swatch() -> CIImage {
-        CIImage(color: CIColor(red: 0.4, green: 0.5, blue: 0.6))
-            .cropped(to: CGRect(x: 0, y: 0, width: 64, height: 48))
-    }
+  // MARK: - Helpers
 
-    private func keyOnDisk(for asset: URL) -> String {
-        let token = RenderedPreviewCache.variantToken(
-            primaryMtime: mtimeString(asset.path),
-            sidecarMtime: mtimeString(SidecarPath.sidecarURL(for: asset).path),
-            screenWidth: screenWidth)
-        let urlHash = String(sha256Prefix(asset.path).prefix(16))
-        return "\(urlHash)_\(sha256Prefix(token)).jpg"
-    }
+  private func freshCache() async -> RenderedPreviewCache {
+    let cache = RenderedPreviewCache()
+    await cache.configure(folderURL: tmpDir)
+    return cache
+  }
 
-    private func mtimeString(_ path: String) -> String {
-        guard let attrs = try? FileManager.default.attributesOfItem(atPath: path),
-              let mtime = attrs[.modificationDate] as? Date else { return "0" }
-        return String(Int64(mtime.timeIntervalSince1970 * 1000))
-    }
+  private func swatch() -> CIImage {
+    CIImage(color: CIColor(red: 0.4, green: 0.5, blue: 0.6))
+      .cropped(to: CGRect(x: 0, y: 0, width: 64, height: 48))
+  }
 
-    private func sha256Prefix(_ string: String) -> String {
-        SHA256.hash(data: Data(string.utf8))
-            .prefix(16)
-            .map { String(format: "%02x", $0) }
-            .joined()
-    }
+  private func slotLessKeyOnDisk(for asset: URL) -> String {
+    let token = RenderedPreviewCache.variantToken(
+      primaryMtime: mtimeString(asset.path),
+      sidecarMtime: mtimeString(SidecarPath.sidecarURL(for: asset).path),
+      screenWidth: screenWidth)
+    let urlHash = String(sha256Prefix(asset.path).prefix(16))
+    return "\(urlHash)_\(sha256Prefix(token)).jpg"
+  }
+
+  private func mtimeString(_ path: String) -> String {
+    guard let attrs = try? FileManager.default.attributesOfItem(atPath: path),
+      let mtime = attrs[.modificationDate] as? Date
+    else { return "0" }
+    return String(Int64(mtime.timeIntervalSince1970 * 1000))
+  }
+
+  private func sha256Prefix(_ string: String) -> String {
+    SHA256.hash(data: Data(string.utf8))
+      .prefix(16)
+      .map { String(format: "%02x", $0) }
+      .joined()
+  }
 }
