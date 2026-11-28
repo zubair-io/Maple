@@ -380,6 +380,8 @@ The Apple `CaptureCreative` box is copied once out of the decode buffer and ever
 
 Shared thumbnails and previews carry no version ([No pipeline version](#no-pipeline-version)), so ones rendered under the earlier develop order refresh only when the original or sidecar changes.
 
+On Apple, one develop of an edited RAW serves both local tiers (#6215). Whichever of the grid thumbnail producer and the display-preview producer develops first encodes both the 512 px and the 1280 px outputs from that render, and stores the other tier too unless it is already fresh. The second producer then finds a fresh file and does not develop again.
+
 ## Dehaze haze maps (#3287)
 
 Dehaze's frame-global half — atmospheric light, guided-filter coefficients and sky mask — is a `FrameHaze` measured on a fixed 2048-texel proxy grid ([pipeline](pipeline.md)). It depends only on the pixels dehaze receives, so every holder below keys it on the chain upstream of the maps (`dehaze::haze_key`): the model with every stage after the last measured map reset to its default — global finishing stages such as contrast, whites, sharpen, NR, vignette, grain and colour grading, layers after the last engaged dehaze layer, and that layer's own sharpness, noise and defringe controls — and each dehaze amount reduced to whether it engages. A dehaze drag, or a drag on any of those downstream controls, reuses the map; an upstream edit (exposure, tone, a mask before the dehaze layer) measures again. The window-chain memo digests the whole base buffer on every request that reaches it, which is only a host-cache miss. All are memory-only and write nothing to disk or to the shared derivatives.

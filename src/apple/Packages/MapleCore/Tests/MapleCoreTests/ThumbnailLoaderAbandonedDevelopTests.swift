@@ -108,8 +108,9 @@ final class ThumbnailLoaderAbandonedDevelopTests: XCTestCase {
     let raw = FileManager.default.temporaryDirectory
       .appendingPathComponent("vanished-sidecar-\(UUID().uuidString).dng")
     let producer = await loader.startLocalProducer(key: "vanished-sidecar") {
-      let data = try? await loader.developRawSidecar(at: raw, targetLongEdge: 64, quality: 0.5)
-      guard data == nil, let id = ThumbnailLoader.producerID else { return nil }
+      let derivative = try? await loader.developRawSidecar(
+        at: raw, targetLongEdge: 64, quality: 0.5)
+      guard derivative == nil, let id = ThumbnailLoader.producerID else { return nil }
       let holdsSlot = await !loader.slotlessProducers.contains(id)
       return holdsSlot ? Data([1]) : nil
     }

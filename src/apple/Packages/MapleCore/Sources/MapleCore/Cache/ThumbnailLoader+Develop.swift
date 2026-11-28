@@ -64,10 +64,11 @@ extension ThumbnailLoader {
   /// A missing sidecar keeps the embedded-preview path available. A present
   /// sidecar must validate and develop; errors never fall through to camera
   /// pixels. Runs inside the caller's detached decode-slot task (#3973).
-  static func renderRawSidecarDerivative(
+  static func renderRawSidecar(
     at rawURL: URL, targetLongEdge: CGFloat, quality: CGFloat,
+    sibling: DerivativeTarget? = nil,
     filmBundle: Bundle = .main
-  ) throws -> Data? {
+  ) throws -> RawSidecarRender? {
     let sidecarURL = SidecarPath.sidecarURL(for: rawURL)
     let xml: Data
     do {
@@ -92,7 +93,46 @@ extension ThumbnailLoader {
         image, ctx: rawSidecarEncodeContext, targetLongEdge: targetLongEdge, quality: quality
       )
     else { throw RawSidecarDerivativeError.encodeFailed }
-    return data
+    return RawSidecarRender(
+      data: data, sibling: sibling.flatMap { downscaledBitmap(of: image, to: $0) })
+  }
+
+  /// The other tier's pixels at their final size, so the full develop buffer can be
+  /// released as soon as the lane is, and only this small bitmap waits for its encode.
+  static func downscaledBitmap(of image: MapleImageData, to target: DerivativeTarget)
+    -> SiblingBitmap?
+  {
+    guard let full = cgImage(from: image) else { return nil }
+    let longEdge = CGFloat(max(image.width, image.height))
+    guard longEdge > target.longEdge else { return SiblingBitmap(image: full, target: target) }
+    let scale = target.longEdge / longEdge
+    let scaled = CIImage(cgImage: full).transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+    guard
+      let small = rawSidecarEncodeContext.createCGImage(
+        scaled, from: scaled.extent, format: .RGBA8,
+        colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!)
+    else { return nil }
+    return SiblingBitmap(image: small, target: target)
+  }
+
+  static func encodeSiblingBitmap(_ bitmap: SiblingBitmap) -> Data? {
+    ThumbnailEncoder.encode(
+      CIImage(cgImage: bitmap.image), ctx: rawSidecarEncodeContext, quality: bitmap.target.quality)
+  }
+
+  private static func cgImage(from image: MapleImageData) -> CGImage? {
+    guard image.pixels.count == image.width * image.height * 3 else { return nil }
+    guard let provider = CGDataProvider(data: image.pixels as CFData) else { return nil }
+    return CGImage(
+      width: image.width, height: image.height,
+      bitsPerComponent: 8, bitsPerPixel: 24,
+      bytesPerRow: image.width * 3,
+      space: CGColorSpace(name: CGColorSpace.sRGB)!,
+      bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.none.rawValue),
+      provider: provider,
+      decode: nil,
+      shouldInterpolate: true,
+      intent: .defaultIntent)
   }
 
   private static let rawSidecarEncodeContext = CIContext()
@@ -141,6 +181,33 @@ extension ThumbnailLoader {
     return ThumbnailEncoder.encode(ci, ctx: ctx, quality: quality)
   }
 
+}
+
+/// One develop's encode of the output the caller asked for, plus the other tier
+/// as a small bitmap when the caller named it, so the second producer need not
+/// develop again. The full develop buffer is not kept.
+struct RawSidecarRender: Sendable {
+  let data: Data
+  let sibling: SiblingBitmap?
+}
+
+struct SiblingBitmap: @unchecked Sendable {
+  let image: CGImage
+  let target: DerivativeTarget
+
+  func encode() -> Data? { ThumbnailLoader.encodeSiblingBitmap(self) }
+}
+
+struct DerivativeTarget: Sendable {
+  let longEdge: CGFloat
+  let quality: CGFloat
+
+  static let gridThumbnail = DerivativeTarget(
+    longEdge: CGFloat(MapleThumbCacheKey.onShareThumbLongEdgePx),
+    quality: MapleThumbCacheKey.onShareThumbAVIFQuality)
+  static let displayPreview = DerivativeTarget(
+    longEdge: ThumbnailLoader.displayPreviewLongEdge,
+    quality: ThumbnailLoader.displayPreviewAvifQuality)
 }
 
 private enum RawSidecarDerivativeError: Error {

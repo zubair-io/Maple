@@ -4,19 +4,41 @@ import Foundation
 extension ThumbnailLoader {
   @TaskLocal static var producerID: UUID?
   @TaskLocal static var producerGate: ProducerGate = .decode
+  static let siblingEncodes = InFlightLimit(limit: 2)
 
   func developRawSidecar(
     at url: URL, targetLongEdge: CGFloat, quality: CGFloat,
+    sibling: DerivativeTarget? = nil,
     priority: BoundedAsyncSemaphore.Priority = .standard
-  ) async throws -> Data? {
-    let data = try await developOffSlot(priority: priority) {
-      try Self.renderRawSidecarDerivative(
-        at: url, targetLongEdge: targetLongEdge, quality: quality)
+  ) async throws -> RawSidecarRender? {
+    let rendered = try await developOffSlot(priority: priority) {
+      try Self.renderRawSidecar(
+        at: url, targetLongEdge: targetLongEdge, quality: quality, sibling: sibling)
     }
-    guard data == nil, let producer = Self.producerID else { return data }
+    guard rendered == nil, let producer = Self.producerID else { return rendered }
     // A sidecar that vanished leads to the embedded-preview read, which needs its decode slot.
     try await retakeSlot(producer, gate: Self.producerGate, priority: priority)
     return nil
+  }
+
+  /// Encode and store the other tier after the producer has answered its caller.
+  /// It owns its security scope and holds no decode slot or develop permit.
+  /// Past the in-flight limit the bitmap is dropped, not queued: a fast scroll
+  /// would otherwise pile up encodes and bitmaps, and the tier is developed on
+  /// demand as before.
+  nonisolated static func storeSiblingLater(
+    _ bitmap: SiblingBitmap, scope: URL,
+    store: @escaping @Sendable (Data) async -> Void
+  ) {
+    guard siblingEncodes.tryEnter() else { return }
+    Task.detached(priority: .utility) {
+      defer { siblingEncodes.leave() }
+      let accessing = scope.startAccessingSecurityScopedResource()
+      defer { if accessing { scope.stopAccessingSecurityScopedResource() } }
+      guard let data = try? await BlockingWork.run(qos: .utility, { bitmap.encode() })
+      else { return }
+      await store(data)
+    }
   }
 
   func developFallbackThumbnail(at url: URL) async throws -> Data? {
@@ -96,4 +118,22 @@ extension ThumbnailLoader {
     slotlessProducers.remove(producer)
     setProducerActive(producer, true)
   }
+}
+
+final class InFlightLimit: @unchecked Sendable {
+  private let lock = NSLock()
+  private let limit: Int
+  private var inFlight = 0
+
+  init(limit: Int) { self.limit = limit }
+
+  func tryEnter() -> Bool {
+    lock.withLock {
+      guard inFlight < limit else { return false }
+      inFlight += 1
+      return true
+    }
+  }
+
+  func leave() { lock.withLock { inFlight -= 1 } }
 }
