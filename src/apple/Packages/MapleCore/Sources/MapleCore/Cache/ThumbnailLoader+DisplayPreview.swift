@@ -143,15 +143,21 @@ extension ThumbnailLoader {
     }
     let sourceSignature = LocalDerivativeSourceStamp.signature(for: url)
     let developed: Data?
+    let gridThumbnail: SiblingBitmap?
     do {
       if isRaw {
-        developed =
+        let rendered =
           try await Self.hasRawSidecar(at: url)
           ? loader.developRawSidecar(
             at: url, targetLongEdge: displayPreviewLongEdge,
-            quality: displayPreviewAvifQuality, priority: .interactive)
+            quality: displayPreviewAvifQuality,
+            sibling: await decodableCachedThumbnail(for: url) == nil ? .gridThumbnail : nil,
+            priority: .interactive)
           : nil
+        developed = rendered?.data
+        gridThumbnail = rendered?.sibling
       } else {
+        gridThumbnail = nil
         developed = try await renderNonRawSidecarDerivative(
           at: url, targetLongEdge: displayPreviewLongEdge,
           quality: displayPreviewAvifQuality)
@@ -169,22 +175,16 @@ extension ThumbnailLoader {
     }
     guard LocalDerivativeSourceStamp.matches(sourceSignature, for: url) else { return nil }
     guard let data = developed ?? displayPreviewAVIF(at: url, isRaw: isRaw) else { return nil }
-    try? FileManager.default.createDirectory(
-      at: previewURL.deletingLastPathComponent(),
-      withIntermediateDirectories: true
-    )
-    LocalDerivativeSourceStamp.remove(previewURL)
-    let persisted =
-      (try? data.write(to: previewURL, options: .atomic)) != nil
-      && LocalDerivativeSourceStamp.matches(sourceSignature, for: url)
-      && (try? LocalDerivativeSourceStamp.record(
-        previewURL, sourceSignature: sourceSignature)) != nil
-    if !persisted {
-      LocalDerivativeSourceStamp.remove(previewURL)
-      try? FileManager.default.removeItem(at: previewURL)
-    }
+    let persisted = DisplayPreviewStore.shared.store(
+      data, assetURL: url, sourceSignature: sourceSignature, keepFresh: false)
     // Only changed-source pixels are rejected; disk-cache writes are best-effort.
     guard LocalDerivativeSourceStamp.matches(sourceSignature, for: url) else { return nil }
+    if persisted, let gridThumbnail {
+      Self.storeSiblingLater(gridThumbnail, scope: scope) { thumbnail in
+        _ = await ThumbnailDiskCache.shared.storeThumbnailDataIfCurrent(
+          thumbnail, for: url, sourceSignature: sourceSignature)
+      }
+    }
     return data
   }
 
@@ -208,7 +208,7 @@ extension ThumbnailLoader {
   ///     thumbnail (Copilot review, PR #1907). Suppressing the swap keeps
   ///     the thumbnail — never wrong, just lower-res — until the render
   ///     paths write a developed tier.
-  private nonisolated static func freshDisplayPreviewData(
+  nonisolated static func freshDisplayPreviewData(
     previewURL: URL, assetURL: URL
   ) -> Data? {
     // No version marker (#2009): the canonical `<filename>.avif` scheme is

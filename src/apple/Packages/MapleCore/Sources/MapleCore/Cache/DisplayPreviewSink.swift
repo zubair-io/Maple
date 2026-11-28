@@ -58,12 +58,7 @@ public struct LocalDisplayPreviewSink: DisplayPreviewSink {
   private func writeLocally(_ bytes: Data) {
     let accessing = scopeParentURL?.startAccessingSecurityScopedResource() ?? false
     defer { if accessing { scopeParentURL?.stopAccessingSecurityScopedResource() } }
-    try? FileManager.default.createDirectory(
-      at: previewURL.deletingLastPathComponent(),
-      withIntermediateDirectories: true)
-    if (try? bytes.write(to: previewURL, options: .atomic)) != nil, let assetURL {
-      LocalDerivativeSourceStamp.record(previewURL, for: assetURL)
-    }
+    DisplayPreviewStore.shared.storeEditorPreview(bytes, previewURL: previewURL, assetURL: assetURL)
   }
 }
 

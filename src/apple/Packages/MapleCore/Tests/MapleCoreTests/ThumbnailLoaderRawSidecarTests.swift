@@ -21,6 +21,14 @@ final class ThumbnailLoaderRawSidecarTests: XCTestCase {
     try fm.removeItem(at: root)
   }
 
+  private func eventually(_ condition: () async -> Bool) async -> Bool {
+    for _ in 0..<200 {
+      if await condition() { return true }
+      try? await Task.sleep(nanoseconds: 50_000_000)
+    }
+    return false
+  }
+
   @discardableResult
   private func writeSidecar(_ model: AdjustmentModel) throws -> Data {
     let xml = Data(XMPSerializer.serialize(model: model, culling: CullingState()).utf8)
@@ -106,13 +114,256 @@ final class ThumbnailLoaderRawSidecarTests: XCTestCase {
     XCTAssertNotEqual(edited.pixels, unedited.pixels)
   }
 
+  func testColdThumbnailDevelopAlsoWritesTheFreshDisplayPreview() async throws {
+    let model = AdjustmentModel(exposure: -2, highlights: -65)
+    try writeSidecar(model)
+    let previewExpected = try expected(model, quality: ThumbnailLoader.displayPreviewAvifQuality)
+    await ThumbnailDiskCache.shared.configure(folderURL: root)
+    let loader = ThumbnailLoader()
+    let thumb = await loader.load(for: raw)
+    XCTAssertNotNil(thumb)
+
+    let previewPath = MapleSidecarPaths.previewURL(for: raw)
+    let appeared = await eventually {
+      ThumbnailLoader.freshDisplayPreviewData(previewURL: previewPath, assetURL: raw) != nil
+    }
+    XCTAssertTrue(appeared, "the thumbnail's develop must leave a fresh display preview")
+    let fresh = ThumbnailLoader.freshDisplayPreviewData(previewURL: previewPath, assetURL: raw)
+    let written = try XCTUnwrap(fresh)
+    XCTAssertEqual(try decodedPixels(written), try decodedPixels(previewExpected))
+    let served = await loader.loadDisplayPreview(for: AssetRef(url: raw))
+    XCTAssertEqual(served, written, "the display producer serves the file without developing")
+  }
+
+  func testColdDisplayPreviewDevelopAlsoWritesTheFreshGridThumbnail() async throws {
+    let model = AdjustmentModel(exposure: -2, highlights: -65)
+    try writeSidecar(model)
+    let thumbExpected = try expected(model, quality: MapleThumbCacheKey.onShareThumbAVIFQuality)
+    await ThumbnailDiskCache.shared.configure(folderURL: root)
+    let loader = ThumbnailLoader()
+    let preview = await loader.loadDisplayPreview(for: AssetRef(url: raw))
+    XCTAssertNotNil(preview)
+
+    let appeared = await eventually {
+      await ThumbnailLoader.decodableCachedThumbnail(for: raw) != nil
+    }
+    XCTAssertTrue(appeared, "the preview's develop must leave a fresh grid thumbnail")
+    let cached = await ThumbnailLoader.decodableCachedThumbnail(for: raw)
+    let written = try XCTUnwrap(cached)
+    XCTAssertEqual(try decodedPixels(written), try decodedPixels(thumbExpected))
+    XCTAssertEqual(try Data(contentsOf: MapleSidecarPaths.thumbURL(for: raw)), written)
+  }
+
+  func testThumbnailDevelopKeepsAnAlreadyFreshDisplayPreview() async throws {
+    try writeSidecar(AdjustmentModel(exposure: -2))
+    await ThumbnailDiskCache.shared.configure(folderURL: root)
+    let previewPath = MapleSidecarPaths.previewURL(for: raw)
+    try fm.createDirectory(
+      at: previewPath.deletingLastPathComponent(), withIntermediateDirectories: true)
+    let loader = ThumbnailLoader()
+    let first = await loader.loadDisplayPreview(for: AssetRef(url: raw))
+    let existingPreview = try XCTUnwrap(first)
+    let thumbSettled = await eventually {
+      await ThumbnailLoader.decodableCachedThumbnail(for: raw) != nil
+    }
+    XCTAssertTrue(thumbSettled)
+    await ThumbnailDiskCache.shared.removeThumbnail(for: raw)
+    let mtime = try fm.attributesOfItem(atPath: previewPath.path)[.modificationDate] as? Date
+
+    let thumb = await loader.load(for: raw)
+    XCTAssertNotNil(thumb)
+    XCTAssertEqual(try Data(contentsOf: previewPath), existingPreview)
+    XCTAssertEqual(
+      try fm.attributesOfItem(atPath: previewPath.path)[.modificationDate] as? Date, mtime)
+  }
+
+  func testDisplayPreviewDevelopKeepsAnAlreadyFreshGridThumbnail() async throws {
+    try writeSidecar(AdjustmentModel(exposure: -2))
+    await ThumbnailDiskCache.shared.configure(folderURL: root)
+    let loader = ThumbnailLoader()
+    let first = await loader.load(for: raw)
+    let existingThumb = try XCTUnwrap(first)
+    let previewURL = MapleSidecarPaths.previewURL(for: raw)
+    let previewSettled = await eventually {
+      ThumbnailLoader.freshDisplayPreviewData(previewURL: previewURL, assetURL: raw) != nil
+    }
+    XCTAssertTrue(previewSettled)
+    try fm.removeItem(at: previewURL)
+    LocalDerivativeSourceStamp.remove(previewURL)
+    let thumbPath = MapleSidecarPaths.thumbURL(for: raw)
+    let mtime = try fm.attributesOfItem(atPath: thumbPath.path)[.modificationDate] as? Date
+
+    let preview = await loader.loadDisplayPreview(for: AssetRef(url: raw))
+    XCTAssertNotNil(preview)
+    XCTAssertEqual(try Data(contentsOf: thumbPath), existingThumb)
+    XCTAssertEqual(
+      try fm.attributesOfItem(atPath: thumbPath.path)[.modificationDate] as? Date, mtime)
+  }
+
+  func testKeepFreshLeavesACurrentPreviewAndPlainStoreReplacesIt() async throws {
+    try writeSidecar(AdjustmentModel(exposure: -2))
+    let signature = LocalDerivativeSourceStamp.signature(for: raw)
+    let previewPath = MapleSidecarPaths.previewURL(for: raw)
+    let store = DisplayPreviewStore.shared
+    let first = try jpeg(red: 1)
+    let second = try jpeg(red: 0.5)
+    let third = try jpeg(red: 0)
+    XCTAssertTrue(store.store(first, assetURL: raw, sourceSignature: signature, keepFresh: false))
+
+    XCTAssertTrue(store.store(second, assetURL: raw, sourceSignature: signature, keepFresh: true))
+    XCTAssertEqual(try Data(contentsOf: previewPath), first)
+
+    XCTAssertTrue(store.store(third, assetURL: raw, sourceSignature: signature, keepFresh: false))
+    XCTAssertEqual(try Data(contentsOf: previewPath), third)
+  }
+
+  private func jpeg(red: CGFloat) throws -> Data {
+    let image = CIImage(color: CIColor(red: red, green: 0.2, blue: 0.3))
+      .cropped(to: CGRect(x: 0, y: 0, width: 16, height: 12))
+    return try XCTUnwrap(
+      CIContext().jpegRepresentation(
+        of: image, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!))
+  }
+
+  func testSiblingEncodesPastTheLimitAreDropped() {
+    let limit = InFlightLimit(limit: 2)
+    XCTAssertTrue(limit.tryEnter())
+    XCTAssertTrue(limit.tryEnter())
+    XCTAssertFalse(limit.tryEnter())
+    limit.leave()
+    XCTAssertTrue(limit.tryEnter())
+  }
+
+  func testStoreRejectsAWriteWhoseSourceChangedBeforeItLanded() async throws {
+    try writeSidecar(AdjustmentModel(exposure: -2))
+    let staleSignature = LocalDerivativeSourceStamp.signature(for: raw)
+    try await Task.sleep(nanoseconds: 30_000_000)
+    try writeSidecar(AdjustmentModel(exposure: 1, highlights: -40))
+
+    let stored = DisplayPreviewStore.shared.store(
+      Data("stale".utf8), assetURL: raw, sourceSignature: staleSignature, keepFresh: false)
+
+    XCTAssertFalse(stored)
+    XCTAssertFalse(fm.fileExists(atPath: MapleSidecarPaths.previewURL(for: raw).path))
+  }
+
+  func testSidecarChangingBetweenTheSourceCheckAndTheWriteLeavesNoStaleFile() async throws {
+    try writeSidecar(AdjustmentModel(exposure: -2))
+    let signature = LocalDerivativeSourceStamp.signature(for: raw)
+    let previewURL = MapleSidecarPaths.previewURL(for: raw)
+    let store = DisplayPreviewStore()
+    store.afterSourceCheck = { [self] in
+      Thread.sleep(forTimeInterval: 0.03)
+      try? writeSidecar(AdjustmentModel(exposure: 1, highlights: -40))
+    }
+
+    let stored = store.store(
+      Data("pixels of the old sidecar".utf8), assetURL: raw, sourceSignature: signature,
+      keepFresh: false)
+
+    XCTAssertFalse(stored)
+    XCTAssertFalse(fm.fileExists(atPath: previewURL.path))
+    XCTAssertNil(ThumbnailLoader.freshDisplayPreviewData(previewURL: previewURL, assetURL: raw))
+  }
+
+  func testEditorWriteArrivingBetweenAProducersCheckAndWriteIsNotOverwritten() async throws {
+    let previewURL = MapleSidecarPaths.previewURL(for: raw)
+    let editorBytes = Data("editor pixels of the new sidecar".utf8)
+    for iteration in 0..<5 {
+      try writeSidecar(AdjustmentModel(exposure: -2))
+      let signature = LocalDerivativeSourceStamp.signature(for: raw)
+      let store = DisplayPreviewStore()
+      let editorDone = DispatchSemaphore(value: 0)
+      store.afterSourceCheck = { [self] in
+        Thread.sleep(forTimeInterval: 0.03)
+        try? writeSidecar(AdjustmentModel(exposure: 1, highlights: -40))
+        Thread.detachNewThread { [raw = raw!] in
+          DisplayPreviewStore.shared.storeEditorPreview(
+            editorBytes, previewURL: previewURL, assetURL: raw)
+          editorDone.signal()
+        }
+        Thread.sleep(forTimeInterval: 0.15)
+      }
+
+      _ = store.store(
+        Data("producer pixels of the old sidecar".utf8), assetURL: raw,
+        sourceSignature: signature, keepFresh: false)
+      editorDone.wait()
+
+      XCTAssertEqual(try Data(contentsOf: previewURL), editorBytes, "iteration \(iteration)")
+      XCTAssertTrue(LocalDerivativeSourceStamp.isFresh(previewURL, for: raw))
+      try fm.removeItem(at: previewURL)
+      LocalDerivativeSourceStamp.remove(previewURL)
+    }
+  }
+
+  func testTwoWritersForTheCurrentSourceLeaveOneCompleteFileUnderItsStamp() async throws {
+    try writeSidecar(AdjustmentModel(exposure: 1))
+    let signature = LocalDerivativeSourceStamp.signature(for: raw)
+    let previewURL = MapleSidecarPaths.previewURL(for: raw)
+    let editor = LocalDisplayPreviewSink(previewURL: previewURL, assetURL: raw)
+    let producerBytes = Data(repeating: 1, count: 200_000)
+    let editorBytes = Data(repeating: 2, count: 200_000)
+    for _ in 0..<40 {
+      await withTaskGroup(of: Void.self) { group in
+        group.addTask { [raw = raw!] in
+          _ = DisplayPreviewStore.shared.store(
+            producerBytes, assetURL: raw, sourceSignature: signature, keepFresh: false)
+        }
+        group.addTask { await editor.write(editorBytes) }
+      }
+      let written = try Data(contentsOf: previewURL)
+      XCTAssertTrue(written == producerBytes || written == editorBytes)
+      XCTAssertTrue(LocalDerivativeSourceStamp.isFresh(previewURL, signature: signature))
+    }
+  }
+
+  func testSiblingBitmapIsDownscaledToItsTargetSoTheFullBufferCanBeReleased() throws {
+    let image = MapleImageData(
+      width: 6_000, height: 4_000, pixels: Data(count: 6_000 * 4_000 * 3))
+    let bitmap = try XCTUnwrap(ThumbnailLoader.downscaledBitmap(of: image, to: .gridThumbnail))
+    XCTAssertEqual(
+      max(bitmap.image.width, bitmap.image.height), Int(DerivativeTarget.gridThumbnail.longEdge))
+    let preview = try XCTUnwrap(ThumbnailLoader.downscaledBitmap(of: image, to: .displayPreview))
+    XCTAssertEqual(
+      max(preview.image.width, preview.image.height), Int(DerivativeTarget.displayPreview.longEdge))
+    XCTAssertNotNil(bitmap.encode())
+  }
+
+  func testBothProducersAtOnceLeaveEveryFileMatchingItsStamp() async throws {
+    let model = AdjustmentModel(exposure: -2, highlights: -65)
+    try writeSidecar(model)
+    let thumbExpected = try expected(model, quality: MapleThumbCacheKey.onShareThumbAVIFQuality)
+    let previewExpected = try expected(model, quality: ThumbnailLoader.displayPreviewAvifQuality)
+    await ThumbnailDiskCache.shared.configure(folderURL: root)
+    let loader = ThumbnailLoader()
+
+    async let thumb = loader.load(for: raw)
+    async let preview = loader.loadDisplayPreview(for: AssetRef(url: raw))
+    let (thumbData, previewData) = await (thumb, preview)
+
+    XCTAssertNotNil(thumbData)
+    XCTAssertNotNil(previewData)
+    let thumbPath = MapleSidecarPaths.thumbURL(for: raw)
+    let previewPath = MapleSidecarPaths.previewURL(for: raw)
+    let settled = await eventually {
+      LocalDerivativeSourceStamp.isFresh(thumbPath, for: raw)
+        && LocalDerivativeSourceStamp.isFresh(previewPath, for: raw)
+    }
+    XCTAssertTrue(settled)
+    XCTAssertEqual(
+      try decodedPixels(Data(contentsOf: thumbPath)), try decodedPixels(thumbExpected))
+    XCTAssertEqual(
+      try decodedPixels(Data(contentsOf: previewPath)), try decodedPixels(previewExpected))
+  }
+
   func testSelectedFilmLookIsAppliedDuringColdRegeneration() throws {
     let model = AdjustmentModel(exposure: -1, filmLook: "test_lut", filmStrength: 100)
     try writeSidecar(model)
     let result = try XCTUnwrap(
-      ThumbnailLoader.renderRawSidecarDerivative(
+      ThumbnailLoader.renderRawSidecar(
         at: raw,
-        targetLongEdge: 512, quality: 0.55, filmBundle: .module))
+        targetLongEdge: 512, quality: 0.55, filmBundle: .module)?.data)
     XCTAssertEqual(
       try decodedPixels(result), try decodedPixels(expected(model, quality: 0.55, film: true)))
     XCTAssertNotEqual(try decodedPixels(result), try decodedPixels(expected(model, quality: 0.55)))
@@ -140,11 +391,11 @@ final class ThumbnailLoaderRawSidecarTests: XCTestCase {
 
   func testMissingSidecarKeepsTheEmbeddedPathAvailableAndFailedRawDevelopThrows() throws {
     XCTAssertNil(
-      try ThumbnailLoader.renderRawSidecarDerivative(at: raw, targetLongEdge: 512, quality: 0.55))
+      try ThumbnailLoader.renderRawSidecar(at: raw, targetLongEdge: 512, quality: 0.55))
     try writeSidecar(AdjustmentModel(exposure: -1))
     try Data("invalid RAW".utf8).write(to: raw)
     XCTAssertThrowsError(
-      try ThumbnailLoader.renderRawSidecarDerivative(at: raw, targetLongEdge: 512, quality: 0.55))
+      try ThumbnailLoader.renderRawSidecar(at: raw, targetLongEdge: 512, quality: 0.55))
   }
 }
 

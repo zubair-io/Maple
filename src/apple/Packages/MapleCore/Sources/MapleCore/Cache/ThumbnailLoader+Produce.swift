@@ -75,14 +75,26 @@ extension ThumbnailLoader {
     } else {
       do {
         if Self.hasRawSidecar(at: assetURL),
-          let data = try await loader.developRawSidecar(
+          let rendered = try await loader.developRawSidecar(
             at: assetURL,
-            targetLongEdge: CGFloat(MapleThumbCacheKey.onShareThumbLongEdgePx),
-            quality: MapleThumbCacheKey.onShareThumbAVIFQuality
+            targetLongEdge: DerivativeTarget.gridThumbnail.longEdge,
+            quality: DerivativeTarget.gridThumbnail.quality,
+            sibling: Self.freshDisplayPreviewData(
+              previewURL: MapleSidecarPaths.previewURL(for: assetURL), assetURL: assetURL) == nil
+              ? .displayPreview : nil
           )
         {
-          return await ThumbnailDiskCache.shared.storeThumbnailDataIfCurrent(
-            data, for: assetURL, sourceSignature: sourceSignature) ? data : nil
+          guard
+            await ThumbnailDiskCache.shared.storeThumbnailDataIfCurrent(
+              rendered.data, for: assetURL, sourceSignature: sourceSignature)
+          else { return nil }
+          if let preview = rendered.sibling {
+            Self.storeSiblingLater(preview, scope: scope) { data in
+              _ = DisplayPreviewStore.shared.store(
+                data, assetURL: assetURL, sourceSignature: sourceSignature, keepFresh: true)
+            }
+          }
+          return rendered.data
         }
       } catch is CancellationError {
         return nil
