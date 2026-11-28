@@ -5,11 +5,14 @@ export const PREVIEW_PROBE_TIMEOUT_MS = 2_000;
 export const MAX_OUTSTANDING_PREVIEW_PROBES = 64;
 
 /**
- * A stalled probe must cost the caller nothing: it settles `null` after `timeoutMs` and the caller
- * reserves by file size. The child still answers a late probe, so the probes in flight are capped.
+ * A stalled probe must cost the caller nothing: after `timeoutMs` it settles `null` (the caller
+ * reserves by file size) and is aborted, so a probe stuck on an unreachable share releases the lane.
+ * A probe queued behind other work is only dropped, so the probes waiting are capped.
  */
 export function previewProber(deps: {
   send: (request: PendingRequest) => void;
+  /** Frees the lane the probe holds: a probe stuck in a child would block everything behind it. */
+  abort?: (id: number, reason: Error) => void;
   nextId: () => number;
   timeoutMs?: number;
   maxOutstanding?: number;
@@ -38,7 +41,10 @@ export function previewProber(deps: {
       clearTimeout(timer);
     });
     const gaveUp = new Promise<null>((resolve) => {
-      timer = setTimeout(() => resolve(null), timeoutMs);
+      timer = setTimeout(() => {
+        deps.abort?.(id, new Error('preview probe timed out'));
+        resolve(null);
+      }, timeoutMs);
     });
     return Promise.race([answered, gaveUp]);
   };

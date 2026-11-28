@@ -249,6 +249,19 @@ fn every_strip_layout_extraction_decodes_is_sized() {
 }
 
 #[test]
+fn a_jpeg_compressed_image_in_several_strips_cannot_be_told() {
+    use crate::test_support::synth_dng_preview::StripLayout;
+    let small = jpeg(16, 16, true, 10);
+    let huge = jpeg(2000, 1500, true, 11);
+    let first_len = small.len() as u32;
+    let image = SubIfd {
+        layout: StripLayout::TwoStrips { first_len },
+        ..SubIfd::jpeg_compressed(&[small, huge].concat(), 16, 3016)
+    };
+    assert_eq!(probe_dng(&[image]), None);
+}
+
+#[test]
 fn a_jpeg_compressed_image_with_an_unreadable_stream_cannot_be_told() {
     assert_eq!(
         probe_dng(&[SubIfd::jpeg_compressed(b"not a jpeg", 400, 300)]),

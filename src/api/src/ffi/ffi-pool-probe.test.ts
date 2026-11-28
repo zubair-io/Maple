@@ -73,6 +73,22 @@ describe('previewProber', () => {
     expect(await resumed).toEqual(probe);
   });
 
+  it('aborts a probe that times out, and leaves an answered one alone', async () => {
+    const aborted: Array<{ id: number; reason: string }> = [];
+    const sent: PendingRequest[] = [];
+    const probeRaw = previewProber({
+      send: (request) => sent.push(request),
+      abort: (id, reason) => aborted.push({ id, reason: reason.message }),
+      nextId: () => sent.length + 1,
+      timeoutMs: 10,
+    });
+    const answered = probeRaw('/a.dng');
+    sent[0]!.onResponse({ type: 'previewProbe', id: 1, ok: true, probe });
+    expect(await answered).toEqual(probe);
+    expect(await probeRaw('/stuck.dng')).toBeNull();
+    expect(aborted).toEqual([{ id: 2, reason: 'preview probe timed out' }]);
+  });
+
   it('does not count a probe it never sent when the library is unavailable', async () => {
     const sent: PendingRequest[] = [];
     const probeRaw = previewProber({

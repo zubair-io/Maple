@@ -342,6 +342,68 @@ describe('FfiWorkerPool — extraction reservation', () => {
     await extraction;
   });
 
+  it('retires the child a timed-out probe was stuck in, so a bitmap job behind it still completes', async () => {
+    probeAnswer.hang = true;
+    const workers: FakeWorker[] = [];
+    const budget = new DecodeMemoryBudget();
+    budget.configure(64 * GIB);
+    const pool = _createFfiPoolForTests({
+      workerFactory: () => {
+        const w = new FakeWorker();
+        workers.push(w);
+        return w;
+      },
+      budget,
+      probeTimeoutMs: 20,
+    });
+    const extraction = pool.renderThumbnailAvifToFile(
+      rawOfSize(hundredMegapixelFile),
+      '/t.avif',
+      512,
+    );
+    await until(() => posted(workers) === 1);
+    const stuck = workers.find((w) => w.probes.length > 0)!;
+    expect(stuck.terminated).toBe(true);
+    decodeChildren(workers)[0]!.reply();
+    await extraction;
+
+    probeAnswer.hang = false;
+    const bitmap = pool.renderBitmapThumbToFile('/a.jpg', '/a.avif', 512, 55, 'jpg');
+    await until(() => workers.some((w) => w !== stuck && w.posted.at(-1)?.type === 'renderBitmap'));
+    const fresh = workers.find((w) => w !== stuck && w.posted.at(-1)?.type === 'renderBitmap')!;
+    fresh.reply();
+    expect(await bitmap).toEqual({ ok: true, error: undefined });
+  });
+
+  it('drops a timed-out probe still queued behind a running bitmap job without killing that job', async () => {
+    probeAnswer.hang = true;
+    const workers: FakeWorker[] = [];
+    const budget = new DecodeMemoryBudget();
+    budget.configure(64 * GIB);
+    const pool = _createFfiPoolForTests({
+      workerFactory: () => {
+        const w = new FakeWorker();
+        workers.push(w);
+        return w;
+      },
+      budget,
+      probeTimeoutMs: 20,
+    });
+    const bitmap = pool.renderBitmapThumbToFile('/a.jpg', '/a.avif', 512, 55, 'jpg');
+    await until(() => workers[0]?.posted.at(-1)?.type === 'renderBitmap');
+    const extraction = pool.renderThumbnailAvifToFile(
+      rawOfSize(hundredMegapixelFile),
+      '/t.avif',
+      512,
+    );
+    await until(() => posted(workers) === 2);
+    expect(workers[0]!.terminated).toBe(false);
+    workers[0]!.reply();
+    expect(await bitmap).toEqual({ ok: true, error: undefined });
+    workers[1]!.reply();
+    await extraction;
+  });
+
   it('treats a missing or non-numeric size as unknown, and the next request still runs', async () => {
     probeAnswer.value = headlinePreview;
     const file = rawOfSize(hundredMegapixelFile);

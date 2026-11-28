@@ -105,6 +105,7 @@ class FfiWorkerPool {
     this.availableOverride = opts?.availableOverride ?? null;
     this.previewProber = previewProber({
       send: (request) => this.bitmapPool.enqueue(request),
+      abort: (id, reason) => this.bitmapPool.abort(id, reason),
       nextId: () => this.requestId(),
       timeoutMs: opts?.probeTimeoutMs,
     });
