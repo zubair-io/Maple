@@ -13,9 +13,9 @@
 //!    into the caller's [`PanoBlockSink`].
 //!
 //! LinearRaw (Apple ProRAW) has no demosaic, so its pass 1 linearizes just
-//! the band's rows (#6057). X-Trans (Markesteijn has no region entry) falls
-//! back to the full-frame chain and writes the whole frame as one block;
-//! [`PanoBandedIngest::banded`] reports which path ran.
+//! the band's rows (#6057). X-Trans runs Markesteijn on each band with the
+//! 6×6 pattern shifted to the band's first row (#6233); the kernel reads at
+//! most five rows either side, well inside [`P1_HALO`].
 
 use super::falloff::{self, FalloffCorrection};
 use super::opcode_apply::{self, LensCorrectionScales};
@@ -88,8 +88,6 @@ pub struct PanoBandedIngest {
     pub metadata: PanoSourceMetadata,
     pub applied_opcodes: Vec<String>,
     pub falloff_correction: FalloffCorrection,
-    /// `false` when the source took the full-frame fallback.
-    pub banded: bool,
 }
 
 /// [`super::decode_for_pano`] written band by band into `sink`. `band_rows`
@@ -115,7 +113,6 @@ pub fn develop_banded_for_pano(
             metadata,
             applied_opcodes: developed.applied_opcodes,
             falloff_correction: developed.falloff_correction,
-            banded: developed.banded,
         })
     })
 }
@@ -123,7 +120,6 @@ pub fn develop_banded_for_pano(
 pub(super) struct BandedDevelop {
     pub applied_opcodes: Vec<String>,
     pub falloff_correction: FalloffCorrection,
-    pub banded: bool,
 }
 
 pub(super) fn develop_raw_banded(
@@ -137,9 +133,6 @@ pub(super) fn develop_raw_banded(
     if is_cancelled() {
         return Err(crate::Error::Cancelled);
     }
-    if matches!(raw.cfa, CfaPattern::XTrans(_)) {
-        return develop_full_frame(raw, list3, sink);
-    }
     let frame = Frame::new(raw, list3)?;
     let bands = bands(
         raw.height,
@@ -149,23 +142,6 @@ pub(super) fn develop_raw_banded(
     let median = pass1(&frame, &bands, scratch, is_cancelled)?;
     sink.begin(frame.out_dims.0, frame.out_dims.1)?;
     pass2(&frame, &bands, median, scratch, sink, is_cancelled)
-}
-
-fn develop_full_frame(
-    raw: &RawImage,
-    list3: Option<&(OpcodeList3, ActiveAreaRect)>,
-    sink: &mut dyn PanoBlockSink,
-) -> Result<BandedDevelop> {
-    let (scene, applied_opcodes, falloff_correction) =
-        super::develop_scene_linear_for_pano(raw, list3)?;
-    let image = super::orient_scene_linear(scene, raw.orientation);
-    sink.begin(image.width, image.height)?;
-    sink.put_block(0, 0, image.width, &image.pixels)?;
-    Ok(BandedDevelop {
-        applied_opcodes,
-        falloff_correction,
-        banded: false,
-    })
 }
 
 /// Per-frame inputs both passes share.
@@ -240,6 +216,9 @@ fn bands(height: u32, band_rows: u32) -> Vec<(u32, u32)> {
 fn develop_rows(raw: &RawImage, y0: u32, y1: u32) -> Result<Image> {
     let mut img = if raw.cfa == CfaPattern::LinearRgb {
         linearize::linearraw_region(raw, 0, y0, raw.width, y1 - y0)?
+    } else if let CfaPattern::XTrans(pattern) = raw.cfa {
+        let mosaic = linearize::sensor_linearize_region(raw, 0, y0, raw.width, y1 - y0);
+        demosaic::markesteijn(&mosaic, CfaPattern::XTrans(rows_from(pattern, y0)))
     } else {
         let algo = crate::pipeline::bayer_kernel(
             RenderQuality::Full,
@@ -266,6 +245,13 @@ fn develop_rows(raw: &RawImage, y0: u32, y1: u32) -> Result<Image> {
     }
     white_balance::apply_pre_gain(&mut img, raw.as_shot_neutral);
     Ok(img)
+}
+
+/// The X-Trans pattern as seen from sensor row `y0`: Markesteijn indexes
+/// its input from row 0, and a band starts wherever it starts.
+fn rows_from(pattern: [u8; 36], y0: u32) -> [u8; 36] {
+    let shift = (y0 % 6) as usize;
+    std::array::from_fn(|i| pattern[((i / 6 + shift) % 6) * 6 + i % 6])
 }
 
 fn pass1(
@@ -370,7 +356,6 @@ fn pass2(
         } else {
             FalloffCorrection::None
         },
-        banded: true,
     })
 }
 

@@ -4,7 +4,8 @@ use super::*;
 /// whole-process peak over the head and over the composite: the footprint (`proc_pid_rusage`)
 /// on a Mac (Mac17,6, macOS 27.0.1), sampled every 20 ms, or the RSS on Linux (4 cores), the
 /// highest of every run at that thread count. The rings are `pano-gen-fixture` LinearRaw sets;
-/// `whole-frame` rows force the X-Trans path, which develops the whole frame at once; pano_00
+/// `whole-frame` rows forced the X-Trans path, which then developed the whole frame at once
+/// (it has been banded since #6233); pano_00
 /// (Hasselblad) and pano_01 are real Bayer sets.
 #[derive(Clone, Copy, Debug)]
 struct PanoMeasuredStitch {

@@ -236,7 +236,6 @@ fn banded_matches_full_frame_bit_for_bit_in_every_orientation() {
         let (want, want_applied) = full_frame(&raw, Some(&list));
         for band_rows in [16, 32, 40, 1000] {
             let (got, developed) = banded(&raw, Some(&list), band_rows);
-            assert!(developed.banded);
             assert_eq!(developed.applied_opcodes, want_applied);
             assert_eq!(developed.falloff_correction, FalloffCorrection::Opcode);
             assert_eq!(
@@ -256,7 +255,6 @@ fn banded_matches_full_frame_without_opcodes_or_crop() {
     };
     let (want, _) = full_frame(&raw, None);
     let (got, developed) = banded(&raw, None, 16);
-    assert!(developed.banded);
     assert!(developed.applied_opcodes.is_empty());
     assert_eq!(first_mismatch(&got, &want), None);
 }
@@ -343,7 +341,6 @@ fn linear_raw_bands_match_full_frame_bit_for_bit() {
         let (want, want_applied) = full_frame(&raw, Some(&list));
         for band_rows in [16, 40, 1000] {
             let (got, developed) = banded(&raw, Some(&list), band_rows);
-            assert!(developed.banded);
             assert_eq!(developed.applied_opcodes, want_applied);
             assert_eq!(
                 first_mismatch(&got, &want),
@@ -382,18 +379,38 @@ fn a_cancelled_develop_stops_with_cancelled() {
 }
 
 #[test]
-fn xtrans_takes_the_full_frame_fallback() {
-    let raw = textured_raw(
+fn xtrans_bands_match_full_frame_bit_for_bit() {
+    let base = textured_raw(
         CfaPattern::XTrans([
             1, 1, 0, 1, 1, 2, 1, 1, 2, 1, 1, 0, 2, 0, 1, 0, 2, 1, 1, 1, 2, 1, 1, 0, 1, 1, 0, 1, 1,
             2, 0, 2, 1, 2, 0, 1,
         ]),
         FRAME,
     );
+    let list = lens_list(base.lens_metadata.active_area.expect("active area"));
+    for orientation in ORIENTATIONS {
+        let raw = RawImage {
+            orientation,
+            ..base.clone()
+        };
+        let (want, want_applied) = full_frame(&raw, Some(&list));
+        for band_rows in [16, 32, 40, 1000] {
+            let (got, developed) = banded(&raw, Some(&list), band_rows);
+            assert_eq!(developed.applied_opcodes, want_applied);
+            assert_eq!(
+                first_mismatch(&got, &want),
+                None,
+                "{orientation:?} at {band_rows}-row bands"
+            );
+        }
+    }
+    let raw = RawImage {
+        crop_rect: None,
+        ..base
+    };
     let (want, _) = full_frame(&raw, None);
-    let (got, developed) = banded(&raw, None, 16);
-    assert!(!developed.banded);
-    assert_eq!(first_mismatch(&got, &want), None);
+    let (got, _) = banded(&raw, None, 16);
+    assert_eq!(first_mismatch(&got, &want), None, "no opcodes or crop");
 }
 
 #[test]
