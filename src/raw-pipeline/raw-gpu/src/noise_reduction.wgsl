@@ -283,8 +283,8 @@ fn writeback_color(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num_w
 // bilinear (0.75 / 0.25) upsample of the denoised half plane plus the native
 // plane's finest-scale residual at `residual_weight`, then pulls the result
 // `despeckle_strength` of the way to the residual clamped between the
-// second-smallest and second-largest residual of the pixel's eight
-// neighbours (edge-replicated), widened to `despeckle_margin` either way, so
+// second-smallest and second-largest residual of the pixel's neighbours
+// inside the frame, widened to `despeckle_margin` either way, so
 // an isolated chroma spike does not survive the add-back but a one-pixel
 // line, which its neighbours along the line support, does. Non-finite
 // residuals are left out of the ring, and a non-finite value or a ring with
@@ -379,10 +379,14 @@ fn upsample_residual(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num
     var hi0 = 0.0;
     var hi1 = 0.0;
     for (var k = 0u; k < 9u; k = k + 1u) {
-        if (k == 4u) {
+        let dr = k / 3u;
+        let dc = k % 3u;
+        let outside = (dr == 0u && r == 0u) || (dr == 2u && r + 1u >= up_params.height)
+            || (dc == 0u && c == 0u) || (dc == 2u && c + 1u >= up_params.width);
+        if (k == 4u || outside) {
             continue;
         }
-        let v = half_residual(cols[k % 3u], rows[k / 3u]);
+        let v = half_residual(cols[dc], rows[dr]);
         if (!is_finite_f32(v)) {
             continue;
         }

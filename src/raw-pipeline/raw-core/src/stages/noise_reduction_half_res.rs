@@ -14,8 +14,8 @@
 //! detail, while a one-pixel coloured line or edge is too. They differ in
 //! their neighbours: a line pixel has at least two neighbours carrying detail
 //! in the same direction, a speck has none. So a pixel's kept detail is
-//! limited to the second-largest (and second-smallest) of its eight
-//! neighbours' kept detail, widened to [`DESPECKLE_MARGIN`] either way; the
+//! limited to the second-largest (and second-smallest) of its neighbours'
+//! kept detail, widened to [`DESPECKLE_MARGIN`] either way; the
 //! clamp ramps in up to the default amount so the slider stays continuous
 //! at 0.
 //!
@@ -135,14 +135,24 @@ fn despeckle(denoised: f32, residual: f32, support: Option<(f32, f32)>, strength
     }
 }
 
-/// The second-smallest and second-largest finite residual among the eight
-/// neighbours of column `c` in the three-row window `lines` (each `w` long),
-/// edge-replicated, so detail that only one neighbour shares stays clamped.
+/// The second-smallest and second-largest finite residual among the
+/// neighbours of pixel `(c, r)` of a `w × h` buffer, read from the three-row
+/// window `lines` (rows `r - 1 ..= r + 1`, each `w` long), so detail that only
+/// one neighbour shares stays clamped. Only neighbours inside the buffer
+/// count: a replicated edge would count the pixel's own detail as support.
 /// With a single finite neighbour, that neighbour bounds both sides.
-fn neighbour_support(lines: &[f32], w: usize, c: usize) -> Option<(f32, f32)> {
+fn neighbour_support(lines: &[f32], w: usize, h: usize, c: usize, r: usize) -> Option<(f32, f32)> {
     let cols = [c.saturating_sub(1), c, (c + 1).min(w - 1)];
+    let inside = |k: usize| {
+        let (dr, dc) = (k / 3, k % 3);
+        k != 4
+            && (dr != 0 || r > 0)
+            && (dr != 2 || r + 1 < h)
+            && (dc != 0 || c > 0)
+            && (dc != 2 || c + 1 < w)
+    };
     let (count, low, high) = (0..9)
-        .filter(|&k| k != 4)
+        .filter(|&k| inside(k))
         .map(|k| lines[(k / 3) * w + cols[k % 3]])
         .filter(|v| v.is_finite())
         .fold(
@@ -271,7 +281,7 @@ fn denoise(
                         despeckle(
                             sample(den, stride, x, y, c, r),
                             window[w + c],
-                            neighbour_support(window, w, c),
+                            neighbour_support(window, w, h, c, r),
                             strength,
                         )
                     };

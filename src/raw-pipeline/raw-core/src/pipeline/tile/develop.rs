@@ -407,6 +407,9 @@ pub(super) fn develop_scene_linear_from_padded_mosaic(
             scene_origin,
         )
     });
+    if cancel.is_cancelled() {
+        return Err(crate::error::Error::Cancelled);
+    }
     Ok(DevelopedTile {
         image: scene,
         inner,
