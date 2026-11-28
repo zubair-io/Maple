@@ -200,22 +200,88 @@ fn the_hot_pixel_fades_without_a_step_across_the_slider() {
     );
 }
 
-/// Texture within the margin of its neighbourhood's range passes untouched;
-/// only the excess beyond it is pulled in.
+/// Detail within the margin passes untouched whatever the neighbours carry;
+/// beyond it, a pixel keeps only as much as its second-strongest neighbour in
+/// the same direction.
 #[test]
-fn the_clamp_leaves_values_within_the_margin_alone() {
-    let range = (0.010, 0.020);
-    let inside_margin = range.1 + 0.8 * DESPECKLE_MARGIN;
+fn the_clamp_keeps_the_detail_its_neighbours_support() {
+    let denoised = 0.015;
+    let inside_margin = 0.8 * DESPECKLE_MARGIN;
     let close = |got: f32, want: f32| assert!((got - want).abs() < 1e-7, "{got} != {want}");
-    assert_eq!(despeckle(inside_margin, Some(range), 1.0), inside_margin);
-    close(
-        despeckle(range.0 - 0.1, Some(range), 1.0),
-        range.0 - DESPECKLE_MARGIN,
+    assert_eq!(
+        despeckle(denoised, inside_margin, Some((0.0, 0.0)), 1.0),
+        denoised + inside_margin
     );
     close(
-        despeckle(range.1 + 0.1, Some(range), 0.5),
-        0.5 * (range.1 + 0.1) + 0.5 * (range.1 + DESPECKLE_MARGIN),
+        despeckle(denoised, 0.1, Some((-0.001, 0.002)), 1.0),
+        denoised + DESPECKLE_MARGIN,
     );
+    close(
+        despeckle(denoised, 0.1, Some((-0.001, 0.04)), 1.0),
+        denoised + 0.04,
+    );
+    close(
+        despeckle(denoised, -0.1, Some((-0.03, 0.0)), 0.5),
+        0.5 * (denoised - 0.1) + 0.5 * (denoised - 0.03),
+    );
+    assert!(despeckle(denoised, f32::NAN, Some((0.0, 0.0)), 1.0).is_nan());
+    assert_eq!(despeckle(denoised, 0.1, None, 1.0), denoised + 0.1);
+}
+
+/// One strong neighbour is not support; the second-strongest is the bound,
+/// the centre is not its own neighbour, and non-finite neighbours drop out.
+#[test]
+fn the_support_is_the_second_strongest_neighbour() {
+    let window = [0.0, 0.0, 0.0, 0.0, 0.9, 0.5, 0.0, 0.0, -0.2];
+    assert_eq!(neighbour_support(&window, 3, 1), Some((0.0, 0.0)));
+    let line = [0.0, 0.3, 0.0, 0.0, 0.9, 0.0, 0.0, 0.4, 0.0];
+    assert_eq!(neighbour_support(&line, 3, 1), Some((0.0, 0.3)));
+    let poisoned = [f32::NAN; 9];
+    assert_eq!(neighbour_support(&poisoned, 3, 1), None);
+    let lone: [f32; 9] = std::array::from_fn(|k| match k {
+        4 => 0.9,
+        5 => 0.2,
+        _ => f32::NAN,
+    });
+    assert_eq!(neighbour_support(&lone, 3, 1), Some((0.2, 0.2)));
+}
+
+fn retained_colour(coloured: impl Fn(u32, u32) -> bool, measured: &[(u32, u32)]) -> f32 {
+    let (w, h) = (64u32, 64u32);
+    let (grey, colour) = ([0.18, 0.18, 0.18], [0.26, 0.15, 0.13]);
+    let mut img = Image::new(w, h, ColorSpace::SceneLinearRec2020);
+    for (i, p) in img.pixels.iter_mut().enumerate() {
+        let (c, r) = (i as u32 % w, i as u32 / w);
+        *p = if coloured(c, r) { colour } else { grey };
+    }
+    run(&mut img, 25.0, (0, 0));
+    let (f, k) = (rec2020_to_oklab(grey), rec2020_to_oklab(colour));
+    let (da, db) = (k[1] - f[1], k[2] - f[2]);
+    let total: f32 = measured
+        .iter()
+        .map(|&(c, r)| {
+            let o = rec2020_to_oklab(img.pixels[(r * w + c) as usize]);
+            ((o[1] - f[1]) * da + (o[2] - f[2]) * db) / (da * da + db * db)
+        })
+        .sum();
+    total / measured.len() as f32
+}
+
+/// A one-pixel coloured line is detail its neighbours along the line share,
+/// so it keeps most of its colour on either block phase, while a lone speck
+/// of the same colour keeps almost none at the default amount.
+#[test]
+fn a_one_pixel_line_keeps_its_colour_and_a_lone_speck_does_not() {
+    for x in [32u32, 33] {
+        let along: Vec<(u32, u32)> = (8..56).map(|r| (x, r)).collect();
+        let line = retained_colour(|c, _| c == x, &along);
+        assert!(line > 0.55, "line at x={x} kept {line:.3} of its colour");
+        let speck = retained_colour(|c, r| (c, r) == (x, x), &[(x, x)]);
+        assert!(
+            speck < 0.2,
+            "speck at ({x}, {x}) kept {speck:.3} of its colour"
+        );
+    }
 }
 
 fn flat_with(w: u32, h: u32, at: (u32, u32), bad: f32) -> Image {

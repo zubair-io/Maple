@@ -1,6 +1,7 @@
 //! GPU parity for the half-res chroma despeckle clamp (#6018): images whose
-//! specks sit far outside their neighbourhood's range, at amounts on the
-//! ramp, at the default and past it, so the clamp provably fires.
+//! specks carry far more detail than any neighbour, and a one-pixel line
+//! whose strength varies along it so neighbour support binds, at amounts on
+//! the ramp, at the default and past it, so the clamp provably fires.
 use super::tests::{color_pass, max_diff_at};
 use super::*;
 use crate::{chain::ChainRunner, image::GpuImage};
@@ -54,6 +55,45 @@ fn gpu_despeckles_a_hot_pixel_like_the_cpu_across_the_ramp() {
         assert!(
             moved > 1e-2,
             "amount={amount}: the clamp moved the specks by only {moved:e}"
+        );
+        let (error, at) = max_diff_at(&reference, &gpu(&ctx, &input, w, h, amount));
+        assert!(
+            error < 1e-4,
+            "amount={amount}: GPU vs CPU {error:e} at pixel {}",
+            at / 4
+        );
+    }
+}
+
+/// A coloured column whose strength changes every row: each line pixel is
+/// supported by its neighbours along the line, but only up to the
+/// second-strongest of them, so the clamp moves the stronger pixels to that
+/// neighbour's detail rather than to the margin.
+fn lined(w: usize, h: usize) -> Vec<f32> {
+    (0..w * h)
+        .flat_map(|i| {
+            let k = ((i / w * 7) % 5) as f32 / 4.0;
+            let p = if i % w == 21 {
+                [0.18 + 0.12 * k, 0.17 - 0.06 * k, 0.19 - 0.05 * k]
+            } else {
+                [0.18, 0.17, 0.19]
+            };
+            [p[0], p[1], p[2], 1.0]
+        })
+        .collect()
+}
+
+#[test]
+fn gpu_keeps_a_supported_line_like_the_cpu_across_the_ramp() {
+    let ctx = GpuContext::new_blocking().expect("GPU required");
+    let (w, h) = (44usize, 38usize);
+    let input = lined(w, h);
+    for amount in [10.0_f32, 25.0, 50.0] {
+        let reference = cpu(&input, w, h, true, amount);
+        let (moved, _) = max_diff_at(&reference, &cpu(&input, w, h, false, amount));
+        assert!(
+            moved > 1e-3,
+            "amount={amount}: the clamp moved the line by only {moved:e}"
         );
         let (error, at) = max_diff_at(&reference, &gpu(&ctx, &input, w, h, amount));
         assert!(

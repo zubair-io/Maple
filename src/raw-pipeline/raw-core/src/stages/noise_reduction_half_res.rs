@@ -11,10 +11,13 @@
 //! noise; it is kept with weight `1 - t`, so the slider still runs
 //! continuously from identity at 0 to fully half-resolution chroma at 100.
 //! An isolated chroma spike (a hot pixel) is exactly that finest-scale
-//! detail, so the add-back may not carry a pixel more than
-//! [`DESPECKLE_MARGIN`] outside the range of the denoised chroma over its 3×3
-//! neighbourhood; the clamp ramps in up to the default amount so the slider
-//! stays continuous at 0.
+//! detail, while a one-pixel coloured line or edge is too. They differ in
+//! their neighbours: a line pixel has at least two neighbours carrying detail
+//! in the same direction, a speck has none. So a pixel's kept detail is
+//! limited to the second-largest (and second-smallest) of its eight
+//! neighbours' kept detail, widened to [`DESPECKLE_MARGIN`] either way; the
+//! clamp ramps in up to the default amount so the slider stays continuous
+//! at 0.
 //!
 //! The block grid and the fixed 0.25 / 0.75 upsampling weights depend only
 //! on frame coordinates, so a tile or native window whose buffer starts at
@@ -33,7 +36,8 @@ const HALF_RES_SEARCH_RADIUS: usize = 2;
 
 /// Native pixels per side a tile needs beyond its inner rect: the half-res
 /// NLM stencil and one block of bilinear support, in native pixels, plus a
-/// partial block at an odd buffer edge, plus the despeckle clamp's 3×3 ring.
+/// partial block at an odd buffer edge, plus the despeckle clamp's ring of
+/// neighbour residuals.
 pub const HALF_RES_CHROMA_REACH_PX: usize =
     2 * (CHROMA_PATCH_RADIUS + HALF_RES_SEARCH_RADIUS + 1) + 2 + 1;
 
@@ -41,14 +45,14 @@ pub const HALF_RES_CHROMA_REACH_PX: usize =
 /// in full; below it the clamp blends in linearly so amount 0 stays identity.
 const DESPECKLE_FULL_AMOUNT: f32 = 25.0;
 
-/// Oklab a/b distance a pixel may sit outside its neighbourhood's denoised
-/// range before the clamp pulls it in. Ordinary texture stays below it and
-/// passes untouched, so only isolated spikes move; a tighter margin reshapes
-/// enough pixels to shift the Auto profile fit (#1627 banding gate).
+/// Oklab a/b detail a pixel keeps whatever its neighbours carry. Ordinary
+/// texture stays below it and passes untouched, so only unsupported spikes
+/// move; a tighter margin reshapes enough pixels to shift the Auto profile
+/// fit (#1627 banding gate).
 const DESPECKLE_MARGIN: f32 = 0.005;
 
-/// Output rows per parallel band; each band upsamples one extra denoised row
-/// above and below for the clamp's 3×3 range.
+/// Output rows per parallel band; each band computes one extra residual row
+/// above and below for the clamp's neighbour ring.
 const BAND_ROWS: usize = 32;
 
 /// Block grid of a buffer whose first pixel sits at frame coordinate
@@ -115,30 +119,57 @@ fn sample(plane: &[f32], stride: usize, x: Axis, y: Axis, c: usize, r: usize) ->
     0.75 * (0.75 * at(xn, yn) + 0.25 * at(xf, yn)) + 0.25 * (0.75 * at(xn, yf) + 0.25 * at(xf, yf))
 }
 
-/// `value` pulled `strength` of the way into `range` widened by
-/// [`DESPECKLE_MARGIN`]. A non-finite value, or a neighbourhood with no
-/// finite sample (a NaN or infinite sensel nearby), is left alone for the
-/// endcap scrub, exactly as before the clamp existed.
-fn despeckle(value: f32, range: Option<(f32, f32)>, strength: f32) -> f32 {
-    match range {
+/// `denoised + residual`, pulled `strength` of the way to `denoised` plus the
+/// residual clamped into `support` widened to [`DESPECKLE_MARGIN`]. A
+/// non-finite value, or a ring with no finite residual (a NaN or infinite
+/// sensel nearby), is left alone for the endcap scrub, exactly as before the
+/// clamp existed.
+fn despeckle(denoised: f32, residual: f32, support: Option<(f32, f32)>, strength: f32) -> f32 {
+    let value = denoised + residual;
+    match support {
         Some((lo, hi)) if value.is_finite() => {
-            value + strength * (value.clamp(lo - DESPECKLE_MARGIN, hi + DESPECKLE_MARGIN) - value)
+            let kept = residual.clamp(lo.min(-DESPECKLE_MARGIN), hi.max(DESPECKLE_MARGIN));
+            value + strength * (denoised + kept - value)
         }
         _ => value,
     }
 }
 
-/// Range of the finite samples of the three-row window `lines` (each `w`
-/// long) over columns `c - 1 ..= c + 1`, edge-replicated.
-fn range_3x3(lines: &[f32], w: usize, c: usize) -> Option<(f32, f32)> {
+/// The second-smallest and second-largest finite residual among the eight
+/// neighbours of column `c` in the three-row window `lines` (each `w` long),
+/// edge-replicated, so detail that only one neighbour shares stays clamped.
+/// With a single finite neighbour, that neighbour bounds both sides.
+fn neighbour_support(lines: &[f32], w: usize, c: usize) -> Option<(f32, f32)> {
     let cols = [c.saturating_sub(1), c, (c + 1).min(w - 1)];
-    (0..9)
+    let (count, low, high) = (0..9)
+        .filter(|&k| k != 4)
         .map(|k| lines[(k / 3) * w + cols[k % 3]])
         .filter(|v| v.is_finite())
-        .fold(None, |range, v| match range {
-            None => Some((v, v)),
-            Some((lo, hi)) => Some((f32::min(lo, v), f32::max(hi, v))),
-        })
+        .fold(
+            (0usize, [f32::INFINITY; 2], [f32::NEG_INFINITY; 2]),
+            |(count, low, high), v| {
+                let low = if v < low[0] {
+                    [v, low[0]]
+                } else if v < low[1] {
+                    [low[0], v]
+                } else {
+                    low
+                };
+                let high = if v > high[0] {
+                    [v, high[0]]
+                } else if v > high[1] {
+                    [high[0], v]
+                } else {
+                    high
+                };
+                (count + 1, low, high)
+            },
+        );
+    match count {
+        0 => None,
+        1 => Some((low[0], high[0])),
+        _ => Some((low[1], high[1])),
+    }
 }
 
 /// `origin` is the buffer's top-left in the developed frame: `(0, 0)` for a
@@ -219,32 +250,35 @@ fn denoise(
         .for_each(|(band, rows)| {
             let first = band * BAND_ROWS;
             let count = rows.len() / w;
-            let lines = |den: &[f32]| -> Vec<f32> {
+            let residuals = |noisy: &[f32], native: &[f32]| -> Vec<f32> {
                 (0..count + 2)
                     .flat_map(|k| {
                         let r = (first + k).saturating_sub(1).min(h - 1);
-                        (0..w).map(move |c| sample(den, stride, x, y, c, r))
+                        (0..w).map(move |c| {
+                            residual_weight
+                                * (native[r * w + c] - sample(noisy, stride, x, y, c, r))
+                        })
                     })
                     .collect()
             };
-            let (lines_a, lines_b) = (lines(&den_a), lines(&den_b));
+            let (residuals_a, residuals_b) =
+                (residuals(&half_a, &a_plane), residuals(&half_b, &b_plane));
             for (k, row) in rows.chunks_exact_mut(w).enumerate() {
                 let r = first + k;
                 for (c, dst) in row.iter_mut().enumerate() {
-                    let i = r * w + c;
-                    let up = |lines: &[f32], noisy: &[f32], native: f32| {
-                        let window = &lines[k * w..(k + 3) * w];
+                    let up = |residuals: &[f32], den: &[f32]| {
+                        let window = &residuals[k * w..(k + 3) * w];
                         despeckle(
-                            window[w + c]
-                                + residual_weight * (native - sample(noisy, stride, x, y, c, r)),
-                            range_3x3(window, w, c),
+                            sample(den, stride, x, y, c, r),
+                            window[w + c],
+                            neighbour_support(window, w, c),
                             strength,
                         )
                     };
                     *dst = oklab_to_rec2020([
-                        l_plane[i],
-                        up(&lines_a, &half_a, a_plane[i]),
-                        up(&lines_b, &half_b, b_plane[i]),
+                        l_plane[r * w + c],
+                        up(&residuals_a, &den_a),
+                        up(&residuals_b, &den_b),
                     ]);
                 }
             }

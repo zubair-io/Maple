@@ -282,11 +282,13 @@ fn writeback_color(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num_w
 // runs on the half planes, `upsample_residual` rebuilds a native plane as the
 // bilinear (0.75 / 0.25) upsample of the denoised half plane plus the native
 // plane's finest-scale residual at `residual_weight`, then pulls the result
-// `despeckle_strength` of the way into the range of the upsampled denoised
-// plane over the pixel's 3×3 neighbourhood (edge-replicated) widened by
-// `despeckle_margin`, so an isolated chroma spike does not survive the
-// add-back. Non-finite samples are left out of the range, and a non-finite
-// value or a range with no finite sample is left alone, as on the CPU.
+// `despeckle_strength` of the way to the residual clamped between the
+// second-smallest and second-largest residual of the pixel's eight
+// neighbours (edge-replicated), widened to `despeckle_margin` either way, so
+// an isolated chroma spike does not survive the add-back but a one-pixel
+// line, which its neighbours along the line support, does. Non-finite
+// residuals are left out of the ring, and a non-finite value or a ring with
+// no finite residual is left alone, as on the CPU.
 // Summation order and the tap weights follow the CPU exactly.
 struct HalfParams {
     width: u32,
@@ -351,6 +353,12 @@ fn half_sample_denoised(c: u32, r: u32) -> f32 {
         + 0.25 * (0.75 * up_denoised[yt.y * s + xt.x] + 0.25 * up_denoised[yt.y * s + xt.y]);
 }
 
+fn half_residual(c: u32, r: u32) -> f32 {
+    let xt = half_taps(c, up_params.half_width);
+    let yt = half_taps(r, up_params.half_height);
+    return up_params.residual_weight * (up_native[r * up_params.width + c] - half_sample_noisy(xt, yt));
+}
+
 @compute @workgroup_size(64)
 fn upsample_residual(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num_workgroups) ng: vec3<u32>) {
     let i = gid.y * ng.x * 64u + gid.x;
@@ -359,26 +367,55 @@ fn upsample_residual(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num
     }
     let c = i % up_params.width;
     let r = i / up_params.width;
-    let xt = half_taps(c, up_params.half_width);
-    let yt = half_taps(r, up_params.half_height);
-    let value = half_sample_denoised(c, r)
-        + up_params.residual_weight * (up_native[i] - half_sample_noisy(xt, yt));
+    let denoised = half_sample_denoised(c, r);
+    let residual = half_residual(c, r);
+    let value = denoised + residual;
     let cols = vec3<u32>(select(c - 1u, 0u, c == 0u), c, min(c + 1u, up_params.width - 1u));
     let rows = vec3<u32>(select(r - 1u, 0u, r == 0u), r, min(r + 1u, up_params.height - 1u));
-    var lo = 0.0;
-    var hi = 0.0;
-    var any_finite = false;
+    // The two smallest and two largest finite neighbour residuals, in order.
+    var count = 0u;
+    var lo0 = 0.0;
+    var lo1 = 0.0;
+    var hi0 = 0.0;
+    var hi1 = 0.0;
     for (var k = 0u; k < 9u; k = k + 1u) {
-        let d = half_sample_denoised(cols[k % 3u], rows[k / 3u]);
-        if (is_finite_f32(d)) {
-            lo = select(d, min(lo, d), any_finite);
-            hi = select(d, max(hi, d), any_finite);
-            any_finite = true;
+        if (k == 4u) {
+            continue;
         }
+        let v = half_residual(cols[k % 3u], rows[k / 3u]);
+        if (!is_finite_f32(v)) {
+            continue;
+        }
+        if (count == 0u) {
+            lo0 = v;
+            hi0 = v;
+        } else if (count == 1u) {
+            lo1 = max(lo0, v);
+            lo0 = min(lo0, v);
+            hi1 = min(hi0, v);
+            hi0 = max(hi0, v);
+        } else {
+            if (v < lo0) {
+                lo1 = lo0;
+                lo0 = v;
+            } else if (v < lo1) {
+                lo1 = v;
+            }
+            if (v > hi0) {
+                hi1 = hi0;
+                hi0 = v;
+            } else if (v > hi1) {
+                hi1 = v;
+            }
+        }
+        count = count + 1u;
     }
+    let lo = select(lo1, lo0, count == 1u);
+    let hi = select(hi1, hi0, count == 1u);
     let margin = up_params.despeckle_margin;
-    let clamped = value + up_params.despeckle_strength * (clamp(value, lo - margin, hi + margin) - value);
-    up_out[i] = select(value, clamped, any_finite && is_finite_f32(value));
+    let kept = clamp(residual, min(lo, -margin), max(hi, margin));
+    let clamped = value + up_params.despeckle_strength * (denoised + kept - value);
+    up_out[i] = select(value, clamped, count > 0u && is_finite_f32(value));
 }
 
 // Bit-pattern test: shader compilers may assume NaN and infinity never occur
