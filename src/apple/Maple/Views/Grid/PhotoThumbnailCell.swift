@@ -77,11 +77,14 @@ struct PhotoThumbnailCell: View {
 
   /// Decoded thumbnail bitmap. Fetched + decoded OFF the main actor in the
   /// `.task` below and cached by asset id + saved revision; never decoded in `body`.
-  @State private var decoded: CGImage?
-  /// Final pixels retained by this tile can outlive the shared cache entry.
-  @State private var decodedRevision: String?
+  @State private var tile = TileBitmapDisplay()
   /// The bitmap this cell shows; nil while it loads another item.
   @State private var shown: ThumbnailRefresh.ShownBitmap?
+  private var isLocalSource: Bool { item.thumbnailSource.localAssetURL != nil }
+
+  private var shownBitmap: CGImage? {
+    tile.visibleImage(reloadKey: reloadKey, isLocalSource: isLocalSource)
+  }
 
   private var reloadKey: String {
     DevelopedImageRevision.shared.reloadKey(
@@ -135,12 +138,9 @@ struct PhotoThumbnailCell: View {
   // MARK: Body
 
   var body: some View {
-    // Render the decoded bitmap. `decoded` is set by the async `.task`; the
-    // sync `cachedImage(forKey:)` peek shows sourceless assets immediately.
-    // Local assets wait for an off-main source-stamp check before cached
-    // pixels can be reused, so external XMP changes never show stale edits.
+    // The sync `cachedImage(forKey:)` peek shows sourceless assets at once.
     ThumbnailImage(
-      image: decoded ?? hotImage,
+      image: shownBitmap ?? hotImage,
       displayMode: displayMode
     )
     .opacity(item.overlays.hidden ? 0.4 : 1.0)
@@ -186,7 +186,7 @@ struct PhotoThumbnailCell: View {
       DragPayloadModifier(
         id: item.id,
         payload: dragPayload,
-        thumbnail: decoded ?? hotImage)
+        thumbnail: shownBitmap ?? hotImage)
     )
     .onAppear { onAppear?() }
     .modifier(OptionalContextMenu(items: contextMenuItems))
@@ -205,60 +205,42 @@ struct PhotoThumbnailCell: View {
     .task(id: reloadKey) {
       let loadKey = reloadKey
       shown = nil
-      if item.thumbnailSource.localAssetURL != nil {
-        decoded = nil
-        decodedRevision = nil
-      }
-      let key = await DevelopedImageRevision.shared.decodedKeyAsync(
-        for: item.id, source: item.thumbnailSource)
-      guard !Task.isCancelled else { return }
-      shown = .init(loadKey: loadKey, bitmapKey: key)
-      ThumbnailRefresh.track(bitmapKey: key, for: item.thumbnailSource)
-      // Lazy grids retain cell state beyond the viewport. A cache eviction
-      // must not make that cell discard and reload its own final bitmap.
-      if decodedRevision == key, decoded != nil { return }
-      // Warm scroll-back already has pixels for this saved revision. Reuse
-      // them without re-entering the byte loader or publishing a nil bitmap.
-      if let cached = ThumbnailDecoder.cachedImage(forKey: key) {
+      let outcome = await tile.reload(
+        reloadKey: loadKey,
+        isLocalSource: isLocalSource,
+        resolveKey: {
+          await DevelopedImageRevision.shared.decodedKeyAsync(
+            for: item.id, source: item.thumbnailSource)
+        },
+        onResolved: { key in
+          shown = .init(loadKey: loadKey, bitmapKey: key)
+          ThumbnailRefresh.track(bitmapKey: key, for: item.thumbnailSource)
+        },
+        cachedImage: ThumbnailDecoder.cachedImage(forKey:),
+        load: { key, showCamera in
+          // No arrival animation: a fade per tile, with 20–30 tiles resolving
+          // at once, hitches the scroll. An empty answer is retried on a
+          // backoff while the cell stays on screen (#5735).
+          let image = await ThumbnailRetry.load(
+            delays: ThumbnailRetry.schedule(for: item.thumbnailSource)
+          ) { () async -> CGImage? in
+            let bytes = await provider.thumbnail(for: item.thumbnailSource) { camera in
+              let image = await ThumbnailDecoder.image(for: camera, key: "camera:" + key)
+              guard !Task.isCancelled, let image else { return }
+              // Keep camera pixels under a separate bounded bitmap-cache key so
+              // the final authored thumbnail can replace them.
+              await showCamera(image)
+            }
+            guard !Task.isCancelled else { return nil }
+            return await ThumbnailDecoder.image(for: bytes, key: key)
+          }
+          return image.map { ThumbnailDecoder.latest($0, forKey: key) }
+        })
+      if outcome == .adopted || outcome == .loaded {
         LaunchTimeline.shared.mark(.firstThumbnail)
-        decoded = cached
-        decodedRevision = key
-        return
-      }
-      decoded = ThumbnailDecoder.cachedImage(forKey: "camera:" + key)
-      decodedRevision = nil
-      // Fetch bytes, then decode — both OFF the main actor. The whole
-      // load is keyed on the asset id + saved revision, and it is
-      // cancelled when the cell scrolls off-screen, so a fast fling
-      // doesn't decode tiles that are no longer visible. No arrival
-      // animation: a `withAnimation` fade here runs a 0.18s opacity
-      // transition per tile on the main thread, so a scroll that
-      // resolves 20–30 tiles at once drives that many overlapping
-      // animations and hitches the scroll. Thumbnails just appear
-      // (Photos.app does the same during scroll).
-      // An empty answer is retried on a backoff while the cell stays on
-      // screen, instead of leaving it grey until it is scrolled
-      // away and back (#5735).
-      let image = await ThumbnailRetry.load(
-        delays: ThumbnailRetry.schedule(for: item.thumbnailSource)
-      ) { () async -> CGImage? in
-        let bytes = await provider.thumbnail(for: item.thumbnailSource) { camera in
-          let image = await ThumbnailDecoder.image(for: camera, key: "camera:" + key)
-          guard !Task.isCancelled, let image else { return }
-          // Keep camera pixels under a separate bounded bitmap-cache key so
-          // the final authored thumbnail can replace them.
-          decoded = image
-        }
-        guard !Task.isCancelled else { return nil }
-        return await ThumbnailDecoder.image(for: bytes, key: key)
-      }
-      guard !Task.isCancelled else { return }
-      if let image {
-        LaunchTimeline.shared.mark(.firstThumbnail)
-        decoded = ThumbnailDecoder.latest(image, forKey: key)
-        decodedRevision = key
       }
     }
+    .onDisappear { tile.disappear() }
     .onReceive(ThumbnailRefresh.refreshes) { notification in
       let snapshot = shown
       guard
@@ -269,8 +251,7 @@ struct PhotoThumbnailCell: View {
         let image = await ThumbnailRefresh.refreshedImage(
           for: item.thumbnailSource, bitmapKey: key)
         guard let image, shown == snapshot else { return }
-        decoded = image
-        decodedRevision = key
+        tile.showFinal(image, revision: key)
       }
     }
   }
