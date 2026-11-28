@@ -60,15 +60,23 @@ export const THUMB_AVIF_QUALITY = 55;
  * lives in exactly one place. */
 export const THUMB_LONG_EDGE_PX = 512;
 
-/** Maple's AVIF `effort`, on the previous encoder's own 0–9 scale (higher = slower/smaller)
- * — see `avifEffortWire` in `maple` for how that maps onto the underlying
- * encoder's speed knob. 4 favors encode throughput for the indexer backlog —
- * effort has no effect on decode cost. */
-const THUMB_AVIF_EFFORT = 4;
+/** Maple's AVIF `effort`, 0–9 (higher = slower/smaller); the encoder runs at
+ * rav1e speed `10 - effort`. 4 (speed 6) favors encode throughput for the
+ * indexer backlog — effort has no effect on decode cost. */
+const AVIF_EFFORT = 4;
 
-/** Encode an AVIF cache derivative with the shared effort setting. */
-function encodeToBuffer(builder: ReturnType<typeof maple>, quality: number): Promise<Buffer> {
-  return builder.toFormat('avif', { quality, effort: THUMB_AVIF_EFFORT }).toBuffer();
+/** Speed 9 for the 512 px grid-thumbnail tier, as `raw_core::avif::encode_thumbnail` (#6228). */
+const THUMB_TIER_AVIF_EFFORT = 1;
+
+/** Encode an AVIF cache derivative: the thumbnail effort up to the thumbnail
+ * tier, the shared one above it (the 1280 px previews render through here too). */
+function encodeToBuffer(
+  builder: ReturnType<typeof maple>,
+  quality: number,
+  sizePx: number,
+): Promise<Buffer> {
+  const effort = sizePx <= THUMB_LONG_EDGE_PX ? THUMB_TIER_AVIF_EFFORT : AVIF_EFFORT;
+  return builder.toFormat('avif', { quality, effort }).toBuffer();
 }
 
 /** `fit: 'inside', withoutEnlargement: true` — this pipeline's resize
@@ -123,7 +131,7 @@ export async function renderHeicThumbToFile(
   const builder = maple(jpegBuffer)
     .rotate() // honour EXIF orientation so portraits don't render sideways
     .resize(inside(sizePx));
-  const buf = await encodeToBuffer(builder, quality);
+  const buf = await encodeToBuffer(builder, quality, sizePx);
   await writeAtomic(thumbPath, buf);
 }
 
@@ -173,7 +181,7 @@ async function renderPsdOrHdrThumbToFile(
     height: raster.height,
     channels: 4,
   }).resize(inside(sizePx));
-  const buf = await encodeToBuffer(builder, quality);
+  const buf = await encodeToBuffer(builder, quality, sizePx);
   await writeAtomic(thumbPath, buf);
 }
 
@@ -230,7 +238,7 @@ export async function renderImageThumbToFile(
     // applied by the decoder; its EXIF tag is not applied again (#3586).
     .rotate();
   const cropped = applyCrop ? await withSidecarCrop(oriented, srcPath) : oriented;
-  const buf = await encodeToBuffer(cropped.resize(inside(sizePx)), quality);
+  const buf = await encodeToBuffer(cropped.resize(inside(sizePx)), quality, sizePx);
   await writeAtomic(thumbPath, buf);
   return true;
 }

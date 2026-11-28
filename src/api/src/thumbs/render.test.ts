@@ -71,6 +71,30 @@ describe('renderImageThumbToFile', () => {
     expect(hiBytes.equals(loBytes)).toBe(false);
   });
 
+  it('encodes the 512 px thumbnail tier at effort 1 and larger renders at effort 4 (#6228)', async () => {
+    const src = path.join(dir, 'speed.png');
+    const width = 600;
+    const height = 400;
+    const data = Uint8Array.from({ length: width * height * 3 }, (_, i) => (i * 37) ^ (i >> 5));
+    const png = await maple({ data, width, height, channels: 3 }).toFormat('png').toBuffer();
+    await writeFile(src, png);
+    const expected = (sizePx: number, effort: number) =>
+      maple(src)
+        .rotate()
+        .resize({ width: sizePx, height: sizePx, fit: 'inside', withoutEnlargement: true })
+        .toFormat('avif', { quality: 55, effort })
+        .toBuffer();
+
+    const thumb = path.join(dir, 'thumb.avif');
+    const preview = path.join(dir, 'preview.avif');
+    await renderImageThumbToFile(src, thumb, 512, 'png');
+    await renderImageThumbToFile(src, preview, 1280, 'png');
+
+    expect((await readFile(thumb)).equals(await expected(512, 1))).toBe(true);
+    expect((await readFile(preview)).equals(await expected(1280, 4))).toBe(true);
+    expect((await expected(512, 1)).equals(await expected(512, 4))).toBe(false);
+  });
+
   it('crops a bitmap original to its sidecar crop when asked, and only then (#5608)', async () => {
     const src = path.join(dir, 'pano.png');
     const left = solidRgb(40, 20, [255, 0, 0]);

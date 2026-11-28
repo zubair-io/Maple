@@ -89,7 +89,7 @@ fn codecs(bytes: &[u8], ext: &str, runs: usize) {
         let avif_source = resized(512);
         let (w, h) = avif_source.dimensions();
         timed("avif_encode_512_q55", runs, || {
-            raw_core::avif::encode(w, h, avif_source.as_raw(), 55).expect("avif")
+            raw_core::avif::encode_thumbnail(w, h, avif_source.as_raw(), 55).expect("avif")
         });
     }
 }

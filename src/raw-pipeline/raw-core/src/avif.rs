@@ -7,6 +7,11 @@ use crate::view::encode::TargetPrimaries;
 /// and decode (every grid scroll) matters more than encode (once per thumb).
 const AVIF_SPEED: u8 = 6;
 
+/// rav1e speed for the 512 px grid thumbnails. Measured on 17 embedded-preview
+/// thumbs against `AVIF_SPEED`: encode 28.5 → 11.8 ms median, files 6% larger,
+/// mean ΔE2000 2.11 → 2.16 (#6228).
+const THUMBNAIL_AVIF_SPEED: u8 = 9;
+
 /// Encode a sRGB 8-bit AVIF into an in-memory buffer.
 ///
 /// `quality` is in [1, 100] on AVIF's own scale, which is NOT equivalent to
@@ -18,6 +23,29 @@ const AVIF_SPEED: u8 = 6;
 /// sRGB uses the implicit default CICP values; P3 uses `encode_tagged`.
 pub fn encode(width: u32, height: u32, rgb: &[u8], quality: u8) -> Result<Vec<u8>> {
     encode_with_speed(width, height, rgb, quality, AVIF_SPEED)
+}
+
+/// Long edge of the grid-thumbnail tier (`.maple/thumbs/`).
+pub const THUMBNAIL_LONG_EDGE_PX: u32 = 512;
+
+/// [`encode`] at the grid-thumbnail speed.
+pub fn encode_thumbnail(width: u32, height: u32, rgb: &[u8], quality: u8) -> Result<Vec<u8>> {
+    encode_with_speed(width, height, rgb, quality, THUMBNAIL_AVIF_SPEED)
+}
+
+/// `(width, height, rgb, quality) -> bytes`, the shape [`encode`] and [`encode_thumbnail`] share.
+pub type Encoder = fn(u32, u32, &[u8], u8) -> Result<Vec<u8>>;
+
+/// The AVIF encode for an embedded-preview render bounded to `max_long_edge`:
+/// [`encode_thumbnail`] up to the grid-thumbnail tier, [`encode`] above it. The
+/// server's 1280 px previews go through the same extern as its thumbnails and
+/// keep the shared speed.
+pub fn encoder_for_long_edge(max_long_edge: u32) -> Encoder {
+    if max_long_edge <= THUMBNAIL_LONG_EDGE_PX {
+        encode_thumbnail
+    } else {
+        encode
+    }
 }
 
 /// `speed` is rav1e's 1 (slowest, smallest) … 10 (fastest); sharp's `effort`
@@ -117,6 +145,34 @@ mod tests {
         let slow = encode_with_speed(8, 8, &rgb, 55, 1).unwrap();
         assert_eq!(&fast[4..8], b"ftyp");
         assert_eq!(&slow[4..8], b"ftyp");
+    }
+
+    #[test]
+    fn thumbnails_encode_at_speed_nine_and_the_default_stays_at_six() {
+        let rgb: Vec<u8> = (0..(64 * 48 * 3))
+            .map(|i| ((i * 37) ^ (i >> 5)) as u8)
+            .collect();
+        let thumbnail = encode_thumbnail(64, 48, &rgb, 55).unwrap();
+        assert_eq!(thumbnail, encode_with_speed(64, 48, &rgb, 55, 9).unwrap());
+        assert_ne!(thumbnail, encode(64, 48, &rgb, 55).unwrap());
+        assert_eq!(
+            encode(64, 48, &rgb, 55).unwrap(),
+            encode_with_speed(64, 48, &rgb, 55, 6).unwrap()
+        );
+    }
+
+    #[test]
+    fn previews_above_the_thumbnail_tier_keep_the_shared_speed() {
+        let rgb: Vec<u8> = (0..(64 * 48 * 3))
+            .map(|i| ((i * 37) ^ (i >> 5)) as u8)
+            .collect();
+        let encoded_for = |long_edge| encoder_for_long_edge(long_edge)(64, 48, &rgb, 55).unwrap();
+        let thumbnail = encode_thumbnail(64, 48, &rgb, 55).unwrap();
+        let shared = encode(64, 48, &rgb, 55).unwrap();
+        assert_eq!(encoded_for(256), thumbnail);
+        assert_eq!(encoded_for(THUMBNAIL_LONG_EDGE_PX), thumbnail);
+        assert_eq!(encoded_for(THUMBNAIL_LONG_EDGE_PX + 1), shared);
+        assert_eq!(encoded_for(1280), shared);
     }
 
     #[test]

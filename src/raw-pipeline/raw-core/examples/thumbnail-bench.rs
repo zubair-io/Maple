@@ -77,7 +77,7 @@ fn main() {
         let (ow, oh, pixels) = oriented;
         time("  encode", runs, || {
             if avif {
-                raw_core::avif::encode(ow, oh, &pixels, 55).unwrap()
+                raw_core::avif::encode_thumbnail(ow, oh, &pixels, 55).unwrap()
             } else {
                 raw_core::jpeg::encode(ow, oh, &pixels, 85).unwrap()
             }
@@ -89,7 +89,7 @@ fn main() {
             let (w, h) = rgb8.dimensions();
             let (ow, oh, px) = raw_core::image::apply_orientation(rgb8.as_raw(), w, h, orientation);
             if avif {
-                raw_core::avif::encode(ow, oh, &px, 55).unwrap()
+                raw_core::avif::encode_thumbnail(ow, oh, &px, 55).unwrap()
             } else {
                 raw_core::jpeg::encode(ow, oh, &px, 85).unwrap()
             }
