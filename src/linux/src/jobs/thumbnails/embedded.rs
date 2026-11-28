@@ -62,7 +62,7 @@ fn preview_from<R: Read + Seek + Send>(
 fn oriented(source: RawSource<'_>, extension: &str, long_edge: u32) -> Option<RgbImage> {
     let (preview, orientation) =
         raw_core::preview::extract_embedded_preview_from(source, extension).ok()?;
-    let resized = raw_core::preview::resize_long_edge(preview, long_edge).to_rgb8();
+    let resized = raw_core::preview::resize_long_edge(preview, long_edge);
     let (width, height, pixels) = raw_core::image::apply_orientation(
         resized.as_raw(),
         resized.width(),

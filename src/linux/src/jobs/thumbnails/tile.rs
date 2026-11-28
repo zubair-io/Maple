@@ -42,8 +42,7 @@ pub(super) fn produce(
 
 pub(super) fn display(image: RgbImage) -> egui::ColorImage {
     let shown =
-        raw_core::preview::resize_long_edge(DynamicImage::ImageRgb8(image), DISPLAY_EDGE_PX)
-            .to_rgb8();
+        raw_core::preview::resize_long_edge(DynamicImage::ImageRgb8(image), DISPLAY_EDGE_PX);
     egui::ColorImage::from_rgb(
         [shown.width() as usize, shown.height() as usize],
         shown.as_raw(),
