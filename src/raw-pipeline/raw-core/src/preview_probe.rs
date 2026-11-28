@@ -166,8 +166,9 @@ fn interleaved(ifd: &IFD) -> bool {
 
 /// rawler's `dynamic_image_from_ifd`: the image's own strips or tiles, widened to 16-bit samples
 /// by the TIFF reader, whatever JPEG-interchange tags the IFD also carries. A JPEG-compressed one
-/// is sized by the larger of its tags and its first strip's own frame header, which is what the
-/// decompressor allocates by.
+/// is sized by the larger of its tags and its strip's own frame header, which is what the
+/// decompressor allocates by; with several strips or tiles each has its own frame, so it is not
+/// sized.
 fn general_image(ifd: &IFD, source: &RawSource<'_>) -> Option<PreviewProbe> {
     let samples = tag(ifd, TiffCommonTag::SamplesPerPixel)?;
     let bits = tag(ifd, TiffCommonTag::BitsPerSample)?;
@@ -235,6 +236,9 @@ fn first_strip_frame(ifd: &IFD, source: &RawSource<'_>) -> Option<JpegFrame> {
     } else {
         (TiffCommonTag::TileOffsets, TiffCommonTag::TileByteCounts)
     };
+    if ifd.get_entry(offsets)?.count() != 1 {
+        return None;
+    }
     let offset = u64::from(ifd.base) + u64::from(tag(ifd, offsets)?);
     sequential_frame(source, offset, u64::from(tag(ifd, counts)?))
 }

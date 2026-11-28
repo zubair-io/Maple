@@ -148,6 +148,23 @@ export class WorkerSlotPool {
     }
   }
 
+  /** Fails request `id`. One still queued is dropped; one running costs its child, which is
+   * terminated so the slot frees for the next job and the lane respawns lazily. */
+  abort(id: number, reason: Error): void {
+    const queued = this.queue.findIndex((req) => req.id === id);
+    if (queued !== -1) {
+      this.queue.splice(queued, 1)[0]!.onError(reason);
+      return;
+    }
+    const slot = this.slots.find((s) => s.inFlight?.id === id);
+    const req = slot?.inFlight;
+    if (!slot || !req) return;
+    slot.inFlight = null;
+    this.terminateSlot(slot);
+    req.onError(reason);
+    this.dispatch();
+  }
+
   enqueue(req: PendingRequest): void {
     // Reject up front when nothing can ever serve this request: after
     // `shutdown()`, or once a spawn failure has latched and no worker is left.

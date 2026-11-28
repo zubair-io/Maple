@@ -46,6 +46,8 @@ pub enum StripLayout {
     TiledWithStrayStrip,
     /// One LONG strip whose `RowsPerStrip` is zero.
     ZeroRowsPerStrip,
+    /// Two strips, the first `first_len` bytes of the data and the second the rest.
+    TwoStrips { first_len: u32 },
 }
 
 #[derive(Clone)]
@@ -194,6 +196,13 @@ pub fn dng_with_sub_ifds(images: &[SubIfd]) -> Vec<u8> {
                 ifd.add_short(TAG_STRIP_OFFSETS, data_at as u16);
                 ifd.add_short(TAG_STRIP_BYTE_COUNTS, byte_count as u16);
             }
+            StripLayout::TwoStrips { first_len } => {
+                ifd.add_longs(TAG_STRIP_OFFSETS, vec![data_at, data_at + first_len]);
+                ifd.add_longs(
+                    TAG_STRIP_BYTE_COUNTS,
+                    vec![first_len, byte_count - first_len],
+                );
+            }
             StripLayout::Long
             | StripLayout::TiledWithStrayStrip
             | StripLayout::ZeroRowsPerStrip => {
@@ -213,10 +222,10 @@ pub fn dng_with_sub_ifds(images: &[SubIfd]) -> Vec<u8> {
             ifd.add_short(TAG_SAMPLE_FORMAT, SAMPLE_FORMAT_FLOAT);
         }
         ifd.add_short(TAG_SAMPLES_PER_PIXEL, image.samples);
-        let rows_per_strip = if image.layout == StripLayout::ZeroRowsPerStrip {
-            0
-        } else {
-            image.height
+        let rows_per_strip = match image.layout {
+            StripLayout::ZeroRowsPerStrip => 0,
+            StripLayout::TwoStrips { .. } => image.height / 2,
+            _ => image.height,
         };
         ifd.add_long(TAG_ROWS_PER_STRIP, rows_per_strip);
         ifd
