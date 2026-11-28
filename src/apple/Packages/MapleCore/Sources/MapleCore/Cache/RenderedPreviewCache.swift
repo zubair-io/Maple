@@ -10,8 +10,9 @@
 // never invalidates a preview. The settled canvas always comes from the live
 // pipeline (#4255); a hit only seeds the cold-open paint.
 //
-// Storage: .maple/previews/<key>.jpg
-// Entries are invalidated on any key component change.
+// Storage: .maple/previews/<urlHash>_<slot>_<variant>.jpg. The slot identifies
+// the photo's sidecar branch; a write removes the older files of its slot at
+// any width. Entries are invalidated on any key component change.
 
 import CoreImage
 import CryptoKit
@@ -29,6 +30,8 @@ public actor RenderedPreviewCache {
   private var cacheDir: URL?
   private var memCache: [String: (CIImage, Date)] = [:]  // (image, stored-at)
   private let maxMemEntries = 20
+  private var writtenNames: [String: String] = [:]
+  private var sweptSlots: Set<String> = []
 
   // MARK: - Configure
 
@@ -55,9 +58,13 @@ public actor RenderedPreviewCache {
       cacheLog.notice("RenderedPreviewCache: no cacheDir configured")
       return nil
     }
-    let fileURL = dir.appendingPathComponent("\(key).jpg")
-    guard fm.fileExists(atPath: fileURL.path),
-      let data = try? Data(contentsOf: fileURL),
+    let candidates = [
+      key, legacyKey(for: assetURL, screenWidth: screenWidth, sidecarURL: sidecarURL),
+    ]
+    guard
+      let data = candidates.lazy.compactMap({
+        try? Data(contentsOf: dir.appendingPathComponent("\($0).jpg"))
+      }).first,
       let ci = CIImage(data: data)
     else {
       cacheLog.notice(
@@ -83,6 +90,9 @@ public actor RenderedPreviewCache {
     fileprivate let sidecarURL: URL?
     fileprivate let key: String
     fileprivate let directory: URL?
+    fileprivate var slotPrefix: String {
+      key.split(separator: "_").prefix(2).joined(separator: "_") + "_"
+    }
   }
 
   func captureWrite(for assetURL: URL, screenWidth: Int, sidecarURL: URL? = nil) -> WriteSnapshot? {
@@ -130,6 +140,7 @@ public actor RenderedPreviewCache {
 
     guard let dir = snapshot.directory else { return }
     let fileURL = dir.appendingPathComponent("\(key).jpg")
+    let slotPrefix = snapshot.slotPrefix
     let ctx = CIContext()
     guard
       let data = ctx.jpegRepresentation(
@@ -138,7 +149,39 @@ public actor RenderedPreviewCache {
         options: [kCGImageDestinationLossyCompressionQuality as CIImageRepresentationOption: 0.90]
       )
     else { return }
-    try? data.write(to: fileURL, options: .atomic)
+    guard (try? data.write(to: fileURL, options: .atomic)) != nil else { return }
+    removeSuperseded(in: dir, slotPrefix: slotPrefix, keeping: fileURL.lastPathComponent)
+  }
+
+  /// Runs only after the replacement is on disk, so a reader that opened the old
+  /// file keeps its descriptor and a reader arriving now finds the new file.
+  /// The file this process wrote last for the slot is removed by name. The
+  /// directory is listed once per slot per session, to reach files an earlier
+  /// run wrote (other widths, the pre-slot `<urlHash>_<variant>.jpg` names).
+  /// Only this cache's own names for the same photo match; nothing else.
+  private func removeSuperseded(in dir: URL, slotPrefix: String, keeping keptName: String) {
+    let keptKey = String(keptName.dropLast(".jpg".count))
+    memCache = memCache.filter { !$0.key.hasPrefix(slotPrefix) || $0.key == keptKey }
+    let trackingKey = dir.path + "/" + slotPrefix
+    if let previous = writtenNames.updateValue(keptName, forKey: trackingKey),
+      previous != keptName
+    {
+      try? fm.removeItem(at: dir.appendingPathComponent(previous))
+    }
+    guard sweptSlots.insert(trackingKey).inserted else { return }
+    let urlHashPrefix = String(slotPrefix.prefix(while: { $0 != "_" })) + "_"
+    let files = (try? fm.contentsOfDirectory(atPath: dir.path)) ?? []
+    for name in files where name != keptName && name.hasSuffix(".jpg") {
+      guard name.hasPrefix(slotPrefix) || Self.isLegacyName(name, urlHashPrefix: urlHashPrefix)
+      else { continue }
+      try? fm.removeItem(at: dir.appendingPathComponent(name))
+    }
+  }
+
+  private static func isLegacyName(_ name: String, urlHashPrefix: String) -> Bool {
+    guard name.hasPrefix(urlHashPrefix) else { return false }
+    let stem = name.dropFirst(urlHashPrefix.count).dropLast(".jpg".count)
+    return stem.count == 32 && stem.allSatisfy { $0.isHexDigit && !$0.isUppercase }
   }
 
   // MARK: - Invalidate
@@ -158,23 +201,31 @@ public actor RenderedPreviewCache {
 
   // MARK: - Cache key
 
-  // Key components: `(urlHash, primaryMtime, sidecarMtime, screenWidth)`.
   // `screenWidth` is the size bucket (per ticket 06 § Product Requirements 5).
-  // Deliberately version-free (#4793).
+  // The key is version-free (#4793).
   //
-  // `primaryMtime` (#1928): the cached JPEG is rendered FROM the primary
-  // RAW's pixels, so a change to those pixels that leaves the sidecar
-  // untouched — re-import, external sync tool, filesystem restore — must
-  // still miss. Keying only on `sidecarMtime` would serve a preview
-  // developed from the old bytes under an identical key.
-  // The key is `"{urlHash}_{sha256Prefix(variant)}"` — the per-asset `urlHash` is
-  // kept as a literal prefix (not folded into the outer hash) so
-  // `invalidate(assetURL:)` can find every screen-width variant of an asset
-  // by prefix. Hashing the whole tuple into one opaque digest, as this did
-  // before, left `invalidate` unable to match any on-disk filename (it was a
-  // silent no-op — masked only because a sidecar/mtime change already bumps
-  // the key on the next lookup).
+  // `primaryMtime` (#1928) is part of the key so a change to the RAW's pixels
+  // that leaves the sidecar untouched (re-import, sync tool, restore) misses
+  // instead of serving a preview developed from the old bytes.
+  //
+  // `urlHash` stays a literal prefix so `invalidate(assetURL:)` can match every
+  // variant of an asset by name. `slot` hashes the sidecar branch only, so a
+  // write can supersede the older files of the same photo and branch at any width.
   private func cacheKey(for url: URL, screenWidth: Int, sidecarURL: URL?) -> String {
+    let (slot, variant) = keyParts(for: url, screenWidth: screenWidth, sidecarURL: sidecarURL)
+    return "\(urlHash(url.path))_\(slot)_\(variant)"
+  }
+
+  /// The slot-less name earlier builds wrote; still served so an upgrade keeps
+  /// its persisted previews (#4793). Writes never produce it.
+  private func legacyKey(for url: URL, screenWidth: Int, sidecarURL: URL?) -> String {
+    let (_, variant) = keyParts(for: url, screenWidth: screenWidth, sidecarURL: sidecarURL)
+    return "\(urlHash(url.path))_\(variant)"
+  }
+
+  private func keyParts(for url: URL, screenWidth: Int, sidecarURL: URL?) -> (
+    slot: String, variant: String
+  ) {
     let primaryMtime = mtimeString(forPath: url.path)
     let primarySidecar = SidecarPath.sidecarURL(for: url).standardizedFileURL
     let selected = (sidecarURL ?? primarySidecar).standardizedFileURL
@@ -186,7 +237,7 @@ public actor RenderedPreviewCache {
         primaryMtime: primaryMtime,
         sidecarMtime: sidecarMtime,
         screenWidth: screenWidth) + identity)
-    return "\(urlHash(url.path))_\(variant)"
+    return (String(sha256Prefix("slot" + identity).prefix(16)), variant)
   }
 
   /// The pre-hash variant token folded into the cache key. `internal` and
