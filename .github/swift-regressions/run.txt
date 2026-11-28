@@ -18,6 +18,7 @@ DecodedCacheAutosaveTests
 DecodedCacheColdOpenTests
 DecodedCacheLiveModelTests
 RenderedPreviewCacheWriteTests
+TileBitmapDisplayTests
 RawRenderSourceTests
 RawRenderSourceCancellationTests
 EditSessionNativeSizeSeedTests
