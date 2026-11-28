@@ -104,6 +104,47 @@ fn gpu_keeps_a_supported_line_like_the_cpu_across_the_ramp() {
     }
 }
 
+/// Odd dimensions put partial blocks on the right and bottom edges, and
+/// specks on the corners and edges have only the neighbours inside the frame
+/// as support; tied neighbours exercise the order statistics.
+#[test]
+fn gpu_despeckles_border_specks_on_an_odd_frame_like_the_cpu() {
+    let ctx = GpuContext::new_blocking().expect("GPU required");
+    let (w, h) = (45usize, 37usize);
+    let border = [
+        (0, 0),
+        (w - 1, 0),
+        (0, h - 1),
+        (w - 1, h - 1),
+        (0, 18),
+        (22, h - 1),
+    ];
+    let input: Vec<f32> = (0..w * h)
+        .flat_map(|i| {
+            let p = if border.contains(&(i % w, i / w)) {
+                [0.05, 0.004, 0.07]
+            } else {
+                [0.18, 0.17, 0.19]
+            };
+            [p[0], p[1], p[2], 1.0]
+        })
+        .collect();
+    for amount in [10.0_f32, 25.0, 50.0] {
+        let reference = cpu(&input, w, h, true, amount);
+        let (moved, _) = max_diff_at(&reference, &cpu(&input, w, h, false, amount));
+        assert!(
+            moved > 1e-2,
+            "amount={amount}: the clamp moved the border specks by only {moved:e}"
+        );
+        let (error, at) = max_diff_at(&reference, &gpu(&ctx, &input, w, h, amount));
+        assert!(
+            error < 1e-4,
+            "amount={amount}: GPU vs CPU {error:e} at pixel {}",
+            at / 4
+        );
+    }
+}
+
 /// A NaN or infinite pixel must not trip the clamp on either side. The GPU
 /// filter's running sums carry a non-finite sample further than the CPU's
 /// (about 2× the poisoned area, with or without the clamp), so the gate

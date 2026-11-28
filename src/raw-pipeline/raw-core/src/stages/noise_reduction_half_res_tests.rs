@@ -126,14 +126,9 @@ fn chroma_offset(p: [f32; 3], field: [f32; 3]) -> f32 {
     (p[1] - q[1]).hypot(p[2] - q[2])
 }
 
-/// The `test_0013` defect (#6018 follow-up): an isolated dark hot pixel kept
-/// three quarters of its chroma at the default amount and pushed the opposite
-/// hue into its block neighbours.
-#[test]
-fn an_isolated_hot_pixel_leaves_no_colour_spike_at_the_default_amount() {
-    let (w, h, at) = (32, 24, (13, 9));
+fn worst_after_chroma_nr(w: u32, h: u32, at: (u32, u32)) -> (f32, f32) {
     let mut img = flat_with_hot_pixel(w, h, at);
-    let field = img.pixels[0];
+    let field = img.pixels[(w + 1) as usize];
     let spike = chroma_offset(img.pixels[(at.1 * w + at.0) as usize], field);
     run(&mut img, 25.0, (0, 0));
     let worst = img
@@ -141,10 +136,37 @@ fn an_isolated_hot_pixel_leaves_no_colour_spike_at_the_default_amount() {
         .iter()
         .map(|&p| chroma_offset(p, field))
         .fold(0.0f32, f32::max);
+    (spike, worst)
+}
+
+/// The `test_0013` defect (#6018 follow-up): an isolated dark hot pixel kept
+/// three quarters of its chroma at the default amount and pushed the opposite
+/// hue into its block neighbours.
+#[test]
+fn an_isolated_hot_pixel_leaves_no_colour_spike_at_the_default_amount() {
+    let (spike, worst) = worst_after_chroma_nr(32, 24, (13, 9));
     assert!(
         worst < 0.2 * spike,
         "a chroma spike of {spike:.4} still leaves {worst:.4} after chroma NR"
     );
+}
+
+/// On the frame's corners and edges the pixel has fewer neighbours, none of
+/// which may be the pixel itself. What remains there is the half-resolution
+/// block's own denoised average, which the border NLM averages less (about a
+/// quarter of the speck at a corner), not detail the clamp let through; with
+/// the replicated pixel counted as its own support, a corner speck kept about
+/// three quarters.
+#[test]
+fn a_hot_pixel_on_the_frame_border_keeps_at_most_its_block_average() {
+    let (w, h) = (32, 24);
+    for at in [(0, 0), (w - 1, h - 1), (0, 9), (13, h - 1)] {
+        let (spike, worst) = worst_after_chroma_nr(w, h, at);
+        assert!(
+            worst < 0.35 * spike,
+            "{at:?}: a chroma spike of {spike:.4} still leaves {worst:.4} after chroma NR"
+        );
+    }
 }
 
 /// The clamp ramps in with the amount, so the slider has no step anywhere
@@ -233,17 +255,27 @@ fn the_clamp_keeps_the_detail_its_neighbours_support() {
 #[test]
 fn the_support_is_the_second_strongest_neighbour() {
     let window = [0.0, 0.0, 0.0, 0.0, 0.9, 0.5, 0.0, 0.0, -0.2];
-    assert_eq!(neighbour_support(&window, 3, 1), Some((0.0, 0.0)));
+    assert_eq!(neighbour_support(&window, 3, 3, 1, 1), Some((0.0, 0.0)));
     let line = [0.0, 0.3, 0.0, 0.0, 0.9, 0.0, 0.0, 0.4, 0.0];
-    assert_eq!(neighbour_support(&line, 3, 1), Some((0.0, 0.3)));
+    assert_eq!(neighbour_support(&line, 3, 3, 1, 1), Some((0.0, 0.3)));
     let poisoned = [f32::NAN; 9];
-    assert_eq!(neighbour_support(&poisoned, 3, 1), None);
+    assert_eq!(neighbour_support(&poisoned, 3, 3, 1, 1), None);
     let lone: [f32; 9] = std::array::from_fn(|k| match k {
         4 => 0.9,
         5 => 0.2,
         _ => f32::NAN,
     });
-    assert_eq!(neighbour_support(&lone, 3, 1), Some((0.2, 0.2)));
+    assert_eq!(neighbour_support(&lone, 3, 3, 1, 1), Some((0.2, 0.2)));
+}
+
+/// At a corner the window repeats the pixel's own row and column; only the
+/// three neighbours inside the buffer count, so a corner speck has no support.
+#[test]
+fn a_corner_pixel_is_not_its_own_support() {
+    let corner = [0.9, 0.0, 0.0, 0.9, 0.0, 0.0, 0.0, 0.1, 0.0];
+    assert_eq!(neighbour_support(&corner, 3, 3, 0, 0), Some((0.0, 0.0)));
+    let far_corner = [0.0, 0.1, 0.0, 0.0, 0.0, 0.9, 0.0, 0.0, 0.9];
+    assert_eq!(neighbour_support(&far_corner, 3, 3, 2, 2), Some((0.0, 0.0)));
 }
 
 fn retained_colour(coloured: impl Fn(u32, u32) -> bool, measured: &[(u32, u32)]) -> f32 {
