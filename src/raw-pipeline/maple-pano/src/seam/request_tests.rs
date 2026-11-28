@@ -1,6 +1,8 @@
 use super::*;
 use crate::ingest::{PlanarImage, ValidityMask};
-use crate::seam::{constraints::rasterize, labels::compute_labels};
+use crate::seam::constraints::rasterize;
+use crate::seam::layer::SeamLayer;
+use crate::seam::tests::solve;
 
 fn request() -> SeamConstraintsRequest {
     SeamConstraintsRequest::parse(r#"{"version":1,"canvas":{"width":100,"height":80},"regions":[{"kind":"include","frame":1,"x":11,"y":9,"width":21,"height":17},{"kind":"exclude","frame":0,"x":50,"y":40,"width":10,"height":8}]}"#, 2).unwrap()
@@ -111,19 +113,19 @@ fn pano_01_wave_rois_drive_real_graph_cut_pins_deterministically() {
     let constraints = request.constraints();
     let layers: Vec<_> = (0..2)
         .map(|_| {
-            PlanarImage::from_planes(
+            SeamLayer::new(&PlanarImage::from_planes(
                 200,
                 100,
                 vec![0.2; 20_000],
                 vec![0.3; 20_000],
                 vec![0.4; 20_000],
                 ValidityMask::new_filled(200, 100, true),
-            )
+            ))
         })
         .collect();
     let pins = rasterize(&constraints, &layers, 0.01, 0.01).unwrap();
-    let labels = compute_labels(&layers, &pins).unwrap();
-    assert_eq!(labels, compute_labels(&layers, &pins).unwrap());
+    let labels = solve(&layers, &pins);
+    assert_eq!(labels, solve(&layers, &pins));
     for roi in request.for_canvas(200, 100) {
         let r = roi.rect();
         for y in r.y..r.y + r.height {

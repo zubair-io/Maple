@@ -27,9 +27,10 @@
 
 use rayon::prelude::*;
 
-use crate::ingest::PlanarImage;
+use crate::error::PanoError;
 
 use super::constraints::SeamPins;
+use super::layer::SeamLayer;
 use super::pairwise::{self, Pin};
 
 /// Cap on alpha-expansion passes over the full overlap-pair list.
@@ -45,19 +46,16 @@ pub const UNLABELLED: i32 = -1;
 /// canvas pixel, sorted by descending overlap pixel count (largest
 /// overlaps — the pairs alpha-expansion has the most to gain from —
 /// resolved first).
-fn overlapping_pairs(layers: &[PlanarImage]) -> Vec<(usize, usize)> {
+fn overlapping_pairs(layers: &[SeamLayer]) -> Vec<(usize, usize)> {
     let n = layers.len();
     let mut pairs: Vec<(usize, usize, usize)> = Vec::new();
     for i in 0..n {
         for j in (i + 1)..n {
-            let count = (0..layers[i].pixel_count())
-                .filter(|&px| {
-                    let (x, y) = (
-                        (px % layers[i].width() as usize) as u32,
-                        (px / layers[i].width() as usize) as u32,
-                    );
-                    layers[i].validity.get(x, y) && layers[j].validity.get(x, y)
-                })
+            let count = layers[i]
+                .bounds()
+                .intersect(layers[j].bounds())
+                .pixels()
+                .filter(|&(x, y)| layers[i].valid(x, y) && layers[j].valid(x, y))
                 .count();
             if count > 0 {
                 pairs.push((i, j, count));
@@ -66,6 +64,39 @@ fn overlapping_pairs(layers: &[PlanarImage]) -> Vec<(usize, usize)> {
     }
     pairs.sort_by(|a, b| b.2.cmp(&a.2));
     pairs.into_iter().map(|(i, j, _)| (i, j)).collect()
+}
+
+/// [`pairwise::cut_pinned`] of layers `a` and `b`, run over the rectangle
+/// both store and read back at canvas pixel `px`. Outside that rectangle
+/// at most one of them is valid, which decides the pixel exactly as the
+/// full-canvas cut does.
+fn cut_pair<'a, P: Fn(usize) -> Pin>(
+    a: &SeamLayer,
+    b: &'a SeamLayer,
+    pin: P,
+) -> Option<impl Fn(usize) -> bool + use<'a, P>> {
+    let w = a.canvas_width() as usize;
+    let shared = a.bounds().intersect(b.bounds());
+    let (rx, ry, rw) = (
+        shared.x0 as usize,
+        shared.y0 as usize,
+        shared.width() as usize,
+    );
+    let region_use_b = if shared.width() == 0 {
+        Vec::new()
+    } else {
+        pairwise::cut_pinned(&a.region(shared), &b.region(shared), |local| {
+            pin((ry + local / rw) * w + rx + local % rw)
+        })?
+    };
+    Some(move |px: usize| {
+        let (x, y) = ((px % w) as u32, (px / w) as u32);
+        if shared.contains(x, y) {
+            region_use_b[(y - shared.y0) as usize * rw + (x - shared.x0) as usize]
+        } else {
+            b.valid(x, y)
+        }
+    })
 }
 
 /// Compute the N-way label field: one owning frame index per canvas
@@ -78,12 +109,19 @@ fn overlapping_pairs(layers: &[PlanarImage]) -> Vec<(usize, usize)> {
 /// pins disallowed labels out at infinite capacity, so no pass can move a
 /// pixel onto a frame its constraints forbid. [`SeamPins::none`] leaves
 /// the solve exactly as it was before constraints existed.
-pub fn compute_labels(layers: &[PlanarImage], pins: &SeamPins) -> Option<Vec<i32>> {
+///
+/// `checkpoint` runs before every pairwise cut, so a caller can cancel
+/// the solve between cuts.
+pub fn compute_labels(
+    layers: &[SeamLayer],
+    pins: &SeamPins,
+    checkpoint: &mut dyn FnMut() -> Result<(), PanoError>,
+) -> Result<Option<Vec<i32>>, PanoError> {
     let n = layers.len();
     if n == 0 {
-        return Some(Vec::new());
+        return Ok(Some(Vec::new()));
     }
-    let (w, h) = (layers[0].width(), layers[0].height());
+    let (w, h) = (layers[0].canvas_width(), layers[0].canvas_height());
     let n_px = (w as usize) * (h as usize);
 
     // Step 1: Voronoi-by-first-valid initialisation.
@@ -92,13 +130,13 @@ pub fn compute_labels(layers: &[PlanarImage], pins: &SeamPins) -> Option<Vec<i32
         let (x, y) = ((px % w as usize) as u32, (px / w as usize) as u32);
         let first_allowed = pins
             .forced(px)
-            .or_else(|| (0..n).find(|&i| layers[i].validity.get(x, y) && pins.allows(i, px)));
+            .or_else(|| (0..n).find(|&i| layers[i].valid(x, y) && pins.allows(i, px)));
         if let Some(i) = first_allowed {
             *label = i as i32;
         }
     }
     if n == 1 {
-        return Some(labels);
+        return Ok(Some(labels));
     }
 
     let pairs = overlapping_pairs(layers);
@@ -106,26 +144,27 @@ pub fn compute_labels(layers: &[PlanarImage], pins: &SeamPins) -> Option<Vec<i32
     for _ in 0..MAX_ITER {
         let mut changes: u64 = 0;
         for &(i, j) in &pairs {
-            let use_b = pairwise::cut_pinned(&layers[i], &layers[j], |px| {
+            checkpoint()?;
+            let Some(use_b) = cut_pair(&layers[i], &layers[j], |px| {
                 match (pins.allows(i, px), pins.allows(j, px)) {
                     (true, false) => Pin::A,
                     (false, true) => Pin::B,
                     _ => Pin::Free,
                 }
-            })?;
+            }) else {
+                return Ok(None);
+            };
             let (li, lj) = (i as i32, j as i32);
             for (px, label) in labels.iter_mut().enumerate() {
                 if *label != li && *label != lj {
                     continue;
                 }
-                let proposed = if use_b[px] { lj } else { li };
+                let proposed = if use_b(px) { lj } else { li };
                 if proposed != *label {
                     let (x, y) = ((px % w as usize) as u32, (px / w as usize) as u32);
                     // Defensive: only move to a label whose frame is
                     // actually valid at this pixel.
-                    if layers[proposed as usize].validity.get(x, y)
-                        && pins.allows(proposed as usize, px)
-                    {
+                    if layers[proposed as usize].valid(x, y) && pins.allows(proposed as usize, px) {
                         *label = proposed;
                         changes += 1;
                     }
@@ -137,7 +176,7 @@ pub fn compute_labels(layers: &[PlanarImage], pins: &SeamPins) -> Option<Vec<i32
             break;
         }
     }
-    Some(labels)
+    Ok(Some(labels))
 }
 
 /// Hard per-frame binary masks from the label field: `mask[i][px] = 1.0`
@@ -216,7 +255,7 @@ pub fn feather_masks(masks: &mut [Vec<f32>], width: u32, height: u32, radius: u3
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ingest::ValidityMask;
+    use crate::ingest::{PlanarImage, ValidityMask};
 
     fn frame(w: u32, h: u32, valid: impl Fn(u32, u32) -> bool, fill: [f32; 3]) -> PlanarImage {
         let n = (w as usize) * (h as usize);
@@ -245,26 +284,87 @@ mod tests {
         let left = frame(30, h, |x, _| x < 12, [0.2, 0.3, 0.4]);
         let mid = frame(30, h, |x, _| (8..22).contains(&x), [0.25, 0.32, 0.38]);
         let right = frame(30, h, |x, _| x >= 18, [0.3, 0.35, 0.42]);
-        let layers = vec![left, mid, right];
+        let layers: Vec<SeamLayer> = [left, mid, right].iter().map(SeamLayer::new).collect();
 
-        let labels = compute_labels(&layers, &SeamPins::none()).unwrap();
+        let labels = compute_labels(&layers, &SeamPins::none(), &mut || Ok(()))
+            .unwrap()
+            .unwrap();
         for y in 0..h {
             for x in 0..30u32 {
                 let idx = (y * 30 + x) as usize;
                 let l = labels[idx];
                 assert!(l >= 0, "pixel ({x},{y}) uncovered");
                 assert!(
-                    layers[l as usize].validity.get(x, y),
+                    layers[l as usize].valid(x, y),
                     "pixel ({x},{y}) labelled {l} but frame {l} isn't valid there"
                 );
             }
         }
     }
 
+    /// Cutting two layers over the rectangle they both store decides
+    /// every canvas pixel exactly as the full-canvas cut does, pinned or
+    /// not, including footprints that touch the canvas edge.
+    #[test]
+    fn a_cropped_pair_cut_matches_the_full_canvas_cut() {
+        let (w, h) = (40u32, 30u32);
+        let textured = |valid: &dyn Fn(u32, u32) -> bool, seed: u32| {
+            let mut img = frame(w, h, valid, [0.0; 3]);
+            for i in 0..img.pixel_count() {
+                let v = ((i as u32).wrapping_mul(2_654_435_761) ^ seed.wrapping_mul(40_503)) % 997;
+                img.r[i] = v as f32 / 997.0;
+                img.g[i] = img.r[i] * 0.8;
+                img.b[i] = img.r[i] * 0.6;
+            }
+            img
+        };
+        let frames = [
+            textured(&|x, y| x < 18 && (4..26).contains(&y), 1),
+            textured(&|x, y| (12..30).contains(&x) && y < 20, 2),
+            textured(&|x, y| x >= 24 && (x + y) % 11 != 0, 3),
+            textured(&|x, y| (14..22).contains(&x) && y >= 15, 4),
+        ];
+        let layers: Vec<SeamLayer> = frames.iter().map(SeamLayer::new).collect();
+        let pins: [&dyn Fn(usize) -> Pin; 2] = [&|_| Pin::Free, &|px| match px % 7 {
+            0 => Pin::A,
+            3 => Pin::B,
+            _ => Pin::Free,
+        }];
+        for (i, j) in overlapping_pairs(&layers) {
+            for pin in pins {
+                let full = pairwise::cut_pinned(&frames[i], &frames[j], pin).expect("solved");
+                let cropped = cut_pair(&layers[i], &layers[j], pin).expect("solved");
+                for (px, &want) in full.iter().enumerate() {
+                    assert_eq!(cropped(px), want, "frames ({i}, {j}), pixel {px}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_failing_checkpoint_stops_the_solve_before_its_first_cut() {
+        let layers: Vec<SeamLayer> = [
+            frame(30, 10, |x, _| x < 12, [0.2, 0.3, 0.4]),
+            frame(30, 10, |x, _| x >= 8, [0.3, 0.35, 0.42]),
+        ]
+        .iter()
+        .map(SeamLayer::new)
+        .collect();
+        let mut calls = 0;
+        let result = compute_labels(&layers, &SeamPins::none(), &mut || {
+            calls += 1;
+            Err(PanoError::Cancelled)
+        });
+        assert!(matches!(result, Err(PanoError::Cancelled)));
+        assert_eq!(calls, 1);
+    }
+
     #[test]
     fn single_frame_is_labelled_everywhere_it_is_valid() {
-        let layers = vec![frame(6, 6, |_, _| true, [0.5, 0.5, 0.5])];
-        let labels = compute_labels(&layers, &SeamPins::none()).unwrap();
+        let layers = vec![SeamLayer::new(&frame(6, 6, |_, _| true, [0.5, 0.5, 0.5]))];
+        let labels = compute_labels(&layers, &SeamPins::none(), &mut || Ok(()))
+            .unwrap()
+            .unwrap();
         assert!(labels.iter().all(|&l| l == 0));
     }
 

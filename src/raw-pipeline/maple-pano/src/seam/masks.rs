@@ -38,6 +38,7 @@ use crate::warp::warp_stored_to_canvas;
 
 use super::constraints::{self, SeamConstraint, SeamConstraintError};
 use super::labels;
+use super::layer::SeamLayer;
 
 /// Total pixel cap for the seam canvas ("downsampled overlaps, <= ~2MP"
 /// per the ticket). The cap bounds the *whole* seam canvas, of which any
@@ -172,16 +173,17 @@ fn sample_bilinear(plane: &CroppedPlane, w: u32, h: u32, x: f64, y: f64) -> f32 
 /// [`SeamMasks`]. `None` when a pairwise cut hit its iteration bound and no
 /// constraint forbids the caller's Voronoi fallback.
 fn finish(
-    layers: Vec<PlanarImage>,
+    layers: Vec<SeamLayer>,
     seam_canvas: &CanvasSpec,
     full_canvas: &CanvasSpec,
     seam_constraints: &[SeamConstraint],
+    checkpoint: &mut dyn FnMut() -> Result<(), PanoError>,
 ) -> Result<Option<SeamMasks>, PanoError> {
     let (sw, sh) = (seam_canvas.width, seam_canvas.height);
     let scale_x = sw as f64 / full_canvas.width as f64;
     let scale_y = sh as f64 / full_canvas.height as f64;
     let pins = constraints::rasterize(seam_constraints, &layers, scale_x, scale_y)?;
-    let Some(labels) = labels::compute_labels(&layers, &pins) else {
+    let Some(labels) = labels::compute_labels(&layers, &pins, checkpoint)? else {
         return if seam_constraints.is_empty() {
             Ok(None)
         } else {
@@ -206,6 +208,8 @@ fn finish(
 /// Build [`SeamMasks`] by warping each source frame of `frames` onto the
 /// (small) seam canvas from the source rows each canvas strip taps (#5566)
 /// — a canvas cheap enough to hold every frame's result at once.
+/// `checkpoint` runs before each frame's warp and each pairwise cut, so
+/// the caller can cancel between them.
 pub fn build_from_rows(
     frames: &dyn FrameRows,
     cameras: &[Camera],
@@ -213,6 +217,7 @@ pub fn build_from_rows(
     local_corrections: &[Option<LocalCorrection>],
     full_canvas: &CanvasSpec,
     seam_constraints: &[SeamConstraint],
+    checkpoint: &mut dyn FnMut() -> Result<(), PanoError>,
 ) -> Result<Option<SeamMasks>, PanoError> {
     let count = frames.frame_count();
     if count != cameras.len() || count != photometry.len() {
@@ -234,12 +239,20 @@ pub fn build_from_rows(
         .iter()
         .enumerate()
         .map(|(i, cam)| {
+            checkpoint()?;
             let la = local_corrections.get(i).and_then(|o| o.as_ref());
             let gain = photometry.get(i).copied().unwrap_or_default();
             warp_stored_to_canvas(frames, i, cam, &seam_canvas, gain, la)
+                .map(|warped| SeamLayer::new(&warped))
         })
         .collect::<Result<Vec<_>, PanoError>>()?;
-    finish(layers, &seam_canvas, full_canvas, seam_constraints)
+    finish(
+        layers,
+        &seam_canvas,
+        full_canvas,
+        seam_constraints,
+        checkpoint,
+    )
 }
 
 /// [`build_from_rows`] over frames already in memory (tests, and callers
@@ -276,6 +289,7 @@ pub fn build_from_frames(
         local_corrections,
         full_canvas,
         seam_constraints,
+        &mut || Ok(()),
     )
 }
 
@@ -425,6 +439,7 @@ mod tests {
             &short_lc,
             &canvas,
             &[],
+            &mut || Ok(()),
         );
         assert!(
             result.is_err(),

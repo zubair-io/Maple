@@ -36,6 +36,7 @@
 pub mod bk;
 pub mod constraints;
 pub mod labels;
+pub mod layer;
 pub mod masks;
 pub mod pairwise;
 pub mod request;

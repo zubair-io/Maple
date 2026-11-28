@@ -178,7 +178,12 @@ pub fn composite(
     let graph_cut_labels = match opts.seam_strategy {
         SeamStrategy::Voronoi => None,
         SeamStrategy::GraphCut => {
-            seam::labels::compute_labels(&layers, &seam::constraints::SeamPins::none())
+            let seam_layers: Vec<_> = layers.iter().map(seam::layer::SeamLayer::new).collect();
+            seam::labels::compute_labels(
+                &seam_layers,
+                &seam::constraints::SeamPins::none(),
+                &mut || Ok(()),
+            )?
         }
     };
     let (masks, seam_strategy) = match graph_cut_labels {

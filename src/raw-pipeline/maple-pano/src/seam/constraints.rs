@@ -17,8 +17,8 @@
 //! pixels to their terminal with infinite capacity, so the cut can only
 //! route around them.
 
+use super::layer::SeamLayer;
 use crate::canvas::CanvasSpec;
-use crate::ingest::PlanarImage;
 
 use super::labels::UNLABELLED;
 use super::masks::FEATHER_RADIUS_PX;
@@ -209,7 +209,7 @@ impl SeamBox {
 }
 
 struct Geometry<'a> {
-    layers: &'a [PlanarImage],
+    layers: &'a [SeamLayer],
     width: u32,
     height: u32,
     scale_x: f64,
@@ -222,11 +222,11 @@ impl Geometry<'_> {
     }
 
     fn valid(&self, frame: usize, x: u32, y: u32) -> bool {
-        self.layers[frame].validity.get(x, y)
+        self.layers[frame].valid(x, y)
     }
 
     fn covered(&self, x: u32, y: u32) -> bool {
-        self.layers.iter().any(|l| l.validity.get(x, y))
+        self.layers.iter().any(|l| l.valid(x, y))
     }
 
     fn core(&self, r: CanvasRect) -> SeamBox {
@@ -252,7 +252,7 @@ impl Geometry<'_> {
 /// warped to. `scale_*` is seam pixels per full-canvas pixel.
 pub fn rasterize(
     constraints: &[SeamConstraint],
-    layers: &[PlanarImage],
+    layers: &[SeamLayer],
     scale_x: f64,
     scale_y: f64,
 ) -> Result<SeamPins, SeamConstraintError> {
@@ -261,8 +261,8 @@ pub fn rasterize(
     }
     let geo = Geometry {
         layers,
-        width: layers[0].width(),
-        height: layers[0].height(),
+        width: layers[0].canvas_width(),
+        height: layers[0].canvas_height(),
         scale_x,
         scale_y,
     };
