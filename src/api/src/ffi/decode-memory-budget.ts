@@ -24,9 +24,6 @@ import type { PreviewDecodePath, PreviewProbe } from './raw_ffi-protocol.ts';
 const MIB = 1024 * 1024;
 const GIB = 1024 * MIB;
 
-/** `baseline` is the as-shot white balance, which decodes the RAW. */
-export type DecodeWeight = 'extract' | 'baseline' | 'develop';
-
 export type DecodeCost =
   | {
       weight: 'extract';

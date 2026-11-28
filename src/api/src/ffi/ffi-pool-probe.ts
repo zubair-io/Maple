@@ -1,8 +1,8 @@
 import type { PendingRequest } from './ffi-pool-slots.ts';
 import type { PreviewProbe } from './raw_ffi-protocol.ts';
 
-export const PREVIEW_PROBE_TIMEOUT_MS = 2_000;
-export const MAX_OUTSTANDING_PREVIEW_PROBES = 64;
+const PREVIEW_PROBE_TIMEOUT_MS = 2_000;
+const MAX_OUTSTANDING_PREVIEW_PROBES = 64;
 
 /**
  * A stalled probe must cost the caller nothing: after `timeoutMs` it settles `null` (the caller
