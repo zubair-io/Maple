@@ -379,18 +379,17 @@ fn fixture_frames_read_back_identical_to_decode_for_pano() {
         let mut store =
             FrameStore::create(parent.path(), &[(full.width(), full.height())]).unwrap();
         let started = std::time::Instant::now();
-        let ingest = store.ingest_file(0, path, 1008, &|| false).unwrap();
+        store.ingest_file(0, path, 1008, &|| false).unwrap();
         let elapsed = started.elapsed();
         for y0 in (0..full.height()).step_by(512) {
             let rows = 512.min(full.height() - y0);
             assert_rows_match(&store.read_planar_rows(0, y0, rows).unwrap(), &full, y0);
         }
         eprintln!(
-            "{}: {}x{} identical, banded {}, ingest {elapsed:.2?}",
+            "{}: {}x{} identical, ingest {elapsed:.2?}",
             path.display(),
             full.width(),
             full.height(),
-            ingest.banded
         );
     }
 }

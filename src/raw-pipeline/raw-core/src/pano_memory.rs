@@ -6,8 +6,8 @@
 //!
 //! A stitch peaks in one of two phases. The head (decode, matching, refinement) is set by
 //! decoding the largest frame, which grows with its pixels: the file bytes, the decoded raw and
-//! one develop's bands, or for X-Trans the whole developed frame (#6141 measured the two the
-//! same on a 48 MP LinearRaw frame). Each frame adds only its proxy and features. The composite
+//! one develop's bands (#6141 measured a whole-frame develop at the same peak on a 48 MP
+//! LinearRaw frame, so the term is not sensitive to band size). Each frame adds only its proxy and features. The composite
 //! holds a fixed floor, per-frame camera and photometry state, the largest frame's source taps,
 //! a term proportional to the canvas's pixels (the seam and exposure canvases and the display
 //! encoder scale with it, not only with the width its strips span) and per-thread strip and

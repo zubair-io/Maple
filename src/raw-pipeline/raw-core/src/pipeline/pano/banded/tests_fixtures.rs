@@ -52,10 +52,6 @@ fn banded_matches_decode_for_pano_on_every_pano_fixture_frame() {
     for path in &frames {
         let bytes = std::fs::read(path).expect("read fixture");
         let want = super::super::decode_for_pano(&bytes, "dng").expect("decode_for_pano");
-        let cfa = crate::decode::decode_bytes(&bytes, "dng")
-            .expect("decode")
-            .cfa;
-        let expect_banded = !matches!(cfa, CfaPattern::XTrans(_));
         for band_rows in BAND_ROWS {
             let mut sink = MemSink::default();
             let got = develop_banded_for_pano(
@@ -67,7 +63,6 @@ fn banded_matches_decode_for_pano_on_every_pano_fixture_frame() {
                 &|| false,
             )
             .expect("banded develop");
-            assert_eq!(got.banded, expect_banded, "{} ({cfa:?})", path.display());
             assert_eq!(got.applied_opcodes, want.applied_opcodes);
             assert_eq!(got.falloff_correction, want.falloff_correction);
             assert_eq!(got.metadata.output_dims, want.metadata.output_dims);
@@ -79,13 +74,8 @@ fn banded_matches_decode_for_pano_on_every_pano_fixture_frame() {
             );
         }
         eprintln!(
-            "{}: bit-identical ({}), opcodes {:?}, falloff {:?}",
+            "{}: bit-identical, opcodes {:?}, falloff {:?}",
             path.display(),
-            if expect_banded {
-                "banded"
-            } else {
-                "full-frame fallback"
-            },
             want.applied_opcodes,
             want.falloff_correction
         );
@@ -193,7 +183,6 @@ fn banded_matches_decode_for_pano_with_the_bundled_vignette() {
             &|| false,
         )
         .expect("banded develop");
-        assert!(got.banded);
         assert_eq!(got.falloff_correction, FalloffCorrection::BundledProfile);
         assert_eq!(
             first_mismatch(&sink.into_complete(), &want.image),
