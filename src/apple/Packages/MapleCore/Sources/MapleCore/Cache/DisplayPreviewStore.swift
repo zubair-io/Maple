@@ -14,12 +14,12 @@ final class DisplayPreviewStore: @unchecked Sendable {
     _ data: Data, assetURL: URL, sourceSignature: String, keepFresh: Bool
   ) -> Bool {
     let previewURL = MapleSidecarPaths.previewURL(for: assetURL)
-    if keepFresh,
-      ThumbnailLoader.freshDisplayPreviewData(previewURL: previewURL, assetURL: assetURL) != nil
-    {
-      return true
-    }
     return Self.withLock(for: previewURL) {
+      if keepFresh,
+        ThumbnailLoader.freshDisplayPreviewData(previewURL: previewURL, assetURL: assetURL) != nil
+      {
+        return true
+      }
       guard LocalDerivativeSourceStamp.matches(sourceSignature, for: assetURL) else {
         return false
       }

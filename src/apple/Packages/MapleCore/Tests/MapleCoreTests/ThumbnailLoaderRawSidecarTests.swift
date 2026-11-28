@@ -225,6 +225,30 @@ final class ThumbnailLoaderRawSidecarTests: XCTestCase {
         of: image, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!))
   }
 
+  func testKeepFreshWriteWaitingBehindAnotherWriterKeepsWhatItCommitted() async throws {
+    try writeSidecar(AdjustmentModel(exposure: -2))
+    let signature = LocalDerivativeSourceStamp.signature(for: raw)
+    let previewPath = MapleSidecarPaths.previewURL(for: raw)
+    let committed = try jpeg(red: 1)
+    let sibling = try jpeg(red: 0)
+    let siblingDone = DispatchSemaphore(value: 0)
+    let writer = DisplayPreviewStore()
+    writer.afterSourceCheck = { [raw = raw!] in
+      Thread.detachNewThread {
+        _ = DisplayPreviewStore().store(
+          sibling, assetURL: raw, sourceSignature: signature, keepFresh: true)
+        siblingDone.signal()
+      }
+      Thread.sleep(forTimeInterval: 0.15)
+    }
+
+    XCTAssertTrue(
+      writer.store(committed, assetURL: raw, sourceSignature: signature, keepFresh: false))
+    siblingDone.wait()
+
+    XCTAssertEqual(try Data(contentsOf: previewPath), committed)
+  }
+
   func testSiblingEncodesPastTheLimitAreDropped() {
     let limit = InFlightLimit(limit: 2)
     XCTAssertTrue(limit.tryEnter())
