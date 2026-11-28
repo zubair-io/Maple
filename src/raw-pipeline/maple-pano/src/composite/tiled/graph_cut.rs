@@ -37,7 +37,7 @@ use crate::ingest::PlanarImage;
 use crate::local_align::LocalCorrection;
 use crate::seam::{self, SeamConstraint, SeamMasks};
 
-use super::super::{AutoCropReport, CanvasSink, CompositeReport};
+use super::super::{AutoCropReport, CanvasSink, CompositePhase, CompositeReport};
 use super::{check_inputs, strips, warp_frame_rect};
 
 #[allow(clippy::too_many_arguments)]
@@ -69,6 +69,7 @@ pub(super) fn composite_tiled_graph_cut(
         local_corrections,
         canvas,
         seam_constraints,
+        &mut || sink.advance(CompositePhase::Survey, 0.0),
     )?
     else {
         return super::composite_tiled_voronoi(

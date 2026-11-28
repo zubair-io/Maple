@@ -11,6 +11,7 @@ use crate::warp::warp_to_canvas;
 
 use super::constraints::{rasterize, validate, CanvasRect, SeamConstraint, SeamPins};
 use super::labels::compute_labels;
+use super::layer::SeamLayer;
 use super::masks::build_from_frames;
 use super::{SeamConstraintError, SeamMasks};
 
@@ -42,13 +43,22 @@ fn textured(w: u32, h: u32, valid: impl Fn(u32, u32) -> bool, seed: u32) -> Plan
     PlanarImage::from_planes(w, h, r, g, b, mask)
 }
 
-pub(super) fn three_band_layers() -> Vec<PlanarImage> {
+pub(super) fn three_band_layers() -> Vec<SeamLayer> {
     let (w, h) = (48, 24);
-    vec![
+    [
         textured(w, h, |x, _| x < 22, 0),
         textured(w, h, |x, _| (14..34).contains(&x), 1),
         textured(w, h, |x, _| x >= 26, 2),
     ]
+    .iter()
+    .map(SeamLayer::new)
+    .collect()
+}
+
+pub(super) fn solve(layers: &[SeamLayer], pins: &SeamPins) -> Vec<i32> {
+    compute_labels(layers, pins, &mut || Ok(()))
+        .expect("no checkpoint fails")
+        .expect("solved")
 }
 
 fn ring_cameras(count: u32) -> Vec<Camera> {
@@ -97,7 +107,7 @@ fn frame_from_scene(cam: &Camera, blob: bool) -> PlanarImage {
 
 #[test]
 fn unconstrained_labels_match_pre_constraint_golden() {
-    let labels = compute_labels(&three_band_layers(), &SeamPins::none()).unwrap();
+    let labels = solve(&three_band_layers(), &SeamPins::none());
     let hash = fnv1a(labels.iter().flat_map(|l| l.to_le_bytes()));
     assert_eq!(hash, 0x0453_179b_0a4f_44a5);
 }
@@ -209,14 +219,14 @@ const BLOB: CanvasRect = CanvasRect {
 #[test]
 fn force_include_region_is_entirely_labelled_with_its_frame() {
     let layers = three_band_layers();
-    let free = compute_labels(&layers, &SeamPins::none()).unwrap();
+    let free = solve(&layers, &SeamPins::none());
     assert!(
         labels_in(&free, 48, BLOB).iter().any(|&l| l != 0),
         "the unconstrained cut must not already give frame 0 the whole region"
     );
     let pins = rasterize(&[SeamConstraint::ForceInclude(0, BLOB)], &layers, 1.0, 1.0)
         .expect("satisfiable");
-    let pinned = compute_labels(&layers, &pins).unwrap();
+    let pinned = solve(&layers, &pins);
     assert!(labels_in(&pinned, 48, BLOB).iter().all(|&l| l == 0));
 }
 
@@ -229,7 +239,7 @@ fn force_exclude_region_contains_no_pixel_of_its_frame() {
         width: 8,
         height: 20,
     };
-    let free = compute_labels(&layers, &SeamPins::none()).unwrap();
+    let free = solve(&layers, &SeamPins::none());
     assert!(labels_in(&free, 48, region).contains(&1));
     let pins = rasterize(
         &[SeamConstraint::ForceExclude(1, region)],
@@ -238,7 +248,7 @@ fn force_exclude_region_contains_no_pixel_of_its_frame() {
         1.0,
     )
     .expect("satisfiable");
-    let pinned = compute_labels(&layers, &pins).unwrap();
+    let pinned = solve(&layers, &pins);
     let inside = labels_in(&pinned, 48, region);
     assert!(inside.iter().all(|&l| l == 2), "got {inside:?}");
 }
