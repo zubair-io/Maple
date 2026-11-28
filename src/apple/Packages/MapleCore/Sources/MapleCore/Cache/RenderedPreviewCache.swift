@@ -12,7 +12,8 @@
 //
 // Storage: .maple/previews/<urlHash>_<slot>_<variant>.jpg. The slot identifies
 // the photo's sidecar branch; a write removes the older files of its slot at
-// any width. Entries are invalidated on any key component change.
+// any width from disk, while memory keeps the other widths for the session.
+// Entries are invalidated on any key component change.
 
 import CoreImage
 import CryptoKit
@@ -159,9 +160,9 @@ public actor RenderedPreviewCache {
   /// directory is listed once per slot per session, to reach files an earlier
   /// run wrote (other widths, the pre-slot `<urlHash>_<variant>.jpg` names).
   /// Only this cache's own names for the same photo match; nothing else.
+  /// Memory keeps the slot's other widths: it is bounded already, and a window
+  /// at another width would otherwise lose its cold-open seed mid-session.
   private func removeSuperseded(in dir: URL, slotPrefix: String, keeping keptName: String) {
-    let keptKey = String(keptName.dropLast(".jpg".count))
-    memCache = memCache.filter { !$0.key.hasPrefix(slotPrefix) || $0.key == keptKey }
     let trackingKey = dir.path + "/" + slotPrefix
     if let previous = writtenNames.updateValue(keptName, forKey: trackingKey),
       previous != keptName
