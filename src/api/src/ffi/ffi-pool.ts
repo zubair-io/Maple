@@ -44,13 +44,10 @@ import { defaultChildWorkerFactory } from './ffi-child-worker.ts';
 import { WorkerSlotPool } from './ffi-pool-slots.ts';
 import { admitDecode } from './ffi-pool-admission.ts';
 import { developRejection } from './unsupported-camera.ts';
-import {
-  decodeMemoryBudget,
-  DecodeMemoryBudget,
-  type DecodeCost,
-  type DecodeWeight,
-} from './decode-memory-budget.ts';
+import { decodeMemoryBudget, DecodeMemoryBudget, type DecodeCost } from './decode-memory-budget.ts';
 import type { PendingRequest, PoolWorker, WorkerFactory } from './ffi-pool-slots.ts';
+import type { PreviewProbe } from './raw_ffi-protocol.ts';
+import { previewProber } from './ffi-pool-probe.ts';
 
 /** The worker plumbing's public types are re-exported here: `ffi-pool.ts`
  * stays the single import site for consumers (`ffi-child-worker.ts`, the
@@ -92,11 +89,13 @@ class FfiWorkerPool {
   /** When set, availability is forced (tests bypass the real dylib probe). */
   private readonly availableOverride: boolean | null;
   private readonly budget: DecodeMemoryBudget;
+  private readonly previewProber: (rawPath: string) => Promise<PreviewProbe | null>;
 
   constructor(opts?: {
     workerFactory?: WorkerFactory;
     availableOverride?: boolean;
     budget?: DecodeMemoryBudget;
+    probeTimeoutMs?: number;
   }) {
     const factory = opts?.workerFactory ?? defaultChildWorkerFactory;
     this.budget = opts?.budget ?? decodeMemoryBudget();
@@ -104,6 +103,11 @@ class FfiWorkerPool {
     this.bitmapPool = new WorkerSlotPool(factory);
     this.bitmapPool.setPoolSize(BITMAP_POOL_SIZE);
     this.availableOverride = opts?.availableOverride ?? null;
+    this.previewProber = previewProber({
+      send: (request) => this.bitmapPool.enqueue(request),
+      nextId: () => this.requestId(),
+      timeoutMs: opts?.probeTimeoutMs,
+    });
   }
 
   /** True iff the native lib is present. False = caller should degrade (skip
@@ -167,25 +171,43 @@ class FfiWorkerPool {
     payload: { rawPath: string } & Record<string, unknown>,
   ): Promise<boolean> {
     const id = this.requestId();
-    const weight: DecodeWeight = type === 'renderThumb' ? 'extract' : 'develop';
-    return new Promise<boolean>((resolve, reject) => {
-      this.enqueue(
-        {
-          id,
-          post: (w) => w.postMessage({ type, id, ...payload }),
-          onResponse: (msg) => {
-            if (msg.type !== type) return false;
-            if (msg.ok) resolve(true);
-            else if (msg.error) reject(developRejection(msg.error, payload.rawPath));
-            else resolve(false);
-            return true;
+    const dispatch = (cost: DecodeCost) =>
+      new Promise<boolean>((resolve, reject) => {
+        this.enqueue(
+          {
+            id,
+            post: (w) => w.postMessage({ type, id, ...payload }),
+            onResponse: (msg) => {
+              if (msg.type !== type) return false;
+              if (msg.ok) resolve(true);
+              else if (msg.error) reject(developRejection(msg.error, payload.rawPath));
+              else resolve(false);
+              return true;
+            },
+            onError: reject,
           },
-          onError: reject,
-        },
-        'raw',
-        { weight, sourcePath: payload.rawPath },
-      );
-    });
+          'raw',
+          cost,
+        );
+      });
+    if (type !== 'renderThumb') return dispatch({ weight: 'develop', sourcePath: payload.rawPath });
+    const extract = (preview: PreviewProbe | null) =>
+      dispatch({
+        weight: 'extract',
+        sourcePath: payload.rawPath,
+        maxPx: Number(payload.maxPx),
+        preview,
+      });
+    return this.budget.capped()
+      ? this.probeEmbeddedPreview(payload.rawPath).then(extract)
+      : extract(null);
+  }
+
+  /** What an embedded-preview extraction of this RAW will decode, read from its headers by the
+   * bitmap lane's child so the parse stays out of this process. Null when the headers cannot say,
+   * the child fails or does not answer in time: the caller then reserves by file size. */
+  probeEmbeddedPreview(rawPath: string): Promise<PreviewProbe | null> {
+    return this.previewProber(rawPath);
   }
 
   /** Render a RAW thumbnail (AVIF) to disk. Resolves `true` on success;
@@ -349,7 +371,7 @@ class FfiWorkerPool {
           onError: reject,
         },
         'raw',
-        { weight: 'extract', sourcePath: rawPath },
+        { weight: 'baseline', sourcePath: rawPath },
       );
     });
   }
@@ -451,11 +473,13 @@ export function _createFfiPoolForTests(opts: {
   workerFactory: WorkerFactory;
   availableOverride?: boolean;
   budget?: DecodeMemoryBudget;
+  probeTimeoutMs?: number;
 }): FfiWorkerPool {
   return new FfiWorkerPool({
     workerFactory: opts.workerFactory,
     availableOverride: opts.availableOverride ?? true,
     budget: opts.budget ?? new DecodeMemoryBudget(),
+    probeTimeoutMs: opts.probeTimeoutMs,
   });
 }
 

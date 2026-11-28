@@ -27,6 +27,7 @@ describe('coerceFfiRequest', () => {
         'asShot',
         'exportRecipe',
         'histogram',
+        'previewProbe',
         'registerLensProfile',
         'renderBitmap',
         'renderDevelop',

@@ -495,6 +495,7 @@ pub(crate) enum IfdEntry {
     Short(u16, u16),                  // tag, value (single)
     Shorts(u16, Vec<u16>),            // tag, values
     Long(u16, u32),                   // tag, value (single)
+    Longs(u16, Vec<u32>),             // tag, values
     Bytes(u16, Vec<u8>),              // tag, values (count = len)
     Undefined(u16, Vec<u8>),          // tag, values (count = len) — TIFF type UNDEFINED (7)
     Ascii(u16, String),               // tag, NUL-terminated ASCII
@@ -509,6 +510,7 @@ impl IfdEntry {
             Self::Short(t, _) => *t,
             Self::Shorts(t, _) => *t,
             Self::Long(t, _) => *t,
+            Self::Longs(t, _) => *t,
             Self::Bytes(t, _) => *t,
             Self::Undefined(t, _) => *t,
             Self::Ascii(t, _) => *t,
@@ -521,7 +523,7 @@ impl IfdEntry {
     fn type_id(&self) -> u16 {
         match self {
             Self::Short(_, _) | Self::Shorts(_, _) => TYPE_SHORT,
-            Self::Long(_, _) => TYPE_LONG,
+            Self::Long(_, _) | Self::Longs(_, _) => TYPE_LONG,
             Self::Bytes(_, _) => TYPE_BYTE,
             Self::Undefined(_, _) => TYPE_UNDEFINED,
             Self::Ascii(_, _) => TYPE_ASCII,
@@ -536,6 +538,7 @@ impl IfdEntry {
             Self::Short(_, _) => 1,
             Self::Shorts(_, v) => v.len() as u32,
             Self::Long(_, _) => 1,
+            Self::Longs(_, v) => v.len() as u32,
             Self::Bytes(_, v) => v.len() as u32,
             Self::Undefined(_, v) => v.len() as u32,
             Self::Ascii(_, s) => s.len() as u32 + 1, // includes NUL
@@ -558,6 +561,11 @@ impl IfdEntry {
                 }
             }
             Self::Long(_, v) => write_u32_le(&mut buf, *v),
+            Self::Longs(_, v) => {
+                for &x in v {
+                    write_u32_le(&mut buf, x);
+                }
+            }
             Self::Bytes(_, v) => buf.extend_from_slice(v),
             Self::Undefined(_, v) => buf.extend_from_slice(v),
             Self::Ascii(_, s) => {
@@ -599,6 +607,9 @@ impl Ifd {
     }
     pub(crate) fn add_long(&mut self, tag: u16, value: u32) {
         self.entries.push(IfdEntry::Long(tag, value));
+    }
+    pub(crate) fn add_longs(&mut self, tag: u16, values: Vec<u32>) {
+        self.entries.push(IfdEntry::Longs(tag, values));
     }
     pub(crate) fn add_bytes(&mut self, tag: u16, values: Vec<u8>) {
         self.entries.push(IfdEntry::Bytes(tag, values));

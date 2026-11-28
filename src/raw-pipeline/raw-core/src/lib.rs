@@ -73,6 +73,7 @@ pub mod workflow;
 /// raw-wasm (browser, bytes-based) — see the module doc for why this lives
 /// here instead of forking per platform (#2010).
 pub mod preview;
+pub mod preview_probe;
 pub mod raster;
 pub use raster::{
     decode_raster, extract_tensor, probe_raster_metadata, resize_raster, FilterAlg, RasterImage,

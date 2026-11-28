@@ -2,7 +2,7 @@
  * Byte-denominated admission for native decodes and panorama stitches (#5467).
  *
  * A worker count bounds how many decodes run, not how much memory they take:
- * a 50 MP CR2 extraction peaks near 0.5 GB while developing the same file with
+ * a 50 MP CR2 extraction peaks near 0.4 GB while developing the same file with
  * its sidecar peaks at 4–7 GB, so sixteen develops at once asked for ~100 GB
  * of a 44 GB container and the kernel killed decode children. Each RAW-lane
  * request therefore reserves its estimated peak here before it reaches a
@@ -19,48 +19,117 @@
  */
 
 import { stat } from '../fs/mirrored.ts';
+import type { PreviewDecodePath, PreviewProbe } from './raw_ffi-protocol.ts';
 
 const MIB = 1024 * 1024;
 const GIB = 1024 * MIB;
 
-/** `extract` pulls the embedded JPEG; `develop` demosaics the sensor data. */
-export type DecodeWeight = 'extract' | 'develop';
+/** `baseline` is the as-shot white balance, which decodes the RAW. */
+export type DecodeWeight = 'extract' | 'baseline' | 'develop';
 
-export interface DecodeCost {
-  weight: DecodeWeight;
-  sourcePath: string;
-}
+export type DecodeCost =
+  | {
+      weight: 'extract';
+      sourcePath: string;
+      /** Anything but a positive number is unknown. */
+      maxPx: number;
+      preview: PreviewProbe | null;
+    }
+  | { weight: 'baseline' | 'develop'; sourcePath: string };
 
 /**
- * Peak RSS per source byte, measured 2026-10-28 on nine RAW fixtures (34–129 MB,
- * CR2/NEF/ARW/RAF/DNG/100 MP DNG) in a fresh process: extraction peaked at
- * 0.26–0.50 GB (at most 14× the file), develop at 3.5–12 GB (69–124× the file),
- * a sidecar recipe render at 2.7–3.8 GB. Compressed RAW stores ~1–2 bytes per
- * photosite, so the file size tracks the pixel count the decoder allocates for.
+ * Measured over RAW fixtures in a fresh process: develop 69–124× the file (3.5–12 GB), a sidecar
+ * recipe render 2.7–3.8 GB, the as-shot white balance 6.7–6.8× the file. Compressed RAW stores
+ * 1–2 bytes per photosite, so the file size tracks what the decoder allocates. An extraction whose
+ * preview the headers cannot size reserves the same way, as the file may be held whole.
  */
-const EXTRACT_BYTES_PER_SOURCE_BYTE = 12;
-const EXTRACT_FLOOR_BYTES = 512 * MIB;
+const FILE_SCALED_BYTES_PER_SOURCE_BYTE = 12;
+const FILE_SCALED_FLOOR_BYTES = 512 * MIB;
 const DEVELOP_BYTES_PER_SOURCE_BYTE = 128;
 const DEVELOP_FLOOR_BYTES = 1 * GIB;
 
-export function estimateDecodePeakBytes(weight: DecodeWeight, sourceBytes: number): number {
-  return weight === 'extract'
-    ? Math.max(EXTRACT_FLOOR_BYTES, sourceBytes * EXTRACT_BYTES_PER_SOURCE_BYTE)
+/**
+ * An extraction's peak follows the one image it decodes, so each constant is an envelope over
+ * whole-process RSS, 1.00–1.12× the peak at 512 and 1280 px output. The file term covers the
+ * paged reader holding the whole file. The lines extend past 1280 px and stop below 512.
+ */
+const EXTRACT_MARGIN = 1.3;
+const EXTRACT_MIN_MAX_PX = 512;
+// An idle child plus the encode of a small preview at 512 px, and how that grows to 1280 px.
+const EXTRACT_BASE_BYTES = 100_000_000;
+const EXTRACT_BASE_BYTES_PER_EXTRA_OUTPUT_PX = 80_000;
+// CR2, NEF and ARW previews of 1.7–50 MP at 512 px, and the growth of the slope to 1280 px.
+const CAMERA_JPEG_BYTES_PER_PIXEL = 4.1;
+const CAMERA_JPEG_BYTES_PER_PIXEL_PER_EXTRA_OUTPUT_PX = 0.00182;
+// Synthetic and real DNG previews of 12–102 MP: 8-bit raw and JPEG-compressed, 16-bit at 12 and
+// 50 MP, float at 12 and 25 MP.
+const GENERAL_READER_BYTES_PER_PIXEL: Record<Exclude<PreviewDecodePath, 'cameraJpeg'>, number> = {
+  int8: 12.8,
+  jpeg: 12.8,
+  int16: 14,
+  float: 28,
+};
+
+export function estimateFileScaledPeakBytes(sourceBytes: number): number {
+  return Math.max(FILE_SCALED_FLOOR_BYTES, sourceBytes * FILE_SCALED_BYTES_PER_SOURCE_BYTE);
+}
+
+function bytesPerPixel(path: PreviewDecodePath, extraOutputPx: number): number | null {
+  if (path === 'cameraJpeg') {
+    return (
+      CAMERA_JPEG_BYTES_PER_PIXEL + CAMERA_JPEG_BYTES_PER_PIXEL_PER_EXTRA_OUTPUT_PX * extraOutputPx
+    );
+  }
+  return GENERAL_READER_BYTES_PER_PIXEL[path] ?? null;
+}
+
+/** Falls back to the file-size estimate when the headers or the requested size are unknown. */
+export function estimateExtractPeakBytes(args: {
+  maxPx: number;
+  preview: PreviewProbe | null;
+  sourceBytes: number;
+}): number {
+  const { maxPx, preview, sourceBytes } = args;
+  const extraPx = Math.max(maxPx, EXTRACT_MIN_MAX_PX) - EXTRACT_MIN_MAX_PX;
+  const perPixel = preview ? bytesPerPixel(preview.path, extraPx) : null;
+  const known =
+    preview !== null &&
+    perPixel !== null &&
+    Number.isFinite(maxPx) &&
+    maxPx > 0 &&
+    Number.isFinite(preview.pixels) &&
+    preview.pixels > 0;
+  if (!known) return estimateFileScaledPeakBytes(sourceBytes);
+  const measured =
+    EXTRACT_BASE_BYTES +
+    EXTRACT_BASE_BYTES_PER_EXTRA_OUTPUT_PX * extraPx +
+    perPixel * preview.pixels;
+  return Math.ceil(measured * EXTRACT_MARGIN) + sourceBytes;
+}
+
+export function estimateDecodePeakBytes(
+  weight: 'baseline' | 'develop',
+  sourceBytes: number,
+): number {
+  return weight === 'baseline'
+    ? estimateFileScaledPeakBytes(sourceBytes)
     : Math.max(DEVELOP_FLOOR_BYTES, sourceBytes * DEVELOP_BYTES_PER_SOURCE_BYTE);
 }
 
-/** An unreadable source costs the floor; the decode itself reports why. */
+/** An unreadable source counts as empty, so it costs the floor; the decode itself reports why. */
 export async function estimateDecodeCost(cost: DecodeCost): Promise<number> {
   const sourceBytes = await stat(cost.sourcePath).then(
     (s) => s.size,
     () => 0,
   );
-  return estimateDecodePeakBytes(cost.weight, sourceBytes);
+  return cost.weight === 'extract'
+    ? estimateExtractPeakBytes({ maxPx: cost.maxPx, preview: cost.preview, sourceBytes })
+    : estimateDecodePeakBytes(cost.weight, sourceBytes);
 }
 
 /** The request-serving process and the worker tier hold separate budgets out of one configured
- * percentage; on-demand renders are mostly small extractions while the background stages carry
- * the bulk of the develops, so the request process takes the smaller share. */
+ * percentage; the background stages carry the develops and the bulk of the extractions, so the
+ * request process takes the smaller share. */
 export const REQUEST_PROCESS_BUDGET_SHARE = 0.25;
 export const WORKER_TIER_BUDGET_SHARE = 1 - REQUEST_PROCESS_BUDGET_SHARE;
 

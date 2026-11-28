@@ -8,10 +8,13 @@ import {
   DecodeMemoryBudgetError,
   estimateDecodeCost,
   estimateDecodePeakBytes,
+  estimateExtractPeakBytes,
+  estimateFileScaledPeakBytes,
   REQUEST_PROCESS_BUDGET_SHARE,
   WORKER_TIER_BUDGET_SHARE,
   type ReleaseReservation,
 } from './decode-memory-budget.ts';
+import type { PreviewDecodePath, PreviewProbe } from './raw_ffi-protocol.ts';
 
 const MIB = 1024 ** 2;
 const GIB = 1024 ** 3;
@@ -44,9 +47,141 @@ describe('budget math', () => {
     expect(budgetBytesForPercent(0, 44 * GIB)).toBeNull();
   });
 
-  it('estimates an extraction near the measured 0.5 GB and never below the floor', () => {
-    expect(estimateDecodePeakBytes('extract', 1 * MIB)).toBe(512 * MIB);
-    expect(estimateDecodePeakBytes('extract', 53_351_765)).toBe(53_351_765 * 12);
+  describe('extraction', () => {
+    /** Whole-process peak RSS in MB (median of 3, release build, 2026-11-28) against the size and
+     * decode path `maple_embedded_preview_probe` reports for the same file. */
+    const measured: Array<{
+      file: string;
+      maxPx: number;
+      pixels: number;
+      path: PreviewDecodePath;
+      peakMb: number;
+    }> = [
+      { file: 'CR2 50 MP', maxPx: 512, pixels: 50_320_896, path: 'cameraJpeg', peakMb: 297 },
+      { file: 'CR2 50 MP', maxPx: 1280, pixels: 50_320_896, path: 'cameraJpeg', peakMb: 390 },
+      { file: 'CR2 30 MP', maxPx: 1280, pixels: 30_105_600, path: 'cameraJpeg', peakMb: 297 },
+      { file: 'NEF 45 MP', maxPx: 1280, pixels: 45_441_024, path: 'cameraJpeg', peakMb: 371 },
+      { file: 'ARW 1.7 MP', maxPx: 1280, pixels: 1_745_280, path: 'cameraJpeg', peakMb: 135 },
+      { file: 'DNG 24 MP', maxPx: 512, pixels: 23_617_536, path: 'int8', peakMb: 326 },
+      { file: 'DNG 24 MP', maxPx: 1280, pixels: 23_617_536, path: 'int8', peakMb: 402 },
+      { file: 'DNG 0.6 MP', maxPx: 1280, pixels: 614_400, path: 'int8', peakMb: 98 },
+      { file: 'DNG 12 MP', maxPx: 1280, pixels: 12_000_000, path: 'int8', peakMb: 304 },
+      { file: 'DNG 50 MP', maxPx: 512, pixels: 50_000_000, path: 'int8', peakMb: 729 },
+      { file: 'DNG 102 MP', maxPx: 512, pixels: 101_756_928, path: 'int8', peakMb: 1370 },
+      { file: 'DNG 102 MP', maxPx: 1280, pixels: 101_756_928, path: 'int8', peakMb: 1319 },
+      { file: 'DNG 12 MP 16-bit', maxPx: 512, pixels: 12_000_000, path: 'int16', peakMb: 249 },
+      { file: 'DNG 12 MP 16-bit', maxPx: 1280, pixels: 12_000_000, path: 'int16', peakMb: 309 },
+      { file: 'DNG 50 MP 16-bit', maxPx: 512, pixels: 50_000_000, path: 'int16', peakMb: 732 },
+      { file: 'DNG 50 MP 16-bit', maxPx: 1280, pixels: 50_000_000, path: 'int16', peakMb: 832 },
+      { file: 'DNG 12 MP float', maxPx: 512, pixels: 12_000_000, path: 'float', peakMb: 390 },
+      { file: 'DNG 12 MP float', maxPx: 1280, pixels: 12_000_000, path: 'float', peakMb: 463 },
+      { file: 'DNG 25 MP float', maxPx: 512, pixels: 25_000_000, path: 'float', peakMb: 721 },
+      { file: 'DNG 25 MP float', maxPx: 1280, pixels: 25_000_000, path: 'float', peakMb: 823 },
+      { file: 'DNG 12 MP JPEG', maxPx: 512, pixels: 12_000_000, path: 'jpeg', peakMb: 195 },
+      { file: 'DNG 12 MP JPEG', maxPx: 1280, pixels: 12_000_000, path: 'jpeg', peakMb: 280 },
+      { file: 'DNG 50 MP JPEG', maxPx: 512, pixels: 50_000_000, path: 'jpeg', peakMb: 634 },
+      { file: 'DNG 50 MP JPEG', maxPx: 1280, pixels: 50_000_000, path: 'jpeg', peakMb: 609 },
+    ];
+
+    it.each(measured)('bounds the measured peak with the 30% margin: $file at $maxPx px', (m) => {
+      const reserved = estimateExtractPeakBytes({
+        maxPx: m.maxPx,
+        preview: { pixels: m.pixels, path: m.path },
+        sourceBytes: 0,
+      });
+      expect(reserved).toBeGreaterThanOrEqual(m.peakMb * 1e6 * 1.3);
+    });
+
+    it('follows the preview, not the file: a 100 MP RAW with a small preview is cheap', () => {
+      const small: PreviewProbe = { pixels: 614_400, path: 'int8' };
+      const file = 129_500_000;
+      const reserved = estimateExtractPeakBytes({ maxPx: 512, preview: small, sourceBytes: file });
+      expect(reserved).toBeLessThan(300e6);
+      expect(estimateFileScaledPeakBytes(file)).toBeGreaterThan(1.5e9);
+    });
+
+    it('reserves a full-size 100 MP DNG preview above the 1.32 GB it measured, plus the file', () => {
+      const preview: PreviewProbe = { pixels: 101_756_928, path: 'int8' };
+      const reserved = estimateExtractPeakBytes({
+        maxPx: 1280,
+        preview,
+        sourceBytes: 305_279_638,
+      });
+      expect(reserved).toBeGreaterThan(1.32e9 * 1.3 + 305e6);
+      expect(reserved).toBeLessThan(2.5e9);
+    });
+
+    it('costs each decode path at its own rate', () => {
+      const reserve = (decodePath: PreviewDecodePath) =>
+        estimateExtractPeakBytes({
+          maxPx: 1280,
+          preview: { pixels: 20_000_000, path: decodePath },
+          sourceBytes: 0,
+        });
+      expect(reserve('cameraJpeg')).toBeLessThan(reserve('int8'));
+      expect(reserve('int8')).toBeLessThan(reserve('int16'));
+      expect(reserve('int16')).toBeLessThan(reserve('float'));
+      expect(reserve('jpeg')).toBe(reserve('int8'));
+    });
+
+    it('costs a larger output more, and a bigger preview more', () => {
+      const preview: PreviewProbe = { pixels: 20_000_000, path: 'cameraJpeg' };
+      const reserve = (maxPx: number, p = preview) =>
+        estimateExtractPeakBytes({ maxPx, preview: p, sourceBytes: 0 });
+      expect(reserve(1280)).toBeGreaterThan(reserve(512));
+      expect(reserve(512, { ...preview, pixels: 40_000_000 })).toBeGreaterThan(reserve(512));
+    });
+
+    it('adds the whole file on top of the decode', () => {
+      const preview: PreviewProbe = { pixels: 20_000_000, path: 'cameraJpeg' };
+      const bare = estimateExtractPeakBytes({ maxPx: 512, preview, sourceBytes: 0 });
+      expect(estimateExtractPeakBytes({ maxPx: 512, preview, sourceBytes: 77_000_000 })).toBe(
+        bare + 77_000_000,
+      );
+    });
+
+    const someJpeg: PreviewProbe = { pixels: 1_000_000, path: 'cameraJpeg' };
+    it.each([
+      ['no probe result', 512, null],
+      ['a missing size', undefined, someJpeg],
+      ['a NaN size', Number.NaN, someJpeg],
+      ['a zero size', 0, someJpeg],
+      ['an infinite size', Infinity, someJpeg],
+      ['a probe of zero pixels', 512, { pixels: 0, path: 'int8' }],
+      ['a NaN pixel count', 512, { pixels: Number.NaN, path: 'int8' }],
+      ['a path this build does not know', 512, { pixels: 1_000_000, path: 'wavelet' }],
+    ])('falls back to the file-size multiple for %s', (_name, maxPx, preview) => {
+      const reserve = (sourceBytes: number) =>
+        estimateExtractPeakBytes({
+          maxPx: maxPx as number,
+          preview: preview as PreviewProbe | null,
+          sourceBytes,
+        });
+      expect(reserve(129_500_000)).toBe(129_500_000 * 12);
+      expect(reserve(1 * MIB)).toBe(512 * MIB);
+    });
+
+    it('reads the file size from disk, and an unreadable file counts as empty', async () => {
+      const dir = mkdtempSync(path.join(tmpdir(), 'maple-budget-'));
+      try {
+        const file = path.join(dir, 'a.dng');
+        writeFileSync(file, Buffer.alloc(16 * MIB));
+        const preview: PreviewProbe = { pixels: 2_000_000, path: 'cameraJpeg' };
+        const cost = (sourcePath: string) =>
+          estimateDecodeCost({ weight: 'extract', sourcePath, maxPx: 512, preview });
+        const unreadable = await cost(path.join(dir, 'gone.dng'));
+        expect(await cost(file)).toBe(unreadable + 16 * MIB);
+        expect(unreadable).toBe(estimateExtractPeakBytes({ maxPx: 512, preview, sourceBytes: 0 }));
+      } finally {
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+  });
+
+  it('keeps the white-balance baseline on the file-size multiple it was measured at', () => {
+    expect(estimateDecodePeakBytes('baseline', 1 * MIB)).toBe(512 * MIB);
+    expect(estimateDecodePeakBytes('baseline', 129_500_000)).toBe(129_500_000 * 12);
+    expect(estimateDecodePeakBytes('baseline', 129_500_000)).toBeGreaterThan(873e6);
   });
 
   it('estimates a develop above the measured 7.2 GB peak of a 63 MB CR2', () => {

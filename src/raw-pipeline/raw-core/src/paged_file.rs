@@ -15,6 +15,8 @@ pub(crate) const EXTENT_ALIGN: usize = 1 << 20;
 pub(crate) const MAX_EXTENTS: usize = 8;
 /// Once the pieces would reach half the file, paging has little left to save.
 const PIECEWISE_LIMIT_DIVISOR: u64 = 2;
+/// A header-only source may still hold a file this small whole.
+const HEADER_ONLY_WHOLE_FILE_LIMIT: usize = 16 << 20;
 
 struct Extent {
     start: usize,
@@ -46,6 +48,8 @@ fn same_error(error: &io::Error) -> io::Error {
 
 pub struct PagedFile<R> {
     len: usize,
+    /// False for a header probe, which must never load the file whole.
+    whole_file_allowed: bool,
     /// Filled in order and never replaced, so a slice handed out stays valid;
     /// the last slot holds the whole file.
     extents: [OnceLock<Extent>; MAX_EXTENTS + 1],
@@ -55,8 +59,19 @@ pub struct PagedFile<R> {
 impl<R: Read + Seek> PagedFile<R> {
     /// `len` is the source's length in bytes, which every read is checked against.
     pub fn new(reader: R, len: NonZeroUsize) -> Self {
+        Self::with_whole_file_fallback(reader, len, true)
+    }
+
+    /// A source that only ever holds a few megabyte-aligned pieces: a read that would need the
+    /// rest of the file fails instead, so a header probe cannot be made to hold a whole RAW.
+    pub fn header_only(reader: R, len: NonZeroUsize) -> Self {
+        Self::with_whole_file_fallback(reader, len, false)
+    }
+
+    fn with_whole_file_fallback(reader: R, len: NonZeroUsize, whole_file_allowed: bool) -> Self {
         Self {
             len: len.get(),
+            whole_file_allowed,
             extents: std::array::from_fn(|_| OnceLock::new()),
             progress: Mutex::new(Progress {
                 reader,
@@ -155,6 +170,14 @@ impl<R: Read + Seek> PagedFile<R> {
     fn load_whole(&self, progress: &mut Progress<R>) -> io::Result<&[u8]> {
         if let Some(whole) = self.loaded(0, self.len) {
             return Ok(whole);
+        }
+        if !self.whole_file_allowed && self.len > HEADER_ONLY_WHOLE_FILE_LIMIT {
+            let refusal = io::Error::new(
+                io::ErrorKind::OutOfMemory,
+                "a header-only source does not load the whole file",
+            );
+            progress.failure = Some(same_error(&refusal));
+            return Err(refusal);
         }
         self.load(
             progress,

@@ -25,6 +25,7 @@ import {
 import { child as childLogger } from '../log.ts';
 import { developRenderSucceeded } from './unsupported-camera.ts';
 import type { HistogramBins } from '../thumbs/histogram.ts';
+import type { PreviewDecodePath, PreviewProbe } from './raw_ffi-protocol.ts';
 import type * as BunFfi from 'bun:ffi';
 
 const log = childLogger('raw-ffi');
@@ -88,6 +89,8 @@ export interface RawFfi {
    * it, to anything other than the default model. Absent on a dylib built
    * before #5231; callers then treat the sidecar as authored. */
   xmpHasRenderAdjustments?(xmp: string): { authored: boolean } | { error: string };
+  /** Null when the headers cannot say; absent on a dylib that predates the probe. */
+  embeddedPreviewProbe?(rawAbsPath: string): PreviewProbe | null;
   asShotWhiteBalance(rawAbsPath: string): { temperature: number; tint: number } | null;
   /**
    * Render a RAW+XMP and return a 3×256 RGB histogram (R/G/B channel counts),
@@ -280,8 +283,10 @@ function loadFfi(): RawFfi | null {
     });
 
     const xmpHasRenderAdjustments = bindSidecarAdjustmentCheck(libPath);
+    const embeddedPreviewProbe = bindPreviewProbe(libPath);
     return {
       ...(xmpHasRenderAdjustments ? { xmpHasRenderAdjustments } : {}),
+      ...(embeddedPreviewProbe ? { embeddedPreviewProbe } : {}),
       asShotWhiteBalance(rawAbsPath) {
         const raw = Buffer.from(rawAbsPath + '\0');
         const pair = Buffer.alloc(8);
@@ -387,6 +392,41 @@ function loadFfi(): RawFfi | null {
   } catch (err) {
     log.error({ err: err instanceof Error ? err.message : err }, 'failed to load native library');
     return null;
+  }
+}
+
+/** Mirrors `raw_core::preview_probe::DecodePath`. */
+const previewDecodePaths: Record<number, PreviewDecodePath | undefined> = {
+  1: 'cameraJpeg',
+  2: 'int8',
+  3: 'jpeg',
+  4: 'int16',
+  5: 'float',
+};
+
+/** Bound on its own so a dylib that predates the symbol still loads every other entry. */
+function bindPreviewProbe(libPath: string): RawFfi['embeddedPreviewProbe'] {
+  try {
+    const { dlopen, FFIType, ptr } = require('bun:ffi') as typeof BunFfi;
+    const { symbols } = dlopen(libPath, {
+      maple_embedded_preview_probe: {
+        args: [FFIType.cstring, FFIType.ptr],
+        returns: FFIType.i32,
+      },
+    });
+    return (rawAbsPath) => {
+      const rawPath = Buffer.from(rawAbsPath + '\0');
+      const values = new BigUint64Array(2);
+      const rc = symbols.maple_embedded_preview_probe(ptr(rawPath), ptr(values)) as number;
+      const decodePath = previewDecodePaths[Number(values[1])];
+      return rc === 0 && decodePath ? { pixels: Number(values[0]), path: decodePath } : null;
+    };
+  } catch (err) {
+    log.warn(
+      { libPath, err: err instanceof Error ? err.message : err },
+      'maple_embedded_preview_probe unavailable; extraction memory is reserved by file size',
+    );
+    return undefined;
   }
 }
 
