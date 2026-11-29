@@ -229,6 +229,7 @@ WORKFLOW_CONSUMERS = {
             "android-distribution",
             "azure-test-server",
             "cloudflare",
+            "core-freshness",
             "deploy-drive-connect",
             "deploy-hosted",
             "deploy-thumb-cache",
@@ -262,6 +263,9 @@ def dependencies(path):
         return {"release"}
     if path in ("tools/generate_nlm_exp_table.py", "tools/test_nlm_exp_table.py"):
         return {"codegen"}
+    # core-freshness.yml and its script gate pull requests themselves.
+    if path in ("tools/core_freshness.py", "tools/test_ci_core_freshness.py"):
+        return {"ci"}
     # linux.yml and cloudflare.yml filter on these trees; no selected suite builds them.
     if path.startswith("src/linux/"):
         return frozenset()
