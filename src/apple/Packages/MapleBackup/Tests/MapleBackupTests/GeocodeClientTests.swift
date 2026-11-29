@@ -68,4 +68,26 @@ final class GeocodeClientTests: XCTestCase {
             // Network errors propagate so the engine can retry with backoff.
         }
     }
+
+    func testATransportCarriesTheLookup() async throws {
+        let sent = SentRequests()
+        let client = GeocodeClient(baseURL: URL(string: "https://server.example")!) { request in
+            await sent.append(request)
+            let response = HTTPURLResponse(
+                url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (Data(#"{"place":{"pois":[],"rollups":{"locality":"Kyoto"}}}"#.utf8), response)
+        }
+
+        let loc = try await client.lookup(lat: 35.01, lon: 135.77)
+
+        XCTAssertEqual(loc, "Kyoto")
+        let urls = await sent.requests.map { $0.url?.absoluteString }
+        XCTAssertEqual(
+            urls, ["https://server.example/api/geocode/reverse?lat=35.01&lon=135.77&precision=4"])
+    }
+}
+
+private actor SentRequests {
+    private(set) var requests: [URLRequest] = []
+    func append(_ request: URLRequest) { requests.append(request) }
 }
