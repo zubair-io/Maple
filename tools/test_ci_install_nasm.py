@@ -78,6 +78,11 @@ shift
 exec "$@"
 """
 
+NOT_INSTALLED_NASM_STUB = """\
+#!/usr/bin/env bash
+exit 127
+"""
+
 UNAME_STUB = """\
 #!/usr/bin/env bash
 echo Linux
@@ -111,6 +116,7 @@ class Runner:
             "sudo": SUDO_STUB,
             "timeout": TIMEOUT_STUB,
             "uname": UNAME_STUB,
+            "nasm": NOT_INSTALLED_NASM_STUB,
             "nasm.real": NASM_STUB,
         }.items():
             write_executable(self.bin / name, text)
