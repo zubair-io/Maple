@@ -1,9 +1,13 @@
 """Release orchestration smoke tests: real local remote, fake GitHub/build transport."""
 
 import copy
+import io
 import json
 import os
+import stat
 import subprocess
+import tempfile
+import unittest
 from pathlib import Path
 from unittest.mock import patch
 
@@ -382,3 +386,52 @@ class MainCITests(GitFixture):
                 self.assertRaises(ValueError),
             ):
                 control.require_green_main("owner/repo", self.main)
+
+
+class StatusApiTests(unittest.TestCase):
+    def fake_gh(self, post_error):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        script = Path(directory.name) / "gh"
+        script.write_text(
+            "#!/bin/sh\ncat >/dev/null\n"
+            'case "$*" in\n'
+            f'  *"--method POST"*) echo "{post_error}" >&2; exit 1;;\n'
+            "  *) echo '[]';;\n"
+            "esac\n"
+        )
+        script.chmod(script.stat().st_mode | stat.S_IEXEC)
+        patcher = patch.dict(
+            os.environ,
+            {"PATH": f"{directory.name}{os.pathsep}{os.environ['PATH']}"},
+        )
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def post(self):
+        control.status("owner/repo", {"head": {"sha": "a" * 40}}, "pending", "waiting")
+
+    def test_limit_error_from_the_real_api_becomes_status_limit_error(self):
+        self.fake_gh(
+            "gh: Validation failed: This SHA and context has reached the maximum number of statuses."
+        )
+        with patch("sys.stderr", new_callable=io.StringIO) as relayed:
+            with self.assertRaisesRegex(control.StatusLimitError, "a" * 40):
+                self.post()
+        self.assertEqual(relayed.getvalue().count("maximum number of statuses"), 1)
+        self.assertFalse(relayed.getvalue().endswith("\n\n"))
+
+    def test_other_api_failures_stay_unconverted(self):
+        self.fake_gh("gh: Bad credentials")
+        with self.assertRaises(subprocess.CalledProcessError) as raised:
+            self.post()
+        self.assertNotIsInstance(raised.exception, control.StatusLimitError)
+
+    def test_empty_stderr_is_not_relayed_as_a_blank_line(self):
+        self.fake_gh("")
+        with (
+            patch("sys.stderr", new_callable=io.StringIO) as relayed,
+            self.assertRaises(subprocess.CalledProcessError),
+        ):
+            self.post()
+        self.assertEqual(relayed.getvalue(), "")

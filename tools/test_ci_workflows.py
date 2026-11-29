@@ -422,6 +422,10 @@ class WorkflowTests(unittest.TestCase):
             "(github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/next-v')) || github.event_name == 'merge_group'",
         )
 
+    def test_handoff_refresh_locks_a_draft_when_it_becomes_ready(self):
+        types = workflow("release-handoff")[True]["pull_request_target"]["types"]
+        self.assertIn("ready_for_review", types)
+
     def test_merge_group_handoff_runs_do_not_share_the_serialized_queue(self):
         config = workflow("release-handoff")
         group = config["concurrency"]["group"]
