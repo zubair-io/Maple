@@ -6,7 +6,7 @@ export default defineConfig({
   reporter: [['list'], ['json', { outputFile: 'test-results/auto-fit/results.json' }]],
   webServer: Array.isArray(workflow.webServer)
     ? workflow.webServer
-        .filter((server) => server.port === 4520)
+        .filter((server) => server.command.includes('ng serve'))
         .map((server) => ({ ...server, timeout: 120000 }))
     : workflow.webServer,
 });

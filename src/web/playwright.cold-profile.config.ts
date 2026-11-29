@@ -5,6 +5,6 @@ export default defineConfig({
   testMatch: 'cold-profile.physical.ts',
   reporter: [['list'], ['json', { outputFile: 'test-results/cold-profile/results.json' }]],
   webServer: Array.isArray(workflow.webServer)
-    ? workflow.webServer.filter((server) => server.port === 4520)
+    ? workflow.webServer.filter((server) => server.command.includes('ng serve'))
     : workflow.webServer,
 });

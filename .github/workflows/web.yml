@@ -463,6 +463,8 @@ jobs:
         id: self_hosted_export_retry_report
         working-directory: src/web
         run: |
+          echo "listeners on 4518-4520:"
+          ss -ltnp | grep -E ':45(18|19|20)[[:space:]]' || true
           bun x playwright test --config playwright.export-original-retry.config.ts
           python3 ../../tools/check_export_retry_evidence.py test-results/export-original-retry/results.json self-hosted
           cp test-results/export-original-retry/results.json "$RUNNER_TEMP/self-hosted-export-retry-results.json"
@@ -471,11 +473,15 @@ jobs:
         id: opfs_cleanup_report
         working-directory: src/web
         run: |
+          echo "listeners on 4518-4520:"
+          ss -ltnp | grep -E ':45(18|19|20)[[:space:]]' || true
           bun x playwright test --config playwright.workflow.config.ts lens-index-cleanup.spec.ts opfs-write-failure.spec.ts
           cp test-results/workflow/results.json "$RUNNER_TEMP/lens-index-cleanup-results.json"
       - name: Qualify white balance, Auto Tone and lens gestures
         working-directory: src/web
         run: |
+          echo "listeners on 4518-4520:"
+          ss -ltnp | grep -E ':45(18|19|20)[[:space:]]' || true
           bun x playwright test --config playwright.workflow.config.ts white-balance-workflow.spec.ts lens-gesture-workflow.spec.ts
           python3 ../../tools/check_web_editor_evidence.py test-results/workflow/results.json
       - name: Preserve white balance and Auto Tone report
@@ -489,12 +495,16 @@ jobs:
         id: geometry_report
         working-directory: src/web
         run: |
+          echo "listeners on 4518-4520:"
+          ss -ltnp | grep -E ':45(18|19|20)[[:space:]]' || true
           bun x playwright test --config playwright.workflow.config.ts '(^|/)geometry-gesture-workflow\.spec\.ts$'
           python3 ../../tools/check_web_geometry_evidence.py test-results/workflow/results.json
           cp test-results/workflow/results.json "$RUNNER_TEMP/geometry-gesture-results.json"
       - name: Qualify 100 repeated cycles on each Web deployment
         working-directory: src/web
         run: |
+          echo "listeners on 4518-4520:"
+          ss -ltnp | grep -E ':45(18|19|20)[[:space:]]' || true
           bun x playwright test --config playwright.workflow.config.ts repeated-workflow.spec.ts
           python3 ../../tools/check_web_cycle_evidence.py test-results/workflow/results.json
       # Playwright cleans test-results before its next run. Restore the separate
