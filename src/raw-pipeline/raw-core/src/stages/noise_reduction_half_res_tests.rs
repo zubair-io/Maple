@@ -147,6 +147,28 @@ fn an_isolated_hot_pixel_leaves_no_colour_spike_at_the_default_amount() {
     );
 }
 
+/// A one-pixel colour line has two neighbours along it carrying the same
+/// detail, so the clamp keeps it while still flattening a lone speck of the
+/// same colour.
+#[test]
+fn a_one_pixel_colour_line_keeps_its_chroma_at_the_default_amount() {
+    let (w, h, col) = (32u32, 24u32, 13u32);
+    let mut img = flat_with_hot_pixel(w, h, (col, 0));
+    let (field, line) = (img.pixels[0], img.pixels[col as usize]);
+    for r in 0..h {
+        img.pixels[(r * w + col) as usize] = line;
+    }
+    let spike = chroma_offset(line, field);
+    run(&mut img, 25.0, (0, 0));
+    let kept = (4..h - 4)
+        .map(|r| chroma_offset(img.pixels[(r * w + col) as usize], field))
+        .fold(f32::INFINITY, f32::min);
+    assert!(
+        kept > 0.5 * spike,
+        "a chroma line of {spike:.4} keeps only {kept:.4} after chroma NR"
+    );
+}
+
 /// The clamp ramps in with the amount, so the slider has no step anywhere
 /// between identity at 0 and full half-resolution chroma at 100. Two
 /// measures: the whole render never moves a pixel by 0.025 per half step
@@ -200,21 +222,83 @@ fn the_hot_pixel_fades_without_a_step_across_the_slider() {
     );
 }
 
+/// A 3×3 window whose denoised samples span `range` and whose add-back is
+/// `centre` in the middle and `ring` at the listed neighbour indices
+/// (row-major, 4 is the centre), `fill` elsewhere.
+fn despeckled(
+    range: (f32, f32),
+    centre: f32,
+    ring: &[(usize, f32)],
+    rows: [bool; 3],
+    strength: f32,
+) -> f32 {
+    let mut denoised = [range.0; 9];
+    denoised[8] = range.1;
+    let mut added = [(range.0 + range.1) / 2.0; 9];
+    added[4] = centre;
+    for &(k, v) in ring {
+        added[k] = v;
+    }
+    Window {
+        denoised: &denoised,
+        added: &added,
+        w: 3,
+    }
+    .despeckle(1, rows, strength)
+}
+
 /// Texture within the margin of its neighbourhood's range passes untouched;
 /// only the excess beyond it is pulled in.
 #[test]
 fn the_clamp_leaves_values_within_the_margin_alone() {
     let range = (0.010, 0.020);
+    let all = [true; 3];
     let inside_margin = range.1 + 0.8 * DESPECKLE_MARGIN;
     let close = |got: f32, want: f32| assert!((got - want).abs() < 1e-7, "{got} != {want}");
-    assert_eq!(despeckle(inside_margin, Some(range), 1.0), inside_margin);
+    assert_eq!(
+        despeckled(range, inside_margin, &[], all, 1.0),
+        inside_margin
+    );
     close(
-        despeckle(range.0 - 0.1, Some(range), 1.0),
+        despeckled(range, range.0 - 0.1, &[], all, 1.0),
         range.0 - DESPECKLE_MARGIN,
     );
     close(
-        despeckle(range.1 + 0.1, Some(range), 0.5),
+        despeckled(range, range.1 + 0.1, &[], all, 0.5),
         0.5 * (range.1 + 0.1) + 0.5 * (range.1 + DESPECKLE_MARGIN),
+    );
+}
+
+/// Two neighbours beyond the widened range on the pixel's own side (a thin
+/// line through it) keep its add-back; one, the wrong side, or a neighbour
+/// outside the frame does not.
+#[test]
+fn neighbour_support_keeps_a_line_but_not_a_speck() {
+    let range = (0.010, 0.020);
+    let (all, no_top) = ([true; 3], [false, true, true]);
+    let high = range.1 + 0.1;
+    let clamped = range.1 + DESPECKLE_MARGIN;
+    let close = |got: f32, want: f32| assert!((got - want).abs() < 1e-7, "{got} != {want}");
+    assert_eq!(
+        despeckled(range, high, &[(3, high), (5, high)], all, 1.0),
+        high
+    );
+    assert_eq!(
+        despeckled(range, high, &[(0, high), (8, high)], all, 1.0),
+        high
+    );
+    close(despeckled(range, high, &[(3, high)], all, 1.0), clamped);
+    close(
+        despeckled(range, high, &[(3, high), (5, range.0 - 0.1)], all, 1.0),
+        clamped,
+    );
+    close(
+        despeckled(range, high, &[(1, high), (5, range.1)], all, 1.0),
+        clamped,
+    );
+    close(
+        despeckled(range, high, &[(1, high), (2, high)], no_top, 1.0),
+        clamped,
     );
 }
 

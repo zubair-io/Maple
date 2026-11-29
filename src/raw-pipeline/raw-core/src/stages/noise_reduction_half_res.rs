@@ -13,8 +13,11 @@
 //! An isolated chroma spike (a hot pixel) is exactly that finest-scale
 //! detail, so the add-back may not carry a pixel more than
 //! [`DESPECKLE_MARGIN`] outside the range of the denoised chroma over its 3×3
-//! neighbourhood; the clamp ramps in up to the default amount so the slider
-//! stays continuous at 0.
+//! neighbourhood, unless at least [`DESPECKLE_SUPPORT`] of its eight
+//! neighbours land beyond that widened range on the same side: a one-pixel
+//! colour line has two such neighbours along it, a lone speck has none. The
+//! clamp ramps in up to the default amount so the slider stays continuous
+//! at 0.
 //!
 //! The block grid and the fixed 0.25 / 0.75 upsampling weights depend only
 //! on frame coordinates, so a tile or native window whose buffer starts at
@@ -33,9 +36,10 @@ const HALF_RES_SEARCH_RADIUS: usize = 2;
 
 /// Native pixels per side a tile needs beyond its inner rect: the half-res
 /// NLM stencil and one block of bilinear support, in native pixels, plus a
-/// partial block at an odd buffer edge, plus the despeckle clamp's 3×3 ring.
+/// partial block at an odd buffer edge, plus the despeckle clamp's 3×3 range
+/// and the neighbours' add-back its support test reads one ring further out.
 pub const HALF_RES_CHROMA_REACH_PX: usize =
-    2 * (CHROMA_PATCH_RADIUS + HALF_RES_SEARCH_RADIUS + 1) + 2 + 1;
+    2 * (CHROMA_PATCH_RADIUS + HALF_RES_SEARCH_RADIUS + 1) + 2 + 2;
 
 /// The amount (the default `nr_color`) from which the despeckle clamp applies
 /// in full; below it the clamp blends in linearly so amount 0 stays identity.
@@ -47,8 +51,12 @@ const DESPECKLE_FULL_AMOUNT: f32 = 25.0;
 /// enough pixels to shift the Auto profile fit (#1627 banding gate).
 const DESPECKLE_MARGIN: f32 = 0.005;
 
-/// Output rows per parallel band; each band upsamples one extra denoised row
-/// above and below for the clamp's 3×3 range.
+/// Neighbours beyond the widened range on a pixel's own side that let it keep
+/// its add-back; one is not enough to hold the Auto fit's reference budgets.
+const DESPECKLE_SUPPORT: usize = 2;
+
+/// Output rows per parallel band; each band upsamples one extra row above and
+/// below for the clamp's 3×3 range and support test.
 const BAND_ROWS: usize = 32;
 
 /// Block grid of a buffer whose first pixel sits at frame coordinate
@@ -115,30 +123,64 @@ fn sample(plane: &[f32], stride: usize, x: Axis, y: Axis, c: usize, r: usize) ->
     0.75 * (0.75 * at(xn, yn) + 0.25 * at(xf, yn)) + 0.25 * (0.75 * at(xn, yf) + 0.25 * at(xf, yf))
 }
 
-/// `value` pulled `strength` of the way into `range` widened by
-/// [`DESPECKLE_MARGIN`]. A non-finite value, or a neighbourhood with no
-/// finite sample (a NaN or infinite sensel nearby), is left alone for the
-/// endcap scrub, exactly as before the clamp existed.
-fn despeckle(value: f32, range: Option<(f32, f32)>, strength: f32) -> f32 {
-    match range {
-        Some((lo, hi)) if value.is_finite() => {
-            value + strength * (value.clamp(lo - DESPECKLE_MARGIN, hi + DESPECKLE_MARGIN) - value)
-        }
-        _ => value,
-    }
+/// Rows `r - 1 ..= r + 1` of a band, each `w` long: the upsampled denoised
+/// plane and the add-back, the pre-clamp value.
+struct Window<'a> {
+    denoised: &'a [f32],
+    added: &'a [f32],
+    w: usize,
 }
 
-/// Range of the finite samples of the three-row window `lines` (each `w`
-/// long) over columns `c - 1 ..= c + 1`, edge-replicated.
-fn range_3x3(lines: &[f32], w: usize, c: usize) -> Option<(f32, f32)> {
-    let cols = [c.saturating_sub(1), c, (c + 1).min(w - 1)];
-    (0..9)
-        .map(|k| lines[(k / 3) * w + cols[k % 3]])
-        .filter(|v| v.is_finite())
-        .fold(None, |range, v| match range {
-            None => Some((v, v)),
-            Some((lo, hi)) => Some((f32::min(lo, v), f32::max(hi, v))),
-        })
+impl Window<'_> {
+    /// The add-back at column `c`, pulled `strength` of the way into the 3×3
+    /// denoised range widened by [`DESPECKLE_MARGIN`] unless
+    /// [`DESPECKLE_SUPPORT`] in-frame neighbours lie beyond it on the same
+    /// side. A non-finite value, or a neighbourhood with no finite denoised
+    /// sample (a NaN or infinite sensel nearby), is left alone for the endcap
+    /// scrub, exactly as before the clamp existed.
+    fn despeckle(&self, c: usize, rows: [bool; 3], strength: f32) -> f32 {
+        let value = self.added[self.w + c];
+        let Some((lo, hi)) = self.range(c) else {
+            return value;
+        };
+        let (lo, hi) = (lo - DESPECKLE_MARGIN, hi + DESPECKLE_MARGIN);
+        let side = |v: f32| (v > hi) as i8 - (v < lo) as i8;
+        let own = side(value);
+        if !value.is_finite() || own == 0 {
+            return value;
+        }
+        let support = (0..9)
+            .filter(|&k| k != 4 && rows[k / 3])
+            .filter_map(|k| {
+                self.column(c, k % 3)
+                    .map(|col| self.added[(k / 3) * self.w + col])
+            })
+            .filter(|&v| side(v) == own)
+            .count();
+        if support >= DESPECKLE_SUPPORT {
+            value
+        } else {
+            value + strength * (value.clamp(lo, hi) - value)
+        }
+    }
+
+    /// Column `c - 1 + dc`, or `None` past the buffer edge.
+    fn column(&self, c: usize, dc: usize) -> Option<usize> {
+        (c + dc).checked_sub(1).filter(|&col| col < self.w)
+    }
+
+    /// Range of the finite denoised samples over columns `c - 1 ..= c + 1`,
+    /// edge-replicated.
+    fn range(&self, c: usize) -> Option<(f32, f32)> {
+        let cols = [c.saturating_sub(1), c, (c + 1).min(self.w - 1)];
+        (0..9)
+            .map(|k| self.denoised[(k / 3) * self.w + cols[k % 3]])
+            .filter(|v| v.is_finite())
+            .fold(None, |range, v| match range {
+                None => Some((v, v)),
+                Some((lo, hi)) => Some((f32::min(lo, v), f32::max(hi, v))),
+            })
+    }
 }
 
 /// `origin` is the buffer's top-left in the developed frame: `(0, 0)` for a
@@ -219,32 +261,51 @@ fn denoise(
         .for_each(|(band, rows)| {
             let first = band * BAND_ROWS;
             let count = rows.len() / w;
-            let lines = |den: &[f32]| -> Vec<f32> {
+            let row_of = |k: usize| (first + k).saturating_sub(1).min(h - 1);
+            let lines = |f: &dyn Fn(usize, usize) -> f32| -> Vec<f32> {
                 (0..count + 2)
-                    .flat_map(|k| {
-                        let r = (first + k).saturating_sub(1).min(h - 1);
-                        (0..w).map(move |c| sample(den, stride, x, y, c, r))
-                    })
+                    .flat_map(|k| (0..w).map(move |c| (row_of(k), c)))
+                    .map(|(r, c)| f(r, c))
                     .collect()
             };
-            let (lines_a, lines_b) = (lines(&den_a), lines(&den_b));
+            let plane_lines = |den: &[f32], noisy: &[f32], native: &[f32]| {
+                let denoised = lines(&|r, c| sample(den, stride, x, y, c, r));
+                let added = lines(&|r, c| {
+                    sample(den, stride, x, y, c, r)
+                        + residual_weight * (native[r * w + c] - sample(noisy, stride, x, y, c, r))
+                });
+                (denoised, added)
+            };
+            let (den_lines_a, added_a) = plane_lines(&den_a, &half_a, &a_plane);
+            let (den_lines_b, added_b) = plane_lines(&den_b, &half_b, &b_plane);
             for (k, row) in rows.chunks_exact_mut(w).enumerate() {
                 let r = first + k;
+                let in_frame = [r > 0, true, r + 1 < h];
+                let window = |denoised: &'_ [f32], added: &'_ [f32]| {
+                    let span = k * w..(k + 3) * w;
+                    (denoised[span.clone()].to_vec(), added[span].to_vec())
+                };
+                let ((da, aa), (db, ab)) = (
+                    window(&den_lines_a, &added_a),
+                    window(&den_lines_b, &added_b),
+                );
+                let (wa, wb) = (
+                    Window {
+                        denoised: &da,
+                        added: &aa,
+                        w,
+                    },
+                    Window {
+                        denoised: &db,
+                        added: &ab,
+                        w,
+                    },
+                );
                 for (c, dst) in row.iter_mut().enumerate() {
-                    let i = r * w + c;
-                    let up = |lines: &[f32], noisy: &[f32], native: f32| {
-                        let window = &lines[k * w..(k + 3) * w];
-                        despeckle(
-                            window[w + c]
-                                + residual_weight * (native - sample(noisy, stride, x, y, c, r)),
-                            range_3x3(window, w, c),
-                            strength,
-                        )
-                    };
                     *dst = oklab_to_rec2020([
-                        l_plane[i],
-                        up(&lines_a, &half_a, a_plane[i]),
-                        up(&lines_b, &half_b, b_plane[i]),
+                        l_plane[r * w + c],
+                        wa.despeckle(c, in_frame, strength),
+                        wb.despeckle(c, in_frame, strength),
                     ]);
                 }
             }
