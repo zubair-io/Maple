@@ -99,3 +99,24 @@ public enum SavedFolderBookmark {
     }
   }
 }
+
+extension SavedFolderBookmark {
+  /// The most recently opened saved folder the launch fallback can open, or nil when
+  /// the fallback should move on. A folder whose bookmark does not resolve right now
+  /// is skipped: an unplugged drive (unavailable) and a corrupt bookmark (invalid)
+  /// alike, so the launch never opens with a permission error. Skipping changes
+  /// nothing: the entry stays in the saved folders list, and a drive that is only
+  /// away is still the remembered source for when it returns.
+  public static func mostRecentUsableFolder(
+    defaults: UserDefaults = .standard
+  ) -> SavedFolder? {
+    SavedFolderStore.load(from: defaults)
+      .sorted { $0.lastOpened > $1.lastOpened }
+      .first { folder in
+        if case .resolved = resolve(folder.bookmark, defaults: defaults, isUnattended: true) {
+          return true
+        }
+        return false
+      }
+  }
+}

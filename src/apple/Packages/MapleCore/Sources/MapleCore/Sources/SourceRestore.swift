@@ -191,3 +191,34 @@ public enum SourceRestore {
     }
   }
 }
+
+/// Where the launch fallback sends the user when nothing was saved or what was
+/// saved cannot be restored.
+public enum LaunchFallbackChoice: Equatable, Sendable {
+  case cloudLibrary(serverID: URL, folderID: String, libraryPath: String)
+  case folder(SavedFolder)
+  case timeline
+  case photos
+}
+
+extension SourceRestore {
+  /// The launch fallback order: the first registered cloud library, else the most
+  /// recently opened saved folder that opens, else the cross-source Timeline for a
+  /// member with no browse surface anywhere (#2899: restricted members land there),
+  /// else Photos. The shell resolves the cloud inputs (sign-in, network) and
+  /// performs the choice; the order lives here.
+  public static func launchFallbackChoice(
+    firstCloudLibrary: (serverID: URL, folderID: String, libraryPath: String)?,
+    sawRestrictedServer: Bool,
+    defaults: UserDefaults = .standard
+  ) -> LaunchFallbackChoice {
+    if let library = firstCloudLibrary {
+      return .cloudLibrary(
+        serverID: library.serverID, folderID: library.folderID, libraryPath: library.libraryPath)
+    }
+    if let folder = SavedFolderBookmark.mostRecentUsableFolder(defaults: defaults) {
+      return .folder(folder)
+    }
+    return sawRestrictedServer ? .timeline : .photos
+  }
+}
