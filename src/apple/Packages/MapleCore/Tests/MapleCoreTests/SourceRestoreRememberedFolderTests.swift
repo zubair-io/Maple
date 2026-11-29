@@ -43,7 +43,7 @@ final class SourceRestoreRememberedFolderTests: XCTestCase {
   func testUnreachableFolderIsRememberedInItsOwnSlotWhileTheFallbackIsShown() async throws {
     let bookmark = try unreachableDrive()
     let recorder = recorderThatShowsPhotos()
-    await SourceRestore.run(recorder.actions, defaults: defaults)
+    await SourceRestore.run(recorder.actions, handle: SourceRestoreHandle(), defaults: defaults)
 
     XCTAssertEqual(recorder.calls, ["autoPick"])
     XCTAssertEqual(SourceSelectionStore.loadUnreachableFolder(from: defaults), bookmark)
@@ -56,7 +56,7 @@ final class SourceRestoreRememberedFolderTests: XCTestCase {
     let bookmark = try unreachableDrive()
     let recorder = SourceRestoreRecorder()
     let firstLaunch = Task { @MainActor in
-      await SourceRestore.run(recorder.actions, defaults: defaults)
+      await SourceRestore.run(recorder.actions, handle: SourceRestoreHandle(), defaults: defaults)
     }
     for _ in 0..<1000 where !recorder.gate.isWaiting { await Task.yield() }
     XCTAssertTrue(recorder.gate.isWaiting)
@@ -69,24 +69,26 @@ final class SourceRestoreRememberedFolderTests: XCTestCase {
     await firstLaunch.value
 
     let relaunch = recorderThatShowsPhotos()
-    await SourceRestore.run(relaunch.actions, defaults: defaults)
+    await SourceRestore.run(relaunch.actions, handle: SourceRestoreHandle(), defaults: defaults)
     XCTAssertEqual(SourceSelectionStore.loadUnreachableFolder(from: defaults), bookmark)
   }
 
   func testSecondLaunchWithTheDriveStillAwayRestoresTheFallbackAndKeepsTheSlot() async throws {
     let bookmark = try unreachableDrive()
-    await SourceRestore.run(recorderThatShowsPhotos().actions, defaults: defaults)
+    await SourceRestore.run(
+      recorderThatShowsPhotos().actions, handle: SourceRestoreHandle(), defaults: defaults)
 
     let second = SourceRestoreRecorder()
     second.delaysEveryAction = false
-    await SourceRestore.run(second.actions, defaults: defaults)
+    await SourceRestore.run(second.actions, handle: SourceRestoreHandle(), defaults: defaults)
     XCTAssertEqual(second.calls, ["autoPick"], "Photos is never auto-loaded: falls back again")
     XCTAssertEqual(SourceSelectionStore.loadUnreachableFolder(from: defaults), bookmark)
   }
 
   func testPickingAnySourceYourselfClearsTheSlot() async throws {
     _ = try unreachableDrive()
-    await SourceRestore.run(recorderThatShowsPhotos().actions, defaults: defaults)
+    await SourceRestore.run(
+      recorderThatShowsPhotos().actions, handle: SourceRestoreHandle(), defaults: defaults)
     XCTAssertNotNil(SourceSelectionStore.loadUnreachableFolder(from: defaults))
 
     let share = SMBCredentialStore.SavedShare(host: "nas", share: "photos", username: "me")
@@ -105,13 +107,13 @@ final class SourceRestoreRememberedFolderTests: XCTestCase {
 
     let first = SourceRestoreRecorder()
     let firstRun = Task { @MainActor in
-      await SourceRestore.run(first.actions, defaults: defaults)
+      await SourceRestore.run(first.actions, handle: SourceRestoreHandle(), defaults: defaults)
     }
     for _ in 0..<1000 where !first.gate.isWaiting { await Task.yield() }
     XCTAssertTrue(first.gate.isWaiting, "the first fallback is still loading")
     let second = SourceRestoreRecorder()
     let secondRun = Task { @MainActor in
-      await SourceRestore.run(second.actions, defaults: defaults)
+      await SourceRestore.run(second.actions, handle: SourceRestoreHandle(), defaults: defaults)
     }
     for _ in 0..<1000 where !second.gate.isWaiting { await Task.yield() }
     XCTAssertTrue(second.gate.isWaiting, "the second run started during the first")
@@ -131,7 +133,7 @@ final class SourceRestoreRememberedFolderTests: XCTestCase {
       SourceSelectionStore.save(.photoKitFilter(.all), to: defaults!)
     }
     let run = Task { @MainActor in
-      await SourceRestore.run(recorder.actions, defaults: defaults)
+      await SourceRestore.run(recorder.actions, handle: SourceRestoreHandle(), defaults: defaults)
     }
     for _ in 0..<1000 where !recorder.gate.isWaiting { await Task.yield() }
     XCTAssertEqual(
@@ -152,7 +154,8 @@ final class SourceRestoreRememberedFolderTests: XCTestCase {
 
   func testReplayedLoadsRunAsPartOfTheRestoreLeaveTheSlot() async throws {
     let bookmark = try unreachableDrive()
-    await SourceRestore.run(recorderThatShowsPhotos().actions, defaults: defaults)
+    await SourceRestore.run(
+      recorderThatShowsPhotos().actions, handle: SourceRestoreHandle(), defaults: defaults)
 
     SourceRestore.asRestore {
       SourceSelectionStore.save(.photoKit, to: defaults)
@@ -178,7 +181,7 @@ final class SourceRestoreRememberedFolderTests: XCTestCase {
     XCTAssertNil(SourceSelectionStore.loadUnreachableFolder(from: defaults))
     let recorder = SourceRestoreRecorder()
     recorder.delaysEveryAction = false
-    await SourceRestore.run(recorder.actions, defaults: defaults)
+    await SourceRestore.run(recorder.actions, handle: SourceRestoreHandle(), defaults: defaults)
     XCTAssertEqual(recorder.calls, ["autoPick"], "the drive is back, but nothing opens it")
   }
 
@@ -205,7 +208,7 @@ final class SourceRestoreRememberedFolderTests: XCTestCase {
 
     let recorder = SourceRestoreRecorder()
     recorder.delaysEveryAction = false
-    await SourceRestore.run(recorder.actions, defaults: defaults)
+    await SourceRestore.run(recorder.actions, handle: SourceRestoreHandle(), defaults: defaults)
 
     XCTAssertEqual(recorder.calls, ["openFolder:Returning:\(bookmark.count)"])
     XCTAssertNil(SourceSelectionStore.loadUnreachableFolder(from: defaults))
@@ -217,7 +220,7 @@ final class SourceRestoreRememberedFolderTests: XCTestCase {
     SourceSelectionStore.saveUnreachableFolder(Data([1, 2, 3]), to: defaults)
     let recorder = SourceRestoreRecorder()
     recorder.delaysEveryAction = false
-    await SourceRestore.run(recorder.actions, defaults: defaults)
+    await SourceRestore.run(recorder.actions, handle: SourceRestoreHandle(), defaults: defaults)
 
     XCTAssertNil(SourceSelectionStore.loadUnreachableFolder(from: defaults))
     XCTAssertEqual(recorder.calls, ["autoPick"])

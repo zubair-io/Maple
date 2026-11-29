@@ -5,6 +5,7 @@ import XCTest
 @MainActor
 private final class RestoringShell {
   let gate = SourceRestoreGate()
+  let handle = SourceRestoreHandle()
   var mode = "browse"
   var selection: String?
   var assets: [String] = []
@@ -23,9 +24,9 @@ private final class RestoringShell {
     SourceRestoreActions(
       openFolder: { _, _ in },
       connectSMB: { [self] _ in
-        SourceRestore.supersede()
+        handle.supersede()
         let task = Task { @MainActor in
-          SourceRestore.supersede()
+          handle.supersede()
           await gate.wait()
           guard !Task.isCancelled else {
             staleResultsRejected += 1
@@ -112,7 +113,8 @@ final class SourceRestoreBoundedWaitTests: XCTestCase {
 
   private func runWithShortBound(_ shell: RestoringShell) async -> Bool {
     await finishing(within: 5) { [self] in
-      await SourceRestore.run(shell.actions, defaults: defaults, queuedOpenWait: shortBound)
+      await SourceRestore.run(
+        shell.actions, handle: shell.handle, defaults: defaults, queuedOpenWait: shortBound)
     }
   }
 
@@ -146,7 +148,7 @@ final class SourceRestoreBoundedWaitTests: XCTestCase {
     XCTAssertTrue(released)
 
     shell.openQueuedFile()
-    SourceRestore.supersede()
+    shell.handle.supersede()
     shell.gate.open()
     await shell.loadTask?.value
 
@@ -175,7 +177,7 @@ final class SourceRestoreBoundedWaitTests: XCTestCase {
     var finished = false
     let run = Task { @MainActor [defaults] in
       await SourceRestore.run(
-        shell.actions, defaults: defaults!, queuedOpenWait: .seconds(30))
+        shell.actions, handle: shell.handle, defaults: defaults!, queuedOpenWait: .seconds(30))
       finished = true
     }
     await yieldUntil { shell.gate.isWaiting }
@@ -195,7 +197,7 @@ final class SourceRestoreBoundedWaitTests: XCTestCase {
     let shell = RestoringShell()
     let run = Task { @MainActor [defaults] in
       await SourceRestore.run(
-        shell.actions, defaults: defaults!, queuedOpenWait: .seconds(30))
+        shell.actions, handle: shell.handle, defaults: defaults!, queuedOpenWait: .seconds(30))
     }
     await yieldUntil { shell.gate.isWaiting }
     XCTAssertTrue(shell.gate.isWaiting)
@@ -213,12 +215,13 @@ final class SourceRestoreBoundedWaitTests: XCTestCase {
     SourceSelectionStore.save(.smb(share), to: defaults)
     let shell = RestoringShell()
     let run = Task { @MainActor [defaults] in
-      await SourceRestore.run(shell.actions, defaults: defaults!, queuedOpenWait: .seconds(30))
+      await SourceRestore.run(
+        shell.actions, handle: shell.handle, defaults: defaults!, queuedOpenWait: .seconds(30))
     }
     await yieldUntil { shell.gate.isWaiting }
     XCTAssertTrue(shell.gate.isWaiting)
 
-    SourceRestore.supersede()
+    shell.handle.supersede()
     shell.gate.open()
     let released = await finishing(within: 5) { _ = await run.value }
 
@@ -231,11 +234,12 @@ final class SourceRestoreBoundedWaitTests: XCTestCase {
     SourceSelectionStore.save(.smb(share), to: defaults)
     let shell = RestoringShell()
     let run = Task { @MainActor [defaults] in
-      await SourceRestore.run(shell.actions, defaults: defaults!, queuedOpenWait: .seconds(30))
+      await SourceRestore.run(
+        shell.actions, handle: shell.handle, defaults: defaults!, queuedOpenWait: .seconds(30))
     }
     await yieldUntil { shell.gate.isWaiting }
 
-    SourceRestore.asRestore { SourceRestore.supersede() }
+    SourceRestore.asRestore { shell.handle.supersede() }
     shell.gate.open()
     await run.value
 
@@ -252,12 +256,13 @@ final class SourceRestoreBoundedWaitTests: XCTestCase {
     let accessGate = SourceRestoreGate()
     shell.accessGate = accessGate
     let run = Task { @MainActor [defaults] in
-      await SourceRestore.run(shell.actions, defaults: defaults!, queuedOpenWait: .seconds(30))
+      await SourceRestore.run(
+        shell.actions, handle: shell.handle, defaults: defaults!, queuedOpenWait: .seconds(30))
     }
     await yieldUntil { accessGate.isWaiting }
     XCTAssertTrue(accessGate.isWaiting)
 
-    SourceRestore.supersede()
+    shell.handle.supersede()
     accessGate.open()
     await run.value
 
@@ -302,7 +307,7 @@ final class SourceRestoreBoundedWaitTests: XCTestCase {
 
     var resolved: Bool?
     let link = Task { @MainActor in
-      await SourceRestore.waitForRunningRestore(upTo: .seconds(30))
+      await shell.handle.waitForRunningRestore(upTo: .seconds(30))
       resolved = shell.assets.contains("library.dng")
     }
     for _ in 0..<50 { await Task.yield() }
@@ -314,13 +319,60 @@ final class SourceRestoreBoundedWaitTests: XCTestCase {
     XCTAssertEqual(resolved, true, "the library arrived before the link looked for its image")
   }
 
+  func testASupersededRestoreReleasesAnImageLinkAtOnceNotAtTheCap() async {
+    SourceSelectionStore.save(.smb(share), to: defaults)
+    let shell = RestoringShell()
+    let released = await runWithShortBound(shell)
+    XCTAssertTrue(released)
+
+    let waiting = Task { @MainActor in
+      await shell.handle.waitForRunningRestore(upTo: .seconds(30))
+    }
+    for _ in 0..<20 { await Task.yield() }
+    shell.handle.supersede()
+    let returned = await finishing(within: 5) { await waiting.value }
+    XCTAssertTrue(returned, "a link already waiting is released by the supersede")
+
+    let after = await finishing(within: 5) {
+      await shell.handle.waitForRunningRestore(upTo: .seconds(30))
+    }
+    XCTAssertTrue(after, "a link arriving later finds no restore to wait for")
+    shell.gate.open()
+  }
+
+  func testSupersedingOneWindowsRestoreLeavesAnotherWindowsRestoreRunning() async {
+    SourceSelectionStore.save(.smb(share), to: defaults)
+    let windowA = RestoringShell()
+    let windowB = RestoringShell()
+    let runA = Task { @MainActor [defaults] in
+      await SourceRestore.run(
+        windowA.actions, handle: windowA.handle, defaults: defaults!, queuedOpenWait: .seconds(30))
+    }
+    let runB = Task { @MainActor [defaults] in
+      await SourceRestore.run(
+        windowB.actions, handle: windowB.handle, defaults: defaults!, queuedOpenWait: .seconds(30))
+    }
+    await yieldUntil { windowA.gate.isWaiting && windowB.gate.isWaiting }
+    XCTAssertTrue(windowA.gate.isWaiting && windowB.gate.isWaiting)
+
+    windowA.handle.supersede()
+    windowA.gate.open()
+    windowB.gate.open()
+    await runA.value
+    await runB.value
+
+    XCTAssertEqual(windowA.staleResultsRejected, 1)
+    XCTAssertEqual(windowB.lateResultsApplied, 1, "another window's pick is not this window's")
+    XCTAssertEqual(windowB.staleResultsRejected, 0)
+  }
+
   func testAnImageLinkGivesUpAfterItsCap() async {
     SourceSelectionStore.save(.smb(share), to: defaults)
     let shell = RestoringShell()
     _ = await runWithShortBound(shell)
 
     let gaveUp = await finishing(within: 5) {
-      await SourceRestore.waitForRunningRestore(upTo: .milliseconds(60))
+      await shell.handle.waitForRunningRestore(upTo: .milliseconds(60))
     }
 
     XCTAssertTrue(gaveUp, "an offline server cannot hold the link for ever")
@@ -332,7 +384,8 @@ final class SourceRestoreBoundedWaitTests: XCTestCase {
     SourceSelectionStore.save(.smb(share), to: defaults)
     let shell = RestoringShell()
     let run = Task { @MainActor [defaults] in
-      await SourceRestore.run(shell.actions, defaults: defaults!, queuedOpenWait: .seconds(30))
+      await SourceRestore.run(
+        shell.actions, handle: shell.handle, defaults: defaults!, queuedOpenWait: .seconds(30))
     }
     await yieldUntil { shell.gate.isWaiting }
     XCTAssertTrue(shell.gate.isWaiting)

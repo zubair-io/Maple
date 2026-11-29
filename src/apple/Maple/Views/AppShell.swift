@@ -221,6 +221,9 @@ struct AppShell: View {
   // URL observers can fire while startup is suspended. Leave their pending
   // destinations queued while the initial source-restore call is suspended.
   @State var hasRestoredInitialSource = false
+  /// This window's cold-start restore: what a user pick or an opened file cancels, and
+  /// what an image deep link waits for. One per window, so windows never cancel each other's.
+  @State var restoreHandle = SourceRestoreHandle()
 
   /// Same idiom as the two routers above: `MapleApp`'s process-level
   /// memory-pressure observer can't reach `sessions` directly (plain

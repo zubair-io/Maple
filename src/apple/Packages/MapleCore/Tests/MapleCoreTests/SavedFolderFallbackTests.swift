@@ -135,7 +135,7 @@ final class SavedFolderFallbackTests: XCTestCase {
         firstCloudLibrary: nil, sawRestrictedServer: false, defaults: defaults!)
       await away.record(picked == .photos ? "photos" : "other")
     }
-    await SourceRestore.run(awayActions, defaults: defaults)
+    await SourceRestore.run(awayActions, handle: SourceRestoreHandle(), defaults: defaults)
 
     XCTAssertEqual(away.calls, ["photos"])
     XCTAssertEqual(SourceSelectionStore.loadUnreachableFolder(from: defaults), drive.bookmark)
@@ -144,7 +144,7 @@ final class SavedFolderFallbackTests: XCTestCase {
     try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     let back = SourceRestoreRecorder()
     back.delaysEveryAction = false
-    await SourceRestore.run(back.actions, defaults: defaults)
+    await SourceRestore.run(back.actions, handle: SourceRestoreHandle(), defaults: defaults)
 
     XCTAssertEqual(back.calls.count, 1)
     XCTAssertTrue(back.calls[0].hasPrefix("openFolder:Drive:"), "\(back.calls)")
