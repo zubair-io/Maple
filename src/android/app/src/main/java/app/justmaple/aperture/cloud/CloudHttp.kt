@@ -79,7 +79,10 @@ internal interface CloudTransport {
     fun upload(id: String, path: String, file: File, headers: Map<String, String>, account: String): CloudResponse
 }
 
-internal class CloudHttp(private val credentials: CloudSessions) : CloudTransport {
+internal class CloudHttp(
+    private val credentials: CloudSessions,
+    private val routes: CloudRouting = CloudRouting.Registered,
+) : CloudTransport {
     /** A 409 on a first folder page (no cursor) is asked once more; a retried later page could join two folders. */
     override fun request(
         id: String,
@@ -187,7 +190,7 @@ internal class CloudHttp(private val credentials: CloudSessions) : CloudTranspor
         require(path.startsWith("/api/"))
         val server = server(id).boundTo(account)
         val connection =
-            open(
+            connect(
                 server.origin,
                 path,
                 method,
@@ -225,7 +228,7 @@ internal class CloudHttp(private val credentials: CloudSessions) : CloudTranspor
                 }
             }.boundTo(account)
         val retry =
-            open(
+            connect(
                 renewed.origin,
                 path,
                 method,
@@ -241,6 +244,49 @@ internal class CloudHttp(private val credentials: CloudSessions) : CloudTranspor
         }
     }
 
+    // Only the data request takes the local route; a failure before any status is read drops it,
+    // and a GET or HEAD is asked once more of the registered server. Other methods are never resent.
+    private fun connect(
+        origin: String,
+        path: String,
+        method: String,
+        body: String?,
+        headers: Map<String, String>,
+        upload: File?,
+        watch: CancellationSignal?,
+    ): HttpURLConnection {
+        val route = routes.effective(origin)
+        return try {
+            val connectTimeout = if (route == origin) CONNECT_TIMEOUT_MILLIS else ROUTED_CONNECT_TIMEOUT_MILLIS
+            attempt(route, path, method, body, headers, upload, watch, connectTimeout)
+        } catch (failure: IOException) {
+            if (route == origin || watch?.isCanceled == true) throw failure
+            routes.failed(origin, route)
+            if (method != "GET" && method != "HEAD") throw failure
+            attempt(origin, path, method, body, headers, upload, watch)
+        }
+    }
+
+    private fun attempt(
+        base: String,
+        path: String,
+        method: String,
+        body: String?,
+        headers: Map<String, String>,
+        upload: File?,
+        watch: CancellationSignal?,
+        connectTimeoutMillis: Int = CONNECT_TIMEOUT_MILLIS,
+    ): HttpURLConnection {
+        val connection = open(base, path, method, body, headers, upload, watch, connectTimeoutMillis)
+        try {
+            connection.responseCode
+        } catch (failure: IOException) {
+            connection.disconnect()
+            throw failure
+        }
+        return connection
+    }
+
     private fun server(id: String) =
         credentials.servers().find { it.id == id } ?: error("Cloud connection was removed")
 
@@ -250,6 +296,10 @@ internal class CloudHttp(private val credentials: CloudSessions) : CloudTranspor
 
     companion object {
         private val REFRESH_LOCK = Any()
+        private const val CONNECT_TIMEOUT_MILLIS = 20_000
+
+        // A LAN address that does not answer must not hold a request for the full connect timeout.
+        private const val ROUTED_CONNECT_TIMEOUT_MILLIS = 3_000
 
         fun publicPost(origin: String, path: String, json: JSONObject): CloudResponse {
             val connection =
@@ -275,10 +325,11 @@ internal class CloudHttp(private val credentials: CloudSessions) : CloudTranspor
             headers: Map<String, String>,
             upload: File? = null,
             watch: CancellationSignal? = null,
+            connectTimeoutMillis: Int = CONNECT_TIMEOUT_MILLIS,
         ): HttpURLConnection {
             val connection = URL(origin + path).openConnection() as HttpURLConnection
             connection.instanceFollowRedirects = false
-            connection.connectTimeout = 20_000
+            connection.connectTimeout = connectTimeoutMillis
             connection.readTimeout = 60_000
             connection.requestMethod = method
             headers.forEach(connection::setRequestProperty)

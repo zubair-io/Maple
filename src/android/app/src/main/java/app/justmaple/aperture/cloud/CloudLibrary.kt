@@ -18,7 +18,7 @@ class CloudLibrary internal constructor(
     private val context: Context,
     connect: (CloudCredentials) -> CloudHttp,
 ) {
-    constructor(context: Context) : this(context, ::CloudHttp)
+    constructor(context: Context) : this(context, { CloudHttp(it, CloudRoutes.shared(context)) })
 
     internal val credentials = CloudCredentials(context)
     internal val http = connect(credentials)
