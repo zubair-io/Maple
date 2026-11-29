@@ -14,7 +14,7 @@ public static unsafe class NativeDetailPatch
     public static uint Border(AdjustmentState model, DecodedImage anchor, MapleRawGeometry geometry)
     {
         var parameters = MapleAdjustmentParams.From(model, anchor.DecodedTemperature, anchor.DecodedTint,
-            anchor.Iso, anchor.WhitesAnchorEv, anchor.NrSamplingScale);
+            anchor.Iso, anchor.WhitesAnchorEv, anchor.NrSamplingScale, anchor.NrGridOrigin);
         var window = new MapleChainWindow { FullWidth = geometry.CropWidth, FullHeight = geometry.CropHeight };
         var layers = LocalAdjustmentFlat.ToFlat(model.LocalAdjustments);
         fixed (float* layerPtr = layers)

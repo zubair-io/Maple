@@ -44,7 +44,7 @@ namespace Maple.WinUI.Services
             MapleAdjustmentParams tick, MapleToneCurves* curves)
         {
             var p = MapleAdjustmentParams.From(
-                model, frame.DecodedTemperature, frame.DecodedTint, frame.Iso, frame.WhitesAnchorEv, frame.NrSamplingScale);
+                model, frame.DecodedTemperature, frame.DecodedTint, frame.Iso, frame.WhitesAnchorEv, frame.NrSamplingScale, frame.NrGridOrigin);
             p.skip_agx = frame.IsRaster ? 1u : 0u;
             p.local_adjustments_ptr = tick.local_adjustments_ptr;
             p.local_adjustments_len = tick.local_adjustments_len;

@@ -92,3 +92,11 @@ pub fn native_render_dims(raw: &RawImage) -> (u32, u32) {
         (w, h)
     }
 }
+
+/// The chroma NR grid origin of the native oriented frame (#6246): what a
+/// tile or window of that frame adds its own offset to, so it denoises on
+/// the grid of the export.
+pub fn native_nr_grid_origin(raw: &RawImage) -> [i32; 2] {
+    let (w, h) = native_render_dims(raw);
+    raw.orientation.nr_grid_origin(w, h)
+}

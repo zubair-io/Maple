@@ -94,6 +94,7 @@ pub unsafe extern "C" fn maple_decode_raster_base_file_f32(
                     1.0,
                     f32::NAN,
                     1.0, // Raster develop does not run RAW profile-aware NR.
+                    [0, 0],
                     false,
                     true,
                     true,

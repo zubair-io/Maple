@@ -25,6 +25,7 @@ pub(crate) struct ChainInputs<'a> {
     pub iso: u32,
     pub whites_anchor_ev: f32,
     pub nr_sampling_scale: f32,
+    pub nr_grid_origin: [i32; 2],
     /// The capture decode's creative stage (#5377), shared across ticks.
     pub creative: Option<std::sync::Arc<raw_core::pipeline::CreativeStage>>,
 }
@@ -41,6 +42,7 @@ impl<'a> ChainInputs<'a> {
             noise_profile: self.noise_profile,
             iso: self.iso,
             nr_sampling_scale: self.nr_sampling_scale,
+            nr_grid_origin: self.nr_grid_origin,
             // The per-tick buffer is the whole frame at viewport scale, so the
             // S/H detail mask anchors on the buffer itself (#2476).
             mask_long_edge: None,
@@ -320,6 +322,7 @@ pub(crate) unsafe fn chain_inputs_from_params(
         iso,
         whites_anchor_ev: p.whites_anchor_ev,
         nr_sampling_scale: p.nr_sampling_scale,
+        nr_grid_origin: [p.nr_grid_origin_x, p.nr_grid_origin_y],
         creative,
     })
 }

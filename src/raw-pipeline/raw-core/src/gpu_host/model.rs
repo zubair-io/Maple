@@ -149,6 +149,7 @@ fn build_with_storage(
 
     FullChainInputs {
         nr_sampling_scale: 1.0,
+        nr_grid_origin: [0, 0],
         whites_anchor_ev,
         wb_matrix,
         wb_temperature: model.temperature,

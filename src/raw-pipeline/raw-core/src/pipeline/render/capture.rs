@@ -25,6 +25,8 @@ pub struct CaptureRender {
     pub tables: CreativeWire,
     pub whites_anchor_ev: f32,
     pub nr_sampling_scale: f32,
+    /// Chroma NR grid origin of the oriented result (#6246).
+    pub nr_grid_origin: [i32; 2],
 }
 
 /// The full-resolution capture decode.
@@ -165,5 +167,6 @@ fn finish(
             .whites_anchor_ev
             .expect("the capture decode records the full-frame Whites anchor"),
         nr_sampling_scale: capture.nr_sampling_scale,
+        nr_grid_origin: orientation.nr_grid_origin(width, height),
     })
 }

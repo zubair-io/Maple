@@ -114,6 +114,8 @@ public sealed class NativeDetailDecoder : IAsyncDisposable
                 Width = (int)region.Width, Height = (int)region.Height,
                 NoiseProfile = anchor.NoiseProfile, Iso = anchor.Iso,
                 AeGain = anchor.AeGain, WhitesAnchorEv = anchor.WhitesAnchorEv,
+                // #6246: the whole native frame's grid origin; the chain window adds the patch's place.
+                NrGridOrigin = (buffer.nr_grid_origin_x, buffer.nr_grid_origin_y),
                 DecodedTemperature = anchor.DecodedTemperature, DecodedTint = anchor.DecodedTint,
                 Creative = anchor.Creative,
                 CameraSupport = anchor.CameraSupport, LensProfile = anchor.LensProfile,

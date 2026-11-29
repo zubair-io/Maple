@@ -152,6 +152,8 @@ pub(crate) fn describe(name: &str) -> Option<String> {
                 creative_ptr,
                 wb_frame_render_individual_cold,
                 wb_frame_render_individual_warm,
+                nr_grid_origin_x,
+                nr_grid_origin_y,
             }))
         }
         "MapleToneCurves" => Some(layout!(crate::scene_linear_chain_curves::MapleToneCurves {
@@ -226,6 +228,8 @@ pub(crate) fn describe(name: &str) -> Option<String> {
             nr_sampling_scale,
             wb_frame_render_individual_cold,
             wb_frame_render_individual_warm,
+            nr_grid_origin_x,
+            nr_grid_origin_y,
         })),
         "MapleCreativeTable" => Some(layout!(crate::capture_creative::MapleCreativeTable {
             offset,

@@ -50,6 +50,10 @@ pub struct ChainOptions<'a> {
     pub iso: u32,
     /// #3875 output pixels per developed full-frame pixel; native crops use 1.
     pub nr_sampling_scale: f32,
+    /// Where this buffer's top-left sits on the developed frame's chroma NR
+    /// grid (#6246); only the parity is read. `[0, 0]` for a sensor-framed
+    /// whole frame. A window's offset is added to it.
+    pub nr_grid_origin: [i32; 2],
     /// Full frame's long edge at this buffer's scale — the S/H detail-mask
     /// anchor (#2476). `None` = the buffer IS the whole frame (every FFI/WASM
     /// caller); a caller handing in a CROP (the live-vs-tile gate) sets it.
@@ -93,6 +97,7 @@ impl Default for ChainOptions<'_> {
             noise_profile: None,
             iso: 100,
             nr_sampling_scale: 1.0,
+            nr_grid_origin: [0, 0],
             mask_long_edge: None,
             whites_anchor_ev: None,
             haze_map: None,

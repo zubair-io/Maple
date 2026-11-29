@@ -67,13 +67,25 @@ fn exported_layouts_are_ordered_and_bounded() {
     }
     let (size, fields) = parse(&describe("MapleAdjustmentParams").unwrap());
     assert_eq!(
-        size, 800,
-        "RawFfi.VerifyAbi pins MapleAdjustmentParams at 800 bytes (#5040 appended 3 f32s, #5377 creative_ptr, #5431 dropped the HueSatMap tail, #5093 appended the render individual calibrations)"
+        size, 808,
+        "RawFfi.VerifyAbi pins MapleAdjustmentParams at 808 bytes (#5040 appended 3 f32s, #5377 creative_ptr, #5431 dropped the HueSatMap tail, #5093 appended the render individual calibrations, #6246 the NR grid origin)"
     );
     assert_eq!(
         fields.last().map(|f| f.0.as_str()),
-        Some("wb_frame_render_individual_warm")
+        Some("nr_grid_origin_y")
     );
+    for (name, pinned) in [
+        ("MapleSceneLinearBufferF32", 488),
+        ("MapleCaptureBufferF32", 1120),
+        #[cfg(feature = "gpu")]
+        ("MapleGpuLiveParams", 1192),
+    ] {
+        let (size, _) = parse(&describe(name).unwrap());
+        assert_eq!(
+            size, pinned,
+            "RawFfi.VerifyAbi pins {name} at {pinned} bytes"
+        );
+    }
     let (_, curve_fields) = parse(&describe("MapleToneCurves").unwrap());
     assert_eq!(
         curve_fields.last().map(|f| f.0.as_str()),

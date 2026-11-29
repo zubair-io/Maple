@@ -183,6 +183,7 @@ pub(crate) fn write_capture(out_ptr: usize, exports: &DecodeExports, capture: Ca
         tables,
         whites_anchor_ev,
         nr_sampling_scale,
+        nr_grid_origin,
     } = capture;
     let out = out_ptr as *mut MapleCaptureBufferF32;
     // SAFETY: the entry checked `out` non-null; the host owns it for the call.
@@ -198,6 +199,7 @@ pub(crate) fn write_capture(out_ptr: usize, exports: &DecodeExports, capture: Ca
         creative.ae_gain,
         whites_anchor_ev,
         nr_sampling_scale,
+        nr_grid_origin,
         exports.lens.0,
         exports.lens.1,
         exports.lens.2,
@@ -457,6 +459,7 @@ pub unsafe extern "C" fn maple_render_handle_capture_tile_f32(
             1.0,
             f32::NAN,
             1.0,
+            raw_core::pipeline::native_nr_grid_origin(raw),
             raw.has_lens_corrections(),
             raw.lens_correction_ca_inert(),
             raw.lens_correction_distortion_inert(),

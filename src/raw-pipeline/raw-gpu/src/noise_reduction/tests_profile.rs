@@ -191,6 +191,7 @@ fn luma_pass_profiled(amount: f32) -> NlmLumaPass<'static> {
 fn color_pass_profiled(amount: f32) -> NlmColorPass<'static> {
     NlmColorPass {
         sampling_scale: 1.0,
+        grid_origin: [0, 0],
         nr_color: amount,
         noise_profile: TEST_NOISE_PROFILE.as_slice().into(),
         iso: TEST_ISO,

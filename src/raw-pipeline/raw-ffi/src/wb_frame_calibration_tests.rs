@@ -42,6 +42,7 @@ fn read_decoded_buffer<T>(
         1.0,
         f32::NAN,
         1.0,
+        [0, 0],
         false,
         true,
         true,

@@ -54,6 +54,10 @@ namespace Maple.WinUI.Native
         public float nr_sampling_scale;
         public fixed float wb_frame_render_individual_cold[9];
         public fixed float wb_frame_render_individual_warm[9];
+        // #6246: the developed frame's chroma NR grid origin (only its parity
+        // is read); zero for a sensor-framed whole frame.
+        public int nr_grid_origin_x;
+        public int nr_grid_origin_y;
     }
 
     /// <summary>

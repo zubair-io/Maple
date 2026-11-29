@@ -235,6 +235,7 @@ pub(super) unsafe fn inputs_from_params(
 
     Ok(FullChainInputs {
         nr_sampling_scale: p.nr_sampling_scale,
+        nr_grid_origin: [p.nr_grid_origin_x, p.nr_grid_origin_y],
         whites_anchor_ev: p.whites_anchor_ev,
         wb_matrix,
         wb_temperature: gate_temperature,

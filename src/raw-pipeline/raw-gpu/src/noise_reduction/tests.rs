@@ -107,6 +107,7 @@ pub(super) fn luma_pass(amount: f32) -> NlmLumaPass<'static> {
 pub(super) fn color_pass(amount: f32) -> NlmColorPass<'static> {
     NlmColorPass {
         sampling_scale: 1.0,
+        grid_origin: [0, 0],
         nr_color: amount,
         noise_profile: Default::default(),
         iso: 100,
