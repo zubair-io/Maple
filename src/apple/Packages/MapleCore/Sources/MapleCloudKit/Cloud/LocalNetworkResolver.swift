@@ -354,6 +354,7 @@ public final class LocalNetworkResolver {
         routeStillAnswers = false
       }
       guard isNewestProbe(key, generation) else { return }
+      if routeStillAnswers { route(for: identity).reconfirm() }
       let result = routeStillAnswers ? nil : await provider(identity, session)
       // A cancelled probe can still finish; it must not overwrite the newer one.
       guard isNewestProbe(key, generation) else { return }

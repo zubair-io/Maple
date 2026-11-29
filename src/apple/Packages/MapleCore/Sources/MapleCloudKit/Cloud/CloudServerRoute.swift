@@ -62,6 +62,12 @@ public final class CloudServerRoute: Sendable {
     }
   }
 
+  /// The current LAN address answered a re-check: it keeps the address but
+  /// starts a new generation, like a publish.
+  func reconfirm() {
+    state.withLock { $0.generation += 1 }
+  }
+
   func rebased(_ url: URL) -> URL {
     address(of: url)?.on(baseURL) ?? url
   }
