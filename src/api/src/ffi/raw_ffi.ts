@@ -442,7 +442,7 @@ function bindPreviewProbe(libPath: string): RawFfi['embeddedPreviewProbe'] {
 }
 
 /** Bound on its own so a dylib that predates the symbol still loads every
- * other entry; the child then reports that the dylib needs a rebuild. */
+ * other entry; the child then re-encodes the recipe's JPEG instead. */
 function bindDerivativeExport(libPath: string): RawFfi['exportDerivativeToFile'] {
   try {
     const { dlopen, FFIType, ptr } = require('bun:ffi') as typeof BunFfi;
@@ -472,7 +472,7 @@ function bindDerivativeExport(libPath: string): RawFfi['exportDerivativeToFile']
   } catch (err) {
     log.warn(
       { libPath, err: err instanceof Error ? err.message : err },
-      'maple_export_recipe_derivative_to_file unavailable; edited RAW derivatives need a raw-ffi rebuild',
+      'maple_export_recipe_derivative_to_file unavailable; edited RAW derivatives re-encode a JPEG develop',
     );
     return undefined;
   }
