@@ -31,7 +31,7 @@ THIRD_PARTY = (
     "checkouts/swift-nio/Package.swift",
     "repositories/swift-nio-1a2b/HEAD",
     "plugins/cache/SwiftProtobufPlugin",
-    "plugins/outputs/swift-otel/OTLPCore/SwiftProtobufPlugin/trace.pb.swift",
+    "plugins/outputs/swift-nio/NIOCore/SwiftProtobufPlugin/trace.pb.swift",
     "build.db",
     "workspace-state.json",
     "arm64-apple-macosx/release/NIOCore.build/ByteBuffer.swift.o",
@@ -438,7 +438,7 @@ class AppleWorkflowTests(unittest.TestCase):
                     step for step in steps if step.get("id") == "swift-cache"
                 )
                 self.assertEqual(save["with"]["path"], restore["with"]["path"])
-                hashed = ("MapleCore", "MapleBackup", "MapleMCP", "AMSMB2")
+                hashed = ("MapleCore", "MapleMCP", "AMSMB2")
                 for name in (SCRIPT.name, ".resolved", "steps.xcode.outputs.build"):
                     self.assertIn(name, restore["with"]["key"])
                 for name in hashed:

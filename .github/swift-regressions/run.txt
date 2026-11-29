@@ -90,14 +90,8 @@ AdjustmentModelTests
 AdjustmentPasteApplierTests
 AdjustmentTransferTests
 AdjustmentTransferRenderTests
-AllSourcesTimelineViewModelTests
-TimelinePageRepublishTests
-ApnsDeviceRegistrationClientTests
-ApnsPushRegistrarTests
-AssetChangeRelativePathTests
 AssetDropCollisionResolverTests
 AssetDragFilesTests
-AssetRefCatalogTests
 AssetRefStableIDTests
 AssetRefStubAudioTests
 AssetRefVideoTests
@@ -119,11 +113,6 @@ CanvasZoomModelTests
 CanvasZoomPinchRebaseTests
 CanvasZoomStopsTests
 CapabilityRegistryTests
-ChangeCursorStoreTests
-ChangeFeedClientBackoffTests
-ChangeFeedClientDateDecodingTests
-ChangeFeedClientRestartTests
-SSELineDecoderTests
 CollisionResolverTests
 ColorCurvePickerTests
 ColorCurveXMPTests
@@ -135,16 +124,9 @@ ToneCurveSplitsTests
 # HTTP and the committed synthetic RAW; no private fixtures or UI auth.
 ColorLabelSidecarTests
 ColorWheelGeometryTests
-ComposedSourceTests
-CreateXMPPreconditionTests
 CropGeometryTests
 CropOverlaySurfaceTests
-DeepLinkParserSearchTests
 DeepLinkParserTests
-DeepLinkSearchParamsTests
-DeferredFolderEnumeratorChangesTests
-DerivativeAuditConfigClientTests
-DescribeSettingsFormTests
 DisplayToneCurveXMPTests
 DownloadProgressTests
 DragBarMathTests
@@ -161,9 +143,6 @@ EditorSubParamCatalogTests
 ExifCaptureDateTests
 ExternalRenameMatcherTests
 ExternalRenameReconcilerTests
-FaceDetectSettingsFormTests
-FaceEmbedSettingsFormTests
-FacePurgeClientTests
 
 # KTLO qualification batch 3 (#3656): generated data, temporary local
 # filesystem/SQLite, stubbed HTTP and bundled LUT; OS Trash test cleans
@@ -177,23 +156,14 @@ PhotoKitSourceXMPTests
 FilmLookCubeTests
 FilmLookXMPTests
 FilmLutStoreTests
-FolderChangeMatchingTests
 FolderChangeWatcherTests
-FolderCreateCollisionTests
-FolderEnumeratorErrorTests
-FolderEnumeratorPagingTests
-FolderMergeAdapterTests
 FolderMoveDestinationsTests
-FolderMoveEnumeratorSignalTests
 ForeignWhiteBalanceSourceTests
-GeneratedSearchClientTests
-GeocodeSettingsFormTests
 GeometryToolCatalogTests
 GradientCatalogTests
 HashingTests
 LibraryIndexFingerprintTests
 LibraryIndexStoreSingleWriterTests
-LightTablePoolTests
 LivingSliderMathTests
 LocalAdjustmentFlatTests
 LocalFileOperationsExternalRenameTests
@@ -207,26 +177,9 @@ LocalConflictCopyAliasTests # #6134: a photo renamed to its own conflict copy's 
 
 # KTLO qualification batch 4 (#3657): map geometry and offscreen bitmaps,
 # stubbed HTTP, generated masks and temporary XMP/cache files.
-MapAnnotationItemTests
-MapAvailabilityTests
-MapCameraPolicyTests
-MapCameraTrackerTests
-MapClusterTypesTests
-MapClustersClientTests
-MapHeatmapAnnotationProjectionConsistencyTests
-MapHeatmapOverlayTests
-MapHeatmapPainterTests
-MapHeatmapPointTests
-MapHeatmapZoomCrossfadeTests
-MapViewModelTests
-MapViewportRegionMapKitTests
-MapViewportTests
-MapleEnumeratorMapleDirTests
 MapleIdDerivationTests
 MapleIdDerivationContractTests
 RawExifDatesTests
-MapleItemCapabilitiesTests
-MapleItemTests
 MapleSidecarPathsTests
 MaskOverlayGeometryTests
 MaskGroupTests
@@ -242,9 +195,6 @@ MaskRasterAlphaTests
 MaskRasterStoreTests
 MaskRemapRasterTests
 MaskRemapTests
-ServiceSearchSettingsFormTests
-MergedTimelineSourceTests
-MirrorConfigClientTests
 
 # KTLO qualification batch 5 (#3658): generated scene-linear FFI inputs,
 # isolated defaults/files, pure catalogs and stubbed HTTP clients.
@@ -257,9 +207,7 @@ PresetStoreTests
 PresetTests
 ProcessSceneLinearP3AutoTests
 ProcessSceneLinearTargetPrimariesOverrideTests
-QuickLookResolverTests
 RawCoreBridgeTests
-ResolveAbsolutePathTests
 RetouchGeometryTests
 RetouchXMPTests
 RetouchInfoPreservationTests
@@ -268,26 +216,8 @@ RevealTargetTests
 SavedFolderStoreTests
 SceneLinearChainF32BandingTests
 ChainCurvesWiringTests
-SearchAssetAddressTests
-SearchCursorPaginationTests
-SearchRankPinTests
-SearchParamsTests
-SearchViewModelTests
-SearchViewModelCollectionTests
-SearchViewModelFacetWindowTests
-GeneratedSearchCollectionsViewModelTests
-GeneratedSearchCollectionsOrderTests
-GeneratedSearchCollectionsCacheTests
-FolderTrashForYouCacheTests
 SessionPruningTests
-SidecarModifyIdempotencyTests
 SidecarPathTests
-StageCatalogTests
-StageRuntimeFormTests
-StageRuntimePatchTests
-TVMapFocusOrderTests
-TVMapHeatmapTuningTests
-TVTimelineViewModelTests
 ToneCurveFlattenTests
 GpuCurveBufferTests
 
@@ -297,9 +227,7 @@ GpuCurveBufferTests
 ToneCurveMathTests
 ToneCurveTests
 ToneCurveXMPTests
-TranscribeSettingsFormTests
 URLPathHierarchyTests
-UploadRetryIdempotencyTests
 VideoCaptureDateTests
 WbDngTemperatureTests
 WbProvenanceXMPTests
@@ -309,11 +237,6 @@ WhiteBalancePickGeometryTests
 WhiteBalancePickerTests
 WhiteBalanceSamplerIntegrationTests
 WhiteBalanceTransferProvenanceTests
-WorkingSetEnumeratorBatchResolutionTests
-WorkingSetEnumeratorChangesTests
-WorkingSetEnumeratorFileChangesTests
-WorkingSetEnumeratorTests
-WorkingSetTests
 XMPAuthoredCullingTests
 XMPCanonicalFormatTests
 XMPCullFlagTests
@@ -330,7 +253,6 @@ XMPPassthroughNamespaceTests
 XMPSidecarStoreMetadataSaveTests
 XMPSidecarExternalConflictTests
 XMPSidecarReconcileTests
-CloudSidecarReconcileTests
 EditSessionHistoryReconcileTests
 SMBSidecarReconcileTests # #5828: stale SMB writers merge on owned Samba; lost acknowledgement keeps one entry
 SMBEditSessionReconcileTests # #5828: live editor adopts an owned-Samba merge and rebuilds Undo
@@ -358,11 +280,6 @@ ImportedAutoWhiteBalanceTests
 ImportedAutoWhiteBalanceSessionTests
 
 # Unified cloud originals and actual download progress (#4002 / #4004):
-CloudSourceTests
-CloudSourceOriginalHTTPTests
-CloudAddressResolverTests
-CloudSourceMotionClipTests
-CloudSourceLivePhotoTests
 # Live Photo pairing on local folders and SMB (#5544): real temp-dir files, the shared rule corpus, owned Samba.
 LiveContentIdentifierTests
 LivePhotoPairingTests
@@ -374,33 +291,12 @@ RawJpegPairingTests
 RawJpegStackListingTests
 RawJpegStackFileOperationsTests
 RawJpegStackSMBFileOperationsTests
-RawJpegStackCloudTests
-RawJpegStackServerTests # #5050 review: server stack carry, rollback address, trash order, stack=1
 RawJpegStackCollisionAskTests # #5050 review: RAW and JPEG collisions are asked about separately
 RawJpegStackSMBSourceTests # #5050 review: SMBSource stack carry on owned Samba
-RawJpegStackSearchHitTests
-RawJpegStackRefreshTests # #5849 review: a stacking change reloads search and Timeline sessions
 
 # Unified native folder readers and the production API contract (#4006).
-UnifiedFolderConsumerTests
-CloudFoldersClientTests
-RemoteCatalogETagTests
-RemoteCatalogPagingTests
 
 # Existing File Provider transport/DTO tests proved host-independent by #4006.
-FileProviderExtensionCoreCreateItemTests
-RemoteCatalogChangesTests
-RemoteCatalogDeleteAssetTests
-RemoteCatalogDownloadAssetTests
-RemoteCatalogDownloadSessionTests
-RemoteCatalogErrorMappingTests
-RemoteCatalogFileOpsTests
-RemoteCatalogMoveFolderTests
-RemoteCatalogRestoreFolderTests
-RemoteCatalogTests
-RemoteCatalogPreviewTests
-RemoteCatalogThumbTests
-RemoteCatalogXMPCreateTests
 TrashMetadataListingTests
 TrashOrphanedSidecarTests
 SMBFileOperationsFolderTests
@@ -408,28 +304,21 @@ SMBConflictCopyTests # #6134: in-memory share transport
 SMBConflictCopySafetyTests # #6134: listing cost, unicode names, fail-closed folders
 
 # Ownership facet choices and stale scope responses (#4016).
-AssetOwnerFilterModelTests
-CloudTimelineOwnershipTests
-SearchOwnershipTests
-CloudFolderMoveTests
 
 # Shared authoring wire contract and real Rust/XMP persistence (#4035 / #4036).
 WorkflowContractTests
 WorkflowSidecarTests
 NativeWorkflowHistoryTests
-NativeCloudWorkflowHistoryTests
 PrimaryWorkflowIdentityTests
 
 # Native snapshot/history product commands and complete-XMP Undo (#4062).
 NativeWorkflowControlsTests
-NativeCloudWorkflowControlsTests
 
 # Named branch writers use actual local/Photos sibling files (#4063).
 NativeVariantWriterTests
 NativeVariantControlsTests
 NativeVariantExportTests
 WorkflowVariantCacheTests
-NativeCloudVariantWriterTests
 
 SMBWorkflowPublicationTests # #4065: actual owned Samba transport; no mount or sidecar mock
 SMBWorkflowAcceptanceTests # #4065: actual owned Samba transport; no mount or sidecar mock
@@ -455,19 +344,14 @@ AgentScopeColorTests # #4104: paired ROI and canonical range coverage
 BrowseCancellationOwnershipTests
 ThumbnailFetchGateWaiterTests
 ThumbnailLoaderSourcelessProducerTests
-ThumbnailLoaderSourceFetchTests
 ThumbnailLoaderSlotPriorityTests
 ThumbnailLoaderDevelopLaneTests
 ThumbnailLoaderAbandonedDevelopTests
 ThumbnailRetryTests
-ThumbnailLoaderServerWarmupTests
 
 AgentHTTPIntegrationTests
 AgentExportTests # default JPEG export, originals, revision races and cancellation
 
-TopShelfBuilderTests
-TopShelfCacheTests
-TopShelfLinkTests
 NativeExportRecipeTests
 NativeExportQueueTests
 NativeExportSnapshotTests
@@ -506,7 +390,6 @@ PanoOutputSizeSessionTests
 
 # Panorama backup pause (#5653): the stitch holds the host's backup pause and
 # releases it on every way the stitch can end; no FFI.
-PanoBackgroundPauseTests
 
 # Panorama memory gate (#6045): a stitch the frames cannot fit is refused and
 # a memory warning stops a running preview or stitch; no FFI.
@@ -524,7 +407,6 @@ PanoOutputFolderTests
 # stopped there.
 PanoMergeCancellationTests
 RustPanoStitcherCancellationTests
-ServerPanoPreviewSupersedeTests
 
 # Panorama ML paths and alignment hand-off: Maple's own env export never
 # reads as a user override, a half-installed models dir is not ready, an
@@ -539,14 +421,10 @@ PanoOutputDestinationTests
 # Panorama added to the server without its crop sidecar (#5628): the upload,
 # sidecar and removal requests against URLProtocolStub, with a real PNG and
 # sidecar in a temp dir; no FFI, no network.
-PanoServerUploadRemovalTests
 
 # Panorama seam requests (#5990): exact shared Codable schema, request builders,
 # server HTTP bodies, native pre-decode rejection and named refusals; no network or private fixtures.
 SeamConstraintsRequestTests
-ServerPanoSeamRequestTests
-PanoServerSeamClientTests
-ServerPanoAuthoritativeFrameTests
 PanoSeamExecutionTests
 PanoSeamSessionTests
 
@@ -579,11 +457,9 @@ ThumbnailBytesTierTraceTests
 # Launch milestones and batched id-cache writes (#6017): in-memory and temp-dir only.
 LaunchTimelineTests
 MapleIdCacheBatchWriteTests
-CloudThumbCacheAccessTests
 
 # Server URL parsing and the sign-in prefill round trip (#5033): pure string
 # work; was mis-tagged as talking to a host service in excluded.txt.
-CloudHostTests
 
 # Shared-sidecar ownership rule (#4707): real temp dirs + in-memory SMB transport.
 # SidecarStemRuleTests attaches a case-sensitive APFS sparse image with hdiutil
@@ -601,38 +477,23 @@ SMBRelocateJoinedSidecarTests
 CaptureRefineBudgetTests
 
 # A Cloud permanent delete that kept the photo through another copy (#5419).
-CloudTrashKeptCopyTests
 
 # Preview display-tier outcome + retry (#5432):
-PreviewFetchOutcomeTests
 PreviewRefinementBackoffTests
 
 # Backup keep-awake / screen saver (#5457): pure policy and Light Table stage
 # geometry, no host services or fixtures.
-BackupScreenPolicyTests
-LightTableMetricsTests
-LightTableViewModelTests
-LightTablePaletteTests
 
 # File Provider extension memory budget (#5456): bounded createItem bursts over
 # real temp files, ETag cache byte budget, metadata-only modifyItem, and
 # sequential working-set seeding.
-FileProviderUploadBurstTests
-RemoteCatalogETagByteBudgetTests
-FileProviderModifyItemMetadataTests
-WorkingSetSeedBoundTests
 
 # File Provider parents (#5503): no working-set item, change or item(for:) is
 # ever parented at the top level; legacy working-set anchors expire once;
 # indexed photos serve their server thumbnail.
-FileProviderRootPlacementTests
 
 # Temporal job-server settings (#5826): pure decoding/form rules, a stubbed
 # HTTP client, and poll/save sequencing on an injected clock.
-TemporalSettingsDecodingTests
-TemporalSettingsFormTests
-TemporalSettingsClientTests
-TemporalSettingsModelTests
 
 # Canvas-first editor A3 (#5121): white-balance pad mapping, sidecar parity
 # with the sliders and one-step undo on a preview session; tone-curve press
@@ -645,10 +506,6 @@ PrecisionInputTests
 # names each commit, undo and redo for the haptics.
 MaskDeleteUndoTests
 EditHistoryEventTests
-BrowseNavigationTicketTests
-CloudSourceThumbVersionTests
-CloudThumbnailTokenTests
-StaleCloudThumbnailRefreshTests
 ThumbnailCameraPreviewReuseTests
 PlainFileStatParityTests
 # Grid scroll measurement (#6048): the dropped-frame classifier at 60 and
@@ -660,11 +517,8 @@ ScrollRunFolderTests
 # scrolled-past cells' sessions outside the shared dictionary. Pure in-memory.
 BrowseSessionBufferTests
 # LAN candidates probed in order, address only after the hostname fails (#6181): injected probes, no network.
-LocalNetworkCandidateOrderTests
 # A working LAN route survives a re-check; no status published mid-probe (#6181): injected probes and clock.
-LocalNetworkKeepRouteTests
 # Network-path-change re-probe of LAN addresses (#6036): injected probes, activity and clock.
-LocalNetworkReprobeTests
 # Preview read at the canonical sidecar path (#6070): one 8x4 AVIF in a temp folder,
 # with the source file and its freshness stamp the writer records.
 MapleSidecarPreviewReadTests
@@ -676,7 +530,3 @@ SourceRestoreTests
 SourceRestoreBoundedWaitTests
 # Launch fallback order and unusable saved folders (#6257): temp folders and isolated defaults.
 SavedFolderFallbackTests
-CloudServerRouteTests
-CloudServerRouteClientTests
-CloudServerRouteThumbnailTests
-LocalNetworkRouteFailoverTests

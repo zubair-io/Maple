@@ -211,11 +211,11 @@ Reserve `src/api/src/job-runner/` (`batch-jpeg-export.ts`, `pano-stitch.ts`) for
 
 ## Swift and SwiftUI
 
-Code lives in three local SPM packages under `src/apple/Packages/` plus the Xcode app targets:
+Code lives in three local SPM packages under `src/apple/Packages/` plus the Xcode app target:
 
-- **MapleCore** — pipeline, sidecars, source adapters, caches, view models. Also ships `MapleCloudKit`, deliberately dependency-free so the tvOS target can link it without `RawPipeline`.
+- **MapleCore** — pipeline, sidecars, source adapters, caches, view models.
 - **MapleUI** — the design system. Dependency-free by contract: no MapleCore import, no third-party packages, because sibling apps consume it directly. macOS 14 / iOS 17.
-- **MapleBackup** — backup engine.
+- **MapleMCP** — the MCP server the macOS app serves to AI agents.
 
 ### Icons
 
@@ -239,7 +239,7 @@ State the UI observes is `@MainActor` + `@Observable`. Disk and network work run
 
 ### Generation counters for async state
 
-Generation counters guard every async write into observed state. A folder switch, a search, a map fetch, or a metadata capture that resolves after the user moved on must not write. Bump a counter before the await, re-check it after, and return if it moved:
+Generation counters guard every async write into observed state. A folder switch, a panorama preview, or a metadata capture that resolves after the user moved on must not write. Bump a counter before the await, re-check it after, and return if it moved:
 
 ```swift
 @MainActor
@@ -258,11 +258,11 @@ func loadAssets(for folder: URL) async {
 }
 ```
 
-Live examples: `BrowseViewModel.swift`, `MapViewModel.swift` and `SearchViewModel.swift` in `MapleCloudKit/Cloud/`, `PanoMergeSession.swift`, `src/apple/Maple TV/LightTableViewModel.swift`, and `src/apple/Maple/Views/PairAppleTVViewModel.swift`. Request-identity comparison is an acceptable variant where the request already has a natural identity (`BatchMetadataCaptureSection.swift`).
+Live examples: `BrowseViewModel.swift` and `PanoMergeSession.swift` in MapleCore. Request-identity comparison is an acceptable variant where the request already has a natural identity (`BatchMetadataCaptureSection.swift`).
 
 ### Platform-gated code needs both builds
 
-A change behind `#if os(...)` must be built on every platform it touches. CI's only Swift gate is `swift build` of the MapleCore package on macOS (`.github/workflows/apple.yml`) — it never type-checks an `#if os(iOS)` or `#if os(tvOS)` branch, and it never builds the app targets at all. There are over 200 such guards in `src/apple`. A macOS-only modifier inside an iOS branch compiles green in CI and fails at the TestFlight archive. Build the iOS and tvOS destinations locally before you push. See [apple](apple.md) for the commands.
+A change behind `#if os(...)` must be built on every platform it touches. CI's only Swift gate is `swift build` of the MapleCore package on macOS (`.github/workflows/apple.yml`) — it never type-checks an `#if os(iOS)` branch, and it never builds the app targets at all. There are over 200 such guards in `src/apple`. A macOS-only modifier inside an iOS branch compiles green in CI and fails at the TestFlight archive. Build the macOS and iOS destinations locally before you push. See [apple](apple.md) for the commands.
 
 **Delete template scaffold.** Xcode's `ContentView`/`Item` placeholders go when you replace them.
 

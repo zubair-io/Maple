@@ -10,38 +10,13 @@
 # Format: <ClassName> <tag> <free-text note>. Tags were assigned by
 # tools/check-swift-regressions-coverage.py's initial sweep (#3460); a
 # note that turns out wrong is a one-line fix, not a gate failure.
-AddMapleCloudViewModelTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
 AppleRenderHarnessTests fixture needs the gitignored RAW fixtures (skip-passes without them; the gate rejects skips)
-AuthClientMintDeviceSessionTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
 BrowseThumbnailResponsivenessTests fixture needs gitignored RAW files for the 250-image loading stress workload
-AuthContractTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-AuthSessionTests fixture needs the gitignored RAW fixtures (skip-passes without them; the gate rejects skips)
-AuthenticatedHTTPClientInjectTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-AuthenticatedHTTPClientTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-AuthenticatedRefreshExecutorTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
 AutoCubeEncodeErrorPathTests fixture needs the gitignored RAW fixtures (skip-passes without them; the gate rejects skips)
 AutoProfileCanvasParityTests fixture needs the gitignored RAW fixtures (skip-passes without them; the gate rejects skips)
-BackupSettingsTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
 BatchAdjustmentPerformanceTests slow render or decode workload that costs minutes on the runner
 CameraPreviewExtractionBenchmark fixture opt-in benchmark (MAPLE_PERF=1) over the gitignored RAW fixtures; skip-passes without them
 CaptureRefineTests gpu needs a real Metal device
-ChangeFeedClientServerMigrationTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-CloudAssetDetailClientTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-CloudCacheTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-CloudDropEligibilityTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-CloudErrorMessageTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-CloudHistogramClientTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-CloudPathSidecarTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-CloudSearchClientTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-CloudSearchTypesTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-CloudServerRegistryTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-CloudSidecarStoreTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-CloudThumbClientTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-CloudTimelineUnionTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-CloudTimelineViewModelTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-CloudflareConfigClientTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-CloudflareConfigTypesTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-CloudflareSettingsFormTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
 CropNrGridOriginTests gpu its session-reopen case opens a GpuLiveSession on a real Metal device
 DecodeStripsDefringeTests slow render or decode workload that costs minutes on the runner
 DecodeStripsLocalAdjustmentsTests slow render or decode workload that costs minutes on the runner
@@ -61,22 +36,8 @@ EditSessionTests fixture needs the gitignored RAW fixtures (skip-passes without 
 EditorAutoResetReachabilityTests fixture needs the gitignored RAW fixtures (skip-passes without them; the gate rejects skips)
 EditorOpenPerformanceTests fixture opt-in measurement (MAPLE_PERF_EDITOR_RAW) over the gitignored RAW fixtures; skip-passes without them
 EditorWorkflowPerfTests slow render or decode workload that costs minutes on the runner
-EnrichmentConfigClientTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-EnrichmentConfigDecodeTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-ExpiringActivityRefreshExecutorTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-ExpiringActivityResultBoxTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
 ExportEditParityTests fixture needs the gitignored RAW fixtures (skip-passes without them; the gate rejects skips)
 FFIInputBufferCacheTests slow render or decode workload that costs minutes on the runner
-FaceModelsStatusDecodeTests slow render or decode workload that costs minutes on the runner
-FileProviderConfigTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-FileProviderDomainControllerTests fixture needs the gitignored RAW fixtures (skip-passes without them; the gate rejects skips)
-FileProviderExtensionCoreApnsGuardTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-FileProviderExtensionCoreDeleteEnumeratorTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-FileProviderExtensionCoreModifyItemTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-FileProviderIdentifierTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-FileProviderMetaStoreTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-FileProviderMountTests fixture needs the gitignored RAW fixtures (skip-passes without them; the gate rejects skips)
-FileProviderPageCursorTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
 FilmLookCubeDivergenceTests fixture needs the gitignored RAW fixtures (skip-passes without them; the gate rejects skips)
 FusedChainEncodeSliderTickPerfTests slow render or decode workload that costs minutes on the runner
 GpuLiveCpuP3ParityTests fixture needs the gitignored RAW fixtures (skip-passes without them; the gate rejects skips)
@@ -87,20 +48,11 @@ GpuLiveSessionTests gpu needs a real Metal device
 GpuUploadIdentityTests gpu needs a real Metal device
 ImageEditPipelineTests slow render or decode workload that costs minutes on the runner
 ImageMetadataReaderTests fixture needs the gitignored RAW fixtures (skip-passes without them; the gate rejects skips)
-ImportSourceGuardTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-ImportsClientTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-ImportsModelsDecodeTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-ImportsRequestEncodingTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-ImportsReviewFormTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-ImportsSummaryDerivedTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-LibraryRootCacheTests slow render or decode workload that costs minutes on the runner
 LiveHistogramStateTests slow render or decode workload that costs minutes on the runner
 LocalAdjustmentRenderTests slow render or decode workload that costs minutes on the runner
 LocalFileOperationsCacheAndIndexTests slow render or decode workload that costs minutes on the runner
 LocalHistogramCancellationTests slow render or decode workload that costs minutes on the runner
 LocalHistogramTests fixture needs the gitignored RAW fixtures (skip-passes without them; the gate rejects skips)
-LocalNetworkResolverTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-MapleCloudKitPortabilityTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
 MapleCoreTests fixture needs the gitignored RAW fixtures (skip-passes without them; the gate rejects skips)
 MapleExporterTests fixture needs the gitignored RAW fixtures (skip-passes without them; the gate rejects skips)
 MapleIdCacheTests slow render or decode workload that costs minutes on the runner
@@ -113,35 +65,25 @@ NativeDetailAEGainTests fixture needs the gitignored RAW fixtures (skip-passes w
 NativeDetailExitForcesFreshRenderTests slow render or decode workload that costs minutes on the runner
 NativeDetailGpuCanvasHazeTests gpu opens a GpuLiveDriver session on a real Metal device (#5215)
 NativeDetailPerfTests slow render or decode workload that costs minutes on the runner
-NetworkConfigClientTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-NetworkConfigTypesTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-NetworkSettingsFormTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
 NonRawExportTests slow render or decode workload that costs minutes on the runner
 NonRawSupportTests fixture needs the gitignored RAW fixtures (skip-passes without them; the gate rejects skips)
-PairingProtocolTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-PairingTransportTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
 PersonSkinMaskServiceTests fixture needs the gitignored RAW fixtures (skip-passes without them; the gate rejects skips)
 PhotoKitCatalogTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
 PhotoKitChangeObserverTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
 PhotoKitInputShapeTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-PhotoKitMergeAdapterTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
 PhotoKitSidecarStoreTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
 PreviewPathContractTests slow render or decode workload that costs minutes on the runner
 ProTokensAccentTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-QuickLookThumbDiskCacheTests slow render or decode workload that costs minutes on the runner
 RawCameraSupportTests fixture needs the gitignored RAW fixtures (skip-passes without them; the gate rejects skips)
 RawDecodeCancellationTests slow render or decode workload that costs minutes on the runner
 RawImageCacheConcurrencyTests slow render or decode workload that costs minutes on the runner
-ReauthDecisionTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
 RefineDecodeQualityTests fixture needs the gitignored RAW fixtures (skip-passes without them; the gate rejects skips)
 RelocateParityTests slow render or decode workload that costs minutes on the runner
 RenderActorSchedulerTests slow render or decode workload that costs minutes on the runner
 RenderActorTests fixture needs the gitignored RAW fixtures (skip-passes without them; the gate rejects skips)
-RenderConfigClientTests slow render or decode workload that costs minutes on the runner
 RenderedPreviewCacheTests slow render or decode workload that costs minutes on the runner
 RenderedPreviewCacheUpgradeTests slow render or decode workload that costs minutes on the runner
 ReportedExportParityTests fixture needs the gitignored RAW fixtures (skip-passes without them; the gate rejects skips)
-ResolveThumbParentTests slow render or decode workload that costs minutes on the runner
 SMBCredentialStoreTests fixture needs the gitignored RAW fixtures (skip-passes without them; the gate rejects skips)
 SMBFileOperationsCacheInvalidationTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
 SMBFileOperationsListingTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
@@ -158,7 +100,6 @@ ScopeSampleCentroidTests gpu needs a real Metal device
 ScopeSampleTests gpu needs a real Metal device
 ScopeTickDecisionTests gpu needs a real Metal device
 SharpenSliderTickPerfTests slow render or decode workload that costs minutes on the runner
-SidecarTransactionContractCloudTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
 SidecarTransactionContractFilesystemTests fixture needs the gitignored RAW fixtures (skip-passes without them; the gate rejects skips)
 SidecarTransactionContractPhotoKitTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
 SidecarTransactionContractSMBTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
@@ -176,19 +117,9 @@ ThumbnailLoaderSidecarTests slow render or decode workload that costs minutes on
 ThumbnailLoaderSourcelessTests slow render or decode workload that costs minutes on the runner
 ThumbnailLoaderTests slow render or decode workload that costs minutes on the runner
 ThumbnailLoaderWriteBackTests slow render or decode workload that costs minutes on the runner
-TokenStoreTests host uses the real Keychain and skips only when the runner lacks its entitlement
 ToneCurvePerfTests fixture needs the gitignored RAW fixtures (skip-passes without them; the gate rejects skips)
 VideoThumbnailTests fixture needs the gitignored RAW fixtures (skip-passes without them; the gate rejects skips)
 WhiteBalanceAuthoringParityTests gpu needs a real Metal device
-WorkerEventsClientTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-WorkerRuntimeClientTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-WorkerRuntimeDecodingTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-WorkerStatusDecodingTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-WorkerTriageClientTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-WorkerTriageDecodingTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-WorkersAdminClientTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-WorkersFeedTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
-WorkingSetListCacheTests slow render or decode workload that costs minutes on the runner
 
 PartialWhiteBalanceRenderTests gpu compares real Metal live pixels with core on committed calibrated RAW fixtures
 NativeExportMemoryTests slow Requires explicitly staged owned 100MP fixture; records native serial export memory under #4113.
@@ -196,4 +127,3 @@ NativeExportMemoryTests slow Requires explicitly staged owned 100MP fixture; rec
 # Owned physical RAW + authenticated Samba restore qualification (#4139).
 RestoreCollisionParityTests fixture owned physical RAW plus authenticated disposable Samba qualification (#4139/#4142)
 SMBCopyOnlyRestoreControlTests fixture owned physical RAW plus authenticated disposable Samba backing-replacement control (#4173)
-FolderThumbnailThroughputTests host opt-in throughput benchmark: needs a 2,000-photo folder and, for the LAN route, the API fixture server (skips without them)

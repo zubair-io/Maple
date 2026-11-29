@@ -165,7 +165,7 @@ jobs:
           path: |
             src/apple/Packages/MapleCore/.build
             ~/Library/Caches/org.swift.swiftpm
-          key: swiftpm-${{ runner.os }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('src/apple/Packages/MapleCore/Package.swift', 'src/apple/Packages/MapleBackup/Package.swift', 'src/apple/Packages/MapleMCP/Package.swift', 'src/apple/third_party/AMSMB2/Package.swift', 'src/apple/Packages/MapleCore/Package.resolved', '.github/workflows/apple.yml', 'tools/third_party_build_cache.py') }}
+          key: swiftpm-${{ runner.os }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('src/apple/Packages/MapleCore/Package.swift', 'src/apple/Packages/MapleMCP/Package.swift', 'src/apple/third_party/AMSMB2/Package.swift', 'src/apple/Packages/MapleCore/Package.resolved', '.github/workflows/apple.yml', 'tools/third_party_build_cache.py') }}
 
       # Stripped again after every restore, so a build can never reuse first-party output (#6122).
       - name: Remove first-party output from the restored build folder
@@ -174,21 +174,6 @@ jobs:
       - name: swift build
         working-directory: src/apple/Packages/MapleCore
         run: swift build
-
-      - name: Build Maple TV and embedded Top Shelf extension
-        run: |
-          xcodebuild -project src/apple/Maple.xcodeproj -scheme 'Maple TV' \
-            -destination 'generic/platform=tvOS Simulator' \
-            -derivedDataPath "$RUNNER_TEMP/maple-tv-build" CODE_SIGNING_ALLOWED=NO build
-
-      # Compiles the watchOS app and Packages/MapleWatch against MapleCloudKit,
-      # whose watchOS branches nothing else builds (#5851). Build only: no
-      # simulator boot, no tests.
-      - name: Build Maple Watch
-        run: |
-          xcodebuild -project src/apple/Maple.xcodeproj -scheme 'Maple Watch' \
-            -destination 'generic/platform=watchOS Simulator' \
-            -derivedDataPath "$RUNNER_TEMP/maple-watch-build" CODE_SIGNING_ALLOWED=NO build
 
       # Runs on pull requests too, so the rules meet a real build folder before main saves one.
       - name: Remove first-party output before saving the build folder
@@ -231,12 +216,6 @@ jobs:
       - name: Execute MapleMCP tests
         working-directory: src/apple/Packages/MapleMCP
         run: swift test
-      # The PhotoKit backup engine, its SQLite state store and the walk
-      # planner. The package depends only on GRDB, so it needs neither the Rust
-      # archive nor a staged header.
-      - name: Execute MapleBackup tests
-        working-directory: src/apple/Packages/MapleBackup
-        run: swift test
       - name: Check native icon exceptions
         run: python3 tools/check-apple-icons.py
 
@@ -259,21 +238,11 @@ jobs:
     env:
       MACOSX_DEPLOYMENT_TARGET: '14.0'
       MAPLE_GPU_LIVE: '1'
-      MAPLE_FILEPROVIDER_TEST_API_ROOT: ${{ github.workspace }}/src/api
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: latest
-      - name: Install live change-feed fixture dependencies
-        working-directory: src/api
-        run: bun install --frozen-lockfile
-      # The workflow fixture server starts a throwaway Temporal server, whose
-      # binary is downloaded on first use; fetch it here, outside the fixture's
-      # start-up timeout.
-      - name: Fetch the Temporal test server
-        working-directory: src/api
-        run: bun scripts/prewarm-temporal.ts
       - name: Install real SMB workflow fixture server
         run: HOMEBREW_NO_AUTO_UPDATE=1 brew install samba
       - name: Select newest Xcode
@@ -366,7 +335,7 @@ jobs:
             -output "$MAPLE_SWIFT_TEST_ROOT/Frameworks/RawPipeline.xcframework"
           # Keep the checkout's local framework untouched. Preserve package
           # relative paths, including the tiny committed synthetic RAW.
-          for package in MapleCore MapleBackup MapleMCP; do
+          for package in MapleCore MapleMCP; do
             rsync -a --exclude=.build --exclude=.swiftpm \
               "src/apple/Packages/$package" "$MAPLE_SWIFT_TEST_ROOT/Packages/"
           done
@@ -413,7 +382,7 @@ jobs:
           path: |
             ${{ env.MAPLE_SWIFT_TEST_ROOT }}/Packages/MapleCore/.build
             ~/Library/Caches/org.swift.swiftpm
-          key: apple-test-swift-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('src/apple/Packages/MapleCore/Package.swift', 'src/apple/Packages/MapleBackup/Package.swift', 'src/apple/Packages/MapleMCP/Package.swift', 'src/apple/third_party/AMSMB2/Package.swift', 'src/apple/Packages/MapleCore/Package.resolved', 'src/apple/Packages/MapleBackup/Package.resolved', '.github/workflows/apple.yml', 'tools/third_party_build_cache.py') }}
+          key: apple-test-swift-${{ runner.os }}-${{ runner.arch }}-${{ steps.xcode.outputs.build }}-${{ hashFiles('src/apple/Packages/MapleCore/Package.swift', 'src/apple/Packages/MapleMCP/Package.swift', 'src/apple/third_party/AMSMB2/Package.swift', 'src/apple/Packages/MapleCore/Package.resolved', '.github/workflows/apple.yml', 'tools/third_party_build_cache.py') }}
       - name: Remove first-party output from the restored build folder
         run: python3 tools/third_party_build_cache.py swiftpm "$MAPLE_SWIFT_TEST_ROOT/Packages/MapleCore" --restored
       - name: Execute the regression allowlist (.github/swift-regressions/run.txt)
