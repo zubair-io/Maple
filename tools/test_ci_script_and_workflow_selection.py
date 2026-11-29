@@ -129,6 +129,13 @@ class WorkflowAndScriptSelectionTests(unittest.TestCase):
         with patch.object(ci, "swift_script_closure", return_value=failed):
             self.assertEqual(ci.dependencies("src/scripts/halo_check.py"), ci.ALL)
 
+    def test_nasm_installer_skips_the_mac_jobs_that_never_run_it(self):
+        apple = (ci.ROOT / ".github/workflows/apple.yml").read_text()
+        self.assertNotIn("install-nasm", apple)
+        for path in ("tools/install-nasm.sh", "tools/test_ci_install_nasm.py"):
+            with self.subTest(path=path):
+                self.assertEqual(ci.dependencies(path), ci.ALL - {"swift"})
+
 
 if __name__ == "__main__":
     unittest.main()
