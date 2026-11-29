@@ -153,19 +153,38 @@ public actor ThumbnailDiskCache {
   /// just to be checked on every load (#6010). The stats and the disk read
   /// run off the actor, so on a NAS one cell's round trips do not hold up
   /// every other cell's memory hit (#6017).
-  public nonisolated func cachedThumbnail(for assetURL: URL) async -> CachedThumbnail? {
+  public nonisolated func cachedThumbnail(
+    for assetURL: URL, priority: BoundedAsyncSemaphore.Priority = .standard
+  ) async -> CachedThumbnail? {
     let signature = LocalDerivativeSourceStamp.signature(for: assetURL)
     let key = Self.memoryKey(for: assetURL, sourceSignature: signature)
     if let hit = await rememberedThumbnail(forMemoryKey: key) { return hit }
+    do { try await Self.diskReadSlots.acquire(priority: priority) } catch { return nil }
+    let read = Self.readFreshThumb(for: assetURL, signature: signature)
+    await Self.diskReadSlots.release()
+    guard let read else { return nil }
+    return await rememberReadThumbnail(
+      read.data, forMemoryKey: key, isKnownDecodable: read.isUnchangedOwnWrite)
+  }
+
+  /// Disk reads block the thread they run on, and on a network share each one
+  /// is a round trip. A large folder scrolled into view would otherwise put
+  /// one blocking read on every thread of the shared pool at once (#6284).
+  /// The original's stat for the memory key stays outside the slots, so a
+  /// memory hit never queues behind other tiles' slow reads (#6017).
+  static let diskReadSlots = BoundedAsyncSemaphore(value: 4)
+
+  private nonisolated static func readFreshThumb(
+    for assetURL: URL, signature: String
+  ) -> (data: Data, isUnchangedOwnWrite: Bool)? {
     let fileURL = MapleSidecarPaths.thumbURL(for: assetURL)
     let reading = LocalDerivativeSourceStamp.read(fileURL, signature: signature)
     guard reading.isFresh,
-      let data = Self.readThumb(at: fileURL, legacyKey: Self.cacheKey(for: assetURL))
+      let data = readThumb(at: fileURL, legacyKey: cacheKey(for: assetURL))
     else { return nil }
     let isUnchangedOwnWrite =
       reading.ownWrite.map { LocalDerivativeSourceStamp.fileMatches($0, at: fileURL) } ?? false
-    return await rememberReadThumbnail(
-      data, forMemoryKey: key, isKnownDecodable: isUnchangedOwnWrite)
+    return (data, isUnchangedOwnWrite)
   }
 
   private func rememberedThumbnail(forMemoryKey key: String) -> CachedThumbnail? {

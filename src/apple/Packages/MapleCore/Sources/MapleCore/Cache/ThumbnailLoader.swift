@@ -168,9 +168,13 @@ public actor ThumbnailLoader {
   /// off every actor, and the proof is kept with the memory entry, so repeat
   /// hits from the grid, the camera-seed probe and Preview cost no decode.
   /// An undecodable derivative is removed so the producer can rebuild it.
-  nonisolated static func decodableCachedThumbnail(for assetURL: URL) async -> Data? {
+  nonisolated static func decodableCachedThumbnail(
+    for assetURL: URL, priority: BoundedAsyncSemaphore.Priority = .standard
+  ) async -> Data? {
     let cache = ThumbnailDiskCache.shared
-    guard let hit = await cache.cachedThumbnail(for: assetURL) else { return nil }
+    guard let hit = await cache.cachedThumbnail(for: assetURL, priority: priority) else {
+      return nil
+    }
     if hit.isKnownDecodable { return hit.data }
     if isUsableImageData(hit.data) {
       await cache.markDecodable(hit)
