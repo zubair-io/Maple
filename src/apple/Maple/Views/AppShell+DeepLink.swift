@@ -85,10 +85,10 @@ extension AppShell {
   /// `maple://image/{id}` handler.
   ///
   /// Dismisses any active sheet, switches to the Library tab, then
-  /// resolves `id` → `AssetRef` via `browseVM.assets`. If a source
-  /// is mid-load (cold start, cloud restore) the resolution defers
-  /// until loading completes, then retries once — so the deep link
-  /// isn't silently dropped if the asset list isn't ready yet. Falls
+  /// resolves `id` → `AssetRef` via `browseVM.assets`. If the cold-start
+  /// restore is still running, the resolution defers until the restore has
+  /// finished (capped by `SourceRestore.imageLinkWait`), so the deep link
+  /// isn't silently dropped while the library is still arriving. Falls
   /// back to the Library tab if the id is still unresolvable.
   ///
   /// Per spec §2 silent-fallback: no crash, no error UI on miss.
@@ -102,8 +102,9 @@ extension AppShell {
     }
   }
 
-  /// Resolution kernel. Awaits a mid-load source if necessary (bounded to
-  /// 5 s), then opens the editor or falls back silently. Extracted so the
+  /// Resolution kernel. Follows a running restore to its end (up to
+  /// `SourceRestore.imageLinkWait`), then polls a source that is still loading
+  /// for up to 5 s, then opens the editor or falls back silently. Extracted so the
   /// body of `navigateToImage` stays readable and the defer logic is
   /// testable in isolation.
   ///
@@ -111,6 +112,11 @@ extension AppShell {
   /// exposing home-directory names in device log streams.
   @MainActor
   private func resolveAndOpenImage(id: String) async {
+    // The link names an asset of the restored library, so it follows the restore to
+    // its end (bounded by `SourceRestore.imageLinkWait`), not just the 3 s the
+    // other queued opens wait: `isLoading` is still false while a cloud restore is
+    // signing in or probing the LAN.
+    await SourceRestore.waitForRunningRestore()
     // If the source is still loading (cloud restore on cold start),
     // wait up to 5 s for it to settle before attempting resolution.
     // Polling interval: 100 ms — negligible UX cost, avoids the race

@@ -1,28 +1,33 @@
 // SourceRestore.swift — cold-start restore of the last-used source.
 //
-// The shell supplies the actions; each one returns only once its source has
-// actually finished loading, so `run` returning means the grid has settled and
-// queued document / deep-link opens can be released without a late load
-// replacing them.
+// The shell supplies the actions. Those that start a load hand back the task
+// carrying it, and `run` awaits that task, so `run` returning normally means the
+// grid has settled and queued document / deep-link opens can be released without
+// a late load replacing them. An action that drops its task no longer compiles.
+//
+// The wait is bounded: an offline server or a slow share must not hold a queued
+// open for as long as its request takes to give up. When the bound passes, `run`
+// returns while the load is still running and hands back a completion the shell
+// uses to supersede that load once it really opens the queued file.
 
 import Foundation
 
 @MainActor
 public struct SourceRestoreActions {
   public var openFolder: @MainActor (_ url: URL, _ bookmark: Data) async -> Void
-  public var connectSMB: @MainActor (_ share: SMBCredentialStore.SavedShare) async -> Void
+  public var connectSMB: @MainActor (_ share: SMBCredentialStore.SavedShare) -> Task<Void, Never>?
   public var loadCloudLibrary:
-    @MainActor (_ serverID: URL, _ folderID: String, _ libraryPath: String) async -> Void
+    @MainActor (_ serverID: URL, _ folderID: String, _ libraryPath: String) -> Task<Void, Never>?
   public var cloudLibraryHasFileAccess: @MainActor (_ serverID: URL) async -> Bool
-  public var openAllSourcesTimeline: @MainActor () async -> Void
+  public var openAllSourcesTimeline: @MainActor () -> Task<Void, Never>?
   public var autoPickInitialSource: @MainActor () async -> Void
 
   public init(
     openFolder: @escaping @MainActor (URL, Data) async -> Void,
-    connectSMB: @escaping @MainActor (SMBCredentialStore.SavedShare) async -> Void,
-    loadCloudLibrary: @escaping @MainActor (URL, String, String) async -> Void,
+    connectSMB: @escaping @MainActor (SMBCredentialStore.SavedShare) -> Task<Void, Never>?,
+    loadCloudLibrary: @escaping @MainActor (URL, String, String) -> Task<Void, Never>?,
     cloudLibraryHasFileAccess: @escaping @MainActor (URL) async -> Bool,
-    openAllSourcesTimeline: @escaping @MainActor () async -> Void,
+    openAllSourcesTimeline: @escaping @MainActor () -> Task<Void, Never>?,
     autoPickInitialSource: @escaping @MainActor () async -> Void
   ) {
     self.openFolder = openFolder
@@ -36,16 +41,97 @@ public struct SourceRestoreActions {
 
 @MainActor
 public enum SourceRestore {
-  /// Two runs, or a run and a user pick, can overlap at every `await`. The slot is
-  /// written only when empty, so a second run never replaces what the first
-  /// remembered, and the one clear that follows an `await` is conditional on the
-  /// selection still being the one it read. Every other change is made right after
-  /// a synchronous read.
+  /// How long a queued Open-With file or deep link waits for the restored source.
+  public static let queuedOpenWait: Duration = .seconds(3)
+
+  /// The longest an image deep link waits for the restore itself, which it cannot
+  /// resolve without: the library it names arrives with the restored source.
+  public static let imageLinkWait: Duration = .seconds(30)
+
+  private enum Outcome {
+    case finished, timedOut, cancelled
+  }
+
+  private static var runningLoad: Task<Void, Never>?
+
+  /// Cancels the restore if it is still running, because something else is taking
+  /// over the grid: a source the user picked, or a file they opened. Loads check
+  /// for cancellation before they touch the shell, so a result that arrives
+  /// afterwards is dropped. A call from inside a restore (its own loaders, the
+  /// replay after a sign-in) is not the user choosing anything and does nothing.
+  public static func supersede() {
+    guard !SourceRestoreScope.isRestoring else { return }
+    runningLoad?.cancel()
+  }
+
+  /// Returns when the restored source has finished loading, when `queuedOpenWait`
+  /// has passed, or when the caller is cancelled, whichever comes first. The timer
+  /// is cancelled when it loses the race; the load is cancelled only when the
+  /// caller is or `supersede()` is called, and otherwise keeps running so a slow
+  /// library still appears.
+  ///
+  /// Two runs, or a run and a user pick, can overlap at every `await`. The
+  /// unreachable-folder slot is written only when empty, so a second run never
+  /// replaces what the first remembered, and the one clear that follows an `await`
+  /// is conditional on the selection still being the one it read. Every other
+  /// change is made right after a synchronous read. The last run to start is the one
+  /// `supersede()` and `waitForRunningRestore` refer to.
   public static func run(
-    _ actions: SourceRestoreActions, defaults: UserDefaults = .standard
+    _ actions: SourceRestoreActions, defaults: UserDefaults = .standard,
+    queuedOpenWait wait: Duration = SourceRestore.queuedOpenWait
   ) async {
     await SourceRestoreScope.$isRestoring.withValue(true) {
-      await restore(actions, defaults: defaults)
+      let (outcomes, signal) = AsyncStream.makeStream(of: Outcome.self)
+      let load = Task { @MainActor in
+        await restore(actions, defaults: defaults)
+        signal.yield(.finished)
+      }
+      runningLoad = load
+      let timer = Task {
+        try? await Task.sleep(for: wait)
+        if !Task.isCancelled { signal.yield(.timedOut) }
+      }
+      let outcome = await withTaskCancellationHandler {
+        for await outcome in outcomes { return outcome }
+        return .cancelled
+      } onCancel: {
+        signal.yield(.cancelled)
+      }
+      timer.cancel()
+      if outcome == .cancelled { load.cancel() }
+    }
+  }
+
+  /// Returns when the restore that is running has finished, or after `cap`. Unlike
+  /// `run`, which releases queued documents after `queuedOpenWait`, this follows the
+  /// restore to its end: an image deep link has nothing to open until it is done.
+  public static func waitForRunningRestore(upTo cap: Duration = SourceRestore.imageLinkWait) async {
+    guard let load = runningLoad else { return }
+    let (signals, signal) = AsyncStream.makeStream(of: Void.self)
+    let watcher = Task {
+      await load.value
+      signal.yield()
+    }
+    let timer = Task {
+      try? await Task.sleep(for: cap)
+      if !Task.isCancelled { signal.yield() }
+    }
+    await withTaskCancellationHandler {
+      for await _ in signals { return }
+    } onCancel: {
+      signal.yield()
+    }
+    watcher.cancel()
+    timer.cancel()
+  }
+
+  /// Awaits a load's task and cancels it if the awaiting restore is cancelled.
+  public static func finish(_ task: Task<Void, Never>?) async {
+    guard let task else { return }
+    await withTaskCancellationHandler {
+      await task.value
+    } onCancel: {
+      task.cancel()
     }
   }
 
@@ -92,14 +178,16 @@ public enum SourceRestore {
       // Photos is never auto-loaded on cold start; the user clicks a filter.
       await actions.autoPickInitialSource()
     case .smb(let share):
-      await actions.connectSMB(share)
+      await finish(actions.connectSMB(share))
     case .cloudLibrary(let serverID, let folderID, let libraryPath):
-      guard await actions.cloudLibraryHasFileAccess(serverID) else {
+      let hasFileAccess = await actions.cloudLibraryHasFileAccess(serverID)
+      guard !Task.isCancelled else { return }
+      guard hasFileAccess else {
         SourceSelectionStore.clear(ifStill: selection, from: defaults)
-        await actions.openAllSourcesTimeline()
+        await finish(actions.openAllSourcesTimeline())
         return
       }
-      await actions.loadCloudLibrary(serverID, folderID, libraryPath)
+      await finish(actions.loadCloudLibrary(serverID, folderID, libraryPath))
     }
   }
 }

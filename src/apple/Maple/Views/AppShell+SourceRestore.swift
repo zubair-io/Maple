@@ -17,6 +17,10 @@ import SwiftUI
 extension AppShell {
   // MARK: - Restore
 
+  /// Returns once the restored source has finished loading, or after
+  /// `SourceRestore.queuedOpenWait` if it has not, so the document / deep-link opens
+  /// queued behind it are released onto a settled grid without waiting on a slow server.
+  /// A load still running then is superseded by the first source the user picks.
   @MainActor
   func restoreLastSource() async {
     await SourceRestore.run(
@@ -31,9 +35,11 @@ extension AppShell {
           browseVM.currentScopeRoot = folderURL
           await ThumbnailDiskCache.shared.configure(folderURL: folderURL)
           await RenderedPreviewCache.shared.configure(folderURL: folderURL)
+          guard !Task.isCancelled else { return }
           librarySelection = .folder(path: folderURL.path)
           libraryTitle = folderURL.lastPathComponent
           await browseVM.loadFolder(url: folderURL)
+          guard !Task.isCancelled else { return }
           pruneSessionsForNewAssetList()
         },
         connectSMB: { share in connectSavedSMB(share) },
@@ -82,6 +88,7 @@ extension AppShell {
     for serverURL in CloudServerRegistry.shared.servers {
       let session = sessionFor(serverURL)
       if !session.isSignedIn { await session.bootstrapAndRestore() }
+      guard !Task.isCancelled else { return }
       guard session.isSignedIn else { continue }
       // Restricted on THIS server — keep checking the others; the
       // same account can be full-access on a different server.
@@ -90,25 +97,27 @@ extension AppShell {
         continue
       }
       let libs = await loadCloudFoldersFor(serverURL)
+      guard !Task.isCancelled else { return }
       if let first = libs.first {
-        loadCloudLibrary(
-          serverID: serverURL,
-          folderID: first.id,
-          libraryPath: first.path)
+        await SourceRestore.finish(
+          loadCloudLibrary(
+            serverID: serverURL,
+            folderID: first.id,
+            libraryPath: first.path))
         return
       }
     }
     if let recent = SavedFolderStore.mostRecent() {
-      openSavedFolder(recent)
+      await SourceRestore.finish(openSavedFolder(recent))
       return
     }
     // Restricted members keep landing on the Timeline (#2899) — that
     // decision is about a server account with no browse surface, and the
     // Photos fallback below doesn't change it.
     if sawRestrictedServer {
-      openAllSourcesTimeline()
+      await SourceRestore.finish(openAllSourcesTimeline())
       return
     }
-    loadPhotos(filter: .all)
+    await SourceRestore.finish(loadPhotos(filter: .all))
   }
 }

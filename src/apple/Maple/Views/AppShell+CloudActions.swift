@@ -147,7 +147,9 @@ extension AppShell {
   }
 
   @MainActor
-  func loadCloudLibrary(serverID: URL, folderID: String, libraryPath: String) {
+  @discardableResult
+  func loadCloudLibrary(serverID: URL, folderID: String, libraryPath: String) -> Task<Void, Never> {
+    SourceRestore.supersede()
     librarySelection = .cloudLibrary(serverID: serverID, folderID: folderID)
     cloudCurrentPath = libraryPath
     SourceSelectionStore.save(
@@ -158,7 +160,7 @@ extension AppShell {
     // while this load awaits; it must keep filling the model it started in.
     let model = browseVM
     let navigation = model.beginNavigation()
-    Task { @MainActor in
+    return Task { @MainActor in
       let session = sessionFor(serverID)
       // On cold start, sessionFor() returns a freshly-constructed
       // session whose Keychain restore is still in flight. Awaiting
@@ -177,7 +179,7 @@ extension AppShell {
       if !session.isSignedIn {
         await session.bootstrapAndRestore()
       }
-      guard model.isCurrent(navigation) else { return }
+      guard model.isCurrent(navigation), !Task.isCancelled else { return }
       guard session.isSignedIn else {
         // #1381 — stash the target so the sign-in sheet replays this
         // folder once the user re-authenticates.
@@ -192,7 +194,7 @@ extension AppShell {
       // A folder keeps the address it is built with, so let a LAN probe
       // that is still running at launch finish first (#6008).
       _ = await LocalNetworkResolver.shared.settledEffectiveURL(for: serverID)
-      guard model.isCurrent(navigation) else { return }
+      guard model.isCurrent(navigation), !Task.isCancelled else { return }
       let viewMode = CloudServerRegistry.shared.viewMode(for: serverID)
       switch viewMode {
       case .folder:
@@ -210,6 +212,8 @@ extension AppShell {
         // Use the dir-listing loader so the grid shows BOTH
         // subfolders and images at this level.
         await model.loadCloudDir(source, absPath: libraryPath)
+        // Cancelled when a queued open or a user pick takes the grid over: drop the result.
+        guard !Task.isCancelled else { return }
 
         // Path-not-on-server fallback. If the persisted path
         // was renamed or deleted server-side, /api/fs/dir 4xx's
@@ -224,7 +228,7 @@ extension AppShell {
             httpClient: httpClient)
           if let libs = try? await foldersClient.listFolders(),
             let registered = libs.first(where: { $0.id == folderID }),
-            registered.path != libraryPath
+            registered.path != libraryPath, !Task.isCancelled
           {
             // The original 4xx is already logged by CloudSource's
             // decode-error path; no need for an extra line here.
@@ -237,6 +241,7 @@ extension AppShell {
             await model.loadCloudDir(source, absPath: registered.path)
           }
         }
+        guard !Task.isCancelled else { return }
 
         // #1381 — a token revoked mid-session 401s the load above; the
         // refresh fails and credentials get cleared. Re-present sign-in
@@ -326,6 +331,7 @@ extension AppShell {
             (await loadCloudFoldersFor(serverID))
             .first(where: { $0.id == folderID })?.path
         }
+        guard !Task.isCancelled else { return }
         let timelinePrefix = CloudSearchClient.relativePathPrefix(
           absPath: libraryPath, libraryRoot: libraryRoot)
         cloudTimelineVM = CloudTimelineViewModel(

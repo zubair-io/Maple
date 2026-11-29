@@ -19,4 +19,12 @@ extension BrowseViewModel {
   public func isCurrent(_ ticket: BrowseNavigationTicket) -> Bool {
     ticket.navigation == pendingNavigation && ticket.generation == loadGeneration
   }
+
+  /// Ends the loading state of a load that was cancelled before it published,
+  /// unless a newer load has started and owns that state now. Only a load that
+  /// really starts bumps the load generation; a later navigation that returns
+  /// before loading anything (a cloud folder waiting on sign-in) owns nothing.
+  public func finishAbandonedLoad(_ ticket: BrowseNavigationTicket) {
+    if ticket.generation == loadGeneration { isLoading = false }
+  }
 }

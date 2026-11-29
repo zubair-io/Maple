@@ -38,15 +38,15 @@ final class SourceRestoreRecorder {
       openFolder: { [self] url, bookmark in
         await record("openFolder:\(url.lastPathComponent):\(bookmark.count)")
       },
-      connectSMB: { [self] share in await record("connectSMB:\(share.host)") },
+      connectSMB: { [self] share in Task { await record("connectSMB:\(share.host)") } },
       loadCloudLibrary: { [self] _, folderID, path in
-        await record("loadCloudLibrary:\(folderID):\(path)")
+        Task { await record("loadCloudLibrary:\(folderID):\(path)") }
       },
       cloudLibraryHasFileAccess: { [self] _ in
         await cloudAccessGate?.wait()
         return cloudAccess
       },
-      openAllSourcesTimeline: { [self] in await record("timeline") },
+      openAllSourcesTimeline: { [self] in Task { await record("timeline") } },
       autoPickInitialSource: { [self] in
         onAutoPick()
         await record("autoPick")

@@ -26,7 +26,9 @@ extension AppShell {
   /// whatever was previously showing), then asynchronously resolves every
   /// connected server's libraries and stands up the aggregating VM.
   @MainActor
-  func openAllSourcesTimeline() {
+  @discardableResult
+  func openAllSourcesTimeline() -> Task<Void, Never> {
+    SourceRestore.supersede()
     librarySelection = .allSources
     currentRootBookmark = nil
     tearDownSearch()
@@ -34,7 +36,7 @@ extension AppShell {
     libraryTitle = "Timeline"
     mode = .browse
 
-    Task { @MainActor in
+    return Task { @MainActor in
       var sources: [AllSourcesTimelineViewModel.ServerSource] = []
       for serverURL in CloudServerRegistry.shared.servers {
         // Reuses the sidebar's own folders loader — same sign-in
@@ -87,7 +89,7 @@ extension AppShell {
       // The user may have navigated away while the above awaited
       // (folders fetch, sign-in bootstrap) — don't clobber whatever
       // they've since selected with a stale Timeline VM.
-      guard librarySelection == .allSources else { return }
+      guard librarySelection == .allSources, !Task.isCancelled else { return }
       allSourcesTimelineVM = AllSourcesTimelineViewModel(
         sources: sources, photoKitMerge: photoKitMerge, folderMerge: folderMerge)
       allSourcesTimelineThumbCache = CloudThumbCache()
