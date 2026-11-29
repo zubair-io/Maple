@@ -162,7 +162,7 @@ fn auto_p3_applies_the_fitted_lut_in_srgb_before_rotating_primaries() {
     let raw = crate::decode::decode_bytes(&bytes, "dng").unwrap();
     let quality = RenderQuality::Full;
     let key = cache::CacheKey::from_bytes(&bytes, quality).with_origin(
-        super::super::auto_fit::render_fit_origin(raw.width.max(raw.height), None),
+        super::super::auto_fit::render_fit_origin(&raw, quality, None),
     );
     let mut lut = ColorLut::identity(3);
     for pixel in lut.data.chunks_exact_mut(3) {
@@ -201,7 +201,7 @@ fn auto_p3_without_completed_fit_preserves_the_direct_p3_gamut() {
     let raw = crate::decode::decode_bytes(&bytes, "dng").unwrap();
     let quality = RenderQuality::Full;
     let key = cache::CacheKey::from_bytes(&bytes, quality).with_origin(
-        super::super::auto_fit::render_fit_origin(raw.width.max(raw.height), None),
+        super::super::auto_fit::render_fit_origin(&raw, quality, None),
     );
     // Auto 2's identity marker makes the availability probe positive. Without
     // a preview or residual LUT the completed fit still has no applied tail.

@@ -26,7 +26,7 @@ use raw_core::pipeline::{
 };
 use raw_core::types::adjustment::{AutoExposureMode, Profile};
 use raw_core::view::auto_profile::apply_curve;
-use raw_core::view::auto_profile::cache::{self, CacheKey, FitOrigin};
+use raw_core::view::auto_profile::cache::{self, CacheKey};
 use raw_core::xmp::AdjustmentModel;
 use std::path::Path;
 use std::time::Instant;
@@ -171,8 +171,10 @@ fn main() {
                     };
                     let key = CacheKey::from_path(&path, quality)
                         .expect("fixture cache identity")
-                        .with_origin(FitOrigin::Render(
-                            (edge < raw.width.max(raw.height)).then_some(edge),
+                        .with_origin(raw_core::pipeline::render_fit_origin(
+                            &raw,
+                            quality,
+                            Some(edge),
                         ));
                     cache::insert(key.clone(), curve.clone());
                     cache::insert_lut(key, residual.clone());

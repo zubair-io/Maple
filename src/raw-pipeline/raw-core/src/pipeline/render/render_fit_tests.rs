@@ -21,12 +21,25 @@ fn render_cap_fit_matches_native_renderer_and_ignores_edits() {
     edited.exposure = 2.0;
     edited.temperature = 4200.0;
     edited.contrast = 40.0;
-    let quality = RenderQuality::Preview;
-    let identity = CacheKey::from_path(&path, quality).expect("fixture identity");
     let mut prior = None;
     cache::clear_for_test();
     cache::clear_lut_for_test();
-    for edge in [1600, 4096] {
+    // A half-size Preview develop of this 6k sensor stays under the export
+    // fit size at any cap; a 4096 px Full develop exceeds it.
+    for (quality, edge, at_export_size) in [
+        (RenderQuality::Preview, 1600, false),
+        (RenderQuality::Preview, 4096, false),
+        (RenderQuality::Full, 4096, true),
+    ] {
+        let identity = CacheKey::from_path(&path, quality).expect("fixture identity");
+        let key = identity
+            .clone()
+            .with_origin(render_fit_origin(&raw, quality, Some(edge)));
+        assert_eq!(
+            key == identity.clone().with_origin(cache::FitOrigin::ExportSize),
+            at_export_size,
+            "{quality:?} at {edge}"
+        );
         let actual = fit_auto_profile_from_raw_at_cap(
             &raw,
             &edited,
@@ -39,9 +52,6 @@ fn render_cap_fit_matches_native_renderer_and_ignores_edits() {
             cache::get(&identity).is_none() && cache::get_lut(&identity).is_none(),
             "render fit cannot poison standalone"
         );
-        let key = identity
-            .clone()
-            .with_origin(render_fit_origin(raw.width.max(raw.height), Some(edge)));
         let cached_curve = cache::get(&key);
         assert!(
             cached_curve.is_some() && actual.1.is_some(),
@@ -102,7 +112,7 @@ fn render_cap_fit_matches_native_renderer_and_ignores_edits() {
     assert!(fit_auto_profile_from_raw_at_cap(
         &raw,
         &model,
-        quality,
+        RenderQuality::Preview,
         RawInput::Path(&path),
         FitCap::Render(0)
     )

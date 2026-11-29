@@ -83,7 +83,7 @@ pub(in crate::pipeline::render) fn fit_model_and_preview(
 /// Downsample the embedded JPEG to `max_long_edge` (the fit's develop target) so
 /// the fit pairs a SMALL (developed-RAW, JPEG) couple. No-op for `None` (small
 /// sensor) or already-small previews; parity-gated on `baseline_auto` ΔE (#1647).
-fn downsample_preview_for_fit(
+pub(in crate::pipeline::render) fn downsample_preview_for_fit(
     mut preview: ExtractedPreview,
     max_long_edge: Option<u32>,
 ) -> ExtractedPreview {

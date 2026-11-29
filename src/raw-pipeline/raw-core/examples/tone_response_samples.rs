@@ -78,9 +78,7 @@ fn capture(
         model.profile == Profile::Auto && std::env::var_os("MAPLE_DISABLE_AUTO_PROFILE").is_none();
     let key = auto_profile::cache::CacheKey::from_path(path, quality)
         .ok_or("RAW cache identity unavailable")?
-        .with_origin(auto_profile::cache::FitOrigin::Render(
-            (edge < raw.width.max(raw.height)).then_some(edge),
-        ));
+        .with_origin(pipeline::render_fit_origin(raw, quality, Some(edge)));
     let artifacts = if auto_enabled {
         (
             auto_profile::cache::get(&key),

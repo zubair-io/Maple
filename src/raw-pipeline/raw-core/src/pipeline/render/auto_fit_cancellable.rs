@@ -17,15 +17,19 @@ pub fn fit_auto_profile_from_raw_at_cap_cancellable(
     if model.profile != Profile::Auto || cap == FitCap::Render(0) {
         return Err(AutoFitOutcome::Unfitted);
     }
+    // A render larger than the export fit size fits at that size, so the
+    // host's fit stays the one the CPU render of its size applies.
+    let fits_at_export_size = matches!(
+        cap,
+        FitCap::Render(edge) if render_fits_at_export_size(raw, quality, Some(edge))
+    );
     let auto_cache_key = match (cap, &raw_source) {
         (FitCap::Native, _) => None,
         (_, RawInput::Path(p)) => CacheKey::from_path(p, quality),
         (_, RawInput::Bytes { bytes, .. }) => Some(CacheKey::from_bytes(bytes, quality)),
     }
     .map(|key| match cap {
-        FitCap::Render(edge) => {
-            key.with_origin(render_fit_origin(raw.width.max(raw.height), Some(edge)))
-        }
+        FitCap::Render(edge) => key.with_origin(render_fit_origin(raw, quality, Some(edge))),
         _ => key,
     });
 
@@ -58,11 +62,14 @@ pub fn fit_auto_profile_from_raw_at_cap_cancellable(
             let mle = match cap {
                 FitCap::Proxy => Some(auto_fit_max_long_edge(&preview)),
                 FitCap::Native => None,
+                FitCap::Render(_) if fits_at_export_size => {
+                    Some(auto_fit_export_long_edge(&preview))
+                }
                 FitCap::Render(edge) => Some(edge),
             };
-            // The native render fits against the original embedded preview.
-            // Only the standalone proxy shrinks the JPEG (#3510).
-            let shrink_to = mle.filter(|_| cap == FitCap::Proxy);
+            // A render-size fit pairs against the original embedded preview;
+            // the standalone proxy (#3510) and the export-size fit shrink it.
+            let shrink_to = mle.filter(|_| cap == FitCap::Proxy || fits_at_export_size);
             let (pinned, preview) = fit_model_and_preview(model, raw, preview, shrink_to);
             let mut scene =
                 develop_display_for_auto_fit_cancellable(raw, &pinned, quality, mle, cancel)

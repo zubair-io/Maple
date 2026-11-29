@@ -101,10 +101,14 @@ pub enum FitOrigin {
     /// look up. `CacheKey::from_path` / `from_bytes` default to it.
     Standalone,
     /// A render's own develop at this long-edge cap (`None` = native
-    /// resolution). A native-resolution render of a sensor the standalone
-    /// fit also develops at native resolution keys as [`Standalone`]
-    /// instead — the pixels are the same (`auto_fit::render_fit_origin`).
+    /// resolution), for a render no larger than the export fit size. A
+    /// larger render shares the [`ExportSize`] fit instead
+    /// (`auto_fit::render_fit_origin`).
     Render(Option<u32>),
+    /// The export-size develop every render larger than it shares
+    /// (`auto_fit::auto_fit_export_long_edge`, #6279): the fit a full-size
+    /// export applies.
+    ExportSize,
     /// The #812 curve-only display-CDF fit (`fit_profile_curve_from_raw` /
     /// `maple_compute_profile_curve`) — a different artifact from the pair
     /// the other origins store under the same raw + quality.

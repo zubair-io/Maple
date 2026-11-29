@@ -8,8 +8,9 @@ pub enum FitCap {
     /// Native-resolution diagnostic; never cached or used by a host.
     Native,
     /// Match a bounded scene-linear decode's requested long edge. Zero is
-    /// invalid. Artifacts use the same Render(size) cache key as the native
-    /// sized renderer, separate from the standalone proxy. Calibration stays
-    /// pinned to the default AE-off model regardless of caller edits.
+    /// invalid. Artifacts use the same cache key as the native sized
+    /// renderer: Render(size) up to the export fit size, the export-size fit
+    /// above it. Calibration stays pinned to the default AE-off model
+    /// regardless of caller edits.
     Render(u32),
 }

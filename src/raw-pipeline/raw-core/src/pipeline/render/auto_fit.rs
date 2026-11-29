@@ -33,7 +33,9 @@ use crate::xmp::AdjustmentModel;
 
 #[cfg(doc)]
 use super::auto_fit_model::fit_develop_model_for;
-use super::auto_fit_model::{fit_model_and_preview, uses_pinned_fit_pixels};
+use super::auto_fit_model::{
+    downsample_preview_for_fit, fit_model_and_preview, uses_pinned_fit_pixels,
+};
 use super::RawInput;
 
 /// Develop a RAW through the EXACT (pinned) Auto Profile fit prefix and return
@@ -132,16 +134,71 @@ fn auto_fit_max_long_edge(preview: &ExtractedPreview) -> u32 {
     preview_le.min(AUTO_FIT_PROXY_LE)
 }
 
+/// Long edge a render's own Auto fit develops at once its develop is larger
+/// than this (#6279): a full-size export fits here instead of on a second
+/// develop at its own size. The standalone fit the live views use stays at
+/// [`AUTO_FIT_PROXY_LE`].
+const AUTO_FIT_EXPORT_LE: u32 = 3072;
+
+/// `max_long_edge` for the export-size fit develop: [`AUTO_FIT_EXPORT_LE`],
+/// or the embedded preview's own long edge when that is smaller.
+fn auto_fit_export_long_edge(preview: &ExtractedPreview) -> u32 {
+    let preview_le = preview.image.width().max(preview.image.height());
+    preview_le.min(AUTO_FIT_EXPORT_LE)
+}
+
+/// Whether a render at `max_long_edge` takes the export-size fit instead of
+/// fitting at its own size: its develop is larger than
+/// [`AUTO_FIT_EXPORT_LE`]. The fit only compares against the embedded
+/// preview, so a full-size export fits at that size rather than paying for
+/// a second develop at its own.
+pub(super) fn render_fits_at_export_size(
+    raw: &RawImage,
+    quality: RenderQuality,
+    max_long_edge: Option<u32>,
+) -> bool {
+    develop_exceeds_export_size(uncapped_develop_edge(raw, quality), max_long_edge)
+}
+
+/// The long edge a develop of `raw` at `quality` comes out at with no cap:
+/// the default-cropped frame, halved for a Preview-quality Bayer develop.
+fn uncapped_develop_edge(raw: &RawImage, quality: RenderQuality) -> u32 {
+    let (frame_w, frame_h) = crate::pipeline::native_render_dims(raw);
+    frame_w.max(frame_h) / crate::pipeline::develop::effective_quality_divisor(quality, raw.cfa)
+}
+
+fn develop_exceeds_export_size(uncapped_edge: u32, max_long_edge: Option<u32>) -> bool {
+    // The sized develop never upscales.
+    let develop_edge = max_long_edge.map_or(uncapped_edge, |cap| cap.min(uncapped_edge));
+    develop_edge > AUTO_FIT_EXPORT_LE
+}
+
 /// The [`FitOrigin`] a render at `max_long_edge` fits under (#3233 /
-/// #3235). [`run_auto_profile_stage`] fits from the scene it is rendering
-/// (or from a side develop at the same size), so its artifacts depend on
-/// that size. Since #3510 the standalone fit ALWAYS develops at the
-/// [`AUTO_FIT_PROXY_LE`] proxy, so no render develop coincides with it and
-/// every render keys on its own cap — `None` for a native-resolution render.
-pub(super) fn render_fit_origin(sensor_long_edge: u32, max_long_edge: Option<u32>) -> FitOrigin {
-    // The sized develop never upscales, so a cap at or above the sensor's
-    // long edge IS the native develop — key it that way rather than as one
-    // entry per requested cap (#3233 / #3235).
+/// #3235). A render no larger than [`AUTO_FIT_EXPORT_LE`] fits from the
+/// scene it is rendering (or a side develop at the same size) and keys on
+/// its own cap; a larger one shares the export-size fit
+/// ([`render_fits_at_export_size`]).
+pub fn render_fit_origin(
+    raw: &RawImage,
+    quality: RenderQuality,
+    max_long_edge: Option<u32>,
+) -> FitOrigin {
+    fit_origin_for(
+        raw.width.max(raw.height),
+        uncapped_develop_edge(raw, quality),
+        max_long_edge,
+    )
+}
+
+fn fit_origin_for(
+    sensor_long_edge: u32,
+    uncapped_edge: u32,
+    max_long_edge: Option<u32>,
+) -> FitOrigin {
+    if develop_exceeds_export_size(uncapped_edge, max_long_edge) {
+        return FitOrigin::ExportSize;
+    }
+    // A cap at or above the sensor's long edge IS the native develop.
     FitOrigin::Render(max_long_edge.filter(|&cap| cap < sensor_long_edge))
 }
 
@@ -380,7 +437,9 @@ pub fn cached_auto_profile_fit(
 ///   ignoring inactive film metadata, the buffer this render just developed
 ///   is bit-identical to the pinned fit develop, so the fit samples it
 ///   directly — the cold-open default-model case, as before #1085.
-/// * **Edited model, engaged external film LUT, or non-sRGB target** — fit
+/// * **Edited model, engaged external film LUT, non-sRGB target, or a
+///   render larger than the export fit size**
+///   ([`render_fits_at_export_size`]) — fit
 ///   from a SEPARATE pinned develop
 ///   ([`fit_artifacts_from_pinned_develop`]); only the APPLY touches the
 ///   caller's render. Pre-#1085 this case fit from the edited buffer,
@@ -404,9 +463,10 @@ pub(super) fn run_auto_profile_stage(
     scene.assert_space(ColorSpace::DisplayEncodedSrgb);
     let (w, h) = (scene.width as usize, scene.height as usize);
     let pinned_pixels = uses_pinned_fit_pixels(active_model, pinned.clone(), film_lut);
+    let fits_at_export_size = render_fits_at_export_size(raw, quality, max_long_edge);
     // A P3-encoded buffer carries the same space tag, so only the target says
     // whether these pixels are the sRGB fit domain (#4741).
-    if pinned_pixels && target == encode::TargetPrimaries::Srgb {
+    if pinned_pixels && !fits_at_export_size && target == encode::TargetPrimaries::Srgb {
         let pixels: &mut [f32] = bytemuck::cast_slice_mut(&mut scene.pixels);
         let artifacts = auto_profile::apply_pipeline::fit_auto_profile_artifacts(
             pixels,
@@ -446,9 +506,10 @@ pub(super) fn run_auto_profile_stage(
 
 /// Obtain the Auto Profile artifacts when the render buffer is not the fit
 /// buffer: reuse the cache where possible, otherwise develop `pinned` (the
-/// [`fit_develop_model_for`] model, sized like the render that asked, so the
-/// fit cost tracks the render cost) and fit there. Returns `(curve,
-/// residual)` with the residual already honouring `MAPLE_DISABLE_AUTO_LUT`.
+/// [`fit_develop_model_for`] model, sized like the render that asked, or at
+/// [`AUTO_FIT_EXPORT_LE`] for a render larger than it,
+/// [`render_fits_at_export_size`]) and fit there. Returns `(curve, residual)`
+/// with the residual already honouring `MAPLE_DISABLE_AUTO_LUT`.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn fit_artifacts_from_pinned_develop(
     raw: &RawImage,
@@ -470,7 +531,16 @@ pub(super) fn fit_artifacts_from_pinned_develop(
     let Some(preview) = preview else {
         return (render_curve(cached_curve), cached_lut);
     };
-    let Ok(mut side) = develop_display_for_auto_fit(raw, pinned, quality, max_long_edge) else {
+    let (fit_edge, preview) = if render_fits_at_export_size(raw, quality, max_long_edge) {
+        let export_edge = auto_fit_export_long_edge(&preview);
+        (
+            Some(export_edge),
+            downsample_preview_for_fit(preview, Some(export_edge)),
+        )
+    } else {
+        (max_long_edge, preview)
+    };
+    let Ok(mut side) = develop_display_for_auto_fit(raw, pinned, quality, fit_edge) else {
         return (render_curve(cached_curve), cached_lut);
     };
     let (w, h) = (side.width as usize, side.height as usize);
