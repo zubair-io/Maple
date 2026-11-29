@@ -106,20 +106,6 @@ export async function buildLibrary(
   return db;
 }
 
-/**
- * Closes a database and re-opens it read-only, so timings start with an empty
- * SQLite page cache rather than the one the write left warm.
- */
-export function reopenReadOnly(db: Database, path: string): Database {
-  db.exec('PRAGMA wal_checkpoint(TRUNCATE)');
-  db.close();
-  const reopened = new Database(path, { readonly: true });
-  for (const pragma of SCHEMA_PRAGMAS) {
-    if (!pragma.includes('journal_mode')) reopened.exec(pragma);
-  }
-  return reopened;
-}
-
 export function median(samples: readonly number[]): number {
   const sorted = [...samples].sort((a, b) => a - b);
   return sorted[Math.floor(sorted.length / 2)] ?? 0;
