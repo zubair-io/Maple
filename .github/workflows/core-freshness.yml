@@ -1,0 +1,63 @@
+name: core-freshness
+
+# A PR that changes the shared native core (src/raw-pipeline), or something that
+# builds against it (src/linux, src/windows, src/android/native), must have its
+# checks run with every newer core change on main (#6232). The check job fails
+# otherwise and says how to rebase. It is meant to be a required check, named
+# `core-freshness`.
+#
+# Kept fresh when main moves: a push to main re-runs the check of every open PR
+# that passed before and would now fail, so a PR cannot stay green on a stale
+# base. A failed check stays failed until the PR is pushed.
+
+on:
+  merge_group:
+    types: [checks_requested]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  core-freshness:
+    if: github.event_name != 'push'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 0
+      # A merge group's own checks already run on the combined code.
+      - if: github.event_name == 'pull_request'
+        run: git fetch --quiet origin main
+      # Judge by main's copy of the script, so an older PR (or one editing the
+      # script) is not judged by its own. Until main has one, use this checkout's.
+      - if: github.event_name == 'pull_request'
+        run: |
+          git show origin/main:tools/core_freshness.py > "$RUNNER_TEMP/core_freshness.py" ||
+            cp tools/core_freshness.py "$RUNNER_TEMP/core_freshness.py"
+          python3 "$RUNNER_TEMP/core_freshness.py" check origin/main "$HEAD_SHA"
+          # main may have moved while this ran, and a run still in progress is not re-run.
+          git fetch --quiet origin main
+          python3 "$RUNNER_TEMP/core_freshness.py" check origin/main "$HEAD_SHA"
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+
+  rerun-stale:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - run: python3 tools/core_freshness.py rerun-stale
+        env:
+          GH_TOKEN: ${{ github.token }}
