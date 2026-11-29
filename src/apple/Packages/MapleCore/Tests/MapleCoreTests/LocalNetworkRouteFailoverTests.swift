@@ -140,6 +140,51 @@ final class LocalNetworkRouteFailoverTests: XCTestCase {
     XCTAssertEqual(probes, 2, "exactly one re-probe")
   }
 
+  func test_aRequestTimingOutAfterANetworkChangeReconfirmedTheLANLeavesItUp() async throws {
+    let status = StatusGate()
+    let confirmations = LockedValue(0)
+    let identity = identity
+    let resolver = LocalNetworkResolver(
+      statusProvider: { identity, _ in await status.provide(for: identity) },
+      routeConfirmer: { _, _ in
+        confirmations.mutate { $0 += 1 }
+        return true
+      },
+      pathChanges: nil, registeredServers: { [identity] }, pathDebounce: .milliseconds(1))
+    let launch = Task { await resolver.resolve(identity: identity) }
+    let started = await status.waitForCalls(1)
+    XCTAssertTrue(started)
+    await status.release(call: 1, with: lan)
+    await launch.value
+    let route = resolver.route(for: identity)
+    let held = HeldRequests()
+    let lanHost = lan.host
+    let inFlight = Task { @MainActor [lan] in
+      try await route.send(URLRequest(url: lan.appending(path: "/api/thumb/a"))) { request in
+        if request.url?.host == lanHost {
+          await held.hold()
+          throw URLError(.timedOut)
+        }
+        return request.url!
+      }
+    }
+    let isHeld = await pollUntil { held.count == 1 }
+    XCTAssertTrue(isHeld)
+
+    resolver.networkPathChanged()
+    let confirmed = await pollUntil { confirmations.value == 1 }
+    XCTAssertTrue(confirmed)
+    await settle(resolver)
+    held.releaseAll()
+    let served = try await inFlight.value
+    await settle(resolver)
+
+    XCTAssertEqual(served.host, identity.host, "the stale read is still served")
+    XCTAssertEqual(route.baseURL, lan, "the reconfirmed LAN stays up")
+    let probes = await status.calls
+    XCTAssertEqual(probes, 1, "no rediscovery after the stale timeout")
+  }
+
   func test_aVariantSpellingOfTheIdentityGetsTheSameRoute() async {
     let status = StatusGate()
     let resolver = await connectedResolver(status)
@@ -168,9 +213,10 @@ private final class HeldRequests: @unchecked Sendable {
   }
 
   func releaseAll() {
-    lock.withLock { () -> [CheckedContinuation<Void, Never>] in
+    let released = lock.withLock { () -> [CheckedContinuation<Void, Never>] in
       defer { parked = [] }
       return parked
-    }.forEach { $0.resume() }
+    }
+    for continuation in released { continuation.resume() }
   }
 }
