@@ -144,19 +144,13 @@ namespace Maple.WinUI.Services.Cloud
             Func<HttpRequestMessage> makeRequest, CancellationToken ct)
         {
             var rejectedToken = _accessToken;
-            var request = makeRequest();
-            if (_accessToken != null)
-                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _accessToken);
-            var response = await _http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, ct);
+            var response = await SendDataAsync(makeRequest, HttpCompletionOption.ResponseHeadersRead, ct);
             if (response.StatusCode != HttpStatusCode.Unauthorized)
                 return response;
             response.Dispose();
 
             await RefreshRejectedAccessTokenAsync(rejectedToken, ct);
-            var retry = makeRequest();
-            if (_accessToken != null)
-                retry.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _accessToken);
-            return await _http.SendAsync(retry, HttpCompletionOption.ResponseHeadersRead, ct);
+            return await SendDataAsync(makeRequest, HttpCompletionOption.ResponseHeadersRead, ct);
         }
     }
 }

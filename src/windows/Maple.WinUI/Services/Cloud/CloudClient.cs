@@ -37,6 +37,8 @@ namespace Maple.WinUI.Services.Cloud
         private readonly string _cacheDir;
         private string? _accessToken;
         private readonly SemaphoreSlim _refreshGate = new(1, 1);
+        private readonly ICloudRouting _routing;
+        private volatile bool _disposed;
 
         internal string? DisplayCacheDirectory { get; init; }
 
@@ -49,30 +51,26 @@ namespace Maple.WinUI.Services.Cloud
                 CreateHandler(),
                 Path.Combine(
                     Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "Maple", "cloud"))
+                    "Maple", "cloud"),
+                CloudRoutes.Shared)
         {
         }
-
-        // HttpClientHandler sends no Accept-Encoding unless AutomaticDecompression is set.
-        internal static HttpClientHandler CreateHandler() => new()
-        {
-            CookieContainer = new CookieContainer(),
-            UseCookies = true,
-            AutomaticDecompression = DecompressionMethods.All,
-        };
 
         /// <summary>Transport seam: the tests hand in a fake
         /// <see cref="HttpMessageHandler"/> that records every request and
         /// a throwaway cache directory, so the routes each method builds
         /// are pinned without a server. The app always goes through the
         /// public constructor above.</summary>
-        internal CloudClient(string serverUrl, HttpMessageHandler handler, string cacheDir)
+        internal CloudClient(
+            string serverUrl, HttpMessageHandler handler, string cacheDir, ICloudRouting? routing = null,
+            TimeSpan? requestTimeout = null)
         {
+            _routing = routing ?? RegisteredOnlyRouting.Instance;
             ServerUrl = serverUrl.TrimEnd('/');
             _http = new HttpClient(handler)
             {
                 BaseAddress = new Uri(ServerUrl + "/"),
-                Timeout = TimeSpan.FromSeconds(30),
+                Timeout = requestTimeout ?? TimeSpan.FromSeconds(30),
             };
             _cacheDir = cacheDir;
             Directory.CreateDirectory(_cacheDir);
@@ -84,20 +82,13 @@ namespace Maple.WinUI.Services.Cloud
             Func<HttpRequestMessage> makeRequest, CancellationToken ct)
         {
             var rejectedToken = _accessToken;
-            var response = await SendOnceAsync(makeRequest(), ct);
+            var response = await SendDataAsync(makeRequest, HttpCompletionOption.ResponseContentRead, ct);
             if (response.StatusCode != HttpStatusCode.Unauthorized)
                 return response;
             response.Dispose();
 
             await RefreshRejectedAccessTokenAsync(rejectedToken, ct);
-            return await SendOnceAsync(makeRequest(), ct);
-        }
-
-        private Task<HttpResponseMessage> SendOnceAsync(HttpRequestMessage request, CancellationToken ct)
-        {
-            if (_accessToken != null)
-                request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _accessToken);
-            return _http.SendAsync(request, HttpCompletionOption.ResponseContentRead, ct);
+            return await SendDataAsync(makeRequest, HttpCompletionOption.ResponseContentRead, ct);
         }
 
         private async Task<T?> GetJsonAsync<T>(
@@ -159,6 +150,7 @@ namespace Maple.WinUI.Services.Cloud
 
         public void Dispose()
         {
+            _disposed = true;
             _http.Dispose();
             _refreshGate.Dispose();
         }
