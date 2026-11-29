@@ -159,7 +159,17 @@ struct Window<'a> {
     w: usize,
 }
 
-impl Window<'_> {
+impl<'a> Window<'a> {
+    /// The window for band row `k`, borrowed from the band's lines.
+    fn around(denoised: &'a [f32], added: &'a [f32], k: usize, w: usize) -> Self {
+        let span = k * w..(k + 3) * w;
+        Self {
+            denoised: &denoised[span.clone()],
+            added: &added[span],
+            w,
+        }
+    }
+
     /// The add-back at column `c`, pulled `strength` of the way into the 3×3
     /// denoised range widened by [`DESPECKLE_MARGIN`] unless
     /// [`DESPECKLE_SUPPORT`] in-frame neighbours lie beyond it on the same
@@ -310,25 +320,9 @@ fn denoise(
             for (k, row) in rows.chunks_exact_mut(w).enumerate() {
                 let r = first + k;
                 let in_frame = [r > 0, true, r + 1 < h];
-                let window = |denoised: &'_ [f32], added: &'_ [f32]| {
-                    let span = k * w..(k + 3) * w;
-                    (denoised[span.clone()].to_vec(), added[span].to_vec())
-                };
-                let ((da, aa), (db, ab)) = (
-                    window(&den_lines_a, &added_a),
-                    window(&den_lines_b, &added_b),
-                );
                 let (wa, wb) = (
-                    Window {
-                        denoised: &da,
-                        added: &aa,
-                        w,
-                    },
-                    Window {
-                        denoised: &db,
-                        added: &ab,
-                        w,
-                    },
+                    Window::around(&den_lines_a, &added_a, k, w),
+                    Window::around(&den_lines_b, &added_b, k, w),
                 );
                 for (c, dst) in row.iter_mut().enumerate() {
                     *dst = oklab_to_rec2020([
