@@ -67,6 +67,7 @@ fn bench_inputs(anchor: f32, sampling_scale: f32) -> FullChainInputs<'static> {
         nr_luminance: 0.0,
         nr_color: 0.0,
         nr_sampling_scale: sampling_scale,
+        nr_grid_origin: [0, 0],
         contrast: 0.0,
         capture_sharpening: None,
         profile_curve_flat: auto_profile::curve::ProfileCurve::identity()

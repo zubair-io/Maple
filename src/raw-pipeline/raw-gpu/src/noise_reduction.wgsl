@@ -277,7 +277,8 @@ fn writeback_color(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num_w
 // ── Half-resolution chroma at native density (#6018) ──────────────────────────
 //
 // Mirror of raw-core's `noise_reduction_half_res.rs` with the block grid
-// anchored at the buffer origin (the GPU chain always runs on a whole frame).
+// anchored at `origin_x`/`origin_y` (the buffer's top-left in the developed
+// frame, of which only the parity matters), as on the CPU.
 // `box_down` averages 2×2 blocks of a native plane; after the plane filter
 // runs on the half planes, `upsample_residual` rebuilds a native plane as the
 // bilinear (0.75 / 0.25) upsample of the denoised half plane plus the native
@@ -298,7 +299,11 @@ struct HalfParams {
     residual_weight: f32,
     despeckle_strength: f32,
     despeckle_margin: f32,
-    _pad: u32,
+    origin_x: u32,
+    origin_y: u32,
+    _pad0: u32,
+    _pad1: u32,
+    _pad2: u32,
 };
 
 @group(0) @binding(0) var<uniform> bd_params: HalfParams;
@@ -313,21 +318,24 @@ fn box_down(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num_workgrou
     }
     let bx = i % bd_params.half_width;
     let by = i / bd_params.half_width;
-    let x_end = min(2u * bx + 2u, bd_params.width);
-    let y_end = min(2u * by + 2u, bd_params.height);
+    let x_start = select(2u * bx - bd_params.origin_x, 0u, 2u * bx < bd_params.origin_x);
+    let y_start = select(2u * by - bd_params.origin_y, 0u, 2u * by < bd_params.origin_y);
+    let x_end = min(2u * bx + 2u - bd_params.origin_x, bd_params.width);
+    let y_end = min(2u * by + 2u - bd_params.origin_y, bd_params.height);
     var sum = 0.0;
-    for (var r = 2u * by; r < y_end; r = r + 1u) {
-        for (var c = 2u * bx; c < x_end; c = c + 1u) {
+    for (var r = y_start; r < y_end; r = r + 1u) {
+        for (var c = x_start; c < x_end; c = c + 1u) {
             sum = sum + bd_plane[r * bd_params.width + c];
         }
     }
-    bd_out[i] = sum / f32((x_end - 2u * bx) * (y_end - 2u * by));
+    bd_out[i] = sum / f32((x_end - x_start) * (y_end - y_start));
 }
 
-fn half_taps(i: u32, blocks: u32) -> vec2<u32> {
-    let near = i / 2u;
+fn half_taps(i: u32, offset: u32, blocks: u32) -> vec2<u32> {
+    let aligned = i + offset;
+    let near = aligned / 2u;
     var far = min(near + 1u, blocks - 1u);
-    if (i % 2u == 0u) {
+    if (aligned % 2u == 0u) {
         far = select(near - 1u, 0u, near == 0u);
     }
     return vec2<u32>(near, far);
@@ -346,16 +354,16 @@ fn half_sample_noisy(xt: vec2<u32>, yt: vec2<u32>) -> f32 {
 }
 
 fn half_sample_denoised(c: u32, r: u32) -> f32 {
-    let xt = half_taps(c, up_params.half_width);
-    let yt = half_taps(r, up_params.half_height);
+    let xt = half_taps(c, up_params.origin_x, up_params.half_width);
+    let yt = half_taps(r, up_params.origin_y, up_params.half_height);
     let s = up_params.half_width;
     return 0.75 * (0.75 * up_denoised[yt.x * s + xt.x] + 0.25 * up_denoised[yt.x * s + xt.y])
         + 0.25 * (0.75 * up_denoised[yt.y * s + xt.x] + 0.25 * up_denoised[yt.y * s + xt.y]);
 }
 
 fn half_residual(c: u32, r: u32) -> f32 {
-    let xt = half_taps(c, up_params.half_width);
-    let yt = half_taps(r, up_params.half_height);
+    let xt = half_taps(c, up_params.origin_x, up_params.half_width);
+    let yt = half_taps(r, up_params.origin_y, up_params.half_height);
     return up_params.residual_weight * (up_native[r * up_params.width + c] - half_sample_noisy(xt, yt));
 }
 

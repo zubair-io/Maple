@@ -225,6 +225,10 @@ namespace Maple.WinUI.Native
         public MapleCaptureCreative* creative_ptr;
         public fixed float wb_frame_render_individual_cold[9];
         public fixed float wb_frame_render_individual_warm[9];
+        // #6246: the developed frame's chroma NR grid origin (only its parity
+        // is read); zero for a sensor-framed whole frame.
+        public int nr_grid_origin_x;
+        public int nr_grid_origin_y;
 
         /// <summary>
         /// Build live-chain params from the canonical model + decode exports.
@@ -238,6 +242,8 @@ namespace Maple.WinUI.Native
             {
                 whites_anchor_ev = image.WhitesAnchorEv,
                 nr_sampling_scale = image.NrSamplingScale,
+                nr_grid_origin_x = image.NrGridOrigin.X,
+                nr_grid_origin_y = image.NrGridOrigin.Y,
                 temperature = (float)m.Temperature,
                 tint = (float)m.Tint,
                 wb_method = m.WbMethod == WbMethod.DiagonalRec2020 ? 1u : 0u,

@@ -50,6 +50,7 @@ fn check_sampling(ctx: &GpuContext, w: usize, h: usize) {
             let gpu = runner.run_blocking(&[&NlmColorPass {
                 nr_color: 75.0,
                 sampling_scale: scale,
+                grid_origin: [0, 0],
                 noise_profile: profile.as_slice().into(),
                 iso: 200,
             }]);

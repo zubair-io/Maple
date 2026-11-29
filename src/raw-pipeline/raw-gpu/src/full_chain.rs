@@ -78,23 +78,10 @@ use crate::display_encode::DisplayEncodePass;
 use crate::display_tone_curve::{DisplayToneCurveInputs, DisplayToneCurvePass};
 use crate::film_lut::FilmLutPass;
 use crate::grain::GrainPass;
-use crate::hsl::HslPass;
 use crate::local_adjustments::{local_adjustments_are_active, GpuMaskRaster, LocalAdjustmentsPass};
 use crate::p3_auto::{p3_auto_is_active, p3_auto_passes, HeadroomPlane};
 
-/// The 8-band Oklab pass for these inputs. Built in one place so the live
-/// chain's assembly gate and its stage-mask bit can never disagree about
-/// whether the stage is engaged — `HslPass::is_noop` is what both consult.
-pub(crate) fn hsl_pass_for(inputs: &FullChainInputs) -> HslPass {
-    HslPass {
-        hue: inputs.hsl_hue,
-        sat: inputs.hsl_sat,
-        lum: inputs.hsl_lum,
-        bw_mix: inputs.bw_mix,
-        bw_active: inputs.bw_active,
-    }
-}
-use crate::color_grade::{ColorGradePass, ColorGradeSliders};
+use crate::color_grade::ColorGradePass;
 use crate::noise_reduction::{NlmColorPass, NlmLumaPass};
 use crate::residual_lut::{residual_lut_is_active, ResidualLutPass};
 use crate::saturation::SaturationPass;
@@ -221,6 +208,11 @@ pub struct FullChainInputs<'a> {
     pub nr_color: f32,
     /// #3875 output pixels per developed full-frame pixel; native crops use 1.
     pub nr_sampling_scale: f32,
+    /// The buffer's top-left in the developed frame (only its parity is read),
+    /// so a native-density buffer cut from or oriented away from the export's
+    /// frame uses the export's chroma NR grid (#6246). `[0, 0]` for a
+    /// sensor-framed whole frame.
+    pub nr_grid_origin: [i32; 2],
     /// AgX contrast slider (routed to the sigmoid slope).
     pub contrast: f32,
     /// Capture-sharpening params, `Some` only when the stage runs (mirrors
@@ -324,35 +316,9 @@ pub struct FullChainInputs<'a> {
 mod shape;
 pub use shape::InputShape;
 
-/// Gather the sixteen colour-grading sliders off the chain inputs.
-pub fn color_grade_sliders(inputs: &FullChainInputs) -> ColorGradeSliders {
-    ColorGradeSliders {
-        shadow: [
-            inputs.split_tone_shadow_hue,
-            inputs.split_tone_shadow_saturation,
-            inputs.color_grade_shadow_luminance,
-        ],
-        midtone: [
-            inputs.color_grade_midtone_hue,
-            inputs.color_grade_midtone_saturation,
-            inputs.color_grade_midtone_luminance,
-        ],
-        highlight: [
-            inputs.split_tone_highlight_hue,
-            inputs.split_tone_highlight_saturation,
-            inputs.color_grade_highlight_luminance,
-        ],
-        global: [
-            inputs.color_grade_global_hue,
-            inputs.color_grade_global_saturation,
-            inputs.color_grade_global_luminance,
-        ],
-        balance: inputs.split_tone_balance,
-        blending: inputs.color_grade_blending,
-        shadow_edge: inputs.color_grade_shadow_edge,
-        highlight_edge: inputs.color_grade_highlight_edge,
-    }
-}
+mod slider_groups;
+pub use slider_groups::color_grade_sliders;
+pub(crate) use slider_groups::hsl_pass_for;
 
 /// Passing `airlight` builds the `DehazePass` at the head of the suffix.
 pub fn build_full_chain_passes<'a>(
@@ -472,6 +438,7 @@ pub fn build_split<'a>(
     }));
     suffix.push(Box::new(NlmColorPass {
         sampling_scale: inputs.nr_sampling_scale,
+        grid_origin: inputs.nr_grid_origin,
         nr_color: inputs.nr_color,
         noise_profile: inputs.noise_profile.as_slice().into(),
         iso: inputs.iso,

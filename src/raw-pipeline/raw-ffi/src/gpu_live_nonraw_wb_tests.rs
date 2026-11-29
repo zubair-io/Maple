@@ -83,6 +83,8 @@ fn gpu_params_nonraw(
 fn cpu_params_nonraw() -> MapleAdjustmentParams {
     MapleAdjustmentParams {
         nr_sampling_scale: 1.0,
+        nr_grid_origin_x: 0,
+        nr_grid_origin_y: 0,
         wb_method: 0,
         creative_ptr: std::ptr::null(),
         whites_anchor_ev: f32::NAN,

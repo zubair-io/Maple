@@ -178,6 +178,8 @@ pub(super) fn describe(name: &str) -> Option<String> {
             creative_ptr,
             wb_frame_render_individual_cold,
             wb_frame_render_individual_warm,
+            nr_grid_origin_x,
+            nr_grid_origin_y,
         })),
         "MapleGpuLiveSession" => Some(layout!(crate::gpu_live::MapleGpuLiveSession { inner })),
         _ => None,

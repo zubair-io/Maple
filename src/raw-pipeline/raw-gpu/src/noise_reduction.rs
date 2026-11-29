@@ -357,6 +357,9 @@ pub struct NlmColorPass<'a> {
     /// #3875 output pixels per full-frame developed pixel; native crops use
     /// one. Binding metadata integration is tracked by that issue.
     pub sampling_scale: f32,
+    /// The buffer's top-left in the developed frame, which anchors the
+    /// native-density half-resolution grid (#6246); `[0, 0]` for a whole frame.
+    pub grid_origin: [i32; 2],
     /// See [`NlmLumaPass::noise_profile`]. The chroma planes take the a/b
     /// coefficient combination (`is_chroma`), not the luma one.
     pub noise_profile: std::borrow::Cow<'a, [f32]>,
@@ -401,7 +404,7 @@ impl Pass for NlmColorPass<'_> {
         // native residual (#6018).
         let modulation =
             NoiseModulation::from_profile(profile_slice(&self.noise_profile), self.iso, true);
-        let grid = native.then(|| HalfGrid::new(width, height, self.nr_color));
+        let grid = native.then(|| HalfGrid::new(width, height, self.grid_origin, self.nr_color));
         let l = modulation.dynamic.then(|| {
             let l = encode_extract_channel(ctx, encoder, src, width, height, Channel::L, "nr-l");
             match &grid {

@@ -392,4 +392,10 @@ pub struct MapleGpuLiveParams {
     /// `AnalogBalance · CameraCalibrationN` per illuminant endpoint; a single-illuminant profile uses the cold slot. All-zero reads as identity. (#5093)
     pub wb_frame_render_individual_cold: [f32; 9],
     pub wb_frame_render_individual_warm: [f32; 9],
+    /// The buffer's top-left in the developed frame (#6246); only its parity
+    /// is read. A native-density chroma NR pass anchors its 2×2 grid there, so
+    /// a cut-out or oriented buffer matches the export. Zero-filled = `(0, 0)`,
+    /// a sensor-framed whole frame. Appended at the struct tail.
+    pub nr_grid_origin_x: i32,
+    pub nr_grid_origin_y: i32,
 }

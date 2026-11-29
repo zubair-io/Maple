@@ -46,6 +46,7 @@ pub(super) fn apply_scene_linear_chain_f32_inner_cancellable(
         noise_profile,
         iso,
         nr_sampling_scale,
+        nr_grid_origin,
         mask_long_edge: _,
         whites_anchor_ev,
         haze_map,
@@ -168,7 +169,12 @@ pub(super) fn apply_scene_linear_chain_f32_inner_cancellable(
             noise_profile,
             iso,
             nr_sampling_scale,
-            window.map_or((0, 0), |w| (w.x as i32, w.y as i32)),
+            window.map_or((nr_grid_origin[0], nr_grid_origin[1]), |w| {
+                (
+                    nr_grid_origin[0] + w.x as i32,
+                    nr_grid_origin[1] + w.y as i32,
+                )
+            }),
         )
     })?;
     if !skip_agx {

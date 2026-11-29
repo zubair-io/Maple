@@ -114,6 +114,7 @@ macro_rules! view_tail_fields {
                 nr_luminance,
                 nr_color,
                 nr_sampling_scale,
+                nr_grid_origin,
                 capture_sharpening,
                 input_shape,
                 noise_profile,
@@ -155,6 +156,9 @@ macro_rules! view_tail_fields {
             ]
             .into_iter()
             .for_each(|v| w.f(v));
+            nr_grid_origin
+                .iter()
+                .for_each(|&o| w.u(o.rem_euclid(2) as u32));
             write_capture_sharpening(capture_sharpening.as_ref(), w);
             w.u(*input_shape as u32);
             w.floats(noise_profile);

@@ -136,6 +136,10 @@ namespace Maple.WinUI.Native
         public MapleCaptureCreative* creative_ptr;
         public fixed float wb_frame_render_individual_cold[9];
         public fixed float wb_frame_render_individual_warm[9];
+        // #6246: the developed frame's chroma NR grid origin (only its parity
+        // is read); zero for a sensor-framed whole frame.
+        public int nr_grid_origin_x;
+        public int nr_grid_origin_y;
 
         /// <summary>
         /// Build params from the canonical model, mirroring the Swift reference
@@ -144,12 +148,15 @@ namespace Maple.WinUI.Native
         /// scoped to the FFI invocation.
         /// </summary>
         public static MapleAdjustmentParams From(
-            AdjustmentState m, float decodedTemperature, float decodedTint, uint iso, float whitesAnchorEv, float nrSamplingScale = 1f)
+            AdjustmentState m, float decodedTemperature, float decodedTint, uint iso, float whitesAnchorEv, float nrSamplingScale = 1f,
+            (int X, int Y) nrGridOrigin = default)
         {
             var p = new MapleAdjustmentParams
             {
                 whites_anchor_ev = whitesAnchorEv,
                 nr_sampling_scale = nrSamplingScale,
+                nr_grid_origin_x = nrGridOrigin.X,
+                nr_grid_origin_y = nrGridOrigin.Y,
                 temperature = (float)m.Temperature,
                 tint = (float)m.Tint,
                 // #4740: the CPU chain honours the model's WB method like

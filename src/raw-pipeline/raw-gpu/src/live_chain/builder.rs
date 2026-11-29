@@ -293,6 +293,7 @@ pub(crate) fn visit_live_chain<'a>(
     if inputs.nr_color.abs() >= SLIDER_EPS {
         sink.push(NlmColorPass {
             sampling_scale: inputs.nr_sampling_scale,
+            grid_origin: inputs.nr_grid_origin,
             nr_color: inputs.nr_color,
             noise_profile: inputs.noise_profile.as_slice().into(),
             iso: inputs.iso,

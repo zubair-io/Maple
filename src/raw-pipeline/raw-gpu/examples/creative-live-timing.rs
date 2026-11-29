@@ -84,6 +84,7 @@ fn tick_inputs<'a>(
         nr_luminance: model.nr_luminance,
         nr_color: model.nr_color,
         nr_sampling_scale: sampling_scale,
+        nr_grid_origin: [0, 0],
         contrast: 0.0,
         capture_sharpening: None,
         profile_curve_flat: Vec::new().into(),

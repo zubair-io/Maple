@@ -104,6 +104,7 @@ fn inputs(
         nr_luminance: m.nr_luminance,
         nr_color: m.nr_color,
         nr_sampling_scale: sampling_scale,
+        nr_grid_origin: [0, 0],
         contrast: m.contrast,
         capture_sharpening: None,
         profile_curve_flat: Vec::new().into(),
@@ -225,6 +226,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         creative: Some(creative_inputs(&plan)),
         whites_anchor_ev: capture.whites_anchor_ev,
         nr_sampling_scale: capture.nr_sampling_scale,
+        nr_grid_origin: [0, 0],
         ..scene_inputs(&engaged_model)
     };
     let subjects = [

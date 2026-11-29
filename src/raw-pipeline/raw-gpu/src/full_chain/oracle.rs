@@ -136,6 +136,7 @@ impl Case {
     pub fn gpu_inputs_for(&self, input: &[f32]) -> FullChainInputs<'static> {
         FullChainInputs {
             nr_sampling_scale: 1.0,
+            nr_grid_origin: [0, 0],
             whites_anchor_ev: frame_whites_anchor(input),
             ..self.gpu_inputs()
         }
@@ -148,6 +149,7 @@ impl Case {
     pub fn gpu_inputs(&self) -> FullChainInputs<'static> {
         FullChainInputs {
             nr_sampling_scale: 1.0,
+            nr_grid_origin: [0, 0],
             wb_matrix: wb_matrix(self.model.temperature, self.model.tint, self.wb_method),
             wb_temperature: self.model.temperature,
             wb_tint: self.model.tint,

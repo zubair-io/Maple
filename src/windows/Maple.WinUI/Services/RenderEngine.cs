@@ -27,6 +27,10 @@ namespace Maple.WinUI.Services
         public required float AeGain { get; init; }
         public required float WhitesAnchorEv { get; init; }
         public float NrSamplingScale { get; init; } = 1f;
+        /// <summary>Where the oriented buffer sits on the export's chroma NR grid
+        /// (#6246); a downsampled copy leaves it zero, since it is read only at
+        /// native density.</summary>
+        public (int X, int Y) NrGridOrigin { get; init; }
         public required float DecodedTemperature { get; init; }
         public required float DecodedTint { get; init; }
         /// <summary>The capture decode's creative stage, pointed at by every
@@ -142,6 +146,7 @@ namespace Maple.WinUI.Services
                         AeGain = creative.AeGain,
                         WhitesAnchorEv = buffer->whites_anchor_ev,
                         NrSamplingScale = buffer->nr_sampling_scale,
+                        NrGridOrigin = (buffer->nr_grid_origin_x, buffer->nr_grid_origin_y),
                         DecodedTemperature = framePresent ? buffer->wb_frame_scene_cct : 6500f,
                         DecodedTint = framePresent ? buffer->wb_frame_as_shot_tint : 0f,
                         Creative = creative,
@@ -256,7 +261,7 @@ namespace Maple.WinUI.Services
                 chainScratch = new float[floatCount];
 
             var p = MapleAdjustmentParams.From(
-                model, image.DecodedTemperature, image.DecodedTint, image.Iso, image.WhitesAnchorEv, image.NrSamplingScale);
+                model, image.DecodedTemperature, image.DecodedTint, image.Iso, image.WhitesAnchorEv, image.NrSamplingScale, image.NrGridOrigin);
             p.skip_agx = image.IsRaster ? 1u : 0u;
 
             // Point (#2576) and display-referred (#2232) curves ride a

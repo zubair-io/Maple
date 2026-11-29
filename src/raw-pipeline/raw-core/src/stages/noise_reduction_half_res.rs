@@ -298,3 +298,7 @@ fn denoise(
 #[cfg(test)]
 #[path = "noise_reduction_half_res_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "noise_reduction_half_res_orient_tests.rs"]
+mod orient_tests;

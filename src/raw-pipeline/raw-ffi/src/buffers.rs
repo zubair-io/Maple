@@ -212,6 +212,14 @@ pub struct MapleSceneLinearBufferF32 {
     /// `AnalogBalance · CameraCalibrationN` per illuminant endpoint; a single-illuminant profile uses the cold slot. All-zero reads as identity. (#5093)
     pub wb_frame_render_individual_cold: [f32; 9],
     pub wb_frame_render_individual_warm: [f32; 9],
+    /// The developed frame's NR grid origin in this buffer's coordinates
+    /// (#6246): `(0, 0)` for a sensor-framed buffer, and for an oriented one
+    /// the parity that maps the export's sensor-frame 2×2 grid onto it. A
+    /// host that cuts a crop out of this buffer adds the crop's top-left. A
+    /// tile reports the origin of the whole native frame it was cut from; its
+    /// place in that frame travels in the host's chain window.
+    pub nr_grid_origin_x: i32,
+    pub nr_grid_origin_y: i32,
 }
 
 impl MapleSceneLinearBufferF32 {
@@ -245,6 +253,8 @@ impl MapleSceneLinearBufferF32 {
             wb_frame_render_individual_warm: [0.0; 9],
             whites_anchor_ev: f32::NAN,
             nr_sampling_scale: 1.0,
+            nr_grid_origin_x: 0,
+            nr_grid_origin_y: 0,
             ae_gain: 1.0,
             has_lens_corrections: 0,
             lens_correction_ca_inert: 1,

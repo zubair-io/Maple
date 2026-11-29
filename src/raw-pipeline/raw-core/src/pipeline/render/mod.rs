@@ -37,7 +37,7 @@ pub use auto_fit_model::fit_develop_model_for;
 // Sized display render + `native_render_dims` (#1101) — size-budget split.
 mod sized;
 pub use sized::{
-    native_render_dims, render_sized_from_raw_with_quality_and_source,
+    native_nr_grid_origin, native_render_dims, render_sized_from_raw_with_quality_and_source,
     render_sized_from_raw_with_quality_source_and_film,
 };
 

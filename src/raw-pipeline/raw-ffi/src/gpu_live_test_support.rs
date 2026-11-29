@@ -152,6 +152,8 @@ pub(super) fn make_params(
     };
     MapleGpuLiveParams {
         nr_sampling_scale: 1.0,
+        nr_grid_origin_x: 0,
+        nr_grid_origin_y: 0,
         creative_ptr: std::ptr::null(),
         whites_anchor_ev: input_whites_anchor(input),
         temperature: model.temperature,

@@ -176,3 +176,52 @@ fn gpu_leaves_a_non_finite_neighbourhood_like_the_cpu() {
         );
     }
 }
+
+/// #6246: a buffer whose top-left is odd in the developed frame (an oriented
+/// odd-length axis or a cut-out) runs the CPU window's 2×2 grid, not one
+/// anchored at the buffer.
+#[test]
+fn gpu_runs_an_odd_origin_grid_like_the_cpu_window() {
+    let ctx = GpuContext::new_blocking().expect("GPU required");
+    let (w, h) = (45usize, 37usize);
+    let input = speckled(w, h, [0.05, 0.004, 0.07]);
+    let window = |origin: (i32, i32)| {
+        let mut img = Image::new(w as u32, h as u32, ColorSpace::SceneLinearRec2020);
+        img.pixels = input.chunks_exact(4).map(|p| [p[0], p[1], p[2]]).collect();
+        noise_reduction::apply_color_window_cancellable(
+            &mut img,
+            25.0,
+            raw_core::cancel::CancelToken::never(),
+            None,
+            100,
+            1.0,
+            origin,
+        );
+        img.pixels
+            .iter()
+            .flat_map(|p| [p[0], p[1], p[2], 1.0])
+            .collect::<Vec<f32>>()
+    };
+    for origin in [[1, 0], [0, 1], [1, 1], [-3, 4]] {
+        let reference = window((origin[0], origin[1]));
+        let (moved, _) = max_diff_at(&reference, &window((0, 0)));
+        let expect_moved = origin.iter().any(|o| o.rem_euclid(2) == 1);
+        assert_eq!(
+            moved > 1e-3,
+            expect_moved,
+            "{origin:?}: grid moved {moved:e}"
+        );
+        let img = GpuImage::upload(&ctx, &input, w as u32, h as u32);
+        let pass = NlmColorPass {
+            grid_origin: origin,
+            ..color_pass(25.0)
+        };
+        let out = ChainRunner::new(&ctx, &img).run_blocking(&[&pass]);
+        let (error, at) = max_diff_at(&reference, &out);
+        assert!(
+            error < 1e-4,
+            "{origin:?}: GPU vs CPU {error:e} at pixel {}",
+            at / 4
+        );
+    }
+}

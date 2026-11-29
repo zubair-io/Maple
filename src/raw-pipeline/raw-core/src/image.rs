@@ -420,6 +420,22 @@ impl ExifOrientation {
         )
     }
 
+    /// The origin parity, in a buffer oriented by `self` (`oriented_w` ×
+    /// `oriented_h`), at which chroma NR's 2×2 grid lines up with the grid of
+    /// the sensor-framed developed frame it was oriented from (#6246). An
+    /// oriented axis that runs backwards through its source axis shifts the
+    /// blocks by one when its length is odd.
+    pub fn nr_grid_origin(self, oriented_w: u32, oriented_h: u32) -> [i32; 2] {
+        let (reverse_x, reverse_y) = match self {
+            Self::Normal | Self::Transpose => (false, false),
+            Self::HorizontalFlip | Self::Rotate90 => (true, false),
+            Self::VerticalFlip | Self::Rotate270 => (false, true),
+            Self::Rotate180 | Self::Transverse => (true, true),
+        };
+        let parity = |reversed: bool, len: u32| i32::from(reversed && len % 2 == 1);
+        [parity(reverse_x, oriented_w), parity(reverse_y, oriented_h)]
+    }
+
     /// Map a rect in DISPLAY-oriented coordinates to a rect in SENSOR
     /// (un-oriented) coordinates. `sw`/`sh` are the sensor dimensions.
     /// Used by the tile FFI so callers can pass display-oriented tile

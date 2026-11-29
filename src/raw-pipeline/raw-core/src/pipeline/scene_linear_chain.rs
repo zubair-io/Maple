@@ -110,6 +110,7 @@ pub fn apply_scene_linear_chain(
         noise_profile,
         iso,
         nr_sampling_scale,
+        nr_grid_origin,
         mask_long_edge,
         whites_anchor_ev,
         haze_map,
@@ -264,13 +265,14 @@ pub fn apply_scene_linear_chain(
     // Chroma noise reduction (#1043) — develop's `nr_color`, immediately
     // after nr_luminance; identity below |amount| < 1e-3.
     stage("ffi_chain_nr_color", || {
-        noise_reduction::apply_color_sampled_cancellable(
+        noise_reduction::apply_color_window_cancellable(
             &mut img,
             model.nr_color,
             crate::cancel::CancelToken::never(),
             noise_profile,
             iso,
             nr_sampling_scale,
+            (nr_grid_origin[0], nr_grid_origin[1]),
         )
     });
     if !skip_agx {
