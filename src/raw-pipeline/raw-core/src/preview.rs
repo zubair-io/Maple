@@ -318,6 +318,26 @@ pub fn resize_long_edge(img: image::DynamicImage, max_px: u32) -> image::RgbImag
     }
 }
 
+/// `image`'s `resize_exact` with `FilterType::Triangle`, except that 8-bit
+/// RGB runs [`resize_long_edge`]'s faster filter. The layout is kept, so a
+/// 16-bit or grey preview resizes exactly as before, and a resize to the
+/// same size is a copy, as it is in `image`.
+pub fn resize_exact_triangle(
+    img: &image::DynamicImage,
+    width: u32,
+    height: u32,
+) -> image::DynamicImage {
+    if (img.width(), img.height()) == (width, height) {
+        return img.clone();
+    }
+    match img {
+        image::DynamicImage::ImageRgb8(rgb) => {
+            image::DynamicImage::ImageRgb8(triangle_rgb8(rgb, width, height))
+        }
+        other => other.resize_exact(width, height, image::imageops::FilterType::Triangle),
+    }
+}
+
 fn triangle_rgb8(rgb: &image::RgbImage, width: u32, height: u32) -> image::RgbImage {
     let options = fast_image_resize::ResizeOptions::new().resize_alg(
         fast_image_resize::ResizeAlg::Convolution(fast_image_resize::FilterType::Bilinear),
