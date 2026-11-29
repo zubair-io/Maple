@@ -4,14 +4,6 @@ Every document in this directory describes the code as it is in the tree today. 
 
 ## Start here
 
-The [engineering map](engineering-map.md) and [engineering quality assessment](engineering-quality.md)
-record the 2026-09-15 KTLO audit at an explicit source revision, with reproducible
-file/module inventories, verified findings, scan candidates, and coverage limits.
-The [API candidate triage](engineering-audit/api-triage.md) records confirmed findings,
-intentional repetitions and unresolved runtime-evidence requirements from the static scan.
-The [editor state ownership audit](state-ownership-audit.md) maps Windows MainWindow
-and Apple EditSession lifecycle, shared state and existing test boundaries.
-
 | Doc                                              | Read it to…                                                                                                                                                 |
 | ------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [architecture.md](architecture.md)               | See every deploy unit, how the one Rust core reaches each of them, the data model, the two-phase render, and the codegen single-sourcing.                   |
@@ -87,10 +79,6 @@ cloud editor, build/package commands and current qualification limits.
 | [strategy/milestones/m4-color-output.md](strategy/milestones/m4-color-output.md)                       | Milestone 16 · Color & Output Qualification: the C0–C5 evidence suite, the camera/lens support-tier registry, and the Neutral/Camera Match/Auto Tone/Auto Look rendering modes.          |
 | [strategy/milestones/m5-workflow-expansion.md](strategy/milestones/m5-workflow-expansion.md)           | Milestone 17 · Professional Workflow Expansion (epic #2447/#2442): the decision framework for choosing the next adjacent professional workflow from evidence.                            |
 | [strategy/milestones/m6-native-to-web-editor-ui.md](strategy/milestones/m6-native-to-web-editor-ui.md) | Milestone 18 design spec: the editor surface/interaction parity manifest, the IA port, the command router, and the acceptance gates that bring the web editor to native-editor parity.   |
-
-## Release review
-
-The [v0.1.6 release review](release-review/feature-story-map.md) is a point-in-time review: the feature story map plus per-area findings for browse and search, the editor, export, files, library sources, panorama, and admin and auth.
 
 ## Conventions for editing these docs
 
