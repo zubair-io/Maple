@@ -557,6 +557,10 @@ CIEDE2000BiasTests
 # into a temp dir, no render or decode; was mis-tagged slow in excluded.txt.
 ThumbnailDiskCacheKeyTests
 
+# Photos thumbnail file check for the grid scroll run (#6207): one small
+# write under the app's Caches, no render or decode.
+ThumbnailDiskCacheSourcelessFileTests
+
 # Warm thumbnail decode proof (#6010): small JPEG writes into a temp dir.
 ThumbnailCacheDecodeProofTests
 
