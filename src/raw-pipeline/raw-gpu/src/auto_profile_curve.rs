@@ -206,6 +206,15 @@ fn eval_channel(flat: &[f32], base: usize, v: f32) -> f32 {
         + (t3 - t2) * tangent(lo + 1)
 }
 
+/// The kernel's `(identity, apply_chroma)` branch flags for `flat`, shared with
+/// the fused sRGB gamma + look pass (`gamma_look`).
+pub(crate) fn curve_meta_flags(flat: &[f32]) -> (u32, u32) {
+    (
+        u32::from(matrix_is_identity(flat)),
+        u32::from(should_apply_chroma(flat)),
+    )
+}
+
 /// Whether the flat curve's matrix slice is the identity matrix (skip the matmul).
 /// Mirrors `apply_curve`'s `m == &IDENTITY_MATRIX`.
 fn matrix_is_identity(flat: &[f32]) -> bool {
@@ -344,10 +353,11 @@ impl Pass for AutoProfileCurvePass<'_> {
         let (width, height) = dims;
         let pixel_count = width * height;
 
+        let (identity, apply_chroma) = curve_meta_flags(&self.flat_curve);
         let meta = Meta {
             count: pixel_count,
-            identity: matrix_is_identity(&self.flat_curve) as u32,
-            apply_chroma: should_apply_chroma(&self.flat_curve) as u32,
+            identity,
+            apply_chroma,
             _pad0: 0,
         };
         // Curve params in a READ-ONLY STORAGE buffer (4-byte stride). A uniform

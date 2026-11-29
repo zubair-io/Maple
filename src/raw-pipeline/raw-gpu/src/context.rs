@@ -104,6 +104,8 @@ pub struct GpuContext {
     /// P3 Auto split / restore entry points of `display_encode.wgsl` (#4741).
     pub(crate) p3_auto_split_pipeline: OnceCell<wgpu::ComputePipeline>,
     pub(crate) p3_auto_restore_pipeline: OnceCell<wgpu::ComputePipeline>,
+    /// The live chain's fused sRGB gamma + Auto look (`gamma_look.wgsl`, #6242).
+    pub(crate) gamma_look_pipeline: OnceCell<wgpu::ComputePipeline>,
     /// Lazily-compiled sRGB gamma-encode compute pipeline (`srgb_gamma.wgsl`). A
     /// P4a view-tail stage (#992-pre): the per-channel IEC 61966-2-1 OETF
     /// (`raw_core::view::encode::srgb_gamma_encode`). Pure per-channel transfer,
@@ -469,6 +471,7 @@ impl GpuContext {
             display_encode_pipeline: OnceCell::new(),
             p3_auto_split_pipeline: OnceCell::new(),
             p3_auto_restore_pipeline: OnceCell::new(),
+            gamma_look_pipeline: OnceCell::new(),
             srgb_gamma_pipeline: OnceCell::new(),
             saturation_pipeline: OnceCell::new(),
             defringe_pipeline: OnceCell::new(),

@@ -292,7 +292,7 @@ fn quantile_of(cdf: &[f32], v: f32) -> f32 {
 /// neighbouring secants (zero across a turn or flat), at most twice the
 /// smaller secant, which keeps every segment within the Fritsch–Carlson
 /// monotone region; the end knots take their one secant. Mirrored by
-/// raw-gpu's oracle and `auto_profile_curve.wgsl`.
+/// raw-gpu's oracle and `auto_profile_curve_lib.wgsl`.
 pub fn eval_channel(curve: &ChannelCurve, v: f32) -> f32 {
     let output = |i: usize| curve.anchors[i].1;
     let scaled = v.clamp(0.0, 1.0) * (ANCHORS - 1) as f32;

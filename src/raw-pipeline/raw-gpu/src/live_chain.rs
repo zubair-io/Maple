@@ -61,7 +61,6 @@
 //!   f32-RGBA, like `build_split`).
 
 use crate::agx::AgxPass;
-use crate::auto_profile_curve::{profile_curve_is_active, AutoProfileCurvePass};
 use crate::capture_sharpening::CaptureSharpeningPass;
 use crate::clarity::ClarityPass;
 use crate::color_curves::{color_curves_is_identity, ColorCurvesPass};
@@ -73,6 +72,7 @@ use crate::display_tone_curve::{display_tone_curve_is_identity, DisplayToneCurve
 use crate::film_lut::FilmLutPass;
 use crate::full_chain::hsl_pass_for;
 use crate::full_chain::{BoxedPasses, FullChainInputs, InputShape};
+use crate::gamma_look::GammaLookPass;
 use crate::grain::GrainPass;
 use crate::local_adjustments::{
     local_adjustments_are_active, local_adjustments_need_spatial, logical_layers,
@@ -81,7 +81,6 @@ use crate::local_adjustments::{
 use crate::local_spatial::{layer_needs_spatial, LocalSpatialPass};
 use crate::noise_reduction::{NlmColorPass, NlmLumaPass};
 use crate::p3_auto::p3_auto_is_active;
-use crate::residual_lut::{residual_lut_is_active, ResidualLutPass};
 use crate::saturation::SaturationPass;
 use crate::scene_tone_controls::SceneToneControlsPass;
 use crate::sharpen::SharpenPass;
@@ -149,33 +148,26 @@ pub fn dehaze_is_active(inputs: &FullChainInputs) -> bool {
     inputs.dehaze.abs() >= SLIDER_EPS
 }
 
-/// The number of view-tail passes for a RAW input shape with Auto Profile
-/// artifacts present (`agx`, `display_encode`, `srgb_gamma`,
-/// `auto_profile_curve`, `residual_lut`). A neutral RAW chain with fitted
-/// artifacts has exactly this many passes; each engaged slider adds one (or,
-/// for the spatial stages, still one `Pass` — they orchestrate their own
-/// sub-dispatches). Absent Auto artifacts (Neutral / unavailable-Auto) omit
-/// the two look passes even for RAW (`VIEW_TAIL_PASS_COUNT - 2`); NON-RAW
-/// shapes skip the whole LOOK portion — `agx` (#1513) plus
-/// `auto_profile_curve` + `residual_lut` (#1516) — leaving only the
-/// colorimetric encode (`display_encode` + `srgb_gamma`), so a neutral
-/// non-RAW chain has `VIEW_TAIL_PASS_COUNT - 3`. Public so the live-session
-/// terminal-`dither` wiring (C2/C3) and the tests can assert the floor without
-/// re-counting by hand.
-pub const VIEW_TAIL_PASS_COUNT: usize = 5;
+/// The number of view-tail passes for a RAW input shape (`agx`,
+/// `display_encode`, and `srgb_gamma` carrying the Auto Profile curve and
+/// residual LUT when they are fitted — one fused pass, #6242). A neutral RAW
+/// chain has exactly this many passes whether or not Auto artifacts are
+/// present; each engaged slider adds one (or, for the spatial stages, still
+/// one `Pass` — they orchestrate their own sub-dispatches). A Display-P3
+/// target with fitted artifacts adds the P3 Auto restore (#4741). NON-RAW
+/// shapes skip the whole LOOK portion — `agx` (#1513) plus the curve and LUT
+/// (#1516) — leaving only the colorimetric encode (`display_encode` +
+/// `srgb_gamma`), so a neutral non-RAW chain has `VIEW_TAIL_PASS_COUNT - 1`.
+/// Public so the live-session terminal-`dither` wiring (C2/C3) and the tests
+/// can assert the floor without re-counting by hand.
+pub const VIEW_TAIL_PASS_COUNT: usize = 3;
 
 /// Expected view-tail passes for the actual input shape and fitted artifacts.
 pub fn view_tail_pass_count(inputs: &FullChainInputs) -> usize {
     if inputs.input_shape != InputShape::PostDcpRec2020Fp16 {
-        return VIEW_TAIL_PASS_COUNT - 3;
+        return VIEW_TAIL_PASS_COUNT - 1;
     }
-    VIEW_TAIL_PASS_COUNT - 2
-        + usize::from(profile_curve_is_active(&inputs.profile_curve_flat))
-        + usize::from(residual_lut_is_active(
-            inputs.residual_lut_size,
-            &inputs.residual_lut_data,
-        ))
-        + usize::from(p3_auto_is_active(inputs))
+    VIEW_TAIL_PASS_COUNT + usize::from(p3_auto_is_active(inputs))
 }
 
 // Parity tests live in a sibling file to keep this module under the 600-LOC

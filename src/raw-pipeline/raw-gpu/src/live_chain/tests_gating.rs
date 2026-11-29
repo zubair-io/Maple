@@ -48,13 +48,13 @@ fn nonraw_white_survives_agx_but_raw_white_is_crushed() {
     );
 }
 
-/// ABSENT AUTO ARTIFACTS (Neutral / unavailable-Auto): the RAW live chain omits
-/// the two look passes — one per artifact, independently — matching raw-core's
-/// `if let Some` skips. A PRESENT identity curve/LUT still runs both passes
-/// (raw-core applies a present curve too), so the neutral-with-artifacts chain
-/// keeps the full 5-pass tail.
+/// ABSENT AUTO ARTIFACTS (Neutral / unavailable-Auto): the RAW live chain skips
+/// each look stage independently, matching raw-core's `if let Some` skips. The
+/// stages ride inside the sRGB gamma pass (#6242), so the tail stays three
+/// passes either way and presence shows up in the pool signature instead. A
+/// PRESENT identity curve/LUT still runs (raw-core applies a present curve too).
 #[test]
-fn raw_shape_omits_only_absent_look_passes() {
+fn raw_shape_keeps_one_tail_pass_whatever_look_is_fitted() {
     let no_airlight = AirlightSource::Cpu([0.0; 3]);
     let case = neutral_case();
     let present = case.gpu_inputs();
@@ -69,24 +69,23 @@ fn raw_shape_omits_only_absent_look_passes() {
     absent.residual_lut_data = Vec::new().into();
     assert_eq!(
         build_live_chain(&absent, no_airlight.clone()).len(),
-        VIEW_TAIL_PASS_COUNT - 2,
-        "absent artifacts must omit both look passes"
+        VIEW_TAIL_PASS_COUNT,
+        "absent artifacts leave plain sRGB gamma in the look's slot"
     );
-    // Independence: each artifact gates its own pass.
     let mut no_curve = case.gpu_inputs();
     no_curve.profile_curve_flat = Vec::new().into();
     assert_eq!(
         build_live_chain(&no_curve, no_airlight.clone()).len(),
-        VIEW_TAIL_PASS_COUNT - 1,
-        "an absent curve must omit exactly its own pass"
+        VIEW_TAIL_PASS_COUNT,
+        "an absent curve must not change the tail's pass count"
     );
     let mut no_lut = case.gpu_inputs();
     no_lut.residual_lut_size = 0;
     no_lut.residual_lut_data = Vec::new().into();
     assert_eq!(
         build_live_chain(&no_lut, no_airlight.clone()).len(),
-        VIEW_TAIL_PASS_COUNT - 1,
-        "an absent LUT must omit exactly its own pass"
+        VIEW_TAIL_PASS_COUNT,
+        "an absent LUT must not change the tail's pass count"
     );
     // The pool must see the shape change: absent vs present hash apart.
     assert_ne!(
@@ -165,7 +164,7 @@ fn absent_look_matches_cpu_skip_while_identity_substitution_crushes() {
 /// default WB must omit `capture_sharpening`, omit WB (the `wb_is_noop` gate),
 /// AND omit the whole LOOK portion of the view tail — AgX (#1513) + auto-profile
 /// curve + residual LUT (#1516) — leaving the colorimetric encode only
-/// (display_encode + srgb_gamma), i.e. `VIEW_TAIL_PASS_COUNT - 3`. With WB
+/// (display_encode + srgb_gamma), i.e. `VIEW_TAIL_PASS_COUNT - 1`. With WB
 /// engaged, WB is present (temp/tint sliders must work for non-RAW too).
 #[test]
 fn linear_rec2020_shape_skips_capture_sharpening_look_and_keeps_wb_gated() {
@@ -174,7 +173,8 @@ fn linear_rec2020_shape_skips_capture_sharpening_look_and_keeps_wb_gated() {
     inputs.input_shape = crate::full_chain::InputShape::LinearRec2020Fp16;
     assert!(inputs.capture_sharpening.is_none());
 
-    // A neutral RAW chain is the FULL view tail; non-RAW must be that minus the 3 look passes.
+    // A neutral RAW chain is the FULL view tail; non-RAW must be that minus AgX
+    // (the curve and LUT ride inside the RAW chain's gamma pass).
     let raw_inputs = case.gpu_inputs();
     let raw_passes = build_live_chain(&raw_inputs, AirlightSource::Cpu([0.0; 3]));
     assert_eq!(
@@ -186,15 +186,15 @@ fn linear_rec2020_shape_skips_capture_sharpening_look_and_keeps_wb_gated() {
     let passes = build_live_chain(&inputs, AirlightSource::Cpu([0.0; 3]));
     assert_eq!(
         passes.len(),
-        VIEW_TAIL_PASS_COUNT - 3,
+        VIEW_TAIL_PASS_COUNT - 1,
         "non-RAW default-WB tail must be encode-only ({} passes); got {}",
-        VIEW_TAIL_PASS_COUNT - 3,
+        VIEW_TAIL_PASS_COUNT - 1,
         passes.len()
     );
     assert_eq!(
         passes.len(),
-        raw_passes.len() - 3,
-        "non-RAW = RAW tail minus exactly the 3 look passes"
+        raw_passes.len() - 1,
+        "non-RAW = RAW tail minus exactly the AgX pass"
     );
 
     // WB engaged (temp outside the 6500±0.5 skip band) → WB included even for non-RAW.
@@ -206,9 +206,9 @@ fn linear_rec2020_shape_skips_capture_sharpening_look_and_keeps_wb_gated() {
     let passes_wb = build_live_chain(&inputs_wb, AirlightSource::Cpu([0.0; 3]));
     assert_eq!(
         passes_wb.len(),
-        VIEW_TAIL_PASS_COUNT - 2,
+        VIEW_TAIL_PASS_COUNT,
         "non-RAW + engaged WB must add exactly 1 pass (WB) to the encode-only tail ({}); got {}",
-        VIEW_TAIL_PASS_COUNT - 2,
+        VIEW_TAIL_PASS_COUNT,
         passes_wb.len()
     );
 
@@ -409,7 +409,7 @@ fn spatial_controls_split_the_local_adjustments_stage_per_layer() {
 }
 
 #[test]
-fn absent_auto_curve_omits_curve_pass_and_active_mask_bit() {
+fn absent_auto_curve_clears_its_active_mask_bit() {
     let case = neutral_case();
     let mut inputs_absent = case.gpu_inputs();
     inputs_absent.profile_curve_flat = vec![].into();
@@ -417,8 +417,8 @@ fn absent_auto_curve_omits_curve_pass_and_active_mask_bit() {
     let passes_absent = build_live_chain(&inputs_absent, AirlightSource::Cpu([0.0; 3]));
     assert_eq!(
         passes_absent.len(),
-        VIEW_TAIL_PASS_COUNT - 1,
-        "absent curve must omit AutoProfileCurvePass from live chain"
+        VIEW_TAIL_PASS_COUNT,
+        "the curve rides in the gamma pass: absence must not change the pass count"
     );
 
     let mask_absent = active_mask(&inputs_absent);
@@ -437,7 +437,7 @@ fn absent_auto_curve_omits_curve_pass_and_active_mask_bit() {
     assert_eq!(
         passes_present.len(),
         VIEW_TAIL_PASS_COUNT,
-        "present curve must include AutoProfileCurvePass in live chain"
+        "present curve must keep the three-pass tail"
     );
 
     let mask_present = active_mask(&inputs_present);
@@ -488,14 +488,14 @@ fn p3_target_with_auto_artifacts_adds_exactly_the_restore_pass() {
     p3_neutral.residual_lut_data = Vec::new().into();
     assert_eq!(
         build_live_chain(&p3_neutral, no_airlight.clone()).len(),
-        VIEW_TAIL_PASS_COUNT - 2,
+        VIEW_TAIL_PASS_COUNT,
         "Neutral P3 keeps the plain display_encode"
     );
 
     let mut p3_nonraw = case.gpu_inputs();
     p3_nonraw.target_primaries = 1;
     p3_nonraw.input_shape = crate::full_chain::InputShape::LinearRec2020Fp16;
-    assert_eq!(view_tail_pass_count(&p3_nonraw), VIEW_TAIL_PASS_COUNT - 3);
+    assert_eq!(view_tail_pass_count(&p3_nonraw), VIEW_TAIL_PASS_COUNT - 1);
 }
 
 /// #4741 smoke on the real live chain: the P3 Auto pair runs end to end, keeps

@@ -35,7 +35,7 @@
 //! ## Tetrahedral, not trilinear (#1737)
 //!
 //! [`tetra_sample`] is the same six-tetrahedron decomposition documented
-//! on `film::tetra_sample` and its `residual_lut.wgsl` cousin — chosen
+//! on `film::tetra_sample` and its `residual_lut_lib.wgsl` cousin — chosen
 //! because trilinear interpolation of a saturated film-print grid produces
 //! visible facet banding on smooth gradients near primary/secondary hues.
 //! The barycentric split shares this stage's cross-platform parity

@@ -20,7 +20,8 @@
 //!    the grid in the same `((b*N+g)*N+r)*3+c` layout.
 //! 2. [`ResidualLutPass`] — the GPU-resident [`Pass`]; carries the flat grid +
 //!    its node count `size`. The kernel needs NO generated color matrices (pure
-//!    tetrahedral lookup), so `residual_lut.wgsl` compiles standalone. Uploads
+//!    tetrahedral lookup), so `residual_lut.wgsl` compiles with only its
+//!    stage library (`residual_lut_lib.wgsl`, shared with `gamma_look`). Uploads
 //!    the grid to storage binding 3 and the `count` / `size` to uniform binding 0.
 //! 3. The headless parity test ([`mod tests`], in `residual_lut/tests.rs`) — GPU
 //!    vs the real `ColorLut::apply` (via the test-only `raw-core` dev-dep)

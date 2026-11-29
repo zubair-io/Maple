@@ -152,6 +152,32 @@ while IFS= read -r kernel; do
 		continue
 	fi
 
+	# The Auto look stages share libraries with the fused sRGB gamma + look
+	# pass; validate each file inside the module gamma_look.rs assembles it into.
+	look_module=()
+	case "$base" in
+	auto_profile_curve_lib.wgsl | auto_profile_curve.wgsl)
+		look_module=("$COLOR_MATRICES" "$WGSL_DIR/auto_profile_curve_lib.wgsl" "$WGSL_DIR/auto_profile_curve.wgsl")
+		;;
+	residual_lut_lib.wgsl | residual_lut.wgsl)
+		look_module=("$WGSL_DIR/residual_lut_lib.wgsl" "$WGSL_DIR/residual_lut.wgsl")
+		;;
+	gamma_look.wgsl)
+		look_module=("$COLOR_MATRICES" "$WGSL_DIR/auto_profile_curve_lib.wgsl" "$WGSL_DIR/residual_lut_lib.wgsl" "$WGSL_DIR/gamma_look.wgsl")
+		;;
+	esac
+	if [[ ${#look_module[@]} -gt 0 ]]; then
+		cat "${look_module[@]}" >"$assembled"
+		if validate "$assembled"; then
+			echo "PASS  $base  (+library module)"
+		else
+			echo "FAIL  $base — its assembled library module does not validate:" >&2
+			sed 's/^/    /' "$TMP/err" >&2
+			fail=$((fail + 1))
+		fi
+		continue
+	fi
+
 	# Rung (a): standalone.
 	cp "$kernel" "$assembled"
 	if validate "$assembled"; then
