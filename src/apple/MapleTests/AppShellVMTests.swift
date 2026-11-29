@@ -141,6 +141,7 @@ final class AppShellVMTests: XCTestCase {
 
     let result = AppShellVM.ensureSession(
       for: asset, in: &sessions, adopting: buffer, remoteStore: { XMPSidecarStore(rawURL: rawURL) })
+    await result.session.loadSidecar()
     var edited = result.session.model
     edited.exposure = 1.5
     result.session.model = edited
