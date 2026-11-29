@@ -381,6 +381,7 @@ public final class BrowseViewModel {
     currentSource = nil
     loadError = nil
     photosAuthNeeded = false
+    isLoading = false
   }
 
   /// Cloud analog of `loadSingleAsset(url:)`. Used when the timeline
@@ -404,6 +405,7 @@ public final class BrowseViewModel {
     currentSource = source
     loadError = nil
     photosAuthNeeded = false
+    isLoading = false
   }
 
   /// Inject a completed panorama result into the library and select it.

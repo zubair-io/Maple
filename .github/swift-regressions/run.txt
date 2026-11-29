@@ -664,3 +664,5 @@ MapleSidecarPreviewReadTests
 SavedFolderBookmarkTests
 SourceRestoreFolderTests
 SourceRestoreRememberedFolderTests
+SourceRestoreTests
+SourceRestoreBoundedWaitTests

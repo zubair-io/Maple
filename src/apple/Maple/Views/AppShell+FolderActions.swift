@@ -35,6 +35,7 @@ extension AppShell {
 
   @MainActor
   func loadFolder(url: URL) {
+    SourceRestore.supersede()
     // Claim scope on the picker URL FIRST, before any filesystem read.
     // The picker returns a scope-backed URL; claim it before enumeration
     // so the sandbox grants both the listing and later background reads.
@@ -254,7 +255,9 @@ extension AppShell {
   /// Re-open a folder the user previously picked, using its stored bookmark
   /// so we don't retrigger the system picker.
   @MainActor
-  func openSavedFolder(_ folder: SavedFolder) {
+  @discardableResult
+  func openSavedFolder(_ folder: SavedFolder) -> Task<Void, Never> {
+    SourceRestore.supersede()
     librarySelection = .folder(path: folder.path)
     libraryTitle = folder.displayName
     // Invalidate (not "set to the new value") synchronously — `folder.
@@ -269,14 +272,20 @@ extension AppShell {
     // settled bookmark yet" and falls through to a fresh mount.
     currentRootBookmark = nil
     mode = .browse
-    browseVM.beginLoadingFilesystemFolder()
+    let model = browseVM
+    model.beginLoadingFilesystemFolder()
+    let startedLoad = model.beginNavigation()
     // Resolve the bookmark, claim security scope, then run the native
     // filesystem walker (which populates `subfolders` + `assets`). We
     // deliberately avoid `loadSource(fs)` here — that path is for sources
     // without a URL model (PhotoKit / SelfHosted) and doesn't surface
     // sub-folders.
-    Task { @MainActor in
+    return Task { @MainActor in
       await ThumbnailLoader.shared.cancelAll()
+      guard !Task.isCancelled else {
+        model.finishAbandonedLoad(startedLoad)
+        return
+      }
       guard
         case .resolved(let folderURL, let bookmark) = SavedFolderBookmark.resolve(folder.bookmark)
       else {
@@ -313,8 +322,12 @@ extension AppShell {
         await RenderedPreviewCache.shared.configure(folderURL: folderURL)
       }
       await prepareCache()
+      guard !Task.isCancelled else {
+        model.finishAbandonedLoad(startedLoad)
+        return
+      }
       await browseVM.loadFolder(url: folderURL, prepareRetry: prepareCache)
-      guard librarySelection == .folder(path: folder.path) else {
+      guard !Task.isCancelled, librarySelection == .folder(path: folder.path) else {
         return
       }
       pruneSessionsForNewAssetList()

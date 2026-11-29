@@ -36,7 +36,9 @@ extension AppShell {
     }
 
     @MainActor
-    func loadPhotos(filter: PhotoKitFilter) {
+    @discardableResult
+    func loadPhotos(filter: PhotoKitFilter) -> Task<Void, Never>? {
+        SourceRestore.supersede()
         librarySelection = .photosFilter(filter)
         libraryTitle = filter.title
         mode = .browse
@@ -48,7 +50,7 @@ extension AppShell {
         let status = PhotoKitLibrary.authorizationStatus()
         guard status == .authorized || status == .limited else {
             browseVM.setPhotosAuthNeeded(canRequest: status == .notDetermined)
-            return
+            return nil
         }
         // Clear the prior source's assets immediately so the user sees the
         // grid flip to "Loading…" the moment they click a Photos filter,
@@ -58,23 +60,34 @@ extension AppShell {
         // perceives the click as having done nothing for several seconds —
         // particularly painful on libraries large enough to make
         // `images()` enumeration take noticeable wall time.
-        browseVM.beginLoadingPhotosFilter()
-        Task { @MainActor in
+        let model = browseVM
+        model.beginLoadingPhotosFilter()
+        let startedLoad = model.beginNavigation()
+        return Task { @MainActor in
             do {
                 let source = try PhotoKitSource()
                 try await source.fetchAssets(for: filter)
+                guard !Task.isCancelled else {
+                    model.finishAbandonedLoad(startedLoad)
+                    return
+                }
                 // PhotoKit-library view is always single-source. The merged
                 // Photos+Cloud view belongs on the cloud-library timeline
                 // (where the user is browsing the backup destination), not
                 // here. Keep mergedCloudSource nil for consistency.
                 mergedCloudSource = nil
                 await browseVM.loadPhotoKitSource(source)
+                guard !Task.isCancelled else { return }
                 // The filter just replaced the visible asset list wholesale —
                 // drop any session left over from whatever was open before (#2038).
                 pruneSessionsForNewAssetList()
                 guard GridScrollRunRequest.current == nil else { return }
                 SourceSelectionStore.save(.photoKitFilter(filter))
             } catch {
+                guard !Task.isCancelled else {
+                    model.finishAbandonedLoad(startedLoad)
+                    return
+                }
                 browseVM.loadError = error
             }
         }
@@ -176,14 +189,18 @@ extension AppShell {
     // MARK: - SMB
 
     @MainActor
-    func connectSMB(credentials: SMBSource.Credentials) {
-        Task { @MainActor in
+    @discardableResult
+    func connectSMB(credentials: SMBSource.Credentials) -> Task<Void, Never> {
+        SourceRestore.supersede()
+        return Task { @MainActor in
             try? await SMBCredentialStore.shared.save(credentials)
 
             let source = SMBSource()
             do {
                 try await source.connect(credentials: credentials, remotePath: "/")
+                guard !Task.isCancelled else { return }
                 await browseVM.loadSource(source)
+                guard !Task.isCancelled else { return }
                 // Same reasoning as loadFolder / loadPhotos — the connect just
                 // replaced the visible asset list (#2038).
                 pruneSessionsForNewAssetList()
@@ -198,16 +215,20 @@ extension AppShell {
                 mode = .browse
                 currentRootBookmark = nil
             } catch {
+                guard !Task.isCancelled else { return }
                 browseVM.loadError = error
             }
         }
     }
 
     @MainActor
-    func connectSavedSMB(_ share: SMBCredentialStore.SavedShare) {
+    @discardableResult
+    func connectSavedSMB(_ share: SMBCredentialStore.SavedShare) -> Task<Void, Never> {
         Task { @MainActor in
-            if let creds = await SMBCredentialStore.shared.credentials(for: share) {
-                connectSMB(credentials: creds)
+            let creds = await SMBCredentialStore.shared.credentials(for: share)
+            guard !Task.isCancelled else { return }
+            if let creds {
+                await SourceRestore.finish(connectSMB(credentials: creds))
             } else {
                 // Keychain miss — re-prompt.
                 showSMBSheet = true
