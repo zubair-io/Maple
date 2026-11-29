@@ -63,8 +63,10 @@ extension AppShell {
   /// first sensible source so the user lands on something instead of
   /// staring at "Pick a folder in the sidebar." Priority:
   /// 1. First registered cloud server's first library
-  /// 2. Most-recent local folder from SavedFolderStore
-  /// 3. The Photos library
+  /// 2. Most-recent local folder from SavedFolderStore that opens now (an
+  ///    unplugged drive or a corrupt bookmark is skipped, and stays saved, #6257)
+  /// 3. The cross-source Timeline, for a member no server lets browse files (#2899)
+  /// 4. The Photos library
   ///
   /// PhotoKit sits last because a user who already has a cloud library or
   /// a saved folder has told us what they browse. It used to be excluded
@@ -80,15 +82,36 @@ extension AppShell {
   /// copy pointed at a sidebar the phone keeps behind a drawer.
   @MainActor
   func autoPickInitialSource() async {
-    // Tracks whether any signed-in server denied file access (#2899):
-    // such a member has no browse surface anywhere, so once every other
-    // fallback is exhausted the cross-source Timeline is their home,
-    // matching the web app's restricted-member landing.
+    let cloud = await probeCloudForFallback()
+    guard !Task.isCancelled else { return }
+    // The order (cloud, a saved folder that opens, the Timeline for a restricted
+    // member, Photos) is decided in MapleCore; this performs the choice.
+    switch SourceRestore.launchFallbackChoice(
+      firstCloudLibrary: cloud.library, sawRestrictedServer: cloud.sawRestrictedServer)
+    {
+    case .cloudLibrary(let serverID, let folderID, let libraryPath):
+      await SourceRestore.finish(
+        loadCloudLibrary(serverID: serverID, folderID: folderID, libraryPath: libraryPath))
+    case .folder(let folder):
+      await SourceRestore.finish(openSavedFolder(folder))
+    case .timeline:
+      await SourceRestore.finish(openAllSourcesTimeline())
+    case .photos:
+      await SourceRestore.finish(loadPhotos(filter: .all))
+    }
+  }
+
+  /// The first registered cloud library the signed-in member can browse, and whether
+  /// any server denied them file access (#2899): such a member has no browse surface
+  /// anywhere, so once every other fallback is exhausted the cross-source Timeline
+  /// is their home, matching the web app's restricted-member landing.
+  @MainActor
+  private func probeCloudForFallback() async -> CloudFallbackProbe {
     var sawRestrictedServer = false
     for serverURL in CloudServerRegistry.shared.servers {
       let session = sessionFor(serverURL)
       if !session.isSignedIn { await session.bootstrapAndRestore() }
-      guard !Task.isCancelled else { return }
+      guard !Task.isCancelled else { break }
       guard session.isSignedIn else { continue }
       // Restricted on THIS server — keep checking the others; the
       // same account can be full-access on a different server.
@@ -97,27 +120,17 @@ extension AppShell {
         continue
       }
       let libs = await loadCloudFoldersFor(serverURL)
-      guard !Task.isCancelled else { return }
+      guard !Task.isCancelled else { break }
       if let first = libs.first {
-        await SourceRestore.finish(
-          loadCloudLibrary(
-            serverID: serverURL,
-            folderID: first.id,
-            libraryPath: first.path))
-        return
+        return CloudFallbackProbe(
+          library: (serverURL, first.id, first.path), sawRestrictedServer: sawRestrictedServer)
       }
     }
-    if let recent = SavedFolderStore.mostRecent() {
-      await SourceRestore.finish(openSavedFolder(recent))
-      return
-    }
-    // Restricted members keep landing on the Timeline (#2899) — that
-    // decision is about a server account with no browse surface, and the
-    // Photos fallback below doesn't change it.
-    if sawRestrictedServer {
-      await SourceRestore.finish(openAllSourcesTimeline())
-      return
-    }
-    await SourceRestore.finish(loadPhotos(filter: .all))
+    return CloudFallbackProbe(library: nil, sawRestrictedServer: sawRestrictedServer)
   }
+}
+
+private struct CloudFallbackProbe {
+  let library: (serverID: URL, folderID: String, libraryPath: String)?
+  let sawRestrictedServer: Bool
 }
