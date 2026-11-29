@@ -59,28 +59,6 @@ public enum RawJpegStacking {
     return (refs.filter { $0.smbPath.map(companions.contains) != true }, stacks)
   }
 
-  /// The stack the Self Hosted listing reported on a RAW entry.
-  public static func cloudStack(for entry: FsImageEntry) -> RawJpegStack? {
-    entry.stack.map { stack in
-      RawJpegStack(
-        primary: .init(name: entry.name, size: entry.size),
-        companion: .init(name: stack.companion.name, size: stack.companion.size),
-        location: .cloud(
-          address: stack.companion.address, path: stack.companion.path, id: stack.companion.id))
-    }
-  }
-
-  /// The stack a Self Hosted timeline or search hit reported on a RAW (#5849). The JPEG is
-  /// carried by its asset `id`; an `address` is optional (a library without a slug has none), so a
-  /// hit the server folded is never left with a JPEG that move, rename or trash would skip.
-  public static func cloudStack(for asset: SearchAsset) -> RawJpegStack? {
-    guard let companion = asset.stack?.companion else { return nil }
-    return RawJpegStack(
-      primary: .init(name: asset.filename, size: asset.size),
-      companion: .init(name: companion.name, size: companion.size),
-      location: .cloud(address: companion.address, path: companion.path, id: companion.id))
-  }
-
   private static func fileSize(_ url: URL) -> Int64? {
     (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init)
   }

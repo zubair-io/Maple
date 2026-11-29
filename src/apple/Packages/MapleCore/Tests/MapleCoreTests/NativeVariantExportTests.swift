@@ -1,6 +1,5 @@
 import CoreImage
 import Foundation
-import MapleBackup
 import XCTest
 
 @testable import MapleCore

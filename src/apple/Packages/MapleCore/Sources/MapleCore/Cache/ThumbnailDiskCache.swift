@@ -55,29 +55,17 @@ public actor ThumbnailDiskCache {
     capacity: ThumbnailDiskCache.maxDataEntries)
   /// `dataMemCache` keys whose current bytes a caller has seen decode.
   private var decodableDataKeys: Set<String> = []
-  /// Server thumbnail token each sourceless entry's bytes were fetched for.
-  private var fetchedTokens: RecencyOrderedStore<String, String>
-  private let fetchedTokenCapacity: Int
-  /// Matches `CloudSource`'s listing map; tokens are small.
-  static let defaultFetchedTokenCapacity = 20_000
-  init(fetchedTokenCapacity: Int = ThumbnailDiskCache.defaultFetchedTokenCapacity) {
-    self.fetchedTokenCapacity = fetchedTokenCapacity
-    self.fetchedTokens = RecencyOrderedStore(capacity: fetchedTokenCapacity)
-  }
+  init() {}
 
-  /// Bumped by every sourceless store, so a token read before the store is
-  /// never written back over it.
-  private var sourcelessStoreGeneration = 0
   private let maxMemEntries = 100
   // Bytes are ~20-60 KB, so 600 is ~12-36 MB: enough for a full screen of a
   // dense 5K grid plus scroll-back, where 100 evicted visible cells (#6017).
   private static let maxDataEntries = 600
 
-  /// On-disk store for SOURCELESS thumbnails (PhotoKit, Self-Hosted browse
-  /// without a local mirror) — #2763. A sourceless asset has no folder, so its
-  /// thumbnail lives at a fixed location under the app's own Caches directory
-  /// (same convention as `CloudThumbCache`'s `cloud-thumbs`) rather than in
-  /// whatever local folder happens to be open.
+  /// On-disk store for SOURCELESS thumbnails (PhotoKit, SMB) — #2763. A
+  /// sourceless asset has no local folder, so its thumbnail lives at a fixed
+  /// location under the app's own Caches directory rather than in whatever
+  /// local folder happens to be open.
   private let sourcelessCacheDir: URL = {
     let caches = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first!
     let dir =
@@ -224,53 +212,20 @@ public actor ThumbnailDiskCache {
       legacy: MapleSidecarPaths.legacyThumbURL(for: assetURL), fileManager: fm)
   }
 
-  /// Return AVIF bytes for an opaque stable key (e.g. an `AssetRef.id` or a
-  /// server-provided maple:id hex). Used by sourceless assets (PhotoKit,
-  /// SelfHosted) with no filesystem URL, so no folder of their own.
+  /// Return AVIF bytes for an opaque stable key (e.g. an SMB content id or a
+  /// PHAsset local identifier). Used by sourceless assets (PhotoKit, SMB) with
+  /// no local folder of their own.
   /// Note: pre-2026-05 this overload used MD5 of the key; it now uses
   /// `sha256Prefix16`, so any pre-existing entries at the old MD5 path are
   /// orphans.
-  ///
-  /// `currentToken` is the server's thumbnail token for the asset in its latest
-  /// listing. Bytes fetched for a different token (or for an unknown one) are
-  /// a miss, so a server-side re-render is refetched. `nil` skips the check.
-  public nonisolated func thumbnailData(forKey key: String, currentToken: String? = nil) async
-    -> Data?
-  {
-    guard let hit = await sourcelessThumbnail(forKey: key, currentToken: currentToken),
-      hit.isCurrent
-    else { return nil }
-    return hit.data
-  }
-
-  /// The cached bytes whatever token they were fetched for, and whether that
-  /// token is `currentToken`, so a caller can show a stale copy at once while it
-  /// refetches. A `nil` `currentToken` always counts as current.
-  public nonisolated func sourcelessThumbnail(forKey key: String, currentToken: String?) async
-    -> (data: Data, isCurrent: Bool)?
-  {
+  public nonisolated func thumbnailData(forKey key: String) async -> Data? {
     let hashed = MapleThumbCacheKey.sha256Prefix16(key)
-    let fileURL = sourcelessFileURL(forHashedKey: hashed)
-    let isCurrent: Bool
-    let probedData: Data?
-    if let currentToken {
-      let probe = await sourcelessProbe(forHashedKey: hashed)
-      isCurrent = (probe.token ?? Self.readFetchedToken(for: fileURL)) == currentToken
-      if isCurrent, probe.token == nil {
-        await rememberFetchedToken(
-          currentToken, forHashedKey: hashed, unlessStoredSince: probe.generation)
-      }
-      probedData = probe.data
-    } else {
-      isCurrent = true
-      probedData = nil
-    }
-    if let probedData { return (probedData, isCurrent) }
     if let remembered = await rememberedThumbnail(forMemoryKey: hashed) {
-      return (remembered.data, isCurrent)
+      return remembered.data
     }
-    guard let data = Self.readThumb(at: fileURL, legacyKey: hashed) else { return nil }
-    return (await rememberReadThumbnail(data, forMemoryKey: hashed).data, isCurrent)
+    guard let data = Self.readThumb(at: sourcelessFileURL(forHashedKey: hashed), legacyKey: hashed)
+    else { return nil }
+    return await rememberReadThumbnail(data, forMemoryKey: hashed).data
   }
 
   /// Whether `key` has a thumbnail on disk, without reading it into memory.
@@ -281,31 +236,6 @@ public actor ThumbnailDiskCache {
 
   private nonisolated func sourcelessFileURL(forHashedKey hashed: String) -> URL {
     sourcelessCacheDir.appendingPathComponent(MapleThumbCacheKey.thumbFilename(forKey: hashed))
-  }
-
-  /// One actor call for the warm path: the remembered bytes, the token they
-  /// were fetched for, and the store generation both were read at.
-  private func sourcelessProbe(forHashedKey hashed: String) -> (
-    data: Data?, token: String?, generation: Int
-  ) {
-    (dataMemCache.touch(hashed), fetchedTokens.peek(hashed), sourcelessStoreGeneration)
-  }
-
-  private func rememberFetchedToken(
-    _ token: String, forHashedKey hashed: String, unlessStoredSince generation: Int
-  ) {
-    guard generation == sourcelessStoreGeneration else { return }
-    _ = fetchedTokens.set(token, for: hashed)
-  }
-
-  var rememberedTokenKeysOldestFirst: [String] { fetchedTokens.keysOldestFirst }
-
-  private nonisolated static func tokenStampURL(for fileURL: URL) -> URL {
-    fileURL.appendingPathExtension("source")
-  }
-
-  private nonisolated static func readFetchedToken(for fileURL: URL) -> String? {
-    try? String(contentsOf: tokenStampURL(for: fileURL), encoding: .utf8)
   }
 
   // MARK: - Nonisolated synchronous memory peek
@@ -405,20 +335,10 @@ public actor ThumbnailDiskCache {
 
   /// Store pre-encoded AVIF bytes under an opaque stable key. Sibling of the
   /// URL-keyed overload — used for sourceless assets keyed by `AssetRef.id`.
-  ///
-  /// `token` is the server thumbnail token the bytes were fetched for. It is kept
-  /// in memory for the hot read path and in a stamp beside the file, so it
-  /// survives a relaunch; a store without one clears any earlier token.
-  public func storeThumbnailData(_ data: Data, forKey key: String, token: String? = nil) {
+  public func storeThumbnailData(_ data: Data, forKey key: String) {
     let hashed = hashKey(key)
     rememberData(data, forMemoryKey: hashed)
-    sourcelessStoreGeneration += 1
-    if let token { _ = fetchedTokens.set(token, for: hashed) } else { fetchedTokens.remove(hashed) }
-    let fileURL = sourcelessFileURL(forHashedKey: hashed)
-    let stampURL = Self.tokenStampURL(for: fileURL)
-    try? fm.removeItem(at: stampURL)
-    guard (try? data.write(to: fileURL, options: .atomic)) != nil, let token else { return }
-    try? token.write(to: stampURL, atomically: true, encoding: .utf8)
+    try? data.write(to: sourcelessFileURL(forHashedKey: hashed), options: .atomic)
   }
 
   /// `<asset folder>/.maple/thumbs/<filename.ext>.avif`, the shared unhashed
@@ -480,7 +400,6 @@ public actor ThumbnailDiskCache {
   /// `ThumbnailLoader.handleMemoryPressure()` in response to system-level
   /// memory warnings.
   public func shrinkMemCache(to percent: Int) {
-    fetchedTokens = RecencyOrderedStore(capacity: fetchedTokenCapacity)
     let keep = max(1, (maxMemEntries * max(0, min(100, percent))) / 100)
     while memCache.count > keep {
       if let key = memCache.keys.first { memCache.removeValue(forKey: key) }

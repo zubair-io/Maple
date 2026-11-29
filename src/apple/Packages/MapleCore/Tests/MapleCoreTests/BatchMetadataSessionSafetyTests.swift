@@ -2,7 +2,6 @@
 // stale or variant develop settings into an asset's Primary sidecar (#4709).
 // Every case round-trips a REAL .xmp beside the committed synthetic DNG.
 
-import MapleBackup
 import XCTest
 
 @testable import MapleCore

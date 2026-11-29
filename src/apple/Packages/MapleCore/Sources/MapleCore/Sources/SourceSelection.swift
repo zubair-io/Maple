@@ -3,7 +3,7 @@
 // so the app re-opens to the last-used source.
 //
 // Passwords + security-scoped bookmarks live in their own stores
-// (Keychain for SMB / SelfHosted; the FilesystemSource bookmark helper for
+// (Keychain for SMB; the FilesystemSource bookmark helper for
 // file folders). This type stores only the identifying token: a URL, an
 // SMB share tuple, or a PhotoKit flag.
 
@@ -16,12 +16,6 @@ public enum SourceSelection: Sendable, Equatable, Codable {
   case photoKit
   case photoKitFilter(PhotoKitFilter)
   case smb(SMBCredentialStore.SavedShare)
-  /// Maple Cloud library — server URL + folder ObjectId from /api/folders +
-  /// the library's absolute filesystem path on the server (used by
-  /// CloudSource to call `/api/fs/dir?path=…`). Persisted so cold-start
-  /// can restore the listing without round-tripping `/api/folders` first
-  /// (thumbs/previews still load it lazily — see `CloudAddressResolver`).
-  case cloudLibrary(serverID: URL, folderID: String, libraryPath: String)
 }
 
 // MARK: - SourceSelectionStore

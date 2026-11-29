@@ -14,7 +14,6 @@
 // sites now do (`remoteSidecarStore: PhotoKitSidecarStore(...)`) and prove
 // an edit survives the write path AND the read (hydration) path.
 
-import MapleBackup
 import XCTest
 
 @testable import MapleCore

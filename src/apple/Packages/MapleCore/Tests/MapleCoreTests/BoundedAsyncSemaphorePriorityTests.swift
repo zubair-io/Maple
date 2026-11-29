@@ -1,8 +1,7 @@
 // Coverage for the interactive lane on `BoundedAsyncSemaphore` (#6019).
 
+@testable import MapleCore
 import XCTest
-
-@testable import MapleCloudKit
 
 final class BoundedAsyncSemaphorePriorityTests: XCTestCase {
   private actor GrantLog {

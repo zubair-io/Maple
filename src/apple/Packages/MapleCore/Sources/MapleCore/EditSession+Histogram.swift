@@ -7,7 +7,7 @@ extension EditSession {
   /// Read the displayed image after the current fast render, without touching
   /// original bytes or refitting Auto Profile. Called after the UI debounce,
   /// never from a slider's render/present path.
-  public func histogramForCurrentPreview() async throws -> CloudHistogram? {
+  public func histogramForCurrentPreview() async throws -> RGBHistogram? {
     await renderActor.awaitCurrentRenderIfInFlight()
     try Task.checkCancellation()
     return try await histogramState.read { [weak self] in

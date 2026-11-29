@@ -22,8 +22,7 @@ final class DeepZoomState {
     /// Observer that drives `downloadProgress` while iOS/macOS materializes
     /// a FileProvider-backed asset (Files-app sidebar / iCloud Drive).
     /// Created lazily by `openAssetPipelineAsync` for URL-backed assets;
-    /// stays nil for cloud-search opens (those drive progress via
-    /// `CloudByteDownloadBox`) and for sourceless assets without a URL.
+    /// stays nil for sourceless assets without a URL.
     var fileProviderObserver: FileProviderDownloadObserver?
 
     /// Visible region in oriented full-image source-pixel coords. Set by

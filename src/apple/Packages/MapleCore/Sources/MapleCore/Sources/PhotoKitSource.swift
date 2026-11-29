@@ -28,7 +28,6 @@ import CoreGraphics
 import ImageIO
 import Photos
 import OSLog
-import MapleBackup
 
 #if canImport(AppKit)
 import AppKit
@@ -489,8 +488,6 @@ extension PhotoKitSource: ImageSource {
         }
         return try XMPParser.parse(data: data)
     }
-
-    public func search(_ query: SearchQuery) async throws -> [ImageRef]? { nil }
 }
 
 // MARK: - PhotoKitError

@@ -1,9 +1,8 @@
-// PhotoKit-provenance editor persistence (#2555/#4047). The canonical App
-// Support file is also the XMP source used by BackupEngine companion upload.
+// PhotoKit-provenance editor persistence (#2555/#4047) into the canonical App
+// Support file.
 // Reuse the filesystem writer's coordination, debounce, semantic checkpoints,
 // XML preservation and failed-publication retry rather than maintain two journals.
 import Foundation
-import MapleBackup
 
 public actor PhotoKitSidecarStore: WorkflowSidecarStoreProtocol {
   private let phassetLocalId: String

@@ -51,7 +51,6 @@ final class ThumbnailLoaderWriteBackTests: XCTestCase {
             return Data()
         }
         func writeXMP(_ sidecar: Sidecar, for ref: ImageRef) async throws {}
-        func search(_ query: SearchQuery) async throws -> [ImageRef]? { nil }
     }
 
     // Every test below is entirely on the SOURCELESS path (`stableID`-keyed
@@ -119,7 +118,7 @@ final class ThumbnailLoaderWriteBackTests: XCTestCase {
     func testSourceWithoutWriteThumbOverrideStillServesThumbHits() async throws {
         // A minimal conformer that relies entirely on ImageSource's default
         // `writeThumb` no-op (never declares its own) — this is what
-        // FilesystemSource/PhotoKitSource/CloudSource/ComposedSource do
+        // FilesystemSource/PhotoKitSource do
         // today, and what any future source gets automatically.
         actor DefaultWriteThumbSource: ImageSource {
             let canned: Data
@@ -129,7 +128,6 @@ final class ThumbnailLoaderWriteBackTests: XCTestCase {
             func preview(for ref: ImageRef) async throws -> Data? { nil }
             func rawBytes(for ref: ImageRef) async throws -> Data { Data() }
             func writeXMP(_ sidecar: Sidecar, for ref: ImageRef) async throws {}
-            func search(_ query: SearchQuery) async throws -> [ImageRef]? { nil }
         }
 
         let canned = Data([0x01, 0x02, 0x03])
@@ -166,7 +164,6 @@ final class ThumbnailLoaderWriteBackTests: XCTestCase {
         func preview(for ref: ImageRef) async throws -> Data? { nil }
         func rawBytes(for ref: ImageRef) async throws -> Data { Data() }
         func writeXMP(_ sidecar: Sidecar, for ref: ImageRef) async throws {}
-        func search(_ query: SearchQuery) async throws -> [ImageRef]? { nil }
 
         func writeThumb(_ data: Data, for ref: ImageRef) async {
             await withCheckedContinuation { (cont: CheckedContinuation<Void, Never>) in

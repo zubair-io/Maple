@@ -1,16 +1,12 @@
 // ImageSource.swift — unified source protocol per spec § 09.
 //
-// Four concrete implementations (FilesystemSource, SMBSource, PhotoKitSource,
-// CloudSource) share this surface so the Browse and EditSession layers
-// can treat any photo origin uniformly. A fifth type, ComposedSource, pairs a
-// metadata source (typically CloudSource) with a bytes source (SMB on the
-// LAN) — see ComposedSource.swift.
+// Three concrete implementations (FilesystemSource, SMBSource, PhotoKitSource)
+// share this surface so the Browse and EditSession layers can treat any photo
+// origin uniformly.
 //
 // Notes:
 //   - Every concrete source is an `actor` so the protocol inherits `Actor`.
 //     Method calls are implicitly `async` from the outside.
-//   - `search(_:)` returns `nil` for sources that can't search (filesystem-
-//     level ones). Server-backed sources may return `.some`.
 //   - `Sidecar` is a thin bundling of `(AdjustmentModel, CullingState)` — the
 //     same pair XMPSidecarStore already reads and writes — so we don't
 //     introduce a parallel schema.
@@ -48,63 +44,18 @@ public struct ImageRef: Sendable, Hashable, Identifiable, Codable {
   /// `url`. Populated by filesystem-shaped sources (FilesystemSource) so
   /// downstream consumers (ImageEditPipeline, ThumbnailLoader) can wrap
   /// their Rust FFI calls in a scope-claim bracket that actually succeeds.
-  /// `nil` for sourceless adapters (PhotoKit, SelfHosted).
+  /// `nil` for sourceless adapters (PhotoKit, SMB).
   public let scopeParentURL: URL?
 
-  /// Capture date when known by the source. PhotoKit and CloudSource (via
-  /// AssetDoc.exif.captured_at) provide this; `FilesystemSource` provides
+  /// Capture date when known by the source. PhotoKit provides this;
+  /// `FilesystemSource` provides
   /// it too (#2274) from the EXIF `DateTimeOriginal` string
   /// `LibraryIndex.LibraryEntry.dateTimeOriginal` already caches for
   /// external-rename detection (#2656) — `nil` only until that cache
   /// warms for a given file (see `ExternalRenameReconciler
   /// .syncFingerprintCache`'s per-scan warm-up cap). SMB does not provide
-  /// it yet. Used by the merged timeline (Phase 3 Task 3.6) to sort cells
-  /// chronologically across sources.
+  /// it yet.
   public let captureDate: Date?
-
-  /// Server-side `phasset_links[0].phasset_local_id` when this ImageRef is
-  /// a cloud-side row that was backed up from PhotoKit. `nil` for non-cloud
-  /// rows and for cloud rows that aren't PhotoKit-backed.
-  ///
-  /// Per-device — different on every device for the same iCloud photo. Kept
-  /// as a fallback join key in `MergedTimelineSource.merge`; the preferred
-  /// key is `cloudIdentifier` (cross-device stable). When both sides have
-  /// a cloudIdentifier the merge uses it; phid is only consulted when the
-  /// cloud id is missing (e.g. local-only PhotoKit library).
-  public let phassetLink: String?
-
-  /// `PHCloudIdentifier.stringValue` for this asset — stable across every
-  /// device on the same iCloud Photos account.
-  ///
-  /// On a local PhotoKit-backed ImageRef this is resolved via
-  /// `PHPhotoLibrary.shared().cloudIdentifierMappings(forLocalIdentifiers:)`
-  /// when the adapter enumerates the library. On a cloud-side ImageRef
-  /// this is populated from `SearchAssetPHLink.phasset_cloud_id` when any
-  /// of the asset's `phasset_links` entries had one at upload time.
-  ///
-  /// `nil` when iCloud Photos was off on every device that contributed
-  /// to this asset, or for rows that pre-date the cloud-id work.
-  public let cloudIdentifier: String?
-
-  /// Every `phasset_local_id` recorded on a cloud row — populated from
-  /// `phasset_links[*].phasset_local_id`. Used by `MergedTimelineSource`
-  /// to walk all entries instead of dropping every link past `[0]`.
-  /// `nil` for non-cloud rows.
-  public let allPhassetLinks: [String]?
-
-  /// Flattened list of non-nil `phasset_cloud_id` values from this cloud
-  /// row's `phasset_links`. Order preserves the underlying `phasset_links`
-  /// ordering but `phasset_links` entries without a cloud id are skipped,
-  /// so this array is NOT index-aligned with `allPhassetLinks`.
-  /// `MergedTimelineSource` only iterates to find a match, so the
-  /// alignment isn't needed; if a future caller needs index alignment
-  /// it should switch to `[String?]` instead. `nil` for non-cloud rows
-  /// and for rows whose links all lack a cloud id.
-  public let allCloudIdentifiers: [String]?
-
-  /// The server's `thumb_version` for a cloud row, sent as `?v=` so a cached
-  /// thumb is reused until the server re-renders it (#6017). `nil` elsewhere.
-  public let thumbVersion: String?
 
   public init(
     id: String,
@@ -113,12 +64,7 @@ public struct ImageRef: Sendable, Hashable, Identifiable, Codable {
     smbPath: String? = nil,
     smbSourceID: UUID? = nil,
     scopeParentURL: URL? = nil,
-    captureDate: Date? = nil,
-    phassetLink: String? = nil,
-    cloudIdentifier: String? = nil,
-    allPhassetLinks: [String]? = nil,
-    allCloudIdentifiers: [String]? = nil,
-    thumbVersion: String? = nil
+    captureDate: Date? = nil
   ) {
     self.id = id
     self.displayName = displayName
@@ -127,11 +73,6 @@ public struct ImageRef: Sendable, Hashable, Identifiable, Codable {
     self.smbSourceID = smbSourceID
     self.scopeParentURL = scopeParentURL
     self.captureDate = captureDate
-    self.phassetLink = phassetLink
-    self.cloudIdentifier = cloudIdentifier
-    self.allPhassetLinks = allPhassetLinks
-    self.allCloudIdentifiers = allCloudIdentifiers
-    self.thumbVersion = thumbVersion
   }
 }
 
@@ -149,35 +90,6 @@ public struct Sidecar: Sendable, Equatable, Hashable {
   }
 }
 
-// MARK: - SearchQuery
-
-/// Minimal structured search envelope. Mirrors the `GET /api/search`
-/// parameters from spec § 07 (q/filter/near). Free-text `q` is the only
-/// required field; the rest are refinements the server understands.
-public struct SearchQuery: Sendable, Equatable, Hashable, Codable {
-  /// Free-text query (matches EXIF camera, keywords, place names, etc).
-  public var q: String
-  /// Server-side filter expression (opaque; `rating:>=4`, `flag:pick`, …).
-  public var filter: String?
-  /// "lat,lon,radius_km" for geo search. Opaque on the client.
-  public var near: String?
-  public var limit: Int?
-  public var offset: Int?
-
-  public init(
-    q: String, filter: String? = nil, near: String? = nil,
-    limit: Int? = nil, offset: Int? = nil
-  ) {
-    self.q = q
-    self.filter = filter
-    self.near = near
-    self.limit = limit
-    self.offset = offset
-  }
-}
-
-// MARK: - ImageSource
-
 /// Unified source protocol. Every concrete implementation is an `actor` —
 /// calls are implicitly async from the caller's context.
 public protocol ImageSource: Actor {
@@ -188,17 +100,6 @@ public protocol ImageSource: Actor {
   /// ~256 px thumbnail bytes (AVIF). Returns `nil` when the source has
   /// nothing to hand back yet (e.g. Indexer hasn't rendered `.maple/thumbs/`).
   func thumb(for ref: ImageRef) async throws -> Data?
-
-  /// True when `thumb(for:)` is a few-KB network read whose cost is
-  /// round-trip latency, so `ThumbnailLoader` may run many at once (#6008).
-  /// False (the default) keeps it on the decode gate: a PhotoKit thumb is a
-  /// CPU-bound render and encode, and SMB reads share one NAS connection.
-  nonisolated var thumbnailsAreLatencyBound: Bool { get }
-
-  /// The source's current freshness token for `ref`'s thumbnail, from its
-  /// latest listing, or nil when it has none. A cached thumbnail fetched for a
-  /// different token is refetched. The token never enters a file name or key.
-  nonisolated func thumbToken(for ref: ImageRef) -> String?
 
   /// Best-effort write-back for a freshly rendered thumbnail (#2690) —
   /// called by `ThumbnailLoader`'s sourceless render-from-bytes fallback
@@ -219,23 +120,12 @@ public protocol ImageSource: Actor {
   /// ~1600 px preview bytes (JPEG). Returns `nil` when not rendered yet.
   func preview(for ref: ImageRef) async throws -> Data?
 
-  /// The same tier, classified for a caller that retries (#5432). The
-  /// default maps `preview(for:)`: bytes, nil → not found, a throw →
-  /// transient. `CloudSource` overrides it to surface the server's 202
-  /// "indexing" + `Retry-After` reply.
-  func previewOutcome(for ref: ImageRef) async -> PreviewFetchOutcome
-
   /// Full RAW bytes for the Rust decode pipeline.
   func rawBytes(for ref: ImageRef) async throws -> Data
 
-  /// Persist a sidecar. Atomic on file sources (temp + rename); an API
-  /// PUT on CloudSource. Throws if the source is read-only.
+  /// Persist a sidecar atomically (temp + rename). Throws if the source is
+  /// read-only.
   func writeXMP(_ sidecar: Sidecar, for ref: ImageRef) async throws
-
-  /// Structured/full-text search. Returns `nil` when the source cannot
-  /// search at all (filesystem, SMB, PhotoKit without a local index);
-  /// returns `.some([])` when it can search but found nothing.
-  func search(_ query: SearchQuery) async throws -> [ImageRef]?
 }
 
 // MARK: - ImageSource default write-back
@@ -245,10 +135,8 @@ extension ImageSource {
   /// `SMBSource` overrides this today.
   public func writeThumb(_ data: Data, for ref: ImageRef) async {}
 
-  public nonisolated var thumbnailsAreLatencyBound: Bool { false }
-
-  public nonisolated func thumbToken(for ref: ImageRef) -> String? { nil }
-
+  /// The preview tier, classified for a caller that retries (#5432): bytes,
+  /// nil → not found, a throw → transient.
   public func previewOutcome(for ref: ImageRef) async -> PreviewFetchOutcome {
     do {
       guard let data = try await preview(for: ref) else { return .notFound(reason: "no preview") }

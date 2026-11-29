@@ -115,13 +115,11 @@ public enum PanoMatcherOutcome: Sendable, Equatable {
   /// `reason` is the core's detail, for the log and tests only; it can
   /// name environment variables and entry points, so it is never shown.
   case classicalFallback(reason: String)
-  /// The server ran classical and said why, in words written for the user.
-  case serverClassicalFallback(note: String)
 
   public var engine: PanoFeatureEngine {
     switch self {
     case .used(let engine): return engine
-    case .classicalFallback, .serverClassicalFallback: return .classical
+    case .classicalFallback: return .classical
     }
   }
 
@@ -131,7 +129,6 @@ public enum PanoMatcherOutcome: Sendable, Equatable {
     case .used: return nil
     case .classicalFallback:
       return "Used the classical matcher because the ML matcher couldn’t be loaded on this device."
-    case .serverClassicalFallback(let note): return note
     }
   }
 }
@@ -183,29 +180,19 @@ public struct PanoResult: Sendable {
   public let matcher: PanoMatcherOutcome
   /// What the engine did with the edge settings; `nil` when it did not say.
   public let edges: PanoEdgesReport?
-  /// Set when the server stitched it (#5488): `outputURL` is then a path on
-  /// the server, and the panorama is this asset in the server's library.
-  public let serverAssetID: String?
-  /// The panorama is in a server library (stitched there, or uploaded
-  /// after a stitch from downloaded frames, #5489), not a local file.
-  public let storedOnServer: Bool
 
   public init(
     outputURL: URL,
     reportSummary: String,
     alignmentOutcome: PanoAlignmentOutcome = .solved,
     matcher: PanoMatcherOutcome = .used(.classical),
-    edges: PanoEdgesReport? = nil,
-    serverAssetID: String? = nil,
-    storedOnServer: Bool? = nil
+    edges: PanoEdgesReport? = nil
   ) {
     self.outputURL = outputURL
     self.reportSummary = reportSummary
     self.alignmentOutcome = alignmentOutcome
     self.matcher = matcher
     self.edges = edges
-    self.serverAssetID = serverAssetID
-    self.storedOnServer = storedOnServer ?? (serverAssetID != nil)
   }
 }
 
@@ -263,14 +250,6 @@ public protocol PanoStitching: AnyObject, Sendable {
   /// Safe to call multiple times or when idle.
   func cancel()
 
-  /// Whether the stitch runs in this process, so its output must be sized
-  /// to this device's memory from a preview's fit. A server stitch is not.
-  var runsInDeviceMemory: Bool { get }
-
-  /// Whether this stitcher applies Boundary Warp and Auto Crop. The merge
-  /// sheet shows the Edges section only when it does.
-  var supportsEdges: Bool { get }
-
   /// Free space where a stitch of `assets` would write, or `nil` when it
   /// writes nothing on this device or the space cannot be read.
   func freeSpace(for assets: [AssetRef]) -> PanoFreeSpace?
@@ -282,10 +261,6 @@ public protocol PanoStitching: AnyObject, Sendable {
 
 extension PanoStitching {
   public func discardPreviewCache() {}
-
-  public var runsInDeviceMemory: Bool { true }
-
-  public var supportsEdges: Bool { true }
 
   public func freeSpace(for assets: [AssetRef]) -> PanoFreeSpace? { nil }
 }

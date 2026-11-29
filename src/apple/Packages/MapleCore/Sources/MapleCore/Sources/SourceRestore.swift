@@ -5,8 +5,8 @@
 // grid has settled and queued document / deep-link opens can be released without
 // a late load replacing them. An action that drops its task no longer compiles.
 //
-// The wait is bounded: an offline server or a slow share must not hold a queued
-// open for as long as its request takes to give up. When the bound passes, `run`
+// The wait is bounded: a slow share must not hold a queued open for as long as
+// its request takes to give up. When the bound passes, `run`
 // returns while the load is still running and hands back a completion the shell
 // uses to supersede that load once it really opens the queued file.
 
@@ -16,25 +16,15 @@ import Foundation
 public struct SourceRestoreActions {
   public var openFolder: @MainActor (_ url: URL, _ bookmark: Data) async -> Void
   public var connectSMB: @MainActor (_ share: SMBCredentialStore.SavedShare) -> Task<Void, Never>?
-  public var loadCloudLibrary:
-    @MainActor (_ serverID: URL, _ folderID: String, _ libraryPath: String) -> Task<Void, Never>?
-  public var cloudLibraryHasFileAccess: @MainActor (_ serverID: URL) async -> Bool
-  public var openAllSourcesTimeline: @MainActor () -> Task<Void, Never>?
   public var autoPickInitialSource: @MainActor () async -> Void
 
   public init(
     openFolder: @escaping @MainActor (URL, Data) async -> Void,
     connectSMB: @escaping @MainActor (SMBCredentialStore.SavedShare) -> Task<Void, Never>?,
-    loadCloudLibrary: @escaping @MainActor (URL, String, String) -> Task<Void, Never>?,
-    cloudLibraryHasFileAccess: @escaping @MainActor (URL) async -> Bool,
-    openAllSourcesTimeline: @escaping @MainActor () -> Task<Void, Never>?,
     autoPickInitialSource: @escaping @MainActor () async -> Void
   ) {
     self.openFolder = openFolder
     self.connectSMB = connectSMB
-    self.loadCloudLibrary = loadCloudLibrary
-    self.cloudLibraryHasFileAccess = cloudLibraryHasFileAccess
-    self.openAllSourcesTimeline = openAllSourcesTimeline
     self.autoPickInitialSource = autoPickInitialSource
   }
 }
@@ -54,8 +44,8 @@ public final class SourceRestoreHandle {
   /// for cancellation before they touch the shell, so a result that arrives
   /// afterwards is dropped. The handle forgets the restore and releases anyone
   /// waiting for it: a cancelled load can still take a long time to return. A call
-  /// from inside a restore (its own loaders, the replay after a sign-in) is not the
-  /// user choosing anything and does nothing.
+  /// from inside a restore (its own loaders, a load it replays) is not the user
+  /// choosing anything and does nothing.
   public func supersede() {
     guard !SourceRestoreScope.isRestoring else { return }
     load?.cancel()
@@ -161,8 +151,7 @@ public enum SourceRestore {
   }
 
   /// Runs `body` as part of a restore: the selections it persists do not count as
-  /// the user choosing a source. For loads a restore replays later, such as the
-  /// one that follows a sign-in.
+  /// the user choosing a source. For loads a restore replays later.
   public static func asRestore<Result>(_ body: () -> Result) -> Result {
     SourceRestoreScope.$isRestoring.withValue(true, operation: body)
   }
@@ -204,15 +193,6 @@ public enum SourceRestore {
       await actions.autoPickInitialSource()
     case .smb(let share):
       await finish(actions.connectSMB(share))
-    case .cloudLibrary(let serverID, let folderID, let libraryPath):
-      let hasFileAccess = await actions.cloudLibraryHasFileAccess(serverID)
-      guard !Task.isCancelled else { return }
-      guard hasFileAccess else {
-        SourceSelectionStore.clear(ifStill: selection, from: defaults)
-        await finish(actions.openAllSourcesTimeline())
-        return
-      }
-      await finish(actions.loadCloudLibrary(serverID, folderID, libraryPath))
     }
   }
 }
@@ -220,30 +200,19 @@ public enum SourceRestore {
 /// Where the launch fallback sends the user when nothing was saved or what was
 /// saved cannot be restored.
 public enum LaunchFallbackChoice: Equatable, Sendable {
-  case cloudLibrary(serverID: URL, folderID: String, libraryPath: String)
   case folder(SavedFolder)
-  case timeline
   case photos
 }
 
 extension SourceRestore {
-  /// The launch fallback order: the first registered cloud library, else the most
-  /// recently opened saved folder that opens, else the cross-source Timeline for a
-  /// member with no browse surface anywhere (#2899: restricted members land there),
-  /// else Photos. The shell resolves the cloud inputs (sign-in, network) and
-  /// performs the choice; the order lives here.
-  public static func launchFallbackChoice(
-    firstCloudLibrary: (serverID: URL, folderID: String, libraryPath: String)?,
-    sawRestrictedServer: Bool,
-    defaults: UserDefaults = .standard
-  ) -> LaunchFallbackChoice {
-    if let library = firstCloudLibrary {
-      return .cloudLibrary(
-        serverID: library.serverID, folderID: library.folderID, libraryPath: library.libraryPath)
-    }
+  /// The launch fallback order: the most recently opened saved folder that opens,
+  /// else Photos. The shell performs the choice; the order lives here.
+  public static func launchFallbackChoice(defaults: UserDefaults = .standard)
+    -> LaunchFallbackChoice
+  {
     if let folder = SavedFolderBookmark.mostRecentUsableFolder(defaults: defaults) {
       return .folder(folder)
     }
-    return sawRestrictedServer ? .timeline : .photos
+    return .photos
   }
 }

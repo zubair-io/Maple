@@ -21,9 +21,6 @@ public struct RawJpegStack: Hashable, Sendable {
   public enum Location: Hashable, Sendable {
     case local(URL)
     case smb(ImageRef)
-    /// `id` is nil until the server has indexed the companion; `address` is nil when the JPEG's
-    /// library has no slug (a timeline or search hit), and the server is then addressed by `id`.
-    case cloud(address: String?, path: String, id: String?)
   }
 
   public let primary: File
@@ -91,19 +88,18 @@ public struct RawJpegStack: Hashable, Sendable {
 
 extension AssetRef {
   /// The stacked JPEG as its own file for drag-out to Finder, so a dragged tile hands over both
-  /// files (#5050). Local folders only: SMB and server companions have no original writer here.
+  /// files (#5050). Local folders only: SMB companions have no original writer here.
   public var stackCompanionDragAsset: AssetRef? {
     stack?.localCompanionURL.map { AssetRef(url: $0, scopeParentURL: scopeParentURL) }
   }
 }
 
 /// The Settings control 'Show one image for RAW+JPEG pairs' for local folders and SMB shares. On by
-/// default; with it off both files show as separate tiles. Server libraries keep the same switch in
-/// `stack_raw_jpeg` on `/api/display/config`.
+/// default; with it off both files show as separate tiles.
 public enum RawJpegStackPreference {
   public static let defaultsKey = "stackRawJpegPairs"
 
-  /// Posted after either switch (local or server) changes, so the open grid reloads.
+  /// Posted after the switch changes, so the open grid reloads.
   public static let didChange = Notification.Name("app.justmaple.stackRawJpegPairsDidChange")
 
   public static func isEnabled(in defaults: UserDefaults = .standard) -> Bool {

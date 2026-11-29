@@ -74,26 +74,6 @@ final class SourceRestoreTests: XCTestCase {
     XCTAssertEqual(recorder.calls, ["connectSMB:nas"])
   }
 
-  func testSavedCloudLibraryWaitsForTheLibraryLoad() async throws {
-    let server = try XCTUnwrap(URL(string: "https://maple.example"))
-    SourceSelectionStore.save(
-      .cloudLibrary(serverID: server, folderID: "lib", libraryPath: "/photos"), to: defaults)
-    let recorder = SourceRestoreRecorder()
-    await assertRunWaitsForTheLoad(recorder)
-    XCTAssertEqual(recorder.calls, ["loadCloudLibrary:lib:/photos"])
-  }
-
-  func testCloudLibraryTheMemberLostAccessToFallsBackToTheTimeline() async throws {
-    let server = try XCTUnwrap(URL(string: "https://maple.example"))
-    SourceSelectionStore.save(
-      .cloudLibrary(serverID: server, folderID: "lib", libraryPath: "/photos"), to: defaults)
-    let recorder = SourceRestoreRecorder()
-    recorder.cloudAccess = false
-    await assertRunWaitsForTheLoad(recorder)
-    XCTAssertEqual(recorder.calls, ["timeline"])
-    XCTAssertNil(SourceSelectionStore.load(from: defaults))
-  }
-
   func testPhotosSelectionIsNotAutoLoadedAndFallsBack() async {
     SourceSelectionStore.save(.photoKit, to: defaults)
     let recorder = SourceRestoreRecorder()

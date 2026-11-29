@@ -495,7 +495,4 @@ extension SMBSource: ImageSource {
   }
 
   // path(for:) / mutationPath(for:) live in SMBSource+Paths.swift.
-
-  /// SMB shares have no server-side index.
-  public func search(_ query: SearchQuery) async throws -> [ImageRef]? { nil }
 }

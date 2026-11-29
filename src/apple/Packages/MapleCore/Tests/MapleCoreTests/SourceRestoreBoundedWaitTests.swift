@@ -12,8 +12,6 @@ private final class RestoringShell {
   var lateResultsApplied = 0
   var staleResultsRejected = 0
   var loadTask: Task<Void, Never>?
-  var accessGate: SourceRestoreGate?
-  var startedAfterCheck: [String] = []
 
   func openQueuedFile() {
     selection = "opened.dng"
@@ -40,18 +38,6 @@ private final class RestoringShell {
         loadTask = task
         return task
       },
-      loadCloudLibrary: { [self] _, _, _ in
-        startedAfterCheck.append("loadCloudLibrary")
-        return nil
-      },
-      cloudLibraryHasFileAccess: { [self] _ in
-        await accessGate?.wait()
-        return false
-      },
-      openAllSourcesTimeline: { [self] in
-        startedAfterCheck.append("openAllSourcesTimeline")
-        return nil
-      },
       autoPickInitialSource: { [self] in await gate.wait() }
     )
   }
@@ -69,7 +55,6 @@ private actor SlowSource: ImageSource {
   func preview(for ref: ImageRef) async throws -> Data? { nil }
   func rawBytes(for ref: ImageRef) async throws -> Data { Data() }
   func writeXMP(_ sidecar: Sidecar, for ref: ImageRef) async throws {}
-  func search(_ query: SearchQuery) async throws -> [ImageRef]? { nil }
 }
 
 @MainActor
@@ -247,29 +232,6 @@ final class SourceRestoreBoundedWaitTests: XCTestCase {
     XCTAssertEqual(shell.staleResultsRejected, 0)
   }
 
-  func testNoLoaderStartsAfterTheRestoreWasSupersededDuringTheAccessCheck() async throws {
-    let server = try XCTUnwrap(URL(string: "https://maple.example"))
-    let saved = SourceSelection.cloudLibrary(
-      serverID: server, folderID: "lib", libraryPath: "/photos")
-    SourceSelectionStore.save(saved, to: defaults)
-    let shell = RestoringShell()
-    let accessGate = SourceRestoreGate()
-    shell.accessGate = accessGate
-    let run = Task { @MainActor [defaults] in
-      await SourceRestore.run(
-        shell.actions, handle: shell.handle, defaults: defaults!, queuedOpenWait: .seconds(30))
-    }
-    await yieldUntil { accessGate.isWaiting }
-    XCTAssertTrue(accessGate.isWaiting)
-
-    shell.handle.supersede()
-    accessGate.open()
-    await run.value
-
-    XCTAssertEqual(shell.startedAfterCheck, [], "a superseded restore starts nothing")
-    XCTAssertEqual(SourceSelectionStore.load(from: defaults), saved)
-  }
-
   func testACancelledLoadLeavesTheGridNotSpinningUnlessANewerLoadOwnsIt() {
     let model = BrowseViewModel()
     model.beginLoadingPhotosFilter()
@@ -284,18 +246,6 @@ final class SourceRestoreBoundedWaitTests: XCTestCase {
     model.beginLoadingFilesystemFolder()
     model.finishAbandonedLoad(stale)
     XCTAssertTrue(model.isLoading, "the newer load still owns the spinner")
-  }
-
-  func testANavigationThatNeverStartsALoadDoesNotKeepTheSpinnerOn() {
-    let model = BrowseViewModel()
-    model.beginLoadingPhotosFilter()
-    let cancelledLoad = model.beginNavigation()
-    _ = model.beginNavigation()
-
-    model.finishAbandonedLoad(cancelledLoad)
-
-    XCTAssertFalse(
-      model.isLoading, "a sign-in prompt that loads nothing owns no spinner")
   }
 
   func testAnImageLinkFollowsTheRestoreToItsEndEvenAfterTheQueuedOpensWereReleased() async {

@@ -3,8 +3,8 @@
 // shared vectors/helpers and the recipe every adapter file follows.
 //
 // PhotoKit is `PhotoKitSource` + `PhotoKitSidecarStore`
-// (`PhotoKitSidecarStore.swift`), backed by `AppSupportSidecarStore`
-// (MapleBackup) — a file-per-`phassetLocalId` store in the App Support
+// (`PhotoKitSidecarStore.swift`), backed by `AppSupportSidecarStore` — a
+// file-per-`phassetLocalId` store in the App Support
 // directory, since PHAsset-backed images have no stable filesystem URL to
 // place a sibling `.xmp` beside. A real `PHPhotoLibrary` isn't available in
 // a headless `swift test` run, so — exactly like the pre-existing
@@ -21,7 +21,6 @@
 // only ever write inside its own `root`, never anywhere else. That's
 // asserted directly below rather than skipped.
 
-import MapleBackup
 import XCTest
 
 @testable import MapleCore

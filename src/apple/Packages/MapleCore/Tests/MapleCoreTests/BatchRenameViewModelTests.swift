@@ -253,34 +253,6 @@ final class BatchRenameViewModelTests: XCTestCase {
     }
   }
 
-  // MARK: - Regression: duplicate ids in a server response (jules review)
-
-  /// `Dictionary(uniqueKeysWithValues:)` traps on a duplicate key —
-  /// reachable from a duplicated selection or a malformed API response.
-  /// `indexByIDTolerantOfDuplicates` must index the SAME shape without
-  /// crashing, keeping the first entry for a repeated id.
-  func testIndexByIDTolerantOfDuplicatesKeepsFirstEntryAndDoesNotCrash() {
-    struct Item {
-      let id: String
-      let value: Int
-    }
-    let items = [
-      Item(id: "a", value: 1),
-      Item(id: "a", value: 2),
-      Item(id: "b", value: 3),
-    ]
-    let byID = indexByIDTolerantOfDuplicates(items, id: \.id)
-    XCTAssertEqual(byID.count, 2)
-    XCTAssertEqual(byID["a"]?.value, 1)
-    XCTAssertEqual(byID["b"]?.value, 3)
-  }
-
-  func testIndexByIDTolerantOfDuplicatesOnEmptyInput() {
-    struct Item { let id: String }
-    let byID = indexByIDTolerantOfDuplicates([Item](), id: \.id)
-    XCTAssertTrue(byID.isEmpty)
-  }
-
   // MARK: - Regression: negative sequence values (jules review)
 
   /// A negative `sequenceStart`/`sequencePadWidth` reaching

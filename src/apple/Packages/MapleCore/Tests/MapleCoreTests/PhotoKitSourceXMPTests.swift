@@ -6,7 +6,6 @@
 
 import XCTest
 @testable import MapleCore
-import MapleBackup
 
 final class PhotoKitSourceXMPTests: XCTestCase {
 
@@ -82,6 +81,8 @@ final class PhotoKitSourceXMPTests: XCTestCase {
             written.contains(
                 "<foreign:Audit xmlns:foreign=\"urn:maple:test\" z=\"B\" a=\"retained\"> B &amp; unchanged </foreign:Audit>"
             ), written)
-        XCTAssertEqual(try store.storedSidecarFileNames(), ["TEST_L0_002.xmp"])
+        let sidecarDir = store.sidecarURL(phassetLocalId: phid).deletingLastPathComponent()
+        XCTAssertEqual(
+            try FileManager.default.contentsOfDirectory(atPath: sidecarDir.path), ["TEST_L0_002.xmp"])
     }
 }

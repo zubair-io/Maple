@@ -7,13 +7,9 @@ import Foundation
 /// for the lifetime of a merge session and handed to the full stitch.
 public struct PanoAlignment: Sendable, Equatable {
   public let json: Data
-  /// A server preview's alignment stays on the server; the stitch names the
-  /// preview job instead (#5488).
-  public let serverPreviewJobID: String?
 
-  public init(json: Data, serverPreviewJobID: String? = nil) {
+  public init(json: Data) {
     self.json = json
-    self.serverPreviewJobID = serverPreviewJobID
   }
 }
 
@@ -51,8 +47,6 @@ public struct PanoPreview: @unchecked Sendable {
   /// What the engine did with the edge settings this preview was built
   /// with; `nil` when the stitcher does not report it.
   public let edges: PanoEdgesReport?
-  /// Server-resolved source paths in engine order; absent on older servers.
-  public let sourceFrames: [PanoSourceFrame]?
 
   public init(
     image: CGImage,
@@ -60,8 +54,7 @@ public struct PanoPreview: @unchecked Sendable {
     alignmentOutcome: PanoAlignmentOutcome,
     stitchSizes: PanoStitchSizes? = nil,
     matcher: PanoMatcherOutcome = .used(.classical),
-    edges: PanoEdgesReport? = nil,
-    sourceFrames: [PanoSourceFrame]? = nil
+    edges: PanoEdgesReport? = nil
   ) {
     self.image = image
     self.alignment = alignment
@@ -69,7 +62,6 @@ public struct PanoPreview: @unchecked Sendable {
     self.stitchSizes = stitchSizes
     self.matcher = matcher
     self.edges = edges
-    self.sourceFrames = sourceFrames
   }
 
   /// The preview as the panorama will show: framed to the Auto Crop rectangle
@@ -88,8 +80,7 @@ public struct PanoPreview: @unchecked Sendable {
       alignmentOutcome: alignmentOutcome,
       stitchSizes: stitchSizes,
       matcher: matcher,
-      edges: edges,
-      sourceFrames: sourceFrames
+      edges: edges
     )
   }
 }

@@ -20,7 +20,7 @@ final class TileBitmapDisplayTests: XCTestCase {
   ) async -> TileBitmapDisplay {
     let tile = TileBitmapDisplay()
     let outcome = await tile.reload(
-      reloadKey: reloadKey, isLocalSource: isLocal, resolveKey: { key }, onResolved: { _ in },
+      reloadKey: reloadKey, isLocalSource: isLocal, resolveKey: { key },
       cachedImage: { _ in nil }, load: { _, _ in image })
     XCTAssertEqual(outcome, .loaded)
     return tile
@@ -43,7 +43,6 @@ final class TileBitmapDisplayTests: XCTestCase {
         seen.append(tile.visibleImage(reloadKey: "r2", isLocalSource: true))
         return "rev-2"
       },
-      onResolved: { _ in },
       cachedImage: { $0 == "camera:rev-2" ? camera : nil },
       load: { _, _ in
         seen.append(tile.visibleImage(reloadKey: "r2", isLocalSource: true))
@@ -69,7 +68,6 @@ final class TileBitmapDisplayTests: XCTestCase {
           await gate.wait()
           return "rev-1"
         },
-        onResolved: { _ in XCTFail("a cancelled reload must not resolve") },
         cachedImage: { _ in nil }, load: { _, _ in nil })
     }
     await Task.yield()
@@ -82,7 +80,7 @@ final class TileBitmapDisplayTests: XCTestCase {
 
     var loads = 0
     let next = await tile.reload(
-      reloadKey: "r1", isLocalSource: true, resolveKey: { "rev-1" }, onResolved: { _ in },
+      reloadKey: "r1", isLocalSource: true, resolveKey: { "rev-1" },
       cachedImage: { _ in nil },
       load: { _, _ in
         loads += 1
@@ -103,7 +101,7 @@ final class TileBitmapDisplayTests: XCTestCase {
 
     let cancelled = Task { @MainActor in
       await tile.reload(
-        reloadKey: "r2", isLocalSource: true, resolveKey: { "rev-2" }, onResolved: { _ in },
+        reloadKey: "r2", isLocalSource: true, resolveKey: { "rev-2" },
         cachedImage: { _ in nil },
         load: { _, showCamera in
           await entered.open()
@@ -132,7 +130,7 @@ final class TileBitmapDisplayTests: XCTestCase {
     var duringLoad: CGImage?
 
     let outcome = await tile.reload(
-      reloadKey: "r2", isLocalSource: true, resolveKey: { "rev-2" }, onResolved: { _ in },
+      reloadKey: "r2", isLocalSource: true, resolveKey: { "rev-2" },
       cachedImage: { _ in nil },
       load: { _, showCamera in
         showCamera(camera)
@@ -162,8 +160,7 @@ final class TileBitmapDisplayTests: XCTestCase {
       resolveKey: {
         seen.append(tile.visibleImage(reloadKey: "r1", isLocalSource: true))
         return "rev-2"
-      },
-      onResolved: { _ in }, cachedImage: { _ in nil },
+      }, cachedImage: { _ in nil },
       load: { _, _ in
         seen.append(tile.visibleImage(reloadKey: "r1", isLocalSource: true))
         return newer
@@ -181,7 +178,7 @@ final class TileBitmapDisplayTests: XCTestCase {
 
     var loads = 0
     let outcome = await tile.reload(
-      reloadKey: "r1", isLocalSource: true, resolveKey: { "rev-1" }, onResolved: { _ in },
+      reloadKey: "r1", isLocalSource: true, resolveKey: { "rev-1" },
       cachedImage: { _ in nil },
       load: { _, _ in
         loads += 1
@@ -198,7 +195,7 @@ final class TileBitmapDisplayTests: XCTestCase {
     let newer = try makeImage()
     let tile = await shownTile(old, key: "rev-1", reloadKey: "r1")
     let outcome = await tile.reload(
-      reloadKey: "r2", isLocalSource: true, resolveKey: { "rev-2" }, onResolved: { _ in },
+      reloadKey: "r2", isLocalSource: true, resolveKey: { "rev-2" },
       cachedImage: { $0 == "rev-2" ? newer : nil }, load: { _, _ in nil })
     XCTAssertEqual(outcome, .adopted)
     XCTAssertTrue(tile.visibleImage(reloadKey: "r2", isLocalSource: true) === newer)
@@ -213,8 +210,7 @@ final class TileBitmapDisplayTests: XCTestCase {
       resolveKey: {
         seen = tile.visibleImage(reloadKey: "r1", isLocalSource: false)
         return "rev-1"
-      },
-      onResolved: { _ in }, cachedImage: { _ in nil }, load: { _, _ in nil })
+      }, cachedImage: { _ in nil }, load: { _, _ in nil })
     XCTAssertEqual(outcome, .reused)
     XCTAssertTrue(seen === bitmap)
   }

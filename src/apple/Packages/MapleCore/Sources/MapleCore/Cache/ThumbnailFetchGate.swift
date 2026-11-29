@@ -13,12 +13,10 @@
 // This mirrors `ThumbnailLoader`'s contract — coalesce-then-gate, with the
 // semaphore acquired INSIDE the detached task rather than before
 // registering it in `inFlight` — but is built on `BoundedAsyncSemaphore`
-// (MapleCloudKit) instead of a second hand-rolled waiter list, per the
-// ticket's fix sketch. It lives in MapleCore (not the app target) purely so
-// it's testable via `swift test` without linking Photos.framework; the
-// PhotoKit/cloud specifics stay in `ThumbnailProvider`, which owns one
-// instance of this type per backend so a slow cloud host can never starve
-// PhotoKit fetches of their own slots, or vice versa.
+// instead of a second hand-rolled waiter list, per the ticket's fix sketch.
+// It lives in MapleCore (not the app target) purely so it's testable via
+// `swift test` without linking Photos.framework; the PhotoKit specifics stay
+// in `ThumbnailProvider`.
 
 import Foundation
 

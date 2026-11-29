@@ -1,6 +1,5 @@
 import CoreImage
 import Foundation
-import MapleBackup
 import XCTest
 
 @testable import MapleCore
@@ -197,56 +196,6 @@ final class NativeVariantControlsTests: EditorTestCase {
     await session.renderActor.cancelAll()
     await session.releaseTransientMemory()
   }
-
-  #if os(macOS)
-    func testServerFolderAndCatalogControlsPublishAndDecodeTheSelectedConfirmedXML() async throws {
-      let fixture = try await NativeWorkflowHTTPFixture.start()
-      defer { fixture.stop() }
-      for catalog in [false, true] {
-        let source = try await fixture.stage(xml: Fixture.input())
-        let raw = URL(fileURLWithPath: source.path)
-        let original = try Data(contentsOf: raw)
-        let primary = SidecarPath.sidecarURL(for: raw)
-        let input = try Fixture.xml(primary)
-        let asset = AssetRef(
-          displayName: "photo.dng", hintExtension: "dng", stableID: source.id,
-          bytesProvider: { try Data(contentsOf: raw) })
-        let session = EditSession(
-          asset: asset, remoteSidecarStore: fixture.store(source, catalog: catalog))
-        await session.workflow.reload(session: session)
-        await session.workflow.createVariant(name: "Server night", session: session)
-        XCTAssertNil(session.workflow.errorText)
-        let id = session.workflow.selectedVariantId
-        let branch = try SidecarPath.variantURL(for: raw, variantId: id)
-        let decodeXML = try XCTUnwrap(session.asset.sidecarURL)
-        XCTAssertEqual(try Fixture.xml(decodeXML), try Fixture.xml(branch))
-        let snapshot = try await Fixture.save(session)
-        session.beginEdit(description: "Server exposure")
-        session.model.exposure = 2.5
-        session.endEdit()
-        await session.flushPendingSidecarWrite()
-        XCTAssertNil(session.sidecarError)
-        session.workflow.prepareRestore(id: snapshot.id, snapshot: true)
-        await session.workflow.reload(session: session)
-        session.workflow.prepareRestore(id: snapshot.id, snapshot: true)
-        await session.workflow.confirmRestore(session: session)
-        XCTAssertNil(session.workflow.errorText)
-        XCTAssertEqual(session.model.exposure, 0)
-        session.undo()
-        await session.flushPendingSidecarWrite()
-        XCTAssertEqual(session.model.exposure, 2.5)
-        XCTAssertEqual(try Fixture.xml(decodeXML), try Fixture.xml(branch))
-        await session.workflow.selectVariant(WorkflowContract.primaryVariantID, session: session)
-        XCTAssertNil(session.workflow.errorText)
-        XCTAssertEqual(session.model.exposure, 0)
-        await session.workflow.selectVariant(id, session: session)
-        XCTAssertNil(session.workflow.errorText)
-        XCTAssertEqual(session.model.exposure, 2.5)
-        XCTAssertEqual(try Fixture.xml(primary), input)
-        XCTAssertEqual(try Data(contentsOf: raw), original)
-      }
-    }
-  #endif
 }
 
 private actor VariantDownloadCount {

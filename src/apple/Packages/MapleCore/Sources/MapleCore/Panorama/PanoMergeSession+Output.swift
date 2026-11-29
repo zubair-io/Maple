@@ -25,7 +25,7 @@ extension PanoMergeSession {
   /// the stitch. `start` re-reads the fit after pausing background work and
   /// refuses the stitch only if this still holds.
   public var stitchBlockedByMemory: Bool {
-    guard stitcher.runsInDeviceMemory, case .tooLarge = memoryFit else { return false }
+    guard case .tooLarge = memoryFit else { return false }
     return true
   }
 }

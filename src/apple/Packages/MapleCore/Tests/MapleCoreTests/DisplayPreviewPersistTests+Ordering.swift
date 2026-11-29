@@ -124,7 +124,8 @@ extension DisplayPreviewPersistTests {
     let asset = AssetRef(
       displayName: "local.png", hintExtension: "png",
       bytesProvider: { throw CancellationError() })
-    let session = EditSession(asset: asset, remotePreviewSink: sink)
+    let session = EditSession(asset: asset)
+    session.previewPersistence = DisplayPreviewPersistence(sink: sink)
     session.gpuLiveDriver = nil
     session.scheduleDisplayPreviewPersist(previewImage(width: 8))
     let oldWrite = Task { await session.flushDisplayPreviewPersist() }

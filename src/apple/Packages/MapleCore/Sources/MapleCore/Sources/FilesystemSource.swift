@@ -376,9 +376,6 @@ extension FilesystemSource: ImageSource {
         try await XMPSidecarStore(rawURL: url)
             .writeConfirmed(model: sidecar.model, culling: sidecar.culling)
     }
-
-    /// Filesystem has no index; return `nil` to signal "cannot search".
-    public func search(_ query: SearchQuery) async throws -> [ImageRef]? { nil }
 }
 
 // MARK: - RAWExtensions

@@ -9,8 +9,7 @@
 //
 // So this one asserts the wiring instead of the behaviour: some view in the
 // app target must invoke `resetToFactoryDefaults()`. Source-scanning is
-// deliberate, and has precedent here (`MapleCloudKitPortabilityTests`) — the
-// app target's SwiftUI views are not importable from the package's test
+// deliberate: the app target's SwiftUI views are not importable from the package's test
 // bundle, and a real click test needs the XCUITest harness, which is
 // fixture-gated and does not run in every `swift test`. This runs everywhere
 // and fails the moment the last caller disappears again.

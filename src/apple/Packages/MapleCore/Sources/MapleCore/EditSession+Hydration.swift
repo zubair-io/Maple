@@ -77,10 +77,8 @@ extension EditSession {
     guard !Task.isCancelled else { return }
 
     // (2) XMP sidecar — absent for fresh images. The store reports
-    // its own presence (file existence for local; 404 vs 200 for
-    // cloud) so we don't second-guess via FileManager. The previous
-    // FileManager-based gate was always false for cloud assets,
-    // silently discarding persisted edits.
+    // its own presence so we don't second-guess via FileManager, which
+    // cannot see a sidecar held by SMB or PhotoKit.
     var loadedModel: AdjustmentModel? = nil
     var loadedCulling: CullingState? = nil
     if let store = sidecarStore {
@@ -90,7 +88,7 @@ extension EditSession {
           loadedCulling = c
         }
       } catch {
-        // A failed Cloud read is not an absent sidecar (#3357). Nothing is
+        // A failed remote read is not an absent sidecar (#3357). Nothing is
         // persisted until a later load succeeds (#4708) — unless an
         // overlapping load already did, in which case this failure is stale.
         // A load abandoned by its own caller is not a failure either; the
@@ -388,9 +386,7 @@ extension EditSession {
 
     // FileProvider materialization tracking — drives the download overlay
     // for assets that iOS/macOS lazy-materialize (Files-app sidebar / iCloud
-    // Drive). No-op for local files (observer returns immediately) and
-    // skipped entirely for cloud-search assets, which have no primaryURL
-    // and drive progress via CloudByteDownloadBox.
+    // Drive). No-op for plain local files (observer returns immediately).
     if let url = asset.primaryURL,
       let downloadProgress,
       deepZoomState.fileProviderObserver == nil

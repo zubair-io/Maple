@@ -1,9 +1,9 @@
 // EditSessionCancellationErrorTests — a cancellation is never a save error
 // (#5735). The editor showed "The operation couldn't be completed.
 // (Swift.CancellationError error 1.)" in its red banner because cancelled
-// work was stored as the session's sidecar error. Local cases round-trip a
-// real .xmp beside the committed synthetic DNG in a temp directory; cloud
-// cases fake only the HTTP transport, as CloudSidecarStoreTests does.
+// work was stored as the session's sidecar error. Every case round-trips a
+// real .xmp beside the committed synthetic DNG in a temp directory; the
+// dropped-read cases cancel only the first reads before the real store.
 
 import XCTest
 
@@ -69,27 +69,18 @@ final class EditSessionCancellationErrorTests: EditorTestCase {
     XCTAssertNil(session.sidecarError)
   }
 
-  private func cloudSession(cancelledReads: Int) -> EditSession {
-    let server = URL(string: "https://cloud.example.test")!
-    let remaining = LockedCounter(cancelledReads)
-    let notFound: (URLRequest) -> (Data, HTTPURLResponse) = { request in
-      let response = HTTPURLResponse(
-        url: request.url!, statusCode: 404, httpVersion: "HTTP/1.1", headerFields: nil)!
-      return (Data(), response)
-    }
-    let urlSession = URLSession.stubbedSequence(
-      errorProvider: { _ in remaining.takeOne() ? URLError(.cancelled) : nil }, notFound)
-    let store = CloudSidecarStore(
-      server: server, assetID: "a-5735",
-      httpClient: .unauthenticated(server: server, urlSession: urlSession))
+  private func sessionDroppingReads(_ cancelledReads: Int) throws -> EditSession {
+    let raw = try makeRaw()
+    let store = CancelledReadsStore(
+      cancelledReads: cancelledReads, backing: XMPSidecarStore(rawURL: raw))
     let asset = AssetRef(
-      displayName: "IMG_5735", hintExtension: "dng", stableID: "a-5735",
+      displayName: "IMG_5735", hintExtension: "dng", stableID: "smb:a-5735",
       bytesProvider: { throw URLError(.notConnectedToInternet) })
     return EditSession(asset: asset, remoteSidecarStore: store)
   }
 
-  func testSidecarReadCancelledElsewhereStillHydrates() async {
-    let session = cloudSession(cancelledReads: 1)
+  func testSidecarReadCancelledElsewhereStillHydrates() async throws {
+    let session = try sessionDroppingReads(1)
 
     await session.loadSidecar()
 
@@ -98,8 +89,8 @@ final class EditSessionCancellationErrorTests: EditorTestCase {
     XCTAssertNil(session.sidecarError)
   }
 
-  func testRepeatedlyCancelledSidecarReadPausesEditingWithRetry() async {
-    let session = cloudSession(cancelledReads: 2)
+  func testRepeatedlyCancelledSidecarReadPausesEditingWithRetry() async throws {
+    let session = try sessionDroppingReads(2)
 
     await session.loadSidecar()
 
@@ -119,17 +110,40 @@ final class EditSessionCancellationErrorTests: EditorTestCase {
   }
 }
 
-private final class LockedCounter: @unchecked Sendable {
-  private let lock = NSLock()
-  private var remaining: Int
+private actor CancelledReadsStore: SidecarStoreProtocol {
+  private var cancelledReads: Int
+  private let backing: XMPSidecarStore
 
-  init(_ remaining: Int) { self.remaining = remaining }
-
-  func takeOne() -> Bool {
-    lock.lock()
-    defer { lock.unlock() }
-    guard remaining > 0 else { return false }
-    remaining -= 1
-    return true
+  init(cancelledReads: Int, backing: XMPSidecarStore) {
+    self.cancelledReads = cancelledReads
+    self.backing = backing
   }
+
+  private func dropReadIfScheduled() throws {
+    guard cancelledReads > 0 else { return }
+    cancelledReads -= 1
+    throw URLError(.cancelled)
+  }
+
+  func load() async throws -> (AdjustmentModel, CullingState) {
+    try dropReadIfScheduled()
+    return try await backing.load()
+  }
+
+  func loadIfPresent() async throws -> (AdjustmentModel, CullingState)? {
+    try dropReadIfScheduled()
+    return try await backing.loadIfPresent()
+  }
+
+  func update(model: AdjustmentModel, culling: CullingState) async {
+    await backing.update(model: model, culling: culling)
+  }
+
+  func flush() async { await backing.flush() }
+
+  func writeConfirmed(model: AdjustmentModel, culling: CullingState) async throws {
+    try await backing.writeConfirmed(model: model, culling: culling)
+  }
+
+  func errors() async -> AsyncStream<Error> { await backing.errors() }
 }

@@ -21,10 +21,9 @@
 //
 //   • Thread-safe via `NSLock`. Cannot live as actor-isolated state on
 //     `ImageEditPipeline` because the FFI helper is `nonisolated` and
-//     synchronous (no `await`). Mirrors the lock idiom used by
-//     `FileProvider/WorkingSet.swift` and friends. Marked
-//     `@unchecked Sendable` for the CIImage payload — CIImage is a
-//     reference type and the value is published only under the lock.
+//     synchronous (no `await`). Marked `@unchecked Sendable` for the
+//     CIImage payload — CIImage is a reference type and the value is
+//     published only under the lock.
 //
 //   • Hash uses `Hasher` over every scene-linear develop field the FFI
 //     chain applies (see `make(...)` for the exhaustive list), plus the

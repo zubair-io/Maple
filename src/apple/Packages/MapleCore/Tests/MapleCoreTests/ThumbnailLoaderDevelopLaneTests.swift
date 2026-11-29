@@ -478,40 +478,4 @@ final class ThumbnailLoaderDevelopLaneTests: XCTestCase {
     try FileManager.default.removeItem(at: sidecarURL)
     XCTAssertFalse(ThumbnailLoader.hasRawSidecar(at: raw))
   }
-
-  func testSourceFetchProducerThatDevelopsLeavesBothLimitersBalanced() async throws {
-    for failing in [false, true] {
-      let loader = ThumbnailLoader()
-      let producer = await loader.startLocalProducer(key: "fetch-\(failing)", gate: .sourceFetch) {
-        do {
-          _ = try await loader.developOffSlot(priority: .standard) {
-            if failing { throw DevelopFailure() }
-            return 1
-          }
-        } catch {}
-        return nil
-      }
-      await finish([producer], "a source-fetch producer that develops finishes")
-      let fetchSlots = await loader.sourceFetchSlots
-      let fetchCapacity = ThumbnailLoader.maxConcurrentSourceFetches
-      let held = Counter()
-      let fillers = (0..<fetchCapacity).map { _ in
-        Task {
-          try await fetchSlots.acquire()
-          await held.increment()
-        }
-      }
-      await eventually("the source-fetch limiter regained every permit") {
-        await held.value == fetchCapacity
-      }
-      let extra = Task { try await fetchSlots.acquire() }
-      await eventually("the source-fetch limiter has no extra permit") {
-        await fetchSlots.queuedCount == 1
-      }
-      extra.cancel()
-      for _ in 0..<fetchCapacity { await fetchSlots.release() }
-      for filler in fillers { _ = try? await filler.value }
-      await assertPermitsBalanced(loader)
-    }
-  }
 }

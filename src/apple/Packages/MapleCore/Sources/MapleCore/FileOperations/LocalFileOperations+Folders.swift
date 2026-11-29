@@ -3,9 +3,8 @@
 // moves no file bytes — it's a single atomic filesystem-level rename, so
 // none of these need the copy-verify-delete contract. Mirrors the API's
 // `POST /:id/mkdir` / `POST /:id/move` (`src/api/src/routes/folders.ts`,
-// both built on `fs.rename`) and FileProvider's `catalog.moveFolder` prior
-// art (Cloud-routed, but the same semantics: rename/move only, self-subtree
-// guard, no silent overwrite).
+// both built on `fs.rename`): rename/move only, self-subtree guard, no
+// silent overwrite.
 
 import Foundation
 

@@ -38,7 +38,6 @@ final class ThumbnailLoaderSourcelessTests: XCTestCase {
             return Data()
         }
         func writeXMP(_ sidecar: Sidecar, for ref: ImageRef) async throws {}
-        func search(_ query: SearchQuery) async throws -> [ImageRef]? { nil }
     }
 
     // MARK: - Test

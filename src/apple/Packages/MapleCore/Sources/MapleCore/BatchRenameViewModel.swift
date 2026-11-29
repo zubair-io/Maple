@@ -6,13 +6,13 @@
 // Split across three files, each a self-contained concern:
 //   • BatchRenameViewModel.swift (this file) — routing/collision/item
 //     types, the class's stored state + init, `canApply`, and the preview
-//     dispatcher (`refreshPreview`) + Cloud preview + shared name helpers.
+//     dispatcher (`refreshPreview`) + shared name helpers.
 //   • BatchRenameViewModel+CaptureDates.swift — the EXIF capture-date
 //     cache (`captureDateReader`'s consumers): resolved off the main
 //     actor, once, only when the template needs `{date:...}`. See that
 //     file's header for the full reasoning.
-//   • BatchRenameViewModel+Apply.swift — `apply()` and its three
-//     per-source-kind paths (Filesystem / SMB / Cloud), applied
+//   • BatchRenameViewModel+Apply.swift — `apply()` and its two
+//     per-source-kind paths (Filesystem / SMB), applied
 //     SEQUENTIALLY — a shared-destination template can collide with itself
 //     mid-batch, not only with a pre-existing file, so each item must see
 //     the PREVIOUS item's already-applied result before it renders/
@@ -24,55 +24,19 @@
 // Routes by source kind, mirroring the single-asset rename ticket (#2638):
 //   • Filesystem — `LocalFileOperations.relocate`, one call per asset.
 //   • SMB        — `SMBSource.renameAsset`, one call per asset.
-//   • Cloud       — ONE `RemoteCatalog.batchRename` call for the whole
-//     selection; the server already applies sequentially and is the
-//     authoritative source for EXIF `captured_at` (indexed server-side),
-//     so Cloud preview/apply round-trip to the API rather than
-//     reimplementing EXIF extraction here.
-//   • PhotoKit / not-yet-indexed Cloud — `.unsupported(reason)`, surfaced
+//   • PhotoKit   — `.unsupported(reason)`, surfaced
 //     inline per item rather than a silent no-op (design doc: "PhotoKit →
 //     not supported — UI disables/explains").
 //
 // A `BatchRenameViewModel` is constructed against ONE routing decision for
 // the whole selection: a Browse multi-select is always drawn from a single
 // `browseVM.currentSource`, so the assets it carries share one source kind
-// in every real call site. Per-asset fallbacks below (a Cloud asset with no
-// `stableID`, an SMB asset with no id) still degrade that one asset to
+// in every real call site. Per-asset fallbacks below (an SMB asset with no
+// id) still degrade that one asset to
 // `.failed` rather than crashing the whole batch — defensive, not load-
 // bearing for the common path.
 
 import Foundation
-import OSLog
-
-let batchRenameLog = Logger(subsystem: "app.justmaple.aperture", category: "BatchRenameViewModel")
-
-/// Index a server response array by id, tolerating a duplicate id instead of
-/// trapping (`Dictionary(uniqueKeysWithValues:)` crashes outright on one).
-/// A duplicate is unexpected — either a caller-side duplicated selection or
-/// a malformed server response — so "first wins" (deterministic: whichever
-/// entry appeared first in `items`) is logged rather than silently accepted,
-/// while still letting the batch proceed instead of crashing over it.
-/// `internal` (not `private`) so `BatchRenameViewModelTests` can exercise
-/// the duplicate-id path directly rather than only indirectly through a
-/// mocked network call.
-func indexByIDTolerantOfDuplicates<Item>(
-  _ items: [Item], id: (Item) -> String
-) -> [String: Item] {
-  var seen = Set<String>()
-  var out: [String: Item] = [:]
-  out.reserveCapacity(items.count)
-  for item in items {
-    let key = id(item)
-    if !seen.insert(key).inserted {
-      batchRenameLog.error(
-        "indexByIDTolerantOfDuplicates: duplicate id \(key, privacy: .public) in response — keeping the first entry"
-      )
-      continue
-    }
-    out[key] = item
-  }
-  return out
-}
 
 // MARK: - Routing
 
@@ -81,7 +45,6 @@ func indexByIDTolerantOfDuplicates<Item>(
 public enum BatchRenameRouting: Equatable, Sendable {
   case filesystem
   case smb
-  case cloud
   /// PhotoKit has no user-writable path, or the assets aren't routable
   /// (mixed/empty selection). `String` is the user-facing reason.
   case unsupported(String)
@@ -106,15 +69,6 @@ public enum BatchRenameCollisionChoice: String, CaseIterable, Identifiable, Hash
     case .autoSuffix: return "Keep Both (auto-number)"
     case .skip: return "Skip"
     case .replace: return "Replace"
-    }
-  }
-
-  /// The literal `POST /api/assets/batch-rename` expects.
-  var apiValue: String {
-    switch self {
-    case .autoSuffix: return "auto-suffix"
-    case .skip: return "skip"
-    case .replace: return "replace"
     }
   }
 
@@ -173,10 +127,6 @@ public final class BatchRenameViewModel: Identifiable {
   /// `internal` (not `private`) so `BatchRenameViewModel+Apply.swift` can
   /// read it.
   let smbSource: SMBSource?
-  /// Live Cloud catalog client for `.cloud` routing. `nil` for every
-  /// other routing. `internal` for the same cross-file reason as
-  /// `smbSource`.
-  let cloudCatalog: RemoteCatalog?
 
   public var template: String = "{original}.{ext}"
   public var sequenceStart: Int = 1
@@ -219,13 +169,11 @@ public final class BatchRenameViewModel: Identifiable {
   public init(
     assets: [AssetRef],
     routing: BatchRenameRouting,
-    smbSource: SMBSource? = nil,
-    cloudCatalog: RemoteCatalog? = nil
+    smbSource: SMBSource? = nil
   ) {
     self.assets = assets
     self.routing = routing
     self.smbSource = smbSource
-    self.cloudCatalog = cloudCatalog
     self.preview = assets.map {
       BatchRenamePreviewItem(id: $0.id, oldFilename: $0.fullFilename)
     }
@@ -250,9 +198,7 @@ public final class BatchRenameViewModel: Identifiable {
   /// keystroke for Filesystem/SMB (pure string logic; the one disk-I/O
   /// cost — EXIF capture-date resolution — is paid at most ONCE per
   /// view model, off the main actor, and only when the template actually
-  /// uses `{date:...}`, via `ensureCapturedAtCacheIfNeeded`); Cloud
-  /// debounces at the call site since it's a network round trip — see
-  /// `BatchRenameSheet`.
+  /// uses `{date:...}`, via `ensureCapturedAtCacheIfNeeded`).
   public func refreshPreview() async {
     guard !assets.isEmpty else { return }
     isPreviewing = true
@@ -272,8 +218,6 @@ public final class BatchRenameViewModel: Identifiable {
         assets: assets, template: template,
         sequenceStart: sequenceStart, sequencePadWidth: sequencePadWidth,
         capturedAtCache: capturedAtCache)
-    case .cloud:
-      preview = await renderCloudPreview()
     }
     for index in preview.indices {
       guard let name = preview[index].newFilename,
@@ -297,53 +241,6 @@ public final class BatchRenameViewModel: Identifiable {
     let originalExtension = (original as NSString).pathExtension
     guard !originalExtension.isEmpty else { return false }
     return (candidate as NSString).pathExtension.lowercased() != originalExtension.lowercased()
-  }
-
-  /// Cloud preview — server-authoritative: it has the indexed EXIF
-  /// `captured_at` this file never fetches locally, and its `duplicate`
-  /// detection is the same code apply() will run against. Assets with no
-  /// `stableID` (not yet indexed — same precondition the single-asset
-  /// rename ticket's `renameUnsupportedReason` uses) are reported inline
-  /// rather than sent to the server.
-  private func renderCloudPreview() async -> [BatchRenamePreviewItem] {
-    guard let cloudCatalog else {
-      return assets.map {
-        BatchRenamePreviewItem(
-          id: $0.id, oldFilename: $0.fullFilename,
-          error: "Not connected to the server.")
-      }
-    }
-    let ids = assets.map { $0.stableID }
-    let presentIDs = ids.compactMap { $0 }
-    guard !presentIDs.isEmpty else {
-      return assets.map {
-        BatchRenamePreviewItem(
-          id: $0.id, oldFilename: $0.fullFilename,
-          error: "This photo hasn't finished indexing on the server yet.")
-      }
-    }
-    do {
-      let items = try await cloudCatalog.previewBatchRename(
-        ids: presentIDs, template: template,
-        sequenceStart: sequenceStart, sequencePadWidth: sequencePadWidth)
-      let byID = indexByIDTolerantOfDuplicates(items, id: \.id)
-      return zip(assets, ids).map { asset, stableID in
-        guard let stableID, let item = byID[stableID] else {
-          return BatchRenamePreviewItem(
-            id: asset.id, oldFilename: asset.fullFilename,
-            error: "This photo hasn't finished indexing on the server yet.")
-        }
-        return BatchRenamePreviewItem(
-          id: asset.id, oldFilename: item.oldFilename ?? asset.fullFilename,
-          newFilename: item.newFilename, error: item.error, duplicate: item.duplicate)
-      }
-    } catch {
-      return assets.map {
-        BatchRenamePreviewItem(
-          id: $0.id, oldFilename: $0.fullFilename,
-          error: error.localizedDescription)
-      }
-    }
   }
 
   // MARK: - Helpers
