@@ -568,6 +568,10 @@ ThumbnailCacheDecodeProofTests
 # no decode.
 ThumbnailDiskReadSlotTests
 
+# Grid thumbnails copied to a plain bitmap after decode (#6287): tiny in-memory
+# images, one small AVIF encode.
+ThumbnailDisplayReadyCopyTests
+
 # Least-recently-used thumbnail bytes tier (#6037): in-memory traces plus 1200 tiny temp-dir writes.
 RecencyOrderedStoreTests
 ThumbnailBytesTierTraceTests

@@ -14,10 +14,11 @@
 //      actual pixel decode is deferred to draw time, which lands back on the
 //      main thread during scroll.
 //
-// This decoder fixes all three: it decodes off the calling actor, forces an
-// eager (non-lazy) downsampled bitmap via `CGImageSourceCreateThumbnailAtIndex`,
-// and caches the result keyed on the encoded bytes so identical thumbnails are
-// decoded exactly once across every cell and surface that requests them.
+// This decoder fixes all three: it decodes off the calling actor into a plain
+// bitmap with nothing left to decode at draw time (downsampling larger sources
+// via `CGImageSourceCreateThumbnailAtIndex` first), and caches the result keyed
+// on the encoded bytes so identical thumbnails are decoded exactly once across
+// every cell and surface that requests them.
 //
 // Pure ImageIO/CoreGraphics — no SwiftUI, no platform (`AppKit`/`UIKit`) types —
 // so it lives in MapleCore, compiles for every platform the package targets,
@@ -152,11 +153,19 @@ public enum ThumbnailDecoder {
   /// rare synchronous caller; production view code should use `image(for:)`
   /// so decodes are cached and moved off the main thread.
   ///
-  /// `CGImageSourceCreateThumbnailAtIndex` (as opposed to
-  /// `…CreateImageAtIndex`) returns a fully-decoded bitmap rather than a
-  /// lazily-decoded image, so no pixel decode is deferred to draw time.
+  /// The bitmap copy is what decodes the pixels. On iOS an eager thumbnail
+  /// decodes the file once and the copy decodes it again (#6287), so a stored
+  /// grid thumbnail that already has its final size and orientation skips the
+  /// thumbnail step and is decoded once, by the copy.
   public static func decodeSync(_ data: Data) -> CGImage? {
     guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return nil }
+    if isDisplayReady(source),
+      let stored = CGImageSourceCreateImageAtIndex(
+        source, 0, [kCGImageSourceShouldCache: false] as CFDictionary),
+      let copy = displayReadyCopy(of: stored)
+    {
+      return copy
+    }
     let options: [CFString: Any] = [
       // Always produce a thumbnail even when the source embeds none, and
       // cap its long edge — this is what downsamples large sources.
@@ -167,7 +176,42 @@ public enum ThumbnailDecoder {
       // Decode the pixels now (eager), not lazily at first draw.
       kCGImageSourceShouldCacheImmediately: true,
     ]
-    return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+    guard let decoded = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+    else { return nil }
+    return displayReadyCopy(of: decoded) ?? decoded
+  }
+
+  private static func isDisplayReady(_ source: CGImageSource) -> Bool {
+    guard let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+      let width = properties[kCGImagePropertyPixelWidth] as? Int,
+      let height = properties[kCGImagePropertyPixelHeight] as? Int
+    else { return false }
+    let orientation = properties[kCGImagePropertyOrientation] as? Int ?? 1
+    return max(width, height) <= maxPixelSize && orientation == 1
+  }
+
+  /// An eagerly decoded AVIF stays tied to its ImageIO reader, and Core
+  /// Animation asks that reader for a GPU surface the first time the image is
+  /// drawn: the whole file is decoded again on SwiftUI's prepare-image queue
+  /// while the main thread waits for it inside the frame's commit (#6287).
+  /// An 8-bit RGB copy in the image's own colour space leaves nothing to
+  /// decode. Thumbnails with an alpha channel are stored premultiplied, the
+  /// form Core Animation premultiplies them into anyway when it draws them, so
+  /// the grid shows the same pixels. Deeper and float images are returned as
+  /// they are, since narrowing them would lose precision.
+  static func displayReadyCopy(of image: CGImage) -> CGImage? {
+    let opaque = [.none, .noneSkipFirst, .noneSkipLast].contains(image.alphaInfo)
+    let target: CGImageAlphaInfo = opaque ? .noneSkipFirst : .premultipliedFirst
+    guard image.bitsPerComponent == 8, !image.bitmapInfo.contains(.floatComponents),
+      image.alphaInfo != .alphaOnly,
+      let space = image.colorSpace, space.model == .rgb,
+      let context = CGContext(
+        data: nil, width: image.width, height: image.height, bitsPerComponent: 8,
+        bytesPerRow: 0, space: space,
+        bitmapInfo: target.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+    else { return nil }
+    context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+    return context.makeImage()
   }
 
   /// Full-resolution decode for the Preview tier, off the main actor and
