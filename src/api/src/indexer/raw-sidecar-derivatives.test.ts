@@ -29,6 +29,7 @@ import {
 } from '../db/sqlite/test-sqlite.test-helpers.ts';
 import { generatePreview } from './previewer.ts';
 import { generateThumb } from './thumbnailer.ts';
+import { deltaE2000Stats } from '../test-support/ciede2000.ts';
 
 const fixture = resolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -44,6 +45,10 @@ const editedXmp = `<?xml version="1.0"?>
 <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
 <rdf:Description xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/" crs:Exposure2012="-2" crs:Highlights2012="-65"/>
 </rdf:RDF></x:xmpmeta>`;
+
+// Measured 1.51/2.58 (512 px) and 1.71/2.57 (1280 px): AVIF loss alone. A sidecar
+// left unapplied, or a different develop, moves the mean by an order of magnitude.
+const DEVELOP_PATH_BUDGET = { mean: 2.5, p95: 4 };
 
 function withFilmLook(look: string): string {
   return editedXmp.replace(
@@ -72,25 +77,24 @@ describe('RAW derivatives preserve real XMP edits (#3971)', () => {
     await rm(directory, { recursive: true, force: true });
   });
 
-  let oracles = 0;
-
-  /** The lossless develop, AVIF-encoded by the bitmap encoder (#6241: no JPEG generation). */
-  async function filmExpectedPixels(maxPx: number, quality: number, xml: string) {
-    const png = join(directory, `oracle-${++oracles}.png`);
-    const avif = `${png}.avif`;
+  /** The lossless recipe render, AVIF-encoded by the bitmap encoder (#6241: no JPEG generation). */
+  async function losslessOraclePixels(maxPx: number, quality: number, xml: string) {
+    const oracle = await mkdtemp(join(tmpdir(), 'maple-raw-sidecar-oracle-'));
+    const png = join(oracle, 'render.png');
+    const avif = join(oracle, 'render.avif');
     const recipe = { ...DEFAULT_EXPORT_RECIPE, format: 'png', quality: null, maxLongEdge: maxPx };
     const filmLuts = resolve(dirname(fixture), '../../resources/film-luts');
-    expect(
-      await ffiPool().exportRecipeToFile(rawPath, xml, JSON.stringify(recipe), filmLuts, png),
-    ).toBe(true);
-    expect(await ffiPool().renderBitmapThumbToFile(png, avif, maxPx, quality, 'png')).toEqual({
-      ok: true,
-    });
-    return (await maple(avif).toRaw()).data;
-  }
-
-  async function expectedPixels(maxPx: number, quality: number, xmp: string | null) {
-    return filmExpectedPixels(maxPx, quality, xmp ? await readFile(xmp, 'utf8') : '');
+    try {
+      expect(
+        await ffiPool().exportRecipeToFile(rawPath, xml, JSON.stringify(recipe), filmLuts, png),
+      ).toBe(true);
+      expect(await ffiPool().renderBitmapThumbToFile(png, avif, maxPx, quality, 'png')).toEqual({
+        ok: true,
+      });
+      return (await maple(avif).toRaw()).data;
+    } finally {
+      await rm(oracle, { recursive: true, force: true });
+    }
   }
 
   for (const tier of [
@@ -103,7 +107,7 @@ describe('RAW derivatives preserve real XMP edits (#3971)', () => {
         const xml = withFilmLook('color_negative_kodak_portra_400');
         await writeFile(xmpSidecarPath(rawPath), xml);
         const original = await readFile(rawPath);
-        const expected = await filmExpectedPixels(tier.maxPx, tier.quality, xml);
+        const expected = await losslessOraclePixels(tier.maxPx, tier.quality, xml);
         const output =
           tier.name === 'thumbnail'
             ? resolveThumbPath(rawPath)
@@ -147,8 +151,8 @@ describe('RAW derivatives preserve real XMP edits (#3971)', () => {
         const xmp = xmpSidecarPath(rawPath);
         await writeFile(xmp, xml);
         const original = await readFile(rawPath);
-        const expected = await filmExpectedPixels(tier.maxPx, tier.quality, xml);
-        const withoutFilm = await filmExpectedPixels(tier.maxPx, tier.quality, editedXmp);
+        const expected = await losslessOraclePixels(tier.maxPx, tier.quality, xml);
+        const withoutFilm = await losslessOraclePixels(tier.maxPx, tier.quality, editedXmp);
         expect(expected).not.toEqual(withoutFilm);
         const output = join(directory, `${tier.name}.avif`);
         await tier.generate(rawPath, output);
@@ -194,8 +198,8 @@ describe('RAW derivatives preserve real XMP edits (#3971)', () => {
         const original = await readFile(rawPath);
         const xmp = xmpSidecarPath(rawPath);
         await writeFile(xmp, editedXmp);
-        const expected = await expectedPixels(tier.maxPx, tier.quality, xmp);
-        const unedited = await expectedPixels(tier.maxPx, tier.quality, null);
+        const expected = await losslessOraclePixels(tier.maxPx, tier.quality, editedXmp);
+        const unedited = await losslessOraclePixels(tier.maxPx, tier.quality, '');
         expect(expected).not.toEqual(unedited);
         const output = join(directory, `${tier.name}.avif`);
         await tier.generate(rawPath, output);
@@ -213,6 +217,28 @@ describe('RAW derivatives preserve real XMP edits (#3971)', () => {
             (name) => name.includes('.develop.') || name.includes('.tmp.'),
           ),
         ).toEqual([]);
+      },
+      30_000,
+    );
+
+    it.skipIf(!nativeAvailable)(
+      `${tier.name}: the recipe derivative stays within AVIF loss of the sidecar develop path`,
+      async () => {
+        const xmp = xmpSidecarPath(rawPath);
+        await writeFile(xmp, editedXmp);
+        const output = join(directory, `${tier.name}.avif`);
+        await tier.generate(rawPath, output);
+        const jpeg = join(directory, `${tier.name}-develop.jpg`);
+        expect(await ffiPool().renderDevelopJpegToFile(rawPath, xmp, jpeg, tier.maxPx, 100)).toBe(
+          true,
+        );
+        const [derivative, reference] = await Promise.all(
+          [output, jpeg].map(async (path) => maple(path).toRaw()),
+        );
+        expect([derivative.width, derivative.height]).toEqual([reference.width, reference.height]);
+        const { mean, p95 } = deltaE2000Stats(derivative.data, reference.data, 3);
+        expect(mean).toBeLessThan(DEVELOP_PATH_BUDGET.mean);
+        expect(p95).toBeLessThan(DEVELOP_PATH_BUDGET.p95);
       },
       30_000,
     );
@@ -248,7 +274,7 @@ describe('RAW derivatives preserve real XMP edits (#3971)', () => {
     'unified route regenerates the authored edit and serves the same bytes on a warm hit',
     async () => {
       await writeFile(xmpSidecarPath(rawPath), editedXmp);
-      const expected = await expectedPixels(512, 55, xmpSidecarPath(rawPath));
+      const expected = await losslessOraclePixels(512, 55, editedXmp);
       const response = await getThumb();
       expect(response.status).toBe(200);
       const bytes = Buffer.from(await response.arrayBuffer());
@@ -266,7 +292,7 @@ describe('RAW derivatives preserve real XMP edits (#3971)', () => {
     async () => {
       const xml = withFilmLook('color_negative_kodak_portra_400');
       await writeFile(xmpSidecarPath(rawPath), xml);
-      const expected = await filmExpectedPixels(512, 55, xml);
+      const expected = await losslessOraclePixels(512, 55, xml);
       const response = await getThumb();
       expect(response.status).toBe(200);
       const bytes = Buffer.from(await response.arrayBuffer());
@@ -320,10 +346,10 @@ describe('RAW derivatives preserve real XMP edits (#3971)', () => {
           expect(next.headers.get('ETag')).not.toBe(etag);
           const nextBytes = Buffer.from(await next.arrayBuffer());
           expect(nextBytes).not.toEqual(firstBytes);
-          const expected = await expectedPixels(
+          const expected = await losslessOraclePixels(
             tier === 'thumb' ? 512 : 1280,
             tier === 'thumb' ? 55 : 70,
-            xmpSidecarPath(rawPath),
+            revised,
           );
           expect((await maple(nextBytes).toRaw()).data).toEqual(expected);
           const warm = await app.handle(
