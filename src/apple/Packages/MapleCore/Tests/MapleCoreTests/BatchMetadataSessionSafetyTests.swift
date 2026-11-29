@@ -179,6 +179,38 @@ final class BatchMetadataSessionSafetyTests: EditorTestCase {
     XCTAssertEqual(history?.map(\.action), ["external"])
   }
 
+  func testVariantSwitchDuringTheBatchLeavesTheVariantCullingUntouched() async throws {
+    let raw = try makeRaw()
+    try await saveSidecar(exposure: 1.5, stars: 1, title: "Kept", beside: raw)
+    let session = EditSession(asset: AssetRef(url: raw))
+    await session.workflow.reload(session: session)
+    await session.workflow.createVariant(name: "Night", session: session)
+    let variantID = session.workflow.selectedVariantId
+    await session.workflow.selectVariant(WorkflowContract.primaryVariantID, session: session)
+    XCTAssertNil(session.workflow.errorText)
+    let (hold, gate) = AsyncStream<Void>.makeStream()
+    session.cullingEditTail = Task {
+      for await _ in hold {}
+      return nil
+    }
+    let vm = BatchMetadataViewModel(assets: [session.asset], sessions: [session.asset.id: session])
+    vm.touchedMetadata.stars = 4
+
+    let batch = Task { try await vm.apply() }
+    for _ in 0..<20 { await Task.yield() }
+    await session.workflow.selectVariant(variantID, session: session)
+    XCTAssertNil(session.workflow.errorText)
+    gate.finish()
+    try await batch.value
+    await session.flushPendingSidecarWrite()
+
+    XCTAssertEqual(session.culling.stars, 1, "the selected variant keeps its own rating")
+    XCTAssertEqual(try reparse(raw).1.stars, 4, "Primary receives the batch rating")
+    let variantSidecar = try XCTUnwrap(session.asset.sidecarURL)
+    let variantXML = try String(contentsOf: variantSidecar, encoding: .utf8)
+    XCTAssertEqual(try XMPParser.parse(variantXML).1.stars, 1)
+  }
+
   func testUnreadableSidecarWithoutASessionIsAFailureNotADefaultsWrite() async throws {
     let raw = try makeRaw()
     let sidecar = SidecarPath.sidecarURL(for: raw)

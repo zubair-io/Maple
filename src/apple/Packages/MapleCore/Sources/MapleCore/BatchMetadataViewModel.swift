@@ -251,14 +251,18 @@ public final class BatchMetadataViewModel: Identifiable {
   }
 
   /// Ordered with every other culling edit on this session, and the live culling re-read
-  /// after the waits so an edit that landed meanwhile is kept. Settling suspends, so the
-  /// session may have left Primary by the time the write is due.
+  /// after the waits so an edit that landed meanwhile is kept. Settling and queued culling
+  /// edits suspend, so the session may have left Primary: the culling edit is skipped then
+  /// and the fallback applies the batch to Primary itself.
   private func applyLive<Store: AdoptionSettlingStore>(
     _ store: Store, session: EditSession, fallback: () async throws -> Void
   ) async throws {
     await session.settleSidecarAdoption(from: store)
     let touched = touchedMetadata
-    try await session.setCulling { Self.applyTouchedCulling(touched, to: &$0) }
+    try await session.setCulling {
+      guard Self.editsPrimary(session), session.sidecarStore === store else { return }
+      Self.applyTouchedCulling(touched, to: &$0)
+    }
     await session.sidecarUpdateTask?.value
     await session.settleSidecarAdoption(from: store)
     guard Self.editsPrimary(session), session.sidecarStore === store else {
