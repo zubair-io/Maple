@@ -31,6 +31,30 @@ pub struct DngFormat {
   tiff: GenericTiffReader,
 }
 
+/// The preview `full_image` decodes: the first reduced-resolution SubIFD, unless a later JPEG one
+/// declares a larger area. Some converters write a 1024 px preview ahead of the full-size one.
+pub fn preview_sub_ifd(sub_ifds: &[IFD]) -> Option<&IFD> {
+  let is_reduced = |ifd: &&IFD| ifd.get_entry(TiffCommonTag::NewSubFileType).map(|entry| entry.force_u32(0)) == Some(1);
+  let is_jpeg = |ifd: &&IFD| {
+    matches!(
+      CompressionMethod::extract(ifd),
+      Ok(Some(CompressionMethod::ModernJPEG | CompressionMethod::LossyJPEG))
+    )
+  };
+  let area = |ifd: &IFD| {
+    let dimension = |tag| ifd.get_entry(tag).map_or(0, |entry| u64::from(entry.force_u32(0)));
+    dimension(TiffCommonTag::ImageWidth) * dimension(TiffCommonTag::ImageLength)
+  };
+  let first = sub_ifds.iter().find(is_reduced)?;
+  Some(
+    sub_ifds
+      .iter()
+      .filter(is_reduced)
+      .filter(is_jpeg)
+      .fold(first, |best, ifd| if area(ifd) > area(best) { ifd } else { best }),
+  )
+}
+
 impl<'a> Decoder for DngDecoder<'a> {
   fn raw_image(&self, file: &RawSource, _params: &RawDecodeParams, dummy: bool) -> Result<RawImage> {
     let raw = self.get_raw_ifd()?;
@@ -104,13 +128,13 @@ impl<'a> Decoder for DngDecoder<'a> {
     if params.image_index != 0 {
       return Ok(None);
     }
-    if let Some(sub_ifds) = self.tiff.root_ifd().get_sub_ifd_all(TiffCommonTag::SubIFDs) {
-      let first_ifd = sub_ifds
-        .iter()
-        .find(|ifd| ifd.get_entry(TiffCommonTag::NewSubFileType).map(|entry| entry.force_u32(0)) == Some(1));
-      if let Some(preview_ifd) = first_ifd {
-        return Ok(Some(dynamic_image_from_ifd(preview_ifd, file)?));
-      }
+    if let Some(preview_ifd) = self
+      .tiff
+      .root_ifd()
+      .get_sub_ifd_all(TiffCommonTag::SubIFDs)
+      .and_then(|sub_ifds| preview_sub_ifd(sub_ifds))
+    {
+      return Ok(Some(dynamic_image_from_ifd(preview_ifd, file)?));
     }
     Ok(None)
   }
