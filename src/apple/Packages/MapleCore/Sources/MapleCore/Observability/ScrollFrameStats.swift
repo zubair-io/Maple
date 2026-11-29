@@ -131,6 +131,7 @@ public struct ScrollPassReport: Codable, Sendable {
 public struct ScrollRunReport: Codable, Sendable {
   public var error: String?
   public var passes: [ScrollPassReport] = []
+  public var source = "folder"
   public var photoCount = 0
   public var reusedFolder = false
   public var device = ""

@@ -72,6 +72,7 @@ extension AppShell {
                 // The filter just replaced the visible asset list wholesale —
                 // drop any session left over from whatever was open before (#2038).
                 pruneSessionsForNewAssetList()
+                guard GridScrollRunRequest.current == nil else { return }
                 SourceSelectionStore.save(.photoKitFilter(filter))
             } catch {
                 browseVM.loadError = error

@@ -254,6 +254,12 @@ public actor ThumbnailDiskCache {
     return (await rememberReadThumbnail(data, forMemoryKey: hashed).data, isCurrent)
   }
 
+  /// Whether `key` has a thumbnail on disk, without reading it into memory.
+  public nonisolated func hasSourcelessThumbnailFile(forKey key: String) -> Bool {
+    let hashed = MapleThumbCacheKey.sha256Prefix16(key)
+    return FileManager.default.fileExists(atPath: sourcelessFileURL(forHashedKey: hashed).path)
+  }
+
   private nonisolated func sourcelessFileURL(forHashedKey hashed: String) -> URL {
     sourcelessCacheDir.appendingPathComponent(MapleThumbCacheKey.thumbFilename(forKey: hashed))
   }

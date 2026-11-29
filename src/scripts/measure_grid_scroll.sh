@@ -4,7 +4,7 @@
 #
 # Usage:
 #   src/scripts/measure_grid_scroll.sh [--mac] [--ipad <device name>] [--simulator <name>]
-#                                      [--counts "500 2000"] [--runs 5]
+#                                      [--photos] [--counts "500 2000"] [--runs 5]
 #                                      [--build-only | --skip-build] [--out <dir>]
 #   src/scripts/measure_grid_scroll.sh --screen-check [--skip-build] [--out <dir>]
 #
@@ -19,6 +19,13 @@
 #   fresh launch     first  = cold: thumbnails are made while the grid scrolls
 #                    cached = warm: same process, every thumbnail cached
 #   reopened launch  first  = reopened: new process, thumbnails already on disk
+#
+# --photos (--simulator only: a Mac or iPad would show a Photos prompt) measures
+# the simulator's Photos library, opened as "All Photos" like the sidebar does.
+# It adds fixture JPEGs with `simctl addmedia` until the library holds exactly
+# COUNT photos (never deleting: use ascending counts or `simctl erase`). A fresh
+# launch empties the app's own Photos thumbnail cache first and a reopened one
+# keeps it; the system photo service's cache outside the app is never emptied.
 #
 # It prints minimum, median and maximum dropped frames per case against the
 # limit of zero. Exit status: 0 every case met the limit, 1 a case is over
@@ -60,6 +67,7 @@ RUNS=5
 MAC=0
 IPAD=""
 SIMULATOR=""
+PHOTOS=0
 BUILD=1
 MEASURE=1
 SCREEN_CHECK=0
@@ -90,6 +98,7 @@ positive_integers() {
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --mac) MAC=1 ;;
+    --photos) PHOTOS=1 ;;
     --build-only) MEASURE=0 ;;
     --skip-build) BUILD=0 ;;
     --screen-check) SCREEN_CHECK=1; MAC=1 ;;
@@ -112,6 +121,11 @@ positive_integers $COUNTS || usage
 positive_integers "$RUNS" || usage
 [[ $BUILD == 1 || $MEASURE == 1 ]] || usage
 [[ $SCREEN_CHECK == 0 || ( -z "$IPAD" && -z "$SIMULATOR" ) ]] || usage
+[[ $PHOTOS == 0 || ( $MAC == 0 && -z "$IPAD" && -n "$SIMULATOR" ) ]] \
+  || blocker "--photos needs --simulator and no other target: the system would ask a Mac or iPad user for Photos access"
+# shellcheck disable=SC2086
+[[ $PHOTOS == 0 || "$(printf '%s\n' $COUNTS | sort -n | xargs)" == "$(printf '%s\n' $COUNTS | xargs)" ]] \
+  || blocker "--photos only adds photos, so --counts must ascend: $COUNTS"
 [[ $MAC == 0 && -z "$IPAD" && -z "$SIMULATOR" ]] && MAC=1
 
 # Everything below removes and rebuilds folders inside OUT, so OUT must be
@@ -253,12 +267,47 @@ simulator_app_pid() {
     | awk -v id="UIKitApplication:$IOS_BUNDLE_ID" 'index($3, id) == 1 && $1 != "-" { print $1; exit }'
 }
 
+photos_library() { echo ~/Library/Developer/CoreSimulator/Devices/"$SIM_UDID"/data/Media/PhotoData/Photos.sqlite; }
+photos_library_count() { sqlite3 -readonly "$(photos_library)" \
+  "select count(*) from ZASSET where ZKIND = 0 and ZTRASHEDSTATE = 0 and ZHIDDEN = 0"; }
+# Adds fixture JPEGs, each a distinct size, until the library holds exactly $1 photos.
+seed_photos_library() {
+  local count="$1" have now base="$OUT/photos-base" batch="$OUT/photos-batch" name i waited=0 bases=() files=()
+  [[ -s "$(photos_library)" ]] \
+    || blocker "the simulator has no Photos library yet: open the Photos app on it once, then re-run"
+  have="$(photos_library_count)" || blocker "could not read the photo count from $(photos_library)"
+  (( have <= count )) || blocker "the library holds $have photos, more than $count: run xcrun simctl erase $SIM_UDID"
+  (( have < count )) || return 0
+  rm -rf "$batch"; mkdir -p "$base" "$batch"
+  for name in "${SEED_FILES[@]}"; do
+    [[ -s "$base/$name.jpg" ]] || sips -s format jpeg -Z 2400 "$RAW_DIR/$name" --out "$base/$name.jpg" > /dev/null 2>&1 || true
+    [[ -s "$base/$name.jpg" ]] && bases+=("$base/$name.jpg")
+  done
+  (( ${#bases[@]} )) || blocker "sips could not convert any fixture in $RAW_DIR to JPEG"
+  for (( i = 0; have + i < count; i++ )); do
+    files+=("$batch/photo-$((have + i)).jpg")
+    sips -s format jpeg -Z $((2400 - (have + i) / ${#bases[@]})) "${bases[$(((have + i) % ${#bases[@]}))]}" \
+      --out "${files[$i]}" > /dev/null 2>&1 || blocker "sips failed making ${files[$i]}"
+  done
+  xcrun simctl addmedia "$SIM_UDID" "${files[@]}" >> "$OUT/logs/photos-seed.log" 2>&1 \
+    || blocker "simctl addmedia failed (see $OUT/logs/photos-seed.log)"
+  until now="$(photos_library_count)"; (( now >= count )); do
+    sleep 2; (( (waited += 2) < 900 )) || blocker "the library did not reach $count photos"
+  done
+  (( now == count )) || blocker "the library holds $now photos after adding, not $count"
+}
+
 run_simulator() {
   local count="$1" kind="$2" run="$3" report="$4" reuse=0
   local remote="Library/Caches/maple-scroll-run-$RUN_ID-$count-$kind-$run.json"
   [[ $kind == reopen ]] && reuse=1
   rm -f "$report"
-  SIMCTL_CHILD_MAPLE_SCROLL_RUN_SEED="$DEVICE_SEED" SIMCTL_CHILD_MAPLE_SCROLL_RUN_COUNT="$count" \
+  if [[ $PHOTOS == 1 ]]; then
+    seed_photos_library "$count"
+    [[ $kind == reopen ]] || rm -rf "${SIM_HOME:?}/Library/Caches/app.justmaple.aperture/sourceless-thumbs"
+  fi
+  SIMCTL_CHILD_MAPLE_SCROLL_RUN_PHOTOS="$PHOTOS" \
+    SIMCTL_CHILD_MAPLE_SCROLL_RUN_SEED="$DEVICE_SEED" SIMCTL_CHILD_MAPLE_SCROLL_RUN_COUNT="$count" \
     SIMCTL_CHILD_MAPLE_SCROLL_RUN_REPORT="$remote" SIMCTL_CHILD_MAPLE_SCROLL_RUN_REUSE="$reuse" \
     xcrun simctl launch --console --terminate-running-process "$SIM_UDID" "$IOS_BUNDLE_ID" \
     >> "$OUT/logs/simulator-launch.log" 2>&1 &
@@ -392,7 +441,7 @@ if [[ -n "$SIMULATOR" ]]; then
   [[ -n "$SIM_UDID" ]] || blocker "no available simulator named '$SIMULATOR'"
 fi
 
-stage_seed
+[[ $PHOTOS == 1 ]] || stage_seed
 
 if [[ $MAC == 1 ]]; then
   if [[ $BUILD == 1 ]]; then build 'platform=macOS,arch=arm64' "$OUT/dd-mac"; package_mac; fi
@@ -438,8 +487,10 @@ if [[ -n "$SIMULATOR" ]]; then
     SIM_HOME="$(xcrun simctl get_app_container "$SIM_UDID" "$IOS_BUNDLE_ID" data 2>/dev/null || true)"
     [[ -n "$SIM_HOME" ]] || blocker "the app is not installed on the simulator; run without --skip-build first"
     rm -rf "${SIM_HOME:?}/$DEVICE_SEED"; mkdir -p "$SIM_HOME/$(dirname "$DEVICE_SEED")"
-    cp -R "$SEED" "$SIM_HOME/$DEVICE_SEED"
-    measure simulator "$OUT/dd-simulator/Build/Products/Release-iphonesimulator/Maple.app/Info.plist" \
+    if [[ $PHOTOS == 1 ]]; then xcrun simctl privacy "$SIM_UDID" grant photos "$IOS_BUNDLE_ID" \
+      || blocker "could not grant Photos access on the simulator"
+    else cp -R "$SEED" "$SIM_HOME/$DEVICE_SEED"; fi
+    measure "$([[ $PHOTOS == 1 ]] && echo sim-photos || echo simulator)" "$OUT/dd-simulator/Build/Products/Release-iphonesimulator/Maple.app/Info.plist" \
       run_simulator
   fi
 fi
@@ -455,14 +506,17 @@ out, runs, counts, targets = sys.argv[1], int(sys.argv[2]), sys.argv[3].split(),
 cases = {"fresh": [("first", "cold"), ("cached", "warm")], "reopen": [("first", "reopened")]}
 rows, untrusted = {}, []
 
-def distrust(report, count, kind, build):
+def distrust(report, count, kind, build, target):
     if report.get("error"):
         return report["error"]
     if report.get("framesVisible") is not True:
         return "the frames were not visible (display asleep, screen locked or window hidden)"
     if report["photoCount"] != count:
         return "the report belongs to another run"
-    if report["reusedFolder"] != (kind == "reopen"):
+    source = report.get("source", "folder")
+    if source != ("photos" if target.startswith("sim-photos") else "folder"):
+        return "the report measured another source"
+    if source == "folder" and report["reusedFolder"] != (kind == "reopen"):
         return "the folder was not reused" if kind == "reopen" else "the folder was not rebuilt"
     if report["build"] != f"{build} Release":
         return f"measured build '{report['build']}', not the Release build {build} this script made"
@@ -489,7 +543,7 @@ for target in targets:
                 except (OSError, ValueError):
                     untrusted.append(f"{name}: no report")
                     continue
-                reason = distrust(report, int(count), kind, build)
+                reason = distrust(report, int(count), kind, build, target)
                 if reason:
                     untrusted.append(f"{name}: {reason}")
                 else:
@@ -512,6 +566,8 @@ for (target, count, label), samples in sorted(rows.items()):
     figures = f"{min(dropped)} / {statistics.median(dropped):g} / {max(dropped)}"
     print(f"{target:<10}{count:>7}  {label:<9}{len(samples):>5}  {figures:>20}  {max(stall):>17.0f}  {statistics.median(ratio):>15.1f}  {samples[0][0]['refreshHz']:>4.0f}  {min(loads):>4.0f} - {max(loads):<4.0f}  {'met' if max(dropped) == 0 else 'NOT MET'}")
 
+if any(t.startswith("sim-photos") for t in targets):
+    print("note: Photos 'cold' empties the app's thumbnail cache, not the system photo cache")
 for line in untrusted:
     print("UNTRUSTED:", line)
 sys.exit(2 if untrusted else 1 if over else 0)
