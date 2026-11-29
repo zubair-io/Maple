@@ -239,23 +239,44 @@ public final class BatchMetadataViewModel: Identifiable {
       throw session.sidecarNotLoadedError
     }
     // Batch metadata targets Primary even when another variant is selected.
-    guard session.workflow.selectedVariantId == WorkflowContract.primaryVariantID,
+    guard Self.editsPrimary(session),
       let store = session.sidecarStore as? XMPSidecarStore
     else {
-      let primary =
-        (session.primarySidecarStore as? XMPSidecarStore)
-        ?? XMPSidecarStore(rawURL: url)
-      try await applyToPrimary(primary)
+      try await applyToPrimary(Self.primaryStore(of: session, fallback: url))
       return
     }
-    // Ordered with every other culling edit on this session, and the live
-    // culling re-read after the wait so an edit that landed meanwhile is kept.
+    try await applyLive(store, session: session) {
+      try await self.applyToPrimary(Self.primaryStore(of: session, fallback: url))
+    }
+  }
+
+  /// Ordered with every other culling edit on this session, and the live culling re-read
+  /// after the waits so an edit that landed meanwhile is kept. Settling suspends, so the
+  /// session may have left Primary by the time the write is due.
+  private func applyLive<Store: AdoptionSettlingStore>(
+    _ store: Store, session: EditSession, fallback: () async throws -> Void
+  ) async throws {
+    await session.settleSidecarAdoption(from: store)
     let touched = touchedMetadata
     try await session.setCulling { Self.applyTouchedCulling(touched, to: &$0) }
     await session.sidecarUpdateTask?.value
-    let merged = try await mergedMetadata(from: store)
-    await store.update(model: session.model, culling: session.culling, metadata: merged)
-    try await store.writeConfirmed(model: session.model, culling: session.culling)
+    await session.settleSidecarAdoption(from: store)
+    guard Self.editsPrimary(session), session.sidecarStore === store else {
+      try await fallback()
+      return
+    }
+    var merged = XMPParser.parseMetadata(try await store.unsettledSidecarXML() ?? "")
+    Self.applyTouched(touchedMetadata, into: &merged)
+    try await store.writeConfirmed(
+      model: session.model, culling: session.culling, metadata: merged)
+  }
+
+  private static func editsPrimary(_ session: EditSession) -> Bool {
+    session.workflow.selectedVariantId == WorkflowContract.primaryVariantID
+  }
+
+  private static func primaryStore(of session: EditSession, fallback url: URL) -> XMPSidecarStore {
+    (session.primarySidecarStore as? XMPSidecarStore) ?? XMPSidecarStore(rawURL: url)
   }
 
   private nonisolated static func makePhotoKitStore(
@@ -268,12 +289,10 @@ public final class BatchMetadataViewModel: Identifiable {
   }
 
   private func applyToPhotoKit(_ asset: AssetRef, id: String) async throws {
-    let store = try Self.makePhotoKitStore(id: id, root: photoKitSidecarRoot)
-    let existingXml = try await store.readWorkflowXML() ?? ""
-    var merged = XMPParser.parseMetadata(existingXml)
-    Self.applyTouched(touchedMetadata, into: &merged)
-
     guard let session = sessions[asset.id] else {
+      let store = try Self.makePhotoKitStore(id: id, root: photoKitSidecarRoot)
+      var merged = XMPParser.parseMetadata(try await store.readWorkflowXML() ?? "")
+      Self.applyTouched(touchedMetadata, into: &merged)
       try await applyToPhotoKitPrimary(store, metadata: merged)
       return
     }
@@ -284,33 +303,25 @@ public final class BatchMetadataViewModel: Identifiable {
     }
     let livePhotoKitStore = session.sidecarStore as? PhotoKitSidecarStore
     let reboundPrimaryStore = session.sidecarStore as? XMPSidecarStore
-    guard session.workflow.selectedVariantId == WorkflowContract.primaryVariantID,
-      session.primarySidecarStore is PhotoKitSidecarStore,
+    let applyToSessionPrimary = { [self] in
+      await session.sidecarUpdateTask?.value
+      let primary =
+        try (session.primarySidecarStore as? PhotoKitSidecarStore)
+        ?? Self.makePhotoKitStore(id: id, root: photoKitSidecarRoot)
+      var current = XMPParser.parseMetadata(try await primary.readWorkflowXML() ?? "")
+      Self.applyTouched(touchedMetadata, into: &current)
+      try await applyToPhotoKitPrimary(primary, metadata: current)
+    }
+    guard Self.editsPrimary(session), session.primarySidecarStore is PhotoKitSidecarStore,
       livePhotoKitStore != nil || reboundPrimaryStore != nil
     else {
-      await session.sidecarUpdateTask?.value
-      let primary: PhotoKitSidecarStore
-      if let activePrimary = session.primarySidecarStore as? PhotoKitSidecarStore {
-        primary = activePrimary
-      } else {
-        primary = try Self.makePhotoKitStore(id: id, root: photoKitSidecarRoot)
-      }
-      try await applyToPhotoKitPrimary(primary, metadata: merged)
+      try await applyToSessionPrimary()
       return
     }
-    let touched = touchedMetadata
-    try await session.setCulling { Self.applyTouchedCulling(touched, to: &$0) }
-    await session.sidecarUpdateTask?.value
     if let livePhotoKitStore {
-      await livePhotoKitStore.update(
-        model: session.model, culling: session.culling, metadata: merged)
-      try await livePhotoKitStore.writeConfirmed(
-        model: session.model, culling: session.culling)
+      try await applyLive(livePhotoKitStore, session: session, fallback: applyToSessionPrimary)
     } else if let reboundPrimaryStore {
-      await reboundPrimaryStore.update(
-        model: session.model, culling: session.culling, metadata: merged)
-      try await reboundPrimaryStore.writeConfirmed(
-        model: session.model, culling: session.culling)
+      try await applyLive(reboundPrimaryStore, session: session, fallback: applyToSessionPrimary)
     }
   }
 

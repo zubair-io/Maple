@@ -11,10 +11,22 @@ extension EditSession {
       let stream = await store.reconciliations()
       for await document in stream {
         guard let self, !Task.isCancelled, self.sidecarStore === store else { return }
-        await self.adopt(document, from: store)
+        _ = await self.adopt(document, from: store)
       }
     }
   }
+
+  /// Lets a confirmed write that follows start from the document the model represents:
+  /// the queued debounced write is dropped (the confirmed write supersedes it) and a merge
+  /// it already published is adopted, waiting out an adoption another task has begun.
+  func settleSidecarAdoption(from store: any AdoptionSettlingStore) async {
+    while let document = await store.settleForConfirmedWrite() {
+      guard isShowing(document, from: store) else { return }
+      guard await adopt(document, from: store) == .superseded else { return }
+    }
+  }
+
+  enum AdoptionOutcome { case confirmed, abandoned, superseded }
 
   /// Show the merge a store published. It is applied exactly like a confirmed workflow
   /// restore (no save is scheduled), so the next save never reverts it with the stale
@@ -22,25 +34,28 @@ extension EditSession {
   /// merges again against the document its model still represents.
   private func adopt(
     _ document: ReconciledSidecar, from store: any ReconcilingSidecarStoreProtocol
-  ) async {
+  ) async -> AdoptionOutcome {
     await workflow.waitForIdle()
     await sidecarUpdateTask?.value
-    guard isShowing(document, from: store) else { return }
+    guard isShowing(document, from: store) else { return .abandoned }
     let started = (sidecarUpdateGeneration, workflow.generation, transactions.nextID)
     guard let restored = try? await workflow.restoredState(document.xml, session: self) else {
-      return
+      return .abandoned
     }
-    guard isShowing(document, from: store),
-      started == (sidecarUpdateGeneration, workflow.generation, transactions.nextID)
-    else {
+    guard isShowing(document, from: store) else {
       workflow.releaseRasters(restored.0)
-      return
+      return .abandoned
+    }
+    guard started == (sidecarUpdateGeneration, workflow.generation, transactions.nextID) else {
+      workflow.releaseRasters(restored.0)
+      return .superseded
     }
     applyConfirmedWorkflowState(restored)
     if workflow.documentXmp != nil { try? workflow.adoptDocument(document.xml) }
     await store.confirmAdoption(of: document.xml)
     await rebuildUndoRing(from: document.xml, since: started.2)
     announcer.announce("Sidecar changed outside Maple was merged")
+    return .confirmed
   }
 
   private func isShowing(

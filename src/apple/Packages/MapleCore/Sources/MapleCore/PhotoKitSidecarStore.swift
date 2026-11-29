@@ -74,3 +74,17 @@ extension PhotoKitSidecarStore: ReconcilingSidecarStoreProtocol {
 
   public func confirmAdoption(of xml: String) async { await writer.confirmAdoption(of: xml) }
 }
+
+extension PhotoKitSidecarStore: AdoptionSettlingStore {
+  func settleForConfirmedWrite() async -> ReconciledSidecar? {
+    await writer.settleForConfirmedWrite()
+  }
+
+  func unsettledSidecarXML() async throws -> String? { try await writer.unsettledSidecarXML() }
+
+  func writeConfirmed(
+    model: AdjustmentModel, culling: CullingState, metadata: XmpMetadata
+  ) async throws {
+    try await writer.writeConfirmed(model: model, culling: culling, metadata: metadata)
+  }
+}

@@ -149,6 +149,36 @@ final class BatchMetadataSessionSafetyTests: EditorTestCase {
     XCTAssertEqual(history?.map(\.action), ["external"])
   }
 
+  func testMergeAwaitingAdoptionWhenTheBatchStartsIsNotRecordedTwice() async throws {
+    let raw = try makeRaw()
+    try await saveSidecar(exposure: 0, stars: 1, title: "Original", beside: raw)
+    let session = EditSession(asset: AssetRef(url: raw))
+    await session.loadSidecar()
+    let store = try XCTUnwrap(session.sidecarStore as? XMPSidecarStore)
+    let held = await store.reconciliations()
+    session.sidecarReconciliationTask?.cancel()
+    session.sidecarReconciliationTask = Task { for await _ in held {} }
+    defer { session.sidecarReconciliationTask?.cancel() }
+    let sidecar = SidecarPath.sidecarURL(for: raw)
+    let external = XMPSerializer.serialize(
+      model: AdjustmentModel(exposure: 2), culling: CullingState(stars: 3))
+    try external.write(to: sidecar, atomically: true, encoding: .utf8)
+    session.culling.flag = .pick
+    await session.sidecarUpdateTask?.value
+    await store.flush()
+
+    try await rate(4, [session.asset], sessions: [session.asset.id: session])
+
+    let (model, culling, _) = try reparse(raw)
+    XCTAssertEqual(model.exposure, 2, accuracy: 1e-9, "the outside edit survives the batch")
+    XCTAssertEqual(culling.stars, 4)
+    XCTAssertEqual(culling.flag, .pick)
+    XCTAssertEqual(session.model.exposure, 2, accuracy: 1e-9)
+    let history = try WorkflowSidecarCore.read(xmp: String(contentsOf: sidecar, encoding: .utf8))?
+      .history
+    XCTAssertEqual(history?.map(\.action), ["external"])
+  }
+
   func testUnreadableSidecarWithoutASessionIsAFailureNotADefaultsWrite() async throws {
     let raw = try makeRaw()
     let sidecar = SidecarPath.sidecarURL(for: raw)
