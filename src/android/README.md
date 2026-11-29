@@ -461,6 +461,28 @@ tokens and pending verifier/state are encrypted with an Android Keystore key, an
 tokens refresh once before retrying. Loopback HTTP is supported for development. Disconnect revokes
 the server session when reachable and always removes this device’s credentials.
 
+On the server's own network, data requests skip the public URL. Before the first request of a
+server, Maple reads its public `GET /api/network/local-address` (3 s timeout) and probes the
+advertised addresses strictly in order, the managed HTTPS hostname first and the legacy ip:port
+second (1.5 s each). An address is used only if it answers with a report that lists that same
+address, scheme and port. A server registered over HTTPS never uses a cleartext address, so tokens
+and photos stay under TLS and the certificate is checked normally. The first request waits at most
+5 s for this; after any failure the registered URL is used and the failure is remembered. The
+registered URL stays the identity of the connection: sign-in, token refresh, logout, stored
+credentials, document ids and cache keys never use the local route. A change of the default network
+(`ACCESS_NETWORK_STATE`) re-checks after 1 s: a working route is confirmed with the same probe and
+kept, and only a route that no longer answers falls back to a full resolve. The same re-check
+re-resolves a server that has no route. A GET or HEAD that fails over the local route before any HTTP
+status is read is sent once more to the registered URL; that fallback never retries on an HTTP
+status, and any other method is never resent. The token refresh after a 401 and the second ask for a
+first folder page after a 409 are unchanged and use the routed address. A route that fails is
+dropped and a re-check follows after about one second. Servers on this
+device or the emulator host alias (`localhost`, `127.0.0.0/8`, `::1`, `10.0.2.2`) are not routed.
+There is no setting and no re-check when the app returns to the foreground; the operator can
+override the advertised address on the server. The app's cleartext policy only allows loopback
+and the emulator alias, so an HTTP address on a real LAN never passes the probe and the registered
+URL is used.
+
 Library reads use the unified folder/image/thumb/preview routes. Server derivatives are
 freshness-checked by the server; Android 10/11 convert the server thumbnail to a private PNG because
 the OS has no AVIF decoder. Listings carry a thumbnail token that rides each tile request as `?v=`; a
