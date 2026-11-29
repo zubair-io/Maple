@@ -756,10 +756,14 @@ struct AppShell: View {
             // user lands on their photos, not the error screen.
             if let pending = pendingCloudReopen, pending.serverID == url {
               pendingCloudReopen = nil
-              loadCloudLibrary(
-                serverID: pending.serverID,
-                folderID: pending.folderID,
-                libraryPath: pending.libraryPath)
+              // The user chose nothing here: a replay must not forget the
+              // unreachable drive the restore is holding on to.
+              SourceRestore.asRestore {
+                loadCloudLibrary(
+                  serverID: pending.serverID,
+                  folderID: pending.folderID,
+                  libraryPath: pending.libraryPath)
+              }
             }
           }
         }

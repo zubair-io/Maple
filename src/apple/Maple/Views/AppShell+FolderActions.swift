@@ -218,23 +218,15 @@ extension AppShell {
       guard librarySelection == .folder(path: url.path) else { return }
       // Claim security scope via the root's bookmark. Child URLs live
       // inside the same scope on macOS, so a sandboxed read works.
-      var isStale = false
       let rootURL: URL?
-      #if os(macOS)
-        rootURL = try? URL(
-          resolvingBookmarkData: rootBookmark,
-          options: .withSecurityScope,
-          relativeTo: nil,
-          bookmarkDataIsStale: &isStale
-        )
-      #else
-        rootURL = try? URL(
-          resolvingBookmarkData: rootBookmark,
-          options: [],
-          relativeTo: nil,
-          bookmarkDataIsStale: &isStale
-        )
-      #endif
+      if case .resolved(let resolvedURL, let current) = SavedFolderBookmark.resolve(rootBookmark) {
+        rootURL = resolvedURL
+        if current != rootBookmark, currentRootBookmark == rootBookmark {
+          currentRootBookmark = current
+        }
+      } else {
+        rootURL = nil
+      }
       // Hold scope open for the whole browse session — the URL must be
       // bookmark-resolved (not built from `URL(fileURLWithPath:)`), so
       // we claim on `rootURL`. Sub-folder URLs inherit the scope.
@@ -285,24 +277,9 @@ extension AppShell {
     // sub-folders.
     Task { @MainActor in
       await ThumbnailLoader.shared.cancelAll()
-      var isStale = false
-      let url: URL?
-      #if os(macOS)
-        url = try? URL(
-          resolvingBookmarkData: folder.bookmark,
-          options: .withSecurityScope,
-          relativeTo: nil,
-          bookmarkDataIsStale: &isStale
-        )
-      #else
-        url = try? URL(
-          resolvingBookmarkData: folder.bookmark,
-          options: [],
-          relativeTo: nil,
-          bookmarkDataIsStale: &isStale
-        )
-      #endif
-      guard let folderURL = url else {
+      guard
+        case .resolved(let folderURL, let bookmark) = SavedFolderBookmark.resolve(folder.bookmark)
+      else {
         browseVM.isLoading = false
         browseVM.loadError = CocoaError(.fileReadNoPermission)
         return
@@ -315,7 +292,7 @@ extension AppShell {
       // Same synchronous prefix as `claimScope` above (no `await`
       // between them) — `activeScopeURL` and `currentRootBookmark`
       // become consistent in the same tick, closing the I2 gap.
-      currentRootBookmark = folder.bookmark
+      currentRootBookmark = bookmark
       // Scope-backed root for the VM so AssetRefs carry the token.
       browseVM.currentScopeRoot = folderURL
       // A bookmark may follow a moved folder to a different URL. The sidebar
@@ -341,12 +318,12 @@ extension AppShell {
         return
       }
       pruneSessionsForNewAssetList()
-      SourceSelectionStore.save(.filesystem(bookmark: folder.bookmark))
+      SourceSelectionStore.save(.filesystem(bookmark: bookmark))
       SavedFolderStore.upsert(
         SavedFolder(
           path: folder.path,
           displayName: folder.displayName,
-          bookmark: folder.bookmark,
+          bookmark: bookmark,
           lastOpened: Date()
         ))
     }

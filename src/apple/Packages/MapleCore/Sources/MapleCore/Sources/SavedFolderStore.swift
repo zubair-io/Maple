@@ -96,7 +96,13 @@ public enum SavedFolderStore {
     }
 
     public static func remove(path: String, from defaults: UserDefaults = .standard) {
-        let remaining = load(from: defaults).filter { $0.path != path }
+        let all = load(from: defaults)
+        let remaining = all.filter { $0.path != path }
+        if let unreachable = SourceSelectionStore.loadUnreachableFolder(from: defaults),
+            all.contains(where: { $0.path == path && $0.bookmark == unreachable })
+        {
+            SourceSelectionStore.clearUnreachableFolder(from: defaults)
+        }
         write(remaining, to: defaults)
         notifyChanged()
     }

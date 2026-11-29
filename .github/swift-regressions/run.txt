@@ -656,3 +656,7 @@ LocalNetworkReprobeTests
 # Preview read at the canonical sidecar path (#6070): one 8x4 AVIF in a temp folder,
 # with the source file and its freshness stamp the writer records.
 MapleSidecarPreviewReadTests
+# Saved-folder bookmark refresh and cold-start source restore (#5617, #5986): temp folders and isolated defaults.
+SavedFolderBookmarkTests
+SourceRestoreFolderTests
+SourceRestoreRememberedFolderTests
