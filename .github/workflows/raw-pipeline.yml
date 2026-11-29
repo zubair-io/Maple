@@ -615,6 +615,11 @@ jobs:
       - name: 'cargo test -p raw-core --features avif (AVIF panic barrier, #3517)'
         working-directory: src/raw-pipeline
         run: cargo test -p raw-core --features avif --test avif_corruption
+      # The encoder unit tests, including the pin that an edited derivative's
+      # direct AVIF export encodes exactly as the bitmap encoder at its tier (#6241).
+      - name: 'cargo test -p raw-core --features avif avif::tests (encoder tiers, #6241)'
+        working-directory: src/raw-pipeline
+        run: cargo test -p raw-core --features avif --lib avif::tests
       # Committed digests of the AV1 encoder's output, at every x86_64 level the
       # encoder can pick at run time (a level above the runner's CPU falls back
       # to the CPU's own); the digests were made with the assembly off.
