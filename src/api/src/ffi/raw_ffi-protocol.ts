@@ -96,6 +96,8 @@ export interface ExportRecipeRequest {
   recipeJson: string;
   filmPath: string | null;
   outPath: string;
+  /** A cached thumbnail or preview: the AVIF recipe at its long-edge tier's speed (#6241). */
+  derivative?: true;
 }
 /** Ask whether a sidecar document carries render adjustments (#5231). */
 export interface SidecarAdjustmentsRequest {

@@ -1,11 +1,9 @@
-import { randomUUID } from 'node:crypto';
-import { readFile, rm } from '../fs/mirrored.ts';
+import { readFile } from '../fs/mirrored.ts';
 import { SaxesParser } from 'saxes';
 import { xmpSidecarPath } from '../fs/xmp.ts';
 import { ffiPool } from '../ffi/ffi-pool.ts';
 import { filmLutDirectory } from '../ffi/film-lut-directory.ts';
 import { DEFAULT_EXPORT_RECIPE } from '../generated/export-recipe.generated.ts';
-import { renderImageThumbToFileViaPool } from './bitmap-pool.ts';
 import { child as childLogger } from '../log.ts';
 import { removeDuplicateAttributes } from '../../../web/projects/maple-common/src/lib/xmp/xmp-duplicate-attributes.ts';
 
@@ -82,20 +80,19 @@ export async function renderRawSidecarDerivative(
   // a concurrent save nor a missing film LUT can silently lose edits (#3971, #3976).
   const xml = wellFormedSidecar(source, xmpPath);
   if (!(await ffiPool().sidecarHasRenderAdjustments(xml))) return null;
-  const snapshotPath = `${outPath}.tmp.develop.${randomUUID()}`;
-  const jpegPath = `${snapshotPath}.jpg`;
-  try {
-    const recipe = { ...DEFAULT_EXPORT_RECIPE, quality: 90, maxLongEdge: maxPx };
-    const developed = await ffiPool()
-      .exportRecipeToFile(rawPath, xml, JSON.stringify(recipe), await filmLutDirectory(), jpegPath)
-      .catch((error: unknown) => {
-        throw isUnsupportedSource(error) ? new AuthoredSidecarRenderError(rawPath, error) : error;
-      });
-    if (!developed) throw new Error(`RAW sidecar develop failed: ${rawPath}`);
-    const encoded = await renderImageThumbToFileViaPool(jpegPath, outPath, maxPx, quality, 'jpg');
-    if (!encoded.ok) throw new Error(`RAW sidecar AVIF encode failed: ${encoded.error ?? rawPath}`);
-    return true;
-  } finally {
-    await rm(jpegPath, { force: true });
-  }
+  const recipe = { ...DEFAULT_EXPORT_RECIPE, format: 'avif', quality, maxLongEdge: maxPx };
+  const developed = await ffiPool()
+    .exportRecipeToFile(
+      rawPath,
+      xml,
+      JSON.stringify(recipe),
+      await filmLutDirectory(),
+      outPath,
+      'derivative',
+    )
+    .catch((error: unknown) => {
+      throw isUnsupportedSource(error) ? new AuthoredSidecarRenderError(rawPath, error) : error;
+    });
+  if (!developed) throw new Error(`RAW sidecar develop failed: ${rawPath}`);
+  return true;
 }

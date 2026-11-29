@@ -73,13 +73,13 @@ describe('a sidecar that repeats an attribute still develops (#5475)', () => {
   });
 
   async function expectedPixels(maxPx: number, quality: number, xml: string) {
-    const jpeg = join(directory, `oracle-${maxPx}.jpg`);
-    const avif = `${jpeg}.avif`;
-    const recipe = { ...DEFAULT_EXPORT_RECIPE, quality: 90, maxLongEdge: maxPx };
+    const png = join(directory, `oracle-${maxPx}.png`);
+    const avif = `${png}.avif`;
+    const recipe = { ...DEFAULT_EXPORT_RECIPE, format: 'png', quality: null, maxLongEdge: maxPx };
     expect(
-      await ffiPool().exportRecipeToFile(rawPath, xml, JSON.stringify(recipe), filmLuts, jpeg),
+      await ffiPool().exportRecipeToFile(rawPath, xml, JSON.stringify(recipe), filmLuts, png),
     ).toBe(true);
-    expect(await ffiPool().renderBitmapThumbToFile(jpeg, avif, maxPx, quality, 'jpg')).toEqual({
+    expect(await ffiPool().renderBitmapThumbToFile(png, avif, maxPx, quality, 'png')).toEqual({
       ok: true,
     });
     return (await maple(avif).toRaw()).data;

@@ -85,6 +85,15 @@ export interface RawFfi {
     filmPath: string | null,
     outPath: string,
   ): string | null;
+  /** `exportRecipeToFile` for a cached thumbnail or preview: an AVIF recipe
+   * encoded at its long-edge tier's speed. Absent on a dylib built before #6241. */
+  exportDerivativeToFile?(
+    rawPath: string,
+    xmp: string,
+    recipeJson: string,
+    filmPath: string | null,
+    outPath: string,
+  ): string | null;
   /** Whether a sidecar document parses, exactly as the recipe renderer parses
    * it, to anything other than the default model. Absent on a dylib built
    * before #5231; callers then treat the sidecar as authored. */
@@ -284,8 +293,10 @@ function loadFfi(): RawFfi | null {
 
     const xmpHasRenderAdjustments = bindSidecarAdjustmentCheck(libPath);
     const embeddedPreviewProbe = bindPreviewProbe(libPath);
+    const exportDerivativeToFile = bindDerivativeExport(libPath);
     return {
       ...(xmpHasRenderAdjustments ? { xmpHasRenderAdjustments } : {}),
+      ...(exportDerivativeToFile ? { exportDerivativeToFile } : {}),
       ...(embeddedPreviewProbe ? { embeddedPreviewProbe } : {}),
       asShotWhiteBalance(rawAbsPath) {
         const raw = Buffer.from(rawAbsPath + '\0');
@@ -425,6 +436,43 @@ function bindPreviewProbe(libPath: string): RawFfi['embeddedPreviewProbe'] {
     log.warn(
       { libPath, err: err instanceof Error ? err.message : err },
       'maple_embedded_preview_probe unavailable; extraction memory is reserved by file size',
+    );
+    return undefined;
+  }
+}
+
+/** Bound on its own so a dylib that predates the symbol still loads every
+ * other entry; the child then reports that the dylib needs a rebuild. */
+function bindDerivativeExport(libPath: string): RawFfi['exportDerivativeToFile'] {
+  try {
+    const { dlopen, FFIType, ptr } = require('bun:ffi') as typeof BunFfi;
+    const { symbols } = dlopen(libPath, {
+      maple_export_recipe_derivative_to_file: {
+        args: [FFIType.ptr, FFIType.ptr, FFIType.ptr, FFIType.ptr, FFIType.ptr],
+        returns: FFIType.i32,
+      },
+      maple_last_error: { args: [], returns: FFIType.cstring },
+    });
+    const text = (value: string) => Buffer.from(value + '\0', 'utf-8');
+    return (rawPath, xmp, recipeJson, filmPath, outPath) => {
+      const raw = text(rawPath);
+      const document = text(xmp);
+      const recipe = text(recipeJson);
+      const film = filmPath === null ? null : text(filmPath);
+      const out = text(outPath);
+      const rc = symbols.maple_export_recipe_derivative_to_file(
+        ptr(raw),
+        ptr(document),
+        ptr(recipe),
+        film === null ? null : ptr(film),
+        ptr(out),
+      );
+      return rc === 0 ? null : String(symbols.maple_last_error() ?? `derivative export rc ${rc}`);
+    };
+  } catch (err) {
+    log.warn(
+      { libPath, err: err instanceof Error ? err.message : err },
+      'maple_export_recipe_derivative_to_file unavailable; edited RAW derivatives need a raw-ffi rebuild',
     );
     return undefined;
   }
