@@ -39,7 +39,6 @@ pub const fn corpus_paths(source: EvidenceSource) -> &'static [&'static str] {
             // writer must stale the record even when no test file moved.
             EvidenceSource::SidecarContractApple => &[
                 "src/apple/Packages/MapleCore/Tests/MapleCoreTests/SidecarContractSupport.swift",
-                "src/apple/Packages/MapleCore/Tests/MapleCoreTests/SidecarTransactionContractCloudTests.swift",
                 "src/apple/Packages/MapleCore/Tests/MapleCoreTests/SidecarTransactionContractFilesystemTests.swift",
                 "src/apple/Packages/MapleCore/Tests/MapleCoreTests/SidecarTransactionContractPhotoKitTests.swift",
                 "src/apple/Packages/MapleCore/Tests/MapleCoreTests/SidecarTransactionContractSMBTests.swift",
@@ -77,8 +76,6 @@ pub const fn corpus_paths(source: EvidenceSource) -> &'static [&'static str] {
                 "src/apple/Packages/MapleCore/Sources/MapleCore/BatchMetadataFields.swift",
                 "src/apple/Packages/MapleCore/Sources/MapleCore/Sources/FilesystemSource.swift",
                 "src/apple/Packages/MapleCore/Sources/MapleCore/Sources/PhotoKitSource.swift",
-                "src/apple/Packages/MapleCore/Sources/MapleCore/Cloud/CloudSidecarStore.swift",
-                "src/apple/Packages/MapleCore/Sources/MapleCore/Cloud/CloudSidecarStore+Variants.swift",
                 "src/apple/Packages/MapleCore/Sources/MapleCore/Sources/SMBSource.swift",
                 "src/apple/Packages/MapleCore/Sources/MapleCore/Sources/SMBSource+Sidecar.swift",
                 "src/apple/Packages/MapleCore/Tests/MapleCoreTests/XMPCanonicalFormatTests.swift",

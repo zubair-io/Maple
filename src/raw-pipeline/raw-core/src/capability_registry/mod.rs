@@ -441,7 +441,7 @@ impl EvidenceSource {
             EvidenceSource::GreyDcp => 5,
             EvidenceSource::ColorChart => 8,
             EvidenceSource::ColorHarness => 796,
-            EvidenceSource::SidecarContractApple => 12,
+            EvidenceSource::SidecarContractApple => 9,
             EvidenceSource::SidecarContractApi => 4,
             // 19: the high-amount sharpen undershoot case (#4112) joins the 18
             // raw-wasm gpu_render parity cases; the Auto-fit regressions (#4171)
