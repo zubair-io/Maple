@@ -66,6 +66,8 @@ mod preview_tests {
     ///    never the full-res RAW-as-JPEG beside it).
     ///  - test_0016: Sigma X3F — rawler has no full/preview/thumbnail and no IFD
     ///    tree; recovered via the embedded-JPEG byte scan.
+    ///  - test_0006 / test_0007: a 1024 px preview SubIFD precedes the full-size
+    ///    one, which must win (#6240).
     /// The 680×512 assertion on test_0015 is the non-circular CANARY: the file's
     /// CFA RAW is 4080×3072, so grabbing the RAW (or the wrong IFD) fails loudly.
     #[test]
@@ -76,6 +78,8 @@ mod preview_tests {
             ("test_0015.dng", "dng", Some((680, 512))), // preview, NOT the 4080×3072 CFA RAW
             ("test_0013.DNG", "dng", None), // preview 4032×3024 (== RAW dims; ΔE-checked elsewhere)
             ("test_0016.X3F", "x3f", None), // Sigma X3F preview via byte scan
+            ("test_0006.DNG", "dng", Some((5760, 3840))), // full-size preview, NOT the 1024 px one before it (#6240)
+            ("test_0007.DNG", "dng", Some((5760, 3840))),
         ];
         for (name, ext, dims) in cases {
             let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
