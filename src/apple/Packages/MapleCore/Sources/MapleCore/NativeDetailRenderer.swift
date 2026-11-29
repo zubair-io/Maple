@@ -95,6 +95,14 @@ enum NativeDetailLOD {
   }
 }
 
+/// A decoded native-detail patch and the chroma NR grid origin of the whole
+/// native frame it was cut from (#6246); the windowed chain adds the patch's
+/// place in that frame.
+struct NativeDetailPatch {
+  let image: CIImage
+  let nrGridOrigin: SIMD2<Int32>
+}
+
 /// Session-scoped, single-handle visible-region renderer. The handle cache key
 /// uses only decode-baked fields, so normal slider changes reuse the decoded
 /// mosaic; changes such as highlight recovery reopen it correctly.
@@ -112,7 +120,7 @@ actor NativeDetailRenderer {
     asset: AssetRef,
     sourceRect: CGRect,
     model: AdjustmentModel
-  ) throws -> CIImage {
+  ) throws -> NativeDetailPatch {
     guard !Task.isCancelled else { throw CancellationError() }
     guard let url = asset.primaryURL else { throw PipelineError.noByteSource }
 
@@ -194,13 +202,14 @@ actor NativeDetailRenderer {
     }
 
     let colorSpace = CGColorSpace(name: CGColorSpace.extendedLinearITUR_2020)!
-    return CIImage(
+    let image = CIImage(
       bitmapData: imageData.pixels,
       bytesPerRow: imageData.width * imageData.bytesPerPixel,
       size: CGSize(width: imageData.width, height: imageData.height),
       format: .RGBAf,
       colorSpace: colorSpace
     )
+    return NativeDetailPatch(image: image, nrGridOrigin: imageData.nrGridOrigin)
   }
 
   private static func modificationDate(for url: URL) -> Date {

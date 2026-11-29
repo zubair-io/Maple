@@ -97,7 +97,8 @@ enum PersonSkinRangeInitializer {
       iso: decoded.iso,
       wbFrame: decoded.wbFrame,
       whitesAnchorEv: decoded.whitesAnchorEv,
-      nrSamplingScale: decoded.nrSamplingScale
+      nrSamplingScale: decoded.nrSamplingScale,
+      nrGridOrigin: decoded.nrGridOrigin
     )
     let curves = PipelineRenderer.ChainToneCurves(model: model)
     var output = MapleRangeSeed()

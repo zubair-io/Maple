@@ -151,6 +151,7 @@ public actor RenderActor {
   var decodedAeGain: Float = 1.0
   var decodedWhitesAnchorEv: Float = .nan
   var decodedNrSamplingScale: Float = 1
+  var decodedNrGridOrigin: SIMD2<Int32> = .zero
 
   /// Actual camera and lens resolver metadata owned by the cached decoded RAW.
   var decodedCameraSupport: RawCameraSupport?
@@ -207,15 +208,15 @@ public actor RenderActor {
   /// from it never accidentally matches a different asset's upload).
   var decodeGeneration: UInt64 = 0
 
-  /// (image, noiseProfile, iso, wbFrame, aeGain, whitesAnchorEv, nrSamplingScale, hasLensCorrections, lensCorrectionCaInert,
-  /// lensCorrectionDistortionInert, cameraSupport, captureBase) — see `SceneLinearDecodeResult`'s doc for each field
-  /// (#1709 fix 4 / #1781 / #1167,#2070 / #2231,#3189 / #5381). Non-RAW yields
-  /// (image, nil, 0, nil, 1.0, .nan, 1.0, false, true, true, nil, nil).
+  /// (image, noiseProfile, iso, wbFrame, aeGain, whitesAnchorEv, nrSamplingScale, nrGridOrigin, hasLensCorrections,
+  /// lensCorrectionCaInert, lensCorrectionDistortionInert, cameraSupport, captureBase) — see `SceneLinearDecodeResult`'s
+  /// doc for each field (#1709 fix 4 / #1781 / #1167,#2070 / #6246 / #2231,#3189 / #5381). Non-RAW yields
+  /// (image, nil, 0, nil, 1.0, .nan, 1.0, .zero, false, true, true, nil, nil).
   var decodeTask:
     Task<
       (
-        CIImage, [Float]?, UInt32, WbSliderFrame?, Float, Float, Float, Bool, Bool, Bool,
-        RawCameraSupport?, CaptureBase?
+        CIImage, [Float]?, UInt32, WbSliderFrame?, Float, Float, Float, SIMD2<Int32>, Bool, Bool,
+        Bool, RawCameraSupport?, CaptureBase?
       )?,
       Never
     >?
@@ -401,7 +402,8 @@ public actor RenderActor {
       noiseProfile: decodeResult.noiseProfile,
       iso: decodeResult.iso,
       wbFrame: decodeResult.wbFrame, whitesAnchorEv: decodeResult.whitesAnchorEv,
-      nrSamplingScale: decodeResult.nrSamplingScale
+      nrSamplingScale: decodeResult.nrSamplingScale,
+      nrGridOrigin: decodeResult.nrGridOrigin
     )
   }
 

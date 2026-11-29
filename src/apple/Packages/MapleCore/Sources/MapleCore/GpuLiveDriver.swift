@@ -229,6 +229,7 @@ public final class GpuLiveDriver {
     identity: GpuUploadIdentity, noiseProfile: [Float]? = nil, iso: UInt32 = 0,
     whitesAnchorEv: Float = .nan,
     nrSamplingScale: Float = 1,
+    nrGridOrigin: SIMD2<Int32> = .zero,
     wbFrame: WbSliderFrame? = nil,
     pixels: @escaping @Sendable () throws -> [Float]
   ) async throws {
@@ -236,7 +237,7 @@ public final class GpuLiveDriver {
     guard !isOpen(coveringWidth: width, height: height, identity: identity) else { return }
     let exports = GpuUploadExports(
       noiseProfile: noiseProfile, iso: iso, whitesAnchorEv: whitesAnchorEv,
-      nrSamplingScale: nrSamplingScale)
+      nrSamplingScale: nrSamplingScale, nrGridOrigin: nrGridOrigin)
     if try await replaceUploadedImage(
       width: width, height: height, inputShape: inputShape, identity: identity,
       exports: exports, wbFrame: wbFrame, pixels: pixels)
@@ -258,7 +259,8 @@ public final class GpuLiveDriver {
       try Task.checkCancellation()
       let prepared = try GpuLiveSession(
         pixels: data, width: width, height: height, noiseProfile: noiseProfile, iso: iso,
-        whitesAnchorEv: whitesAnchorEv, nrSamplingScale: nrSamplingScale)
+        whitesAnchorEv: whitesAnchorEv, nrSamplingScale: nrSamplingScale,
+        nrGridOrigin: nrGridOrigin)
       if Task.isCancelled {
         await prepared.close()
         throw CancellationError()

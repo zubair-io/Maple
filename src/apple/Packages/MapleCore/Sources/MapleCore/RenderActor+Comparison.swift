@@ -66,7 +66,7 @@ extension RenderActor {
           asShot: anchor, decodedAtModel: model, profileLUT: profileLUT,
           noiseProfile: raw.noiseProfile, iso: raw.iso, wbFrame: raw.wbFrame,
           whitesAnchorEv: raw.whitesAnchorEv, nrSamplingScale: raw.nrSamplingScale,
-          targetPrimariesOverride: filmActive ? .srgb : nil)
+          nrGridOrigin: raw.nrGridOrigin, targetPrimariesOverride: filmActive ? .srgb : nil)
       } else {
         processed = pipeline.processSceneLinearNonRaw(
           decoded: decoded, model: model, targetSize: boundedTarget,

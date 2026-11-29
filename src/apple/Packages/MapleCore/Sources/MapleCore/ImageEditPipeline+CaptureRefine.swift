@@ -40,6 +40,7 @@ extension ImageEditPipeline {
       wbFrame: imageData.wbFrame,
       aeGain: imageData.aeGain,
       whitesAnchorEv: imageData.whitesAnchorEv, nrSamplingScale: imageData.nrSamplingScale,
+      nrGridOrigin: imageData.nrGridOrigin,
       hasLensCorrections: imageData.hasLensCorrections,
       lensCorrectionCaInert: imageData.lensCorrectionCaInert,
       lensCorrectionDistortionInert: imageData.lensCorrectionDistortionInert,

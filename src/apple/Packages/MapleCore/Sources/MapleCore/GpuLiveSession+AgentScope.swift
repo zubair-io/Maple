@@ -12,7 +12,7 @@ extension GpuLiveSession {
       from: model, asShotCCT: asShotCCT,
       asShotTint: asShotTint, inputShape: inputShape, wbFrame: wbFrame,
       whitesAnchorEv: whitesAnchorEv, nrSamplingScale: nrSamplingScale,
-      targetColorSpace: .srgb, scopeEnabled: true, scopeLayer: layer)
+      nrGridOrigin: nrGridOrigin, targetColorSpace: .srgb, scopeEnabled: true, scopeLayer: layer)
     let rect = AgentScopePixels.bufferRegion(region, width: width, height: height)
     var output = [UInt8](repeating: 0, count: ScopeSnapshot.maxDim * ScopeSnapshot.maxDim * 4)
     var outWidth: UInt32 = 0

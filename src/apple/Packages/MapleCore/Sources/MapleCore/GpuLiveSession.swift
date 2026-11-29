@@ -89,6 +89,8 @@ public actor GpuLiveSession {
   let iso: UInt32
   let whitesAnchorEv: Float
   let nrSamplingScale: Float
+  /// The upload's chroma NR grid origin in the developed frame (#6246).
+  let nrGridOrigin: SIMD2<Int32>
 
   /// The per-image Auto Profile artifacts (fit once via `fitAutoProfile`); `nil`
   /// until fit, or when the image has no Auto tail (plain AgX / Neutral).
@@ -151,7 +153,8 @@ public actor GpuLiveSession {
   public init(
     pixels: [Float], width: Int, height: Int, noiseProfile: [Float]? = nil, iso: UInt32 = 0,
     whitesAnchorEv: Float = .nan,
-    nrSamplingScale: Float = 1
+    nrSamplingScale: Float = 1,
+    nrGridOrigin: SIMD2<Int32> = .zero
   ) throws {
     self.width = width
     self.height = height
@@ -159,6 +162,7 @@ public actor GpuLiveSession {
     self.iso = iso
     self.whitesAnchorEv = whitesAnchorEv
     self.nrSamplingScale = nrSamplingScale
+    self.nrGridOrigin = nrGridOrigin
     let expected = width * height * 4
     guard pixels.count == expected, width > 0, height > 0 else {
       throw GpuLiveError(
@@ -315,7 +319,7 @@ public actor GpuLiveSession {
     let params = PipelineRenderer.makeGpuLiveParams(
       from: model, asShotCCT: asShotCCT, asShotTint: asShotTint,
       inputShape: inputShape, wbFrame: wbFrame, whitesAnchorEv: whitesAnchorEv,
-      nrSamplingScale: nrSamplingScale,
+      nrSamplingScale: nrSamplingScale, nrGridOrigin: nrGridOrigin,
       targetColorSpace: targetColorSpace,
       scopeEnabled: scopeEnabled, scopeLayer: scopeLayer
     )
@@ -381,7 +385,7 @@ public actor GpuLiveSession {
       asShotTint: asShotTint,
       inputShape: inputShape,
       wbFrame: wbFrame, whitesAnchorEv: whitesAnchorEv, nrSamplingScale: nrSamplingScale,
-      targetColorSpace: targetColorSpace
+      nrGridOrigin: nrGridOrigin, targetColorSpace: targetColorSpace
     )
     var out = [UInt8](repeating: 0, count: width * height * 3)
     let rc = withGpuLiveParams(params, curves: model) { pp in

@@ -34,6 +34,7 @@ extension RenderActor {
     // (matches `MapleSceneLinearImageData.aeGain`'s default).
     self.decodedWhitesAnchorEv = .nan
     self.decodedNrSamplingScale = 1
+    self.decodedNrGridOrigin = .zero
     self.decodedAeGain = 1.0
     // Seeded previews carry no camera-support metadata or lens-correction
     // export (#2231). Clear both, like `decodedWbFrame` above, so stale
@@ -70,6 +71,7 @@ extension RenderActor {
     self.decodedWbFrame = nil  // #1781 — see `seed(...)`
     self.decodedWhitesAnchorEv = .nan
     self.decodedNrSamplingScale = 1
+    self.decodedNrGridOrigin = .zero
     self.decodedAeGain = 1.0  // #1167/#2070 — see `seed(...)`
     self.decodedCameraSupport = nil
     self.decodedHasLensCorrections = false  // #2231/#3189 — see `seed(...)`

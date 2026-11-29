@@ -184,7 +184,7 @@ final class NativeDetailPerfTests: XCTestCase {
     //    here and the develop below would never run. The returned patch
     //    dimensions must match the requested develop rect — i.e. the tile
     //    path produced the patch, it did not silently fall back.
-    let warm: CIImage
+    let warm: NativeDetailPatch
     do {
       warm = try await renderer.render(
         asset: asset,
@@ -200,12 +200,12 @@ final class NativeDetailPerfTests: XCTestCase {
       return
     }
     XCTAssertEqual(
-      warm.extent.width, developRect.width, accuracy: 1.0,
+      warm.image.extent.width, developRect.width, accuracy: 1.0,
       "developed patch width must match the requested tile rect "
         + "(native-detail path ran, not the whole-image fallback)"
     )
     XCTAssertEqual(
-      warm.extent.height, developRect.height, accuracy: 1.0,
+      warm.image.extent.height, developRect.height, accuracy: 1.0,
       "developed patch height must match the requested tile rect "
         + "(native-detail path ran, not the whole-image fallback)"
     )
@@ -251,8 +251,8 @@ final class NativeDetailPerfTests: XCTestCase {
       let end = ContinuousClock.now
       // The develop must produce the full requested patch (size held
       // constant → no boundary shrink measuring less work).
-      XCTAssertEqual(patch.extent.width, shifted.width, accuracy: 1.0)
-      XCTAssertEqual(patch.extent.height, shifted.height, accuracy: 1.0)
+      XCTAssertEqual(patch.image.extent.width, shifted.width, accuracy: 1.0)
+      XCTAssertEqual(patch.image.extent.height, shifted.height, accuracy: 1.0)
       samples.append(SliderTickPerfHarness.elapsedMs(from: start, to: end))
     }
 

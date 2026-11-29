@@ -38,30 +38,6 @@ import Foundation
 extension EditSession {
   // MARK: - Unified decode + render
 
-  /// Auto Profile (#812) — resolve (and cache) the per-image display-space
-  /// CIColorCube for a CPU-path render. In `decodeAndRender`, call only from
-  /// the CPU-fallback branches (after `presentViaGpuLive` has declined the
-  /// frame): the fit is a cold JPEG-extract + develop the first time per
-  /// image (seconds + a multi-GB develop transient on a 100MP RAW), and
-  /// when the GPU live present handles the frame it does its own fit —
-  /// computing this before attempting the present burns that cost on a
-  /// result the GPU path never uses (#2034). `AutoProfileLUT` caches the
-  /// baked cube keyed on URL+mtime+quality so slider ticks reuse it, and its
-  /// status is the core's actual fit outcome (#5458). The editor decode path develops at `.preview` (RenderActor's sharedDecode +
-  /// decodeSceneLinear* default to `.preview`), so the curve is fit at
-  /// `.preview` to match the displayed buffer (#844).
-  func autoProfileLUTForCPURender(asset: AssetRef, model m: AdjustmentModel) async
-    -> AutoProfileLUT.Resolution
-  {
-    guard asset.isRaw, m.profile == .auto,
-      let url = try? await renderActor.rawRenderSource.url(for: asset)
-    else { return AutoProfileLUT.Resolution(filter: nil, status: .unavailable) }
-    let scope = asset.scopeParentURL ?? url.deletingLastPathComponent()
-    let accessing = scope.startAccessingSecurityScopedResource()
-    defer { if accessing { scope.stopAccessingSecurityScopedResource() } }
-    return await AutoProfileLUT.shared.resolve(forRawAt: url, profile: m.profile, quality: .preview)
-  }
-
   func decodeAndRender(targetSize: CGSize?, phase: RenderPhase, gen: UInt64? = nil) async {
     if let error = partialWhiteBalanceImportError, model.partialWhiteBalance != nil {
       settleAutoFitFailure(assetID: asset.id, profile: model.profile, revision: autoFitRevision)
@@ -269,7 +245,11 @@ extension EditSession {
           decoded: gpuCached, targetSize: gpuTarget, gen: gen,
           decodeGeneration: snapshot.decodeGeneration, appliedCrop: appliedCrop,
           noiseProfile: cachedNoiseProfile, iso: cachedISO, whitesAnchorEv: snapshot.whitesAnchorEv,
-          nrSamplingScale: snapshot.nrSamplingScale, wbFrame: cachedWbFrame
+          nrSamplingScale: snapshot.nrSamplingScale,
+          nrGridOrigin: CropImageStage.nrGridOrigin(
+            frameOrigin: snapshot.nrGridOrigin, crop: crop, bufferSize: cached.extent.size,
+            nativeSize: cropNativeSize),
+          wbFrame: cachedWbFrame
         ) {
           return
         }
@@ -323,6 +303,7 @@ extension EditSession {
               iso: cachedISO,
               wbFrame: cachedWbFrame, whitesAnchorEv: snapshot.whitesAnchorEv,
               nrSamplingScale: snapshot.nrSamplingScale,
+              nrGridOrigin: snapshot.nrGridOrigin,
               targetPrimariesOverride: filmActive ? .srgb : nil
             )
           }
@@ -408,7 +389,11 @@ extension EditSession {
           decodeGeneration: freshSnapshot.decodeGeneration, appliedCrop: appliedCrop,
           noiseProfile: freshNoiseProfile, iso: freshISO,
           whitesAnchorEv: freshSnapshot.whitesAnchorEv,
-          nrSamplingScale: freshSnapshot.nrSamplingScale, wbFrame: freshWbFrame
+          nrSamplingScale: freshSnapshot.nrSamplingScale,
+          nrGridOrigin: CropImageStage.nrGridOrigin(
+            frameOrigin: freshSnapshot.nrGridOrigin, crop: crop,
+            bufferSize: decoded.extent.size, nativeSize: cropNativeSize),
+          wbFrame: freshWbFrame
         ) {
           return
         }
@@ -455,6 +440,7 @@ extension EditSession {
               iso: freshISO,
               wbFrame: freshWbFrame, whitesAnchorEv: freshSnapshot.whitesAnchorEv,
               nrSamplingScale: freshSnapshot.nrSamplingScale,
+              nrGridOrigin: freshSnapshot.nrGridOrigin,
               targetPrimariesOverride: filmActive ? .srgb : nil
             )
           }
@@ -522,7 +508,8 @@ extension EditSession {
       // camera-JPEG-derived pixels reach the thumbnail (the decode's completion
       // re-kicks a render); nor does name-only Auto's As Shot frame (#4669).
       if phase == .refine, !isFullQualityDecoding, !m.awaitsImportedAutoPair,
-        await canPublishDerivedPixels() {
+        await canPublishDerivedPixels()
+      {
         // Use the cropped `displayImage` so the browse thumbnail +
         // rendered-preview cache reflect what the user sees (#638).
         let thumbSource = displayImage

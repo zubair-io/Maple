@@ -87,6 +87,7 @@ extension PipelineRenderer {
     wbFrame: WbSliderFrame? = nil,
     whitesAnchorEv: Float = .nan,
     nrSamplingScale: Float = 1,
+    nrGridOrigin: SIMD2<Int32> = .zero,
     targetColorSpace: CanvasColorSpace = .current,
     scopeEnabled: Bool = false,
     scopeLayer: Int32 = -1
@@ -97,6 +98,8 @@ extension PipelineRenderer {
     var p = MapleGpuLiveParams()
     p.whites_anchor_ev = whitesAnchorEv
     p.nr_sampling_scale = nrSamplingScale
+    p.nr_grid_origin_x = nrGridOrigin.x
+    p.nr_grid_origin_y = nrGridOrigin.y
 
     // --- white balance (DELTA when `asShotCCT/asShotTint` are supplied:
     //     the FFI computes `M_net = M_live · M_decoded⁻¹` matching

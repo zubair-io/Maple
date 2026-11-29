@@ -77,6 +77,7 @@ extension PipelineRenderer {
       wbFrame: WbSliderFrame(buffer: buf, creative: CaptureCreative(capture.creative)),
       aeGain: buf.ae_gain,
       whitesAnchorEv: buf.whites_anchor_ev, nrSamplingScale: buf.nr_sampling_scale,
+      nrGridOrigin: SIMD2(buf.nr_grid_origin_x, buf.nr_grid_origin_y),
       hasLensCorrections: buf.has_lens_corrections != 0,
       lensCorrectionCaInert: buf.lens_correction_ca_inert != 0,
       lensCorrectionDistortionInert: buf.lens_correction_distortion_inert != 0,

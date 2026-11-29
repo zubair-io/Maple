@@ -233,11 +233,13 @@ final class SceneLinearChainCache: @unchecked Sendable {
     height: Int,
     wbFrame: WbSliderFrame? = nil,
     whitesAnchorEv: Float = .nan,
-    nrSamplingScale: Float = 1
+    nrSamplingScale: Float = 1,
+    nrGridOrigin: SIMD2<Int32> = .zero
   ) -> Key {
     var h = Hasher()
     h.combine(whitesAnchorEv.bitPattern)
     h.combine(nrSamplingScale.bitPattern)
+    h.combine(nrGridOrigin)
 
     // Every scene-linear develop field the FFI chain
     // (`apply_scene_linear_chain`) applies, in chain order. The chain

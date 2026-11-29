@@ -13,6 +13,7 @@ struct GpuUploadExports {
   let iso: UInt32
   let whitesAnchorEv: Float
   let nrSamplingScale: Float
+  let nrGridOrigin: SIMD2<Int32>
 }
 
 extension GpuLiveDriver {
