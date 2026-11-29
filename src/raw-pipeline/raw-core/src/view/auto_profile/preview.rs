@@ -43,6 +43,7 @@ use image::DynamicImage;
 use rawler::decoders::RawDecodeParams;
 use rawler::rawsource::RawSource;
 
+use super::preview_presence;
 use super::preview_sources::{extract_in_process, PreviewSource};
 
 use crate::color::matrices::{M_REC2020_TO_SRGB, M_XYZ_D65_TO_REC2020};
@@ -77,14 +78,21 @@ pub fn extract_preview<P: AsRef<Path>>(path: P) -> Option<DynamicImage> {
 
 /// [`extract_preview`], telling "no tier yielded a preview" (`Ok(None)`) apart
 /// from "the file could not be opened" (`Err`), which says nothing about it.
+/// The definitive verdict is recorded for [`preview_presence::has_preview`],
+/// under the identity the file had before it was read.
 fn extract_preview_checked(path: &Path) -> std::io::Result<Option<DynamicImage>> {
-    match RawSource::new(path).map(|src| extract_preview_from_rawsource(&src)) {
+    let presence_key = preview_presence::path_key(path);
+    let extracted = match RawSource::new(path).map(|src| extract_preview_from_rawsource(&src)) {
         Ok(Some(img)) => Ok(Some(img)),
         in_process => match exiftool_preview(path)? {
             Some(img) => Ok(Some(img)),
             None => in_process,
         },
+    };
+    if let (Some(key), Ok(found)) = (presence_key, &extracted) {
+        preview_presence::record(key, found.is_some());
     }
+    extracted
 }
 
 /// A decoded embedded preview plus its detected color space — the unit the
@@ -264,8 +272,9 @@ pub fn extract_preview_display_oriented<P: AsRef<Path>>(path: P) -> Option<Dynam
 /// formats (matching how `raw-core/src/decode.rs` and `api.rs` hand bytes
 /// to rawler). Pass `""` if unknown — rawler will fall back to sniffing.
 pub fn extract_preview_from_bytes(bytes: &[u8], ext: &str) -> Option<DynamicImage> {
-    let src = rawsource_from_bytes(bytes, ext);
-    extract_preview_from_rawsource(&src)
+    let found = extract_preview_from_rawsource(&rawsource_from_bytes(bytes, ext));
+    preview_presence::record(preview_presence::bytes_key(bytes), found.is_some());
+    found
 }
 
 fn rawsource_from_bytes(bytes: &[u8], ext: &str) -> RawSource<'static> {

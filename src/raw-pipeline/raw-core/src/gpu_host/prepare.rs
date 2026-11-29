@@ -25,7 +25,7 @@ pub fn auto_will_fit(model: &AdjustmentModel, bytes: &[u8], ext: &str) -> bool {
     let key = auto_profile::cache::CacheKey::from_bytes(bytes, RenderQuality::Amaze);
     auto_profile::cache::get(&key).is_some()
         || auto_profile::cache::get_lut(&key).is_some()
-        || auto_profile::preview::extract_preview_from_bytes(bytes, ext).is_some()
+        || auto_profile::preview_presence::has_preview_from_bytes(bytes, ext)
 }
 
 /// The effective auto-exposure mode the stripped-prefix develop must use — the
