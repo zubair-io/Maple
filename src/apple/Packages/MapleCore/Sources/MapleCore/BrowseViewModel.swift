@@ -110,7 +110,7 @@ public final class BrowseViewModel {
   }
   @ObservationIgnored var pagedPhotoKitSource: PhotoKitSource?
   @ObservationIgnored var photoKitNextOffset = 0
-  @ObservationIgnored var photoKitTotalCount = 0
+  @ObservationIgnored public internal(set) var photoKitTotalCount = 0
   @ObservationIgnored var isLoadingPhotoKitPage = false
   @ObservationIgnored var photoKitPageWaiters: [UUID: AsyncStream<Void>.Continuation] = [:]
   static let photoKitPageSize = 42

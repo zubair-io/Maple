@@ -19,7 +19,14 @@
 // A report only counts if the display was awake, unlocked and showing the
 // window throughout every pass, which it records as `framesVisible`.
 // `MAPLE_SCROLL_RUN_REUSE=1` keeps the folder and its thumbnails from the
-// previous run, so "first" becomes the reopened-folder case. Paths are
+// previous run, so "first" becomes the reopened-folder case.
+// `MAPLE_SCROLL_RUN_PHOTOS=1` measures the Photos library instead of a folder:
+// no seed, and step 1 opens "All Photos" the way the sidebar does, failing the
+// run if access was not already granted or the library does not hold exactly
+// COUNT photos (so the grid cannot page during a pass). The report's `source`
+// says which was measured. Its thumbnails are cached under the app's Caches,
+// which the script empties for a fresh launch and keeps for a reopened one;
+// Photos' own system cache is never emptied. Paths are
 // absolute, or relative to the app's home directory (its container on iOS).
 // `src/scripts/measure_grid_scroll.sh` drives all of it.
 
@@ -37,7 +44,12 @@ import os
 private let scrollRunLog = Logger(subsystem: "app.justmaple.aperture", category: "scrollrun")
 
 struct GridScrollRunRequest {
-  let seed: URL
+  enum Source {
+    case folder(seed: URL)
+    case photos
+  }
+
+  let source: Source
   let count: Int
   let report: URL
   let reuse: Bool
@@ -46,12 +58,19 @@ struct GridScrollRunRequest {
   /// report instead of turning into a normal launch that never quits.
   static let current: GridScrollRunRequest? = {
     let environment = ProcessInfo.processInfo.environment
-    guard let seed = environment["MAPLE_SCROLL_RUN_SEED"], !seed.isEmpty else { return nil }
+    let source: Source
+    if environment["MAPLE_SCROLL_RUN_PHOTOS"] == "1" {
+      source = .photos
+    } else if let seed = environment["MAPLE_SCROLL_RUN_SEED"], !seed.isEmpty {
+      source = .folder(seed: resolve(seed))
+    } else {
+      return nil
+    }
     let report =
       environment["MAPLE_SCROLL_RUN_REPORT"].flatMap { $0.isEmpty ? nil : resolve($0) }
       ?? FileManager.default.temporaryDirectory.appendingPathComponent("maple-scroll-run.json")
     return GridScrollRunRequest(
-      seed: resolve(seed),
+      source: source,
       count: environment["MAPLE_SCROLL_RUN_COUNT"].flatMap(Int.init) ?? 0,
       report: report, reuse: environment["MAPLE_SCROLL_RUN_REUSE"] == "1")
   }()
@@ -108,14 +127,24 @@ extension AppShell {
       // An untouched iPad would dim and lock partway through a long run.
       UIApplication.shared.isIdleTimerDisabled = true
     #endif
-    let staged = try await Task.detached(priority: .userInitiated) {
-      try ScrollRunFolder.stage(seed: request.seed, count: request.count, reuse: request.reuse)
-    }.value
-    report.reusedFolder = staged.reused
     browseVM.gridFilter = .all
-    loadFolder(url: staged.url)
-    try await waitUntil("the folder listing published", timeout: .seconds(120)) {
-      browseVM.assets.count >= request.count
+    let stagedFolder: URL?
+    switch request.source {
+    case .folder(let seed):
+      report.source = "folder"
+      let staged = try await Task.detached(priority: .userInitiated) {
+        try ScrollRunFolder.stage(seed: seed, count: request.count, reuse: request.reuse)
+      }.value
+      report.reusedFolder = staged.reused
+      loadFolder(url: staged.url)
+      try await waitUntil("the folder listing published", timeout: .seconds(120)) {
+        browseVM.assets.count >= request.count
+      }
+      stagedFolder = staged.url
+    case .photos:
+      report.source = "photos"
+      try await openPhotosLibrary(minimumCount: request.count)
+      stagedFolder = nil
     }
     var found: GridScrollTarget?
     try await waitUntil("the grid became scrollable", timeout: .seconds(30)) {
@@ -131,8 +160,46 @@ extension AppShell {
     let primeStart = CACurrentMediaTime()
     try await cacheEveryThumbnail(on: grid)
     report.primeSeconds = CACurrentMediaTime() - primeStart
-    report.cachedThumbnails = ScrollRunFolder.cachedThumbnailCount(in: staged.url)
+    report.cachedThumbnails = cachedThumbnailCount(in: stagedFolder)
     try await measurePass("cached", on: grid, into: &report)
+  }
+
+  /// Photos thumbnails have no folder: the loader keeps them under the app's
+  /// Caches, keyed by each asset's stable id. Only the files are checked, so
+  /// counting leaves the in-memory cache as the warm-up walk left it.
+  private func cachedThumbnailCount(in stagedFolder: URL?) -> Int {
+    guard let stagedFolder else {
+      return browseVM.assets.count(where: {
+        ThumbnailDiskCache.shared.hasSourcelessThumbnailFile(
+          forKey: $0.stableID ?? $0.displayName)
+      })
+    }
+    return ScrollRunFolder.cachedThumbnailCount(in: stagedFolder)
+  }
+
+  private func openPhotosLibrary(minimumCount: Int) async throws {
+    let status = PhotoKitLibrary.authorizationStatus()
+    guard status == .authorized || status == .limited else {
+      throw GridScrollRunFailure(reason: "Photos access is not granted to the app")
+    }
+    loadPhotos(filter: .all)
+    try await waitUntil("the Photos listing published", timeout: .seconds(120)) {
+      browseVM.currentSource is PhotoKitSource || browseVM.loadError != nil
+    }
+    if let error = browseVM.loadError {
+      throw GridScrollRunFailure(reason: "the Photos listing failed: \(error)")
+    }
+    let total = browseVM.photoKitTotalCount
+    guard total == minimumCount else {
+      throw GridScrollRunFailure(
+        reason: "the Photos library has \(total) photos, not the \(minimumCount) requested")
+    }
+    try await waitUntil("the Photos pages loaded", timeout: .seconds(120)) {
+      if let last = browseVM.assets.last {
+        await browseVM.loadMorePhotoKitIfNeeded(appearing: last.id)
+      }
+      return browseVM.assets.count >= minimumCount
+    }
   }
 
   private func measurePass(
