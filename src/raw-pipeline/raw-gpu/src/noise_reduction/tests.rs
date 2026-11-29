@@ -110,6 +110,7 @@ pub(super) fn color_pass(amount: f32) -> NlmColorPass<'static> {
         nr_color: amount,
         noise_profile: Default::default(),
         iso: 100,
+        orientation: 1,
     }
 }
 

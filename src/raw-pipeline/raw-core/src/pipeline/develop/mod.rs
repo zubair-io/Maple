@@ -385,13 +385,17 @@ fn develop_after_colour(
     // in-kernel between-shifts check is what actually interrupts the freeze,
     // and this post-stage check turns a partial-then-cancelled pass into a
     // clean Err so the half-denoised buffer is never packed into a result.
+    let grid_origin =
+        noise_reduction::upright_grid_origin(raw.orientation, (scene.width, scene.height), (0, 0));
     stage("nr_color", || {
-        noise_reduction::apply_color_cancellable(
+        noise_reduction::apply_color_window_cancellable(
             &mut scene,
             model.nr_color,
             cancel,
             raw.noise_profile.as_deref(),
             raw.iso,
+            1.0,
+            grid_origin,
         )
     });
     dump_after("15_nr_color", &scene);

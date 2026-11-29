@@ -404,7 +404,7 @@ pub(super) fn develop_scene_linear_from_padded_mosaic(
             raw.noise_profile.as_deref(),
             raw.iso,
             1.0,
-            scene_origin,
+            noise_reduction::upright_grid_origin(raw.orientation, window.full, scene_origin),
         )
     });
     Ok(DevelopedTile {

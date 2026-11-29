@@ -339,3 +339,46 @@ fn a_non_finite_pixel_neither_panics_nor_spreads_past_the_reach() {
         }
     }
 }
+
+fn oriented(img: &Image, orientation: ExifOrientation) -> Image {
+    let flat: Vec<f32> = img.pixels.iter().flatten().copied().collect();
+    let (w, h, rgb) = crate::image::apply_orientation(&flat, img.width, img.height, orientation);
+    let mut out = Image::new(w, h, ColorSpace::SceneLinearRec2020);
+    out.pixels = rgb.chunks_exact(3).map(|p| [p[0], p[1], p[2]]).collect();
+    out
+}
+
+fn max_abs_diff(a: &Image, b: &Image) -> f32 {
+    a.pixels
+        .iter()
+        .flatten()
+        .zip(b.pixels.iter().flatten())
+        .map(|(x, y)| (x - y).abs())
+        .fold(0.0, f32::max)
+}
+
+/// Export filters the sensor-order develop and orients afterwards; the live
+/// chains filter the upright capture at origin `(0, 0)`. On an odd-sized
+/// frame every orientation must give the same pixels both ways, and
+/// anchoring the export at the sensor origin instead must not.
+#[test]
+fn a_sensor_order_frame_filters_like_its_upright_capture_in_every_orientation() {
+    let (w, h) = (17u32, 11u32);
+    let sensor = noisy(w, h, 7);
+    let mut sensor_anchored_differs = false;
+    for tag in 1..=8u16 {
+        let orientation = ExifOrientation::from_u16(tag);
+        let mut live = oriented(&sensor, orientation);
+        run(&mut live, 25.0, (0, 0));
+        let export_at = |origin: (i32, i32)| {
+            let mut export = sensor.clone();
+            run(&mut export, 25.0, origin);
+            oriented(&export, orientation)
+        };
+        let export = export_at(upright_grid_origin(orientation, (w, h), (0, 0)));
+        let error = max_abs_diff(&export, &live);
+        assert!(error < 1e-5, "orientation {tag}: export vs live {error:e}");
+        sensor_anchored_differs |= max_abs_diff(&export_at((0, 0)), &live) > 1e-3;
+    }
+    assert!(sensor_anchored_differs);
+}

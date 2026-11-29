@@ -361,6 +361,9 @@ pub struct NlmColorPass<'a> {
     /// coefficient combination (`is_chroma`), not the luma one.
     pub noise_profile: std::borrow::Cow<'a, [f32]>,
     pub iso: u32,
+    /// EXIF tag (1..=8) taking the buffer to the upright frame, whose 2×2
+    /// grid the native-density filter uses.
+    pub orientation: u32,
 }
 
 impl Pass for NlmColorPass<'_> {
@@ -401,7 +404,7 @@ impl Pass for NlmColorPass<'_> {
         // native residual (#6018).
         let modulation =
             NoiseModulation::from_profile(profile_slice(&self.noise_profile), self.iso, true);
-        let grid = native.then(|| HalfGrid::new(width, height, self.nr_color));
+        let grid = native.then(|| HalfGrid::new(width, height, self.nr_color, self.orientation));
         let l = modulation.dynamic.then(|| {
             let l = encode_extract_channel(ctx, encoder, src, width, height, Channel::L, "nr-l");
             match &grid {

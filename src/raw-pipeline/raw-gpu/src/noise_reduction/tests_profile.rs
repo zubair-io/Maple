@@ -194,6 +194,7 @@ fn color_pass_profiled(amount: f32) -> NlmColorPass<'static> {
         nr_color: amount,
         noise_profile: TEST_NOISE_PROFILE.as_slice().into(),
         iso: TEST_ISO,
+        orientation: 1,
     }
 }
 

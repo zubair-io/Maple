@@ -277,7 +277,8 @@ fn writeback_color(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num_w
 // ── Half-resolution chroma at native density (#6018) ──────────────────────────
 //
 // Mirror of raw-core's `noise_reduction_half_res.rs` with the block grid
-// anchored at the buffer origin (the GPU chain always runs on a whole frame).
+// of a whole frame, anchored to the upright frame: `offset_x` / `offset_y` are
+// the first pixel's parity in that grid.
 // `box_down` averages 2×2 blocks of a native plane; after the plane filter
 // runs on the half planes, `upsample_residual` rebuilds a native plane as the
 // bilinear (0.75 / 0.25) upsample of the denoised half plane plus the native
@@ -285,7 +286,9 @@ fn writeback_color(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num_w
 // `despeckle_strength` of the way into the range of the upsampled denoised
 // plane over the pixel's 3×3 neighbourhood (edge-replicated) widened by
 // `despeckle_margin`, so an isolated chroma spike does not survive the
-// add-back. Non-finite samples are left out of the range, and a non-finite
+// add-back, unless `DESPECKLE_SUPPORT` in-frame neighbours' own add-back lies
+// beyond that widened range on the same side (a thin colour line). Non-finite
+// samples are left out of the range and the support count, and a non-finite
 // value or a range with no finite sample is left alone, as on the CPU.
 // Summation order and the tap weights follow the CPU exactly.
 struct HalfParams {
@@ -296,7 +299,11 @@ struct HalfParams {
     residual_weight: f32,
     despeckle_strength: f32,
     despeckle_margin: f32,
-    _pad: u32,
+    offset_x: u32,
+    offset_y: u32,
+    _pad0: u32,
+    _pad1: u32,
+    _pad2: u32,
 };
 
 @group(0) @binding(0) var<uniform> bd_params: HalfParams;
@@ -311,21 +318,24 @@ fn box_down(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num_workgrou
     }
     let bx = i % bd_params.half_width;
     let by = i / bd_params.half_width;
-    let x_end = min(2u * bx + 2u, bd_params.width);
-    let y_end = min(2u * by + 2u, bd_params.height);
+    let x_start = max(2u * bx, bd_params.offset_x) - bd_params.offset_x;
+    let y_start = max(2u * by, bd_params.offset_y) - bd_params.offset_y;
+    let x_end = min(2u * bx + 2u - bd_params.offset_x, bd_params.width);
+    let y_end = min(2u * by + 2u - bd_params.offset_y, bd_params.height);
     var sum = 0.0;
-    for (var r = 2u * by; r < y_end; r = r + 1u) {
-        for (var c = 2u * bx; c < x_end; c = c + 1u) {
+    for (var r = y_start; r < y_end; r = r + 1u) {
+        for (var c = x_start; c < x_end; c = c + 1u) {
             sum = sum + bd_plane[r * bd_params.width + c];
         }
     }
-    bd_out[i] = sum / f32((x_end - 2u * bx) * (y_end - 2u * by));
+    bd_out[i] = sum / f32((x_end - x_start) * (y_end - y_start));
 }
 
-fn half_taps(i: u32, blocks: u32) -> vec2<u32> {
-    let near = i / 2u;
+fn half_taps(i: u32, blocks: u32, offset: u32) -> vec2<u32> {
+    let aligned = i + offset;
+    let near = aligned / 2u;
     var far = min(near + 1u, blocks - 1u);
-    if (i % 2u == 0u) {
+    if (aligned % 2u == 0u) {
         far = select(near - 1u, 0u, near == 0u);
     }
     return vec2<u32>(near, far);
@@ -343,9 +353,21 @@ fn half_sample_noisy(xt: vec2<u32>, yt: vec2<u32>) -> f32 {
         + 0.25 * (0.75 * up_noisy[yt.y * s + xt.x] + 0.25 * up_noisy[yt.y * s + xt.y]);
 }
 
+const DESPECKLE_SUPPORT: u32 = 2u;
+
+fn added_back(c: u32, r: u32) -> f32 {
+    return half_sample_denoised(c, r) + up_params.residual_weight
+        * (up_native[r * up_params.width + c]
+            - half_sample_noisy(half_taps(c, up_params.half_width, up_params.offset_x), half_taps(r, up_params.half_height, up_params.offset_y)));
+}
+
+fn beyond(v: f32, lo: f32, hi: f32) -> i32 {
+    return select(0, 1, v > hi) - select(0, 1, v < lo);
+}
+
 fn half_sample_denoised(c: u32, r: u32) -> f32 {
-    let xt = half_taps(c, up_params.half_width);
-    let yt = half_taps(r, up_params.half_height);
+    let xt = half_taps(c, up_params.half_width, up_params.offset_x);
+    let yt = half_taps(r, up_params.half_height, up_params.offset_y);
     let s = up_params.half_width;
     return 0.75 * (0.75 * up_denoised[yt.x * s + xt.x] + 0.25 * up_denoised[yt.x * s + xt.y])
         + 0.25 * (0.75 * up_denoised[yt.y * s + xt.x] + 0.25 * up_denoised[yt.y * s + xt.y]);
@@ -359,10 +381,7 @@ fn upsample_residual(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num
     }
     let c = i % up_params.width;
     let r = i / up_params.width;
-    let xt = half_taps(c, up_params.half_width);
-    let yt = half_taps(r, up_params.half_height);
-    let value = half_sample_denoised(c, r)
-        + up_params.residual_weight * (up_native[i] - half_sample_noisy(xt, yt));
+    let value = added_back(c, r);
     let cols = vec3<u32>(select(c - 1u, 0u, c == 0u), c, min(c + 1u, up_params.width - 1u));
     let rows = vec3<u32>(select(r - 1u, 0u, r == 0u), r, min(r + 1u, up_params.height - 1u));
     var lo = 0.0;
@@ -377,8 +396,23 @@ fn upsample_residual(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num
         }
     }
     let margin = up_params.despeckle_margin;
+    let own = beyond(value, lo - margin, hi + margin);
+    var support = 0u;
+    for (var k = 0u; k < 9u; k = k + 1u) {
+        let nc = i32(c) + i32(k % 3u) - 1;
+        let nr = i32(r) + i32(k / 3u) - 1;
+        let inside = k != 4u && nc >= 0 && nr >= 0
+            && nc < i32(up_params.width) && nr < i32(up_params.height);
+        if (own != 0 && inside) {
+            let v = added_back(u32(nc), u32(nr));
+            if (is_finite_f32(v) && beyond(v, lo - margin, hi + margin) == own) {
+                support = support + 1u;
+            }
+        }
+    }
     let clamped = value + up_params.despeckle_strength * (clamp(value, lo - margin, hi + margin) - value);
-    up_out[i] = select(value, clamped, any_finite && is_finite_f32(value));
+    let keep = !any_finite || !is_finite_f32(value) || support >= DESPECKLE_SUPPORT;
+    up_out[i] = select(clamped, value, keep);
 }
 
 // Bit-pattern test: shader compilers may assume NaN and infinity never occur

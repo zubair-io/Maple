@@ -64,7 +64,7 @@ use rayon::prelude::*;
 #[path = "noise_reduction_half_res.rs"]
 mod half_res;
 use half_res::apply_color_half_res_cancellable;
-pub use half_res::HALF_RES_CHROMA_REACH_PX;
+pub use half_res::{upright_grid_origin, HALF_RES_CHROMA_REACH_PX};
 
 /// Native-density chroma NR with the despeckle clamp off (GPU parity gates).
 #[cfg(any(test, feature = "test-support"))]

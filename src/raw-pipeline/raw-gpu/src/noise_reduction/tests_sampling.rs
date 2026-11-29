@@ -52,6 +52,7 @@ fn check_sampling(ctx: &GpuContext, w: usize, h: usize) {
                 sampling_scale: scale,
                 noise_profile: profile.as_slice().into(),
                 iso: 200,
+                orientation: 1,
             }]);
             let max_error = cpu
                 .pixels

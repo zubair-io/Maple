@@ -22,12 +22,14 @@
 //! The block grid and the fixed 0.25 / 0.75 upsampling weights depend only
 //! on frame coordinates, so a tile or native window whose buffer starts at
 //! `origin` reproduces the whole-frame result away from its edges;
-//! [`HALF_RES_CHROMA_REACH_PX`] is that edge band.
+//! [`HALF_RES_CHROMA_REACH_PX`] is that edge band. The grid is anchored to
+//! the upright frame the live chains filter; a sensor-order buffer converts
+//! its origin with [`upright_grid_origin`].
 
 use super::{chroma_params, oklab_planes, CHROMA_PATCH_RADIUS};
 use crate::cancel::CancelToken;
 use crate::color::oklab::oklab_to_rec2020;
-use crate::image::{ColorSpace, Image};
+use crate::image::{ColorSpace, ExifOrientation, Image};
 use crate::stages::nlm::denoise_chroma_pair_cancellable;
 use rayon::prelude::*;
 
@@ -58,6 +60,32 @@ const DESPECKLE_SUPPORT: usize = 2;
 /// Output rows per parallel band; each band upsamples one extra row above and
 /// below for the clamp's 3×3 range and support test.
 const BAND_ROWS: usize = 32;
+
+/// The origin to filter a sensor-order buffer at `origin` in a developed
+/// frame of `frame` pixels with, so its 2×2 blocks are the blocks of the
+/// upright frame `orientation` produces. Reversing an odd-length axis moves
+/// every block boundary by one pixel; transposing swaps the axes, which the
+/// square blocks do not notice.
+pub fn upright_grid_origin(
+    orientation: ExifOrientation,
+    frame: (u32, u32),
+    origin: (i32, i32),
+) -> (i32, i32) {
+    use ExifOrientation::*;
+    let reversed_x = matches!(
+        orientation,
+        HorizontalFlip | Rotate180 | Transverse | Rotate270
+    );
+    let reversed_y = matches!(
+        orientation,
+        VerticalFlip | Rotate180 | Rotate90 | Transverse
+    );
+    let shift = |reversed: bool, len: u32| i32::from(reversed) * (len % 2) as i32;
+    (
+        origin.0 + shift(reversed_x, frame.0),
+        origin.1 + shift(reversed_y, frame.1),
+    )
+}
 
 /// Block grid of a buffer whose first pixel sits at frame coordinate
 /// `origin` along one axis.
@@ -135,9 +163,10 @@ impl Window<'_> {
     /// The add-back at column `c`, pulled `strength` of the way into the 3×3
     /// denoised range widened by [`DESPECKLE_MARGIN`] unless
     /// [`DESPECKLE_SUPPORT`] in-frame neighbours lie beyond it on the same
-    /// side. A non-finite value, or a neighbourhood with no finite denoised
-    /// sample (a NaN or infinite sensel nearby), is left alone for the endcap
-    /// scrub, exactly as before the clamp existed.
+    /// side; a non-finite neighbour never counts. A non-finite value, or a
+    /// neighbourhood with no finite denoised sample (a NaN or infinite sensel
+    /// nearby), is left alone for the endcap scrub, exactly as before the
+    /// clamp existed.
     fn despeckle(&self, c: usize, rows: [bool; 3], strength: f32) -> f32 {
         let value = self.added[self.w + c];
         let Some((lo, hi)) = self.range(c) else {
@@ -155,7 +184,7 @@ impl Window<'_> {
                 self.column(c, k % 3)
                     .map(|col| self.added[(k / 3) * self.w + col])
             })
-            .filter(|&v| side(v) == own)
+            .filter(|&v| v.is_finite() && side(v) == own)
             .count();
         if support >= DESPECKLE_SUPPORT {
             value

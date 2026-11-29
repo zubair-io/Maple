@@ -475,6 +475,7 @@ pub fn build_split<'a>(
         nr_color: inputs.nr_color,
         noise_profile: inputs.noise_profile.as_slice().into(),
         iso: inputs.iso,
+        orientation: inputs.mask_orientation,
     }));
     // View tail: AgX for every profile. Auto and Neutral differ only in the
     // Auto Profile tail layered on below; the AcrMatch branch that used to

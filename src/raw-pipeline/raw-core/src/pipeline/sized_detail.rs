@@ -44,14 +44,17 @@ pub(super) fn apply(
         return Err(Error::Cancelled);
     }
     let nr_sampling_scale = scene.nr_sampling_scale;
+    let grid_origin =
+        noise_reduction::upright_grid_origin(raw.orientation, (scene.width, scene.height), (0, 0));
     stage("sized_nr_color", || {
-        noise_reduction::apply_color_sampled_cancellable(
+        noise_reduction::apply_color_window_cancellable(
             scene,
             model.nr_color,
             cancel,
             raw.noise_profile.as_deref(),
             raw.iso,
             nr_sampling_scale,
+            grid_origin,
         )
     });
     dump_after("15_nr_color", scene);

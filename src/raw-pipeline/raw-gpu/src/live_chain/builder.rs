@@ -296,6 +296,7 @@ pub(crate) fn visit_live_chain<'a>(
             nr_color: inputs.nr_color,
             noise_profile: inputs.noise_profile.as_slice().into(),
             iso: inputs.iso,
+            orientation: inputs.mask_orientation,
         });
     }
 
