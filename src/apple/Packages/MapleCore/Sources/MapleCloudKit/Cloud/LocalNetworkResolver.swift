@@ -287,6 +287,7 @@ public final class LocalNetworkResolver {
 
   // Falls back now rather than at the next network change; while inactive the re-probe waits for activation.
   private func lanRouteFailed(normalizedIdentity: String, lan: URL) {
+    guard routes.withLock({ $0[normalizedIdentity] })?.isDown(lan) == true else { return }
     let failed = knownServers.filter {
       Self.normalizedIdentity($0.value.identity) == normalizedIdentity && resolved[$0.key] == lan
     }

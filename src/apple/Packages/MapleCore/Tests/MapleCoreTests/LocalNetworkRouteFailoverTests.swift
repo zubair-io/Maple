@@ -185,6 +185,29 @@ final class LocalNetworkRouteFailoverTests: XCTestCase {
     XCTAssertEqual(probes, 1, "no rediscovery after the stale timeout")
   }
 
+  func test_aLANFailureReportStillQueuedWhenARecheckConfirmsTheLANIsIgnored() async throws {
+    let status = StatusGate()
+    let resolver = await connectedResolver(status)
+    let route = resolver.route(for: identity)
+    let lanHost = lan.host
+
+    let served = try await route.send(URLRequest(url: lan.appending(path: "/api/thumb/a"))) {
+      request in
+      if request.url?.host == lanHost { throw URLError(.cannotConnectToHost) }
+      route.reconfirm()
+      return request.url!
+    }
+    _ = await pollUntil(timeout: .milliseconds(200)) { false }
+    await settle(resolver)
+
+    XCTAssertEqual(served.host, identity.host)
+    XCTAssertEqual(route.baseURL, lan, "the confirmation outranks the queued failure")
+    XCTAssertEqual(resolver.effectiveURL(for: identity), lan)
+    XCTAssertEqual(resolver.status(for: identity)?.isConnectedLocally, true)
+    let probes = await status.calls
+    XCTAssertEqual(probes, 1, "no rediscovery for a failure the confirmation superseded")
+  }
+
   func test_aVariantSpellingOfTheIdentityGetsTheSameRoute() async {
     let status = StatusGate()
     let resolver = await connectedResolver(status)
