@@ -16,9 +16,8 @@
 // identity URL. See `AppShell+CloudActions.swift`, `ChangeObserverWiring.swift`,
 // and `EngineHost.swift` for the call sites this backs.
 //
-// A client built that way would keep its address for life, so each result
-// is also published to the server's `CloudServerRoute`, which an
-// `AuthenticatedHTTPClient` built with it reads on every request (#6239).
+// Each result is also published to the server's `CloudServerRoute`, which
+// moves requests onto the current address as they are sent (#6239).
 //
 // Requires the `NSAllowsLocalNetworking` ATS exception (Maple-Info.plist) —
 // without it every probe/request below fails at the network layer, which is
@@ -218,6 +217,7 @@ public final class LocalNetworkResolver {
   private var pathObserver: Task<Void, Never>?
   private var activityObserver: Task<Void, Never>?
   private var pendingPathReprobe: Task<Void, Never>?
+  private var dueOnActivation: Set<String> = []
   private nonisolated let routes = OSAllocatedUnfairLock<[String: CloudServerRoute]>(
     initialState: [:])
 
@@ -272,28 +272,34 @@ public final class LocalNetworkResolver {
     resolved[identity.absoluteString] ?? identity
   }
 
-  /// The one route every client of `identity` reads its address from at
-  /// request time, so an open folder follows this resolver's findings (#6239).
+  /// The route shared by every client of `identity`, however it is spelled.
   public nonisolated func route(for identity: URL) -> CloudServerRoute {
-    routes.withLock { table in
-      if let route = table[identity.absoluteString] { return route }
+    let key = Self.normalizedIdentity(identity)
+    return routes.withLock { table in
+      if let route = table[key] { return route }
       let route = CloudServerRoute(identity: identity) { [weak self] lan in
-        Task { @MainActor in self?.lanRouteFailed(identity: identity, lan: lan) }
+        Task { @MainActor in self?.lanRouteFailed(normalizedIdentity: key, lan: lan) }
       }
-      table[identity.absoluteString] = route
+      table[key] = route
       return route
     }
   }
 
-  /// A request found the LAN address unreachable: fall back to the identity
-  /// now and re-probe once, rather than wait for the next network change.
-  func lanRouteFailed(identity: URL, lan: URL) {
-    let key = identity.absoluteString
-    guard resolved[key] == lan, let server = knownServers[key] else { return }
-    resolved[key] = identity
-    statuses[key] = LocalNetworkStatus(localURL: lan, isConnectedLocally: false)
-    guard isAppActive else { return }
-    startProbe(identity: server.identity, session: server.session, isRecheck: true)
+  // Falls back now rather than at the next network change; while inactive the re-probe waits for activation.
+  private func lanRouteFailed(normalizedIdentity: String, lan: URL) {
+    let failed = knownServers.filter {
+      Self.normalizedIdentity($0.value.identity) == normalizedIdentity && resolved[$0.key] == lan
+    }
+    for (key, server) in failed {
+      resolved[key] = server.identity
+      statuses[key] = LocalNetworkStatus(localURL: lan, isConnectedLocally: false)
+      if isAppActive {
+        startProbe(identity: server.identity, session: server.session, isRecheck: true)
+      } else {
+        dueOnActivation.insert(key)
+        reprobeDue = true
+      }
+    }
   }
 
   /// Latest discovery state, or nil while this server has not yet been checked.
@@ -333,6 +339,7 @@ public final class LocalNetworkResolver {
     eventCounter += 1
     let generation = eventCounter
     probeStartedAt[key] = generation
+    dueOnActivation.remove(key)
     if isRecheck { recheckKeys.insert(key) } else { recheckKeys.remove(key) }
     probes[key]?.cancel()
     let provider = statusProvider
@@ -361,7 +368,7 @@ public final class LocalNetworkResolver {
     Set(registeredServers().map(Self.normalizedIdentity))
   }
 
-  private static func normalizedIdentity(_ url: URL) -> String {
+  private nonisolated static func normalizedIdentity(_ url: URL) -> String {
     guard let components = URLComponents(url: url, resolvingAgainstBaseURL: false) else {
       return url.absoluteString.lowercased()
     }
@@ -450,6 +457,7 @@ public final class LocalNetworkResolver {
     for key in recheckKeys {
       probes.removeValue(forKey: key)?.cancel()
       probeStartedAt[key] = nil
+      dueOnActivation.insert(key)
       reprobeDue = true
       for waiter in waiters.removeValue(forKey: key) ?? [] { waiter.resume() }
     }
@@ -474,10 +482,12 @@ public final class LocalNetworkResolver {
       statuses[key] = nil
       probeStartedAt[key] = nil
       recheckKeys.remove(key)
+      dueOnActivation.remove(key)
       probes.removeValue(forKey: key)?.cancel()
       for waiter in waiters.removeValue(forKey: key) ?? [] { waiter.resume() }
     }
-    for (key, server) in knownServers where (probeStartedAt[key] ?? 0) < lastPathChange {
+    for (key, server) in knownServers
+    where (probeStartedAt[key] ?? 0) < lastPathChange || dueOnActivation.contains(key) {
       let hasResolveWaiting = waiters[key]?.isEmpty == false
       startProbe(identity: server.identity, session: server.session, isRecheck: !hasResolveWaiting)
     }

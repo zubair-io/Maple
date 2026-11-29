@@ -90,5 +90,87 @@ final class LocalNetworkRouteFailoverTests: XCTestCase {
     XCTAssertTrue(fellBack)
     let probes = await status.calls
     XCTAssertEqual(probes, 1, "no Local Network probe with nothing on screen")
+
+    resolver.appActivityChanged(true)
+
+    let reprobedOnActivation = await status.waitForCalls(2)
+    XCTAssertTrue(reprobedOnActivation)
+    await status.release(call: 2, with: lan)
+    await settle(resolver)
+    XCTAssertEqual(resolver.route(for: identity).baseURL, lan)
+  }
+
+  func test_requestsTimingOutAfterTheLANWasReconfirmedDoNotTakeItDownAgain() async throws {
+    let status = StatusGate()
+    let resolver = await connectedResolver(status)
+    let route = resolver.route(for: identity)
+    let held = HeldRequests()
+    let lanHost = lan.host
+    let inFlight = (0..<8).map { index in
+      Task { @MainActor [lan] in
+        try await route.send(URLRequest(url: lan.appending(path: "/api/thumb/\(index)"))) {
+          request in
+          if request.url?.host == lanHost {
+            await held.hold()
+            throw URLError(.timedOut)
+          }
+          return request.url!
+        }
+      }
+    }
+    let allHeld = await pollUntil { held.count == inFlight.count }
+    XCTAssertTrue(allHeld)
+
+    held.releaseOne()
+    let reprobed = await status.waitForCalls(2)
+    XCTAssertTrue(reprobed)
+    await status.release(call: 2, with: lan)
+    await settle(resolver)
+    XCTAssertEqual(route.baseURL, lan)
+
+    held.releaseAll()
+    for request in inFlight {
+      let served = try await request.value
+      XCTAssertEqual(served.host, identity.host)
+    }
+    await settle(resolver)
+
+    XCTAssertEqual(route.baseURL, lan, "stale timeouts leave the reconfirmed LAN up")
+    let probes = await status.calls
+    XCTAssertEqual(probes, 2, "exactly one re-probe")
+  }
+
+  func test_aVariantSpellingOfTheIdentityGetsTheSameRoute() async {
+    let status = StatusGate()
+    let resolver = await connectedResolver(status)
+    let variant = resolver.route(for: URL(string: "HTTPS://Maple.Example.com/")!)
+
+    XCTAssertTrue(variant === resolver.route(for: identity))
+    XCTAssertEqual(
+      variant.rebased(URL(string: "https://MAPLE.example.com:443/api/folders")!).absoluteString,
+      "https://192.168.1.20:3443/api/folders")
+  }
+}
+
+/// Requests parked mid-flight until the test lets them fail.
+private final class HeldRequests: @unchecked Sendable {
+  private let lock = NSLock()
+  private var parked: [CheckedContinuation<Void, Never>] = []
+
+  var count: Int { lock.withLock { parked.count } }
+
+  func hold() async {
+    await withCheckedContinuation { continuation in lock.withLock { parked.append(continuation) } }
+  }
+
+  func releaseOne() {
+    lock.withLock { parked.isEmpty ? nil : parked.removeFirst() }?.resume()
+  }
+
+  func releaseAll() {
+    lock.withLock { () -> [CheckedContinuation<Void, Never>] in
+      defer { parked = [] }
+      return parked
+    }.forEach { $0.resume() }
   }
 }

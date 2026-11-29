@@ -6,24 +6,16 @@ final class CloudServerRouteTests: XCTestCase {
   private let identity = URL(string: "https://maple.example.com")!
   private let lan = URL(string: "https://192.168.1.20:3443")!
 
-  private final class Attempts: @unchecked Sendable {
-    private let lock = NSLock()
-    private var stored: [URLRequest] = []
-    var requests: [URLRequest] { lock.withLock { stored } }
-    var urls: [URL] { requests.compactMap(\.url) }
-    func record(_ request: URLRequest) { lock.withLock { stored.append(request) } }
-  }
-
   private func route(reports: LockedValue<[URL]> = LockedValue([])) -> CloudServerRoute {
     CloudServerRoute(identity: identity, lan: lan) { lan in reports.mutate { $0.append(lan) } }
   }
 
   private func send(
-    _ route: CloudServerRoute, _ request: URLRequest, recording attempts: Attempts,
+    _ route: CloudServerRoute, _ request: URLRequest, recording attempts: LockedValue<[URLRequest]>,
     failing failure: @escaping (URL) -> Error?
   ) async throws -> URL {
     try await route.send(request) { attempt in
-      attempts.record(attempt)
+      attempts.mutate { $0.append(attempt) }
       if let error = failure(attempt.url!) { throw error }
       return attempt.url!
     }
@@ -69,7 +61,7 @@ final class CloudServerRouteTests: XCTestCase {
   {
     let reports = LockedValue<[URL]>([])
     let route = route(reports: reports)
-    let attempts = Attempts()
+    let attempts = LockedValue<[URLRequest]>([])
     let lanHost = lan.host
 
     let served = try await send(
@@ -77,15 +69,16 @@ final class CloudServerRouteTests: XCTestCase {
     ) { $0.host == lanHost ? URLError(.cannotConnectToHost) : nil }
 
     XCTAssertEqual(served.absoluteString, "https://maple.example.com/api/thumb/a")
-    XCTAssertEqual(attempts.urls.map(\.host), [lan.host, identity.host])
+    XCTAssertEqual(attempts.value.compactMap(\.url).map(\.host), [lan.host, identity.host])
     XCTAssertEqual(reports.value, [lan])
     XCTAssertEqual(route.baseURL, identity)
 
-    let next = Attempts()
+    let next = LockedValue<[URLRequest]>([])
     _ = try await send(
       route, URLRequest(url: lan.appending(path: "/api/thumb/b")), recording: next
     ) { $0.host == lanHost ? URLError(.cannotConnectToHost) : nil }
-    XCTAssertEqual(next.urls.map(\.host), [identity.host], "later requests skip the dead LAN")
+    XCTAssertEqual(
+      next.value.compactMap(\.url).map(\.host), [identity.host], "later requests skip the dead LAN")
     XCTAssertEqual(reports.value, [lan], "one report per LAN outage")
   }
 
@@ -95,7 +88,7 @@ final class CloudServerRouteTests: XCTestCase {
     ] {
       let reports = LockedValue<[URL]>([])
       let route = route(reports: reports)
-      let attempts = Attempts()
+      let attempts = LockedValue<[URLRequest]>([])
 
       do {
         _ = try await send(
@@ -104,7 +97,7 @@ final class CloudServerRouteTests: XCTestCase {
         XCTFail("\(error.code) should be rethrown")
       } catch {}
 
-      XCTAssertEqual(attempts.urls.count, 1, "\(error.code)")
+      XCTAssertEqual(attempts.value.compactMap(\.url).count, 1, "\(error.code)")
       XCTAssertEqual(reports.value, [], "\(error.code)")
       XCTAssertEqual(route.baseURL, lan, "\(error.code)")
     }
@@ -113,7 +106,7 @@ final class CloudServerRouteTests: XCTestCase {
   func test_aFailureOnThePublicAddressIsNotRetried() async {
     let route = route()
     route.useLAN(nil)
-    let attempts = Attempts()
+    let attempts = LockedValue<[URLRequest]>([])
 
     do {
       _ = try await send(
@@ -122,13 +115,13 @@ final class CloudServerRouteTests: XCTestCase {
       XCTFail("the public failure should be rethrown")
     } catch {}
 
-    XCTAssertEqual(attempts.urls.map(\.host), [identity.host])
+    XCTAssertEqual(attempts.value.compactMap(\.url).map(\.host), [identity.host])
   }
 
   func test_aWriteThatMayHaveReachedTheServerIsNotSentTwice() async {
     let reports = LockedValue<[URL]>([])
     let route = route(reports: reports)
-    let attempts = Attempts()
+    let attempts = LockedValue<[URLRequest]>([])
     var trash = URLRequest(url: lan.appending(path: "/api/trash"))
     trash.httpMethod = "POST"
 
@@ -137,14 +130,14 @@ final class CloudServerRouteTests: XCTestCase {
       XCTFail("a dropped POST should be rethrown")
     } catch {}
 
-    XCTAssertEqual(attempts.urls.count, 1)
+    XCTAssertEqual(attempts.value.compactMap(\.url).count, 1)
     XCTAssertEqual(reports.value, [lan], "the LAN is still marked down")
     XCTAssertEqual(route.baseURL, identity)
   }
 
   func test_aWriteThatNeverConnectedIsResentOnPublic() async throws {
     let route = route()
-    let attempts = Attempts()
+    let attempts = LockedValue<[URLRequest]>([])
     let lanHost = lan.host
     var trash = URLRequest(url: lan.appending(path: "/api/trash"))
     trash.httpMethod = "POST"
@@ -153,15 +146,16 @@ final class CloudServerRouteTests: XCTestCase {
       $0.host == lanHost ? URLError(.cannotConnectToHost) : nil
     }
 
-    XCTAssertEqual(attempts.requests.map(\.url?.host), [lan.host, identity.host])
-    XCTAssertEqual(attempts.requests.map(\.httpMethod), ["POST", "POST"])
+    XCTAssertEqual(attempts.value.map(\.url?.host), [lan.host, identity.host])
+    XCTAssertEqual(attempts.value.map(\.httpMethod), ["POST", "POST"])
   }
 
   func test_aFreshLANConfirmationClearsTheDownMark() async throws {
     let route = route()
     let lanHost = lan.host
     _ = try await send(
-      route, URLRequest(url: lan.appending(path: "/api/thumb/a")), recording: Attempts()
+      route, URLRequest(url: lan.appending(path: "/api/thumb/a")),
+      recording: LockedValue<[URLRequest]>([])
     ) { $0.host == lanHost ? URLError(.networkConnectionLost) : nil }
     XCTAssertEqual(route.baseURL, identity)
 
@@ -170,10 +164,29 @@ final class CloudServerRouteTests: XCTestCase {
     XCTAssertEqual(route.baseURL, lan)
   }
 
+  func test_aFailureOfARequestSentBeforeTheLANWasReconfirmedLeavesItUp() async throws {
+    let reports = LockedValue<[URL]>([])
+    let route = route(reports: reports)
+    let lanHost = lan.host
+    let attempts = LockedValue<[URLRequest]>([])
+
+    let served = try await send(
+      route, URLRequest(url: lan.appending(path: "/api/thumb/a")), recording: attempts
+    ) { [lan] url in
+      guard url.host == lanHost else { return nil }
+      route.useLAN(lan)
+      return URLError(.timedOut)
+    }
+
+    XCTAssertEqual(served.host, identity.host, "the read itself is still served")
+    XCTAssertEqual(reports.value, [], "the stale failure is not reported")
+    XCTAssertEqual(route.baseURL, lan)
+  }
+
   func test_anHTTPSIdentityNeverTakesACleartextLANAddress() async throws {
     let cleartext = URL(string: "http://192.168.1.20:3000")!
     let route = CloudServerRoute(identity: identity, lan: cleartext)
-    let attempts = Attempts()
+    let attempts = LockedValue<[URLRequest]>([])
 
     XCTAssertEqual(route.baseURL, identity)
     _ = try await send(
@@ -182,7 +195,9 @@ final class CloudServerRouteTests: XCTestCase {
     route.useLAN(cleartext)
 
     XCTAssertEqual(route.baseURL, identity)
-    XCTAssertEqual(attempts.urls.map(\.absoluteString), ["https://maple.example.com/api/thumb/a"])
+    XCTAssertEqual(
+      attempts.value.compactMap(\.url).map(\.absoluteString),
+      ["https://maple.example.com/api/thumb/a"])
     XCTAssertEqual(
       route.rebased(cleartext.appending(path: "/api/video/fs")).absoluteString,
       "https://maple.example.com/api/video/fs")

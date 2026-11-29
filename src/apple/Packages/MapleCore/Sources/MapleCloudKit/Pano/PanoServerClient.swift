@@ -173,8 +173,7 @@ public protocol PanoServerJobs: Sendable {
 }
 
 public actor PanoServerClient: PanoServerJobs {
-  /// The server's registry identity; requests go to its best known address
-  /// and fall back to the identity when that address stops answering.
+  /// The server's registry identity.
   public nonisolated let server: URL
   private let httpClient: AuthenticatedHTTPClient
 
@@ -223,21 +222,11 @@ public actor PanoServerClient: PanoServerJobs {
     try JSONDecoder().decode(T.self, from: try await send(path, method: method, body: body))
   }
 
-  /// A LAN address that has gone away (the device left home) falls back to
-  /// the identity URL, so Try Again can reach the server from anywhere.
+  /// Built on the identity; the client's route picks the LAN or public
+  /// address per request and owns the only failover (`CloudServerRoute`).
   private func send(_ path: String, method: String = "GET", body: Data? = nil) async throws -> Data
   {
-    let identity = server
-    let effective = await MainActor.run { LocalNetworkResolver.shared.effectiveURL(for: identity) }
-    do {
-      return try await send(path, method: method, body: body, base: effective)
-    } catch is URLError where effective != identity {
-      return try await send(path, method: method, body: body, base: identity)
-    }
-  }
-
-  private func send(_ path: String, method: String, body: Data?, base: URL) async throws -> Data {
-    var request = URLRequest(url: base.appending(path: path))
+    var request = URLRequest(url: server.appending(path: path))
     request.httpMethod = method
     if let body {
       request.setValue("application/json", forHTTPHeaderField: "Content-Type")
