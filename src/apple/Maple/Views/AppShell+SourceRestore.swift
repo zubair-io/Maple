@@ -4,6 +4,7 @@
 //
 // Contents:
 //   • restoreLastSource — cold-start dispatch over SourceSelectionStore
+//     (the decisions live in MapleCore's SourceRestore)
 //   • autoPickInitialSource — cold-start fallback when no saved selection
 //
 // Same storage-sharing arrangement as the sibling `AppShell+*` extensions:
@@ -18,80 +19,38 @@ extension AppShell {
 
   @MainActor
   func restoreLastSource() async {
-    guard let selection = SourceSelectionStore.load() else {
-      // Nothing saved → auto-pick the first sensible source so the
-      // user lands on something instead of an empty grid that says
-      // "Pick a folder in the sidebar." Priority: cloud > local > none.
-      await autoPickInitialSource()
-      return
-    }
-    switch selection {
-    case .filesystem(let bookmark):
-      // Route through the same non-recursive folder-walk that
-      // openSavedFolder uses — we want sub-folders + immediate images,
-      // not a flattened descendant list.
-      var isStale = false
-      let url: URL?
-      #if os(macOS)
-        url = try? URL(
-          resolvingBookmarkData: bookmark,
-          options: .withSecurityScope,
-          relativeTo: nil,
-          bookmarkDataIsStale: &isStale
-        )
-      #else
-        url = try? URL(
-          resolvingBookmarkData: bookmark,
-          options: [],
-          relativeTo: nil,
-          bookmarkDataIsStale: &isStale
-        )
-      #endif
-      guard let folderURL = url else {
-        // Bookmark went stale (folder moved/renamed/unmounted).
-        // Drop the saved selection and fall back to the first
-        // available source so the user lands on something instead
-        // of an empty grid.
-        SourceSelectionStore.clear()
-        await autoPickInitialSource()
-        return
-      }
-      // Hold scope for the whole session so detached render tasks work.
-      claimScope(for: folderURL)
-      currentRootBookmark = bookmark
-      browseVM.currentScopeRoot = folderURL
-      await ThumbnailDiskCache.shared.configure(folderURL: folderURL)
-      await RenderedPreviewCache.shared.configure(folderURL: folderURL)
-      librarySelection = .folder(path: folderURL.path)
-      libraryTitle = folderURL.lastPathComponent
-      await browseVM.loadFolder(url: folderURL)
-      pruneSessionsForNewAssetList()
-    case .photoKit, .photoKitFilter:
-      // Do NOT auto-load Photos on cold start. The user opted into
-      // PhotoKit in a previous session; that's no excuse to ambush them
-      // with a library of thousands of images every launch. They click
-      // a Photos filter explicitly if they want it this session.
-      //
-      // Still pick a folder so they don't land on the empty "pick a
-      // folder" state — `autoPickInitialSource` skips PhotoKit by
-      // design so this is a clean fallback.
-      await autoPickInitialSource()
-    case .smb(let share):
-      connectSavedSMB(share)
-    case .cloudLibrary(let serverID, let folderID, let libraryPath):
-      // Saved before the operator revoked file access (#2899)? The
-      // browse grid would just 403 — fall back to the cross-source
-      // Timeline instead. `sessionFor` restores from cache without a
-      // network round-trip, so this check is cold-start-safe.
-      let session = sessionFor(serverID)
-      if !session.isSignedIn { await session.bootstrapAndRestore() }
-      guard session.hasFileAccess else {
-        SourceSelectionStore.clear()
-        openAllSourcesTimeline()
-        return
-      }
-      loadCloudLibrary(serverID: serverID, folderID: folderID, libraryPath: libraryPath)
-    }
+    await SourceRestore.run(
+      SourceRestoreActions(
+        openFolder: { folderURL, bookmark in
+          // Route through the same non-recursive folder-walk that
+          // openSavedFolder uses — we want sub-folders + immediate images,
+          // not a flattened descendant list. Hold scope for the whole
+          // session so detached render tasks work.
+          claimScope(for: folderURL)
+          currentRootBookmark = bookmark
+          browseVM.currentScopeRoot = folderURL
+          await ThumbnailDiskCache.shared.configure(folderURL: folderURL)
+          await RenderedPreviewCache.shared.configure(folderURL: folderURL)
+          librarySelection = .folder(path: folderURL.path)
+          libraryTitle = folderURL.lastPathComponent
+          await browseVM.loadFolder(url: folderURL)
+          pruneSessionsForNewAssetList()
+        },
+        connectSMB: { share in connectSavedSMB(share) },
+        loadCloudLibrary: { serverID, folderID, libraryPath in
+          loadCloudLibrary(serverID: serverID, folderID: folderID, libraryPath: libraryPath)
+        },
+        cloudLibraryHasFileAccess: { serverID in
+          // Saved before the operator revoked file access (#2899)? The
+          // browse grid would just 403. `sessionFor` restores from cache
+          // without a network round-trip, so this check is cold-start-safe.
+          let session = sessionFor(serverID)
+          if !session.isSignedIn { await session.bootstrapAndRestore() }
+          return session.hasFileAccess
+        },
+        openAllSourcesTimeline: { openAllSourcesTimeline() },
+        autoPickInitialSource: { await autoPickInitialSource() }
+      ))
   }
 
   /// Cold-start fallback when there's no saved selection. Picks the

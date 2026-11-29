@@ -1,0 +1,101 @@
+// SavedFolderBookmark.swift — resolves a saved folder's security-scoped
+// bookmark and keeps the persisted copies of it current.
+//
+// macOS flags a bookmark stale when the folder moved or was renamed, or its
+// volume came back at a new path. The bookmark still resolves once, but only
+// a freshly created one keeps resolving, so the first successful resolve
+// re-creates it and replaces the copy held by `SavedFolderStore` and
+// `SourceSelectionStore`.
+
+import Foundation
+
+public enum SavedFolderBookmark {
+  public enum Resolution: Sendable, Equatable {
+    /// The folder is reachable. `bookmark` is the current one to persist and reuse.
+    case resolved(url: URL, bookmark: Data)
+    /// A real bookmark whose target cannot be reached right now: an unmounted
+    /// drive, an offline network volume, a deleted folder. It may work again.
+    case unavailable
+    /// Corrupt data that is not a bookmark at all. It can never resolve.
+    case invalid
+  }
+
+  #if os(macOS)
+    private static let creationOptions: URL.BookmarkCreationOptions = .withSecurityScope
+    private static let resolutionOptions: URL.BookmarkResolutionOptions = .withSecurityScope
+  #else
+    private static let creationOptions: URL.BookmarkCreationOptions = []
+    private static let resolutionOptions: URL.BookmarkResolutionOptions = []
+  #endif
+  private static let unattendedOptions: URL.BookmarkResolutionOptions = [
+    .withoutUI, .withoutMounting,
+  ]
+
+  public static func makeBookmark(for url: URL) throws -> Data {
+    try url.bookmarkData(
+      options: creationOptions, includingResourceValuesForKeys: nil, relativeTo: nil)
+  }
+
+  /// Persists a re-created bookmark when the system reports the stored one stale.
+  ///
+  /// `.invalid` is the one verdict that makes the restore forget a source, so it
+  /// takes two independent signals: the resolve fails with the corrupt-data error
+  /// and the data no longer reads as a bookmark. Anything else, such as an
+  /// unmounted volume or a Files-provider folder whose bookmark caches no path, is
+  /// `.unavailable` and stays remembered.
+  ///
+  /// An `isUnattended` resolve (the cold-start restore) never mounts a volume or
+  /// shows UI, so an unmounted network volume is reported `.unavailable` instead of
+  /// blocking the launch while it mounts.
+  public static func resolve(
+    _ bookmark: Data, defaults: UserDefaults = .standard, isUnattended: Bool = false
+  ) -> Resolution {
+    resolve(
+      bookmark, defaults: defaults, isUnattended: isUnattended, refresh: refreshedBookmark(for:))
+  }
+
+  static func resolve(
+    _ bookmark: Data, defaults: UserDefaults, isUnattended: Bool = false,
+    refresh: (URL) -> Data?
+  ) -> Resolution {
+    var isStale = false
+    let url: URL
+    do {
+      url = try URL(
+        resolvingBookmarkData: bookmark,
+        options: isUnattended ? resolutionOptions.union(unattendedOptions) : resolutionOptions,
+        relativeTo: nil, bookmarkDataIsStale: &isStale)
+    } catch {
+      let reportsCorruptData = (error as? CocoaError)?.code == .fileReadCorruptFile
+      let readsAsBookmark =
+        URL.resourceValues(forKeys: [.pathKey], fromBookmarkData: bookmark)?.path != nil
+      return reportsCorruptData && !readsAsBookmark ? .invalid : .unavailable
+    }
+    guard isStale, let fresh = refresh(url) else {
+      return .resolved(url: url, bookmark: bookmark)
+    }
+    replaceStoredCopies(of: bookmark, with: fresh, defaults: defaults)
+    return .resolved(url: url, bookmark: fresh)
+  }
+
+  private static func refreshedBookmark(for url: URL) -> Data? {
+    let accessing = url.startAccessingSecurityScopedResource()
+    defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+    return try? makeBookmark(for: url)
+  }
+
+  private static func replaceStoredCopies(
+    of old: Data, with fresh: Data, defaults: UserDefaults
+  ) {
+    for folder in SavedFolderStore.load(from: defaults) where folder.bookmark == old {
+      SavedFolderStore.upsert(
+        SavedFolder(
+          path: folder.path, displayName: folder.displayName, bookmark: fresh,
+          lastOpened: folder.lastOpened),
+        into: defaults)
+    }
+    if SourceSelectionStore.load(from: defaults) == .filesystem(bookmark: old) {
+      SourceSelectionStore.save(.filesystem(bookmark: fresh), to: defaults)
+    }
+  }
+}
