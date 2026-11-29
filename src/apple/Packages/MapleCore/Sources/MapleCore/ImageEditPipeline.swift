@@ -377,6 +377,8 @@ public actor ImageEditPipeline {
     public let aeGain: Float
     public let whitesAnchorEv: Float
     public let nrSamplingScale: Float
+    /// See `MapleSceneLinearImageData.nrGridOrigin` (#6246).
+    public let nrGridOrigin: SIMD2<Int32>
     /// Whether this RAW carries lens-correction opcodes at all, and
     /// whether the CA/distortion sliders specifically are inert
     /// (#2231, #3189) — see `MapleSceneLinearImageData`'s matching doc
@@ -835,6 +837,7 @@ public actor ImageEditPipeline {
     wbFrame: WbSliderFrame? = nil,
     whitesAnchorEv: Float = .nan,
     nrSamplingScale: Float = 1,
+    nrGridOrigin: SIMD2<Int32> = .zero,
     skipAgX: Bool,
     assetID: UUID? = nil,
     noiseProfile: [Float]? = nil,
@@ -862,7 +865,8 @@ public actor ImageEditPipeline {
         skipAgX: skipAgX,
         width: w,
         height: h,
-        wbFrame: wbFrame, whitesAnchorEv: whitesAnchorEv, nrSamplingScale: nrSamplingScale
+        wbFrame: wbFrame, whitesAnchorEv: whitesAnchorEv, nrSamplingScale: nrSamplingScale,
+        nrGridOrigin: nrGridOrigin
       )
     }
     if let cacheKey, let hit = sceneLinearChainCache.get(cacheKey) {
@@ -883,7 +887,8 @@ public actor ImageEditPipeline {
       decodedTint: decodedTint,
       skipAgX: skipAgX,
       iso: iso,
-      wbFrame: wbFrame, whitesAnchorEv: whitesAnchorEv, nrSamplingScale: nrSamplingScale
+      wbFrame: wbFrame, whitesAnchorEv: whitesAnchorEv, nrSamplingScale: nrSamplingScale,
+      nrGridOrigin: nrGridOrigin
     )
 
     // #1959 — input-readback cache check. `scaled` is a pure function
@@ -1054,6 +1059,7 @@ public actor ImageEditPipeline {
     wbFrame: WbSliderFrame? = nil,
     whitesAnchorEv: Float = .nan,
     nrSamplingScale: Float = 1,
+    nrGridOrigin: SIMD2<Int32> = .zero,
     skipAgX: Bool,
     noiseProfile: [Float]? = nil,
     iso: UInt32 = 0,
@@ -1077,7 +1083,8 @@ public actor ImageEditPipeline {
       decodedTint: decodedTint,
       skipAgX: skipAgX,
       iso: iso,
-      wbFrame: wbFrame, whitesAnchorEv: whitesAnchorEv, nrSamplingScale: nrSamplingScale
+      wbFrame: wbFrame, whitesAnchorEv: whitesAnchorEv, nrSamplingScale: nrSamplingScale,
+      nrGridOrigin: nrGridOrigin
     )
 
     // Same input-readback cache check as `applySceneLinearChainViaFFI` —
@@ -1513,6 +1520,7 @@ public actor ImageEditPipeline {
     wbFrame: WbSliderFrame? = nil,
     whitesAnchorEv: Float = .nan,
     nrSamplingScale: Float = 1,
+    nrGridOrigin: SIMD2<Int32> = .zero,
     // #3190 review follow-up: `FilmLookCube.apply` (baked/fit in sRGB,
     // same as the Auto Profile cube) runs on THIS function's output at
     // every call site that has a film look active. Export passes its
@@ -1577,7 +1585,7 @@ public actor ImageEditPipeline {
             assetID: assetID, model: model,
             decodedTemperature: decodedTemp, decodedTint: decodedTint,
             skipAgX: false, width: w, height: h, wbFrame: frame, whitesAnchorEv: whitesAnchorEv,
-            nrSamplingScale: renderNrSamplingScale
+            nrSamplingScale: renderNrSamplingScale, nrGridOrigin: nrGridOrigin
           )
           return sceneLinearChainCache.get(key) == nil
         }()
@@ -1586,6 +1594,7 @@ public actor ImageEditPipeline {
             scaled, model: model,
             decodedTemperature: decodedTemp, decodedTint: decodedTint,
             wbFrame: frame, whitesAnchorEv: whitesAnchorEv, nrSamplingScale: renderNrSamplingScale,
+            nrGridOrigin: nrGridOrigin,
             skipAgX: false,
             noiseProfile: noiseProfile,
             iso: iso,
@@ -1614,6 +1623,7 @@ public actor ImageEditPipeline {
       scaled, model: model,
       decodedTemperature: decodedTemp, decodedTint: decodedTint,
       wbFrame: frame, whitesAnchorEv: whitesAnchorEv, nrSamplingScale: renderNrSamplingScale,
+      nrGridOrigin: nrGridOrigin,
       skipAgX: false,
       assetID: assetID,
       noiseProfile: noiseProfile,

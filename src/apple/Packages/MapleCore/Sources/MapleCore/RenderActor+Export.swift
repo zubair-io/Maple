@@ -94,6 +94,7 @@ extension RenderActor {
         wbFrame: decodedWbFrame,
         aeGain: decodedAeGain,
         whitesAnchorEv: decodedWhitesAnchorEv, nrSamplingScale: decodedNrSamplingScale,
+        nrGridOrigin: decodedNrGridOrigin,
         hasLensCorrections: decodedHasLensCorrections,
         lensCorrectionCaInert: decodedLensCorrectionCaInert,
         lensCorrectionDistortionInert: decodedLensCorrectionDistortionInert,
@@ -165,6 +166,7 @@ extension RenderActor {
           iso: exportISO,
           wbFrame: exportWbFrame, whitesAnchorEv: exportDecodeResult.whitesAnchorEv,
           nrSamplingScale: exportDecodeResult.nrSamplingScale,
+          nrGridOrigin: exportDecodeResult.nrGridOrigin,
           targetPrimariesOverride: targetPrimariesOverride
         )
       }

@@ -20,6 +20,7 @@ extension ImageEditPipeline {
     hazeSource: NativeDetailHazeSource?,
     model: AdjustmentModel,
     origin: CGPoint,
+    nrGridOrigin: SIMD2<Int32>,
     fullSize: CGSize,
     asShot: AsShotWB?,
     noiseProfile: [Float]?,
@@ -40,7 +41,8 @@ extension ImageEditPipeline {
       decodedTint: asShot?.tint ?? 0.0,
       skipAgX: false,
       iso: iso,
-      wbFrame: wbFrame, whitesAnchorEv: whitesAnchorEv, nrSamplingScale: 1
+      wbFrame: wbFrame, whitesAnchorEv: whitesAnchorEv, nrSamplingScale: 1,
+      nrGridOrigin: nrGridOrigin
     )
     let curves = PipelineRenderer.ChainToneCurves(model: model)
     let haze = try hazeMap(

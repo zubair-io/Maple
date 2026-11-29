@@ -77,7 +77,8 @@ final class NativeDetailGpuCanvasHazeTests: XCTestCase {
     let grown = rect.insetBy(dx: -halo, dy: -halo).intersection(CGRect(origin: .zero, size: size))
     let rendered = try ImageEditPipeline().processSceneLinearWindow(
       decoded: image(crop(frame, grown)), hazeSource: source, model: m, origin: grown.origin,
-      fullSize: size, asShot: nil, noiseProfile: nil, iso: exports.iso, wbFrame: exports.wbFrame,
+      nrGridOrigin: .zero, fullSize: size, asShot: nil, noiseProfile: nil, iso: exports.iso,
+      wbFrame: exports.wbFrame,
       whitesAnchorEv: exports.whitesAnchorEv,
       encodePlan: .resolve(requested: .srgb, profileLUT: nil))
     // CoreImage is y-up: the rect's top row is the rendered extent's top.

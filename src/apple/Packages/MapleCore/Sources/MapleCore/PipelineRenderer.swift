@@ -107,6 +107,9 @@ public struct MapleSceneLinearImageData: Sendable {
   /// Full-frame pre-AE scene anchor (#3601); NaN means this buffer has no export.
   public let whitesAnchorEv: Float
   public let nrSamplingScale: Float
+  /// Where this oriented buffer's top-left sits on the export's chroma NR
+  /// grid (#6246); only the parity matters, and only at native density.
+  public let nrGridOrigin: SIMD2<Int32>
   /// Whether this RAW carries a parsed `OpcodeList3` at all
   /// (`RawImage::has_lens_corrections`, #2231) — `false` for the fp16
   /// tile paths (no export) and for any source with no `OpcodeList3` tag.
@@ -146,6 +149,7 @@ public struct MapleSceneLinearImageData: Sendable {
     aeGain: Float = 1.0,
     whitesAnchorEv: Float = .nan,
     nrSamplingScale: Float = 1,
+    nrGridOrigin: SIMD2<Int32> = .zero,
     hasLensCorrections: Bool = false,
     lensCorrectionCaInert: Bool = true,
     lensCorrectionDistortionInert: Bool = true,
@@ -164,6 +168,7 @@ public struct MapleSceneLinearImageData: Sendable {
     self.aeGain = aeGain
     self.whitesAnchorEv = whitesAnchorEv
     self.nrSamplingScale = nrSamplingScale
+    self.nrGridOrigin = nrGridOrigin
     self.hasLensCorrections = hasLensCorrections
     self.lensCorrectionCaInert = lensCorrectionCaInert
     self.lensCorrectionDistortionInert = lensCorrectionDistortionInert
@@ -684,6 +689,7 @@ public struct PipelineRenderer: Sendable {
       wbFrame: WbSliderFrame(buffer: buf, creative: CaptureCreative(capture.creative)),
       aeGain: buf.ae_gain,
       whitesAnchorEv: buf.whites_anchor_ev, nrSamplingScale: buf.nr_sampling_scale,
+      nrGridOrigin: SIMD2(buf.nr_grid_origin_x, buf.nr_grid_origin_y),
       hasLensCorrections: buf.has_lens_corrections != 0,
       lensCorrectionCaInert: buf.lens_correction_ca_inert != 0,
       lensCorrectionDistortionInert: buf.lens_correction_distortion_inert != 0,
@@ -1051,7 +1057,8 @@ public struct PipelineRenderer: Sendable {
       bytesPerPixel: Int(buf.bytes_per_pixel),
       pixels: data,
       noiseProfile: nil,
-      iso: 0
+      iso: 0,
+      nrGridOrigin: SIMD2(buf.nr_grid_origin_x, buf.nr_grid_origin_y)
     )
   }
 
@@ -1287,7 +1294,8 @@ extension PipelineRenderer {
     iso: UInt32 = 0,
     wbFrame: WbSliderFrame? = nil,
     whitesAnchorEv: Float = .nan,
-    nrSamplingScale: Float = 1
+    nrSamplingScale: Float = 1,
+    nrGridOrigin: SIMD2<Int32> = .zero
   ) -> MapleAdjustmentParams {
     // Diagnostic for the magenta-cast investigation: log every value the
     // Apple shell hands to the Rust slider chain. If temperature or tint
@@ -1307,6 +1315,8 @@ extension PipelineRenderer {
     params.temperature = Float(wb.temperature)
     params.tint = Float(wb.tint)
     params.nr_sampling_scale = nrSamplingScale
+    params.nr_grid_origin_x = nrGridOrigin.x
+    params.nr_grid_origin_y = nrGridOrigin.y
     // #4738: the CPU chain honours the model's WB method like the live
     // chain does (0 = CAT16, 1 = diagonal Rec.2020).
     params.wb_method = model.wbMethod == .diagonalRec2020 ? 1 : 0

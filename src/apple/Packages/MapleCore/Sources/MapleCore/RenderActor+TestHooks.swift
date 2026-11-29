@@ -31,7 +31,8 @@ extension RenderActor {
     autoExposure: AutoExposureMode? = nil,
     aeGain: Float = 1.0,
     whitesAnchorEv: Float = .nan,
-    nrSamplingScale: Float = 1
+    nrSamplingScale: Float = 1,
+    nrGridOrigin: SIMD2<Int32> = .zero
   ) {
     self.decodedImage = decoded
     self.decodedRawResolution = rawResolution
@@ -55,6 +56,7 @@ extension RenderActor {
     self.decodedAeGain = aeGain
     self.decodedWhitesAnchorEv = whitesAnchorEv
     self.decodedNrSamplingScale = nrSamplingScale
+    self.decodedNrGridOrigin = nrGridOrigin
     // Mirror the production write path (#2049): every cache write —
     // seeded or real — bumps the identity generation.
     self.decodeGeneration &+= 1

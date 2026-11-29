@@ -12,7 +12,7 @@ extension GpuLiveSession {
     handle != nil && width == self.width && height == self.height
       && (exports.noiseProfile ?? []) == noiseProfile && exports.iso == iso
       && exports.whitesAnchorEv.bitPattern == whitesAnchorEv.bitPattern
-      && exports.nrSamplingScale == nrSamplingScale
+      && exports.nrSamplingScale == nrSamplingScale && exports.nrGridOrigin == nrGridOrigin
   }
 
   /// Replace the uploaded pixels. The replacement is one queue write behind

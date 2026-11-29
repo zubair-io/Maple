@@ -132,7 +132,7 @@ extension EditSession {
     )
 
     do {
-      let decoded = try await renderer.render(
+      let patch = try await renderer.render(
         asset: asset,
         sourceRect: decodeRect,
         model: m
@@ -170,10 +170,11 @@ extension EditSession {
         // The patch's place in the frame rides along, so the S/H mask,
         // masks, vignette and grain match the full-frame render (#5169).
         let processed = try pipeline.processSceneLinearWindow(
-          decoded: decoded,
+          decoded: patch.image,
           hazeSource: hazeSource,
           model: m,
           origin: decodeRect.origin,
+          nrGridOrigin: patch.nrGridOrigin,
           fullSize: fullSize,
           asShot: asShot,
           noiseProfile: snapshot.noiseProfile,

@@ -52,6 +52,7 @@ extension RenderActor {
       wbFrame: decodedWbFrame,
       aeGain: decodedAeGain,
       whitesAnchorEv: decodedWhitesAnchorEv, nrSamplingScale: decodedNrSamplingScale,
+      nrGridOrigin: decodedNrGridOrigin,
       decodeGeneration: decodeGeneration,
       hasLensCorrections: decodedHasLensCorrections,
       lensCorrectionCaInert: decodedLensCorrectionCaInert,

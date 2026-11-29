@@ -501,7 +501,7 @@ extension EditSession {
         asShot: frameAsShot, decodedAtModel: nil, profileLUT: nil,
         assetID: asset.id, noiseProfile: decoded.noiseProfile, iso: decoded.iso,
         wbFrame: decoded.wbFrame, whitesAnchorEv: decoded.whitesAnchorEv,
-        nrSamplingScale: decoded.nrSamplingScale
+        nrSamplingScale: decoded.nrSamplingScale, nrGridOrigin: decoded.nrGridOrigin
       )
     } else {
       guard let decoded = await pipeline.decodeSceneLinearNonRaw(asset: asset, targetSize: target)

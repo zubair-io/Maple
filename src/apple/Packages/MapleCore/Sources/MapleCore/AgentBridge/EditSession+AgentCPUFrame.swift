@@ -104,7 +104,8 @@ extension EditSession {
       decodedTemperature: resolvedIsRaw ? (anchor?.temperature ?? 6500) : 6500,
       decodedTint: resolvedIsRaw ? (anchor?.tint ?? 0) : 0, skipAgX: !resolvedIsRaw,
       iso: snapshot.iso, wbFrame: resolvedIsRaw ? snapshot.wbFrame : nil,
-      whitesAnchorEv: snapshot.whitesAnchorEv, nrSamplingScale: scale)
+      whitesAnchorEv: snapshot.whitesAnchorEv, nrSamplingScale: scale,
+      nrGridOrigin: snapshot.nrGridOrigin)
     let paired: [Float] = try PipelineRenderer.agentScopeFrame(
       pixels: floats.pixels,
       width: floats.width, height: floats.height, params: params, layer: layer,

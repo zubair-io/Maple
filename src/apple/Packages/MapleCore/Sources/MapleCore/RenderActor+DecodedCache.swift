@@ -147,8 +147,8 @@ extension RenderActor {
     let task:
       Task<
         (
-          CIImage, [Float]?, UInt32, WbSliderFrame?, Float, Float, Float, Bool, Bool, Bool,
-          RawCameraSupport?, CaptureBase?
+          CIImage, [Float]?, UInt32, WbSliderFrame?, Float, Float, Float, SIMD2<Int32>, Bool,
+          Bool, Bool, RawCameraSupport?, CaptureBase?
         )?,
         Never
       > =
@@ -206,7 +206,7 @@ extension RenderActor {
             guard let nonRawImage else { return nil }
             return (
               nonRawImage, [Float]?.none, UInt32(0), WbSliderFrame?.none, Float(1.0), Float.nan,
-              Float(1.0),
+              Float(1.0), SIMD2<Int32>.zero,
               false, true, true, nil, nil
             )
           }
@@ -242,7 +242,7 @@ extension RenderActor {
             case .refined(let r):
               return (
                 r.image, r.noiseProfile, r.iso, r.wbFrame, r.aeGain, r.whitesAnchorEv,
-                r.nrSamplingScale, r.hasLensCorrections, r.lensCorrectionCaInert,
+                r.nrSamplingScale, r.nrGridOrigin, r.hasLensCorrections, r.lensCorrectionCaInert,
                 r.lensCorrectionDistortionInert, r.cameraSupport, r.captureBase
               )
             case .cancelled: return nil
@@ -290,7 +290,7 @@ extension RenderActor {
             return (
               sizedResult.image, sizedResult.noiseProfile, sizedResult.iso,
               sizedResult.wbFrame, sizedResult.aeGain, sizedResult.whitesAnchorEv,
-              sizedResult.nrSamplingScale,
+              sizedResult.nrSamplingScale, sizedResult.nrGridOrigin,
               sizedResult.hasLensCorrections,
               sizedResult.lensCorrectionCaInert, sizedResult.lensCorrectionDistortionInert,
               sizedResult.cameraSupport, sizedResult.captureBase
@@ -313,7 +313,7 @@ extension RenderActor {
           return (
             refineResult.image, refineResult.noiseProfile, refineResult.iso,
             refineResult.wbFrame, refineResult.aeGain, refineResult.whitesAnchorEv,
-            refineResult.nrSamplingScale,
+            refineResult.nrSamplingScale, refineResult.nrGridOrigin,
             refineResult.hasLensCorrections,
             refineResult.lensCorrectionCaInert, refineResult.lensCorrectionDistortionInert,
             refineResult.cameraSupport, refineResult.captureBase
@@ -337,7 +337,7 @@ extension RenderActor {
     guard
       let (
         decoded, decodeNoiseProfile, decodeISO, decodeWbFrame, decodeAeGain, decodeWhitesAnchorEv,
-        decodeNrSamplingScale,
+        decodeNrSamplingScale, decodeNrGridOrigin,
         decodeHasLensCorrections, decodeLensCorrectionCaInert, decodeLensCorrectionDistortionInert,
         decodeCameraSupport, decodeCaptureBase
       ) = decodeResult
@@ -432,6 +432,7 @@ extension RenderActor {
       decodedAeGain = decodeAeGain
       decodedWhitesAnchorEv = decodeWhitesAnchorEv
       decodedNrSamplingScale = decodeNrSamplingScale
+      decodedNrGridOrigin = decodeNrGridOrigin
       // Camera/lens support rides the same write gate (describes this decoded buffer).
       decodedHasLensCorrections = decodeHasLensCorrections
       decodedLensCorrectionCaInert = decodeLensCorrectionCaInert
@@ -510,6 +511,7 @@ extension RenderActor {
     decodedAeGain = 1.0
     decodedWhitesAnchorEv = .nan
     decodedNrSamplingScale = 1
+    decodedNrGridOrigin = .zero
     decodedHasLensCorrections = false
     decodedLensCorrectionCaInert = true
     decodedLensCorrectionDistortionInert = true

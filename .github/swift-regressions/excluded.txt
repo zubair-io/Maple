@@ -42,6 +42,7 @@ CloudTimelineViewModelTests host talks to a host service (keychain, FileProvider
 CloudflareConfigClientTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
 CloudflareConfigTypesTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
 CloudflareSettingsFormTests host talks to a host service (keychain, FileProvider, network, PhotoKit, server admin)
+CropNrGridOriginTests gpu its session-reopen case opens a GpuLiveSession on a real Metal device
 DecodeStripsDefringeTests slow render or decode workload that costs minutes on the runner
 DecodeStripsLocalAdjustmentsTests slow render or decode workload that costs minutes on the runner
 DecodeTargetTests slow render or decode workload that costs minutes on the runner

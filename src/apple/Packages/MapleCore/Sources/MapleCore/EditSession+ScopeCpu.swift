@@ -86,6 +86,7 @@ extension EditSession {
     let noiseProfile: [Float]?
     let whitesAnchorEv: Float
     let nrSamplingScale: Float
+    let nrGridOrigin: SIMD2<Int32>
     let wbFrame: WbSliderFrame?
     if asset.isRaw {
       guard let result = await pipeline.decodeSceneLinearSized(asset: asset, targetSize: target)
@@ -96,6 +97,7 @@ extension EditSession {
       noiseProfile = result.noiseProfile
       whitesAnchorEv = result.whitesAnchorEv
       nrSamplingScale = result.nrSamplingScale
+      nrGridOrigin = result.nrGridOrigin
       wbFrame = result.wbFrame
     } else {
       guard let result = await pipeline.decodeSceneLinearNonRaw(asset: asset, targetSize: target)
@@ -106,6 +108,7 @@ extension EditSession {
       noiseProfile = nil
       whitesAnchorEv = .nan
       nrSamplingScale = 1
+      nrGridOrigin = .zero
       wbFrame = nil
     }
     guard let floats = pipeline.sceneLinearFloats(from: decoded, targetSize: nil) else {
@@ -114,7 +117,7 @@ extension EditSession {
     let inputBytes = floats.pixels.withUnsafeBufferPointer { Data(buffer: $0) }
     let params = PipelineRenderer.makeParams(
       from: model, wbFrame: wbFrame, whitesAnchorEv: whitesAnchorEv,
-      nrSamplingScale: nrSamplingScale)
+      nrSamplingScale: nrSamplingScale, nrGridOrigin: nrGridOrigin)
     // The params point at the decode's creative stage for the call.
     return try withExtendedLifetime(wbFrame) {
       try PipelineRenderer.applyChainAndEncodeDisplayScoped(
