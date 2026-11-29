@@ -82,13 +82,13 @@ private final class RealigningStitcher: PanoStitching, @unchecked Sendable {
         let session = PanoMergeSession(stitcher: stitcher, availableMemory: { 1 << 30 })
         session.start(assets: assets)
         await wait {
-            let progress = session.stitchProgress(runsOnServer: false)
+            let progress = session.stitchProgress()
             return progress?.title == "Finishing alignment…" && (progress?.fraction ?? 0) > 0
         }
-        let duringAlignment = session.stitchProgress(runsOnServer: false)?.fraction ?? -1
+        let duringAlignment = session.stitchProgress()?.fraction ?? -1
         stitcher.finishAlignment()
-        await wait { session.stitchProgress(runsOnServer: false)?.title == PanoStage.decoding.displayName }
-        let afterAlignment = session.stitchProgress(runsOnServer: false)?.fraction ?? -1
+        await wait { session.stitchProgress()?.title == PanoStage.decoding.displayName }
+        let afterAlignment = session.stitchProgress()?.fraction ?? -1
         session.cancel()
         #expect(duringAlignment > 0)
         #expect(duringAlignment <= PanoStitchProgress.alignmentShare)
@@ -104,7 +104,7 @@ private final class RealigningStitcher: PanoStitching, @unchecked Sendable {
             return
         }
         #expect(error.message == "iOS ended it")
-        #expect(session.stitchProgress(runsOnServer: false) == nil)
+        #expect(session.stitchProgress() == nil)
         #expect(!session.abort(because: "again"))
     }
 }
@@ -117,7 +117,7 @@ private final class RealigningStitcher: PanoStitching, @unchecked Sendable {
         let session = PanoMergeSession(stitcher: HoldingStitcher(reporting: reported))
         session.start(assets: assets)
         var turns = 0
-        while session.stitchProgress(runsOnServer: false)?.title != PanoStage.matching.displayName
+        while session.stitchProgress()?.title != PanoStage.matching.displayName
             && turns < 10_000
         {
             await Task.yield()
@@ -128,29 +128,28 @@ private final class RealigningStitcher: PanoStitching, @unchecked Sendable {
 
     @Test func thereIsNoStitchProgressBeforeTheStitchRuns() {
         let session = PanoMergeSession(stitcher: HoldingStitcher(reporting: 0))
-        #expect(session.stitchProgress(runsOnServer: false) == nil)
+        #expect(session.stitchProgress() == nil)
     }
 
     @Test func aRunningStitchReportsItsStageAndOverallFraction() async {
         let session = await runningSession(reporting: 0.4)
-        let progress = session.stitchProgress(runsOnServer: false)
+        let progress = session.stitchProgress()
         #expect(progress?.title == PanoStage.matching.displayName)
         #expect((progress?.fraction ?? 0) > 0)
         session.cancel()
     }
 
-    @Test func aServerStitchThatHasNotStartedSaysItIsWaiting() {
+    @Test func aStitchThatHasNotStartedReportsDecoding() {
         let session = PanoMergeSession(stitcher: HoldingStitcher(reporting: 0))
         session.start(assets: assets)
-        #expect(session.stitchProgress(runsOnServer: true)?.title == "Waiting for the server…")
-        #expect(session.stitchProgress(runsOnServer: false)?.title == PanoStage.decoding.displayName)
+        #expect(session.stitchProgress()?.title == PanoStage.decoding.displayName)
         session.cancel()
     }
 
     @Test func theProgressEndsWhenTheStitchIsCancelled() async {
         let session = await runningSession(reporting: 0.2)
         session.cancel()
-        #expect(session.stitchProgress(runsOnServer: false) == nil)
+        #expect(session.stitchProgress() == nil)
     }
 
     @Test func thePreviewMayTakeAThirdAndABitOfTheSheet() {

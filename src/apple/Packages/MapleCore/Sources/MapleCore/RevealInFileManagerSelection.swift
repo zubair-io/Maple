@@ -12,10 +12,9 @@ import Foundation
 extension AssetRef {
     /// True only for a local-filesystem asset — the one case with a real
     /// on-disk `primaryURL` Finder can point at. PhotoKit assets live in
-    /// the Photos library (no user-visible file), Cloud assets are
-    /// server-resident (`catalog` set, `primaryURL` nil), and SMB assets
-    /// are read over the network protocol directly (no local mount, so
-    /// also `primaryURL` nil) — all three fall out of this check for free,
+    /// the Photos library (no user-visible file) and SMB assets are read
+    /// over the network protocol directly (no local mount, so also
+    /// `primaryURL` nil) — both fall out of this check for free,
     /// the same way `RevealTarget`'s `.none` case does for PhotoKit.
     public var isRevealEligible: Bool { primaryURL != nil }
 }
@@ -26,7 +25,7 @@ extension AssetRef {
 public enum RevealInFileManagerSelection {
     /// The URLs a "Reveal in Finder" action on `ids` (drawn from `assets`)
     /// should hand to `NSWorkspace.activateFileViewerSelecting`. Ineligible
-    /// assets (no `primaryURL` — PhotoKit, Cloud, SMB) are dropped rather
+    /// assets (no `primaryURL` — PhotoKit, SMB) are dropped rather
     /// than surfaced some other way; grid order (`assets`' order, not
     /// `ids`' iteration order — `ids` is a `Set`) is preserved so a
     /// multi-select reveal highlights items in the same order they appear

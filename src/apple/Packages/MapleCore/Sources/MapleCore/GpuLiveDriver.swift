@@ -495,7 +495,7 @@ public final class GpuLiveDriver {
   }
 
   /// Reject a readback if a crop/resize replaced its session while awaiting it.
-  public func histogramForCurrentFrame() async throws -> CloudHistogram? {
+  public func histogramForCurrentFrame() async throws -> RGBHistogram? {
     try Task.checkCancellation()
     guard let session else { return nil }
     let revision = sessionRevision

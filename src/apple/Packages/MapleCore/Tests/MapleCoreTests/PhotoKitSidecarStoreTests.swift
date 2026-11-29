@@ -5,7 +5,6 @@
 
 import XCTest
 @testable import MapleCore
-import MapleBackup
 
 final class PhotoKitSidecarStoreTests: XCTestCase {
 

@@ -22,8 +22,6 @@ final class SourceRestoreGate {
 @MainActor
 final class SourceRestoreRecorder {
   var calls: [String] = []
-  var cloudAccess = true
-  var cloudAccessGate: SourceRestoreGate?
   var onAutoPick: () -> Void = {}
   let gate = SourceRestoreGate()
   var delaysEveryAction = true
@@ -39,14 +37,6 @@ final class SourceRestoreRecorder {
         await record("openFolder:\(url.lastPathComponent):\(bookmark.count)")
       },
       connectSMB: { [self] share in Task { await record("connectSMB:\(share.host)") } },
-      loadCloudLibrary: { [self] _, folderID, path in
-        Task { await record("loadCloudLibrary:\(folderID):\(path)") }
-      },
-      cloudLibraryHasFileAccess: { [self] _ in
-        await cloudAccessGate?.wait()
-        return cloudAccess
-      },
-      openAllSourcesTimeline: { [self] in Task { await record("timeline") } },
       autoPickInitialSource: { [self] in
         onAutoPick()
         await record("autoPick")

@@ -55,27 +55,4 @@ final class SourceRestoreFolderTests: XCTestCase {
     XCTAssertEqual(recorder.calls, ["autoPick"])
     XCTAssertNil(SourceSelectionStore.load(from: defaults))
   }
-
-  func testSourcePickedWhileCloudAccessIsBeingCheckedSurvives() async throws {
-    let server = try XCTUnwrap(URL(string: "https://maple.example"))
-    SourceSelectionStore.save(
-      .cloudLibrary(serverID: server, folderID: "lib", libraryPath: "/photos"), to: defaults)
-    let recorder = SourceRestoreRecorder()
-    recorder.delaysEveryAction = false
-    recorder.cloudAccess = false
-    let gate = SourceRestoreGate()
-    recorder.cloudAccessGate = gate
-    let run = Task { @MainActor in
-      await SourceRestore.run(recorder.actions, handle: SourceRestoreHandle(), defaults: defaults)
-    }
-    for _ in 0..<1000 where !gate.isWaiting { await Task.yield() }
-    XCTAssertTrue(gate.isWaiting)
-
-    let picked = SourceSelection.smb(.init(host: "nas", share: "photos", username: "me"))
-    SourceSelectionStore.save(picked, to: defaults)
-    gate.open()
-    await run.value
-
-    XCTAssertEqual(SourceSelectionStore.load(from: defaults), picked)
-  }
 }

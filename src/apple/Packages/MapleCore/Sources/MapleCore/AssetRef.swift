@@ -3,68 +3,14 @@
 // Split from EditSession.swift (issue #120) so `EditSession` only holds
 // live editing state. `AssetRef` is the universal contract between
 // EditSession, the rendering pipeline, and every source adapter
-// (FilesystemSource, PhotoKitSource, SMBSource, CloudSource).
+// (FilesystemSource, PhotoKitSource, SMBSource).
 //
 // Two shapes:
 //   • File-backed — `primaryURL` set, pipeline reads from disk.
 //   • Bytes-backed — `primaryURL` nil, `bytesProvider` returns RAW bytes
-//     on demand for PhotoKit / Self-Hosted assets.
+//     on demand for PhotoKit and SMB assets.
 
 import Foundation
-import MapleCloudKit
-
-// MARK: - CatalogRef
-
-/// Cloud catalog identity for a Self-Hosted asset — everything the info pane
-/// needs to (a) fetch the rich server-side detail and (b) reveal the asset's
-/// containing folder in browse, without overloading `stableID` (which is the
-/// thumbnail-cache key and must stay `fs:<absPath>` for `CloudSource`).
-///
-/// `nil` on `AssetRef` for filesystem and PhotoKit assets — those reveal via
-/// `primaryURL` and have no server detail to fetch. Plain data only (no app
-/// types) so it can live in MapleCore alongside `AssetRef`.
-public struct CatalogRef: Hashable, Sendable {
-  /// Canonical (registry-key) server URL — the same value the sidebar's
-  /// `.cloudLibrary` selection and `loadCloudLibrary(serverID:…)` use, NOT
-  /// the local-network-resolved `effectiveURL`.
-  public let serverID: URL
-  /// Library-root folder ObjectId (`SearchAsset.folder_id`).
-  public let folderID: String
-  /// Server-side absolute path of the asset (`SearchAsset.abs_path`). Its
-  /// parent directory is the reveal target; also shown as the "Path" row.
-  public let absPath: String
-  /// `slug:relPath` unified address used to fetch the detail DTO via
-  /// `GET /api/assets/by-address`. `nil` when the server response predates
-  /// the field (the detail fetch then degrades to hidden rather than 400).
-  public let address: String?
-  /// The listed original's size and mtime. A recently staged copy of the
-  /// original is reused only while this matches, so a different photo later
-  /// listed at the same path is downloaded fresh. `nil` when the listing
-  /// carried neither.
-  public let originalStamp: String?
-
-  public init(
-    serverID: URL, folderID: String, absPath: String, address: String?,
-    originalStamp: String? = nil
-  ) {
-    self.serverID = serverID
-    self.folderID = folderID
-    self.absPath = absPath
-    self.address = address
-    self.originalStamp = originalStamp
-  }
-}
-
-extension FsImageEntry {
-  public var originalStamp: String { "\(size)|\(mtime)" }
-}
-
-extension SearchAsset {
-  public var originalStamp: String? {
-    guard let size, let mtime else { return nil }
-    return "\(size)|\(mtime)"
-  }
-}
 
 // MARK: - AssetRef
 
@@ -72,7 +18,7 @@ extension SearchAsset {
 ///
 /// For filesystem-shaped sources (`FilesystemSource`, `SMBSource`, Files.app)
 /// `primaryURL` is set and the Rust pipeline reads from disk. For sources
-/// that only hand out bytes (`PhotoKitSource`, `CloudSource`)
+/// that only hand out bytes (`PhotoKitSource`, `SMBSource`)
 /// `primaryURL` is `nil` and `bytesProvider` must be set to a closure that
 /// fetches the full RAW bytes on demand; the pipeline then calls
 /// `PipelineRenderer.render(rawBytes:hint:)`.
@@ -93,15 +39,9 @@ public struct AssetRef: Identifiable, Sendable, Equatable, Hashable {
   public typealias OriginalFileWriter =
     @Sendable (URL, @escaping OriginalFileProgress) async throws -> Void
 
-  /// On-demand DISPLAY-PREVIEW fetch for sourceless assets — the 1280 px
-  /// tier, not the full RAW `BytesProvider` returns. Classified rather than
-  /// `Data?` (#5432) so a Preview page can retry an "indexing" or transient
-  /// answer and stop on "not found" (`ImageSource.previewOutcome(for:)`).
-  public typealias DisplayPreviewProvider = @Sendable () async -> PreviewFetchOutcome
-
   public let id: UUID
-  /// Filesystem URL of the RAW file. `nil` for PhotoKit / self-hosted
-  /// assets that live behind an opaque identifier.
+  /// Filesystem URL of the RAW file. `nil` for PhotoKit / SMB assets that
+  /// live behind an opaque identifier.
   public let primaryURL: URL?
   /// Display name. Derived from `primaryURL` when available; callers that
   /// construct URL-less refs should pass one explicitly.
@@ -113,19 +53,6 @@ public struct AssetRef: Identifiable, Sendable, Equatable, Hashable {
   /// disk at `primaryURL`.
   public let bytesProvider: BytesProvider?
   public let originalFileWriter: OriginalFileWriter?
-  /// Closure used to fetch this asset's display-sized preview on demand
-  /// (#2385). Set by adapters that build refs for a MIXED list, where the
-  /// caller's one ambient `ImageSource` is only ever correct for a single
-  /// asset in that list: the unified Timeline's iPhone Preview sibling list
-  /// spans several Maple Cloud servers, and a preview request sent to the
-  /// wrong server 404s (`CloudSource` resolves the path from `ImageRef.id`,
-  /// which is machine-specific `fs:<abs_path>`). This is the display tier's
-  /// counterpart to `bytesProvider` — both close over the asset's OWN
-  /// source, so both are correct regardless of the ambient one.
-  ///
-  /// `nil` (the default) means "resolve from the ambient source," which is
-  /// unchanged for every construction site that doesn't opt in.
-  public let displayPreviewProvider: DisplayPreviewProvider?
   /// Stable cross-session identifier used as the thumbnail cache key and
   /// the deep-link resolution target (`maple://image/{id}`).
   ///
@@ -133,9 +60,8 @@ public struct AssetRef: Identifiable, Sendable, Equatable, Hashable {
   /// `url.path` so deep links can navigate to a local file by absolute path
   /// without any additional index lookup.
   ///
-  /// For sourceless assets (PhotoKit, SelfHosted) this is the upstream
-  /// `ImageRef.id` — a BLAKE3 maple:id hex string from the Bun API, or a
-  /// PHAsset `localIdentifier`.
+  /// For sourceless assets (PhotoKit, SMB) this is the upstream
+  /// `ImageRef.id` — an SMB content id or a PHAsset `localIdentifier`.
   public let stableID: String?
   /// Capture date supplied by the owning source, without fetching original bytes.
   public let captureDate: Date?
@@ -150,56 +76,29 @@ public struct AssetRef: Identifiable, Sendable, Equatable, Hashable {
   public var scopeParentURL: URL?
 
   /// Explicit backend tag set by the source adapter that constructed this
-  /// ref (#2299). Exists because a single ambient `ImageSource` cannot
-  /// correctly route every asset in a MIXED list — the unified Timeline
-  /// (`AllSourcesTimelineViewModel`) interleaves PhotoKit-local cells with
-  /// cloud cells from several different Maple Cloud servers in one
-  /// `[AssetRef]`, so "does the caller's one ambient source happen to be a
-  /// `PhotoKitSource`" is only ever correct for a single-source list (the
-  /// normal PhotoKit-filter browse). `PreviewViewVM.thumbnailSource`
-  /// consults this FIRST, before falling back to the ambient-source check,
-  /// so a PhotoKit ref resolves to `.photoKit(localID:)` even when the
-  /// ambient source is nil or belongs to a different asset in the same
-  /// list. `nil` (the default) means "resolve from the ambient source /
-  /// `primaryURL`," which is unchanged for every construction site that
-  /// doesn't opt in.
+  /// ref (#2299). `PreviewViewVM.thumbnailSource` consults this FIRST,
+  /// before falling back to the ambient-source check, so a PhotoKit ref
+  /// resolves to `.photoKit(localID:)` even when the ambient source is nil
+  /// or belongs to another asset. `nil` (the default) means "resolve from
+  /// the ambient source / `primaryURL`."
   public enum ThumbnailProvenance: Sendable, Equatable, Hashable {
     /// PHAsset-backed (no filesystem URL, no server). Must resolve via
     /// `ThumbnailSource.photoKit(localID:)`.
     case photoKit
-    /// Maple Cloud-backed, tagged with the OWNING server. Not consulted
-    /// by `thumbnailSource` (cloud refs already resolve via their own
-    /// `bytesProvider` regardless of the ambient source) — read instead
-    /// by `AppShell.ensureSession` when this ref becomes the shown
-    /// Preview asset, so its `EditSession` gets a real
-    /// `CloudSidecarStore` for the asset's ACTUAL server. A mixed
-    /// multi-server sibling list has no single ambient server to fall
-    /// back on the way a single-library flow does.
-    case cloud(server: URL)
     /// SMB (network share)-backed (#2674). No filesystem URL (the Rust
     /// decoder can't open an `smb://` URL — `SMBSource.images()` leaves
-    /// `url` nil deliberately) and no server-issued asset id the way
-    /// Cloud has. Unlike `.cloud`, this carries no associated identity:
-    /// resolving a sidecar store needs a LIVE, already-authenticated
-    /// `SMB2Manager` connection (not a fresh per-request client the way
-    /// Cloud's stateless HTTP is), so `ensureSession` resolves it via
-    /// the CONNECTED `SMBSource` actor the browse session already holds
-    /// (`BrowseViewModel.currentSource`) at the moment this ref's
-    /// session is created — mirroring `.photoKit`'s "resolve via the
-    /// live session-scoped backend" shape rather than `.cloud`'s
-    /// value-type identity.
+    /// `url` nil deliberately). Resolving a sidecar store needs a LIVE,
+    /// already-authenticated `SMB2Manager` connection, so `ensureSession`
+    /// resolves it via the CONNECTED `SMBSource` actor the browse session
+    /// already holds (`BrowseViewModel.currentSource`) at the moment this
+    /// ref's session is created — mirroring `.photoKit`'s "resolve via the
+    /// live session-scoped backend" shape.
     case smb
   }
   public let thumbnailProvenance: ThumbnailProvenance?
 
-  /// Cloud catalog identity (server / folder / abs path / address). Set by
-  /// `prepareCloudSession` for Self-Hosted assets; `nil` for filesystem and
-  /// PhotoKit assets. Powers the info pane's rich-detail fetch, the "Path"
-  /// row, and the reveal-containing-folder action. See `CatalogRef`.
-  public let catalog: CatalogRef?
-
-  /// The Live Photo half this listing entry is, with its partner's filename: reported by the
-  /// Self Hosted listing (#5448), derived by `LivePhotoPairing` for local folders and SMB (#5544).
+  /// The Live Photo half this listing entry is, with its partner's filename, derived by
+  /// `LivePhotoPairing` for local folders and SMB (#5544).
   public let livePhoto: LivePhotoLink?
 
   /// The RAW+JPEG stack this tile stands for: the JPEG folded into this RAW's tile (#5050).
@@ -240,7 +139,7 @@ public struct AssetRef: Identifiable, Sendable, Equatable, Hashable {
   }
 
   /// Explicit isRaw override set by sources that know their format ahead
-  /// of bytes (PhotoKit's dataUTI, Self-Hosted's API metadata). When set,
+  /// of bytes (PhotoKit's dataUTI). When set,
   /// `isRaw` returns this value directly; when nil, the extension-based
   /// fallback applies.
   public let explicitIsRaw: Bool?
@@ -251,8 +150,8 @@ public struct AssetRef: Identifiable, Sendable, Equatable, Hashable {
   /// `clip.mov.xmp` sidecar (#1638), but they have NO still frame for the
   /// render pipeline. Callers that open an asset for preview/render must
   /// check this and no-op (or show a placeholder) — a video must never reach
-  /// the RAW decoder. URL-less refs (PhotoKit/SelfHosted) use their extension
-  /// hint so remote clips can open in the player without entering decoding.
+  /// the RAW decoder. URL-less refs (PhotoKit/SMB) use their extension
+  /// hint so those clips can open in the player without entering decoding.
   public var isVideo: Bool {
     if let primaryURL { return SidecarPath.isVideo(primaryURL) }
     guard let hintExtension else { return false }
@@ -263,7 +162,7 @@ public struct AssetRef: Identifiable, Sendable, Equatable, Hashable {
   /// realistic decode path — `eip`, `braw`, `afphoto`, `ai` (see #1835).
   /// These are indexer-eligible (filename/size/date visible in the grid)
   /// but have no thumbnail and must never reach the RAW or non-RAW
-  /// decoders. URL-less refs (PhotoKit/SelfHosted) are never stub: those
+  /// decoders. URL-less refs (PhotoKit/SMB) are never stub: those
   /// sources don't surface these formats through this path.
   public var isStub: Bool {
     guard let primaryURL else { return false }
@@ -291,8 +190,8 @@ public struct AssetRef: Identifiable, Sendable, Equatable, Hashable {
   ///   3. `explicitIsRaw` — sources that know their format up front.
   ///   4. Extension on `primaryURL` — e.g. `dng` is RAW, `heic` is non-RAW.
   ///   5. `hintExtension` — when no URL is available.
-  ///   6. Default: RAW. Maintains historical behaviour for PhotoKit/
-  ///      SelfHosted refs that haven't been classified yet.
+  ///   6. Default: RAW. Maintains historical behaviour for PhotoKit refs
+  ///      that haven't been classified yet.
   ///
   /// `dng` is RAW even though ImageIO can also decode it — iPhone ProRAW
   /// deserves the full DCP / HSM / PTC pipeline.
@@ -321,9 +220,9 @@ public struct AssetRef: Identifiable, Sendable, Equatable, Hashable {
     } else if let hint = hintExtension {
       ext = hint.lowercased()
     } else {
-      // No URL, no hint — assume RAW so existing PhotoKit / Self-
-      // Hosted RAW fixtures keep their behaviour. The non-RAW path
-      // is opt-in via an explicit hint extension.
+      // No URL, no hint — assume RAW so existing PhotoKit RAW fixtures
+      // keep their behaviour. The non-RAW path is opt-in via an explicit
+      // hint extension.
       return true
     }
     if NonRawImageExtensions.all.contains(ext) {
@@ -378,15 +277,6 @@ public struct AssetRef: Identifiable, Sendable, Equatable, Hashable {
     return nil
   }
 
-  /// The file behind a local Timeline ref from a saved Folder (#5033), or
-  /// nil for a PhotoKit ref, which has no file URL. Folder refs reach the
-  /// Timeline as `MergedTimelineCell.localOnly` / `.synced` exactly like
-  /// PhotoKit ones, so this is what tells the two apart.
-  public init?(fileBacked ref: ImageRef) {
-    guard let url = ref.url else { return nil }
-    self.init(url: url, scopeParentURL: ref.scopeParentURL, captureDate: ref.captureDate)
-  }
-
   public init(
     url: URL, scopeParentURL: URL? = nil, captureDate: Date? = nil,
     livePhoto: LivePhotoLink? = nil,
@@ -398,13 +288,11 @@ public struct AssetRef: Identifiable, Sendable, Equatable, Hashable {
     self.hintExtension = url.pathExtension.isEmpty ? nil : url.pathExtension
     self.bytesProvider = nil
     self.originalFileWriter = nil
-    self.displayPreviewProvider = nil
     self.stableID = url.path
     self.captureDate = captureDate
     self.scopeParentURL = scopeParentURL
     self.explicitIsRaw = nil
     self.thumbnailProvenance = nil
-    self.catalog = nil
     self.livePhoto = livePhoto
     self.stack = stack
     self.smbPath = nil
@@ -412,22 +300,16 @@ public struct AssetRef: Identifiable, Sendable, Equatable, Hashable {
   }
 
   /// Construct an `AssetRef` for a source without a filesystem URL
-  /// (PhotoKit, self-hosted API). `bytesProvider` is invoked the first time
+  /// (PhotoKit, SMB). `bytesProvider` is invoked the first time
   /// the pipeline needs RAW bytes — callers should capture the source actor
   /// weakly, not strongly, if they want the session to deinit cleanly.
   /// `stableID` is the upstream cross-session identifier used as the
-  /// thumbnail cache key (e.g. an API maple:id, a PHAsset localIdentifier).
+  /// thumbnail cache key (e.g. an SMB content id, a PHAsset localIdentifier).
   /// `explicitIsRaw` lets the source declare the format up front (e.g.
   /// PhotoKit's dataUTI on iCloud-resident HEIF) — without it the
   /// extension fallback or the magic-byte sniff at first byte fetch
   /// classifies the asset. `thumbnailProvenance` tags the backend
-  /// explicitly (#2299) for callers that build a ref for a list that mixes
-  /// sources (PhotoKit + several cloud servers) and can't rely on a single
-  /// ambient `ImageSource` to route it correctly. `displayPreviewProvider`
-  /// is the display tier's counterpart to `bytesProvider` for those same
-  /// mixed lists (#2385) — pass it whenever this ref's own source can
-  /// serve a 1280 px preview, so the display tier never has to guess from
-  /// the ambient source either.
+  /// explicitly (#2299).
   public init(
     displayName: String,
     hintExtension: String?,
@@ -435,8 +317,6 @@ public struct AssetRef: Identifiable, Sendable, Equatable, Hashable {
     captureDate: Date? = nil,
     explicitIsRaw: Bool? = nil,
     thumbnailProvenance: ThumbnailProvenance? = nil,
-    displayPreviewProvider: DisplayPreviewProvider? = nil,
-    catalog: CatalogRef? = nil,
     livePhoto: LivePhotoLink? = nil,
     stack: RawJpegStack? = nil,
     smbPath: String? = nil,
@@ -450,13 +330,11 @@ public struct AssetRef: Identifiable, Sendable, Equatable, Hashable {
     self.hintExtension = hintExtension
     self.bytesProvider = bytesProvider
     self.originalFileWriter = originalFileWriter
-    self.displayPreviewProvider = displayPreviewProvider
     self.stableID = stableID
     self.captureDate = captureDate
     self.scopeParentURL = nil
     self.explicitIsRaw = explicitIsRaw
     self.thumbnailProvenance = thumbnailProvenance
-    self.catalog = catalog
     self.livePhoto = livePhoto
     self.stack = stack
     self.smbPath = smbPath

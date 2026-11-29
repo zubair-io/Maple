@@ -165,14 +165,4 @@ extension BrowseViewModel {
     guard let subs, gen == loadGeneration, subs != subfolders else { return }
     subfolders = subs
   }
-
-  /// The cloud counterpart of `reloadSubfolders(of:)`.
-  public func reloadCloudSubfolders(_ source: CloudSource, absPath: String) async {
-    let gen = loadGeneration
-    guard let listing = try? await source.listDir(absPath: absPath), gen == loadGeneration
-    else { return }
-    let subs = listing.dirs.map { URL(fileURLWithPath: $0.path) }
-    guard subs != subfolders else { return }
-    subfolders = subs
-  }
 }

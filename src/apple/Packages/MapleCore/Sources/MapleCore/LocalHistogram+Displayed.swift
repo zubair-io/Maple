@@ -6,7 +6,7 @@ extension LocalHistogram {
   /// Explicit output primaries keep the histogram in the canvas's color space.
   static func displayedImage(
     _ image: CIImage, context: CIContext, colorSpace: CanvasColorSpace
-  ) async throws -> CloudHistogram {
+  ) async throws -> RGBHistogram {
     try Task.checkCancellation()
     let extent = image.extent
     guard extent.width.isFinite, extent.height.isFinite, extent.width >= 1, extent.height >= 1
@@ -34,7 +34,7 @@ extension LocalHistogram {
 
   private static func sample(
     _ pixels: [UInt8], width: Int, height: Int, components: Int
-  ) -> CloudHistogram {
+  ) -> RGBHistogram {
     let step = max(1, (max(width, height) + 511) / 512)
     var red = [Int](repeating: 0, count: 256)
     var green = red
@@ -49,6 +49,6 @@ extension LocalHistogram {
         }
       }
     }
-    return CloudHistogram(r: red, g: green, b: blue)
+    return RGBHistogram(r: red, g: green, b: blue)
   }
 }

@@ -95,8 +95,8 @@ final class LiveHistogramStateTests: XCTestCase {
     XCTAssertEqual(other?.r, [3])
   }
 
-  private static func histogram(_ value: Int) -> CloudHistogram {
-    CloudHistogram(r: [value], g: [value], b: [value])
+  private static func histogram(_ value: Int) -> RGBHistogram {
+    RGBHistogram(r: [value], g: [value], b: [value])
   }
 }
 

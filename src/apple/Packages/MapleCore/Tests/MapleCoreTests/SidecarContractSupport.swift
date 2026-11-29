@@ -7,7 +7,7 @@
 // semantic adjustments + preserved content, render + export from the
 // reopened state, then verify the original digest is unchanged. Every
 // `SidecarTransactionContract*Tests.swift` file drives that recipe against
-// one declared adapter (filesystem, SMB, PhotoKit, cloud — the four
+// one declared adapter (filesystem, SMB, PhotoKit — the three
 // `SidecarStoreProtocol` / `ImageSource` conformers named in
 // `Sources/ImageSource.swift`'s header comment).
 //
@@ -26,10 +26,7 @@
 //
 // No mocks for the sidecar layer (CLAUDE.md / CONTRIBUTING.md): every cycle
 // round-trips real bytes through a real backing medium (a real temp-dir
-// file for filesystem/PhotoKit, a real in-process HTTP transport stub for
-// cloud — the one accepted exception, matching `CloudSidecarStoreTests`'s
-// existing `URLProtocolStub` convention of faking the network boundary,
-// never the XMP parse/serialize logic itself).
+// file for filesystem/PhotoKit), never faking the XMP parse/serialize logic.
 
 import CoreGraphics
 import CryptoKit

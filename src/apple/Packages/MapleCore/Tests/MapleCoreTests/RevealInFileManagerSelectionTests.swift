@@ -9,15 +9,10 @@ final class RevealInFileManagerSelectionTests: XCTestCase {
         AssetRef(url: URL(fileURLWithPath: path))
     }
 
-    private func cloudAsset(_ name: String) -> AssetRef {
+    private func shareAsset(_ name: String) -> AssetRef {
         AssetRef(
             displayName: name, hintExtension: "dng",
-            stableID: "fs:/srv/lib/\(name)",
-            catalog: CatalogRef(
-                serverID: URL(string: "https://maple.example")!,
-                folderID: "F1",
-                absPath: "/srv/lib/\(name)",
-                address: "lib:\(name)"),
+            stableID: "smb:/lib/\(name)",
             bytesProvider: { Data() })
     }
 
@@ -34,8 +29,8 @@ final class RevealInFileManagerSelectionTests: XCTestCase {
         XCTAssertTrue(localAsset("/photos/2026/a.dng").isRevealEligible)
     }
 
-    func testCloudAssetIsNotEligible() {
-        XCTAssertFalse(cloudAsset("a.dng").isRevealEligible)
+    func testShareAssetIsNotEligible() {
+        XCTAssertFalse(shareAsset("a.dng").isRevealEligible)
     }
 
     func testPhotoKitAssetIsNotEligible() {
@@ -46,10 +41,10 @@ final class RevealInFileManagerSelectionTests: XCTestCase {
 
     func testMixedSelection_OnlyEligibleURLsReturned_InGridOrder() {
         let local1 = localAsset("/photos/2026/a.dng")
-        let cloud = cloudAsset("b.dng")
+        let share = shareAsset("b.dng")
         let local2 = localAsset("/photos/2026/c.dng")
-        let assets = [local1, cloud, local2]
-        let ids = Set([local1.id, cloud.id, local2.id])
+        let assets = [local1, share, local2]
+        let ids = Set([local1.id, share.id, local2.id])
 
         let urls = RevealInFileManagerSelection.urls(for: ids, in: assets)
 
@@ -57,10 +52,10 @@ final class RevealInFileManagerSelectionTests: XCTestCase {
     }
 
     func testAllIneligibleSelection_ReturnsEmpty() {
-        let cloud = cloudAsset("a.dng")
+        let share = shareAsset("a.dng")
         let photoKit = photoKitAsset("b")
-        let assets = [cloud, photoKit]
-        let ids = Set([cloud.id, photoKit.id])
+        let assets = [share, photoKit]
+        let ids = Set([share.id, photoKit.id])
 
         XCTAssertTrue(RevealInFileManagerSelection.urls(for: ids, in: assets).isEmpty)
     }
@@ -73,9 +68,9 @@ final class RevealInFileManagerSelectionTests: XCTestCase {
 
     func testSingleEligibleAssetInLargerSelection() {
         let local = localAsset("/photos/2026/a.dng")
-        let cloud = cloudAsset("b.dng")
-        let assets = [local, cloud]
-        let ids = Set([local.id, cloud.id])
+        let share = shareAsset("b.dng")
+        let assets = [local, share]
+        let ids = Set([local.id, share.id])
 
         XCTAssertEqual(RevealInFileManagerSelection.urls(for: ids, in: assets), [local.primaryURL!])
     }

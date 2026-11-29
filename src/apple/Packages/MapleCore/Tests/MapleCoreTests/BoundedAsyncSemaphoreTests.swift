@@ -1,7 +1,7 @@
 // BoundedAsyncSemaphoreTests.swift
 //
 // Regression coverage for the permit-handoff race fixed on
-// `BoundedAsyncSemaphore` (`MapleCloudKit/Cloud/BoundedAsyncSemaphore.swift`),
+// `BoundedAsyncSemaphore` (`MapleCore/BoundedAsyncSemaphore.swift`),
 // hoisted out of a private `TVAsyncSemaphore` in
 // `Maple TV/TVTimelineViewModel.swift` specifically so this algorithm is
 // reachable from `swift test` (jules review, PR #2110 — the buggy version
@@ -16,9 +16,8 @@
 // while "holding" the permit to maximize the chance of hitting the handoff
 // window if the bug were still present.
 
+@testable import MapleCore
 import XCTest
-
-@testable import MapleCloudKit
 
 final class BoundedAsyncSemaphoreTests: XCTestCase {
 

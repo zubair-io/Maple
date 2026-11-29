@@ -43,10 +43,6 @@ public final class PanoMergeSession {
   public private(set) var alignment: PanoAlignment?
   private var alignmentFrames: [AssetRef.ID] = []
 
-  /// How cloud-only frames can still stitch on this device: download them
-  /// first (#5489). `nil` when the frames are not on a Maple server.
-  public var downloadRoute: PanoDownloadRoute?
-
   /// True while a stitch is in-flight. Derived from `state` so views don't
   /// need a switch to drive a spinner.
   public var isRunning: Bool {
@@ -139,12 +135,11 @@ public final class PanoMergeSession {
 
   // MARK: - Private
 
-  public private(set) var stitcher: any PanoStitching
+  public let stitcher: any PanoStitching
   private let memoryModel: PanoMemoryModel
   private let diskModel = PanoDiskModel()
   private let availableMemory: @Sendable () -> Int?
   private let freeSpace: @Sendable (any PanoStitching, [AssetRef]) -> PanoFreeSpace?
-  private let backgroundPause: (any PanoBackgroundPausing)?
   private var chosenOutputSize: PanoOutputSize?
   /// Options the latest finished preview, and so `memoryFit`, was solved
   /// for. Every option reaches the solver (retention and local alignment
@@ -172,10 +167,8 @@ public final class PanoMergeSession {
     isPhone: Bool = MapleShellKind.currentIdiom == .phone,
     freeSpace: @escaping @Sendable (any PanoStitching, [AssetRef]) -> PanoFreeSpace? = {
       $0.freeSpace(for: $1)
-    },
-    backgroundPause: (any PanoBackgroundPausing)? = nil
+    }
   ) {
-    self.backgroundPause = backgroundPause
     self.stitcher = stitcher
     self.previewDebounce = previewDebounce
     self.availableMemory = availableMemory
@@ -209,12 +202,7 @@ public final class PanoMergeSession {
     schedulePreview(after: .zero)
   }
 
-  public var seamFrames: [PanoSourceFrame] {
-    if !stitcher.runsInDeviceMemory { return lastPreview?.sourceFrames ?? [] }
-    return PanoSourceOrder.frames(previewAssets).map {
-      PanoSourceFrame(assetId: $0.id.uuidString, path: $0.primaryURL?.path ?? $0.displayName)
-    }
-  }
+  public var seamFrames: [AssetRef] { PanoSourceOrder.frames(previewAssets) }
 
   public var seamAuthoringDisabledReason: String? {
     if options.strategy == .tile { return "Seam constraints require Rotation or Auto, not Tile." }
@@ -225,11 +213,6 @@ public final class PanoMergeSession {
     guard lastPreview != nil, memoryFitOptions == options.withoutEdges, previewBoundaryWarp == 0
     else {
       return "Wait for a preview of the current frames and geometry."
-    }
-    if !stitcher.runsInDeviceMemory,
-      seamFrames.isEmpty || seamFrames.count != previewAssets.count
-    {
-      return "This server must report every preview source frame before seam regions can be edited."
     }
     return nil
   }
@@ -305,7 +288,6 @@ public final class PanoMergeSession {
   private func readFreeSpace(_ stitcher: any PanoStitching, _ assets: [AssetRef]) async
     -> PanoFreeSpace?
   {
-    guard stitcher.runsInDeviceMemory else { return nil }
     let freeSpace = self.freeSpace
     return await Task.detached(priority: .userInitiated) { freeSpace(stitcher, assets) }.value
   }
@@ -320,12 +302,7 @@ public final class PanoMergeSession {
     } else {
       staleAlignment = false
     }
-    if options.seamConstraints != nil,
-      staleAlignment
-        || (!stitcher.runsInDeviceMemory
-          && (preview.sourceFrames != lastPreview?.sourceFrames
-            || preview.sourceFrames?.count != assets.count))
-    {
+    if options.seamConstraints != nil, staleAlignment {
       self.options.seamConstraints = nil
       memoryFitOptions = nil
       throw PanoStitcherError.staleSeamGeometry
@@ -347,29 +324,10 @@ public final class PanoMergeSession {
   /// itself from a fit solved for other options: a `.fullFits` from them
   /// would pass no cap at all, and a fitted cap budgets their canvas's
   /// width. The same holds for the storage fit, whose PNG grows with the
-  /// canvas. A stitch that runs elsewhere has no such limit to fit.
+  /// canvas.
   private func needsFreshFit(for options: PanoOptions) -> Bool {
-    stitcher.runsInDeviceMemory && memoryFitOptions != options.withoutEdges
+    memoryFitOptions != options.withoutEdges
       && (availableMemory() != nil || diskFit != nil)
-  }
-
-  private func pauseBackgroundWork(for stitcher: any PanoStitching) async -> PanoBackgroundPause? {
-    guard stitcher.runsInDeviceMemory else { return nil }
-    return await backgroundPause?.pause()
-  }
-
-  /// The sheet read the available memory while the backup was still running.
-  /// Once it has stopped, the default output size is re-decided from the
-  /// same preview against what the OS now grants. An explicit choice stands,
-  /// unless no output size fit: that verdict blocks the stitch, so it is
-  /// always re-read.
-  private func refreshMemoryFit() {
-    let blocked = if case .tooLarge = memoryFit { true } else { false }
-    guard chosenOutputSize == nil || blocked, let options = memoryFitOptions,
-      let sizes = lastPreview?.stitchSizes
-    else { return }
-    memoryFit = memoryModel.fit(sizes: sizes, availableBytes: availableMemory())
-    memoryFitOptions = options
   }
 
   /// The running preview whose alignment Create Panorama should wait for:
@@ -427,16 +385,12 @@ public final class PanoMergeSession {
     runTask = Task {
       for task in unwinding { await task.value }
       guard runGeneration == gen else { return }
-      let pause = await pauseBackgroundWork(for: capturedStitcher)
-      defer { pause?.release() }
-      guard runGeneration == gen else { return }
       do {
         if capturedOptions.seamConstraints != nil,
           capturedOptions.seamConstraints != options.seamConstraints
         {
           throw PanoStitcherError.staleSeamGeometry
         }
-        if pause?.stoppedRunningWork == true { refreshMemoryFit() }
         if stitchBlockedByMemory { throw PanoStitcherError.insufficientMemory }
         if needsFreshFit(for: capturedOptions) {
           stitchIncludesAlignment = true
@@ -489,19 +443,6 @@ public final class PanoMergeSession {
     }
   }
 
-  /// Run later previews and stitches with `stitcher` — the merge sheet's
-  /// "Run on server" choice (#5488). Whatever is in flight stops, and the
-  /// alignment is dropped: one stitcher cannot reuse another's.
-  public func use(_ stitcher: any PanoStitching) {
-    guard stitcher !== self.stitcher else { return }
-    let assets = previewAssets
-    cancel()
-    alignment = nil
-    options.seamConstraints = nil
-    self.stitcher = stitcher
-    preview(assets: assets)
-  }
-
   /// Cancel the in-flight stitch and preview and return to idle. The
   /// alignment is kept so reopening the same frames can reuse it.
   public func cancel() {
@@ -535,7 +476,7 @@ public final class PanoMergeSession {
   /// process over its memory limit, a stitch or preview running here stops
   /// with a message instead of the app being terminated mid-run.
   public func handleMemoryPressure() {
-    guard stitcher.runsInDeviceMemory, availableMemory() != nil else { return }
+    guard availableMemory() != nil else { return }
     let stopped = StitchError(underlying: PanoStitcherError.stoppedForMemory)
     if isRunning {
       abort(because: stopped.message)

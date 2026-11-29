@@ -37,7 +37,6 @@ public final class TileBitmapDisplay {
     reloadKey: String,
     isLocalSource: Bool,
     resolveKey: () async -> String,
-    onResolved: (String) -> Void,
     cachedImage: (String) -> CGImage?,
     load: (String, @escaping @MainActor (CGImage) -> Void) async -> CGImage?
   ) async -> Outcome {
@@ -45,7 +44,6 @@ public final class TileBitmapDisplay {
     if isLocalSource { verifiedReloadKey = nil }
     let key = await resolveKey()
     guard !Task.isCancelled else { return .cancelled }
-    onResolved(key)
     if revision == key, image != nil {
       verifiedReloadKey = reloadKey
       return .reused

@@ -19,8 +19,8 @@ public enum LocalHistogram {
   /// Cancelled slider updates leave the queue without loading another RAW. An
   /// already-running native call retains the permit until it actually returns.
   private static func withComputeSlot(
-    _ operation: () async throws -> CloudHistogram
-  ) async throws -> CloudHistogram {
+    _ operation: () async throws -> RGBHistogram
+  ) async throws -> RGBHistogram {
     try await computeSlot.acquire()
     do {
       try Task.checkCancellation()
@@ -49,7 +49,7 @@ public enum LocalHistogram {
     asset: AssetRef,
     model: AdjustmentModel,
     culling: CullingState
-  ) async throws -> CloudHistogram {
+  ) async throws -> RGBHistogram {
     try await withComputeSlot {
       try await computeRaw(asset: asset, model: model, culling: culling)
     }
@@ -57,7 +57,7 @@ public enum LocalHistogram {
 
   private static func computeRaw(
     asset: AssetRef, model: AdjustmentModel, culling: CullingState
-  ) async throws -> CloudHistogram {
+  ) async throws -> RGBHistogram {
     let operation = UUID().uuidString
     let log = Logger(subsystem: "app.justmaple.aperture", category: "HistogramDiagnostic")
     log.notice(
@@ -130,7 +130,7 @@ public enum LocalHistogram {
   public static func computeNonRaw(
     asset: AssetRef,
     model: AdjustmentModel
-  ) async throws -> CloudHistogram {
+  ) async throws -> RGBHistogram {
     try await withComputeSlot {
       try await computeNonRawImage(asset: asset, model: model)
     }
@@ -138,7 +138,7 @@ public enum LocalHistogram {
 
   private static func computeNonRawImage(
     asset: AssetRef, model: AdjustmentModel
-  ) async throws -> CloudHistogram {
+  ) async throws -> RGBHistogram {
     guard asset.primaryURL != nil || asset.bytesProvider != nil else {
       throw PipelineError.noByteSource
     }
@@ -173,7 +173,7 @@ public enum LocalHistogram {
   private static func binDisplayedHistogram(
     _ image: CIImage,
     context: CIContext
-  ) throws -> CloudHistogram {
+  ) throws -> RGBHistogram {
     let extent = image.extent
     guard extent.width >= 1, extent.height >= 1, extent.width.isFinite, extent.height.isFinite
     else {
@@ -212,6 +212,6 @@ public enum LocalHistogram {
     func channel(_ offset: Int) -> [Int] {
       (0..<bins).map { i in Int((max(0, Double(floats[i * 4 + offset])) * area).rounded()) }
     }
-    return CloudHistogram(r: channel(0), g: channel(1), b: channel(2))
+    return RGBHistogram(r: channel(0), g: channel(1), b: channel(2))
   }
 }

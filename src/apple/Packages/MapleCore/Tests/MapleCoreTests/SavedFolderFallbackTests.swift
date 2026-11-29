@@ -7,9 +7,6 @@ final class SavedFolderFallbackTests: XCTestCase {
   private var defaultsName = ""
   private var defaults: UserDefaults!
   private var root: URL!
-  private let cloud = (
-    serverID: URL(string: "https://maple.example")!, folderID: "lib", libraryPath: "/photos"
-  )
 
   override func setUpWithError() throws {
     defaultsName = "SavedFolderFallbackTests-\(UUID().uuidString)"
@@ -47,28 +44,8 @@ final class SavedFolderFallbackTests: XCTestCase {
     return folder
   }
 
-  private func choice(
-    cloudLibrary: Bool = false, restricted: Bool = false
-  ) -> LaunchFallbackChoice {
-    SourceRestore.launchFallbackChoice(
-      firstCloudLibrary: cloudLibrary ? cloud : nil, sawRestrictedServer: restricted,
-      defaults: defaults)
-  }
-
-  func testACloudLibraryComesBeforeAnyFolderEvenAnUnavailableOne() throws {
-    _ = try saveFolder(named: "Drive", openedAt: 2000, present: false)
-
-    XCTAssertEqual(
-      choice(cloudLibrary: true),
-      .cloudLibrary(serverID: cloud.serverID, folderID: "lib", libraryPath: "/photos"))
-  }
-
-  func testACloudLibraryComesBeforeAUsableFolder() throws {
-    _ = try saveFolder(named: "Usable", openedAt: 2000)
-
-    XCTAssertEqual(
-      choice(cloudLibrary: true),
-      .cloudLibrary(serverID: cloud.serverID, folderID: "lib", libraryPath: "/photos"))
+  private func choice() -> LaunchFallbackChoice {
+    SourceRestore.launchFallbackChoice(defaults: defaults)
   }
 
   func testAnUnavailableFolderIsSkippedAndPhotosOpensInstead() throws {
@@ -110,15 +87,8 @@ final class SavedFolderFallbackTests: XCTestCase {
     XCTAssertEqual(choice(), .folder(mango))
   }
 
-  func testWithNoSavedFoldersTheOrderEndsAtThePhotosOrTheTimeline() {
+  func testWithNoSavedFoldersTheOrderEndsAtPhotos() {
     XCTAssertEqual(choice(), .photos)
-    XCTAssertEqual(choice(restricted: true), .timeline)
-  }
-
-  func testARestrictedMemberStillPrefersAUsableFolderOverTheTimeline() throws {
-    let usable = try saveFolder(named: "Usable", openedAt: 1000)
-
-    XCTAssertEqual(choice(restricted: true), .folder(usable))
   }
 
   func testTheDriveGoingAwayAndComingBackKeepsTheRememberedSourceAndRestoresIt() async throws {
@@ -131,8 +101,7 @@ final class SavedFolderFallbackTests: XCTestCase {
     away.delaysEveryAction = false
     var awayActions = away.actions
     awayActions.autoPickInitialSource = { [defaults] in
-      let picked = SourceRestore.launchFallbackChoice(
-        firstCloudLibrary: nil, sawRestrictedServer: false, defaults: defaults!)
+      let picked = SourceRestore.launchFallbackChoice(defaults: defaults!)
       await away.record(picked == .photos ? "photos" : "other")
     }
     await SourceRestore.run(awayActions, handle: SourceRestoreHandle(), defaults: defaults)

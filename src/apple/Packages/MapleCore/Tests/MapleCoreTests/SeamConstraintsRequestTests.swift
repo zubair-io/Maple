@@ -1,5 +1,5 @@
 import Foundation
-import MapleCloudKit
+@testable import MapleCore
 import XCTest
 
 final class SeamConstraintsRequestTests: XCTestCase {

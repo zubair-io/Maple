@@ -326,14 +326,14 @@ public struct PipelineRenderer: Sendable {
   ///              histogram is a statistical reduction, so it is visually
   ///              identical and ~4× cheaper than `.full`, which keeps the
   ///              on-edit-settle recompute light.
-  /// - Returns: The unnormalised RGB counts (same shape as `CloudHistogram`).
+  /// - Returns: The unnormalised RGB counts (same shape as `RGBHistogram`).
   /// - Throws: `PipelineError` on a non-zero FFI status.
   public static func histogram(
     rawBytes: Data,
     hint: String,
     xmpDocument: String?,
     quality: Quality = .preview
-  ) throws -> CloudHistogram {
+  ) throws -> RGBHistogram {
     guard let hintCStr = hint.cString(using: .utf8) else {
       throw PipelineError.hintEncodingError(hint)
     }
@@ -364,7 +364,7 @@ public struct PipelineRenderer: Sendable {
       let msg = maple_last_error().map { String(cString: $0) } ?? "unknown error"
       throw PipelineError.renderFailed(code: Int(rc), message: msg)
     }
-    return CloudHistogram(
+    return RGBHistogram(
       r: bins[0..<256].map(Int.init),
       g: bins[256..<512].map(Int.init),
       b: bins[512..<768].map(Int.init)

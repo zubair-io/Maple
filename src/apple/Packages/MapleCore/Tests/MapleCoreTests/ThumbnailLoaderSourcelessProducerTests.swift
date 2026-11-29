@@ -20,7 +20,6 @@ final class ThumbnailLoaderSourcelessProducerTests: XCTestCase {
     func preview(for ref: ImageRef) async throws -> Data? { nil }
     func rawBytes(for ref: ImageRef) async throws -> Data { throw CancellationError() }
     func writeXMP(_ sidecar: Sidecar, for ref: ImageRef) async throws {}
-    func search(_ query: SearchQuery) async throws -> [ImageRef]? { nil }
   }
 
   private func makeAsset() -> (AssetRef, String) {

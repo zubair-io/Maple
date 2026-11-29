@@ -53,49 +53,9 @@ public actor ThumbnailLoader {
   let gridDevelopLane = BoundedAsyncSemaphore(value: 1)
   let interactiveDevelopLane = BoundedAsyncSemaphore(value: 1)
   var slotlessProducers: Set<UUID> = []
-  /// Sourceless originals whose download decoded to nothing: a retry asks the
-  /// server again but never downloads them a second time.
+  /// Sourceless originals whose bytes decoded to nothing: a retry asks the
+  /// source again but never re-reads the original.
   var unrenderableSourcelessKeys: Set<String> = []
-
-  /// Server-qualified keys of sourceless photos whose token-stale cached thumbnail was refetched, is
-  /// being refetched, or waits in `pendingStaleRefetches`, this launch.
-  var staleRefreshedKeys: Set<String> = []
-  /// Waiting refetches, newest last: the photo shown most recently goes first.
-  var pendingStaleRefetches: [StaleRefetch] = []
-  var runningStaleRefetches = 0
-  /// Servers that last answered a thumbnail request with a 202 or 5xx; their queued refetches wait for a success.
-  var notReadyHosts: Set<String> = []
-  static let maxPendingStaleRefetches = 64
-  static let maxConcurrentStaleRefetches = 4
-  var staleRefreshDidFinish: (@Sendable (String) -> Void)?
-
-  struct StaleRefetch: Sendable {
-    let key: String
-    let refreshKey: String
-    let host: String
-    let ref: ImageRef
-    let source: any ImageSource
-    let token: String?
-  }
-
-  /// Cap on concurrent fetches from a source whose thumbnails are
-  /// latency-bound network reads (`ImageSource.thumbnailsAreLatencyBound`,
-  /// #6008), which would otherwise queue behind the decode gate. A
-  /// render-from-bytes fallback from such a source also takes a decode slot.
-  public static let maxConcurrentSourceFetches = 16
-  let sourceFetchSlots = BoundedAsyncSemaphore(value: maxConcurrentSourceFetches)
-
-  enum ProducerGate {
-    case decode
-    case sourceFetch
-  }
-
-  func slots(for gate: ProducerGate) -> BoundedAsyncSemaphore {
-    switch gate {
-    case .decode: decodeSlots
-    case .sourceFetch: sourceFetchSlots
-    }
-  }
 
   /// In-flight loads, keyed by `ThumbnailDiskCache.memoryKey(for:)`. When two grid
   /// cells request the same thumbnail simultaneously (happens on scroll /

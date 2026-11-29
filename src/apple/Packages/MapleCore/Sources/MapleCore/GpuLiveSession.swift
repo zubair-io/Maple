@@ -407,7 +407,7 @@ public actor GpuLiveSession {
 
   /// Only the 3 KB statistics of the last displayed frame cross the FFI.
   /// The present pass already computed them; no render or RAW decode here.
-  public func displayedHistogram() throws -> CloudHistogram? {
+  public func displayedHistogram() throws -> RGBHistogram? {
     try Task.checkCancellation()
     guard let handle else { return nil }
     var bins = [UInt32](repeating: 0, count: 768)
@@ -421,7 +421,7 @@ public actor GpuLiveSession {
     guard rc == 0 else {
       throw GpuLiveError(message: Self.lastError() ?? "histogram readback rc=\(rc)")
     }
-    return CloudHistogram(
+    return RGBHistogram(
       r: bins[0..<256].map(Int.init),
       g: bins[256..<512].map(Int.init), b: bins[512..<768].map(Int.init))
   }

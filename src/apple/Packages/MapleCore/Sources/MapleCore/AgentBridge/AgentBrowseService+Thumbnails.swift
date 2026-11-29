@@ -34,16 +34,6 @@ extension AgentBrowseService {
         return thumbnail
       }
     }
-    if let provider = asset.displayPreviewProvider, let data = await provider().data {
-      if let thumbnail = await Task.detached(
-        priority: .utility,
-        operation: {
-          thumbnailJPEG(data: data, maxEdge: maxEdge)
-        }
-      ).value {
-        return thumbnail
-      }
-    }
     return await Task.detached(priority: .utility) {
       guard !Task.isCancelled, let url = asset.primaryURL else { return nil }
       let scope = asset.scopeParentURL ?? url.deletingLastPathComponent()

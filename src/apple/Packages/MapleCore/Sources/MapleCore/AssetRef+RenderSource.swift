@@ -12,13 +12,11 @@ extension AssetRef {
       { try await source.bytes(for: asset) }
     }
     originalFileWriter = asset.originalFileWriter
-    displayPreviewProvider = asset.displayPreviewProvider
     stableID = asset.stableID
     captureDate = asset.captureDate
     scopeParentURL = asset.scopeParentURL
     explicitIsRaw = asset.explicitIsRaw
     thumbnailProvenance = asset.thumbnailProvenance
-    catalog = asset.catalog
     livePhoto = asset.livePhoto
     stack = asset.stack
     smbPath = asset.smbPath

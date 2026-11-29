@@ -32,13 +32,10 @@ public final class EditSession {
   /// is persisted until `loadSidecar()` succeeds (#4708).
   public internal(set) var sidecarLoadFailed = false
 
-  /// Byte-download progress for a remote (cloud) asset open (#822). Set by
-  /// the caller (`prepareCloudSession`) when the asset's bytes arrive over
-  /// HTTP, so the editor can show a determinate download bar while the
-  /// fetch is in flight. `nil` for local / PhotoKit assets — their bytes
-  /// are on disk or in Photos, so there's nothing to track and the editor
-  /// skips the bar. The progress-reporting bytes provider drives the same
-  /// instance; see `prepareCloudSession`.
+  /// Byte-download progress while the system materializes a provider-backed
+  /// file (iCloud Drive and similar, #822), so the editor can show a
+  /// determinate download bar. Driven by `FileProviderDownloadObserver`;
+  /// `nil` when the caller has nothing to track.
   @ObservationIgnored public let downloadProgress: DownloadProgress?
 
   // MARK: Model
@@ -390,7 +387,8 @@ public final class EditSession {
   @ObservationIgnored var sidecarUpdateGeneration: UInt64 = 0
   @ObservationIgnored var confirmedSidecarGeneration: UInt64 = 0
   /// Owns pending preview/debounce/write lifetime; session guards remain here.
-  @ObservationIgnored let previewPersistence: DisplayPreviewPersistence
+  /// Settable so tests can give a URL-less asset a sink.
+  @ObservationIgnored var previewPersistence: DisplayPreviewPersistence
   @ObservationIgnored var sidecarErrorTask: Task<Void, Never>?
   @ObservationIgnored var sidecarReconciliationTask: Task<Void, Never>?
 
@@ -526,7 +524,6 @@ public final class EditSession {
     model: AdjustmentModel = .default,
     culling: CullingState = CullingState(),
     remoteSidecarStore: (any SidecarStoreProtocol)? = nil,
-    remotePreviewSink: (any DisplayPreviewSink)? = nil,
     downloadProgress: DownloadProgress? = nil,
     filmLutStore: FilmLutStore = FilmLutStore()
   ) {
@@ -541,23 +538,20 @@ public final class EditSession {
     self.pipeline = pipeline
     self.nativeDetailRenderer = NativeDetailRenderer()
     self.renderActor = RenderActor(pipeline: pipeline, rawRenderSource: rawSource)
-    // Local files own a revision-guarded XMP store; cloud/PhotoKit use the
+    // Local files own a revision-guarded XMP store; PhotoKit/SMB use the
     // injected store, and sourceless sessions stay in memory.
     let localSidecarStore = asset.primaryURL.map { XMPSidecarStore(rawURL: $0) }
     self.primarySidecarStore =
       localSidecarStore.map { $0 as any SidecarStoreProtocol } ?? remoteSidecarStore
 
     // Preview sink parallels the sidecar store (#2009): a local file next
-    // to the RAW for URL-backed assets, else the injected cloud uploader,
-    // else no destination.
-    if let url = asset.primaryURL {
-      self.previewPersistence = DisplayPreviewPersistence(
-        sink: LocalDisplayPreviewSink(
+    // to the RAW for URL-backed assets, else no destination.
+    self.previewPersistence = DisplayPreviewPersistence(
+      sink: asset.primaryURL.map { url in
+        LocalDisplayPreviewSink(
           previewURL: MapleSidecarPaths.previewURL(for: url), assetURL: url,
-          scopeParentURL: asset.scopeParentURL, sidecarStore: localSidecarStore))
-    } else {
-      self.previewPersistence = DisplayPreviewPersistence(sink: remotePreviewSink)
-    }
+          scopeParentURL: asset.scopeParentURL, sidecarStore: localSidecarStore)
+      })
 
     observeSidecarErrors()
   }

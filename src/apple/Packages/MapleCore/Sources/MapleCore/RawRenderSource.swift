@@ -88,9 +88,8 @@ actor RawRenderSource {
   }
 
   /// The last few remote originals stay staged after their session closes, so
-  /// flipping back to a photo just left on a cloud or SMB folder does not
-  /// download it again (A63). An evicted copy is removed once no session holds
-  /// it.
+  /// flipping back to a photo just left on an SMB share does not download it
+  /// again (A63). An evicted copy is removed once no session holds it.
   final class RecentStagedOriginals: @unchecked Sendable {
     static let shared = RecentStagedOriginals(capacity: 3)
 
@@ -104,17 +103,12 @@ actor RawRenderSource {
     /// replaced file), so each key also carries the original's content
     /// identity, and an asset without one is never kept.
     static func key(for asset: AssetRef) -> String? {
-      if let catalog = asset.catalog, let stamp = catalog.originalStamp {
-        return "cloud|\(catalog.serverID.absoluteString)|\(catalog.absPath)|\(stamp)"
-      }
       // An SMB `stableID` is the content-derived Maple id, or the path when
       // none could be derived; only the former identifies the bytes.
-      if let smbSourceID = asset.smbSourceID, let smbPath = asset.smbPath,
+      guard let smbSourceID = asset.smbSourceID, let smbPath = asset.smbPath,
         let contentID = asset.stableID, contentID != smbPath
-      {
-        return "smb|\(smbSourceID.uuidString)|\(smbPath)|\(contentID)"
-      }
-      return nil
+      else { return nil }
+      return "smb|\(smbSourceID.uuidString)|\(smbPath)|\(contentID)"
     }
 
     fileprivate func file(for key: String) -> StagedFile? {

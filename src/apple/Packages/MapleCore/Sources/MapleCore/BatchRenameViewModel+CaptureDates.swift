@@ -74,7 +74,7 @@ extension BatchRenameViewModel {
 
     /// Filesystem/SMB preview — the same template engine apply() uses,
     /// applied in ORDER so a self-colliding template is flagged
-    /// (`duplicate`) exactly like the API preview does for Cloud. No
+    /// (`duplicate`). No
     /// filesystem writes; `SidecarPath`/`FileManager` are never touched
     /// here. Reads captured-at from the ALREADY-POPULATED `capturedAtCache`
     /// (a plain dictionary lookup) rather than hitting disk itself — see

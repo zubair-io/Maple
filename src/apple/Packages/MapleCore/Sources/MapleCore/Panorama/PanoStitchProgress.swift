@@ -22,7 +22,7 @@ public struct PanoStitchProgress: Equatable, Sendable {
 
 extension PanoMergeSession {
     /// `nil` unless the full stitch is waiting for its alignment or running.
-    public func stitchProgress(runsOnServer: Bool) -> PanoStitchProgress? {
+    public func stitchProgress() -> PanoStitchProgress? {
         switch state {
         case .finishingAlignment:
             let alignment: Double
@@ -39,9 +39,7 @@ extension PanoMergeSession {
             let fraction = stitchIncludesAlignment
                 ? PanoStitchProgress.alignmentShare + overall * (1 - PanoStitchProgress.alignmentShare)
                 : overall
-            return PanoStitchProgress(
-                title: runsOnServer && overall == 0 ? "Waiting for the server…" : stage.displayName,
-                fraction: fraction)
+            return PanoStitchProgress(title: stage.displayName, fraction: fraction)
         case .idle, .done, .error:
             return nil
         }

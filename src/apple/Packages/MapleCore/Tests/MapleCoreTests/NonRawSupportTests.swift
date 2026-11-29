@@ -393,7 +393,7 @@ final class NonRawSupportTests: XCTestCase {
         let asset = AssetRef(displayName: "synth.jpg", hintExtension: "jpg", bytesProvider: { bytes })
         XCTAssertFalse(asset.isRaw)
 
-        let hist: CloudHistogram
+        let hist: RGBHistogram
         do {
             hist = try await LocalHistogram.computeNonRaw(asset: asset, model: AdjustmentModel())
         } catch {
@@ -550,7 +550,7 @@ final class NonRawSupportTests: XCTestCase {
         let asset = AssetRef(url: tmp)
         XCTAssertFalse(asset.isRaw, "synthetic .png must classify as non-RAW")
 
-        let hist: CloudHistogram
+        let hist: RGBHistogram
         do {
             hist = try await LocalHistogram.computeNonRaw(asset: asset, model: AdjustmentModel())
         } catch {

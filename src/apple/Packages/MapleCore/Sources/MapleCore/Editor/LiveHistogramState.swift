@@ -7,7 +7,7 @@ import Observation
 @Observable
 public final class LiveHistogramState {
   public private(set) var revision: UInt64 = 0
-  @ObservationIgnored private var computation: Task<CloudHistogram?, Error>?
+  @ObservationIgnored private var computation: Task<RGBHistogram?, Error>?
 
   public init() {}
 
@@ -18,11 +18,11 @@ public final class LiveHistogramState {
   }
 
   func read(
-    _ compute: @escaping @MainActor () async throws -> CloudHistogram?
-  ) async throws -> CloudHistogram? {
+    _ compute: @escaping @MainActor () async throws -> RGBHistogram?
+  ) async throws -> RGBHistogram? {
     try Task.checkCancellation()
     let requestedRevision = revision
-    let task: Task<CloudHistogram?, Error>
+    let task: Task<RGBHistogram?, Error>
     if let computation {
       task = computation
     } else {
