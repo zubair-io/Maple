@@ -10,8 +10,13 @@
  */
 
 import type { RawFfi } from './raw_ffi.ts';
-import type { FfiRejectedResponse, FfiRequest, FfiResponse } from './raw_ffi-protocol.ts';
-import { readFile } from '../fs/mirrored.ts';
+import type {
+  ExportRecipeRequest,
+  FfiRejectedResponse,
+  FfiRequest,
+  FfiResponse,
+} from './raw_ffi-protocol.ts';
+import { readFile, rm } from '../fs/mirrored.ts';
 import { clearLensProfiles, registerLensProfile } from '../lens-profiles/native.ts';
 import { restoreLensProfile } from '../lens-profiles/restore.ts';
 import { renderImageThumbToFile } from '../thumbs/render.ts';
@@ -50,12 +55,7 @@ export async function handleFfiRequest(
     // selects exactly as the develop/histogram paths below do, so a queued
     // export renders the same optical correction the editor showed.
     await restoreLensProfile(req.rawPath, req.xmp || null);
-    const [exporter, encoder] = req.derivative
-      ? [ffi.exportDerivativeToFile, 'derivative']
-      : [ffi.exportRecipeToFile, 'recipe'];
-    const error = exporter
-      ? exporter(req.rawPath, req.xmp, req.recipeJson, req.filmPath, req.outPath)
-      : `Rebuild raw-ffi: ${encoder} encoder unavailable`;
+    const error = req.derivative ? await exportDerivative(ffi, req) : exportRecipe(ffi, req);
     return {
       type: req.type,
       id: req.id,
@@ -195,4 +195,36 @@ export async function handleFfiRequest(
   const unhandled: never = req;
   const { type, id } = unhandled as { type: string; id: number };
   return { type, id, ok: false, error: `unknown request type '${type}'` };
+}
+
+function exportRecipe(ffi: RawFfi, req: ExportRecipeRequest): string | null {
+  return ffi.exportRecipeToFile
+    ? ffi.exportRecipeToFile(req.rawPath, req.xmp, req.recipeJson, req.filmPath, req.outPath)
+    : 'Rebuild raw-ffi: recipe encoder unavailable';
+}
+
+/** A dylib built before #6241 has no direct AVIF derivative export, so it develops
+ * the recipe's quality-90 JPEG and re-encodes that, as every derivative did before. */
+async function exportDerivative(ffi: RawFfi, req: ExportRecipeRequest): Promise<string | null> {
+  if (ffi.exportDerivativeToFile)
+    return ffi.exportDerivativeToFile(
+      req.rawPath,
+      req.xmp,
+      req.recipeJson,
+      req.filmPath,
+      req.outPath,
+    );
+  const recipe = JSON.parse(req.recipeJson) as { quality: number; maxLongEdge: number };
+  const jpegPath = `${req.outPath}.develop.jpg`;
+  const jpegRecipe = JSON.stringify({ ...recipe, format: 'jpeg', quality: 90 });
+  try {
+    const developError = exportRecipe(ffi, { ...req, recipeJson: jpegRecipe, outPath: jpegPath });
+    if (developError) return developError;
+    await renderImageThumbToFile(jpegPath, req.outPath, recipe.maxLongEdge, 'jpg', recipe.quality);
+    return null;
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e);
+  } finally {
+    await rm(jpegPath, { force: true });
+  }
 }

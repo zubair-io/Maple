@@ -8,9 +8,15 @@
  * arm can be pinned without the dylib.
  */
 import { describe, expect, it } from 'bun:test';
+import { writeFileSync } from 'node:fs';
+import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { solidJpeg } from '../test-support/synth-image.ts';
+import { avifLongEdgePx } from '../thumbs/embedded-preview.ts';
 import { handleFfiRequest } from './raw_ffi-dispatch.ts';
 import type { FfiRequest } from './raw_ffi-protocol.ts';
-import type { RawFfi } from './raw_ffi.ts';
+import { nativeLibAvailable, type RawFfi } from './raw_ffi.ts';
 
 function fakeFfi(calls: string[]): RawFfi {
   const record =
@@ -102,6 +108,69 @@ describe('handleFfiRequest', () => {
       type: 'previewProbe',
       id: 12,
       ok: true,
+    });
+  });
+
+  describe.skipIf(!nativeLibAvailable())('edited RAW derivatives (#6241)', () => {
+    const derivative = (dir: string): FfiRequest => ({
+      type: 'exportRecipe',
+      id: 7,
+      rawPath: '/photo.dng',
+      xmp: '',
+      recipeJson: JSON.stringify({ format: 'avif', quality: 55, maxLongEdge: 512 }),
+      filmPath: null,
+      outPath: join(dir, 'thumb.avif'),
+      derivative: true,
+    });
+
+    it('encodes through the direct AVIF export when the dylib has it', async () => {
+      const dir = await mkdtemp(join(tmpdir(), 'dispatch-derivative-'));
+      const asked: unknown[][] = [];
+      const ffi = {
+        ...fakeFfi([]),
+        exportDerivativeToFile: (...args: unknown[]) => (asked.push(args), null),
+      } as RawFfi;
+      const req = derivative(dir);
+      expect(await handleFfiRequest(ffi, req)).toEqual({ type: 'exportRecipe', id: 7, ok: true });
+      expect(asked).toEqual([
+        [
+          '/photo.dng',
+          '',
+          JSON.stringify({ format: 'avif', quality: 55, maxLongEdge: 512 }),
+          null,
+          join(dir, 'thumb.avif'),
+        ],
+      ]);
+      await rm(dir, { recursive: true, force: true });
+    });
+
+    it('re-encodes the JPEG develop on a dylib that predates the direct export', async () => {
+      const dir = await mkdtemp(join(tmpdir(), 'dispatch-derivative-'));
+      const recipes: unknown[] = [];
+      const ffi = {
+        ...fakeFfi([]),
+        exportRecipeToFile: (
+          _raw: string,
+          _xmp: string,
+          recipe: string,
+          _film: null,
+          out: string,
+        ) => {
+          recipes.push(JSON.parse(recipe));
+          writeFileSync(out, jpeg);
+          return null;
+        },
+      } as unknown as RawFfi;
+      const jpeg = await solidJpeg(800, 600, [200, 100, 50]);
+      expect(await handleFfiRequest(ffi, derivative(dir))).toEqual({
+        type: 'exportRecipe',
+        id: 7,
+        ok: true,
+      });
+      expect(recipes).toEqual([{ format: 'jpeg', quality: 90, maxLongEdge: 512 }]);
+      expect(await avifLongEdgePx(join(dir, 'thumb.avif'))).toBe(512);
+      expect(await readdir(dir)).toEqual(['thumb.avif']);
+      await rm(dir, { recursive: true, force: true });
     });
   });
 

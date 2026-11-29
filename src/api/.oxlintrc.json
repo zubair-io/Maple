@@ -152,6 +152,8 @@
         "src/thumbs/render-orientation.test.ts",
         "src/thumbs/avif-checks.test.ts",
         "src/thumbs/psd-hdr-decode.test.ts",
+        // A fake native export writes its temp output synchronously, as the real one does.
+        "src/ffi/raw_ffi-dispatch.test.ts",
         "src/workers/migration/restructure-fs.ts",
         "src/auth/jwt-bootstrap.ts",
         "src/runtime/tls-config.ts",
