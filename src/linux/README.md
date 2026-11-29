@@ -575,3 +575,5 @@ cargo test --locked --manifest-path src/linux/Cargo.toml --lib -- --ignored --no
   arrived; `editor-filmstrip-arrival-frame-names-measured-again` repeats it with
   every file name measured again, which is what an arrival cost before the
   measured names were cached.
+
+<!-- core-freshness demonstration, not for merge -->
