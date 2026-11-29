@@ -149,7 +149,7 @@ extension AppShell {
   @MainActor
   @discardableResult
   func loadCloudLibrary(serverID: URL, folderID: String, libraryPath: String) -> Task<Void, Never> {
-    SourceRestore.supersede()
+    restoreHandle.supersede()
     librarySelection = .cloudLibrary(serverID: serverID, folderID: folderID)
     cloudCurrentPath = libraryPath
     SourceSelectionStore.save(

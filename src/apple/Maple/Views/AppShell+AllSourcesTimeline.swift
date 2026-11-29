@@ -28,7 +28,7 @@ extension AppShell {
   @MainActor
   @discardableResult
   func openAllSourcesTimeline() -> Task<Void, Never> {
-    SourceRestore.supersede()
+    restoreHandle.supersede()
     librarySelection = .allSources
     currentRootBookmark = nil
     tearDownSearch()

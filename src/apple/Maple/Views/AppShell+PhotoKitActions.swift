@@ -38,7 +38,7 @@ extension AppShell {
     @MainActor
     @discardableResult
     func loadPhotos(filter: PhotoKitFilter) -> Task<Void, Never>? {
-        SourceRestore.supersede()
+        restoreHandle.supersede()
         librarySelection = .photosFilter(filter)
         libraryTitle = filter.title
         mode = .browse
@@ -191,7 +191,7 @@ extension AppShell {
     @MainActor
     @discardableResult
     func connectSMB(credentials: SMBSource.Credentials) -> Task<Void, Never> {
-        SourceRestore.supersede()
+        restoreHandle.supersede()
         return Task { @MainActor in
             try? await SMBCredentialStore.shared.save(credentials)
 

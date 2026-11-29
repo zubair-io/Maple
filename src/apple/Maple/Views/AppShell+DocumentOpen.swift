@@ -31,7 +31,7 @@ extension AppShell {
       )
     else { return }
     // A restore that outran its wait must not publish over the file the user opened.
-    SourceRestore.supersede()
+    restoreHandle.supersede()
     // Scope the read claim on the opened file URL itself (LaunchServices
     // grants security scope on the file, not its parent directory).
     browseVM.loadSingleAsset(url: url, scopeParentURL: url)

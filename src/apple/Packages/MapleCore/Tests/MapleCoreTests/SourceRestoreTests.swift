@@ -32,7 +32,8 @@ final class SourceRestoreTests: XCTestCase {
     var finished = false
     let run = Task { @MainActor in
       await SourceRestore.run(
-        recorder.actions, defaults: defaults, queuedOpenWait: .seconds(3600))
+        recorder.actions, handle: SourceRestoreHandle(), defaults: defaults,
+        queuedOpenWait: .seconds(3600))
       finished = true
     }
     await yieldUntil { recorder.gate.isWaiting }

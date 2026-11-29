@@ -116,7 +116,7 @@ extension AppShell {
     // its end (bounded by `SourceRestore.imageLinkWait`), not just the 3 s the
     // other queued opens wait: `isLoading` is still false while a cloud restore is
     // signing in or probing the LAN.
-    await SourceRestore.waitForRunningRestore()
+    await restoreHandle.waitForRunningRestore()
     // If the source is still loading (cloud restore on cold start),
     // wait up to 5 s for it to settle before attempting resolution.
     // Polling interval: 100 ms — negligible UX cost, avoids the race

@@ -56,7 +56,8 @@ extension AppShell {
         },
         openAllSourcesTimeline: { openAllSourcesTimeline() },
         autoPickInitialSource: { await autoPickInitialSource() }
-      ))
+      ),
+      handle: restoreHandle)
   }
 
   /// Cold-start fallback when there's no saved selection. Picks the

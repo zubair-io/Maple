@@ -35,7 +35,7 @@ extension AppShell {
 
   @MainActor
   func loadFolder(url: URL) {
-    SourceRestore.supersede()
+    restoreHandle.supersede()
     // Claim scope on the picker URL FIRST, before any filesystem read.
     // The picker returns a scope-backed URL; claim it before enumeration
     // so the sandbox grants both the listing and later background reads.
@@ -257,7 +257,7 @@ extension AppShell {
   @MainActor
   @discardableResult
   func openSavedFolder(_ folder: SavedFolder) -> Task<Void, Never> {
-    SourceRestore.supersede()
+    restoreHandle.supersede()
     librarySelection = .folder(path: folder.path)
     libraryTitle = folder.displayName
     // Invalidate (not "set to the new value") synchronously — `folder.

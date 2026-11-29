@@ -39,75 +39,39 @@ public struct SourceRestoreActions {
   }
 }
 
+/// The restore one window started: what cancels it and what waits for it. Each
+/// shell owns its own handle, so a source picked in one window never cancels the
+/// restore of another.
 @MainActor
-public enum SourceRestore {
-  /// How long a queued Open-With file or deep link waits for the restored source.
-  public static let queuedOpenWait: Duration = .seconds(3)
+public final class SourceRestoreHandle {
+  fileprivate var load: Task<Void, Never>?
+  private var waiters: [UUID: AsyncStream<Void>.Continuation] = [:]
 
-  /// The longest an image deep link waits for the restore itself, which it cannot
-  /// resolve without: the library it names arrives with the restored source.
-  public static let imageLinkWait: Duration = .seconds(30)
-
-  private enum Outcome {
-    case finished, timedOut, cancelled
-  }
-
-  private static var runningLoad: Task<Void, Never>?
+  public init() {}
 
   /// Cancels the restore if it is still running, because something else is taking
   /// over the grid: a source the user picked, or a file they opened. Loads check
   /// for cancellation before they touch the shell, so a result that arrives
-  /// afterwards is dropped. A call from inside a restore (its own loaders, the
-  /// replay after a sign-in) is not the user choosing anything and does nothing.
-  public static func supersede() {
+  /// afterwards is dropped. The handle forgets the restore and releases anyone
+  /// waiting for it: a cancelled load can still take a long time to return. A call
+  /// from inside a restore (its own loaders, the replay after a sign-in) is not the
+  /// user choosing anything and does nothing.
+  public func supersede() {
     guard !SourceRestoreScope.isRestoring else { return }
-    runningLoad?.cancel()
+    load?.cancel()
+    load = nil
+    for waiter in waiters.values { waiter.yield() }
   }
 
-  /// Returns when the restored source has finished loading, when `queuedOpenWait`
-  /// has passed, or when the caller is cancelled, whichever comes first. The timer
-  /// is cancelled when it loses the race; the load is cancelled only when the
-  /// caller is or `supersede()` is called, and otherwise keeps running so a slow
-  /// library still appears.
-  ///
-  /// Two runs, or a run and a user pick, can overlap at every `await`. The
-  /// unreachable-folder slot is written only when empty, so a second run never
-  /// replaces what the first remembered, and the one clear that follows an `await`
-  /// is conditional on the selection still being the one it read. Every other
-  /// change is made right after a synchronous read. The last run to start is the one
-  /// `supersede()` and `waitForRunningRestore` refer to.
-  public static func run(
-    _ actions: SourceRestoreActions, defaults: UserDefaults = .standard,
-    queuedOpenWait wait: Duration = SourceRestore.queuedOpenWait
-  ) async {
-    await SourceRestoreScope.$isRestoring.withValue(true) {
-      let (outcomes, signal) = AsyncStream.makeStream(of: Outcome.self)
-      let load = Task { @MainActor in
-        await restore(actions, defaults: defaults)
-        signal.yield(.finished)
-      }
-      runningLoad = load
-      let timer = Task {
-        try? await Task.sleep(for: wait)
-        if !Task.isCancelled { signal.yield(.timedOut) }
-      }
-      let outcome = await withTaskCancellationHandler {
-        for await outcome in outcomes { return outcome }
-        return .cancelled
-      } onCancel: {
-        signal.yield(.cancelled)
-      }
-      timer.cancel()
-      if outcome == .cancelled { load.cancel() }
-    }
-  }
-
-  /// Returns when the restore that is running has finished, or after `cap`. Unlike
-  /// `run`, which releases queued documents after `queuedOpenWait`, this follows the
-  /// restore to its end: an image deep link has nothing to open until it is done.
-  public static func waitForRunningRestore(upTo cap: Duration = SourceRestore.imageLinkWait) async {
-    guard let load = runningLoad else { return }
+  /// Returns when the restore that is running has finished, was superseded, or after
+  /// `cap`. Unlike `SourceRestore.run`, which releases queued documents after
+  /// `queuedOpenWait`, this follows the restore to its end: an image deep link has
+  /// nothing to open until it is done.
+  public func waitForRunningRestore(upTo cap: Duration = SourceRestore.imageLinkWait) async {
+    guard let load else { return }
     let (signals, signal) = AsyncStream.makeStream(of: Void.self)
+    let id = UUID()
+    waiters[id] = signal
     let watcher = Task {
       await load.value
       signal.yield()
@@ -121,8 +85,69 @@ public enum SourceRestore {
     } onCancel: {
       signal.yield()
     }
+    waiters[id] = nil
     watcher.cancel()
     timer.cancel()
+  }
+
+  fileprivate func start(_ load: Task<Void, Never>) { self.load = load }
+
+  fileprivate func cancelAndForget(_ load: Task<Void, Never>) {
+    load.cancel()
+    if self.load == load { self.load = nil }
+  }
+}
+
+@MainActor
+public enum SourceRestore {
+  /// How long a queued Open-With file or deep link waits for the restored source.
+  public static let queuedOpenWait: Duration = .seconds(3)
+
+  /// The longest an image deep link waits for the restore itself, which it cannot
+  /// resolve without: the library it names arrives with the restored source.
+  public static let imageLinkWait: Duration = .seconds(30)
+
+  private enum Outcome {
+    case finished, timedOut, cancelled
+  }
+
+  /// Returns when the restored source has finished loading, when `queuedOpenWait`
+  /// has passed, or when the caller is cancelled, whichever comes first. The timer
+  /// is cancelled when it loses the race; the load is cancelled only when the
+  /// caller is or the handle is superseded, and otherwise keeps running so a slow
+  /// library still appears.
+  ///
+  /// Two runs, or a run and a user pick, can overlap at every `await`. The
+  /// unreachable-folder slot is written only when empty, so a second run never
+  /// replaces what the first remembered, and the one clear that follows an `await`
+  /// is conditional on the selection still being the one it read. Every other
+  /// change is made right after a synchronous read. A handle refers to the last
+  /// run started with it.
+  public static func run(
+    _ actions: SourceRestoreActions, handle: SourceRestoreHandle,
+    defaults: UserDefaults = .standard,
+    queuedOpenWait wait: Duration = SourceRestore.queuedOpenWait
+  ) async {
+    await SourceRestoreScope.$isRestoring.withValue(true) {
+      let (outcomes, signal) = AsyncStream.makeStream(of: Outcome.self)
+      let load = Task { @MainActor in
+        await restore(actions, defaults: defaults)
+        signal.yield(.finished)
+      }
+      handle.start(load)
+      let timer = Task {
+        try? await Task.sleep(for: wait)
+        if !Task.isCancelled { signal.yield(.timedOut) }
+      }
+      let outcome = await withTaskCancellationHandler {
+        for await outcome in outcomes { return outcome }
+        return .cancelled
+      } onCancel: {
+        signal.yield(.cancelled)
+      }
+      timer.cancel()
+      if outcome == .cancelled { handle.cancelAndForget(load) }
+    }
   }
 
   /// Awaits a load's task and cancels it if the awaiting restore is cancelled.

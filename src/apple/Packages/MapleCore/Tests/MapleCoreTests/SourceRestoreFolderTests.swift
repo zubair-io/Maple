@@ -30,7 +30,7 @@ final class SourceRestoreFolderTests: XCTestCase {
 
   private func restore(_ recorder: SourceRestoreRecorder) async {
     recorder.delaysEveryAction = false
-    await SourceRestore.run(recorder.actions, defaults: defaults)
+    await SourceRestore.run(recorder.actions, handle: SourceRestoreHandle(), defaults: defaults)
   }
 
   func testRefreshedBookmarkOfAMovedFolderReachesTheFolderLoad() async throws {
@@ -66,7 +66,7 @@ final class SourceRestoreFolderTests: XCTestCase {
     let gate = SourceRestoreGate()
     recorder.cloudAccessGate = gate
     let run = Task { @MainActor in
-      await SourceRestore.run(recorder.actions, defaults: defaults)
+      await SourceRestore.run(recorder.actions, handle: SourceRestoreHandle(), defaults: defaults)
     }
     for _ in 0..<1000 where !gate.isWaiting { await Task.yield() }
     XCTAssertTrue(gate.isWaiting)
