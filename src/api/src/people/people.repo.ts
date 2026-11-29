@@ -22,7 +22,6 @@ export {
   getPerson,
   hideFace,
   listPeople,
-  readFaces,
   renamePerson,
 } from '../db/repos/people.repo.ts';
 

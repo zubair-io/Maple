@@ -22,23 +22,6 @@ export type {
   RunOnlineClusteringResult,
 } from '../db/repos/people.clustering-job.ts';
 
-// The pure-function clustering core. Callers that only need the math prefer
-// importing `./cluster-embeddings.ts` directly, so the quality harness can pull
-// it in without dragging a database along; these re-exports exist because the
-// constants and helpers used to live in this file.
-export {
-  clusterEmbeddings,
-  DEFAULT_SIMILARITY_THRESHOLD,
-  dotProduct,
-  l2Normalise,
-  updateCentroid,
-} from './cluster-embeddings.ts';
-export type {
-  ClusterSeed,
-  OnlineClusterOptions,
-  OnlineClusterResult,
-} from './cluster-embeddings.ts';
-
 // `recomputeCentroids` runs on the worker as part of the load stage, but stays
 // part of this module's public surface — the route and the tests import it
 // from here.

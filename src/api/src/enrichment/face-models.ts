@@ -505,8 +505,3 @@ async function loadOnnxRuntime(): Promise<OnnxRuntimeModule> {
     );
   }
 }
-
-/** Test-only: peek at the cached singleton without triggering a load. */
-export function _getCachedModelsForTests(): FaceModels | null {
-  return singleton;
-}

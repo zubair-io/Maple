@@ -39,7 +39,6 @@ export const SCENE_TYPES = new Set(['indoor', 'outdoor', 'aerial', 'macro', 'stu
  * truth and a typo on the wire surfaces as a 400 instead of being silently
  * ignored. */
 export const SEARCH_SCOPES = new Set(['photos', 'places', 'people', 'albums']);
-export type SearchScope = 'photos' | 'places' | 'people' | 'albums';
 
 export const FLAG_BY_NAME: Record<string, -1 | 0 | 1> = {
   pick: 1,

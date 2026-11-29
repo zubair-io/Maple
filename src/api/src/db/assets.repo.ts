@@ -42,5 +42,3 @@ export {
   setDescriptionOverride,
   requeueEnrichmentStage,
 } from './repos/assets.mutations.ts';
-
-export { hardDelete } from './assets.trash.ts';

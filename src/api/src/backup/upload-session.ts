@@ -39,8 +39,4 @@
  * rows' readability changed — `gcAbandoned` is still what the routes rely on.
  */
 
-export {
-  BusyElsewhereError,
-  uploadSessions,
-  type OpenOrResumeResult,
-} from '../db/repos/upload-sessions.repo.ts';
+export { BusyElsewhereError, uploadSessions } from '../db/repos/upload-sessions.repo.ts';

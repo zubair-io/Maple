@@ -40,7 +40,7 @@ CREATE TABLE folders (
  * This is an append-only ledger of things that have already happened, and the
  * most important thing it records is a deletion. `routes/assets/trash.ts` and
  * `routes/folders.ts` both hard-delete the asset row and then write
- * `{ kind: 'delete', asset_id }`; `db/assets.trash.ts`'s `hardDelete` does the
+ * `{ kind: 'delete', asset_id }`; `db/repos/assets.trash.ts`'s `hardDelete` does the
  * same after a purge. A foreign key breaks that in both available directions:
  * `REFERENCES assets (id)` rejects the insert outright — and the change-row
  * writer is best-effort, so the error is swallowed and the delete event is
