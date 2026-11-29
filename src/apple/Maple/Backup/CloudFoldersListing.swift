@@ -51,7 +51,8 @@ enum CloudFoldersListing {
             // Mirror rotations into the File Provider store too — see CloudTokenPersistence.
             onTokensRefreshed: { try CloudTokenPersistence.persistRotated($0, server: server) },
             onSignOut: { CloudTokenPersistence.clear(server: server) },
-            refreshExecutor: BackgroundExecution()
+            refreshExecutor: BackgroundExecution(),
+            route: LocalNetworkResolver.shared.route(for: server)
         )
     }
 }
