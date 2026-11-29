@@ -79,6 +79,10 @@ extension AppShell {
         return
       }
     #endif
+    // The destination is accepted. A restore still running (slow sign-in or LAN
+    // discovery) would select its library later, and that selection tears the
+    // overlay down: the queued search stays authoritative.
+    restoreHandle.supersede()
     activateSearch(server: server, libraryID: libraryID, params: params)
   }
 
