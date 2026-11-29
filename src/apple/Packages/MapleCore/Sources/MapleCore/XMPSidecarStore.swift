@@ -153,10 +153,10 @@ public actor XMPSidecarStore: WorkflowSidecarStoreProtocol {
   }
 
   public func writeConfirmed(model: AdjustmentModel, culling: CullingState) async throws {
-    let task = pendingTask
+    // No suspension before the write: a confirmed adoption slipping in between the caller's
+    // snapshot and this write would make the stale snapshot look current and overwrite the merge.
+    pendingTask?.cancel()
     pendingTask = nil
-    task?.cancel()
-    _ = await task?.result
     try writeAtomically(model: model, culling: culling, durable: true)
     pendingModel = nil
     pendingCulling = nil
