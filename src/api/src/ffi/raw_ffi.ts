@@ -441,6 +441,17 @@ function bindPreviewProbe(libPath: string): RawFfi['embeddedPreviewProbe'] {
   }
 }
 
+const cString = (value: string) => Buffer.from(value + '\0', 'utf-8');
+
+const optionalCString = (value: string | null) => (value === null ? null : cString(value));
+
+const optionalPointer = (buffer: Buffer | null, ptr: typeof BunFfi.ptr) =>
+  buffer === null ? null : ptr(buffer);
+
+function derivativeExportError(rc: number, lastError: () => unknown): string | null {
+  return rc === 0 ? null : String(lastError() ?? `derivative export rc ${rc}`);
+}
+
 /** Bound on its own so a dylib that predates the symbol still loads every
  * other entry; the child then re-encodes the recipe's JPEG instead. */
 function bindDerivativeExport(libPath: string): RawFfi['exportDerivativeToFile'] {
@@ -453,21 +464,20 @@ function bindDerivativeExport(libPath: string): RawFfi['exportDerivativeToFile']
       },
       maple_last_error: { args: [], returns: FFIType.cstring },
     });
-    const text = (value: string) => Buffer.from(value + '\0', 'utf-8');
     return (rawPath, xmp, recipeJson, filmPath, outPath) => {
-      const raw = text(rawPath);
-      const document = text(xmp);
-      const recipe = text(recipeJson);
-      const film = filmPath === null ? null : text(filmPath);
-      const out = text(outPath);
+      const raw = cString(rawPath);
+      const document = cString(xmp);
+      const recipe = cString(recipeJson);
+      const film = optionalCString(filmPath);
+      const out = cString(outPath);
       const rc = symbols.maple_export_recipe_derivative_to_file(
         ptr(raw),
         ptr(document),
         ptr(recipe),
-        film === null ? null : ptr(film),
+        optionalPointer(film, ptr),
         ptr(out),
       );
-      return rc === 0 ? null : String(symbols.maple_last_error() ?? `derivative export rc ${rc}`);
+      return derivativeExportError(rc, symbols.maple_last_error);
     };
   } catch (err) {
     log.warn(
