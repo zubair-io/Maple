@@ -402,6 +402,10 @@ struct BrowseGrid: View {
         selection: vm.isSelecting
           ? vm.selectedIDs
           : (vm.selectedID.map { Set([$0]) } ?? []),
+        onAppearItem: { asset in
+          guard vm.currentSource is PhotoKitSource else { return }
+          Task { await vm.loadMorePhotoKitIfNeeded(appearing: asset.id) }
+        },
         onLoadItem: { asset in await onPrimeVisibleCell?(asset) },
         multiSelectChecked: vm.isSelecting
           ? { asset in
