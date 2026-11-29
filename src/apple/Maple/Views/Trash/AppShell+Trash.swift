@@ -1,11 +1,9 @@
 // AppShell+Trash.swift — Delete key / context menu asset trash + restore
 // (#2653), completing the platform split the merged `MapleCore` primitives
-// already implement (`LocalFileOperations+Trash`, `SMBFileOperations+Trash`)
-// and the Cloud primitives already implement (`RemoteCatalog.deleteAsset`/
-// `restoreAsset`/`listTrash`).
+// already implement (`LocalFileOperations+Trash`, `SMBFileOperations+Trash`).
 //
 // Routing mirrors `AppShell+AssetDrop.swift`'s shape one-for-one — same
-// catalog-then-primaryURL-then-SMB source-kind dispatch, same per-item
+// primaryURL-then-SMB source-kind dispatch, same per-item
 // outcome bookkeeping, same "silent on an all-clean batch" report gate —
 // deliberately, so the two multi-select batch flows read as one pattern:
 //
@@ -14,14 +12,10 @@
 //     "Delete → Trash → Restore" platform asymmetry).
 //   iOS/iPadOS Filesystem + SMB → `.maple/trash/<rel>`, which DOES get an
 //     in-app Trash node (`TrashBrowserSheet`).
-//   Cloud → `DELETE /api/assets/<id>` (server-side trash).
 //   PhotoKit → not supported; a visible reason, not a silent no-op.
 
 import SwiftUI
 import MapleCore
-import OSLog
-
-private let trashBrowserLog = Logger(subsystem: "app.justmaple.aperture", category: "TrashBrowser")
 
 @MainActor
 extension AppShell {
@@ -77,9 +71,6 @@ extension AppShell {
         if isPhotoKitAsset(asset) {
             return .failed("PhotoKit photos have no file on disk Maple can trash — delete them from the Photos app instead.")
         }
-        if asset.catalog != nil {
-            return await performCloudTrash(asset)
-        }
         if let url = asset.primaryURL {
             return await performLocalTrash(asset, url: url)
         }
@@ -128,47 +119,6 @@ extension AppShell {
         }
     }
 
-    // MARK: - Cloud
-
-    /// `intent: .trash` (#2749/#2750) — closes the dual-mode staleness
-    /// race: a stale grid listing can no longer cause this call to silently
-    /// PURGE an already-trashed asset instead of trashing a live one. On
-    /// the 409 state-mismatch (which for `.trash` only ever means "this
-    /// asset is already trashed" — see `routes/assets/trash.ts`), this
-    /// reports the outcome plainly rather than pretending the trash
-    /// succeeded or falling through to any purge behavior.
-    private func performCloudTrash(_ asset: AssetRef) async -> AssetTrashItemResult.Outcome {
-        guard let catalog = asset.catalog, let assetID = asset.stableID else {
-            return .failed("This photo hasn't finished indexing on the server yet.")
-        }
-        let httpClient = makeAuthenticatedHTTPClient(server: catalog.serverID)
-        let effectiveServer = LocalNetworkResolver.shared.effectiveURL(for: catalog.serverID)
-        let remote = RemoteCatalog(http: httpClient, server: effectiveServer)
-        do {
-            let result: DeleteAssetResult
-            if let stack = asset.stack {
-                result = try await remote.deleteAsset(
-                    assetID: assetID, intent: .trash, stack: stack,
-                    libraryFolderID: catalog.folderID, primaryAbsPath: catalog.absPath)
-            } else {
-                result = try await remote.deleteAsset(assetID: assetID, intent: .trash)
-            }
-            switch result {
-            case .ok:
-                await ForYouCache.shared.forgetAsset(
-                    host: catalog.serverID.cacheHostKey, assetID: assetID, absPath: catalog.absPath)
-                return .trashed(destination: .cloudTrash)
-            case .stateMismatch:
-                return .failed("This photo is already in the Cloud trash.")
-            case .keptSurvivingCopy:
-                // Only a purge answers this; a trash intent never does.
-                return .failed("This photo is still in the library.")
-            }
-        } catch {
-            return .failed(error.localizedDescription)
-        }
-    }
-
     // MARK: - Post-batch reconciliation
 
     /// A trashed asset no longer lives in the folder the grid is showing —
@@ -207,10 +157,10 @@ extension AppShell {
         assetTrashResults = results
     }
 
-    // MARK: - In-app Trash browser (`.maple/trash` + Cloud only)
+    // MARK: - In-app Trash browser (`.maple/trash`)
 
     /// Backs `TrashBrowserSheet.onLoad`. Routes by `trashBrowserContext`'s
-    /// kind — same three-way split as everywhere else in this file, minus
+    /// kind — same split as everywhere else in this file, minus
     /// macOS Filesystem (which never constructs a `.local` context — see
     /// this file's header).
     func loadTrashBrowserRows() async -> [TrashBrowserRow] {
@@ -223,18 +173,6 @@ extension AppShell {
         case .smb(let share):
             guard let source = await connectedTrashSMBSource(for: share) else { return [] }
             return ((try? await source.listTrash()) ?? []).map(TrashBrowserRow.init(local:))
-        case .cloud(let server, let libraryFolderID, _):
-            let remote = makeCloudCatalog(server: server)
-            let items = ((try? await remote.listTrash(folderID: libraryFolderID))?.items) ?? []
-            let rows = items.compactMap(TrashBrowserRow.init(cloud:))
-            // Mirror `MapleEnumerator`'s trash listing: nil-assetID rows are
-            // non-actionable here (restore/purge are asset-ID endpoints), so
-            // they're filtered — but log the drop, or an "empty trash that
-            // isn't" support report is undiagnosable from device logs.
-            if rows.count != items.count {
-                trashBrowserLog.error("trash browser: skipped \(items.count - rows.count, privacy: .public) cloud row(s) with no asset id")
-            }
-            return rows
         }
     }
 
@@ -254,35 +192,6 @@ extension AppShell {
                            originalRelativePath: row.displayName, trashedDate: row.trashedDate, size: row.size)
             )) != nil
             return ok ? .succeeded : .failed("")
-        case .cloud(let server, _, _):
-            let remote = makeCloudCatalog(server: server)
-            let ok = (try? await remote.restoreAsset(assetID: row.id, targetRelativePath: nil)) != nil
-            return ok ? .succeeded : .failed("")
-        }
-    }
-
-    /// Backs `TrashBrowserSheet.onRestoreFolder` — folder-level restore for
-    /// Cloud trash only (#2751). `relativePath` is a directory grouping key
-    /// the sheet derived from its rows' `originalRelativePath` (never a
-    /// per-asset id), so this has no Local/SMB counterpart to dispatch to —
-    /// those sources' trash is a flat `.maple/trash/<rel>` directory with no
-    /// server-side batch-restore-by-folder route to call. `nil` for
-    /// `trashBrowserContext` (a `.local`/`.smb` browser has no such button
-    /// to press) is defensive; the sheet only ever calls this from the
-    /// Cloud context that constructs the closure in the first place.
-    func restoreTrashBrowserFolder(_ relativePath: String) async -> TrashRowActionOutcome {
-        guard case .cloud(let server, let libraryFolderID, _) = trashBrowserContext else {
-            return .failed("")
-        }
-        let remote = makeCloudCatalog(server: server)
-        do {
-            let summary = try await remote.restoreFolder(folderID: libraryFolderID, relativePath: relativePath)
-            if summary.failed > 0 {
-                return .failed("\(summary.failed) of \(summary.total) items in this folder could not be restored")
-            }
-            return .succeeded
-        } catch {
-            return .failed(error.localizedDescription)
         }
     }
 
@@ -307,39 +216,7 @@ extension AppShell {
             } catch {
                 return .failed("")
             }
-        case .cloud(let server, _, _):
-            // `intent: .purge` (#2749/#2750) — the server refuses (409) if
-            // this row's asset is no longer actually trashed (e.g. restored
-            // elsewhere between listing and this call), rather than
-            // silently re-trashing a live photo. That refusal surfaces as
-            // `.stale`: the action did NOT proceed, and the row is removed
-            // from THIS list (it no longer belongs here) with a reason.
-            let remote = makeCloudCatalog(server: server)
-            do {
-                switch try await remote.deleteAsset(assetID: row.id, intent: .purge) {
-                case .ok:
-                    return .succeeded
-                case .keptSurvivingCopy(let absPath, let cleanupPending):
-                    await refreshCloudGridShowingKeptCopy(at: absPath)
-                    return .kept(notice: CloudTrashKeptCopy.notice(
-                        filename: row.displayName, cleanupPending: cleanupPending))
-                case .stateMismatch:
-                    return .stale(reason: "\"\(row.displayName)\" was restored elsewhere — it's no longer in the trash.")
-                }
-            } catch {
-                return .failed(error.localizedDescription)
-            }
         }
-    }
-
-    /// A kept photo shows again at its surviving copy (#5419): reload the
-    /// Cloud grid when the folder on screen is the one that now holds it.
-    private func refreshCloudGridShowingKeptCopy(at keptAbsPath: String?) async {
-        guard let source = browseVM.currentSource as? CloudSource else { return }
-        let folderPath = await source.currentPath
-        guard CloudTrashKeptCopy.folderShowsKeptCopy(folderPath: folderPath, keptAbsPath: keptAbsPath)
-        else { return }
-        await browseVM.retryLastLoad()
     }
 
     /// Tears down the SMB trash browser's throwaway connection when the
@@ -350,24 +227,6 @@ extension AppShell {
             Task { await source.disconnect() }
         }
         trashBrowserSMBSource = nil
-    }
-
-    /// Not `private` (review finding, jules): `AppShell+FolderContextMenu
-    /// .swift`'s folder CRUD (`createCloudFolder`, `renameCloudFolder`,
-    /// `trashCloudFolder`) reuses this exact construction rather than
-    /// inventing its own — a drifted copy that skipped
-    /// `LocalNetworkResolver.shared.effectiveURL(for:)` was exactly the bug
-    /// caught here (#2753). This is the shared construction path for the
-    /// Cloud trash-browser and folder-CRUD call sites; the other
-    /// `RemoteCatalog(http:server:)` sites in the app (`AppShell.swift`,
-    /// `AppShell+AssetDrop`, `AppShell+AssetRename`, `restoreCloudAsset`
-    /// above) already resolve `effectiveServer` inline and were left as-is.
-    /// Named surface-neutrally — it no longer only serves Trash — rather
-    /// than `makeCloudTrashClient`.
-    func makeCloudCatalog(server: URL) -> RemoteCatalog {
-        let httpClient = makeAuthenticatedHTTPClient(server: server)
-        let effectiveServer = LocalNetworkResolver.shared.effectiveURL(for: server)
-        return RemoteCatalog(http: httpClient, server: effectiveServer)
     }
 
     /// Reuses `trashBrowserSMBSource` across calls within one sheet
@@ -421,8 +280,7 @@ extension AppShell {
     /// connected share — sweeping every saved share would mean opening a
     /// connection to every saved NAS on every launch, which this ticket's
     /// performance invariants don't allow for a background maintenance
-    /// task. Cloud's purge is entirely server-side (`workers/trash-gc.ts`)
-    /// — nothing for the Apple client to do.
+    /// task.
     ///
     /// The debounce timestamp is stamped AFTER the sweep work completes,
     /// not before (review finding): stamping up front means an iOS

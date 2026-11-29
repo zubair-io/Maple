@@ -43,11 +43,8 @@
         !selectedAssets.contains(where: { $0.thumbnailProvenance == .photoKit })
       else { return false }
       return selectedAssets.allSatisfy { $0.primaryURL != nil }
-        || selectedAssets.allSatisfy { $0.catalog != nil }
         || (vm.currentSource is SMBSource
-          && selectedAssets.allSatisfy {
-            $0.primaryURL == nil && $0.catalog == nil && $0.thumbnailProvenance == .smb
-          })
+          && selectedAssets.allSatisfy { $0.primaryURL == nil && $0.thumbnailProvenance == .smb })
     }
 
     private var canExport: Bool {

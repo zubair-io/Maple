@@ -36,19 +36,11 @@
   /// stack reconciles only when this changes.
   struct PhoneFolderLocationKey: Equatable {
     let selection: LibrarySelection
-    let cloudPath: String?
     let scopeRoot: URL?
-    let showsCloudTimeline: Bool
   }
 
   /// Where the Library tab is browsing, resolved against its source's root.
   struct PhoneFolderLocation: Equatable {
-    enum Source: Equatable {
-      case local
-      case cloud(serverID: URL, folderID: String)
-    }
-
-    let source: Source
     let rootPath: String
     let currentPath: String
     let rootTitle: String
@@ -84,19 +76,16 @@
     static func sameSource(_ lhs: LibrarySelection, _ rhs: LibrarySelection) -> Bool {
       switch (lhs, rhs) {
       case (.folder, .folder): return true
-      case (.cloudLibrary(let lServer, let lID), .cloudLibrary(let rServer, let rID)):
-        return lServer == rServer && lID == rID
       default: return false
       }
     }
   }
 
   enum PhoneFolderResolution {
-    /// Timeline, PhotoKit, Map, SMB, or a cloud library in timeline mode:
-    /// nothing to stack.
+    /// PhotoKit or SMB: nothing to stack.
     case rootOnly
-    /// A folder source whose root is not known yet (a scope still being
-    /// claimed, or no cached cloud library record). Leave the stack alone.
+    /// A folder whose root is not known yet (a scope still being claimed).
+    /// Leave the stack alone.
     case unresolved
     case located(PhoneFolderLocation)
   }
@@ -106,9 +95,7 @@
     var phoneFolderLocationKey: PhoneFolderLocationKey {
       PhoneFolderLocationKey(
         selection: librarySelection,
-        cloudPath: cloudCurrentPath,
-        scopeRoot: phoneLocalScopeRoot,
-        showsCloudTimeline: cloudTimelineVM != nil)
+        scopeRoot: phoneLocalScopeRoot)
     }
 
     /// The local source's root. A folder inside the app's own container
@@ -127,20 +114,7 @@
         guard let root = phoneLocalScopeRoot else { return .unresolved }
         return .located(
           PhoneFolderLocation(
-            source: .local, rootPath: root.path, currentPath: path,
-            rootTitle: root.lastPathComponent))
-      case .cloudLibrary(let serverID, let folderID):
-        guard cloudTimelineVM == nil else { return .rootOnly }
-        guard let current = cloudCurrentPath,
-          let library = CloudFoldersCache.load(server: serverID)?
-            .first(where: { $0.id == folderID })
-        else { return .unresolved }
-        return .located(
-          PhoneFolderLocation(
-            source: .cloud(serverID: serverID, folderID: folderID),
-            rootPath: library.path, currentPath: current,
-            rootTitle: cloudLibraryTitle(
-              serverID: serverID, folderID: folderID, libraryPath: library.path)))
+            rootPath: root.path, currentPath: path, rootTitle: root.lastPathComponent))
       default:
         return .rootOnly
       }
@@ -171,7 +145,6 @@
     private var phoneCurrentFolderPath: String? {
       switch librarySelection {
       case .folder(let path): return path
-      case .cloudLibrary: return cloudCurrentPath
       default: return nil
       }
     }
@@ -192,21 +165,10 @@
       let path = target?.path ?? root.path
       libraryTitle = target?.title ?? root.title
       if newLevels.isEmpty { phoneFolderRoot = nil }
-      switch librarySelection {
-      case .folder:
-        librarySelection = target.map { .folder(path: $0.path) } ?? root.selection
-        let folderURL = URL(fileURLWithPath: path)
-        Task { await RenderedPreviewCache.shared.configure(folderURL: folderURL) }
-      case .cloudLibrary(let serverID, let folderID):
-        cloudCurrentPath = path
-        SourceSelectionStore.save(
-          .cloudLibrary(serverID: serverID, folderID: folderID, libraryPath: path))
-        if let source = browseVM.currentSource as? CloudSource {
-          Task { await source.navigate(to: path) }
-        }
-      default:
-        break
-      }
+      guard case .folder = librarySelection else { return }
+      librarySelection = target.map { .folder(path: $0.path) } ?? root.selection
+      let folderURL = URL(fileURLWithPath: path)
+      Task { await RenderedPreviewCache.shared.configure(folderURL: folderURL) }
     }
 
     /// Rebuilds the stack when the browsing location moved without a push or
@@ -238,8 +200,7 @@
 
     private func rebuildPhoneFolderStack(for location: PhoneFolderLocation) {
       let wanted = location.levelPaths
-      // Two servers can share paths, so a level is only kept for the same
-      // source as the one it was opened in.
+      // A level is only kept for the same source as the one it was opened in.
       let sameSource = phoneFolderRoot.map {
         PhoneFolderLocation.sameSource($0.selection, librarySelection)
       }
@@ -267,9 +228,8 @@
       let root =
         keptRoot
         ?? PhoneFolderRoot(
-          browseVM: freshPhoneFolderModel(path: location.rootPath, location: location),
-          selection: location.source == .local
-            ? .folder(path: location.rootPath) : librarySelection,
+          browseVM: freshPhoneFolderModel(path: location.rootPath),
+          selection: .folder(path: location.rootPath),
           path: location.rootPath,
           title: location.rootTitle)
       let levels = wanted.map { path in
@@ -277,7 +237,7 @@
           path: path,
           title: URL(fileURLWithPath: path).lastPathComponent,
           browseVM: path == topPath
-            ? top : reused(path) ?? freshPhoneFolderModel(path: path, location: location))
+            ? top : reused(path) ?? freshPhoneFolderModel(path: path))
       }
       phoneFolderRoot = root
       var transaction = Transaction()
@@ -289,32 +249,10 @@
 
     /// A model for an ancestor the user has not opened in this session,
     /// loaded immediately in its own task.
-    private func freshPhoneFolderModel(path: String, location: PhoneFolderLocation)
-      -> BrowseViewModel
-    {
+    private func freshPhoneFolderModel(path: String) -> BrowseViewModel {
       let model = BrowseViewModel()
-      switch location.source {
-      case .local:
-        model.currentScopeRoot = phoneLocalScopeRoot
-        Task { await model.loadFolder(url: URL(fileURLWithPath: path)) }
-      case .cloud(let serverID, let folderID):
-        model.isLoading = true
-        Task {
-          let session = sessionFor(serverID)
-          if !session.isSignedIn { await session.bootstrapAndRestore() }
-          guard session.isSignedIn else {
-            model.isLoading = false
-            return
-          }
-          _ = await LocalNetworkResolver.shared.settledEffectiveURL(for: serverID)
-          // Each ancestor gets its own source: `CloudSource` tracks one
-          // current path, which the top level's actions rely on.
-          await model.loadCloudDir(
-            makeCloudLibrarySource(
-              serverID: serverID, folderID: folderID, path: location.rootPath),
-            absPath: path)
-        }
-      }
+      model.currentScopeRoot = phoneLocalScopeRoot
+      Task { await model.loadFolder(url: URL(fileURLWithPath: path)) }
       return model
     }
 
@@ -322,43 +260,18 @@
     /// so the photos are there after a back swipe, or on screen if the user
     /// already swiped back to it while the batch ran.
     func reloadPhoneFolderLevels(receiving destination: AssetDropDestination) {
-      let destinationSource: LibrarySelection? =
-        switch destination {
-        case .local(let url, _): .folder(path: url.path)
-        case .cloud(let server, let folderID, _, _):
-          .cloudLibrary(serverID: server, folderID: folderID)
-        case .smb: nil
-        }
       // The batch may finish after the user switched to a source that
       // happens to share the destination's paths.
-      guard MapleShellKind.current == .phoneTab, let destinationSource,
-        PhoneFolderLocation.sameSource(destinationSource, librarySelection)
+      guard MapleShellKind.current == .phoneTab,
+        case .local(let url, _) = destination,
+        PhoneFolderLocation.sameSource(.folder(path: url.path), librarySelection)
       else { return }
-      let destinationPath: String? =
-        switch destination {
-        case .local(let url, _): url.path
-        case .cloud(_, _, _, let absPath): absPath
-        case .smb: nil
-        }
-      if let destinationPath, let top = phoneCurrentFolderPath,
-        PhoneFolderLocation.samePath(top, destinationPath)
-      {
+      if let top = phoneCurrentFolderPath, PhoneFolderLocation.samePath(top, url.path) {
         let model = browseVM
         Task { await model.retryLastLoad() }
       }
-      for (path, model) in phoneLevelsBelowTop {
-        switch destination {
-        case .local(let url, _) where PhoneFolderLocation.samePath(path, url.path):
-          Task { await model.loadFolder(url: url) }
-        case .cloud(let server, let folderID, let libraryRoot, let absPath)
-        where PhoneFolderLocation.samePath(path, absPath):
-          // A source of its own: the shared one tracks the top level's path.
-          let source = makeCloudLibrarySource(
-            serverID: server, folderID: folderID, path: libraryRoot)
-          Task { await model.loadCloudDir(source, absPath: absPath) }
-        default:
-          continue
-        }
+      for (path, model) in phoneLevelsBelowTop where PhoneFolderLocation.samePath(path, url.path) {
+        Task { await model.loadFolder(url: url) }
       }
     }
 
@@ -382,17 +295,10 @@
     /// subfolders of a level the user will swipe back to.
     func refreshPhoneFolderSubfolders() {
       guard MapleShellKind.current == .phoneTab,
-        case .located(let location) = resolvePhoneFolderLocation()
+        case .located = resolvePhoneFolderLocation()
       else { return }
       for (path, model) in phoneLevelsBelowTop {
-        switch location.source {
-        case .local:
-          Task { await model.reloadSubfolders(of: URL(fileURLWithPath: path)) }
-        case .cloud(let serverID, let folderID):
-          let source = makeCloudLibrarySource(
-            serverID: serverID, folderID: folderID, path: location.rootPath)
-          Task { await model.reloadCloudSubfolders(source, absPath: path) }
-        }
+        Task { await model.reloadSubfolders(of: URL(fileURLWithPath: path)) }
       }
     }
 

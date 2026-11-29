@@ -61,9 +61,9 @@ enum GridDisplayMode {
 
 /// Shared square thumbnail cell. Renders AVIF bytes (or a placeholder
 /// when nil) inside a 1:1 rounded rectangle, with the caller's chosen
-/// fill/fit content mode. Used by the local Browse grid AND the cloud
-/// Timeline grid so both honor the toolbar's fill/fit toggle and pick
-/// up future polish (transitions, hover effects, etc.) for free.
+/// fill/fit content mode. Used by every grid surface so all of them honor
+/// the toolbar's fill/fit toggle and pick up future polish (transitions,
+/// hover effects, etc.) for free.
 ///
 /// Layout pattern: `Rectangle().overlay { Image }` not `ZStack { ... }`.
 /// With a plain ZStack the bounds expand to fit the largest child, and

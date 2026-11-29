@@ -126,7 +126,7 @@
       .accessibilityElement(children: .contain)
       .accessibilityIdentifier("library-grid")
       // Maple surface behind the grid (incl. behind the translucent bars) so the
-      // Library matches BrowseGrid / CloudSearchView — Copilot review on #1646.
+      // Library matches BrowseGrid — Copilot review on #1646.
       .background(MapleTokens.bg.ignoresSafeArea())
     }
 
@@ -240,7 +240,7 @@
       }
     }
 
-    // `currentSource` is unobserved; a copy taken by the parent is stale when a cloud folder loads.
+    // `currentSource` is unobserved; a copy taken by the parent is stale when a share connects.
     private func makeItem(_ asset: AssetRef) -> PhotoGridItem {
       PhotoGridItem(local: asset, source: vm.currentSource, overlays: overlays(for: asset))
     }
@@ -443,7 +443,6 @@
       return GridCellOverlays(
         rating: culling?.stars ?? 0,
         flag: culling.flatMap { $0.flag == .none ? nil : $0.flag },
-        sync: nil,
         isVideo: false,
         style: .phone,
         hidden: culling?.hidden ?? false,

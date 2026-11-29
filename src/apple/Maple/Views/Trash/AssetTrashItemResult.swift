@@ -17,12 +17,11 @@ struct AssetTrashItemResult: Identifiable {
 
     /// Which trash an item landed in — surfaces the design doc's
     /// deliberate platform asymmetry (macOS Filesystem → the real OS
-    /// Trash; everything else → Maple's in-app `.maple/trash`; Cloud →
-    /// the server's trash) directly in the outcome report.
+    /// Trash; everything else → Maple's in-app `.maple/trash`) directly in
+    /// the outcome report.
     enum Destination: Equatable {
         case osTrash
         case mapleTrash
-        case cloudTrash
     }
 
     enum Outcome: Equatable {

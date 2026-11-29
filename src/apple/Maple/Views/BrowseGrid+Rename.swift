@@ -3,8 +3,8 @@
 // `tools/budget-allowlist.txt`), rather than growing it further.
 //
 // Follows the same explain-don't-hide rule the existing trash/reveal items
-// already use: a source the `\.assetRename` action can't rename (PhotoKit,
-// an unresolved Cloud asset) still gets a menu row, but a non-actionable
+// already use: a source the `\.assetRename` action can't rename (PhotoKit)
+// still gets a menu row, but a non-actionable
 // explanation instead of a working button — reusing
 // `AssetRenameContext.unsupportedReason`, which wraps AppShell's
 // `renameUnsupportedReason(for:)` (`AppShell+AssetRename.swift`), rather

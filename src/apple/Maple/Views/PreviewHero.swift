@@ -122,7 +122,7 @@ struct PreviewHero<Content: View>: View {
                     // use.
                     let bounds = CGRect(origin: .zero, size: geometry.size)
                     let fit = PreviewViewVM.fitRect(imageSize: subject.imageSize, in: photoArea ?? bounds)
-                    // Without a tile (a Timeline / deep-link push with no grid
+                    // Without a tile (a deep-link push with no grid
                     // tile on screen) grow from the centre; it still reads as
                     // an open.
                     let tile = tileFrame ?? CGRect(x: bounds.midX - 40, y: bounds.midY - 40, width: 80, height: 80)

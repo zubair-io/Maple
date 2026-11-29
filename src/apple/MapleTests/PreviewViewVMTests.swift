@@ -134,9 +134,8 @@ final class PreviewViewVMTests: XCTestCase {
 
   // MARK: - thumbnailSource provenance (#2299)
   //
-  // The unified Timeline's iPhone Preview sibling list mixes PhotoKit-local
-  // cells with cloud cells from several servers in one `[AssetRef]` — there
-  // is no single ambient `ImageSource` that's correct for every asset in it.
+  // A Preview sibling list is not guaranteed to share one ambient
+  // `ImageSource` with the asset being shown.
   // `AssetRef.thumbnailProvenance` lets a PhotoKit-backed ref route to
   // `.photoKit(localID:)` INTRINSICALLY, regardless of what the caller
   // happens to pass as `source` (nil, or even some other asset's source).
@@ -162,9 +161,7 @@ final class PreviewViewVMTests: XCTestCase {
 
   func testThumbnailSourceRoutesPhotoKitProvenanceToPhotoKitEvenWithANonPhotoKitAmbientSource() {
     // A non-PhotoKit `ImageSource` standing in for "the ambient source
-    // actually belongs to a DIFFERENT cell in a mixed list" (e.g. the
-    // unified Timeline's `browseVM.currentSource`, which is nil, or a cloud
-    // `CloudSource` if one were ever threaded through). Provenance must win
+    // belongs to a different source than the asset". Provenance must win
     // regardless — the routing must NOT depend on `source is PhotoKitSource`.
     let asset = makePhotoKitBackedAsset(stableID: "phasset-local-id-2")
     let src = PreviewViewVM.thumbnailSource(for: asset, source: FakeNonPhotoKitImageSource())
@@ -174,16 +171,16 @@ final class PreviewViewVMTests: XCTestCase {
     XCTAssertEqual(localID, "phasset-local-id-2")
   }
 
-  func testThumbnailSourceRoutesCloudProvenanceRefToLocal() {
-    // Cloud/file assets keep their current resolution — `.cloud(server:)`
-    // provenance is consulted by `AppShell.ensureSession` on activation, NOT
-    // by `thumbnailSource`, which still resolves a cloud ref through its own
+  func testThumbnailSourceRoutesSMBProvenanceRefToLocal() {
+    // SMB assets keep their current resolution — `.smb` provenance is
+    // consulted by `AppShell.ensureSession` on activation, NOT by
+    // `thumbnailSource`, which resolves the ref through its own
     // `bytesProvider` via the shared `.local` route.
     let asset = AssetRef(
       displayName: "IMG_3.dng",
       hintExtension: "dng",
-      stableID: "fs:/library/IMG_3.dng",
-      thumbnailProvenance: .cloud(server: URL(string: "https://cloud.example.invalid")!),
+      stableID: "smb:/library/IMG_3.dng",
+      thumbnailProvenance: .smb,
       bytesProvider: { Data() }
     )
     let src = PreviewViewVM.thumbnailSource(for: asset, source: nil)
@@ -193,22 +190,21 @@ final class PreviewViewVMTests: XCTestCase {
     XCTAssertEqual(ref.id, asset.id)
   }
 
-  func testThumbnailSourceKeepsCloudProvenanceLocalEvenWithAPhotoKitAmbientSource() throws {
-    // The misroute this tag exists to prevent, exercised directly: a mixed
-    // Timeline sibling list interleaves PhotoKit cells with cloud cells, so
-    // the ambient `source` may genuinely BE the one `PhotoKitSource` while
-    // the asset under test is cloud-backed. A cloud ref has no `primaryURL`,
-    // so the legacy `primaryURL == nil && source is PhotoKitSource` fallback
+  func testThumbnailSourceKeepsSMBProvenanceLocalEvenWithAPhotoKitAmbientSource() throws {
+    // The misroute this tag exists to prevent, exercised directly: the
+    // ambient `source` may genuinely BE the one `PhotoKitSource` while the
+    // asset under test is SMB-backed. An SMB ref has no `primaryURL`, so the
+    // legacy `primaryURL == nil && source is PhotoKitSource` fallback
     // matches it — provenance must short-circuit that, not merely add to it.
     let photoKitSource = try PhotoKitSource()
     let asset = AssetRef(
       displayName: "IMG_4.dng",
       hintExtension: "dng",
-      stableID: "fs:/library/IMG_4.dng",
-      thumbnailProvenance: .cloud(server: URL(string: "https://cloud.example.invalid")!),
+      stableID: "smb:/library/IMG_4.dng",
+      thumbnailProvenance: .smb,
       bytesProvider: { Data() }
     )
-    XCTAssertNil(asset.primaryURL, "precondition: a cloud ref has no primaryURL")
+    XCTAssertNil(asset.primaryURL, "precondition: an SMB ref has no primaryURL")
     let src = PreviewViewVM.thumbnailSource(for: asset, source: photoKitSource)
     guard case .local(let ref, _) = src else {
       return XCTFail("expected .local ThumbnailSource, got \(src)")
@@ -280,5 +276,4 @@ private actor FakeNonPhotoKitImageSource: ImageSource {
   func preview(for ref: ImageRef) async throws -> Data? { nil }
   func rawBytes(for ref: ImageRef) async throws -> Data { Data() }
   func writeXMP(_ sidecar: Sidecar, for ref: ImageRef) async throws {}
-  func search(_ query: SearchQuery) async throws -> [ImageRef]? { nil }
 }

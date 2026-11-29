@@ -7,8 +7,6 @@
 //     PhotoKit-library filter flow (deferred-permission style: clicking a
 //     filter never ambushes the user with a system dialog; the request
 //     fires from the empty-state "Grant Access" button)
-//   • openLocalTimelineAsset — open a merged timeline's local-only cell (a
-//     PhotoKit asset or a saved Folder's file) in the editor
 //   • connectSMB / connectSavedSMB — SMB share connect flow (lives here
 //     alongside PhotoKit as a sibling "local-but-not-folder" source path)
 //
@@ -29,7 +27,6 @@ extension AppShell {
         Task { @MainActor in
             let status = await PhotoKitLibrary.requestAuthorization()
             if status == .authorized || status == .limited {
-                NotificationCenter.default.post(name: .maplePhotosAccessGranted, object: nil)
                 loadPhotos(filter: .all)
             }
         }
@@ -71,11 +68,6 @@ extension AppShell {
                     model.finishAbandonedLoad(startedLoad)
                     return
                 }
-                // PhotoKit-library view is always single-source. The merged
-                // Photos+Cloud view belongs on the cloud-library timeline
-                // (where the user is browsing the backup destination), not
-                // here. Keep mergedCloudSource nil for consistency.
-                mergedCloudSource = nil
                 await browseVM.loadPhotoKitSource(source)
                 guard !Task.isCancelled else { return }
                 // The filter just replaced the visible asset list wholesale —
@@ -108,81 +100,11 @@ extension AppShell {
             // Let the sidebar do the PhotoKit work it skipped while undecided
             // (read status, load albums, subscribe to library changes).
             photosAuthGeneration &+= 1
-            // And let app-level launch-gated work (the backup boot) start now
-            // instead of on the next cold launch (#2851).
-            NotificationCenter.default.post(name: .maplePhotosAccessGranted, object: nil)
             // User may have selected a filter before granting; fall back to .all.
             let filter: PhotoKitFilter
             if case .photosFilter(let f) = librarySelection { filter = f }
             else { filter = .all }
             loadPhotos(filter: filter)
-        }
-    }
-
-    /// Build a PhotoKit-backed `AssetRef` for a `.localOnly` cell selected
-    /// from the merged cloud timeline and ensure its `EditSession` exists.
-    /// These are PhotoKit photos that haven't been uploaded yet, so there is
-    /// no `SearchAsset` to route through `prepareCloudSession` — but edits
-    /// still need to be durable (#2555): the session is wired with a
-    /// `PhotoKitSidecarStore` so they land in `AppSupportSidecarStore`
-    /// (matches the regular PhotoKit-filter flow's `ensureSession`) instead
-    /// of living only in this session's in-memory state.
-    ///
-    /// Synchronous + throwing: the failable calls are `PhotoKitSource()` and
-    /// `PhotoKitSidecarStore.init(phassetLocalId:)` — both fail only on the
-    /// same rare condition (Application Support unavailable).
-    /// Reached through `prepareLocalTimelineSession`, shared by the Mac / iPad
-    /// `openLocalTimelineAsset` (flips `mode = imageOpenMode`, i.e.
-    /// `.preview`) and the iPhone tap that pushes the S5 editor onto the
-    /// Library tab's `NavigationStack` (#809).
-    @MainActor
-    func prepareLocalPhotoKitSession(_ ref: ImageRef) throws -> AssetRef {
-        let source = try PhotoKitSource()
-        let displayName = ref.displayName
-        let ext = (displayName as NSString).pathExtension.lowercased()
-        let assetRef = AssetRef(
-            displayName: displayName,
-            hintExtension: ext.isEmpty ? nil : ext,
-            stableID: ref.id,
-            thumbnailProvenance: .photoKit,
-            bytesProvider: { [source, ref] in
-                try await source.rawBytes(for: ref)
-            }
-        )
-        if existingSession(for: assetRef.id) == nil {
-            let sidecarStore = try PhotoKitSidecarStore(phassetLocalId: ref.id)
-            let session = EditSession(asset: assetRef, remoteSidecarStore: sidecarStore)
-            sessions[assetRef.id] = session
-            Task { await session.loadSidecar() }
-        }
-        return assetRef
-    }
-
-    /// A `.localOnly` Timeline cell's asset and edit session: a saved Folder's
-    /// file gets the same XMP-sidecar session as the folder grid (#5033), a
-    /// PhotoKit asset its PhotoKit one.
-    @MainActor
-    func prepareLocalTimelineSession(_ ref: ImageRef) throws -> AssetRef {
-        guard let file = AssetRef(fileBacked: ref) else {
-            return try prepareLocalPhotoKitSession(ref)
-        }
-        _ = browseSession(for: file)
-        return file
-    }
-
-    /// Open a `.localOnly` Timeline cell. Mac / iPad pane-shell entry point —
-    /// flips `mode` to `imageOpenMode` (the Fast Preview `.preview` surface,
-    /// #815). iPhone routes the same tap to the S5 `EditorView` via the
-    /// Library tab's `NavigationStack` push instead (#809) and never calls
-    /// this.
-    @MainActor
-    func openLocalTimelineAsset(_ ref: ImageRef) {
-        do {
-            let assetRef = try prepareLocalTimelineSession(ref)
-            browseVM.loadSingleCloudAsset(assetRef)
-            mode = imageOpenMode
-        } catch {
-            browseVM.loadError = error
         }
     }
 

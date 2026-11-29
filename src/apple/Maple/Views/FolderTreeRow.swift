@@ -2,9 +2,8 @@
 // folders and their descendants, rendered by `LibrarySidebar`.
 //
 // Extracted out of LibrarySidebar.swift (Maple UI adoption epic #3019, MA4)
-// into its own file alongside its Cloud twin, `CloudFolderTreeRow.swift` —
-// the two rows already mirror each other's shape one-for-one (see that
-// file's header) and now share the same `MuiTreeRow`-based row shell.
+// into its own file; `SMBFolderTreeRow` mirrors its `MuiTreeRow`-based row
+// shell.
 //
 // Recursive tree view of saved folders and their descendants. Sub-folder
 // rows are enumerated lazily: the chevron toggles expansion; children are
@@ -97,7 +96,7 @@ struct FolderTreeRow: View {
     FilenameValidation.isValidPathComponent(
       renameDraft.trimmingCharacters(in: .whitespacesAndNewlines))
   }
-  /// Optimistic chevron rule — same contract as `CloudFolderTreeRow.hasChildren`:
+  /// Optimistic chevron rule:
   /// shows a chevron until enumeration proves the folder is a leaf.
   private var hasChildren: Bool {
     !(didEnumerate && children.isEmpty)
@@ -108,8 +107,7 @@ struct FolderTreeRow: View {
       // Row shell — MapleUI's `MuiTreeRow` (Maple UI adoption epic
       // #3019, MA4), replacing the hand-rolled chevron-Button +
       // folder-icon-Button pair this row used to compose directly.
-      // Mirror of `CloudFolderTreeRow`'s row shell exactly. Everything
-      // below (drag/drop targets, context menu, alerts) attaches as
+      // Everything below (drag/drop targets, context menu, alerts) attaches as
       // external modifiers, since `MuiTreeRow` only owns the row's
       // own chrome.
       MuiTreeRow(

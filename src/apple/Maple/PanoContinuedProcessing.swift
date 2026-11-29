@@ -43,7 +43,7 @@ final class PanoContinuedProcessing {
         let snapshots = Observations {
             Snapshot(
                 state: session.state,
-                progress: session.stitchProgress(runsOnServer: session.stitcher is ServerPanoStitcher))
+                progress: session.stitchProgress())
         }
         for await snapshot in snapshots {
             let event = arbiter.consume(id, state: snapshot.state, progress: snapshot.progress)

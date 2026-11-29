@@ -2,7 +2,7 @@
 // canvas until real pixels are on screen (#2374, #5731, #5755, #5758).
 //
 // The GPU canvas leaf mounts before it has presented a frame, and a
-// not-yet-downloaded cloud asset sits in that state for the whole download —
+// not-yet-downloaded iCloud Drive file sits in that state for the whole download —
 // so without this the editor is a blank shell with a progress bar. The seed
 // is the same thumbnail the grid / Preview already painted for this asset,
 // so it is normally a cache hit; for an asset with no local file it then

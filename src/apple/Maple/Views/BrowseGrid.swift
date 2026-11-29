@@ -4,8 +4,7 @@
 // Supports selection, keyboard culling (stars 1-5, P/X flags, arrow nav).
 //
 // M1b (#1490): migrated onto the shared PhotoGrid / PhotoThumbnailCell /
-// ThumbnailProvider. The inline LazyVGrid / ForEach body + MergedCellView
-// are replaced; ErrorBanner / keyboard shortcuts are kept unchanged.
+// ThumbnailProvider. The inline LazyVGrid / ForEach body is replaced; ErrorBanner / keyboard shortcuts are kept unchanged.
 //
 // #3099: sub-folders render as a `FolderTileSection` of shared `FolderTile`s
 // ABOVE the photo grid (the Windows `BrowseFolderTiles` design), replacing
@@ -53,8 +52,8 @@ struct BrowseGrid: View {
   /// Threaded straight from `AppShell`'s `currentRootBookmark`, the same
   /// value the sidebar's `FolderTreeRow` re-claims scope from at any
   /// depth (#2779). `vm.subfolders` is only ever populated by local
-  /// filesystem browsing (`BrowseViewModel.loadFolder`) — PhotoKit/SMB/
-  /// Cloud sources never set it — so `nil` here (no local folder open)
+  /// filesystem browsing (`BrowseViewModel.loadFolder`) — PhotoKit and SMB
+  /// sources never set it — so `nil` here (no local folder open)
   /// naturally also means no folder tiles are on screen to drop onto.
   var currentRootBookmark: Data? = nil
   /// Drop-onto-folder-tile (#2779). Same signature as
@@ -89,23 +88,13 @@ struct BrowseGrid: View {
   /// Delete key / "Move to Trash" context-menu item (#2653). Fires with
   /// the currently-active selection (multi-select checked set, or just
   /// the focused single asset). `nil` disables both the Delete-key
-  /// shortcut and the per-cell context-menu item — e.g. previews, the
-  /// merged timeline (no grid selection concept there).
+  /// shortcut and the per-cell context-menu item — e.g. previews.
   var onTrashAssets: (([AssetRef.ID]) -> Void)? = nil
   /// App-level copy/paste/sync-adjustments clipboard (#944). `nil` hides
   /// the selection bar's paste/sync buttons and disables the ⌘C/⌘V
   /// keyboard shortcuts (e.g. previews, where nothing is wired to write
   /// sidecars).
   var clipboard: AdjustmentClipboard? = nil
-  /// Cloud thumb infrastructure for merged mode. When nil (the default),
-  /// cloud-only merged cells fall through to `ThumbnailLoader.shared`
-  /// (same behaviour as the old MergedCellView's cloud-only path).
-  var thumbClient: CloudThumbClient? = nil
-  var thumbCache: CloudThumbCache? = nil
-  /// Server cache-host key for merged-mode cloud thumbs. Used by
-  /// `ThumbnailProvider` to namespace the disk cache per-server identically
-  /// to the cloud timeline. Empty string when no cloud infra is wired.
-  var mergedHost: String = ""
 
   /// Rename affordance (#2842). Read here (rather than only inside
   /// `GridCellRenameCaption`, which reads its own copy via inherited
@@ -144,7 +133,7 @@ struct BrowseGrid: View {
 
   @ViewBuilder
   private func filterBar(matchingCount: Int, axis: Axis) -> some View {
-    if !vm.isMerged, !vm.assets.isEmpty, let onReadGridFilterMetadata {
+    if !vm.assets.isEmpty, let onReadGridFilterMetadata {
       GridFilterBar(
         vm: vm, readMetadata: onReadGridFilterMetadata, matchingCount: matchingCount, axis: axis)
     }
@@ -164,12 +153,6 @@ struct BrowseGrid: View {
   /// `AdjustmentGroup`, presented from the selection bar's "Paste
   /// Selected Groups…" button.
   @State var adjustmentDraft: AdjustmentTransferDraft?
-
-  /// Thumbnail provider for merged mode. Built ONCE in `.task` when cloud infra
-  /// is wired (not per body evaluation, per `ThumbnailProvider`'s "inject once
-  /// per grid surface" guidance). `nil` until set / when no cloud infra — merged
-  /// mode then falls back to `localProvider`.
-  @State private var mergedProvider: ThumbnailProvider?
 
   private static let topAnchorID = "browse-grid-top"
 
@@ -193,13 +176,7 @@ struct BrowseGrid: View {
           ScrollView {
             VStack(spacing: 0) {
               Color.clear.frame(height: 0).id(Self.topAnchorID)
-              Group {
-                if vm.isMerged {
-                  mergedGrid
-                } else {
-                  normalGrid(visibleAssets: visibleAssets, visibleIDs: visibleIDs)
-                }
-              }
+              normalGrid(visibleAssets: visibleAssets, visibleIDs: visibleIDs)
               // UITest sentinel — the harness uses
               // `app.otherElements["browse-grid"]` to confirm browse
               // mode is active before driving thumbnail selection.
@@ -328,49 +305,11 @@ struct BrowseGrid: View {
       onPasteAdjustments: clipboard != nil
         ? { pasteAdjustments() } : nil
     )
-    .task {
-      // Build the merged-mode cloud provider ONCE (not per body eval). The
-      // host must be set when cloud infra is wired, else CloudThumbCache
-      // lookups collide across servers under an empty namespace.
-      guard mergedProvider == nil, let client = thumbClient, let cache = thumbCache
-      else { return }
-      assert(!mergedHost.isEmpty, "BrowseGrid: cloud thumb infra wired without a mergedHost")
-      mergedProvider = ThumbnailProvider(thumbClient: client, thumbCache: cache)
-    }
-  }
-
-  // MARK: - Merged grid (PhotoKit + Cloud timeline)
-
-  /// Renders when `vm.isMerged` is true. No folders, no multi-select.
-  /// Each `MergedTimelineCell` maps to a `PhotoGridItem(merged:)` inside
-  /// the `LazyVGrid`'s `ForEach` (lazy — only visible cells pay the cost).
-  @ViewBuilder
-  private var mergedGrid: some View {
-    PhotoGrid(
-      data: vm.mergedCells,
-      columns: .responsiveBySizeClass,
-      provider: mergedProvider ?? localProvider,
-      displayMode: resolvedDisplayMode,
-      // Tap routing: the original BrowseGrid merged-mode ForEach had no
-      // .onTapGesture — merged cells in BrowseGrid are informational only;
-      // the full merged-tap routing lives in CloudTimelineView. Kept as
-      // no-op to preserve the same behaviour.
-      onTap: { _, _ in },
-      makeItem: { cell in
-        PhotoGridItem(
-          merged: cell,
-          host: mergedHost,
-          sync: syncBadge(for: cell),
-          style: .desktop
-        )
-      }
-    )
   }
 
   // MARK: - Normal grid (local assets + subfolders)
 
-  /// Renders when `vm.isMerged` is false. Includes folder cells in the
-  /// `leading:` slot, desktop badge overlays, multi-select, and session priming.
+  /// Includes folder cells in the `leading:` slot, desktop badge overlays, multi-select, and session priming.
   @ViewBuilder
   private func normalGrid(
     visibleAssets: [AssetRef], visibleIDs: Set<AssetRef.ID>
@@ -415,7 +354,7 @@ struct BrowseGrid: View {
         // path to relocate, so on iOS it is not a drag source; on macOS
         // it drags out to Finder as its exported original (#6002) and a
         // sidebar drop reports that it can't move. Every other asset
-        // (local, SMB, Cloud) is draggable; if the dragged tile is part of a
+        // (local, SMB) is draggable; if the dragged tile is part of a
         // larger active selection, the WHOLE selection rides along
         // ("multi-select drag carries the whole selection if the
         // dragged item is part of it").
@@ -452,7 +391,7 @@ struct BrowseGrid: View {
           // external wiring (NSWorkspace is a direct OS call), it's
           // macOS-only (no Finder on iOS/iPadOS), and it self-gates
           // on `revealEligible` so the item is HIDDEN — not shown
-          // disabled — for PhotoKit/Cloud/SMB assets that have no
+          // disabled — for PhotoKit/SMB assets that have no
           // on-disk `primaryURL`.
           #if os(macOS)
             let showReveal = revealEligible(asset)
@@ -525,22 +464,11 @@ struct BrowseGrid: View {
     return GridCellOverlays(
       rating: session?.culling.stars ?? 0,
       flag: cullFlag == .none ? nil : cullFlag,
-      sync: nil,
       isVideo: false,
       style: .desktop,
       hidden: session?.culling.hidden ?? false,
       livePhoto: asset.livePhoto?.role
     )
-  }
-
-  // MARK: - Merged cell SyncBadge derivation
-
-  private func syncBadge(for cell: MergedTimelineCell) -> SyncBadge {
-    switch cell {
-    case .synced: return .synced
-    case .cloudOnly: return .cloudOnly
-    case .localOnly: return .localOnly
-    }
   }
 
   // MARK: - Trash (#2653)
@@ -588,7 +516,7 @@ struct BrowseGrid: View {
   private func trashMenuTitle(for asset: AssetRef) -> String {
     #if os(macOS)
       let isLocalFilesystem =
-        asset.primaryURL != nil && asset.catalog == nil && !(vm.currentSource is SMBSource)
+        asset.primaryURL != nil && !(vm.currentSource is SMBSource)
       return isLocalFilesystem ? "Move to Trash (Finder)" : "Move to Trash"
     #else
       return "Move to Trash"
@@ -602,7 +530,7 @@ struct BrowseGrid: View {
     /// on-disk `primaryURL` Finder can point at. Delegates to
     /// `AssetRef.isRevealEligible` (RevealInFileManagerSelection.swift,
     /// MapleCore) rather than re-deriving the check inline, so the same
-    /// rule PhotoKit/Cloud/SMB assets fall out of is covered by
+    /// rule PhotoKit/SMB assets fall out of is covered by
     /// `RevealInFileManagerSelectionTests` and can't drift between the
     /// view and its test.
     private func revealEligible(_ asset: AssetRef) -> Bool {

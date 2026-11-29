@@ -31,21 +31,6 @@
     let selectedSession: EditSession?
     let libraryTitle: String
 
-    let cloudTimelineVM: CloudTimelineViewModel?
-    let cloudTimelineThumbClient: CloudThumbClient?
-    let cloudTimelineThumbCache: CloudThumbCache?
-    let allSourcesTimelineVM: AllSourcesTimelineViewModel?
-    let allSourcesTimelineThumbCache: CloudThumbCache?
-    /// Non-nil while the sidebar's MAP row (#2830, `.map` selection) is
-    /// current (#2886) — forwarded straight through to `AppShellIPhoneShell`
-    /// → `AppShellCenterColumn`, same three values `AppShellMacLayout` gets
-    /// from the Mac/iPad sidebar's MAP row.
-    let mapVM: MapViewModel?
-    let mapThumbClient: CloudThumbClient?
-    let mapThumbCache: CloudThumbCache?
-    /// Why `.map` has no `mapVM` yet (#2848) — forwarded straight through
-    /// to `AppShellCenterColumn`'s `MapEmptyState`.
-    let mapUnavailableReason: MapUnavailableReason?
     @Binding var browseDisplayMode: GridDisplayMode
     /// The root screen's model. Pushed folder levels carry their own.
     let browseVM: BrowseViewModel
@@ -60,16 +45,6 @@
 
     let toolbarContent: () -> ToolbarContentT
 
-    let onSelectCloudAsset: (SearchAsset, URL) -> Void
-    /// `CloudSource` for a cloud asset pushed from the Timeline / merged grid.
-    /// Preferred over `browseVM.currentSource`, which is nil for those taps —
-    /// Preview needs a source or it falls back to downloading the RAW (#2376).
-    var cloudPreviewSource: (any ImageSource)? = nil
-    /// Map pin/cluster tap (#2830) → AppShell activates search filtered by
-    /// the resolved target (a place name, or the has-GPS scope fallback).
-    let onSelectMapPlace: (MapPlaceSearchTarget) -> Void
-    let onSignInForMap: (URL) -> Void
-    let onSelectLocalAsset: (ImageRef) -> Void
     let onGrantPhotosAccess: () -> Void
     let onNavigateFolder: (URL) -> Void
     let onOpenEditor: (AssetRef) -> Void
@@ -84,12 +59,6 @@
     let onReadGridFilterMetadata: @MainActor @Sendable (AssetRef) async throws -> GridFilterMetadata
     let makeEditSession: (AssetRef) -> EditSession
     let onFullImageFallback: () -> Void
-    /// Resolves the iPhone Preview sibling list for a Timeline-opened asset
-    /// (#2299) — the currently-loaded Timeline VM's ordered cells, with the
-    /// pushed `ref` itself spliced in at its own position. Empty-VM cases
-    /// (no Timeline active) return `[]`, so `.navigationDestination` below
-    /// falls back to `browseVM.assets` / `[ref]` as before.
-    let timelinePreviewSiblingAssets: (AssetRef) -> [AssetRef]
     /// M2: opens the panorama merge view when the user taps "Merge to Panorama…".
     var onMergePanorama: (() -> Void)? = nil
     /// M4: opens the batch metadata editor when the user taps "Edit Metadata…".
@@ -107,7 +76,7 @@
 
     var body: some View {
       libraryScreen(folder: nil)
-        // Fast Preview epic §1: a grid / cloud-result tap puts `.preview`
+        // Fast Preview epic §1: a grid tap puts `.preview`
         // in `libraryPath` and Preview's Edit pushes `.edit` on top. Only
         // `.edit` and folder levels reach the stack
         // (`PhoneTabShell.pushedLibraryPath`); `.preview` is drawn by the
@@ -128,8 +97,8 @@
     }
 
     /// The root screen, or one pushed folder level. Only the root offers the
-    /// side-menu button and the Timeline / Map surfaces; a folder level gets
-    /// the system back button named after its parent.
+    /// side-menu button; a folder level gets the system back button named
+    /// after its parent.
     private func libraryScreen(folder: FolderLevel?) -> some View {
       let screenVM = folder?.browseVM ?? browseVM
       // Only the top screen drives the Preview hero's tile frames.
@@ -139,15 +108,6 @@
         mode: mode,
         selectedSession: selectedSession,
         libraryTitle: folder?.title ?? libraryTitle,
-        cloudTimelineVM: folder == nil ? cloudTimelineVM : nil,
-        cloudTimelineThumbClient: cloudTimelineThumbClient,
-        cloudTimelineThumbCache: cloudTimelineThumbCache,
-        allSourcesTimelineVM: folder == nil ? allSourcesTimelineVM : nil,
-        allSourcesTimelineThumbCache: allSourcesTimelineThumbCache,
-        mapVM: folder == nil ? mapVM : nil,
-        mapThumbClient: mapThumbClient,
-        mapThumbCache: mapThumbCache,
-        mapUnavailableReason: folder == nil ? mapUnavailableReason : nil,
         browseDisplayMode: $browseDisplayMode,
         browseVM: screenVM,
         sessions: $sessions,
@@ -155,10 +115,6 @@
         toolbarContent: toolbarContent,
         showsBrowseToolbar: !LibraryDestination.presentsPreviewHero(in: libraryPath),
         showsDrawerButton: folder == nil,
-        onSelectCloudAsset: onSelectCloudAsset,
-        onSelectMapPlace: onSelectMapPlace,
-        onSignInForMap: onSignInForMap,
-        onSelectLocalAsset: onSelectLocalAsset,
         onGrantPhotosAccess: onGrantPhotosAccess,
         onNavigateFolder: onNavigateFolder,
         onOpenEditor: onOpenEditor,
@@ -182,9 +138,8 @@
     private func editor(for ref: AssetRef) -> some View {
       EditorDestination(
         asset: ref,
-        filmstripAssets: activeBrowseVM.assets.contains(ref)
-          ? activeBrowseVM.assets : timelinePreviewSiblingAssets(ref),
-        filmstripSource: activeBrowseVM.currentSource ?? cloudPreviewSource,
+        filmstripAssets: activeBrowseVM.assets.contains(ref) ? activeBrowseVM.assets : [ref],
+        filmstripSource: activeBrowseVM.currentSource,
         onSelectAsset: { sibling in
           guard sibling.id != ref.id else { return }
           activeBrowseVM.selectedID = sibling.id

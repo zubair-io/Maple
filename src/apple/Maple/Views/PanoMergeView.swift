@@ -26,18 +26,10 @@
 // Output size (#5454): on iPhone and iPad, PanoOutputSizeSection offers a
 // smaller output when the preview says full resolution would not fit.
 //
-// Run on server (#5488): frames that all live on one Maple server can stitch
-// there instead (ServerPanoStitcher). Frames with no file on this device can
-// only stitch there, so the sheet starts on the server and says so; frames
-// that could go either way get a "Run On" picker. The job runs on the server
-// whatever the app does, so a lost connection is a Try Again away.
+// Frames from Photos have no file the stitcher can read, so the sheet says so
+// rather than failing mid-stitch.
 //
-// Download frames (#5489): cloud-only frames can also stitch here, after
-// PanoDownloadSection fetches them into a temporary cache; the panorama then
-// goes back to the server beside them. Frames from Photos can't do either
-// yet, and the sheet says so rather than failing mid-stitch.
-//
-// Ticket: #1236 / Part of #1234 / #1241 / #4554 / #4579 / #5454 / #5486 / #5488 / #5489 / #5662
+// Ticket: #1236 / Part of #1234 / #1241 / #4554 / #4579 / #5454 / #5486 / #5662
 
 import MapleCore
 import MapleUI
@@ -51,13 +43,9 @@ import SwiftUI
 
 struct PanoMergeView: View {
   let assets: [AssetRef]
-  /// URL-less frames (Maple Cloud, PhotoKit) load their thumbnails through it.
+  /// URL-less frames (PhotoKit) load their thumbnails through it.
   let source: (any ImageSource)?
   let session: PanoMergeSession
-  /// Where a merge runs: on this device, or on the frames' Maple server
-  /// (`nil` when they are not all on one).
-  let deviceStitcher: any PanoStitching
-  let serverStitcher: ServerPanoStitcher?
   let onDismiss: () -> Void
   /// Called when the user taps Done after a successful stitch. The library
   /// caller (AppShell) uses this to inject the result into BrowseViewModel
@@ -70,13 +58,6 @@ struct PanoMergeView: View {
   @State private var thumbnails = ThumbnailProvider.local()
   /// The sheet's height, which caps the pinned preview.
   @State private var sheetHeight: CGFloat = 0
-  /// Why the frames' server can't stitch; `nil` when it can or is unchecked.
-  @State private var serverUnavailable: String?
-  /// The server check has answered. Until then Run On and Create are held,
-  /// so the check can't switch stitchers under a run the user just started.
-  @State private var serverChecked = false
-  /// For cloud-only frames: stitch on the server rather than downloading.
-  @State private var prefersServer = true
   @State private var confirmsDiscard = false
   @State private var closeAfterDiscard: (() -> Void)?
 
@@ -84,17 +65,10 @@ struct PanoMergeView: View {
     NavigationStack {
       Form {
         inputFramesSection
-        runOnSection
         photosFramesSection
-        if awaitingDownload, let route = session.downloadRoute {
-          PanoDownloadSection(
-            download: route.download, onRetry: { route.download.estimate(assets) })
-        }
         optionsSection
         PanoOutputSizeSection(session: session)
-        if session.stitcher.supportsEdges {
-          PanoEdgesSection(session: session)
-        }
+        PanoEdgesSection(session: session)
 
         switch session.state {
         case .idle:
@@ -109,28 +83,16 @@ struct PanoMergeView: View {
       }
       .formStyle(.grouped)
       .safeAreaInset(edge: .top, spacing: 0) {
-        if !awaitingDownload || session.downloadRoute == nil {
-          PanoPreviewSection(
-            session: session,
-            stitchProgress: session.stitchProgress(runsOnServer: runsOnServer),
-            maxImageHeight: PanoPreviewLayout.maxImageHeight(sheetHeight: sheetHeight),
-            onRetry: { session.preview(assets: assets) },
-            onOpenPanoSettings: guardedOpenPanoSettings
-          )
-        }
+        PanoPreviewSection(
+          session: session,
+          stitchProgress: session.stitchProgress(),
+          maxImageHeight: PanoPreviewLayout.maxImageHeight(sheetHeight: sheetHeight),
+          onRetry: { session.preview(assets: assets) },
+          onOpenPanoSettings: guardedOpenPanoSettings
+        )
       }
       .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { sheetHeight = $0 }
-      .task {
-        if let serverStitcher {
-          serverUnavailable = await serverStitcher.unavailableReason()
-        }
-        serverChecked = true
-        if serverUnavailable != nil, canRunOnDevice { session.use(deviceStitcher) }
-        if downloadsFrames { followRoute() } else { session.preview(assets: assets) }
-      }
-      .onChange(of: session.downloadRoute?.download.state) { _, state in
-        if state == .downloaded { followRoute() }
-      }
+      .task { session.preview(assets: assets) }
       .interactiveDismissDisabled(session.closingDiscardsWork)
       .confirmationDialog(
         session.isRunning ? "Stop and discard this panorama?" : "Discard this panorama?",
@@ -174,8 +136,7 @@ struct PanoMergeView: View {
             Button("Create Panorama") {
               session.start(assets: assets)
             }
-            .disabled(
-              assets.count < 2 || !serverChecked || awaitingDownload || blockedByPhotosFrames)
+            .disabled(assets.count < 2 || blockedByPhotosFrames)
             .accessibilityLabel(
               session.alignment == nil
                 ? "Create the full panorama from \(assets.count) selected frames"
@@ -202,125 +163,10 @@ struct PanoMergeView: View {
     }
   }
 
-  // MARK: - Run on (#5488)
+  // MARK: - Frames from Photos
 
-  private var runsOnServer: Bool {
-    guard let serverStitcher else { return false }
-    return session.stitcher === serverStitcher
-  }
-
-  /// Every frame has a file this device can read.
-  private var canRunOnDevice: Bool { assets.allSatisfy { $0.primaryURL != nil } }
-
-  /// Cloud-only frames stitch here from downloaded copies (#5489): chosen,
-  /// or the only way when no server can stitch them.
-  private var downloadsFrames: Bool {
-    guard session.downloadRoute != nil, !canRunOnDevice else { return false }
-    return serverStitcher == nil || serverUnavailable != nil || !prefersServer
-  }
-
-  /// The frames still have to download before a preview or stitch can run.
-  private var awaitingDownload: Bool {
-    guard downloadsFrames, let route = session.downloadRoute else { return false }
-    if case .done = session.state { return false }
-    if session.isRunning { return false }
-    return route.download.state != .downloaded
-  }
-
-  /// A frame from Photos: no file here and no server copy.
-  private var blockedByPhotosFrames: Bool {
-    !canRunOnDevice && assets.contains { $0.primaryURL == nil && $0.catalog == nil }
-  }
-
-  /// Points the session at the stitcher the current choice needs.
-  private func followRoute() {
-    guard let route = session.downloadRoute else { return }
-    guard downloadsFrames else {
-      route.download.stop()
-      if let serverStitcher { session.use(serverStitcher) }
-      session.preview(assets: assets)
-      return
-    }
-    guard let localFrames = route.download.localAssets else {
-      session.cancel()
-      switch route.download.state {
-      case .idle, .removed: route.download.estimate(assets)
-      default: break
-      }
-      return
-    }
-    session.use(route.makeStitcher(assets, localFrames))
-    session.preview(assets: assets)
-  }
-
-  private var runOnLocked: Bool {
-    session.isRunning || !serverChecked || serverUnavailable != nil
-  }
-
-  @ViewBuilder
-  private var runOnSection: some View {
-    if let serverStitcher {
-      Section {
-        if !canRunOnDevice, session.downloadRoute != nil {
-          Picker(
-            "Run On",
-            selection: Binding(
-              get: { !downloadsFrames },
-              set: { useServer in
-                prefersServer = useServer
-                followRoute()
-              }
-            )
-          ) {
-            Text("This Device").tag(false)
-            Text("Server").tag(true)
-          }
-          .disabled(runOnLocked)
-          .accessibilityLabel("Where the panorama is stitched")
-        } else if canRunOnDevice {
-          Picker(
-            "Run On",
-            selection: Binding(
-              get: { runsOnServer },
-              set: { session.use($0 ? serverStitcher : deviceStitcher) }
-            )
-          ) {
-            Text("This Device").tag(false)
-            Text("Server").tag(true)
-          }
-          .disabled(runOnLocked)
-          .accessibilityLabel("Where the panorama is stitched")
-        } else {
-          HStack(spacing: 8) {
-            MuiIcon(name: "dns", size: .sm)
-              .accessibilityHidden(true)
-            Text("Runs on your Maple server")
-          }
-          .accessibilityElement(children: .combine)
-          .accessibilityIdentifier("pano-runs-on-server")
-        }
-        if let serverUnavailable {
-          Text(serverUnavailable)
-            .font(.caption)
-            .foregroundStyle(.secondary)
-        } else if downloadsFrames {
-          Text(
-            "The frames download to this device first. The panorama is stitched here, then added to a Panoramas folder beside them on the server."
-          )
-          .font(.caption)
-          .foregroundStyle(.secondary)
-        } else if runsOnServer {
-          Text(
-            "The server stitches the frames where they are stored and adds the panorama to a Panoramas folder beside them. It keeps going if you leave the app."
-          )
-          .font(.caption)
-          .foregroundStyle(.secondary)
-        }
-      } header: {
-        Text("Stitching")
-      }
-    }
-  }
+  /// A frame from Photos has no file the stitcher can read.
+  private var blockedByPhotosFrames: Bool { assets.contains { $0.primaryURL == nil } }
 
   @ViewBuilder
   private var photosFramesSection: some View {
@@ -470,12 +316,10 @@ struct PanoMergeView: View {
       // panorama appears in the library grid and is auto-selected.
       // "Show in Finder" is macOS-only: there is no Finder on iOS.
       #if os(macOS)
-        if !result.storedOnServer {
-          Button("Show in Finder") {
-            NSWorkspace.shared.activateFileViewerSelecting([result.outputURL])
-          }
-          .accessibilityLabel("Reveal panorama output in Finder")
+        Button("Show in Finder") {
+          NSWorkspace.shared.activateFileViewerSelecting([result.outputURL])
         }
+        .accessibilityLabel("Reveal panorama output in Finder")
       #endif
     } header: {
       Text("Result")
@@ -520,8 +364,6 @@ struct PanoMergeView: View {
       assets: (0..<6).map { AssetRef.preview(displayName: "IMG_\($0).dng") },
       source: nil,
       session: PanoMergeSession(stitcher: MockPanoStitcher()),
-      deviceStitcher: MockPanoStitcher(),
-      serverStitcher: nil,
       onDismiss: {}
     )
   }

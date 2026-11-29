@@ -1,18 +1,11 @@
 // AppShell+FolderContextMenu.swift — New Folder / Rename / Move to Trash
 // action methods behind the source-tree right-click context menu (#2645).
 //
-// Wires the sidebar's local (`FolderTreeRow`), SMB (`SMBFolderTreeRow`),
-// and Cloud (`CloudFolderTreeRow`) context-menu actions to the
-// already-merged `MapleCore` folder-CRUD engines (`LocalFileOperations
-// +Folders`, `+Trash`, `SMBFileOperations+Folders`, `+Listing`) and to
-// `RemoteCatalog`'s `makeDir`/`moveFolder` (Cloud). This file is UI wiring
-// only — every actual filesystem/network operation lives in `MapleCore` or
-// `MapleCloudKit`, per the ticket's scope note.
-//
-// Cloud folder TRASH (#2696) — `POST /api/folders/:id/trash-folder`
-// (#2630/#2695) recursively trashes every live asset under the subfolder;
-// `trashCloudFolder` below wires `CloudFolderTreeRow`'s "Move to Trash"
-// item to it via `RemoteCatalog.trashFolder`.
+// Wires the sidebar's local (`FolderTreeRow`) and SMB (`SMBFolderTreeRow`)
+// context-menu actions to the `MapleCore` folder-CRUD engines
+// (`LocalFileOperations+Folders`, `+Trash`, `SMBFileOperations+Folders`,
+// `+Listing`). This file is UI wiring only — every actual filesystem or
+// network operation lives in `MapleCore`.
 //
 // SMB folder Rename/Trash (#2697) — `SMBSource.renameFolder`/`trashFolder`
 // (throwaway-connection statics, mirroring the pre-existing
@@ -240,148 +233,11 @@ extension AppShell {
   /// share the app may not currently have open — backs
   /// `SMBFolderTreeRow`'s `onListDir`. Returns `nil` (rather than
   /// throwing) on any failure so the row shows its "couldn't load"
-  /// state instead of crashing, mirroring `CloudFolderTreeRow`'s
-  /// `onListDir` contract.
+  /// state instead of crashing.
   func listSMBSubdirectories(
     share: SMBCredentialStore.SavedShare, path: String
   ) async -> [SMBFileOperations.DirEntry]? {
     guard let creds = await SMBCredentialStore.shared.credentials(for: share) else { return nil }
     return try? await SMBSource.listSubdirectories(at: path, credentials: creds)
-  }
-
-  // MARK: - Cloud
-
-  /// `POST /api/folders/<id>/mkdir` via `RemoteCatalog`. `parentAbsPath` and
-  /// `libraryRootPath` are both server-absolute; the relative path the API
-  /// expects is derived by stripping the library root prefix.
-  func createCloudFolder(
-    server: URL, libraryFolderID: String, libraryRootPath: String,
-    parentAbsPath: String, name: String
-  ) {
-    // The UI already disables Create for an invalid name; re-checked
-    // here (#2645 review) as defense in depth — `RemoteCatalog.makeDir`
-    // is shared with the FileProvider extension, which sources its
-    // names from the OS (already validated), so it doesn't itself
-    // enforce `FilenameValidation`'s rules.
-    guard FilenameValidation.isValidPathComponent(name) else {
-      browseVM.loadError = FileOperationError.invalidName(name)
-      return
-    }
-    let targetAbsPath = (parentAbsPath as NSString).appendingPathComponent(name)
-    guard let relative = cloudRelativePath(targetAbsPath, under: libraryRootPath) else {
-      browseVM.loadError = FileOperationError.invalidDestination(
-        "\(targetAbsPath) is not under library root \(libraryRootPath)")
-      return
-    }
-    Task { @MainActor in
-      // `makeCloudCatalog` (`AppShell+Trash.swift`) — routes through
-      // `LocalNetworkResolver.shared.effectiveURL(for:)` so a server
-      // reachable on the local network doesn't take the WAN path
-      // (#2753: this call previously built a raw `RemoteCatalog(...)`
-      // from the unresolved server URL, skipping that entirely).
-      let catalog = makeCloudCatalog(server: server)
-      do {
-        _ = try await catalog.makeDir(folderID: libraryFolderID, targetRelativePath: relative)
-        folderRefreshGeneration += 1
-      } catch {
-        browseVM.loadError = error
-      }
-    }
-  }
-
-  /// `POST /api/folders/<id>/move` via `RemoteCatalog`, source and target
-  /// both computed relative to `libraryRootPath`.
-  func renameCloudFolder(
-    server: URL, libraryFolderID: String, libraryRootPath: String,
-    absPath: String, newName: String
-  ) {
-    guard FilenameValidation.isValidPathComponent(newName) else {
-      browseVM.loadError = FileOperationError.invalidName(newName)
-      return
-    }
-    // Component join, not string-appending (#2645 review): the prior
-    // `.deletingLastPathComponent.appending("/\(newName)")` could form a
-    // double slash if the parent path already ended in one.
-    let parentAbsPath = (absPath as NSString).deletingLastPathComponent
-    let targetAbsPath = (parentAbsPath as NSString).appendingPathComponent(newName)
-    guard let sourceRel = cloudRelativePath(absPath, under: libraryRootPath),
-      let targetRel = cloudRelativePath(targetAbsPath, under: libraryRootPath)
-    else {
-      browseVM.loadError = FileOperationError.invalidDestination(
-        "\(absPath) is not under library root \(libraryRootPath)")
-      return
-    }
-    Task { @MainActor in
-      // `makeCloudCatalog` (`AppShell+Trash.swift`) — see the
-      // matching comment on `createCloudFolder` above (#2753).
-      let catalog = makeCloudCatalog(server: server)
-      do {
-        let result = try await catalog.moveFolder(
-          folderID: libraryFolderID, sourceRelativePath: sourceRel, targetRelativePath: targetRel)
-        switch result {
-        case .ok:
-          folderRefreshGeneration += 1
-        case .conflict:
-          browseVM.loadError = FileOperationError.destinationExists(targetAbsPath)
-        }
-      } catch {
-        browseVM.loadError = error
-      }
-    }
-  }
-
-  /// `POST /api/folders/<id>/trash-folder` via `RemoteCatalog` (#2696).
-  /// Recursive — every asset under `absPath` is trashed server-side.
-  /// Partial failure (some assets trashed, others not) surfaces as a
-  /// single error banner naming the failure count rather than a per-item
-  /// report: unlike the grid's multi-select trash, a folder trash has no
-  /// natural "list of items" the user picked one-by-one to show outcomes
-  /// against.
-  func trashCloudFolder(
-    server: URL, libraryFolderID: String, libraryRootPath: String, absPath: String
-  ) {
-    guard let relative = cloudRelativePath(absPath, under: libraryRootPath), !relative.isEmpty
-    else {
-      browseVM.loadError = FileOperationError.invalidDestination(
-        "\(absPath) is not under library root \(libraryRootPath)")
-      return
-    }
-    Task { @MainActor in
-      // `makeCloudCatalog` (`AppShell+Trash.swift`) — routes through
-      // `LocalNetworkResolver.shared.effectiveURL(for:)` so a server
-      // reachable on the local network doesn't take the WAN path
-      // (review finding, jules: a raw `RemoteCatalog(server:
-      // server)` construction here skipped that entirely).
-      let catalog = makeCloudCatalog(server: server)
-      do {
-        let summary = try await catalog.trashFolder(
-          folderID: libraryFolderID, relativePath: relative)
-        await ForYouCache.shared.forgetFolderTrash(
-          summary, host: server.cacheHostKey, libraryFolderID: libraryFolderID,
-          folderPath: absPath)
-        folderRefreshGeneration += 1
-        if summary.failed > 0 {
-          browseVM.loadError = FileOperationError.underlying(
-            "\(summary.failed) of \(summary.total) items in this folder could not be trashed")
-        }
-      } catch {
-        browseVM.loadError = error
-      }
-    }
-  }
-
-  /// Strips `libraryRootPath` off the front of `absPath`, POSIX-style.
-  /// Returns `nil` when `absPath` isn't actually under the root (shouldn't
-  /// happen given the sidebar only ever passes paths from its own tree,
-  /// but the API rejects `..`/leading-`/` the same way `encodeTargetPath`
-  /// does, so this fails closed rather than sending a malformed request).
-  /// Not `private`: `AppShell+AssetDrop.swift` (#2646) reuses this same
-  /// abs-path → library-relative-path derivation for the Cloud drop
-  /// target's `destination_path`.
-  func cloudRelativePath(_ absPath: String, under libraryRootPath: String) -> String? {
-    let root = libraryRootPath.hasSuffix("/") ? String(libraryRootPath.dropLast()) : libraryRootPath
-    guard absPath == root || absPath.hasPrefix(root + "/") else { return nil }
-    guard absPath != root else { return "" }
-    return String(absPath.dropFirst(root.count + 1))
   }
 }

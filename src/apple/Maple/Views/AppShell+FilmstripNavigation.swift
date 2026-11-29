@@ -44,8 +44,7 @@ extension AppShell {
     }
     let ensured = AppShellVM.ensureSession(
       for: asset, in: &sessions, adopting: browseSessionBuffer,
-      remoteStore: { remoteSidecarStore(for: asset) },
-      remotePreviewSink: { remotePreviewSink(for: asset) })
+      remoteStore: { remoteSidecarStore(for: asset) })
     Task { await ensured.session.loadSidecar() }
     browseVM.selectedID = asset.id
     mode = AppShellVM.filmstripLandingMode(hosting: mode)

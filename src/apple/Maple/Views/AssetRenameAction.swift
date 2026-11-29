@@ -1,12 +1,11 @@
 // AssetRenameAction.swift — environment action for inline single-asset
 // rename (#2638).
 //
-// Delivered as an environment value (mirrors `RevealFolderAction` /
-// `SearchTextAction`, #2518) so the Info panel's filename row and the
+// Delivered as an environment value (mirrors `RevealFolderAction`, #2518) so the Info panel's filename row and the
 // Browse grid's Enter-key shortcut don't need explicit callback threading
 // down through every intermediate view. SwiftUI does NOT propagate custom
 // environment values across a `.sheet` / `.popover` / `.inspector` content
-// boundary, so — exactly like those two actions — this must be re-injected
+// boundary, so — exactly like that action — this must be re-injected
 // at every such boundary that renders `InfoPanelView` (`PreviewView`'s
 // inspector/sheet/popover, `EditorDestination`'s Info sheet).
 //

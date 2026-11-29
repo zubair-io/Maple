@@ -9,12 +9,10 @@
   /// collision decisions, and partial-failure reporting.
   enum PhoneAssetMoveSource {
     case local(rootURL: URL, rootBookmark: Data)
-    case cloud(server: URL, libraryFolderID: String, libraryRootPath: String)
 
     var rootPath: String {
       switch self {
       case .local(let rootURL, _): rootURL.standardizedFileURL.path
-      case .cloud(_, _, let libraryRootPath): libraryRootPath
       }
     }
 
@@ -24,10 +22,6 @@
         guard PhoneAssetMoveEligibility.isWithin(path, root: rootURL.standardizedFileURL.path)
         else { return nil }
         return .local(folderURL: URL(fileURLWithPath: path), rootBookmark: bookmark)
-      case .cloud(let server, let folderID, let root):
-        guard PhoneAssetMoveEligibility.isWithin(path, root: root) else { return nil }
-        return .cloud(
-          server: server, libraryFolderID: folderID, libraryRootPath: root, absPath: path)
       }
     }
   }
@@ -42,14 +36,8 @@
         guard asset.thumbnailProvenance != .photoKit else { return false }
         switch source {
         case .local(let rootURL, let bookmark):
-          guard !bookmark.isEmpty, asset.catalog == nil, let url = asset.primaryURL else {
-            return false
-          }
+          guard !bookmark.isEmpty, let url = asset.primaryURL else { return false }
           return isWithin(url.standardizedFileURL.path, root: rootURL.standardizedFileURL.path)
-        case .cloud(let server, let folderID, let root):
-          guard let catalog = asset.catalog, asset.stableID != nil else { return false }
-          return catalog.serverID == server && catalog.folderID == folderID
-            && isWithin(catalog.absPath, root: root)
         }
       }
     }
@@ -68,7 +56,7 @@
     }
   }
 
-  /// A drill-down picker for the current local folder or Cloud library.
+  /// A drill-down picker for the current local folder.
   /// SMB is deliberately unavailable: its relocation contract accepts only
   /// the share root, which cannot offer a useful destination picker (#2697).
   /// `onConfirm` must call
@@ -77,8 +65,6 @@
   struct PhoneAssetMovePicker: View {
     let assets: [AssetRef]
     let source: PhoneAssetMoveSource
-    /// Pass `listCloudDirFor(server:absPath:)` for Cloud; nil elsewhere.
-    var listCloudDirectory: ((URL, String) async -> FsDirListing?)? = nil
     let onConfirm: ([AssetRef.ID], AssetDropDestination) -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -187,25 +173,13 @@
         return
       }
       do {
+        let path = currentPath
         let loaded: [Folder]
         switch source {
         case .local(let rootURL, let bookmark):
-          let path = currentPath
           loaded = try await Task.detached(priority: .userInitiated) {
             try Self.localChildren(at: path, rootURL: rootURL, bookmark: bookmark)
           }.value
-        case .cloud(let server, _, _):
-          guard let listCloudDirectory,
-            let listing = await listCloudDirectory(server, currentPath)
-          else { throw PickerError.listingUnavailable }
-          guard listing.path == currentPath else { throw PickerError.invalidListing }
-          loaded = listing.dirs
-            .filter {
-              PhoneAssetMoveEligibility.isDirectChild($0.path, of: currentPath)
-                && source.destination(at: $0.path) != nil
-            }
-            .map { Folder(path: $0.path, name: $0.name) }
-            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
         }
         try Task.checkCancellation()
         guard activeLoadID == requestID else { return }
@@ -249,17 +223,10 @@
     }
 
     private enum PickerError: LocalizedError {
-      case listingUnavailable
-      case invalidListing
       case invalidBookmark
 
       var errorDescription: String? {
-        switch self {
-        case .listingUnavailable:
-          "The folder list is unavailable. Check the connection and try again."
-        case .invalidListing: "The server returned folders for a different location."
-        case .invalidBookmark: "The folder's saved access expired. Open it again from Sources."
-        }
+        "The folder's saved access expired. Open it again from Sources."
       }
     }
   }

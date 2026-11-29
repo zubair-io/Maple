@@ -8,8 +8,8 @@
 //
 // What lives here:
 //   • `cameraLocationRows` — projects an `ImageMetadataReader.ExifEntry`
-//     array (the existing EXIF source-of-truth) into the spec's 8-row
-//     Body/Lens/Aperture/Shutter/ISO/Focal/Coords/City grid, with "—"
+//     array (the existing EXIF source-of-truth) into the spec's
+//     Body/Lens/Aperture/Shutter/ISO/Focal/Coords grid, with "—"
 //     fallback per row. Body folds Make + Model into one row.
 
 import Foundation
@@ -31,15 +31,10 @@ enum InfoPanelVM {
   /// regardless of the image (a phone snapshot and a 100MP RAW with
   /// full GPS produce the same row count).
   ///
-  /// `city` and `fileSize` come from the Self-Hosted rich-detail fetch
-  /// (reverse-geocoded place + catalog size); `path` is the asset's display
-  /// path (cloud abs-path or local filesystem path) and drives the clickable
-  /// "Path" row. All three are `nil` for a plain local asset with no server
-  /// detail — the rows then fall back to EXIF (Size/Path) or "—" (#2518).
+  /// `folder` is the asset's containing folder and drives the clickable
+  /// "Folder" row; `nil` (e.g. PhotoKit) renders "—" (#2518).
   static func cameraLocationRows(
     from entries: [ImageMetadataReader.ExifEntry],
-    city: String? = nil,
-    fileSize: Int64? = nil,
     folder: String? = nil
   ) -> [Row] {
     let make = value(entries, section: "Camera", label: "Make")
@@ -58,15 +53,10 @@ enum InfoPanelVM {
     // camera identity (the spec table says "Body (camera + model)").
     let body = combineMakeModel(make: make, model: model)
 
-    // Coords pair lat + lon; City is the reverse-geocoded name from the
-    // server place (falls back to "—" when un-geocoded / local).
     let coords = combineCoords(lat: lat, lon: lon)
 
-    // Size: prefer the catalog size from the detail fetch (cloud), else the
-    // EXIF File/Size row (local). Folder: the asset's library-relative
-    // containing folder (clickable to reveal it); no EXIF fallback — a
-    // PhotoKit asset has no folder to open.
-    let sizeValue = fileSize.map(formatBytes) ?? value(entries, section: "File", label: "Size")
+    // Folder has no EXIF fallback — a PhotoKit asset has no folder to open.
+    let sizeValue = value(entries, section: "File", label: "Size")
 
     return [
       Row(id: "body", label: "Body", value: body),
@@ -78,18 +68,9 @@ enum InfoPanelVM {
       Row(id: "focal", label: "Focal", value: focal ?? "—"),
       Row(id: "dimensions", label: "Dimensions", value: dimensions ?? "—"),
       Row(id: "coords", label: "Coords", value: coords),
-      Row(id: "city", label: "City", value: city ?? "—"),
       Row(id: "size", label: "Size", value: sizeValue ?? "—"),
       Row(id: "folder", label: "Folder", value: folder ?? "—"),
     ]
-  }
-
-  /// Human-readable byte count (e.g. "42.3 MB"), matching the EXIF File/Size
-  /// formatting so cloud (detail fetch) and local (EXIF) rows read the same.
-  static func formatBytes(_ bytes: Int64) -> String {
-    let f = ByteCountFormatter()
-    f.countStyle = .file
-    return f.string(fromByteCount: bytes)
   }
 
   static func combineMakeModel(make: String?, model: String?) -> String {

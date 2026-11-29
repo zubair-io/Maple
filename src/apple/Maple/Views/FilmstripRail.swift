@@ -30,7 +30,7 @@ struct FilmstripRail: View {
   let assets: [AssetRef]
   let activeID: AssetRef.ID?
   /// Source the assets came from — forwarded to `ThumbnailLoader` so the
-  /// sourceless thumb path (cloud / PhotoKit / self-hosted) can resolve.
+  /// sourceless thumb path (PhotoKit / SMB) can resolve.
   var source: (any ImageSource)? = nil
   /// Accessibility-identifier prefix — `editor` (default) under
   /// `EditorView`, `preview` under `PreviewView` — so UI automation can

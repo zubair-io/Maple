@@ -196,7 +196,7 @@ extension EditorCanvasView {
     )
   }
 
-  /// Byte-download progress for a cloud open (#822). Composed in
+  /// Byte-download progress for an iCloud Drive open (#822). Composed in
   /// `canvasLayer` above the canvas rather than inside the placeholder, so
   /// it is visible over the seed and on the GPU path, where the leaf mounts
   /// immediately and the placeholder never shows (#2374).

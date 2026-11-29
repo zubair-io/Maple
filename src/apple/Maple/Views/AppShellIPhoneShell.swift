@@ -51,25 +51,6 @@
     /// Title shown in the navigation bar.
     let libraryTitle: String
 
-    // Center-column state — forwarded straight to `AppShellCenterColumn`.
-    let cloudTimelineVM: CloudTimelineViewModel?
-    let cloudTimelineThumbClient: CloudThumbClient?
-    let cloudTimelineThumbCache: CloudThumbCache?
-    let allSourcesTimelineVM: AllSourcesTimelineViewModel?
-    let allSourcesTimelineThumbCache: CloudThumbCache?
-    /// Non-nil while the sidebar's MAP row (#2830, `.map` selection) is
-    /// current — forwarded straight through to `AppShellCenterColumn`, same
-    /// three values `AppShellMacLayout` gets from the Mac/iPad sidebar's MAP
-    /// row. #2886: this is now the ONLY iPhone call site for these — the
-    /// Map tab's independent `AppShellCenterColumn` call site (#2878) is
-    /// gone, since Map lives in the side navigation, not the tab bar.
-    let mapVM: MapViewModel?
-    let mapThumbClient: CloudThumbClient?
-    let mapThumbCache: CloudThumbCache?
-    /// Why `.map` has no `mapVM` yet (#2848) — forwarded straight through
-    /// to `AppShellCenterColumn`'s `MapEmptyState`. `nil` whenever `mapVM`
-    /// is set or `.map` isn't selected; see `AppShell.mapUnavailableReason`.
-    let mapUnavailableReason: MapUnavailableReason?
     @Binding var browseDisplayMode: GridDisplayMode
     let browseVM: BrowseViewModel
     @Binding var sessions: [AssetRef.ID: EditSession]
@@ -84,14 +65,6 @@
     var showsDrawerButton = true
 
     // Center-column callbacks — all forward into AppShell action methods.
-    let onSelectCloudAsset: (SearchAsset, URL) -> Void
-    /// Map pin/cluster tap (#2830) → AppShell activates search filtered by
-    /// the resolved target (a place name, or the has-GPS scope fallback);
-    /// on iPhone this seeds the Search tab rather than the mac/iPad overlay
-    /// (#3163) — see `AppShell+Map.swift.selectMapPlace`.
-    let onSelectMapPlace: (MapPlaceSearchTarget) -> Void
-    let onSignInForMap: (URL) -> Void
-    let onSelectLocalAsset: (ImageRef) -> Void
     let onGrantPhotosAccess: () -> Void
     let onNavigateFolder: (URL) -> Void
     let onOpenEditor: (AssetRef) -> Void
@@ -138,34 +111,10 @@
         // Preview / editor branches are unreachable from this shell.
         isFullImage: false,
         selectedSession: selectedSession,
-        cloudTimelineVM: cloudTimelineVM,
-        cloudTimelineThumbClient: cloudTimelineThumbClient,
-        cloudTimelineThumbCache: cloudTimelineThumbCache,
-        allSourcesTimelineVM: allSourcesTimelineVM,
-        allSourcesTimelineThumbCache: allSourcesTimelineThumbCache,
-        mapVM: mapVM,
-        mapThumbClient: mapThumbClient,
-        mapThumbCache: mapThumbCache,
-        mapUnavailableReason: mapUnavailableReason,
-        // The iPhone shell never shows the mac/iPad search overlay
-        // (#3163) — its search surface is the Search tab
-        // (`PhoneSearchTab`, wired one level up in `PhoneTabShell`).
-        isSearchActive: false,
-        searchVM: nil,
-        searchThumbClient: nil,
-        searchThumbCache: nil,
         browseDisplayMode: $browseDisplayMode,
         browseVM: browseVM,
         sessions: $sessions,
         sessionBuffer: sessionBuffer,
-        onSelectCloudAsset: onSelectCloudAsset,
-        onSelectMapPlace: onSelectMapPlace,
-        onSignInForMap: onSignInForMap,
-        // `isSearchActive` is always false above, so `CloudSearchView`
-        // never mounts here and never calls this — required by
-        // `AppShellCenterColumn`'s init but otherwise dead on iPhone.
-        onCloseSearch: {},
-        onSelectLocalAsset: onSelectLocalAsset,
         onGrantPhotosAccess: onGrantPhotosAccess,
         onNavigateFolder: onNavigateFolder,
         onSelectedTileFrameChange: onSelectedTileFrameChange,

@@ -14,7 +14,7 @@ import SwiftUI
 struct AsyncThumbnail<Content: View>: View {
   let asset: AssetRef
   /// Source the asset came from — forwarded to `ThumbnailLoader` so the
-  /// sourceless thumb path (cloud / PhotoKit / self-hosted) can resolve.
+  /// sourceless thumb path (PhotoKit / SMB) can resolve.
   /// `nil` for filesystem assets, which load straight off `primaryURL`.
   let source: (any ImageSource)?
   @ViewBuilder let content: (CGImage?) -> Content
@@ -23,7 +23,6 @@ struct AsyncThumbnail<Content: View>: View {
   /// `nil` while loading / on failure, in which case `content` renders its
   /// own empty state. Decoded off the main actor (never in `body`).
   @State private var decoded: CGImage?
-  @State private var shown: ThumbnailRefresh.ShownBitmap?
 
   private var thumbnailSource: ThumbnailSource { .local(asset, source: nil) }
 
@@ -35,26 +34,10 @@ struct AsyncThumbnail<Content: View>: View {
   var body: some View {
     content(decoded)
       .task(id: reloadKey) {
-        let loadKey = reloadKey
-        shown = nil
         let key = await DevelopedImageRevision.shared.decodedKeyAsync(
           for: asset.stableID ?? asset.id.uuidString, source: thumbnailSource)
         guard !Task.isCancelled else { return }
-        shown = .init(loadKey: loadKey, bitmapKey: key)
-        ThumbnailRefresh.track(bitmapKey: key, for: thumbnailSource)
         await load(key: key)
-      }
-      .onReceive(ThumbnailRefresh.refreshes) { notification in
-        let snapshot = shown
-        guard
-          let key = ThumbnailRefresh.bitmapKey(
-            toRefresh: thumbnailSource, loadKey: reloadKey, shown: snapshot, on: notification)
-        else { return }
-        Task {
-          let image = await ThumbnailRefresh.refreshedImage(for: thumbnailSource, bitmapKey: key)
-          guard let image, shown == snapshot else { return }
-          decoded = image
-        }
       }
   }
 
@@ -82,9 +65,7 @@ struct AsyncThumbnail<Content: View>: View {
     // `body`. Keyed on the asset id plus its saved-image revision. No arrival
     // fade: it hitches scroll the same way it does in the grid. An empty
     // answer is retried while the cell stays on screen (#5735).
-    let image = await ThumbnailRetry.load(
-      delays: ThumbnailRetry.schedule(for: capturedAsset, from: capturedSource)
-    ) { () async -> CGImage? in
+    let image = await ThumbnailRetry.load { () async -> CGImage? in
       let bytes = await ThumbnailLoader.shared.load(for: capturedAsset, from: capturedSource)
       guard !Task.isCancelled else { return nil }
       return await ThumbnailDecoder.image(for: bytes, key: key)

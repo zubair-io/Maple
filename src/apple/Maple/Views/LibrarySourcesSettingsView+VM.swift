@@ -38,24 +38,14 @@ enum LibrarySourcesVM {
     /// vanished from the tree learns why in the place they went looking.
     static let pageFooter =
         "The sidebar lists only sources you can browse right now. A folder on an "
-        + "unplugged drive, an unmounted share, or a server where your account "
-        + "doesn't have file access stays registered here and returns to the "
-        + "sidebar once you can browse it."
+        + "unplugged drive or an unmounted share stays registered here and returns "
+        + "to the sidebar once you can browse it."
 
     /// Empty-section copy. Each section states what the source kind is FOR
     /// rather than just "None" — this page is the first-run add surface, so
     /// an empty section is the common case, not an edge case.
     static let noFoldersCopy = "No local folders yet. Add one to browse RAW files already on this device."
     static let noSharesCopy = "No network shares yet. Add an SMB share to browse a NAS or file server."
-    static let noServersCopy = "No Maple servers yet. Add one under Settings → Cloud."
-
-    /// Row title for a registered cloud server: the operator-set display
-    /// name when there is one, else the host, else the raw URL. Mirrors the
-    /// same three-step fallback `LibrarySidebar` uses for its server
-    /// sections so one server never reads as two different things.
-    static func serverTitle(displayName: String?, url: URL) -> String {
-        displayName ?? url.host ?? url.absoluteString
-    }
 
     /// Whether adding this folder is a no-op because it's already saved.
     /// Re-picking a registered folder is a normal mistake (the picker

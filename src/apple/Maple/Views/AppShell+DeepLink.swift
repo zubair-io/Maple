@@ -18,7 +18,6 @@
 // Spec: docs/design/responsive-program/deep-links.md §3.
 // Closes #624.
 
-import MapleCloudKit
 import MapleCore
 import OSLog
 import SwiftUI
@@ -41,49 +40,7 @@ extension AppShell {
       navigateToImage(id: id)
     case .source(let id):
       navigateToSource(id: id)
-    case .search(let query):
-      navigateToSearch(rawQuery: query)
     }
-  }
-
-  /// `maple://search?…` handler — the generated-collection widget tap.
-  ///
-  /// Builds `SearchParams` from a WHITELISTED subset of the raw pairs via
-  /// `SearchParams.fromDeepLinkQuery` (junk keys/values degrade to an
-  /// unseeded search, mirroring the web page's `parseDeepLinkFilters`).
-  /// The server is the first registered one — the same resolution the
-  /// widget itself uses to fetch, so the tap lands where the photo came
-  /// from. Silent fallback per spec §2: no registered server, no-op.
-  ///
-  /// On iPhone this seeds the production Search tab (#3163) — the
-  /// mac/iPad search overlay (`activateSearch`) is a second, duplicated
-  /// search UI there, since `PhoneSearchTab` is already the phone's
-  /// search surface. Mac/iPad keep the overlay: it IS the three-column
-  /// shell's search surface.
-  @MainActor
-  private func navigateToSearch(rawQuery: [String: String]) {
-    guard let server = CloudServerRegistry.shared.servers.first else {
-      deepLinkLog.info("search deep link with no registered server — ignoring")
-      return
-    }
-    dismissAnyActiveSheet()
-
-    let libraryID =
-      rawQuery["libraryId"]
-      ?? CloudServerRegistry.shared.selectedLibraryID(for: server)
-    let params = SearchParams.fromDeepLinkQuery(rawQuery)
-
-    #if os(iOS)
-      if MapleShellKind.current == .phoneTab {
-        switchToPhoneSearchTab(seeding: params, libraryID: libraryID)
-        return
-      }
-    #endif
-    // The destination is accepted. A restore still running (slow sign-in or LAN
-    // discovery) would select its library later, and that selection tears the
-    // overlay down: the queued search stays authoritative.
-    restoreHandle.supersede()
-    activateSearch(server: server, libraryID: libraryID, params: params)
   }
 
   /// `maple://image/{id}` handler.
@@ -118,10 +75,9 @@ extension AppShell {
   private func resolveAndOpenImage(id: String) async {
     // The link names an asset of the restored library, so it follows the restore to
     // its end (bounded by `SourceRestore.imageLinkWait`), not just the 3 s the
-    // other queued opens wait: `isLoading` is still false while a cloud restore is
-    // signing in or probing the LAN.
+    // other queued opens wait.
     await restoreHandle.waitForRunningRestore()
-    // If the source is still loading (cloud restore on cold start),
+    // If the source is still loading (cold start),
     // wait up to 5 s for it to settle before attempting resolution.
     // Polling interval: 100 ms — negligible UX cost, avoids the race
     // where browseVM.assets is empty when the deep link fires.
@@ -149,8 +105,7 @@ extension AppShell {
   ///   1. PhotoKit Filters (all, favorites, picks, rejects)
   ///   2. PhotoKit Albums (by localIdentifier)
   ///   3. Local folders (by absolute path)
-  ///   4. Maple Cloud libraries (by folder ObjectId)
-  ///   5. SMB shares (by user@host/share or host/share)
+  ///   4. SMB shares (by user@host/share or host/share)
   ///
   /// Per spec §6 Q1: explicit-link semantics — show the source's
   /// grid, do NOT auto-restore the last-viewed image inside it.
@@ -181,17 +136,7 @@ extension AppShell {
       return
     }
 
-    // 4. Maple Cloud libraries (cached lookup).
-    for serverURL in CloudServerRegistry.shared.servers {
-      if let folders = CloudFoldersCache.load(server: serverURL),
-        let folder = folders.first(where: { $0.id == id })
-      {
-        loadCloudLibrary(serverID: serverURL, folderID: folder.id, libraryPath: folder.path)
-        return
-      }
-    }
-
-    // 5. SMB shares (async lookup)
+    // 4. SMB shares (async lookup)
     Task { @MainActor in
       let shares = await SMBCredentialStore.shared.savedShares()
       if let share = shares.first(where: {

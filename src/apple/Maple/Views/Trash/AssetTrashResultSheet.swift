@@ -80,7 +80,6 @@ struct AssetTrashResultSheet: View {
       switch destination {
       case .osTrash: return "Moved to the Trash (Finder)"
       case .mapleTrash: return "Moved to Maple's Trash"
-      case .cloudTrash: return "Moved to the server's Trash"
       }
     case .failed(let message):
       return message
@@ -97,7 +96,7 @@ struct AssetTrashResultSheet: View {
       AssetTrashItemResult(
         displayName: "IMG_0002.dng", outcome: .trashed(destination: .mapleTrash)),
       AssetTrashItemResult(
-        displayName: "IMG_0003.dng", outcome: .failed("This photo no longer exists on the server")),
+        displayName: "IMG_0003.dng", outcome: .failed("This photo no longer exists")),
     ],
     onDismiss: {}
   )

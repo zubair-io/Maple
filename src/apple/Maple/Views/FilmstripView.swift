@@ -8,8 +8,8 @@
 // Thumbnail loading goes through the shared `AsyncThumbnail` (#959): lazy
 // load on appear, cancel the in-flight Task on disappear, memoise by asset
 // id so cell recycling doesn't re-decode. Filesystem-backed assets load
-// with `source == nil`; sourceless (cloud / self-hosted) assets need the
-// source threaded in so `ThumbnailLoader`'s server / bytes-provider path
+// with `source == nil`; sourceless (PhotoKit / SMB) assets need the
+// source threaded in so `ThumbnailLoader`'s bytes-provider path
 // can resolve them (#875 item 4a).
 //
 // Spec: docs/design/responsive-program/s5-editor.md §2.
@@ -24,7 +24,7 @@ struct FilmstripView: View {
     let assets: [AssetRef]
     let activeID: AssetRef.ID?
     /// Source the assets came from — forwarded to `ThumbnailLoader` so the
-    /// sourceless thumb path (cloud / PhotoKit / self-hosted) can resolve.
+    /// sourceless thumb path (PhotoKit / SMB) can resolve.
     /// `nil` for filesystem assets, which load straight off `primaryURL`.
     var source: (any ImageSource)? = nil
     let onSelect: (AssetRef) -> Void

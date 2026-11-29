@@ -4,45 +4,23 @@
 // iPhone: TabView collapse in AppShell.
 
 import CoreText
-import MapleBackup
 import MapleCore
 import MapleUI
 import SwiftUI
-import WidgetKit
 
 #if canImport(UIKit)
   import UIKit
 #endif
 
-extension Notification.Name {
-  /// Posted by the AppShell grant flows the moment the user grants Photos
-  /// access in-app, so launch-gated work (the backup boot) can start
-  /// without waiting for the next cold start. PhotoKit itself publishes no
-  /// authorization-change notification (#2454), so this is the only signal.
-  static let maplePhotosAccessGranted = Notification.Name("maplePhotosAccessGranted")
-}
-
 @main
 struct MapleApp: App {
-  /// One `AuthSession` per Self-Hosted server URL. Lazily created by
-  /// `session(for:)` and shared across views via `.environment(_:)`.
-  /// Plan 2026-04-28-passkey-auth Task B8.
-  @State private var sessions: [URL: AuthSession] = [:]
-  @Environment(\.scenePhase) private var scenePhase
 
   init() {
     LaunchTimeline.shared.mark(.appInit)
     Self.registerBundledFonts()
     Self.installMemoryPressureObserver()
-    // #5489, #5555: panorama frames and scratch a killed run left behind.
-    Task.detached(priority: .utility) {
-      PanoFrameCache.sweep()
-      RustPanoStitcher.sweepLeftoverScratch()
-    }
-    BGTaskRegistration.register()
-    #if os(iOS)
-      WatchPhonePairing.shared.start()
-    #endif
+    // #5555: panorama scratch a killed run left behind.
+    Task.detached(priority: .utility) { RustPanoStitcher.sweepLeftoverScratch() }
     // #1338 — MUST run on the main thread, before any GpuLiveSession
     // actor could read CanvasColorSpace.current: this is the one-time
     // UIScreen/NSScreen probe that seeds the P3-vs-sRGB default for an
@@ -59,8 +37,7 @@ struct MapleApp: App {
     Auto1Flag.propagateToProcessEnvironmentIfNeeded()
     #if os(iOS)
       // The phone opens on Library every launch (#4433). `cm.tab.shell` only
-      // carries in-session switches (deep links, Map pins), which arrive after
-      // this runs.
+      // carries in-session switches, which arrive after this runs.
       UserDefaults.standard.set("library", forKey: "cm.tab.shell")
     #endif
     #if os(macOS)
@@ -121,25 +98,6 @@ struct MapleApp: App {
     }
   #endif
 
-  /// Returns the `AuthSession` for `server`, creating + bootstrapping one
-  /// (token restore via Keychain) on first request. Cached per URL so the
-  /// shell, sign-in view, and account/admin views all observe the same
-  /// session state.
-  @MainActor
-  private func session(for server: URL) -> AuthSession {
-    if let s = sessions[server] { return s }
-    let client = AuthClient(server: server)
-    let s = AuthSession(server: server, client: client)
-    sessions[server] = s
-    Task { await s.bootstrapAndRestore() }
-    // Resolves the server's LAN address (if any) so per-feature clients
-    // constructed later can prefer it over `server` — see
-    // `LocalNetworkResolver` for why this is a sibling task rather than
-    // folded into `bootstrapAndRestore()`.
-    Task { await LocalNetworkResolver.shared.resolve(identity: server) }
-    return s
-  }
-
   var body: some Scene {
     WindowGroup {
       // GPU validation harness (#988), runtime-gated. Launch with
@@ -167,25 +125,11 @@ struct MapleApp: App {
     #endif
 
     #if os(macOS)
-      // Settings scene. Self-Hosted server management lives here — the
-      // sidebar only shows Self Hosted once at least one server is paired.
       Settings {
         NavigationStack {
-          SettingsView(sessionFor: { server in session(for: server) })
+          SettingsView()
         }
       }
-
-      // Per-server administration (#2766). A separate resizable window
-      // rather than a Settings tab: the Settings scene is a fixed
-      // 840×560 and the Workers table arriving in #2768 is eight columns
-      // wide. Keyed by server URL so two servers can be administered
-      // side by side.
-      WindowGroup(id: "server-admin", for: URL.self) { $server in
-        if let server {
-          ServerAdminView(server: server, session: session(for: server))
-        }
-      }
-      .defaultSize(width: 900, height: 620)
     #endif
   }
 
@@ -193,7 +137,7 @@ struct MapleApp: App {
   /// in `body` can fall back to it without duplicating the modifier chain.
   @ViewBuilder
   private var appShell: some View {
-    AppShell(sessionFor: { server in session(for: server) })
+    AppShell()
       .onOpenURL { url in
         // File URLs are opened documents ("Open With Maple",
         // `open -a`, drag-onto-dock) — they arrive with a
@@ -210,96 +154,6 @@ struct MapleApp: App {
           DeepLinkRouter.shared.handle(url)
         }
       }
-      .task {
-        // Start telemetry first: reads the disk-cached SigNoz
-        // config and bootstraps swift-otel synchronously (no
-        // network), then background-refreshes. Never blocks launch.
-        // Ticket #713.
-        ObservabilityController.shared.start(
-          refreshExecutor: BackgroundExecution()
-        )
-      }
-      .task {
-        await Self.startBackupIfAuthorized()
-      }
-      .onReceive(
-        NotificationCenter.default.publisher(
-          for: .maplePhotosAccessGranted)
-      ) { _ in
-        // The user granted Photos access through the in-app flow
-        // after a cold start that skipped the backup boot — start
-        // it now instead of waiting for the next launch (#2851).
-        Task { await Self.startBackupIfAuthorized() }
-      }
-      #if os(iOS)
-        .onChange(of: scenePhase, initial: true) { _, phase in
-          BackupScreenSaverController.shared.setActive(phase == .active)
-        }
-      #endif
-      .onChange(of: scenePhase) { _, newPhase in
-        if newPhase == .background {
-          BGTaskRegistration.schedule()
-          #if os(iOS)
-            Task { await BackupSuspension.enterBackground() }
-          #endif
-        }
-        if newPhase == .active {
-          // Deterministic widget refresh: WidgetKit's own
-          // schedule is budgeted (and Low Power Mode all but
-          // stops it), which strands the widget on its
-          // placeholder after a transient fetch failure.
-          // Opening the app is the user's natural "make it
-          // update" gesture, so honour it. Reload requests are
-          // coalesced by the system — this does not burn the
-          // widget's own refresh budget.
-          WidgetCenter.shared.reloadAllTimelines()
-          // Coming back to the app is when the network has most likely
-          // changed (left home, came home): re-check each server's LAN
-          // address so new folder loads take the faster route (#6008).
-          for server in CloudServerRegistry.shared.servers {
-            Task { await LocalNetworkResolver.shared.resolve(identity: server) }
-          }
-        }
-        #if os(iOS)
-          if newPhase == .active {
-            Task { await BackupSuspension.enterForeground() }
-            // Re-foreground: signal every active File Provider
-            // domain so the next Files-app refresh sees fresh
-            // server state. Best-effort; failures surface in the
-            // in-app status banner via the SHARED model instance
-            // (`FileProviderSettingsModel.shared`) — a
-            // throwaway `FileProviderSettingsModel()` here would
-            // set `statusMessage` on an object nobody observes,
-            // silently dropping the failure (#2539).
-            Task { await FileProviderSettingsModel.shared.refreshAll() }
-          }
-        #endif
-      }
-  }
-
-  /// Boot the backup engine + PhotoKit change-observer wiring, but only
-  /// when Photos authorization is already in hand. Starting either without
-  /// access used to raise the system permission dialog at launch with zero
-  /// user interaction — registering a `PHPhotoLibraryChangeObserver` while
-  /// `.notDetermined` IS an authorization request (#2454, #2851) — and let
-  /// the engine burn retry counts on rehydrated uploads whose assets can't
-  /// be fetched. When access is missing, the sidebar's lost-permission
-  /// warning is the user-visible signal; granting through the in-app flow
-  /// posts `.maplePhotosAccessGranted`, which re-runs this.
-  @MainActor
-  static func startBackupIfAuthorized() async {
-    guard !BackupSettings.isStoppedByUser, let settings = BackupSettings.load(),
-      settings.isConfigured,
-      URL(string: settings.serverURL) != nil
-    else { return }
-    // A configured backup could only have been set up with library access
-    // in hand — latch that evidence so users whose grant was revoked
-    // before PhotosAccessMemory existed still get the sidebar warning.
-    PhotosAccessMemory.latchGrantEvidence()
-    BackupAgentService.sync()
-    let status = PhotoKitLibrary.authorizationStatus()
-    guard status == .authorized || status == .limited else { return }
-    await EngineHost.shared.start(settings: settings)
   }
 
   /// Register bundled .ttf font faces with the OS so `Font.custom("…", size:)`

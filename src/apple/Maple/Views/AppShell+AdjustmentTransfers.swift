@@ -14,7 +14,7 @@ extension EnvironmentValues {
 
 extension AppShell {
   /// Freeze the connected source with the operation. A later navigation must
-  /// never redirect a pending write to a different folder or server.
+  /// never redirect a pending write to a different folder or share.
   var batchAdjustmentLibrary: BatchAdjustmentLibrary? {
     let selection = librarySelection
     let source = browseVM.currentSource
@@ -28,9 +28,7 @@ extension AppShell {
     case .photosFilter: scopeID = "photos:system-library"
     case .smbShare(let share):
       scopeID = "smb:\(share.host)/\(share.share)/\(share.username)"
-    case .cloudLibrary(let server, let folder):
-      scopeID = "cloud:\(server.absoluteString)/\(folder)"
-    case .none, .allSources, .map: return nil
+    case .none: return nil
     }
     let store: @MainActor @Sendable (AssetRef) throws -> any SidecarStoreProtocol = { asset in
       if let url = asset.primaryURL {
@@ -51,14 +49,6 @@ extension AppShell {
           let ref = asset.smbMutationRef
         else { throw BatchAdjustmentError.wrongLibrary }
         return SMBSidecarStore(source: smb, ref: ref)
-      case .cloudLibrary(let server, _):
-        guard
-          asset.thumbnailProvenance == nil || asset.thumbnailProvenance == .cloud(server: server),
-          asset.catalog?.serverID == nil || asset.catalog?.serverID == server
-        else { throw BatchAdjustmentError.wrongLibrary }
-        return CloudSidecarStore(
-          server: LocalNetworkResolver.shared.effectiveURL(for: server), assetID: id,
-          httpClient: makeAuthenticatedHTTPClient(server: server))
       default: throw BatchAdjustmentError.wrongLibrary
       }
     }
@@ -86,7 +76,6 @@ extension AppShell {
         switch selection {
         case .photosFilter: provenance = .photoKit
         case .smbShare: provenance = .smb
-        case .cloudLibrary(let server, _): provenance = .cloud(server: server)
         default: throw BatchAdjustmentError.wrongLibrary
         }
         let ref = ImageRef(id: target.id, displayName: target.name)

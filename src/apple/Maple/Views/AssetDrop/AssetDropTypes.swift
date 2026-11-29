@@ -20,7 +20,6 @@ enum AssetDropDestination: Equatable {
     /// SMB has no subfolder tree in the sidebar yet (#2697), so the only
     /// valid SMB drop target is the connected share's root.
     case smb(share: SMBCredentialStore.SavedShare)
-    case cloud(server: URL, libraryFolderID: String, libraryRootPath: String, absPath: String)
 }
 
 /// The SMB connection and browsed share a drop batch started on (#4987).

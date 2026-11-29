@@ -1,8 +1,8 @@
 // MuiAppShell.swift — Maple UI Templates (unified-component-catalog.md
 // §5). Root page layout: Navigation, Content, and an Overlay region that
 // sits above both for toasts, banners, and dialogs. Regions only — no
-// content of its own. Backs the Preview, Search, Board, Notifications,
-// Sign In, Pairing, TV Viewer, and TV Map pages (§6).
+// content of its own. Backs the Preview, Search, Board, and Notifications
+// pages (§6).
 //
 // Slots are `@ViewBuilder` closures rather than the web reference's
 // `slot="…"` content projection — SwiftUI has no attribute-based

@@ -132,34 +132,7 @@ final class SidebarFolderExpandRevealTests: XCTestCase {
       "Sibling is not ancestor")
   }
 
-  func testAncestorChainMatchingForCloudPaths() {
-    XCTAssertTrue(
-      SidebarReveal.isCloudAncestor(candidatePath: "/photos", currentPath: "/photos/2026"))
-    XCTAssertTrue(
-      SidebarReveal.isCloudAncestor(
-        candidatePath: "/photos/2026", currentPath: "/photos/2026/April"))
-    XCTAssertTrue(SidebarReveal.isCloudAncestor(candidatePath: "/", currentPath: "/photos"))
-
-    XCTAssertFalse(
-      SidebarReveal.isCloudAncestor(candidatePath: "/photos", currentPath: "/photos"),
-      "Exact match is not an ancestor")
-    XCTAssertFalse(
-      SidebarReveal.isCloudAncestor(candidatePath: "/photos/2025", currentPath: "/photos/2026"),
-      "Sibling is not on chain")
-    XCTAssertFalse(
-      SidebarReveal.isCloudAncestor(candidatePath: "/photos", currentPath: nil),
-      "Nil current path is not on chain")
-  }
-
-  func testRowIdNamespacingForCloudAndSMB() {
-    let serverA = URL(string: "https://serverA.local:8080")!
-    let serverB = URL(string: "https://serverB.local:8080")!
-    let cloudIdA = SidebarReveal.cloudRowId(serverURL: serverA, path: "/photos")
-    let cloudIdB = SidebarReveal.cloudRowId(serverURL: serverB, path: "/photos")
-
-    XCTAssertNotEqual(cloudIdA, cloudIdB, "Cloud row IDs across different servers must not collide")
-    XCTAssertEqual(cloudIdA, "https://serverA.local:8080/photos")
-
+  func testRowIdNamespacingForSMB() {
     let smbRoot1 = SidebarReveal.smbRowId(host: "nas1", share: "photos", path: "", depth: 0)
     let smbRoot2 = SidebarReveal.smbRowId(host: "nas2", share: "photos", path: "", depth: 0)
     let smbSub1 = SidebarReveal.smbRowId(host: "nas1", share: "photos", path: "/2026", depth: 1)

@@ -2,16 +2,13 @@
 // copy (#2646).
 //
 // UI + wiring only, per the ticket's scope note: every actual file-op
-// lives in the already-merged `MapleCore` engines
-// (`LocalFileOperations.relocate`, `SMBSource.relocateAsset` →
-// `SMBFileOperations.relocate`) or the API
-// (`RemoteCatalog.relocateAsset` → `POST /api/assets/:id/relocate`,
-// #2629). This file owns:
+// lives in the `MapleCore` engines (`LocalFileOperations.relocate`,
+// `SMBSource.relocateAsset` → `SMBFileOperations.relocate`). This file owns:
 //   • routing a drop by the DRAGGED asset's source kind, rejecting a
-//     destination whose kind doesn't match (Filesystem/SMB/Cloud only —
+//     destination whose kind doesn't match (Filesystem/SMB only —
 //     PhotoKit is neither a drag source nor a drop target)
 //   • the ask-flow for a collision: probe with a "detect, touch nothing"
-//     policy (`.fail` locally/SMB, the API's `"skip"` for Cloud), and on
+//     policy (`.fail`), and on
 //     collision suspend via `withCheckedContinuation` until the user
 //     answers the `AssetDropCollisionSheet` — one prompt per colliding
 //     asset, sequential, matching the design doc's "someone's watching"
@@ -27,7 +24,7 @@
 // Entry points: `performAssetDrop(ids:destination:mode:)` is called both
 // from a `.dropDestination` action (the drag) and from a source-tree row's
 // "Move/Copy Selected Here" context-menu item (the keyboard/VoiceOver
-// equivalent — see `LibrarySidebar.swift`/`CloudFolderTreeRow.swift`).
+// equivalent — see `LibrarySidebar.swift`).
 
 import MapleCore
 import SwiftUI
@@ -127,7 +124,7 @@ extension AppShell {
   // MARK: - Per-item routing
 
   /// Routes by the DRAGGED asset's own source kind — the same
-  /// catalog-then-primaryURL-then-SMB order `AppShell+AssetRename.swift`'s
+  /// primaryURL-then-SMB order `AppShell+AssetRename.swift`'s
   /// `performRename` already uses — and rejects a destination whose kind
   /// doesn't match rather than attempting a cross-source byte transfer
   /// (out of scope: the design doc's routing table names three ENGINES,
@@ -140,13 +137,6 @@ extension AppShell {
       return .failed(
         "PhotoKit photos have no file on disk Maple can move — organize them from the Photos app instead."
       )
-    }
-    if asset.catalog != nil {
-      guard case .cloud = destination else {
-        return .failed(
-          "This photo is on a Cloud server — it can only be dropped onto a Cloud folder.")
-      }
-      return await performCloudDrop(asset, destination: destination, mode: mode)
     }
     if let url = asset.primaryURL {
       guard case .local = destination else {
@@ -250,93 +240,6 @@ extension AppShell {
         _ = try await source.relocateAsset(ref, to: "/", mode: mode, collision: ask.primary)
       }
       return mode == .move ? .moved : .copied
-    }
-  }
-
-  // MARK: - Cloud
-
-  private func performCloudDrop(
-    _ asset: AssetRef, destination: AssetDropDestination, mode: RelocateMode
-  ) async -> AssetDropItemResult.Outcome {
-    guard
-      case .cloud(let server, let libraryFolderID, let libraryRootPath, let absPath) = destination
-    else {
-      return .failed("Invalid Cloud destination")
-    }
-    guard let catalog = asset.catalog, let assetID = asset.stableID else {
-      return .failed("This photo hasn't finished indexing on the server yet.")
-    }
-    guard catalog.serverID == server else {
-      return .failed("Dragging between different Cloud servers isn't supported yet.")
-    }
-    // #2725: see `CloudDropEligibility`'s doc comment — the relocate
-    // endpoint can't express a cross-library move, so it must be
-    // refused here rather than silently misplacing the file inside the
-    // asset's OWN library. Message matches the web sibling's
-    // `drag-move.service.ts` `dropDisabledReason` wording so the two
-    // products explain the same restriction identically.
-    guard
-      CloudDropEligibility.isSameLibrary(
-        assetLibraryFolderID: catalog.folderID, destinationLibraryFolderID: libraryFolderID
-      )
-    else {
-      return .failed("Can't move between different libraries")
-    }
-    guard let destRel = cloudRelativePath(absPath, under: libraryRootPath) else {
-      return .failed("\(absPath) is not under this library's root.")
-    }
-    let httpClient = makeAuthenticatedHTTPClient(server: catalog.serverID)
-    let effectiveServer = LocalNetworkResolver.shared.effectiveURL(for: catalog.serverID)
-    let remote = RemoteCatalog(http: httpClient, server: effectiveServer)
-    let stack = asset.stack.map {
-      CloudStackMove(
-        stack: $0,
-        restorePath: cloudRelativePath(
-          (catalog.absPath as NSString).deletingLastPathComponent, under: libraryRootPath) ?? "",
-        restoreFilename: asset.fullFilename)
-    }
-    return await askingOnCollision(asset) { ask in
-      let result = try await relocateCloud(
-        remote: remote, assetID: assetID, mode: mode, ask: ask, destRel: destRel,
-        libraryFolderID: libraryFolderID, sourceAddress: catalog.address, stack: stack)
-      if case .skipped = result, ask.primary == .fail {
-        // The RAW's own name is taken: ask about it by the tile's name.
-        throw FileOperationError.destinationExists(asset.fullFilename)
-      }
-      return cloudOutcome(for: result, mode: mode)
-    }
-  }
-
-  /// A stacked RAW's JPEG, and where a move puts the RAW back if the JPEG cannot follow.
-  private struct CloudStackMove {
-    let stack: RawJpegStack
-    let restorePath: String
-    let restoreFilename: String
-  }
-
-  private func relocateCloud(
-    remote: RemoteCatalog, assetID: String, mode: RelocateMode, ask: StackCollisionAsk,
-    destRel: String, libraryFolderID: String, sourceAddress: String?, stack: CloudStackMove?
-  ) async throws -> RelocateAssetResult {
-    guard let stack else {
-      return try await remote.relocateAsset(
-        assetID: assetID, mode: mode, collision: ask.primary, destinationPath: destRel,
-        sourceAddress: sourceAddress)
-    }
-    return try await remote.relocateAsset(
-      assetID: assetID, mode: mode, collision: ask.primary, destinationPath: destRel,
-      sourceAddress: sourceAddress, stack: stack.stack, libraryFolderID: libraryFolderID,
-      restore: (stack.restorePath, stack.restoreFilename), companionCollision: ask.companion)
-  }
-
-  private func cloudOutcome(for result: RelocateAssetResult, mode: RelocateMode)
-    -> AssetDropItemResult.Outcome
-  {
-    switch result {
-    case .ok: return mode == .move ? .moved : .copied
-    case .skipped(let reason): return .skipped(reason: reason)
-    case .invalid(let message): return .failed(message)
-    case .notFound: return .failed("This photo no longer exists on the server")
     }
   }
 

@@ -15,19 +15,14 @@
 //
 // Sections (in order):
 //   1. RatingFlagsRow      — pick/unflag/reject pill row + 5-star tap row.
-//   2. HistogramBlock      — live RGB curves: Self-Hosted via the server
-//                            endpoint, local/PhotoKit via the on-device Rust
-//                            core (placeholder only for non-RAW / no source).
+//   2. HistogramBlock      — live RGB curves from the on-device Rust core
+//                            (placeholder only for non-RAW / no source).
 //   3. CameraLocationGrid  — Body / Lens / Aperture / Shutter / ISO / Focal /
-//                            Coords / City. Pulled from ImageMetadataReader
-//                            EXIF entries, async-loaded into @State.
+//                            Coords. Pulled from ImageMetadataReader EXIF
+//                            entries, async-loaded into @State.
 //   4. KeywordChipsRow     — editable via `EditSession.setKeywords` (#632).
 //                            Tap a chip to remove; tap `+ Add` to dock an
 //                            inline TextField, submit on Return.
-//   5. EnrichmentBlock     — Self-Hosted AI-derived data (description / OCR /
-//                            transcript) fetched from `GET /api/assets/:id`.
-//                            Renders nothing for local / PhotoKit assets, or
-//                            when the asset carries no enrichment.
 //
 // Field-name notes (PR #609 review):
 //   • `CullingState.stars` (NOT `starCount`).
@@ -77,19 +72,6 @@ struct InfoPanelView: View {
   /// can omit it entirely.
   var onClose: () -> Void = {}
 
-  // Self-Hosted rich detail (description / OCR / transcript / place / vision /
-  // faces / city / size), fetched once here and shared by the camera grid
-  // (City / Size) and the enrichment sections — so both read one server call
-  // (#2518). `nil` for local / PhotoKit assets or before the fetch resolves.
-  @Environment(\.cloudAssetDetailClient) private var detailClient
-  @State private var enrichment: CloudEnrichmentSections?
-  /// Identity of the asset `enrichment` was fetched for — clears stale
-  /// content on an asset switch.
-  @State private var shownAssetID: UUID?
-  /// Generation guard so a late fetch for a superseded asset can't clobber
-  /// the current one.
-  @State private var loadGeneration = 0
-
   private var asset: AssetRef? { session?.asset }
 
   var body: some View {
@@ -135,10 +117,8 @@ struct InfoPanelView: View {
         if showsHistogram {
           HistogramBlock(session: session)
         }
-        CameraLocationGrid(
-          asset: session?.asset, enrichment: enrichment, cameraSupport: session?.cameraSupport)
+        CameraLocationGrid(asset: session?.asset, cameraSupport: session?.cameraSupport)
         KeywordChipsRow(session: session)
-        EnrichmentBlock(sections: enrichment)
       }
       .padding(MapleTokens.Spacing.panelInset)
       // 16pt bottom inset on the sheet so the last chip row clears the
@@ -148,61 +128,6 @@ struct InfoPanelView: View {
     }
     .background(MapleTokens.sidebar)
     .accessibilityIdentifier("info-panel")
-    .task(
-      id: EnrichmentKey(
-        assetID: asset?.id,
-        address: asset?.catalog?.address,
-        absPath: asset?.catalog?.absPath,
-        clientHost: detailClient?.server.absoluteString
-      )
-    ) {
-      await loadEnrichment()
-    }
-  }
-
-  /// Fetch the rich detail for the current (asset, client) tuple. Cloud assets
-  /// opened from Search/Timeline carry a `slug:relPath` address (→ by-address);
-  /// assets opened from the cloud browse grid carry only the server abs path
-  /// (→ by-fspath). Local / PhotoKit assets (no client, or no catalog) clear
-  /// to `nil` and the dependent rows fall back to "—".
-  @MainActor
-  private func loadEnrichment() async {
-    loadGeneration &+= 1
-    let gen = loadGeneration
-
-    // Clear on an asset SWITCH so the previous asset's content doesn't linger
-    // while the new fetch is in flight.
-    if asset?.id != shownAssetID {
-      enrichment = nil
-    }
-
-    guard let detailClient, let catalog = asset?.catalog else {
-      enrichment = nil
-      return
-    }
-
-    do {
-      let detail: CloudAssetDetail
-      if let address = catalog.address {
-        detail = try await detailClient.detail(address: address)
-      } else {
-        detail = try await detailClient.detail(fsPath: catalog.absPath)
-      }
-      guard gen == loadGeneration else { return }
-      enrichment = detail.sections
-      shownAssetID = asset?.id
-    } catch {
-      // Fetch failed — leave any prior content rather than flashing empty; a
-      // genuinely enrichment-less asset stays nil from the asset-switch clear.
-    }
-  }
-
-  /// Hashable `.task(id:)` key — re-fetches on asset swap or server change.
-  private struct EnrichmentKey: Hashable {
-    let assetID: UUID?
-    let address: String?
-    let absPath: String?
-    let clientHost: String?
   }
 }
 

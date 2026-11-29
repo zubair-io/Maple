@@ -6,8 +6,8 @@
 // there.
 //
 // Reuses `InlineRenameField` for the actual edit UI — no forked draft state, validation,
-// extension-change warning, or error surfacing. Kept out of the shared `PhotoThumbnailCell` (used by
-// merged timeline, CloudTimeline, and PhotoKit-only surfaces that have no rename concept) and
+// extension-change warning, or error surfacing. Kept out of the shared `PhotoThumbnailCell` (also used by
+// PhotoKit-only surfaces that have no rename concept) and
 // instead plugged in through `PhotoGrid`'s `renameOverlay` hook, opt-in the same way
 // `contextMenuItems`/`dragPayload` already are.
 

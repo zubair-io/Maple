@@ -10,8 +10,8 @@
 //     cached JPEG fetched through the SAME `ThumbnailProvider` /
 //     `ThumbnailLoader` path the grid + filmstrip already use — so opening a
 //     photo paints in ~1 frame — then the display tier (spec §3 / slice A1):
-//     `.maple/previews` for local assets, `/api/fs/preview` 1280 px for Maple
-//     Cloud, PHImageManager high-quality for PhotoKit. The RAW renders only
+//     `.maple/previews` for local assets, PHImageManager high-quality for
+//     PhotoKit. The RAW renders only
 //     once the photo is zoomed past that still's resolution.
 //   • The canvas and Info use the asset's `EditSession`, whose init decodes
 //     nothing; Edit hands the editor the canvas as shown (#5764).
@@ -51,8 +51,8 @@ struct PreviewView: View {
   /// `assetsInSelectedFolder()`").
   let assets: [AssetRef]
   /// Source the assets came from — forwarded to `ThumbnailProvider` /
-  /// `FilmstripView` so the sourceless thumb path (cloud / PhotoKit /
-  /// self-hosted) resolves. `nil` for filesystem assets.
+  /// `FilmstripView` so the sourceless thumb path (PhotoKit / SMB)
+  /// resolves. `nil` for filesystem assets.
   let source: (any ImageSource)?
   /// The per-asset session cache (owned by `AppShell`). Preview reads an
   /// already-primed session for Info; it does NOT create renders. A
@@ -99,9 +99,7 @@ struct PreviewView: View {
   @State private var photoArea: CGRect = .zero
   @State private var isPlainPullDismissing = false
   @State private var canvasOnScreen = PreviewCanvasOnScreen()
-  /// Whether the server has an Android Motion Photo clip for this still, and
-  /// whether the user asked to play it (#5447).
-  @State private var hasMotionClip = false
+  /// Whether the user asked to play this Live Photo still's clip.
   @State private var playsMotionClip = false
   /// The open Duo can retain a compact size class. Use available width for
   /// Preview's rail/Info adaptation, not the size class or reference pixels.
@@ -257,7 +255,7 @@ struct PreviewView: View {
           .padding(.horizontal, 12)
           .accessibilityIdentifier("preview-filename")
       } trailing: {
-        if hasMotionClip {
+        if PreviewMotionClip.hasClip(for: asset) {
           Button {
             playsMotionClip.toggle()
           } label: {
@@ -269,7 +267,7 @@ struct PreviewView: View {
           .buttonStyle(.plain)
           .foregroundStyle(ProTokens.text)
           .accessibilityLabel(
-            playsMotionClip ? "Show still photo" : PreviewMotionClip.playLabel(for: asset)
+            playsMotionClip ? "Show still photo" : PreviewMotionClip.playLabel
           )
           .accessibilityIdentifier("preview-motion")
         }
@@ -327,13 +325,7 @@ struct PreviewView: View {
     // asset rather than reusing the previous one's session.
     .onChange(of: asset.id) { _, _ in
       infoSession = nil
-    }
-    .task(id: asset.id) {
       playsMotionClip = false
-      hasMotionClip = false
-      let hasClip = await PreviewMotionClip.hasClip(for: asset, source: source)
-      guard !Task.isCancelled else { return }
-      hasMotionClip = hasClip
     }
     // Re-prime the Info session whenever the pane is open — on first
     // appearance (the pane defaults to open, so no tap ever fires) and
@@ -416,11 +408,9 @@ struct PreviewView: View {
     }
   }
 
-  /// One provider for the whole Preview lifetime. Local-only is correct here:
-  /// cloud/self-hosted assets thread their `source` through the
-  /// `.local(AssetRef, source:)` case, which `ThumbnailLoader` dispatches on.
-  /// (Cloud-timeline thumbs use a different provider wired with a
-  /// `CloudThumbClient`; Preview is opened from the local/library flow.)
+  /// One provider for the whole Preview lifetime. Sourceless assets thread
+  /// their `source` through the `.local(AssetRef, source:)` case, which
+  /// `ThumbnailLoader` dispatches on.
   @State private var provider = ThumbnailProvider.local()
 
   // MARK: - Session priming (pipeline-free)

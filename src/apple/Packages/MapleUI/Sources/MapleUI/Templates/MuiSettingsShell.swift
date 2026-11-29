@@ -1,6 +1,6 @@
 // MuiSettingsShell.swift — Maple UI Templates (unified-component-catalog.md
 // §5). Two-region layout: a Section nav (fixed width) and a Pane
-// (max-width, centered). Backs the Settings and Admin pages (§6). Regions
+// (max-width, centered). Backs the Settings page (§6). Regions
 // only — no content of its own.
 //
 // Below the phone-tier breakpoint (`MuiSettingsShellMath`), the fixed-width

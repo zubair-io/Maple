@@ -23,23 +23,13 @@ struct InfoPresentation: ViewModifier {
   let session: EditSession?
 
   // Sheet / popover content does NOT inherit custom `EnvironmentKey`
-  // values from the presenter the way an inline child does, so the
-  // cloud clients injected at the AppShell root (#633 histogram, #2212
-  // enrichment) arrive `nil` inside the presented `InfoPanelView` —
-  // leaving the description / OCR / transcript section blank on iPhone
-  // even for a Self-Hosted asset. Read them here (this modifier IS in
-  // the AppShell environment) and re-inject them onto the presented
-  // content below. An inspector's content is part of the view tree rather
-  // than a separate presentation, so it would inherit these anyway — the
-  // explicit re-injection just keeps the regular/compact branches from
-  // diverging in a way a later reader has to re-derive.
-  @Environment(\.cloudAssetDetailClient) private var detailClient
-  @Environment(\.cloudHistogramClient) private var histogramClient
-  // #2518 — same sheet non-inheritance applies to the reveal-folder action
-  // (clickable path row) and the search action (tappable face names) that
-  // the info pane invokes; re-inject both.
+  // values from the presenter the way an inline child does, so #2518's
+  // reveal-folder action (clickable path row) is re-injected onto the
+  // presented content below. An inspector's content is part of the view
+  // tree rather than a separate presentation, so it would inherit it
+  // anyway — the explicit re-injection just keeps the regular/compact
+  // branches from diverging in a way a later reader has to re-derive.
   @Environment(\.revealFolderAction) private var revealFolder
-  @Environment(\.searchForText) private var searchForText
   // #2638 — the filename row's rename affordance needs the same
   // re-injection across this inspector/sheet/popover boundary.
   @Environment(\.assetRename) private var assetRename
@@ -56,10 +46,7 @@ struct InfoPresentation: ViewModifier {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
           if isPresented {
             InfoPanelView(session: session, isInsideSheet: false, showsHistogram: false)
-              .environment(\.cloudAssetDetailClient, detailClient)
-              .environment(\.cloudHistogramClient, histogramClient)
               .environment(\.revealFolderAction, revealFolder)
-              .environment(\.searchForText, searchForText)
               .environment(\.assetRename, assetRename)
               .frame(width: 280)
               .frame(maxHeight: .infinity)
@@ -73,10 +60,7 @@ struct InfoPresentation: ViewModifier {
               isInsideSheet: false,
               showsHistogram: false
             )
-            .environment(\.cloudAssetDetailClient, detailClient)
-            .environment(\.cloudHistogramClient, histogramClient)
             .environment(\.revealFolderAction, revealFolder)
-            .environment(\.searchForText, searchForText)
             .environment(\.assetRename, assetRename)
             // Same clamps `AppShellMacLayout` applies to the
             // editor's `DetailPanel` inspector.
@@ -91,10 +75,7 @@ struct InfoPresentation: ViewModifier {
             isInsideSheet: false,
             showsHistogram: false
           )
-          .environment(\.cloudAssetDetailClient, detailClient)
-          .environment(\.cloudHistogramClient, histogramClient)
           .environment(\.revealFolderAction, revealFolder)
-          .environment(\.searchForText, searchForText)
           .environment(\.assetRename, assetRename)
           .presentationDetents([.medium, .large])
         }
@@ -102,10 +83,7 @@ struct InfoPresentation: ViewModifier {
         content.popover(isPresented: $isPresented, arrowEdge: .bottom) {
           InfoPanelView(session: session, isInsideSheet: false)
             .frame(width: 320, height: 480)
-            .environment(\.cloudAssetDetailClient, detailClient)
-            .environment(\.cloudHistogramClient, histogramClient)
             .environment(\.revealFolderAction, revealFolder)
-            .environment(\.searchForText, searchForText)
             .environment(\.assetRename, assetRename)
         }
       #endif

@@ -117,8 +117,8 @@ public struct MapleTokens {
         static let sectionGap: CGFloat    = 16
         /// Horizontal padding for section content (panel inset).
         static let panelInset: CGFloat    = 16
-        /// Fixed height for every sidebar section-header bar (TIMELINE,
-        /// per-server cloud headers, FOLDERS, PHOTOS LIBRARY, CONNECTIONS —
+        /// Fixed height for every sidebar section-header bar (FOLDERS,
+        /// PHOTOS LIBRARY, CONNECTIONS —
         /// #2271). Previously each header sized itself intrinsically from
         /// `.padding(.vertical, 6)` around the chevron + eyebrow-font label;
         /// that rendered consistently ONLY because every header happened to
@@ -237,7 +237,7 @@ extension Color {
 extension View {
     /// Replaces a `Form`/`List`'s default system grouped background with
     /// `MapleTokens.bg` so pushed iPhone Settings sub-screens
-    /// (`GeneralSettingsTab`, `BackupSettingsView`, `PanoSettingsView`, …)
+    /// (`GeneralSettingsTab`, `PanoSettingsView`, …)
     /// match `PhoneSettingsView`'s root list instead of the OS's cooler
     /// gray. Responsive-program S8 follow-up (#1903). No-op on macOS —
     /// the Mac `SettingsView` modal keeps its native system appearance

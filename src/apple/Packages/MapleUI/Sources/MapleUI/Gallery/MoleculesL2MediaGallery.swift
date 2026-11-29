@@ -1,5 +1,5 @@
 // MoleculesL2MediaGallery.swift — Molecules L2 tab, catalog §3 media/grid
-// group: Media Cell, Card, Filmstrip Row, Filmstrip Rail, QR Scanner.
+// group: Media Cell, Card, Filmstrip Row, Filmstrip Rail.
 
 import SwiftUI
 
@@ -41,13 +41,6 @@ extension MoleculesL2GallerySection {
                 )
                 MuiFilmstripRail(items: [MuiFilmstripItem(id: "1", url: nil, alt: "Frame 1")], collapsed: .constant(true))
             }
-        }
-    }
-
-    var qrScannerCard: some View {
-        GallerySpecimenCard(name: "QR Scanner", purpose: "Camera or paste payload capture", builtFrom: "Input, Button, Canvas Surface") {
-            MuiQrScanner()
-                .frame(width: 220)
         }
     }
 }

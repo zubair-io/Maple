@@ -123,32 +123,4 @@ enum BrowseGridVM {
     if inputs.hasCurrentSource { return .sourceHasNoRaws }
     return .noSourcePicked
   }
-
-  // MARK: - Merged timeline cell
-
-  /// Display name for a merged timeline cell. Mirrors the original
-  /// view-private `displayName` switch — `.localOnly` and `.cloudOnly`
-  /// surface the wrapped ref's name; `.synced` prefers the local ref
-  /// (the local PhotoKit name is what the user already sees in
-  /// Apple Photos).
-  static func mergedCellDisplayName(_ cell: MergedTimelineCell) -> String {
-    switch cell {
-    case .localOnly(let r), .cloudOnly(let r): return r.displayName
-    case .synced(let local, _): return local.displayName
-    }
-  }
-
-  /// SF Symbol for the small status badge in the bottom-trailing
-  /// corner of a merged cell.
-  ///
-  ///   - `.synced`     → `checkmark.icloud.fill` (present everywhere)
-  ///   - `.cloudOnly`  → `icloud.fill` (server has it, this device doesn't)
-  ///   - `.localOnly`  → `icloud.and.arrow.up` (not backed up yet)
-  static func mergedCellBadgeIconName(_ cell: MergedTimelineCell) -> String {
-    switch cell {
-    case .synced: return "checkmark.icloud.fill"
-    case .cloudOnly: return "icloud.fill"
-    case .localOnly: return "icloud.and.arrow.up"
-    }
-  }
 }

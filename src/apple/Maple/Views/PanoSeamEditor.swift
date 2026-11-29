@@ -106,7 +106,7 @@ struct PanoSeamEditor: View {
           .init(
             value: String(index),
             label:
-              "\(index + 1): \(asset.path)"
+              "\(index + 1): \(asset.displayName)"
           )
         },
         accessibilityLabel: "Seam source frame",

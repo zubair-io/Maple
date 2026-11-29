@@ -31,8 +31,8 @@ struct EditorSessionHost: View {
   var filmstripAssets: [AssetRef] = []
   /// Source the filmstrip assets came from — forwarded to `EditorView`
   /// so the strip's cells can resolve thumbnails via `ThumbnailLoader`
-  /// (the sourceless thumb path needs it for cloud / self-hosted
-  /// libraries; filesystem assets load with `nil`). #875 item 4a.
+  /// (the sourceless thumb path needs it for SMB and PhotoKit
+  /// sources; filesystem assets load with `nil`). #875 item 4a.
   var filmstripSource: (any ImageSource)? = nil
   let onDismiss: () -> Void
   /// Reveals the DetailPanel inspector column. On the pane shell the
