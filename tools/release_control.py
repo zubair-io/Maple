@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -23,6 +24,13 @@ from release_handoff import (
 )
 
 
+STATUS_LIMIT_MESSAGE = "has reached the maximum number of statuses"
+
+
+class StatusLimitError(RuntimeError):
+    pass
+
+
 def run(*args, **kwargs):
     return subprocess.check_output(args, text=True, **kwargs).strip()
 
@@ -34,13 +42,19 @@ def api(repo, endpoint, payload=None):
     environment = os.environ.copy()
     if endpoint.startswith("statuses/") and environment.get("GH_STATUS_TOKEN"):
         environment["GH_TOKEN"] = environment["GH_STATUS_TOKEN"]
-    return json.loads(
-        run(
-            *args,
-            input=json.dumps(payload) if payload is not None else None,
-            env=environment,
+    try:
+        return json.loads(
+            run(
+                *args,
+                input=json.dumps(payload) if payload is not None else None,
+                env=environment,
+                stderr=subprocess.PIPE,
+            )
         )
-    )
+    except subprocess.CalledProcessError as error:
+        if error.stderr.strip():
+            print(error.stderr.strip(), file=sys.stderr)
+        raise
 
 
 def open_prs(repo):
@@ -111,7 +125,14 @@ def status(repo, pr, state, description):
         payload["target_url"] = (
             f"https://github.com/{repo}/actions/runs/{os.environ['GITHUB_RUN_ID']}"
         )
-    api(repo, f"statuses/{sha}", payload)
+    try:
+        api(repo, f"statuses/{sha}", payload)
+    except subprocess.CalledProcessError as error:
+        if STATUS_LIMIT_MESSAGE in f"{error.stderr}{error.output}":
+            raise StatusLimitError(
+                f"GitHub allows 1000 {CONTEXT} statuses per commit and {sha} has used them all"
+            ) from error
+        raise
 
 
 def refresh_gate(repo, group_sha=None):
@@ -161,10 +182,12 @@ def refresh_gate(repo, group_sha=None):
     for pr in open_prs(repo):
         allowed = not active or (valid and allowed_pr(pr, main, handoff, tagged))
         sha = pr["head"]["sha"]
-        previous = decisions.get(sha, (pr, True))[1]
-        decisions[sha] = (pr, previous and allowed)
+        held, previous = decisions.get(sha, (pr, True))
+        # Name a ready PR for a shared head: only ready PRs fail the refresh.
+        decisions[sha] = (pr if held["draft"] else held, previous and allowed)
     failures = []
     for pr, allowed in decisions.values():
+        label = f"PR #{pr['number']} ({pr['head']['sha']})"
         try:
             status(
                 repo,
@@ -174,11 +197,19 @@ def refresh_gate(repo, group_sha=None):
                 if allowed
                 else f"Waiting for the next-version PR after v{current}",
             )
+        except StatusLimitError as error:
+            if pr["draft"]:
+                print(f"Skipping draft {label}: {error}")
+            else:
+                failures.append(
+                    f"{label} is at GitHub's status limit, so push a new commit to its branch"
+                )
+                print(f"Status refresh failed for {label}: {error}")
         except (subprocess.CalledProcessError, ValueError, RuntimeError) as error:
-            failures.append(pr["head"]["sha"])
-            print(f"Status refresh failed for {failures[-1]}: {error}")
+            failures.append(label)
+            print(f"Status refresh failed for {label}: {error}")
     if failures:
-        raise RuntimeError(f"Handoff status refresh incomplete: {', '.join(failures)}")
+        raise RuntimeError(f"Handoff status refresh incomplete: {' | '.join(failures)}")
 
 
 def require_gate(repo):

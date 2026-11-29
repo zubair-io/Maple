@@ -19,7 +19,8 @@ For example, when main contains `0.1.3`:
    main's remaining CI is successful.
 2. Create/reuse the tracking issue, then prepare `release/next-v0.1.3` with only the version changes for `0.1.4`.
    This branch is also the durable handoff marker. It does not change main.
-3. Refresh `release-handoff-complete` on **all** open PR heads to hold merges.
+3. Refresh `release-handoff-complete` on **all** open PR heads (except a draft
+   whose head is out of statuses, see below) to hold merges.
    Verify main has not moved.
 4. Create annotated tag `v0.1.3` on that exact main commit. The existing release,
    npm, and Xcode Cloud production workflows consume the tag independently.
@@ -110,7 +111,8 @@ the gate before this migration deliberately holds all other PRs until it lands.
 Release creation still validates a pinned revision and refuses to tag if main
 has moved. The required `release-handoff-complete` check allows the next-version
 PR only when its exact version-only commit is a direct child of current main.
-Every push to main refreshes that check for all open PR heads, revoking success
+Every push to main refreshes that check for all open PR heads (except a draft
+whose head is out of statuses, see the draft note under recovery), revoking success
 for a stale release PR until the handoff is repaired. `Release readiness` still
 waits for the complete release CI suite. Ordinary PRs need no freshness check
 when no release handoff is active.
@@ -143,16 +145,34 @@ original main SHA and refuses to silently select newer main commits.
   pinned tag are not part of that release. The gate rejects added source edits,
   mode changes, different PR heads, and stale parents.
 - A cancelled status refresh can be recovered with **release-handoff → Run
-  workflow**. Every refresh reads current main and updates every open PR, so
+  workflow**. Every refresh reads current main and updates every open PR (a draft
+  whose head is out of statuses is the one exception), so
   coalesced events do not leave only the event's PR updated.
   Unchanged statuses are not reposted. A failed update does not prevent other
   PRs from being refreshed, but the overall refresh still fails and prevents
   the release dispatcher from publishing a new tag.
+- Draft PRs are refreshed like any other: a draft that held a green status
+  before it was converted to draft must not stay mergeable once it is marked
+  ready. GitHub allows 1000 statuses per commit and context. A **ready** PR
+  whose head has used them all fails the refresh naming that PR, which stops
+  the release before it tags; push a new commit to its branch (an empty commit
+  is enough) and rerun. A **draft** whose head has used them all is skipped
+  with a log line so it cannot block every release. The skip means that draft
+  **keeps its old status, including a stale green**. When it is marked ready
+  for review, **release-handoff** runs and fails naming it, but that failure
+  does not hold merging: the "Refresh release handoff statuses" job is not a
+  required check. Unless merges go through the merge queue described above,
+  nothing else holds the PR, so it can merge in that window until someone
+  pushes a commit to it, which runs the refresh and locks it. A skipped draft
+  never stops a release, so before releasing, push a commit to such a draft or
+  close it.
 
 This is an asynchronous merge guard, not an atomic branch lock. An already
 in-flight merge can race the first status refresh; the final main-SHA check
 detects movement up to that check. A failed status API call may leave some
-old green statuses intact, but aborts setup before publishing a new tag. Retry
+old green statuses intact, but aborts setup before publishing a new tag; the
+one exception is a draft whose head is at the status limit, which is skipped
+as described above. Retry
 the refresh after the API recovers. Avoid starting a release while merging
 other PRs. No workflow dynamically locks or relaxes branch protection.
 
