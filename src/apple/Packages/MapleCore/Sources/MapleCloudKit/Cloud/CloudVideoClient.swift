@@ -19,7 +19,7 @@ public actor CloudVideoClient {
 
   public func streamingURL(absPath: String) async throws -> URL {
     let token = try await httpClient.accessTokenForURL()
-    return Self.streamingURL(server: server, absPath: absPath, token: token)
+    return httpClient.routedURL(Self.streamingURL(server: server, absPath: absPath, token: token))
   }
 
   public nonisolated static func streamingURL(
@@ -31,10 +31,11 @@ public actor CloudVideoClient {
       url: server.appending(path: "/api/video/fs"),
       resolvingAgainstBaseURL: false
     )!
-    components.queryItems = (components.queryItems ?? []) + [
-      URLQueryItem(name: "path", value: absPath),
-      URLQueryItem(name: "token", value: token),
-    ]
+    components.queryItems =
+      (components.queryItems ?? []) + [
+        URLQueryItem(name: "path", value: absPath),
+        URLQueryItem(name: "token", value: token),
+      ]
     return components.url!
   }
 }

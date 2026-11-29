@@ -49,6 +49,7 @@ public actor AuthenticatedHTTPClient {
   private let onTokensRefreshed: (AuthTokens) throws -> Void
   private let onSignOut: () -> Void
   private let refreshExecutor: any AuthenticatedRefreshExecutor
+  private let route: CloudServerRoute?
   private var inflightRefresh: Task<AuthTokens, Error>?
 
   public init(
@@ -57,7 +58,8 @@ public actor AuthenticatedHTTPClient {
     onTokensRefreshed: @escaping (AuthTokens) throws -> Void,
     onSignOut: @escaping () -> Void,
     refreshExecutor: any AuthenticatedRefreshExecutor =
-      DirectAuthenticatedRefreshExecutor()
+      DirectAuthenticatedRefreshExecutor(),
+    route: CloudServerRoute? = nil
   ) {
     self.server = server
     self.urlSession = urlSession
@@ -65,6 +67,21 @@ public actor AuthenticatedHTTPClient {
     self.onTokensRefreshed = onTokensRefreshed
     self.onSignOut = onSignOut
     self.refreshExecutor = refreshExecutor
+    self.route = route
+  }
+
+  /// `url` on the server's current address, for transports such as AVPlayer
+  /// that send a URL themselves instead of going through this client.
+  public nonisolated func routedURL(_ url: URL) -> URL {
+    route?.rebased(url) ?? url
+  }
+
+  /// Every request goes out on the route's current base, read now (#6239).
+  private func send<T>(
+    _ request: URLRequest, _ attempt: (URLRequest) async throws -> T
+  ) async throws -> T {
+    guard let route else { return try await attempt(request) }
+    return try await route.send(request, attempt)
   }
 
   /// Sample client for SwiftUI `#Preview` blocks. Points at an unreachable
@@ -108,7 +125,9 @@ public actor AuthenticatedHTTPClient {
   ) {
     Self.logRequest(request, attempt: 1)
     let tokens = try await requiredTokensForRequest()
-    let (data, resp) = try await dataOnce(request: inject(request, tokens: tokens), using: session)
+    let (data, resp) = try await send(request) {
+      try await dataOnce(request: inject($0, tokens: tokens), using: session)
+    }
     Self.logResponse(resp, data: data, request: request)
 
     if (resp as? HTTPURLResponse)?.statusCode != 401 { return (data, resp) }
@@ -150,7 +169,9 @@ public actor AuthenticatedHTTPClient {
       throw AuthenticationError.temporarilyUnavailable
     }
     Self.logRequest(request, attempt: 2)
-    let retried = try await dataOnce(request: inject(request, tokens: fresh), using: session)
+    let retried = try await send(request) {
+      try await dataOnce(request: inject($0, tokens: fresh), using: session)
+    }
     Self.logResponse(retried.1, data: retried.0, request: request)
     return retried
   }
@@ -380,8 +401,7 @@ public actor AuthenticatedHTTPClient {
   ) async throws -> (T, URLResponse) {
     Self.logRequest(request, attempt: 1)
     let tokens = try await requiredTokensForRequest()
-    var injected = inject(request, tokens: tokens)
-    var (payload, resp) = try await block(injected)
+    let (payload, resp) = try await send(request) { try await block(inject($0, tokens: tokens)) }
     if (resp as? HTTPURLResponse)?.statusCode != 401 { return (payload, resp) }
 
     cloudHTTPLogger.info("401 — attempting token refresh (download path)")
@@ -406,9 +426,7 @@ public actor AuthenticatedHTTPClient {
       throw AuthenticationError.temporarilyUnavailable
     }
     Self.logRequest(request, attempt: 2)
-    injected = inject(request, tokens: fresh)
-    (payload, resp) = try await block(injected)
-    return (payload, resp)
+    return try await send(request) { try await block(inject($0, tokens: fresh)) }
   }
 
   private func dataOnce(request: URLRequest, using session: URLSession) async throws -> (
@@ -426,8 +444,9 @@ public actor AuthenticatedHTTPClient {
   ) {
     Self.logRequest(request, attempt: 1)
     let tokens = try await requiredTokensForRequest()
-    let signed = inject(request, tokens: tokens)
-    let (data, resp) = try await urlSession.upload(for: signed, fromFile: fileURL)
+    let (data, resp) = try await send(request) {
+      try await urlSession.upload(for: inject($0, tokens: tokens), fromFile: fileURL)
+    }
     Self.logResponse(resp, data: data, request: request)
 
     if (resp as? HTTPURLResponse)?.statusCode != 401 { return (data, resp) }
@@ -454,8 +473,9 @@ public actor AuthenticatedHTTPClient {
       throw AuthenticationError.temporarilyUnavailable
     }
     Self.logRequest(request, attempt: 2)
-    let retried = try await urlSession.upload(
-      for: inject(request, tokens: fresh), fromFile: fileURL)
+    let retried = try await send(request) {
+      try await urlSession.upload(for: inject($0, tokens: fresh), fromFile: fileURL)
+    }
     Self.logResponse(retried.1, data: retried.0, request: request)
     return retried
   }
