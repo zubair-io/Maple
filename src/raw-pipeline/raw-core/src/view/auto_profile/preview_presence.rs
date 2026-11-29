@@ -5,9 +5,12 @@
 //! mode the fitted curve was authored against. Answering means extracting the
 //! whole embedded preview, and on bodies with a full-size preview that is a
 //! JPEG decode of tens to hundreds of milliseconds, asked two or three times
-//! per cold open. Every extraction in [`super::preview`] records its verdict
-//! here, and [`has_preview`] / [`has_preview_from_bytes`] answer from it, so a
-//! source is decoded for this question at most once.
+//! per cold open. The extractions the fit and the check share
+//! ([`super::preview::extract_preview`], its fit wrappers, and
+//! [`super::preview::extract_preview_from_bytes`]) record their verdict here,
+//! and [`has_preview`] / [`has_preview_from_bytes`] answer from it, so once a
+//! source has been extracted the check never decodes it again while the
+//! verdict is held. Two checks that miss at the same moment both extract.
 //!
 //! The verdict is the extraction's own result, so it always matches what the
 //! render's fit attempt finds. Only definitive verdicts are kept: a file that
@@ -50,13 +53,20 @@ pub(super) fn bytes_key(bytes: &[u8]) -> CacheKey {
     CacheKey::from_bytes(bytes, KEY_QUALITY)
 }
 
+fn bump(order: &mut VecDeque<CacheKey>, key: &CacheKey) {
+    if let Some(bumped) = order
+        .iter()
+        .position(|k| k == key)
+        .and_then(|pos| order.remove(pos))
+    {
+        order.push_back(bumped);
+    }
+}
+
 pub(super) fn lookup(key: &CacheKey) -> Option<bool> {
     let mut guard = verdicts().lock().ok()?;
     let present = *guard.map.get(key)?;
-    if let Some(pos) = guard.order.iter().position(|k| k == key) {
-        let bumped = guard.order.remove(pos)?;
-        guard.order.push_back(bumped);
-    }
+    bump(&mut guard.order, key);
     Some(present)
 }
 
@@ -65,6 +75,7 @@ pub(super) fn record(key: CacheKey, present: bool) {
         return;
     };
     if guard.map.insert(key.clone(), present).is_some() {
+        bump(&mut guard.order, &key);
         return;
     }
     if guard.order.len() >= CAPACITY {

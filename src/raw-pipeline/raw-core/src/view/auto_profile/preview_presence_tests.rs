@@ -57,7 +57,7 @@ fn a_recorded_verdict_answers_without_extracting() {
 }
 
 #[test]
-fn a_path_check_answers_from_the_fits_own_extraction() {
+fn a_path_check_answers_from_an_earlier_extraction() {
     let _serial = serial();
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("frame.dng");
@@ -87,14 +87,49 @@ fn a_rewritten_file_is_checked_afresh() {
     );
 }
 
+#[cfg(unix)]
 #[test]
-fn a_missing_file_has_no_preview_and_records_nothing() {
+fn a_file_that_cannot_be_read_records_nothing() {
+    use std::os::unix::fs::PermissionsExt;
     let _serial = serial();
     let dir = tempfile::tempdir().unwrap();
-    let path = dir.path().join("gone.dng");
+    let path = dir.path().join("locked.dng");
+    std::fs::write(&path, with_preview("unreadable")).unwrap();
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o000)).unwrap();
+    if std::fs::read(&path).is_ok() {
+        return;
+    }
 
     assert!(!has_preview(&path));
-    assert_eq!(path_key(&path), None);
+    let key = path_key(&path).expect("the file can still be stat'ed");
+    std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644)).unwrap();
+
+    assert_eq!(lookup(&key), None, "a read failure is not a verdict");
+    assert!(
+        has_preview(&path),
+        "once readable, the file is checked afresh"
+    );
+}
+
+#[test]
+fn a_looked_up_verdict_outlives_newer_ones() {
+    let _serial = serial();
+    let kept = bytes_key(b"refresh-kept");
+    record(kept.clone(), true);
+    for i in 0..CAPACITY - 8 {
+        record(bytes_key(format!("refresh-filler-{i}").as_bytes()), false);
+    }
+    assert_eq!(lookup(&kept), Some(true));
+
+    for i in 0..16 {
+        record(bytes_key(format!("refresh-after-{i}").as_bytes()), false);
+    }
+
+    assert_eq!(
+        lookup(&kept),
+        Some(true),
+        "a lookup moves the verdict to the newest end"
+    );
 }
 
 #[test]
