@@ -668,3 +668,7 @@ SourceRestoreTests
 SourceRestoreBoundedWaitTests
 # Launch fallback order and unusable saved folders (#6257): temp folders and isolated defaults.
 SavedFolderFallbackTests
+CloudServerRouteTests
+CloudServerRouteClientTests
+CloudServerRouteThumbnailTests
+LocalNetworkRouteFailoverTests
