@@ -41,7 +41,7 @@ pub type Encoder = fn(u32, u32, &[u8], u8) -> Result<Vec<u8>>;
 /// server's 1280 px previews go through the same extern as its thumbnails and
 /// keep the shared speed.
 pub fn encoder_for_long_edge(max_long_edge: u32) -> Encoder {
-    if max_long_edge <= THUMBNAIL_LONG_EDGE_PX {
+    if is_thumbnail_tier(max_long_edge) {
         encode_thumbnail
     } else {
         encode
@@ -50,11 +50,15 @@ pub fn encoder_for_long_edge(max_long_edge: u32) -> Encoder {
 
 /// The rav1e speed [`encoder_for_long_edge`] encodes a render bounded to `max_long_edge` at.
 pub fn speed_for_long_edge(max_long_edge: u32) -> u8 {
-    if max_long_edge <= THUMBNAIL_LONG_EDGE_PX {
+    if is_thumbnail_tier(max_long_edge) {
         THUMBNAIL_AVIF_SPEED
     } else {
         AVIF_SPEED
     }
+}
+
+fn is_thumbnail_tier(max_long_edge: u32) -> bool {
+    max_long_edge <= THUMBNAIL_LONG_EDGE_PX
 }
 
 /// `speed` is rav1e's 1 (slowest, smallest) … 10 (fastest); sharp's `effort`
