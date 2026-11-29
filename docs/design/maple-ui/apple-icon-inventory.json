@@ -1273,60 +1273,6 @@
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/CloudFolderTreeRow.swift",
-        "line": 183,
-        "source": "Label(\"Move Selected Here\", systemImage: \"arrow.right.doc.on.clipboard\")",
-        "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
-      },
-      {
-        "file": "src/apple/Maple/Views/CloudFolderTreeRow.swift",
-        "line": 189,
-        "source": "Label(\"Copy Selected Here\", systemImage: \"doc.on.doc\")",
-        "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
-      },
-      {
-        "file": "src/apple/Maple/Views/CloudFolderTreeRow.swift",
-        "line": 199,
-        "source": "Label(\"New Folder\", systemImage: \"folder.badge.plus\")",
-        "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
-      },
-      {
-        "file": "src/apple/Maple/Views/CloudFolderTreeRow.swift",
-        "line": 216,
-        "source": "Label(\"Rename\u2026\", systemImage: \"pencil\")",
-        "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
-      },
-      {
-        "file": "src/apple/Maple/Views/CloudFolderTreeRow.swift",
-        "line": 229,
-        "source": "Label(\"Move to Trash\", systemImage: \"trash\")",
-        "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
-      },
-      {
-        "file": "src/apple/Maple/Views/CloudFolderTreeRow.swift",
-        "line": 237,
-        "source": "Label(\"Show Trash\u2026\", systemImage: \"trash.circle\")",
-        "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
-      },
-      {
-        "file": "src/apple/Maple/Views/CloudFolderTreeRow.swift",
-        "line": 245,
-        "source": "Label(\"Refresh\", systemImage: \"arrow.clockwise\")",
-        "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
-      },
-      {
-        "file": "src/apple/Maple/Views/CloudSearchView.swift",
-        "line": 120,
-        "source": "Label(option.label, systemImage: \"checkmark\")",
-        "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
-      },
-      {
-        "file": "src/apple/Maple/Views/CloudServerSection.swift",
-        "line": 171,
-        "source": "Label(\"Rename\u2026\", systemImage: \"pencil\")",
-        "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
-      },
-      {
         "file": "src/apple/Maple/Views/FolderTreeRow.swift",
         "line": 160,
         "source": "Label(\"Move Selected Here\", systemImage: \"arrow.right.doc.on.clipboard\")",
@@ -1442,12 +1388,6 @@
       },
       {
         "file": "src/apple/Maple/Views/PhoneTabShell.swift",
-        "line": 370,
-        "source": "Tab(\"Search\", systemImage: \"magnifyingglass\", value: \"search\", role: .search) {",
-        "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
-      },
-      {
-        "file": "src/apple/Maple/Views/PhoneTabShell.swift",
         "line": 384,
         "source": "Tab(\"Settings\", systemImage: \"gearshape\", value: \"settings\") {",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
@@ -1522,30 +1462,6 @@
         "file": "src/apple/Maple/Views/SMBFolderTreeRow.swift",
         "line": 211,
         "source": "Label(\"Refresh\", systemImage: \"arrow.clockwise\")",
-        "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
-      },
-      {
-        "file": "src/apple/Maple/Views/ServerAdmin/ServerAdminView.swift",
-        "line": 123,
-        "source": "ContentUnavailableView(\"Select a section\", systemImage: \"sidebar.left\")",
-        "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
-      },
-      {
-        "file": "src/apple/Maple/Views/ServerAdmin/ServerAdminView.swift",
-        "line": 133,
-        "source": "systemImage: \"lock\",",
-        "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
-      },
-      {
-        "file": "src/apple/Maple/Views/ServerAdmin/WorkersDrawers.swift",
-        "line": 43,
-        "source": "\"No dead jobs\", systemImage: \"checkmark.circle\",",
-        "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
-      },
-      {
-        "file": "src/apple/Maple/Views/ServerAdmin/WorkersDrawers.swift",
-        "line": 163,
-        "source": "\"Nothing damaged\", systemImage: \"checkmark.circle\",",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
