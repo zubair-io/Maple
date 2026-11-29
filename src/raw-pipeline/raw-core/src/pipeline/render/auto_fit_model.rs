@@ -97,9 +97,7 @@ fn downsample_preview_for_fit(
     let scale = f64::from(mle) / f64::from(le);
     let nw = ((f64::from(preview.image.width()) * scale).round() as u32).max(1);
     let nh = ((f64::from(preview.image.height()) * scale).round() as u32).max(1);
-    preview.image = preview
-        .image
-        .resize_exact(nw, nh, image::imageops::FilterType::Triangle);
+    preview.image = crate::preview::resize_exact_triangle(&preview.image, nw, nh);
     preview
 }
 

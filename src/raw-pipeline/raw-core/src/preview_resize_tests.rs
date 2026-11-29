@@ -1,4 +1,4 @@
-use super::resize_long_edge;
+use super::{resize_exact_triangle, resize_long_edge};
 
 #[test]
 fn resize_long_edge_never_upscales() {
@@ -86,4 +86,21 @@ fn resize_long_edge_caps_and_preserves_aspect() {
     let (w, h) = resized.dimensions();
     assert_eq!(w, 500);
     assert_eq!(h, 250);
+}
+
+#[test]
+fn exact_resize_keeps_the_layout_and_matches_the_image_crate_filter() {
+    let rgb = image::DynamicImage::ImageRgb8(rippled(1501, 997));
+    for (w, h) in [(700, 466), (192, 128), (640, 97), (1501, 997)] {
+        let reference = image_crate_triangle(&rgb, w, h);
+        let image::DynamicImage::ImageRgb8(resized) = resize_exact_triangle(&rgb, w, h) else {
+            panic!("8-bit RGB stays 8-bit RGB");
+        };
+        assert_eq!(resized.dimensions(), (w, h));
+        assert!(max_difference(resized.as_raw(), reference.as_raw()) <= 1);
+    }
+    assert!(resize_exact_triangle(&rgb, 1501, 997) == rgb);
+    let wide = image::DynamicImage::ImageRgb16(rgb.to_rgb16());
+    let resized = resize_exact_triangle(&wide, 700, 466);
+    assert!(resized == wide.resize_exact(700, 466, image::imageops::FilterType::Triangle));
 }
