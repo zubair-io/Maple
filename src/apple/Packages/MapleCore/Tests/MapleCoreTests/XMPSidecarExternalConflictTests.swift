@@ -65,6 +65,40 @@ final class XMPSidecarExternalConflictTests: XCTestCase {
     try await store.requireObservedRevisionCurrent()
   }
 
+  func testAdoptionConfirmationCannotSlipInsideAConfirmedSave() async throws {
+    let (raw, sidecar) = try fixture()
+    defer { try? FileManager.default.removeItem(at: raw.deletingLastPathComponent()) }
+    try xml(exposure: 0).write(to: sidecar, atomically: true, encoding: .utf8)
+    let store = XMPSidecarStore(rawURL: raw)
+    _ = try await store.loadIfPresent()
+    var merges = await store.reconciliations().makeAsyncIterator()
+    try xml(exposure: 2).write(to: sidecar, atomically: true, encoding: .utf8)
+    try await store.writeConfirmed(model: AdjustmentModel(exposure: 0), culling: CullingState())
+    let nextMerge = await merges.next()
+    let merge = try XCTUnwrap(nextMerge)
+    let heldWrite = Gate()
+    let saveStarted = Gate()
+    await store.hold(
+      Task {
+        await withTaskCancellationHandler {
+          await heldWrite.wait()
+        } onCancel: {
+          Task { await saveStarted.open() }
+        }
+      })
+
+    let staleSave = Task {
+      try await store.writeConfirmed(model: AdjustmentModel(exposure: 0), culling: CullingState())
+    }
+    await saveStarted.wait()
+    await store.confirmAdoption(of: merge.xml)
+    await heldWrite.open()
+    try await staleSave.value
+
+    XCTAssertEqual(
+      try published(sidecar).0.exposure, 2, accuracy: 1e-9, "the outside edit survives")
+  }
+
   func testSidecarRemovalAfterLoadIsAConflict() async throws {
     let (raw, sidecar) = try fixture()
     defer { try? FileManager.default.removeItem(at: raw.deletingLastPathComponent()) }
@@ -214,4 +248,24 @@ final class XMPSidecarExternalConflictTests: XCTestCase {
     XCTAssertNotNil(session.sidecarError)
     XCTAssertEqual(try String(contentsOf: sidecar, encoding: .utf8), external)
   }
+}
+
+private actor Gate {
+  private var isOpen = false
+  private var waiters: [CheckedContinuation<Void, Never>] = []
+
+  func wait() async {
+    if isOpen { return }
+    await withCheckedContinuation { waiters.append($0) }
+  }
+
+  func open() {
+    isOpen = true
+    for waiter in waiters { waiter.resume() }
+    waiters = []
+  }
+}
+
+extension XMPSidecarStore {
+  fileprivate func hold(_ task: Task<Void, Never>) { pendingTask = task }
 }
