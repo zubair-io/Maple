@@ -63,9 +63,17 @@ public final class CloudServerRoute: Sendable {
   }
 
   /// The current LAN address answered a re-check: it keeps the address but
-  /// starts a new generation, like a publish.
+  /// starts a new generation and clears a failure seen since, like a publish.
   func reconfirm() {
-    state.withLock { $0.generation += 1 }
+    state.withLock { state in
+      state.generation += 1
+      state.lanIsDown = false
+    }
+  }
+
+  /// False once a publish or re-check has superseded the failure that took `lan` down.
+  func isDown(_ lan: URL) -> Bool {
+    state.withLock { $0.lanIsDown && $0.lan == lan }
   }
 
   func rebased(_ url: URL) -> URL {
