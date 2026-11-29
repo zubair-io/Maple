@@ -192,6 +192,25 @@ extension XMPSidecarStore {
   }
 }
 
+extension XMPSidecarStore: AdoptionSettlingStore {
+  func settleForConfirmedWrite() async -> ReconciledSidecar? {
+    let task = pendingTask
+    pendingTask = nil
+    task?.cancel()
+    _ = await task?.result
+    return stagedAdoption?.document
+  }
+
+  func unsettledSidecarXML() throws -> String? { try existingSidecarXML(at: sidecarURL) }
+
+  func writeConfirmed(
+    model: AdjustmentModel, culling: CullingState, metadata: XmpMetadata
+  ) async throws {
+    pendingMetadata = metadata
+    try await writeConfirmed(model: model, culling: culling)
+  }
+}
+
 extension XMPSidecarStore: ReconcilingSidecarStoreProtocol {
   public func reconciliations() -> AsyncStream<ReconciledSidecar> {
     reconciliationHub.subscribe()

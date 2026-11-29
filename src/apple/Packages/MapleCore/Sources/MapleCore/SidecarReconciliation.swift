@@ -18,6 +18,23 @@ public protocol ReconcilingSidecarStoreProtocol: SidecarStoreProtocol {
   func confirmAdoption(of xml: String) async
 }
 
+/// A store whose queued debounced write can be dropped, without publishing it, ahead of a
+/// confirmed write that supersedes it.
+protocol AdoptionSettlingStore: ReconcilingSidecarStoreProtocol, WorkflowSidecarStoreProtocol {
+  /// The confirmed write with the IPTC/EXIF block, without queueing a debounced write that
+  /// could publish ahead of it.
+  func writeConfirmed(model: AdjustmentModel, culling: CullingState, metadata: XmpMetadata)
+    async throws
+
+  /// Stops the debounce timer without publishing, so the queued model and culling stay in
+  /// the store until the confirmed write replaces them. Waits for a write already running
+  /// and returns the merge still waiting for the editor to adopt.
+  func settleForConfirmedWrite() async -> ReconciledSidecar?
+
+  /// The sidecar text on disk, read without publishing the queued edit first.
+  func unsettledSidecarXML() async throws -> String?
+}
+
 /// Fan-out of reconciled publications, owned by the publishing actor.
 final class SidecarReconciliationHub: @unchecked Sendable {
   private let lock = NSLock()
