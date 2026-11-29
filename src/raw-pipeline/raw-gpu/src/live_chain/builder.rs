@@ -372,7 +372,6 @@ pub(crate) fn visit_live_chain<'a>(
             target_primaries: inputs.target_primaries,
         }),
     }
-    sink.push(SrgbGammaPass);
     // Auto-Profile curve + residual LUT are the per-image AUTO-profile LOOK
     // artifacts (fit in gamma space from a camera JPEG). NON-RAW input has no
     // JPEG to fit, so there is no look to apply — and applying the default
@@ -384,16 +383,10 @@ pub(crate) fn visit_live_chain<'a>(
     // `if let Some`s past them too). Each artifact gates independently, via the
     // same presence predicates the full composer uses.
     // #1516 (completes the #1513 non-RAW view-tail skip — AgX above + look here).
-    if is_raw_shape && profile_curve_is_active(&inputs.profile_curve_flat) {
-        sink.push(AutoProfileCurvePass {
-            flat_curve: inputs.profile_curve_flat.as_ref().into(),
-        });
-    }
-    if is_raw_shape && residual_lut_is_active(inputs.residual_lut_size, &inputs.residual_lut_data) {
-        sink.push(ResidualLutPass {
-            size: inputs.residual_lut_size,
-            data: inputs.residual_lut_data.as_ref().into(),
-        });
+    // When either is engaged they run inside the sRGB gamma pass (#6242).
+    match GammaLookPass::new(inputs) {
+        Some(gamma_look) => sink.push(gamma_look),
+        None => sink.push(SrgbGammaPass),
     }
     if let Some((_, restore)) = p3_auto {
         sink.push(restore);

@@ -17,7 +17,7 @@
 //! The tetrahedral sampler is a fresh, self-contained port of the same
 //! six-tetrahedron decomposition used by
 //! `view::auto_profile::lut::ColorLut::sample` and its WGSL twin
-//! `raw-gpu/src/residual_lut.wgsl` — not a refactor of either. A later GPU
+//! `raw-gpu/src/residual_lut_lib.wgsl` — not a refactor of either. A later GPU
 //! parity gate pins agreement between this scalar reference and the WGSL
 //! kernel to 1e-4.
 
@@ -150,7 +150,7 @@ pub fn decode_mlut(bytes: &[u8]) -> Result<FilmLut, MlutError> {
 /// Tetrahedral lookup of one RGB triplet from a flat `size³·3` grid
 /// (layout `((b*N+g)*N+r)*3+c`). Mirrors
 /// `view::auto_profile::lut::ColorLut::sample` /
-/// `residual_lut.wgsl::lut_sample` EXACTLY: same `lo`/`f` derivation
+/// `residual_lut_lib.wgsl::lut_sample` EXACTLY: same `lo`/`f` derivation
 /// (including the `min(_, last-1)` top-cell guard — an input of exactly
 /// 1.0 lands in the top cell with `f = 1.0`, not an out-of-range node
 /// read) and the same six-case barycentric split of the unit cube by the

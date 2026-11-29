@@ -225,6 +225,7 @@ mod exposure;
 mod film_lut;
 mod frame_pool;
 mod full_chain;
+mod gamma_look;
 mod image;
 mod live_chain;
 mod live_session;

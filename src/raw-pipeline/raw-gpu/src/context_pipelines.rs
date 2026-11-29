@@ -251,16 +251,18 @@ impl GpuContext {
     ///
     /// The kernel's Oklab correction path uses the generated color-matrix
     /// helpers, so — like `vibrance_pipeline` / `saturation_pipeline` — the
-    /// generated `color_matrices.wgsl` is prepended to `auto_profile_curve.wgsl`
-    /// at module creation (WGSL has no `#include`). The kernel uses a 4-binding
+    /// generated `color_matrices.wgsl` and the stage library
+    /// (`auto_profile_curve_lib.wgsl`, shared with the fused `gamma_look`
+    /// pass) are prepended to `auto_profile_curve.wgsl` at module creation
+    /// (WGSL has no `#include`). The kernel uses a 4-binding
     /// layout (meta uniform + src/dst storage + the flat-curve storage buffer);
     /// `layout: None` derives it from the WGSL bindings.
     pub fn auto_profile_curve_pipeline(&self) -> &wgpu::ComputePipeline {
         self.auto_profile_curve_pipeline.get_or_init(|| {
-            compile_with_matrices(
+            compile_source(
                 &self.device,
                 "auto-profile-curve",
-                include_str!("auto_profile_curve.wgsl"),
+                &crate::gamma_look::auto_profile_curve_module(),
             )
         })
     }
@@ -290,16 +292,17 @@ impl GpuContext {
     /// The cached residual-LUT compute pipeline (epic #925 P2 / #990).
     ///
     /// The kernel is a pure trilinear 3D-LUT lookup (no Oklab), so — like
-    /// `exposure.wgsl` / `white_balance.wgsl` — it compiles standalone with no
-    /// generated-color-matrix concat. The per-image grid and its node count ride
+    /// `exposure.wgsl` / `white_balance.wgsl` — it needs no generated color
+    /// matrices, only its stage library (`residual_lut_lib.wgsl`, shared with
+    /// the fused `gamma_look` pass). The per-image grid and its node count ride
     /// per-pass buffers (storage + uniform); `layout: None` derives the 4-binding
     /// layout from the WGSL bindings.
     pub fn residual_lut_pipeline(&self) -> &wgpu::ComputePipeline {
         self.residual_lut_pipeline.get_or_init(|| {
-            compile_standalone(
+            compile_source(
                 &self.device,
                 "residual-lut",
-                include_str!("residual_lut.wgsl"),
+                &crate::gamma_look::residual_lut_module(),
             )
         })
     }

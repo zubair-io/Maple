@@ -95,9 +95,12 @@ fn absent_and_present_identity_curves_match_optional_cpu_tail_on_both_composers(
     }
 }
 
-/// Exercise the encoded-f32 look boundary from both actual composers. Values
+/// Exercise the encoded-f32 look boundary of the canonical composer. Values
 /// above one distinguish a genuinely absent residual from a present identity
 /// grid: raw-core skips None, while ColorLut::sample clamps a present grid.
+/// The live chain runs the residual inside its gamma pass (#6242), so its LUT
+/// input never exceeds one; `gamma_look/tests.rs` gates that pass against the
+/// standalone residual pass and its absent-LUT gate.
 #[test]
 fn absent_residual_preserves_hdr_while_present_identity_matches_cpu_clamping() {
     let ctx = GpuContext::new_blocking().expect("actual GPU required");
@@ -114,39 +117,30 @@ fn absent_residual_preserves_hdr_while_present_identity_matches_cpu_clamping() {
         })
         .collect();
     assert!(max_abs_diff(&input, &expected_present) > 0.25);
-    for live in [false, true] {
-        let mut absent_inputs = sample.gpu_inputs();
-        absent_inputs.residual_lut_size = 0;
-        absent_inputs.residual_lut_data = Vec::new().into();
-        let present_inputs = sample.gpu_inputs();
-        let absent_suffix = if live {
-            crate::live_chain::build_live_split(&absent_inputs, AirlightSource::Cpu([0.0; 3])).1
-        } else {
-            build_split(&absent_inputs, [0.0; 3]).1
-        };
-        let present_suffix = if live {
-            crate::live_chain::build_live_split(&present_inputs, AirlightSource::Cpu([0.0; 3])).1
-        } else {
-            build_split(&present_inputs, [0.0; 3]).1
-        };
-        // Both composers append the residual LAST, directly after gamma.
-        // Their shared upstream stage count differs (full includes neutral
-        // stages); the actual absent composition defines this boundary.
-        let boundary = absent_suffix.len();
-        assert_eq!(present_suffix.len(), boundary + 1);
-        for (present, suffix) in [(false, &absent_suffix), (true, &present_suffix)] {
-            let refs: Vec<&dyn Pass> = suffix[boundary..]
-                .iter()
-                .map(|pass| pass.as_ref())
-                .collect();
-            assert_eq!(refs.len(), usize::from(present));
-            let image = GpuImage::upload(&ctx, &input, 8, 8);
-            let actual = ChainRunner::new(&ctx, &image).run_blocking(&refs);
-            let expected = if present { &expected_present } else { &input };
-            assert!(
-                max_abs_diff(&actual, expected) < 1e-4,
-                "residual presence={present} live={live} must match raw-core optional sampling"
-            );
-        }
+    let absent_inputs = FullChainInputs {
+        residual_lut_size: 0,
+        residual_lut_data: Vec::new().into(),
+        ..sample.gpu_inputs()
+    };
+    let present_inputs = sample.gpu_inputs();
+    let absent_suffix = build_split(&absent_inputs, [0.0; 3]).1;
+    let present_suffix = build_split(&present_inputs, [0.0; 3]).1;
+    // The composer appends the residual LAST, directly after gamma; the
+    // absent composition defines this boundary.
+    let boundary = absent_suffix.len();
+    assert_eq!(present_suffix.len(), boundary + 1);
+    for (present, suffix) in [(false, &absent_suffix), (true, &present_suffix)] {
+        let refs: Vec<&dyn Pass> = suffix[boundary..]
+            .iter()
+            .map(|pass| pass.as_ref())
+            .collect();
+        assert_eq!(refs.len(), usize::from(present));
+        let image = GpuImage::upload(&ctx, &input, 8, 8);
+        let actual = ChainRunner::new(&ctx, &image).run_blocking(&refs);
+        let expected = if present { &expected_present } else { &input };
+        assert!(
+            max_abs_diff(&actual, expected) < 1e-4,
+            "residual presence={present} must match raw-core optional sampling"
+        );
     }
 }
