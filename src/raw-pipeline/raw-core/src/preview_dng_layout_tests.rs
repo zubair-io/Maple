@@ -1,7 +1,11 @@
-//! Which preview-strip layouts in a DNG SubIFD decode to the preview's pixels.
+//! Which preview-strip layouts in a DNG SubIFD decode to the preview's pixels, and which of
+//! several preview SubIFDs is the one decoded.
 
 use super::*;
-use crate::test_support::synth_dng_preview::{dng_with_jpeg_preview_layout, StripLayout};
+use crate::test_support::synth_dng_preview::{
+    dng_with_jpeg_preview_layout, dng_with_sub_ifds, StripLayout, SubIfd,
+};
+use crate::test_support::synth_jpeg;
 
 const SIDE: (u32, u32) = (96, 64);
 
@@ -77,4 +81,53 @@ fn a_preview_taller_than_the_decoder_limit_gives_no_preview() {
 fn a_preview_at_the_width_limit_still_decodes() {
     let (width, height) = (16_666, 8);
     assert!(extracted_from(&jpeg_of(width, height), width, height, StripLayout::Long).is_ok());
+}
+
+fn jpeg_sub_ifd(width: u32, height: u32, seed: u32) -> SubIfd {
+    SubIfd::jpeg_compressed(&synth_jpeg::jpeg(width, height, true, seed), width, height)
+}
+
+fn decoded(sub_ifd: &SubIfd) -> image::RgbImage {
+    image::load_from_memory_with_format(&sub_ifd.data, image::ImageFormat::Jpeg)
+        .unwrap()
+        .into_rgb8()
+}
+
+fn chosen(sub_ifds: &[SubIfd]) -> image::RgbImage {
+    let (image, _) = extract_embedded_preview(&dng_with_sub_ifds(sub_ifds), "dng").unwrap();
+    image.into_rgb8()
+}
+
+#[test]
+fn a_larger_jpeg_preview_after_a_small_one_is_the_one_decoded() {
+    let small = jpeg_sub_ifd(64, 43, 1);
+    let large = jpeg_sub_ifd(360, 240, 2);
+    assert_eq!(chosen(&[small.clone(), large.clone()]), decoded(&large));
+    assert_eq!(chosen(&[large.clone(), small]), decoded(&large));
+}
+
+#[test]
+fn previews_of_equal_area_keep_the_first() {
+    let first = jpeg_sub_ifd(120, 80, 1);
+    let second = jpeg_sub_ifd(80, 120, 2);
+    assert_eq!(chosen(&[first.clone(), second]), decoded(&first));
+}
+
+#[test]
+fn a_larger_uncompressed_preview_does_not_displace_the_first() {
+    let jpeg = jpeg_sub_ifd(64, 43, 1);
+    assert_eq!(
+        chosen(&[jpeg.clone(), SubIfd::rgb(360, 240, 8)]),
+        decoded(&jpeg)
+    );
+}
+
+#[test]
+fn an_image_that_is_not_a_preview_is_never_chosen() {
+    let preview = jpeg_sub_ifd(64, 43, 1);
+    let mask = SubIfd {
+        new_subfile_type: 4,
+        ..jpeg_sub_ifd(360, 240, 2)
+    };
+    assert_eq!(chosen(&[preview.clone(), mask]), decoded(&preview));
 }

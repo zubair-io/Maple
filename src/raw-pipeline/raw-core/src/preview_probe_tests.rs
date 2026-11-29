@@ -120,7 +120,7 @@ fn jpeg_interchange_tags_on_a_dng_image_do_not_make_it_a_cheap_jpeg() {
 }
 
 #[test]
-fn the_first_reduced_image_is_the_one_decoded_not_the_largest() {
+fn a_larger_uncompressed_image_does_not_displace_the_first_reduced_image() {
     let small = SubIfd::rgb(100, 100, 8);
     let large = SubIfd::rgb(4000, 3000, 8);
     assert_eq!(
@@ -130,6 +130,20 @@ fn the_first_reduced_image_is_the_one_decoded_not_the_largest() {
     assert_eq!(
         probe_dng(&[large, small]),
         found(12_000_000, DecodePath::GeneralInt8)
+    );
+}
+
+#[test]
+fn a_larger_jpeg_image_after_the_first_is_the_one_probed() {
+    let small = SubIfd::jpeg_compressed(&jpeg(64, 48, true, 1), 64, 48);
+    let large = SubIfd::jpeg_compressed(&jpeg(320, 240, true, 2), 320, 240);
+    assert_eq!(
+        probe_dng(&[small.clone(), large.clone()]),
+        found(76_800, DecodePath::GeneralJpeg)
+    );
+    assert_eq!(
+        probe_dng(&[SubIfd::rgb(100, 100, 8), large]),
+        found(76_800, DecodePath::GeneralJpeg)
     );
 }
 

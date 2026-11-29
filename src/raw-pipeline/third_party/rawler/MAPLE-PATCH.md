@@ -14,6 +14,9 @@ declaring width 0 had made the develop worker panic.
 RGB8 instead of widening every sample to u16 and back (#6204). It reads the strip offset and byte count as SHORT as well as
 LONG, so a preview under 64 KB with 16-bit tags now decodes; it refuses what the generic path refuses (zero rows per strip, the
 `alloc_image_plain!` size limits) and falls back to the generic path unless the JPEG is RGB8 at the declared size.
+The DNG decoder's `full_image` decodes the preview SubIFD that `decoders::dng::preview_sub_ifd` picks (#6240): the first
+reduced-resolution SubIFD, unless a later JPEG-compressed one declares a larger area. Converted DNGs that carry a 1024 px
+preview ahead of the full-size one now hand extraction the full-size preview; equal areas keep the first, as before.
 `RawSource::new_lazy` takes a `LazyBytes` source that fetches ranges on demand (#6033): `subview*` and the
 `reader()` (now a `SourceReader`, which wraps the same `Cursor` for every other source) fetch only what they
 touch, an inherent `len()` answers without fetching, whole-buffer access fetches everything, and `failure()`

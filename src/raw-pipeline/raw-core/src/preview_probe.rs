@@ -15,6 +15,7 @@
 
 use std::panic::AssertUnwindSafe;
 
+use rawler::decoders::dng::preview_sub_ifd;
 use rawler::decoders::FormatHint;
 use rawler::formats::tiff::reader::TiffReader;
 use rawler::formats::tiff::{GenericTiffReader, IFD};
@@ -103,14 +104,14 @@ fn is_reduced(ifd: &IFD) -> bool {
     tag(ifd, TiffCommonTag::NewSubFileType) == Some(REDUCED_RESOLUTION_IMAGE)
 }
 
-/// `full_image` takes the first reduced-resolution SubIFD whatever its encoding; with none,
-/// `thumbnail_image` takes the root IFD when it is reduced-resolution. When both exist, a failed
-/// first decode falls through to the second, so the answer holds only if the root image is no
-/// larger and no costlier than the SubIFD one.
+/// `full_image` takes the SubIFD [`preview_sub_ifd`] picks; with none, `thumbnail_image` takes the
+/// root IFD when it is reduced-resolution. When both exist, a failed first decode falls through to
+/// the second, so the answer holds only if the root image is no larger and no costlier than the
+/// SubIFD one.
 fn dng_preview(root: &IFD, source: &RawSource<'_>) -> Option<PreviewProbe> {
     let sub_ifd = root
         .get_sub_ifd_all(TiffCommonTag::SubIFDs)
-        .and_then(|ifds| ifds.iter().find(|ifd| is_reduced(ifd)));
+        .and_then(|ifds| preview_sub_ifd(ifds));
     match (sub_ifd, is_reduced(root)) {
         (Some(ifd), false) => general_image(ifd, source),
         (None, true) => general_image(root, source),
