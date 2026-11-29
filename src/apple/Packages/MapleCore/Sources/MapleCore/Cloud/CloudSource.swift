@@ -307,12 +307,13 @@ extension CloudSource: ImageSource {
   public func videoURL(for refID: String) async throws -> URL {
     let abs = Self.absPath(from: refID)
     let token = try await httpClient.accessTokenForURL()
-    return url(
-      "/api/video/fs",
-      query: [
-        URLQueryItem(name: "path", value: abs),
-        URLQueryItem(name: "token", value: token),
-      ])
+    return httpClient.routedURL(
+      url(
+        "/api/video/fs",
+        query: [
+          URLQueryItem(name: "path", value: abs),
+          URLQueryItem(name: "token", value: token),
+        ]))
   }
 
   /// The clip an Android Motion Photo embeds in this still, as a seekable
@@ -326,7 +327,7 @@ extension CloudSource: ImageSource {
     var probe = URLRequest(url: clipURL)
     probe.httpMethod = "HEAD"
     let (_, response) = try await httpClient.data(for: probe)
-    return (response as? HTTPURLResponse)?.statusCode == 200 ? clipURL : nil
+    return (response as? HTTPURLResponse)?.statusCode == 200 ? httpClient.routedURL(clipURL) : nil
   }
 
   /// Download the full RAW bytes for `ref` while reporting byte-level

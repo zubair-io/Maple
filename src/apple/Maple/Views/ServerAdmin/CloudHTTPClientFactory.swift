@@ -48,6 +48,9 @@ func makeCloudHTTPClient(server: URL, session: AuthSession) -> AuthenticatedHTTP
         onSignOut: {
             Task { @MainActor in await session.handleAuthExpired() }
         },
-        refreshExecutor: BackgroundExecution()
+        refreshExecutor: BackgroundExecution(),
+        // Requests follow the server's LAN-or-public route as it changes,
+        // whatever address the calling client was built with (#6239).
+        route: LocalNetworkResolver.shared.route(for: server)
     )
 }

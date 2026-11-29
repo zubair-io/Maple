@@ -16,11 +16,16 @@
 // identity URL. See `AppShell+CloudActions.swift`, `ChangeObserverWiring.swift`,
 // and `EngineHost.swift` for the call sites this backs.
 //
+// A client built that way would keep its address for life, so each result
+// is also published to the server's `CloudServerRoute`, which an
+// `AuthenticatedHTTPClient` built with it reads on every request (#6239).
+//
 // Requires the `NSAllowsLocalNetworking` ATS exception (Maple-Info.plist) —
 // without it every probe/request below fails at the network layer, which is
 // swallowed safely here (the feature just never activates, never crashes).
 
 import Foundation
+import os
 
 /// Wire shape returned by the public `GET /api/network/local-address`.
 public struct LocalAddressReport: Decodable, Sendable {
@@ -213,6 +218,8 @@ public final class LocalNetworkResolver {
   private var pathObserver: Task<Void, Never>?
   private var activityObserver: Task<Void, Never>?
   private var pendingPathReprobe: Task<Void, Never>?
+  private nonisolated let routes = OSAllocatedUnfairLock<[String: CloudServerRoute]>(
+    initialState: [:])
 
   private let statusProvider: StatusProvider
   private let routeConfirmer: RouteConfirmer
@@ -263,6 +270,30 @@ public final class LocalNetworkResolver {
   /// `identity` itself (including before any `resolve()` call has run).
   public func effectiveURL(for identity: URL) -> URL {
     resolved[identity.absoluteString] ?? identity
+  }
+
+  /// The one route every client of `identity` reads its address from at
+  /// request time, so an open folder follows this resolver's findings (#6239).
+  public nonisolated func route(for identity: URL) -> CloudServerRoute {
+    routes.withLock { table in
+      if let route = table[identity.absoluteString] { return route }
+      let route = CloudServerRoute(identity: identity) { [weak self] lan in
+        Task { @MainActor in self?.lanRouteFailed(identity: identity, lan: lan) }
+      }
+      table[identity.absoluteString] = route
+      return route
+    }
+  }
+
+  /// A request found the LAN address unreachable: fall back to the identity
+  /// now and re-probe once, rather than wait for the next network change.
+  func lanRouteFailed(identity: URL, lan: URL) {
+    let key = identity.absoluteString
+    guard resolved[key] == lan, let server = knownServers[key] else { return }
+    resolved[key] = identity
+    statuses[key] = LocalNetworkStatus(localURL: lan, isConnectedLocally: false)
+    guard isAppActive else { return }
+    startProbe(identity: server.identity, session: server.session, isRecheck: true)
   }
 
   /// Latest discovery state, or nil while this server has not yet been checked.
@@ -350,6 +381,9 @@ public final class LocalNetworkResolver {
   ) {
     if resolved[key] != result.effectiveURL { resolved[key] = result.effectiveURL }
     if statuses[key] != result.status { statuses[key] = result.status }
+    if let identity = knownServers[key]?.identity {
+      route(for: identity).useLAN(result.status.isConnectedLocally ? result.effectiveURL : nil)
+    }
   }
 
   /// Giving up after `limit` leaves the cached route and status untouched.
@@ -434,6 +468,7 @@ public final class LocalNetworkResolver {
     everRegistered.formUnion(registered)
     everRegistered.subtract(removed.map { Self.normalizedIdentity(knownServers[$0]!.identity) })
     for key in removed {
+      if let server = knownServers[key] { route(for: server.identity).useLAN(nil) }
       knownServers[key] = nil
       resolved[key] = nil
       statuses[key] = nil

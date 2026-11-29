@@ -191,8 +191,9 @@ extension AppShell {
         return
       }
 
-      // A folder keeps the address it is built with, so let a LAN probe
-      // that is still running at launch finish first (#6008).
+      // The route learns the LAN address only when the launch probe
+      // publishes it; let a running probe finish so the first page takes
+      // the LAN instead of the public address (#6008).
       _ = await LocalNetworkResolver.shared.settledEffectiveURL(for: serverID)
       guard model.isCurrent(navigation), !Task.isCancelled else { return }
       let viewMode = CloudServerRegistry.shared.viewMode(for: serverID)
