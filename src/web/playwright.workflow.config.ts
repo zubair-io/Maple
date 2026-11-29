@@ -14,7 +14,8 @@ export default defineConfig({
   webServer: [
     {
       command: './node_modules/.bin/ng serve workflow-qualification',
-      port: 4520,
+      url: 'http://localhost:4520/',
+      stdout: 'pipe',
       reuseExistingServer: false,
       timeout: 60000,
     },
