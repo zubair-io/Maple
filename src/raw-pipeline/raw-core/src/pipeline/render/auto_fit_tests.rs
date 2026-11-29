@@ -246,38 +246,103 @@ fn fit_is_identical_under_different_caller_models() {
     );
 }
 
-/// #3233 / #3235: which cache entry a render's fit lands in. Only a
-/// native-resolution render of a sensor the standalone fit also develops at
-/// native resolution shares the `Standalone` entry; every sized render, and
-/// a native render of a sensor the standalone fit proxies at 1536 px, gets
-/// its own size-keyed entry.
+/// #3233 / #3235: which cache entry a render's fit lands in. A render no
+/// larger than the export fit size gets its own size-keyed entry; a larger
+/// one shares the export-size fit (#6279).
 #[test]
 fn render_fit_origin_keys_on_develop_size() {
     use crate::view::auto_profile::cache::FitOrigin;
-    // #3510: the standalone fit always develops at the proxy, so no render
-    // develop ever coincides with it — a native-resolution render keys on
-    // `Render(None)` for every sensor size, a capped one on its cap.
-    assert_eq!(render_fit_origin(6000, None), FitOrigin::Render(None));
+    // A develop no larger than 3072 px fits at its own size and keys on its
+    // cap; a cap at or above the sensor IS the native develop.
+    for cap in [768, 1280, 1536, 1537, 3072] {
+        assert_eq!(
+            fit_origin_for(6000, 6000, Some(cap)),
+            FitOrigin::Render(Some(cap))
+        );
+    }
+    assert_eq!(fit_origin_for(3000, 3000, None), FitOrigin::Render(None));
     assert_eq!(
-        render_fit_origin(6000, Some(768)),
-        FitOrigin::Render(Some(768))
-    );
-    assert_eq!(
-        render_fit_origin(6000, Some(1280)),
-        FitOrigin::Render(Some(1280))
-    );
-    // A cap at or above the sensor IS the native develop.
-    assert_eq!(render_fit_origin(6000, Some(6000)), FitOrigin::Render(None));
-    assert_eq!(render_fit_origin(6000, Some(9000)), FitOrigin::Render(None));
-    assert_eq!(
-        render_fit_origin(11648, Some(12000)),
+        fit_origin_for(3000, 3000, Some(4096)),
         FitOrigin::Render(None)
     );
-    assert_eq!(render_fit_origin(11648, None), FitOrigin::Render(None));
+    // A half-size Preview develop is what is compared, not the sensor.
+    assert_eq!(fit_origin_for(6000, 3000, None), FitOrigin::Render(None));
     assert_eq!(
-        render_fit_origin(11648, Some(1536)),
-        FitOrigin::Render(Some(1536))
+        fit_origin_for(6000, 3000, Some(4096)),
+        FitOrigin::Render(Some(4096))
     );
+    // A larger develop shares the export-size fit.
+    assert_eq!(
+        fit_origin_for(6000, 6000, Some(3073)),
+        FitOrigin::ExportSize
+    );
+    assert_eq!(fit_origin_for(6000, 6000, None), FitOrigin::ExportSize);
+    assert_eq!(
+        fit_origin_for(6000, 6000, Some(9000)),
+        FitOrigin::ExportSize
+    );
+    assert_eq!(fit_origin_for(11648, 5824, None), FitOrigin::ExportSize);
+}
+
+/// The size compared is the develop's: the default-cropped frame, halved
+/// for a Preview-quality Bayer develop, never the raw sensor buffer.
+#[test]
+fn export_size_rule_measures_the_cropped_develop() {
+    use crate::image::{CfaPattern, CropRect};
+    let sensor = |width: u32, crop_w: u32, cfa: CfaPattern| RawImage {
+        width,
+        height: 2000,
+        cfa,
+        crop_rect: Some(CropRect {
+            x: 0,
+            y: 0,
+            w: crop_w,
+            h: 2000,
+        }),
+        ..crate::lens_profile::lensfun::tests_auto::sony()
+    };
+    let full = RenderQuality::Full;
+    let preview = RenderQuality::Preview;
+    assert!(!render_fits_at_export_size(
+        &sensor(3100, 3000, CfaPattern::LinearRgb),
+        full,
+        None
+    ));
+    assert!(render_fits_at_export_size(
+        &sensor(3100, 3100, CfaPattern::LinearRgb),
+        full,
+        None
+    ));
+    assert!(!render_fits_at_export_size(
+        &sensor(6192, 6000, CfaPattern::Rggb),
+        preview,
+        None
+    ));
+    assert!(render_fits_at_export_size(
+        &sensor(6192, 6192, CfaPattern::Rggb),
+        preview,
+        None
+    ));
+    assert!(render_fits_at_export_size(
+        &sensor(6192, 6000, CfaPattern::Rggb),
+        full,
+        None
+    ));
+}
+
+#[test]
+fn export_size_fit_develops_at_3072_or_the_smaller_preview() {
+    use crate::view::auto_profile::preview::{ExtractedPreview, JpegColorSpace};
+    let preview = |w: u32, h: u32| ExtractedPreview {
+        image: image::DynamicImage::new_rgb8(w, h),
+        color_space: JpegColorSpace::SRgb,
+    };
+    assert_eq!(
+        auto_fit_export_long_edge(&preview(5760, 3840)),
+        AUTO_FIT_EXPORT_LE
+    );
+    assert_eq!(auto_fit_export_long_edge(&preview(2000, 3000)), 3000);
+    assert_eq!(auto_fit_export_long_edge(&preview(1024, 683)), 1024);
 }
 
 #[test]

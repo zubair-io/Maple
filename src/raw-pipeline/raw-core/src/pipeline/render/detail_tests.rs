@@ -198,7 +198,7 @@ fn detail_keeps_the_exact_auto_pair_and_film_of_the_base() {
         // Distinct source key so this test cannot reuse another chart's fit.
         bytes.extend_from_slice(b"native-detail-auto-pair");
         let key = cache::CacheKey::from_bytes(&bytes, RenderQuality::Amaze).with_origin(
-            super::super::auto_fit::render_fit_origin(raw.width.max(raw.height), Some(1024)),
+            super::super::auto_fit::render_fit_origin(&raw, RenderQuality::Amaze, Some(1024)),
         );
         let mut curve = ProfileCurve::identity();
         for (_, y) in &mut curve.r.anchors {

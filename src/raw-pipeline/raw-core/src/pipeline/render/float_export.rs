@@ -89,7 +89,7 @@ fn auto_has_fit(
         }
         None => return false,
     }
-    .map(|key| key.with_origin(auto_fit::render_fit_origin(raw.width.max(raw.height), None)));
+    .map(|key| key.with_origin(auto_fit::render_fit_origin(raw, quality, None)));
     if key.as_ref().is_some_and(|key| {
         auto_profile::cache::get(key).is_some() || auto_profile::cache::get_lut(key).is_some()
     }) {

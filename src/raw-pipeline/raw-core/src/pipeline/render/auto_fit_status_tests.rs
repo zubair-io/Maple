@@ -149,7 +149,8 @@ fn render_key(raw: &RawImage, path: &std::path::Path) -> CacheKey {
     CacheKey::from_path(path, RenderQuality::Preview)
         .expect("stattable source")
         .with_origin(auto_fit::render_fit_origin(
-            raw.width.max(raw.height),
+            raw,
+            RenderQuality::Preview,
             Some(64),
         ))
 }
@@ -173,7 +174,7 @@ fn no_preview_verdict_is_cached_and_never_reopens_the_source_5485() {
     );
     assert!(cache::has_no_preview(&render_key(&raw, &on_disk)));
     let bytes_key = CacheKey::from_bytes(&bytes, RenderQuality::Preview).with_origin(
-        auto_fit::render_fit_origin(raw.width.max(raw.height), Some(64)),
+        auto_fit::render_fit_origin(&raw, RenderQuality::Preview, Some(64)),
     );
     render_outcome(
         &raw,
