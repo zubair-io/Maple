@@ -4,6 +4,7 @@ import android.net.Uri
 import java.io.File
 import java.io.InputStream
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -71,7 +72,9 @@ class TileCancellationTest {
             }
         shadowOf(context.contentResolver).registerInputStream(uri, stream)
 
-        copying = launch(Dispatchers.IO) { PhotoLibrary(context).withOriginal(photo) { } }
+        // Lazy: the stream cancels `copying` from its second read, so it must be assigned before any read.
+        copying = launch(Dispatchers.IO, start = CoroutineStart.LAZY) { PhotoLibrary(context).withOriginal(photo) { } }
+        copying.start()
         copying.join()
 
         println("JVM host, unit level: reads of an 8 MiB original after cancelling at the second chunk: ${reads.get() - 2} (before the change: about 1000, a copy to the end)")
