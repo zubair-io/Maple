@@ -14,8 +14,7 @@
 // drawing curve-shaped art that would read as real data at that size.
 //
 // The current canvas preview supplies the live histogram, shared between both
-// views by EditSession. A server histogram is only an initial fallback before
-// the first canvas frame. Editor updates never decode the RAW again.
+// views by EditSession. Editor updates never decode the RAW again.
 //
 // The compute is deliberately off the render path: it is keyed on the settled
 // edit and debounced 350ms, so a slider drag re-keys (and cancels) rather than
@@ -25,24 +24,6 @@
 import MapleCore
 import OSLog
 import SwiftUI
-
-// MARK: - Environment key
-
-/// Environment slot for the Self-Hosted histogram client. `nil` (the
-/// default) means "no server in this context" — the histogram falls back
-/// to the on-device compute, and then to the caller's placeholder. The
-/// Cloud action setup injects a concrete client when the user opens a
-/// Self-Hosted library, mirroring the existing `CloudThumbClient` plumbing.
-struct CloudHistogramClientKey: EnvironmentKey {
-  static let defaultValue: CloudHistogramClient? = nil
-}
-
-extension EnvironmentValues {
-  var cloudHistogramClient: CloudHistogramClient? {
-    get { self[CloudHistogramClientKey.self] }
-    set { self[CloudHistogramClientKey.self] = newValue }
-  }
-}
 
 private let miniHistogramLog = Logger(
   subsystem: "app.justmaple.aperture",
@@ -59,8 +40,7 @@ struct MiniHistogram<Placeholder: View>: View {
   /// Shown until (and instead of) live curves. See the file note.
   @ViewBuilder let placeholder: () -> Placeholder
 
-  @Environment(\.cloudHistogramClient) private var client
-  @State private var histogram: CloudHistogram?
+  @State private var histogram: RGBHistogram?
   @State private var loadFailed = false
   /// Identity of the asset the currently-shown `histogram` was computed for.
   /// Used to clear stale curves on an asset switch WITHOUT flashing the
@@ -73,7 +53,7 @@ struct MiniHistogram<Placeholder: View>: View {
   private var asset: AssetRef? { session?.asset }
 
   /// The histogram to draw, or `nil` when the caller's placeholder should show.
-  private var live: CloudHistogram? { loadFailed ? nil : histogram }
+  private var live: RGBHistogram? { loadFailed ? nil : histogram }
 
   var body: some View {
     ZStack {
@@ -93,7 +73,6 @@ struct MiniHistogram<Placeholder: View>: View {
       id: TaskKey(
         assetID: asset?.id,
         stableID: asset?.stableID,
-        clientHost: client?.server.absoluteString,
         model: session?.model,
         culling: session?.culling,
         renderRevision: session?.histogramState.revision ?? 0
@@ -175,13 +154,6 @@ struct MiniHistogram<Placeholder: View>: View {
         histogram = result
         loadFailed = false
         shownAssetID = asset.id
-      } else if session.histogramState.revision == 0, let client, let assetID = asset.stableID {
-        let initial = try await client.histogram(assetID: assetID)
-        try Task.checkCancellation()
-        guard gen == loadGeneration else { return }
-        histogram = initial
-        loadFailed = false
-        shownAssetID = asset.id
       }
     } catch is CancellationError {
       return
@@ -194,7 +166,7 @@ struct MiniHistogram<Placeholder: View>: View {
   }
 
   /// Hashable composite key for `.task(id:)`. SwiftUI re-runs the task when
-  /// this changes, giving per-(asset, edit, client) cancellation for free.
+  /// this changes, giving per-(asset, edit) cancellation for free.
   /// Includes the presented-frame revision for decode/refine/crop transitions
   /// and the model/culling to cancel a superseded view request. Plain memberwise init —
   /// the values are extracted in `body` (MainActor), where reading the
@@ -202,7 +174,6 @@ struct MiniHistogram<Placeholder: View>: View {
   private struct TaskKey: Hashable {
     let assetID: UUID?
     let stableID: String?
-    let clientHost: String?
     let model: AdjustmentModel?
     let culling: CullingState?
     let renderRevision: UInt64

@@ -1,15 +1,10 @@
 // ThumbnailProvider.swift — single load facade for all photo-grid surfaces.
 //
-// Part of the grid-unify refactor (#1490 M0). Absorbs the thumbnail-load
-// logic currently duplicated across:
-//   - BrowseGrid.MergedCellView  (PhotoKit fast path + JPEG encode)
-//   - CloudTimelineMergedCell    (PhotoKit fast path + JPEG encode)
-//   - CloudTimelineCell          (cloud fetch + cache)
-//
-// One entry point — `thumbnail(for:targetSize:) async -> Data?` — dispatches
-// to the appropriate backend based on `ThumbnailSource`. No new caching layers
-// are added: the actor orchestrates the EXISTING caches (ThumbnailDiskCache via
-// ThumbnailLoader, CloudThumbCache, Photos' own preview cache).
+// Part of the grid-unify refactor (#1490 M0). One entry point —
+// `thumbnail(for:) async -> Data?` — dispatches to the appropriate backend
+// based on `ThumbnailSource`. No new caching layers are added: the actor
+// orchestrates the EXISTING caches (ThumbnailDiskCache via ThumbnailLoader,
+// Photos' own preview cache).
 //
 // PHImageManager lives in Photos.framework, so this file is app-side
 // (Maple target, NOT MapleCore) even though the model types are in MapleCore.
@@ -22,8 +17,10 @@ import UniformTypeIdentifiers
 
 #if canImport(AppKit)
   import AppKit
+  private typealias PlatformImage = NSImage
 #elseif canImport(UIKit)
   import UIKit
+  private typealias PlatformImage = UIImage
 #endif
 
 // MARK: - ThumbnailProvider
@@ -34,90 +31,21 @@ import UniformTypeIdentifiers
 /// Inject once per grid surface (same lifetime as the owning view model) and
 /// share it across all cells in that grid. `ThumbnailLoader` already
 /// coalesces and concurrency-gates in-flight local requests; this actor
-/// gates its own PhotoKit and cloud fetch paths the same way, through
+/// gates its own PhotoKit fetch path the same way, through
 /// `ThumbnailFetchGate` (#2528) — otherwise a cold open fires one
-/// `PHImageManager.requestImage` / network request per visible cell
-/// simultaneously (`PhotoThumbnailCell`/`CloudThumbTile` each drive their
-/// own `.task` per cell).
+/// `PHImageManager.requestImage` per visible cell simultaneously
+/// (`PhotoThumbnailCell` drives its own `.task` per cell).
 actor ThumbnailProvider {
 
-  // MARK: - Dependencies
-
-  private let thumbClient: CloudThumbClient?
-  /// Host (`URL.cacheHostKey`) → `CloudThumbClient`, for grids whose cells
-  /// span more than one Maple Cloud server (#2273's all-sources Timeline).
-  /// Empty for every other grid surface, which keeps exactly one fixed
-  /// `thumbClient` instead. `resolvedThumbClient(for:)` checks this map
-  /// first so a multi-host provider can still be given a single fallback
-  /// client if desired; today's two initializers never populate both.
-  private let thumbClientsByHost: [String: CloudThumbClient]
-  private let thumbCache: CloudThumbCache?
-
-  /// Concurrency caps for the PhotoKit and cloud fetch backends (#2528),
-  /// one gate each so a slow cloud host can never starve PhotoKit fetches of
-  /// their slots, or vice versa. PhotoKit is bound to the machine (min 4,
-  /// max 12); cloud thumbs are latency-bound network reads and take the
-  /// wider `ThumbnailLoader.maxConcurrentSourceFetches` (#6008).
+  /// PhotoKit fetch concurrency cap (#2528), bound to the machine (min 4, max 12).
   private static let maxConcurrentFetches: Int = {
     let cores = ProcessInfo.processInfo.activeProcessorCount
     return max(4, min(12, cores / 2))
   }()
   private let photoKitGate = ThumbnailFetchGate(maxConcurrent: maxConcurrentFetches)
-  private let cloudGate = ThumbnailFetchGate(
-    maxConcurrent: ThumbnailLoader.maxConcurrentSourceFetches)
 
-  // MARK: - Init
-
-  /// Create a provider optionally wired to cloud-thumb infrastructure.
-  ///
-  /// Pass `nil` for both parameters when the grid is local-only (LibraryGrid,
-  /// BrowseGrid local sources) — cloud branches return `nil` in that case,
-  /// which is correct because a local grid never dispatches `.cloud` or
-  /// `.merged(.cloudOnly)` sources anyway.
-  ///
-  /// The cloud host travels with each `ThumbnailSource` (`.cloud`/`.merged`
-  /// carry it), so it is not stored here — one source of truth.
-  ///
-  /// The two cloud deps must be wired together: pass BOTH or NEITHER. A partial
-  /// configuration would silently make every cloud thumb return `nil` (the cloud
-  /// branch needs both the client and the cache), so it's asserted against.
-  ///
-  /// - Parameters:
-  ///   - thumbClient: Cloud thumb fetcher (from the timeline's existing wiring).
-  ///   - thumbCache:  Disk cache for cloud thumbs (same instance the timeline uses).
-  init(thumbClient: CloudThumbClient? = nil, thumbCache: CloudThumbCache? = nil) {
-    assert(
-      (thumbClient == nil) == (thumbCache == nil),
-      "ThumbnailProvider cloud deps must be wired together — pass both or neither"
-    )
-    self.thumbClient = thumbClient
-    self.thumbClientsByHost = [:]
-    self.thumbCache = thumbCache
-  }
-
-  /// Multi-server variant (#2273): the aggregated all-sources Timeline can
-  /// show cells from several different connected Maple Cloud servers in
-  /// the SAME grid, so a single fixed `CloudThumbClient` (bound to one
-  /// server) can't serve every cell — resolve the client by host instead.
-  /// One shared `thumbCache` is correct here because `CloudThumbCache` is
-  /// already host-keyed (`CloudThumbCache.get(host:absPath:)`), so every
-  /// server can safely share the one disk cache.
-  init(thumbClientsByHost: [String: CloudThumbClient], thumbCache: CloudThumbCache) {
-    self.thumbClient = nil
-    self.thumbClientsByHost = thumbClientsByHost
-    self.thumbCache = thumbCache
-  }
-
-  /// Convenience for local-only grid surfaces that need no cloud infrastructure.
   static func local() -> ThumbnailProvider {
     ThumbnailProvider()
-  }
-
-  /// Resolve the `CloudThumbClient` for a cloud thumb fetch. Checks the
-  /// per-host map first (multi-server provider), then falls back to the
-  /// single fixed client (every other provider).
-  private func resolvedThumbClient(for host: String) -> CloudThumbClient? {
-    thumbClientsByHost[host] ?? thumbClient
   }
 
   // MARK: - Public API
@@ -126,9 +54,7 @@ actor ThumbnailProvider {
   /// The caller (`PhotoThumbnailCell`) drives this from a `.task(id: item.id)`
   /// so the load is automatically cancelled when the cell disappears.
   ///
-  /// Each backend keeps its established target size (no caller override — the
-  /// cloud cache is keyed without size, so a per-call size wouldn't be honoured):
-  ///   - cloud:    512 px (CloudThumbClient's default)
+  /// Each backend keeps its established target size (no caller override):
   ///   - local:    ThumbnailLoader's own sizing (256 px disk cache)
   ///   - PhotoKit: ThumbnailDiskCache.defaultThumbSize (Photos' own cache)
   /// Deliver a transient camera seed before authored RAW regeneration.
@@ -148,22 +74,6 @@ actor ThumbnailProvider {
       guard !Task.isCancelled else { return nil }
       return await ThumbnailLoader.shared.load(for: ref, from: box?.source)
 
-    case .cloudThumb(let absPath, let host, let thumbVersion):
-      guard let cache = thumbCache, let client = resolvedThumbClient(for: host) else { return nil }
-      // A disk hit must not queue behind the gate's network fetches (#6017).
-      if let cached = await cache.get(host: host, absPath: absPath, version: thumbVersion) {
-        return cached
-      }
-      return await cloudGate.fetch(key: "\(host)|\(absPath)|\(thumbVersion ?? "")") {
-        await Self.fetchCloudThumb(
-          host: host,
-          absPath: absPath,
-          version: thumbVersion,
-          cache: cache,
-          client: client
-        )
-      }
-
     case .photoKit(let localID):
       return await photoKitGate.fetch(key: localID) {
         await Self.fetchPhotoKitThumb(localID: localID)
@@ -181,13 +91,7 @@ actor ThumbnailProvider {
   ///     embedded camera preview on first request), 1280 px long edge. The
   ///     pre-#2009 `<key>_1600.jpg` scheme is retired — it lived at a
   ///     different path, which is why the reader needs no version gate.
-  ///   - sourceless local (cloud/self-hosted browse): the source's own
-  ///     `preview(for:)` — `CloudSource` serves the server-generated
-  ///     1280 px `/api/fs/preview` artifact.
-  ///   - cloud timeline: `CloudThumbClient.preview` → the same
-  ///     `/api/fs/preview` tier. (NOT `thumb(size:)` — the server keeps one
-  ///     mtime-checked thumb file per RAW, so a larger `size` request just
-  ///     returns the cached 512 px grid thumb.)
+  ///   - sourceless local (SMB): the source's own `previewOutcome(for:)`.
   ///   - PhotoKit: `PHImageManager` high-quality request at `maxDimension`.
   func preview(for source: ThumbnailSource, maxDimension: CGFloat = 2_048) async -> Data? {
     await previewOutcome(for: source, maxDimension: maxDimension).data
@@ -206,18 +110,6 @@ actor ThumbnailProvider {
         }
         return .data(data)
       }
-      // The asset's OWN preview resolver, when it has one, is
-      // authoritative in both directions (#2385) — exactly as
-      // `thumbnailProvenance` is for `PreviewViewVM.thumbnailSource`.
-      // A mixed sibling list (the unified Timeline's iPhone Preview,
-      // which spans several Maple Cloud servers) has no single ambient
-      // `ImageSource` that's correct for every asset in it, so falling
-      // back to `box` when this returns nil would just re-ask the wrong
-      // server — the request is host-specific and 404s there, which is
-      // what left a cross-server sibling stuck at its grid thumbnail.
-      if let displayPreviewProvider = ref.displayPreviewProvider {
-        return await displayPreviewProvider()
-      }
       guard let imageSource = box?.source else { return .notFound(reason: "no source") }
       let imageRef = ImageRef(
         id: ref.stableID ?? ref.id.uuidString,
@@ -226,11 +118,6 @@ actor ThumbnailProvider {
         scopeParentURL: ref.scopeParentURL
       )
       return await imageSource.previewOutcome(for: imageRef)
-    case .cloudThumb(let absPath, let host, _):
-      guard let client = resolvedThumbClient(for: host) else {
-        return .notFound(reason: "no client for host")
-      }
-      return await client.previewOutcome(absPath: absPath)
     case .photoKit(let localID):
       guard PHAsset.fetchAssets(withLocalIdentifiers: [localID], options: nil).count > 0 else {
         return .notFound(reason: "photokit asset missing")
@@ -251,9 +138,8 @@ actor ThumbnailProvider {
   /// returns `nil` on any miss without blocking or doing I/O.
   ///
   /// Backed by `ThumbnailDiskCache.syncPeekCache` (an `NSCache`, thread-safe).
-  /// Only effective for `.local` and `.photoKit` sources loaded through
-  /// `ThumbnailLoader` / `ThumbnailDiskCache` — cloud thumbs (routed through
-  /// `CloudThumbCache`) always return `nil` here.
+  /// Effective for `.local` and `.photoKit` sources loaded through
+  /// `ThumbnailLoader` / `ThumbnailDiskCache`.
   ///
   /// Key derivation mirrors `ThumbnailLoader.load(for:from:)`:
   ///   - URL-backed local assets: `ThumbnailDiskCache.memoryKey(for:)`, a
@@ -269,25 +155,6 @@ actor ThumbnailProvider {
       return ThumbnailDiskCache.shared.syncPeekData(for: url)
     case .photoKit(let localID):
       return ThumbnailDiskCache.shared.syncPeekData(forKey: localID)
-    case .cloudThumb:
-      return nil  // cloud cache not synchronously peekable
-    }
-  }
-}
-
-// MARK: - Cloud thumb fetch + cache
-
-extension ThumbnailProvider {
-  /// Cloud thumb fetch with cache (`CloudThumbCache.bytes`).
-  fileprivate static func fetchCloudThumb(
-    host: String,
-    absPath: String,
-    version: String?,
-    cache: CloudThumbCache,
-    client: CloudThumbClient
-  ) async -> Data? {
-    await cache.bytes(host: host, absPath: absPath, version: version) {
-      try await client.thumb(absPath: absPath, version: version)
     }
   }
 }
@@ -297,9 +164,7 @@ extension ThumbnailProvider {
 extension ThumbnailProvider {
   /// PHImageManager fast path — Photos' preview cache makes this ~5–50 ms.
   ///
-  /// Hoisted verbatim from `CloudTimelineMergedCell.fetchPhotoKitThumb`
-  /// (CloudTimelineView.swift). One copy here; both old cells will delegate
-  /// here in M1/M2. The `Latch` pattern prevents the completion handler from
+  /// The `Latch` pattern prevents the completion handler from
   /// resuming the continuation twice (Photos can call back multiple times for
   /// opportunistic delivery).
   fileprivate static func fetchPhotoKitThumb(localID: String) async -> Data? {
@@ -451,8 +316,7 @@ extension ThumbnailProvider {
 // MARK: - Preview support
 
 extension ThumbnailProvider {
-  /// Provider for SwiftUI `#Preview`s: a local-only provider (no cloud deps,
-  /// so it never hits the network). Preview items use bogus ids, so `.photoKit`
+  /// Provider for SwiftUI `#Preview`s. Preview items use bogus ids, so `.photoKit`
   /// finds no `PHAsset` and `.local` has no bytes — every load resolves to `nil`
   /// and cells render the placeholder. (It is not a hard stub; it simply has
   /// nothing real to load in a preview.)

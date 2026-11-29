@@ -9,8 +9,6 @@
 // `AppShell+FolderContextMenu.swift`'s rename path uses, plus a real
 // reload when the moved subtree is what's on screen (its asset URLs are
 // dead the moment the directory moves).
-//
-// Cloud destinations and moves are implemented in AppShell+CloudFolderMove.swift (#4017).
 
 import MapleCore
 import SwiftUI
@@ -84,9 +82,6 @@ extension AppShell {
         folderURL, into: URL(fileURLWithPath: destinationID), rootBookmark: rootBookmark)
     case .smb(let share, let path):
       moveSMBFolder(path, into: destinationID, share: share)
-    case .cloud(let server, let libraryID, let rootPath, let path):
-      moveCloudFolder(
-        server: server, libraryID: libraryID, rootPath: rootPath, path: path, into: destinationID)
     }
   }
 

@@ -15,16 +15,7 @@ extension View {
         onLoad: @escaping () async -> [TrashBrowserRow],
         onRestore: @escaping (TrashBrowserRow) async -> TrashRowActionOutcome,
         onPermanentlyDelete: @escaping (TrashBrowserRow) async -> TrashRowActionOutcome,
-        onDismissBrowser: @escaping () -> Void,
-        /// Folder-level restore (#2751) — Cloud only. Passed unconditionally
-        /// by every call site (simpler wiring); THIS function is the single
-        /// place that gates it to `nil` for a non-Cloud `context` below
-        /// (Copilot review, PR #3178: gating at each `AppShell` call site
-        /// individually risked one of the two — Mac/iPad, iPhone — drifting
-        /// out of sync and leaking the "Restore Folder" affordance into
-        /// Local/SMB, which have no server-side batch-restore-by-folder
-        /// route for it to call).
-        onRestoreFolder: ((String) async -> TrashRowActionOutcome)? = nil
+        onDismissBrowser: @escaping () -> Void
     ) -> some View {
         self
             .sheet(isPresented: Binding(
@@ -39,11 +30,7 @@ extension View {
                     onLoad: onLoad,
                     onRestore: onRestore,
                     onPermanentlyDelete: onPermanentlyDelete,
-                    onDismiss: { trashBrowserContext.wrappedValue = nil },
-                    onRestoreFolder: {
-                        if case .cloud = context { return onRestoreFolder }
-                        return nil
-                    }()
+                    onDismiss: { trashBrowserContext.wrappedValue = nil }
                 )
             }
     }

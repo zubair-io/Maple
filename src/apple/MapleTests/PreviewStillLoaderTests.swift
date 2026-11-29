@@ -77,30 +77,30 @@ final class PreviewStillLoaderTests: XCTestCase {
   }
 
   func testAFailedDisplayTierIsRetriedUntilItLands() async throws {
-    let script = OutcomeScript([.indexing(retryAfter: 0), .data(try encodedImage(size: 48))])
+    let script = ScriptedPreviewSource([.unreachable, .bytes(try encodedImage(size: 48))])
     let loader = PreviewStillLoader(
-      asset: makeCloudRef(script: script), source: nil, provider: .local())
+      asset: makeShareRef(), source: script, provider: .local())
     await loader.loadDisplayTier(maxDimension: 2048)
-    XCTAssertEqual(loader.image?.width, 48, "the 202 must be retried, not final")
+    XCTAssertEqual(loader.image?.width, 48, "the failed read must be retried, not final")
     let calls = await script.calls
     XCTAssertEqual(calls, 2)
   }
 
   func testANotFoundDisplayTierSettlesWithoutRetrying() async throws {
-    let script = OutcomeScript([.notFound(reason: "http 404")])
+    let script = ScriptedPreviewSource([.missing])
     let loader = PreviewStillLoader(
-      asset: makeCloudRef(script: script), source: nil, provider: .local())
+      asset: makeShareRef(), source: script, provider: .local())
     await loader.loadDisplayTier(maxDimension: 2048)
     XCTAssertTrue(loader.isDisplayTierSettled, "zooming past the still may now render")
     await loader.loadDisplayTier(maxDimension: 2048)
     let calls = await script.calls
-    XCTAssertEqual(calls, 1, "a revisit does not repeat the 404")
+    XCTAssertEqual(calls, 1, "a revisit does not repeat the missing read")
   }
 
   func testATransientFailureLetsTheRenderStartWhileItRetries() async throws {
-    let script = OutcomeScript([.indexing(retryAfter: 30)])
+    let script = ScriptedPreviewSource([.unreachable])
     let loader = PreviewStillLoader(
-      asset: makeCloudRef(script: script), source: nil, provider: .local())
+      asset: makeShareRef(), source: script, provider: .local())
     let retrying = Task { await loader.loadDisplayTier(maxDimension: 2048) }
     let deadline = ContinuousClock.now.advanced(by: .seconds(5))
     while !loader.isDisplayTierSettled, ContinuousClock.now < deadline {
@@ -114,29 +114,27 @@ final class PreviewStillLoaderTests: XCTestCase {
   /// A single-tier source's display tier is one artifact: the visible page's
   /// own display-tier load fetches it, so its first paint must not as well.
   func testTheVisiblePageDoesNotFetchASingleTierTwice() async throws {
-    let script = OutcomeScript([.data(try encodedImage(size: 48))])
+    let script = ScriptedPreviewSource([.bytes(try encodedImage(size: 48))])
     let visible = PreviewStillLoader(
-      asset: makeCloudRef(script: script), source: nil, provider: .local())
+      asset: makeShareRef(), source: script, provider: .local())
     await visible.loadFirstPaint(displayTierDimension: 2048, isVisible: true)
     let afterVisible = await script.calls
     XCTAssertEqual(afterVisible, 0)
 
     let neighbour = PreviewStillLoader(
-      asset: makeCloudRef(script: script), source: nil, provider: .local())
+      asset: makeShareRef(), source: script, provider: .local())
     await neighbour.loadFirstPaint(displayTierDimension: 2048, isVisible: false)
     XCTAssertEqual(neighbour.image?.width, 48, "a neighbour with no thumbnail still paints")
   }
 
   // MARK: Fixtures
 
-  private func makeCloudRef(script: OutcomeScript) -> AssetRef {
-    let id = "fs:/srv/photos/Library/IMG_\(UUID().uuidString).dng"
-    return AssetRef(
+  private func makeShareRef() -> AssetRef {
+    AssetRef(
       displayName: "IMG_0.dng",
       hintExtension: "dng",
-      stableID: id,
-      thumbnailProvenance: .cloud(server: URL(string: "https://a.example.invalid")!),
-      displayPreviewProvider: { await script.next() },
+      stableID: "smb:/photos/Library/IMG_\(UUID().uuidString).dng",
+      thumbnailProvenance: .smb,
       bytesProvider: { Data() }
     )
   }
@@ -159,15 +157,30 @@ final class PreviewStillLoaderTests: XCTestCase {
   }
 }
 
-/// Serves scripted display-tier outcomes in order, repeating the last.
-private actor OutcomeScript {
-  private let outcomes: [PreviewFetchOutcome]
+/// Serves scripted display-tier reads in order, repeating the last.
+private actor ScriptedPreviewSource: ImageSource {
+  enum Step {
+    case bytes(Data)
+    case missing
+    case unreachable
+  }
+
+  private let steps: [Step]
   private(set) var calls = 0
 
-  init(_ outcomes: [PreviewFetchOutcome]) { self.outcomes = outcomes }
+  init(_ steps: [Step]) { self.steps = steps }
 
-  func next() -> PreviewFetchOutcome {
+  func images() async throws -> [ImageRef] { [] }
+  func thumb(for ref: ImageRef) async throws -> Data? { nil }
+  func rawBytes(for ref: ImageRef) async throws -> Data { Data() }
+  func writeXMP(_ sidecar: Sidecar, for ref: ImageRef) async throws {}
+
+  func preview(for ref: ImageRef) async throws -> Data? {
     defer { calls += 1 }
-    return outcomes[min(calls, outcomes.count - 1)]
+    switch steps[min(calls, steps.count - 1)] {
+    case .bytes(let data): return data
+    case .missing: return nil
+    case .unreachable: throw URLError(.timedOut)
+    }
   }
 }

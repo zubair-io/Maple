@@ -8,14 +8,13 @@
 //                            callbacks fanned out (file: AppShellSidebar.swift)
 //   • AppShellMacLayout    — Mac/iPad NavigationSplitView, Browse +
 //                            Full-image variants  (file: AppShellMacLayout.swift)
-//   • PhoneTabShell        — iPhone bottom-tab shell (Library / Search /
-//                            Settings) with a per-tab NavigationStack.
+//   • PhoneTabShell        — iPhone bottom-tab shell (Library / Settings)
+//                            with a per-tab NavigationStack.
 //                            (file: PhoneTabShell.swift, #if os(iOS);
 //                            wraps PhoneLibraryView → AppShellIPhoneShell)
 //
 // Action methods live in sibling extensions (slice 3):
 //   • AppShell+FolderActions   — local folder source + sandbox scope
-//   • AppShell+CloudActions    — Maple Cloud library + thumbnail wiring
 //   • AppShell+PhotoKitActions — PhotoKit + SMB
 //   • AppShell+UITestFixture   — UITest cold-start fast path (slice 6, #if DEBUG)
 //
@@ -32,7 +31,6 @@
 import MapleCore
 import OSLog
 import SwiftUI
-import WidgetKit
 
 #if os(iOS)
   import UIKit
@@ -43,30 +41,9 @@ private let appShellLog = Logger(subsystem: "app.justmaple.aperture", category: 
 // MARK: - AppShell
 
 struct AppShell: View {
-  /// Resolves an `AuthSession` for a Self-Hosted server URL (created +
-  /// bootstrapped on first request, cached at the `MapleApp` scope).
-  /// Plan 2026-04-28-passkey-auth Task B8.
-  let sessionFor: @MainActor (URL) -> AuthSession
-
-  @MainActor
-  init(sessionFor: @escaping @MainActor (URL) -> AuthSession = AppShell.defaultSessionResolver) {
-    self.sessionFor = sessionFor
-  }
-
-  /// Fallback for previews / tests — not cached across calls. Production
-  /// path always passes the real resolver from `MapleApp`. Hoisted to a
-  /// static method so the `init` default can reference it without
-  /// constructing an `AuthSession` from a non-MainActor synchronous
-  /// closure (which the compiler rejects).
-  @MainActor
-  static func defaultSessionResolver(_ server: URL) -> AuthSession {
-    AuthSession(server: server, client: AuthClient(server: server))
-  }
-
   // NOTE: several `@State` properties below dropped `private` to
   // default-internal so the sibling action extensions
-  // (`AppShell+FolderActions.swift` / `+CloudActions.swift` /
-  // `+PhotoKitActions.swift`) can read and write them. The widened set
+  // (`AppShell+FolderActions.swift` / `+PhotoKitActions.swift`) can read and write them. The widened set
   // is the minimum required by those extensions — properties used only
   // by `body` / layout code stay `private`.
   @State var browseVM = BrowseViewModel()
@@ -119,32 +96,12 @@ struct AppShell: View {
   // Sidebar selection (single active row across the whole tree).
   @State var librarySelection: LibrarySelection = .none
 
-  /// Absolute path inside the currently-open cloud library. Equal to
-  /// the library's root path immediately after picking, then bumped
-  /// by `navigateFolder` when the user drills into a subfolder. The
-  /// sidebar reads this to (a) auto-expand the ancestor chain on
-  /// cold start and (b) highlight the matching tree row. Persisted
-  /// via `SourceSelection.cloudLibrary` so cold-start restores the
-  /// deep path the user left off at.
-  @State var cloudCurrentPath: String? = nil
-  @State var cloudFolderMove = CloudFolderMoveVM()
   #if os(iOS)
     @State var browseBackTarget: String?
   #endif
 
   // Sheet state.
   @State var showSMBSheet = false
-  /// Single AddMapleCloudSheet entry point. `nil` means hidden;
-  /// `.fresh` means the user clicked "+"; `.prefilled(serverText)` means
-  /// a saved server needs fresh sign-in. Modeling
-  /// presentation + payload as one optional eliminates the "what
-  /// was the prefill last time?" hazard from a separate `@State`.
-  @State var addCloudSheetTarget: AddCloudSheetTarget?
-  /// #1381 — the cloud folder to reopen after a re-sign-in triggered by an
-  /// auth error. Set alongside `addCloudSheetTarget = .prefilled(...)`;
-  /// replayed (then cleared) by the sheet's `onSignedIn`.
-  @State var pendingCloudReopen: PendingCloudOpen?
-
   // Dynamic toolbar title — reflects the last-loaded source/filter.
   @State var libraryTitle: String = "All"
 
@@ -180,12 +137,7 @@ struct AppShell: View {
   /// user hits "Merge to panorama…" and torn down (session reset) on
   /// cancel or navigation away. Uses RustPanoStitcher (M4, #1234) so the
   /// real FFI stitch runs; MockPanoStitcher is retained for unit tests only.
-  @State var panoMergeSession: PanoMergeSession = PanoMergeSession(
-    stitcher: RustPanoStitcher(), backgroundPause: EnginePanoPause.forThisPlatform)
-  /// The two places a merge can run (#5488): this device, and the Maple
-  /// server the selected frames live on (set by `openPanoramaMerge`).
-  @State var panoDeviceStitcher = RustPanoStitcher()
-  @State var panoServerStitcher: ServerPanoStitcher?
+  @State var panoMergeSession = PanoMergeSession(stitcher: RustPanoStitcher())
 
   /// True when an image surface is open (`.preview` or `.editing`) — i.e.
   /// the center column is showing an image, not the browse grid. The
@@ -254,116 +206,6 @@ struct AppShell: View {
     @State var phoneBatchExport: PhoneBatchExportRequest?
     @State var phoneMoveRequest: PhoneAssetMoveRequest?
   #endif
-
-  /// Set when the user selects a cloud library in Timeline view mode;
-  /// when non-nil the center column renders CloudTimelineView instead
-  /// of BrowseGrid. Cleared on every other selection so we don't ghost-
-  /// render across mode changes.
-  @State var cloudTimelineVM: CloudTimelineViewModel?
-
-  /// Thumb client + cache for the active cloud timeline. Constructed
-  /// once in `loadCloudLibrary` alongside `cloudTimelineVM` and reused
-  /// for the whole lifetime of that VM. Previously these were rebuilt
-  /// per render inside the SwiftUI body, which constructed a fresh
-  /// `AuthenticatedHTTPClient` actor each time and defeated its
-  /// 401-refresh coalescer — under load N parallel cells would each
-  /// fire `/api/auth/refresh`, all but one would fail (refresh tokens
-  /// are single-use server-side), and the user would get force-signed
-  /// out.
-  @State var cloudTimelineThumbClient: CloudThumbClient?
-  @State var cloudTimelineThumbCache: CloudThumbCache?
-
-  /// Set when the user selects the sidebar's TIMELINE row (`.allSources`,
-  /// #2271/#2273); when non-nil the center column renders
-  /// `AllSourcesTimelineView` instead of `CloudTimelineView`/`BrowseGrid`.
-  /// Cleared on every other selection, same discipline as
-  /// `cloudTimelineVM`. Unlike the single-library timeline this VM
-  /// carries its OWN per-server thumb clients (`thumbClientsByHost`) —
-  /// a grid spanning several servers has no single fixed
-  /// `CloudThumbClient` to hand the center column, so there's no
-  /// `allSourcesTimelineThumbClient` counterpart to `cloudTimelineThumbClient`.
-  @State var allSourcesTimelineVM: AllSourcesTimelineViewModel?
-  /// Stable Timeline sibling refs across redraws (#4714); a class in
-  /// `@State` so the memo can be filled from a body-evaluated helper.
-  @State var timelinePreviewSiblingCache = TimelinePreviewSiblingCache()
-  /// Shared disk cache for the all-sources timeline's thumbs. One
-  /// instance for the VM's lifetime, same rationale as
-  /// `cloudTimelineThumbCache` — `CloudThumbCache` is host-keyed, so one
-  /// cache safely serves every connected server.
-  @State var allSourcesTimelineThumbCache: CloudThumbCache?
-
-  /// Set when the user selects the sidebar's MAP row (#2830); when
-  /// non-nil the center column renders `MapView` instead of
-  /// `BrowseGrid`/`CloudTimelineView`/`AllSourcesTimelineView`. Cleared
-  /// on every other selection, same discipline as `allSourcesTimelineVM`.
-  /// Account-wide (no libraryID) — same scoping as the phone Search tab,
-  /// resolved via `resolveSearchServerURL()`. See `AppShell+Map.swift`.
-  @State var mapVM: MapViewModel?
-  /// Thumb client + cache for the map's single-photo pins. Built
-  /// alongside `mapVM` for the same 401-refresh-coalescer reason as
-  /// `cloudTimelineThumbClient`.
-  @State var mapThumbClient: CloudThumbClient?
-  @State var mapThumbCache: CloudThumbCache?
-  /// Why `.map` has no `mapVM` to render yet (#2848) — `nil` only while
-  /// `mapVM` is non-nil or `.map` isn't the current selection.
-  /// `AppShellCenterColumn` renders `MapEmptyState(reason:)` from this
-  /// instead of falling through to the browse grid when `.map` is
-  /// selected but `mapVM` is still nil. Set by `openMap()`
-  /// (`AppShell+Map.swift`); cleared below on any non-`.map` selection.
-  @State var mapUnavailableReason: MapUnavailableReason?
-
-  /// Histogram client for the currently-open cloud asset (#633). Set
-  /// when `openCloudAsset(_:server:)` builds the editor session — the
-  /// AuthenticatedHTTPClient is reused with the existing
-  /// `cloudTimelineThumbClient` to preserve the 401-refresh coalescer.
-  /// `nil` when no cloud asset is selected, which short-circuits
-  /// `HistogramBlock` back to the placeholder.
-  @State var cloudHistogramClient: CloudHistogramClient?
-
-  /// Asset-detail client for the currently-open cloud asset — feeds the
-  /// InfoPanel's `EnrichmentBlock` (description / OCR / transcript).
-  /// Built alongside `cloudHistogramClient` from the same
-  /// AuthenticatedHTTPClient; `nil` when no cloud asset is open, which
-  /// hides the enrichment section for local / PhotoKit assets.
-  @State var cloudAssetDetailClient: CloudAssetDetailClient?
-
-  /// Active CloudSource for the merged Photos+Cloud timeline. Non-nil when
-  /// a PhotoKit filter is active AND BackupSettings.isConfigured. Cleared
-  /// when the user switches to a non-PhotoKit source.
-  @State var mergedCloudSource: CloudSource?
-
-  // MARK: - Cloud search
-
-  /// Whether the cloud search UI is showing. When true the center column
-  /// renders `CloudSearchView` instead of the grid / timeline. Toggled by
-  /// the toolbar magnifying-glass; only meaningful while a cloud library
-  /// is selected (see `searchAvailable`).
-  @State var isSearchActive = false
-  /// Data model for the active search session — constructed by
-  /// `activateSearch()`, torn down by `deactivateSearch()`.
-  @State var searchVM: SearchViewModel?
-  /// Thumb client + cache for search result cells. Built alongside
-  /// `searchVM` and reused for the session so the AuthenticatedHTTPClient's
-  /// 401-refresh coalescer isn't defeated by per-cell client churn (same
-  /// rationale as the timeline thumb client).
-  @State var searchThumbClient: CloudThumbClient?
-  @State var searchThumbCache: CloudThumbCache?
-  #if os(iOS)
-    /// A widget/URL deep-link or Map pin tap's `SearchParams`, waiting to be
-    /// applied to the iPhone Search tab's account-wide session (#3163).
-    /// `switchToPhoneSearchTab(seeding:libraryID:)` (AppShell+PhoneSearchSeed.swift) sets
-    /// this AND flips `cm.tab.shell` to `"search"`; `PhoneSearchTab` applies
-    /// it once its session is ready and clears it after submitting. iPhone
-    /// only — mac/iPad seed `searchVM` directly via `activateSearch`.
-    @State var pendingPhoneSearchSeed: SearchParams?
-  #endif
-
-  /// Search is only available against a Maple Cloud library — local /
-  /// PhotoKit / SMB sources have no server-side index to query.
-  var searchAvailable: Bool {
-    if case .cloudLibrary = librarySelection { return true }
-    return false
-  }
 
   // The root bookmark for the currently-open folder tree — used to claim
   // security scope when the user clicks a sub-folder cell inside the grid.
@@ -442,7 +284,7 @@ struct AppShell: View {
   @State var assetTrashTask: Task<Void, Never>?
   @State var assetTrashResults: [AssetTrashItemResult]?
   /// In-app Trash browser (#2653) — `.maple/trash`-backed sources
-  /// (iOS/iPadOS Filesystem, SMB) and Cloud. `nil` when not shown; set by
+  /// (iOS/iPadOS Filesystem, SMB). `nil` when not shown; set by
   /// the toolbar's "Trash" button for the current source.
   @State var trashBrowserContext: TrashBrowserContext?
   /// Throwaway connection backing the Trash browser when `trashBrowserContext`
@@ -473,28 +315,20 @@ struct AppShell: View {
   }
 
   /// iPad Browse puts the page name, filters and controls on one floating
-  /// row (#5435); the Mac keeps its window toolbar. The folder grid, the
-  /// timelines and the map share it; search keeps the navigation bar.
+  /// row (#5435); the Mac keeps its window toolbar.
   private var browseHeaderModel: BrowseHeaderModel? {
     #if os(iOS)
-      let isMap = mapVM != nil || mapUnavailableReason != nil
-      let showsFolderGrid = !isMap && allSourcesTimelineVM == nil && cloudTimelineVM == nil
       let isSidebarVisible = columnVisibility == .all || columnVisibility == .doubleColumn
-      let isSearching = isSearchActive && searchVM != nil
-      return isSearching
-        ? nil
-        : BrowseHeaderModel(
-          title: libraryTitle,
-          displayMode: isMap ? nil : $browseDisplayMode,
-          onBack: showsFolderGrid ? browseParentFolderAction : nil,
-          searchAvailable: searchAvailable,
-          isSidebarVisible: isSidebarVisible,
-          onOpenSearch: { toggleSearch() },
-          onSettings: { showAppSettings() },
-          onToggleSidebar: {
-            withAnimation { columnVisibility = isSidebarVisible ? .detailOnly : .all }
-          }
-        )
+      return BrowseHeaderModel(
+        title: libraryTitle,
+        displayMode: $browseDisplayMode,
+        onBack: browseParentFolderAction,
+        isSidebarVisible: isSidebarVisible,
+        onSettings: { showAppSettings() },
+        onToggleSidebar: {
+          withAnimation { columnVisibility = isSidebarVisible ? .detailOnly : .all }
+        }
+      )
     #else
       return nil
     #endif
@@ -622,7 +456,7 @@ struct AppShell: View {
       // branch never references it and always renders the pane shell directly.
       #if os(iOS)
         if MapleShellKind.current == .phoneTab {
-          // iPhone idiom → bottom-tab shell (Library / Search / Settings),
+          // iPhone idiom → bottom-tab shell (Library / Settings),
           // each tab a NavigationStack. Always phone-tier; no
           // GeometryReader needed (width is implicitly <768pt).
           phoneTabShell
@@ -634,15 +468,7 @@ struct AppShell: View {
         paneShellWithLayout
       #endif
     }
-    // #633 — InfoPanel/HistogramBlock reads this. nil ⇒ placeholder
-    // (local/PhotoKit assets, no cloud asset open). Set + cleared by
-    // `openCloudAsset` / the library-selection reset below.
     .environment(\.batchAdjustmentLibrary, batchAdjustmentLibrary)
-    .environment(\.cloudHistogramClient, cloudHistogramClient)
-    // InfoPanel/EnrichmentBlock reads this. nil ⇒ no enrichment section
-    // (local/PhotoKit assets, no cloud asset open). Set + cleared
-    // alongside `cloudHistogramClient`.
-    .environment(\.cloudAssetDetailClient, cloudAssetDetailClient)
     // Info pane's clickable file-path row → open the asset's containing
     // folder in browse (#2518). Re-injected across the iPhone info sheet.
     .environment(
@@ -650,13 +476,6 @@ struct AppShell: View {
       RevealFolderAction { asset in
         revealContainingFolder(of: asset)
       }
-    )
-    // Face chips → search for a person by name (#2518). This is the
-    // mac/iPad behavior (cloud search overlay); `PhoneTabShell` overrides
-    // it for the iPhone global Search tab.
-    .environment(
-      \.searchForText,
-      SearchTextAction { query in activateSearch(query: query) }
     )
     // Inline single-asset rename (#2638). Re-injected across the iPhone
     // info sheet + PreviewView's inspector/sheet/popover (see
@@ -735,95 +554,6 @@ struct AppShell: View {
           connectSMB(credentials: creds)
         }, onCancel: { showSMBSheet = false })
     }
-    .sheet(item: $addCloudSheetTarget) { target in
-      AddMapleCloudSheet(
-        prefilledDomain: target.prefill,
-        onDismiss: {
-          addCloudSheetTarget = nil
-          // The user backed out of re-signing-in — drop any pending
-          // folder reopen so it can't replay on a later sign-in.
-          pendingCloudReopen = nil
-        },
-        onSignedIn: { url, tokens, _ in
-          Task { @MainActor in
-            try? await TokenStore.saveAsync(tokens, server: url)
-            CloudServerRegistry.shared.register(url)
-            // Refresh the per-server AuthSession cache so the
-            // sidebar sees the user as signed in immediately.
-            let session = sessionFor(url)
-            await session.bootstrapAndRestore()
-            addCloudSheetTarget = nil
-            reopenMapIfAwaitingSignIn(to: url)
-            // #1381: if this sign-in was triggered by a folder open
-            // that hit an auth error, replay that load now so the
-            // user lands on their photos, not the error screen.
-            if let pending = pendingCloudReopen, pending.serverID == url {
-              pendingCloudReopen = nil
-              // The user chose nothing here: a replay must not forget the
-              // unreachable drive the restore is holding on to.
-              SourceRestore.asRestore {
-                loadCloudLibrary(
-                  serverID: pending.serverID,
-                  folderID: pending.folderID,
-                  libraryPath: pending.libraryPath)
-              }
-            }
-          }
-        }
-      )
-    }
-    .onChange(of: librarySelection) { _, newValue in
-      // Close any active search when the user changes what they're
-      // looking at — the search VM is scoped to one library, so it
-      // would otherwise show stale results against the new selection.
-      // Teardown-only: the new selection's own load repopulates the
-      // center column, so we must not also trigger a restore here.
-      if isSearchActive { tearDownSearch() }
-      // Cloud-current-path + Timeline VM are both only meaningful
-      // while a cloud library is selected. Drop both on any
-      // non-cloud selection so the sidebar tree's auto-expand /
-      // highlight + the center column's Timeline don't ghost
-      // across mode changes.
-      if case .cloudLibrary = newValue {
-        // Keep the state for the active source.
-      } else {
-        cloudCurrentPath = nil
-        cloudTimelineVM = nil
-        cloudTimelineThumbClient = nil
-        cloudTimelineThumbCache = nil
-        cloudHistogramClient = nil
-        cloudAssetDetailClient = nil
-      }
-      // All-sources Timeline VM (#2271/#2273) is only meaningful while
-      // `.allSources` is selected — drop it on any other selection so
-      // the center column doesn't ghost-render it after the user picks
-      // a folder / library / Photos filter.
-      if case .allSources = newValue {
-        // Keep the state for the active source.
-      } else {
-        allSourcesTimelineVM = nil
-        allSourcesTimelineThumbCache = nil
-      }
-      // Map VM (#2830) is only meaningful while `.map` is selected —
-      // drop it on any other selection so the center column doesn't
-      // ghost-render it after the user picks a folder / library /
-      // Timeline / Photos filter.
-      if case .map = newValue {
-        // Keep the state for the active source.
-      } else {
-        mapVM = nil
-        mapThumbClient = nil
-        mapThumbCache = nil
-        mapUnavailableReason = nil
-      }
-      // Merged timeline only valid while a PhotoKit filter is active.
-      if case .photosFilter = newValue {
-        // Keep mergedCloudSource for the active Photos filter.
-      } else {
-        mergedCloudSource = nil
-        browseVM.clearMerged()
-      }
-    }
     .task { await PanoContinuedProcessing.shared.observe(panoMergeSession) }
     .task {
       LaunchTimeline.shared.mark(.shellAppeared)
@@ -865,15 +595,6 @@ struct AppShell: View {
       // launch-time cadence (`docs/spec/08-io.md` § "Deletion sweep").
       // Implementation: AppShell+Trash.swift.
       sweepExpiredMapleTrashIfDue()
-      // Tear down File Provider domains for servers that are no longer
-      // connected. Without this, a server removed in a prior session
-      // (or one whose teardown was interrupted) leaves an orphaned
-      // domain whose extension keeps polling the gone/rebuilt server —
-      // an unrecoverable "bad signature" 401 loop with no UI to clear it.
-      // Runs after the restore: it is fileproviderd round trips the first
-      // grid never depends on (#6010).
-      await FileProviderDomainController().reconcile(
-        validServerURLs: CloudServerRegistry.shared.servers)
     }
     // Warm-launch delivery. An `.onOpenURL` while the app is
     // already foregrounded sets `pendingDestination`; we observe
@@ -974,30 +695,12 @@ struct AppShell: View {
       editorDetailVisible: $editorDetailVisible,
       libraryTitle: libraryTitle,
       selectedSession: selectedSession,
-      cloudTimelineVM: cloudTimelineVM,
-      cloudTimelineThumbClient: cloudTimelineThumbClient,
-      cloudTimelineThumbCache: cloudTimelineThumbCache,
-      allSourcesTimelineVM: allSourcesTimelineVM,
-      allSourcesTimelineThumbCache: allSourcesTimelineThumbCache,
-      mapVM: mapVM,
-      mapThumbClient: mapThumbClient,
-      mapThumbCache: mapThumbCache,
-      mapUnavailableReason: mapUnavailableReason,
-      isSearchActive: isSearchActive,
-      searchVM: searchVM,
-      searchThumbClient: searchThumbClient,
-      searchThumbCache: searchThumbCache,
       browseDisplayMode: $browseDisplayMode,
       browseVM: browseVM,
       sessions: $sessions,
       sessionBuffer: browseSessionBuffer,
       sidebar: { sharedSidebar },
       toolbarContent: { browseToolbarContent },
-      onSelectCloudAsset: { asset, server in openCloudAsset(asset, server: server) },
-      onSelectMapPlace: { target in selectMapPlace(target) },
-      onSignInForMap: { server in signInForMap(server) },
-      onCloseSearch: { deactivateSearch() },
-      onSelectLocalAsset: { ref in openLocalTimelineAsset(ref) },
       onGrantPhotosAccess: { grantPhotosAccessAndLoad() },
       onNavigateFolder: { url in navigateFolder(url) },
       // #2779: folder-tile drop target in the grid, routed into the
@@ -1069,8 +772,7 @@ struct AppShell: View {
       // #2653: grid Delete-key/context-menu trash.
       onTrashAssets: { ids in trashSelectedAssets(ids: Set(ids)) },
       // #944 copy/paste/sync adjustments.
-      clipboard: adjustmentClipboard,
-      timelineFileActions: timelineFileActions()
+      clipboard: adjustmentClipboard
     )
     #if os(macOS)
       .sheet(item: $nativeExportSelection) { selection in
@@ -1086,7 +788,7 @@ struct AppShell: View {
       .onChange(of: phoneFolderLocationKey, initial: true) { refreshBrowseBackTarget() }
       .sheet(item: $settingsRequest) { request in
         NavigationStack {
-          SettingsView(initialTab: request.tab, sessionFor: sessionFor)
+          SettingsView(initialTab: request.tab)
         }
         .frame(minWidth: 540, minHeight: 480)
       }
@@ -1115,8 +817,7 @@ struct AppShell: View {
       onLoad: { await loadTrashBrowserRows() },
       onRestore: { row in await restoreTrashBrowserRow(row) },
       onPermanentlyDelete: { row in await permanentlyDeleteTrashBrowserRow(row) },
-      onDismissBrowser: { dismissTrashBrowser() },
-      onRestoreFolder: { relativePath in await restoreTrashBrowserFolder(relativePath) }
+      onDismissBrowser: { dismissTrashBrowser() }
     )
     // #2847: "Move Folder to…" destination picker. See
     // `AppShell+FolderMove.swift` / `FolderMoveSheets.swift`.
@@ -1206,7 +907,6 @@ struct AppShell: View {
   private var sharedSidebar: some View {
     AppShellSidebar(
       selection: $librarySelection,
-      cloudCurrentPath: cloudCurrentPath,
       onAddFolder: { showFilePicker = true },
       onPickFolder: { folder in openSavedFolder(folder) },
       onRemoveFolder: { folder in SavedFolderStore.remove(path: folder.path) },
@@ -1239,14 +939,6 @@ struct AppShell: View {
       onDropAssetsSMB: { share, ids, isCopy in
         handleAssetDrop(ids: ids, destination: .smb(share: share), copy: isCopy)
       },
-      onDropAssetsCloud: { server, libraryFolderID, libraryRootPath, absPath, ids, isCopy in
-        handleAssetDrop(
-          ids: ids,
-          destination: .cloud(
-            server: server, libraryFolderID: libraryFolderID,
-            libraryRootPath: libraryRootPath, absPath: absPath),
-          copy: isCopy)
-      },
       selectedAssetCount: browseVM.isSelecting
         ? browseVM.selectedAssets(sessions: sessions).count
         : browseVM.gridAssets(sessions: sessions).filter { $0.id == browseVM.selectedID }.count,
@@ -1275,85 +967,6 @@ struct AppShell: View {
       onListSMBDir: { share, path in
         await listSMBSubdirectories(share: share, path: path)
       },
-      onAddCloudServer: { addCloudSheetTarget = .fresh },
-      onPickCloudLibrary: { serverID, folderID, libraryPath in
-        loadCloudLibrary(serverID: serverID, folderID: folderID, libraryPath: libraryPath)
-      },
-      onListCloudDir: { url, absPath in
-        await listCloudDirFor(server: url, absPath: absPath)
-      },
-      onSignOutCloudServer: { url in
-        Task { @MainActor in
-          // Sign out keeps the server in the sidebar but
-          // invalidates its tokens. The user can sign back
-          // in by clicking the row (which falls through to
-          // the prefilled AddMapleCloudSheet via the no-
-          // credentials path in loadCloudLibrary).
-          let session = sessionFor(url)
-          await session.signOut()
-          // The widget's own sign-out callback is deliberately a
-          // no-op (an unattended 401 must not log the app out), so
-          // the EXPLICIT sign-out is where its timeline gets
-          // dropped — otherwise WidgetKit keeps the previous
-          // account's photo on screen for up to the 4-hour policy.
-          WidgetCenter.shared.reloadAllTimelines()
-        }
-      },
-      onSignInCloudServer: { url in
-        // Sidebar "Sign in" — present prefilled re-auth for this
-        // server. A pending folder reopen (if any) replays on success.
-        addCloudSheetTarget = .prefilled(CloudHost.signInPrefill(for: url))
-      },
-      sessionFor: sessionFor,
-      onRemoveCloudServer: { url in
-        Task { @MainActor in
-          // Remove drops tokens, the registry entry, AND the File
-          // Provider domain. Without the domain teardown the
-          // extension keeps running against a server that's gone
-          // from the UI — it reloads its persisted <host>.json
-          // config and mirrored tokens and polls the (now stale or
-          // rebuilt) server, surfacing as endless "bad signature"
-          // 401 loops with no way to recover from the UI.
-          let session = sessionFor(url)
-          await session.signOut()
-          CloudServerRegistry.shared.remove(url)
-          // Same reasoning as onSignOutCloudServer above.
-          WidgetCenter.shared.reloadAllTimelines()
-          if let domainID = FileProviderDomainController.domainIdentifier(for: url) {
-            // disable() clears local config + tokens even if it
-            // throws, so the polling stops regardless; log a throw
-            // so a failed File Provider teardown is visible.
-            do {
-              try await FileProviderDomainController().disable(domainIdentifier: domainID)
-            } catch {
-              appShellLog.error(
-                "File Provider teardown failed for removed server \(domainID, privacy: .public) (local state still cleared): \(error.localizedDescription, privacy: .public)"
-              )
-            }
-          }
-        }
-      },
-      onLoadCloudFolders: { url in
-        await loadCloudFoldersFor(url)
-      },
-      onCreateCloudFolder: { server, libraryFolderID, libraryRootPath, parentAbsPath, name in
-        createCloudFolder(
-          server: server, libraryFolderID: libraryFolderID,
-          libraryRootPath: libraryRootPath, parentAbsPath: parentAbsPath, name: name)
-      },
-      onRenameCloudFolder: { server, libraryFolderID, libraryRootPath, absPath, newName in
-        renameCloudFolder(
-          server: server, libraryFolderID: libraryFolderID,
-          libraryRootPath: libraryRootPath, absPath: absPath, newName: newName)
-      },
-      onTrashCloudFolder: { server, libraryFolderID, libraryRootPath, absPath in
-        trashCloudFolder(
-          server: server, libraryFolderID: libraryFolderID,
-          libraryRootPath: libraryRootPath, absPath: absPath)
-      },
-      onMoveCloudFolder: { server, libraryID, rootPath, path in
-        beginCloudFolderMove(server: server, libraryID: libraryID, rootPath: rootPath, path: path)
-      },
       // macOS Filesystem sources use the real OS Trash and have no
       // in-app Trash node — see `AppShell+Trash.swift`'s file header.
       // `showLocalTrashHandler` is `nil` on macOS so the sidebar's
@@ -1362,12 +975,6 @@ struct AppShell: View {
       onShowSMBTrash: { share in
         trashBrowserContext = .smb(share)
       },
-      onShowCloudTrash: { server, libraryFolderID, displayName in
-        trashBrowserContext = .cloud(
-          server: server, libraryFolderID: libraryFolderID, displayName: displayName)
-      },
-      onSelectTimeline: { openAllSourcesTimeline() },
-      onSelectMap: { openMap() },
       // OS file/folder drop-to-mount (#2649) — every sidebar row also
       // installs its OWN `URL.self` drop target (see
       // `LibrarySidebar.onDropURLs`'s doc comment for why a
@@ -1381,10 +988,10 @@ struct AppShell: View {
 
   #if os(iOS)
     /// iPhone tab-bar shell (responsive-program S1a, #597) — bottom
-    /// `TabView` with three per-tab NavigationStacks (Library / Search /
-    /// Settings). Library tab content is `PhoneLibraryView`, which wraps
-    /// the existing `AppShellIPhoneShell` drawer + center column. Search
-    /// is `PhoneSearchTab` (S7, #622); Settings embeds the existing `SettingsView`.
+    /// `TabView` with per-tab NavigationStacks (Library / Settings).
+    /// Library tab content is `PhoneLibraryView`, which wraps the existing
+    /// `AppShellIPhoneShell` drawer + center column; Settings embeds the
+    /// existing `SettingsView`.
     @ViewBuilder
     private var phoneTabShell: some View {
       PhoneTabShell(
@@ -1394,56 +1001,13 @@ struct AppShell: View {
         mode: mode,
         selectedSession: selectedSession,
         libraryTitle: phoneRootTitle,
-        cloudTimelineVM: cloudTimelineVM,
-        cloudTimelineThumbClient: cloudTimelineThumbClient,
-        cloudTimelineThumbCache: cloudTimelineThumbCache,
-        allSourcesTimelineVM: allSourcesTimelineVM,
-        allSourcesTimelineThumbCache: allSourcesTimelineThumbCache,
-        // #2886: forwarded to the Library tab's AppShellCenterColumn
-        // call site (PhoneTabShell → PhoneLibraryView →
-        // AppShellIPhoneShell) — same three values the Mac/iPad
-        // sidebar's MAP row feeds AppShellMacLayout.
-        mapVM: mapVM,
-        mapThumbClient: mapThumbClient,
-        mapThumbCache: mapThumbCache,
-        mapUnavailableReason: mapUnavailableReason,
         browseDisplayMode: $browseDisplayMode,
         browseVM: browseVM,
         rootBrowseVM: phoneRootBrowseVM,
         sessions: $sessions,
         sessionBuffer: browseSessionBuffer,
-        // ServerAdmin (#2766) reaches the Settings tab through here.
-        sessionFor: sessionFor,
-        phoneSearchSessionKey: phoneSearchSessionKey,
-        makePhoneSearchSession: { await makePhoneSearchSession() },
-        resolveSearchAsset: { asset, server in prepareCloudSession(asset, server: server) },
-        pendingSearchSeed: $pendingPhoneSearchSeed,
         sidebar: { sharedSidebar },
         toolbarContent: { browseToolbarContent },
-        // iPhone (#809): resolve the cloud / local timeline asset's
-        // session and hand its AssetRef back to PhoneTabShell, which pushes
-        // the S5 EditorView onto the Library tab's NavigationStack — rather
-        // than the legacy `openCloudAsset` / `openLocalTimelineAsset`
-        // mode-flip handlers used by the Mac / iPad pane shell above. The
-        // resolution logic (bytes provider, CloudSidecarStore, histogram
-        // client) is identical — only the navigation target differs.
-        onSelectCloudAsset: { asset, server in prepareCloudSession(asset, server: server) },
-        onSelectMapPlace: { target in selectMapPlace(target) },
-        onSignInForMap: { server in signInForMap(server) },
-        onSelectLocalAsset: { ref in
-          // Mirror the legacy `openLocalTimelineAsset` error handling
-          // (AppShell+PhotoKitActions.swift): a session-preparation
-          // failure must surface to the user via `browseVM.loadError`,
-          // not be silently swallowed by `try?` (which would turn the
-          // tap into a no-op). Returning `nil` tells `PhoneTabShell` not
-          // to push the S5 EditorView. (#809)
-          do {
-            return try prepareLocalTimelineSession(ref)
-          } catch {
-            browseVM.loadError = error
-            return nil
-          }
-        },
         onGrantPhotosAccess: { grantPhotosAccessAndLoad() },
         onNavigateFolder: { url in navigateFolder(url) },
         onOpenEditor: { asset in openEditor(for: asset) },
@@ -1452,10 +1016,6 @@ struct AppShell: View {
         onReadGridFilterMetadata: { asset in try await readGridFilterMetadata(for: asset) },
         makeEditSession: { asset in browseSession(for: asset) },
         onFullImageFallback: { mode = .browse },
-        timelinePreviewSiblingAssets: { ref in timelinePreviewSiblingAssets(for: ref) },
-        searchPreviewSiblingAssets: { ref, server in
-          await searchPreviewSiblingAssets(for: ref, server: server)
-        },
         onMergePanorama: { openPanoramaMerge() },
         onEditMetadata: { openBatchMetadata() },
         onBatchRename: { openBatchRename() },
@@ -1507,9 +1067,6 @@ struct AppShell: View {
         PhoneAssetMovePicker(
           assets: request.assets,
           source: request.source,
-          listCloudDirectory: { server, path in
-            await listCloudDirFor(server: server, absPath: path)
-          },
           onConfirm: { ids, destination in
             handleAssetDrop(ids: Set(ids), destination: destination, copy: false)
           }
@@ -1533,8 +1090,7 @@ struct AppShell: View {
         onLoad: { await loadTrashBrowserRows() },
         onRestore: { row in await restoreTrashBrowserRow(row) },
         onPermanentlyDelete: { row in await permanentlyDeleteTrashBrowserRow(row) },
-        onDismissBrowser: { dismissTrashBrowser() },
-        onRestoreFolder: { relativePath in await restoreTrashBrowserFolder(relativePath) }
+        onDismissBrowser: { dismissTrashBrowser() }
       )
       // #2847: same "Move Folder to…" picker as Mac/iPad.
       .folderMoveOverlay(vm: folderMove) { prompt, destination in
@@ -1555,7 +1111,6 @@ struct AppShell: View {
   @MainActor
   func dismissAllTransientUI() {
     showSMBSheet = false
-    addCloudSheetTarget = nil
     settingsRequest = nil
     #if os(iOS)
       isDrawerOpen = false
@@ -1568,7 +1123,7 @@ struct AppShell: View {
   /// `AppShellToolbar.swift`). Kept as a small computed property so each
   /// call site can write `.toolbar { browseToolbarContent }` without
   /// repeating the parameter list.
-  /// True on the iPhone tab-bar shell, where Library / Search / Settings
+  /// True on the iPhone tab-bar shell, where Library / Settings
   /// live in the bottom tab bar (so the toolbar omits them). Mirrors the
   /// `MapleShellKind.current` check in `body`. Always false on macOS.
   private var isCompactShell: Bool {
@@ -1584,16 +1139,12 @@ struct AppShell: View {
     AppShellToolbar(
       // `.editing` and `.preview` both own their chrome (back chevron,
       // export/share, filename), so the window toolbar suppresses every
-      // browse control (fill/fit, select) and Settings — only search
-      // survives when available (#815, #4326; Fast Preview §1). Both
-      // surfaces also hide the toolbar itself on Mac/iPad to run the photo
-      // to the top edge, so search returns with Browse (#5435).
+      // browse control (fill/fit, select) and Settings (#815, #4326; Fast
+      // Preview §1). Both surfaces also hide the toolbar itself on Mac/iPad
+      // to run the photo to the top edge (#5435).
       isEditing: mode == .editing || mode == .preview,
       isCompact: isCompactShell,
-      searchAvailable: searchAvailable,
-      isSearchActive: isSearchActive,
       browseDisplayMode: $browseDisplayMode,
-      onOpenSearch: { toggleSearch() },
       onSettings: { showAppSettings() },
       // M1 multi-select (#1236): show the Select/Done toggle in browse mode only.
       isSelecting: browseVM.isSelecting,
@@ -1643,7 +1194,7 @@ struct AppShell: View {
 
   /// Open the batch rename sheet with the currently-selected assets.
   /// Snapshots the selection once, at open time — same reasoning as
-  /// `openBatchMetadata`. Routing (Filesystem/SMB/Cloud/unsupported) is
+  /// `openBatchMetadata`. Routing (Filesystem/SMB/unsupported) is
   /// decided once for the whole selection here, then baked into the
   /// `BatchRenameViewModel` the sheet is handed.
   private func openBatchRename() {
@@ -1661,16 +1212,6 @@ struct AppShell: View {
         return
       }
       batchRenameVM = BatchRenameViewModel(assets: assets, routing: .smb, smbSource: source)
-    case .cloud:
-      guard let catalog = assets.first(where: { $0.catalog != nil })?.catalog else {
-        batchRenameVM = BatchRenameViewModel(
-          assets: assets, routing: .unsupported("Not connected to the server."))
-        return
-      }
-      let httpClient = makeAuthenticatedHTTPClient(server: catalog.serverID)
-      let effectiveServer = LocalNetworkResolver.shared.effectiveURL(for: catalog.serverID)
-      let remote = RemoteCatalog(http: httpClient, server: effectiveServer)
-      batchRenameVM = BatchRenameViewModel(assets: assets, routing: .cloud, cloudCatalog: remote)
     }
   }
 
@@ -1678,16 +1219,12 @@ struct AppShell: View {
 
 // MARK: - Previews
 //
-// Issue #139 — root composition view. The default initialiser supplies
-// a no-op session resolver that constructs preview AuthSessions on
-// demand; the empty BrowseViewModel state drives the no-source layout.
-// The full three-column split is the load-bearing case to surface.
+// Issue #139 — root composition view. The empty BrowseViewModel state
+// drives the no-source layout.
 
 #Preview("Default") {
-  AppShell(sessionFor: { server in
-    AuthSession.preview(state: .signedOut, server: server)
-  })
-  .frame(width: 1100, height: 720)
+  AppShell()
+    .frame(width: 1100, height: 720)
 }
 
 #if os(macOS)

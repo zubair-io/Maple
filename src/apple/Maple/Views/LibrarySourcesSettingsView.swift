@@ -2,16 +2,9 @@
 //
 // The counterpart to the sidebar's hiding rule. `LibrarySidebar` now drops
 // a whole section when it has nothing connected — no "No local folders"
-// placeholder, no childless SMB row, no server section with zero reachable
-// roots — which also drops that section's "+" button. This page is where
-// sources are registered and removed instead, and where a source that has
-// gone unreachable is still visible.
-//
-// Distinct from `ServerAdmin/SourcesSettingsView` (#2898), which lists one
-// SERVER's library roots and their server-side connection status. That page
-// needs a signed-in server to exist at all, so it can't be the home for
-// client-side local folders and SMB shares. Both are reachable; they answer
-// different questions.
+// placeholder, no childless SMB row — which also drops that section's "+"
+// button. This page is where sources are registered and removed instead,
+// and where a source that has gone unreachable is still visible.
 
 import MapleCore
 import MapleUI
@@ -22,7 +15,6 @@ struct LibrarySourcesSettingsView: View {
 
   @State private var folders: [SavedFolder] = []
   @State private var shares: [SMBCredentialStore.SavedShare] = []
-  @State private var registry = CloudServerRegistry.shared
 
   @State private var showFolderPicker = false
   @State private var showSMBSheet = false
@@ -32,7 +24,6 @@ struct LibrarySourcesSettingsView: View {
     Form {
       foldersSection
       sharesSection
-      serversSection
       footerSection
     }
     .formStyle(.grouped)
@@ -112,39 +103,6 @@ struct LibrarySourcesSettingsView: View {
         .accessibilityIdentifier("librarySources.addShare")
     } header: {
       Text("Network (SMB)")
-    }
-    .listRowBackground(MapleTokens.surface)
-  }
-
-  /// Cloud servers are listed read-only. Registering and signing in
-  /// already has a home (Settings → Cloud) and per-root connection status
-  /// already has one (server admin → Sources, #2898); duplicating either
-  /// here would give the same action two owners. What this section adds is
-  /// the answer to "is a Maple server one of my sources?" in the one place
-  /// that enumerates every source kind.
-  private var serversSection: some View {
-    Section {
-      if registry.servers.isEmpty {
-        Text(LibrarySourcesVM.noServersCopy)
-          .foregroundStyle(.secondary)
-          .accessibilityIdentifier("librarySources.servers.empty")
-      }
-      ForEach(registry.servers, id: \.self) { url in
-        VStack(alignment: .leading, spacing: 2) {
-          Text(
-            LibrarySourcesVM.serverTitle(
-              displayName: registry.displayName(for: url), url: url
-            ))
-          Text(url.absoluteString)
-            .font(.caption.monospaced())
-            .foregroundStyle(.secondary)
-            .lineLimit(1)
-            .truncationMode(.middle)
-        }
-        .accessibilityIdentifier("librarySources.server.\(url.absoluteString)")
-      }
-    } header: {
-      Text("Maple Servers")
     }
     .listRowBackground(MapleTokens.surface)
   }

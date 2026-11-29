@@ -1,23 +1,22 @@
 // SMBFolderTreeRow.swift — #2697.
 //
 // Recursive sidebar row for SMB per-directory browsing. Mirrors
-// `CloudFolderTreeRow`'s shape (left-side chevron toggles expansion, a
-// separate label press picks the row, `MuiTreeRow` chrome, lazy per-path
-// listing cache) so the sidebar's SMB section reads as the same kind of
-// tree as the local Filesystem and Cloud sections, rather than the flat
-// single leaf it was before.
+// `FolderTreeRow`'s shape (left-side chevron toggles expansion, a separate
+// label press picks the row, `MuiTreeRow` chrome, lazy per-path listing
+// cache) so the sidebar's SMB section reads as the same kind of tree as the
+// local Filesystem section, rather than the flat single leaf it was before.
 //
-// Two things are deliberately simpler than `CloudFolderTreeRow`, because
-// SMB itself is simpler:
+// Two things are deliberately simpler than `FolderTreeRow`, because SMB
+// itself is simpler:
 //   - `SMBSource.connect(credentials:remotePath:)` always walks the WHOLE
 //     share recursively (`recursive: true`) into one flat asset list —
 //     there is no per-subfolder "browse just this" scope on the SMB source
-//     today, unlike local/Cloud. So every row's press (root or subfolder)
+//     today, unlike local folders. So every row's press (root or subfolder)
 //     opens the SAME share the root row already did; the tree exists to
 //     give Rename/Move to Trash a subfolder row to act on (the ticket's
 //     whole point), not to add SMB grid-scoping, which is a bigger,
 //     separate feature nobody's asked for yet.
-//   - No `cloudCurrentPath`-style auto-expand-to-selection chain: since
+//   - No auto-expand-to-selection chain: since
 //     every row opens the same share, there's no "the grid is showing
 //     THIS exact subfolder" state to chase.
 //
@@ -98,7 +97,7 @@ struct SMBFolderTreeRow: View {
 
   private var hasChildren: Bool {
     // Unknown until the first fetch — show a chevron optimistically, same
-    // as `CloudFolderTreeRow`. After the first expand the cache reflects
+    // as `FolderTreeRow`. After the first expand the cache reflects
     // truth and the chevron disappears for empty leaves.
     if let cached = listingCache[path] { return !cached.isEmpty }
     return true
@@ -120,8 +119,7 @@ struct SMBFolderTreeRow: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
-      // Row shell — `MuiTreeRow`, the same primitive `CloudFolderTreeRow`
-      // and `FolderTreeRow` use, so the sidebar reads as one tree
+      // Row shell — `MuiTreeRow`, the same primitive `FolderTreeRow` uses, so the sidebar reads as one tree
       // regardless of source kind.
       MuiTreeRow(
         label: depth == 0 ? "\(share.host) / \(share.share)" : displayName,
@@ -319,8 +317,7 @@ struct SMBFolderTreeRow: View {
     isLoading = true
     loadFailed = false
     // @MainActor: SwiftUI views are MainActor-isolated, and the post-await
-    // writes below touch @State/@Binding — same reasoning as
-    // `CloudFolderTreeRow.loadIfNeeded`.
+    // writes below touch @State/@Binding.
     Task { @MainActor in
       let listing = await onListDir(share, path)
       isLoading = false

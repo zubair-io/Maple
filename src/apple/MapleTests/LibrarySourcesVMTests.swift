@@ -51,18 +51,4 @@ final class LibrarySourcesVMTests: XCTestCase {
         XCTAssertEqual(LibrarySourcesVM.shareSubtitle(named), "zubair")
         XCTAssertEqual(LibrarySourcesVM.shareSubtitle(anonymous), "Guest")
     }
-
-    // MARK: - Servers
-
-    /// Same three-step fallback the sidebar uses, so one server never reads
-    /// as two different things across the two surfaces.
-    func testServerTitlePrefersDisplayNameThenHostThenURL() {
-        let url = URL(string: "https://maple.example.com/api")!
-        XCTAssertEqual(LibrarySourcesVM.serverTitle(displayName: "Studio", url: url), "Studio")
-        XCTAssertEqual(LibrarySourcesVM.serverTitle(displayName: nil, url: url), "maple.example.com")
-
-        let hostless = URL(string: "file:///srv/maple")!
-        XCTAssertEqual(LibrarySourcesVM.serverTitle(displayName: nil, url: hostless),
-                       hostless.absoluteString)
-    }
 }

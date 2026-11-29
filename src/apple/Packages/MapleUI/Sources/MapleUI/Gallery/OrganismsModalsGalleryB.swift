@@ -1,6 +1,5 @@
-// OrganismsModalsGalleryB.swift — Organisms §4.4 (Modals), remaining six:
-// Add Server, Pair Device, Share, Template Gallery, Card Detail, Result
-// Report. See OrganismsGallerySection.swift for the tab this feeds into,
+// OrganismsModalsGalleryB.swift — Organisms §4.4 (Modals), remaining four:
+// Share, Template Gallery, Card Detail, Result Report. See OrganismsGallerySection.swift for the tab this feeds into,
 // and OrganismsModalsGalleryA.swift for the first seven.
 
 import SwiftUI
@@ -8,42 +7,11 @@ import SwiftUI
 struct OrganismsModalsGalleryB: View {
     var body: some View {
         VStack(alignment: .leading, spacing: MuiTokens.spacingMd) {
-            GallerySpecimenCard(name: "Add Server", purpose: "Sign-in and registration", builtFrom: "Form Field, Button, Banner") { AddServerModalDemo() }
-            GallerySpecimenCard(name: "Pair Device", purpose: "Multi-step pairing flow", builtFrom: "QR Code, QR Scanner, Progress, Progress Step") { PairDeviceModalDemo() }
             GallerySpecimenCard(name: "Share", purpose: "Manage members and access", builtFrom: "Avatar Group, Form Field, List Row") { ShareModalDemo() }
             GallerySpecimenCard(name: "Template Gallery", purpose: "Browse and apply templates", builtFrom: "Card, Search Bar, Empty State") { TemplateGalleryModalDemo() }
             GallerySpecimenCard(name: "Card Detail", purpose: "Expanded board-card editor", builtFrom: "Form Field, Chip Row, Rich Text Editor") { CardDetailModalDemo() }
             GallerySpecimenCard(name: "Result Report", purpose: "Per-item batch outcome", builtFrom: "List Row, Badge, Empty State") { ResultReportModalDemo() }
         }
-    }
-}
-
-private struct AddServerModalDemo: View {
-    @State private var open = false
-    @State private var host = ""
-    @State private var username = ""
-    @State private var password = ""
-    var body: some View {
-        ZStack {
-            MuiButton(label: "Open Add Server", variant: .secondary) { open = true }
-            MuiAddServerModal(isPresented: open, contained: true, host: $host, username: $username, password: $password, dismissed: { open = false })
-        }
-        .frame(height: 260)
-    }
-}
-
-private struct PairDeviceModalDemo: View {
-    @State private var open = false
-    @State private var step = 0
-    var body: some View {
-        ZStack {
-            MuiButton(label: "Open Pair Device", variant: .secondary) { open = true }
-            MuiPairDeviceModal(
-                isPresented: open, contained: true, step: step, pairingCode: "MAPLE-7XQ2",
-                stepChanged: { step = $0 }, dismissed: { open = false }
-            )
-        }
-        .frame(height: 340)
     }
 }
 

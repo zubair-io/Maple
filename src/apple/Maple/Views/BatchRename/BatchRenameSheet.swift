@@ -17,10 +17,8 @@ struct BatchRenameSheet: View {
     let onDismiss: () -> Void
 
     /// Debounce key for `.task(id:)` — a changed template/sequence value
-    /// cancels the in-flight debounce Task and starts a fresh one, so
-    /// Cloud's network round trip doesn't fire on every keystroke. Local
-    /// (Filesystem/SMB) preview is cheap enough that the debounce costs it
-    /// nothing beyond the fixed delay.
+    /// cancels the in-flight debounce Task and starts a fresh one, so the
+    /// preview doesn't recompute on every keystroke.
     private var debounceKey: String {
         "\(vm.template)|\(vm.sequenceStart)|\(vm.sequencePadWidth)"
     }
@@ -44,8 +42,8 @@ struct BatchRenameSheet: View {
             // 300ms debounce: `.task(id:)` cancels the previous instance of
             // this Task the moment `debounceKey` changes, so a superseded
             // keystroke's `Task.sleep` is cancelled before it ever calls
-            // `refreshPreview()` — a network round trip (Cloud routing)
-            // never fires more than once per pause in typing.
+            // `refreshPreview()` — the preview never recomputes more than
+            // once per pause in typing.
             do {
                 try await Task.sleep(for: .milliseconds(300))
             } catch {

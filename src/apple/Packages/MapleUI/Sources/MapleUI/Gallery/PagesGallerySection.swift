@@ -23,7 +23,7 @@ struct PagesGallerySection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: MuiTokens.spacingLg) {
-            MuiText("All 15 Pages", variant: .eyebrow, color: .muted)
+            MuiText("All 9 Pages", variant: .eyebrow, color: .muted)
             LazyVGrid(columns: columns, alignment: .leading, spacing: MuiTokens.spacingMd) {
                 card(name: "Browse", purpose: "Sidebar, Collection Grid, Timeline, Map Surface, Toolbar") { MuiPageBrowse() }
                 card(name: "Editor", purpose: "Image Canvas, Tool Dock, Control Surface, Adjustments, Inspector, Filmstrip") { MuiPageEditor() }
@@ -34,12 +34,6 @@ struct PagesGallerySection: View {
                 card(name: "Chat", purpose: "Chat, Thread Panel") { MuiPageChat() }
                 card(name: "Notifications", purpose: "Notification Feed") { MuiPageNotifications() }
                 card(name: "Settings", purpose: "Settings Section, Device List, User Management") { MuiPageSettings() }
-                card(name: "Admin", purpose: "Pipeline Monitor, Setup Wizard, Backup Monitor, Diagnostics") { MuiPageAdmin() }
-                card(name: "Sign In", purpose: "Form Field, Button, Banner") { MuiPageSignIn() }
-                card(name: "Pairing", purpose: "Pair Device") { MuiPagePairing() }
-                card(name: "TV Timeline", purpose: "Timeline, Collection Grid") { MuiPageTVTimeline() }
-                card(name: "TV Viewer", purpose: "Preview Surface") { MuiPageTVViewer() }
-                card(name: "TV Map", purpose: "Map Surface") { MuiPageTVMap() }
             }
         }
     }

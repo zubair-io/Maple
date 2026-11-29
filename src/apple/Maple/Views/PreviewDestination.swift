@@ -2,8 +2,7 @@
 // (Fast Preview epic §1/§4).
 //
 // Sibling of `EditorDestination`. On the Library tab it is drawn by the
-// `PreviewHero` overlay (`PhoneTabShell`) with the grid live beneath; on the
-// Search tab it is a plain `.navigationDestination` push. Either way it
+// `PreviewHero` overlay (`PhoneTabShell`) with the grid live beneath. It
 // hands the current-folder asset list, the browse source, and the session
 // cache to `PreviewView` and wires:
 //   • back / pull-down → `onClose` / `onPullDownCommitted` (the host closes)
@@ -29,7 +28,7 @@ struct PreviewDestination: View {
     /// Ordered assets in the current folder — filmstrip contents + prev/next
     /// domain. Sourced from `BrowseViewModel.assets` at push time.
     let assets: [AssetRef]
-    /// Browse source for sourceless thumbnail resolution (cloud / PhotoKit).
+    /// Browse source for sourceless thumbnail resolution (PhotoKit / SMB).
     let source: (any ImageSource)?
     @Binding var sessions: [AssetRef.ID: EditSession]
     let onClose: () -> Void
@@ -50,7 +49,7 @@ struct PreviewDestination: View {
     /// stack entry (spec §4: navigation swaps the preview in place).
     @State private var shownID: AssetRef.ID?
     /// Cross-build identity of the shown asset (#4714): a sibling list
-    /// rebuilt from a Timeline refresh carries fresh `id`s, and resolving
+    /// rebuilt from a folder reload carries fresh `id`s, and resolving
     /// by `stableID` keeps the pager on the same photo instead of snapping
     /// back to the pushed one.
     @State private var shownStableID: String?

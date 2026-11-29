@@ -47,8 +47,6 @@ struct PreviewVideoView: View {
     let url: URL?
     if let localURL = asset.primaryURL {
       url = localURL
-    } else if let cloud = source as? CloudSource, let stableID = asset.stableID {
-      url = try? await cloud.videoURL(for: stableID)
     } else {
       url = await LivePhotoClip.playbackURL(for: asset, source: source)
     }

@@ -13,7 +13,7 @@
   /// `BrowseViewModel`, so the parent's listing and scroll position stay live
   /// beneath the child while the interactive back swipe is in progress.
   struct FolderLevel: Hashable {
-    /// Local file path or cloud server path of this folder.
+    /// Local file path of this folder.
     let path: String
     let title: String
     let browseVM: BrowseViewModel
@@ -32,8 +32,8 @@
   enum LibraryDestination: Hashable {
     /// A subfolder below the selected source's root.
     case folder(FolderLevel)
-    /// The fast static Preview surface (default target of a grid / filmstrip /
-    /// cloud-result tap).
+    /// The fast static Preview surface (default target of a grid / filmstrip
+    /// tap).
     case preview(AssetRef)
     /// The live editor for the asset (reached only from Preview's Edit button).
     case edit(AssetRef)

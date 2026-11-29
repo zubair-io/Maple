@@ -8,7 +8,6 @@
   @MainActor
   final class PhoneSelectionActionCapabilityTests: XCTestCase {
     private let localRoot = URL(fileURLWithPath: "/Photos")
-    private let cloudServer = URL(string: "https://maple.example")!
 
     func testZeroOneMultipleAndAllCheckedSelection() {
       let assets = [local("a.dng"), local("b.dng"), local("c.dng")]
@@ -70,15 +69,13 @@
           [first], from: .local(rootURL: localRoot, rootBookmark: Data())))
     }
 
-    func testPhotoKitAndSMBSelectionCannotUseLocalOrCloudMovePicker() {
+    func testPhotoKitAndSMBSelectionCannotUseTheMovePicker() {
       let photo = sourceless("photo.dng", id: "ph-id", provenance: .photoKit)
       let smb = sourceless("share.dng", id: "smb-id", provenance: .smb)
       let local = PhoneAssetMoveSource.local(rootURL: localRoot, rootBookmark: Data([1]))
-      let cloud = cloudMoveSource()
 
       for assets in [[photo], [smb], [photo, smb]] {
         XCTAssertFalse(PhoneAssetMoveEligibility.canMove(assets, from: local))
-        XCTAssertFalse(PhoneAssetMoveEligibility.canMove(assets, from: cloud))
       }
       XCTAssertNotNil(photo.adjustmentTransferTarget)
       XCTAssertNotNil(smb.adjustmentTransferTarget)
@@ -86,30 +83,9 @@
       XCTAssertNil(smb.primaryURL)
     }
 
-    func testCloudMoveRejectsMixedServerOrLibrarySelection() {
-      let source = cloudMoveSource()
-      let first = cloud("a.dng", server: cloudServer, folderID: "library-a")
-      let second = cloud("b.dng", server: cloudServer, folderID: "library-a")
-      let otherServer = cloud(
-        "c.dng", server: URL(string: "https://other.example")!, folderID: "library-a")
-      let otherLibrary = cloud("d.dng", server: cloudServer, folderID: "library-b")
-      let vm = selection([first, second, otherServer, otherLibrary])
-
-      vm.selectedIDs = [first.id, second.id]
-      XCTAssertTrue(
-        PhoneAssetMoveEligibility.canMove(vm.selectedAssets(sessions: [:]), from: source))
-      vm.select(otherServer.id)
-      XCTAssertFalse(
-        PhoneAssetMoveEligibility.canMove(vm.selectedAssets(sessions: [:]), from: source))
-      vm.deselect(otherServer.id)
-      vm.select(otherLibrary.id)
-      XCTAssertFalse(
-        PhoneAssetMoveEligibility.canMove(vm.selectedAssets(sessions: [:]), from: source))
-    }
-
     func testSettingsTransferRequiresStableTargetsAndExcludesUnsupportedFormats() {
       let source = local("source.dng")
-      let target = cloud("target.dng", server: cloudServer, folderID: "library-a")
+      let target = local("target.dng")
       let photo = sourceless("photo.dng", id: "ph-id", provenance: .photoKit)
       let smb = sourceless("share.dng", id: "smb-id", provenance: .smb)
       let missingID = sourceless("missing.dng", id: nil, provenance: nil)
@@ -172,19 +148,6 @@
       AssetRef(
         displayName: name, hintExtension: "dng", stableID: id,
         thumbnailProvenance: provenance, bytesProvider: { Data() })
-    }
-
-    private func cloud(_ name: String, server: URL, folderID: String) -> AssetRef {
-      AssetRef(
-        displayName: name, hintExtension: "dng", stableID: "fs:/shares/a/\(name)",
-        catalog: CatalogRef(
-          serverID: server, folderID: folderID, absPath: "/shares/a/\(name)", address: nil),
-        bytesProvider: { Data() })
-    }
-
-    private func cloudMoveSource() -> PhoneAssetMoveSource {
-      .cloud(
-        server: cloudServer, libraryFolderID: "library-a", libraryRootPath: "/shares/a")
     }
   }
 #endif

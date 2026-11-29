@@ -4,7 +4,7 @@
 // `docs/spec/responsive-program-s1-phone-shell.md` §3. The Library shell
 // still composes this view in the same way it always has (one main view +
 // one sidebar view, layered in a ZStack), but the drawer's *chrome* now
-// owns the LIBRARY eyebrow + connection-identity + search-pill header that
+// owns the LIBRARY eyebrow + connection-identity header that
 // HTML frame 01 calls out, while the caller still supplies the actual
 // source-tree contents (the existing `LibrarySidebar`).
 //
@@ -42,16 +42,6 @@
 import SwiftUI
 import MapleCore
 import UIKit
-
-// MARK: - Notification names
-
-extension Notification.Name {
-    /// Posted when the user taps the source-picker drawer's search pill.
-    /// S7 (future) listens on the Search tab so its search field auto-focuses
-    /// the moment the tab becomes active. Cheap enough to declare here
-    /// alongside the only emitter; no need for a shared service for one event.
-    static let mapleFocusSearch = Notification.Name("app.justmaple.aperture.focusSearch")
-}
 
 struct AppShellIPhoneDrawer<MainContent: View, SidebarContent: View>: View {
     @Binding var isDrawerOpen: Bool

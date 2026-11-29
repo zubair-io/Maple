@@ -288,44 +288,6 @@
       XCTAssertEqual(published.count, 1)
     }
 
-    @MainActor
-    func testTimelineTileResolvesItsLocalFile() {
-      let url = root.appendingPathComponent("local.heic")
-      let actions = TimelineFileActions(
-        cloudAsset: { _, _ in
-          XCTFail("local tile must not resolve a server")
-          return AssetRef(url: url)
-        },
-        localAsset: { AssetRef(fileBacked: $0) })
-      let cell = MergedTimelineCell.localOnly(
-        ImageRef(id: "local", displayName: "local.heic", url: url))
-
-      let assets = actions.resolve(cell, absPathMap: [:], server: { _ in nil })
-
-      XCTAssertEqual(assets.map(\.primaryURL), [url])
-    }
-
-    @MainActor
-    func testCloudTileWithoutItsAssetResolvesNothing() {
-      let actions = TimelineFileActions(
-        cloudAsset: { _, _ in
-          XCTFail("unresolved tile must not build a ref")
-          return AssetRef(url: URL(fileURLWithPath: "/"))
-        },
-        localAsset: { _ in nil })
-      let cell = MergedTimelineCell.cloudOnly(
-        ImageRef(id: "fs:/a.dng", displayName: "a.dng", url: nil))
-
-      XCTAssertTrue(actions.resolve(cell, absPathMap: [:], server: { _ in nil }).isEmpty)
-    }
-
-    func testTileDragIdentityIsStablePerTile() {
-      XCTAssertEqual(
-        TimelineFileActions.tileID("fs:/a.dng"), TimelineFileActions.tileID("fs:/a.dng"))
-      XCTAssertNotEqual(
-        TimelineFileActions.tileID("fs:/a.dng"), TimelineFileActions.tileID("fs:/b.dng"))
-    }
-
     private func stagedBatches(in directory: URL? = nil) throws -> [URL] {
       try FileManager.default.contentsOfDirectory(
         at: directory ?? root, includingPropertiesForKeys: nil)

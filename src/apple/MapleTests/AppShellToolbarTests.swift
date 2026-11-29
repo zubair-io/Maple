@@ -13,11 +13,7 @@ import XCTest
 @MainActor
 final class AppShellToolbarTests: XCTestCase {
 
-  private func makeToolbar(
-    isEditing: Bool,
-    isCompact: Bool,
-    searchAvailable: Bool = false
-  ) -> AppShellToolbar {
+  private func makeToolbar(isEditing: Bool, isCompact: Bool) -> AppShellToolbar {
     var displayMode = GridDisplayMode.fill
     let binding = Binding<GridDisplayMode>(
       get: { displayMode },
@@ -26,10 +22,7 @@ final class AppShellToolbarTests: XCTestCase {
     return AppShellToolbar(
       isEditing: isEditing,
       isCompact: isCompact,
-      searchAvailable: searchAvailable,
-      isSearchActive: false,
       browseDisplayMode: binding,
-      onOpenSearch: {},
       onSettings: {}
     )
   }
@@ -54,18 +47,5 @@ final class AppShellToolbarTests: XCTestCase {
 
     let editingToolbar = makeToolbar(isEditing: true, isCompact: true)
     XCTAssertFalse(editingToolbar.showsSettingsInToolbar)
-  }
-
-  func testSearchToolbarVisibility() {
-    // On desktop, search appears only when available (cloud library).
-    let desktopNoSearch = makeToolbar(isEditing: false, isCompact: false, searchAvailable: false)
-    XCTAssertFalse(desktopNoSearch.showsSearchInToolbar)
-
-    let desktopWithSearch = makeToolbar(isEditing: false, isCompact: false, searchAvailable: true)
-    XCTAssertTrue(desktopWithSearch.showsSearchInToolbar)
-
-    // On phone, search lives in the bottom tab bar.
-    let phoneWithSearch = makeToolbar(isEditing: false, isCompact: true, searchAvailable: true)
-    XCTAssertFalse(phoneWithSearch.showsSearchInToolbar)
   }
 }

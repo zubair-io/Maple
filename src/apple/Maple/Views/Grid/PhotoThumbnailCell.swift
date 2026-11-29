@@ -3,7 +3,7 @@
 // Part of the grid-unify refactor (#1490 M0). Owns:
 //   - load lifecycle (.task + cancel on disappear via task cancellation)
 //   - overlay rendering (badges from GridCellOverlays, selection outline)
-//   - tap routing (closure, same pattern as BrowseGrid + CloudTimeline)
+//   - tap routing (closure, same pattern as BrowseGrid)
 //
 // Overlay visuals are ported verbatim from the existing cells:
 //   - phone pick-dot + ≥4★ gold   ← LibraryCell.phoneBadgeOverlay
@@ -12,8 +12,6 @@
 //                                     (Maple UI adoption epic #3019, MA4) —
 //                                     replaces the hand-rolled FlagBadge +
 //                                     StarView pair from DesignTokens.swift
-//   - cloud rating ★               ← CloudTimelineCell (rating top-leading)
-//   - merged sync badge            ← CloudTimelineMergedCell.badgeView
 //
 // M1b additions (#1490):
 //   - accessibilityIdentifier("thumb-\(item.displayName)") — restores the
@@ -46,7 +44,7 @@ struct PhotoThumbnailCell: View {
   /// conflict. When `nil` behaves as before (single-select outline only).
   var multiSelectChecked: Bool? = nil
   /// Drag-onto-source-tree payload (#2646). `nil` disables dragging for
-  /// this cell entirely (the default — PhotoKit/merged-timeline surfaces
+  /// this cell entirely (the default — PhotoKit surfaces
   /// never opt in). When non-nil, carries either just this item's id or
   /// the whole active selection — the caller (`BrowseGrid`) decides,
   /// per the design doc's "multi-select drag carries the whole selection
@@ -70,7 +68,7 @@ struct PhotoThumbnailCell: View {
   var onLoad: (() async -> Void)? = nil
   /// Right-click / long-press context menu content (#2653 — grid "Move to
   /// Trash"). `nil` disables the context menu entirely for this cell (the
-  /// default — merged-timeline/PhotoKit surfaces don't opt in).
+  /// default — PhotoKit surfaces don't opt in).
   var contextMenuItems: AnyView? = nil
 
   // MARK: State
@@ -78,8 +76,6 @@ struct PhotoThumbnailCell: View {
   /// Decoded thumbnail bitmap. Fetched + decoded OFF the main actor in the
   /// `.task` below and cached by asset id + saved revision; never decoded in `body`.
   @State private var tile = TileBitmapDisplay()
-  /// The bitmap this cell shows; nil while it loads another item.
-  @State private var shown: ThumbnailRefresh.ShownBitmap?
   private var isLocalSource: Bool { item.thumbnailSource.localAssetURL != nil }
 
   private var shownBitmap: CGImage? {
@@ -91,8 +87,8 @@ struct PhotoThumbnailCell: View {
       for: item.id, source: item.thumbnailSource)
   }
 
-  /// A local decoded bitmap needs a fresh source stamp before reuse. Cloud
-  /// and PhotoKit keys have no local filesystem metadata and remain safe to
+  /// A local decoded bitmap needs a fresh source stamp before reuse.
+  /// PhotoKit and SMB keys have no local filesystem metadata and remain safe to
   /// peek synchronously for an immediate scroll-back image.
   private var hotImage: CGImage? {
     guard item.thumbnailSource.localAssetURL == nil else { return nil }
@@ -116,25 +112,6 @@ struct PhotoThumbnailCell: View {
     return "Double tap to \(checked ? "deselect" : "select")"
   }
 
-  private var isPendingUpload: Bool {
-    let localID: String?
-    switch item.thumbnailSource {
-    case .photoKit(let id): localID = id
-    case .local(let ref, let box):
-      localID =
-        ref.thumbnailProvenance == .photoKit || box?.source is PhotoKitSource ? ref.stableID : nil
-    case .merged(let cell, _):
-      switch cell {
-      case .localOnly(let local), .synced(let local, _):
-        localID = local.id.hasPrefix("ph:") ? String(local.id.dropFirst(3)) : local.id
-      case .cloudOnly: localID = nil
-      }
-    case .cloud: localID = nil
-    }
-    guard let localID else { return false }
-    return EngineHost.shared.progress.pendingPhotoIDs.contains(localID)
-  }
-
   // MARK: Body
 
   var body: some View {
@@ -146,16 +123,6 @@ struct PhotoThumbnailCell: View {
     .opacity(item.overlays.hidden ? 0.4 : 1.0)
     .overlay {
       GridCellOverlayView(overlays: item.overlays)
-    }
-    .overlay(alignment: .bottomTrailing) {
-      if isPendingUpload {
-        MuiIcon(name: "arrow_circle_up", size: .sm, filled: true)
-          .foregroundStyle(.white)
-          .shadow(radius: 1)
-          .padding(4)
-          .accessibilityLabel("Pending backup upload")
-          .help("Pending backup upload")
-      }
     }
     .overlay(alignment: .topLeading) {
       GridCornerBadges(overlays: item.overlays)
@@ -203,27 +170,19 @@ struct PhotoThumbnailCell: View {
     .modifier(OptionalTapWithFrame(onTap: onTap, onFrameChange: onFrameChange))
     .task(id: item.id) { await onLoad?() }
     .task(id: reloadKey) {
-      let loadKey = reloadKey
-      shown = nil
       let outcome = await tile.reload(
-        reloadKey: loadKey,
+        reloadKey: reloadKey,
         isLocalSource: isLocalSource,
         resolveKey: {
           await DevelopedImageRevision.shared.decodedKeyAsync(
             for: item.id, source: item.thumbnailSource)
-        },
-        onResolved: { key in
-          shown = .init(loadKey: loadKey, bitmapKey: key)
-          ThumbnailRefresh.track(bitmapKey: key, for: item.thumbnailSource)
         },
         cachedImage: ThumbnailDecoder.cachedImage(forKey:),
         load: { key, showCamera in
           // No arrival animation: a fade per tile, with 20–30 tiles resolving
           // at once, hitches the scroll. An empty answer is retried on a
           // backoff while the cell stays on screen (#5735).
-          let image = await ThumbnailRetry.load(
-            delays: ThumbnailRetry.schedule(for: item.thumbnailSource)
-          ) { () async -> CGImage? in
+          let image = await ThumbnailRetry.load { () async -> CGImage? in
             let bytes = await provider.thumbnail(for: item.thumbnailSource) { camera in
               let image = await ThumbnailDecoder.image(for: camera, key: "camera:" + key)
               guard !Task.isCancelled, let image else { return }
@@ -241,27 +200,13 @@ struct PhotoThumbnailCell: View {
       }
     }
     .onDisappear { tile.disappear() }
-    .onReceive(ThumbnailRefresh.refreshes) { notification in
-      let snapshot = shown
-      guard
-        let key = ThumbnailRefresh.bitmapKey(
-          toRefresh: item.thumbnailSource, loadKey: reloadKey, shown: snapshot, on: notification)
-      else { return }
-      Task {
-        let image = await ThumbnailRefresh.refreshedImage(
-          for: item.thumbnailSource, bitmapKey: key)
-        guard let image, shown == snapshot else { return }
-        tile.showFinal(image, revision: key)
-      }
-    }
   }
 
 }
 
 /// Attaches `.contextMenu` only when `items` is non-nil — an EMPTY
 /// `.contextMenu { }` still shows an empty popup on long-press/right-click,
-/// which would regress every grid surface that doesn't opt in (merged
-/// timeline, PhotoKit).
+/// which would regress every grid surface that doesn't opt in (PhotoKit).
 private struct OptionalContextMenu: ViewModifier {
   let items: AnyView?
 
@@ -277,33 +222,18 @@ private struct OptionalContextMenu: ViewModifier {
 // MARK: - GridCellOverlayView
 
 /// Renders badge overlays from `GridCellOverlays` data. Visual output is
-/// byte-identical to the originals from LibraryCell, CloudTimelineCell, and
-/// CloudTimelineMergedCell.
+/// byte-identical to the original from LibraryCell.
 private struct GridCellOverlayView: View {
   let overlays: GridCellOverlays
 
   var body: some View {
     ZStack {
-      // --- sync badge (merged timeline) — bottom-trailing ---
-      if let sync = overlays.sync {
-        VStack {
-          Spacer()
-          HStack {
-            Spacer()
-            syncBadge(for: sync)
-              .padding(4)
-          }
-        }
-      }
-
       // --- style-specific rating / flag badges ---
       switch overlays.style {
       case .phone:
         phoneBadges
       case .desktop:
         desktopBadges
-      case .cloud:
-        cloudBadges
       }
     }
   }
@@ -356,73 +286,17 @@ private struct GridCellOverlayView: View {
     let stars = overlays.rating
     let flag = overlays.flag ?? .none
 
-    // Cloud-timeline surfaces show star ratings at top-leading instead.
-    // When there's a sync badge the surface is cloud/merged — use top-leading.
-    // When no sync badge, it's the library/browse surface — use bottom-leading.
-    if overlays.sync != nil {
-      // Cloud surface: rating top-leading (matches CloudTimelineCell)
-      if stars > 0 {
-        ZStack(alignment: .topLeading) {
-          Color.clear
-          HStack(spacing: 1) {
-            ForEach(0..<stars, id: \.self) { _ in
-              MuiIcon(name: "star", size: .xs, filled: true)
-                .font(.caption2)
-            }
-          }
-          .foregroundStyle(.yellow)
-          .padding(4)
-        }
-      }
-    } else {
-      // Library / browse surface: rating/flag row bottom-leading.
-      if flag != .none || stars > 0 {
-        ZStack(alignment: .bottomLeading) {
-          Color.clear
-          MuiRatingFlags(
-            rating: .constant(stars),
-            flag: .constant(RatingFlagsRow.muiFlag(for: flag)),
-            readonly: true
-          )
-          .padding(4)
-        }
-      }
-    }
-  }
-
-  // MARK: Cloud badge layout (cloud-only timeline cells)
-
-  /// Rating stars at top-leading, yellow, caption2 font. Used for cloud-only
-  /// `SearchAsset` cells that have no sync badge (`sync == nil`) but still need
-  /// the cloud-timeline star placement. Matches `CloudTimelineCell` exactly:
-  /// `Image(systemName:"star.fill").font(.caption2).foregroundStyle(.yellow)`,
-  /// 4pt padding, top-leading alignment.
-  @ViewBuilder
-  private var cloudBadges: some View {
-    let stars = overlays.rating
-    if stars > 0 {
-      ZStack(alignment: .topLeading) {
+    if flag != .none || stars > 0 {
+      ZStack(alignment: .bottomLeading) {
         Color.clear
-        HStack(spacing: 1) {
-          ForEach(0..<stars, id: \.self) { _ in
-            MuiIcon(name: "star", size: .xs, filled: true)
-              .font(.caption2)
-          }
-        }
-        .foregroundStyle(.yellow)
+        MuiRatingFlags(
+          rating: .constant(stars),
+          flag: .constant(RatingFlagsRow.muiFlag(for: flag)),
+          readonly: true
+        )
         .padding(4)
       }
     }
-  }
-
-  // MARK: Sync badge
-
-  /// Sync badge icon — matches `CloudTimelineMergedCell.badgeView` exactly.
-  @ViewBuilder
-  private func syncBadge(for sync: SyncBadge) -> some View {
-    // Server presence is normal; only the live pending-upload overlay
-    // above needs an icon (#3638).
-    EmptyView()
   }
 }
 
@@ -461,7 +335,7 @@ private struct DragPayloadModifier: ViewModifier {
 // MARK: - Previews
 
 #Preview("Phone — pick + 4★ selected") {
-  let overlays = GridCellOverlays(rating: 4, flag: .pick, sync: nil, style: .phone)
+  let overlays = GridCellOverlays(rating: 4, flag: .pick, style: .phone)
   let item = PhotoGridItem(
     id: "p1", displayName: "IMG_0001.dng",
     thumbnailSource: .photoKit(localID: "x"), overlays: overlays)
@@ -477,7 +351,7 @@ private struct DragPayloadModifier: ViewModifier {
 }
 
 #Preview("Desktop — reject + 3★") {
-  let overlays = GridCellOverlays(rating: 3, flag: .reject, sync: nil, style: .desktop)
+  let overlays = GridCellOverlays(rating: 3, flag: .reject, style: .desktop)
   let item = PhotoGridItem(
     id: "d1", displayName: "IMG_0002.dng",
     thumbnailSource: .photoKit(localID: "y"), overlays: overlays)
@@ -488,25 +362,6 @@ private struct DragPayloadModifier: ViewModifier {
     isSelected: false
   )
   .frame(width: 180, height: 180)
-  .padding()
-  .background(MapleTokens.bg)
-}
-
-#Preview("Cloud — synced badge + 5★") {
-  let overlays = GridCellOverlays(rating: 5, flag: nil, sync: .synced, style: .desktop)
-  let item = PhotoGridItem(
-    id: "c1",
-    displayName: "cloud.dng",
-    thumbnailSource: .cloud(absPath: "/photos/a.dng", host: "srv"),
-    overlays: overlays
-  )
-  PhotoThumbnailCell(
-    item: item,
-    provider: .preview(),
-    displayMode: .fill,
-    isSelected: false
-  )
-  .frame(width: 140, height: 140)
   .padding()
   .background(MapleTokens.bg)
 }

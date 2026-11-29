@@ -16,7 +16,6 @@ struct EditorView: View {
   var onSelectAsset: (AssetRef) -> Void = { _ in }
   var filmstripSource: (any ImageSource)? = nil
   #if os(iOS)
-    @State private var screenSaverID = UUID()
   #endif
 
   var body: some View {
@@ -41,10 +40,6 @@ struct EditorView: View {
       )
       .environment(\.mapleLayout, layout.density)
     }
-    #if os(iOS)
-      .onAppear { BackupScreenSaverController.shared.editorAppeared(screenSaverID) }
-      .onDisappear { BackupScreenSaverController.shared.editorDisappeared(screenSaverID) }
-    #endif
   }
 }
 

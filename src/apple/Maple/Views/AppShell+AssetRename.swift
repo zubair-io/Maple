@@ -1,11 +1,10 @@
 // AppShell+AssetRename.swift — inline single-asset rename (#2638).
 //
 // UI + wiring only, per the ticket's scope note: every actual file-op lives
-// in the already-merged `MapleCore` engines (`LocalFileOperations.relocate`,
-// `SMBSource.renameAsset` → `SMBFileOperations.relocate`) or the API
-// (`RemoteCatalog.renameAsset` → `POST /api/assets/:id/rename`, #2636).
+// in the `MapleCore` engines (`LocalFileOperations.relocate`,
+// `SMBSource.renameAsset` → `SMBFileOperations.relocate`).
 // This file owns:
-//   • routing a rename by source kind (Filesystem / SMB / Cloud / PhotoKit)
+//   • routing a rename by source kind (Filesystem / SMB / PhotoKit)
 //   • rebuilding the renamed `AssetRef` and reconciling every place that was
 //     keyed on the OLD one — `browseVM.assets` (grid, in place, no rescan),
 //     `browseVM.selectedID`/`selectedIDs`, and any live `EditSession`
@@ -46,18 +45,13 @@ extension AppShell {
   /// `nil` when `asset`'s source supports rename; otherwise the reason to
   /// show the user. PhotoKit assets have no user-writable path (design
   /// doc: "PhotoKit → not supported" — surface WHY, not a silent failure).
-  /// A Cloud asset that hasn't been resolved through the Timeline/Search
-  /// flow (`asset.catalog == nil`) has no known server asset id to address
-  /// `/api/assets/:id/rename` with — same precondition the info pane's
-  /// enrichment fetch and `CloudSidecarStore` XMP writes already have.
   func renameUnsupportedReason(for asset: AssetRef) -> String? {
     if isPhotoKitAsset(asset) {
       return
         "PhotoKit photos have no file on disk Maple can rename — rename from the Photos app instead."
     }
-    if asset.primaryURL == nil, asset.catalog == nil, !(browseVM.currentSource is SMBSource) {
-      return
-        "This photo hasn't finished indexing on the server yet — rename isn't available until it has."
+    if asset.primaryURL == nil, !(browseVM.currentSource is SMBSource) {
+      return "Rename isn't available for this photo."
     }
     return nil
   }
@@ -67,8 +61,7 @@ extension AppShell {
   /// before attempting any relocate.
   func isPhotoKitAsset(_ asset: AssetRef) -> Bool {
     if asset.thumbnailProvenance == .photoKit { return true }
-    return asset.primaryURL == nil && asset.catalog == nil
-      && browseVM.currentSource is PhotoKitSource
+    return asset.primaryURL == nil && browseVM.currentSource is PhotoKitSource
   }
 
   /// Commit a rename of `asset` to `newFilename` (the full filename,
@@ -116,9 +109,6 @@ extension AppShell {
   private func performRename(
     asset: AssetRef, to newFilename: String, smbSource: SMBSource?
   ) async throws -> AssetRef {
-    if asset.catalog != nil {
-      return try await renameCloudAsset(asset, to: newFilename)
-    }
     if let url = asset.primaryURL {
       return try await renameLocalAsset(asset, url: url, to: newFilename)
     }
@@ -176,45 +166,6 @@ extension AppShell {
       to: newFilename, at: paths.primary, source: source,
       stack: stack.relocated(
         primaryName: newFilename, companionName: companionName, location: .smb(renamedCompanion)))
-  }
-
-  // MARK: - Cloud
-
-  private func renameCloudAsset(_ asset: AssetRef, to newFilename: String) async throws -> AssetRef
-  {
-    guard let catalog = asset.catalog, let assetID = asset.stableID,
-      asset.bytesProvider != nil
-    else {
-      throw FileOperationError.unsupportedSource(
-        "This photo hasn't finished indexing on the server yet — rename isn't available until it has."
-      )
-    }
-    let httpClient = makeAuthenticatedHTTPClient(server: catalog.serverID)
-    let effectiveServer = LocalNetworkResolver.shared.effectiveURL(for: catalog.serverID)
-    let remote = RemoteCatalog(http: httpClient, server: effectiveServer)
-    let result: RenameAssetResult
-    if let stack = asset.stack {
-      result = try await remote.renameAsset(
-        assetID: assetID, newFilename: newFilename, stack: stack)
-    } else {
-      result = try await remote.renameAsset(assetID: assetID, newFilename: newFilename)
-    }
-    switch result {
-    case .ok(let response):
-      let source = CloudSource(
-        server: effectiveServer, identity: catalog.serverID, folderID: catalog.folderID,
-        libraryPath: "", httpClient: httpClient
-      )
-      return try asset.renamedCloud(
-        to: newFilename, at: response.newAbsPath, source: source,
-        stack: asset.stack?.relocatedCloud(afterRenameTo: response))
-    case .skipped:
-      throw FileOperationError.destinationExists(newFilename)
-    case .invalid(let message):
-      throw FileOperationError.invalidName(message)
-    case .notFound:
-      throw FileOperationError.sourceMissing("This photo no longer exists on the server")
-    }
   }
 
   // MARK: - Post-commit reconciliation
@@ -282,14 +233,11 @@ extension AppShell {
         "PhotoKit photos have no file on disk Maple can rename — rename from the Photos app instead."
       )
     }
-    if assets.allSatisfy({ $0.catalog != nil }) {
-      return .cloud
-    }
     if assets.allSatisfy({ $0.primaryURL != nil }) {
       return .filesystem
     }
     if browseVM.currentSource is SMBSource,
-      assets.allSatisfy({ $0.primaryURL == nil && $0.catalog == nil })
+      assets.allSatisfy({ $0.primaryURL == nil })
     {
       return .smb
     }

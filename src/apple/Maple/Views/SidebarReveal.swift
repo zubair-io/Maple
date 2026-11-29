@@ -13,19 +13,6 @@ enum SidebarReveal {
     return Array(selectedComponents.prefix(rootComponents.count)) == rootComponents
   }
 
-  /// True when `candidatePath` is an ancestor directory of `currentPath` in a cloud library.
-  static func isCloudAncestor(candidatePath: String, currentPath: String?) -> Bool {
-    guard let current = currentPath, current != candidatePath else { return false }
-    let prefix = candidatePath.hasSuffix("/") ? candidatePath : candidatePath + "/"
-    return current.hasPrefix(prefix)
-  }
-
-  /// Generates a globally unique scroll/preference identifier for a cloud folder row,
-  /// qualifying the relative path with the server's base URL to prevent collisions.
-  static func cloudRowId(serverURL: URL, path: String) -> String {
-    serverURL.absoluteString + path
-  }
-
   /// Generates a unique scroll/preference identifier for an SMB share folder row.
   static func smbRowId(
     host: String, share: String, username: String? = nil, path: String, depth: Int

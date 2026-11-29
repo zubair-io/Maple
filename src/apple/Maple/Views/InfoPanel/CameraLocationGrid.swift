@@ -6,8 +6,8 @@
 // `ExifEntry` array exposes Make/Model/Lens/Aperture/Shutter/ISO/Focal/GPS
 // rows keyed by stable section + label strings.
 //
-// We project that array into the spec's 8-field grid (Body / Lens /
-// Aperture / Shutter / ISO / Focal / Coords / City), falling back to
+// We project that array into the spec's grid (Body / Lens / Aperture /
+// Shutter / ISO / Focal / Coords), falling back to
 // "—" for missing rows. Body folds Make + Model into one row because
 // users read camera identity as "Hasselblad L3D-100c", not "Make:
 // Hasselblad" plus a separate "Model" line.
@@ -18,16 +18,10 @@
 // of the shared grid component for that one row.
 //
 // EXIF read is async (`CGImageSourceCreateWithURL` can hit disk and
-// PhotoKit / Self-Hosted paths require an async `bytesProvider`). Same
+// PhotoKit / SMB paths require an async `bytesProvider`). Same
 // `.task(id: asset?.id)` pattern as the existing `DetailPanel.InfoTab`
 // — load on asset change, stash in @State, cancel-on-switch via
 // `task(id:)`'s built-in cancellation.
-//
-// City — spec mentions reverse-geocoding the GPS coords. We don't have
-// a client-side reverse geocoder wired into MapleCore today; the
-// existing Self-Hosted backend ships a `place` enrichment but it's
-// surfaced through a different code path. v0.1 shows just the raw
-// coords; reverse-geocoding the InfoPanel city is a follow-up.
 
 import MapleCore
 import MapleUI
@@ -37,9 +31,6 @@ import SwiftUI
 
 struct CameraLocationGrid: View {
   let asset: AssetRef?
-  /// Self-Hosted rich detail (City / Size), fetched once by `InfoPanelView`.
-  /// `nil` for local / PhotoKit assets or before the fetch resolves.
-  var enrichment: CloudEnrichmentSections?
   var cameraSupport: RawCameraSupport?
 
   @Environment(\.revealFolderAction) private var revealFolder
@@ -47,18 +38,11 @@ struct CameraLocationGrid: View {
   @State private var exif: [ImageMetadataReader.ExifEntry] = []
 
   private var rows: [InfoPanelVM.Row] {
-    InfoPanelVM.cameraLocationRows(
-      from: exif,
-      city: enrichment?.city,
-      fileSize: enrichment?.fileSize,
-      // Search/local assets know their folder up front; cloud-browse assets
-      // get it from the fetched detail's address (#2518).
-      folder: asset?.displayFolder ?? enrichment?.folderDisplay
-    )
+    InfoPanelVM.cameraLocationRows(from: exif, folder: asset?.displayFolder)
   }
 
   /// The clickable "Path" row reveals the containing folder only when the
-  /// asset actually has one (cloud catalog, or a local URL) and the action
+  /// asset actually has one (a local URL) and the action
   /// is present in the environment.
   private var canRevealFolder: Bool {
     guard revealFolder != nil, let asset else { return false }

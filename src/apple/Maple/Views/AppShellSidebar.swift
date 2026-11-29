@@ -20,7 +20,6 @@ import SwiftUI
 
 struct AppShellSidebar: View {
   @Binding var selection: LibrarySelection
-  let cloudCurrentPath: String?
   let onAddFolder: () -> Void
   let onPickFolder: (SavedFolder) -> Void
   let onRemoveFolder: (SavedFolder) -> Void
@@ -39,9 +38,6 @@ struct AppShellSidebar: View {
   var onDropAssets: (URL, Data, Set<AssetRef.ID>?, Bool) -> Void = { _, _, _, _ in }
   var onDropAssetsSMB: (SMBCredentialStore.SavedShare, Set<AssetRef.ID>?, Bool) -> Void = {
     _, _, _ in
-  }
-  var onDropAssetsCloud: (URL, String, String, String, Set<AssetRef.ID>?, Bool) -> Void = {
-    _, _, _, _, _, _ in
   }
   var selectedAssetCount: Int = 0
   var folderRefreshGeneration: Int = 0
@@ -62,24 +58,8 @@ struct AppShellSidebar: View {
   /// tree (#2697). Returns nil on auth/network failure.
   var onListSMBDir: (SMBCredentialStore.SavedShare, String) async -> [SMBFileOperations.DirEntry]? =
     { _, _ in nil }
-  let onAddCloudServer: () -> Void
-  let onPickCloudLibrary: (URL, String, String) -> Void
-  let onListCloudDir: (URL, String) async -> FsDirListing?
-  let onSignOutCloudServer: (URL) -> Void
-  let onSignInCloudServer: (URL) -> Void
-  let sessionFor: @MainActor (URL) -> AuthSession
-  let onRemoveCloudServer: (URL) -> Void
-  let onLoadCloudFolders: (URL) async -> [CloudFolder]
-  let onCreateCloudFolder: (URL, String, String, String, String) -> Void
-  let onRenameCloudFolder: (URL, String, String, String, String) -> Void
-  var onTrashCloudFolder: (URL, String, String, String) -> Void = { _, _, _, _ in }
-  var onMoveCloudFolder: ((URL, String, String, String) -> Void)? = nil
   var onShowLocalTrash: ((URL, Data, String) -> Void)? = nil
   var onShowSMBTrash: ((SMBCredentialStore.SavedShare) -> Void)? = nil
-  var onShowCloudTrash: ((URL, String, String) -> Void)? = nil
-  let onSelectTimeline: () -> Void
-  /// MAP row (#2830) tap — forwarded to `LibrarySidebar`.
-  let onSelectMap: () -> Void
   /// OS file/folder drop-to-mount (#2649) — forwarded to `LibrarySidebar`;
   /// see its declaration for why every row needs this in addition to a
   /// window-level handler.
@@ -110,25 +90,8 @@ struct AppShellSidebar: View {
       onMoveSMBFolder: onMoveSMBFolder,
       onListSMBDir: onListSMBDir,
       onDropAssetsSMB: onDropAssetsSMB,
-      onAddCloudServer: onAddCloudServer,
-      onPickCloudLibrary: onPickCloudLibrary,
-      onListCloudDir: onListCloudDir,
-      cloudCurrentPath: cloudCurrentPath,
-      onSignOutCloudServer: onSignOutCloudServer,
-      onSignInCloudServer: onSignInCloudServer,
-      sessionFor: sessionFor,
-      onRemoveCloudServer: onRemoveCloudServer,
-      onLoadCloudFolders: onLoadCloudFolders,
-      onCreateCloudFolder: onCreateCloudFolder,
-      onRenameCloudFolder: onRenameCloudFolder,
-      onTrashCloudFolder: onTrashCloudFolder,
-      onMoveCloudFolder: onMoveCloudFolder,
-      onDropAssetsCloud: onDropAssetsCloud,
       onShowLocalTrash: onShowLocalTrash,
       onShowSMBTrash: onShowSMBTrash,
-      onShowCloudTrash: onShowCloudTrash,
-      onSelectTimeline: onSelectTimeline,
-      onSelectMap: onSelectMap,
       onDropURLs: onDropURLs
     )
   }

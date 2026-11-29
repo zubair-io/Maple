@@ -1,6 +1,6 @@
 // AppShellMacLayout.swift — Mac/iPad NavigationSplitView layout, lifted
 // out of AppShell.swift as part of the multi-PR split tracked in #123
-// (slice 4). The BrowseGrid / CloudTimelineView / editor switch was
+// (slice 4). The BrowseGrid / editor switch was
 // further extracted to `AppShellCenterColumn` in slice 5 (so the
 // iPhone NavigationStack and the Mac NavigationSplitView share one
 // definition).
@@ -14,8 +14,8 @@
 // State surface (kept deliberately small): the layout struct receives a
 // pre-built sidebar (`AppShellSidebar`) plus the small set of bindings
 // it needs to drive the toolbar + content switch. Everything else lives
-// on AppShell — this struct does not need to know about cloud-tokens,
-// security-scope, or sidebar callbacks.
+// on AppShell — this struct does not need to know about security-scope
+// or sidebar callbacks.
 
 import MapleCore
 import SwiftUI
@@ -38,24 +38,6 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
   @Binding var editorDetailVisible: Bool
   let libraryTitle: String
   let selectedSession: EditSession?
-  let cloudTimelineVM: CloudTimelineViewModel?
-  let cloudTimelineThumbClient: CloudThumbClient?
-  let cloudTimelineThumbCache: CloudThumbCache?
-  let allSourcesTimelineVM: AllSourcesTimelineViewModel?
-  let allSourcesTimelineThumbCache: CloudThumbCache?
-  /// Non-nil while the sidebar's MAP row (#2830) is selected — same
-  /// mutual-exclusion discipline as `allSourcesTimelineVM`.
-  let mapVM: MapViewModel?
-  let mapThumbClient: CloudThumbClient?
-  let mapThumbCache: CloudThumbCache?
-  /// Why `.map` has no `mapVM` yet (#2848) — forwarded straight through
-  /// to `AppShellCenterColumn`'s `MapEmptyState`. `nil` whenever `mapVM`
-  /// is set or `.map` isn't selected; see `AppShell.mapUnavailableReason`.
-  let mapUnavailableReason: MapUnavailableReason?
-  let isSearchActive: Bool
-  let searchVM: SearchViewModel?
-  let searchThumbClient: CloudThumbClient?
-  let searchThumbCache: CloudThumbCache?
   @Binding var browseDisplayMode: GridDisplayMode
   let browseVM: BrowseViewModel
   @Binding var sessions: [AssetRef.ID: EditSession]
@@ -66,17 +48,8 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
   let toolbarContent: () -> ToolbarContentT
 
   // Center-column callbacks — these all forward into AppShell action
-  // methods (see AppShell+FolderActions / AppShell+CloudActions /
-  // AppShell+PhotoKitActions). Centralising them here keeps the layout
+  // methods (see AppShell+FolderActions / AppShell+PhotoKitActions). Centralising them here keeps the layout
   // pure-presentation and lets AppShell own all state mutation.
-  let onSelectCloudAsset: (SearchAsset, URL) -> Void
-  /// Map pin/cluster tap (#2830) → AppShell activates search filtered by
-  /// the resolved target (a place name, or the has-GPS scope fallback).
-  let onSelectMapPlace: (MapPlaceSearchTarget) -> Void
-  let onSignInForMap: (URL) -> Void
-  /// Dismiss the cloud search UI.
-  let onCloseSearch: () -> Void
-  let onSelectLocalAsset: (ImageRef) -> Void
   let onGrantPhotosAccess: () -> Void
   let onNavigateFolder: (URL) -> Void
   /// Forwarded to `AppShellCenterColumn` → `BrowseGrid` (#2779). See
@@ -121,7 +94,6 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
   /// #944: app-level copy/paste/sync-adjustments clipboard, forwarded
   /// through to BrowseGrid.
   var clipboard: AdjustmentClipboard? = nil
-  var timelineFileActions: TimelineFileActions? = nil
 
   var body: some View {
     content
@@ -241,28 +213,10 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
       isFullImage: isFullImage,
       usePreview: usePreview,
       selectedSession: selectedSession,
-      cloudTimelineVM: cloudTimelineVM,
-      cloudTimelineThumbClient: cloudTimelineThumbClient,
-      cloudTimelineThumbCache: cloudTimelineThumbCache,
-      allSourcesTimelineVM: allSourcesTimelineVM,
-      allSourcesTimelineThumbCache: allSourcesTimelineThumbCache,
-      mapVM: mapVM,
-      mapThumbClient: mapThumbClient,
-      mapThumbCache: mapThumbCache,
-      mapUnavailableReason: mapUnavailableReason,
-      isSearchActive: isSearchActive,
-      searchVM: searchVM,
-      searchThumbClient: searchThumbClient,
-      searchThumbCache: searchThumbCache,
       browseDisplayMode: $browseDisplayMode,
       browseVM: browseVM,
       sessions: $sessions,
       sessionBuffer: sessionBuffer,
-      onSelectCloudAsset: onSelectCloudAsset,
-      onSelectMapPlace: onSelectMapPlace,
-      onSignInForMap: onSignInForMap,
-      onCloseSearch: onCloseSearch,
-      onSelectLocalAsset: onSelectLocalAsset,
       onGrantPhotosAccess: onGrantPhotosAccess,
       onNavigateFolder: onNavigateFolder,
       currentRootBookmark: currentRootBookmark,
@@ -283,8 +237,7 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
       onExportRecipes: onExportRecipes,
       browseHeader: browseHeader,
       onTrashAssets: onTrashAssets,
-      clipboard: clipboard,
-      timelineFileActions: timelineFileActions
+      clipboard: clipboard
     )
   }
 }

@@ -10,9 +10,8 @@
 //     auth-granted: All Photos, Favorites, Picks, Rejects
 //                   Albums — from PHAssetCollection.fetchAssetCollections(.album)
 //
-//   Connections                        ← SMB + SelfHosted known-entry lists
+//   Connections                        ← SMB known-entry list
 //     Network (SMB) — saved shares auto-connect via Keychain
-//     Self Hosted   — saved servers auto-connect via Keychain token
 //
 // Selection state is UI-only (`@Binding var selection: LibrarySelection`).
 // Callbacks fire when a row is activated; the shell does the actual work.
@@ -80,7 +79,7 @@ struct LibrarySidebar: View {
   /// Source-tree context menu (#2645) — New Folder inside `parentPath`
   /// (share-relative, `"/"` for the share root or a subfolder path from
   /// the tree). SMB's sidebar tree (`SMBFolderTreeRow`, #2697) mirrors
-  /// the local/Cloud trees' shape.
+  /// the local tree's shape.
   let onCreateSMBFolder: (SMBCredentialStore.SavedShare, String, String) -> Void
   /// Rename an SMB subfolder in place (#2697). Subfolder rows only —
   /// see `SMBFolderTreeRow`'s doc comment for why the share root itself
@@ -103,70 +102,14 @@ struct LibrarySidebar: View {
   var onDropAssetsSMB: (SMBCredentialStore.SavedShare, Set<AssetRef.ID>?, Bool) -> Void = {
     _, _, _ in
   }
-  /// Open the AddMapleCloudSheet (no prefilled domain).
-  let onAddCloudServer: () -> Void
-  /// User clicked a library row inside a cloud server section.
-  let onPickCloudLibrary: (URL, String, String) -> Void
-  /// Lazy-fetch a directory listing for the cloud sidebar tree
-  /// drill-down. Returns nil on auth/network failure.
-  let onListCloudDir: (URL, String) async -> FsDirListing?
-  /// Absolute server-side path the user is currently browsing inside
-  /// a cloud library, or nil when no cloud library is selected. Used
-  /// by CloudFolderTreeRow to (a) auto-expand its ancestor chain on
-  /// cold start and (b) highlight the matching tree row.
-  let cloudCurrentPath: String?
-  /// Right-click → Sign out on a cloud server header.
-  let onSignOutCloudServer: (URL) -> Void
-  /// Present sign-in for a cloud server — the sidebar "Sign in" affordance /
-  /// signed-out state (#1381). Prefilled re-auth.
-  let onSignInCloudServer: (URL) -> Void
-  /// Resolve the AuthSession for a server URL so each CloudServerSection can
-  /// observe its signed-in state and surface "Sign in" when de-authed (#1381).
-  let sessionFor: @MainActor (URL) -> AuthSession
-  /// Right-click → Remove server on a cloud server header.
-  let onRemoveCloudServer: (URL) -> Void
-  /// Lazily load the folders for a server (called from CloudServerSection's
-  /// .task on first appearance).
-  let onLoadCloudFolders: (URL) async -> [CloudFolder]
-  /// Source-tree context menu (#2645) — New Folder / Rename for a Cloud
-  /// library or subfolder. `libraryRootPath` is the owning library's
-  /// server-absolute path (`CloudFolder.path`), needed to derive the
-  /// relative path `RemoteCatalog.makeDir`/`moveFolder` expect. Move to
-  /// Trash for Cloud folders is `onTrashCloudFolder` below (#2696).
-  let onCreateCloudFolder: (URL, String, String, String, String) -> Void
-  let onRenameCloudFolder: (URL, String, String, String, String) -> Void
-  /// Source-tree context menu — recursive Move to Trash for a Cloud
-  /// subfolder (#2696), via `POST /api/folders/:id/trash-folder`.
-  /// `(server, libraryFolderID, libraryRootPath, absPath)`.
-  var onTrashCloudFolder: (URL, String, String, String) -> Void = { _, _, _, _ in }
-  var onMoveCloudFolder: ((URL, String, String, String) -> Void)? = nil
-  /// Drag-onto-source-tree (#2646) onto a Cloud library/subfolder row.
-  /// `(server, libraryFolderID, libraryRootPath, absPath, ids, isCopy)` —
-  /// same `ids == nil` ⇒ "use the current grid selection" contract as
-  /// `onDropAssets` above.
-  var onDropAssetsCloud: (URL, String, String, String, Set<AssetRef.ID>?, Bool) -> Void = {
-    _, _, _, _, _, _ in
-  }
-  /// TIMELINE row tap (#2271/#2273) — opens the unified cross-source
-  /// Timeline (every library on every connected server, unioned with
-  /// PhotoKit). A navigating row, not a disclosure: it has no children of
-  /// its own, so tapping it just selects `.allSources` and lets the shell
-  /// load the aggregating view model.
   /// "Show Trash…" (#2653) — see `FolderTreeRow.onShowTrash`'s doc
   /// comment. `nil` on macOS (no in-app trash for local sources there).
   var onShowLocalTrash: ((URL, Data, String) -> Void)? = nil
   /// "Show Trash…" for a connected SMB share.
   var onShowSMBTrash: ((SMBCredentialStore.SavedShare) -> Void)? = nil
-  /// "Show Trash…" for a Cloud library (`serverID`, `libraryFolderID`,
-  /// `displayName`).
-  var onShowCloudTrash: ((URL, String, String) -> Void)? = nil
-  let onSelectTimeline: () -> Void
-  /// MAP row (#2830) tap — opens the native MapKit map view. Sits right
-  /// below TIMELINE, same navigating-row (not disclosure) shape.
-  let onSelectMap: () -> Void
   /// OS file/folder drop-to-mount (#2649). Every row below that already
   /// installs a `.dropDestination(for: DraggedAssetPayload.self, …)`
-  /// (`FolderTreeRow`, `SMBFolderTreeRow`, `CloudFolderTreeRow`) ALSO installs
+  /// (`FolderTreeRow`, `SMBFolderTreeRow`) ALSO installs
   /// this as a second, same-view `.dropDestination(for: URL.self, …)` —
   /// SwiftUI does not fall a non-matching drop through to an ANCESTOR
   /// view's differently-typed `dropDestination` (a nested typed drop
@@ -193,11 +136,6 @@ struct LibrarySidebar: View {
   // which the shell can invoke through `NotificationCenter` if needed.
   @State private var savedFolders: [SavedFolder] = []
   @State private var savedShares: [SMBCredentialStore.SavedShare] = []
-  @State private var cloudServersExpanded: [URL: Bool] = [:]
-  @State private var cloudFoldersByServer: [URL: [CloudFolder]] = [:]
-
-  /// Observable singleton; sidebar re-renders when the registry mutates.
-  @State private var registry = CloudServerRegistry.shared
 
   /// False while the iPhone drawer is closed: reveals then jump without
   /// animation, so the drawer opens already on the selected row (#5674).
@@ -217,11 +155,6 @@ struct LibrarySidebar: View {
           // Photos is the deliberate exception; see
           // `LibrarySidebarVM.showsPhotosSection`.
           VStack(alignment: .leading, spacing: 0) {
-            timelineRow
-            mapRow
-            separator
-            cloudServersSection
-            if hasVisibleCloudServers { separator }
             if shouldRenderFoldersSection {
               foldersSection
               separator
@@ -244,17 +177,6 @@ struct LibrarySidebar: View {
         .onChange(of: isSidebarPresented) { _, presented in
           guard presented, let id = revealRowID(for: selection) else { return }
           revealFolderRow(id, proxy: proxy, instantly: true)
-        }
-        .onChange(of: cloudCurrentPath) { _, newPath in
-          guard let newPath else { return }
-          if case .cloudLibrary(let serverURL, _) = selection {
-            if cloudServersExpanded[serverURL] == false {
-              cloudServersExpanded[serverURL] = true
-            }
-            revealFolderRow(
-              SidebarReveal.cloudRowId(serverURL: serverURL, path: newPath), proxy: proxy,
-              instantly: !isSidebarPresented)
-          }
         }
       }
     }
@@ -304,24 +226,6 @@ struct LibrarySidebar: View {
 
   private var shouldRenderConnectionsSection: Bool {
     LibrarySidebarVM.showsConnectionsSection(savedShareCount: savedShares.count)
-  }
-
-  /// Whether a given server's section renders. `cloudFoldersByServer[url]`
-  /// being absent means "not loaded yet", which the rule treats as visible
-  /// — so the `nil` here is meaningful and must not be flattened to `[]`.
-  private func showsCloudServer(_ url: URL, session: AuthSession) -> Bool {
-    LibrarySidebarVM.showsCloudServerSection(
-      isSignedIn: session.isSignedIn,
-      hasFileAccess: session.hasFileAccess,
-      connectedFolderCount: cloudFoldersByServer[url]?.filter(\.isConnected).count
-    )
-  }
-
-  /// Drives the separator below the cloud block. Counts servers, not
-  /// folders: with every server hidden the block renders nothing (or just
-  /// the add-a-server button, which brings its own spacing).
-  private var hasVisibleCloudServers: Bool {
-    return registry.servers.contains { showsCloudServer($0, session: sessionFor($0)) }
   }
 
   // MARK: - Sections
@@ -504,202 +408,6 @@ struct LibrarySidebar: View {
     }
   }
 
-  // MARK: - Timeline
-
-  /// TIMELINE — the first row in the sidebar (#2271), above the per-server
-  /// cloud sections. Unlike every other section header it's a NAVIGATING
-  /// row (tap selects `.allSources` directly) rather than a disclosure
-  /// group — Timeline has no children to expand, so a chevron would be
-  /// misleading. Styled to match `SectionHeaderRow` (uppercased eyebrow,
-  /// `textMuted`, same fixed height) with a calendar glyph standing in for
-  /// the chevron, and an active/highlighted background when it's the
-  /// current selection.
-  private var timelineRow: some View {
-    let isActive = selection == .allSources
-    return Button(action: onSelectTimeline) {
-      HStack(spacing: 6) {
-        MuiIcon(name: "calendar", size: .xs)
-          .font(.system(size: 11, weight: .semibold))
-          .foregroundStyle(isActive ? MapleTokens.primary : MapleTokens.textMuted)
-        Text("Timeline".uppercased())
-          .font(MapleTokens.Typography.eyebrow)
-          .tracking(1.4)
-          .foregroundStyle(isActive ? MapleTokens.primary : MapleTokens.textMuted)
-        Spacer()
-      }
-      .padding(.horizontal, MapleTokens.Spacing.rowHorizontal)
-      .frame(height: MapleTokens.Spacing.sectionHeaderHeight, alignment: .leading)
-      .background(isActive ? MapleTokens.bgActive : Color.clear)
-      .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-    .accessibilityLabel("Timeline")
-    .accessibilityAddTraits(isActive ? [.isSelected] : [])
-  }
-
-  // MARK: - Map
-
-  /// MAP — the native MapKit map view (#2830), right below TIMELINE.
-  /// Same navigating-row shape: no children, so a tap selects `.map`
-  /// directly rather than expanding a disclosure group.
-  private var mapRow: some View {
-    let isActive = selection == .map
-    return Button(action: onSelectMap) {
-      HStack(spacing: 6) {
-        MuiIcon(name: "map", size: .xs)
-          .font(.system(size: 11, weight: .semibold))
-          .foregroundStyle(isActive ? MapleTokens.primary : MapleTokens.textMuted)
-        Text("Map".uppercased())
-          .font(MapleTokens.Typography.eyebrow)
-          .tracking(1.4)
-          .foregroundStyle(isActive ? MapleTokens.primary : MapleTokens.textMuted)
-        Spacer()
-      }
-      .padding(.horizontal, MapleTokens.Spacing.rowHorizontal)
-      .frame(height: MapleTokens.Spacing.sectionHeaderHeight, alignment: .leading)
-      .background(isActive ? MapleTokens.bgActive : Color.clear)
-      .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-    .accessibilityLabel("Map")
-    .accessibilityIdentifier("sidebar-map-row")
-    .accessibilityAddTraits(isActive ? [.isSelected] : [])
-  }
-
-  // MARK: - Cloud servers
-
-  @ViewBuilder
-  private var cloudServersSection: some View {
-    VStack(alignment: .leading, spacing: 4) {
-      ForEach(registry.servers, id: \.self) { url in
-        // Resolve once and reuse for both the rendered `session:` and the
-        // `.task(id:)` below. The default resolver isn't cached, so two
-        // `sessionFor(url)` calls could hand back different AuthSession
-        // instances and the task's id would track a different object than
-        // the UI renders.
-        let session = sessionFor(url)
-        Group {
-          if showsCloudServer(url, session: session) {
-            cloudServerSection(url: url, session: session)
-          } else {
-            // Nothing this member can browse on this server
-            // (#2925): either they lack the file-access
-            // permission (#2899), or every root is unreachable.
-            // Either way the section would be a header over an
-            // empty tree. The load task below still has to run
-            // so a re-mounted share brings the section back,
-            // hence a zero-height stand-in rather than nothing.
-            Color.clear.frame(height: 0)
-          }
-        }
-        // Keyed on the server's signed-in state so the load RE-RUNS when
-        // auth flips — most importantly false→true after the user signs
-        // in. The old identity-only `.task` ran once and cached whatever
-        // it got; a signed-out load returns [], which is non-nil, so the
-        // empty list stuck around forever and the folder tree never
-        // appeared after sign-in. On the signed-out tick
-        // `loadCloudFoldersFor` short-circuits to a cached/empty list, so
-        // re-running it is cheap and never fires a tokenless request.
-        .task(id: session.isSignedIn) {
-          cloudFoldersByServer[url] = await onLoadCloudFolders(url)
-        }
-      }
-      // Drop folder caches for servers that have been removed from
-      // the registry — otherwise re-adding the same URL shows a
-      // stale list. Triggered by registry.servers mutations via
-      // Observation.
-      .onChange(of: registry.servers) { _, current in
-        let currentSet = Set(current)
-        cloudFoldersByServer = cloudFoldersByServer.filter { currentSet.contains($0.key) }
-        cloudServersExpanded = cloudServersExpanded.filter { currentSet.contains($0.key) }
-      }
-      // Empty-state entry point only — once a server is connected
-      // the user manages servers (add another, sign out, rename,
-      // remove) from Settings, NOT this inline button. Keeps the
-      // sidebar lean and gives Settings the single source of truth
-      // for server management.
-      if registry.servers.isEmpty {
-        Button {
-          onAddCloudServer()
-        } label: {
-          HStack {
-            MuiIcon(name: "add_circle", size: .sm)
-            Text("Add Maple Cloud server")
-              .font(.callout)
-          }
-          .foregroundStyle(.secondary)
-          .padding(.horizontal, 8)
-          .padding(.vertical, 2)
-        }
-        .buttonStyle(.plain)
-      }
-    }
-    .padding(.horizontal, 4)
-  }
-
-  /// One registered server's tree. Extracted from the `ForEach` body so
-  /// the #2925 visibility branch above reads as a branch rather than as
-  /// forty lines of arguments wrapped in an `if`.
-  private func cloudServerSection(url: URL, session: AuthSession) -> some View {
-    CloudServerSection(
-      serverURL: url,
-      // Two independent render-time gates, same rules as the
-      // web sidebar:
-      //   - a member without the file-access permission (#2899)
-      //     gets no folder tree at all for this server —
-      //     browsing is 403'd server-side, and hiding the rows
-      //     also removes every folder-mutation context menu;
-      //   - disconnected roots (unmounted share, unplugged
-      //     drive) stay out of the tree (#2898), surfacing on
-      //     the server-admin Sources page instead.
-      // Both are deliberately render-time filters: the
-      // unfiltered list keeps feeding the all-sources timeline
-      // and the Imports picker.
-      folders: session.hasFileAccess
-        ? (cloudFoldersByServer[url] ?? []).filter(\.isConnected)
-        : [],
-      displayName: registry.displayName(for: url)
-        ?? url.host
-        ?? url.absoluteString,
-      isExpanded: Binding(
-        get: { cloudServersExpanded[url] ?? true },
-        set: { cloudServersExpanded[url] = $0 }
-      ),
-      selection: $selection,
-      onPickPath: onPickCloudLibrary,
-      onListDir: onListCloudDir,
-      cloudCurrentPath: pathFor(server: url),
-      onSignOut: { onSignOutCloudServer(url) },
-      onRemoveServer: { onRemoveCloudServer(url) },
-      onRename: { newName in
-        registry.setDisplayName(newName, for: url)
-      },
-      session: session,
-      onSignIn: { onSignInCloudServer(url) },
-      folderRefreshGeneration: folderRefreshGeneration,
-      onCreateFolder: { libraryFolderID, libraryRootPath, parentAbsPath, name in
-        onCreateCloudFolder(url, libraryFolderID, libraryRootPath, parentAbsPath, name)
-      },
-      onRenameFolder: { libraryFolderID, libraryRootPath, absPath, newName in
-        onRenameCloudFolder(url, libraryFolderID, libraryRootPath, absPath, newName)
-      },
-      onTrashFolder: { libraryFolderID, libraryRootPath, absPath in
-        onTrashCloudFolder(url, libraryFolderID, libraryRootPath, absPath)
-      },
-      onMoveFolder: onMoveCloudFolder.map { callback in
-        { libraryID, rootPath, path in callback(url, libraryID, rootPath, path) }
-      },
-      onShowTrash: onShowCloudTrash.map { callback in
-        { libraryFolderID, displayName in callback(url, libraryFolderID, displayName) }
-      },
-      onDropAssets: { libraryFolderID, libraryRootPath, absPath, ids, isCopy in
-        onDropAssetsCloud(url, libraryFolderID, libraryRootPath, absPath, ids, isCopy)
-      },
-      onDropURLs: onDropURLs,
-      selectedAssetCount: selectedAssetCount
-    )
-  }
-
   private var separator: some View {
     Rectangle()
       .fill(MapleTokens.border)
@@ -744,17 +452,6 @@ struct LibrarySidebar: View {
     }
   }
 
-  /// Returns the cloud-current-path only if it belongs to the given
-  /// server — so two connected servers' trees don't both highlight
-  /// based on a path that's only meaningful to one of them. We
-  /// determine ownership by checking the LibrarySelection's server.
-  private func pathFor(server url: URL) -> String? {
-    if case .cloudLibrary(let s, _) = selection, s == url {
-      return cloudCurrentPath
-    }
-    return nil
-  }
-
   private func refreshFolders() {
     savedFolders = SavedFolderStore.load()
   }
@@ -770,10 +467,6 @@ struct LibrarySidebar: View {
     switch newSelection {
     case .folder:
       if !showFolders { showFolders = true }
-    case .cloudLibrary(let serverURL, _):
-      if cloudServersExpanded[serverURL] == false {
-        cloudServersExpanded[serverURL] = true
-      }
     case .smbShare:
       if !showConnections { showConnections = true }
     default:
@@ -787,10 +480,6 @@ struct LibrarySidebar: View {
     switch selection {
     case .folder(let path):
       return path
-    case .cloudLibrary(let serverURL, _):
-      return pathFor(server: serverURL).map {
-        SidebarReveal.cloudRowId(serverURL: serverURL, path: $0)
-      }
     case .smbShare(let share):
       return SidebarReveal.smbRowId(
         host: share.host, share: share.share, username: share.username, path: "", depth: 0)
@@ -920,8 +609,7 @@ private struct NavItem: View {
 /// A saved SMB share, rendered as a lazy-expanding subfolder tree
 /// (`SMBFolderTreeRow`, #2697) rather than the flat single leaf it used to
 /// be. Owns the per-share tree state (`listingCache`/`expanded`) so
-/// disclosure state and fetched listings survive sibling re-renders —
-/// same reasoning as `CloudServerSection`'s identical pair of `@State`.
+/// disclosure state and fetched listings survive sibling re-renders.
 private struct SMBShareSection: View {
   let share: SMBCredentialStore.SavedShare
   let isSelected: Bool
@@ -1128,7 +816,7 @@ private struct DisclosureRow<Content: View>: View {
 //
 // Issue #139 — the full sidebar. Many callback dependencies, but they're
 // all closures so a `{ _ in }` stub each makes the preview compile and
-// the layout render against the empty cloud-registry / no-saved-folders
+// the layout render against the no-saved-folders
 // state. PhotoKit authorization is read on `.task` and will likely be
 // `.notDetermined` in the preview sandbox.
 
@@ -1149,20 +837,7 @@ private struct _LibrarySidebarPreviewWrapper: View {
       onRequestPhotosAccess: {},
       onAddSMB: {},
       onPickSMB: { _ in },
-      onCreateSMBFolder: { _, _, _ in },
-      onAddCloudServer: {},
-      onPickCloudLibrary: { _, _, _ in },
-      onListCloudDir: { _, _ in nil },
-      cloudCurrentPath: nil,
-      onSignOutCloudServer: { _ in },
-      onSignInCloudServer: { _ in },
-      sessionFor: { AuthSession.preview(server: $0) },
-      onRemoveCloudServer: { _ in },
-      onLoadCloudFolders: { _ in [] },
-      onCreateCloudFolder: { _, _, _, _, _ in },
-      onRenameCloudFolder: { _, _, _, _, _ in },
-      onSelectTimeline: {},
-      onSelectMap: {}
+      onCreateSMBFolder: { _, _, _ in }
     )
     .frame(width: 280, height: 700)
   }

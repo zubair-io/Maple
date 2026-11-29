@@ -99,8 +99,7 @@ enum PreviewViewVM {
   /// never boots the render pipeline. The display tier (spec §3, slice A1)
   /// rides the same `ThumbnailSource`: `ThumbnailProvider.preview` dispatches
   /// it per backend after the thumbnail paints (`.maple/previews` 1600 px for
-  /// URL-backed local assets, `/api/fs/preview` for Maple Cloud sources,
-  /// PHImageManager high-quality for PhotoKit).
+  /// URL-backed local assets, PHImageManager high-quality for PhotoKit).
   ///
   /// PhotoKit must route explicitly through `.photoKit`: its generic
   /// `ImageSource.preview(for:)` intentionally returns nil, while the app-side
@@ -109,27 +108,14 @@ enum PreviewViewVM {
   ///
   /// Routing is INTRINSIC to the asset first (#2299): `asset.
   /// thumbnailProvenance == .photoKit` routes to `.photoKit` regardless of
-  /// what `source` happens to be. This is load-bearing for a MIXED list —
-  /// the unified Timeline's iPhone Preview sibling list interleaves
-  /// PhotoKit-local cells with cloud cells from several servers, so there
-  /// is no single ambient `ImageSource` that's correct for every asset in
-  /// it (passing one `PhotoKitSource` as `source` would misroute the cloud
-  /// cells). The `source is PhotoKitSource` check is kept as a fallback for
-  /// refs that predate provenance tagging or come from a genuinely
-  /// single-source list (the normal PhotoKit-filter browse, where `source`
-  /// really is the one true backend for every asset) — never the ONLY
-  /// signal.
+  /// what `source` happens to be. The `source is PhotoKitSource` check is a
+  /// fallback for refs that carry no provenance tag.
   static func thumbnailSource(
     for asset: AssetRef,
     source: (any ImageSource)?
   ) -> ThumbnailSource {
     let isPhotoKitBacked: Bool = {
       // Provenance, when present, is authoritative in BOTH directions.
-      // Falling through to the ambient-source check for a `.cloud` ref
-      // would reintroduce exactly the misroute this tag exists to stop:
-      // in a mixed sibling list the ambient `source` may well be the
-      // one `PhotoKitSource`, and a cloud ref with no `primaryURL`
-      // would then resolve to `.photoKit(localID:)` and fail to paint.
       if let provenance = asset.thumbnailProvenance {
         return provenance == .photoKit
       }
@@ -197,7 +183,7 @@ enum PreviewViewVM {
   // Preview owns its pull-down: the still follows the finger and shrinks,
   // the chrome and backdrop fade, and release past the threshold hands
   // the photo's rect to the host (the Library hero shrinks it into its
-  // tile; the Search tab pops the stack).
+  // tile).
 
   /// Travel over which the still reaches `plainPullMinScale`.
   static let plainPullDistance: CGFloat = 320

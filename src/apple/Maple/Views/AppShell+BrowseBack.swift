@@ -12,8 +12,7 @@
       browseBackTarget.map { parent in { navigateFolder(URL(fileURLWithPath: parent)) } }
     }
 
-    /// Resolved when the location changes, not per render: a cloud library's
-    /// root comes from its on-disk folder cache. The parent keeps the current
+    /// Resolved when the location changes, not per render. The parent keeps the current
     /// folder's path spelling, which the sidebar and caches key on, rather
     /// than the bookmark-resolved root's `/private/var` form.
     func refreshBrowseBackTarget() {

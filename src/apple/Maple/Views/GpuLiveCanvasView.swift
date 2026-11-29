@@ -112,7 +112,7 @@ final class GpuLiveCanvasController {
             // clipped viewport. Kick the first render without overwriting it
             // with this potentially sensor-sized leaf.
             session.ensureRenderStarted()
-            // Cloud / sourceless cold-open follow-up (#1362): when the canvas
+            // Sourceless cold-open follow-up (#1362): when the canvas
             // doesn't have `nativeImageSize` until the decode publishes, the
             // first render happens BEFORE this controller mounts, so it lands
             // on CPU. `ensureRenderStarted` then short-circuits subsequent

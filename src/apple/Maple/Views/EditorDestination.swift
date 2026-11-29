@@ -20,7 +20,7 @@
     let onSelectAsset: (AssetRef) -> Void
     /// The shell's source-aware session factory (`AppShell.browseSession`).
     /// The fallback below used to build a bare `EditSession(asset:)` with
-    /// no remote store, so a Cloud / PhotoKit / SMB photo that reached the
+    /// no remote store, so a PhotoKit / SMB photo that reached the
     /// editor unprimed lost every edit (#4712). Synchronous on purpose:
     /// the editor mounts immediately and the session hydrates its sidecar
     /// lazily on first render, exactly as the primed path does.
@@ -40,16 +40,9 @@
 
     // The Info sheet renders `DetailPanel` → `InfoPanelView` across a
     // `.sheet` boundary, which does NOT inherit custom `EnvironmentKey`
-    // values from the presenter — so the enrichment (#2212) and histogram
-    // (#633) cloud clients arrive `nil` inside the sheet and the
-    // description / OCR / transcript section stays blank. Read them here
-    // and re-inject onto the sheet content below.
-    @Environment(\.cloudAssetDetailClient) private var detailClient
-    @Environment(\.cloudHistogramClient) private var histogramClient
-    // #2518 — the info pane's clickable path row + tappable face names need
-    // the reveal + search actions re-injected across the sheet.
+    // values from the presenter. #2518 — the info pane's clickable path row
+    // needs the reveal action re-injected across the sheet.
     @Environment(\.revealFolderAction) private var revealFolder
-    @Environment(\.searchForText) private var searchForText
     // #2638 — the Info sheet's filename row needs the same re-injection.
     @Environment(\.assetRename) private var assetRename
 
@@ -75,10 +68,7 @@
                   }
                 }
             }
-            .environment(\.cloudAssetDetailClient, detailClient)
-            .environment(\.cloudHistogramClient, histogramClient)
             .environment(\.revealFolderAction, revealFolder)
-            .environment(\.searchForText, searchForText)
             .environment(\.assetRename, assetRename)
             .presentationDetents([.medium, .large])
           }

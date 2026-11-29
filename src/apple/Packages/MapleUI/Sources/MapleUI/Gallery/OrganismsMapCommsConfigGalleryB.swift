@@ -1,6 +1,5 @@
 // OrganismsMapCommsConfigGalleryB.swift — Organisms §4.8 (Configuration),
-// remaining five: Setup Wizard, User Management, Device List, Backup
-// Monitor, Diagnostics. See OrganismsGallerySection.swift for the tab this
+// remaining four: Setup Wizard, User Management, Device List, Diagnostics. See OrganismsGallerySection.swift for the tab this
 // feeds into, and OrganismsMapCommsConfigGalleryA.swift for Map,
 // Communication, and the first two Configuration organisms.
 
@@ -22,7 +21,6 @@ struct OrganismsMapCommsConfigGalleryB: View {
                     }
                 }
             }
-            GallerySpecimenCard(name: "Backup Monitor", purpose: "Configuration plus live progress", builtFrom: "Form Field, Progress, Banner") { BackupMonitorDemo() }
             GallerySpecimenCard(name: "Diagnostics", purpose: "Validation runs and raw output", builtFrom: "Button, Code Block, Badge") { DiagnosticsDemo() }
         }
     }
@@ -60,18 +58,6 @@ private struct DeviceListDemo: View {
             MuiPairedDevice(id: "2", name: "iPhone 17 Pro", platform: "iOS", lastSeen: Date().addingTimeInterval(-7200)),
         ])
         .frame(width: 220, height: 100)
-    }
-}
-
-private struct BackupMonitorDemo: View {
-    @State private var destination = "/volumes/backups"
-    @State private var schedule = "Nightly at 2am"
-    var body: some View {
-        MuiBackupMonitor(
-            destinationPath: $destination, schedule: $schedule, running: true, progress: 62,
-            lastResult: MuiBackupResult(message: "Last backup completed successfully.", variant: .success)
-        )
-        .frame(width: 300)
     }
 }
 

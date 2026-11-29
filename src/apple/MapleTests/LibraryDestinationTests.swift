@@ -102,26 +102,26 @@
 
     func testLevelPathsWalkPhysicalAncestorsBelowRoot() {
       let location = PhoneFolderLocation(
-        source: .local, rootPath: "/r", currentPath: "/r/a/b/c", rootTitle: "r")
+        rootPath: "/r", currentPath: "/r/a/b/c", rootTitle: "r")
 
       XCTAssertEqual(location.levelPaths, ["/r/a", "/r/a/b", "/r/a/b/c"])
     }
 
     func testLevelPathsAreEmptyAtRootOrOutsideIt() {
       XCTAssertEqual(
-        PhoneFolderLocation(source: .local, rootPath: "/r/", currentPath: "/r", rootTitle: "r")
+        PhoneFolderLocation(rootPath: "/r/", currentPath: "/r", rootTitle: "r")
           .levelPaths, [])
       XCTAssertEqual(
-        PhoneFolderLocation(source: .local, rootPath: "/r", currentPath: "/other/a", rootTitle: "r")
+        PhoneFolderLocation(rootPath: "/r", currentPath: "/other/a", rootTitle: "r")
           .levelPaths, [])
       XCTAssertEqual(
-        PhoneFolderLocation(source: .local, rootPath: "/r/a", currentPath: "/r/ab", rootTitle: "a")
+        PhoneFolderLocation(rootPath: "/r/a", currentPath: "/r/ab", rootTitle: "a")
           .levelPaths, [])
     }
 
     func testPrivateVarAliasMatchesVar() {
       let location = PhoneFolderLocation(
-        source: .local, rootPath: "/private/var/mobile/Photos",
+        rootPath: "/private/var/mobile/Photos",
         currentPath: "/var/mobile/Photos/2026", rootTitle: "Photos")
 
       XCTAssertEqual(location.levelPaths, ["/var/mobile/Photos/2026"])
@@ -150,18 +150,14 @@
       XCTAssertEqual(model.assets, photos)
     }
 
-    func testSourceSwitchIsDetectedAcrossKindsAndCloudLibraries() {
-      let server = URL(string: "https://maple.example")!
+    func testSourceSwitchIsDetectedAcrossKinds() {
       let local = LibrarySelection.folder(path: "/var/mobile/Photos/2026")
-      let cloud = LibrarySelection.cloudLibrary(serverID: server, folderID: "a")
+      let share = LibrarySelection.smbShare(.init(host: "nas", share: "photos", username: "me"))
 
       XCTAssertTrue(
         PhoneFolderLocation.sameSource(local, .folder(path: "/var/mobile/Photos")))
-      XCTAssertTrue(
-        PhoneFolderLocation.sameSource(cloud, .cloudLibrary(serverID: server, folderID: "a")))
-      XCTAssertFalse(PhoneFolderLocation.sameSource(local, cloud))
-      XCTAssertFalse(
-        PhoneFolderLocation.sameSource(cloud, .cloudLibrary(serverID: server, folderID: "b")))
+      XCTAssertFalse(PhoneFolderLocation.sameSource(local, share))
+      XCTAssertFalse(PhoneFolderLocation.sameSource(local, .photosFilter(.all)))
     }
   }
 

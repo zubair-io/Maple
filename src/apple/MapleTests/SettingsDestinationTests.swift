@@ -6,22 +6,10 @@ import XCTest
 final class SettingsDestinationTests: XCTestCase {
   func testAllTabsBelongToExpectedSections() {
     XCTAssertEqual(SettingsTab.general.section, .general)
-    XCTAssertEqual(SettingsTab.backup.section, .general)
-    XCTAssertEqual(SettingsTab.selfHosted.section, .general)
     XCTAssertEqual(SettingsTab.pano.section, .general)
-    XCTAssertEqual(SettingsTab.observability.section, .observability)
     XCTAssertEqual(SettingsTab.sources.section, .files)
-    XCTAssertEqual(SettingsTab.finder.section, .files)
     XCTAssertEqual(SettingsTab.about.section, .app)
     XCTAssertEqual(SettingsTab.mapleUIGallery.section, .app)
-  }
-
-  func testFinderTabLabelMatchesPlatform() {
-    #if os(macOS)
-      XCTAssertEqual(SettingsTab.finder.label, "Finder")
-    #else
-      XCTAssertEqual(SettingsTab.finder.label, "Files")
-    #endif
   }
 
   func testAccessibilityIdentifiers() {

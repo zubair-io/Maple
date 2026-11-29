@@ -69,17 +69,17 @@ final class MapleUITests: XCTestCase {
     func testSpikeBElementScreenshotCropping() throws {
         // Launch with no fixture so we don't depend on the decode path
         // for this test. AppShell's empty browse view is enough to
-        // exercise the toolbar's Search button identifier.
+        // exercise the toolbar's Settings button identifier.
         let app = XCUIApplication()
         app.launch()
-        let search = app.buttons["Search"]
-        let appeared = search.waitForExistence(timeout: 10)
-        XCTAssertTrue(appeared, "Search button (toolbar) did not appear within 10s — accessibility wiring regressed?")
-        let elementShot = search.screenshot().image
+        let settings = app.buttons["settings-button"]
+        let appeared = settings.waitForExistence(timeout: 10)
+        XCTAssertTrue(appeared, "Settings button (toolbar) did not appear within 10s — accessibility wiring regressed?")
+        let elementShot = settings.screenshot().image
         let screenShot = XCUIScreen.main.screenshot().image
         let elementSize = elementShot.size
         let screenSize = screenShot.size
-        let frame = search.frame
+        let frame = settings.frame
         // Tight crop heuristic (mirror screenshotCanvas):
         let tight =
             elementSize.width  <= frame.width  * 1.1 &&

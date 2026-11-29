@@ -17,7 +17,6 @@ import SwiftUI
 /// Section groupings for Settings destinations.
 enum SettingsSection: String, CaseIterable, Identifiable {
   case general = "General"
-  case observability = "Observability"
   case files = "Files"
   case app = "App"
 
@@ -27,13 +26,8 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 /// Destination identifiers shared by Settings across all Apple platforms.
 enum SettingsTab: String, CaseIterable, Identifiable {
   case general
-  case backup
-  case screenSaver
-  case selfHosted
   case pano
-  case observability
   case sources
-  case finder
   case about
   case mapleUIGallery
 
@@ -41,11 +35,9 @@ enum SettingsTab: String, CaseIterable, Identifiable {
 
   var section: SettingsSection {
     switch self {
-    case .general, .backup, .screenSaver, .selfHosted, .pano:
+    case .general, .pano:
       return .general
-    case .observability:
-      return .observability
-    case .sources, .finder:
+    case .sources:
       return .files
     case .about, .mapleUIGallery:
       return .app
@@ -55,13 +47,8 @@ enum SettingsTab: String, CaseIterable, Identifiable {
   var icon: String {
     switch self {
     case .general: return "gear"
-    case .backup: return "icloud.and.arrow.up"
-    case .screenSaver: return "wallpaper"
-    case .selfHosted: return "cloud"
     case .pano: return "photo.stack"
-    case .observability: return "waveform.path.ecg"
     case .sources: return "externaldrive"
-    case .finder: return "folder"
     case .about: return "info.circle"
     case .mapleUIGallery: return "square.grid.2x2"
     }
@@ -70,18 +57,8 @@ enum SettingsTab: String, CaseIterable, Identifiable {
   var label: String {
     switch self {
     case .general: return "General"
-    case .backup: return "Backup"
-    case .screenSaver: return "Screen Saver"
-    case .selfHosted: return "Cloud"
     case .pano: return "Pano"
-    case .observability: return "Observability"
     case .sources: return "Sources"
-    case .finder:
-      #if os(macOS)
-        return "Finder"
-      #else
-        return "Files"
-      #endif
     case .about: return "About"
     case .mapleUIGallery: return "Maple UI Gallery"
     }
@@ -92,19 +69,8 @@ enum SettingsTab: String, CaseIterable, Identifiable {
     case .sources: return "settings.tab.sources"
     case .pano: return "settings.tab.pano"
     case .about: return "settings.tab.about"
-    case .screenSaver: return "settings.tab.screenSaver"
     default: return nil
     }
-  }
-
-  /// The screen saver runs during an iPhone/iPad Photos backup (#5457);
-  /// macOS has no equivalent.
-  var isAvailable: Bool {
-    #if os(iOS)
-      true
-    #else
-      self != .screenSaver
-    #endif
   }
 }
 
@@ -124,12 +90,6 @@ struct SettingsView: View {
 
   /// Called once `initialTab` has been applied, so the owner can clear it.
   var onInitialTabApplied: (() -> Void)? = nil
-
-  /// Resolves the shared per-server `AuthSession` for the Cloud tab's
-  /// ServerAdmin entry point (#2766). Defaults to the preview/test
-  /// fallback, which is NOT cached across calls — production callers
-  /// pass `MapleApp.session(for:)`.
-  var sessionFor: @MainActor (URL) -> AuthSession = AppShell.defaultSessionResolver
 
   #if os(macOS)
     @Bindable private var navigation = SettingsNavigation.shared
@@ -257,7 +217,7 @@ struct SettingsView: View {
   }
 
   private func visibleTabs(in section: SettingsSection) -> [SettingsTab] {
-    SettingsTab.allCases.filter { $0.section == section && $0.isAvailable }
+    SettingsTab.allCases.filter { $0.section == section }
   }
 
   @ViewBuilder
@@ -294,24 +254,10 @@ struct SettingsView: View {
     switch tab {
     case .general:
       GeneralSettingsTab()
-    case .backup:
-      BackupSettingsView()
-    case .screenSaver:
-      ScreenSaverSettingsView()
-    case .selfHosted:
-      SelfHostedSettingsTab(sessionFor: sessionFor)
     case .pano:
       PanoSettingsView()
-    case .observability:
-      ObservabilitySettingsTab()
     case .sources:
       LibrarySourcesSettingsView()
-    case .finder:
-      #if os(macOS)
-        FileProviderSettingsView()
-      #elseif os(iOS)
-        FileProviderSettingsViewIOS()
-      #endif
     case .about:
       AboutView()
     case .mapleUIGallery:
@@ -332,8 +278,7 @@ struct GeneralSettingsTab: View {
     .rawValue
 
   // Default mirrors `RawJpegStackPreference.isEnabled` (ON) so the toggle reads correctly before
-  // the key is ever written. Covers local folders and SMB shares; each Self Hosted server keeps
-  // its own switch in the Cloud tab.
+  // the key is ever written. Covers local folders and SMB shares.
   @AppStorage(RawJpegStackPreference.defaultsKey) private var stackRawJpeg = true
 
   var body: some View {
