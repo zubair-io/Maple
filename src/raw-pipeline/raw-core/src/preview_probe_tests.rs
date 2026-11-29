@@ -148,6 +148,31 @@ fn a_larger_jpeg_image_after_the_first_is_the_one_probed() {
 }
 
 #[test]
+fn a_later_jpeg_the_decoder_cannot_take_leaves_the_first_probed() {
+    let first = SubIfd::jpeg_compressed(&jpeg(64, 48, true, 1), 64, 48);
+    let oversized = SubIfd::jpeg_compressed(&jpeg(64, 48, true, 2), 16_667, 8);
+    let lossy = SubIfd {
+        compression: 34892,
+        ..SubIfd::jpeg_compressed(&jpeg(320, 240, true, 3), 320, 240)
+    };
+    for later in [oversized, lossy] {
+        assert_eq!(
+            probe_dng(&[first.clone(), later]),
+            found(3_072, DecodePath::GeneralJpeg)
+        );
+    }
+}
+
+#[test]
+fn an_old_style_jpeg_image_cannot_be_told() {
+    let old_style = SubIfd {
+        compression: COMPRESSION_OLD_JPEG,
+        ..SubIfd::jpeg_compressed(&jpeg(64, 48, true, 1), 64, 48)
+    };
+    assert_eq!(probe_dng(&[old_style]), None);
+}
+
+#[test]
 fn an_encoding_with_no_measured_cost_cannot_be_told() {
     let deflated = SubIfd {
         compression: COMPRESSION_DEFLATE,

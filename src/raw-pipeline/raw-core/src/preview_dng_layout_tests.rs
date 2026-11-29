@@ -131,3 +131,24 @@ fn an_image_that_is_not_a_preview_is_never_chosen() {
     };
     assert_eq!(chosen(&[preview.clone(), mask]), decoded(&preview));
 }
+
+#[test]
+fn a_later_jpeg_beyond_the_decoder_limits_keeps_the_first() {
+    let first = jpeg_sub_ifd(64, 43, 1);
+    let stand_in = synth_jpeg::jpeg(32, 8, true, 2);
+    for (width, height) in [(16_667, 8), (8, 50_001), (13_000, 13_000)] {
+        let oversized = SubIfd::jpeg_compressed(&stand_in, width, height);
+        assert_eq!(
+            chosen(&[first.clone(), oversized]),
+            decoded(&first),
+            "{width}x{height}"
+        );
+    }
+}
+
+#[test]
+fn a_later_jpeg_at_the_width_limit_still_wins() {
+    let first = jpeg_sub_ifd(64, 43, 1);
+    let widest = jpeg_sub_ifd(16_666, 8, 2);
+    assert_eq!(chosen(&[first, widest.clone()]), decoded(&widest));
+}

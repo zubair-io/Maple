@@ -9,8 +9,9 @@
 //! 2. rawler `full_image()` — in-process. Implemented for the common camera
 //!    formats (CR2/CR3, DNG, NEF, ARW, RAF, RW2, MRW, PEF, FFF) and returns the
 //!    camera's embedded preview *image* — usually a decoded JPEG (cr2 = IFD0,
-//!    dng = the `NewSubFileType==1` preview sub-IFD, nef/arw = the largest
-//!    `JpegInterchangeFormat` IFD), occasionally uncompressed RGB (e.g. some
+//!    dng = the first `NewSubFileType==1` sub-IFD, or a larger colour JPEG one
+//!    after it (`rawler::decoders::dng::preview_sub_ifd`, #6240), nef/arw = the
+//!    largest `JpegInterchangeFormat` IFD), occasionally uncompressed RGB (e.g. some
 //!    CR2), but never a sensor decode — so fitting against it matches the
 //!    camera's rendered look. Decoders that don't implement it (e.g. ORF, IIQ,
 //!    X3F) return the trait default `None` and fall through to the next tier.

@@ -30,7 +30,6 @@ const SOF_BASELINE: u8 = 0xC0;
 const SOF_EXTENDED_SEQUENTIAL: u8 = 0xC1;
 const REDUCED_RESOLUTION_IMAGE: u32 = 1;
 const UNCOMPRESSED: u32 = 1;
-const LOSSY_JPEG: u32 = 6;
 const MODERN_JPEG: u32 = 7;
 const PHOTOMETRIC_BLACK_IS_ZERO: u32 = 1;
 const PHOTOMETRIC_YCBCR: u32 = 6;
@@ -187,7 +186,6 @@ fn general_image(ifd: &IFD, source: &RawSource<'_>) -> Option<PreviewProbe> {
         (true, UNCOMPRESSED, 32) => DecodePath::GeneralFloat,
         (false, UNCOMPRESSED, 8) => DecodePath::GeneralInt8,
         (false, UNCOMPRESSED, 9..=16) => DecodePath::GeneralInt16,
-        (false, LOSSY_JPEG, 8) => DecodePath::GeneralJpeg,
         (false, MODERN_JPEG, 8)
             if matches!(
                 photometric,

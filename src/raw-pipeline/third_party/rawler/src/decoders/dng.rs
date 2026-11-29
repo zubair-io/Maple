@@ -31,26 +31,50 @@ pub struct DngFormat {
   tiff: GenericTiffReader,
 }
 
-/// The preview `full_image` decodes: the first reduced-resolution SubIFD, unless a later JPEG one
-/// declares a larger area. Some converters write a 1024 px preview ahead of the full-size one.
+/// The preview `full_image` decodes: the first reduced-resolution SubIFD, unless a later colour JPEG
+/// one declares a larger area. Some converters write a 1024 px preview ahead of the full-size one.
+/// A later JPEG beyond the sample limits of `alloc_image_plain!` is passed over, because decoding
+/// it would panic where the first one decodes.
 pub fn preview_sub_ifd(sub_ifds: &[IFD]) -> Option<&IFD> {
-  let is_reduced = |ifd: &&IFD| ifd.get_entry(TiffCommonTag::NewSubFileType).map(|entry| entry.force_u32(0)) == Some(1);
-  let is_jpeg = |ifd: &&IFD| {
-    matches!(
-      CompressionMethod::extract(ifd),
-      Ok(Some(CompressionMethod::ModernJPEG | CompressionMethod::LossyJPEG))
+  const MAX_SAMPLES_PER_ROW: u64 = 50_000;
+  const MAX_ROWS: u64 = 50_000;
+  const MAX_SAMPLES: u64 = 500_000_000;
+  const RGB_SAMPLES: u64 = 3;
+  let value = |ifd: &IFD, tag| ifd.get_entry(tag).map(|entry| u64::from(entry.force_u32(0)));
+  let is_reduced = |ifd: &&IFD| value(ifd, TiffCommonTag::NewSubFileType) == Some(1);
+  let is_colour_jpeg = |ifd: &&IFD| {
+    value(ifd, TiffCommonTag::Compression) == Some(CompressionMethod::ModernJPEG as u64)
+      && value(ifd, TiffCommonTag::PhotometricInt) == Some(PhotometricInterpretation::YCbCr as u64)
+      && value(ifd, TiffCommonTag::SamplesPerPixel) == Some(RGB_SAMPLES)
+      && value(ifd, TiffCommonTag::BitsPerSample) == Some(8)
+  };
+  let declared = |ifd: &IFD| {
+    (
+      value(ifd, TiffCommonTag::ImageWidth).unwrap_or(0),
+      value(ifd, TiffCommonTag::ImageLength).unwrap_or(0),
     )
   };
   let area = |ifd: &IFD| {
-    let dimension = |tag| ifd.get_entry(tag).map_or(0, |entry| u64::from(entry.force_u32(0)));
-    dimension(TiffCommonTag::ImageWidth) * dimension(TiffCommonTag::ImageLength)
+    let (width, height) = declared(ifd);
+    width * height
+  };
+  let decodable = |ifd: &&IFD| {
+    let (width, height) = declared(ifd);
+    let tiles = (!ifd.has_entry(TiffCommonTag::StripOffsets)).then(|| (value(ifd, TiffCommonTag::TileWidth), value(ifd, TiffCommonTag::TileLength)));
+    let (width, height) = match tiles {
+      Some((Some(tile_w), Some(tile_h))) if tile_w > 0 && tile_h > 0 => (width.div_ceil(tile_w) * tile_w, height.div_ceil(tile_h) * tile_h),
+      _ => (width, height),
+    };
+    let samples_per_row = width * RGB_SAMPLES;
+    samples_per_row <= MAX_SAMPLES_PER_ROW && height <= MAX_ROWS && samples_per_row.saturating_mul(height) <= MAX_SAMPLES
   };
   let first = sub_ifds.iter().find(is_reduced)?;
   Some(
     sub_ifds
       .iter()
       .filter(is_reduced)
-      .filter(is_jpeg)
+      .filter(is_colour_jpeg)
+      .filter(decodable)
       .fold(first, |best, ifd| if area(ifd) > area(best) { ifd } else { best }),
   )
 }
