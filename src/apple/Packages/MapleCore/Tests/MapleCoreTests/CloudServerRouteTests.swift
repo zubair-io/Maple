@@ -135,6 +135,23 @@ final class CloudServerRouteTests: XCTestCase {
     XCTAssertEqual(route.baseURL, identity)
   }
 
+  func test_aDroppedDeleteIsResentOnPublic() async throws {
+    let reports = LockedValue<[URL]>([])
+    let route = route(reports: reports)
+    let attempts = LockedValue<[URLRequest]>([])
+    let lanHost = lan.host
+    var cancel = URLRequest(url: lan.appending(path: "/api/pano/jobs/pano-1"))
+    cancel.httpMethod = "DELETE"
+
+    _ = try await send(route, cancel, recording: attempts) {
+      $0.host == lanHost ? URLError(.timedOut) : nil
+    }
+
+    XCTAssertEqual(attempts.value.map(\.url?.host), [lan.host, identity.host])
+    XCTAssertEqual(attempts.value.map(\.httpMethod), ["DELETE", "DELETE"])
+    XCTAssertEqual(reports.value, [lan])
+  }
+
   func test_aWriteThatNeverConnectedIsResentOnPublic() async throws {
     let route = route()
     let attempts = LockedValue<[URLRequest]>([])

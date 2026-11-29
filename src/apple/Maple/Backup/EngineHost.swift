@@ -90,8 +90,15 @@ public final class EngineHost {
   /// A requested retry of failed photos survives a newer start superseding it.
   private var retryFailedRequested = false
   public private(set) var activeSettings: BackupSettings?
-  public private(set) var uploadAddress: URL?
-  public private(set) var usesLocalAddress = false
+  private var uploadServer: URL?
+  /// Where uploads go now: the server's route moves them as the device
+  /// joins or leaves the server's network (#6239).
+  public var uploadAddress: URL? {
+    uploadServer.map { LocalNetworkResolver.shared.effectiveURL(for: $0) }
+  }
+  public var usesLocalAddress: Bool {
+    uploadServer.flatMap { LocalNetworkResolver.shared.status(for: $0) }?.isConnectedLocally == true
+  }
 
   private var runnerTask: Task<Void, Never>?
   /// Held while this app runs the engine on the shared state DB (#4988).
@@ -218,18 +225,18 @@ public final class EngineHost {
       await LocalNetworkResolver.shared.resolve(identity: serverBaseURL)
       guard generation == self.generation else { return }
       let effectiveServerURL = LocalNetworkResolver.shared.effectiveURL(for: serverBaseURL)
-      uploadAddress = effectiveServerURL
-      usesLocalAddress =
-        LocalNetworkResolver.shared.status(for: serverBaseURL)?.isConnectedLocally == true
+      uploadServer = serverBaseURL
       let upload = UploadClient(
         baseURL: effectiveServerURL,
         libraryId: settings.libraryId,
         deviceId: deviceId,
         transport: makeBackupTransport(server: serverBaseURL))
 
+      let geocodeHTTP = makeBackupHTTPClient(server: serverBaseURL)
       let reader: any AssetReader = PhotoKitAssetReader(
         deviceId: deviceId,
-        geocode: GeocodeClient(baseURL: effectiveServerURL),
+        geocode: GeocodeClient(
+          baseURL: effectiveServerURL, transport: { try await geocodeHTTP.data(for: $0) }),
         includeLivePhotos: settings.includeLivePhotos)
 
       let engine = BackupEngine(

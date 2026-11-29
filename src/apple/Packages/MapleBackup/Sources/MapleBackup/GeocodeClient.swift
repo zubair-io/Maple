@@ -28,11 +28,18 @@ public actor GeocodeClient {
     }
 
     private let baseURL: URL
-    private let session: URLSession
+    private let transport: @Sendable (URLRequest) async throws -> (Data, URLResponse)
 
     public init(baseURL: URL, session: URLSession = .shared) {
         self.baseURL = baseURL
-        self.session = session
+        self.transport = { try await session.data(for: $0) }
+    }
+
+    /// Sends through `transport`, e.g. the app's authenticated client, so
+    /// lookups follow the server's LAN route like the uploads (#6239).
+    public init(baseURL: URL, transport: @escaping AuthorizingTransport) {
+        self.baseURL = baseURL
+        self.transport = transport
     }
 
     /// Returns the primary location name for `lat,lon`, or nil when the
@@ -47,7 +54,7 @@ public actor GeocodeClient {
             URLQueryItem(name: "lon", value: String(lon)),
             URLQueryItem(name: "precision", value: "4"),
         ]
-        let (data, response) = try await session.data(from: comps.url!)
+        let (data, response) = try await transport(URLRequest(url: comps.url!))
         guard let http = response as? HTTPURLResponse else { return nil }
         if http.statusCode == 404 { return nil }
         guard http.statusCode == 200 else { return nil }

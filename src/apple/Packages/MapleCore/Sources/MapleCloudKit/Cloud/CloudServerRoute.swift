@@ -11,7 +11,8 @@
 // When the LAN host cannot be reached at all (as opposed to answering with an
 // HTTP error), the route marks the LAN down, reports it once so the resolver
 // can re-probe, and resends that request on the public (identity) address —
-// unless the request may already have reached the server and is not a read.
+// unless the request may already have reached the server and is neither a
+// read nor a DELETE (both are safe to repeat).
 // Each published result starts a new generation: a failure of a request sent
 // before the latest publish says nothing about the address now in use, so it
 // never marks a freshly confirmed LAN down.
@@ -95,8 +96,8 @@ public final class CloudServerRoute: Sendable {
   }
 
   static func mayResend(_ request: URLRequest, after error: any Error) -> Bool {
-    let reads = ["GET", "HEAD"].contains(request.httpMethod?.uppercased() ?? "GET")
-    return reads || (error as? URLError).map { neverConnected.contains($0.code) } == true
+    let repeatable = ["GET", "HEAD", "DELETE"].contains(request.httpMethod?.uppercased() ?? "GET")
+    return repeatable || (error as? URLError).map { neverConnected.contains($0.code) } == true
   }
 
   private func markDown(_ lan: URL, sentIn generation: Int) {
