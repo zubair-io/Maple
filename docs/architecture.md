@@ -1,24 +1,19 @@
 # Architecture
 
-Maple is a non-destructive RAW photo editor that ships as several apps sharing one image-processing engine. The engine is a Rust cargo workspace under `src/raw-pipeline/`; every app reaches it through a different binding — a static library inside an `.xcframework` for the Apple apps, a WebAssembly module for the browser, a `bun:ffi` dynamic library for the server, and a Windows DLL for the WinUI shell. Photos always stay where the user put them: edits are written to `.xmp` sidecar files next to the originals, and everything else (thumbnails, previews, the server's library index) is derived data that can be deleted and rebuilt. On screen, every app runs the same two-phase render — an immediate viewport-resolution pass on each slider tick, then a debounced full-resolution refine — over a scene-referred, unbounded linear Rec.2020 working space that is compressed to display range exactly once, at the end of the chain.
+Maple is a non-destructive RAW photo editor that ships as several apps sharing one image-processing engine. The engine is a Rust cargo workspace under `src/raw-pipeline/`; every app reaches it through a different binding — a static library inside an `.xcframework` for the Apple app, a WebAssembly module for the browser, a `bun:ffi` dynamic library for the server, and a Windows DLL for the WinUI shell. Photos always stay where the user put them: edits are written to `.xmp` sidecar files next to the originals, and everything else (thumbnails, previews, the server's library index) is derived data that can be deleted and rebuilt. On screen, every app runs the same two-phase render — an immediate viewport-resolution pass on each slider tick, then a debounced full-resolution refine — over a scene-referred, unbounded linear Rec.2020 working space that is compressed to display range exactly once, at the end of the chain.
 
 ## Deploy units
 
 Each row is something you build and ship separately.
 
-| Unit                                             | Where                            | Built from                                          | Talks to                                                                       |
-| ------------------------------------------------ | -------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------ |
-| **Maple** (macOS / iOS / iPadOS)                 | `src/apple/Maple/` + `Packages/` | Xcode target, bundle id `app.justmaple.aperture`    | Local files, SMB, PhotoKit, a Maple server                                     |
-| **Maple TV** (tvOS)                              | `src/apple/Maple TV/`            | Xcode target, shares `app.justmaple.aperture`       | A Maple server only (links `MapleCloudKit`, never the RAW pipeline)            |
-| **MapleFileProvider** / **MapleFileProviderIOS** | `src/apple/MapleFileProvider*/`  | Xcode app extensions, `…aperture.FileProvider(IOS)` | Surfaces a server library in Finder / Files                                    |
-| **MapleQuickLook** (macOS)                       | `src/apple/MapleQuickLook/`      | Xcode extension, `…aperture.QuickLook`              | Renders previews for Finder                                                    |
-| **MapleWidget**                                  | `src/apple/MapleWidget/`         | Xcode extension, `…aperture.Widget`                 | Generated-search shelf on the home screen                                      |
-| **MapleBackupAgent** (macOS)                     | `src/apple/MapleBackupAgent/`    | LaunchAgent target                                  | Runs the PhotoKit backup engine outside the app                                |
-| **`maple`** — Self Hosted web UI                 | `src/web/projects/maple/`        | `ng build maple`                                    | The Bun API; served _by_ it                                                    |
-| **`maple-syrup`** — Hosted web UI                | `src/web/projects/maple-syrup/`  | `ng build maple-syrup`                              | Nothing. Browser-only, no account, no database                                 |
-| **Maple API** (Self Hosted server)               | `src/api/`                       | `bun src/index.ts`, Docker or systemd               | Nothing external; optionally Cloudflare R2, Nominatim, a describe model server |
-| **Maple.WinUI** (Windows)                        | `src/windows/Maple.WinUI/`       | `dotnet build`, .NET 8 + WinUI 3                    | Local files via `raw_ffi.dll`                                                  |
-| **maple-thumb-cache** (Cloudflare Worker)        | `src/cloudflare/`                | `wrangler deploy`                                   | Fronts the API's `GET /api/thumb/*` with an R2 edge cache                      |
+| Unit                                      | Where                            | Built from                                       | Talks to                                                                       |
+| ----------------------------------------- | -------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------ |
+| **Maple** (macOS / iOS / iPadOS)          | `src/apple/Maple/` + `Packages/` | Xcode target, bundle id `app.justmaple.aperture` | Local files, SMB, PhotoKit                                                     |
+| **`maple`** — Self Hosted web UI          | `src/web/projects/maple/`        | `ng build maple`                                 | The Bun API; served _by_ it                                                    |
+| **`maple-syrup`** — Hosted web UI         | `src/web/projects/maple-syrup/`  | `ng build maple-syrup`                           | Nothing. Browser-only, no account, no database                                 |
+| **Maple API** (Self Hosted server)        | `src/api/`                       | `bun src/index.ts`, Docker or systemd            | Nothing external; optionally Cloudflare R2, Nominatim, a describe model server |
+| **Maple.WinUI** (Windows)                 | `src/windows/Maple.WinUI/`       | `dotnet build`, .NET 8 + WinUI 3                 | Local files via `raw_ffi.dll`                                                  |
+| **maple-thumb-cache** (Cloudflare Worker) | `src/cloudflare/`                | `wrangler deploy`                                | Fronts the API's `GET /api/thumb/*` with an R2 edge cache                      |
 
 The two web apps are one codebase. Every component, shell, service, and the whole XMP pipeline live in the `maple-common` Angular library; the apps differ only in which workspace provider they install — `provideSelfHostedWorkspace()` in `projects/maple/src/app/app.config.ts` versus `provideHostedWorkspace()` in `projects/maple-syrup/src/app/app.config.ts` — and in a handful of capability tokens (folder CRUD, batch rename) that only the server-backed app turns on. Self Hosted redirects `/` to `/browse`; Hosted's `/` is a landing page with "open a photo" / "open a folder" buttons backed by the File System Access API.
 
@@ -132,18 +127,15 @@ src/
     raw-core/  raw-gpu/  raw-ffi/  raw-wasm/  raw-wasm-canvas/  maple-pano/  maple-cli/  codegen/
     vendor/                     vendored crates (offline Apple/Windows builds)
   apple/
-    Maple.xcodeproj             all Apple targets
-    Maple/                      "Maple" app target (SwiftUI shell, Views/, Auth/, Backup/)
-    Maple TV/                   tvOS app target
-    MapleFileProvider/  MapleFileProviderIOS/  MapleQuickLook/  MapleWidget/
-    MapleBackupAgent/           macOS LaunchAgent
+    Maple.xcodeproj             the Maple app, MapleTests and MapleUITests
+    Maple/                      "Maple" app target (SwiftUI shell, Views/)
     MapleTests/  MapleUITests/  unit + visual-regression targets
     Packages/
-      MapleCore/                pipeline, sidecars, sources, caches, MapleCloudKit
+      MapleCore/                pipeline, sidecars, sources, caches
       MapleUI/                  dependency-free design system
-      MapleBackup/              PhotoKit backup engine (GRDB-backed)
+      MapleMCP/                 MCP server for AI agents
     Frameworks/RawPipeline.xcframework
-    scripts/                    build-xcframework.sh, ORT fetch, target-edit scripts
+    scripts/                    build-xcframework.sh, ORT fetch
   web/
     angular.json                two applications + one library
     projects/maple/             Self Hosted app (settings/, sign-in/, self-hosted-*)

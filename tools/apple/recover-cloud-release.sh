@@ -68,9 +68,8 @@ for path in (work / 'profiles').rglob('*.provisionprofile'):
         destination = pathlib.Path.home() / directory
         destination.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(path, destination / (profile['UUID'] + '.provisionprofile'))
-expected = {'app.justmaple.aperture' + suffix for suffix in ('', '.FileProvider', '.QuickLook', '.Widget')}
-if set(profiles) != expected:
-    raise ValueError('Expected profiles for Maple and its three extensions')
+if set(profiles) != {'app.justmaple.aperture'}:
+    raise ValueError('Expected one provisioning profile, for Maple')
 with (work / 'export.plist').open('wb') as output:
     plistlib.dump({'method': 'developer-id', 'teamID': team, 'signingStyle': 'manual',
                   'signingCertificate': 'Developer ID Application',

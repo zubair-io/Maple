@@ -126,12 +126,11 @@ TS_TABLES_OUT="src/web/projects/maple-common/src/lib/generated/adjustment-tables
 "$BIN" --schema adjustment --target cs --out "src/windows/Maple.WinUI/Generated/AdjustmentFields.g.cs"
 "$BIN" --schema adjustment-api --target ts --out "src/api/src/generated/adjustment-fields.generated.ts"
 "$BIN" --schema raster-recipe --target ts --out "src/maple/src/recipe.generated.ts"
-# Ranked search window ladder (#4545): the API widens up it, the Apple client keys facets on it.
+# Ranked search window ladder (#4545): the API widens up it.
 "$BIN" --schema ranked-window --target ts --out "src/api/src/generated/ranked-window.generated.ts"
-"$BIN" --schema ranked-window --target swift --out "src/apple/Packages/MapleCore/Sources/MapleCloudKit/Generated/RankedWindow+Generated.swift"
 # Panorama stitch memory model (#5835): maple-pano refuses on it, the Apple merge sheet sizes the output with it.
 "$BIN" --schema pano-memory --target swift --out "src/apple/Packages/MapleCore/Sources/MapleCore/Generated/PanoMemory+Generated.swift"
-"$BIN" --schema seam-constraints --target swift --out "src/apple/Packages/MapleCore/Sources/MapleCloudKit/Generated/SeamConstraints+Generated.swift"
+"$BIN" --schema seam-constraints --target swift --out "src/apple/Packages/MapleCore/Sources/MapleCore/Generated/SeamConstraints+Generated.swift"
 "$BIN" --schema seam-constraints --target kotlin --out "src/android/app/src/main/java/app/justmaple/aperture/generated/SeamConstraintsSchema.kt"
 # raw-ffi develop statuses the API defers on (#5499).
 "$BIN" --schema ffi-status --target ts --out "src/api/src/generated/ffi-status.generated.ts"

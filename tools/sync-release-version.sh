@@ -25,10 +25,9 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 bun "$ROOT/src/maple/scripts/sync-versions.ts" "$VERSION"
 
-# Every target (app, embedded extensions, Maple TV) carries the product
-# version: Apple requires an embedded extension's CFBundleShortVersionString
-# to match its containing app, and the archive step stamps them all the same
-# way (release.yml). sed -E keeps the file's tab indentation intact.
+# Every build configuration carries the product version, stamped the same
+# way the archive step does (release.yml). sed -E keeps the file's tab
+# indentation intact.
 PBXPROJ="$ROOT/src/apple/Maple.xcodeproj/project.pbxproj"
 sed -E -i.bak "s/(MARKETING_VERSION = )[^;]+;/\1${VERSION};/" "$PBXPROJ"
 rm -f "$PBXPROJ.bak"
