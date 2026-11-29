@@ -3,6 +3,7 @@
 //! This model is deliberately separate from authored development adjustments.
 
 use crate::export::{ExportFormat, ExportOptions, ExportedImage};
+use crate::pipeline::ExportPixels;
 use crate::{
     film::FilmLut, image::RawImage, pipeline::RawInput, view::encode::TargetPrimaries,
     AdjustmentModel,
@@ -234,10 +235,23 @@ pub fn export_with_recipe(
     film: Option<&FilmLut>,
 ) -> Result<ExportedImage, String> {
     let options = recipe.options()?;
+    let (width, height, pixels) = render_raw(raw, model, source, &options, film)?;
+    crate::export::encode_pixels(width, height, pixels, &options).map_err(|e| e.to_string())
+}
+
+type Rendered = (u32, u32, ExportPixels);
+
+fn render_raw(
+    raw: &RawImage,
+    model: &AdjustmentModel,
+    source: Option<RawInput<'_>>,
+    options: &ExportOptions,
+    film: Option<&FilmLut>,
+) -> Result<Rendered, String> {
     if !model.film_look.is_empty() && film.is_none() {
         return Err(format!("film LUT unavailable: {}", model.film_look));
     }
-    crate::export::export_from_raw_with_film(raw, model, source, &options, film)
+    crate::export::render_export_pixels_with_film(raw, model, source, options, film)
         .map_err(|e| e.to_string())
 }
 
@@ -251,6 +265,59 @@ pub fn export_bytes_with_recipe(
     film: Option<&FilmLut>,
 ) -> Result<ExportedImage, String> {
     let options = recipe.options()?;
+    let (width, height, pixels) = render_bytes(bytes, ext, model, recipe, &options, film)?;
+    crate::export::encode_pixels(width, height, pixels, &options).map_err(|e| e.to_string())
+}
+
+/// A cached thumbnail or preview of an edit: [`export_bytes_with_recipe`]'s
+/// develop of an AVIF recipe, encoded at the speed of the derivative tier its
+/// long edge falls in, as every unedited derivative is
+/// ([`crate::avif::speed_for_long_edge`]).
+#[cfg(feature = "avif-encode")]
+pub fn derivative_avif_with_recipe(
+    bytes: &[u8],
+    ext: &str,
+    model: &AdjustmentModel,
+    recipe: &ExportRecipe,
+    film: Option<&FilmLut>,
+) -> Result<ExportedImage, String> {
+    if recipe.format != "avif" {
+        return Err(format!(
+            "a cached derivative is encoded as avif, not {}",
+            recipe.format
+        ));
+    }
+    let options = recipe.options()?;
+    let (width, height, pixels) = render_bytes(bytes, ext, model, recipe, &options, film)?;
+    let ExportPixels::Eight(rgb) = pixels else {
+        return Err("an AVIF derivative renders 8-bit samples".into());
+    };
+    let speed = crate::avif::speed_for_long_edge(options.max_long_edge.unwrap_or(u32::MAX));
+    let encoded = crate::export::encode_avif_tagged(
+        width,
+        height,
+        &rgb,
+        3,
+        options.quality,
+        speed,
+        options.target,
+    )
+    .map_err(|e| e.to_string())?;
+    Ok(ExportedImage {
+        width,
+        height,
+        bytes: encoded,
+    })
+}
+
+fn render_bytes(
+    bytes: &[u8],
+    ext: &str,
+    model: &AdjustmentModel,
+    recipe: &ExportRecipe,
+    options: &ExportOptions,
+    film: Option<&FilmLut>,
+) -> Result<Rendered, String> {
     // JPEG, PNG and WebP use the existing raster develop chain. TIFF remains
     // ambiguous because camera RAWs also use it; try the RAW decoder first.
     let baked_container = bytes.starts_with(&[0xff, 0xd8])
@@ -259,11 +326,11 @@ pub fn export_bytes_with_recipe(
     if !baked_container {
         match crate::decode::decode_bytes(bytes, ext) {
             Ok(raw) => {
-                return export_with_recipe(
+                return render_raw(
                     &raw,
                     model,
                     Some(RawInput::Bytes { bytes, ext }),
-                    recipe,
+                    options,
                     film,
                 )
             }
@@ -278,7 +345,7 @@ pub fn export_bytes_with_recipe(
     } else {
         crate::pipeline::ExportDepth::Eight
     };
-    let (width, height, pixels) = crate::pipeline::render_export_raster(
+    crate::pipeline::render_export_raster(
         bytes,
         model,
         options.max_long_edge,
@@ -286,8 +353,7 @@ pub fn export_bytes_with_recipe(
         depth,
         film,
     )
-    .map_err(|e| e.to_string())?;
-    crate::export::encode_pixels(width, height, pixels, &options).map_err(|e| e.to_string())
+    .map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

@@ -48,6 +48,15 @@ pub fn encoder_for_long_edge(max_long_edge: u32) -> Encoder {
     }
 }
 
+/// The rav1e speed [`encoder_for_long_edge`] encodes a render bounded to `max_long_edge` at.
+pub fn speed_for_long_edge(max_long_edge: u32) -> u8 {
+    if max_long_edge <= THUMBNAIL_LONG_EDGE_PX {
+        THUMBNAIL_AVIF_SPEED
+    } else {
+        AVIF_SPEED
+    }
+}
+
 /// `speed` is rav1e's 1 (slowest, smallest) … 10 (fastest); sharp's `effort`
 /// runs the other way (0 fastest … 9 slowest) and the package maps it.
 pub fn encode_with_speed(
@@ -173,6 +182,36 @@ mod tests {
         assert_eq!(encoded_for(THUMBNAIL_LONG_EDGE_PX), thumbnail);
         assert_eq!(encoded_for(THUMBNAIL_LONG_EDGE_PX + 1), shared);
         assert_eq!(encoded_for(1280), shared);
+    }
+
+    #[test]
+    fn tier_speed_is_the_tier_encoder_and_the_bitmap_encoder_at_that_effort() {
+        let rgb: Vec<u8> = (0..(64 * 48 * 3))
+            .map(|i| ((i * 37) ^ (i >> 5)) as u8)
+            .collect();
+        let raster = crate::raster::RasterImage::from_raw(64, 48, 3, rgb.clone()).unwrap();
+        for long_edge in [
+            256,
+            THUMBNAIL_LONG_EDGE_PX,
+            THUMBNAIL_LONG_EDGE_PX + 1,
+            1280,
+        ] {
+            let speed = speed_for_long_edge(long_edge);
+            let tier = encoder_for_long_edge(long_edge)(64, 48, &rgb, 55).unwrap();
+            assert_eq!(encode_with_speed(64, 48, &rgb, 55, speed).unwrap(), tier);
+            let bitmap = crate::raster_encode_avif::encode_avif_opts(
+                &raster,
+                &crate::raster_encode_avif::AvifOptions {
+                    quality: 55,
+                    effort: 10 - speed,
+                    ..Default::default()
+                },
+                &crate::raster_encode::EmbeddedMetadata::default(),
+                TargetPrimaries::Srgb,
+            )
+            .unwrap();
+            assert_eq!(bitmap, tier, "long edge {long_edge}");
+        }
     }
 
     #[test]
