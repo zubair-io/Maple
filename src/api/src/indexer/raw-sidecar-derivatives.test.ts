@@ -72,36 +72,25 @@ describe('RAW derivatives preserve real XMP edits (#3971)', () => {
     await rm(directory, { recursive: true, force: true });
   });
 
-  async function expectedPixels(maxPx: number, quality: number, xmp: string | null) {
-    const jpeg = join(directory, `oracle-${maxPx}-${xmp ? 'edited' : 'default'}.jpg`);
-    const avif = jpeg + '.avif';
-    expect(await ffiPool().renderDevelopJpegToFile(rawPath, xmp, jpeg, maxPx, 90)).toBe(true);
-    expect(await ffiPool().renderBitmapThumbToFile(jpeg, avif, maxPx, quality, 'jpg')).toEqual({
+  let oracles = 0;
+
+  /** The lossless develop, AVIF-encoded by the bitmap encoder (#6241: no JPEG generation). */
+  async function filmExpectedPixels(maxPx: number, quality: number, xml: string) {
+    const png = join(directory, `oracle-${++oracles}.png`);
+    const avif = `${png}.avif`;
+    const recipe = { ...DEFAULT_EXPORT_RECIPE, format: 'png', quality: null, maxLongEdge: maxPx };
+    const filmLuts = resolve(dirname(fixture), '../../resources/film-luts');
+    expect(
+      await ffiPool().exportRecipeToFile(rawPath, xml, JSON.stringify(recipe), filmLuts, png),
+    ).toBe(true);
+    expect(await ffiPool().renderBitmapThumbToFile(png, avif, maxPx, quality, 'png')).toEqual({
       ok: true,
     });
     return (await maple(avif).toRaw()).data;
   }
 
-  async function filmExpectedPixels(maxPx: number, quality: number, xml: string) {
-    const jpeg = join(directory, `film-oracle-${maxPx}.jpg`);
-    const avif = jpeg + '.avif';
-    expect(
-      await ffiPool().exportRecipeToFile(
-        rawPath,
-        xml,
-        JSON.stringify({
-          ...DEFAULT_EXPORT_RECIPE,
-          quality: 90,
-          maxLongEdge: maxPx,
-        }),
-        resolve(dirname(fixture), '../../resources/film-luts'),
-        jpeg,
-      ),
-    ).toBe(true);
-    expect(await ffiPool().renderBitmapThumbToFile(jpeg, avif, maxPx, quality, 'jpg')).toEqual({
-      ok: true,
-    });
-    return (await maple(avif).toRaw()).data;
+  async function expectedPixels(maxPx: number, quality: number, xmp: string | null) {
+    return filmExpectedPixels(maxPx, quality, xmp ? await readFile(xmp, 'utf8') : '');
   }
 
   for (const tier of [
@@ -159,7 +148,7 @@ describe('RAW derivatives preserve real XMP edits (#3971)', () => {
         await writeFile(xmp, xml);
         const original = await readFile(rawPath);
         const expected = await filmExpectedPixels(tier.maxPx, tier.quality, xml);
-        const withoutFilm = await expectedPixels(tier.maxPx, tier.quality, xmp);
+        const withoutFilm = await filmExpectedPixels(tier.maxPx, tier.quality, editedXmp);
         expect(expected).not.toEqual(withoutFilm);
         const output = join(directory, `${tier.name}.avif`);
         await tier.generate(rawPath, output);

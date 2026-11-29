@@ -16,6 +16,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { maple } from 'maple';
 import { ffiPool } from '../ffi/ffi-pool.ts';
+import { DEFAULT_EXPORT_RECIPE } from '../generated/export-recipe.generated.ts';
 import { cachePathFor, resolveThumbPath, xmpSidecarPath } from '../fs/xmp.ts';
 import { mergeMetadataIntoXmp } from '../xmp/metadata-serializer.ts';
 import { thumbRoutes } from '../routes/library/thumb.ts';
@@ -220,20 +221,26 @@ describe('RAW sidecars without authored adjustments render as sidecarless (#5231
         const edited = await app.handle(new Request(url, { headers: { 'If-None-Match': etag } }));
         expect(edited.status).toBe(200);
         expect(edited.headers.get('ETag')).not.toBe(etag);
-        const jpeg = join(directory, 'oracle.jpg');
+        const png = join(directory, 'oracle.png');
         const oracle = join(directory, 'oracle.avif');
         const quality = tier.route === 'thumb' ? 55 : 70;
+        const recipe = {
+          ...DEFAULT_EXPORT_RECIPE,
+          format: 'png',
+          quality: null,
+          maxLongEdge: tier.maxPx,
+        };
         expect(
-          await ffiPool().renderDevelopJpegToFile(
+          await ffiPool().exportRecipeToFile(
             rawPath,
-            xmpSidecarPath(rawPath),
-            jpeg,
-            tier.maxPx,
-            90,
+            EDITED_XMP,
+            JSON.stringify(recipe),
+            null,
+            png,
           ),
         ).toBe(true);
         expect(
-          await ffiPool().renderBitmapThumbToFile(jpeg, oracle, tier.maxPx, quality, 'jpg'),
+          await ffiPool().renderBitmapThumbToFile(png, oracle, tier.maxPx, quality, 'png'),
         ).toEqual({
           ok: true,
         });

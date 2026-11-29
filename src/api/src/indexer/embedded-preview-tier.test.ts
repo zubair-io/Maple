@@ -83,12 +83,14 @@ function fakePool(embedded: Embedded, develop: Develop = 'ok') {
     async exportRecipeToFile(
       _raw: string,
       _xmp: string,
-      _recipe: string,
+      recipe: string,
       _film: null,
       out: string,
+      output: string,
     ) {
-      calls.push('export');
-      await writeFile(out, Buffer.from('exported'));
+      calls.push(`export ${output}`);
+      const { maxLongEdge } = JSON.parse(recipe) as { maxLongEdge: number };
+      await writeFile(out, avifHeader(maxLongEdge, Math.round(maxLongEdge * 0.75)));
       return true;
     },
     async renderBitmapThumbToFile(_src: string, out: string, maxPx: number) {
@@ -192,7 +194,7 @@ describe('embedded preview size decides extraction or develop (#5511)', () => {
       it('develops an asset with authored edits without extracting', async () => {
         const { calls, ok } = await render(tier, 290, { sidecar: EDITED_XMP });
         expect(ok).toBe(true);
-        expect(calls).toEqual(['export', 'encode-developed']);
+        expect(calls).toEqual(['export derivative']);
       });
 
       it('publishes the embedded preview when the camera cannot be developed', async () => {

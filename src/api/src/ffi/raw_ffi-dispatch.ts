@@ -50,9 +50,12 @@ export async function handleFfiRequest(
     // selects exactly as the develop/histogram paths below do, so a queued
     // export renders the same optical correction the editor showed.
     await restoreLensProfile(req.rawPath, req.xmp || null);
-    const error =
-      ffi.exportRecipeToFile?.(req.rawPath, req.xmp, req.recipeJson, req.filmPath, req.outPath) ??
-      (ffi.exportRecipeToFile ? null : 'Rebuild raw-ffi: recipe encoder unavailable');
+    const [exporter, encoder] = req.derivative
+      ? [ffi.exportDerivativeToFile, 'derivative']
+      : [ffi.exportRecipeToFile, 'recipe'];
+    const error = exporter
+      ? exporter(req.rawPath, req.xmp, req.recipeJson, req.filmPath, req.outPath)
+      : `Rebuild raw-ffi: ${encoder} encoder unavailable`;
     return {
       type: req.type,
       id: req.id,

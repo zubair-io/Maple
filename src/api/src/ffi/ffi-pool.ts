@@ -231,13 +231,15 @@ class FfiWorkerPool {
   /** Develop a RAW with `xmpPath` applied (null = neutral) and write the JPEG
    * to `outPath`. The developed counterpart to `renderThumbnailAvifToFile`
    * (#1950). Resolves `true` on success; REJECTS on a render failure or infra
-   * error (child crash, dylib missing). */
+   * error (child crash, dylib missing). A `derivative` is a cached thumbnail
+   * or preview: the AVIF recipe encoded at its long-edge tier's speed (#6241). */
   async exportRecipeToFile(
     rawPath: string,
     xmp: string,
     recipeJson: string,
     filmPath: string | null,
     outPath: string,
+    output: 'export' | 'derivative' = 'export',
   ): Promise<boolean> {
     return this.renderToFile('exportRecipe', {
       rawPath,
@@ -245,6 +247,7 @@ class FfiWorkerPool {
       recipeJson,
       filmPath,
       outPath,
+      ...(output === 'derivative' ? { derivative: true } : {}),
     });
   }
 
