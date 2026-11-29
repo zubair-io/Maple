@@ -1,6 +1,8 @@
 //! Recipe render binding. The job ledger owns final naming and atomic publication.
 use crate::error::{set_last_error, with_large_stack};
-use raw_core::export_recipe::{export_bytes_with_recipe, ExportRecipe};
+use raw_core::export_recipe::{
+    derivative_avif_with_recipe, export_bytes_with_recipe, ExportRecipe,
+};
 use std::{
     ffi::{c_char, CStr},
     io::Write,
@@ -28,6 +30,55 @@ pub unsafe extern "C" fn maple_export_recipe_to_file(
     recipe_json: *const c_char,
     film_path: *const c_char,
     out_path: *const c_char,
+) -> i32 {
+    export_to_file(
+        raw_path,
+        xmp_xml,
+        recipe_json,
+        film_path,
+        out_path,
+        export_bytes_with_recipe,
+    )
+}
+
+/// [`maple_export_recipe_to_file`] for a cached thumbnail or preview: an AVIF
+/// recipe encoded at the speed of its long-edge tier
+/// (`raw_core::export_recipe::derivative_avif_with_recipe`).
+/// # Safety
+/// As [`maple_export_recipe_to_file`].
+#[no_mangle]
+pub unsafe extern "C" fn maple_export_recipe_derivative_to_file(
+    raw_path: *const c_char,
+    xmp_xml: *const c_char,
+    recipe_json: *const c_char,
+    film_path: *const c_char,
+    out_path: *const c_char,
+) -> i32 {
+    export_to_file(
+        raw_path,
+        xmp_xml,
+        recipe_json,
+        film_path,
+        out_path,
+        derivative_avif_with_recipe,
+    )
+}
+
+type Export = fn(
+    &[u8],
+    &str,
+    &raw_core::AdjustmentModel,
+    &ExportRecipe,
+    Option<&raw_core::film::FilmLut>,
+) -> Result<raw_core::export::ExportedImage, String>;
+
+unsafe fn export_to_file(
+    raw_path: *const c_char,
+    xmp_xml: *const c_char,
+    recipe_json: *const c_char,
+    film_path: *const c_char,
+    out_path: *const c_char,
+    export: Export,
 ) -> i32 {
     let inputs = (|| -> Result<_, String> {
         Ok((
@@ -85,7 +136,7 @@ pub unsafe extern "C" fn maple_export_recipe_to_file(
                 .extension()
                 .and_then(|s| s.to_str())
                 .unwrap_or("");
-            let exported = export_bytes_with_recipe(&bytes, ext, &model, &recipe, film.as_ref())?;
+            let exported = export(&bytes, ext, &model, &recipe, film.as_ref())?;
             let mut file = std::fs::OpenOptions::new()
                 .write(true)
                 .create_new(true)
@@ -279,6 +330,70 @@ mod tests {
             "unsupported settings must fail before output publication"
         );
         assert_eq!(std::fs::read(&source).unwrap(), original);
+    }
+    #[test]
+    fn derivatives_encode_the_lossless_render_at_their_tier_speed() {
+        let root = tempfile::tempdir().unwrap();
+        let source = root.path().join("original.jpg");
+        let mut original = Vec::new();
+        let gradient: Vec<u8> = (0..96 * 64 * 3).map(|i| (i * 7 % 251) as u8).collect();
+        image::codecs::jpeg::JpegEncoder::new(&mut original)
+            .encode(&gradient, 96, 64, image::ExtendedColorType::Rgb8)
+            .unwrap();
+        std::fs::write(&source, &original).unwrap();
+        let xmp = CString::new(r#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/" crs:Exposure2012="0.5"/></rdf:RDF></x:xmpmeta>"#).unwrap();
+        let path = |name: &str| CString::new(root.path().join(name).to_str().unwrap()).unwrap();
+        let source_c = path("original.jpg");
+        let run = |export: Export, format: &str, quality: Option<u32>, max: u32, out: &CString| {
+            let recipe = ExportRecipe {
+                format: format.into(),
+                quality,
+                max_long_edge: Some(max),
+                ..Default::default()
+            };
+            let recipe = CString::new(serde_json::to_string(&recipe).unwrap()).unwrap();
+            unsafe {
+                export_to_file(
+                    source_c.as_ptr(),
+                    xmp.as_ptr(),
+                    recipe.as_ptr(),
+                    std::ptr::null(),
+                    out.as_ptr(),
+                    export,
+                )
+            }
+        };
+        for (max, speed) in [(512, 9), (1280, 6)] {
+            let lossless = path(&format!("lossless-{max}.png"));
+            let derivative = path(&format!("derivative-{max}.avif"));
+            assert_eq!(
+                run(export_bytes_with_recipe, "png", None, max, &lossless),
+                0
+            );
+            assert_eq!(
+                run(
+                    derivative_avif_with_recipe,
+                    "avif",
+                    Some(55),
+                    max,
+                    &derivative
+                ),
+                0
+            );
+            let pixels = image::open(lossless.to_str().unwrap()).unwrap().to_rgb8();
+            let expected =
+                raw_core::avif::encode_with_speed(96, 64, pixels.as_raw(), 55, speed).unwrap();
+            assert_eq!(
+                std::fs::read(derivative.to_str().unwrap()).unwrap(),
+                expected
+            );
+        }
+        let jpeg = path("derivative.jpg");
+        assert_eq!(
+            run(derivative_avif_with_recipe, "jpeg", Some(90), 512, &jpeg),
+            1
+        );
+        assert!(!root.path().join("derivative.jpg").exists());
     }
     #[test]
     fn metadata_only_sidecars_carry_no_render_adjustments() {

@@ -144,7 +144,20 @@ pub fn export_from_raw_with_film(
     options: &ExportOptions,
     film_lut: Option<&film::FilmLut>,
 ) -> Result<ExportedImage> {
-    let (width, height, pixels) = render_export_from_raw_with_film(
+    let (width, height, pixels) =
+        render_export_pixels_with_film(raw, model, raw_source, options, film_lut)?;
+    encode_pixels(width, height, pixels, options)
+}
+
+/// [`export_from_raw_with_film`]'s render, before the terminal encode.
+pub fn render_export_pixels_with_film(
+    raw: &RawImage,
+    model: &AdjustmentModel,
+    raw_source: Option<RawInput<'_>>,
+    options: &ExportOptions,
+    film_lut: Option<&film::FilmLut>,
+) -> Result<(u32, u32, ExportPixels)> {
+    render_export_from_raw_with_film(
         raw,
         model,
         // Export always gets the best demosaic available for THIS frame
@@ -158,9 +171,7 @@ pub fn export_from_raw_with_film(
         options.target,
         options.format.depth(),
         film_lut,
-    )?;
-
-    encode_pixels(width, height, pixels, options)
+    )
 }
 
 /// Shared terminal encoder for RAW and already-developed raster inputs.
