@@ -564,6 +564,10 @@ ThumbnailDiskCacheSourcelessFileTests
 # Warm thumbnail decode proof (#6010): small JPEG writes into a temp dir.
 ThumbnailCacheDecodeProofTests
 
+# Saved-thumbnail disk reads four at a time (#6284): tiny files in a temp dir,
+# no decode.
+ThumbnailDiskReadSlotTests
+
 # Least-recently-used thumbnail bytes tier (#6037): in-memory traces plus 1200 tiny temp-dir writes.
 RecencyOrderedStoreTests
 ThumbnailBytesTierTraceTests

@@ -151,7 +151,8 @@ extension ThumbnailLoader {
           ? loader.developRawSidecar(
             at: url, targetLongEdge: displayPreviewLongEdge,
             quality: displayPreviewAvifQuality,
-            sibling: await decodableCachedThumbnail(for: url) == nil ? .gridThumbnail : nil,
+            sibling: await decodableCachedThumbnail(for: url, priority: .interactive) == nil
+              ? .gridThumbnail : nil,
             priority: .interactive)
           : nil
         developed = rendered?.data
