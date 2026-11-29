@@ -162,7 +162,7 @@ export async function generatePreview(
 
   let renderOk: boolean;
   if (RAW_EXTS.has(ext)) {
-    renderOk = await renderRawPreviewToFile(absPath, tmpPath);
+    renderOk = await renderRawPreviewToFile(absPath, tmpPath).catch(discardOnThrow(tmpPath));
   } else if (isVideoFilename(absPath)) {
     renderOk = await renderVideoPreviewToFile(absPath, tmpPath).catch(discardOnThrow(tmpPath));
   } else if (BITMAP_EXTENSIONS.has(extNoDot) || PSD_HDR_EXTENSIONS.has(extNoDot)) {
