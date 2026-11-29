@@ -146,7 +146,7 @@ pub(crate) fn force_ae_off_if_auto_will_fit_path(
     if model.profile != xmp::Profile::Auto {
         return model.clone();
     }
-    let will_fit = raw_core::view::auto_profile::preview::extract_preview(raw_path).is_some();
+    let will_fit = raw_core::view::auto_profile::preview_presence::has_preview(raw_path);
     apply_ae_off(model, will_fit)
 }
 
@@ -160,7 +160,7 @@ pub(crate) fn force_ae_off_if_auto_will_fit_bytes(
         return model.clone();
     }
     let will_fit =
-        raw_core::view::auto_profile::preview::extract_preview_from_bytes(bytes, ext).is_some();
+        raw_core::view::auto_profile::preview_presence::has_preview_from_bytes(bytes, ext);
     apply_ae_off(model, will_fit)
 }
 

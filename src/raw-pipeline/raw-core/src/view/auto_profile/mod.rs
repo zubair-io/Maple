@@ -19,6 +19,8 @@
 //!   that short-circuits the fit on second-and-after slider ticks. Sound as a
 //!   RAW-identity key because every fit samples the PINNED develop (#1085) —
 //!   see `pipeline::render::auto_fit_model::fit_develop_model_for`.
+//! - [`preview_presence`]: whether a source has a usable embedded preview,
+//!   remembered per source so the will-Auto-fit check decodes it once (#6271).
 //! - [`preview_vignetting`]: how much of a bundled lens vignetting gain the
 //!   embedded preview carries (#5791) — the one fit-develop field measured
 //!   per RAW rather than pinned to the default.
@@ -38,6 +40,7 @@ mod paired_observations;
 pub mod pairs;
 pub mod preview;
 pub mod preview_coverage;
+pub mod preview_presence;
 mod preview_raf_color;
 mod preview_sources;
 pub mod preview_vignetting;
