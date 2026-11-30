@@ -26,7 +26,7 @@ fn png(source: &Path, destination: &Path) -> Result<(), String> {
 }
 
 #[test]
-fn shared_avif_tiers_match_the_api_parameters_and_reject_invalid_artifacts() {
+fn shared_avif_tiers_keep_the_cache_parameters_and_reject_invalid_artifacts() {
     let folder = std::env::temp_dir().join(format!("maple-shared-cache-{}", std::process::id()));
     std::fs::create_dir_all(&folder).unwrap();
     let source = folder.join("source.png");
@@ -35,12 +35,6 @@ fn shared_avif_tiers_match_the_api_parameters_and_reject_invalid_artifacts() {
     });
     image.save(&source).unwrap();
     let original = std::fs::read(&source).unwrap();
-    let api = include_str!("../../../api/src/thumbs/render.ts");
-    assert!(api.contains("export const THUMB_LONG_EDGE_PX = 512;"));
-    assert!(api.contains("export const THUMB_AVIF_QUALITY = 55;"));
-    let preview_api = include_str!("../../../api/src/indexer/previewer.ts");
-    assert!(preview_api.contains("export const PREVIEW_LONG_EDGE_PX = 1280;"));
-    assert!(preview_api.contains("PREVIEW_LONG_EDGE_PX,\n    70,"));
     for (preview, edge, quality) in [(false, 512, 55), (true, 1280, 70)] {
         let destination = folder.join(format!("{edge}.avif"));
         shared_derivative(

@@ -1,6 +1,6 @@
 // RawJpegPairing.cs — which files of one listing form a RAW+JPEG stack
 // (#5050, #5848). The same name rule the Self Hosted listing applies
-// (`src/api/src/library/raw-jpeg-stack.ts`) and Apple's `RawJpegPairing`:
+// (`raw-jpeg-stack.ts` in Just Maple) and Apple's `RawJpegPairing`:
 // per folder, a stem (NFC-normalised, case-folded) pairs only when it holds
 // exactly one RAW and exactly one `.jpg`/`.jpeg`. Two JPEGs, two RAWs, or a
 // RAW beside a HEIC stay independent. The pair shares one `<stem>.xmp`.
@@ -14,8 +14,7 @@ namespace Maple.WinUI.Services.FileOperations
 {
     public static class RawJpegPairing
     {
-        // `RAW_EXTENSIONS` in src/api/src/indexer/media-types.ts;
-        // RawJpegPairingTests parses that file, so a format added there fails here.
+        // Mirrors `RAW_EXTENSIONS` in the Just Maple server's `media-types.ts`.
         internal static readonly IReadOnlySet<string> RawExtensions = new HashSet<string>(StringComparer.Ordinal)
         {
             "cr2", "cr3", "nef", "arw", "dng", "raf", "orf", "rw2", "pef", "srw",
