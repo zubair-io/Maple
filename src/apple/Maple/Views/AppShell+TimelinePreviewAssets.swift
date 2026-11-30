@@ -236,7 +236,8 @@ extension AppShell {
         serverID: server,
         folderID: asset.folder_id,
         absPath: asset.abs_path,
-        address: asset.address
+        address: asset.address,
+        originalStamp: asset.originalStamp
       ),
       stack: RawJpegStacking.cloudStack(for: asset),
       originalFileWriter: { try await source.writeOriginal(for: imageRef, to: $0, onProgress: $1) },
