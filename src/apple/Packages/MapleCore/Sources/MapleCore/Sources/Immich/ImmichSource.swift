@@ -1,5 +1,4 @@
 import Foundation
-import os
 
 /// An Immich server's timeline or one of its albums, as an `ImageSource` (#6259).
 /// Thumbnails and previews are Immich's own; the original is downloaded once
@@ -20,7 +19,6 @@ public actor ImmichSource: ImageSource {
   private let client: ImmichClient
   private let originals: ImmichOriginalCache
   private var listed: [String: ImmichAsset] = [:]
-  private let thumbhashes = OSAllocatedUnfairLock<[String: String]>(initialState: [:])
 
   public init(
     server: URL, scope: Scope, client: ImmichClient,
@@ -35,11 +33,6 @@ public actor ImmichSource: ImageSource {
   public func images() async throws -> [ImageRef] {
     let assets = try await allPhotos(page: 1, collected: [])
     listed = Dictionary(assets.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-    thumbhashes.withLock { hashes in
-      hashes = Dictionary(
-        assets.compactMap { asset in asset.thumbhash.map { (asset.id, $0) } },
-        uniquingKeysWith: { first, _ in first })
-    }
     return assets.map(Self.imageRef)
   }
 
@@ -52,13 +45,6 @@ public actor ImmichSource: ImageSource {
 
   static func imageRef(_ asset: ImmichAsset) -> ImageRef {
     ImageRef(id: asset.id, displayName: asset.originalFileName, captureDate: asset.captureDate)
-  }
-
-  public nonisolated var thumbnailsAreLatencyBound: Bool { true }
-
-  /// Immich's thumbhash changes when it re-renders the thumbnail, for example after an edit there.
-  public nonisolated func thumbToken(for ref: ImageRef) -> String? {
-    thumbhashes.withLock { $0[ref.id] }
   }
 
   public func thumb(for ref: ImageRef) async throws -> Data? {
@@ -112,13 +98,5 @@ public actor ImmichSource: ImageSource {
     let store = try sidecarStore(for: ref.id)
     _ = try await store.loadIfPresent()
     try await store.writeConfirmed(model: sidecar.model, culling: sidecar.culling)
-  }
-
-  /// Immich matches part of the original file name.
-  public func search(_ query: SearchQuery) async throws -> [ImageRef]? {
-    let found = try await client.searchPhotos(fileName: query.q)
-      .filter { $0.type == .image && !$0.isTrashed }
-    found.forEach { listed[$0.id] = $0 }
-    return found.map(Self.imageRef)
   }
 }
