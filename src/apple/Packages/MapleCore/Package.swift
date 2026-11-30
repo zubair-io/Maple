@@ -29,6 +29,7 @@ let package = Package(
     .library(name: "MapleSourceSMB", targets: ["MapleSourceSMB"]),
     .library(name: "MapleSourcePhotos", targets: ["MapleSourcePhotos"]),
     .library(name: "MapleSourceImmich", targets: ["MapleSourceImmich"]),
+    .library(name: "MapleLibrary", targets: ["MapleLibrary"]),
     .library(name: "MapleImmichKit", targets: ["MapleImmichKit"]),
   ],
   dependencies: [
@@ -89,12 +90,19 @@ let package = Package(
     ),
     .target(name: "MapleSourcePhotos", dependencies: ["MapleSources"]),
     .target(name: "MapleSourceImmich", dependencies: ["MapleSources", "MapleImmichKit"]),
+    // Browse-side values: grid items and filters, the session buffer, batch metadata
+    // fields and the rename template engine.
+    .target(
+      name: "MapleLibrary",
+      dependencies: ["MapleSources", "MapleFormats", "RawPipeline"]
+    ),
     .target(
       name: "MapleCore",
       dependencies: [
         "MapleEditModel",
         "MapleFormats",
         "MapleImmichKit",
+        "MapleLibrary",
         "MapleRender",
         "MapleSourceImmich",
         "MapleSourcePhotos",

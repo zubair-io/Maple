@@ -73,7 +73,7 @@ pub const fn corpus_paths(source: EvidenceSource) -> &'static [&'static str] {
                 "src/apple/Packages/MapleCore/Sources/MapleFormats/XMPSidecarFilePublication.swift",
                 "src/apple/Packages/MapleCore/Sources/MapleFormats/XMPSidecarFilePublication.swift",
                 "src/apple/Packages/MapleCore/Sources/MapleCore/BatchMetadataViewModel.swift",
-                "src/apple/Packages/MapleCore/Sources/MapleCore/BatchMetadataFields.swift",
+                "src/apple/Packages/MapleCore/Sources/MapleLibrary/BatchMetadataFields.swift",
                 "src/apple/Packages/MapleCore/Sources/MapleSources/FilesystemSource.swift",
                 "src/apple/Packages/MapleCore/Sources/MapleSourcePhotos/PhotoKitSource.swift",
                 "src/apple/Packages/MapleCore/Sources/MapleSourceSMB/SMBSource.swift",

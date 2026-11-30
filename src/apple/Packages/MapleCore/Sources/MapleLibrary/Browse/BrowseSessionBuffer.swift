@@ -1,4 +1,4 @@
-// Sources/MapleCore/Browse/BrowseSessionBuffer.swift
+// Sources/MapleLibrary/Browse/BrowseSessionBuffer.swift
 //
 // Holds the edit sessions that scrolling a Browse grid creates, outside the
 // shell's shared `sessions` dictionary. Every visible cell reads that
