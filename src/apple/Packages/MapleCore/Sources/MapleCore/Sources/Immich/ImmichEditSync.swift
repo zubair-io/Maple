@@ -232,9 +232,9 @@ enum ImmichRating {
     // Immich reads a reject as xmp:Rating -1; Maple reads it from papp:Flag.
     let attribute =
       switch rating {
-      case nil: ""
-      case -1?: "xmp:Rating=\"-1\" papp:Flag=\"reject\""
-      case let stars?: "xmp:Rating=\"\(min(max(stars, 1), 5))\""
+      case .none: ""
+      case .some(-1): "xmp:Rating=\"-1\" papp:Flag=\"reject\""
+      case .some(let stars): "xmp:Rating=\"\(min(max(stars, 1), 5))\""
       }
     return """
       <?xpacket begin="\u{FEFF}" id="W5M0MpCehiHzreSzNTczkc9d"?>
