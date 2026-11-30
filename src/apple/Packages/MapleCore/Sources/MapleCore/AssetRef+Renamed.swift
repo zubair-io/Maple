@@ -43,7 +43,8 @@ extension AssetRef {
       thumbnailProvenance: thumbnailProvenance, displayPreviewProvider: displayPreviewProvider,
       // Enrichment resolves a fresh address through its existing by-fspath fallback.
       catalog: CatalogRef(
-        serverID: catalog.serverID, folderID: catalog.folderID, absPath: path, address: nil),
+        serverID: catalog.serverID, folderID: catalog.folderID, absPath: path, address: nil,
+        originalStamp: catalog.originalStamp),
       stack: stack,
       originalFileWriter: { try await source.writeOriginal(for: ref, to: $0, onProgress: $1) },
       bytesProvider: bytesProvider)

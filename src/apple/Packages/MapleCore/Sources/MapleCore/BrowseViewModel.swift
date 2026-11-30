@@ -470,7 +470,8 @@ public final class BrowseViewModel {
             serverID: capturedSource.identity,
             folderID: capturedSource.folderID,
             absPath: img.path,
-            address: nil
+            address: nil,
+            originalStamp: img.originalStamp
           ),
           livePhoto: img.livePhoto,
           stack: RawJpegStacking.cloudStack(for: img),

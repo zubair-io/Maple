@@ -9,6 +9,7 @@ actor RawRenderSource {
   // Cleanup belongs to one file object. The actor requests immediate cleanup;
   // a task completing after teardown uses the same idempotent operation (#4065).
   private var stagedFile: StagedFile?
+  private var stagedFileIsShared = false
 
   init(asset: AssetRef? = nil) { originalAsset = asset }
 
@@ -32,16 +33,22 @@ actor RawRenderSource {
     try Task.checkCancellation()
     if let pending { return try await awaitStaging(pending).url }
     guard let provider = asset.bytesProvider else { throw RenderError.pipelineFailed }
+    let recentKey = RecentStagedOriginals.key(for: asset)
     let task = Task.detached(priority: .userInitiated) {
+      if let recentKey, let recent = RecentStagedOriginals.shared.file(for: recentKey) {
+        return recent
+      }
       let bytes = try await provider()
       try Task.checkCancellation()
       let file = try StagedFile(extensionHint: asset.hintExtension)
       try bytes.write(to: file.url, options: .atomic)
+      if let recentKey { RecentStagedOriginals.shared.remember(file, for: recentKey) }
       return file
     }
     pending = task
     let file = try await awaitStaging(task)
     stagedFile = file
+    stagedFileIsShared = recentKey != nil
     return file.url
   }
 
@@ -76,12 +83,68 @@ actor RawRenderSource {
 
   deinit {
     pending?.cancel()
-    stagedFile?.remove()
+    // A shared copy may also be held by a later session; its last reference removes it.
+    if !stagedFileIsShared { stagedFile?.remove() }
+  }
+
+  /// The last few remote originals stay staged after their session closes, so
+  /// flipping back to a photo just left on a cloud or SMB folder does not
+  /// download it again (A63). An evicted copy is removed once no session holds
+  /// it.
+  final class RecentStagedOriginals: @unchecked Sendable {
+    static let shared = RecentStagedOriginals(capacity: 3)
+
+    private let capacity: Int
+    private let lock = NSLock()
+    private var entries: [(key: String, file: StagedFile)] = []
+
+    init(capacity: Int) { self.capacity = capacity }
+
+    /// A path alone can later name a different photo (a rename onto it, a
+    /// replaced file), so each key also carries the original's content
+    /// identity, and an asset without one is never kept.
+    static func key(for asset: AssetRef) -> String? {
+      if let catalog = asset.catalog, let stamp = catalog.originalStamp {
+        return "cloud|\(catalog.serverID.absoluteString)|\(catalog.absPath)|\(stamp)"
+      }
+      // An SMB `stableID` is the content-derived Maple id, or the path when
+      // none could be derived; only the former identifies the bytes.
+      if let smbSourceID = asset.smbSourceID, let smbPath = asset.smbPath,
+        let contentID = asset.stableID, contentID != smbPath
+      {
+        return "smb|\(smbSourceID.uuidString)|\(smbPath)|\(contentID)"
+      }
+      return nil
+    }
+
+    fileprivate func file(for key: String) -> StagedFile? {
+      lock.withLock {
+        guard let index = entries.firstIndex(where: { $0.key == key }) else { return nil }
+        let entry = entries.remove(at: index)
+        // The system may clear the temporary directory under a long-running process.
+        guard FileManager.default.fileExists(atPath: entry.file.url.path) else { return nil }
+        entries.append(entry)
+        return entry.file
+      }
+    }
+
+    fileprivate func remember(_ file: StagedFile, for key: String) {
+      // Evicted copies are released after unlocking: the last reference deletes the directory.
+      let evicted: [StagedFile] = lock.withLock {
+        entries.removeAll { $0.key == key }
+        entries.append((key, file))
+        let overflow = max(0, entries.count - capacity)
+        let dropped = entries.prefix(overflow).map(\.file)
+        entries.removeFirst(overflow)
+        return dropped
+      }
+      withExtendedLifetime(evicted) {}
+    }
   }
 
   /// Ownership follows the task result, including a completion after teardown.
   /// Releasing the session releases its staged copy; the original is untouched.
-  private final class StagedFile: @unchecked Sendable {
+  fileprivate final class StagedFile: @unchecked Sendable {
     let directory: URL
     let url: URL
     private let cleanup = NSLock()

@@ -124,4 +124,74 @@ final class RawRenderSourceTests: XCTestCase {
       session.asset.sidecarURL, "Remote edits must not be written beside the staged file")
   }
 
+  private func smbAsset(
+    _ path: String, share: UUID, provider: Provider, contentID: String? = nil
+  ) -> AssetRef {
+    AssetRef(
+      displayName: path, hintExtension: "cr2", stableID: contentID ?? "id-\(path)",
+      smbPath: path, smbSourceID: share, bytesProvider: { await provider.bytes() })
+  }
+
+  func testRevisitedRemoteOriginalReusesTheRecentStagedCopy() async throws {
+    let provider = Provider()
+    let share = UUID()
+    var first: RawRenderSource? = RawRenderSource()
+    let firstURL = try await first!.url(for: smbAsset("a.cr2", share: share, provider: provider))
+    first = nil
+    XCTAssertTrue(
+      FileManager.default.fileExists(atPath: firstURL.path),
+      "a recent remote original outlives its session")
+
+    let revisitURL = try await RawRenderSource().url(
+      for: smbAsset("a.cr2", share: share, provider: provider))
+    XCTAssertEqual(revisitURL, firstURL)
+    let count = await provider.count
+    XCTAssertEqual(count, 1, "flipping back to a photo must not download it again (A63)")
+  }
+
+  func testOnlyTheLastThreeRemoteOriginalsStayStaged() async throws {
+    let provider = Provider()
+    let share = UUID()
+    var urls: [URL] = []
+    for name in ["a.cr2", "b.cr2", "c.cr2", "d.cr2"] {
+      urls.append(try await RawRenderSource().url(for: smbAsset(name, share: share, provider: provider)))
+    }
+    XCTAssertFalse(FileManager.default.fileExists(atPath: urls[0].path), "the oldest copy is evicted")
+    for url in urls.dropFirst() { XCTAssertTrue(FileManager.default.fileExists(atPath: url.path)) }
+  }
+
+  func testAnEvictedCopyStaysWhileASessionStillUsesIt() async throws {
+    let provider = Provider()
+    let share = UUID()
+    let holder = RawRenderSource()
+    let held = try await holder.url(for: smbAsset("held.cr2", share: share, provider: provider))
+    for name in ["e.cr2", "f.cr2", "g.cr2"] {
+      _ = try await RawRenderSource().url(for: smbAsset(name, share: share, provider: provider))
+    }
+    XCTAssertTrue(FileManager.default.fileExists(atPath: held.path))
+    let bytes = try await holder.bytes(for: smbAsset("held.cr2", share: share, provider: provider))
+    XCTAssertEqual(bytes, Data([1, 2, 3, 4]))
+  }
+
+  func testADifferentPhotoListedAtTheSamePathIsDownloadedFresh() async throws {
+    let provider = Provider()
+    let share = UUID()
+    let first = try await RawRenderSource().url(
+      for: smbAsset("a.cr2", share: share, provider: provider, contentID: "before"))
+    let replaced = try await RawRenderSource().url(
+      for: smbAsset("a.cr2", share: share, provider: provider, contentID: "after"))
+    XCTAssertNotEqual(first, replaced)
+    let count = await provider.count
+    XCTAssertEqual(count, 2, "a rename onto a staged path must not reuse the old bytes")
+  }
+
+  func testAnSMBFileWithoutAContentIDIsNotKept() async throws {
+    let provider = Provider()
+    let share = UUID()
+    var source: RawRenderSource? = RawRenderSource()
+    let url = try await source!.url(
+      for: smbAsset("raw.cr2", share: share, provider: provider, contentID: "raw.cr2"))
+    source = nil
+    XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+  }
 }

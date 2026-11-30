@@ -37,12 +37,32 @@ public struct CatalogRef: Hashable, Sendable {
   /// `GET /api/assets/by-address`. `nil` when the server response predates
   /// the field (the detail fetch then degrades to hidden rather than 400).
   public let address: String?
+  /// The listed original's size and mtime. A recently staged copy of the
+  /// original is reused only while this matches, so a different photo later
+  /// listed at the same path is downloaded fresh. `nil` when the listing
+  /// carried neither.
+  public let originalStamp: String?
 
-  public init(serverID: URL, folderID: String, absPath: String, address: String?) {
+  public init(
+    serverID: URL, folderID: String, absPath: String, address: String?,
+    originalStamp: String? = nil
+  ) {
     self.serverID = serverID
     self.folderID = folderID
     self.absPath = absPath
     self.address = address
+    self.originalStamp = originalStamp
+  }
+}
+
+extension FsImageEntry {
+  public var originalStamp: String { "\(size)|\(mtime)" }
+}
+
+extension SearchAsset {
+  public var originalStamp: String? {
+    guard let size, let mtime else { return nil }
+    return "\(size)|\(mtime)"
   }
 }
 
