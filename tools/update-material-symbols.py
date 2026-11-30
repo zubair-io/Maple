@@ -12,7 +12,7 @@ BASE = f"https://raw.githubusercontent.com/google/material-design-icons/{REVISIO
 FONT = "MaterialSymbolsRounded%5BFILL%2CGRAD%2Copsz%2Cwght%5D"
 DESTINATION = (
     Path(__file__).resolve().parents[1]
-    / "src/apple/Packages/MapleUI/Sources/MapleUI/Resources/MaterialSymbols"
+    / "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Resources/MaterialSymbols"
 )
 
 

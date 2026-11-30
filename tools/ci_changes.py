@@ -304,7 +304,7 @@ def dependencies(path):
     if path.startswith(
         (
             "src/apple/MapleUITests/Fixtures/",
-            "src/apple/Packages/MapleUI/Sources/MapleUI/Resources/",
+            "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Resources/",
         )
     ):
         return {"android", "codegen", "swift"}

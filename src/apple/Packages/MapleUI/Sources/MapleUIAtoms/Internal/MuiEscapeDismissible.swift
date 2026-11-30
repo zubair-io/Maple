@@ -33,7 +33,7 @@ extension View {
     /// convention, so `onDismiss` there stays reachable only through the
     /// scrim tap or an explicit control, matching MuiDialog's existing
     /// platform split.
-    func muiEscapeDismissible(onDismiss: (() -> Void)?) -> some View {
+    package func muiEscapeDismissible(onDismiss: (() -> Void)?) -> some View {
         modifier(MuiEscapeDismissibleModifier(onDismiss: onDismiss))
     }
 }

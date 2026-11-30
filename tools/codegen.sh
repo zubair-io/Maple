@@ -45,7 +45,7 @@
 #                                            file above in #2683 to keep both
 #                                            well under the file-size budget)
 #   - src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/UITokens.swift
-#   - src/apple/Packages/MapleUI/Sources/MapleUI/Generated/UITokens.swift
+#   - src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Generated/UITokens.swift
 #                                            (Maple UI Apple phase — second
 #                                            emit of the same swift target
 #                                            into the dependency-free MapleUI
@@ -183,7 +183,7 @@ done
 # --- UI tokens (#606) -----------------------------------------------------
 
 UI_SWIFT_OUT="src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/UITokens.swift"
-UI_MAPLEUI_SWIFT_OUT="src/apple/Packages/MapleUI/Sources/MapleUI/Generated/UITokens.swift"
+UI_MAPLEUI_SWIFT_OUT="src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Generated/UITokens.swift"
 UI_TS_OUT="src/web/projects/maple-common/src/lib/generated/ui-tokens.ts"
 UI_SCSS_OUT="src/web/projects/maple-common/src/lib/generated/_ui-tokens.scss"
 UI_XAML_OUT="src/windows/Maple.WinUI/Themes/Tokens.xaml"
@@ -201,7 +201,7 @@ UI_XAML_OUT="src/windows/Maple.WinUI/Themes/Tokens.xaml"
 
 # --- Airport 2 design tokens ----------------------------------------------
 
-"$BIN" --schema airport-tokens --target swift --out "src/apple/Packages/MapleUI/Sources/MapleUI/Generated/AirportTokens.swift"
+"$BIN" --schema airport-tokens --target swift --out "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Generated/AirportTokens.swift"
 "$BIN" --schema airport-tokens --target ts --out "src/web/projects/maple-common/src/lib/generated/airport-tokens.ts"
 "$BIN" --schema airport-tokens --target scss --out "src/web/projects/maple-common/src/lib/generated/_airport-tokens.scss"
 

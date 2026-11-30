@@ -9,7 +9,7 @@ from fontTools.pens.transformPen import TransformPen
 from fontTools.ttLib import TTFont
 
 root = Path(__file__).resolve().parents[3]
-source = root / "src/apple/Packages/MapleUI/Sources/MapleUI/Resources/MaterialSymbols"
+source = root / "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Resources/MaterialSymbols"
 font = TTFont(source / "Rounded.ttf")
 names = json.loads((source / "glyphs.json").read_text())
 glyphs = font.getGlyphSet()

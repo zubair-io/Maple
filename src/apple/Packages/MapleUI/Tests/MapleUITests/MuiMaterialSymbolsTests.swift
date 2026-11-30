@@ -3,6 +3,7 @@ import SwiftUI
 import XCTest
 
 @testable import MapleUI
+@testable import MapleUIAtoms
 
 final class MuiMaterialSymbolsTests: XCTestCase {
   func testBundledLibraryIncludesRoundedDesignOutlines() throws {

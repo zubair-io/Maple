@@ -1,6 +1,7 @@
 import XCTest
 import SwiftUI
 @testable import MapleUI
+@testable import MapleUIAtoms
 
 #if canImport(UIKit)
 import UIKit
