@@ -2,6 +2,7 @@
 // sampling and provenance. The same controls remain reachable at every width.
 
 import MapleCore
+import MapleTheme
 import SwiftUI
 
 struct ColorAccessoryRow: View {

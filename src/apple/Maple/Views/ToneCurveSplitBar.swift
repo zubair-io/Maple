@@ -2,6 +2,7 @@
 // window shading, curve-mode toggle, and selected knot readout (#5039).
 
 import MapleCore
+import MapleTheme
 import SwiftUI
 
 // MARK: - Active region window shading on Canvas

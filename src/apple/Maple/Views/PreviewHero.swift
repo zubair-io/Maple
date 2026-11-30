@@ -25,6 +25,7 @@
 #if os(iOS)
 
 import SwiftUI
+import MapleTheme
 import UIKit
 import MapleCore
 

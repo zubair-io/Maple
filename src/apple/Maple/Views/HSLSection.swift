@@ -24,6 +24,7 @@
 // per-sub-param modified dots all follow a slider drag here.
 
 import MapleCore
+import MapleTheme
 import SwiftUI
 
 // MARK: - HSLSection

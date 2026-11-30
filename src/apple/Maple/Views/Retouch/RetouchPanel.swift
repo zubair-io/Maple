@@ -9,6 +9,7 @@
 // form. The canvas half — discs and the source link — is `RetouchOverlay`.
 
 import MapleCore
+import MapleTheme
 import MapleUI
 import SwiftUI
 

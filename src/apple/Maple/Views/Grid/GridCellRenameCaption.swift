@@ -12,6 +12,7 @@
 // `contextMenuItems`/`dragPayload` already are.
 
 import MapleCore
+import MapleTheme
 import SwiftUI
 
 struct GridCellRenameCaption: View {

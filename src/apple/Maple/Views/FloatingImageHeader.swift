@@ -1,4 +1,5 @@
 import MapleCore
+import MapleTheme
 import SwiftUI
 
 /// Separate native glass surfaces keep navigation, context, and actions legible.

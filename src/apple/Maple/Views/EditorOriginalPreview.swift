@@ -1,4 +1,5 @@
 import MapleCore
+import MapleTheme
 import SwiftUI
 
 /// Kept inside CanvasZoomHost, so before pixels get exactly the same crop,

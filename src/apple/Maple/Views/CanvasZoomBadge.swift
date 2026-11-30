@@ -1,4 +1,5 @@
 import MapleCore
+import MapleTheme
 import SwiftUI
 
 /// The viewport's zoom readout is also the pointer/touch route through the

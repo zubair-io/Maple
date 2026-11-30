@@ -9,6 +9,7 @@
 // stays under the 600-line file-budget ceiling (CI gate).
 
 import MapleCore
+import MapleTheme
 import SwiftUI
 
 struct ProfilePicker: View {

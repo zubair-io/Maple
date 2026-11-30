@@ -6,6 +6,7 @@
 // app target — no import needed, no call site changed.
 
 import CoreGraphics
+import MapleTheme
 import MapleCore
 import MapleUI
 import SwiftUI

@@ -40,6 +40,7 @@
 #if os(iOS)
 
 import SwiftUI
+import MapleTheme
 import MapleCore
 import UIKit
 

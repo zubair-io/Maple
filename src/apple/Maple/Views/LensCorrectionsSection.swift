@@ -61,6 +61,7 @@
 //     the user can see it round-trips even though it does nothing here.
 
 import Foundation
+import MapleTheme
 import MapleCore
 import MapleUI
 import SwiftUI

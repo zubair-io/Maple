@@ -33,6 +33,7 @@
 // sample table in `ToneCurveMathTests`.
 
 import MapleCore
+import MapleTheme
 import SwiftUI
 
 // MARK: - ToneCurveSection

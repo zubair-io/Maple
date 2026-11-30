@@ -13,6 +13,7 @@
 // `FolderCell` and `LibraryGrid`'s square `LibraryFolderCell`.
 
 import MapleCore
+import MapleTheme
 import MapleUI
 import SwiftUI
 

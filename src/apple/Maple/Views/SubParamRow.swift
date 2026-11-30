@@ -8,6 +8,7 @@
 // `SubParamRowComponent`.
 
 import MapleCore
+import MapleTheme
 import SwiftUI
 
 #if canImport(UIKit)

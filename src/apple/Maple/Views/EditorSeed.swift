@@ -20,6 +20,7 @@
 // canvas without the GPU placeholder falls back to.
 
 import MapleCore
+import MapleTheme
 import SwiftUI
 
 /// Loads the seed, hands it to the GPU canvas and lays the canvas out at its

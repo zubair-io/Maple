@@ -13,6 +13,7 @@
 // write-through contract is unchanged.
 
 import MapleCore
+import MapleTheme
 import MapleUI
 import SwiftUI
 

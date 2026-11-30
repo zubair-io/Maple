@@ -1,3 +1,4 @@
+import MapleTheme
 // LibraryGrid.swift — responsive-program S2 (#623). Responsive photo
 // grid for the Library tab.
 //

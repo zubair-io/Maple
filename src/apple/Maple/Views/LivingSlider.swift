@@ -1,4 +1,5 @@
 import MapleCore
+import MapleTheme
 import SwiftUI
 
 /// One relative slider contract: a transaction per drag or held key, canonical

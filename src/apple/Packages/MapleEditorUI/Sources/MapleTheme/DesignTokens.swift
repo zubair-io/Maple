@@ -9,41 +9,41 @@
 // hand-written hex literals.
 
 import SwiftUI
-import MapleCore
+import MapleEditModel
 
 // MARK: - MapleTokens
 
 public struct MapleTokens {
     // Surfaces (sourced from raw_core::ui_tokens::COLOR_TOKENS via UITokens.swift)
-    static let bg            = Color(token: MapleUITokens.bg)
-    static let surface       = Color(token: MapleUITokens.surface)
-    static let surfaceAlt    = Color(token: MapleUITokens.surfaceAlt)
-    static let surfaceHover  = Color(token: MapleUITokens.surfaceHover)
-    static let sidebar       = Color(token: MapleUITokens.sidebar)
-    static let inputBg       = Color(token: MapleUITokens.inputBg)
-    static let imageCanvas   = Color(token: MapleUITokens.imageCanvas)
+    public static let bg            = Color(token: MapleUITokens.bg)
+    public static let surface       = Color(token: MapleUITokens.surface)
+    public static let surfaceAlt    = Color(token: MapleUITokens.surfaceAlt)
+    public static let surfaceHover  = Color(token: MapleUITokens.surfaceHover)
+    public static let sidebar       = Color(token: MapleUITokens.sidebar)
+    public static let inputBg       = Color(token: MapleUITokens.inputBg)
+    public static let imageCanvas   = Color(token: MapleUITokens.imageCanvas)
 
     // Text
-    static let textMain      = Color(token: MapleUITokens.textMain)
-    static let textMuted     = Color(token: MapleUITokens.textMuted)
+    public static let textMain      = Color(token: MapleUITokens.textMain)
+    public static let textMuted     = Color(token: MapleUITokens.textMuted)
 
     // Borders
-    static let border        = Color(token: MapleUITokens.border)
+    public static let border        = Color(token: MapleUITokens.border)
     /// Active ticks (drag-bar center tick), grab handles. Responsive-program
     /// S0a (#581). One tier up from `border` to preserve contrast headroom.
-    static let borderHi      = Color(token: MapleUITokens.borderHi)
+    public static let borderHi      = Color(token: MapleUITokens.borderHi)
 
     // Accent
-    static let primary       = Color(token: MapleUITokens.primary)
-    static let primaryDim    = Color(token: MapleUITokens.primaryDim)
+    public static let primary       = Color(token: MapleUITokens.primary)
+    public static let primaryDim    = Color(token: MapleUITokens.primaryDim)
 
     /// Low-confidence signals (e.g. person detection chips). Tailwind amber-400.
     /// Responsive-program S0a (#581).
-    static let warn          = Color(token: MapleUITokens.warn)
+    public static let warn          = Color(token: MapleUITokens.warn)
 
     // Hover / active overlays (rgba)
-    static let bgHover       = Color(token: MapleUITokens.bgHover)
-    static let bgActive      = Color(token: MapleUITokens.bgActive)
+    public static let bgHover       = Color(token: MapleUITokens.bgHover)
+    public static let bgActive      = Color(token: MapleUITokens.bgActive)
 
     // Semantic
     //
@@ -55,11 +55,11 @@ public struct MapleTokens {
     // value-flow only (consolidating the value choice is a follow-up).
     // Hex colors (`successText`, `errorText`, `star`) DO match exactly
     // across platforms, so they flow through `MapleUITokens` as expected.
-    static let successBg     = Color.green.opacity(0.15)
-    static let successText   = Color(token: MapleUITokens.successText)
-    static let errorBg       = Color.red.opacity(0.15)
-    static let errorText     = Color(token: MapleUITokens.errorText)
-    static let star          = Color(token: MapleUITokens.star)
+    public static let successBg     = Color.green.opacity(0.15)
+    public static let successText   = Color(token: MapleUITokens.successText)
+    public static let errorBg       = Color.red.opacity(0.15)
+    public static let errorText     = Color(token: MapleUITokens.errorText)
+    public static let star          = Color(token: MapleUITokens.star)
 
     // MARK: - Typography
     //
@@ -75,48 +75,48 @@ public struct MapleTokens {
     // `body`, `rowLabel`, `eyebrow`, `chipLabel`, `toolLabel`, `valueChip`,
     // `filename`. Avoid `.font(.system(size: …))` at call sites so the type
     // hierarchy stays in one place.
-    enum Typography {
+    public enum Typography {
         /// Big serif title for source / library headers (Library, Pictures, etc).
         /// Apply `.tracking(-0.5)` at call site per spec.
-        static let sourceTitle = Font.custom("Merriweather-Bold", size: 28)
+        public static let sourceTitle = Font.custom("Merriweather-Bold", size: 28)
         /// Sheet title — info sheet header, modal headers.
-        static let sheetTitle = Font.custom("Merriweather-Bold", size: 17)
+        public static let sheetTitle = Font.custom("Merriweather-Bold", size: 17)
         /// Generic body text — secondary metadata, hints, descriptive copy.
-        static let body = Font.custom("Lato-Regular", size: 13)
+        public static let body = Font.custom("Lato-Regular", size: 13)
         /// Default row label — sidebar entries, info-row values, list items.
-        static let rowLabel = Font.custom("Lato-Regular", size: 14)
+        public static let rowLabel = Font.custom("Lato-Regular", size: 14)
         /// Tool / pill labels in the editor row.
-        static let toolLabel = Font.custom("Lato-Regular", size: 10)
+        public static let toolLabel = Font.custom("Lato-Regular", size: 10)
         /// Chip label — filter chips, status pills.
-        static let chipLabel = Font.custom("Lato-Bold", size: 11)
+        public static let chipLabel = Font.custom("Lato-Bold", size: 11)
         /// Eyebrow / section header. Apply `.tracking(...)` and `.uppercased()`
         /// at the call site (already up-cased) so the SCSS / Tailwind variants
         /// stay in lockstep.
-        static let eyebrow = Font.custom("Lato-Bold", size: 10)
+        public static let eyebrow = Font.custom("Lato-Bold", size: 10)
         /// Mono numeric chip — slider value readouts. Pair with
         /// `.monospacedDigit()` at the call site.
-        static let valueChip = Font.system(size: 11, weight: .regular, design: .monospaced)
+        public static let valueChip = Font.system(size: 11, weight: .regular, design: .monospaced)
         /// Filenames in chrome (filmstrip captions, EXIF "File name" row).
-        static let filename = Font.system(size: 12, weight: .regular, design: .monospaced)
+        public static let filename = Font.system(size: 12, weight: .regular, design: .monospaced)
     }
 
     // MARK: - Spacing
     //
     // 4-pt grid. Use the named tokens at call sites — `.padding(MapleTokens.Spacing.row)`
     // — so visual rhythm stays consistent and a future tweak lands in one place.
-    enum Spacing {
+    public enum Spacing {
         /// Vertical padding inside one list/tree row.
-        static let rowVertical: CGFloat   = 8
+        public static let rowVertical: CGFloat   = 8
         /// Horizontal padding for one list/tree row.
-        static let rowHorizontal: CGFloat = 12
+        public static let rowHorizontal: CGFloat = 12
         /// Indent applied per depth level in the tree sidebar.
-        static let treeIndent: CGFloat    = 16
+        public static let treeIndent: CGFloat    = 16
         /// Gap between an icon and its label inside a row.
-        static let iconLabelGap: CGFloat  = 10
+        public static let iconLabelGap: CGFloat  = 10
         /// Vertical gap between sibling sections in a panel.
-        static let sectionGap: CGFloat    = 16
+        public static let sectionGap: CGFloat    = 16
         /// Horizontal padding for section content (panel inset).
-        static let panelInset: CGFloat    = 16
+        public static let panelInset: CGFloat    = 16
         /// Fixed height for every sidebar section-header bar (FOLDERS,
         /// PHOTOS LIBRARY, CONNECTIONS —
         /// #2271). Previously each header sized itself intrinsically from
@@ -132,7 +132,7 @@ public struct MapleTokens {
         /// 6pt top/bottom padding — is ~26-28pt tall; 30pt keeps the prior
         /// visual rhythm with a hair of breathing room rather than clipping
         /// the taller of the two glyphs.
-        static let sectionHeaderHeight: CGFloat = 30
+        public static let sectionHeaderHeight: CGFloat = 30
     }
 
     // MARK: - Radius
@@ -142,14 +142,14 @@ public struct MapleTokens {
     // two places (`BottomSheet.swift`, `AppShellIPhoneDrawerGeometry.swift`).
     // Sourced from `raw_core::ui_tokens::RADIUS_TOKENS` via
     // `MapleUITokens`, same as every other category on this page.
-    enum Radius {
-        static let xs: CGFloat  = MapleUITokens.radiusXs
-        static let sm: CGFloat  = MapleUITokens.radiusSm
-        static let md: CGFloat  = MapleUITokens.radiusMd
-        static let lg: CGFloat  = MapleUITokens.radiusLg
-        static let xl: CGFloat  = MapleUITokens.radiusXl
-        static let xxl: CGFloat = MapleUITokens.radiusXxl
-        static let full: CGFloat = MapleUITokens.radiusFull
+    public enum Radius {
+        public static let xs: CGFloat  = MapleUITokens.radiusXs
+        public static let sm: CGFloat  = MapleUITokens.radiusSm
+        public static let md: CGFloat  = MapleUITokens.radiusMd
+        public static let lg: CGFloat  = MapleUITokens.radiusLg
+        public static let xl: CGFloat  = MapleUITokens.radiusXl
+        public static let xxl: CGFloat = MapleUITokens.radiusXxl
+        public static let full: CGFloat = MapleUITokens.radiusFull
     }
 
     // MARK: - Motion
@@ -161,25 +161,25 @@ public struct MapleTokens {
     // SwiftUI translation lives here — `cubic-bezier(...)` strings map to
     // `Animation.timingCurve(...)`, named CSS easings to the matching
     // `Animation.easeInOut` / `easeOut` / `linear` constructors.
-    enum Motion {
+    public enum Motion {
         /// Drawer open/close (240ms, ease-default). Sidebar collapse on
         /// tablet/desktop; not used on phone (tab-bar shell has no drawer).
-        static let drawer = Animation.timingCurve(
+        public static let drawer = Animation.timingCurve(
             0.22, 1, 0.36, 1,
             duration: MapleUITokens.Motion.drawer.seconds
         )
         /// Push transition (320ms, iOS system / .snappy).
-        static let push = Animation.snappy(duration: MapleUITokens.Motion.push.seconds)
+        public static let push = Animation.snappy(duration: MapleUITokens.Motion.push.seconds)
         /// Sheet present (320ms).
-        static let sheetPresent = Animation.snappy(duration: MapleUITokens.Motion.sheetPresent.seconds)
+        public static let sheetPresent = Animation.snappy(duration: MapleUITokens.Motion.sheetPresent.seconds)
         /// Sheet dismiss (280ms).
-        static let sheetDismiss = Animation.snappy(duration: MapleUITokens.Motion.sheetDismiss.seconds)
+        public static let sheetDismiss = Animation.snappy(duration: MapleUITokens.Motion.sheetDismiss.seconds)
         /// Editor group/tool tab swap (120ms ease-in-out).
-        static let groupSwap = Animation.easeInOut(duration: MapleUITokens.Motion.groupSwap.seconds)
+        public static let groupSwap = Animation.easeInOut(duration: MapleUITokens.Motion.groupSwap.seconds)
         /// Editor chrome auto-hide (180ms ease-out).
-        static let chromeHide = Animation.easeOut(duration: MapleUITokens.Motion.chromeHide.seconds)
+        public static let chromeHide = Animation.easeOut(duration: MapleUITokens.Motion.chromeHide.seconds)
         /// Library filter chip change cross-fade (120ms linear).
-        static let filterFade = Animation.linear(duration: MapleUITokens.Motion.filterFade.seconds)
+        public static let filterFade = Animation.linear(duration: MapleUITokens.Motion.filterFade.seconds)
     }
 }
 
@@ -194,7 +194,7 @@ extension Color {
     /// Build a SwiftUI `Color` from a `MapleUITokens` string. Accepts either
     /// `#rrggbb` hex or `rgba(R, G, B, A)`. Falls back to opaque magenta on
     /// a parse failure so the bug is loud, not silent.
-    init(token: String) {
+    public init(token: String) {
         if token.hasPrefix("#") {
             self = Color(hex: token)
         } else if let rgba = Color.parseRgba(token) {
@@ -204,7 +204,7 @@ extension Color {
         }
     }
 
-    init(hex: String) {
+    public init(hex: String) {
         let hex = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
         let scanner = Scanner(string: hex)
         var int: UInt64 = 0
@@ -243,7 +243,7 @@ extension View {
     /// the Mac `SettingsView` modal keeps its native system appearance
     /// per docs/design/responsive-program/s8-settings.md §2 ("Tablet /
     /// Desktop unchanged").
-    func mapleSettingsBackground() -> some View {
+    public func mapleSettingsBackground() -> some View {
         #if os(iOS)
         self
             .scrollContentBackground(.hidden)

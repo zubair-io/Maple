@@ -23,6 +23,7 @@
 // single-select outline behaviour unchanged.
 
 import MapleCore
+import MapleTheme
 import SwiftUI
 
 // MARK: - ColumnStrategy

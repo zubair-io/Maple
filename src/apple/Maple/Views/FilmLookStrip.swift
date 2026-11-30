@@ -15,6 +15,7 @@
 // which layout is on screen.
 
 import MapleCore
+import MapleTheme
 import MapleUI
 import SwiftUI
 

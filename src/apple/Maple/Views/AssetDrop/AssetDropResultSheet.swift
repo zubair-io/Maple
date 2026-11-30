@@ -6,6 +6,7 @@
 // failure must stay legible about WHICH assets didn't make it.
 
 import MapleCore
+import MapleTheme
 import MapleUI
 import SwiftUI
 

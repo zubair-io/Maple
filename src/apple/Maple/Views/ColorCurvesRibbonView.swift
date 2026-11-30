@@ -3,6 +3,7 @@
 // stage-input eyedropper overlay (#5077).
 
 import MapleCore
+import MapleTheme
 import MapleUI
 import SwiftUI
 

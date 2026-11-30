@@ -15,6 +15,7 @@
 // a per-cell id) without forking the field's structure.
 
 import MapleCore
+import MapleTheme
 import SwiftUI
 
 struct InlineRenameField: View {

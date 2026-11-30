@@ -1,3 +1,4 @@
+import MapleTheme
 // PhoneTabShell.swift — top-level iPhone shell for the responsive
 // program (S1a, #597). Hosts a `TabView` with NavigationStack tabs
 // (Library / Settings) so each tab preserves its own push depth and the

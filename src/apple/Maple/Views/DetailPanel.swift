@@ -9,6 +9,7 @@
 // and Capture Sharpening. A single Info surface needs no tab bar.
 
 import MapleCore
+import MapleTheme
 import SwiftUI
 
 // MARK: - DetailPanel

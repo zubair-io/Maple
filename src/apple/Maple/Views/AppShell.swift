@@ -29,6 +29,7 @@
 //   ⌘\ sidebar toggle      — NavigationSplitView column visibility
 
 import MapleCore
+import MapleTheme
 import OSLog
 import SwiftUI
 

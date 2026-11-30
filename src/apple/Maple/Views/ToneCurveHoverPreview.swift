@@ -7,6 +7,7 @@
 // the edit agree. Decorative: the points themselves carry the labels.
 
 import MapleCore
+import MapleTheme
 import SwiftUI
 
 struct ToneCurveHoverPreview: View {
