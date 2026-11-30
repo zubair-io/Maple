@@ -1240,12 +1240,12 @@
       "use": "MuiIcon(name: icon, size: .sm, color: MuiTokens.textMuted)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Organisms/MuiPresetsPanel.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiPresetsPanel.swift",
       "line": 74,
       "use": "MuiIcon(name: \"trash\", size: .sm, color: MuiTokens.errorText)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/OrganismsB/MuiSettingsSection.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/OrganismsB/MuiSettingsSection.swift",
       "line": 119,
       "use": "MuiIcon(name: \"chevron.right\", size: .sm, color: MuiTokens.textMuted)"
     }

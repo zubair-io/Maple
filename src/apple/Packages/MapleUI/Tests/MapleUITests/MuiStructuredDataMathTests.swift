@@ -1,5 +1,6 @@
 import XCTest
 @testable import MapleUI
+@testable import MapleUIOrganisms
 
 final class MuiStructuredDataMathTests: XCTestCase {
     func testJsonTextThenParseFieldsRoundTrips() {

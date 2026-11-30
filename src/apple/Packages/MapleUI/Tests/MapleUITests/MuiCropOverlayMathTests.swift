@@ -1,5 +1,6 @@
 import XCTest
 @testable import MapleUI
+@testable import MapleUIOrganisms
 
 final class MuiCropOverlayMathTests: XCTestCase {
     private let container = CGSize(width: 300, height: 200)

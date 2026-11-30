@@ -1,20 +1,20 @@
 # Known duplicate components (tools/check_duplicate_components.py).
 # This list may only shrink. Format: AppView@file|MuiView@file.
 AppShell@src/apple/Maple/Views/AppShell.swift|MuiAppShell@src/apple/Packages/MapleUI/Sources/MapleUITemplates/Templates/MuiAppShell.swift
-ColorGradingPanel@src/apple/Maple/Views/ColorGradingPanel.swift|MuiColorGradingPanel@src/apple/Packages/MapleUI/Sources/MapleUI/Organisms/MuiColorGradingPanel.swift
+ColorGradingPanel@src/apple/Maple/Views/ColorGradingPanel.swift|MuiColorGradingPanel@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiColorGradingPanel.swift
 ColorWheelView@src/apple/Maple/Views/ColorWheelView.swift|MuiColorWheel@src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiColorWheel.swift
-CropOverlay@src/apple/Maple/Views/CropOverlay.swift|MuiCropOverlay@src/apple/Packages/MapleUI/Sources/MapleUI/OrganismsB/MuiCropOverlay.swift
-CropToolbar@src/apple/Maple/Views/CropToolbar.swift|MuiCropToolbar@src/apple/Packages/MapleUI/Sources/MapleUI/OrganismsB/MuiCropToolbar.swift
+CropOverlay@src/apple/Maple/Views/CropOverlay.swift|MuiCropOverlay@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/OrganismsB/MuiCropOverlay.swift
+CropToolbar@src/apple/Maple/Views/CropToolbar.swift|MuiCropToolbar@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/OrganismsB/MuiCropToolbar.swift
 DragBar@src/apple/Maple/Views/DragBar.swift|MuiDragBar@src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiDragBar.swift
-FilmSection@src/apple/Maple/Views/FilmSection.swift|MuiFilmPanel@src/apple/Packages/MapleUI/Sources/MapleUI/Organisms/MuiFilmPanel.swift
+FilmSection@src/apple/Maple/Views/FilmSection.swift|MuiFilmPanel@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiFilmPanel.swift
 FilmstripRail@src/apple/Maple/Views/FilmstripRail.swift|MuiFilmstripRail@src/apple/Packages/MapleUI/Sources/MapleUIMolecules/MoleculesL2/MuiFilmstripRail.swift
-FilmstripView@src/apple/Maple/Views/FilmstripView.swift|MuiFilmstrip@src/apple/Packages/MapleUI/Sources/MapleUI/Organisms/MuiFilmstrip.swift
-HSLSection@src/apple/Maple/Views/HSLSection.swift|MuiHslPanel@src/apple/Packages/MapleUI/Sources/MapleUI/Organisms/MuiHslPanel.swift
+FilmstripView@src/apple/Maple/Views/FilmstripView.swift|MuiFilmstrip@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiFilmstrip.swift
+HSLSection@src/apple/Maple/Views/HSLSection.swift|MuiHslPanel@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiHslPanel.swift
 InlineRenameField@src/apple/Maple/Views/InlineRenameField.swift|MuiInlineRenameField@src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiInlineRenameField.swift
 LivingSlider@src/apple/Maple/Views/LivingSlider.swift|MuiLivingSlider@src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiLivingSlider.swift
-PresetsPanel@src/apple/Maple/Views/PresetsPanel.swift|MuiPresetsPanel@src/apple/Packages/MapleUI/Sources/MapleUI/Organisms/MuiPresetsPanel.swift
+PresetsPanel@src/apple/Maple/Views/PresetsPanel.swift|MuiPresetsPanel@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiPresetsPanel.swift
 QRScannerView@src/apple/Maple/Views/QRScannerView.swift|MuiQrScanner@src/apple/Packages/MapleUI/Sources/MapleUI/MoleculesL2/MuiQrScanner.swift
-SearchView@src/apple/Maple/Views/SearchView.swift|MuiSearch@src/apple/Packages/MapleUI/Sources/MapleUI/Organisms/MuiSearch.swift
-SettingsView@src/apple/Maple/Views/SettingsView.swift|MuiSettingsSection@src/apple/Packages/MapleUI/Sources/MapleUI/OrganismsB/MuiSettingsSection.swift
-ToneCurveSection@src/apple/Maple/Views/ToneCurveSection.swift|MuiToneCurvePanel@src/apple/Packages/MapleUI/Sources/MapleUI/Organisms/MuiToneCurvePanel.swift
-ToolDock@src/apple/Maple/Views/ToolDock.swift|MuiToolDock@src/apple/Packages/MapleUI/Sources/MapleUI/Organisms/MuiToolDock.swift
+SearchView@src/apple/Maple/Views/SearchView.swift|MuiSearch@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiSearch.swift
+SettingsView@src/apple/Maple/Views/SettingsView.swift|MuiSettingsSection@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/OrganismsB/MuiSettingsSection.swift
+ToneCurveSection@src/apple/Maple/Views/ToneCurveSection.swift|MuiToneCurvePanel@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiToneCurvePanel.swift
+ToolDock@src/apple/Maple/Views/ToolDock.swift|MuiToolDock@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiToolDock.swift
