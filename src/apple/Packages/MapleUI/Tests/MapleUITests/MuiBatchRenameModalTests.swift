@@ -1,5 +1,6 @@
 import XCTest
 @testable import MapleUI
+@testable import MapleUIOrganisms
 
 final class MuiBatchRenameModalTests: XCTestCase {
     func testApplyTemplateSubstitutesDateSeqAndCamera() {
