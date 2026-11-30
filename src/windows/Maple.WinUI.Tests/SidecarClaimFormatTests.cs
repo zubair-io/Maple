@@ -62,7 +62,7 @@ namespace Maple.WinUI.Tests
 
         private static string[] AppleImageExtensions()
         {
-            var path = RepoFile("src/apple/Packages/MapleCore/Sources/MapleCore/Sources/FilesystemSource.swift");
+            var path = RepoFile("src/apple/Packages/MapleCore/Sources/MapleSources/FilesystemSource.swift");
             if (path == null) return Array.Empty<string>();
             var body = File.ReadAllText(path);
             return new[] { "enum RAWExtensions", "enum NonRawImageExtensions" }

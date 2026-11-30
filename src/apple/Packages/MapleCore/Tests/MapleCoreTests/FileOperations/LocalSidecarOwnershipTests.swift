@@ -6,6 +6,8 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleFormats
+@testable import MapleSources
 
 final class LocalSidecarOwnershipTests: XCTestCase {
   private var root: URL!

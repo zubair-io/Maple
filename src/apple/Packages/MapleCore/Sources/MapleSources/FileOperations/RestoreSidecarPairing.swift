@@ -2,13 +2,13 @@ import Foundation
 
 /// Existing Web pairing contract, including conflict copies and UUID workflow
 /// branches. Foreign `.v2` and bare numbered siblings belong to other assets.
-enum RestoreSidecarPairing {
+package enum RestoreSidecarPairing {
   static func base(_ primary: String) -> String {
     SidecarPath.sidecarURL(for: URL(fileURLWithPath: primary)).deletingPathExtension()
       .lastPathComponent
   }
 
-  static func matchedNames(_ names: [String], primary: String) throws -> [String] {
+  package static func matchedNames(_ names: [String], primary: String) throws -> [String] {
     let stem = NSRegularExpression.escapedPattern(for: base(primary))
     let canonical = try NSRegularExpression(
       pattern: "^" + stem + FilenameVocabulary.pairedSidecarSuffixPattern + "$",
@@ -22,7 +22,7 @@ enum RestoreSidecarPairing {
     }.sorted()
   }
 
-  static func target(_ sidecar: String, from source: String, to destination: String) throws
+  package static func target(_ sidecar: String, from source: String, to destination: String) throws
     -> String
   {
     let name = (sidecar as NSString).lastPathComponent

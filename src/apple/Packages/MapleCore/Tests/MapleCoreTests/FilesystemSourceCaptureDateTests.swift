@@ -11,6 +11,7 @@
 
 import XCTest
 @testable import MapleCore
+@testable import MapleSources
 
 final class FilesystemSourceCaptureDateTests: XCTestCase {
     private var tmpDir: URL!

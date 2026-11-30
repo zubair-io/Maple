@@ -7,6 +7,7 @@
 
 import XCTest
 @testable import MapleCore
+@testable import MapleSources
 
 final class ExternalRenameReconcilerTests: XCTestCase {
     private var root: URL!

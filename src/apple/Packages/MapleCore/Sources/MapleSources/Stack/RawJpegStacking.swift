@@ -4,7 +4,7 @@ import Foundation
 /// and rides on the RAW as `AssetRef.stack`, so every action on the tile reaches both files.
 public enum RawJpegStacking {
   /// Local-folder refs for `urls`. With `stacksPairs` off every file is its own tile.
-  static func localRefs(
+  package static func localRefs(
     _ urls: [URL], scopeParentURL: URL?, livePhotoLinks: [String: LivePhotoLink],
     stacksPairs: Bool
   ) -> [AssetRef] {
@@ -28,7 +28,7 @@ public enum RawJpegStacking {
   }
 
   /// The Live Photo link a stacked SMB tile carries: its own, or its JPEG half's (#5050).
-  static func smbLivePhoto(
+  package static func smbLivePhoto(
     rawPath: String?, stack: RawJpegStack?, links: [String: LivePhotoLink]
   ) -> LivePhotoLink? {
     rawPath.flatMap { links[$0] } ?? stack?.smbCompanionRef?.smbPath.flatMap { links[$0] }
@@ -36,7 +36,7 @@ public enum RawJpegStacking {
 
   /// The SMB listing folded the same way: the refs that stay tiles, and the stack each RAW ref
   /// carries, keyed by the RAW's share path. `sizes` are the sizes the directory listing reported.
-  static func smbFold(
+  package static func smbFold(
     _ refs: [ImageRef], sizes: [String: Int64], stacksPairs: Bool
   ) -> (tiles: [ImageRef], stacks: [String: RawJpegStack]) {
     guard stacksPairs else { return (refs, [:]) }

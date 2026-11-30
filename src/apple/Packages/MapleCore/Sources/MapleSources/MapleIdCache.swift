@@ -1,4 +1,4 @@
-// src/apple/Packages/MapleCore/Sources/MapleCore/MapleIdCache.swift
+// src/apple/Packages/MapleCore/Sources/MapleSources/MapleIdCache.swift
 //
 // Multi-process-safe local id-cache for a browsed folder (local filesystem
 // or SMB share) (#1995). Avoids re-hashing every file on every folder

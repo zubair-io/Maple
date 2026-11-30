@@ -2,7 +2,7 @@
 // service (relocate / trash / folder CRUD), issue #2632. Every case is a
 // distinct, UI-explainable failure — never a generic "something went wrong."
 // Mirrors Apple's `FileOperationError` (`src/apple/Packages/MapleCore/
-// Sources/MapleCore/FileOperations/FileOperationError.swift`) case-for-case
+// Sources/MapleSources/FileOperations/FileOperationError.swift`) case-for-case
 // so the same failure surfaces the same way in the UI regardless of
 // platform.
 

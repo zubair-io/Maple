@@ -2,6 +2,7 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
+@testable import MapleSources
 
 final class RestoreSafetyTests: XCTestCase {
   private func trashedPair() async throws -> (root: URL, source: URL, original: Data, xml: Data) {

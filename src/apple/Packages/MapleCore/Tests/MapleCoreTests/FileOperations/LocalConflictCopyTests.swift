@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleSources
 
 /// #6134: a photo's conflict copies (`<stem> (conflict from <device>).xmp`) travel with it on move,
 /// rename and trash, under the same rules as its canonical sidecar. Real files in a temp dir.

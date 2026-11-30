@@ -9,6 +9,7 @@ import UniformTypeIdentifiers
 import XCTest
 
 @testable import MapleCore
+@testable import MapleSources
 
 final class DraggedAssetPayloadTests: XCTestCase {
 

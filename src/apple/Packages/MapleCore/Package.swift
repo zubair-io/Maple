@@ -25,6 +25,7 @@ let package = Package(
     .library(name: "MapleEditModel", targets: ["MapleEditModel"]),
     .library(name: "MapleFormats", targets: ["MapleFormats"]),
     .library(name: "MapleRender", targets: ["MapleRender"]),
+    .library(name: "MapleSources", targets: ["MapleSources"]),
     .library(name: "MapleImmichKit", targets: ["MapleImmichKit"]),
   ],
   dependencies: [
@@ -71,6 +72,13 @@ let package = Package(
       ],
       linkerSettings: [.linkedLibrary("c++")]
     ),
+    // Local sources: the filesystem source, bookmarks, the folder watcher, local file
+    // operations, trash, RAW+JPEG stacking and Maple ID derivation.
+    .target(
+      name: "MapleSources",
+      dependencies: ["MapleEditModel", "MapleFormats", "RawPipeline"],
+      linkerSettings: [.linkedLibrary("c++")]
+    ),
     .target(
       name: "MapleCore",
       dependencies: [
@@ -78,6 +86,7 @@ let package = Package(
         "MapleFormats",
         "MapleImmichKit",
         "MapleRender",
+        "MapleSources",
         "RawPipeline",
         .product(name: "AMSMB2", package: "AMSMB2"),
         .product(name: "MapleAgentWire", package: "MapleMCP"),
