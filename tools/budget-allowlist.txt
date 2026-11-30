@@ -16,9 +16,6 @@
 src/apple/Maple/Views/AppShell.swift                                              # 1620 — main three-column shell
 src/apple/Maple/Views/LibrarySidebar.swift                                        # 831  — sources tree
 src/apple/Maple/Views/BrowseGrid.swift                                            # 723  — grid view
-src/apple/Packages/MapleCore/Sources/MapleRender/ImageEditPipeline.swift            # 861  — edit-pipeline orchestrator
-src/apple/Packages/MapleCore/Sources/MapleRender/PipelineRenderer.swift             # 978  — Metal render driver
-src/apple/Packages/MapleCore/Sources/MapleRender/MetalKernels.swift                 # 626  — MSL kernel registrations
 src/apple/Packages/MapleCore/Tests/MapleCoreTests/SceneLinearPipelineTests.swift  # 1253 — scene-linear parity test bank (post-split base; refs #134)
 src/apple/Packages/MapleCore/Tests/MapleCoreTests/DeepZoomTileRenderingTests.swift # 740 — deep-zoom tiling tests
 src/apple/Packages/MapleCore/Tests/MapleCoreTests/AppleRenderHarnessTests.swift   # 638  — Apple render harness
