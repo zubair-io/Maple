@@ -51,7 +51,6 @@ TIER_BY_CATALOG_SECTION = {
     "Molecules — Level 2": MOLECULES_L2,
     "Templates": TEMPLATES,
     "Organisms": ORGANISMS,
-    "Pages": PAGES,
 }
 CATALOG_SECTION = re.compile(r"^## (?:\d+\. )?(.+?)\s*$")
 CATALOG_ROW = re.compile(r"^\| ([^|]*[A-Za-z0-9][^|]*?)\s*\|")
