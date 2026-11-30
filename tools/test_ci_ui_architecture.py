@@ -115,6 +115,76 @@ class LayerTests(TreeCase):
             {f"core-ui|{(CORE / 'EditSession.swift').as_posix()}|SwiftUI"},
         )
 
+    def test_core_module_importing_a_module_beneath_it_passes(self):
+        sources = layers.SWIFT_CORE
+        write(
+            self.root,
+            sources / "MapleFormats/SidecarPath.swift",
+            "import MapleEditModel\n",
+        )
+        write(
+            self.root,
+            sources / "MapleRender/Exports.swift",
+            "@_exported import MapleEditModel\n@_exported import MapleFormats\n",
+        )
+        write(
+            self.root,
+            sources / "MapleSourceImmich/ImmichSource.swift",
+            "import MapleImmichKit\nimport MapleSources\n",
+        )
+        write(
+            self.root,
+            sources / "MapleLibrary/GridFilter.swift",
+            "import MapleSources\n",
+        )
+        write(
+            self.root,
+            sources / "MapleCore/ModuleReexports.swift",
+            "@_exported import MapleRender\n@_exported import MapleSourceSMB\n",
+        )
+        self.assertEqual(layers.collect(self.root), set())
+
+    def test_core_module_importing_a_sibling_or_a_module_above_it_fails(self):
+        sources = layers.SWIFT_CORE
+        offenders = {
+            "MapleEditModel/Crop.swift": "MapleFormats",
+            "MapleRender/EditSession.swift": "MapleSources",
+            "MapleSources/FilesystemSource.swift": "MapleRender",
+            "MapleSourceSMB/SMBSource.swift": "MapleSourcePhotos",
+            "MapleLibrary/GridFilter.swift": "MapleRender",
+            "MapleFormats/AssetRef.swift": "MapleCore",
+            "MapleUnlisted/Thing.swift": "MapleEditModel",
+        }
+        for relative, module in offenders.items():
+            write(self.root, sources / relative, f"import {module}\n")
+        self.assertEqual(
+            layers.collect(self.root),
+            {
+                f"core-layer|{(sources / relative).as_posix()}|{module}"
+                for relative, module in offenders.items()
+            },
+        )
+        code, output = run(layers, self.root)
+        self.assertEqual(code, 1)
+        self.assertIn("core-layer", output)
+
+    def test_baseline_allows_a_known_core_layer_violation(self):
+        relative = layers.SWIFT_CORE / "MapleRender/EditSession.swift"
+        write(self.root, relative, "import MapleSources\n")
+        write(
+            self.root,
+            layers.BASELINE,
+            f"core-layer|{relative.as_posix()}|MapleSources\n",
+        )
+        self.assertEqual(run(layers, self.root)[0], 0)
+
+    def test_design_system_importing_a_split_core_module_fails(self):
+        write(self.root, UI / "Atoms/MuiBadge.swift", "import MapleEditModel\n")
+        self.assertEqual(
+            layers.collect(self.root),
+            {f"ui-core|{(UI / 'Atoms/MuiBadge.swift').as_posix()}|MapleEditModel"},
+        )
+
     def test_web_tiers_follow_the_apple_component_of_the_same_name(self):
         write(
             self.root,
