@@ -29,7 +29,7 @@ Each platform ships a developer-facing specimen gallery that renders every tier:
 | Platform | Where                                                                         | How to open                                |
 | -------- | ----------------------------------------------------------------------------- | ------------------------------------------ |
 | Web      | `src/web/projects/maple-syrup/src/app/maple-ui-page/`                         | route `/maple-ui` in the `maple-syrup` app |
-| Apple    | `src/apple/Packages/MapleUI/Sources/MapleUI/Gallery/MapleUIGalleryView.swift` | the "Maple UI" tab in Settings             |
+| Apple    | `src/apple/Packages/MapleUI/Sources/MapleUIGallery/MapleUIGalleryView.swift` | the "Maple UI" tab in Settings             |
 | Windows  | `src/windows/Maple.WinUI/MapleUI/Gallery/MuiGalleryWindow.*`                  | Ctrl+Shift+G from the main window          |
 
 These are design tools, not product surfaces.

@@ -1,5 +1,6 @@
 import MapleCore
 import MapleUI
+import MapleUIGallery
 import Observation
 import SwiftUI
 
