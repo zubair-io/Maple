@@ -7,7 +7,6 @@ import XCTest
 @testable import MapleCore
 @testable import MapleEditModel
 @testable import MapleFormats
-@testable import MapleImmichKit
 @testable import MapleRender
 
 @MainActor

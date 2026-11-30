@@ -3,7 +3,6 @@ import XCTest
 
 @testable import MapleCore
 @testable import MapleFormats
-@testable import MapleImmichKit
 @testable import MapleRender
 
 extension EditSessionFilmLutSyncTests {
