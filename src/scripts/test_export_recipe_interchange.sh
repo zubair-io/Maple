@@ -26,15 +26,15 @@ manifest="$repo_root/test-fixtures/export-recipes/interchange-cases.json"
 	cd "$repo_root/src/raw-pipeline"
 	cargo run --locked --release -p raw-core --example export-recipe-interchange -- emit "$artifacts" "$manifest"
 ) >"$artifacts/rust-emit.log" 2>&1
-source_root="$repo_root/src/apple/Packages/MapleCore/Sources/MapleCore"
+source_root="$repo_root/src/apple/Packages/MapleCore/Sources"
 xcrun swiftc -swift-version 5 -parse-as-library \
 	"$repo_root/src/scripts/qualification/recipe-interchange.swift" \
-	"$source_root/Generated/ExportRecipe+Generated.swift" \
-	"$source_root/ExportRecipes/NativeExportRecipeBridge.swift" \
-	"$source_root/ExportRecipes/NativeExportHEICSource.swift" \
-	"$source_root/ExportRecipes/NativeExportRecord.swift" \
-	"$source_root/ExportRecipes/NativeExportStorage.swift" \
-	"$source_root/ExportRecipes/NativeExportArtifacts.swift" \
+	"$source_root/MapleEditModel/Generated/ExportRecipe+Generated.swift" \
+	"$source_root/MapleRender/ExportRecipes/NativeExportRecipeBridge.swift" \
+	"$source_root/MapleRender/ExportRecipes/NativeExportHEICSource.swift" \
+	"$source_root/MapleRender/ExportRecipes/NativeExportRecord.swift" \
+	"$source_root/MapleRender/ExportRecipes/NativeExportStorage.swift" \
+	"$source_root/MapleRender/ExportRecipes/NativeExportArtifacts.swift" \
 	-I "$headers" "$archive" \
 	-framework Accelerate -framework Metal -framework CoreGraphics -framework ImageIO \
 	-framework UniformTypeIdentifiers \
