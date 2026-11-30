@@ -7,6 +7,10 @@ Rules, from docs/unified-component-catalog.md:
               organisms < pages < gallery)
   ui-core     the design system imports nothing from the editor core
   core-ui     the editor core imports no UI framework
+  core-layer  a core module imports only the core modules beneath it:
+              MapleEditModel < MapleFormats < MapleRender, MapleFormats <
+              MapleSources < one module per backend, MapleLibrary on
+              MapleSources; only the MapleCore umbrella imports them all
   unclassified  a Web component directory has no tier: it is neither a row of
               the catalog nor the name of an Apple component
 
@@ -55,13 +59,23 @@ TIER_BY_CATALOG_SECTION = {
 CATALOG_SECTION = re.compile(r"^## (?:\d+\. )?(.+?)\s*$")
 CATALOG_ROW = re.compile(r"^\| ([^|]*[A-Za-z0-9][^|]*?)\s*\|")
 
-CORE_MODULES = {
-    "MapleCore",
-    "RawPipeline",
-    "MapleMCP",
-    "MapleAgentWire",
-    "MapleImmichKit",
+BELOW_FORMATS = frozenset({"MapleEditModel"})
+BELOW_RENDER = BELOW_FORMATS | {"MapleFormats"}
+BELOW_BACKEND = BELOW_RENDER | {"MapleSources"}
+CORE_LAYERS = {
+    "MapleImmichKit": frozenset(),
+    "MapleEditModel": frozenset(),
+    "MapleFormats": BELOW_FORMATS,
+    "MapleRender": BELOW_RENDER,
+    "MapleSources": BELOW_RENDER,
+    "MapleSourceSMB": BELOW_BACKEND,
+    "MapleSourcePhotos": BELOW_BACKEND,
+    "MapleSourceImmich": BELOW_BACKEND | {"MapleImmichKit"},
+    "MapleLibrary": BELOW_BACKEND,
 }
+UMBRELLA = "MapleCore"
+LAYERED_MODULES = frozenset(CORE_LAYERS) | {UMBRELLA}
+CORE_MODULES = LAYERED_MODULES | {"RawPipeline", "MapleMCP", "MapleAgentWire"}
 UI_FRAMEWORKS = {"SwiftUI", "MapleUI"}
 
 SWIFT_DECLARATION = re.compile(
@@ -95,6 +109,12 @@ def read_swift(path: Path) -> str:
     return SWIFT_COMMENT.sub("", path.read_text(encoding="utf-8"))
 
 
+def forbidden_core_imports(module: str, imports: set[str]) -> set[str]:
+    if module == UMBRELLA:
+        return set()
+    return (imports & LAYERED_MODULES) - CORE_LAYERS.get(module, frozenset()) - {module}
+
+
 def swift_violations(root: Path) -> tuple[set[str], dict[str, int]]:
     ui_root = root / SWIFT_UI
     sources = {path: read_swift(path) for path in swift_sources(ui_root)}
@@ -118,11 +138,18 @@ def swift_violations(root: Path) -> tuple[set[str], dict[str, int]]:
             for module in set(SWIFT_IMPORT.findall(text)) & CORE_MODULES
         }
 
-    for path in swift_sources(root / SWIFT_CORE):
+    core_root = root / SWIFT_CORE
+    for path in swift_sources(core_root):
         relative = path.relative_to(root).as_posix()
+        imports = set(SWIFT_IMPORT.findall(read_swift(path)))
         violations |= {
-            f"core-ui|{relative}|{module}"
-            for module in set(SWIFT_IMPORT.findall(read_swift(path))) & UI_FRAMEWORKS
+            f"core-ui|{relative}|{module}" for module in imports & UI_FRAMEWORKS
+        }
+        violations |= {
+            f"core-layer|{relative}|{module}"
+            for module in forbidden_core_imports(
+                path.relative_to(core_root).parts[0], imports
+            )
         }
 
     tier_of_component = {
@@ -225,8 +252,9 @@ def main(argv: list[str]) -> int:
     if new:
         print(
             f"FAIL: {len(new)} new violation(s). A component may use only its own tier or an "
-            "earlier one, MapleUI may not import the core, and the core may not import a UI "
-            "framework. See docs/unified-component-catalog.md.",
+            "earlier one, MapleUI may not import the core, the core may not import a UI "
+            "framework, and a core module may import only the core modules beneath it. See "
+            "docs/unified-component-catalog.md and docs/apple.md.",
             file=sys.stderr,
         )
         return 1
