@@ -10,6 +10,7 @@
 // "Delete?" confirm — no system alert.
 
 import MapleCore
+import MapleTheme
 import MapleUI
 import SwiftUI
 

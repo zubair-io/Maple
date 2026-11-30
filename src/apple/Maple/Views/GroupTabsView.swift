@@ -5,6 +5,7 @@
 // and rendering pipeline intact.
 
 import MapleCore
+import MapleTheme
 import SwiftUI
 
 struct GroupTabsView: View {

@@ -13,6 +13,7 @@
 // the still alone, at the same fit rect.
 
 import CoreImage
+import MapleTheme
 import MapleCore
 import MapleUI
 import SwiftUI

@@ -5,6 +5,7 @@
 // iPad and macOS continue to use the canvas-first dock/panel controls.
 
 import MapleCore
+import MapleTheme
 import MapleUI
 import SwiftUI
 

@@ -26,6 +26,7 @@
 // events; the plot paints locally and forwards every changed value.
 
 import MapleCore
+import MapleTheme
 import SwiftUI
 
 struct ToneCurvePlot: View {

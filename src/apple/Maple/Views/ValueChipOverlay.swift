@@ -14,6 +14,7 @@
 // Spec: docs/design/responsive-program/s5-editor.md §2.
 
 import SwiftUI
+import MapleTheme
 import MapleCore
 
 struct ValueChipOverlay: View {

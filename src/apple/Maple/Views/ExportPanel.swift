@@ -11,6 +11,7 @@
 // the task rather than only closing the sheet.
 
 import MapleCore
+import MapleTheme
 import MapleUI
 import SwiftUI
 

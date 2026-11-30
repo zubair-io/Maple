@@ -3,6 +3,7 @@
 // nothing for any other asset, whose one filename `AssetFilenameRow` already shows.
 
 import MapleCore
+import MapleTheme
 import SwiftUI
 
 struct StackFilesRow: View {

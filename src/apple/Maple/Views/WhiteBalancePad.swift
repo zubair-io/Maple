@@ -9,6 +9,7 @@
 // Temperature and Tint sliders use.
 
 import MapleCore
+import MapleTheme
 import MapleUI
 import SwiftUI
 

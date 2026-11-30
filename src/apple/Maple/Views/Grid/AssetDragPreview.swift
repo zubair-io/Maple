@@ -10,6 +10,7 @@
 // matching the Finder/Photos convention the ticket asks for.
 
 import SwiftUI
+import MapleTheme
 import MapleCore
 import CoreGraphics
 

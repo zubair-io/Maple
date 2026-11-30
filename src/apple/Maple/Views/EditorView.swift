@@ -3,6 +3,7 @@
 // recreated by a resize or rotation.
 
 import MapleCore
+import MapleTheme
 import SwiftUI
 
 /// iPad/Mac measure the offered width, including Split View or an Info

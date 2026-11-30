@@ -7,6 +7,7 @@
 // it. Mirrors the web `CropToolbarComponent`.
 
 import MapleCore
+import MapleTheme
 import MapleUI
 import SwiftUI
 

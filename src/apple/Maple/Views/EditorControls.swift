@@ -1,4 +1,5 @@
 import MapleCore
+import MapleTheme
 import SwiftUI
 
 /// One inspector and one dock keep their identity while their arrangement

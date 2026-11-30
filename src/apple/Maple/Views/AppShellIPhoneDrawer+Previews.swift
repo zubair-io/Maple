@@ -7,6 +7,7 @@
 #if os(iOS)
 
 import SwiftUI
+import MapleTheme
 import MapleCore
 
 #Preview("Default — closed") {

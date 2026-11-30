@@ -7,6 +7,7 @@
 // shows staged progress and keeps the previous image visible underneath.
 
 import MapleCore
+import MapleTheme
 import MapleUI
 import SwiftUI
 

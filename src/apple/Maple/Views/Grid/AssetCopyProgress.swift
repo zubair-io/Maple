@@ -1,3 +1,4 @@
+import MapleTheme
 #if os(macOS)
   import MapleUI
   import Observation

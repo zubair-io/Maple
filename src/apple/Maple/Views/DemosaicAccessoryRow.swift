@@ -23,6 +23,7 @@
 // `ColorAccessoryRow` and `ProfilePicker` do.
 
 import MapleCore
+import MapleTheme
 import SwiftUI
 
 struct DemosaicAccessoryRow: View {

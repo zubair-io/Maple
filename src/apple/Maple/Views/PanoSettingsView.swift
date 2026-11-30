@@ -14,6 +14,7 @@
 // Ticket: #1241 / #1234 M6 / #4554
 
 import MapleCore
+import MapleTheme
 import MapleUI
 import OSLog
 import SwiftUI

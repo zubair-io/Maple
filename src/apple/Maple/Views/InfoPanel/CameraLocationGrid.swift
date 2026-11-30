@@ -24,6 +24,7 @@
 // `task(id:)`'s built-in cancellation.
 
 import MapleCore
+import MapleTheme
 import MapleUI
 import SwiftUI
 

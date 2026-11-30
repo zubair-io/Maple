@@ -16,6 +16,7 @@
 // back/share chrome, so the window toolbar never needs to duplicate them.
 
 import MapleCore
+import MapleTheme
 import MapleUI
 import SwiftUI
 

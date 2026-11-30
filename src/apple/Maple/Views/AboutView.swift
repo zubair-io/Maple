@@ -8,6 +8,7 @@
 // `LabeledContent`), so the same view serves both without an `#if os` split.
 
 import SwiftUI
+import MapleTheme
 import MapleCore
 
 struct AboutView: View {

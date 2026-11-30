@@ -7,6 +7,7 @@
 // and where a source that has gone unreachable is still visible.
 
 import MapleCore
+import MapleTheme
 import MapleUI
 import SwiftUI
 import UniformTypeIdentifiers

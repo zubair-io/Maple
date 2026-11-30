@@ -1,3 +1,4 @@
+import MapleTheme
 #if os(macOS)
   import AppKit
   import MapleCore

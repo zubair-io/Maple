@@ -15,6 +15,7 @@
 // inverse transform the drag needs — is `RetouchOverlayGeometry`.
 
 import MapleCore
+import MapleTheme
 import SwiftUI
 
 struct RetouchOverlay: View {

@@ -17,6 +17,7 @@
 // Callbacks fire when a row is activated; the shell does the actual work.
 
 import MapleCore
+import MapleTheme
 import MapleUI
 import Photos
 import SwiftUI

@@ -1,4 +1,5 @@
 import CoreImage
+import MapleTheme
 import MapleCore
 // Canvas content, loading seed, and download progress observation.
 import SwiftUI

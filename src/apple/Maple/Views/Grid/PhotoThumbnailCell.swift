@@ -22,6 +22,7 @@
 //     multi-select chrome exactly.
 
 import MapleCore
+import MapleTheme
 import MapleUI
 import SwiftUI
 

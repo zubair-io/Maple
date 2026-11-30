@@ -3,6 +3,7 @@
 // The entry order, selection, actions and accessibility identifiers agree.
 
 import MapleCore
+import MapleTheme
 import MapleUI
 import SwiftUI
 

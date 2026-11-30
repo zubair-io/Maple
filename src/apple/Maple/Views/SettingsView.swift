@@ -1,4 +1,5 @@
 import MapleCore
+import MapleTheme
 import MapleUI
 import MapleUIGallery
 import Observation

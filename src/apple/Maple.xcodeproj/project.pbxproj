@@ -11,6 +11,8 @@
 		A1F0000300000000000000A1 /* RawPipeline.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1F0000400000000000000A1 /* RawPipeline.xcframework */; };
 		A1F0002400000000000000A1 /* film-luts in Resources */ = {isa = PBXBuildFile; fileRef = A1F0002300000000000000A1 /* film-luts */; };
 		CF1A2B3D4E5F6A7B8C9D0E1F /* RawPipeline.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1F0000400000000000000A1 /* RawPipeline.xcframework */; };
+		E3DD94B12FB56011009392B4 /* MapleEditorUI in Frameworks */ = {isa = PBXBuildFile; productRef = E3DD94B22FB56012009392B4 /* MapleEditorUI */; };
+		E3DD94B32FB56013009392B4 /* MapleTheme in Frameworks */ = {isa = PBXBuildFile; productRef = E3DD94B42FB56014009392B4 /* MapleTheme */; };
 		E3DD94A02FB56001009392B4 /* MapleUI in Frameworks */ = {isa = PBXBuildFile; productRef = E3DD94A12FB56002009392B4 /* MapleUI */; };
 		E3DD94A32FB56004009392B4 /* MapleUIGallery in Frameworks */ = {isa = PBXBuildFile; productRef = E3DD94A42FB56005009392B4 /* MapleUIGallery */; };
 		E3DD94D12FB50E55009392B4 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = E3DD94D02FB50E55009392B4 /* LaunchScreen.storyboard */; platformFilter = ios; };
@@ -75,6 +77,8 @@
 			buildActionMask = 2147483647;
 			files = (
 				E3DD94A02FB56001009392B4 /* MapleUI in Frameworks */,
+				E3DD94B12FB56011009392B4 /* MapleEditorUI in Frameworks */,
+				E3DD94B32FB56013009392B4 /* MapleTheme in Frameworks */,
 				E3DD94A32FB56004009392B4 /* MapleUIGallery in Frameworks */,
 				A1F0000300000000000000A1 /* RawPipeline.xcframework in Frameworks */,
 				A1F0000100000000000000A1 /* MapleCore in Frameworks */,
@@ -188,6 +192,8 @@
 			packageProductDependencies = (
 				A1F0000200000000000000A1 /* MapleCore */,
 				E3DD94A12FB56002009392B4 /* MapleUI */,
+				E3DD94B22FB56012009392B4 /* MapleEditorUI */,
+				E3DD94B42FB56014009392B4 /* MapleTheme */,
 				E3DD94A42FB56005009392B4 /* MapleUIGallery */,
 			);
 			productName = Maple;
@@ -271,6 +277,7 @@
 			packageReferences = (
 				A1F0001C00000000000000A1 /* XCLocalSwiftPackageReference "Packages/MapleCore" */,
 				E3DD94A22FB56003009392B4 /* XCLocalSwiftPackageReference "Packages/MapleUI" */,
+				E3DD94B02FB56010009392B4 /* XCLocalSwiftPackageReference "Packages/MapleEditorUI" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A1F0000F00000000000000A1 /* Products */;
@@ -856,6 +863,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/MapleUI;
 		};
+		E3DD94B02FB56010009392B4 /* XCLocalSwiftPackageReference "Packages/MapleEditorUI" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/MapleEditorUI;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -872,6 +883,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = E3DD94A22FB56003009392B4 /* XCLocalSwiftPackageReference "Packages/MapleUI" */;
 			productName = MapleUIGallery;
+		};
+		E3DD94B22FB56012009392B4 /* MapleEditorUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = E3DD94B02FB56010009392B4 /* XCLocalSwiftPackageReference "Packages/MapleEditorUI" */;
+			productName = MapleEditorUI;
+		};
+		E3DD94B42FB56014009392B4 /* MapleTheme */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = E3DD94B02FB56010009392B4 /* XCLocalSwiftPackageReference "Packages/MapleEditorUI" */;
+			productName = MapleTheme;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

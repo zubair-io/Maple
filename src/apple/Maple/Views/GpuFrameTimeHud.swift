@@ -26,6 +26,7 @@
 // numbers don't flatter under a fast drag.
 
 import SwiftUI
+import MapleTheme
 import MapleCore
 
 /// The frame-time HUD overlay. Reads the driver's `@Observable` `GpuFrameTimeStats`

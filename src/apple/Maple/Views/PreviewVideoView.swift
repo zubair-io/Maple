@@ -1,4 +1,5 @@
 import AVKit
+import MapleTheme
 import MapleCore
 import MapleUI
 import SwiftUI
