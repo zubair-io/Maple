@@ -4,6 +4,8 @@ Maple UI is one design system implemented three times: as Angular components in 
 
 Elements are grouped in dependency order: **atoms** depend on nothing, **molecules L1** are built only from atoms, **molecules L2** add earlier molecules, **templates** are regions with no content, **organisms** are built from molecules, and **pages** are a template plus organisms. The directory layout on all three platforms mirrors those tiers, and so do the gallery apps.
 
+The order is enforced, not only described. `tools/check_module_layers.py` (the `ui-architecture` job in `.github/workflows/cross.yml`, and a lefthook pre-commit step) fails when an Apple or Web component uses a component from a later tier, when MapleUI imports the editor core, or when the editor core imports SwiftUI or MapleUI. A Web directory takes the tier of its row in this catalog, or of the Apple component with the same name when it has no row. `tools/check_duplicate_components.py` fails when a SwiftUI view in the app target does the same job as a MapleUI component (`ToneCurveSection` beside `MuiToneCurvePanel`): one component per job. Violations that predate the checks are listed in `tools/module-layers-baseline.txt` and `tools/duplicate-components-baseline.txt`; both lists may only shrink.
+
 Colour, spacing, radius, and type tokens are not authored per platform. They live in `src/raw-pipeline/raw-core/src/ui_tokens.rs` and `tools/codegen.sh` emits them to SCSS, TypeScript, two Swift copies, and `src/windows/Maple.WinUI/Themes/Tokens.xaml`; the `codegen-drift` job in `.github/workflows/cross.yml` fails on any divergence.
 
 ---

@@ -38,6 +38,11 @@ pre-commit:
       glob: '*.{rs,swift,ts,tsx,js,py}'
       run: bash tools/check-file-budget.sh {staged_files}
 
+    # --- UI tiers, UI/core boundary, duplicate components (#6299). ---
+    ui-architecture:
+      glob: 'src/{apple,web}/**/*.{swift,ts}'
+      run: python3 tools/check_module_layers.py && python3 tools/check_duplicate_components.py
+
     # --- Prettier (TS/JS/HTML/SCSS/CSS/JSON/YAML/MD). ---
     # Honours src/web/.prettierrc. Resolves `prettier` from PATH first, then
     # falls back to src/web/node_modules/.bin/prettier so it works without a
