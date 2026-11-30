@@ -1085,27 +1085,27 @@
       "use": "MuiIcon(name: \"xmark\", size: .xs, color: MuiTokens.textMuted)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Gallery/AtomsGalleryView.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIGallery/AtomsGalleryView.swift",
       "line": 62,
       "use": "MuiIcon(name: \"star.fill\", size: .sm, color: MuiTokens.primary)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Gallery/AtomsGalleryView.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIGallery/AtomsGalleryView.swift",
       "line": 63,
       "use": "MuiIcon(name: \"star.fill\", size: .md, color: MuiTokens.primary)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Gallery/AtomsGalleryView.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIGallery/AtomsGalleryView.swift",
       "line": 64,
       "use": "MuiIcon(name: \"star.fill\", size: .lg, color: MuiTokens.primary)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Gallery/AtomsGalleryView.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIGallery/AtomsGalleryView.swift",
       "line": 206,
       "use": "return Image(systemName: \"mountain.2.fill\")"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Gallery/MoleculesL1SelectionGallery.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIGallery/MoleculesL1SelectionGallery.swift",
       "line": 47,
       "use": "MuiIcon(name: \"chevron.right\", size: .sm, color: MuiTokens.textMuted)"
     },
@@ -1483,7 +1483,7 @@
         "reason": "Native Image/UIImage-producing placeholder API. The public image provider requires a platform image rather than a View."
       },
       {
-        "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Gallery/AtomsGalleryView.swift",
+        "file": "src/apple/Packages/MapleUI/Sources/MapleUIGallery/AtomsGalleryView.swift",
         "line": 206,
         "source": "return Image(systemName: \"mountain.2.fill\")",
         "reason": "Native Image/UIImage-producing placeholder API. The public image provider requires a platform image rather than a View."

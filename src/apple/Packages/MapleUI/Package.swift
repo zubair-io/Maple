@@ -11,6 +11,10 @@
 
 import PackageDescription
 
+let tiers: [Target.Dependency] = [
+  "MapleUIAtoms", "MapleUIMolecules", "MapleUITemplates", "MapleUIOrganisms",
+]
+
 let package = Package(
   name: "MapleUI",
   platforms: [
@@ -24,6 +28,7 @@ let package = Package(
     .library(name: "MapleUITemplates", targets: ["MapleUITemplates"]),
     .library(name: "MapleUIOrganisms", targets: ["MapleUIOrganisms"]),
     .library(name: "MapleUIPages", targets: ["MapleUIPages"]),
+    .library(name: "MapleUIGallery", targets: ["MapleUIGallery"]),
   ],
   targets: [
     .target(
@@ -32,15 +37,16 @@ let package = Package(
     ),
     .target(name: "MapleUIMolecules", dependencies: ["MapleUIAtoms"]),
     .target(name: "MapleUITemplates", dependencies: ["MapleUIAtoms", "MapleUIMolecules"]),
-    .target(name: "MapleUIOrganisms", dependencies: ["MapleUIAtoms", "MapleUIMolecules", "MapleUITemplates"]),
-    .target(name: "MapleUIPages", dependencies: ["MapleUIAtoms", "MapleUIMolecules", "MapleUITemplates", "MapleUIOrganisms"]),
     .target(
-      name: "MapleUI",
-      dependencies: ["MapleUIAtoms", "MapleUIMolecules", "MapleUITemplates", "MapleUIOrganisms", "MapleUIPages"]
+      name: "MapleUIOrganisms",
+      dependencies: ["MapleUIAtoms", "MapleUIMolecules", "MapleUITemplates"]
     ),
+    .target(name: "MapleUIPages", dependencies: tiers),
+    .target(name: "MapleUIGallery", dependencies: tiers + ["MapleUIPages"]),
+    .target(name: "MapleUI", dependencies: tiers + ["MapleUIPages"]),
     .testTarget(
       name: "MapleUITests",
-      dependencies: ["MapleUI"]
+      dependencies: ["MapleUI", "MapleUIGallery"]
     ),
   ]
 )
