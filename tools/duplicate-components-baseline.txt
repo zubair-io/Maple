@@ -3,8 +3,8 @@
 AppShell@src/apple/Maple/Views/AppShell.swift|MuiAppShell@src/apple/Packages/MapleUI/Sources/MapleUITemplates/Templates/MuiAppShell.swift
 ColorGradingPanel@src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/ColorGradingPanel.swift|MuiColorGradingPanel@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiColorGradingPanel.swift
 ColorWheelView@src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/ColorWheelView.swift|MuiColorWheel@src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiColorWheel.swift
-CropOverlay@src/apple/Maple/Views/CropOverlay.swift|MuiCropOverlay@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/OrganismsB/MuiCropOverlay.swift
-CropToolbar@src/apple/Maple/Views/CropToolbar.swift|MuiCropToolbar@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/OrganismsB/MuiCropToolbar.swift
+CropOverlay@src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/CropOverlay.swift|MuiCropOverlay@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/OrganismsB/MuiCropOverlay.swift
+CropToolbar@src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/CropToolbar.swift|MuiCropToolbar@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/OrganismsB/MuiCropToolbar.swift
 DragBar@src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/DragBar.swift|MuiDragBar@src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiDragBar.swift
 FilmSection@src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/FilmSection.swift|MuiFilmPanel@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiFilmPanel.swift
 FilmstripRail@src/apple/Maple/Views/FilmstripRail.swift|MuiFilmstripRail@src/apple/Packages/MapleUI/Sources/MapleUIMolecules/MoleculesL2/MuiFilmstripRail.swift

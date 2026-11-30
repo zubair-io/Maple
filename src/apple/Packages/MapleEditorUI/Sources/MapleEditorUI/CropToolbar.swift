@@ -6,13 +6,17 @@
 // `CropOverlay` over the canvas; this is the value/affordance strip beside
 // it. Mirrors the web `CropToolbarComponent`.
 
-import MapleCore
+import MapleRender
 import MapleTheme
 import MapleUI
 import SwiftUI
 
-struct CropToolbar: View {
+public struct CropToolbar: View {
   @Bindable var state: EditorState
+
+  public init(state: EditorState) {
+    self.state = state
+  }
 
   /// Straighten range in degrees (matches the reference renderer's ±45
   /// band).
@@ -22,7 +26,7 @@ struct CropToolbar: View {
   /// Snapshot the model for undo at the start of a straighten drag.
   @State private var straightenEditing = false
 
-  var body: some View {
+  public var body: some View {
     VStack(spacing: 8) {
       aspectChips
       HStack(spacing: 12) {
