@@ -433,7 +433,7 @@ TEST_RUNNER_MAPLE_UITEST_FIXTURE_ROOT=/Volumes/Fixtures/raws \
 
 A fixture missing at the repo default skip-passes (the convention for absent gitignored RAWs); a fixture missing at a root named this way fails the test — an explicit root that doesn't resolve is misconfiguration, not "fixtures not provisioned".
 
-Three local packages hold most of the code: `MapleCore` (covering the pipeline wrapper, sidecar store, sources, and view models), `MapleUI` (the dependency-free design system — its component tests mirror the contracts in `docs/design/maple-ui/components/`), and `MapleMCP` (the MCP server the macOS app serves to AI agents). The Xcode project adds `MapleTests` (view-model unit tests) and `MapleUITests` (live-UI visual harnesses); both are in the shared `Maple` scheme.
+Three local packages hold most of the code: `MapleCore` (the edit model, sidecar formats, render path, sources and view models, one module each behind the `MapleCore` umbrella), `MapleUI` (the dependency-free design system — its component tests mirror the contracts in `docs/design/maple-ui/components/`), and `MapleMCP` (the MCP server the macOS app serves to AI agents). The Xcode project adds `MapleTests` (view-model unit tests) and `MapleUITests` (live-UI visual harnesses); both are in the shared `Maple` scheme.
 
 The visual harnesses in `src/apple/MapleUITests/` all follow one shape: stage a temp directory with a RAW plus a renamed `.xmp`, launch the app with `MAPLE_UITEST_FIXTURE` set, wait for the `canvas-render-ready` accessibility identifier to flip once the refine pass publishes, screenshot the canvas, and compare numerically.
 

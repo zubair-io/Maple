@@ -49,13 +49,13 @@ The shared parity corpus `test-fixtures/file-operations/cases.json` holds the ca
 
 ## The four implementations
 
-| Language     | Reads | Writes        | Entry points                                                                                                                                                                              |
-| ------------ | ----- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Rust         | yes   | fragment only | `src/raw-pipeline/raw-core/src/xmp/mod.rs` (`parse`), `fields.rs` (the attribute→field match), `tone_curves.rs`, `local_adjustments/`, `black_white.rs`                                   |
+| Language     | Reads | Writes        | Entry points                                                                                                                                                                                 |
+| ------------ | ----- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Rust         | yes   | fragment only | `src/raw-pipeline/raw-core/src/xmp/mod.rs` (`parse`), `fields.rs` (the attribute→field match), `tone_curves.rs`, `local_adjustments/`, `black_white.rs`                                      |
 | Swift        | yes   | yes           | `src/apple/Packages/MapleCore/Sources/MapleFormats/XMPSerialization.swift` plus its `+Attrs`, `+Canonical`, `+Helpers`, `+ParseAttrs`, `+ToneCurves`, `+Metadata`, `+Passthrough` extensions |
-| TypeScript   | yes   | yes           | `src/web/projects/maple-common/src/lib/xmp/xmp-parser.service.ts`, `xmp-serializer.service.ts`, `xmp-canonical.ts`, `xmp-fields.ts`                                                       |
-| C#           | yes   | yes           | `src/windows/Maple.WinUI/Services/Xmp/XmpParser.cs`, `XmpWriter.cs`, `XmpSidecarDocument.cs`                                                                                              |
-| Rust (Linux) | yes   | yes           | `src/linux/src/sidecar.rs`, `src/linux/src/sidecar/xml/` (`parse.rs`, `write.rs`, `reset.rs`)                                                                                             |
+| TypeScript   | yes   | yes           | `src/web/projects/maple-common/src/lib/xmp/xmp-parser.service.ts`, `xmp-serializer.service.ts`, `xmp-canonical.ts`, `xmp-fields.ts`                                                          |
+| C#           | yes   | yes           | `src/windows/Maple.WinUI/Services/Xmp/XmpParser.cs`, `XmpWriter.cs`, `XmpSidecarDocument.cs`                                                                                                 |
+| Rust (Linux) | yes   | yes           | `src/linux/src/sidecar.rs`, `src/linux/src/sidecar/xml/` (`parse.rs`, `write.rs`, `reset.rs`)                                                                                                |
 
 The Linux shell reads through `raw_core::xmp::parse` on a namespace-normalized copy and writes by editing the source document in place: it replaces only the attributes it owns on the last `rdf:Description` and keeps every other attribute, namespace declaration and child node byte-for-byte. It is not byte-canonical for a new document's attribute layout, so it is held to the semantic round trip, not the golden.
 
