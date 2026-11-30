@@ -10,6 +10,7 @@
 // on screen, and coming back picks up where the editor left it (#5764).
 
 import MapleCore
+import MapleEditorUI
 import SwiftUI
 
 struct PreviewCanvasPager: View {

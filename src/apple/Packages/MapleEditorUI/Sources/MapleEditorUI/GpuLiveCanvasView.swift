@@ -38,7 +38,7 @@
 // into the pixels.
 
 import SwiftUI
-import MapleCore
+import MapleRender
 import QuartzCore
 #if canImport(AppKit)
 import AppKit
@@ -57,7 +57,7 @@ import UIKit
 /// no explicit colorspace tag — harmless, since nothing has been drawn into
 /// it yet for CoreAnimation to mis-tag.
 @MainActor
-final class GpuLiveCanvasController {
+public final class GpuLiveCanvasController {
     let layer = CAMetalLayer()
     private weak var session: EditSession?
     private var didRegister = false
@@ -128,21 +128,25 @@ final class GpuLiveCanvasController {
 #if canImport(AppKit)
 /// macOS host: a layer-backed NSView whose backing layer IS the canvas
 /// CAMetalLayer. Sizing + registration fire from `layout()`.
-struct GpuLiveCanvasView: NSViewRepresentable {
+public struct GpuLiveCanvasView: NSViewRepresentable {
     let session: EditSession
 
-    func makeNSView(context: Context) -> NSView {
+    public init(session: EditSession) {
+        self.session = session
+    }
+
+    public func makeNSView(context: Context) -> NSView {
         context.coordinator.bind(session: session)
         let view = LayerBackedView(controller: context.coordinator)
         view.wantsLayer = true
         return view
     }
 
-    func updateNSView(_ nsView: NSView, context: Context) {
+    public func updateNSView(_ nsView: NSView, context: Context) {
         // Layout (sizing + present) is driven by the view's own `layout()`.
     }
 
-    func makeCoordinator() -> GpuLiveCanvasController { GpuLiveCanvasController() }
+    public func makeCoordinator() -> GpuLiveCanvasController { GpuLiveCanvasController() }
 
     final class LayerBackedView: NSView {
         private let controller: GpuLiveCanvasController
@@ -172,19 +176,23 @@ struct GpuLiveCanvasView: NSViewRepresentable {
 /// iOS host: a UIView hosting the canvas CAMetalLayer as a sublayer (the
 /// controller owns the instance so wgpu + SwiftUI share one layer). Sizing +
 /// registration fire from `layoutSubviews()`.
-struct GpuLiveCanvasView: UIViewRepresentable {
+public struct GpuLiveCanvasView: UIViewRepresentable {
     let session: EditSession
 
-    func makeUIView(context: Context) -> UIView {
+    public init(session: EditSession) {
+        self.session = session
+    }
+
+    public func makeUIView(context: Context) -> UIView {
         context.coordinator.bind(session: session)
         return MetalBackedView(controller: context.coordinator)
     }
 
-    func updateUIView(_ uiView: UIView, context: Context) {
+    public func updateUIView(_ uiView: UIView, context: Context) {
         // Layout (sizing + present) is driven by the view's own `layoutSubviews()`.
     }
 
-    func makeCoordinator() -> GpuLiveCanvasController { GpuLiveCanvasController() }
+    public func makeCoordinator() -> GpuLiveCanvasController { GpuLiveCanvasController() }
 
     final class MetalBackedView: UIView {
         private let controller: GpuLiveCanvasController

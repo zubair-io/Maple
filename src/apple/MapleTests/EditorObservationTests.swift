@@ -4,6 +4,7 @@ import SwiftUI
 import XCTest
 
 @testable import Maple
+@testable import MapleEditorUI
 
 @MainActor
 final class EditorObservationTests: XCTestCase {

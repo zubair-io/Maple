@@ -27,7 +27,7 @@
 
 import SwiftUI
 import MapleTheme
-import MapleCore
+import MapleRender
 
 /// The frame-time HUD overlay. Reads the driver's `@Observable` `GpuFrameTimeStats`
 /// so it re-renders as frames land. Renders nothing until the first frame (a dash

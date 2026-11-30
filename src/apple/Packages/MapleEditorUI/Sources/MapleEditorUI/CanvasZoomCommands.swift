@@ -1,4 +1,4 @@
-import MapleCore
+import MapleRender
 import MapleEditorUI
 import SwiftUI
 
@@ -15,14 +15,14 @@ extension FocusedValues {
 
 /// Scene focus keeps commands attached to the visible canvas when a slider
 /// or another editor control has keyboard focus, and clears them in Browse.
-struct CanvasZoomCommands: Commands {
+public struct CanvasZoomCommands: Commands {
   @FocusedValue(\.canvasZoomController) private var controller
   @FocusedValue(\.editorCommandRouter) private var router
   @FocusedValue(\.editorCanUndo) private var editorCanUndo
   @FocusedValue(\.editorCanRedo) private var editorCanRedo
   @StateObject private var textHistory = EditorTextHistory()
 
-  var body: some Commands {
+  public var body: some Commands {
     let _ = textHistory.revision
     let textTarget = EditorTextInput.historyTarget
     CommandGroup(after: .toolbar) {
@@ -58,6 +58,8 @@ struct CanvasZoomCommands: Commands {
             : !(editorCanRedo ?? router?.state.canRedo ?? false))
     }
   }
+
+  public init() {}
 
   private func history(redo: Bool) {
     let textTarget = EditorTextInput.historyTarget

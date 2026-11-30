@@ -7,7 +7,7 @@
 // drag or wheel that arrives mid-animation holds the frame shown at that
 // instant (`holdShownFrame`) and continues from it.
 
-import MapleCore
+import MapleRender
 import SwiftUI
 
 /// The visible area's insets and whether the chrome has reported them yet.

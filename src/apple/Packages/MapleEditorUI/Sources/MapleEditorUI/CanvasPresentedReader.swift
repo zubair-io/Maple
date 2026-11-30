@@ -8,14 +8,22 @@
 // settle animates; a pinch frame updates the controller, which redraws
 // readers directly.
 
-import MapleCore
+import MapleRender
 import SwiftUI
 
-struct CanvasPresentedReader<Content: View>: View {
+public struct CanvasPresentedReader<Content: View>: View {
   let controller: CanvasZoomController
   @ViewBuilder let content: (CanvasPresentedGeometry?) -> Content
 
-  var body: some View {
+  public init(
+    controller: CanvasZoomController,
+    @ViewBuilder content: @escaping (CanvasPresentedGeometry?) -> Content
+  ) {
+    self.controller = controller
+    self.content = content
+  }
+
+  public var body: some View {
     TimelineView(.animation(paused: !controller.isPresentationAnimating)) { timeline in
       content(controller.presentedGeometry(at: timeline.date))
     }
@@ -28,10 +36,14 @@ struct CanvasPresentedReader<Content: View>: View {
 /// once at the fit footprint by its own layer and never re-laid out per
 /// frame; zoom is held at fit while it shows, so this is identity except
 /// during a settle onto fit.
-struct CanvasPresentedOverlayTransform: ViewModifier {
+public struct CanvasPresentedOverlayTransform: ViewModifier {
   let controller: CanvasZoomController
 
-  func body(content: Content) -> some View {
+  public init(controller: CanvasZoomController) {
+    self.controller = controller
+  }
+
+  public func body(content: Content) -> some View {
     TimelineView(.animation(paused: !controller.isPresentationAnimating)) { timeline in
       let shown = controller.presentedTransform(at: timeline.date)
       let resting = controller.panOffset

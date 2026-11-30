@@ -1,15 +1,19 @@
 // The slider value and its idle timer are observed only by this overlay.
 // One sleeper follows the latest deadline throughout a continuous drag.
-import MapleCore
+import MapleRender
 import SwiftUI
 
-struct EditorValueHUD: View {
+public struct EditorValueHUD: View {
   let state: EditorState
+
+  public init(state: EditorState) {
+    self.state = state
+  }
   @State private var visible = false
   @State private var hideDeadline: ContinuousClock.Instant?
   @State private var hideTask: Task<Void, Never>?
 
-  var body: some View {
+  public var body: some View {
     ValueChipOverlay(state: state)
       .opacity(visible ? 1 : 0)
       .animation(.easeOut(duration: 0.18), value: visible)

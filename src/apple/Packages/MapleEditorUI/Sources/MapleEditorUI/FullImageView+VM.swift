@@ -27,7 +27,7 @@ import Foundation
 /// Namespace for the shared canvas-derivation helpers (zoom labels, canvas
 /// sentinels, GPU/CPU path selection). A caseless enum keeps the helpers
 /// grouped without ever being instantiated. All members are static.
-enum FullImageViewVM {
+public enum FullImageViewVM {
 
     // MARK: - Zoom indicator (HUD)
 
@@ -42,7 +42,7 @@ enum FullImageViewVM {
     /// VoiceOver / accessibility label for the same indicator — "Zoom 18
     /// percent". Spelled out so screen readers pronounce it cleanly instead
     /// of "eighteen percent sign".
-    static func zoomAccessibilityLabel(for effectivePixelScale: CGFloat) -> String {
+    public static func zoomAccessibilityLabel(for effectivePixelScale: CGFloat) -> String {
         "Zoom \(zoomPercent(for: effectivePixelScale)) percent"
     }
 
@@ -58,7 +58,7 @@ enum FullImageViewVM {
     /// See `MAPLE_UITEST_FIXTURE` flow in `MapleUITests/`. The two-string
     /// vocabulary (`canvas-render-ready` / `canvas-rendering`) is the
     /// public contract — do not rename without updating the harness.
-    static func canvasAccessibilityID(isRendering: Bool, hasPreview: Bool) -> String {
+    public static func canvasAccessibilityID(isRendering: Bool, hasPreview: Bool) -> String {
         (!isRendering && hasPreview) ? "canvas-render-ready" : "canvas-rendering"
     }
 
@@ -120,7 +120,7 @@ enum FullImageViewVM {
     /// drawable has no GPU repaint path, and the CPU fallback render that the
     /// failure triggered publishes to `renderedPreview`, which only the CPU
     /// leaf displays.
-    static func shouldPresentViaGpuCanvas(
+    public static func shouldPresentViaGpuCanvas(
         flagEnabled: Bool,
         isRaw _: Bool,
         showingOriginal: Bool,

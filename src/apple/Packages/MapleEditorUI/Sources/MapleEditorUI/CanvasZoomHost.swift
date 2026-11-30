@@ -23,7 +23,7 @@
 //
 // Scene-level CanvasZoomCommands route ⌘0/⌘1 to the ready canvas's controller.
 
-import MapleCore
+import MapleRender
 import SwiftUI
 
 #if os(iOS)
@@ -35,7 +35,7 @@ import SwiftUI
   private let postPinchPanCooldown: TimeInterval = 0.3
 #endif
 
-struct CanvasZoomHost<CanvasLeaf: View, Fallback: View>: View {
+public struct CanvasZoomHost<CanvasLeaf: View, Fallback: View>: View {
   /// Zoom state + EditSession plumbing. Owned by the consumer so
   /// toolbar / keyboard commands can drive the same state.
   let controller: CanvasZoomController
@@ -73,6 +73,34 @@ struct CanvasZoomHost<CanvasLeaf: View, Fallback: View>: View {
   @ViewBuilder let canvasLeaf: () -> CanvasLeaf
   /// Shown while no frame can resolve (no preview yet / no native size). Gets the viewport's full size.
   @ViewBuilder let fallback: () -> Fallback
+
+  public init(
+    controller: CanvasZoomController,
+    doubleTapBehavior: CanvasZoomModel.DoubleTapBehavior = .resetToFit,
+    onWheelEditing: ((Int, Double) -> Void)? = nil,
+    canvasReady: Bool,
+    wheelExcludedFrame: CGRect? = nil,
+    badgeInsets: EdgeInsets = EdgeInsets(),
+    safeAreaFrame: CGRect? = nil,
+    coverFrames: [CGRect] = [],
+    chromeMeasured: Bool = true,
+    paging: CanvasPagingHooks? = nil,
+    @ViewBuilder canvasLeaf: @escaping () -> CanvasLeaf,
+    @ViewBuilder fallback: @escaping () -> Fallback
+  ) {
+    self.controller = controller
+    self.doubleTapBehavior = doubleTapBehavior
+    self.onWheelEditing = onWheelEditing
+    self.canvasReady = canvasReady
+    self.wheelExcludedFrame = wheelExcludedFrame
+    self.badgeInsets = badgeInsets
+    self.safeAreaFrame = safeAreaFrame
+    self.coverFrames = coverFrames
+    self.chromeMeasured = chromeMeasured
+    self.paging = paging
+    self.canvasLeaf = canvasLeaf
+    self.fallback = fallback
+  }
 
   @Environment(\.displayScale) private var displayScale
   /// The move from the frame last shown to a settled zoom (a release below
@@ -129,7 +157,7 @@ struct CanvasZoomHost<CanvasLeaf: View, Fallback: View>: View {
     // movement into the baseline so a deliberate continued pan resumes smoothly). Self-clearing.
     @State private var lastPinchEnd: Date?
   #endif
-  var body: some View {
+  public var body: some View {
     GeometryReader { geo in
       ZStack {
         if canvasReady, controller.isChromeMeasured, let frame = controller.displayFrameInPoints {
@@ -528,33 +556,4 @@ struct CanvasZoomHost<CanvasLeaf: View, Fallback: View>: View {
       }
     }
   #endif
-
-  // MARK: - Zoom badge
-
-  /// Always-visible zoom percentage (docs/zoom.md § Zoom Indicator),
-  /// pinned to the viewport's bottom-leading corner — the `.clipped()`
-  /// container above keeps it anchored to the visible canvas, not the
-  /// potentially-huge image frame.
-  /// Steps up past any chrome along the bottom edge (the iPhone controls)
-  /// as well as by `badgeInsets`.
-  private func zoomBadge(clearing visible: CanvasViewportInsets) -> some View {
-    #if os(iOS)
-      // During an iOS pinch `pixelScale` is frozen (the zoom is a compositor
-      // transform), so read the live factor; macOS updates pixelScale live.
-      let scale = liveZoomScale ?? controller.effectivePixelScale
-    #else
-      let scale = controller.effectivePixelScale
-    #endif
-    return CanvasZoomBadge(
-      // A stand-in extent's percentage would change when the real size lands.
-      scale: controller.provisionalImageSize == nil ? scale : nil,
-      canvasReady: canvasReady && !controller.isZoomLocked,
-      nextStop: controller.nextZoomStop,
-      onAdvance: { controller.advanceZoomStop() }
-    )
-    .padding(
-      EdgeInsets(
-        top: badgeInsets.top, leading: badgeInsets.leading,
-        bottom: max(badgeInsets.bottom, visible.bottom), trailing: badgeInsets.trailing))
-  }
 }
