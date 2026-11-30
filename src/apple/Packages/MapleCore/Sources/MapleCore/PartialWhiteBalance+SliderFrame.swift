@@ -1,19 +1,6 @@
 import Foundation
 
-/// Imported axis presence and original coordinates (#3434). Both axes absent is
-/// name-only Auto (#4669): As Shot until the shared RAW estimator's pair is
-/// resolved off the first frame. Value semantics let undo restore the intent.
-/// Serialization uses existing Temperature/Tint/scale fields.
-public struct PartialWhiteBalance: Codable, Sendable, Equatable, Hashable {
-  public let temperature: Double?
-  public let tint: Double?
-  public let version: Int
-  /// Cold core resolution, carried by undo but never serialized to XMP.
-  var resolvedTarget: ResolvedWhiteBalance? = nil
-
-  /// Name-only imported Auto whose estimator pair is not known yet (#4669).
-  var isUnresolvedAuto: Bool { temperature == nil && tint == nil && resolvedTarget == nil }
-
+extension PartialWhiteBalance {
   func resolved(in frame: WbSliderFrame?) -> (temperature: Double, tint: Double) {
     if let resolvedTarget { return (resolvedTarget.temperature, resolvedTarget.tint) }
     guard let frame, frame.isPresent, version != 1 else {
@@ -76,9 +63,4 @@ extension AdjustmentModel {
   func liveWhiteBalance(in frame: WbSliderFrame?) -> (temperature: Double, tint: Double) {
     partialWhiteBalance?.resolved(in: frame) ?? (temperature, tint)
   }
-}
-
-struct ResolvedWhiteBalance: Codable, Sendable, Equatable, Hashable {
-  let temperature: Double
-  let tint: Double
 }

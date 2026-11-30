@@ -71,7 +71,7 @@ proof = {
     'nativeHeaderSha256': sha(headers / 'RawPipeline.h'),
     'mirrorDigests': {name: sha(root / path) for name, path in {
         'rustSource': 'src/raw-pipeline/raw-core/src/export_recipe/mod.rs',
-        'swift': 'src/apple/Packages/MapleCore/Sources/MapleCore/Generated/ExportRecipe+Generated.swift',
+        'swift': 'src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/ExportRecipe+Generated.swift',
         'typescript': 'src/web/projects/maple-common/src/lib/generated/export-recipe.generated.ts',
     }.items()},
     'artifacts': {name: sha(out / name) for name in ['rust.json', 'swift.json', 'browser.json']},

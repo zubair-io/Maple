@@ -2,7 +2,7 @@
 //
 // Ticket #606: the color hex strings + motion specs live in
 // `raw_core::ui_tokens` and are emitted to
-// `Packages/MapleCore/Sources/MapleCore/Generated/UITokens.swift` by
+// `Packages/MapleCore/Sources/MapleEditModel/Generated/UITokens.swift` by
 // `tools/codegen.sh`. This file is a thin SwiftUI wrapper that preserves
 // the historical `MapleTokens` API surface (so call sites don't change)
 // but sources every value from `MapleUITokens` instead of duplicating

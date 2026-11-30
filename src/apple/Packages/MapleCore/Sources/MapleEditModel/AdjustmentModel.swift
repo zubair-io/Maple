@@ -32,7 +32,7 @@ public struct AdjustmentModel: Codable, Sendable, Equatable, Hashable {
   /// Parsed from `papp:WbScaleVersion` (absent means `1` for Maple sidecars,
   /// `5` otherwise). Ordinary authored pairs write {1, 5}.
   public var wbScaleVersion: Int { didSet { partialWhiteBalance = nil } }
-  public internal(set) var partialWhiteBalance: PartialWhiteBalance? = nil
+  public package(set) var partialWhiteBalance: PartialWhiteBalance? = nil
 
   /// User white-balance method (#431; wired into Swift by #2216). Mirrors
   /// `raw_core::types::adjustment::WbMethod`. `.cat16` (default) omits

@@ -208,7 +208,7 @@ fn write_slider_gradients(root: &Path, kotlin: &Path) -> std::io::Result<()> {
     }
     swift.push_str("}\n");
     android.push_str("}\n");
-    write(&root.join("src/apple/Packages/MapleCore/Sources/MapleCore/Generated/GradientCatalog+Generated.swift"), swift)?;
+    write(&root.join("src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/GradientCatalog+Generated.swift"), swift)?;
     write(&kotlin.join("SliderGradients.kt"), android)
 }
 

@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 import XCTest
 
 @testable import MapleCore
+@testable import MapleEditModel
 
 final class NativeExportRecipeTests: XCTestCase {
   func testRealPngOriginalExportsThroughSharedRasterDispatchAndRetainsBytes() async throws {
