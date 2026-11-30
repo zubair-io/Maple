@@ -24,10 +24,14 @@
 // `MapleCore.CropGeometry`.
 
 import SwiftUI
-import MapleCore
+import MapleRender
 
-struct CropOverlay: View {
+public struct CropOverlay: View {
     @Bindable var state: EditorState
+
+    public init(state: EditorState) {
+        self.state = state
+    }
 
     /// Grab radius for the handles, in points. Matches the web
     /// `HANDLE_TOLERANCE`.
@@ -49,7 +53,7 @@ struct CropOverlay: View {
 
     @Environment(\.displayScale) private var displayScale
 
-    var body: some View {
+    public var body: some View {
         GeometryReader { geo in
             let wrapW = Double(geo.size.width)
             let wrapH = Double(geo.size.height)

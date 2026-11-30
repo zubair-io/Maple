@@ -14,7 +14,7 @@
 // off the main thread; the layer switches to the CPU for good only when the
 // GPU is unavailable or fails three frames in a row.
 
-import MapleCore
+import MapleRender
 import QuartzCore
 import SwiftUI
 
