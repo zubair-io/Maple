@@ -117,12 +117,12 @@ actor ImmichEditSync {
   /// only that rating, like the one Immich itself writes beside a file. The
   /// seed only mirrors Immich, so it is refreshed on every open, never pushed.
   private func seedFromImmichRating() async throws {
-    guard let rating = try await currentImmichRating() else {
-      try? FileManager.default.removeItem(at: sidecarURL)
-      return
-    }
+    let rating = try await currentImmichRating()
+    // A seed whose rating was cleared in Immich is replaced, not deleted: an
+    // editor that already shows the old stars has to adopt the cleared ones.
+    guard rating != nil || FileManager.default.fileExists(atPath: sidecarURL.path) else { return }
     try await publish(ImmichRating.seedSidecar(rating: rating))
-    pushedRating = rating
+    pushedRating = .some(rating)
   }
 
   /// A rating changed in Immich after Maple last sent one wins over the local one.
@@ -224,17 +224,18 @@ enum ImmichRating {
   }
 
   static func isSeed(_ xml: String) -> Bool {
-    guard let parsed = try? XMPParser.parse(data: Data(xml.utf8)),
-      let rating = immich(from: parsed.1)
-    else { return false }
-    return xml == seedSidecar(rating: rating)
+    guard let parsed = try? XMPParser.parse(data: Data(xml.utf8)) else { return false }
+    return xml == seedSidecar(rating: immich(from: parsed.1))
   }
 
-  static func seedSidecar(rating: Int) -> String {
+  static func seedSidecar(rating: Int?) -> String {
     // Immich reads a reject as xmp:Rating -1; Maple reads it from papp:Flag.
     let attribute =
-      rating == -1
-      ? "xmp:Rating=\"-1\" papp:Flag=\"reject\"" : "xmp:Rating=\"\(min(max(rating, 1), 5))\""
+      switch rating {
+      case nil: ""
+      case -1?: "xmp:Rating=\"-1\" papp:Flag=\"reject\""
+      case let stars?: "xmp:Rating=\"\(min(max(stars, 1), 5))\""
+      }
     return """
       <?xpacket begin="\u{FEFF}" id="W5M0MpCehiHzreSzNTczkc9d"?>
       <x:xmpmeta xmlns:x="adobe:ns:meta/">

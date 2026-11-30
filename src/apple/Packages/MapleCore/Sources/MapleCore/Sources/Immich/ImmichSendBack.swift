@@ -13,7 +13,7 @@ public enum ImmichSendBack {
     guard missing.isEmpty else { throw ImmichError.missingPermissions(missing) }
     let original = try await client.asset(id: originalAssetID)
     // The JPEG has the look baked in; its sidecar carries only the exported version's rating.
-    let ratingSidecar = ImmichRating.immich(from: culling).map(ImmichRating.seedSidecar)
+    let ratingSidecar = ImmichRating.immich(from: culling).map { ImmichRating.seedSidecar(rating: $0) }
     let uploaded = try await client.uploadJPEG(
       fileURL: jpeg, fileName: fileName, createdAt: original.captureDate ?? Date(),
       sidecar: ratingSidecar.map { Data($0.utf8) })
