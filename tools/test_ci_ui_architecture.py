@@ -41,12 +41,12 @@ class LayerTests(TreeCase):
         super().setUp()
         write(
             self.root,
-            UI / "Atoms/MuiButton.swift",
+            UI / "MapleUIAtoms/Atoms/MuiButton.swift",
             "public struct MuiButton: View {}\n",
         )
         write(
             self.root,
-            UI / "Molecules/MuiSearchBar.swift",
+            UI / "MapleUIMolecules/Molecules/MuiSearchBar.swift",
             "public struct MuiSearchBar: View { var body: some View { MuiButton() } }\n",
         )
 
@@ -57,12 +57,14 @@ class LayerTests(TreeCase):
     def test_atom_using_a_molecule_fails(self):
         write(
             self.root,
-            UI / "Atoms/MuiBadge.swift",
+            UI / "MapleUIAtoms/Atoms/MuiBadge.swift",
             "struct MuiBadge: View { let bar: MuiSearchBar }\n",
         )
         self.assertEqual(
             layers.collect(self.root),
-            {f"layer|{(UI / 'Atoms/MuiBadge.swift').as_posix()}|MuiSearchBar"},
+            {
+                f"layer|{(UI / 'MapleUIAtoms/Atoms/MuiBadge.swift').as_posix()}|MuiSearchBar"
+            },
         )
         code, output = run(layers, self.root)
         self.assertEqual(code, 1)
@@ -71,23 +73,69 @@ class LayerTests(TreeCase):
     def test_template_using_an_organism_fails_but_not_the_reverse(self):
         write(
             self.root,
-            UI / "Templates/MuiAppShell.swift",
+            UI / "MapleUITemplates/Templates/MuiAppShell.swift",
             "struct MuiAppShell: View { let s: MuiSidebar }\n",
         )
         write(
             self.root,
-            UI / "Organisms/MuiSidebar.swift",
+            UI / "MapleUIOrganisms/Organisms/MuiSidebar.swift",
             "struct MuiSidebar: View { let s: MuiAppShell? }\n",
         )
         self.assertEqual(
             layers.collect(self.root),
-            {f"layer|{(UI / 'Templates/MuiAppShell.swift').as_posix()}|MuiSidebar"},
+            {
+                f"layer|{(UI / 'MapleUITemplates/Templates/MuiAppShell.swift').as_posix()}|MuiSidebar"
+            },
         )
+
+    def test_a_helper_takes_the_tier_of_its_module(self):
+        write(
+            self.root,
+            UI / "MapleUIMolecules/Internal/MuiSearchBarMath.swift",
+            "enum MuiSearchBarMath { static let bar = MuiSearchBar.self }\n",
+        )
+        self.assertEqual(layers.collect(self.root), set())
+
+        write(
+            self.root,
+            UI / "MapleUIAtoms/Internal/MuiButtonMath.swift",
+            "enum MuiButtonMath { static let button = MuiButton.self }\n",
+        )
+        helper = (UI / "MapleUIAtoms/Internal/MuiButtonMath.swift").as_posix()
+        self.assertEqual(layers.collect(self.root), {f"layer|{helper}|MuiButton"})
+
+    def test_level_one_molecule_using_a_level_two_molecule_fails(self):
+        write(
+            self.root,
+            UI / "MapleUIMolecules/MoleculesL2/MuiFilterBar.swift",
+            "struct MuiFilterBar: View { let bar: MuiSearchBar }\n",
+        )
+        self.assertEqual(layers.collect(self.root), set())
+        write(
+            self.root,
+            UI / "MapleUIMolecules/Molecules/MuiChipRow.swift",
+            "struct MuiChipRow: View { let bar: MuiFilterBar }\n",
+        )
+        row = (UI / "MapleUIMolecules/Molecules/MuiChipRow.swift").as_posix()
+        self.assertEqual(layers.collect(self.root), {f"layer|{row}|MuiFilterBar"})
+
+    def test_a_page_in_its_flat_module_may_use_an_organism(self):
+        write(
+            self.root,
+            UI / "MapleUIOrganisms/OrganismsB/MuiSidebar.swift",
+            "struct MuiSidebar: View {}\n",
+        )
+        write(
+            self.root,
+            UI / "MapleUIPages/MuiPageBrowse.swift",
+            "struct MuiPageBrowse: View { let s: MuiSidebar }\n",
+        )
+        self.assertEqual(layers.collect(self.root), set())
 
     def test_a_mention_in_a_comment_is_not_a_use(self):
         write(
             self.root,
-            UI / "Atoms/MuiBadge.swift",
+            UI / "MapleUIAtoms/Atoms/MuiBadge.swift",
             "// pairs with MuiSearchBar\nstruct MuiBadge: View {}\n",
         )
         self.assertEqual(layers.collect(self.root), set())
@@ -95,12 +143,14 @@ class LayerTests(TreeCase):
     def test_design_system_importing_the_core_fails(self):
         write(
             self.root,
-            UI / "Atoms/MuiImage.swift",
+            UI / "MapleUIAtoms/Atoms/MuiImage.swift",
             "import SwiftUI\nimport MapleCore\nstruct MuiImage: View {}\n",
         )
         self.assertEqual(
             layers.collect(self.root),
-            {f"ui-core|{(UI / 'Atoms/MuiImage.swift').as_posix()}|MapleCore"},
+            {
+                f"ui-core|{(UI / 'MapleUIAtoms/Atoms/MuiImage.swift').as_posix()}|MapleCore"
+            },
         )
 
     def test_core_importing_a_ui_framework_fails(self):
@@ -272,13 +322,17 @@ class LayerTests(TreeCase):
     def test_baseline_allows_known_violations_and_reports_fixed_ones(self):
         write(
             self.root,
-            UI / "Atoms/MuiBadge.swift",
+            UI / "MapleUIAtoms/Atoms/MuiBadge.swift",
             "struct MuiBadge: View { let bar: MuiSearchBar }\n",
         )
         self.assertEqual(run(layers, self.root, "--update-baseline")[0], 0)
         self.assertEqual(run(layers, self.root)[0], 0)
 
-        write(self.root, UI / "Atoms/MuiBadge.swift", "struct MuiBadge: View {}\n")
+        write(
+            self.root,
+            UI / "MapleUIAtoms/Atoms/MuiBadge.swift",
+            "struct MuiBadge: View {}\n",
+        )
         code, output = run(layers, self.root)
         self.assertEqual(code, 0)
         self.assertIn("no longer violated", output)
@@ -289,7 +343,7 @@ class DuplicateTests(TreeCase):
         super().setUp()
         write(
             self.root,
-            UI / "Organisms/MuiToneCurvePanel.swift",
+            UI / "MapleUIOrganisms/Organisms/MuiToneCurvePanel.swift",
             "public struct MuiToneCurvePanel: View {}\n",
         )
 
@@ -301,7 +355,7 @@ class DuplicateTests(TreeCase):
         )
         pair = (
             f"ToneCurveSection@{(APP / 'Views/ToneCurveSection.swift').as_posix()}"
-            f"|MuiToneCurvePanel@{(UI / 'Organisms/MuiToneCurvePanel.swift').as_posix()}"
+            f"|MuiToneCurvePanel@{(UI / 'MapleUIOrganisms/Organisms/MuiToneCurvePanel.swift').as_posix()}"
         )
         self.assertEqual(duplicates.collect(self.root), {pair})
         self.assertEqual(run(duplicates, self.root)[0], 1)
@@ -321,7 +375,7 @@ class DuplicateTests(TreeCase):
     def test_gallery_specimens_are_not_components(self):
         write(
             self.root,
-            UI / "Gallery/SettingsGallery.swift",
+            UI / "MapleUIGallery/SettingsGallery.swift",
             "struct SettingsView: View {}\n",
         )
         write(

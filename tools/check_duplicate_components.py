@@ -21,10 +21,10 @@ import re
 import sys
 from pathlib import Path
 
-DESIGN_SYSTEM = Path("src/apple/Packages/MapleUI/Sources/MapleUI")
+DESIGN_SYSTEM = Path("src/apple/Packages/MapleUI/Sources")
 APP_TARGET = Path("src/apple/Maple")
 BASELINE = Path("tools/duplicate-components-baseline.txt")
-GALLERY = "Gallery"
+GALLERY = frozenset({"Gallery", "MapleUIGallery"})
 
 VIEW_DECLARATION = re.compile(
     r"^\s*(?:[a-z@(]\S*\s+)*struct\s+(\w+)\s*(?:<[^>]*>)?\s*:\s*[^{]*\bView\b",
@@ -38,13 +38,13 @@ def job_name(component: str) -> str:
 
 
 def views_by_job(
-    directory: Path, root: Path, skip_folder: str | None = None
+    directory: Path, root: Path, skip_folders: frozenset[str] = frozenset()
 ) -> dict[str, set[str]]:
     views: dict[str, set[str]] = {}
     if not directory.is_dir():
         return views
     for path in sorted(directory.rglob("*.swift")):
-        if skip_folder in path.relative_to(directory).parts:
+        if skip_folders & set(path.relative_to(directory).parts):
             continue
         relative = path.relative_to(root).as_posix()
         for name in VIEW_DECLARATION.findall(path.read_text(encoding="utf-8")):
@@ -53,7 +53,7 @@ def views_by_job(
 
 
 def collect(root: Path) -> set[str]:
-    design_system = views_by_job(root / DESIGN_SYSTEM, root, skip_folder=GALLERY)
+    design_system = views_by_job(root / DESIGN_SYSTEM, root, skip_folders=GALLERY)
     app = views_by_job(root / APP_TARGET, root)
     return {
         f"{app_view}|{design_view}"

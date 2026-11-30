@@ -4,7 +4,9 @@
 Rules, from docs/unified-component-catalog.md:
   layer       a component may use only components of its own tier or an earlier
               one (support < atoms < molecules L1 < molecules L2 < templates <
-              organisms < pages < gallery)
+              organisms < pages < gallery). A Swift file takes its tier from
+              its tier folder (Atoms, MoleculesL2, ...) and otherwise from its
+              module (Sources/MapleUIMolecules, ...)
   ui-core     the design system imports nothing from the editor core
   core-ui     the editor core imports no UI framework
   core-layer  a core module imports only the core modules beneath it:
@@ -28,16 +30,22 @@ import re
 import sys
 from pathlib import Path
 
-SWIFT_UI = Path("src/apple/Packages/MapleUI/Sources/MapleUI")
+SWIFT_UI = Path("src/apple/Packages/MapleUI/Sources")
 SWIFT_CORE = Path("src/apple/Packages/MapleCore/Sources")
 WEB_UI = Path("src/web/projects/maple-common/src/lib/ui")
 BASELINE = Path("tools/module-layers-baseline.txt")
 
 SUPPORT, ATOMS, MOLECULES, MOLECULES_L2, TEMPLATES, ORGANISMS, PAGES, GALLERY = range(8)
 
+SWIFT_TIER_BY_MODULE = {
+    "MapleUIAtoms": SUPPORT,
+    "MapleUIMolecules": MOLECULES,
+    "MapleUITemplates": TEMPLATES,
+    "MapleUIOrganisms": ORGANISMS,
+    "MapleUIPages": PAGES,
+    "MapleUIGallery": GALLERY,
+}
 SWIFT_TIER_BY_FOLDER = {
-    "Generated": SUPPORT,
-    "Internal": SUPPORT,
     "Atoms": ATOMS,
     "Molecules": MOLECULES,
     "MoleculesL2": MOLECULES_L2,
@@ -97,8 +105,9 @@ def kebab(name: str) -> str:
 
 
 def swift_tier(path: Path, ui_root: Path) -> int:
-    parts = path.relative_to(ui_root).parts
-    return SWIFT_TIER_BY_FOLDER.get(parts[0], SUPPORT) if len(parts) > 1 else SUPPORT
+    module, *folders = path.relative_to(ui_root).parts[:-1]
+    module_tier = SWIFT_TIER_BY_MODULE.get(module, SUPPORT)
+    return SWIFT_TIER_BY_FOLDER.get(folders[0], module_tier) if folders else module_tier
 
 
 def swift_sources(directory: Path) -> list[Path]:
