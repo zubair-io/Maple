@@ -22,6 +22,7 @@ let package = Package(
   ],
   products: [
     .library(name: "MapleCore", targets: ["MapleCore"]),
+    .library(name: "MapleImmichKit", targets: ["MapleImmichKit"]),
   ],
   dependencies: [
     // AMSMB2 — Swift SMB 2/3 client (MIT license; review before App Store submission).
@@ -32,9 +33,13 @@ let package = Package(
     .package(path: "../MapleMCP"),
   ],
   targets: [
+    // Immich (self-hosted photo server) HTTP client (#6259). Foundation only,
+    // nothing else.
+    .target(name: "MapleImmichKit"),
     .target(
       name: "MapleCore",
       dependencies: [
+        "MapleImmichKit",
         "RawPipeline",
         .product(name: "AMSMB2", package: "AMSMB2"),
         .product(name: "MapleAgentWire", package: "MapleMCP"),
@@ -67,6 +72,7 @@ let package = Package(
       name: "MapleCoreTests",
       dependencies: [
         "MapleCore",
+        "MapleImmichKit",
         .product(name: "MapleAgentWire", package: "MapleMCP"),
         .product(name: "MapleMCPHTTP", package: "MapleMCP", condition: .when(platforms: [.macOS])),
       ],

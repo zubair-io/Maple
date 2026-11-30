@@ -94,6 +94,9 @@ public struct AssetRef: Identifiable, Sendable, Equatable, Hashable {
     /// ref's session is created — mirroring `.photoKit`'s "resolve via the
     /// live session-scoped backend" shape.
     case smb
+    /// An Immich server's photo (#6259); `stableID` is the Immich asset id.
+    /// Stateless HTTP, so the server is enough to build a store.
+    case immich(server: URL)
   }
   public let thumbnailProvenance: ThumbnailProvenance?
 

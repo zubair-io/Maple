@@ -975,6 +975,7 @@ struct AppShell: View {
       onShowSMBTrash: { share in
         trashBrowserContext = .smb(share)
       },
+      onPickImmich: { server, scope in openImmich(server: server, scope: scope) },
       // OS file/folder drop-to-mount (#2649) — every sidebar row also
       // installs its OWN `URL.self` drop target (see
       // `LibrarySidebar.onDropURLs`'s doc comment for why a

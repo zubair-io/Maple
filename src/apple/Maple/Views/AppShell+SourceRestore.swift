@@ -43,6 +43,7 @@ extension AppShell {
           pruneSessionsForNewAssetList()
         },
         connectSMB: { share in connectSavedSMB(share) },
+        openImmich: { server, scope in openImmich(server: server, scope: scope) },
         autoPickInitialSource: { await autoPickInitialSource() }
       ),
       handle: restoreHandle)

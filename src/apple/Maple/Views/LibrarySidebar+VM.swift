@@ -22,11 +22,10 @@ enum LibrarySidebarVM {
     savedFolderCount > 0
   }
 
-  /// Connections (SMB). The section's only content is the saved-share
-  /// list, so with none saved it was a disclosure row that opened onto
-  /// nothing.
-  static func showsConnectionsSection(savedShareCount: Int) -> Bool {
-    savedShareCount > 0
+  /// Connections (SMB shares and Immich servers, #6259). With neither saved
+  /// it was a disclosure row that opened onto nothing.
+  static func showsConnectionsSection(savedShareCount: Int, immichServerCount: Int = 0) -> Bool {
+    savedShareCount > 0 || immichServerCount > 0
   }
 
   /// Photos Library is never hidden. It is the only route to the

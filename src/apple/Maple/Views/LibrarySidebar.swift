@@ -107,6 +107,8 @@ struct LibrarySidebar: View {
   var onShowLocalTrash: ((URL, Data, String) -> Void)? = nil
   /// "Show Trash…" for a connected SMB share.
   var onShowSMBTrash: ((SMBCredentialStore.SavedShare) -> Void)? = nil
+  /// An Immich server's timeline or album row (#6259).
+  var onPickImmich: (URL, ImmichSource.Scope) -> Void = { _, _ in }
   /// OS file/folder drop-to-mount (#2649). Every row below that already
   /// installs a `.dropDestination(for: DraggedAssetPayload.self, …)`
   /// (`FolderTreeRow`, `SMBFolderTreeRow`) ALSO installs
@@ -136,6 +138,7 @@ struct LibrarySidebar: View {
   // which the shell can invoke through `NotificationCenter` if needed.
   @State private var savedFolders: [SavedFolder] = []
   @State private var savedShares: [SMBCredentialStore.SavedShare] = []
+  @State private var immichServers: [ImmichServer] = []
 
   /// False while the iPhone drawer is closed: reveals then jump without
   /// animation, so the drawer opens already on the selected row (#5674).
@@ -209,6 +212,11 @@ struct LibrarySidebar: View {
     ) { _ in
       savedFolders = SavedFolderStore.load()
     }
+    .onReceive(
+      NotificationCenter.default.publisher(for: ImmichServerStore.changedNotification)
+    ) { _ in
+      immichServers = ImmichServerStore.servers()
+    }
   }
 
   // MARK: - Section visibility (#2925)
@@ -225,7 +233,8 @@ struct LibrarySidebar: View {
   }
 
   private var shouldRenderConnectionsSection: Bool {
-    LibrarySidebarVM.showsConnectionsSection(savedShareCount: savedShares.count)
+    LibrarySidebarVM.showsConnectionsSection(
+      savedShareCount: savedShares.count, immichServerCount: immichServers.count)
   }
 
   // MARK: - Sections
@@ -374,32 +383,36 @@ struct LibrarySidebar: View {
   private var connectionsSection: some View {
     Section {
       if showConnections {
-        // SMB group
-        DisclosureRow(
-          icon: "network",
-          label: "Network (SMB)",
-          hasChildren: !savedShares.isEmpty,
-          onAdd: onAddSMB
-        ) {
-          ForEach(savedShares, id: \.self) { share in
-            SMBShareSection(
-              share: share,
-              isSelected: selection == .smbShare(share),
-              onPick: {
-                selection = .smbShare(share)
-                onPickSMB(share)
-              },
-              onListDir: onListSMBDir,
-              onCreateFolder: { path, name in onCreateSMBFolder(share, path, name) },
-              onRenameFolder: { path, newName in onRenameSMBFolder(share, path, newName) },
-              onTrashFolder: { path in onTrashSMBFolder(share, path) },
-              onMoveFolder: onMoveSMBFolder.map { callback in { path in callback(share, path) } },
-              onDropAssets: { ids, isCopy in onDropAssetsSMB(share, ids, isCopy) },
-              onDropURLs: onDropURLs,
-              selectedAssetCount: selectedAssetCount,
-              refreshGeneration: folderRefreshGeneration,
-              onShowTrash: onShowSMBTrash.map { callback in { callback(share) } }
-            )
+        ForEach(immichServers) { server in
+          ImmichServerSidebarSection(server: server, selection: $selection, onOpen: onPickImmich)
+        }
+        if !savedShares.isEmpty {
+          DisclosureRow(
+            icon: "network",
+            label: "Network (SMB)",
+            hasChildren: !savedShares.isEmpty,
+            onAdd: onAddSMB
+          ) {
+            ForEach(savedShares, id: \.self) { share in
+              SMBShareSection(
+                share: share,
+                isSelected: selection == .smbShare(share),
+                onPick: {
+                  selection = .smbShare(share)
+                  onPickSMB(share)
+                },
+                onListDir: onListSMBDir,
+                onCreateFolder: { path, name in onCreateSMBFolder(share, path, name) },
+                onRenameFolder: { path, newName in onRenameSMBFolder(share, path, newName) },
+                onTrashFolder: { path in onTrashSMBFolder(share, path) },
+                onMoveFolder: onMoveSMBFolder.map { callback in { path in callback(share, path) } },
+                onDropAssets: { ids, isCopy in onDropAssetsSMB(share, ids, isCopy) },
+                onDropURLs: onDropURLs,
+                selectedAssetCount: selectedAssetCount,
+                refreshGeneration: folderRefreshGeneration,
+                onShowTrash: onShowSMBTrash.map { callback in { callback(share) } }
+              )
+            }
           }
         }
       }
@@ -447,6 +460,7 @@ struct LibrarySidebar: View {
     photosStatus = PhotoKitLibrary.authorizationStatus()
     refreshFolders()
     savedShares = await SMBCredentialStore.shared.savedShares()
+    immichServers = ImmichServerStore.servers()
     if photosStatus == .authorized || photosStatus == .limited {
       albums = PhotoKitLibrary.userAlbums()
     }
@@ -571,7 +585,7 @@ private struct AddButton: View {
 
 // MARK: - NavItem
 
-private struct NavItem: View {
+struct NavItem: View {
   let icon: String
   let label: String
   let isSelected: Bool
@@ -751,7 +765,7 @@ private struct SavedFolderRow: View {
 
 // MARK: - DisclosureRow (connections)
 
-private struct DisclosureRow<Content: View>: View {
+struct DisclosureRow<Content: View>: View {
   let icon: String
   let label: String
   let hasChildren: Bool

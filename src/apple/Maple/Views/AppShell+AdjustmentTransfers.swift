@@ -28,6 +28,8 @@ extension AppShell {
     case .photosFilter: scopeID = "photos:system-library"
     case .smbShare(let share):
       scopeID = "smb:\(share.host)/\(share.share)/\(share.username)"
+    case .immich(let server, let scope):
+      scopeID = "immich:\(server.absoluteString)/\(scope.albumID ?? "timeline")"
     case .none: return nil
     }
     let store: @MainActor @Sendable (AssetRef) throws -> any SidecarStoreProtocol = { asset in
@@ -49,6 +51,11 @@ extension AppShell {
           let ref = asset.smbMutationRef
         else { throw BatchAdjustmentError.wrongLibrary }
         return SMBSidecarStore(source: smb, ref: ref)
+      case .immich(let server, _):
+        guard asset.thumbnailProvenance == .immich(server: server),
+          let client = ImmichServerStore.client(for: server)
+        else { throw BatchAdjustmentError.wrongLibrary }
+        return try ImmichSidecarStore(server: server, assetID: id, client: client)
       default: throw BatchAdjustmentError.wrongLibrary
       }
     }
@@ -76,6 +83,7 @@ extension AppShell {
         switch selection {
         case .photosFilter: provenance = .photoKit
         case .smbShare: provenance = .smb
+        case .immich(let server, _): provenance = .immich(server: server)
         default: throw BatchAdjustmentError.wrongLibrary
         }
         let ref = ImageRef(id: target.id, displayName: target.name)

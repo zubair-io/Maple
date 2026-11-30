@@ -421,6 +421,9 @@ extension AppShell {
         let ref = asset.smbMutationRef
       else { return nil }
       return SMBSidecarStore(source: smb, ref: ref)
+    case .immich(let server):
+      guard let client = ImmichServerStore.client(for: server) else { return nil }
+      return try? ImmichSidecarStore(server: server, assetID: assetID, client: client)
     case nil:
       return nil
     }

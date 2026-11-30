@@ -38,6 +38,7 @@ private final class RestoringShell {
         loadTask = task
         return task
       },
+      openImmich: { _, _ in nil },
       autoPickInitialSource: { [self] in await gate.wait() }
     )
   }

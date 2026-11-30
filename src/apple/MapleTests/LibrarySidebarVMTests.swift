@@ -31,6 +31,13 @@ final class LibrarySidebarVMTests: XCTestCase {
     XCTAssertTrue(LibrarySidebarVM.showsConnectionsSection(savedShareCount: 1))
   }
 
+  func testConnectionsShowsForAnImmichServerAlone() {
+    XCTAssertTrue(
+      LibrarySidebarVM.showsConnectionsSection(savedShareCount: 0, immichServerCount: 1))
+    XCTAssertFalse(
+      LibrarySidebarVM.showsConnectionsSection(savedShareCount: 0, immichServerCount: 0))
+  }
+
   // MARK: - Photos
 
   /// Not a tautology worth deleting: an unauthorized library reports zero

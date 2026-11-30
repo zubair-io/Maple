@@ -28,6 +28,7 @@ The Apple app has three. Each conforms to the `ImageSource` actor protocol in `s
 - **Local folder** — `FilesystemSource.swift`, persisted as a security-scoped bookmark (`BookmarkStore.swift`), watched for external changes (`FolderChangeWatcher.swift`).
 - **Apple Photos** — `PhotoKitSource.swift`, with All / Favorites / Picks / Rejects / Albums filters. Sidecars for PhotoKit assets live in app support (`PhotoKitSidecarStore.swift`) since the originals are not writable.
 - **SMB / network share** — `SMBSource.swift` over AMSMB2, credentials in `SMBCredentialStore.swift`. This is a client-side capability only; the server has no SMB client.
+- **Immich** (Apple, #6259) — `Sources/Immich/` over Immich's v3 REST API with an API key kept in Keychain, added in Settings → Sources. The sidebar lists the server's timeline and albums. Immich's own thumbnails and previews fill the grid; the original is downloaded once into a capped cache for the editor. Edits sync through the asset's `app.justmaple.xmp` metadata entry, with a local working copy that keeps saving while offline, and stars or reject go into Immich's rating (reject is -1). Export can send a JPEG back: it is stacked on top of the original and added to the original's albums. Nothing in Immich is replaced or deleted.
 
 Windows opens local folders (`EditSessionViewModel.Library.cs`) and self-hosted servers (`EditSessionViewModel.Cloud.cs`), and additionally mounts a server library as a Windows Cloud Files sync root so it appears in File Explorer (`Services/CloudFiles/CfApi.cs`).
 

@@ -84,7 +84,7 @@ extension EditSession {
     if let store = sidecarStore {
       do {
         if let (m, c) = try await Self.readSidecar(from: store) {
-          loadedModel = m
+          loadedModel = await Self.authoredModel(m, from: store)
           loadedCulling = c
         }
       } catch {
