@@ -1,5 +1,6 @@
 import XCTest
 @testable import MapleUI
+@testable import MapleUIMolecules
 
 final class MuiRatingFlagsTests: XCTestCase {
     func testTappingANewStarSetsTheRating() {

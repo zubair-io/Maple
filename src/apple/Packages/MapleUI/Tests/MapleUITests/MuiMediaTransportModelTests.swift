@@ -1,5 +1,6 @@
 import XCTest
 @testable import MapleUI
+@testable import MapleUIMolecules
 
 /// A fake `MuiTransportPlayerControlling` that records every command
 /// instead of touching AVFoundation or the network — the same "inject a

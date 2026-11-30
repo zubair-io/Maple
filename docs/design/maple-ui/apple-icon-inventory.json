@@ -1110,132 +1110,132 @@
       "use": "MuiIcon(name: \"chevron.right\", size: .sm, color: MuiTokens.textMuted)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Molecules/MuiBanner.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiBanner.swift",
       "line": 45,
       "use": "MuiIcon(name: Self.iconName(for: variant), size: .sm, color: Self.accentColor(for: variant))"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Molecules/MuiBubbleMenu.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiBubbleMenu.swift",
       "line": 59,
       "use": "MuiIcon("
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Molecules/MuiChipRow.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiChipRow.swift",
       "line": 114,
       "use": "MuiIcon(name: \"xmark\", size: .xs, color: MuiTokens.textMuted)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Molecules/MuiCollapsible.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiCollapsible.swift",
       "line": 24,
       "use": "MuiIcon(name: \"chevron.right\", size: .sm, color: MuiTokens.textMuted)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Molecules/MuiCommandMenu.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiCommandMenu.swift",
       "line": 105,
       "use": "MuiIcon(name: icon, size: .sm, color: MuiTokens.textMuted)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Molecules/MuiContextMenu.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiContextMenu.swift",
       "line": 94,
       "use": "MuiIcon(name: icon, size: .sm, color: item.destructive ? MuiTokens.errorText : MuiTokens.textMuted)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Molecules/MuiEmptyState.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiEmptyState.swift",
       "line": 30,
       "use": "MuiIcon(name: icon, size: .xl, color: MuiTokens.textMuted)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Molecules/MuiInlineRenameField.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiInlineRenameField.swift",
       "line": 57,
       "use": "MuiIcon(name: \"checkmark\", size: .xs, color: MuiTokens.successText)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Molecules/MuiListRow.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiListRow.swift",
       "line": 58,
       "use": "MuiIcon(name: icon, size: .sm, color: MuiTokens.textMuted)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Molecules/MuiListRow.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiListRow.swift",
       "line": 103,
       "use": "MuiIcon(name: \"chevron.right\", size: .sm, color: MuiTokens.textMuted)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Molecules/MuiListRow.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiListRow.swift",
       "line": 106,
       "use": "MuiIcon(name: \"chevron.right\", size: .sm, color: MuiTokens.textMuted)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Molecules/MuiMapAnnotation.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiMapAnnotation.swift",
       "line": 56,
       "use": "MuiIcon(name: \"photo\", size: .sm, color: MuiTokens.textMuted)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Molecules/MuiRatingFlags.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiRatingFlags.swift",
       "line": 74,
       "use": "MuiIcon("
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Molecules/MuiRatingFlags.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiRatingFlags.swift",
       "line": 110,
       "use": "MuiIcon("
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Molecules/MuiRatingFlags.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiRatingFlags.swift",
       "line": 133,
       "use": "MuiIcon(name: \"flag.fill\", size: .sm, color: flagColor)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Molecules/MuiSuggestionMenu.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiSuggestionMenu.swift",
       "line": 85,
       "use": "MuiIcon(name: icon, size: .sm, color: MuiTokens.textMuted)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Molecules/MuiTabs.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiTabs.swift",
       "line": 42,
       "use": "MuiIcon(name: icon, size: .sm, color: isActive ? MuiTokens.textMain : MuiTokens.textMuted)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Molecules/MuiToolbar.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiToolbar.swift",
       "line": 96,
       "use": "MuiIcon(name: item.icon, size: .sm, color: MuiTokens.textMuted)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Molecules/MuiTreeRow.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiTreeRow.swift",
       "line": 56,
       "use": "MuiIcon(name: \"chevron.right\", size: .sm, color: MuiTokens.textMuted)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Molecules/MuiTreeRow.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiTreeRow.swift",
       "line": 65,
       "use": "MuiIcon(name: icon, size: .sm, color: MuiTokens.textMuted)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Molecules/MuiVectorscope.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiVectorscope.swift",
       "line": 138,
       "use": "Image(systemName: \"person\").resizable().symbolRenderingMode(.monochrome))"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Molecules/MuiVideoPlayer.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiVideoPlayer.swift",
       "line": 43,
       "use": "MuiIcon(name: \"play.rectangle\", size: .xl, color: MuiTokens.textMuted)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/MoleculesL2/MuiEmbedShell.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIMolecules/MoleculesL2/MuiEmbedShell.swift",
       "line": 42,
       "use": "MuiIcon(name: statusIcon, size: .sm, color: MuiTokens.primary)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/MoleculesL2/MuiFilmstripRail.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIMolecules/MoleculesL2/MuiFilmstripRail.swift",
       "line": 30,
       "use": "MuiIcon(name: collapsed ? \"chevron.right\" : \"chevron.down\", size: .sm, color: MuiTokens.textMuted)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/MoleculesL2/MuiProgressStep.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIMolecules/MoleculesL2/MuiProgressStep.swift",
       "line": 36,
       "use": "MuiIcon(name: \"checkmark\", size: .xs, color: MuiTokens.successText)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/MoleculesL2/MuiSettingsRow.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIMolecules/MoleculesL2/MuiSettingsRow.swift",
       "line": 38,
       "use": "MuiIcon(name: icon, size: .sm, color: MuiTokens.textMuted)"
     },
@@ -1489,7 +1489,7 @@
         "reason": "Native Image/UIImage-producing placeholder API. The public image provider requires a platform image rather than a View."
       },
       {
-        "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Molecules/MuiVectorscope.swift",
+        "file": "src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiVectorscope.swift",
         "line": 138,
         "source": "Image(systemName: \"person\").resizable().symbolRenderingMode(.monochrome))",
         "reason": "Canvas Image legend for the skin-angle cone, retained as a data-rendering glyph rather than chrome."

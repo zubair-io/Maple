@@ -20,15 +20,17 @@ let package = Package(
   products: [
     .library(name: "MapleUI", targets: ["MapleUI"]),
     .library(name: "MapleUIAtoms", targets: ["MapleUIAtoms"]),
+    .library(name: "MapleUIMolecules", targets: ["MapleUIMolecules"]),
   ],
   targets: [
     .target(
       name: "MapleUIAtoms",
       resources: [.copy("Resources/MaterialSymbols")]
     ),
+    .target(name: "MapleUIMolecules", dependencies: ["MapleUIAtoms"]),
     .target(
       name: "MapleUI",
-      dependencies: ["MapleUIAtoms"]
+      dependencies: ["MapleUIAtoms", "MapleUIMolecules"]
     ),
     .testTarget(
       name: "MapleUITests",
