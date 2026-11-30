@@ -4,6 +4,7 @@
 // vertical bar. Every other tool is edited on the drag bar.
 
 import MapleCore
+import MapleEditorUI
 import SwiftUI
 
 struct EditorToolPanel: View {

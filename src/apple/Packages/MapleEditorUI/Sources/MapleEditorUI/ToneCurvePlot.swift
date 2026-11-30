@@ -25,7 +25,7 @@
 // requested value. A second wall-clock gate here could skip alternate 60Hz
 // events; the plot paints locally and forwards every changed value.
 
-import MapleCore
+import MapleRender
 import MapleEditorUI
 import MapleTheme
 import SwiftUI

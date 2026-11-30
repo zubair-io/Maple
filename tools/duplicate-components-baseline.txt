@@ -14,5 +14,5 @@ InlineRenameField@src/apple/Maple/Views/InlineRenameField.swift|MuiInlineRenameF
 LivingSlider@src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/LivingSlider.swift|MuiLivingSlider@src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiLivingSlider.swift
 PresetsPanel@src/apple/Maple/Views/PresetsPanel.swift|MuiPresetsPanel@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiPresetsPanel.swift
 SettingsView@src/apple/Maple/Views/SettingsView.swift|MuiSettingsSection@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/OrganismsB/MuiSettingsSection.swift
-ToneCurveSection@src/apple/Maple/Views/ToneCurveSection.swift|MuiToneCurvePanel@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiToneCurvePanel.swift
+ToneCurveSection@src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/ToneCurveSection.swift|MuiToneCurvePanel@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiToneCurvePanel.swift
 ToolDock@src/apple/Maple/Views/ToolDock.swift|MuiToolDock@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiToolDock.swift

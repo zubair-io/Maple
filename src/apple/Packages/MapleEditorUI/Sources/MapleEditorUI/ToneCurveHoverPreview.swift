@@ -6,7 +6,7 @@
 // `ToneCurveEditing.press` rule the press itself runs, so the preview and
 // the edit agree. Decorative: the points themselves carry the labels.
 
-import MapleCore
+import MapleRender
 import MapleTheme
 import SwiftUI
 
