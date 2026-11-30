@@ -23,6 +23,7 @@ let package = Package(
     .library(name: "MapleUIMolecules", targets: ["MapleUIMolecules"]),
     .library(name: "MapleUITemplates", targets: ["MapleUITemplates"]),
     .library(name: "MapleUIOrganisms", targets: ["MapleUIOrganisms"]),
+    .library(name: "MapleUIPages", targets: ["MapleUIPages"]),
   ],
   targets: [
     .target(
@@ -32,9 +33,10 @@ let package = Package(
     .target(name: "MapleUIMolecules", dependencies: ["MapleUIAtoms"]),
     .target(name: "MapleUITemplates", dependencies: ["MapleUIAtoms", "MapleUIMolecules"]),
     .target(name: "MapleUIOrganisms", dependencies: ["MapleUIAtoms", "MapleUIMolecules", "MapleUITemplates"]),
+    .target(name: "MapleUIPages", dependencies: ["MapleUIAtoms", "MapleUIMolecules", "MapleUITemplates", "MapleUIOrganisms"]),
     .target(
       name: "MapleUI",
-      dependencies: ["MapleUIAtoms", "MapleUIMolecules", "MapleUITemplates", "MapleUIOrganisms"]
+      dependencies: ["MapleUIAtoms", "MapleUIMolecules", "MapleUITemplates", "MapleUIOrganisms", "MapleUIPages"]
     ),
     .testTarget(
       name: "MapleUITests",
