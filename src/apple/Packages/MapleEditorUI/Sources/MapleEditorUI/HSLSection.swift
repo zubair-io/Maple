@@ -23,15 +23,19 @@
 // bar and wheel nudge use — so the value HUD, undo boundaries and the
 // per-sub-param modified dots all follow a slider drag here.
 
-import MapleCore
+import MapleRender
 import MapleEditorUI
 import MapleTheme
 import SwiftUI
 
 // MARK: - HSLSection
 
-struct HSLSection: View {
+public struct HSLSection: View {
   @Bindable var state: EditorState
+
+  public init(state: EditorState) {
+    self.state = state
+  }
 
   /// The band whose three sliders are shown. Derived from the armed
   /// sub-param so it survives an image switch through
@@ -46,7 +50,7 @@ struct HSLSection: View {
     return match ?? HSLBand.all[0]
   }
 
-  var body: some View {
+  public var body: some View {
     VStack(alignment: .leading, spacing: 8) {
       modeSwitch
       if state.colorCurvePicker.isColorCurvesMode {

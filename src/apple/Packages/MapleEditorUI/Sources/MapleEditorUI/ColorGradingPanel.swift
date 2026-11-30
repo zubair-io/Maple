@@ -15,13 +15,17 @@
 // luminance offset read/write the new `colorGrade*` fields. See
 // `AdjustmentModel`'s Color Grading doc comment for the full field list.
 
-import MapleCore
+import MapleRender
 import MapleEditorUI
 import MapleTheme
 import SwiftUI
 
-struct ColorGradingPanel: View {
+public struct ColorGradingPanel: View {
   @Bindable var state: EditorState
+
+  public init(state: EditorState) {
+    self.state = state
+  }
   @State private var activeEdge: String?
   @Environment(\.mapleLayout) private var layout
 
@@ -66,7 +70,7 @@ struct ColorGradingPanel: View {
     [GridItem(.flexible(), spacing: gridSpacing), GridItem(.flexible(), spacing: gridSpacing)]
   }
 
-  var body: some View {
+  public var body: some View {
     VStack(alignment: .leading, spacing: isPhone ? 10 : 14) {
       LazyVGrid(columns: columns, spacing: isPhone ? 10 : 16) {
         ForEach(zones, id: \.title) { zone in
