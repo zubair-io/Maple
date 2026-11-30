@@ -2,6 +2,7 @@ import SwiftUI
 import XCTest
 
 @testable import MapleUI
+@testable import MapleUIMolecules
 
 /// Component-level `value(atLocation:)` cases, mirroring the web
 /// reference's `mui-pad-2d.component.spec.ts` fixture geometry (a 100×100

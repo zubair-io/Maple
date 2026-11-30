@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import MapleUI
+@testable import MapleUIMolecules
 
 final class MuiSliderTests: XCTestCase {
   func testUnsignedPercentReadoutHasNoSignAndNoSpace() {

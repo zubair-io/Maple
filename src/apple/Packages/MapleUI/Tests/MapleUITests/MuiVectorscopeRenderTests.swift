@@ -11,6 +11,7 @@ import SwiftUI
 import XCTest
 
 @testable import MapleUI
+@testable import MapleUIMolecules
 
 final class MuiVectorscopeRenderTests: XCTestCase {
     private let side: CGFloat = 240

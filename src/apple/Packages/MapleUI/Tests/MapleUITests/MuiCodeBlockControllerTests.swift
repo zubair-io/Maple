@@ -1,5 +1,6 @@
 import XCTest
 @testable import MapleUI
+@testable import MapleUIMolecules
 
 /// Records copied text instead of touching the real system pasteboard —
 /// the injected shim `MuiCodeBlockController`'s tests assert against.

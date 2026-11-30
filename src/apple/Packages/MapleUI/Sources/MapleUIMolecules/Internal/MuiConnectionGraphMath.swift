@@ -11,11 +11,11 @@
 import Foundation
 import CoreGraphics
 
-enum MuiConnectionGraphMath {
+package enum MuiConnectionGraphMath {
     /// `nodeCount` positions spaced evenly around a circle, normalized to
     /// `[0, 1]`. Node 0 sits at the top (12 o'clock); the rest proceed
     /// clockwise. Returns an empty array for `nodeCount <= 0`.
-    static func circularLayout(
+    package static func circularLayout(
         nodeCount: Int,
         centerFraction: Double = 0.5,
         radiusFraction: Double = 0.4

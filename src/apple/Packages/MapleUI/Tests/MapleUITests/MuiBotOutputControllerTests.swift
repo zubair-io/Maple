@@ -1,5 +1,6 @@
 import XCTest
 @testable import MapleUI
+@testable import MapleUIMolecules
 
 /// An injected clock that records every requested delay but never actually
 /// sleeps, so these tests run instantly instead of racing `intervalMs`
