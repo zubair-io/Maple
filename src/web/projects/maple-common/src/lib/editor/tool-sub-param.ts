@@ -7,7 +7,7 @@
 // tools declare no entry here and keep the tool-model mapping verbatim.
 //
 // Mirrors the Apple `ToolSubParam` in
-// `src/apple/Packages/MapleCore/Sources/MapleCore/Editor/ToolSubParam.swift`.
+// `src/apple/Packages/MapleCore/Sources/MapleEditModel/Editor/ToolSubParam.swift`.
 //
 // Ranges and defaults are sourced from the GENERATED schema tables
 // (`ADJUSTMENT_RANGES` / `defaultGeneratedAdjustmentModel`) so sub-params

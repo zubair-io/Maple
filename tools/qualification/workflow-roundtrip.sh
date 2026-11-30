@@ -7,7 +7,7 @@ trap 'rm -rf "$work_dir"' EXIT
 cd "$repo_root"
 cargo build --manifest-path src/raw-pipeline/Cargo.toml -p raw-core --example workflow-contract
 rust_bin="$repo_root/src/raw-pipeline/target/debug/examples/workflow-contract"
-swiftc src/apple/Packages/MapleCore/Sources/MapleCore/Generated/Workflow+Generated.swift \
+swiftc src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/Workflow+Generated.swift \
 	tools/qualification/workflow/roundtrip.swift -o "$work_dir/swift-roundtrip"
 "$rust_bin" <test-fixtures/workflow/contract.json >"$work_dir/rust-before.json"
 "$work_dir/swift-roundtrip" <"$work_dir/rust-before.json" >"$work_dir/swift.json"

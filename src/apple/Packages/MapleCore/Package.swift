@@ -22,6 +22,7 @@ let package = Package(
   ],
   products: [
     .library(name: "MapleCore", targets: ["MapleCore"]),
+    .library(name: "MapleEditModel", targets: ["MapleEditModel"]),
     .library(name: "MapleImmichKit", targets: ["MapleImmichKit"]),
   ],
   dependencies: [
@@ -36,9 +37,13 @@ let package = Package(
     // Immich (self-hosted photo server) HTTP client (#6259). Foundation only,
     // nothing else.
     .target(name: "MapleImmichKit"),
+    // Edit values: adjustment, mask, crop and tone-curve models plus the generated
+    // constants. Foundation and CoreGraphics only.
+    .target(name: "MapleEditModel"),
     .target(
       name: "MapleCore",
       dependencies: [
+        "MapleEditModel",
         "MapleImmichKit",
         "RawPipeline",
         .product(name: "AMSMB2", package: "AMSMB2"),

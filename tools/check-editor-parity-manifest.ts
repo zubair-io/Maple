@@ -41,9 +41,9 @@ export const PATHS = {
   toolModel: `${WEB_LIB}/editor/tool-model.ts`,
   tsTables: `${WEB_LIB}/generated/adjustment-tables.generated.ts`,
   tsModel: `${WEB_LIB}/generated/adjustment-model.generated.ts`,
-  swiftToolModel: 'src/apple/Packages/MapleCore/Sources/MapleCore/Editor/ToolModel.swift',
+  swiftToolModel: 'src/apple/Packages/MapleCore/Sources/MapleEditModel/Editor/ToolModel.swift',
   swiftGenerated:
-    'src/apple/Packages/MapleCore/Sources/MapleCore/Generated/AdjustmentModel+Generated.swift',
+    'src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/AdjustmentModel+Generated.swift',
   features: 'docs/features.md',
 } as const;
 

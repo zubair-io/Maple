@@ -94,7 +94,7 @@ Settings → People on Web Self Hosted is the only full management surface: rena
 
 ## 3. The editor
 
-Every platform edits the same `AdjustmentModel`. The generated TypeScript mirror is `src/web/projects/maple-common/src/lib/generated/adjustment-model.generated.ts` (fields and defaults) plus `adjustment-tables.generated.ts` (ranges and copy/paste groups); the Swift mirror is `src/apple/Packages/MapleCore/Sources/MapleCore/Generated/AdjustmentModel+Generated.swift`. Nested values that a flat schema cannot describe — the crop rectangle and the four point curves — are hand-written alongside in `models/adjustment-model.ts` and `MapleCore/Crop.swift` / `ToneCurve.swift`.
+Every platform edits the same `AdjustmentModel`. The generated TypeScript mirror is `src/web/projects/maple-common/src/lib/generated/adjustment-model.generated.ts` (fields and defaults) plus `adjustment-tables.generated.ts` (ranges and copy/paste groups); the Swift mirror is `src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/AdjustmentModel+Generated.swift`. Nested values that a flat schema cannot describe — the crop rectangle and the four point curves — are hand-written alongside in `models/adjustment-model.ts` and `MapleCore/Crop.swift` / `ToneCurve.swift`.
 
 ### White balance
 
