@@ -1,10 +1,10 @@
 import Foundation
 
-enum GridFilterSidecarStamp: Equatable, Sendable {
+package enum GridFilterSidecarStamp: Equatable, Sendable {
   case absent
   case present(modified: Date, size: Int, fileNumber: UInt64)
 
-  nonisolated static func current(for asset: AssetRef) -> Self? {
+  package nonisolated static func current(for asset: AssetRef) -> Self? {
     guard let url = asset.primaryURL else { return nil }
     do {
       let attributes = try FileManager.default.attributesOfItem(
@@ -22,27 +22,33 @@ enum GridFilterSidecarStamp: Equatable, Sendable {
 }
 
 /// Facts read for the current listing, each reusable only while its sidecar stamp still matches.
-struct GridFilterFactCache: Sendable {
-  struct Entry: Sendable {
+package struct GridFilterFactCache: Sendable {
+  package struct Entry: Sendable {
     let stamp: GridFilterSidecarStamp
     let metadata: GridFilterMetadata
   }
 
-  struct Loaded: Sendable {
-    let id: AssetRef.ID
+  package struct Loaded: Sendable {
+    package let id: AssetRef.ID
     let stamp: GridFilterSidecarStamp?
-    let metadata: GridFilterMetadata
+    package let metadata: GridFilterMetadata
+
+    package init(id: AssetRef.ID, stamp: GridFilterSidecarStamp?, metadata: GridFilterMetadata) {
+      self.id = id
+      self.stamp = stamp
+      self.metadata = metadata
+    }
   }
 
   let entries: [AssetRef.ID: Entry]
 
-  static let empty = Self(entries: [:])
+  package static let empty = Self(entries: [:])
 
-  init(entries: [AssetRef.ID: Entry]) {
+  package init(entries: [AssetRef.ID: Entry]) {
     self.entries = entries
   }
 
-  init(loaded: [Loaded]) {
+  package init(loaded: [Loaded]) {
     self.init(
       entries: loaded.reduce(into: [:]) { entries, item in
         guard let stamp = item.stamp else { return }
@@ -50,7 +56,7 @@ struct GridFilterFactCache: Sendable {
       })
   }
 
-  func reusableMetadata(for id: AssetRef.ID, stamp: GridFilterSidecarStamp?) -> GridFilterMetadata?
+  package func reusableMetadata(for id: AssetRef.ID, stamp: GridFilterSidecarStamp?) -> GridFilterMetadata?
   {
     guard let stamp, let entry = entries[id], entry.stamp == stamp else { return nil }
     return entry.metadata
