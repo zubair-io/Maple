@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleSourceSMB
 @testable import MapleSources
 
 /// #5132: a sidecar left in `.maple/trash` after its last same-stem photo is

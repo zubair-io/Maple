@@ -26,6 +26,9 @@ let package = Package(
     .library(name: "MapleFormats", targets: ["MapleFormats"]),
     .library(name: "MapleRender", targets: ["MapleRender"]),
     .library(name: "MapleSources", targets: ["MapleSources"]),
+    .library(name: "MapleSourceSMB", targets: ["MapleSourceSMB"]),
+    .library(name: "MapleSourcePhotos", targets: ["MapleSourcePhotos"]),
+    .library(name: "MapleSourceImmich", targets: ["MapleSourceImmich"]),
     .library(name: "MapleImmichKit", targets: ["MapleImmichKit"]),
   ],
   dependencies: [
@@ -79,6 +82,13 @@ let package = Package(
       dependencies: ["MapleEditModel", "MapleFormats", "RawPipeline"],
       linkerSettings: [.linkedLibrary("c++")]
     ),
+    // One module per backend, each on top of MapleSources.
+    .target(
+      name: "MapleSourceSMB",
+      dependencies: ["MapleSources", .product(name: "AMSMB2", package: "AMSMB2")]
+    ),
+    .target(name: "MapleSourcePhotos", dependencies: ["MapleSources"]),
+    .target(name: "MapleSourceImmich", dependencies: ["MapleSources", "MapleImmichKit"]),
     .target(
       name: "MapleCore",
       dependencies: [
@@ -86,6 +96,9 @@ let package = Package(
         "MapleFormats",
         "MapleImmichKit",
         "MapleRender",
+        "MapleSourceImmich",
+        "MapleSourcePhotos",
+        "MapleSourceSMB",
         "MapleSources",
         "RawPipeline",
         .product(name: "AMSMB2", package: "AMSMB2"),

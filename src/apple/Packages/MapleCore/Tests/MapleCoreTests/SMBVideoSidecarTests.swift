@@ -2,6 +2,7 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
+@testable import MapleSourceSMB
 
 /// #5053: over SMB a video keeps its full-name sidecar (`photo.mov.xmp`), so
 /// it and a same-stem photo never read or write one shared `photo.xmp`.

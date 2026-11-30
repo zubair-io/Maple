@@ -14,7 +14,7 @@ public actor ImmichSource: ImageSource {
     }
   }
 
-  public let server: URL
+  public nonisolated let server: URL
   public let scope: Scope
   private let client: ImmichClient
   private let originals: ImmichOriginalCache

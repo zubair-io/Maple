@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleSourceSMB
 @testable import MapleSources
 
 /// #4139/#4173: over SMB, restore copies and never deletes or renames a file

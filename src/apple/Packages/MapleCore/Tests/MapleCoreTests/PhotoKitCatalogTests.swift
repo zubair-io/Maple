@@ -18,6 +18,7 @@
 import XCTest
 import Photos
 @testable import MapleCore
+@testable import MapleSourcePhotos
 
 // Compile-time check: since PhotoKitCatalog is no longer @MainActor-isolated,
 // `shared` can be read without `await`. If the class is ever accidentally

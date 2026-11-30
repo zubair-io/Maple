@@ -16,6 +16,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleSourceSMB
 
 final class SMBSourceSidecarTests: XCTestCase {
   func testSidecarPublicationRetriesTransientFailuresAndStopsAfterSuccess() async throws {

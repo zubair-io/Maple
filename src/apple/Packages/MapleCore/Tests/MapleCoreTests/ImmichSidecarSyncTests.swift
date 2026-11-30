@@ -1,6 +1,10 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleEditModel
+@testable import MapleFormats
+@testable import MapleSourceImmich
+@testable import MapleSources
 @testable import MapleRender
 
 /// Round-trips real XMP files in a temp folder against the fake server (#6259).

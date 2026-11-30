@@ -3,6 +3,9 @@ import XCTest
 
 @testable import AMSMB2
 @testable import MapleCore
+@testable import MapleEditModel
+@testable import MapleFormats
+@testable import MapleSourceSMB
 
 @MainActor
 final class SMBDisconnectDrainTests: EditorTestCase {

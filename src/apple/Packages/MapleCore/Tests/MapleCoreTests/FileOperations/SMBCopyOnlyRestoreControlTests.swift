@@ -2,6 +2,8 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
+@testable import MapleFormats
+@testable import MapleSourceSMB
 
 final class SMBCopyOnlyRestoreControlTests: XCTestCase {
   /// The witnessed #4173 custody failure: a local/NFS actor moves the trashed

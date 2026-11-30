@@ -3,6 +3,8 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
+@testable import MapleFormats
+@testable import MapleSourceSMB
 @testable import MapleSources
 
 final class RestoreCollisionParityTests: XCTestCase {
