@@ -14,7 +14,7 @@
 // drawn in the same family — a focus disc and its radius.
 
 import CoreGraphics
-import MapleCore
+import MapleRender
 
 /// One primitive of a glyph, in the 16×16 design space.
 enum ToolGlyphPrimitive {

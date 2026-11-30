@@ -12,25 +12,25 @@
 // inherited from the caller's `foregroundStyle`.
 
 import SwiftUI
-import MapleCore
+import MapleRender
 
-enum ToolGlyph {
+public enum ToolGlyph {
     /// The glyph for `tool`, laid out in a `size` × `size` square and stroked
     /// at the artwork's 1.6-per-16 weight. Tint it with `.foregroundStyle`.
-    static func icon(for tool: Tool, size: CGFloat) -> ToolGlyphIcon {
+    public static func icon(for tool: Tool, size: CGFloat) -> ToolGlyphIcon {
         ToolGlyphIcon(tool: tool, size: size)
     }
 }
 
 /// Stroke-only rendering of one tool glyph.
-struct ToolGlyphIcon: View {
+public struct ToolGlyphIcon: View {
     let tool: Tool
     let size: CGFloat
 
     /// Stroke weight in the 16×16 design box.
     private static let designStroke: CGFloat = 1.6
 
-    var body: some View {
+    public var body: some View {
         ToolGlyphShape(tool: tool)
             .stroke(
                 style: StrokeStyle(

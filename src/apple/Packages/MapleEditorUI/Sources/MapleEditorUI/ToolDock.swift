@@ -2,22 +2,34 @@
 // Bottom inspector: horizontal rail. Trailing inspector: vertical rail.
 // The entry order, selection, actions and accessibility identifiers agree.
 
-import MapleCore
+import MapleRender
 import MapleTheme
 import MapleUI
 import SwiftUI
 
-struct ToolDock: View {
+public struct ToolDock: View {
   @Bindable var state: EditorState
   var onPresetsTap: () -> Void = {}
   let horizontal: Bool
   var onGroupTap: (ToolGroup) -> Void = { _ in }
 
+  public init(
+    state: EditorState,
+    onPresetsTap: @escaping () -> Void = {},
+    horizontal: Bool,
+    onGroupTap: @escaping (ToolGroup) -> Void = { _ in }
+  ) {
+    self.state = state
+    self.onPresetsTap = onPresetsTap
+    self.horizontal = horizontal
+    self.onGroupTap = onGroupTap
+  }
+
   private var arrangement: AnyLayout {
     horizontal ? AnyLayout(HStackLayout(spacing: 4)) : AnyLayout(VStackLayout(spacing: 4))
   }
 
-  var body: some View {
+  public var body: some View {
     ScrollView(horizontal ? .horizontal : .vertical, showsIndicators: false) {
       arrangement {
         // ── Group buttons ────────────────────────────────────────────
@@ -156,7 +168,7 @@ private struct GroupDockButton: View {
 }
 
 extension ToolGroup {
-  var dockSymbol: String {
+  public var dockSymbol: String {
     switch self {
     case .light: "sun.max"
     case .color: "paintpalette"
@@ -165,7 +177,7 @@ extension ToolGroup {
     }
   }
 
-  func hasEdits(in model: AdjustmentModel) -> Bool {
+  public func hasEdits(in model: AdjustmentModel) -> Bool {
     Tool.tools(in: self).contains { tool in
       // Film's catalog selection is an edit even at neutral Strength.
       if tool == .filmLook, !model.filmLook.isEmpty { return true }
