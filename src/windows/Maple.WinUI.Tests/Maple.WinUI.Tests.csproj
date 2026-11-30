@@ -252,7 +252,7 @@
     <Compile Include="..\Maple.WinUI\Services\AdjustmentTransfer.cs" LinkBase="Services" />
     <Compile Include="..\Maple.WinUI\Services\Transfer\*.cs" LinkBase="Services\Transfer" />
     <Compile Include="..\Maple.WinUI\Generated\AdjustmentFields.g.cs" LinkBase="Generated" />
-    <EmbeddedResource Include="..\..\apple\Packages\MapleCore\Sources\MapleCore\Resources\builtin-presets.json" LogicalName="Maple.BuiltinPresets.json" />
+    <EmbeddedResource Include="..\..\apple\Packages\MapleCore\Sources\MapleRender\Resources\builtin-presets.json" LogicalName="Maple.BuiltinPresets.json" />
     <!-- RenderEngine.cs (#3234) + the Native\ raw-ffi mirrors it needs to
          compile: plain System.IO / System.Runtime.InteropServices, no WinUI.
          The `[DllImport("raw_ffi.dll")]` externs in RawFfi.cs are only

@@ -54,7 +54,7 @@ A name-only `crs:WhiteBalance="Auto"` is resolved by the shared estimator on a 1
 
 ## Apple
 
-Caches under `src/apple/Packages/MapleCore/Sources/MapleCore/`.
+Caches under `src/apple/Packages/MapleCore/Sources/MapleRender/Cache/` and `Sources/MapleFormats/Cache/`.
 
 `RawRenderSource` holds one temporary RAW copy per active byte-backed edit session. Native-size metadata, decode, Auto Profile fitting and export share its creation task instead of independently fetching the original from PhotoKit or SMB. Scene-linear RAW decode and Auto Profile use the same staged URL so the native decoded-mosaic cache sees the same path key; byte consumers map the staged file without adding a retained full-RAW memory cache. Releasing the session removes the file, except for SMB originals: `RawRenderSource.RecentStagedOriginals` keeps the last three of those staged after their session closes, keyed by SMB connection, share path and content-derived Maple id, so flipping back to a photo just left does not download it again, while a different photo later listed at the same path does. An asset with no such content identity is not kept. An evicted copy is removed when no session holds it any more, and a copy the system cleared from the temporary directory is a miss. Nothing outlives the process. The staged file is never a writable original or a sidecar store. Local files use their existing URL without a copy (#3357, #3363, #6292).
 
