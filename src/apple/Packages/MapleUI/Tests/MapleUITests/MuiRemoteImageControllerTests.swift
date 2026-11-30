@@ -1,6 +1,7 @@
 import SwiftUI
 import XCTest
 @testable import MapleUI
+@testable import MapleUIAtoms
 
 /// Tracks loader-closure calls across the `@Sendable` boundary the
 /// controller's loader type requires.

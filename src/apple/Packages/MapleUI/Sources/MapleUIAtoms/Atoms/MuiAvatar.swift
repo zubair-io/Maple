@@ -6,7 +6,7 @@ import SwiftUI
 public enum MuiAvatarSize: Sendable {
     case xs, sm, md, lg
 
-    var points: CGFloat {
+    package var points: CGFloat {
         switch self {
         case .xs: return 24
         case .sm: return 32

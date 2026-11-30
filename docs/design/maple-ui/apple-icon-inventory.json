@@ -965,122 +965,122 @@
       "use": "Image(systemName: \"trash\")"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Atoms/MuiActionButton.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Atoms/MuiActionButton.swift",
       "line": 66,
       "use": "let iconView = MuiIcon(name: icon, size: size == .sm ? .sm : .md, color: foregroundColor)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Atoms/MuiBadge.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Atoms/MuiBadge.swift",
       "line": 34,
       "use": "MuiIcon(name: \"star.fill\", size: .xs, color: MuiTokens.star)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Atoms/MuiButton.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Atoms/MuiButton.swift",
       "line": 85,
       "use": "MuiIcon(name: leadingIcon, size: iconSize, color: foregroundColor)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Atoms/MuiButton.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Atoms/MuiButton.swift",
       "line": 91,
       "use": "MuiIcon(name: trailingIcon, size: iconSize, color: foregroundColor)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Atoms/MuiCheckbox.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Atoms/MuiCheckbox.swift",
       "line": 83,
       "use": "Image(systemName: \"checkmark\")"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Atoms/MuiCheckbox.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Atoms/MuiCheckbox.swift",
       "line": 87,
       "use": "Image(systemName: \"minus\")"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Atoms/MuiIcon.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Atoms/MuiIcon.swift",
       "line": 60,
       "use": "Image(systemName: name)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Atoms/MuiIcon.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Atoms/MuiIcon.swift",
       "line": 67,
       "use": "Image(systemName: name)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Atoms/MuiIcon.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Atoms/MuiIcon.swift",
       "line": 100,
       "use": "MuiIcon(name: \"star.fill\", size: size, color: MuiTokens.primary)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Atoms/MuiIcon.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Atoms/MuiIcon.swift",
       "line": 111,
       "use": "MuiIcon(name: \"heart.fill\").foregroundStyle(MuiTokens.errorText)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Atoms/MuiIcon.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Atoms/MuiIcon.swift",
       "line": 112,
       "use": "MuiIcon(name: \"checkmark.circle.fill\").foregroundStyle(MuiTokens.successText)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Atoms/MuiIcon.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Atoms/MuiIcon.swift",
       "line": 122,
       "use": "MuiIcon(name: \"cloud\", size: size, color: MuiTokens.textMain)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Atoms/MuiIcon.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Atoms/MuiIcon.swift",
       "line": 123,
       "use": "MuiIcon(name: \"calendar\", size: size, color: MuiTokens.textMain)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Atoms/MuiImage.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Atoms/MuiImage.swift",
       "line": 74,
       "use": "MuiIcon(name: \"photo\", size: .lg, color: MuiTokens.textMuted)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Atoms/MuiInput.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Atoms/MuiInput.swift",
       "line": 132,
       "use": "MuiIcon(name: prefixIcon, size: .sm, color: MuiTokens.textMuted)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Atoms/MuiInput.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Atoms/MuiInput.swift",
       "line": 151,
       "use": "MuiIcon(name: \"xmark.circle.fill\", size: .xs, color: MuiTokens.textMuted)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Atoms/MuiInput.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Atoms/MuiInput.swift",
       "line": 163,
       "use": "MuiIcon(name: suffixIcon, size: .sm, color: MuiTokens.textMuted)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Atoms/MuiInput.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Atoms/MuiInput.swift",
       "line": 249,
       "use": "MuiIcon(name: \"minus\", size: .xs, color: MuiTokens.textMuted)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Atoms/MuiInput.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Atoms/MuiInput.swift",
       "line": 258,
       "use": "MuiIcon(name: \"plus\", size: .xs, color: MuiTokens.textMuted)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Atoms/MuiLink.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Atoms/MuiLink.swift",
       "line": 54,
       "use": "MuiIcon(name: \"arrow.up.right\", size: .xs, color: color)"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Atoms/MuiRemoteImage.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Atoms/MuiRemoteImage.swift",
       "line": 196,
       "use": "return Image(systemName: \"photo.fill\")"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Atoms/MuiStatusText.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Atoms/MuiStatusText.swift",
       "line": 25,
       "use": "MuiIcon(name: Self.iconName(for: state), size: .xs, color: Self.color(for: state))"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Atoms/MuiToast.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Atoms/MuiToast.swift",
       "line": 90,
       "use": "MuiIcon(name: Self.iconName(for: variant), size: .sm, color: Self.iconColor(for: variant))"
     },
     {
-      "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Atoms/MuiToast.swift",
+      "file": "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Atoms/MuiToast.swift",
       "line": 104,
       "use": "MuiIcon(name: \"xmark\", size: .xs, color: MuiTokens.textMuted)"
     },
@@ -1465,19 +1465,19 @@
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Atoms/MuiIcon.swift",
+        "file": "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Atoms/MuiIcon.swift",
         "line": 68,
         "source": "Image(systemName: name)",
         "reason": "Compatibility for unrecognized icon inputs from external MapleUI consumers. Maple app/model inputs use the Material alias registry."
       },
       {
-        "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Atoms/MuiIcon.swift",
+        "file": "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Atoms/MuiIcon.swift",
         "line": 75,
         "source": "Image(systemName: name)",
         "reason": "Compatibility for unrecognized icon inputs from external MapleUI consumers. Maple app/model inputs use the Material alias registry."
       },
       {
-        "file": "src/apple/Packages/MapleUI/Sources/MapleUI/Atoms/MuiRemoteImage.swift",
+        "file": "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Atoms/MuiRemoteImage.swift",
         "line": 196,
         "source": "return Image(systemName: \"photo.fill\")",
         "reason": "Native Image/UIImage-producing placeholder API. The public image provider requires a platform image rather than a View."

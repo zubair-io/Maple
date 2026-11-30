@@ -13,7 +13,7 @@ import SwiftUI
 public enum MuiIconSize: Sendable {
   case xs, sm, md, lg, xl
 
-  var points: CGFloat {
+  package var points: CGFloat {
     switch self {
     case .xs: return 14
     case .sm: return 16

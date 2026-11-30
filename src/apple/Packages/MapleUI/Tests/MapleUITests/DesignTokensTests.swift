@@ -1,6 +1,7 @@
 import SwiftUI
 import XCTest
 @testable import MapleUI
+@testable import MapleUIAtoms
 
 final class DesignTokensTests: XCTestCase {
     func testParseHexLowercase() {

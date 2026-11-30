@@ -101,7 +101,7 @@ class SwiftSelectionTests(unittest.TestCase):
         for path in (
             "src/apple/Maple/App.swift",
             "src/apple/Packages/MapleCore/Sources/MapleCore/Foo.swift",
-            "src/apple/Packages/MapleUI/Sources/MapleUI/Resources/font.ttf",
+            "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Resources/font.ttf",
             "src/apple/Maple.xcodeproj/project.pbxproj",
             "src/web/package.json",
             "src/web/bun.lock",

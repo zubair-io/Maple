@@ -18,12 +18,17 @@ let package = Package(
     .iOS(.v17),
   ],
   products: [
-    .library(name: "MapleUI", targets: ["MapleUI"])
+    .library(name: "MapleUI", targets: ["MapleUI"]),
+    .library(name: "MapleUIAtoms", targets: ["MapleUIAtoms"]),
   ],
   targets: [
     .target(
-      name: "MapleUI",
+      name: "MapleUIAtoms",
       resources: [.copy("Resources/MaterialSymbols")]
+    ),
+    .target(
+      name: "MapleUI",
+      dependencies: ["MapleUIAtoms"]
     ),
     .testTarget(
       name: "MapleUITests",

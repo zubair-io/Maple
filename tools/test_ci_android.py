@@ -36,7 +36,7 @@ class AndroidSelectionTests(unittest.TestCase):
             "test-fixtures/batch-transfer/source.dng",
             "test-fixtures/raster-metadata/avif-10.avif",
             "src/apple/MapleUITests/Fixtures/layout/rgb-gradient.png",
-            "src/apple/Packages/MapleUI/Sources/MapleUI/Resources/MaterialSymbols/Rounded.ttf",
+            "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Resources/MaterialSymbols/Rounded.ttf",
             "src/apple/Maple/Assets.xcassets/AppIcon.appiconset/maple512.png",
             "src/web/projects/maple-common/src/lib/icons/tool-glyph-shapes.ts",
             "src/android/scripts/build-native.sh",

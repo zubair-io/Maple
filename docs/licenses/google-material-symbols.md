@@ -3,7 +3,7 @@
 MapleUI bundles Google's Material Symbols Rounded under the Apache License 2.0.
 Copyright Google LLC. The complete upstream license is included with the
 package resources at
-`src/apple/Packages/MapleUI/Sources/MapleUI/Resources/MaterialSymbols/LICENSE.txt`.
+`src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Resources/MaterialSymbols/LICENSE.txt`.
 
 Source: [Google Material Design Icons](https://github.com/google/material-design-icons),
 revision `bd8cb85bd4bad964fe6918f79665bb40c3a8efef`.
