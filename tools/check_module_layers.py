@@ -1,0 +1,239 @@
+#!/usr/bin/env python3
+"""Gate the Maple UI tiers and the UI/core boundary (#6299).
+
+Rules, from docs/unified-component-catalog.md:
+  layer       a component may use only components of its own tier or an earlier
+              one (support < atoms < molecules L1 < molecules L2 < templates <
+              organisms < pages < gallery)
+  ui-core     the design system imports nothing from the editor core
+  core-ui     the editor core imports no UI framework
+  unclassified  a Web component directory has no tier: it is neither a row of
+              the catalog nor the name of an Apple component
+
+Known violations live in tools/module-layers-baseline.txt and may only shrink:
+a violation that is not listed fails; a listed one that is gone is reported so
+the line can be deleted.
+
+Usage: tools/check_module_layers.py [--root DIR] [--update-baseline]
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from pathlib import Path
+
+SWIFT_UI = Path("src/apple/Packages/MapleUI/Sources/MapleUI")
+SWIFT_CORE = Path("src/apple/Packages/MapleCore/Sources")
+WEB_UI = Path("src/web/projects/maple-common/src/lib/ui")
+BASELINE = Path("tools/module-layers-baseline.txt")
+
+SUPPORT, ATOMS, MOLECULES, MOLECULES_L2, TEMPLATES, ORGANISMS, PAGES, GALLERY = range(8)
+
+SWIFT_TIER_BY_FOLDER = {
+    "Generated": SUPPORT,
+    "Internal": SUPPORT,
+    "Atoms": ATOMS,
+    "Molecules": MOLECULES,
+    "MoleculesL2": MOLECULES_L2,
+    "Templates": TEMPLATES,
+    "Organisms": ORGANISMS,
+    "OrganismsB": ORGANISMS,
+    "Pages": PAGES,
+    "Gallery": GALLERY,
+}
+WEB_TIER_BY_DIRECTORY = {"internal": SUPPORT, "pages": PAGES}
+CATALOG = Path("docs/unified-component-catalog.md")
+TIER_BY_CATALOG_SECTION = {
+    "Atoms": ATOMS,
+    "Molecules — Level 1": MOLECULES,
+    "Molecules — Level 2": MOLECULES_L2,
+    "Templates": TEMPLATES,
+    "Organisms": ORGANISMS,
+    "Pages": PAGES,
+}
+CATALOG_SECTION = re.compile(r"^## (?:\d+\. )?(.+?)\s*$")
+CATALOG_ROW = re.compile(r"^\| ([^|]*[A-Za-z0-9][^|]*?)\s*\|")
+
+CORE_MODULES = {
+    "MapleCore",
+    "RawPipeline",
+    "MapleMCP",
+    "MapleAgentWire",
+    "MapleImmichKit",
+}
+UI_FRAMEWORKS = {"SwiftUI", "MapleUI"}
+
+SWIFT_DECLARATION = re.compile(
+    r"^\s*(?:[a-z@(]\S*\s+)*(?:struct|class|enum|protocol|actor|typealias)\s+(Mui\w+)",
+    re.MULTILINE,
+)
+SWIFT_REFERENCE = re.compile(r"\bMui[A-Z]\w*")
+SWIFT_IMPORT = re.compile(
+    r"^[ \t]*(?:@\w+[ \t]+)*import[ \t]+(?:(?:struct|class|enum|protocol|typealias|func|let|var)[ \t]+)?(\w+)",
+    re.MULTILINE,
+)
+SWIFT_COMMENT = re.compile(r"//.*")
+WEB_SIBLING_IMPORT = re.compile(r"""from\s+['"]\.\./([\w-]+)/""")
+
+
+def kebab(name: str) -> str:
+    spaced = re.sub(r"([a-z])([A-Z0-9])", r"\1-\2", name)
+    return re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1-\2", spaced).lower()
+
+
+def swift_tier(path: Path, ui_root: Path) -> int:
+    parts = path.relative_to(ui_root).parts
+    return SWIFT_TIER_BY_FOLDER.get(parts[0], SUPPORT) if len(parts) > 1 else SUPPORT
+
+
+def swift_sources(directory: Path) -> list[Path]:
+    return sorted(directory.rglob("*.swift")) if directory.is_dir() else []
+
+
+def read_swift(path: Path) -> str:
+    return SWIFT_COMMENT.sub("", path.read_text(encoding="utf-8"))
+
+
+def swift_violations(root: Path) -> tuple[set[str], dict[str, int]]:
+    ui_root = root / SWIFT_UI
+    sources = {path: read_swift(path) for path in swift_sources(ui_root)}
+    tier_of_type: dict[str, int] = {}
+    for path, text in sources.items():
+        tier = swift_tier(path, ui_root)
+        for name in SWIFT_DECLARATION.findall(text):
+            tier_of_type[name] = min(tier, tier_of_type.get(name, tier))
+
+    violations = set()
+    for path, text in sources.items():
+        relative = path.relative_to(root).as_posix()
+        tier = swift_tier(path, ui_root)
+        violations |= {
+            f"layer|{relative}|{name}"
+            for name in set(SWIFT_REFERENCE.findall(text))
+            if tier_of_type.get(name, SUPPORT) > tier
+        }
+        violations |= {
+            f"ui-core|{relative}|{module}"
+            for module in set(SWIFT_IMPORT.findall(text)) & CORE_MODULES
+        }
+
+    for path in swift_sources(root / SWIFT_CORE):
+        relative = path.relative_to(root).as_posix()
+        violations |= {
+            f"core-ui|{relative}|{module}"
+            for module in set(SWIFT_IMPORT.findall(read_swift(path))) & UI_FRAMEWORKS
+        }
+
+    tier_of_component = {
+        kebab(path.stem.removeprefix("Mui")): swift_tier(path, ui_root)
+        for path in sources
+        if path.stem.startswith("Mui") and "+" not in path.stem
+    }
+    return violations, tier_of_component
+
+
+def catalog_tiers(root: Path) -> dict[str, int]:
+    catalog = root / CATALOG
+    if not catalog.is_file():
+        return {}
+    tiers: dict[str, int] = {}
+    tier = None
+    for line in catalog.read_text(encoding="utf-8").splitlines():
+        section = CATALOG_SECTION.match(line)
+        if section:
+            tier = TIER_BY_CATALOG_SECTION.get(section.group(1))
+            continue
+        row = CATALOG_ROW.match(line)
+        if tier is not None and row and row.group(1) != "Component":
+            tiers[re.sub(r"[^a-z0-9]+", "-", row.group(1).lower()).strip("-")] = tier
+    return tiers
+
+
+def web_violations(root: Path, tier_of_component: dict[str, int]) -> set[str]:
+    ui_root = root / WEB_UI
+    if not ui_root.is_dir():
+        return set()
+    tiers = {**tier_of_component, **catalog_tiers(root), **WEB_TIER_BY_DIRECTORY}
+    violations = set()
+    for directory in sorted(path for path in ui_root.iterdir() if path.is_dir()):
+        relative_directory = directory.relative_to(root).as_posix()
+        if directory.name not in tiers:
+            violations.add(f"unclassified|{relative_directory}|")
+            continue
+        tier = tiers[directory.name]
+        for path in sorted(directory.rglob("*.ts")):
+            if path.name.endswith(".spec.ts"):
+                continue
+            relative = path.relative_to(root).as_posix()
+            violations |= {
+                f"layer|{relative}|{sibling}"
+                for sibling in set(
+                    WEB_SIBLING_IMPORT.findall(path.read_text(encoding="utf-8"))
+                )
+                if tiers.get(sibling, SUPPORT) > tier
+            }
+    return violations
+
+
+def collect(root: Path) -> set[str]:
+    swift, tier_of_component = swift_violations(root)
+    return swift | web_violations(root, tier_of_component)
+
+
+def read_baseline(path: Path) -> set[str]:
+    if not path.is_file():
+        return set()
+    lines = (line.strip() for line in path.read_text(encoding="utf-8").splitlines())
+    return {line for line in lines if line and not line.startswith("#")}
+
+
+def write_baseline(path: Path, violations: set[str]) -> None:
+    header = (
+        "# Known tier and UI/core boundary violations (tools/check_module_layers.py).\n"
+        "# This list may only shrink. Format: rule|file|symbol-or-module.\n"
+    )
+    path.write_text(
+        header + "".join(f"{line}\n" for line in sorted(violations)), encoding="utf-8"
+    )
+
+
+def main(argv: list[str]) -> int:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--root", type=Path, default=Path(__file__).resolve().parent.parent
+    )
+    parser.add_argument("--update-baseline", action="store_true")
+    arguments = parser.parse_args(argv)
+
+    root = arguments.root.resolve()
+    baseline_path = root / BASELINE
+    violations = collect(root)
+
+    if arguments.update_baseline:
+        write_baseline(baseline_path, violations)
+        print(f"OK: wrote {len(violations)} known violation(s) to {BASELINE}")
+        return 0
+
+    baseline = read_baseline(baseline_path)
+    new = sorted(violations - baseline)
+    fixed = sorted(baseline - violations)
+    for line in fixed:
+        print(f"NOTE: no longer violated, delete from {BASELINE}: {line}")
+    for line in new:
+        print(f"FAIL: {line}", file=sys.stderr)
+    if new:
+        print(
+            f"FAIL: {len(new)} new violation(s). A component may use only its own tier or an "
+            "earlier one, MapleUI may not import the core, and the core may not import a UI "
+            "framework. See docs/unified-component-catalog.md.",
+            file=sys.stderr,
+        )
+        return 1
+    print(f"OK: no new violations ({len(violations)} known, {len(fixed)} fixed)")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

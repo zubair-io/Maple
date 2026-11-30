@@ -1,0 +1,15 @@
+# Known tier and UI/core boundary violations (tools/check_module_layers.py).
+# This list may only shrink. Format: rule|file|symbol-or-module.
+core-ui|src/apple/Packages/MapleCore/Sources/MapleCloudKit/LightTable/LightTablePalette.swift|SwiftUI
+core-ui|src/apple/Packages/MapleCore/Sources/MapleCloudKit/LightTable/LightTablePrintCard.swift|SwiftUI
+core-ui|src/apple/Packages/MapleCore/Sources/MapleCloudKit/LightTable/LightTableView.swift|SwiftUI
+core-ui|src/apple/Packages/MapleCore/Sources/MapleCore/Editor/EditAnnouncer.swift|SwiftUI
+layer|src/apple/Packages/MapleUI/Sources/MapleUI/DesignTokens.swift|MuiTextVariant
+layer|src/apple/Packages/MapleUI/Sources/MapleUI/Internal/MuiCurvePlotMath.swift|MuiCurvePoint
+layer|src/apple/Packages/MapleUI/Sources/MapleUI/Internal/MuiDrawerShellMath.swift|MuiDrawerShellEdge
+layer|src/apple/Packages/MapleUI/Sources/MapleUI/Internal/MuiMediaTransportBar.swift|MuiButton
+layer|src/apple/Packages/MapleUI/Sources/MapleUI/Internal/MuiMediaTransportBar.swift|MuiProgress
+layer|src/apple/Packages/MapleUI/Sources/MapleUI/Internal/MuiMediaTransportBar.swift|MuiText
+layer|src/apple/Packages/MapleUI/Sources/MapleUI/Internal/MuiOverlayShellMath.swift|MuiOverlayShellSize
+layer|src/apple/Packages/MapleUI/Sources/MapleUI/Internal/MuiTabShellMath.swift|MuiTabShellPlacement
+unclassified|src/web/projects/maple-common/src/lib/ui/panorama-edges|

@@ -1,0 +1,265 @@
+"""Regressions for the tier, UI/core boundary and duplicate-component gates."""
+
+import contextlib
+import io
+import tempfile
+import unittest
+from pathlib import Path
+
+import check_duplicate_components as duplicates
+import check_module_layers as layers
+
+UI = layers.SWIFT_UI
+CORE = layers.SWIFT_CORE / "MapleCore"
+WEB = layers.WEB_UI
+APP = duplicates.APP_TARGET
+
+
+def write(root: Path, relative: Path | str, text: str) -> None:
+    path = root / relative
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+
+
+def run(module, root: Path, *flags: str) -> tuple[int, str]:
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+        code = module.main(["--root", str(root), *flags])
+    return code, output.getvalue()
+
+
+class TreeCase(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+        (self.root / "tools").mkdir()
+
+
+class LayerTests(TreeCase):
+    def setUp(self):
+        super().setUp()
+        write(
+            self.root,
+            UI / "Atoms/MuiButton.swift",
+            "public struct MuiButton: View {}\n",
+        )
+        write(
+            self.root,
+            UI / "Molecules/MuiSearchBar.swift",
+            "public struct MuiSearchBar: View { var body: some View { MuiButton() } }\n",
+        )
+
+    def test_using_an_earlier_tier_passes(self):
+        self.assertEqual(layers.collect(self.root), set())
+        self.assertEqual(run(layers, self.root)[0], 0)
+
+    def test_atom_using_a_molecule_fails(self):
+        write(
+            self.root,
+            UI / "Atoms/MuiBadge.swift",
+            "struct MuiBadge: View { let bar: MuiSearchBar }\n",
+        )
+        self.assertEqual(
+            layers.collect(self.root),
+            {f"layer|{(UI / 'Atoms/MuiBadge.swift').as_posix()}|MuiSearchBar"},
+        )
+        code, output = run(layers, self.root)
+        self.assertEqual(code, 1)
+        self.assertIn("MuiSearchBar", output)
+
+    def test_template_using_an_organism_fails_but_not_the_reverse(self):
+        write(
+            self.root,
+            UI / "Templates/MuiAppShell.swift",
+            "struct MuiAppShell: View { let s: MuiSidebar }\n",
+        )
+        write(
+            self.root,
+            UI / "Organisms/MuiSidebar.swift",
+            "struct MuiSidebar: View { let s: MuiAppShell? }\n",
+        )
+        self.assertEqual(
+            layers.collect(self.root),
+            {f"layer|{(UI / 'Templates/MuiAppShell.swift').as_posix()}|MuiSidebar"},
+        )
+
+    def test_a_mention_in_a_comment_is_not_a_use(self):
+        write(
+            self.root,
+            UI / "Atoms/MuiBadge.swift",
+            "// pairs with MuiSearchBar\nstruct MuiBadge: View {}\n",
+        )
+        self.assertEqual(layers.collect(self.root), set())
+
+    def test_design_system_importing_the_core_fails(self):
+        write(
+            self.root,
+            UI / "Atoms/MuiImage.swift",
+            "import SwiftUI\nimport MapleCore\nstruct MuiImage: View {}\n",
+        )
+        self.assertEqual(
+            layers.collect(self.root),
+            {f"ui-core|{(UI / 'Atoms/MuiImage.swift').as_posix()}|MapleCore"},
+        )
+
+    def test_core_importing_a_ui_framework_fails(self):
+        write(
+            self.root, CORE / "EditSession.swift", "import Foundation\nimport SwiftUI\n"
+        )
+        write(
+            self.root, CORE / "Crop.swift", "import Foundation\nimport CoreGraphics\n"
+        )
+        self.assertEqual(
+            layers.collect(self.root),
+            {f"core-ui|{(CORE / 'EditSession.swift').as_posix()}|SwiftUI"},
+        )
+
+    def test_web_tiers_follow_the_apple_component_of_the_same_name(self):
+        write(
+            self.root,
+            WEB / "button/mui-button.component.ts",
+            "import { X } from '../search-bar/x';\n",
+        )
+        write(
+            self.root,
+            WEB / "search-bar/mui-search-bar.component.ts",
+            "import { B } from '../button/b';\n",
+        )
+        write(
+            self.root,
+            WEB / "button/mui-button.component.spec.ts",
+            "import { X } from '../search-bar/x';\n",
+        )
+        self.assertEqual(
+            layers.collect(self.root),
+            {f"layer|{(WEB / 'button/mui-button.component.ts').as_posix()}|search-bar"},
+        )
+
+    def test_web_directory_without_a_tier_fails(self):
+        write(self.root, WEB / "mystery/mui-mystery.component.ts", "")
+        self.assertEqual(
+            layers.collect(self.root), {f"unclassified|{(WEB / 'mystery').as_posix()}|"}
+        )
+
+    def test_web_tiers_come_from_the_catalog_when_apple_has_no_such_component(self):
+        write(
+            self.root,
+            layers.CATALOG,
+            "## 1. Atoms\n\n| Component | Web |\n| --- | :-: |\n| Status Text | ✓ |\n\n"
+            "## 5. Organisms\n\n| Component | Web |\n| --- | :-: |\n| Backup Monitor | ✓ |\n\n"
+            "## Totals\n\n| Tier | Web |\n| --- | --- |\n| Atoms | 1 |\n",
+        )
+        write(
+            self.root,
+            WEB / "status-text/mui-status-text.component.ts",
+            "import { M } from '../backup-monitor/m';\n",
+        )
+        write(
+            self.root,
+            WEB / "backup-monitor/mui-backup-monitor.component.ts",
+            "import { S } from '../status-text/s';\n",
+        )
+        self.assertEqual(
+            layers.collect(self.root),
+            {
+                f"layer|{(WEB / 'status-text/mui-status-text.component.ts').as_posix()}|backup-monitor"
+            },
+        )
+
+    def test_component_names_map_to_web_directories(self):
+        cases = {
+            "Pad2D": "pad-2d",
+            "FrameTimeHUD": "frame-time-hud",
+            "QrCode": "qr-code",
+            "Button": "button",
+        }
+        for name, directory in cases.items():
+            self.assertEqual(layers.kebab(name), directory)
+
+    def test_baseline_allows_known_violations_and_reports_fixed_ones(self):
+        write(
+            self.root,
+            UI / "Atoms/MuiBadge.swift",
+            "struct MuiBadge: View { let bar: MuiSearchBar }\n",
+        )
+        self.assertEqual(run(layers, self.root, "--update-baseline")[0], 0)
+        self.assertEqual(run(layers, self.root)[0], 0)
+
+        write(self.root, UI / "Atoms/MuiBadge.swift", "struct MuiBadge: View {}\n")
+        code, output = run(layers, self.root)
+        self.assertEqual(code, 0)
+        self.assertIn("no longer violated", output)
+
+
+class DuplicateTests(TreeCase):
+    def setUp(self):
+        super().setUp()
+        write(
+            self.root,
+            UI / "Organisms/MuiToneCurvePanel.swift",
+            "public struct MuiToneCurvePanel: View {}\n",
+        )
+
+    def test_app_view_with_the_same_job_fails(self):
+        write(
+            self.root,
+            APP / "Views/ToneCurveSection.swift",
+            "struct ToneCurveSection: View {}\n",
+        )
+        pair = (
+            f"ToneCurveSection@{(APP / 'Views/ToneCurveSection.swift').as_posix()}"
+            f"|MuiToneCurvePanel@{(UI / 'Organisms/MuiToneCurvePanel.swift').as_posix()}"
+        )
+        self.assertEqual(duplicates.collect(self.root), {pair})
+        self.assertEqual(run(duplicates, self.root)[0], 1)
+
+    def test_different_jobs_and_non_views_pass(self):
+        write(
+            self.root,
+            APP / "Views/ToneCurvePlot.swift",
+            "struct ToneCurvePlot: View {}\n",
+        )
+        write(
+            self.root, APP / "Views/ToneCurve.swift", "struct ToneCurve: Equatable {}\n"
+        )
+        self.assertEqual(duplicates.collect(self.root), set())
+        self.assertEqual(run(duplicates, self.root)[0], 0)
+
+    def test_gallery_specimens_are_not_components(self):
+        write(
+            self.root,
+            UI / "Gallery/SettingsGallery.swift",
+            "struct SettingsView: View {}\n",
+        )
+        write(
+            self.root,
+            APP / "Views/SettingsView.swift",
+            "struct SettingsView: View {}\n",
+        )
+        self.assertEqual(duplicates.collect(self.root), set())
+
+    def test_baseline_allows_known_pairs_and_reports_removed_ones(self):
+        write(
+            self.root,
+            APP / "Views/ToneCurveSection.swift",
+            "struct ToneCurveSection: View {}\n",
+        )
+        self.assertEqual(run(duplicates, self.root, "--update-baseline")[0], 0)
+        self.assertEqual(run(duplicates, self.root)[0], 0)
+
+        (self.root / APP / "Views/ToneCurveSection.swift").unlink()
+        code, output = run(duplicates, self.root)
+        self.assertEqual(code, 0)
+        self.assertIn("no longer duplicated", output)
+
+
+class RepositoryTests(unittest.TestCase):
+    def test_the_tree_matches_its_baselines(self):
+        root = Path(layers.__file__).resolve().parent.parent
+        self.assertEqual(run(layers, root)[0], 0)
+        self.assertEqual(run(duplicates, root)[0], 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -30,6 +30,9 @@
 #                             same range is checked for tool-identity authors
 #                             and AI co-author/session trailers.
 #   * maple-ui-contracts    — component-contract docs have all required sections filled.
+#   * ui-architecture       — MapleUI tiers only depend on earlier tiers, MapleUI and the
+#                             editor core do not import each other, and no app view
+#                             duplicates a MapleUI component (#6299).
 #   * editor-parity-manifest — the editor parity manifest matches both tool enums, the
 #                              generated ranges and docs/features.md §8 (#2448).
 #
@@ -648,6 +651,49 @@ jobs:
       - name: Check component-contract docs
         run: bash tools/check-maple-ui-contracts.sh
 
+  # #6299: the design system's tiers (atoms -> molecules -> templates ->
+  # organisms -> pages), the UI/core import boundary and "one component per
+  # job" are checked against the tree. Known violations sit in two baselines
+  # that may only shrink, so the PR step refuses an added baseline line.
+  ui-architecture:
+    name: ui-architecture (tiers, UI/core boundary, no duplicate components)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Run checker self-tests
+        run: python3 -m unittest discover -s tools -p 'test_ci_ui_architecture.py'
+
+      - name: Check tiers and the UI/core boundary
+        run: python3 tools/check_module_layers.py
+
+      - name: Check for duplicate components
+        run: python3 tools/check_duplicate_components.py
+
+      - name: Baselines shrink only
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          merge_base="$(git merge-base "$BASE_SHA" HEAD)"
+          for baseline in tools/module-layers-baseline.txt tools/duplicate-components-baseline.txt; do
+            if ! git cat-file -e "$merge_base:$baseline" 2>/dev/null; then
+              continue
+            fi
+            added="$(git diff "$merge_base" HEAD -- "$baseline" | grep -E '^\+[^+#]' || true)"
+            if [ -n "$added" ]; then
+              echo "FAIL: $baseline may only shrink; added:" >&2
+              echo "$added" >&2
+              exit 1
+            fi
+          done
+
   # #2448: the editor surface + interaction parity manifest
   # (src/web/.../editor/parity/editor-parity-manifest.ts) must agree with the
   # tree — every web ToolId and Apple Tool case has one row, every native/web
@@ -903,6 +949,7 @@ jobs:
       - budgets-ratchet-shrinks-only
       - codegen-drift
       - maple-ui-contracts
+      - ui-architecture
       - editor-parity-manifest
       - fallow-audit-web
       - fallow-audit-api
@@ -917,7 +964,8 @@ jobs:
           format-check=always oxlint-api=api file-budget=always
           budget-headroom=pr-or-group allowlist-shrinks-only=pr-or-group
           budgets-ratchet-shrinks-only=always codegen-drift=codegen
-          maple-ui-contracts=always editor-parity-manifest=always
+          maple-ui-contracts=always ui-architecture=always
+          editor-parity-manifest=always
           fallow-audit-web=web fallow-audit-api=api gitleaks=always
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}
