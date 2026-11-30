@@ -126,7 +126,7 @@ pub(crate) fn compute_fit_rms_de(
         stats: FitStats {
             patches_used: 0,
             patches_clipped: 0,
-            fit_rms_de: 0.0,
+            fit_rms_de: None,
             overlap_rms_rel: None,
         },
     };

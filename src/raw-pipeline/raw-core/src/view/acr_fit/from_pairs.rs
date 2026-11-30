@@ -99,45 +99,35 @@ fn decode_pair(
 ///
 /// With fewer than two usable observations the tonescale fit fails explicitly.
 pub fn neutral_samples_from_pairs(pairs: &[DisplayPair]) -> Vec<NeutralSample> {
-    use rayon::prelude::*;
     let m_srgb_to_rec2020 = M_REC2020_TO_SRGB
         .inverse()
         .expect("M_REC2020_TO_SRGB invertible");
-    let chroma_max = NEUTRAL_CHROMA_FRAC * 0.30;
+    neutral_samples(pairs, |p| decode_pair(p, &m_srgb_to_rec2020))
+}
 
-    let sample = |p: &DisplayPair| {
-        let (maple_rec2020, jpeg_srgb) = decode_pair(p, &m_srgb_to_rec2020);
-        let lab = rec2020_to_oklab(maple_rec2020);
-        let chroma = (lab[1] * lab[1] + lab[2] * lab[2]).sqrt();
-        let neutral_weight = (-(chroma / chroma_max).powi(2)).exp();
-        if !neutral_weight.is_finite() || neutral_weight <= 0.0 {
-            return None;
-        }
-        let scene_lum = rec2020_luma(maple_rec2020);
-        if scene_lum <= 0.0 {
-            return None;
-        }
-        // sRGB and Rec.2020 luma coefficients differ, but for a
-        // near-neutral triplet (R ~= G ~= B) the two luma definitions
-        // agree to within float noise, so BT.709 luma on the JPEG side
-        // (matching `field.rs`'s measured-luma convention) is consistent
-        // with the BT.2020 luma used for the Maple side.
-        let display_lum = 0.2126 * jpeg_srgb[0] + 0.7152 * jpeg_srgb[1] + 0.0722 * jpeg_srgb[2];
-        Some(NeutralSample {
-            scene_lum,
-            display_lum,
-            neutral_weight,
-            is_neutral: chroma <= chroma_max,
-        })
+/// [`neutral_samples_from_pairs`] over pairs [`sweep_samples_from_pairs`]
+/// already decoded, so the solver decodes each pair once.
+fn neutral_samples_from_sweep(samples: &[SweepSample]) -> Vec<NeutralSample> {
+    neutral_samples(samples, |s| (s.scene_rec2020, s.display_srgb))
+}
+
+fn neutral_samples<T: Sync>(
+    items: &[T],
+    decoded: impl Fn(&T) -> ([f32; 3], [f32; 3]) + Sync,
+) -> Vec<NeutralSample> {
+    use rayon::prelude::*;
+    let sample = |item: &T| {
+        let (maple_rec2020, jpeg_srgb) = decoded(item);
+        neutral_sample(maple_rec2020, jpeg_srgb)
     };
-    if pairs.len() <= 4096 || rayon::current_num_threads() <= 2 {
-        pairs.iter().filter_map(sample).collect()
+    if items.len() <= 4096 || rayon::current_num_threads() <= 2 {
+        items.iter().filter_map(sample).collect()
     } else {
         // Indexed collection allocates once; retain compacts rejected observations in place.
-        let mut samples: Vec<NeutralSample> = pairs
+        let mut samples: Vec<NeutralSample> = items
             .par_iter()
-            .map(|pair| {
-                sample(pair).unwrap_or(NeutralSample {
+            .map(|item| {
+                sample(item).unwrap_or(NeutralSample {
                     scene_lum: 0.0,
                     display_lum: 0.0,
                     neutral_weight: 0.0,
@@ -150,26 +140,30 @@ pub fn neutral_samples_from_pairs(pairs: &[DisplayPair]) -> Vec<NeutralSample> {
     }
 }
 
-/// Rec.2020 scene luminance of every pair's Maple side (not just the
-/// neutral-chroma subset) — the population [`KnotRange::from_scene_luminances`]
-/// derives the tonescale's knot span from, so the lattice covers the
-/// luminance range the model is actually evaluated against rather than just
-/// the (potentially much narrower) range its near-neutral pixels occupy.
-fn all_pairs_scene_luminances(pairs: &[DisplayPair]) -> Vec<f32> {
-    use rayon::prelude::*;
-    let m_srgb_to_rec2020 = M_REC2020_TO_SRGB
-        .inverse()
-        .expect("M_REC2020_TO_SRGB invertible");
-    let sample = |p: &DisplayPair| {
-        let (maple_rec2020, _jpeg_srgb) = decode_pair(p, &m_srgb_to_rec2020);
-        rec2020_luma(maple_rec2020)
-    };
-    if pairs.len() <= 4096 || rayon::current_num_threads() <= 2 {
-        pairs.iter().map(sample).collect()
-    } else {
-        // #4381: indexed collection preserves every pair's original position.
-        pairs.par_iter().map(sample).collect()
+fn neutral_sample(maple_rec2020: [f32; 3], jpeg_srgb: [f32; 3]) -> Option<NeutralSample> {
+    let chroma_max = NEUTRAL_CHROMA_FRAC * 0.30;
+    let lab = rec2020_to_oklab(maple_rec2020);
+    let chroma = (lab[1] * lab[1] + lab[2] * lab[2]).sqrt();
+    let neutral_weight = (-(chroma / chroma_max).powi(2)).exp();
+    if !neutral_weight.is_finite() || neutral_weight <= 0.0 {
+        return None;
     }
+    let scene_lum = rec2020_luma(maple_rec2020);
+    if scene_lum <= 0.0 {
+        return None;
+    }
+    // sRGB and Rec.2020 luma coefficients differ, but for a
+    // near-neutral triplet (R ~= G ~= B) the two luma definitions
+    // agree to within float noise, so BT.709 luma on the JPEG side
+    // (matching `field.rs`'s measured-luma convention) is consistent
+    // with the BT.2020 luma used for the Maple side.
+    let display_lum = 0.2126 * jpeg_srgb[0] + 0.7152 * jpeg_srgb[1] + 0.0722 * jpeg_srgb[2];
+    Some(NeutralSample {
+        scene_lum,
+        display_lum,
+        neutral_weight,
+        is_neutral: chroma <= chroma_max,
+    })
 }
 
 /// Adapt EVERY display pair into a [`SweepSample`] (the field fit's own
@@ -199,25 +193,30 @@ pub fn sweep_samples_from_pairs(pairs: &[DisplayPair]) -> Vec<SweepSample> {
 const CANCEL_SCAN_CHUNK: usize = 8192;
 
 fn collect_neutral_samples_cancellable(
-    pairs: &[DisplayPair],
+    sweep: &[SweepSample],
     cancel: CancelToken<'_>,
 ) -> Result<Vec<NeutralSample>, AcrFitError> {
     let mut samples = Vec::new();
-    for chunk in pairs.chunks(CANCEL_SCAN_CHUNK) {
+    for chunk in sweep.chunks(CANCEL_SCAN_CHUNK) {
         cancel.check().map_err(|_| AcrFitError::Cancelled)?;
-        samples.extend(neutral_samples_from_pairs(chunk));
+        samples.extend(neutral_samples_from_sweep(chunk));
     }
     Ok(samples)
 }
 
+/// Rec.2020 scene luminance of every pair's Maple side (not just the
+/// neutral-chroma subset) — the population [`KnotRange::from_scene_luminances`]
+/// derives the tonescale's knot span from, so the lattice covers the
+/// luminance range the model is actually evaluated against rather than just
+/// the (potentially much narrower) range its near-neutral pixels occupy.
 fn collect_scene_luminances_cancellable(
-    pairs: &[DisplayPair],
+    sweep: &[SweepSample],
     cancel: CancelToken<'_>,
 ) -> Result<Vec<f32>, AcrFitError> {
-    let mut samples = Vec::with_capacity(pairs.len());
-    for chunk in pairs.chunks(CANCEL_SCAN_CHUNK) {
+    let mut samples = Vec::with_capacity(sweep.len());
+    for chunk in sweep.chunks(CANCEL_SCAN_CHUNK) {
         cancel.check().map_err(|_| AcrFitError::Cancelled)?;
-        samples.extend(all_pairs_scene_luminances(chunk));
+        samples.extend(chunk.iter().map(|s| rec2020_luma(s.scene_rec2020)));
     }
     Ok(samples)
 }
@@ -262,11 +261,21 @@ fn collect_sweep_samples_cancellable(
 /// solver's own design: the synthetic neutral ramp is deliberately built to
 /// span the same range as the sweep patches it's evaluated against.
 pub fn solve_acr_model_from_display_pairs(pairs: &[DisplayPair]) -> Result<AcrModel, String> {
-    solve_acr_model_from_display_pairs_cancellable(pairs, CancelToken::never()).map_err(|error| {
-        match error {
-            AcrFitError::Cancelled => "Auto Profile fit cancelled".to_owned(),
-            AcrFitError::Failed(message) => message,
-        }
+    let message = |error| match error {
+        AcrFitError::Cancelled => "Auto Profile fit cancelled".to_owned(),
+        AcrFitError::Failed(message) => message,
+    };
+    let model = solve_acr_model_from_display_pairs_cancellable(pairs, CancelToken::never())
+        .map_err(message)?;
+    let fit_rms_de =
+        compute_fit_rms_de_from_pairs(pairs, &model.tonescale, &model.field, CancelToken::never())
+            .map_err(|_| message(AcrFitError::Cancelled))?;
+    Ok(AcrModel {
+        stats: FitStats {
+            fit_rms_de: Some(fit_rms_de),
+            ..model.stats
+        },
+        ..model
     })
 }
 
@@ -276,13 +285,17 @@ pub enum AcrFitError {
     Failed(String),
 }
 
+/// The Auto render's entry: [`solve_acr_model_from_display_pairs`] without
+/// the RMS self-check, which nothing in a render reads and which costs one
+/// more pass over every pair (`fit_rms_de` is `None`).
 pub fn solve_acr_model_from_display_pairs_cancellable(
     pairs: &[DisplayPair],
     cancel: CancelToken<'_>,
 ) -> Result<AcrModel, AcrFitError> {
     cancel.check().map_err(|_| AcrFitError::Cancelled)?;
-    let neutral = collect_neutral_samples_cancellable(pairs, cancel)?;
-    let luminances = collect_scene_luminances_cancellable(pairs, cancel)?;
+    let sweep = collect_sweep_samples_cancellable(pairs, cancel)?;
+    let neutral = collect_neutral_samples_cancellable(&sweep, cancel)?;
+    let luminances = collect_scene_luminances_cancellable(&sweep, cancel)?;
     let knot_range = KnotRange::from_scene_luminances(&luminances);
     let mut ts = fit_tonescale_with_range(&neutral, knot_range).ok_or_else(|| {
         AcrFitError::Failed(format!(
@@ -293,13 +306,9 @@ pub fn solve_acr_model_from_display_pairs_cancellable(
     })?;
     shape_tonescale_for_display_domain(&mut ts);
 
-    let sweep = collect_sweep_samples_cancellable(pairs, cancel)?;
     let (field, patches_used, patches_clipped) =
         super::field::fit_field_cancellable(&sweep, &ts, PAIRS_SHRINK_K, cancel)
             .map_err(|_| AcrFitError::Cancelled)?;
-
-    let fit_rms_de = compute_fit_rms_de_from_pairs(pairs, &ts, &field, cancel)
-        .map_err(|_| AcrFitError::Cancelled)?;
 
     Ok(AcrModel {
         tonescale: ts,
@@ -307,7 +316,7 @@ pub fn solve_acr_model_from_display_pairs_cancellable(
         stats: FitStats {
             patches_used,
             patches_clipped,
-            fit_rms_de,
+            fit_rms_de: None,
             overlap_rms_rel: None,
         },
     })
@@ -402,7 +411,7 @@ fn compute_fit_rms_de_from_pairs(
         stats: FitStats {
             patches_used: 0,
             patches_clipped: 0,
-            fit_rms_de: 0.0,
+            fit_rms_de: None,
             overlap_rms_rel: None,
         },
     };

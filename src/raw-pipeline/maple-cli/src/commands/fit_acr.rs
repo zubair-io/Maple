@@ -92,10 +92,14 @@ pub fn run(
         solve_acr_model_multi(&specs, &acr_renders).map_err(|e| format!("solver error: {e}"))?;
 
     eprintln!(
-        "[fit-acr] fit complete — patches_used={} patches_clipped={} fit_rms_de={:.4}{}",
+        "[fit-acr] fit complete — patches_used={} patches_clipped={}{}{}",
         model.stats.patches_used,
         model.stats.patches_clipped,
-        model.stats.fit_rms_de,
+        model
+            .stats
+            .fit_rms_de
+            .map(|v| format!(" fit_rms_de={v:.4}"))
+            .unwrap_or_default(),
         model
             .stats
             .overlap_rms_rel

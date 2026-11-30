@@ -56,10 +56,10 @@ fn pair_conversions_preserve_original_bits_and_order_across_workers() {
                 .build()
                 .unwrap();
             let (actual_luminances, actual_sweep) = pool.install(|| {
-                (
-                    all_pairs_scene_luminances(input),
-                    sweep_samples_from_pairs(input),
-                )
+                let sweep = sweep_samples_from_pairs(input);
+                let luminances =
+                    collect_scene_luminances_cancellable(&sweep, CancelToken::never()).unwrap();
+                (luminances, sweep)
             });
             assert_eq!(actual_luminances.len(), count);
             assert_eq!(actual_sweep.len(), count);

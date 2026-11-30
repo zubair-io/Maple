@@ -163,7 +163,10 @@ mod solver_tests {
         let specs = parse_spec_json(&s.spec_json).expect("parse");
         let model = solve_acr_model(&specs, &s.png_rgb, s.png_w).expect("solver");
         assert!(model.stats.patches_used > 0, "no patches used");
-        assert!(model.stats.fit_rms_de >= 0.0, "negative rms_de");
+        assert!(
+            model.stats.fit_rms_de.is_some_and(|rms| rms >= 0.0),
+            "missing or negative rms_de"
+        );
     }
 
     /// Tonescale is fitted from 8-bit sRGB values.  8-bit quantisation
