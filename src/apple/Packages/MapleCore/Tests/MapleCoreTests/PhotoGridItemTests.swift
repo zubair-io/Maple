@@ -394,4 +394,17 @@ final class PhotoGridItemTests: XCTestCase {
         }
         XCTAssertEqual(absPath, "/direct/path.dng")
     }
+
+    @MainActor
+    func testMergedCloudOnlyCellAsksForTheListedThumbVersion() {
+        let asset = SearchAsset(
+            id: "cloud-v", folder_id: "f1", abs_path: "/photos/v.dng", filename: "v.dng",
+            thumb_version: "m1k-2s")
+        let cloudRef = CloudTimelineViewModel.searchAssetToImageRef(asset)
+        let source = ThumbnailSource.merged(.cloudOnly(cloudRef), host: "srv")
+        guard case .cloudThumb(_, _, let version) = source.resolvedBackend() else {
+            XCTFail("Expected .cloudThumb backend"); return
+        }
+        XCTAssertEqual(version, "m1k-2s", "a cloud-only timeline cell revalidates by version (#6017)")
+    }
 }

@@ -309,7 +309,7 @@ extension ThumbnailSource {
                 } else {
                     absPath = cloudRef.id
                 }
-                return .cloudThumb(absPath: absPath, host: host)
+                return .cloudThumb(absPath: absPath, host: host, thumbVersion: cloudRef.thumbVersion)
             }
         }
     }

@@ -167,4 +167,14 @@ final class SavedFolderBookmarkTests: XCTestCase {
     XCTAssertEqual(SavedFolderStore.load(from: defaults).first?.bookmark, oldBookmark)
     XCTAssertEqual(SourceSelectionStore.load(from: defaults), .filesystem(bookmark: oldBookmark))
   }
+
+  func testScopedBookmarkForAPickedFolderResolvesBackToIt() throws {
+    let url = root.appendingPathComponent("Picked")
+    try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+    let bookmark = try SavedFolderBookmark.makeScopedBookmark(for: url)
+
+    guard case .resolved(let resolved, _) = SavedFolderBookmark.resolve(bookmark, defaults: defaults)
+    else { return XCTFail("a bookmark made without opening a FilesystemSource still resolves") }
+    XCTAssertEqual(resolved.resolvingSymlinksInPath().path, url.resolvingSymlinksInPath().path)
+  }
 }

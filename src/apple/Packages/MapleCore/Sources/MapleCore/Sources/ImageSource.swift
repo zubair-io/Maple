@@ -102,6 +102,10 @@ public struct ImageRef: Sendable, Hashable, Identifiable, Codable {
   /// and for rows whose links all lack a cloud id.
   public let allCloudIdentifiers: [String]?
 
+  /// The server's `thumb_version` for a cloud row, sent as `?v=` so a cached
+  /// thumb is reused until the server re-renders it (#6017). `nil` elsewhere.
+  public let thumbVersion: String?
+
   public init(
     id: String,
     displayName: String,
@@ -113,7 +117,8 @@ public struct ImageRef: Sendable, Hashable, Identifiable, Codable {
     phassetLink: String? = nil,
     cloudIdentifier: String? = nil,
     allPhassetLinks: [String]? = nil,
-    allCloudIdentifiers: [String]? = nil
+    allCloudIdentifiers: [String]? = nil,
+    thumbVersion: String? = nil
   ) {
     self.id = id
     self.displayName = displayName
@@ -126,6 +131,7 @@ public struct ImageRef: Sendable, Hashable, Identifiable, Codable {
     self.cloudIdentifier = cloudIdentifier
     self.allPhassetLinks = allPhassetLinks
     self.allCloudIdentifiers = allCloudIdentifiers
+    self.thumbVersion = thumbVersion
   }
 }
 
