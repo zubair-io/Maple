@@ -24,9 +24,10 @@ public actor ImmichSource: ImageSource {
   public init(
     server: URL, scope: Scope, client: ImmichClient,
     originals: ImmichOriginalCache = .shared,
-    thumbhashRoot: URL = ImmichThumbnailFreshness.defaultRoot
+    thumbhashRoot: URL? = nil
   ) {
-    thumbnailFreshness = ImmichThumbnailFreshness(root: thumbhashRoot, server: server)
+    thumbnailFreshness = ImmichThumbnailFreshness(
+      root: thumbhashRoot ?? ImmichThumbnailFreshness.defaultRoot, server: server)
     self.server = server
     self.scope = scope
     self.client = client
