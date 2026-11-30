@@ -8,6 +8,11 @@
 //
 // Contracts: docs/design/maple-ui/components/*.md. Catalog:
 // docs/unified-component-catalog.md.
+//
+// One target per tier of the catalog, each depending only on the tiers
+// before it: atoms, molecules, templates, organisms, pages. MapleUI is the
+// umbrella that re-exports them; MapleUIGallery is the specimen browser and
+// is linked separately.
 
 import PackageDescription
 
