@@ -34,7 +34,7 @@ export const PRODUCTION_FIXTURE_MANIFEST = resolve(
   process.env.MAPLE_E2E_FIXTURE_MANIFEST ??
     join(
       tmpdir(),
-      `maple-production-e2e-fixtures-${process.env.MAPLE_E2E_HOSTED_PORT ?? '4400'}-${process.env.MAPLE_E2E_SELF_HOSTED_PORT ?? '4401'}.json`,
+      `maple-production-e2e-fixtures-${process.env.MAPLE_E2E_HOSTED_PORT ?? '4400'}.json`,
     ),
 );
 

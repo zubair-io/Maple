@@ -111,7 +111,7 @@ store setup and review are complete.
 
 ```sh
 ./gradlew testDebugUnitTest lintDebug
-scripts/with-cloud-api.sh ./gradlew connectedDebugAndroidTest   # running emulator/device; boots src/api
+./gradlew connectedDebugAndroidTest   # running emulator/device
 cargo test --manifest-path native/Cargo.toml --lib
 ```
 
@@ -129,10 +129,3 @@ and software Vulkan package downloads have bounded retries; failing tests remain
 48 MP HEIF fixture works on Linux; its regeneration script requires macOS.
 Software rendering proves functional correctness, not physical GPU or frame-time
 qualification, which remains under #4623.
-
-The RAW+JPEG pair device round trip also requires the API's host native library:
-`POST /api/assets/:id/rename` fails closed without its filename validator.
-Android CI builds only the default host `raw-ffi` library (no GPU, panorama or
-search features), reusing the existing Android Rust cache, and stages it into
-`src/api/native/` before starting the fixture API. For local API setup, run
-`src/api/scripts/build-raw-ffi.sh` from the repository root before the device command.

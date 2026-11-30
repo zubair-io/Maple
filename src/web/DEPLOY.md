@@ -17,7 +17,7 @@ Output: `dist/maple/browser/` with hash-named JS/CSS bundles, `pkg/raw_wasm_bg.w
 
 1. **SPA fallback** — unknown paths (`/browse`, `/edit/:id`) must return `index.html` with HTTP 200 (not 404).
 2. **WASM MIME type** — `pkg/raw_wasm_bg.wasm` must be served as `application/wasm`. Most hosts handle this automatically; see per-host notes below.
-3. **Service worker scope** — serve from the root path `/`. Sub-path deployments require adjusting `<base href>` in `index.html` and the `ngsw-config.json` paths.
+3. **Service worker scope** — serve from the root path `/`. Sub-path deployments require adjusting `<base href>` in `index.html` and the `ngsw-config.hosted.json` paths.
 
 ---
 
@@ -186,17 +186,10 @@ add_header Cross-Origin-Opener-Policy "same-origin" always;
 add_header Cross-Origin-Embedder-Policy "require-corp" always;
 ```
 
-### Bun API (`maple`)
-
-The Bun server already emits both headers from `src/api/src/index.ts`
-(`onBeforeHandle`) and from the static-UI handler in
-`src/api/src/routes/static_ui.ts`. No deployer config needed.
-
 ### Angular dev server
 
 `src/web/angular.json` sets the headers on `architect.serve.options.headers`
-for both apps, so `npm run start:syrup` and `npm run start:maple`
-already serve cross-origin-isolated responses — threading works locally.
+so `npm run start:syrup` already serves cross-origin-isolated responses — threading works locally.
 
 ---
 

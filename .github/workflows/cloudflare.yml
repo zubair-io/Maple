@@ -2,7 +2,7 @@
 #
 # CI for the Cloudflare thumbnail-cache Worker (src/cloudflare/,
 # #1757/#1760). This is a standalone deploy unit with no shared imports
-# into src/api or src/web (the R2 key scheme and JWT verification are
+# into src/web (the R2 key scheme and JWT verification are
 # independently re-implemented — see src/cloudflare/src/r2.ts and auth.ts),
 # so unlike web.yml this gate is safely path-scoped: a change elsewhere in
 # the repo cannot break this Worker.

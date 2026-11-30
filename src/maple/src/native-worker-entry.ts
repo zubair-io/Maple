@@ -10,8 +10,7 @@
  * the whole process down. That is a DIFFERENT guarantee than this pool
  * provides: this pool keeps the *event loop* responsive (nothing here runs
  * on the caller's thread), it does not provide the process-level crash
- * isolation `src/api/src/ffi/ffi-pool.ts`'s child-process pool provides on
- * the server. See `src/maple/README.md` § "Execution model".
+ * isolation the Just Maple server's child-process pool provides. See `src/maple/README.md` § "Execution model".
  */
 
 import { isNativeBindingError } from './native-errors';

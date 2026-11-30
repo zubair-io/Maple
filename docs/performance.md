@@ -175,7 +175,7 @@ That in-run ratio gate is unrelated to this file and is untouched by it.
 ## Scorecard
 
 ```bash
-python3 src/scripts/perf_scorecard.py --targets listing,preview,export --runs 5
+python3 src/scripts/perf_scorecard.py --targets preview,export --runs 5
 ```
 
 Runs each target's committed benchmark and prints the minimum and median of at least five
@@ -183,9 +183,6 @@ runs beside the target's limit and this machine's budget. Exit 0: all within lim
 budget; 1: something is over; 2: a selected target was not measured, or the run failed.
 Build `ffi-perf` and `perf-audit-dng` first (the not-measured reason prints the command).
 
-- **Folder listing, 2,000 items:** median of the warm request, from
-  `bench-folder-listing.ts --runs 30`, against 100 ms. Limit and budget:
-  `src/api/scripts/folder-listing-budget.json`.
 - **1280 px camera preview:** the worst median of the embedded preview of `test_0007.DNG`
   and the develop fallback on a synthetic 24 MP and 100 MP DNG (`ffi-perf`), against 150 ms.
 - **Default 24 MP export:** `export_full_jpeg_default`, one process per run, on
@@ -203,8 +200,8 @@ Ceilings only go down: `--check-ratchet --base-ref origin/main` fails when a lim
 budget is raised or removed against that ref.
 
 CI runs `--regressions-only --machine-class <runner class>`: it fails on a budget, and on a
-limit only for a target whose entry says `limitMet` (listing). A target whose limit is not
-met yet (preview, export) is gated on its budget; set `limitMet` when it first meets it.
+limit only for a target whose entry says `limitMet`. A target whose limit is not met yet
+(preview, export) is gated on its budget; set `limitMet` when it first meets it.
 
 ## macOS
 

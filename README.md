@@ -5,11 +5,12 @@ A professional, non-destructive RAW photo editor and library by Just Maple. One 
 | Surface                                                | Where it lives    | How it reaches the core                        |
 | ------------------------------------------------------ | ----------------- | ---------------------------------------------- |
 | **Maple** — macOS, iPadOS, iOS (Swift/SwiftUI)         | `src/apple/`      | `RawPipeline.xcframework` built from `raw-ffi` |
-| **Web app `maple`** — served by the API (Self Hosted)  | `src/web/`        | `raw-wasm` (WebAssembly + WebGPU)              |
-| **Web app `maple-syrup`** — Maple Hosted, browser-only | `src/web/`        | `raw-wasm`                                     |
-| **API + Indexer** — Bun, Elysia, SQLite                | `src/api/`        | `libmaple_core` dylib via `bun:ffi`            |
+| **Web app `maple-syrup`** — Maple Hosted, browser-only | `src/web/`        | `raw-wasm` (WebAssembly + WebGPU)              |
+| **`@justmaple/maple`** — the core for Node and Bun     | `src/maple/`      | `libraw_ffi` dylib via `bun:ffi`               |
 | **Windows shell** — Rust host + WinUI 3                | `src/windows/`    | `raw-ffi` / `raw-gpu` linked directly          |
-| **Thumbnail edge cache** — Cloudflare Worker + R2      | `src/cloudflare/` | Fronts the API's thumbnail route               |
+| **Thumbnail edge cache** — Cloudflare Worker + R2      | `src/cloudflare/` | Fronts the server's thumbnail route            |
+
+The Maple server (Bun, Elysia, SQLite, Temporal) and its web app live in the GitLab repository `maple/just-maple`, which builds this repository's Rust core.
 
 Every edit is non-destructive and lives in an `.xmp` sidecar next to the original; originals are never modified. The pipeline is scene-referred (linear Rec.2020 D65, f32) with a single view transform at the end of the chain. Colour correctness is gated in CI by a perceptual (CIEDE2000) harness against Adobe Camera Raw references, and slider response is budgeted at one 60 Hz frame on a 100 MP RAW.
 
@@ -19,11 +20,11 @@ Every edit is non-destructive and lives in an `.xmp` sidecar next to the origina
 src/
   raw-pipeline/   Rust workspace: raw-core, raw-gpu, raw-ffi, raw-wasm, maple-cli, maple-pano, codegen
   apple/          Xcode project, the universal Maple app target, local packages (MapleCore, MapleUI, MapleMCP)
-  web/            Angular workspace: maple, maple-syrup, maple-common; Playwright e2e; Storybook
-  api/            Bun + Elysia server, SQLite schema, indexer and enrichment workers, job runner
+  web/            Angular workspace: maple-syrup, maple-common; Playwright e2e; Storybook
+  maple/          @justmaple/maple npm package (the core for Node and Bun)
   windows/        maple-windows crate + Maple.WinUI (C#) + tests
   cloudflare/     Thumbnail-cache Worker
-  scripts/        Colour/pano/search harnesses, image-diff metrics, dev-self-hosted.sh
+  scripts/        Colour/pano/search harnesses, image-diff metrics
 tools/            File-size budget gates, codegen.sh, Maple UI contract check, calibration helpers
 test-fixtures/    RAWs are gitignored; ACR references, budgets, and parity corpora are committed
 docs/             Architecture and reference docs — start at docs/README.md
@@ -57,18 +58,6 @@ cd src/apple && xcodebuild -project Maple.xcodeproj -scheme "Maple" -destination
 cd src/web && bun install && bun run start:syrup
 ```
 
-**Self Hosted stack** (API on 3000, Angular dev server on 4201, all from the repo root — nothing else to start, the library database is a SQLite file the API creates for itself):
-
-```bash
-npm run dev
-```
-
-**API alone:**
-
-```bash
-cd src/api && bun install && bun run dev
-```
-
 ## Reference renderer — `maple-cli`
 
 The Rust workspace ships a deterministic headless CLI that renders, batches, diffs, and inspects RAWs exactly the way the apps do. It is the reference every platform pipeline is compared against.
@@ -99,21 +88,20 @@ On an Apple M5 Max Mac (Mac17,6), the GPU-live editor's exposure slider ticks at
 
 ## Documentation
 
-| Read this                                                                                                                  | When you need to…                                                |
-| -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
-| [docs/README.md](docs/README.md)                                                                                           | Find anything — the index                                        |
-| [docs/architecture.md](docs/architecture.md)                                                                               | Understand the deploy units and how the core reaches each        |
-| [docs/features.md](docs/features.md)                                                                                       | Know what the product does today, per platform                   |
-| [docs/pipeline.md](docs/pipeline.md)                                                                                       | Change a decode, develop, or view-transform stage                |
-| [docs/xmp-canonical-format.md](docs/xmp-canonical-format.md)                                                               | Touch the sidecar schema                                         |
-| [docs/apple.md](docs/apple.md), [docs/web.md](docs/web.md), [docs/api.md](docs/api.md), [docs/windows.md](docs/windows.md) | Work inside one platform                                         |
-| [docs/indexer-enrichment.md](docs/indexer-enrichment.md)                                                                   | Add or change a worker stage                                     |
-| [docs/caching.md](docs/caching.md)                                                                                         | Add or invalidate a cache                                        |
-| [docs/performance.md](docs/performance.md)                                                                                 | Check or record a per-device slider-tick/cold-open/export number |
-| [docs/testing.md](docs/testing.md)                                                                                         | Run or add a gate                                                |
-| [docs/best-practices.md](docs/best-practices.md)                                                                           | Match house style in Rust, Swift, Angular, or the API            |
-| [CONTRIBUTING.md](CONTRIBUTING.md)                                                                                         | Commit rules, file-size budgets, tooling, PR flow                |
-| [CLAUDE.md](CLAUDE.md)                                                                                                     | Working agreements for AI agents and the load-bearing invariants |
+| Read this                                                                                      | When you need to…                                                |
+| ---------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| [docs/README.md](docs/README.md)                                                               | Find anything — the index                                        |
+| [docs/architecture.md](docs/architecture.md)                                                   | Understand the deploy units and how the core reaches each        |
+| [docs/features.md](docs/features.md)                                                           | Know what the product does today, per platform                   |
+| [docs/pipeline.md](docs/pipeline.md)                                                           | Change a decode, develop, or view-transform stage                |
+| [docs/xmp-canonical-format.md](docs/xmp-canonical-format.md)                                   | Touch the sidecar schema                                         |
+| [docs/apple.md](docs/apple.md), [docs/web.md](docs/web.md), [docs/windows.md](docs/windows.md) | Work inside one platform                                         |
+| [docs/caching.md](docs/caching.md)                                                             | Add or invalidate a cache                                        |
+| [docs/performance.md](docs/performance.md)                                                     | Check or record a per-device slider-tick/cold-open/export number |
+| [docs/testing.md](docs/testing.md)                                                             | Run or add a gate                                                |
+| [docs/best-practices.md](docs/best-practices.md)                                               | Match house style in Rust, Swift, or Angular                     |
+| [CONTRIBUTING.md](CONTRIBUTING.md)                                                             | Commit rules, file-size budgets, tooling, PR flow                |
+| [CLAUDE.md](CLAUDE.md)                                                                         | Working agreements for AI agents and the load-bearing invariants |
 
 ## Contributing
 

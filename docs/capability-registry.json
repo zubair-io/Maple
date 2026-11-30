@@ -41,11 +41,6 @@
           "detail": "satisfied"
         },
         {
-          "source": "sidecar_contract_api",
-          "status": "satisfied",
-          "detail": "satisfied"
-        },
-        {
           "source": "gpu_chain_parity_lavapipe",
           "status": "missing",
           "detail": "no record"
@@ -136,11 +131,6 @@
       "integration": [
         {
           "source": "sidecar_contract_apple",
-          "status": "satisfied",
-          "detail": "satisfied"
-        },
-        {
-          "source": "sidecar_contract_api",
           "status": "satisfied",
           "detail": "satisfied"
         },
@@ -275,11 +265,6 @@
           "detail": "satisfied"
         },
         {
-          "source": "sidecar_contract_api",
-          "status": "satisfied",
-          "detail": "satisfied"
-        },
-        {
           "source": "gpu_chain_parity_lavapipe",
           "status": "missing",
           "detail": "no record"
@@ -378,11 +363,6 @@
           "detail": "satisfied"
         },
         {
-          "source": "sidecar_contract_api",
-          "status": "satisfied",
-          "detail": "satisfied"
-        },
-        {
           "source": "gpu_chain_parity_lavapipe",
           "status": "missing",
           "detail": "no record"
@@ -460,11 +440,6 @@
           "detail": "satisfied"
         },
         {
-          "source": "sidecar_contract_api",
-          "status": "satisfied",
-          "detail": "satisfied"
-        },
-        {
           "source": "gpu_chain_parity_lavapipe",
           "status": "missing",
           "detail": "no record"
@@ -521,11 +496,6 @@
           "source": "sidecar_contract_apple",
           "status": "satisfied",
           "detail": "satisfied"
-        },
-        {
-          "source": "sidecar_contract_api",
-          "status": "satisfied",
-          "detail": "satisfied"
         }
       ],
       "qualification": [
@@ -547,13 +517,7 @@
       "preview_paths": ["cpu_reference", "gpu_live", "wasm_cpu", "wasm_gpu"],
       "export_paths": ["maple_cli", "apple_ffi", "wasm", "api_ffi", "windows_dll"],
       "fields": [],
-      "integration": [
-        {
-          "source": "sidecar_contract_api",
-          "status": "satisfied",
-          "detail": "satisfied"
-        }
-      ],
+      "integration": [],
       "qualification": []
     },
     {
@@ -640,11 +604,6 @@
           "detail": "satisfied"
         },
         {
-          "source": "sidecar_contract_api",
-          "status": "satisfied",
-          "detail": "satisfied"
-        },
-        {
           "source": "gpu_chain_parity_lavapipe",
           "status": "missing",
           "detail": "no record"
@@ -690,21 +649,11 @@
           "source": "sidecar_contract_apple",
           "status": "satisfied",
           "detail": "satisfied"
-        },
-        {
-          "source": "sidecar_contract_api",
-          "status": "satisfied",
-          "detail": "satisfied"
         }
       ],
       "qualification": [
         {
           "source": "sidecar_contract_apple",
-          "status": "satisfied",
-          "detail": "satisfied"
-        },
-        {
-          "source": "sidecar_contract_api",
           "status": "satisfied",
           "detail": "satisfied"
         }
@@ -930,44 +879,6 @@
         "git_sha": "3e0fb9d2f47a05908c18924a2af3aa35dbc743cd",
         "recorded_at": "2026-11-30T18:43:12Z",
         "command": "swift test --package-path src/apple/Packages/MapleCore --filter SidecarTransactionContract --jobs 2"
-      }
-    },
-    {
-      "source": "sidecar_contract_api",
-      "description": "API sidecar transaction contract (#2431)",
-      "covers": ["web"],
-      "accepted_backends": ["bun"],
-      "expected_cases": 4,
-      "corpus": [
-        "src/api/src/routes/xmp.sidecar-contract.test.ts",
-        "src/api/src/routes/xmp.ts",
-        "src/api/src/routes/xmp-change.ts",
-        "src/api/src/routes/xmp-path-auth.ts",
-        "src/api/src/routes/folders.upload.ts",
-        "src/api/src/routes/folders.upload-sidecar-admission.ts",
-        "src/api/src/fs/primary-replacement-admission.ts",
-        "src/api/src/fs/errno-code.ts",
-        "src/api/src/fs/root.ts",
-        "src/api/src/fs/relocate-replace-fence.ts",
-        "src/api/src/xmp",
-        "src/api/src/fs/sidecar-io.ts",
-        "src/api/src/fs/sidecar-write-order.ts",
-        "src/api/src/fs/xmp-conditional.ts",
-        "src/api/src/fs/xmp.ts",
-        "src/api/src/fs/xmp-sidecar-path.ts"
-      ],
-      "corpus_hash": "blake3:4dbe9ea8756ad6e2e69d6ab20316cfa866bdcba6ea20fa7c9eddfdf49989e985",
-      "status": "satisfied",
-      "record": {
-        "backend": "bun",
-        "corpus_hash": "blake3:4dbe9ea8756ad6e2e69d6ab20316cfa866bdcba6ea20fa7c9eddfdf49989e985",
-        "expected_cases": 4,
-        "executed_cases": 4,
-        "failed_cases": 0,
-        "skipped_cases": 0,
-        "git_sha": "29d9fe5a5eabf8a64c827d5b577484def67a92b3",
-        "recorded_at": "2026-11-14T06:45:58Z",
-        "command": "bash -c cd\\ src/api\\ \\&\\&\\ bun\\ test\\ src/routes/xmp.sidecar-contract.test.ts\\ --timeout\\ 30000"
       }
     },
     {

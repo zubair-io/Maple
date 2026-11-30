@@ -10,28 +10,25 @@ The rule that shapes everything colour-related: **no eyeballing**. A screenshot 
 
 The table below summarizes test and review workflows in [`.github/workflows/`](../.github/workflows/); release and version-management workflows also live there. Workflow definitions describe execution, not the current GitHub branch-protection settings. The repository merge contract requires green checks **on the current tip of `main`**: a branch whose base has moved needs a rebase and fresh checks. Optional jobs are identified explicitly below; a successful workflow summary alone does not prove that every suite executed.
 
-| Workflow              | Job(s)                                                                                                                    | What it actually runs                                                                                                                                                                                      | Trigger                                                                                                                                                                                             |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `cross.yml`           | Repo tooling, release/CI regression tests, selection and result jobs                                                      | prettier, oxlint, file budgets, budget ratchets, codegen drift, dead-code audits, secret scan, UI contract docs, editor parity manifest                                                                    | every push to `main` + every PR; expensive jobs selected by dependencies                                                                                                                            |
-| `web.yml`             | `build-wasm`, `web-build`, `web-test`, `web-test-common`, `web-webgpu-smoke`, `web-workflow-acceptance`, selection/result | One shared WASM build; Angular builds and unit suites, artifact/capability/adoption checks and Playwright; optional fixture-gated WebGPU smoke                                                             | every push to `main` + every PR; jobs selected by dependencies                                                                                                                                      |
-| `maple-types.yml`     | `maple-typecheck`                                                                                                         | Strict package source and test typechecks using the frozen API dependency lock; no native library or image fixtures required                                                                               | every push to `main` + every PR + `workflow_dispatch`                                                                                                                                               |
-| `api.yml`             | `api-typecheck`, `api-tests`                                                                                              | `bun run typecheck` for source and tests, then `bun test --timeout 30000` with no database service                                                                                                         | every push to `main` + every PR + `workflow_dispatch`                                                                                                                                               |
-| `raw-pipeline.yml`    | `build-raw-ffi`, `raw-gpu`, `raw-gpu-metal`, `rust-tests`, `color-pipeline`, `pano-pipeline`                              | FFI compile+test, GPU/WGSL parity on software Vulkan, GPU/WGSL parity on real Metal (non-required, #2315), fixture-free Rust tests + synthetic gates, Auto vs embedded-JPEG accuracy, the pano harness     | pushes/PRs touching `src/raw-pipeline/**`, the harness scripts, or the budget JSONs                                                                                                                 |
-| `apple.yml`           | `swift-build`, `swift-regressions`, `swift-regressions-coverage`                                                          | MapleCore compile gate, executable regressions against a real host Rust archive, and the run/excluded class-list gate                                                                                      | every push/PR runs `changes`; the macOS jobs run only when `tools/ci_changes.py` selects `swift` (Apple source, raw-pipeline, shared fixtures, API fixtures Swift boots, recipe-interchange inputs) |
-| `windows.yml`         | Wrapper contract, build/tests, selection/result                                                                           | Supported Windows wrapper build, raw-core tests, WinUI XMP/FFI-layout tests and real window-lifecycle smoke                                                                                                | every push to `main` + every PR; jobs selected by dependencies                                                                                                                                      |
-| `linux.yml`           | Native build/tests and archive                                                                                            | All-target Clippy, native library/integration tests serially on required software Vulkan, release binary and local-prefix archive; committed small fixtures, no physical-GPU or real-account qualification | Linux/shared Rust, film assets, native fixtures/icon or workflow changes; manual dispatch                                                                                                           |
-| `cloudflare.yml`      | `cloudflare-test`, `cloudflare-ssr-test`, `cloudflare-drive-connect-test`                                                 | Typecheck and Vitest for the thumbnail cache, Hosted SSR and Google Drive callback Workers                                                                                                                 | pushes/PRs touching `src/cloudflare/**` or this workflow                                                                                                                                            |
-| `face-clustering.yml` | `face-clustering-quality`                                                                                                 | `src/scripts/test_face_clustering.sh`                                                                                                                                                                      | pushes/PRs touching `src/api/src/people/**`, the script, or its fixtures                                                                                                                            |
-| `deploy-hosted.yml`   | `build-and-deploy`                                                                                                        | Builds `maple-syrup` and uploads it to Azure Blob. **Publishing, not gating**                                                                                                                              | pushes to `main` touching `src/web/**` or `src/raw-pipeline/**`; `workflow_dispatch`                                                                                                                |
+| Workflow            | Job(s)                                                                                                                    | What it actually runs                                                                                                                                                                                      | Trigger                                                                                                                                                                                             |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `cross.yml`         | Repo tooling, release/CI regression tests, selection and result jobs                                                      | prettier, file budgets, budget ratchets, codegen drift, dead-code audits, secret scan, UI contract docs, editor parity manifest                                                                            | every push to `main` + every PR; expensive jobs selected by dependencies                                                                                                                            |
+| `web.yml`           | `build-wasm`, `web-build`, `web-test`, `web-test-common`, `web-webgpu-smoke`, `web-workflow-acceptance`, selection/result | One shared WASM build; Angular builds and unit suites, artifact/capability/adoption checks and Playwright; optional fixture-gated WebGPU smoke                                                             | every push to `main` + every PR; jobs selected by dependencies                                                                                                                                      |
+| `maple-types.yml`   | `maple-typecheck`                                                                                                         | Strict package source and test typechecks using the frozen API dependency lock; no native library or image fixtures required                                                                               | every push to `main` + every PR + `workflow_dispatch`                                                                                                                                               |
+| `raw-pipeline.yml`  | `build-raw-ffi`, `raw-gpu`, `raw-gpu-metal`, `rust-tests`, `color-pipeline`, `pano-pipeline`                              | FFI compile+test, GPU/WGSL parity on software Vulkan, GPU/WGSL parity on real Metal (non-required, #2315), fixture-free Rust tests + synthetic gates, Auto vs embedded-JPEG accuracy, the pano harness     | pushes/PRs touching `src/raw-pipeline/**`, the harness scripts, or the budget JSONs                                                                                                                 |
+| `apple.yml`         | `swift-build`, `swift-regressions`, `swift-regressions-coverage`                                                          | MapleCore compile gate, executable regressions against a real host Rust archive, and the run/excluded class-list gate                                                                                      | every push/PR runs `changes`; the macOS jobs run only when `tools/ci_changes.py` selects `swift` (Apple source, raw-pipeline, shared fixtures, API fixtures Swift boots, recipe-interchange inputs) |
+| `windows.yml`       | Wrapper contract, build/tests, selection/result                                                                           | Supported Windows wrapper build, raw-core tests, WinUI XMP/FFI-layout tests and real window-lifecycle smoke                                                                                                | every push to `main` + every PR; jobs selected by dependencies                                                                                                                                      |
+| `linux.yml`         | Native build/tests and archive                                                                                            | All-target Clippy, native library/integration tests serially on required software Vulkan, release binary and local-prefix archive; committed small fixtures, no physical-GPU or real-account qualification | Linux/shared Rust, film assets, native fixtures/icon or workflow changes; manual dispatch                                                                                                           |
+| `cloudflare.yml`    | `cloudflare-test`, `cloudflare-ssr-test`, `cloudflare-drive-connect-test`                                                 | Typecheck and Vitest for the thumbnail cache, Hosted SSR and Google Drive callback Workers                                                                                                                 | pushes/PRs touching `src/cloudflare/**` or this workflow                                                                                                                                            |
+| `deploy-hosted.yml` | `build-and-deploy`                                                                                                        | Builds `maple-syrup` and uploads it to Azure Blob. **Publishing, not gating**                                                                                                                              | pushes to `main` touching `src/web/**` or `src/raw-pipeline/**`; `workflow_dispatch`                                                                                                                |
 
 ### Dependency-aware CI selection
 
-API, Web, Windows, Maple typechecks and expensive cross jobs use the reusable
+Android, Web, Windows, Maple typechecks and expensive cross jobs use the reusable
 `ci-changes.yml` workflow and `tools/ci_changes.py`. Their workflows still start
-on every PR/main push; only unrelated jobs skip. Web selection includes API
-types, Maple packages, shared Rust, and cross-tree assets rather than just
-`src/web/`. Web source changes also select API tests because the API imports
-Web's shared ID parser and checks its preset/adjustment data. Apple brand assets,
+on every PR/main push; only unrelated jobs skip. Web selection includes the Maple
+package (the workflow suite's fixture server loads the core through it), shared
+Rust, and cross-tree assets rather than just `src/web/`. Apple brand assets,
 canonical presets, calibration fixtures and shipped component documentation
 select their consumers too. Unknown paths run all optimized suites. Generated files select the
 codegen drift check, even when the generator itself did not change.
@@ -53,10 +50,10 @@ Release regression tests run only for changes to `tools/release_*`,
 CI selection regression tests run when CI configuration or shared tooling changes.
 Unknown inputs, unavailable diffs and release PRs select all suites. Shared Rust
 and fixture changes select the platform builds without unrelated release tests.
-The two sidecar contract evidence records are the exception (#5406): each
-selects only the suite that owns it (API or Swift) plus the codegen drift check,
-and `raw-pipeline.yml`'s path filter excludes them, because no platform build or
-GPU job reads them. A registry change they cause lands in committed generated
+The Apple sidecar contract evidence record is the exception (#5406): it
+selects only the Swift suite that owns it plus the codegen drift check,
+and `raw-pipeline.yml`'s path filter excludes it, because no platform build or
+GPU job reads it. A registry change they cause lands in committed generated
 files, which select their own platforms.
 The NLM table test follows codegen selection, and the Swift test inventory follows
 Swift selection. Formatting, secret scanning and repository budget checks remain
@@ -64,20 +61,12 @@ cross-cutting checks.
 
 For ordinary PRs, `Release readiness` is skipped before allocating a runner;
 release PRs still wait for the full release CI suite. Main requires the stable
-`Android result`, `API result`, `Web result`, `Windows result`, `Maple types result`,
+`Android result`, `Web result`, `Windows result`, `Maple types result`,
 `Apple result`, and `Cross result` checks, plus `Release readiness` and
 `release-handoff-complete`. These aggregate results validate selected successes
 and intentional skips. Auto-merge waits for them without requiring ordinary PRs
 to update to every new main commit. Release freshness remains enforced by the
 handoff policy in `docs/releases.md`.
-
-`API image result` (`api-image.yml`) builds `src/api/Dockerfile` from the
-repository root, as the self-hosted production host does on every main push, then
-boots the image with a temporary data directory and waits for `GET /api/health`
-to report a connected database and `GET /` to serve the bundled UI
-(`src/api/scripts/image-boot-smoke.sh`, which also
-runs locally against any built image). It follows the `api` selection, writes the
-Docker layer cache only from main, and is not a required check.
 
 Web builds the canonical `gpu,parallel` WASM package once, shares it through an
 artifact from the same workflow run, and syncs it into each consumer. The stamp
@@ -278,24 +267,23 @@ They do not define Auto's target or a color CI requirement.
 
 ## Per-domain pipeline gates
 
-| Script                                                                          | Gate?                                         | Inputs                         | In CI                     |
-| ------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------ | ------------------------- |
-| [`test_synthetic_grey.sh`](../src/scripts/test_synthetic_grey.sh)               | Yes, never skips                              | In-memory DNG                  | `rust-tests`              |
-| [`test_synthetic_color_chart.sh`](../src/scripts/test_synthetic_color_chart.sh) | Yes, never skips                              | Synthetic 24-patch chart       | `rust-tests`              |
-| [`test_grey_adjustments.sh`](../src/scripts/test_grey_adjustments.sh)           | Yes, never skips                              | In-memory DNG                  | `rust-tests`              |
-| [`test_grey_dcp.sh`](../src/scripts/test_grey_dcp.sh)                           | Yes, never skips                              | In-memory DNG                  | `rust-tests`              |
-| [`test_banding.sh`](../src/scripts/test_banding.sh)                             | Yes; tail section skips without a RAW         | Synthetic ramps                | `rust-tests`              |
-| `test_color_pipeline.sh`                                                        | Fails without measurable RAW/JPEG comparisons | RAWs + embedded JPEGs          | `color-pipeline`          |
-| [`test_pano_pipeline.sh`](../src/scripts/test_pano_pipeline.sh)                 | Partly (see below)                            | `raws/pano_*/` sets            | `pano-pipeline`           |
-| [`test_film_looks.sh`](../src/scripts/test_film_looks.sh)                       | Yes; skips without the RAW or LUT pack        | `test_0017.dng` + `.mlut` pack | **not in CI**             |
-| [`test_face_clustering.sh`](../src/scripts/test_face_clustering.sh)             | Yes                                           | Committed JSONL corpus         | `face-clustering-quality` |
-| `test_auto_profile_match.sh`                                                    | Same canonical JPEG gate                      | RAWs + embedded JPEGs          | `color-pipeline`          |
-| [`test_p3_auto_gamut.sh`](../src/scripts/test_p3_auto_gamut.sh)                 | Yes; NOT TESTED without RAWs                  | RAWs (sRGB vs P3 renders)      | `color-pipeline`          |
-| [`check_wgsl.sh`](../src/scripts/check_wgsl.sh)                                 | Yes                                           | WGSL sources                   | `raw-gpu`                 |
-| [`test_halo_detection.sh`](../src/scripts/test_halo_detection.sh)               | Diagnostic only                               | Synthetic disk                 | **not in CI**             |
-| [`test_hue_stability.sh`](../src/scripts/test_hue_stability.sh)                 | Diagnostic only                               | Synthetic primaries            | **not in CI**             |
-| [`test_stage_diagnostic.sh`](../src/scripts/test_stage_diagnostic.sh)           | Diagnostic only                               | Committed grey DNG             | **not in CI**             |
-| [`test_backup_smoke.ts`](../src/scripts/test_backup_smoke.ts)                   | Manual smoke test                             | A running API                  | **not in CI**             |
+| Script                                                                          | Gate?                                         | Inputs                         | In CI            |
+| ------------------------------------------------------------------------------- | --------------------------------------------- | ------------------------------ | ---------------- |
+| [`test_synthetic_grey.sh`](../src/scripts/test_synthetic_grey.sh)               | Yes, never skips                              | In-memory DNG                  | `rust-tests`     |
+| [`test_synthetic_color_chart.sh`](../src/scripts/test_synthetic_color_chart.sh) | Yes, never skips                              | Synthetic 24-patch chart       | `rust-tests`     |
+| [`test_grey_adjustments.sh`](../src/scripts/test_grey_adjustments.sh)           | Yes, never skips                              | In-memory DNG                  | `rust-tests`     |
+| [`test_grey_dcp.sh`](../src/scripts/test_grey_dcp.sh)                           | Yes, never skips                              | In-memory DNG                  | `rust-tests`     |
+| [`test_banding.sh`](../src/scripts/test_banding.sh)                             | Yes; tail section skips without a RAW         | Synthetic ramps                | `rust-tests`     |
+| `test_color_pipeline.sh`                                                        | Fails without measurable RAW/JPEG comparisons | RAWs + embedded JPEGs          | `color-pipeline` |
+| [`test_pano_pipeline.sh`](../src/scripts/test_pano_pipeline.sh)                 | Partly (see below)                            | `raws/pano_*/` sets            | `pano-pipeline`  |
+| [`test_film_looks.sh`](../src/scripts/test_film_looks.sh)                       | Yes; skips without the RAW or LUT pack        | `test_0017.dng` + `.mlut` pack | **not in CI**    |
+| `test_auto_profile_match.sh`                                                    | Same canonical JPEG gate                      | RAWs + embedded JPEGs          | `color-pipeline` |
+| [`test_p3_auto_gamut.sh`](../src/scripts/test_p3_auto_gamut.sh)                 | Yes; NOT TESTED without RAWs                  | RAWs (sRGB vs P3 renders)      | `color-pipeline` |
+| [`check_wgsl.sh`](../src/scripts/check_wgsl.sh)                                 | Yes                                           | WGSL sources                   | `raw-gpu`        |
+| [`test_halo_detection.sh`](../src/scripts/test_halo_detection.sh)               | Diagnostic only                               | Synthetic disk                 | **not in CI**    |
+| [`test_hue_stability.sh`](../src/scripts/test_hue_stability.sh)                 | Diagnostic only                               | Synthetic primaries            | **not in CI**    |
+| [`test_stage_diagnostic.sh`](../src/scripts/test_stage_diagnostic.sh)           | Diagnostic only                               | Committed grey DNG             | **not in CI**    |
+| [`test_backup_smoke.ts`](../src/scripts/test_backup_smoke.ts)                   | Manual smoke test                             | A running API                  | **not in CI**    |
 
 Notes on the ones with unusual shapes:
 
@@ -469,18 +457,18 @@ cd src/web
 # Required once per fresh clone/worktree — pkg/ is gitignored and `test` has no pretest hook.
 bun run raw-wasm            # build-raw-wasm (nightly + -Z build-std) then sync into maple-common
 
-bun x ng test maple         # the editor app suite  (what CI runs)
+bun x ng test maple-syrup   # the editor app suite  (what CI runs)
 bun x ng test Maple-common  # the shared library suite — note the capital M
 bun run format:check        # local mirror of the CI prettier gate
 bun run e2e                 # Playwright against `ng serve maple-syrup` on :4200
 bun run e2e:production      # Playwright against real production bundles
 ```
 
-Unit tests use Angular's `@angular/build:unit-test` builder (vitest under the hood) for all three projects. CI runs `maple` and `Maple-common`; **`maple-syrup` has a `test` target that no workflow invokes.**
+Unit tests use Angular's `@angular/build:unit-test` builder (vitest under the hood) for both projects, and CI runs both.
 
-The `web-build` job is heavier than a plain compile because the app imports the Rust→WASM `pkg/`, which is a gitignored build artifact. It provisions nightly Rust (pinned `nightly-2025-10-01` + `rust-src` + `wasm32-unknown-unknown`) and wasm-pack, runs `bun run raw-wasm` explicitly so the `prebuild` lifecycle hook no-ops off the stamp, and only then builds. A bare `wasm-pack build --target web` is not equivalent: the crate needs `-Z build-std` for its atomics/bulk-memory target features, `initThreadPool` exists only with `--features parallel`, and the WebGPU live entry only with `--features gpu`.
+The `web-build` job is heavier than a plain compile because the app imports the Rust→WASM `pkg/`, which is a gitignored build artifact. It provisions nightly Rust (pinned `nightly-2025-10-01` + `rust-src` + `wasm32-unknown-unknown`) and wasm-pack, runs `bun run raw-wasm` explicitly so the `prebuild:syrup` lifecycle hook no-ops off the stamp, and only then builds. A bare `wasm-pack build --target web` is not equivalent: the crate needs `-Z build-std` for its atomics/bulk-memory target features, `initThreadPool` exists only with `--features parallel`, and the WebGPU live entry only with `--features gpu`.
 
-Beyond the two builds, `web-build` runs five contract checks and one browser suite:
+Beyond the build, `web-build` runs five contract checks and one browser suite:
 
 | Step                                | What it enforces                                                                                                                                                      |
 | ----------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -490,20 +478,20 @@ Beyond the two builds, `web-build` runs five contract checks and one browser sui
 | `bun run maple-ui:adoption-check`   | A raw `<button>` or a `btn-primary`/`btn-ghost` class has not re-entered a directory already migrated to the Maple UI components — an adoption ratchet                |
 | `bun run e2e:production-artifacts`  | Four Playwright specs (brand assets, service worker, service-worker update, welcome intake) against real built bundles in installed Google Chrome                     |
 
-The full production Playwright suite (`e2e/production/`, fifteen specs covering accessibility, editor interactions, RAW performance and reliability, origin switching, self-hosted persistence) runs from two locally served bundles — Hosted on `:4400`, self-hosted on `:4401` — and is **not** wired into CI; only the four-spec artifact subset is. The dev-server e2e suite (`e2e/*.spec.ts`) is Chromium-only, because the RAW decode path needs `crossOriginIsolated` and only the ng-serve config sets COOP/COEP.
+The full production Playwright suite (`e2e/production/`, fifteen specs covering accessibility, editor interactions, RAW performance and reliability, origin switching) runs from the locally served Hosted bundle on `:4400` and is **not** wired into CI; only the four-spec artifact subset is. The dev-server e2e suite (`e2e/*.spec.ts`) is Chromium-only, because the RAW decode path needs `crossOriginIsolated` and only the ng-serve config sets COOP/COEP.
 
 The required `web-workflow-acceptance` job runs all 24 cases in
-`e2e/workflow/white-balance-workflow.spec.ts` against Hosted OPFS and Self Hosted
-HTTP/SQLite. It downloads this run's unpatched WASM artifact, runs the canonical
-sync script, builds the real native server workflow library, and provisions
-Chrome. All RAWs are committed synthetic fixtures; the job requires 24 passed
+`e2e/workflow/white-balance-workflow.spec.ts` against Hosted OPFS. It downloads
+this run's unpatched WASM artifact, runs the canonical sync script, builds the
+native library its fixture server (`e2e/workflow/fixture-server.ts`) uses to embed
+and read workflow sidecars, and provisions Chrome. All RAWs are committed synthetic fixtures; the job requires 24 passed
 cases with zero skipped, flaky or unexpected results. Each WB mode verifies
 persistence, Undo/Redo, fresh reopen, absolute copy, exact exported pixels,
 metadata/foreign XML preservation and unchanged originals. Auto Tone additionally
 runs under both Auto and Neutral, checks eight actual RAW recommendations within
 generated bounds, preserves unrelated controls/profile, and commits one Undo
-entry. Run locally after installing the Web/API dependencies and building WASM
-and the native API library:
+entry. Run locally after installing the Web dependencies, building WASM and
+building the native library (`cargo build --release -p raw-ffi` in `src/raw-pipeline`):
 
 ```bash
 cd src/web
@@ -511,12 +499,12 @@ bun x playwright test --config playwright.workflow.config.ts white-balance-workf
 ```
 
 The same required job separately runs `repeated-workflow.spec.ts` (#4090):
-100 successive visible Exposure/Contrast gestures per deployment on one retained
+100 successive visible Exposure/Contrast gestures on one retained
 RAW/sidecar. Each cycle persists, checks one Undo boundary, undoes/redoes, loads
 through a fresh application root, and compares actual decoded PNG pixels. Exact
 foreign XML, caption and original bytes are checked at every persistence stage;
-durable history survives its generated bounded compaction. Both 100-cycle JSON
-attachments and exactly two passing tests are required, with no retries/skips.
+durable history survives its generated bounded compaction. The 100-cycle JSON
+attachment and exactly one passing test are required, with no retries/skips.
 The preceding 24-case report is retained as `wb-auto-tone-results.json` before
 the cycle run. This synthetic-RAW adapter qualification does not establish
 physical camera color parity, UI accessibility, other action classes or
@@ -534,71 +522,7 @@ Local, the canonical PhotoKit sidecar store and authenticated SMB. PhotoKit
 sidecar qualification does not claim a real system PhotoKit-fetch or device UI
 test.
 
-Storybook builds (`bun run build-storybook`) exist for the `maple` project but no workflow runs them. Bundle size is gated two ways: Angular's own budgets in `angular.json` (initial bundle warns at 3 MB, errors at 8 MB; any component stylesheet warns at 8 kB, errors at 16 kB) and the tighter hand-written ceilings in the Hosted artifact/capability checks.
-
----
-
-## API
-
-```bash
-cd src/api
-bun install
-bun test                 # the whole suite, 20s timeout
-bun run typecheck        # tsc --noEmit — required CI gate (api.yml)
-bun run lint             # oxlint src — this IS a CI gate (cross.yml)
-```
-
-Nothing has to be running first. The library database is a file each test makes for itself, and the tests that drive jobs, imports and stages through Temporal start their own throwaway server (the Temporal CLI is downloaded once and cached; see [temporal](temporal.md#running-a-temporal-server)), so a local `bun test` proves exactly what CI's does. CI runs `bun test --timeout 30000` with a throwaway `MAPLE_JWT_SECRET` and no service containers.
-
-[`src/api/src/db/sqlite/test-sqlite.test-helpers.ts`](../src/api/src/db/sqlite/test-sqlite.test-helpers.ts) gives each test its own database with the schema already applied, and disposes of it when the test's block exits:
-
-```ts
-test('rejects a duplicate filename', async () => {
-  using handle = await createTestDatabase();
-  const db = handle.db;
-  // …
-});
-```
-
-The isolation is per _test_, not per suite, so two tests can insert the same primary key — the unique-index collision between fixtures that #2491 documents — without interfering. `using` disposes the handle even when an assertion throws, and because nothing about the handle is module-level state, tests written this way run correctly under `test.concurrent`; the harness's own [self-test](../src/api/src/db/sqlite/test-sqlite.test-helpers.test.ts) proves that by holding eight databases open simultaneously at a barrier, each with the same asset id in it, and failing loudly if the run turns out to be serialised.
-
-[`src/scripts/test_backup_smoke.ts`](../src/scripts/test_backup_smoke.ts) is a twelve-step manual end-to-end check of the PhotoKit backup endpoints — chunked ingest, sidecar upload, rendered companion, reconciliation feed, deletion notification, then cleanup. It needs a running API, and is not part of any workflow.
-
-### Folder listing budget
-
-The listing of a 2,000-photo folder has a product target of 100 ms. [`src/api/scripts/bench-folder-listing.ts`](../src/api/scripts/bench-folder-listing.ts) builds a throwaway library of 2,000 photos with 1,000 sidecars and thumbnails, boots the real server on it and times the route; with `--check` it also judges the run and sets the exit code:
-
-```bash
-cd src/api
-bun scripts/bench-folder-listing.ts --runs 30 --check   # 0 inside the budget, 1 over, 2 not judged
-```
-
-The limits live in [`folder-listing-budget.json`](../src/api/scripts/folder-listing-budget.json), or in the file named with `--budget`. The 100 ms target for the warm median is checked on every machine. The medians of the warm request, the `304` revalidation and the `?limit=500` page are checked only on a machine the file names, by platform, architecture and CPU model (`darwin-arm64 Apple M5 Max`), because a timing recorded on one machine says nothing about another. On any other machine the run prints the target row and exits 2, unless the target itself is missed.
-
-A run is not judged, and exits 2 without passing, when it is not the scenario the budget records (`--photos`, `--sidecars`, `--indexed`, `--thumbs` and `--runs`: the committed budget is for the defaults with `--runs 30`, so `--check` without `--runs 30` is never judged), when the budget file is unreadable or incomplete, when the benchmark itself fails, or when the warm requests, the revalidations and the pages did not all answer `200`, `304` and `200`, or when the listing fetched afterwards does not hold every photo or the page does not hold the number the budget records (`limit500Images`), so a listing that became fast by breaking cannot pass. The first two are found before the server boots.
-
-The per-machine limits mean something only while the machine is otherwise idle; a busy machine fails the check without any regression. They are a 30-run measurement on an otherwise idle machine plus 10%, rounded up. To record a machine, run the benchmark with `--check` on it while it is idle: it prints the medians and, in its not-judged line, the key to add an entry under. Lower an entry when the listing gets faster; raise one only with the measurement that explains why. The check is not a CI job: shared runners are too noisy for a timing gate. The benchmark also runs inside the server image (mount `src/api/scripts` at `/app/scripts`), which has no entry, so there it reports against the target alone.
-
-### Server benchmarks
-
-Run by hand from `src/api` with Bun; none is a CI job. Unless its row says otherwise, each builds a throwaway library under the temp directory, boots the real server on it and stops what it started. All print JSON. The header of each script lists its flags and what it needs.
-
-| Script                                  | What it measures                                                                                                                                                                                                                                                                                                                                        |
-| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `scripts/bench-folder-listing.ts`       | The folder listing: cold, warm, `304`, a `?limit=500` page, wire sizes; `--check` judges it against the budget above                                                                                                                                                                                                                                    |
-| `scripts/bench-thumb-serving.ts`        | Serving 2,000 existing thumbnails: per-request latency and the whole folder at several client concurrencies                                                                                                                                                                                                                                             |
-| `scripts/bench-derivative-render.ts`    | First and cached thumbnail and preview requests for real RAW fixtures                                                                                                                                                                                                                                                                                   |
-| `scripts/bench-decode-workers.ts`       | Cold-folder thumbnail throughput and peak memory of the server's process tree at 1, 2 and 4 decode workers                                                                                                                                                                                                                                              |
-| `scripts/bench-edited-double-render.ts` | An edited RAW's thumbnail and preview, each a full develop, and the stages inside them                                                                                                                                                                                                                                                                  |
-| `scripts/bench-native-call-overhead.ts` | What the route and the decode pool add to a native render called in-process                                                                                                                                                                                                                                                                             |
-| `scripts/bench-routes.ts`               | Search, facets, buckets and asset pages on a copy of a generated 335,377-asset database (`scripts/sqlite-bench/run.ts 335377 --keep`); builds no library                                                                                                                                                                                                |
-| `scripts/bench-generated-searches.ts`   | Saved-search routes: `seed --db SOURCE --out SEEDED` clones SOURCE and stores collections in the clone with the real writer; `plans` prints every statement's query plan and `ranked` times free-text cards, both without a server, and `run` times the routes on the real server, each on a temporary clone, so no mode writes to the file it is given |
-| `scripts/bench-video-streaming.ts`      | Whole-file and ranged reads of a large video and of motion photos, and server memory across them (makes its video with `ffmpeg`)                                                                                                                                                                                                                        |
-| `scripts/bench-event-clients.ts`        | Server cost of idle `/api/events` and `/api/changes/subscribe` clients, and the listing latency beside them                                                                                                                                                                                                                                             |
-| `scripts/bench-background-stages.ts`    | Request latency and event-loop stalls while the worker tier runs stages against the same library (needs a Temporal CLI and `ffmpeg`)                                                                                                                                                                                                                    |
-| `scripts/bench-thumb-worker.ts`         | The thumbnail Worker in its local runtime in front of a stub origin, no Maple server: stored hit, `304`, versioned hit and miss, cold miss (needs the `src/cloudflare` install steps in its header, and leaves the runtime's gitignored `.wrangler/` folder there)                                                                                      |
-
-The RAW-based ones read the gitignored fixtures in `test-fixtures/raws` by default (`--fixtures DIR` names another folder) and need the native library (`scripts/build-raw-ffi.sh`). Timings are only comparable on an otherwise idle machine; on a busy one, alternate the variants being compared inside one run.
+Storybook builds (`bun run build-storybook`) exist for the `maple-syrup` project but no workflow runs them. Bundle size is gated two ways: Angular's own budgets in `angular.json` (initial bundle warns at 3 MB, errors at 8 MB; any component stylesheet warns at 8 kB, errors at 16 kB) and the tighter hand-written ceilings in the Hosted artifact/capability checks.
 
 ---
 
@@ -616,7 +540,7 @@ For interactive native-window screenshot qualification, invoke the built app dir
 
 ## Cloudflare Worker
 
-The thumbnail-cache Worker in `src/cloudflare/` is a standalone deploy unit with no shared imports into `src/api` or `src/web`, which is why its workflow can safely be path-scoped.
+The thumbnail-cache Worker in `src/cloudflare/` is a standalone deploy unit with no shared imports into `src/web`, which is why its workflow can safely be path-scoped.
 
 ```bash
 cd src/cloudflare
@@ -636,11 +560,11 @@ It uses Node and npm rather than Bun — deliberately. `@cloudflare/vitest-pool-
 
 Some behaviour is implemented independently in three or four languages and can't be shared as code. Those cases are pinned as declarative JSON corpora, replayed by each language's own runner against its own primitives — proving identical _outcomes_ without shared implementation.
 
-| Corpus                                                  | Replayed by                                                                                                                                                                                           |
-| ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `test-fixtures/file-operations/cases.json`              | `src/api/src/fs/relocate.parity.test.ts`, `src/apple/…/MapleCoreTests/FileOperations/RelocateParityTests.swift`, `src/windows/Maple.WinUI.Tests/RelocateParityTests.cs`                               |
-| `test-fixtures/file-operations/restore-collisions.json` | `src/api/src/fs/trash-restore-parity.test.ts`, `src/apple/…/MapleCoreTests/FileOperations/RestoreSafetyTests.swift`, `src/windows/Maple.WinUI.Tests/RestoreCollisionCorpusTests.cs` (all cases agree) |
-| `test-fixtures/filename-templates/cases.json`           | `src/raw-pipeline/raw-core/src/filename/tests_fixtures.rs`, `src/apple/…/MapleCoreTests/FilenameTemplateEngineTests.swift`                                                                            |
+| Corpus                                                  | Replayed by                                                                                                                                            |
+| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `test-fixtures/file-operations/cases.json`              | `src/apple/…/MapleCoreTests/FileOperations/RelocateParityTests.swift`, `src/windows/Maple.WinUI.Tests/RelocateParityTests.cs`                          |
+| `test-fixtures/file-operations/restore-collisions.json` | `src/apple/…/MapleCoreTests/FileOperations/RestoreSafetyTests.swift`, `src/windows/Maple.WinUI.Tests/RestoreCollisionCorpusTests.cs` (all cases agree) |
+| `test-fixtures/filename-templates/cases.json`           | `src/raw-pipeline/raw-core/src/filename/tests_fixtures.rs`, `src/apple/…/MapleCoreTests/FilenameTemplateEngineTests.swift`                             |
 
 Two rules the file-operations corpus states explicitly, and every runner honours: each runner **must** assert the corpus schema version (`schema_version` or `schemaVersion`, as declared) before running a single case (a mismatch is a hard failure, not a warning), and a case whose `requires` capability the platform lacks **must** be skipped with a printed message naming the case and the missing capability. A silently-omitted case is worse than no case at all.
 
@@ -701,12 +625,11 @@ Which physical fixture is which body — its lookup key, the resolver branch it 
 
 ## Repo tooling gates
 
-These are the twelve `cross.yml` jobs. Fallow checks introduced findings in changed files; it does not certify the existing codebase free of duplication or dead code. UI contract and parity-manifest checks validate declared structure, not runtime interaction or visual parity. The separate `web-build` adoption check covers its declared component scopes, not every control in every application. Everything here runs on every push to `main` and every PR, with no path filter; two are PR-only because they need a merge base to diff against.
+These are the ten `cross.yml` jobs. Fallow checks introduced findings in changed files; it does not certify the existing codebase free of duplication or dead code. UI contract and parity-manifest checks validate declared structure, not runtime interaction or visual parity. The separate `web-build` adoption check covers its declared component scopes, not every control in every application. Everything here runs on every push to `main` and every PR, with no path filter; two are PR-only because they need a merge base to diff against.
 
 | Job                                | What it does                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | ---------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `format-check`                     | `prettier --check` over prettier-eligible files changed vs the merge base (or the pushed range), excluding `test-fixtures/`, `node_modules/`, `dist/`, and the vendored crate sources. Paths are NUL-delimited so asset-catalog names with spaces survive                                                                                                                                                                                                  |
-| `oxlint-api`                       | `bunx oxlint src` in `src/api` — correctness rules plus an import guardrail                                                                                                                                                                                                                                                                                                                                                                                |
 | `file-budget`                      | `bash tools/check-file-budget.sh` — 400 LOC soft (warn), **600 LOC hard** (fail) over `.rs .swift .ts .tsx .js .py .cs`, minus `tools/budget-allowlist.txt`                                                                                                                                                                                                                                                                                                |
 | `budget-headroom` (PR only)        | `bash tools/check-budget-headroom.sh origin/<base>` — fails if the PR **grows** a changed file past 570 LOC. Shrinking is always allowed                                                                                                                                                                                                                                                                                                                   |
 | `allowlist-shrinks-only` (PR only) | The LOC allowlist may not gain entries for a file extension it already covers at the merge base (per-extension, not a flat count — #2747). A language newly brought under the gate may seed its own day-0 violators once; split the file instead of allowlisting further growth                                                                                                                                                                            |
@@ -716,17 +639,7 @@ These are the twelve `cross.yml` jobs. Fallow checks introduced findings in chan
 | `ui-architecture`                  | `tools/check_module_layers.py` and `tools/check_duplicate_components.py` (preceded by `tools/test_ci_ui_architecture.py`) — a MapleUI component uses only its own tier or an earlier one (Apple and Web), MapleUI and the editor core do not import each other, and no app-target view duplicates a MapleUI component. Known violations sit in two baselines that may only shrink; on a PR an added baseline line fails                                    |
 | `editor-parity-manifest`           | `bun tools/check-editor-parity-manifest.ts` (preceded by its own `bun test` self-test) — the editor parity manifest (`src/web/projects/maple-common/src/lib/editor/parity/`) names every web `ToolId` and Apple `Tool` case exactly once, documents every native/web reachability difference with an exception (and carries none for a capability released on both), matches both generated range tables, and agrees with the `docs/features.md` §8 matrix |
 | `fallow-audit-web`                 | `fallow audit --base origin/<base>` over `src/web` — dead code, complexity, duplication; fails only on findings the changeset _introduces_                                                                                                                                                                                                                                                                                                                 |
-| `fallow-audit-api`                 | Same over `src/api`. `.fallowrc.json` declares the Bun child-process entry points that `Bun.spawn` wires up by dynamic path and static analysis can't see                                                                                                                                                                                                                                                                                                  |
 | `gitleaks`                         | Pinned 8.21.2, installed from GitHub releases with double SHA-256 verification, scanning only this PR/push's own commit range so deep history is never re-flagged                                                                                                                                                                                                                                                                                          |
-
-The API Fallow job runs `bun run test:coverage` before `fallow audit --coverage coverage/coverage-final.json` (#3780). A separate preparation process instruments API source with Istanbul and retains original TypeScript function/statement coordinates, excluding tests and declaration files. The test-only preload loads those prepared sources; Babel never changes the test process's global stack formatter. Plain `bun test` runs files in one shared process and global. Its global `afterAll` hook saves cumulative counters after each test file because Bun's test runner does not emit process exit hooks. The producer regression runs two child test files, verifies they share a PID and both calls survive in the final report, checks that unused functions and branches remain zero, and verifies the stack formatter and a real HTTP dependency survive loading. Do not add `--parallel` to this coverage command without collecting and merging worker reports. Coverage output is gitignored.
-
-The measured map covers code executed in the test process. Modules never loaded, and code running only in independent workers or child processes, have no measured entry; Fallow keeps its conservative estimate for unmatched functions. The CRAP ceiling stays at 30. The SSE generator no longer carries a complexity suppression. Reproduce the gate from `src/api`:
-
-```bash
-bun run test:coverage
-./node_modules/.bin/fallow audit --base origin/main --coverage coverage/coverage-final.json
-```
 
 Why 570 exists alongside 600: splitting a file to clear the hard ceiling naturally lands it at 598 or 599, because that is the cheapest change that turns CI green. The next unrelated PR adding two lines is then the one that fails, and the two never conflict textually so neither author is warned. The headroom gate charges the PR that _consumes_ the margin. **When you split a file, split it with real margin.**
 
@@ -743,7 +656,7 @@ brew install lefthook    # or: npm i -g lefthook
 lefthook install         # once per clone
 ```
 
-Staged-file hooks: oxlint (`src/api/src/**/*.ts`), the file-size budget, prettier, `rustfmt --edition 2021 --check`, `swift-format lint --strict`, `ruff format --check` + `ruff check`, and `shfmt -d`. A `commit-msg` hook enforces Conventional Commits (`feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`), passing `Merge`/`Revert`/`fixup!`/`squash!`/`amend!` lines through unchanged.
+Staged-file hooks: the file-size budget, prettier, `rustfmt --edition 2021 --check`, `swift-format lint --strict`, `ruff format --check` + `ruff check`, and `shfmt -d`. A `commit-msg` hook enforces Conventional Commits (`feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`), passing `Merge`/`Revert`/`fixup!`/`squash!`/`amend!` lines through unchanged.
 
 ---
 

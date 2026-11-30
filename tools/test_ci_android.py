@@ -40,8 +40,6 @@ class AndroidSelectionTests(unittest.TestCase):
             "src/apple/Maple/Assets.xcassets/AppIcon.appiconset/maple512.png",
             "src/web/projects/maple-common/src/lib/icons/tool-glyph-shapes.ts",
             "src/android/scripts/build-native.sh",
-            "src/api/src/thumbs/render.ts",
-            "src/api/src/indexer/previewer.ts",
             "src/web/projects/maple-common/src/lib/maple-cache/preview-cache-protocol.ts",
             "src/web/projects/maple-common/src/lib/maple-cache/cache-image-format.ts",
             "tools/codegen.sh",
@@ -88,8 +86,6 @@ class AndroidSelectionTests(unittest.TestCase):
             "docs/android.md",
             "src/apple/Maple/App.swift",
             "src/windows/Maple.WinUI/App.xaml.cs",
-            "src/web/projects/maple/src/main.ts",
-            "src/api/src/routes/assets.ts",
         ):
             with self.subTest(path=path):
                 self.assertNotIn("android", dependencies(path))
@@ -229,8 +225,6 @@ class AndroidWorkflowTests(unittest.TestCase):
             "python3 tools/android_test_reports.py",
             "sudo udevadm trigger --settle --name-match=kvm",
             "test -r /dev/kvm && test -w /dev/kvm",
-            "bun install --frozen-lockfile",
-            "bun scripts/prewarm-temporal.ts",
         ):
             self.assertIn(gate, commands)
         reports = next(
@@ -247,34 +241,9 @@ class AndroidWorkflowTests(unittest.TestCase):
             "vulkan.level",
             "logcat -d",
             "screencap",
-            "scripts/with-cloud-api.sh ./gradlew",
         ):
             self.assertIn(contract, runner)
         self.assertNotIn("connectedDebugAndroidTest ||", runner)
-
-    def test_pair_device_rename_requires_cached_host_filename_engine(self):
-        steps = workflow("android")["jobs"]["android-build"]["steps"]
-        native = next(
-            step
-            for step in steps
-            if step.get("name") == "Build host filename engine for pair device tests"
-        )
-        self.assertEqual(
-            native["env"]["CARGO_TARGET_DIR"],
-            "${{ github.workspace }}/src/android/native/target",
-        )
-        self.assertIn(
-            "cargo build --locked --manifest-path src/raw-pipeline/Cargo.toml -p raw-ffi --lib",
-            native["run"],
-        )
-        self.assertNotIn("--features", native["run"])
-        self.assertIn(
-            'cp "$CARGO_TARGET_DIR/debug/libraw_ffi.so" src/api/native/', native["run"]
-        )
-        emulator = next(
-            step for step in steps if "emulator-runner@" in step.get("uses", "")
-        )
-        self.assertLess(steps.index(native), steps.index(emulator))
 
     def test_result_rejects_failed_cancelled_and_skipped_selected_android(self):
         for result in ("failure", "cancelled", "skipped"):

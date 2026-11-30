@@ -4,8 +4,8 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import * as path from 'node:path';
 
-const require = createRequire(new URL('../src/api/package.json', import.meta.url));
-const sharp = require('sharp') as typeof import('../src/api/node_modules/sharp');
+const require = createRequire(new URL('../src/maple/package.json', import.meta.url));
+const sharp = require('sharp') as typeof import('../src/maple/node_modules/sharp');
 const directory = fileURLToPath(new URL('../test-fixtures/jpeg-tiff/', import.meta.url));
 await mkdir(directory, { recursive: true });
 const cases = [

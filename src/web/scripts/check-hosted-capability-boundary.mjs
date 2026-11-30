@@ -50,7 +50,7 @@ const SERVER_ONLY_MARKERS = [
   // trash` (the template-literal tail, so the `/trash-folder` crud route
   // guarded in DEFERRED_ONLY_MARKERS below doesn't alias it), `/assets/:id/
   // restore` and `/folders/:id/restore-folder`. The service is only reached
-  // through `TRASH_CAPABILITY`, wired in `projects/maple/src/app/app.config.ts`,
+  // through `TRASH_CAPABILITY`, wired only by the Self Hosted app (now in the Just Maple repository),
   // so no chunk of the Hosted build — eager or deferred — may carry it.
   '/trash`',
   '/restore',
@@ -90,7 +90,7 @@ const SOURCE_BOUNDARIES = [
     // The shared tree template may only reach Self Hosted chrome through the
     // `FOLDER_TREE_EXTENSIONS` outlets (`appExtensions.header` / `.body`).
     // The 'Add folder' button and the Timeline row live in
-    // `projects/maple/src/app/self-hosted-sidebar-*` (Self Hosted only) —
+    // the Self Hosted app's sidebar extensions (Just Maple repository) —
     // this guards against either being inlined back into the shared file,
     // by copy or by selector. The bare 'Timeline' string is NOT a marker
     // here for the same reason it was retired from SERVER_ONLY_MARKERS
@@ -153,17 +153,6 @@ const SOURCE_BOUNDARIES = [
     ],
   },
 ];
-
-const SELF_HOSTED_COMPOSITION = {
-  path: new URL('../projects/maple/src/app/app.config.ts', import.meta.url),
-  required: [
-    'provideInfoPanelExtension(InfoEnrichmentComponent)',
-    'provideFolderTreeExtensions({',
-    'header: SelfHostedSidebarHeaderComponent',
-    'body: SelfHostedSidebarBodyComponent',
-    'provideFolderTreeCrud()',
-  ],
-};
 
 const scripts = await walkFiles(artifactRoot, (path) => path.endsWith('.js'));
 
@@ -245,13 +234,6 @@ for (const boundary of SOURCE_BOUNDARIES) {
     throw new Error(
       `Guarded source ${boundary.path.pathname} contains forbidden Hosted capability: ${marker}`,
     );
-  }
-}
-
-const selfHostedSource = await readFile(SELF_HOSTED_COMPOSITION.path, 'utf8');
-for (const marker of SELF_HOSTED_COMPOSITION.required) {
-  if (!selfHostedSource.includes(marker)) {
-    throw new Error(`Self Hosted composition is missing capability provider: ${marker}`);
   }
 }
 

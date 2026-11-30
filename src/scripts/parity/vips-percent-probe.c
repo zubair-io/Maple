@@ -18,10 +18,10 @@
  * followed by the raw histogram / cumulative / normalised-cumulative
  * buffers so the whole chain can be inspected, not just the final answer.
  *
- * Build (macOS, from repo root, after `cd src/api && bun install` so
+ * Build (macOS, from repo root, after `cd src/maple && bun install` so
  * @img/sharp-libvips-darwin-arm64 is present):
  *
- *   SHARP_LIBVIPS=src/api/node_modules/@img/sharp-libvips-darwin-arm64/lib
+ *   SHARP_LIBVIPS=src/maple/node_modules/@img/sharp-libvips-darwin-arm64/lib
  *   clang -O2 -o /tmp/vips-percent-probe src/scripts/parity/vips-percent-probe.c \
  *     "$SHARP_LIBVIPS"/libvips-cpp.*.dylib \
  *     -Wl,-rpath,"$(cd "$SHARP_LIBVIPS" && pwd)"

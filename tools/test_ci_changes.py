@@ -20,10 +20,10 @@ class ClassificationTests(unittest.TestCase):
         cases = {
             "src/raw-pipeline/raw-core/src/lib.rs": ci.BUILDS,
             "src/raw-pipeline/Cargo.lock": ci.BUILDS,
-            "src/api/src/routes/assets.ts": {"api", "maple", "web"},
-            "src/maple/package.json": {"android", "api", "maple", "web", "swift"},
-            "src/web/package.json": {"api", "web", "swift"},
-            "src/web/projects/maple/src/main.ts": {"api", "web"},
+            "src/maple/package.json": {"android", "maple", "web"},
+            "src/maple/src/index.ts": {"maple", "web"},
+            "src/web/package.json": {"web", "swift"},
+            "src/web/projects/maple-syrup/src/main.ts": {"web"},
             "src/windows/Maple.WinUI/App.xaml.cs": {"windows"},
             "src/windows/Maple.WinUI/Themes/Tokens.xaml": {"windows", "codegen"},
             "src/windows/Maple.WinUI/Generated/ExportRecipe.g.cs": {
@@ -31,16 +31,8 @@ class ClassificationTests(unittest.TestCase):
                 "codegen",
             },
             "src/web/projects/maple-common/src/lib/generated/ui-tokens.ts": {
-                "api",
                 "web",
                 "codegen",
-            },
-            "src/api/src/generated/color-labels.generated.ts": {
-                "api",
-                "maple",
-                "web",
-                "codegen",
-                "swift",
             },
             "src/android/native/src/canvas_zoom_abi.rs": {"android", "codegen"},
             "src/android/app/src/main/cpp/generated/canvas_zoom_abi.h": {
@@ -63,10 +55,6 @@ class ClassificationTests(unittest.TestCase):
             "tools/ci_changes.py": ci.ALL,
             "tools/qualification/record.sh": ci.BUILDS,
             "test-fixtures/qualification/record.json": ci.BUILDS,
-            "test-fixtures/qualification/sidecar_contract_api.json": {
-                "api",
-                "codegen",
-            },
             "test-fixtures/qualification/sidecar_contract_apple.json": {
                 "swift",
                 "codegen",
@@ -74,7 +62,6 @@ class ClassificationTests(unittest.TestCase):
             "src/scripts/derive_agx_lut.py": ci.ALL,
             "src/apple/scripts/build-xcframework.sh": ci.ALL,
             "src/apple/ci_scripts/ci_post_clone.sh": ci.ALL,
-            "src/api/scripts/build-raw-ffi.sh": ci.ALL,
             ".github/workflows/web.yml": {"web", "ci"},
             ".github/workflows/version-sync.yml": {"release"},
             ".github/workflows/release-handoff.yml": {"release"},
@@ -92,31 +79,22 @@ class ClassificationTests(unittest.TestCase):
                 self.assertEqual(set(ci.dependencies(path)), set(expected))
 
     def test_platform_owned_trees_select_only_their_readers(self):
-        api = {"api", "maple", "web"}
         cases = {
             # linux.yml owns src/linux/**; no selector suite reads it.
             "src/linux/src/main.rs": set(),
             "src/linux/Cargo.lock": set(),
             "src/linux/packaging/install_smoke.py": set(),
             "src/linux/scripts/future.sh": set(),
-            # cloudflare.yml owns src/cloudflare/**; only the API's tree scan reads it.
-            "src/cloudflare/package.json": {"api"},
-            "src/cloudflare/scripts/patch-jsquash.mjs": {"api"},
-            "src/cloudflare/ssr/src/index.ts": {"api"},
-            "src/cloudflare/src/r2.ts": {"api"},
+            # cloudflare.yml owns src/cloudflare/**; no selector suite reads it.
+            "src/cloudflare/package.json": set(),
+            "src/cloudflare/scripts/patch-jsquash.mjs": set(),
+            "src/cloudflare/ssr/src/index.ts": set(),
+            "src/cloudflare/src/r2.ts": set(),
             # windows.yml is the only pull-request runner of these scripts.
             "src/windows/scripts/build-windows.sh": {"windows"},
             "src/windows/scripts/verify-native-architecture.ps1": {"windows"},
             "src/windows/scripts/test_build_windows.py": {"windows"},
-            # Benchmarks and tools that only the API's own suites import or run.
-            "src/api/scripts/bench-routes.ts": api,
-            "src/api/scripts/sqlite-bench/run.ts": api,
-            # Run by the Android, Apple, web and cross workflows.
-            "src/api/scripts/prewarm-temporal.ts": ci.ALL,
             # Lookalikes keep the conservative default.
-            "src/api/scripts/image-boot-smoke.sh": ci.ALL,
-            "src/api/scripts/new-tool.mjs": ci.ALL,
-            "src/api/tools/scripts/bench.ts": ci.ALL,
             "src/windows/Maple.WinUI/scripts/tool.ps1": ci.ALL,
             "src/linux-tools/build.rs": ci.ALL,
             "src/cloudflare-tools/index.ts": ci.ALL,
@@ -127,54 +105,11 @@ class ClassificationTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(set(ci.dependencies(path)), set(expected))
 
-    def test_api_scanned_client_trees_select_api(self):
-        root = SCRIPT.parent.parent
-        test = root / "src/api/src/db/no-mongodb-anywhere.test.ts"
-        declared = re.search(r"const roots = \[([^\]]*)\]", test.read_text())
-        self.assertIsNotNone(declared)
-        trees = {
-            (root / "src/api" / relative).resolve().relative_to(root).as_posix()
-            for relative in re.findall(r"'([^']+)'", declared.group(1))
-        }
-        self.assertIn("src/cloudflare/src", trees)
-        for tree in trees:
-            with self.subTest(tree=tree):
-                self.assertIn("api", ci.dependencies(f"{tree}/module.ts"))
 
-    def test_api_scripts_named_outside_the_api_keep_the_default(self):
-        root = SCRIPT.parent.parent
-        callers = subprocess.check_output(
-            [
-                "git",
-                "grep",
-                "-lIzE",
-                r"scripts/[A-Za-z0-9_./-]+\.ts",
-                "--",
-                ".",
-                ":!src/api",
-                ":!*.md",
-                ":!tools/ci_changes.py",
-                ":!tools/test_ci_*.py",
-            ],
-            cwd=root,
-        )
-        named = {
-            f"src/api/scripts/{name}"
-            for caller in os.fsdecode(callers).split("\0")[:-1]
-            for name in re.findall(
-                r"scripts/([\w./-]+\.ts)\b",
-                (root / caller).read_text(encoding="utf-8", errors="ignore"),
-            )
-            if (root / "src/api/scripts" / name).is_file()
-        }
-        self.assertEqual(named, set(ci.SHARED_API_SCRIPTS))
-        for path in named:
-            with self.subTest(path=path):
-                self.assertEqual(ci.dependencies(path), ci.ALL)
 
     def test_regression_suites_skip_unrelated_application_changes(self):
         for path in (
-            "src/api/src/routes/assets.ts",
+            "src/web/projects/maple-syrup/src/main.ts",
             "src/apple/Maple/App.swift",
             "src/raw-pipeline/raw-core/src/lib.rs",
             "docs/testing.md",
@@ -191,7 +126,7 @@ class ClassificationTests(unittest.TestCase):
     def test_union_and_empty(self):
         result, _ = ci.classify_paths(["docs/testing.md", "src/web/a", "src/windows/b"])
         self.assertEqual(
-            {key for key, value in result.items() if value}, {"api", "web", "windows"}
+            {key for key, value in result.items() if value}, {"web", "windows"}
         )
         self.assertTrue(all(ci.classify_paths([])[0].values()))
 
@@ -200,12 +135,10 @@ class ClassificationTests(unittest.TestCase):
         assets = apple + "Maple/Assets.xcassets/"
         cases = {
             "src/android/app/src/main/java/app/justmaple/aperture/ui/Presets.kt": {
-                "api",
                 "android",
             },
             apple
             + "Packages/MapleCore/Sources/MapleRender/Resources/builtin-presets.json": {
-                "api",
                 "android",
                 "web",
                 "maple",
@@ -224,12 +157,6 @@ class ClassificationTests(unittest.TestCase):
             assets + "Other.imageset/maple512.png": {"codegen", "swift"},
             "docs/design/maple-ui/components/nested/README.md": {"web"},
             "docs/design/maple-ui/components-other/slider.md": set(),
-            "src/api/src/routes/xmp.sidecar-contract.test.ts": {
-                "api",
-                "web",
-                "maple",
-                "codegen",
-            },
         }
         cases.update(
             {
@@ -250,25 +177,12 @@ class ClassificationTests(unittest.TestCase):
         for path in ci.METADATA:
             with self.subTest(path=path):
                 self.assertFalse(ci.dependencies(path))
-                self.assertEqual(ci.dependencies("src/web/" + path), {"api", "web"})
+                self.assertEqual(ci.dependencies("src/web/" + path), {"web"})
                 self.assertEqual(
                     ci.dependencies("src/raw-pipeline/vendor/pkg/" + path), ci.BUILDS
                 )
                 self.assertEqual(ci.dependencies("unknown/" + path), ci.ALL)
 
-    def test_api_imported_web_sources(self):
-        root = SCRIPT.parent.parent
-        for consumer in ("indexer/id.ts", "presets/builtin-presets-parity.test.ts"):
-            source = root / "src/api/src" / consumer
-            imports = set(re.findall(r"from '([^']*web/[^']+)'", source.read_text()))
-            self.assertTrue(imports, consumer)
-            for imported in imports:
-                path = (source.parent / imported).resolve().relative_to(root).as_posix()
-                with self.subTest(consumer=consumer, path=path):
-                    expected = {"api", "web"} | (
-                        {"swift"} if path in ci.swift_api_closure()[0] else set()
-                    )
-                    self.assertEqual(ci.dependencies(path), expected)
 
     def test_codegen_evidence_corpora_remain_covered(self):
         registry = (
@@ -277,7 +191,10 @@ class ClassificationTests(unittest.TestCase):
         )
         source = registry.read_text().split("fn corpus_paths(", 1)[1]
         paths = set(re.findall(r'"((?:src|test-fixtures)/[^"\n]+)"', source))
-        self.assertIn("src/api/src/routes/xmp.sidecar-contract.test.ts", paths)
+        self.assertIn(
+            "src/apple/Packages/MapleCore/Tests/MapleCoreTests/SidecarContractSupport.swift",
+            paths,
+        )
         for path in paths:
             with self.subTest(path=path):
                 self.assertIn("codegen", ci.dependencies(path))
@@ -399,7 +316,7 @@ class GitTests(unittest.TestCase):
     def test_push_entire_multicommit_range(self):
         self.commit("src/windows/app.cs")
         head = self.commit("src/web/app.ts")
-        self.assert_selected(self.push(self.base, head), {"api", "windows", "web"})
+        self.assert_selected(self.push(self.base, head), {"windows", "web"})
 
     def test_merge_group_cumulative_range_and_invalid_refs(self):
         self.git("checkout", "-q", "-b", "first-pr")
@@ -438,14 +355,14 @@ class GitTests(unittest.TestCase):
         )
 
     def test_deletion_and_cross_domain_rename(self):
-        before = self.commit("src/api/source.ts")
+        before = self.commit("src/maple/source.ts")
         destination = self.repo / "docs/moved.md"
         destination.parent.mkdir()
-        (self.repo / "src/api/source.ts").rename(destination)
+        (self.repo / "src/maple/source.ts").rename(destination)
         self.git("add", "-A")
         self.git("commit", "-qm", "rename")
         self.assert_selected(
-            self.push(before, self.git("rev-parse", "HEAD")), {"api", "maple", "web"}
+            self.push(before, self.git("rev-parse", "HEAD")), {"maple", "web"}
         )
         before = self.commit("src/windows/deleted.cs")
         (self.repo / "src/windows/deleted.cs").unlink()
@@ -463,7 +380,7 @@ class GitTests(unittest.TestCase):
         self.git("add", "-A")
         self.git("commit", "-qm", "rename")
         self.assert_selected(
-            self.push(before, self.git("rev-parse", "HEAD")), {"api", "windows", "web"}
+            self.push(before, self.git("rev-parse", "HEAD")), {"windows", "web"}
         )
 
     def test_pr_merge_base_ignores_base_only_changes_and_ref_drift(self):
@@ -473,7 +390,7 @@ class GitTests(unittest.TestCase):
         self.git("checkout", "-q", "--detach", head)
         drift = self.commit("src/raw-pipeline/later.rs")
         self.git("update-ref", "refs/remotes/origin/main", drift)
-        self.assert_selected(self.pr(event_base, head), {"api", "web"})
+        self.assert_selected(self.pr(event_base, head), {"web"})
 
     def test_missing_objects_empty_diff_and_non_commit(self):
         blob = self.git("rev-parse", "HEAD:README.md")
@@ -492,7 +409,7 @@ class GitTests(unittest.TestCase):
 
     def test_filenames_are_nul_delimited_and_never_shell_code(self):
         head = self.commit("src/web/line\nbreak\t$(touch PWNED) `touch BAD`.ts")
-        self.assert_selected(self.push(self.base, head), {"api", "web"})
+        self.assert_selected(self.push(self.base, head), {"web"})
         self.assertFalse((self.repo / "PWNED").exists())
         self.assertFalse((self.repo / "BAD").exists())
 

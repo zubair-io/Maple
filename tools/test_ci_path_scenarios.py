@@ -18,44 +18,15 @@ NARROWED_TREES = {
     "src/windows/scripts": "src/windows/scripts/build-windows.sh",
 }
 
-# PR #5401: server code, docs, the regenerated capability registry and the
-# API sidecar contract record it re-recorded.
-SERVER_ONLY_PR = (
-    "docs/capability-registry.json",
-    "docs/capability-registry.md",
+# A browser-editor PR: docs, the Hosted app, the shared library and the
+# runtime package the workflow fixture server loads.
+WEB_ONLY_PR = (
     "docs/features.md",
-    "docs/indexer-enrichment.md",
-    "src/api/.oxlintrc.json",
-    "src/api/src/db/repos/assets.mapleignore.ts",
-    "src/api/src/fs/browse.ts",
-    "src/api/src/fs/hidden-marker.ts",
-    "src/api/src/fs/mapleignore-guard.ts",
-    "src/api/src/fs/mapleignore.test.ts",
-    "src/api/src/fs/mapleignore.ts",
-    "src/api/src/fs/sidecar-io.ts",
-    "src/api/src/library/asset-trash.ts",
-    "src/api/src/library/folder-listing.ts",
-    "src/api/src/library/folder-trash.ts",
-    "src/api/src/library/relocate-asset.ts",
-    "src/api/src/library/relocate-geo.ts",
-    "src/api/src/library/upload-replacement.ts",
-    "src/api/src/routes/assets/trash.ts",
-    "src/api/src/routes/folders.mapleignore.test.ts",
-    "src/api/src/routes/folders.ts",
-    "src/api/src/routes/folders.upload.ts",
-    "src/api/src/routes/library/folder.test.ts",
-    "src/api/src/workers/dedupe.process-asset.ts",
-    "src/api/src/workers/discover/folder-ignore.test.ts",
-    "src/api/src/workers/discover/folder-ignore.ts",
-    "src/api/src/workers/discover/handle-event.ts",
-    "src/api/src/workers/discover/sweeper.ts",
-    "src/api/src/workers/discover/types.ts",
-    "src/api/src/workers/migration/canonical-backup-sidecars.ts",
-    "src/api/src/workers/migration/move-backup-asset.ts",
-    "src/api/src/workers/missing-reaper.control.test.ts",
-    "src/api/src/workers/missing-reaper.ts",
-    "src/api/src/workers/trash-gc.ts",
-    "test-fixtures/qualification/sidecar_contract_api.json",
+    "docs/web.md",
+    "src/maple/src/index.ts",
+    "src/web/projects/maple-common/src/lib/xmp/hosted-workflow-writer.service.ts",
+    "src/web/projects/maple-syrup/src/app/app.ts",
+    "src/web/e2e/workflow/fixture-server.ts",
 )
 RAW_PIPELINE_RECORDS = (
     "test-fixtures/qualification/synthetic_grey.json",
@@ -107,25 +78,15 @@ class PathScenarioTests(unittest.TestCase):
             with self.subTest(event=event):
                 self.assertEqual(raw_pipeline_triggered(event, paths), expected)
 
-    def test_server_only_pr_skips_platform_builds_and_gpu(self):
-        selected = self.selected(SERVER_ONLY_PR)
-        self.assertTrue({"api", "maple", "web", "codegen"} <= selected)
+    def test_web_only_pr_skips_platform_builds_and_gpu(self):
+        selected = self.selected(WEB_ONLY_PR)
+        self.assertEqual(selected, {"maple", "web"})
         self.assertFalse(selected & set(PLATFORM_BUILDS))
-        self.assertFalse(selected & {"release", "ci"})
-        self.assert_raw_pipeline(SERVER_ONLY_PR, False)
-
-    def test_server_only_pr_selects_swift_only_through_its_fixture_closure(self):
-        closure, complete = ci.swift_api_closure()
-        booted = [path for path in SERVER_ONLY_PR if path in closure]
-        self.assertTrue(complete)
-        self.assertIn("src/api/src/fs/browse.ts", booted)
-        self.assertIn("swift", self.selected(SERVER_ONLY_PR))
-        outside = [path for path in SERVER_ONLY_PR if path not in closure]
-        self.assertEqual(self.selected(outside), {"api", "maple", "web", "codegen"})
+        self.assertFalse(selected & {"release", "ci", "swift"})
+        self.assert_raw_pipeline(WEB_ONLY_PR, False)
 
     def test_sidecar_contract_records_select_only_their_suite(self):
         cases = {
-            "test-fixtures/qualification/sidecar_contract_api.json": {"api", "codegen"},
             "test-fixtures/qualification/sidecar_contract_apple.json": {
                 "swift",
                 "codegen",
@@ -158,7 +119,7 @@ class PathScenarioTests(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(self.selected([path]), set(ci.BUILDS))
                 self.assert_raw_pipeline([path], True)
-        mixed = [*SERVER_ONLY_PR, "src/raw-pipeline/raw-core/src/lib.rs"]
+        mixed = [*WEB_ONLY_PR, "src/raw-pipeline/raw-core/src/lib.rs"]
         self.assertEqual(self.selected(mixed), set(ci.BUILDS))
         self.assert_raw_pipeline(mixed, True)
 

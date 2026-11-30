@@ -9,7 +9,7 @@ test.use({
     ],
   },
 });
-for (const backend of ['hosted', 'self-hosted'] as const) {
+for (const backend of ['hosted'] as const) {
   for (const gpu of [false, true]) {
     test(`${backend}: real ${gpu ? 'WebGPU' : 'CPU'} before pixels, variants and original preservation`, async ({
       page,

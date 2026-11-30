@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { WHITE_BALANCE_PRESETS } from '../../projects/maple-common/src/lib/generated/white-balance-presets.generated';
 
-for (const deployment of ['Hosted', 'Self Hosted']) {
+for (const deployment of ['Hosted']) {
   for (const mode of [...WHITE_BALANCE_PRESETS, 'Sampled', 'Auto Tone']) {
     for (const profile of mode === 'Auto Tone' ? ['Auto', 'Neutral'] : ['Auto']) {
       test(`real ${deployment} ${mode} (${profile} profile) saves, undoes, reopens and exports RAW`, async ({
@@ -10,11 +10,9 @@ for (const deployment of ['Hosted', 'Self Hosted']) {
         await page.goto('/');
         await page.waitForFunction(() => Reflect.get(window, 'workflowTest')?.ready);
         const result = await page.evaluate(
-          ({ mode, deployment, profile }) =>
-            Reflect.get(window, 'workflowTest')[
-              deployment === 'Hosted' ? 'whiteBalanceWorkflow' : 'selfHostedWhiteBalance'
-            ](mode, profile),
-          { mode, deployment, profile },
+          ({ mode, profile }) =>
+            Reflect.get(window, 'workflowTest').whiteBalanceWorkflow(mode, profile),
+          { mode, profile },
         );
         for (const key of [
           'metadataPreserved',

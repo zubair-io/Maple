@@ -1,8 +1,5 @@
 {
   "targets": {
-    "listing": {
-      "limitMet": true
-    },
     "preview": {
       "limitMet": false,
       "limitMs": 150,

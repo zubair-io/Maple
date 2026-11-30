@@ -29,7 +29,7 @@ echo "Synced raw-wasm pkg/ -> projects/maple-common/src/lib/raw-pipeline/pkg/"
 # `new Worker(new URL())` that lives inside a worker bundle (a nested worker).
 # So at runtime `import.meta.url` is the chunk URL at the server root and the
 # spawn resolves to `/workerHelpers.js`, which 404s in BOTH the dev server and
-# the src/api production static server. `initThreadPool` then times out and
+# the production static server. `initThreadPool` then times out and
 # every session silently falls back to single-threaded.
 #
 # Fix: spawn a dedicated worker-side entry by a hash-free URL under the app

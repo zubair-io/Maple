@@ -82,26 +82,6 @@ pub const fn corpus_paths(source: EvidenceSource) -> &'static [&'static str] {
                 "src/apple/Packages/MapleCore/Tests/MapleCoreTests/XMPPassthroughTests.swift",
                 "src/apple/Packages/MapleCore/Sources/MapleFormats/XmpMetadata+Empty.swift",
             ],
-            EvidenceSource::SidecarContractApi => {
-                &[
-                    "src/api/src/routes/xmp.sidecar-contract.test.ts",
-                    "src/api/src/routes/xmp.ts",
-                    "src/api/src/routes/xmp-change.ts",
-                    "src/api/src/routes/xmp-path-auth.ts",
-                    "src/api/src/routes/folders.upload.ts",
-                    "src/api/src/routes/folders.upload-sidecar-admission.ts",
-                    "src/api/src/fs/primary-replacement-admission.ts",
-                    "src/api/src/fs/errno-code.ts",
-                    "src/api/src/fs/root.ts",
-                    "src/api/src/fs/relocate-replace-fence.ts",
-                    "src/api/src/xmp",
-                    "src/api/src/fs/sidecar-io.ts",
-                    "src/api/src/fs/sidecar-write-order.ts",
-                    "src/api/src/fs/xmp-conditional.ts",
-                    "src/api/src/fs/xmp.ts",
-                    "src/api/src/fs/xmp-sidecar-path.ts",
-                ]
-            }
             EvidenceSource::GpuChainParityLavapipe | EvidenceSource::GpuChainParityMetal => &[
                 "src/raw-pipeline/raw-wasm/src/gpu_render.rs",
                 "src/raw-pipeline/raw-wasm/src/gpu_render",

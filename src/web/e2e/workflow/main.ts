@@ -4,16 +4,6 @@ import { editorHistory } from './editor-history';
 import { variantWriter } from './variant-writer';
 import { variantPreviewCache } from './variant-preview-cache';
 import { whiteBalanceWorkflow } from './white-balance-workflow';
-import { selfHostedWhiteBalance } from './self-hosted-white-balance';
-import { selfHostedVariantWriter } from './self-hosted-variant-writer';
-import {
-  selfHostedEditorHistory,
-  selfHostedRejectedHistory,
-  selfHostedConcurrentStage,
-  selfHostedConcurrentGate,
-  selfHostedConcurrentClient,
-  selfHostedConcurrentRead,
-} from './self-hosted-editor-history';
 import { HostedWorkflowWriterService } from '../../projects/maple-common/src/lib/xmp/hosted-workflow-writer.service';
 import { createEnvironmentInjector, Injector, type EnvironmentInjector } from '@angular/core';
 import { FolderAccessService } from '../../projects/maple-common/src/lib/folder-access/folder-access.service';
@@ -93,13 +83,6 @@ async function publishFixtureWorkflow(
 Object.assign(window, {
   workflowTest: {
     variantWriter,
-    selfHostedVariantWriter,
-    selfHostedEditorHistory,
-    selfHostedRejectedHistory,
-    selfHostedConcurrentStage,
-    selfHostedConcurrentGate,
-    selfHostedConcurrentClient,
-    selfHostedConcurrentRead,
     repeatedWorkflow,
     ready: true,
     editorHistory,
@@ -466,7 +449,6 @@ Object.assign(window, {
     },
     variantPreviewCache,
     whiteBalanceWorkflow,
-    selfHostedWhiteBalance,
     async checkpoints(row: unknown, input: string) {
       const environment = injector();
       const root = await navigator.storage.getDirectory();

@@ -9,10 +9,6 @@ import {
   HOSTED_SECURITY_HEADERS,
 } from './hosted-security-header-contract.ts';
 import { HOSTED_UPDATE_CONTROL_PATH } from '../e2e/support/production-update-contract.ts';
-import {
-  SELF_HOSTED_THUMBNAIL_CACHE_PROBE,
-  SELF_HOSTED_UNCACHED_API_PROBES,
-} from '../e2e/support/production-cache-contract.ts';
 
 if (!process.env.DIST) {
   console.error('Set DIST to the browser dist dir');
@@ -31,11 +27,6 @@ const UPDATE_VERSION_ROOTS = new Map([
 let activeDist = DIST;
 const PORT = Number(process.env.PORT ?? 4300);
 const API_UNAVAILABLE_STATUS = Number(process.env.API_UNAVAILABLE_STATUS ?? 0);
-const SELF_HOSTED_CACHE_FIXTURES = process.env.MAPLE_E2E_SELF_HOSTED_CACHE_FIXTURES === '1';
-const SELF_HOSTED_CACHE_FIXTURE_PATHS = new Set([
-  SELF_HOSTED_THUMBNAIL_CACHE_PROBE,
-  ...SELF_HOSTED_UNCACHED_API_PROBES,
-]);
 const SECURITY_HEADERS =
   process.env.MAPLE_HOSTED_SECURITY_POLICY === '0'
     ? CROSS_ORIGIN_ISOLATION_HEADERS
@@ -101,11 +92,6 @@ function unavailableApiResponse(pathname) {
   return null;
 }
 
-function selfHostedCacheFixtureResponse(pathname) {
-  if (!SELF_HOSTED_CACHE_FIXTURES || !SELF_HOSTED_CACHE_FIXTURE_PATHS.has(pathname)) return null;
-  return productionResponse(JSON.stringify({ pathname }), 'application/json');
-}
-
 async function hostedUpdateControlResponse(req, pathname) {
   if (UPDATE_DIST === undefined) return undefined;
   if (`${req.method} ${pathname}` !== `POST ${HOSTED_UPDATE_CONTROL_PATH}`) return undefined;
@@ -143,11 +129,7 @@ async function handle(req) {
 
 async function route(req) {
   const pathname = new URL(req.url).pathname;
-  return (
-    (await hostedUpdateControlResponse(req, pathname)) ??
-    selfHostedCacheFixtureResponse(pathname) ??
-    handle(req)
-  );
+  return (await hostedUpdateControlResponse(req, pathname)) ?? handle(req);
 }
 
 Bun.serve({ port: PORT, fetch: route });

@@ -63,7 +63,7 @@ const WEB_UNQUALIFIED: Capability = Capability {
     export_paths: &[ExportPath::Wasm],
     groups: &[],
     fields: &[],
-    integration: &[EvidenceSource::SidecarContractApi],
+    integration: &[EvidenceSource::GpuChainParityLavapipe],
     qualification: &[],
 };
 

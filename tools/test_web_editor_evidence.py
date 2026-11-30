@@ -29,10 +29,10 @@ def report():
         }
 
     return {
-        "stats": {"expected": 26, "unexpected": 0, "skipped": 0, "flaky": 0},
+        "stats": {"expected": 13, "unexpected": 0, "skipped": 0, "flaky": 0},
         "suites": [
-            suite("white-balance-workflow.spec.ts", 24),
-            suite("lens-gesture-workflow.spec.ts", 2),
+            suite("white-balance-workflow.spec.ts", 12),
+            suite("lens-gesture-workflow.spec.ts", 1),
         ],
         "errors": [],
     }
@@ -41,10 +41,10 @@ def report():
 class EditorEvidenceTests(unittest.TestCase):
     def test_keeps_original_mode_and_lens_evidence_separate(self):
         outputs = split_reports(report())
-        self.assertEqual(outputs["wb-auto-tone-results.json"]["stats"]["expected"], 24)
-        self.assertEqual(outputs["lens-gesture-results.json"]["stats"]["expected"], 2)
+        self.assertEqual(outputs["wb-auto-tone-results.json"]["stats"]["expected"], 12)
+        self.assertEqual(outputs["lens-gesture-results.json"]["stats"]["expected"], 1)
 
-    def test_twenty_six_cases_cannot_hide_a_lost_original_case(self):
+    def test_thirteen_cases_cannot_hide_a_lost_original_case(self):
         candidate = report()
         original = candidate["suites"][0]["suites"][0]["specs"][0]["tests"].pop()
         candidate["suites"][1]["suites"][0]["specs"][0]["tests"].append(original)

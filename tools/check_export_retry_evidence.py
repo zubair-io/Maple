@@ -1,4 +1,4 @@
-"""Require exact browser (#4107) and HTTP/IndexedDB/native (#4111) retry evidence."""
+"""Require exact browser (#4107) retry evidence."""
 
 import json
 import sys
@@ -11,24 +11,15 @@ def specs_in(suite):
         yield from specs_in(child)
 
 
-def scenario_titles(self_hosted=False):
-    if self_hosted:
-        return {
-            "Self Hosted retry retains original identities through HTTP/IndexedDB "
-            + scenario
-            for scenario in (
-                "acknowledged repeated retry",
-                "lost acknowledgement and reload",
-            )
-        }
+def scenario_titles():
     return {
         f"browser export retry protects original identities: {scenario}"
         for scenario in ("new", "legacy", "legacy-filtered", "missing", "unrelated")
     }
 
 
-def validate(report, self_hosted=False):
-    expected = scenario_titles(self_hosted)
+def validate(report):
+    expected = scenario_titles()
     count = len(expected)
     stats = report["stats"]
     if (
@@ -59,6 +50,5 @@ def validate(report, self_hosted=False):
 
 
 if __name__ == "__main__":
-    self_hosted = len(sys.argv) > 2 and sys.argv[2] == "self-hosted"
-    count = validate(json.loads(Path(sys.argv[1]).read_text()), self_hosted=self_hosted)
+    count = validate(json.loads(Path(sys.argv[1]).read_text()))
     print(f"Verified {count} export original-protection cases")

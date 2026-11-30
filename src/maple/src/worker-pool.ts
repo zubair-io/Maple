@@ -14,7 +14,7 @@
  *
  * This pool provides EVENT-LOOP RESPONSIVENESS, not crash isolation — see
  * `native-worker-entry.ts`'s module doc and `README.md` § "Execution model".
- * The API server's own `src/api/src/ffi/` child-PROCESS pool is unrelated
+ * The Just Maple server's own child-PROCESS pool is unrelated
  * and unaffected by anything in this file.
  */
 
@@ -192,7 +192,7 @@ class NativeWorkerPool {
    * during the wait, and multiple in-flight calls overlap this delay rather
    * than serializing it — so this was never at risk of violating this
    * epic's "no main-thread stall > 1ms" budget, but it is a real, measurable
-   * per-call latency win given that `src/api/scripts/bench-maple-vs-sharp.ts`
+   * per-call latency win given that the server's sharp comparison bench
    * reports timings to two decimal places.
    */
   private handleResponse(poolWorker: PoolWorker, response: WorkerResponse): void {

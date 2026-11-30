@@ -201,7 +201,7 @@ encoder's assembly.
 
 ```sh
 ./gradlew --no-daemon -PmapleAbis=arm64-v8a assembleDebug assembleDebugAndroidTest testDebugUnitTest lintDebug
-scripts/with-cloud-api.sh ./gradlew --no-daemon connectedDebugAndroidTest
+./gradlew --no-daemon connectedDebugAndroidTest
 cargo test --manifest-path native/Cargo.toml --lib
 ```
 
@@ -510,14 +510,13 @@ Retry owners. Refresh reloads the active owner; Retry preserves loaded pages. A 
 `CloudTimelineViewModel` clears stale results on account/server changes and sign-out. Loading, empty
 and error states remain distinct (`CloudTimelinePanel.kt`). Both tabs open Preview/Edit with their
 loaded results as the filmstrip and save via conditional cloud XMP writes above.
-`CloudTimelineIntegrationTest` runs against the real API through `scripts/with-cloud-api.sh`.
 
 ### Panoramas
 
 Select two or more photos in a connected server's folder and choose **Merge to panorama…**: the
 server previews and stitches, Android follows the jobs and opens the output in Preview. Include and
 Exclude seam regions can be drawn or typed on the preview where the server supports them. See
-[pano.md § Android client](../../docs/pano.md#android-client-5994) and `PanoramaIntegrationTest`.
+[pano.md § Android client](../../docs/pano.md#android-client-5994).
 
 ### RAW+JPEG pairs
 
@@ -543,17 +542,13 @@ Write-path audit:
   folds, keeps both names occupied for create/upload, and renames/trashes only the
   explicitly selected document. It never silently changes a hidden companion.
 
-`CloudStackPairIntegrationTest` proves one real-API tile, pair rename and pair trash,
-checking both originals' hashes before trash. Run it through `scripts/with-cloud-api.sh`
-with a built API native library and `-Pandroid.testInstrumentationRunnerArguments.class=app.justmaple.aperture.CloudStackPairIntegrationTest`.
-
 Connected servers also appear in the system Files app and every app's document
 picker as **Maple Cloud** (`MapleDocumentsProvider`): browse, on-demand
 downloads, server thumbnails, create/upload, rename and trash where the server
 allows, with change-feed refresh. Originals and existing sidecars stay
 read-only there. See [Android documents provider](../../docs/android-documents-provider.md).
-Its device tests need a real Maple API: run them through
-`scripts/with-cloud-api.sh ./gradlew connectedDebugAndroidTest`.
+The real-server device tests for the cloud features left this repository with the
+server (#6301).
 
 Numeric raster availability is generated from the Rust raster validator and cross-checked by the
 native test. RAW-only sliders are hidden for raster inputs and rejected by the native boundary.

@@ -9,7 +9,6 @@ import sys
 # Apple/packages are pinned reusable validations before tagging main, and direct
 # PR runs before merging the version bump. The other consumers run on both.
 REQUIRED_WORKFLOWS = {
-    "API tests": ("pull_request", "push", "merge_group"),
     "Android": ("pull_request", "push", "merge_group"),
     "apple": ("pull_request", "merge_group"),
     "cross": ("pull_request", "push", "merge_group"),
@@ -18,7 +17,6 @@ REQUIRED_WORKFLOWS = {
     "web": ("pull_request", "push", "merge_group"),
     "windows": ("pull_request", "push", "merge_group"),
     "cloudflare": ("merge_group",),
-    "face-clustering": ("merge_group",),
     "linux": ("merge_group",),
     "raw-pipeline": ("merge_group",),
 }

@@ -6,7 +6,7 @@ import * as path from 'node:path';
 import { maple } from '../src/maple/src/index';
 
 const root = path.resolve(import.meta.dir, '..');
-const sharp = require(require.resolve('sharp', { paths: [path.join(root, 'src/api')] }));
+const sharp = require(require.resolve('sharp', { paths: [path.join(root, 'src/maple')] }));
 const output = path.join(root, 'test-fixtures/raster-metadata');
 const fields = [
   'width',

@@ -1,46 +1,43 @@
-# Maple Web — Angular Workspace (Hosted + Self-Hosted)
+# Maple Web — Angular Workspace
 
-Maple photo editor, Web variants. The full RAW pipeline runs in the browser via WebAssembly
-(`raw-wasm`) on both variants. See `docs/web.md` and `docs/architecture.md`.
+Maple photo editor for the browser. The full RAW pipeline runs in the browser via WebAssembly
+(`raw-wasm`). See `docs/web.md` and `docs/architecture.md`.
 
-Two applications share one Angular library:
+One application and one shared Angular library:
 
 - **`maple-syrup`** — browser-only. No server, no account, no database. `/` is a Landing page
   with "Open a photo" / "Open a folder" CTAs; the folder CTA is hidden on browsers that lack the
   File System Access API (Safari / Firefox), which see an explanatory banner instead. Service
   worker enabled (offline app shell). Deploys to Cloudflare Pages / Netlify / Vercel / Apache /
   nginx — see `DEPLOY.md`.
-- **`maple`** — paired with the Bun + Elysia API (`src/api/`). `/` redirects to
-  `/browse` because the server already hosts the library. Its service worker keeps the app shell
-  and HTTP thumbnails available from cache while library APIs remain authoritative.
 
-Both apps are powered by the shared `maple-common` library, which owns all components, shells,
-state, and the XMP pipeline.
+`maple-syrup` is powered by the shared `maple-common` library, which owns all components, shells,
+state, and the XMP pipeline. The Self Hosted web app (maple.lawrence.io) builds on the same library
+from the GitLab repository `maple/just-maple`, which is why `maple-common` still carries the
+self-hosted services.
 
 ## Workspace structure
 
 ```
-angular.json            workspace configuration (two applications + one library)
-package.json            npm scripts: start:syrup / start:maple / build:* / etc.
+angular.json            workspace configuration (one application + one library)
+package.json            npm scripts: start:syrup / build:syrup / etc.
 tsconfig*.json          TypeScript configurations
 ngsw-config.hosted.json Hosted service worker assets (no server API caches)
-ngsw-config.json        Self Hosted service worker assets + thumbnail API cache
 DEPLOY.md               Production deploy instructions for maple-syrup
 projects/
   maple-syrup/         Hosted SPA — Landing + /browse + /edit/:id
     src/app/landing/    LandingComponent (two CTAs + Safari/Firefox fallback banner)
-  maple/    Self-Hosted SPA — /browse + /edit/:id, talks to the Bun API
   maple-common/         Shared library: models, services, components, shells, XMP pipeline
 _design-reference/      React-via-CDN prototype (visual/interaction reference — NOT production)
 ```
 
 Hosted-vs-Self-Hosted backend selection is an injection token in `maple-common`
-(`LIBRARY_BACKEND`: `'hosted' | 'self-hosted'`); each app provides the appropriate value in its
-`app.config.ts`.
+(`LIBRARY_BACKEND`: `'hosted' | 'self-hosted'`); `maple-syrup` provides `'hosted'` in its
+`app.config.ts`, and the Just Maple web app provides `'self-hosted'`.
 
 ### What's in `maple-common`
 
-All UI components and domain logic live here and are tree-shaken into the `maple` bundle:
+All UI components and domain logic live here and are tree-shaken into the `maple-syrup` bundle:
 
 - **Shells**: `BrowseShellComponent`, `EditorShellComponent`
 - **Browse components**: `FolderTreeComponent`, `AssetGridComponent`, `DropZoneComponent`
@@ -78,12 +75,11 @@ Then start the dev server:
 cd src/web
 bun install                        # the workspace is bun-locked (bun.lock); there is no npm lockfile
 bun run start:syrup                # maple-syrup at http://localhost:4200/
-bun run start:maple                # maple at http://localhost:4201/
-# For backwards compatibility, `bun start` aliases start:maple.
+# `bun start` aliases start:syrup.
 ```
 
-`start` and `build` re-run the two commands above automatically, via
-`prestart`/`prebuild` npm hooks (the `raw-wasm` script in `package.json`);
+`start:syrup` and `build:syrup` re-run the two commands above automatically, via
+`prestart:syrup`/`prebuild:syrup` npm hooks (the `raw-wasm` script in `package.json`);
 `build.sh` no-ops in well under a second once `pkg/` is already current for the
 checked-out Rust source, so the hook is cheap on a warm tree. **`npm test` /
 `bun run test` has no equivalent `pretest` hook** — in a fresh clone or
@@ -110,13 +106,10 @@ bun run test Maple-common               # or: bun run test maple / maple-syrup
 
 ```bash
 npm run build:syrup                     # → dist/maple-syrup/browser/
-npm run build:maple                # → dist/maple/browser/
 ```
 
-Both outputs include `ngsw-worker.js` / `ngsw.json`, `pkg/raw_wasm_bg.wasm`, and
-`manifest.webmanifest`. Hosted omits API response caches; Self Hosted includes
-its thumbnail response cache.
-The Bun API's static-UI handler serves `dist/maple/browser/`.
+The output includes `ngsw-worker.js` / `ngsw.json`, `pkg/raw_wasm_bg.wasm`, and
+`manifest.webmanifest`, with no server API response caches.
 
 ## Deploy
 
@@ -142,11 +135,10 @@ Cross-Origin-Embedder-Policy: require-corp
 
 Where they're set:
 
-| Context                        | Mechanism                                                                                                             |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------- |
-| Bun API (`src/api/`)           | `onBeforeHandle` hook in `src/api/src/index.ts` plus explicit `Response` headers in `src/api/src/routes/static_ui.ts` |
-| Angular dev server (both apps) | `architect.serve.options.headers` in `src/web/angular.json`                                                           |
-| `maple-syrup` production       | `projects/maple-syrup/public/_headers`, checked against `scripts/hosted-security-header-contract.ts`                  |
+| Context                  | Mechanism                                                                                            |
+| ------------------------ | ---------------------------------------------------------------------------------------------------- |
+| Angular dev server       | `architect.serve.options.headers` in `src/web/angular.json`                                          |
+| `maple-syrup` production | `projects/maple-syrup/public/_headers`, checked against `scripts/hosted-security-header-contract.ts` |
 
 The same Hosted contract adds a least-privilege CSP, `nosniff`,
 `Referrer-Policy: no-referrer`, and a Permissions Policy that disables camera,

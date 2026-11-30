@@ -99,8 +99,6 @@ class WorkflowAndScriptSelectionTests(unittest.TestCase):
     def test_scripts_no_mac_job_reaches_skip_only_the_mac_jobs(self):
         everything_but_mac = ci.ALL - {"swift"}
         for path in (
-            # Run by face-clustering.yml alone.
-            "src/scripts/test_face_clustering.sh",
             "src/scripts/halo_check.py",
             "src/scripts/pano_metrics.py",
             "src/scripts/acr-reference/test_reference_settings.py",

@@ -128,11 +128,9 @@ class WorkflowTests(unittest.TestCase):
     def test_combined_group_events_and_cross_gates(self):
         names = (
             "android",
-            "api",
             "apple",
             "cloudflare",
             "cross",
-            "face-clustering",
             "linux",
             "maple-types",
             "publish-package",
@@ -283,8 +281,6 @@ class WorkflowTests(unittest.TestCase):
     def test_workflow_gates_cover_every_job_and_selection(self):
         for name in (
             "android",
-            "api",
-            "api-image",
             "windows",
             "web",
             "maple-types",
@@ -441,8 +437,6 @@ class WorkflowTests(unittest.TestCase):
             workflow(name)["jobs"]["result"]["name"]
             for name in (
                 "android",
-                "api",
-                "api-image",
                 "windows",
                 "web",
                 "maple-types",
@@ -454,8 +448,6 @@ class WorkflowTests(unittest.TestCase):
             set(names),
             {
                 "Android result",
-                "API result",
-                "API image result",
                 "Windows result",
                 "Web result",
                 "Maple types result",
@@ -465,7 +457,7 @@ class WorkflowTests(unittest.TestCase):
         )
 
     def test_release_names_and_native_trigger_coverage(self):
-        for name in ("android", "api", "windows", "web", "maple-types", "cross"):
+        for name in ("android", "windows", "web", "maple-types", "cross"):
             self.assertIn("pull_request", workflow(name)[True])
             self.assertIsNone(workflow(name)[True]["pull_request"])
         paths = workflow("publish-package")[True]["pull_request"]["paths"]

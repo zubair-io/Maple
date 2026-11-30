@@ -16,7 +16,7 @@ Treat these as invariants. If you're about to violate one, stop and ask.
 
 1. **Non-destructive only.** Original files are never modified. All edits go to `.xmp` sidecars. The sidecar is the contract; the pixels are derived.
 2. **Scene-referred pipeline.** The working space is linear Rec.2020 D65 at f32. Exposure is a linear multiply. A single view transform at the end of the chain compresses scene range into display range. Nothing before the view transform clips.
-3. **One Rust core, one GPU chain, four bindings.** Color math (decode, demosaic, calibration, LUT generation, dehaze, deconvolution) lives in `src/raw-pipeline/raw-core`; the GPU develop chain is a single wgpu/WGSL implementation in `src/raw-pipeline/raw-gpu` gated against the CPU reference. The core reaches Apple as a C-FFI static library (xcframework), browsers as WebAssembly, the API as a `bun:ffi` dylib, and Windows as a directly linked DLL. See `docs/architecture.md`.
+3. **One Rust core, one GPU chain, four bindings.** Color math (decode, demosaic, calibration, LUT generation, dehaze, deconvolution) lives in `src/raw-pipeline/raw-core`; the GPU develop chain is a single wgpu/WGSL implementation in `src/raw-pipeline/raw-gpu` gated against the CPU reference. The core reaches Apple as a C-FFI static library (xcframework), browsers as WebAssembly, Node/Bun hosts (the `@justmaple/maple` package in `src/maple`) as a `bun:ffi` dylib, and Windows as a directly linked DLL. See `docs/architecture.md`.
 4. **Parity before features.** Pixel parity between Apple and Web is a merge gate, not an aspiration. See `docs/testing.md` for the harness.
 5. **Performance is a product feature.** Target: slider tick renders a new preview inside 16ms on supported hardware. No feature ships that breaks that budget on the reference scene set.
 6. **Finish the work — no placeholder shortcuts.** Ship complete, working implementations. Never leave stubs, `TODO`/`FIXME` gaps, hard-coded fake data, empty handlers, or "wire this up later" holes dressed up to look done. If something genuinely can't be completed in one pass, **stop and say what's blocking** — don't paper over it. The only allowed exception is deliberate, incremental staging that is tracked by a referenced ticket and called out explicitly in the code (e.g. an overlay gated behind `#629` with a comment saying so); a silent placeholder is never acceptable. When in doubt, do the real thing.
@@ -37,7 +37,6 @@ Treat these as invariants. If you're about to violate one, stop and ask.
 | GPU pipeline  | wgpu → Metal                          | wgpu → WebGPU (WASM-CPU fallback)  | One WGSL chain in `raw-gpu`    |
 | Sidecar I/O   | Custom XMP writer in Swift            | Custom XMP writer in TypeScript    | Schema validated on both sides |
 | Thumbnails    | `CGImageSource` + disk cache          | WASM thumb extraction + IndexedDB  | —                              |
-| API (web)     | —                                     | Angular `HttpClient` → Bun/Elysia  | Shared DTO types via codegen   |
 | Offline (web) | —                                     | Angular service worker + IndexedDB | —                              |
 
 ## Project layout
@@ -67,22 +66,18 @@ src/
     maple-pano/               # Panorama stitching
     codegen/                  # Rust → Swift/TS/SCSS/WGSL generator (run via tools/codegen.sh)
   web/                        # Angular workspace
-    projects/maple/           # Self Hosted library app, served by the API
     projects/maple-syrup/     # Maple Hosted: browser-only app (Azure Blob deploy) + Maple UI gallery
     projects/maple-common/    # Shared library (components, stores, render worker, XMP)
     e2e/                      # Playwright
-  api/                        # Bun + Elysia + SQLite (Self Hosted backend, indexer, workers)
-    src/                      # routes, auth, db, workers, indexer, enrichment, fs, ffi, ...
-    native/                   # libmaple_core dylib consumed via bun:ffi
+  maple/                      # @justmaple/maple npm package: the Rust core for Node/Bun via bun:ffi
   windows/                    # Rust host crate + WinUI 3 (C#) shell
   cloudflare/                 # Thumbnail-cache Worker (R2 edge cache)
-  scripts/                    # Colour/pano/search harnesses, compare_images.py, dev-self-hosted.sh
+  scripts/                    # Colour/pano/search harnesses, compare_images.py
 tools/                        # File-budget gates, codegen.sh, maple-ui contract check, calibration
 test-fixtures/                # RAWs gitignored; ACR references, budgets.json, corpora committed
 
 docs/                         # See docs/README.md for the index
-  architecture.md features.md pipeline.md apple.md web.md api.md server-api.md
-  indexer-enrichment.md windows.md xmp-canonical-format.md caching.md zoom.md pano.md
+  architecture.md features.md pipeline.md apple.md web.md windows.md xmp-canonical-format.md caching.md zoom.md pano.md
   testing.md best-practices.md unified-component-catalog.md design/maple-ui/components/
 ```
 
@@ -93,7 +88,6 @@ docs/                         # See docs/README.md for the index
 - **Adding a Swift view?** Read `docs/best-practices.md` § "Swift". TL;DR: `@Observable`, actor-isolated I/O, generation-counter guards for async state.
 - **Touching the XMP schema?** Read `docs/xmp-canonical-format.md`. Schema changes are versioned; passthrough XML preserves unknown fields byte-for-byte.
 - **Writing Rust?** The house style is `.claude/skills/rust-style/SKILL.md` (the `rust-style` skill): the Google Rust Style Guide adapted to Maple, with the repo's stricter invariants (no panics on bad input, determinism, no render-loop allocation) listed first.
-- **Touching the describe stage?** Read `docs/indexer-enrichment.md` § describe first — it covers the structured `VisionDoc`, the preview-stage dependency, and the no-XMP-for-derived-data invariant. qwen2.5-vl is the sole OCR source.
 
 ## Build & test — Apple
 
@@ -179,7 +173,6 @@ python3 src/scripts/compare_images.py \
 ```bash
 # Dev server
 cd src/web
-bun run start:maple           # `maple` (Self Hosted UI) on http://localhost:4201
 bun run start:syrup           # `maple-syrup` (browser-only) on http://localhost:4200
 
 # Build/rebuild WASM — required once in every fresh clone or worktree before
@@ -203,23 +196,13 @@ bun x ng test maple-common   # `bun run test` is bare `ng test` with no default 
 bun x ng test maple
 ```
 
-To load a RAW file in dev automation without the native picker, drop it into `projects/maple/public/test.dng` and feed it into the hidden `<input type="file">` via `DataTransfer`. Setting `input.files` programmatically does not fire `change` — the synthetic event is required.
+To load a RAW file in dev automation without the native picker, drop it into `projects/maple-syrup/public/test.dng` and feed it into the hidden `<input type="file">` via `DataTransfer`. Setting `input.files` programmatically does not fire `change` — the synthetic event is required.
 
 **Canvas color-space (Web):** on WebGPU-capable browsers the live canvas routes through `render_bytes_gpu` (the GPU live path); `render_bytes` (WASM-CPU) is the fallback when WebGPU is unavailable. The Rust `WebLiveSession::open` (`src/raw-pipeline/raw-wasm/src/web_live_session.rs`) configures the canvas surface as **display-P3** once at session open; the render worker (`src/web/projects/maple-common/src/lib/raw-pipeline/raw-pipeline.worker.ts`) only reports the achieved tag. This matches the wide-gamut output of the core; do not assume an sRGB canvas. See `docs/web.md`.
 
-## Build & test — API (Bun / Self Hosted)
+## The Maple server lives in Just Maple
 
-```bash
-cd src/api
-bun install
-bun test                      # unit + integration tests
-bun run dev                   # Elysia on http://localhost:3000
-
-# Native core as a bun:ffi dylib (rebuild after raw-core / raw-ffi changes)
-./src/api/scripts/build-raw-ffi.sh
-```
-
-The API serves the pre-built `src/web` Angular bundle for a complete Self Hosted deploy. Pipeline stages, the discover sweep, user jobs, folder imports and scheduled maintenance (including the auth expiry sweep and the nightly SQLite backup, which no longer run in the API process) run on a Temporal server, `127.0.0.1:7233` unless Settings → Workers says otherwise; `temporal server start-dev` is enough for development, and `bun test` starts its own. `docs/temporal.md` covers the lanes, outages and the one-namespace-per-server rule. There is no database service to start: the whole library index is one SQLite file at `./data/maple.sqlite` (override via `MAPLE_SQLITE_PATH`), which the server creates and migrates on its first boot.
+The Self Hosted server (Bun + Elysia + SQLite + Temporal) and its web app (maple.lawrence.io) moved to the GitLab repository `maple/just-maple` (#6301). That repository builds the Rust core from this one, so a `raw-core`, `raw-ffi` or `src/maple` change reaches the server on its next core bump. This repository keeps the editor apps, the browser-only editor (mapleeditor.com), `maple-common` and the shared Rust core; do not add server code here.
 
 ## Build & test — Rust core
 
@@ -279,7 +262,7 @@ Verify with `cargo config get build.rustc-wrapper` and `sccache -s` (hits appear
 ### Parallel agents and shared CI
 
 - **Rebase once, right before merge.** Every push restarts the whole CI suite. While iterating, push a fix once and do not chase `main` with repeated rebases. When the PR is otherwise ready, rebase onto the current `main` once (or earlier if GitHub reports a real conflict, merge state `DIRTY`), so the required checks run against the base the PR will land on. That one rebase is the merge contract; the rule is about not rebasing on every `main` advance in between.
-- **Silent reinterpretation needs a converter (#5007).** There is no pipeline output version to bump anymore, and evidence records are gated only on their corpus, so a colour change needs no version bump and no record re-recording. But a change that alters what an already-stored sidecar value _means_ must ship a per-field, load-time converter in the same PR — a version stamp on the affected field plus conversion into the current frame on load, following the `papp:WbScaleVersion` pattern (`docs/xmp-canonical-format.md`) with implementations in raw-core and each platform reader, pinned by tests. No converter, no merge. A semantics-version bump (for example a new `WbScaleVersion`) must also re-record `sidecar_contract_apple` and `sidecar_contract_api` in the same PR — no version gate remains to stale them automatically. Pure pixel-math changes need nothing beyond the colour harness.
+- **Silent reinterpretation needs a converter (#5007).** There is no pipeline output version to bump anymore, and evidence records are gated only on their corpus, so a colour change needs no version bump and no record re-recording. But a change that alters what an already-stored sidecar value _means_ must ship a per-field, load-time converter in the same PR — a version stamp on the affected field plus conversion into the current frame on load, following the `papp:WbScaleVersion` pattern (`docs/xmp-canonical-format.md`) with implementations in raw-core and each platform reader, pinned by tests. No converter, no merge. A semantics-version bump (for example a new `WbScaleVersion`) must also re-record `sidecar_contract_apple` in the same PR — no version gate remains to stale them automatically. Pure pixel-math changes need nothing beyond the colour harness.
 - **Heavy local suites one at a time.** Check `uptime` first and wait if the one-minute load is above about 40; never use broad `pkill -f` patterns, stop only the processes you started, by PID.
 
 ## Objective color testing — embedded camera JPEG
@@ -342,17 +325,13 @@ If a new feature adds allocation inside the render loop, it does not ship. If it
 - **Don't keep template scaffold code around.** If an Xcode or Angular generator leaves a placeholder (`ContentView`, `AppComponent` hello-world), delete it when you replace it.
 - **Prefer functional, immutable style.** Compute a value through immutable bindings (a ternary or a helper call) and early-return guards instead of mutating one binding across successive `if` branches — each binding is named once and the code reads as a pipeline of values. In TypeScript that means `const` over a reassigned `let`; in Swift use `let` (not `var`) and in Rust `let` (not `let mut`) wherever the value doesn't truly need to change. Write it this way the first time, not after review. e.g. `const stripped = name.replace(CIVIC_PREFIX, '').trim(); const final = stripped.length > 0 ? stripped : name; return final === 'New York' ? 'New York City' : final;` — not a `let out` mutated through successive `if`s.
 - **Prefer SPM modules** over a monolithic app target as soon as a feature has more than ~3 files. The edit model, sidecar formats, render path, source adapters and library values are separate modules of `src/apple/Packages/MapleCore` (`Sources/<Module>`); dependencies only point downward, as listed in `docs/apple.md` § MapleCore.
-- **Prefer Angular library projects** in `projects/maple-common` for cross-cutting code (used by both Hosted and Self Hosted deployments of the same Angular shell).
+- **Prefer Angular library projects** in `projects/maple-common` for cross-cutting code (the browser editor here and the Just Maple web app both build on it).
 - **No mocks for the sidecar layer in tests.** Round-trip against real `.xmp` files in a temp directory. XMP is the contract; mocks let bugs through.
 - **Bundle ID:** `app.justmaple.aperture` (tests append `.Tests` / `.UITests`).
 - **Every PR closes a ticket.** Before starting work, ensure a GitHub issue exists for it — if not, open one (`gh issue create`) and add it to the right Project board (Files for FP work, KTLO for hygiene/bugs/refactors). Every PR description must include a `Closes #N` (or `Fixes #N`) line so the ticket auto-closes on merge. No drive-by PRs without a ticket.
 - **Open PRs as ready for review, not draft.** Drafts don't trigger CI or code review; open every PR ready so the gates run and reviewers see it immediately. If a branch genuinely isn't ready, don't push the PR yet.
 - **Merge PRs with "Rebase and merge," keep feature branches rebase-clean.** This repo uses GitHub's "Rebase and merge" as the standard merge strategy, not "Create a merge commit" or "Squash and merge" — it keeps `main`'s history linear and matches each landed commit to a real, individually-reviewable change. That means a feature branch must itself stay linear: when `main` has moved ahead, bring it up to date with `git fetch origin main && git rebase origin/main` (resolving any per-commit conflicts as they come up) and `git push --force-with-lease`, not `git merge origin/main`. A branch containing merge commits can't be rebased onto `main` by GitHub's UI ("This branch cannot be rebased due to conflicts") even when the actual content has no conflicts — if that happens, rebase the branch onto `main` locally to linearize it (dropping the merge commits) before pushing again.
 - **Required checks must pass before merge; freshness is required for releases.** Read check state fresh at merge time: a red or pending required check blocks merging. Ordinary PRs may auto-merge without rebasing onto every new main commit, provided GitHub reports no conflicts and required checks pass. Rebase for actual conflicts and use fresh CI after changing a PR. Release creation validates a pinned main revision and refuses to tag if main moves; the required release handoff check only allows the exact version-only commit whose parent is current main. Every main push refreshes that gate. See `docs/releases.md` for release freshness and its asynchronous race limits.
-- **Configure via the settings system, not new env vars.** App and runtime configuration belongs in Maple's DB-backed settings (the `worker_config` / enrichment-config tables, surfaced through the settings pages — `/settings/workers`, `/settings/enrichment`), not in new environment variables. A DB-backed setting is operator-toggleable at runtime (no restart, no shell access on the server) and shows up in the UI; an env var is invisible and requires a redeploy. New feature toggles and tunables (diagnostics, thresholds, worker knobs) must be added as settings with a control on the relevant settings page. Reserve environment variables for deploy/infra bootstrap that must be known before the DB is reachable — port, `MAPLE_SQLITE_PATH`, process role, secrets. (Existing env-gated diagnostics like `MAPLE_DIAG_EVENTLOOP` should migrate to settings when next touched, not be extended.)
-- **Ongoing per-asset work is a pipeline stage, not a job or a settings-page button.** Anything whose job is "eventually, every eligible asset gets property X" — generate a derivative, mirror it somewhere, compute a metric — belongs in `src/api/src/workers/stages/` as a `defineStage()` stage (`workers/stage-config.ts`, `workers/run-stage.ts`), the same shape as `exif`, `thumb`, `describe`, `geocode`. A stage gets pause/resume, concurrency, retry/backoff, dead-letter, and a live progress row on Settings → Workers for free from that generic machinery; a one-off job (`job-runner/`) or a bespoke settings-page trigger button reimplements a worse version of the same thing and is invisible to the operator anywhere else. Registering a stage takes three additions: the stage file itself, exporting its definition and a `start<Name>Stage()` that calls `runStage`; its name in `ALL_STAGE_NAMES` (`workers/stages/stage-names.ts` — this is what makes existing assets retroactively eligible and what the generic `/api/workers/status` progress counters key off); and its `{ definition, start }` entry in `stageRegistrations` (`workers/stages/manifest.ts`), which is what the orchestrator boots (`stageManifest` is derived from it, and the type check refuses a name without an entry). For a clean label rather than the generic fallback, add a `STAGE_META` entry in the web app's `workers-stage-meta.ts`. A stage whose usefulness depends on external configuration the operator hasn't necessarily set yet (an API key, a self-hosted service URL) starts `pausedOnFirstBoot: true` (see `geocode.ts`) rather than silently marking every asset done before that configuration exists — a version-gated stage's `{ skip }` / `{ wrote }` / `{ patch }` return marks that asset permanently handled for the stage, so "not configured yet" must never reach that return path.
-
-  Reserve jobs (`job-runner/`, e.g. `batch_jpeg_export`, `pano_stitch`, run on Temporal) for genuinely one-off, user-selected actions bounded to a specific request — export these N chosen photos, stitch this specific panorama — where there's no general "make every asset eventually satisfy this" backlog to keep working through. Operator one-shots — "Reconcile now", "Run clustering", a folder scan — are job kinds too (`mirror_reconcile`, `people_cluster`, `folder_scan`), but on a second lane, the `maple-operations` task queue (`job-runner/operation-queue.ts`), so they never queue behind a user's export or stitch; the database admits one active operation per kind (per folder for scans). A run-now button for a scheduled maintenance task is not a job: it is a forced request in `workers/maintenance/run-now.repo.ts`.
 
 ## Code commenting & token efficiency
 

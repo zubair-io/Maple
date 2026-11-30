@@ -135,146 +135,13 @@
         },
         "test": {
           "builder": "@angular/build:unit-test"
-        }
-      }
-    },
-    "maple": {
-      "projectType": "application",
-      "schematics": {
-        "@schematics/angular:component": {
-          "style": "scss"
-        }
-      },
-      "root": "projects/maple",
-      "sourceRoot": "projects/maple/src",
-      "prefix": "app",
-      "architect": {
-        "build": {
-          "builder": "@angular/build:application",
-          "options": {
-            "outputPath": "dist/maple",
-            "browser": "projects/maple/src/main.ts",
-            "tsConfig": "projects/maple/tsconfig.app.json",
-            "webWorkerTsConfig": "tsconfig.worker.json",
-            "inlineStyleLanguage": "scss",
-            "stylePreprocessorOptions": {
-              "includePaths": ["projects/maple-common/src/lib/styles"]
-            },
-            "assets": [
-              {
-                "glob": "**/*",
-                "input": "projects/maple/public"
-              },
-              {
-                "glob": "*.png",
-                "input": "projects/maple-common/src/assets/brand",
-                "output": "assets/brand"
-              },
-              {
-                "glob": "favicon.ico",
-                "input": "projects/maple-common/src/assets/brand",
-                "output": "/"
-              },
-              {
-                "glob": "**/*.woff2",
-                "input": "projects/maple-common/src/assets/fonts",
-                "output": "/assets/fonts"
-              },
-              {
-                "glob": "manifest.webmanifest",
-                "input": "projects/maple/src",
-                "output": "/"
-              },
-              {
-                "glob": "raw_wasm_bg.wasm",
-                "input": "projects/maple-common/src/lib/raw-pipeline/pkg",
-                "output": "/pkg"
-              },
-              {
-                "glob": "**/workerHelpers.js",
-                "input": "projects/maple-common/src/lib/raw-pipeline/pkg",
-                "output": "/pkg"
-              },
-              {
-                "glob": "workerHelpers.worker.js",
-                "input": "projects/maple-common/src/lib/raw-pipeline/pkg",
-                "output": "/pkg"
-              },
-              {
-                "glob": "raw_wasm.js",
-                "input": "projects/maple-common/src/lib/raw-pipeline/pkg",
-                "output": "/pkg"
-              },
-              {
-                "glob": "canvas/raw_wasm_canvas{.js,_bg.wasm}",
-                "input": "projects/maple-common/src/lib/raw-pipeline/pkg",
-                "output": "/pkg"
-              },
-              {
-                "glob": "*.mlut",
-                "input": "../../resources/film-luts",
-                "output": "/film-luts"
-              }
-            ],
-            "styles": [
-              "node_modules/maplibre-gl/dist/maplibre-gl.css",
-              "projects/maple/src/styles.scss"
-            ],
-            "serviceWorker": "ngsw-config.json"
-          },
-          "configurations": {
-            "production": {
-              "budgets": [
-                {
-                  "type": "initial",
-                  "maximumWarning": "3MB",
-                  "maximumError": "8MB"
-                },
-                {
-                  "type": "anyComponentStyle",
-                  "maximumWarning": "8kB",
-                  "maximumError": "16kB"
-                }
-              ],
-              "outputHashing": "all"
-            },
-            "development": {
-              "optimization": false,
-              "extractLicenses": false,
-              "sourceMap": true
-            }
-          },
-          "defaultConfiguration": "production"
-        },
-        "serve": {
-          "builder": "@angular/build:dev-server",
-          "options": {
-            "port": 4201,
-            "proxyConfig": "projects/maple/proxy.conf.json",
-            "headers": {
-              "Cross-Origin-Opener-Policy": "same-origin",
-              "Cross-Origin-Embedder-Policy": "require-corp"
-            }
-          },
-          "configurations": {
-            "production": {
-              "buildTarget": "maple:build:production"
-            },
-            "development": {
-              "buildTarget": "maple:build:development"
-            }
-          },
-          "defaultConfiguration": "development"
-        },
-        "test": {
-          "builder": "@angular/build:unit-test"
         },
         "storybook": {
           "builder": "@storybook/angular:start-storybook",
           "options": {
             "configDir": ".storybook",
             "tsConfig": ".storybook/tsconfig.json",
-            "styles": ["projects/maple/src/styles.scss"],
+            "styles": ["projects/maple-syrup/src/styles.scss"],
             "compodoc": false,
             "port": 6006
           }
@@ -284,7 +151,7 @@
           "options": {
             "configDir": ".storybook",
             "tsConfig": ".storybook/tsconfig.json",
-            "styles": ["projects/maple/src/styles.scss"],
+            "styles": ["projects/maple-syrup/src/styles.scss"],
             "compodoc": false,
             "outputDir": "storybook-static"
           }
@@ -335,7 +202,6 @@
             "stylePreprocessorOptions": {
               "includePaths": ["projects/maple-common/src/lib/styles"]
             },
-            "styles": ["projects/maple/src/styles.scss"],
             "assets": [
               {
                 "glob": "**/*",

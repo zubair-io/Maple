@@ -1,29 +1,28 @@
 # Web (Angular workspace)
 
-`src/web/` is one Angular 21 workspace that produces two single-page apps from one shared library. **`maple`** is the Self Hosted client: it talks to the Bun API over `/api`, requires sign-in, and is served as static files by the API itself. **`maple-syrup`** is the Hosted client: browser-only, no server, no account — it opens files and folders through the File System Access API and does everything locally. Both mount the same shells, components, editor and XMP code from **`maple-common`**, and both run the full Rust RAW pipeline in the browser: a Web Worker loads the `raw-wasm` bundle and renders either through WebGPU (a persistent GPU session presenting straight to an `OffscreenCanvas`) or through the WASM-CPU fallback. Which of the two apps you get is decided by a handful of injection tokens provided at each app's composition root; everything else is shared code.
+`src/web/` is one Angular 21 workspace: the **`maple-syrup`** app and the **`maple-common`** library it is built from. `maple-syrup` is the Hosted client at mapleeditor.com: browser-only, no server, no account — it opens files and folders through the File System Access API and does everything locally, running the full Rust RAW pipeline in the browser: a Web Worker loads the `raw-wasm` bundle and renders either through WebGPU (a persistent GPU session presenting straight to an `OffscreenCanvas`) or through the WASM-CPU fallback.
 
-## The two apps
+The Self Hosted client (maple.lawrence.io), which talks to the Maple server, lives with that server in the GitLab repository `maple/just-maple` (#6301) and builds on the same `maple-common`. That is why the library still carries the Self Hosted services, `provideSelfHostedWorkspace()` and the HTTP library source described below: Hosted never activates them, and `bun run check:hosted-capabilities` keeps them out of its bundle.
 
-|                       | `maple` (Self Hosted)                               | `maple-syrup` (Hosted)                                |
-| --------------------- | --------------------------------------------------- | ----------------------------------------------------- |
-| Source root           | `src/web/projects/maple/`                           | `src/web/projects/maple-syrup/`                       |
-| Dev port              | 4201 (`ng serve maple`)                             | 4200 (`ng serve maple-syrup`)                         |
-| Library source        | `HttpLibrarySource` → Bun API                       | `FsAccessLibrarySource` → File System Access API      |
-| Root route            | redirects to `/browse`                              | Landing page with "open photo" / "open folder"        |
-| Auth                  | `authGuard` on every content route                  | none — no auth surface exists                         |
-| Service worker config | `ngsw-config.json` (adds API data caches)           | `ngsw-config.hosted.json` (app shell only)            |
-| Build output          | `dist/maple/browser/`, served by the API            | `dist/maple-syrup/browser/`, uploaded to blob storage |
-| Dev proxy             | `projects/maple/proxy.conf.json` → `localhost:3000` | none                                                  |
+## The Hosted app
 
-The fork happens in each app's `app.config.ts` via `provideSelfHostedWorkspace()` / `provideHostedWorkspace()` (`projects/maple-common/src/lib/workspace/`). Those set `LIBRARY_BACKEND` (`'self-hosted' | 'hosted'`), pick the `LIBRARY_SOURCE` implementation, and — for Self Hosted only — wire capability tokens for asset rename, drag-move, trash, folder CRUD and batch rename. Hosted provides `null` for the server-side tokens, so the components that depend on them never activate and the services behind them never enter Hosted's import graph.
+|                       | `maple-syrup` (Hosted)                                |
+| --------------------- | ----------------------------------------------------- |
+| Source root           | `src/web/projects/maple-syrup/`                       |
+| Dev port              | 4200 (`ng serve maple-syrup`)                         |
+| Library source        | `FsAccessLibrarySource` → File System Access API      |
+| Root route            | Landing page with "open photo" / "open folder"        |
+| Auth                  | none — no auth surface exists                         |
+| Service worker config | `ngsw-config.hosted.json` (app shell only)            |
+| Build output          | `dist/maple-syrup/browser/`, uploaded to blob storage |
+
+The fork happens in the app's `app.config.ts` via `provideSelfHostedWorkspace()` / `provideHostedWorkspace()` (`projects/maple-common/src/lib/workspace/`). Those set `LIBRARY_BACKEND` (`'self-hosted' | 'hosted'`), pick the `LIBRARY_SOURCE` implementation, and — for Self Hosted only — wire capability tokens for asset rename, drag-move, trash, folder CRUD and batch rename. Hosted provides `null` for the server-side tokens, so the components that depend on them never activate and the services behind them never enter Hosted's import graph.
 
 ### Routes
 
-Self Hosted (`projects/maple/src/app/app.routes.ts`) has `/browse/:slug/**`, `/edit/:slug/**` (the canvas-first editor), `/view/:slug/**` (a fast static-image preview with no canvas or WASM), `/search`, `/sign-in`, `/join`, and a lazily loaded `/settings/*` family: `account`, `users`, `workers`, `sources`, `imports`, `people` (plus `people/hidden`, `people/excluded`, `people/:id`), `pano`, `map`, `network`, `observability`, `cloudflare`. Older URLs (`/library`, `/people`, `/settings/enrichment`, `/settings/backup`, `/search/advanced`) are router-level redirects, not HTTP redirects.
+Hosted has `/browse/:slug/**`, `/edit/:slug/**` (the canvas-first editor), `/view/:slug/**` (a fast static-image preview with no canvas or WASM), the landing page and `/maple-ui`. It has no search, settings or auth routes at all.
 
-Hosted has the same `browse` / `edit` / `view` triple plus the landing page and `/maple-ui`. It has no search, settings or auth routes at all.
-
-Both apps register `/protocol-handler`, declared in their `manifest.webmanifest`: the browser rewrites a `web+maple://…` link into `?url=…`, and `ProtocolHandlerComponent` decodes it back into a canonical Angular route. Self Hosted adds `/open-file`, where Chromium lands when the installed PWA is chosen from the OS "Open with" menu, handing the picked files over through `window.launchQueue`.
+The app registers `/protocol-handler`, declared in its `manifest.webmanifest`: the browser rewrites a `web+maple://…` link into `?url=…`, and `ProtocolHandlerComponent` decodes it back into a canonical Angular route.
 
 ### The Maple UI gallery page
 
@@ -134,7 +133,7 @@ The image canvas captures the opening adjustment model independently for each as
 
 Crop and viewport changes coalesce for 150ms. Ordinary develop slider ticks and divider movement reuse the existing bitmap, with no comparison decode or worker request per tick. Generation guards close obsolete results after switching assets or variants. Preparation and failure are visible, with an explicit retry; unavailable original pixels never display the edited image as before. Component destruction closes the owned bitmap.
 
-`e2e/workflow/comparison.spec.ts` exercises the shipping canvas and RAW worker on Hosted OPFS and Self Hosted HTTP storage, each through actual CPU and WebGPU paths. It compares opening, edited and original pixels, checks baseline reuse during live edits, switches a real named variant, and verifies unchanged primary XMP and original bytes. Additional photographic cases use `test_0017.dng` when present. Unit tests cover cancellation, film-look inputs, crop coalescing, hydration and failures. The canonical `test_0000.DNG` case checks its committed byte count and SHA-256, requests and verifies both sRGB and Display P3 GPU presentation, and alternates real exposure edits throughout baseline preparation. Its maximum edit-to-render acknowledgement must remain within the existing 50ms hard limit. The timestamp observes the canvas publishing `lastRenderedXmp` after an accepted GPU render, preserving every actual publication; animation-frame polling delay is reported separately rather than added to the acknowledgement. It also verifies comparison pixels and unchanged sidecar/original bytes. This local check does not establish the separate quiet reference-device input-to-present performance gate.
+`e2e/workflow/comparison.spec.ts` exercises the shipping canvas and RAW worker on Hosted OPFS storage, through actual CPU and WebGPU paths. It compares opening, edited and original pixels, checks baseline reuse during live edits, switches a real named variant, and verifies unchanged primary XMP and original bytes. Additional photographic cases use `test_0017.dng` when present. Unit tests cover cancellation, film-look inputs, crop coalescing, hydration and failures. The canonical `test_0000.DNG` case checks its committed byte count and SHA-256, requests and verifies both sRGB and Display P3 GPU presentation, and alternates real exposure edits throughout baseline preparation. Its maximum edit-to-render acknowledgement must remain within the existing 50ms hard limit. The timestamp observes the canvas publishing `lastRenderedXmp` after an accepted GPU render, preserving every actual publication; animation-frame polling delay is reported separately rather than added to the acknowledgement. It also verifies comparison pixels and unchanged sidecar/original bytes. This local check does not establish the separate quiet reference-device input-to-present performance gate.
 
 ### Imported Auto white balance
 
@@ -173,15 +172,13 @@ Rayon needs `SharedArrayBuffer`, which browsers only allow in a cross-origin-iso
 
 ## Offline: service worker and IndexedDB
 
-Both apps register `ngsw-worker.js` with `registerWhenStable:30000`, disabled in dev mode. The two configs share four asset groups — the app shell (prefetch), the WASM (`/pkg/raw_wasm_bg.wasm`, lazy but prefetched on update), fonts, and images. Self Hosted's `ngsw-config.json` adds two data groups the Hosted config deliberately omits: thumbnails (`/api/thumb/**`, `/api/assets/*/thumb`, performance strategy, 1500 entries, 30 days) and film LUTs (`/film-luts/*.mlut`, 12 entries, 30 days — the 100 `.mlut` files in `resources/film-luts/` are copied into the build by both apps' asset globs). Library data APIs are never cached, so the server's own index stays authoritative. `AppUpdateService` (`lib/sw/`) watches for a freshly downloaded version, toasts the user, and hard-navigates onto the new build at the next route change.
+The app registers `ngsw-worker.js` with `registerWhenStable:30000`, disabled in dev mode. `ngsw-config.hosted.json` has four asset groups — the app shell (prefetch), the WASM (`/pkg/raw_wasm_bg.wasm`, lazy but prefetched on update), fonts, and images. It has no data groups: Hosted calls no server API. The 100 film LUTs (`resources/film-luts/*.mlut`) are copied into the build by the app's asset globs. `AppUpdateService` (`lib/sw/`) watches for a freshly downloaded version, toasts the user, and hard-navigates onto the new build at the next route change.
 
 IndexedDB is used through one small in-house helper, `lib/util/idb.ts` (`openDb` / `reqToPromise` / `txDone`), by: the sidecar cache (`xmp/sidecar-idb-cache.ts`), the film-LUT cache (`film/film-lut-idb-cache.ts`), the observability config cache, the folder-listing cache (`api/folder-listing-cache.ts`), Maple-ID and library-slug registries (`addressing/`), user presets (`editor/presets/user-preset-store.ts`), and three folder-access backends that persist `FileSystemHandle`s so a Hosted user's folder survives a reload. See [caching](caching.md).
 
 ## API client and auth
 
-Self Hosted's `provideHttpClient(withFetch(), withInterceptors([authInterceptor]))` is the whole client surface; per-domain services in `lib/api/` sit on top of `BunApiBackendService`. `authInterceptor` attaches `Authorization: Bearer …` to everything except a fixed set of session-bootstrap paths (`/api/auth/bootstrap`, the passkey register/login option and verify pairs, `dev-login`, `refresh`, `logout`) — note that `/api/auth/me`, `/credentials/*` and `/invites/*` _do_ get a bearer, since they are scoped to the signed-in user. On a 401 it calls `AuthService.refresh()` (coalesced per tab, serialized across tabs) and retries only when the refresh actually produced a token; a `rejected` refresh clears the session, while a `transient` one (offline, 5xx, rate limit) preserves it so a network blip doesn't sign the user out.
-
-Sign-in is WebAuthn passkeys via `@simplewebauthn/browser`. For local development and e2e the API exposes `POST /api/auth/dev-login`, gated behind `MAPLE_DEV_AUTH=1` (`src/api/src/routes/auth.ts`); the production e2e harness sets it in `scripts/serve-production-e2e.ts`. `AuthService` will also hand a one-time auth code to a native shell, but only for schemes on an explicit allowlist (`maple-app://`), so an attacker-supplied `?native_callback=` is ignored. Hosted provides no interceptor and no auth service usage at all. Route and payload details are in [server-api](server-api.md); the server side is [api](api.md).
+The HTTP client and passkey auth in `lib/api/` and `lib/auth/` serve the Self Hosted client in Just Maple. Hosted provides no interceptor and uses no auth service at all.
 
 ## Build and test
 
@@ -189,48 +186,42 @@ Sign-in is WebAuthn passkeys via `@simplewebauthn/browser`. For local developmen
 cd src/web
 bun install
 
-bun run start:maple      # Self Hosted at http://localhost:4201 (proxies /api → :3000)
 bun run start:syrup      # Hosted at http://localhost:4200
-bun run build:maple      # → dist/maple/browser/
 bun run build:syrup      # → dist/maple-syrup/browser/
 ```
 
-Unit tests run on vitest through Angular's `@angular/build:unit-test` builder. There are 424 spec files, 387 of them in the library — so **`ng test maple` does not run the library suite**, and CI runs the two projects as separate jobs. Pass the project name explicitly:
+Unit tests run on vitest through Angular's `@angular/build:unit-test` builder. There are 424 spec files, 387 of them in the library — so **`ng test maple-syrup` does not run the library suite**, and CI runs the two projects as separate jobs. Pass the project name explicitly:
 
 ```bash
 bun run test Maple-common   # the shared library (note the capital M — it's the angular.json project name)
-bun run test maple          # the Self Hosted app
 bun run test maple-syrup    # the Hosted app
 ```
 
-End-to-end tests use Playwright, in two configs. `playwright.config.ts` runs `e2e/*.spec.ts` against a live `ng serve maple-syrup` on Chromium only — the decode path needs the cross-origin-isolation headers the dev server sets. `playwright.production.config.ts` runs `e2e/production/**` against _built_ artifacts in real installed Google Chrome, with two projects (`chrome-hosted` on port 4400, `chrome-self-hosted` on 4401) served by `scripts/serve-production-e2e.ts` or, for the artifact-only subset, by `serve-hosted-update-e2e.ts` and `serve-dist-coep.mjs`.
+End-to-end tests use Playwright, in two configs. `playwright.config.ts` runs `e2e/*.spec.ts` against a live `ng serve maple-syrup` on Chromium only — the decode path needs the cross-origin-isolation headers the dev server sets. `playwright.production.config.ts` runs `e2e/production/**` against _built_ artifacts in real installed Google Chrome, with the `chrome-hosted` project on port 4400 served by `scripts/serve-production-e2e.ts` or, for the artifact-only subset, by `serve-hosted-update-e2e.ts` and `serve-dist-coep.mjs`.
 
 ```bash
 bun run e2e                          # dev-server suite
-bun run e2e:production                # both production projects
-bun run e2e:production:hosted         # or :self-hosted
+bun run e2e:production                # the Hosted production project
 bun run e2e:production-artifacts      # brand assets, service worker, SW update, welcome intake
 ```
 
-Storybook is wired against the `maple` project (`.storybook/main.ts`, `bun run storybook` on port 6006, `bun run build-storybook`); it picks up stories from `projects/**/*.stories.ts` in any project and maps `maple-common`'s assets so bundled fonts resolve.
+Storybook is wired against the `maple-syrup` project (`.storybook/main.ts`, `bun run storybook` on port 6006, `bun run build-storybook`); it picks up stories from `projects/**/*.stories.ts` in any project and maps `maple-common`'s assets so bundled fonts resolve.
 
 ## Gates
 
-| Command                                  | What it enforces                                                                                                                                                                                                                                                                                  |
-| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bun run format:check`                   | Prettier over exactly the files the branch changes vs `origin/main`, using the repo-pinned binary and `src/web/.prettierrc` — the same list and command as CI's `format-check` job. `--write` (`bun run format`) fixes instead. There is no lint step for web; Prettier is the only style gate.   |
-| `bun run check:hosted-artifact`          | The built Hosted bundle carries the expected icons, local fonts and WASM assets, the security headers in `_headers` match `scripts/hosted-security-header-contract.ts` exactly, and the app shell stays under 8 MB.                                                                               |
-| `bun run check:hosted-capabilities`      | No server-only marker (route strings, Self-Hosted-only component selectors, UI labels) appears in any Hosted chunk; guarded source files don't reference forbidden symbols; the Self Hosted composition root still provides its capability tokens; and `main-*.js` stays under an 840 KB ratchet. |
-| `bun run maple-ui:adoption-check`        | A raw `<button>` or a `btn-primary`/`btn-ghost` class can't re-enter a directory already migrated to the Maple UI components.                                                                                                                                                                     |
-| `bun run brand:check` / `maple-ui:check` | The synced brand assets and component-contract copies match their sources.                                                                                                                                                                                                                        |
+| Command                                  | What it enforces                                                                                                                                                                                                                                                                                |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `bun run format:check`                   | Prettier over exactly the files the branch changes vs `origin/main`, using the repo-pinned binary and `src/web/.prettierrc` — the same list and command as CI's `format-check` job. `--write` (`bun run format`) fixes instead. There is no lint step for web; Prettier is the only style gate. |
+| `bun run check:hosted-artifact`          | The built Hosted bundle carries the expected icons, local fonts and WASM assets, the security headers in `_headers` match `scripts/hosted-security-header-contract.ts` exactly, and the app shell stays under 8 MB.                                                                             |
+| `bun run check:hosted-capabilities`      | No server-only marker (route strings, Self-Hosted-only component selectors, UI labels) appears in any Hosted chunk; guarded source files don't reference forbidden symbols; and `main-*.js` stays under an 840 KB ratchet.                                                                      |
+| `bun run maple-ui:adoption-check`        | A raw `<button>` or a `btn-primary`/`btn-ghost` class can't re-enter a directory already migrated to the Maple UI components.                                                                                                                                                                   |
+| `bun run brand:check` / `maple-ui:check` | The synced brand assets and component-contract copies match their sources.                                                                                                                                                                                                                      |
 
-`angular.json` also sets production budgets per app: 3 MB warning / 8 MB error on the initial bundle, 8 kB / 16 kB per component stylesheet.
+`angular.json` also sets production budgets: 3 MB warning / 8 MB error on the initial bundle, 8 kB / 16 kB per component stylesheet.
 
-CI (`.github/workflows/web.yml`) runs three jobs on every push and PR with no path filter: `web-build` (builds both apps, then the four artifact/boundary/adoption checks and the production-artifact Playwright subset in installed Chrome), `web-test` (`ng test maple`), and `web-test-common` (`ng test Maple-common`). All three provision nightly Rust plus wasm-pack and build the WASM first, sharing one cargo cache key. Repo-wide gates in `.github/workflows/cross.yml` that also bite here: `format-check`, `file-budget` (400 soft / 600 hard LOC per file), `budget-headroom`, `codegen-drift`, `maple-ui-contracts`, and `fallow-audit-web` (dead code, complexity and duplication over changed files). More in [testing](testing.md).
+CI (`.github/workflows/web.yml`) runs three jobs on every push and PR with no path filter: `web-build` (builds `maple-syrup`, then the four artifact/boundary/adoption checks and the production-artifact Playwright subset in installed Chrome), `web-test` (`ng test maple-syrup`), and `web-test-common` (`ng test Maple-common`). All three provision nightly Rust plus wasm-pack and build the WASM first, sharing one cargo cache key. Repo-wide gates in `.github/workflows/cross.yml` that also bite here: `format-check`, `file-budget` (400 soft / 600 hard LOC per file), `budget-headroom`, `codegen-drift`, `maple-ui-contracts`, and `fallow-audit-web` (dead code, complexity and duplication over changed files). More in [testing](testing.md).
 
 ## Deployment
-
-**Self Hosted** ships as static files inside the API deployment: build `dist/maple/browser/` and let the Bun server's static-UI handler serve it, which is also where the COOP/COEP headers come from.
 
 **Hosted** deploys from `.github/workflows/deploy-hosted.yml` on every push to `main` that touches `src/web/**` or `src/raw-pipeline/**`. The job builds the WASM, runs `bun run build:syrup`, re-runs the artifact and capability checks, then `az storage blob upload-batch`es `dist/maple-syrup/browser` into a container on the `hornbeam` storage account. Uploads overwrite but never delete, so a client mid-session can still fetch chunks of the build it loaded. Only JS and CSS carry a content hash, so the batch is _not_ stamped immutable — `raw_wasm_bg.wasm`, `pkg/*.js` and `assets/**` keep stable names, and pinning them would strand clients on a stale binary. `index.html` and `ngsw*` are re-uploaded with `Cache-Control: no-cache`, because a cached copy of either would strand returning clients on the previous deploy. Deploys never cancel in progress.
 

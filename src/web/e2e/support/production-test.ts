@@ -1,4 +1,3 @@
-import { createHash } from 'node:crypto';
 import { expect, test as base, type Request, type TestInfo } from '@playwright/test';
 import { readProductionFixtureManifest } from './production-fixtures';
 
@@ -39,17 +38,6 @@ function isBenignNavigationAbort(request: Request): boolean {
   );
 }
 
-const EXPECTED_SELF_HOSTED_BOOTSTRAP_401 =
-  /^401 (?:GET http:\/\/(?:127\.0\.0\.1|localhost):\d+\/api\/(?:render|observability)\/config|POST http:\/\/(?:127\.0\.0\.1|localhost):\d+\/api\/auth\/refresh)$/;
-const CHROME_RESOURCE_401 =
-  'Failed to load resource: the server responded with a status of 401 (Unauthorized)';
-
-function selfHostedTestClientIp(testId: string, retry: number): string {
-  const digest = createHash('sha256').update(`${testId}:${retry}`).digest('hex');
-  const groups = Array.from({ length: 6 }, (_, index) => digest.slice(index * 4, index * 4 + 4));
-  return `2001:db8:${groups.join(':')}`;
-}
-
 interface ExpectedAuditPrefixes {
   readonly console: readonly string[];
   readonly request: readonly string[];
@@ -62,27 +50,16 @@ function annotatedPrefixes(testInfo: TestInfo, type: string): string[] {
     .map(({ description }) => description!);
 }
 
-function unexpectedAuditEntries(
-  project: string,
-  audit: BrowserAudit,
-  expected: ExpectedAuditPrefixes,
-): string[] {
+function unexpectedAuditEntries(audit: BrowserAudit, expected: ExpectedAuditPrefixes): string[] {
   const unexpected = (prefixes: readonly string[]) => (value: string) =>
     !prefixes.some((prefix) => value.startsWith(prefix));
   const entries = [
-    ...audit.consoleErrors
-      .filter((value) => project !== 'chrome-self-hosted' || value !== CHROME_RESOURCE_401)
-      .filter(unexpected(expected.console))
-      .map((value) => `console: ${value}`),
+    ...audit.consoleErrors.filter(unexpected(expected.console)).map((value) => `console: ${value}`),
     ...audit.pageErrors.map((value) => `page: ${value}`),
     ...audit.failedRequests
       .filter(unexpected(expected.request))
       .map((value) => `request: ${value}`),
     ...audit.errorResponses
-      .filter(
-        (value) =>
-          project !== 'chrome-self-hosted' || !EXPECTED_SELF_HOSTED_BOOTSTRAP_401.test(value),
-      )
       .filter(unexpected(expected.response))
       .map((value) => `response: ${value}`),
   ];
@@ -92,21 +69,6 @@ function unexpectedAuditEntries(
 export const test = base.extend<{ browserAudit: void }>({
   browserAudit: [
     async ({ page }, use, testInfo) => {
-      if (testInfo.project.name === 'chrome-self-hosted') {
-        // Every Playwright context represents a fresh browser client, but the
-        // direct test server otherwise sees all of them as one localhost IP.
-        // Emulate the trusted reverse-proxy hop for the rate-limited bootstrap
-        // request so one scenario cannot exhaust another scenario's auth
-        // bucket. Keep the header off unrelated cross-origin LAN discovery.
-        await page.route('**/api/auth/refresh', async (route) => {
-          await route.continue({
-            headers: {
-              ...route.request().headers(),
-              'x-forwarded-for': selfHostedTestClientIp(testInfo.testId, testInfo.retry),
-            },
-          });
-        });
-      }
       const audit: BrowserAudit = {
         consoleErrors: [],
         pageErrors: [],
@@ -152,7 +114,7 @@ export const test = base.extend<{ browserAudit: void }>({
         contentType: 'application/json',
       });
       expect(
-        unexpectedAuditEntries(testInfo.project.name, audit, {
+        unexpectedAuditEntries(audit, {
           console: annotatedPrefixes(testInfo, 'expected-console-error'),
           request: annotatedPrefixes(testInfo, 'expected-request-failure'),
           response: annotatedPrefixes(testInfo, 'expected-response-error'),

@@ -33,12 +33,6 @@
       "path": "./projects/maple-syrup/tsconfig.spec.json"
     },
     {
-      "path": "./projects/maple/tsconfig.app.json"
-    },
-    {
-      "path": "./projects/maple/tsconfig.spec.json"
-    },
-    {
       "path": "./projects/maple-common/tsconfig.lib.json"
     },
     {
