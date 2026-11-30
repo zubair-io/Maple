@@ -200,20 +200,15 @@ struct LibrarySourcesSettingsView: View {
   /// picks it up from `SavedFolderStore.changedNotification`. Resolving a
   /// persistable bookmark is the whole job here: a path alone is useless
   /// to a sandboxed read on the next launch, which is why this mirrors
-  /// `AppShell.loadFolder`'s open-then-bookmark step rather than writing
+  /// `AppShell.loadFolder`'s bookmark step rather than writing
   /// a `SavedFolder` straight from the picker URL.
   private func addFolder(_ url: URL) async {
     guard !LibrarySourcesVM.isAlreadySaved(path: url.path, in: folders) else {
       errorText = "\(url.lastPathComponent) is already one of your sources."
       return
     }
-    let source = FilesystemSource()
     do {
-      try await source.open(folderURL: url)
-      guard let bookmark = await source.persistableBookmark else {
-        errorText = "Couldn't keep access to \(url.lastPathComponent). Try picking it again."
-        return
-      }
+      let bookmark = try SavedFolderBookmark.makeScopedBookmark(for: url)
       SavedFolderStore.upsert(
         SavedFolder(
           path: url.path,

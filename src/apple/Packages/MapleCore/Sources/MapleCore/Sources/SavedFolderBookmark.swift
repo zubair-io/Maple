@@ -78,10 +78,17 @@ public enum SavedFolderBookmark {
     return .resolved(url: url, bookmark: fresh)
   }
 
-  private static func refreshedBookmark(for url: URL) -> Data? {
+  /// The bookmark to persist for a folder the user just picked or opened. It
+  /// claims the folder's scope only while the bookmark is made, so saving a
+  /// folder never needs a `FilesystemSource` and its full index walk (A54).
+  public static func makeScopedBookmark(for url: URL) throws -> Data {
     let accessing = url.startAccessingSecurityScopedResource()
     defer { if accessing { url.stopAccessingSecurityScopedResource() } }
-    return try? makeBookmark(for: url)
+    return try makeBookmark(for: url)
+  }
+
+  private static func refreshedBookmark(for url: URL) -> Data? {
+    try? makeScopedBookmark(for: url)
   }
 
   private static func replaceStoredCopies(

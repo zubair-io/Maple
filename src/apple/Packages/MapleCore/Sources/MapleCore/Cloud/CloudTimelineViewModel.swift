@@ -439,7 +439,8 @@ public final class CloudTimelineViewModel {
       phassetLink: links.first?.phasset_local_id,
       cloudIdentifier: allCloudIDs.first,
       allPhassetLinks: allPHIDs,
-      allCloudIdentifiers: allCloudIDs.isEmpty ? nil : allCloudIDs)
+      allCloudIdentifiers: allCloudIDs.isEmpty ? nil : allCloudIDs,
+      thumbVersion: a.thumb_version)
   }
 
   // MARK: - Helpers
