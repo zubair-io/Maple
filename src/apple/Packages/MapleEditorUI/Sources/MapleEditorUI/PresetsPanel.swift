@@ -9,15 +9,21 @@
 // Delete is two-step: the ✕ affordance flips the row into an inline
 // "Delete?" confirm — no system alert.
 
-import MapleCore
+import MapleRender
 import MapleTheme
 import MapleUI
 import SwiftUI
 
-struct PresetsPanel: View {
+public struct PresetsPanel: View {
   @Bindable var state: EditorState
   let store: PresetStore
   var onApplied: () -> Void = {}
+
+  public init(state: EditorState, store: PresetStore, onApplied: @escaping () -> Void = {}) {
+    self.state = state
+    self.store = store
+    self.onApplied = onApplied
+  }
 
   @State private var userPresets: [Preset] = []
   @State private var loaded = false
@@ -35,7 +41,7 @@ struct PresetsPanel: View {
       && Preset.normalizeName(draftName) != nil
   }
 
-  var body: some View {
+  public var body: some View {
     VStack(alignment: .leading, spacing: 10) {
       Text("Presets")
         .font(MapleTokens.Typography.sheetTitle)

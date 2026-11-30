@@ -47,7 +47,7 @@
 // Compact layouts use FilmLookStrip's horizontal cards so the catalog fits
 // the same stacked inspector above a horizontal tool dock (#3252).
 
-import MapleCore
+import MapleRender
 import MapleEditorUI
 import MapleTheme
 import MapleUI
@@ -55,8 +55,12 @@ import SwiftUI
 
 // MARK: - FilmSection
 
-struct FilmSection: View {
+public struct FilmSection: View {
   @Bindable var state: EditorState
+
+  public init(state: EditorState) {
+    self.state = state
+  }
 
   /// Compact width (iPhone) swaps the vertical look list for
   /// `FilmLookStrip`'s horizontal card row — see the file header note.
@@ -83,7 +87,7 @@ struct FilmSection: View {
   private var activeLookId: String { state.session.model.filmLook }
   private var isLookActive: Bool { !activeLookId.isEmpty }
 
-  var body: some View {
+  public var body: some View {
     VStack(alignment: .leading, spacing: 10) {
       categoryChipRow
       if layout == .phone {
