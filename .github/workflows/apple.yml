@@ -175,6 +175,12 @@ jobs:
         working-directory: src/apple/Packages/MapleCore
         run: swift build
 
+      # The app's own editor views are a package now, so they compile here too;
+      # the app target itself is only built by Xcode Cloud.
+      - name: swift build (MapleEditorUI)
+        working-directory: src/apple/Packages/MapleEditorUI
+        run: swift build
+
       # Runs on pull requests too, so the rules meet a real build folder before main saves one.
       - name: Remove first-party output before saving the build folder
         id: swift-prune

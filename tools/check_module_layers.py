@@ -8,7 +8,10 @@ Rules, from docs/unified-component-catalog.md:
               its tier folder (Atoms, MoleculesL2, ...) and otherwise from its
               module (Sources/MapleUIMolecules, ...)
   ui-core     the design system imports nothing from the editor core
-  core-ui     the editor core imports no UI framework
+  core-ui     the editor core imports no UI framework and none of the app's
+              own view modules (MapleEditorUI, MapleTheme)
+  ui-editor   the design system imports none of the app's own view modules
+  editor-app  the app's view modules do not import the app
   core-layer  a core module imports only the core modules beneath it:
               MapleEditModel < MapleFormats < MapleRender, MapleFormats <
               MapleSources < one module per backend, MapleLibrary on
@@ -32,6 +35,7 @@ from pathlib import Path
 
 SWIFT_UI = Path("src/apple/Packages/MapleUI/Sources")
 SWIFT_CORE = Path("src/apple/Packages/MapleCore/Sources")
+EDITOR_UI = Path("src/apple/Packages/MapleEditorUI/Sources")
 WEB_UI = Path("src/web/projects/maple-common/src/lib/ui")
 BASELINE = Path("tools/module-layers-baseline.txt")
 
@@ -84,7 +88,9 @@ CORE_LAYERS = {
 UMBRELLA = "MapleCore"
 LAYERED_MODULES = frozenset(CORE_LAYERS) | {UMBRELLA}
 CORE_MODULES = LAYERED_MODULES | {"RawPipeline", "MapleMCP", "MapleAgentWire"}
-UI_FRAMEWORKS = {"SwiftUI", "MapleUI"}
+EDITOR_UI_MODULES = {"MapleEditorUI", "MapleTheme"}
+UI_FRAMEWORKS = {"SwiftUI", "MapleUI"} | EDITOR_UI_MODULES
+APP_MODULE = "Maple"
 
 SWIFT_DECLARATION = re.compile(
     r"^\s*(?:[a-z@(]\S*\s+)*(?:struct|class|enum|protocol|actor|typealias)\s+(Mui\w+)",
@@ -142,9 +148,12 @@ def swift_violations(root: Path) -> tuple[set[str], dict[str, int]]:
             for name in set(SWIFT_REFERENCE.findall(text))
             if tier_of_type.get(name, SUPPORT) > tier
         }
+        imports = set(SWIFT_IMPORT.findall(text))
         violations |= {
-            f"ui-core|{relative}|{module}"
-            for module in set(SWIFT_IMPORT.findall(text)) & CORE_MODULES
+            f"ui-core|{relative}|{module}" for module in imports & CORE_MODULES
+        }
+        violations |= {
+            f"ui-editor|{relative}|{module}" for module in imports & EDITOR_UI_MODULES
         }
 
     core_root = root / SWIFT_CORE
@@ -160,6 +169,12 @@ def swift_violations(root: Path) -> tuple[set[str], dict[str, int]]:
                 path.relative_to(core_root).parts[0], imports
             )
         }
+
+    violations |= {
+        f"editor-app|{path.relative_to(root).as_posix()}|{APP_MODULE}"
+        for path in swift_sources(root / EDITOR_UI)
+        if APP_MODULE in SWIFT_IMPORT.findall(read_swift(path))
+    }
 
     tier_of_component = {
         kebab(path.stem.removeprefix("Mui")): swift_tier(path, ui_root)
@@ -262,7 +277,8 @@ def main(argv: list[str]) -> int:
         print(
             f"FAIL: {len(new)} new violation(s). A component may use only its own tier or an "
             "earlier one, MapleUI may not import the core, the core may not import a UI "
-            "framework, and a core module may import only the core modules beneath it. See "
+            "framework or the app's view modules, a core module may import only the core modules "
+            "beneath it, and the app's view modules may not import the app. See "
             "docs/unified-component-catalog.md and docs/apple.md.",
             file=sys.stderr,
         )

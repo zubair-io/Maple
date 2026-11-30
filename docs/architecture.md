@@ -133,6 +133,7 @@ src/
     Packages/
       MapleCore/                edit model, formats, render, sources, library (one module each)
       MapleUI/                  dependency-free design system
+      MapleEditorUI/            the app's editor views and theme tokens
       MapleMCP/                 MCP server for AI agents
     Frameworks/RawPipeline.xcframework
     scripts/                    build-xcframework.sh, ORT fetch

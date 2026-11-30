@@ -99,6 +99,15 @@ Each module's `Internal/` folder holds the pure-math helpers its interactive com
 
 Adoption in the app is partial: roughly 77 of the app's ~254 Swift files import MapleUI today, concentrated in the settings and info-panel screens (`Maple/Views/InfoPanel/*`, `SettingsView`). The editor and browse surfaces are still mostly hand-built SwiftUI in `Maple/Views/`. Component contracts live in `docs/design/maple-ui/components/*.md`; the cross-platform catalog is [unified-component-catalog](unified-component-catalog.md).
 
+### MapleEditorUI
+
+`src/apple/Packages/MapleEditorUI` — the Maple app's own views, outside the app target so other modules can import them. swift-tools-version 6.1, language mode Swift 5, iOS 26 and macOS 14 like the app. Two library targets:
+
+- `MapleTheme` — the app's SwiftUI tokens: `MapleTokens` (bound to the generated `MapleUITokens`), the Pro palette, glass and motion tokens. Depends on `MapleEditModel` only. The editor views and the rest of the app both read it.
+- `MapleEditorUI` — the editor tool views bound to `EditorState` and `EditSession`: the living slider and its row, the drag bar, the tone curve section, HSL and colour grading, the film and presets panels, the crop overlay and toolbar, the tool dock, plus the helpers only they use (editor haptics, the command scope, the layout environment key). Depends on `MapleRender`, `MapleUI` and `MapleTheme`.
+
+The app target links both and imports them where it uses them. Nothing in MapleUI or MapleCore may import either, and the package does not import the app; `tools/check_module_layers.py` enforces all three. Only what the app calls is `public`. These views are the app-side half of the duplicate pairs tracked by `tools/check_duplicate_components.py`, which scans this package as well as the app target.
+
 ### MapleMCP
 
 `src/apple/Packages/MapleMCP` — the agent bridge: the wire types and, on macOS, the loopback HTTP transport behind the local MCP server (see [Local MCP server](#local-mcp-server-macos)).
