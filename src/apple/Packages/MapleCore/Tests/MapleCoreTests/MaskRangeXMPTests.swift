@@ -7,6 +7,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleFormats
 
 final class MaskRangeXMPTests: XCTestCase {
   private let indent = "      "

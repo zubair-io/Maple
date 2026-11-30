@@ -24,6 +24,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleFormats
 
 final class WbScaleVersionTests: XCTestCase {
   func testWorkflowNamespaceAliasesStayOpaqueWhileForeignWorkflowRemainsPassthrough() throws {

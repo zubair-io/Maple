@@ -2,6 +2,7 @@ import CoreImage
 import XCTest
 
 @testable import MapleCore
+@testable import MapleFormats
 
 final class RenderedPreviewCacheWriteTests: XCTestCase {
   func testInvalidationClearsMemoryWithoutConfiguredDiskCache() async {

@@ -2,6 +2,7 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
+@testable import MapleFormats
 
 final class LiveContentIdentifierTests: XCTestCase {
   private typealias Fixtures = LivePhotoFixtures

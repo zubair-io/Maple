@@ -23,7 +23,7 @@ Read [architecture.md](architecture.md) for how the pieces fit together, [pipeli
 
 ### Source kinds
 
-The Apple app has three. Each conforms to the `ImageSource` actor protocol in `src/apple/Packages/MapleCore/Sources/MapleCore/Sources/ImageSource.swift`:
+The Apple app has three. Each conforms to the `ImageSource` actor protocol in `src/apple/Packages/MapleCore/Sources/MapleFormats/Sources/ImageSource.swift`:
 
 - **Local folder** — `FilesystemSource.swift`, persisted as a security-scoped bookmark (`BookmarkStore.swift`), watched for external changes (`FolderChangeWatcher.swift`).
 - **Apple Photos** — `PhotoKitSource.swift`, with All / Favorites / Picks / Rejects / Albums filters. Sidecars for PhotoKit assets live in app support (`PhotoKitSidecarStore.swift`) since the originals are not writable.

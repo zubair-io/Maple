@@ -6,6 +6,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleFormats
 
 final class SidecarStemRuleTests: XCTestCase {
   private var root: URL!

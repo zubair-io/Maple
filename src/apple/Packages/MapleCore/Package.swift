@@ -23,6 +23,7 @@ let package = Package(
   products: [
     .library(name: "MapleCore", targets: ["MapleCore"]),
     .library(name: "MapleEditModel", targets: ["MapleEditModel"]),
+    .library(name: "MapleFormats", targets: ["MapleFormats"]),
     .library(name: "MapleImmichKit", targets: ["MapleImmichKit"]),
   ],
   dependencies: [
@@ -40,10 +41,19 @@ let package = Package(
     // Edit values: adjustment, mask, crop and tone-curve models plus the generated
     // constants. Foundation and CoreGraphics only.
     .target(name: "MapleEditModel"),
+    // XMP sidecars, metadata and capture-date readers, the on-share derivative
+    // layout, and the asset and image-source contracts every layer above shares.
+    .target(
+      name: "MapleFormats",
+      dependencies: ["MapleEditModel", "RawPipeline"],
+      // The iOS RawPipeline slice statically links ONNX Runtime, which is C++.
+      linkerSettings: [.linkedLibrary("c++")]
+    ),
     .target(
       name: "MapleCore",
       dependencies: [
         "MapleEditModel",
+        "MapleFormats",
         "MapleImmichKit",
         "RawPipeline",
         .product(name: "AMSMB2", package: "AMSMB2"),

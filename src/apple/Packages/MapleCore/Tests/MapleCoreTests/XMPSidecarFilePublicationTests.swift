@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleFormats
 
 /// Real files in a temp directory: the publication routine is what every
 /// local sidecar writer trusts to never expose a partial or lost save.

@@ -9,6 +9,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleFormats
 
 @MainActor
 final class SidecarTransactionContractFilesystemTests: XCTestCase {

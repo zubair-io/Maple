@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleFormats
 
 final class MaskGroupPassthroughTests: XCTestCase {
   private func fixture() throws -> String {

@@ -10,6 +10,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleFormats
 
 private let canonicalIndent = "      "
 

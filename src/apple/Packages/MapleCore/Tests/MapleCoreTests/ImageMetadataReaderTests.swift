@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 import XCTest
 
 @testable import MapleCore
+@testable import MapleFormats
 
 final class ImageMetadataReaderTests: XCTestCase {
   func testOrientedPixelSizeKeepsLandscapeOrientation() {
