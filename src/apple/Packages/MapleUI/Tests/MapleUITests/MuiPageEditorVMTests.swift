@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import MapleUI
+@testable import MapleUIPages
 
 final class MuiPageEditorVMTests: XCTestCase {
   func testSelectedPhotoSuppliesHeaderCanvasAndInfo() {
