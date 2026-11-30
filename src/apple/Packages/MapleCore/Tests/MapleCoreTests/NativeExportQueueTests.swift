@@ -3,7 +3,6 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
-@testable import MapleImmichKit
 @testable import MapleRender
 
 final class NativeExportQueueTests: XCTestCase {

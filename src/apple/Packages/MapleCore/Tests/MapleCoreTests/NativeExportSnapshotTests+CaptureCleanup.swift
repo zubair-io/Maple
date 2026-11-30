@@ -3,7 +3,6 @@ import XCTest
 
 @testable import MapleCore
 @testable import MapleEditModel
-@testable import MapleImmichKit
 @testable import MapleRender
 
 extension NativeExportSnapshotTests {
