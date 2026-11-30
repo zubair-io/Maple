@@ -13,7 +13,7 @@ Two implementations share the look:
   has `lib/ui/drag-bar/`, and Windows has `MuiDragBarMath` plus the WinUI smoke surface. It's
   dependency-free, has no undo or haptics integration, and is horizontal only.
 - **The Apple editor ruler**: `LivingSlider` with the `.dragBar` and `.verticalDragBar` styles
-  (`src/apple/Maple/Views/LivingSlider.swift`), wrapped by `DragBar`. It edits the selected tool's
+  (`src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/LivingSlider.swift`), wrapped by `DragBar`. It edits the selected tool's
   field with the slider's transaction, fine-mode and haptics contract, so a whole drag is one
   undo step.
 

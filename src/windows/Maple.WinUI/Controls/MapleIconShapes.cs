@@ -18,7 +18,7 @@ namespace Maple.WinUI.Controls
     /// shells. THE SAME PATH DATA is drawn by web
     /// (maple-common/src/lib/icons/maple-icon-registry.ts +
     /// tool-glyph-shapes.ts) and Apple
-    /// (src/apple/Maple/Views/ToolGlyphShapes.swift); the three tables are
+    /// (src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/ToolGlyphShapes.swift); the three tables are
     /// kept in sync BY HAND — any edit to one must be mirrored in the others
     /// so an icon looks identical on every platform (#640).
     ///

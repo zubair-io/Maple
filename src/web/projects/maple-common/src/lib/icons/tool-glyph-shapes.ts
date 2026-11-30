@@ -16,7 +16,7 @@
 //   • Round-cap dot (`v0.01`, renders as a 1.6 disc) — grain, colour-grading
 //     zone pucks, chroma speckles.
 //
-// Apple draws the same path data from `src/apple/Maple/Views/ToolGlyphShapes.swift`;
+// Apple draws the same path data from `src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/ToolGlyphShapes.swift`;
 // the two tables are kept in sync by hand and any edit here must be mirrored
 // there so a tool looks identical on macOS and web.
 

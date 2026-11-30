@@ -330,7 +330,7 @@
       "use": "Label(\"Rename\u2026\", systemImage: \"pencil\")"
     },
     {
-      "file": "src/apple/Maple/Views/CropToolbar.swift",
+      "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/CropToolbar.swift",
       "line": 119,
       "use": "Image(systemName: \"angle\")"
     },
@@ -355,12 +355,12 @@
       "use": "Image(systemName: \"checkmark.circle.fill\").foregroundStyle(.green)"
     },
     {
-      "file": "src/apple/Maple/Views/FilmLookStrip.swift",
+      "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/FilmLookStrip.swift",
       "line": 74,
       "use": "Image(systemName: \"checkmark\")"
     },
     {
-      "file": "src/apple/Maple/Views/FilmSection.swift",
+      "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/FilmSection.swift",
       "line": 254,
       "use": "Image(systemName: \"checkmark\")"
     },
@@ -715,27 +715,27 @@
       "use": "Image(systemName: \"waveform.path.ecg.rectangle\")"
     },
     {
-      "file": "src/apple/Maple/Views/PresetsPanel.swift",
+      "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PresetsPanel.swift",
       "line": 149,
       "use": "systemName: \"checkmark\","
     },
     {
-      "file": "src/apple/Maple/Views/PresetsPanel.swift",
+      "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PresetsPanel.swift",
       "line": 155,
       "use": "systemName: \"xmark\","
     },
     {
-      "file": "src/apple/Maple/Views/PresetsPanel.swift",
+      "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PresetsPanel.swift",
       "line": 181,
       "use": "systemName: \"xmark\","
     },
     {
-      "file": "src/apple/Maple/Views/PresetsPanel.swift",
+      "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PresetsPanel.swift",
       "line": 195,
       "use": "systemName: String,"
     },
     {
-      "file": "src/apple/Maple/Views/PresetsPanel.swift",
+      "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PresetsPanel.swift",
       "line": 202,
       "use": "Image(systemName: systemName)"
     },
@@ -940,7 +940,7 @@
       "use": "Image(systemName: \"qrcode.viewfinder\")"
     },
     {
-      "file": "src/apple/Maple/Views/ToolDock.swift",
+      "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/ToolDock.swift",
       "line": 128,
       "use": "Image(systemName: group.dockSymbol)"
     },
@@ -1393,25 +1393,25 @@
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/PresetsPanel.swift",
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PresetsPanel.swift",
         "line": 150,
         "source": "systemName: \"checkmark\",",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/PresetsPanel.swift",
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PresetsPanel.swift",
         "line": 156,
         "source": "systemName: \"xmark\",",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/PresetsPanel.swift",
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PresetsPanel.swift",
         "line": 182,
         "source": "systemName: \"xmark\",",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/PresetsPanel.swift",
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PresetsPanel.swift",
         "line": 196,
         "source": "systemName: String,",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
