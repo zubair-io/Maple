@@ -21,7 +21,8 @@
 // recomputing per tick. An in-place edit keeps the prior curves on screen
 // through the recompute, so neither surface flashes mid-edit.
 
-import MapleCore
+import MapleRender
+import MapleTheme
 import OSLog
 import SwiftUI
 
@@ -32,13 +33,18 @@ private let miniHistogramLog = Logger(
 
 // MARK: - MiniHistogram
 
-struct MiniHistogram<Placeholder: View>: View {
+public struct MiniHistogram<Placeholder: View>: View {
   /// The active editing session. The histogram is computed for `session.asset`
   /// under the live `session.model` / `session.culling`, so it tracks edits.
   /// `nil` ⇒ placeholder.
   let session: EditSession?
   /// Shown until (and instead of) live curves. See the file note.
   @ViewBuilder let placeholder: () -> Placeholder
+
+  public init(session: EditSession?, @ViewBuilder placeholder: @escaping () -> Placeholder) {
+    self.session = session
+    self.placeholder = placeholder
+  }
 
   @State private var histogram: RGBHistogram?
   @State private var loadFailed = false
@@ -55,7 +61,7 @@ struct MiniHistogram<Placeholder: View>: View {
   /// The histogram to draw, or `nil` when the caller's placeholder should show.
   private var live: RGBHistogram? { loadFailed ? nil : histogram }
 
-  var body: some View {
+  public var body: some View {
     ZStack {
       // Claims the proposed size unconditionally, so the caller's chrome still
       // lays out at the intended size while the placeholder is empty — an
@@ -183,7 +189,7 @@ struct MiniHistogram<Placeholder: View>: View {
 extension MiniHistogram where Placeholder == EmptyView {
   /// Curves-or-nothing. Used by the editor pill chip, which is too small to
   /// carry placeholder art that wouldn't be mistaken for data.
-  init(session: EditSession?) {
+  public init(session: EditSession?) {
     self.init(session: session) { EmptyView() }
   }
 }

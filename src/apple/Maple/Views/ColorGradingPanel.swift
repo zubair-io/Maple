@@ -16,6 +16,7 @@
 // `AdjustmentModel`'s Color Grading doc comment for the full field list.
 
 import MapleCore
+import MapleEditorUI
 import MapleTheme
 import SwiftUI
 

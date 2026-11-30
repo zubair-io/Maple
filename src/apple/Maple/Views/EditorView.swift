@@ -3,6 +3,7 @@
 // recreated by a resize or rotation.
 
 import MapleCore
+import MapleEditorUI
 import MapleTheme
 import SwiftUI
 

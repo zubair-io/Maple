@@ -29,6 +29,7 @@
 // authored in Lightroom lands on the same bands here.
 
 import MapleCore
+import MapleEditorUI
 import MapleTheme
 import MapleUI
 import SwiftUI

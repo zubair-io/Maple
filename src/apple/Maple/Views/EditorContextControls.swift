@@ -5,6 +5,7 @@
 // neither, so stacked rows line up and never paint one surface over another.
 
 import MapleCore
+import MapleEditorUI
 import MapleUI
 import SwiftUI
 

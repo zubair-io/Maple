@@ -8,17 +8,23 @@
 // active slider. Starts the undo transaction before its first value write
 // and finishes it on drag/key release or focus loss.
 
-import MapleCore
+import MapleRender
 import SwiftUI
 
 // MARK: - LivingSliderRow
 
 /// A single `LivingSlider` wired to a tool's `AdjustmentModel` field.
 /// Shared by the editor's tool and stacked adjustment panels.
-struct LivingSliderRow: View {
+public struct LivingSliderRow: View {
   @Bindable var state: EditorState
   let tool: Tool
   var style: LivingSlider.Style = .living
+
+  public init(state: EditorState, tool: Tool, style: LivingSlider.Style = .living) {
+    self.state = state
+    self.tool = tool
+    self.style = style
+  }
 
   /// The armed sub-param when it belongs to THIS row's tool (#1876).
   /// Selecting a pill in `SubParamRow` arms a (tool, subParam) pair on
@@ -83,13 +89,13 @@ struct LivingSliderRow: View {
     )
   }
 
-  var body: some View {
+  public var body: some View {
     slider
       .id("\(state.session.asset.id)-\(tool)")
       .accessibilityIdentifier("editor-slider-\(tool.rawValue)")
   }
 
-  var slider: LivingSlider {
+  public var slider: LivingSlider {
     let stops: [GradientStop]? =
       (tool.group == .light || tool.group == .color)
       ? (armedSub.flatMap { GradientCatalog.stops(for: tool, subParamId: $0.id) }

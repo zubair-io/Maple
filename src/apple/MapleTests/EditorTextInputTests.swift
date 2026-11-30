@@ -1,4 +1,5 @@
 import XCTest
+@testable import MapleEditorUI
 
 @testable import Maple
 

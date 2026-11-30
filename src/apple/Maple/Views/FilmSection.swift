@@ -48,6 +48,7 @@
 // the same stacked inspector above a horizontal tool dock (#3252).
 
 import MapleCore
+import MapleEditorUI
 import MapleTheme
 import MapleUI
 import SwiftUI

@@ -6,6 +6,7 @@
 // primary field open in a panel beside the bar.
 
 import MapleCore
+import MapleEditorUI
 import MapleTheme
 import MapleUI
 import SwiftUI

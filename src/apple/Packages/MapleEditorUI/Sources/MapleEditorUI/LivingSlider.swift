@@ -1,4 +1,4 @@
-import MapleCore
+import MapleRender
 import MapleTheme
 import SwiftUI
 
@@ -12,14 +12,14 @@ public struct LivingSlider: View {
   }
 
   let label: String
-  @Binding var value: Double
+  @Binding public var value: Double
   let range: ClosedRange<Double>
   let isBipolar: Bool
   let defaultValue: Double
   let gradientStops: [GradientStop]?
   let displayValue: String?
   let style: Style
-  let onEditingChanged: ((Bool) -> Void)?
+  public let onEditingChanged: ((Bool) -> Void)?
   let onCommit: (() -> Void)?
 
   @Environment(\.isEnabled) private var isEnabled

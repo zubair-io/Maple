@@ -1,5 +1,6 @@
 // Frame publication and decode progress invalidate this leaf, not editor chrome.
 import MapleCore
+import MapleEditorUI
 import MapleTheme
 import SwiftUI
 

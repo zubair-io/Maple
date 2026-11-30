@@ -10,7 +10,7 @@ import SwiftUI
 /// Native text editors keep their own typing/undo contract. Scene shortcuts
 /// must not turn Cmd-Z in a filename or numeric field into a photo edit.
 @MainActor
-enum EditorTextInput {
+public enum EditorTextInput {
   static var hasFocus: Bool {
     #if os(macOS)
       NSApp.keyWindow?.firstResponder is NSTextView
@@ -21,7 +21,7 @@ enum EditorTextInput {
 
   /// Resolve focus and history together for scene menu validation. A field
   /// with no undo manager still owns Undo; do not fall through to photo edits.
-  static var historyTarget: (hasFocus: Bool, undoManager: UndoManager?) {
+  public static var historyTarget: (hasFocus: Bool, undoManager: UndoManager?) {
     #if os(macOS)
       let responder = NSApp.keyWindow?.firstResponder
       let hasFocus = responder is NSTextView
@@ -59,11 +59,11 @@ extension Notification.Name {
 /// A scene command's enablement must refresh when a native field starts
 /// editing or its undo manager changes, even when no photo model changes.
 @MainActor
-final class EditorTextHistory: ObservableObject {
-  @Published private(set) var revision = 0
+public final class EditorTextHistory: ObservableObject {
+  @Published public private(set) var revision = 0
   private var observation: AnyCancellable?
 
-  init() {
+  public init() {
     #if os(macOS)
       let editing: [Notification.Name] = [
         NSText.didBeginEditingNotification, NSText.didChangeNotification,

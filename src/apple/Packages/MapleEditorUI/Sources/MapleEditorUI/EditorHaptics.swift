@@ -12,10 +12,10 @@
 // Vibration under Accessibility › Touch), so nothing here needs a setting
 // of its own. Each fires on a discrete change of state, never per frame.
 
-import MapleCore
+import MapleRender
 import SwiftUI
 
-enum EditorHaptic: Equatable {
+public enum EditorHaptic: Equatable {
   /// A slider crossing its default: the zero notch of a two-sided one.
   case notch
   /// A slider reaching either end of its range.
@@ -30,7 +30,7 @@ enum EditorHaptic: Equatable {
   /// A one-tap edit landing: Auto, a preset, a paste, a reset.
   case commit
 
-  var feedback: SensoryFeedback {
+  public var feedback: SensoryFeedback {
     switch self {
     case .notch, .grab, .undo: return .impact(weight: .light)
     case .limit: return .impact(weight: .medium)
@@ -41,7 +41,7 @@ enum EditorHaptic: Equatable {
 
   /// The haptic for a slider moving from `old` to `new`, if it has one:
   /// arriving at an end of the range, else crossing the default.
-  static func slider(
+  public static func slider(
     from old: Double, to new: Double, range: ClosedRange<Double>, defaultValue: Double
   ) -> EditorHaptic? {
     guard new != old else { return nil }
@@ -53,7 +53,7 @@ enum EditorHaptic: Equatable {
 
   /// The haptic for a step in the edit history, if it has one. An edit made
   /// by a gesture commits silently: the gesture gave its own feedback.
-  static func history(_ event: EditHistoryEvent?) -> EditorHaptic? {
+  public static func history(_ event: EditHistoryEvent?) -> EditorHaptic? {
     switch event {
     case .undo, .redo: return .undo
     case .commit(let kind): return kind.landsAtOnce ? .commit : nil
@@ -65,11 +65,13 @@ enum EditorHaptic: Equatable {
 /// The haptic a view last asked for. Each `play` is a new value, so the same
 /// haptic twice in a row is felt twice; several in one update are felt once,
 /// as the last.
-struct EditorHapticPulse: Equatable {
-  private(set) var haptic: EditorHaptic?
+public struct EditorHapticPulse: Equatable {
+  public private(set) var haptic: EditorHaptic?
   private var serial = 0
 
-  mutating func play(_ haptic: EditorHaptic) {
+  public init() {}
+
+  public mutating func play(_ haptic: EditorHaptic) {
     self.haptic = haptic
     serial += 1
   }
@@ -77,7 +79,7 @@ struct EditorHapticPulse: Equatable {
 
 extension View {
   /// Plays each haptic `pulse` is asked for.
-  func editorHaptics(_ pulse: EditorHapticPulse) -> some View {
+  public func editorHaptics(_ pulse: EditorHapticPulse) -> some View {
     #if os(iOS)
       sensoryFeedback(trigger: pulse) { _, pulse in pulse.haptic?.feedback }
     #else
@@ -87,7 +89,7 @@ extension View {
 
   /// Plays the selection haptic when this control becomes the selected one,
   /// however the selection got there.
-  func editorSelectionHaptic(isSelected: Bool) -> some View {
+  public func editorSelectionHaptic(isSelected: Bool) -> some View {
     #if os(iOS)
       sensoryFeedback(EditorHaptic.selection.feedback, trigger: isSelected) { _, selected in
         selected
@@ -101,10 +103,14 @@ extension View {
 #if os(iOS)
   /// Confirms Undo, Redo and one-tap edits. A leaf of its own so the
   /// history is the only thing its observation re-evaluates.
-  struct EditorHistoryHaptics: View {
+  public struct EditorHistoryHaptics: View {
     let session: EditSession
 
-    var body: some View {
+    public init(session: EditSession) {
+      self.session = session
+    }
+
+    public var body: some View {
       Color.clear
         .frame(width: 0, height: 0)
         .accessibilityHidden(true)

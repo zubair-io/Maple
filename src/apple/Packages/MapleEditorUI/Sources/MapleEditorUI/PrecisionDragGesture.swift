@@ -7,20 +7,20 @@
 // UIKit recognizer that reports each touch's type with its location. The
 // Mac has only the pointer, so it keeps `DragGesture`.
 
-import MapleCore
+import MapleRender
 import SwiftUI
 
 /// One sample of a press-and-drag, in the modified view's own space.
-struct PrecisionDragSample {
-  let location: CGPoint
-  let kind: PrecisionInputKind
+public struct PrecisionDragSample {
+  public let location: CGPoint
+  public let kind: PrecisionInputKind
 }
 
 extension View {
   /// A drag that starts at the first contact, with no movement threshold.
   /// `onEnded` receives the release sample, or `nil` when the system took
   /// the gesture away; it can arrive more than once for one drag.
-  func precisionDrag(
+  public func precisionDrag(
     onChanged: @escaping (PrecisionDragSample) -> Void,
     onEnded: @escaping (PrecisionDragSample?) -> Void
   ) -> some View {
