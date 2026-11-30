@@ -283,6 +283,18 @@ export class CanvasZoomGestures {
     this.commit(engine);
   }
 
+  /**
+   * Carry the zoom from the geometry it was last resolved against to the
+   * current one (a resize, a display of another density, a crop, the photo's
+   * real size landing): the image point at the centre stays there.
+   */
+  reframe(extentResolved: boolean): void {
+    const engine = this.modelEngine();
+    if (!engine) return;
+    engine.carryGeometry(extentResolved);
+    this.commit(engine);
+  }
+
   // ── Pointer events (touch pinch + drag-pan) ────────────────────────────
 
   onPointerDown(e: PointerLike): void {

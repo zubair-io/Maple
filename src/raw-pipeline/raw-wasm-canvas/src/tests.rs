@@ -185,3 +185,62 @@ fn steps_and_stops_match_the_core_model() {
     canvas_zoom_reset_to_fit();
     assert_eq!(read_model(), CanvasZoomModel::default());
 }
+
+fn context_args() -> [f64; 5] {
+    [
+        read(CanvasSlot::ViewportWidth),
+        read(CanvasSlot::ViewportHeight),
+        read(CanvasSlot::NativeWidth),
+        read(CanvasSlot::NativeHeight),
+        read(CanvasSlot::DisplayScale),
+    ]
+}
+
+#[test]
+fn a_density_change_carries_the_zoom_like_the_core_model() {
+    let _guard = exclusive_scratch();
+    set_landscape_context();
+    canvas_zoom_to_scale(1.0);
+    canvas_zoom_wheel_pan(-120.0, 40.0);
+    let previous = read_context();
+    let [vw, vh, nw, nh, ds] = context_args();
+    let held = read_model();
+
+    write(CanvasSlot::DisplayScale, 1.0);
+    let next = read_context();
+    let expected = held.geometry_changed(&previous, &next);
+    assert_ne!(
+        expected,
+        held.reclamp_pan(&next),
+        "a density change must rescale the pan, or this test proves nothing"
+    );
+
+    canvas_zoom_geometry_changed(vw, vh, nw, nh, ds);
+    assert_eq!(read_model(), expected);
+    assert_eq!(read(CanvasSlot::PixelScale), 1.0);
+}
+
+#[test]
+fn a_landed_extent_keeps_the_photo_where_it_was_like_the_core_model() {
+    let _guard = exclusive_scratch();
+    write(CanvasSlot::ViewportWidth, 1000.0);
+    write(CanvasSlot::ViewportHeight, 726.0);
+    write(CanvasSlot::NativeWidth, 1500.0);
+    write(CanvasSlot::NativeHeight, 1000.0);
+    write(CanvasSlot::DisplayScale, 2.0);
+    canvas_zoom_to_scale(1.0);
+    let previous = read_context();
+    let [vw, vh, nw, nh, ds] = context_args();
+    let held = read_model();
+
+    write(CanvasSlot::NativeWidth, 6000.0);
+    write(CanvasSlot::NativeHeight, 4000.0);
+    let expected = held.image_extent_resolved(&previous, &read_context());
+    assert_ne!(
+        expected.pixel_scale, held.pixel_scale,
+        "the resolved extent must change the pixel scale, or this test proves nothing"
+    );
+
+    canvas_zoom_image_extent_resolved(vw, vh, nw, nh, ds);
+    assert_eq!(read_model(), expected);
+}
