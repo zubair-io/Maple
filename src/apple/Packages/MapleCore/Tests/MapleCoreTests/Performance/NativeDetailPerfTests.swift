@@ -52,8 +52,8 @@
 //   fixture.
 //
 // Cross-references:
-//   src/apple/Packages/MapleCore/Sources/MapleCore/NativeDetailRenderer.swift
-//   src/apple/Packages/MapleCore/Sources/MapleCore/EditSession+NativeDetail.swift
+//   src/apple/Packages/MapleCore/Sources/MapleRender/NativeDetailRenderer.swift
+//   src/apple/Packages/MapleCore/Sources/MapleRender/EditSession+NativeDetail.swift
 //   src/raw-pipeline/raw-core/src/test_support/synth_perf.rs
 //   docs/superpowers/perf/2026-07-19-100mp-instrument-pass.md §3
 
@@ -62,6 +62,7 @@ import CoreImage
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 final class NativeDetailPerfTests: XCTestCase {
 

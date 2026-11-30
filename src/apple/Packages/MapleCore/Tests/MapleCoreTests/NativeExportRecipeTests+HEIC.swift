@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 extension NativeExportRecipeTests {
   func testActualGeneratedHEICExportsCapturedEditsAndPreservesOriginal() async throws {

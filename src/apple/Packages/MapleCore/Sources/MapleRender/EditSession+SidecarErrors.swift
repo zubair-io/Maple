@@ -24,7 +24,7 @@ extension EditSession {
 
   /// The error for an edit that needed the sidecar loaded when the load
   /// did not complete: the real read failure if there was one.
-  var sidecarNotLoadedError: Error {
+  package var sidecarNotLoadedError: Error {
     sidecarError ?? SidecarNotLoadedError()
   }
 }

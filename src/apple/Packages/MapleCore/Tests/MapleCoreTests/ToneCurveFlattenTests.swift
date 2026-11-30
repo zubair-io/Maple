@@ -22,6 +22,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 final class ToneCurveFlattenTests: XCTestCase {
 

@@ -44,7 +44,7 @@
 //! # Cross-platform parity caveat
 //!
 //! The Apple Metal `nr_color` shader at
-//! `src/apple/Packages/MapleCore/Sources/MapleCore/Metal/SceneNRColor.metal`
+//! `src/apple/Packages/MapleCore/Sources/MapleRender/Metal/SceneNRColor.metal`
 //! still implements the original chroma Gaussian blur. Porting it to
 //! NLM is tracked separately — the Apple `nr_color` path was already
 //! non-bit-equal with the Rust Gaussian before this change (the GPU

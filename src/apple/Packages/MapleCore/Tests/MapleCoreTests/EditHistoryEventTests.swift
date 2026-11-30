@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 /// The step between two states of the edit history (#5122): what the editor
 /// confirms with a haptic, and what it must stay silent for.

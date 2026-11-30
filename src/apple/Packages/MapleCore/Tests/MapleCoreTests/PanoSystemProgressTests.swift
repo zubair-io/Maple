@@ -3,6 +3,7 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 final class PanoSystemProgressTests: XCTestCase {
     private func running(_ fraction: Double, title: String = "Compositing") -> (PanoMergeSession.RunState, PanoStitchProgress) {

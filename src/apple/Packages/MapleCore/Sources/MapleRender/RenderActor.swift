@@ -283,7 +283,7 @@ public actor RenderActor {
   /// The content-resolved RAW classification for `id`, or `nil` when the asset
   /// never needed a sniff (URL/extension-backed assets — `AssetRef.isRaw` is
   /// authoritative for those).
-  func resolvedIsRaw(for id: AssetRef.ID) -> Bool? {
+  package func resolvedIsRaw(for id: AssetRef.ID) -> Bool? {
     resolvedIsRawByAsset[id]
   }
 

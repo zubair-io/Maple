@@ -2,6 +2,9 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
+@testable import MapleEditModel
+@testable import MapleImmichKit
+@testable import MapleRender
 
 extension NativeExportSnapshotTests {
   func testRejectedCaptureReleasesOnlyItsUnpersistedPrivateOriginal() async throws {

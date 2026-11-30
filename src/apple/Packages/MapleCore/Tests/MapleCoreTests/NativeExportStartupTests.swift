@@ -2,6 +2,8 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
+@testable import MapleEditModel
+@testable import MapleRender
 
 extension NativeExportSnapshotTests {
   func testStartupRetirementReservesActorButKeepsIndependentProcessLock() async throws {

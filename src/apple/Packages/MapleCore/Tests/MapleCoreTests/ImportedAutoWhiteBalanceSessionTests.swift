@@ -3,6 +3,8 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
+@testable import MapleEditModel
+@testable import MapleRender
 @testable import MapleFormats
 
 /// #4669 review: a name-only `crs:WhiteBalance="Auto"` through the editor's real

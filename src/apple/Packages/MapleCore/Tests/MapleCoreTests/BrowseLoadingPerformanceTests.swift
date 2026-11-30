@@ -3,6 +3,7 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 final class BrowseLoadingPerformanceTests: XCTestCase {
   /// An independent observer checks the real loader's queued producers rather

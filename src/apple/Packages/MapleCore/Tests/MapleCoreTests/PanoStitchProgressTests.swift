@@ -7,6 +7,7 @@ import Testing
 import os
 
 @testable import MapleCore
+@testable import MapleRender
 
 /// Reports one progress value, then waits until it is cancelled.
 private final class HoldingStitcher: PanoStitching, @unchecked Sendable {

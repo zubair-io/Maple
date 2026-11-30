@@ -24,6 +24,7 @@ let package = Package(
     .library(name: "MapleCore", targets: ["MapleCore"]),
     .library(name: "MapleEditModel", targets: ["MapleEditModel"]),
     .library(name: "MapleFormats", targets: ["MapleFormats"]),
+    .library(name: "MapleRender", targets: ["MapleRender"]),
     .library(name: "MapleImmichKit", targets: ["MapleImmichKit"]),
   ],
   dependencies: [
@@ -49,17 +50,11 @@ let package = Package(
       // The iOS RawPipeline slice statically links ONNX Runtime, which is C++.
       linkerSettings: [.linkedLibrary("c++")]
     ),
+    // The editor core: RAW bridge, pipeline renderer, render actor, GPU live path,
+    // edit session, editor state, caches, exporter and panorama.
     .target(
-      name: "MapleCore",
-      dependencies: [
-        "MapleEditModel",
-        "MapleFormats",
-        "MapleImmichKit",
-        "RawPipeline",
-        .product(name: "AMSMB2", package: "AMSMB2"),
-        .product(name: "MapleAgentWire", package: "MapleMCP"),
-        .product(name: "MapleMCPHTTP", package: "MapleMCP", condition: .when(platforms: [.macOS])),
-      ],
+      name: "MapleRender",
+      dependencies: ["MapleEditModel", "MapleFormats", "RawPipeline"],
       resources: [
         // .metal files are CoreImage CIKernel sources, NOT standard
         // Metal libraries. They are read verbatim at runtime via
@@ -73,6 +68,20 @@ let package = Package(
         // builtin-presets-parity test). Read via Bundle.module in
         // PresetStore.
         .copy("Resources/builtin-presets.json"),
+      ],
+      linkerSettings: [.linkedLibrary("c++")]
+    ),
+    .target(
+      name: "MapleCore",
+      dependencies: [
+        "MapleEditModel",
+        "MapleFormats",
+        "MapleImmichKit",
+        "MapleRender",
+        "RawPipeline",
+        .product(name: "AMSMB2", package: "AMSMB2"),
+        .product(name: "MapleAgentWire", package: "MapleMCP"),
+        .product(name: "MapleMCPHTTP", package: "MapleMCP", condition: .when(platforms: [.macOS])),
       ],
       // The iOS RawPipeline slice statically links ONNX Runtime, which is C++.
       linkerSettings: [.linkedLibrary("c++")]

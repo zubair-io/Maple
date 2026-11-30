@@ -5,6 +5,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 private func sessionTempDirectory() throws -> URL {
   let dir = FileManager.default.temporaryDirectory

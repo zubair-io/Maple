@@ -71,12 +71,13 @@
 //   docs/spec/05-performance.md § Target budgets, § Detailed timing decomposition
 //   CLAUDE.md "Slider tick: 16ms target, 50ms hard limit"
 //   src/apple/Packages/MapleCore/Tests/MapleCoreTests/AppleRenderHarnessTests.swift
-//   src/apple/Packages/MapleCore/Sources/MapleCore/ImageEditPipeline.swift
+//   src/apple/Packages/MapleCore/Sources/MapleRender/ImageEditPipeline.swift
 
 import XCTest
 import CoreImage
 import CoreGraphics
 @testable import MapleCore
+@testable import MapleRender
 
 #if canImport(Metal)
 import Metal

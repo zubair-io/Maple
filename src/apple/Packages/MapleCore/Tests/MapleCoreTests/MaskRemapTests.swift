@@ -7,6 +7,7 @@ import CoreImage
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 final class MaskRemapTests: XCTestCase {
     private let native = CGSize(width: 6000, height: 4000)

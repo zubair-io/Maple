@@ -2,6 +2,7 @@ import RawPipeline
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 final class ScopeSampleTests: XCTestCase {
     func testUnpackReshapesTheFlatBinsIntoARowMajor128x128Grid() {

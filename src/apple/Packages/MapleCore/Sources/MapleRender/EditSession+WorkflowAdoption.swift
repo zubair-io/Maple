@@ -19,7 +19,7 @@ extension EditSession {
   /// Lets a confirmed write that follows start from the document the model represents:
   /// the queued debounced write is dropped (the confirmed write supersedes it) and a merge
   /// it already published is adopted, waiting out an adoption another task has begun.
-  func settleSidecarAdoption(from store: any AdoptionSettlingStore) async {
+  package func settleSidecarAdoption(from store: any AdoptionSettlingStore) async {
     while let document = await store.settleForConfirmedWrite() {
       guard isShowing(document, from: store) else { return }
       guard await adopt(document, from: store) == .superseded else { return }

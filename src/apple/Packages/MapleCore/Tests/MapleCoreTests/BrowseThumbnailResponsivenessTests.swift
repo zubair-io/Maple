@@ -2,6 +2,7 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 /// Measures main-actor scheduling during the production RAW thumbnail path.
 /// The UI scroll harness measures the additional SwiftUI/compositor workload.

@@ -8,6 +8,7 @@ import XCTest
 import os
 
 @testable import MapleCore
+@testable import MapleFormats
 
 final class ThumbnailDiskReadSlotTests: XCTestCase {
 

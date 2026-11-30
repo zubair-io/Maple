@@ -10,6 +10,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 final class ScopeTickDecisionTests: XCTestCase {
   private func sample(frame: UInt64) -> ScopeSample {

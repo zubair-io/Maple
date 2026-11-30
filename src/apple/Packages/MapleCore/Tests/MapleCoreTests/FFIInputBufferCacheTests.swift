@@ -18,6 +18,7 @@ import Foundation
 import XCTest
 import CoreImage
 @testable import MapleCore
+@testable import MapleRender
 
 final class FFIInputBufferCacheTests: XCTestCase {
 

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 /// Deleting a mask is one Undo step (#5122), and Undo brings the layer back
 /// with everything it carried.

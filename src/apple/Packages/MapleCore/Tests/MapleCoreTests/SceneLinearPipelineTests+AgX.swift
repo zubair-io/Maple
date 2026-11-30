@@ -159,7 +159,7 @@ extension SceneLinearPipelineTests {
     ///
     /// PASS: the two binaries are byte-identical.
     /// FAIL: they diverge — re-run `derive_agx_lut.py` with `--apple-bin`
-    ///   pointed at `src/apple/Packages/MapleCore/Sources/MapleCore/Metal/agx_lut.bin`
+    ///   pointed at `src/apple/Packages/MapleCore/Sources/MapleRender/Metal/agx_lut.bin`
     ///   and commit the result.
     func testAppleBundledAgxLUTMatchesRustLUT() throws {
         guard let appleData = MetalKernels.agxLUTBytes() else {
@@ -202,7 +202,7 @@ extension SceneLinearPipelineTests {
                 if d > maxDiff { maxDiff = d; maxIdx = i }
             }
             XCTFail(String(format:
-                "Apple-bundled agx_lut.bin diverges from Rust agx_lut.bin: max |Δ|=%.4f at LUT index %d (Apple=%.4f, Rust=%.4f). Re-bake via `python3 src/scripts/derive_agx_lut.py --bin src/raw-pipeline/raw-core/src/view/agx_lut.bin --rs src/raw-pipeline/raw-core/src/view/agx_coeffs.rs --apple-bin src/apple/Packages/MapleCore/Sources/MapleCore/Metal/agx_lut.bin` and commit.",
+                "Apple-bundled agx_lut.bin diverges from Rust agx_lut.bin: max |Δ|=%.4f at LUT index %d (Apple=%.4f, Rust=%.4f). Re-bake via `python3 src/scripts/derive_agx_lut.py --bin src/raw-pipeline/raw-core/src/view/agx_lut.bin --rs src/raw-pipeline/raw-core/src/view/agx_coeffs.rs --apple-bin src/apple/Packages/MapleCore/Sources/MapleRender/Metal/agx_lut.bin` and commit.",
                 maxDiff, maxIdx, aLUT[maxIdx], rLUT[maxIdx]))
         }
     }

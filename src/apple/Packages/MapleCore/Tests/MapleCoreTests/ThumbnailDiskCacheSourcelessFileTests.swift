@@ -5,6 +5,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleFormats
 
 final class ThumbnailDiskCacheSourcelessFileTests: XCTestCase {
   func testAStoredThumbnailIsFoundOnDiskByAFreshCache() async {

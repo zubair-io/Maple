@@ -3,6 +3,7 @@ import RawPipeline
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 final class ThumbnailLoaderCameraPreviewBufferTests: XCTestCase {
   private let fm = FileManager.default

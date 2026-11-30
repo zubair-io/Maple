@@ -5,6 +5,7 @@ import QuartzCore
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 /// #2217: exercise the real decodeAndRender branches, not just the target helper.
 /// The Bayer fixture delivers 32² at Preview, then the native-canvas transform

@@ -11,6 +11,7 @@ import XCTest
 import CoreImage
 import CoreGraphics
 @testable import MapleCore
+@testable import MapleRender
 
 final class NativeDetailAEGainTests: XCTestCase {
 

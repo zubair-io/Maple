@@ -53,7 +53,7 @@ extension EditSession {
   /// The crop rect the render path should apply right now: identity while
   /// the crop tool is armed (show the full frame under the overlay),
   /// otherwise the model's crop. Mirrors the web `renderModelForCrop`.
-  var effectiveCrop: Crop {
+  package var effectiveCrop: Crop {
     cropEditingActive ? .identity : model.crop
   }
 
@@ -70,7 +70,7 @@ extension EditSession {
   /// The as-shot pair: the frame's own when present, else the legacy
   /// estimate. A RAW renders through its capture decode's creative stage
   /// (#5377), which reads no anchor, so this only seeds and labels.
-  var wbDeltaAnchor: ImageEditPipeline.AsShotWB? {
+  package var wbDeltaAnchor: ImageEditPipeline.AsShotWB? {
     if let frame = wbSliderFrame, frame.isPresent {
       return ImageEditPipeline.AsShotWB(
         temperature: Double(frame.sceneCCT),

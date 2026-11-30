@@ -2,6 +2,7 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 /// The editor can appear before its sidecar has loaded (slow remote, Cloud or File
 /// Provider store). The Undo/Redo ring is then rebuilt from the retained history when

@@ -2,6 +2,7 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 /// A live editor on an SMB share adopts the merge and rebuilds Undo/Redo from its history (#5828).
 @MainActor

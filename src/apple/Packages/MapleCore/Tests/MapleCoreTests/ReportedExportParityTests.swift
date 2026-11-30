@@ -4,6 +4,7 @@ import ImageIO
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 /// The user-supplied RAW/XMP for #3357 stays in the gitignored fixture tree.
 /// Every session operates on a fresh temporary copy, never on that source.

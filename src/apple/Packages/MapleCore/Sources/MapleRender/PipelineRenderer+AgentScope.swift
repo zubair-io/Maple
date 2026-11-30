@@ -5,7 +5,7 @@ import RawPipeline
 extension PipelineRenderer {
   /// Canonical layer coverage at the scene-linear layer input, before the
   /// display/Auto/film tail. RGB is retained for pixel-output qualification.
-  static func agentScopeFrame(
+  package static func agentScopeFrame(
     pixels: [Float], width: Int, height: Int, params: MapleAdjustmentParams,
     layer: Int32, noiseProfile: [Float]?, localAdjustments: [LocalAdjustment]
   ) throws -> [Float] {

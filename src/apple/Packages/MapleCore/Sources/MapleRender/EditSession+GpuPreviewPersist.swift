@@ -131,7 +131,7 @@ extension EditSession {
   /// opaque) and tags **sRGB** to match the chain output, so the cache's sRGB
   /// JPEG encode is an identity colour conversion. Pure → unit-testable; returns
   /// `nil` on a degenerate size or a `count != width·height·3` mismatch.
-  nonisolated static func ciImageFromGpuRgb(_ rgb: [UInt8], width: Int, height: Int) -> CIImage? {
+  package nonisolated static func ciImageFromGpuRgb(_ rgb: [UInt8], width: Int, height: Int) -> CIImage? {
     let pixelCount = width * height
     guard width > 0, height > 0, rgb.count == pixelCount * 3,
       let space = CGColorSpace(name: CGColorSpace.sRGB)

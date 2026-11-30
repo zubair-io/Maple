@@ -2,6 +2,7 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 @MainActor
 final class PartialWhiteBalanceTests: XCTestCase {

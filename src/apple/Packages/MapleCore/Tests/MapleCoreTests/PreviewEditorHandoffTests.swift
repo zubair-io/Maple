@@ -8,6 +8,7 @@ import CoreGraphics
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 @MainActor
 final class PreviewEditorHandoffTests: XCTestCase {

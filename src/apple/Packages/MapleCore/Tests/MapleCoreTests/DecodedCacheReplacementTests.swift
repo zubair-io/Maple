@@ -3,6 +3,7 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 final class DecodedCacheReplacementTests: XCTestCase {
   private actor Gate {

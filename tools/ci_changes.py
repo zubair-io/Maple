@@ -309,7 +309,7 @@ def dependencies(path):
     ):
         return {"android", "codegen", "swift"}
     if path == (
-        "src/apple/Packages/MapleCore/Sources/MapleCore/Resources/builtin-presets.json"
+        "src/apple/Packages/MapleCore/Sources/MapleRender/Resources/builtin-presets.json"
     ):
         return {"api", "maple", "web", "codegen", "swift", "android"}
     if path.startswith(

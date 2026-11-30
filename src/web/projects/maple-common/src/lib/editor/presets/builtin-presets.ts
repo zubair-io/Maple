@@ -1,7 +1,7 @@
 // builtin-presets.ts — bundled utility presets (#1115, spec §10.7).
 //
 // The CANONICAL definition is the shared JSON resource at
-// `src/apple/Packages/MapleCore/Sources/MapleCore/Resources/builtin-presets.json`
+// `src/apple/Packages/MapleCore/Sources/MapleRender/Resources/builtin-presets.json`
 // (Apple bundles + parses that exact file via Bundle.module). This module
 // is the web's compiled mirror of it — ng-packagr libraries can't import
 // cross-tree JSON, so the mirror is TEST-PINNED instead: the bun-side

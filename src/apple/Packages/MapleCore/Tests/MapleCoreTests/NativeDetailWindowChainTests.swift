@@ -9,6 +9,8 @@ import CoreGraphics
 import XCTest
 
 @testable import MapleCore
+@testable import MapleEditModel
+@testable import MapleRender
 
 final class NativeDetailWindowChainTests: XCTestCase {
   private let full = (w: 960, h: 640)

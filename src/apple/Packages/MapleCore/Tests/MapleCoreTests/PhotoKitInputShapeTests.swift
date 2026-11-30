@@ -13,6 +13,7 @@ import CoreGraphics
 import ImageIO
 import UniformTypeIdentifiers
 @testable import MapleCore
+@testable import MapleRender
 
 final class PhotoKitInputShapeTests: XCTestCase {
 

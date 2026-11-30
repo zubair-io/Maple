@@ -23,7 +23,7 @@ extension EditSession {
   /// `renderModel` with its layer stack re-expressed through `affine` —
   /// the model a partial-frame chain consumes. `renderModel` itself for
   /// the identity map or an empty stack.
-  func renderModel(remappedThrough affine: MaskAffine) async -> AdjustmentModel {
+  package func renderModel(remappedThrough affine: MaskAffine) async -> AdjustmentModel {
     let base = renderModel
     guard !affine.isIdentity, !base.localAdjustments.isEmpty else { return base }
     var out = base

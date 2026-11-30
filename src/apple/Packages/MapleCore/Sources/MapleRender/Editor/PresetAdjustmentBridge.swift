@@ -37,7 +37,7 @@ import Foundation
 extension AdjustmentModel.FieldName {
   /// Key path into the Swift model for numeric schema fields; nil for
   /// enum-valued fields and for fields the Swift model doesn't carry.
-  var numericKeyPath: WritableKeyPath<AdjustmentModel, Double>? {
+  package var numericKeyPath: WritableKeyPath<AdjustmentModel, Double>? {
     switch self {
     case .temperature: return \.temperature
     case .tint: return \.tint
@@ -205,7 +205,7 @@ extension AdjustmentModel.FieldName {
   }
 
   /// Canonical generated range for numeric schema fields.
-  var numericRange: ClosedRange<Double>? {
+  package var numericRange: ClosedRange<Double>? {
     switch self {
     case .temperature: return AdjustmentModel.temperatureRange
     case .tint: return AdjustmentModel.tintRange

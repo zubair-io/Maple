@@ -25,6 +25,8 @@ import CoreImage
 import XCTest
 
 @testable import MapleCore
+@testable import MapleEditModel
+@testable import MapleRender
 
 final class MaskRemapRenderParityTests: XCTestCase {
     private let radial = LocalMask.radial(

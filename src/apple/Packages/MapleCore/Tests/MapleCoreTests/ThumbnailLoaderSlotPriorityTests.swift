@@ -5,6 +5,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 final class ThumbnailLoaderSlotPriorityTests: XCTestCase {
   private static let gridProducerCount = 60

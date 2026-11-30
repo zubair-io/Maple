@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 final class ScrollFrameClassifierTests: XCTestCase {
   private let hz60 = 1.0 / 60

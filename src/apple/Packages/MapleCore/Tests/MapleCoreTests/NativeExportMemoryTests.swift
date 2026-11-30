@@ -4,6 +4,9 @@ import ImageIO
 import XCTest
 
 @testable import MapleCore
+@testable import MapleEditModel
+@testable import MapleImmichKit
+@testable import MapleRender
 
 /// Explicit local feasibility probe; timings under concurrent builds are not product budgets (#4113).
 final class NativeExportMemoryTests: XCTestCase {

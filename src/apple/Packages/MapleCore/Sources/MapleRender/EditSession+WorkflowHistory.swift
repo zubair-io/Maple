@@ -7,7 +7,7 @@ extension EditSession {
   var hasUnconfirmedSidecarUpdate: Bool {
     sidecarUpdateGeneration > confirmedSidecarGeneration || sidecarError != nil
   }
-  var sidecarStore: (any SidecarStoreProtocol)? {
+  package var sidecarStore: (any SidecarStoreProtocol)? {
     guard !sidecarWritesDisabled else { return nil }
     return workflow.selectedStore ?? primarySidecarStore
   }

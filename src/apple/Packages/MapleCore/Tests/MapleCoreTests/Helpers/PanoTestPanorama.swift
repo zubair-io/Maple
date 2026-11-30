@@ -7,6 +7,7 @@ import ImageIO
 import UniformTypeIdentifiers
 
 @testable import MapleCore
+@testable import MapleRender
 
 enum PanoTestPanorama {
   static let crop = PanoAutoCrop(

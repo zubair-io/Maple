@@ -46,6 +46,10 @@ private let gpuLiveSignposter = OSSignposter(
 /// logs aren't capturable).
 public struct GpuLiveError: Error, Sendable {
   public let message: String
+
+  package init(message: String) {
+    self.message = message
+  }
 }
 
 /// The fitted Auto Profile artifacts for one image (the A2 un-composed
@@ -66,7 +70,7 @@ private struct AutoProfileArtifacts {
 public actor GpuLiveSession {
   /// The opaque Rust handle (`maple_gpu_live_open` → `…_close`). `nil` once closed
   /// or if the open failed.
-  var handle: MapleGpuLiveSession?
+  package var handle: MapleGpuLiveSession?
   var colorCurveBuffers = GpuColorCurveBuffers()
   public let width: Int
   public let height: Int
@@ -87,10 +91,10 @@ public actor GpuLiveSession {
   /// this alongside `noiseProfile` to compute the local sigma; both are
   /// meaningless without the other, so they travel together.
   let iso: UInt32
-  let whitesAnchorEv: Float
-  let nrSamplingScale: Float
+  package let whitesAnchorEv: Float
+  package let nrSamplingScale: Float
   /// The upload's chroma NR grid origin in the developed frame (#6246).
-  let nrGridOrigin: SIMD2<Int32>
+  package let nrGridOrigin: SIMD2<Int32>
 
   /// The per-image Auto Profile artifacts (fit once via `fitAutoProfile`); `nil`
   /// until fit, or when the image has no Auto tail (plain AgX / Neutral).
@@ -443,7 +447,7 @@ public actor GpuLiveSession {
   /// `[x0, y0, x1, y1, …]` layout `flattened(_:)` produces, and treats a
   /// null pointer or zero length as the identity curve — so an unedited
   /// model still takes the stage's short-circuit.
-  func withGpuLiveParams<R>(
+  package func withGpuLiveParams<R>(
     _ params: MapleGpuLiveParams,
     curves model: AdjustmentModel,
     _ body: (UnsafePointer<MapleGpuLiveParams>) -> R
@@ -549,7 +553,7 @@ public actor GpuLiveSession {
     }
   }
 
-  static func lastError() -> String? {
+  package static func lastError() -> String? {
     guard let c = maple_last_error() else { return nil }
     return String(cString: c)
   }

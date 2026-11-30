@@ -7,6 +7,7 @@
 import XCTest
 import CoreGraphics
 @testable import MapleCore
+@testable import MapleRender
 
 final class CropGeometryTests: XCTestCase {
     private let identity = Crop(top: 0, left: 0, bottom: 1, right: 1, angle: 0)

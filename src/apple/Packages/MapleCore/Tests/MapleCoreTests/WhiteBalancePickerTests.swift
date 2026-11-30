@@ -1,6 +1,8 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleFormats
+@testable import MapleRender
 
 @MainActor
 final class WhiteBalancePickerTests: XCTestCase {

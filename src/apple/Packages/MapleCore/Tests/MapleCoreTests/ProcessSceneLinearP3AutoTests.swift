@@ -9,6 +9,7 @@
 import CoreImage
 import XCTest
 @testable import MapleCore
+@testable import MapleRender
 
 final class ProcessSceneLinearP3AutoTests: XCTestCase {
   private static let stateLock = NSLock()

@@ -7,6 +7,7 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 /// Collects everything written, for asserting the persist trigger fired.
 private actor SpyPreviewSink: DisplayPreviewSink {

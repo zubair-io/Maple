@@ -5,7 +5,7 @@ test('Android built-in presets match the canonical JSON catalog', async () => {
   const canonical = await Bun.file(
     join(
       import.meta.dir,
-      '../../../apple/Packages/MapleCore/Sources/MapleCore/Resources/builtin-presets.json',
+      '../../../apple/Packages/MapleCore/Sources/MapleRender/Resources/builtin-presets.json',
     ),
   ).json();
   const source = await Bun.file(

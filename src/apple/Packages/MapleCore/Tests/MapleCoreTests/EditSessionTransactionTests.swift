@@ -7,6 +7,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 /// Records what the session announced, in order.
 final class RecordingAnnouncer: EditAnnouncer, @unchecked Sendable {

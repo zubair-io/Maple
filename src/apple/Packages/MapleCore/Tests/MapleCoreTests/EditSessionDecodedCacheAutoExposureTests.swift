@@ -12,6 +12,7 @@
 import XCTest
 import CoreImage
 @testable import MapleCore
+@testable import MapleRender
 
 @MainActor
 final class EditSessionDecodedCacheAutoExposureTests: XCTestCase {

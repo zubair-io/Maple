@@ -1,6 +1,9 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleEditModel
+@testable import MapleFormats
+@testable import MapleRender
 
 final class AdjustmentTransferTests: XCTestCase {
   func testPreGradingDurableTransferDecodesMissingFieldsAndResumes() throws {

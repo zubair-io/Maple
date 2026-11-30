@@ -14,6 +14,7 @@
 import XCTest
 import RawPipeline
 @testable import MapleCore
+@testable import MapleRender
 @testable import MapleFormats
 
 @MainActor

@@ -6,6 +6,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 final class RawRenderSourceCancellationTests: XCTestCase {
   private actor CancelledOnce {

@@ -35,7 +35,7 @@ extension MapleExporter {
     try data.write(to: destination, options: .atomic)
   }
 
-  static func validateExportDestination(_ destination: URL, original: URL?) throws {
+  package static func validateExportDestination(_ destination: URL, original: URL?) throws {
     guard destination.isFileURL else { throw CocoaError(.fileWriteUnsupportedScheme) }
     guard let original, original.isFileURL else { return }
     let sourcePath = original.resolvingSymlinksInPath().standardizedFileURL.path

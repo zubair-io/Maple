@@ -3,6 +3,7 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 @testable import MapleFormats
 
 final class WorkflowVariantCacheTests: XCTestCase {

@@ -10,6 +10,7 @@
 import XCTest
 import CoreGraphics
 @testable import MapleCore
+@testable import MapleRender
 
 final class DecodeTargetTests: XCTestCase {
     private let cap = CGFloat(ImageEditPipeline.fastPhaseFallbackLongEdge)

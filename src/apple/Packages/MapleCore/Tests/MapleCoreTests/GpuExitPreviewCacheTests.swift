@@ -3,6 +3,7 @@ import QuartzCore
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 @testable import MapleFormats
 
 @MainActor

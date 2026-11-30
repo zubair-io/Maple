@@ -6,6 +6,7 @@ import CoreGraphics
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 final class CropNrGridOriginTests: XCTestCase {
   private let native = CGSize(width: 101, height: 81)
