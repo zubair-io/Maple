@@ -113,10 +113,8 @@ final class FakeImmichServer: @unchecked Sendable {
     case ("POST", "search/metadata"):
       let page = object["page"] as? Int ?? 1
       let album = (object["albumIds"] as? [String])?.first
-      let name = object["originalFileName"] as? String
       let matching = state.assets.values.sorted { $0.id < $1.id }.filter { asset in
-        (album.map { asset.albums.contains($0) } ?? true)
-          && (name.map { asset.fileName.contains($0) } ?? true)
+        album.map { asset.albums.contains($0) } ?? true
       }
       let size = state.pageSize
       let slice = Array(matching.dropFirst((page - 1) * size).prefix(size))

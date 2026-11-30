@@ -46,13 +46,12 @@ final class ImmichSourceTests: XCTestCase {
     XCTAssertEqual(refs.map(\.id), ["a"])
   }
 
-  func testThumbTokenIsImmichsThumbhash() async throws {
+  func testThumbnailsComeFromImmich() async throws {
     let server = FakeImmichServer()
-    server.update { $0.assets["a"] = .init(id: "a", thumbhash: "abc") }
+    server.update { $0.assets["a"] = .init(id: "a") }
     let immich = source(server)
     let listed = try await immich.images()
     let ref = try XCTUnwrap(listed.first)
-    XCTAssertEqual(immich.thumbToken(for: ref), "abc")
     let thumb = try await immich.thumb(for: ref)
     XCTAssertEqual(thumb.map { String(decoding: $0, as: UTF8.self) }, "thumbnail-a")
   }
@@ -84,15 +83,5 @@ final class ImmichSourceTests: XCTestCase {
     let b = try await immich.originalFile(for: refs[1])
     XCTAssertFalse(FileManager.default.fileExists(atPath: a.path))
     XCTAssertTrue(FileManager.default.fileExists(atPath: b.path))
-  }
-
-  func testSearchMatchesTheFileName() async throws {
-    let server = FakeImmichServer()
-    server.update {
-      $0.assets["a"] = .init(id: "a", fileName: "DSC_1234.NEF")
-      $0.assets["b"] = .init(id: "b", fileName: "IMG_9.DNG")
-    }
-    let found = try await source(server).search(SearchQuery(q: "1234"))
-    XCTAssertEqual(found?.map(\.id), ["a"])
   }
 }

@@ -74,13 +74,6 @@ public actor ImmichClient {
     return response.assets
   }
 
-  public func searchPhotos(fileName: String, size: Int = 250) async throws -> [ImmichAsset] {
-    let body = ImmichPhotoQuery(originalFileName: fileName, page: 1, size: size)
-    let response: ImmichSearchResponse = try await json(
-      request(path: "search/metadata", method: "POST", json: body))
-    return response.assets.items
-  }
-
   public func asset(id: String) async throws -> ImmichAsset {
     try await json(request(path: "assets/\(id)"))
   }
@@ -212,7 +205,6 @@ private struct ImmichErrorBody: Decodable {
 /// in favour of `filter` but still honours them.
 struct ImmichPhotoQuery: Encodable {
   var albumIds: [String]?
-  var originalFileName: String?
   var page: Int
   var size: Int
   var type = "IMAGE"
@@ -220,9 +212,8 @@ struct ImmichPhotoQuery: Encodable {
   var withExif = true
   var order = "desc"
 
-  init(albumIds: [String]? = nil, originalFileName: String? = nil, page: Int, size: Int) {
+  init(albumIds: [String]? = nil, page: Int, size: Int) {
     self.albumIds = albumIds
-    self.originalFileName = originalFileName
     self.page = page
     self.size = size
   }
