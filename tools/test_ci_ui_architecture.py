@@ -235,6 +235,34 @@ class LayerTests(TreeCase):
             {f"ui-core|{(UI / 'Atoms/MuiBadge.swift').as_posix()}|MapleEditModel"},
         )
 
+    def test_nothing_beneath_the_editor_ui_package_imports_it(self):
+        badge = UI / "MapleUIAtoms/Atoms/MuiBadge.swift"
+        session = layers.SWIFT_CORE / "MapleRender/EditSession.swift"
+        write(self.root, badge, "import MapleTheme\n")
+        write(self.root, session, "import MapleEditorUI\n")
+        self.assertEqual(
+            layers.collect(self.root),
+            {
+                f"ui-editor|{badge.as_posix()}|MapleTheme",
+                f"core-ui|{session.as_posix()}|MapleEditorUI",
+            },
+        )
+        self.assertEqual(run(layers, self.root)[0], 1)
+
+    def test_editor_ui_package_may_import_the_design_system_and_core_but_not_the_app(
+        self,
+    ):
+        dock = layers.EDITOR_UI / "MapleEditorUI/ToolDock.swift"
+        write(
+            self.root, dock, "import MapleRender\nimport MapleTheme\nimport MapleUI\n"
+        )
+        self.assertEqual(layers.collect(self.root), set())
+
+        write(self.root, dock, "import Maple\nimport MapleUI\n")
+        self.assertEqual(
+            layers.collect(self.root), {f"editor-app|{dock.as_posix()}|Maple"}
+        )
+
     def test_web_tiers_follow_the_apple_component_of_the_same_name(self):
         write(
             self.root,

@@ -102,6 +102,7 @@ class SwiftSelectionTests(unittest.TestCase):
             "src/apple/Maple/App.swift",
             "src/apple/Packages/MapleCore/Sources/MapleCore/Foo.swift",
             "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Resources/font.ttf",
+            "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/ToolDock.swift",
             "src/apple/Maple.xcodeproj/project.pbxproj",
             "src/web/package.json",
             "src/web/bun.lock",
