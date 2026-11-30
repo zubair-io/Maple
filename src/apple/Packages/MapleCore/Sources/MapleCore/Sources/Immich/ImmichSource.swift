@@ -18,12 +18,15 @@ public actor ImmichSource: ImageSource {
   public let scope: Scope
   private let client: ImmichClient
   private let originals: ImmichOriginalCache
+  private let thumbnailFreshness: ImmichThumbnailFreshness
   private var listed: [String: ImmichAsset] = [:]
 
   public init(
     server: URL, scope: Scope, client: ImmichClient,
-    originals: ImmichOriginalCache = .shared
+    originals: ImmichOriginalCache = .shared,
+    thumbhashRoot: URL = ImmichThumbnailFreshness.defaultRoot
   ) {
+    thumbnailFreshness = ImmichThumbnailFreshness(root: thumbhashRoot, server: server)
     self.server = server
     self.scope = scope
     self.client = client
@@ -33,6 +36,12 @@ public actor ImmichSource: ImageSource {
   public func images() async throws -> [ImageRef] {
     let assets = try await allPhotos(page: 1, collected: [])
     listed = Dictionary(assets.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+    let thumbhashes = Dictionary(
+      assets.compactMap { asset in asset.thumbhash.map { (asset.id, $0) } },
+      uniquingKeysWith: { first, _ in first })
+    for stale in thumbnailFreshness.staleAssetIDs(listed: thumbhashes) {
+      await ThumbnailDiskCache.shared.removeThumbnail(forKey: stale)
+    }
     return assets.map(Self.imageRef)
   }
 
