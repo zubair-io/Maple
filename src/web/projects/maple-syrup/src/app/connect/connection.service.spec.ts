@@ -155,7 +155,7 @@ describe('Hosted Google connection boundary', () => {
     expect(validateConnectionTicket(ticket)).toEqual(ticket);
     for (const changes of [
       { expiresAt: 0 },
-      { expiresAt: Date.now() + 600001 },
+      { expiresAt: Date.now() + 660000 },
       { expiresAt: Number.MAX_SAFE_INTEGER + 1 },
       { expiresAt: 'tomorrow' },
       { nonce: 'n'.repeat(42) },

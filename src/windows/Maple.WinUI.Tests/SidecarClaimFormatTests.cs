@@ -50,16 +50,6 @@ namespace Maple.WinUI.Tests
             return null;
         }
 
-        private static string[] ApiSupportedExtensions()
-        {
-            var path = RepoFile("src/api/src/workers/discover/types.ts");
-            if (path == null) return Array.Empty<string>();
-            var body = File.ReadAllText(path);
-            var start = body.IndexOf("SUPPORTED_EXTS = new Set([", StringComparison.Ordinal);
-            var block = body[start..body.IndexOf("])", start, StringComparison.Ordinal)];
-            return Regex.Matches(block, @"'(\.[a-z0-9]+)'").Select(m => m.Groups[1].Value).ToArray();
-        }
-
         private static string[] AppleImageExtensions()
         {
             var path = RepoFile("src/apple/Packages/MapleCore/Sources/MapleFormats/MediaExtensions.swift");
@@ -74,15 +64,6 @@ namespace Maple.WinUI.Tests
                     return Regex.Matches(block, "\"([a-z0-9]+)\"").Select(m => "." + m.Groups[1].Value);
                 })
                 .ToArray();
-        }
-
-        [Fact]
-        public void EveryExtensionTheApiIndexesClaimsAStem()
-        {
-            var extensions = ApiSupportedExtensions();
-            if (extensions.Length == 0) return;
-            var missing = extensions.Where(e => !LocalFileOperations.IsMediaFile("IMG_1" + e)).ToArray();
-            Assert.Empty(missing);
         }
 
         [Fact]

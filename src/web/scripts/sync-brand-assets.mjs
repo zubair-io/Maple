@@ -102,7 +102,7 @@ async function checkPinnedDerivative(name, width, expectedHash) {
 }
 
 async function checkConsumers() {
-  for (const app of ['maple', 'maple-syrup']) {
+  for (const app of ['maple-syrup']) {
     const appRoot = resolve(webRoot, `projects/${app}`);
     const manifest = JSON.parse(
       await readFile(resolve(appRoot, 'src/manifest.webmanifest'), 'utf8'),

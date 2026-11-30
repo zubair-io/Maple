@@ -1,15 +1,12 @@
 // RawJpegPairingTests — the RAW+JPEG stack name rule (#5050, #5848), the
-// Windows twin of `src/api/src/library/raw-jpeg-stack.ts` and Apple's
+// Windows twin of the Just Maple server's `raw-jpeg-stack.ts` and Apple's
 // `RawJpegPairing`: exactly one RAW and exactly one `.jpg`/`.jpeg` per folder
 // and stem, compared case-folded and NFC-normalised.
 
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Linq;
-using System.Text.RegularExpressions;
 using Maple.WinUI.Services.FileOperations;
-using Maple.WinUI.Tests.Support;
 using Xunit;
 
 namespace Maple.WinUI.Tests
@@ -112,23 +109,6 @@ namespace Maple.WinUI.Tests
             string companion, string originalPrimary, string newPrimary, string expected)
         {
             Assert.Equal(expected, RawJpegPairing.CompanionFileName(companion, originalPrimary, newPrimary));
-        }
-
-        [Fact]
-        public void RawExtensionsMatchTheServersList()
-        {
-            var root = RepoPaths.FindRepoRoot();
-            Assert.NotNull(root);
-            var body = File.ReadAllText(Path.Combine(root!, "src", "api", "src", "indexer", "media-types.ts"));
-            var start = body.IndexOf("export const RAW_EXTENSIONS = new Set<string>([", StringComparison.Ordinal);
-            Assert.True(start >= 0, "RAW_EXTENSIONS not found in media-types.ts");
-            var block = body[start..body.IndexOf("]);", start, StringComparison.Ordinal)];
-            var server = Regex.Matches(block, "'([a-z0-9]+)'").Select(match => match.Groups[1].Value).ToHashSet();
-
-            Assert.NotEmpty(server);
-            Assert.True(server.SetEquals(RawJpegPairing.RawExtensions),
-                "server: " + string.Join(",", server.OrderBy(e => e))
-                + " windows: " + string.Join(",", RawJpegPairing.RawExtensions.OrderBy(e => e)));
         }
     }
 }
