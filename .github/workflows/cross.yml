@@ -685,7 +685,10 @@ jobs:
             if ! git cat-file -e "$merge_base:$baseline" 2>/dev/null; then
               continue
             fi
-            added="$(git diff "$merge_base" HEAD -- "$baseline" | grep -E '^\+[^+#]' || true)"
+            # A duplicate pair is its two view names: `@path` only locates
+            # them, so a moved file is not a new entry.
+            entries() { grep -Ev '^(#|$)' | sed -E 's/@[^|]*//g' | sort -u; }
+            added="$(comm -13 <(git show "$merge_base:$baseline" | entries) <(entries <"$baseline"))"
             if [ -n "$added" ]; then
               echo "FAIL: $baseline may only shrink; added:" >&2
               echo "$added" >&2
