@@ -13,8 +13,6 @@ HSLSection@src/apple/Maple/Views/HSLSection.swift|MuiHslPanel@src/apple/Packages
 InlineRenameField@src/apple/Maple/Views/InlineRenameField.swift|MuiInlineRenameField@src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiInlineRenameField.swift
 LivingSlider@src/apple/Maple/Views/LivingSlider.swift|MuiLivingSlider@src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiLivingSlider.swift
 PresetsPanel@src/apple/Maple/Views/PresetsPanel.swift|MuiPresetsPanel@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiPresetsPanel.swift
-QRScannerView@src/apple/Maple/Views/QRScannerView.swift|MuiQrScanner@src/apple/Packages/MapleUI/Sources/MapleUI/MoleculesL2/MuiQrScanner.swift
-SearchView@src/apple/Maple/Views/SearchView.swift|MuiSearch@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiSearch.swift
 SettingsView@src/apple/Maple/Views/SettingsView.swift|MuiSettingsSection@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/OrganismsB/MuiSettingsSection.swift
 ToneCurveSection@src/apple/Maple/Views/ToneCurveSection.swift|MuiToneCurvePanel@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiToneCurvePanel.swift
 ToolDock@src/apple/Maple/Views/ToolDock.swift|MuiToolDock@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiToolDock.swift
