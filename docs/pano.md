@@ -111,8 +111,22 @@ Graph-cut seams also take **user constraints** (`seam::SeamConstraint`): `ForceI
   "version": 1,
   "canvas": { "width": 2048, "height": 1024 },
   "regions": [
-    { "kind": "include", "frame": 1, "x": 100, "y": 200, "width": 80, "height": 60 },
-    { "kind": "exclude", "frame": 2, "x": 700, "y": 300, "width": 40, "height": 50 }
+    {
+      "kind": "include",
+      "frame": 1,
+      "x": 100,
+      "y": 200,
+      "width": 80,
+      "height": 60
+    },
+    {
+      "kind": "exclude",
+      "frame": 2,
+      "x": 700,
+      "y": 300,
+      "width": 40,
+      "height": 50
+    }
   ]
 }
 ```
@@ -485,8 +499,7 @@ queues the stitch with the last preview's job as `alignmentFrom`, follows progre
 shown with Try again. The view model owns the session, so recreation keeps following the same jobs;
 closing the sheet cancels a queued or running stitch, and an account change drops it without
 publishing. **View panorama** opens the output from its `Panoramas/` folder in Preview.
-`src/android/.../PanoramaIntegrationTest.kt` runs a real classical stitch when `src/android/scripts/with-cloud-api.sh` is given
-`MAPLE_ANDROID_PANO_CLI` and `MAPLE_ANDROID_PANO_FIXTURES`, as CI does. A cancel the server has not
+A cancel the server has not
 confirmed (a job still queued behind another) does not hold the sheet: **Close** stays available.
 The Boundary Warp "applied less" helper line the Web dialog shows is #6046.
 

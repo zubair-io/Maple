@@ -28,8 +28,7 @@ export class App implements OnInit {
   private state = inject(LibraryStateService);
 
   constructor() {
-    // Cold-boot deep-link dispatch. Same shape as the Self-Hosted
-    // app (see projects/maple/src/app/app.ts). The PWA's
+    // Cold-boot deep-link dispatch. The PWA's
     // `protocol_handlers` manifest entry registers
     // `/library/editor/%s` (path expansion), so `maple://image/{id}`
     // lands as `/library/editor/<encoded maple://…>`; DeepLinkService

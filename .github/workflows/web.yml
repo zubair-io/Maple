@@ -4,7 +4,6 @@
 # share it across Angular builds, both unit suites, and the fixture-gated
 # browser smoke. Consumers sync the compiler output using the guarded worker
 # patch and refresh its stamp so package lifecycle hooks do not compile again.
-# No path filter: API type changes can also break the web build.
 
 name: web
 
@@ -72,7 +71,7 @@ jobs:
           retention-days: 1
 
   web-build:
-    name: web-build (ng build maple)
+    name: web-build (ng build maple-syrup)
     needs: [changes, build-wasm]
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
@@ -98,8 +97,8 @@ jobs:
           path: src/raw-pipeline/raw-wasm/pkg/
 
       # Downloads belong to this workflow run and checkout. Refresh the stamp
-      # after checkout: both prebuild and nested prebuild:maple invoke raw-wasm,
-      # whose mtime guard would otherwise rebuild against newer checkout files.
+      # after checkout: prebuild:syrup invokes raw-wasm, whose mtime guard
+      # would otherwise rebuild against newer checkout files.
       - name: Sync raw-wasm package without compiling
         run: |
           test -s src/raw-pipeline/raw-wasm/pkg/raw_wasm_bg.wasm
@@ -109,20 +108,11 @@ jobs:
           touch src/raw-pipeline/raw-wasm/pkg/.build-stamp
           bash src/web/scripts/sync-raw-wasm.sh
 
-      # The real gate. `ng build maple` exits non-zero on any TS / template
-      # compile error; a plain `run:` step propagates that exit code.
-      - name: Production web build (ng build maple)
-        working-directory: src/web
-        run: bun run build
-
-      # Same gate for the Hosted app (`maple-syrup`) — it shares the WASM
-      # `pkg/` built above but has its own routes/app.config, so a Hosted-only
-      # compile break (e.g. #2283's `/settings` route) wouldn't otherwise fail
-      # CI. Same job as `ng build maple` so a Hosted build break fails the
-      # same gate.
+      # The real gate. `ng build maple-syrup` exits non-zero on any TS /
+      # template compile error; a plain `run:` step propagates that exit code.
       - name: Production Hosted web build (ng build maple-syrup)
         working-directory: src/web
-        run: bunx ng build maple-syrup
+        run: bun run build
 
       - name: Hosted artifact contract
         working-directory: src/web
@@ -176,7 +166,7 @@ jobs:
           if-no-files-found: ignore
 
   web-test:
-    name: web-test (ng test maple)
+    name: web-test (ng test maple-syrup)
     needs: [changes, build-wasm]
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
@@ -202,8 +192,8 @@ jobs:
           path: src/raw-pipeline/raw-wasm/pkg/
 
       # Downloads belong to this workflow run and checkout. Refresh the stamp
-      # after checkout: both prebuild and nested prebuild:maple invoke raw-wasm,
-      # whose mtime guard would otherwise rebuild against newer checkout files.
+      # after checkout: prebuild:syrup invokes raw-wasm, whose mtime guard
+      # would otherwise rebuild against newer checkout files.
       - name: Sync raw-wasm package without compiling
         run: |
           test -s src/raw-pipeline/raw-wasm/pkg/raw_wasm_bg.wasm
@@ -213,11 +203,11 @@ jobs:
           touch src/raw-pipeline/raw-wasm/pkg/.build-stamp
           bash src/web/scripts/sync-raw-wasm.sh
 
-      # The gate. `ng test maple` runs the unit suite and exits non-zero on any
-      # failing spec; a plain `run:` step propagates that exit code.
-      - name: Run web unit tests (ng test maple)
+      # The gate. `ng test maple-syrup` runs the unit suite and exits non-zero
+      # on any failing spec; a plain `run:` step propagates that exit code.
+      - name: Run web unit tests (ng test maple-syrup)
         working-directory: src/web
-        run: bun x ng test maple
+        run: bun x ng test maple-syrup
 
   web-test-common:
     name: web-test (ng test Maple-common)
@@ -246,8 +236,8 @@ jobs:
           path: src/raw-pipeline/raw-wasm/pkg/
 
       # Downloads belong to this workflow run and checkout. Refresh the stamp
-      # after checkout: both prebuild and nested prebuild:maple invoke raw-wasm,
-      # whose mtime guard would otherwise rebuild against newer checkout files.
+      # after checkout: prebuild:syrup invokes raw-wasm, whose mtime guard
+      # would otherwise rebuild against newer checkout files.
       - name: Sync raw-wasm package without compiling
         run: |
           test -s src/raw-pipeline/raw-wasm/pkg/raw_wasm_bg.wasm
@@ -351,8 +341,8 @@ jobs:
           path: src/raw-pipeline/raw-wasm/pkg/
 
       # Downloads belong to this workflow run and checkout. Refresh the stamp
-      # after checkout: both prebuild and nested prebuild:maple invoke raw-wasm,
-      # whose mtime guard would otherwise rebuild against newer checkout files.
+      # after checkout: prebuild:syrup invokes raw-wasm, whose mtime guard
+      # would otherwise rebuild against newer checkout files.
       - name: Sync raw-wasm package without compiling
         if: steps.fixture.outputs.available == 'true'
         run: |
@@ -402,9 +392,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      # Every fixture/worker must use the library built by this checkout,
-      # including processes launched from src/web with a copied npm package.
-      MAPLE_NATIVE_LIB: ${{ github.workspace }}/src/api/native/libraw_ffi.so
+      # The fixture server must use the library built by this checkout.
+      MAPLE_NATIVE_LIB: ${{ github.workspace }}/src/raw-pipeline/target/release/libraw_ffi.so
     steps:
       - uses: actions/checkout@v7.0.1
       - uses: oven-sh/setup-bun@v2
@@ -413,14 +402,6 @@ jobs:
       - name: Install web deps
         working-directory: src/web
         run: bun install --frozen-lockfile
-      - name: Install API deps
-        working-directory: src/api
-        run: bun install --frozen-lockfile
-      # The fixture servers start a throwaway Temporal server, whose binary is
-      # downloaded on first use; fetch it here, outside their start-up timeout.
-      - name: Fetch the Temporal test server
-        working-directory: src/api
-        run: bun scripts/prewarm-temporal.ts
       - name: Download raw-wasm package
         uses: actions/download-artifact@v8.0.2
         with:
@@ -445,10 +426,9 @@ jobs:
           key: web-workflow-native-${{ runner.os }}-${{ hashFiles('src/raw-pipeline/**/Cargo.lock', 'src/raw-pipeline/**/Cargo.toml') }}
       - name: Install nasm (AV1 encoder x86_64 assembly, #6165)
         run: bash tools/install-nasm.sh
-      - name: Build real server workflow library
-        run: |
-          bash src/api/scripts/build-raw-ffi.sh
-          echo "MAPLE_NATIVE_LIB=$GITHUB_WORKSPACE/src/api/native/libraw_ffi.so" >> "$GITHUB_ENV"
+      - name: Build the workflow fixture library
+        working-directory: src/raw-pipeline
+        run: cargo build --release -p raw-ffi
       - name: Install Playwright Chrome
         working-directory: src/web
         run: bun x playwright install --with-deps chrome
@@ -459,15 +439,6 @@ jobs:
           bun x playwright test --config playwright.workflow.config.ts '(^|/)export-retry\.spec\.ts$'
           python3 ../../tools/check_export_retry_evidence.py test-results/workflow/results.json
           cp test-results/workflow/results.json "$RUNNER_TEMP/export-retry-results.json"
-      - name: Qualify Self Hosted retry originals through HTTP and IndexedDB
-        id: self_hosted_export_retry_report
-        working-directory: src/web
-        run: |
-          echo "listeners on 4518-4520:"
-          ss -ltnp | grep -E ':45(18|19|20)[[:space:]]' || true
-          bun x playwright test --config playwright.export-original-retry.config.ts
-          python3 ../../tools/check_export_retry_evidence.py test-results/export-original-retry/results.json self-hosted
-          cp test-results/export-original-retry/results.json "$RUNNER_TEMP/self-hosted-export-retry-results.json"
       # Committed synthetic RAWs: no external fixture download or skip path.
       - name: Qualify real OPFS index and failed-write cleanup
         id: opfs_cleanup_report
@@ -491,7 +462,7 @@ jobs:
           cp test-results/workflow/wb-auto-tone-results.json "$RUNNER_TEMP/wb-auto-tone-results.json"
           cp test-results/workflow/lens-gesture-results.json "$RUNNER_TEMP/lens-gesture-results.json"
           cp test-results/workflow/results.json "$RUNNER_TEMP/editor-control-results.json"
-      - name: Qualify geometry gesture ownership on both Web deployments
+      - name: Qualify geometry gesture ownership
         id: geometry_report
         working-directory: src/web
         run: |
@@ -500,7 +471,7 @@ jobs:
           bun x playwright test --config playwright.workflow.config.ts '(^|/)geometry-gesture-workflow\.spec\.ts$'
           python3 ../../tools/check_web_geometry_evidence.py test-results/workflow/results.json
           cp test-results/workflow/results.json "$RUNNER_TEMP/geometry-gesture-results.json"
-      - name: Qualify 100 repeated cycles on each Web deployment
+      - name: Qualify 100 repeated cycles
         working-directory: src/web
         run: |
           echo "listeners on 4518-4520:"
@@ -535,12 +506,6 @@ jobs:
         run: |
           mkdir -p test-results/workflow
           cp "$RUNNER_TEMP/export-retry-results.json" test-results/workflow/export-retry-results.json
-      - name: Restore Self Hosted retry original protection report
-        if: always() && steps.self_hosted_export_retry_report.outcome == 'success'
-        working-directory: src/web
-        run: |
-          mkdir -p test-results/export-original-retry
-          cp "$RUNNER_TEMP/self-hosted-export-retry-results.json" test-results/export-original-retry/results.json
       - name: Upload workflow acceptance evidence
         if: always()
         uses: actions/upload-artifact@v7

@@ -9,8 +9,8 @@
  * Run from `src/maple`:
  *   bun run scripts/bench-jpeg-size.ts /path/to/photo.jpg [more.jpg ...]
  *
- * sharp is not a dependency of this package; the script resolves it from
- * `src/api/node_modules` and skips the comparison column when it is absent.
+ * sharp is a development dependency of this package; the script skips the
+ * comparison column when it is not installed.
  */
 
 import * as fs from 'node:fs/promises';
@@ -20,7 +20,7 @@ const QUALITIES = [60, 75, 82, 90];
 
 async function loadSharp(): Promise<((input: Buffer) => unknown) | null> {
   try {
-    const mod = await import('../../api/node_modules/sharp/lib/index.js');
+    const mod = await import('sharp');
     return (mod as { default: (input: Buffer) => unknown }).default;
   } catch {
     return null;
@@ -36,7 +36,7 @@ async function main(): Promise<void> {
   }
   const sharp = await loadSharp();
   if (!sharp) {
-    console.log('sharp not found (src/api/node_modules) — reporting Maple sizes only.\n');
+    console.log('sharp not installed — reporting Maple sizes only.\n');
   }
   console.log('file\tquality\tmaple\tmozjpeg\tdelta');
   for (const file of files) {

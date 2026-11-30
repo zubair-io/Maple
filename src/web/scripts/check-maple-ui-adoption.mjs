@@ -1,7 +1,7 @@
 // check-maple-ui-adoption.mjs — Maple UI adoption ratchet (MW1 ticket #3020,
 // extended by MW2 ticket #3029, MW4 ticket #3031, and MW6 ticket #3047).
 //
-// The Settings surface (src/web/projects/maple/src/app/settings/) has been
+// The Settings surface (now in the Just Maple repository) was
 // fully migrated off hand-rolled <button> markup and the shared
 // btn-primary/btn-ghost CSS classes onto the Maple UI design-system
 // components (mui-button, mui-input, mui-checkbox, mui-settings-row, …).
@@ -67,13 +67,11 @@ const MIGRATED_DIRECTORIES = [
       new URL('../projects/maple-common/src/lib/shells/preview-shell', import.meta.url),
     ),
   ), // #4034
-  resolve(fileURLToPath(new URL('../projects/maple/src/app/sign-in', import.meta.url))), // #4024
   resolve(
     fileURLToPath(
       new URL('../projects/maple-common/src/lib/components/library-picker', import.meta.url),
     ),
   ), // #4022
-  resolve(fileURLToPath(new URL('../projects/maple/src/app/settings', import.meta.url))), // MW1
   resolve(fileURLToPath(new URL('../projects/maple-common/src/lib/pano', import.meta.url))), // MW2
   resolve(
     fileURLToPath(new URL('../projects/maple-common/src/lib/shells/browse-shell', import.meta.url)),
@@ -112,9 +110,6 @@ const MIGRATED_DIRECTORIES = [
 // Individual files ratcheted on their own because a sibling in the same
 // directory is deliberately NOT migrated (see the module doc above).
 const MIGRATED_FILES = [
-  '../projects/maple/src/app/self-hosted-browse-actions/browse-action-button.component.html', // #4020
-  '../projects/maple/src/app/self-hosted-browse-actions/self-hosted-browse-actions.component.html', // #4020
-  '../projects/maple/src/app/self-hosted-sidebar-extension/self-hosted-sidebar-header.component.html', // #4020
   '../projects/maple-common/src/lib/network/lan-switch-banner.component.html', // #3664
   '../projects/maple-common/src/lib/batch-metadata/batch-metadata-confirm-dialog.component.html', // #3697
   '../projects/maple-common/src/lib/batch-metadata/batch-metadata-panel.component.html', // #3697

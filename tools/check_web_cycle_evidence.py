@@ -15,16 +15,15 @@ def tests_in(suite):
 
 def validate(report):
     stats = report["stats"]
-    if stats["expected"] != 2 or any(
+    if stats["expected"] != 1 or any(
         stats[key] != 0 for key in ("unexpected", "skipped", "flaky")
     ):
         raise ValueError(
-            f"Expected exactly two passing tests without retries/skips: {stats}"
+            f"Expected exactly one passing test without retries/skips: {stats}"
         )
     tests = [test for suite in report["suites"] for test in tests_in(suite)]
-    if len(tests) != 2:
-        raise ValueError("Expected exactly two deployment tests")
-    deployments = set()
+    if len(tests) != 1:
+        raise ValueError("Expected exactly one Hosted cycle test")
     for test in tests:
         results = test["results"]
         if (
@@ -44,10 +43,8 @@ def validate(report):
         if attachment.get("contentType") != "application/json":
             raise ValueError("Cycle evidence must be JSON")
         evidence = json.loads(base64.b64decode(attachment["body"], validate=True))
-        deployment = evidence["deployment"]
-        if deployment not in ("Hosted", "Self Hosted") or deployment in deployments:
-            raise ValueError("Missing, unexpected or duplicate deployment")
-        deployments.add(deployment)
+        if evidence["deployment"] != "Hosted":
+            raise ValueError("Missing or unexpected deployment")
         cycles = evidence["cycles"]
         if (
             evidence["completed"] != 100
@@ -72,7 +69,7 @@ def validate(report):
                 raise ValueError("Missing representative visible edit")
             if row["historyCount"] != min(cycle * 3, limit):
                 raise ValueError("Durable history compaction evidence drifted")
-    return 200
+    return 100
 
 
 if __name__ == "__main__":

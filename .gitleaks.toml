@@ -14,12 +14,6 @@ paths = [
     # example keys that trip the generic rules; they are not Maple secrets
     # and aren't ours to scan.
     '''src/raw-pipeline/vendor/.*''',
-    # Cache-GC test fixture: a 16-char hex placeholder mimicking the
-    # legacy sha256_prefix16 cache basename. Looks like an API key to
-    # the generic-api-key rule but is intentionally not a secret.
-    # Used to verify the orphan-thumb sweep deletes files keyed under
-    # the legacy basename-hash format.
-    '''src/api/src/workers/cache-gc\.test\.ts''',
 ]
 # Targeted string allowlist for known false-positives, matched against the
 # detected secret. Preferred over path exemptions so the surrounding files

@@ -26,7 +26,7 @@ export default defineConfig({
       timeout: 30000,
     },
     {
-      command: 'bun ../api/tests/browser/workflow-server.ts',
+      command: 'bun e2e/workflow/fixture-server.ts',
       url: 'http://127.0.0.1:4519/workflow-fixture/health',
       reuseExistingServer: false,
       timeout: 30000,

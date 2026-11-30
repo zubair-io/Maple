@@ -36,10 +36,7 @@ const WEB_ONLY_KEYS: ReadonlySet<string> = new Set([
   'retouchFrameLegacy',
 ]);
 
-const WEB_COVERING: readonly CapabilityEvidenceSource[] = [
-  'sidecar_contract_api',
-  'gpu_chain_parity_lavapipe',
-];
+const WEB_COVERING: readonly CapabilityEvidenceSource[] = ['gpu_chain_parity_lavapipe'];
 
 function camelCase(snake: string): string {
   return snake.replace(/_([a-z0-9])/g, (_, c: string) => c.toUpperCase());

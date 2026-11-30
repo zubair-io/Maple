@@ -6,14 +6,14 @@
     "playwright.partial-white-balance.config.ts",
     "playwright.workflow.config.ts",
     "playwright.highlights.config.ts",
-    "playwright.export-original-retry.config.ts",
     "playwright.recipe-quality.config.ts",
     "playwright.recipe-interchange.config.ts",
     "playwright.orientation.config.ts",
     "playwright.crop-live.config.ts",
     "e2e/recipe-interchange/main.ts",
     "e2e/workflow/main.ts",
-    "e2e/workflow/ui-main.ts"
+    "e2e/workflow/ui-main.ts",
+    "e2e/workflow/fixture-server.ts"
   ],
   // Generated mirrors (tools/codegen.sh, #2683) are drift-gated against
   // their Rust source by the codegen-drift CI job, not usage-gated — a

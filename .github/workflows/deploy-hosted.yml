@@ -22,12 +22,7 @@
 #
 # Path filter: the Hosted bundle is a function of `src/web/` and the Rust
 # core it compiles to WASM, so those two trees (plus this file) are what
-# warrant a redeploy. `src/api/` is intentionally absent because `src/web/`
-# has no import path into it at all — the only alias in src/web/tsconfig.json
-# is `@maple-common`, and every reference to `src/api/src/...` in the web tree
-# is a prose "mirror of" comment over a hand-copied type. (web.yml's header
-# says the web app imports API types; that claim is stale. It doesn't matter
-# there, since web.yml deliberately runs with no path filter.)
+# warrant a redeploy.
 #
 # Not handled here, because they are account configuration rather than
 # repo state: the `mapleaperture` container must exist on `hornbeam`, and

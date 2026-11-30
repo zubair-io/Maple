@@ -96,14 +96,7 @@ class WebWorkflowTests(unittest.TestCase):
         selected = {p.name for p in specs if re.search(selector, p.as_posix())}
         self.assertEqual(selected, {"export-retry.spec.ts"})
         self.assertIn("check_export_retry_evidence.py", browser["run"])
-        self_hosted = step(
-            "web-workflow-acceptance",
-            "Qualify Self Hosted retry originals through HTTP and IndexedDB",
-        )
-        self.assertIn("playwright.export-original-retry.config.ts", self_hosted["run"])
-        self.assertIn("results.json self-hosted", self_hosted["run"])
         self.assertNotIn("continue-on-error", browser)
-        self.assertNotIn("continue-on-error", self_hosted)
 
     def test_repeated_cycles_preserve_the_separate_mode_report_and_gate_evidence(self):
         steps = JOBS["web-workflow-acceptance"]["steps"]
@@ -116,7 +109,7 @@ class WebWorkflowTests(unittest.TestCase):
         )
         cycles = step(
             "web-workflow-acceptance",
-            "Qualify 100 repeated cycles on each Web deployment",
+            "Qualify 100 repeated cycles",
         )
         self.assertLess(steps.index(modes), steps.index(preserve))
         self.assertLess(steps.index(preserve), steps.index(cycles))
@@ -180,7 +173,7 @@ class WebWorkflowTests(unittest.TestCase):
                 self.assertEqual((reports / name).read_text(), content)
 
     def test_geometry_ownership_is_separate_and_evidence_survives_cycle_run(self):
-        gate = step("web-workflow-acceptance", "Qualify geometry gesture ownership on both Web deployments")
+        gate = step("web-workflow-acceptance", "Qualify geometry gesture ownership")
         self.assertNotIn("continue-on-error", gate)
         self.assertIn("check_web_geometry_evidence.py", gate["run"])
         self.assertIn("geometry-gesture-workflow", gate["run"])

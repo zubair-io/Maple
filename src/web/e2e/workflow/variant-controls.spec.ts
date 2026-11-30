@@ -15,7 +15,7 @@ const open = async (page: Page) => {
 };
 const edit = (page: Page, value: number) =>
   page.evaluate(async (value) => Reflect.get(window, 'workflowUI').edit(value), value);
-for (const backend of ['hosted', 'self-hosted'] as const)
+for (const backend of ['hosted'] as const)
   test(`${backend}: actual variant controls isolate edits, complete snapshots, Undo and reopen`, async ({
     page,
   }, info) => {

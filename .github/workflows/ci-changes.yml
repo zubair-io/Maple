@@ -5,8 +5,6 @@ on:
     outputs:
       android:
         value: ${{ jobs.select.outputs.android }}
-      api:
-        value: ${{ jobs.select.outputs.api }}
       web:
         value: ${{ jobs.select.outputs.web }}
       windows:
@@ -30,7 +28,6 @@ jobs:
     runs-on: ubuntu-24.04
     outputs:
       android: ${{ steps.changes.outputs.android }}
-      api: ${{ steps.changes.outputs.api }}
       web: ${{ steps.changes.outputs.web }}
       windows: ${{ steps.changes.outputs.windows }}
       maple: ${{ steps.changes.outputs.maple }}

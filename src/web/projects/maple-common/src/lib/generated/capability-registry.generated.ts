@@ -32,7 +32,6 @@ export type CapabilityEvidenceSource =
   | 'color_chart'
   | 'color_harness'
   | 'sidecar_contract_apple'
-  | 'sidecar_contract_api'
   | 'gpu_chain_parity_lavapipe'
   | 'gpu_chain_parity_metal'
   | 'apple_canvas_golden';
@@ -90,7 +89,7 @@ export const CAPABILITY_REGISTRY: readonly CapabilityRecord[] = [
       'wb_sample_y',
       'wb_algorithm_version',
     ],
-    integration: ['sidecar_contract_apple', 'sidecar_contract_api', 'gpu_chain_parity_lavapipe'],
+    integration: ['sidecar_contract_apple', 'gpu_chain_parity_lavapipe'],
     qualification: [
       'grey_adjustments',
       'synthetic_grey',
@@ -145,7 +144,7 @@ export const CAPABILITY_REGISTRY: readonly CapabilityRecord[] = [
       'display_tone_curve_green',
       'display_tone_curve_blue',
     ],
-    integration: ['sidecar_contract_apple', 'sidecar_contract_api', 'gpu_chain_parity_lavapipe'],
+    integration: ['sidecar_contract_apple', 'gpu_chain_parity_lavapipe'],
     qualification: [
       'grey_adjustments',
       'synthetic_grey',
@@ -236,7 +235,7 @@ export const CAPABILITY_REGISTRY: readonly CapabilityRecord[] = [
       'look',
       'profile',
     ],
-    integration: ['sidecar_contract_apple', 'sidecar_contract_api', 'gpu_chain_parity_lavapipe'],
+    integration: ['sidecar_contract_apple', 'gpu_chain_parity_lavapipe'],
     qualification: [
       'grey_adjustments',
       'synthetic_grey',
@@ -295,7 +294,7 @@ export const CAPABILITY_REGISTRY: readonly CapabilityRecord[] = [
       'capture_sharpening_radius',
       'lens_profile',
     ],
-    integration: ['sidecar_contract_apple', 'sidecar_contract_api', 'gpu_chain_parity_lavapipe'],
+    integration: ['sidecar_contract_apple', 'gpu_chain_parity_lavapipe'],
     qualification: [
       'grey_adjustments',
       'synthetic_grey',
@@ -333,7 +332,7 @@ export const CAPABILITY_REGISTRY: readonly CapabilityRecord[] = [
       'film_look',
       'film_strength',
     ],
-    integration: ['sidecar_contract_apple', 'sidecar_contract_api', 'gpu_chain_parity_lavapipe'],
+    integration: ['sidecar_contract_apple', 'gpu_chain_parity_lavapipe'],
     qualification: ['grey_adjustments', 'gpu_chain_parity_metal', 'apple_canvas_golden'],
     releaseState: 'core',
   },
@@ -364,7 +363,7 @@ export const CAPABILITY_REGISTRY: readonly CapabilityRecord[] = [
       'perspective_x',
       'perspective_y',
     ],
-    integration: ['sidecar_contract_apple', 'sidecar_contract_api'],
+    integration: ['sidecar_contract_apple'],
     qualification: ['apple_canvas_golden'],
     releaseState: 'core',
   },
@@ -378,7 +377,7 @@ export const CAPABILITY_REGISTRY: readonly CapabilityRecord[] = [
     previewPaths: ['cpu_reference', 'gpu_live', 'wasm_cpu', 'wasm_gpu'],
     exportPaths: ['maple_cli', 'apple_ffi', 'wasm', 'api_ffi', 'windows_dll'],
     fields: [],
-    integration: ['sidecar_contract_api'],
+    integration: [],
     qualification: [],
     releaseState: 'core',
   },
@@ -458,7 +457,7 @@ export const CAPABILITY_REGISTRY: readonly CapabilityRecord[] = [
     previewPaths: ['cpu_reference', 'gpu_live'],
     exportPaths: ['maple_cli', 'apple_ffi', 'wasm', 'api_ffi', 'windows_dll'],
     fields: ['retouch_spots', 'retouch_frame'],
-    integration: ['sidecar_contract_apple', 'sidecar_contract_api', 'gpu_chain_parity_lavapipe'],
+    integration: ['sidecar_contract_apple', 'gpu_chain_parity_lavapipe'],
     qualification: [],
     releaseState: 'core',
   },
@@ -494,8 +493,8 @@ export const CAPABILITY_REGISTRY: readonly CapabilityRecord[] = [
     previewPaths: ['cpu_reference', 'gpu_live', 'wasm_cpu', 'wasm_gpu'],
     exportPaths: ['maple_cli', 'apple_ffi', 'wasm', 'api_ffi', 'windows_dll'],
     fields: [],
-    integration: ['sidecar_contract_apple', 'sidecar_contract_api'],
-    qualification: ['sidecar_contract_apple', 'sidecar_contract_api'],
+    integration: ['sidecar_contract_apple'],
+    qualification: ['sidecar_contract_apple'],
     releaseState: 'core',
   },
   {

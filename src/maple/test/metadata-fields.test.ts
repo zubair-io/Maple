@@ -3,15 +3,9 @@ import * as path from 'node:path';
 import * as os from 'node:os';
 import { describe, expect, it } from 'bun:test';
 import { maple } from '../src/index.ts';
+import { loadSharpOracle } from './support/sharp-oracle.ts';
 
-const sharp = (() => {
-  try {
-    return require(require.resolve('sharp', { paths: [path.resolve(__dirname, '../../api')] }));
-  } catch {
-    console.warn('Metadata field oracle skipped: Sharp is not installed under src/api');
-    return null;
-  }
-})();
+const sharp = loadSharpOracle();
 const rgb = (pages = 1) => ({
   data: Buffer.from(
     Array.from(

@@ -25,7 +25,6 @@ from typing import Callable, NamedTuple
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SCORECARD_BUDGETS = "test-fixtures/perf/scorecard-budgets.json"
-LISTING_BUDGETS = "src/api/scripts/folder-listing-budget.json"
 EXAMPLES = REPO_ROOT / "src/raw-pipeline/target/release/examples"
 FFI_PERF = EXAMPLES / "ffi-perf"
 PERF_AUDIT_DNG = EXAMPLES / "perf-audit-dng"
@@ -35,7 +34,6 @@ SYNTHETIC_PHOTO = (
 CAMERA_RAW = "test_0007.DNG"
 MIN_RUNS = 5
 LIMIT_MET = "limitMet"
-LISTING_RUNS = 30
 NO_RUNNER = "no committed runner, see #6146"
 NO_RUNNER_REASONS = {
     "grid_scroll": "src/scripts/measure_grid_scroll.sh measures it on a Mac with an unlocked "
@@ -43,7 +41,6 @@ NO_RUNNER_REASONS = {
 }
 
 TITLES = {
-    "listing": "Folder listing, 2,000 items",
     "preview": "1280 px camera preview render",
     "export": "Default 24 MP export",
     "cold_launch": "Cold launch",
@@ -57,8 +54,6 @@ NOT_MEASURED = "NOT MEASURED"
 CEILING_KEYS = {
     SCORECARD_BUDGETS: {"limitMs", "limitFractionOfBaseline", "limitDroppedFrames", "baselineMs",
                         "budgetMs"},
-    LISTING_BUDGETS: {"targetWarmMedianMs", "warmMedianMs", "revalidateMedianMs",
-                      "limit500MedianMs"},
 }
 FFI_LINE = re.compile(r"^FFI (\S+)\s+min\s+([\d.]+) ms\s+median\s+([\d.]+) ms\s+digest\s+\w+$")
 ARCHES = {"x86_64": "x64", "amd64": "x64", "aarch64": "arm64", "arm64": "arm64"}
@@ -126,40 +121,6 @@ def parse_ffi_line(output: str, label: str) -> Measurement:
     return Measurement(float(found[2]), float(found[3]))
 
 
-def listing_problem(report: dict, budget: dict) -> str | None:
-    scenario, responses = budget["scenario"], report.get("responses", {})
-    wrong = [
-        f"the scenario's {key} is {report.get(key)}, not {scenario[key]}"
-        for key in ("photos", "sidecars", "indexed", "withThumbs")
-        if report.get(key) != scenario[key]
-    ] + [
-        f"{name} is {responses.get(name)}, not {expected}"
-        for name, expected in (
-            ("warmStatus", 200),
-            ("revalidateStatus", 304),
-            ("limit500Status", 200),
-            ("imagesListed", scenario["photos"]),
-            ("limit500Listed", budget["limit500Images"]),
-        )
-        if responses.get(name) != expected
-    ]
-    return "; ".join(wrong) if wrong else None
-
-
-def parse_listing(output: str, budget: dict) -> Measurement:
-    lines = output.strip().splitlines()
-    try:
-        report = json.loads(lines[-1])
-        warm = report["warm"]
-        measurement = Measurement(float(warm["wallMin"]), float(warm["wallMedian"]))
-    except (IndexError, KeyError, TypeError, ValueError) as error:
-        raise NotMeasured(f"the listing benchmark printed no warm timings ({error!r})") from error
-    problem = listing_problem(report, budget)
-    if problem:
-        raise NotMeasured(f"the listing is not the one the budget is for: {problem}")
-    return measurement
-
-
 def judge(
     median_ms: float, limit_ms: float | None, budget_ms: float | None, enforce_limit: bool = True
 ) -> str:
@@ -184,12 +145,7 @@ def exit_code(rows: list[Row], regressions_only: bool = False) -> int:
     return 2 if unjudgeable else 0
 
 
-def limits_for(
-    target: str, budgets: dict, listing: dict, key: str
-) -> tuple[float | None, float | None]:
-    if target == "listing":
-        machine = listing["machines"].get(key, {})
-        return listing["targetWarmMedianMs"], machine.get("warmMedianMs")
+def limits_for(target: str, budgets: dict, key: str) -> tuple[float | None, float | None]:
     spec = budgets["targets"][target]
     machine = spec.get("machines", {}).get(key, {})
     fraction, baseline = spec.get("limitFractionOfBaseline"), machine.get("baselineMs")
@@ -222,7 +178,15 @@ def met_limits(node: object, path: tuple[str, ...] = ()) -> set[str]:
     return {"/".join(path)} if node is True and path and path[-1] == LIMIT_MET else set()
 
 
+def scored_targets(budgets: dict) -> dict:
+    """A target the scorecard no longer measures (its benchmark left the repository) cannot
+    loosen a ceiling, so it drops out of the ratchet."""
+    targets = {name: spec for name, spec in budgets.get("targets", {}).items() if name in TITLES}
+    return {**budgets, "targets": targets}
+
+
 def ratchet_offenders(name: str, base: dict, now: dict, keys: set[str]) -> list[str]:
+    base, now = scored_targets(base), scored_targets(now)
     before, after = flatten(base, keys), flatten(now, keys)
     removed = [f"{name}: {p} was {v} and is gone" for p, v in before.items() if p not in after]
     raised = [f"{name}: {p} raised {v} -> {after[p]}" for p, v in before.items()
@@ -272,16 +236,6 @@ def ffi_case(raw: Path, runs: int, case: str) -> Measurement:
     return parse_ffi_line(run_tool([str(tool), str(raw), str(runs), case], REPO_ROOT, 1800), case)
 
 
-def measure_listing(env: Env) -> Measurement:
-    if shutil.which("bun") is None:
-        raise NotMeasured("bun is not installed")
-    command = ["bun", "scripts/bench-folder-listing.ts", "--runs", str(LISTING_RUNS), "--json"]
-    budget = working_json(LISTING_BUDGETS)
-    if "scenario" not in budget or "limit500Images" not in budget:
-        raise NotMeasured(f"{LISTING_BUDGETS} has no scenario to validate the listing against")
-    return parse_listing(run_tool(command, REPO_ROOT / "src/api", 1800), budget)
-
-
 def camera_raw(env: Env) -> Path | None:
     camera = env.raw_dir / CAMERA_RAW
     if env.raw_free:
@@ -315,7 +269,6 @@ def measure_export(env: Env) -> Measurement:
 
 
 MEASURERS: dict[str, Callable[[Env], Measurement]] = {
-    "listing": measure_listing,
     "preview": measure_preview,
     "export": measure_export,
 }
@@ -325,12 +278,11 @@ def build_row(
     target: str,
     env: Env,
     budgets: dict,
-    listing: dict,
     key: str,
     measurers: dict[str, Callable[[Env], Measurement]] = MEASURERS,
     regressions_only: bool = False,
 ) -> Row:
-    limit_ms, budget_ms = limits_for(target, budgets, listing, key)
+    limit_ms, budget_ms = limits_for(target, budgets, key)
     text = limit_text(target, limit_ms, budgets)
     try:
         if target not in measurers:
@@ -452,9 +404,8 @@ def main(argv: list[str]) -> int:
         return check_ratchet(args.base_ref)
     try:
         budgets = json.loads((REPO_ROOT / SCORECARD_BUDGETS).read_text())
-        listing = json.loads((REPO_ROOT / LISTING_BUDGETS).read_text())
     except (OSError, ValueError) as error:
-        print(f"cannot read the budget files: {error}", file=sys.stderr)
+        print(f"cannot read the budget file: {error}", file=sys.stderr)
         return 2
     key = args.machine_class or machine_key(sys.platform, platform.machine(), detect_cpu_model())
     work_dir = args.work_dir or Path(tempfile.mkdtemp(prefix="maple-scorecard-"))
@@ -462,7 +413,7 @@ def main(argv: list[str]) -> int:
     try:
         env = Env(args.raw_dir, work_dir, args.runs, raw_free=args.machine_class is not None)
         rows = [
-            build_row(t, env, budgets, listing, key, regressions_only=args.regressions_only)
+            build_row(t, env, budgets, key, regressions_only=args.regressions_only)
             for t in args.targets
         ]
     finally:

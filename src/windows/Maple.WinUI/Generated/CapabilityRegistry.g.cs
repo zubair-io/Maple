@@ -17,7 +17,7 @@ namespace Maple.WinUI.Generated
     public enum CapabilityAssetClass { Raw, NonRaw }
     public enum CapabilityPreviewPath { CpuReference, GpuLive, WasmCpu, WasmGpu }
     public enum CapabilityExportPath { MapleCli, AppleFfi, Wasm, ApiFfi, WindowsDll }
-    public enum CapabilityEvidenceSource { GreyAdjustments, SyntheticGrey, GreyDcp, ColorChart, ColorHarness, SidecarContractApple, SidecarContractApi, GpuChainParityLavapipe, GpuChainParityMetal, AppleCanvasGolden }
+    public enum CapabilityEvidenceSource { GreyAdjustments, SyntheticGrey, GreyDcp, ColorChart, ColorHarness, SidecarContractApple, GpuChainParityLavapipe, GpuChainParityMetal, AppleCanvasGolden }
     public enum CapabilityReleaseState { Core, Integrated, Released }
 
     /// <summary>One editor capability and its computed release state.</summary>
@@ -52,7 +52,7 @@ namespace Maple.WinUI.Generated
                 new CapabilityPreviewPath[] { CapabilityPreviewPath.CpuReference, CapabilityPreviewPath.GpuLive, CapabilityPreviewPath.WasmCpu, CapabilityPreviewPath.WasmGpu },
                 new CapabilityExportPath[] { CapabilityExportPath.MapleCli, CapabilityExportPath.AppleFfi, CapabilityExportPath.Wasm, CapabilityExportPath.ApiFfi, CapabilityExportPath.WindowsDll },
                 new string[] { "temperature", "tint", "temperature_seen", "tint_seen", "wb_method", "wb_scale_version", "wb_source", "wb_sample_x", "wb_sample_y", "wb_algorithm_version" },
-                new CapabilityEvidenceSource[] { CapabilityEvidenceSource.SidecarContractApple, CapabilityEvidenceSource.SidecarContractApi, CapabilityEvidenceSource.GpuChainParityLavapipe },
+                new CapabilityEvidenceSource[] { CapabilityEvidenceSource.SidecarContractApple, CapabilityEvidenceSource.GpuChainParityLavapipe },
                 new CapabilityEvidenceSource[] { CapabilityEvidenceSource.GreyAdjustments, CapabilityEvidenceSource.SyntheticGrey, CapabilityEvidenceSource.GreyDcp, CapabilityEvidenceSource.ColorChart, CapabilityEvidenceSource.ColorHarness, CapabilityEvidenceSource.GpuChainParityMetal, CapabilityEvidenceSource.AppleCanvasGolden },
                 CapabilityReleaseState.Core),
             new(
@@ -65,7 +65,7 @@ namespace Maple.WinUI.Generated
                 new CapabilityPreviewPath[] { CapabilityPreviewPath.CpuReference, CapabilityPreviewPath.GpuLive, CapabilityPreviewPath.WasmCpu, CapabilityPreviewPath.WasmGpu },
                 new CapabilityExportPath[] { CapabilityExportPath.MapleCli, CapabilityExportPath.AppleFfi, CapabilityExportPath.Wasm, CapabilityExportPath.ApiFfi, CapabilityExportPath.WindowsDll },
                 new string[] { "exposure", "brightness", "contrast", "highlights", "shadows", "whites", "blacks", "parametric_highlights", "parametric_lights", "parametric_darks", "parametric_shadows", "parametric_shadow_split", "parametric_midtone_split", "parametric_highlight_split", "auto_exposure", "tone_curve_mode", "tone_curve_luma", "tone_curve_red", "tone_curve_green", "tone_curve_blue", "display_tone_curve_luma", "display_tone_curve_red", "display_tone_curve_green", "display_tone_curve_blue" },
-                new CapabilityEvidenceSource[] { CapabilityEvidenceSource.SidecarContractApple, CapabilityEvidenceSource.SidecarContractApi, CapabilityEvidenceSource.GpuChainParityLavapipe },
+                new CapabilityEvidenceSource[] { CapabilityEvidenceSource.SidecarContractApple, CapabilityEvidenceSource.GpuChainParityLavapipe },
                 new CapabilityEvidenceSource[] { CapabilityEvidenceSource.GreyAdjustments, CapabilityEvidenceSource.SyntheticGrey, CapabilityEvidenceSource.GreyDcp, CapabilityEvidenceSource.ColorChart, CapabilityEvidenceSource.ColorHarness, CapabilityEvidenceSource.GpuChainParityMetal, CapabilityEvidenceSource.AppleCanvasGolden },
                 CapabilityReleaseState.Core),
             new(
@@ -78,7 +78,7 @@ namespace Maple.WinUI.Generated
                 new CapabilityPreviewPath[] { CapabilityPreviewPath.CpuReference, CapabilityPreviewPath.GpuLive, CapabilityPreviewPath.WasmCpu, CapabilityPreviewPath.WasmGpu },
                 new CapabilityExportPath[] { CapabilityExportPath.MapleCli, CapabilityExportPath.AppleFfi, CapabilityExportPath.Wasm, CapabilityExportPath.ApiFfi, CapabilityExportPath.WindowsDll },
                 new string[] { "vibrance", "saturation", "hue_adjustment_red", "hue_adjustment_orange", "hue_adjustment_yellow", "hue_adjustment_green", "hue_adjustment_aqua", "hue_adjustment_blue", "hue_adjustment_purple", "hue_adjustment_magenta", "saturation_adjustment_red", "saturation_adjustment_orange", "saturation_adjustment_yellow", "saturation_adjustment_green", "saturation_adjustment_aqua", "saturation_adjustment_blue", "saturation_adjustment_purple", "saturation_adjustment_magenta", "luminance_adjustment_red", "luminance_adjustment_orange", "luminance_adjustment_yellow", "luminance_adjustment_green", "luminance_adjustment_aqua", "luminance_adjustment_blue", "luminance_adjustment_purple", "luminance_adjustment_magenta", "black_white", "gray_mixer_red", "gray_mixer_orange", "gray_mixer_yellow", "gray_mixer_green", "gray_mixer_aqua", "gray_mixer_blue", "gray_mixer_purple", "gray_mixer_magenta", "split_tone_shadow_hue", "split_tone_shadow_saturation", "split_tone_highlight_hue", "split_tone_highlight_saturation", "split_tone_balance", "color_grade_shadow_luminance", "color_grade_midtone_hue", "color_grade_midtone_saturation", "color_grade_midtone_luminance", "color_grade_highlight_luminance", "color_grade_global_hue", "color_grade_global_saturation", "color_grade_global_luminance", "color_grade_blending", "color_grade_shadow_edge", "color_grade_highlight_edge", "color_curve_hue_vs_hue", "color_curve_hue_vs_sat", "color_curve_hue_vs_luma", "color_curve_luma_vs_sat", "color_curve_sat_vs_sat", "color_curve_sat_vs_luma", "highlight_recovery", "look", "profile" },
-                new CapabilityEvidenceSource[] { CapabilityEvidenceSource.SidecarContractApple, CapabilityEvidenceSource.SidecarContractApi, CapabilityEvidenceSource.GpuChainParityLavapipe },
+                new CapabilityEvidenceSource[] { CapabilityEvidenceSource.SidecarContractApple, CapabilityEvidenceSource.GpuChainParityLavapipe },
                 new CapabilityEvidenceSource[] { CapabilityEvidenceSource.GreyAdjustments, CapabilityEvidenceSource.SyntheticGrey, CapabilityEvidenceSource.GreyDcp, CapabilityEvidenceSource.ColorChart, CapabilityEvidenceSource.ColorHarness, CapabilityEvidenceSource.GpuChainParityMetal, CapabilityEvidenceSource.AppleCanvasGolden },
                 CapabilityReleaseState.Core),
             new(
@@ -91,7 +91,7 @@ namespace Maple.WinUI.Generated
                 new CapabilityPreviewPath[] { CapabilityPreviewPath.CpuReference, CapabilityPreviewPath.GpuLive, CapabilityPreviewPath.WasmCpu, CapabilityPreviewPath.WasmGpu },
                 new CapabilityExportPath[] { CapabilityExportPath.MapleCli, CapabilityExportPath.AppleFfi, CapabilityExportPath.Wasm, CapabilityExportPath.ApiFfi, CapabilityExportPath.WindowsDll },
                 new string[] { "clarity", "texture", "dehaze", "sharpen_amount", "sharpen_radius", "sharpen_detail", "sharpen_masking", "capture_sharpening_amount", "capture_sharpening_sigma", "nr_luminance", "nr_color", "chroma_prefilter", "hot_pixel_suppression", "deep_denoise", "lens_profile_enable", "lens_correction_distortion", "lens_correction_ca", "lens_correction_vignetting", "demosaic", "auto_lateral_ca", "defringe_purple_amount", "defringe_purple_hue_lo", "defringe_purple_hue_hi", "defringe_green_amount", "defringe_green_hue_lo", "defringe_green_hue_hi", "capture_sharpening_radius", "lens_profile" },
-                new CapabilityEvidenceSource[] { CapabilityEvidenceSource.SidecarContractApple, CapabilityEvidenceSource.SidecarContractApi, CapabilityEvidenceSource.GpuChainParityLavapipe },
+                new CapabilityEvidenceSource[] { CapabilityEvidenceSource.SidecarContractApple, CapabilityEvidenceSource.GpuChainParityLavapipe },
                 new CapabilityEvidenceSource[] { CapabilityEvidenceSource.GreyAdjustments, CapabilityEvidenceSource.SyntheticGrey, CapabilityEvidenceSource.GreyDcp, CapabilityEvidenceSource.ColorChart, CapabilityEvidenceSource.ColorHarness, CapabilityEvidenceSource.GpuChainParityMetal, CapabilityEvidenceSource.AppleCanvasGolden },
                 CapabilityReleaseState.Core),
             new(
@@ -104,7 +104,7 @@ namespace Maple.WinUI.Generated
                 new CapabilityPreviewPath[] { CapabilityPreviewPath.CpuReference, CapabilityPreviewPath.GpuLive, CapabilityPreviewPath.WasmCpu, CapabilityPreviewPath.WasmGpu },
                 new CapabilityExportPath[] { CapabilityExportPath.MapleCli, CapabilityExportPath.AppleFfi, CapabilityExportPath.Wasm, CapabilityExportPath.ApiFfi },
                 new string[] { "vignette_amount", "vignette_feather", "grain_amount", "grain_size", "grain_roughness", "film_look", "film_strength" },
-                new CapabilityEvidenceSource[] { CapabilityEvidenceSource.SidecarContractApple, CapabilityEvidenceSource.SidecarContractApi, CapabilityEvidenceSource.GpuChainParityLavapipe },
+                new CapabilityEvidenceSource[] { CapabilityEvidenceSource.SidecarContractApple, CapabilityEvidenceSource.GpuChainParityLavapipe },
                 new CapabilityEvidenceSource[] { CapabilityEvidenceSource.GreyAdjustments, CapabilityEvidenceSource.GpuChainParityMetal, CapabilityEvidenceSource.AppleCanvasGolden },
                 CapabilityReleaseState.Core),
             new(
@@ -117,7 +117,7 @@ namespace Maple.WinUI.Generated
                 new CapabilityPreviewPath[] { CapabilityPreviewPath.CpuReference, CapabilityPreviewPath.GpuLive, CapabilityPreviewPath.WasmCpu, CapabilityPreviewPath.WasmGpu },
                 new CapabilityExportPath[] { CapabilityExportPath.MapleCli, CapabilityExportPath.AppleFfi, CapabilityExportPath.Wasm, CapabilityExportPath.ApiFfi, CapabilityExportPath.WindowsDll },
                 new string[] { "crop", "perspective_vertical", "perspective_horizontal", "perspective_rotate", "perspective_scale", "perspective_aspect", "perspective_x", "perspective_y" },
-                new CapabilityEvidenceSource[] { CapabilityEvidenceSource.SidecarContractApple, CapabilityEvidenceSource.SidecarContractApi },
+                new CapabilityEvidenceSource[] { CapabilityEvidenceSource.SidecarContractApple },
                 new CapabilityEvidenceSource[] { CapabilityEvidenceSource.AppleCanvasGolden },
                 CapabilityReleaseState.Core),
             new(
@@ -130,7 +130,7 @@ namespace Maple.WinUI.Generated
                 new CapabilityPreviewPath[] { CapabilityPreviewPath.CpuReference, CapabilityPreviewPath.GpuLive, CapabilityPreviewPath.WasmCpu, CapabilityPreviewPath.WasmGpu },
                 new CapabilityExportPath[] { CapabilityExportPath.MapleCli, CapabilityExportPath.AppleFfi, CapabilityExportPath.Wasm, CapabilityExportPath.ApiFfi, CapabilityExportPath.WindowsDll },
                 new string[] {  },
-                new CapabilityEvidenceSource[] { CapabilityEvidenceSource.SidecarContractApi },
+                new CapabilityEvidenceSource[] {  },
                 new CapabilityEvidenceSource[] {  },
                 CapabilityReleaseState.Core),
             new(
@@ -182,7 +182,7 @@ namespace Maple.WinUI.Generated
                 new CapabilityPreviewPath[] { CapabilityPreviewPath.CpuReference, CapabilityPreviewPath.GpuLive },
                 new CapabilityExportPath[] { CapabilityExportPath.MapleCli, CapabilityExportPath.AppleFfi, CapabilityExportPath.Wasm, CapabilityExportPath.ApiFfi, CapabilityExportPath.WindowsDll },
                 new string[] { "retouch_spots", "retouch_frame" },
-                new CapabilityEvidenceSource[] { CapabilityEvidenceSource.SidecarContractApple, CapabilityEvidenceSource.SidecarContractApi, CapabilityEvidenceSource.GpuChainParityLavapipe },
+                new CapabilityEvidenceSource[] { CapabilityEvidenceSource.SidecarContractApple, CapabilityEvidenceSource.GpuChainParityLavapipe },
                 new CapabilityEvidenceSource[] {  },
                 CapabilityReleaseState.Core),
             new(
@@ -208,8 +208,8 @@ namespace Maple.WinUI.Generated
                 new CapabilityPreviewPath[] { CapabilityPreviewPath.CpuReference, CapabilityPreviewPath.GpuLive, CapabilityPreviewPath.WasmCpu, CapabilityPreviewPath.WasmGpu },
                 new CapabilityExportPath[] { CapabilityExportPath.MapleCli, CapabilityExportPath.AppleFfi, CapabilityExportPath.Wasm, CapabilityExportPath.ApiFfi, CapabilityExportPath.WindowsDll },
                 new string[] {  },
-                new CapabilityEvidenceSource[] { CapabilityEvidenceSource.SidecarContractApple, CapabilityEvidenceSource.SidecarContractApi },
-                new CapabilityEvidenceSource[] { CapabilityEvidenceSource.SidecarContractApple, CapabilityEvidenceSource.SidecarContractApi },
+                new CapabilityEvidenceSource[] { CapabilityEvidenceSource.SidecarContractApple },
+                new CapabilityEvidenceSource[] { CapabilityEvidenceSource.SidecarContractApple },
                 CapabilityReleaseState.Core),
             new(
                 "export",

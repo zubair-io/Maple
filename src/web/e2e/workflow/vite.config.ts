@@ -17,7 +17,6 @@ export default defineConfig({
     port: 4518,
     strictPort: true,
     proxy: {
-      '/api': 'http://127.0.0.1:4519',
       '/workflow-fixture': 'http://127.0.0.1:4519',
     },
     headers: {

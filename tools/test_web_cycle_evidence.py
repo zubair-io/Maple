@@ -10,7 +10,7 @@ from tools.check_web_cycle_evidence import validate
 
 def report():
     tests = []
-    for deployment in ("Hosted", "Self Hosted"):
+    for deployment in ("Hosted",):
         cycles = [
             {
                 "cycle": cycle,
@@ -49,14 +49,14 @@ def report():
             }
         )
     return {
-        "stats": {"expected": 2, "unexpected": 0, "skipped": 0, "flaky": 0},
+        "stats": {"expected": 1, "unexpected": 0, "skipped": 0, "flaky": 0},
         "suites": [{"suites": [{"specs": [{"tests": tests}]}]}],
     }
 
 
 class CycleEvidenceTests(unittest.TestCase):
     def test_complete_evidence(self):
-        self.assertEqual(validate(report()), 200)
+        self.assertEqual(validate(report()), 100)
 
     def test_incomplete_and_retried_execution(self):
         for key in ("unexpected", "skipped", "flaky", "expected"):

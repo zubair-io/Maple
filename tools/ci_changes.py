@@ -7,7 +7,7 @@ import subprocess
 from functools import cache
 from pathlib import Path
 
-BUILD_CONSUMERS = ("android", "windows", "web", "api", "maple", "codegen", "swift")
+BUILD_CONSUMERS = ("android", "windows", "web", "maple", "codegen", "swift")
 CONSUMERS = (*BUILD_CONSUMERS, "release", "ci")
 BUILDS = frozenset(BUILD_CONSUMERS)
 ALL = frozenset(CONSUMERS)
@@ -17,77 +17,6 @@ CODEGEN_DOCS = frozenset(
     for extension in ("md", "json")
 )
 ROOT = Path(__file__).resolve().parent.parent
-# Swift (macOS-runner) jobs boot these API fixture servers and read the files
-# below outside src/apple. An API change reaches Swift only through the
-# fixtures' transitive imports, which swift_api_closure() walks.
-SWIFT_API_ENTRY_POINTS = (
-    "src/api/tests/fixtures/file-provider-restart.ts",
-    "src/api/tests/fixtures/unified-folder-server.ts",
-    "src/api/tests/browser/workflow-server.ts",
-)
-SWIFT_API_INPUTS = frozenset(("src/api/package.json", "src/api/bun.lock"))
-IMPORT_SPECIFIER = re.compile(
-    r"""(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*)['"](\.{1,2}/[^'"]*)['"]"""
-)
-# Whole-line comments only: stripping /* */ spans could swallow real imports
-# after a glob string such as "**/*.ts".
-COMMENT_LINE = ("//", "*", "/*")
-SOURCE_SUFFIXES = (".ts", ".tsx", ".js", ".mjs", ".json")
-
-
-def resolve_import(root, importer, specifier):
-    base = (root / importer).parent / specifier
-    stem = base.with_suffix("") if base.suffix in (".js", ".mjs") else base
-    for candidate in (
-        base,
-        *(Path(f"{stem}{suffix}") for suffix in SOURCE_SUFFIXES),
-        *(stem / f"index{suffix}" for suffix in SOURCE_SUFFIXES),
-    ):
-        if candidate.is_file():
-            return candidate.resolve().relative_to(root.resolve()).as_posix()
-    return None
-
-
-@cache
-def swift_api_closure(root=ROOT):
-    """Files the Swift-booted API fixtures import, and whether the walk was complete."""
-    root = Path(root)
-    pending = list(SWIFT_API_ENTRY_POINTS)
-    seen = set()
-    complete = True
-    while pending:
-        path = pending.pop()
-        if path in seen:
-            continue
-        seen.add(path)
-        file = root / path
-        if not file.is_file():
-            complete = False
-            continue
-        if file.suffix not in (".ts", ".tsx", ".js", ".mjs"):
-            continue
-        try:
-            source = file.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
-            complete = False
-            continue
-        code = "\n".join(
-            line
-            for line in source.splitlines()
-            if not line.lstrip().startswith(COMMENT_LINE)
-        )
-        for specifier in IMPORT_SPECIFIER.findall(code):
-            try:
-                resolved = resolve_import(root, path, specifier)
-            except ValueError:
-                resolved = None
-            if resolved is None:
-                complete = False
-            else:
-                pending.append(resolved)
-    return frozenset(seen), complete
-
-
 # The jobs on the Mac runners read src/scripts only through these trees.
 SWIFT_SCRIPT_READERS = ("src/apple", ".github/workflows/apple.yml")
 SCRIPT_TREE = "src/scripts"
@@ -162,20 +91,6 @@ def swift_script_closure(root=ROOT):
         return frozenset(), False
 
 
-def is_maple_runtime(path):
-    # src/api installs `maple` from file:../maple and the workflow fixture imports it.
-    return (
-        path.startswith("src/maple/")
-        and not path.endswith(".md")
-        and "/test/" not in path
-    )
-
-
-def affects_swift_api(path, root=ROOT):
-    closure, complete = swift_api_closure(root)
-    return not complete or path in closure
-
-
 SWIFT_WEB_INPUTS = frozenset(
     (
         "src/web/package.json",
@@ -192,33 +107,23 @@ SWIFT_REGRESSION_LISTS = frozenset(
         ".github/swift-regressions/excluded.txt",
     )
 )
-# A sidecar contract record selects only its owning suite (api-tests re-checks
-# the API one with record.sh --check) and codegen, which derives the capability
-# registry from it; registry changes land in generated files that select their
-# own platforms.
+# A sidecar contract record selects only its owning suite and codegen, which
+# derives the capability registry from it; registry changes land in generated
+# files that select their own platforms.
 SIDECAR_CONTRACT_RECORDS = {
-    "test-fixtures/qualification/sidecar_contract_api.json": frozenset(
-        ("api", "codegen")
-    ),
     "test-fixtures/qualification/sidecar_contract_apple.json": frozenset(
         ("swift", "codegen")
     ),
 }
 # Run only by the owning platform's jobs, unlike the shared scripts trees.
 PLATFORM_OWNED_SCRIPT_PREFIXES = ("src/android/", "src/windows/scripts/")
-# Other consumers' workflows run these; every other API TypeScript script is API source.
-SHARED_API_SCRIPTS = frozenset(
-    ("src/api/scripts/prewarm-temporal.ts", "src/api/scripts/bench-folder-listing.ts")
-)
 # A workflow edit selects the consumers whose jobs it defines, plus `ci`, which
 # runs the tests that parse every workflow file.
 WORKFLOW_CONSUMERS = {
     ".github/workflows/android.yml": {"android", "ci"},
-    ".github/workflows/api.yml": {"api", "ci"},
-    ".github/workflows/api-image.yml": {"api", "ci"},
     # version-sync.yml calls it to validate a release.
     ".github/workflows/apple.yml": {"swift", "ci", "release"},
-    ".github/workflows/cross.yml": {"api", "ci", "codegen", "release", "web"},
+    ".github/workflows/cross.yml": {"ci", "codegen", "release", "web"},
     ".github/workflows/maple-types.yml": {"maple", "ci"},
     ".github/workflows/web.yml": {"web", "ci"},
     ".github/workflows/windows.yml": {"windows", "ci"},
@@ -227,13 +132,11 @@ WORKFLOW_CONSUMERS = {
         f".github/workflows/{name}.yml": {"ci"}
         for name in (
             "android-distribution",
-            "azure-test-server",
             "cloudflare",
             "core-freshness",
             "deploy-drive-connect",
             "deploy-hosted",
             "deploy-thumb-cache",
-            "face-clustering",
             "linux",
             "muse-pr-review",
             "raw-pipeline",
@@ -270,11 +173,8 @@ def dependencies(path):
     if path in ("tools/install-nasm.sh", "tools/test_ci_install_nasm.py"):
         return ALL - {"swift"}
     # linux.yml and cloudflare.yml filter on these trees; no selected suite builds them.
-    if path.startswith("src/linux/"):
+    if path.startswith(("src/linux/", "src/cloudflare/")):
         return frozenset()
-    # src/api/src/db/no-mongodb-anywhere.test.ts scans the Worker sources.
-    if path.startswith("src/cloudflare/"):
-        return {"api"}
     if path in WORKFLOW_CONSUMERS:
         return WORKFLOW_CONSUMERS[path]
     if path.startswith(f"{SCRIPT_TREE}/"):
@@ -283,11 +183,7 @@ def dependencies(path):
         gone = not (ROOT / path).is_file()
         # Only the Mac jobs are narrowed: every other consumer may read any script.
         return ALL if gone or not complete or path in closure else ALL - {"swift"}
-    owner_run = path.startswith(PLATFORM_OWNED_SCRIPT_PREFIXES) or (
-        path.startswith("src/api/scripts/")
-        and path.endswith(".ts")
-        and path not in SHARED_API_SCRIPTS
-    )
+    owner_run = path.startswith(PLATFORM_OWNED_SCRIPT_PREFIXES)
     if path.startswith((".github/workflows/", ".github/actions/")) or (
         not owner_run
         and any(part in ("scripts", "ci_scripts") for part in parts[:-1])
@@ -311,7 +207,7 @@ def dependencies(path):
     if path == (
         "src/apple/Packages/MapleCore/Sources/MapleRender/Resources/builtin-presets.json"
     ):
-        return {"api", "maple", "web", "codegen", "swift", "android"}
+        return {"maple", "web", "codegen", "swift", "android"}
     if path.startswith(
         (
             "src/apple/Maple/Assets.xcassets/AppIcon.appiconset/",
@@ -329,25 +225,8 @@ def dependencies(path):
     codegen = (
         {"codegen"}
         if generated
-        or path.startswith("src/api/src/xmp/")
         or path
         in (
-            "src/api/src/routes/xmp.sidecar-contract.test.ts",
-            "src/api/src/routes/xmp.ts",
-            "src/api/src/routes/xmp-change.ts",
-            "src/api/src/routes/xmp-path-auth.ts",
-            "src/api/src/routes/folders.upload.ts",
-            "src/api/src/routes/folders.upload-sidecar-admission.ts",
-            "src/api/src/fs/primary-replacement-admission.ts",
-            "src/api/src/fs/relocate-replace-fence.ts",
-            "src/api/src/fs/xmp-sidecar-path.ts",
-            "src/api/src/fs/errno-code.ts",
-            "src/api/src/fs/root.ts",
-            "src/api/src/xmp",
-            "src/api/src/fs/sidecar-io.ts",
-            "src/api/src/fs/sidecar-write-order.ts",
-            "src/api/src/fs/xmp-conditional.ts",
-            "src/api/src/fs/xmp.ts",
             "src/android/native/src/fields.rs",
             "src/android/native/src/canvas_zoom_abi.rs",
             "src/android/app/src/main/res/values/maple-tokens.xml",
@@ -356,24 +235,18 @@ def dependencies(path):
     )
     swift = (
         {"swift"}
-        if path in SWIFT_API_INPUTS
-        or affects_swift_api(path)
-        or is_maple_runtime(path)
-        or path in SWIFT_WEB_INPUTS
+        if path in SWIFT_WEB_INPUTS
         or path.startswith("src/web/e2e/recipe-interchange/")
         else set()
     )
-    if path == "src/android/app/src/main/java/app/justmaple/aperture/ui/Presets.kt":
-        return {"api", "android"}
     if path.startswith("src/android/"):
         return {"android"} | codegen
+    # Android takes its version from the package manifest.
     if path == "src/maple/package.json":
-        return {"android", "api", "maple", "web"} | swift
-    # Android's shared folder writer pins these API-owned cache tier parameters.
-    if path in ("src/api/src/thumbs/render.ts", "src/api/src/indexer/previewer.ts"):
-        return {"android", "api", "maple", "web"} | codegen | swift
-    if path.startswith(("src/api/", "src/maple/")):
-        return {"api", "maple", "web"} | codegen | swift
+        return {"android", "maple", "web"}
+    # The web workflow fixture server calls the native library through src/maple.
+    if path.startswith("src/maple/"):
+        return {"maple", "web"} | codegen | swift
     if path.startswith("src/web/"):
         android = (
             {"android"}
@@ -385,7 +258,7 @@ def dependencies(path):
             )
             else set()
         )
-        return {"api", "web"} | codegen | android | swift
+        return {"web"} | codegen | android | swift
     if path.startswith("src/windows/"):
         return (
             {"windows"}

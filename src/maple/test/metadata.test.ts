@@ -343,7 +343,7 @@ describe('Metadata and stats', () => {
 
   /**
    * #3507 fix-round-1. Three findings from the review measured against real
-   * sharp 0.34.5 with the oracle suite running (`src/api` installed):
+   * sharp 0.34.5 with the oracle suite running (`src/maple` installed):
    *
    * 1. [High] The RAW-develop terminals (`export.ts` via
    *    `rawDevelopToFile`/`rawDevelopToBuffer`) never read `state.metadata`

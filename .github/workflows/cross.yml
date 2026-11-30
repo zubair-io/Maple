@@ -4,7 +4,6 @@
 #
 # Jobs:
 #   * format-check          — Prettier --check on the tracked source tree.
-#   * oxlint-api             — oxlint over src/api (correctness + fs-import guardrail).
 #   * file-budget           — bash tools/check-file-budget.sh (LOC ceiling).
 #   * budget-headroom       — PR-only; fails if the PR GROWS a changed source
 #                             file past 570 LOC, so the cost of consuming the
@@ -24,7 +23,6 @@
 #   * fallow-audit-web      — fallow audit (dead code / complexity / dupes) over
 #                             src/web, scoped to files changed vs the merge base.
 #                             Per #1829.
-#   * fallow-audit-api      — same, over src/api (Bun/Elysia backend). Per #1829.
 #   * gitleaks              — installed direct from GitHub releases; scans only
 #                             the commits this PR/push introduces (#839). The
 #                             same range is checked for tool-identity authors
@@ -36,7 +34,7 @@
 #   * editor-parity-manifest — the editor parity manifest matches both tool enums, the
 #                              generated ranges and docs/features.md §8 (#2448).
 #
-# Per-subsystem workflows (rust / swift / web / api) land **with** the first
+# Per-subsystem workflows (rust / swift / web) land **with** the first
 # refactor commit of each subsystem, not preemptively — see #114.
 
 name: cross
@@ -180,28 +178,6 @@ jobs:
           tr '\n' '\0' < /tmp/check.txt \
             | xargs -0 ./src/web/node_modules/.bin/prettier --check \
               --config src/web/.prettierrc
-
-  oxlint-api:
-    needs: changes
-    if: needs.changes.outputs.api == 'true'
-    name: oxlint-api (correctness + fs-import guardrail)
-    runs-on: ubuntu-24.04
-    env:
-      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-    steps:
-      - uses: actions/checkout@v7.0.1
-
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-
-      - name: Install API devDeps (provides oxlint)
-        working-directory: src/api
-        run: HOME=/tmp/xbun bun install --frozen-lockfile
-
-      - name: oxlint src/api
-        working-directory: src/api
-        run: HOME=/tmp/xbun bunx oxlint src scripts
 
   file-budget:
     name: file-budget (400 soft / 600 hard LOC)
@@ -759,77 +735,6 @@ jobs:
           BASE_REF: ${{ github.event.pull_request.base.ref || 'main' }}
         run: ./node_modules/.bin/fallow audit --base "origin/${BASE_REF}"
 
-  fallow-audit-api:
-    needs: changes
-    if: needs.changes.outputs.api == 'true'
-    name: fallow-audit-api (dead code / complexity / dupes, changed files)
-    runs-on: ubuntu-24.04
-    env:
-      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-    steps:
-      - uses: actions/checkout@v7.0.1
-        with:
-          # Need history back to the merge base so fallow can scope its
-          # audit to files changed in this PR/push (same rationale as
-          # format-check above).
-          fetch-depth: 0
-
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: latest
-
-      - name: Fetch base branch
-        env:
-          BASE_REF: ${{ github.event.pull_request.base.ref || 'main' }}
-        run: |
-          git fetch --no-tags origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
-
-      - name: Install API devDeps (provides fallow)
-        working-directory: src/api
-        run: bun install --frozen-lockfile
-
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Cache cargo registry + raw-pipeline target
-        uses: actions/cache@v6
-        with:
-          path: |
-            ~/.cargo/registry
-            ~/.cargo/git
-            src/raw-pipeline/target
-          key: api-native-cargo-${{ runner.os }}-${{ hashFiles('src/raw-pipeline/**/Cargo.lock', 'src/raw-pipeline/**/Cargo.toml') }}
-      - name: Install nasm (AV1 encoder x86_64 assembly, #6165)
-        run: bash tools/install-nasm.sh
-      - name: Build native RAW library for measured API tests
-        run: bash src/api/scripts/build-raw-ffi.sh
-
-      # Fetch here so a slow download is this step, not a timed-out 120 s test hook (#6041).
-      - name: Fetch the Temporal test server
-        working-directory: src/api
-        timeout-minutes: 10
-        run: bun scripts/prewarm-temporal.ts
-
-      # `fallow audit` scopes dead-code/complexity/dupes analysis to files
-      # changed vs the merge base and gates (exit 1) only on findings the
-      # changeset itself introduces — pre-existing issues are reported but
-      # don't fail the build. src/api/.fallowrc.json declares the Bun
-      # child-process entry points (worker-main.ts, *.child.ts, etc.) that
-      # Bun.spawn wires up via dynamic string paths — invisible to static
-      # analysis without them. See #1829.
-      - name: Run API tests with measured Istanbul coverage
-        working-directory: src/api
-        # The suite takes minutes; a hung test process must not hold the runner
-        # for the 6 h job default (#5701).
-        timeout-minutes: 30
-        env:
-          MAPLE_JWT_SECRET: ci-test-secret-not-for-production-only
-        run: bun run test:coverage
-
-      - name: fallow audit (changed files only)
-        working-directory: src/api
-        env:
-          BASE_REF: ${{ github.event.pull_request.base.ref || 'main' }}
-        run: ./node_modules/.bin/fallow audit --base "origin/${BASE_REF}" --coverage coverage/coverage-final.json
-
   gitleaks:
     name: gitleaks + commit attribution (PR commits)
     runs-on: ubuntu-24.04
@@ -944,7 +849,6 @@ jobs:
       - nlm-exp-tests
       - release-handoff-tests
       - format-check
-      - oxlint-api
       - file-budget
       - budget-headroom
       - allowlist-shrinks-only
@@ -954,7 +858,6 @@ jobs:
       - ui-architecture
       - editor-parity-manifest
       - fallow-audit-web
-      - fallow-audit-api
       - gitleaks
     if: always()
     runs-on: ubuntu-24.04
@@ -963,11 +866,11 @@ jobs:
       - run: >-
           python3 tools/ci_result.py
           ci-selection-tests=ci nlm-exp-tests=codegen release-handoff-tests=release
-          format-check=always oxlint-api=api file-budget=always
+          format-check=always file-budget=always
           budget-headroom=pr-or-group allowlist-shrinks-only=pr-or-group
           budgets-ratchet-shrinks-only=always codegen-drift=codegen
           maple-ui-contracts=always ui-architecture=always
           editor-parity-manifest=always
-          fallow-audit-web=web fallow-audit-api=api gitleaks=always
+          fallow-audit-web=web gitleaks=always
         env:
           NEEDS_JSON: ${{ toJSON(needs) }}

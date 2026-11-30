@@ -53,7 +53,6 @@ public enum CapabilityEvidenceSource: String, CaseIterable, Sendable {
   case colorChart = "color_chart"
   case colorHarness = "color_harness"
   case sidecarContractApple = "sidecar_contract_apple"
-  case sidecarContractApi = "sidecar_contract_api"
   case gpuChainParityLavapipe = "gpu_chain_parity_lavapipe"
   case gpuChainParityMetal = "gpu_chain_parity_metal"
   case appleCanvasGolden = "apple_canvas_golden"
@@ -115,7 +114,7 @@ public enum CapabilityRegistry {
         "wb_sample_y",
         "wb_algorithm_version",
       ],
-      integration: [.sidecarContractApple, .sidecarContractApi, .gpuChainParityLavapipe],
+      integration: [.sidecarContractApple, .gpuChainParityLavapipe],
       qualification: [
         .greyAdjustments,
         .syntheticGrey,
@@ -170,7 +169,7 @@ public enum CapabilityRegistry {
         "display_tone_curve_green",
         "display_tone_curve_blue",
       ],
-      integration: [.sidecarContractApple, .sidecarContractApi, .gpuChainParityLavapipe],
+      integration: [.sidecarContractApple, .gpuChainParityLavapipe],
       qualification: [
         .greyAdjustments,
         .syntheticGrey,
@@ -261,7 +260,7 @@ public enum CapabilityRegistry {
         "look",
         "profile",
       ],
-      integration: [.sidecarContractApple, .sidecarContractApi, .gpuChainParityLavapipe],
+      integration: [.sidecarContractApple, .gpuChainParityLavapipe],
       qualification: [
         .greyAdjustments,
         .syntheticGrey,
@@ -320,7 +319,7 @@ public enum CapabilityRegistry {
         "capture_sharpening_radius",
         "lens_profile",
       ],
-      integration: [.sidecarContractApple, .sidecarContractApi, .gpuChainParityLavapipe],
+      integration: [.sidecarContractApple, .gpuChainParityLavapipe],
       qualification: [
         .greyAdjustments,
         .syntheticGrey,
@@ -358,7 +357,7 @@ public enum CapabilityRegistry {
         "film_look",
         "film_strength",
       ],
-      integration: [.sidecarContractApple, .sidecarContractApi, .gpuChainParityLavapipe],
+      integration: [.sidecarContractApple, .gpuChainParityLavapipe],
       qualification: [.greyAdjustments, .gpuChainParityMetal, .appleCanvasGolden],
       releaseState: .core
     ),
@@ -389,7 +388,7 @@ public enum CapabilityRegistry {
         "perspective_x",
         "perspective_y",
       ],
-      integration: [.sidecarContractApple, .sidecarContractApi],
+      integration: [.sidecarContractApple],
       qualification: [.appleCanvasGolden],
       releaseState: .core
     ),
@@ -403,7 +402,7 @@ public enum CapabilityRegistry {
       previewPaths: [.cpuReference, .gpuLive, .wasmCpu, .wasmGpu],
       exportPaths: [.mapleCli, .appleFfi, .wasm, .apiFfi, .windowsDll],
       fields: [],
-      integration: [.sidecarContractApi],
+      integration: [],
       qualification: [],
       releaseState: .core
     ),
@@ -483,7 +482,7 @@ public enum CapabilityRegistry {
       previewPaths: [.cpuReference, .gpuLive],
       exportPaths: [.mapleCli, .appleFfi, .wasm, .apiFfi, .windowsDll],
       fields: ["retouch_spots", "retouch_frame"],
-      integration: [.sidecarContractApple, .sidecarContractApi, .gpuChainParityLavapipe],
+      integration: [.sidecarContractApple, .gpuChainParityLavapipe],
       qualification: [],
       releaseState: .core
     ),
@@ -519,8 +518,8 @@ public enum CapabilityRegistry {
       previewPaths: [.cpuReference, .gpuLive, .wasmCpu, .wasmGpu],
       exportPaths: [.mapleCli, .appleFfi, .wasm, .apiFfi, .windowsDll],
       fields: [],
-      integration: [.sidecarContractApple, .sidecarContractApi],
-      qualification: [.sidecarContractApple, .sidecarContractApi],
+      integration: [.sidecarContractApple],
+      qualification: [.sidecarContractApple],
       releaseState: .core
     ),
     CapabilityRecord(

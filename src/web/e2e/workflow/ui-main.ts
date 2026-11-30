@@ -20,13 +20,9 @@ import { RawPipelineService } from '../../projects/maple-common/src/lib/raw-pipe
 import { FolderAccessService } from '../../projects/maple-common/src/lib/folder-access/folder-access.service';
 import { XmpStoreService } from '../../projects/maple-common/src/lib/xmp/xmp-store.service';
 import { XmpParserService } from '../../projects/maple-common/src/lib/xmp/xmp-parser.service';
-import { XmpAdjustmentRestoreService } from '../../projects/maple-common/src/lib/xmp/xmp-adjustment-restore.service';
 import { WorkflowXmpService } from '../../projects/maple-common/src/lib/xmp/workflow-xmp.service';
 import { WorkflowVariantStoreService } from '../../projects/maple-common/src/lib/xmp/workflow-variant-store.service';
-import { SERVER_WORKSPACE_PERSISTENCE } from '../../projects/maple-common/src/lib/workspace/workspace-persistence';
 import { defaultAdjustmentModel } from '../../projects/maple-common/src/lib/models/adjustment-model';
-import { firstValueFrom } from 'rxjs';
-import { stage, control, type Fixture } from './self-hosted-editor-history';
 import type { MapleFolderHandle } from '../../projects/maple-common/src/lib/folder-access/folder-access.types';
 
 @Component({
@@ -56,16 +52,13 @@ interface HostedFixture {
 }
 let active: {
   app: ApplicationRef;
-  hosted: HostedFixture | null;
-  server: Fixture | null;
+  hosted: HostedFixture;
   host: HTMLElement;
 } | null = null;
 let unlock: (() => void) | null = null;
 const extraFolders: string[] = [];
 let navigatedFolder: MapleFolderHandle | null = null;
 let navigatedExpected: string | null = null;
-let navigatedServerKey: string | null = null;
-let lateRead: Promise<void> | null = null;
 
 async function hosted(input: string | null, existing?: HostedFixture): Promise<HostedFixture> {
   const root = await navigator.storage.getDirectory();
@@ -147,21 +140,14 @@ function initializeHosted(
 
 async function read(): Promise<string> {
   if (!active) throw Error('No owned workflow UI fixture');
-  if (active.server)
-    return (await control<{ xml: string }>(`/workflow-fixture/${active.server.source.key}`)).xml;
   const access = active.app.injector.get(FolderAccessService);
-  return new TextDecoder().decode(await access.readFile(active.hosted!.folder, 'photo.xmp'));
+  return new TextDecoder().decode(await access.readFile(active.hosted.folder, 'photo.xmp'));
 }
 async function replace(xml: string): Promise<void> {
   if (!active) throw Error('No owned workflow UI fixture');
-  if (active.server) {
-    const persistence = active.app.injector.get(SERVER_WORKSPACE_PERSISTENCE)!;
-    await firstValueFrom(persistence.writeSidecar(active.server.source.path, xml));
-  } else {
-    await active.app.injector
-      .get(WorkflowVariantStoreService)
-      .write(active.hosted!.folder, 'photo.xmp', 'primary', xml);
-  }
+  await active.app.injector
+    .get(WorkflowVariantStoreService)
+    .write(active.hosted.folder, 'photo.xmp', 'primary', xml);
   const editor = active.app.injector.get(EditorStateService);
   const commands = editor.workflowCommands;
   const source = commands.capture(editor.imageId()!, editor.currentAdjustment()!)!;
@@ -179,14 +165,13 @@ async function dispose(): Promise<void> {
   for (const name of extraFolders.splice(0)) await root.removeEntry(name, { recursive: true });
   navigatedFolder = null;
   navigatedExpected = null;
-  navigatedServerKey = null;
-  if (fixture.hosted)
-    await (
-      await navigator.storage.getDirectory()
-    ).removeEntry(fixture.hosted.name, { recursive: true });
+  await (
+    await navigator.storage.getDirectory()
+  ).removeEntry(fixture.hosted.name, { recursive: true });
 }
 
-function attach(app: ApplicationRef, local: HostedFixture | null, server: Fixture | null): void {
+function attach(local: HostedFixture): void {
+  const app = local.app;
   const host = document.createElement('workflow-qualification');
   document.body.append(host);
   const component = createComponent(WorkflowQualification, {
@@ -194,7 +179,7 @@ function attach(app: ApplicationRef, local: HostedFixture | null, server: Fixtur
     hostElement: host,
   });
   app.attachView(component.hostView);
-  active = { app, hosted: local, server, host };
+  active = { app, hosted: local, host };
   app.tick();
 }
 Reflect.set(window, 'workflowUI', {
@@ -204,21 +189,16 @@ Reflect.set(window, 'workflowUI', {
   lensGestureWorkflow,
   geometryGestureWorkflow,
   comparisonWorkflow,
-  async mount(input: string | null, backend: 'hosted' | 'self-hosted') {
+  async mount(input: string | null) {
     await dispose();
-    const server = backend === 'self-hosted' ? await stage(input) : null;
-    const local = backend === 'hosted' ? await hosted(input) : null;
-    const app = server?.app ?? local!.app;
-    attach(app, local, server);
+    attach(await hosted(input));
   },
   async reopen() {
     const xml = await read();
     const previous = active!;
     previous.app.destroy();
     previous.host.remove();
-    const server = previous.server ? await stage(xml, {}, previous.server.source) : null;
-    const local = previous.hosted ? await hosted(xml, previous.hosted) : null;
-    attach(server?.app ?? local!.app, local, server);
+    attach(await hosted(xml, previous.hosted));
   },
   dispose,
   read,
@@ -232,10 +212,7 @@ Reflect.set(window, 'workflowUI', {
     const parser = active.app.injector.get(XmpParserService);
     const primary = await read();
     const access = active.app.injector.get(FolderAccessService);
-    const original = active.hosted
-      ? Array.from(await access.readFile(active.hosted.folder, 'photo.dng'))
-      : (await control<{ original: number[] }>(`/workflow-fixture/${active.server!.source.key}`))
-          .original;
+    const original = Array.from(await access.readFile(active.hosted.folder, 'photo.dng'));
     return {
       variantId: source.variantId,
       record: document.record,
@@ -260,18 +237,11 @@ Reflect.set(window, 'workflowUI', {
     const core = active!.app.injector.get(WorkflowXmpService);
     const xml = await read();
     const library = active!.app.injector.get(LibraryStore);
-    const path = active!.server?.source.path;
-    const original = active!.server
-      ? await control<{ original: number[]; state: unknown; changes: unknown[] }>(
-          `/workflow-fixture/${active!.server.source.key}`,
-        )
-      : {
-          original: Array.from(
-            await active!.app.injector
-              .get(FolderAccessService)
-              .readFile(active!.hosted!.folder, 'photo.dng'),
-          ),
-        };
+    const original = Array.from(
+      await active!.app.injector
+        .get(FolderAccessService)
+        .readFile(active!.hosted.folder, 'photo.dng'),
+    );
     return {
       xml,
       checkpoint: await core.checkpoint(xml),
@@ -282,8 +252,7 @@ Reflect.set(window, 'workflowUI', {
       error: editor.workflowError(),
       undoCount: editor.undoHistory().length,
       last: editor.lastCommittedTransaction()?.kind,
-      path,
-      ...original,
+      original,
     };
   },
   async edit(value: number) {
@@ -306,68 +275,26 @@ Reflect.set(window, 'workflowUI', {
       keywords: ['authored-after-snapshot'],
     };
     library.setCulling(id, culling);
-    if (active!.server) active!.server.fetcher.scheduleSidecarWrite(id);
-    else
-      active!.app.injector
-        .get(XmpStoreService)
-        .scheduleWrite(
-          id,
-          active!.hosted!.folder,
-          'photo.dng',
-          editor.currentAdjustment()!,
-          culling,
-        );
+    active!.app.injector
+      .get(XmpStoreService)
+      .scheduleWrite(id, active!.hosted.folder, 'photo.dng', editor.currentAdjustment()!, culling);
     await editor.workflowCommands.load(
       editor.workflowCommands.capture(id, editor.currentAdjustment()!)!,
     );
   },
   async obstruct() {
     const xml = await read();
-    if (active!.server)
-      await control(`/workflow-fixture/${active!.server.source.key}/obstruct`, {});
-    else {
-      await active!.hosted!.native.removeEntry('photo.xmp');
-      await active!.hosted!.native.getDirectoryHandle('photo.xmp', { create: true });
-    }
+    await active!.hosted.native.removeEntry('photo.xmp');
+    await active!.hosted.native.getDirectoryHandle('photo.xmp', { create: true });
     return xml;
   },
   async repair(xml: string) {
-    if (active!.server) {
-      await control(`/workflow-fixture/${active!.server.source.key}/repair`, {});
-      await firstValueFrom(
-        active!.app.injector
-          .get(SERVER_WORKSPACE_PERSISTENCE)!
-          .writeSidecar(active!.server.source.path, xml),
-      );
-    } else {
-      await active!.hosted!.native.removeEntry('photo.xmp', { recursive: true });
-      await active!.app.injector
-        .get(FolderAccessService)
-        .writeFile(active!.hosted!.folder, 'photo.xmp', new TextEncoder().encode(xml));
-    }
-  },
-  async loseResponse() {
-    if (!active!.server) throw Error('Lost HTTP responses require the real API fixture');
-    await control(`/workflow-fixture/${active!.server.source.key}/lose-response`, {});
-  },
-  startLateRead() {
-    if (!active!.server) throw Error('The delayed HTTP read requires a Self Hosted source.');
-    const restore = active!.app.injector.get(XmpAdjustmentRestoreService);
-    restore.invalidateForAsset(active!.server.id);
-    lateRead = restore.restoreForAsset(active!.server.id);
-  },
-  async finishLateRead() {
-    await lateRead;
-    const current = await active!.app.injector
-      .get(XmpAdjustmentRestoreService)
-      .loadForWrite(active!.server!.id);
-    return current;
+    await active!.hosted.native.removeEntry('photo.xmp', { recursive: true });
+    await active!.app.injector
+      .get(FolderAccessService)
+      .writeFile(active!.hosted.folder, 'photo.xmp', new TextEncoder().encode(xml));
   },
   async blockPublication() {
-    if (active!.server) {
-      await control(`/workflow-fixture/${active!.server.source.key}/block`, {});
-      return;
-    }
     await new Promise<void>((entered) => {
       const release = new Promise<void>((resolve) => {
         unlock = resolve;
@@ -379,14 +306,13 @@ Reflect.set(window, 'workflowUI', {
     });
   },
   async releasePublication() {
-    if (active!.server) await control(`/workflow-fixture/${active!.server.source.key}/release`, {});
     unlock?.();
     unlock = null;
   },
   async navigate() {
     const editor = active!.app.injector.get(EditorStateService);
     const library = active!.app.injector.get(LibraryStore);
-    const id = active!.server ? await newServerSource() : await newHostedSource();
+    const id = await newHostedSource();
     library.assets.set([
       {
         id,
@@ -405,13 +331,9 @@ Reflect.set(window, 'workflowUI', {
   },
   async navigationResult() {
     const editor = active!.app.injector.get(EditorStateService);
-    const next = navigatedFolder
-      ? new TextDecoder().decode(
-          await active!.app.injector
-            .get(FolderAccessService)
-            .readFile(navigatedFolder, 'photo.xmp'),
-        )
-      : (await control<{ xml: string }>(`/workflow-fixture/${navigatedServerKey}`)).xml;
+    const next = new TextDecoder().decode(
+      await active!.app.injector.get(FolderAccessService).readFile(navigatedFolder!, 'photo.xmp'),
+    );
     return {
       model: editor.currentAdjustment(),
       undoCount: editor.undoHistory().length,
@@ -436,10 +358,4 @@ async function newHostedSource(): Promise<string> {
   await access.writeFile(navigatedFolder, 'photo.xmp', new TextEncoder().encode(navigatedExpected));
   active!.app.injector.get(LibraryStore).currentFolder.set(navigatedFolder);
   return 'photo';
-}
-async function newServerSource(): Promise<string> {
-  navigatedExpected = await read();
-  const source = await control<{ key: string }>('/workflow-fixture', { xml: navigatedExpected });
-  navigatedServerKey = source.key;
-  return `workflow-fixture:${source.key}/photo.dng`;
 }

@@ -3,24 +3,11 @@ import { defineConfig, devices } from '@playwright/test';
 const configOnly = process.env.MAPLE_E2E_CONFIG_ONLY === '1';
 const artifactOnly = process.env.MAPLE_E2E_ARTIFACT_ONLY === '1';
 const hostedPort = process.env.MAPLE_E2E_HOSTED_PORT ?? '4400';
-const selfHostedPort = process.env.MAPLE_E2E_SELF_HOSTED_PORT ?? '4401';
 
 const artifactServers = [
   {
     command: `PORT=${hostedPort} bun run serve:hosted-update-e2e`,
     url: `http://127.0.0.1:${hostedPort}`,
-    reuseExistingServer: false,
-    timeout: 30_000,
-    stdout: 'pipe' as const,
-    stderr: 'pipe' as const,
-  },
-  {
-    command:
-      `DIST=dist/maple/browser PORT=${selfHostedPort} ` +
-      'API_UNAVAILABLE_STATUS=401 MAPLE_HOSTED_SECURITY_POLICY=0 ' +
-      'MAPLE_E2E_SELF_HOSTED_CACHE_FIXTURES=1 ' +
-      'bun scripts/serve-dist-coep.mjs',
-    url: `http://127.0.0.1:${selfHostedPort}`,
     reuseExistingServer: false,
     timeout: 30_000,
     stdout: 'pipe' as const,
@@ -59,14 +46,6 @@ export default defineConfig({
         ...devices['Desktop Chrome'],
         channel: 'chrome',
         baseURL: `http://127.0.0.1:${hostedPort}`,
-      },
-    },
-    {
-      name: 'chrome-self-hosted',
-      use: {
-        ...devices['Desktop Chrome'],
-        channel: 'chrome',
-        baseURL: `http://127.0.0.1:${selfHostedPort}`,
       },
     },
   ],

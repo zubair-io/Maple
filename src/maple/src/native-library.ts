@@ -46,8 +46,6 @@ export function findNativeLib(): string | null {
     path.join(cargoTarget, 'x86_64-unknown-linux-gnu', 'release', libName),
     path.join(cargoTarget, 'aarch64-unknown-linux-gnu', 'release', libName),
     path.join(cargoTarget, 'x86_64-pc-windows-msvc', 'release', libName),
-    // src/api/native/ — written by src/api/scripts/build-raw-ffi.sh
-    path.join(currentDir, '..', '..', 'api', 'native', libName),
   ];
 
   const runtime = [

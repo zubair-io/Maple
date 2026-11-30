@@ -62,14 +62,14 @@ bash tools/check-budget-headroom.sh --self-test  # exercise the checker itself
 
 ## Tooling
 
-| When        | What runs                                                                                                                                                                                                                                                                                                                                                  |
-| ----------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| editor-save | Format-on-save via your editor's prettier / rustfmt / swift-format / ruff integration                                                                                                                                                                                                                                                                      |
-| pre-commit  | `lefthook.yml` — file-budget + ui-architecture (tiers, UI/core boundary, duplicate components) + prettier + rustfmt + swift-format + ruff + shfmt on staged files (graceful skip)                                                                                                                                                                          |
-| commit-msg  | `lefthook.yml` — Conventional Commits regex check on the first line                                                                                                                                                                                                                                                                                        |
-| CI          | Per-area workflows (`api.yml`, `apple.yml`, `web.yml`, `raw-pipeline.yml`, `windows.yml`, `cloudflare.yml`). Cross-cutting `cross.yml`: prettier format-check, oxlint-api, file-budget, budget-headroom, allowlist-shrinks-only, budgets-ratchet-shrinks-only, codegen-drift, maple-ui-contracts, fallow audits, gitleaks. Full table in `docs/testing.md` |
-| weekly      | (planned) parity-budget ratchet sweep                                                                                                                                                                                                                                                                                                                      |
-| local only  | `python3 tools/check-perf-ratchet.py <fresh-row.json> <committed-row.json>` — #3421 committed per-device benchmark regression check against `test-fixtures/perf/`; never wired into cloud CI (absolute performance budgets require controlled reference hardware; selected Apple regressions do run in CI — see `docs/performance.md`)                     |
+| When        | What runs                                                                                                                                                                                                                                                                                                                              |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| editor-save | Format-on-save via your editor's prettier / rustfmt / swift-format / ruff integration                                                                                                                                                                                                                                                  |
+| pre-commit  | `lefthook.yml` — file-budget + ui-architecture (tiers, UI/core boundary, duplicate components) + prettier + rustfmt + swift-format + ruff + shfmt on staged files (graceful skip)                                                                                                                                                      |
+| commit-msg  | `lefthook.yml` — Conventional Commits regex check on the first line                                                                                                                                                                                                                                                                    |
+| CI          | Per-area workflows (`apple.yml`, `web.yml`, `raw-pipeline.yml`, `windows.yml`, `cloudflare.yml`). Cross-cutting `cross.yml`: prettier format-check, file-budget, budget-headroom, allowlist-shrinks-only, budgets-ratchet-shrinks-only, codegen-drift, maple-ui-contracts, fallow audits, gitleaks. Full table in `docs/testing.md`    |
+| weekly      | (planned) parity-budget ratchet sweep                                                                                                                                                                                                                                                                                                  |
+| local only  | `python3 tools/check-perf-ratchet.py <fresh-row.json> <committed-row.json>` — #3421 committed per-device benchmark regression check against `test-fixtures/perf/`; never wired into cloud CI (absolute performance budgets require controlled reference hardware; selected Apple regressions do run in CI — see `docs/performance.md`) |
 
 Install lefthook once per clone:
 
@@ -82,13 +82,13 @@ If a formatter binary isn't installed locally, the corresponding pre-commit step
 
 ## Per-language formatter + lint
 
-| Language          | Format                                             | Lint                | Config                                                             |
-| ----------------- | -------------------------------------------------- | ------------------- | ------------------------------------------------------------------ |
-| TypeScript / HTML | `prettier --check` (printWidth 100, single quotes) | `oxlint` (API only) | `src/web/.prettierrc`, `src/api/.oxlintrc.json`                    |
-| Rust              | `rustfmt --edition 2021`                           | `cargo clippy`      | repo defaults (no `rustfmt.toml` yet)                              |
-| Swift             | `xcrun swift-format lint --strict`                 | (same)              | repo defaults (no `.swift-format` yet — Xcode bundled config used) |
-| Python            | `ruff format --check`                              | `ruff check`        | repo defaults (no `pyproject.toml` yet)                            |
-| Shell             | `shfmt -d`                                         | — (none in CI)      | repo defaults                                                      |
+| Language          | Format                                             | Lint           | Config                                                             |
+| ----------------- | -------------------------------------------------- | -------------- | ------------------------------------------------------------------ |
+| TypeScript / HTML | `prettier --check` (printWidth 100, single quotes) | — (none in CI) | `src/web/.prettierrc`                                              |
+| Rust              | `rustfmt --edition 2021`                           | `cargo clippy` | repo defaults (no `rustfmt.toml` yet)                              |
+| Swift             | `xcrun swift-format lint --strict`                 | (same)         | repo defaults (no `.swift-format` yet — Xcode bundled config used) |
+| Python            | `ruff format --check`                              | `ruff check`   | repo defaults (no `pyproject.toml` yet)                            |
+| Shell             | `shfmt -d`                                         | — (none in CI) | repo defaults                                                      |
 
 `rustfmt.toml`, `.swift-format`, and `pyproject.toml` will land alongside the first formatter run that needs non-default settings — kept lean until a real reason appears.
 
@@ -121,7 +121,7 @@ git status --ignored --short vendor | grep -q '^!!' \
   || echo 'vendor tree complete'
 ```
 
-`scripts/stub-api-only-vendor.py` (#4462) reduces every package reachable _only_ through the API-only `maple-search` crate (fastembed, Tantivy and their tree — about 330 MB, mostly Windows import libraries) to a manifest-only stub: its `Cargo.toml`, empty target files, a `MAPLE-API-ONLY-STUB` marker and a checksum file carrying just the lockfile's package checksum. The Apple build never compiles those packages, but its offline resolution reads every manifest in `Cargo.lock`, so they must exist. The API build that does compile them resolves from crates.io, not `vendor/`.
+`scripts/stub-api-only-vendor.py` (#4462) reduces every package reachable _only_ through the API-only `maple-search` crate (fastembed, Tantivy and their tree — about 330 MB, mostly Windows import libraries) to a manifest-only stub: its `Cargo.toml`, empty target files, a `MAPLE-API-ONLY-STUB` marker and a checksum file carrying just the lockfile's package checksum. The Apple build never compiles those packages, but its offline resolution reads every manifest in `Cargo.lock`, so they must exist. The Just Maple server build that does compile them resolves from crates.io, not `vendor/`.
 
 Commit the `Cargo.lock` change and the regenerated `vendor/` together. Verify before pushing:
 
@@ -178,8 +178,8 @@ to reapply and verify the changes. For `rav1d`, the patch itself is
 src/
   apple/               Swift app (Mac, iOS, iPad) — SPM-based
   raw-pipeline/        Rust core (cargo workspace) — raw-core, raw-ffi, raw-wasm, maple-cli
-  web/                 Angular 21 workspace — projects/maple, projects/maple-common
-  api/                 Bun + Elysia + SQLite (Self Hosted backend + indexer)
+  web/                 Angular 21 workspace — projects/maple-syrup, projects/maple-common
+  maple/               @justmaple/maple npm package (the core for Node and Bun)
   scripts/             Bash + Python harness scripts (color-pipeline, codegen, dev)
 docs/                  Specs, architecture, best practices (read these before editing)
 tools/                 Repo-wide tooling — file-budget, calibration, sanity checks
@@ -218,12 +218,12 @@ configured in `src/web/angular.json`.
 
 Notes for an Angular 21 + multi-project workspace:
 
-- The Storybook architect targets are attached to the `maple` project but
+- The Storybook architect targets are attached to the `maple-syrup` project but
   pick up stories from every project under `projects/`. Stories in the
   `maple-common` library are excluded from the `ng-packagr` library build
   via `tsconfig.lib.json`'s `exclude` glob, so they don't ship to consumers.
 - The Storybook config deliberately does NOT set `browserTarget` — pulling
-  in `projects/maple/src/main.ts` drags the WASM-backed raw-pipeline into
+  in `projects/maple-syrup/src/main.ts` drags the WASM-backed raw-pipeline into
   the Angular type-checker, which fails when the gitignored wasm-pack
   artifacts are absent. Global styles are wired through the `styles`
   option on the architect target instead.

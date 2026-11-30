@@ -23,12 +23,10 @@ const ALL_ASSETS: &[AssetClass] = AssetClass::ALL;
 const ALL_PREVIEWS: &[PreviewPath] = PreviewPath::ALL;
 const ALL_EXPORTS: &[ExportPath] = ExportPath::ALL;
 
-/// Integration evidence for a develop slider capability: the sidecar
-/// contract on each surface that persists it, plus CPU↔GPU chain parity
-/// for the GPU preview path.
+/// Integration evidence for a develop slider capability: the Apple sidecar
+/// contract, plus CPU↔GPU chain parity for the GPU preview path.
 const DEVELOP_INTEGRATION: &[EvidenceSource] = &[
     EvidenceSource::SidecarContractApple,
-    EvidenceSource::SidecarContractApi,
     EvidenceSource::GpuChainParityLavapipe,
 ];
 
@@ -45,10 +43,7 @@ const COLOR_QUALIFICATION: &[EvidenceSource] = &[
     EvidenceSource::AppleCanvasGolden,
 ];
 
-const SIDECAR_CONTRACTS: &[EvidenceSource] = &[
-    EvidenceSource::SidecarContractApple,
-    EvidenceSource::SidecarContractApi,
-];
+const SIDECAR_CONTRACTS: &[EvidenceSource] = &[EvidenceSource::SidecarContractApple];
 
 /// Every editor capability, in presentation order. Ids are permanent.
 pub const CAPABILITY_REGISTRY: &[Capability] = &[
@@ -171,7 +166,7 @@ pub const CAPABILITY_REGISTRY: &[Capability] = &[
         export_paths: ALL_EXPORTS,
         groups: &[],
         fields: &[],
-        integration: &[EvidenceSource::SidecarContractApi],
+        integration: &[],
         // No harness measures AUTO's recommendation against a reference
         // today (`test_auto_profile_match.sh` is not a gate) — declaring
         // none keeps `Released` unreachable until one exists.

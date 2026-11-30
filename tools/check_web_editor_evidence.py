@@ -1,4 +1,4 @@
-"""Require the existing 24 WB/Auto cases and both #4103 lens deployments."""
+"""Require the 12 Hosted WB/Auto cases and the Hosted #4103 lens case."""
 
 import json
 import sys
@@ -14,14 +14,14 @@ def tests_in(suite):
 
 def split_reports(report):
     stats = report["stats"]
-    if stats["expected"] != 26 or any(
+    if stats["expected"] != 13 or any(
         stats[key] != 0 for key in ("unexpected", "skipped", "flaky")
     ):
-        raise ValueError("Expected 26 passing editor cases without skips/retries")
+        raise ValueError("Expected 13 passing editor cases without skips/retries")
     outputs = {}
     for filename, count, output in (
-        ("white-balance-workflow.spec.ts", 24, "wb-auto-tone-results.json"),
-        ("lens-gesture-workflow.spec.ts", 2, "lens-gesture-results.json"),
+        ("white-balance-workflow.spec.ts", 12, "wb-auto-tone-results.json"),
+        ("lens-gesture-workflow.spec.ts", 1, "lens-gesture-results.json"),
     ):
         suites = [suite for suite in report["suites"] if suite["file"] == filename]
         tests = [test for suite in suites for test in tests_in(suite)]
@@ -42,7 +42,7 @@ def split_reports(report):
             "stats": {**stats, "expected": count},
         }
     all_tests = [test for suite in report["suites"] for test in tests_in(suite)]
-    if len(all_tests) != 26 or report.get("errors"):
+    if len(all_tests) != 13 or report.get("errors"):
         raise ValueError("Unexpected editor cases or runner errors")
     return outputs
 
@@ -51,4 +51,4 @@ if __name__ == "__main__":
     source = Path(sys.argv[1])
     for name, report in split_reports(json.loads(source.read_text())).items():
         source.with_name(name).write_text(json.dumps(report))
-    print("Verified 24 WB/Auto cases and two lens deployment cases")
+    print("Verified 12 WB/Auto cases and the lens case")

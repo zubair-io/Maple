@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-for (const deployment of ['Hosted', 'Self Hosted']) {
+for (const deployment of ['Hosted']) {
   test(`${deployment}: 100 repeated edit/reload/export cycles preserve history, metadata and original bytes`, async ({
     page,
   }, testInfo) => {

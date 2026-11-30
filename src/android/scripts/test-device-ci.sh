@@ -110,6 +110,4 @@ else
 fi
 bash scripts/host-pressure-snapshot.sh "$artifacts/host-after-boot-guard.txt" || true
 adb logcat -c
-# The documents-provider tests talk to a real, disposable Maple API (#5836).
-MAPLE_API_FIXTURE_LOG="$artifacts/api-fixture.log" \
-	bash scripts/with-cloud-api.sh ./gradlew --no-daemon "-PmapleAbis=$build_abis" connectedDebugAndroidTest
+./gradlew --no-daemon "-PmapleAbis=$build_abis" connectedDebugAndroidTest

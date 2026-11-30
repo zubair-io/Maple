@@ -312,8 +312,6 @@ pub enum EvidenceSource {
     /// The #2431 Apple sidecar transaction contract suite
     /// (`SidecarTransactionContract*Tests` in `MapleCoreTests`).
     SidecarContractApple,
-    /// The #2431 API slice (`src/api/src/routes/xmp.sidecar-contract.test.ts`).
-    SidecarContractApi,
     /// `cargo test -p raw-wasm --features gpu gpu_render` — the whole
     /// `render_bytes_gpu` chain against `render_bytes`, on the Mesa
     /// lavapipe adapter CI provisions (#1973).
@@ -335,7 +333,6 @@ impl EvidenceSource {
         EvidenceSource::ColorChart,
         EvidenceSource::ColorHarness,
         EvidenceSource::SidecarContractApple,
-        EvidenceSource::SidecarContractApi,
         EvidenceSource::GpuChainParityLavapipe,
         EvidenceSource::GpuChainParityMetal,
         EvidenceSource::AppleCanvasGolden,
@@ -351,7 +348,6 @@ impl EvidenceSource {
             EvidenceSource::ColorChart => "color_chart",
             EvidenceSource::ColorHarness => "color_harness",
             EvidenceSource::SidecarContractApple => "sidecar_contract_apple",
-            EvidenceSource::SidecarContractApi => "sidecar_contract_api",
             EvidenceSource::GpuChainParityLavapipe => "gpu_chain_parity_lavapipe",
             EvidenceSource::GpuChainParityMetal => "gpu_chain_parity_metal",
             EvidenceSource::AppleCanvasGolden => "apple_canvas_golden",
@@ -376,7 +372,6 @@ impl EvidenceSource {
             EvidenceSource::SidecarContractApple => {
                 "Apple cross-adapter sidecar transaction contract suite (#2431)"
             }
-            EvidenceSource::SidecarContractApi => "API sidecar transaction contract (#2431)",
             EvidenceSource::GpuChainParityLavapipe => {
                 "render_bytes_gpu vs render_bytes on Mesa lavapipe (#1973)"
             }
@@ -401,9 +396,7 @@ impl EvidenceSource {
             EvidenceSource::SidecarContractApple
             | EvidenceSource::GpuChainParityMetal
             | EvidenceSource::AppleCanvasGolden => &[Surface::Apple],
-            EvidenceSource::SidecarContractApi | EvidenceSource::GpuChainParityLavapipe => {
-                &[Surface::Web]
-            }
+            EvidenceSource::GpuChainParityLavapipe => &[Surface::Web],
         }
     }
 
@@ -418,7 +411,6 @@ impl EvidenceSource {
             | EvidenceSource::ColorChart
             | EvidenceSource::ColorHarness => &["cpu-reference"],
             EvidenceSource::SidecarContractApple => &["xctest-macos"],
-            EvidenceSource::SidecarContractApi => &["bun"],
             EvidenceSource::GpuChainParityLavapipe => &["vulkan-lavapipe"],
             EvidenceSource::GpuChainParityMetal => &["metal"],
             EvidenceSource::AppleCanvasGolden => &["xcuitest-macos"],
@@ -442,7 +434,6 @@ impl EvidenceSource {
             EvidenceSource::ColorChart => 8,
             EvidenceSource::ColorHarness => 796,
             EvidenceSource::SidecarContractApple => 9,
-            EvidenceSource::SidecarContractApi => 4,
             // 19: the high-amount sharpen undershoot case (#4112) joins the 18
             // raw-wasm gpu_render parity cases; the Auto-fit regressions (#4171)
             // now run with the shared gpu_host in raw-core; the capture-first

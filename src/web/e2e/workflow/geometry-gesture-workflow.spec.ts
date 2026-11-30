@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-for (const deployment of ['Hosted', 'Self Hosted']) {
+for (const deployment of ['Hosted']) {
   test(`${deployment}: geometry gestures preserve photo ownership, immediate edits and Undo`, async ({
     page,
   }, testInfo) => {

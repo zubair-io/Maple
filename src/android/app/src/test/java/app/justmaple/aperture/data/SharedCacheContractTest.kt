@@ -1,6 +1,5 @@
 package app.justmaple.aperture.data
 
-import java.io.File
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -39,24 +38,13 @@ class SharedCacheContractTest {
     }
 
     @Test
-    fun sharedTiersAreIndependentOfRequestedDisplaySizeAndMatchTheApi() {
-        val root =
-            generateSequence(File(requireNotNull(System.getProperty("user.dir")))) { it.parentFile }
-                .first { File(it, "AGENTS.md").isFile }
-        val api = File(root, "src/api/src/thumbs/render.ts").readText()
-        val preview = File(root, "src/api/src/indexer/previewer.ts").readText()
-        assertTrue(
-            api.contains("export const THUMB_LONG_EDGE_PX = ${SharedCacheTier.Thumbnail.edge};")
-        )
-        assertTrue(
-            api.contains("export const THUMB_AVIF_QUALITY = ${SharedCacheTier.Thumbnail.quality};")
-        )
-        assertTrue(
-            preview.contains("export const PREVIEW_LONG_EDGE_PX = ${SharedCacheTier.Preview.edge};")
-        )
-        assertTrue(
-            preview.contains("PREVIEW_LONG_EDGE_PX,\n    ${SharedCacheTier.Preview.quality},")
-        )
+    // The Just Maple server writes the same shared tiers: 512 px at AVIF quality 55
+    // for thumbnails and 1280 px at quality 70 for previews.
+    fun sharedTiersAreIndependentOfRequestedDisplaySizeAndMatchTheServer() {
+        assertEquals(512, SharedCacheTier.Thumbnail.edge)
+        assertEquals(55, SharedCacheTier.Thumbnail.quality)
+        assertEquals(1280, SharedCacheTier.Preview.edge)
+        assertEquals(70, SharedCacheTier.Preview.quality)
         assertEquals(SharedCacheTier.Thumbnail, SharedCacheTier.forEdge(128))
         assertEquals(SharedCacheTier.Thumbnail, SharedCacheTier.forEdge(512))
         assertEquals(SharedCacheTier.Preview, SharedCacheTier.forEdge(2048))

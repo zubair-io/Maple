@@ -75,7 +75,7 @@ class SupplyChainTests(unittest.TestCase):
                         self.assertRegex(match[1], r"@[0-9a-f]{40}$")
                         self.assertRegex(match[2], r"\s+# \S+")
 
-    def test_native_toolchain_and_docker_builders_agree(self):
+    def test_native_toolchain_builders_agree(self):
         toolchain = tomllib.loads(
             (ROOT / "src/raw-pipeline/rust-toolchain.toml").read_text()
         )["toolchain"]["channel"]
@@ -88,13 +88,6 @@ class SupplyChainTests(unittest.TestCase):
                 for step in job.get("steps", []):
                     if step.get("uses", "").startswith("dtolnay/rust-toolchain@"):
                         self.assertEqual(step["with"]["toolchain"], toolchain)
-        docker = (ROOT / "src/api/Dockerfile").read_text()
-        versions = re.findall(r"FROM rust:([^ ]+)", docker)
-        self.assertEqual(versions, [f"{toolchain}-slim-bookworm"] * 2)
-        self.assertRegex(
-            docker, r"cargo install wasm-pack --version \d+\.\d+\.\d+ --locked"
-        )
-        self.assertNotIn("installer/init.sh", docker)
         wasm = tomllib.loads(
             (ROOT / "src/raw-pipeline/raw-wasm/rust-toolchain.toml").read_text()
         )["toolchain"]

@@ -6,12 +6,9 @@ import { provideRouter } from '@angular/router';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
 import { ImageCanvasComponent } from '../../projects/maple-common/src/lib/components/image-canvas/image-canvas.component';
 import { ImageCanvasService } from '../../projects/maple-common/src/lib/components/image-canvas/image-canvas.service';
-import { LibraryStore } from '../../projects/maple-common/src/lib/state/library-store.service';
 import { LibraryStateService } from '../../projects/maple-common/src/lib/state/library-state.service';
 import { FolderAccessService } from '../../projects/maple-common/src/lib/folder-access/folder-access.service';
 import { provideHostedWorkspace } from '../../projects/maple-common/src/lib/workspace/hosted-workspace.providers';
-import { provideSelfHostedWorkspace } from '../../projects/maple-common/src/lib/workspace/self-hosted-workspace.providers';
-import type { ApiFolder } from '../../projects/maple-common/src/lib/workspace/server-library-io';
 import { XmpSerializerService } from '../../projects/maple-common/src/lib/xmp/xmp-serializer.service';
 import { defaultAdjustmentModel } from '../../projects/maple-common/src/lib/models/adjustment-model';
 import {
@@ -22,7 +19,7 @@ import { GpuLiveRenderGate } from '../../projects/maple-common/src/lib/raw-pipel
 import { EditorStateService } from '../../projects/maple-common/src/lib/editor/editor-state.service';
 import { EditorWorkflowHistoryService } from '../../projects/maple-common/src/lib/editor/editor-workflow-history.service';
 import { EditorWorkflowVariantsService } from '../../projects/maple-common/src/lib/editor/editor-workflow-variants.service';
-import { control } from './self-hosted-editor-history';
+import { control } from './fixture-control';
 
 async function until(ready: () => boolean, label: string) {
   const deadline = performance.now() + 60000;
@@ -151,7 +148,7 @@ function openingImageGrid(
 
 /** Shipping canvas, RAW worker and real OPFS/HTTP XMP. No renderer or storage substitutes. */
 export async function comparisonWorkflow(
-  backend: 'hosted' | 'self-hosted',
+  backend: 'hosted',
   gpu: boolean,
   camera = false,
   camera100mp = false,
@@ -161,11 +158,7 @@ export async function comparisonWorkflow(
     ...defaultAdjustmentModel(),
     exposure: 0.25,
   });
-  const fixture = await control<{
-    key: string;
-    path: string;
-    library: ApiFolder;
-  }>('/workflow-fixture', {
+  const fixture = await control<{ key: string }>('/workflow-fixture', {
     xml: initial,
     synthetic: true,
     camera,
@@ -180,7 +173,7 @@ export async function comparisonWorkflow(
   const sourceHash = await originalFingerprint(bytes, camera100mp);
   const app = await createApplication({
     providers: [
-      backend === 'hosted' ? provideHostedWorkspace() : provideSelfHostedWorkspace(),
+      provideHostedWorkspace(),
       provideHttpClient(withFetch()),
       provideRouter([]),
       { provide: LiveAnnouncer, useValue: { announce: async () => undefined } },
@@ -200,30 +193,10 @@ export async function comparisonWorkflow(
     const editor = app.injector.get(EditorStateService);
     app.injector.get(GpuLiveRenderGate).apply(gpu);
     if (colorSpace) app.injector.get(CanvasColorSpacePref).set(colorSpace);
-    let id: string;
-    if (backend === 'hosted') {
-      await access.writeFile(folder, 'photo.dng', bytes);
-      await access.writeFile(folder, 'photo.xmp', new TextEncoder().encode(initial));
-      await library.openFolder(folder);
-      id = library.assets()[0].id;
-    } else {
-      const store = app.injector.get(LibraryStore);
-      store.registeredFolders.set([fixture.library]);
-      id = `workflow-fixture:${fixture.key}/photo.dng`;
-      store.assets.set([
-        {
-          id,
-          filename: 'photo.dng',
-          folderId: fixture.library.id,
-          rating: 0,
-          flag: 'unflagged',
-          colorLabel: null,
-          keywords: [],
-          thumbnailGradient: '',
-          aspectRatio: 1,
-        },
-      ]);
-    }
+    await access.writeFile(folder, 'photo.dng', bytes);
+    await access.writeFile(folder, 'photo.xmp', new TextEncoder().encode(initial));
+    await library.openFolder(folder);
+    const id = library.assets()[0].id;
     library.focusedAssetId.set(id);
     editor.bind(id);
     const component = createComponent(ImageCanvasComponent, {
@@ -251,10 +224,7 @@ export async function comparisonWorkflow(
     const openingRawPixel = pixel(openingGrid, openingGrid.width, openingGrid.height);
     const flush = () => library.flushPendingXmpWrites();
     const readXML = async () =>
-      backend === 'hosted'
-        ? new TextDecoder().decode(await access.readFile(folder, 'photo.xmp'))
-        : (await control<{ xml: string }>('/workflow-fixture/' + fixture.key + '?original=false'))
-            .xml;
+      new TextDecoder().decode(await access.readFile(folder, 'photo.xmp'));
     library.updateAdjustment(id, { exposure: 1.25 });
     await until(
       () => canvas.lastRenderedXmp === canvas.serializeForRender(library.adjustmentFor(id)()),
@@ -330,8 +300,7 @@ export async function comparisonWorkflow(
     await flush();
     const variantSource = history.capture(id, selectedModel)!;
     await variants.select(variantSource, 'primary');
-    const originalAfter =
-      backend === 'hosted' ? await access.readFile(folder, 'photo.dng') : await readOriginal();
+    const originalAfter = await access.readFile(folder, 'photo.dng');
     return {
       gpu: canvas.gpuPresent.active(),
       colorSpace: canvas.gpuPresent.colorSpace(),

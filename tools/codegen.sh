@@ -5,7 +5,7 @@
 # (job `codegen-drift`).
 #
 # Schemas emitted:
-#   - color-labels (raw_core::color_labels::COLOR_LABELS) → Swift + API/Web TS + C#
+#   - color-labels (raw_core::color_labels::COLOR_LABELS) → Swift + Web TS + C#
 #   - adjustment (raw_core::types::ADJUSTMENT_SCHEMA) → Swift + TS + TS tables
 #                                            (the ts-tables target is #2683 —
 #                                            see the Outputs list below)
@@ -108,7 +108,6 @@ fi
 for color_label_out in \
 	"swift:src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/ColorLabel+Generated.swift" \
 	"ts:src/web/projects/maple-common/src/lib/generated/color-labels.generated.ts" \
-	"ts:src/api/src/generated/color-labels.generated.ts" \
 	"cs:src/windows/Maple.WinUI/Generated/ColorLabelVocabulary.g.cs"; do
 	"$BIN" --schema color-labels --target "${color_label_out%%:*}" --out "${color_label_out#*:}"
 done
@@ -124,36 +123,26 @@ TS_TABLES_OUT="src/web/projects/maple-common/src/lib/generated/adjustment-tables
 "$BIN" --schema adjustment --target ts --out "$TS_OUT"
 "$BIN" --schema adjustment --target ts-tables --out "$TS_TABLES_OUT"
 "$BIN" --schema adjustment --target cs --out "src/windows/Maple.WinUI/Generated/AdjustmentFields.g.cs"
-"$BIN" --schema adjustment-api --target ts --out "src/api/src/generated/adjustment-fields.generated.ts"
 "$BIN" --schema raster-recipe --target ts --out "src/maple/src/recipe.generated.ts"
-# Ranked search window ladder (#4545): the API widens up it.
-"$BIN" --schema ranked-window --target ts --out "src/api/src/generated/ranked-window.generated.ts"
 # Panorama stitch memory model (#5835): maple-pano refuses on it, the Apple merge sheet sizes the output with it.
 "$BIN" --schema pano-memory --target swift --out "src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/PanoMemory+Generated.swift"
 "$BIN" --schema seam-constraints --target swift --out "src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/SeamConstraints+Generated.swift"
 "$BIN" --schema seam-constraints --target kotlin --out "src/android/app/src/main/java/app/justmaple/aperture/generated/SeamConstraintsSchema.kt"
-# raw-ffi develop statuses the API defers on (#5499).
-"$BIN" --schema ffi-status --target ts --out "src/api/src/generated/ffi-status.generated.ts"
 "$BIN" --schema maple-id --target swift --out "src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/MapleIdDerivationVersion+Generated.swift"
 "$BIN" --schema maple-id --target ts --out "src/web/projects/maple-common/src/lib/generated/maple-id-derivation-version.generated.ts"
-"$BIN" --schema maple-id --target ts --out "src/api/src/generated/maple-id-derivation-version.generated.ts"
 "$BIN" --schema filename --target swift --out "src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/FilenameVocabulary+Generated.swift"
-"$BIN" --schema filename --target ts --out "src/api/src/generated/filename-vocabulary.generated.ts"
 "$BIN" --schema filename --target cs --out "src/windows/Maple.WinUI/Generated/FilenameVocabulary.g.cs"
 
 "$BIN" --schema batch-transfer --target swift --out "src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/BatchTransfer+Generated.swift"
 "$BIN" --schema batch-transfer --target ts --out "src/web/projects/maple-common/src/lib/generated/batch-transfer.generated.ts"
-"$BIN" --schema batch-transfer-api --target ts --out "src/api/src/generated/batch-transfer.generated.ts"
 
 # Field transfer decisions (#3311), split to preserve generated-file headroom.
 "$BIN" --schema adjustment-transfer --target swift --out "src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/AdjustmentTransfer+Generated.swift"
 "$BIN" --schema adjustment-transfer --target ts --out "src/web/projects/maple-common/src/lib/generated/adjustment-transfer.generated.ts"
-"$BIN" --schema adjustment-transfer --target ts --out "src/api/src/generated/adjustment-transfer.generated.ts"
 "$BIN" --schema adjustment-transfer --target kotlin --out "src/android/app/src/main/java/app/justmaple/aperture/generated/AdjustmentTransfer.kt"
 # --- Sidecar workflow records (#4035, storage stage of #2437) ---------------
 "$BIN" --schema workflow --target swift --out "src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/Workflow+Generated.swift"
 "$BIN" --schema workflow --target ts --out "src/web/projects/maple-common/src/lib/generated/workflow.generated.ts"
-"$BIN" --schema workflow --target ts --out "src/api/src/generated/workflow.generated.ts"
 "$BIN" --schema workflow --target ts --out "src/maple/src/generated/workflow.generated.ts"
 
 # --- Named white-balance presets (#3307) ----------------------------------
@@ -175,7 +164,6 @@ done
 "$BIN" --schema white-balance-presets --target ts --out "src/web/projects/maple-common/src/lib/generated/white-balance-presets.generated.ts"
 "$BIN" --schema white-balance-presets --target cs --out "src/windows/Maple.WinUI/Generated/WhiteBalancePresets.g.cs"
 
-"$BIN" --schema export-recipe --target ts --out "src/api/src/generated/export-recipe.generated.ts"
 "$BIN" --schema export-recipe --target ts --out "src/web/projects/maple-common/src/lib/generated/export-recipe.generated.ts"
 "$BIN" --schema export-recipe --target swift --out "src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/ExportRecipe+Generated.swift"
 "$BIN" --schema export-recipe --target cs --out "src/windows/Maple.WinUI/Generated/ExportRecipe.g.cs"

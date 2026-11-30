@@ -4,7 +4,7 @@
 # CI (.github/workflows/cross.yml, "format-check" job) runs
 #   prettier --check --config src/web/.prettierrc
 # over the files a PR changes vs its merge base with main — repo-wide
-# (src/api and docs included), filtered to prettier-eligible extensions,
+# (docs included), filtered to prettier-eligible extensions,
 # excluding vendored/generated trees. This script reproduces that list and
 # command against the working tree, so the result predicts CI for the
 # commit you are about to push.
