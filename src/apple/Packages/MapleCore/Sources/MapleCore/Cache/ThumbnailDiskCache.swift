@@ -341,6 +341,14 @@ public actor ThumbnailDiskCache {
     try? data.write(to: sourcelessFileURL(forHashedKey: hashed), options: .atomic)
   }
 
+  /// Drops a sourceless thumbnail its source reports as replaced (#6259).
+  public func removeThumbnail(forKey key: String) {
+    let hashed = hashKey(key)
+    forgetData(forMemoryKey: hashed)
+    syncPeekCache.removeObject(forKey: hashed as NSString)
+    try? fm.removeItem(at: sourcelessFileURL(forHashedKey: hashed))
+  }
+
   /// `<asset folder>/.maple/thumbs/<filename.ext>.avif`, the shared unhashed
   /// thumb name (#4793) in the asset's own folder (#5033).
   private func thumbFileURL(for assetURL: URL, creatingDirectory: Bool = false) -> URL {

@@ -20,7 +20,27 @@ final class ImmichSourceTests: XCTestCase {
   ) -> ImmichSource {
     ImmichSource(
       server: server.baseURL, scope: scope, client: server.client(),
-      originals: ImmichOriginalCache(root: root, capacityBytes: capacity))
+      originals: ImmichOriginalCache(root: root, capacityBytes: capacity),
+      thumbhashRoot: root.appendingPathComponent("thumbhashes"))
+  }
+
+  func testAChangedThumbhashNamesThePhotoStaleOnce() {
+    let freshness = ImmichThumbnailFreshness(root: root, server: URL(string: "https://immich.test")!)
+    XCTAssertEqual(freshness.staleAssetIDs(listed: ["a": "one", "b": "two"]), [])
+    XCTAssertEqual(freshness.staleAssetIDs(listed: ["a": "one", "b": "new"]), ["b"])
+    XCTAssertEqual(freshness.staleAssetIDs(listed: ["b": "new"]), [])
+  }
+
+  func testAThumbnailReplacedInImmichLeavesTheThumbnailCache() async throws {
+    let server = FakeImmichServer()
+    server.update { $0.assets["fresh-a"] = .init(id: "fresh-a", thumbhash: "one") }
+    let immich = source(server)
+    _ = try await immich.images()
+    await ThumbnailDiskCache.shared.storeThumbnailData(Data("old".utf8), forKey: "fresh-a")
+    server.update { $0.assets["fresh-a"]?.thumbhash = "two" }
+    _ = try await immich.images()
+    let cached = await ThumbnailDiskCache.shared.thumbnailData(forKey: "fresh-a")
+    XCTAssertNil(cached)
   }
 
   func testListsEveryPageOfPhotosOnly() async throws {
