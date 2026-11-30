@@ -3,6 +3,7 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
+@testable import MapleFormats
 
 /// #4669 review: a name-only `crs:WhiteBalance="Auto"` through the editor's real
 /// triggers. The editor opening runs one estimate after the first frame; no final

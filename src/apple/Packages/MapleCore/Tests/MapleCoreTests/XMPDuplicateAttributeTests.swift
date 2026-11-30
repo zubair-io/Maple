@@ -3,6 +3,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleFormats
 
 final class XMPDuplicateAttributeTests: XCTestCase {
   static let portra = "color_negative_kodak_portra_160"

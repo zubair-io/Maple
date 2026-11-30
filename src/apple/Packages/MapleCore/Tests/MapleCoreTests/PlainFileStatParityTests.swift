@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleFormats
 
 final class PlainFileStatParityTests: XCTestCase {
   private var scratch: URL!

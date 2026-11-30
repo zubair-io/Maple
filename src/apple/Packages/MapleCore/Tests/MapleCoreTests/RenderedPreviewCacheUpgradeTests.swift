@@ -17,6 +17,7 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
+@testable import MapleFormats
 
 final class RenderedPreviewCacheUpgradeTests: XCTestCase {
 

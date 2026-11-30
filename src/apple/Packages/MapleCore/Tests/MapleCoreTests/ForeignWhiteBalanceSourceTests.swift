@@ -1,6 +1,8 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleEditModel
+@testable import MapleFormats
 
 @MainActor
 final class ForeignWhiteBalanceSourceTests: XCTestCase {

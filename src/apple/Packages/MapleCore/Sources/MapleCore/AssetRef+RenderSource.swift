@@ -4,23 +4,10 @@ extension AssetRef {
   /// Preserve browse identity and source routing while sharing the editor's
   /// existing temporary RAW copy. Browse refs themselves remain lightweight.
   init(sharingBytesOf asset: AssetRef, through source: RawRenderSource) {
-    id = asset.id
-    primaryURL = asset.primaryURL
-    displayNameOverride = asset.displayNameOverride
-    hintExtension = asset.hintExtension
-    bytesProvider = asset.bytesProvider.map { _ in
-      { try await source.bytes(for: asset) }
-    }
-    originalFileWriter = asset.originalFileWriter
-    stableID = asset.stableID
-    captureDate = asset.captureDate
-    scopeParentURL = asset.scopeParentURL
-    explicitIsRaw = asset.explicitIsRaw
-    thumbnailProvenance = asset.thumbnailProvenance
-    livePhoto = asset.livePhoto
-    stack = asset.stack
-    smbPath = asset.smbPath
-    smbSourceID = asset.smbSourceID
-    selectedSidecarURL = asset.selectedSidecarURL
+    self.init(
+      asset,
+      bytesProvider: asset.bytesProvider.map { _ in
+        { try await source.bytes(for: asset) }
+      })
   }
 }

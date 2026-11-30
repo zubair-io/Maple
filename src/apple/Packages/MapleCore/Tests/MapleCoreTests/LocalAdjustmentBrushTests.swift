@@ -8,6 +8,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleFormats
 
 /// Six spaces — the canonical depth for children of `rdf:Description`.
 private let brushIndent = "      "

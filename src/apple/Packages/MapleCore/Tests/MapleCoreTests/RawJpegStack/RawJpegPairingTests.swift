@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleFormats
 
 /// #5050: the name-based pairing mirrors `library/raw-jpeg-stack.ts`.
 final class RawJpegPairingTests: XCTestCase {
