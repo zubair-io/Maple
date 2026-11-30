@@ -15,7 +15,7 @@
 
 import SwiftUI
 import MapleTheme
-import MapleCore
+import MapleRender
 
 struct ValueChipOverlay: View {
     @Bindable var state: EditorState

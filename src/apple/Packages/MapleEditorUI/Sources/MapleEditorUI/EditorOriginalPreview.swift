@@ -1,13 +1,13 @@
-import MapleCore
+import MapleRender
 import MapleTheme
 import SwiftUI
 
 /// Kept inside CanvasZoomHost, so before pixels get exactly the same crop,
 /// scale and pan as after pixels. The comparison belongs to the command scope.
-struct EditorOriginalPreview: View {
+public struct EditorOriginalPreview: View {
   @Environment(\.editorCommandRouter) private var router
 
-  var body: some View {
+  public var body: some View {
     if let router {
       let comparison = router.comparison
       let request = comparison.request(viewport: router.state.zoom.context.viewportPx)
@@ -29,4 +29,6 @@ struct EditorOriginalPreview: View {
       .accessibilityIdentifier("editor-original-preview")
     }
   }
+
+  public init() {}
 }

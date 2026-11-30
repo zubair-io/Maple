@@ -33,6 +33,7 @@
 import XCTest
 
 @testable import Maple
+@testable import MapleEditorUI
 
 final class CanvasWheelExclusionTests: XCTestCase {
     private let panelFrame = CGRect(x: 12, y: 40, width: 300, height: 480)

@@ -1,13 +1,17 @@
 // Frame publication and decode progress invalidate this leaf, not editor chrome.
-import MapleCore
+import MapleRender
 import MapleEditorUI
 import MapleTheme
 import SwiftUI
 
-struct EditorRenderStatus: View {
+public struct EditorRenderStatus: View {
   let session: EditSession
 
-  var body: some View {
+  public init(session: EditSession) {
+    self.session = session
+  }
+
+  public var body: some View {
     ZStack {
       if let denoise = session.deepDenoiseProgress.progress {
         VStack(spacing: 8) {
@@ -29,10 +33,14 @@ struct EditorRenderStatus: View {
 }
 
 /// Isolates first-frame observations from the rest of the editor header.
-struct EditorHistogramChip: View {
+public struct EditorHistogramChip: View {
   let session: EditSession
 
-  var body: some View {
+  public init(session: EditSession) {
+    self.session = session
+  }
+
+  public var body: some View {
     ZStack {
       if showsLoadingIndicator {
         IndeterminateLoadingBar()
@@ -69,10 +77,14 @@ struct EditorHistogramChip: View {
   }
 }
 
-struct EditorFrameTimeHUD: View {
+public struct EditorFrameTimeHUD: View {
   let session: EditSession
 
-  var body: some View {
+  public init(session: EditSession) {
+    self.session = session
+  }
+
+  public var body: some View {
     if GpuLiveFlag.isEnabled, GpuHudFlag.isEnabled,
       let stats = session.gpuLiveDriver?.frameStats
     {

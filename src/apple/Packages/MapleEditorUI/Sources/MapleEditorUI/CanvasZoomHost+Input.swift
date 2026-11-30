@@ -2,7 +2,7 @@
 // define the visible canvas area (#5749), UIKit pinch bridge, and macOS
 // scroll-wheel catcher extracted from `CanvasZoomHost.swift` (#1099, #2683).
 
-import MapleCore
+import MapleRender
 import SwiftUI
 
 #if os(iOS)
@@ -13,9 +13,9 @@ import SwiftUI
 
 /// Reports a panel's frame up to `wheelExcludedFrame` (#2683). `nil`
 /// (unmounted, or scoped off) clears rather than merges — one panel only.
-struct CanvasWheelExclusionKey: PreferenceKey {
-  static let defaultValue: CGRect? = nil
-  static func reduce(value: inout CGRect?, nextValue: () -> CGRect?) {
+public struct CanvasWheelExclusionKey: PreferenceKey {
+  public static let defaultValue: CGRect? = nil
+  public static func reduce(value: inout CGRect?, nextValue: () -> CGRect?) {
     value = nextValue() ?? value
   }
 }
@@ -35,7 +35,7 @@ extension View {
   /// Marks this frame (in `named` coordinate space) a wheel-exclusion
   /// region while `active` — trackpad scroll over it then reaches its own
   /// `ScrollView` instead of the canvas's zoom/pan/wheel-nudge.
-  func reportsWheelExclusion(in named: String, active: Bool) -> some View {
+  public func reportsWheelExclusion(in named: String, active: Bool) -> some View {
     background(
       GeometryReader { proxy in
         Color.clear.preference(
@@ -53,16 +53,16 @@ extension View {
 
 /// Global frames of the chrome floating over the editor canvas. The canvas
 /// host turns them into the visible area its fit and centring use.
-struct CanvasCoverFramesKey: PreferenceKey {
-  static let defaultValue: [CGRect] = []
-  static func reduce(value: inout [CGRect], nextValue: () -> [CGRect]) {
+public struct CanvasCoverFramesKey: PreferenceKey {
+  public static let defaultValue: [CGRect] = []
+  public static func reduce(value: inout [CGRect], nextValue: () -> [CGRect]) {
     value.append(contentsOf: nextValue())
   }
 }
 
 extension View {
   /// Reports this view's global frame as chrome covering the canvas.
-  func coversCanvas() -> some View {
+  public func coversCanvas() -> some View {
     background(
       GeometryReader { proxy in
         Color.clear.preference(key: CanvasCoverFramesKey.self, value: [proxy.frame(in: .global)])
@@ -73,7 +73,7 @@ extension View {
   /// Pads this view into the canvas's visible area — the same area the zoom
   /// host fits the photo in — so a seed thumbnail or placeholder sits where
   /// the photo will land.
-  func paddedToVisibleCanvas(safeArea: CGRect?, coverFrames: [CGRect]) -> some View {
+  public func paddedToVisibleCanvas(safeArea: CGRect?, coverFrames: [CGRect]) -> some View {
     GeometryReader { proxy in
       let insets = CanvasViewportInsets.covering(
         viewport: proxy.frame(in: .global), safeArea: safeArea, frames: coverFrames)

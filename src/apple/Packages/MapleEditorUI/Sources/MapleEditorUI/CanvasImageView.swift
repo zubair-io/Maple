@@ -10,10 +10,14 @@
 // produced, so the color path must match bit-for-bit.
 
 import SwiftUI
-import MapleCore
+import MapleRender
 
-struct CanvasImageView: View, Equatable {
+public struct CanvasImageView: View, Equatable {
     let image: CIImage
+
+    public init(image: CIImage) {
+        self.image = image
+    }
 
     @Environment(\.displayScale) private var displayScale
 
@@ -40,11 +44,11 @@ struct CanvasImageView: View, Equatable {
     // regardless of what this `==` returns. Including it here would just
     // require resolving `displayScale` on two instances outside their
     // normal tree-attached lifecycle for no correctness benefit.
-    static func == (lhs: CanvasImageView, rhs: CanvasImageView) -> Bool {
+    public static func == (lhs: CanvasImageView, rhs: CanvasImageView) -> Bool {
         lhs.image === rhs.image
     }
 
-    var body: some View {
+    public var body: some View {
         Group {
             if let cgImg = Self.context.createCGImage(
                 image,

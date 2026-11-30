@@ -4,6 +4,7 @@
 // iPhone: TabView collapse in AppShell.
 
 import CoreText
+import MapleEditorUI
 import MapleCore
 import MapleUI
 import SwiftUI

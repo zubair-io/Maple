@@ -23,6 +23,7 @@
 import XCTest
 
 @testable import Maple
+@testable import MapleEditorUI
 
 final class FullImageViewVMTests: XCTestCase {
   // MARK: - shouldPresentViaGpuCanvas

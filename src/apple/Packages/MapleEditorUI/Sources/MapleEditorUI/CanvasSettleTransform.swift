@@ -1,7 +1,7 @@
 // CanvasSettleTransform.swift — draws the canvas leaf at its live gesture
 // transform plus any running settle animation (docs/zoom.md § Pinch release).
 
-import MapleCore
+import MapleRender
 import SwiftUI
 
 /// The leaf's compositor transform: the live iOS pinch zoom and pan, and a
