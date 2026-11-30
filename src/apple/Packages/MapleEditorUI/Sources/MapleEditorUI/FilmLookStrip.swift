@@ -14,7 +14,7 @@
 // other automation that looks up a look by id keep working regardless of
 // which layout is on screen.
 
-import MapleCore
+import MapleRender
 import MapleTheme
 import MapleUI
 import SwiftUI
