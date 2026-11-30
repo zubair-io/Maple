@@ -34,6 +34,8 @@ export type CanvasZoomGlue = Pick<
   | 'canvas_zoom_step_in'
   | 'canvas_zoom_step_out'
   | 'canvas_zoom_reclamp_pan'
+  | 'canvas_zoom_geometry_changed'
+  | 'canvas_zoom_image_extent_resolved'
   | 'canvas_zoom_wheel_intent'
   | 'canvas_zoom_effective_scale'
   | 'canvas_zoom_next_badge_stop'
@@ -99,6 +101,7 @@ export function loadCanvasZoomWasm(): Promise<CanvasZoomModule | null> {
 export class CanvasZoomEngine {
   private readonly slots: Float64Array;
   private scratch: Float64Array;
+  private resolved: CanvasZoomGeometry | null = null;
 
   constructor(private readonly module: CanvasZoomModule) {
     this.slots = new Float64Array(module.glue.CanvasSlot.Count);
@@ -249,6 +252,34 @@ export class CanvasZoomEngine {
     this.enter();
     this.glue.canvas_zoom_reclamp_pan();
     this.leave();
+    this.resolved = this.geometry();
+  }
+
+  /**
+   * Carry the zoom from the geometry it was last resolved against to the
+   * geometry set now; `extentResolved` when the photo's real size landed over
+   * a stand-in, so the photo keeps its rect on screen. The first call has
+   * nothing to carry from and only re-resolves.
+   */
+  carryGeometry(extentResolved: boolean): void {
+    const previous = this.resolved;
+    if (!previous) {
+      this.reclampPan();
+      return;
+    }
+    this.enter();
+    const carry = extentResolved
+      ? this.glue.canvas_zoom_image_extent_resolved
+      : this.glue.canvas_zoom_geometry_changed;
+    carry(
+      previous.viewportWidth,
+      previous.viewportHeight,
+      previous.nativeWidth,
+      previous.nativeHeight,
+      previous.displayScale,
+    );
+    this.leave();
+    this.resolved = this.geometry();
   }
 
   wheelIntent(commandHeld: boolean): CanvasWheelIntent {
@@ -264,6 +295,17 @@ export class CanvasZoomEngine {
   nextBadgeStop(): CanvasZoomStop {
     this.enter();
     return this.glue.canvas_zoom_next_badge_stop();
+  }
+
+  private geometry(): CanvasZoomGeometry {
+    const slot = this.module.glue.CanvasSlot;
+    return {
+      viewportWidth: this.slots[slot.ViewportWidth],
+      viewportHeight: this.slots[slot.ViewportHeight],
+      nativeWidth: this.slots[slot.NativeWidth],
+      nativeHeight: this.slots[slot.NativeHeight],
+      displayScale: this.slots[slot.DisplayScale],
+    };
   }
 
   private enter(): void {

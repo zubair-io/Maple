@@ -4,7 +4,17 @@
 // entry points the template and `@HostListener` call through. Kept apart from
 // `ImageCanvasComponent` for its file-size budget (#2683, #2311).
 
-import { computed, effect, untracked, type ElementRef, type Signal } from '@angular/core';
+import {
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  signal,
+  untracked,
+  type ElementRef,
+  type Signal,
+} from '@angular/core';
+import { readDevicePixelRatio, watchDevicePixelRatio } from './image-canvas.zoom-density';
 import { CanvasZoomGestures } from './image-canvas.zoom-gestures';
 import { canvasZoomModule, loadCanvasZoomWasm } from './image-canvas.zoom-wasm';
 import type { LibraryStateService } from '../../state/library-state.service';
@@ -22,9 +32,11 @@ export interface ZoomHostHost {
 }
 
 export class ImageCanvasZoomHost {
+  private readonly density = signal(readDevicePixelRatio());
+
   // pixelScale = REAL px per image px (0 = fit, 1 = 100%, cap 8 or fit/fill if larger, docs/zoom.md);
   // the draw/refine geometry works in CSS scale.
-  readonly dpr = (): number => (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+  readonly dpr = (): number => this.density();
 
   /** CSS-scale view of the zoom for the draw/refine geometry ('fit' | cssScale). */
   readonly cssZoom = computed<'fit' | number>(() => {
@@ -70,14 +82,45 @@ export class ImageCanvasZoomHost {
       if (next === stops?.ActualSize) return 'Zoom to 100%';
       return 'Zoom to fit';
     });
-    // Fill follows the viewport and the pan stays legal when the wrap
-    // resizes or the native size lands (the model's reclamp rule).
+    inject(DestroyRef).onDestroy(watchDevicePixelRatio((ratio) => this.density.set(ratio)));
+    // The zoom is carried across a resize, a change of display density, a
+    // crop and the photo's real size landing, so the image point at the
+    // centre stays there (the model's geometry rule, #5736, #5740). A newly
+    // focused photo keeps the zoom as set and is only re-resolved: its stored
+    // size can be a thumbnail's, which is no measure of the zoom to keep, and
+    // its real size landing is carried only once the user has zoomed on it.
+    let focusedId: string | null = null;
+    let viewAtOpen: { pixelScale: number; x: number; y: number } | null = null;
+    let hadNativeDimensions = false;
     effect(() => {
       this.host.wrapW();
       this.host.wrapH();
       this.nativeSize();
+      this.dpr();
+      const id = this.host.state.focusedAsset()?.id ?? null;
+      const hasNativeDimensions = this.host.canvasSvc.nativeDimensions() !== null;
+      const realSizeLanded = hasNativeDimensions && !hadNativeDimensions;
+      hadNativeDimensions = hasNativeDimensions;
       if (!canvasZoomModule()) return;
-      untracked(() => this.gestures.reclamp());
+      untracked(() => {
+        const { canvasSvc } = this.host;
+        if (id !== focusedId) {
+          focusedId = id;
+          this.gestures.reclamp();
+          const { x, y } = canvasSvc.pan();
+          viewAtOpen = { pixelScale: canvasSvc.pixelScale(), x, y };
+          return;
+        }
+        const { x, y } = canvasSvc.pan();
+        const untouchedSinceOpen =
+          viewAtOpen !== null &&
+          viewAtOpen.pixelScale === canvasSvc.pixelScale() &&
+          viewAtOpen.x === x &&
+          viewAtOpen.y === y;
+        if (hasNativeDimensions) viewAtOpen = null;
+        if (untouchedSinceOpen) this.gestures.reclamp();
+        else this.gestures.reframe(realSizeLanded);
+      });
     });
     effect(() => {
       if (this.host.canvasSvc.holdsAtFit()) untracked(() => this.gestures.endLiveGestures());

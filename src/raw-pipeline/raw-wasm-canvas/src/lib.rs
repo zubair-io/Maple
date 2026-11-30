@@ -342,6 +342,61 @@ pub fn canvas_zoom_reclamp_pan() {
     transition(|model, context| model.reclamp_pan(context));
 }
 
+fn context_from(
+    viewport_width: f64,
+    viewport_height: f64,
+    native_width: f64,
+    native_height: f64,
+    display_scale: f64,
+) -> CanvasZoomContext {
+    CanvasZoomContext::new(
+        Size::new(viewport_width, viewport_height),
+        Size::new(native_width, native_height),
+        display_scale,
+    )
+}
+
+/// Carry the zoom from the geometry passed in (the one it was resolved
+/// against) to the geometry in the scratch block: a resize, a change of
+/// display density, a crop. A live pinch continues from the frame it showed.
+#[wasm_bindgen]
+pub fn canvas_zoom_geometry_changed(
+    previous_viewport_width: f64,
+    previous_viewport_height: f64,
+    previous_native_width: f64,
+    previous_native_height: f64,
+    previous_display_scale: f64,
+) {
+    let previous = context_from(
+        previous_viewport_width,
+        previous_viewport_height,
+        previous_native_width,
+        previous_native_height,
+        previous_display_scale,
+    );
+    transition(|model, context| model.geometry_changed(&previous, context));
+}
+
+/// As `canvas_zoom_geometry_changed`, for the picture's real extent landing
+/// where a provisional one stood: the photo keeps its rect on screen.
+#[wasm_bindgen]
+pub fn canvas_zoom_image_extent_resolved(
+    previous_viewport_width: f64,
+    previous_viewport_height: f64,
+    previous_native_width: f64,
+    previous_native_height: f64,
+    previous_display_scale: f64,
+) {
+    let previous = context_from(
+        previous_viewport_width,
+        previous_viewport_height,
+        previous_native_width,
+        previous_native_height,
+        previous_display_scale,
+    );
+    transition(|model, context| model.image_extent_resolved(&previous, context));
+}
+
 /// Where a wheel event routes for the current state.
 #[wasm_bindgen]
 #[must_use]
