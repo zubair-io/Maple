@@ -21,6 +21,7 @@ let package = Package(
     .library(name: "MapleUI", targets: ["MapleUI"]),
     .library(name: "MapleUIAtoms", targets: ["MapleUIAtoms"]),
     .library(name: "MapleUIMolecules", targets: ["MapleUIMolecules"]),
+    .library(name: "MapleUITemplates", targets: ["MapleUITemplates"]),
   ],
   targets: [
     .target(
@@ -28,9 +29,10 @@ let package = Package(
       resources: [.copy("Resources/MaterialSymbols")]
     ),
     .target(name: "MapleUIMolecules", dependencies: ["MapleUIAtoms"]),
+    .target(name: "MapleUITemplates", dependencies: ["MapleUIAtoms", "MapleUIMolecules"]),
     .target(
       name: "MapleUI",
-      dependencies: ["MapleUIAtoms", "MapleUIMolecules"]
+      dependencies: ["MapleUIAtoms", "MapleUIMolecules", "MapleUITemplates"]
     ),
     .testTarget(
       name: "MapleUITests",

@@ -1,5 +1,6 @@
 import XCTest
 @testable import MapleUI
+@testable import MapleUITemplates
 
 final class MuiSettingsShellMathTests: XCTestCase {
     func testStackedBelowThreshold() {

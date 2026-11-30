@@ -1,6 +1,3 @@
 # Known tier and UI/core boundary violations (tools/check_module_layers.py).
 # This list may only shrink. Format: rule|file|symbol-or-module.
-layer|src/apple/Packages/MapleUI/Sources/MapleUI/Internal/MuiDrawerShellMath.swift|MuiDrawerShellEdge
-layer|src/apple/Packages/MapleUI/Sources/MapleUI/Internal/MuiOverlayShellMath.swift|MuiOverlayShellSize
-layer|src/apple/Packages/MapleUI/Sources/MapleUI/Internal/MuiTabShellMath.swift|MuiTabShellPlacement
 unclassified|src/web/projects/maple-common/src/lib/ui/panorama-edges|
