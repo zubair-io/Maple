@@ -8,6 +8,7 @@
 // `SubParamRowComponent`.
 
 import MapleCore
+import MapleEditorUI
 import MapleTheme
 import SwiftUI
 

@@ -360,6 +360,16 @@ class DuplicateTests(TreeCase):
         self.assertEqual(duplicates.collect(self.root), {pair})
         self.assertEqual(run(duplicates, self.root)[0], 1)
 
+    def test_editor_ui_view_with_the_same_job_fails(self):
+        view = duplicates.EDITOR_UI / "MapleEditorUI/ToneCurveSection.swift"
+        write(self.root, view, "public struct ToneCurveSection: View {}\n")
+        pair = (
+            f"ToneCurveSection@{view.as_posix()}"
+            f"|MuiToneCurvePanel@{(UI / 'MapleUIOrganisms/Organisms/MuiToneCurvePanel.swift').as_posix()}"
+        )
+        self.assertEqual(duplicates.collect(self.root), {pair})
+        self.assertEqual(run(duplicates, self.root)[0], 1)
+
     def test_different_jobs_and_non_views_pass(self):
         write(
             self.root,

@@ -1,4 +1,5 @@
 import MapleCore
+@testable import MapleEditorUI
 import SwiftUI
 import XCTest
 

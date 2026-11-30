@@ -1,4 +1,4 @@
-import MapleCore
+import MapleRender
 import SwiftUI
 
 private struct EditorRouterEnvironmentKey: EnvironmentKey {
@@ -6,7 +6,7 @@ private struct EditorRouterEnvironmentKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-  var editorCommandRouter: EditorCommandRouter? {
+  public var editorCommandRouter: EditorCommandRouter? {
     get { self[EditorRouterEnvironmentKey.self] }
     set { self[EditorRouterEnvironmentKey.self] = newValue }
   }
@@ -28,9 +28,9 @@ private struct ToneCurveKeyPressFocusKey: FocusedValueKey {
   typealias Value = (KeyPress) -> KeyPress.Result
 }
 
-@MainActor final class ToneCurveKeyboardBridge {
-  var handle: ((KeyPress) -> KeyPress.Result)?
-  var resign: (() -> Void)?
+@MainActor public final class ToneCurveKeyboardBridge {
+  public var handle: ((KeyPress) -> KeyPress.Result)?
+  public var resign: (() -> Void)?
 }
 
 private struct ToneCurveKeyboardBridgeKey: EnvironmentKey {
@@ -38,29 +38,29 @@ private struct ToneCurveKeyboardBridgeKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-  var toneCurveKeyboardBridge: ToneCurveKeyboardBridge? {
+  public var toneCurveKeyboardBridge: ToneCurveKeyboardBridge? {
     get { self[ToneCurveKeyboardBridgeKey.self] }
     set { self[ToneCurveKeyboardBridgeKey.self] = newValue }
   }
 }
 
 extension FocusedValues {
-  var toneCurveKeyPress: ((KeyPress) -> KeyPress.Result)? {
+  public var toneCurveKeyPress: ((KeyPress) -> KeyPress.Result)? {
     get { self[ToneCurveKeyPressFocusKey.self] }
     set { self[ToneCurveKeyPressFocusKey.self] = newValue }
   }
 
-  var editorCommandRouter: EditorCommandRouter? {
+  public var editorCommandRouter: EditorCommandRouter? {
     get { self[EditorRouterFocusKey.self] }
     set { self[EditorRouterFocusKey.self] = newValue }
   }
 
-  var editorCanUndo: Bool? {
+  public var editorCanUndo: Bool? {
     get { self[EditorCanUndoFocusKey.self] }
     set { self[EditorCanUndoFocusKey.self] = newValue }
   }
 
-  var editorCanRedo: Bool? {
+  public var editorCanRedo: Bool? {
     get { self[EditorCanRedoFocusKey.self] }
     set { self[EditorCanRedoFocusKey.self] = newValue }
   }
@@ -68,7 +68,7 @@ extension FocusedValues {
 
 /// Routes focused knot input before shell navigation. Ordinary slider and
 /// text-field input retains its existing native focus route.
-struct EditorCommandScope: ViewModifier {
+public struct EditorCommandScope: ViewModifier {
   @State private var router: EditorCommandRouter?
   @State private var toneCurveKeyboardBridge = ToneCurveKeyboardBridge()
   @Environment(\.scenePhase) private var scenePhase
@@ -77,7 +77,12 @@ struct EditorCommandScope: ViewModifier {
   let state: EditorState
   let navigate: (Int) -> Void
 
-  func body(content: Content) -> some View {
+  public init(state: EditorState, navigate: @escaping (Int) -> Void) {
+    self.state = state
+    self.navigate = navigate
+  }
+
+  public func body(content: Content) -> some View {
     content
       .environment(\.editorCommandRouter, router)
       .environment(\.toneCurveKeyboardBridge, toneCurveKeyboardBridge)

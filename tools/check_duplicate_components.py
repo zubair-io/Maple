@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Fail when one job has two components (#6299).
 
-A SwiftUI view in the app target duplicates a MapleUI component when the two
+A SwiftUI view in the app target or the editor UI package (the app's own views,
+src/apple/Packages/MapleEditorUI) duplicates a MapleUI component when the two
 names are equal once the `Mui` prefix and a trailing View, Section or Panel are
 dropped (`ToneCurveSection` beside `MuiToneCurvePanel`). One of the two has to
 go: the app adopts the design-system component, or the design-system copy is
@@ -23,6 +24,7 @@ from pathlib import Path
 
 DESIGN_SYSTEM = Path("src/apple/Packages/MapleUI/Sources")
 APP_TARGET = Path("src/apple/Maple")
+EDITOR_UI = Path("src/apple/Packages/MapleEditorUI/Sources")
 BASELINE = Path("tools/duplicate-components-baseline.txt")
 GALLERY = frozenset({"Gallery", "MapleUIGallery"})
 
@@ -52,9 +54,18 @@ def views_by_job(
     return views
 
 
+def merged(*jobs: dict[str, set[str]]) -> dict[str, set[str]]:
+    return {
+        job: set().union(*(views.get(job, set()) for views in jobs))
+        for job in set().union(*jobs)
+    }
+
+
 def collect(root: Path) -> set[str]:
     design_system = views_by_job(root / DESIGN_SYSTEM, root, skip_folders=GALLERY)
-    app = views_by_job(root / APP_TARGET, root)
+    app = merged(
+        views_by_job(root / APP_TARGET, root), views_by_job(root / EDITOR_UI, root)
+    )
     return {
         f"{app_view}|{design_view}"
         for job in design_system.keys() & app.keys()

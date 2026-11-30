@@ -12,7 +12,7 @@ let package = Package(
   name: "MapleEditorUI",
   platforms: [
     .macOS(.v14),
-    .iOS(.v17),
+    .iOS("26.0"),
   ],
   products: [
     .library(name: "MapleEditorUI", targets: ["MapleEditorUI"]),

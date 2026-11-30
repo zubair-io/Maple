@@ -1,13 +1,18 @@
-import MapleCore
+import MapleRender
 import SwiftUI
 
 /// Compatibility composition for the legacy layouts retired by #3252.
 /// Every input is implemented by the same LivingSlider as the stacked panel.
-struct DragBar: View {
+public struct DragBar: View {
   @Bindable var state: EditorState
-  var style: LivingSlider.Style = .dragBar
+  public var style: LivingSlider.Style = .dragBar
 
-  var body: some View {
+  public init(state: EditorState, style: LivingSlider.Style = .dragBar) {
+    self.state = state
+    self.style = style
+  }
+
+  public var body: some View {
     LivingSliderRow(state: state, tool: state.armedTool, style: style)
       .disabled(!state.armedToolAcceptsValueEdits)
       .accessibilityIdentifier("editor-drag-bar")

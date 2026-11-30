@@ -5,13 +5,13 @@ ColorGradingPanel@src/apple/Maple/Views/ColorGradingPanel.swift|MuiColorGradingP
 ColorWheelView@src/apple/Maple/Views/ColorWheelView.swift|MuiColorWheel@src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiColorWheel.swift
 CropOverlay@src/apple/Maple/Views/CropOverlay.swift|MuiCropOverlay@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/OrganismsB/MuiCropOverlay.swift
 CropToolbar@src/apple/Maple/Views/CropToolbar.swift|MuiCropToolbar@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/OrganismsB/MuiCropToolbar.swift
-DragBar@src/apple/Maple/Views/DragBar.swift|MuiDragBar@src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiDragBar.swift
+DragBar@src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/DragBar.swift|MuiDragBar@src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiDragBar.swift
 FilmSection@src/apple/Maple/Views/FilmSection.swift|MuiFilmPanel@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiFilmPanel.swift
 FilmstripRail@src/apple/Maple/Views/FilmstripRail.swift|MuiFilmstripRail@src/apple/Packages/MapleUI/Sources/MapleUIMolecules/MoleculesL2/MuiFilmstripRail.swift
 FilmstripView@src/apple/Maple/Views/FilmstripView.swift|MuiFilmstrip@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiFilmstrip.swift
 HSLSection@src/apple/Maple/Views/HSLSection.swift|MuiHslPanel@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiHslPanel.swift
 InlineRenameField@src/apple/Maple/Views/InlineRenameField.swift|MuiInlineRenameField@src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiInlineRenameField.swift
-LivingSlider@src/apple/Maple/Views/LivingSlider.swift|MuiLivingSlider@src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiLivingSlider.swift
+LivingSlider@src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/LivingSlider.swift|MuiLivingSlider@src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiLivingSlider.swift
 PresetsPanel@src/apple/Maple/Views/PresetsPanel.swift|MuiPresetsPanel@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiPresetsPanel.swift
 SettingsView@src/apple/Maple/Views/SettingsView.swift|MuiSettingsSection@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/OrganismsB/MuiSettingsSection.swift
 ToneCurveSection@src/apple/Maple/Views/ToneCurveSection.swift|MuiToneCurvePanel@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiToneCurvePanel.swift
