@@ -7,7 +7,11 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 INVENTORY = ROOT / "docs/design/maple-ui/apple-icon-inventory.json"
-SCOPES = ["src/apple/Maple", "src/apple/Packages/MapleUI/Sources"]
+SCOPES = [
+    "src/apple/Maple",
+    "src/apple/Packages/MapleEditorUI/Sources",
+    "src/apple/Packages/MapleUI/Sources",
+]
 
 
 def main():

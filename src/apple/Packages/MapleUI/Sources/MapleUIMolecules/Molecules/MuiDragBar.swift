@@ -1,7 +1,7 @@
 // MuiDragBar.swift — Maple UI Molecules-L1 (unified-component-catalog.md
 // §2.1). Tick-marked scrub control, built from Text. A self-contained
 // design-system re-implementation of the Pro Editor's `DragBar`
-// (src/apple/Maple/Views/DragBar.swift) and the web reference's
+// (src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/DragBar.swift) and the web reference's
 // `mui-drag-bar` — same click-to-jump + continuous-drag + keyboard-nudge
 // contract, but dependency-free and without the app's haptics/fine-mode/
 // undo-snapshot integration.

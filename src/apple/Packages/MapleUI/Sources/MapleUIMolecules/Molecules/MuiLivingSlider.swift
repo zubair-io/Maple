@@ -2,7 +2,7 @@
 // (unified-component-catalog.md §2.1). Gradient-track slider with a label +
 // numeric readout, built from Text + Input. A self-contained
 // design-system re-implementation of the Pro Editor's `LivingSlider`
-// (src/apple/Maple/Views/LivingSlider.swift) and the web reference's
+// (src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/LivingSlider.swift) and the web reference's
 // `mui-living-slider` — same relative-drag + keyboard-nudge + double-click-
 // reset contract, but dependency-free (no `MapleCore` import) and without
 // the app's gradient-catalog / undo-snapshot integration.

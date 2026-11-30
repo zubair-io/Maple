@@ -12,7 +12,7 @@
 // with the rest of the legacy `FullImageView` pane shell in #1807.
 //
 // SwiftUI Environment plumbing for `MapleLayout` lives in the app target
-// (`src/apple/Maple/Views/MapleLayoutEnvironment.swift`) so this module
+// (`src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/MapleLayoutEnvironment.swift`) so this module
 // stays free of a SwiftUI dependency and can be consumed in headless
 // contexts. Width-based density decisions read `@Environment(\.mapleLayout)`
 // from there.
