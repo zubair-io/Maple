@@ -18,7 +18,7 @@ Every layer agrees on this layout, sitting inside the folder that holds the phot
 | `.maple/id-cache-<writer>.json`       | `path → maple_id` rows with size/mtime + derivation-version validation (#5106) | Apple (`-apple`), Web (`-web`)                                  |
 | `.maple/trash/…`                      | Trashed items plus `<basename>.trashed-YYYY-MM-DD` marker dirs                 | Apple (local + SMB)                                             |
 
-Both tiers keep the original filename, including its extension, and append `.avif`: `IMG_1234.CR2` has the thumbnail `.maple/thumbs/IMG_1234.CR2.avif` and the preview `.maple/previews/IMG_1234.CR2.avif`. Neither carries a hash or a pipeline version (#4793). Assets with no source filename (Apple's sourceless, opaque-id keys) use `<key>.avif`. Path composition lives in `src/apple/Packages/MapleCore/Sources/MapleCore/FileProvider/MapleSidecarPaths.swift` and `src/api/src/fs/xmp.ts` (`resolveThumbPath` / `cachePathFor` / `cachePathForAsset`).
+Both tiers keep the original filename, including its extension, and append `.avif`: `IMG_1234.CR2` has the thumbnail `.maple/thumbs/IMG_1234.CR2.avif` and the preview `.maple/previews/IMG_1234.CR2.avif`. Neither carries a hash or a pipeline version (#4793). Assets with no source filename (Apple's sourceless, opaque-id keys) use `<key>.avif`. Path composition lives in `src/apple/Packages/MapleCore/Sources/MapleFormats/Cache/MapleSidecarPaths.swift` and `src/api/src/fs/xmp.ts` (`resolveThumbPath` / `cachePathFor` / `cachePathForAsset`).
 
 ### Legacy names and rename-on-miss
 

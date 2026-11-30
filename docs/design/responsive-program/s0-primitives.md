@@ -31,7 +31,7 @@ Two concepts, not one:
 
 Apple distinguishes the two: iPhone is always `phoneTab` (regardless of width); iPad / Mac is always `pane`; the pane's density depends on width. A Mac window dragged below 768pt collapses sidebars but **stays pane** (idiom signal beats width signal for power-user resize). Web has no clean idiom signal — web uses `MapleLayout` only, meaning Mac browser <768pt would get the tab-bar shell. Acceptable edge case for v0.1.
 
-### 2.2 Apple — `MapleCore/Layout/MapleLayout.swift`
+### 2.2 Apple — `MapleRender/Layout/MapleLayout.swift`
 
 ```swift
 public enum MapleShellKind: Equatable { case phoneTab, pane }

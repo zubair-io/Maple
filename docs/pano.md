@@ -378,7 +378,7 @@ feature matching or photographic seam-quality validation.
 
 ## Apple
 
-`src/apple/Packages/MapleCore/Sources/MapleCore/Panorama/`.
+`src/apple/Packages/MapleCore/Sources/MapleRender/Panorama/`.
 
 `PanoStitching.swift` is the protocol seam plus the option types (`Retention`, `LocalAlign`, `Strategy`) and the `PanoStage` enum whose raw values match the CLI's stage log prefixes; it has a `stitch` and a `preview`, both taking an optional `PanoAlignment`. `MockPanoStitcher` satisfies it for previews and tests. `RustPanoStitcher.swift` is the real conformance over `maple_pano_stitch_constrained` and `maple_pano_preview_constrained` (argument marshalling in `PanoFFICall.swift`), passing null seam intent for unconstrained operations and running off the main actor because both calls block.
 
