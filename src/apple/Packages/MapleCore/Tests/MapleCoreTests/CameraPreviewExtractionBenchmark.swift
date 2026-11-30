@@ -3,6 +3,7 @@ import RawPipeline
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 // Opt-in: MAPLE_PERF=1 MAPLE_PERF_RAW_DIR=<dir of RAWs> swift test -c release --filter CameraPreviewExtractionBenchmark
 final class CameraPreviewExtractionBenchmark: XCTestCase {

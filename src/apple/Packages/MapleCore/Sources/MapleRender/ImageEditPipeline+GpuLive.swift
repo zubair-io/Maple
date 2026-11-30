@@ -31,7 +31,7 @@ extension ImageEditPipeline {
   /// on the GPU-resident upload with no further readback. Returns `nil` on a
   /// degenerate extent or a `CIContext.render` failure (the caller then falls
   /// back to the CPU + Metal present path).
-  nonisolated func sceneLinearFloats(
+  package nonisolated func sceneLinearFloats(
     from decoded: CIImage,
     targetSize: CGSize?
   ) -> (pixels: [Float], width: Int, height: Int)? {

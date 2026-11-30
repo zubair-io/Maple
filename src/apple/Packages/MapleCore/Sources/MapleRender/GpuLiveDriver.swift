@@ -66,8 +66,8 @@ public struct GpuUploadIdentity: Equatable, Sendable {
 public final class GpuLiveDriver {
   /// The current session (one set of dims). `nil` until the first open; replaced
   /// on a dims change. Held strongly — it owns the uploaded image + GPU buffers.
-  private(set) var session: GpuLiveSession?
-  var sessionRevision: UInt64 = 0
+  package private(set) var session: GpuLiveSession?
+  package var sessionRevision: UInt64 = 0
   var sessionPreparation: Task<GpuLiveSession, Error>?
   // Shared teardown barrier: queued replacements retain no f32 readback.
   // Internal so concurrency tests can suspend teardown deterministically.
@@ -84,7 +84,7 @@ public final class GpuLiveDriver {
   var uploadedIdentity: GpuUploadIdentity?
   /// The capture decode's frame and creative stage for the uploaded pixels
   /// (#5377): every tick renders them through it, so it is set with them.
-  var uploadedWbFrame: WbSliderFrame?
+  package var uploadedWbFrame: WbSliderFrame?
   /// The prescale target of the current upload (#5215); see `canvasHazeSource`.
   var uploadedPrescale: (targetSize: CGSize?, identity: GpuUploadIdentity)?
 
@@ -155,7 +155,7 @@ public final class GpuLiveDriver {
   /// (RAW, all stages), 1 = LinearRec2020Fp16 (pano PNG, skip WB+CS). Stored at
   /// `open` time and forwarded to every `present` so the chain knows which leading
   /// stages to run. 0 is the safe default (preserves pre-#1331 RAW behaviour).
-  var inputShape: UInt32 = 0
+  package var inputShape: UInt32 = 0
 
   /// Rolling per-tick GPU render+present latency for the in-app frame-time HUD
   /// (#1053). The driver records every REAL present's elapsed ms here (cancelled

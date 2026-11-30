@@ -4,6 +4,7 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 extension GpuLiveCpuP3ParityTests {
   @MainActor

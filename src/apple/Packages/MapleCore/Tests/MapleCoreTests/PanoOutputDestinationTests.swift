@@ -5,6 +5,7 @@
 import XCTest
 import os
 @testable import MapleCore
+@testable import MapleRender
 
 final class PanoOutputDestinationTests: XCTestCase {
     private var dir: URL!

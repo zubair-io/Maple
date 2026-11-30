@@ -19,6 +19,7 @@ import Testing
 import Foundation
 import CryptoKit
 @testable import MapleCore
+@testable import MapleRender
 
 @Suite(.serialized)
 struct PanoProvisionerTests {

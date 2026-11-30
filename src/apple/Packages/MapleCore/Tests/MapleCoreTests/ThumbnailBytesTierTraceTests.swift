@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleFormats
 
 private protocol BytesTier {
   mutating func lookup(_ key: Int) -> Bool

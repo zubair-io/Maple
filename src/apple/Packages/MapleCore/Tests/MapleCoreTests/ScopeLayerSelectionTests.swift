@@ -9,6 +9,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 final class ScopeLayerSelectionTests: XCTestCase {
     private func layer(_ hue: Double) -> LocalAdjustment {

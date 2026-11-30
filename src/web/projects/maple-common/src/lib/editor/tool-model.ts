@@ -3,7 +3,7 @@
 // 23 tools grouped per S5 spec §2 (+ Brightness, #1108 / tone-zoom spec
 // §10.0) + value mapping per spec §3. Mirrors the Apple `Tool` enum +
 // `ToolValueMapping` in
-// `src/apple/Packages/MapleCore/Sources/MapleCore/Editor/EditorState.swift`.
+// `src/apple/Packages/MapleCore/Sources/MapleRender/Editor/EditorState.swift`.
 // Multi-param pills (noise, sharpen) declare sub-params in
 // `tool-sub-param.ts`; the mappings here remain their FIRST sub-param's
 // (the drag-bar default), so single-param call sites are unchanged.

@@ -4,6 +4,7 @@ import MapleAgentWire
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 /// A real lazy Core Image source fences the detached rasterization itself.
 /// No timer or production hook decides when the edit/photo switch happens.

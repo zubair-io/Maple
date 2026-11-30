@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import MapleCore
+@testable import MapleRender
 
 @MainActor
 struct GridFilterTests {

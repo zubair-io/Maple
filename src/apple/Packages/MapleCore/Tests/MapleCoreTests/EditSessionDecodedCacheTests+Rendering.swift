@@ -2,6 +2,7 @@ import CoreImage
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 extension EditSessionDecodedCacheTests {
   /// Render tests autosave edits. Their RAW must be an owned copy, because

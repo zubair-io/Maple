@@ -4,6 +4,7 @@ import ImageIO
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 /// Exercises the single encode path that `MapleExporter.exportData` now uses
 /// for *every* image size. Before that path was unified (issue #922), exports

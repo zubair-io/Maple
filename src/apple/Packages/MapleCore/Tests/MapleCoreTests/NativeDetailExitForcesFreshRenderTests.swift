@@ -32,6 +32,7 @@
 import CoreGraphics
 import XCTest
 @testable import MapleCore
+@testable import MapleRender
 
 final class NativeDetailExitForcesFreshRenderTests: XCTestCase {
 

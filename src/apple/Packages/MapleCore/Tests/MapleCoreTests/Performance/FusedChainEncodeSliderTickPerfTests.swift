@@ -39,6 +39,7 @@ import XCTest
 import CoreImage
 import CoreGraphics
 @testable import MapleCore
+@testable import MapleRender
 
 #if canImport(Metal)
 import Metal

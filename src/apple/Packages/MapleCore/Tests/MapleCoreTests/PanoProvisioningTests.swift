@@ -14,6 +14,8 @@
 import Testing
 import Foundation
 @testable import MapleCore
+@testable import MapleFormats
+@testable import MapleRender
 
 // MARK: - Helpers
 

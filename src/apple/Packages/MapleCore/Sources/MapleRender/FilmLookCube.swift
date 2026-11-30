@@ -49,13 +49,13 @@
 import CoreImage
 import Foundation
 
-enum FilmLookCube {
+package enum FilmLookCube {
     /// Apply `lattice` to `image`, blended toward identity by
     /// `strengthPct` (0...100). Returns `image` unchanged when there is no
     /// lattice, `strengthPct <= 0` (matching raw-core's identity
     /// short-circuit), or the cube filter can't be built — a missing/inert
     /// look must never fail a render.
-    static func apply(
+    package static func apply(
         to image: CIImage,
         lattice: (data: [Float], size: Int, key: UInt32)?,
         strengthPct: Double

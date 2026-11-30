@@ -11,6 +11,7 @@
 import Testing
 import Foundation
 @testable import MapleCore
+@testable import MapleRender
 
 /// An empty UserDefaults suite: no path overrides, ML matcher toggle unset.
 private func freshDefaults() -> UserDefaults {

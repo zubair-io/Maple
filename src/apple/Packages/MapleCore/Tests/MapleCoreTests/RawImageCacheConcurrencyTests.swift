@@ -2,6 +2,7 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 final class RawImageCacheConcurrencyTests: XCTestCase {
   private actor ControlledDecode {

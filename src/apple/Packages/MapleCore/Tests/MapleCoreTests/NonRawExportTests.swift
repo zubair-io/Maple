@@ -9,6 +9,7 @@ import ImageIO
 import UniformTypeIdentifiers
 import CoreGraphics
 @testable import MapleCore
+@testable import MapleRender
 
 @MainActor
 final class NonRawExportTests: XCTestCase {

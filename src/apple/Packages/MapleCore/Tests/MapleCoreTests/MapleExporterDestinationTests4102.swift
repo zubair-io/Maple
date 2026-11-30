@@ -3,6 +3,7 @@ import ImageIO
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 extension MapleExporterTests {
   @MainActor

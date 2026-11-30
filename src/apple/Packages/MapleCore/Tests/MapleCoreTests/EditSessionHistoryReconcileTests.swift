@@ -2,6 +2,7 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 /// The live editor adopts merges and rebuilds its Undo/Redo ring from the persisted history (#4983).
 @MainActor

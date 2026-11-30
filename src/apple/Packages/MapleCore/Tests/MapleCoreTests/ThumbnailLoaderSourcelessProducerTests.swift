@@ -7,6 +7,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 final class ThumbnailLoaderSourcelessProducerTests: XCTestCase {
   private actor BlockingSource: ImageSource {

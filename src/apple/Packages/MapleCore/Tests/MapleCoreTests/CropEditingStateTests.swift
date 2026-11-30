@@ -8,6 +8,7 @@
 import XCTest
 import CoreGraphics
 @testable import MapleCore
+@testable import MapleRender
 
 @MainActor
 final class CropEditingStateTests: EditorTestCase {

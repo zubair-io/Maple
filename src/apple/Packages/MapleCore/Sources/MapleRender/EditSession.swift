@@ -347,13 +347,13 @@ public final class EditSession {
   /// Generation of the last frame that reached the canvas (the stale-render guard's observable).
   @ObservationIgnored public internal(set) var lastPublishedRenderGeneration: UInt64?
   /// Joins the existing forwarding task to identify an admitted render exactly.
-  @ObservationIgnored var latestRenderSchedule: Task<UInt64, Never>?
+  @ObservationIgnored package var latestRenderSchedule: Task<UInt64, Never>?
 
   // MARK: Internals (shared across EditSession+* extensions)
 
   /// Film-look asset resolver (#2683) — see `FilmLutStore`. Set in `init`.
-  @ObservationIgnored let filmLutStore: FilmLutStore
-  @ObservationIgnored let pipeline: ImageEditPipeline
+  @ObservationIgnored package let filmLutStore: FilmLutStore
+  @ObservationIgnored package let pipeline: ImageEditPipeline
   @ObservationIgnored let nativeDetailRenderer: NativeDetailRenderer
   /// Independent freshness token for native-detail work. Refine scheduling
   /// does not bump the main render generation on pure pan/zoom, so this token
@@ -374,13 +374,13 @@ public final class EditSession {
   ///
   /// `internal` so the test suite can poke the actor's cache state
   /// and scheduler directly via `await session.renderActor.…`.
-  @ObservationIgnored let renderActor: RenderActor
+  @ObservationIgnored package let renderActor: RenderActor
   /// File-backed sidecar store. `nil` for sourceless assets (PhotoKit, self-
   /// hosted API) where sidecar persistence goes through the source's
   /// `writeXMP` API instead.
-  @ObservationIgnored let primarySidecarStore: (any SidecarStoreProtocol)?
+  @ObservationIgnored package let primarySidecarStore: (any SidecarStoreProtocol)?
   /// Tail of the existing sidecar forwarding tasks, joined by an exit flush.
-  @ObservationIgnored var sidecarUpdateTask: Task<Void, Never>?
+  @ObservationIgnored package var sidecarUpdateTask: Task<Void, Never>?
   /// Blocks sidecar/preview writes during asset rename and tracks in-flight edits (#4711).
   @ObservationIgnored var sidecarWritesDisabled = false
   @ObservationIgnored var sidecarDirtyWhileDisabled = false

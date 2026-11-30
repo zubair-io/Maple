@@ -3,6 +3,7 @@ import MapleAgentWire
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 #if os(macOS)
   extension AgentEditServiceTests {

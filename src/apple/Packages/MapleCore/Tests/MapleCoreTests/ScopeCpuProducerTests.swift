@@ -15,6 +15,9 @@ import CoreGraphics
 import XCTest
 
 @testable import MapleCore
+@testable import MapleEditModel
+@testable import MapleFormats
+@testable import MapleRender
 
 @MainActor
 final class ScopeCpuProducerTests: XCTestCase {

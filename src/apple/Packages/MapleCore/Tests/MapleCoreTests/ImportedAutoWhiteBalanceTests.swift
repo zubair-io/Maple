@@ -2,6 +2,9 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
+@testable import MapleEditModel
+@testable import MapleFormats
+@testable import MapleRender
 
 /// #4669: a name-only `crs:WhiteBalance="Auto"` renders As Shot first, resolves
 /// once off the first frame, and its sidecar stays name-only.

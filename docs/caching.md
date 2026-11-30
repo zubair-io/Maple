@@ -32,7 +32,7 @@ The server's cache sweep (`src/api/src/workers/cache-gc.ts`) no longer migrates 
 
 Because an existing `.maple/thumbs/` entry is served as-is by every other client with no self-healing re-render, a wrong-parameter write permanently degrades that thumbnail everywhere. Any client writing to the shared path must render at exactly **512 px long edge, AVIF quality 55** (`THUMB_LONG_EDGE_PX` / `THUMB_AVIF_QUALITY` in `src/api/src/thumbs/render.ts`; mirrored as `onShareThumbLongEdgePx` / `onShareThumbAVIFQuality` in `MapleThumbCacheKey.swift` and pinned by a test that reads the TypeScript values). Apple's own grid tier renders smaller (256 px, quality 0.5) for local use, so `ThumbnailLoader` re-encodes the _same_ decoded image a second time at the contract parameters before writing back to the share — writing the local-grid bytes would downgrade the entry for everyone.
 
-Previews have their own agreed parameters: **1280 px long edge, AVIF quality ~0.7** (`PREVIEW_LONG_EDGE_PX` / quality `70` in `src/api/src/indexer/previewer.ts`; `displayPreviewLongEdge` / `displayPreviewAvifQuality` in `src/apple/Packages/MapleCore/Sources/MapleCore/Cache/ThumbnailLoader+DisplayPreview.swift`).
+Previews have their own agreed parameters: **1280 px long edge, AVIF quality ~0.7** (`PREVIEW_LONG_EDGE_PX` / quality `70` in `src/api/src/indexer/previewer.ts`; `displayPreviewLongEdge` / `displayPreviewAvifQuality` in `src/apple/Packages/MapleCore/Sources/MapleRender/Cache/ThumbnailLoader+DisplayPreview.swift`).
 
 ## No pipeline version
 

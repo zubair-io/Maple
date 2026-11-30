@@ -4,6 +4,8 @@ import RawPipeline
 import XCTest
 
 @testable import MapleCore
+@testable import MapleFormats
+@testable import MapleRender
 
 final class PanoSeamExecutionTests: XCTestCase {
   private var request: SeamConstraintsRequest {

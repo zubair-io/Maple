@@ -10,6 +10,7 @@
 import XCTest
 import CoreGraphics
 @testable import MapleCore
+@testable import MapleRender
 
 final class GpuLiveDriverReuseTests: XCTestCase {
     private let identity = GpuUploadIdentity(decodeGeneration: 7, crop: .identity)

@@ -204,7 +204,7 @@ class ClassificationTests(unittest.TestCase):
                 "android",
             },
             apple
-            + "Packages/MapleCore/Sources/MapleCore/Resources/builtin-presets.json": {
+            + "Packages/MapleCore/Sources/MapleRender/Resources/builtin-presets.json": {
                 "api",
                 "android",
                 "web",

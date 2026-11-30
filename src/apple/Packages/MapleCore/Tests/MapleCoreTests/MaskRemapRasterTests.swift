@@ -5,6 +5,7 @@ import CoreGraphics
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 final class MaskRemapRasterTests: XCTestCase {
     /// An 8×8 raster whose value is 30 × column, so a sample's column

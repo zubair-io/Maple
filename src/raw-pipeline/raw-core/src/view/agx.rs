@@ -517,7 +517,7 @@ mod tests {
         // The file is COMMITTED (not a gitignored fixture), so absence is a
         // broken checkout — fail loudly rather than skip-pass (#1082).
         let apple_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../apple/Packages/MapleCore/Sources/MapleCore/Metal/agx_lut.bin");
+            .join("../../apple/Packages/MapleCore/Sources/MapleRender/Metal/agx_lut.bin");
         assert!(
             apple_path.exists(),
             "Apple-bundled agx_lut.bin not found at {} — it is committed to the \

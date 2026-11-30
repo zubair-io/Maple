@@ -58,7 +58,7 @@ extension EditSession {
   }
 
   /// Prepare derived raster data without opening or mutating an edit transaction.
-  func preparePersonSkinMask(person: PersonCandidate, facialSkin: Bool, bodySkin: Bool)
+  package func preparePersonSkinMask(person: PersonCandidate, facialSkin: Bool, bodySkin: Bool)
     async throws -> LocalAdjustment
   {
     let seg = try await renderForSegmentation()
@@ -387,7 +387,7 @@ extension EditSession {
   /// `model` as the render paths consume it: identical unless a mask is
   /// disabled, in which case that layer's adjustments are cleared so the
   /// stage treats it as a no-op. The sidecar always sees `model` itself.
-  var renderModel: AdjustmentModel {
+  package var renderModel: AdjustmentModel {
     guard !disabledMaskIds.isEmpty else { return model }
     var m = model
     for i in m.localAdjustments.indices where disabledMaskIds.contains(m.localAdjustments[i].id) {

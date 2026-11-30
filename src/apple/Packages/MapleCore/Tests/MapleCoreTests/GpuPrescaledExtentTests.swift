@@ -2,6 +2,7 @@ import CoreImage
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 final class GpuPrescaledExtentTests: XCTestCase {
   func testDimensionOnlyQueryMatchesActualLanczosCrop() {

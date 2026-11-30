@@ -149,7 +149,7 @@ extension EditSession {
   /// status is the core's actual fit outcome (#5458). The editor decode path develops at `.preview` (RenderActor's sharedDecode +
   /// decodeSceneLinear* default to `.preview`), so the curve is fit at
   /// `.preview` to match the displayed buffer (#844).
-  func autoProfileLUTForCPURender(asset: AssetRef, model m: AdjustmentModel) async
+  package func autoProfileLUTForCPURender(asset: AssetRef, model m: AdjustmentModel) async
     -> AutoProfileLUT.Resolution
   {
     guard asset.isRaw, m.profile == .auto,

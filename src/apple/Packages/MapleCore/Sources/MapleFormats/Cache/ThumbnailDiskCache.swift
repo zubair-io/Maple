@@ -279,7 +279,7 @@ public actor ThumbnailDiskCache {
 
   // A bad encode keeps the plain stamp, so the next read's readability check still removes it.
   private static func stampWrite(_ data: Data, at fileURL: URL, for assetURL: URL) {
-    if ThumbnailLoader.isUsableImageData(data) {
+    if ThumbnailReadability.isUsable(data) {
       LocalDerivativeSourceStamp.recordOwnWrite(fileURL, for: assetURL)
     } else {
       LocalDerivativeSourceStamp.record(fileURL, for: assetURL)
@@ -287,7 +287,7 @@ public actor ThumbnailDiskCache {
   }
 
   private static func stampWrite(_ data: Data, at fileURL: URL, sourceSignature: String) throws {
-    if ThumbnailLoader.isUsableImageData(data) {
+    if ThumbnailReadability.isUsable(data) {
       try LocalDerivativeSourceStamp.recordOwnWrite(fileURL, sourceSignature: sourceSignature)
     } else {
       try LocalDerivativeSourceStamp.record(fileURL, sourceSignature: sourceSignature)

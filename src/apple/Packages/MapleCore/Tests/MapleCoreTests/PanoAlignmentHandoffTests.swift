@@ -3,6 +3,7 @@
 
 import XCTest
 @testable import MapleCore
+@testable import MapleRender
 
 final class PanoAlignmentHandoffTests: XCTestCase {
     func testTheCoresStaleWordingIsReducedToItsReason() {

@@ -4,7 +4,7 @@
  * The CANONICAL built-in preset list is the shared JSON resource that
  * Apple bundles via Bundle.module:
  *
- *   src/apple/Packages/MapleCore/Sources/MapleCore/Resources/builtin-presets.json
+ *   src/apple/Packages/MapleCore/Sources/MapleRender/Resources/builtin-presets.json
  *
  * The web ships a compiled TS mirror (`builtin-presets.ts`) because
  * ng-packagr libraries can't import cross-tree JSON. This test is the
@@ -26,7 +26,7 @@ import { validatePresetDocument } from './preset-validation.ts';
 
 const CANONICAL_PATH = join(
   import.meta.dir,
-  '../../../apple/Packages/MapleCore/Sources/MapleCore/Resources/builtin-presets.json',
+  '../../../apple/Packages/MapleCore/Sources/MapleRender/Resources/builtin-presets.json',
 );
 
 interface CanonicalFile {

@@ -33,7 +33,7 @@ extension EditSession {
   /// chain anyway. The MainActor isolation of `decodeAndRender` is
   /// satisfied by the closure's own `await` boundary; Swift hops onto
   /// MainActor at the call site.
-  func _scheduleRender(phase: RenderPhase) {
+  package func _scheduleRender(phase: RenderPhase) {
     editSessionSignposter.emitEvent("render request")
     let actor = renderActor
     editSessionLogger.debug(

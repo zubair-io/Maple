@@ -16,6 +16,7 @@
 
 import XCTest
 @testable import MapleCore
+@testable import MapleRender
 
 final class RenderActorTests: XCTestCase {
     func testRenderActorConstructs() async {

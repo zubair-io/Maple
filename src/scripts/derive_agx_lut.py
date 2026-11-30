@@ -65,7 +65,7 @@ Usage:
   python3 src/scripts/derive_agx_lut.py \
     --bin src/raw-pipeline/raw-core/src/view/agx_lut.bin \
     --rs  src/raw-pipeline/raw-core/src/view/agx_coeffs.rs \
-    --apple-bin src/apple/Packages/MapleCore/Sources/MapleCore/Metal/agx_lut.bin
+    --apple-bin src/apple/Packages/MapleCore/Sources/MapleRender/Metal/agx_lut.bin
 
 `--apple-bin` is optional but recommended: it writes the same bytes to the
 SwiftPM-bundled LUT consumed by `MetalKernels.swift` / Apple parity tests.

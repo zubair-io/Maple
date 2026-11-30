@@ -9,6 +9,7 @@
 import XCTest
 import CoreImage
 @testable import MapleCore
+@testable import MapleFormats
 
 final class ThumbnailLoaderTests: XCTestCase {
 

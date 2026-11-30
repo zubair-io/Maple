@@ -10,6 +10,7 @@
 
 import XCTest
 @testable import MapleCore
+@testable import MapleRender
 
 final class CanvasColorSpaceTests: XCTestCase {
     private static let stateLock = NSLock()

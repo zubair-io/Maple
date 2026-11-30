@@ -175,30 +175,10 @@ public actor ThumbnailLoader {
     return await awaitThumbnail(task)
   }
 
-  nonisolated static let readabilityChecks = OSAllocatedUnfairLock(initialState: 0)
+  nonisolated static let readabilityChecks = ThumbnailReadability.checks
 
-  /// Check that ImageIO can decode the cached image, not just read its header.
-  /// Truncated AVIFs can expose valid dimensions while failing at pixel decode;
-  /// accepting those bytes strands the grid and preview on placeholders. Decode
-  /// only a tiny eager thumbnail here so the cache check stays inexpensive.
   nonisolated static func isUsableImageData(_ data: Data) -> Bool {
-    readabilityChecks.withLock { $0 += 1 }
-    guard
-      let source = CGImageSourceCreateWithData(data as CFData, nil),
-      CGImageSourceGetCount(source) > 0,
-      CGImageSourceGetStatusAtIndex(source, 0) == .statusComplete,
-      let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil)
-        as? [CFString: Any],
-      let width = properties[kCGImagePropertyPixelWidth] as? Int,
-      let height = properties[kCGImagePropertyPixelHeight] as? Int
-    else { return false }
-    guard width > 0 && height > 0 else { return false }
-    let decodeOptions: [CFString: Any] = [
-      kCGImageSourceCreateThumbnailFromImageAlways: true,
-      kCGImageSourceThumbnailMaxPixelSize: 32,
-      kCGImageSourceShouldCacheImmediately: true,
-    ]
-    return CGImageSourceCreateThumbnailAtIndex(source, 0, decodeOptions as CFDictionary) != nil
+    ThumbnailReadability.isUsable(data)
   }
 
   /// Cancel every in-flight thumbnail load. Called by `AppShell` on folder

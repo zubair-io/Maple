@@ -8,6 +8,8 @@ import UniformTypeIdentifiers
 import XCTest
 
 @testable import MapleCore
+@testable import MapleFormats
+@testable import MapleRender
 
 final class ThumbnailCacheDecodeProofTests: XCTestCase {
 

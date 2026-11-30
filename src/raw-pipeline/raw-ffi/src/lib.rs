@@ -5,7 +5,7 @@
 //! shims, pointer helpers, error codes. No business logic. The Apple-side
 //! decision of "which AdjustmentModel fields to strip before decode so
 //! the GPU chain doesn't double-apply them" lives in the Swift binding
-//! (`MapleCore/Sources/MapleCore/RawCoreBridge.swift`), not here.
+//! (`MapleCore/Sources/MapleRender/RawCoreBridge.swift`), not here.
 //!
 //! Module map:
 //!   - `error`              — `LAST_ERROR` thread-local, `with_large_stack`

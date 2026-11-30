@@ -1,6 +1,8 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleEditModel
+@testable import MapleRender
 
 final class GpuCurveBufferTests: XCTestCase {
   func testWarmCurveKeepsItsStorageAndAnEditDoesNotMutateTheOldBuffer() {

@@ -28,6 +28,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 @MainActor
 final class RetouchGestureContractTests: EditorTestCase {

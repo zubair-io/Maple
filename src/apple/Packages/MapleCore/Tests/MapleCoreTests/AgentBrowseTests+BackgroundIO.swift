@@ -3,6 +3,7 @@ import MapleAgentWire
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 extension AgentBrowseTests {
   func testDisconnectReleasesSessionCapturedByBrowseHandlers() throws {

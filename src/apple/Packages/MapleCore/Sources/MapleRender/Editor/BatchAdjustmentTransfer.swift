@@ -271,8 +271,11 @@ public actor BatchAdjustmentTransfer {
       let smbSidecar =
         target.id.hasPrefix(BatchAdjustmentTarget.smbIDPrefix)
         ? BatchAdjustmentTarget.smbIDPrefix
-          + SMBFileOperations.sidecarPath(
-            for: String(target.id.dropFirst(BatchAdjustmentTarget.smbIDPrefix.count))) : nil
+          + SidecarPath.sidecarURL(
+            for: URL(
+              fileURLWithPath: String(
+                target.id.dropFirst(BatchAdjustmentTarget.smbIDPrefix.count)))
+          ).path : nil
       return original.map { SidecarPath.sidecarURL(for: $0).standardizedFileURL.absoluteString }
         ?? smbSidecar ?? target.id
     }

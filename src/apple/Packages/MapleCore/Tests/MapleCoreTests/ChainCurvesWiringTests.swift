@@ -6,6 +6,7 @@ import RawPipeline
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 final class ChainCurvesWiringTests: XCTestCase {
 

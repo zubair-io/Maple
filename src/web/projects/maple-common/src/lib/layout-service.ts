@@ -2,7 +2,7 @@
 //
 // Single source of truth for the active breakpoint on the web side. Apple's
 // `MapleLayout.from(width:)` enum lives at
-// `src/apple/Packages/MapleCore/Sources/MapleCore/Layout/MapleLayout.swift`
+// `src/apple/Packages/MapleCore/Sources/MapleRender/Layout/MapleLayout.swift`
 // and mirrors these thresholds exactly. Any breakpoint change must land on
 // both platforms in the same commit.
 //
@@ -19,7 +19,7 @@ export type MapleLayout = 'phone' | 'tablet' | 'desktop';
 /**
  * Single source of truth for the breakpoint thresholds. Mirrors
  * `MapleLayout.from(width:)` in
- * `src/apple/Packages/MapleCore/Sources/MapleCore/Layout/MapleLayout.swift`.
+ * `src/apple/Packages/MapleCore/Sources/MapleRender/Layout/MapleLayout.swift`.
  */
 export function mapleLayoutFromWidth(width: number): MapleLayout {
   if (width < 768) return 'phone';

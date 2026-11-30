@@ -2,6 +2,7 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 final class RawRenderSourceTests: XCTestCase {
   private actor Provider {

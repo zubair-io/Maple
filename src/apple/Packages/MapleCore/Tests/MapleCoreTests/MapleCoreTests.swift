@@ -1,5 +1,6 @@
 import XCTest
 @testable import MapleCore
+@testable import MapleRender
 
 final class MapleCoreTests: XCTestCase {
     func testVersionStringIsSane() {

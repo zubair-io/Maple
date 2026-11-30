@@ -4,6 +4,7 @@
 
 import XCTest
 @testable import MapleCore
+@testable import MapleRender
 
 final class PanoOutputFolderTests: XCTestCase {
     private var root: URL!

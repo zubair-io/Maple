@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 /// Round-trips real XMP files in a temp folder against the fake server (#6259).
 final class ImmichSidecarSyncTests: XCTestCase {

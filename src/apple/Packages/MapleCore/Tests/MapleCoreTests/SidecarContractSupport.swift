@@ -35,6 +35,7 @@ import UniformTypeIdentifiers
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 enum SidecarContractVectors {
   /// Vector A: every field the canonical writer emits unconditionally is

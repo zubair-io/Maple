@@ -4,6 +4,9 @@ import QuartzCore
 import XCTest
 
 @testable import MapleCore
+@testable import MapleEditModel
+@testable import MapleFormats
+@testable import MapleRender
 
 #if os(macOS)
   import AppKit

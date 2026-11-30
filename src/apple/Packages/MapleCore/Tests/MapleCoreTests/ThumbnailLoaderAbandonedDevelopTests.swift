@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 final class ThumbnailLoaderAbandonedDevelopTests: XCTestCase {
   private actor Latch {

@@ -4,6 +4,7 @@ import ImageIO
 import Testing
 
 @testable import MapleCore
+@testable import MapleRender
 
 @Suite struct PanoAutoCropRecordTests {
   private let crop = PanoAutoCrop(

@@ -235,7 +235,7 @@ Shared domain logic belongs in MapleCore, not in the app target — `src/apple/P
 
 ### `@Observable` state, actor-isolated I/O
 
-State the UI observes is `@MainActor` + `@Observable`. Disk and network work runs behind an actor — `src/apple/Packages/MapleCore/Sources/MapleCore/Editor/PresetStore.swift` is an actor precisely so its disk I/O can't race with the UI. `@Published` and `ObservableObject` are superseded by `@Observable`.
+State the UI observes is `@MainActor` + `@Observable`. Disk and network work runs behind an actor — `src/apple/Packages/MapleCore/Sources/MapleRender/Editor/PresetStore.swift` is an actor precisely so its disk I/O can't race with the UI. `@Published` and `ObservableObject` are superseded by `@Observable`.
 
 ### Generation counters for async state
 

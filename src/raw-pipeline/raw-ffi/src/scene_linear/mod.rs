@@ -8,7 +8,7 @@
 //! Apple's per-tick GPU chain re-applies several stages (white balance,
 //! scene tone, vibrance, saturation, clarity, texture, dehaze,
 //! nr_luminance, AgX, sharpen, nr_color); to avoid double-execution the
-//! Apple Swift binding (`MapleCore/Sources/MapleCore/RawCoreBridge.swift`)
+//! Apple Swift binding (`MapleCore/Sources/MapleRender/RawCoreBridge.swift`)
 //! pre-strips those fields and writes a temp XMP that gets passed in via
 //! `xmp_path`. The FFI honours whatever model the XMP contains; the
 //! decision of what to strip lives where the GPU-chain knowledge lives

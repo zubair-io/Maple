@@ -216,7 +216,7 @@ public actor ImageEditPipeline {
   // synchronized lazy store preserves that access without allocating Metal
   // resources on MainActor for every Browse session.
   nonisolated let contextStorage = PipelineContext()
-  nonisolated var context: CIContext { contextStorage.value }
+  package nonisolated var context: CIContext { contextStorage.value }
 
   /// Single-entry LRU cache around `applySceneLinearChainViaFFI`. When
   /// the user drags a post-FFI slider (sharpen* / nrColor / capture
