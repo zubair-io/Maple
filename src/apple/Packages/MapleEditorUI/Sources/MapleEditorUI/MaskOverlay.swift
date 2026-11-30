@@ -4,12 +4,16 @@
 // frame instead of handles: press-move-release paints one undo entry, and
 // the tint redraws per segment (a brush stroke hides nothing while it
 // grows, unlike a slider drag).
-import MapleCore
+import MapleRender
 import MapleEditorUI
 import SwiftUI
 
-struct MaskOverlay: View {
+public struct MaskOverlay: View {
   @Bindable var state: EditorState
+
+  public init(state: EditorState) {
+    self.state = state
+  }
   @State private var previewImage: CGImage?
   @State private var previewGeneration: UInt64 = 0
   @State private var strokeSmoother: StrokeSmoother?
@@ -30,7 +34,7 @@ struct MaskOverlay: View {
       adjusting: state.session.isAdjustingMask)
   }
 
-  var body: some View {
+  public var body: some View {
     GeometryReader { geo in
       // The photo as shown — a live pinch or a settle included — so the
       // tint and handles move with it in the same frame (#5744).

@@ -1,4 +1,4 @@
-import MapleCore
+import MapleRender
 import MapleUI
 import SwiftUI
 

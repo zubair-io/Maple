@@ -8,13 +8,17 @@
 // the selected one, so the panel reads as a brush rather than a per-spot
 // form. The canvas half — discs and the source link — is `RetouchOverlay`.
 
-import MapleCore
+import MapleRender
 import MapleTheme
 import MapleUI
 import SwiftUI
 
-struct RetouchPanel: View {
+public struct RetouchPanel: View {
   @Bindable var state: EditorState
+
+  public init(state: EditorState) {
+    self.state = state
+  }
 
   /// Brush size in fractions of the image width — 0.2 % to 20 %, the range
   /// a dust spot through a whole distraction occupies.
@@ -22,7 +26,7 @@ struct RetouchPanel: View {
 
   private var retouch: RetouchSession { state.retouch }
 
-  var body: some View {
+  public var body: some View {
     VStack(spacing: 0) {
       header
       brushControls

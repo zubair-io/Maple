@@ -2,7 +2,7 @@
 // Vision person detection when it opens; the user picks a person (or falls
 // back to the whole-image skin range when nobody was detected).
 
-import MapleCore
+import MapleRender
 import SwiftUI
 
 struct PeoplePickerSheet: View {

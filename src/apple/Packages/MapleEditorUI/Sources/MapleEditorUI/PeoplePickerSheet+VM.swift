@@ -6,7 +6,7 @@
 // (CI greps for it); the view feeds these results into its `@State`.
 
 import Foundation
-import MapleCore
+import MapleRender
 
 enum PeoplePickerVM {
     /// What the sheet shows once detection has finished.

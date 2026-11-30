@@ -6,6 +6,7 @@ import MapleCore
 import XCTest
 
 @testable import Maple
+@testable import MapleEditorUI
 
 final class PeoplePickerVMTests: XCTestCase {
     private let two = [

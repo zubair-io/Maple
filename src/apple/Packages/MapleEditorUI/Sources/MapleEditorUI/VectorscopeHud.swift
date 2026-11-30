@@ -10,13 +10,17 @@
 // the producer on, not a separate switch. Both surfaces read the same
 // `session.scopeSample`.
 
-import MapleCore
+import MapleRender
 import MapleTheme
 import MapleUI
 import SwiftUI
 
-struct VectorscopeHud: View {
+public struct VectorscopeHud: View {
   @Bindable var state: EditorState
+
+  public init(state: EditorState) {
+    self.state = state
+  }
   // ON by default (#3350): this HUD exists for the skin-tone workflow —
   // the whole point is to drag Hue until the chroma cloud sits in the
   // skin band, and the band was invisible until the user found the
@@ -37,7 +41,7 @@ struct VectorscopeHud: View {
     }
   }
 
-  var body: some View {
+  public var body: some View {
     VStack(alignment: .trailing, spacing: 4) {
       if let name = selectedMaskName {
         Text("Scope: \(name)")
