@@ -1,7 +1,7 @@
 // ToneCurveSplitBar.swift — Parametric split diamond strip, active-region
 // window shading, curve-mode toggle, and selected knot readout (#5039).
 
-import MapleCore
+import MapleRender
 import MapleTheme
 import SwiftUI
 

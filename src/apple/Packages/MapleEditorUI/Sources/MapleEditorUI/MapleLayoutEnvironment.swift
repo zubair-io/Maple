@@ -9,7 +9,7 @@
 // Responsive-program S0a (epic #577, ticket #581).
 // Spec: docs/design/responsive-program/s0-primitives.md §2.
 
-import MapleCore
+import MapleRender
 import SwiftUI
 
 private struct MapleLayoutKey: EnvironmentKey {
@@ -33,16 +33,16 @@ public extension EnvironmentValues {
 /// compact height in landscape, so the screen's shape tells them apart: a
 /// conventional iPhone is at least 16:9 (1.78:1), the open Duo's inner
 /// display about 1.4:1.
-enum FullBleedCanvas {
+public enum FullBleedCanvas {
     static let maximumInsetFreePhoneAspect: CGFloat = 1.6
 
-    static func isAllowed(idiom: MapleDeviceIdiom, screen: CGSize) -> Bool {
+    public static func isAllowed(idiom: MapleDeviceIdiom, screen: CGSize) -> Bool {
         guard idiom == .phone, screen.width > screen.height, screen.height > 0 else { return true }
         return screen.width / screen.height < maximumInsetFreePhoneAspect
     }
 
     /// The whole window behind `geometry`, safe areas included.
-    static func screen(of geometry: GeometryProxy) -> CGSize {
+    public static func screen(of geometry: GeometryProxy) -> CGSize {
         let insets = geometry.safeAreaInsets
         return CGSize(
             width: geometry.size.width + insets.leading + insets.trailing,

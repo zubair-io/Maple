@@ -32,15 +32,19 @@
 // a port of raw-core's Fritsch–Carlson evaluator, pinned to it by the shared
 // sample table in `ToneCurveMathTests`.
 
-import MapleCore
+import MapleRender
 import MapleEditorUI
 import MapleTheme
 import SwiftUI
 
 // MARK: - ToneCurveSection
 
-struct ToneCurveSection: View {
+public struct ToneCurveSection: View {
   @Bindable var state: EditorState
+
+  public init(state: EditorState) {
+    self.state = state
+  }
 
   /// The four curves the channel selector switches between.
   private struct Channel: Identifiable {
@@ -109,7 +113,7 @@ struct ToneCurveSection: View {
     state.session.model[keyPath: channel.keyPath].points
   }
 
-  var body: some View {
+  public var body: some View {
     VStack(alignment: .leading, spacing: layout == .phone ? 6 : 10) {
       familyRow
       if selectedFamily == .sceneLinear {
