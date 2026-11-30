@@ -6,18 +6,22 @@
 // MobileControlBar) the way ColorGrade/HSL already are, since Mask has no
 // single primary field for the generic slider grid to key off.
 
-import MapleCore
+import MapleRender
 import MapleUI
 import SwiftUI
 
-struct MaskPanel: View {
+public struct MaskPanel: View {
   @Bindable var state: EditorState
+
+  public init(state: EditorState) {
+    self.state = state
+  }
   @State private var showingPeoplePicker = false
 
   private var layers: [LocalAdjustment] { state.session.model.localAdjustments }
   private var selected: LocalAdjustment? { layers.first { $0.id == state.session.selectedMaskId } }
 
-  var body: some View {
+  public var body: some View {
     VStack(spacing: 0) {
       header
       List {

@@ -1,6 +1,6 @@
 // MaskListRow.swift — one row in the Mask panel's layer list (#3275).
 
-import MapleCore
+import MapleRender
 import MapleTheme
 import MapleUI
 import SwiftUI

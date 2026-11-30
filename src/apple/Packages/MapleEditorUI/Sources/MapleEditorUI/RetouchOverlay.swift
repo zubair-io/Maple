@@ -14,13 +14,17 @@
 // straighten angle about that rect's centre. The pure math — including the
 // inverse transform the drag needs — is `RetouchOverlayGeometry`.
 
-import MapleCore
+import MapleRender
 import MapleEditorUI
 import MapleTheme
 import SwiftUI
 
-struct RetouchOverlay: View {
+public struct RetouchOverlay: View {
     @Bindable var state: EditorState
+
+    public init(state: EditorState) {
+        self.state = state
+    }
 
     @State private var dragHandle: RetouchHandle?
     @State private var dragStart: RetouchSpot?
@@ -28,7 +32,7 @@ struct RetouchOverlay: View {
 
     private var retouch: RetouchSession { state.retouch }
 
-    var body: some View {
+    public var body: some View {
         // Placed from the photo as shown, so a settle or a live pinch moves
         // the discs with it in the same frame (#5744).
         CanvasPresentedReader(controller: state.zoom) { presented in

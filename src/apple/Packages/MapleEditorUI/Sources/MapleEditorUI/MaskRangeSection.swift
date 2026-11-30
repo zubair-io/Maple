@@ -11,7 +11,7 @@
 // afterwards is swallowed into it (#3453 review) — and the overlay hidden
 // for the drag's duration (#3364).
 
-import MapleCore
+import MapleRender
 import MapleUI
 import SwiftUI
 

@@ -6,17 +6,21 @@
 // crop geometry (`WhiteBalancePickGeometry`) to the uncropped image point
 // the sampler takes.
 
-import MapleCore
+import MapleRender
 import MapleUI
 import SwiftUI
 
-struct MaskRangePickOverlay: View {
+public struct MaskRangePickOverlay: View {
   let state: EditorState
+
+  public init(state: EditorState) {
+    self.state = state
+  }
   @State private var sampleTask: Task<Void, Never>?
   @FocusState private var hasKeyboardFocus: Bool
   private var picker: MaskRangePicker { state.maskRangePicker }
 
-  var body: some View {
+  public var body: some View {
     GeometryReader { geometry in
       let nativeSize = state.session.nativeImageSize
       let crop = state.session.model.crop
