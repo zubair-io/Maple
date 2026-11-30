@@ -1,4 +1,4 @@
-// src/apple/Packages/MapleCore/Sources/MapleCore/MapleIdDerivation.swift
+// src/apple/Packages/MapleCore/Sources/MapleSources/MapleIdDerivation.swift
 //
 // Shared maple_id derivation orchestration (#1995) for the local-folder
 // browsing sources (FilesystemSource, SMBSource). Both need the identical

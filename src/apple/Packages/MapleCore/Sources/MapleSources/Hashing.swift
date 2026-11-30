@@ -1,4 +1,4 @@
-// src/apple/Packages/MapleCore/Sources/MapleCore/Hashing.swift
+// src/apple/Packages/MapleCore/Sources/MapleSources/Hashing.swift
 //
 // BLAKE3-256 hex wrapper backed by raw-ffi's maple_blake3_hex.
 //

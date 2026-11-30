@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleSources
 
 /// #4139/#4173: over SMB, restore copies and never deletes or renames a file
 /// that existed before it ran; the trash expiry sweep is the only deleter.

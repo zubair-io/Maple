@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleSources
 
 /// #6134 review: a conflict copy saved by a sync tool between staging and finalize stays at the
 /// source; the destination keeps the bytes it was planned with.

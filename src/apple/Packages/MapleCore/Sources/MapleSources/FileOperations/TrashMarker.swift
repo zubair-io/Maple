@@ -26,11 +26,11 @@
 // only state, matching the PhotoKit sweeper's `.orphaned/` design.
 import Foundation
 
-enum TrashMarker {
+package enum TrashMarker {
     /// `.restored-` marks an SMB trash item whose verified copy was published by
     /// a copy-only restore (#4139): it is hidden from listings and left for the
     /// expiry sweep, the only deleter.
-    enum Kind: String, CaseIterable {
+    package enum Kind: String, CaseIterable {
         case trashed = ".trashed-"
         case restored = ".restored-"
     }
@@ -46,7 +46,7 @@ enum TrashMarker {
 
     /// The marker's own basename, a sibling of the trashed item — e.g.
     /// `IMG_1.dng.trashed-2026-08-09` next to `IMG_1.dng`.
-    static func markerName(forItemBasename basename: String, date: Date, kind: Kind = .trashed)
+    package static func markerName(forItemBasename basename: String, date: Date, kind: Kind = .trashed)
         -> String
     {
         basename + kind.rawValue + dayFormatter.string(from: date)
@@ -55,7 +55,7 @@ enum TrashMarker {
     /// Parses a marker directory's own basename back into the item
     /// basename it marks, the date it records and its kind. `nil` if
     /// `name` isn't shaped like a marker at all.
-    static func parseMarkerDirName(_ name: String) -> (basename: String, date: Date, kind: Kind)? {
+    package static func parseMarkerDirName(_ name: String) -> (basename: String, date: Date, kind: Kind)? {
         Kind.allCases.lazy.compactMap { kind -> (basename: String, date: Date, kind: Kind)? in
             guard let range = name.range(of: kind.rawValue, options: .backwards) else { return nil }
             let basename = String(name[..<range.lowerBound])
@@ -73,7 +73,7 @@ enum TrashMarker {
     }
 
     /// `true` when `name` is a marker of any kind for `itemBasename`.
-    static func isMarker(_ name: String, forItemBasename itemBasename: String) -> Bool {
+    package static func isMarker(_ name: String, forItemBasename itemBasename: String) -> Bool {
         parseMarkerDirName(name)?.basename == itemBasename
     }
 
@@ -90,11 +90,11 @@ enum TrashMarker {
     /// A restore staging copy's name inside `.maple/restore-staging`; the
     /// leading day lets the expiry sweep age out copies an interrupted
     /// restore left behind.
-    static func restoreStagingName(date: Date, id: UUID) -> String {
+    package static func restoreStagingName(date: Date, id: UUID) -> String {
         dayFormatter.string(from: date) + ".tmp." + id.uuidString
     }
 
-    static func restoreStagingDate(_ name: String) -> Date? {
+    package static func restoreStagingDate(_ name: String) -> Date? {
         guard let range = name.range(of: ".tmp.") else { return nil }
         return dayFormatter.date(from: String(name[..<range.lowerBound]))
     }
@@ -110,7 +110,7 @@ enum TrashMarker {
     /// longer, is the correct read of "30-day auto-purge" — `sweep...`
     /// below purges only once this is STRICTLY GREATER than the configured
     /// threshold (i.e. day 31+ for a 30-day policy), never merely equal.
-    static func daysElapsed(since trashedDate: Date, now: Date) -> Int {
+    package static func daysElapsed(since trashedDate: Date, now: Date) -> Int {
         // MUST use the same UTC time zone `dayFormatter` parses marker
         // names with — the marker only ever stores a date (never a
         // time-of-day), so `dayFormatter.date(from:)` always reconstructs

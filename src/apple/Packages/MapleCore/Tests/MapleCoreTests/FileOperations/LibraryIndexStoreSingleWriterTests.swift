@@ -9,6 +9,7 @@
 
 import XCTest
 @testable import MapleCore
+@testable import MapleSources
 
 final class LibraryIndexStoreSingleWriterTests: XCTestCase {
     private var root: URL!

@@ -2,6 +2,7 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
+@testable import MapleSources
 
 final class RestoreJoinedSidecarTests: XCTestCase {
   func testLocalJoinedSidecarChangeRetainsTrashAndWithdrawsPrimary() throws {

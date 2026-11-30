@@ -3,6 +3,7 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
+@testable import MapleSources
 
 final class RestoreCollisionParityTests: XCTestCase {
   private func physicalRAW() throws -> Data { try RestorePhysicalRAW.data() }

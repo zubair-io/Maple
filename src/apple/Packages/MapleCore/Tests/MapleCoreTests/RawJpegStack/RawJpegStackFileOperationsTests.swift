@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleSources
 
 /// #5050: the JPEG follows its RAW through move, rename and trash, on real files. The pair shares
 /// one `.xmp`, which the ownership rule copies until the last sibling leaves.

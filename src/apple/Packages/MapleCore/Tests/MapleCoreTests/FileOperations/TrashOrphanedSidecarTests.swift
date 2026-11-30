@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleSources
 
 /// #5132: a sidecar left in `.maple/trash` after its last same-stem photo is
 /// gone is removed by the expiry sweep once it is older than the retention

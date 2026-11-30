@@ -14,6 +14,7 @@
 
 import XCTest
 @testable import MapleCore
+@testable import MapleSources
 
 final class FilesystemSourceExternalRenameTests: XCTestCase {
     private var tmpDir: URL!
