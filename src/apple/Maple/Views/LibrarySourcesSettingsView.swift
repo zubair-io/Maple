@@ -18,12 +18,15 @@ struct LibrarySourcesSettingsView: View {
 
   @State private var showFolderPicker = false
   @State private var showSMBSheet = false
+  @State private var immichServers: [ImmichServer] = []
+  @State private var showImmichSheet = false
   @State private var errorText: String?
 
   var body: some View {
     Form {
       foldersSection
       sharesSection
+      immichSection
       footerSection
     }
     .formStyle(.grouped)
@@ -47,6 +50,15 @@ struct LibrarySourcesSettingsView: View {
           Task { await addShare(credentials) }
         },
         onCancel: { showSMBSheet = false }
+      )
+    }
+    .sheet(isPresented: $showImmichSheet) {
+      ImmichConnectSheet(
+        onConnected: { _ in
+          showImmichSheet = false
+          immichServers = ImmichServerStore.servers()
+        },
+        onCancel: { showImmichSheet = false }
       )
     }
   }
@@ -107,6 +119,32 @@ struct LibrarySourcesSettingsView: View {
     .listRowBackground(MapleTokens.surface)
   }
 
+  private var immichSection: some View {
+    Section {
+      if immichServers.isEmpty {
+        Text(LibrarySourcesVM.noImmichCopy)
+          .foregroundStyle(.secondary)
+          .accessibilityIdentifier("librarySources.immich.empty")
+      }
+      ForEach(immichServers) { server in
+        sourceRow(
+          title: server.name,
+          subtitle: server.id.absoluteString,
+          identifier: "librarySources.immich.\(server.id.absoluteString)",
+          onRemove: {
+            ImmichServerStore.remove(server.id)
+            immichServers = ImmichServerStore.servers()
+          }
+        )
+      }
+      Button("Add Immich Server…") { showImmichSheet = true }
+        .accessibilityIdentifier("librarySources.addImmich")
+    } header: {
+      Text("Immich")
+    }
+    .listRowBackground(MapleTokens.surface)
+  }
+
   private var footerSection: some View {
     Section {
       if let errorText {
@@ -152,6 +190,7 @@ struct LibrarySourcesSettingsView: View {
   private func refresh() async {
     folders = SavedFolderStore.load()
     shares = await SMBCredentialStore.shared.savedShares()
+    immichServers = ImmichServerStore.servers()
   }
 
   /// Register a picked folder WITHOUT opening it in the grid. The sidebar

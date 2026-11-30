@@ -16,6 +16,8 @@ public enum SourceSelection: Sendable, Equatable, Codable {
   case photoKit
   case photoKitFilter(PhotoKitFilter)
   case smb(SMBCredentialStore.SavedShare)
+  /// An Immich server's timeline or album (#6259). The API key is in Keychain.
+  case immich(server: URL, scope: ImmichSource.Scope)
 }
 
 // MARK: - SourceSelectionStore

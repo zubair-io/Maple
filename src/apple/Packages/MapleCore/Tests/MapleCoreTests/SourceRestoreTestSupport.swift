@@ -37,6 +37,7 @@ final class SourceRestoreRecorder {
         await record("openFolder:\(url.lastPathComponent):\(bookmark.count)")
       },
       connectSMB: { [self] share in Task { await record("connectSMB:\(share.host)") } },
+      openImmich: { [self] server, _ in Task { await record("openImmich:\(server.host ?? "")") } },
       autoPickInitialSource: { [self] in
         onAutoPick()
         await record("autoPick")

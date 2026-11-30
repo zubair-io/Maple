@@ -73,6 +73,22 @@ struct ExportPanel: View {
             .foregroundStyle(.secondary)
         }
 
+        if let server = immichServer {
+          Section {
+            Button("Send JPEG to Immich") { sendToImmich(server: server) }
+              .disabled(vm.isExporting)
+              .accessibilityIdentifier("export-send-immich")
+            if vm.sentToImmich {
+              MuiText("Sent. It's stacked on top of the original in Immich.", color: .muted)
+                .accessibilityIdentifier("export-sent-immich")
+            }
+          } header: {
+            Text("Immich")
+          } footer: {
+            Text("Uses the resolution and quality above. The original stays as it is.")
+          }
+        }
+
         if vm.isExporting {
           Section {
             HStack(spacing: MapleTokens.Spacing.iconLabelGap) {
@@ -146,6 +162,24 @@ struct ExportPanel: View {
         .presentationDetents([.medium, .large])
       }
     #endif
+  }
+
+  private var immichServer: URL? {
+    guard case .immich(let server) = session.asset.thumbnailProvenance else { return nil }
+    return server
+  }
+
+  private func sendToImmich(server: URL) {
+    guard let assetID = session.asset.stableID else { return }
+    let culling = session.culling
+    vm.beginSendingToImmich(session: session) { fileURL, fileName in
+      guard let client = ImmichServerStore.client(for: server) else {
+        throw ImmichError.unauthorized
+      }
+      _ = try await ImmichSendBack.send(
+        jpeg: fileURL, fileName: fileName, originalAssetID: assetID, culling: culling,
+        client: client)
+    }
   }
 
   private func export() {

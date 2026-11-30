@@ -530,3 +530,8 @@ SourceRestoreTests
 SourceRestoreBoundedWaitTests
 # Launch fallback order and unusable saved folders (#6257): temp folders and isolated defaults.
 SavedFolderFallbackTests
+# Immich source (#6259): an in-memory fake Immich server on a per-test host,
+# real XMP files in temp folders, no keychain.
+ImmichClientTests
+ImmichSidecarSyncTests
+ImmichSourceTests

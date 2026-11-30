@@ -46,6 +46,7 @@ enum LibrarySourcesVM {
     /// an empty section is the common case, not an edge case.
     static let noFoldersCopy = "No local folders yet. Add one to browse RAW files already on this device."
     static let noSharesCopy = "No network shares yet. Add an SMB share to browse a NAS or file server."
+    static let noImmichCopy = "No Immich servers yet. Add one to edit the photos in your Immich library."
 
     /// Whether adding this folder is a no-op because it's already saved.
     /// Re-picking a registered folder is a normal mistake (the picker

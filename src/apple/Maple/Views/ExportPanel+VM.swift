@@ -53,6 +53,8 @@ final class ExportPanelVM {
   /// gigabyte) and its exact ordering against cancellation is what
   /// `testCancelBetweenTheWriteAndThePublishRemovesTheOrphanedFile` pins.
   typealias Writer = @Sendable (Data, URL) throws -> Void
+  /// Uploads a staged JPEG (file, name) next to the photo's original in Immich (#6259).
+  typealias ImmichSender = @MainActor (URL, String) async throws -> Void
 
   var format: ExportFileFormat = .jpegSRGB
   var quality: Double = 0.92
@@ -65,6 +67,7 @@ final class ExportPanelVM {
   /// Resolved output filename cached off the main thread for the iOS/iPadOS
   /// Output section so SwiftUI `body` never performs synchronous disk I/O.
   private(set) var resolvedOutputFileName: String?
+  private(set) var sentToImmich = false
 
   private let render: Renderer
   private let encode: Encoder
@@ -277,6 +280,46 @@ final class ExportPanelVM {
     in directory: URL = FileManager.default.temporaryDirectory
   ) async {
     await beginStagingForSharing(session: session, in: directory).value
+  }
+
+  /// Renders a JPEG with the panel's size and quality and hands it to
+  /// `send`; the staged file is removed afterwards whatever happens.
+  @discardableResult
+  func beginSendingToImmich(
+    session: EditSession, send: @escaping ImmichSender,
+    in directory: URL = FileManager.default.temporaryDirectory
+  ) -> Task<Void, Never> {
+    let gen = startAttempt()
+    sentToImmich = false
+    let options = ExportOptions(format: .jpegSRGB, quality: quality, sizeOption: sizeOption)
+    let stem = sanitizedStem(for: session.asset)
+    let task = Task { @MainActor [weak self] in
+      guard let self else { return }
+      let staging = directory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+      defer { try? FileManager.default.removeItem(at: staging) }
+      do {
+        let image = try await render(session, options)
+        try guardLive(gen)
+        let data = try await encodeOffPool(image, options: options)
+        try guardLive(gen)
+        let fileName = "\(stem).\(options.format.fileExtension)"
+        let fileURL = staging.appendingPathComponent(fileName)
+        let writeFile = self.writeFile
+        try await BlockingWork.run {
+          try FileManager.default.createDirectory(at: staging, withIntermediateDirectories: true)
+          try writeFile(data, fileURL)
+        }
+        try guardLive(gen)
+        try await send(fileURL, fileName)
+        try guardLive(gen)
+        sentToImmich = true
+        finish(gen, with: nil)
+      } catch {
+        finish(gen, with: error)
+      }
+    }
+    exportTask = task
+    return task
   }
 
   /// The panel's Cancel while an export is running: stop the task, drop

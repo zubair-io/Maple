@@ -60,6 +60,7 @@ struct AppShellSidebar: View {
     { _, _ in nil }
   var onShowLocalTrash: ((URL, Data, String) -> Void)? = nil
   var onShowSMBTrash: ((SMBCredentialStore.SavedShare) -> Void)? = nil
+  var onPickImmich: (URL, ImmichSource.Scope) -> Void = { _, _ in }
   /// OS file/folder drop-to-mount (#2649) — forwarded to `LibrarySidebar`;
   /// see its declaration for why every row needs this in addition to a
   /// window-level handler.
@@ -92,6 +93,7 @@ struct AppShellSidebar: View {
       onDropAssetsSMB: onDropAssetsSMB,
       onShowLocalTrash: onShowLocalTrash,
       onShowSMBTrash: onShowSMBTrash,
+      onPickImmich: onPickImmich,
       onDropURLs: onDropURLs
     )
   }

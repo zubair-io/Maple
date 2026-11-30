@@ -16,15 +16,18 @@ import Foundation
 public struct SourceRestoreActions {
   public var openFolder: @MainActor (_ url: URL, _ bookmark: Data) async -> Void
   public var connectSMB: @MainActor (_ share: SMBCredentialStore.SavedShare) -> Task<Void, Never>?
+  public var openImmich: @MainActor (_ server: URL, _ scope: ImmichSource.Scope) -> Task<Void, Never>?
   public var autoPickInitialSource: @MainActor () async -> Void
 
   public init(
     openFolder: @escaping @MainActor (URL, Data) async -> Void,
     connectSMB: @escaping @MainActor (SMBCredentialStore.SavedShare) -> Task<Void, Never>?,
+    openImmich: @escaping @MainActor (URL, ImmichSource.Scope) -> Task<Void, Never>?,
     autoPickInitialSource: @escaping @MainActor () async -> Void
   ) {
     self.openFolder = openFolder
     self.connectSMB = connectSMB
+    self.openImmich = openImmich
     self.autoPickInitialSource = autoPickInitialSource
   }
 }
@@ -193,6 +196,13 @@ public enum SourceRestore {
       await actions.autoPickInitialSource()
     case .smb(let share):
       await finish(actions.connectSMB(share))
+    case .immich(let server, let scope):
+      guard ImmichServerStore.server(for: server) != nil else {
+        SourceSelectionStore.clear(ifStill: selection, from: defaults)
+        await actions.autoPickInitialSource()
+        return
+      }
+      await finish(actions.openImmich(server, scope))
     }
   }
 }

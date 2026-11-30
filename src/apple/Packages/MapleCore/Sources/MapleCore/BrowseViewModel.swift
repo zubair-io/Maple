@@ -212,7 +212,8 @@ public final class BrowseViewModel {
         // `AppShell+FolderActions.ensureSession` wires a real
         // `SMBSidecarStore` for them.
         let provenance: AssetRef.ThumbnailProvenance? =
-          (source is SMBSource) ? .smb : nil
+          (source as? ImmichSource).map { .immich(server: $0.server) }
+          ?? ((source is SMBSource) ? .smb : nil)
         return AssetRef(
           displayName: displayName,
           hintExtension: ext.isEmpty ? nil : ext,
@@ -225,11 +226,7 @@ public final class BrowseViewModel {
           stack: capturedRef.smbPath.flatMap { smbStacks[$0] },
           smbPath: capturedRef.smbPath,
           smbSourceID: capturedRef.smbSourceID,
-          originalFileWriter: (capturedSource as? SMBSource).map { smb in
-            { @Sendable destination, onProgress in
-              try await smb.writeOriginal(for: capturedRef, to: destination, onProgress: onProgress)
-            }
-          },
+          originalFileWriter: Self.originalFileWriter(of: capturedSource, for: capturedRef),
           bytesProvider: { [capturedSource, capturedRef] in
             try await capturedSource.rawBytes(for: capturedRef)
           }
@@ -248,6 +245,22 @@ public final class BrowseViewModel {
       guard gen == loadGeneration, !error.isCancellation else { return }
       loadError = error
     }
+  }
+
+  private static func originalFileWriter(
+    of source: any ImageSource, for ref: ImageRef
+  ) -> AssetRef.OriginalFileWriter? {
+    if let smb = source as? SMBSource {
+      return { destination, onProgress in
+        try await smb.writeOriginal(for: ref, to: destination, onProgress: onProgress)
+      }
+    }
+    if let immich = source as? ImmichSource {
+      return { destination, onProgress in
+        try await immich.writeOriginal(for: ref, to: destination, onProgress: onProgress)
+      }
+    }
+    return nil
   }
 
   /// Empty the grid and forget the current source. Used when the shell

@@ -15,4 +15,6 @@ public enum LibrarySelection: Hashable {
     case folder(path: String)
     case photosFilter(PhotoKitFilter)
     case smbShare(SMBCredentialStore.SavedShare)
+    /// An Immich server's timeline or one of its albums (#6259).
+    case immich(server: URL, scope: ImmichSource.Scope)
 }
