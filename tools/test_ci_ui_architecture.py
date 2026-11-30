@@ -167,6 +167,28 @@ class LayerTests(TreeCase):
             },
         )
 
+    def test_a_page_named_like_an_organism_does_not_change_the_organism_tier(self):
+        write(
+            self.root,
+            layers.CATALOG,
+            "## 5. Organisms\n\n| Component | Web |\n| --- | :-: |\n| Chat | ✓ |\n\n"
+            "## 6. Pages\n\n| Component | Web |\n| --- | :-: |\n| Chat | ✓ |\n",
+        )
+        write(
+            self.root,
+            WEB / "chat/mui-chat.component.ts",
+            "import { P } from '../pages/chat/mui-page-chat.component';\n",
+        )
+        write(
+            self.root,
+            WEB / "pages/chat/mui-page-chat.component.ts",
+            "import { C } from '../../chat/mui-chat.component';\n",
+        )
+        self.assertEqual(
+            layers.collect(self.root),
+            {f"layer|{(WEB / 'chat/mui-chat.component.ts').as_posix()}|pages"},
+        )
+
     def test_component_names_map_to_web_directories(self):
         cases = {
             "Pad2D": "pad-2d",
