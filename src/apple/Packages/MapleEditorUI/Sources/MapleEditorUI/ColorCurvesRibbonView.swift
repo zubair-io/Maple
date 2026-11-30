@@ -2,7 +2,7 @@
 // 6-curve selector pills, quick-anchor hue dots, Lock Skin Tone action, and
 // stage-input eyedropper overlay (#5077).
 
-import MapleCore
+import MapleRender
 import MapleTheme
 import MapleUI
 import SwiftUI
@@ -364,12 +364,16 @@ struct ColorCurvesRibbonView: View {
 
 // MARK: - ColorCurvePickOverlay
 
-struct ColorCurvePickOverlay: View {
+public struct ColorCurvePickOverlay: View {
   let state: EditorState
+
+  public init(state: EditorState) {
+    self.state = state
+  }
   @State private var sampleTask: Task<Void, Never>?
   private var picker: ColorCurvePicker { state.colorCurvePicker }
 
-  var body: some View {
+  public var body: some View {
     GeometryReader { geometry in
       let nativeSize = state.session.nativeImageSize
       let crop = state.session.model.crop

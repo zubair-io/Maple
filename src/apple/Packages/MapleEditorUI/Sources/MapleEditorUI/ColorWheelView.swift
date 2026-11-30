@@ -22,7 +22,7 @@
 // drag gesture's undo boundary. `accessibilityAdjustableAction` gives
 // VoiceOver users the same nudge on a horizontal swipe.
 
-import MapleCore
+import MapleRender
 import SwiftUI
 
 struct ColorWheelView: View {
