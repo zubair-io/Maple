@@ -60,8 +60,9 @@ pub struct HueChromaField {
 pub struct FitStats {
     pub patches_used: usize,
     pub patches_clipped: usize,
-    /// RMS CIEDE2000 of model prediction vs measured over unclipped sweep patches.
-    pub fit_rms_de: f32,
+    /// RMS CIEDE2000 of model prediction vs measured over unclipped sweep
+    /// patches; `None` when the fit skipped that self-check (the Auto render).
+    pub fit_rms_de: Option<f32>,
     /// RMS relative difference between per-render tonescale fits over the
     /// overlap x-range (only present when ≥ 2 renders were supplied).
     /// Values > 0.05 indicate that the Exposure2012-linearity assumption
@@ -102,6 +103,10 @@ impl AcrModel {
             .map(|x| format!("{x:.4}"))
             .collect::<Vec<_>>()
             .join(",");
+        let rms_field = match self.stats.fit_rms_de {
+            Some(v) => format!(",\"fit_rms_de\":{v:.4}"),
+            None => String::new(),
+        };
         let overlap_field = match self.stats.overlap_rms_rel {
             Some(v) => format!(",\"overlap_rms_rel\":{v:.6}"),
             None => String::new(),
@@ -111,15 +116,14 @@ impl AcrModel {
              \"tonescale\":{{\"knots_log2\":[{knots}],\"values\":[{vals}]}},\
              \"field\":{{\"hue_bins\":{hb},\"chroma_bins\":{cb},\"luma_bins\":{lb},\
              \"delta_h_deg\":[{dh}],\"sat_scale\":[{ss}]}},\
-             \"stats\":{{\"patches_used\":{pu},\"patches_clipped\":{pc},\
-             \"fit_rms_de\":{rms:.4}{overlap_field}}}\
+             \"stats\":{{\"patches_used\":{pu},\"patches_clipped\":{pc}\
+             {rms_field}{overlap_field}}}\
              }}",
             hb = self.field.hue_bins,
             cb = self.field.chroma_bins,
             lb = self.field.luma_bins,
             pu = self.stats.patches_used,
             pc = self.stats.patches_clipped,
-            rms = self.stats.fit_rms_de,
         )
     }
 
@@ -212,12 +216,16 @@ impl AcrModel {
         let sat_scale = parse_float_array(json, "sat_scale")?;
         let patches_used = parse_usize(json, "patches_used")?;
         let patches_clipped = parse_usize(json, "patches_clipped")?;
-        let fit_rms_de = parse_f32(json, "fit_rms_de")?;
 
-        // Optional field: absent entirely → None. Present but malformed → a
+        // Optional fields: absent entirely → None. Present but malformed → a
         // parse error propagates (matches this function's "Returns an error
         // string on parse failure" contract; silently coercing a malformed
         // value to `None` would mask real corruption).
+        let fit_rms_de = if json.contains("\"fit_rms_de\":") {
+            Some(parse_f32(json, "fit_rms_de")?)
+        } else {
+            None
+        };
         let overlap_rms_rel = if json.contains("\"overlap_rms_rel\":") {
             Some(parse_f32(json, "overlap_rms_rel")?)
         } else {

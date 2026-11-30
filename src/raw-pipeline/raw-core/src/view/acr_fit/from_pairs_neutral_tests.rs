@@ -66,6 +66,18 @@ fn neutral_samples_preserve_exact_fields_rejections_and_order() {
             let serial_ms = started.elapsed().as_secs_f64() * 1000.0;
             let started = std::time::Instant::now();
             let actual = pool.install(|| neutral_samples_from_pairs(input));
+            let from_sweep = pool.install(|| {
+                collect_neutral_samples_cancellable(
+                    &sweep_samples_from_pairs(input),
+                    CancelToken::never(),
+                )
+                .unwrap()
+            });
+            assert_eq!(
+                from_sweep.iter().map(bits).collect::<Vec<_>>(),
+                expected.iter().map(bits).collect::<Vec<_>>(),
+                "decoded once: count={count}, threads={threads}"
+            );
             if count == pairs.len() {
                 eprintln!("neutral pairs={count} threads={threads} serial_ms={serial_ms:.4} evaluator_ms={:.4}", started.elapsed().as_secs_f64() * 1000.0);
                 assert!(expected.len() > 0 && expected.len() < count);

@@ -39,7 +39,7 @@ fn parallel_rms_matches_original_serial_order_across_chunks_and_threads() {
         stats: FitStats {
             patches_used: 0,
             patches_clipped: 0,
-            fit_rms_de: 0.0,
+            fit_rms_de: None,
             overlap_rms_rel: None,
         },
     };
@@ -87,5 +87,113 @@ fn parallel_rms_matches_original_serial_order_across_chunks_and_threads() {
                 "count={count}, threads={threads}"
             );
         }
+    }
+}
+
+/// The Auto render skips the self-check; the diagnostic entry keeps it, and
+/// either survives the JSON round trip.
+#[test]
+fn only_the_diagnostic_fit_runs_the_rms_self_check() {
+    let pairs: Vec<_> = (0..4_096u32)
+        .map(|i| {
+            let unit =
+                |salt| (i.wrapping_mul(1_664_525).wrapping_add(salt) % 65_536) as f32 / 65_535.0;
+            let grey = unit(0);
+            DisplayPair {
+                maple: [grey, unit(1013) * 0.5 + grey * 0.5, grey],
+                jpeg: [grey, unit(1013) * 0.5 + grey * 0.5, grey],
+            }
+        })
+        .collect();
+    let render = solve_acr_model_from_display_pairs_cancellable(&pairs, CancelToken::never())
+        .expect("render fit");
+    let diagnostic = solve_acr_model_from_display_pairs(&pairs).expect("diagnostic fit");
+    assert_eq!(render.stats.fit_rms_de, None);
+    assert_eq!(
+        diagnostic.stats.fit_rms_de,
+        Some(
+            compute_fit_rms_de_from_pairs(
+                &pairs,
+                &render.tonescale,
+                &render.field,
+                CancelToken::never()
+            )
+            .unwrap()
+        )
+    );
+    for model in [&render, &diagnostic] {
+        let parsed = AcrModel::from_json(&model.to_json()).expect("round trip");
+        assert_eq!(
+            parsed.stats.fit_rms_de.map(|rms| format!("{rms:.4}")),
+            model.stats.fit_rms_de.map(|rms| format!("{rms:.4}"))
+        );
+    }
+}
+
+/// The solver as it was before each pair was decoded once: three decodes of
+/// every pair (neutral samples, luminances, sweep). Kept independent of the
+/// shared sample helpers so a change to either fails bit-exactly.
+fn triple_decode_reference(pairs: &[DisplayPair]) -> (Tonescale, HueChromaField) {
+    let inverse = M_REC2020_TO_SRGB.inverse().unwrap();
+    let neutral = neutral_samples_from_pairs(pairs);
+    let luminances: Vec<f32> = pairs
+        .iter()
+        .map(|pair| rec2020_luma(decode_pair(pair, &inverse).0))
+        .collect();
+    let mut tonescale =
+        fit_tonescale_with_range(&neutral, KnotRange::from_scene_luminances(&luminances)).unwrap();
+    shape_tonescale_for_display_domain(&mut tonescale);
+    let sweep: Vec<SweepSample> = pairs
+        .iter()
+        .map(|pair| {
+            let (scene_rec2020, display_srgb) = decode_pair(pair, &inverse);
+            SweepSample {
+                scene_rec2020,
+                display_srgb,
+            }
+        })
+        .collect();
+    let (field, _, _) = super::super::field::fit_field(&sweep, &tonescale, PAIRS_SHRINK_K);
+    (tonescale, field)
+}
+
+#[test]
+fn decoding_each_pair_once_fits_the_same_model_bit_for_bit() {
+    let pairs: Vec<_> = (0..40_003u32)
+        .map(|i| {
+            let unit =
+                |salt| (i.wrapping_mul(1_664_525).wrapping_add(salt) % 65_536) as f32 / 65_535.0;
+            let maple = match i % 11 {
+                0 => [unit(0); 3],
+                1 => [f32::NAN, 0.5, 0.5],
+                2 => [-0.25, unit(7), 0.0],
+                3 => [unit(0), unit(0) * 0.97, unit(0) * 1.02],
+                _ => [unit(0), unit(1013), unit(7919)],
+            };
+            DisplayPair {
+                maple,
+                jpeg: [unit(991), unit(4441), unit(32749)],
+            }
+        })
+        .collect();
+    let (tonescale, field) = triple_decode_reference(&pairs);
+    let bits = |values: &[f32]| values.iter().map(|v| v.to_bits()).collect::<Vec<_>>();
+    for threads in [1, 4] {
+        let pool = rayon::ThreadPoolBuilder::new()
+            .num_threads(threads)
+            .build()
+            .unwrap();
+        let model = pool
+            .install(|| {
+                solve_acr_model_from_display_pairs_cancellable(&pairs, CancelToken::never())
+            })
+            .expect("fit");
+        assert_eq!(
+            bits(&model.tonescale.knots_log2),
+            bits(&tonescale.knots_log2)
+        );
+        assert_eq!(bits(&model.tonescale.values), bits(&tonescale.values));
+        assert_eq!(bits(&model.field.delta_h_deg), bits(&field.delta_h_deg));
+        assert_eq!(bits(&model.field.sat_scale), bits(&field.sat_scale));
     }
 }

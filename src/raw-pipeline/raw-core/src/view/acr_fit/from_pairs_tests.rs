@@ -196,8 +196,8 @@ fn recovers_known_tonescale_and_hue_twist_from_scattered_pairs() {
     // exists to catch a REGRESSION (e.g. a sign error that would push
     // this far higher), not to assert a tight absolute fit.
     assert!(
-        model.stats.fit_rms_de < 4.0,
-        "fit_rms_de should be bounded on noise-free synthetic data, got {}",
+        model.stats.fit_rms_de.is_some_and(|rms| rms < 4.0),
+        "fit_rms_de should be bounded on noise-free synthetic data, got {:?}",
         model.stats.fit_rms_de
     );
 }
@@ -214,8 +214,8 @@ fn identity_transform_recovers_near_zero_residual() {
     let pairs = synthetic_pairs_with_known_gamma_and_twist(1.0, 0.0, 10_000);
     let model = solve_acr_model_from_display_pairs(&pairs).expect("fit must succeed");
     assert!(
-        model.stats.fit_rms_de < 3.5,
-        "identity transform should fit with a small residual, got {}",
+        model.stats.fit_rms_de.is_some_and(|rms| rms < 3.5),
+        "identity transform should fit with a small residual, got {:?}",
         model.stats.fit_rms_de
     );
 }

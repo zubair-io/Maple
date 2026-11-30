@@ -387,7 +387,7 @@ pub fn solve_acr_model_multi(
         stats: FitStats {
             patches_used,
             patches_clipped,
-            fit_rms_de,
+            fit_rms_de: Some(fit_rms_de),
             overlap_rms_rel,
         },
     })
