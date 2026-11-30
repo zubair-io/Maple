@@ -15,4 +15,4 @@ LivingSlider@src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/LivingSlider
 PresetsPanel@src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PresetsPanel.swift|MuiPresetsPanel@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiPresetsPanel.swift
 SettingsView@src/apple/Maple/Views/SettingsView.swift|MuiSettingsSection@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/OrganismsB/MuiSettingsSection.swift
 ToneCurveSection@src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/ToneCurveSection.swift|MuiToneCurvePanel@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiToneCurvePanel.swift
-ToolDock@src/apple/Maple/Views/ToolDock.swift|MuiToolDock@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiToolDock.swift
+ToolDock@src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/ToolDock.swift|MuiToolDock@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiToolDock.swift
