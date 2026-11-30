@@ -4,7 +4,7 @@
 // accessibility announcement, tests inject a recorder.
 
 import Foundation
-import SwiftUI
+import Accessibility
 
 /// Receives the user-visible description of a committed action.
 public protocol EditAnnouncer: Sendable {
