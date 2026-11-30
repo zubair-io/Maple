@@ -6,6 +6,10 @@
 
 import XCTest
 @testable import MapleCore
+@testable import MapleEditModel
+@testable import MapleFormats
+@testable import MapleSourcePhotos
+@testable import MapleSources
 
 final class PhotoKitSourceXMPTests: XCTestCase {
 

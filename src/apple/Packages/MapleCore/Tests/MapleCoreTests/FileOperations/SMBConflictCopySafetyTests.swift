@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleSourceSMB
 
 /// #6134 review: the share round trips a move costs, canonically equivalent names, an unlistable
 /// folder, and the rollback and collision paths around conflict copies.

@@ -2,6 +2,10 @@ import Foundation
 import Testing
 
 @testable import MapleCore
+@testable import MapleEditModel
+@testable import MapleFormats
+@testable import MapleSourcePhotos
+@testable import MapleSources
 @testable import MapleRender
 
 @MainActor

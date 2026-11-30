@@ -2,6 +2,9 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
+@testable import MapleEditModel
+@testable import MapleFormats
+@testable import MapleSourceSMB
 
 final class SMBWorkflowRecoveryTests: XCTestCase {
   func testSourceBatchSavePreservesAdoptedHistoryAndSnapshots() async throws {

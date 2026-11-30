@@ -2,6 +2,7 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
+@testable import MapleSourceSMB
 @testable import MapleSources
 
 final class RestoreJoinedSidecarTests: XCTestCase {

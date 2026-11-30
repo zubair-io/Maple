@@ -3,6 +3,10 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
+@testable import MapleEditModel
+@testable import MapleFormats
+@testable import MapleRender
+@testable import MapleSourceSMB
 
 @MainActor
 final class SMBWhiteBalanceAcceptanceTests: EditorTestCase {

@@ -3,6 +3,7 @@
 
 import XCTest
 @testable import MapleCore
+@testable import MapleSourceSMB
 
 final class SMBFileOperationsFolderTests: XCTestCase {
 

@@ -1,6 +1,8 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleFormats
+@testable import MapleSourceImmich
 
 final class ImmichSourceTests: XCTestCase {
   private var root: URL!
