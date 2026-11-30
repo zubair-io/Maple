@@ -320,6 +320,23 @@ extension ImmichSidecarSyncTests {
     XCTAssertTrue(server.requests("PUT", "assets/a/metadata").isEmpty)
   }
 
+  func testASeededRatingClearedInImmichIsClearedForTheNextOpen() async throws {
+    let server = FakeImmichServer()
+    server.update { $0.assets["a"] = .init(id: "a", rating: 3) }
+    let first = store(server)
+    _ = try await first.loadIfPresent()
+    await first.flush()
+    server.update { $0.assets["a"]?.rating = nil }
+
+    let reopened = store(server)
+    let loaded = try await reopened.loadIfPresent()
+    await reopened.flush()
+    XCTAssertEqual(loaded?.1.stars ?? 0, 0)
+    XCTAssertNil(server.read { $0.assets["a"]?.rating })
+    XCTAssertTrue(server.requests("PUT", "assets/a").isEmpty)
+    XCTAssertTrue(server.requests("PUT", "assets/a/metadata").isEmpty)
+  }
+
   func testOverlappingFirstReadsBothSeeTheCopyFromImmich() async throws {
     let server = FakeImmichServer()
     server.update { $0.assets["a"] = .init(id: "a") }
