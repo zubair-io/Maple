@@ -378,7 +378,7 @@ export const ICON_SHAPES: Record<MapleIconName, readonly IconShape[]> = {
     { kind: 'path', d: 'M10.5 1.5L12.5 3.5L5 11l-2 .5.5-2L10.5 1.5Z', strokeWidth: 1.2 },
     { kind: 'circle', cx: 3.5, cy: 10.5, r: 1, filled: true },
   ],
-  // Filled disclosure chevron (components/timeline-view/timeline-month.component.html).
+  // Filled disclosure chevron (the timeline's month header).
   'timeline-chevron': [
     { kind: 'path', d: 'M3 1.5L6.5 5L3 8.5L4 9.5L8.5 5L4 0.5L3 1.5Z', filled: true },
   ],

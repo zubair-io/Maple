@@ -252,7 +252,7 @@ Built from molecules. Apple splits these across `Organisms/` and `OrganismsB/`; 
 
 ### Panorama Merge Modal: Web seam regions
 
-The Self Hosted merge dialog (`pano/pano-dialog.component.*`) composes the existing preview with
+The Self Hosted merge dialog (`pano/pano-dialog.component.*`, in Just Maple's copy of `maple-common`) composes the existing preview with
 `pano/seam-editor/pano-seam-editor.component.*`. This app-specific authoring surface uses Maple
 Button, Select and numeric Input atoms and the surface, text, primary, border and warning tokens.
 It is available when `/pano/config` advertises `seamConstraintsSupported` and the preview supplies

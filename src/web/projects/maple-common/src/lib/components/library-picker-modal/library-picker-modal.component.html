@@ -1,5 +1,0 @@
-@if (state.pickerVisible()) {
-  <mui-overlay-shell [open]="true" ariaLabel="Pick a library folder" (dismissed)="onCancel()">
-    <app-library-picker [framed]="false" (pick)="onPick($event)" (cancel)="onCancel()" />
-  </mui-overlay-shell>
-}

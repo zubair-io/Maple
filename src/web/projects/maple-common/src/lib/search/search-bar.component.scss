@@ -1,6 +1,0 @@
-// search-bar.component.scss — residue only (Tailwind port #3071 Task 9).
-// Hides the UA's own search-clear (`::-webkit-search-cancel-button`) so
-// ours is the only ✕ — no Tailwind utility targets vendor pseudo-elements.
-.search-field::-webkit-search-cancel-button {
-  display: none;
-}
