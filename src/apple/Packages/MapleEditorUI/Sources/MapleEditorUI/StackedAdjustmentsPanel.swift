@@ -151,7 +151,7 @@ public struct StackedAdjustmentsPanel: View {
           }
         }
         if group == .effects {
-          toolSection(.colorGrade) { ColorGradingPanel(state: state) }
+          toolSection(.colorGrade) { EditorColorGrading(state: state) }
           toolSection(.filmLook) { FilmSection(state: state) }
         }
         if group == .detail {

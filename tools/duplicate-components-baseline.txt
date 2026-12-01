@@ -1,5 +1,4 @@
 # Known duplicate components (tools/check_duplicate_components.py).
 # This list may only shrink. Format: AppView@file|MuiView@file.
-ColorGradingPanel@src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/ColorGradingPanel.swift|MuiColorGradingPanel@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiColorGradingPanel.swift
 FilmSection@src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/FilmSection.swift|MuiFilmPanel@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiFilmPanel.swift
 PresetsPanel@src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PresetsPanel.swift|MuiPresetsPanel@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiPresetsPanel.swift

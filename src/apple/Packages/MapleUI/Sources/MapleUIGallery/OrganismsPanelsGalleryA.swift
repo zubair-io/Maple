@@ -127,22 +127,25 @@ private struct AdjustmentsPanelDemo: View {
 }
 
 private struct ColorGradingPanelDemo: View {
-    @State private var shadows = MuiColorWheelValue(hue: 210, saturation: 20)
-    @State private var shadowsLuma = 0.0
-    @State private var mids = MuiColorWheelValue(hue: 0, saturation: 0)
-    @State private var midsLuma = 0.0
-    @State private var highlights = MuiColorWheelValue(hue: 40, saturation: 15)
-    @State private var highlightsLuma = 0.0
-    @State private var blending = 50.0
+    @State private var hues = [210.0, 0, 40, 0]
+    @State private var saturations = [20.0, 0, 30, 0]
+    @State private var luminances = [0.0, 0, 0, 0]
     @State private var balance = 0.0
+    private static let titles = ["Shadows", "Midtones", "Highlights", "Global"]
     var body: some View {
         MuiColorGradingPanel(
-            shadows: $shadows, shadowsLuminance: $shadowsLuma,
-            midtones: $mids, midtonesLuminance: $midsLuma,
-            highlights: $highlights, highlightsLuminance: $highlightsLuma,
-            blending: $blending, balance: $balance
+            zones: Self.titles.indices.map {
+                MuiColorGradingZone(id: "\($0)", title: Self.titles[$0], hue: $hues[$0], saturation: $saturations[$0])
+            },
+            compact: true,
+            luminance: { zone in
+                MuiLivingSlider(label: "Lum", value: $luminances[Int(zone.id) ?? 0], range: -100...100, isBipolar: true)
+            },
+            controls: {
+                MuiLivingSlider(label: "Balance", value: $balance, range: -100...100, isBipolar: true)
+            }
         )
-        .frame(width: 280, height: 260)
+        .frame(width: 280)
     }
 }
 
