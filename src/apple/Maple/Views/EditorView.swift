@@ -335,7 +335,7 @@ struct EditorSurface: View {
   }
 
   private var presetsPanel: some View {
-    PresetsPanel(state: state, store: presetStore, onApplied: { presetsOpen = false })
+    EditorPresets(state: state, store: presetStore, onApplied: { presetsOpen = false })
       .background(MapleTokens.surface)
   }
 

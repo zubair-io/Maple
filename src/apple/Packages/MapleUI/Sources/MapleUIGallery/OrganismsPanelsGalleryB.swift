@@ -32,8 +32,8 @@ struct OrganismsPanelsGalleryB: View {
             HStack(alignment: .top, spacing: MuiTokens.spacingSm) {
                 PresetsPanelDemo()
                 statesColumn(
-                    loading: { MuiPresetsPanel(presets: [], loading: true) },
-                    empty: { MuiPresetsPanel(presets: []) }
+                    loading: { PresetsPanelDemo(saved: [], isLoading: true) },
+                    empty: { PresetsPanelDemo(saved: []) }
                 )
             }
         }
@@ -118,12 +118,19 @@ private struct FilmPanelDemo: View {
 }
 
 private struct PresetsPanelDemo: View {
+    var saved = [
+        MuiPresetItem(id: "1", name: "Moody Landscape", summary: "4 settings"),
+        MuiPresetItem(id: "2", name: "Portrait Warm", summary: "2 settings"),
+    ]
+    var isLoading = false
+    @State private var name = ""
     var body: some View {
-        MuiPresetsPanel(presets: [
-            MuiPresetItem(id: "1", name: "Moody Landscape", updatedAt: Date().addingTimeInterval(-3600)),
-            MuiPresetItem(id: "2", name: "Portrait Warm", updatedAt: Date().addingTimeInterval(-86400)),
-        ])
-        .frame(width: 220, height: 180)
+        MuiPresetsPanel(
+            builtIn: [MuiPresetItem(id: "flat", name: "Flat", summary: "1 setting")],
+            saved: saved, isLoading: isLoading, draftName: $name, canSave: !name.isEmpty,
+            saveHint: "Saves 2 edited settings.", onSave: {}, onApply: { _ in }, onDelete: { _ in }
+        )
+        .frame(width: 240, height: 300)
     }
 }
 
