@@ -1,20 +1,31 @@
-import MapleCore
-import MapleEditorUI
+import MapleRender
 import MapleTheme
 import SwiftUI
 
 /// One inspector and one dock keep their identity while their arrangement
 /// changes. Session, gesture, selection and zoom state stay with EditorState.
-struct EditorControls: View {
+public struct EditorControls: View {
   @Bindable var state: EditorState
   let onPresetsTap: () -> Void
   var hasFilmstrip = false
   var showsScope = false
+
+  public init(
+    state: EditorState,
+    onPresetsTap: @escaping () -> Void,
+    hasFilmstrip: Bool = false,
+    showsScope: Bool = false
+  ) {
+    self.state = state
+    self.onPresetsTap = onPresetsTap
+    self.hasFilmstrip = hasFilmstrip
+    self.showsScope = showsScope
+  }
   @Environment(\.mapleLayout) private var layout
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.statusRegions) private var statusRegions
 
-  var body: some View {
+  public var body: some View {
     GeometryReader { geometry in
       if Self.docksCompactBar(size: geometry.size, idiom: MapleShellKind.currentIdiom) {
         compactBar(height: geometry.size.height)

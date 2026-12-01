@@ -1,9 +1,8 @@
-import MapleCore
-import MapleEditorUI
+import MapleRender
 import SwiftUI
 
 /// Native floating photo controls. Secondary commands remain available in More.
-struct PillHeader: View {
+public struct PillHeader: View {
   @Bindable var state: EditorState
   @Environment(\.editorCommandRouter) private var router
   let onBack: () -> Void
@@ -16,7 +15,29 @@ struct PillHeader: View {
   /// The open Duo carries the group switcher in this row (#5710).
   var showsGroupSwitcher = false
 
-  var body: some View {
+  public init(
+    state: EditorState,
+    onBack: @escaping () -> Void,
+    onShare: @escaping () -> Void,
+    onInfo: @escaping () -> Void,
+    onWorkflow: @escaping () -> Void,
+    showsScope: Binding<Bool>,
+    showsScopesPanel: Binding<Bool>,
+    scopesPanelAvailable: Bool,
+    showsGroupSwitcher: Bool = false
+  ) {
+    self.state = state
+    self.onBack = onBack
+    self.onShare = onShare
+    self.onInfo = onInfo
+    self.onWorkflow = onWorkflow
+    self._showsScope = showsScope
+    self._showsScopesPanel = showsScopesPanel
+    self.scopesPanelAvailable = scopesPanelAvailable
+    self.showsGroupSwitcher = showsGroupSwitcher
+  }
+
+  public var body: some View {
     header
       .buttonStyle(.plain)
       .accessibilityElement(children: .contain)

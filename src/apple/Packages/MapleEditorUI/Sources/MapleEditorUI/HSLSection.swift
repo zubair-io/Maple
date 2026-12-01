@@ -24,7 +24,6 @@
 // per-sub-param modified dots all follow a slider drag here.
 
 import MapleRender
-import MapleEditorUI
 import MapleTheme
 import SwiftUI
 

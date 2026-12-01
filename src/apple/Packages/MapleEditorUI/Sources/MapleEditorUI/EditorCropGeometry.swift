@@ -1,27 +1,27 @@
-import MapleCore
+import MapleRender
 import SwiftUI
 
 /// Shared dimensions keep the crop viewport clear of the complete filmstrip,
 /// including its collapse tab and the padding applied by the editor shell.
-enum EditorCropGeometry {
-  static let filmstripWidth: CGFloat = 110
-  static let filmstripTabWidth: CGFloat = 20
-  static let filmstripTabGap: CGFloat = 2
-  static let filmstripLeadingPadding: CGFloat = 12
+public enum EditorCropGeometry {
+  public static let filmstripWidth: CGFloat = 110
+  public static let filmstripTabWidth: CGFloat = 20
+  public static let filmstripTabGap: CGFloat = 2
+  public static let filmstripLeadingPadding: CGFloat = 12
   static let handleMargin: CGFloat = 32
   private static let sideControlsWidth: CGFloat = 396 + 24
   private static let minimumCropViewportWidth: CGFloat = 160
 
   /// iPad and the open Duo, the only phone-idiom screen that reaches the
   /// tablet controls, share one crop arrangement.
-  static var isTabletClass: Bool {
+  public static var isTabletClass: Bool {
     let idiom = MapleShellKind.currentIdiom
     return idiom == .pad || idiom == .phone
   }
 
   /// Keep an iPad crop image usable when the side inspector and filmstrip
   /// cannot both fit beside it.
-  static func stacksControlsAtBottom(
+  public static func stacksControlsAtBottom(
     size: CGSize, isTablet: Bool, hasFilmstrip: Bool, usesVerticalBar: Bool = false
   ) -> Bool {
     guard isTablet else { return false }
@@ -37,7 +37,7 @@ enum EditorCropGeometry {
 
   /// The canvas host and crop overlay receive the same inset geometry, so
   /// the handles stay aligned with the image and inside the uncovered area.
-  static func insets(
+  public static func insets(
     size: CGSize, controlsFrame: CGRect?, isRegular: Bool, hasFilmstrip: Bool,
     controlsAtBottom: Bool = false
   ) -> EdgeInsets {

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import Maple
+@testable import MapleEditorUI
 
 final class EditorCropGeometryTests: XCTestCase {
   func testRegularCropClearsRailPaddingAndCollapseTab() {

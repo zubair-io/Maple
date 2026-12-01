@@ -1,5 +1,4 @@
 import MapleRender
-import MapleEditorUI
 import SwiftUI
 
 /// The monochrome counterpart to HSLSection. Every generated mix band stays

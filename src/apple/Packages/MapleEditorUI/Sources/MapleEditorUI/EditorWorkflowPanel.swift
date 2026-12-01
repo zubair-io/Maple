@@ -1,10 +1,14 @@
-import MapleCore
+import MapleRender
 import MapleUI
 import SwiftUI
 
 /// Actual portable checkpoints; the session owns confirmed writes and Undo (#4062).
-struct EditorWorkflowPanel: View {
+public struct EditorWorkflowPanel: View {
   let session: EditSession
+
+  public init(session: EditSession) {
+    self.session = session
+  }
   @Environment(\.dismiss) private var dismiss
   @State private var snapshotPrompt = false
   @State private var snapshotName = ""
@@ -13,7 +17,7 @@ struct EditorWorkflowPanel: View {
 
   private var workflow: EditorWorkflowState { session.workflow }
 
-  var body: some View {
+  public var body: some View {
     NavigationStack {
       VStack(alignment: .leading, spacing: MuiTokens.spacingSm) {
         MuiText(

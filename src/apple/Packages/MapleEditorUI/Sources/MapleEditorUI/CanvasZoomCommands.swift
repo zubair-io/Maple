@@ -1,5 +1,4 @@
 import MapleRender
-import MapleEditorUI
 import SwiftUI
 
 private struct CanvasZoomControllerKey: FocusedValueKey {

@@ -1,13 +1,17 @@
 // Shown while a failed sidecar read keeps the editor read-only (#4708), so the
 // photographer knows why the controls are paused and can retry the read.
-import MapleCore
+import MapleRender
 import MapleUI
 import SwiftUI
 
-struct EditorSidecarLoadNotice: View {
+public struct EditorSidecarLoadNotice: View {
   let session: EditSession
 
-  var body: some View {
+  public init(session: EditSession) {
+    self.session = session
+  }
+
+  public var body: some View {
     if session.sidecarLoadFailed {
       HStack(spacing: MuiTokens.spacingSm) {
         MuiStatusText(state: .error, text: "Couldn't read saved edits — editing paused")

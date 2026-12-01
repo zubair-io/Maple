@@ -5,13 +5,12 @@
 // ruler. Sub-parameter chips, group accessories and tools without a
 // primary field open in a panel beside the bar.
 
-import MapleCore
-import MapleEditorUI
+import MapleRender
 import MapleTheme
 import MapleUI
 import SwiftUI
 
-struct EditorVerticalControlBar: View {
+public struct EditorVerticalControlBar: View {
   @Bindable var state: EditorState
   let onPresetsTap: () -> Void
   var showsScope = false
@@ -34,13 +33,13 @@ struct EditorVerticalControlBar: View {
   /// controls with the phone idiom; its portrait editor docks the compact
   /// ruler controls at the bottom instead. The Mac, including the iPad app
   /// running on a Mac, keeps the stacked inspector.
-  static func fits(in size: CGSize) -> Bool {
+  public static func fits(in size: CGSize) -> Bool {
     fits(
       in: size, idiom: MapleShellKind.currentIdiom,
       isiOSAppOnMac: ProcessInfo.processInfo.isiOSAppOnMac)
   }
 
-  static func fits(in size: CGSize, idiom: MapleDeviceIdiom, isiOSAppOnMac: Bool) -> Bool {
+  public static func fits(in size: CGSize, idiom: MapleDeviceIdiom, isiOSAppOnMac: Bool) -> Bool {
     (idiom == .pad || idiom == .phone) && !isiOSAppOnMac && size.width > size.height
       && size.height - 88 >= minimumHeight
   }
@@ -86,7 +85,7 @@ struct EditorVerticalControlBar: View {
 
   private var showsContextPanel: Bool { contextControls.hasContent }
 
-  var body: some View {
+  public var body: some View {
     HStack(alignment: .center, spacing: 12) {
       if showsContextPanel {
         contextPanel

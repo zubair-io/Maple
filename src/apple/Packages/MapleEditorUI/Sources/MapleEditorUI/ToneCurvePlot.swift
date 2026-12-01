@@ -26,7 +26,6 @@
 // events; the plot paints locally and forwards every changed value.
 
 import MapleRender
-import MapleEditorUI
 import MapleTheme
 import SwiftUI
 

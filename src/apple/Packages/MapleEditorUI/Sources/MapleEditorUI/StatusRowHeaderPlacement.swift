@@ -1,4 +1,4 @@
-import MapleCore
+import MapleRender
 import OSLog
 import SwiftUI
 
@@ -148,11 +148,11 @@ extension GeometryProxy {
 }
 
 extension View {
-  func statusRowHeaderPlacement(surface: String) -> some View {
+  public func statusRowHeaderPlacement(surface: String) -> some View {
     modifier(StatusRowHeaderPlacement(surface: surface))
   }
 
-  func providesStatusRegions() -> some View {
+  public func providesStatusRegions() -> some View {
     modifier(StatusRegionsMeasurement())
   }
 }

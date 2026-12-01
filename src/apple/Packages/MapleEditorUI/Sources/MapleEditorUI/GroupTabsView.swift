@@ -4,7 +4,7 @@
 // Maple accent and underline; changing groups keeps the current EditorState
 // and rendering pipeline intact.
 
-import MapleCore
+import MapleRender
 import MapleTheme
 import SwiftUI
 
