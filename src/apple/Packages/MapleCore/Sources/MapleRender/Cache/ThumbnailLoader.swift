@@ -2,7 +2,7 @@
 // a given asset URL, consulting ThumbnailDiskCache first and only falling
 // through to PipelineRenderer on a miss.
 //
-// The UI cell (see Maple/Views/BrowseGrid.swift) calls `load(for:)` on cell
+// The UI cell (see MapleLibraryUI/BrowseGrid.swift) calls `load(for:)` on cell
 // appear; the loader cancels the render task on cell disappear so fast-scroll
 // doesn't burn CPU on off-screen rows.
 //

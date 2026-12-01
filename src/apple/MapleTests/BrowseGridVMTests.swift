@@ -1,5 +1,5 @@
 // BrowseGridVMTests.swift — unit tests for the pure helpers in
-// `Maple/Views/BrowseGrid+VM.swift`.
+// `MapleLibraryUI/BrowseGrid+VM.swift`.
 //
 // Lives in the MapleTests Xcode target (not MapleCore) because `BrowseGridVM`
 // is declared in the app target, per the `+VM.swift` co-location pattern —

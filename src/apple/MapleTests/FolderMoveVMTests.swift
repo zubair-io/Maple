@@ -1,5 +1,5 @@
 // FolderMoveVMTests.swift — the "Move Folder to…" loading state
-// (`Maple/Views/FolderMove/FolderMove+VM.swift`, PR #3429 follow-up): the
+// (`MapleLibraryUI/FolderMove+VM.swift`, PR #3429 follow-up): the
 // spinner phase appears the instant the user asks, a second ask while a
 // walk is in flight is ignored, a cancelled walk's late result is dropped,
 // and a failed walk goes back to idle and reports its error. The loader is

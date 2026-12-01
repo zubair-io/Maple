@@ -1,5 +1,5 @@
 // PreviewViewVMTests.swift — unit tests for the pure helpers in
-// `Maple/Views/PreviewView+VM.swift` (Fast Preview epic, design doc
+// `MapleLibraryUI/PreviewView+VM.swift` (Fast Preview epic, design doc
 // 2026-07-06-fast-preview-and-phone-card-editor-design.md §4 / §6).
 //
 // Lives in the MapleTests Xcode target (not MapleCore) because `PreviewViewVM`

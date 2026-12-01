@@ -1,5 +1,5 @@
 // LibraryGridZoomTests.swift — unit tests for the pure pinch-to-resize
-// geometry in `Maple/Views/LibraryGridZoom.swift`. App-target sibling of
+// geometry in `MapleLibraryUI/LibraryGridZoom.swift`. App-target sibling of
 // PreviewViewVMTests (same `@testable import Maple` arrangement).
 
 import Foundation

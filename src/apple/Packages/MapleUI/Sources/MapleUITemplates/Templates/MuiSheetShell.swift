@@ -1,7 +1,7 @@
 // MuiSheetShell.swift — Maple UI Templates (unified-component-catalog.md
 // §5). Three-region layout: Scrim, Grab handle, Body. The design-system
 // generalization of the app's own phone-tier `BottomSheet.swift`
-// (src/apple/Maple/Views/BottomSheet.swift) — same scrim / grab-handle /
+// (src/apple/Packages/MapleEditorUI/Sources/MapleCanvasUI/BottomSheet.swift) — same scrim / grab-handle /
 // pan-to-dismiss contract, rebuilt as a regions-only template with a
 // `detents` input instead of that view's hardcoded 74% height. Regions
 // only — no content of its own.

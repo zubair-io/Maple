@@ -1,5 +1,5 @@
 // InfoPanelVMTests.swift — unit tests for the S6 InfoPanel projection
-// helpers in `Maple/Views/InfoPanel/InfoPanelView+VM.swift`.
+// helpers in `MapleLibraryUI/InfoPanelView+VM.swift`.
 //
 // Lives in the MapleTests Xcode target (not MapleCore) because the
 // `InfoPanelVM` enum is declared in the app target — that's where the
