@@ -121,7 +121,7 @@ struct EditorSurface: View {
       // FilmstripRail) so it floats mid-canvas instead of spanning the
       // full height.  `alignment: .leading` = left edge + vertical center.
       if isRegular && !filmstripAssets.isEmpty {
-        FilmstripRail(
+        AssetFilmstripRail(
           assets: filmstripAssets,
           activeID: state.session.asset.id,
           source: filmstripSource,
@@ -143,7 +143,7 @@ struct EditorSurface: View {
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
           .padding(
             .leading,
-            EditorCropGeometry.filmstripLeadingPadding + FilmstripRail.railWidth
+            EditorCropGeometry.filmstripLeadingPadding + EditorCropGeometry.filmstripWidth
               + EditorCropGeometry.filmstripLeadingPadding
           )
           .padding(.top, 60)

@@ -1,13 +1,14 @@
 import MapleRender
+import MapleUI
 import SwiftUI
 
 /// Shared dimensions keep the crop viewport clear of the complete filmstrip,
 /// including its collapse tab and the padding applied by the editor shell.
 public enum EditorCropGeometry {
-  public static let filmstripWidth: CGFloat = 110
-  public static let filmstripTabWidth: CGFloat = 20
-  public static let filmstripTabGap: CGFloat = 2
-  public static let filmstripLeadingPadding: CGFloat = 12
+  public static let filmstripWidth = MuiFilmstripRailMetrics.width
+  public static let filmstripTabWidth = MuiFilmstripRailMetrics.tabWidth
+  public static let filmstripTabGap = MuiFilmstripRailMetrics.tabGap
+  public static let filmstripLeadingPadding = MuiFilmstripRailMetrics.leadingInset
   static let handleMargin: CGFloat = 32
   private static let sideControlsWidth: CGFloat = 396 + 24
   private static let minimumCropViewportWidth: CGFloat = 160

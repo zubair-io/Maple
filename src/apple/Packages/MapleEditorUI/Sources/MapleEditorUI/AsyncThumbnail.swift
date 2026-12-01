@@ -1,7 +1,7 @@
 // AsyncThumbnail.swift — shared thumbnail load lifecycle (#959).
 //
 // `FilmstripCell` (FilmstripView.swift) and `FilmstripRailCell`
-// (FilmstripRail.swift) each hand-rolled the same lazy-load / decode /
+// (AssetFilmstripRail.swift) each hand-rolled the same lazy-load / decode /
 // cancel / memoise dance around `ThumbnailLoader.shared`. This extracts
 // that lifecycle into one reusable view: callers only describe how to
 // render the decoded bitmap (or the empty state while it's `nil`) via
