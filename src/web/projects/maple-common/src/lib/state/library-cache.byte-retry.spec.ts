@@ -11,8 +11,6 @@ import { isTransientFetchError, withTransientRetry } from './library-cache.byte-
 import { LibraryCache } from './library-cache.service';
 import { LibraryStore } from './library-store.service';
 import { LibrarySelection } from './library-selection.service';
-import { BunApiBackendService } from '../api/bun-api-backend.service';
-import { FilesystemBrowseService } from '../api/filesystem-browse.service';
 import { MapleCacheService } from '../maple-cache/maple-cache.service';
 import { RawPipelineService } from '../raw-pipeline/raw-pipeline.service';
 import { LIBRARY_SOURCE } from '../addressing/library-source';
@@ -99,8 +97,6 @@ describe('LibraryCache — M2 byte fetch retry on transient failure (#2407)', ()
           },
         },
         { provide: LibrarySelection, useValue: { selectedSourceId: signal('') } },
-        { provide: BunApiBackendService, useValue: {} },
-        { provide: FilesystemBrowseService, useValue: {} },
         { provide: MapleCacheService, useValue: {} },
         { provide: RawPipelineService, useValue: {} },
         { provide: LIBRARY_SOURCE, useValue: { imageBlob } },

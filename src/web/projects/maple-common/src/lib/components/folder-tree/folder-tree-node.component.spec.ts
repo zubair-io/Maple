@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { LibraryStateService } from '../../state/library-state.service';
 import type { SidebarEntry } from '../../models/folder';
-import { FOLDER_TREE_CRUD_ENABLED, provideFolderTreeCrud } from './folder-tree-crud-capability';
+import { FOLDER_CRUD } from './folder-tree-crud-capability';
 import { FolderTreeNodeComponent } from './folder-tree-node.component';
 
 const LEAF: SidebarEntry = { kind: 'folder', id: 'lib1:2026', label: '2026', count: 3 };
@@ -49,7 +49,7 @@ async function setup(node: SidebarEntry, opts: SetupOptions = {}) {
     imports: [FolderTreeNodeComponent],
     providers: [
       { provide: LibraryStateService, useValue: state },
-      ...(opts.crudEnabled ? [provideFolderTreeCrud()] : []),
+      ...(opts.crudEnabled ? [{ provide: FOLDER_CRUD, useValue: {} }] : []),
     ],
   });
   const fixture = TestBed.createComponent(FolderTreeNodeComponent);
@@ -167,7 +167,7 @@ describe('FolderTreeNodeComponent', () => {
   });
 
   describe('context-menu trigger (#2643)', () => {
-    it('does nothing on right-click when FOLDER_TREE_CRUD_ENABLED is false', async () => {
+    it('does nothing on right-click when FOLDER_CRUD is null', async () => {
       const { fixture } = await setup(LEAF, { crudEnabled: false });
       let emitted: unknown = null;
       fixture.componentInstance.crudRequested.subscribe((e) => (emitted = e));
@@ -214,10 +214,10 @@ describe('FolderTreeNodeComponent', () => {
       expect(emitted).toBeNull();
     });
 
-    it('injects FOLDER_TREE_CRUD_ENABLED=false by default', () => {
+    it('injects FOLDER_CRUD=null by default', () => {
       TestBed.resetTestingModule();
       TestBed.configureTestingModule({});
-      expect(TestBed.inject(FOLDER_TREE_CRUD_ENABLED)).toBe(false);
+      expect(TestBed.inject(FOLDER_CRUD)).toBeNull();
     });
   });
 });

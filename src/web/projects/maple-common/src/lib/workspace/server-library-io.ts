@@ -53,6 +53,23 @@ export interface ServerLibraryIo {
   ): Observable<ArrayBuffer>;
   getHistogram(assetId: string): Observable<ApiHistogram>;
   getDisplayConfig(): Observable<ApiDisplayConfig>;
+  /** Whether the signed-in user may browse and move files. A server without
+   * per-user file access leaves this out, which means yes. */
+  canBrowseFiles?(): boolean;
 }
 
 export const SERVER_LIBRARY_IO = new InjectionToken<ServerLibraryIo | null>('SERVER_LIBRARY_IO');
+
+/** Thumbnails and previews the server renders for an asset addressed by its
+ * absolute path on the server's disk (libraries registered before addresses). */
+export interface ServerPathMedia {
+  getThumbBlobUrl(absPath: string): Promise<string>;
+  getThumbBlob?(absPath: string): Promise<Blob | null>;
+  getPreviewBlob(absPath: string): Promise<Blob | null>;
+  clearThumbCache?(): void;
+}
+
+export const SERVER_PATH_MEDIA = new InjectionToken<ServerPathMedia | null>('SERVER_PATH_MEDIA', {
+  providedIn: 'root',
+  factory: () => null,
+});

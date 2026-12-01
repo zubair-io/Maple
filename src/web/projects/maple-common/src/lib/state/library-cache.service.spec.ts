@@ -2,7 +2,7 @@
 //
 // Guards the leak fix: clearAll() must REVOKE the cached thumbnail blob URLs
 // (not just orphan the map) so their bytes are freed, and must clear the
-// FilesystemBrowseService thumb cache too so a folder switch reclaims that
+// path-media port's thumb cache too so a folder switch reclaims that
 // memory instead of holding it until sign-out.
 //
 // Also tests ThumbLruCache: the bounded LRU that backs thumbnailUrls so
@@ -17,12 +17,11 @@ import { LibraryCache } from './library-cache.service';
 import { ThumbLruCache } from './lru-cache';
 import { LibraryStore } from './library-store.service';
 import { LibrarySelection } from './library-selection.service';
-import { BunApiBackendService } from '../api/bun-api-backend.service';
-import { FilesystemBrowseService } from '../api/filesystem-browse.service';
 import { MapleCacheService } from '../maple-cache/maple-cache.service';
 import { RawPipelineService } from '../raw-pipeline/raw-pipeline.service';
 import { LIBRARY_SOURCE } from '../addressing/library-source';
 import type { Asset, AssetId } from '../models/asset';
+import { SERVER_PATH_MEDIA } from '../workspace/server-library-io';
 
 describe('LibraryCache — thumbnail object-URL lifecycle', () => {
   let svc: LibraryCache;
@@ -41,8 +40,7 @@ describe('LibraryCache — thumbnail object-URL lifecycle', () => {
         LibraryCache,
         { provide: LibraryStore, useValue: {} },
         { provide: LibrarySelection, useValue: { selectedSourceId: signal('') } },
-        { provide: BunApiBackendService, useValue: {} },
-        { provide: FilesystemBrowseService, useValue: { clearThumbCache } },
+        { provide: SERVER_PATH_MEDIA, useValue: { clearThumbCache } },
         { provide: MapleCacheService, useValue: {} },
         { provide: RawPipelineService, useValue: {} },
         { provide: LIBRARY_SOURCE, useValue: { thumbBlob: vi.fn(), previewBlob: vi.fn() } },
@@ -70,7 +68,7 @@ describe('LibraryCache — thumbnail object-URL lifecycle', () => {
     expect(svc.thumbnailUrls().size).toBe(0);
   });
 
-  it('clearAll also clears the FilesystemBrowseService thumb cache', () => {
+  it('clearAll also clears the path-media port thumb cache', () => {
     svc.cacheThumbnailUrl('a' as AssetId, 'blob:fake-1');
     svc.clearAll();
     expect(clearThumbCache).toHaveBeenCalledTimes(1);
@@ -109,8 +107,7 @@ describe('LibraryCache — M2 slug:relPath thumbnail path', () => {
         LibraryCache,
         { provide: LibraryStore, useValue: { backend: 'self-hosted' } },
         { provide: LibrarySelection, useValue: { selectedSourceId: signal('') } },
-        { provide: BunApiBackendService, useValue: {} },
-        { provide: FilesystemBrowseService, useValue: fsBrowse },
+        { provide: SERVER_PATH_MEDIA, useValue: fsBrowse },
         { provide: MapleCacheService, useValue: {} },
         { provide: RawPipelineService, useValue: {} },
         { provide: LIBRARY_SOURCE, useValue: libSource },
@@ -215,8 +212,6 @@ describe('LibraryCache — M2 slug:relPath thumbnail path', () => {
             updateAssetDimensions: vi.fn(),
           },
         },
-        { provide: BunApiBackendService, useValue: {} },
-        { provide: FilesystemBrowseService, useValue: {} },
         { provide: MapleCacheService, useValue: { readThumb } },
         { provide: RawPipelineService, useValue: {} },
         { provide: LIBRARY_SOURCE, useValue: { thumbBlob } },
@@ -264,8 +259,6 @@ describe('LibraryCache — M2 slug:relPath byte path (editor cold-open)', () => 
           },
         },
         { provide: LibrarySelection, useValue: { selectedSourceId: signal('') } },
-        { provide: BunApiBackendService, useValue: {} },
-        { provide: FilesystemBrowseService, useValue: {} },
         { provide: MapleCacheService, useValue: {} },
         { provide: RawPipelineService, useValue: {} },
         { provide: LIBRARY_SOURCE, useValue: libSource },
@@ -306,8 +299,6 @@ describe('LibraryCache — M2 slug:relPath byte path (editor cold-open)', () => 
           },
         },
         { provide: LibrarySelection, useValue: { selectedSourceId: signal('') } },
-        { provide: BunApiBackendService, useValue: {} },
-        { provide: FilesystemBrowseService, useValue: {} },
         { provide: MapleCacheService, useValue: {} },
         { provide: RawPipelineService, useValue: {} },
         { provide: LIBRARY_SOURCE, useValue: { imageBlob } },
@@ -334,8 +325,6 @@ describe('LibraryCache — thumbnail subscriptions (component-owned signals)', (
         LibraryCache,
         { provide: LibraryStore, useValue: {} },
         { provide: LibrarySelection, useValue: { selectedSourceId: signal('') } },
-        { provide: BunApiBackendService, useValue: {} },
-        { provide: FilesystemBrowseService, useValue: {} },
         { provide: MapleCacheService, useValue: {} },
         { provide: RawPipelineService, useValue: {} },
         { provide: LIBRARY_SOURCE, useValue: { thumbBlob: vi.fn(), previewBlob: vi.fn() } },

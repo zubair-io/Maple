@@ -13,8 +13,8 @@
 // `disabledReason()` gate, because `AssetRenameService` is reachable from
 // components Hosted's app.config.ts composes unconditionally.
 //
-// The fix mirrors `workspace/self-hosted-workspace.providers.ts`'s existing
-// pattern (`SERVER_LIBRARY_IO`, `LIBRARY_SOURCE`): an `InjectionToken` whose
+// The fix mirrors the existing port pattern (`SERVER_LIBRARY_IO`,
+// `LIBRARY_SOURCE`): an `InjectionToken` whose
 // default factory is a NO-OP implementation defined right here (no
 // `BunApiBackendService` import), and which `provideSelfHostedWorkspace()`
 // overrides with `useExisting: AssetRenameService` — so only the Self

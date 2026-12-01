@@ -1,12 +1,12 @@
 // FolderTreeCrudComponent — orchestrates the folder-tree context menu, its
-// three actions' dialogs, and the `FolderCrudService` HTTP calls (#2643,
+// three actions' dialogs, and the `FOLDER_CRUD` port calls (#2643,
 // restructured per the #2705 review).
 //
 // Deliberately its own component rather than living inline in
 // `folder-tree.component.ts`: `folder-tree.component.ts` references this
 // component ONLY inside an `@defer` block, so Angular code-splits this file
 // — and everything it imports (`FolderContextMenuComponent`, the three
-// dialogs, `FolderCrudService`) — into its own chunk instead of the app's
+// dialogs) — into its own chunk instead of the app's
 // main bundle. Folder CRUD is a Self-Hosted-only capability (it operates on
 // registered filesystem libraries); Hosted never triggers the `@defer`
 // (`FOLDER_TREE_CRUD_ENABLED` is `false` there — see
@@ -34,7 +34,7 @@ import {
 import { HttpErrorResponse } from '@angular/common/http';
 import { LibraryStateService } from '../../state/library-state.service';
 import { SidebarEntry } from '../../models/folder';
-import { FolderCrudService } from '../../api/folder-crud.service';
+import { FOLDER_CRUD, type FolderCrud } from './folder-tree-crud-capability';
 import { childAddress, parentAddress, parseAddress } from '../../addressing/maple-address';
 import { FolderContextMenuComponent, FolderMenuItem } from './folder-context-menu.component';
 import { FolderNewFolderDialogComponent } from './folder-new-folder-dialog.component';
@@ -66,6 +66,12 @@ function extractHttpError(err: unknown): string {
 
 type ActiveDialog = 'new-folder' | 'rename' | 'trash' | null;
 
+function requireFolderCrud(crud: FolderCrud | null): FolderCrud {
+  if (crud === null)
+    throw new Error('FolderTreeCrudComponent mounted without a FOLDER_CRUD provider');
+  return crud;
+}
+
 @Component({
   selector: 'app-folder-tree-crud',
   standalone: true,
@@ -80,7 +86,7 @@ type ActiveDialog = 'new-folder' | 'rename' | 'trash' | null;
 })
 export class FolderTreeCrudComponent {
   private readonly state = inject(LibraryStateService);
-  private readonly crud = inject(FolderCrudService);
+  private readonly crud: FolderCrud = requireFolderCrud(inject(FOLDER_CRUD));
 
   readonly request = input.required<FolderCrudRequest>();
 

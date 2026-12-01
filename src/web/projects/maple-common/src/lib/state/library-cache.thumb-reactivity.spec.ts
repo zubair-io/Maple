@@ -27,12 +27,11 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { LibraryCache } from './library-cache.service';
 import { LibraryStore } from './library-store.service';
 import { LibrarySelection } from './library-selection.service';
-import { BunApiBackendService } from '../api/bun-api-backend.service';
-import { FilesystemBrowseService } from '../api/filesystem-browse.service';
 import { MapleCacheService } from '../maple-cache/maple-cache.service';
 import { RawPipelineService } from '../raw-pipeline/raw-pipeline.service';
 import { LIBRARY_SOURCE } from '../addressing/library-source';
 import type { Asset, AssetId } from '../models/asset';
+import { SERVER_PATH_MEDIA } from '../workspace/server-library-io';
 
 /** An asset that resolves to no loadable thumbnail source, so `ensureThumbnailUrl`
  * exercises its bookkeeping (tokens, fail memory) without any network branch. */
@@ -64,8 +63,7 @@ describe('LibraryCache — tile effects stay independent of the thumb map', () =
           },
         },
         { provide: LibrarySelection, useValue: { selectedSourceId } },
-        { provide: BunApiBackendService, useValue: {} },
-        { provide: FilesystemBrowseService, useValue: { clearThumbCache: vi.fn() } },
+        { provide: SERVER_PATH_MEDIA, useValue: { clearThumbCache: vi.fn() } },
         { provide: MapleCacheService, useValue: {} },
         { provide: RawPipelineService, useValue: {} },
         { provide: LIBRARY_SOURCE, useValue: { thumbBlob: vi.fn(), previewBlob: vi.fn() } },

@@ -12,12 +12,11 @@ import { describe, it, expect, vi, type Mock } from 'vitest';
 import { LibraryCache } from './library-cache.service';
 import { LibraryStore } from './library-store.service';
 import { LibrarySelection } from './library-selection.service';
-import { BunApiBackendService } from '../api/bun-api-backend.service';
-import { FilesystemBrowseService } from '../api/filesystem-browse.service';
 import { MapleCacheService } from '../maple-cache/maple-cache.service';
 import { RawPipelineService } from '../raw-pipeline/raw-pipeline.service';
 import { LIBRARY_SOURCE } from '../addressing/library-source';
 import type { Asset, AssetId } from '../models/asset';
+import { SERVER_LIBRARY_IO } from '../workspace/server-library-io';
 
 describe('LibraryCache — failed thumbnail is not re-requested (#2413)', () => {
   const settle = (): Promise<void> => new Promise((r) => setTimeout(r, 0));
@@ -29,8 +28,6 @@ describe('LibraryCache — failed thumbnail is not re-requested (#2413)', () => 
         LibraryCache,
         { provide: LibraryStore, useValue: { backend: 'self-hosted' } },
         { provide: LibrarySelection, useValue: { selectedSourceId: signal('') } },
-        { provide: BunApiBackendService, useValue: {} },
-        { provide: FilesystemBrowseService, useValue: {} },
         { provide: MapleCacheService, useValue: {} },
         { provide: RawPipelineService, useValue: {} },
         { provide: LIBRARY_SOURCE, useValue: libSource },
@@ -77,15 +74,14 @@ describe('LibraryCache — failed thumbnail is not re-requested (#2413)', () => 
         LibraryCache,
         { provide: LibraryStore, useValue: { backend: 'self-hosted', apiAssetIds } },
         { provide: LibrarySelection, useValue: { selectedSourceId: signal('') } },
-        { provide: BunApiBackendService, useValue: { getThumb: vi.fn() } },
-        { provide: FilesystemBrowseService, useValue: {} },
+        { provide: SERVER_LIBRARY_IO, useValue: { getThumb: vi.fn() } },
         { provide: MapleCacheService, useValue: {} },
         { provide: RawPipelineService, useValue: {} },
         { provide: LIBRARY_SOURCE, useValue: { thumbBlob: vi.fn() } },
       ],
     });
     const svc = TestBed.inject(LibraryCache);
-    const getThumbSpy = (TestBed.inject(BunApiBackendService) as unknown as { getThumb: Mock })
+    const getThumbSpy = (TestBed.inject(SERVER_LIBRARY_IO) as unknown as { getThumb: Mock })
       .getThumb;
     const asset = { id: 'unrouted-id', filename: 'mystery.raw' } as unknown as Asset;
 

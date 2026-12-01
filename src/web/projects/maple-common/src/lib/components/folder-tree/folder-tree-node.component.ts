@@ -40,7 +40,7 @@ import { CdkDrag, CdkDragDrop, CdkDropList, DragDropModule } from '@angular/cdk/
 import { LibraryStateService } from '../../state/library-state.service';
 import { SidebarEntry } from '../../models/folder';
 import { selectSidebarEntry } from '../../shells/browse-shell/source-selection';
-import { FOLDER_TREE_CRUD_ENABLED } from './folder-tree-crud-capability';
+import { FOLDER_CRUD } from './folder-tree-crud-capability';
 import type { FolderCrudRequest } from './folder-tree-crud.component';
 import { DRAG_MOVE_CAPABILITY } from '../../workspace/capabilities/drag-move-capability';
 import { isCopyModifierEvent } from '../../workspace/capabilities/drag-move-platform';
@@ -71,7 +71,7 @@ export interface FolderCrudRequestEvent {
 })
 export class FolderTreeNodeComponent {
   private readonly state = inject(LibraryStateService);
-  private readonly crudEnabled = inject(FOLDER_TREE_CRUD_ENABLED);
+  private readonly crudEnabled = inject(FOLDER_CRUD) !== null;
   protected readonly dragMove = inject(DRAG_MOVE_CAPABILITY);
 
   readonly node = input.required<SidebarEntry>();

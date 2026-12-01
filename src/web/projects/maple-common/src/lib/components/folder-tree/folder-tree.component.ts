@@ -5,7 +5,7 @@
 // keyboard Menu key / Shift+F10 on a folder row opens New Folder / Rename /
 // Move to Trash. Per-row detection of all three triggers, plus row
 // rendering/expand/drag-drop, lives in `FolderTreeNodeComponent`; the menu
-// itself, its three dialogs, and every folder-CRUD HTTP call live in
+// itself, its three dialogs, and every folder-CRUD call live in
 // `FolderTreeCrudComponent`, mounted (behind an `@defer`) from
 // `FolderTreeFooterComponent` (#2749 review — both extracted out of this
 // file's markup to fix a fallow-audit-web template-complexity finding).
@@ -14,15 +14,15 @@
 // `FolderTreeFooterComponent`'s module doc for why the `@defer` boundary
 // (#2705 review) lives there now instead of here.
 //   - Folder CRUD operates on registered filesystem libraries, a
-//     Self-Hosted-only concept. `FOLDER_TREE_CRUD_ENABLED` defaults to
-//     `false` and only Self-Hosted's composition root turns it on
+//     server-backed concept. The `FOLDER_CRUD` port defaults to `null`
+//     and only a server-backed host provides it
 //     (`folder-tree-crud-capability.ts`), so `FolderTreeNodeComponent`'s
 //     row handlers never even open the menu on Hosted.
 
 import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
 import { NgComponentOutlet } from '@angular/common';
 import { LibraryStateService } from '../../state/library-state.service';
-import { AuthService } from '../../auth/auth.service';
+import { SERVER_LIBRARY_IO } from '../../workspace/server-library-io';
 import { selectSidebarEntry } from '../../shells/browse-shell/source-selection';
 import { FOLDER_TREE_EXTENSIONS } from './folder-tree-extension';
 import type { FolderCrudMutation, FolderCrudRequest } from './folder-tree-crud.component';
@@ -53,8 +53,11 @@ import { TRASH_CAPABILITY } from '../../workspace/capabilities/trash-capability'
 })
 export class FolderTreeComponent {
   state = inject(LibraryStateService);
+  private readonly server = inject(SERVER_LIBRARY_IO, { optional: true });
   /** Restricted members (#2893) see no Library tree — Timeline/Map only. */
-  protected readonly auth = inject(AuthService);
+  protected get canBrowseFiles(): boolean {
+    return this.server?.canBrowseFiles?.() ?? true;
+  }
   protected readonly extensions = inject(FOLDER_TREE_EXTENSIONS);
   protected readonly trash = inject(TRASH_CAPABILITY);
 
@@ -76,7 +79,7 @@ export class FolderTreeComponent {
       if (!this.trash.available()) return;
       // No tree, no Trash badges — and the per-library trash listing is
       // file-access-gated server-side anyway (#2893).
-      if (!this.auth.canBrowseFiles) return;
+      if (!this.canBrowseFiles) return;
       for (const folder of this.state.registeredFolders()) {
         this.trash.ensureCountLoaded(folder.id);
       }

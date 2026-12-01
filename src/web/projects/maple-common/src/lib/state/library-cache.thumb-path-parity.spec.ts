@@ -37,8 +37,6 @@ import { describe, it, expect, vi } from 'vitest';
 import { LibraryCache } from './library-cache.service';
 import { LibraryStore } from './library-store.service';
 import { LibrarySelection } from './library-selection.service';
-import { BunApiBackendService } from '../api/bun-api-backend.service';
-import { FilesystemBrowseService } from '../api/filesystem-browse.service';
 import { MapleCacheService } from '../maple-cache/maple-cache.service';
 import { RawPipelineService } from '../raw-pipeline/raw-pipeline.service';
 import { LIBRARY_SOURCE } from '../addressing/library-source';
@@ -92,8 +90,6 @@ function setup() {
         },
       },
       { provide: LibrarySelection, useValue: { selectedSourceId: signal('') } },
-      { provide: BunApiBackendService, useValue: {} },
-      { provide: FilesystemBrowseService, useValue: {} },
       { provide: RawPipelineService, useValue: {} },
       { provide: HostedPreviewResolver, useValue: { resolve: resolvePreview } },
       { provide: LIBRARY_SOURCE, useValue: {} },

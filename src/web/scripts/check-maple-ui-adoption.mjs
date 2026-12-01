@@ -37,10 +37,7 @@
 // Those files' *siblings* that MW4 did fully migrate (folder-tree-node,
 // folder-tree-smart-row, folder-tree-footer, folder-rename-dialog,
 // folder-new-folder-dialog) are ratcheted individually via MIGRATED_FILES
-// instead — as is `components/trash-node-row`, which moved out of `trash/`
-// (#6329); `trash/` still holds other unmigrated templates (trash-list, trash-panel,
-// trash-toolbar, trash-item-row, trash-delete-confirm-dialog,
-// trash-status-banner).
+// instead, as is `components/trash-node-row`.
 //
 // MW6 (#3047) migrated the asset-grid's per-tile chrome. `folder-tile/`
 // (icon + text + a `role="button"` selection-ring div — no image, no raw
@@ -101,13 +98,6 @@ const MIGRATED_DIRECTORIES = [
 // Individual files ratcheted on their own because a sibling in the same
 // directory is deliberately NOT migrated (see the module doc above).
 const MIGRATED_FILES = [
-  '../projects/maple-common/src/lib/batch-metadata/batch-metadata-confirm-dialog.component.html', // #3697
-  '../projects/maple-common/src/lib/batch-metadata/batch-metadata-panel.component.html', // #3697
-  '../projects/maple-common/src/lib/trash/trash-item-row.component.html', // #3698
-  '../projects/maple-common/src/lib/trash/trash-list.component.html', // #3698
-  '../projects/maple-common/src/lib/trash/trash-panel.component.html', // #3698
-  '../projects/maple-common/src/lib/trash/trash-status-banner.component.html', // #3698
-  '../projects/maple-common/src/lib/trash/trash-toolbar.component.html', // #3698
 
   '../projects/maple-common/src/lib/components/folder-tree/folder-tree-node.component.html',
   '../projects/maple-common/src/lib/components/folder-tree/folder-tree-smart-row.component.html',

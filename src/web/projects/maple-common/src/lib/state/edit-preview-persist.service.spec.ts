@@ -8,7 +8,6 @@ import { LibraryStore } from './library-store.service';
 import { LibraryCache } from './library-cache.service';
 import { MapleCacheService } from '../maple-cache/maple-cache.service';
 import { hostedSidecarFingerprint } from '../maple-cache/hosted-sidecar-fingerprint';
-import { BunApiBackendService } from '../api/bun-api-backend.service';
 import { SERVER_WORKSPACE_PERSISTENCE } from '../workspace/workspace-persistence';
 import { RawPipelineService } from '../raw-pipeline/raw-pipeline.service';
 import { XmpSerializerService } from '../xmp/xmp-serializer.service';
@@ -102,10 +101,6 @@ function setup(opts: Setup = {}) {
       {
         provide: MapleCacheService,
         useValue: { writePreview: vi.fn(async () => {}), ...opts.mapleCache },
-      },
-      {
-        provide: BunApiBackendService,
-        useValue: api,
       },
       {
         provide: SERVER_WORKSPACE_PERSISTENCE,

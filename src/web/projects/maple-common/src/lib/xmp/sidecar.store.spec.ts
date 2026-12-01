@@ -18,7 +18,6 @@ import { SidecarStore } from './sidecar.store';
 import { InMemorySidecarCache, SIDECAR_CACHE, type SidecarCache } from './sidecar-idb-cache';
 import { LIBRARY_BACKEND } from '../workspace/library-backend.token';
 import { API_BASE_URL } from '../workspace/api-base-url.token';
-import { BunApiBackendService } from '../api/bun-api-backend.service';
 import { SERVER_WORKSPACE_PERSISTENCE } from '../workspace/workspace-persistence';
 
 const PATH_A = '/srv/photos/folder/IMG_0001.dng';
@@ -102,7 +101,6 @@ function makeBed(opts: { cache?: SidecarCache; backend?: 'self-hosted' | 'hosted
       { provide: LIBRARY_BACKEND, useValue: opts.backend ?? 'self-hosted' },
       { provide: API_BASE_URL, useValue: '/api' },
       { provide: SIDECAR_CACHE, useValue: cache },
-      { provide: BunApiBackendService, useValue: api },
       {
         provide: SERVER_WORKSPACE_PERSISTENCE,
         useValue: {
