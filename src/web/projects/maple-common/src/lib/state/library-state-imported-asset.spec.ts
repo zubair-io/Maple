@@ -41,7 +41,7 @@ import { provideHostedWorkspace } from '../workspace/hosted-workspace.providers'
 import { FolderAccessService } from '../folder-access/folder-access.service';
 import { FolderEntry } from '../folder-access/folder-access.types';
 import { XmpStoreService } from '../xmp/xmp-store.service';
-import { LibraryFetch } from './library-fetch.service';
+import { LibraryFolderIndex } from './library-folder-index.service';
 import { HostedRawSidecarService } from './hosted-raw-sidecar.service';
 import { MapleCacheService } from '../maple-cache/maple-cache.service';
 import { selectSidebarEntry } from '../shells/browse-shell/source-selection';
@@ -353,7 +353,7 @@ describe('LibraryStateService.addImportedAsset', () => {
 
     await svc.openFolder(folder);
     await (
-      TestBed.inject(LibraryFetch) as unknown as { _writeIndex(): Promise<void> }
+      TestBed.inject(LibraryFolderIndex) as unknown as { _writeIndex(): Promise<void> }
     )._writeIndex();
 
     expect(writeIndex).toHaveBeenCalledWith(

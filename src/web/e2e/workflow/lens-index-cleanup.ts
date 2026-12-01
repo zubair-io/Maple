@@ -1,5 +1,5 @@
 import { fsAccessWriteFile } from '../../projects/maple-common/src/lib/folder-access/fs-access-backend';
-import { LibraryFetch } from '../../projects/maple-common/src/lib/state/library-fetch.service';
+import { LibraryFolderIndex } from '../../projects/maple-common/src/lib/state/library-folder-index.service';
 import { cycleApplication } from './cycle-workflow-environment';
 import { lensGestureStorage } from './lens-gesture-storage';
 import { LibraryStore } from '../../projects/maple-common/src/lib/state/library-store.service';
@@ -50,9 +50,10 @@ export async function lensIndexCleanupBoundary(failedWriter = false) {
       const data = new Uint8Array([1, 2, 3]);
       structuredClone(data.buffer, { transfer: [data.buffer] });
       const failed = failureGate.promise.then(() => fsAccessWriteFile(folder, file, data));
-      const writes = Reflect.get(active.app.injector.get(LibraryFetch), '_indexWrites') as Set<
-        Promise<void>
-      >;
+      const writes = Reflect.get(
+        active.app.injector.get(LibraryFolderIndex),
+        '_indexWrites',
+      ) as Set<Promise<void>>;
       writes.add(failed);
       void failed.then(
         () => writes.delete(failed),
