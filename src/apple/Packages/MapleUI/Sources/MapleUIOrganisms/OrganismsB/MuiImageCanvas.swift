@@ -1,6 +1,8 @@
 // MuiImageCanvas.swift — Maple UI Organisms · Editing surfaces
-// (unified-component-catalog.md §4.5). Zoom, pan, before/after, and a
-// crop-mode host, built from Canvas Surface, Preview Image, Crop Overlay.
+// (unified-component-catalog.md §4.5). Zoom, pan and before/after, built
+// from Canvas Surface and Preview Image. In crop mode the image holds still;
+// the crop overlay itself is the editor's, drawn by the core overlay
+// renderer, and is not part of this package.
 //
 // This is the reusable chrome + interaction math (real pinch-zoom-to-cursor
 // and drag-to-pan via `MuiImageCanvasMath`, shared and unit-tested with the
@@ -16,9 +18,7 @@ public struct MuiImageCanvas: View {
     public let beforeUrl: URL?
     public let showBefore: Bool
     public let cropMode: Bool
-    @Binding public var cropRect: MuiCropRect
     public let transformChanged: ((MuiImageTransform) -> Void)?
-    public let cropRectChanged: ((MuiCropRect) -> Void)?
 
     @State private var transform = MuiImageTransform()
     @State private var dragStartTransform = MuiImageTransform()
@@ -29,17 +29,13 @@ public struct MuiImageCanvas: View {
         beforeUrl: URL? = nil,
         showBefore: Bool = false,
         cropMode: Bool = false,
-        cropRect: Binding<MuiCropRect> = .constant(MuiCropRect(x: 0, y: 0, width: 100, height: 100)),
-        transformChanged: ((MuiImageTransform) -> Void)? = nil,
-        cropRectChanged: ((MuiCropRect) -> Void)? = nil
+        transformChanged: ((MuiImageTransform) -> Void)? = nil
     ) {
         self.url = url
         self.beforeUrl = beforeUrl
         self.showBefore = showBefore
         self.cropMode = cropMode
-        self._cropRect = cropRect
         self.transformChanged = transformChanged
-        self.cropRectChanged = cropRectChanged
     }
 
     private var activeUrl: URL? {
@@ -47,15 +43,8 @@ public struct MuiImageCanvas: View {
     }
 
     public var body: some View {
-        MuiCanvasSurface(contentAspect: 3.0 / 2.0) { size in
-            ZStack {
-                image
-
-                if cropMode {
-                    MuiCropOverlay(containerSize: size, rect: $cropRect, committed: { cropRectChanged?($0) })
-                }
-            }
-            .contentShape(Rectangle())
+        MuiCanvasSurface(contentAspect: 3.0 / 2.0) { _ in
+            image.contentShape(Rectangle())
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel(showBefore ? "Before image" : "After image")
@@ -107,9 +96,8 @@ public struct MuiImageCanvas: View {
 
 #Preview("MuiImageCanvas") {
     struct Demo: View {
-        @State private var cropRect = MuiCropRect(x: 30, y: 20, width: 160, height: 100)
         var body: some View {
-            MuiImageCanvas(url: nil, cropMode: true, cropRect: $cropRect)
+            MuiImageCanvas(url: nil)
                 .frame(width: 300, height: 200)
                 .padding()
                 .background(MuiTokens.bg)
