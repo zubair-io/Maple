@@ -8,16 +8,24 @@ import MapleCore
 
 // MARK: - SMB sheet
 
-struct SMBPickerSheet: View {
+public struct SMBPickerSheet: View {
     let onConnect: (SMBSource.Credentials) -> Void
     let onCancel: () -> Void
+
+    public init(
+        onConnect: @escaping (SMBSource.Credentials) -> Void,
+        onCancel: @escaping () -> Void
+    ) {
+        self.onConnect = onConnect
+        self.onCancel = onCancel
+    }
 
     @State private var host = ""
     @State private var share = ""
     @State private var username = ""
     @State private var password = ""
 
-    var body: some View {
+    public var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Connect to SMB Share")
                 .font(.title3).bold()

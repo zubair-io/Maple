@@ -37,7 +37,7 @@ extension View {
     /// - Parameters:
     ///   - isPresented: Binding driving sheet visibility.
     ///   - content: The sheet body. Pad / style at the call site.
-    func mapleBottomSheet<Content: View>(
+    public func mapleBottomSheet<Content: View>(
         isPresented: Binding<Bool>,
         @ViewBuilder content: @escaping () -> Content
     ) -> some View {

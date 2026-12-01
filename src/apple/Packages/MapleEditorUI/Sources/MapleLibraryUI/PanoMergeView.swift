@@ -32,7 +32,6 @@
 // Ticket: #1236 / Part of #1234 / #1241 / #4554 / #4579 / #5454 / #5486 / #5662
 
 import MapleCore
-import MapleLibraryUI
 import MapleCanvasUI
 import MapleUI
 import SwiftUI
@@ -43,7 +42,7 @@ import SwiftUI
 
 // MARK: - PanoMergeView
 
-struct PanoMergeView: View {
+public struct PanoMergeView: View {
   let assets: [AssetRef]
   /// URL-less frames (PhotoKit) load their thumbnails through it.
   let source: (any ImageSource)?
@@ -57,13 +56,29 @@ struct PanoMergeView: View {
   /// dismisses this view and opens Settings on the Pano tab. (#1241, #5487)
   var onOpenPanoSettings: (() -> Void)? = nil
 
+  public init(
+    assets: [AssetRef],
+    source: (any ImageSource)?,
+    session: PanoMergeSession,
+    onDismiss: @escaping () -> Void,
+    onComplete: ((PanoResult) -> Void)? = nil,
+    onOpenPanoSettings: (() -> Void)? = nil
+  ) {
+    self.assets = assets
+    self.source = source
+    self.session = session
+    self.onDismiss = onDismiss
+    self.onComplete = onComplete
+    self.onOpenPanoSettings = onOpenPanoSettings
+  }
+
   @State private var thumbnails = ThumbnailProvider.local()
   /// The sheet's height, which caps the pinned preview.
   @State private var sheetHeight: CGFloat = 0
   @State private var confirmsDiscard = false
   @State private var closeAfterDiscard: (() -> Void)?
 
-  var body: some View {
+  public var body: some View {
     NavigationStack {
       Form {
         inputFramesSection

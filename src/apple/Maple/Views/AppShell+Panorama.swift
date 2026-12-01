@@ -2,6 +2,7 @@
 // merge view (#1236), and keeping it from being swiped away mid-flow (#5662).
 
 import MapleCore
+import MapleLibraryUI
 import SwiftUI
 
 @MainActor
