@@ -5,6 +5,7 @@
   import UniformTypeIdentifiers
   import XCTest
   @testable import Maple
+  @testable import MapleLibraryUI
 
   final class MacAssetDragItemTests: XCTestCase {
     @available(macOS 15.2, *)

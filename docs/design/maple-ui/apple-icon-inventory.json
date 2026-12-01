@@ -227,7 +227,7 @@
     {
       "file": "src/apple/Maple/Views/BrowseGrid+Rename.swift",
       "line": 31,
-      "use": "Label(\"Rename\u2026\", systemImage: \"pencil\")"
+      "use": "Label(\"Rename…\", systemImage: \"pencil\")"
     },
     {
       "file": "src/apple/Maple/Views/BrowseGrid.swift",
@@ -267,7 +267,7 @@
     {
       "file": "src/apple/Maple/Views/CloudFolderTreeRow.swift",
       "line": 216,
-      "use": "Label(\"Rename\u2026\", systemImage: \"pencil\")"
+      "use": "Label(\"Rename…\", systemImage: \"pencil\")"
     },
     {
       "file": "src/apple/Maple/Views/CloudFolderTreeRow.swift",
@@ -277,7 +277,7 @@
     {
       "file": "src/apple/Maple/Views/CloudFolderTreeRow.swift",
       "line": 237,
-      "use": "Label(\"Show Trash\u2026\", systemImage: \"trash.circle\")"
+      "use": "Label(\"Show Trash…\", systemImage: \"trash.circle\")"
     },
     {
       "file": "src/apple/Maple/Views/CloudFolderTreeRow.swift",
@@ -327,7 +327,7 @@
     {
       "file": "src/apple/Maple/Views/CloudServerSection.swift",
       "line": 170,
-      "use": "Label(\"Rename\u2026\", systemImage: \"pencil\")"
+      "use": "Label(\"Rename…\", systemImage: \"pencil\")"
     },
     {
       "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/CropToolbar.swift",
@@ -392,12 +392,12 @@
     {
       "file": "src/apple/Maple/Views/FolderTreeRow.swift",
       "line": 185,
-      "use": "Label(\"Rename\u2026\", systemImage: \"pencil\")"
+      "use": "Label(\"Rename…\", systemImage: \"pencil\")"
     },
     {
       "file": "src/apple/Maple/Views/FolderTreeRow.swift",
       "line": 193,
-      "use": "Label(\"Move Folder to\u2026\", systemImage: \"folder.badge.gearshape\")"
+      "use": "Label(\"Move Folder to…\", systemImage: \"folder.badge.gearshape\")"
     },
     {
       "file": "src/apple/Maple/Views/FolderTreeRow.swift",
@@ -412,7 +412,7 @@
     {
       "file": "src/apple/Maple/Views/FolderTreeRow.swift",
       "line": 225,
-      "use": "Label(\"Show Trash\u2026\", systemImage: \"trash.circle\")"
+      "use": "Label(\"Show Trash…\", systemImage: \"trash.circle\")"
     },
     {
       "file": "src/apple/Maple/Views/GpuDebugView.swift",
@@ -627,37 +627,37 @@
     {
       "file": "src/apple/Maple/Views/PhoneSelectionBar.swift",
       "line": 113,
-      "use": "Button(\"Export\u2026\", systemImage: \"square.and.arrow.up\") {"
+      "use": "Button(\"Export…\", systemImage: \"square.and.arrow.up\") {"
     },
     {
       "file": "src/apple/Maple/Views/PhoneSelectionBar.swift",
       "line": 124,
-      "use": "Button(\"Move to\u2026\", systemImage: \"folder\") {"
+      "use": "Button(\"Move to…\", systemImage: \"folder\") {"
     },
     {
       "file": "src/apple/Maple/Views/PhoneSelectionBar.swift",
       "line": 137,
-      "use": "\"Edit Metadata\u2026\", systemImage: \"pencil.and.list.clipboard\", action: onEditMetadata"
+      "use": "\"Edit Metadata…\", systemImage: \"pencil.and.list.clipboard\", action: onEditMetadata"
     },
     {
       "file": "src/apple/Maple/Views/PhoneSelectionBar.swift",
       "line": 142,
-      "use": "Button(\"Batch Rename\u2026\", systemImage: \"textformat\", action: onBatchRename)"
+      "use": "Button(\"Batch Rename…\", systemImage: \"textformat\", action: onBatchRename)"
     },
     {
       "file": "src/apple/Maple/Views/PhoneSelectionBar.swift",
       "line": 147,
-      "use": "\"Sync Settings\u2026\", systemImage: \"arrow.triangle.2.circlepath\", action: onSyncSettings"
+      "use": "\"Sync Settings…\", systemImage: \"arrow.triangle.2.circlepath\", action: onSyncSettings"
     },
     {
       "file": "src/apple/Maple/Views/PhoneSelectionBar.swift",
       "line": 152,
-      "use": "Button(\"Paste Settings\u2026\", systemImage: \"doc.on.clipboard\", action: onPasteSettings)"
+      "use": "Button(\"Paste Settings…\", systemImage: \"doc.on.clipboard\", action: onPasteSettings)"
     },
     {
       "file": "src/apple/Maple/Views/PhoneSelectionBar.swift",
       "line": 156,
-      "use": "Button(\"Merge to Panorama\u2026\", systemImage: \"photo.stack\", action: onMergePanorama)"
+      "use": "Button(\"Merge to Panorama…\", systemImage: \"photo.stack\", action: onMergePanorama)"
     },
     {
       "file": "src/apple/Maple/Views/PhoneSelectionBar.swift",
@@ -787,12 +787,12 @@
     {
       "file": "src/apple/Maple/Views/SMBFolderTreeRow.swift",
       "line": 178,
-      "use": "Label(\"Rename\u2026\", systemImage: \"pencil\")"
+      "use": "Label(\"Rename…\", systemImage: \"pencil\")"
     },
     {
       "file": "src/apple/Maple/Views/SMBFolderTreeRow.swift",
       "line": 186,
-      "use": "Label(\"Move Folder to\u2026\", systemImage: \"folder.badge.gearshape\")"
+      "use": "Label(\"Move Folder to…\", systemImage: \"folder.badge.gearshape\")"
     },
     {
       "file": "src/apple/Maple/Views/SMBFolderTreeRow.swift",
@@ -802,7 +802,7 @@
     {
       "file": "src/apple/Maple/Views/SMBFolderTreeRow.swift",
       "line": 203,
-      "use": "Label(\"Show Trash\u2026\", systemImage: \"trash.circle\")"
+      "use": "Label(\"Show Trash…\", systemImage: \"trash.circle\")"
     },
     {
       "file": "src/apple/Maple/Views/SMBFolderTreeRow.swift",
@@ -1256,139 +1256,139 @@
     "nativeExceptions": [
       {
         "file": "src/apple/Maple/Views/AppShellToolbar.swift",
-        "line": 145,
+        "line": 121,
         "source": "Button(\"Settings\", systemImage: \"gear\") {",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
         "file": "src/apple/Maple/Views/AssetDrop/PhoneAssetMovePicker.swift",
-        "line": 148,
+        "line": 134,
         "source": "Button(\"Back\", systemImage: \"chevron.left\") { pathStack.removeLast() }",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
         "file": "src/apple/Maple/Views/BrowseGrid+Rename.swift",
         "line": 31,
-        "source": "Label(\"Rename\u2026\", systemImage: \"pencil\")",
+        "source": "Label(\"Rename…\", systemImage: \"pencil\")",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/FolderTreeRow.swift",
-        "line": 160,
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/FolderTreeRow.swift",
+        "line": 158,
         "source": "Label(\"Move Selected Here\", systemImage: \"arrow.right.doc.on.clipboard\")",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/FolderTreeRow.swift",
-        "line": 166,
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/FolderTreeRow.swift",
+        "line": 164,
         "source": "Label(\"Copy Selected Here\", systemImage: \"doc.on.doc\")",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/FolderTreeRow.swift",
-        "line": 176,
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/FolderTreeRow.swift",
+        "line": 174,
         "source": "Label(\"New Folder\", systemImage: \"folder.badge.plus\")",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/FolderTreeRow.swift",
-        "line": 185,
-        "source": "Label(\"Rename\u2026\", systemImage: \"pencil\")",
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/FolderTreeRow.swift",
+        "line": 183,
+        "source": "Label(\"Rename…\", systemImage: \"pencil\")",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/FolderTreeRow.swift",
-        "line": 193,
-        "source": "Label(\"Move Folder to\u2026\", systemImage: \"folder.badge.gearshape\")",
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/FolderTreeRow.swift",
+        "line": 191,
+        "source": "Label(\"Move Folder to…\", systemImage: \"folder.badge.gearshape\")",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/FolderTreeRow.swift",
-        "line": 202,
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/FolderTreeRow.swift",
+        "line": 200,
         "source": "Label(Self.trashMenuTitle, systemImage: \"trash\")",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/FolderTreeRow.swift",
-        "line": 217,
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/FolderTreeRow.swift",
+        "line": 215,
         "source": "Label(\"Reveal in Finder\", systemImage: \"folder\")",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/FolderTreeRow.swift",
-        "line": 225,
-        "source": "Label(\"Show Trash\u2026\", systemImage: \"trash.circle\")",
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/FolderTreeRow.swift",
+        "line": 223,
+        "source": "Label(\"Show Trash…\", systemImage: \"trash.circle\")",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
         "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/MaskListRow.swift",
-        "line": 46,
+        "line": 72,
         "source": "Label(\"Delete\", systemImage: \"trash\")",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
         "file": "src/apple/Maple/Views/PhoneSelectionBar.swift",
-        "line": 113,
-        "source": "Button(\"Export\u2026\", systemImage: \"square.and.arrow.up\") {",
+        "line": 114,
+        "source": "Button(\"Export…\", systemImage: \"square.and.arrow.up\") {",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
         "file": "src/apple/Maple/Views/PhoneSelectionBar.swift",
-        "line": 124,
-        "source": "Button(\"Move to\u2026\", systemImage: \"folder\") {",
+        "line": 125,
+        "source": "Button(\"Move to…\", systemImage: \"folder\") {",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
         "file": "src/apple/Maple/Views/PhoneSelectionBar.swift",
-        "line": 137,
-        "source": "\"Edit Metadata\u2026\", systemImage: \"pencil.and.list.clipboard\", action: onEditMetadata",
+        "line": 138,
+        "source": "\"Edit Metadata…\", systemImage: \"pencil.and.list.clipboard\", action: onEditMetadata",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
         "file": "src/apple/Maple/Views/PhoneSelectionBar.swift",
-        "line": 142,
-        "source": "Button(\"Batch Rename\u2026\", systemImage: \"textformat\", action: onBatchRename)",
+        "line": 143,
+        "source": "Button(\"Batch Rename…\", systemImage: \"textformat\", action: onBatchRename)",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
         "file": "src/apple/Maple/Views/PhoneSelectionBar.swift",
-        "line": 147,
-        "source": "\"Sync Settings\u2026\", systemImage: \"arrow.triangle.2.circlepath\", action: onSyncSettings",
+        "line": 148,
+        "source": "\"Sync Settings…\", systemImage: \"arrow.triangle.2.circlepath\", action: onSyncSettings",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
         "file": "src/apple/Maple/Views/PhoneSelectionBar.swift",
-        "line": 152,
-        "source": "Button(\"Paste Settings\u2026\", systemImage: \"doc.on.clipboard\", action: onPasteSettings)",
+        "line": 153,
+        "source": "Button(\"Paste Settings…\", systemImage: \"doc.on.clipboard\", action: onPasteSettings)",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
         "file": "src/apple/Maple/Views/PhoneSelectionBar.swift",
-        "line": 156,
-        "source": "Button(\"Merge to Panorama\u2026\", systemImage: \"photo.stack\", action: onMergePanorama)",
+        "line": 157,
+        "source": "Button(\"Merge to Panorama…\", systemImage: \"photo.stack\", action: onMergePanorama)",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
         "file": "src/apple/Maple/Views/PhoneSelectionBar.swift",
-        "line": 160,
+        "line": 161,
         "source": "Button(\"Move to Trash\", systemImage: \"trash\", role: .destructive) {",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
         "file": "src/apple/Maple/Views/PhoneSelectionBar.swift",
-        "line": 167,
+        "line": 168,
         "source": "Label(\"More\", systemImage: \"ellipsis.circle\")",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
         "file": "src/apple/Maple/Views/PhoneTabShell.swift",
-        "line": 229,
+        "line": 146,
         "source": "Tab(\"Library\", systemImage: \"photo.on.rectangle.angled\", value: \"library\") {",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
         "file": "src/apple/Maple/Views/PhoneTabShell.swift",
-        "line": 384,
+        "line": 248,
         "source": "Tab(\"Settings\", systemImage: \"gearshape\", value: \"settings\") {",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
@@ -1417,50 +1417,50 @@
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/SMBFolderTreeRow.swift",
-        "line": 153,
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/SMBFolderTreeRow.swift",
+        "line": 165,
         "source": "Label(\"Move Selected Here\", systemImage: \"arrow.right.doc.on.clipboard\")",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/SMBFolderTreeRow.swift",
-        "line": 159,
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/SMBFolderTreeRow.swift",
+        "line": 171,
         "source": "Label(\"Copy Selected Here\", systemImage: \"doc.on.doc\")",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/SMBFolderTreeRow.swift",
-        "line": 169,
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/SMBFolderTreeRow.swift",
+        "line": 181,
         "source": "Label(\"New Folder\", systemImage: \"folder.badge.plus\")",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/SMBFolderTreeRow.swift",
-        "line": 178,
-        "source": "Label(\"Rename\u2026\", systemImage: \"pencil\")",
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/SMBFolderTreeRow.swift",
+        "line": 190,
+        "source": "Label(\"Rename…\", systemImage: \"pencil\")",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/SMBFolderTreeRow.swift",
-        "line": 186,
-        "source": "Label(\"Move Folder to\u2026\", systemImage: \"folder.badge.gearshape\")",
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/SMBFolderTreeRow.swift",
+        "line": 198,
+        "source": "Label(\"Move Folder to…\", systemImage: \"folder.badge.gearshape\")",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/SMBFolderTreeRow.swift",
-        "line": 195,
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/SMBFolderTreeRow.swift",
+        "line": 207,
         "source": "Label(\"Move to Trash\", systemImage: \"trash\")",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/SMBFolderTreeRow.swift",
-        "line": 203,
-        "source": "Label(\"Show Trash\u2026\", systemImage: \"trash.circle\")",
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/SMBFolderTreeRow.swift",
+        "line": 215,
+        "source": "Label(\"Show Trash…\", systemImage: \"trash.circle\")",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/SMBFolderTreeRow.swift",
-        "line": 211,
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/SMBFolderTreeRow.swift",
+        "line": 223,
         "source": "Label(\"Refresh\", systemImage: \"arrow.clockwise\")",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
@@ -1484,103 +1484,103 @@
       },
       {
         "file": "src/apple/Packages/MapleUI/Sources/MapleUIGallery/AtomsGalleryView.swift",
-        "line": 206,
+        "line": 214,
         "source": "return Image(systemName: \"mountain.2.fill\")",
         "reason": "Native Image/UIImage-producing placeholder API. The public image provider requires a platform image rather than a View."
       },
       {
         "file": "src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiVectorscope.swift",
-        "line": 138,
+        "line": 157,
         "source": "Image(systemName: \"person\").resizable().symbolRenderingMode(.monochrome))",
         "reason": "Canvas Image legend for the skin-angle cone, retained as a data-rendering glyph rather than chrome."
       },
       {
-        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/FloatingImageHeader.swift",
-        "line": 31,
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleCanvasUI/FloatingImageHeader.swift",
+        "line": 52,
         "source": "Image(systemName: \"chevron.left\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
       },
       {
         "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
-        "line": 31,
+        "line": 82,
         "source": "Image(systemName: \"arrow.uturn.backward\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
       },
       {
         "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
-        "line": 56,
+        "line": 103,
         "source": "systemImage: \"circle.lefthalf.filled\"",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
       },
       {
         "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
-        "line": 66,
+        "line": 113,
         "source": "Label(\"Redo\", systemImage: \"arrow.uturn.forward\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
       },
       {
         "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
-        "line": 74,
+        "line": 129,
         "source": "Label(\"Photo Info\", systemImage: \"info.circle\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
       },
       {
         "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
-        "line": 79,
-        "source": "Label(\"Share / Export\u2026\", systemImage: \"square.and.arrow.up\")",
+        "line": 134,
+        "source": "Label(\"Share / Export…\", systemImage: \"square.and.arrow.up\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
       },
       {
         "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
-        "line": 84,
+        "line": 139,
         "source": "Label(\"Show Vectorscope\", systemImage: \"circle.hexagongrid\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
       },
       {
         "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
-        "line": 90,
+        "line": 145,
         "source": "Label(\"Show Scopes\", systemImage: \"waveform.path.ecg.rectangle\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
       },
       {
         "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
-        "line": 100,
+        "line": 155,
         "source": "Label(\"Zoom to Fit\", systemImage: \"arrow.up.left.and.arrow.down.right\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
       },
       {
         "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
-        "line": 142,
+        "line": 168,
         "source": "Label(\"Zoom to Fill\", systemImage: \"aspectratio\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls; fill zoom stop added by #5710."
       },
       {
         "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
-        "line": 109,
+        "line": 174,
         "source": "Image(systemName: \"ellipsis\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
       },
       {
         "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/EditorAutoButton.swift",
-        "line": 15,
+        "line": 14,
         "source": "Image(systemName: \"wand.and.rays\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
       },
       {
         "file": "src/apple/Maple/Views/PreviewView.swift",
-        "line": 234,
+        "line": 282,
         "source": "Image(systemName: \"pencil\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
       },
       {
         "file": "src/apple/Maple/Views/PreviewView.swift",
-        "line": 246,
+        "line": 295,
         "source": "Image(systemName: \"info.circle\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
       },
       {
         "file": "src/apple/Maple/Views/PreviewView.swift",
-        "line": 250,
+        "line": 265,
         "source": "Image(systemName: playsMotionClip ? \"stop.circle\" : \"play.circle\")",
         "reason": "Motion Photo play/stop sits in the same approved native Photos-style header (#4003, #5447): SF Symbols with native Liquid Glass controls."
       }

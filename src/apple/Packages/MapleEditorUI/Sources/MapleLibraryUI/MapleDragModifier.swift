@@ -23,8 +23,8 @@ import UniformTypeIdentifiers
   import AppKit
 #endif
 
-enum MapleDragModifier {
-  static func isCopyRequested() -> Bool {
+public enum MapleDragModifier {
+  public static func isCopyRequested() -> Bool {
     #if os(macOS)
       return NSEvent.modifierFlags.contains(.option)
     #else
@@ -42,7 +42,7 @@ extension View {
   /// unavailable before macOS 26 — this repo targets 14). Route every URL
   /// drop target through here so a new call site can't silently bind the
   /// wrong overload (#2950).
-  func urlDropDestination(
+  public func urlDropDestination(
     isTargeted: @escaping (Bool) -> Void = { _ in },
     perform handler: @escaping ([URL]) -> Bool
   ) -> some View {

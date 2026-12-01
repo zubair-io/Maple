@@ -1,8 +1,8 @@
 // LibrarySidebarVMTests.swift — unit tests for the pure helpers in
-// `Maple/Views/LibrarySidebar+VM.swift`.
+// `MapleLibraryUI/LibrarySidebar+VM.swift`.
 //
-// Lives in the MapleTests Xcode target (not MapleCore) because
-// `LibrarySidebarVM` is declared in the app target, per the `+VM.swift`
+// Lives in the MapleTests Xcode target because
+// `LibrarySidebarVM` is declared beside the sidebar in MapleLibraryUI, per the `+VM.swift`
 // co-location pattern.
 //
 // Focus: the #2925 hiding rule. Hiding a section is cheap to get right and
@@ -13,6 +13,7 @@ import Foundation
 import XCTest
 
 @testable import Maple
+@testable import MapleLibraryUI
 
 final class LibrarySidebarVMTests: XCTestCase {
 
