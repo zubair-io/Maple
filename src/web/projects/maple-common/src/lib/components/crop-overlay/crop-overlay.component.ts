@@ -34,6 +34,7 @@ import { defaultCrop } from '../../models/adjustment-model';
 import { focusedImageDims, hostLocalPoint, observeHostSize } from './overlay-host';
 import {
   type CropHandle,
+  cursorFor,
   type Footprint,
   cropRectToPx,
   fitFootprint,
@@ -206,26 +207,5 @@ export class CropOverlayComponent implements AfterViewInit, OnDestroy {
 
   private localPoint(ev: PointerEvent): { px: number; py: number } {
     return hostLocalPoint(this.host.nativeElement, ev);
-  }
-}
-
-function cursorFor(handle: CropHandle | null): string {
-  switch (handle) {
-    case 'tl':
-    case 'br':
-      return 'nwse-resize';
-    case 'tr':
-    case 'bl':
-      return 'nesw-resize';
-    case 't':
-    case 'b':
-      return 'ns-resize';
-    case 'l':
-    case 'r':
-      return 'ew-resize';
-    case 'move':
-      return 'move';
-    default:
-      return 'default';
   }
 }

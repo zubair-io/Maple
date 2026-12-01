@@ -111,6 +111,27 @@ export function hitTestHandle(
   return null;
 }
 
+export function cursorFor(handle: CropHandle | null): string {
+  switch (handle) {
+    case 'tl':
+    case 'br':
+      return 'nwse-resize';
+    case 'tr':
+    case 'bl':
+      return 'nesw-resize';
+    case 't':
+    case 'b':
+      return 'ns-resize';
+    case 'l':
+    case 'r':
+      return 'ew-resize';
+    case 'move':
+      return 'move';
+    default:
+      return 'default';
+  }
+}
+
 /** Resize options for a handle drag. `aspect` (width / height of the FINAL
  *  image-space rect) locks the proportions; `null` is a free crop. */
 export interface ResizeOptions {

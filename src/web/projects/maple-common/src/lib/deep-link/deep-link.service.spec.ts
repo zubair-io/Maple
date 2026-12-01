@@ -109,4 +109,35 @@ describe('DeepLinkService', () => {
     // neither path nor query matches a deep link, so no navigation.
     expect(router.navigate).not.toHaveBeenCalled();
   });
+
+  it('reads the query when the /library/editor segment is not a wrapped maple link', () => {
+    service.resolve('https://app.example/library/editor/abc?image=xyz');
+    expect(router.navigate).toHaveBeenCalledTimes(1);
+    expect(router.navigate).toHaveBeenCalledWith(['/view', 'xyz']);
+  });
+
+  it('reads the query when the wrapped segment cannot be decoded', () => {
+    service.resolve('https://app.example/library/editor/%E0%A4%A?source=src1');
+    expect(router.navigate).toHaveBeenCalledTimes(1);
+    expect(router.navigate).toHaveBeenCalledWith(['/library'], { queryParams: { source: 'src1' } });
+  });
+
+  it('prefers ?image over ?source when both are present', () => {
+    service.resolve('https://app.example/?image=xyz&source=src1');
+    expect(router.navigate).toHaveBeenCalledTimes(1);
+    expect(router.navigate).toHaveBeenCalledWith(['/view', 'xyz']);
+  });
+
+  it('routes maple://browse and maple://edit by decoded path segments', () => {
+    service.resolve('maple://browse/photos/2024/My%20Trip');
+    expect(router.navigate).toHaveBeenLastCalledWith(['/browse', 'photos', '2024', 'My Trip']);
+    service.resolve('maple://edit/photos/a.dng');
+    expect(router.navigate).toHaveBeenLastCalledWith(['/edit', 'photos', 'a.dng']);
+  });
+
+  it('ignores maple://browse with no path and maple://source with no id', () => {
+    service.resolve('maple://browse/');
+    service.resolve('maple://source/');
+    expect(router.navigate).not.toHaveBeenCalled();
+  });
 });

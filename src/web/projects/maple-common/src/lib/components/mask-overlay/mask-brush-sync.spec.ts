@@ -292,4 +292,54 @@ describe('BrushRasterSync', () => {
     new BrushRasterSync(io).sync(layers);
     expect(io.uploads).toHaveLength(0);
   });
+
+  it('drops the queued update when the stroke returns to what is in flight (#4416)', async () => {
+    const first = [dab(0.2)];
+    const io = makeIo([brushLayer(first)]);
+    const sync = new BrushRasterSync(io);
+    sync.sync(io.layers);
+
+    io.layers = [brushLayer([dab(0.2), dab(0.4)])];
+    sync.sync(io.layers);
+    io.layers = [brushLayer(first)];
+    sync.sync(io.layers);
+
+    io.resolveOldest(7);
+    await flush();
+    expect(io.uploads.map((upload) => upload.digest)).toEqual([brushDigest(first)]);
+    expect(io.released).toEqual([]);
+    expect(io.adoptions).toBe(1);
+  });
+
+  it('drops the queued update when the layer stops being a brush mid-flight', async () => {
+    const io = makeIo([brushLayer([dab(0.2)])]);
+    const sync = new BrushRasterSync(io);
+    sync.sync(io.layers);
+    io.layers = [brushLayer([dab(0.2), dab(0.4)])];
+    sync.sync(io.layers);
+
+    io.layers = [{ mask: { kind: 'everywhere' }, adjustments: {} }];
+    sync.sync(io.layers);
+    io.resolveOldest(7);
+    await flush();
+
+    expect(io.uploads).toHaveLength(1);
+    expect(io.released).toEqual([7]);
+  });
+
+  it('drops the queued update when the layer is removed mid-flight', async () => {
+    const io = makeIo([brushLayer([dab(0.2)])]);
+    const sync = new BrushRasterSync(io);
+    sync.sync(io.layers);
+    io.layers = [brushLayer([dab(0.2), dab(0.4)])];
+    sync.sync(io.layers);
+
+    io.layers = [];
+    sync.sync(io.layers);
+    io.resolveOldest(7);
+    await flush();
+
+    expect(io.uploads).toHaveLength(1);
+    expect(io.released).toEqual([7]);
+  });
 });
