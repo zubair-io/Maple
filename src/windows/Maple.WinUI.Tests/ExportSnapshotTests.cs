@@ -1,4 +1,3 @@
-using System.Net;
 using Maple.WinUI.Models;
 using Maple.WinUI.Services.Export;
 using Maple.WinUI.Services.Xmp;
@@ -8,25 +7,10 @@ namespace Maple.WinUI.Tests;
 
 public sealed class ExportSnapshotTests
 {
-    [Theory]
-    [InlineData(401)]
-    [InlineData(403)]
-    [InlineData(500)]
-    [InlineData(503)]
-    public async Task Cloud_export_does_not_turn_http_failure_into_default_edits(int status)
-    {
-        using var response = new HttpResponseMessage((HttpStatusCode)status);
-        await Assert.ThrowsAsync<HttpRequestException>(() => ExportSnapshot.ReadSidecarResponseAsync(response, CancellationToken.None));
-    }
-
     [Fact]
-    public async Task Only_missing_sidecar_means_default_edits()
+    public void Broken_sidecar_is_not_exported_as_default_edits()
     {
-        using var absent = new HttpResponseMessage(HttpStatusCode.NotFound);
-        Assert.Null(await ExportSnapshot.ReadSidecarResponseAsync(absent, CancellationToken.None));
-        using var present = new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent("<broken") };
-        var xml = await ExportSnapshot.ReadSidecarResponseAsync(present, CancellationToken.None);
-        Assert.Throws<InvalidDataException>(() => ExportSnapshot.Serialize(xml));
+        Assert.Throws<InvalidDataException>(() => ExportSnapshot.Serialize("<broken"));
     }
 
     [Fact]

@@ -40,14 +40,14 @@ namespace Maple.WinUI
             // JPEG/TIFF) — silently skip non-RAW members of the selection so
             // a CR2+JPG pair range-select still stitches the RAWs.
             var frames = ViewModel.SelectedPhotos
-                .Where(p => !p.IsCloud && IsRawFrame(p.FilePath))
+                .Where(p => IsRawFrame(p.FilePath))
                 .Select(p => p.FilePath)
                 .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
                 .ToList();
             if (frames.Count < 2)
             {
                 await ShowMessageAsync("Panorama",
-                    "Select two or more local RAW frames in the grid first "
+                    "Select two or more RAW frames in the grid first "
                     + "(Ctrl-click or Shift-click; JPEG/TIFF frames are skipped). "
                     + "Frames stitch in filename order.");
                 return;

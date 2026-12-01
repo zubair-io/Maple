@@ -44,7 +44,7 @@ namespace Maple.WinUI.ViewModels
 
         [ObservableProperty] private string? _thumbnailPath;
         /// <summary>Selected-photo preview: developed from local saved adjustments,
-        /// server derivative for cloud, or embedded pixels for an unedited photo.</summary>
+        /// or embedded pixels for an unedited photo.</summary>
         [ObservableProperty] private string? _previewPath;
 
         // --- Inline rename (#2639) ---
@@ -61,20 +61,6 @@ namespace Maple.WinUI.ViewModels
         /// field as a ToolTip; null once the field is clean or closed.</summary>
         [ObservableProperty] private string? _renameError;
 
-        /// <summary>Cloud asset marker (#2588): the photo lives on a Maple
-        /// Self-Hosted server, addressed by slug:relPath. Cloud assets browse,
-        /// preview and cull; editing needs the original locally.</summary>
-        public bool IsCloud { get; init; }
-        public string? CloudAddress { get; init; }
-        /// <summary>The server's thumbnail token from the listing; null when
-        /// the listing carried none.</summary>
-        public string? ThumbVersion { get; init; }
-        /// <summary>Locally cached original for a cloud asset (download-to-edit).
-        /// Null until the first Edit entry downloads it.</summary>
-        public string? LocalCachePath { get; set; }
-        /// <summary>The path decode/develop/export should read: the local cache
-        /// for a downloaded cloud asset, the file itself otherwise.</summary>
-        public string EditPath => LocalCachePath ?? FilePath;
         /// <summary>The same-stem JPEG folded into this RAW's tile (#5050):
         /// move, rename and trash carry it with the RAW.</summary>
         [ObservableProperty]

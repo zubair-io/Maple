@@ -6,19 +6,6 @@ namespace Maple.WinUI.Tests;
 
 public sealed class MetadataPatchTests
 {
-    [Fact]
-    public void UnchangedAndClearHaveDifferentWireSemantics()
-    {
-        var current = new MetadataValues(4, "pick", "red", new[] { "old" });
-        Assert.Empty(new MetadataPatch().CloudFields(current));
-        var clear = new MetadataPatch(0, "none", true, null, KeywordOperation.Replace, Array.Empty<string>());
-        var fields = clear.CloudFields(current);
-        Assert.Equal(0, fields["rating"]);
-        Assert.Equal("unflagged", fields["flag"]);
-        Assert.Null(fields["colorLabel"]);
-        Assert.Empty(Assert.IsType<string[]>(fields["keywords"]));
-    }
-
     [Theory]
     [InlineData(KeywordOperation.Keep, "one,two")]
     [InlineData(KeywordOperation.Add, "one,two,three")]

@@ -25,18 +25,17 @@ namespace Maple.WinUI
     ///
     /// Scope discipline (the wave's brief): every row surfaces state that
     /// already exists in code — the persisted <see cref="AppSettings"/>
-    /// fields, the cloud session, the on-disk caches, and the app
-    /// identity. Edits persist through <see cref="AppSettings.Update"/>
-    /// (the #2948 reload-then-write invariant); actions that already have
-    /// a UI (cloud connect, sidebar preference) route through the exact
-    /// MainWindow handlers that own them, passed in as callbacks.
+    /// fields, the on-disk caches, and the app identity. Edits persist
+    /// through <see cref="AppSettings.Update"/> (the #2948
+    /// reload-then-write invariant); the sidebar preference, which already
+    /// has a UI, routes through the MainWindow handler that owns it, passed
+    /// in as a callback.
     /// </summary>
     public sealed class SettingsWindow : Window
     {
         private static readonly (string Id, string Label, string IconName)[] Sections =
         {
             ("library", "Library", "folder"),
-            ("cloud", "Maple Cloud", "cloud"),
             ("interface", "Interface", "sidebar"),
             ("pano", "Panorama", "photos"),
             ("storage", "Storage", "album-stack"),
@@ -47,8 +46,6 @@ namespace Maple.WinUI
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Maple");
 
         private readonly EditSessionViewModel _viewModel;
-        private readonly Action _openCloudConnect;
-        private readonly Func<bool, string?> _setCloudFiles;
         private readonly Action<bool> _setSidebarVisible;
 
         private readonly MuiSettingsShell _shell = new() { NavWidth = 220, PaneMaxWidth = 640 };
@@ -63,13 +60,10 @@ namespace Maple.WinUI
         private CancellationTokenSource? _mlMatcherDownload;
 
         public SettingsWindow(
-            EditSessionViewModel viewModel, Action openCloudConnect, Action<bool> setSidebarVisible,
-            Func<bool, string?> setCloudFiles)
+            EditSessionViewModel viewModel, Action<bool> setSidebarVisible)
         {
             _viewModel = viewModel;
-            _openCloudConnect = openCloudConnect;
             _setSidebarVisible = setSidebarVisible;
-            _setCloudFiles = setCloudFiles;
 
             Title = "Maple Settings";
             Closed += (_, _) => _mlMatcherDownload?.Cancel();
@@ -137,7 +131,6 @@ namespace Maple.WinUI
             _paneHost.Children.Clear();
             switch (_activeSectionId)
             {
-                case "cloud": BuildCloudSection(); break;
                 case "interface": BuildInterfaceSection(); break;
                 case "pano": BuildPanoSection(); break;
                 case "storage": BuildStorageSection(); break;
@@ -197,64 +190,6 @@ namespace Maple.WinUI
                 : folders.Select((folder, i) => new MuiSettingsSectionRow(
                     $"folder-{i}", folder, "folder", describe(folder))).ToList();
 
-        // --- Maple Cloud ---
-
-        private void BuildCloudSection()
-        {
-            var settings = AppSettings.Load();
-            var connect = new MuiButton { Label = "Connect to Maple Cloud…", Variant = MuiButtonVariant.Secondary };
-            connect.Click += (_, _) => _openCloudConnect();
-
-            // #2589: File Explorer sync root. Route through MainWindow's
-            // handler (the single owner of the sync-root lifecycle + the
-            // persisted flag), then re-sync the visual from what actually
-            // persisted — a failed registration leaves the box unchecked
-            // with the failure shown, instead of a checked box that lies.
-            var explorerToggle = new MuiCheckbox
-            {
-                Label = "Show Maple Cloud in File Explorer",
-                IsThreeState = false,               // binary setting
-                CheckedState = settings.CloudFilesEnabled,
-            };
-            var explorerStatus = new MuiStatusText { State = MuiStatusTextState.Idle };
-            explorerToggle.Click += (_, _) =>
-            {
-                var error = _setCloudFiles(explorerToggle.CheckedState == true);
-                explorerToggle.CheckedState = AppSettings.Load().CloudFilesEnabled;
-                if (error != null)
-                {
-                    explorerStatus.State = MuiStatusTextState.Error;
-                    explorerStatus.Text = error;
-                }
-                else
-                {
-                    explorerStatus.State = MuiStatusTextState.Idle;
-                    explorerStatus.Text = string.Empty;
-                }
-            };
-            var explorerContent = new StackPanel { Spacing = 6 };
-            explorerContent.Children.Add(explorerToggle);
-            explorerContent.Children.Add(explorerStatus);
-
-            _paneHost.Children.Add(new MuiSettingsSection
-            {
-                Title = "MAPLE CLOUD",
-                Rows = new[]
-                {
-                    new MuiSettingsSectionRow("server", "Server", "cloud",
-                        settings.CloudServerUrl ?? "Not configured"),
-                    new MuiSettingsSectionRow("session", "Session", "person-circle",
-                        _viewModel.CloudStatus),
-                    new MuiSettingsSectionRow("connect", "Connection", null,
-                        "Sign-in happens in your browser via the server's passkey flow; the app stores only a device refresh token, protected with Windows DPAPI.",
-                        connect, StartExpanded: true),
-                    new MuiSettingsSectionRow("explorer", "File Explorer", "folder",
-                        "Adds a \"Maple Cloud\" folder to your user profile with placeholder files that download on demand. Right-click a file for \"Always keep on this device\". Deleting a cloud item moves it to Maple Cloud Trash. Renaming cloud items is disabled. Files copied into this folder stay local and do not upload; import them in Maple.",
-                        explorerContent, StartExpanded: true),
-                },
-            });
-        }
-
         // --- Interface ---
 
         private void BuildInterfaceSection()
@@ -302,7 +237,7 @@ namespace Maple.WinUI
                         "Show the folders sidebar in wide Browse windows; the choice persists across launches.",
                         sidebarToggle, StartExpanded: true),
                     new MuiSettingsSectionRow("raw-jpeg-stacks", "RAW+JPEG pairs", null,
-                        "Applies to local folders; each Maple Cloud server keeps its own setting.",
+                        "Applies to local folders.",
                         stacksContent, StartExpanded: true),
                 },
             });
@@ -483,24 +418,20 @@ namespace Maple.WinUI
                     ? (long?)null
                     : measured.Sum(bytes => bytes ?? 0);
                 var unreachableRoots = measured.Count(bytes => bytes == null);
-                var sizes = new[]
-                {
-                    StorageReport.TryDirectorySizeBytes(Path.Combine(MapleAppData, "local-cache")),
-                    StorageReport.TryDirectorySizeBytes(Path.Combine(MapleAppData, "cloud")),
-                };
+                var localCache = StorageReport.TryDirectorySizeBytes(Path.Combine(MapleAppData, "local-cache"));
                 var logPath = Path.Combine(MapleAppData, "maple.log");
                 long? logSize = null;
                 try { if (File.Exists(logPath)) logSize = new FileInfo(logPath).Length; }
                 catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
 
                 queue.TryEnqueue(() => section.Rows = BuildStorageRows(
-                    null, libraryThumbs, unreachableRoots, sizes[0], sizes[1], logSize));
+                    null, libraryThumbs, unreachableRoots, localCache, logSize));
             });
         }
 
         private static IReadOnlyList<MuiSettingsSectionRow> BuildStorageRows(
             string? pendingText, long? libraryThumbs = null, int unreachableRoots = 0,
-            long? localCache = null, long? cloud = null, long? log = null)
+            long? localCache = null, long? log = null)
         {
             // Null size = the probe couldn't measure (missing directory, or
             // unreadable/offline) — say so rather than claiming "empty";
@@ -528,8 +459,6 @@ namespace Maple.WinUI
                     libraryThumbsText),
                 new MuiSettingsSectionRow("local-cache", "Local preview cache", "album-stack",
                     Describe(Path.Combine(MapleAppData, "local-cache"), localCache)),
-                new MuiSettingsSectionRow("cloud-cache", "Cloud originals & thumbnails", "cloud",
-                    Describe(Path.Combine(MapleAppData, "cloud"), cloud)),
                 new MuiSettingsSectionRow("log", "Diagnostics log", "info",
                     Describe(Path.Combine(MapleAppData, "maple.log"), log)),
                 new MuiSettingsSectionRow("settings-file", "Settings file", "gear",
@@ -552,7 +481,7 @@ namespace Maple.WinUI
                     new MuiSettingsSectionRow("version", "Maple", "info", $"Version {version}"),
                     new MuiSettingsSectionRow("app-id", "Application ID", null, "app.justmaple.aperture"),
                     new MuiSettingsSectionRow("integration", "Windows integration", null,
-                        "Registered for the maple-app:// sign-in callback and RAW file types (first launch)."),
+                        "Registered for RAW file types (first launch)."),
                 },
             });
         }

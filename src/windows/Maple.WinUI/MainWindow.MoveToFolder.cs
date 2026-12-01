@@ -39,16 +39,12 @@ namespace Maple.WinUI
 
         private async Task RunMoveToFolderAsync()
         {
-            var selection = ViewModel.SelectedPhotos;
-            var eligible = EditSessionViewModel.DragMoveEligible(selection);
+            var eligible = ViewModel.SelectedPhotos;
             if (eligible.Count == 0)
             {
-                await ShowMessageAsync("Move to Folder",
-                    "Select one or more local photos in the grid first "
-                    + "(Cloud photos can't be moved here yet — move them from the source library).");
+                await ShowMessageAsync("Move to Folder", "Select one or more photos in the grid first.");
                 return;
             }
-            var skippedCloud = selection.Count - eligible.Count;
 
             var folders = FlattenFolderTree(ViewModel.FolderTree);
             if (folders.Count == 0)
@@ -83,7 +79,7 @@ namespace Maple.WinUI
             {
                 Variant = MuiTextVariant.Body,
                 ColorRole = MuiTextColorRole.Muted,
-                Text = BuildMoveToFolderSummary(eligible.Count, skippedCloud),
+                Text = BuildMoveToFolderSummary(eligible.Count),
             };
 
             var content = new StackPanel { Spacing = 10, Width = 420 };
@@ -120,14 +116,8 @@ namespace Maple.WinUI
             await RunDragMoveAsync(eligible, destination.Path, mode);
         }
 
-        private static string BuildMoveToFolderSummary(int eligibleCount, int skippedCloud)
-        {
-            var selectedText = $"{eligibleCount} photo{(eligibleCount == 1 ? "" : "s")} selected.";
-            return skippedCloud > 0
-                ? selectedText + $" {skippedCloud} Cloud photo{(skippedCloud == 1 ? "" : "s")} skipped "
-                                + "(can't move here yet)."
-                : selectedText;
-        }
+        private static string BuildMoveToFolderSummary(int eligibleCount) =>
+            $"{eligibleCount} photo{(eligibleCount == 1 ? "" : "s")} selected.";
 
         /// <summary>Depth-first flatten of the FOLDERS sidebar tree, using
         /// each node's already-realized Children. Mirrors the drag-and-drop

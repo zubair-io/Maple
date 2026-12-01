@@ -9,8 +9,7 @@
 // unlike the Apple sibling (#2645, which also has SMB and Cloud rows to
 // gate) or the Web sibling (#2643, which disables Rename/Trash on a library
 // root because its server-side "library" identity can't survive a path
-// change), this tree is 100% local Filesystem/SMB (Cloud lives in its own
-// "MAPLE CLOUD" ListView, not this TreeView — MainWindow.xaml), and
+// change), this tree is 100% local Filesystem/SMB, and
 // LocalFileOperations.Folders.cs already performs a real rename/move/trash
 // on a root exactly like any other directory. So instead of disabling those
 // actions on a root, a root rename/trash here is followed by rewriting the

@@ -9,7 +9,7 @@ namespace Maple.WinUI.Tests
         private static readonly PhotoItem A = new() { FileName = "a" };
         private static readonly PhotoItem B = new() { FileName = "b" };
         private static readonly PhotoItem C = new() { FileName = "c" };
-        private static readonly PhotoItem Cloud = new() { FileName = "cloud" };
+        private static readonly PhotoItem Other = new() { FileName = "other" };
         private static readonly PhotoItem[] Nothing = Array.Empty<PhotoItem>();
 
         private static SavedPreviewDeferral Editing(params PhotoItem[] inFlight) =>
@@ -49,12 +49,12 @@ namespace Maple.WinUI.Tests
         [Fact]
         public void Request_InEdit_AfterAnAcknowledgedAutosave_IsOwedUntilEditIsLeft()
         {
-            var (inEdit, start) = Editing(A).Request(Cloud);
+            var (inEdit, start) = Editing(A).Request(Other);
             var left = inEdit.Enter(ShellMode.Preview, Nothing);
 
             Assert.False(start);
-            Assert.Equal(new[] { A, Cloud }, left.Release);
-            Assert.True(left.Next.Request(Cloud).Start);
+            Assert.Equal(new[] { A, Other }, left.Release);
+            Assert.True(left.Next.Request(Other).Start);
         }
 
         [Fact]
@@ -228,15 +228,11 @@ namespace Maple.WinUI.Tests
         }
 
         [Theory]
-        [InlineData(true, false, false, SavedPreviewReleaseAction.RefreshThumbnail)]
-        [InlineData(true, true, true, SavedPreviewReleaseAction.RefreshThumbnail)]
-        [InlineData(true, true, false, SavedPreviewReleaseAction.Drop)]
-        [InlineData(false, false, false, SavedPreviewReleaseAction.Drop)]
-        [InlineData(false, true, true, SavedPreviewReleaseAction.Drop)]
-        public void ClassifyUnselected_RefreshesOnlyWhatCanBeRefreshed(
-            bool listed, bool cloud, bool cloudRefreshable, SavedPreviewReleaseAction expected)
+        [InlineData(true, SavedPreviewReleaseAction.RefreshThumbnail)]
+        [InlineData(false, SavedPreviewReleaseAction.Drop)]
+        public void ClassifyUnselected_RefreshesOnlyListedPhotos(bool listed, SavedPreviewReleaseAction expected)
         {
-            Assert.Equal(expected, SavedPreviewDeferral.ClassifyUnselected(listed, cloud, cloudRefreshable));
+            Assert.Equal(expected, SavedPreviewDeferral.ClassifyUnselected(listed));
         }
 
         [Fact]

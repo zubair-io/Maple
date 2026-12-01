@@ -83,12 +83,6 @@ namespace Maple.WinUI.ViewModels
 
             var newName = typed.Trim();
 
-            if (photo.IsCloud)
-            {
-                photo.RenameError = "Cloud photos can't be renamed here yet — rename them from the source library.";
-                return false;
-            }
-
             var validationError = FilenameValidation.ValidationError(newName);
             if (validationError != null)
             {

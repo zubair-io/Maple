@@ -21,10 +21,6 @@ namespace Maple.WinUI
         /// raises OnLaunched). Consumed exactly once at the end of OnLaunched.</summary>
         private static IReadOnlyList<string>? _pendingFileActivation;
 
-        /// <summary>Cold-start counterpart for maple-app:// sign-in callbacks —
-        /// the same before-OnLaunched window as _pendingFileActivation.</summary>
-        private static Uri? _pendingAuthCallback;
-
         internal static void OnInitialActivation(Microsoft.Windows.AppLifecycle.AppActivationArguments activation, string[] arguments)
         {
             // Unpackaged Launch.Arguments may contain the executable as well
@@ -38,8 +34,8 @@ namespace Maple.WinUI
 
         /// <summary>Activation entry: invoked by Program for both the
         /// cold-start activation and redirected activations from second
-        /// instances. Routes maple-app:// sign-in callbacks and Explorer
-        /// file activations (#2797) to the main window on the UI thread.</summary>
+        /// instances. Routes Explorer file activations (#2797) to the main
+        /// window on the UI thread.</summary>
         public static void OnRedirectedActivation(Microsoft.Windows.AppLifecycle.AppActivationArguments args)
         {
             // File activation (#2797): Explorer "Open with" / double-click on
@@ -57,46 +53,13 @@ namespace Maple.WinUI
                 return;
             }
 
-            // Registered protocol activations arrive as Protocol; a raw
-            // registry registration (or some shells) delivers the URI as a
-            // plain Launch argument instead — accept both.
-            Uri? uri = null;
-            if (args.Kind == Microsoft.Windows.AppLifecycle.ExtendedActivationKind.Protocol
-                && args.Data is Windows.ApplicationModel.Activation.IProtocolActivatedEventArgs protocol)
-            {
-                uri = protocol.Uri;
-            }
-            else if (args.Kind == Microsoft.Windows.AppLifecycle.ExtendedActivationKind.Launch
+            if (args.Kind == Microsoft.Windows.AppLifecycle.ExtendedActivationKind.Launch
                 && args.Data is Windows.ApplicationModel.Activation.ILaunchActivatedEventArgs launch)
             {
                 var arguments = Services.LaunchArguments.Parse(launch.Arguments);
-                var arg = arguments.Length == 1 ? arguments[0] : null;
-                if (arg != null && arg.StartsWith("maple-app://", StringComparison.OrdinalIgnoreCase)
-                    && Uri.TryCreate(arg, UriKind.Absolute, out var parsed))
-                {
-                    uri = parsed;
-                }
-                else if (arguments.Length > 0 && arguments.All(IsLikelyFilePath))
-                {
+                if (arguments.Length > 0 && arguments.All(IsLikelyFilePath))
                     DeliverFileActivation(arguments);
-                    return;
-                }
             }
-            if (uri == null)
-                return;
-            Maple.WinUI.Services.DiagLog.Write($"[auth] callback activation: {uri.Scheme}://{uri.Host}");
-            var captured = uri;
-            if (MainDispatcherQueue == null || _window == null)
-            {
-                // Cold start — same latch as the file activation below. Program
-                // routes the launching activation here before the XAML framework
-                // raises OnLaunched, so enqueueing now would silently drop the
-                // sign-in callback (pre-existing gap surfaced by #2797 review).
-                _pendingAuthCallback = captured;
-                return;
-            }
-            MainDispatcherQueue.TryEnqueue(() =>
-                (_window as MainWindow)?.HandleAuthCallback(captured));
         }
 
         /// <summary>Cheap string-only test for a registry-fallback file
@@ -151,7 +114,6 @@ namespace Maple.WinUI
             RawFfi.VerifyAbi();
             Maple.UI.MuiToneCurveMath.VerifyParity();
             Maple.WinUI.Services.LaunchTimeline.Mark("abi-and-parity-checks-done");
-            Maple.WinUI.Services.ProtocolRegistrar.EnsureRegistered();
             Maple.WinUI.Services.FileTypeRegistrar.EnsureRegistered();
             Maple.WinUI.Services.LaunchTimeline.Mark("registrars-done");
             MainDispatcherQueue = DispatcherQueue.GetForCurrentThread();
@@ -160,14 +122,8 @@ namespace Maple.WinUI
             _window.Activate();
             Maple.WinUI.Services.LaunchTimeline.Mark("activated");
             ((MainWindow)_window).MaybeStartLifecycleSmoke();
-            // Cold-start activations latched before the window existed (#2797):
-            // a sign-in callback that launched the app, and/or an Explorer
-            // file open.
-            if (_pendingAuthCallback is { } pendingAuth)
-            {
-                _pendingAuthCallback = null;
-                (_window as MainWindow)?.HandleAuthCallback(pendingAuth);
-            }
+            // A cold-start Explorer file open latched before the window
+            // existed (#2797).
             if (_pendingFileActivation is { } pending)
             {
                 _pendingFileActivation = null;

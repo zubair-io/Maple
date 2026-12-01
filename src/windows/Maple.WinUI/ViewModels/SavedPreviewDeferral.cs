@@ -50,8 +50,8 @@ namespace Maple.WinUI.ViewModels
         public static bool MaySettle(object? rendered, object? latestAcknowledged) =>
             latestAcknowledged == null || ReferenceEquals(latestAcknowledged, rendered);
 
-        public static SavedPreviewReleaseAction ClassifyUnselected(bool listed, bool cloud, bool cloudRefreshable) =>
-            !listed || (cloud && !cloudRefreshable)
+        public static SavedPreviewReleaseAction ClassifyUnselected(bool listed) =>
+            !listed
                 ? SavedPreviewReleaseAction.Drop
                 : SavedPreviewReleaseAction.RefreshThumbnail;
 

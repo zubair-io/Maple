@@ -19,8 +19,6 @@ namespace Maple.WinUI.ViewModels
 {
     public partial class EditSessionViewModel
     {
-        /// <summary>Cloud browsing stops the watcher (LoadCloudFolderAsync
-        /// has no local dir).</summary>
         private void WatchBrowsedFolder(string folderPath)
         {
             _libraryWatcher ??= CreateLibraryWatcher();

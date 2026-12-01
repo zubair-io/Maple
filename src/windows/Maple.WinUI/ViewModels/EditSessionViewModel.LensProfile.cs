@@ -158,8 +158,8 @@ namespace Maple.WinUI.ViewModels
             RebuildLensProfileOptions();
             _ = Task.Run(() =>
             {
-                var compatible = LensProfileStore.Compatible(photo.EditPath);
-                var auto = LensProfileStore.AssessForFile(photo.EditPath, "");
+                var compatible = LensProfileStore.Compatible(photo.FilePath);
+                var auto = LensProfileStore.AssessForFile(photo.FilePath, "");
                 OnUi(() =>
                 {
                     if (generation != _lensChoicesGeneration || !ReferenceEquals(SelectedPhoto, photo))

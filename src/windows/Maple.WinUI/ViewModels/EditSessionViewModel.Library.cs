@@ -22,6 +22,7 @@ namespace Maple.WinUI.ViewModels
         public ObservableCollection<PhotoItem> Photos { get; } = new();
         public ObservableCollection<PhotoDayGroup> PhotoGroups { get; } = new();
         public ObservableCollection<FolderNode> FolderTree { get; } = new();
+        public ObservableCollection<FolderNode> BrowseFolders { get; } = new();
 
         public List<PhotoItem> AllPhotos { get; } = new();
         public ObservableCollection<string> LibraryFolders { get; } = new();
@@ -29,7 +30,6 @@ namespace Maple.WinUI.ViewModels
 
         private readonly ThumbnailService _thumbnails = new();
         private CancellationTokenSource? _libraryCts;
-        private readonly HashSet<PhotoItem> _cloudThumbnailRequests = new();
         private HashSet<string> _localPairInventory = new(StringComparer.Ordinal);
         private bool _localFolderFoldsCase;
         private LibraryWatcher? _libraryWatcher;
@@ -41,6 +41,7 @@ namespace Maple.WinUI.ViewModels
         [ObservableProperty] private string _formatFilter = "All";
         [ObservableProperty] private int _minRatingFilter;
         [ObservableProperty] private string _flagFilter = "all";    // all | pick | reject
+        [ObservableProperty] private string _colorFilter = "all";
         [ObservableProperty] private string _searchText = string.Empty;
         /// <summary>True while a Timeline period is selected — the grid shows
         /// day-group headers. False in folder browse, where the Finder
@@ -241,6 +242,7 @@ namespace Maple.WinUI.ViewModels
         partial void OnFormatFilterChanged(string value) => ApplyFilters();
         partial void OnMinRatingFilterChanged(int value) => ApplyFilters();
         partial void OnFlagFilterChanged(string value) => ApplyFilters();
+        partial void OnColorFilterChanged(string value) => ApplyFilters();
         partial void OnSearchTextChanged(string value) => ApplyFilters();
 
         /// <summary>Filter to a timeline period (month or day), or clear with
@@ -254,32 +256,28 @@ namespace Maple.WinUI.ViewModels
 
         public void ApplyFilters()
         {
-            if (RestartTimelineForChangedFilters()) return;
             var query = FoldPhotos().AsEnumerable();
-            if (!_isCloudTimeline)
+            if (FormatFilter != "All")
+                query = query.Where(p => p.Format.Equals(FormatFilter, StringComparison.OrdinalIgnoreCase));
+            if (MinRatingFilter > 0)
+                query = query.Where(p => p.Rating >= MinRatingFilter);
+            if (ColorFilter != "all")
+                query = query.Where(p => string.Equals(p.ColorLabel, ColorFilter, StringComparison.OrdinalIgnoreCase));
+            if (FlagFilter == "pick")
+                query = query.Where(p => p.FlagStatus == "pick");
+            else if (FlagFilter == "reject")
+                query = query.Where(p => p.FlagStatus == "reject");
+            if (DateFilterStart is { } start && DateFilterEndExclusive is { } end)
+                query = query.Where(p =>
+                    TimelineViewModel.CaptureDay(p) >= start && TimelineViewModel.CaptureDay(p) < end);
+            if (!string.IsNullOrWhiteSpace(SearchText))
             {
-                if (FormatFilter != "All")
-                    query = query.Where(p => p.Format.Equals(FormatFilter, StringComparison.OrdinalIgnoreCase));
-                if (MinRatingFilter > 0)
-                    query = query.Where(p => p.Rating >= MinRatingFilter);
-                if (ColorFilter != "all")
-                    query = query.Where(p => string.Equals(p.ColorLabel, ColorFilter, StringComparison.OrdinalIgnoreCase));
-                if (FlagFilter == "pick")
-                    query = query.Where(p => p.FlagStatus == "pick");
-                else if (FlagFilter == "reject")
-                    query = query.Where(p => p.FlagStatus == "reject");
-                if (DateFilterStart is { } start && DateFilterEndExclusive is { } end)
-                    query = query.Where(p =>
-                        TimelineViewModel.CaptureDay(p) >= start && TimelineViewModel.CaptureDay(p) < end);
-                if (!string.IsNullOrWhiteSpace(SearchText))
-                {
-                    var needle = SearchText.Trim();
-                    query = query.Where(p =>
-                        p.FileName.Contains(needle, StringComparison.OrdinalIgnoreCase)
-                        || p.StackCompanion?.FileName.Contains(needle, StringComparison.OrdinalIgnoreCase) == true
-                        || p.CameraModel.Contains(needle, StringComparison.OrdinalIgnoreCase)
-                        || p.LensInfo.Contains(needle, StringComparison.OrdinalIgnoreCase));
-                }
+                var needle = SearchText.Trim();
+                query = query.Where(p =>
+                    p.FileName.Contains(needle, StringComparison.OrdinalIgnoreCase)
+                    || p.StackCompanion?.FileName.Contains(needle, StringComparison.OrdinalIgnoreCase) == true
+                    || p.CameraModel.Contains(needle, StringComparison.OrdinalIgnoreCase)
+                    || p.LensInfo.Contains(needle, StringComparison.OrdinalIgnoreCase));
             }
             // Two presentations (docs/spec/13-windows-shell.md, matching the
             // Mac BrowseGrid/AllSourcesTimeline split):
@@ -297,7 +295,7 @@ namespace Maple.WinUI.ViewModels
             // both presentations.
             // Name/rating are global sorts. Date sections would otherwise make
             // the chosen ordering appear broken at every day boundary.
-            IsDateGrouped = (!_isCloudTimeline || string.IsNullOrWhiteSpace(SearchText)) && (_isCloudTimeline || DateFilterStart != null) &&
+            IsDateGrouped = DateFilterStart != null &&
                 PhotoSort is BrowseSort.CapturedNewest or BrowseSort.CapturedOldest;
             var groups = IsDateGrouped
                 ? query
@@ -329,14 +327,12 @@ namespace Maple.WinUI.ViewModels
                     Photos.Add(item);
             }
             HasPhotos = Photos.Count > 0;
-            if (_selectedCloudFolder != null && !_isCloudTimeline && _libraryCts is { } cts)
-                HydrateNewCloudTiles(cts.Token);
         }
 
         private PhotoDayGroup BuildFlatGroup(IEnumerable<PhotoItem> query)
         {
             var flat = new PhotoDayGroup();
-            foreach (var item in _isCloudTimeline ? query : BrowseSortLogic.Order(query, PhotoSort))
+            foreach (var item in BrowseSortLogic.Order(query, PhotoSort))
                 flat.Add(item);
             return flat;
         }

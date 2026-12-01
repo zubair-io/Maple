@@ -94,7 +94,6 @@
                     <MenuFlyout Placement="BottomEdgeAlignedLeft">
                         <MenuFlyoutItem Text="Open Folder…" Click="OnOpenDirectory"
                                         KeyboardAcceleratorTextOverride="Ctrl+O" />
-                        <MenuFlyoutItem Text="Connect to Maple Cloud…" Click="OnConnectCloud" />
                         <MenuFlyoutSeparator />
                         <MenuFlyoutItem Text="Export…" Click="OnExportPhotos"
                                         KeyboardAcceleratorTextOverride="Ctrl+E" />
@@ -234,48 +233,6 @@
                 <ScrollViewer VerticalScrollBarVisibility="Auto">
                     <StackPanel Spacing="14" Padding="10,12">
                         <mui:MuiButton x:Name="CloseCompactSources" Label="Close sources" IconName="x" Variant="Ghost" Visibility="Collapsed" Click="OnToggleSidebar" AutomationProperties.Name="Close sources" />
-                        <mui:MuiButton Label="Timeline" IconName="calendar" Variant="Ghost" HorizontalAlignment="Stretch" Click="OnTimelineInvoked" AutomationProperties.Name="Timeline" />
-                        <mui:MuiButton x:Name="CloudMapButton" Label="Map" Variant="Ghost" Visibility="Collapsed" HorizontalAlignment="Stretch" Click="OnMapInvoked" AutomationProperties.Name="Map" />
-
-                        <StackPanel Spacing="2">
-                            <Grid Margin="8,0,4,6">
-                                <mui:MuiText Text="MAPLE CLOUD" Variant="Eyebrow" VerticalAlignment="Center" />
-                                <mui:MuiButton IconName="cloud" Variant="Ghost" ButtonSize="Sm"
-                                        IconColor="{StaticResource MapleTextMuted}"
-                                        HorizontalAlignment="Right" Click="OnConnectCloud"
-                                        ToolTipService.ToolTip="Connect to a Self-Hosted server"
-                                        AutomationProperties.Name="Connect Maple Cloud" />
-                            </Grid>
-                            <mui:MuiText Text="{Binding CloudStatus}" Variant="ToolLabel" ColorRole="Muted"
-                                         Margin="8,0,4,4" />
-                            <mui:MuiButton Label="Connect to server…" IconName="cloud" Variant="Secondary"
-                                    ButtonSize="Sm" IconColor="{StaticResource MaplePrimary}"
-                                    HorizontalAlignment="Stretch" Margin="4,2,4,4"
-                                    Click="OnConnectCloud"
-                                    Visibility="{Binding CloudConnected, Converter={StaticResource InverseBoolVisible}}"
-                                    AutomationProperties.Name="Connect to Maple Cloud server" />
-                            <!-- Server folders share the sidebar scroll viewport. -->
-                            <TreeView ItemsSource="{Binding CloudTree}" SelectionMode="Single"
-                                      ItemInvoked="OnCloudNodeInvoked"
-                                      Expanding="OnCloudFolderExpanding"
-                                      ScrollViewer.VerticalScrollMode="Disabled" ScrollViewer.VerticalScrollBarVisibility="Disabled"
-                                      AutomationProperties.Name="Maple Cloud folders">
-                                <TreeView.ItemTemplate>
-                                    <DataTemplate x:DataType="vm:CloudFolderNode">
-                                        <TreeViewItem ItemsSource="{Binding Children}" IsExpanded="{Binding IsExpanded, Mode=TwoWay}" IsSelected="{Binding IsSelected, Mode=TwoWay}"
-                                                      ToolTipService.ToolTip="{Binding ToolTipText}"
-                                                      AutomationProperties.Name="{Binding Name}">
-                                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                                <mui:MuiIcon IconName="cloud" Size="Xs14"
-                                                             IconColor="{StaticResource MaplePrimary}" />
-                                                <TextBlock Text="{Binding Name}" FontSize="12" VerticalAlignment="Center"
-                                                           TextTrimming="CharacterEllipsis" />
-                                            </StackPanel>
-                                        </TreeViewItem>
-                                    </DataTemplate>
-                                </TreeView.ItemTemplate>
-                            </TreeView>
-                        </StackPanel>
 
                         <StackPanel Spacing="2">
                             <Grid Margin="8,0,4,6">
@@ -342,9 +299,7 @@
                                                     </MenuFlyoutItem>
                                                     <MenuFlyoutSeparator />
                                                     <!-- Show in Explorer (#2658) — every row this tree renders is a
-                                                         local or SMB/UNC path (Cloud lives in its own "MAPLE CLOUD"
-                                                         ListView below, not this TreeView), so unlike the grid's
-                                                         per-selection gating this item is always shown. -->
+                                                         local or SMB/UNC path, so this item is always shown. -->
                                                     <MenuFlyoutItem Text="Show in Explorer" Click="OnRevealFolderInExplorer"
                                                                     AutomationProperties.Name="Show folder in Explorer">
                                                         <MenuFlyoutItem.Icon>
@@ -378,8 +333,6 @@
             <!-- Center -->
             <Grid Grid.Column="1">
 
-                <Grid x:Name="CloudMapContainer" Visibility="Collapsed" />
-
                 <!-- BROWSE -->
                 <Grid x:Name="BrowseGridContainer" Visibility="Visible">
                     <Grid.RowDefinitions>
@@ -391,12 +344,6 @@
                         <mui:MuiSpinner IsSpinning="{Binding IsLibraryLoading}" SpinnerSize="Sm" DelayMs="0"
                                         Visibility="{Binding IsLibraryLoading, Converter={StaticResource BoolVisible}}" />
                         <TextBlock Text="{Binding LibraryLoadStatus}" Foreground="{StaticResource MapleTextMuted}" VerticalAlignment="Center" />
-                        <mui:MuiButton Label="Retry" Variant="Secondary" ButtonSize="Sm" Click="OnRetryCloudSearch"
-                                       Visibility="{Binding CanRetryCloudSearch, Converter={StaticResource BoolVisible}}"
-                                       AutomationProperties.Name="Retry cloud search" />
-                        <mui:MuiButton Label="Load more" Variant="Secondary" ButtonSize="Sm" Click="OnLoadMoreTimeline"
-                                       Visibility="{Binding HasMoreTimeline, Converter={StaticResource BoolVisible}}"
-                                       AutomationProperties.Name="Load more timeline photos" />
                     </StackPanel>
                     <Border Grid.Row="0" BorderBrush="{StaticResource MapleBorder}" BorderThickness="0,0,0,1" Padding="16,12">
                         <Grid x:Name="BrowseToolbar" RowSpacing="8" ColumnSpacing="12" SizeChanged="OnBrowseToolbarSizeChanged">
@@ -409,8 +356,8 @@
                             </Grid>
                             <Grid x:Name="BrowseSearchControls" Grid.Column="1" ColumnSpacing="8">
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
-                                <mui:MuiInput x:Name="SearchBox" Width="200" MinHeight="44" Variant="Search" Placeholder="Search photos" TextChanged="OnSearchChanged" AccessibleLabel="Search name, camera or lens" />
-                                <ComboBox x:Name="BrowseSortBox" Grid.Column="1" Width="168" Height="44" VerticalAlignment="Center" SelectionChanged="OnBrowseSortChanged" AutomationProperties.Name="Sort photos" ToolTipService.ToolTip="Capture sort uses modified date when capture date is unavailable. Timeline keeps day groups.">
+                                <mui:MuiInput x:Name="SearchBox" Width="200" MinHeight="44" Variant="Search" Placeholder="Filter this folder" TextChanged="OnSearchChanged" AccessibleLabel="Filter this folder by name, camera or lens" />
+                                <ComboBox x:Name="BrowseSortBox" Grid.Column="1" Width="168" Height="44" VerticalAlignment="Center" SelectionChanged="OnBrowseSortChanged" AutomationProperties.Name="Sort photos" ToolTipService.ToolTip="Capture sort uses modified date when capture date is unavailable.">
                                     <ComboBoxItem Content="Name A–Z"/><ComboBoxItem Content="Captured newest"/><ComboBoxItem Content="Captured oldest"/><ComboBoxItem Content="Highest rating"/>
                                 </ComboBox>
                                 <mui:MuiButton x:Name="BrowseOptionsButton" Grid.Column="2" Height="44" Label="Options" Variant="Secondary" AutomationProperties.Name="Browse filters and thumbnail size">
@@ -445,23 +392,9 @@
                                     <ComboBoxItem Content="Rejected" Tag="reject" />
                                 </ComboBox>
 
-                                        <ComboBox x:Name="ColorSearchBox" Header="Color label" SelectedIndex="0" SelectionChanged="OnSearchFacetSelected" AutomationProperties.Name="Color label filter">
+                                        <ComboBox x:Name="ColorSearchBox" Header="Color label" SelectedIndex="0" SelectionChanged="OnColorFilterChanged" AutomationProperties.Name="Color label filter">
                                             <ComboBoxItem Content="All labels" Tag="all"/><ComboBoxItem Content="Red" Tag="red"/><ComboBoxItem Content="Orange" Tag="orange"/><ComboBoxItem Content="Yellow" Tag="yellow"/><ComboBoxItem Content="Green" Tag="green"/><ComboBoxItem Content="Blue" Tag="blue"/><ComboBoxItem Content="Purple" Tag="purple"/>
                                         </ComboBox>
-                                        <StackPanel x:Name="CloudSearchOptions" Visibility="Collapsed" Spacing="12">
-                                            <ComboBox x:Name="ScopeSearchBox" Header="Search scope" SelectionChanged="OnSearchFacetSelected" AutomationProperties.Name="Cloud search scope">
-                                                <ComboBoxItem Content="All photos"/>
-                                                <ComboBoxItem Content="Photos with a location"/>
-                                            </ComboBox>
-                                            <TextBlock x:Name="SearchFacetScopeNote" Visibility="Collapsed" TextWrapping="Wrap" MaxWidth="260" FontSize="12" Foreground="{StaticResource MapleTextMuted}" AutomationProperties.LiveSetting="Polite"/>
-                                            <ComboBox x:Name="PeopleSearchBox" Header="People" SelectionChanged="OnSearchFacetSelected" AutomationProperties.Name="Filter by person"/>
-                                            <ComboBox x:Name="PlaceSearchBox" Header="Places" SelectionChanged="OnSearchFacetSelected" AutomationProperties.Name="Filter by place"/>
-                                            <ComboBox x:Name="OwnerSearchBox" Header="Owner" SelectionChanged="OnSearchFacetSelected" AutomationProperties.Name="Filter by owner"/>
-                                            <ComboBox x:Name="HiddenSearchBox" Header="Hidden photos" SelectedIndex="0" SelectionChanged="OnSearchFacetSelected" AutomationProperties.Name="Hidden photos filter">
-                                                <ComboBoxItem Content="Exclude hidden"/><ComboBoxItem Content="Only hidden"/><ComboBoxItem Content="Include hidden"/>
-                                            </ComboBox>
-                                            <TextBlock Text="{Binding SearchFacetStatus}" TextWrapping="Wrap" MaxWidth="260" AutomationProperties.LiveSetting="Polite"/>
-                                        </StackPanel>
                                         <TextBlock Text="Thumbnail size" />
                                         <ComboBox x:Name="BrowseDensityBox" SelectionChanged="OnBrowseDensityChanged" AutomationProperties.Name="Thumbnail size"><ComboBoxItem Content="Small"/><ComboBoxItem Content="Medium"/><ComboBoxItem Content="Large"/></ComboBox>
                                         <mui:MuiButton Label="Export selection" Variant="Secondary" Click="OnExportPhotos" AutomationProperties.Name="Export selected photos" />
@@ -478,15 +411,12 @@
                             <RowDefinition Height="*" />
                         </Grid.RowDefinitions>
                         <!-- Folder tiles (docs/spec/13-windows-shell.md): the
-                             browsed directory's immediate subfolders — local
-                             FolderNode or cloud CloudFolderNode — inline above
+                             browsed directory's immediate subfolders inline above
                              its images, Finder-style, matching the Mac
                              BrowseGrid's "sub-folders first" leading slot.
                              Collapses to nothing when the directory has no
                              subfolders (empty collection → zero height).
-                             Click drills in, exactly like the sidebar tree.
-                             No x:DataType: the template serves both node
-                             types, which share Name/ToolTipText. -->
+                             Click drills in, exactly like the sidebar tree. -->
                         <GridView x:Name="BrowseFolderTiles" Grid.Row="0"
                                   MaxHeight="160" ScrollViewer.VerticalScrollMode="Enabled" ScrollViewer.VerticalScrollBarVisibility="Auto"
                                   ItemsSource="{Binding BrowseFolders}"
@@ -883,13 +813,6 @@
                                  HorizontalAlignment="Center" VerticalAlignment="Bottom" AutomationProperties.LiveSetting="Assertive">
                             <InfoBar.ActionButton><mui:MuiButton Content="Retry" Click="OnRetryPreview"
                                                                 AutomationProperties.Name="Retry photo preview" /></InfoBar.ActionButton>
-                        </InfoBar>
-                        <InfoBar Grid.Column="1" IsOpen="{Binding HasSidecarLoadError}" IsClosable="False"
-                                 Severity="Error" Title="Saved adjustments unavailable" Message="{Binding SidecarLoadError}"
-                                 MaxWidth="640" Margin="16" HorizontalAlignment="Center" VerticalAlignment="Bottom"
-                                 AutomationProperties.LiveSetting="Assertive">
-                            <InfoBar.ActionButton><Button Content="Retry" Click="OnRetryCloudSidecar"
-                                                         AutomationProperties.Name="Retry loading saved adjustments" /></InfoBar.ActionButton>
                         </InfoBar>
                         <Border x:Name="EditRail" Grid.Column="1" Visibility="Collapsed"
                                 Background="#F22A2724" BorderThickness="0" CornerRadius="12" Translation="0,0,24"

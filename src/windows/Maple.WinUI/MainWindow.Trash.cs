@@ -86,38 +86,25 @@ namespace Maple.WinUI
 
         private async Task RunDeleteSelectedPhotosCoreAsync()
         {
-            var selection = ViewModel.SelectedPhotos;
-            var eligible = EditSessionViewModel.TrashEligible(selection);
-            // Cloud photos delete through the server's Trash (#2741) —
-            // possible only while a cloud session is signed in.
-            var cloudSelected = EditSessionViewModel.CloudTrashEligible(selection);
-            var cloudEligible = ViewModel.CloudTrashAvailable
-                ? cloudSelected
-                : Array.Empty<PhotoItem>();
-            if (eligible.Count == 0 && cloudEligible.Count == 0)
+            var eligible = ViewModel.SelectedPhotos.ToList();
+            if (eligible.Count == 0)
             {
-                var message = selection.Count == 0
-                    ? "Select one or more photos in the grid first."
-                    : "These are Cloud photos and no Maple Cloud session is signed in — sign in "
-                      + "(File → Connect to Maple Cloud…) to delete them.";
-                await ShowMessageAsync("Delete", message);
+                await ShowMessageAsync("Delete", "Select one or more photos in the grid first.");
                 return;
             }
-            var skippedCloud = cloudSelected.Count - cloudEligible.Count;
-            var total = eligible.Count + cloudEligible.Count;
+            var total = eligible.Count;
 
             var (recycleBinCount, mapleTrashCount) = await ComputeTrashDestinationCountsAsync(eligible);
 
-            var pairCount = eligible.Concat(cloudEligible).Count(p => p.StackCompanion != null);
-            if (!await ConfirmDeleteAsync(
-                    total, recycleBinCount, mapleTrashCount, cloudEligible.Count, skippedCloud, pairCount))
+            var pairCount = eligible.Count(p => p.StackCompanion != null);
+            if (!await ConfirmDeleteAsync(total, recycleBinCount, mapleTrashCount, pairCount))
                 return;
 
             var sources = EditSessionViewModel.BuildTrashSources(eligible);
-            // Progress denominator derives from what the two loops actually
-            // iterate (BuildTrashSources maps 1:1 today, but the counter
+            // Progress denominator derives from what the loop actually
+            // iterates (BuildTrashSources maps 1:1 today, but the counter
             // must not silently drift if that ever compresses).
-            var progressTotal = sources.Count + cloudEligible.Count;
+            var progressTotal = sources.Count;
 
             var statusText = new MuiText
             {
@@ -144,18 +131,11 @@ namespace Maple.WinUI
             // re-surfaces the failure instead of letting `finally`
             // silently swallow it.
             IReadOnlyList<TrashItemOutcome> outcomes = Array.Empty<TrashItemOutcome>();
-            IReadOnlyList<EditSessionViewModel.CloudTrashOutcome> cloudOutcomes =
-                Array.Empty<EditSessionViewModel.CloudTrashOutcome>();
             Exception? unexpected = null;
             try
             {
-                if (sources.Count > 0)
-                    outcomes = await ViewModel.ApplyTrashAsync(sources,
-                        (done, _) => OnUiThread(() => statusText.Text = $"Deleting {done} of {progressTotal}…"));
-                if (cloudEligible.Count > 0)
-                    cloudOutcomes = await ViewModel.ApplyCloudTrashAsync(cloudEligible,
-                        (done, _) => OnUiThread(() =>
-                            statusText.Text = $"Deleting {sources.Count + done} of {progressTotal}…"));
+                outcomes = await ViewModel.ApplyTrashAsync(sources,
+                    (done, _) => OnUiThread(() => statusText.Text = $"Deleting {done} of {progressTotal}…"));
             }
             catch (Exception ex)
             {
@@ -167,11 +147,6 @@ namespace Maple.WinUI
                 await progressShown;
             }
 
-            // Cloud grid removal is explicit — no LibraryWatcher observes
-            // the server's filesystem (see EditSessionViewModel.Trash.cs).
-            var trashedCloud = cloudOutcomes.Where(o => o.Ok).Select(o => o.Photo).ToList();
-            ViewModel.RemoveCloudPhotos(trashedCloud);
-
             if (unexpected != null)
             {
                 AnnounceRename("Delete failed.");
@@ -182,7 +157,7 @@ namespace Maple.WinUI
                 return;
             }
 
-            await ReportDeleteOutcomeAsync(outcomes, cloudOutcomes);
+            await ReportDeleteOutcomeAsync(outcomes);
         }
 
         /// <summary>Shows the count-aware "N photos will move to the
@@ -192,7 +167,7 @@ namespace Maple.WinUI
         /// "Move to Maple Trash" for a same-destination batch, and a plain
         /// "Delete N Photos" for a mixed one.</summary>
         private async Task<bool> ConfirmDeleteAsync(
-            int total, int recycleBinCount, int mapleTrashCount, int cloudCount, int skippedCloud, int pairCount)
+            int total, int recycleBinCount, int mapleTrashCount, int pairCount)
         {
             var lines = new List<string>();
             if (pairCount > 0)
@@ -215,23 +190,11 @@ namespace Maple.WinUI
                       + "don't have a reliable Recycle Bin) — restorable from File → Restore from Maple "
                       + "Trash….");
             }
-            if (cloudCount > 0)
-            {
-                lines.Add(cloudCount == total
-                    ? "Moves to your Maple Cloud server's Trash — restorable from File → Restore from "
-                      + "Maple Trash…."
-                    : $"{cloudCount} of {total} move to your Maple Cloud server's Trash — restorable from "
-                      + "File → Restore from Maple Trash….");
-            }
-            if (skippedCloud > 0)
-                lines.Add($"{skippedCloud} Cloud photo{(skippedCloud == 1 ? "" : "s")} skipped — no Maple "
-                    + "Cloud session is signed in.");
 
-            var primaryText = (recycleBinCount > 0, mapleTrashCount > 0, cloudCount > 0) switch
+            var primaryText = (recycleBinCount > 0, mapleTrashCount > 0) switch
             {
-                (true, false, false) => "Move to Recycle Bin",
-                (false, true, false) => "Move to Maple Trash",
-                (false, false, true) => "Move to Cloud Trash",
+                (true, false) => "Move to Recycle Bin",
+                (false, true) => "Move to Maple Trash",
                 _ => $"Delete {total} Photo{(total == 1 ? "" : "s")}",
             };
 
@@ -250,13 +213,10 @@ namespace Maple.WinUI
             return await dialog.ShowAsync() == ContentDialogResult.Primary;
         }
 
-        private async Task ReportDeleteOutcomeAsync(
-            IReadOnlyList<TrashItemOutcome> outcomes,
-            IReadOnlyList<EditSessionViewModel.CloudTrashOutcome> cloudOutcomes)
+        private async Task ReportDeleteOutcomeAsync(IReadOnlyList<TrashItemOutcome> outcomes)
         {
-            var trashed = outcomes.Count(o => o.Kind == TrashOutcomeKind.Trashed)
-                + cloudOutcomes.Count(o => o.Ok);
-            var totalCount = outcomes.Count + cloudOutcomes.Count;
+            var trashed = outcomes.Count(o => o.Kind == TrashOutcomeKind.Trashed);
+            var totalCount = outcomes.Count;
             var failed = totalCount - trashed;
 
             var summary = failed == 0
@@ -273,14 +233,6 @@ namespace Maple.WinUI
                 detail.Children.Add(new MuiText
                 {
                     Text = $"{outcome.FileName ?? "(unknown)"}: {outcome.Error ?? "unknown error"}",
-                    Variant = MuiTextVariant.Body,
-                });
-            }
-            foreach (var outcome in cloudOutcomes.Where(o => !o.Ok))
-            {
-                detail.Children.Add(new MuiText
-                {
-                    Text = $"{outcome.Photo.FileName}: {outcome.Error ?? "unknown error"}",
                     Variant = MuiTextVariant.Body,
                 });
             }

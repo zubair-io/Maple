@@ -28,13 +28,6 @@ namespace Maple.WinUI.ViewModels
 {
     public partial class EditSessionViewModel
     {
-        /// <summary>Local (non-cloud) photos eligible for a drag-move/drag-copy
-        /// or "Move to Folder…" — same restriction as batch rename and inline
-        /// rename: Cloud assets route through the Self Hosted API, not this
-        /// local module.</summary>
-        public static IReadOnlyList<PhotoItem> DragMoveEligible(IReadOnlyList<PhotoItem> selection) =>
-            selection.Where(p => !p.IsCloud).ToList();
-
         /// <summary>Builds DragMoveLogic's pure source-item list from
         /// <paramref name="photos"/>, keyed by each photo's CURRENT
         /// FilePath.</summary>

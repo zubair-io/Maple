@@ -7,9 +7,9 @@ using Microsoft.Windows.AppLifecycle;
 namespace Maple.WinUI
 {
     /// <summary>
-    /// Custom entry point (DISABLE_XAML_GENERATED_MAIN): the maple-app://
-    /// sign-in callback launches a second process, which must redirect its
-    /// activation to the running instance instead of opening a second window.
+    /// Custom entry point (DISABLE_XAML_GENERATED_MAIN): an Explorer file open
+    /// launches a second process, which must redirect its activation to the
+    /// running instance instead of opening a second window.
     /// </summary>
     public static class Program
     {
@@ -33,8 +33,8 @@ namespace Maple.WinUI
                 SynchronizationContext.SetSynchronizationContext(context);
                 var app = new App();
                 mainInstance.Activated += (_, redirected) => App.OnRedirectedActivation(redirected);
-                // The launching activation may itself be a protocol activation
-                // (app cold-started by the browser redirect).
+                // The launching activation may itself be a file activation
+                // (app cold-started from Explorer).
                 App.OnInitialActivation(activation, args);
             });
         }

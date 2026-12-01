@@ -1,6 +1,4 @@
-using System.Text.Json;
 using System.Xml;
-using Maple.WinUI.Services.Cloud;
 using Maple.WinUI.Services.Metadata;
 using Maple.WinUI.ViewModels;
 using Xunit;
@@ -96,21 +94,5 @@ public class DesignInteractionTests
         Assert.Empty(InspectorMetadata.ReadXmp("<x/>"));
         Assert.Throws<XmlException>(() => InspectorMetadata.ReadXmp("<!DOCTYPE x [<!ENTITY external SYSTEM 'file:///secret'>]><x>&external;</x>"));
         Assert.Throws<XmlException>(() => InspectorMetadata.ReadXmp("<broken>"));
-    }
-
-    [Fact]
-    public void CloudInspectorProjectsAvailableFieldsAndToleratesAbsentEnrichment()
-    {
-        var metadata = JsonSerializer.Deserialize<CloudInspectorMetadata>("""
-            {"description":"Sunset","ocr_text":"Maple","faces":[{"name":"Alex"},{"name":"Alex"},{}],
-             "place":{"display_name":"Paris, France","lat":48.85,"lon":2.35},"vision":{"tags":["sky","city",42]}}
-            """);
-        var rows = metadata!.Rows().ToDictionary(r => r.Label, r => r.Value);
-        Assert.Equal("Alex", rows["People"]);
-        Assert.Equal("Paris, France", rows["Location"]);
-        Assert.Equal("48.85, 2.35", rows["GPS"]);
-        Assert.Equal("sky, city", rows["Tags"]);
-        Assert.Equal("Maple", rows["OCR"]);
-        Assert.Empty(new CloudInspectorMetadata().Rows());
     }
 }

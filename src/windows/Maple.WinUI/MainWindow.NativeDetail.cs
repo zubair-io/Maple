@@ -119,7 +119,7 @@ public sealed partial class MainWindow
         try
         {
             ZoomReadout.Text = "Loading source size…";
-            var geometry = await _detailDecoder.ReadGeometryAsync(photo.EditPath, ViewModel.Adjustments.Clone(), cancellation);
+            var geometry = await _detailDecoder.ReadGeometryAsync(photo.FilePath, ViewModel.Adjustments.Clone(), cancellation);
             if (_closing || cancellation.IsCancellationRequested
                 || !ReferenceEquals(photo, ViewModel.SelectedPhoto)) return;
             _nativeGeometry = geometry;
@@ -206,7 +206,7 @@ public sealed partial class MainWindow
             await previous;
             cancellation.ThrowIfCancellationRequested();
             await Task.Delay(180, cancellation);
-            var patch = await _detailDecoder.DecodeAsync(photo.EditPath, model, anchor, decode, cancellation);
+            var patch = await _detailDecoder.DecodeAsync(photo.FilePath, model, anchor, decode, cancellation);
             var film = await ViewModel.Renderer.LoadDetailFilmAsync(model.FilmLook, cancellation);
             var pixels = await Task.Run(() =>
             {

@@ -45,7 +45,7 @@ public sealed partial class MainWindow
         var owner = _repairMappingRequest = new CancellationTokenSource();
         try
         {
-            var frame = await _detailDecoder.ReadRepairFrameAsync(photo.EditPath, ViewModel.Adjustments.Clone(), owner.Token);
+            var frame = await _detailDecoder.ReadRepairFrameAsync(photo.FilePath, ViewModel.Adjustments.Clone(), owner.Token);
             if (_closing || owner.IsCancellationRequested || photo != ViewModel.SelectedPhoto || _activeGroup != "Heal") return;
             _repairMappingPhoto = photo;
             var stored = ViewModel.Adjustments.Retouch;

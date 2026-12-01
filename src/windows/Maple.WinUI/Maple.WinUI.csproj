@@ -15,8 +15,8 @@
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
-    <!-- Custom Program.Main: single-instance redirect for the maple-app://
-         sign-in callback (see Program.cs). -->
+    <!-- Custom Program.Main: single-instance redirect for Explorer file
+         activations (see Program.cs). -->
     <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
     <!-- Built from the canonical icon set (src/apple/.../AppIcon.appiconset)
          — regenerate with a multi-size repack if the artwork changes. -->
@@ -34,7 +34,6 @@
 
   <ItemGroup>
     <Compile Include="..\Maple.UI\MuiColorGradeZoneWeightsMath.cs" Link="MapleUI\Molecules\MuiColorGradeZoneWeightsMath.cs" />
-    <Content Include="Assets\Map\**\*" CopyToOutputDirectory="PreserveNewest" />
     <EmbeddedResource Include="..\..\apple\Packages\MapleCore\Sources\MapleRender\Resources\builtin-presets.json" LogicalName="Maple.BuiltinPresets.json" />
     <Content Include="Assets\maple.ico">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
@@ -50,7 +49,6 @@
          only through the MuiQrMatrix seam so the module-matrix step stays
          unit-testable. -->
     <PackageReference Include="QRCoder" Version="1.6.0" />
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
     <!-- Diagnostic frame dumps (MAPLE_DUMP_FRAME) for the color parity checks. -->
     <PackageReference Include="System.Drawing.Common" Version="8.0.7" />
     <PackageReference Include="CommunityToolkit.WinUI.UI.Controls" Version="7.1.2" />

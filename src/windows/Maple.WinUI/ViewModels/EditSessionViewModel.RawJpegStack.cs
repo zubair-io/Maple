@@ -1,31 +1,20 @@
 // EditSessionViewModel.RawJpegStack.cs — one tile for a same-stem RAW+JPEG
 // pair in the Browse grid (#5050, #5848). Local folders fold while the
-// device-local Settings switch is on. A Maple Cloud folder is listed without `stack=1`, which never folds, so the
-// same name rule (Services/FileOperations/RawJpegPairing.cs) is applied here
-// when the server's display config allows it (CloudDisplayConfig). The cloud
-// Timeline and search results are catalog rows and stay unfolded.
+// device-local Settings switch is on.
 
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Net.Http;
-using System.Threading;
-using System.Threading.Tasks;
 using Maple.WinUI.Services;
-using Maple.WinUI.Services.Cloud;
 
 namespace Maple.WinUI.ViewModels
 {
     public partial class EditSessionViewModel
     {
-        private bool _cloudFoldsRawJpegStacks;
-        private bool _cloudListingComplete;
-
         private bool _localFoldsRawJpegStacks = AppSettings.Load().ShowRawJpegStacks;
 
         private bool FoldsRawJpegStacks => RawJpegStackFold.ShouldFold(
             _selectedLocalFolder != null, _localFoldsRawJpegStacks,
-            _selectedCloudFolder != null, _cloudFoldsRawJpegStacks, _cloudListingComplete,
             RawJpegStackFold.IsFormatFilterActive(FormatFilter));
 
         public void SetLocalRawJpegStacks(bool folds)
@@ -39,20 +28,6 @@ namespace Maple.WinUI.ViewModels
                 AllPhotos, FoldsRawJpegStacks, requireSharedSidecar: _selectedLocalFolder != null,
                 inventory: _selectedLocalFolder != null ? _localPairInventory : null,
                 folderFoldsCase: _selectedLocalFolder != null ? _localFolderFoldsCase : null);
-
-        /// <summary>False when the server cannot be asked: every file then
-        /// keeps its own tile.</summary>
-        private static async Task<bool> CloudFoldsRawJpegStacksAsync(CloudClient cloud, CancellationToken ct)
-        {
-            try
-            {
-                return (await cloud.GetDisplayConfigAsync(ct))?.FoldsRawJpegStacks == true;
-            }
-            catch (Exception ex) when (ex is OperationCanceledException or ObjectDisposedException or HttpRequestException)
-            {
-                return false;
-            }
-        }
 
         private void ApplyStackRelocation(PhotoItem photo, string newPrimaryPath, string? newCompanionPath)
         {
@@ -70,28 +45,6 @@ namespace Maple.WinUI.ViewModels
             FoldPhotos();
             if (!foldedBefore.SetEquals(AllPhotos.Where(photo => photo.StackPrimary != null)))
                 ApplyFilters();
-        }
-
-        private static async Task<CloudTrashOutcome> CloudTrashStackAsync(
-            CloudClient cloud, PhotoItem raw, PhotoItem jpeg)
-        {
-            var rawAsset = await cloud.ResolveAssetAsync(raw.FilePath, CancellationToken.None).ConfigureAwait(false);
-            var jpegAsset = await cloud.ResolveAssetAsync(jpeg.FilePath, CancellationToken.None).ConfigureAwait(false);
-            if (rawAsset == null || jpegAsset == null
-                || string.IsNullOrEmpty(rawAsset.Id) || string.IsNullOrEmpty(jpegAsset.Id))
-                return new CloudTrashOutcome(raw, false,
-                    "The server hasn't indexed both files of this RAW+JPEG pair yet — try again in a moment.");
-            var result = await cloud.TrashStackAsync(rawAsset.Id, jpegAsset.Id, CancellationToken.None)
-                .ConfigureAwait(false);
-            return result switch
-            {
-                CloudStackTrashResult.Trashed => new CloudTrashOutcome(raw, true, null),
-                CloudStackTrashResult.Missing => new CloudTrashOutcome(raw, false,
-                    "One file of this RAW+JPEG pair is no longer on the server — reload the folder."),
-                CloudStackTrashResult.AlreadyTrashed => new CloudTrashOutcome(raw, false,
-                    "One file of this RAW+JPEG pair is already in the Trash — reload the folder."),
-                _ => new CloudTrashOutcome(raw, false, "The server refused the delete — see maple.log."),
-            };
         }
     }
 }

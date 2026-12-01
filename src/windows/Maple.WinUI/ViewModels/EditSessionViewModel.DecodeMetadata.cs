@@ -47,7 +47,7 @@ namespace Maple.WinUI.ViewModels
         private static bool ResolveImportedWhiteBalanceBeforeDecode(PhotoItem photo, AdjustmentState model)
         {
             if (ImportedWhiteBalanceResolver.IsUnresolvedAuto(model)) return true;
-            ImportedWhiteBalanceResolver.ResolveInPlace(photo.EditPath, model);
+            ImportedWhiteBalanceResolver.ResolveInPlace(photo.FilePath, model);
             return false;
         }
 
@@ -71,7 +71,7 @@ namespace Maple.WinUI.ViewModels
         /// the previous canvas; the next open retries (#4669).</summary>
         private async Task ResolveImportedAutoAsync(int generation, PhotoItem photo, AdjustmentState model)
         {
-            var resolved = await _importedAuto.ResolveAsync(photo.EditPath, model).ConfigureAwait(false);
+            var resolved = await _importedAuto.ResolveAsync(photo.FilePath, model).ConfigureAwait(false);
             if (resolved == null) return;
             OnUi(() =>
             {

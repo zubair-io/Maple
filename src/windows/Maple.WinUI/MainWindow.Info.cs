@@ -146,7 +146,7 @@ namespace Maple.WinUI
             AddRow(FileRows, "Modified", photo.FileModifiedUtc == default ? "—"
                 : photo.FileModifiedUtc.ToLocalTime().ToString("yyyy-MM-dd HH:mm"));
             AddRow(FileRows, "Pixels", photo.Dimensions);
-            AddRow(FileRows, photo.IsCloud ? "Server path" : "Path", photo.FilePath);
+            AddRow(FileRows, "Path", photo.FilePath);
             AddRow(FileRows, "Color label", photo.ColorLabel ?? "None");
             var support = new StackPanel();
             AddCameraSupport(support, photo);

@@ -79,7 +79,7 @@ public partial class EditSessionViewModel
         session.AllPhotos.Add(photo);
         foreach (var missingPath in new[] { null, "", " " })
             session.AllPhotos.Add(new PhotoItem { FilePath = missingPath!, FileName = "Missing path" });
-        var snapshot = await TransferSnapshot.ReadAsync(fixture, null, CancellationToken.None);
+        var snapshot = await TransferSnapshot.ReadAsync(fixture, CancellationToken.None);
         var incoming = baseline.Clone();
         incoming.Exposure = 1;
         var patch = AdjustmentTransfer.Build(new(incoming, snapshot.Document.WbScaleVersion, null), new[] { "tone" });
@@ -97,7 +97,7 @@ public partial class EditSessionViewModel
         await session.RefreshLocalTransferThumbnailsAsync(job);
         if (photo.ThumbnailPath != transferredThumbnail)
             throw new InvalidOperationException("Stale transfer checkpoint refreshed an externally changed target");
-        snapshot = await TransferSnapshot.ReadAsync(fixture, null, CancellationToken.None);
+        snapshot = await TransferSnapshot.ReadAsync(fixture, CancellationToken.None);
         incoming.Exposure = .5;
         patch = AdjustmentTransfer.Build(new(incoming, snapshot.Document.WbScaleVersion, null), new[] { "tone" });
         job = await LocalTransferJob.CreateAsync(Path.Combine(Path.GetDirectoryName(fixture)!, "canonical-thumbnail-transfer"),

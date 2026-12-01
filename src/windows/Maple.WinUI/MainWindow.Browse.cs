@@ -164,18 +164,6 @@ namespace Maple.WinUI
             ViewModel.RemoveLibraryFolder(node.Path);
         }
 
-        private async void OnTimelineInvoked(object sender, RoutedEventArgs e)
-        {
-            SetMode(ShellMode.Browse);
-            await ViewModel.LoadCloudTimelineAsync();
-        }
-
-        private async void OnLoadMoreTimeline(object sender, RoutedEventArgs e) =>
-            await ViewModel.LoadMoreTimelineAsync();
-
-        private async void OnRetryCloudSearch(object sender, RoutedEventArgs e) =>
-            await ViewModel.RetryCloudSearchAsync();
-
         private void OnFormatFilterChanged(object sender, SelectionChangedEventArgs e)
         {
             if (FormatFilterBox.SelectedItem is ComboBoxItem item && item.Tag is string tag)
@@ -192,6 +180,12 @@ namespace Maple.WinUI
         {
             if (FlagFilterBox.SelectedItem is ComboBoxItem item && item.Tag is string tag)
                 ViewModel.FlagFilter = tag;
+        }
+
+        private void OnColorFilterChanged(object sender, SelectionChangedEventArgs e)
+        {
+            if (ColorSearchBox.SelectedItem is ComboBoxItem item && item.Tag is string tag)
+                ViewModel.ColorFilter = tag;
         }
 
         private void OnSearchChanged(object? sender, string text) =>

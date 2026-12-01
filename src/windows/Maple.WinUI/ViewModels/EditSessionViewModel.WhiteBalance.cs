@@ -44,7 +44,7 @@ namespace Maple.WinUI.ViewModels
         /// <summary>The eyedropper needs the RAW original; a rendered
         /// JPEG/TIFF has no scene-linear neutral to solve.</summary>
         public bool CanSampleWhiteBalance =>
-            SelectedPhoto is { } photo && WhiteBalanceSampler.IsRawPath(photo.EditPath);
+            SelectedPhoto is { } photo && WhiteBalanceSampler.IsRawPath(photo.FilePath);
 
         /// <summary>Sample the neutral at a normalised point in the uncropped,
         /// display-oriented frame and commit it as one edit.</summary>
@@ -53,7 +53,7 @@ namespace Maple.WinUI.ViewModels
             var photo = SelectedPhoto;
             if (photo == null || IsWhiteBalanceSampling || !CanEditWhiteBalance)
                 return;
-            if (!WhiteBalanceSampler.IsRawPath(photo.EditPath))
+            if (!WhiteBalanceSampler.IsRawPath(photo.FilePath))
             {
                 WhiteBalanceMessage = WhiteBalanceSampler.MessageFor(WhiteBalanceSampleFailure.UnsupportedAsset);
                 return;
@@ -67,7 +67,7 @@ namespace Maple.WinUI.ViewModels
             {
                 try
                 {
-                    var sample = WhiteBalanceSampler.Sample(photo.EditPath, before, nx, ny);
+                    var sample = WhiteBalanceSampler.Sample(photo.FilePath, before, nx, ny);
                     OnUi(() => LandWhiteBalanceResult(
                         generation, photo, beforeText,
                         state => WhiteBalanceProvenance.MarkSampled(
@@ -140,7 +140,7 @@ namespace Maple.WinUI.ViewModels
                 (double Temperature, double Tint)? pair = null;
                 try
                 {
-                    pair = WhiteBalanceSampler.EstimateAuto(photo.EditPath, before);
+                    pair = WhiteBalanceSampler.EstimateAuto(photo.FilePath, before);
                 }
                 catch (Exception ex)
                 {
