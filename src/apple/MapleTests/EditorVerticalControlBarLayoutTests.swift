@@ -2,6 +2,7 @@ import MapleCore
 import XCTest
 
 @testable import Maple
+@testable import MapleEditorUI
 
 /// #5710: which editors use the vertical bar or the bottom ruler, and where
 /// the vertical bar's top sits.

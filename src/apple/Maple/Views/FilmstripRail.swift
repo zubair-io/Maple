@@ -23,6 +23,7 @@
 // on appear, cancel the in-flight Task on disappear, memoise by asset id.
 
 import MapleCore
+import MapleEditorUI
 import MapleTheme
 import MapleUI
 import SwiftUI

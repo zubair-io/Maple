@@ -1,17 +1,21 @@
 import MapleTheme
 #if os(iOS)
 
-  import MapleCore
+  import MapleRender
   import MapleUI
   import SwiftUI
 
   /// The closed Duo's group switcher, in the trailing safe-area column
   /// below the clock (#5770).
-  struct EditorSideGroupRail: View {
+  public struct EditorSideGroupRail: View {
     @Bindable var state: EditorState
+
+    public init(state: EditorState) {
+      self.state = state
+    }
     @Environment(\.statusRegions) private var statusRegions
 
-    var body: some View {
+    public var body: some View {
       GeometryReader { geometry in
         EditorGroupSwitcher(state: state, axis: .vertical)
           .accessibilityIdentifier("editor-side-groups")

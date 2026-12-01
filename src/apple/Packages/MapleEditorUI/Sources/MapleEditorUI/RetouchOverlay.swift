@@ -15,7 +15,6 @@
 // inverse transform the drag needs — is `RetouchOverlayGeometry`.
 
 import MapleRender
-import MapleEditorUI
 import MapleTheme
 import SwiftUI
 

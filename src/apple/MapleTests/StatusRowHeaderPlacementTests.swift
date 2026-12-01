@@ -2,6 +2,7 @@ import SwiftUI
 import XCTest
 
 @testable import Maple
+@testable import MapleEditorUI
 
 /// #5774: the header shares the status row only where the status items sit
 /// alone at the trailing end of the top inset.

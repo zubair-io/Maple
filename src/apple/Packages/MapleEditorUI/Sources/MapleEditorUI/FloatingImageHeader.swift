@@ -1,4 +1,4 @@
-import MapleCore
+import MapleRender
 import MapleTheme
 import SwiftUI
 
@@ -6,7 +6,7 @@ import SwiftUI
 /// The center yields width before either 44-point action group can be clipped.
 /// An optional accessory (the open Duo's group switcher) joins the same row
 /// as one more glass group, so every top control sits on one level (#5710).
-struct FloatingImageHeader<Center: View, Trailing: View, Accessory: View>: View {
+public struct FloatingImageHeader<Center: View, Trailing: View, Accessory: View>: View {
   let identifierPrefix: String
   let onBack: () -> Void
   @ViewBuilder let center: () -> Center
@@ -15,7 +15,7 @@ struct FloatingImageHeader<Center: View, Trailing: View, Accessory: View>: View 
 
   private var hasAccessory: Bool { Accessory.self != EmptyView.self }
 
-  var body: some View {
+  public var body: some View {
     glassContainer
       .frame(maxWidth: hasAccessory ? 820 : 600)
       .padding(.horizontal, 20)
@@ -70,7 +70,7 @@ struct FloatingImageHeader<Center: View, Trailing: View, Accessory: View>: View 
 }
 
 extension FloatingImageHeader where Accessory == EmptyView {
-  init(
+  public init(
     identifierPrefix: String,
     onBack: @escaping () -> Void,
     @ViewBuilder center: @escaping () -> Center,
@@ -83,8 +83,10 @@ extension FloatingImageHeader where Accessory == EmptyView {
 }
 
 /// System Liquid Glass follows accessibility settings; older OSes use material.
-struct PhotoHeaderGlass: ViewModifier {
-  func body(content: Content) -> some View {
+public struct PhotoHeaderGlass: ViewModifier {
+  public init() {}
+
+  public func body(content: Content) -> some View {
     if #available(iOS 26.0, macOS 26.0, *) {
       content.glassEffect(.regular, in: .capsule)
     } else {

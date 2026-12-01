@@ -5,7 +5,6 @@
 // the vertical dock or above the compact horizontal dock.
 
 import MapleRender
-import MapleEditorUI
 import MapleTheme
 import MapleUI
 import SwiftUI

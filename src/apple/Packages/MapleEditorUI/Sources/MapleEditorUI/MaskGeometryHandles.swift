@@ -1,5 +1,4 @@
 import MapleRender
-import MapleEditorUI
 import SwiftUI
 
 /// Only the selected leaf owns handles; the separate tint shows the whole group.

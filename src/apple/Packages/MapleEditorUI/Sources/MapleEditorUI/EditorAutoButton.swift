@@ -1,4 +1,4 @@
-import MapleCore
+import MapleRender
 import SwiftUI
 
 /// Shared editor chrome on Mac, iPad and iPhone (#3249).

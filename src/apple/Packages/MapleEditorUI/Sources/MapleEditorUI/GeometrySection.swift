@@ -35,7 +35,6 @@
 // ships on web only; Apple and Windows expose the sliders.
 
 import MapleRender
-import MapleEditorUI
 import MapleTheme
 import MapleUI
 import SwiftUI

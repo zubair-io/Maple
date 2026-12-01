@@ -33,7 +33,6 @@
 // sample table in `ToneCurveMathTests`.
 
 import MapleRender
-import MapleEditorUI
 import MapleTheme
 import SwiftUI
 

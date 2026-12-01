@@ -4,21 +4,34 @@
 // then tool buttons.
 // iPad and macOS continue to use the canvas-first dock/panel controls.
 
-import MapleCore
-import MapleEditorUI
+import MapleRender
 import MapleTheme
 import MapleUI
 import SwiftUI
 
-struct IPhoneControlBar: View {
+public struct IPhoneControlBar: View {
   @Bindable var state: EditorState
   var onPresetsTap: () -> Void = {}
   var maximumPanelHeight: CGFloat = 300
   var showsGroupTabs = true
   var showsScope = false
+
+  public init(
+    state: EditorState,
+    onPresetsTap: @escaping () -> Void = {},
+    maximumPanelHeight: CGFloat = 300,
+    showsGroupTabs: Bool = true,
+    showsScope: Bool = false
+  ) {
+    self.state = state
+    self.onPresetsTap = onPresetsTap
+    self.maximumPanelHeight = maximumPanelHeight
+    self.showsGroupTabs = showsGroupTabs
+    self.showsScope = showsScope
+  }
   @State private var controlsHeight: CGFloat = 0
 
-  var body: some View {
+  public var body: some View {
     VStack(spacing: 0) {
       // One measured content tree stays mounted during rotation. Short tools
       // keep their intrinsic height; only a tall selected tool scrolls. Group

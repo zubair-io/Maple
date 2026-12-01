@@ -15,13 +15,17 @@
 // draws the 128×128 density bins the scope pass already produces rather than a
 // subsampled dot cloud.
 
-import MapleCore
+import MapleRender
 import MapleTheme
 import MapleUI
 import SwiftUI
 
-struct EditorScopesPanel: View {
+public struct EditorScopesPanel: View {
   @Bindable var state: EditorState
+
+  public init(state: EditorState) {
+    self.state = state
+  }
   @State private var panel: ScopePanelSample?
   @State private var reducer = ScopePanelReducer()
   /// True while a reduction is in flight — the coalescing gate.
@@ -29,7 +33,7 @@ struct EditorScopesPanel: View {
 
   private var sample: ScopeSample? { state.session.scopeSample }
 
-  var body: some View {
+  public var body: some View {
     Group {
       if let panel, let sample {
         MuiScopesPanel(sample: Self.muiSample(panel, bins: sample.bins), width: 200, height: 56)
