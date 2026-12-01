@@ -16,6 +16,7 @@ import MapleCore
 import XCTest
 
 @testable import Maple
+@testable import MapleLibraryUI
 
 final class BrowseGridVMTests: XCTestCase {
 

@@ -10,6 +10,7 @@
 // source answers "not found", or the page is left.
 
 import CoreGraphics
+import MapleCanvasUI
 import MapleCore
 import Observation
 

@@ -16,12 +16,13 @@
 // phone consequently had no empty state at all.
 
 import MapleCore
+import MapleCanvasUI
 import MapleTheme
 import MapleUI
 import SwiftUI
 import os
 
-private let browseGridLogger = Logger(subsystem: "app.justmaple.aperture", category: "browse-grid")
+let browseGridLogger = Logger(subsystem: "app.justmaple.aperture", category: "browse-grid")
 
 #if os(macOS)
   import AppKit
@@ -32,7 +33,7 @@ private let browseGridLogger = Logger(subsystem: "app.justmaple.aperture", categ
 
 // MARK: - BrowseGrid View
 
-struct BrowseGrid: View {
+public struct BrowseGrid: View {
   /// Injected from `AppShell`. `BrowseViewModel` is `@Observable`, so we
   /// receive the instance directly — no observed-object wrapper needed.
   let vm: BrowseViewModel
@@ -157,7 +158,47 @@ struct BrowseGrid: View {
 
   private static let topAnchorID = "browse-grid-top"
 
-  var body: some View {
+  public init(
+    vm: BrowseViewModel,
+    sessions: Binding<[AssetRef.ID: EditSession]>,
+    sessionBuffer: BrowseSessionBuffer<AssetRef.ID, EditSession>,
+    displayMode: Binding<GridDisplayMode>? = nil,
+    onGrantPhotosAccess: (() -> Void)? = nil,
+    onNavigateFolder: ((URL) -> Void)? = nil,
+    currentRootBookmark: Data? = nil,
+    onDropAssetsOnFolder: ((URL, Data, Set<AssetRef.ID>?, Bool) -> Void)? = nil,
+    onOpenEditor: ((AssetRef) -> Void)? = nil,
+    onPrimeVisibleCell: ((AssetRef) async -> Void)? = nil,
+    onReadGridFilterMetadata: (@MainActor @Sendable (AssetRef) async throws -> GridFilterMetadata)? = nil,
+    onMergePanorama: (() -> Void)? = nil,
+    onEditMetadata: (() -> Void)? = nil,
+    onBatchRename: (() -> Void)? = nil,
+    onExportRecipes: (() -> Void)? = nil,
+    header: BrowseHeaderModel? = nil,
+    onTrashAssets: (([AssetRef.ID]) -> Void)? = nil,
+    clipboard: AdjustmentClipboard? = nil
+  ) {
+    self.vm = vm
+    self._sessions = sessions
+    self.sessionBuffer = sessionBuffer
+    self.displayMode = displayMode
+    self.onGrantPhotosAccess = onGrantPhotosAccess
+    self.onNavigateFolder = onNavigateFolder
+    self.currentRootBookmark = currentRootBookmark
+    self.onDropAssetsOnFolder = onDropAssetsOnFolder
+    self.onOpenEditor = onOpenEditor
+    self.onPrimeVisibleCell = onPrimeVisibleCell
+    self.onReadGridFilterMetadata = onReadGridFilterMetadata
+    self.onMergePanorama = onMergePanorama
+    self.onEditMetadata = onEditMetadata
+    self.onBatchRename = onBatchRename
+    self.onExportRecipes = onExportRecipes
+    self.header = header
+    self.onTrashAssets = onTrashAssets
+    self.clipboard = clipboard
+  }
+
+  public var body: some View {
     let visibleAssets =
       onReadGridFilterMetadata == nil
       ? vm.assets : vm.gridAssets(sessions: sessions)
@@ -472,350 +513,4 @@ struct BrowseGrid: View {
     )
   }
 
-  // MARK: - Trash (#2653)
-
-  /// The grid's current selection — multi-select checked set, or just
-  /// the focused single asset. Same shape as the drag-payload "active
-  /// selection" computation above.
-  private func activeSelectionIDs() -> [AssetRef.ID] {
-    let visible = Set(
-      (onReadGridFilterMetadata == nil ? vm.assets : vm.gridAssets(sessions: sessions)).map(\.id))
-    return vm.isSelecting
-      ? vm.selectedIDs.filter { visible.contains($0) }
-      : vm.selectedID.flatMap { visible.contains($0) ? [$0] : nil } ?? []
-  }
-
-  /// "Move to Trash" context-menu item for one cell. If the right-clicked
-  /// asset is part of a larger active multi-selection, the whole
-  /// selection trashes together (matching the drag-payload's "multi-select
-  /// carries the whole selection" rule); otherwise just this one asset.
-  /// Label wording surfaces the design doc's platform asymmetry (macOS
-  /// Filesystem → the real OS Trash) directly at the point of action,
-  /// rather than only after the fact in the result sheet.
-  @ViewBuilder
-  private func trashMenuItem(for asset: AssetRef, onTrashAssets: @escaping ([AssetRef.ID]) -> Void)
-    -> some View
-  {
-    if vm.currentSource is PhotoKitSource || asset.thumbnailProvenance == .photoKit {
-      Text("Photos Library items can't be trashed from Maple")
-    } else {
-      Button(role: .destructive) {
-        let active = activeSelectionIDs()
-        let ids = active.contains(asset.id) && active.count > 1 ? active : [asset.id]
-        onTrashAssets(ids)
-      } label: {
-        Label {
-          Text(trashMenuTitle(for: asset))
-        } icon: {
-          MuiIcon(name: "delete", size: .sm)
-        }
-      }
-      .accessibilityIdentifier("browseGrid.trash.\(asset.displayName)")
-    }
-  }
-
-  private func trashMenuTitle(for asset: AssetRef) -> String {
-    #if os(macOS)
-      let isLocalFilesystem =
-        asset.primaryURL != nil && !(vm.currentSource is SMBSource)
-      return isLocalFilesystem ? "Move to Trash (Finder)" : "Move to Trash"
-    #else
-      return "Move to Trash"
-    #endif
-  }
-
-  // MARK: - Reveal in Finder (#2658)
-
-  #if os(macOS)
-    /// True only for a local-filesystem asset — the only case with a real
-    /// on-disk `primaryURL` Finder can point at. Delegates to
-    /// `AssetRef.isRevealEligible` (RevealInFileManagerSelection.swift,
-    /// MapleCore) rather than re-deriving the check inline, so the same
-    /// rule PhotoKit/SMB assets fall out of is covered by
-    /// `RevealInFileManagerSelectionTests` and can't drift between the
-    /// view and its test.
-    private func revealEligible(_ asset: AssetRef) -> Bool {
-      asset.isRevealEligible
-    }
-
-    /// "Reveal in Finder" context-menu item. Mirrors `trashMenuItem`'s
-    /// multi-select rule: if the right-clicked asset is part of a larger
-    /// active selection, every eligible selected asset reveals together
-    /// via `activateFileViewerSelecting`'s array form — one Finder window,
-    /// every item highlighted — otherwise just this one. The actual
-    /// selection → URLs derivation is `RevealInFileManagerSelection.urls`
-    /// (MapleCore, unit-tested) rather than an inline filter here — it
-    /// already converts the id list to a `Set` before filtering
-    /// `vm.assets`, so a select-all-then-Reveal on a large library stays
-    /// O(librarySize) instead of O(librarySize × selectionSize).
-    @ViewBuilder
-    private func revealMenuItem(for asset: AssetRef) -> some View {
-      Button {
-        let active = activeSelectionIDs()
-        let ids = active.contains(asset.id) && active.count > 1 ? active : [asset.id]
-        let urls = RevealInFileManagerSelection.urls(for: Set(ids), in: vm.assets)
-        guard !urls.isEmpty else { return }
-        NSWorkspace.shared.activateFileViewerSelecting(urls)
-      } label: {
-        Label {
-          Text("Reveal in Finder")
-        } icon: {
-          MuiIcon(name: "folder", size: .sm)
-        }
-      }
-      .accessibilityIdentifier("browseGrid.revealInFinder.\(asset.displayName)")
-    }
-
-    /// Copies the whole active selection when the right-clicked tile is in it.
-    private func copyMenuItem(for asset: AssetRef) -> some View {
-      CopyPhotosMenuItem(identifier: "browseGrid.copy.\(asset.displayName)") {
-        let active = activeSelectionIDs()
-        let ids = Set(active.contains(asset.id) && active.count > 1 ? active : [asset.id])
-        return vm.assets.filter { ids.contains($0.id) }
-      }
-    }
-  #endif
-
-}
-
-// MARK: - ErrorBanner
-
-/// Thin red banner that sits at the top of the grid when `vm.loadError`
-/// is non-nil. Matches the shape of the web `app-error-banner`.
-private struct ErrorBanner: View {
-  let message: String
-  let onRetry: () -> Void
-  let onDismiss: () -> Void
-
-  var body: some View {
-    HStack(spacing: 8) {
-      MuiIcon(name: "warning", size: .sm, filled: true)
-        .foregroundStyle(MapleTokens.errorText)
-      Text(message)
-        .font(.system(size: 11))
-        .foregroundStyle(MapleTokens.errorText)
-        .lineLimit(2)
-      Spacer()
-      Button("Retry", action: onRetry)
-        .font(.system(size: 11))
-        .buttonStyle(.plain)
-        .foregroundStyle(MapleTokens.primary)
-      Button {
-        onDismiss()
-      } label: {
-        MuiIcon(name: "close", size: .xs)
-          .font(.system(size: 10, weight: .semibold))
-          .foregroundStyle(MapleTokens.textMuted)
-      }
-      .buttonStyle(.plain)
-      .accessibilityLabel("Dismiss error")
-      .accessibilityIdentifier("browse-error-dismiss")
-    }
-    .padding(10)
-    .background(
-      RoundedRectangle(cornerRadius: MapleTokens.Radius.sm)
-        .fill(MapleTokens.errorBg)
-        .overlay(
-          RoundedRectangle(cornerRadius: MapleTokens.Radius.sm)
-            .stroke(MapleTokens.errorText.opacity(0.4), lineWidth: 0.5)
-        )
-    )
-  }
-}
-
-// MARK: - Keyboard shortcuts via ViewModifier
-
-private struct BrowseKeyboardShortcuts: ViewModifier {
-  let vm: BrowseViewModel
-  @Binding var sessions: [AssetRef.ID: EditSession]
-  let sessionBuffer: BrowseSessionBuffer<AssetRef.ID, EditSession>
-  let visibleAssets: [AssetRef]
-  /// #944: ⌘C copies the focused image's adjustments; ⌘V pastes the
-  /// clipboard's adjustments onto every checked asset. `nil` leaves the
-  /// shortcut unclaimed (no clipboard wired — e.g. previews).
-  var onCopyAdjustments: (() -> Void)? = nil
-  var onPasteAdjustments: (() -> Void)? = nil
-
-  /// #2638 — Enter on a selected (non-editing, non-multi-select) asset
-  /// begins inline rename. Reads the environment action directly rather
-  /// than threading a callback param through `BrowseGrid`'s init — the
-  /// grid has no other reason to know about rename.
-  @Environment(\.assetRename) private var assetRename
-
-  func body(content: Content) -> some View {
-    content
-      // Arrow navigation
-      .onKeyPress(.rightArrow) {
-        vm.selectNext(in: visibleAssets)
-        return .handled
-      }
-      .onKeyPress(.leftArrow) {
-        vm.selectPrev(in: visibleAssets)
-        return .handled
-      }
-      // #2638: inline rename entry point. Single-select only — Enter
-      // during multi-select has no one obvious target and multi-asset
-      // rename isn't this ticket's scope (batch rename is #2639).
-      // `.ignored` when there's nothing to act on so this doesn't
-      // swallow Enter for some other in-focus control.
-      .onKeyPress(.return) {
-        guard !vm.isSelecting,
-          let asset = visibleAssets.first(where: { $0.id == vm.selectedID }),
-          let assetRename
-        else {
-          return .ignored
-        }
-        assetRename.begin(asset)
-        return .handled
-      }
-      // Star ratings 1-5
-      .onKeyPress("1") {
-        setStars(1)
-        return .handled
-      }
-      .onKeyPress("2") {
-        setStars(2)
-        return .handled
-      }
-      .onKeyPress("3") {
-        setStars(3)
-        return .handled
-      }
-      .onKeyPress("4") {
-        setStars(4)
-        return .handled
-      }
-      .onKeyPress("5") {
-        setStars(5)
-        return .handled
-      }
-      .onKeyPress("0") {
-        setStars(0)
-        return .handled
-      }
-      // Pick / reject
-      .onKeyPress("p") {
-        setFlag(.pick)
-        return .handled
-      }
-      .onKeyPress("x") {
-        setFlag(.reject)
-        return .handled
-      }
-      .onKeyPress("u") {
-        setFlag(.none)
-        return .handled
-      }
-      // #944: copy/paste adjustments — Command-modified, so these use
-      // the `KeyPress`-carrying overload to inspect `.modifiers`
-      // rather than the bare-key overload the shortcuts above use.
-      .onKeyPress("c", phases: .down) { press in
-        guard press.modifiers.contains(.command), let onCopyAdjustments else { return .ignored }
-        onCopyAdjustments()
-        return .handled
-      }
-      .onKeyPress("v", phases: .down) { press in
-        guard press.modifiers.contains(.command), let onPasteAdjustments else { return .ignored }
-        onPasteAdjustments()
-        return .handled
-      }
-  }
-
-  private func setStars(_ n: Int) {
-    updateCulling { $0.stars = n }
-  }
-
-  private func setFlag(_ f: CullFlag) {
-    updateCulling { $0.flag = f }
-  }
-
-  /// A primed session may not have loaded its sidecar yet; `setCulling`
-  /// waits for it so a rating never rewrites saved edits as defaults (#4708).
-  private func updateCulling(_ edit: @escaping (inout CullingState) -> Void) {
-    guard let id = vm.selectedID,
-      visibleAssets.contains(where: { $0.id == id }),
-      let session = sessionBuffer.adopt(id, into: &sessions)
-    else { return }
-    Task { @MainActor in
-      guard vm.selectedVisibleAsset(sessions: sessions)?.id == id else { return }
-      do {
-        try await session.setCulling(edit)
-      } catch {
-        browseGridLogger.error(
-          "rating not saved — sidecar unreadable: \(error.localizedDescription, privacy: .public)")
-      }
-    }
-  }
-}
-
-extension View {
-  fileprivate func keyboardShortcuts(
-    vm: BrowseViewModel,
-    sessions: Binding<[AssetRef.ID: EditSession]>,
-    sessionBuffer: BrowseSessionBuffer<AssetRef.ID, EditSession>,
-    visibleAssets: [AssetRef],
-    onCopyAdjustments: (() -> Void)? = nil,
-    onPasteAdjustments: (() -> Void)? = nil
-  ) -> some View {
-    modifier(
-      BrowseKeyboardShortcuts(
-        vm: vm,
-        sessions: sessions,
-        sessionBuffer: sessionBuffer,
-        visibleAssets: visibleAssets,
-        onCopyAdjustments: onCopyAdjustments,
-        onPasteAdjustments: onPasteAdjustments
-      ))
-  }
-}
-
-// MARK: - Previews
-//
-// Issue #139 — grid against the `BrowseViewModel.preview(...)` factory.
-// Thumbnails fail to load (the preview AssetRef has no bytes), so each
-// cell shows the placeholder shimmer; the grid layout itself renders
-// correctly. Coverage: empty, loaded, loading, error, photosAuthNeeded.
-
-private struct _BrowseGridPreviewWrapper: View {
-  let vm: BrowseViewModel
-  let grantPhotos: Bool
-  @State private var sessions: [AssetRef.ID: EditSession] = [:]
-  private let sessionBuffer = BrowseSessionBuffer<AssetRef.ID, EditSession>()
-
-  init(vm: BrowseViewModel, grantPhotos: Bool = false) {
-    self.vm = vm
-    self.grantPhotos = grantPhotos
-  }
-
-  var body: some View {
-    BrowseGrid(
-      vm: vm,
-      sessions: $sessions,
-      sessionBuffer: sessionBuffer,
-      onGrantPhotosAccess: grantPhotos ? {} : nil
-    )
-    .frame(width: 720, height: 540)
-  }
-}
-
-#Preview("Loaded") {
-  _BrowseGridPreviewWrapper(vm: BrowseViewModel.preview(.loaded(count: 18)))
-}
-
-#Preview("Empty") {
-  _BrowseGridPreviewWrapper(vm: BrowseViewModel.preview(.empty))
-}
-
-#Preview("Loading") {
-  _BrowseGridPreviewWrapper(vm: BrowseViewModel.preview(.loading))
-}
-
-#Preview("Error") {
-  _BrowseGridPreviewWrapper(vm: BrowseViewModel.preview(.error))
-}
-
-#Preview("Photos access needed") {
-  _BrowseGridPreviewWrapper(
-    vm: BrowseViewModel.preview(.photosAuthNeeded),
-    grantPhotos: true)
 }

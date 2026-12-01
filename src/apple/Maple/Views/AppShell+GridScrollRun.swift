@@ -31,6 +31,7 @@
 // `src/scripts/measure_grid_scroll.sh` drives all of it.
 
 import MapleCore
+import MapleLibraryUI
 import QuartzCore
 import SwiftUI
 import os

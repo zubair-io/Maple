@@ -7,14 +7,24 @@ import SwiftUI
 /// no transport controls.
 /// The URL is resolved here rather than when the still opened, because it
 /// carries a short-lived access token.
-struct MotionClipPlayerView: View {
+public struct MotionClipPlayerView: View {
   let resolveURL: () async -> URL?
   var isInline = false
   let onFinished: () -> Void
 
+  public init(
+    resolveURL: @escaping () async -> URL?,
+    isInline: Bool = false,
+    onFinished: @escaping () -> Void
+  ) {
+    self.resolveURL = resolveURL
+    self.isInline = isInline
+    self.onFinished = onFinished
+  }
+
   @State private var player: AVPlayer?
 
-  var body: some View {
+  public var body: some View {
     Group {
       if let player {
         if isInline {

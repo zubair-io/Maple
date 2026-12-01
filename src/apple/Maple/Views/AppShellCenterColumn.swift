@@ -15,6 +15,7 @@
 // security-scope or sidebar callbacks.
 
 import MapleCore
+import MapleLibraryUI
 import SwiftUI
 
 struct AppShellCenterColumn: View {

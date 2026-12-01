@@ -1256,7 +1256,7 @@
     "nativeExceptions": [
       {
         "file": "src/apple/Maple/Views/AppShellToolbar.swift",
-        "line": 121,
+        "line": 122,
         "source": "Button(\"Settings\", systemImage: \"gear\") {",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
@@ -1267,7 +1267,7 @@
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/BrowseGrid+Rename.swift",
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/BrowseGrid+Rename.swift",
         "line": 31,
         "source": "Label(\"Rename…\", systemImage: \"pencil\")",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
@@ -1327,68 +1327,68 @@
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/PhoneSelectionBar.swift",
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/PhoneSelectionBar.swift",
         "line": 114,
         "source": "Button(\"Export…\", systemImage: \"square.and.arrow.up\") {",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/PhoneSelectionBar.swift",
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/PhoneSelectionBar.swift",
         "line": 125,
         "source": "Button(\"Move to…\", systemImage: \"folder\") {",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/PhoneSelectionBar.swift",
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/PhoneSelectionBar.swift",
         "line": 138,
         "source": "\"Edit Metadata…\", systemImage: \"pencil.and.list.clipboard\", action: onEditMetadata",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/PhoneSelectionBar.swift",
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/PhoneSelectionBar.swift",
         "line": 143,
         "source": "Button(\"Batch Rename…\", systemImage: \"textformat\", action: onBatchRename)",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/PhoneSelectionBar.swift",
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/PhoneSelectionBar.swift",
         "line": 148,
         "source": "\"Sync Settings…\", systemImage: \"arrow.triangle.2.circlepath\", action: onSyncSettings",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/PhoneSelectionBar.swift",
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/PhoneSelectionBar.swift",
         "line": 153,
         "source": "Button(\"Paste Settings…\", systemImage: \"doc.on.clipboard\", action: onPasteSettings)",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/PhoneSelectionBar.swift",
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/PhoneSelectionBar.swift",
         "line": 157,
         "source": "Button(\"Merge to Panorama…\", systemImage: \"photo.stack\", action: onMergePanorama)",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/PhoneSelectionBar.swift",
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/PhoneSelectionBar.swift",
         "line": 161,
         "source": "Button(\"Move to Trash\", systemImage: \"trash\", role: .destructive) {",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/PhoneSelectionBar.swift",
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/PhoneSelectionBar.swift",
         "line": 168,
         "source": "Label(\"More\", systemImage: \"ellipsis.circle\")",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
         "file": "src/apple/Maple/Views/PhoneTabShell.swift",
-        "line": 146,
+        "line": 147,
         "source": "Tab(\"Library\", systemImage: \"photo.on.rectangle.angled\", value: \"library\") {",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
         "file": "src/apple/Maple/Views/PhoneTabShell.swift",
-        "line": 248,
+        "line": 249,
         "source": "Tab(\"Settings\", systemImage: \"gearshape\", value: \"settings\") {",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
@@ -1568,19 +1568,19 @@
       },
       {
         "file": "src/apple/Maple/Views/PreviewView.swift",
-        "line": 282,
+        "line": 283,
         "source": "Image(systemName: \"pencil\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
       },
       {
         "file": "src/apple/Maple/Views/PreviewView.swift",
-        "line": 295,
+        "line": 296,
         "source": "Image(systemName: \"info.circle\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
       },
       {
         "file": "src/apple/Maple/Views/PreviewView.swift",
-        "line": 265,
+        "line": 266,
         "source": "Image(systemName: playsMotionClip ? \"stop.circle\" : \"play.circle\")",
         "reason": "Motion Photo play/stop sits in the same approved native Photos-style header (#4003, #5447): SF Symbols with native Liquid Glass controls."
       }

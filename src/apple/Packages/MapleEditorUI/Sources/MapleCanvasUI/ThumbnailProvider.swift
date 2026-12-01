@@ -10,7 +10,8 @@
 // (Maple target, NOT MapleCore) even though the model types are in MapleCore.
 
 import ImageIO
-import MapleCore
+import MapleRender
+import MapleSourcePhotos
 import Photos
 import SwiftUI
 import UniformTypeIdentifiers
@@ -35,7 +36,7 @@ import UniformTypeIdentifiers
 /// `ThumbnailFetchGate` (#2528) — otherwise a cold open fires one
 /// `PHImageManager.requestImage` per visible cell simultaneously
 /// (`PhotoThumbnailCell` drives its own `.task` per cell).
-actor ThumbnailProvider {
+public actor ThumbnailProvider {
 
   /// PhotoKit fetch concurrency cap (#2528), bound to the machine (min 4, max 12).
   private static let maxConcurrentFetches: Int = {
@@ -44,7 +45,7 @@ actor ThumbnailProvider {
   }()
   private let photoKitGate = ThumbnailFetchGate(maxConcurrent: maxConcurrentFetches)
 
-  static func local() -> ThumbnailProvider {
+  public static func local() -> ThumbnailProvider {
     ThumbnailProvider()
   }
 
@@ -59,7 +60,7 @@ actor ThumbnailProvider {
   ///   - PhotoKit: ThumbnailDiskCache.defaultThumbSize (Photos' own cache)
   /// Deliver a transient camera seed before authored RAW regeneration.
   /// A nil final result leaves that seed visible; it is not an edited cache entry.
-  func thumbnail(
+  public func thumbnail(
     for source: ThumbnailSource,
     initialImage: (@MainActor @Sendable (Data) async -> Void)? = nil
   ) async -> Data? {
@@ -93,13 +94,13 @@ actor ThumbnailProvider {
   ///     different path, which is why the reader needs no version gate.
   ///   - sourceless local (SMB): the source's own `previewOutcome(for:)`.
   ///   - PhotoKit: `PHImageManager` high-quality request at `maxDimension`.
-  func preview(for source: ThumbnailSource, maxDimension: CGFloat = 2_048) async -> Data? {
+  public func preview(for source: ThumbnailSource, maxDimension: CGFloat = 2_048) async -> Data? {
     await previewOutcome(for: source, maxDimension: maxDimension).data
   }
 
   /// The display tier, classified (#5432) so the Preview page can retry an
   /// "indexing" or transient answer and stop on "not found".
-  func previewOutcome(for source: ThumbnailSource, maxDimension: CGFloat = 2_048) async
+  public func previewOutcome(for source: ThumbnailSource, maxDimension: CGFloat = 2_048) async
     -> PreviewFetchOutcome
   {
     switch source.resolvedBackend() {
@@ -320,7 +321,7 @@ extension ThumbnailProvider {
   /// finds no `PHAsset` and `.local` has no bytes — every load resolves to `nil`
   /// and cells render the placeholder. (It is not a hard stub; it simply has
   /// nothing real to load in a preview.)
-  static func preview() -> ThumbnailProvider {
+  public static func preview() -> ThumbnailProvider {
     ThumbnailProvider()
   }
 }

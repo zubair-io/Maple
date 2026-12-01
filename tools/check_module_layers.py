@@ -122,6 +122,7 @@ SHELL_CONTAINERS = (
 SHELL_EXCEPTIONS = {
     "MapleUIGallery/MapleUIGalleryView.swift": "the specimen browser pages through its sections",
     "MapleEditorUI/PeoplePickerSheet.swift": "a sheet's own title bar and Done button",
+    "MapleLibraryUI/AdjustmentGroupPickerSheet.swift": "a sheet's own title bar and its Cancel and Paste buttons",
     "MapleEditorUI/EditorWorkflowPanel.swift": "a sheet's own title bar and Done button",
 }
 SHELL_USE = re.compile(

@@ -1,13 +1,12 @@
 import MapleCore
 import MapleCanvasUI
-import MapleEditorUI
 import MapleTheme
 import MapleUI
 import SwiftUI
 
 /// What the iPad Browse header shows and does (#5435). Built by `AppShell`,
 /// which owns the sidebar visibility and Settings state.
-struct BrowseHeaderModel {
+public struct BrowseHeaderModel {
   let title: String
   let displayMode: Binding<GridDisplayMode>
   /// Opens the parent folder; nil at a source's root.
@@ -15,6 +14,22 @@ struct BrowseHeaderModel {
   let isSidebarVisible: Bool
   let onSettings: () -> Void
   let onToggleSidebar: () -> Void
+
+  public init(
+    title: String,
+    displayMode: Binding<GridDisplayMode>,
+    onBack: (() -> Void)?,
+    isSidebarVisible: Bool,
+    onSettings: @escaping () -> Void,
+    onToggleSidebar: @escaping () -> Void
+  ) {
+    self.title = title
+    self.displayMode = displayMode
+    self.onBack = onBack
+    self.isSidebarVisible = isSidebarVisible
+    self.onSettings = onSettings
+    self.onToggleSidebar = onToggleSidebar
+  }
 }
 
 /// The iPad Browse header: the sidebar toggle, the back button, the page

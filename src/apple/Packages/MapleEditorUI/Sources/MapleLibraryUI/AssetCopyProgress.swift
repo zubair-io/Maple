@@ -1,4 +1,5 @@
 import MapleTheme
+import MapleCanvasUI
 #if os(macOS)
   import MapleUI
   import Observation
@@ -45,10 +46,14 @@ import MapleTheme
     }
   }
 
-  struct AssetCopyProgressCard: View {
+  public struct AssetCopyProgressCard: View {
     let clipboard: AssetFileClipboard
 
-    var body: some View {
+    public init(clipboard: AssetFileClipboard) {
+      self.clipboard = clipboard
+    }
+
+    public var body: some View {
       if let progress = clipboard.progress {
         VStack(alignment: .leading, spacing: 8) {
           Text(progress.title)

@@ -3,6 +3,7 @@
 // `EditorSeedLoader`, per the view-model split in pattern #192.
 
 import CoreGraphics
+import MapleCanvasUI
 import Foundation
 import MapleCore
 

@@ -11,6 +11,7 @@ import MapleUI
 import XCTest
 
 @testable import Maple
+@testable import MapleLibraryUI
 
 final class RatingFlagsRowTests: XCTestCase {
   func testMuiFlagMapsEachCullFlagCaseDirectly() {

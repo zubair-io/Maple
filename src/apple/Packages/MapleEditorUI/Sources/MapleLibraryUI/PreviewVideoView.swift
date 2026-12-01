@@ -4,14 +4,19 @@ import MapleCore
 import MapleUI
 import SwiftUI
 
-struct PreviewVideoView: View {
+public struct PreviewVideoView: View {
   let asset: AssetRef
   let source: (any ImageSource)?
+
+  public init(asset: AssetRef, source: (any ImageSource)?) {
+    self.asset = asset
+    self.source = source
+  }
 
   @State private var player: AVPlayer?
   @State private var unavailable = false
 
-  var body: some View {
+  public var body: some View {
     Group {
       if let player {
         #if os(macOS)

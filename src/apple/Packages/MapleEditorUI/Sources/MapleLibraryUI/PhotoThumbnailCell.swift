@@ -22,13 +22,14 @@
 //     multi-select chrome exactly.
 
 import MapleCore
+import MapleCanvasUI
 import MapleTheme
 import MapleUI
 import SwiftUI
 
 // MARK: - PhotoThumbnailCell
 
-struct PhotoThumbnailCell: View {
+public struct PhotoThumbnailCell: View {
 
   // MARK: Inputs
 
@@ -71,6 +72,32 @@ struct PhotoThumbnailCell: View {
   /// Trash"). `nil` disables the context menu entirely for this cell (the
   /// default — PhotoKit surfaces don't opt in).
   var contextMenuItems: AnyView? = nil
+
+  public init(
+    item: PhotoGridItem,
+    provider: ThumbnailProvider,
+    displayMode: GridDisplayMode,
+    isSelected: Bool = false,
+    multiSelectChecked: Bool? = nil,
+    dragPayload: DraggedAssetPayload? = nil,
+    onTap: ((CGRect) -> Void)? = nil,
+    onFrameChange: ((CGRect) -> Void)? = nil,
+    onAppear: (() -> Void)? = nil,
+    onLoad: (() async -> Void)? = nil,
+    contextMenuItems: AnyView? = nil
+  ) {
+    self.item = item
+    self.provider = provider
+    self.displayMode = displayMode
+    self.isSelected = isSelected
+    self.multiSelectChecked = multiSelectChecked
+    self.dragPayload = dragPayload
+    self.onTap = onTap
+    self.onFrameChange = onFrameChange
+    self.onAppear = onAppear
+    self.onLoad = onLoad
+    self.contextMenuItems = contextMenuItems
+  }
 
   // MARK: State
 
@@ -115,7 +142,7 @@ struct PhotoThumbnailCell: View {
 
   // MARK: Body
 
-  var body: some View {
+  public var body: some View {
     // The sync `cachedImage(forKey:)` peek shows sourceless assets at once.
     ThumbnailImage(
       image: shownBitmap ?? hotImage,

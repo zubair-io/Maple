@@ -1,3 +1,4 @@
+import MapleLibraryUI
 // AppShellIPhoneShell.swift — iPhone top-level shell, lifted out of
 // AppShell.swift as part of the multi-PR split tracked in #123 (slice 6).
 //

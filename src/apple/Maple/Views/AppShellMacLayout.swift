@@ -18,6 +18,7 @@
 // or sidebar callbacks.
 
 import MapleCore
+import MapleLibraryUI
 import SwiftUI
 
 struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>: View {
