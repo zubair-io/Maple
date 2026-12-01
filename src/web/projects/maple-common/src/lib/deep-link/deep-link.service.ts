@@ -56,19 +56,26 @@ export class DeepLinkService {
     // The PWA `protocol_handlers` shim lands `maple://…` invocations at
     // `/library/editor/<encoded maple://…>` (legacy) or `/protocol-handler?url=…`
     // (M2). Support both the legacy segment-based unwrap and the new handler.
-    if (segs.length === 3 && segs[0] === 'library' && segs[1] === 'editor') {
-      try {
-        const inner = decodeURIComponent(segs[2]);
-        if (inner.startsWith('maple://')) {
-          this.resolve(inner);
-          return;
-        }
-      } catch {
-        // Decoding can throw on malformed input — fall through to the
-        // raw-query path below so we still try the search-string forms.
-      }
+    const wrapped = this.wrappedMapleLink(segs);
+    if (wrapped) {
+      this.resolve(wrapped);
+      return;
     }
+    this.resolveQuery(u);
+  }
 
+  private wrappedMapleLink(segs: string[]): string | null {
+    if (segs.length !== 3 || segs[0] !== 'library' || segs[1] !== 'editor') return null;
+    try {
+      const inner = decodeURIComponent(segs[2]);
+      return inner.startsWith('maple://') ? inner : null;
+    } catch {
+      // Decoding can throw on malformed input; the caller then tries the search-string forms.
+      return null;
+    }
+  }
+
+  private resolveQuery(u: URL): void {
     const image = u.searchParams.get('image');
     const source = u.searchParams.get('source');
     if (image) {

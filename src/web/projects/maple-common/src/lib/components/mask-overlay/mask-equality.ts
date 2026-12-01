@@ -10,7 +10,9 @@ import type {
   LinearMask,
   LocalAdjustment,
   LocalMask,
+  MaskComponent,
   MaskGroup,
+  MaskPoint,
   PartialAdjustments,
   RadialMask,
   RangeRefinement,
@@ -27,17 +29,59 @@ function isSameAdjustments(a: PartialAdjustments, b: PartialAdjustments): boolea
   return true;
 }
 
+const RANGE_FIELDS = [
+  'kind',
+  'hueDeg',
+  'hueHalfWidthDeg',
+  'chromaMin',
+  'lMin',
+  'lMax',
+  'feather',
+] as const satisfies ReadonlyArray<keyof RangeRefinement>;
+
 function isSameRange(a?: RangeRefinement, b?: RangeRefinement): boolean {
   if (a === b) return true;
   if (!a || !b) return false;
+  return RANGE_FIELDS.every((field) => a[field] === b[field]);
+}
+
+function isSamePoint(a: MaskPoint, b: MaskPoint): boolean {
+  return a.x === b.x && a.y === b.y;
+}
+
+function isSameBrush(a: BrushMask, b: BrushMask): boolean {
   return (
-    a.kind === b.kind &&
-    a.hueDeg === b.hueDeg &&
-    a.hueHalfWidthDeg === b.hueHalfWidthDeg &&
-    a.chromaMin === b.chromaMin &&
-    a.lMin === b.lMin &&
-    a.lMax === b.lMax &&
-    a.feather === b.feather
+    a.rasterId === b.rasterId &&
+    a.digest === b.digest &&
+    a.dabs.length === b.dabs.length &&
+    (a.dabs === b.dabs || a.digest !== '' || a.dabs.length === 0)
+  );
+}
+
+function isSameLinear(a: LinearMask, b: LinearMask): boolean {
+  return isSamePoint(a.start, b.start) && isSamePoint(a.end, b.end) && a.feather === b.feather;
+}
+
+function isSameRadial(a: RadialMask, b: RadialMask): boolean {
+  return (
+    isSamePoint(a.center, b.center) &&
+    isSamePoint(a.radii, b.radii) &&
+    a.angle === b.angle &&
+    a.feather === b.feather &&
+    a.invert === b.invert
+  );
+}
+
+function isSameComponent(a: MaskComponent, b: MaskComponent): boolean {
+  return a.combine === b.combine && a.invert === b.invert && isSameMask(a.mask, b.mask);
+}
+
+function isSameGroup(a: MaskGroup, b: MaskGroup): boolean {
+  return (
+    a.opacity === b.opacity &&
+    a.invert === b.invert &&
+    a.components.length === b.components.length &&
+    a.components.every((component, index) => isSameComponent(component, b.components[index]))
   );
 }
 
@@ -45,53 +89,18 @@ function isSameMask(a: LocalMask, b: LocalMask): boolean {
   if (a === b) return true;
   if (a.kind !== b.kind) return false;
   switch (a.kind) {
-    case 'brush': {
-      const bBrush = b as BrushMask;
-      return (
-        a.rasterId === bBrush.rasterId &&
-        a.digest === bBrush.digest &&
-        a.dabs.length === bBrush.dabs.length &&
-        (a.dabs === bBrush.dabs || a.digest !== '' || a.dabs.length === 0)
-      );
-    }
-    case 'linear': {
-      const bLinear = b as LinearMask;
-      return (
-        a.start.x === bLinear.start.x &&
-        a.start.y === bLinear.start.y &&
-        a.end.x === bLinear.end.x &&
-        a.end.y === bLinear.end.y &&
-        a.feather === bLinear.feather
-      );
-    }
-    case 'radial': {
-      const bRadial = b as RadialMask;
-      return (
-        a.center.x === bRadial.center.x &&
-        a.center.y === bRadial.center.y &&
-        a.radii.x === bRadial.radii.x &&
-        a.radii.y === bRadial.radii.y &&
-        a.angle === bRadial.angle &&
-        a.feather === bRadial.feather &&
-        a.invert === bRadial.invert
-      );
-    }
+    case 'brush':
+      return isSameBrush(a, b as BrushMask);
+    case 'linear':
+      return isSameLinear(a, b as LinearMask);
+    case 'radial':
+      return isSameRadial(a, b as RadialMask);
     case 'bitmap':
       return a.rasterId === (b as BitmapMask).rasterId;
     case 'everywhere':
       return true;
-    case 'group': {
-      const bGroup = b as MaskGroup;
-      if (a.opacity !== bGroup.opacity || a.invert !== bGroup.invert) return false;
-      if (a.components.length !== bGroup.components.length) return false;
-      for (let i = 0; i < a.components.length; i++) {
-        const ac = a.components[i];
-        const bc = bGroup.components[i];
-        if (ac.combine !== bc.combine || ac.invert !== bc.invert) return false;
-        if (!isSameMask(ac.mask, bc.mask)) return false;
-      }
-      return true;
-    }
+    case 'group':
+      return isSameGroup(a, b as MaskGroup);
   }
 }
 

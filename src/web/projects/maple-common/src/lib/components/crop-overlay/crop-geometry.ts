@@ -99,37 +99,40 @@ export function hitTestHandle(
   const withinX = px >= left - tol && px <= right + tol;
   const withinY = py >= top - tol && py <= bottom + tol;
 
-  if (nearL && nearT) return 'tl';
-  if (nearR && nearT) return 'tr';
-  if (nearL && nearB) return 'bl';
-  if (nearR && nearB) return 'br';
-  if (nearT && withinX) return 't';
-  if (nearB && withinX) return 'b';
-  if (nearL && withinY) return 'l';
-  if (nearR && withinY) return 'r';
-  if (withinX && withinY) return 'move';
-  return null;
+  const vertical = nearEdge(nearT, 't', nearB, 'b');
+  const horizontal = nearEdge(nearL, 'l', nearR, 'r');
+  if (vertical && horizontal) return `${vertical}${horizontal}`;
+  if (vertical && withinX) return vertical;
+  if (horizontal && withinY) return horizontal;
+  return withinX && withinY ? 'move' : null;
 }
 
+// The first edge wins when the pointer is near both, which is what makes a rect narrower than the
+// grab radius resolve to its top-left handles.
+function nearEdge<A extends CropHandle, B extends CropHandle>(
+  nearFirst: boolean,
+  first: A,
+  nearSecond: boolean,
+  second: B,
+): A | B | null {
+  if (nearFirst) return first;
+  return nearSecond ? second : null;
+}
+
+const CURSOR_BY_HANDLE: Record<CropHandle, string> = {
+  tl: 'nwse-resize',
+  br: 'nwse-resize',
+  tr: 'nesw-resize',
+  bl: 'nesw-resize',
+  t: 'ns-resize',
+  b: 'ns-resize',
+  l: 'ew-resize',
+  r: 'ew-resize',
+  move: 'move',
+};
+
 export function cursorFor(handle: CropHandle | null): string {
-  switch (handle) {
-    case 'tl':
-    case 'br':
-      return 'nwse-resize';
-    case 'tr':
-    case 'bl':
-      return 'nesw-resize';
-    case 't':
-    case 'b':
-      return 'ns-resize';
-    case 'l':
-    case 'r':
-      return 'ew-resize';
-    case 'move':
-      return 'move';
-    default:
-      return 'default';
-  }
+  return handle ? CURSOR_BY_HANDLE[handle] : 'default';
 }
 
 /** Resize options for a handle drag. `aspect` (width / height of the FINAL
@@ -187,52 +190,16 @@ function applyAspect(next: Crop, prev: Crop, handle: CropHandle, opts: ResizeOpt
   // (w_norm·imgW) / (h_norm·imgH) === aspect.
   const ratioNorm = aspect * (imgH / imgW); // w_norm / h_norm
 
-  const widthDriven = handle === 'l' || handle === 'r';
-  const heightDriven = handle === 't' || handle === 'b';
-
-  let w = next.right - next.left;
-  let h = next.bottom - next.top;
-
-  if (widthDriven) {
-    h = w / ratioNorm;
-  } else if (heightDriven) {
-    w = h * ratioNorm;
-  } else {
-    // Corner: drive by the larger relative change to feel natural.
-    h = w / ratioNorm;
-  }
-
-  // Re-anchor: keep the corner opposite the moved handle fixed.
-  const anchorRight = handle === 'tl' || handle === 'bl' || handle === 'l';
-  const anchorBottom = handle === 'tl' || handle === 'tr' || handle === 't';
-
-  if (anchorRight) {
-    next.left = next.right - w;
-  } else {
-    next.right = next.left + w;
-  }
-  if (anchorBottom) {
-    next.top = next.bottom - h;
-  } else {
-    next.bottom = next.top + h;
-  }
+  const [w, h] = aspectLockedSize(next, handle, ratioNorm);
+  const anchor = anchorFor(handle);
+  sizeFromAnchor(next, w, h, anchor);
 
   // If the aspect push ran a corner/edge off the image, scale back to fit
   // while preserving the ratio and the anchor.
-  const overflow = Math.max(
-    next.left < 0 ? -next.left / Math.max(w, 1e-6) : 0,
-    next.right > 1 ? (next.right - 1) / Math.max(w, 1e-6) : 0,
-    next.top < 0 ? -next.top / Math.max(h, 1e-6) : 0,
-    next.bottom > 1 ? (next.bottom - 1) / Math.max(h, 1e-6) : 0,
-  );
+  const overflow = overflowFraction(next, w, h);
   if (overflow > 0) {
     const scale = 1 - overflow;
-    const nw = w * scale;
-    const nh = h * scale;
-    if (anchorRight) next.left = next.right - nw;
-    else next.right = next.left + nw;
-    if (anchorBottom) next.top = next.bottom - nh;
-    else next.bottom = next.top + nh;
+    sizeFromAnchor(next, w * scale, h * scale, anchor);
   }
 
   next.left = clamp01(next.left);
@@ -240,6 +207,48 @@ function applyAspect(next: Crop, prev: Crop, handle: CropHandle, opts: ResizeOpt
   next.top = clamp01(next.top);
   next.bottom = clamp01(next.bottom);
   void prev;
+}
+
+interface AspectAnchor {
+  right: boolean;
+  bottom: boolean;
+}
+
+// A top or bottom edge drives the height; every other handle drives the width.
+function aspectLockedSize(next: Crop, handle: CropHandle, ratioNorm: number): [number, number] {
+  const w = next.right - next.left;
+  const h = next.bottom - next.top;
+  return handle === 't' || handle === 'b' ? [h * ratioNorm, h] : [w, w / ratioNorm];
+}
+
+// Re-anchor: keep the corner opposite the moved handle fixed.
+function anchorFor(handle: CropHandle): AspectAnchor {
+  return {
+    right: handle === 'tl' || handle === 'bl' || handle === 'l',
+    bottom: handle === 'tl' || handle === 'tr' || handle === 't',
+  };
+}
+
+function sizeFromAnchor(next: Crop, w: number, h: number, anchor: AspectAnchor): void {
+  if (anchor.right) next.left = next.right - w;
+  else next.right = next.left + w;
+  if (anchor.bottom) next.top = next.bottom - h;
+  else next.bottom = next.top + h;
+}
+
+function overflowFraction(next: Crop, w: number, h: number): number {
+  const width = Math.max(w, 1e-6);
+  const height = Math.max(h, 1e-6);
+  return Math.max(
+    pastEdge(-next.left, width),
+    pastEdge(next.right - 1, width),
+    pastEdge(-next.top, height),
+    pastEdge(next.bottom - 1, height),
+  );
+}
+
+function pastEdge(distance: number, extent: number): number {
+  return distance > 0 ? distance / extent : 0;
 }
 
 /** Translate the whole crop rect by a normalized delta, clamped so it stays

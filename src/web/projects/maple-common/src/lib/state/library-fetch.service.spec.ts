@@ -270,17 +270,14 @@ describe('M2 addressing — currentRegisteredFolder slug matching', () => {
       const addr = parseAddress(selectedSourceId);
       return folders.find((f) => f.slug === addr.slug || f.id === addr.slug) ?? null;
     }
-    if (selectedSourceId.startsWith('fs:')) {
-      const absPath = selectedSourceId.slice(3);
-      let best = null;
-      for (const f of folders) {
-        if (absPath === f.path || absPath.startsWith(f.path + '/')) {
-          if (!best || f.path.length > best.path.length) best = f;
-        }
-      }
-      return best;
-    }
+    if (selectedSourceId.startsWith('fs:')) return deepestOwner(selectedSourceId.slice(3), folders);
     return null;
+  }
+
+  function deepestOwner<F extends { path: string }>(absPath: string, folders: F[]): F | null {
+    return folders
+      .filter((f) => absPath === f.path || absPath.startsWith(f.path + '/'))
+      .reduce<F | null>((best, f) => (!best || f.path.length > best.path.length ? f : best), null);
   }
 
   const FOLDERS = [
@@ -339,6 +336,16 @@ describe('M2 addressing — _selectInitialFolder fallback logic', () => {
     { id: 'bbb', path: '/Volumes/B', slug: 'beta' },
   ];
 
+  function hasOwningFolder(lastId: string): boolean {
+    if (!lastId.includes(':') || lastId.startsWith('fs:')) return false;
+    try {
+      const addr = parseAddress(lastId);
+      return FOLDERS.some((f) => f.slug === addr.slug || f.id === addr.slug);
+    } catch {
+      return false;
+    }
+  }
+
   function selectInitialFolder(
     lastId: string | null,
     existing: string | null,
@@ -347,15 +354,7 @@ describe('M2 addressing — _selectInitialFolder fallback logic', () => {
     if (existing && existing.includes(':')) {
       return { action: 'keep-existing', sourceId: existing };
     }
-    if (lastId && lastId.includes(':') && !lastId.startsWith('fs:')) {
-      try {
-        const addr = parseAddress(lastId);
-        const owning = FOLDERS.find((f) => f.slug === addr.slug || f.id === addr.slug);
-        if (owning) return { action: 'restore', sourceId: lastId };
-      } catch {
-        // fall through
-      }
-    }
+    if (lastId && hasOwningFolder(lastId)) return { action: 'restore', sourceId: lastId };
     // Legacy fs: or unknown — open first
     const first = FOLDERS[0];
     if (first) {
