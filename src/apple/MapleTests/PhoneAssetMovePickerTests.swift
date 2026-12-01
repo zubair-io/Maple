@@ -3,6 +3,7 @@
   import XCTest
 
   @testable import Maple
+  @testable import MapleLibraryUI
 
   final class PhoneAssetMovePickerTests: XCTestCase {
     func testLocalSelectionMustStayInsideAuthorizedRoot() {

@@ -4,6 +4,7 @@
   import XCTest
 
   @testable import Maple
+  @testable import MapleLibraryUI
 
   final class LibraryDestinationTests: XCTestCase {
     func testPreviewHeroIsVisibleForPreviewAlone() {
