@@ -10,7 +10,7 @@
 // guard, `alertdialog` role) instead.
 
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import { MuiDialogComponent } from '../../ui/dialog/mui-dialog.component';
+import { MuiDialogComponent } from '@maple-ui';
 
 @Component({
   selector: 'app-folder-trash-confirm-dialog',

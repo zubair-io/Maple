@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { RecipeExportDialogComponent } from './recipe-export-dialog.component';
 import { ExportRecipeQueueService } from '../export-recipe-queue.service';
 import { DEFAULT_EXPORT_RECIPE, parseExportRecipe } from '../../generated/export-recipe.generated';
-import { MuiExportOptionsFieldsComponent } from '../../ui/export-modal/mui-export-options-fields.component';
+import { MuiExportOptionsFieldsComponent } from '@maple-ui';
 function mount() {
   TestBed.configureTestingModule({
     imports: [RecipeExportDialogComponent],

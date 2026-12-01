@@ -7,7 +7,7 @@
 // cycle is covered by CI's Angular `ng test` run which uses a real browser.
 //
 // Run:
-//   bun x vitest run src/web/projects/maple-common/src/lib/util/idb.spec.ts \
+//   bun x vitest run src/web/projects/maple-ui/src/lib/util/idb.spec.ts \
 //     --globals --environment jsdom --no-coverage
 
 import { describe, it, expect } from 'vitest';

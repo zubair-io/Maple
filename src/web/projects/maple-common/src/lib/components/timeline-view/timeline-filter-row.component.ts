@@ -11,7 +11,7 @@ import {
   TimelineColor,
   TimelineFlag,
 } from '../../state/timeline-state.service';
-import { MapleIconComponent } from '../../icons/maple-icon.component';
+import { MapleIconComponent } from '@maple-ui';
 import { COLOR_LABEL_OPTIONS } from '../../models/color-label';
 import { TimelineOwnerFilterComponent } from './timeline-owner-filter/timeline-owner-filter.component';
 

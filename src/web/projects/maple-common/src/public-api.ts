@@ -2,16 +2,11 @@
  * Public API Surface of maple-common
  */
 
-export * from './lib/tokens';
-export * from './lib/generated/airport-tokens';
-export * from './lib/motion';
-export * from './lib/layout-service';
 export * from './lib/models/asset';
 export * from './lib/models/color-label';
 export * from './lib/models/folder';
 export * from './lib/models/adjustment-model';
 export * from './lib/data/mock-library';
-export * from './lib/icons/maple-icon.component';
 export * from './lib/state/library-state.service';
 export * from './lib/state/library-status.service';
 export * from './lib/state/browse-preferences.service';
@@ -240,12 +235,6 @@ export * from './lib/search/photo-results-section.component';
 export * from './lib/search/recent-queries.component';
 export * from './lib/search/search.component';
 
-// Shared utilities.
-export * from './lib/util/errors';
-export * from './lib/util/idb';
-export * from './lib/util/typed-storage';
-export * from './lib/util/filename-ext';
-
 // #1606 — Batch Metadata web UI (M2)
 export * from './lib/batch-metadata/batch-metadata.types';
 export * from './lib/batch-metadata/batch-metadata.service';
@@ -339,91 +328,5 @@ export * from './lib/addressing/maple-id-cache';
 export * from './lib/addressing/exif-reader.service';
 export * from './lib/addressing/hosted-maple-id.service';
 
-// Maple UI design system (#3000), wave 1 — Actions + Content atoms.
-export * from './lib/ui/icon/mui-icon.component';
-export * from './lib/ui/button/mui-button.component';
-export * from './lib/ui/action-button/mui-action-button.component';
-export * from './lib/ui/link/mui-link.component';
-export * from './lib/ui/text/mui-text.component';
-export * from './lib/ui/timestamp/mui-timestamp.component';
-export * from './lib/ui/badge/mui-badge.component';
-export * from './lib/ui/stat/mui-stat.component';
-export * from './lib/ui/divider/mui-divider.component';
-export * from './lib/ui/list/mui-list.component';
-
-// Maple UI design system (#3000), wave 2 — Form/Media/Feedback atoms.
-export * from './lib/ui/input/mui-input.component';
-export * from './lib/ui/checkbox/mui-checkbox.component';
-export * from './lib/ui/toggle/mui-toggle.component';
-export * from './lib/ui/select/mui-select.component';
-export * from './lib/ui/segmented-toggle/mui-segmented-toggle.component';
-export * from './lib/ui/image/mui-image.component';
-export * from './lib/ui/remote-image/mui-remote-image.component';
-export * from './lib/ui/avatar/mui-avatar.component';
-export * from './lib/ui/qr-code/mui-qr-code.component';
-export * from './lib/ui/canvas-surface/mui-canvas-surface.component';
-export * from './lib/ui/progress/mui-progress.component';
-export * from './lib/ui/spinner/mui-spinner.component';
-export * from './lib/ui/status-text/mui-status-text.component';
-export * from './lib/ui/toast/mui-toast.component';
-export * from './lib/ui/molecules1-lane-a';
-export * from './lib/ui/molecules1-lane-b';
-
-// Molecules L2 (unified-component-catalog.md §3) — Wave 4 (#3000).
-export * from './lib/ui/media-cell/mui-media-cell.component';
-export * from './lib/ui/card/mui-card.component';
-export * from './lib/ui/dialog/mui-dialog.component';
-export * from './lib/ui/settings-row/mui-settings-row.component';
-export * from './lib/ui/embed-shell/mui-embed-shell.component';
-export * from './lib/ui/description-field/mui-description-field.component';
-export * from './lib/ui/transcript-block/mui-transcript-block.component';
-export * from './lib/ui/faces-row/mui-faces-row.component';
-export * from './lib/ui/place-row/mui-place-row.component';
-export * from './lib/ui/vision-row/mui-vision-row.component';
-export * from './lib/ui/keyword-row/mui-keyword-row.component';
-export * from './lib/ui/preview-list/mui-preview-list.component';
-export * from './lib/ui/progress-step/mui-progress-step.component';
-export * from './lib/ui/suggestion-preview/mui-suggestion-preview.component';
-export * from './lib/ui/bot-output/mui-bot-output.component';
-export * from './lib/ui/endpoint-form/mui-endpoint-form.component';
-export * from './lib/ui/response-viewer/mui-response-viewer.component';
-export * from './lib/ui/filmstrip-row/mui-filmstrip-row.component';
-export * from './lib/ui/filmstrip-rail/mui-filmstrip-rail.component';
-export * from './lib/ui/qr-scanner/mui-qr-scanner.component';
-export * from './lib/ui/chat-message/mui-chat-message.component';
-export * from './lib/ui/typing-indicator/mui-typing-indicator.component';
-export * from './lib/ui/todo-popover/mui-todo-popover.component';
-export * from './lib/ui/event-popover/mui-event-popover.component';
-
-// Templates (unified-component-catalog.md §5) — Wave 5 (#3000). Region-only
-// layout shells with no content of their own.
-export * from './lib/ui/app-shell/mui-app-shell.component';
-export * from './lib/ui/split-layout/mui-split-layout.component';
-export * from './lib/ui/tab-shell/mui-tab-shell.component';
-export * from './lib/ui/settings-shell/mui-settings-shell.component';
-export * from './lib/ui/overlay-shell/mui-overlay-shell.component';
-export * from './lib/ui/sheet-shell/mui-sheet-shell.component';
-export * from './lib/ui/drawer-shell/mui-drawer-shell.component';
-export * from './lib/ui/organisms-lane-a';
-export * from './lib/ui/organisms-lane-b';
-
-// Pages (unified-component-catalog.md §6) — Wave W7 (#3000). Composition
-// components: a Template hosting several Organisms with coherent mock data
-// flowing between them.
-export * from './lib/ui/pages/browse/mui-page-browse.component';
-export * from './lib/ui/pages/editor/mui-page-editor.component';
-export * from './lib/ui/pages/document/mui-page-document.component';
-export * from './lib/ui/pages/preview/mui-page-preview.component';
-export * from './lib/ui/pages/search/mui-page-search.component';
-export * from './lib/ui/pages/board/mui-page-board.component';
-export * from './lib/ui/pages/chat/mui-page-chat.component';
-export * from './lib/ui/pages/notifications/mui-page-notifications.component';
-export * from './lib/ui/pages/settings/mui-page-settings.component';
-export * from './lib/ui/pages/admin/mui-page-admin.component';
-export * from './lib/ui/pages/sign-in/mui-page-sign-in.component';
-export * from './lib/ui/pages/pairing/mui-page-pairing.component';
-export * from './lib/ui/pages/tv-timeline/mui-page-tv-timeline.component';
-export * from './lib/ui/pages/tv-viewer/mui-page-tv-viewer.component';
-export * from './lib/ui/pages/tv-map/mui-page-tv-map.component';
 export * from './lib/api/cloud-backup.model';
 export * from './lib/api/cloud-backup.service';

@@ -37,9 +37,9 @@
 // depend on (`groupChange`/`toolChange`/`curvePanelToggle`/`presetsPanelToggle`).
 
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
-import { MuiToolDockComponent } from '../../ui/tool-dock/mui-tool-dock.component';
-import type { MuiToolDockEntry } from '../../ui/tool-dock/mui-tool-dock.component';
-import type { MapleIconName } from '../../icons/maple-icon.component';
+import { MuiToolDockComponent } from '@maple-ui';
+import type { MuiToolDockEntry } from '@maple-ui';
+import type { MapleIconName } from '@maple-ui';
 import {
   TOOLS_IN_GROUP,
   defaultDisplayValue,

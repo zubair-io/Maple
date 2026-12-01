@@ -36,7 +36,7 @@ import {
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, Router } from '@angular/router';
 import { LibraryStateService } from '../../state/library-state.service';
-import { LayoutService } from '../../layout-service';
+import { LayoutService } from '@maple-ui';
 import type { AssetId } from '../../models/asset';
 import { ImageCanvasService } from '../../components/image-canvas/image-canvas.service';
 import { EditorStateService } from '../../editor/editor-state.service';
@@ -64,7 +64,7 @@ import {
   newWheelNudgeState,
   onCanvasWheel,
 } from './editor-shell-wheel';
-import type { MuiCommandItem } from '../../ui/command-menu/mui-command-menu.component';
+import type { MuiCommandItem } from '@maple-ui';
 import {
   type ChromeRecedeState,
   newChromeRecedeState,

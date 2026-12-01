@@ -1,7 +1,7 @@
 // batch-metadata-confirm-dialog.component.ts — confirm/preview step (#1606).
 // Shows a summary of what will change before committing the batch write.
 
-import { MuiButtonComponent } from '../ui/button/mui-button.component';
+import { MuiButtonComponent } from '@maple-ui';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 @Component({

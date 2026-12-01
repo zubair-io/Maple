@@ -10,7 +10,7 @@
 
 import { ChangeDetectionStrategy, Component, computed, inject, output } from '@angular/core';
 import { BatchSyncService } from './batch-sync.service';
-import { MuiButtonComponent } from '../../ui/button/mui-button.component';
+import { MuiButtonComponent } from '@maple-ui';
 
 @Component({
   selector: 'app-batch-sync-banner',

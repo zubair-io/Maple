@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { signal, type Signal } from '@angular/core';
 import { By } from '@angular/platform-browser';
-import { MuiLivingSliderComponent } from '../../ui/living-slider/mui-living-slider.component';
+import { MuiLivingSliderComponent } from '@maple-ui';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import {

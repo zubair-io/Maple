@@ -11,7 +11,7 @@ import { LIBRARY_BACKEND } from '../api/library-backend.token';
 import { API_BASE_URL } from '../api/api-base-url.token';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
-import { STORAGE_KEYS } from '../util/typed-storage';
+import { STORAGE_KEYS } from '@maple-ui';
 import { provideSelfHostedWorkspace } from '../workspace/self-hosted-workspace.providers';
 
 // This spec constructs the real BrowsePreferencesService (via

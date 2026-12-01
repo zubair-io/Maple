@@ -5,7 +5,7 @@
 
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import type { Asset } from '../models/asset';
-import { MuiTextComponent } from '../ui/text/mui-text.component';
+import { MuiTextComponent } from '@maple-ui';
 import { stackFileRows } from './info-stack-files.vm';
 
 @Component({

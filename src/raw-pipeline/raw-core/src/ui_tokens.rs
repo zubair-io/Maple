@@ -3,7 +3,7 @@
 //!
 //! Ticket #606 (KTLO). Before this lived as three hand-mirrored files —
 //! `src/apple/Packages/MapleEditorUI/Sources/MapleTheme/DesignTokens.swift`,
-//! `src/web/projects/maple-common/src/lib/tokens.{ts,scss}` (with `motion.{ts,scss}`
+//! `src/web/projects/maple-ui/src/lib/tokens.{ts,scss}` (with `motion.{ts,scss}`
 //! adjuncts from S0a / #581) — which silently drifted whenever someone
 //! added a token to only one platform. The constants here are the single
 //! source of truth; `tools/codegen.sh` emits per-platform files under

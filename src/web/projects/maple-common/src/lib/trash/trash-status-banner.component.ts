@@ -7,7 +7,7 @@
 // presentational component, no service imports.
 
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
-import { MuiToastComponent, type MuiToastVariant } from '../ui/toast/mui-toast.component';
+import { MuiToastComponent, type MuiToastVariant } from '@maple-ui';
 
 @Component({
   selector: 'app-trash-status-banner',

@@ -38,7 +38,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { errorMessage } from '../../util/errors';
+import { errorMessage } from '@maple-ui';
 import { Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import { SearchResult, SearchService } from '../../api/search.service';

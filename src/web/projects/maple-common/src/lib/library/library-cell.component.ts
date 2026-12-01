@@ -26,7 +26,7 @@ import {
 } from '@angular/core';
 import { Asset } from '../models/asset';
 import { LibraryStateService } from '../state/library-state.service';
-import { MapleIconComponent } from '../icons/maple-icon.component';
+import { MapleIconComponent } from '@maple-ui';
 
 @Component({
   selector: 'app-library-cell',

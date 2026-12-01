@@ -19,15 +19,15 @@
 
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { LibraryStateService } from '../../state/library-state.service';
-import { MuiPad2dComponent } from '../../ui/pad-2d/mui-pad-2d.component';
-import type { MuiPad2dValue } from '../../ui/pad-2d/mui-pad-2d.component';
-import { MapleIconComponent } from '../../icons/maple-icon.component';
+import { MuiPad2dComponent } from '@maple-ui';
+import type { MuiPad2dValue } from '@maple-ui';
+import { MapleIconComponent } from '@maple-ui';
 import { xToTemp, tempToX, yToTint, tintToY } from './wb-pad-math';
 import { CanvasPickService } from '../image-canvas/canvas-pick.service';
 import { manualWbPatch } from '../../editor/editor-state.wb-sample';
 import { EditorStateService } from '../../editor/editor-state.service';
 import type { AdjustmentModel } from '../../models/adjustment-model';
-import { MuiSelectComponent } from '../../ui/select/mui-select.component';
+import { MuiSelectComponent } from '@maple-ui';
 import { WHITE_BALANCE_PRESETS } from '../../generated/white-balance-presets.generated';
 import { eyedropperUnavailableForFile, isSupportedRaw } from '../../state/raw-extensions';
 import { ADJUSTMENT_RANGES } from '../../generated/adjustment-tables.generated';

@@ -3,7 +3,7 @@
 // elsewhere (#2749) are each reported apart, so nothing kept or restored is
 // ever counted as "Permanently deleted".
 
-import type { MuiToastVariant } from '../ui/toast/mui-toast.component';
+import type { MuiToastVariant } from '@maple-ui';
 import type { TrashDeleteOutcome, TrashItem } from './trash.types';
 import { keptCopiesNote } from './trash-kept-copy';
 

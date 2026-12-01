@@ -15,7 +15,7 @@
 // Shift+P both pick) and can be pinned by a chord that needs it.
 
 import type { ToolGroup } from '../../editor/tool-model';
-import type { MuiCommandItem } from '../../ui/command-menu/mui-command-menu.component';
+import type { MuiCommandItem } from '@maple-ui';
 
 export interface KeyChord {
   /** `KeyboardEvent.key` value(s) that fire the chord. */

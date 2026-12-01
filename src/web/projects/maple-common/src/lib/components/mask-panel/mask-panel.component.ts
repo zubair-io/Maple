@@ -19,12 +19,12 @@
 
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { LIBRARY_BACKEND } from '../../api/library-backend.token';
-import { MuiButtonComponent } from '../../ui/button/mui-button.component';
-import { MuiCheckboxComponent } from '../../ui/checkbox/mui-checkbox.component';
-import { MuiListRowComponent } from '../../ui/list-row/mui-list-row.component';
-import { MuiLivingSliderComponent } from '../../ui/living-slider/mui-living-slider.component';
-import { MuiTextComponent } from '../../ui/text/mui-text.component';
-import type { MapleIconName } from '../../icons/maple-icon.component';
+import { MuiButtonComponent } from '@maple-ui';
+import { MuiCheckboxComponent } from '@maple-ui';
+import { MuiListRowComponent } from '@maple-ui';
+import { MuiLivingSliderComponent } from '@maple-ui';
+import { MuiTextComponent } from '@maple-ui';
+import type { MapleIconName } from '@maple-ui';
 import {
   isGeometricMask,
   type LocalAdjustment,

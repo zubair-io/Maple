@@ -7,7 +7,7 @@
 
 import { ChangeDetectionStrategy, Component, inject, input, output } from '@angular/core';
 import { LibraryStateService } from '../../state/library-state.service';
-import { MapleIconComponent } from '../../icons/maple-icon.component';
+import { MapleIconComponent } from '@maple-ui';
 import { PhotoVm } from './timeline-view.utils';
 import { TimelineRegisterSectionDirective } from './timeline-register-section.directive';
 

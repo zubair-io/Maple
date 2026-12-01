@@ -16,13 +16,13 @@ import {
   exportRecipeProblem,
   type ExportRecipe,
 } from '../../generated/export-recipe.generated';
-import { MuiOverlayShellComponent } from '../../ui/overlay-shell/mui-overlay-shell.component';
-import { MuiExportOptionsFieldsComponent } from '../../ui/export-modal/mui-export-options-fields.component';
-import { MuiButtonComponent } from '../../ui/button/mui-button.component';
-import { MuiTextComponent } from '../../ui/text/mui-text.component';
-import { MuiFormFieldComponent } from '../../ui/form-field/mui-form-field.component';
-import { MuiSegmentedToggleComponent } from '../../ui/segmented-toggle/mui-segmented-toggle.component';
-import { MuiProgressComponent } from '../../ui/progress/mui-progress.component';
+import { MuiOverlayShellComponent } from '@maple-ui';
+import { MuiExportOptionsFieldsComponent } from '@maple-ui';
+import { MuiButtonComponent } from '@maple-ui';
+import { MuiTextComponent } from '@maple-ui';
+import { MuiFormFieldComponent } from '@maple-ui';
+import { MuiSegmentedToggleComponent } from '@maple-ui';
+import { MuiProgressComponent } from '@maple-ui';
 import { ExportRecipeQueueService } from '../export-recipe-queue.service';
 import {
   savedRecipes,

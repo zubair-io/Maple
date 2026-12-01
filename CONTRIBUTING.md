@@ -178,7 +178,7 @@ to reapply and verify the changes. For `rav1d`, the patch itself is
 src/
   apple/               Swift app (Mac, iOS, iPad) — SPM-based
   raw-pipeline/        Rust core (cargo workspace) — raw-core, raw-ffi, raw-wasm, maple-cli
-  web/                 Angular 21 workspace — projects/maple-syrup, projects/maple-common
+  web/                 Angular 21 workspace — projects/maple-syrup, projects/maple-ui, projects/maple-common
   maple/               @justmaple/maple npm package (the core for Node and Bun)
   scripts/             Bash + Python harness scripts (color-pipeline, codegen, dev)
 docs/                  Specs, architecture, best practices (read these before editing)

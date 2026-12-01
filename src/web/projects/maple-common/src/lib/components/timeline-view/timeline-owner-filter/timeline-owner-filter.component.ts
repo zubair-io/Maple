@@ -4,7 +4,7 @@ import { distinctUntilChanged, map } from 'rxjs';
 import { SearchService } from '../../../api/search.service';
 import { AuthService } from '../../../auth/auth.service';
 import { TimelineStateService } from '../../../state/timeline-state.service';
-import { MuiSelectComponent, MuiSelectOption } from '../../../ui/select/mui-select.component';
+import { MuiSelectComponent, MuiSelectOption } from '@maple-ui';
 import {
   EMPTY_OWNER_VM,
   ownerFacetParams,

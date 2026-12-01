@@ -38,7 +38,7 @@ import {
   isSupportedRaw,
 } from './library-state.service';
 import { LIBRARY_BACKEND } from '../api/library-backend.token';
-import { STORAGE_KEYS } from '../util/typed-storage';
+import { STORAGE_KEYS } from '@maple-ui';
 import { provideHostedWorkspace } from '../workspace/hosted-workspace.providers';
 import { FolderAccessService } from '../folder-access/folder-access.service';
 import { FolderEntry } from '../folder-access/folder-access.types';

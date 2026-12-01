@@ -26,7 +26,7 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 
 import { GPU_LIVE_RENDER_ENABLED } from './gpu-live-render.token';
-import { STORAGE_KEYS, TypedStorage } from '../util/typed-storage';
+import { STORAGE_KEYS, TypedStorage } from '@maple-ui';
 
 @Injectable({ providedIn: 'root' })
 export class GpuLiveRenderGate {

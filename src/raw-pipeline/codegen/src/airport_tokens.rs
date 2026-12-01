@@ -1,6 +1,6 @@
 //! Codegen for `raw_core::airport_tokens`: the Airport 2 design system.
 //!
-//! Swift goes to MapleUI, TypeScript and SCSS to maple-common. The SCSS
+//! Swift goes to MapleUI, TypeScript and SCSS to maple-ui. The SCSS
 //! target emits CSS custom properties: dark on `:root` and on
 //! `[data-airport-theme='dark']`, light on `[data-airport-theme='light']`.
 

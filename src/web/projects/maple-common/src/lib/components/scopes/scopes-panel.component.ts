@@ -10,8 +10,8 @@
 
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { ImageCanvasService } from '../image-canvas/image-canvas.service';
-import { MuiScopesPanelComponent } from '../../ui/scopes-panel/mui-scopes-panel.component';
-import { MuiTextComponent } from '../../ui/text/mui-text.component';
+import { MuiScopesPanelComponent } from '@maple-ui';
+import { MuiTextComponent } from '@maple-ui';
 import { scopeSampleFromPixels } from './scope-sample';
 
 /** Plot width inside the 240px glass panel (12px padding each side). */

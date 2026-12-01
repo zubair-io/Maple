@@ -9,8 +9,8 @@
 // issues the code only when the user explicitly clicks "Approve sign-in".
 
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { MuiButtonComponent } from '../ui/button/mui-button.component';
-import { MuiTextComponent } from '../ui/text/mui-text.component';
+import { MuiButtonComponent } from '@maple-ui';
+import { MuiTextComponent } from '@maple-ui';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { AuthService } from './auth.service';
 

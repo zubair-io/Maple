@@ -20,8 +20,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { LibraryStateService } from '../../state/library-state.service';
 import { EditorStateService } from '../../editor/editor-state.service';
-import { MuiSelectComponent } from '../../ui/select/mui-select.component';
-import { MuiTextComponent } from '../../ui/text/mui-text.component';
+import { MuiSelectComponent } from '@maple-ui';
+import { MuiTextComponent } from '@maple-ui';
 import type { AdjustmentModel } from '../../models/adjustment-model';
 import type { DemosaicChoice } from '../../generated/adjustment-model.generated';
 

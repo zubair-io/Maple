@@ -51,8 +51,8 @@
 #                                            into the dependency-free MapleUI
 #                                            package, which cannot import
 #                                            MapleCore)
-#   - src/web/projects/maple-common/src/lib/generated/ui-tokens.ts
-#   - src/web/projects/maple-common/src/lib/generated/_ui-tokens.scss
+#   - src/web/projects/maple-ui/src/lib/generated/ui-tokens.ts
+#   - src/web/projects/maple-ui/src/lib/generated/_ui-tokens.scss
 #   - src/windows/Maple.WinUI/Themes/Tokens.xaml
 #                                            (colors + radius + spacing only —
 #                                            the 4 hand-written <Style>
@@ -171,8 +171,8 @@ done
 
 UI_SWIFT_OUT="src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/UITokens.swift"
 UI_MAPLEUI_SWIFT_OUT="src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Generated/UITokens.swift"
-UI_TS_OUT="src/web/projects/maple-common/src/lib/generated/ui-tokens.ts"
-UI_SCSS_OUT="src/web/projects/maple-common/src/lib/generated/_ui-tokens.scss"
+UI_TS_OUT="src/web/projects/maple-ui/src/lib/generated/ui-tokens.ts"
+UI_SCSS_OUT="src/web/projects/maple-ui/src/lib/generated/_ui-tokens.scss"
 UI_XAML_OUT="src/windows/Maple.WinUI/Themes/Tokens.xaml"
 
 "$BIN" --schema ui-tokens --target swift --out "$UI_SWIFT_OUT"
@@ -189,8 +189,8 @@ UI_XAML_OUT="src/windows/Maple.WinUI/Themes/Tokens.xaml"
 # --- Airport 2 design tokens ----------------------------------------------
 
 "$BIN" --schema airport-tokens --target swift --out "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Generated/AirportTokens.swift"
-"$BIN" --schema airport-tokens --target ts --out "src/web/projects/maple-common/src/lib/generated/airport-tokens.ts"
-"$BIN" --schema airport-tokens --target scss --out "src/web/projects/maple-common/src/lib/generated/_airport-tokens.scss"
+"$BIN" --schema airport-tokens --target ts --out "src/web/projects/maple-ui/src/lib/generated/airport-tokens.ts"
+"$BIN" --schema airport-tokens --target scss --out "src/web/projects/maple-ui/src/lib/generated/_airport-tokens.scss"
 
 # --- Color matrices → WGSL (epic #925 P2 / #990) --------------------------
 # The GPU scene-linear kernels (raw-gpu) bake the Oklab + Rec.2020/sRGB

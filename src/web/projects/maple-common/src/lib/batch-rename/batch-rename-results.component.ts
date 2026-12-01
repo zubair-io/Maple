@@ -3,7 +3,7 @@
 // list. Split out of `BatchRenameDialogComponent` for the same reason as
 // `BatchRenameFormComponent` — see that component's module doc.
 
-import { MuiButtonComponent } from '../ui/button/mui-button.component';
+import { MuiButtonComponent } from '@maple-ui';
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { BatchRenamePreviewListComponent } from './batch-rename-preview-list.component';
 import { applyResultToRow } from './batch-rename-preview-row';

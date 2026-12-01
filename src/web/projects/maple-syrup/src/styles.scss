@@ -5,24 +5,24 @@
 // app-level resets / scrollbar / input styling.
 
 @use 'tailwindcss';
-@use '../../maple-common/src/lib/tokens';
+@use '../../maple-ui/src/lib/tokens';
 // Pro Editor canvas-first design tokens (#1535). Hosted mounts the same
 // `EditorShellComponent` as Self Hosted, so it needs the same tokens — without
 // this every `var(--pro-*)` resolves to nothing and the editor renders with no
 // glass, no dock circles and no borders (#2557).
-@use '../../maple-common/src/lib/pro-tokens';
+@use '../../maple-ui/src/lib/pro-tokens';
 // Emits `--safe-area-inset-{top,right,bottom,left}` at :root — one canonical
 // name for every shell surface that hugs a screen edge. PWA polish (#620).
-@use '../../maple-common/src/lib/safe-area';
+@use '../../maple-ui/src/lib/safe-area';
 // Shared reset/scrollbar/input baseline, identical across both app
 // entrypoints (#3000 fallow dedup). The element box-sizing reset below is
 // NOT in this partial — it stays local because both apps wrap it in
 // `@layer base` at their own entrypoint.
-@use '../../maple-common/src/lib/base-chrome';
+@use '../../maple-ui/src/lib/base-chrome';
 // `mui-chrome-*` component classes shared by the internal mui organism
 // mixins (modal-form, menu-item, control-shell, media-transport — #3071
 // Task 2), wrapped in `@layer components`.
-@use '../../maple-common/src/lib/styles/chrome';
+@use '../../maple-ui/src/lib/styles/chrome';
 
 // ── Reset ────────────────────────────────────────────────────────────────────
 // Must live in `@layer base` (matching Self Hosted): an unlayered `* { margin:

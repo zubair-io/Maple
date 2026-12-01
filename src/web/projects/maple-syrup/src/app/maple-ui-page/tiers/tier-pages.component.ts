@@ -15,7 +15,7 @@ import {
   MuiPageTvMapComponent,
   MuiPageTvTimelineComponent,
   MuiPageTvViewerComponent,
-} from '@maple-common';
+} from '@maple-ui';
 
 // Page-tier specimens — Wave W7 (#3000). Every card now renders the real
 // `mui-page-*` composition — a Template hosting several Wave 1-6 organisms

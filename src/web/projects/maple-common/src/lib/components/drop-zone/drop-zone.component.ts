@@ -10,7 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { LibraryStateService, isSupportedRaw } from '../../state/library-state.service';
-import { errorMessage } from '../../util/errors';
+import { errorMessage } from '@maple-ui';
 import { AssetId } from '../../models/asset';
 import { Router } from '@angular/router';
 import { FolderAccessService } from '../../folder-access/folder-access.service';
@@ -18,7 +18,7 @@ import { snapshotDrop } from '../../folder-access/drop-snapshot';
 import type { DropSnapshot } from '../../folder-access/drop-snapshot';
 import { KnownFolder, MapleFolderHandle } from '../../folder-access/folder-access.types';
 import { viewRouteCommands } from '../../addressing/route-address';
-import { MuiButtonComponent } from '../../ui/button/mui-button.component';
+import { MuiButtonComponent } from '@maple-ui';
 
 /** Result of resolving a drop to a mounted folder — the branch of
  * `DropResolution` this component acts on once reference-mounting succeeded. */

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import { EditorStateService } from '../../editor/editor-state.service';
 import { LibraryStateService } from '../../state/library-state.service';
-import { MuiSegmentedToggleComponent } from '../../ui/segmented-toggle/mui-segmented-toggle.component';
+import { MuiSegmentedToggleComponent } from '@maple-ui';
 import type { AdjustmentModel } from '../../models/adjustment-model';
 import type { AutoFitOutcome } from '../../raw-pipeline/auto-fit-outcome';
 

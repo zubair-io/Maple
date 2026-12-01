@@ -33,9 +33,9 @@ import {
 import { EditorStateService } from '../editor-state.service';
 import { capturePresetFields, type Preset } from './preset-model';
 import { PresetsService } from './presets.service';
-import { MuiPresetsPanelComponent } from '../../ui/presets-panel/mui-presets-panel.component';
-import type { MuiPresetItem } from '../../ui/presets-panel/mui-presets-panel.component';
-import { MuiButtonComponent } from '../../ui/button/mui-button.component';
+import { MuiPresetsPanelComponent } from '@maple-ui';
+import type { MuiPresetItem } from '@maple-ui';
+import { MuiButtonComponent } from '@maple-ui';
 
 @Component({
   selector: 'app-presets-panel',

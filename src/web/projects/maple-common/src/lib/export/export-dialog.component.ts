@@ -44,15 +44,11 @@ import {
   croppedOutputDimensions,
   supportsQuality,
 } from './export-dialog.vm';
-import { MuiExportModalComponent } from '../ui/export-modal/mui-export-modal.component';
-import { MuiOverlayShellComponent } from '../ui/overlay-shell/mui-overlay-shell.component';
-import { MuiButtonComponent } from '../ui/button/mui-button.component';
-import type {
-  MuiExportModalPhase,
-  MuiExportSettings,
-  MuiExportSizeOption,
-} from '../ui/export-modal/mui-export-modal.component';
-import type { MuiSegmentedToggleOption } from '../ui/segmented-toggle/mui-segmented-toggle.component';
+import { MuiExportModalComponent } from '@maple-ui/export-modal';
+import { MuiOverlayShellComponent } from '@maple-ui';
+import { MuiButtonComponent } from '@maple-ui';
+import type { MuiExportModalPhase, MuiExportSettings, MuiExportSizeOption } from '@maple-ui';
+import type { MuiSegmentedToggleOption } from '@maple-ui';
 
 @Component({
   selector: 'app-export-dialog',

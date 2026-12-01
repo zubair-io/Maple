@@ -21,7 +21,7 @@ import {
   input,
   output,
 } from '@angular/core';
-import { MapleIconComponent, MapleIconName } from '../../icons/maple-icon.component';
+import { MapleIconComponent, MapleIconName } from '@maple-ui';
 
 export interface FolderMenuItem {
   id: string;

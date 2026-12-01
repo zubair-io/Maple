@@ -2,7 +2,7 @@
 //
 // The Apple half of the editor tool glyph set. Every entry is the *same*
 // drawing the web renders from
-// `src/web/projects/maple-common/src/lib/icons/tool-glyph-shapes.ts` — the
+// `src/web/projects/maple-ui/src/lib/icons/tool-glyph-shapes.ts` — the
 // path data is copied verbatim so a tool cannot look like one thing on macOS
 // and another in the browser. Any edit here must be mirrored there.
 //

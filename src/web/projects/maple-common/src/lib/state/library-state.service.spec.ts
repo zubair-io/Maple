@@ -19,7 +19,7 @@ import { BunApiBackendService } from '../api/bun-api-backend.service';
 import type { ApiFolder } from '../api/bun-api-backend.service';
 import { LIBRARY_BACKEND } from '../api/library-backend.token';
 import { API_BASE_URL } from '../api/api-base-url.token';
-import { STORAGE_KEYS } from '../util/typed-storage';
+import { STORAGE_KEYS } from '@maple-ui';
 import { provideSelfHostedWorkspace } from '../workspace/self-hosted-workspace.providers';
 import type { AssetId } from '../models/asset';
 

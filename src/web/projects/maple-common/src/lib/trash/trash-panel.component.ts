@@ -20,7 +20,7 @@
 // from shared code), this panel is ONLY ever instantiated from the
 // Self-Hosted-only host above, so there's no NOOP case to support.
 
-import { MuiButtonComponent } from '../ui/button/mui-button.component';
+import { MuiButtonComponent } from '@maple-ui';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -36,11 +36,11 @@ import { TrashService } from './trash.service';
 import { TrashListComponent } from './trash-list.component';
 import { TrashToolbarComponent } from './trash-toolbar.component';
 import { TrashDeleteConfirmDialogComponent } from './trash-delete-confirm-dialog.component';
-import { errorMessage } from '../util/errors';
+import { errorMessage } from '@maple-ui';
 import { LibraryStateService } from '../state/library-state.service';
 import { formatAddress, parentAddress } from '../addressing/maple-address';
 import type { AssetId } from '../models/asset';
-import type { MuiToastVariant } from '../ui/toast/mui-toast.component';
+import type { MuiToastVariant } from '@maple-ui';
 import type { TrashDeleteOutcome, TrashItem, TrashKeptOutcome } from './trash.types';
 import { folderAddressOf, keptCopyMessage } from './trash-kept-copy';
 import { emptyTrashSummary, type EmptyTrashResult } from './trash-empty-summary';

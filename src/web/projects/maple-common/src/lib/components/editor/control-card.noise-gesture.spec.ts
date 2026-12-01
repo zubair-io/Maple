@@ -8,7 +8,7 @@ import { By } from '@angular/platform-browser';
 import { signal } from '@angular/core';
 
 import { ControlCardComponent } from './control-card.component';
-import { MuiLivingSliderComponent } from '../../ui/living-slider/mui-living-slider.component';
+import { MuiLivingSliderComponent } from '@maple-ui';
 import { EditorStateService } from '../../editor/editor-state.service';
 import { LibraryStateService } from '../../state/library-state.service';
 import { LensCorrectionCapabilities } from '../../state/library-store-lens-corrections';

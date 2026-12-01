@@ -6,7 +6,7 @@
 // styles in one place (`_option-rows.scss`).
 
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
-import { MapleIconComponent } from '../icons/maple-icon.component';
+import { MapleIconComponent } from '@maple-ui';
 
 export interface FacetRow {
   readonly value: string;

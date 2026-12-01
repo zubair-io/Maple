@@ -39,9 +39,9 @@ import {
   input,
   output,
 } from '@angular/core';
-import { MuiLivingSliderComponent } from '../../ui/living-slider/mui-living-slider.component';
+import { MuiLivingSliderComponent } from '@maple-ui';
 import { ProfileSectionComponent } from './profile-section.component';
-import { MapleIconComponent, type MapleIconName } from '../../icons/maple-icon.component';
+import { MapleIconComponent, type MapleIconName } from '@maple-ui';
 import {
   type ToolGroup,
   type ToolId,

@@ -14,9 +14,9 @@ import {
   output,
 } from '@angular/core';
 import { formatNumber } from '@angular/common';
-import type { MapleIconName } from '../../icons/maple-icon.component';
+import type { MapleIconName } from '@maple-ui';
 import { SidebarEntry } from '../../models/folder';
-import { MuiTreeRowComponent } from '../../ui/tree-row/mui-tree-row.component';
+import { MuiTreeRowComponent } from '@maple-ui';
 
 @Component({
   selector: 'app-folder-tree-smart-row',

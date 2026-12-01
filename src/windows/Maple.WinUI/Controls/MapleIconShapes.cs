@@ -16,7 +16,7 @@ namespace Maple.WinUI.Controls
     /// <summary>
     /// The Maple icon family — stroke-only 16×16 drawings shared across all
     /// shells. THE SAME PATH DATA is drawn by web
-    /// (maple-common/src/lib/icons/maple-icon-registry.ts +
+    /// (maple-ui/src/lib/icons/maple-icon-registry.ts +
     /// tool-glyph-shapes.ts) and Apple
     /// (src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/ToolGlyphShapes.swift); the three tables are
     /// kept in sync BY HAND — any edit to one must be mirrored in the others

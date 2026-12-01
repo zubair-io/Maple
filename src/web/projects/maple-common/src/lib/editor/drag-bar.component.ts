@@ -15,7 +15,7 @@
 // `onPointerDown`/`onPointerMove`/`onPointerUp`.
 
 import { ChangeDetectionStrategy, Component, HostListener, computed, inject } from '@angular/core';
-import { MuiDragBarComponent } from '../ui/drag-bar/mui-drag-bar.component';
+import { MuiDragBarComponent } from '@maple-ui';
 import { EditorStateService } from './editor-state.service';
 
 const VALUE_MIN = -100;

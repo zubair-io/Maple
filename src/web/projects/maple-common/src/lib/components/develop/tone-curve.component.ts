@@ -50,7 +50,7 @@ import { ImageCanvasService } from '../image-canvas/image-canvas.service';
 import { computeRgbHistograms } from '../../raw-pipeline/image-utils';
 import type { DecodedImage } from '../../raw-pipeline/raw-pipeline.types';
 import type { AdjustmentModel, ToneCurveMode, ToneCurvePoint } from '../../models/adjustment-model';
-import { MuiLivingSliderComponent } from '../../ui/living-slider/mui-living-slider.component';
+import { MuiLivingSliderComponent } from '@maple-ui';
 import { hitTest, insertPoint, movePoint, removePoint } from './tone-curve-edit';
 import {
   DEFAULT_HIGHLIGHT_SPLIT,

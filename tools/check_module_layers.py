@@ -51,7 +51,7 @@ from pathlib import Path
 SWIFT_UI = Path("src/apple/Packages/MapleUI/Sources")
 SWIFT_CORE = Path("src/apple/Packages/MapleCore/Sources")
 EDITOR_UI = Path("src/apple/Packages/MapleEditorUI/Sources")
-WEB_UI = Path("src/web/projects/maple-common/src/lib/ui")
+WEB_UI = Path("src/web/projects/maple-ui/src/lib/ui")
 BASELINE = Path("tools/module-layers-baseline.txt")
 
 SUPPORT, ATOMS, MOLECULES, MOLECULES_L2, TEMPLATES, ORGANISMS, PAGES, GALLERY = range(8)

@@ -15,7 +15,7 @@ import {
   type FolderCrudMutation,
   type FolderCrudRequest,
 } from './folder-tree-crud.component';
-import { MuiButtonComponent } from '../../ui/button/mui-button.component';
+import { MuiButtonComponent } from '@maple-ui';
 
 @Component({
   selector: 'app-folder-tree-footer',

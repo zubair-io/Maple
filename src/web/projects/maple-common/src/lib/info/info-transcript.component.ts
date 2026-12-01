@@ -9,7 +9,7 @@
 // the orchestrator polls). Hidden entirely when there is no transcript.
 
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { MuiCollapsibleComponent } from '../ui/collapsible/mui-collapsible.component';
+import { MuiCollapsibleComponent } from '@maple-ui';
 import type { ApiAssetDetail } from '../api/bun-api-backend.service';
 
 @Component({

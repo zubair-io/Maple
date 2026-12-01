@@ -2,7 +2,7 @@
 // Form & entry molecules (MuiSlider, MuiLivingSlider, MuiDragBar). Kept
 // side-effect-free so it's unit-testable without rendering a view or
 // running a gesture. Mirrors the decisions in the web reference's
-// `projects/maple-common/src/lib/ui/internal/pointer-drag.ts` (percent-in-
+// `projects/maple-ui/src/lib/ui/internal/pointer-drag.ts` (percent-in-
 // range, signed-value formatting, step snapping) — ported as math, not as
 // its pointer-capture plumbing, which SwiftUI's `DragGesture` replaces.
 

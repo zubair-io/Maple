@@ -22,8 +22,8 @@
 import { ChangeDetectionStrategy, Component, computed, inject, linkedSignal } from '@angular/core';
 import { LibraryStateService } from '../../state/library-state.service';
 import { EditorStateService } from '../../editor/editor-state.service';
-import { MuiLivingSliderComponent } from '../../ui/living-slider/mui-living-slider.component';
-import { MuiButtonComponent } from '../../ui/button/mui-button.component';
+import { MuiLivingSliderComponent } from '@maple-ui';
+import { MuiButtonComponent } from '@maple-ui';
 import { GuidedGeometrySessionService } from '../guided-geometry/guided-geometry-session.service';
 import {
   ADJUSTMENT_RANGES,

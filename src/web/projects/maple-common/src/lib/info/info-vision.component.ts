@@ -25,11 +25,11 @@
 // passthrough any better than the element itself.
 
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { MuiCollapsibleComponent } from '../ui/collapsible/mui-collapsible.component';
-import { MuiBadgeComponent } from '../ui/badge/mui-badge.component';
-import { MuiTextComponent } from '../ui/text/mui-text.component';
-import { MuiVisionRowComponent } from '../ui/vision-row/mui-vision-row.component';
-import type { MuiChip } from '../ui/chip-row/mui-chip-row.component';
+import { MuiCollapsibleComponent } from '@maple-ui';
+import { MuiBadgeComponent } from '@maple-ui';
+import { MuiTextComponent } from '@maple-ui';
+import { MuiVisionRowComponent } from '@maple-ui';
+import type { MuiChip } from '@maple-ui';
 import type { ApiAssetDetail } from '../api/bun-api-backend.service';
 
 /** `id` doubles as `label` — every value here is a short classification

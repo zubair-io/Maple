@@ -7,12 +7,12 @@
 // data fetching/mutation calls and just passes state down / receives
 // intent back up.
 
-import { MuiButtonComponent } from '../ui/button/mui-button.component';
+import { MuiButtonComponent } from '@maple-ui';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { TrashItemRowComponent } from './trash-item-row.component';
 import { TrashStatusBannerComponent } from './trash-status-banner.component';
 import type { AssetId } from '../models/asset';
-import type { MuiToastVariant } from '../ui/toast/mui-toast.component';
+import type { MuiToastVariant } from '@maple-ui';
 import type { TrashItem } from './trash.types';
 
 @Component({

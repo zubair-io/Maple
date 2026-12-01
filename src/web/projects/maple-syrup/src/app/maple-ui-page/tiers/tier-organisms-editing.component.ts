@@ -22,7 +22,7 @@ import {
   MuiUserManagementComponent,
   MuiWhiteboardCanvasComponent,
   MuiWizardStepDirective,
-} from '@maple-common';
+} from '@maple-ui';
 import type {
   MuiBackupConfig,
   MuiBackupResult,
@@ -43,7 +43,7 @@ import type {
   MuiSettingsSectionRow,
   MuiTab,
   MuiWhiteboardStroke,
-} from '@maple-common';
+} from '@maple-ui';
 import { specimenLandscape, specimenPhoto } from './specimen-data';
 
 // Organism specimens (editing surfaces, map, communication, configuration)

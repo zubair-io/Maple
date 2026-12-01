@@ -247,6 +247,10 @@ jobs:
           touch src/raw-pipeline/raw-wasm/pkg/.build-stamp
           bash src/web/scripts/sync-raw-wasm.sh
 
+      - name: Run design-system unit tests (ng test maple-ui)
+        working-directory: src/web
+        run: bun x ng test maple-ui
+
       # The gate. `ng test Maple-common` runs the shared-library unit suite and
       # exits non-zero on any failing spec; a plain `run:` step propagates that
       # exit code. Capital-M `Maple-common` is the angular.json project name.

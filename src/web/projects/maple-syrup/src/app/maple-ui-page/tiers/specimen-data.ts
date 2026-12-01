@@ -1,4 +1,4 @@
-import type { MuiScopeSample, MuiVectorscopeSample } from '@maple-common';
+import type { MuiScopeSample, MuiVectorscopeSample } from '@maple-ui';
 
 // Shared specimen helpers for the Organisms tier — small inline SVG
 // data-URI photos/thumbnails and deterministic pseudo-scope data. No

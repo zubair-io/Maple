@@ -20,20 +20,20 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { CdkDropListGroup } from '@angular/cdk/drag-drop';
 import { LibraryStateService } from '../../state/library-state.service';
 import { LAST_SOURCE_KEY } from '../../state/library-fetch.service';
-import { TypedStorage } from '../../util/typed-storage';
+import { TypedStorage } from '@maple-ui';
 import { parseAddress, formatAddress } from '../../addressing/maple-address';
 import {
   routeSegmentsToAddress,
   addressToRouteSegments,
   viewRouteCommands,
 } from '../../addressing/route-address';
-import { LayoutService } from '../../layout-service';
+import { LayoutService } from '@maple-ui';
 import { FolderTreeComponent } from '../../components/folder-tree/folder-tree.component';
 import { SourcePickerDrawerComponent } from '../source-picker-drawer/source-picker-drawer.component';
 import { ToolbarActionsComponent } from './toolbar-actions/toolbar-actions.component';
 import { AssetGridComponent } from '../../components/asset-grid/asset-grid.component';
 import { DropZoneComponent } from '../../components/drop-zone/drop-zone.component';
-import { MuiButtonComponent } from '../../ui/button/mui-button.component';
+import { MuiButtonComponent } from '@maple-ui';
 import { PasteSettingsDialogComponent } from '../../editor/copy-paste/paste-settings-dialog.component';
 import { AdjustmentClipboardService } from '../../editor/copy-paste/adjustment-clipboard.service';
 import { BatchSyncService } from '../../editor/copy-paste/batch-sync.service';

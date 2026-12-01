@@ -13,9 +13,9 @@ import type {
   SeamConstraintsRequest,
   SeamConstraintRegion,
 } from '../../api/pano.service';
-import { MuiButtonComponent } from '../../ui/button/mui-button.component';
-import { MuiInputComponent } from '../../ui/input/mui-input.component';
-import { MuiSelectComponent } from '../../ui/select/mui-select.component';
+import { MuiButtonComponent } from '@maple-ui';
+import { MuiInputComponent } from '@maple-ui';
+import { MuiSelectComponent } from '@maple-ui';
 import {
   seamDragRect,
   seamPoint,

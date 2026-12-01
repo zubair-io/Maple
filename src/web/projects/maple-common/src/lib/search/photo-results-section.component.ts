@@ -22,7 +22,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { SearchResult } from '../api/search.service';
-import { MapleIconComponent } from '../icons/maple-icon.component';
+import { MapleIconComponent } from '@maple-ui';
 
 @Component({
   selector: 'app-photo-results-section',

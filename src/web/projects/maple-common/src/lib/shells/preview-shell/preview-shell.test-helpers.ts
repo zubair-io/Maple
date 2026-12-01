@@ -14,7 +14,7 @@ import { PREVIEW_VIDEO_ACCESS, type PreviewVideoAccess } from './preview-video-a
 import { LibraryStateService } from '../../state/library-state.service';
 import { LIBRARY_BACKEND } from '../../api/library-backend.token';
 import { BunApiBackendService } from '../../api/bun-api-backend.service';
-import { LayoutService, type MapleLayout } from '../../layout-service';
+import { LayoutService, type MapleLayout } from '@maple-ui';
 import type { Asset } from '../../models/asset';
 
 export const STUB_ASSET: Asset = {

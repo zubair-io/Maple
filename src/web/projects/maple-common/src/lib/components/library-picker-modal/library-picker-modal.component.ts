@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, effect, inject, OnDestroy } from '@angular/core';
 import { LibraryStateService } from '../../state/library-state.service';
 import { LibraryPickerComponent } from '../library-picker/library-picker.component';
-import { MuiOverlayShellComponent } from '../../ui/overlay-shell/mui-overlay-shell.component';
+import { MuiOverlayShellComponent } from '@maple-ui';
 
 @Component({
   selector: 'app-library-picker-modal',

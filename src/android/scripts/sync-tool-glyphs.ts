@@ -2,7 +2,7 @@
 import {
   TOOL_ICON_SHAPES,
   TOOL_GLYPH_STROKE_WIDTH,
-} from '../../web/projects/maple-common/src/lib/icons/tool-glyph-shapes';
+} from '../../web/projects/maple-ui/src/lib/icons/tool-glyph-shapes';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 

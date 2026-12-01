@@ -19,14 +19,8 @@ import {
   MuiTreeRowComponent,
   MuiValueChipComponent,
   MuiValueHudComponent,
-} from '@maple-common';
-import type {
-  MuiChip,
-  MuiColorWheelValue,
-  MuiPad2dValue,
-  MuiTab,
-  MuiToastEntry,
-} from '@maple-common';
+} from '@maple-ui';
+import type { MuiChip, MuiColorWheelValue, MuiPad2dValue, MuiTab, MuiToastEntry } from '@maple-ui';
 
 // Molecules L1 (form, selection, feedback) specimens — Wave 3 Lane A
 // (#3000). Every card renders the real `mui-*` molecule, composed from the

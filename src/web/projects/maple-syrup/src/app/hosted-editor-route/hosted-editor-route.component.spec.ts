@@ -20,13 +20,13 @@ import {
   HOSTED_WORKSPACE_POLICY,
   ImageExportService,
   LibraryStateService,
-  MuiToastComponent,
   SELF_HOSTED_WORKSPACE_POLICY,
   SingleFileXmpService,
   WORKSPACE_CAPABILITIES,
   type SingleFileXmpStatus,
   type WorkspaceCapabilityPolicy,
 } from '@maple-common';
+import { MuiToastComponent } from '@maple-ui';
 import { HostedEditorRouteComponent } from './hosted-editor-route.component';
 
 @Component({ selector: 'editor-shell', template: '', standalone: true })

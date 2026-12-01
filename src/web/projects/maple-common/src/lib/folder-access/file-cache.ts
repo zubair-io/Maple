@@ -11,7 +11,7 @@
 // plain `<input type="file">` where no persistent handle exists, so we
 // persist the File blob itself.
 
-import { openDb, reqToPromise, txDone } from '../util/idb';
+import { openDb, reqToPromise, txDone } from '@maple-ui';
 
 const IDB_DB_NAME = 'maple-file-cache';
 const IDB_STORE = 'files';

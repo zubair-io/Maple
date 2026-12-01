@@ -15,7 +15,7 @@ import type {
   ApiEnrichmentStageState,
   ApiPlace,
 } from '../api/bun-api-backend.service';
-import type { MuiEnrichmentStageStatus } from '../ui/enrichment-panel/mui-enrichment-panel.component';
+import type { MuiEnrichmentStageStatus } from '@maple-ui';
 
 // ── Constants ──────────────────────────────────────────────────────────────
 

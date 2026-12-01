@@ -17,7 +17,7 @@ import { ChangeDetectionStrategy, Component, OnInit, inject, signal } from '@ang
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { filter, map } from 'rxjs';
-import { MuiButtonComponent } from '../ui/button/mui-button.component';
+import { MuiButtonComponent } from '@maple-ui';
 import { AuthService } from '../auth/auth.service';
 import { LIBRARY_BACKEND } from '../api/library-backend.token';
 import { LanSwitchCandidate, LanSwitchService } from './lan-switch.service';

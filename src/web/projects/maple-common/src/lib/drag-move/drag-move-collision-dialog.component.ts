@@ -24,7 +24,7 @@ import {
   output,
 } from '@angular/core';
 import type { DragMoveCollisionPolicy } from './drag-move-capability';
-import { MuiButtonComponent } from '../ui/button/mui-button.component';
+import { MuiButtonComponent } from '@maple-ui';
 
 @Component({
   selector: 'app-drag-move-collision-dialog',

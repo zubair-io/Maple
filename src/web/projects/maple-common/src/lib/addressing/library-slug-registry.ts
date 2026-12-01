@@ -12,7 +12,7 @@
 
 import { Injectable } from '@angular/core';
 import type { MapleFolderHandle } from '../folder-access/folder-access.types';
-import { openDb, reqToPromise, txDone } from '../util/idb';
+import { openDb, reqToPromise, txDone } from '@maple-ui';
 
 const DB_NAME = 'maple-slug-registry';
 const DB_VERSION = 1;

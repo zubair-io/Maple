@@ -38,7 +38,7 @@ class AndroidSelectionTests(unittest.TestCase):
             "src/apple/MapleUITests/Fixtures/layout/rgb-gradient.png",
             "src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Resources/MaterialSymbols/Rounded.ttf",
             "src/apple/Maple/Assets.xcassets/AppIcon.appiconset/maple512.png",
-            "src/web/projects/maple-common/src/lib/icons/tool-glyph-shapes.ts",
+            "src/web/projects/maple-ui/src/lib/icons/tool-glyph-shapes.ts",
             "src/android/scripts/build-native.sh",
             "src/web/projects/maple-common/src/lib/maple-cache/preview-cache-protocol.ts",
             "src/web/projects/maple-common/src/lib/maple-cache/cache-image-format.ts",

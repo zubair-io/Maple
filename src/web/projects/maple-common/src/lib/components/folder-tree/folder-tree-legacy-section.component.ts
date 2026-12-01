@@ -9,7 +9,7 @@
 
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { LibraryStateService } from '../../state/library-state.service';
-import { MapleIconComponent } from '../../icons/maple-icon.component';
+import { MapleIconComponent } from '@maple-ui';
 import { SidebarEntry } from '../../models/folder';
 import { FolderTreeNodeComponent, type FolderCrudRequestEvent } from './folder-tree-node.component';
 import { deriveFolderRows } from './folder-tree-row';

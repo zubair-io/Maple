@@ -12,8 +12,8 @@
 // of how many eyebrows precede it.
 
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { MuiValueChipComponent } from '../ui/value-chip/mui-value-chip.component';
-import type { MuiValueChipSegment } from '../ui/value-chip/mui-value-chip.component';
+import { MuiValueChipComponent } from '@maple-ui';
+import type { MuiValueChipSegment } from '@maple-ui';
 import { EditorStateService } from './editor-state.service';
 import { TOOL_DISPLAY, TOOL_GROUP_DISPLAY } from './tool-model';
 import { formatSubParamValue } from './tool-sub-param';

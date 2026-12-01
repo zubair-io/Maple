@@ -16,9 +16,9 @@ import {
 import { Subscription } from 'rxjs';
 import { BunApiBackendService, type ApiDirListing } from '../../api/bun-api-backend.service';
 import { FilesystemBrowseService } from '../../api/filesystem-browse.service';
-import { MuiButtonComponent } from '../../ui/button/mui-button.component';
-import { MuiCheckboxComponent } from '../../ui/checkbox/mui-checkbox.component';
-import { MuiSelectComponent } from '../../ui/select/mui-select.component';
+import { MuiButtonComponent } from '@maple-ui';
+import { MuiCheckboxComponent } from '@maple-ui';
+import { MuiSelectComponent } from '@maple-ui';
 
 @Component({
   selector: 'app-library-picker',

@@ -10,7 +10,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { GpuLiveRenderGate } from './gpu-live-render.gate';
 import { GPU_LIVE_RENDER_ENABLED } from './gpu-live-render.token';
-import { STORAGE_KEYS, TypedStorage } from '../util/typed-storage';
+import { STORAGE_KEYS, TypedStorage } from '@maple-ui';
 
 function gate(buildEnabled?: boolean): GpuLiveRenderGate {
   TestBed.configureTestingModule({

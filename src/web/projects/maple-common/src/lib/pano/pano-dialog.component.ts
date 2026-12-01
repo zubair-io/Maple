@@ -50,9 +50,9 @@ import { panoPreviewCrop } from './pano-preview-crop';
 import { panoProgressFraction, panoProgressLabel } from './pano-progress';
 import { LibraryStateService } from '../state/library-state.service';
 import { viewRouteCommands } from '../addressing/route-address';
-import { MuiButtonComponent } from '../ui/button/mui-button.component';
-import { MuiPanoramaEdgesComponent } from '../ui/panorama-edges/mui-panorama-edges.component';
-import { panoBoundaryWarpReason } from '../ui/panorama-edges/pano-edges-reason';
+import { MuiButtonComponent } from '@maple-ui';
+import { MuiPanoramaEdgesComponent } from '@maple-ui';
+import { panoBoundaryWarpReason } from '@maple-ui';
 import { PanoSeamEditorComponent } from './seam-editor/pano-seam-editor.component';
 import { validSeamCanvas } from './pano-seam-geometry';
 

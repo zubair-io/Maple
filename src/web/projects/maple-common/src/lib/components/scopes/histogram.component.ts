@@ -11,7 +11,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, input } from '@an
 import { AdjustmentModel } from '../../models/adjustment-model';
 import { ImageCanvasService } from '../image-canvas/image-canvas.service';
 import { computeRgbHistograms } from '../../raw-pipeline/image-utils';
-import { MuiHistogramComponent } from '../../ui/histogram/mui-histogram.component';
+import { MuiHistogramComponent } from '@maple-ui';
 
 const CANVAS_WIDTH = 200;
 const CANVAS_HEIGHT = 80;

@@ -20,7 +20,7 @@ import {
   type AdjustmentModel,
 } from '../../models/adjustment-model';
 import { ColorWheelComponent } from './color-wheel.component';
-import { MuiLivingSliderComponent } from '../../ui/living-slider/mui-living-slider.component';
+import { MuiLivingSliderComponent } from '@maple-ui';
 import type { WheelValue } from './color-wheel-math';
 
 /** One wheel's three model fields. */
