@@ -12,7 +12,7 @@ Colour, spacing, radius, and type tokens are not authored per platform. They liv
 
 ## Contracts
 
-Twenty-six components have a written behavioural contract under `docs/design/maple-ui/components/` — every atom, plus List Row, Select, and Vectorscope (the first Molecules-L1 contract, and the first in the histogram/waveform/parade "data plot" family — see that contract's Accessibility section for why the rest of the family stays uncontracted). Each contract states the tier and then the sections `tools/check-maple-ui-contracts.sh` requires: **Purpose**, **Variants**, **States**, **Tokens used**, **Props**, **Accessibility**. A missing or empty section fails the `maple-ui-contracts` job in `.github/workflows/cross.yml` (which also runs the checker's own self-test, `tools/check-maple-ui-contracts.test.sh`).
+Thirty-two components have a written behavioural contract under `docs/design/maple-ui/components/` — every atom, plus List Row, Select, and Vectorscope (the first Molecules-L1 contract, and the first in the histogram/waveform/parade "data plot" family — see that contract's Accessibility section for why the rest of the family stays uncontracted). Each contract states the tier and then the sections `tools/check-maple-ui-contracts.sh` requires: **Purpose**, **Variants**, **States**, **Tokens used**, **Props**, **Accessibility**. A missing or empty section fails the `maple-ui-contracts` job in `.github/workflows/cross.yml` (which also runs the checker's own self-test, `tools/check-maple-ui-contracts.test.sh`).
 
 ```bash
 bash tools/check-maple-ui-contracts.sh
@@ -40,6 +40,8 @@ Only two rows in the whole catalog are not implemented everywhere.
 
 - **Toggle** — an atom, contract written, implemented only on Apple (`Atoms/MuiToggle.swift`). No `mui-toggle` component on web and no `MuiToggle.cs` on Windows. The contract draws the line against Checkbox precisely: Toggle is for a preference that takes effect the instant it flips; a control whose change waits for a separate Save is a Checkbox.
 - **Select** — an atom with a written contract and a native HTML implementation on Web. The contract describes a single-choice dropdown for short, fixed option sets, distinct from the searchable Command Menu molecule.
+
+Some rows are implemented everywhere but behave differently: where the Apple editor's view became the shared Maple UI component (#6309), Apple is ahead of Web. Color Wheel and Inline Rename Field are the first two; each contract lists the differences, and #6310 tracks bringing Web to match.
 
 Web additionally carries five internal sub-components that the other platforms fold into their parent: `mui-export-options-fields`, `mui-kanban-card-tile`, `mui-rating-flags-display`, `mui-rating-flags-selector`, and `mui-tree-row-chevron`. They are implementation detail, not catalog entries.
 
@@ -86,50 +88,50 @@ Nothing depends on anything else. Every atom has a contract.
 
 Built only from atoms. Web: `lib/ui/<name>/`, re-exported through `molecules1-lane-a.ts` and `molecules1-lane-b.ts`. Apple: `Molecules/`. Windows: `MapleUI/Molecules/`.
 
-| Component           | Web | Apple | Windows | Contract                                                    |
-| ------------------- | :-: | :---: | :-----: | ----------------------------------------------------------- |
-| 2-D Pad             |  ✓  |   ✓   |    ✓    | —                                                           |
-| Audio Player        |  ✓  |   ✓   |    ✓    | —                                                           |
-| Avatar Group        |  ✓  |   ✓   |    ✓    | —                                                           |
-| Banner              |  ✓  |   ✓   |    ✓    | —                                                           |
-| Bubble Menu         |  ✓  |   ✓   |    ✓    | —                                                           |
-| Chip Row            |  ✓  |   ✓   |    ✓    | —                                                           |
-| Code Block          |  ✓  |   ✓   |    ✓    | —                                                           |
-| Collapsible         |  ✓  |   ✓   |    ✓    | —                                                           |
-| Color Wheel         |  ✓  |   ✓   |    ✓    | —                                                           |
-| Command Menu        |  ✓  |   ✓   |    ✓    | —                                                           |
-| Connection Graph    |  ✓  |   ✓   |    ✓    | —                                                           |
-| Context Menu        |  ✓  |   ✓   |    ✓    | —                                                           |
-| Curve Plot          |  ✓  |   ✓   |    ✓    | —                                                           |
-| Drag Bar            |  ✓  |   ✓   |    ✓    | [drag-bar.md](design/maple-ui/components/drag-bar.md)       |
-| Drag Preview        |  ✓  |   ✓   |    ✓    | —                                                           |
-| Empty State         |  ✓  |   ✓   |    ✓    | —                                                           |
-| Form Field          |  ✓  |   ✓   |    ✓    | —                                                           |
-| Frame-time HUD      |  ✓  |   ✓   |    ✓    | —                                                           |
-| Heatmap Layer       |  ✓  |   ✓   |    ✓    | —                                                           |
-| Histogram           |  ✓  |   ✓   |    ✓    | —                                                           |
-| Inline Rename Field |  ✓  |   ✓   |    ✓    | —                                                           |
-| Label-Value Grid    |  ✓  |   ✓   |    ✓    | —                                                           |
-| List Row            |  ✓  |   ✓   |    ✓    | [list-row.md](design/maple-ui/components/list-row.md)       |
-| Living Slider       |  ✓  |   ✓   |    ✓    | —                                                           |
-| Map Annotation      |  ✓  |   ✓   |    ✓    | —                                                           |
-| Page Header         |  ✓  |   ✓   |    ✓    | —                                                           |
-| Parade              |  ✓  |   ✓   |    ✓    | —                                                           |
-| Popover             |  ✓  |   ✓   |    ✓    | —                                                           |
-| Preview Image       |  ✓  |   ✓   |    ✓    | —                                                           |
-| Rating & Flags      |  ✓  |   ✓   |    ✓    | —                                                           |
-| Search Bar          |  ✓  |   ✓   |    ✓    | —                                                           |
-| Slider              |  ✓  |   ✓   |    ✓    | [slider.md](design/maple-ui/components/slider.md)           |
-| Suggestion Menu     |  ✓  |   ✓   |    ✓    | —                                                           |
-| Tabs                |  ✓  |   ✓   |    ✓    | —                                                           |
-| Toast Container     |  ✓  |   ✓   |    ✓    | —                                                           |
-| Toolbar             |  ✓  |   ✓   |    ✓    | —                                                           |
-| Tree Row            |  ✓  |   ✓   |    ✓    | —                                                           |
-| Value Chip          |  ✓  |   ✓   |    ✓    | —                                                           |
-| Value HUD           |  ✓  |   ✓   |    ✓    | —                                                           |
-| Vectorscope         |  ✓  |   ✓   |    ✓    | [vectorscope.md](design/maple-ui/components/vectorscope.md) |
-| Video Player        |  ✓  |   ✓   |    ✓    | —                                                           |
-| Waveform            |  ✓  |   ✓   |    ✓    | —                                                           |
+| Component           | Web | Apple | Windows | Contract                                                                    |
+| ------------------- | :-: | :---: | :-----: | --------------------------------------------------------------------------- |
+| 2-D Pad             |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Audio Player        |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Avatar Group        |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Banner              |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Bubble Menu         |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Chip Row            |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Code Block          |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Collapsible         |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Color Wheel         |  ✓  |   ✓   |    ✓    | [color-wheel.md](design/maple-ui/components/color-wheel.md)                 |
+| Command Menu        |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Connection Graph    |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Context Menu        |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Curve Plot          |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Drag Bar            |  ✓  |   ✓   |    ✓    | [drag-bar.md](design/maple-ui/components/drag-bar.md)                       |
+| Drag Preview        |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Empty State         |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Form Field          |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Frame-time HUD      |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Heatmap Layer       |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Histogram           |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Inline Rename Field |  ✓  |   ✓   |    ✓    | [inline-rename-field.md](design/maple-ui/components/inline-rename-field.md) |
+| Label-Value Grid    |  ✓  |   ✓   |    ✓    | —                                                                           |
+| List Row            |  ✓  |   ✓   |    ✓    | [list-row.md](design/maple-ui/components/list-row.md)                       |
+| Living Slider       |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Map Annotation      |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Page Header         |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Parade              |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Popover             |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Preview Image       |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Rating & Flags      |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Search Bar          |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Slider              |  ✓  |   ✓   |    ✓    | [slider.md](design/maple-ui/components/slider.md)                           |
+| Suggestion Menu     |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Tabs                |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Toast Container     |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Toolbar             |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Tree Row            |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Value Chip          |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Value HUD           |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Vectorscope         |  ✓  |   ✓   |    ✓    | [vectorscope.md](design/maple-ui/components/vectorscope.md)                 |
+| Video Player        |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Waveform            |  ✓  |   ✓   |    ✓    | —                                                                           |
 
 42 elements, complete on all three platforms.
 
