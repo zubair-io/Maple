@@ -71,6 +71,8 @@ export class SidecarSaveStateService {
   });
   readonly hasUnsavedChanges = computed(() => this._assets().size > 0);
 
+  // Read by the Hosted root shell template in maple-syrup, which the audit does not follow across projects.
+  // fallow-ignore-next-line unused-class-member
   readonly statusText = computed<SidecarSaveStatusText | null>(() => {
     const phase = this.phase();
     if (phase === 'unsaved' || phase === 'saving') {

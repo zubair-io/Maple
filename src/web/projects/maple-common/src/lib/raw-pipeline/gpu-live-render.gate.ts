@@ -49,6 +49,8 @@ export class GpuLiveRenderGate {
    * cold start. Idempotent: re-applying the same value writes nothing new and
    * leaves the signal identity alone.
    */
+  // Called by the workflow comparison harness (e2e/workflow/comparison.ts) and a host that fetches the operator value.
+  // fallow-ignore-next-line unused-class-member
   apply(enabled: boolean): void {
     if (this.operatorEnabled() === enabled) return;
     this.operatorEnabled.set(enabled);

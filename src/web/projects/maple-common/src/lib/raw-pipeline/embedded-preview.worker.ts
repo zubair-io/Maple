@@ -28,28 +28,10 @@
 // `raw-pipeline.service.ts`'s `ensureWorker()` for the identical pattern).
 
 // Same gitignored, wasm-pack-generated path `raw-pipeline.worker.ts` already
-// imports; only resolvable after the raw-wasm build+sync step, which
-// fallow's audit job doesn't run.
-// fallow-ignore-next-line unresolved-import
-import init, { extract_embedded_preview, install_panic_hook } from './pkg/raw_wasm';
+// imports; only resolvable after the raw-wasm build+sync step.
+import { extract_embedded_preview } from './pkg/raw_wasm';
 import type { ExtractPreviewRequest, ExtractPreviewResponse } from './embedded-preview.types';
-import { RAW_WASM_URL } from './wasm-asset-url';
-
-let readyPromise: Promise<void> | null = null;
-
-function ensureReady(): Promise<void> {
-  if (!readyPromise) {
-    readyPromise = init({ module_or_path: RAW_WASM_URL }).then(() => {
-      // Surface Rust panics in DevTools instead of opaque WASM traps.
-      try {
-        install_panic_hook();
-      } catch {
-        // Older pkg without the export — non-fatal.
-      }
-    });
-  }
-  return readyPromise;
-}
+import { ensureRawWasmReady } from './raw-wasm-ready';
 
 function post(msg: ExtractPreviewResponse, transfer: Transferable[] = []): void {
   (self as unknown as Worker).postMessage(msg, transfer);
@@ -62,7 +44,7 @@ function errorMessage(err: unknown): string {
 async function handleExtract(req: ExtractPreviewRequest): Promise<void> {
   let result: ReturnType<typeof extract_embedded_preview> | undefined;
   try {
-    await ensureReady();
+    await ensureRawWasmReady();
     result = extract_embedded_preview(
       new Uint8Array(req.raw),
       req.ext,

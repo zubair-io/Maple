@@ -139,6 +139,8 @@ export class XmpAdjustmentRestoreService {
   }
 
   /** Sync in-memory state and invalidate cached sidecars after `POST /api/xmp/batch` (#5295). */
+  // The hook a host calls after its server applied a metadata batch; no caller lives in this repo.
+  // fallow-ignore-next-line unused-class-member
   applyBatchMetadata(
     entries: readonly BatchApplyEntry[],
     results: readonly { address: string; ok: boolean }[],

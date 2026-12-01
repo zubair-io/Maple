@@ -113,6 +113,20 @@ function isothermUnitVector(index: number): [number, number] {
   return [1.0 / len, slope / len];
 }
 
+function blendedIsothermUnitVector(
+  lowerIndex: number,
+  upperIndex: number,
+  f: number,
+): [number, number] {
+  const [uu1, vv1] = isothermUnitVector(lowerIndex);
+  const [uu2, vv2] = isothermUnitVector(upperIndex);
+
+  const uu3Raw = uu1 * f + uu2 * (1.0 - f);
+  const vv3Raw = vv1 * f + vv2 * (1.0 - f);
+  const len3 = Math.sqrt(uu3Raw * uu3Raw + vv3Raw * vv3Raw);
+  return [uu3Raw / len3, vv3Raw / len3];
+}
+
 /** First index `i` (0..29) for which `r < TEMP_TABLE[i + 1].r`, or 29. */
 function tempTintBracketIndex(r: number): number {
   for (let i = 0; i < 30; i++) {
@@ -160,14 +174,7 @@ export function xyToTempTint(x: number, y: number): [number, number] {
 
       const temperature = 1.0e6 / (TEMP_TABLE[index - 1].r * f + TEMP_TABLE[index].r * (1.0 - f));
 
-      const [uu1, vv1] = isothermUnitVector(index - 1);
-      const [uu2, vv2] = isothermUnitVector(index);
-
-      const uu3Raw = uu1 * f + uu2 * (1.0 - f);
-      const vv3Raw = vv1 * f + vv2 * (1.0 - f);
-      const len3 = Math.sqrt(uu3Raw * uu3Raw + vv3Raw * vv3Raw);
-      const uu3 = uu3Raw / len3;
-      const vv3 = vv3Raw / len3;
+      const [uu3, vv3] = blendedIsothermUnitVector(index - 1, index, f);
 
       // Match raw-core / SDK: tint starts at the interpolated locus (#4630).
       const locusU = TEMP_TABLE[index - 1].u * f + TEMP_TABLE[index].u * (1.0 - f);
@@ -213,14 +220,7 @@ export function tempTintToXy(temperature: number, tint: number): [number, number
   const u = TEMP_TABLE[index].u * f + TEMP_TABLE[index + 1].u * (1.0 - f);
   const v = TEMP_TABLE[index].v * f + TEMP_TABLE[index + 1].v * (1.0 - f);
 
-  const [uu1, vv1] = isothermUnitVector(index);
-  const [uu2, vv2] = isothermUnitVector(index + 1);
-
-  const uu3Raw = uu1 * f + uu2 * (1.0 - f);
-  const vv3Raw = vv1 * f + vv2 * (1.0 - f);
-  const len3 = Math.sqrt(uu3Raw * uu3Raw + vv3Raw * vv3Raw);
-  const uu3 = uu3Raw / len3;
-  const vv3 = vv3Raw / len3;
+  const [uu3, vv3] = blendedIsothermUnitVector(index, index + 1, f);
 
   const uFinal = u + (uu3 * tint) / TINT_SCALE;
   const vFinal = v + (vv3 * tint) / TINT_SCALE;

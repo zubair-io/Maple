@@ -8,7 +8,7 @@
 //
 // Phone: value 30px / rail 200px. Desktop: value 22px / rail 240px.
 
-import { ChangeDetectionStrategy, Component, input } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
 @Component({
   selector: 'pro-value-hud',
@@ -41,4 +41,5 @@ export class ValueHudComponent {
   valueText = input<string>('+0');
   /** Progress rail fill [0..1]. Maps the value within [-range, +range]. */
   progress = input<number>(0.5);
+  protected readonly progressPercent = computed(() => this.progress() * 100);
 }

@@ -37,18 +37,27 @@ interface WindowWithDirectoryPicker extends Window {
   }): Promise<FileSystemDirectoryHandle>;
 }
 
+async function resolveParentDirectory(
+  root: FileSystemDirectoryHandle,
+  path: string,
+  create: boolean,
+): Promise<{ directory: FileSystemDirectoryHandle; name: string }> {
+  const parts = path.split('/').filter((part) => part.length > 0 && part !== '.');
+  let directory = root;
+  for (const part of parts.slice(0, -1)) {
+    directory = await directory.getDirectoryHandle(part, { create });
+  }
+  return { directory, name: parts.at(-1) ?? '' };
+}
+
 async function resolveFileHandle(
   folder: MapleFolderHandle,
   path: string,
   create: boolean,
 ): Promise<FileSystemFileHandle> {
   if (!folder.native) throw new Error('fs-access: no native handle');
-  const parts = path.split('/').filter((part) => part.length > 0 && part !== '.');
-  let directory = folder.native;
-  for (const part of parts.slice(0, -1)) {
-    directory = await directory.getDirectoryHandle(part, { create });
-  }
-  return directory.getFileHandle(parts.at(-1) ?? '', { create });
+  const { directory, name } = await resolveParentDirectory(folder.native, path, create);
+  return directory.getFileHandle(name, { create });
 }
 
 const IDB_DB_NAME = 'maple-fs-handles';
@@ -83,13 +92,6 @@ export async function getPersistedHandles(): Promise<PersistedHandleRecord[]> {
   const tx = db.transaction(IDB_STORE, 'readonly');
   const result = await reqToPromise(tx.objectStore(IDB_STORE).getAll()).finally(() => db.close());
   return result as PersistedHandleRecord[];
-}
-
-export async function removePersistedHandle(key: string): Promise<void> {
-  const db = await openHandleDb();
-  const tx = db.transaction(IDB_STORE, 'readwrite');
-  tx.objectStore(IDB_STORE).delete(key);
-  await txDone(tx).finally(() => db.close());
 }
 
 // ── Permission helpers ────────────────────────────────────────────────────────
@@ -403,12 +405,8 @@ export async function fsAccessWriteFile(
 export async function fsAccessRemoveFile(folder: MapleFolderHandle, path: string): Promise<void> {
   if (!folder.native) throw new Error('fs-access: no native handle');
   if (!folder.write) throw new Error('fs-access: no write permission');
-  const parts = path.split('/').filter((part) => part.length > 0 && part !== '.');
-  let directory = folder.native;
-  for (const part of parts.slice(0, -1)) {
-    directory = await directory.getDirectoryHandle(part);
-  }
-  await directory.removeEntry(parts.at(-1) ?? '');
+  const { directory, name } = await resolveParentDirectory(folder.native, path, false);
+  await directory.removeEntry(name);
 }
 
 // ── Ensure subdirectory ───────────────────────────────────────────────────────

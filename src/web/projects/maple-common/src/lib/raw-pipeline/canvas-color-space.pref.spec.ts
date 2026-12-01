@@ -66,7 +66,6 @@ describe('CanvasColorSpacePref (#3191)', () => {
     const p = pref();
     p.set('srgb');
     expect(p.current()).toBe('srgb');
-    expect(p.isExplicit()).toBe(true);
   });
 
   it('rejects a corrupt/out-of-range stored value and falls back to the default', () => {
@@ -74,7 +73,6 @@ describe('CanvasColorSpacePref (#3191)', () => {
     TypedStorage.set(STORAGE_KEYS.CANVAS_COLOR_SPACE, 'adobe-rgb');
     const p = pref();
     expect(p.current()).toBe('display-p3');
-    expect(p.isExplicit()).toBe(false);
   });
 
   it('re-probes the gamut on every call instead of memoizing the first result', () => {

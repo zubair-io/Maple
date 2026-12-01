@@ -28,7 +28,7 @@
 // the next render tick — `WebPresentSurface` has no in-place reconfigure
 // path (see `raw-gpu/src/present_chain_web.rs`).
 
-import { Injectable, computed, signal } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 import { STORAGE_KEYS, TypedStorage } from '@maple-ui/util';
 
 export type CanvasColorSpace = 'display-p3' | 'srgb';
@@ -92,13 +92,11 @@ export class CanvasColorSpacePref {
 
   /** Persist the user's choice and update the live signal immediately —
    * mirrors `GpuLiveRenderGate.apply`'s idempotent no-op-on-same-value shape. */
+  // Called by the workflow comparison harness (e2e/workflow/comparison.ts) and a host settings page.
+  // fallow-ignore-next-line unused-class-member
   set(value: CanvasColorSpace): void {
     if (this.stored() === value) return;
     this.stored.set(value);
     TypedStorage.set(STORAGE_KEYS.CANVAS_COLOR_SPACE, value);
   }
-
-  /** Whether the user has explicitly chosen a value (vs. riding the
-   * gamut-probed default) — the Settings row's provenance readout. */
-  readonly isExplicit = computed(() => this.stored() !== null);
 }

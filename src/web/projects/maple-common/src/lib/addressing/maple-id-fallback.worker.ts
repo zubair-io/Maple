@@ -26,32 +26,14 @@
 // import edge ng-packagr would try to resolve (see that service's module doc).
 
 // Same gitignored, wasm-pack-generated path `raw-pipeline.worker.ts` already
-// imports; only resolvable after the raw-wasm build+sync step, which
-// fallow's audit job doesn't run.
-// fallow-ignore-next-line unresolved-import
-import init, { FallbackIdHasher, install_panic_hook } from '../raw-pipeline/pkg/raw_wasm';
-import { RAW_WASM_URL } from '../raw-pipeline/wasm-asset-url';
+// imports; only resolvable after the raw-wasm build+sync step.
+import { FallbackIdHasher } from '../raw-pipeline/pkg/raw_wasm';
+import { ensureRawWasmReady } from '../raw-pipeline/raw-wasm-ready';
 import type {
   HashFallbackFinalizeRequest,
   HashFallbackRequest,
   HashFallbackResponse,
 } from './maple-id-fallback.types';
-
-let readyPromise: Promise<void> | null = null;
-
-function ensureReady(): Promise<void> {
-  if (!readyPromise) {
-    readyPromise = init({ module_or_path: RAW_WASM_URL }).then(() => {
-      // Surface Rust panics in DevTools instead of opaque WASM traps.
-      try {
-        install_panic_hook();
-      } catch {
-        // Older pkg without the export — non-fatal.
-      }
-    });
-  }
-  return readyPromise;
-}
 
 /** Live streaming-hasher state, keyed by the caller's per-file `id`. */
 const hashers = new Map<number, FallbackIdHasher>();
@@ -71,7 +53,7 @@ function errorMessage(err: unknown): string {
 async function handleUpdate(req: Extract<HashFallbackRequest, { type: 'hash-fallback-update' }>) {
   if (failures.has(req.id)) return;
   try {
-    // `ensureReady()` belongs inside this try, not before it: a rejected
+    // `ensureRawWasmReady()` belongs inside this try, not before it: a rejected
     // `init()` (the WASM bundle failing to load/instantiate) must land in
     // the same "mark this id failed, let finalize report it" path as any
     // other update-time error — left outside the try, that rejection would
@@ -79,7 +61,7 @@ async function handleUpdate(req: Extract<HashFallbackRequest, { type: 'hash-fall
     // called via `void handleUpdate(...)`, so nothing awaits it) and the
     // main thread's pending `hashFallback()` promise for this id would
     // never resolve OR reject.
-    await ensureReady();
+    await ensureRawWasmReady();
     let hasher = hashers.get(req.id);
     if (!hasher) {
       hasher = new FallbackIdHasher();
@@ -93,11 +75,11 @@ async function handleUpdate(req: Extract<HashFallbackRequest, { type: 'hash-fall
 
 async function handleFinalize(req: HashFallbackFinalizeRequest): Promise<void> {
   try {
-    // Same reasoning as `handleUpdate`: a rejected `ensureReady()` here must
+    // Same reasoning as `handleUpdate`: a rejected `ensureRawWasmReady()` here must
     // not propagate unhandled — `finalize` is the terminal call for this
     // id, so unlike `handleUpdate` (which can defer reporting to a later
     // `finalize`), this catch must itself post the error back.
-    await ensureReady();
+    await ensureRawWasmReady();
   } catch (err) {
     hashers.get(req.id)?.free();
     hashers.delete(req.id);

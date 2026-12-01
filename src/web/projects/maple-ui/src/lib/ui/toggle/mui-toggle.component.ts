@@ -24,7 +24,6 @@ export class MuiToggleComponent {
 
   readonly checkedChange = output<boolean>();
 
-  // fallow-ignore-next-line unused-class-member -- bound from the templateUrl view.
   onClick(): void {
     this.checkedChange.emit(!this.checked());
   }

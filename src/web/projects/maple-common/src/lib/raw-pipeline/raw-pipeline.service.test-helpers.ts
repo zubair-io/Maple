@@ -21,7 +21,6 @@ export class WorkerStub {
   // `worker.addEventListener(...)` calls back to these — same false positive as
   // `fs-access-library-source.ts`'s `mapleId`. They ARE exercised (every spec in this
   // directory calls through `RawPipelineService`, which calls all four).
-  // fallow-ignore-next-line unused-class-member
   readonly terminate = vi.fn();
   private listeners: Record<string, ((e: unknown) => void)[]> = {
     message: [],

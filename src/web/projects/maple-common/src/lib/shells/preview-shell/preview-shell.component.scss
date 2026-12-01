@@ -1,3 +1,5 @@
+@use '../phone-top-bar';
+
 // preview-shell.component.scss — residue only (Tailwind port #3071 Task 9).
 // The `@keyframes` animation for the full-preview crossfade can't be
 // expressed as a utility; kept here and referenced via the template's
@@ -17,21 +19,8 @@
 
 @media (max-width: 767px) {
   .preview-top-bar {
-    top: 0;
-    left: 0;
-    right: 0;
-    width: 100%;
-    max-width: none;
+    @include phone-top-bar.phone-top-bar;
     height: calc(52px + var(--safe-area-inset-top));
-    translate: none;
-    transform: none;
-    border-radius: 0;
-    border-top: 0;
-    border-right: 0;
-    border-left: 0;
-    padding-top: var(--safe-area-inset-top);
-    padding-left: max(8px, var(--safe-area-inset-left));
-    padding-right: max(8px, var(--safe-area-inset-right));
   }
 
   .preview-top-actions {
