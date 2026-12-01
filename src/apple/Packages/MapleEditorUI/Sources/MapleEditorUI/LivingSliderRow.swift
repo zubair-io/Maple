@@ -72,7 +72,7 @@ public struct LivingSliderRow: View {
   /// Reads/writes the armed (tool, subParam) pair's field when a
   /// sub-param pill is selected for this tool, else the tool's primary
   /// field — routed through `EditorState`'s sub-aware value pipe
-  /// (#1876), the same already-tested path `DragBar`/`wheelNudge` use.
+  /// (#1876), the same already-tested path `EditorRuler`/`wheelNudge` use.
   /// Arms the tool on first write so the value chip + tool dock follow
   /// the drag.
   private var valueBinding: Binding<Double> {
