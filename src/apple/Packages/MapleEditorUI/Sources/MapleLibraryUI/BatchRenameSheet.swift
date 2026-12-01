@@ -12,9 +12,14 @@ import MapleUI
 
 // MARK: - BatchRenameSheet
 
-struct BatchRenameSheet: View {
+public struct BatchRenameSheet: View {
     @Bindable var vm: BatchRenameViewModel
     let onDismiss: () -> Void
+
+    public init(vm: BatchRenameViewModel, onDismiss: @escaping () -> Void) {
+        self.vm = vm
+        self.onDismiss = onDismiss
+    }
 
     /// Debounce key for `.task(id:)` — a changed template/sequence value
     /// cancels the in-flight debounce Task and starts a fresh one, so the
@@ -23,7 +28,7 @@ struct BatchRenameSheet: View {
         "\(vm.template)|\(vm.sequenceStart)|\(vm.sequencePadWidth)"
     }
 
-    var body: some View {
+    public var body: some View {
         NavigationStack {
             VStack(spacing: 0) {
                 if case .unsupported(let reason) = vm.routing {

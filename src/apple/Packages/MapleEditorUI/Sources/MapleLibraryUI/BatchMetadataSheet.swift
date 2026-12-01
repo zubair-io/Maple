@@ -9,11 +9,16 @@ import MapleCore
 
 // MARK: - BatchMetadataSheet
 
-struct BatchMetadataSheet: View {
+public struct BatchMetadataSheet: View {
     @Bindable var vm: BatchMetadataViewModel
     let onDismiss: () -> Void
 
-    var body: some View {
+    public init(vm: BatchMetadataViewModel, onDismiss: @escaping () -> Void) {
+        self.vm = vm
+        self.onDismiss = onDismiss
+    }
+
+    public var body: some View {
         NavigationStack {
             Group {
                 if vm.isLoading {

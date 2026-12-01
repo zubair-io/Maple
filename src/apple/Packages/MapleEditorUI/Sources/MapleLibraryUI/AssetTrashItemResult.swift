@@ -4,12 +4,12 @@
 
 import Foundation
 
-struct AssetTrashItemResult: Identifiable {
-    let id: UUID
+public struct AssetTrashItemResult: Identifiable {
+    public let id: UUID
     let displayName: String
-    let outcome: Outcome
+    public let outcome: Outcome
 
-    init(id: UUID = UUID(), displayName: String, outcome: Outcome) {
+    public init(id: UUID = UUID(), displayName: String, outcome: Outcome) {
         self.id = id
         self.displayName = displayName
         self.outcome = outcome
@@ -19,12 +19,12 @@ struct AssetTrashItemResult: Identifiable {
     /// deliberate platform asymmetry (macOS Filesystem → the real OS
     /// Trash; everything else → Maple's in-app `.maple/trash`) directly in
     /// the outcome report.
-    enum Destination: Equatable {
+    public enum Destination: Equatable {
         case osTrash
         case mapleTrash
     }
 
-    enum Outcome: Equatable {
+    public enum Outcome: Equatable {
         case trashed(destination: Destination)
         case failed(String)
     }

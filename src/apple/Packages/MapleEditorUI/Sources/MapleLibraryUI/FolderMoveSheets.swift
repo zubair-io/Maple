@@ -19,15 +19,15 @@ import SwiftUI
 /// What the picker is moving, plus the destination tree it offers. Built
 /// by `FolderMoveVM.begin` from `AppShell.beginLocalFolderMove` /
 /// `beginSMBFolderMove`; consumed by `AppShell.confirmFolderMove`.
-struct FolderMovePrompt: Identifiable {
-  enum Target {
+public struct FolderMovePrompt: Identifiable {
+  public enum Target {
     case local(folderURL: URL, rootBookmark: Data)
     case smb(share: SMBCredentialStore.SavedShare, path: String)
   }
 
-  let id = UUID()
-  let target: Target
-  let nodes: [FolderMoveDestination]
+  public let id = UUID()
+  public let target: Target
+  public let nodes: [FolderMoveDestination]
 }
 
 extension View {
@@ -35,7 +35,7 @@ extension View {
   /// `onConfirm` receives the prompt and the chosen destination's id —
   /// the absolute path (local) or share-relative path (SMB) the engine's
   /// `moveFolder(_:into:)` takes as the new parent.
-  func folderMoveOverlay(
+  public func folderMoveOverlay(
     vm: FolderMoveVM,
     onConfirm: @escaping (FolderMovePrompt, String) -> Void
   ) -> some View {

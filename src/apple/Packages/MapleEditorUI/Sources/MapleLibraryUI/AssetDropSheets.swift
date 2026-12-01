@@ -27,7 +27,7 @@ extension View {
     /// `AssetDropCollisionResolver.resolve` is safe to call unconditionally:
     /// it only resumes on the FIRST call, so `onDismiss` calling it after a
     /// button already resolved the same instance is a no-op, not a crash.
-    func assetDropSheets(
+    public func assetDropSheets(
         collisionPrompt: Binding<AssetDropCollisionPrompt?>,
         collisionResolver: Binding<AssetDropCollisionResolver?>,
         results: Binding<[AssetDropItemResult]?>

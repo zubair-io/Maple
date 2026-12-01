@@ -12,7 +12,7 @@ import MapleCore
 /// PhotoKit deliberately has no case — the design doc: "PhotoKit is not a
 /// drag source or target" — so a PhotoKit row never constructs one of
 /// these in the first place.
-enum AssetDropDestination: Equatable {
+public enum AssetDropDestination: Equatable {
     /// `rootBookmark` is the nearest saved ancestor's security-scope
     /// bookmark — the same value `FolderTreeRow` already threads to every
     /// depth (see `AppShell+FolderContextMenu.swift`'s `withLocalFolderScope`).
@@ -23,9 +23,14 @@ enum AssetDropDestination: Equatable {
 }
 
 /// The SMB connection and browsed share a drop batch started on (#4987).
-struct SMBDropBinding {
-    let source: SMBSource
-    let share: SMBCredentialStore.SavedShare
+public struct SMBDropBinding {
+    public let source: SMBSource
+    public let share: SMBCredentialStore.SavedShare
+
+    public init(source: SMBSource, share: SMBCredentialStore.SavedShare) {
+        self.source = source
+        self.share = share
+    }
 }
 
 // MARK: - AssetDropCollisionPrompt
@@ -38,10 +43,15 @@ struct SMBDropBinding {
 /// state, set at the same time as this prompt) can resolve it; the
 /// resolver itself guarantees only the first call actually resumes
 /// anything. See `AssetDropCollisionResolver`'s doc comment (MapleCore).
-struct AssetDropCollisionPrompt: Identifiable {
-    let id = UUID()
+public struct AssetDropCollisionPrompt: Identifiable {
+    public let id = UUID()
     let displayName: String
     let resolver: AssetDropCollisionResolver
+
+    public init(displayName: String, resolver: AssetDropCollisionResolver) {
+        self.displayName = displayName
+        self.resolver = resolver
+    }
 }
 
 // MARK: - AssetDropItemResult
@@ -51,12 +61,18 @@ struct AssetDropCollisionPrompt: Identifiable {
 /// it to a single alert." A summary sheet is presented only when at least
 /// one item is `.skipped`/`.failed`; an all-`.moved`/`.copied` batch
 /// completes silently, matching Finder's own drag-and-drop.
-struct AssetDropItemResult: Identifiable {
-    let id: AssetRef.ID
+public struct AssetDropItemResult: Identifiable {
+    public let id: AssetRef.ID
     let displayName: String
-    let outcome: Outcome
+    public let outcome: Outcome
 
-    enum Outcome: Equatable {
+    public init(id: AssetRef.ID, displayName: String, outcome: Outcome) {
+        self.id = id
+        self.displayName = displayName
+        self.outcome = outcome
+    }
+
+    public enum Outcome: Equatable {
         case moved
         case copied
         case skipped(reason: String)

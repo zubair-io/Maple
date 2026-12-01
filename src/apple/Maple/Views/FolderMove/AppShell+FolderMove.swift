@@ -11,6 +11,7 @@
 // dead the moment the directory moves).
 
 import MapleCore
+import MapleLibraryUI
 import SwiftUI
 
 @MainActor

@@ -7,11 +7,11 @@
 import Foundation
 import MapleCore
 
-enum TrashBrowserContext: Identifiable {
+public enum TrashBrowserContext: Identifiable {
     case local(libraryRoot: URL, rootBookmark: Data, displayName: String)
     case smb(SMBCredentialStore.SavedShare)
 
-    var id: String {
+    public var id: String {
         switch self {
         case .local(let root, _, _): return "local:\(root.path)"
         case .smb(let share): return "smb:\(share.host)/\(share.share)"

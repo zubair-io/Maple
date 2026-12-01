@@ -15,6 +15,7 @@
 //   PhotoKit → not supported; a visible reason, not a silent no-op.
 
 import SwiftUI
+import MapleLibraryUI
 import MapleCore
 
 @MainActor

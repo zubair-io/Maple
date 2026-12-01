@@ -16,8 +16,8 @@
 
   @MainActor
   @Observable
-  final class BatchExportPanelVM {
-    typealias SessionResolver = @MainActor (AssetRef) async throws -> EditSession
+  public final class BatchExportPanelVM {
+    public typealias SessionResolver = @MainActor (AssetRef) async throws -> EditSession
     typealias Exporter = @MainActor (EditSession, ExportOptions) async throws -> Data
     typealias Writer = @Sendable (Data, URL) throws -> Void
 

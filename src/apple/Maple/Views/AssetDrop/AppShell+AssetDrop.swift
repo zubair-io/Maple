@@ -27,6 +27,7 @@
 // equivalent — see `LibrarySidebar.swift`).
 
 import MapleCore
+import MapleLibraryUI
 import SwiftUI
 
 @MainActor

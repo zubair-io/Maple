@@ -1261,8 +1261,8 @@
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/AssetDrop/PhoneAssetMovePicker.swift",
-        "line": 134,
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/PhoneAssetMovePicker.swift",
+        "line": 144,
         "source": "Button(\"Back\", systemImage: \"chevron.left\") { pathStack.removeLast() }",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
