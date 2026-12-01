@@ -8,7 +8,8 @@ dropped (`ToneCurveSection` beside `MuiToneCurvePanel`). One of the two has to
 go: the app adopts the design-system component, or the design-system copy is
 deleted.
 
-Known pairs live in tools/duplicate-components-baseline.txt and may only
+Two views that share a name but not a job are listed in NOT_DUPLICATES with the
+reason. Known pairs live in tools/duplicate-components-baseline.txt and may only
 shrink: a pair that is not listed fails; a listed one that is gone is reported
 so the line can be deleted.
 
@@ -33,6 +34,13 @@ VIEW_DECLARATION = re.compile(
     re.MULTILINE,
 )
 ROLE_SUFFIX = re.compile(r"(?:View|Section|Panel)$")
+NOT_DUPLICATES = {
+    ("AppShell", "MuiAppShell"): "the app's whole shell beside a layout template",
+    (
+        "SettingsView",
+        "MuiSettingsSection",
+    ): "the settings screen beside one of its sections",
+}
 
 
 def job_name(component: str) -> str:
@@ -71,6 +79,7 @@ def collect(root: Path) -> set[str]:
         for job in design_system.keys() & app.keys()
         for app_view in app[job]
         for design_view in design_system[job]
+        if (app_view.split("@")[0], design_view.split("@")[0]) not in NOT_DUPLICATES
     }
 
 

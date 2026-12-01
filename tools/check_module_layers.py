@@ -12,6 +12,13 @@ Rules, from docs/unified-component-catalog.md:
               own view modules (MapleEditorUI, MapleTheme)
   ui-editor   the design system imports none of the app's own view modules
   editor-app  the app's view modules do not import the app
+  shell       shared modules (MapleUI, MapleEditorUI) hold components, never an
+              app shell or a navigation container: no NavigationStack,
+              NavigationSplitView, NavigationView, TabView, WindowGroup,
+              DocumentGroup or MenuBarExtra, no App or Scene conformance and
+              no @main. Screens differ between apps because navigation does.
+              The three files that host one today are named in
+              SHELL_EXCEPTIONS with the reason
   core-layer  a core module imports only the core modules beneath it:
               MapleEditModel < MapleFormats < MapleRender, MapleFormats <
               MapleSources < one module per backend, MapleLibrary on
@@ -91,6 +98,24 @@ CORE_MODULES = LAYERED_MODULES | {"RawPipeline", "MapleMCP", "MapleAgentWire"}
 EDITOR_UI_MODULES = {"MapleEditorUI", "MapleTheme"}
 UI_FRAMEWORKS = {"SwiftUI", "MapleUI"} | EDITOR_UI_MODULES
 APP_MODULE = "Maple"
+SHELL_CONTAINERS = (
+    "NavigationStack",
+    "NavigationSplitView",
+    "NavigationView",
+    "TabView",
+    "WindowGroup",
+    "DocumentGroup",
+    "MenuBarExtra",
+)
+SHELL_EXCEPTIONS = {
+    "MapleUIGallery/MapleUIGalleryView.swift": "the specimen browser pages through its sections",
+    "MapleEditorUI/PeoplePickerSheet.swift": "a sheet's own title bar and Done button",
+    "MapleEditorUI/EditorWorkflowPanel.swift": "a sheet's own title bar and Done button",
+}
+SHELL_USE = re.compile(
+    rf"\b({'|'.join(SHELL_CONTAINERS)})\b|(@main)\b"
+    r"|\b(?:struct|class|enum|actor)\s+\w+\s*:[^{\n]*\b(App|Scene)\b"
+)
 
 SWIFT_DECLARATION = re.compile(
     r"^\s*(?:[a-z@(]\S*\s+)*(?:struct|class|enum|protocol|actor|typealias)\s+(Mui\w+)",
@@ -175,6 +200,16 @@ def swift_violations(root: Path) -> tuple[set[str], dict[str, int]]:
         for path in swift_sources(root / EDITOR_UI)
         if APP_MODULE in SWIFT_IMPORT.findall(read_swift(path))
     }
+
+    for directory in (ui_root, root / EDITOR_UI):
+        for path in swift_sources(directory):
+            if path.relative_to(directory).as_posix() in SHELL_EXCEPTIONS:
+                continue
+            relative = path.relative_to(root).as_posix()
+            violations |= {
+                f"shell|{relative}|{next(filter(None, match))}"
+                for match in SHELL_USE.findall(read_swift(path))
+            }
 
     tier_of_component = {
         kebab(path.stem.removeprefix("Mui")): swift_tier(path, ui_root)
@@ -278,7 +313,8 @@ def main(argv: list[str]) -> int:
             f"FAIL: {len(new)} new violation(s). A component may use only its own tier or an "
             "earlier one, MapleUI may not import the core, the core may not import a UI "
             "framework or the app's view modules, a core module may import only the core modules "
-            "beneath it, and the app's view modules may not import the app. See "
+            "beneath it, the app's view modules may not import the app, and shared modules hold "
+            "no app shell or navigation container. See "
             "docs/unified-component-catalog.md and docs/apple.md.",
             file=sys.stderr,
         )
