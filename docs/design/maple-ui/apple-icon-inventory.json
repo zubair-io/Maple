@@ -335,17 +335,17 @@
       "use": "Image(systemName: \"angle\")"
     },
     {
-      "file": "src/apple/Maple/Views/EditorCompareButton.swift",
+      "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/EditorCompareButton.swift",
       "line": 14,
       "use": "systemName: state.session.showingOriginal"
     },
     {
-      "file": "src/apple/Maple/Views/EditorDuoToolRail.swift",
+      "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/EditorDuoToolRail.swift",
       "line": 51,
       "use": "Image(systemName: group.dockSymbol)"
     },
     {
-      "file": "src/apple/Maple/Views/EditorDuoToolRail.swift",
+      "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/EditorDuoToolRail.swift",
       "line": 100,
       "use": "Image(systemName: \"ellipsis\")"
     },
@@ -365,12 +365,12 @@
       "use": "Image(systemName: \"checkmark\")"
     },
     {
-      "file": "src/apple/Maple/Views/FilmstripRail.swift",
+      "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/FilmstripRail.swift",
       "line": 131,
       "use": "Image(systemName: collapsed ? \"chevron.right\" : \"chevron.left\")"
     },
     {
-      "file": "src/apple/Maple/Views/FloatingImageHeader.swift",
+      "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/FloatingImageHeader.swift",
       "line": 29,
       "use": "Image(systemName: \"chevron.left\")"
     },
@@ -455,7 +455,7 @@
       "use": "Image(systemName: \"photo\")"
     },
     {
-      "file": "src/apple/Maple/Views/IPhoneControlBar.swift",
+      "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/IPhoneControlBar.swift",
       "line": 46,
       "use": "Label(\"Reset All\", systemImage: \"arrow.counterclockwise\")"
     },
@@ -540,17 +540,17 @@
       "use": "Image(systemName: icon)"
     },
     {
-      "file": "src/apple/Maple/Views/Masks/MaskListRow.swift",
+      "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/MaskListRow.swift",
       "line": 33,
       "use": "Image(systemName: glyph).frame(width: 20)"
     },
     {
-      "file": "src/apple/Maple/Views/Masks/MaskListRow.swift",
+      "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/MaskListRow.swift",
       "line": 45,
       "use": "Label(\"Delete\", systemImage: \"trash\")"
     },
     {
-      "file": "src/apple/Maple/Views/Masks/MaskPanel.swift",
+      "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/MaskPanel.swift",
       "line": 57,
       "use": "Image(systemName: \"plus.circle\")"
     },
@@ -690,27 +690,27 @@
       "use": "Tab(\"Settings\", systemImage: \"gearshape\", value: \"settings\") {"
     },
     {
-      "file": "src/apple/Maple/Views/PillHeader.swift",
+      "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
       "line": 66,
       "use": "Image(systemName: \"arrow.uturn.backward\")"
     },
     {
-      "file": "src/apple/Maple/Views/PillHeader.swift",
+      "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
       "line": 89,
       "use": "Image(systemName: \"info.circle\")"
     },
     {
-      "file": "src/apple/Maple/Views/PillHeader.swift",
+      "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
       "line": 100,
       "use": "Image(systemName: \"square.and.arrow.up\")"
     },
     {
-      "file": "src/apple/Maple/Views/PillHeader.swift",
+      "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
       "line": 112,
       "use": "Image(systemName: \"circle.hexagongrid\")"
     },
     {
-      "file": "src/apple/Maple/Views/PillHeader.swift",
+      "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
       "line": 125,
       "use": "Image(systemName: \"waveform.path.ecg.rectangle\")"
     },
@@ -760,12 +760,12 @@
       "use": "Image(systemName: \"info.circle\")"
     },
     {
-      "file": "src/apple/Maple/Views/Retouch/RetouchPanel.swift",
+      "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/RetouchPanel.swift",
       "line": 158,
       "use": "Image(systemName: \"bandage\").frame(width: 20)"
     },
     {
-      "file": "src/apple/Maple/Views/Retouch/RetouchPanel.swift",
+      "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/RetouchPanel.swift",
       "line": 165,
       "use": "Image(systemName: \"trash\")"
     },
@@ -930,7 +930,7 @@
       "use": "Image(systemName: isExpanded ? \"chevron.down\" : \"chevron.right\")"
     },
     {
-      "file": "src/apple/Maple/Views/StackedAdjustmentsPanel.swift",
+      "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/StackedAdjustmentsPanel.swift",
       "line": 48,
       "use": "Label(\"Reset All\", systemImage: \"arrow.counterclockwise\")"
     },
@@ -1321,7 +1321,7 @@
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/Masks/MaskListRow.swift",
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/MaskListRow.swift",
         "line": 46,
         "source": "Label(\"Delete\", systemImage: \"trash\")",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
@@ -1495,73 +1495,73 @@
         "reason": "Canvas Image legend for the skin-angle cone, retained as a data-rendering glyph rather than chrome."
       },
       {
-        "file": "src/apple/Maple/Views/FloatingImageHeader.swift",
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/FloatingImageHeader.swift",
         "line": 31,
         "source": "Image(systemName: \"chevron.left\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
       },
       {
-        "file": "src/apple/Maple/Views/PillHeader.swift",
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
         "line": 31,
         "source": "Image(systemName: \"arrow.uturn.backward\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
       },
       {
-        "file": "src/apple/Maple/Views/PillHeader.swift",
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
         "line": 56,
         "source": "systemImage: \"circle.lefthalf.filled\"",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
       },
       {
-        "file": "src/apple/Maple/Views/PillHeader.swift",
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
         "line": 66,
         "source": "Label(\"Redo\", systemImage: \"arrow.uturn.forward\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
       },
       {
-        "file": "src/apple/Maple/Views/PillHeader.swift",
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
         "line": 74,
         "source": "Label(\"Photo Info\", systemImage: \"info.circle\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
       },
       {
-        "file": "src/apple/Maple/Views/PillHeader.swift",
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
         "line": 79,
         "source": "Label(\"Share / Export\u2026\", systemImage: \"square.and.arrow.up\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
       },
       {
-        "file": "src/apple/Maple/Views/PillHeader.swift",
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
         "line": 84,
         "source": "Label(\"Show Vectorscope\", systemImage: \"circle.hexagongrid\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
       },
       {
-        "file": "src/apple/Maple/Views/PillHeader.swift",
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
         "line": 90,
         "source": "Label(\"Show Scopes\", systemImage: \"waveform.path.ecg.rectangle\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
       },
       {
-        "file": "src/apple/Maple/Views/PillHeader.swift",
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
         "line": 100,
         "source": "Label(\"Zoom to Fit\", systemImage: \"arrow.up.left.and.arrow.down.right\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
       },
       {
-        "file": "src/apple/Maple/Views/PillHeader.swift",
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
         "line": 142,
         "source": "Label(\"Zoom to Fill\", systemImage: \"aspectratio\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls; fill zoom stop added by #5710."
       },
       {
-        "file": "src/apple/Maple/Views/PillHeader.swift",
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
         "line": 109,
         "source": "Image(systemName: \"ellipsis\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
       },
       {
-        "file": "src/apple/Maple/Views/EditorAutoButton.swift",
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/EditorAutoButton.swift",
         "line": 15,
         "source": "Image(systemName: \"wand.and.rays\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."

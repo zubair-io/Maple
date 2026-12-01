@@ -37,7 +37,7 @@
 // Cross-references:
 //   src/scripts/calibrate_color_pipeline.sh                (Rust-side gate)
 //   src/scripts/apple_render_diff.py                       (per-region + matrix solver)
-//   src/apple/Maple/Views/CanvasImageView.swift:15-46      (live canvas CIContext config)
+//   src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/CanvasImageView.swift:15-46      (live canvas CIContext config)
 //   src/apple/Packages/MapleCore/Sources/MapleRender/ImageEditPipeline.swift
 //   src/apple/MapleUITests/Helpers/CIEDE2000.swift         (sister CIEDE2000 port)
 
