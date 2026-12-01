@@ -134,6 +134,7 @@ src/
       MapleCore/                edit model, formats, render, sources, library (one module each)
       MapleUI/                  dependency-free design system
       MapleEditorUI/            the app's view modules: theme, canvas, editor, library
+      MapleConsumerCheck/       a stand-in second app; compiles only against public API
       MapleMCP/                 MCP server for AI agents
     Frameworks/RawPipeline.xcframework
     scripts/                    build-xcframework.sh, ORT fetch
