@@ -2,9 +2,9 @@ import MapleRender
 import MapleUI
 import SwiftUI
 
-/// Compatibility composition for the legacy layouts retired by #3252.
-/// Every input is implemented by the same LivingSlider as the stacked panel.
-public struct DragBar: View {
+/// The armed tool's ruler: the same slider as the stacked panel, in a ruler
+/// style, bound to the armed tool's field.
+public struct EditorRuler: View {
   @Bindable var state: EditorState
   public var style: MuiLivingSlider.Style = .dragBar
 

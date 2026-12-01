@@ -87,7 +87,7 @@ public struct EditorContextControls: View {
           SubParamRow(state: state).editorContextInsets()
         }
         if includesDragBar {
-          DragBar(state: state)
+          EditorRuler(state: state)
         }
       }
     }

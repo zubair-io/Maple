@@ -44,7 +44,7 @@ public struct MuiCropToolbar: View {
                 selectedId: Binding(get: { aspect }, set: { setAspect($0 ?? Self.defaultAspect) })
             )
 
-            MuiDragBar(label: "Straighten", value: Binding(get: { angle }, set: { setAngle($0) }), range: -45...45, step: 1)
+            MuiDragBar(label: "Straighten", value: Binding(get: { angle }, set: { setAngle($0) }), range: -45...45)
                 .frame(width: 140)
 
             MuiButton(label: "Reset", variant: .ghost, size: .sm) { reset() }

@@ -66,8 +66,10 @@ extension MoleculesL1GallerySection {
     var dragBarCard: some View {
         GallerySpecimenCard(name: "Drag Bar", purpose: "Tick-marked scrub control", builtFrom: "Text") {
             VStack(spacing: MuiTokens.spacingSm) {
-                MuiDragBar(label: "Straighten", value: .constant(0))
-                MuiDragBar(value: .constant(35))
+                MuiDragBar(label: "Straighten", value: .constant(0), range: -45...45)
+                MuiDragBar(
+                    label: "Exposure", value: .constant(35),
+                    gradient: MuiLivingSlider.evenStops([.black, .white]))
             }
         }
     }

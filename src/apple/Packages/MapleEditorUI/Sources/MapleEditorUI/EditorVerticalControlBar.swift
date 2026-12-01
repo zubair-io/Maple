@@ -127,7 +127,7 @@ public struct EditorVerticalControlBar: View {
       if usesToolPanel {
         Spacer(minLength: 0)
       } else {
-        DragBar(state: state, style: .verticalDragBar)
+        EditorRuler(state: state, style: .verticalDragBar)
           .padding(.top, 20)
       }
       Button {
