@@ -7,8 +7,8 @@ CropOverlay@src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/CropOverlay.s
 CropToolbar@src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/CropToolbar.swift|MuiCropToolbar@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/OrganismsB/MuiCropToolbar.swift
 DragBar@src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/DragBar.swift|MuiDragBar@src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiDragBar.swift
 FilmSection@src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/FilmSection.swift|MuiFilmPanel@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiFilmPanel.swift
-FilmstripRail@src/apple/Maple/Views/FilmstripRail.swift|MuiFilmstripRail@src/apple/Packages/MapleUI/Sources/MapleUIMolecules/MoleculesL2/MuiFilmstripRail.swift
-FilmstripView@src/apple/Maple/Views/FilmstripView.swift|MuiFilmstrip@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiFilmstrip.swift
+FilmstripRail@src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/FilmstripRail.swift|MuiFilmstripRail@src/apple/Packages/MapleUI/Sources/MapleUIMolecules/MoleculesL2/MuiFilmstripRail.swift
+FilmstripView@src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/FilmstripView.swift|MuiFilmstrip@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiFilmstrip.swift
 HSLSection@src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/HSLSection.swift|MuiHslPanel@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiHslPanel.swift
 InlineRenameField@src/apple/Maple/Views/InlineRenameField.swift|MuiInlineRenameField@src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiInlineRenameField.swift
 LivingSlider@src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/LivingSlider.swift|MuiLivingSlider@src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiLivingSlider.swift

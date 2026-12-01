@@ -8,16 +8,26 @@
 // `content`, matching each cell's own chrome (corner radius, selection
 // ring, arrival transition) without duplicating the load logic itself.
 
-import MapleCore
+import MapleRender
 import SwiftUI
 
-struct AsyncThumbnail<Content: View>: View {
+public struct AsyncThumbnail<Content: View>: View {
   let asset: AssetRef
   /// Source the asset came from — forwarded to `ThumbnailLoader` so the
   /// sourceless thumb path (PhotoKit / SMB) can resolve.
   /// `nil` for filesystem assets, which load straight off `primaryURL`.
   let source: (any ImageSource)?
   @ViewBuilder let content: (CGImage?) -> Content
+
+  public init(
+    asset: AssetRef,
+    source: (any ImageSource)?,
+    @ViewBuilder content: @escaping (CGImage?) -> Content
+  ) {
+    self.asset = asset
+    self.source = source
+    self.content = content
+  }
 
   /// Decoded thumbnail bitmap from `ThumbnailLoader` + `ThumbnailDecoder`.
   /// `nil` while loading / on failure, in which case `content` renders its
@@ -31,7 +41,7 @@ struct AsyncThumbnail<Content: View>: View {
       for: asset.stableID ?? asset.id.uuidString, source: thumbnailSource)
   }
 
-  var body: some View {
+  public var body: some View {
     content(decoded)
       .task(id: reloadKey) {
         let key = await DevelopedImageRevision.shared.decodedKeyAsync(

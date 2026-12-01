@@ -16,11 +16,11 @@
 
 import SwiftUI
 import MapleTheme
-import MapleCore
+import MapleRender
 
-struct FilmstripView: View {
+public struct FilmstripView: View {
     /// The band's fixed height — Preview insets its still by it.
-    static let height: CGFloat = 48
+    public static let height: CGFloat = 48
 
     let assets: [AssetRef]
     let activeID: AssetRef.ID?
@@ -30,7 +30,19 @@ struct FilmstripView: View {
     var source: (any ImageSource)? = nil
     let onSelect: (AssetRef) -> Void
 
-    var body: some View {
+    public init(
+        assets: [AssetRef],
+        activeID: AssetRef.ID?,
+        source: (any ImageSource)? = nil,
+        onSelect: @escaping (AssetRef) -> Void
+    ) {
+        self.assets = assets
+        self.activeID = activeID
+        self.source = source
+        self.onSelect = onSelect
+    }
+
+    public var body: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             LazyHStack(spacing: 4) {
                 ForEach(assets, id: \.id) { asset in

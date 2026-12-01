@@ -22,13 +22,12 @@
 // Thumbnail-loading path matches the horizontal `FilmstripView`: lazy load
 // on appear, cancel the in-flight Task on disappear, memoise by asset id.
 
-import MapleCore
-import MapleEditorUI
+import MapleRender
 import MapleTheme
 import MapleUI
 import SwiftUI
 
-struct FilmstripRail: View {
+public struct FilmstripRail: View {
   let assets: [AssetRef]
   let activeID: AssetRef.ID?
   /// Source the assets came from — forwarded to `ThumbnailLoader` so the
@@ -42,12 +41,26 @@ struct FilmstripRail: View {
   var identifierPrefix: String = "editor"
   let onSelect: (AssetRef) -> Void
 
+  public init(
+    assets: [AssetRef],
+    activeID: AssetRef.ID?,
+    source: (any ImageSource)? = nil,
+    identifierPrefix: String = "editor",
+    onSelect: @escaping (AssetRef) -> Void
+  ) {
+    self.assets = assets
+    self.activeID = activeID
+    self.source = source
+    self.identifierPrefix = identifierPrefix
+    self.onSelect = onSelect
+  }
+
   @State private var collapsed = false
 
   /// Rail width — `EditorView` also reads it to place the scopes panel
   /// (#3251) beside the rail. Single-sourced with the crop viewport
   /// insets so the crop handles clear the complete rail (#3252).
-  static let railWidth = EditorCropGeometry.filmstripWidth
+  public static let railWidth = EditorCropGeometry.filmstripWidth
   private var railWidth: CGFloat { Self.railWidth }
   // width of the collapse-tab button
   private let tabWidth = EditorCropGeometry.filmstripTabWidth
@@ -64,7 +77,7 @@ struct FilmstripRail: View {
     return n > 0 ? n * thumbHeight + (n - 1) * thumbSpacing : 0
   }
 
-  var body: some View {
+  public var body: some View {
     ZStack(alignment: .leading) {
       // ── Rail panel (slides off-screen when collapsed) ──────────────
       filmstripPanel
