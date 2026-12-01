@@ -650,6 +650,7 @@ jobs:
           python3 -m unittest discover -s tools -p 'test_ci_web_layers.py'
           python3 -m unittest discover -s tools -p 'test_ci_web_boundary.py'
           python3 -m unittest discover -s tools -p 'test_ci_web_reachability.py'
+          python3 -m unittest discover -s tools -p 'test_ci_web_ports.py'
           python3 -m unittest discover -s tools -p 'test_ci_baselines_shrink.py'
 
       - name: Check tiers and the UI/core boundary
@@ -672,6 +673,9 @@ jobs:
 
       - name: Check every web editor source file is reachable
         run: python3 tools/check_web_reachability.py
+
+      - name: Check every documented host port is exported
+        run: python3 tools/check_web_ports.py
 
       - name: Baselines shrink only
         if: github.event_name == 'pull_request'

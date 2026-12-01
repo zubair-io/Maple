@@ -93,6 +93,8 @@ The library holds no HTTP client code for a server. It reaches a server only thr
 | `FOLDER_TREE_EXTENSIONS`, `INFO_PANEL_EXTENSION` | `components/folder-tree/folder-tree-extension.ts`, `info/info-panel-extension.ts` | The host's own sidebar and Info panel additions                                                                                                                              | `null`                                       |
 | `PREVIEW_VIDEO_ACCESS`                           | `shells/preview-shell/preview-video-access.ts`                                    | Video URLs for the preview                                                                                                                                                   | `null`                                       |
 
+Every token in this table is exported from the library's entry point, with the interface it carries and the types its signatures name; `tools/check_web_ports.py` (the `ui-architecture` CI job) fails a row whose file is not exported.
+
 Specs that exercise shared code in its server-backed mode use `provideInTestServerWorkspace()` (`workspace/testing/in-test-server-workspace.ts`), which answers these ports from a stand-in the spec supplies.
 
 `tools/check_web_boundary.py` (the `ui-architecture` CI job) fails any import from the library into a server folder (`api/`, `auth/`, `trash/` and the other folders that used to hold the Self Hosted client) and any import of Angular's HTTP client in a source file. `HttpErrorResponse` is allowed, because a port may fail with one. There is no baseline.

@@ -214,3 +214,26 @@ export * from './lib/addressing/maple-id-fallback-hasher.service';
 export * from './lib/addressing/maple-id-cache';
 export * from './lib/addressing/exif-reader.service';
 export * from './lib/addressing/hosted-maple-id.service';
+
+// Ports a server-backed host provides (docs/web.md lists them; tools/check_web_ports.py
+// holds this file to that table), and the types their signatures name.
+export * from './lib/workspace/workflow-variant-server';
+export * from './lib/editor/presets/preset-server';
+export * from './lib/lens/lens-profile-server';
+export * from './lib/masks/subject-mask-server';
+export * from './lib/editor/copy-paste/persisted-batch-sync';
+export * from './lib/export/export-recipe-server';
+export type {
+  SidecarWorkflow,
+  WorkflowHistoryEntry,
+  WorkflowSnapshot,
+} from './lib/generated/workflow.generated';
+export type { WorkflowVariantSidecar } from './lib/xmp/workflow-variant-store.service';
+export type { LensProfileInventory } from './lib/lens/lens-profile.types';
+export type {
+  AdjustmentTransferRequest,
+  WhiteBalanceBaseline,
+} from './lib/editor/copy-paste/adjustment-transfer';
+export type { BatchProgress, BatchSummary } from './lib/editor/copy-paste/batch-sync';
+export type { RecipeQueueRecord } from './lib/export/export-recipe-store';
+export type { StackFile, StackWire } from './lib/models/asset-stack';
