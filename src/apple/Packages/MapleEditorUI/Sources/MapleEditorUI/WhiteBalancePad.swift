@@ -8,7 +8,7 @@
 // key, is one Undo step, and the pair is written through the same path the
 // Temperature and Tint sliders use.
 
-import MapleCore
+import MapleRender
 import MapleTheme
 import MapleUI
 import SwiftUI

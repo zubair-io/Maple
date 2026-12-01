@@ -8,7 +8,7 @@
 // would hide Auto behind a tap. Lives in its own file so DetailPanel.swift
 // stays under the 600-line file-budget ceiling (CI gate).
 
-import MapleCore
+import MapleRender
 import MapleTheme
 import SwiftUI
 

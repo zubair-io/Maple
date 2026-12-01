@@ -34,7 +34,7 @@
 // The guided line-drawing mode (draw two or four lines, solve the keystone)
 // ships on web only; Apple and Windows expose the sliders.
 
-import MapleCore
+import MapleRender
 import MapleEditorUI
 import MapleTheme
 import MapleUI

@@ -63,7 +63,7 @@
 import Foundation
 import MapleEditorUI
 import MapleTheme
-import MapleCore
+import MapleRender
 import MapleUI
 import SwiftUI
 

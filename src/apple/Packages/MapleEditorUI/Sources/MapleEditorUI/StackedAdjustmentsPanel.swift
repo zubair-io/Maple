@@ -4,20 +4,26 @@
 // keys switch the surface. The host repositions this same inspector beside
 // the vertical dock or above the compact horizontal dock.
 
-import MapleCore
+import MapleRender
 import MapleEditorUI
 import MapleTheme
 import MapleUI
 import SwiftUI
 
-struct StackedAdjustmentsPanel: View {
+public struct StackedAdjustmentsPanel: View {
   private static let rowInset: CGFloat = 14
   @Bindable var state: EditorState
   let showsHeader: Bool
   var showsScope = false
+
+  public init(state: EditorState, showsHeader: Bool, showsScope: Bool = false) {
+    self.state = state
+    self.showsHeader = showsHeader
+    self.showsScope = showsScope
+  }
   @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-  var body: some View {
+  public var body: some View {
     VStack(spacing: 0) {
       if showsHeader {
         panelHeader

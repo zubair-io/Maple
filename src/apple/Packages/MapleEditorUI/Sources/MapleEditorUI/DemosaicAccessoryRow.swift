@@ -22,7 +22,7 @@
 // Lives in its own file so both stay thin composers, the same reason
 // `ColorAccessoryRow` and `ProfilePicker` do.
 
-import MapleCore
+import MapleRender
 import MapleTheme
 import SwiftUI
 

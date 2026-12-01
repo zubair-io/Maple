@@ -7,7 +7,7 @@
 // byte-for-byte the pre-#1108 editor column. Mirrors the web
 // `SubParamRowComponent`.
 
-import MapleCore
+import MapleRender
 import MapleEditorUI
 import MapleTheme
 import SwiftUI

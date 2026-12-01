@@ -3,14 +3,14 @@
 // writes a spot list…), shared by the compact bottom bar and the landscape
 // vertical bar. Every other tool is edited on the drag bar.
 
-import MapleCore
+import MapleRender
 import MapleEditorUI
 import SwiftUI
 
-struct EditorToolPanel: View {
+public struct EditorToolPanel: View {
   @Bindable var state: EditorState
 
-  static func replacesDragBar(_ tool: Tool) -> Bool {
+  public static func replacesDragBar(_ tool: Tool) -> Bool {
     PanelKind(tool) != nil
   }
 
@@ -35,7 +35,7 @@ struct EditorToolPanel: View {
     }
   }
 
-  var body: some View {
+  public var body: some View {
     if let kind = PanelKind(state.armedTool) {
       switch kind {
       case .crop:

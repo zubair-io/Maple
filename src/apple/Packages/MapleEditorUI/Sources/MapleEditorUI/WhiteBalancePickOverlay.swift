@@ -1,17 +1,21 @@
-import MapleCore
+import MapleRender
 import MapleUI
 import SwiftUI
 
 /// Mounted in the canvas viewport beneath the editor chrome. During a pick it
 /// owns pointer gestures so a single click cannot also pan, zoom or crop. The
 /// geometry below is the same presented frame/offset CanvasZoomHost paints.
-struct WhiteBalancePickOverlay: View {
+public struct WhiteBalancePickOverlay: View {
   let state: EditorState
+
+  public init(state: EditorState) {
+    self.state = state
+  }
   @State private var sampleTask: Task<Void, Never>?
   @FocusState private var hasKeyboardFocus: Bool
   private var picker: WhiteBalancePicker { state.whiteBalancePicker }
 
-  var body: some View {
+  public var body: some View {
     GeometryReader { geometry in
       let nativeSize = state.session.nativeImageSize
       let crop = state.session.model.crop
