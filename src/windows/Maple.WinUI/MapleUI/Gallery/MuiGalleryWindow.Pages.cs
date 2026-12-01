@@ -48,7 +48,6 @@ namespace Maple.UI.Gallery
                 PageChip("Notifications", "Category-filtered feed, unread gating.", new MuiPageNotifications()),
                 PageChip("Settings", "Section Nav swaps Settings/Devices/Team.", new MuiPageSettings()),
                 PageChip("Admin", "Pipeline pause gate + gated Setup Wizard.", new MuiPageAdmin()),
-                PageChip("Sign In", "Field validation gates submit.", new MuiPageSignIn()),
                 PageChip("Pairing", "Scanned-code validation gates the flow.", new MuiPagePairing()),
                 PageChip("TV Timeline", "Tab Shell shares one range filter.", new MuiPageTVTimeline()),
                 PageChip("TV Viewer", "Shares the Preview page's nav reducer.", new MuiPageTVViewer()),
