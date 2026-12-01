@@ -3,8 +3,10 @@
 // other modules can import them.
 //
 // MapleTheme holds the app's SwiftUI colour, motion and glass tokens, which
-// the editor views and the rest of the app both read. MapleEditorUI holds the
-// editor tool views. Nothing in MapleUI or MapleCore may import either.
+// every view module and the app read. MapleCanvasUI holds the image canvas
+// and the pieces the editor and the library both show around it. MapleEditorUI
+// holds the editor tool views. Nothing in MapleUI or MapleCore may import any
+// of these.
 
 import PackageDescription
 
@@ -16,6 +18,7 @@ let package = Package(
   ],
   products: [
     .library(name: "MapleEditorUI", targets: ["MapleEditorUI"]),
+    .library(name: "MapleCanvasUI", targets: ["MapleCanvasUI"]),
     .library(name: "MapleTheme", targets: ["MapleTheme"]),
   ],
   dependencies: [
@@ -28,9 +31,18 @@ let package = Package(
       dependencies: [.product(name: "MapleEditModel", package: "MapleCore")]
     ),
     .target(
+      name: "MapleCanvasUI",
+      dependencies: [
+        "MapleTheme",
+        .product(name: "MapleRender", package: "MapleCore"),
+        .product(name: "MapleUI", package: "MapleUI"),
+      ]
+    ),
+    .target(
       name: "MapleEditorUI",
       dependencies: [
         "MapleTheme",
+        "MapleCanvasUI",
         .product(name: "MapleRender", package: "MapleCore"),
         .product(name: "MapleUI", package: "MapleUI"),
       ]

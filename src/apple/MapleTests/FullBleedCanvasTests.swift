@@ -2,6 +2,7 @@ import MapleCore
 import XCTest
 
 @testable import Maple
+@testable import MapleCanvasUI
 @testable import MapleEditorUI
 
 /// #5710: which screens draw the editor and Preview photo edge to edge.

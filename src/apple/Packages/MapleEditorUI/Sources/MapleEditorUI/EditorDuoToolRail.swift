@@ -1,4 +1,5 @@
 import MapleTheme
+import MapleCanvasUI
 #if os(iOS)
 
   import MapleRender

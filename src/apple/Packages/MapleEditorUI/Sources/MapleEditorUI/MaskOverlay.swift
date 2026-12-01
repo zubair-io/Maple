@@ -5,6 +5,7 @@
 // the tint redraws per segment (a brush stroke hides nothing while it
 // grows, unlike a slider drag).
 import MapleRender
+import MapleCanvasUI
 import SwiftUI
 
 public struct MaskOverlay: View {

@@ -3,6 +3,7 @@
 // a second action toolbar or entering Browse selection mode.
 
 import MapleCore
+import MapleCanvasUI
 import MapleEditorUI
 import MapleTheme
 import MapleUI

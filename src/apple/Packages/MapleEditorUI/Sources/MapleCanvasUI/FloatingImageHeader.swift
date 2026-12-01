@@ -13,6 +13,20 @@ public struct FloatingImageHeader<Center: View, Trailing: View, Accessory: View>
   @ViewBuilder let trailing: () -> Trailing
   @ViewBuilder let accessory: () -> Accessory
 
+  public init(
+    identifierPrefix: String,
+    onBack: @escaping () -> Void,
+    @ViewBuilder center: @escaping () -> Center,
+    @ViewBuilder trailing: @escaping () -> Trailing,
+    @ViewBuilder accessory: @escaping () -> Accessory
+  ) {
+    self.identifierPrefix = identifierPrefix
+    self.onBack = onBack
+    self.center = center
+    self.trailing = trailing
+    self.accessory = accessory
+  }
+
   private var hasAccessory: Bool { Accessory.self != EmptyView.self }
 
   public var body: some View {

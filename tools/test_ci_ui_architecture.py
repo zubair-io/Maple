@@ -263,6 +263,27 @@ class LayerTests(TreeCase):
             layers.collect(self.root), {f"editor-app|{dock.as_posix()}|Maple"}
         )
 
+    def test_the_editor_and_the_library_views_do_not_import_each_other(self):
+        grid = layers.EDITOR_UI / "MapleLibraryUI/BrowseGrid.swift"
+        dock = layers.EDITOR_UI / "MapleEditorUI/ToolDock.swift"
+        canvas = layers.EDITOR_UI / "MapleCanvasUI/CanvasZoomHost.swift"
+        write(
+            self.root,
+            grid,
+            "import MapleCanvasUI\nimport MapleEditorUI\nimport MapleTheme\n",
+        )
+        write(self.root, dock, "import MapleCanvasUI\nimport MapleLibraryUI\n")
+        write(self.root, canvas, "import MapleTheme\nimport MapleEditorUI\n")
+
+        self.assertEqual(
+            layers.collect(self.root),
+            {
+                f"view-layer|{grid.as_posix()}|MapleEditorUI",
+                f"view-layer|{dock.as_posix()}|MapleLibraryUI",
+                f"view-layer|{canvas.as_posix()}|MapleEditorUI",
+            },
+        )
+
     def test_shared_modules_hold_no_app_shell_or_navigation_container(self):
         panel = layers.EDITOR_UI / "MapleEditorUI/ToneCurveSection.swift"
         write(

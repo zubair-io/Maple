@@ -13,6 +13,7 @@
 		CF1A2B3D4E5F6A7B8C9D0E1F /* RawPipeline.xcframework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1F0000400000000000000A1 /* RawPipeline.xcframework */; };
 		E3DD94B12FB56011009392B4 /* MapleEditorUI in Frameworks */ = {isa = PBXBuildFile; productRef = E3DD94B22FB56012009392B4 /* MapleEditorUI */; };
 		E3DD94B32FB56013009392B4 /* MapleTheme in Frameworks */ = {isa = PBXBuildFile; productRef = E3DD94B42FB56014009392B4 /* MapleTheme */; };
+		E3DD94B52FB56015009392B4 /* MapleCanvasUI in Frameworks */ = {isa = PBXBuildFile; productRef = E3DD94B62FB56016009392B4 /* MapleCanvasUI */; };
 		E3DD94A02FB56001009392B4 /* MapleUI in Frameworks */ = {isa = PBXBuildFile; productRef = E3DD94A12FB56002009392B4 /* MapleUI */; };
 		E3DD94A32FB56004009392B4 /* MapleUIGallery in Frameworks */ = {isa = PBXBuildFile; productRef = E3DD94A42FB56005009392B4 /* MapleUIGallery */; };
 		E3DD94D12FB50E55009392B4 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = E3DD94D02FB50E55009392B4 /* LaunchScreen.storyboard */; platformFilter = ios; };
@@ -79,6 +80,7 @@
 				E3DD94A02FB56001009392B4 /* MapleUI in Frameworks */,
 				E3DD94B12FB56011009392B4 /* MapleEditorUI in Frameworks */,
 				E3DD94B32FB56013009392B4 /* MapleTheme in Frameworks */,
+				E3DD94B52FB56015009392B4 /* MapleCanvasUI in Frameworks */,
 				E3DD94A32FB56004009392B4 /* MapleUIGallery in Frameworks */,
 				A1F0000300000000000000A1 /* RawPipeline.xcframework in Frameworks */,
 				A1F0000100000000000000A1 /* MapleCore in Frameworks */,
@@ -194,6 +196,7 @@
 				E3DD94A12FB56002009392B4 /* MapleUI */,
 				E3DD94B22FB56012009392B4 /* MapleEditorUI */,
 				E3DD94B42FB56014009392B4 /* MapleTheme */,
+				E3DD94B62FB56016009392B4 /* MapleCanvasUI */,
 				E3DD94A42FB56005009392B4 /* MapleUIGallery */,
 			);
 			productName = Maple;
@@ -893,6 +896,11 @@
 			isa = XCSwiftPackageProductDependency;
 			package = E3DD94B02FB56010009392B4 /* XCLocalSwiftPackageReference "Packages/MapleEditorUI" */;
 			productName = MapleTheme;
+		};
+		E3DD94B62FB56016009392B4 /* MapleCanvasUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = E3DD94B02FB56010009392B4 /* XCLocalSwiftPackageReference "Packages/MapleEditorUI" */;
+			productName = MapleCanvasUI;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};
