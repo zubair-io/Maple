@@ -116,6 +116,8 @@ For the module map and the code another app needs to present the editor and the 
 
 The app target links all four and imports them where it uses them. Nothing in MapleUI or MapleCore may import any of them, the package does not import the app, and each module imports only the ones beneath it; `tools/check_module_layers.py` enforces all of this, including that no module here holds an app shell or navigation container. `tools/check_app_target_views.py` keeps new SwiftUI views out of the app target: a view file there must be under a `Shell`, `Navigation` or `Settings` folder or be listed in `tools/app-target-views-baseline.txt`, which may only shrink. One file is listed: `Maple/Views/AppShell.swift`, which is on the file-budget allowlist at that path and has to be split before it can move. Only what the app calls is `public`.
 
+`tools/check_ui_tokens.py` counts the colours a view in a shared module states itself (literals, named colours such as `Color.white`, system colours) and not through the generated tokens or MapleTheme. `tools/ui-token-baseline.txt` holds each file's count; a count may only fall, and a new file may have none. `python3 tools/check_ui_tokens.py --totals` prints the totals per module.
+
 ### MapleMCP
 
 `src/apple/Packages/MapleMCP` — the agent bridge: the wire types and, on macOS, the loopback HTTP transport behind the local MCP server (see [Local MCP server](#local-mcp-server-macos)).

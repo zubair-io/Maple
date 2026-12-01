@@ -1,0 +1,33 @@
+# Hard-coded colours per file in the shared Apple UI modules (tools/check_ui_tokens.py).
+# Counts may only fall. Format: count path.
+2 src/apple/Packages/MapleEditorUI/Sources/MapleCanvasUI/BottomSheet.swift
+2 src/apple/Packages/MapleEditorUI/Sources/MapleCanvasUI/CanvasZoomBadge.swift
+11 src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/ColorCurvesRibbonView.swift
+2 src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/EditorCanvasView.swift
+6 src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/EditorColorGrading.swift
+2 src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/EditorScopesPanel.swift
+5 src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/GpuFrameTimeHud.swift
+5 src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/IndeterminateLoadingBar.swift
+3 src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/MaskGeometryHandles.swift
+2 src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/RetouchOverlay.swift
+3 src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/ToneCurveNativeKnot.swift
+4 src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/ToneCurvePlot.swift
+1 src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/ValueChipOverlay.swift
+3 src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/VectorscopeHud.swift
+1 src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/AssetDragPreview.swift
+4 src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/LivePhotoTile.swift
+4 src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/PhotoThumbnailCell.swift
+1 src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Atoms/MuiQrCode.swift
+4 src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiColorWheel.swift
+1 src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiDragPreview.swift
+3 src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiHistogram.swift
+3 src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiLivingSlider.swift
+5 src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiPad2D.swift
+3 src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiParade.swift
+1 src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiPopover.swift
+1 src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiValueChip.swift
+4 src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiVectorscope.swift
+2 src/apple/Packages/MapleUI/Sources/MapleUIMolecules/MoleculesL2/MuiDialog.swift
+2 src/apple/Packages/MapleUI/Sources/MapleUITemplates/Templates/MuiDrawerShell.swift
+2 src/apple/Packages/MapleUI/Sources/MapleUITemplates/Templates/MuiOverlayShell.swift
+2 src/apple/Packages/MapleUI/Sources/MapleUITemplates/Templates/MuiSheetShell.swift

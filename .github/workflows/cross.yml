@@ -646,6 +646,7 @@ jobs:
         run: |
           python3 -m unittest discover -s tools -p 'test_ci_ui_architecture.py'
           python3 -m unittest discover -s tools -p 'test_ci_app_target_views.py'
+          python3 -m unittest discover -s tools -p 'test_ci_ui_tokens.py'
 
       - name: Check tiers and the UI/core boundary
         run: python3 tools/check_module_layers.py
@@ -655,6 +656,9 @@ jobs:
 
       - name: Check the app target gains no views
         run: python3 tools/check_app_target_views.py
+
+      - name: Check the shared UI modules gain no hard-coded colours
+        run: python3 tools/check_ui_tokens.py
 
       - name: Baselines shrink only
         if: github.event_name == 'pull_request'
@@ -676,6 +680,17 @@ jobs:
               exit 1
             fi
           done
+
+      - name: Hard-coded colour counts fall only
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          merge_base="$(git merge-base "$BASE_SHA" HEAD)"
+          if git cat-file -e "$merge_base:tools/ui-token-baseline.txt" 2>/dev/null; then
+            git show "$merge_base:tools/ui-token-baseline.txt" > "$RUNNER_TEMP/ui-token-baseline.txt"
+            python3 tools/check_ui_tokens.py --shrinks-from "$RUNNER_TEMP/ui-token-baseline.txt"
+          fi
 
   # #2448: the editor surface + interaction parity manifest
   # (src/web/.../editor/parity/editor-parity-manifest.ts) must agree with the
