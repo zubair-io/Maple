@@ -4,13 +4,13 @@
 import Foundation
 import MapleCore
 
-struct TrashBrowserRow: Identifiable, Equatable {
-    let id: String
-    let displayName: String
-    let trashedDate: Date?
-    let size: Int64
+public struct TrashBrowserRow: Identifiable, Equatable {
+    public let id: String
+    public let displayName: String
+    public let trashedDate: Date?
+    public let size: Int64
 
-    init(local item: TrashedItem) {
+    public init(local item: TrashedItem) {
         self.id = item.id
         self.displayName = item.displayName
         self.trashedDate = item.trashedDate
@@ -19,7 +19,7 @@ struct TrashBrowserRow: Identifiable, Equatable {
 }
 
 /// Outcome of a Restore / Delete Permanently action on one row (#2653).
-enum TrashRowActionOutcome {
+public enum TrashRowActionOutcome {
     case succeeded
     case failed(String)
 }

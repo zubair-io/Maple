@@ -11,6 +11,7 @@ import MapleCore
 import XCTest
 
 @testable import Maple
+@testable import MapleLibraryUI
 
 @MainActor
 final class FolderMoveVMTests: XCTestCase {

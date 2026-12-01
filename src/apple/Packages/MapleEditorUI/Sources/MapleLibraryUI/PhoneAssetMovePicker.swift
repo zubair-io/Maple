@@ -7,7 +7,7 @@
   /// The active Browse source, not a global list of unrelated destinations.
   /// The existing asset-drop handler remains the sole owner of file writes,
   /// collision decisions, and partial-failure reporting.
-  enum PhoneAssetMoveSource {
+  public enum PhoneAssetMoveSource {
     case local(rootURL: URL, rootBookmark: Data)
 
     var rootPath: String {
@@ -29,8 +29,8 @@
   /// Pure capability and path checks; AppShell repeats the authoritative
   /// guards immediately before each relocation because state can change
   /// while the sheet is open.
-  enum PhoneAssetMoveEligibility {
-    static func canMove(_ assets: [AssetRef], from source: PhoneAssetMoveSource) -> Bool {
+  public enum PhoneAssetMoveEligibility {
+    public static func canMove(_ assets: [AssetRef], from source: PhoneAssetMoveSource) -> Bool {
       guard !assets.isEmpty else { return false }
       return assets.allSatisfy { asset in
         guard asset.thumbnailProvenance != .photoKit else { return false }
@@ -62,10 +62,20 @@
   /// `onConfirm` must call
   /// `handleAssetDrop(ids: Set(ids), destination: destination, copy: false)`.
   /// The picker never invokes a relocate primitive itself.
-  struct PhoneAssetMovePicker: View {
+  public struct PhoneAssetMovePicker: View {
     let assets: [AssetRef]
     let source: PhoneAssetMoveSource
     let onConfirm: ([AssetRef.ID], AssetDropDestination) -> Void
+
+    public init(
+      assets: [AssetRef],
+      source: PhoneAssetMoveSource,
+      onConfirm: @escaping ([AssetRef.ID], AssetDropDestination) -> Void
+    ) {
+      self.assets = assets
+      self.source = source
+      self.onConfirm = onConfirm
+    }
 
     @Environment(\.dismiss) private var dismiss
     @State private var pathStack: [String] = []
@@ -87,7 +97,7 @@
       return URL(fileURLWithPath: currentPath).lastPathComponent
     }
 
-    var body: some View {
+    public var body: some View {
       NavigationStack {
         List {
           Section {

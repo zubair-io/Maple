@@ -124,6 +124,10 @@ SHELL_EXCEPTIONS = {
     "MapleEditorUI/PeoplePickerSheet.swift": "a sheet's own title bar and Done button",
     "MapleLibraryUI/AdjustmentGroupPickerSheet.swift": "a sheet's own title bar and its Cancel and Paste buttons",
     "MapleEditorUI/EditorWorkflowPanel.swift": "a sheet's own title bar and Done button",
+    "MapleLibraryUI/BatchExportPanel.swift": "a sheet's own title bar and its Cancel and confirm buttons",
+    "MapleLibraryUI/BatchMetadataSheet.swift": "a sheet's own title bar and its Cancel and confirm buttons",
+    "MapleLibraryUI/BatchRenameSheet.swift": "a sheet's own title bar and its Cancel and confirm buttons",
+    "MapleLibraryUI/PhoneAssetMovePicker.swift": "a sheet's own title bar and its Cancel and confirm buttons",
 }
 SHELL_USE = re.compile(
     rf"\b({'|'.join(SHELL_CONTAINERS)})\b|(@main)\b"

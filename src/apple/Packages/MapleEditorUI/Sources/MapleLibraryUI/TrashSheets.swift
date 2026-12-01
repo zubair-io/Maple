@@ -9,7 +9,7 @@ import SwiftUI
 import MapleCore
 
 extension View {
-    func assetTrashSheets(
+    public func assetTrashSheets(
         results: Binding<[AssetTrashItemResult]?>,
         trashBrowserContext: Binding<TrashBrowserContext?>,
         onLoad: @escaping () async -> [TrashBrowserRow],

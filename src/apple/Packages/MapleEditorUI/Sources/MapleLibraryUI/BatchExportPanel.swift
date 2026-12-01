@@ -10,17 +10,17 @@ import MapleTheme
   /// Present with the checked AssetRefs and a resolver that returns each
   /// asset's real EditSession (including its source-specific sidecar store).
   /// The panel hydrates each session and never exports a preview seed.
-  struct BatchExportPanel: View {
+  public struct BatchExportPanel: View {
     let assets: [AssetRef]
     @Environment(\.dismiss) private var dismiss
     @State private var vm: BatchExportPanelVM
 
-    init(assets: [AssetRef], resolveSession: @escaping BatchExportPanelVM.SessionResolver) {
+    public init(assets: [AssetRef], resolveSession: @escaping BatchExportPanelVM.SessionResolver) {
       self.assets = assets
       _vm = State(initialValue: BatchExportPanelVM(resolveSession: resolveSession))
     }
 
-    var body: some View {
+    public var body: some View {
       NavigationStack {
         Form {
           Section("Format") {

@@ -21,10 +21,10 @@ import Observation
 
 @MainActor
 @Observable
-final class FolderMoveVM {
+public final class FolderMoveVM {
   /// Produces the destination tree for the target being moved. Runs on the
   /// main actor; the shell's loaders hop off it themselves for the walk.
-  typealias Loader = @MainActor () async throws -> [FolderMoveDestination]
+  public typealias Loader = @MainActor () async throws -> [FolderMoveDestination]
 
   enum Phase {
     case idle
@@ -47,12 +47,14 @@ final class FolderMoveVM {
     return nil
   }
 
+  public init() {}
+
   /// Start building the tree for `target`. Ignored (returns `false`) while
   /// a walk is already running or a picker is already up — the double-tap
   /// guard. `onFailure` receives the loader's error after the sheet has
   /// gone back to idle; a cancelled walk reports nothing.
   @discardableResult
-  func begin(
+  public func begin(
     _ target: FolderMovePrompt.Target,
     load: @escaping Loader,
     onFailure: @escaping @MainActor (Error) -> Void = { _ in }
