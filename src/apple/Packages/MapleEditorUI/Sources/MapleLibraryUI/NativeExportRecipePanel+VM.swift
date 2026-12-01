@@ -7,8 +7,8 @@
 
   @MainActor
   @Observable
-  final class NativeExportRecipePanelVM {
-    typealias Resolver = @MainActor (AssetRef) async throws -> EditSession
+  public final class NativeExportRecipePanelVM {
+    public typealias Resolver = @MainActor (AssetRef) async throws -> EditSession
     var recipe = ExportRecipe(destination: "directory", overwritePolicy: "error")
     var selectedRecipeID: UUID?
     var saved: [SavedNativeExportRecipe] = []

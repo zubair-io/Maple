@@ -3,13 +3,18 @@
   import SwiftUI
 
   /// An AppKit control so the export sheet can return keyboard focus to its trigger (#5410).
-  struct NativeExportRecipesButton: NSViewRepresentable {
+  public struct NativeExportRecipesButton: NSViewRepresentable {
     let focusRequest: Int
     let action: () -> Void
 
-    func makeCoordinator() -> Coordinator { Coordinator(action: action) }
+    public init(focusRequest: Int, action: @escaping () -> Void) {
+      self.focusRequest = focusRequest
+      self.action = action
+    }
 
-    func makeNSView(context: Context) -> ExportButton {
+    public func makeCoordinator() -> Coordinator { Coordinator(action: action) }
+
+    public func makeNSView(context: Context) -> ExportButton {
       let button = ExportButton(
         title: "Export recipes…", target: context.coordinator,
         action: #selector(Coordinator.openRecipes))
@@ -18,7 +23,7 @@
       return button
     }
 
-    func updateNSView(_ button: ExportButton, context: Context) {
+    public func updateNSView(_ button: ExportButton, context: Context) {
       context.coordinator.action = action
       guard context.coordinator.lastFocusRequest != focusRequest else { return }
       context.coordinator.lastFocusRequest = focusRequest
@@ -29,7 +34,7 @@
       }
     }
 
-    final class Coordinator: NSObject {
+    public final class Coordinator: NSObject {
       var action: () -> Void
       var lastFocusRequest = 0
 
@@ -38,8 +43,8 @@
       @objc func openRecipes() { action() }
     }
 
-    final class ExportButton: NSButton {
-      override var acceptsFirstResponder: Bool { true }
+    public final class ExportButton: NSButton {
+      public override var acceptsFirstResponder: Bool { true }
     }
   }
 #endif

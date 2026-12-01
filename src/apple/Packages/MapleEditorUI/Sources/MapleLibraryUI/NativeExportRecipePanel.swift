@@ -5,20 +5,36 @@
 
   /// Keep the selected photos and their sessions in the item that presents the sheet (#4113).
   /// A separate presentation flag can open against an earlier empty selection.
-  struct NativeExportRecipeSelection: Identifiable {
-    let id = UUID()
-    let assets: [AssetRef]
-    let sessions: [AssetRef.ID: EditSession]
+  public struct NativeExportRecipeSelection: Identifiable {
+    public let id = UUID()
+    public let assets: [AssetRef]
+    public let sessions: [AssetRef.ID: EditSession]
+    public init(
+      assets: [AssetRef],
+      sessions: [AssetRef.ID: EditSession]
+    ) {
+      self.assets = assets
+      self.sessions = sessions
+    }
+
   }
 
   /// Settings opens the panel with no selection: recipes and the saved queue only (#5435).
-  struct NativeExportRecipePanel: View {
+  public struct NativeExportRecipePanel: View {
     var assets: [AssetRef] = []
     var resolve: NativeExportRecipePanelVM.Resolver? = nil
     @Environment(\.dismiss) private var dismiss
     @State private var vm = NativeExportRecipePanelVM()
 
-    var body: some View {
+    public init(
+      assets: [AssetRef] = [],
+      resolve: NativeExportRecipePanelVM.Resolver? = nil
+    ) {
+      self.assets = assets
+      self.resolve = resolve
+    }
+
+    public var body: some View {
       NavigationStack {
         Form {
           Section("Saved recipes") {
@@ -86,6 +102,8 @@
       .frame(minWidth: 620, minHeight: 620)
       .task { await vm.observe() }
     }
+
+    public init() {}
 
     @ViewBuilder
     private func choice(_ name: String, value: Binding<String>, supported: [String]) -> some View {

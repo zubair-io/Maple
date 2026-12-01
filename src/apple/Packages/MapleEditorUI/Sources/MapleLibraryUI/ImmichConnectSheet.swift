@@ -5,16 +5,21 @@
 import MapleCore
 import SwiftUI
 
-struct ImmichConnectSheet: View {
+public struct ImmichConnectSheet: View {
   let onConnected: (ImmichServer) -> Void
   let onCancel: () -> Void
+
+  public init(onConnected: @escaping (ImmichServer) -> Void, onCancel: @escaping () -> Void) {
+    self.onConnected = onConnected
+    self.onCancel = onCancel
+  }
 
   @State private var address = ""
   @State private var apiKey = ""
   @State private var isConnecting = false
   @State private var errorText: String?
 
-  var body: some View {
+  public var body: some View {
     VStack(alignment: .leading, spacing: 12) {
       Text("Connect to Immich")
         .font(.title3).bold()
