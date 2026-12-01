@@ -99,7 +99,7 @@ namespace Maple.WinUI.Tests
         }
 
         [Fact]
-        public void OnlyPlaceholders_RemovesTheWholeTreeIncludingRoot()
+        public void OnlyPlaceholders_EmptiesTheTreeAndLeavesTheRoot()
         {
             PlaceholderDirectory("Library");
             PlaceholderDirectory("Library/2024");
@@ -109,7 +109,7 @@ namespace Maple.WinUI.Tests
 
             var result = Sweep();
 
-            Assert.False(Directory.Exists(_root));
+            Assert.Empty(Directory.EnumerateFileSystemEntries(_root));
             Assert.Equal(2, result.Removed);
             Assert.Equal(0, result.Preserved);
         }
@@ -194,7 +194,7 @@ namespace Maple.WinUI.Tests
             var result = Sweep();
 
             Assert.False(Directory.Exists(unopened));
-            Assert.False(Directory.Exists(_root));
+            Assert.Empty(Directory.EnumerateFileSystemEntries(_root));
             Assert.Equal(1, result.Removed);
         }
 

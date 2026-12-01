@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Text.Json;
 using Maple.WinUI.Services.LegacyCloud;
 using Xunit;
 
@@ -11,6 +12,12 @@ public sealed class LegacyCloudCleanupTests : IDisposable
     private readonly string _home = Path.Combine(Path.GetTempPath(), "maple-legacy-cloud-" + Guid.NewGuid().ToString("N"));
     private readonly List<string> _calls = new();
     private readonly HashSet<string> _placeholders = new(StringComparer.Ordinal);
+    private int _unregisterResult;
+
+    private sealed class Disconnect(Action onDispose) : IDisposable
+    {
+        public void Dispose() => onDispose();
+    }
 
     private LegacyCloudPaths Paths => new(
         Path.Combine(_home, "Maple Cloud"),
@@ -30,11 +37,16 @@ public sealed class LegacyCloudCleanupTests : IDisposable
             _calls.Add("probe-root");
             return mapleSyncRoot && Directory.Exists(path);
         },
+        _ =>
+        {
+            _calls.Add("connect");
+            return new Disconnect(() => _calls.Add("disconnect"));
+        },
         new CleanupProbes(RemoveIfPlaceholder, _ => RemovalOutcome.NotEligible),
         path =>
         {
             _calls.Add(Directory.Exists(path) ? "unregister-with-folder" : "unregister");
-            return 0;
+            return _unregisterResult;
         },
         () => _calls.Add("protocol"));
 
@@ -66,9 +78,24 @@ public sealed class LegacyCloudCleanupTests : IDisposable
 
         var report = LegacyCloudCleanup.Run(Paths, Platform(mapleSyncRoot: true));
 
-        Assert.Equal(new[] { "probe-root", "swept", "swept", "unregister", "protocol" }, _calls);
+        Assert.Equal(
+            new[] { "probe-root", "connect", "swept", "swept", "disconnect", "unregister-with-folder", "protocol" },
+            _calls);
         Assert.Equal(new CleanupResult(1, 0), report.SyncRoot);
         Assert.False(Directory.Exists(Paths.SyncRoot));
+    }
+
+    [Fact]
+    public void AFailedUnregister_KeepsTheFolderSoTheNextLaunchRetries()
+    {
+        var placeholder = Write(Path.Combine(Paths.SyncRoot, "a.dng"));
+        _placeholders.Add(Path.GetFullPath(placeholder));
+        _unregisterResult = unchecked((int)0x80070005);
+
+        LegacyCloudCleanup.Run(Paths, Platform(mapleSyncRoot: true));
+
+        Assert.False(File.Exists(placeholder));
+        Assert.True(Directory.Exists(Paths.SyncRoot));
     }
 
     [Fact]
@@ -140,13 +167,20 @@ public sealed class LegacyCloudCleanupTests : IDisposable
     }
 
     [Fact]
-    public void SettingsWithTheServerAddressOrToken_AreRewritten()
+    public void ServerAddressAndToken_AreDroppedFromSettings_AndEveryOtherFieldIsKept()
     {
-        Write(Paths.SettingsFile, """{ "LibraryFolders": [], "CloudServerUrl": "https://example.test", "CloudRefreshTokenProtected": "AQAA" }""");
-        var rewrites = 0;
+        Write(Paths.SettingsFile, """{ "LibraryFolders": ["C:\\Photos"], "CloudServerUrl": "https://example.test", "BrowseSort": "Rating", "CloudRefreshTokenProtected": "AQAA", "FutureField": { "a": 1 } }""");
 
-        Assert.True(LegacyCloudCleanup.RetireSettings(Paths.SettingsFile, () => rewrites++));
-        Assert.Equal(1, rewrites);
+        Assert.True(LegacyCloudCleanup.RetireSettings(Paths.SettingsFile));
+
+        using var settings = JsonDocument.Parse(File.ReadAllText(Paths.SettingsFile));
+        var root = settings.RootElement;
+        Assert.False(root.TryGetProperty("CloudServerUrl", out _));
+        Assert.False(root.TryGetProperty("CloudRefreshTokenProtected", out _));
+        Assert.Equal(@"C:\Photos", root.GetProperty("LibraryFolders")[0].GetString());
+        Assert.Equal("Rating", root.GetProperty("BrowseSort").GetString());
+        Assert.Equal(1, root.GetProperty("FutureField").GetProperty("a").GetInt32());
+        Assert.Empty(Directory.GetFiles(Path.GetDirectoryName(Paths.SettingsFile)!, "*.tmp"));
     }
 
     [Theory]
@@ -156,16 +190,15 @@ public sealed class LegacyCloudCleanupTests : IDisposable
     public void SettingsWithoutServerFields_AreNotTouched(string json)
     {
         Write(Paths.SettingsFile, json);
-        var rewrites = 0;
 
-        Assert.False(LegacyCloudCleanup.RetireSettings(Paths.SettingsFile, () => rewrites++));
-        Assert.Equal(0, rewrites);
+        Assert.False(LegacyCloudCleanup.RetireSettings(Paths.SettingsFile));
+        Assert.Equal(json, File.ReadAllText(Paths.SettingsFile));
     }
 
     [Fact]
     public void MissingSettings_AreNotCreated()
     {
-        Assert.False(LegacyCloudCleanup.RetireSettings(Paths.SettingsFile, () => throw new InvalidOperationException()));
+        Assert.False(LegacyCloudCleanup.RetireSettings(Paths.SettingsFile));
         Assert.False(File.Exists(Paths.SettingsFile));
     }
 }

@@ -42,18 +42,12 @@ namespace Maple.WinUI.Services.LegacyCloud
     internal static class SyncRootSweep
     {
         /// <summary>Walks <paramref name="root"/> bottom-up through the
-        /// probes; the root itself goes only once nothing was preserved
-        /// beneath it. Any probe failure keeps the item and the sweep
+        /// probes, leaving the root itself in place: it is still the
+        /// registered sync root, and the caller removes it once it has been
+        /// unregistered. Any probe failure keeps the item and the sweep
         /// carries on; symlinks and junctions are kept and not entered.</summary>
-        internal static CleanupResult Sweep(string root, CleanupProbes probes)
-        {
-            if (!Directory.Exists(root))
-                return new CleanupResult(0, 0);
-            var result = SweepDirectory(root, probes);
-            if (result.Preserved == 0)
-                Attempt(_ => { Directory.Delete(root); return RemovalOutcome.Removed; }, root);
-            return result;
-        }
+        internal static CleanupResult Sweep(string root, CleanupProbes probes) =>
+            Directory.Exists(root) ? SweepDirectory(root, probes) : new CleanupResult(0, 0);
 
         private static CleanupResult SweepDirectory(string directory, CleanupProbes probes)
         {

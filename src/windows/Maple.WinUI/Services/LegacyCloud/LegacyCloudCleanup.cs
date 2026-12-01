@@ -7,7 +7,9 @@
 
 using System;
 using System.IO;
+using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace Maple.WinUI.Services.LegacyCloud
 {
@@ -28,6 +30,7 @@ namespace Maple.WinUI.Services.LegacyCloud
 
     internal sealed record LegacyCloudPlatform(
         Func<string, bool> IsMapleSyncRoot,
+        Func<string, IDisposable> ConnectForSweep,
         CleanupProbes Probes,
         Func<string, int> UnregisterSyncRoot,
         Action RemoveProtocolHandler);
@@ -48,32 +51,60 @@ namespace Maple.WinUI.Services.LegacyCloud
             return new LegacyCloudReport(syncRoot, cache, transfers);
         }
 
-        /// <summary>Drops the saved server address and refresh token. Runs on
+        /// <summary>Drops the saved server address and refresh token from
+        /// the settings file and keeps every other field as written. Runs on
         /// the launch thread, before anything else writes settings, because a
         /// rewrite racing another settings write could lose that write.</summary>
-        internal static bool RetireSettings(string settingsFile, Action rewriteSettings) =>
+        internal static bool RetireSettings(string settingsFile) =>
             Step("settings", () =>
             {
-                if (!HasLegacySettingsFields(settingsFile))
+                if (!File.Exists(settingsFile))
                     return false;
-                rewriteSettings();
+                if (JsonNode.Parse(File.ReadAllText(settingsFile)) is not JsonObject settings)
+                    return false;
+                var removed = LegacySettingsFields.Count(settings.Remove);
+                if (removed == 0)
+                    return false;
+                var staged = settingsFile + ".legacy-cloud.tmp";
+                File.WriteAllText(staged, settings.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
+                File.Move(staged, settingsFile, overwrite: true);
                 return true;
             });
 
-        /// <summary>The sweep runs before unregistering: once the root is
-        /// unregistered, the placeholder state the probes read is gone and
-        /// every item would look like a plain file to keep. Unregistering
-        /// runs whatever the sweep did, so no root stays registered to a
-        /// provider that no longer exists.</summary>
+        /// <summary>The sweep runs before unregistering, while a stand-in
+        /// provider answers folder listings: once the root is unregistered,
+        /// the placeholder state the probes read is gone, and without a
+        /// provider a folder Explorer never listed cannot be entered.
+        /// Unregistering runs whatever the sweep did, and the root folder goes
+        /// last, only when it is empty, so a failed unregister leaves the
+        /// folder for the next launch to find and retry.</summary>
         private static CleanupResult? RetireSyncRoot(string root, LegacyCloudPlatform platform)
         {
             if (!platform.IsMapleSyncRoot(root))
                 return null;
-            var swept = SyncRootSweep.Sweep(root, platform.Probes);
+            var swept = SweepConnected(root, platform);
             var hr = platform.UnregisterSyncRoot(root);
+            var removedRoot = hr == 0 && swept.Preserved == 0 && TryDeleteEmptyDirectory(root);
             DiagLog.Write(
-                $"[legacy-cloud] sync root: removed {swept.Removed} placeholders, kept {swept.Preserved} local items, unregistered (0x{hr:X8})");
+                $"[legacy-cloud] sync root: removed {swept.Removed} placeholders, kept {swept.Preserved} local items, unregistered (0x{hr:X8}), folder removed: {removedRoot}");
             return swept;
+        }
+
+        private static CleanupResult SweepConnected(string root, LegacyCloudPlatform platform)
+        {
+            using var connection = platform.ConnectForSweep(root);
+            return SyncRootSweep.Sweep(root, platform.Probes);
+        }
+
+        private static bool TryDeleteEmptyDirectory(string directory)
+        {
+            try
+            {
+                Directory.Delete(directory);
+                return true;
+            }
+            catch (IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
         }
 
         private static bool DeleteTree(string directory)
@@ -82,22 +113,6 @@ namespace Maple.WinUI.Services.LegacyCloud
                 return false;
             Directory.Delete(directory, recursive: true);
             return true;
-        }
-
-        internal static bool HasLegacySettingsFields(string settingsFile)
-        {
-            if (!File.Exists(settingsFile))
-                return false;
-            try
-            {
-                using var document = JsonDocument.Parse(File.ReadAllText(settingsFile));
-                return document.RootElement.ValueKind == JsonValueKind.Object
-                    && Array.Exists(LegacySettingsFields, field => document.RootElement.TryGetProperty(field, out _));
-            }
-            catch (JsonException)
-            {
-                return false;
-            }
         }
 
         private static T? Step<T>(string name, Func<T> step)
