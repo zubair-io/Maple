@@ -11,7 +11,6 @@
 
 import MapleCore
 import MapleCanvasUI
-import MapleEditorUI
 import SwiftUI
 
 struct PreviewCanvasPager: View {

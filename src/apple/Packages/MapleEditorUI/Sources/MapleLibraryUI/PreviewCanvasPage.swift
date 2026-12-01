@@ -14,7 +14,6 @@
 
 import CoreImage
 import MapleCanvasUI
-import MapleEditorUI
 import MapleTheme
 import MapleCore
 import MapleUI
@@ -22,7 +21,7 @@ import SwiftUI
 
 extension EnvironmentValues {
   /// The editor is pushed over Preview and drives the photo's session.
-  @Entry var previewCanvasIsCovered = false
+  @Entry public var previewCanvasIsCovered = false
 }
 
 struct PreviewCanvasPage: View {

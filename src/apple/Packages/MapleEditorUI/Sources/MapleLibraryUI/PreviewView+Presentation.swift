@@ -8,7 +8,6 @@
 // (iPhone).
 
 import MapleCore
-import MapleLibraryUI
 import SwiftUI
 
 // MARK: - InfoPresentation

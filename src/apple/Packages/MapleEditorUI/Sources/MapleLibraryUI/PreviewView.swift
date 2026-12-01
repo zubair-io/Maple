@@ -33,9 +33,7 @@
 // `PreviewView+VM.swift` and is unit-tested.
 
 import MapleCore
-import MapleLibraryUI
 import MapleCanvasUI
-import MapleEditorUI
 import MapleTheme
 import MapleUI
 import SwiftUI
@@ -46,7 +44,7 @@ import SwiftUI
 
 // MARK: - PreviewView
 
-struct PreviewView: View {
+public struct PreviewView: View {
   /// The asset currently shown. Drives the image, filmstrip highlight, and
   /// the Info session lookup.
   let asset: AssetRef
@@ -80,6 +78,28 @@ struct PreviewView: View {
   /// parent updates its selection + navigation state and re-renders Preview
   /// with the new `asset`.
   let onSelectAsset: (AssetRef) -> Void
+
+  public init(
+    asset: AssetRef,
+    assets: [AssetRef],
+    source: (any ImageSource)?,
+    sessions: Binding<[AssetRef.ID: EditSession]>,
+    onDismiss: @escaping () -> Void,
+    onPullDownCommitted: ((CGRect?) -> Void)? = nil,
+    chromeRevealed: Bool = true,
+    onEdit: @escaping (AssetRef) -> Void,
+    onSelectAsset: @escaping (AssetRef) -> Void
+  ) {
+    self.asset = asset
+    self.assets = assets
+    self.source = source
+    self._sessions = sessions
+    self.onDismiss = onDismiss
+    self.onPullDownCommitted = onPullDownCommitted
+    self.chromeRevealed = chromeRevealed
+    self.onEdit = onEdit
+    self.onSelectAsset = onSelectAsset
+  }
 
   /// Info presentation on every iPhone/Duo width and on compact iPad.
   /// A new Preview starts closed so the photo is never covered on entry.
@@ -141,7 +161,7 @@ struct PreviewView: View {
       ? PreviewViewVM.plainPullChromeOpacity(translationY: plainPullTranslation.height) : 0
   }
 
-  var body: some View {
+  public var body: some View {
     GeometryReader { geometry in
       previewContent(
         isWide: usesWideLayout(geometry.size.width),
@@ -536,27 +556,3 @@ private struct InfoPrimeTrigger: Equatable {
 
 // `InfoPresentation` lives in PreviewView+Presentation.swift.
 // (file-size budget, #3402).
-
-// MARK: - Previews
-
-#if DEBUG
-  #Preview("PreviewView") {
-    struct Wrapper: View {
-      @State private var sessions: [AssetRef.ID: EditSession] = [:]
-      private let assets = (0..<5).map { AssetRef.preview(displayName: "IMG_000\($0).dng") }
-      var body: some View {
-        PreviewView(
-          asset: assets[1],
-          assets: assets,
-          source: nil,
-          sessions: $sessions,
-          onDismiss: {},
-          onEdit: { _ in },
-          onSelectAsset: { _ in }
-        )
-        .frame(width: 1000, height: 720)
-      }
-    }
-    return Wrapper()
-  }
-#endif

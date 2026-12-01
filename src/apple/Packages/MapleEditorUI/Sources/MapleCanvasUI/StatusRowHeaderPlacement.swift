@@ -8,7 +8,7 @@ extension EnvironmentValues {
   /// The system's reserved status regions in window coordinates, measured at
   /// the app root (#5774). A pushed editor learns of them only a layout pass
   /// after it first appears, and may never be laid out again to see them.
-  @Entry var statusRegions: [CGRect] = []
+  @Entry public var statusRegions: [CGRect] = []
 }
 
 /// Measures the window's status regions at a view that is on screen before
@@ -140,7 +140,7 @@ extension GeometryProxy {
 
   /// The status regions in this view's coordinates: its own reading once the
   /// system has reported them to it, else the app root's `window` reading.
-  func statusRegions(window: [CGRect]) -> [CGRect] {
+  public func statusRegions(window: [CGRect]) -> [CGRect] {
     let own = occlusionFrames
     return own.isEmpty
       ? StatusRowHeaderPlacement.localRegions(window, origin: frame(in: .global).origin) : own

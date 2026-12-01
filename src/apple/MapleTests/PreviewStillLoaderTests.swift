@@ -5,6 +5,7 @@ import UniformTypeIdentifiers
 import XCTest
 
 @testable import Maple
+@testable import MapleLibraryUI
 
 /// #5762 ports of the Preview page's still loading (#3957, #5432): a saved
 /// edit reloads both tiers, and a failed display tier is retried until it
