@@ -12,7 +12,7 @@ Colour, spacing, radius, and type tokens are not authored per platform. They liv
 
 ## Contracts
 
-Thirty-two components have a written behavioural contract under `docs/design/maple-ui/components/` — every atom, plus List Row, Select, and Vectorscope (the first Molecules-L1 contract, and the first in the histogram/waveform/parade "data plot" family — see that contract's Accessibility section for why the rest of the family stays uncontracted). Each contract states the tier and then the sections `tools/check-maple-ui-contracts.sh` requires: **Purpose**, **Variants**, **States**, **Tokens used**, **Props**, **Accessibility**. A missing or empty section fails the `maple-ui-contracts` job in `.github/workflows/cross.yml` (which also runs the checker's own self-test, `tools/check-maple-ui-contracts.test.sh`).
+Thirty-three components have a written behavioural contract under `docs/design/maple-ui/components/` — every atom, plus List Row, Select, and Vectorscope (the first Molecules-L1 contract, and the first in the histogram/waveform/parade "data plot" family — see that contract's Accessibility section for why the rest of the family stays uncontracted). Each contract states the tier and then the sections `tools/check-maple-ui-contracts.sh` requires: **Purpose**, **Variants**, **States**, **Tokens used**, **Props**, **Accessibility**. A missing or empty section fails the `maple-ui-contracts` job in `.github/workflows/cross.yml` (which also runs the checker's own self-test, `tools/check-maple-ui-contracts.test.sh`).
 
 ```bash
 bash tools/check-maple-ui-contracts.sh
@@ -41,7 +41,7 @@ Only two rows in the whole catalog are not implemented everywhere.
 - **Toggle** — an atom, contract written, implemented only on Apple (`Atoms/MuiToggle.swift`). No `mui-toggle` component on web and no `MuiToggle.cs` on Windows. The contract draws the line against Checkbox precisely: Toggle is for a preference that takes effect the instant it flips; a control whose change waits for a separate Save is a Checkbox.
 - **Select** — an atom with a written contract and a native HTML implementation on Web. The contract describes a single-choice dropdown for short, fixed option sets, distinct from the searchable Command Menu molecule.
 
-Some rows are implemented everywhere but behave differently: where the Apple editor's view became the shared Maple UI component (#6309), Apple is ahead of Web. Color Wheel and Inline Rename Field are the first two; each contract lists the differences, and #6310 tracks bringing Web to match.
+Some rows are implemented everywhere but behave differently: where the Apple editor's view became the shared Maple UI component (#6309), Apple is ahead of Web. Each such component's contract lists the differences, and #6310 tracks bringing Web to match, one row per component.
 
 Web additionally carries five internal sub-components that the other platforms fold into their parent: `mui-export-options-fields`, `mui-kanban-card-tile`, `mui-rating-flags-display`, `mui-rating-flags-selector`, and `mui-tree-row-chevron`. They are implementation detail, not catalog entries.
 
@@ -113,7 +113,7 @@ Built only from atoms. Web: `lib/ui/<name>/`, re-exported through `molecules1-la
 | Inline Rename Field |  ✓  |   ✓   |    ✓    | [inline-rename-field.md](design/maple-ui/components/inline-rename-field.md) |
 | Label-Value Grid    |  ✓  |   ✓   |    ✓    | —                                                                           |
 | List Row            |  ✓  |   ✓   |    ✓    | [list-row.md](design/maple-ui/components/list-row.md)                       |
-| Living Slider       |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Living Slider       |  ✓  |   ✓   |    ✓    | [living-slider.md](design/maple-ui/components/living-slider.md)             |
 | Map Annotation      |  ✓  |   ✓   |    ✓    | —                                                                           |
 | Page Header         |  ✓  |   ✓   |    ✓    | —                                                                           |
 | Parade              |  ✓  |   ✓   |    ✓    | —                                                                           |

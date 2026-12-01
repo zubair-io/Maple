@@ -77,7 +77,7 @@ public struct ColorGradingPanel: View {
           zoneCell(zone)
         }
       }
-      LivingSlider(
+      EditorSlider(
         label: "Balance",
         value: bind(\.splitToneBalance),
         range: AdjustmentModel.splitToneBalanceRange,
@@ -91,7 +91,7 @@ public struct ColorGradingPanel: View {
           }
         }
       )
-      LivingSlider(
+      EditorSlider(
         label: "Blending",
         value: bind(\.colorGradeBlending),
         range: AdjustmentModel.colorGradeBlendingRange,
@@ -379,7 +379,7 @@ public struct ColorGradingPanel: View {
       .frame(width: wheelSize, height: wheelSize)
       .padding(4)
 
-      LivingSlider(
+      EditorSlider(
         label: "Lum",
         value: bind(zone.luminance),
         range: zone.luminanceRange,

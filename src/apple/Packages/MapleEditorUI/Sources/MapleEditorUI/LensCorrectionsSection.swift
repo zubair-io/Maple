@@ -276,7 +276,7 @@ struct LensCorrectionsSection: View {
   }
 
   private func slider(_ sub: ToolSubParam) -> some View {
-    LivingSlider(
+    EditorSlider(
       label: sub.label,
       value: Binding(
         get: { session.model[keyPath: sub.keyPath] },

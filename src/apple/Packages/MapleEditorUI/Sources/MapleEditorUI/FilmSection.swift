@@ -194,7 +194,7 @@ public struct FilmSection: View {
   // MARK: - Strength slider
 
   private var strengthSlider: some View {
-    LivingSlider(
+    EditorSlider(
       label: Self.strengthSub.label,
       value: Binding(
         get: { state.session.model[keyPath: Self.strengthSub.keyPath] },

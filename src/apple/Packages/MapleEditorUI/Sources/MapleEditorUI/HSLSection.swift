@@ -186,7 +186,7 @@ public struct HSLSection: View {
   private func channelSlider(_ channel: HSLChannel, band: HSLBand) -> some View {
     let keyPath = channel.keyPath(for: band)
     let subParamId = Tool.hslSubParamId(channel: channel, band: band)
-    return LivingSlider(
+    return EditorSlider(
       label: channel.displayName,
       value: Binding(
         get: { state.session.model[keyPath: keyPath] },

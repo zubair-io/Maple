@@ -1,187 +1,354 @@
-// MuiLivingSlider.swift — Maple UI Molecules-L1
-// (unified-component-catalog.md §2.1). Gradient-track slider with a label +
-// numeric readout, built from Text + Input. A self-contained
-// design-system re-implementation of the Pro Editor's `LivingSlider`
-// (src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/LivingSlider.swift) and the web reference's
-// `mui-living-slider` — same relative-drag + keyboard-nudge + double-click-
-// reset contract, but dependency-free (no `MapleCore` import) and without
-// the app's gradient-catalog / undo-snapshot integration.
+// MuiLivingSlider.swift — Maple UI Molecules-L1 (unified-component-catalog.md
+// §2.1). The gradient-track slider and its two ruler styles.
 
 import SwiftUI
 
-public struct MuiLivingSlider: View {
-    public let label: String
-    @Binding public var value: Double
-    public let range: ClosedRange<Double>
-    public let step: Double
-    public let gradientColors: [Color]
-    /// Draws a center notch — for a range that straddles zero.
-    public let bipolar: Bool
-    public let unit: String
-    public let disabled: Bool
-    public let onCommit: (() -> Void)?
-
-    @GestureState private var dragStartValue: Double?
-
-    private let trackHeight: CGFloat = 8
-    private var thumbDiameter: CGFloat { trackHeight + 8 }
-
-    public init(
-        label: String,
-        value: Binding<Double>,
-        range: ClosedRange<Double>,
-        step: Double = 0.1,
-        gradientColors: [Color] = [MuiTokens.border, MuiTokens.primary],
-        bipolar: Bool = false,
-        unit: String = "",
-        disabled: Bool = false,
-        onCommit: (() -> Void)? = nil
-    ) {
-        self.label = label
-        self._value = value
-        self.range = range
-        self.step = step
-        self.gradientColors = gradientColors
-        self.bipolar = bipolar
-        self.unit = unit
-        self.disabled = disabled
-        self.onCommit = onCommit
-    }
-
-    public var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack {
-                MuiText(label, variant: .toolLabel, color: .muted)
-                Spacer()
-                MuiText(Self.valueLabel(value: value, step: step, unit: unit), variant: .body, color: .main)
-            }
-
-            GeometryReader { geo in
-                let trackWidth = geo.size.width
-                let thumbPct = MuiScrubMath.percentInRange(value: value, min: range.lowerBound, max: range.upperBound, fallbackPct: 50) / 100
-                let thumbRadius = thumbDiameter / 2
-                let thumbX = thumbRadius + thumbPct * (trackWidth - thumbDiameter)
-
-                ZStack(alignment: .leading) {
-                    Capsule()
-                        .fill(LinearGradient(colors: gradientColors, startPoint: .leading, endPoint: .trailing))
-                        .frame(height: trackHeight)
-                        .overlay(Capsule().strokeBorder(MuiTokens.borderHi, lineWidth: 0.5))
-                        .frame(maxWidth: .infinity)
-
-                    if bipolar {
-                        Rectangle()
-                            .fill(Color.white.opacity(0.8))
-                            .frame(width: 1.5, height: trackHeight)
-                            .position(x: trackWidth / 2, y: trackHeight / 2)
-                    }
-
-                    Circle()
-                        .fill(Color.white)
-                        .frame(width: thumbDiameter, height: thumbDiameter)
-                        .shadow(color: .black.opacity(0.45), radius: 1, x: 0, y: 0.5)
-                        .position(x: thumbX, y: trackHeight / 2)
-                }
-                .frame(height: trackHeight)
-                .contentShape(Rectangle().inset(by: -8))
-                .gesture(dragGesture(trackWidth: trackWidth))
-                .onTapGesture(count: 2) { resetToZero() }
-                .accessibilityElement()
-                .accessibilityLabel(label)
-                .accessibilityValue(Self.valueLabel(value: value, step: step, unit: unit))
-                .accessibilityAdjustableAction { direction in
-                    switch direction {
-                    case .increment: nudge(by: step)
-                    case .decrement: nudge(by: -step)
-                    @unknown default: break
-                    }
-                }
-            }
-            .frame(height: thumbDiameter)
-        }
-        .opacity(disabled ? 0.45 : 1)
-        .allowsHitTesting(!disabled)
-    }
-
-    private func dragGesture(trackWidth: CGFloat) -> some Gesture {
-        DragGesture(minimumDistance: 0)
-            .updating($dragStartValue) { _, state, _ in
-                if state == nil { state = value }
-            }
-            .onChanged { g in
-                value = Self.draggedValue(
-                    startValue: dragStartValue ?? value,
-                    deltaX: g.translation.width,
-                    trackWidth: trackWidth,
-                    range: range,
-                    step: step
-                )
-            }
-            .onEnded { _ in onCommit?() }
-    }
-
-    private func nudge(by delta: Double) {
-        value = MuiScrubMath.snap(value + delta, step: step, min: range.lowerBound, max: range.upperBound)
-        onCommit?()
-    }
-
-    private func resetToZero() {
-        guard !disabled else { return }
-        value = Swift.min(range.upperBound, Swift.max(range.lowerBound, 0))
-        onCommit?()
-    }
-
-    /// The value that a relative drag of `deltaX` points across a track of
-    /// `trackWidth`, starting from `startValue`, produces — snapped to
-    /// `step` and clamped to `range`. Public + static so this is
-    /// unit-testable without running a gesture.
-    public static func draggedValue(
-        startValue: Double,
-        deltaX: CGFloat,
-        trackWidth: CGFloat,
-        range: ClosedRange<Double>,
-        step: Double
-    ) -> Double {
-        guard trackWidth > 0 else { return startValue }
-        let span = range.upperBound - range.lowerBound
-        let raw = startValue + Double(deltaX / trackWidth) * span
-        return MuiScrubMath.snap(raw, step: step, min: range.lowerBound, max: range.upperBound)
-    }
-
-    /// The signed, unit-suffixed readout shown beside the label. Public +
-    /// static so this is unit-testable without rendering a view.
-    public static func valueLabel(value: Double, step: Double, unit: String) -> String {
-        MuiScrubMath.formatSignedValue(value, step: step, unit: unit)
-    }
+/// A moment of a slider's movement that a host may want to make felt.
+public enum MuiSliderFeedback: Equatable, Sendable {
+  /// Crossing the default: the zero notch of a two-sided slider.
+  case notch
+  /// Reaching either end of the range.
+  case limit
+  /// A reset, or the switch to fine adjustment.
+  case selection
 }
 
-#Preview("MuiLivingSlider") {
-    struct Demo: View {
-        @State private var exposure = 0.0
-        @State private var temp = 6500.0
+/// One relative slider contract: a transaction per drag or held key, canonical
+/// reset, 0.25× fine drag and accessible value keys (#3250).
+public struct MuiLivingSlider: View {
+  public enum Style: Sendable {
+    case living
+    case dragBar
+    case verticalDragBar
+  }
 
-        var body: some View {
-            VStack(spacing: 16) {
-                MuiLivingSlider(
-                    label: "Exposure",
-                    value: $exposure,
-                    range: -4...4,
-                    step: 0.05,
-                    gradientColors: [.blue, .white, .orange],
-                    bipolar: true
-                )
-                MuiLivingSlider(
-                    label: "Temp",
-                    value: $temp,
-                    range: 2000...12000,
-                    step: 50,
-                    gradientColors: [.blue, .white, .orange],
-                    unit: "K"
-                )
-            }
-            .padding()
-            .background(MuiTokens.bg)
-        }
+  /// The colours a host's theme may replace.
+  public struct Palette: Sendable {
+    let track: Color
+    let trackHi: Color
+    let label: Color
+    let value: Color
+
+    public init(track: Color, trackHi: Color, label: Color, value: Color) {
+      self.track = track
+      self.trackHi = trackHi
+      self.label = label
+      self.value = value
     }
-    return Demo()
+
+    public static let tokens = Palette(
+      track: MuiTokens.border, trackHi: MuiTokens.borderHi, label: MuiTokens.textMuted,
+      value: MuiTokens.textMuted)
+  }
+
+  let label: String
+  @Binding public var value: Double
+  let range: ClosedRange<Double>
+  let isBipolar: Bool
+  let defaultValue: Double
+  let gradientStops: [Gradient.Stop]?
+  let displayValue: String?
+  let style: Style
+  let palette: Palette
+  let onFeedback: (MuiSliderFeedback) -> Void
+  public let onEditingChanged: ((Bool) -> Void)?
+  let onCommit: (() -> Void)?
+
+  @Environment(\.isEnabled) private var isEnabled
+  @FocusState private var focused: Bool
+  @GestureState private var dragging = false
+  @State private var dragStart: Double?
+  @State private var dragStartTranslation: CGFloat = 0
+  @State private var lastTranslation: CGFloat = 0
+  @State private var interacting = false
+  @State private var fineMode = false
+
+  static let tickCount = 21
+  static let centerTickIndex = 10
+
+  public init(
+    label: String, value: Binding<Double>, range: ClosedRange<Double>,
+    isBipolar: Bool = false, defaultValue: Double = 0,
+    gradient: [Gradient.Stop]? = nil, displayValue: String? = nil,
+    style: Style = .living, palette: Palette = .tokens,
+    onFeedback: @escaping (MuiSliderFeedback) -> Void = { _ in },
+    onCommit: (() -> Void)? = nil, onEditingChanged: ((Bool) -> Void)? = nil
+  ) {
+    self.label = label
+    self._value = value
+    self.range = range
+    self.isBipolar = isBipolar
+    self.defaultValue = defaultValue
+    self.gradientStops = gradient
+    self.displayValue = displayValue
+    self.style = style
+    self.palette = palette
+    self.onFeedback = onFeedback
+    self.onEditingChanged = onEditingChanged
+    self.onCommit = onCommit
+  }
+
+  /// Evenly spaced stops, for a host that has only a list of colours.
+  public static func evenStops(_ colors: [Color]) -> [Gradient.Stop] {
+    colors.enumerated().map { index, color in
+      Gradient.Stop(color: color, location: Double(index) / Double(max(colors.count - 1, 1)))
+    }
+  }
+
+  /// A signed readout with a unit, for a host whose value has one.
+  public static func readout(value: Double, step: Double, unit: String) -> String {
+    MuiScrubMath.formatSignedValue(value, step: step, unit: unit)
+  }
+
+  private var formattedValue: String {
+    displayValue ?? MuiLivingSliderMath.format(value: value, range: range)
+  }
+
+  private var isModified: Bool {
+    MuiLivingSliderMath.isModified(value: value, defaultValue: defaultValue, range: range)
+  }
+
+  private var isRuler: Bool { style != .living }
+
+  private var gradient: LinearGradient {
+    let stops =
+      gradientStops ?? [
+        Gradient.Stop(color: palette.track, location: 0),
+        Gradient.Stop(color: palette.trackHi, location: 1),
+      ]
+    return style == .verticalDragBar
+      ? LinearGradient(stops: stops, startPoint: .bottom, endPoint: .top)
+      : LinearGradient(stops: stops, startPoint: .leading, endPoint: .trailing)
+  }
+
+  public var body: some View {
+    VStack(spacing: 4) {
+      if style == .living {
+        HStack {
+          Text(label).font(MuiTokens.TypeScale.font(.toolLabel)).foregroundStyle(palette.label)
+          Spacer()
+          Text(formattedValue).font(MuiTokens.TypeScale.font(.valueChip)).monospacedDigit()
+            .foregroundStyle(isModified ? MuiTokens.primary : palette.value)
+        }
+        .accessibilityHidden(true)
+      }
+      GeometryReader { geometry in
+        let width = geometry.size.width
+        let pct = MuiLivingSliderMath.pctUnipolar(value: value, range: range)
+        switch style {
+        case .living:
+          ZStack(alignment: .leading) {
+            Capsule().fill(gradient).frame(height: 8)
+              .overlay(Capsule().strokeBorder(palette.trackHi, lineWidth: 0.5))
+            if isBipolar {
+              Rectangle().fill(.white.opacity(0.8)).frame(width: 1.5, height: 8)
+                .position(x: width / 2, y: 8)
+            }
+            Circle().fill(.white).frame(width: 16, height: 16)
+              .shadow(color: .black.opacity(0.45), radius: 1, y: 0.5)
+              .overlay(
+                Circle().strokeBorder(
+                  focused || isModified ? MuiTokens.primary : .clear, lineWidth: 2)
+              )
+              .position(x: 8 + pct * max(width - 16, 0), y: 8)
+          }
+          .frame(height: 16).frame(maxHeight: .infinity).contentShape(Rectangle())
+          .gesture(drag(travelLength: max(width - 16, 1)))
+          .highPriorityGesture(TapGesture(count: 2).onEnded { reset() })
+          .simultaneousGesture(
+            LongPressGesture(minimumDuration: 0.5).onEnded { _ in enableFineMode() })
+
+        case .dragBar:
+          ZStack(alignment: .leading) {
+            if let gradientStops, !gradientStops.isEmpty {
+              Capsule().fill(gradient).frame(height: 8)
+                .overlay(Capsule().strokeBorder(palette.trackHi.opacity(0.5), lineWidth: 0.5))
+                .frame(maxHeight: .infinity, alignment: .center)
+            } else {
+              Rectangle()
+                .fill(palette.track)
+                .frame(height: 1)
+                .frame(maxHeight: .infinity, alignment: .center)
+            }
+
+            ForEach(0..<Self.tickCount, id: \.self) { i in
+              let x = width * CGFloat(i) / CGFloat(Self.tickCount - 1)
+              let emphasized = i == Self.centerTickIndex
+              Rectangle()
+                .fill(emphasized ? palette.trackHi : palette.track)
+                .frame(width: 1, height: emphasized ? 14 : 6)
+                .position(x: x, y: 15)
+            }
+
+            Rectangle()
+              .fill(MuiTokens.primary)
+              .frame(width: 2, height: 22)
+              .position(x: width * pct, y: 15)
+          }
+          .frame(height: 30).frame(maxHeight: .infinity).contentShape(Rectangle())
+          .gesture(drag(travelLength: max(width, 1)))
+          .highPriorityGesture(TapGesture(count: 2).onEnded { reset() })
+          .simultaneousGesture(
+            LongPressGesture(minimumDuration: 0.5).onEnded { _ in enableFineMode() })
+
+        case .verticalDragBar:
+          let height = geometry.size.height
+          let centerX = geometry.size.width / 2
+          ZStack(alignment: .top) {
+            if let gradientStops, !gradientStops.isEmpty {
+              Capsule().fill(gradient).frame(width: 8)
+                .overlay(Capsule().strokeBorder(palette.trackHi.opacity(0.5), lineWidth: 0.5))
+                .frame(maxWidth: .infinity, alignment: .center)
+            } else {
+              Rectangle()
+                .fill(palette.track)
+                .frame(width: 1)
+                .frame(maxWidth: .infinity, alignment: .center)
+            }
+
+            ForEach(0..<Self.tickCount, id: \.self) { i in
+              let y = height * (1 - CGFloat(i) / CGFloat(Self.tickCount - 1))
+              let emphasized = i == Self.centerTickIndex
+              Rectangle()
+                .fill(emphasized ? palette.trackHi : palette.track)
+                .frame(width: emphasized ? 14 : 6, height: 1)
+                .position(x: centerX, y: y)
+            }
+
+            Rectangle()
+              .fill(MuiTokens.primary)
+              .frame(width: 22, height: 2)
+              .position(x: centerX, y: height * (1 - pct))
+          }
+          .frame(maxWidth: .infinity).contentShape(Rectangle())
+          .gesture(drag(travelLength: max(height, 1), vertical: true))
+          .highPriorityGesture(TapGesture(count: 2).onEnded { reset() })
+          .simultaneousGesture(
+            LongPressGesture(minimumDuration: 0.5).onEnded { _ in enableFineMode() })
+        }
+      }
+      .frame(height: style == .verticalDragBar ? nil : (style == .dragBar ? 30 : 28))
+      .accessibilityHidden(true)
+    }
+    .padding(.horizontal, isRuler ? 0 : 16)
+    .padding(.vertical, isRuler ? 0 : 6)
+    .frame(minHeight: 44)
+    .contentShape(Rectangle())
+    .focusable(isEnabled).focused($focused).focusEffectDisabled()
+    .accessibilityElement(children: .ignore)
+    .accessibilityLabel(label).accessibilityValue(formattedValue)
+    .accessibilityHint(
+      "Arrow keys adjust. Double-tap resets. Hold for fine adjustment."
+    )
+    .accessibilityAdjustableAction { direction in
+      guard isEnabled else { return }
+      let delta = direction == .increment ? 1.0 : -1.0
+      update(value + delta * MuiLivingSliderMath.keyboardStep(range: range))
+      finish()
+    }
+    .accessibilityAction(named: "Reset") { reset() }
+    .accessibilityAction(named: "Fine adjustment") { enableFineMode() }
+    .onKeyPress(
+      keys: [.leftArrow, .rightArrow, .upArrow, .downArrow, .home, .end],
+      phases: [.down, .repeat, .up]
+    ) { press in
+      guard isEnabled, press.modifiers.intersection([.command, .control, .option]).isEmpty else {
+        return .ignored
+      }
+      if press.phase == .up {
+        finish()
+        return .handled
+      }
+      let next: Double
+      switch press.key {
+      case .home: next = range.lowerBound
+      case .end: next = range.upperBound
+      default:
+        let direction = press.key == .leftArrow || press.key == .downArrow ? -1.0 : 1.0
+        next = value + direction * MuiLivingSliderMath.keyboardStep(range: range)
+      }
+      update(next)
+      return .handled
+    }
+    .onChange(of: focused) { _, hasFocus in if !hasFocus { finish() } }
+    .onChange(of: dragging) { _, active in if !active { finish() } }
+    .onDisappear { finish() }
+  }
+
+  private func drag(travelLength: CGFloat, vertical: Bool = false) -> some Gesture {
+    let travel = { (gesture: DragGesture.Value) in
+      vertical ? -gesture.translation.height : gesture.translation.width
+    }
+    return DragGesture(minimumDistance: 0)
+      .updating($dragging) { _, active, _ in active = true }
+      .onChanged { gesture in
+        guard isEnabled else { return }
+        focused = true
+        if dragStart == nil { dragStart = value }
+        lastTranslation = travel(gesture)
+        let delta =
+          (lastTranslation - dragStartTranslation) / travelLength
+          * (range.upperBound - range.lowerBound)
+        update((dragStart ?? value) + delta * (fineMode ? 0.25 : 1))
+      }
+      .onEnded { gesture in
+        if let start = dragStart {
+          let delta =
+            (travel(gesture) - dragStartTranslation) / travelLength
+            * (range.upperBound - range.lowerBound)
+          update(start + delta * (fineMode ? 0.25 : 1))
+        }
+        finish()
+      }
+  }
+
+  private func update(_ proposed: Double) {
+    let next = min(max(proposed, range.lowerBound), range.upperBound)
+    guard next != value else { return }
+    if !interacting {
+      onEditingChanged?(true)
+      interacting = true
+    }
+    if let feedback = MuiLivingSliderMath.feedback(
+      from: value, to: next, range: range, defaultValue: defaultValue)
+    {
+      onFeedback(feedback)
+    }
+    value = next
+  }
+
+  private func finish() {
+    if interacting {
+      onEditingChanged?(false)
+      onCommit?()
+    }
+    interacting = false
+    dragStart = nil
+    dragStartTranslation = 0
+    lastTranslation = 0
+    fineMode = false
+  }
+
+  private func enableFineMode() {
+    guard isEnabled, !fineMode else { return }
+    // The long press permits a little movement before it recognizes.
+    // Anchor at that already-displayed value so sensitivity changes
+    // affect only subsequent movement, without snapping backward.
+    if dragStart != nil {
+      dragStart = value
+      dragStartTranslation = lastTranslation
+    }
+    fineMode = true
+    onFeedback(.selection)
+  }
+
+  private func reset() {
+    guard isEnabled else { return }
+    finish()
+    update(defaultValue)
+    finish()
+    // A reset is felt once, as a selection, whether or not the value had
+    // to move: this replaces the notch or limit its own update asked for.
+    onFeedback(.selection)
+  }
 }

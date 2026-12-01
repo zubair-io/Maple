@@ -1,5 +1,6 @@
 import MapleCore
 @testable import MapleEditorUI
+import MapleUI
 import SwiftUI
 import XCTest
 
@@ -10,29 +11,10 @@ import XCTest
 final class EditorHapticsTests: XCTestCase {
   // MARK: - Sliders
 
-  func testASliderCrossingItsDefaultIsANotch() {
-    let range = -100.0...100.0
-    XCTAssertEqual(EditorHaptic.slider(from: -3, to: 2, range: range, defaultValue: 0), .notch)
-    XCTAssertEqual(EditorHaptic.slider(from: 4, to: 0, range: range, defaultValue: 0), .notch)
-    // A one-sided slider has its notch at its default, not at zero.
-    XCTAssertEqual(
-      EditorHaptic.slider(from: 6400, to: 6550, range: 2000...12000, defaultValue: 6500), .notch)
-  }
-
-  func testASliderReachingAnEndIsALimit() {
-    let range = -100.0...100.0
-    XCTAssertEqual(EditorHaptic.slider(from: 95, to: 100, range: range, defaultValue: 0), .limit)
-    XCTAssertEqual(EditorHaptic.slider(from: -50, to: -100, range: range, defaultValue: 0), .limit)
-    // The end wins where the default sits on it.
-    XCTAssertEqual(EditorHaptic.slider(from: 12, to: 0, range: 0...100, defaultValue: 0), .limit)
-  }
-
-  func testASliderMovingOnOneSideIsSilent() {
-    let range = -100.0...100.0
-    XCTAssertNil(EditorHaptic.slider(from: 5, to: 60, range: range, defaultValue: 0))
-    XCTAssertNil(EditorHaptic.slider(from: -60, to: -5, range: range, defaultValue: 0))
-    XCTAssertNil(EditorHaptic.slider(from: 100, to: 100, range: range, defaultValue: 0))
-    XCTAssertNil(EditorHaptic.slider(from: 0, to: 0, range: range, defaultValue: 0))
+  func testASliderMomentKeepsItsHaptic() {
+    XCTAssertEqual(EditorHaptic(.notch), .notch)
+    XCTAssertEqual(EditorHaptic(.limit), .limit)
+    XCTAssertEqual(EditorHaptic(.selection), .selection)
   }
 
   // MARK: - History

@@ -112,10 +112,14 @@ public struct MuiAdjustmentsPanel: View {
                                         label: slider.label,
                                         value: valueBinding(for: slider.id),
                                         range: slider.min...slider.max,
-                                        step: slider.step,
-                                        gradientColors: slider.gradientColors ?? [MuiTokens.border, MuiTokens.primary],
-                                        bipolar: slider.bipolar,
-                                        unit: slider.unit
+                                        isBipolar: slider.bipolar,
+                                        gradient: MuiLivingSlider.evenStops(
+                                            slider.gradientColors ?? [MuiTokens.border, MuiTokens.primary]),
+                                        displayValue: slider.unit.isEmpty
+                                            ? nil
+                                            : MuiLivingSlider.readout(
+                                                value: valueBinding(for: slider.id).wrappedValue,
+                                                step: slider.step, unit: slider.unit)
                                     )
                                 }
                             }

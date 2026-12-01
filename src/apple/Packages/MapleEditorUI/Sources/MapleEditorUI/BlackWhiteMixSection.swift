@@ -9,7 +9,7 @@ struct BlackWhiteMixSection: View {
   var body: some View {
     VStack(spacing: 10) {
       ForEach(Tool.bwMix.subParams) { sub in
-        LivingSlider(
+        EditorSlider(
           label: sub.label,
           value: Binding(
             get: { state.session.model[keyPath: sub.keyPath] },
