@@ -6,7 +6,6 @@ export * from './lib/models/asset';
 export * from './lib/models/color-label';
 export * from './lib/models/folder';
 export * from './lib/models/adjustment-model';
-export * from './lib/data/mock-library';
 export * from './lib/state/library-state.service';
 export * from './lib/state/library-status.service';
 export * from './lib/state/browse-preferences.service';
@@ -43,16 +42,6 @@ export * from './lib/addressing/library-source';
 export * from './lib/addressing/address-for-abs-path';
 export * from './lib/api/folder-crud.service';
 export * from './lib/api/search.service';
-export * from './lib/api/workers-api.service';
-export * from './lib/api/worker-events.service';
-export * from './lib/api/imports-api.service';
-export * from './lib/api/ai-api.service';
-// #1231 — Panorama stitching
-export * from './lib/api/pano.service';
-export * from './lib/pano/pano-dialog.component';
-
-// Map T2, #2826 — web Map view tile-source setting
-export * from './lib/api/map-config.service';
 
 // #943 — Edited-image export (render + encode + download, sidecar refreshed)
 export * from './lib/export/image-export.service';
@@ -60,16 +49,11 @@ export * from './lib/export/export-dialog.component';
 export * from './lib/export/export-dialog.vm';
 export * from './lib/export/download-blob';
 
-// #1757 — Cloudflare R2 thumbnail-mirror operator config
-export * from './lib/api/cloudflare.service';
-export * from './lib/api/db-backup.service';
-
 // #713 — Observability (SigNoz / OpenTelemetry). Config model + IndexedDB
 // cache + the SDK-wiring service + the global Angular error handler.
 export * from './lib/observability/observability-config.model';
 export * from './lib/observability/observability-config-cache';
 export * from './lib/observability/observability.service';
-export * from './lib/observability/maple-error-handler';
 
 // LAN address discovery — settings CRUD model + the public report shape +
 // the "switch to local network" banner (a redirect-with-handoff-code flow;
@@ -79,12 +63,6 @@ export * from './lib/observability/maple-error-handler';
 // swapping the API base URL underneath the page).
 export * from './lib/network/network-config.model';
 export * from './lib/network/apns-config.model';
-export * from './lib/network/local-address-report.model';
-export * from './lib/network/lan-switch.service';
-export * from './lib/network/lan-switch-banner.component';
-
-export * from './lib/components/library-picker/library-picker.component';
-export * from './lib/components/library-picker-modal/library-picker-modal.component';
 
 // P5: File System Access API + .maple/ cache protocol
 export * from './lib/folder-access/folder-access.types';
@@ -123,9 +101,7 @@ export * from './lib/shells/preview-shell/preview-video-access';
 // Web responsive foundation (#2279) — the phone-tab shell fork is retired;
 // RootShellComponent always renders the pane router-outlet (see its header
 // comment).
-export * from './lib/shells/root-shell.component';
 export * from './lib/shells/protocol-handler.component';
-export * from './lib/shells/file-handler.component';
 
 // Service-worker app-update flow (background install + in-app toast + hard-nav
 // on next route change). `toasts` bound into <mui-toast-container> by
@@ -135,11 +111,6 @@ export * from './lib/sw/app-update.service';
 // GPU live-render fallback notice (#2415). `toasts` bound into
 // <mui-toast-container> the same way as AppUpdateService above.
 export * from './lib/components/gpu-fallback-notice/gpu-fallback-notice.service';
-
-// Responsive-program S2 (#623) — responsive Library grid (3 / 5 / auto-fill).
-export * from './lib/library/library-grid.component';
-export * from './lib/library/library-cell.component';
-export * from './lib/library/filter-chips.component';
 
 // S1b (#598): phone-tier source picker drawer.
 export * from './lib/shells/source-picker-drawer/source-picker-drawer.component';
@@ -155,10 +126,6 @@ export * from './lib/info/info-panel.component';
 export * from './lib/info/info-panel.vm';
 export * from './lib/info/info-panel-extension';
 export * from './lib/info/info-filename-row.component';
-export * from './lib/info/info-enrichment.component';
-export * from './lib/info/info-vision.component';
-export * from './lib/info/info-transcript.component';
-export * from './lib/info/enrichment.vm';
 
 // S5 (#625) — Editor shell was retired once the canvas-first editor reached
 // feature parity (epic #1807); the shared drag bar / tool model / sub-param
@@ -166,7 +133,6 @@ export * from './lib/info/enrichment.vm';
 // (`EditorShellComponent`, `shells/editor-shell/`).
 export * from './lib/editor/tool-model';
 export * from './lib/editor/tool-sub-param';
-export * from './lib/editor/tool-glyph';
 export * from './lib/editor/editor-state.service';
 export * from './lib/editor/drag-bar.component';
 export * from './lib/editor/value-chip.component';
@@ -218,25 +184,6 @@ export * from './lib/deep-link/deep-link.service';
 
 // Timeline view (web — Self-Hosted only).
 export * from './lib/state/timeline-state.service';
-export * from './lib/components/timeline-view/timeline-view.component';
-export * from './lib/components/timeline-view/timeline-filter-row.component';
-
-// Map view (web — Self-Hosted only). Map T3, #2827. `MapLibreInstanceFactory`
-// is intentionally NOT re-exported — it is the sole file that imports
-// `maplibre-gl` at runtime, and stays internal to `MapLibreService`.
-export * from './lib/map/maplibre-map.service';
-export * from './lib/components/map-view/map-view.component';
-
-// S7 (#622) — Search experience (phone tab content + tablet/desktop overlay).
-export * from './lib/search/search-types';
-export * from './lib/search/search-filters';
-export * from './lib/search/search-bar.component';
-export * from './lib/search/search-facet-section.component';
-export * from './lib/search/search-filter-panel.component';
-export * from './lib/search/search-tag-picker.component';
-export * from './lib/search/photo-results-section.component';
-export * from './lib/search/recent-queries.component';
-export * from './lib/search/search.component';
 
 // #1606 — Batch Metadata web UI (M2)
 export * from './lib/batch-metadata/batch-metadata.types';
@@ -261,31 +208,6 @@ export * from './lib/workspace/capabilities/drag-move-platform';
 export * from './lib/workspace/capabilities/asset-drag-data';
 export * from './lib/components/drag-move/drag-move-collision-dialog.component';
 export * from './lib/components/drag-move/drag-move-summary-banner.component';
-export * from './lib/drag-move/move-to-dialog.component';
-export * from './lib/drag-move/move-to-tree-picker.component';
-
-// #2640 — Batch rename dialog (multi-select → template-token rename).
-// Mounted directly (no `@defer`) by Self Hosted's `SelfHostedBrowseContent
-// Component`, the same way `BatchMetadataPanelComponent` (#1606) is —
-// that file lives entirely under `projects/maple`, never reachable from
-// Hosted's own build graph, so plain tree-shaking already keeps this out
-// of Hosted's shipped bundle (verified: `app-batch-rename-dialog` and
-// `/assets/by-address` are absent from every `dist/maple-syrup` chunk,
-// same as `app-batch-metadata-panel`). `@defer`-wrapping this instead
-// (mirroring #2643's `FolderTreeCrudComponent`) was tried and reverted:
-// Angular's application builder emits a SEPARATE chunk for every `@defer`
-// block discovered anywhere in `maple-common`'s compiled program —
-// including ones with zero real referrers in Hosted's own build — so the
-// deferred chunk still shipped as an unreferenced file in Hosted's dist,
-// which is exactly what the boundary check (rightly) rejects. `@defer`
-// only pays for itself when the trigger site is a component BOTH apps
-// load eagerly (folder tree, asset grid); here the trigger is
-// Self-Hosted-app-only, so plain non-deferred usage — like batch metadata
-// — is the correct, verified-safe shape.
-export * from './lib/batch-rename/batch-rename-capability';
-export * from './lib/batch-rename/batch-rename.types';
-export * from './lib/batch-rename/batch-rename.service';
-export * from './lib/batch-rename/batch-rename-dialog.component';
 
 // #2652 — Trash pseudo-node (list/restore/delete-permanently). Same
 // non-`@defer`red, physical-separation shape as the batch-rename dialog
@@ -311,7 +233,6 @@ export * from './lib/trash/trash-delete-confirm-dialog.component';
 // M2 — Unified library addressing (MapleAddress + LibrarySource strategy).
 export * from './lib/addressing/maple-address';
 export * from './lib/addressing/library-source';
-export * from './lib/addressing/library-source-selector';
 export * from './lib/api/http-library-source';
 export * from './lib/addressing/fs-access-library-source';
 export * from './lib/addressing/library-slug-registry';
@@ -330,6 +251,3 @@ export * from './lib/addressing/maple-id-fallback-hasher.service';
 export * from './lib/addressing/maple-id-cache';
 export * from './lib/addressing/exif-reader.service';
 export * from './lib/addressing/hosted-maple-id.service';
-
-export * from './lib/api/cloud-backup.model';
-export * from './lib/api/cloud-backup.service';

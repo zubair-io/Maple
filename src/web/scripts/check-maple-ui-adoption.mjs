@@ -18,10 +18,7 @@
 // rest of this repo's ratchet scripts (see check_budget_ratchet.py,
 // check-budget-headroom.sh).
 //
-// MW2 (#3029) migrated `pano/pano-dialog.component` off its `pano-btn-*`
-// clone family and its header close button onto `<mui-button>`, and that
-// component is the only template under `lib/pano/` — the whole directory is
-// clean, so it's added here. MW2 also touched raw buttons inside
+// MW2 (#3029) touched raw buttons inside
 // `drag-move/`, `trash/`, and `components/folder-tree/` (the
 // `dmc-btn-*`/`mtd-btn-*`/`tdc-btn-*` clone families, plus the two dialogs
 // that used to extend `DestructiveConfirmDialogBase`), but at the time those
@@ -68,12 +65,6 @@ const MIGRATED_DIRECTORIES = [
     ),
   ), // #4034
   resolve(
-    fileURLToPath(
-      new URL('../projects/maple-common/src/lib/components/library-picker', import.meta.url),
-    ),
-  ), // #4022
-  resolve(fileURLToPath(new URL('../projects/maple-common/src/lib/pano', import.meta.url))), // MW2
-  resolve(
     fileURLToPath(new URL('../projects/maple-common/src/lib/shells/browse-shell', import.meta.url)),
   ), // MW4 — includes the toolbar-actions/ subdirectory
   resolve(
@@ -110,11 +101,8 @@ const MIGRATED_DIRECTORIES = [
 // Individual files ratcheted on their own because a sibling in the same
 // directory is deliberately NOT migrated (see the module doc above).
 const MIGRATED_FILES = [
-  '../projects/maple-common/src/lib/network/lan-switch-banner.component.html', // #3664
   '../projects/maple-common/src/lib/batch-metadata/batch-metadata-confirm-dialog.component.html', // #3697
   '../projects/maple-common/src/lib/batch-metadata/batch-metadata-panel.component.html', // #3697
-  '../projects/maple-common/src/lib/batch-rename/batch-rename-form.component.html', // #3697
-  '../projects/maple-common/src/lib/batch-rename/batch-rename-results.component.html', // #3697
   '../projects/maple-common/src/lib/trash/trash-item-row.component.html', // #3698
   '../projects/maple-common/src/lib/trash/trash-list.component.html', // #3698
   '../projects/maple-common/src/lib/trash/trash-panel.component.html', // #3698

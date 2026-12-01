@@ -2,7 +2,7 @@
 //
 // Uses `InMemoryFilmLutCache` (no real IndexedDB in this vitest run — see
 // `util/idb.spec.ts`'s header note) + a stubbed `global.fetch`, following
-// the pattern in `network/lan-switch.service.spec.ts`.
+// the pattern the Self Hosted LAN-switch service's spec used.
 
 import { TestBed } from '@angular/core/testing';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';

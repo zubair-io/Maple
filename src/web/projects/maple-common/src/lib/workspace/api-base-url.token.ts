@@ -3,7 +3,7 @@
 // without rebuilding the bundle. Override in app.config.ts when needed.
 //
 // A LAN-address preference is handled by redirecting the whole page to the
-// server's LAN origin (see network/lan-switch.service.ts) rather than by
+// server's LAN origin rather than by
 // swapping this value at runtime — WebAuthn requires a secure context, which
 // a plain-HTTP LAN address can't provide, so the API base must always match
 // the origin the page itself was loaded from.
