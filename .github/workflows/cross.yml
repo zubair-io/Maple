@@ -647,6 +647,7 @@ jobs:
           python3 -m unittest discover -s tools -p 'test_ci_ui_architecture.py'
           python3 -m unittest discover -s tools -p 'test_ci_app_target_views.py'
           python3 -m unittest discover -s tools -p 'test_ci_ui_tokens.py'
+          python3 -m unittest discover -s tools -p 'test_ci_web_layers.py'
 
       - name: Check tiers and the UI/core boundary
         run: python3 tools/check_module_layers.py
@@ -659,6 +660,8 @@ jobs:
 
       - name: Check the shared UI modules gain no hard-coded colours
         run: python3 tools/check_ui_tokens.py
+      - name: Check the web design system imports nothing built on it
+        run: python3 tools/check_web_layers.py
 
       - name: Baselines shrink only
         if: github.event_name == 'pull_request'
@@ -672,7 +675,12 @@ jobs:
             fi
             # A duplicate pair is its two view names: `@path` only locates
             # them, so a moved file is not a new entry.
-            entries() { grep -Ev '^(#|$)' | sed -E 's/@[^|]*//g' | sort -u; }
+            # The Web components moved from maple-common to maple-ui (#6327):
+            # the same directory under its new project is not a new entry.
+            entries() {
+              grep -Ev '^(#|$)' | sed -E 's/@[^|]*//g' \
+                | sed -E 's#src/web/projects/maple-(common|ui)/src/lib/ui/#src/web/projects/maple-ui/src/lib/ui/#g' | sort -u
+            }
             added="$(comm -13 <(git show "$merge_base:$baseline" | entries) <(entries <"$baseline"))"
             if [ -n "$added" ]; then
               echo "FAIL: $baseline may only shrink; added:" >&2
