@@ -19,7 +19,7 @@
 // shared state in `EditorSeedStore`; this file is the loader and the view a
 // canvas without the GPU placeholder falls back to.
 
-import MapleCore
+import MapleRender
 import MapleTheme
 import SwiftUI
 

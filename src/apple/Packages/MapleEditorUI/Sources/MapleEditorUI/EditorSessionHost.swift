@@ -23,10 +23,10 @@
 // pre-undo value sitting in the 750ms debounce window) — same as the
 // iPhone `EditorDestination.onDisappear` path.
 
-import MapleCore
+import MapleRender
 import SwiftUI
 
-struct EditorSessionHost: View {
+public struct EditorSessionHost: View {
   let session: EditSession
   var filmstripAssets: [AssetRef] = []
   /// Source the filmstrip assets came from — forwarded to `EditorView`
@@ -41,6 +41,30 @@ struct EditorSessionHost: View {
   /// it's visible.
   var onInfo: () -> Void = {}
   var onSelectAsset: (AssetRef) -> Void = { _ in }
+  /// Called when a session becomes the one on screen and when it leaves,
+  /// for an app that tells something outside the editor which photo is open.
+  var onSessionActive: (EditSession) -> Void = { _ in }
+  var onSessionInactive: (EditSession) -> Void = { _ in }
+
+  public init(
+    session: EditSession,
+    filmstripAssets: [AssetRef] = [],
+    filmstripSource: (any ImageSource)? = nil,
+    onDismiss: @escaping () -> Void,
+    onInfo: @escaping () -> Void = {},
+    onSelectAsset: @escaping (AssetRef) -> Void = { _ in },
+    onSessionActive: @escaping (EditSession) -> Void = { _ in },
+    onSessionInactive: @escaping (EditSession) -> Void = { _ in }
+  ) {
+    self.session = session
+    self.filmstripAssets = filmstripAssets
+    self.filmstripSource = filmstripSource
+    self.onDismiss = onDismiss
+    self.onInfo = onInfo
+    self.onSelectAsset = onSelectAsset
+    self.onSessionActive = onSessionActive
+    self.onSessionInactive = onSessionInactive
+  }
 
   /// Owned for the editor's lifetime so armed-tool / fine-mode survive
   /// re-renders. Rebuilt on `session.asset.id` change.
@@ -57,7 +81,7 @@ struct EditorSessionHost: View {
   /// two can never disagree.
   @State private var builtAssetID: UUID?
 
-  var body: some View {
+  public var body: some View {
     Group {
       // Only render the editor when `state` was built for the
       // currently-selected asset. On a sibling switch this is false
@@ -88,11 +112,11 @@ struct EditorSessionHost: View {
     // (#5764) rather than an empty one before the task runs.
     .onAppear(perform: buildState)
     .task(id: session.asset.id) {
-      AgentEditService.shared.activate(session)
+      onSessionActive(session)
       buildState()
     }
     .onDisappear {
-      AgentEditService.shared.deactivate(session)
+      onSessionInactive(session)
       // S5 spec risk #4b — flush the debounced sidecar write before
       // tear-down so an undo-then-leave persists the right value.
       let session = self.session

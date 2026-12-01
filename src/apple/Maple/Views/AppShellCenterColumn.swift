@@ -15,6 +15,7 @@
 // security-scope or sidebar callbacks.
 
 import MapleCore
+import MapleEditorUI
 import MapleLibraryUI
 import SwiftUI
 
@@ -168,7 +169,9 @@ struct AppShellCenterColumn: View {
           filmstripSource: browseVM.currentSource,
           onDismiss: onEditorDismiss,
           onInfo: onEditorInfo,
-          onSelectAsset: onEditorSelectAsset
+          onSelectAsset: onEditorSelectAsset,
+          onSessionActive: { AgentEditService.shared.activate($0) },
+          onSessionInactive: { AgentEditService.shared.deactivate($0) }
         )
         .environment(\.editorExportPanel) { session in AnyView(ExportPanel(session: session)) }
       } else {

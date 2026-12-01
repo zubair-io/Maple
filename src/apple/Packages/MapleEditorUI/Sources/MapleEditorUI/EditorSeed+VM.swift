@@ -5,7 +5,7 @@
 import CoreGraphics
 import MapleCanvasUI
 import Foundation
-import MapleCore
+import MapleRender
 
 enum EditorSeedVM {
   /// The asset's existing thumbnail bytes, decoded, through the same

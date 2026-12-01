@@ -1,8 +1,7 @@
 import CoreImage
 import MapleCanvasUI
-import MapleEditorUI
 import MapleTheme
-import MapleCore
+import MapleRender
 // Canvas content, loading seed, and download progress observation.
 import SwiftUI
 

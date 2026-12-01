@@ -2,15 +2,14 @@
 // State belongs to EditorSessionHost or EditorDestination and is never
 // recreated by a resize or rotation.
 
-import MapleCore
+import MapleRender
 import MapleCanvasUI
-import MapleEditorUI
 import MapleTheme
 import SwiftUI
 
 /// iPad/Mac measure the offered width, including Split View or an Info
 /// inspector. iPhone keeps its compact control family in both orientations.
-struct EditorView: View {
+public struct EditorView: View {
   @Bindable var state: EditorState
   @Environment(\.horizontalSizeClass) private var horizontalSizeClass
   let onDismiss: () -> Void
@@ -18,10 +17,26 @@ struct EditorView: View {
   var filmstripAssets: [AssetRef] = []
   var onSelectAsset: (AssetRef) -> Void = { _ in }
   var filmstripSource: (any ImageSource)? = nil
+
+  public init(
+    state: EditorState,
+    onDismiss: @escaping () -> Void,
+    onInfo: @escaping () -> Void,
+    filmstripAssets: [AssetRef] = [],
+    onSelectAsset: @escaping (AssetRef) -> Void = { _ in },
+    filmstripSource: (any ImageSource)? = nil
+  ) {
+    self.state = state
+    self.onDismiss = onDismiss
+    self.onInfo = onInfo
+    self.filmstripAssets = filmstripAssets
+    self.onSelectAsset = onSelectAsset
+    self.filmstripSource = filmstripSource
+  }
   #if os(iOS)
   #endif
 
-  var body: some View {
+  public var body: some View {
     GeometryReader { geometry in
       let layout = EditorLayout(
         width: geometry.size.width, idiom: MapleShellKind.currentIdiom,
