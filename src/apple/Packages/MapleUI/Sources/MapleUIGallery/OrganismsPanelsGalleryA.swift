@@ -1,6 +1,6 @@
 // OrganismsPanelsGalleryA.swift — Organisms §4.3 (Inspectors & panels),
 // first half: Inspector Panel, Info Panel, Enrichment Panel, Adjustments
-// Panel, Color Grading Panel, HSL Panel, Tone Curve Panel. See
+// Panel, Color Grading Panel, HSL Panel. See
 // OrganismsGallerySection.swift for the tab this feeds into, and
 // OrganismsPanelsGalleryB.swift for the remaining six.
 
@@ -15,7 +15,6 @@ struct OrganismsPanelsGalleryA: View {
             adjustmentsPanelCard
             colorGradingPanelCard
             hslPanelCard
-            toneCurvePanelCard
         }
     }
 
@@ -60,12 +59,6 @@ struct OrganismsPanelsGalleryA: View {
     private var hslPanelCard: some View {
         GallerySpecimenCard(name: "HSL Panel", purpose: "Per-band hue / sat / luminance", builtFrom: "Chip Row, Living Slider") {
             HslPanelDemo()
-        }
-    }
-
-    private var toneCurvePanelCard: some View {
-        GallerySpecimenCard(name: "Tone Curve Panel", purpose: "Channel curve plus parametrics", builtFrom: "Tabs, Curve Plot, Living Slider") {
-            ToneCurvePanelDemo()
         }
     }
 }
@@ -167,23 +160,5 @@ private struct HslPanelDemo: View {
             values[band] = current
         })
         .frame(width: 260, height: 200)
-    }
-}
-
-private struct ToneCurvePanelDemo: View {
-    @State private var points: [String: [MuiCurvePoint]] = ["rgb": [MuiCurvePoint(x: 0, y: 0), MuiCurvePoint(x: 0.5, y: 0.58), MuiCurvePoint(x: 1, y: 1)]]
-    @State private var highlights = 0.0
-    @State private var lights = 0.0
-    @State private var darks = 0.0
-    @State private var shadows = 0.0
-    @State private var activeChannel = "rgb"
-    var body: some View {
-        MuiToneCurvePanel(
-            points: points,
-            highlights: $highlights, lights: $lights, darks: $darks, shadows: $shadows,
-            activeChannelId: $activeChannel,
-            pointsChanged: { channel, next in points[channel] = next }
-        )
-        .frame(width: 260, height: 420)
     }
 }
