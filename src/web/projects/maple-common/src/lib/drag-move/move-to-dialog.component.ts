@@ -40,7 +40,7 @@ import {
 import { LibraryStateService } from '../state/library-state.service';
 import type { AssetId } from '../models/asset';
 import type { SidebarEntry } from '../models/folder';
-import { DRAG_MOVE_CAPABILITY } from './drag-move-capability';
+import { DRAG_MOVE_CAPABILITY } from '../workspace/capabilities/drag-move-capability';
 import { MoveToTreePickerComponent } from './move-to-tree-picker.component';
 import { MuiButtonComponent } from '@maple-ui';
 

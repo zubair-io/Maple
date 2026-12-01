@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LibraryPickerComponent } from './library-picker.component';
-import { API_BASE_URL } from '../../api/api-base-url.token';
+import { API_BASE_URL } from '../../workspace/api-base-url.token';
 import { LIBRARY_SOURCE } from '../../addressing/library-source';
 
 describe('Library picker allowed roots', () => {

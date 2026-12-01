@@ -13,7 +13,7 @@ import { TestBed } from '@angular/core/testing';
 import { describe, it, expect, beforeEach } from 'vitest';
 
 import { InfoVisionComponent } from './info-vision.component';
-import type { ApiAssetDetail, ApiVision } from '../api/bun-api-backend.service';
+import type { ApiAssetDetail, ApiVision } from '../workspace/server-api.types';
 
 /** A minimal v7-shaped vision subdoc. Spread-and-override per test. */
 const V7_VISION = {

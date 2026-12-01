@@ -31,7 +31,7 @@ import { FolderTreeLegacySectionComponent } from './folder-tree-legacy-section.c
 import { FolderTreeSmartRowComponent } from './folder-tree-smart-row.component';
 import { FolderTreeLibraryRootComponent } from './folder-tree-library-root.component';
 import { FolderTreeFooterComponent } from './folder-tree-footer.component';
-import { TRASH_CAPABILITY } from '../../trash/trash-capability';
+import { TRASH_CAPABILITY } from '../../workspace/capabilities/trash-capability';
 
 @Component({
   selector: 'app-folder-tree',

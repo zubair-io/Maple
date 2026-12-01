@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { API_BASE_URL } from './api-base-url.token';
+import { API_BASE_URL } from '../workspace/api-base-url.token';
 import { MapClustersService, type MapCluster } from './map-clusters.service';
 import { StackPreferenceService } from '../stack/stack-preference.service';
 

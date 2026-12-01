@@ -6,7 +6,7 @@ import { provideRouter } from '@angular/router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PanoDialogComponent } from './pano-dialog.component';
 import { PanoPreviewStore } from './pano-preview.store';
-import { API_BASE_URL } from '../api/api-base-url.token';
+import { API_BASE_URL } from '../workspace/api-base-url.token';
 import { LibraryStateService } from '../state/library-state.service';
 import type { PanoConfig, PanoPreviewResult, SeamConstraintsRequest } from '../api/pano.service';
 

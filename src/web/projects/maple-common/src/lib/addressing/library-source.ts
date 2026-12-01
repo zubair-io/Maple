@@ -9,9 +9,19 @@
 
 import { InjectionToken } from '@angular/core';
 import type { MapleAddress } from './maple-address';
-import type { DownloadProgress } from '../api/filesystem-browse.service';
 import type { StackWire } from '../models/asset-stack';
 import type { ColorLabelValue } from '../models/color-label';
+
+/**
+ * Download progress for a byte fetch. `total` is the known size in bytes
+ * (Content-Length, or a caller-supplied FS-listing `size` fallback) or
+ * `null` when the length is genuinely unknown — keep the bar indeterminate
+ * in that case.
+ */
+export interface DownloadProgress {
+  loaded: number;
+  total: number | null;
+}
 
 /** A sub-folder entry returned by `LibrarySource.listFolder`. */
 export interface LibraryFolderEntry {

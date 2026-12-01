@@ -12,7 +12,7 @@ import { vi } from 'vitest';
 import { PreviewShellComponent } from './preview-shell.component';
 import { PREVIEW_VIDEO_ACCESS, type PreviewVideoAccess } from './preview-video-access';
 import { LibraryStateService } from '../../state/library-state.service';
-import { LIBRARY_BACKEND } from '../../api/library-backend.token';
+import { LIBRARY_BACKEND } from '../../workspace/library-backend.token';
 import { BunApiBackendService } from '../../api/bun-api-backend.service';
 import { LayoutService, type MapleLayout } from '@maple-ui';
 import type { Asset } from '../../models/asset';

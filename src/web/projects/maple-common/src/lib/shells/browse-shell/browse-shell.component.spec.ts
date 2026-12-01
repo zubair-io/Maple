@@ -9,7 +9,7 @@ import { PERSISTED_BATCH_SYNC } from '../../editor/copy-paste/persisted-batch-sy
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LayoutService, type MapleLayout } from '@maple-ui';
 import { LibraryStateService } from '../../state/library-state.service';
-import { ASSET_RENAME_CAPABILITY } from '../../rename/asset-rename-capability';
+import { ASSET_RENAME_CAPABILITY } from '../../workspace/capabilities/asset-rename-capability';
 import { STORAGE_KEYS } from '@maple-ui/util';
 import { provideHostedWorkspace } from '../../workspace/hosted-workspace.providers';
 import { BrowseShellComponent } from './browse-shell.component';

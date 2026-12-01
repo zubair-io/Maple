@@ -10,7 +10,7 @@
 
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 import { MuiCollapsibleComponent } from '@maple-ui';
-import type { ApiAssetDetail } from '../api/bun-api-backend.service';
+import type { ApiAssetDetail } from '../workspace/server-api.types';
 
 @Component({
   selector: 'app-info-transcript',

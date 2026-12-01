@@ -17,7 +17,7 @@ import { PRIMARY_VARIANT_ID } from '../../generated/workflow.generated';
 import { RawPipelineService } from '../../raw-pipeline/raw-pipeline.service';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { API_BASE_URL } from '../../api/api-base-url.token';
+import { API_BASE_URL } from '../../workspace/api-base-url.token';
 import { defaultAdjustmentModel, type AdjustmentModel } from '../../models/adjustment-model';
 import type { MapleFolderHandle } from '../../folder-access/folder-access.types';
 import type { Asset, AssetId } from '../../models/asset';

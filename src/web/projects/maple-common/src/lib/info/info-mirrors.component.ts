@@ -10,7 +10,7 @@ import { ChangeDetectionStrategy, Component, computed, input } from '@angular/co
 import { MuiCollapsibleComponent } from '@maple-ui';
 import { MuiStatusTextComponent } from '@maple-ui';
 import { MuiTextComponent } from '@maple-ui';
-import type { ApiAssetMirrorState } from '../api/bun-api-backend.service';
+import type { ApiAssetMirrorState } from '../workspace/server-api.types';
 import { mirrorRows } from './info-mirrors.vm';
 
 @Component({

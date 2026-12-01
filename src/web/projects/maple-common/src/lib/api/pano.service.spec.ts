@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { PanoService, type PanoConfig } from './pano.service';
-import { API_BASE_URL } from './api-base-url.token';
+import { API_BASE_URL } from '../workspace/api-base-url.token';
 
 const CONFIG: PanoConfig = {
   maple_cli_path: '/opt/maple-cli',

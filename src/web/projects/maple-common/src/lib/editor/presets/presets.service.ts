@@ -19,8 +19,8 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 
-import { API_BASE_URL } from '../../api/api-base-url.token';
-import { LIBRARY_BACKEND } from '../../api/library-backend.token';
+import { API_BASE_URL } from '../../workspace/api-base-url.token';
+import { LIBRARY_BACKEND } from '../../workspace/library-backend.token';
 import { BUILTIN_PRESETS, collidesWithBuiltinName } from './builtin-presets';
 import {
   PRESET_SCHEMA_VERSION,

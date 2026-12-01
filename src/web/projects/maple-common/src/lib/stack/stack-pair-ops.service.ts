@@ -1,7 +1,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, catchError, defer, forkJoin, map, of, shareReplay, switchMap } from 'rxjs';
-import { API_BASE_URL } from '../api/api-base-url.token';
+import { API_BASE_URL } from '../workspace/api-base-url.token';
 import {
   BunApiBackendService,
   type ApiCollisionPolicy,

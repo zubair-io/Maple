@@ -6,7 +6,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpErrorResponse, HttpParams } from '@angular/common/http';
 import { Observable } from 'rxjs';
-import { API_BASE_URL } from './api-base-url.token';
+import { API_BASE_URL } from '../workspace/api-base-url.token';
 import type { ColorLabelValue } from '../models/color-label';
 import type { SearchStackWire } from '../models/asset-stack';
 import { StackPreferenceService } from '../stack/stack-preference.service';

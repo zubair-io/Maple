@@ -1,6 +1,6 @@
 // DragMoveCapability — the interface `asset-grid` and `folder-tree` (both
 // shared between Hosted and Self Hosted) inject instead of the concrete
-// `DragMoveService` (#2644, mirrors `rename/asset-rename-capability.ts`'s
+// `DragMoveService` (#2644, mirrors `asset-rename-capability.ts`'s
 // #2706-review pattern).
 //
 // Drag-move/copy is a `POST /api/assets/:id/relocate` call — a Self-Hosted-
@@ -17,8 +17,8 @@
 // root's import graph ever reaches the real service.
 
 import { InjectionToken, Signal, signal } from '@angular/core';
-import type { AssetId } from '../models/asset';
-import type { SidebarEntry } from '../models/folder';
+import type { AssetId } from '../../models/asset';
+import type { SidebarEntry } from '../../models/folder';
 import type { DragMoveMode, DragMoveSummary } from './drag-move.types';
 
 export type DragMoveCollisionPolicy = 'skip' | 'replace' | 'keep-both';

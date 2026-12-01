@@ -12,7 +12,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { LibrarySelection } from './library-selection.service';
 import { LibraryStore } from './library-store.service';
 import { BrowsePreferencesService } from './browse-preferences.service';
-import { LIBRARY_BACKEND } from '../api/library-backend.token';
+import { LIBRARY_BACKEND } from '../workspace/library-backend.token';
 import type { Asset, AssetId } from '../models/asset';
 import type { GridFolderItem } from '../models/folder';
 

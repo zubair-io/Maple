@@ -13,8 +13,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { InfoFilenameRowComponent } from './info-filename-row.component';
 import { BunApiBackendService } from '../api/bun-api-backend.service';
-import { API_BASE_URL } from '../api/api-base-url.token';
-import { LIBRARY_BACKEND } from '../api/library-backend.token';
+import { API_BASE_URL } from '../workspace/api-base-url.token';
+import { LIBRARY_BACKEND } from '../workspace/library-backend.token';
 import { provideSelfHostedWorkspace } from '../workspace/self-hosted-workspace.providers';
 import { LibraryStateService } from '../state/library-state.service';
 import { LibraryStore } from '../state/library-store.service';

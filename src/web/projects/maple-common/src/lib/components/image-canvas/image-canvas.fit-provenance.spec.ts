@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { signal } from '@angular/core';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LibraryStore } from '../../state/library-store.service';
-import { LIBRARY_BACKEND } from '../../api/library-backend.token';
+import { LIBRARY_BACKEND } from '../../workspace/library-backend.token';
 import { XmpSerializerService } from '../../xmp/xmp-serializer.service';
 import type { AssetId } from '../../models/asset';
 import type { DecodedImage } from '../../raw-pipeline/raw-pipeline.types';

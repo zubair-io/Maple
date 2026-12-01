@@ -1,6 +1,6 @@
 import { InjectionToken, type WritableSignal } from '@angular/core';
 import type { Observable } from 'rxjs';
-import type { DownloadProgress } from '../api/filesystem-browse.service';
+import type { DownloadProgress } from '../addressing/library-source';
 
 export interface ApiFolder {
   id: string;

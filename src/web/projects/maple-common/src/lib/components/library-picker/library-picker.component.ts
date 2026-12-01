@@ -14,7 +14,8 @@ import {
   signal,
 } from '@angular/core';
 import { Subscription } from 'rxjs';
-import { BunApiBackendService, type ApiDirListing } from '../../api/bun-api-backend.service';
+import { BunApiBackendService } from '../../api/bun-api-backend.service';
+import { type ApiDirListing } from '../../workspace/server-api.types';
 import { FilesystemBrowseService } from '../../api/filesystem-browse.service';
 import { MuiButtonComponent } from '@maple-ui';
 import { MuiCheckboxComponent } from '@maple-ui';

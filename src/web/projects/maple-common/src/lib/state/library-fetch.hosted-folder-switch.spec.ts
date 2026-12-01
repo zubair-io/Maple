@@ -23,7 +23,7 @@ import {
   workflow_variant_filename,
 } from '../raw-pipeline/pkg/raw_wasm';
 import { provideHostedWorkspace } from '../workspace/hosted-workspace.providers';
-import { LIBRARY_BACKEND } from '../api/library-backend.token';
+import { LIBRARY_BACKEND } from '../workspace/library-backend.token';
 import { FolderAccessService } from '../folder-access/folder-access.service';
 import type { MapleFolderHandle } from '../folder-access/folder-access.types';
 import {

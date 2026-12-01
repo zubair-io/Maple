@@ -23,8 +23,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { AssetGridComponent } from './asset-grid.component';
 import { BrowseReturnPositionService } from './browse-return-position.service';
 import { LibraryStateService } from '../../state/library-state.service';
-import { TRASH_CAPABILITY } from '../../trash/trash-capability';
-import { DRAG_MOVE_CAPABILITY } from '../../drag-move/drag-move-capability';
+import { TRASH_CAPABILITY } from '../../workspace/capabilities/trash-capability';
+import { DRAG_MOVE_CAPABILITY } from '../../workspace/capabilities/drag-move-capability';
 import type { Asset, AssetId } from '../../models/asset';
 
 function makeAsset(id: string): Asset {

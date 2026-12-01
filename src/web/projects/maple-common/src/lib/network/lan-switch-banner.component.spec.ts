@@ -3,7 +3,7 @@ import { NavigationEnd, Router } from '@angular/router';
 import { Subject } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { AuthService } from '../auth/auth.service';
-import { LIBRARY_BACKEND } from '../api/library-backend.token';
+import { LIBRARY_BACKEND } from '../workspace/library-backend.token';
 import { LanSwitchBannerComponent } from './lan-switch-banner.component';
 import { LanSwitchService } from './lan-switch.service';
 

@@ -51,7 +51,7 @@ import {
 } from '@angular/core';
 import { catchError, of } from 'rxjs';
 import type { Asset } from '../models/asset';
-import type { ApiHistogram } from '../api/bun-api-backend.service';
+import type { ApiHistogram } from '../workspace/server-library-io';
 import { ImageCanvasService } from '../components/image-canvas/image-canvas.service';
 import { computeRgbHistograms } from '../raw-pipeline/image-utils';
 import { SERVER_LIBRARY_IO } from '../workspace/server-library-io';

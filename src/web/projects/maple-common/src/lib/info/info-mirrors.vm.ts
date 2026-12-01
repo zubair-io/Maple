@@ -4,7 +4,7 @@
 // metadata (`ApiAssetDetail.mirrors`, #4500) into the rows the Backups
 // section renders. No `@angular/*` imports.
 
-import type { ApiAssetMirrorState } from '../api/bun-api-backend.service';
+import type { ApiAssetMirrorState } from '../workspace/server-api.types';
 import type { MuiStatusTextState } from '@maple-ui';
 
 export interface MirrorStatusVm {

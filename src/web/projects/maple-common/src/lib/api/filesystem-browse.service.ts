@@ -20,7 +20,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, firstValueFrom, map } from 'rxjs';
-import { API_BASE_URL } from './api-base-url.token';
+import { API_BASE_URL } from '../workspace/api-base-url.token';
 import { LIBRARY_SOURCE } from '../addressing/library-source';
 import type { MapleAddress } from '../addressing/maple-address';
 import { LibraryStore } from '../state/library-store.service';
@@ -29,44 +29,7 @@ import {
   adoptFoldersIfUnset,
   type ApiFolder,
 } from '../workspace/server-library-io';
-
-/**
- * Download progress for a byte fetch. `total` is the known size in bytes
- * (Content-Length, or a caller-supplied FS-listing `size` fallback) or
- * `null` when the length is genuinely unknown — keep the bar indeterminate
- * in that case.
- */
-export interface DownloadProgress {
-  loaded: number;
-  total: number | null;
-}
-
-/**
- * Inverse of `LibraryStore.absPathFor`: the `slug:relPath` address of an
- * absolute on-disk path, resolved through the registered libraries. When
- * roots nest, the longest matching root wins (the same rule the store's
- * legacy `fs:` branch uses). Matches on whole path segments only, so
- * `/photos/library2` is never claimed by the `/photos/library` root. Falls
- * back to the folder id as the slug for pre-slug-era registrations, exactly
- * as `absPathFor` does in the other direction. `null` when no registered
- * library owns the path.
- */
-export function addressForAbsPath(
-  absPath: string,
-  folders: readonly ApiFolder[],
-): MapleAddress | null {
-  const owner = folders
-    .map((f) => ({ folder: f, root: f.path.replace(/\/+$/, '') }))
-    .filter(({ root }) => absPath === root || absPath.startsWith(`${root}/`))
-    .reduce<{ folder: ApiFolder; root: string } | null>(
-      (best, candidate) =>
-        best === null || candidate.root.length > best.root.length ? candidate : best,
-      null,
-    );
-  if (owner === null) return null;
-  const relPath = absPath === owner.root ? '' : absPath.slice(owner.root.length + 1);
-  return { slug: owner.folder.slug ?? owner.folder.id, relPath };
-}
+import { addressForAbsPath } from '../addressing/address-for-abs-path';
 
 @Injectable({ providedIn: 'root' })
 export class FilesystemBrowseService {

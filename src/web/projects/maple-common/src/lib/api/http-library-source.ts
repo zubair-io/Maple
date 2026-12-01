@@ -16,11 +16,11 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpEventType } from '@angular/common/http';
 import { firstValueFrom, filter, map } from 'rxjs';
-import { API_BASE_URL } from '../api/api-base-url.token';
-import type { DownloadProgress } from '../api/filesystem-browse.service';
-import { toApiPath, formatAddress } from './maple-address';
-import type { MapleAddress } from './maple-address';
-import type { LibrarySource, FolderListing } from './library-source';
+import { API_BASE_URL } from '../workspace/api-base-url.token';
+import type { DownloadProgress } from '../addressing/library-source';
+import { toApiPath, formatAddress } from '../addressing/maple-address';
+import type { MapleAddress } from '../addressing/maple-address';
+import type { LibrarySource, FolderListing } from '../addressing/library-source';
 import { StackPreferenceService } from '../stack/stack-preference.service';
 
 @Injectable({ providedIn: 'root' })

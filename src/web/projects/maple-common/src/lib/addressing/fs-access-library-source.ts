@@ -9,7 +9,7 @@ import { Injectable, inject } from '@angular/core';
 import { childAddress, formatAddress, parentAddress } from './maple-address';
 import type { MapleAddress } from './maple-address';
 import type { LibrarySource, FolderListing, ImageEntry } from './library-source';
-import type { DownloadProgress } from '../api/filesystem-browse.service';
+import type { DownloadProgress } from './library-source';
 import { LibrarySlugRegistry } from './library-slug-registry';
 import { MapleCacheService } from '../maple-cache/maple-cache.service';
 import type { MapleFolderHandle } from '../folder-access/folder-access.types';

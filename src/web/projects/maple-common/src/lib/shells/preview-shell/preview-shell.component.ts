@@ -51,7 +51,7 @@ import { FilmstripComponent } from '../../components/filmstrip/filmstrip.compone
 import { STORAGE_KEYS, TypedStorage } from '@maple-ui/util';
 import { PREVIEW_VIDEO_ACCESS } from './preview-video-access';
 import { PreviewMotionClip } from './preview-motion-clip';
-import { addressForAbsPath } from '../../api/filesystem-browse.service';
+import { addressForAbsPath } from '../../addressing/address-for-abs-path';
 
 /** Horizontal swipe distance (px) past which a pointerdown→pointerup drag on
  * `.preview-image-wrap` counts as a prev/next gesture rather than a tap. */

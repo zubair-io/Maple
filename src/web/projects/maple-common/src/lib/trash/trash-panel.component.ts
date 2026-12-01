@@ -41,7 +41,11 @@ import { LibraryStateService } from '../state/library-state.service';
 import { formatAddress, parentAddress } from '../addressing/maple-address';
 import type { AssetId } from '../models/asset';
 import type { MuiToastVariant } from '@maple-ui';
-import type { TrashDeleteOutcome, TrashItem, TrashKeptOutcome } from './trash.types';
+import type {
+  TrashDeleteOutcome,
+  TrashItem,
+  TrashKeptOutcome,
+} from '../workspace/capabilities/trash.types';
 import { folderAddressOf, keptCopyMessage } from './trash-kept-copy';
 import { emptyTrashSummary, type EmptyTrashResult } from './trash-empty-summary';
 

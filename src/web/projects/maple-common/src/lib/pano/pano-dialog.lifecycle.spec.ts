@@ -4,7 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { PanoDialogComponent } from './pano-dialog.component';
-import { API_BASE_URL } from '../api/api-base-url.token';
+import { API_BASE_URL } from '../workspace/api-base-url.token';
 import { LibraryStateService } from '../state/library-state.service';
 import type { PanoConfig, PanoJobStatus } from '../api/pano.service';
 

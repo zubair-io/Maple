@@ -11,7 +11,7 @@ import {
   ASSET_RENAME_CAPABILITY,
   type AssetRenameCapability,
   type RenameCollision,
-} from '../../rename/asset-rename-capability';
+} from '../../workspace/capabilities/asset-rename-capability';
 import type { Asset, AssetId } from '../../models/asset';
 
 const ASSET = {

@@ -9,7 +9,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, map } from 'rxjs';
-import { API_BASE_URL } from '../api/api-base-url.token';
+import { API_BASE_URL } from '../workspace/api-base-url.token';
 
 /** One detected person: the recipe's `person` index plus its normalized,
  *  top-left-origin bounding box (for a future people picker; unused in v1). */

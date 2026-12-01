@@ -30,7 +30,7 @@ import { MuiBadgeComponent } from '@maple-ui';
 import { MuiTextComponent } from '@maple-ui';
 import { MuiVisionRowComponent } from '@maple-ui';
 import type { MuiChip } from '@maple-ui';
-import type { ApiAssetDetail } from '../api/bun-api-backend.service';
+import type { ApiAssetDetail } from '../workspace/server-api.types';
 
 /** `id` doubles as `label` — every value here is a short classification
  * term with no separate identifier of its own, same as the retired

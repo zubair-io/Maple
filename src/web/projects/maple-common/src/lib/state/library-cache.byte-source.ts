@@ -14,8 +14,8 @@
 import { firstValueFrom } from 'rxjs';
 import type { AssetId } from '../models/asset';
 import type { ServerLibraryIo } from '../workspace/server-library-io';
-import type { DownloadProgress } from '../api/filesystem-browse.service';
-import type { LibraryBackendKind } from '../api/library-backend.token';
+import type { DownloadProgress } from '../addressing/library-source';
+import type { LibraryBackendKind } from '../workspace/library-backend.token';
 import type { FolderEntry } from '../folder-access/folder-access.types';
 import type { LibrarySource } from '../addressing/library-source';
 import { parseAddress } from '../addressing/maple-address';

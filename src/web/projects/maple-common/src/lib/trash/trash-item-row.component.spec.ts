@@ -1,7 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { TrashItemRowComponent } from './trash-item-row.component';
-import type { TrashItem } from './trash.types';
+import type { TrashItem } from '../workspace/capabilities/trash.types';
 
 function setup(reason: TrashItem['reason'] = 'user') {
   const fixture = TestBed.createComponent(TrashItemRowComponent);

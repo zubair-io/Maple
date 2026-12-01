@@ -23,7 +23,7 @@ import {
   input,
   output,
 } from '@angular/core';
-import type { DragMoveCollisionPolicy } from './drag-move-capability';
+import type { DragMoveCollisionPolicy } from '../../workspace/capabilities/drag-move-capability';
 import { MuiButtonComponent } from '@maple-ui';
 
 @Component({

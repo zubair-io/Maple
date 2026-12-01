@@ -11,7 +11,7 @@
 
 import { ChangeDetectionStrategy, Component, computed, inject, input } from '@angular/core';
 import type { Asset } from '../models/asset';
-import { ASSET_RENAME_CAPABILITY } from '../rename/asset-rename-capability';
+import { ASSET_RENAME_CAPABILITY } from '../workspace/capabilities/asset-rename-capability';
 import { InlineRenameFieldComponent } from '../components/inline-rename-field/inline-rename-field.component';
 import { MuiButtonComponent } from '@maple-ui';
 

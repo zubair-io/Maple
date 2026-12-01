@@ -1,7 +1,7 @@
 // TrashCapability — the interface `folder-tree` and `asset-grid` (both
 // shared between Hosted and Self Hosted) inject instead of the concrete
-// `TrashService` (#2652, same shape as `drag-move/drag-move-capability.ts`
-// and `rename/asset-rename-capability.ts`).
+// `TrashService` (#2652, same shape as `drag-move-capability.ts`
+// and `asset-rename-capability.ts`).
 //
 // Trash is a `GET/POST/DELETE /api/{assets,folders}/...` surface — a
 // Self-Hosted-only capability (Hosted has no server to move files on). An
@@ -13,7 +13,7 @@
 // keeps `DragMoveService` out of Hosted's static bundle.
 
 import { InjectionToken, Signal, signal } from '@angular/core';
-import type { AssetId } from '../models/asset';
+import type { AssetId } from '../../models/asset';
 import type { TrashAssetsSummary, TrashCount } from './trash.types';
 
 export interface TrashCapability {

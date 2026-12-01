@@ -6,7 +6,7 @@ import { TrashPanelComponent } from './trash-panel.component';
 import { TrashApiService } from '../api/trash-api.service';
 import { TrashService } from './trash.service';
 import { LibraryStateService } from '../state/library-state.service';
-import type { TrashItem } from './trash.types';
+import type { TrashItem } from '../workspace/capabilities/trash.types';
 
 const ITEM_A: TrashItem = {
   assetId: 'a-1',

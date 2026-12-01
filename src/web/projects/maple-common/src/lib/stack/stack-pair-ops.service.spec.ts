@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 import { StackPairOpsService } from './stack-pair-ops.service';
 import { BunApiBackendService } from '../api/bun-api-backend.service';
-import { API_BASE_URL } from '../api/api-base-url.token';
+import { API_BASE_URL } from '../workspace/api-base-url.token';
 
 const RAW = '507f1f77bcf86cd799439011';
 const JPEG = '507f1f77bcf86cd799439012';

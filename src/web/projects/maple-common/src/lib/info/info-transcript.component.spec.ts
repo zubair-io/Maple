@@ -9,7 +9,7 @@ import { TestBed } from '@angular/core/testing';
 import { describe, it, expect, beforeEach } from 'vitest';
 
 import { InfoTranscriptComponent } from './info-transcript.component';
-import type { ApiAssetDetail, ApiTranscript } from '../api/bun-api-backend.service';
+import type { ApiAssetDetail, ApiTranscript } from '../workspace/server-api.types';
 
 function detailWith(transcript: ApiTranscript | null): ApiAssetDetail {
   return { transcript } as ApiAssetDetail;

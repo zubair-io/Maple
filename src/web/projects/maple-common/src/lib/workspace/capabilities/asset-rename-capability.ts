@@ -21,8 +21,8 @@
 // Hosted composition root's import graph ever reaches the real service.
 
 import { InjectionToken, Signal, signal } from '@angular/core';
-import type { Asset, AssetId } from '../models/asset';
-import type { StackFile } from '../models/asset-stack';
+import type { Asset, AssetId } from '../../models/asset';
+import type { StackFile } from '../../models/asset-stack';
 
 export type RenameCollisionPolicy = 'skip' | 'replace' | 'keep-both';
 

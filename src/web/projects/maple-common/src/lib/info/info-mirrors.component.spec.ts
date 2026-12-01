@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { describe, it, expect, beforeEach } from 'vitest';
 
 import { InfoMirrorsComponent } from './info-mirrors.component';
-import type { ApiAssetMirrorState } from '../api/bun-api-backend.service';
+import type { ApiAssetMirrorState } from '../workspace/server-api.types';
 
 function mirror(overrides: Partial<ApiAssetMirrorState>): ApiAssetMirrorState {
   return {

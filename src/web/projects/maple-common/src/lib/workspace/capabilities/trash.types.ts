@@ -4,7 +4,7 @@
 // components can depend on it without pulling in the capability
 // token/interface too.
 
-import type { AssetId } from '../models/asset';
+import type { AssetId } from '../../models/asset';
 
 /** One trashed asset, as listed by `GET /api/folders/:id/trash` — mirrors
  * the server's per-item response shape (`routes/folders.ts`). */

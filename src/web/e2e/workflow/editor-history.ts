@@ -6,7 +6,7 @@ import { EditorWorkflowCommandsService } from '../../projects/maple-common/src/l
 import { WorkflowVariantStoreService } from '../../projects/maple-common/src/lib/xmp/workflow-variant-store.service';
 import { LibraryStore } from '../../projects/maple-common/src/lib/state/library-store.service';
 import { LibraryStateService } from '../../projects/maple-common/src/lib/state/library-state.service';
-import { LIBRARY_BACKEND } from '../../projects/maple-common/src/lib/api/library-backend.token';
+import { LIBRARY_BACKEND } from '../../projects/maple-common/src/lib/workspace/library-backend.token';
 import { RawPipelineService } from '../../projects/maple-common/src/lib/raw-pipeline/raw-pipeline.service';
 import { FolderAccessService } from '../../projects/maple-common/src/lib/folder-access/folder-access.service';
 import { XmpStoreService } from '../../projects/maple-common/src/lib/xmp/xmp-store.service';

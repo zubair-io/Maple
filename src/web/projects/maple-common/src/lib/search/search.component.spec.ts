@@ -19,7 +19,7 @@ import {
   SearchService,
 } from '../api/search.service';
 import { FilesystemBrowseService } from '../api/filesystem-browse.service';
-import { API_BASE_URL } from '../api/api-base-url.token';
+import { API_BASE_URL } from '../workspace/api-base-url.token';
 import { RECENT_QUERIES_KEY } from './search-types';
 
 /** In-memory SearchService stub. Tracks every call so tests can assert

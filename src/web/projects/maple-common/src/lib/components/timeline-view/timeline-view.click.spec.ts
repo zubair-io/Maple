@@ -18,8 +18,8 @@ import { TimelineViewComponent } from './timeline-view.component';
 import { LibraryStateService } from '../../state/library-state.service';
 import { SearchService } from '../../api/search.service';
 import { FilesystemBrowseService } from '../../api/filesystem-browse.service';
-import { LIBRARY_BACKEND } from '../../api/library-backend.token';
-import { API_BASE_URL } from '../../api/api-base-url.token';
+import { LIBRARY_BACKEND } from '../../workspace/library-backend.token';
+import { API_BASE_URL } from '../../workspace/api-base-url.token';
 import { provideSelfHostedWorkspace } from '../../workspace/self-hosted-workspace.providers';
 import {
   FsBrowseStub,

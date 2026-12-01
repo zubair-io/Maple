@@ -7,7 +7,7 @@
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
-import type { DragMoveCollisionPolicy } from './drag-move-capability';
+import type { DragMoveCollisionPolicy } from '../../workspace/capabilities/drag-move-capability';
 import { DragMoveCollisionDialogComponent } from './drag-move-collision-dialog.component';
 
 function render(): ComponentFixture<DragMoveCollisionDialogComponent> {

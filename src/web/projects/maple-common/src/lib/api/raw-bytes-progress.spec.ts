@@ -10,9 +10,9 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpEventType } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { firstValueFrom } from 'rxjs';
-import type { DownloadProgress } from './filesystem-browse.service';
+import type { DownloadProgress } from '../addressing/library-source';
 import { BunApiBackendService } from './bun-api-backend.service';
-import { API_BASE_URL } from './api-base-url.token';
+import { API_BASE_URL } from '../workspace/api-base-url.token';
 
 describe('RAW byte download progress', () => {
   let api: BunApiBackendService;
