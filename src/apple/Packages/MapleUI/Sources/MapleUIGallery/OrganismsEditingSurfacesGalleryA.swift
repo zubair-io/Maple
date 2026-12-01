@@ -10,7 +10,7 @@ struct OrganismsEditingSurfacesGalleryA: View {
     var body: some View {
         VStack(alignment: .leading, spacing: MuiTokens.spacingMd) {
             GallerySpecimenCard(name: "Image Canvas", purpose: "Zoom, pan, before/after, render", builtFrom: "Canvas Surface, Preview Image") { ImageCanvasDemo() }
-            GallerySpecimenCard(name: "Crop Toolbar", purpose: "Aspect presets and straighten", builtFrom: "Chip Row, Drag Bar, Button") { CropToolbarDemo() }
+            GallerySpecimenCard(name: "Crop Toolbar", purpose: "Aspect presets and straighten", builtFrom: "Icon, Text") { CropToolbarDemo() }
             GallerySpecimenCard(name: "Control Surface", purpose: "Panel for the armed tool", builtFrom: "Tabs, Living Slider, Chip Row, Value Chip") { ControlSurfaceDemo() }
             GallerySpecimenCard(name: "Mobile Control Bar", purpose: "Phone bottom control stack", builtFrom: "Tool Dock, Control Surface, Tabs") { MobileControlBarDemo() }
         }
@@ -35,7 +35,10 @@ private struct CropToolbarDemo: View {
     @State private var aspect = "16:9"
     @State private var angle = 4.0
     var body: some View {
-        MuiCropToolbar(aspect: $aspect, angle: $angle)
+        MuiCropToolbar(
+            presets: ["free", "1:1", "4:5", "16:9"].map { MuiCropToolbar.Preset(id: $0, label: $0) },
+            selectedPresetId: aspect, angle: $angle, canReset: angle != 0,
+            onSelectPreset: { aspect = $0 }, onReset: { angle = 0 }, onDone: {})
     }
 }
 
