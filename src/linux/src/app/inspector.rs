@@ -43,9 +43,6 @@ impl MapleApp {
             .fixed_size([300.0, 480.0])
             .frame(super::style::panel("surface").rounding(18.0))
             .show(context, |ui| {
-                if self.cloud.downloading {
-                    ui.disable();
-                }
                 ui.label(
                     egui::RichText::new(format!("{:?}", self.active_group).to_uppercase())
                         .strong()

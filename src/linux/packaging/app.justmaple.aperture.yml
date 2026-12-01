@@ -22,12 +22,6 @@ finish-args:
   - --filesystem=/media
   - --filesystem=/run/media
   - --filesystem=/mnt
-  # Cloud sync and sign-in reach the user's Maple server.
-  - --share=network
-  # Cloud credentials are stored in the Secret Service keyring. The keyring
-  # crate speaks the Secret Service D-Bus API directly, which the Secret portal
-  # does not serve, so this exposes the whole keyring service, not one item.
-  - --talk-name=org.freedesktop.secrets
 modules:
   - name: maple
     buildsystem: simple

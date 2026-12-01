@@ -183,10 +183,9 @@ impl SidecarStore {
     }
 }
 
-/// Held by every in-process writer of a sidecar (a local save, the cloud
-/// journal copying a merge into its private sidecar) across its final
-/// comparison and rename, so neither renames over bytes the other published
-/// after that comparison (#5864).
+/// Held by every in-process writer of a sidecar across its final comparison
+/// and rename, so no writer renames over bytes another published after that
+/// comparison (#5864).
 pub fn publication_lock() -> MutexGuard<'static, ()> {
     static PUBLICATION: Mutex<()> = Mutex::new(());
     PUBLICATION.lock().unwrap_or_else(PoisonError::into_inner)
@@ -204,8 +203,7 @@ pub struct Merged {
 
 impl Merged {
     /// The shared merge of `incoming` (Maple's edit, based on `base`) onto
-    /// `current`, the file a save found or the server version a cloud upload
-    /// was refused against.
+    /// `current`, the file a save found.
     pub fn reconcile(
         base: Option<&str>,
         current: &str,

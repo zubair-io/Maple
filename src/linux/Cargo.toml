@@ -16,23 +16,15 @@ rfd = "0.15"
 roxmltree = "0.20"
 tempfile = "3"
 thiserror = "2"
-reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "rustls-tls", "gzip", "brotli"] }
 image = { version = "=0.25.10", default-features = false, features = ["png"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-url = "2"
-base64 = "0.22"
 sha2 = "0.10"
-getrandom = "0.3"
-keyring = { version = "3.6", features = ["sync-secret-service", "crypto-rust", "vendored"] }
-webbrowser = "1"
-dirs = "6"
 libc = "0.2"
 zbus = { version = "5.19", default-features = false, features = ["async-io", "blocking-api"] }
 
 [dev-dependencies]
 raw-core = { path = "../raw-pipeline/raw-core", features = ["test-support"] }
-flate2 = "1"
 
 [features]
 # Runs the tests that read the gitignored test-fixtures/raws (#1082).

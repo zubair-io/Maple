@@ -1,4 +1,4 @@
-use super::{MapleApp, Navigation};
+use super::MapleApp;
 use eframe::egui;
 
 impl MapleApp {
@@ -7,7 +7,7 @@ impl MapleApp {
             node.set_label("Maple");
         });
         self.history_shortcuts(context);
-        if self.browse || self.cloud.active {
+        if self.browse {
             egui::TopBottomPanel::top("controls")
                 .frame(super::style::panel("bg"))
                 .show(context, |ui| self.toolbar(context, ui));
@@ -20,16 +20,6 @@ impl MapleApp {
                         .rounding(16.0)
                         .show(ui, |ui| self.toolbar(context, ui));
                 });
-        }
-        if self.cloud_editor.is_none() {
-            self.cloud.dialog(context);
-        }
-        if self.cloud.active {
-            self.cloud.views(context, &mut self.browse);
-            if let Some(entry) = self.cloud.edit_request.take() {
-                self.navigate(Navigation::CloudDownload(entry));
-            }
-            return;
         }
         egui::TopBottomPanel::bottom("status")
             .frame(super::style::panel("surface"))
@@ -48,12 +38,6 @@ impl MapleApp {
                 .default_width(220.0)
                 .frame(super::style::panel("sidebar"))
                 .show(context, |ui| {
-                    if let Some(entry) = &self.cloud_editor {
-                        ui.heading("Maple cloud");
-                        ui.label(&entry.name);
-                        ui.label(&entry.path);
-                        return;
-                    }
                     ui.heading("Folders");
                     let navigation = self.folder.as_ref().and_then(|folder| {
                         ui.label(folder.path.display().to_string());
@@ -88,30 +72,7 @@ impl MapleApp {
                 });
         }
 
-        if !self.browse && self.cloud_editor.is_some() {
-            let mut next = None;
-            egui::TopBottomPanel::bottom("cloud-filmstrip").show(context, |ui| {
-                egui::ScrollArea::horizontal().show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        for entry in self.cloud.photos() {
-                            if ui
-                                .add_enabled(
-                                    !self.cloud.downloading,
-                                    egui::Button::new(&entry.name),
-                                )
-                                .clicked()
-                            {
-                                next = Some(entry.clone());
-                            }
-                        }
-                    });
-                });
-            });
-            if let Some(entry) = next {
-                self.navigate(Navigation::CloudDownload(entry));
-            }
-        }
-        if !self.browse && self.cloud_editor.is_none() {
+        if !self.browse {
             let mut selected = None;
             egui::TopBottomPanel::bottom("filmstrip")
                 .frame(super::style::panel("surface"))
@@ -127,7 +88,7 @@ impl MapleApp {
                 "image_canvas"
             }))
             .show(context, |ui| {
-                if self.browse && self.cloud_editor.is_none() {
+                if self.browse {
                     let mut selected = None;
                     if let Some(folder) = &self.folder {
                         let columns = (ui.available_width() / 160.0).floor().max(1.0) as usize;
@@ -243,22 +204,6 @@ impl MapleApp {
             ui.add(egui::Image::new(&self.maple_icon).fit_to_exact_size(egui::vec2(24.0, 24.0)));
             ui.heading("Maple");
                 ui.menu_button("Library", |ui| {
-                if ui
-                    .add_enabled(
-                        self.cloud_editor.is_none(),
-                        egui::Button::new("Connect to Maple…"),
-                    )
-                    .clicked()
-                {
-                    self.cloud.dialog = true;
-                }
-                ui.add_enabled(
-                    self.cloud_editor.is_none(),
-                    egui::Checkbox::new(&mut self.cloud.active, "Cloud"),
-                );
-                if self.cloud_editor.is_some() && ui.button("Back to cloud").clicked() {
-                    self.navigate(Navigation::CloudBrowse);
-                }
                 if ui.button("Open folder…").clicked() {
                     self.choose_folder(context);
                 }
@@ -266,11 +211,11 @@ impl MapleApp {
                 ui.separator();
                 ui.selectable_value(&mut self.browse, true, "Browse");
                 ui.selectable_value(&mut self.browse, false, "Full image");
-                if self.browse && !self.cloud.active && self.cloud_editor.is_none() {
+                if self.browse {
                     self.sort_controls(ui);
                 }
                 if ui.add_enabled(
-                    !self.cloud.active && !self.cloud.downloading && self.auto_pending.is_none()
+                    self.auto_pending.is_none()
                         && self.before_edit.is_none()
                         && self.selected.as_ref().is_some_and(|photo| photo.kind == crate::library::MediaKind::Raw)
                         && self.document.is_some(),
@@ -278,7 +223,7 @@ impl MapleApp {
                 ).clicked() { self.auto_adjust(); }
                 if ui
                     .add_enabled(
-                        !self.cloud.active && !self.cloud.downloading && !self.history.is_empty(),
+                        !self.history.is_empty(),
                         egui::Button::new("Undo"),
                     )
                     .clicked()
@@ -288,7 +233,7 @@ impl MapleApp {
                 ui.menu_button("More", |ui| {
                 if ui
                     .add_enabled(
-                        !self.cloud.active && !self.cloud.downloading && !self.redo.is_empty(),
+                        !self.redo.is_empty(),
                         egui::Button::new("Redo"),
                     )
                     .clicked()
@@ -297,9 +242,7 @@ impl MapleApp {
                 }
                 if ui
                     .add_enabled(
-                        !self.cloud.active
-                            && !self.cloud.downloading
-                            && self.document.is_some()
+                        self.document.is_some()
                             && self.saving == 0,
                         egui::Button::new("Save XMP"),
                     )
@@ -311,42 +254,35 @@ impl MapleApp {
                 }
                 });
                 if ui.add_enabled(
-                    !self.cloud.active && !self.cloud.downloading && self.document.is_some(),
+                    self.document.is_some(),
                     egui::Button::new("Reset"),
                 ).on_hover_text("Restore develop defaults and as-shot white balance; keep crop, rotation, ratings and flags").clicked() {
                     self.reset_develop();
                 }
                 if self.save_failed
                     && self.saving == 0
-                    && !self.cloud.downloading
                     && ui.button("Reload XMP (discard edits)").clicked()
                 {
                     self.pending_navigation = None;
                     if let Some(photo) = self.selected.clone() {
-                        if self.cloud_editor.is_some() {
-                            self.cloud.reload(self.session, &photo);
-                        } else {
-                            self.dirty = None;
-                            self.save_failed = false;
-                            self.load_photo(photo);
-                        }
+                        self.dirty = None;
+                        self.save_failed = false;
+                        self.load_photo(photo);
                     }
                 }
                 if ui
                     .add_enabled(
-                        !self.cloud.active
-                            && self.document.is_some()
-                            && self.export_picker.is_none(),
+                        self.document.is_some() && self.export_picker.is_none(),
                         egui::Button::new("Export…"),
                     )
                     .clicked()
                 {
                     self.choose_export(context);
                 }
-                if ui.add_enabled(!self.cloud.active && !self.cloud.downloading && self.document.is_some() && (self.texture.is_some() || self.gpu_texture.is_some()) && !self.browse,
+                if ui.add_enabled(self.document.is_some() && (self.texture.is_some() || self.gpu_texture.is_some()) && !self.browse,
                     egui::Button::new("Before / after").selected(self.comparing)).clicked() {
                     self.comparing = !self.comparing;
-                    if self.comparing && !self.cloud.active && !self.browse { self.request_comparison(); }
+                    if self.comparing && !self.browse { self.request_comparison(); }
                 }
                 if !self.browse && self.document.is_some() {
                     if ui.button("Fit").clicked() { self.zoom.fit(); }

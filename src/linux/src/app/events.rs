@@ -5,46 +5,8 @@ impl MapleApp {
         if !self.zoom.is_zoomed() || self.comparing || self.browse {
             self.cancel_detail();
         }
-        self.cloud.poll(context);
-        if !self.browse && !self.cloud.active && self.cloud_editor.is_none() {
+        if !self.browse {
             self.grid_laid_out = 0..0;
-        }
-        if let Some(error) = self.cloud.edit_error.take() {
-            self.error = Some(format!("Cloud transfer failed: {error}"));
-            self.busy = false;
-        }
-        if let Some((photo, entry, pending_recovery)) = self.cloud.ready.take() {
-            self.navigate(Navigation::CloudReady(photo, entry, pending_recovery));
-        }
-        if let Some((id, photo)) = self.cloud.reloaded.take() {
-            if id == self.session {
-                self.dirty = None;
-                self.save_failed = false;
-                self.error = None;
-                self.load_photo(photo);
-            }
-        }
-        while let Some((id, revision, result)) = self.cloud.synchronized.pop_front() {
-            if let Ok(Some(merged)) = &result {
-                self.adopt_merged(id, revision, merged);
-            }
-            self.saving = self.saving.saturating_sub(1);
-            match result {
-                Ok(merged) if id == self.session => {
-                    self.save_failed = false;
-                    if merged.is_none() {
-                        self.status = "Synchronized to Maple".into();
-                    }
-                }
-                Err(error) => {
-                    self.pending_navigation = None;
-                    self.cloud.active = false;
-                    self.save_failed = true;
-                    self.close_pending = false;
-                    self.error = Some(format!("Cloud XMP sync failed: {error}"));
-                }
-                _ => {}
-            }
         }
         if let Some(picker) = &self.export_picker {
             match picker.try_recv() {
@@ -262,32 +224,13 @@ impl MapleApp {
                     self.comparison_model = None;
                     self.render();
                 }
-                Event::Saved(id, result) => {
-                    let saved = self.save_documents.pop_front();
+                Event::Saved(_, result) => {
+                    let saved = self.saves.pop_front();
                     let merged = result.as_ref().ok().cloned().flatten();
-                    if let (Some(merged), Some((saved_id, revision, _))) = (&merged, &saved) {
-                        self.adopt_merged(*saved_id, *revision, merged);
+                    if let (Some(merged), Some((saved_id, revision))) = (&merged, saved) {
+                        self.adopt_merged(saved_id, revision, merged);
                     }
                     match result {
-                        Ok(_) if id == self.session && self.cloud_editor.is_some() => {
-                            match (&self.selected, saved) {
-                                (Some(photo), Some((saved_id, revision, document)))
-                                    if saved_id == id =>
-                                {
-                                    let published =
-                                        merged.map_or(document, |merged| merged.document);
-                                    self.cloud.synchronize(id, revision, photo, published);
-                                    self.status = "Synchronizing XMP…".into();
-                                }
-                                _ => {
-                                    self.saving = self.saving.saturating_sub(1);
-                                    self.pending_navigation = None;
-                                    self.save_failed = true;
-                                    self.close_pending = false;
-                                    self.error = Some("Save transaction identity changed".into());
-                                }
-                            }
-                        }
                         Ok(_) => {
                             self.saving = self.saving.saturating_sub(1);
                             self.save_failed = false;
@@ -299,7 +242,6 @@ impl MapleApp {
                         Err(error) => {
                             self.saving = self.saving.saturating_sub(1);
                             self.pending_navigation = None;
-                            self.cloud.active = false;
                             self.save_failed = true;
                             self.close_pending = false;
                             self.error = Some(format!("XMP save failed: {error}"));
