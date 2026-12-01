@@ -55,7 +55,7 @@ export interface TrashBatchItem {
 
 /** Mirrors the server's `FolderBatchSummary` — a partial-failure batch
  * summary, not a single pass/fail (same contract `DragMoveSummary` and
- * `FolderTrashSummary` (`api/folder-crud.service.ts`) already use). */
+ * `FolderTrashSummary` (`components/folder-tree/folder-tree-crud-capability.ts`) already use). */
 export interface TrashBatchSummary {
   total: number;
   succeeded: number;

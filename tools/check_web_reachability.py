@@ -15,10 +15,12 @@ How reach is followed:
   secondary entry points) reaches the files that declare those names, not the
   whole entry point; a namespace or side-effect import reaches every file the
   entry point exports;
-- a spec or story is an entry point only when it tests reachable code: it
-  imports a reachable file from its own folder (directly or through a test
-  helper beside it), or it imports nothing from its own folder and everything
-  it imports is reachable. A dead file is not kept alive by its own test.
+- a spec or story is an entry point only when it tests reachable code: every
+  file it imports from its own folder is reachable, or is a test helper
+  (`*.test-helpers.ts`, `*.test-support.ts`, `*test-files.ts`, a `testing/`
+  folder) that itself meets that condition; or it imports nothing from its
+  own folder and everything it imports is reachable. A dead file is not kept
+  alive by its own test.
 
 Files under `lib/generated/` are codegen output. The codegen drift check holds
 them to their Rust source, so they count as reached.
@@ -52,6 +54,7 @@ SOURCE_SUFFIXES = (".ts", ".mjs")
 TEST_SUFFIXES = (".spec.ts", ".stories.ts")
 GENERATED = re.compile(r"/raw-pipeline/pkg/")
 CODEGEN_OUTPUT = re.compile(r"/lib/generated/")
+TEST_HELPER = re.compile(r"(test-support|test-helpers|test-files)\.ts$|/testing/")
 
 SPECIFIER = re.compile(
     r"""(?:\bfrom\s*|\bimport\s*\(?\s*|\bnew\s+URL\s*\(\s*)(['"])([^'"\n]+)\1"""
@@ -208,11 +211,12 @@ class Workspace:
             reached |= self.closure(adopted)
 
     def tests_live_code(self, test: str, reached: set[str]) -> bool:
-        """Whether `test` exercises a file that is already reachable.
+        """Whether `test` exercises only files that are already reachable.
 
-        Its subject is what it imports from its own folder, looking through a
-        helper that only tests import. A test that imports nothing from its own
-        folder counts when everything it does import is reachable.
+        Its subject is what it imports from its own folder. Every such file
+        must be reachable, or be a test helper whose own imports from the
+        folder meet the same condition. A test that imports nothing from its
+        own folder counts when everything it does import is reachable.
         """
         folder = posixpath.dirname(test)
         imported = {file for file in self.imports(test) if not is_test(file)}
@@ -223,17 +227,17 @@ class Workspace:
         pending = list(beside)
         while pending:
             file = pending.pop()
-            if file in seen:
+            if file in seen or file in reached:
                 continue
             seen.add(file)
-            if file in reached:
-                return True
+            if not TEST_HELPER.search(file):
+                return False
             pending.extend(
                 target
                 for target in self.imports(file)
                 if posixpath.dirname(target) == folder and not is_test(target)
             )
-        return False
+        return True
 
 
 def unreachable(root: Path) -> list[str]:

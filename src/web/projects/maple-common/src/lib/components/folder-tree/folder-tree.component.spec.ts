@@ -3,11 +3,10 @@ import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testin
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
 import { LibraryStateService } from '../../state/library-state.service';
-import { AuthService } from '../../auth/auth.service';
-import { FolderCrudService } from '../../api/folder-crud.service';
+import { SERVER_LIBRARY_IO } from '../../workspace/server-library-io';
 import { SidebarEntry } from '../../models/folder';
 import { provideFolderTreeExtensions } from './folder-tree-extension';
-import { FOLDER_TREE_CRUD_ENABLED, provideFolderTreeCrud } from './folder-tree-crud-capability';
+import { FOLDER_CRUD, type FolderCrud } from './folder-tree-crud-capability';
 import { FolderTreeComponent } from './folder-tree.component';
 import { validateFolderNameDraft } from './folder-name-validation';
 
@@ -61,7 +60,7 @@ describe('FolderTreeComponent extensions', () => {
             registeredFolders: signal([]),
           },
         },
-        { provide: AuthService, useValue: { canBrowseFiles: false } },
+        { provide: SERVER_LIBRARY_IO, useValue: { canBrowseFiles: () => false } },
         provideFolderTreeExtensions({
           header: TestHeaderComponent,
           body: TestBodyComponent,
@@ -145,20 +144,7 @@ async function setup(crudEnabled: boolean) {
     imports: [FolderTreeComponent],
     providers: [
       { provide: LibraryStateService, useValue: state },
-      // Stubbed rather than omitted: if the deferred `FolderTreeCrudComponent`
-      // actually instantiates during a test (its `@defer` trigger fires),
-      // its constructor injects `FolderCrudService` unconditionally — the
-      // real `providedIn: 'root'` service would otherwise try to resolve a
-      // real `HttpClient` this TestBed never configured.
-      {
-        provide: FolderCrudService,
-        useValue: {
-          mkdir: vi.fn(() => of({ abs_path: '/x' })),
-          move: vi.fn(() => of({ abs_path: '/x' })),
-          trashFolder: vi.fn(() => of({ total: 0, succeeded: 0, failed: 0, items: [] })),
-        },
-      },
-      ...(crudEnabled ? [provideFolderTreeCrud()] : []),
+      ...(crudEnabled ? [{ provide: FOLDER_CRUD, useValue: inTestFolderCrud() }] : []),
     ],
   });
   // See the "extensions" describe block above for why this is needed —
@@ -185,15 +171,23 @@ function fireContextMenu(el: HTMLElement): void {
   );
 }
 
+function inTestFolderCrud(): FolderCrud {
+  return {
+    mkdir: vi.fn(() => of({ abs_path: '/x' })),
+    move: vi.fn(() => of({ kind: 'ok' as const, result: { abs_path: '/x' } })),
+    trashFolder: vi.fn(() => of({ total: 0, succeeded: 0, failed: 0, items: [] })),
+  };
+}
+
 describe('FolderTreeComponent — folder-tree CRUD capability gate (#2705 review)', () => {
-  it('defaults to disabled: FOLDER_TREE_CRUD_ENABLED is false, so a right-click never opens the menu', async () => {
+  it('defaults to disabled: FOLDER_CRUD is null, so a right-click never opens the menu', async () => {
     const { fixture } = await setup(false);
     fireContextMenu(rowFor(fixture, '2026'));
     fixture.detectChanges();
     expect(fixture.componentInstance.crudRequest()).toBeNull();
   });
 
-  it('provideFolderTreeCrud() turns the token on and a right-click sets crudRequest', async () => {
+  it('providing FOLDER_CRUD turns the menu on and a right-click sets crudRequest', async () => {
     const { fixture } = await setup(true);
     fireContextMenu(rowFor(fixture, '2026'));
     fixture.detectChanges();
@@ -201,9 +195,8 @@ describe('FolderTreeComponent — folder-tree CRUD capability gate (#2705 review
     expect(request?.node.id).toBe('lib1:2026');
   });
 
-  it('injects FOLDER_TREE_CRUD_ENABLED=false at the root (@Injectable providedIn:root default)', () => {
-    const enabled = TestBed.inject(FOLDER_TREE_CRUD_ENABLED);
-    expect(enabled).toBe(false);
+  it('injects FOLDER_CRUD=null at the root (providedIn:root default)', () => {
+    expect(TestBed.inject(FOLDER_CRUD)).toBeNull();
   });
 });
 

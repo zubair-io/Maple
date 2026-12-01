@@ -17,12 +17,11 @@ import { describe, it, expect, vi } from 'vitest';
 import { LibraryCache } from './library-cache.service';
 import { LibraryStore } from './library-store.service';
 import { HostedPreviewResolver } from './hosted-preview-resolver.service';
-import { BunApiBackendService } from '../api/bun-api-backend.service';
-import { FilesystemBrowseService } from '../api/filesystem-browse.service';
 import { MapleCacheService } from '../maple-cache/maple-cache.service';
 import { RawPipelineService } from '../raw-pipeline/raw-pipeline.service';
 import { LIBRARY_SOURCE } from '../addressing/library-source';
 import type { AssetId } from '../models/asset';
+import { SERVER_PATH_MEDIA } from '../workspace/server-library-io';
 
 // subscribePreviewUrl's loader is fire-and-forget (kicked off via .ensure);
 // let the loader promise + microtasks settle before asserting.
@@ -39,8 +38,7 @@ function setup(
     providers: [
       LibraryCache,
       { provide: LibraryStore, useValue: store },
-      { provide: BunApiBackendService, useValue: {} },
-      { provide: FilesystemBrowseService, useValue: fsBrowse },
+      { provide: SERVER_PATH_MEDIA, useValue: fsBrowse },
       { provide: MapleCacheService, useValue: {} },
       { provide: RawPipelineService, useValue: {} },
       { provide: HostedPreviewResolver, useValue: hostedPreview },
@@ -150,7 +148,7 @@ describe('LibraryCache.subscribePreviewUrl', () => {
     expect(seen).toEqual(['blob:thumb-url']);
   });
 
-  it('Self-Hosted fs: id resolves via FilesystemBrowseService.getPreviewBlob when provided', async () => {
+  it('Self-Hosted fs: id resolves via the path-media port getPreviewBlob when provided', async () => {
     const getPreviewBlob = vi.fn(async () => new Blob(['preview'], { type: 'image/jpeg' }));
     const { svc } = setup(
       { previewBlob: vi.fn(), thumbBlob: vi.fn() },

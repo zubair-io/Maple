@@ -25,7 +25,6 @@ src/raw-pipeline/raw-core/src/test_support/synth_dng.rs                         
 
 # --- Web (Angular + maple-common) ---
 src/web/projects/maple-common/src/lib/state/library-fetch.service.ts              # 871  — library-state fetch facade
-src/web/projects/maple-common/src/lib/api/bun-api-backend.service.ts              # 721  — Bun API client
 
 # --- API (Bun + Elysia) ---
 

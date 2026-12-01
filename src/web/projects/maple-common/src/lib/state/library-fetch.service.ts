@@ -31,7 +31,6 @@ import {
   type MapleAddress,
 } from '../addressing/maple-address';
 import { MapleCacheService } from '../maple-cache/maple-cache.service';
-import { AuthService } from '../auth/auth.service';
 import { XmpParserService } from '../xmp/xmp-parser.service';
 import { readSidecar, sidecarParseFailed } from '../xmp/xmp-dom-utils';
 import { HostedSidecarErrors } from './hosted-sidecar-errors.service';
@@ -195,7 +194,6 @@ export class LibraryFetch {
   private readonly api = inject(SERVER_LIBRARY_IO, { optional: true });
   private readonly librarySource: LibrarySource = inject(LIBRARY_SOURCE);
   private readonly prefs = inject(BrowsePreferencesService);
-  private readonly auth = inject(AuthService);
   private readonly folderCache = inject(FOLDER_LISTING_CACHE);
   private readonly sidecarSave = inject(SidecarSaveStateService);
   private readonly xmpRestore = inject(XmpAdjustmentRestoreService);
@@ -484,7 +482,7 @@ export class LibraryFetch {
     // Restricted member (#2893): no file browsing. Keep the folder metadata
     // (path resolution for timeline thumbs) but never build the sidebar tree
     // or land on a folder grid — timeline is the home surface.
-    const canBrowse = this.auth.canBrowseFiles;
+    const canBrowse = this.api.canBrowseFiles?.() ?? true;
     this.api.listFolders().subscribe({
       next: (folders) => {
         this.store.registeredFolders.set(folders);

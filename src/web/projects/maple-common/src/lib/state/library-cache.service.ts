@@ -5,8 +5,7 @@
 import { Injectable, inject, signal, effect, untracked, DestroyRef } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 import { Asset, AssetId } from '../models/asset';
-import { SERVER_LIBRARY_IO } from '../workspace/server-library-io';
-import { FilesystemBrowseService } from '../api/filesystem-browse.service';
+import { SERVER_LIBRARY_IO, SERVER_PATH_MEDIA } from '../workspace/server-library-io';
 import { FolderEntry, MapleFolderHandle } from '../folder-access/folder-access.types';
 import { RawPipelineService } from '../raw-pipeline/raw-pipeline.service';
 import { resizeBitmapToCanvas, canvasToBlob } from '../raw-pipeline/image-utils';
@@ -36,7 +35,7 @@ export class LibraryCache {
   private readonly store = inject(LibraryStore);
   private readonly selection = inject(LibrarySelection);
   private readonly api = inject(SERVER_LIBRARY_IO, { optional: true });
-  private readonly fsBrowse = inject(FilesystemBrowseService);
+  private readonly fsBrowse = inject(SERVER_PATH_MEDIA);
   private readonly librarySource: LibrarySource = inject(LIBRARY_SOURCE);
   private readonly hostedThumbCache = inject(HostedThumbCache);
   private readonly pipeline = inject(RawPipelineService);
@@ -190,7 +189,7 @@ export class LibraryCache {
       fileHandles: this.fileHandles,
       bytesForAsset: (assetId) => this.bytesForAsset(assetId),
       hostedBytesSnapshotFor: (assetId) => this.hostedBytes.snapshotFor(assetId),
-      fsBrowse: this.fsBrowse,
+      fsBrowse: this.fsBrowse ?? undefined,
     });
     if (!loader) return this.subscribeThumbUrl(id, cb);
     const unsubscribe = this.previewChannel.subscribe(id, cb);
@@ -212,7 +211,7 @@ export class LibraryCache {
     this.thumbChannel.clearAll();
     this.thumbnailUrls.set(new Map());
     this.thumbFails.clear();
-    // FilesystemBrowseService owns the FS-walk thumb blob URLs in its own cache
+    // The server path-media port owns the FS-walk thumb blob URLs in its own cache
     // (unbounded, previously revoked only on sign-out). Clear it here too so a
     // folder switch reclaims that memory instead of letting it accumulate for
     // the whole session.
@@ -468,7 +467,7 @@ export class LibraryCache {
 
     // 1. Self-Hosted FS-walk: server renders + caches the JPEG.
     const absPath = asset.absPath ?? this.store.absPathFor(asset.id);
-    if (absPath) {
+    if (absPath && this.fsBrowse) {
       try {
         const url = await this.fsBrowse.getThumbBlobUrl(absPath);
         this.cacheThumbnailUrl(asset.id, url);

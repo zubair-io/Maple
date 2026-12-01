@@ -14,8 +14,6 @@ export * from './lib/raw-pipeline/raw-pipeline.types';
 export * from './lib/raw-pipeline/gpu-live-render.token';
 export * from './lib/raw-pipeline/gpu-live-render.gate';
 export * from './lib/raw-pipeline/canvas-color-space.pref';
-export * from './lib/raw-pipeline/render-config.model';
-export * from './lib/raw-pipeline/render-config.service';
 export * from './lib/raw-pipeline/image-utils';
 export * from './lib/raw-pipeline/embedded-preview.service';
 export * from './lib/raw-pipeline/embedded-preview.types';
@@ -31,17 +29,10 @@ export * from './lib/workspace/library-backend.token';
 export * from './lib/workspace/workspace-capabilities';
 export * from './lib/workspace/workspace-persistence';
 export * from './lib/workspace/server-library-io';
-export * from './lib/stack/stack-preference.service';
 export * from './lib/workspace/hosted-workspace.providers';
-export * from './lib/workspace/self-hosted-workspace.providers';
 export * from './lib/workspace/api-base-url.token';
-export * from './lib/api/bun-api-backend.service';
-export * from './lib/workspace/server-api.types';
-export * from './lib/api/filesystem-browse.service';
 export * from './lib/addressing/library-source';
 export * from './lib/addressing/address-for-abs-path';
-export * from './lib/api/folder-crud.service';
-export * from './lib/api/search.service';
 
 // #943 — Edited-image export (render + encode + download, sidecar refreshed)
 export * from './lib/export/image-export.service';
@@ -51,9 +42,6 @@ export * from './lib/export/download-blob';
 
 // #713 — Observability (SigNoz / OpenTelemetry). Config model + IndexedDB
 // cache + the SDK-wiring service + the global Angular error handler.
-export * from './lib/observability/observability-config.model';
-export * from './lib/observability/observability-config-cache';
-export * from './lib/observability/observability.service';
 
 // LAN address discovery — settings CRUD model + the public report shape +
 // the "switch to local network" banner (a redirect-with-handoff-code flow;
@@ -61,8 +49,6 @@ export * from './lib/observability/observability.service';
 // requires a secure context a plain-HTTP LAN address can't provide, so the
 // LAN origin gets its own session via a one-time code instead of silently
 // swapping the API base URL underneath the page).
-export * from './lib/network/network-config.model';
-export * from './lib/network/apns-config.model';
 
 // P5: File System Access API + .maple/ cache protocol
 export * from './lib/folder-access/folder-access.types';
@@ -82,14 +68,12 @@ export * from './lib/xmp/xmp-serializer.service';
 export * from './lib/xmp/xmp-store.service';
 
 // #193 slice 1: canonical Store<T> shape + SidecarStore proof.
-export * from './lib/state/store';
 export * from './lib/xmp/sidecar-idb-cache';
 export * from './lib/xmp/sidecar.store';
 export * from './lib/xmp/sidecar-save-state.service';
 export * from './lib/xmp/single-file-xmp.service';
 export * from './lib/export/single-file-save-notice.vm';
 // People page SWR cache (list + per-person detail).
-export * from './lib/api/people.store';
 
 // P7: Unified SPA shells + all components (moved from browse + editor apps)
 export * from './lib/shells/browse-shell/browse-shell.component';
@@ -171,29 +155,17 @@ export * from './lib/components/image-canvas/image-canvas.service';
 export * from './lib/components/image-canvas/image-canvas.component';
 export * from './lib/components/filmstrip/filmstrip.component';
 
-export * from './lib/auth/auth.service';
-export * from './lib/auth/auth.guard';
-export * from './lib/auth/auth.interceptor';
-export * from './lib/auth/auth-bootstrap';
-export * from './lib/auth/native-handoff';
-export * from './lib/auth/native-handoff-consent.component';
-
 // Deep links (responsive-program #624) — maple:// scheme + HTTPS
 // shim resolved to Angular Router navigations.
 export * from './lib/deep-link/deep-link.service';
 
 // Timeline view (web — Self-Hosted only).
-export * from './lib/state/timeline-state.service';
 
 // #1606 — Batch Metadata web UI (M2)
 export * from './lib/batch-metadata/batch-metadata.types';
-export * from './lib/batch-metadata/batch-metadata.service';
-export * from './lib/batch-metadata/batch-metadata-panel.component';
-export * from './lib/batch-metadata/batch-metadata-confirm-dialog.component';
 
 // #2637 — Inline single-asset rename (grid cell / info panel double-click, F2).
 export * from './lib/workspace/capabilities/asset-rename-capability';
-export * from './lib/rename/asset-rename.service';
 
 // #2644 — Drag assets onto the folder tree to move or copy. Shared
 // components (`asset-grid`, `folder-tree`) depend on `DragMoveCapability` /
@@ -203,7 +175,6 @@ export * from './lib/rename/asset-rename.service';
 // the token with `useExisting: DragMoveService`.
 export * from './lib/workspace/capabilities/drag-move.types';
 export * from './lib/workspace/capabilities/drag-move-capability';
-export * from './lib/drag-move/drag-move.service';
 export * from './lib/workspace/capabilities/drag-move-platform';
 export * from './lib/workspace/capabilities/asset-drag-data';
 export * from './lib/components/drag-move/drag-move-collision-dialog.component';
@@ -221,19 +192,11 @@ export * from './lib/components/drag-move/drag-move-summary-banner.component';
 // directly.
 export * from './lib/workspace/capabilities/trash.types';
 export * from './lib/workspace/capabilities/trash-capability';
-export * from './lib/trash/trash.service';
-export * from './lib/trash/trash-panel.component';
-export * from './lib/trash/trash-list.component';
-export * from './lib/trash/trash-status-banner.component';
-export * from './lib/trash/trash-item-row.component';
-export * from './lib/trash/trash-toolbar.component';
 export * from './lib/components/trash-node-row/trash-node-row.component';
-export * from './lib/trash/trash-delete-confirm-dialog.component';
 
 // M2 — Unified library addressing (MapleAddress + LibrarySource strategy).
 export * from './lib/addressing/maple-address';
 export * from './lib/addressing/library-source';
-export * from './lib/api/http-library-source';
 export * from './lib/addressing/fs-access-library-source';
 export * from './lib/addressing/library-slug-registry';
 export * from './lib/addressing/route-address';

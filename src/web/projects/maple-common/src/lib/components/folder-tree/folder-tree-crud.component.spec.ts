@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { of, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { LibraryStateService } from '../../state/library-state.service';
-import { FolderCrudService } from '../../api/folder-crud.service';
+import { FOLDER_CRUD, type FolderCrud } from './folder-tree-crud-capability';
 import { ApiFolder } from '../../workspace/server-library-io';
 import {
   FolderTreeCrudComponent,
@@ -29,9 +29,9 @@ function makeStateStub() {
 }
 
 interface CrudStubOverrides {
-  mkdir?: FolderCrudService['mkdir'];
-  move?: FolderCrudService['move'];
-  trashFolder?: FolderCrudService['trashFolder'];
+  mkdir?: FolderCrud['mkdir'];
+  move?: FolderCrud['move'];
+  trashFolder?: FolderCrud['trashFolder'];
 }
 
 @Component({
@@ -84,7 +84,7 @@ function setup(crudOverrides: CrudStubOverrides = {}, request?: FolderCrudReques
     imports: [HostComponent],
     providers: [
       { provide: LibraryStateService, useValue: makeStateStub() },
-      { provide: FolderCrudService, useValue: crud },
+      { provide: FOLDER_CRUD, useValue: crud },
     ],
   });
 

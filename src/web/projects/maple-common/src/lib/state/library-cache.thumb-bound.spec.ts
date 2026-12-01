@@ -11,8 +11,6 @@ import { afterEach, describe, it, expect, vi } from 'vitest';
 import { LibraryCache } from './library-cache.service';
 import { LibraryStore } from './library-store.service';
 import { LibrarySelection } from './library-selection.service';
-import { BunApiBackendService } from '../api/bun-api-backend.service';
-import { FilesystemBrowseService } from '../api/filesystem-browse.service';
 import { MapleCacheService } from '../maple-cache/maple-cache.service';
 import { RawPipelineService } from '../raw-pipeline/raw-pipeline.service';
 import { LIBRARY_SOURCE } from '../addressing/library-source';
@@ -25,8 +23,6 @@ function cacheFor(backend: 'self-hosted' | 'hosted'): LibraryCache {
       LibraryCache,
       { provide: LibraryStore, useValue: { backend } },
       { provide: LibrarySelection, useValue: { selectedSourceId: signal('lib:folder_a') } },
-      { provide: BunApiBackendService, useValue: {} },
-      { provide: FilesystemBrowseService, useValue: {} },
       { provide: MapleCacheService, useValue: {} },
       { provide: RawPipelineService, useValue: {} },
       { provide: LIBRARY_SOURCE, useValue: {} },

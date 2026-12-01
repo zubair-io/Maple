@@ -15,12 +15,9 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 import { LibraryStateService } from './library-state.service';
-import { BunApiBackendService } from '../api/bun-api-backend.service';
 import type { ApiFolder } from '../workspace/server-library-io';
-import { LIBRARY_BACKEND } from '../workspace/library-backend.token';
-import { API_BASE_URL } from '../workspace/api-base-url.token';
 import { STORAGE_KEYS } from '@maple-ui/util';
-import { provideSelfHostedWorkspace } from '../workspace/self-hosted-workspace.providers';
+import { provideInTestServerWorkspace } from '../workspace/testing/in-test-server-workspace';
 import type { AssetId } from '../models/asset';
 
 // This spec constructs the real BrowsePreferencesService (via
@@ -66,10 +63,7 @@ describe('LibraryStateService — Self-Hosted picker + addLibraryFolder', () => 
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        provideSelfHostedWorkspace(),
-        { provide: API_BASE_URL, useValue: '/api' },
-        { provide: LIBRARY_BACKEND, useValue: 'self-hosted' },
-        { provide: BunApiBackendService, useValue: api },
+        provideInTestServerWorkspace(api),
       ],
     });
 

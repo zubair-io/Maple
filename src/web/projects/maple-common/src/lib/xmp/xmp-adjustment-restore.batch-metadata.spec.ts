@@ -10,12 +10,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { LibraryStateService } from '../state/library-state.service';
 import { LibraryStore } from '../state/library-store.service';
 import { LIBRARY_SOURCE, type FolderListing } from '../addressing/library-source';
-import { BunApiBackendService } from '../api/bun-api-backend.service';
 import type { ApiFolder } from '../workspace/server-library-io';
-import { LIBRARY_BACKEND } from '../workspace/library-backend.token';
-import { API_BASE_URL } from '../workspace/api-base-url.token';
 import { STORAGE_KEYS } from '@maple-ui/util';
-import { provideSelfHostedWorkspace } from '../workspace/self-hosted-workspace.providers';
+import { provideInTestServerWorkspace } from '../workspace/testing/in-test-server-workspace';
 import { SIDECAR_CACHE } from './sidecar-idb-cache';
 import type { AssetId } from '../models/asset';
 import { defaultAdjustmentModel } from '../models/adjustment-model';
@@ -100,10 +97,7 @@ describe('XmpAdjustmentRestoreService batch metadata sync (#5295)', () => {
       providers: [
         provideHttpClient(),
         provideHttpClientTesting(),
-        provideSelfHostedWorkspace(),
-        { provide: API_BASE_URL, useValue: '/api' },
-        { provide: LIBRARY_BACKEND, useValue: 'self-hosted' },
-        { provide: BunApiBackendService, useValue: api },
+        provideInTestServerWorkspace(api),
         { provide: SIDECAR_CACHE, useValue: new NoopSidecarCache() },
         {
           provide: FolderAccessService,
