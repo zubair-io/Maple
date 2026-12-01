@@ -55,11 +55,20 @@ public struct MuiMobileControlBar: View {
             MuiDivider()
 
             MuiToolDock(
-                entries: tools.map { .item(MuiToolDockItem(id: $0.id, icon: $0.icon, label: $0.label)) },
-                orientation: .horizontal,
-                activeId: $activeToolId,
-                toolSelected: toolSelected
-            )
+                entries: tools.map { tool in
+                    .item(
+                        MuiToolDockItem(
+                            id: tool.id, label: tool.label, isSelected: tool.id == activeToolId,
+                            identifier: "mobile-dock-\(tool.id)"))
+                },
+                horizontal: true,
+                onSelect: { id in
+                    activeToolId = id
+                    toolSelected?(id)
+                }
+            ) { item in
+                MuiToolDockSymbol(name: tools.first { $0.id == item.id }?.icon ?? "circle")
+            }
             .padding(.vertical, MuiTokens.spacingSm)
         }
         .background(MuiTokens.surface)

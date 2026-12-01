@@ -53,11 +53,20 @@ public struct MuiPageEditor: View {
     self._activePhotoId = State(initialValue: photos.first?.id)
   }
 
-  private static let toolEntries: [MuiToolDockEntry] = [
-    .item(MuiToolDockItem(id: "crop", icon: "crop", label: "Crop")),
-    .item(MuiToolDockItem(id: "light", icon: "sun.max", label: "Light")),
-    .item(MuiToolDockItem(id: "color", icon: "paintpalette", label: "Color")),
+  private static let tools = [
+    (id: "crop", symbol: "crop", label: "Crop"),
+    (id: "light", symbol: "sun.max", label: "Light"),
+    (id: "color", symbol: "paintpalette", label: "Color"),
   ]
+
+  private var toolEntries: [MuiToolDockEntry] {
+    Self.tools.map { tool in
+      .item(
+        MuiToolDockItem(
+          id: tool.id, label: tool.label, isSelected: tool.id == activeToolId,
+          identifier: "page-editor-dock-\(tool.id)"))
+    }
+  }
 
   private var controlSliders: [MuiControlSurfaceSlider] {
     guard let tab = adjustmentTabs.first(where: { $0.id == controlTabId }) else { return [] }
@@ -73,8 +82,14 @@ public struct MuiPageEditor: View {
     let vm = buildMuiPageEditorVM(photos: photos, activePhotoId: activePhotoId)
     MuiSplitLayout {
       MuiToolDock(
-        entries: Self.toolEntries, activeId: $activeToolId, toolSelected: handleToolSelected
-      )
+        entries: toolEntries, horizontal: false,
+        onSelect: { id in
+          activeToolId = id
+          handleToolSelected(id)
+        }
+      ) { item in
+        MuiToolDockSymbol(name: Self.tools.first { $0.id == item.id }?.symbol ?? "circle")
+      }
       .padding(MuiTokens.spacingSm)
     } center: {
       VStack(spacing: 0) {
