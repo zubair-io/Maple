@@ -62,7 +62,7 @@ public struct MuiInfoPanel: View {
             } else {
                 ScrollView {
                     VStack(alignment: .leading, spacing: MuiTokens.spacingMd) {
-                        MuiInlineRenameField(value: $filename, accessibilityLabel: "Filename", renamed: renamed)
+                        MuiRenamableName(name: $filename, renamed: renamed)
 
                         if let histogram {
                             MuiHistogram(r: histogram.r, g: histogram.g, b: histogram.b)

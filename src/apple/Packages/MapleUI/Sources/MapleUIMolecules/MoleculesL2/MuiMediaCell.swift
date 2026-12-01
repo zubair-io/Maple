@@ -74,7 +74,7 @@ public struct MuiMediaCell: View {
             .accessibilityLabel(alt)
             .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
 
-            MuiInlineRenameField(value: $filename, accessibilityLabel: "Rename \(filename)", renamed: renamed)
+            MuiRenamableName(name: $filename, renamed: renamed)
             MuiRatingFlags(rating: $rating, flag: $flag)
         }
         .frame(width: size == .sm ? 96 : 140)

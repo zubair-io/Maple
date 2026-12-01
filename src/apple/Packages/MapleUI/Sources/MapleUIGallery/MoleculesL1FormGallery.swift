@@ -15,10 +15,13 @@ extension MoleculesL1GallerySection {
     }
 
     var inlineRenameFieldCard: some View {
-        GallerySpecimenCard(name: "Inline Rename Field", purpose: "Edit-in-place name", builtFrom: "Input, Text") {
+        GallerySpecimenCard(name: "Inline Rename Field", purpose: "Edit-mode filename field", builtFrom: "(none — primitive field)") {
             VStack(alignment: .leading, spacing: MuiTokens.spacingSm) {
-                MuiInlineRenameField(value: .constant("IMG_0042.dng"))
-                MuiInlineRenameField(value: .constant("Locked album"), disabled: true)
+                MuiInlineRenameField(
+                    filename: "IMG_0042.dng", autofocus: false, onCommit: { _ in }, onCancel: {})
+                MuiInlineRenameField(
+                    filename: "IMG_0042.dng", errorText: "A file with that name already exists.",
+                    autofocus: false, onCommit: { _ in }, onCancel: {})
             }
         }
     }
