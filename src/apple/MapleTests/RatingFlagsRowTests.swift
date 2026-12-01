@@ -1,5 +1,5 @@
 // RatingFlagsRowTests.swift — unit tests for the `CullFlag` ↔
-// `MuiRatingFlagState` mapping in `Maple/Views/InfoPanel/RatingFlagsRow.swift`
+// `MuiRatingFlagState` mapping in `MapleLibraryUI/RatingFlagsRow.swift`
 // (Maple UI adoption epic #3019, wave MA3). The row itself is a thin
 // adapter around MapleUI's `MuiRatingFlags`; this file locks down the one
 // piece of real logic left at the app-target layer — translating between

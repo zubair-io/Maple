@@ -29,7 +29,7 @@ let browseGridLogger = Logger(subsystem: "app.justmaple.aperture", category: "br
 #endif
 
 // MARK: - GridDisplayMode
-// Moved to Maple/Views/Grid/ThumbnailImage.swift (#1490 M0).
+// Moved to MapleLibraryUI/ThumbnailImage.swift (#1490 M0).
 
 // MARK: - BrowseGrid View
 
