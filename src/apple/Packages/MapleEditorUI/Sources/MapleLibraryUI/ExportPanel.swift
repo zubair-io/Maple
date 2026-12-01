@@ -11,20 +11,23 @@
 // the task rather than only closing the sheet.
 
 import MapleCore
-import MapleLibraryUI
 import MapleTheme
 import MapleUI
 import SwiftUI
 
-struct ExportPanel: View {
+public struct ExportPanel: View {
   let session: EditSession
+
+  public init(session: EditSession) {
+    self.session = session
+  }
   @Environment(\.dismiss) private var dismiss
   @State private var vm = ExportPanelVM()
   #if os(macOS)
     @State private var showsRecipes = false
   #endif
 
-  var body: some View {
+  public var body: some View {
     NavigationStack {
       Form {
         #if os(macOS)

@@ -13,6 +13,7 @@
 // value type from Foundation's sibling framework with no UI dependency.
 
 import CoreGraphics
+import MapleCanvasUI
 import Foundation
 import MapleCore
 
@@ -114,17 +115,7 @@ public enum PreviewViewVM {
     for asset: AssetRef,
     source: (any ImageSource)?
   ) -> ThumbnailSource {
-    let isPhotoKitBacked: Bool = {
-      // Provenance, when present, is authoritative in BOTH directions.
-      if let provenance = asset.thumbnailProvenance {
-        return provenance == .photoKit
-      }
-      return asset.primaryURL == nil && source is PhotoKitSource
-    }()
-    if isPhotoKitBacked, let localID = asset.stableID {
-      return .photoKit(localID: localID)
-    }
-    return .local(asset, source: source.map(ImageSourceBox.init))
+    ThumbnailSource.route(for: asset, source: source)
   }
 
   // MARK: - Info pane presentation (#2405)

@@ -170,6 +170,7 @@ struct AppShellCenterColumn: View {
           onInfo: onEditorInfo,
           onSelectAsset: onEditorSelectAsset
         )
+        .environment(\.editorExportPanel) { session in AnyView(ExportPanel(session: session)) }
       } else {
         // The session is missing while editing: prime it through the
         // shell's source-aware factory and let `selectedSession` mount

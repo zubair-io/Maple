@@ -131,6 +131,7 @@ SHELL_EXCEPTIONS = {
     "MapleLibraryUI/NativeExportRecipePanel.swift": "a sheet's own title bar and its Cancel and confirm buttons",
     "MapleLibraryUI/PanoMergeView.swift": "a sheet's own title bar and its Cancel and confirm buttons",
     "MapleLibraryUI/PanoSeamEditor.swift": "a sheet's own title bar and its Cancel and confirm buttons",
+    "MapleLibraryUI/ExportPanel.swift": "a sheet's own title bar and its Cancel and confirm buttons",
 }
 SHELL_USE = re.compile(
     rf"\b({'|'.join(SHELL_CONTAINERS)})\b|(@main)\b"

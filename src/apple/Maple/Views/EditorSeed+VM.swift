@@ -3,7 +3,6 @@
 // `EditorSeedLoader`, per the view-model split in pattern #192.
 
 import CoreGraphics
-import MapleLibraryUI
 import MapleCanvasUI
 import Foundation
 import MapleCore
@@ -21,7 +20,7 @@ enum EditorSeedVM {
 
   static func bytes(for asset: AssetRef, source: (any ImageSource)?) async -> Data? {
     await ThumbnailProvider.local()
-      .thumbnail(for: PreviewViewVM.thumbnailSource(for: asset, source: source))
+      .thumbnail(for: ThumbnailSource.route(for: asset, source: source))
   }
 
   /// The display-resolution still Preview shows, for assets with no local
@@ -31,7 +30,7 @@ enum EditorSeedVM {
   /// like Preview's own display tier.
   static func loadDisplayPreview(asset: AssetRef, source: (any ImageSource)?) async -> CGImage? {
     guard asset.primaryURL == nil else { return nil }
-    let route = PreviewViewVM.thumbnailSource(for: asset, source: source)
+    let route = ThumbnailSource.route(for: asset, source: source)
     guard case .local = route else { return nil }
     guard let data = await ThumbnailProvider.local().preview(for: route) else { return nil }
     return await ThumbnailDecoder.decodeFull(data)

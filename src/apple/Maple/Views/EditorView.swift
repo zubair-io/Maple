@@ -64,6 +64,7 @@ struct EditorSurface: View {
 
   /// Presets sheet / popover.
   @State private var presetsOpen = false
+  @Environment(\.editorExportPanel) private var exportPanel
   @State private var presetStore = PresetStore()
 
   /// Export panel (#3403). Owned here, not by the hosts, so the pill's
@@ -233,7 +234,7 @@ struct EditorSurface: View {
     }
     .onChange(of: workflowOpen) { _, open in state.session.workflow.isPresented = open }
     .sheet(isPresented: $showExport) {
-      ExportPanel(session: state.session)
+      exportPanel?(state.session)
     }
     .overlay(alignment: .topTrailing) {
       VStack(alignment: .trailing, spacing: 8) {
