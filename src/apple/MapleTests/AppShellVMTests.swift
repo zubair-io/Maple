@@ -1,5 +1,5 @@
 // AppShellVMTests.swift — unit tests for the pure helpers in
-// `Maple/Views/AppShell+VM.swift` (#3402).
+// `Maple/Shell/AppShell+VM.swift` (#3402).
 //
 // Lives in the MapleTests Xcode target (not MapleCore) because `AppShellVM`
 // and `AppShell.Mode` are declared in the app target — same host-targeted

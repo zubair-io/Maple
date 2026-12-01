@@ -43,7 +43,7 @@ final class EditorAutoResetReachabilityTests: XCTestCase {
       .deletingLastPathComponent()  // MapleCore (package root)
       .deletingLastPathComponent()  // Packages
       .deletingLastPathComponent()  // apple
-    let roots = ["Maple/Views", "Packages/MapleEditorUI/Sources/MapleEditorUI"]
+    let roots = ["Maple", "Packages/MapleEditorUI/Sources/MapleEditorUI"]
       .map { apple.appendingPathComponent($0) }
       .filter { FileManager.default.fileExists(atPath: $0.path) }
     guard !roots.isEmpty else {
