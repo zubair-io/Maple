@@ -12,6 +12,8 @@ on:
     paths:
       - 'src/raw-pipeline/**'
       - 'tools/install-nasm.sh'
+      - 'src/scripts/perf_scorecard*.py'
+      - 'test-fixtures/perf/scorecard-budgets.json'
       - 'tools/test_nlm_wasm_simd.py'
       - 'tools/fixtures/nlm_simd_witness.rs'
       - 'test-fixtures/pano-budgets.json'
@@ -59,6 +61,8 @@ on:
     paths:
       - 'src/raw-pipeline/**'
       - 'tools/install-nasm.sh'
+      - 'src/scripts/perf_scorecard*.py'
+      - 'test-fixtures/perf/scorecard-budgets.json'
       - 'tools/test_nlm_wasm_simd.py'
       - 'tools/fixtures/nlm_simd_witness.rs'
       - 'test-fixtures/pano-budgets.json'
@@ -561,6 +565,35 @@ jobs:
   #     They re-run their `--test` targets with `--nocapture` so the
   #     per-predictor tables land in the CI log; the compile cache is shared
   #     with the cargo-test step, so the duplication costs seconds.
+  perf-gate-core:
+    name: perf-gate-core (1280 px preview and default export against their budgets)
+    timeout-minutes: 45
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Cache cargo registry + raw-pipeline target
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src/raw-pipeline/target
+          key: perf-gate-core-cargo-${{ runner.os }}-${{ hashFiles('src/raw-pipeline/**/Cargo.lock', 'src/raw-pipeline/**/Cargo.toml') }}
+      - name: Install nasm (AV1 encoder x86_64 assembly, #6165)
+        run: bash tools/install-nasm.sh
+      - name: Build the benchmark binaries (release)
+        working-directory: src/raw-pipeline
+        run: |
+          cargo build --release --locked -p raw-ffi --example ffi-perf
+          cargo build --release --locked -p raw-core --features test-support --example perf-audit-dng
+      - name: Scorecard unit tests
+        run: python3 src/scripts/perf_scorecard_test.py
+      - name: Preview and export against the runner budgets (#6147)
+        run: >-
+          python3 src/scripts/perf_scorecard.py --targets preview,export --regressions-only
+          --machine-class "linux-x64 GitHub-hosted ubuntu-24.04"
+
   rust-tests:
     name: rust-tests (cargo test -p raw-core + grey gates)
     runs-on: ubuntu-24.04
