@@ -2,11 +2,7 @@ use super::*;
 
 impl MapleApp {
     pub(super) fn history_shortcuts(&mut self, context: &egui::Context) {
-        if self.cloud.active
-            || self.cloud.downloading
-            || self.before_edit.is_some()
-            || super::zoom::text_is_focused(context)
-        {
+        if self.before_edit.is_some() || super::zoom::text_is_focused(context) {
             return;
         }
         let redo = context.input_mut(|input| {

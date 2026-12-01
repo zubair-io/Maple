@@ -149,17 +149,3 @@ fn opening_a_photo_ends_the_protection_of_the_grid_tiles_it_leaves_behind() {
     }
     assert!(app.thumbnail_cache.contains_key(&photo(0).path));
 }
-
-#[test]
-fn a_cloud_visit_keeps_the_local_grid_tiles_protected_for_the_return() {
-    let context = egui::Context::default();
-    let mut app = wide_grid(&context);
-    settle(&context, &mut app);
-    let laid_out = app.grid_laid_out.clone();
-
-    app.browse = false;
-    app.cloud.active = true;
-    app.poll(&context);
-
-    assert_eq!(app.grid_laid_out, laid_out);
-}

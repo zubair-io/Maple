@@ -64,22 +64,6 @@ fn command_history_shortcuts_preserve_zoom_and_leave_text_undo_to_the_editor() {
     assert_eq!(app.zoom.scale(), 0.0);
     key(&mut app, &context, egui::Modifiers::ALT);
     assert_eq!(app.zoom.scale(), 0.0, "Modified Z must not change zoom");
-    app.cloud.active = true;
-    key(
-        &mut app,
-        &context,
-        egui::Modifiers::CTRL | egui::Modifiers::COMMAND,
-    );
-    assert_eq!(app.document.as_ref().unwrap().model.exposure, 0.75);
-    app.cloud.active = false;
-    app.cloud.downloading = true;
-    key(
-        &mut app,
-        &context,
-        egui::Modifiers::CTRL | egui::Modifiers::COMMAND,
-    );
-    assert_eq!(app.document.as_ref().unwrap().model.exposure, 0.75);
-    app.cloud.downloading = false;
     let text = egui::Id::new("focused-numeric-editor");
     egui::text_edit::TextEditState::default().store(&context, text);
     context.memory_mut(|memory| memory.request_focus(text));

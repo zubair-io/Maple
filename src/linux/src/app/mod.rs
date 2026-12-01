@@ -1,6 +1,5 @@
 //! Native desktop interaction slice of #4317. RAW previews use resident GPU
 //! textures with CPU fallback; full parity/performance qualification remains.
-mod cloud;
 mod comparison;
 mod events;
 mod export_dialog;
@@ -33,17 +32,12 @@ type ExportSelection = (Photo, raw_core::types::adjustment::AdjustmentModel, Pat
 enum Navigation {
     Folder(PathBuf),
     Photo(Photo),
-    CloudDownload(crate::cloud::CloudEntry),
-    CloudReady(Photo, crate::cloud::CloudEntry, bool),
-    CloudBrowse,
 }
 
 pub struct MapleApp {
     zoom: zoom::ZoomCanvas,
-    cloud: cloud::CloudState,
-    cloud_editor: Option<crate::cloud::CloudEntry>,
-    /// Queued saves: session, edit revision and the exact document sent.
-    save_documents: std::collections::VecDeque<(u64, u64, SidecarDocument)>,
+    /// Queued saves: session and edit revision.
+    saves: std::collections::VecDeque<(u64, u64)>,
     /// A merge of the current edit that arrived while another save was in
     /// flight: session, edit revision and the merge, adopted once idle.
     deferred_merge: Option<(u64, u64, Box<crate::sidecar::Merged>)>,
@@ -126,9 +120,7 @@ impl MapleApp {
             context.load_texture("maple-app-icon", icon.image(), egui::TextureOptions::LINEAR);
         Self {
             zoom: Default::default(),
-            cloud: cloud::CloudState::new(context.clone()),
-            cloud_editor: None,
-            save_documents: Default::default(),
+            saves: Default::default(),
             deferred_merge: None,
             pending_navigation: None,
             worker: Worker::with_gpu(context.clone(), gpu),
@@ -233,32 +225,11 @@ impl MapleApp {
         self.auto_pending = None;
         match navigation {
             Navigation::Folder(path) => self.load_folder(path),
-            Navigation::Photo(photo) => {
-                self.cloud_editor = None;
-                self.load_photo(photo);
-            }
-            Navigation::CloudDownload(entry) => self.cloud.request_edit(entry),
-            Navigation::CloudReady(photo, entry, pending_recovery) => {
-                self.load_photo(photo);
-                self.cloud_editor = Some(entry);
-                self.save_failed = pending_recovery;
-                self.cloud.active = false;
-            }
-            Navigation::CloudBrowse => {
-                self.cloud_editor = None;
-                self.selected = None;
-                self.document = None;
-                self.texture = None;
-                self.gpu_texture = None;
-                self.cloud.active = true;
-                self.browse = true;
-            }
+            Navigation::Photo(photo) => self.load_photo(photo),
         }
     }
 
     fn load_folder(&mut self, path: PathBuf) {
-        self.cloud_editor = None;
-        self.cloud.active = false;
         self.invalidate_thumbnails();
         self.busy = true;
         self.status = "Reading folder…".into();
@@ -325,8 +296,7 @@ impl MapleApp {
     fn flush(&mut self) {
         if self.dirty.take().is_some() {
             if let Some(document) = &self.document {
-                self.save_documents
-                    .push_back((self.session, self.edit_revision, document.clone()));
+                self.saves.push_back((self.session, self.edit_revision));
                 self.saving += 1;
                 self.worker
                     .send(Command::Save(self.session, document.clone()));

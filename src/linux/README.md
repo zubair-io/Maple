@@ -76,7 +76,6 @@ All formats use the same desktop file ID, so a per-user AppImage or Flatpak
 installation takes precedence over an installed `.deb` in menus and file
 associations.
 Photos and XMP sidecars are never touched by install, update or removal.
-Cloud credentials require a working Secret Service provider such as GNOME Keyring.
 
 ## Diagnostics
 
@@ -141,17 +140,17 @@ ELF requirements, and is not the Ubuntu 24.04 artifact. A separate fresh release
 built inside Ubuntu Base 24.04.5 requires glibc 2.39 and passes X11 startup
 inside that environment with Ubuntu's Mesa 25.2.8 / LLVM 20.1.2. All 93 native
 tests passed on that baseline at that checkpoint: 41 editor/library tests and
-52 integration tests, with none ignored. These cover sidecar persistence, cloud
-journals, browsing, retained detail, export, resident GPU preview and
+52 integration tests, with none ignored. These cover sidecar persistence,
+browsing, retained detail, export, resident GPU preview and
 compositor pixels. The host build also passes GNOME Wayland startup. These
 checks do not qualify older distributions, camera color, physical-GPU
-performance, real-account cloud access or complete desktop accessibility.
+performance or complete desktop accessibility.
 
 The Linux workflow builds all targets, runs native tests serially with a required
 Mesa Vulkan adapter, and builds the `.deb`, AppImage and Flatpak bundle on
 Ubuntu 24.04. Its small
 committed fixtures check integration and correctness; they do not qualify the
-100MP hardware budget, a real cloud account or color-managed desktop output.
+100MP hardware budget or color-managed desktop output.
 The workflow extracts the `.deb` outside the checkout and launches it under Xvfb,
 requiring a live window with the launched PID, minimum dimensions and Maple's
 desktop class, then under headless Weston with the AT-SPI check below.
@@ -201,14 +200,13 @@ Browse's **Sort by** selector orders the local grid and filmstrip by filename,
 modification time or file size, with a **Descending** toggle. Equal times/sizes
 use filename and path tie-breaks. The order stays selected across folder
 navigation and reloads during the session; sorting does not reopen the selected
-photo, change edits or invalidate path-keyed thumbnails. Cloud order remains
-server-owned.
+photo, change edits or invalidate path-keyed thumbnails.
 
 The desktop editor follows mapleeditor.com's floating top bar, right-hand tool
 rail and single adjustment card. Selecting Light, Color, Effects, Detail or Film
 changes the card; labels and values sit above each slider. Source navigation is
-shown in Browse, leaving the editor canvas behind the floating controls. Library
-connection actions live in the Library menu; Redo and Save XMP are under More.
+shown in Browse, leaving the editor canvas behind the floating controls. Opening a
+folder lives in the Library menu; Redo and Save XMP are under More.
 Panel, canvas, hover, border and accent colors and button radii use shared tokens.
 Auto is the default
 profile; Neutral, ratings and pick/reject flags are selectable. Undo/redo follows
@@ -218,14 +216,13 @@ Auto WB provenance and auto-exposure Off. Edits or navigation invalidate late
 results, and repeat analysis taps are disabled while it runs. Reset is one undoable
 action: it restores known develop
 values and as-shot WB, returns the profile to Auto, and retains crop, rotation,
-ratings, flags and unknown XML. The same save/sync barrier publishes it.
+ratings, flags and unknown XML. The same save barrier publishes it.
 Before / after renders the immutable
 opening model with the live crop, caches one comparison frame, and exposes a
 draggable divider plus a labeled split slider without editing XMP
 or history. The top bar wraps to retain all controls at narrower widths. Ctrl+Z and
 Ctrl+Shift+Z undo/redo document edits; focused text editors retain their own
-undo keys. These shortcuts respect cloud-browse and transfer guards and do not interrupt
-an active editing gesture. Plain F selects Fit and plain Z selects
+undo keys. These shortcuts do not interrupt an active editing gesture. Plain F selects Fit and plain Z selects
 100%; modified keys cannot accidentally change zoom.
 Colour tokens and adjustment ranges/defaults/wire
 keys come directly from raw-core.
@@ -439,87 +436,6 @@ Transparency is rejected explicitly rather than silently flattened. Raster
 previews and JPEG/PNG exports use the same shared edit pipeline; RAW-only
 adjustments still produce a clear unsupported-control error on raster sources.
 
-Cloud browsing is connected through the native **Connect to Maple** dialog.
-Enter the server URL, complete the existing Maple PKCE ceremony in your browser,
-then choose a library. The verifier stays in the process; only the S256 challenge
-and opaque state appear in the browser URL. The worker polls the existing claim
-endpoint, validates the returned state and stores the device refresh token in
-Linux Secret Service through keyring. A working desktop Secret Service is
-required; credential failures are surfaced rather than falling back to plaintext.
-HTTPS is required for public servers; localhost/private LAN IP HTTP is allowed.
-Reverse-proxy path prefixes are retained. HTTP redirects are refused.
-
-The client restores/rotates saved credentials and retries one bearer request
-after a 401. Transient refresh errors retain the credential; only origin 400/401
-rejection deletes it. Cloud browsing uses unified address routes, 500-entry
-cursor pages, a bounded media queue and a session thumbnail cache of 128 entries,
-or the tiles on screen when there are more; a tile on screen is never evicted.
-Eight thumbnail or preview fetches run at once, each decoded where it was fetched;
-a result older than the newest folder visit is dropped. A thumbnail request carries
-the listing's `thumbVersion` as `?v=`, and the 512 px tile is kept under
-`$XDG_CACHE_HOME/maple/cloud-tiles` (256 MiB, least recently used evicted down to
-90%): file names come from the server and the photo's address, the token is stored
-in a small index file beside the bytes, and a tile whose stored token equals the
-listing's is used with no request. A listing without a token always asks the server.
-AVIF derivatives decode through raw-core's patched native decoder. Full-image
-previews, retry, parent/child navigation and explicit credential deletion are
-wired. “Edit original” downloads a photograph into the native editor, with the same
-controls, export and cloud filmstrip. Navigation and closing wait for a confirmed
-XMP save. When the server's XMP changed since the last synchronization, the
-conditional upload's 412 is not the end: the journal reads the current server
-version, applies the edit on top of it with the same shared `reconcile_xmp` merge
-as local saves (based on the last synchronized version, recording the server's
-state as an `external` history entry), publishes the merge to the private local
-sidecar and retries against the new ETag, at most three times. Before publishing
-that copy, the journal durably records the server version it is relative to, so a
-retry that fails or a restart resumes against that version and never treats the
-imported server values as local edits. The copy and every local save compare and
-rename under one process-wide sidecar publication lock. The editor adopts the
-merged document (and rebases its undo and redo states onto it) when no newer edit
-is waiting. A newer local save made while the merge ran supersedes it and merges
-in its own synchronization; when that save finds the merge already published and
-no further edit follows, the editor keeps the merge and adopts it once every save
-in flight has completed. A server sidecar removed by another client, a
-rejected merge, or a server that keeps changing still refuses with local edits
-retained; explicit Reload XMP adopts the server version.
-
-The cloud tests exercise actual HTTP requests against a loopback protocol
-fixture, including PKCE state validation, refresh rotation/rejection/retry,
-address escaping, reverse-proxy prefixes and real AVIF encode/decode. They do
-not prove production server connectivity, browser authentication or native
-Secret Service persistence; those require a real server/account and desktop.
-
-The transfer layer downloads a real original into a private owned directory,
-validates its size, parses the versioned remote XMP and saves through exact-content
-HTTP preconditions. It refuses servers lacking the precondition capability.
-Pending edits and their remote content baseline persist in a private journal
-under the desktop data directory (`maple/cloud-edits`). Journals exclude concurrent
-editors and resume unsynced edits after restart: on the next connection every pending
-journal for that server is checked against live original metadata before synchronization.
-A failed resume preserves the journal and reports it without blocking other photos.
-Opening its photograph exposes Save XMP and Reload XMP recovery immediately; active
-pending edits still prevent navigation until synchronized or explicitly reloaded.
-Changed remote originals are refused while their pending edits remain on disk.
-Credentials stay in Secret Service.
-
-For cross-process qualification against the actual Maple API XMP routes (the
-merged document carries a `papp:Workflow` record, so the route needs a current
-native library: build it with `src/api/scripts/build-raw-ffi.sh` or point
-`MAPLE_NATIVE_LIB` at a fresh `libraw_ffi` build):
-
-```bash
-(cd src/api && bun install)
-cargo run --manifest-path src/linux/Cargo.toml --example cloud-transaction -- /path/to/bun
-```
-
-The example starts a disposable Elysia fixture using the real route implementation
-and committed synthetic RAW, downloads it, conditionally creates an XMP, simulates
-an external edit and proves conflict rejection, size-mismatch rejection and original
-immutability, the shared merge of a changed server XMP, refusal when the server
-sidecar was removed, durable resume and explicit reload. Browser auth and Secret
-Service use explicit test fixtures in this example; the sidecar layer uses real
-files and real API writes throughout.
-
 The preview worker keeps one pending slider snapshot rather than queuing every
 tick. A newer tick replaces that snapshot; results superseded during a CPU
 develop are discarded. Save/export/file commands preserve their order and exact
@@ -569,7 +485,7 @@ cargo test --locked --manifest-path src/linux/Cargo.toml --lib -- --ignored --no
 - `thumb-cost embedded fixture=F … median_ms=…` is extracting the camera's
   embedded preview and resizing it to 256 px, for RAW files you pass; a file
   without one prints `no embedded preview in this file`.
-- `cloud-filmstrip-frame`, `editor-filmstrip-frame` and
+- `editor-filmstrip-frame` and
   `editor-filmstrip-arrival-frame` give the minimum and median of 30 headless
   frames over 2,000 items. The arrival frame is one in which a thumbnail has just
   arrived; `editor-filmstrip-arrival-frame-names-measured-again` repeats it with

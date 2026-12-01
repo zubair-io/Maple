@@ -11,8 +11,6 @@ pub mod jobs;
 
 pub mod export;
 
-pub mod cloud;
-
 pub mod white_balance;
 
 pub mod auto_adjust;
