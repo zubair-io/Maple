@@ -87,7 +87,7 @@ class SidecarLockTest {
         val other = launch { lock.shared { release.await() } }
         advanceUntilIdle()
         var repaired = false
-        val repair = launch { lock.reading(false, { true }) { repaired = true } }
+        val repair = launch { lock.reading({ true }) { repaired = true } }
         advanceUntilIdle()
 
         assertFalse("a repairing read waits for every shared reader", repaired)
@@ -140,40 +140,5 @@ class SidecarLockTest {
 
         assertEquals(4, most)
         assertEquals(0, inside)
-    }
-
-    @Test
-    fun networkReadsRunOneAtATimeWhileStorageReadsShare() = runTest {
-        val lock = SidecarLock()
-        val release = CompletableDeferred<Unit>()
-        var network = 0
-        var mostNetwork = 0
-        var storage = 0
-        var mostStorage = 0
-        repeat(5) {
-            launch {
-                lock.reading(true, { false }) {
-                    mostNetwork = maxOf(mostNetwork, ++network)
-                    release.await()
-                    network--
-                }
-            }
-        }
-        repeat(3) {
-            launch {
-                lock.reading(false, { false }) {
-                    mostStorage = maxOf(mostStorage, ++storage)
-                    release.await()
-                    storage--
-                }
-            }
-        }
-        advanceUntilIdle()
-        release.complete(Unit)
-        advanceUntilIdle()
-
-        assertEquals("as on main, one cloud sidecar request at a time", 1, mostNetwork)
-        assertEquals(3, mostStorage)
-        assertEquals(0, network)
     }
 }

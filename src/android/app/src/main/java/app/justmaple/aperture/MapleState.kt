@@ -46,8 +46,6 @@ data class MapleState(
     val cropAspectSwapped: Boolean = false,
     val autoWhiteBalanceInFlight: Boolean = false,
     val userPresets: List<app.justmaple.aperture.ui.BuiltInPreset> = emptyList(),
-    val cloudSigningIn: Boolean = false,
-    val cloudConnectionsVersion: Int = 0,
     val copiedSettings: CopiedSettings? = null,
     /** The mask layer the panel and overlay address; selection adds no history. */
     val maskSelection: Int? = null,

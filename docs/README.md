@@ -35,14 +35,13 @@ cloud editor, build/package commands and current qualification limits.
 
 ## Platforms
 
-| Doc                                                            | Covers                                                                                                                                                                  |
-| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [apple.md](apple.md)                                           | The Xcode project and its local-only app, the three local packages, the xcframework build, the render path, sources, and the UI test harnesses.                         |
-| [web.md](web.md)                                               | The Angular workspace: the `maple-syrup` app, `maple-common`, the render worker, WASM build and sync, service worker, tests, deployment.                                |
-| [windows.md](windows.md)                                       | The WinUI 3 shell, its P/Invoke surface onto the Rust core, File Explorer integration, tests, and CI.                                                                   |
-| [android-documents-provider.md](android-documents-provider.md) | Maple Cloud in the Android Files app and pickers: roots and document IDs, downloads, thumbnails, write rules, trash, change notification, auth, and its real-API tests. |
-| [Android](../src/android/README.md)                            | The native Compose phone/tablet app, JNI pipeline, sources, non-destructive sidecars, Browse selection and recoverable batch paste, builds and device qualification.    |
-| [Android distribution](../src/android/DISTRIBUTION.md)         | Android build prerequisites, ABI packaging, signing, Play publication and CI device qualification.                                                                      |
+| Doc                                                    | Covers                                                                                                                                                               |
+| ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [apple.md](apple.md)                                   | The Xcode project and its local-only app, the three local packages, the xcframework build, the render path, sources, and the UI test harnesses.                      |
+| [web.md](web.md)                                       | The Angular workspace: the `maple-syrup` app, `maple-common`, the render worker, WASM build and sync, service worker, tests, deployment.                             |
+| [windows.md](windows.md)                               | The WinUI 3 shell, its P/Invoke surface onto the Rust core, File Explorer integration, tests, and CI.                                                                |
+| [Android](../src/android/README.md)                    | The native Compose phone/tablet app, JNI pipeline, sources, non-destructive sidecars, Browse selection and recoverable batch paste, builds and device qualification. |
+| [Android distribution](../src/android/DISTRIBUTION.md) | Android build prerequisites, ABI packaging, signing, Play publication and CI device qualification.                                                                   |
 
 ## Maple server (moved to Just Maple)
 

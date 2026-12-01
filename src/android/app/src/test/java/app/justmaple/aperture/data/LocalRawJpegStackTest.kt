@@ -161,16 +161,6 @@ class LocalRawJpegStackTest {
         assertEquals("Caf\u00e9.xmp", tiles[1].sidecarName)
     }
 
-    @Test
-    fun onlyAnOpenLocalFolderRelistsWhenTheSwitchFlips() {
-        val local = Folder(folder, "Trip")
-        val cloud = Folder(Uri.parse("maple-cloud://server/library"), "Library")
-
-        assertEquals(local, RawJpegPairing.folderToRelist(local))
-        assertNull(RawJpegPairing.folderToRelist(cloud))
-        assertNull(RawJpegPairing.folderToRelist(null))
-    }
-
     private companion object {
         const val AUTHORITY = "app.justmaple.aperture.test.local-stack"
         val files =

@@ -127,7 +127,6 @@ TS_TABLES_OUT="src/web/projects/maple-common/src/lib/generated/adjustment-tables
 # Panorama stitch memory model (#5835): maple-pano refuses on it, the Apple merge sheet sizes the output with it.
 "$BIN" --schema pano-memory --target swift --out "src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/PanoMemory+Generated.swift"
 "$BIN" --schema seam-constraints --target swift --out "src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/SeamConstraints+Generated.swift"
-"$BIN" --schema seam-constraints --target kotlin --out "src/android/app/src/main/java/app/justmaple/aperture/generated/SeamConstraintsSchema.kt"
 "$BIN" --schema maple-id --target swift --out "src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/MapleIdDerivationVersion+Generated.swift"
 "$BIN" --schema maple-id --target ts --out "src/web/projects/maple-common/src/lib/generated/maple-id-derivation-version.generated.ts"
 "$BIN" --schema filename --target swift --out "src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/FilenameVocabulary+Generated.swift"

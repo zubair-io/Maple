@@ -51,11 +51,6 @@ class MainActivity : ComponentActivity() {
         model.handlePhotoKey(event, keyTargets) || super.onKeyShortcut(keyCode, event)
 
     private fun openIntent(intent: Intent) {
-        if (intent.action == Intent.ACTION_VIEW && intent.data?.scheme == "maple-app") {
-            model.completeCloud(intent.data!!)
-            setIntent(Intent(this, MainActivity::class.java))
-            return
-        }
         val uri =
             when (intent.action) {
                 Intent.ACTION_VIEW -> intent.data

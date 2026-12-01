@@ -144,18 +144,16 @@ class LayoutWalkthroughTest {
         compose.onNodeWithContentDescription("Back").performClick()
         compose.waitUntil(30_000) { model.state.value.mode == PhotoMode.Browse }
         compose.onNodeWithContentDescription("Settings").performClick()
-        compose.onNodeWithText("Cloud").assertIsDisplayed()
+        compose.onNodeWithText("Sources").assertIsDisplayed()
         compose.captureWalkthrough("04-settings")
         compose.onNode(hasText("General") and hasClickAction()).performClick()
         compose.onNodeWithText("Show filmstrip").assertIsDisplayed()
         compose.onNodeWithContentDescription("Back to Settings").performClick()
-        compose.onNodeWithText("Cloud").performClick()
+        compose.onNodeWithText("Sources").performClick()
         compose
-            .onNode(
-                hasText("Add Maple Cloud server") and hasAnyAncestor(hasTestTag("settings-sheet"))
-            )
+            .onNode(hasText("Add folder…") and hasAnyAncestor(hasTestTag("settings-sheet")))
             .assertIsDisplayed()
-        compose.captureWalkthrough("05-settings-cloud")
+        compose.captureWalkthrough("05-settings-sources")
         compose.onNodeWithContentDescription("Close Settings").performClick()
         compose.onNodeWithTag("settings-sheet").assertDoesNotExist()
         assertFalse(model.state.value.dirty)

@@ -6,7 +6,6 @@ import android.os.ParcelFileDescriptor
 import android.provider.DocumentsContract
 import android.system.Os
 import android.system.OsConstants
-import app.justmaple.aperture.cloud.CloudLibrary
 import app.justmaple.aperture.ui.ExportColorSpace
 import app.justmaple.aperture.ui.ExportOptions
 import java.io.File
@@ -96,20 +95,18 @@ internal class PhotoExport(private val context: Context, private val library: Ph
             check(OsConstants.S_ISREG(targetStat.st_mode)) {
                 "Choose a destination that supports safe file export"
             }
-            if (!CloudLibrary.isCloud(photo.uri)) {
-                resolver.openFileDescriptor(photo.uri, "r")?.use { original ->
-                    val sourceStat = Os.fstat(original.fileDescriptor)
-                    check(OsConstants.S_ISREG(sourceStat.st_mode)) {
-                        "This provider cannot verify a safe export destination"
-                    }
-                    check(
-                        sourceStat.st_dev != targetStat.st_dev ||
-                            sourceStat.st_ino != targetStat.st_ino
-                    ) {
-                        "Originals cannot be overwritten"
-                    }
-                } ?: error("The original is unavailable; export was not written")
-            }
+            resolver.openFileDescriptor(photo.uri, "r")?.use { original ->
+                val sourceStat = Os.fstat(original.fileDescriptor)
+                check(OsConstants.S_ISREG(sourceStat.st_mode)) {
+                    "This provider cannot verify a safe export destination"
+                }
+                check(
+                    sourceStat.st_dev != targetStat.st_dev ||
+                        sourceStat.st_ino != targetStat.st_ino
+                ) {
+                    "Originals cannot be overwritten"
+                }
+            } ?: error("The original is unavailable; export was not written")
             Os.ftruncate(target.fileDescriptor, 0)
             Os.lseek(target.fileDescriptor, 0, OsConstants.SEEK_SET)
             // The stream owns a duplicate of the checked descriptor, with the same inode

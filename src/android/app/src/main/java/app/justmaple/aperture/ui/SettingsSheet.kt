@@ -23,8 +23,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import app.justmaple.aperture.*
-import app.justmaple.aperture.cloud.CloudLibrary
-import app.justmaple.aperture.data.RawJpegPairing
 
 /** Grouped destinations mirror the Apple sheet; only implemented panes are exposed (#4623). */
 @Composable
@@ -32,7 +30,6 @@ internal fun SettingsSheet(
     model: MapleViewModel,
     state: MapleState,
     onFolder: () -> Unit,
-    onCloud: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var pane by rememberSaveable { mutableStateOf<String?>(null) }
@@ -88,15 +85,8 @@ internal fun SettingsSheet(
                         when (pane) {
                             null -> {
                                 SettingsGroup("General") {
-                                    SettingsDestination("General", Icons.Outlined.Settings) {
+                                    SettingsDestination("General", Icons.Outlined.Settings, last = true) {
                                         pane = "General"
-                                    }
-                                    SettingsDestination(
-                                        "Cloud",
-                                        Icons.Outlined.Cloud,
-                                        last = true,
-                                    ) {
-                                        pane = "Cloud"
                                     }
                                 }
                                 SettingsGroup("Files") {
@@ -144,7 +134,7 @@ internal fun SettingsSheet(
                                                 fontSize = 16.sp,
                                             )
                                             Text(
-                                                "A RAW and a JPEG with the same name in one folder show as one image, the RAW. Turn off to show both files as separate images. Applies to local folders; each Maple Cloud server keeps its own setting.",
+                                                "A RAW and a JPEG with the same name in one folder show as one image, the RAW. Turn off to show both files as separate images.",
                                                 color = MapleColors.muted,
                                                 fontSize = 13.sp,
                                             )
@@ -154,8 +144,7 @@ internal fun SettingsSheet(
                                             { value ->
                                                 stackRawJpeg = value
                                                 model.library.stackRawJpeg = value
-                                                RawJpegPairing.folderToRelist(state.folder)
-                                                    ?.let { model.browse(it) }
+                                                state.folder?.let { model.browse(it) }
                                             },
                                             Modifier.testTag("settings-stack-raw-jpeg").semantics {
                                                 contentDescription =
@@ -169,60 +158,26 @@ internal fun SettingsSheet(
                                     color = MapleColors.muted,
                                 )
                             }
-                            "Cloud" ->
-                                SettingsGroup("Maple Cloud") {
-                                    state.sources
-                                        .filter { CloudLibrary.isCloud(it.uri) }
-                                        .forEach { server ->
-                                            Row(
-                                                Modifier.fillMaxWidth()
-                                                    .padding(
-                                                        start = 16.dp,
-                                                        end = 8.dp,
-                                                        top = 8.dp,
-                                                        bottom = 8.dp,
-                                                    ),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                            ) {
-                                                Text(server.name, Modifier.weight(1f))
-                                                TextButton({ model.disconnectCloud(server) }) {
-                                                    Text("Disconnect")
-                                                }
-                                            }
-                                            HorizontalDivider(
-                                                color = MapleColors.border,
-                                                thickness = .5.dp,
-                                            )
-                                        }
-                                    SettingsDestination(
-                                        "Add Maple Cloud server",
-                                        Icons.Outlined.AddCircleOutline,
-                                        last = true,
-                                        onClick = onCloud,
-                                    )
-                                }
                             "Sources" ->
                                 SettingsGroup("Folders") {
-                                    state.sources
-                                        .filterNot { CloudLibrary.isCloud(it.uri) }
-                                        .forEach { folder ->
-                                            Row(
-                                                Modifier.fillMaxWidth().padding(16.dp),
-                                                verticalAlignment = Alignment.CenterVertically,
-                                            ) {
-                                                Icon(
-                                                    Icons.Outlined.Folder,
-                                                    null,
-                                                    tint = MapleColors.muted,
-                                                )
-                                                Spacer(Modifier.width(12.dp))
-                                                Text(folder.name)
-                                            }
-                                            HorizontalDivider(
-                                                color = MapleColors.border,
-                                                thickness = .5.dp,
+                                    state.sources.forEach { folder ->
+                                        Row(
+                                            Modifier.fillMaxWidth().padding(16.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                        ) {
+                                            Icon(
+                                                Icons.Outlined.Folder,
+                                                null,
+                                                tint = MapleColors.muted,
                                             )
+                                            Spacer(Modifier.width(12.dp))
+                                            Text(folder.name)
                                         }
+                                        HorizontalDivider(
+                                            color = MapleColors.border,
+                                            thickness = .5.dp,
+                                        )
+                                    }
                                     SettingsDestination(
                                         "Add folder…",
                                         Icons.Outlined.CreateNewFolder,

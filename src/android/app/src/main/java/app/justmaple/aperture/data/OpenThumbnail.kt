@@ -12,7 +12,7 @@ internal class OpenThumbnail(val file: File?, val input: FileInputStream) : Clos
 
     companion object {
         // All library instances share this process cache. Publication, open and eviction
-        // are atomic with respect to each other; network and decoding stay concurrent.
+        // are atomic with respect to each other; rendering and decoding stay concurrent.
         val lock = Any()
     }
 }

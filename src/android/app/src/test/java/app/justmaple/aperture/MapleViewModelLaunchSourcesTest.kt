@@ -163,16 +163,14 @@ class MapleViewModelLaunchSourcesTest {
             .getSharedPreferences("maple-library", android.content.Context.MODE_PRIVATE)
             .edit().putStringSet("sources", emptySet()).commit()
 
-        model.disconnectCloud(Folder(Uri.parse("maple-cloud://none"), "None"))
-        model.await("a mutation computed fresh sources") { !it.sourcesPending }
-        val photoFile = File(RuntimeEnvironment.getApplication().cacheDir, "stale-read.jpg").apply { writeBytes(byteArrayOf(1, 2, 3)) }
-        model.openSingle(Uri.fromFile(photoFile))
+        model.remember(Uri.parse("content://com.example.docs/tree/c"))
+        val remembered = model.await("a mutation computed fresh sources") { !it.sourcesPending }.sources.single()
         release.countDown()
 
-        // openSingle runs only once the launch read has landed or been dropped.
-        val settled = model.await("the launch read is settled") { it.selected != null && !it.loading }
+        // The remembered folder's browse runs only once the launch read has landed or been dropped.
+        val settled = model.await("the launch read is settled") { it.folder == remembered && !it.loading }
 
-        assertTrue("the stale launch read must not replace the fresher sources", settled.sources.isEmpty())
+        assertEquals("the stale launch read must not replace the fresher sources", listOf(remembered), settled.sources)
     }
 
     @Test

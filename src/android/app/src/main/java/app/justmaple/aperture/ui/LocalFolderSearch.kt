@@ -13,7 +13,7 @@ import androidx.compose.ui.unit.dp
 import app.justmaple.aperture.MapleState
 import app.justmaple.aperture.MapleViewModel
 
-/** Search without a server: names in the open folder. Not drawn while the saved sources are still being read. */
+/** Names in the open folder. Not drawn while the saved sources are still being read. */
 @Composable
 internal fun LocalFolderSearch(
     query: String,

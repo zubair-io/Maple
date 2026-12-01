@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Frame times while swiping a grid of photos: dumpsys gfxinfo before and after. For emulators only: it
-# installs over the app and replaces its saved sources and cloud sign-ins for the run, then restores them
+# installs over the app and replaces its saved sources for the run, then restores them
 # (refuses a serial that is not emulator-<port> unless TIMING_ALLOW_DEVICE=1).
 #   scripts/timing-scroll.sh <serial> <app.apk> <androidTest.apk> [photos] [swipes]
 # The swipes start once the app has drawn and then stopped drawing for three seconds (at most 60 s). That

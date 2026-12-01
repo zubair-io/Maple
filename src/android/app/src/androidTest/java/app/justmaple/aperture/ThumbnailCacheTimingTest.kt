@@ -19,26 +19,21 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ThumbnailCacheTimingTest {
     private companion object {
-        const val INDEX_BYTES = 100
         const val HEADROOM_BYTES = 20_000
     }
 
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
 
+    private fun entry(folder: File, index: Int) = File(folder, "${PhotoLibrary.digest("timing-key-$index")}.jpg")
+
     private fun addEntry(folder: File, index: Int, payloadBytes: Int, modified: Long) {
-        val key = PhotoLibrary.digest("timing-key-$index")
-        val content = PhotoLibrary.digest("timing-content-$index")
-        File(folder, "cloud-$key.json").apply {
-            writeText("""{"content":"$content","etag":"e$index"}""")
-            setLastModified(modified)
-        }
-        File(folder, "cloud-$key-$content.avif").apply {
+        entry(folder, index).apply {
             writeBytes(ByteArray(payloadBytes))
             setLastModified(modified)
         }
     }
 
-    private fun payload(files: Int, share: Double) = (PhotoLibrary.THUMBNAIL_BYTES * share / files).toInt() - INDEX_BYTES
+    private fun payload(files: Int, share: Double) = (PhotoLibrary.THUMBNAIL_BYTES * share / files).toInt()
 
     @Test
     fun trimmingAThumbnailCacheAtAndUnderItsBudget() {
@@ -47,7 +42,7 @@ class ThumbnailCacheTimingTest {
         val under = File(context.cacheDir, "timing-thumbnails-under").apply { deleteRecursively(); mkdirs() }
         try {
             val start = System.currentTimeMillis() - 10_000_000
-            val fullPayload = ((PhotoLibrary.THUMBNAIL_BYTES - HEADROOM_BYTES) / (entries - 1)).toInt() - INDEX_BYTES
+            val fullPayload = ((PhotoLibrary.THUMBNAIL_BYTES - HEADROOM_BYTES) / (entries - 1)).toInt()
             repeat(entries - 1) { addEntry(folder, it, fullPayload, start + it * 1000L) }
             repeat(entries) { addEntry(under, it, payload(entries, .25), start + it * 1000L) }
             Timing.fact("cache.setup", "entries=$entries files=${folder.listFiles()!!.size} bytes=${folder.listFiles()!!.sumOf { it.length() }} budget=${PhotoLibrary.THUMBNAIL_BYTES}")
@@ -56,14 +51,14 @@ class ThumbnailCacheTimingTest {
             repeat(Timing.rounds) { round ->
                 val index = entries + round
                 addEntry(folder, index, fullPayload, System.currentTimeMillis())
-                val newest = File(folder, "cloud-${PhotoLibrary.digest("timing-key-$index")}-${PhotoLibrary.digest("timing-content-$index")}.avif")
+                val newest = entry(folder, index)
                 val before = folder.listFiles()!!.size
                 over += Timing.millis { trimCache(folder, PhotoLibrary.THUMBNAIL_BYTES, setOf(newest)) }.second
                 assertTrue("An over-budget trim must evict", folder.listFiles()!!.size < before)
                 within += Timing.millis { trimCache(under, PhotoLibrary.THUMBNAIL_BYTES, emptySet()) }.second
             }
-            Timing.report("cache.trim.over-budget-one-eviction", "ms", over, "1,600 thumbnails with index files (3,200 files) at 64 MiB; trim after one insert evicts the oldest")
-            Timing.report("cache.trim.within-budget", "ms", within, "3,200 files, 25% of the budget: the early return from wave 1")
+            Timing.report("cache.trim.over-budget-one-eviction", "ms", over, "1,600 thumbnails at 64 MiB; trim after one insert evicts the oldest")
+            Timing.report("cache.trim.within-budget", "ms", within, "1,600 files, 25% of the budget: the early return from wave 1")
         } finally {
             folder.deleteRecursively()
             under.deleteRecursively()

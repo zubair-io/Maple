@@ -6,8 +6,6 @@ import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.SystemClock
 import androidx.documentfile.provider.DocumentFile
-import app.justmaple.aperture.cloud.CloudLibrary
-import app.justmaple.aperture.cloud.CloudTransport
 import java.io.File
 import java.io.FileInputStream
 import java.io.InputStream
@@ -30,9 +28,7 @@ data class Photo(
     val modified: Long,
     val parent: Uri?,
     val contentDigest: String? = null,
-    val assetId: String? = null,
     val companion: Photo? = null,
-    val thumbToken: String? = null,
 ) {
     val extension
         get() = name.substringAfterLast('.', "").lowercase()
@@ -50,22 +46,15 @@ data class LibraryListing(val folders: List<Folder>, val photos: List<Photo>)
 
 data class LoadedSidecar(val document: XmpDocument, val baseline: String?)
 
-class PhotoLibrary internal constructor(
+class PhotoLibrary(
     private val context: Context,
-    clock: () -> Long,
-    val cloud: CloudLibrary,
-    derivativeCache: (CloudTransport, File) -> CloudDerivativeCache,
+    clock: () -> Long = SystemClock::elapsedRealtime,
 ) {
-    constructor(
-        context: Context,
-        clock: () -> Long = SystemClock::elapsedRealtime,
-    ) : this(context, clock, CloudLibrary(context), { http, folder -> CloudDerivativeCache(http, folder) })
 
     private val preferences = context.getSharedPreferences("maple-library", Context.MODE_PRIVATE)
     internal val local = LocalDocuments(context, clock)
     internal val saf = SafSidecars(context, local)
     private val shared = FolderDerivativeCache(context, local)
-    private val derivatives = derivativeCache(cloud.http, File(context.cacheDir, "thumbnails"))
     internal val tiles =
         ThumbnailTiles(ThumbnailBitmapCache.forDevice(context)) { photo, edge ->
             withThumbnail(photo, edge) { _, input ->
@@ -83,9 +72,8 @@ class PhotoLibrary internal constructor(
                         .getOrNull()
                         ?.let { Folder(it.uri, it.name ?: "Folder") }
                 }
-                .sortedBy { it.name.lowercase() } + cloud.sources
+                .sortedBy { it.name.lowercase() }
 
-    /** Local document-tree folders only; a Maple Cloud folder follows its server's setting. */
     var stackRawJpeg: Boolean
         get() = preferences.getBoolean("stack-raw-jpeg", true)
         set(value) = preferences.edit().putBoolean("stack-raw-jpeg", value).apply()
@@ -106,7 +94,6 @@ class PhotoLibrary internal constructor(
 
     suspend fun list(folder: Uri): LibraryListing =
         withContext(Dispatchers.IO) {
-            if (CloudLibrary.isCloud(folder)) return@withContext cloud.list(folder)
             local.invalidate(folder)
             val entries = local.list(folder, fresh = true)
             LibraryListing(
@@ -127,11 +114,7 @@ class PhotoLibrary internal constructor(
             )
         }
 
-    suspend fun folders(folder: Uri): List<Folder> =
-        withContext(Dispatchers.IO) {
-            if (CloudLibrary.isCloud(folder)) cloud.list(folder).folders.filter { it.name != ".." }
-            else local.folders(folder)
-        }
+    suspend fun folders(folder: Uri): List<Folder> = withContext(Dispatchers.IO) { local.folders(folder) }
 
     suspend fun single(uri: Uri): Photo =
         withContext(Dispatchers.IO) {
@@ -230,12 +213,9 @@ class PhotoLibrary internal constructor(
             }
             val temporary = File.createTempFile("import-", ".tmp", folder)
             try {
-                if (CloudLibrary.isCloud(photo.uri))
-                    temporary.outputStream().use { cloud.copyOriginal(photo, it) }
-                else
-                    context.contentResolver.openInputStream(photo.uri)?.use { input ->
-                        temporary.outputStream().use { copyWhileActive(input, it) }
-                    } ?: error("Read permission was revoked for ${photo.name}")
+                context.contentResolver.openInputStream(photo.uri)?.use { input ->
+                    temporary.outputStream().use { copyWhileActive(input, it) }
+                } ?: error("Read permission was revoked for ${photo.name}")
                 check(temporary.renameTo(file)) { "Could not stage ${photo.name}" }
             } finally {
                 temporary.delete()
@@ -308,7 +288,7 @@ class PhotoLibrary internal constructor(
 
     private suspend fun thumbnail(photo: Photo, edge: Int): OpenThumbnail {
         val folder = File(context.cacheDir, "thumbnails").apply { mkdirs() }
-        if (photo.parent != null && !CloudLibrary.isCloud(photo.uri)) {
+        if (photo.parent != null) {
             val result =
                 shared.load(edge, { fresh -> folderCacheSource(photo, fresh) }) { source, target, tier ->
                     withPreview(source.photo, tier.edge) { input ->
@@ -327,27 +307,6 @@ class PhotoLibrary internal constructor(
             } catch (failure: Throwable) {
                 result.image.close()
                 throw failure
-            }
-        }
-        if (CloudLibrary.isCloud(photo.uri) && derivatives.serves(edge)) {
-            val remote =
-                try {
-                    // A tile saved here is newer than its listing's token, so only the server can say what it shows.
-                    derivatives.load(if (savedHere(photo) > 0) photo.copy(thumbToken = null) else photo, edge)
-                } catch (unconverted: CloudDerivativeUnconverted) {
-                    if (unconverted.inserted)
-                        trimCache(folder, THUMBNAIL_BYTES, setOf(unconverted.payload, unconverted.index))
-                    null
-                }
-            if (remote != null) {
-                try {
-                    if (remote.inserted)
-                        trimCache(folder, THUMBNAIL_BYTES, setOfNotNull(remote.image.file, remote.index))
-                    return remote.image
-                } catch (failure: Throwable) {
-                    remote.image.close()
-                    throw failure
-                }
             }
         }
         val sidecar = readingSidecar(photo) { readSidecar(photo) }
@@ -392,8 +351,7 @@ class PhotoLibrary internal constructor(
         )
 
     internal fun readSidecar(photo: Photo, fresh: Boolean = false): String? =
-        if (CloudLibrary.isCloud(photo.uri)) cloud.readSidecar(photo)
-        else if (photo.parent == null)
+        if (photo.parent == null)
             privateSidecar(photo).takeIf { it.exists() }?.let { XmpEncoding.decode(it.readBytes()) }
         else saf.read(photo, fresh)
 
@@ -420,12 +378,9 @@ class PhotoLibrary internal constructor(
     }
 
     internal suspend fun <T> readingSidecar(photo: Photo, read: suspend () -> T): T =
-        io.reading(
-            CloudLibrary.isCloud(photo.uri),
-            { photo.parent != null && !CloudLibrary.isCloud(photo.uri) && saf.recoveryPending(photo) },
-        ) {
+        io.reading({ photo.parent != null && saf.recoveryPending(photo) }) {
             // Only a read that repairs an interrupted save gets here pending, and nothing else can run beside it.
-            val repairs = photo.parent != null && !CloudLibrary.isCloud(photo.uri) && saf.recoveryPending(photo)
+            val repairs = photo.parent != null && saf.recoveryPending(photo)
             try {
                 read()
             } finally {
@@ -437,7 +392,7 @@ class PhotoLibrary internal constructor(
         buildMap { scanSidecars(photos, { null }) { photo, scanned -> scanned.loaded?.let { put(photo.uri.toString(), it) } } }
 
     private fun sidecarId(photo: Photo) =
-        if (photo.parent != null && !CloudLibrary.isCloud(photo.uri))
+        if (photo.parent != null)
             "${photo.parent}|${RawJpegPairing.sidecarKey(photo.sidecarName)}"
         else photo.uri.toString()
 
@@ -458,8 +413,6 @@ class PhotoLibrary internal constructor(
         io.exclusive {
             withContext(Dispatchers.IO) {
                 wasWritten(photo)
-                if (CloudLibrary.isCloud(photo.uri))
-                    return@withContext cloud.save(photo, document, baseline)
                 val xml = document.serialize()
                 if (photo.parent != null) saf.save(photo, xml, baseline)
                 else {
@@ -486,7 +439,7 @@ class PhotoLibrary internal constructor(
         private val saves = ConcurrentHashMap<String, Int>()
         private val originals = Mutex()
 
-        /** The `cacheDir/thumbnails` budget, shared with the documents provider. */
+        /** The `cacheDir/thumbnails` budget. */
         const val THUMBNAIL_BYTES = 64L * 1024 * 1024
         private const val COPY_CHUNK_BYTES = 1024 * 1024
         val EXTENSIONS =

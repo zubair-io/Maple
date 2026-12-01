@@ -485,37 +485,6 @@ seams after clearing or removing the final region.
 
 The merge dialog cancels a stitch it stops watching (#5517, #5641): "Cancel job", the host hiding the dialog, and the dialog being destroyed each send `DELETE /api/pano/jobs/:id` while the job is queued or running, using the id from the create response (so it works before the first status poll, and a create response that lands after the dialog went away is cancelled on arrival); a job that already finished, failed or was cancelled gets no request, and neither does one whose status poll failed.
 
-### Android client (#5994)
-
-Browse a connected server's folder, choose **Select**, check two or more photos and choose **Merge to
-panorama…**. The server stitches; Android never does (`PanoramaSession.kt`, `PanoramaSheet.kt`). The
-sheet reads `GET /api/pano/config`, explains an unprovisioned server, and offers only the options its
-binary supports: retention, local alignment, projection, Boundary Warp and Auto Crop. Selected photos
-are sent by server path with the library holding the first one. A debounced `pano_preview` job shows
-the uncropped preview PNG with its dimensions and the server's ordered frames; changing an option
-marks it out of date and requests another, which a newer request supersedes. **Create panorama**
-queues the stitch with the last preview's job as `alignmentFrom`, follows progress, and cancels with
-`DELETE` until the server reports the job cancelled. Named refusals such as `pano_job_running` are
-shown with Try again. The view model owns the session, so recreation keeps following the same jobs;
-closing the sheet cancels a queued or running stitch, and an account change drops it without
-publishing. **View panorama** opens the output from its `Panoramas/` folder in Preview.
-A cancel the server has not
-confirmed (a job still queued behind another) does not hold the sheet: **Close** stays available.
-The Boundary Warp "applied less" helper line the Web dialog shows is #6046.
-
-**Seam regions (#5991).** Where `seamConstraintsSupported` is set, the sheet authors
-SeamConstraintsRequest v1 on the shown preview (`PanoramaSeams.kt`, `PanoramaSeamEditor.kt`). Pick a
-source frame from the server's ordered list (shown 1-based, sent 0-based) and Include or Exclude,
-then drag a rectangle on the preview or type X, Y, width and height in preview pixels. Regions keep
-the uncropped canvas they were drawn on; the server and Rust map them onto the full stitch. Regions
-can be removed or cleared; **Preview regions** requests a constrained preview with the shown
-preview's `alignmentFrom`, and **Create panorama** sends the same regions. Authoring and sending are
-refused for Tile, while a preview is running or out of date, while merging, and on binaries without
-support; changing an option clears the regions. A route 422 or a CLI refusal surfaces as
-`invalid_seam_constraints` with the server's reason, and a finished job's `result.seamConstraints`
-is read back. The second `PanoramaIntegrationTest` case authors, refuses a contradiction, and
-stitches with regions against the real server.
-
 ## Fixtures, harness, and gates
 
 Fixture sets live at `test-fixtures/raws/pano_<NN>/` (gitignored, ≥ 2 `.dng` frames each) with references at `test-fixtures/references/<set>/<set>.png`. The tracked ratchet is `test-fixtures/pano-budgets.json`.

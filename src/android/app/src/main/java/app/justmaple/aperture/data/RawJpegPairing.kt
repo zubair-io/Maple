@@ -1,10 +1,7 @@
 package app.justmaple.aperture.data
 
-import app.justmaple.aperture.cloud.CloudLibrary
-
 /**
- * The server's name rule (`library/raw-jpeg-stack.ts`) for folders that list plain files: a stem
- * pairs only when it holds exactly one RAW and exactly one `.jpg`/`.jpeg`. A local pair also needs
+ * A stem pairs only when it holds exactly one RAW and exactly one `.jpg`/`.jpeg`. A local pair also needs
  * both files to read one sidecar, so stems compare the way [SafSidecars] finds a sidecar.
  */
 internal object RawJpegPairing {
@@ -62,6 +59,4 @@ internal object RawJpegPairing {
                 pairs[photo.name]?.let(byName::get)?.let { photo.copy(companion = it) } ?: photo
             }
     }
-
-    fun folderToRelist(open: Folder?): Folder? = open?.takeUnless { CloudLibrary.isCloud(it.uri) }
 }

@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.justmaple.aperture.MapleState
 import app.justmaple.aperture.R
-import app.justmaple.aperture.cloud.CloudLibrary
 import app.justmaple.aperture.data.Folder
 
 internal val FolderFont = FontFamily(Font(R.font.lato_regular))
@@ -36,12 +35,10 @@ internal fun FolderSources(
     onSelect: (FolderTreeEntry) -> Unit,
     onFolder: () -> Unit,
     onPhoto: () -> Unit,
-    onCloud: () -> Unit,
     onClose: () -> Unit,
 ) {
     var localOpen by rememberSaveable { mutableStateOf(true) }
-    val local = state.sources.filterNot { CloudLibrary.isCloud(it.uri) }
-    val servers = state.sources.filter { CloudLibrary.isCloud(it.uri) }
+    val local = state.sources
     LaunchedEffect(state.folderTrail) {
         if (state.folderTrail.any { folder -> local.any { it.uri == folder.uri } }) localOpen = true
     }
@@ -50,22 +47,6 @@ internal fun FolderSources(
             MuiIconButton("Collapse sources", Icons.Outlined.Menu, onClick = onClose)
         }
         LazyColumn(Modifier.weight(1f)) {
-            servers.forEach { server ->
-                val serverKey = server.uri.toString()
-                val open = tree.expanded[serverKey] != false
-                item("server:$serverKey") {
-                    FolderSectionHeader(server.name, open, { tree.expanded[serverKey] = !open })
-                    FolderLoadError(tree, server)
-                }
-                if (open)
-                    items(
-                        tree.entries(tree.children[serverKey].orEmpty(), listOf(server)),
-                        key = { it.rowKey },
-                    ) { entry ->
-                        SourceFolderRow(entry, state, tree, onSelect)
-                    }
-                item("separator:$serverKey") { SourceSeparator() }
-            }
             if (local.isNotEmpty()) {
                 item("folders-heading") {
                     FolderSectionHeader("Folders", localOpen, { localOpen = !localOpen }, onFolder)
@@ -80,7 +61,6 @@ internal fun FolderSources(
         // Only implemented source actions are shown; device-library/Timeline remains #4623.
         SourceAction("Open photo…", Icons.Outlined.Image, onPhoto)
         if (!state.sourcesPending && local.isEmpty()) SourceAction("Add folder…", Icons.Outlined.CreateNewFolder, onFolder)
-        SourceAction("Add Maple Cloud server", Icons.Outlined.Cloud, onCloud)
         Spacer(Modifier.height(8.dp))
     }
 }
@@ -95,11 +75,7 @@ private fun SourceFolderRow(
     val selected = entry.folder.uri == state.folder?.uri
     val open = tree.expanded[entry.key] == true
     val expandable = tree.children[entry.key]?.isNotEmpty() != false
-    // Cloud server itself is a section header, not another level of folder indentation.
-    val depth =
-        entry.ancestors.count {
-            it.uri.getQueryParameter("address") != null || !CloudLibrary.isCloud(it.uri)
-        }
+    val depth = entry.ancestors.size
     Row(
         Modifier.fillMaxWidth()
             .testTag("folder-row:${entry.folder.uri}")
