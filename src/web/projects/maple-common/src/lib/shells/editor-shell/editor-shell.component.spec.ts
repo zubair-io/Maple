@@ -11,8 +11,6 @@ import { signal, type WritableSignal } from '@angular/core';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { of } from 'rxjs';
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { EditorShellComponent } from './editor-shell.component';
 import { LibraryStateService } from '../../state/library-state.service';
@@ -300,8 +298,6 @@ function renderShell(opts: {
   TestBed.configureTestingModule({
     imports: [EditorShellComponent],
     providers: [
-      provideHttpClient(),
-      provideHttpClientTesting(),
       XmpSerializerService,
       { provide: ActivatedRoute, useValue: route },
       { provide: Router, useValue: { navigate: vi.fn() } },

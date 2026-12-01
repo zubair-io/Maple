@@ -8,8 +8,6 @@
 // picker / addLibraryFolder slice of the facade that's still in use.
 
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { Subject, of, throwError } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
@@ -60,11 +58,7 @@ describe('LibraryStateService — Self-Hosted picker + addLibraryFolder', () => 
     api = new ApiStub();
 
     TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        provideInTestServerWorkspace(api),
-      ],
+      providers: [provideInTestServerWorkspace(api)],
     });
 
     svc = TestBed.inject(LibraryStateService);

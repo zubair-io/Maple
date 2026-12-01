@@ -6,8 +6,6 @@ import { promises as fs, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import {
   initSync,
@@ -164,8 +162,6 @@ describe('batch paste with a sibling variant still bound (#4682)', () => {
     await fs.mkdir(photos);
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
         provideHostedWorkspace(),
         { provide: WorkflowXmpService, useClass: InProcessWorkflowXmp },
         {

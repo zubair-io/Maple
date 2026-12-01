@@ -2,8 +2,6 @@ import { TestBed } from '@angular/core/testing';
 import { promises as fs } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { from, of, type Observable } from 'rxjs';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
@@ -95,8 +93,6 @@ describe('XmpAdjustmentRestoreService batch metadata sync (#5295)', () => {
 
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
         provideInTestServerWorkspace(api),
         { provide: SIDECAR_CACHE, useValue: new NoopSidecarCache() },
         {

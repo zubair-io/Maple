@@ -1,5 +1,3 @@
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { LIBRARY_BACKEND } from '../workspace/library-backend.token';
@@ -23,12 +21,7 @@ describe('SingleFileXmpService', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        provideHostedWorkspace(),
-        { provide: LIBRARY_BACKEND, useValue: 'hosted' },
-      ],
+      providers: [provideHostedWorkspace(), { provide: LIBRARY_BACKEND, useValue: 'hosted' }],
     });
     library = TestBed.inject(LibraryStateService);
     durability = TestBed.inject(SingleFileXmpService);

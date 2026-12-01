@@ -3,8 +3,6 @@
 import { promises as fs, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DiskDirectory } from '../editor/copy-paste/testing/batch-test-files';
@@ -82,8 +80,6 @@ describe('live model adoption of a merged save', () => {
     writeFile = vi.fn(fsAccessWriteFile);
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
         provideHostedWorkspace(),
         { provide: WorkflowXmpService, useValue: inProcessWorkflowXmp },
         {
