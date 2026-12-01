@@ -667,7 +667,9 @@ jobs:
           python-version: '3.12'
 
       - name: Run checker self-tests
-        run: python3 -m unittest discover -s tools -p 'test_ci_ui_architecture.py'
+        run: |
+          python3 -m unittest discover -s tools -p 'test_ci_ui_architecture.py'
+          python3 -m unittest discover -s tools -p 'test_ci_app_target_views.py'
 
       - name: Check tiers and the UI/core boundary
         run: python3 tools/check_module_layers.py
@@ -675,13 +677,16 @@ jobs:
       - name: Check for duplicate components
         run: python3 tools/check_duplicate_components.py
 
+      - name: Check the app target gains no views
+        run: python3 tools/check_app_target_views.py
+
       - name: Baselines shrink only
         if: github.event_name == 'pull_request'
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           merge_base="$(git merge-base "$BASE_SHA" HEAD)"
-          for baseline in tools/module-layers-baseline.txt tools/duplicate-components-baseline.txt; do
+          for baseline in tools/module-layers-baseline.txt tools/duplicate-components-baseline.txt tools/app-target-views-baseline.txt; do
             if ! git cat-file -e "$merge_base:$baseline" 2>/dev/null; then
               continue
             fi
