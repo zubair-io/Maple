@@ -12,7 +12,7 @@ Colour, spacing, radius, and type tokens are not authored per platform. They liv
 
 ## Contracts
 
-Thirty-three components have a written behavioural contract under `docs/design/maple-ui/components/` — every atom, plus List Row, Select, and Vectorscope (the first Molecules-L1 contract, and the first in the histogram/waveform/parade "data plot" family — see that contract's Accessibility section for why the rest of the family stays uncontracted). Each contract states the tier and then the sections `tools/check-maple-ui-contracts.sh` requires: **Purpose**, **Variants**, **States**, **Tokens used**, **Props**, **Accessibility**. A missing or empty section fails the `maple-ui-contracts` job in `.github/workflows/cross.yml` (which also runs the checker's own self-test, `tools/check-maple-ui-contracts.test.sh`).
+Thirty-four components have a written behavioural contract under `docs/design/maple-ui/components/` — every atom, plus List Row, Select, and Vectorscope (the first Molecules-L1 contract, and the first in the histogram/waveform/parade "data plot" family — see that contract's Accessibility section for why the rest of the family stays uncontracted). Each contract states the tier and then the sections `tools/check-maple-ui-contracts.sh` requires: **Purpose**, **Variants**, **States**, **Tokens used**, **Props**, **Accessibility**. A missing or empty section fails the `maple-ui-contracts` job in `.github/workflows/cross.yml` (which also runs the checker's own self-test, `tools/check-maple-ui-contracts.test.sh`).
 
 ```bash
 bash tools/check-maple-ui-contracts.sh
@@ -36,9 +36,10 @@ These are design tools, not product surfaces.
 
 ## Gaps
 
-Only two rows in the whole catalog are not implemented everywhere.
+Only three rows in the whole catalog are not implemented everywhere.
 
 - **Toggle** — an atom, contract written, implemented only on Apple (`Atoms/MuiToggle.swift`). No `mui-toggle` component on web and no `MuiToggle.cs` on Windows. The contract draws the line against Checkbox precisely: Toggle is for a preference that takes effect the instant it flips; a control whose change waits for a separate Save is a Checkbox.
+- **Crop Overlay** — an organism on Web and Windows, and deliberately absent from Apple's Maple UI. The Apple editor's overlay is drawn by the core overlay renderer and lives in MapleEditorUI; a second SwiftUI drawing in Maple UI would be a duplicate of it. The contract describes the editor's overlay.
 - **Select** — an atom with a written contract and a native HTML implementation on Web. The contract describes a single-choice dropdown for short, fixed option sets, distinct from the searchable Command Menu molecule.
 
 Some rows are implemented everywhere but behave differently: where the Apple editor's view became the shared Maple UI component (#6309), Apple is ahead of Web. Each such component's contract lists the differences, and #6310 tracks bringing Web to match, one row per component.
@@ -199,7 +200,7 @@ Built from molecules. Apple splits these across `Organisms/` and `OrganismsB/`; 
 | Collection Grid        |  ✓  |   ✓   |    ✓    |
 | Color Grading Panel    |  ✓  |   ✓   |    ✓    |
 | Control Surface        |  ✓  |   ✓   |    ✓    |
-| Crop Overlay           |  ✓  |   ✓   |    ✓    |
+| Crop Overlay           |  ✓  |   —   |    ✓    |
 | Crop Toolbar           |  ✓  |   ✓   |    ✓    |
 | Device List            |  ✓  |   ✓   |    ✓    |
 | Diagnostics            |  ✓  |   ✓   |    ✓    |
@@ -246,7 +247,7 @@ Built from molecules. Apple splits these across `Organisms/` and `OrganismsB/`; 
 | Version History Panel  |  ✓  |   ✓   |    ✓    |
 | Whiteboard Canvas      |  ✓  |   ✓   |    ✓    |
 
-57 elements; 55 complete on all three platforms. Mask Overlay and Mask Panel (the local-adjustment surfaces, `docs/design/maple-ui/components/mask-overlay.md` / `mask-panel.md`) shipped on the web first (#1541); Windows ships them in the design system as `MuiMaskOverlay` / `MuiMaskPanel`, wired to the production Mask tool (`MainWindow.Mask.cs`), and the Apple product surfaces live in the app target (`Views/Masks/MaskOverlay.swift`, `MaskPanel.swift`) rather than the MapleUI package, which is what the Apple `—` above records.
+57 elements; 54 complete on all three platforms. Mask Overlay and Mask Panel (the local-adjustment surfaces, `docs/design/maple-ui/components/mask-overlay.md` / `mask-panel.md`) shipped on the web first (#1541); Windows ships them in the design system as `MuiMaskOverlay` / `MuiMaskPanel`, wired to the production Mask tool (`MainWindow.Mask.cs`), and the Apple product surfaces live in the app target (`Views/Masks/MaskOverlay.swift`, `MaskPanel.swift`) rather than the MapleUI package, which is what the Apple `—` above records. Crop Overlay has an Apple `—` for a related reason: the Apple editor's overlay (`CropOverlay` in MapleEditorUI) is the only one, its mask, frame, grid and handles are drawn by the core overlay renderer, and Maple UI does not depend on the core, so the package carries no second SwiftUI drawing of it ([crop-overlay.md](design/maple-ui/components/crop-overlay.md)).
 
 ### Panorama Merge Modal: Web seam regions
 
@@ -310,10 +311,10 @@ A template plus organisms. Apple: `Pages/MuiPage*.swift`. Windows: `MapleUI/Page
 | Atoms        |      22 |      23 |      22 |
 | Molecules L1 |      42 |      42 |      42 |
 | Molecules L2 |      24 |      24 |      24 |
-| Organisms    |      55 |      55 |      55 |
+| Organisms    |      55 |      54 |      55 |
 | Templates    |       7 |       7 |       7 |
 | Pages        |      15 |      15 |      15 |
-| **Total**    | **165** | **166** | **165** |
+| **Total**    | **165** | **165** | **165** |
 
 ## Using the catalog
 

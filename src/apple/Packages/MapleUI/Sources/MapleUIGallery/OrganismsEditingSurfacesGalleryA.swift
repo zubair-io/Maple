@@ -1,5 +1,5 @@
 // OrganismsEditingSurfacesGalleryA.swift — Organisms §4.5 (Editing
-// surfaces), first five: Image Canvas, Crop Overlay, Crop Toolbar, Control
+// surfaces), first four: Image Canvas, Crop Toolbar, Control
 // Surface, Mobile Control Bar. See OrganismsGallerySection.swift for the
 // tab this feeds into, and OrganismsEditingSurfacesGalleryB.swift for the
 // remaining four.
@@ -9,8 +9,7 @@ import SwiftUI
 struct OrganismsEditingSurfacesGalleryA: View {
     var body: some View {
         VStack(alignment: .leading, spacing: MuiTokens.spacingMd) {
-            GallerySpecimenCard(name: "Image Canvas", purpose: "Zoom, pan, before/after, render", builtFrom: "Canvas Surface, Preview Image, Crop Overlay") { ImageCanvasDemo() }
-            GallerySpecimenCard(name: "Crop Overlay", purpose: "Draggable crop with grid and mask", builtFrom: "Drag Bar, Icon") { CropOverlayDemo() }
+            GallerySpecimenCard(name: "Image Canvas", purpose: "Zoom, pan, before/after, render", builtFrom: "Canvas Surface, Preview Image") { ImageCanvasDemo() }
             GallerySpecimenCard(name: "Crop Toolbar", purpose: "Aspect presets and straighten", builtFrom: "Chip Row, Drag Bar, Button") { CropToolbarDemo() }
             GallerySpecimenCard(name: "Control Surface", purpose: "Panel for the armed tool", builtFrom: "Tabs, Living Slider, Chip Row, Value Chip") { ControlSurfaceDemo() }
             GallerySpecimenCard(name: "Mobile Control Bar", purpose: "Phone bottom control stack", builtFrom: "Tool Dock, Control Surface, Tabs") { MobileControlBarDemo() }
@@ -19,7 +18,6 @@ struct OrganismsEditingSurfacesGalleryA: View {
 }
 
 private struct ImageCanvasDemo: View {
-    @State private var cropRect = MuiCropRect(x: 30, y: 20, width: 160, height: 100)
     @State private var showBefore = false
     var body: some View {
         VStack(alignment: .leading, spacing: MuiTokens.spacingXs) {
@@ -27,20 +25,9 @@ private struct ImageCanvasDemo: View {
                 options: [MuiSegmentedOption(value: "after", label: "After"), MuiSegmentedOption(value: "before", label: "Before")],
                 value: Binding(get: { showBefore ? "before" : "after" }, set: { showBefore = $0 == "before" })
             )
-            MuiImageCanvas(url: nil, showBefore: showBefore, cropMode: true, cropRect: $cropRect)
+            MuiImageCanvas(url: nil, showBefore: showBefore)
                 .frame(width: 260, height: 170)
         }
-    }
-}
-
-private struct CropOverlayDemo: View {
-    @State private var rect = MuiCropRect(x: 30, y: 20, width: 160, height: 100)
-    var body: some View {
-        ZStack {
-            MuiTokens.imageCanvas
-            MuiCropOverlay(containerSize: CGSize(width: 240, height: 160), rect: $rect)
-        }
-        .frame(width: 240, height: 160)
     }
 }
 

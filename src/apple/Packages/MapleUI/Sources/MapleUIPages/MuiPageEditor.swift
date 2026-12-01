@@ -39,7 +39,6 @@ public struct MuiPageEditor: View {
 
   @State private var activePhotoId: String?
   @State private var activeToolId: String? = "light"
-  @State private var cropRect = MuiCropRect(x: 20, y: 20, width: 200, height: 140)
   @State private var controlTabId = "light"
   @State private var adjustmentsTabId = "light"
   @State private var inspectorTabId = "adjust"
@@ -86,7 +85,7 @@ public struct MuiPageEditor: View {
         MuiDivider()
 
         MuiImageCanvas(
-          url: vm.photoURL, cropMode: Self.cropModeActive(toolId: activeToolId), cropRect: $cropRect
+          url: vm.photoURL, cropMode: Self.cropModeActive(toolId: activeToolId)
         )
         .frame(maxHeight: .infinity)
 
