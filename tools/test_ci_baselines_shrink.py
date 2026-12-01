@@ -84,14 +84,6 @@ class BaselinesShrinkTest(unittest.TestCase):
         self.commit({DUPLICATES: "MuiA@new/A.swift|EditorA@new/B.swift\n"})
         self.assertEqual(self.run_check(base).returncode, 0)
 
-    def test_a_new_web_boundary_tie_fails(self) -> None:
-        boundary = "tools/web-boundary-baseline.txt"
-        base = self.commit({boundary: "a.ts|api/x\n"})
-        self.commit({boundary: "a.ts|api/x\nb.ts|auth/auth.service\n"})
-        result = self.run_check(base)
-        self.assertEqual(result.returncode, 1)
-        self.assertIn("b.ts|auth/auth.service", result.stderr)
-
     def test_a_baseline_that_is_new_on_the_branch_is_skipped(self) -> None:
         base = self.commit({"README.md": "x\n"})
         self.commit({LAYERS: f"{NEW_WEB}\n"})

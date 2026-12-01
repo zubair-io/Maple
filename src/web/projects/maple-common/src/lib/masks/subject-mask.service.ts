@@ -37,8 +37,8 @@ import { SUBJECT_MASK_PNG_DECODER } from './subject-mask-png';
 import {
   detectServerSubjectMasks,
   fetchServerSubjectMaskRasterBytes,
-} from './subject-mask-server-bridge';
-import type { SubjectMaskDetection } from './subject-mask-server.service';
+  type SubjectMaskDetection,
+} from './subject-mask-server';
 
 /** Why a detect or raster resolve failed — the panel maps these to UI copy. */
 export type SubjectMaskFailureKind = 'unsupported' | 'unavailable' | 'failed';

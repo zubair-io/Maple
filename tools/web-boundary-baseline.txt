@@ -1,2 +1,0 @@
-# Imports from the web editor into the Self Hosted server folders (tools/check_web_boundary.py).
-# importer|imported server file. This list may only shrink.

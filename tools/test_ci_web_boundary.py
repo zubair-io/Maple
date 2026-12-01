@@ -109,26 +109,47 @@ class WebBoundaryTest(unittest.TestCase):
             LIB / "editor/a.ts",
             "// import { S } from '../api/search.service';\n"
             "/* import { S } from '../api/search.service'; */\n"
-            "import { HttpClient } from '@angular/common/http';\n",
+            "import { firstValueFrom } from 'rxjs';\n",
         )
         self.assertEqual(boundary.ties(self.root), set())
 
-    def test_a_listed_tie_passes_and_a_new_one_fails(self) -> None:
-        write(self.root, LIB / "state/a.ts", "import { A } from '../auth/auth.service';\n")
-        self.assertEqual(self.run_main("--update-baseline")[0], 0)
-        self.assertEqual(self.run_main()[0], 0)
+    def test_a_tie_fails_the_check(self) -> None:
         write(self.root, LIB / "state/b.ts", "import { A } from '../auth/auth.service';\n")
         code, _, err = self.run_main()
         self.assertEqual(code, 1)
-        self.assertIn("state/b.ts imports server code: auth/auth.service", err)
+        self.assertIn("state/b.ts imports server client code: auth/auth.service", err)
 
-    def test_a_tie_that_is_gone_is_reported_and_passes(self) -> None:
-        write(self.root, LIB / "state/a.ts", "import { A } from '../auth/auth.service';\n")
-        self.run_main("--update-baseline")
-        write(self.root, LIB / "state/a.ts", "export const a = 1;\n")
-        code, out, _ = self.run_main()
-        self.assertEqual(code, 0)
-        self.assertIn("delete the baseline line", out)
+    def test_the_http_client_in_a_source_file_is_a_tie(self) -> None:
+        write(
+            self.root,
+            LIB / "editor/presets.service.ts",
+            "import { HttpClient, HttpParams } from '@angular/common/http';\n",
+        )
+        self.assertEqual(
+            boundary.ties(self.root),
+            {
+                f"{PREFIX}/editor/presets.service.ts|@angular/common/http HttpClient",
+                f"{PREFIX}/editor/presets.service.ts|@angular/common/http HttpParams",
+            },
+        )
+
+    def test_the_http_error_type_is_allowed(self) -> None:
+        write(
+            self.root,
+            LIB / "state/a.ts",
+            "import { HttpErrorResponse } from '@angular/common/http';\n"
+            "import type { HttpClient } from '@angular/common/http';\n",
+        )
+        self.assertEqual(boundary.ties(self.root), set())
+
+    def test_a_spec_may_stand_in_for_a_server_with_the_http_testing_tools(self) -> None:
+        write(
+            self.root,
+            LIB / "state/a.spec.ts",
+            "import { HttpClient, provideHttpClient } from '@angular/common/http';\n"
+            "import { provideHttpClientTesting } from '@angular/common/http/testing';\n",
+        )
+        self.assertEqual(boundary.ties(self.root), set())
 
     def test_a_tree_without_the_library_passes(self) -> None:
         self.assertEqual(self.run_main()[0], 0)

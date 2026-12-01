@@ -2,10 +2,8 @@
 //
 // One service, two storage backends behind the same surface:
 //
-//   - LIBRARY_BACKEND 'self-hosted' (maple): HTTP CRUD against the API's
-//     /api/presets routes (`presets` table).
-//   - LIBRARY_BACKEND 'hosted' (maple-syrup): IndexedDB via
-//     `createHostedUserPresetStore` — there is no API server to call.
+//   - a `PRESET_SERVER` port, when a server-backed host provides one;
+//   - otherwise IndexedDB via `createHostedUserPresetStore`.
 //
 // Built-ins come from the bundled `BUILTIN_PRESETS` list (read-only — no
 // delete, no overwrite; saving under a built-in name is refused here).
@@ -16,11 +14,9 @@
 // Original image files are never involved.
 
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 
-import { API_BASE_URL } from '../../workspace/api-base-url.token';
-import { LIBRARY_BACKEND } from '../../workspace/library-backend.token';
+import { PRESET_SERVER, type ServerPresetRow } from './preset-server';
 import { BUILTIN_PRESETS, collidesWithBuiltinName } from './builtin-presets';
 import {
   PRESET_SCHEMA_VERSION,
@@ -30,23 +26,12 @@ import {
 } from './preset-model';
 import { createHostedUserPresetStore, type UserPresetStore } from './user-preset-store';
 
-/** Wire row from GET/POST /api/presets (self-hosted backend). */
-interface ApiPresetRow {
-  id: string;
-  schemaVersion: number;
-  name: string;
-  fields: PresetFields;
-  [key: string]: unknown;
-}
-
 @Injectable({ providedIn: 'root' })
 export class PresetsService {
-  private readonly http = inject(HttpClient);
-  private readonly apiBaseUrl = inject(API_BASE_URL);
-  private readonly backend = inject(LIBRARY_BACKEND);
+  private readonly server = inject(PRESET_SERVER);
 
-  /** Hosted-backend store; created lazily so the self-hosted app never
-   *  opens the IndexedDB database at all. */
+  /** Browser store; created lazily so a server-backed app never opens the
+   *  IndexedDB database at all. */
   private _hostedStore: UserPresetStore | null = null;
 
   /** Bundled, read-only utility presets. */
@@ -74,11 +59,9 @@ export class PresetsService {
   async load(): Promise<void> {
     this._busy.set(true);
     try {
-      if (this.backend === 'self-hosted') {
-        const res = await firstValueFrom(
-          this.http.get<{ presets: ApiPresetRow[] }>(`${this.apiBaseUrl}/presets`),
-        );
-        this._userPresets.set(res.presets.map((row) => this._fromApiRow(row)));
+      if (this.server) {
+        const rows = await firstValueFrom(this.server.list());
+        this._userPresets.set(rows.map((row) => this._fromApiRow(row)));
       } else {
         const rows = await this.hostedStore().list();
         this._userPresets.set(
@@ -122,13 +105,9 @@ export class PresetsService {
     this._busy.set(true);
     try {
       let preset: Preset;
-      if (this.backend === 'self-hosted') {
+      if (this.server) {
         const row = await firstValueFrom(
-          this.http.post<ApiPresetRow>(`${this.apiBaseUrl}/presets`, {
-            schemaVersion: PRESET_SCHEMA_VERSION,
-            name,
-            fields,
-          }),
+          this.server.create({ schemaVersion: PRESET_SCHEMA_VERSION, name, fields }),
         );
         preset = this._fromApiRow(row);
       } else {
@@ -172,10 +151,8 @@ export class PresetsService {
     }
     this._busy.set(true);
     try {
-      if (this.backend === 'self-hosted') {
-        await firstValueFrom(
-          this.http.delete<{ ok: boolean }>(`${this.apiBaseUrl}/presets/${preset.id}`),
-        );
+      if (this.server) {
+        await firstValueFrom(this.server.delete(preset.id));
       } else {
         await this.hostedStore().delete(preset.id);
       }
@@ -195,7 +172,7 @@ export class PresetsService {
     return this._hostedStore;
   }
 
-  private _fromApiRow(row: ApiPresetRow): Preset {
+  private _fromApiRow(row: ServerPresetRow): Preset {
     return {
       id: row.id,
       schemaVersion: row.schemaVersion,

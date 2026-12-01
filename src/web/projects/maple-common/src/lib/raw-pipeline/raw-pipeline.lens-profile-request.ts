@@ -52,8 +52,8 @@ export function restoreRequestedLensProfile(
   selfHosted: boolean,
 ): void {
   const restore = selfHosted
-    ? import('../lens/lens-profile-server-bridge').then((bridge) =>
-        bridge.restoreServerLensProfile(injector, request.reference),
+    ? import('../lens/lens-profile-server-restore').then((server) =>
+        server.restoreServerLensProfile(injector, request.reference),
       )
     : Promise.resolve();
   void restore
