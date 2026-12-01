@@ -166,8 +166,10 @@ private struct FilmstripDemo: View {
     var body: some View {
         MuiFilmstrip(
             items: (1...8).map { MuiFilmstripItem(id: "\($0)", url: nil, alt: "Frame \($0)") },
-            activeId: $active
-        )
+            activeId: active, label: \.alt, onSelect: { active = $0.id }
+        ) { item, isActive, shape in
+            MuiFilmstripTile(item: item, isActive: isActive, shape: shape)
+        }
         .frame(height: 100)
     }
 }

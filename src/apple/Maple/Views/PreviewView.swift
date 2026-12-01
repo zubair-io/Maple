@@ -25,7 +25,7 @@
 //   │  │ rail │                                     │    (larger widths; list toggle)
 //   │  └──────┘                                     │
 //   └──────────────────────────────────────────────┘
-// On compact displays the filmstrip is the horizontal `FilmstripView` below
+// On compact displays the filmstrip is the horizontal `AssetFilmstrip` below
 // the image. Info holds the editable rating and flag controls.
 //
 // Prev/next: horizontal swipe (touch) and ←/→ (desktop) move through the
@@ -53,7 +53,7 @@ struct PreviewView: View {
   /// `assetsInSelectedFolder()`").
   let assets: [AssetRef]
   /// Source the assets came from — forwarded to `ThumbnailProvider` /
-  /// `FilmstripView` so the sourceless thumb path (PhotoKit / SMB)
+  /// `AssetFilmstrip` so the sourceless thumb path (PhotoKit / SMB)
   /// resolves. `nil` for filesystem assets.
   let source: (any ImageSource)?
   /// The per-asset session cache (owned by `AppShell`). Preview reads an
@@ -160,7 +160,7 @@ struct PreviewView: View {
 
       // Body: fit-to-screen still. Larger widths use Preview's vertical
       // navigation rail (thumbnail/list modes); compact widths use the
-      // horizontal `FilmstripView` at the bottom. A sibling tap remains
+      // horizontal `AssetFilmstrip` at the bottom. A sibling tap remains
       // in Preview on both surfaces.
       //
       // The strips are OVERLAYS on the still, not stacked siblings, and
@@ -215,7 +215,7 @@ struct PreviewView: View {
           .opacity(chromeOpacity)
         }
       }
-      .padding(.bottom, isWide ? 0 : FilmstripView.height)
+      .padding(.bottom, isWide ? 0 : AssetFilmstrip.height)
     }
     .onChange(of: hasInspector) { wasInspector, nowInspector in
       // Carry Info's open/closed state across the sheet ↔ inspector swap.
@@ -234,7 +234,7 @@ struct PreviewView: View {
     .overlay(alignment: .bottom) {
       VStack(spacing: 0) {
         if !isWide {
-          FilmstripView(
+          AssetFilmstrip(
             assets: assets,
             activeID: asset.id,
             source: source,

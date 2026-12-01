@@ -1,82 +1,96 @@
 // MuiFilmstripRow.swift — Maple UI Molecules-L2 (unified-component-
-// catalog.md §3). Horizontal scrolling thumbnails, built from Media Cell.
-// Selection follows `activeId`: tapping a cell moves `activeId` to it and
-// auto-scrolls it into view (no direct web-reference equivalent — the
-// scroll-follow is a native affordance CSS overflow gives the web version
-// for free, so `ScrollViewReader` reproduces it explicitly here).
+// catalog.md §3). A horizontal band of 44 pt thumbnails (#625), with a
+// 1.5 pt inset stroke on the active one.
+//
+// The host draws each thumbnail: it is given the item, whether it is the
+// active one and the tile's shape, and usually returns a `MuiFilmstripTile`.
 
 import SwiftUI
 
-public struct MuiFilmstripItem: Identifiable, Sendable {
-    public let id: String
-    public let url: URL?
-    public let alt: String
-
-    public init(id: String, url: URL?, alt: String) {
-        self.id = id
-        self.url = url
-        self.alt = alt
-    }
+public enum MuiFilmstripRowMetrics {
+  /// The band's fixed height, for hosts that inset their content by it.
+  public static let height: CGFloat = 48
+  /// No generated spacing token has this value (8 and 16 are the nearest).
+  static let edgeInset: CGFloat = 12
 }
 
-public struct MuiFilmstripRow: View {
-    public let items: [MuiFilmstripItem]
-    @Binding public var activeId: String?
-    public let activated: ((String) -> Void)?
+/// An item for hosts whose thumbnails are plain image URLs.
+public struct MuiFilmstripItem: Identifiable, Sendable {
+  public let id: String
+  public let url: URL?
+  public let alt: String
 
-    public init(items: [MuiFilmstripItem], activeId: Binding<String?> = .constant(nil), activated: ((String) -> Void)? = nil) {
-        self.items = items
-        self._activeId = activeId
-        self.activated = activated
+  public init(id: String, url: URL?, alt: String) {
+    self.id = id
+    self.url = url
+    self.alt = alt
+  }
+}
+
+extension MuiFilmstripTile where Content == MuiImage {
+  /// A tile showing an item's image URL.
+  public init(item: MuiFilmstripItem, isActive: Bool, shape: MuiFilmstripTileShape) {
+    self.init(isActive: isActive, shape: shape) {
+      MuiImage(url: item.url, alt: item.alt, fit: .fill, radius: .none)
     }
+  }
+}
 
-    public var body: some View {
-        ScrollViewReader { proxy in
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: MuiTokens.spacingXs) {
-                    ForEach(items) { item in
-                        MuiMediaCell(
-                            url: item.url,
-                            alt: item.alt,
-                            filename: .constant(item.alt),
-                            selected: item.id == activeId,
-                            size: .sm,
-                            pressed: { select(item.id) }
-                        )
-                        .id(item.id)
-                    }
-                }
-            }
-            .accessibilityElement(children: .contain)
-            .accessibilityLabel("Filmstrip")
-            .onChange(of: activeId) { _, newValue in
-                guard let newValue else { return }
-                withAnimation(MuiTokens.Motion.groupSwap) { proxy.scrollTo(newValue, anchor: .center) }
-            }
+public struct MuiFilmstripRow<Item: Identifiable, Tile: View>: View {
+  let items: [Item]
+  let activeId: Item.ID?
+  let identifier: String
+  let label: (Item) -> String
+  let onSelect: (Item) -> Void
+  let tile: (Item, Bool, MuiFilmstripTileShape) -> Tile
+
+  public init(
+    items: [Item], activeId: Item.ID?, identifier: String = "filmstrip",
+    label: @escaping (Item) -> String, onSelect: @escaping (Item) -> Void,
+    @ViewBuilder tile: @escaping (_ item: Item, _ isActive: Bool, _ shape: MuiFilmstripTileShape) -> Tile
+  ) {
+    self.items = items
+    self.activeId = activeId
+    self.identifier = identifier
+    self.label = label
+    self.onSelect = onSelect
+    self.tile = tile
+  }
+
+  public var body: some View {
+    ScrollView(.horizontal, showsIndicators: false) {
+      LazyHStack(spacing: MuiTokens.spacingXs) {
+        ForEach(items) { item in
+          cell(item)
         }
+      }
+      .padding(.horizontal, MuiFilmstripRowMetrics.edgeInset)
     }
+    .frame(height: MuiFilmstripRowMetrics.height)
+    .background(MuiTokens.bg)
+    .accessibilityIdentifier(identifier)
+  }
 
-    private func select(_ id: String) {
-        activeId = Self.nextActive(tapped: id)
-        activated?(id)
+  private func cell(_ item: Item) -> some View {
+    let isActive = item.id == activeId
+    return Button {
+      onSelect(item)
+    } label: {
+      tile(item, isActive, .row)
     }
-
-    /// The next `activeId` for a tapped cell — always the tapped item's id.
-    /// Public + static so this is unit-testable without rendering a view.
-    public static func nextActive(tapped: String) -> String {
-        tapped
-    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(label(item))
+    .accessibilityAddTraits(isActive ? .isSelected : [])
+  }
 }
 
 #Preview("MuiFilmstripRow") {
-    MuiFilmstripRow(
-        items: [
-            MuiFilmstripItem(id: "1", url: nil, alt: "Frame 1"),
-            MuiFilmstripItem(id: "2", url: nil, alt: "Frame 2"),
-            MuiFilmstripItem(id: "3", url: nil, alt: "Frame 3"),
-        ],
-        activeId: .constant("2")
-    )
-    .padding()
-    .background(MuiTokens.bg)
+  MuiFilmstripRow(
+    items: (1...3).map { MuiFilmstripItem(id: "\($0)", url: nil, alt: "Frame \($0)") },
+    activeId: "2", label: \.alt, onSelect: { _ in }
+  ) { item, isActive, shape in
+    MuiFilmstripTile(item: item, isActive: isActive, shape: shape)
+  }
+  .padding()
+  .background(MuiTokens.bg)
 }

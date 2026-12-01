@@ -106,8 +106,10 @@ public struct MuiPageEditor: View {
         MuiDivider()
         MuiFilmstrip(
           items: photos.map { MuiFilmstripItem(id: $0.id, url: $0.url, alt: $0.alt) },
-          activeId: $activePhotoId
-        )
+          activeId: activePhotoId, label: \.alt, onSelect: { activePhotoId = $0.id }
+        ) { item, isActive, shape in
+          MuiFilmstripTile(item: item, isActive: isActive, shape: shape)
+        }
         .frame(height: 88)
       }
     } detail: {

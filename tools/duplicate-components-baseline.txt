@@ -2,7 +2,6 @@
 # This list may only shrink. Format: AppView@file|MuiView@file.
 ColorGradingPanel@src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/ColorGradingPanel.swift|MuiColorGradingPanel@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiColorGradingPanel.swift
 FilmSection@src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/FilmSection.swift|MuiFilmPanel@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiFilmPanel.swift
-FilmstripView@src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/FilmstripView.swift|MuiFilmstrip@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiFilmstrip.swift
 HSLSection@src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/HSLSection.swift|MuiHslPanel@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiHslPanel.swift
 PresetsPanel@src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PresetsPanel.swift|MuiPresetsPanel@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiPresetsPanel.swift
 ToneCurveSection@src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/ToneCurveSection.swift|MuiToneCurvePanel@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiToneCurvePanel.swift

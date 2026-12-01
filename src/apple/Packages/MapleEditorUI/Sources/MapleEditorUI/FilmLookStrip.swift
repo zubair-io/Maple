@@ -30,7 +30,7 @@ struct FilmLookStrip: View {
   var body: some View {
     ScrollView(.horizontal, showsIndicators: false) {
       // Lazy so switching categories only realizes the cards actually
-      // on screen — same pattern as `FilmstripView`'s thumbnail rail.
+      // on screen — same pattern as `AssetFilmstrip`'s thumbnail rail.
       LazyHStack(spacing: 6) {
         FilmLookCard(title: "None", isSelected: !isLookActive, action: onSelectNone)
           .accessibilityIdentifier("film-look-none")
