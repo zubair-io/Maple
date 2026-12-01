@@ -1,0 +1,130 @@
+# Apple modules
+
+The Apple app is built from Swift modules that another app can import. Maple's own app target is one consumer of them: it holds the app entry, the app shell, navigation and the settings screen, and nothing a second app would need to copy.
+
+This page says which modules exist, what each may import, and the least code another app needs to present the editor and the library. The code below is taken from `src/apple/Packages/MapleConsumerCheck`, a stand-in for a second app that CI compiles, so it cannot drift from what the modules really offer.
+
+## The modules
+
+Three local packages under `src/apple/Packages`, in the order they depend on each other.
+
+**The core, `MapleCore`.** No UI.
+
+| Module                                                     | Holds                                                                                           | May import                       |
+| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------- |
+| `MapleEditModel`                                           | The adjustment model, tools and their ranges, generated constants                               | nothing of ours                  |
+| `MapleFormats`                                             | Assets, sidecars and XMP, file formats, sidecar paths                                           | `MapleEditModel`                 |
+| `MapleRender`                                              | The edit session, editor state, the render pipeline and its caches                              | `MapleEditModel`, `MapleFormats` |
+| `MapleSources`                                             | The image-source protocol and file operations                                                   | the three above                  |
+| `MapleSourceSMB`, `MapleSourcePhotos`, `MapleSourceImmich` | One module per backend                                                                          | the four above                   |
+| `MapleLibrary`                                             | Library-side models that are not views                                                          | the first four                   |
+| `MapleCore`                                                | The umbrella: re-exports every module above, and holds the browse and batch view models for now | all of them                      |
+
+**The design system, `MapleUI`.** Components that take plain values and closures and know nothing of the core. One module per tier (`MapleUIAtoms`, `MapleUIMolecules`, `MapleUITemplates`, `MapleUIOrganisms`, `MapleUIPages`), each importing only earlier tiers, and the `MapleUI` umbrella over them. It may not import the core or any view module.
+
+**The view modules, package `MapleEditorUI`.** The app's own views, bound to the core.
+
+| Module           | Holds                                                                                                              | May import                                                         |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
+| `MapleTheme`     | The app's SwiftUI tokens                                                                                           | `MapleEditModel`                                                   |
+| `MapleCanvasUI`  | The image canvas and what the editor and library both show around it                                               | `MapleTheme`, `MapleUI`, `MapleRender`, `MapleSourcePhotos`        |
+| `MapleEditorUI`  | The editor: the editor screen and every view it is built from                                                      | `MapleTheme`, `MapleCanvasUI`, `MapleUI`, `MapleRender`            |
+| `MapleLibraryUI` | The library: sources tree, browse grid, detail and info panel, preview, batch and file-operation sheets, export UI | `MapleTheme`, `MapleCanvasUI`, `MapleUI`, the `MapleCore` umbrella |
+
+Rules that hold across all of them, each enforced by `tools/check_module_layers.py`:
+
+- The core imports no UI framework and none of the view modules.
+- The design system imports neither the core nor the view modules.
+- The view modules do not import the app, and each imports only the view modules beneath it. `MapleEditorUI` and `MapleLibraryUI` do not import each other.
+- No shared module holds an app shell or a navigation container. Screens differ between apps because navigation does, so a module offers a screen's parts and the app arranges and navigates between them. A sheet that carries its own title bar is the listed exception.
+
+`tools/check_app_target_views.py` keeps new SwiftUI views out of Maple's app target, so new screens' parts land in a module where a second app can reach them.
+
+## Presenting the editor from another app
+
+Depend on the `MapleEditorUI` product (and `MapleRender` for the session types). The editor screen on one file is `EditorSessionHost`. It builds and keeps the editor's state for the open photo; the app says what closing means.
+
+```swift
+import MapleEditorUI
+import MapleRender
+import SwiftUI
+
+public struct SecondAppEditor<ExportPanel: View>: View {
+  @State private var session: EditSession
+  let onClose: () -> Void
+  let exportPanel: (EditSession) -> ExportPanel
+
+  public init(
+    fileURL: URL, onClose: @escaping () -> Void,
+    @ViewBuilder exportPanel: @escaping (EditSession) -> ExportPanel
+  ) {
+    _session = State(initialValue: EditSession(asset: AssetRef(url: fileURL)))
+    self.onClose = onClose
+    self.exportPanel = exportPanel
+  }
+
+  public var body: some View {
+    EditorSessionHost(session: session, onDismiss: onClose)
+      .environment(\.editorExportPanel) { session in AnyView(exportPanel(session)) }
+  }
+}
+```
+
+What the app hands in:
+
+- **The session.** `EditSession(asset:)` on an `AssetRef(url:)` for a file on disk. Edits go to the XMP sidecar beside the file; the original is never written.
+- **Closing.** `onDismiss`.
+- **The export panel** the editor presents when the photographer asks to export, through the `\.editorExportPanel` environment value. Leave it unset and the editor presents nothing.
+- **Optionally**, `filmstripAssets` and `onSelectAsset` for a filmstrip of sibling photos, `onInfo` for an info button, and `onSessionActive` / `onSessionInactive` for an app that tells something else which photo is open.
+
+An app that owns the editor's state itself uses the view directly: `EditorView(state: EditorState(session: session), onDismiss:onInfo:)`, keeping the `EditorState` for as long as the editor is on screen.
+
+## Presenting the library from another app
+
+Depend on the `MapleLibraryUI` product and the `MapleCore` umbrella. The parts are separate views; the app lays them out and navigates between them.
+
+```swift
+import MapleCore
+import MapleLibraryUI
+import SwiftUI
+
+public struct SecondAppLibrary: View {
+  @State private var browse = BrowseViewModel()
+  @State private var selection: LibrarySelection = .none
+  @State private var sessions: [AssetRef.ID: EditSession] = [:]
+  @State private var sessionBuffer = BrowseSessionBuffer<AssetRef.ID, EditSession>()
+  @State private var previewing: AssetRef?
+  let onEdit: (AssetRef) -> Void
+
+  public var body: some View {
+    HStack(spacing: 0) {
+      sourcesTree.frame(width: 260)
+      BrowseGrid(
+        vm: browse, sessions: $sessions, sessionBuffer: sessionBuffer,
+        onOpenEditor: { previewing = $0 })
+      DetailPanel(session: browse.selectedID.flatMap { sessions[$0] }).frame(width: 300)
+    }
+    .overlay {
+      if let asset = previewing {
+        PreviewView(
+          asset: asset, assets: browse.assets, source: browse.currentSource, sessions: $sessions,
+          onDismiss: { previewing = nil }, onEdit: onEdit, onSelectAsset: { previewing = $0 })
+      }
+    }
+  }
+}
+```
+
+- **`BrowseViewModel`** owns the open folder or source, its assets and the selection. `loadFolder` opens a folder.
+- **`LibrarySidebar`** is the sources tree. It takes the selection and one callback per action (add, pick, rename, trash, connect); the app does the work in each. Twelve are required, which is a lot for a small app, and none has a default.
+- **`BrowseGrid`** is the grid. It reports an open through `onOpenEditor`.
+- **`DetailPanel`** shows the info panel for a session, or its empty state for none.
+- **`PreviewView`** is the fast full-size preview with its pager and filmstrip.
+
+## What the consumer check proves, and what it does not
+
+`MapleConsumerCheck` is a separate package, so only `public` API is in reach, and it uses plain `import`, never `@testable`. It builds the two views above and a third that owns its own `EditorState`. Its tests host each one once in an off-screen window, on macOS and on the iPhone simulator, long enough for the editor to build its state and mount the real screen. No RAW is opened: the editor points at a file that does not exist and shows its empty canvas.
+
+CI compiles the package on macOS in the Swift compile job (`apple.yml`). The hosting tests and the iPhone build run locally; CI's compile job has no linked core to run them against.
+
+It does not prove that a second app's editor renders a photo correctly, that every callback of the sources tree is enough to build a working library, or anything about navigation, which is the app's own.

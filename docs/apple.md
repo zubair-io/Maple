@@ -101,6 +101,8 @@ Adoption in the app is partial: roughly 91 of the 268 Swift files in the app tar
 
 ### MapleEditorUI (the app's view modules)
 
+For the module map and the code another app needs to present the editor and the library, see [apple-modules.md](apple-modules.md).
+
 `src/apple/Packages/MapleEditorUI` — the Maple app's own views, outside the app target so other modules, and other apps, can import them. swift-tools-version 6.1, language mode Swift 5, iOS 26 and macOS 14 like the app. Four library targets, in dependency order:
 
 - `MapleTheme` — the app's SwiftUI tokens: `MapleTokens` (bound to the generated `MapleUITokens`), the Pro palette, glass and motion tokens. Depends on `MapleEditModel` only. Every view module and the app read it.
