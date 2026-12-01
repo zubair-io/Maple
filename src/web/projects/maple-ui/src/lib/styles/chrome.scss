@@ -113,7 +113,7 @@
   }
 
   // ── dialog-chrome (was styles/_dialog-chrome.scss, #3071 Task 8) ─────────
-  // The chrome every modal dialog in maple-common shares — backdrop, card,
+  // The chrome every modal dialog in maple-editor shares — backdrop, card,
   // header/title, close button, form input, footer button pair, and the
   // bottom-anchored "background op just finished" toast. Declaration-for-
   // declaration identical to the deleted mixins; prefix is `dlg-*` (was

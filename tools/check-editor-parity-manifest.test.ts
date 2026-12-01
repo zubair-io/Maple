@@ -10,7 +10,7 @@ import { describe, expect, it } from 'bun:test';
 import type {
   EditorParityManifest,
   ParityCapability,
-} from '../src/web/projects/maple-common/src/lib/editor/parity/editor-parity-types';
+} from '../src/web/projects/maple-editor/src/lib/editor/parity/editor-parity-types';
 import {
   cellReachability,
   checkManifest,

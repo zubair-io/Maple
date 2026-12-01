@@ -1,4 +1,4 @@
-//! Filename-template engine, exposed to the Angular `maple-common` package
+//! Filename-template engine, exposed to the Angular `maple-editor` package
 //! via wasm-bindgen (#2628). Thin pass-through: all engine logic (token
 //! parsing, `{date:FORMAT}` strftime handling, the missing-date fallback,
 //! and the shared cross-platform naming-rule validation) lives in

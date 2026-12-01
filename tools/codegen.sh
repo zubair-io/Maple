@@ -38,8 +38,8 @@
 #
 # Outputs:
 #   - src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/AdjustmentModel+Generated.swift
-#   - src/web/projects/maple-common/src/lib/generated/adjustment-model.generated.ts
-#   - src/web/projects/maple-common/src/lib/generated/adjustment-tables.generated.ts
+#   - src/web/projects/maple-editor/src/lib/generated/adjustment-model.generated.ts
+#   - src/web/projects/maple-editor/src/lib/generated/adjustment-tables.generated.ts
 #                                            (ADJUSTMENT_RANGES + copy/paste
 #                                            group tables, split out of the
 #                                            file above in #2683 to keep both
@@ -59,18 +59,18 @@
 #                                            resources live alongside it, in
 #                                            the NOT-generated Themes/Styles.xaml)
 #   - src/raw-pipeline/raw-gpu/src/generated/color_matrices.wgsl
-#   - src/web/projects/maple-common/src/lib/generated/color-matrices.generated.ts
+#   - src/web/projects/maple-editor/src/lib/generated/color-matrices.generated.ts
 #   - src/raw-pipeline/raw-gpu/src/generated/agx_coeffs.wgsl
 #   - src/raw-pipeline/raw-gpu/src/generated/canvas_overlay.{rs,wgsl}
 #   - src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/FilmCatalog+Generated.swift
-#   - src/web/projects/maple-common/src/lib/generated/film-catalog.generated.ts
+#   - src/web/projects/maple-editor/src/lib/generated/film-catalog.generated.ts
 #   - src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/CapabilityRegistry+Generated.swift
-#   - src/web/projects/maple-common/src/lib/generated/capability-registry.generated.ts
+#   - src/web/projects/maple-editor/src/lib/generated/capability-registry.generated.ts
 #   - src/windows/Maple.WinUI/Generated/CapabilityRegistry.g.cs
 #   - docs/capability-registry.md
 #   - docs/capability-registry.json
 #   - src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/CameraSupport+Generated.swift
-#   - src/web/projects/maple-common/src/lib/generated/camera-support.generated.ts
+#   - src/web/projects/maple-editor/src/lib/generated/camera-support.generated.ts
 #   - src/windows/Maple.WinUI/Generated/CameraSupportRegistry.g.cs
 #   - docs/camera-support.md
 #   - docs/camera-support.json
@@ -102,12 +102,12 @@ fi
 
 # --- Auto Profile fit return codes (#5458) --------------------------------
 "$BIN" --schema auto-fit-codes --target cs --out "src/windows/Maple.WinUI/Generated/AutoFitCodes.g.cs"
-"$BIN" --schema auto-fit-codes --target ts --out "src/web/projects/maple-common/src/lib/generated/auto-fit-outcome.generated.ts"
+"$BIN" --schema auto-fit-codes --target ts --out "src/web/projects/maple-editor/src/lib/generated/auto-fit-outcome.generated.ts"
 
 # --- Culling metadata vocabulary (#3662) ----------------------------------
 for color_label_out in \
 	"swift:src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/ColorLabel+Generated.swift" \
-	"ts:src/web/projects/maple-common/src/lib/generated/color-labels.generated.ts" \
+	"ts:src/web/projects/maple-editor/src/lib/generated/color-labels.generated.ts" \
 	"cs:src/windows/Maple.WinUI/Generated/ColorLabelVocabulary.g.cs"; do
 	"$BIN" --schema color-labels --target "${color_label_out%%:*}" --out "${color_label_out#*:}"
 done
@@ -115,8 +115,8 @@ done
 # --- Adjustment schema ----------------------------------------------------
 
 SWIFT_OUT="src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/AdjustmentModel+Generated.swift"
-TS_OUT="src/web/projects/maple-common/src/lib/generated/adjustment-model.generated.ts"
-TS_TABLES_OUT="src/web/projects/maple-common/src/lib/generated/adjustment-tables.generated.ts"
+TS_OUT="src/web/projects/maple-editor/src/lib/generated/adjustment-model.generated.ts"
+TS_TABLES_OUT="src/web/projects/maple-editor/src/lib/generated/adjustment-tables.generated.ts"
 
 "$BIN" --schema adjustment --target swift --out "$SWIFT_OUT"
 "$BIN" --schema editor-tuning --target swift --out "src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/EditorTuning+Generated.swift"
@@ -128,20 +128,20 @@ TS_TABLES_OUT="src/web/projects/maple-common/src/lib/generated/adjustment-tables
 "$BIN" --schema pano-memory --target swift --out "src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/PanoMemory+Generated.swift"
 "$BIN" --schema seam-constraints --target swift --out "src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/SeamConstraints+Generated.swift"
 "$BIN" --schema maple-id --target swift --out "src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/MapleIdDerivationVersion+Generated.swift"
-"$BIN" --schema maple-id --target ts --out "src/web/projects/maple-common/src/lib/generated/maple-id-derivation-version.generated.ts"
+"$BIN" --schema maple-id --target ts --out "src/web/projects/maple-editor/src/lib/generated/maple-id-derivation-version.generated.ts"
 "$BIN" --schema filename --target swift --out "src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/FilenameVocabulary+Generated.swift"
 "$BIN" --schema filename --target cs --out "src/windows/Maple.WinUI/Generated/FilenameVocabulary.g.cs"
 
 "$BIN" --schema batch-transfer --target swift --out "src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/BatchTransfer+Generated.swift"
-"$BIN" --schema batch-transfer --target ts --out "src/web/projects/maple-common/src/lib/generated/batch-transfer.generated.ts"
+"$BIN" --schema batch-transfer --target ts --out "src/web/projects/maple-editor/src/lib/generated/batch-transfer.generated.ts"
 
 # Field transfer decisions (#3311), split to preserve generated-file headroom.
 "$BIN" --schema adjustment-transfer --target swift --out "src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/AdjustmentTransfer+Generated.swift"
-"$BIN" --schema adjustment-transfer --target ts --out "src/web/projects/maple-common/src/lib/generated/adjustment-transfer.generated.ts"
+"$BIN" --schema adjustment-transfer --target ts --out "src/web/projects/maple-editor/src/lib/generated/adjustment-transfer.generated.ts"
 "$BIN" --schema adjustment-transfer --target kotlin --out "src/android/app/src/main/java/app/justmaple/aperture/generated/AdjustmentTransfer.kt"
 # --- Sidecar workflow records (#4035, storage stage of #2437) ---------------
 "$BIN" --schema workflow --target swift --out "src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/Workflow+Generated.swift"
-"$BIN" --schema workflow --target ts --out "src/web/projects/maple-common/src/lib/generated/workflow.generated.ts"
+"$BIN" --schema workflow --target ts --out "src/web/projects/maple-editor/src/lib/generated/workflow.generated.ts"
 "$BIN" --schema workflow --target ts --out "src/maple/src/generated/workflow.generated.ts"
 
 # --- Named white-balance presets (#3307) ----------------------------------
@@ -150,7 +150,7 @@ for local_mask_out in \
 	"rust:src/raw-pipeline/raw-gpu/src/generated/local_mask_wire.rs" \
 	"wgsl:src/raw-pipeline/raw-gpu/src/generated/local_mask_wire.wgsl" \
 	"swift:src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/LocalMaskWire+Generated.swift" \
-	"ts:src/web/projects/maple-common/src/lib/generated/local-mask-wire.generated.ts" \
+	"ts:src/web/projects/maple-editor/src/lib/generated/local-mask-wire.generated.ts" \
 	"cs:src/windows/Maple.WinUI/Generated/LocalMaskWire.g.cs"; do
 	"$BIN" --schema local-mask-wire --target "${local_mask_out%%:*}" --out "${local_mask_out#*:}"
 done
@@ -160,10 +160,10 @@ done
 "$BIN" --schema canvas-overlay --target wgsl --out "src/raw-pipeline/raw-gpu/src/generated/canvas_overlay.wgsl"
 
 "$BIN" --schema white-balance-presets --target swift --out "src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/WhiteBalancePresets+Generated.swift"
-"$BIN" --schema white-balance-presets --target ts --out "src/web/projects/maple-common/src/lib/generated/white-balance-presets.generated.ts"
+"$BIN" --schema white-balance-presets --target ts --out "src/web/projects/maple-editor/src/lib/generated/white-balance-presets.generated.ts"
 "$BIN" --schema white-balance-presets --target cs --out "src/windows/Maple.WinUI/Generated/WhiteBalancePresets.g.cs"
 
-"$BIN" --schema export-recipe --target ts --out "src/web/projects/maple-common/src/lib/generated/export-recipe.generated.ts"
+"$BIN" --schema export-recipe --target ts --out "src/web/projects/maple-editor/src/lib/generated/export-recipe.generated.ts"
 "$BIN" --schema export-recipe --target swift --out "src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/ExportRecipe+Generated.swift"
 "$BIN" --schema export-recipe --target cs --out "src/windows/Maple.WinUI/Generated/ExportRecipe.g.cs"
 
@@ -199,7 +199,7 @@ UI_XAML_OUT="src/windows/Maple.WinUI/Themes/Tokens.xaml"
 # matrix retune can't silently diverge from the GPU copy.
 
 GPU_WGSL_OUT="src/raw-pipeline/raw-gpu/src/generated/color_matrices.wgsl"
-COLOR_MATRICES_TS_OUT="src/web/projects/maple-common/src/lib/generated/color-matrices.generated.ts"
+COLOR_MATRICES_TS_OUT="src/web/projects/maple-editor/src/lib/generated/color-matrices.generated.ts"
 
 "$BIN" --schema color-matrices --target wgsl --out "$GPU_WGSL_OUT"
 
@@ -230,7 +230,7 @@ python3 src/scripts/derive_agx_lut.py --wgsl "$AGX_WGSL_OUT"
 # list independently of the ingested cube pack.
 
 FILM_SWIFT_OUT="src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/FilmCatalog+Generated.swift"
-FILM_TS_OUT="src/web/projects/maple-common/src/lib/generated/film-catalog.generated.ts"
+FILM_TS_OUT="src/web/projects/maple-editor/src/lib/generated/film-catalog.generated.ts"
 FILM_CS_OUT="src/windows/Maple.WinUI/Generated/FilmCatalog.g.cs"
 
 "$BIN" --schema film-catalog --target swift --out "$FILM_SWIFT_OUT"
@@ -249,7 +249,7 @@ FILM_CS_OUT="src/windows/Maple.WinUI/Generated/FilmCatalog.g.cs"
 
 CAP_EVIDENCE_DIR="test-fixtures/qualification"
 CAP_SWIFT_OUT="src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/CapabilityRegistry+Generated.swift"
-CAP_TS_OUT="src/web/projects/maple-common/src/lib/generated/capability-registry.generated.ts"
+CAP_TS_OUT="src/web/projects/maple-editor/src/lib/generated/capability-registry.generated.ts"
 CAP_CS_OUT="src/windows/Maple.WinUI/Generated/CapabilityRegistry.g.cs"
 CAP_MD_OUT="docs/capability-registry.md"
 CAP_JSON_OUT="docs/capability-registry.json"
@@ -268,7 +268,7 @@ done
 # gate, rather than one of them going stale on its own.
 
 TIER_SWIFT_OUT="src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/CameraSupport+Generated.swift"
-TIER_TS_OUT="src/web/projects/maple-common/src/lib/generated/camera-support.generated.ts"
+TIER_TS_OUT="src/web/projects/maple-editor/src/lib/generated/camera-support.generated.ts"
 TIER_CS_OUT="src/windows/Maple.WinUI/Generated/CameraSupportRegistry.g.cs"
 TIER_MD_OUT="docs/camera-support.md"
 TIER_JSON_OUT="docs/camera-support.json"

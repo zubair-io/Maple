@@ -2,7 +2,7 @@
 // missing/SSR `window` and quota/parse errors.
 //
 // Usage:
-//   import { TypedStorage, STORAGE_KEYS } from '@maple-common';
+//   import { TypedStorage, STORAGE_KEYS } from '@maple-editor';
 //
 //   TypedStorage.get<string>(STORAGE_KEYS.LAST_SOURCE);    // string | null
 //   TypedStorage.set(STORAGE_KEYS.TAB, 'develop');         // void (best-effort)

@@ -8,7 +8,7 @@
 // `ToolValueMapping` tool-level path byte-for-byte.
 //
 // Mirrors the web `ToolSubParam` in
-// `src/web/projects/maple-common/src/lib/editor/tool-sub-param.ts`.
+// `src/web/projects/maple-editor/src/lib/editor/tool-sub-param.ts`.
 //
 // Ranges are sourced from the GENERATED `AdjustmentModel.*Range`
 // constants and defaults from the canonical `AdjustmentModel()` field

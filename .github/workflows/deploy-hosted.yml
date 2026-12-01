@@ -8,7 +8,7 @@
 #
 # One job, and it is deliberately heavier than the Just Maple original:
 # the Hosted app imports the Rust -> WASM `pkg/`
-# (projects/maple-common/.../raw-pipeline/raw-wasm-init.ts), and that `pkg/`
+# (projects/maple-editor/.../raw-pipeline/raw-wasm-init.ts), and that `pkg/`
 # is a gitignored build artifact — so `ng build maple-syrup` cannot resolve
 # its modules until the WASM is built. That means nightly Rust + rust-src +
 # the wasm32 target + wasm-pack, exactly as in web.yml's `web-build` job.

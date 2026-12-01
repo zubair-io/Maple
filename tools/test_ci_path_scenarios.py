@@ -24,7 +24,7 @@ WEB_ONLY_PR = (
     "docs/features.md",
     "docs/web.md",
     "src/maple/src/index.ts",
-    "src/web/projects/maple-common/src/lib/xmp/hosted-workflow-writer.service.ts",
+    "src/web/projects/maple-editor/src/lib/xmp/hosted-workflow-writer.service.ts",
     "src/web/projects/maple-syrup/src/app/app.ts",
     "src/web/e2e/workflow/fixture-server.ts",
 )

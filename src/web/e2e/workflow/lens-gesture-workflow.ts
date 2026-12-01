@@ -2,10 +2,10 @@ import { coalesceGestureFocus, disposeGestureStorage } from './gesture-boundary'
 import { createComponent } from '@angular/core';
 import { cycleApplication, type CycleDeployment } from './cycle-workflow-environment';
 import { lensGestureStorage } from './lens-gesture-storage';
-import { LensCorrectionsPanelComponent } from '../../projects/maple-common/src/lib/components/editor/lens-corrections-panel.component';
-import { XmpParserService } from '../../projects/maple-common/src/lib/xmp/xmp-parser.service';
-import { XmpSerializerService } from '../../projects/maple-common/src/lib/xmp/xmp-serializer.service';
-import { defaultAdjustmentModel } from '../../projects/maple-common/src/lib/models/adjustment-model';
+import { LensCorrectionsPanelComponent } from '../../projects/maple-editor/src/lib/components/editor/lens-corrections-panel.component';
+import { XmpParserService } from '../../projects/maple-editor/src/lib/xmp/xmp-parser.service';
+import { XmpSerializerService } from '../../projects/maple-editor/src/lib/xmp/xmp-serializer.service';
+import { defaultAdjustmentModel } from '../../projects/maple-editor/src/lib/models/adjustment-model';
 
 /** Actual panel boundaries, Undo and real OPFS/API XMP; no sidecar doubles. */
 export async function lensGestureWorkflow(deployment: CycleDeployment) {

@@ -96,8 +96,8 @@ SWIFT_WEB_INPUTS = frozenset(
         "src/web/package.json",
         "src/web/bun.lock",
         "src/web/playwright.recipe-interchange.config.ts",
-        "src/web/projects/maple-common/src/lib/export/export-recipe-store.ts",
-        "src/web/projects/maple-common/src/lib/generated/export-recipe.generated.ts",
+        "src/web/projects/maple-editor/src/lib/export/export-recipe-store.ts",
+        "src/web/projects/maple-editor/src/lib/generated/export-recipe.generated.ts",
     )
 )
 SWIFT_DOCS = frozenset(("docs/design/maple-ui/apple-icon-inventory.json",))
@@ -253,7 +253,7 @@ def dependencies(path):
             if path.startswith(
                 (
                     "src/web/projects/maple-ui/src/lib/icons/",
-                    "src/web/projects/maple-common/src/lib/maple-cache/",
+                    "src/web/projects/maple-editor/src/lib/maple-cache/",
                 )
             )
             else set()

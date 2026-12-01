@@ -4,21 +4,21 @@ import { createApplication } from '@angular/platform-browser';
 import { provideHttpClient, withFetch } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { ImageCanvasComponent } from '../../projects/maple-common/src/lib/components/image-canvas/image-canvas.component';
-import { ImageCanvasService } from '../../projects/maple-common/src/lib/components/image-canvas/image-canvas.service';
-import { LibraryStateService } from '../../projects/maple-common/src/lib/state/library-state.service';
-import { FolderAccessService } from '../../projects/maple-common/src/lib/folder-access/folder-access.service';
-import { provideHostedWorkspace } from '../../projects/maple-common/src/lib/workspace/hosted-workspace.providers';
-import { XmpSerializerService } from '../../projects/maple-common/src/lib/xmp/xmp-serializer.service';
-import { defaultAdjustmentModel } from '../../projects/maple-common/src/lib/models/adjustment-model';
+import { ImageCanvasComponent } from '../../projects/maple-editor/src/lib/components/image-canvas/image-canvas.component';
+import { ImageCanvasService } from '../../projects/maple-editor/src/lib/components/image-canvas/image-canvas.service';
+import { LibraryStateService } from '../../projects/maple-editor/src/lib/state/library-state.service';
+import { FolderAccessService } from '../../projects/maple-editor/src/lib/folder-access/folder-access.service';
+import { provideHostedWorkspace } from '../../projects/maple-editor/src/lib/workspace/hosted-workspace.providers';
+import { XmpSerializerService } from '../../projects/maple-editor/src/lib/xmp/xmp-serializer.service';
+import { defaultAdjustmentModel } from '../../projects/maple-editor/src/lib/models/adjustment-model';
 import {
   CanvasColorSpacePref,
   type CanvasColorSpace,
-} from '../../projects/maple-common/src/lib/raw-pipeline/canvas-color-space.pref';
-import { GpuLiveRenderGate } from '../../projects/maple-common/src/lib/raw-pipeline/gpu-live-render.gate';
-import { EditorStateService } from '../../projects/maple-common/src/lib/editor/editor-state.service';
-import { EditorWorkflowHistoryService } from '../../projects/maple-common/src/lib/editor/editor-workflow-history.service';
-import { EditorWorkflowVariantsService } from '../../projects/maple-common/src/lib/editor/editor-workflow-variants.service';
+} from '../../projects/maple-editor/src/lib/raw-pipeline/canvas-color-space.pref';
+import { GpuLiveRenderGate } from '../../projects/maple-editor/src/lib/raw-pipeline/gpu-live-render.gate';
+import { EditorStateService } from '../../projects/maple-editor/src/lib/editor/editor-state.service';
+import { EditorWorkflowHistoryService } from '../../projects/maple-editor/src/lib/editor/editor-workflow-history.service';
+import { EditorWorkflowVariantsService } from '../../projects/maple-editor/src/lib/editor/editor-workflow-variants.service';
 import { control } from './fixture-control';
 
 async function until(ready: () => boolean, label: string) {

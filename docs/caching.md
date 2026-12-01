@@ -156,7 +156,7 @@ On a cold Files-backed RAW, Browse and Preview first display an embedded camera 
 
 ## Web
 
-Caches under `src/web/projects/maple-common/src/lib/` unless noted.
+Caches under `src/web/projects/maple-editor/src/lib/` unless noted.
 
 Twelve IndexedDB databases go through one hand-rolled helper (`util/idb.ts`) that opens, transacts, and closes per operation — no long-lived connection. **None of the twelve has a byte cap, count cap, LRU, or TTL.** Several records carry a `storedAt` timestamp, but no read path ever compares it against a threshold; the only bounding force is the browser's own quota eviction, and where invalidation exists it is content-validity based.
 

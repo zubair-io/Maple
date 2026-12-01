@@ -178,7 +178,7 @@ to reapply and verify the changes. For `rav1d`, the patch itself is
 src/
   apple/               Swift app (Mac, iOS, iPad) — SPM-based
   raw-pipeline/        Rust core (cargo workspace) — raw-core, raw-ffi, raw-wasm, maple-cli
-  web/                 Angular 21 workspace — projects/maple-syrup, projects/maple-ui, projects/maple-common
+  web/                 Angular 21 workspace — projects/maple-syrup, projects/maple-ui, projects/maple-editor
   maple/               @justmaple/maple npm package (the core for Node and Bun)
   scripts/             Bash + Python harness scripts (color-pipeline, codegen, dev)
 docs/                  Specs, architecture, best practices (read these before editing)
@@ -220,7 +220,7 @@ Notes for an Angular 21 + multi-project workspace:
 
 - The Storybook architect targets are attached to the `maple-syrup` project but
   pick up stories from every project under `projects/`. Stories in the
-  `maple-common` library are excluded from the `ng-packagr` library build
+  `maple-editor` library are excluded from the `ng-packagr` library build
   via `tsconfig.lib.json`'s `exclude` glob, so they don't ship to consumers.
 - The Storybook config deliberately does NOT set `browserTarget` — pulling
   in `projects/maple-syrup/src/main.ts` drags the WASM-backed raw-pipeline into

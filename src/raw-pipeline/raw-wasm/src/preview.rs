@@ -1,4 +1,4 @@
-//! Embedded-RAW-preview extraction, exposed to the Angular `maple-common`
+//! Embedded-RAW-preview extraction, exposed to the Angular `maple-editor`
 //! package via wasm-bindgen (#2010, epic #1993 Stage 4).
 //!
 //! Web's "unedited preview" tier (the higher-res still the Preview screen

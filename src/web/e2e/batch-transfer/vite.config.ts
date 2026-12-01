@@ -5,7 +5,7 @@ import { rawWasmAssetsPlugin } from '../vite-raw-wasm-assets';
 
 const pkgDirectory = resolve(
   import.meta.dirname,
-  '../../projects/maple-common/src/lib/raw-pipeline/pkg',
+  '../../projects/maple-editor/src/lib/raw-pipeline/pkg',
 );
 
 export default defineConfig({

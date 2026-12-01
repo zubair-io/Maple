@@ -33,17 +33,17 @@
               },
               {
                 "glob": "*.png",
-                "input": "projects/maple-common/src/assets/brand",
+                "input": "projects/maple-editor/src/assets/brand",
                 "output": "assets/brand"
               },
               {
                 "glob": "favicon.ico",
-                "input": "projects/maple-common/src/assets/brand",
+                "input": "projects/maple-editor/src/assets/brand",
                 "output": "/"
               },
               {
                 "glob": "**/*.woff2",
-                "input": "projects/maple-common/src/assets/fonts",
+                "input": "projects/maple-editor/src/assets/fonts",
                 "output": "/assets/fonts"
               },
               {
@@ -53,27 +53,27 @@
               },
               {
                 "glob": "raw_wasm_bg.wasm",
-                "input": "projects/maple-common/src/lib/raw-pipeline/pkg",
+                "input": "projects/maple-editor/src/lib/raw-pipeline/pkg",
                 "output": "/pkg"
               },
               {
                 "glob": "**/workerHelpers.js",
-                "input": "projects/maple-common/src/lib/raw-pipeline/pkg",
+                "input": "projects/maple-editor/src/lib/raw-pipeline/pkg",
                 "output": "/pkg"
               },
               {
                 "glob": "workerHelpers.worker.js",
-                "input": "projects/maple-common/src/lib/raw-pipeline/pkg",
+                "input": "projects/maple-editor/src/lib/raw-pipeline/pkg",
                 "output": "/pkg"
               },
               {
                 "glob": "raw_wasm.js",
-                "input": "projects/maple-common/src/lib/raw-pipeline/pkg",
+                "input": "projects/maple-editor/src/lib/raw-pipeline/pkg",
                 "output": "/pkg"
               },
               {
                 "glob": "canvas/raw_wasm_canvas{.js,_bg.wasm}",
-                "input": "projects/maple-common/src/lib/raw-pipeline/pkg",
+                "input": "projects/maple-editor/src/lib/raw-pipeline/pkg",
                 "output": "/pkg"
               },
               {
@@ -158,20 +158,20 @@
         }
       }
     },
-    "Maple-common": {
+    "maple-editor": {
       "projectType": "library",
-      "root": "projects/maple-common",
-      "sourceRoot": "projects/maple-common/src",
+      "root": "projects/maple-editor",
+      "sourceRoot": "projects/maple-editor/src",
       "prefix": "lib",
       "architect": {
         "build": {
           "builder": "@angular/build:ng-packagr",
           "configurations": {
             "production": {
-              "tsConfig": "projects/maple-common/tsconfig.lib.prod.json"
+              "tsConfig": "projects/maple-editor/tsconfig.lib.prod.json"
             },
             "development": {
-              "tsConfig": "projects/maple-common/tsconfig.lib.json"
+              "tsConfig": "projects/maple-editor/tsconfig.lib.json"
             }
           },
           "defaultConfiguration": "production"
@@ -179,7 +179,7 @@
         "test": {
           "builder": "@angular/build:unit-test",
           "options": {
-            "tsConfig": "projects/maple-common/tsconfig.spec.json"
+            "tsConfig": "projects/maple-editor/tsconfig.spec.json"
           }
         }
       }
@@ -231,17 +231,17 @@
             "assets": [
               {
                 "glob": "**/*",
-                "input": "projects/maple-common/src/lib/raw-pipeline/pkg",
+                "input": "projects/maple-editor/src/lib/raw-pipeline/pkg",
                 "output": "/pkg"
               },
               {
                 "glob": "**/*.woff2",
-                "input": "projects/maple-common/src/assets/fonts",
+                "input": "projects/maple-editor/src/assets/fonts",
                 "output": "/assets/fonts"
               },
               {
                 "glob": "favicon.ico",
-                "input": "projects/maple-common/src/assets/brand",
+                "input": "projects/maple-editor/src/assets/brand",
                 "output": "/"
               }
             ],

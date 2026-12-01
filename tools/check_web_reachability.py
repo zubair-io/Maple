@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Keep unreachable source out of the web libraries (#6330).
 
-Every non-test TypeScript file in `src/web/projects/maple-common/src/lib` must
+Every non-test TypeScript file in `src/web/projects/maple-editor/src/lib` must
 be reachable from an entry point: the Hosted app (`projects/maple-syrup`), the
 e2e suites, the workspace scripts, the repo tools that import web sources, or a
 test of a file that is itself reachable. Code that only an app outside this
@@ -11,7 +11,7 @@ How reach is followed:
 
 - relative `import`/`export ... from`, dynamic `import()` and
   `new URL(..., import.meta.url)`;
-- a named import from a library alias (`@maple-common`, `@maple-ui` and their
+- a named import from a library alias (`@maple-editor`, `@maple-ui` and their
   secondary entry points) reaches the files that declare those names, not the
   whole entry point; a namespace or side-effect import reaches every file the
   entry point exports;
@@ -41,8 +41,8 @@ import sys
 from pathlib import Path
 
 WEB = Path("src/web")
-CHECKED = WEB / "projects/maple-common/src/lib"
-LIBRARY_ROOTS = (WEB / "projects/maple-common/src", WEB / "projects/maple-ui/src")
+CHECKED = WEB / "projects/maple-editor/src/lib"
+LIBRARY_ROOTS = (WEB / "projects/maple-editor/src", WEB / "projects/maple-ui/src")
 ENTRY_FOLDERS = (
     WEB / "projects/maple-syrup/src",
     WEB / "e2e",
@@ -264,12 +264,12 @@ def main() -> int:
         print(f"FAIL: nothing reaches {file}", file=sys.stderr)
     if dead:
         print(
-            f"{len(dead)} file(s) in maple-common that no app, e2e suite, script, tool or "
+            f"{len(dead)} file(s) in maple-editor that no app, e2e suite, script, tool or "
             "live test reaches. Delete them, or import them from an entry point.",
             file=sys.stderr,
         )
         return 1
-    print("OK: every maple-common source file is reachable from an entry point")
+    print("OK: every maple-editor source file is reachable from an entry point")
     return 0
 
 

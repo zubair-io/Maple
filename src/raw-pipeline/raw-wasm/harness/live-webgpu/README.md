@@ -18,7 +18,7 @@ is a **maintainer checkpoint**, not an agent-closable gate. Sibling of the P0
 --features gpu` (RUSTFLAGS="") exports `render_bytes_gpu(raw, ext, xmp?) ->
 Promise<MapleRender>` with no `duplicate string enums` collision.
 - **Flag plumbing:** `raw-pipeline.gpu-flag.spec.ts` (flag-off → `gpu:false`,
-  flag-on → `gpu:true`); full Maple-common vitest suite green.
+  flag-on → `gpu:true`); full maple-editor vitest suite green.
 
 ## What this checkpoint covers (real browser only)
 
@@ -70,14 +70,14 @@ Promise<MapleRender>` with no `duplicate string enums` collision.
 cd src/raw-pipeline/raw-wasm
 RUSTFLAGS="" wasm-pack build --target web --release --out-dir pkg -- --features gpu
 
-# 2. Sync it into maple-common (replaces the default parallel bundle).
+# 2. Sync it into maple-editor (replaces the default parallel bundle).
 bash ../../web/scripts/sync-raw-wasm.sh
 ```
 
 Then provide the flag in the consuming app's `app.config.ts`:
 
 ```ts
-import { GPU_LIVE_RENDER_ENABLED } from '@maple-common';
+import { GPU_LIVE_RENDER_ENABLED } from '@maple-editor';
 // ...
 providers: [{ provide: GPU_LIVE_RENDER_ENABLED, useValue: true }],
 ```

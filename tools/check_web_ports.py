@@ -23,7 +23,7 @@ import re
 import sys
 from pathlib import Path
 
-LIBRARY = Path("src/web/projects/maple-common/src")
+LIBRARY = Path("src/web/projects/maple-editor/src")
 DOC = Path("docs/web.md")
 HEADING = "### Ports a server-backed host provides"
 

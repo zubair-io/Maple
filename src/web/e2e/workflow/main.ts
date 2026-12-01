@@ -4,21 +4,21 @@ import { editorHistory } from './editor-history';
 import { variantWriter } from './variant-writer';
 import { variantPreviewCache } from './variant-preview-cache';
 import { whiteBalanceWorkflow } from './white-balance-workflow';
-import { HostedWorkflowWriterService } from '../../projects/maple-common/src/lib/xmp/hosted-workflow-writer.service';
+import { HostedWorkflowWriterService } from '../../projects/maple-editor/src/lib/xmp/hosted-workflow-writer.service';
 import { createEnvironmentInjector, Injector, type EnvironmentInjector } from '@angular/core';
-import { FolderAccessService } from '../../projects/maple-common/src/lib/folder-access/folder-access.service';
-import { XmpStoreService } from '../../projects/maple-common/src/lib/xmp/xmp-store.service';
-import { XmpParserService } from '../../projects/maple-common/src/lib/xmp/xmp-parser.service';
-import { XmpSerializerService } from '../../projects/maple-common/src/lib/xmp/xmp-serializer.service';
-import { WorkflowVariantStoreService } from '../../projects/maple-common/src/lib/xmp/workflow-variant-store.service';
-import { WorkflowXmpService } from '../../projects/maple-common/src/lib/xmp/workflow-xmp.service';
-import { SidecarSaveStateService } from '../../projects/maple-common/src/lib/xmp/sidecar-save-state.service';
-import { defaultAdjustmentModel } from '../../projects/maple-common/src/lib/models/adjustment-model';
+import { FolderAccessService } from '../../projects/maple-editor/src/lib/folder-access/folder-access.service';
+import { XmpStoreService } from '../../projects/maple-editor/src/lib/xmp/xmp-store.service';
+import { XmpParserService } from '../../projects/maple-editor/src/lib/xmp/xmp-parser.service';
+import { XmpSerializerService } from '../../projects/maple-editor/src/lib/xmp/xmp-serializer.service';
+import { WorkflowVariantStoreService } from '../../projects/maple-editor/src/lib/xmp/workflow-variant-store.service';
+import { WorkflowXmpService } from '../../projects/maple-editor/src/lib/xmp/workflow-xmp.service';
+import { SidecarSaveStateService } from '../../projects/maple-editor/src/lib/xmp/sidecar-save-state.service';
+import { defaultAdjustmentModel } from '../../projects/maple-editor/src/lib/models/adjustment-model';
 import {
   parseSidecarWorkflow,
   type SidecarWorkflow,
-} from '../../projects/maple-common/src/lib/generated/workflow.generated';
-import type { MapleFolderHandle } from '../../projects/maple-common/src/lib/folder-access/folder-access.types';
+} from '../../projects/maple-editor/src/lib/generated/workflow.generated';
+import type { MapleFolderHandle } from '../../projects/maple-editor/src/lib/folder-access/folder-access.types';
 const injector = () =>
   createEnvironmentInjector(
     [

@@ -1,7 +1,7 @@
 import { createLensCleanupStorage } from './lens-index-cleanup';
-import { XmpStoreService } from '../../projects/maple-common/src/lib/xmp/xmp-store.service';
-import { XmpParserService } from '../../projects/maple-common/src/lib/xmp/xmp-parser.service';
-import { defaultAdjustmentModel } from '../../projects/maple-common/src/lib/models/adjustment-model';
+import { XmpStoreService } from '../../projects/maple-editor/src/lib/xmp/xmp-store.service';
+import { XmpParserService } from '../../projects/maple-editor/src/lib/xmp/xmp-parser.service';
+import { defaultAdjustmentModel } from '../../projects/maple-editor/src/lib/models/adjustment-model';
 
 /** Two actual sidecar streams: one locked write fails, the other's close is fenced. */
 export async function lensXmpCleanupBoundary() {

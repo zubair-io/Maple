@@ -1,7 +1,7 @@
 // #4112/#4123: observe real editor dispatch/ack and 2D canvas publication.
 // No mocked workers, shader replacements, readback, or per-input render awaits.
 import { expect, type Locator, type Page } from '@playwright/test';
-import { defaultAdjustmentModel } from '../../projects/maple-common/src/lib/models/adjustment-model';
+import { defaultAdjustmentModel } from '../../projects/maple-editor/src/lib/models/adjustment-model';
 
 const DEFAULT_MODEL = defaultAdjustmentModel();
 

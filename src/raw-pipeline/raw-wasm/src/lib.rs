@@ -1,5 +1,5 @@
 //! wasm-bindgen surface for raw-core. Intended for consumption by the
-//! Angular web workspace's `maple-common` package (per spec § 00).
+//! Angular web workspace's `maple-editor` package (per spec § 00).
 //!
 //! Browser-safe surface (no filesystem):
 //!

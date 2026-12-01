@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 // slider-tick-render.perf.spec.ts — REAL web slider-tick perf benchmark (#1939).
 //
 // Replaces the signal it provides, not the file:
-// `projects/maple-common/src/lib/editor/perf/slider-tick.bench.spec.ts` runs
+// `projects/maple-editor/src/lib/editor/perf/slider-tick.bench.spec.ts` runs
 // under Vitest/jsdom, where there is no WebGL/WebGPU/WASM render context, so it
 // could only measure `EditorStateService.setArmedDisplayValue` against an
 // in-file `LibraryStub` mock — the state pipe, never the render. Its own header

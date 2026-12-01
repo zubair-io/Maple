@@ -3,7 +3,7 @@
 //
 // `xmpCanonicalGoldenDocument` below is the same literal as
 // `CANONICAL_GOLDEN_DOCUMENT` in
-// `src/web/projects/maple-common/src/lib/xmp/xmp-canonical.spec.ts`, and
+// `src/web/projects/maple-editor/src/lib/xmp/xmp-canonical.spec.ts`, and
 // `canonicalFixtureModel` builds the same model as that spec's
 // `canonicalFixtureModel`. Both suites assert their own serializer reproduces
 // the literal, so a divergence on either platform fails that platform's tests

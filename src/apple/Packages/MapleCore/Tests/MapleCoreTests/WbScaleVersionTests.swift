@@ -2,7 +2,7 @@
 // (#1780/#1875/#1893/#1894).
 //
 // Mirrors the Rust tests in `raw-core/src/xmp/tests_wb_scale.rs` and the
-// web tests in `maple-common/src/lib/xmp/wb-scale-version.spec.ts`:
+// web tests in `maple-editor/src/lib/xmp/wb-scale-version.spec.ts`:
 //
 //  - explicit `papp:WbScaleVersion` stamp wins;
 //  - Maple-authored sidecar (papp namespace present) with no stamp is

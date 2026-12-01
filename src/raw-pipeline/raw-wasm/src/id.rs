@@ -1,5 +1,5 @@
 //! Streaming fallback-form `maple_id` hasher, exposed to the Angular
-//! `maple-common` package via wasm-bindgen (#1995).
+//! `maple-editor` package via wasm-bindgen (#1995).
 //!
 //! `raw_core::MapleId::fallback` requires the caller to hold a file's entire
 //! bytes as one contiguous slice (its `sha1_full` term is `SHA1(all

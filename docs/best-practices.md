@@ -89,7 +89,7 @@ Both workspaces are `"strict": true`. The web adds `noImplicitOverride`, `noProp
 
 ## Angular
 
-The workspace is Angular 21 with two apps (`maple`, `maple-syrup`) and one library (`maple-common`). See [web](web.md) for the workspace map and build commands.
+The workspace is Angular 21 with two apps (`maple`, `maple-syrup`) and one library (`maple-editor`). See [web](web.md) for the workspace map and build commands.
 
 **Every component is three files** — `.ts`, `.html`, `.scss` — in a folder named after the component. No inline templates, no inline `styles`. Create the SCSS even when it starts empty; several components now have none of their own styling left after the Tailwind port, and that's fine.
 
@@ -122,7 +122,7 @@ Decorator `@Input()`/`@Output()`, constructor injection, and `*ngIf`/`*ngFor` ar
 
 Services expose `Observable<T>` and only `Observable<T>` — no `firstValueFrom`, no `toPromise` at the service boundary. Components assemble a **view model**: a small object built once, bundling the observables and signals the template needs, consumed via the `async` pipe or `toSignal()`.
 
-Non-trivial view models get their own `*.vm.ts` file beside the component — see `src/web/projects/maple-common/src/lib/components/develop/tone-curve.vm.ts`, `src/web/projects/maple-common/src/lib/info/info-panel.vm.ts`, and `src/web/projects/maple/src/app/settings/workers/workers.vm.ts`.
+Non-trivial view models get their own `*.vm.ts` file beside the component — see `src/web/projects/maple-editor/src/lib/components/develop/tone-curve.vm.ts`, `src/web/projects/maple-editor/src/lib/info/info-panel.vm.ts`, and `src/web/projects/maple/src/app/settings/workers/workers.vm.ts`.
 
 The payoff is concrete, not stylistic. A new slider tick cancels the in-flight histogram request through `switchMap` — with promises that's manual `AbortController` plumbing. `debounceTime`/`distinctUntilChanged`/`combineLatest` compose the way the UI actually behaves. The `async` pipe owns the subscription lifecycle, so there's no `takeUntilDestroyed` scattered through the component. And `OnPush` plus `async` plus signals means the framework only rechecks components whose inputs really changed.
 

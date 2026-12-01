@@ -54,7 +54,7 @@ Google setup uses an operator-owned Web Application client and `drive.file`, wit
 
 ### Culling metadata
 
-Four things travel in the sidecar and drive every filter: a 0–5 **rating**, a **flag** (`pick` / `reject` / `unflagged`), one of six **color labels** (red, orange, yellow, green, blue, purple — `src/web/projects/maple-common/src/lib/models/color-label.ts`), and free-form **keywords**. Rating and flag have direct controls everywhere; the colour label is set through the batch-metadata sheet rather than a per-asset swatch. Keyboard culling is consistent across Apple, web, and Windows: number keys set the rating, `P` picks, `X` rejects, `U` unflags. Android applies the same keys to the open photo in Preview and Edit (#5944).
+Four things travel in the sidecar and drive every filter: a 0–5 **rating**, a **flag** (`pick` / `reject` / `unflagged`), one of six **color labels** (red, orange, yellow, green, blue, purple — `src/web/projects/maple-editor/src/lib/models/color-label.ts`), and free-form **keywords**. Rating and flag have direct controls everywhere; the colour label is set through the batch-metadata sheet rather than a per-asset swatch. Keyboard culling is consistent across Apple, web, and Windows: number keys set the rating, `P` picks, `X` rejects, `U` unflags. Android applies the same keys to the open photo in Preview and Edit (#5944).
 
 Selected-photo and batch metadata editing ships on Windows as well: the Photo menu's **Edit selected metadata…** and the Info panel's Edit metadata action open the production batch-metadata modal (`MainWindow.Metadata.cs`, `MuiBatchMetadataModal`) over `EditSessionViewModel.Metadata.cs` and `Services/Metadata/MetadataBatch.cs`, with rating/flag/color-label controls and keyword add/remove/replace semantics that distinguish absent, unchanged, clear and mixed values before writing real XMP sidecars (locally, or through the authenticated cloud adapter where the server allows it).
 
@@ -94,7 +94,7 @@ Settings → People on Web Self Hosted is the only full management surface: rena
 
 ## 3. The editor
 
-Every platform edits the same `AdjustmentModel`. The generated TypeScript mirror is `src/web/projects/maple-common/src/lib/generated/adjustment-model.generated.ts` (fields and defaults) plus `adjustment-tables.generated.ts` (ranges and copy/paste groups); the Swift mirror is `src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/AdjustmentModel+Generated.swift`. Nested values that a flat schema cannot describe — the crop rectangle and the four point curves — are hand-written alongside in `models/adjustment-model.ts` and `MapleCore/Crop.swift` / `ToneCurve.swift`.
+Every platform edits the same `AdjustmentModel`. The generated TypeScript mirror is `src/web/projects/maple-editor/src/lib/generated/adjustment-model.generated.ts` (fields and defaults) plus `adjustment-tables.generated.ts` (ranges and copy/paste groups); the Swift mirror is `src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/AdjustmentModel+Generated.swift`. Nested values that a flat schema cannot describe — the crop rectangle and the four point curves — are hand-written alongside in `models/adjustment-model.ts` and `MapleCore/Crop.swift` / `ToneCurve.swift`.
 
 ### White balance
 

@@ -6,10 +6,10 @@ import {
   GeometryPanelComponent,
   GEOMETRY_SLIDERS,
   type GeometryField,
-} from '../../projects/maple-common/src/lib/components/editor/geometry-panel.component';
-import { XmpParserService } from '../../projects/maple-common/src/lib/xmp/xmp-parser.service';
-import { XmpSerializerService } from '../../projects/maple-common/src/lib/xmp/xmp-serializer.service';
-import { defaultAdjustmentModel } from '../../projects/maple-common/src/lib/models/adjustment-model';
+} from '../../projects/maple-editor/src/lib/components/editor/geometry-panel.component';
+import { XmpParserService } from '../../projects/maple-editor/src/lib/xmp/xmp-parser.service';
+import { XmpSerializerService } from '../../projects/maple-editor/src/lib/xmp/xmp-serializer.service';
+import { defaultAdjustmentModel } from '../../projects/maple-editor/src/lib/models/adjustment-model';
 
 /** Actual geometry panel, immediate edits, Undo and real OPFS/API XMP (#4121). */
 export async function geometryGestureWorkflow(deployment: CycleDeployment) {

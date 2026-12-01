@@ -2,7 +2,7 @@
  * Picks up:
  *   - Storybook config files in `.storybook/`
  *   - Story files across every project in the workspace
- *   - The maple-common library sources (so stories can import components by relative path)
+ *   - The maple-editor library sources (so stories can import components by relative path)
  *   - The maple application sources (for shell-level stories)
  */
 {
@@ -10,7 +10,7 @@
   "compilerOptions": {
     "outDir": "../out-tsc/storybook",
     "paths": {
-      "@maple-common": ["../projects/maple-common/src/public-api.ts"],
+      "@maple-editor": ["../projects/maple-editor/src/public-api.ts"],
       "@maple-ui": ["../projects/maple-ui/src/public-api.ts"],
       "@maple-ui/export-modal": ["../projects/maple-ui/src/export-modal.ts"],
       "@maple-ui/util": ["../projects/maple-ui/src/util.ts"]
@@ -35,5 +35,5 @@
     "strictTemplates": true
   },
   "include": ["./preview.ts", "../projects/**/*.stories.ts"],
-  "exclude": ["../**/*.spec.ts", "../projects/maple-common/src/lib/raw-pipeline/**"]
+  "exclude": ["../**/*.spec.ts", "../projects/maple-editor/src/lib/raw-pipeline/**"]
 }

@@ -4,13 +4,13 @@
 // `architect.storybook.options.styles` entry in `angular.json`, which
 // points at `projects/maple-syrup/src/styles.scss` so Tailwind and the global
 // `tokens.scss` are picked up automatically. Stories live next to their
-// components under `projects/**/*.stories.ts` so any project (maple-common,
+// components under `projects/**/*.stories.ts` so any project (maple-editor,
 // maple-syrup) can contribute without further config changes.
 //
 // `staticDirs` mirrors the runtime Angular asset glob from `angular.json`
-// (which copies `projects/maple-common/src/assets/fonts/*.woff2` to
+// (which copies `projects/maple-editor/src/assets/fonts/*.woff2` to
 // `/assets/fonts/`). Without this mapping, the `@font-face` URLs in
-// `maple-common/lib/fonts.scss` 404 inside Storybook and stories render
+// `maple-editor/lib/fonts.scss` 404 inside Storybook and stories render
 // with fallback fonts instead of Lato/Merriweather/JetBrains Mono — a
 // silent visual regression on every story.
 
@@ -23,7 +23,7 @@ const config: StorybookConfig = {
     name: '@storybook/angular',
     options: {},
   },
-  staticDirs: [{ from: '../projects/maple-common/src/assets', to: '/assets' }],
+  staticDirs: [{ from: '../projects/maple-editor/src/assets', to: '/assets' }],
   docs: {},
 };
 

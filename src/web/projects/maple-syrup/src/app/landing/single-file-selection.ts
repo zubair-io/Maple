@@ -1,4 +1,4 @@
-import { assertValidSingleFileXmp, isSupportedRaw } from '@maple-common';
+import { assertValidSingleFileXmp, isSupportedRaw } from '@maple-editor';
 
 export interface SingleFileSelection {
   readonly photo: File;

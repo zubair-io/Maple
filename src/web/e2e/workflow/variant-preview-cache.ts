@@ -1,13 +1,13 @@
 import { createApplication } from '@angular/platform-browser';
-import { provideHostedWorkspace } from '../../projects/maple-common/src/lib/workspace/hosted-workspace.providers';
-import { RawPipelineService } from '../../projects/maple-common/src/lib/raw-pipeline/raw-pipeline.service';
-import { GpuLiveRenderGate } from '../../projects/maple-common/src/lib/raw-pipeline/gpu-live-render.gate';
-import { imageDataToBitmap } from '../../projects/maple-common/src/lib/raw-pipeline/image-utils';
-import { ImageCanvasVariantPreviews } from '../../projects/maple-common/src/lib/components/image-canvas/image-canvas.variant-previews';
-import { XmpSerializerService } from '../../projects/maple-common/src/lib/xmp/xmp-serializer.service';
-import { WorkflowVariantStoreService } from '../../projects/maple-common/src/lib/xmp/workflow-variant-store.service';
-import { FolderAccessService } from '../../projects/maple-common/src/lib/folder-access/folder-access.service';
-import { defaultAdjustmentModel } from '../../projects/maple-common/src/lib/models/adjustment-model';
+import { provideHostedWorkspace } from '../../projects/maple-editor/src/lib/workspace/hosted-workspace.providers';
+import { RawPipelineService } from '../../projects/maple-editor/src/lib/raw-pipeline/raw-pipeline.service';
+import { GpuLiveRenderGate } from '../../projects/maple-editor/src/lib/raw-pipeline/gpu-live-render.gate';
+import { imageDataToBitmap } from '../../projects/maple-editor/src/lib/raw-pipeline/image-utils';
+import { ImageCanvasVariantPreviews } from '../../projects/maple-editor/src/lib/components/image-canvas/image-canvas.variant-previews';
+import { XmpSerializerService } from '../../projects/maple-editor/src/lib/xmp/xmp-serializer.service';
+import { WorkflowVariantStoreService } from '../../projects/maple-editor/src/lib/xmp/workflow-variant-store.service';
+import { FolderAccessService } from '../../projects/maple-editor/src/lib/folder-access/folder-access.service';
+import { defaultAdjustmentModel } from '../../projects/maple-editor/src/lib/models/adjustment-model';
 
 /** Real RAW/WASM pixels and owned OPFS sidecars; no render or sidecar substitutes. */
 export async function variantPreviewCache() {

@@ -1,10 +1,10 @@
-import { fsAccessWriteFile } from '../../projects/maple-common/src/lib/folder-access/fs-access-backend';
-import { LibraryFolderIndex } from '../../projects/maple-common/src/lib/state/library-folder-index.service';
+import { fsAccessWriteFile } from '../../projects/maple-editor/src/lib/folder-access/fs-access-backend';
+import { LibraryFolderIndex } from '../../projects/maple-editor/src/lib/state/library-folder-index.service';
 import { cycleApplication } from './cycle-workflow-environment';
 import { lensGestureStorage } from './lens-gesture-storage';
-import { LibraryStore } from '../../projects/maple-common/src/lib/state/library-store.service';
-import { XmpSerializerService } from '../../projects/maple-common/src/lib/xmp/xmp-serializer.service';
-import { defaultAdjustmentModel } from '../../projects/maple-common/src/lib/models/adjustment-model';
+import { LibraryStore } from '../../projects/maple-editor/src/lib/state/library-store.service';
+import { XmpSerializerService } from '../../projects/maple-editor/src/lib/xmp/xmp-serializer.service';
+import { defaultAdjustmentModel } from '../../projects/maple-editor/src/lib/models/adjustment-model';
 
 /** Fence a real OPFS index stream, without replacing sidecar I/O (#4287). */
 export async function lensIndexCleanupBoundary(failedWriter = false) {

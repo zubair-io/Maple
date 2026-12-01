@@ -2,7 +2,7 @@
 // #1894/#2670).
 //
 // Mirrors the Rust tests in `raw-core/src/xmp/tests_wb_scale.rs`, the web
-// tests in `maple-common/src/lib/xmp/wb-scale-version.spec.ts`, and the
+// tests in `maple-editor/src/lib/xmp/wb-scale-version.spec.ts`, and the
 // Swift tests in `WbScaleVersionTests.swift`:
 //
 //  - explicit `papp:WbScaleVersion` stamp wins;

@@ -1,4 +1,4 @@
-import { fsAccessWriteFile } from '../../projects/maple-common/src/lib/folder-access/fs-access-backend';
+import { fsAccessWriteFile } from '../../projects/maple-editor/src/lib/folder-access/fs-access-backend';
 
 /** Real OPFS atomic writer, with a genuinely detached caller buffer (#4287). */
 export async function opfsWriteFailure(lockCleanup = false) {

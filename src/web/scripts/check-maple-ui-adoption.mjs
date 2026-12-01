@@ -58,57 +58,57 @@ import { walkFiles } from './lib/walk-files.mjs';
 const MIGRATED_DIRECTORIES = [
   resolve(
     fileURLToPath(
-      new URL('../projects/maple-common/src/lib/shells/preview-shell', import.meta.url),
+      new URL('../projects/maple-editor/src/lib/shells/preview-shell', import.meta.url),
     ),
   ), // #4034
   resolve(
-    fileURLToPath(new URL('../projects/maple-common/src/lib/shells/browse-shell', import.meta.url)),
+    fileURLToPath(new URL('../projects/maple-editor/src/lib/shells/browse-shell', import.meta.url)),
   ), // MW4 — includes the toolbar-actions/ subdirectory
   resolve(
     fileURLToPath(
-      new URL('../projects/maple-common/src/lib/components/asset-grid', import.meta.url),
+      new URL('../projects/maple-editor/src/lib/components/asset-grid', import.meta.url),
     ),
   ), // MW4
   resolve(
     fileURLToPath(
-      new URL('../projects/maple-common/src/lib/components/drop-zone', import.meta.url),
+      new URL('../projects/maple-editor/src/lib/components/drop-zone', import.meta.url),
     ),
   ), // MW4
   resolve(
-    fileURLToPath(new URL('../projects/maple-common/src/lib/editor/copy-paste', import.meta.url)),
+    fileURLToPath(new URL('../projects/maple-editor/src/lib/editor/copy-paste', import.meta.url)),
   ), // MW5 — paste-settings-dialog now composes mui-selective-paste-modal
   resolve(
-    fileURLToPath(new URL('../projects/maple-common/src/lib/components/scopes', import.meta.url)),
+    fileURLToPath(new URL('../projects/maple-editor/src/lib/components/scopes', import.meta.url)),
   ), // MW5 — only histogram.component remains (composes mui-histogram); the
   //         other four legacy scopes (waveform/vectorscope/parade/
   //         scopes-container) were dead code, deleted this wave
   resolve(
     fileURLToPath(
-      new URL('../projects/maple-common/src/lib/components/folder-tile', import.meta.url),
+      new URL('../projects/maple-editor/src/lib/components/folder-tile', import.meta.url),
     ),
   ), // MW6 (#3047) — icon + text + selection-ring div, no raw <button> to begin with
-  resolve(fileURLToPath(new URL('../projects/maple-common/src/lib/editor', import.meta.url))), // MW5 remainder (#3046) — the seven deferred editor components (tool-dock,
+  resolve(fileURLToPath(new URL('../projects/maple-editor/src/lib/editor', import.meta.url))), // MW5 remainder (#3046) — the seven deferred editor components (tool-dock,
   //         value-chip, drag-bar, crop-toolbar, presets-panel, sub-param-row)
   //         now all compose mui-* organisms; crop-toolbar's Done and
   //         presets-panel's Save moved onto mui-button too. Supersedes (but
   //         doesn't replace) the narrower `editor/copy-paste` entry above.
-  resolve(fileURLToPath(new URL('../projects/maple-common/src/lib/export', import.meta.url))), // MW5 remainder (#3046) — export-dialog now composes mui-export-modal
+  resolve(fileURLToPath(new URL('../projects/maple-editor/src/lib/export', import.meta.url))), // MW5 remainder (#3046) — export-dialog now composes mui-export-modal
 ];
 
 // Individual files ratcheted on their own because a sibling in the same
 // directory is deliberately NOT migrated (see the module doc above).
 const MIGRATED_FILES = [
 
-  '../projects/maple-common/src/lib/components/folder-tree/folder-tree-node.component.html',
-  '../projects/maple-common/src/lib/components/folder-tree/folder-tree-smart-row.component.html',
-  '../projects/maple-common/src/lib/components/folder-tree/folder-tree-footer.component.html',
-  '../projects/maple-common/src/lib/components/folder-tree/folder-rename-dialog.component.html',
-  '../projects/maple-common/src/lib/components/folder-tree/folder-new-folder-dialog.component.html',
-  '../projects/maple-common/src/lib/components/trash-node-row/trash-node-row.component.html',
+  '../projects/maple-editor/src/lib/components/folder-tree/folder-tree-node.component.html',
+  '../projects/maple-editor/src/lib/components/folder-tree/folder-tree-smart-row.component.html',
+  '../projects/maple-editor/src/lib/components/folder-tree/folder-tree-footer.component.html',
+  '../projects/maple-editor/src/lib/components/folder-tree/folder-rename-dialog.component.html',
+  '../projects/maple-editor/src/lib/components/folder-tree/folder-new-folder-dialog.component.html',
+  '../projects/maple-editor/src/lib/components/trash-node-row/trash-node-row.component.html',
   // MW5 remainder (#3046) — tool-dock.component now composes mui-tool-dock;
   // its siblings under components/editor/ (film-panel, control-card) are
   // untouched this wave, so the directory itself isn't clean yet.
-  '../projects/maple-common/src/lib/components/editor/tool-dock.component.html',
+  '../projects/maple-editor/src/lib/components/editor/tool-dock.component.html',
 ].map((path) => resolve(fileURLToPath(new URL(path, import.meta.url))));
 
 const TEMPLATE_EXTENSIONS = new Set(['.html']);

@@ -1,7 +1,7 @@
 // hosted-editor-route.component.spec.ts — the single-file/read-only-folder
 // save notice wiring, ported from the deleted `SingleFileSaveNoticeComponent`
 // wrapper's spec (toast sweep, ticket #3043). `single-file-save-notice.vm
-// .spec.ts` in maple-common covers every branch of the mode/status →
+// .spec.ts` in maple-editor covers every branch of the mode/status →
 // message projection in isolation; this file covers the real DOM: the
 // notice renders through `<mui-toast>`, has no close button, and its action
 // button calls through to the exporter + xmp service.
@@ -15,7 +15,7 @@
 import { Component, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { Asset } from '@maple-common';
+import type { Asset } from '@maple-editor';
 import {
   HOSTED_WORKSPACE_POLICY,
   ImageExportService,
@@ -25,7 +25,7 @@ import {
   WORKSPACE_CAPABILITIES,
   type SingleFileXmpStatus,
   type WorkspaceCapabilityPolicy,
-} from '@maple-common';
+} from '@maple-editor';
 import { MuiToastComponent } from '@maple-ui';
 import { HostedEditorRouteComponent } from './hosted-editor-route.component';
 

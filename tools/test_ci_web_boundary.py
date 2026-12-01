@@ -87,7 +87,7 @@ class WebBoundaryTest(unittest.TestCase):
         self.assertEqual(len(boundary.ties(self.root)), 1)
 
     def test_a_file_at_the_library_root_is_editor_side(self) -> None:
-        write(self.root, LIB / "maple-common.ts", "import { S } from './api/search.service';\n")
+        write(self.root, LIB / "maple-editor.ts", "import { S } from './api/search.service';\n")
         self.assertEqual(len(boundary.ties(self.root)), 1)
 
     def test_server_code_may_import_anything(self) -> None:

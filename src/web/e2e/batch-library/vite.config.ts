@@ -8,7 +8,7 @@ const corpus = process.env['MAPLE_BATCH_CORPUS'];
 export default defineConfig({
   resolve: { alias: mapleAliases },
   root: resolve(import.meta.dirname),
-  publicDir: resolve(import.meta.dirname, '../../projects/maple-common/src/lib/raw-pipeline'),
+  publicDir: resolve(import.meta.dirname, '../../projects/maple-editor/src/lib/raw-pipeline'),
   worker: { format: 'es' },
   server: {
     host: '127.0.0.1',

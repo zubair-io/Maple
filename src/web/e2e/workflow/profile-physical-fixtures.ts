@@ -1,7 +1,7 @@
 import type { ApplicationRef } from '@angular/core';
-import { FolderAccessService } from '../../projects/maple-common/src/lib/folder-access/folder-access.service';
-import { LibraryStateService } from '../../projects/maple-common/src/lib/state/library-state.service';
-import { XmpStoreService } from '../../projects/maple-common/src/lib/xmp/xmp-store.service';
+import { FolderAccessService } from '../../projects/maple-editor/src/lib/folder-access/folder-access.service';
+import { LibraryStateService } from '../../projects/maple-editor/src/lib/state/library-state.service';
+import { XmpStoreService } from '../../projects/maple-editor/src/lib/xmp/xmp-store.service';
 
 /** Settle authored XMP before destroying either real profile qualification app. */
 export async function disposeProfileFixture(active: { app: ApplicationRef; host: HTMLElement }) {

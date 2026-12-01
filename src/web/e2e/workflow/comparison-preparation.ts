@@ -1,5 +1,5 @@
-import type { ImageCanvasComponent } from '../../projects/maple-common/src/lib/components/image-canvas/image-canvas.component';
-import type { LibraryStateService } from '../../projects/maple-common/src/lib/state/library-state.service';
+import type { ImageCanvasComponent } from '../../projects/maple-editor/src/lib/components/image-canvas/image-canvas.component';
+import type { LibraryStateService } from '../../projects/maple-editor/src/lib/state/library-state.service';
 
 const frame = () => new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
 

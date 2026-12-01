@@ -1,5 +1,5 @@
 //! Auto Tone WASM surface — one-shot slider recommendation for a post-WB
-//! scene-linear buffer, exposed to the Angular `maple-common` package via
+//! scene-linear buffer, exposed to the Angular `maple-editor` package via
 //! wasm-bindgen.
 //!
 //! Phase 1a (this revision): exposure only. The other five slider fields

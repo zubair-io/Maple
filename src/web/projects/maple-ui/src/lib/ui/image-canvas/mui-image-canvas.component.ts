@@ -4,7 +4,7 @@
 // a before/after src swap, drawn to a plain 2D canvas the component owns
 // end to end — this is the reusable chrome + interaction math, NOT the
 // real Rust/WASM render pipeline (that lives at
-// projects/maple-common/src/lib/components/image-canvas and is untouched
+// projects/maple-editor/src/lib/components/image-canvas and is untouched
 // here).
 
 import {

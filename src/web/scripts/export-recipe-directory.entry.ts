@@ -1,11 +1,11 @@
 /** Browser-only delivery tests against real FileSystemHandles (isolated OPFS), not an encoder test. */
-import { runBrowserRecipe } from '../projects/maple-common/src/lib/export/browser-recipe-runner';
-import { DEFAULT_EXPORT_RECIPE } from '../projects/maple-common/src/lib/generated/export-recipe.generated';
+import { runBrowserRecipe } from '../projects/maple-editor/src/lib/export/browser-recipe-runner';
+import { DEFAULT_EXPORT_RECIPE } from '../projects/maple-editor/src/lib/generated/export-recipe.generated';
 import {
   readExportQueue,
   saveExportQueue,
   type RecipeQueueRecord,
-} from '../projects/maple-common/src/lib/export/export-recipe-store';
+} from '../projects/maple-editor/src/lib/export/export-recipe-store';
 
 function check(value: unknown, message: string): asserts value {
   if (!value) throw new Error(message);

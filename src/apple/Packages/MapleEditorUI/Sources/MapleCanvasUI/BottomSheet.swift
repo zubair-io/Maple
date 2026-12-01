@@ -5,7 +5,7 @@
 // Hand-rolled SwiftUI sheet, not `.sheet`. Replaces the v1 thin wrapper
 // (PR #601) so the iOS sheet matches the design spec exactly, on parity
 // with the Web component at
-// `src/web/projects/maple-common/src/lib/shells/bottom-sheet.component.*`:
+// `src/web/projects/maple-editor/src/lib/shells/bottom-sheet.component.*`:
 //
 //   • 74% viewport height (`GeometryReader` × 0.74).
 //   • 18pt top corners; `MapleTokens.surface` background.

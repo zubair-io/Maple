@@ -80,7 +80,7 @@ final class ColorLabelSidecarTests: XCTestCase {
 
   /// The wire vocabulary is byte-identical to the TypeScript single sources
   /// (`src/api/src/xmp/color-label.ts`,
-  /// `src/web/projects/maple-common/src/lib/models/color-label.ts`). A
+  /// `src/web/projects/maple-editor/src/lib/models/color-label.ts`). A
   /// rename or reorder on either side breaks cross-platform reads, so the
   /// list is pinned here rather than derived from the enum.
   func testWireVocabularyMatchesTypeScriptSingleSources() {
