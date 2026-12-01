@@ -147,7 +147,7 @@ public struct StackedAdjustmentsPanel: View {
           if state.session.model.blackWhite == .on {
             toolSection(.bwMix) { BlackWhiteMixSection(state: state) }
           } else {
-            toolSection(.hsl) { HSLSection(state: state) }
+            toolSection(.hsl) { EditorHslMixer(state: state) }
           }
         }
         if group == .effects {

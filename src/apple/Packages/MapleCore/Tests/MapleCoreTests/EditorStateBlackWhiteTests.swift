@@ -108,7 +108,7 @@ final class EditorStateBlackWhiteTests: EditorTestCase {
         XCTAssertEqual(session.model.blackWhite, .off)
     }
 
-    /// The control surfaces render `HSLSection` outside the pill row —
+    /// The control surfaces render `EditorHslMixer` outside the pill row —
     /// pinned to the Color section in `StackedAdjustmentsPanel`, keyed on
     /// the armed tool everywhere else — so they gate on this instead of
     /// `visibleTools(in:)`. It must track the toggle exactly.
@@ -140,7 +140,7 @@ final class EditorStateBlackWhiteTests: EditorTestCase {
         XCTAssertFalse(state.visibleTools(in: .color).contains(.hsl))
     }
 
-    /// Four of the five control surfaces render `HSLSection` on
+    /// Four of the five control surfaces render `EditorHslMixer` on
     /// `armedTool == .hsl`, and `DragBar` scrubs whatever is armed through
     /// `armedSubParamId`. So `.hsl` must not merely be hidden from the
     /// pill row while B&W is on — it must not be readable as the armed

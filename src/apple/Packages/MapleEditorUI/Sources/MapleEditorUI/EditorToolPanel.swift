@@ -40,7 +40,7 @@ public struct EditorToolPanel: View {
       case .crop:
         EditorCropControls(state: state)
       case .hsl:
-        HSLSection(state: state).editorContextInsets()
+        EditorHslMixer(state: state).editorContextInsets()
       case .colorGrade:
         ColorGradingPanel(state: state).editorContextInsets()
       case .toneCurve:

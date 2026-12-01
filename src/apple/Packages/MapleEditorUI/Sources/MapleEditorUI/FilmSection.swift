@@ -2,7 +2,7 @@
 //
 // Replaces the group's living-slider stack while the Film tool is armed,
 // the same swap-in-a-custom-surface pattern `ToneCurveSection` (#367) and
-// `HSLSection` (#274) use — and for the same structural reason: the
+// `EditorHslMixer` (#274) use — and for the same structural reason: the
 // catalog pick (`AdjustmentModel.filmLook`) is a string id chosen from a
 // list, not a scalar, so `ToolValueMapping.displayRange` is nil for
 // `.filmLook` and this section IS its control surface.

@@ -126,7 +126,7 @@ public enum Tool: String, CaseIterable, Sendable, Hashable {
     /// wheels at #275) left the #952 stub list as their stages landed.
     /// HSL left it at #274: the 8-band Oklab
     /// stage is live in raw-core and the pill drives its 24 sub-params
-    /// through `HSLSection` (it has no single primary drag-bar field, so
+    /// through `EditorHslMixer` (it has no single primary drag-bar field, so
     /// `displayRange` stays nil and the sub-param path carries every
     /// edit). B&W Mix left it at #276, the same shape: no primary, eight
     /// sub-params driving the `grayMixer*` fields through the same 8-band

@@ -1,116 +1,195 @@
 // MuiHslPanel.swift — Maple UI Organisms · Inspectors & panels
-// (unified-component-catalog.md §4.3). Per-band hue / sat / luminance,
-// built from Chip Row, Living Slider. Chip Row runs in `select` mode so
-// exactly one band is active at a time; the panel then renders the three
-// Living Sliders for whichever band is active, wired to a flat `values`
-// map keyed by band id (mirroring Adjustments Panel's flat
-// `sliderId`-keyed map).
+// (unified-component-catalog.md §4.3). The HSL colour mixer's surface
+// (#274): a mode switch, a row of band swatches naming the selected band,
+// and the host's controls for that band below.
 //
-// Chip Row's `selectedId` is nullable, but this panel's `activeBandId` is
-// always a real band (defaults to "red") — so the chip row is driven
-// one-way plus an explicit change handler rather than a raw two-way
-// binding, which would require `activeBandId` itself to accept `nil`.
+//   ┌────────────────────────────────────────────────┐
+//   │  [ 8-Band Mixer • ]      [ Color Curves ]      │  ← modes
+//   │  ● ● ● ● ● ● ● ●                        RED    │  ← band swatches
+//   │  (the host's sliders for the selected band)    │
+//   └────────────────────────────────────────────────┘
+//
+// The host draws the controls, so it can show three sliders for a band or
+// swap in another surface for a mode that has no bands.
 
 import SwiftUI
 
-public struct MuiHslBandValue: Equatable, Sendable {
-    public let hue: Double
-    public let saturation: Double
-    public let luminance: Double
+public struct MuiHslPanelMode: Identifiable, Sendable {
+  public let id: String
+  public let label: String
+  public let isSelected: Bool
+  public let isModified: Bool
+  public let identifier: String
 
-    public init(hue: Double = 0, saturation: Double = 0, luminance: Double = 0) {
-        self.hue = hue
-        self.saturation = saturation
-        self.luminance = luminance
-    }
+  public init(id: String, label: String, isSelected: Bool, isModified: Bool, identifier: String) {
+    self.id = id
+    self.label = label
+    self.isSelected = isSelected
+    self.isModified = isModified
+    self.identifier = identifier
+  }
 }
 
-public enum MuiHslField: Sendable {
-    case hue, saturation, luminance
+public struct MuiHslPanelBand: Identifiable, Sendable {
+  public let id: String
+  public let label: String
+  public let swatch: Color
+  public let isModified: Bool
+
+  public init(id: String, label: String, swatch: Color, isModified: Bool) {
+    self.id = id
+    self.label = label
+    self.swatch = swatch
+    self.isModified = isModified
+  }
 }
 
-public struct MuiHslPanel: View {
-    public static let defaultBands: [MuiChip] = [
-        MuiChip(id: "red", label: "Red"), MuiChip(id: "orange", label: "Orange"),
-        MuiChip(id: "yellow", label: "Yellow"), MuiChip(id: "green", label: "Green"),
-        MuiChip(id: "aqua", label: "Aqua"), MuiChip(id: "blue", label: "Blue"),
-        MuiChip(id: "purple", label: "Purple"), MuiChip(id: "magenta", label: "Magenta"),
-    ]
+public struct MuiHslPanel<Controls: View>: View {
+  let modes: [MuiHslPanelMode]
+  /// Empty for a mode that has no bands; the swatch row is then left out.
+  let bands: [MuiHslPanelBand]
+  let selectedBandId: String?
+  /// Namespaces the accessibility identifiers for the host.
+  let idPrefix: String
+  let onSelectMode: (String) -> Void
+  let onSelectBand: (String) -> Void
+  let controls: Controls
 
-    public let bands: [MuiChip]
-    public let values: [String: MuiHslBandValue]
-    @Binding public var activeBandId: String
-    public let valueChanged: ((String, MuiHslField, Double) -> Void)?
+  public init(
+    modes: [MuiHslPanelMode] = [], bands: [MuiHslPanelBand], selectedBandId: String?,
+    idPrefix: String = "hsl", onSelectMode: @escaping (String) -> Void = { _ in },
+    onSelectBand: @escaping (String) -> Void, @ViewBuilder controls: () -> Controls
+  ) {
+    self.modes = modes
+    self.bands = bands
+    self.selectedBandId = selectedBandId
+    self.idPrefix = idPrefix
+    self.onSelectMode = onSelectMode
+    self.onSelectBand = onSelectBand
+    self.controls = controls()
+  }
 
-    public init(
-        bands: [MuiChip] = MuiHslPanel.defaultBands,
-        values: [String: MuiHslBandValue],
-        activeBandId: Binding<String>,
-        valueChanged: ((String, MuiHslField, Double) -> Void)? = nil
-    ) {
-        self.bands = bands
-        self.values = values
-        self._activeBandId = activeBandId
-        self.valueChanged = valueChanged
+  /// No generated spacing token has this value (4 and 8 are the nearest).
+  private var chipSpacing: CGFloat { 6 }
+
+  public var body: some View {
+    VStack(alignment: .leading, spacing: MuiTokens.spacingSm) {
+      if !modes.isEmpty { modeSwitch }
+      if !bands.isEmpty { bandChips }
+      controls
     }
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("\(idPrefix)-section")
+  }
 
-    private var activeValue: MuiHslBandValue {
-        values[activeBandId] ?? MuiHslBandValue()
+  // MARK: - Mode switch
+
+  private var modeSwitch: some View {
+    HStack(spacing: MuiTokens.spacingXs) {
+      ForEach(modes) { mode in
+        modeChip(mode)
+      }
     }
+  }
 
-    public var body: some View {
-        VStack(alignment: .leading, spacing: MuiTokens.spacingMd) {
-            MuiChipRow(chips: bands, mode: .select, selectedId: selectBinding)
-            MuiLivingSlider(label: "Hue", value: fieldBinding(.hue), range: -100...100, isBipolar: true)
-            MuiLivingSlider(label: "Saturation", value: fieldBinding(.saturation), range: -100...100, isBipolar: true)
-            MuiLivingSlider(label: "Luminance", value: fieldBinding(.luminance), range: -100...100, isBipolar: true)
+  private func modeChip(_ mode: MuiHslPanelMode) -> some View {
+    Button {
+      onSelectMode(mode.id)
+    } label: {
+      HStack(spacing: MuiTokens.spacingXs) {
+        Text(mode.label)
+          .font(.system(size: 10, weight: mode.isSelected ? .semibold : .regular))
+          .foregroundStyle(mode.isSelected ? MuiTokens.primary : MuiTokens.textMuted)
+        if mode.isModified {
+          Circle()
+            .fill(MuiTokens.primary)
+            .frame(width: 4, height: 4)
         }
-        .padding(MuiTokens.spacingMd)
+      }
+      .frame(maxWidth: .infinity)
+      .padding(.vertical, MuiTokens.spacingXs)
+      .background(
+        RoundedRectangle(cornerRadius: MuiTokens.radiusSm, style: .continuous)
+          .fill(mode.isSelected ? MuiTokens.primary.opacity(0.15) : Color.clear)
+      )
+      .overlay(
+        RoundedRectangle(cornerRadius: MuiTokens.radiusSm, style: .continuous)
+          .stroke(mode.isSelected ? MuiTokens.primary : MuiTokens.border, lineWidth: 0.5)
+      )
+      .contentShape(Rectangle())
     }
+    .buttonStyle(.plain)
+    .accessibilityLabel(mode.label)
+    .accessibilityAddTraits(mode.isSelected ? .isSelected : [])
+    .accessibilityIdentifier(mode.identifier)
+  }
 
-    private var selectBinding: Binding<String?> {
-        Binding(get: { activeBandId }, set: { if let next = $0 { activeBandId = next } })
+  // MARK: - Band chips
+
+  private var bandChips: some View {
+    HStack(spacing: chipSpacing) {
+      ForEach(bands) { band in
+        bandChip(band)
+      }
+      Spacer(minLength: chipSpacing)
+      Text((bands.first { $0.id == selectedBandId }?.label ?? "").uppercased())
+        .font(.system(size: 9, weight: .semibold))
+        .tracking(0.6)
+        .foregroundStyle(MuiTokens.textMuted)
+        .lineLimit(1)
     }
+    .accessibilityIdentifier("\(idPrefix)-bands")
+  }
 
-    private func fieldBinding(_ field: MuiHslField) -> Binding<Double> {
-        Binding(
-            get: { Self.value(activeValue, for: field) },
-            set: { valueChanged?(activeBandId, field, $0) }
-        )
+  /// One circular band swatch. Selected state gets a primary ring; a band
+  /// with any non-default field gets a filled dot below it.
+  private func bandChip(_ band: MuiHslPanelBand) -> some View {
+    let isSelected = band.id == selectedBandId
+    return Button {
+      onSelectBand(band.id)
+    } label: {
+      VStack(spacing: 3) {
+        Circle()
+          .fill(band.swatch)
+          .frame(width: 18, height: 18)
+          .overlay(
+            Circle().stroke(
+              isSelected ? MuiTokens.primary : MuiTokens.border,
+              lineWidth: isSelected ? 2 : 0.5
+            )
+          )
+        Circle()
+          .fill(band.isModified ? MuiTokens.primary : Color.clear)
+          .frame(width: 3, height: 3)
+      }
+      .contentShape(Rectangle())
     }
-
-    // MARK: - Pure logic (unit-testable without a live view)
-
-    public static func value(_ band: MuiHslBandValue, for field: MuiHslField) -> Double {
-        switch field {
-        case .hue: return band.hue
-        case .saturation: return band.saturation
-        case .luminance: return band.luminance
-        }
-    }
+    .buttonStyle(.plain)
+    .accessibilityLabel(band.label)
+    .accessibilityAddTraits(isSelected ? .isSelected : [])
+    .accessibilityIdentifier("\(idPrefix)-band-\(band.id)")
+  }
 }
 
 #Preview("MuiHslPanel") {
-    struct Demo: View {
-        @State private var active = "red"
-        @State private var values: [String: MuiHslBandValue] = ["red": MuiHslBandValue(hue: 10, saturation: -5, luminance: 0)]
-        var body: some View {
-            MuiHslPanel(
-                values: values,
-                activeBandId: $active,
-                valueChanged: { band, field, value in
-                    var current = values[band] ?? MuiHslBandValue()
-                    switch field {
-                    case .hue: current = MuiHslBandValue(hue: value, saturation: current.saturation, luminance: current.luminance)
-                    case .saturation: current = MuiHslBandValue(hue: current.hue, saturation: value, luminance: current.luminance)
-                    case .luminance: current = MuiHslBandValue(hue: current.hue, saturation: current.saturation, luminance: value)
-                    }
-                    values[band] = current
-                }
-            )
-            .frame(width: 280, height: 220)
-            .background(MuiTokens.bg)
-        }
+  struct Demo: View {
+    @State private var active = "red"
+    @State private var hue = 10.0
+
+    var body: some View {
+      MuiHslPanel(
+        bands: [("red", Color.red), ("green", Color.green), ("blue", Color.blue)].map {
+          MuiHslPanelBand(id: $0.0, label: $0.0.capitalized, swatch: $0.1, isModified: $0.0 == "red")
+        },
+        selectedBandId: active, onSelectBand: { active = $0 }
+      ) {
+        MuiLivingSlider(label: "Hue", value: $hue, range: -100...100, isBipolar: true)
+      }
+      .frame(width: 280)
+      .padding()
+      .background(MuiTokens.bg)
     }
-    return Demo()
+  }
+  return Demo()
 }

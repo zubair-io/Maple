@@ -2,7 +2,7 @@
 //
 // Replaces the group's living-slider stack while the Geometry tool is armed,
 // the same swap-in-a-custom-surface pattern `LensCorrectionsSection` (#2231),
-// `FilmSection` (#2683) and `HSLSection` (#274) use, and for the same
+// `FilmSection` (#2683) and `EditorHslMixer` (#274) use, and for the same
 // structural reason: seven sliders with no single primary field, so
 // `Tool.geometry.displayRange` stays nil and this IS the whole control
 // surface.
