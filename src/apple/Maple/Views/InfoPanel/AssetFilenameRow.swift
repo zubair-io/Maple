@@ -46,7 +46,7 @@ struct AssetFilenameRow: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
       if isEditing, let asset {
-        InlineRenameField(asset: asset, idPrefix: "info-filename")
+        AssetRenameField(asset: asset, idPrefix: "info-filename")
           // Forces the field's internal draft/warning @State to reset if
           // the underlying asset identity ever changes while this branch
           // stays structurally in place (defense in depth — `isEditing`
@@ -91,7 +91,7 @@ struct AssetFilenameRow: View {
     guard let asset, let renameCtx else { return }
     // `begin` still runs even when unsupported — its inline reason
     // (rendered above) surfaces on the attempt, not only as a passive
-    // hint, and `InlineRenameField` never mounts because `isEditing` stays
+    // hint, and `AssetRenameField` never mounts because `isEditing` stays
     // false when `renameCtx` records no `renamingAssetID`.
     renameCtx.begin(asset)
   }

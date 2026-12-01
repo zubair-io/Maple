@@ -1,115 +1,160 @@
 // MuiInlineRenameField.swift — Maple UI Molecules-L1
-// (unified-component-catalog.md §2.1). Edit-in-place name: renders as
-// static text until activated, then swaps to an Input with commit/cancel,
-// built from Input + Text.
+// (unified-component-catalog.md §2.1). The edit-mode field of an inline
+// rename (#2638, #2842).
+//
+// A host owns its own static-label chrome — where the name sits, what it
+// looks like, how editing begins — and mounts this ONE view while editing,
+// so the rename mechanics (draft seeding, focus, submit, extension-change
+// warning, error surfacing) exist exactly once. It has no file-op logic:
+// the caller commits and cancels through the two closures.
+//
+// `idPrefix` namespaces accessibility identifiers per host so each surface
+// keeps its own stable IDs without forking the field's structure.
 
 import SwiftUI
 
-/// Tap the display text to enter editing mode. Commits on Return or on
-/// losing focus (mirrors the web reference's Enter/blur-commit contract);
-/// Escape cancels back to the prior value (macOS only — `onExitCommand` has
-/// no iOS equivalent, so the Cancel affordance there is losing focus without
-/// having typed Return, which still discards the draft on commit's "no
-/// change" check... except a genuine in-place edit *does* count as a
-/// change, so iOS callers rely on the system keyboard's dismiss instead).
 public struct MuiInlineRenameField: View {
-  @Binding public var value: String
-  public let accessibilityLabel: String
-  public let disabled: Bool
-  public let renamed: ((String) -> Void)?
+  /// What a submitted draft does.
+  public enum Submission: Equatable {
+    /// Blank after trimming: stay in the field.
+    case ignore
+    /// Unchanged: leave edit mode.
+    case cancel
+    /// A different extension: ask before committing.
+    case confirmExtensionChange(String)
+    case commit(String)
+  }
 
-  @State private var editing = false
-  @State private var draft = ""
-  @State private var justCommitted = false
-  @FocusState private var isFocused: Bool
+  let filename: String
+  let font: Font
+  let idPrefix: String
+  /// Why the last commit failed, shown under the field.
+  let errorText: String?
+  let autofocus: Bool
+  let changesExtension: (_ original: String, _ proposed: String) -> Bool
+  let onCommit: (String) -> Void
+  let onCancel: () -> Void
+
+  /// Draft text for the edit field. Seeded from the full filename on
+  /// appear — a host mounts the field only while editing, so this always
+  /// runs exactly once per edit session.
+  @State private var draft: String = ""
+  @FocusState private var fieldFocused: Bool
+  /// Non-nil while a submitted filename changes the extension and is
+  /// awaiting a second confirm/cancel before it's actually committed.
+  @State private var pendingExtensionChange: String?
 
   public init(
-    value: Binding<String>,
-    accessibilityLabel: String = "Name",
-    disabled: Bool = false,
-    renamed: ((String) -> Void)? = nil
+    filename: String,
+    font: Font = MuiTokens.TypeScale.font(.filename),
+    idPrefix: String = "rename-field",
+    errorText: String? = nil,
+    autofocus: Bool = true,
+    changesExtension: @escaping (_ original: String, _ proposed: String) -> Bool = { _, _ in false },
+    onCommit: @escaping (String) -> Void,
+    onCancel: @escaping () -> Void
   ) {
-    self._value = value
-    self.accessibilityLabel = accessibilityLabel
-    self.disabled = disabled
-    self.renamed = renamed
+    self.filename = filename
+    self.font = font
+    self.idPrefix = idPrefix
+    self.errorText = errorText
+    self.autofocus = autofocus
+    self.changesExtension = changesExtension
+    self.onCommit = onCommit
+    self.onCancel = onCancel
+  }
+
+  public static func submission(
+    original: String, draft: String, changesExtension: (String, String) -> Bool
+  ) -> Submission {
+    let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else { return .ignore }
+    guard trimmed != original else { return .cancel }
+    return changesExtension(original, trimmed) ? .confirmExtensionChange(trimmed) : .commit(trimmed)
   }
 
   public var body: some View {
-    Group {
-      if editing {
-        MuiInput(value: $draft, accessibilityLabel: accessibilityLabel, size: .sm, onCommit: commit)
-          .focused($isFocused)
-          #if os(macOS)
-            .onExitCommand { cancel() }
-          #endif
-          .onChange(of: isFocused) { _, focused in
-            if !focused { commit() }
-          }
-          .task { isFocused = true }
-      } else {
-        Button {
-          startEditing()
-        } label: {
-          HStack(spacing: 4) {
-            MuiText(value, variant: .rowLabel, truncate: true)
-            if justCommitted {
-              MuiIcon(name: "check", size: .xs, color: MuiTokens.successText)
-            }
-          }
-          .frame(minHeight: 44, alignment: .leading)
+    VStack(alignment: .leading, spacing: Self.rowSpacing) {
+      TextField("Filename", text: $draft)
+        .textFieldStyle(.plain)
+        .font(font)
+        .foregroundStyle(MuiTokens.textMain)
+        .padding(.horizontal, MuiTokens.spacingSm)
+        .padding(.vertical, MuiTokens.spacingXs)
+        .background(MuiTokens.inputBg, in: RoundedRectangle(cornerRadius: MuiTokens.radiusXs))
+        .overlay(RoundedRectangle(cornerRadius: MuiTokens.radiusXs).stroke(MuiTokens.borderHi, lineWidth: 1))
+        .focused($fieldFocused)
+        .onSubmit(submitDraft)
+        .onKeyPress(.escape) {
+          onCancel()
+          return .handled
         }
-        .buttonStyle(.plain)
-        .disabled(disabled)
-        .opacity(disabled ? 0.45 : 1)
-        .accessibilityLabel("Rename \(value)")
+        .accessibilityIdentifier("\(idPrefix)-field")
+        .accessibilityLabel("Filename")
+      if let error = errorText {
+        Text(error)
+          .font(MuiTokens.TypeScale.font(.body))
+          .foregroundStyle(MuiTokens.errorText)
+          .accessibilityIdentifier("\(idPrefix)-error")
       }
+      if let pendingExtensionChange {
+        extensionWarning(newFilename: pendingExtensionChange)
+      }
+    }
+    .onAppear {
+      draft = filename
+      guard autofocus else { return }
+      // Defer focus by one runloop pass so SwiftUI mounts the field before
+      // the focus binding claims it.
+      DispatchQueue.main.async { fieldFocused = true }
     }
   }
 
-  private func startEditing() {
-    guard !disabled else { return }
-    draft = value
-    justCommitted = false
-    editing = true
+  /// Between the field, the error line and the warning. No generated spacing
+  /// token has this value (4 and 8 are the nearest).
+  private static let rowSpacing: CGFloat = 6
+
+  private func submitDraft() {
+    switch Self.submission(original: filename, draft: draft, changesExtension: changesExtension) {
+    case .ignore: return
+    case .cancel: onCancel()
+    case .confirmExtensionChange(let proposed): pendingExtensionChange = proposed
+    case .commit(let proposed): onCommit(proposed)
+    }
   }
 
-  private func commit() {
-    guard editing else { return }
-    editing = false
-    guard let next = Self.commitResult(current: value, draft: draft) else { return }
-    value = next
-    renamed?(next)
-    justCommitted = true
-  }
+  // MARK: - Extension-change warning
 
-  private func cancel() {
-    editing = false
-  }
-
-  /// The committed value for a rename attempt — `nil` when the draft is
-  /// blank (after trimming) or unchanged from the current value, in which
-  /// case the caller discards the edit rather than committing a no-op.
-  /// Public + static so this is unit-testable without rendering a view.
-  public static func commitResult(current: String, draft: String) -> String? {
-    let trimmed = draft.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !trimmed.isEmpty, trimmed != current else { return nil }
-    return trimmed
+  private func extensionWarning(newFilename: String) -> some View {
+    VStack(alignment: .leading, spacing: Self.rowSpacing) {
+      Text("Changing the file extension doesn't convert the file — it stays the same format.")
+        .font(MuiTokens.TypeScale.font(.body))
+        .foregroundStyle(MuiTokens.textMuted)
+      HStack(spacing: MuiTokens.spacingSm) {
+        Button("Cancel") { pendingExtensionChange = nil }
+          .buttonStyle(.plain)
+          .foregroundStyle(MuiTokens.textMuted)
+          .accessibilityIdentifier("\(idPrefix)-extension-cancel")
+        Button("Rename Anyway") {
+          pendingExtensionChange = nil
+          onCommit(newFilename)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(MuiTokens.primary)
+        .accessibilityIdentifier("\(idPrefix)-extension-confirm")
+      }
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("\(idPrefix)-extension-warning")
   }
 }
 
-#Preview("MuiInlineRenameField") {
-  struct Demo: View {
-    @State private var name = "IMG_0042.dng"
+// MARK: - Previews
 
-    var body: some View {
-      VStack(alignment: .leading, spacing: 12) {
-        MuiInlineRenameField(value: $name)
-        MuiInlineRenameField(value: .constant("Locked album"), disabled: true)
-      }
-      .padding()
-      .background(MuiTokens.bg)
-    }
-  }
-  return Demo()
+#Preview("MuiInlineRenameField") {
+  MuiInlineRenameField(
+    filename: "IMG_0001.dng", idPrefix: "preview-filename", onCommit: { _ in }, onCancel: {}
+  )
+  .padding()
+  .background(MuiTokens.bg)
 }

@@ -5,7 +5,7 @@
 // (`BrowseGrid+Rename.swift`) — and is the host that makes `renamingAssetID` render something
 // there.
 //
-// Reuses `InlineRenameField` for the actual edit UI — no forked draft state, validation,
+// Reuses `AssetRenameField` for the actual edit UI — no forked draft state, validation,
 // extension-change warning, or error surfacing. Kept out of the shared `PhotoThumbnailCell` (also used by
 // PhotoKit-only surfaces that have no rename concept) and
 // instead plugged in through `PhotoGrid`'s `renameOverlay` hook, opt-in the same way
@@ -27,7 +27,7 @@ struct GridCellRenameCaption: View {
 
     var body: some View {
         if isEditing {
-            InlineRenameField(
+            AssetRenameField(
                 asset: asset, font: .system(size: 11),
                 idPrefix: "browseGrid.rename.\(asset.displayName)"
             )

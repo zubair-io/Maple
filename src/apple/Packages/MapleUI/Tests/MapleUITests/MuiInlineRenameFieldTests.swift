@@ -2,19 +2,25 @@ import XCTest
 @testable import MapleUI
 
 final class MuiInlineRenameFieldTests: XCTestCase {
-    func testCommitResultTrimsWhitespace() {
-        XCTAssertEqual(MuiInlineRenameField.commitResult(current: "old", draft: "  New Name  "), "New Name")
+    private func submit(_ draft: String, original: String = "IMG_1.dng") -> MuiInlineRenameField.Submission {
+        MuiInlineRenameField.submission(original: original, draft: draft) { original, proposed in
+            (original as NSString).pathExtension != (proposed as NSString).pathExtension
+        }
     }
 
-    func testCommitResultRejectsBlankDraft() {
-        XCTAssertNil(MuiInlineRenameField.commitResult(current: "old", draft: "   "))
+    func testABlankDraftIsIgnored() {
+        XCTAssertEqual(submit("   "), .ignore)
     }
 
-    func testCommitResultRejectsUnchangedDraft() {
-        XCTAssertNil(MuiInlineRenameField.commitResult(current: "Same Name", draft: "Same Name"))
+    func testAnUnchangedDraftCancels() {
+        XCTAssertEqual(submit("  IMG_1.dng "), .cancel)
     }
 
-    func testCommitResultAcceptsAGenuineChange() {
-        XCTAssertEqual(MuiInlineRenameField.commitResult(current: "old", draft: "new"), "new")
+    func testAGenuineChangeCommitsTheTrimmedName() {
+        XCTAssertEqual(submit("  IMG_2.dng  "), .commit("IMG_2.dng"))
+    }
+
+    func testAChangedExtensionAsksFirst() {
+        XCTAssertEqual(submit("IMG_1.jpg"), .confirmExtensionChange("IMG_1.jpg"))
     }
 }
