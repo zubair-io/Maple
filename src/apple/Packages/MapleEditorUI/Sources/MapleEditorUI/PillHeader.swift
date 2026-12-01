@@ -1,4 +1,5 @@
 import MapleRender
+import MapleCanvasUI
 import SwiftUI
 
 /// Native floating photo controls. Secondary commands remain available in More.

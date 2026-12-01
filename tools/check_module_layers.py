@@ -9,10 +9,16 @@ Rules, from docs/unified-component-catalog.md:
               module (Sources/MapleUIMolecules, ...)
   ui-core     the design system imports nothing from the editor core
   core-ui     the editor core imports no UI framework and none of the app's
-              own view modules (MapleEditorUI, MapleTheme)
+              own view modules (MapleTheme, MapleCanvasUI, MapleEditorUI,
+              MapleLibraryUI)
   ui-editor   the design system imports none of the app's own view modules
   editor-app  the app's view modules do not import the app
-  shell       shared modules (MapleUI, MapleEditorUI) hold components, never an
+  view-layer  a view module imports only the view modules beneath it:
+              MapleTheme < MapleCanvasUI < MapleEditorUI and MapleLibraryUI.
+              The editor and the library do not import each other; what both
+              show (the image canvas, the filmstrip bindings) is in
+              MapleCanvasUI
+  shell       shared modules (MapleUI and the view modules) hold components, never an
               app shell or a navigation container: no NavigationStack,
               NavigationSplitView, NavigationView, TabView, WindowGroup,
               DocumentGroup or MenuBarExtra, no App or Scene conformance and
@@ -95,7 +101,13 @@ CORE_LAYERS = {
 UMBRELLA = "MapleCore"
 LAYERED_MODULES = frozenset(CORE_LAYERS) | {UMBRELLA}
 CORE_MODULES = LAYERED_MODULES | {"RawPipeline", "MapleMCP", "MapleAgentWire"}
-EDITOR_UI_MODULES = {"MapleEditorUI", "MapleTheme"}
+VIEW_LAYERS = {
+    "MapleTheme": frozenset(),
+    "MapleCanvasUI": frozenset({"MapleTheme"}),
+    "MapleEditorUI": frozenset({"MapleTheme", "MapleCanvasUI"}),
+    "MapleLibraryUI": frozenset({"MapleTheme", "MapleCanvasUI"}),
+}
+EDITOR_UI_MODULES = frozenset(VIEW_LAYERS)
 UI_FRAMEWORKS = {"SwiftUI", "MapleUI"} | EDITOR_UI_MODULES
 APP_MODULE = "Maple"
 SHELL_CONTAINERS = (
@@ -200,6 +212,16 @@ def swift_violations(root: Path) -> tuple[set[str], dict[str, int]]:
         for path in swift_sources(root / EDITOR_UI)
         if APP_MODULE in SWIFT_IMPORT.findall(read_swift(path))
     }
+
+    for path in swift_sources(root / EDITOR_UI):
+        module = path.relative_to(root / EDITOR_UI).parts[0]
+        imports = set(SWIFT_IMPORT.findall(read_swift(path)))
+        violations |= {
+            f"view-layer|{path.relative_to(root).as_posix()}|{imported}"
+            for imported in (imports & EDITOR_UI_MODULES)
+            - VIEW_LAYERS.get(module, frozenset())
+            - {module}
+        }
 
     for directory in (ui_root, root / EDITOR_UI):
         for path in swift_sources(directory):

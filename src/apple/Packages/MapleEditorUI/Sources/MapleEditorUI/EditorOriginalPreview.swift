@@ -1,4 +1,5 @@
 import MapleRender
+import MapleCanvasUI
 import MapleTheme
 import SwiftUI
 

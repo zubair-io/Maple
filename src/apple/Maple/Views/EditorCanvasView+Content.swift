@@ -1,4 +1,5 @@
 import CoreImage
+import MapleCanvasUI
 import MapleEditorUI
 import MapleTheme
 import MapleCore

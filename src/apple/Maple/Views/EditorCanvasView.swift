@@ -1,6 +1,7 @@
 // Keep render and crop observations inside the canvas subtree. EditorView
 // composes stable child identities and does not observe per-frame state.
 import MapleCore
+import MapleCanvasUI
 import MapleEditorUI
 import MapleTheme
 import SwiftUI

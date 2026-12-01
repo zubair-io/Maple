@@ -13,6 +13,7 @@
 // edit keeps the prior curves visible through the recompute (no mid-edit flash).
 
 import MapleCore
+import MapleCanvasUI
 import MapleEditorUI
 import MapleTheme
 import SwiftUI
