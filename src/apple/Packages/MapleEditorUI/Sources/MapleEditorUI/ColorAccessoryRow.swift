@@ -1,7 +1,7 @@
 // Shared Color-section controls: profile, Black & White, white-balance
 // sampling and provenance. The same controls remain reachable at every width.
 
-import MapleCore
+import MapleRender
 import MapleTheme
 import SwiftUI
 

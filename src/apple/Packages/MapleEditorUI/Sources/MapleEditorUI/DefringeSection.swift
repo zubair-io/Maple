@@ -28,7 +28,7 @@
 // and the hue edges its `[0, 100]` defringe-hue axis, so a sidecar
 // authored in Lightroom lands on the same bands here.
 
-import MapleCore
+import MapleRender
 import MapleEditorUI
 import MapleTheme
 import MapleUI

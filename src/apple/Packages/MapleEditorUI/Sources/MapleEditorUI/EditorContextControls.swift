@@ -4,22 +4,28 @@
 // The container owns the background and the insets; the rows inside it draw
 // neither, so stacked rows line up and never paint one surface over another.
 
-import MapleCore
+import MapleRender
 import MapleEditorUI
 import MapleUI
 import SwiftUI
 
-struct EditorContextControls: View {
+public struct EditorContextControls: View {
   @Bindable var state: EditorState
   var showsScope = false
   /// The compact bar puts the ruler under the selected tool's chips; the
   /// vertical bar keeps it in its own column.
   var includesDragBar = true
 
-  static let scopeID = "editor-context-scope"
-  static let armedControlID = "editor-context-armed-control"
+  public init(state: EditorState, showsScope: Bool = false, includesDragBar: Bool = true) {
+    self.state = state
+    self.showsScope = showsScope
+    self.includesDragBar = includesDragBar
+  }
 
-  var hasContent: Bool {
+  public static let scopeID = "editor-context-scope"
+  public static let armedControlID = "editor-context-armed-control"
+
+  public var hasContent: Bool {
     showsScope || hasArmedControl || Self.showsColorAccessory(state)
       || Self.showsDemosaicAccessory(state)
   }
@@ -47,7 +53,7 @@ struct EditorContextControls: View {
     state.armedTool == .temp || state.armedTool == .tint
   }
 
-  var body: some View {
+  public var body: some View {
     VStack(alignment: .leading, spacing: MuiTokens.spacingSm) {
       if showsScope {
         VectorscopeHud(state: state).frame(maxWidth: .infinity).id(Self.scopeID)
