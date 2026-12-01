@@ -14,13 +14,17 @@ import SwiftUI
 
 // MARK: - DetailPanel
 
-struct DetailPanel: View {
+public struct DetailPanel: View {
   /// The active editing session. `nil` when no image is selected — the
   /// panel stays visible (Info shows em-dash rows) so the layout doesn't
   /// jump.
   let session: EditSession?
 
-  var body: some View {
+  public init(session: EditSession?) {
+    self.session = session
+  }
+
+  public var body: some View {
     ScrollView {
       InfoTab(session: session)
     }

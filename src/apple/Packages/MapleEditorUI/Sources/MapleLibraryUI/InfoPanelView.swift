@@ -46,14 +46,13 @@
 //       InfoPanelView(session: session, isInsideSheet: false)
 
 import MapleCore
-import MapleLibraryUI
 import MapleTheme
 import MapleUI
 import SwiftUI
 
 // MARK: - InfoPanelView
 
-struct InfoPanelView: View {
+public struct InfoPanelView: View {
   /// The active editing session. `nil` when no image is selected — the
   /// panel stays visible with disabled / em-dash content so the layout
   /// doesn't jump.
@@ -74,9 +73,21 @@ struct InfoPanelView: View {
   /// can omit it entirely.
   var onClose: () -> Void = {}
 
+  public init(
+    session: EditSession?,
+    isInsideSheet: Bool,
+    showsHistogram: Bool = true,
+    onClose: @escaping () -> Void = {}
+  ) {
+    self.session = session
+    self.isInsideSheet = isInsideSheet
+    self.showsHistogram = showsHistogram
+    self.onClose = onClose
+  }
+
   private var asset: AssetRef? { session?.asset }
 
-  var body: some View {
+  public var body: some View {
     ScrollView {
       VStack(alignment: .leading, spacing: MapleTokens.Spacing.sectionGap) {
         if isInsideSheet {

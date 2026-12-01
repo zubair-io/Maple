@@ -14,8 +14,12 @@ import SwiftUI
 /// Reveals an asset's containing folder in the browse grid. `nil` (the
 /// default) means "no shell context" — the path row renders as plain,
 /// non-clickable text.
-struct RevealFolderAction {
+public struct RevealFolderAction {
   let run: @MainActor (AssetRef) -> Void
+
+  public init(run: @escaping @MainActor (AssetRef) -> Void) {
+    self.run = run
+  }
 
   @MainActor func callAsFunction(_ asset: AssetRef) { run(asset) }
 }
@@ -25,7 +29,7 @@ private struct RevealFolderActionKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-  var revealFolderAction: RevealFolderAction? {
+  public var revealFolderAction: RevealFolderAction? {
     get { self[RevealFolderActionKey.self] }
     set { self[RevealFolderActionKey.self] = newValue }
   }
