@@ -425,7 +425,6 @@
     <Compile Include="..\Maple.WinUI\MapleUI\Pages\MuiNotificationsPageReducer.cs" LinkBase="MapleUI\Pages" />
     <Compile Include="..\Maple.WinUI\MapleUI\Pages\MuiSettingsPageReducer.cs" LinkBase="MapleUI\Pages" />
     <Compile Include="..\Maple.WinUI\MapleUI\Pages\MuiAdminPageReducer.cs" LinkBase="MapleUI\Pages" />
-    <Compile Include="..\Maple.WinUI\MapleUI\Pages\MuiSignInPageReducer.cs" LinkBase="MapleUI\Pages" />
     <Compile Include="..\Maple.WinUI\MapleUI\Pages\MuiPairingPageReducer.cs" LinkBase="MapleUI\Pages" />
     <Compile Include="..\Maple.WinUI\MapleUI\Pages\MuiTvTimelinePageReducer.cs" LinkBase="MapleUI\Pages" />
     <Compile Include="..\Maple.WinUI\MapleUI\Pages\MuiTvMapPageReducer.cs" LinkBase="MapleUI\Pages" />

@@ -1,6 +1,6 @@
 # Unified Component Catalog
 
-Maple UI is one design system implemented three times: as Angular components in `src/web/projects/maple-ui/src/lib/ui/`, as SwiftUI views in `src/apple/Packages/MapleUI/Sources/` (one module per tier: `MapleUIAtoms`, `MapleUIMolecules`, `MapleUITemplates`, `MapleUIOrganisms`, `MapleUIPages`, behind the `MapleUI` umbrella), and as WinUI controls in `src/windows/Maple.WinUI/MapleUI/`. Every element appears once here, under a design name, grouped by **what it is** rather than which product it came from. 166 elements are implemented somewhere. Windows carries nearly all of them. Web and Apple carry far fewer, because Maple keeps on those platforms only what its own apps use (§ Gaps, § Totals).
+Maple UI is one design system implemented three times: as Angular components in `src/web/projects/maple-ui/src/lib/ui/`, as SwiftUI views in `src/apple/Packages/MapleUI/Sources/` (one module per tier: `MapleUIAtoms`, `MapleUIMolecules`, `MapleUITemplates`, `MapleUIOrganisms`, `MapleUIPages`, behind the `MapleUI` umbrella), and as WinUI controls in `src/windows/Maple.WinUI/MapleUI/`. Every element appears once here, under a design name, grouped by **what it is** rather than which product it came from. 164 elements are implemented somewhere. Windows carries nearly all of them. Web and Apple carry far fewer, because Maple keeps on those platforms only what its own apps use (§ Gaps, § Totals).
 
 Elements are grouped in dependency order: **atoms** depend on nothing, **molecules L1** are built only from atoms, **molecules L2** add earlier molecules, **templates** are regions with no content, **organisms** are built from molecules, and **pages** are a template plus organisms. The directory layout on all three platforms mirrors those tiers, and so do the gallery apps.
 
@@ -193,7 +193,6 @@ Built from molecules. Apple splits these across `Organisms/` and `OrganismsB/`; 
 
 | Component              | Web | Apple | Windows |
 | ---------------------- | :-: | :---: | :-----: |
-| Add Server Modal       |  —  |   —   |    ✓    |
 | Adjustments Panel      |  —  |   —   |    ✓    |
 | Backlinks Panel        |  —  |   —   |    ✓    |
 | Backup Monitor         |  —  |   —   |    ✓    |
@@ -251,7 +250,7 @@ Built from molecules. Apple splits these across `Organisms/` and `OrganismsB/`; 
 | Version History Panel  |  —  |   —   |    ✓    |
 | Whiteboard Canvas      |  —  |   —   |    ✓    |
 
-57 elements, complete on Windows; 8 on Web, 8 on Apple. Mask Overlay and Mask Panel (the local-adjustment surfaces, `docs/design/maple-ui/components/mask-overlay.md` / `mask-panel.md`) shipped on the web first (#1541); Windows ships them in the design system as `MuiMaskOverlay` / `MuiMaskPanel`, wired to the production Mask tool (`MainWindow.Mask.cs`), and the Apple product surfaces live in the app target (`Views/Masks/MaskOverlay.swift`, `MaskPanel.swift`) rather than the MapleUI package, which is what the Apple `—` above records. Crop Overlay has an Apple `—` for a related reason: the Apple editor's overlay (`CropOverlay` in MapleEditorUI) is the only one, its mask, frame, grid and handles are drawn by the core overlay renderer, and Maple UI does not depend on the core, so the package carries no second SwiftUI drawing of it ([crop-overlay.md](design/maple-ui/components/crop-overlay.md)). Tone Curve Panel is the same case: the Apple editor's panel (`ToneCurveSection` in MapleEditorUI) draws its curve through the port of the core curve evaluator and edits it through the core's curve operations, so it stays in the editor module and Maple UI carries no second panel ([tone-curve-panel.md](design/maple-ui/components/tone-curve-panel.md)).
+56 elements, complete on Windows; 8 on Web, 8 on Apple. Mask Overlay and Mask Panel (the local-adjustment surfaces, `docs/design/maple-ui/components/mask-overlay.md` / `mask-panel.md`) shipped on the web first (#1541); Windows ships them in the design system as `MuiMaskOverlay` / `MuiMaskPanel`, wired to the production Mask tool (`MainWindow.Mask.cs`), and the Apple product surfaces live in the app target (`Views/Masks/MaskOverlay.swift`, `MaskPanel.swift`) rather than the MapleUI package, which is what the Apple `—` above records. Crop Overlay has an Apple `—` for a related reason: the Apple editor's overlay (`CropOverlay` in MapleEditorUI) is the only one, its mask, frame, grid and handles are drawn by the core overlay renderer, and Maple UI does not depend on the core, so the package carries no second SwiftUI drawing of it ([crop-overlay.md](design/maple-ui/components/crop-overlay.md)). Tone Curve Panel is the same case: the Apple editor's panel (`ToneCurveSection` in MapleEditorUI) draws its curve through the port of the core curve evaluator and edits it through the core's curve operations, so it stays in the editor module and Maple UI carries no second panel ([tone-curve-panel.md](design/maple-ui/components/tone-curve-panel.md)).
 
 ### Panorama Merge Modal: Web seam regions
 
@@ -299,12 +298,11 @@ A template plus organisms. Windows: `MapleUI/Pages/MuiPage*.cs`, each paired wit
 | Preview       |  —  |   —   |    ✓    |
 | Search        |  —  |   —   |    ✓    |
 | Settings      |  —  |   —   |    ✓    |
-| Sign In       |  —  |   —   |    ✓    |
 | TV Map        |  —  |   —   |    ✓    |
 | TV Timeline   |  —  |   —   |    ✓    |
 | TV Viewer     |  —  |   —   |    ✓    |
 
-15 page types, complete on Windows; none on Web or Apple.
+14 page types, complete on Windows; none on Web or Apple.
 
 ---
 
@@ -317,10 +315,10 @@ Each number is the count of ticks in that tier's table above.
 | Atoms        |     22 |     22 |      22 |
 | Molecules L1 |     30 |     31 |      42 |
 | Molecules L2 |      6 |      7 |      24 |
-| Organisms    |      8 |      8 |      57 |
+| Organisms    |      8 |      8 |      56 |
 | Templates    |      2 |      1 |       7 |
-| Pages        |      0 |      0 |      15 |
-| **Total**    | **68** | **69** | **167** |
+| Pages        |      0 |      0 |      14 |
+| **Total**    | **68** | **69** | **165** |
 
 ## Using the catalog
 

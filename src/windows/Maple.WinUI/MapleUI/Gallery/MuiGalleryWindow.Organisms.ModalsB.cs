@@ -4,22 +4,13 @@ using Maple.UI.Atoms;
 
 namespace Maple.UI.Gallery
 {
-    /// <summary>Organisms §4.4 Modals gallery specimens, part 2 (Add
-    /// Server, Pair Device, Share, Template Gallery, Card Detail, Result
+    /// <summary>Organisms §4.4 Modals gallery specimens, part 2 (Pair
+    /// Device, Share, Template Gallery, Card Detail, Result
     /// Report) — wave N6 second push (#3012).</summary>
     public sealed partial class MuiGalleryWindow
     {
         private void BuildOrganismsModalsBSpecimens(StackPanel panel)
         {
-            AddSpecimen(panel, "Add Server", "Sign-in address/username/password.",
-                TemplateFrame(OpenDemo("Open Add Server", trigger =>
-                {
-                    var modal = new MuiAddServerModal { Contained = true };
-                    modal.Dismissed += (_, _) => modal.IsOpen = false;
-                    trigger.Click += (_, _) => modal.IsOpen = true;
-                    return modal;
-                }), 300, 320));
-
             AddSpecimen(panel, "Pair Device", "Three-step Progress Step flow: show code / scan / connect.",
                 TemplateFrame(OpenDemo("Open Pair Device", trigger =>
                 {
