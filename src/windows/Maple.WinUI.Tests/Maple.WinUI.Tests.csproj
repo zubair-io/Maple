@@ -362,6 +362,8 @@
     <Compile Include="..\Maple.WinUI\Services\LibraryWatcher.cs" LinkBase="Services" />
     <Compile Include="..\Maple.WinUI\Services\SingleFlightGate.cs" LinkBase="Services" />
     <Compile Include="..\Maple.WinUI\Services\AppSettings.cs" LinkBase="Services" />
+    <Compile Include="..\Maple.WinUI\Services\LegacyCloud\SyncRootSweep.cs" LinkBase="Services\LegacyCloud" />
+    <Compile Include="..\Maple.WinUI\Services\LegacyCloud\LegacyCloudCleanup.cs" LinkBase="Services\LegacyCloud" />
     <Compile Include="..\Maple.WinUI\Services\StorageReport.cs" LinkBase="Services" />
     <Compile Include="..\Maple.WinUI\Services\ThumbCachePaths.cs" LinkBase="Services" />
     <Compile Include="..\Maple.WinUI\Services\ThumbnailRenderer.cs" LinkBase="Services" />
