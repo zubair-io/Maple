@@ -1,3 +1,2 @@
 # SwiftUI view files still in the Apple app target (tools/check_app_target_views.py).
 # This list may only shrink.
-src/apple/Maple/Views/AppShell.swift

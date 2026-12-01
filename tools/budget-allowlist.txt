@@ -13,7 +13,6 @@
 # drift, the gate doesn't depend on them, they're here for context only.
 
 # --- Apple (SwiftUI shell + MapleCore package) ---
-src/apple/Maple/Views/AppShell.swift                                              # 1620 — main three-column shell
 src/apple/Packages/MapleCore/Tests/MapleCoreTests/SceneLinearPipelineTests.swift  # 1253 — scene-linear parity test bank (post-split base; refs #134)
 src/apple/Packages/MapleCore/Tests/MapleCoreTests/DeepZoomTileRenderingTests.swift # 740 — deep-zoom tiling tests
 src/apple/Packages/MapleCore/Tests/MapleCoreTests/AppleRenderHarnessTests.swift   # 638  — Apple render harness
