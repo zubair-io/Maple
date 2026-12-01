@@ -25,9 +25,7 @@
 // create a circular dependency: `LibraryFetch` already injects both the
 // store and (now) this service.
 
-import { Injectable, Signal, computed, signal } from '@angular/core';
-
-export type BackendStatus = 'loading' | 'ready' | 'empty' | 'error';
+import { Injectable, signal } from '@angular/core';
 
 @Injectable({ providedIn: 'root' })
 export class LibraryStatusService {
@@ -37,19 +35,4 @@ export class LibraryStatusService {
   readonly backendError = signal<string | null>(null);
   /** True when the API returned zero folders (index not configured yet). */
   readonly backendEmpty = signal<boolean>(false);
-
-  /**
-   * Collapsed banner enum. Mirrors the precedence the browse-shell uses to
-   * pick which banner to render:
-   *   error  ── any backendError wins
-   *   loading ─ while backendLoading is true
-   *   empty  ── when the API returned no folders
-   *   ready  ── default
-   */
-  readonly status: Signal<BackendStatus> = computed(() => {
-    if (this.backendError()) return 'error';
-    if (this.backendLoading()) return 'loading';
-    if (this.backendEmpty()) return 'empty';
-    return 'ready';
-  });
 }

@@ -30,7 +30,6 @@ import {
   fsAccessPickContainingFolder,
   fsAccessSettleWrites,
   getPersistedHandles,
-  removePersistedHandle,
 } from './fs-access-backend';
 import {
   fallbackOpenFolder,
@@ -319,12 +318,6 @@ export class FolderAccessService {
    */
   async reopenPersistedHandle(record: PersistedHandleRecord): Promise<MapleFolderHandle | null> {
     return fsAccessReopenHandle(record);
-  }
-
-  /** Forget a persisted handle from IndexedDB. */
-  async removePersistedHandle(key: string): Promise<void> {
-    await removePersistedHandle(key);
-    await this._loadPersistedHandles();
   }
 
   /**

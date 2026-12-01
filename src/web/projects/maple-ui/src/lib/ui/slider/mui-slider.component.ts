@@ -60,14 +60,12 @@ export class MuiSliderComponent {
     formatSliderReadout(this.value(), this.min(), this.step(), this.unit()),
   );
 
-  // fallow-ignore-next-line unused-class-member -- read from the templateUrl view.
   readonly spokenValue = computed(() =>
     spokenSliderValue(this.value(), this.min(), this.step(), this.unit()),
   );
 
   // A warning helper is state, announced by its `role="status"` container;
   // only the muted helper is linked as a description (contract § Accessibility).
-  // fallow-ignore-next-line unused-class-member -- read from the templateUrl view.
   readonly describedBy = computed(() =>
     this.helper() && this.helperTone() === 'muted' ? this.helperId : null,
   );
@@ -80,17 +78,14 @@ export class MuiSliderComponent {
     this.value.set(Number.parseFloat(raw));
   }
 
-  // fallow-ignore-next-line unused-class-member -- bound from the templateUrl view.
   onChange(): void {
     if (!this.keyHeld) this.finishChange();
   }
 
-  // fallow-ignore-next-line unused-class-member -- bound from the templateUrl view.
   onKeydown(event: KeyboardEvent): void {
     if (VALUE_KEYS.has(event.key)) this.keyHeld = true;
   }
 
-  // fallow-ignore-next-line unused-class-member -- bound from the templateUrl view.
   onKeyup(): void {
     if (!this.keyHeld) return;
     this.keyHeld = false;
@@ -98,13 +93,11 @@ export class MuiSliderComponent {
   }
 
   // The key-up of a key held while focus leaves goes to another element.
-  // fallow-ignore-next-line unused-class-member -- bound from the templateUrl view.
   onBlur(): void {
     this.keyHeld = false;
     this.finishChange();
   }
 
-  // fallow-ignore-next-line unused-class-member -- bound from the templateUrl view.
   finishChange(): void {
     const start = this.valueBeforeChange;
     this.valueBeforeChange = null;

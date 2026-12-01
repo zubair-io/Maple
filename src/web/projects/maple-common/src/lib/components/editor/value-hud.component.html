@@ -11,7 +11,7 @@
   <div class="hud-rail relative h-0.5 w-[200px] overflow-hidden rounded-[1px] bg-white/15">
     <div
       class="absolute top-0 left-0 h-full min-w-0.5 max-w-full rounded-[1px] bg-[color:var(--pro-accent)] transition-[width] duration-[16ms] ease-linear"
-      [style.width.%]="progress() * 100"
+      [style.width.%]="progressPercent()"
     ></div>
     <div
       class="absolute top-[-2px] bottom-[-2px] left-[calc(50%-0.75px)] w-[1.5px] rounded-[1px] bg-white/50"

@@ -83,10 +83,6 @@ class DeferredFirstPutCache implements SidecarCache {
   delete(path: string) {
     return this.backing.delete(path);
   }
-
-  clear() {
-    return this.backing.clear();
-  }
 }
 
 function makeBed(opts: { cache?: SidecarCache; backend?: 'self-hosted' | 'hosted' } = {}) {

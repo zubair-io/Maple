@@ -179,8 +179,8 @@ afterEach(() => {
 // done, the fake leaks into whichever spec file runs next in the same
 // process. That silently flipped `user-preset-store.ts`'s
 // `createHostedUserPresetStore()` — which branches on
-// `typeof indexedDB === 'undefined'` — from the safe `InMemoryUserPresetStore`
-// onto the real `IdbUserPresetStore` for `presets.service.spec.ts`'s tests,
+// `typeof indexedDB === 'undefined'` — from the safe in-memory preset store
+// onto the real IndexedDB preset store for `presets.service.spec.ts`'s tests,
 // and its `delete()` call threw against this fake's missing
 // `objectStore.delete`, which `PresetsService.delete()`'s catch turned into
 // a silent `false` return — reproduced directly, not a guess: confirmed by

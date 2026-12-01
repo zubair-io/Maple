@@ -44,7 +44,6 @@ export interface SidecarCache {
   get(path: string): Promise<SidecarCacheRecord | null>;
   put(path: string, xml: string): Promise<void>;
   delete(path: string): Promise<void>;
-  clear(): Promise<void>;
 }
 
 @Injectable({ providedIn: 'root' })
@@ -70,13 +69,6 @@ export class SidecarIdbCache implements SidecarCache {
     const db = await this._open();
     const tx = db.transaction(IDB_STORE, 'readwrite');
     tx.objectStore(IDB_STORE).delete(path);
-    await txDone(tx).finally(() => db.close());
-  }
-
-  async clear(): Promise<void> {
-    const db = await this._open();
-    const tx = db.transaction(IDB_STORE, 'readwrite');
-    tx.objectStore(IDB_STORE).clear();
     await txDone(tx).finally(() => db.close());
   }
 
@@ -113,10 +105,6 @@ export class InMemorySidecarCache implements SidecarCache {
 
   async delete(path: string): Promise<void> {
     this.entries.delete(path);
-  }
-
-  async clear(): Promise<void> {
-    this.entries.clear();
   }
 }
 

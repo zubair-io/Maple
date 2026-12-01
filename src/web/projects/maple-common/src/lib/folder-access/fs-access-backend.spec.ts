@@ -214,8 +214,8 @@ describe('fsAccessRemoveFile', () => {
       '.maple/thumbs/7ad25b268a071d01.v25.avif',
     );
 
-    expect(native.getDirectoryHandle).toHaveBeenCalledWith('.maple');
-    expect(maple.getDirectoryHandle).toHaveBeenCalledWith('thumbs');
+    expect(native.getDirectoryHandle).toHaveBeenCalledWith('.maple', { create: false });
+    expect(maple.getDirectoryHandle).toHaveBeenCalledWith('thumbs', { create: false });
     expect(thumbs.removeEntry).toHaveBeenCalledWith('7ad25b268a071d01.v25.avif');
   });
 

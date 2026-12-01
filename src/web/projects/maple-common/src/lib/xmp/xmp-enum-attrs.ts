@@ -14,8 +14,6 @@ import type {
   DemosaicChoice,
   HighlightRecoveryMode,
   HotPixelSuppressionMode,
-  AutoLateralCa,
-  LensProfileEnable,
   ToneCurveMode,
   WbMethod,
   WbSource,
@@ -61,6 +59,13 @@ function matchVariant<T extends string>(variants: readonly T[], raw: string): T 
 
 type EnumAttributeParser = (rawValue: string) => Partial<AdjustmentModel> | undefined;
 
+function parseOnOff(raw: string): 'On' | 'Off' | undefined {
+  const lower = raw.toLowerCase();
+  if (lower === '1' || lower === 'true' || lower === 'on') return 'On';
+  if (lower === '0' || lower === 'false' || lower === 'off') return 'Off';
+  return undefined;
+}
+
 const ENUM_ATTRIBUTE_PARSERS: Record<string, EnumAttributeParser> = {
   // Film emulation (epic #2683). `filmLook` is a free-form film-catalog id,
   // not a fixed enum — parsed VERBATIM (no case-folding, no known-variant
@@ -97,13 +102,7 @@ const ENUM_ATTRIBUTE_PARSERS: Record<string, EnumAttributeParser> = {
   // dropped so the field takes its default ('On') rather than blocking
   // sidecar load.
   'crs:LensProfileEnable': (v) => {
-    const lower = v.toLowerCase();
-    const parsed: LensProfileEnable | undefined =
-      lower === '1' || lower === 'true' || lower === 'on'
-        ? 'On'
-        : lower === '0' || lower === 'false' || lower === 'off'
-          ? 'Off'
-          : undefined;
+    const parsed = parseOnOff(v);
     return parsed !== undefined ? { lensProfileEnable: parsed } : undefined;
   },
 
@@ -112,13 +111,7 @@ const ENUM_ATTRIBUTE_PARSERS: Record<string, EnumAttributeParser> = {
   // `crs:LensProfileEnable` above. Unknown values are dropped so the field
   // takes its default ('Off').
   'crs:AutoLateralCA': (v) => {
-    const lower = v.toLowerCase();
-    const parsed: AutoLateralCa | undefined =
-      lower === '1' || lower === 'true' || lower === 'on'
-        ? 'On'
-        : lower === '0' || lower === 'false' || lower === 'off'
-          ? 'Off'
-          : undefined;
+    const parsed = parseOnOff(v);
     return parsed !== undefined ? { autoLateralCa: parsed } : undefined;
   },
 
