@@ -46,8 +46,8 @@ public struct MuiColorGradingPanel: View {
                     wheel(title: "Midtones", value: $midtones, luminance: $midtonesLuminance)
                     wheel(title: "Highlights", value: $highlights, luminance: $highlightsLuminance)
                 }
-                MuiLivingSlider(label: "Blending", value: $blending, range: 0...100, step: 1, unit: "%")
-                MuiLivingSlider(label: "Balance", value: $balance, range: -100...100, step: 1, bipolar: true)
+                MuiLivingSlider(label: "Blending", value: $blending, range: 0...100)
+                MuiLivingSlider(label: "Balance", value: $balance, range: -100...100, isBipolar: true)
             }
             .padding(MuiTokens.spacingMd)
         }
@@ -60,7 +60,7 @@ public struct MuiColorGradingPanel: View {
                 label: "\(title) hue and saturation", hue: value.hue, saturation: value.saturation
             )
             .frame(width: 76, height: 76)
-            MuiLivingSlider(label: "Luma", value: luminance, range: -100...100, step: 1, bipolar: true)
+            MuiLivingSlider(label: "Luma", value: luminance, range: -100...100, isBipolar: true)
         }
     }
 }

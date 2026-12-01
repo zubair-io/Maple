@@ -9,6 +9,7 @@
 // and finishes it on drag/key release or focus loss.
 
 import MapleRender
+import MapleUI
 import SwiftUI
 
 // MARK: - LivingSliderRow
@@ -18,9 +19,9 @@ import SwiftUI
 public struct LivingSliderRow: View {
   @Bindable var state: EditorState
   let tool: Tool
-  var style: LivingSlider.Style = .living
+  var style: MuiLivingSlider.Style = .living
 
-  public init(state: EditorState, tool: Tool, style: LivingSlider.Style = .living) {
+  public init(state: EditorState, tool: Tool, style: MuiLivingSlider.Style = .living) {
     self.state = state
     self.tool = tool
     self.style = style
@@ -95,13 +96,13 @@ public struct LivingSliderRow: View {
       .accessibilityIdentifier("editor-slider-\(tool.rawValue)")
   }
 
-  public var slider: LivingSlider {
+  public var slider: EditorSlider {
     let stops: [GradientStop]? =
       (tool.group == .light || tool.group == .color)
       ? (armedSub.flatMap { GradientCatalog.stops(for: tool, subParamId: $0.id) }
         ?? GradientCatalog.stops(for: tool))
       : nil
-    return LivingSlider(
+    return EditorSlider(
       label: armedSub.map { "\(tool.displayName) · \($0.label)" } ?? tool.displayName,
       value: valueBinding,
       range: range,

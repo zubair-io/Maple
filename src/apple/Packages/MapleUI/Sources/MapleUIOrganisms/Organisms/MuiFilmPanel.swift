@@ -73,7 +73,7 @@ public struct MuiFilmPanel: View {
                     }
                 }
 
-                MuiLivingSlider(label: "Strength", value: $strength, range: 0...100, step: 1, unit: "%")
+                MuiLivingSlider(label: "Strength", value: $strength, range: 0...100)
             }
         }
         .padding(MuiTokens.spacingMd)

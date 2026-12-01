@@ -61,9 +61,9 @@ public struct MuiHslPanel: View {
     public var body: some View {
         VStack(alignment: .leading, spacing: MuiTokens.spacingMd) {
             MuiChipRow(chips: bands, mode: .select, selectedId: selectBinding)
-            MuiLivingSlider(label: "Hue", value: fieldBinding(.hue), range: -100...100, step: 1, bipolar: true)
-            MuiLivingSlider(label: "Saturation", value: fieldBinding(.saturation), range: -100...100, step: 1, bipolar: true)
-            MuiLivingSlider(label: "Luminance", value: fieldBinding(.luminance), range: -100...100, step: 1, bipolar: true)
+            MuiLivingSlider(label: "Hue", value: fieldBinding(.hue), range: -100...100, isBipolar: true)
+            MuiLivingSlider(label: "Saturation", value: fieldBinding(.saturation), range: -100...100, isBipolar: true)
+            MuiLivingSlider(label: "Luminance", value: fieldBinding(.luminance), range: -100...100, isBipolar: true)
         }
         .padding(MuiTokens.spacingMd)
     }

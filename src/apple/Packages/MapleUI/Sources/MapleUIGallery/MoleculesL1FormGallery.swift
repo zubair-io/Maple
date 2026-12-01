@@ -56,9 +56,9 @@ extension MoleculesL1GallerySection {
                 label: "Temp",
                 value: .constant(6500),
                 range: 2000...12000,
-                step: 50,
-                gradientColors: [.blue, .white, .orange],
-                unit: "K"
+                defaultValue: 6500,
+                gradient: MuiLivingSlider.evenStops([.blue, .white, .orange]),
+                displayValue: "6500 K"
             )
         }
     }

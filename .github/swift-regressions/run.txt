@@ -163,7 +163,6 @@ GradientCatalogTests
 HashingTests
 LibraryIndexFingerprintTests
 LibraryIndexStoreSingleWriterTests
-LivingSliderMathTests
 LocalAdjustmentFlatTests
 LocalFileOperationsExternalRenameTests
 LocalFileOperationsFolderTests

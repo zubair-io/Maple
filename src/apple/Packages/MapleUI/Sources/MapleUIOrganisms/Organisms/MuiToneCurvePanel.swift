@@ -57,10 +57,10 @@ public struct MuiToneCurvePanel: View {
             MuiTabs(tabs: channels, activeId: $activeChannelId)
             MuiCurvePlot(points: activePointsBinding, width: 220, height: 160)
                 .frame(maxWidth: .infinity, alignment: .center)
-            MuiLivingSlider(label: "Highlights", value: $highlights, range: -100...100, step: 1, bipolar: true)
-            MuiLivingSlider(label: "Lights", value: $lights, range: -100...100, step: 1, bipolar: true)
-            MuiLivingSlider(label: "Darks", value: $darks, range: -100...100, step: 1, bipolar: true)
-            MuiLivingSlider(label: "Shadows", value: $shadows, range: -100...100, step: 1, bipolar: true)
+            MuiLivingSlider(label: "Highlights", value: $highlights, range: -100...100, isBipolar: true)
+            MuiLivingSlider(label: "Lights", value: $lights, range: -100...100, isBipolar: true)
+            MuiLivingSlider(label: "Darks", value: $darks, range: -100...100, isBipolar: true)
+            MuiLivingSlider(label: "Shadows", value: $shadows, range: -100...100, isBipolar: true)
         }
         .padding(MuiTokens.spacingMd)
     }

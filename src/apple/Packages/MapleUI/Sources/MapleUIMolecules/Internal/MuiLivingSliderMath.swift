@@ -1,8 +1,7 @@
-// LivingSliderMath.swift — Pro Editor Canvas-first (A1, #1536).
+// MuiLivingSliderMath.swift — Maple UI Molecules-L1 (#1536).
 //
-// Pure value↔percentage math for the LivingSlider track. Lives in MapleCore
-// so it can be unit-tested without a SwiftUI dependency and shared between
-// the slider view and any future canvas-overlay or keyboard-nudge handler.
+// Pure value↔percentage math for the `MuiLivingSlider` track, kept apart
+// from the view so it is unit-tested without rendering one.
 //
 // Two slider modes:
 //   • Bipolar  — value range is symmetric around zero, e.g. [-4, +4] EV or
@@ -16,11 +15,11 @@
 
 import Foundation
 
-public enum LivingSliderMath {
+enum MuiLivingSliderMath {
 
   /// Matches web tool-metadata.ts: keyboard precision follows the generated
   /// range, rather than a second per-tool step catalog.
-  public static func keyboardStep(range: ClosedRange<Double>) -> Double {
+  static func keyboardStep(range: ClosedRange<Double>) -> Double {
     let width = range.upperBound - range.lowerBound
     if width <= 10 { return 0.01 }
     if width >= 5000 { return 50 }
@@ -28,10 +27,22 @@ public enum LivingSliderMath {
   }
 
   /// Ignore arithmetic residue without hiding a real user adjustment.
-  public static func isModified(value: Double, defaultValue: Double, range: ClosedRange<Double>)
+  static func isModified(value: Double, defaultValue: Double, range: ClosedRange<Double>)
     -> Bool
   {
     abs(value - defaultValue) > keyboardStep(range: range) * 0.000001
+  }
+
+  /// What a slider moving from `old` to `new` should feel like, if anything:
+  /// arriving at an end of the range, else crossing the default.
+  static func feedback(
+    from old: Double, to new: Double, range: ClosedRange<Double>, defaultValue: Double
+  ) -> MuiSliderFeedback? {
+    guard new != old else { return nil }
+    if new == range.lowerBound || new == range.upperBound { return .limit }
+    let crossed =
+      (old < defaultValue && new >= defaultValue) || (old > defaultValue && new <= defaultValue)
+    return crossed ? .notch : nil
   }
 
   // MARK: - Value → Percentage
@@ -45,7 +56,7 @@ public enum LivingSliderMath {
   ///     pct = (value + halfRange) / (2 × halfRange)
   ///
   /// Clamped to [0, 1].
-  public static func pctBipolar(value: Double, halfRange: Double) -> Double {
+  static func pctBipolar(value: Double, halfRange: Double) -> Double {
     guard halfRange > 0 else { return 0 }
     return ((value + halfRange) / (2 * halfRange)).clamped01()
   }
@@ -56,7 +67,7 @@ public enum LivingSliderMath {
   ///     pct = (value − range.lowerBound) / range.length
   ///
   /// Clamped to [0, 1].
-  public static func pctUnipolar(value: Double, range: ClosedRange<Double>) -> Double {
+  static func pctUnipolar(value: Double, range: ClosedRange<Double>) -> Double {
     let span = range.upperBound - range.lowerBound
     guard span > 0 else { return 0 }
     return ((value - range.lowerBound) / span).clamped01()
@@ -70,7 +81,7 @@ public enum LivingSliderMath {
   ///     value = pct × 2 × halfRange − halfRange
   ///
   /// Clamped to the range.
-  public static func valueBipolar(pct: Double, halfRange: Double) -> Double {
+  static func valueBipolar(pct: Double, halfRange: Double) -> Double {
     guard halfRange > 0 else { return 0 }
     let raw = pct.clamped01() * 2 * halfRange - halfRange
     return min(max(raw, -halfRange), halfRange)
@@ -82,7 +93,7 @@ public enum LivingSliderMath {
   ///     value = pct × range.length + range.lowerBound
   ///
   /// Clamped to the range.
-  public static func valueUnipolar(pct: Double, range: ClosedRange<Double>) -> Double {
+  static func valueUnipolar(pct: Double, range: ClosedRange<Double>) -> Double {
     let span = range.upperBound - range.lowerBound
     let raw = pct.clamped01() * span + range.lowerBound
     return min(max(raw, range.lowerBound), range.upperBound)
@@ -101,7 +112,7 @@ public enum LivingSliderMath {
   ///   `"0"` rather than `"+0"` or `"-0"`.
   /// - Values at or within the threshold format as `"0"` (unsigned).
   /// - Otherwise the string is signed: `"+N.NN"` or `"-N.NN"`.
-  public static func format(value: Double, range: ClosedRange<Double>) -> String {
+  static func format(value: Double, range: ClosedRange<Double>) -> String {
     let decimals = (range.upperBound - range.lowerBound) > 10 ? 0 : 2
     let absValue = abs(value)
     if decimals == 0 {
@@ -123,13 +134,13 @@ public enum LivingSliderMath {
   ///
   /// For a symmetric range `[-halfRange, +halfRange]` this is always 0.5.
   /// Exposed as a named function for documentation clarity.
-  public static func zeroPct(halfRange: Double) -> Double {
+  static func zeroPct(halfRange: Double) -> Double {
     pctBipolar(value: 0, halfRange: halfRange)
   }
 
   /// Percentage position of the lower bound for a unipolar slider —
   /// always 0.0 (left edge) when the range starts at zero.
-  public static func zeroPctUnipolar(range: ClosedRange<Double>) -> Double {
+  static func zeroPctUnipolar(range: ClosedRange<Double>) -> Double {
     pctUnipolar(value: range.lowerBound, range: range)
   }
 }

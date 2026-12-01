@@ -69,9 +69,11 @@ public struct MuiControlSurface: View {
                                 label: slider.label,
                                 value: Binding(get: { slider.value }, set: { sliderChanged?(slider.id, $0) }),
                                 range: slider.min...slider.max,
-                                step: slider.step,
-                                bipolar: Self.bipolar(slider),
-                                unit: slider.unit
+                                isBipolar: Self.bipolar(slider),
+                                displayValue: slider.unit.isEmpty
+                                    ? nil
+                                    : MuiLivingSlider.readout(
+                                        value: slider.value, step: slider.step, unit: slider.unit)
                             )
                         }
                     }

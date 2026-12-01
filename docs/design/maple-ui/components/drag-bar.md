@@ -12,8 +12,8 @@ Two implementations share the look:
 - **`MuiDragBar`**, the design-system molecule. Apple has `Molecules/MuiDragBar.swift`, the web
   has `lib/ui/drag-bar/`, and Windows has `MuiDragBarMath` plus the WinUI smoke surface. It's
   dependency-free, has no undo or haptics integration, and is horizontal only.
-- **The Apple editor ruler**: `LivingSlider` with the `.dragBar` and `.verticalDragBar` styles
-  (`src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/LivingSlider.swift`), wrapped by `DragBar`. It edits the selected tool's
+- **The Apple editor ruler**: `MuiLivingSlider` with the `.dragBar` and `.verticalDragBar` styles
+  (`Molecules/MuiLivingSlider.swift`, see [living-slider.md](living-slider.md)), wrapped by `DragBar`. It edits the selected tool's
   field with the slider's transaction, fine-mode and haptics contract, so a whole drag is one
   undo step.
 
@@ -21,7 +21,7 @@ Two implementations share the look:
 
 - **Horizontal** (all platforms): the minimum is on the leading end and the maximum on the
   trailing end. The compact editor shows it under the photo for the selected tool.
-- **Vertical** (Apple editor ruler only, `LivingSlider.Style.verticalDragBar`, #5564): the same
+- **Vertical** (Apple editor ruler only, `MuiLivingSlider.Style.verticalDragBar`, #5564): the same
   ruler turned on end, with the maximum at the top. It's the right-hand column of the landscape
   vertical control bar on iPad and the open Duo (`EditorVerticalControlBar`), next to the group
   tabs and the tool buttons. Web and Windows have no landscape vertical bar, and `MuiDragBar` has
@@ -65,7 +65,7 @@ across the axis and the middle tick is 14 pt.
 
 ## Props
 
-- Editor ruler (`LivingSlider`):
+- Editor ruler (`MuiLivingSlider`):
   - `label`, used as the accessibility label
   - `value` (binding)
   - `range`

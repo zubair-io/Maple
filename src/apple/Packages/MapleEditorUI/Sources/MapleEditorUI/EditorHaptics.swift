@@ -13,6 +13,7 @@
 // of its own. Each fires on a discrete change of state, never per frame.
 
 import MapleRender
+import MapleUI
 import SwiftUI
 
 public enum EditorHaptic: Equatable {
@@ -39,16 +40,13 @@ public enum EditorHaptic: Equatable {
     }
   }
 
-  /// The haptic for a slider moving from `old` to `new`, if it has one:
-  /// arriving at an end of the range, else crossing the default.
-  public static func slider(
-    from old: Double, to new: Double, range: ClosedRange<Double>, defaultValue: Double
-  ) -> EditorHaptic? {
-    guard new != old else { return nil }
-    if new == range.lowerBound || new == range.upperBound { return .limit }
-    let crossed =
-      (old < defaultValue && new >= defaultValue) || (old > defaultValue && new <= defaultValue)
-    return crossed ? .notch : nil
+  /// The haptic for a moment the shared slider reports.
+  public init(_ feedback: MuiSliderFeedback) {
+    switch feedback {
+    case .notch: self = .notch
+    case .limit: self = .limit
+    case .selection: self = .selection
+    }
   }
 
   /// The haptic for a step in the edit history, if it has one. An edit made

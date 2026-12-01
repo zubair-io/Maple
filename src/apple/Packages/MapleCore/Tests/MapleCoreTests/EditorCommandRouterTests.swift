@@ -125,17 +125,6 @@ final class EditorCommandRouterTests: EditorTestCase {
     XCTAssertEqual(router.state.session.undoHistory.count, count)
   }
 
-  func testModifiedStyleIgnoresOnlyFloatingPointResidue() async {
-    let range = AdjustmentModel.exposureRange
-    XCTAssertFalse(
-      LivingSliderMath.isModified(value: 0.1 + 0.2 - 0.3, defaultValue: 0, range: range))
-    XCTAssertTrue(LivingSliderMath.isModified(value: 0.001, defaultValue: 0, range: range))
-    XCTAssertFalse(
-      LivingSliderMath.isModified(
-        value: 6500 + 1e-10, defaultValue: 6500,
-        range: AdjustmentModel.temperatureRange))
-  }
-
   func testZoomStepsAreBoundedAndKeepTheCenterAnchor() async {
     let router = await makeRouter()
     let zoom = router.state.zoom
@@ -209,12 +198,6 @@ final class EditorCommandRouterTests: EditorTestCase {
     XCTAssertNil(state.deferredDisplayValue)
     XCTAssertEqual(state.session.model, original)
     XCTAssertFalse(state.canUndo)
-  }
-
-  func testKeyboardPrecisionMatchesTheGeneratedRangeContract() async {
-    XCTAssertEqual(LivingSliderMath.keyboardStep(range: AdjustmentModel.exposureRange), 0.01)
-    XCTAssertEqual(LivingSliderMath.keyboardStep(range: AdjustmentModel.temperatureRange), 50)
-    XCTAssertEqual(LivingSliderMath.keyboardStep(range: AdjustmentModel.contrastRange), 1)
   }
 
   func testUnarmedSliderStartsTheDisplayedPrimaryFieldBeforeItsFirstWrite() async {

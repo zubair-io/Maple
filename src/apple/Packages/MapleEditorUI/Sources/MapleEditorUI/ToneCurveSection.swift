@@ -309,7 +309,7 @@ public struct ToneCurveSection: View {
   }
 
   private func regionSlider(_ sub: ToolSubParam) -> some View {
-    LivingSlider(
+    EditorSlider(
       label: sub.label,
       value: Binding(
         get: { state.session.model[keyPath: sub.keyPath] },

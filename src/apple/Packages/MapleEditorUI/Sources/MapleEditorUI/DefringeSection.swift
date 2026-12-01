@@ -64,7 +64,7 @@ struct DefringeSection: View {
   }
 
   private func slider(_ sub: ToolSubParam, identifier: String) -> some View {
-    LivingSlider(
+    EditorSlider(
       label: sub.label,
       value: Binding(
         get: { session.model[keyPath: sub.keyPath] },
