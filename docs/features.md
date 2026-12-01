@@ -82,7 +82,7 @@ Windows retains filename/camera/lens substring filtering for local folders. In c
 
 ### Map
 
-`components/map-view/` renders MapLibre GL with clustered pins and a density heatmap over `GET /api/map/clusters`. The server clusters by a zoom-sized latitude/longitude grid (`src/api/src/routes/map/clusters.ts`) and accepts every search filter alongside the viewport bounding box, so the payload scales with visible cells rather than library size. Tapping a pin runs a place-filtered search. The base-map tile URL is operator-configured and the server never proxies tiles, so photo coordinates never leave the deployment.
+`components/map-view/` (in Just Maple's copy of `maple-common`) renders MapLibre GL with clustered pins and a density heatmap over `GET /api/map/clusters`. The server clusters by a zoom-sized latitude/longitude grid (`src/api/src/routes/map/clusters.ts`) and accepts every search filter alongside the viewport bounding box, so the payload scales with visible cells rather than library size. Tapping a pin runs a place-filtered search. The base-map tile URL is operator-configured and the server never proxies tiles, so photo coordinates never leave the deployment.
 
 ### People
 
