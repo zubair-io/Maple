@@ -4,6 +4,7 @@
   import XCTest
 
   @testable import Maple
+  @testable import MapleLibraryUI
 
   @MainActor
   final class PhoneSelectionActionCapabilityTests: XCTestCase {
