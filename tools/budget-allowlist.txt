@@ -24,7 +24,6 @@ src/raw-pipeline/raw-core/src/decode.rs                                         
 src/raw-pipeline/raw-core/src/test_support/synth_dng.rs                           # 702  — synthetic DNG generator (tests only)
 
 # --- Web (Angular + maple-common) ---
-src/web/projects/maple-common/src/lib/state/library-fetch.service.ts              # 871  — library-state fetch facade
 
 # --- API (Bun + Elysia) ---
 
