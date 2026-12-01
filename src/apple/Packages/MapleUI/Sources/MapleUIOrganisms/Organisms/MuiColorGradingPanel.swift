@@ -56,7 +56,10 @@ public struct MuiColorGradingPanel: View {
     private func wheel(title: String, value: Binding<MuiColorWheelValue>, luminance: Binding<Double>) -> some View {
         VStack(spacing: MuiTokens.spacingXs) {
             MuiText(title, variant: .toolLabel, color: .muted)
-            MuiColorWheel(value: value, size: 76, accessibilityLabel: "\(title) hue and saturation")
+            MuiColorWheel(
+                label: "\(title) hue and saturation", hue: value.hue, saturation: value.saturation
+            )
+            .frame(width: 76, height: 76)
             MuiLivingSlider(label: "Luma", value: luminance, range: -100...100, step: 1, bipolar: true)
         }
     }

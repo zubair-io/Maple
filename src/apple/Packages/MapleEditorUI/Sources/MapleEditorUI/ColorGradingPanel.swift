@@ -2,7 +2,7 @@
 //
 // Shared color-grading surface for the Apple editor's adjustments panel.
 //
-// Layout: four `ColorWheelView`s (Shadows / Midtones / Highlights / Global)
+// Layout: four `MuiColorWheel`s (Shadows / Midtones / Highlights / Global)
 // in a 2×2 grid, each paired with its zone's luminance offset slider, plus
 // the balance slider underneath — thirteen controls total, matching
 // `Tool.colorGrade.subParams`. The scalar sliders reuse the plain
@@ -17,6 +17,7 @@
 
 import MapleRender
 import MapleTheme
+import MapleUI
 import SwiftUI
 
 public struct ColorGradingPanel: View {
@@ -368,7 +369,7 @@ public struct ColorGradingPanel: View {
         .tracking(0.6)
         .foregroundStyle(ProTokens.textMuted)
 
-      ColorWheelView(
+      MuiColorWheel(
         label: "\(zone.title) colour wheel",
         hue: bind(zone.hue),
         saturation: bind(zone.saturation),

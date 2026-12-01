@@ -1,50 +1,117 @@
+// MuiColorWheelMathTests.swift — pure geometry for the hue/saturation
+// wheel (#275): no SwiftUI, just numeric assertions on `MuiColorWheelMath`.
+
 import XCTest
 @testable import MapleUI
 @testable import MapleUIMolecules
 
 final class MuiColorWheelMathTests: XCTestCase {
-    func testWrapHueNormalizesNegativeDegrees() {
-        XCTAssertEqual(MuiColorWheelMath.wrapHue(-10), 350)
-        XCTAssertEqual(MuiColorWheelMath.wrapHue(370), 10)
+
+    // MARK: - Centre / rim
+
+    func testCentrePositionMapsToSaturationZero() {
+        let (_, saturation) = MuiColorWheelMath.hueSaturation(
+            at: .init(x: 0.5, y: 0.5)
+        )
+        XCTAssertEqual(saturation, 0, accuracy: 1e-9)
     }
 
-    func testWrapHueNormalizesNegativeZero() {
-        XCTAssertEqual(MuiColorWheelMath.wrapHue(-0.0), 0)
-        XCTAssertFalse(MuiColorWheelMath.wrapHue(-0.0).sign == .minus)
+    func testRimPositionMapsToSaturationHundred() {
+        // Directly right of centre, at the wheel's rim radius (0.5).
+        let (hue, saturation) = MuiColorWheelMath.hueSaturation(
+            at: .init(x: 1.0, y: 0.5)
+        )
+        XCTAssertEqual(saturation, 100, accuracy: 1e-9)
+        XCTAssertEqual(hue, 0, accuracy: 1e-6)
     }
 
-    func testValueAtRightEdgeIsHueZeroFullSaturation() {
-        let result = MuiColorWheelMath.value(dx: 1, dy: 0, currentHue: 99)
-        XCTAssertEqual(result.hue, 0)
-        XCTAssertEqual(result.saturation, 100)
+    func testCardinalDirectionsMapToExpectedHues() {
+        // Up (screen-space -y) reads as 90°; left as 180°; down as 270°.
+        XCTAssertEqual(
+            MuiColorWheelMath.hueSaturation(at: .init(x: 0.5, y: 0.0)).hue, 90, accuracy: 1e-6
+        )
+        XCTAssertEqual(
+            MuiColorWheelMath.hueSaturation(at: .init(x: 0.0, y: 0.5)).hue, 180, accuracy: 1e-6
+        )
+        XCTAssertEqual(
+            MuiColorWheelMath.hueSaturation(at: .init(x: 0.5, y: 1.0)).hue, 270, accuracy: 1e-6
+        )
     }
 
-    func testValueAtTopIsHueNinety() {
-        let result = MuiColorWheelMath.value(dx: 0, dy: 1, currentHue: 0)
-        XCTAssertEqual(result.hue, 90)
+    // MARK: - Clamping outside the unit disc
+
+    func testPositionBeyondRimClampsToSaturationHundred() {
+        // Well outside the unit square — the ray still resolves to a
+        // valid hue, saturation pinned at the rim.
+        let (_, saturation) = MuiColorWheelMath.hueSaturation(
+            at: .init(x: 2.0, y: 2.0)
+        )
+        XCTAssertEqual(saturation, 100, accuracy: 1e-9)
     }
 
-    func testValueAtCenterKeepsCurrentHueAndZeroSaturation() {
-        let result = MuiColorWheelMath.value(dx: 0, dy: 0, currentHue: 210)
-        XCTAssertEqual(result.hue, 210)
-        XCTAssertEqual(result.saturation, 0)
+    func testPositionInverseClampsSaturationAboveHundred() {
+        // `position(hue:saturation:)` defensively clamps an out-of-range
+        // saturation (shouldn't occur — the model range enforces it) to
+        // the rim rather than escaping the unit square.
+        let atRim = MuiColorWheelMath.position(hue: 0, saturation: 100)
+        let beyondRim = MuiColorWheelMath.position(hue: 0, saturation: 250)
+        XCTAssertEqual(beyondRim, atRim)
     }
 
-    func testValueOutsideDiscClampsSaturationToRim() {
-        let result = MuiColorWheelMath.value(dx: 19, dy: 0, currentHue: 0)
-        XCTAssertEqual(result.saturation, 100)
+    func testPositionInverseClampsNegativeSaturation() {
+        let atCentre = MuiColorWheelMath.position(hue: 45, saturation: 0)
+        let negative = MuiColorWheelMath.position(hue: 45, saturation: -30)
+        XCTAssertEqual(negative, atCentre)
     }
 
-    func testPuckPositionRoundTripsValue() {
-        // hue 90 (straight up), full saturation -> centered horizontally, top of the box.
-        let puck = MuiColorWheelMath.puckPosition(hue: 90, saturation: 100)
-        XCTAssertEqual(puck.leftPct, 50, accuracy: 1e-9)
-        XCTAssertEqual(puck.topPct, 0, accuracy: 1e-9)
+    // MARK: - Round trip
+
+    func testRoundTripsThroughEveryQuadrant() {
+        let cases: [(hue: Double, saturation: Double)] = [
+            (0, 0), (0, 50), (0, 100),
+            (45, 30), (90, 100), (135, 60),
+            (180, 20), (225, 80), (270, 40),
+            (315, 100), (359, 10),
+        ]
+        for c in cases {
+            let position = MuiColorWheelMath.position(hue: c.hue, saturation: c.saturation)
+            let (hue, saturation) = MuiColorWheelMath.hueSaturation(at: position)
+            XCTAssertEqual(saturation, c.saturation, accuracy: 1e-6,
+                "saturation round-trip failed for \(c)")
+            // Hue is undefined at saturation 0 (any angle maps to the
+            // centre) — skip the hue check there.
+            if c.saturation > 0 {
+                XCTAssertEqual(hue, c.hue, accuracy: 1e-6,
+                    "hue round-trip failed for \(c)")
+            }
+        }
     }
 
-    func testPuckPositionAtZeroSaturationIsCentered() {
-        let puck = MuiColorWheelMath.puckPosition(hue: 45, saturation: 0)
-        XCTAssertEqual(puck.leftPct, 50, accuracy: 1e-9)
-        XCTAssertEqual(puck.topPct, 50, accuracy: 1e-9)
+    // MARK: - Nudge
+
+    func testNudgeStepsHueAndSaturationIndependently() {
+        let result = MuiColorWheelMath.nudge(hue: 10, saturation: 20, dx: 1, dy: 0, step: 2)
+        XCTAssertEqual(result.hue, 12, accuracy: 1e-9)
+        XCTAssertEqual(result.saturation, 20, accuracy: 1e-9)
+
+        let result2 = MuiColorWheelMath.nudge(hue: 10, saturation: 20, dx: 0, dy: 1, step: 5)
+        XCTAssertEqual(result2.hue, 10, accuracy: 1e-9)
+        XCTAssertEqual(result2.saturation, 25, accuracy: 1e-9)
+    }
+
+    func testNudgeWrapsHueAtTheThreeSixtySeam() {
+        let forward = MuiColorWheelMath.nudge(hue: 359, saturation: 0, dx: 1, dy: 0, step: 2)
+        XCTAssertEqual(forward.hue, 1, accuracy: 1e-9)
+
+        let backward = MuiColorWheelMath.nudge(hue: 1, saturation: 0, dx: -1, dy: 0, step: 2)
+        XCTAssertEqual(backward.hue, 359, accuracy: 1e-9)
+    }
+
+    func testNudgeClampsSaturationToRange() {
+        let atTop = MuiColorWheelMath.nudge(hue: 0, saturation: 99, dx: 0, dy: 1, step: 5)
+        XCTAssertEqual(atTop.saturation, 100, accuracy: 1e-9)
+
+        let atBottom = MuiColorWheelMath.nudge(hue: 0, saturation: 1, dx: 0, dy: -1, step: 5)
+        XCTAssertEqual(atBottom.saturation, 0, accuracy: 1e-9)
     }
 }

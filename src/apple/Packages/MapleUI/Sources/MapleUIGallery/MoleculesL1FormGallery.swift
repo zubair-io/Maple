@@ -71,7 +71,8 @@ extension MoleculesL1GallerySection {
 
     var colorWheelCard: some View {
         GallerySpecimenCard(name: "Color Wheel", purpose: "Draggable hue/saturation puck", builtFrom: "(none — primitive plot)") {
-            MuiColorWheel(value: .constant(MuiColorWheelValue(hue: 210, saturation: 40)))
+            MuiColorWheel(label: "Color wheel", hue: .constant(210), saturation: .constant(40))
+                .frame(width: 96, height: 96)
         }
     }
 
