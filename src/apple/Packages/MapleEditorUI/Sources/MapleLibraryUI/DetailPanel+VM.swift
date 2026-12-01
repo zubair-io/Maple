@@ -11,7 +11,7 @@
 // in CI enforces it. If a helper needs `View` context it doesn't belong here.
 
 import Foundation
-import MapleCore
+import MapleLibrary
 
 // MARK: - DetailPanelVM
 

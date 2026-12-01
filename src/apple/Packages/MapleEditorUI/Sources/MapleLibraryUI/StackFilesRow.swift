@@ -2,7 +2,7 @@
 // the one image, each with its name, type and size, the RAW marked as the primary. Renders
 // nothing for any other asset, whose one filename `AssetFilenameRow` already shows.
 
-import MapleCore
+import MapleLibrary
 import MapleTheme
 import SwiftUI
 

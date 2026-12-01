@@ -27,8 +27,10 @@ Rules, from docs/unified-component-catalog.md:
               SHELL_EXCEPTIONS with the reason
   core-layer  a core module imports only the core modules beneath it:
               MapleEditModel < MapleFormats < MapleRender, MapleFormats <
-              MapleSources < one module per backend, MapleLibrary on
-              MapleSources; only the MapleCore umbrella imports them all
+              MapleSources < one module per backend; MapleLibrary sits on
+              MapleRender and every backend, since browsing opens sessions
+              on any of them; the MapleCore umbrella re-exports them all
+              and holds the agent bridge
   unclassified  a Web component directory has no tier: it is neither a row of
               the catalog nor the name of an Apple component
 
@@ -96,7 +98,14 @@ CORE_LAYERS = {
     "MapleSourceSMB": BELOW_BACKEND,
     "MapleSourcePhotos": BELOW_BACKEND,
     "MapleSourceImmich": BELOW_BACKEND | {"MapleImmichKit"},
-    "MapleLibrary": BELOW_BACKEND,
+    "MapleLibrary": BELOW_BACKEND
+    | {
+        "MapleRender",
+        "MapleSourceSMB",
+        "MapleSourcePhotos",
+        "MapleSourceImmich",
+        "MapleImmichKit",
+    },
 }
 UMBRELLA = "MapleCore"
 LAYERED_MODULES = frozenset(CORE_LAYERS) | {UMBRELLA}

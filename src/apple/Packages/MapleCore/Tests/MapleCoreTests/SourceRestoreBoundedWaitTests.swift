@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleLibrary
 
 @MainActor
 private final class RestoringShell {

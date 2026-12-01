@@ -1,7 +1,7 @@
 // PanoOptionsDisplay.swift — Picker names and help text for the panorama
 // options shown in PanoMergeView.
 
-import MapleCore
+import MapleLibrary
 
 // MARK: - Option display name + help text extensions
 

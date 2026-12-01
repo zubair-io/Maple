@@ -8,7 +8,7 @@
 // shared StackedAdjustmentsPanel (#3252), including Profile, white balance
 // and Capture Sharpening. A single Info surface needs no tab bar.
 
-import MapleCore
+import MapleLibrary
 import MapleTheme
 import SwiftUI
 

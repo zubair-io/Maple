@@ -10,7 +10,7 @@
 // the same treatment the folder-move sheet uses) and a Cancel that cancels
 // the task rather than only closing the sheet.
 
-import MapleCore
+import MapleLibrary
 import MapleTheme
 import MapleUI
 import SwiftUI

@@ -8,7 +8,7 @@
 // boundary (see #2234), so the value must be re-injected onto the iPhone info
 // sheet content.
 
-import MapleCore
+import MapleLibrary
 import SwiftUI
 
 /// Reveals an asset's containing folder in the browse grid. `nil` (the

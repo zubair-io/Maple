@@ -31,7 +31,7 @@
 //
 // Ticket: #1236 / Part of #1234 / #1241 / #4554 / #4579 / #5454 / #5486 / #5662
 
-import MapleCore
+import MapleLibrary
 import MapleCanvasUI
 import MapleUI
 import SwiftUI

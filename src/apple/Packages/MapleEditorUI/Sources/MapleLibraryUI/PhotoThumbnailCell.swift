@@ -21,7 +21,7 @@
 //     suppresses the single-select outline. Matches BrowseGrid's original
 //     multi-select chrome exactly.
 
-import MapleCore
+import MapleLibrary
 import MapleCanvasUI
 import MapleTheme
 import MapleUI

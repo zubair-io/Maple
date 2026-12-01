@@ -27,7 +27,7 @@
 import SwiftUI
 import MapleTheme
 import UIKit
-import MapleCore
+import MapleLibrary
 
 /// Everything the hero needs about the photo being opened.
 public struct PreviewHeroSubject: Equatable {

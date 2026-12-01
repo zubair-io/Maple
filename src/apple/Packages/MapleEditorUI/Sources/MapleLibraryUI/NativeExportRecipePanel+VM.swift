@@ -1,7 +1,7 @@
 #if os(macOS)
   import AppKit
   import Foundation
-  import MapleCore
+  import MapleLibrary
   import Observation
   import UniformTypeIdentifiers
 

@@ -15,7 +15,7 @@
 //     "Copy Selected Here" context-menu item, which needs no modifier key
 //     at all.
 import Foundation
-import MapleCore
+import MapleLibrary
 import SwiftUI
 import UniformTypeIdentifiers
 

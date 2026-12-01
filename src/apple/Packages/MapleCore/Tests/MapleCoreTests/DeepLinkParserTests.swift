@@ -9,6 +9,7 @@
 
 import XCTest
 @testable import MapleCore
+@testable import MapleLibrary
 
 final class DeepLinkParserTests: XCTestCase {
     // MARK: - Valid URLs

@@ -1,4 +1,4 @@
-import MapleCore
+import MapleLibrary
 import SwiftUI
 
 struct AdjustmentTransferDraft: Identifiable {

@@ -4,7 +4,7 @@
 // single-destination batch completes silently. Mirrors
 // `AssetDropResultSheet`'s structure.
 
-import MapleCore
+import MapleLibrary
 import MapleTheme
 import MapleUI
 import SwiftUI

@@ -13,7 +13,7 @@
 
 import SwiftUI
 import CoreLocation
-import MapleCore
+import MapleLibrary
 #if os(iOS)
 import MapKit
 #endif

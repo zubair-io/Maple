@@ -3,7 +3,7 @@
 // (#2641, design doc § "Rename" — batch).
 
 import SwiftUI
-import MapleCore
+import MapleLibrary
 
 // MARK: - BatchRenameTemplateSection
 

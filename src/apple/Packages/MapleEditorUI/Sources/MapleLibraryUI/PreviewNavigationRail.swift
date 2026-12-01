@@ -2,7 +2,7 @@
 // Preview switches between thumbnails and a named photo list without adding
 // a second action toolbar or entering Browse selection mode.
 
-import MapleCore
+import MapleLibrary
 import MapleCanvasUI
 import MapleTheme
 import MapleUI

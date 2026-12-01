@@ -45,7 +45,7 @@ let package = Package(
       dependencies: [
         "MapleTheme",
         "MapleCanvasUI",
-        .product(name: "MapleCore", package: "MapleCore"),
+        .product(name: "MapleLibrary", package: "MapleCore"),
         .product(name: "MapleUI", package: "MapleUI"),
       ]
     ),

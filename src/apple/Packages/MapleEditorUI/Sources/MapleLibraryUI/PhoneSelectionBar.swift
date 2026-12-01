@@ -1,5 +1,5 @@
 #if os(iOS)
-  import MapleCore
+  import MapleLibrary
   import MapleUI
   import SwiftUI
 

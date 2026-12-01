@@ -15,7 +15,7 @@
 // is cheap and scoped to a single directory read, so SwiftUI lifecycle
 // cannot drop the claim mid-enumeration.
 
-import MapleCore
+import MapleLibrary
 import MapleTheme
 import MapleUI
 import SwiftUI

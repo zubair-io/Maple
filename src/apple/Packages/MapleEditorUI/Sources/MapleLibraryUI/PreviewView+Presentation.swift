@@ -7,7 +7,7 @@
 // popover / inspector column on regular (Mac/iPad), bottom sheet on compact
 // (iPhone).
 
-import MapleCore
+import MapleLibrary
 import SwiftUI
 
 // MARK: - InfoPresentation

@@ -1,6 +1,7 @@
 import Foundation
 
 @testable import MapleCore
+@testable import MapleLibrary
 
 @MainActor
 final class SourceRestoreGate {

@@ -13,7 +13,7 @@
 // exactly one place the dismiss-resolves-to-skip logic can live, so it
 // cannot drift out of sync between the two shells again.
 import SwiftUI
-import MapleCore
+import MapleLibrary
 
 extension View {
     /// Attaches the collision-prompt sheet and the end-of-batch result

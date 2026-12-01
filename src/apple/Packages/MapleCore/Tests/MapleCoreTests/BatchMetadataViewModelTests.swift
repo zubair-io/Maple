@@ -4,6 +4,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleLibrary
 
 @MainActor
 final class BatchMetadataViewModelTests: XCTestCase {

@@ -3,7 +3,7 @@
 // Presented per-asset, sequentially, from `AppShell+AssetDrop.swift`'s
 // routing loop via `assetDropCollisionPrompt`.
 
-import MapleCore
+import MapleLibrary
 import MapleTheme
 import MapleUI
 import SwiftUI

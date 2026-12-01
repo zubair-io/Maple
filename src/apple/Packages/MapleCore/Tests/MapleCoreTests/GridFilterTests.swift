@@ -2,6 +2,7 @@ import Foundation
 import Testing
 
 @testable import MapleCore
+@testable import MapleLibrary
 @testable import MapleEditModel
 @testable import MapleFormats
 @testable import MapleSourcePhotos

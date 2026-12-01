@@ -3,7 +3,7 @@
 // routing/file-op logic lives in `AppShell+AssetDrop.swift`.
 
 import Foundation
-import MapleCore
+import MapleLibrary
 
 // MARK: - AssetDropDestination
 

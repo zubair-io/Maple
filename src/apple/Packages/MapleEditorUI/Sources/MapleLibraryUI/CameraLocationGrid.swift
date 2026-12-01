@@ -23,7 +23,7 @@
 // — load on asset change, stash in @State, cancel-on-switch via
 // `task(id:)`'s built-in cancellation.
 
-import MapleCore
+import MapleLibrary
 import MapleTheme
 import MapleUI
 import SwiftUI

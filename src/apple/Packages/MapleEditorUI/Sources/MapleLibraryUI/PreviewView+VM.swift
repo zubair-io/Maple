@@ -15,7 +15,7 @@
 import CoreGraphics
 import MapleCanvasUI
 import Foundation
-import MapleCore
+import MapleLibrary
 
 // MARK: - PreviewViewVM
 

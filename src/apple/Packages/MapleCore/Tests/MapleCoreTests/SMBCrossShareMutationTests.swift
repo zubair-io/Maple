@@ -2,6 +2,7 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
+@testable import MapleLibrary
 
 /// #4987: two shares can hold a file at the same path. A reference listed on
 /// one share must never rename, move, trash or write sidecars on the other,

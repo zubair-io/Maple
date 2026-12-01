@@ -18,7 +18,7 @@
 // are unchanged — only the flag control's gesture shape moved to match
 // the shared design system.
 
-import MapleCore
+import MapleLibrary
 import MapleTheme
 import MapleUI
 import SwiftUI

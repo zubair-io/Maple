@@ -1,7 +1,7 @@
 // SecondAppLibrary.swift — the library's parts, arranged by an app that is
 // not Maple. How they are laid out and navigated between is the app's own.
 
-import MapleCore
+import MapleLibrary
 import MapleLibraryUI
 import SwiftUI
 

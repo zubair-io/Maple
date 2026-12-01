@@ -4,7 +4,7 @@
 // AppShell split (#123, slice 1).
 
 import SwiftUI
-import MapleCore
+import MapleLibrary
 
 // MARK: - SMB sheet
 

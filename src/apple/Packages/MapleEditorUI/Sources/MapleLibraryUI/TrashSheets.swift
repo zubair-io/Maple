@@ -6,7 +6,7 @@
 // way the collision-sheet fix `AssetDropSheets.swift` documents.
 
 import SwiftUI
-import MapleCore
+import MapleLibrary
 
 extension View {
     public func assetTrashSheets(

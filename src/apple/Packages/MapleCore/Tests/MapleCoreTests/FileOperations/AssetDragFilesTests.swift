@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleLibrary
 
 final class AssetDragFilesTests: XCTestCase {
   private var root: URL!

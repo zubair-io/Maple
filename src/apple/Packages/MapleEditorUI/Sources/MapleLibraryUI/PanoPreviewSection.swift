@@ -6,7 +6,7 @@
 // preview of a 21-frame set takes minutes, not milliseconds, so it always
 // shows staged progress and keeps the previous image visible underneath.
 
-import MapleCore
+import MapleLibrary
 import MapleTheme
 import MapleUI
 import SwiftUI

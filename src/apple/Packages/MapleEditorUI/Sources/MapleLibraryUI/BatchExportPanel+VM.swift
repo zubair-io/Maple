@@ -5,7 +5,7 @@
 
 #if os(iOS)
   import Foundation
-  import MapleCore
+  import MapleLibrary
   import Observation
 
   struct StagedBatchExport: Identifiable {

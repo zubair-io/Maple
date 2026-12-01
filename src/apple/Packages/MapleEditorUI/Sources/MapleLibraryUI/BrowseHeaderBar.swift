@@ -1,4 +1,4 @@
-import MapleCore
+import MapleLibrary
 import MapleCanvasUI
 import MapleTheme
 import MapleUI

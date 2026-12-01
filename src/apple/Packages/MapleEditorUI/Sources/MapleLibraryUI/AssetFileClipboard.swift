@@ -1,4 +1,4 @@
-import MapleCore
+import MapleLibrary
 import MapleUI
 import Observation
 import SwiftUI

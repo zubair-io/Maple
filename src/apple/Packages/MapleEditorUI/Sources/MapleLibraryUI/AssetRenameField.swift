@@ -3,7 +3,7 @@
 // the edit mechanics; this routes commit and cancel through the
 // `\.assetRename` environment action and has no file-op logic of its own.
 
-import MapleCore
+import MapleLibrary
 import MapleTheme
 import MapleUI
 import SwiftUI

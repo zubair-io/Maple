@@ -7,7 +7,7 @@
 // discard in-progress work).
 
 import SwiftUI
-import MapleCore
+import MapleLibrary
 import MapleUI
 
 // MARK: - BatchRenameSheet

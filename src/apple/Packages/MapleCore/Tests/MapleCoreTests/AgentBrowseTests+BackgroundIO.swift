@@ -3,6 +3,7 @@ import MapleAgentWire
 import XCTest
 
 @testable import MapleCore
+@testable import MapleLibrary
 @testable import MapleRender
 
 extension AgentBrowseTests {

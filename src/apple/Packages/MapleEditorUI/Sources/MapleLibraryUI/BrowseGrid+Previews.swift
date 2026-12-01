@@ -1,6 +1,6 @@
 // BrowseGrid+Previews.swift — previews of the browse grid
 
-import MapleCore
+import MapleLibrary
 import MapleCanvasUI
 import MapleTheme
 import MapleUI

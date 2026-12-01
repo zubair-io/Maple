@@ -2,7 +2,7 @@
 // Connections section (#6259): its timeline, then its albums, loaded when
 // the row first appears.
 
-import MapleCore
+import MapleLibrary
 import SwiftUI
 
 struct ImmichServerSidebarSection: View {

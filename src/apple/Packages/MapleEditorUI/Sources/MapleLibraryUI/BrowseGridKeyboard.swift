@@ -1,6 +1,6 @@
 // BrowseGridKeyboard.swift — the grid's error banner and keyboard shortcuts
 
-import MapleCore
+import MapleLibrary
 import MapleCanvasUI
 import MapleTheme
 import MapleUI

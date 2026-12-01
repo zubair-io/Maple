@@ -24,7 +24,7 @@
 // `SMBShareRow`); depth > 0 renders a subfolder discovered by
 // `SMBFileOperations.listSubdirectories`.
 
-import MapleCore
+import MapleLibrary
 import MapleTheme
 import MapleUI
 import SwiftUI

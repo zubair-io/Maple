@@ -11,7 +11,7 @@
 // than re-deriving new copy for the same rule.
 
 import SwiftUI
-import MapleCore
+import MapleLibrary
 
 extension BrowseGrid {
     /// "Rename…" context-menu item for one cell. Multi-select has no

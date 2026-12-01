@@ -2,7 +2,7 @@
 // (#6259). The address and key are checked against the server before
 // anything is saved, so a server listed there is one that answered.
 
-import MapleCore
+import MapleLibrary
 import SwiftUI
 
 public struct ImmichConnectSheet: View {

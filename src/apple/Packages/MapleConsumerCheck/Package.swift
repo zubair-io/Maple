@@ -25,7 +25,7 @@ let package = Package(
     .target(
       name: "MapleConsumerCheck",
       dependencies: [
-        .product(name: "MapleCore", package: "MapleCore"),
+        .product(name: "MapleLibrary", package: "MapleCore"),
         .product(name: "MapleCanvasUI", package: "MapleEditorUI"),
         .product(name: "MapleEditorUI", package: "MapleEditorUI"),
         .product(name: "MapleLibraryUI", package: "MapleEditorUI"),

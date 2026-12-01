@@ -1,5 +1,5 @@
 #if os(macOS)
-  import MapleCore
+  import MapleLibrary
   import SwiftUI
 
   /// Plain reference type: cells write into it from geometry callbacks without

@@ -12,7 +12,7 @@
 // `View` context (or UIKit/AppKit image types) it doesn't belong here.
 
 import Foundation
-import MapleCore
+import MapleLibrary
 
 // MARK: - BrowseGridVM
 

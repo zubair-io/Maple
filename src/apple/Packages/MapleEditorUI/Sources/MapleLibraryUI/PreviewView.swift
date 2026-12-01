@@ -32,7 +32,7 @@
 // current folder's assets, wrapping. Pure selection logic lives in
 // `PreviewView+VM.swift` and is unit-tested.
 
-import MapleCore
+import MapleLibrary
 import MapleCanvasUI
 import MapleTheme
 import MapleUI

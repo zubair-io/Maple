@@ -11,7 +11,7 @@
 
 import SwiftUI
 import MapleTheme
-import MapleCore
+import MapleLibrary
 import CoreGraphics
 
 struct AssetDragPreview: View {

@@ -9,7 +9,7 @@
 // Info-only.
 
 import SwiftUI
-import MapleCore
+import MapleLibrary
 
 #Preview("Loaded — Info") {
     DetailPanel(session: EditSession.preview())

@@ -15,7 +15,7 @@
 import CoreImage
 import MapleCanvasUI
 import MapleTheme
-import MapleCore
+import MapleLibrary
 import MapleUI
 import SwiftUI
 

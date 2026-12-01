@@ -2,6 +2,7 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
+@testable import MapleLibrary
 
 /// #5544: an SMB share pairs its Live Photos by content identifier, read through range reads
 /// against an owned Samba server.

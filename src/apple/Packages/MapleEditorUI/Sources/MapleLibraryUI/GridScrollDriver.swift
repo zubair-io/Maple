@@ -2,7 +2,7 @@
 // speed and records the frames, for the scroll measurement (#6048; see
 // AppShell+GridScrollRun.swift).
 
-import MapleCore
+import MapleLibrary
 import QuartzCore
 import SwiftUI
 

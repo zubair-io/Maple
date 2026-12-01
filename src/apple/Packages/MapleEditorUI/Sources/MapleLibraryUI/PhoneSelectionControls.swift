@@ -1,5 +1,5 @@
 #if os(iOS)
-  import MapleCore
+  import MapleLibrary
   import SwiftUI
 
   /// Keeps the phone's settings transfer sheet and durable progress alive when

@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleLibrary
 
 final class SavedFolderStoreTests: XCTestCase {
     private let suiteName = "SavedFolderStoreTests-\(UUID().uuidString)"

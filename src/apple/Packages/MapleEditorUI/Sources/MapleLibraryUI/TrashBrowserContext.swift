@@ -5,7 +5,7 @@
 // header for why Finder is the UI there.
 
 import Foundation
-import MapleCore
+import MapleLibrary
 
 public enum TrashBrowserContext: Identifiable {
     case local(libraryRoot: URL, rootBookmark: Data, displayName: String)

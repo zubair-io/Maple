@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleLibrary
 
 final class SavedFolderBookmarkTests: XCTestCase {
   private var defaultsName = ""

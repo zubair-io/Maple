@@ -184,8 +184,8 @@ class LayerTests(TreeCase):
         )
         write(
             self.root,
-            sources / "MapleLibrary/GridFilter.swift",
-            "import MapleSources\n",
+            sources / "MapleLibrary/BrowseViewModel.swift",
+            "import MapleRender\nimport MapleSourcePhotos\nimport MapleSources\n",
         )
         write(
             self.root,
@@ -201,7 +201,8 @@ class LayerTests(TreeCase):
             "MapleRender/EditSession.swift": "MapleSources",
             "MapleSources/FilesystemSource.swift": "MapleRender",
             "MapleSourceSMB/SMBSource.swift": "MapleSourcePhotos",
-            "MapleLibrary/GridFilter.swift": "MapleRender",
+            "MapleLibrary/GridFilter.swift": "MapleCore",
+            "MapleRender/Session.swift": "MapleLibrary",
             "MapleFormats/AssetRef.swift": "MapleCore",
             "MapleUnlisted/Thing.swift": "MapleEditModel",
         }

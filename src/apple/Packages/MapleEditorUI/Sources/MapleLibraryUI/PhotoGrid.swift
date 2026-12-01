@@ -22,7 +22,7 @@
 // `PhotoThumbnailCell.multiSelectChecked`. `nil` (default) keeps the existing
 // single-select outline behaviour unchanged.
 
-import MapleCore
+import MapleLibrary
 import MapleCanvasUI
 import MapleTheme
 import SwiftUI

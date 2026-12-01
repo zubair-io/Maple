@@ -1,6 +1,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleLibrary
 
 /// #5050: a local folder and a listing of SMB refs fold each RAW+JPEG pair into one tile.
 @MainActor
