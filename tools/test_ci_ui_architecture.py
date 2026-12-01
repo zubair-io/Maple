@@ -263,6 +263,64 @@ class LayerTests(TreeCase):
             layers.collect(self.root), {f"editor-app|{dock.as_posix()}|Maple"}
         )
 
+    def test_shared_modules_hold_no_app_shell_or_navigation_container(self):
+        panel = layers.EDITOR_UI / "MapleEditorUI/ToneCurveSection.swift"
+        write(
+            self.root,
+            panel,
+            "struct ToneCurveSection: View { var body: some View { VStack {} } }\n",
+        )
+        self.assertEqual(layers.collect(self.root), set())
+
+        sheet = layers.EDITOR_UI / "MapleEditorUI/ExportSheet.swift"
+        shell = UI / "MapleUITemplates/Templates/MuiAppShell.swift"
+        app = UI / "MapleUIPages/MuiDemoApp.swift"
+        write(
+            self.root,
+            sheet,
+            "struct PeoplePickerSheet: View { var body: some View { NavigationStack {} } }\n",
+        )
+        write(
+            self.root,
+            shell,
+            "struct MuiAppShell: View { var body: some View { TabView {} } }\n",
+        )
+        write(
+            self.root,
+            app,
+            "@main struct MuiDemoApp: App { var body: some Scene { WindowGroup {} } }\n",
+        )
+        self.assertEqual(
+            layers.collect(self.root),
+            {
+                f"shell|{sheet.as_posix()}|NavigationStack",
+                f"shell|{shell.as_posix()}|TabView",
+                f"shell|{app.as_posix()}|@main",
+                f"shell|{app.as_posix()}|App",
+                f"shell|{app.as_posix()}|WindowGroup",
+            },
+        )
+        self.assertEqual(run(layers, self.root)[0], 1)
+
+    def test_a_navigation_container_named_in_a_comment_is_not_a_use(self):
+        panel = layers.EDITOR_UI / "MapleEditorUI/ToneCurveSection.swift"
+        write(
+            self.root,
+            panel,
+            "// The host wraps this in a NavigationStack.\nstruct ToneCurveSection: View {}\n",
+        )
+        self.assertEqual(layers.collect(self.root), set())
+
+    def test_a_file_listed_as_a_shell_exception_passes(self):
+        sheet = layers.EDITOR_UI / "MapleEditorUI/PeoplePickerSheet.swift"
+        write(
+            self.root,
+            sheet,
+            "struct PeoplePickerSheet: View { var body: some View { NavigationStack {} } }\n",
+        )
+        self.assertIn("MapleEditorUI/PeoplePickerSheet.swift", layers.SHELL_EXCEPTIONS)
+        self.assertEqual(layers.collect(self.root), set())
+
     def test_web_tiers_follow_the_apple_component_of_the_same_name(self):
         write(
             self.root,
@@ -397,6 +455,17 @@ class DuplicateTests(TreeCase):
         )
         self.assertEqual(duplicates.collect(self.root), {pair})
         self.assertEqual(run(duplicates, self.root)[0], 1)
+
+    def test_a_pair_listed_as_not_a_duplicate_passes(self):
+        write(
+            self.root,
+            UI / "MapleUITemplates/Templates/MuiAppShell.swift",
+            "public struct MuiAppShell: View {}\n",
+        )
+        write(self.root, APP / "Views/AppShell.swift", "struct AppShell: View {}\n")
+        self.assertIn(("AppShell", "MuiAppShell"), duplicates.NOT_DUPLICATES)
+        self.assertEqual(duplicates.collect(self.root), set())
+        self.assertEqual(run(duplicates, self.root)[0], 0)
 
     def test_different_jobs_and_non_views_pass(self):
         write(
