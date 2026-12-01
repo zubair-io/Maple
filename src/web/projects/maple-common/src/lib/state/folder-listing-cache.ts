@@ -23,7 +23,7 @@
 
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import type { FolderListing } from '../addressing/library-source';
-import { openDb, reqToPromise, txDone } from '@maple-ui/util';
+import { idbGet, idbPut, openKeyedStore, txDone } from '@maple-ui/util';
 
 const IDB_DB_NAME = 'maple-folder-listing-cache';
 const IDB_STORE = 'listings-by-address';
@@ -32,7 +32,7 @@ const IDB_STORE = 'listings-by-address';
 const IDB_VERSION = 2;
 
 /** Persisted record. `listing` is the raw `LibrarySource.listFolder` response. */
-export interface FolderListingRecord {
+interface FolderListingRecord {
   /** `slug:relPath` address string (the cache key). */
   address: string;
   listing: FolderListing;
@@ -57,7 +57,7 @@ export interface FolderListingCacheApi {
 }
 
 @Injectable({ providedIn: 'root' })
-export class FolderListingIdbCache implements FolderListingCacheApi {
+class FolderListingIdbCache implements FolderListingCacheApi {
   private readonly mem = new Map<string, FolderListing>();
 
   peek(address: string): FolderListing | null {
@@ -93,26 +93,16 @@ export class FolderListingIdbCache implements FolderListingCacheApi {
 
   private async _idbGet(address: string): Promise<FolderListingRecord | null> {
     const db = await this._open();
-    const tx = db.transaction(IDB_STORE, 'readonly');
-    const result = await reqToPromise(tx.objectStore(IDB_STORE).get(address)).finally(() =>
-      db.close(),
-    );
-    return (result as FolderListingRecord | undefined) ?? null;
+    return (await idbGet<FolderListingRecord>(db, IDB_STORE, address)) ?? null;
   }
 
   private async _idbPut(address: string, listing: FolderListing): Promise<void> {
-    const db = await this._open();
-    const tx = db.transaction(IDB_STORE, 'readwrite');
     const record: FolderListingRecord = { address, listing, storedAt: Date.now() };
-    tx.objectStore(IDB_STORE).put(record);
-    await txDone(tx).finally(() => db.close());
+    await idbPut(await this._open(), IDB_STORE, record);
   }
 
   private _open(): Promise<IDBDatabase> {
-    return openDb(IDB_DB_NAME, IDB_VERSION, (db) => {
-      if (!db.objectStoreNames.contains(IDB_STORE)) {
-        db.createObjectStore(IDB_STORE, { keyPath: 'address' });
-      }
+    return openKeyedStore(IDB_DB_NAME, IDB_VERSION, IDB_STORE, 'address', (db) => {
       // Drop the pre-M2 path-keyed store so its data isn't orphaned forever.
       if (db.objectStoreNames.contains('listings-by-path')) {
         db.deleteObjectStore('listings-by-path');

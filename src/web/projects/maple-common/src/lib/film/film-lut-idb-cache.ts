@@ -12,7 +12,7 @@
 // surface).
 
 import { Injectable, InjectionToken, inject } from '@angular/core';
-import { openDb, reqToPromise, txDone } from '@maple-ui/util';
+import { idbGet, idbPut, openKeyedStore } from '@maple-ui/util';
 
 const IDB_DB_NAME = 'maple-film-lut-cache';
 const IDB_STORE = 'luts-by-id';
@@ -41,26 +41,17 @@ export interface FilmLutCache {
 class FilmLutIdbCache implements FilmLutCache {
   async get(id: string): Promise<ArrayBuffer | null> {
     const db = await this._open();
-    const tx = db.transaction(IDB_STORE, 'readonly');
-    const result = await reqToPromise(tx.objectStore(IDB_STORE).get(id)).finally(() => db.close());
-    const record = result as FilmLutCacheRecord | undefined;
+    const record = await idbGet<FilmLutCacheRecord>(db, IDB_STORE, id);
     return record ? record.bytes : null;
   }
 
   async put(id: string, bytes: ArrayBuffer): Promise<void> {
-    const db = await this._open();
-    const tx = db.transaction(IDB_STORE, 'readwrite');
     const record: FilmLutCacheRecord = { id, bytes, storedAt: Date.now() };
-    tx.objectStore(IDB_STORE).put(record);
-    await txDone(tx).finally(() => db.close());
+    await idbPut(await this._open(), IDB_STORE, record);
   }
 
   private _open(): Promise<IDBDatabase> {
-    return openDb(IDB_DB_NAME, IDB_VERSION, (db) => {
-      if (!db.objectStoreNames.contains(IDB_STORE)) {
-        db.createObjectStore(IDB_STORE, { keyPath: 'id' });
-      }
-    });
+    return openKeyedStore(IDB_DB_NAME, IDB_VERSION, IDB_STORE, 'id');
   }
 }
 

@@ -65,3 +65,37 @@ export function txDone(tx: IDBTransaction): Promise<void> {
     tx.onabort = () => reject(tx.error ?? new DOMException('Transaction aborted', 'AbortError'));
   });
 }
+
+/** Read one record by key, closing the database when the read settles. */
+export function idbGet<T>(
+  db: IDBDatabase,
+  store: string,
+  key: IDBValidKey,
+): Promise<T | undefined> {
+  const tx = db.transaction(store, 'readonly');
+  return reqToPromise(tx.objectStore(store).get(key) as IDBRequest<T | undefined>).finally(() =>
+    db.close(),
+  );
+}
+
+/** Write one record, closing the database when the transaction settles. */
+export function idbPut(db: IDBDatabase, store: string, record: unknown): Promise<void> {
+  const tx = db.transaction(store, 'readwrite');
+  tx.objectStore(store).put(record);
+  return txDone(tx).finally(() => db.close());
+}
+
+/** Open a database that keeps one object store keyed by `keyPath`, creating
+ * the store on first use. `migrate` runs in the same upgrade. */
+export function openKeyedStore(
+  name: string,
+  version: number,
+  store: string,
+  keyPath: string,
+  migrate: (db: IDBDatabase) => void = () => undefined,
+): Promise<IDBDatabase> {
+  return openDb(name, version, (db) => {
+    if (!db.objectStoreNames.contains(store)) db.createObjectStore(store, { keyPath });
+    migrate(db);
+  });
+}

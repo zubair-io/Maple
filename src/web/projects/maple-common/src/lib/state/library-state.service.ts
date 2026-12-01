@@ -73,17 +73,8 @@ export class LibraryStateService {
     this.store.closeLibraryPicker();
   }
 
-  readonly adminVisible = this.store.adminVisible;
-  openIndexerAdmin(): void {
-    this.store.openIndexerAdmin();
-  }
-  closeIndexerAdmin(): void {
-    this.store.closeIndexerAdmin();
-  }
-
   // ── Library data ───────────────────────────────────────────────────────────
   readonly assets = this.store.assets;
-  readonly gridFolders = this.store.gridFolders;
   readonly sidebarTree = this.store.sidebarTree;
 
   // ── Current folder handle ─────────────────────────────────────────────────
@@ -122,19 +113,12 @@ export class LibraryStateService {
 
   // ── Panel visibility (persisted) ──────────────────────────────────────────
   readonly sidebarVisible = this.prefs.sidebarVisible;
-  readonly inspectorVisible = this.prefs.inspectorVisible;
-
-  // ── Active detail tab ─────────────────────────────────────────────────────
-  readonly activeTab = this.prefs.activeTab;
 
   // ── Browse-shell view mode (Folder vs Timeline vs Map) ────────────────────
   readonly viewMode = this.prefs.viewMode;
   setViewMode(mode: BrowseViewMode): void {
     this.prefs.setViewMode(mode);
   }
-
-  // ── Thumbnail URL cache ────────────────────────────────────────────────────
-  readonly thumbnailUrls = this.cache_.thumbnailUrls;
 
   // ── Adjustment models (per-asset develop settings) ────────────────────────
   readonly adjustmentModels = this.store.adjustmentModels;
@@ -172,14 +156,6 @@ export class LibraryStateService {
     this.fetch_.addLibraryFolder(absPath);
   }
 
-  currentRegisteredFolder(): ApiFolder | null {
-    return this.store.currentRegisteredFolder(this.selection.selectedSourceId());
-  }
-
-  openSelfHostedFolder(folder: ApiFolder): void {
-    this.fetch_.openSelfHostedFolder(folder);
-  }
-
   openSelfHostedSubfolder(relPath: string, sourceId?: string, selectAssetId?: AssetId): void {
     this.fetch_.openSelfHostedSubfolder(relPath, sourceId, selectAssetId);
   }
@@ -192,37 +168,12 @@ export class LibraryStateService {
     this.fetch_.expandFsFolder(node);
   }
 
-  /** Background re-pull of one folder's listing, without navigating the
-   * user's current view there. See `LibraryFetch.refreshFolderListing`'s
-   * module doc (#2644). */
-  refreshFolderListing(sourceId: string): void {
-    this.fetch_.refreshFolderListing(sourceId);
-  }
-
-  /** Drop every cached listing and re-pull the open folder. The listing's
-   * shape follows server display settings (e.g. RAW+JPEG stacking, #5846), so
-   * a changed setting must not be answered from a listing cached under the
-   * old one. */
-  reloadListings(): void {
-    void this.listingCache
-      .clear()
-      .then(() => this.fetch_.refreshFolderListing(this.selection.selectedSourceId()));
-  }
-
-  refreshFolderChildren(sourceId: string): void {
-    this.fetch_.refreshFolderListing(sourceId, true);
-  }
-
   absPathFor(assetId: AssetId): string | undefined {
     return this.store.absPathFor(assetId);
   }
 
   hydrateSelfHostedFsAsset(id: AssetId, patch?: Partial<Asset>): Asset | null {
     return this.fetch_.hydrateSelfHostedFsAsset(id, patch);
-  }
-
-  apiIdFor(assetId: AssetId): string | undefined {
-    return this.store.apiIdFor(assetId);
   }
 
   /**
@@ -234,6 +185,9 @@ export class LibraryStateService {
    * bearing route (`/edit/:slug/**`, `/view/:slug/**`) navigate separately
    * once this returns.
    */
+  // The hook a host's ASSET_RENAME_CAPABILITY calls once the server has renamed
+  // the file; no implementation of that port lives in this repo.
+  // fallow-ignore-next-line unused-class-member
   renameAsset(oldId: AssetId, newId: AssetId, newFilename: string): void {
     this.store.renameAssetId(oldId, newId, newFilename);
     this.selection.renameAssetId(oldId, newId);
@@ -257,10 +211,14 @@ export class LibraryStateService {
   }
 
   // ── Asset mutations ────────────────────────────────────────────────────────
+  // Called on the canvas render deps, a structural type fallow does not follow.
+  // fallow-ignore-next-line unused-class-member
   updateAssetDimensions(id: AssetId, width: number, height: number): void {
     this.store.updateAssetDimensions(id, width, height);
   }
 
+  // Called on the canvas render deps, a structural type fallow does not follow.
+  // fallow-ignore-next-line unused-class-member
   seedAsShotWhiteBalance(id: AssetId, temperature: number, tint: number, calibrated = false): void {
     this.store.seedAsShotWhiteBalance(id, temperature, tint, calibrated);
   }
@@ -321,14 +279,6 @@ export class LibraryStateService {
     return this.store.lensCorrections.for(id);
   }
 
-  cacheThumbnailUrl(id: AssetId, url: string): void {
-    this.cache_.cacheThumbnailUrl(id, url);
-  }
-
-  thumbnailUrlFor(id: AssetId): string | undefined {
-    return this.cache_.thumbnailUrlFor(id);
-  }
-
   thumbnailFailed(id: AssetId): boolean {
     return this.cache_.thumbnailFailed(id);
   }
@@ -348,6 +298,8 @@ export class LibraryStateService {
   }
 
   /** Drop `id`'s queued thumbnail load when a tile unmounts; see LibraryCache. */
+  // Called on the thumbnail signal host, a structural type fallow does not follow.
+  // fallow-ignore-next-line unused-class-member
   cancelQueuedThumbnail(id: AssetId): void {
     this.cache_.cancelQueuedThumbnail(id);
   }
@@ -373,10 +325,6 @@ export class LibraryStateService {
     this.previewPersist.schedule(id);
   }
 
-  isEdited(id: AssetId): Signal<boolean> {
-    return this.store.isEdited(id);
-  }
-
   // ── Derived signals ────────────────────────────────────────────────────────
   readonly assetsInSelectedFolder = this.selection.assetsInSelectedFolder;
   readonly searchMatchedAssetsInSelectedFolder = this.selection.searchMatchedAssetsInSelectedFolder;
@@ -398,12 +346,6 @@ export class LibraryStateService {
   setFlag(id: AssetId, flag: Flag): void {
     if (this.sidecarLoadError(id)) return;
     this.store.setCulling(id, { flag });
-    this.fetch_.scheduleSidecarWrite(id);
-  }
-
-  setColorLabel(id: AssetId, colorLabel: ColorLabel): void {
-    if (this.sidecarLoadError(id)) return;
-    this.store.setCulling(id, { colorLabel });
     this.fetch_.scheduleSidecarWrite(id);
   }
 
@@ -446,10 +388,6 @@ export class LibraryStateService {
     this.fetch_.scheduleSidecarWrite(id);
   }
 
-  flushSidecarWrite(id: AssetId): Promise<void> {
-    return this.fetch_.flushSidecarWrite(id);
-  }
-
   flushPendingXmpWrites(): Promise<void> {
     return this.fetch_.flushPendingXmpWrites();
   }
@@ -473,11 +411,6 @@ export class LibraryStateService {
     this.previewPersist.cancelAll();
   }
 
-  // ── Index write helper (called by AssetGridComponent post-write) ──────────
-  updateIndexThumb(assetId: AssetId): Promise<void> {
-    return this.fetch_.updateIndexThumb(assetId);
-  }
-
   // ── Selection ──────────────────────────────────────────────────────────────
   selectAsset(id: AssetId, additive = false, range = false): void {
     this.selection.selectAsset(id, additive, range);
@@ -489,10 +422,6 @@ export class LibraryStateService {
 
   selectMany(ids: AssetId[]): void {
     this.selection.selectMany(ids);
-  }
-
-  clearSelection(): void {
-    this.selection.clearSelection();
   }
 
   // ── Navigation ─────────────────────────────────────────────────────────────
