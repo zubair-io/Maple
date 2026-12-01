@@ -1,5 +1,5 @@
 // CanvasWheelExclusionTests.swift — unit tests for the pure decision behind
-// `reportsWheelExclusion(in:active:)` in `Maple/Views/CanvasZoomHost.swift`
+// `reportsWheelExclusion(in:active:)` in `MapleEditorUI/CanvasZoomHost.swift`
 // (#2683 round-2 review item 1).
 //
 // Lives in the MapleTests Xcode target (not MapleCore) because

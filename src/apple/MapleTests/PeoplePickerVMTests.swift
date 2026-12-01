@@ -1,5 +1,5 @@
 // PeoplePickerVMTests.swift — unit tests for the pure helpers in
-// `Maple/Views/Masks/PeoplePickerSheet+VM.swift` (#3275, #192 pattern).
+// `MapleEditorUI/PeoplePickerSheet+VM.swift` (#3275, #192 pattern).
 
 import Foundation
 import MapleCore

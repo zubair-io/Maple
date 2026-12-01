@@ -1,5 +1,5 @@
 // FullImageViewVMTests.swift — unit tests for the canvas-path-selection helper
-// in `Maple/Views/FullImageView+VM.swift`.
+// in `MapleEditorUI/FullImageView+VM.swift`.
 //
 // Lives in the MapleTests Xcode target (not MapleCore) because `FullImageViewVM`
 // is declared in the app target. Originally the co-located sibling of the
