@@ -1,7 +1,7 @@
 // HSLSection.swift — 8-band hue / saturation / luminance panel (#274).
 //
 // Replaces the group's living-slider stack while the HSL tool is armed,
-// exactly as `CropToolbar` does for Crop. HSL has no single primary
+// exactly as `EditorCropControls` does for Crop. HSL has no single primary
 // drag-bar field (24 sub-params, `ToolValueMapping.displayRange` is nil
 // for it), so this section IS its control surface:
 //

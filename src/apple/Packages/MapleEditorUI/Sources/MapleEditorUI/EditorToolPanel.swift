@@ -38,7 +38,7 @@ public struct EditorToolPanel: View {
     if let kind = PanelKind(state.armedTool) {
       switch kind {
       case .crop:
-        CropToolbar(state: state)
+        EditorCropControls(state: state)
       case .hsl:
         HSLSection(state: state).editorContextInsets()
       case .colorGrade:

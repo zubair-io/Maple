@@ -34,7 +34,7 @@ public struct StackedAdjustmentsPanel: View {
             VectorscopeHud(state: state).padding(12)
           }
           if state.armedTool == .crop {
-            CropToolbar(state: state)
+            EditorCropControls(state: state)
               .id(Tool.crop.rawValue)
           } else {
             groupSection(state.armedGroup)
