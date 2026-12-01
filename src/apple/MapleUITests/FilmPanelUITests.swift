@@ -6,10 +6,10 @@
 // development Mac (#2525 — every class times out "enabling automation
 // mode"), so this file is written to the harness's existing pattern and
 // verified structurally rather than run locally. It asserts the controls
-// `FilmSection` promises are present and labelled — CI or another machine
+// `EditorFilmLooks` promises are present and labelled — CI or another machine
 // runs it for real.
 //
-// The Film dock button reveals FilmSection in the shared stacked inspector
+// The Film dock button reveals EditorFilmLooks in the shared stacked inspector
 // at every MapleLayout (#3252).
 
 import XCTest

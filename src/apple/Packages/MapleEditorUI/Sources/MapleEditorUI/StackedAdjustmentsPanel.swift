@@ -107,7 +107,7 @@ public struct StackedAdjustmentsPanel: View {
       if group == .light && state.armedTool == .toneCurve {
         ToneCurveSection(state: state).id(Tool.toneCurve.rawValue)
       } else if group == .effects && state.armedTool == .filmLook {
-        FilmSection(state: state).id(Tool.filmLook.rawValue)
+        EditorFilmLooks(state: state).id(Tool.filmLook.rawValue)
       } else if group == .detail && state.armedTool == .geometry {
         GeometrySection(state: state).id(Tool.geometry.rawValue)
       } else if group == .detail && state.armedTool == .mask {
@@ -152,7 +152,7 @@ public struct StackedAdjustmentsPanel: View {
         }
         if group == .effects {
           toolSection(.colorGrade) { EditorColorGrading(state: state) }
-          toolSection(.filmLook) { FilmSection(state: state) }
+          toolSection(.filmLook) { EditorFilmLooks(state: state) }
         }
         if group == .detail {
           toolSection(.lensCorrections) { LensCorrectionsSection(state: state) }

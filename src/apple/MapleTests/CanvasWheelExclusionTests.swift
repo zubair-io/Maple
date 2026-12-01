@@ -40,7 +40,7 @@ final class CanvasWheelExclusionTests: XCTestCase {
 
     /// Film armed (`active: true`) — the exclusion applies, so
     /// `CanvasZoomHost.handleWheel` will route a wheel event over the panel
-    /// to `FilmSection`'s own `ScrollView` instead of `wheelIntent`.
+    /// to `EditorFilmLooks`'s own `ScrollView` instead of `wheelIntent`.
     func testActiveResolvesToThePanelFrame() {
         XCTAssertEqual(
             CanvasWheelExclusion.resolvedFrame(panelFrame: panelFrame, active: true),

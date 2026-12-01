@@ -19,15 +19,10 @@ struct OrganismsPanelsGalleryB: View {
     }
 
     private var filmPanelCard: some View {
-        GallerySpecimenCard(name: "Film Panel", purpose: "Look catalog with strength", builtFrom: "Chip Row, Card, Living Slider") {
+        GallerySpecimenCard(name: "Film Panel", purpose: "Look catalog with strength", builtFrom: "Icon, Living Slider") {
             HStack(alignment: .top, spacing: MuiTokens.spacingSm) {
-                FilmPanelDemo()
-                VStack(alignment: .leading, spacing: 2) {
-                    MuiText("Empty", variant: .toolLabel, color: .muted)
-                    MuiFilmPanel(looks: [])
-                        .frame(width: 160, height: 220)
-                        .background(MuiTokens.imageCanvas, in: RoundedRectangle(cornerRadius: MuiTokens.radiusSm, style: .continuous))
-                }
+                FilmPanelDemo(compact: false)
+                FilmPanelDemo(compact: true)
             }
         }
     }
@@ -104,21 +99,21 @@ struct OrganismsPanelsGalleryB: View {
 }
 
 private struct FilmPanelDemo: View {
+    let compact: Bool
     @State private var strength = 80.0
-    @State private var category: String?
+    @State private var category = "film"
     @State private var selected: String? = "kodak"
     var body: some View {
         MuiFilmPanel(
-            categories: [MuiChip(id: "film", label: "Film"), MuiChip(id: "digital", label: "Digital")],
-            looks: [
-                MuiFilmLook(id: "kodak", name: "Kodak Gold", url: nil, category: "film"),
-                MuiFilmLook(id: "portra", name: "Portra 400", url: nil, category: "film"),
-            ],
-            strength: $strength,
-            activeCategoryId: $category,
-            selectedLookId: $selected
-        )
-        .frame(width: 240, height: 300)
+            categories: [MuiFilmCategory(id: "film", label: "Film"), MuiFilmCategory(id: "slide", label: "Slide")],
+            selectedCategoryId: category,
+            looks: [MuiFilmLook(id: "kodak", name: "Kodak Gold"), MuiFilmLook(id: "portra", name: "Portra 400")],
+            selectedLookId: selected, compact: compact,
+            onSelectCategory: { category = $0 }, onSelectLook: { selected = $0 }
+        ) {
+            MuiLivingSlider(label: "Strength", value: $strength, range: 0...100)
+        }
+        .frame(width: 240)
     }
 }
 
