@@ -87,10 +87,7 @@ export class BrushRasterSync {
         return;
       }
       if (!grid) {
-        // Nothing focused: keep this stroke's rasters until dims return.
-        for (const key of this.registered.keys()) {
-          if (key.startsWith(`${digest}@`)) wanted.add(key);
-        }
+        this.keepRegistered(digest, wanted);
         return;
       }
       const [width, height] = grid;
@@ -99,23 +96,12 @@ export class BrushRasterSync {
       const key = `${digest}@${width}x${height}`;
       wanted.add(key);
       if (this.registered.has(key)) return;
-
-      const slot = this.strokeSlots.get(index);
-      if (slot) {
-        if (slot.inFlightKey === key) {
-          slot.queued = undefined;
-        } else {
-          // Coalesce web uploads to at most one in flight per stroke (#4416).
-          slot.queued = {
-            key,
-            upload: { digest, width, height, dabs: flattenBrushDabs(dabs) },
-          };
-        }
-        return;
-      }
-
-      if (this.pending.has(key)) return;
-      this.dispatchUpload(index, key, { digest, width, height, dabs: flattenBrushDabs(dabs) });
+      this.uploadOrQueue(index, key, () => ({
+        digest,
+        width,
+        height,
+        dabs: flattenBrushDabs(dabs),
+      }));
     });
 
     for (const [idx, slot] of this.strokeSlots) {
@@ -130,6 +116,24 @@ export class BrushRasterSync {
       this.registered.delete(key);
       this.io.release(rasterId);
     }
+  }
+
+  /** Nothing focused: keep this stroke's rasters until dims return. */
+  private keepRegistered(digest: string, wanted: Set<string>): void {
+    for (const key of this.registered.keys()) {
+      if (key.startsWith(`${digest}@`)) wanted.add(key);
+    }
+  }
+
+  private uploadOrQueue(index: number, key: string, upload: () => BrushRasterUpload): void {
+    const slot = this.strokeSlots.get(index);
+    if (slot) {
+      // Coalesce web uploads to at most one in flight per stroke (#4416).
+      slot.queued = slot.inFlightKey === key ? undefined : { key, upload: upload() };
+      return;
+    }
+    if (this.pending.has(key)) return;
+    this.dispatchUpload(index, key, upload());
   }
 
   private dispatchUpload(index: number, key: string, upload: BrushRasterUpload): void {
