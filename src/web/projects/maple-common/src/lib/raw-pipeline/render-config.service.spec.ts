@@ -10,7 +10,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 
 import { GpuLiveRenderGate } from './gpu-live-render.gate';
 import { RenderConfigService, RENDER_CONFIG_REFRESH_INTERVAL_MS } from './render-config.service';
-import { STORAGE_KEYS, TypedStorage } from '../util/typed-storage';
+import { STORAGE_KEYS, TypedStorage } from '@maple-ui';
 import type { RenderConfigResponse } from './render-config.model';
 
 function body(enabled: boolean, source: 'db' | 'default' = 'db'): RenderConfigResponse {

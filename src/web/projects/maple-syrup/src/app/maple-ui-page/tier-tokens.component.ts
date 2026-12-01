@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { MAPLE_UI_COLORS, MAPLE_UI_MOTION, MAPLE_UI_RADIUS, MAPLE_UI_SPACING } from '@maple-common';
+import { MAPLE_UI_COLORS, MAPLE_UI_MOTION, MAPLE_UI_RADIUS, MAPLE_UI_SPACING } from '@maple-ui';
 
 // Tier 0 · Tokens tab of the Unified Component Catalog (#3000). Renders
 // live from the generated single-source token tables — the page cannot

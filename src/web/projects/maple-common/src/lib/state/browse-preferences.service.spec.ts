@@ -7,7 +7,7 @@
 
 import { TestBed } from '@angular/core/testing';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { STORAGE_KEYS, TypedStorage } from '../util/typed-storage';
+import { STORAGE_KEYS, TypedStorage } from '@maple-ui';
 import { BrowsePreferencesService } from './browse-preferences.service';
 
 function clearAllKeys(): void {

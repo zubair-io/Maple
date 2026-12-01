@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { MAPLE_UI_COLORS, MAPLE_UI_RADIUS, MAPLE_UI_SPACING } from '@maple-common';
+import { MAPLE_UI_COLORS, MAPLE_UI_RADIUS, MAPLE_UI_SPACING } from '@maple-ui';
 import { MapleUiPageComponent } from './maple-ui-page.component';
 
 describe('MapleUiPageComponent', () => {

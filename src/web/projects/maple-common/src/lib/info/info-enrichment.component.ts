@@ -48,7 +48,7 @@ import {
   ApiEnrichmentStage,
   ApiPlace,
 } from '../api/bun-api-backend.service';
-import { MuiEnrichmentPanelComponent } from '../ui/enrichment-panel/mui-enrichment-panel.component';
+import { MuiEnrichmentPanelComponent } from '@maple-ui';
 import { InfoVisionComponent } from './info-vision.component';
 import { InfoTranscriptComponent } from './info-transcript.component';
 import { InfoMirrorsComponent } from './info-mirrors.component';

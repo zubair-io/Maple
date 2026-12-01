@@ -23,7 +23,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationStart, Router } from '@angular/router';
 import { SwUpdate, VersionReadyEvent } from '@angular/service-worker';
 import { filter } from 'rxjs';
-import type { MuiToastEntry } from '../ui/toast-container/mui-toast-container.component';
+import type { MuiToastEntry } from '@maple-ui';
 
 /** Stable synthetic id for the single-slot toast list `toasts` feeds to
  * `mui-toast-container` — there is only ever one update notice per session,

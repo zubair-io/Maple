@@ -15,7 +15,7 @@ import { describe, it, expect } from 'vitest';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 
 import { ToolDockComponent } from './tool-dock.component';
-import type { MuiToolDockItem } from '../../ui/tool-dock/mui-tool-dock.component';
+import type { MuiToolDockItem } from '@maple-ui';
 import type { ToolGroup, ToolId } from '../../editor/tool-model';
 import { LibraryStateService } from '../../state/library-state.service';
 import { defaultAdjustmentModel } from '../../models/adjustment-model';

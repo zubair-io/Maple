@@ -5,7 +5,7 @@
 // thin lookup so the editor's tool pill row can render `<maple-icon
 // [name]="iconFor(tool)">` without caring about the registry layout.
 
-import type { MapleIconName } from '../icons/maple-icon-registry';
+import type { MapleIconName } from '@maple-ui';
 import type { ToolId } from './tool-model';
 
 const TOOL_TO_ICON: Record<ToolId, MapleIconName> = {

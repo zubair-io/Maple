@@ -30,7 +30,7 @@ class ClassificationTests(unittest.TestCase):
                 "windows",
                 "codegen",
             },
-            "src/web/projects/maple-common/src/lib/generated/ui-tokens.ts": {
+            "src/web/projects/maple-ui/src/lib/generated/ui-tokens.ts": {
                 "web",
                 "codegen",
             },

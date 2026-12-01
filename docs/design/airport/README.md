@@ -7,8 +7,8 @@ The tokens live in one place, `src/raw-pipeline/raw-core/src/airport_tokens.rs`,
 | Platform   | File                                                                            | Use                                                                                               |
 | ---------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
 | Swift      | `src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Generated/AirportTokens.swift` | `AirportTokens.dark.base`, `AirportTokens.Typography.display`, `AirportTokens.Panorama.cardPhoto` |
-| TypeScript | `src/web/projects/maple-common/src/lib/generated/airport-tokens.ts`             | `AIRPORT_THEMES.dark.base`, `AIRPORT_TYPE.caps`, exported from `maple-common`                     |
-| CSS        | `src/web/projects/maple-common/src/lib/generated/_airport-tokens.scss`          | `var(--airport-base)`, `font: var(--airport-title-font)`, loaded by `tokens.scss`                 |
+| TypeScript | `src/web/projects/maple-ui/src/lib/generated/airport-tokens.ts`                 | `AIRPORT_THEMES.dark.base`, `AIRPORT_TYPE.caps`, exported from `maple-common`                     |
+| CSS        | `src/web/projects/maple-ui/src/lib/generated/_airport-tokens.scss`              | `var(--airport-base)`, `font: var(--airport-title-font)`, loaded by `tokens.scss`                 |
 
 Change a value in the Rust file, run `tools/codegen.sh`, and commit the generated files; the `codegen-drift` job fails otherwise. The older `ui_tokens` set stays as it is until a screen moves to Airport.
 

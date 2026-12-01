@@ -26,8 +26,8 @@ import {
   MuiTranscriptBlockComponent,
   MuiTypingIndicatorComponent,
   MuiVisionRowComponent,
-} from '@maple-common';
-import type { MuiChip, MuiFilmstripItem, MuiPreviewItem, MuiTranscriptEntry } from '@maple-common';
+} from '@maple-ui';
+import type { MuiChip, MuiFilmstripItem, MuiPreviewItem, MuiTranscriptEntry } from '@maple-ui';
 
 // Molecules L2 specimens (unified-component-catalog.md §3) — Wave 4
 // (#3000). Every card renders the real `mui-*` molecule, composed from the

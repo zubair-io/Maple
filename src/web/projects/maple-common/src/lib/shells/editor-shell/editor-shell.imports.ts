@@ -13,7 +13,7 @@
 // scope anyway and stays spelled out at the decorator.
 
 import { NgTemplateOutlet } from '@angular/common';
-import { MapleIconComponent } from '../../icons/maple-icon.component';
+import { MapleIconComponent } from '@maple-ui';
 import { FilmstripComponent } from '../../components/filmstrip/filmstrip.component';
 import { ImageCanvasComponent } from '../../components/image-canvas/image-canvas.component';
 import { HistogramComponent } from '../../components/scopes/histogram.component';
@@ -36,9 +36,9 @@ import { SubParamRowComponent } from '../../editor/sub-param-row.component';
 import { DragBarComponent } from '../../editor/drag-bar.component';
 import { ValueChipComponent } from '../../editor/value-chip.component';
 import { InfoPanelComponent } from '../../info/info-panel.component';
-import { MuiSheetShellComponent } from '../../ui/sheet-shell/mui-sheet-shell.component';
+import { MuiSheetShellComponent } from '@maple-ui';
 import { ExportDialogComponent } from '../../export/export-dialog.component';
-import { MuiCommandMenuComponent } from '../../ui/command-menu/mui-command-menu.component';
+import { MuiCommandMenuComponent } from '@maple-ui';
 import { WorkflowControlsComponent } from '../../editor/workflow-controls.component';
 
 /** Template-only standalone imports for `EditorShellComponent`. */

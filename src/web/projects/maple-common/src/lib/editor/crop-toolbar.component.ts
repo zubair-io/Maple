@@ -25,9 +25,9 @@ import {
 } from '../components/crop-overlay/crop-aspect';
 import { centeredCropForAspect } from '../components/crop-overlay/crop-geometry';
 import { defaultCrop, isIdentityCrop } from '../models/adjustment-model';
-import { MuiCropToolbarComponent } from '../ui/crop-toolbar/mui-crop-toolbar.component';
-import type { MuiChip } from '../ui/chip-row/mui-chip-row.component';
-import { MuiButtonComponent } from '../ui/button/mui-button.component';
+import { MuiCropToolbarComponent } from '@maple-ui';
+import type { MuiChip } from '@maple-ui';
+import { MuiButtonComponent } from '@maple-ui';
 
 /** Straighten range in degrees (matches the reference renderer's ±45 band). */
 const STRAIGHTEN_MIN = -45;

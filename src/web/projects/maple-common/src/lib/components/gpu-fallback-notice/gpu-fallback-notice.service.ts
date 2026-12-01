@@ -21,7 +21,7 @@
 // reload, no persistence machinery.
 
 import { Injectable, computed, signal } from '@angular/core';
-import type { MuiToastEntry } from '../../ui/toast-container/mui-toast-container.component';
+import type { MuiToastEntry } from '@maple-ui';
 
 export type GpuFallbackReason = 'insecure-context' | 'session-open-failed';
 

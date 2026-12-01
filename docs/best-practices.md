@@ -93,7 +93,7 @@ The workspace is Angular 21 with two apps (`maple`, `maple-syrup`) and one libra
 
 **Every component is three files** — `.ts`, `.html`, `.scss` — in a folder named after the component. No inline templates, no inline `styles`. Create the SCSS even when it starts empty; several components now have none of their own styling left after the Tailwind port, and that's fine.
 
-**Standalone, `OnPush`, function-syntax I/O, `inject()`.** The `mui-*` design-system components are the reference implementations — `src/web/projects/maple-common/src/lib/ui/button/mui-button.component.ts` is a compact one to copy from.
+**Standalone, `OnPush`, function-syntax I/O, `inject()`.** The `mui-*` design-system components are the reference implementations — `src/web/projects/maple-ui/src/lib/ui/button/mui-button.component.ts` is a compact one to copy from.
 
 ```typescript
 @Component({
@@ -136,9 +136,9 @@ Reserve `replaceUrl: true` for boot-level and guard redirects, for close/dismiss
 
 ### Styling: Tailwind first, tokens always
 
-Design tokens are generated, not authored in CSS. Hex values live in `src/raw-pipeline/raw-core/src/ui_tokens.rs`; `tools/codegen.sh` emits them to `src/web/projects/maple-common/src/lib/generated/_ui-tokens.scss` (plus `ui-tokens.ts`, Swift `UITokens.swift` for MapleCore _and_ MapleUI, and `src/windows/Maple.WinUI/Themes/Tokens.xaml`). `tokens.scss` wires the SCSS into Tailwind's `@theme` block. **A hex value never appears in a template or a component stylesheet.** If you need a color, add a token and regenerate.
+Design tokens are generated, not authored in CSS. Hex values live in `src/raw-pipeline/raw-core/src/ui_tokens.rs`; `tools/codegen.sh` emits them to `src/web/projects/maple-ui/src/lib/generated/_ui-tokens.scss` (plus `ui-tokens.ts`, Swift `UITokens.swift` for MapleCore _and_ MapleUI, and `src/windows/Maple.WinUI/Themes/Tokens.xaml`). `tokens.scss` wires the SCSS into Tailwind's `@theme` block. **A hex value never appears in a template or a component stylesheet.** If you need a color, add a token and regenerate.
 
-The conversion recipe at `src/web/projects/maple-common/src/lib/styles/TAILWIND-CONVERSION.md` is binding for any component you port or write. Its load-bearing rules:
+The conversion recipe at `src/web/projects/maple-ui/src/lib/styles/TAILWIND-CONVERSION.md` is binding for any component you port or write. Its load-bearing rules:
 
 - **One mutually-exclusive computed string per shared CSS property.** When two states set the same property and the original SCSS resolved the winner by declaration order, do not reproduce that with two conditional utilities of equal specificity — Tailwind's generated order is not a template-level guarantee. Resolve the precedence in a `computed()` that returns only the winning classes. This holds even for a single add-on like `disabled:opacity-45` over a base `cursor-pointer`: fold both branches into the one computed.
 - Prefer a built-in variant (`disabled:`, `enabled:hover:`, `peer-focus-visible:`) when Tailwind already expresses the condition natively.
@@ -151,7 +151,7 @@ Only two kinds of SCSS residue are legitimate: `@keyframes` (referenced through 
 
 ### Compose from Maple UI, don't hand-roll markup
 
-New UI composes `mui-*` components from `src/web/projects/maple-common/src/lib/ui/`, not raw `<button>` markup or `btn-primary`-style classes. `src/web/scripts/check-maple-ui-adoption.mjs` is an incremental ratchet: directories and files already migrated are frozen, and a raw `<button>` re-entering one fails `bun run maple-ui:adoption-check` in `web.yml`. See [unified-component-catalog](unified-component-catalog.md) for what exists on each platform.
+New UI composes `mui-*` components from `src/web/projects/maple-ui/src/lib/ui/`, not raw `<button>` markup or `btn-primary`-style classes. `src/web/scripts/check-maple-ui-adoption.mjs` is an incremental ratchet: directories and files already migrated are frozen, and a raw `<button>` re-entering one fails `bun run maple-ui:adoption-check` in `web.yml`. See [unified-component-catalog](unified-component-catalog.md) for what exists on each platform.
 
 ---
 

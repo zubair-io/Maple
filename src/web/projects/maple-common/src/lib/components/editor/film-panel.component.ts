@@ -63,7 +63,7 @@ import {
 } from '@angular/core';
 import { LibraryStateService } from '../../state/library-state.service';
 import { EditorStateService } from '../../editor/editor-state.service';
-import { MuiLivingSliderComponent } from '../../ui/living-slider/mui-living-slider.component';
+import { MuiLivingSliderComponent } from '@maple-ui';
 import { FILM_CATALOG, type FilmCategory } from '../../generated/film-catalog.generated';
 import { ADJUSTMENT_RANGES, type AdjustmentModel } from '../../models/adjustment-model';
 

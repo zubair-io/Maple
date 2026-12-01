@@ -42,7 +42,7 @@ import type { AssetId } from '../models/asset';
 import type { SidebarEntry } from '../models/folder';
 import { DRAG_MOVE_CAPABILITY } from './drag-move-capability';
 import { MoveToTreePickerComponent } from './move-to-tree-picker.component';
-import { MuiButtonComponent } from '../ui/button/mui-button.component';
+import { MuiButtonComponent } from '@maple-ui';
 
 @Component({
   selector: 'app-move-to-dialog',

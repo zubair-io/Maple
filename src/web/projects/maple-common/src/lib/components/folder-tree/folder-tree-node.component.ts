@@ -45,7 +45,7 @@ import type { FolderCrudRequest } from './folder-tree-crud.component';
 import { DRAG_MOVE_CAPABILITY } from '../../drag-move/drag-move-capability';
 import { isCopyModifierEvent } from '../../drag-move/drag-move-platform';
 import type { AssetDragData } from '../../drag-move/asset-drag-data';
-import { MuiTreeRowComponent } from '../../ui/tree-row/mui-tree-row.component';
+import { MuiTreeRowComponent } from '@maple-ui';
 import { deriveFolderRows } from './folder-tree-row';
 
 /** Touch long-press → context menu. Same constants

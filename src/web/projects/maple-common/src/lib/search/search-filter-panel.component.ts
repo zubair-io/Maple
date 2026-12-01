@@ -15,7 +15,7 @@
 
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { FacetRow, SearchFacetSectionComponent } from './search-facet-section.component';
-import { MapleIconComponent } from '../icons/maple-icon.component';
+import { MapleIconComponent } from '@maple-ui';
 import type { FacetScope } from '../api/search.service';
 import {
   DATE_PRESETS,

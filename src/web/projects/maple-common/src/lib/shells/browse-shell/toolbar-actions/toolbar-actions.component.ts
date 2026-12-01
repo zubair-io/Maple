@@ -6,7 +6,7 @@
 // other part of BrowseShell reads it).
 import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { MuiButtonComponent } from '../../../ui/button/mui-button.component';
+import { MuiButtonComponent } from '@maple-ui';
 
 @Component({
   selector: 'app-toolbar-actions',

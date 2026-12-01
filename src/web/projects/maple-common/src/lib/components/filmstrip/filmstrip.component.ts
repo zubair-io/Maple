@@ -20,7 +20,7 @@ import { LibraryStateService } from '../../state/library-state.service';
 import { Asset } from '../../models/asset';
 import { editRouteCommands, viewRouteCommands } from '../../addressing/route-address';
 import { AssetThumbComponent } from '../asset-thumb/asset-thumb.component';
-import { MapleIconComponent } from '../../icons/maple-icon.component';
+import { MapleIconComponent } from '@maple-ui';
 
 @Component({
   selector: 'editor-filmstrip',

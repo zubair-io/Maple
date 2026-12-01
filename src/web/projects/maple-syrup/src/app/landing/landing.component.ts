@@ -20,14 +20,13 @@ import {
   FolderAccessError,
   FolderAccessService,
   LibraryStateService,
-  MuiBannerComponent,
-  MuiCommandMenuComponent,
-  MuiListRowComponent,
   folderUnreadableError,
   persistFile,
   snapshotDrop,
 } from '@maple-common';
-import type { MuiCommandItem, PersistedHandleRecord } from '@maple-common';
+import { MuiBannerComponent, MuiCommandMenuComponent, MuiListRowComponent } from '@maple-ui';
+import type { PersistedHandleRecord } from '@maple-common';
+import type { MuiCommandItem } from '@maple-ui';
 import { resolveSingleFileSelection } from './single-file-selection';
 
 function isEditableTarget(target: EventTarget | null): boolean {

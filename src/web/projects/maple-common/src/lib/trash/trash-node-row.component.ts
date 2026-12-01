@@ -8,7 +8,7 @@
 // exactly like the rest of `folder-tree.component.ts`.
 
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
-import { MuiTreeRowComponent } from '../ui/tree-row/mui-tree-row.component';
+import { MuiTreeRowComponent } from '@maple-ui';
 
 @Component({
   selector: 'app-trash-node-row',

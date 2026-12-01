@@ -17,14 +17,11 @@ import {
   output,
   signal,
 } from '@angular/core';
-import {
-  MuiSelectivePasteModalComponent,
-  type MuiSelectivePasteGroup,
-} from '../../ui/selective-paste-modal/mui-selective-paste-modal.component';
+import { MuiSelectivePasteModalComponent, type MuiSelectivePasteGroup } from '@maple-ui';
 import { ADJUSTMENT_GROUPS } from './adjustment-groups';
 import type { AdjustmentGroupId } from './adjustment-groups';
 import type { AdjustmentModel } from '../../models/adjustment-model';
-import { MuiCheckboxComponent } from '../../ui/checkbox/mui-checkbox.component';
+import { MuiCheckboxComponent } from '@maple-ui';
 import {
   relativeWhiteBalanceDescription,
   whiteBalanceCorrection,

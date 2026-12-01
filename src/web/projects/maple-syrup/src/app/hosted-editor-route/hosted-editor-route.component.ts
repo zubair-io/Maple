@@ -13,11 +13,11 @@ import {
   EditorShellComponent,
   ImageExportService,
   LibraryStateService,
-  MuiToastComponent,
   SingleFileXmpService,
   WORKSPACE_CAPABILITIES,
   noticeViewModel,
 } from '@maple-common';
+import { MuiToastComponent } from '@maple-ui';
 
 @Component({
   selector: 'maple-syrup-editor-route',

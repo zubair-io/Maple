@@ -26,7 +26,7 @@
 
 import { Injectable } from '@angular/core';
 import { MAPLE_ID_DERIVATION_VERSION } from '../generated/maple-id-derivation-version.generated';
-import { openDb, reqToPromise, txDone } from '../util/idb';
+import { openDb, reqToPromise, txDone } from '@maple-ui';
 
 const DB_NAME = 'maple-id-cache';
 const DB_VERSION = 1;

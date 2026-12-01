@@ -14,7 +14,7 @@ import { ChangeDetectionStrategy, Component, computed, input, output } from '@an
 import type { FacetOption } from './search-filter-panel.component';
 import type { FacetScope } from '../api/search.service';
 import { facetScopeNote } from './search-filters';
-import { MapleIconComponent } from '../icons/maple-icon.component';
+import { MapleIconComponent } from '@maple-ui';
 
 export interface TagPick {
   readonly kind: 'person' | 'place';

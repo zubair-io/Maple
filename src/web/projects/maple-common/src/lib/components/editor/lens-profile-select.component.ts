@@ -36,8 +36,8 @@ import type { Asset } from '../../models/asset';
 import { LibraryStateService } from '../../state/library-state.service';
 import { EditorStateService } from '../../editor/editor-state.service';
 import { RawPipelineService } from '../../raw-pipeline/raw-pipeline.service';
-import { MuiSelectComponent } from '../../ui/select/mui-select.component';
-import { MuiTextComponent } from '../../ui/text/mui-text.component';
+import { MuiSelectComponent } from '@maple-ui';
+import { MuiTextComponent } from '@maple-ui';
 import type {
   CompatibleLensProfile,
   LensProfileEvidence,

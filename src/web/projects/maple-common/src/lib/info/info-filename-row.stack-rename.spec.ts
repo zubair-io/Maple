@@ -20,7 +20,7 @@ import { LibraryStateService } from '../state/library-state.service';
 import { LibraryStore } from '../state/library-store.service';
 import { LibrarySelection } from '../state/library-selection.service';
 import { AssetRenameService } from '../rename/asset-rename.service';
-import { STORAGE_KEYS } from '../util/typed-storage';
+import { STORAGE_KEYS } from '@maple-ui';
 import type { Asset } from '../models/asset';
 
 const RAW: Asset = {

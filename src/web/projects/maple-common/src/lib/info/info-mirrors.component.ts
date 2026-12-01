@@ -7,9 +7,9 @@
 // texts side by side (paused AND failed), which no single molecule models.
 
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
-import { MuiCollapsibleComponent } from '../ui/collapsible/mui-collapsible.component';
-import { MuiStatusTextComponent } from '../ui/status-text/mui-status-text.component';
-import { MuiTextComponent } from '../ui/text/mui-text.component';
+import { MuiCollapsibleComponent } from '@maple-ui';
+import { MuiStatusTextComponent } from '@maple-ui';
+import { MuiTextComponent } from '@maple-ui';
 import type { ApiAssetMirrorState } from '../api/bun-api-backend.service';
 import { mirrorRows } from './info-mirrors.vm';
 

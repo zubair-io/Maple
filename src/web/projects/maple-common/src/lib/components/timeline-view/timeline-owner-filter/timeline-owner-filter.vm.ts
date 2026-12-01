@@ -1,6 +1,6 @@
 import { Observable, catchError, map, of, startWith, switchMap } from 'rxjs';
 import type { SearchFacets, SearchParams, SearchService } from '../../../api/search.service';
-import type { MuiSelectOption } from '../../../ui/select/mui-select.component';
+import type { MuiSelectOption } from '@maple-ui';
 
 type FacetParams = Omit<SearchParams, 'page' | 'limit' | 'sort'>;
 type OwnerFacet = NonNullable<SearchFacets['owners']>[number];

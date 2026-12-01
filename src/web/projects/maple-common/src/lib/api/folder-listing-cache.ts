@@ -23,7 +23,7 @@
 
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import type { FolderListing } from '../addressing/library-source';
-import { openDb, reqToPromise, txDone } from '../util/idb';
+import { openDb, reqToPromise, txDone } from '@maple-ui';
 
 const IDB_DB_NAME = 'maple-folder-listing-cache';
 const IDB_STORE = 'listings-by-address';

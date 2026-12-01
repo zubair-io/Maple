@@ -17,14 +17,14 @@ import {
   type RestoreCommand,
 } from './editor-workflow-commands.service';
 import type { WorkflowEdit } from './editor-workflow-history.service';
-import { MuiButtonComponent } from '../ui/button/mui-button.component';
-import { MuiOverlayShellComponent } from '../ui/overlay-shell/mui-overlay-shell.component';
-import { MuiDialogComponent } from '../ui/dialog/mui-dialog.component';
-import { MuiListRowComponent } from '../ui/list-row/mui-list-row.component';
-import { MuiTextComponent } from '../ui/text/mui-text.component';
-import { MuiSpinnerComponent } from '../ui/spinner/mui-spinner.component';
-import { MuiEmptyStateComponent } from '../ui/empty-state/mui-empty-state.component';
-import { errorMessage } from '../util/errors';
+import { MuiButtonComponent } from '@maple-ui';
+import { MuiOverlayShellComponent } from '@maple-ui';
+import { MuiDialogComponent } from '@maple-ui';
+import { MuiListRowComponent } from '@maple-ui';
+import { MuiTextComponent } from '@maple-ui';
+import { MuiSpinnerComponent } from '@maple-ui';
+import { MuiEmptyStateComponent } from '@maple-ui';
+import { errorMessage } from '@maple-ui';
 import {
   EditorWorkflowVariantsService,
   type CreateVariantCommand,

@@ -5,7 +5,7 @@
 // section renders. No `@angular/*` imports.
 
 import type { ApiAssetMirrorState } from '../api/bun-api-backend.service';
-import type { MuiStatusTextState } from '../ui/status-text/mui-status-text.component';
+import type { MuiStatusTextState } from '@maple-ui';
 
 export interface MirrorStatusVm {
   readonly state: MuiStatusTextState;

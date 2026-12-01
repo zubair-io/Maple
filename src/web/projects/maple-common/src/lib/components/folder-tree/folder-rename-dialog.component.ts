@@ -21,7 +21,7 @@ import {
   output,
 } from '@angular/core';
 import { validateFolderNameDraft } from './folder-name-validation';
-import { MuiButtonComponent } from '../../ui/button/mui-button.component';
+import { MuiButtonComponent } from '@maple-ui';
 
 @Component({
   selector: 'app-folder-rename-dialog',

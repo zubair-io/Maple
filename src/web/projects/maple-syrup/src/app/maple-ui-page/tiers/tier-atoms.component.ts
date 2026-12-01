@@ -23,8 +23,8 @@ import {
   MuiTextComponent,
   MuiTimestampComponent,
   MuiToastComponent,
-} from '@maple-common';
-import type { MuiListItem, MuiSegmentedToggleOption } from '@maple-common';
+} from '@maple-ui';
+import type { MuiListItem, MuiSegmentedToggleOption } from '@maple-ui';
 
 // Atom-tier specimens ported verbatim from the Unified Component Catalog
 // canvas (Canvas.dc.html, claude.ai/design project 288a7180) — except every

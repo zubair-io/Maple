@@ -11,15 +11,15 @@ One application and one shared Angular library:
   worker enabled (offline app shell). Deploys to Cloudflare Pages / Netlify / Vercel / Apache /
   nginx — see `DEPLOY.md`.
 
-`maple-syrup` is powered by the shared `maple-common` library, which owns all components, shells,
-state, and the XMP pipeline. The Self Hosted web app (maple.lawrence.io) builds on the same library
+`maple-syrup` is built from two libraries: `maple-ui`, the Maple UI design system, and `maple-common`,
+which is built on it and owns the feature components, shells, state, and the XMP pipeline. The Self Hosted web app (maple.lawrence.io) builds on the same library
 from the GitLab repository `maple/just-maple`, which is why `maple-common` still carries the
 self-hosted services.
 
 ## Workspace structure
 
 ```
-angular.json            workspace configuration (one application + one library)
+angular.json            workspace configuration (one application + two libraries)
 package.json            npm scripts: start:syrup / build:syrup / etc.
 tsconfig*.json          TypeScript configurations
 ngsw-config.hosted.json Hosted service worker assets (no server API caches)
@@ -27,7 +27,8 @@ DEPLOY.md               Production deploy instructions for maple-syrup
 projects/
   maple-syrup/         Hosted SPA — Landing + /browse + /edit/:id
     src/app/landing/    LandingComponent (two CTAs + Safari/Firefox fallback banner)
-  maple-common/         Shared library: models, services, components, shells, XMP pipeline
+  maple-ui/             Design system library: mui-* components, icons, tokens, styles (@maple-ui)
+  maple-common/         Editor library: models, services, components, shells, XMP pipeline (@maple-common)
 _design-reference/      React-via-CDN prototype (visual/interaction reference — NOT production)
 ```
 
@@ -37,7 +38,8 @@ Hosted-vs-Self-Hosted backend selection is an injection token in `maple-common`
 
 ### What's in `maple-common`
 
-All UI components and domain logic live here and are tree-shaken into the `maple-syrup` bundle:
+The feature components and domain logic live here and are tree-shaken into the `maple-syrup` bundle. The
+`mui-*` design-system components they are composed from come from `maple-ui`:
 
 - **Shells**: `BrowseShellComponent`, `EditorShellComponent`
 - **Browse components**: `FolderTreeComponent`, `AssetGridComponent`, `DropZoneComponent`

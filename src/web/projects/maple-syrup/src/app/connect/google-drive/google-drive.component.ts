@@ -1,6 +1,6 @@
 import { AsyncPipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, inject, signal } from '@angular/core';
-import { MuiButtonComponent, MuiInputComponent } from '@maple-common';
+import { MuiButtonComponent, MuiInputComponent } from '@maple-ui';
 import { catchError, map, of } from 'rxjs';
 import { takeConnectionFragment } from '../connection-fragment';
 import { ConnectionService, validatedAuthorizationUrl } from '../connection.service';

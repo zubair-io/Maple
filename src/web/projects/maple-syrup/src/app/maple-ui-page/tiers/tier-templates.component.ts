@@ -7,8 +7,8 @@ import {
   MuiSheetShellComponent,
   MuiSplitLayoutComponent,
   MuiTabShellComponent,
-} from '@maple-common';
-import type { MuiTab } from '@maple-common';
+} from '@maple-ui';
+import type { MuiTab } from '@maple-ui';
 
 // Template-tier specimens — Wave 5 (#3000). Every card now renders the real
 // `mui-*` shell inside a fixed 260x140 dark chip instead of the static

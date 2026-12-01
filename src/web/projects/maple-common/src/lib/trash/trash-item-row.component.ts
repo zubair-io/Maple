@@ -3,7 +3,7 @@
 // flagged 76-line combined templates before; a full list-row markup inline
 // in the panel would have pushed well past that).
 
-import { MuiButtonComponent } from '../ui/button/mui-button.component';
+import { MuiButtonComponent } from '@maple-ui';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
 import type { TrashItem } from './trash.types';

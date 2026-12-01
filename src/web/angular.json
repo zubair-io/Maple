@@ -184,6 +184,32 @@
         }
       }
     },
+    "maple-ui": {
+      "projectType": "library",
+      "root": "projects/maple-ui",
+      "sourceRoot": "projects/maple-ui/src",
+      "prefix": "mui",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:ng-packagr",
+          "configurations": {
+            "production": {
+              "tsConfig": "projects/maple-ui/tsconfig.lib.prod.json"
+            },
+            "development": {
+              "tsConfig": "projects/maple-ui/tsconfig.lib.json"
+            }
+          },
+          "defaultConfiguration": "production"
+        },
+        "test": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "tsConfig": "projects/maple-ui/tsconfig.spec.json"
+          }
+        }
+      }
+    },
     "workflow-qualification": {
       "projectType": "application",
       "root": "e2e/workflow",
@@ -200,7 +226,7 @@
             "webWorkerTsConfig": "tsconfig.worker.json",
             "inlineStyleLanguage": "scss",
             "stylePreprocessorOptions": {
-              "includePaths": ["projects/maple-common/src/lib/styles"]
+              "includePaths": ["projects/maple-ui/src/lib/styles"]
             },
             "assets": [
               {

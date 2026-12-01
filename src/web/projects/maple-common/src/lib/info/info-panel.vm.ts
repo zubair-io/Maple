@@ -15,9 +15,9 @@
 // was hand-rolled markup a mui molecule now renders instead.
 
 import type { Asset, Flag } from '../models/asset';
-import type { MuiChip } from '../ui/chip-row/mui-chip-row.component';
-import type { MuiLabelValueRow } from '../ui/label-value-grid/mui-label-value-grid.component';
-import type { MuiRatingFlagState } from '../ui/rating-flags/mui-rating-flags.component';
+import type { MuiChip } from '@maple-ui';
+import type { MuiLabelValueRow } from '@maple-ui';
+import type { MuiRatingFlagState } from '@maple-ui';
 
 /** 2-column EXIF / GPS key-value grid backing `<mui-label-value-grid>`.
  * Missing fields render as "—" so the row count is constant regardless of

@@ -4,7 +4,7 @@
 // the disabled-reason `aria-describedby` wiring (#2749 review) was added —
 // a plain presentational component, no service/HTTP imports of its own.
 
-import { MuiButtonComponent } from '../ui/button/mui-button.component';
+import { MuiButtonComponent } from '@maple-ui';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 
 @Component({

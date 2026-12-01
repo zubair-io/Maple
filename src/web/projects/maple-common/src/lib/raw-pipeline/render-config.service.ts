@@ -22,7 +22,7 @@ import { Injectable, OnDestroy, inject, signal } from '@angular/core';
 import { firstValueFrom } from 'rxjs';
 
 import { BunApiBackendService } from '../api/bun-api-backend.service';
-import { errorMessage } from '../util/errors';
+import { errorMessage } from '@maple-ui';
 import { GpuLiveRenderGate } from './gpu-live-render.gate';
 import type { RenderConfigResponse } from './render-config.model';
 

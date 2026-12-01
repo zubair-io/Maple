@@ -3,7 +3,7 @@
 // debounce lives here via toObservable + switchMap.
 // Spec: docs/superpowers/specs/2026-06-26-batch-metadata-editor-design.md
 
-import { MuiButtonComponent } from '../ui/button/mui-button.component';
+import { MuiButtonComponent } from '@maple-ui';
 import {
   ChangeDetectionStrategy,
   Component,

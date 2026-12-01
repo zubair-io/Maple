@@ -27,7 +27,7 @@ import { BunApiBackendService } from '../api/bun-api-backend.service';
 import { renameCompanions, withCompanionPreview } from './batch-rename-companions';
 import { FolderOccupancyService } from '../stack/folder-occupancy.service';
 import { StackPairOpsService } from '../stack/stack-pair-ops.service';
-import { errorMessage } from '../util/errors';
+import { errorMessage } from '@maple-ui';
 import type {
   BatchRenameApplyResult,
   BatchRenameCollisionPolicy,

@@ -23,7 +23,7 @@ import {
   MuiVectorscopeComponent,
   MuiVideoPlayerComponent,
   MuiWaveformComponent,
-} from '@maple-common';
+} from '@maple-ui';
 import type {
   MuiAvatarGroupMember,
   MuiBubbleMenuEntry,
@@ -35,7 +35,7 @@ import type {
   MuiSuggestionItem,
   MuiToolbarEntry,
   MuiVectorscopeSample,
-} from '@maple-common';
+} from '@maple-ui';
 
 // Molecules L1 (overlays, structure, plots, media) specimens ported from
 // the Unified Component Catalog canvas (Canvas.dc.html, claude.ai/design

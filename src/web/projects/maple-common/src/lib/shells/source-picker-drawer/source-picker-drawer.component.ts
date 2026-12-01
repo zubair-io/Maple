@@ -36,7 +36,7 @@ import {
 } from '@angular/core';
 
 import { SidebarEntry } from '../../models/folder';
-import { MapleIconComponent } from '../../icons/maple-icon.component';
+import { MapleIconComponent } from '@maple-ui';
 import { CdkTrapFocus } from '@angular/cdk/a11y';
 
 @Component({

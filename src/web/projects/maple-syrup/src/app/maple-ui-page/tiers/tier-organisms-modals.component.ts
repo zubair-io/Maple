@@ -14,7 +14,7 @@ import {
   MuiSelectivePasteModalComponent,
   MuiShareModalComponent,
   MuiTemplateGalleryModalComponent,
-} from '@maple-common';
+} from '@maple-ui';
 import type {
   MuiAddServerRequest,
   MuiBatchMetadataValues,
@@ -32,7 +32,7 @@ import type {
   MuiSegmentedToggleOption,
   MuiSelectivePasteGroup,
   MuiShareMember,
-} from '@maple-common';
+} from '@maple-ui';
 import { specimenLandscape, specimenPhoto } from './specimen-data';
 
 // Organism specimens (modals) — Wave W6 Lane B, catalog section 4.4. Every

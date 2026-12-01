@@ -11,7 +11,7 @@
 
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import type { ObservabilityConfigResponse } from './observability-config.model';
-import { openDb, reqToPromise, txDone } from '../util/idb';
+import { openDb, reqToPromise, txDone } from '@maple-ui';
 
 const IDB_DB_NAME = 'maple-observability';
 const IDB_STORE = 'config';

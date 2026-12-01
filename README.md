@@ -20,7 +20,7 @@ Every edit is non-destructive and lives in an `.xmp` sidecar next to the origina
 src/
   raw-pipeline/   Rust workspace: raw-core, raw-gpu, raw-ffi, raw-wasm, maple-cli, maple-pano, codegen
   apple/          Xcode project, the universal Maple app target, local packages (MapleCore, MapleUI, MapleMCP)
-  web/            Angular workspace: maple-syrup, maple-common; Playwright e2e; Storybook
+  web/            Angular workspace: maple-syrup, maple-ui, maple-common; Playwright e2e; Storybook
   maple/          @justmaple/maple npm package (the core for Node and Bun)
   windows/        maple-windows crate + Maple.WinUI (C#) + tests
   cloudflare/     Thumbnail-cache Worker

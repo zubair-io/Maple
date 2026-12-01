@@ -17,9 +17,9 @@
 
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { GridFolderItem } from '../../models/folder';
-import { MuiIconComponent } from '../../ui/icon/mui-icon.component';
-import { MuiTextComponent } from '../../ui/text/mui-text.component';
-import { handleActivationKeydown } from '../../ui/internal/activation-keydown';
+import { MuiIconComponent } from '@maple-ui';
+import { MuiTextComponent } from '@maple-ui';
+import { handleActivationKeydown } from '@maple-ui';
 
 @Component({
   selector: 'maple-folder-tile',

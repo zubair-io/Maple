@@ -23,7 +23,7 @@ import {
   MuiToneCurvePanelComponent,
   MuiToolDockComponent,
   MuiVersionHistoryPanelComponent,
-} from '@maple-common';
+} from '@maple-ui';
 import type {
   MuiAdjustmentTab,
   MuiBacklinkItem,
@@ -52,7 +52,7 @@ import type {
   MuiToolbarEntry,
   MuiTranscriptEntry,
   MuiVersionItem,
-} from '@maple-common';
+} from '@maple-ui';
 import { scopeSample, thumb } from './specimen-data';
 
 // Organism specimens (collections, navigation, inspectors) — every card

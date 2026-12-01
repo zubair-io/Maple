@@ -29,7 +29,7 @@
 // path (see `raw-gpu/src/present_chain_web.rs`).
 
 import { Injectable, computed, signal } from '@angular/core';
-import { STORAGE_KEYS, TypedStorage } from '../util/typed-storage';
+import { STORAGE_KEYS, TypedStorage } from '@maple-ui';
 
 export type CanvasColorSpace = 'display-p3' | 'srgb';
 

@@ -23,7 +23,7 @@ import { WorkflowVariantSelectionService } from '../../xmp/workflow-variant-sele
 import { ImageCanvasAdjustmentEffect } from './image-canvas.adjustment-effect';
 import { ImageCanvasComparison } from './image-canvas.comparison';
 import { LibraryStore } from '../../state/library-store.service';
-import { MuiButtonComponent } from '../../ui/button/mui-button.component';
+import { MuiButtonComponent } from '@maple-ui';
 import { XmpAdjustmentRestoreService } from '../../xmp/xmp-adjustment-restore.service';
 import { RawPipelineService } from '../../raw-pipeline/raw-pipeline.service';
 import { ImageCanvasService } from './image-canvas.service';

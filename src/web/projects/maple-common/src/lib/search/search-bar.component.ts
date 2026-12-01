@@ -22,8 +22,8 @@ import {
   output,
 } from '@angular/core';
 import type { ActiveFilterChip } from './search-filters';
-import { MapleIconComponent } from '../icons/maple-icon.component';
-import type { MapleIconName } from '../icons/maple-icon.component';
+import { MapleIconComponent } from '@maple-ui';
+import type { MapleIconName } from '@maple-ui';
 
 @Component({
   selector: 'app-search-bar',

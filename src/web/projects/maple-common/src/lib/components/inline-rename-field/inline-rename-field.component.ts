@@ -25,7 +25,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { splitFilenameExt } from '../../util/filename-ext';
+import { splitFilenameExt } from '@maple-ui';
 
 @Component({
   selector: 'app-inline-rename-field',

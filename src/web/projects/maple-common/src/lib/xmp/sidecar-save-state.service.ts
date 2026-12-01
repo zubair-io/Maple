@@ -1,6 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
 import type { AssetId } from '../models/asset';
-import type { MuiStatusTextState } from '../ui/status-text/mui-status-text.component';
+import type { MuiStatusTextState } from '@maple-ui';
 
 export type SidecarSavePhase = 'idle' | 'unsaved' | 'saving' | 'saved' | 'error';
 

@@ -11,8 +11,8 @@
 // no Angular, so the shapes are unit-testable on a synthetic frame.
 
 import type { DecodedImage } from '../../raw-pipeline/raw-pipeline.types';
-import type { MuiScopeSample } from '../../ui/scopes-panel/mui-scopes-panel.component';
-import type { MuiVectorscopeSample } from '../../ui/vectorscope/mui-vectorscope.component';
+import type { MuiScopeSample } from '@maple-ui';
+import type { MuiVectorscopeSample } from '@maple-ui';
 import { computeRgbHistograms } from '../../raw-pipeline/image-utils';
 
 /** Columns in the waveform / parade plots. */

@@ -16,8 +16,8 @@ import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/c
 
 import { EditorStateService } from './editor-state.service';
 import { subParamDefaultDisplay, type ToolSubParam } from './tool-sub-param';
-import { MuiChipRowComponent } from '../ui/chip-row/mui-chip-row.component';
-import type { MuiChip } from '../ui/chip-row/mui-chip-row.component';
+import { MuiChipRowComponent } from '@maple-ui';
+import type { MuiChip } from '@maple-ui';
 
 @Component({
   selector: 'app-sub-param-row',

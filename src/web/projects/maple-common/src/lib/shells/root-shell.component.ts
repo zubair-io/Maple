@@ -16,8 +16,8 @@ import { NativeHandoffConsentComponent } from '../auth/native-handoff-consent.co
 import { AppUpdateService } from '../sw/app-update.service';
 import { LanSwitchBannerComponent } from '../network/lan-switch-banner.component';
 import { GpuFallbackNoticeService } from '../components/gpu-fallback-notice/gpu-fallback-notice.service';
-import { MuiStatusTextComponent } from '../ui/status-text/mui-status-text.component';
-import { MuiToastContainerComponent } from '../ui/toast-container/mui-toast-container.component';
+import { MuiStatusTextComponent } from '@maple-ui';
+import { MuiToastContainerComponent } from '@maple-ui';
 import { SidecarSaveStateService } from '../xmp/sidecar-save-state.service';
 
 @Component({

@@ -1,5 +1,5 @@
 import { By } from '@angular/platform-browser';
-import { MuiLivingSliderComponent } from '../../ui/living-slider/mui-living-slider.component';
+import { MuiLivingSliderComponent } from '@maple-ui';
 // GeometryPanelComponent spec (#3410).
 //
 // What is worth pinning here is the contract the panel owes the rest of the

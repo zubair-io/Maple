@@ -142,7 +142,8 @@ src/
     angular.json                two applications + one library
     projects/maple/             Self Hosted app (settings/, sign-in/, self-hosted-*)
     projects/maple-syrup/       Hosted app (landing/, hosted-editor-route/)
-    projects/maple-common/      everything shared: components, shells, state,
+    projects/maple-ui/          the design system: mui-* components, icons, tokens
+    projects/maple-common/      built on maple-ui: components, shells, state,
                                 raw-pipeline worker, xmp, addressing, generated/
     e2e/                        Playwright specs (incl. e2e/production/)
     scripts/                    format, wasm sync, brand + docs sync, artifact checks

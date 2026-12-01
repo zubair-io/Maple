@@ -31,7 +31,7 @@ import {
 } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subject, Subscription, catchError, debounceTime, of, switchMap } from 'rxjs';
-import { errorMessage } from '../util/errors';
+import { errorMessage } from '@maple-ui';
 import {
   BatchRenameFormComponent,
   type BatchRenameCollisionOption,

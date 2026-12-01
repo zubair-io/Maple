@@ -8,7 +8,7 @@ import { Asset, AssetId } from '../models/asset';
 import { SidebarEntry } from '../models/folder';
 import { LibraryStore } from './library-store.service';
 import { BrowsePreferencesService } from './browse-preferences.service';
-import { naturalCompare } from '../util/natural-sort';
+import { naturalCompare } from '@maple-ui';
 
 @Injectable({ providedIn: 'root' })
 export class LibrarySelection {

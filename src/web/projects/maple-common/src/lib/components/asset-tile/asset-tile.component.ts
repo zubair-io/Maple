@@ -31,7 +31,7 @@ import {
   signal,
 } from '@angular/core';
 import { parseAddress, toApiPath } from '../../addressing/maple-address';
-import { MapleIconComponent } from '../../icons/maple-icon.component';
+import { MapleIconComponent } from '@maple-ui';
 import { Asset } from '../../models/asset';
 import { LibraryStateService } from '../../state/library-state.service';
 import { createAssetThumbnailUrlSignal } from '../../state/asset-thumbnail-url-signal';
@@ -40,8 +40,8 @@ import {
   mediaRouteUrl,
   PREVIEW_VIDEO_ACCESS,
 } from '../../shells/preview-shell/preview-video-access';
-import { MuiMediaCellComponent } from '../../ui/media-cell/mui-media-cell.component';
-import type { MuiRatingFlagState } from '../../ui/rating-flags/mui-rating-flags.component';
+import { MuiMediaCellComponent } from '@maple-ui';
+import type { MuiRatingFlagState } from '@maple-ui';
 import { ASSET_RENAME_CAPABILITY } from '../../rename/asset-rename-capability';
 import { InlineRenameFieldComponent } from '../inline-rename-field/inline-rename-field.component';
 

@@ -51,7 +51,7 @@ import {
 import { LibraryStateService } from '../state/library-state.service';
 import { formatAddress, parentAddress, parseAddress } from '../addressing/maple-address';
 import { editRouteCommands, viewRouteCommands } from '../addressing/route-address';
-import { errorMessage } from '../util/errors';
+import { errorMessage } from '@maple-ui';
 import type { AssetRenameCapability, RenameCollision } from './asset-rename-capability';
 
 @Injectable({ providedIn: 'root' })

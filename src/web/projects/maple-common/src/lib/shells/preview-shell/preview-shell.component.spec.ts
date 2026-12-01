@@ -11,7 +11,7 @@ import { of } from 'rxjs';
 import { PreviewShellComponent } from './preview-shell.component';
 import { LibraryStateService } from '../../state/library-state.service';
 import { viewRouteCommands, editRouteCommands } from '../../addressing/route-address';
-import { STORAGE_KEYS } from '../../util/typed-storage';
+import { STORAGE_KEYS } from '@maple-ui';
 import { STUB_ASSET, setupFixture } from './preview-shell.test-helpers';
 
 // This spec constructs the real PreviewShellComponent, which reads/writes

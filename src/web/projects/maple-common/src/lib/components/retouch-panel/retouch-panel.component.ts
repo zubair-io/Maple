@@ -16,14 +16,11 @@
 // their own, all as `repair`-class transactions.
 
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { MuiButtonComponent } from '../../ui/button/mui-button.component';
-import { MuiListRowComponent } from '../../ui/list-row/mui-list-row.component';
-import { MuiLivingSliderComponent } from '../../ui/living-slider/mui-living-slider.component';
-import {
-  MuiSegmentedToggleComponent,
-  type MuiSegmentedToggleOption,
-} from '../../ui/segmented-toggle/mui-segmented-toggle.component';
-import { MuiTextComponent } from '../../ui/text/mui-text.component';
+import { MuiButtonComponent } from '@maple-ui';
+import { MuiListRowComponent } from '@maple-ui';
+import { MuiLivingSliderComponent } from '@maple-ui';
+import { MuiSegmentedToggleComponent, type MuiSegmentedToggleOption } from '@maple-ui';
+import { MuiTextComponent } from '@maple-ui';
 import type { RetouchKind } from '../../models/retouch-spot';
 import { RetouchSessionService } from '../retouch-overlay/retouch-session.service';
 

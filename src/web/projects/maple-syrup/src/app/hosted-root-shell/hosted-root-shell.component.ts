@@ -1,12 +1,7 @@
 import { ChangeDetectionStrategy, Component, inject } from '@angular/core';
 import { RouterOutlet } from '@angular/router';
-import {
-  AppUpdateService,
-  GpuFallbackNoticeService,
-  MuiStatusTextComponent,
-  MuiToastContainerComponent,
-  SidecarSaveStateService,
-} from '@maple-common';
+import { AppUpdateService, GpuFallbackNoticeService, SidecarSaveStateService } from '@maple-common';
+import { MuiStatusTextComponent, MuiToastContainerComponent } from '@maple-ui';
 
 /** Hosted root composition. Server discovery/LAN handoff is deliberately not
  * imported, which keeps its auth and companion-server graph out of this app. */

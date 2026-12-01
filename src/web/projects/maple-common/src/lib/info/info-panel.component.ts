@@ -64,7 +64,7 @@ import {
   HOSTED_INFO_EXIF_TAGS,
   hostedInfoFields,
 } from './hosted-info-exif';
-import { MuiTextComponent } from '../ui/text/mui-text.component';
+import { MuiTextComponent } from '@maple-ui';
 import { INFO_PANEL_EXTENSION } from './info-panel-extension';
 import {
   cameraLocationRows,
@@ -73,12 +73,12 @@ import {
   toHistogramBins,
   toMuiFlagState,
 } from './info-panel.vm';
-import { MuiButtonComponent } from '../ui/button/mui-button.component';
-import { MuiHistogramComponent } from '../ui/histogram/mui-histogram.component';
-import { MuiKeywordRowComponent } from '../ui/keyword-row/mui-keyword-row.component';
-import { MuiLabelValueGridComponent } from '../ui/label-value-grid/mui-label-value-grid.component';
-import { MuiRatingFlagsComponent } from '../ui/rating-flags/mui-rating-flags.component';
-import type { MuiRatingFlagState } from '../ui/rating-flags/mui-rating-flags.component';
+import { MuiButtonComponent } from '@maple-ui';
+import { MuiHistogramComponent } from '@maple-ui';
+import { MuiKeywordRowComponent } from '@maple-ui';
+import { MuiLabelValueGridComponent } from '@maple-ui';
+import { MuiRatingFlagsComponent } from '@maple-ui';
+import type { MuiRatingFlagState } from '@maple-ui';
 
 @Component({
   selector: 'app-info-panel',

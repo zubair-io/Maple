@@ -31,7 +31,7 @@
 // fetcher in follow-up tickets.
 
 import { Injectable, effect, signal } from '@angular/core';
-import { STORAGE_KEYS, TypedStorage } from '../util/typed-storage';
+import { STORAGE_KEYS, TypedStorage } from '@maple-ui';
 
 export type SortKey = 'date' | 'name';
 // `'edited'` added in responsive-program S2 (#623) to back the new

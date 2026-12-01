@@ -252,7 +252,7 @@ def dependencies(path):
             {"android"}
             if path.startswith(
                 (
-                    "src/web/projects/maple-common/src/lib/icons/",
+                    "src/web/projects/maple-ui/src/lib/icons/",
                     "src/web/projects/maple-common/src/lib/maple-cache/",
                 )
             )

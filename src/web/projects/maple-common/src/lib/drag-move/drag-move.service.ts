@@ -45,7 +45,7 @@ import { FolderOccupancyService } from '../stack/folder-occupancy.service';
 import { StackPairOpsService } from '../stack/stack-pair-ops.service';
 import type { SidebarEntry } from '../models/folder';
 import { childAddress, parseAddress } from '../addressing/maple-address';
-import { errorMessage } from '../util/errors';
+import { errorMessage } from '@maple-ui';
 import type {
   DragMoveCapability,
   DragMoveCollisionPolicy,

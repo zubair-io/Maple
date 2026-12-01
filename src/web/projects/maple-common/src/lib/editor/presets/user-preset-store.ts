@@ -11,7 +11,7 @@
 // implementation, with documents stored verbatim so unknown fields from
 // newer schema versions round-trip untouched (the passthrough rule).
 
-import { openDb, reqToPromise, txDone } from '../../util/idb';
+import { openDb, reqToPromise, txDone } from '@maple-ui';
 import type { PresetFields } from './preset-model';
 
 /** A stored user-preset document: the canonical preset shape plus the

@@ -61,8 +61,8 @@ import {
 } from '@angular/core';
 import { LibraryStateService } from '../../state/library-state.service';
 import { EditorStateService } from '../../editor/editor-state.service';
-import { MuiLivingSliderComponent } from '../../ui/living-slider/mui-living-slider.component';
-import { MuiTextComponent } from '../../ui/text/mui-text.component';
+import { MuiLivingSliderComponent } from '@maple-ui';
+import { MuiTextComponent } from '@maple-ui';
 import { ADJUSTMENT_RANGES, type AdjustmentModel } from '../../models/adjustment-model';
 import { DEFAULT_LENS_CORRECTION_CAPABILITY } from '../../state/library-store-lens-corrections';
 import { LensProfileImportComponent } from './lens-profile-import.component';
