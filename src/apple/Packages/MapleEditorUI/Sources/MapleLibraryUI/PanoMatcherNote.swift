@@ -3,7 +3,7 @@
 // cannot load no longer fails the merge; this tells the user it was skipped
 // and links to Settings → Pano, where it is set up.
 
-import MapleCore
+import MapleLibrary
 import MapleUI
 import SwiftUI
 

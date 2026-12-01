@@ -18,7 +18,7 @@
 // environment action (`AppShell+AssetRename.swift`) — this view is display
 // + local edit-field state only.
 
-import MapleCore
+import MapleLibrary
 import MapleTheme
 import SwiftUI
 

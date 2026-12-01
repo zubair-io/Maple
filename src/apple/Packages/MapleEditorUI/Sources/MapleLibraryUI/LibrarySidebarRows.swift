@@ -1,6 +1,6 @@
 // LibrarySidebarRows.swift — the row and header views the sources tree is built from
 
-import MapleCore
+import MapleLibrary
 import MapleTheme
 import MapleUI
 import Photos

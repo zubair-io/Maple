@@ -25,7 +25,7 @@
 
 import CoreImage
 import Foundation
-import MapleCore
+import MapleLibrary
 import Observation
 
 /// A rendered export written to disk, ready for the share sheet.

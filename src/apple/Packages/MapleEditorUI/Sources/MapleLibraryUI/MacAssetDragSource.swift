@@ -1,6 +1,6 @@
 #if os(macOS)
   import AppKit
-  import MapleCore
+  import MapleLibrary
   import SwiftUI
 
   /// SwiftUI's original `.draggable` carries one item. AppKit provides one

@@ -1,4 +1,4 @@
-import MapleCore
+import MapleLibrary
 import SwiftUI
 
 private struct BatchAdjustmentLibraryKey: EnvironmentKey {

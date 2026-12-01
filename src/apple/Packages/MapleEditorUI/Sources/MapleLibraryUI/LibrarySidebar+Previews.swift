@@ -1,6 +1,6 @@
 // LibrarySidebar+Previews.swift — the sidebar's preview (#139)
 
-import MapleCore
+import MapleLibrary
 import MapleTheme
 import MapleUI
 import Photos

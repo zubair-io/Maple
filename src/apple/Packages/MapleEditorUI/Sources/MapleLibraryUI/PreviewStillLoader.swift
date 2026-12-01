@@ -11,7 +11,7 @@
 
 import CoreGraphics
 import MapleCanvasUI
-import MapleCore
+import MapleLibrary
 import Observation
 
 @MainActor

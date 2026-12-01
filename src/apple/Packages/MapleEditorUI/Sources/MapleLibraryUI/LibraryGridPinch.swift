@@ -2,7 +2,7 @@
 // interpolates between two column counts for the phone library grid.
 
 #if os(iOS)
-  import MapleCore
+  import MapleLibrary
   import SwiftUI
   import UIKit
 

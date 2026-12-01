@@ -7,6 +7,7 @@
 import XCTest
 import CoreGraphics
 @testable import MapleCore
+@testable import MapleLibrary
 @testable import MapleRender
 
 final class CropGeometryTests: XCTestCase {

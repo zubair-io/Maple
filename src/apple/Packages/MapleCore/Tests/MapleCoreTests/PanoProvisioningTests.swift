@@ -14,6 +14,7 @@
 import Testing
 import Foundation
 @testable import MapleCore
+@testable import MapleLibrary
 @testable import MapleFormats
 @testable import MapleRender
 

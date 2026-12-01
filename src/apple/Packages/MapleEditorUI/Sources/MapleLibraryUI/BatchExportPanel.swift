@@ -2,7 +2,7 @@ import MapleTheme
 // BatchExportPanel.swift — batch photo output to Files/Photos/share (#3852).
 
 #if os(iOS)
-  import MapleCore
+  import MapleLibrary
   import MapleUI
   import SwiftUI
   import UIKit

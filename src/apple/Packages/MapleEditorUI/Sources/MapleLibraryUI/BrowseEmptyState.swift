@@ -11,7 +11,7 @@
 // (BrowseGrid+VM.swift, issue #192); this view only maps the returned
 // case onto a SwiftUI subtree.
 
-import MapleCore
+import MapleLibrary
 import MapleTheme
 import MapleUI
 import SwiftUI

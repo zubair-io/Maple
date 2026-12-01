@@ -9,7 +9,7 @@
 // default when full resolution would not fit, or on an iPhone when it would
 // take more than the phone share of available memory; the user can override it.
 
-import MapleCore
+import MapleLibrary
 import SwiftUI
 
 struct PanoOutputSizeSection: View {

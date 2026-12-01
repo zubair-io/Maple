@@ -1,6 +1,6 @@
 #if os(macOS)
   import AppKit
-  import MapleCore
+  import MapleLibrary
   import UniformTypeIdentifiers
 
   /// Each photo is one pasteboard item: Finder gets a file URL or file promise,

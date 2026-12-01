@@ -11,7 +11,7 @@
 // instead plugged in through `PhotoGrid`'s `renameOverlay` hook, opt-in the same way
 // `contextMenuItems`/`dragPayload` already are.
 
-import MapleCore
+import MapleLibrary
 import MapleTheme
 import SwiftUI
 

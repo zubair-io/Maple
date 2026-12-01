@@ -16,7 +16,7 @@
 // them means AppShell only has to rebuild one value per render instead of
 // keeping several environment keys in sync.
 
-import MapleCore
+import MapleLibrary
 import SwiftUI
 
 /// Snapshot of the rename affordance's state + actions for the current

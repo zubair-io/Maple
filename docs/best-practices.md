@@ -231,7 +231,7 @@ are inventoried under #3686 / #3899 and checked by the Apple CI gate.
 
 ### Module boundary
 
-Shared domain logic belongs in MapleCore, not in the app target — `src/apple/Packages/MapleCore/Sources/MapleCore/BrowseViewModel.swift` is the pattern. Platform `#if` guards are confined to views. MapleUI stays free of both: no MapleCore import, no app-specific types.
+Shared domain logic belongs in MapleCore, not in the app target — `src/apple/Packages/MapleCore/Sources/MapleLibrary/ViewModels/BrowseViewModel.swift` is the pattern. Platform `#if` guards are confined to views. MapleUI stays free of both: no MapleCore import, no app-specific types.
 
 ### `@Observable` state, actor-isolated I/O
 

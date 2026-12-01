@@ -7,7 +7,7 @@
 
 import CoreGraphics
 import MapleTheme
-import MapleCore
+import MapleLibrary
 import MapleUI
 import SwiftUI
 

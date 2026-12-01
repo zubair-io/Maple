@@ -10,26 +10,26 @@ Three local packages under `src/apple/Packages`, in the order they depend on eac
 
 **The core, `MapleCore`.** No UI.
 
-| Module                                                     | Holds                                                                                           | May import                       |
-| ---------------------------------------------------------- | ----------------------------------------------------------------------------------------------- | -------------------------------- |
-| `MapleEditModel`                                           | The adjustment model, tools and their ranges, generated constants                               | nothing of ours                  |
-| `MapleFormats`                                             | Assets, sidecars and XMP, file formats, sidecar paths                                           | `MapleEditModel`                 |
-| `MapleRender`                                              | The edit session, editor state, the render pipeline and its caches                              | `MapleEditModel`, `MapleFormats` |
-| `MapleSources`                                             | The image-source protocol and file operations                                                   | the three above                  |
-| `MapleSourceSMB`, `MapleSourcePhotos`, `MapleSourceImmich` | One module per backend                                                                          | the four above                   |
-| `MapleLibrary`                                             | Library-side models that are not views                                                          | the first four                   |
-| `MapleCore`                                                | The umbrella: re-exports every module above, and holds the browse and batch view models for now | all of them                      |
+| Module                                                     | Holds                                                                                                                | May import                                        |
+| ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| `MapleEditModel`                                           | The adjustment model, tools and their ranges, generated constants                                                    | nothing of ours                                   |
+| `MapleFormats`                                             | Assets, sidecars and XMP, file formats, sidecar paths                                                                | `MapleEditModel`                                  |
+| `MapleRender`                                              | The edit session, editor state, the render pipeline and its caches                                                   | `MapleEditModel`, `MapleFormats`                  |
+| `MapleSources`                                             | The image-source protocol and file operations                                                                        | the three above                                   |
+| `MapleSourceSMB`, `MapleSourcePhotos`, `MapleSourceImmich` | One module per backend                                                                                               | the four above                                    |
+| `MapleLibrary`                                             | The library without its views: the browse and batch view models, grid filters, saved folders and last-source restore | `MapleRender`, `MapleSources`, the three backends |
+| `MapleCore`                                                | The umbrella: re-exports every module above and holds the agent bridge                                               | all of them                                       |
 
 **The design system, `MapleUI`.** Components that take plain values and closures and know nothing of the core. One module per tier (`MapleUIAtoms`, `MapleUIMolecules`, `MapleUITemplates`, `MapleUIOrganisms`, `MapleUIPages`), each importing only earlier tiers, and the `MapleUI` umbrella over them. It may not import the core or any view module.
 
 **The view modules, package `MapleEditorUI`.** The app's own views, bound to the core.
 
-| Module           | Holds                                                                                                              | May import                                                         |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------ |
-| `MapleTheme`     | The app's SwiftUI tokens                                                                                           | `MapleEditModel`                                                   |
-| `MapleCanvasUI`  | The image canvas and what the editor and library both show around it                                               | `MapleTheme`, `MapleUI`, `MapleRender`, `MapleSourcePhotos`        |
-| `MapleEditorUI`  | The editor: the editor screen and every view it is built from                                                      | `MapleTheme`, `MapleCanvasUI`, `MapleUI`, `MapleRender`            |
-| `MapleLibraryUI` | The library: sources tree, browse grid, detail and info panel, preview, batch and file-operation sheets, export UI | `MapleTheme`, `MapleCanvasUI`, `MapleUI`, the `MapleCore` umbrella |
+| Module           | Holds                                                                                                              | May import                                                  |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
+| `MapleTheme`     | The app's SwiftUI tokens                                                                                           | `MapleEditModel`                                            |
+| `MapleCanvasUI`  | The image canvas and what the editor and library both show around it                                               | `MapleTheme`, `MapleUI`, `MapleRender`, `MapleSourcePhotos` |
+| `MapleEditorUI`  | The editor: the editor screen and every view it is built from                                                      | `MapleTheme`, `MapleCanvasUI`, `MapleUI`, `MapleRender`     |
+| `MapleLibraryUI` | The library: sources tree, browse grid, detail and info panel, preview, batch and file-operation sheets, export UI | `MapleTheme`, `MapleCanvasUI`, `MapleUI`, `MapleLibrary`    |
 
 Rules that hold across all of them, each enforced by `tools/check_module_layers.py`:
 
@@ -81,10 +81,10 @@ An app that owns the editor's state itself uses the view directly: `EditorView(s
 
 ## Presenting the library from another app
 
-Depend on the `MapleLibraryUI` product and the `MapleCore` umbrella. The parts are separate views; the app lays them out and navigates between them.
+Depend on the `MapleLibraryUI` and `MapleLibrary` products. Neither needs the `MapleCore` umbrella, so the agent bridge stays out of a second app. The parts are separate views; the app lays them out and navigates between them.
 
 ```swift
-import MapleCore
+import MapleLibrary
 import MapleLibraryUI
 import SwiftUI
 

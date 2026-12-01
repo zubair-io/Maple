@@ -1,6 +1,6 @@
 // PreviewView+Previews.swift — a preview of the fast static preview
 
-import MapleCore
+import MapleLibrary
 import MapleCanvasUI
 import MapleTheme
 import MapleUI

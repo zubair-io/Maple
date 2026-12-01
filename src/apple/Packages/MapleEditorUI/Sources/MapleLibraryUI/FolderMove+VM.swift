@@ -16,7 +16,7 @@
 // with an injected loader — no filesystem, no SMB.
 
 import Foundation
-import MapleCore
+import MapleLibrary
 import Observation
 
 @MainActor

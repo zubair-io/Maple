@@ -9,7 +9,7 @@
 // separation as every other sheet in this app ("AppShell owns actions,
 // views declarative").
 
-import MapleCore
+import MapleLibrary
 import MapleTheme
 import MapleUI
 import SwiftUI

@@ -2,6 +2,7 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
+@testable import MapleLibrary
 
 /// #4705: byte-identical RAWs at `/photo.dng` and `/Backup/photo.dng` share a
 /// content id. Every mutation must address the listed file, never the id.

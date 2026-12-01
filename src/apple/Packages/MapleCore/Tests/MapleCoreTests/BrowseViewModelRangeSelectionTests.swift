@@ -1,5 +1,6 @@
 import Testing
 @testable import MapleCore
+@testable import MapleLibrary
 
 @MainActor
 struct BrowseViewModelRangeSelectionTests {

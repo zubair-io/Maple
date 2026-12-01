@@ -1,7 +1,7 @@
 // BrowseGrid+TrashReveal.swift — moving the grid's selection to the trash (#2653) and
 // revealing it in Finder (#2658).
 
-import MapleCore
+import MapleLibrary
 import MapleCanvasUI
 import MapleTheme
 import MapleUI

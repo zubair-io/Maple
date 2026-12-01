@@ -1,5 +1,5 @@
 import CoreTransferable
-import MapleCore
+import MapleLibrary
 import SwiftUI
 
 /// Prefer internal selection identity when an outgoing drag also carries file URLs.

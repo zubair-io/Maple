@@ -12,7 +12,7 @@
 // §4.4). Both are hosted as a window-level `.overlay` because Overlay Shell
 // paints its own scrim rather than living inside a system sheet.
 
-import MapleCore
+import MapleLibrary
 import MapleUI
 import SwiftUI
 

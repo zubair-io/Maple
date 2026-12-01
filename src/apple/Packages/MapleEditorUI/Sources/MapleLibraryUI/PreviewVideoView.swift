@@ -1,6 +1,6 @@
 import AVKit
 import MapleTheme
-import MapleCore
+import MapleLibrary
 import MapleUI
 import SwiftUI
 

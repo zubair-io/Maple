@@ -1,5 +1,5 @@
 import Foundation
-import MapleCore
+import MapleLibrary
 
 /// Full image's lookup for the partner clip of an Apple Live Photo pair
 /// (#5448, #5544). The still names its partner in the folder listing, so the

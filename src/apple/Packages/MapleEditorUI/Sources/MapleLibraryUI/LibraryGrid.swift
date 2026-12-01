@@ -25,7 +25,7 @@
 #if os(iOS)
 
   import MapleCanvasUI
-  import MapleCore
+  import MapleLibrary
   import MapleTheme
   import SwiftUI
   #if canImport(UIKit)

@@ -5,7 +5,7 @@
 // has, so a change refreshes the preview without matching again. The slider
 // commits when the drag ends (not on every step), the toggle at once.
 
-import MapleCore
+import MapleLibrary
 import MapleUI
 import SwiftUI
 

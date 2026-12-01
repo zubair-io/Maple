@@ -90,11 +90,22 @@ let package = Package(
     ),
     .target(name: "MapleSourcePhotos", dependencies: ["MapleSources"]),
     .target(name: "MapleSourceImmich", dependencies: ["MapleSources", "MapleImmichKit"]),
-    // Browse-side values: grid items and filters, the session buffer, batch metadata
-    // fields and the rename template engine.
+    // The library: grid items and filters, the session buffer, the browse and batch
+    // view models, saved folders and last-source restore. It sits on the render
+    // module and every source backend, since browsing opens sessions on any of them.
     .target(
       name: "MapleLibrary",
-      dependencies: ["MapleSources", "MapleFormats", "RawPipeline"]
+      dependencies: [
+        "MapleEditModel",
+        "MapleFormats",
+        "MapleImmichKit",
+        "MapleRender",
+        "MapleSourceImmich",
+        "MapleSourcePhotos",
+        "MapleSourceSMB",
+        "MapleSources",
+        "RawPipeline",
+      ]
     ),
     .target(
       name: "MapleCore",

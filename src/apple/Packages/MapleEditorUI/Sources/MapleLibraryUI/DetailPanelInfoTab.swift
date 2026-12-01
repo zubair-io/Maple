@@ -16,7 +16,7 @@
 // panel's own rows render through `CameraLocationGrid`, which now
 // delegates to MapleUI's `MuiLabelValueGrid`.
 
-import MapleCore
+import MapleLibrary
 import SwiftUI
 
 // MARK: - InfoTab

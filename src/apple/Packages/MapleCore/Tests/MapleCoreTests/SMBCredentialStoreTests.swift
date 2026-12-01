@@ -7,6 +7,7 @@
 
 import XCTest
 @testable import MapleCore
+@testable import MapleLibrary
 
 final class SMBCredentialStoreTests: XCTestCase {
 

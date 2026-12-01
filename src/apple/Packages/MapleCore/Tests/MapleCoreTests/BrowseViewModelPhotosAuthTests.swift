@@ -9,6 +9,7 @@ import Foundation
 import Testing
 
 @testable import MapleCore
+@testable import MapleLibrary
 
 @MainActor
 struct BrowseViewModelPhotosAuthTests {

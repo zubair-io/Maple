@@ -9,6 +9,7 @@
 import Testing
 
 @testable import MapleCore
+@testable import MapleLibrary
 
 // MARK: - BrowseViewModelMultiSelectTests
 

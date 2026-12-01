@@ -15,7 +15,7 @@
 // `LibraryGrid` can render the same overlay — it was `private` here, and
 // phone consequently had no empty state at all.
 
-import MapleCore
+import MapleLibrary
 import MapleCanvasUI
 import MapleTheme
 import MapleUI

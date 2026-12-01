@@ -12,7 +12,7 @@
 // Replaces the two hand-rolled cells this consolidates: `BrowseGrid`'s 3:2
 // `FolderCell` and `LibraryGrid`'s square `LibraryFolderCell`.
 
-import MapleCore
+import MapleLibrary
 import MapleTheme
 import MapleUI
 import SwiftUI

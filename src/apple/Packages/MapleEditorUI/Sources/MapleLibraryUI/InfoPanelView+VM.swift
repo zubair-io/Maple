@@ -13,7 +13,7 @@
 //     fallback per row. Body folds Make + Model into one row.
 
 import Foundation
-import MapleCore
+import MapleLibrary
 
 // MARK: - InfoPanelVM
 

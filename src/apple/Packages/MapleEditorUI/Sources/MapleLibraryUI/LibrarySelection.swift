@@ -8,7 +8,7 @@
 // underlying source-level identity so the app re-opens there.
 
 import Foundation
-import MapleCore
+import MapleLibrary
 
 public enum LibrarySelection: Hashable {
     case none

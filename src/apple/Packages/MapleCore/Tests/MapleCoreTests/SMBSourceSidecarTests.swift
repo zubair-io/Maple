@@ -16,6 +16,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleLibrary
 @testable import MapleSourceSMB
 
 final class SMBSourceSidecarTests: XCTestCase {

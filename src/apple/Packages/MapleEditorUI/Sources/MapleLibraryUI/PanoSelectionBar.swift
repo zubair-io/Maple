@@ -17,7 +17,7 @@
 // `.accessibilityHint` modifier after construction — the last one applied
 // wins, overriding `MuiButton`'s own default (its visible label text).
 
-import MapleCore
+import MapleLibrary
 import MapleUI
 import SwiftUI
 

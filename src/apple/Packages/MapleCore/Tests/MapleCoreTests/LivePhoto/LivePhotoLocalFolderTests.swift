@@ -2,6 +2,7 @@ import Foundation
 import XCTest
 
 @testable import MapleCore
+@testable import MapleLibrary
 
 /// #5544: a local folder pairs its Live Photos by content identifier, read from real files.
 @MainActor

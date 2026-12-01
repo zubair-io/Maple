@@ -5,7 +5,7 @@
 // (`vm.applyResults`) — partial failure is reported per file, never
 // collapsed into one pass/fail alert.
 
-import MapleCore
+import MapleLibrary
 import MapleUI
 import SwiftUI
 

@@ -16,7 +16,7 @@
 // Selection state is UI-only (`@Binding var selection: LibrarySelection`).
 // Callbacks fire when a row is activated; the shell does the actual work.
 
-import MapleCore
+import MapleLibrary
 import MapleTheme
 import MapleUI
 import Photos

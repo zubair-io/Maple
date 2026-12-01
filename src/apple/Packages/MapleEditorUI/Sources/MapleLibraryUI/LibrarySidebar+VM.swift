@@ -12,7 +12,7 @@
 // gate in CI enforces it.
 
 import Foundation
-import MapleCore
+import MapleLibrary
 
 /// Namespace for pure `LibrarySidebar` derivations.
 enum LibrarySidebarVM {

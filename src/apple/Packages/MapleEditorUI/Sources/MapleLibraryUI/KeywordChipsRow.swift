@@ -12,7 +12,7 @@
 // pattern with an inline field that's always there. The `setKeywords`
 // write-through contract is unchanged.
 
-import MapleCore
+import MapleLibrary
 import MapleTheme
 import MapleUI
 import SwiftUI

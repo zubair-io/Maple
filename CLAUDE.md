@@ -49,7 +49,8 @@ src/
     MapleTests/ MapleUITests/ # App-target tests; XCUITest visual harnesses
     Packages/MapleCore/       # One package, one module per layer (docs/apple.md § MapleCore):
                               #   MapleEditModel, MapleFormats, MapleRender, MapleSources,
-                              #   MapleSourceSMB/Photos/Immich, MapleLibrary, MapleCore umbrella
+                              #   MapleSourceSMB/Photos/Immich, MapleLibrary (browse and batch view models),
+                              #   MapleCore umbrella (re-exports and the agent bridge)
     Packages/MapleUI/         # Design-system components (Mui* views), one module per tier
                               #   (MapleUIAtoms … MapleUIPages) behind the MapleUI umbrella
     Packages/MapleEditorUI/   # The app's view modules: MapleTheme, MapleCanvasUI, MapleEditorUI, MapleLibraryUI

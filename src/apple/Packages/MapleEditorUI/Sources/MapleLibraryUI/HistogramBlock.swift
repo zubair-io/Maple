@@ -12,7 +12,7 @@
 // placeholder once the data lands, so the inspector never jumps; an in-place
 // edit keeps the prior curves visible through the recompute (no mid-edit flash).
 
-import MapleCore
+import MapleLibrary
 import MapleCanvasUI
 import MapleTheme
 import SwiftUI

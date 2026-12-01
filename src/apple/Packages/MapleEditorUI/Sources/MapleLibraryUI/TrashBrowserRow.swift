@@ -2,7 +2,7 @@
 // over `MapleCore.TrashedItem` (Local/SMB).
 
 import Foundation
-import MapleCore
+import MapleLibrary
 
 public struct TrashBrowserRow: Identifiable, Equatable {
     public let id: String

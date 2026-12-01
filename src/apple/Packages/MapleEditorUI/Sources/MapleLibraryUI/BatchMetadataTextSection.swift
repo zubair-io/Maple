@@ -6,7 +6,7 @@
 // Ticket #1629 / epic #1575.
 
 import SwiftUI
-import MapleCore
+import MapleLibrary
 
 // MARK: - BatchMetadataTextSection
 

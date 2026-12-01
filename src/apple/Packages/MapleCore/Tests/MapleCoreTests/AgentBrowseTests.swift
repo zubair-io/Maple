@@ -5,6 +5,7 @@ import MapleAgentWire
 import XCTest
 
 @testable import MapleCore
+@testable import MapleLibrary
 
 @MainActor
 final class AgentBrowseTests: XCTestCase {
