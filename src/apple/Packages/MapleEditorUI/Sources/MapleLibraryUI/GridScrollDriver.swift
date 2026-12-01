@@ -22,14 +22,17 @@ public struct GridScrollTarget {
     let view: NSScrollView
 
     public static func find() -> GridScrollTarget? {
-      NSApp.windows
-        .compactMap(\.contentView)
-        .flatMap { descendants(of: $0) }
-        .compactMap { $0 as? NSScrollView }
-        .filter { $0.documentView?.isFlipped == true }
-        .map(GridScrollTarget.init)
-        .filter { $0.maximumOffset - $0.minimumOffset > $0.viewport.height }
-        .max { $0.rank < $1.rank }
+      let contentViews: [NSView] = NSApp.windows.compactMap(\.contentView)
+      let views: [NSView] = contentViews.flatMap { descendants(of: $0) }
+      let scrollViews: [NSScrollView] = views.compactMap { $0 as? NSScrollView }
+      let flipped: [NSScrollView] = scrollViews.filter { $0.documentView?.isFlipped == true }
+      let targets: [GridScrollTarget] = flipped.map { GridScrollTarget(view: $0) }
+      let scrollable: [GridScrollTarget] = targets.filter { (target: GridScrollTarget) -> Bool in
+        target.maximumOffset - target.minimumOffset > target.viewport.height
+      }
+      return scrollable.max { (lhs: GridScrollTarget, rhs: GridScrollTarget) -> Bool in
+        lhs.rank < rhs.rank
+      }
     }
 
     private static func descendants(of view: NSView) -> [NSView] {
