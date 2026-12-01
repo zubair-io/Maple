@@ -17,11 +17,11 @@ import SwiftUI
 /// or inspector is taller on some libraries but never wider. Where panes are
 /// equally wide, the one with the most to scroll is the 500-photo grid.
 @MainActor
-struct GridScrollTarget {
+public struct GridScrollTarget {
   #if os(macOS)
     let view: NSScrollView
 
-    static func find() -> GridScrollTarget? {
+    public static func find() -> GridScrollTarget? {
       NSApp.windows
         .compactMap(\.contentView)
         .flatMap { descendants(of: $0) }
@@ -36,20 +36,20 @@ struct GridScrollTarget {
       view.subviews.flatMap { [$0] + descendants(of: $0) }
     }
 
-    var viewport: CGSize { view.contentView.bounds.size }
-    var minimumOffset: Double { -view.contentInsets.top }
-    var maximumOffset: Double {
+    public var viewport: CGSize { view.contentView.bounds.size }
+    public var minimumOffset: Double { -view.contentInsets.top }
+    public var maximumOffset: Double {
       (view.documentView?.frame.maxY ?? 0) - viewport.height + view.contentInsets.bottom
     }
-    var offset: Double {
+    public var offset: Double {
       get { view.contentView.bounds.origin.y }
       nonmutating set {
         view.contentView.scroll(to: NSPoint(x: view.contentView.bounds.origin.x, y: newValue))
         view.reflectScrolledClipView(view.contentView)
       }
     }
-    var displayMaximumHz: Int { view.window?.screen?.maximumFramesPerSecond ?? 0 }
-    var framesVisible: Bool {
+    public var displayMaximumHz: Int { view.window?.screen?.maximumFramesPerSecond ?? 0 }
+    public var framesVisible: Bool {
       let session = CGSessionCopyCurrentDictionary() as? [String: Any]
       let locked = session?["CGSSessionScreenIsLocked"] as? Bool ?? false
       return CGDisplayIsAsleep(CGMainDisplayID()) == 0 && !locked
@@ -85,7 +85,7 @@ struct GridScrollTarget {
   #else
     let view: UIScrollView
 
-    static func find() -> GridScrollTarget? {
+    public static func find() -> GridScrollTarget? {
       UIApplication.shared.connectedScenes
         .compactMap { $0 as? UIWindowScene }
         .flatMap(\.windows)
@@ -100,21 +100,21 @@ struct GridScrollTarget {
       view.subviews.flatMap { [$0] + descendants(of: $0) }
     }
 
-    var viewport: CGSize { view.bounds.size }
-    var minimumOffset: Double { -view.adjustedContentInset.top }
-    var maximumOffset: Double {
+    public var viewport: CGSize { view.bounds.size }
+    public var minimumOffset: Double { -view.adjustedContentInset.top }
+    public var maximumOffset: Double {
       view.contentSize.height - viewport.height + view.adjustedContentInset.bottom
     }
-    var offset: Double {
+    public var offset: Double {
       get { view.contentOffset.y }
       nonmutating set {
         view.setContentOffset(CGPoint(x: view.contentOffset.x, y: newValue), animated: false)
       }
     }
-    var displayMaximumHz: Int { view.window?.windowScene?.screen.maximumFramesPerSecond ?? 0 }
+    public var displayMaximumHz: Int { view.window?.windowScene?.screen.maximumFramesPerSecond ?? 0 }
     // iOS takes an app out of the active state before the display sleeps or
     // the device locks, so active and on screen means the frames were shown.
-    var framesVisible: Bool {
+    public var framesVisible: Bool {
       view.window?.isHidden == false && UIApplication.shared.applicationState == .active
     }
 
@@ -142,11 +142,11 @@ extension GridScrollTarget {
 }
 
 @MainActor
-final class GridScrollDriver: NSObject {
-  struct Pass {
-    let frames: [DisplayFrame]
-    let reachedBottom: Bool
-    let stayedVisible: Bool
+public final class GridScrollDriver: NSObject {
+  public struct Pass {
+    public let frames: [DisplayFrame]
+    public let reachedBottom: Bool
+    public let stayedVisible: Bool
   }
 
   private let grid: GridScrollTarget
@@ -162,14 +162,14 @@ final class GridScrollDriver: NSObject {
   private var watchdog: Task<Void, Never>?
   private var continuation: CheckedContinuation<Pass, Never>?
 
-  init(grid: GridScrollTarget, pointsPerSecond: Double) {
+  public init(grid: GridScrollTarget, pointsPerSecond: Double) {
     self.grid = grid
     self.pointsPerSecond = pointsPerSecond
   }
 
   /// A display link stops calling back when the window is hidden or the
   /// display sleeps, so the pass also ends, unfinished, after `limit`.
-  func scrollToBottom(givingUpAfter limit: Duration) async -> Pass {
+  public func scrollToBottom(givingUpAfter limit: Duration) async -> Pass {
     frames.reserveCapacity(16_384)
     return await withCheckedContinuation { continuation in
       self.continuation = continuation

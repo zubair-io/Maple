@@ -24,7 +24,7 @@ import SwiftUI
 /// `RevealFolderAction`'s per-render closure capture) — cheap, and keeps
 /// every consumer reading the SAME state `AppShell` just committed rather
 /// than a stale copy from an earlier render.
-struct AssetRenameContext {
+public struct AssetRenameContext {
   /// The asset currently in edit mode, if any. A filename row compares this
   /// against its own asset's `id` to decide whether to render the static
   /// label or the editable field.
@@ -36,16 +36,32 @@ struct AssetRenameContext {
   /// `nil` when `asset` supports rename; otherwise the user-facing reason
   /// it's disabled (PhotoKit has no user-writable path — design doc: surface
   /// WHY rather than silently hiding or failing).
-  let unsupportedReason: @MainActor (AssetRef) -> String?
-  let begin: @MainActor (AssetRef) -> Void
+  public let unsupportedReason: @MainActor (AssetRef) -> String?
+  public let begin: @MainActor (AssetRef) -> Void
   let cancel: @MainActor () -> Void
   /// `newFilename` is the full desired filename (stem + extension) — the
   /// caller has already resolved any extension-change confirmation before
   /// calling this.
   let commit: @MainActor (AssetRef, String) -> Void
 
+  public init(
+    renamingAssetID: AssetRef.ID?,
+    errorText: String?,
+    unsupportedReason: @escaping @MainActor (AssetRef) -> String?,
+    begin: @escaping @MainActor (AssetRef) -> Void,
+    cancel: @escaping @MainActor () -> Void,
+    commit: @escaping @MainActor (AssetRef, String) -> Void
+  ) {
+    self.renamingAssetID = renamingAssetID
+    self.errorText = errorText
+    self.unsupportedReason = unsupportedReason
+    self.begin = begin
+    self.cancel = cancel
+    self.commit = commit
+  }
+
   /// Convenience for a filename row: is `asset` the one currently editing?
-  @MainActor func isRenaming(_ asset: AssetRef) -> Bool {
+  @MainActor public func isRenaming(_ asset: AssetRef) -> Bool {
     renamingAssetID == asset.id
   }
 }
@@ -55,7 +71,7 @@ private struct AssetRenameContextKey: EnvironmentKey {
 }
 
 extension EnvironmentValues {
-  var assetRename: AssetRenameContext? {
+  public var assetRename: AssetRenameContext? {
     get { self[AssetRenameContextKey.self] }
     set { self[AssetRenameContextKey.self] = newValue }
   }

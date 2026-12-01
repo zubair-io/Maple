@@ -14,9 +14,9 @@ import SwiftUI
   /// the copy was published (#6209).
   @MainActor
   @Observable
-  final class AssetFileClipboard {
+  public final class AssetFileClipboard {
     static let defaultLifetime: Duration = .seconds(4 * 3600)
-    static let shared = AssetFileClipboard()
+    public static let shared = AssetFileClipboard()
 
     /// Set while the originals of a Copy that includes a remote file are being fetched.
     private(set) var progress: AssetCopyProgress?
@@ -180,7 +180,7 @@ import SwiftUI
 
 extension View {
   /// Right-click "Copy" for the photo a surface shows; macOS only.
-  func copyPhotoContextMenu(_ asset: AssetRef, identifier: String) -> some View {
+  public func copyPhotoContextMenu(_ asset: AssetRef, identifier: String) -> some View {
     #if os(macOS)
       contextMenu { CopyPhotosMenuItem(identifier: identifier) { [asset] } }
     #else

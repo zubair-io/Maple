@@ -25,12 +25,16 @@ import SwiftUI
 
 // MARK: - RatingFlagsRow
 
-struct RatingFlagsRow: View {
+public struct RatingFlagsRow: View {
   /// Live EditSession. When `nil`, the row renders disabled (taps do
   /// nothing, opacity drops). Keeps the layout stable across cold-open.
   let session: EditSession?
 
-  var body: some View {
+  public init(session: EditSession?) {
+    self.session = session
+  }
+
+  public var body: some View {
     MuiRatingFlags(
       rating: Binding(
         get: { session?.culling.stars ?? 0 },

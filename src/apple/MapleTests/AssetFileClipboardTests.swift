@@ -2,6 +2,7 @@
   import MapleCore
   import XCTest
   @testable import Maple
+  @testable import MapleLibraryUI
 
   final class AssetFileClipboardTests: XCTestCase {
     private var root: URL!

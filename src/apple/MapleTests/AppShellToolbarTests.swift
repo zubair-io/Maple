@@ -9,6 +9,7 @@ import SwiftUI
 import XCTest
 
 @testable import Maple
+@testable import MapleLibraryUI
 
 @MainActor
 final class AppShellToolbarTests: XCTestCase {

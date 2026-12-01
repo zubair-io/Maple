@@ -1,16 +1,6 @@
 import MapleCore
+import MapleLibraryUI
 import SwiftUI
-
-private struct BatchAdjustmentLibraryKey: EnvironmentKey {
-  static let defaultValue: BatchAdjustmentLibrary? = nil
-}
-
-extension EnvironmentValues {
-  var batchAdjustmentLibrary: BatchAdjustmentLibrary? {
-    get { self[BatchAdjustmentLibraryKey.self] }
-    set { self[BatchAdjustmentLibraryKey.self] = newValue }
-  }
-}
 
 extension AppShell {
   /// Freeze the connected source with the operation. A later navigation must

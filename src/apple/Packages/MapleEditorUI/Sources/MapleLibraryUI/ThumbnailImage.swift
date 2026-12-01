@@ -20,7 +20,7 @@ import SwiftUI
 ///   long edge. Default. Reads as a tightly-packed cover-style grid.
 /// - `.fit`: image scales to FIT inside the square, leaving letterbox /
 ///   pillarbox bars on the short edge. Full content visible.
-enum GridDisplayMode {
+public enum GridDisplayMode {
   case fill
   case fit
 
@@ -33,7 +33,7 @@ enum GridDisplayMode {
   }
 
   /// Toggle helper.
-  var toggled: GridDisplayMode {
+  public var toggled: GridDisplayMode {
     switch self {
     case .fill: return .fit
     case .fit: return .fill
@@ -42,7 +42,7 @@ enum GridDisplayMode {
 
   /// SF Symbol shown on the toolbar button. Convention: show the OPPOSITE
   /// icon as the action target (i.e. while in fill we offer "switch to fit").
-  var toggleIconName: String {
+  public var toggleIconName: String {
     switch self {
     case .fill: return "rectangle.compress.vertical"  // → fit (shrink content)
     case .fit: return "rectangle.expand.vertical"  // → fill (cover cell)
@@ -50,7 +50,7 @@ enum GridDisplayMode {
   }
 
   /// Accessibility label for the toolbar button.
-  var toggleAccessibilityLabel: String {
+  public var toggleAccessibilityLabel: String {
     switch self {
     case .fill: return "Fit images to cell"
     case .fit: return "Fill cells with images"
@@ -76,11 +76,11 @@ enum GridDisplayMode {
 /// the outer `.aspectRatio(1, .fit)` then forces it square at the cell's
 /// offered width, and `.clipShape` cleans up the overflow with rounded
 /// corners.
-struct ThumbnailImage: View {
+public struct ThumbnailImage: View {
   /// Cell corner radius. Shared rather than inlined so the zoom-to-open
   /// hero (#1489) starts at the radius the tile actually has and rounds it
   /// away as it opens.
-  static let cornerRadius: CGFloat = 4
+  public static let cornerRadius: CGFloat = 4
 
   /// The already-decoded thumbnail bitmap, or nil to show the placeholder.
   /// Decoding happens OFF the main actor in the owning cell's `.task` (via
@@ -89,7 +89,7 @@ struct ThumbnailImage: View {
   let image: CGImage?
   let displayMode: GridDisplayMode
 
-  var body: some View {
+  public var body: some View {
     Rectangle()
       .fill(MapleTokens.surfaceAlt)
       .overlay {

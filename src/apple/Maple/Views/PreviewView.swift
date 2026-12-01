@@ -33,6 +33,7 @@
 // `PreviewView+VM.swift` and is unit-tested.
 
 import MapleCore
+import MapleLibraryUI
 import MapleCanvasUI
 import MapleEditorUI
 import MapleTheme

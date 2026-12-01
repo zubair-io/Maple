@@ -8,14 +8,24 @@ import MapleTheme
 import MapleUI
 import SwiftUI
 
-struct AssetRenameField: View {
+public struct AssetRenameField: View {
   let asset: AssetRef
   var font: Font = MapleTokens.Typography.filename
   var idPrefix: String = "rename-field"
 
+  public init(
+    asset: AssetRef,
+    font: Font = MapleTokens.Typography.filename,
+    idPrefix: String = "rename-field"
+  ) {
+    self.asset = asset
+    self.font = font
+    self.idPrefix = idPrefix
+  }
+
   @Environment(\.assetRename) private var renameCtx
 
-  var body: some View {
+  public var body: some View {
     MuiInlineRenameField(
       filename: asset.fullFilename,
       font: font,

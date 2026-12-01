@@ -6,6 +6,7 @@ import Foundation
 import XCTest
 
 @testable import Maple
+@testable import MapleLibraryUI
 
 final class LibraryGridZoomTests: XCTestCase {
 
