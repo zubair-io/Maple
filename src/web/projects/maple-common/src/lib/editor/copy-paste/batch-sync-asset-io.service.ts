@@ -15,9 +15,8 @@ import {
 import type { XmpCulling } from '../../xmp/xmp.types';
 import { PRIMARY_VARIANT_ID } from '../../generated/workflow.generated';
 import { RawPipelineService } from '../../raw-pipeline/raw-pipeline.service';
-import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { API_BASE_URL } from '../../workspace/api-base-url.token';
+import { SERVER_LIBRARY_IO } from '../../workspace/server-library-io';
 import { defaultAdjustmentModel, type AdjustmentModel } from '../../models/adjustment-model';
 import type { MapleFolderHandle } from '../../folder-access/folder-access.types';
 import type { Asset, AssetId } from '../../models/asset';
@@ -38,8 +37,7 @@ export class BatchSyncAssetIO {
   private readonly xmpStore = inject(XmpStoreService);
   private readonly restore = inject(XmpAdjustmentRestoreService);
   private readonly pipeline = inject(RawPipelineService);
-  private readonly http = inject(HttpClient);
-  private readonly base = inject(API_BASE_URL);
+  private readonly server = inject(SERVER_LIBRARY_IO, { optional: true });
 
   private readonly identities = new WeakMap<MapleFolderHandle, Promise<string>>();
 
@@ -132,11 +130,9 @@ export class BatchSyncAssetIO {
     if (this.library.backend === 'self-hosted') {
       const path = this.store.absPathFor(id);
       if (!path) throw new Error('Reopen the source photo in its registered library.');
-      return firstValueFrom(
-        this.http.get<WhiteBalanceBaseline>(`${this.base}/jobs/batch-baseline`, {
-          params: { path },
-        }),
-      );
+      const baseline = this.server?.getWhiteBalanceBaseline;
+      if (!baseline) throw new Error('This server cannot read a camera white balance.');
+      return firstValueFrom(baseline.call(this.server, path));
     }
     const asset = this.store.findAsset(id);
     if (!asset) throw new Error('Reopen the source photo to read its camera white balance.');

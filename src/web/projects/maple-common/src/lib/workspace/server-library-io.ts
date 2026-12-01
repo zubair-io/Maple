@@ -1,6 +1,7 @@
 import { InjectionToken, type WritableSignal } from '@angular/core';
 import type { Observable } from 'rxjs';
 import type { DownloadProgress } from '../addressing/library-source';
+import type { WhiteBalanceBaseline } from '../editor/copy-paste/adjustment-transfer';
 
 export interface ApiFolder {
   id: string;
@@ -56,6 +57,9 @@ export interface ServerLibraryIo {
   /** Whether the signed-in user may browse and move files. A server without
    * per-user file access leaves this out, which means yes. */
   canBrowseFiles?(): boolean;
+  /** The camera's as-shot white balance for the photo at `path`, which a
+   * batch paste needs for photos the browser has not decoded. */
+  getWhiteBalanceBaseline?(path: string): Observable<WhiteBalanceBaseline>;
 }
 
 export const SERVER_LIBRARY_IO = new InjectionToken<ServerLibraryIo | null>('SERVER_LIBRARY_IO');

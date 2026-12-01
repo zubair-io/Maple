@@ -1,10 +1,8 @@
 // subject-mask.service.spec.ts — the web detection source (#3300 slice 3):
 // detect gating, cache → server → register resolution, tolerance, release.
 //
-// The lazily-imported server client (`subject-mask-server-bridge.ts`)
-// resolves through the injector, so a TestBed fake stands in for HttpClient
-// (the lens-profile-import spec's pattern) — the HTTP wire itself is pinned
-// in `subject-mask-server.service.spec.ts`.
+// The server port (`subject-mask-server.ts`) resolves through the injector,
+// so a TestBed fake stands in for the server.
 
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
@@ -19,7 +17,7 @@ import {
   type SubjectMaskRasterCache,
 } from './subject-mask-cache';
 import { SUBJECT_MASK_PNG_DECODER } from './subject-mask-png';
-import { SubjectMaskServer } from './subject-mask-server.service';
+import { SUBJECT_MASK_SERVER } from './subject-mask-server';
 import { SubjectMaskError, SubjectMaskService, bitmapDigestsIn } from './subject-mask.service';
 
 const RECIPE = (digest: string): BitmapRecipe => ({
@@ -97,7 +95,7 @@ describe('SubjectMaskService', () => {
       providers: [
         { provide: LIBRARY_BACKEND, useValue: backend },
         { provide: SUBJECT_MASK_CACHE, useClass: InMemorySubjectMaskCache },
-        { provide: SubjectMaskServer, useValue: server },
+        { provide: SUBJECT_MASK_SERVER, useValue: server },
         {
           provide: SUBJECT_MASK_PNG_DECODER,
           useValue: (png: ArrayBuffer) => {

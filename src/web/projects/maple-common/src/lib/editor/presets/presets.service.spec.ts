@@ -1,22 +1,25 @@
 // presets.service.spec.ts — PresetsService CRUD over both backends
 // (#1115, spec §10.7).
 //
-// Self-hosted: HTTP against /api/presets via HttpTestingController.
+// Server-backed: the `PRESET_SERVER` port, answered by an in-test server.
 // Hosted: the user-preset store — jsdom has no IndexedDB, so
 // `createHostedUserPresetStore` hands back the in-memory variant; the
 // service behavior under test is identical either way.
 
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { type Mock, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { of, throwError } from 'rxjs';
 
-import { LIBRARY_BACKEND } from '../../workspace/library-backend.token';
 import { BUILTIN_PRESETS } from './builtin-presets';
 import type { Preset } from './preset-model';
+import { PRESET_SERVER, type PresetServer, type ServerPresetRow } from './preset-server';
 import { PresetsService } from './presets.service';
 
-function wireRow(id: string, name: string, fields: Record<string, number | string>) {
+function wireRow(
+  id: string,
+  name: string,
+  fields: Record<string, number | string>,
+): ServerPresetRow {
   return {
     id,
     schemaVersion: 1,
@@ -27,36 +30,37 @@ function wireRow(id: string, name: string, fields: Record<string, number | strin
   };
 }
 
-describe('PresetsService (self-hosted backend)', () => {
+/** The error shape a server's JSON `{ error }` body arrives in. */
+const serverError = (message: string) => throwError(() => ({ error: { error: message } }));
+
+describe('PresetsService (server-backed)', () => {
   let svc: PresetsService;
-  let ctrl: HttpTestingController;
+  let server: Record<keyof PresetServer, Mock>;
 
   beforeEach(() => {
+    server = {
+      list: vi.fn(() => of([])),
+      create: vi.fn(),
+      delete: vi.fn(() => of({ ok: true })),
+    };
     TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: LIBRARY_BACKEND, useValue: 'self-hosted' },
-      ],
+      providers: [{ provide: PRESET_SERVER, useValue: server }],
     });
     svc = TestBed.inject(PresetsService);
-    ctrl = TestBed.inject(HttpTestingController);
   });
-
-  afterEach(() => ctrl.verify());
 
   it('exposes the bundled built-ins without any backend call', () => {
     expect(svc.builtins).toBe(BUILTIN_PRESETS);
     expect(svc.builtins.length).toBeGreaterThan(0);
     expect(svc.builtins.every((p) => p.builtIn)).toBe(true);
+    expect(server.list).not.toHaveBeenCalled();
   });
 
-  it('load() GETs /api/presets and sorts case-insensitively', async () => {
-    const p = svc.load();
-    ctrl.expectOne('/api/presets').flush({
-      presets: [wireRow('a1', 'zebra', { contrast: 1 }), wireRow('b2', 'Alpha', { exposure: 1 })],
-    });
-    await p;
+  it('load() lists the server presets and sorts case-insensitively', async () => {
+    server.list.mockReturnValue(
+      of([wireRow('a1', 'zebra', { contrast: 1 }), wireRow('b2', 'Alpha', { exposure: 1 })]),
+    );
+    await svc.load();
     expect(svc.loaded()).toBe(true);
     expect(svc.error()).toBeNull();
     expect(svc.userPresets().map((x) => x.name)).toEqual(['Alpha', 'zebra']);
@@ -64,42 +68,30 @@ describe('PresetsService (self-hosted backend)', () => {
   });
 
   it('load() surfaces a failure on error() and still flips loaded()', async () => {
-    const p = svc.load();
-    ctrl
-      .expectOne('/api/presets')
-      .flush({ error: 'boom' }, { status: 500, statusText: 'Server Error' });
-    await p;
+    server.list.mockReturnValue(serverError('boom'));
+    await svc.load();
     expect(svc.loaded()).toBe(true);
     expect(svc.error()).toBe('boom');
     expect(svc.userPresets()).toEqual([]);
   });
 
-  it('save() POSTs the sparse document and appends the created preset', async () => {
-    const p = svc.save('  My Sunset  ', { contrast: -25 });
-    const req = ctrl.expectOne('/api/presets');
-    expect(req.request.method).toBe('POST');
-    expect(req.request.body).toEqual({
+  it('save() sends the sparse document and appends the created preset', async () => {
+    server.create.mockReturnValue(of(wireRow('c3', 'My Sunset', { contrast: -25 })));
+    const created = await svc.save('  My Sunset  ', { contrast: -25 });
+    expect(server.create).toHaveBeenCalledWith({
       schemaVersion: 1,
       name: 'My Sunset',
       fields: { contrast: -25 },
     });
-    req.flush(wireRow('c3', 'My Sunset', { contrast: -25 }), {
-      status: 201,
-      statusText: 'Created',
-    });
-    const created = await p;
     expect(created).not.toBeNull();
     expect(created!.id).toBe('c3');
     expect(svc.userPresets().map((x) => x.name)).toEqual(['My Sunset']);
     expect(svc.error()).toBeNull();
   });
 
-  it('save() surfaces the server 409 message and returns null', async () => {
-    const p = svc.save('Dupe', { contrast: 1 });
-    ctrl
-      .expectOne('/api/presets')
-      .flush({ error: 'a preset named "Dupe" already exists' }, { status: 409, statusText: 'C' });
-    expect(await p).toBeNull();
+  it('save() surfaces the server duplicate message and returns null', async () => {
+    server.create.mockReturnValue(serverError('a preset named "Dupe" already exists'));
+    expect(await svc.save('Dupe', { contrast: 1 })).toBeNull();
     expect(svc.error()).toBe('a preset named "Dupe" already exists');
   });
 
@@ -112,47 +104,32 @@ describe('PresetsService (self-hosted backend)', () => {
 
     expect(await svc.save('Fine Name', {})).toBeNull();
     expect(svc.error()).toContain('No edited settings');
-    // No HTTP request was issued for any of these — afterEach verify()s.
+    expect(server.create).not.toHaveBeenCalled();
   });
 
-  it('delete() DELETEs by id and drops the row; built-ins refuse', async () => {
-    const loadP = svc.load();
-    ctrl.expectOne('/api/presets').flush({ presets: [wireRow('d4', 'Doomed', { exposure: 1 })] });
-    await loadP;
+  it('delete() deletes by id and drops the row; built-ins refuse', async () => {
+    server.list.mockReturnValue(of([wireRow('d4', 'Doomed', { exposure: 1 })]));
+    await svc.load();
 
-    const target = svc.userPresets()[0];
-    const p = svc.delete(target);
-    const req = ctrl.expectOne('/api/presets/d4');
-    expect(req.request.method).toBe('DELETE');
-    req.flush({ ok: true });
-    expect(await p).toBe(true);
+    expect(await svc.delete(svc.userPresets()[0])).toBe(true);
+    expect(server.delete).toHaveBeenCalledWith('d4');
     expect(svc.userPresets()).toEqual([]);
 
     expect(await svc.delete(BUILTIN_PRESETS[0])).toBe(false);
     expect(svc.error()).toContain('Built-in');
+    expect(server.delete).toHaveBeenCalledTimes(1);
   });
 });
 
 describe('PresetsService (hosted backend, in-memory store)', () => {
   let svc: PresetsService;
-  let ctrl: HttpTestingController;
 
   beforeEach(() => {
-    TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        { provide: LIBRARY_BACKEND, useValue: 'hosted' },
-      ],
-    });
+    TestBed.configureTestingModule({});
     svc = TestBed.inject(PresetsService);
-    ctrl = TestBed.inject(HttpTestingController);
   });
 
-  // The hosted backend must never issue HTTP traffic.
-  afterEach(() => ctrl.verify());
-
-  it('saves, lists, and deletes through the store without HTTP', async () => {
+  it('saves, lists, and deletes through the store, with no server', async () => {
     await svc.load();
     expect(svc.loaded()).toBe(true);
     expect(svc.userPresets()).toEqual([]);

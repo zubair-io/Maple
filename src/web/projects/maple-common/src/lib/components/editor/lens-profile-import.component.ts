@@ -42,7 +42,7 @@ import { MuiCollapsibleComponent } from '@maple-ui';
 import { MuiTextComponent } from '@maple-ui';
 import { lensProfileDigest } from '../../lens/lens-profile-cache';
 import { LENS_PROFILE_MISSING_MESSAGE } from '../../lens/lens-profile-restorer';
-import { uploadServerLensProfile } from '../../lens/lens-profile-server-bridge';
+import { uploadServerLensProfile } from '../../lens/lens-profile-server';
 import type {
   ImportedLensProfile,
   LensProfileResolution,

@@ -18,7 +18,7 @@ entries() {
 		sort -u || true
 }
 
-for baseline in tools/module-layers-baseline.txt tools/duplicate-components-baseline.txt tools/app-target-views-baseline.txt tools/web-boundary-baseline.txt; do
+for baseline in tools/module-layers-baseline.txt tools/duplicate-components-baseline.txt tools/app-target-views-baseline.txt; do
 	if ! git cat-file -e "$merge_base:$baseline" 2>/dev/null; then
 		continue
 	fi

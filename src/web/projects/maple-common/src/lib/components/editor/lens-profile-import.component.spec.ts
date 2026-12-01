@@ -21,7 +21,7 @@ import type {
   LensProfileResolution,
   LensProfileStatus,
 } from '../../lens/lens-profile.types';
-import { LensProfileServer } from '../../lens/lens-profile-server.service';
+import { LENS_PROFILE_SERVER } from '../../lens/lens-profile-server';
 
 const reference = `lcp1:${'a'.repeat(64)}`;
 
@@ -64,9 +64,8 @@ async function fixture(backend: 'hosted' | 'self-hosted' = 'hosted') {
     importLensProfile: vi.fn().mockResolvedValue(profile()),
     lensProfileStatus: signal<LensProfileStatus | null>(null),
   };
-  // The lazily-imported server client (`lens-profile-server-bridge.ts`)
-  // resolves through the injector, so a TestBed fake stands in for HttpClient.
-  const server = { upload: vi.fn(() => of({ reference })), restore: vi.fn() };
+  // The server port resolves through the injector, so a TestBed fake stands in.
+  const server = { upload: vi.fn(() => of({ reference })), download: vi.fn() };
   const library = {
     backend,
     focusedAssetId: focused,
@@ -84,7 +83,7 @@ async function fixture(backend: 'hosted' | 'self-hosted' = 'hosted') {
       { provide: LibraryStateService, useValue: library },
       { provide: EditorStateService, useValue: editor },
       { provide: RawPipelineService, useValue: pipeline },
-      { provide: LensProfileServer, useValue: server },
+      { provide: LENS_PROFILE_SERVER, useValue: server },
     ],
   });
   await TestBed.compileComponents();
