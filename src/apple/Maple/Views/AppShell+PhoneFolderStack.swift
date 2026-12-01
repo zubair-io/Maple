@@ -1,3 +1,4 @@
+import MapleLibraryUI
 // AppShell+PhoneFolderStack.swift — the iPhone Library tab's folder stack
 // (#5674).
 //

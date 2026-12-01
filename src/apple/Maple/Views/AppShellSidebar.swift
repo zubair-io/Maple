@@ -16,6 +16,7 @@
 // dispatch async work, so a binding can't model them.
 
 import MapleCore
+import MapleLibraryUI
 import SwiftUI
 
 struct AppShellSidebar: View {

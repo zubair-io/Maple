@@ -1,6 +1,7 @@
 // AppShell+Immich.swift — opening an Immich server's timeline or album (#6259).
 
 import MapleCore
+import MapleLibraryUI
 import SwiftUI
 
 @MainActor
