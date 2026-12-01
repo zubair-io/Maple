@@ -22,7 +22,7 @@ pre-commit:
     # --- UI tiers, UI/core boundary, duplicate components (#6299). ---
     ui-architecture:
       glob: 'src/{apple,web}/**/*.{swift,ts}'
-      run: python3 tools/check_module_layers.py && python3 tools/check_duplicate_components.py && python3 tools/check_app_target_views.py && python3 tools/check_ui_tokens.py
+      run: python3 tools/check_module_layers.py && python3 tools/check_duplicate_components.py && python3 tools/check_app_target_views.py && python3 tools/check_ui_tokens.py && python3 tools/check_web_layers.py
 
     # --- Prettier (TS/JS/HTML/SCSS/CSS/JSON/YAML/MD). ---
     # Honours src/web/.prettierrc. Resolves `prettier` from PATH first, then
