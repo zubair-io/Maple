@@ -20,7 +20,7 @@ import MapleCore
 
 /// Namespace for pure PreviewView derivations. A caseless enum keeps the
 /// helpers grouped without ever being instantiated. All members are static.
-enum PreviewViewVM {
+public enum PreviewViewVM {
 
   // MARK: - Header max-width (spec §6)
 
@@ -110,7 +110,7 @@ enum PreviewViewVM {
   /// thumbnailProvenance == .photoKit` routes to `.photoKit` regardless of
   /// what `source` happens to be. The `source is PhotoKitSource` check is a
   /// fallback for refs that carry no provenance tag.
-  static func thumbnailSource(
+  public static func thumbnailSource(
     for asset: AssetRef,
     source: (any ImageSource)?
   ) -> ThumbnailSource {

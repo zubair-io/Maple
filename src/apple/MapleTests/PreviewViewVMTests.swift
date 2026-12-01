@@ -18,6 +18,7 @@ import MapleCore
 import XCTest
 
 @testable import Maple
+@testable import MapleLibraryUI
 
 final class PreviewViewVMTests: XCTestCase {
 

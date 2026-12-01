@@ -30,13 +30,18 @@ import UIKit
 import MapleCore
 
 /// Everything the hero needs about the photo being opened.
-struct PreviewHeroSubject: Equatable {
-    let asset: AssetRef
+public struct PreviewHeroSubject: Equatable {
+    public let asset: AssetRef
     /// The tile's bitmap — the same one the grid cell draws — so the hero
     /// starts pixel-identical to the tile and never pops in.
-    let image: CGImage?
+    public let image: CGImage?
 
-    static func == (lhs: Self, rhs: Self) -> Bool {
+    public init(asset: AssetRef, image: CGImage?) {
+        self.asset = asset
+        self.image = image
+    }
+
+    public static func == (lhs: Self, rhs: Self) -> Bool {
         lhs.asset.id == rhs.asset.id && lhs.image === rhs.image
     }
 
@@ -49,13 +54,13 @@ struct PreviewHeroSubject: Equatable {
 
 /// Where the hero is in its life. The still is on screen for `.opening`
 /// and `.closing`; Preview is interactive for `.open`.
-enum PreviewHeroPhase: Equatable {
+public enum PreviewHeroPhase: Equatable {
     case opening
     case open
     case closing
 }
 
-struct PreviewHero<Content: View>: View {
+public struct PreviewHero<Content: View>: View {
     let subject: PreviewHeroSubject
     /// Live window-space frame of the subject's tile (the grid publishes
     /// it for the selected photo). Nil until the grid has laid it out.
@@ -82,12 +87,30 @@ struct PreviewHero<Content: View>: View {
     /// while the photo is in flight.
     var onPhaseChange: (PreviewHeroPhase) -> Void = { _ in }
 
+    public init(
+        subject: PreviewHeroSubject,
+        tileFrame: CGRect?,
+        tileCornerRadius: CGFloat,
+        @ViewBuilder content: @escaping () -> Content,
+        onClosed: @escaping () -> Void,
+        closeRequest: Binding<PreviewHeroCloseRequest?>,
+        onPhaseChange: @escaping (PreviewHeroPhase) -> Void = { _ in }
+    ) {
+        self.subject = subject
+        self.tileFrame = tileFrame
+        self.tileCornerRadius = tileCornerRadius
+        self.content = content
+        self.onClosed = onClosed
+        self._closeRequest = closeRequest
+        self.onPhaseChange = onPhaseChange
+    }
+
     /// Where Preview lays its photo out (window space), reported by the
     /// content through `PreviewPhotoAreaKey`. The still lands exactly there,
     /// so the hand-over to Preview's own still is invisible.
     @State private var photoArea: CGRect?
 
-    var body: some View {
+    public var body: some View {
         ZStack {
             // Preview is a normal full-screen view with its safe areas
             // intact: header pill under the status bar, action bar above
@@ -230,8 +253,12 @@ struct PreviewPhotoAreaKey: PreferenceKey {
 
 /// A close, as requested by the content: where its photo currently is
 /// (nil — the back button — shrinks from the fit rect).
-struct PreviewHeroCloseRequest: Equatable {
+public struct PreviewHeroCloseRequest: Equatable {
     let fromRect: CGRect?
+
+    public init(fromRect: CGRect?) {
+        self.fromRect = fromRect
+    }
 }
 
 #endif

@@ -9,6 +9,7 @@ import CoreGraphics
 import XCTest
 
 @testable import Maple
+@testable import MapleLibraryUI
 
 final class PreviewPullHeroRectTests: XCTestCase {
 
