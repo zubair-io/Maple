@@ -23,7 +23,7 @@ namespace Maple.WinUI.Services.LegacyCloud
         internal static void Run()
         {
             var paths = LegacyCloudPaths.ForCurrentUser();
-            LegacyCloudCleanup.RetireSettings(paths.SettingsFile, () => AppSettings.Update(_ => { }));
+            LegacyCloudCleanup.RetireSettings(paths.SettingsFile);
             Task.Run(() =>
             {
                 try { LegacyCloudCleanup.Run(paths, Platform); }
@@ -33,6 +33,7 @@ namespace Maple.WinUI.Services.LegacyCloud
 
         private static LegacyCloudPlatform Platform { get; } = new(
             IsMapleSyncRoot,
+            EmptyListingProvider.Connect,
             new CleanupProbes(TryRemoveUnmodifiedPlaceholder, TryRemoveUnpopulatedPlaceholderDirectory),
             CfApi.CfUnregisterSyncRoot,
             RemoveProtocolHandler);
@@ -127,6 +128,70 @@ namespace Maple.WinUI.Services.LegacyCloud
             finally { Marshal.FreeHGlobal(buffer); }
         }
 
+        /// <summary>Stands in for the removed provider while the sweep runs.
+        /// Every folder listing it is asked for completes with no new
+        /// entries, so a folder Explorer never listed shows only what is
+        /// already on disk and the sweep can enter it. It serves nothing
+        /// else: the probes open reparse points, never file data.</summary>
+        private sealed class EmptyListingProvider : IDisposable
+        {
+            private static readonly CfApi.CfCallback FetchPlaceholders = CompleteWithNoEntries;
+            private readonly long _connectionKey;
+
+            private EmptyListingProvider(long connectionKey) => _connectionKey = connectionKey;
+
+            internal static IDisposable Connect(string root)
+            {
+                var table = new[]
+                {
+                    new CfApi.CF_CALLBACK_REGISTRATION
+                    {
+                        Type = CfApi.CF_CALLBACK_TYPE_FETCH_PLACEHOLDERS,
+                        Callback = Marshal.GetFunctionPointerForDelegate(FetchPlaceholders),
+                    },
+                    new CfApi.CF_CALLBACK_REGISTRATION { Type = CfApi.CF_CALLBACK_TYPE_NONE },
+                };
+                var hr = CfApi.CfConnectSyncRoot(root, table, IntPtr.Zero, 0, out var connectionKey);
+                if (hr == 0)
+                    return new EmptyListingProvider(connectionKey);
+                DiagLog.Write($"[legacy-cloud] could not stand in for the provider (0x{hr:X8}); unlisted folders are kept");
+                return new NoConnection();
+            }
+
+            public void Dispose() => CfApi.CfDisconnectSyncRoot(_connectionKey);
+
+            private static void CompleteWithNoEntries(IntPtr infoPtr, IntPtr parameters)
+            {
+                var info = Marshal.PtrToStructure<CfApi.CF_CALLBACK_INFO>(infoPtr);
+                var operation = new CfApi.CF_OPERATION_INFO
+                {
+                    StructSize = (uint)Marshal.SizeOf<CfApi.CF_OPERATION_INFO>(),
+                    Type = CfApi.CF_OPERATION_TYPE_TRANSFER_PLACEHOLDERS,
+                    ConnectionKey = info.ConnectionKey,
+                    TransferKey = info.TransferKey,
+                    RequestKey = info.RequestKey,
+                    CorrelationVector = info.CorrelationVector,
+                };
+                var listing = new CfApi.CF_OPERATION_PARAMETERS_TRANSFER_PLACEHOLDERS
+                {
+                    ParamSize = (uint)Marshal.SizeOf<CfApi.CF_OPERATION_PARAMETERS_TRANSFER_PLACEHOLDERS>(),
+                    Flags = CfApi.CF_OPERATION_TRANSFER_PLACEHOLDERS_FLAG_DISABLE_ON_DEMAND_POPULATION,
+                    CompletionStatus = 0,
+                    PlaceholderTotalCount = 0,
+                    PlaceholderArray = IntPtr.Zero,
+                    PlaceholderCount = 0,
+                };
+                var hr = CfApi.CfExecuteTransferPlaceholders(ref operation, ref listing);
+                if (hr != 0)
+                    DiagLog.Write($"[legacy-cloud] empty listing refused (0x{hr:X8})");
+            }
+
+            private sealed class NoConnection : IDisposable
+            {
+                public void Dispose() { }
+            }
+        }
+
         private static class CfApi
         {
             private const string Dll = "cldapi.dll";
@@ -137,6 +202,10 @@ namespace Maple.WinUI.Services.LegacyCloud
             internal const int CF_PLACEHOLDER_INFO_BASIC = 0;
             internal const uint CF_PIN_STATE_PINNED = 1;
             internal const uint CF_IN_SYNC_STATE_IN_SYNC = 1;
+            internal const int CF_CALLBACK_TYPE_FETCH_PLACEHOLDERS = 3;
+            internal const int CF_CALLBACK_TYPE_NONE = unchecked((int)0xFFFFFFFF);
+            internal const int CF_OPERATION_TYPE_TRANSFER_PLACEHOLDERS = 4;
+            internal const uint CF_OPERATION_TRANSFER_PLACEHOLDERS_FLAG_DISABLE_ON_DEMAND_POPULATION = 2;
 
             // CF_SYNC_ROOT_PROVIDER_INFO: { CF_SYNC_PROVIDER_STATUS ProviderStatus;
             // WCHAR ProviderName[256]; WCHAR ProviderVersion[256]; }
@@ -155,6 +224,77 @@ namespace Maple.WinUI.Services.LegacyCloud
                 public uint FileIdentityLength;
                 public byte FileIdentity;
             }
+
+            [StructLayout(LayoutKind.Sequential, Pack = 8)]
+            internal struct CF_CALLBACK_REGISTRATION
+            {
+                public int Type;
+                public IntPtr Callback;
+            }
+
+            [UnmanagedFunctionPointer(CallingConvention.StdCall)]
+            internal delegate void CfCallback(IntPtr callbackInfo, IntPtr callbackParameters);
+
+            [StructLayout(LayoutKind.Sequential, Pack = 8)]
+            internal struct CF_CALLBACK_INFO
+            {
+                public uint StructSize;
+                public long ConnectionKey;
+                public IntPtr CallbackContext;
+                public IntPtr VolumeGuidName;
+                public IntPtr VolumeDosName;
+                public uint VolumeSerialNumber;
+                public long SyncRootFileId;
+                public IntPtr SyncRootIdentity;
+                public uint SyncRootIdentityLength;
+                public long FileId;
+                public long FileSize;
+                public IntPtr FileIdentity;
+                public uint FileIdentityLength;
+                public IntPtr NormalizedPath;
+                public long TransferKey;
+                public byte PriorityHint;
+                public IntPtr CorrelationVector;
+                public IntPtr ProcessInfo;
+                public long RequestKey;
+            }
+
+            [StructLayout(LayoutKind.Sequential, Pack = 8)]
+            internal struct CF_OPERATION_INFO
+            {
+                public uint StructSize;
+                public int Type;
+                public long ConnectionKey;
+                public long TransferKey;
+                public IntPtr CorrelationVector;
+                public IntPtr SyncStatus;
+                public long RequestKey;
+            }
+
+            [StructLayout(LayoutKind.Sequential, Pack = 8)]
+            internal struct CF_OPERATION_PARAMETERS_TRANSFER_PLACEHOLDERS
+            {
+                public uint ParamSize;
+                private uint _pad;
+                public uint Flags;
+                public int CompletionStatus;
+                public long PlaceholderTotalCount;
+                public IntPtr PlaceholderArray;
+                public uint PlaceholderCount;
+                public uint EntriesProcessed;
+            }
+
+            [DllImport(Dll, CharSet = CharSet.Unicode, ExactSpelling = true)]
+            internal static extern int CfConnectSyncRoot(
+                string syncRootPath, [In] CF_CALLBACK_REGISTRATION[] callbackTable, IntPtr callbackContext,
+                uint connectFlags, out long connectionKey);
+
+            [DllImport(Dll, ExactSpelling = true)]
+            internal static extern int CfDisconnectSyncRoot(long connectionKey);
+
+            [DllImport(Dll, EntryPoint = "CfExecute", ExactSpelling = true)]
+            internal static extern int CfExecuteTransferPlaceholders(
+                ref CF_OPERATION_INFO opInfo, ref CF_OPERATION_PARAMETERS_TRANSFER_PLACEHOLDERS opParams);
 
             [DllImport(Dll, CharSet = CharSet.Unicode, ExactSpelling = true)]
             internal static extern int CfUnregisterSyncRoot(string syncRootPath);
