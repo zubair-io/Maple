@@ -1,0 +1,22 @@
+# SwiftUI view files still in the Apple app target (tools/check_app_target_views.py).
+# This list may only shrink.
+src/apple/Maple/Views/AboutView.swift
+src/apple/Maple/Views/AgentBridgeSettingsSection.swift
+src/apple/Maple/Views/AppShell.swift
+src/apple/Maple/Views/AppShellCenterColumn.swift
+src/apple/Maple/Views/AppShellIPhoneDrawer+Previews.swift
+src/apple/Maple/Views/AppShellIPhoneDrawer.swift
+src/apple/Maple/Views/AppShellIPhoneShell.swift
+src/apple/Maple/Views/AppShellMacLayout.swift
+src/apple/Maple/Views/AppShellSidebar.swift
+src/apple/Maple/Views/EditorDestination.swift
+src/apple/Maple/Views/ExportRecipesSettingsSection.swift
+src/apple/Maple/Views/GpuDebugView.swift
+src/apple/Maple/Views/LibrarySourcesSettingsView.swift
+src/apple/Maple/Views/PanoSettingsView.swift
+src/apple/Maple/Views/PhoneLibraryView.swift
+src/apple/Maple/Views/PhoneTabReselectInterceptor.swift
+src/apple/Maple/Views/PhoneTabShell.swift
+src/apple/Maple/Views/PreviewDestination.swift
+src/apple/Maple/Views/SettingsView.swift
+src/apple/Maple/Views/StackBackSwipe.swift
