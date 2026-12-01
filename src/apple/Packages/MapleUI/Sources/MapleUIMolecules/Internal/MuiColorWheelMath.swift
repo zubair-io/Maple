@@ -1,43 +1,79 @@
-// MuiColorWheelMath.swift — pure hue/saturation↔point math for MuiColorWheel.
-// Mirrors the web reference's `mui-color-wheel.component.ts` polar
-// convention: hue 0° = right (+x axis), increasing counter-clockwise; puck
-// radius = saturation. Kept side-effect-free so it's unit-testable without
-// rendering a view or running a gesture.
+// MuiColorWheelMath.swift — pure geometry for `MuiColorWheel`, the hue/
+// saturation wheel (#275). No
+// SwiftUI, plain maps over explicit inputs so the puck-position ↔
+// (hue, saturation) conversion is unit-testable in isolation, exactly the
+// split `CropOverlay` uses for its own gesture math.
+//
+// Coordinate space: the puck lives in a NORMALIZED unit square [0, 1] × [0, 1]
+// wrapping the wheel's disc — (0.5, 0.5) is the centre (saturation 0), and
+// the inscribed circle of radius 0.5 is the rim (saturation 100). `y` grows
+// downward (SwiftUI's convention), so the geometry negates `dy` before
+// taking the angle: hue 0° sits at the RIGHT (3 o'clock) and increases
+// counter-clockwise, matching a conventional on-screen colour wheel.
+//
+// This is a UI convention only — `raw_core::stages::color_grade` treats hue
+// as an abstract angle around the Oklab (a, b) plane
+// (`c * hue.cos(), c * hue.sin()`) with no wheel-visual requirement, so any
+// self-consistent, reversible mapping here is correct.
 
 import Foundation
 
 enum MuiColorWheelMath {
-    /// Wraps `deg` into `[0, 360)`. Normalizes `-0` to `0` so a value
-    /// comparison never sees a sign-only mismatch (e.g. from `atan2(-0, 1)`
-    /// at a pointer exactly on the +x axis).
-    static func wrapHue(_ deg: Double) -> Double {
-        let wrapped = deg.truncatingRemainder(dividingBy: 360)
-        let normalized = wrapped < 0 ? wrapped + 360 : wrapped
-        return normalized == 0 ? 0 : normalized
+    /// A puck position in the wheel's normalized unit square.
+    struct Position: Equatable, Sendable {
+        var x: Double
+        var y: Double
+
+        init(x: Double, y: Double) {
+            self.x = x
+            self.y = y
+        }
     }
 
-    static func clamp01(_ v: Double) -> Double {
-        Swift.min(1, Swift.max(0, v))
+    /// Radius (in normalized units) of the wheel's rim from its centre.
+    static let rimRadius: Double = 0.5
+
+    /// Puck position → (hue degrees `[0, 360)`, saturation `[0, 100]`).
+    /// Positions outside the unit disc clamp to the rim (saturation 100)
+    /// along the same ray, so an overshooting drag still tracks the
+    /// nearest edge colour instead of losing the gesture.
+    static func hueSaturation(at position: Position) -> (hue: Double, saturation: Double) {
+        let dx = position.x - 0.5
+        let dy = position.y - 0.5
+        let radius = (dx * dx + dy * dy).squareRoot()
+        let saturation = min(radius / rimRadius, 1.0) * 100.0
+        // Negate dy: SwiftUI's y grows downward, so this makes "up" read
+        // as 90° instead of -90°.
+        let radians = atan2(-dy, dx)
+        let degrees = radians * 180.0 / .pi
+        let normalized = degrees < 0 ? degrees + 360.0 : degrees
+        return (hue: normalized, saturation: saturation)
     }
 
-    /// Converts a pointer offset from the wheel's center — `dx`/`dy`
-    /// normalized to `[-1, 1]` where right/up are positive — into a
-    /// hue/saturation pair. A pointer exactly on the center (`dx == dy ==
-    /// 0`) keeps `currentHue` rather than producing an undefined angle.
-    static func value(dx: Double, dy: Double, currentHue: Double) -> (hue: Double, saturation: Double) {
-        let radius = Swift.min(1, (dx * dx + dy * dy).squareRoot())
-        let hue = radius == 0 ? currentHue : wrapHue(atan2(dy, dx) * 180 / .pi)
-        let roundedHue = hue.rounded().truncatingRemainder(dividingBy: 360)
-        return (hue: roundedHue, saturation: (radius * 100).rounded())
+    /// Inverse of `hueSaturation(at:)`. `saturation` is clamped to
+    /// `[0, 100]` before mapping onto the rim radius, and `hue` is taken
+    /// modulo 360° in either direction, so any value the model can hold
+    /// (per the generated `AdjustmentModel` ranges) always lands inside
+    /// the unit square.
+    static func position(hue: Double, saturation: Double) -> Position {
+        let clampedSaturation = min(max(saturation, 0), 100)
+        let radius = (clampedSaturation / 100.0) * rimRadius
+        let radians = hue * .pi / 180.0
+        let dx = radius * cos(radians)
+        let dy = -radius * sin(radians)
+        return Position(x: 0.5 + dx, y: 0.5 + dy)
     }
 
-    /// Puck position for a given hue/saturation, as box coordinates — `left`
-    /// grows right, `top` grows down — the inverse of `value(dx:dy:currentHue:)`.
-    static func puckPosition(hue: Double, saturation: Double) -> (leftPct: Double, topPct: Double) {
-        let radius = clamp01(saturation / 100)
-        let rad = wrapHue(hue) * .pi / 180
-        let x = radius * cos(rad)
-        let y = radius * sin(rad)
-        return (leftPct: (x + 1) * 50, topPct: (1 - y) * 50)
+    /// Arrow-key nudge for keyboard / VoiceOver access: `dx` steps hue by
+    /// `step` degrees, `dy` steps saturation by `step` points. `dx`/`dy`
+    /// are typically -1, 0, or +1 per key event. Hue wraps at the 360° seam
+    /// (never goes negative or ≥ 360); saturation clamps to `[0, 100]`.
+    static func nudge(
+        hue: Double, saturation: Double, dx: Int, dy: Int, step: Double = 2
+    ) -> (hue: Double, saturation: Double) {
+        let rawHue = (hue + Double(dx) * step).truncatingRemainder(dividingBy: 360.0)
+        let wrappedHue = rawHue < 0 ? rawHue + 360.0 : rawHue
+        let nextSaturation = min(max(saturation + Double(dy) * step, 0), 100)
+        return (hue: wrappedHue, saturation: nextSaturation)
     }
 }
