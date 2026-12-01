@@ -49,7 +49,17 @@ public struct MuiFilmstrip: View {
         case .horizontal:
             MuiFilmstripRow(items: items, activeId: $activeId, activated: activated)
         case .vertical:
-            MuiFilmstripRail(items: items, activeId: $activeId, collapsed: $collapsed, activated: activated)
+            MuiFilmstripRail(
+                items: items, activeId: activeId, label: \.alt,
+                onSelect: { item in
+                    activeId = item.id
+                    activated?(item.id)
+                }
+            ) { item, isActive, shape in
+                MuiFilmstripTile(isActive: isActive, shape: shape) {
+                    MuiImage(url: item.url, alt: item.alt, fit: .fill, radius: .none)
+                }
+            }
         }
     }
 }

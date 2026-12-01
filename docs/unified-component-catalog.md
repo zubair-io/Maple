@@ -12,7 +12,7 @@ Colour, spacing, radius, and type tokens are not authored per platform. They liv
 
 ## Contracts
 
-Thirty-five components have a written behavioural contract under `docs/design/maple-ui/components/` — every atom, plus List Row, Select, and Vectorscope (the first Molecules-L1 contract, and the first in the histogram/waveform/parade "data plot" family — see that contract's Accessibility section for why the rest of the family stays uncontracted). Each contract states the tier and then the sections `tools/check-maple-ui-contracts.sh` requires: **Purpose**, **Variants**, **States**, **Tokens used**, **Props**, **Accessibility**. A missing or empty section fails the `maple-ui-contracts` job in `.github/workflows/cross.yml` (which also runs the checker's own self-test, `tools/check-maple-ui-contracts.test.sh`).
+Thirty-six components have a written behavioural contract under `docs/design/maple-ui/components/` — every atom, plus List Row, Select, and Vectorscope (the first Molecules-L1 contract, and the first in the histogram/waveform/parade "data plot" family — see that contract's Accessibility section for why the rest of the family stays uncontracted). Each contract states the tier and then the sections `tools/check-maple-ui-contracts.sh` requires: **Purpose**, **Variants**, **States**, **Tokens used**, **Props**, **Accessibility**. A missing or empty section fails the `maple-ui-contracts` job in `.github/workflows/cross.yml` (which also runs the checker's own self-test, `tools/check-maple-ui-contracts.test.sh`).
 
 ```bash
 bash tools/check-maple-ui-contracts.sh
@@ -140,32 +140,32 @@ Built only from atoms. Web: `lib/ui/<name>/`, re-exported through `molecules1-la
 
 Atoms plus Level 1 molecules. Apple: `MoleculesL2/`. Windows: `MapleUI/MoleculesL2/`.
 
-| Component          | Web | Apple | Windows | Contract |
-| ------------------ | :-: | :---: | :-----: | -------- |
-| Bot Output         |  ✓  |   ✓   |    ✓    | —        |
-| Card               |  ✓  |   ✓   |    ✓    | —        |
-| Chat Message       |  ✓  |   ✓   |    ✓    | —        |
-| Description Field  |  ✓  |   ✓   |    ✓    | —        |
-| Dialog             |  ✓  |   ✓   |    ✓    | —        |
-| Embed Shell        |  ✓  |   ✓   |    ✓    | —        |
-| Endpoint Form      |  ✓  |   ✓   |    ✓    | —        |
-| Event Popover      |  ✓  |   ✓   |    ✓    | —        |
-| Faces Row          |  ✓  |   ✓   |    ✓    | —        |
-| Filmstrip Rail     |  ✓  |   ✓   |    ✓    | —        |
-| Filmstrip Row      |  ✓  |   ✓   |    ✓    | —        |
-| Keyword Row        |  ✓  |   ✓   |    ✓    | —        |
-| Media Cell         |  ✓  |   ✓   |    ✓    | —        |
-| Place Row          |  ✓  |   ✓   |    ✓    | —        |
-| Preview List       |  ✓  |   ✓   |    ✓    | —        |
-| Progress Step      |  ✓  |   ✓   |    ✓    | —        |
-| QR Scanner         |  ✓  |   ✓   |    ✓    | —        |
-| Response Viewer    |  ✓  |   ✓   |    ✓    | —        |
-| Settings Row       |  ✓  |   ✓   |    ✓    | —        |
-| Suggestion Preview |  ✓  |   ✓   |    ✓    | —        |
-| To-do Popover      |  ✓  |   ✓   |    ✓    | —        |
-| Transcript Block   |  ✓  |   ✓   |    ✓    | —        |
-| Typing Indicator   |  ✓  |   ✓   |    ✓    | —        |
-| Vision Row         |  ✓  |   ✓   |    ✓    | —        |
+| Component          | Web | Apple | Windows | Contract                                                          |
+| ------------------ | :-: | :---: | :-----: | ----------------------------------------------------------------- |
+| Bot Output         |  ✓  |   ✓   |    ✓    | —                                                                 |
+| Card               |  ✓  |   ✓   |    ✓    | —                                                                 |
+| Chat Message       |  ✓  |   ✓   |    ✓    | —                                                                 |
+| Description Field  |  ✓  |   ✓   |    ✓    | —                                                                 |
+| Dialog             |  ✓  |   ✓   |    ✓    | —                                                                 |
+| Embed Shell        |  ✓  |   ✓   |    ✓    | —                                                                 |
+| Endpoint Form      |  ✓  |   ✓   |    ✓    | —                                                                 |
+| Event Popover      |  ✓  |   ✓   |    ✓    | —                                                                 |
+| Faces Row          |  ✓  |   ✓   |    ✓    | —                                                                 |
+| Filmstrip Rail     |  ✓  |   ✓   |    ✓    | [filmstrip-rail.md](design/maple-ui/components/filmstrip-rail.md) |
+| Filmstrip Row      |  ✓  |   ✓   |    ✓    | —                                                                 |
+| Keyword Row        |  ✓  |   ✓   |    ✓    | —                                                                 |
+| Media Cell         |  ✓  |   ✓   |    ✓    | —                                                                 |
+| Place Row          |  ✓  |   ✓   |    ✓    | —                                                                 |
+| Preview List       |  ✓  |   ✓   |    ✓    | —                                                                 |
+| Progress Step      |  ✓  |   ✓   |    ✓    | —                                                                 |
+| QR Scanner         |  ✓  |   ✓   |    ✓    | —                                                                 |
+| Response Viewer    |  ✓  |   ✓   |    ✓    | —                                                                 |
+| Settings Row       |  ✓  |   ✓   |    ✓    | —                                                                 |
+| Suggestion Preview |  ✓  |   ✓   |    ✓    | —                                                                 |
+| To-do Popover      |  ✓  |   ✓   |    ✓    | —                                                                 |
+| Transcript Block   |  ✓  |   ✓   |    ✓    | —                                                                 |
+| Typing Indicator   |  ✓  |   ✓   |    ✓    | —                                                                 |
+| Vision Row         |  ✓  |   ✓   |    ✓    | —                                                                 |
 
 24 elements, complete on all three platforms. 66 molecules in total.
 

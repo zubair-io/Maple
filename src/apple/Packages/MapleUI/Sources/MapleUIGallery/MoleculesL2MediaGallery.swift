@@ -33,13 +33,14 @@ extension MoleculesL2GallerySection {
     }
 
     var filmstripRailCard: some View {
-        GallerySpecimenCard(name: "Filmstrip Rail", purpose: "Collapsible vertical thumbnails", builtFrom: "Media Cell, Icon") {
+        GallerySpecimenCard(name: "Filmstrip Rail", purpose: "Collapsible vertical thumbnails", builtFrom: "Filmstrip Tile, Icon") {
             HStack(alignment: .top, spacing: MuiTokens.spacingMd) {
                 MuiFilmstripRail(
                     items: [MuiFilmstripItem(id: "1", url: nil, alt: "Frame 1"), MuiFilmstripItem(id: "2", url: nil, alt: "Frame 2")],
-                    activeId: .constant("1")
-                )
-                MuiFilmstripRail(items: [MuiFilmstripItem(id: "1", url: nil, alt: "Frame 1")], collapsed: .constant(true))
+                    activeId: "1", label: \.alt, onSelect: { _ in }
+                ) { _, isActive, shape in
+                    MuiFilmstripTile(image: nil, isActive: isActive, shape: shape)
+                }
             }
         }
     }
