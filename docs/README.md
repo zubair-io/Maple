@@ -65,12 +65,13 @@ The Self Hosted server and its web app now live in the GitLab repository `maple/
 
 ## Design system
 
-| Doc                                                          | Covers                                                                                                                                                                        |
-| ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [unified-component-catalog.md](unified-component-catalog.md) | The Maple UI catalog: every atom, molecule, and organism with its web / Apple / Windows implementation status.                                                                |
-| [design/airport/](design/airport/README.md)                  | Airport 2, the design system Maple and the Just Maple client share: principles, colour, type, Panorama, Explorer, cards and photo rules, and where the generated tokens live. |
-| [design/maple-ui/components/](design/maple-ui/components/)   | One contract per component. These files are load-bearing: `tools/check-maple-ui-contracts.sh` lints them in CI and `maple-syrup` serves them on its `/maple-ui` gallery page. |
-| [design/responsive-program/](design/responsive-program/)     | The responsive web program's per-surface design notes (phone shell, grid, loupe, editor, inspector, search, settings) and the tool-glyph sheets that source comments cite.    |
+| Doc                                                          | Covers                                                                                                                                                                                         |
+| ------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [unified-component-catalog.md](unified-component-catalog.md) | The Maple UI catalog: every atom, molecule, and organism with its web / Apple / Windows implementation status.                                                                                 |
+| [design/airport/](design/airport/README.md)                  | Airport 2, the design system Maple and the Just Maple client share: principles, colour, type, Panorama, Explorer, cards and photo rules, and where the generated tokens live.                  |
+| [design/airport-token-gaps.md](design/airport-token-gaps.md) | Facts for the Airport pass on Apple: every editor value that differs from the nearest generated token, the Pro palette against the generated set, and how many colours views state themselves. |
+| [design/maple-ui/components/](design/maple-ui/components/)   | One contract per component. These files are load-bearing: `tools/check-maple-ui-contracts.sh` lints them in CI and `maple-syrup` serves them on its `/maple-ui` gallery page.                  |
+| [design/responsive-program/](design/responsive-program/)     | The responsive web program's per-surface design notes (phone shell, grid, loupe, editor, inspector, search, settings) and the tool-glyph sheets that source comments cite.                     |
 
 ## Strategy
 
