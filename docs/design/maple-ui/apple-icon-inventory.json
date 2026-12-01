@@ -1255,7 +1255,7 @@
     "scope": "Maple app content and MapleUI chrome use the bundled Material library. Direct SF references below are explicit native-framework exceptions. The cloud/calendar custom paths remain coordinated cross-platform glyphs (#3024).",
     "nativeExceptions": [
       {
-        "file": "src/apple/Maple/Views/AppShellToolbar.swift",
+        "file": "src/apple/Maple/Shell/AppShellToolbar.swift",
         "line": 122,
         "source": "Button(\"Settings\", systemImage: \"gear\") {",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
@@ -1381,13 +1381,13 @@
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/PhoneTabShell.swift",
+        "file": "src/apple/Maple/Shell/PhoneTabShell.swift",
         "line": 147,
         "source": "Tab(\"Library\", systemImage: \"photo.on.rectangle.angled\", value: \"library\") {",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."
       },
       {
-        "file": "src/apple/Maple/Views/PhoneTabShell.swift",
+        "file": "src/apple/Maple/Shell/PhoneTabShell.swift",
         "line": 249,
         "source": "Tab(\"Settings\", systemImage: \"gearshape\", value: \"settings\") {",
         "reason": "Apple-owned menu/navigation/toolbar metadata; SF symbols remain for the native menu renderer."

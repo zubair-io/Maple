@@ -1,5 +1,5 @@
 // LibrarySourcesVMTests.swift — unit tests for the pure helpers in
-// `Maple/Views/LibrarySourcesSettingsView+VM.swift` (#2925).
+// `Maple/Settings/LibrarySourcesSettingsView+VM.swift` (#2925).
 
 import Foundation
 import MapleCore
