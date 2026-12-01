@@ -1,7 +1,7 @@
 // FilmStrengthCommitTests.swift — reported-bug repro for epic #2683.
 //
 // Bug: "applying the effect at 100% strength shuts the effect off."
-// Reproduces the EXACT write path `FilmSection`'s strength `LivingSlider`
+// Reproduces the EXACT write path `EditorFilmLooks`'s strength `LivingSlider`
 // binding drives — `EditorState.arm(subParamId:)` /
 // `setArmedDisplayValue(_:)` / `commit()` — with no SwiftUI involved, so
 // the failure (if real) is pinned at the model/logic seam per the
@@ -22,7 +22,7 @@ final class FilmStrengthCommitTests: EditorTestCase {
         return EditorState(session: session, armedGroup: .effects, armedTool: .filmLook)
     }
 
-    /// Mirrors `FilmSection.strengthSlider`'s `Binding.set` closure exactly.
+    /// Mirrors `EditorFilmLooks.strengthSlider`'s `Binding.set` closure exactly.
     private func dragStrength(_ state: EditorState, to value: Double) {
         let sub = Tool.filmLook.subParams[0]
         if state.armedSubParamId != sub.id {
@@ -33,7 +33,7 @@ final class FilmStrengthCommitTests: EditorTestCase {
 
     func testCommittingStrengthAtOneHundredKeepsTheLookArmed() {
         let state = makeState()
-        // Mirrors FilmSection.selectLook: commit boundary, then the write.
+        // Mirrors EditorFilmLooks.selectLook: commit boundary, then the write.
         state.commit()
         state.session.model.filmLook = "kodak_portra_400"
         XCTAssertEqual(state.session.model.filmStrength, 100, "fresh model starts at the canonical default")

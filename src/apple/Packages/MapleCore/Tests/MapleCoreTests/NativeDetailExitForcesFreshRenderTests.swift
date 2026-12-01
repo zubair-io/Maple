@@ -93,7 +93,7 @@ final class NativeDetailExitForcesFreshRenderTests: XCTestCase {
         let genAtNativeDetail = await Self.generationAfterSettling(session)
 
         // A film-look change made WHILE zoomed in — mirrors picking a
-        // different look B in `FilmSection` at 100%. `model`'s own `didSet`
+        // different look B in `EditorFilmLooks` at 100%. `model`'s own `didSet`
         // always schedules a fast-phase render (bumping generation), in or
         // out of native-detail zoom — that part was never broken; it's what
         // makes the 100% view itself show the new look correctly.

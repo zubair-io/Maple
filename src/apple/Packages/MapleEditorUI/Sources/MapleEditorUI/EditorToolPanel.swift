@@ -46,7 +46,7 @@ public struct EditorToolPanel: View {
       case .toneCurve:
         ToneCurveSection(state: state).editorContextInsets()
       case .filmLook:
-        FilmSection(state: state).editorContextInsets()
+        EditorFilmLooks(state: state).editorContextInsets()
       case .geometry:
         GeometrySection(state: state).editorContextInsets()
       case .lensCorrections:

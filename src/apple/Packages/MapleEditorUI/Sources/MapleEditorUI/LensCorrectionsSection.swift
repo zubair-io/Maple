@@ -13,7 +13,7 @@
 // RAW that carries no embedded `OpcodeList3` at all.
 //
 // Replaces the group's living-slider stack while the Lens tool is armed,
-// the same swap-in-a-custom-surface pattern `FilmSection` (#2683) and
+// the same swap-in-a-custom-surface pattern `EditorFilmLooks` (#2683) and
 // `EditorHslMixer` (#274) use, for the same structural reason: the panel needs
 // a master on/off toggle ABOVE its sliders — a shape the generic
 // sub-param grid has no room for — so this IS the tool's whole control

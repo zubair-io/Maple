@@ -1,11 +1,12 @@
-// FilmSection.swift — Film tool surface (#2683).
+// EditorFilmLooks.swift — the Film tool surface bound to the edit (#2683).
+// The picker itself is Maple UI's (`MuiFilmPanel`).
 //
 // Replaces the group's living-slider stack while the Film tool is armed,
 // the same swap-in-a-custom-surface pattern `ToneCurveSection` (#367) and
 // `EditorHslMixer` (#274) use — and for the same structural reason: the
 // catalog pick (`AdjustmentModel.filmLook`) is a string id chosen from a
 // list, not a scalar, so `ToolValueMapping.displayRange` is nil for
-// `.filmLook` and this section IS its control surface.
+// `.filmLook` and this IS its control surface.
 //
 //   ┌────────────────────────────────────────────────┐
 //   │ [Black & White] [Cinema Print] [Color Neg] ›    │  ← category chips
@@ -44,7 +45,7 @@
 // Task 12); both read the same generated `FilmCatalog` / `filmLook` field
 // so the two pickers can't drift on which looks exist.
 //
-// Compact layouts use FilmLookStrip's horizontal cards so the catalog fits
+// Compact layouts use the panel's horizontal cards so the catalog fits
 // the same stacked inspector above a horizontal tool dock (#3252).
 
 import MapleRender
@@ -52,9 +53,9 @@ import MapleTheme
 import MapleUI
 import SwiftUI
 
-// MARK: - FilmSection
+// MARK: - EditorFilmLooks
 
-public struct FilmSection: View {
+public struct EditorFilmLooks: View {
   @Bindable var state: EditorState
 
   public init(state: EditorState) {
@@ -62,7 +63,7 @@ public struct FilmSection: View {
   }
 
   /// Compact width (iPhone) swaps the vertical look list for
-  /// `FilmLookStrip`'s horizontal card row — see the file header note.
+  /// the panel's horizontal card row — see the file header note.
   @Environment(\.mapleLayout) private var layout
 
   /// `FilmCatalog.all` grouped by category. Built once — the catalog is a
@@ -77,7 +78,7 @@ public struct FilmSection: View {
   /// The category chip row's current selection. Local UI state, not part
   /// of the edit model — `.onAppear` (re-)derives it from the ACTIVE
   /// look's category each time the panel mounts (arming Film re-mounts
-  /// `FilmSection`, per `StackedAdjustmentsPanel`'s tool-swap branches), so
+  /// `EditorFilmLooks`, per `StackedAdjustmentsPanel`'s tool-swap branches), so
   /// switching tools away and back to Film always lands the chip row on
   /// whichever category the current look actually belongs to, rather than
   /// remembering a stale in-session pick.
@@ -86,54 +87,39 @@ public struct FilmSection: View {
   private var activeLookId: String { state.session.model.filmLook }
   private var isLookActive: Bool { !activeLookId.isEmpty }
 
+  static let palette = MuiFilmPanelPalette(
+    text: ProTokens.text, label: ProTokens.textMuted, border: ProTokens.border,
+    card: ProTokens.panel)
+
   public var body: some View {
-    VStack(alignment: .leading, spacing: 10) {
-      categoryChipRow
-      if layout == .phone {
-        FilmLookStrip(
-          looks: Self.looksByCategory[selectedCategory] ?? [],
-          activeLookId: activeLookId,
-          onSelectLook: selectLook,
-          onSelectNone: clearLook
-        )
-      } else {
-        lookList
+    MuiFilmPanel(
+      categories: FilmCategory.allCases.map {
+        MuiFilmCategory(id: $0.rawValue, label: Self.categoryDisplayName($0))
+      },
+      selectedCategoryId: selectedCategory.rawValue,
+      looks: (Self.looksByCategory[selectedCategory] ?? []).map {
+        MuiFilmLook(id: $0.id, name: $0.name)
+      },
+      selectedLookId: isLookActive ? activeLookId : nil,
+      compact: layout == .phone,
+      palette: Self.palette,
+      identifier: "editor-film-section",
+      onSelectCategory: { id in
+        if let category = FilmCategory(rawValue: id) { selectedCategory = category }
+      },
+      onSelectLook: { id in
+        if let id { selectLook(id) } else { clearLook() }
       }
+    ) {
       if isLookActive {
         strengthSlider
       }
     }
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .accessibilityElement(children: .contain)
-    .accessibilityIdentifier("editor-film-section")
     .onAppear {
       selectedCategory = Self.defaultCategory(forActiveLookId: activeLookId)
     }
   }
 
-  // MARK: - Category chip row
-
-  private var categoryChipRow: some View {
-    ScrollView(.horizontal, showsIndicators: false) {
-      HStack(spacing: 6) {
-        ForEach(FilmCategory.allCases, id: \.self) { category in
-          FilmCategoryChip(
-            category: category,
-            isSelected: category == selectedCategory,
-            action: { selectedCategory = category }
-          )
-        }
-      }
-      // Keeps the first/last chip's selection ring from clipping
-      // against the scroll edge.
-      .padding(.horizontal, 1)
-    }
-    .accessibilityElement(children: .contain)
-    .accessibilityIdentifier("film-category-row")
-  }
-
-  /// The ACTIVE look's category, or the first category when no look is
-  /// set (or the id doesn't resolve — a stale/removed catalog entry).
   private static func defaultCategory(forActiveLookId lookId: String) -> FilmCategory {
     FilmCatalog.all.first(where: { $0.id == lookId })?.category
       ?? FilmCategory.allCases.first
@@ -149,46 +135,6 @@ public struct FilmSection: View {
     case .instant: return "Instant"
     case .slide: return "Slide"
     }
-  }
-
-  // MARK: - Look list
-
-  /// Only the SELECTED category's looks — the None row stays pinned above
-  /// them regardless of which category is showing, so clearing the look
-  /// never requires switching categories first.
-  private var lookList: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 2) {
-        noneRow
-        ForEach(Self.looksByCategory[selectedCategory] ?? [], id: \.id) { look in
-          FilmLookRow(
-            title: look.name,
-            isSelected: look.id == activeLookId,
-            action: { selectLook(look.id) }
-          )
-          .accessibilityIdentifier("film-look-row-\(look.id)")
-        }
-      }
-    }
-    // A FIXED height (not `maxHeight:`) rather than a ceiling: every
-    // The shared StackedAdjustmentsPanel needs a bounded nested catalog list;
-    // otherwise this ScrollView would have no intrinsic height.
-    // own, and `StackedAdjustmentsPanel` additionally nests this list
-    // inside its own outer `ScrollView(.vertical)` — a `maxHeight:`
-    // ceiling only caps an already-resolved ideal size, so an ambiguous
-    // proposal from either kind of host can still resolve smaller than
-    // one category's row count needs, clipping the tail with nothing
-    // left to scroll. A fixed height removes the ambiguity outright:
-    // this region is always exactly this tall, so its own scroll is
-    // never in question. `.clipped()` backstops the boundary so a stray
-    // row can't bleed past it while a host is still settling layout.
-    .frame(height: 240)
-    .clipped()
-  }
-
-  private var noneRow: some View {
-    FilmLookRow(title: "None", isSelected: !isLookActive, action: clearLook)
-      .accessibilityIdentifier("film-look-none")
   }
 
   // MARK: - Strength slider
@@ -238,86 +184,12 @@ public struct FilmSection: View {
   }
 }
 
-// MARK: - FilmLookRow
-
-/// One row in the look list — the film-look twin of `PresetsPanel`'s
-/// `presetRow`: a plain-text button with a trailing checkmark when
-/// selected.
-private struct FilmLookRow: View {
-  let title: String
-  let isSelected: Bool
-  let action: () -> Void
-
-  var body: some View {
-    Button(action: action) {
-      HStack(spacing: 8) {
-        Text(title)
-          .font(.system(size: 12, weight: isSelected ? .semibold : .regular))
-          .foregroundStyle(isSelected ? ProTokens.accent : ProTokens.text)
-          .lineLimit(1)
-        Spacer(minLength: 4)
-        if isSelected {
-          MuiIcon(name: "check", size: .xs)
-            .font(.system(size: 10, weight: .semibold))
-            .foregroundStyle(ProTokens.accent)
-        }
-      }
-      .padding(.horizontal, 8)
-      .padding(.vertical, 6)
-      .contentShape(Rectangle())
-      .background(
-        isSelected ? ProTokens.accent(0x1A) : Color.clear,
-        in: RoundedRectangle(cornerRadius: MapleTokens.Radius.sm, style: .continuous)
-      )
-    }
-    .buttonStyle(.plain)
-    .accessibilityLabel("\(title) film look")
-    .accessibilityAddTraits(isSelected ? .isSelected : [])
-  }
-}
-
-// MARK: - FilmCategoryChip
-
-/// One chip in the category row — same idiom `SubParamRow`'s
-/// `SubParamChip` uses (capsule,
-/// accent fill + border when selected, plain label otherwise), rendered
-/// with `ProTokens` to match the rest of this Pro-flyout panel rather than
-/// `SubParamRow`'s `MapleTokens` (that one lives in the legacy DragBar
-/// chrome).
-private struct FilmCategoryChip: View {
-  let category: FilmCategory
-  let isSelected: Bool
-  let action: () -> Void
-
-  var body: some View {
-    Button(action: action) {
-      Text(FilmSection.categoryDisplayName(category))
-        .font(.system(size: 11, weight: isSelected ? .semibold : .medium))
-        .foregroundStyle(isSelected ? ProTokens.accent : ProTokens.textMuted)
-        .lineLimit(1)
-        .padding(.horizontal, 10)
-        .padding(.vertical, 5)
-        .background(
-          Capsule().fill(isSelected ? ProTokens.accent(0x28) : Color.clear)
-        )
-        .overlay(
-          Capsule().stroke(isSelected ? ProTokens.accent : ProTokens.border, lineWidth: 0.5)
-        )
-        .contentShape(Capsule())
-    }
-    .buttonStyle(.plain)
-    .accessibilityLabel(FilmSection.categoryDisplayName(category))
-    .accessibilityAddTraits(isSelected ? .isSelected : [])
-    .accessibilityIdentifier("film-category-\(category.rawValue)")
-  }
-}
-
 // MARK: - Preview
 
 #if DEBUG
-  #Preview("FilmSection") {
+  #Preview("EditorFilmLooks") {
     let state = EditorState(session: EditSession.preview())
-    return FilmSection(state: state)
+    return EditorFilmLooks(state: state)
       .frame(width: 320)
       .padding()
       .background(ProTokens.bg)
