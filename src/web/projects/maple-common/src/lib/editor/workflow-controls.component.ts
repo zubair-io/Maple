@@ -24,7 +24,7 @@ import { MuiListRowComponent } from '@maple-ui';
 import { MuiTextComponent } from '@maple-ui';
 import { MuiSpinnerComponent } from '@maple-ui';
 import { MuiEmptyStateComponent } from '@maple-ui';
-import { errorMessage } from '@maple-ui';
+import { errorMessage } from '@maple-ui/util';
 import {
   EditorWorkflowVariantsService,
   type CreateVariantCommand,

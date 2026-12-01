@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite';
+import { mapleAliases } from '../vite-maple-aliases';
 import { resolve } from 'node:path';
 import { rawWasmAssetsPlugin } from '../vite-raw-wasm-assets';
 
@@ -8,6 +9,7 @@ const pkgDirectory = resolve(
 );
 
 export default defineConfig({
+  resolve: { alias: mapleAliases },
   root: resolve(import.meta.dirname),
   optimizeDeps: { entries: ['main.ts', 'hosted-raw-cache-test.ts'] },
   publicDir: resolve(import.meta.dirname, '../../../../resources'),

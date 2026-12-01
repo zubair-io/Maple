@@ -1,10 +1,12 @@
 import { defineConfig } from 'vite';
+import { mapleAliases } from '../vite-maple-aliases';
 import { createReadStream, promises as fs } from 'node:fs';
 import { resolve, join, extname } from 'node:path';
 import { tmpdir } from 'node:os';
 
 const corpus = process.env['MAPLE_BATCH_CORPUS'];
 export default defineConfig({
+  resolve: { alias: mapleAliases },
   root: resolve(import.meta.dirname),
   publicDir: resolve(import.meta.dirname, '../../projects/maple-common/src/lib/raw-pipeline'),
   worker: { format: 'es' },

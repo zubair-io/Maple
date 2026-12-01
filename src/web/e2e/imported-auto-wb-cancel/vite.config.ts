@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite';
+import { mapleAliases } from '../vite-maple-aliases';
 import { existsSync, realpathSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { rawWasmAssetsPlugin } from '../vite-raw-wasm-assets';
@@ -11,6 +12,7 @@ const raws = resolve(import.meta.dirname, '../../../../test-fixtures/raws');
 const isolated = process.env['MAPLE_IMPORTED_WB_ISOLATED'] !== '0';
 
 export default defineConfig({
+  resolve: { alias: mapleAliases },
   root: resolve(import.meta.dirname),
   optimizeDeps: { entries: ['main.ts'] },
   plugins: [rawWasmAssetsPlugin(pkgDirectory)],

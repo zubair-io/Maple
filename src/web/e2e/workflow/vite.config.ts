@@ -1,4 +1,5 @@
 import { defineConfig } from 'vite';
+import { mapleAliases } from '../vite-maple-aliases';
 import { resolve } from 'node:path';
 import { rawWasmAssetsPlugin } from '../vite-raw-wasm-assets';
 
@@ -8,6 +9,7 @@ const pkgDirectory = resolve(
 );
 
 export default defineConfig({
+  resolve: { alias: mapleAliases },
   root: resolve(import.meta.dirname),
   // Serve only the WASM runtime assets under /pkg; do not expose the Rust
   // crate and generated TypeScript sources from the raw-pipeline directory.

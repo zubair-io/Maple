@@ -48,7 +48,7 @@ import {
 } from '../../addressing/route-address';
 import { previewKeyAction } from './preview-shell-keyboard';
 import { FilmstripComponent } from '../../components/filmstrip/filmstrip.component';
-import { STORAGE_KEYS, TypedStorage } from '@maple-ui';
+import { STORAGE_KEYS, TypedStorage } from '@maple-ui/util';
 import { PREVIEW_VIDEO_ACCESS } from './preview-video-access';
 import { PreviewMotionClip } from './preview-motion-clip';
 import { addressForAbsPath } from '../../api/filesystem-browse.service';

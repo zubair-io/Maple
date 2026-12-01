@@ -19,7 +19,7 @@ import {
 } from '../addressing/maple-address';
 import { FolderOccupancyService } from '../stack/folder-occupancy.service';
 import { companionFilenameFor, freePairFilename } from '../stack/stack-pair-names';
-import { errorMessage } from '@maple-ui';
+import { errorMessage } from '@maple-ui/util';
 import type {
   BatchRenameApplyResult,
   BatchRenameCollisionPolicy,

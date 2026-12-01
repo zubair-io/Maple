@@ -12,7 +12,7 @@ import { AssetGridComponent, FILTER_EMPTY_ROW_HEIGHT } from './asset-grid.compon
 import { LibraryStateService } from '../../state/library-state.service';
 import type { CullFilter } from '../../state/browse-preferences.service';
 import type { Asset, AssetId } from '../../models/asset';
-import { STORAGE_KEYS, TypedStorage } from '@maple-ui';
+import { STORAGE_KEYS, TypedStorage } from '@maple-ui/util';
 
 const matchesFilter = (a: Asset, f: CullFilter): boolean =>
   f === 'all' ||

@@ -4,7 +4,7 @@
 // cache. Tabulated in docs/caching.md. Runs on the render worker (import +
 // restore) and, for Self Hosted, on the main thread (server restore).
 
-import { openDb, reqToPromise, txDone } from '@maple-ui';
+import { openDb, reqToPromise, txDone } from '@maple-ui/util';
 
 const DB_NAME = 'maple-lens-profiles';
 const STORE = 'profiles';

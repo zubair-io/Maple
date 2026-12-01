@@ -12,7 +12,7 @@ import {
   PersistedHandleRecord,
   FileMetadata,
 } from './folder-access.types';
-import { openDb, reqToPromise, txDone } from '@maple-ui';
+import { openDb, reqToPromise, txDone } from '@maple-ui/util';
 import { FolderAccessError, folderPermissionError } from './folder-access.error';
 
 // ── Ambient type patches for FS Access API gaps in TS lib ────────────────────

@@ -34,7 +34,7 @@ import { BrowsePreferencesService, CullFilter } from '../state/browse-preference
 import { LibrarySelection } from '../state/library-selection.service';
 import { FilterChipsComponent } from './filter-chips.component';
 import { LibraryCellComponent } from './library-cell.component';
-import { STORAGE_KEYS, TypedStorage } from '@maple-ui';
+import { STORAGE_KEYS, TypedStorage } from '@maple-ui/util';
 
 @Component({
   selector: 'app-library-grid',

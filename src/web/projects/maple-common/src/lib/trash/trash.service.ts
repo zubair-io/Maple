@@ -27,7 +27,7 @@ import { LibraryStateService } from '../state/library-state.service';
 import type { AssetId } from '../models/asset';
 import { stackTiles, type StackTile } from '../models/asset-stack';
 import { StackPairOpsService } from '../stack/stack-pair-ops.service';
-import { errorMessage } from '@maple-ui';
+import { errorMessage } from '@maple-ui/util';
 import type { TrashCapability } from './trash-capability';
 import type {
   TrashAssetsSummary,

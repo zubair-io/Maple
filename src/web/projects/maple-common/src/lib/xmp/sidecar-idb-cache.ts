@@ -16,7 +16,7 @@
 // without an extra dependency.
 
 import { Injectable, InjectionToken, inject } from '@angular/core';
-import { openDb, reqToPromise, txDone } from '@maple-ui';
+import { openDb, reqToPromise, txDone } from '@maple-ui/util';
 
 const IDB_DB_NAME = 'maple-sidecar-cache';
 const IDB_STORE = 'sidecars-by-path';

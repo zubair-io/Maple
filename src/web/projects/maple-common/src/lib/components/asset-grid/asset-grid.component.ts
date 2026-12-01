@@ -34,7 +34,7 @@ import { FolderTileComponent } from '../folder-tile/folder-tile.component';
 import { MuiButtonComponent } from '@maple-ui';
 import { MuiEmptyStateComponent } from '@maple-ui';
 import type { CullFilter } from '../../state/browse-preferences.service';
-import { STORAGE_KEYS, TypedStorage } from '@maple-ui';
+import { STORAGE_KEYS, TypedStorage } from '@maple-ui/util';
 import { parseAddress } from '../../addressing/maple-address';
 import { viewRouteCommands } from '../../addressing/route-address';
 import { DRAG_MOVE_CAPABILITY } from '../../drag-move/drag-move-capability';

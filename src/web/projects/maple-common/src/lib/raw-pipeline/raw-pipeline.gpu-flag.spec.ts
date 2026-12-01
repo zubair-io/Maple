@@ -16,7 +16,7 @@ import { RawPipelineService } from './raw-pipeline.service';
 import { GPU_LIVE_RENDER_ENABLED } from './gpu-live-render.token';
 import { GpuLiveRenderGate } from './gpu-live-render.gate';
 import { CanvasColorSpacePref } from './canvas-color-space.pref';
-import { STORAGE_KEYS, TypedStorage } from '@maple-ui';
+import { STORAGE_KEYS, TypedStorage } from '@maple-ui/util';
 import type { DecodeRequest, DecodeSuccess, OpenSessionRequest } from './raw-pipeline.types';
 
 /** Minimal Worker stub — captures the posted request, replays a reply. */

@@ -2,7 +2,7 @@
 // recent-queries list. (The S7 scope-chip enum and the derived top-hits
 // rows lived here until the unified filter model replaced them.)
 
-import { TypedStorage } from '@maple-ui';
+import { TypedStorage } from '@maple-ui/util';
 
 /** Local-storage key for the recents list. Shared with the Apple apps
  * (`@AppStorage("cm.search.recent")`) in name only — each platform keeps

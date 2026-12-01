@@ -32,7 +32,12 @@ Hosted serves the design-system catalog at `/maple-ui` (`projects/maple-syrup/sr
 
 The Maple UI design system lives in `projects/maple-ui/src/lib/` and is exported from its `public-api.ts` under the `@maple-ui` path alias. It imports nothing from `maple-common` or `maple-syrup`; `tools/check_web_layers.py` (the `ui-architecture` CI job) fails a file that does. `maple-common`, `maple-syrup` and the e2e suites import it by the alias.
 
-One component has an entry point of its own, `@maple-ui/export-modal` (`projects/maple-ui/src/export-modal.ts`). A component used inside an `@defer` block is loaded by a dynamic import of the module it was imported from; imported from `@maple-ui`, that would be the whole design system, and the Hosted eager bundle grows by about 650 KB (`bun run check:hosted-capabilities` fails). A deferred design-system component therefore needs an entry point like this one.
+There are two more entry points, each for a case where importing from `@maple-ui` would load the whole design system:
+
+- **`@maple-ui/util`** (`projects/maple-ui/src/util.ts`): the helpers that depend on nothing (typed local storage, IndexedDB open, error message, natural sort, filename extension). They are exported only from here. Services, Web Workers and the Vite e2e harnesses import them without pulling in a component; a worker that loaded the components would fail, because Angular's platform code cannot run there uncompiled.
+- **`@maple-ui/export-modal`** (`projects/maple-ui/src/export-modal.ts`): one component on its own. A component used inside an `@defer` block is loaded by a dynamic import of the module it was imported from; imported from `@maple-ui`, that would be the whole design system, and the Hosted eager bundle grows by about 650 KB (`bun run check:hosted-capabilities` fails). A deferred design-system component therefore needs an entry point like this one.
+
+The Vite harnesses under `e2e/` take all three aliases from `tsconfig.json` through `e2e/vite-maple-aliases.ts`, so a new alias needs no change there.
 
 | Area                                                                                                           | What's in it                                                                                                  |
 | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |

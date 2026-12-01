@@ -6,7 +6,8 @@
     "paths": {
       "@maple-common": ["./projects/maple-common/src/public-api.ts"],
       "@maple-ui": ["./projects/maple-ui/src/public-api.ts"],
-      "@maple-ui/export-modal": ["./projects/maple-ui/src/export-modal.ts"]
+      "@maple-ui/export-modal": ["./projects/maple-ui/src/export-modal.ts"],
+      "@maple-ui/util": ["./projects/maple-ui/src/util.ts"]
     },
     "strict": true,
     "noImplicitOverride": true,

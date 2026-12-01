@@ -1,6 +1,8 @@
 import { defineConfig } from 'vite';
+import { mapleAliases } from '../vite-maple-aliases';
 import { resolve } from 'node:path';
 export default defineConfig({
+  resolve: { alias: mapleAliases },
   root: resolve(import.meta.dirname),
   server: {
     port: 4283,
