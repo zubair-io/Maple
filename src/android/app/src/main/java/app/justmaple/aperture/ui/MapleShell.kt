@@ -16,13 +16,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.lifecycle.viewmodel.initializer
-import androidx.lifecycle.viewmodel.viewModelFactory
-import app.justmaple.aperture.cloud.CloudTimelineViewModel
 import app.justmaple.aperture.*
 import app.justmaple.aperture.data.PhotoExifMetadata
-import app.justmaple.aperture.cloud.CloudLibrary
 import app.justmaple.aperture.data.readPhotoExif
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -32,17 +27,8 @@ import kotlinx.coroutines.withContext
 fun MapleShell(model: MapleViewModel) {
     val state by model.state.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableStateOf("Library") }
-    val timelineViewModel: CloudTimelineViewModel = viewModel(factory = viewModelFactory {
-        initializer { CloudTimelineViewModel(model.library.cloud) }
-    })
-    val timeline by timelineViewModel.timeline.state.collectAsStateWithLifecycle()
-    val timelineServers = state.sources.filter { CloudLibrary.isCloud(it.uri) }
-    LaunchedEffect(timelineServers, state.cloudConnectionsVersion, tab) {
-        timelineViewModel.sync(timelineServers, state.cloudConnectionsVersion, tab == "Timeline")
-    }
     var query by rememberSaveable { mutableStateOf("") }
     var recovery by rememberSaveable { mutableStateOf<String?>(null) }
-    var cloudDialog by rememberSaveable { mutableStateOf(false) }
     var settingsOpen by rememberSaveable { mutableStateOf(false) }
     var sourcesVisible by rememberSaveable { mutableStateOf(true) }
     var info by rememberSaveable { mutableStateOf(false) }
@@ -110,7 +96,6 @@ fun MapleShell(model: MapleViewModel) {
                     photoPicker.launch(arrayOf("image/*", "application/octet-stream"))
                 }
             },
-            onCloud = { cloudDialog = true },
             onClose = {
                 if (pinnedSources) sourcesVisible = false else scope.launch { drawer.close() }
             },
@@ -166,46 +151,14 @@ fun MapleShell(model: MapleViewModel) {
                                 else scope.launch { drawer.open() }
                             },
                             onSearch = { tab = "Search" },
-                            onTimeline = { tab = "Timeline" },
                             onSettings = { settingsOpen = true },
                             onFolder = { folderPicker.launch(null) },
                         )
                         when (tab) {
-                            "Timeline" -> CloudTimelinePanel(
-                                timelineViewModel.timeline, timeline, timelineServers, model, state,
-                                onConnect = { cloudDialog = true },
-                            )
-                            "Search" -> {
-                                val servers = state.sources.filter { CloudLibrary.isCloud(it.uri) }
-                                if (servers.isNotEmpty()) {
-                                    val search by model.search.state.collectAsStateWithLifecycle()
-                                    CloudSearchHeader(
-                                        search,
-                                        servers,
-                                        onServer = model.search::selectServer,
-                                        onText = model.search::setText,
-                                        onSubmit = model.search::submit,
-                                        onDate = model.search::setDate,
-                                        onPerson = model.search::togglePerson,
-                                        onPlace = model.search::togglePlace,
-                                        onMore = model.search::loadMore,
-                                    )
-                                    CloudSearchBody(search) {
-                                        BrowseGrid(
-                                            model,
-                                            state,
-                                            search.results,
-                                            emptyList(),
-                                            folderPicker = { folderPicker.launch(null) },
-                                            sorts = SEARCH_SORTS,
-                                        )
-                                    }
-                                } else {
-                                    LocalFolderSearch(query, { query = it }, model, state) {
-                                        folderPicker.launch(null)
-                                    }
+                            "Search" ->
+                                LocalFolderSearch(query, { query = it }, model, state) {
+                                    folderPicker.launch(null)
                                 }
-                            }
                             else ->
                                 BrowseGrid(
                                     model,
@@ -253,7 +206,6 @@ fun MapleShell(model: MapleViewModel) {
                     for ((label, icon) in
                         listOf(
                             "Library" to Icons.Outlined.PhotoLibrary,
-                            "Timeline" to Icons.Outlined.CalendarMonth,
                             "Search" to Icons.Outlined.Search,
                             "Settings" to Icons.Outlined.Settings,
                         )) {
@@ -281,14 +233,6 @@ fun MapleShell(model: MapleViewModel) {
                     }
                 }
             }
-        }
-    }
-    LaunchedEffect(state.cloudConnectionsVersion) {
-        if (state.cloudConnectionsVersion > 0) {
-            cloudDialog = false
-            tab = "Library"
-            settingsOpen = false
-            drawer.close()
         }
     }
     if (recovery != null)
@@ -368,11 +312,8 @@ fun MapleShell(model: MapleViewModel) {
                 settingsOpen = false
                 folderPicker.launch(null)
             },
-            onCloud = { cloudDialog = true },
             onDismiss = { settingsOpen = false },
         )
-    if (cloudDialog || state.cloudSigningIn)
-        CloudConnectionDialog(model, state.cloudSigningIn) { cloudDialog = false }
     if (exportDialogOpen)
         ExportOptionsDialog(
             initial = pendingExportOptions,

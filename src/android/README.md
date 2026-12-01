@@ -12,13 +12,10 @@ The adjustment inspector lists the existing iOS controls explicitly; loose
 parametric curve and per-band HSL rows are excluded (#4662).
 Slider and phone drag-bar palettes are generated from the
 same Rust catalog as iOS; vertical swipes over tracks scroll the inspector.
-Phone navigation is Library / Timeline / Search / Settings with a sources drawer.
+Phone navigation is Library / Search / Settings with a sources drawer.
 Tablets use a sources column, image area, and controls or Info inspector, with a vertical
-filmstrip. Connected Timeline and Search query the selected server (see Cloud
-connections); without a server Search filters names in the open folder.
-Maple Cloud/self-hosted connections support the iPad server-domain sign-in flow,
-registered libraries, nested folders, remote previews, and conditional XMP saves.
-Device-library backup, server map/admin, brush and person masks, and remaining
+filmstrip. Search filters names in the open folder. The app has no server connection.
+Device-library backup, brush and person masks, and remaining
 specialized editor surfaces are not implemented; the per-surface status is
 the audit on #4623, which remains open. Android delegates
 SMB access to OS document providers through the existing folder picker; a direct
@@ -239,8 +236,7 @@ unconfined dispatcher would continue an effect on the worker that finished its
 `withContext` and recompose and lay out there while the UI thread draws (#4975);
 `ComposeMainThreadTest` keeps effects, composition and measurement on the main thread.
 Device color tests compare every OS-decoded channel and its source color profile to the staged float TIFF,
-including wide-gamut and 10-bit AVIF fixtures. Cloud persistence tests retain a
-late edit through model teardown and round-trip a 17 MiB opaque sidecar.
+including wide-gamut and 10-bit AVIF fixtures.
 Host native tests check RAW and raster GPU output against the CPU reference
 (maximum two byte levels), generated field access, and stable GPU pool
 allocation. The serial renderer worker retains one GPU device and its shader
@@ -253,11 +249,11 @@ qualification. The 16 ms / 100 MP release requirement remains unqualified.
 ## Timing on an emulator
 
 The `scripts/timing-*.sh` scripts and the `@TimingBenchmark` device tests measure start-up, scrolling, the
-editor, JNI calls, export, folder listing, thumbnail caching and a cloud tile on an **Android emulator**. They
+editor, JNI calls, export, folder listing and thumbnail caching on an **Android emulator**. They
 print one line per number (minimum, median, maximum and every round) and set no thresholds; they are not a CI
 gate.
 
-- **Emulators only.** The scripts install over the app, replace its saved sources and cloud sign-ins while they
+- **Emulators only.** The scripts install over the app, replace its saved sources while they
   run (and put them back afterwards, also when a run fails), and clear its caches. They refuse any serial that
   is not `emulator-<port>` unless `TIMING_ALLOW_DEVICE=1` is set. Do not point them at a phone you use.
 - **Not phone numbers.** An emulator renders in software (or through the host GPU) on a shared CPU, so its
@@ -276,19 +272,18 @@ scripts/timing-emulator.sh stop 5580
 `app/build.gradle.kts` excludes `@TimingBenchmark` from the default `connectedDebugAndroidTest` run
 (`notAnnotation` instrumentation argument); the scripts select it. Every adb call names its device with `-s`.
 
-| Number                                    | Command (`S=emulator-5580`)                                                             | What it prints                                                                                                                                                                                                                                                                                                                         |
-| ----------------------------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Cold launch                               | `scripts/timing-launch.sh $S $APP $TEST zero` (also `one-local`, `one-local-one-cloud`) | `TotalTime` and `WaitTime` of `am start -W` after `am force-stop`, which end at the first drawn frame, not when the grid has content; the first launch is discarded                                                                                                                                                                    |
-| D01, library sources on the main thread   | `scripts/timing-device.sh $S $APP $TEST sources`                                        | one `PhotoLibrary.sources` evaluation, with zero, one and three local folders, with and without a cloud server; first call and steady state                                                                                                                                                                                            |
-| D13, editor open and slider tick          | `MAPLE_TIMING_RAW=<raw> scripts/timing-device.sh $S $APP $TEST editor`                  | open to first presented frame (with and without the original already staged), the first round reported apart from the later ones because it pays the one-time pipeline creation, and `EditorRenderer.draw` per tick on a real `SurfaceView`                                                                                            |
-| D16, JNI boundary                         | `MAPLE_TIMING_RAW=<raw> scripts/timing-device.sh $S $APP $TEST jni`                     | microseconds per call of a no-argument native call, `setField` (alternating two values), a descriptor call and a path call, after 20,000 warm-up calls                                                                                                                                                                                 |
-| D14, export                               | `MAPLE_TIMING_RAW=<raw> scripts/timing-device.sh $S $APP $TEST export`                  | default JPEG export through `PhotoExport` to a document destination: render, total, and the copy to the destination timed directly                                                                                                                                                                                                     |
-| Grid tiles and badges                     | `scripts/timing-device.sh $S $APP $TEST grid`                                           | the real `BrowseGrid` over a warm folder of 2,000 rated photos: time until every visible tile shows its image and its rating badge on first view and on returning to the grid, and for tiles that scroll back in (measured after the scroll call returns, which waits for idle); the first round is reported apart from the later ones |
-| Decision 10, warm tile and folder listing | `scripts/timing-device.sh $S $APP $TEST folder`                                         | minimum and maximum over all rounds of provider listings, rows and document queries per warm tile, and tile and 30-tile times, in folders of 200 and 2,000 photos                                                                                                                                                                      |
-| Decision 11, cache eviction               | `scripts/timing-device.sh $S $APP $TEST cache`                                          | `trimCache` on a synthetic 64 MiB folder of 1,600 thumbnails (3,200 files) in a private directory under the app's cache directory, over and within its budget; the app's own thumbnail cache is not touched                                                                                                                            |
-| D11, tile decode                          | `MAPLE_TIMING_RAW=<raw> scripts/timing-device.sh $S $APP $TEST decode`                  | 512 px tile decoded at full size and with `inSampleSize = 2`, time and bitmap bytes                                                                                                                                                                                                                                                    |
-| Decision 12, cloud tile on API 30 and 36  | `MAPLE_TIMING_RAW=<raw> scripts/timing-device.sh $S $APP $TEST cloud`                   | one cloud tile through the thumbnail route (a private PNG below API 31), with the response bytes the server sent for it; the server is a loopback one on the device, so network time is not included                                                                                                                                   |
-| Scroll frames                             | `scripts/timing-scroll.sh $S $APP $TEST 2000`                                           | `dumpsys gfxinfo` janky-frame share and frame-time percentiles while swiping a folder of 2,000 photos, started once the app has drawn and then gone quiet for three seconds (at most 60 s; that shows rendering settled, not that every thumbnail is loaded)                                                                           |
+| Number                                    | Command (`S=emulator-5580`)                                            | What it prints                                                                                                                                                                                                                                                                                                                         |
+| ----------------------------------------- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Cold launch                               | `scripts/timing-launch.sh $S $APP $TEST zero` (also `one-local`)       | `TotalTime` and `WaitTime` of `am start -W` after `am force-stop`, which end at the first drawn frame, not when the grid has content; the first launch is discarded                                                                                                                                                                    |
+| D01, library sources on the main thread   | `scripts/timing-device.sh $S $APP $TEST sources`                       | one `PhotoLibrary.sources` evaluation, with zero, one and three local folders; first call and steady state                                                                                                                                                                                                                             |
+| D13, editor open and slider tick          | `MAPLE_TIMING_RAW=<raw> scripts/timing-device.sh $S $APP $TEST editor` | open to first presented frame (with and without the original already staged), the first round reported apart from the later ones because it pays the one-time pipeline creation, and `EditorRenderer.draw` per tick on a real `SurfaceView`                                                                                            |
+| D16, JNI boundary                         | `MAPLE_TIMING_RAW=<raw> scripts/timing-device.sh $S $APP $TEST jni`    | microseconds per call of a no-argument native call, `setField` (alternating two values), a descriptor call and a path call, after 20,000 warm-up calls                                                                                                                                                                                 |
+| D14, export                               | `MAPLE_TIMING_RAW=<raw> scripts/timing-device.sh $S $APP $TEST export` | default JPEG export through `PhotoExport` to a document destination: render, total, and the copy to the destination timed directly                                                                                                                                                                                                     |
+| Grid tiles and badges                     | `scripts/timing-device.sh $S $APP $TEST grid`                          | the real `BrowseGrid` over a warm folder of 2,000 rated photos: time until every visible tile shows its image and its rating badge on first view and on returning to the grid, and for tiles that scroll back in (measured after the scroll call returns, which waits for idle); the first round is reported apart from the later ones |
+| Decision 10, warm tile and folder listing | `scripts/timing-device.sh $S $APP $TEST folder`                        | minimum and maximum over all rounds of provider listings, rows and document queries per warm tile, and tile and 30-tile times, in folders of 200 and 2,000 photos                                                                                                                                                                      |
+| Decision 11, cache eviction               | `scripts/timing-device.sh $S $APP $TEST cache`                         | `trimCache` on a synthetic 64 MiB folder of 1,600 thumbnails in a private directory under the app's cache directory, over and within its budget; the app's own thumbnail cache is not touched                                                                                                                                          |
+| D11, tile decode                          | `MAPLE_TIMING_RAW=<raw> scripts/timing-device.sh $S $APP $TEST decode` | 512 px tile decoded at full size and with `inSampleSize = 2`, time and bitmap bytes                                                                                                                                                                                                                                                    |
+| Scroll frames                             | `scripts/timing-scroll.sh $S $APP $TEST 2000`                          | `dumpsys gfxinfo` janky-frame share and frame-time percentiles while swiping a folder of 2,000 photos, started once the app has drawn and then gone quiet for three seconds (at most 60 s; that shows rendering settled, not that every thumbnail is loaded)                                                                           |
 
 `MAPLE_TIMING_RAW` pushes one RAW into the app's private files (`run-as`, debug builds only); without it the
 benchmarks use the committed 96 x 64 fixture, whose numbers say little about a real photo. `MAPLE_TIMING_ROUNDS`
@@ -330,21 +325,11 @@ imported temperature/tint keep their foreign or legacy Maple scale when unrelate
 metadata, so rating or picking cannot change color. Local sidecar reads detect BOM/XML-declared
 encodings, retain the source byte order on save/recovery/XMP export, and reject malformed or
 unrepresentable metadata before publication. The byte order is made explicit in the XML declaration;
-unknown child text stays verbatim. Cloud responses are decoded by their XML encoding and cloud
-writes follow the server’s UTF-8 text API. Existing servers still require stored sidecars to be
-UTF-8. See the [XML encoding detection rules](https://www.w3.org/TR/xml/#sec-guessing). Cloud folder
-browsing follows bounded cursor pages, including empty media pages, filters before retaining
-entries, deduplicates returned addresses and rejects repeated cursors. Cloud derivatives use
-persistent identity/edge/pipeline indexes and conditional ETag validation; unchanged loads reuse
-their image body, and missing cache files are rebuilt. Back clears a pending open’s loading state
-before returning to Browse. The stop-time flush remains active through ViewModel teardown, including
-waits behind an earlier save. Cloud XMP responses use the server’s 128 MiB body limit; other JSON
-responses remain bounded at 16 MiB. UTF-8 validation uses a fixed-size scratch buffer. Incoming
-Open/Share navigation changes only after pending edits save successfully; a conflict retains the
-current folder, filmstrip and document. HTTP responses transfer their bounded byte buffer without
-cloning it; XML, JSON, hashing and derivative publication consume only its received range. Oversized
-declared lengths fail before body allocation. Requests count UTF-8 bytes before streaming through a
-bounded character encoder, including supplementary characters split across encoder buffers.
+unknown child text stays verbatim. See the [XML encoding detection rules](https://www.w3.org/TR/xml/#sec-guessing).
+Back clears a pending open’s loading state before returning to Browse. The stop-time flush remains
+active through ViewModel teardown, including waits behind an earlier save. Incoming Open/Share
+navigation changes only after pending edits save successfully; a conflict retains the current
+folder, filmstrip and document.
 
 RAW white-balance resets omit the authored pair and provenance and restore the
 camera's as-shot controls from the shared core, as one Undo entry. Group resets
@@ -355,8 +340,8 @@ bitmap allocation, and cache separate source-gamut TIFFs by edge. The compressed
 source is reused, and full-resolution staging is deferred to export. Local
 thumbnail version 4 invalidates previews from the earlier full-image path.
 Cache readers open a descriptor atomically with publication/eviction and keep it
-through bitmap decoding, including conditional revalidation and cancellation.
-Eviction can unlink a path without invalidating an active reader; network and
+through bitmap decoding, including cancellation.
+Eviction can unlink a path without invalidating an active reader; rendering and
 decoding work remain concurrent. Original-cache leases also span library instances.
 
 Slider ticks replay the resident GPU image (up to 2048 pixels) without CPU
@@ -450,105 +435,13 @@ Sidecar reads share a lock, at most four at a time, while a save or a repair of 
 excludes everything and goes first. The badge scan re-reads only sidecars whose listing stamp changed,
 and always re-reads when the provider reports no modified time.
 
-## Cloud connections
+## RAW+JPEG pairs
 
-Use **Add Maple Cloud server** in Sources or Settings → Cloud for hosted and self-hosted servers;
-they use the same connection protocol. Maple opens the server’s HTTPS domain in the system browser
-for passkey sign-in. Choose **Open Maple** on the browser confirmation page if it blocks the
-automatic callback. Android does not poll with state and verifier alone. A one-time PKCE code
-returns through `maple-app://auth-success`; tokens never appear in callback URLs. Access/refresh
-tokens and pending verifier/state are encrypted with an Android Keystore key, and expired access
-tokens refresh once before retrying. Loopback HTTP is supported for development. Disconnect revokes
-the server session when reachable and always removes this device’s credentials.
-
-On the server's own network, data requests skip the public URL. Before the first request of a
-server, Maple reads its public `GET /api/network/local-address` (3 s timeout) and probes the
-advertised addresses strictly in order, the managed HTTPS hostname first and the legacy ip:port
-second (1.5 s each). An address is used only if it answers with a report that lists that same
-address, scheme and port. A server registered over HTTPS never uses a cleartext address, so tokens
-and photos stay under TLS and the certificate is checked normally. The first request waits at most
-5 s for this; after any failure the registered URL is used and the failure is remembered. The
-registered URL stays the identity of the connection: sign-in, token refresh, logout, stored
-credentials, document ids and cache keys never use the local route. A change of the default network
-(`ACCESS_NETWORK_STATE`) re-checks after 1 s: a working route is confirmed with the same probe and
-kept, and only a route that no longer answers falls back to a full resolve. The same re-check
-re-resolves a server that has no route. A GET or HEAD that fails over the local route before any HTTP
-status is read is sent once more to the registered URL; that fallback never retries on an HTTP
-status, and any other method is never resent. The token refresh after a 401 and the second ask for a
-first folder page after a 409 are unchanged and use the routed address. A route that fails is
-dropped and a re-check follows after about one second. Servers on this
-device or the emulator host alias (`localhost`, `127.0.0.0/8`, `::1`, `10.0.2.2`) are not routed.
-There is no setting and no re-check when the app returns to the foreground; the operator can
-override the advertised address on the server. The app's cleartext policy only allows loopback
-and the emulator alias, so an HTTP address on a real LAN never passes the probe and the registered
-URL is used.
-
-Library reads use the unified folder/image/thumb/preview routes. Server derivatives are
-freshness-checked by the server; Android 10/11 convert the server thumbnail to a private PNG because
-the OS has no AVIF decoder. Listings carry a thumbnail token that rides each tile request as `?v=`; a
-cached tile with that token is shown without a request, except a photo this app saved since the
-listing, which always asks. XMP writes require `content-etag-v1`, a strong `If-Match` or create-only
-`If-None-Match: *`. A conflict retains unsaved edits; **Reload saved edits** asks before discarding
-them. Older servers without conditional saves must be upgraded before editing. The cloud device test
-exercises real HTTP, Keystore persistence, PKCE/state checks, cancellation during redemption,
-refresh/disconnect ordering, nested Unicode paths, real XMP saves/conflicts, and original-byte
-preservation against a temporary fixture server. Live account/passkey-provider and physical-device
-qualification remains outstanding.
-
-**Search** queries the selected server through `/api/search` and `/api/search/facets`. Free text
-uses `placeQuery`, Apple's natural-language ranked field; `q` only matches filenames. Today / Last 7
-days / Last 30 days / This year use iPad's date ranges; People and Places are multi-select facets,
-retaining removable missing selections. Typing debounces 350 ms; filters run immediately. Results
-retain server order, with Search order / Name / Rating choices and open-ended ranked counts
-("5,000+"). **Show more** follows `nextCursor` or `page` with `rankPin`; `409 rank_engine_changed`
-restarts without the pin. Loading/error states replace empty-library chrome. A failed new search
-clears old results; facet failures retain the page. Unaddressable and non-photo rows are omitted
-(`CloudSearch.kt`, `CloudSearchPanel.kt`). **Timeline** lists dated photos newest first, grouped
-under month/year headers with server bucket counts (`/api/search/buckets`). Show more pages to the
-end. Its owner menu offers All owners, Only my uploads and server owner facets; failed facets have
-Retry owners. Refresh reloads the active owner; Retry preserves loaded pages. A dedicated
-`CloudTimelineViewModel` clears stale results on account/server changes and sign-out. Loading, empty
-and error states remain distinct (`CloudTimelinePanel.kt`). Both tabs open Preview/Edit with their
-loaded results as the filmstrip and save via conditional cloud XMP writes above.
-
-### Panoramas
-
-Select two or more photos in a connected server's folder and choose **Merge to panorama…**: the
-server previews and stitches, Android follows the jobs and opens the output in Preview. Include and
-Exclude seam regions can be drawn or typed on the preview where the server supports them. See
-[pano.md § Android client](../../docs/pano.md#android-client-5994).
-
-### RAW+JPEG pairs
-
-Browse, Timeline and Search send `stack=1` only when `/api/display/config` advertises
-`stack_pair_ops_supported: true` and the user's `stack_raw_jpeg` display setting is on (default on).
-`CloudStackPolicy` caches the config per server for 30 seconds and clears it on sign-in/disconnect.
-Older servers keep two tiles. A folded `Photo` retains the RAW and JPEG's server IDs and locations;
-its thumbnail shows `RAW+JPEG`, without a filename caption. Accessible names still identify the
-photo.
-
-Write-path audit:
-
-- `CloudPairOperations` renames, moves, copies or trashes a folded photo with one
-  server request carrying `companion_id` or `companion`; collisions skip both files.
-  Missing capability or an unindexed/missing member refuses the operation with a
-  clear message instead of changing only the RAW. The app currently has no
-  original-file rename/move/copy/trash controls.
-- Editor saves, ratings/picks and batch Paste settings use the shared stem's one
-  conditional XMP sidecar. A folded batch selection therefore writes it once.
-- Photo export renders the RAW only; XMP export copies the shared sidecar. Neither
-  changes either original. Incoming share/open intents retain their single-file behavior.
-- The system DocumentsProvider is a file-system view, not a photo grid: it never
-  folds, keeps both names occupied for create/upload, and renames/trashes only the
-  explicitly selected document. It never silently changes a hidden companion.
-
-Connected servers also appear in the system Files app and every app's document
-picker as **Maple Cloud** (`MapleDocumentsProvider`): browse, on-demand
-downloads, server thumbnails, create/upload, rename and trash where the server
-allows, with change-feed refresh. Originals and existing sidecars stay
-read-only there. See [Android documents provider](../../docs/android-documents-provider.md).
-The real-server device tests for the cloud features left this repository with the
-server (#6301).
+With **Show one image for RAW+JPEG pairs** on (Settings → General, default on), a folder stem holding
+exactly one RAW and exactly one `.jpg`/`.jpeg` shows as one tile, the RAW, labelled `RAW+JPEG`.
+Accessible names still identify the photo. Both files read and write the stem's one XMP sidecar, so
+editor saves, ratings/picks and batch Paste settings write it once. Photo export renders the RAW only;
+XMP export copies the shared sidecar. Neither changes either original.
 
 Numeric raster availability is generated from the Rust raster validator and cross-checked by the
 native test. RAW-only sliders are hidden for raster inputs and rejected by the native boundary.
@@ -581,15 +474,14 @@ Folders navigation section uses lazy nested rows with 16 dp indentation,
 independent disclosure controls, active-row fill/2 dp primary border, and
 auto-reveals the selected folder after grid navigation. Parent navigation uses
 actual provider-listing ancestry, including providers with opaque document IDs.
-Hidden dot folders stay out of Browse and navigation. Local folders and cloud
-libraries share the tree; failed listings expose retry. The canonical rounded
+Hidden dot folders stay out of Browse and navigation. Failed listings expose retry. The canonical rounded
 folder/chevron paths are exported from MapleUI’s bundled font by
 `scripts/sync-navigation-glyphs.py` (Python fontTools). Lato and icon licenses
 are bundled in the APK.
 
 Settings is a
-centered grouped sheet with working General, Cloud, Sources and About panes.
-The walkthrough captures Library, Preview, Edit, Settings and Cloud Settings;
+centered grouped sheet with working General, Sources and About panes.
+The walkthrough captures Library, Preview, Edit, Settings and Sources Settings;
 it verifies capsule/inspector separation, panel collapse/reopen, real histogram
 readiness, ratings (including authored decimals), reset/undo and nested navigation.
 `FolderNavigationTest` opens a real OS document folder, creates nested/hidden
@@ -643,6 +535,5 @@ complete synced siblings and safe provider rename, with original/sidecar descrip
 source revalidation. Transparent raster inputs retain the core's explicit rejection before any
 derivative is created; they cannot publish opaque substitutes into the shared cache. Private
 read-through copies remain bounded by the 64 MiB derivative budget. Read-only or unsupported
-providers fall back privately; single-file imports and authenticated cloud caches retain their
-existing behavior. Android 10/11 decode shared AVIFs to private lossless PNGs for display; shared
+providers fall back privately; single-file imports retain their existing behavior. Android 10/11 decode shared AVIFs to private lossless PNGs for display; shared
 files always remain AVIF. See [caching](../../docs/caching.md).

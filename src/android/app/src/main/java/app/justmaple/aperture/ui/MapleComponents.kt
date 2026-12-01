@@ -19,14 +19,9 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.justmaple.aperture.cloud.CloudDerivativePending
 import app.justmaple.aperture.data.Photo
 import app.justmaple.aperture.data.PhotoLibrary
 import app.justmaple.aperture.generated.UiTokens
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 
 @Composable
 fun MuiIconButton(

@@ -126,13 +126,6 @@ internal object XmpEncoding {
         return ByteArray(bytes.remaining()).also { bytes.get(it) }
     }
 
-    /** The server's path-keyed XMP API accepts Unicode text and publishes UTF-8. */
-    fun forCloud(xml: String): String {
-        val text = xml.removePrefix("\uFEFF")
-        return if (declaredCharset(text)?.let { it == Charsets.UTF_8 } != false) text
-        else withEncoding(text, "UTF-8")
-    }
-
     private fun declaredCharset(xml: String): Charset? =
         declaration
             .find(xml)

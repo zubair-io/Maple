@@ -35,16 +35,6 @@ internal constructor(
     val browseSelection = app.justmaple.aperture.ui.BrowseSelection()
     internal val browseCulling = app.justmaple.aperture.ui.BrowseCullingScan(library)
     val batchSettings = batchOverride ?: BatchSettingsTransfer(application, library)
-    internal val search =
-        app.justmaple.aperture.cloud.CloudSearchModel(viewModelScope,
-            fold = { server -> withContext(Dispatchers.IO) { library.cloud.stackPolicy.config(server).fold } },
-        ) { server, path -> withContext(Dispatchers.IO) { library.cloud.http.request(server, path) } }
-    internal val panorama =
-        app.justmaple.aperture.cloud.PanoramaSession(viewModelScope,
-            app.justmaple.aperture.cloud.PanoramaClient(library.cloud.http),
-            account = { server -> library.cloud.credentials.servers().find { it.id == server }?.account },
-            listFolder = { folder -> library.list(folder) },
-        )
     private val preferences = application.getSharedPreferences("maple-ui", 0)
     private val mutable =
         MutableStateFlow(
@@ -52,7 +42,6 @@ internal constructor(
                 sourcesPending = true,
                 showFilmstrip = preferences.getBoolean("filmstrip", true),
                 userPresets = decodeUserPresetsJson(preferences.getString("user-presets", null)),
-                cloudSigningIn = library.cloud.signingIn,
             )
         )
     val state = mutable.asStateFlow()
@@ -95,7 +84,7 @@ internal constructor(
         viewModelScope.launch { loadLaunchSources() }
     }
 
-    // Reading the sources asks storage providers and the keystore: never on the main thread.
+    // Reading the sources asks storage providers: never on the main thread.
     private suspend fun loadLaunchSources() {
         try {
             val sources =
@@ -123,83 +112,6 @@ internal constructor(
 
     fun clearError() {
         mutable.update { it.copy(error = null, canResetRawOnlySliders = false) }
-    }
-
-    fun beginCloud(input: String): Uri? = runCatching {
-        library.cloud.begin(input)
-    }
-        .onSuccess {
-            mutable.update { it.copy(cloudSigningIn = true, error = null) }
-        }
-        .onFailure(::fail)
-        .getOrNull()
-
-    fun cancelCloudLogin() {
-        library.cloud.cancelLogin()
-        mutable.update { it.copy(cloudSigningIn = false) }
-    }
-
-    fun completeCloud(callback: Uri) = connectCloud { library.cloud.complete(callback) }
-
-    private fun connectCloud(connect: suspend () -> Folder?) {
-        viewModelScope.launch {
-            sourcesKnown.await()
-            try {
-                val source = connect() ?: return@launch
-                mutable.update {
-                    it.withSources(library.sources).copy(
-                        cloudSigningIn = false,
-                        cloudConnectionsVersion = it.cloudConnectionsVersion + 1,
-                    )
-                }
-                search.signedIn(source)
-                panorama.connectionsChanged()
-                browse(source)
-            } catch (failure: Exception) {
-                if (failure is CancellationException) return@launch
-                library.cloud.cancelLogin()
-                mutable.update { it.copy(cloudSigningIn = false) }
-                fail(failure, "Could not connect to Maple Cloud")
-            }
-        }
-    }
-
-    fun disconnectCloud(source: Folder) {
-        viewModelScope.launch {
-            // Edits on this server cannot be saved once it is gone; a failing
-            // save there must not hold the disconnect hostage (#4765).
-            if (!flush()) {
-                if (state.value.selected?.uri?.host != source.uri.host) return@launch
-                discardUnsavedEditsNow()
-            }
-            val browsing = state.value.folder?.uri?.host == source.uri.host
-            // A search result opens a server's photo while another source is browsed.
-            val viewing = state.value.selected?.uri?.host == source.uri.host
-            if (browsing || viewing) {
-                ++generation
-                renderer.shutdown()
-                mutable.update {
-                    if (!browsing) it.copy(mode = PhotoMode.Browse, previewOrder = null, selected = null)
-                    else
-                        it.copy(
-                            mode = PhotoMode.Browse,
-                            folder = null,
-                            folderTrail = emptyList(),
-                            photos = emptyList(), previewOrder = null,
-                            folders = emptyList(),
-                            selected = null,
-                        )
-                }
-            }
-            try {
-                library.cloud.disconnect(source)
-            } catch (failure: Exception) {
-                fail(failure)
-            } finally {
-                panorama.connectionsChanged()
-                mutable.update { it.withSources(library.sources) }
-            }
-        }
     }
 
     fun remember(uri: Uri) {
@@ -276,20 +188,6 @@ internal constructor(
     fun openFromBrowse(photo: Photo, visibleOrder: List<Photo>) = viewModelScope.launch {
         sourcesKnown.await()
         open(photo, single = false, visibleOrder = visibleOrder.toList())
-    }
-
-    /** Relists the Browse folder's subfolders in place, such as the `Panoramas/` a server merge just made. */
-    fun refreshFolders() = viewModelScope.launch {
-        sourcesKnown.await()
-        val folder = state.value.folder ?: return@launch
-        val listing =
-            try {
-                library.list(folder.uri)
-            } catch (failure: Exception) {
-                if (failure is CancellationException) throw failure
-                return@launch report(failure)
-            }
-        mutable.update { if (it.folder == folder) it.copy(folders = listing.folders) else it }
     }
 
     fun openAdjacent(delta: Int): Boolean {
@@ -912,8 +810,6 @@ internal constructor(
         viewModelScope.launch { discardUnsavedEditsNow() }
     }
 
-    /** Completes before returning, so a caller that goes on to clear the
-     * selection (disconnecting the server) never races the discard. */
     private suspend fun discardUnsavedEditsNow() {
         saveJob?.cancel()
         saveJob = null

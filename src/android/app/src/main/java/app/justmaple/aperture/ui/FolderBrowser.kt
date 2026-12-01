@@ -41,16 +41,15 @@ internal fun BrowseGrid(
     photos: List<Photo>,
     folders: List<Folder>,
     folderPicker: () -> Unit,
-    sorts: List<BrowseSort> = FOLDER_SORTS,
 ) {
     val context = LocalContext.current.applicationContext
     val gridPreferences = remember(context) { context.getSharedPreferences("browse-grid", Context.MODE_PRIVATE) }
     var columns by rememberSaveable { mutableIntStateOf(gridPreferences.getInt("columns", 3).coerceIn(1, 7)) }
     LaunchedEffect(columns) { gridPreferences.edit().putInt("columns", columns).apply() }
     var filter by rememberSaveable { mutableStateOf(BrowseFilter.All) }
-    var sort by rememberSaveable { mutableStateOf(sorts.first()) }
+    var sort by rememberSaveable { mutableStateOf(BrowseSort.Name) }
     val gridState = rememberFolderGridState(state.folder?.uri)
-    val directories = folders.filter { it.name != ".." }
+    val directories = folders
     val culling = rememberBrowseCulling(model.browseCulling, photos, state.selected, state.document, state.documentLoaded)
     val visible = remember(photos, culling, filter, sort) {
         applyBrowseCulling(photos, culling, filter, sort)
@@ -113,7 +112,7 @@ internal fun BrowseGrid(
                 columns++
             }
         }
-        BrowseFilterBar(filter, { filter = it }, sort, { sort = it }, sorts = sorts)
+        BrowseFilterBar(filter, { filter = it }, sort, { sort = it })
         BrowseSelectionControls(model, state, visible)
         if (photos.isEmpty() && directories.isEmpty()) {
             if (state.sourcesPending) return@Column

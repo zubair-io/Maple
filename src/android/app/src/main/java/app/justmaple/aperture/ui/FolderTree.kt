@@ -1,7 +1,6 @@
 package app.justmaple.aperture.ui
 
 import androidx.compose.runtime.mutableStateMapOf
-import app.justmaple.aperture.cloud.CloudLibrary
 import app.justmaple.aperture.data.Folder
 import app.justmaple.aperture.data.PhotoLibrary
 import kotlinx.coroutines.*
@@ -27,7 +26,6 @@ internal class FolderTree(private val library: PhotoLibrary, private val scope: 
         if (sources != current) {
             clear()
             sources = current
-            current.filter { CloudLibrary.isCloud(it.uri) }.forEach(::load)
         }
     }
 
@@ -60,7 +58,7 @@ internal class FolderTree(private val library: PhotoLibrary, private val scope: 
     fun seed(folder: Folder, folders: List<Folder>) {
         val key = folder.uri.toString()
         jobs.remove(key)?.cancel()
-        children[key] = folders.filter { it.name != ".." }
+        children[key] = folders
         loading[key] = false
         errors.remove(key)
     }

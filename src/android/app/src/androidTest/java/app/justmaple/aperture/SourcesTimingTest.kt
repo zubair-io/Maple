@@ -14,7 +14,7 @@ class SourcesTimingTest {
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val context = instrumentation.targetContext
 
-    private data class Configuration(val label: String, val locals: Int, val cloud: Boolean)
+    private data class Configuration(val label: String, val locals: Int)
 
     @Test
     fun evaluatingTheLibrarySourcesOnTheMainThread() {
@@ -24,15 +24,13 @@ class SourcesTimingTest {
             for (name in 1..3) folders.populate("source$name", 3)
             val configurations =
                 listOf(
-                    Configuration("zero-sources", 0, false),
-                    Configuration("one-local", 1, false),
-                    Configuration("three-local", 3, false),
-                    Configuration("one-local-one-cloud", 1, true),
-                    Configuration("three-local-one-cloud", 3, true),
+                    Configuration("zero-sources", 0),
+                    Configuration("one-local", 1),
+                    Configuration("three-local", 3),
                 )
             for (configuration in configurations) {
                 val trees = (1..configuration.locals).map { folders.subtree("source$it") }
-                TimingSources.set(context, trees, configuration.cloud)
+                TimingSources.set(context, trees)
                 val library = PhotoLibrary(context)
                 val first = evaluate(library, configuration)
                 val rounds = List(Timing.rounds * 3) { evaluate(library, configuration) }
@@ -49,7 +47,7 @@ class SourcesTimingTest {
         var elapsed = 0.0
         instrumentation.runOnMainSync {
             val (sources, millis) = Timing.millis { library.sources }
-            assertEquals(configuration.locals + if (configuration.cloud) 1 else 0, sources.size)
+            assertEquals(configuration.locals, sources.size)
             elapsed = millis
         }
         return elapsed
@@ -58,7 +56,7 @@ class SourcesTimingTest {
 
 /**
  * Replaces the app's saved sources for a cold-launch or scroll run; the script drives the app and then runs
- * [LaunchSourcesRestore]. The saved sources and cloud sign-ins are backed up first.
+ * [LaunchSourcesRestore]. The saved sources are backed up first.
  */
 @TimingBenchmark
 @RunWith(AndroidJUnit4::class)
@@ -70,11 +68,10 @@ class LaunchSourcesSetup {
         val folders = TimingFolders()
         val photos = Timing.argument("timingPhotos")?.toInt() ?: 200
         when (val mode = Timing.argument("timingSources") ?: "one-local") {
-            "zero" -> TimingSources.set(context, emptyList(), false)
-            "one-local",
-            "one-local-one-cloud" -> {
+            "zero" -> TimingSources.set(context, emptyList())
+            "one-local" -> {
                 folders.populate("", photos)
-                TimingSources.set(context, listOf(folders.tree), mode.endsWith("cloud"))
+                TimingSources.set(context, listOf(folders.tree))
             }
             else -> error("Unknown timingSources $mode")
         }
@@ -82,7 +79,7 @@ class LaunchSourcesSetup {
     }
 }
 
-/** Puts back the sources and cloud sign-ins that [LaunchSourcesSetup] saved. */
+/** Puts back the sources that [LaunchSourcesSetup] saved. */
 @TimingBenchmark
 @RunWith(AndroidJUnit4::class)
 class LaunchSourcesRestore {

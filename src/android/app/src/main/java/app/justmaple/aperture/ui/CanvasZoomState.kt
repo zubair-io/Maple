@@ -336,7 +336,7 @@ class CanvasZoomState internal constructor(private val native: CanvasZoomNative)
     }
 
     /**
-     * The initial gesture can arrive while a cloud original's dimensions are loading: a free zoom
+     * The initial gesture can arrive while an original's dimensions are loading: a free zoom
      * keeps its size on screen, 100% stays 1:1, and the last gesture's focal point stays put.
      */
     fun adoptNativeDimensions(oldWidth: Int, oldHeight: Int, width: Int, height: Int,

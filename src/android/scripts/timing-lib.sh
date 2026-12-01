@@ -125,7 +125,7 @@ timing_require_count() {
 	return 1
 }
 
-# timing_restore_sources: puts back the sources and cloud sign-ins timing_instrument LaunchSourcesSetup replaced.
+# timing_restore_sources: puts back the sources timing_instrument LaunchSourcesSetup replaced.
 timing_restore_sources() {
 	device shell am force-stop "$package" || true
 	timing_instrument app.justmaple.aperture.LaunchSourcesRestore >/dev/null ||

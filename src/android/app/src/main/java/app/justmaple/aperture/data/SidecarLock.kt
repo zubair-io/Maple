@@ -11,7 +11,6 @@ import kotlinx.coroutines.sync.withLock
 internal class SidecarLock {
     private val readers = Semaphore(MAX_READERS)
     private val entry = Mutex()
-    private val networkReads = Mutex()
 
     // Readers pass through [entry] before taking a permit, so a waiting writer holds back every later reader.
     suspend fun <T> shared(block: suspend () -> T): T {
@@ -38,8 +37,7 @@ internal class SidecarLock {
         }
 
     /** A journal can only appear or vanish under the exclusive lock, so the check holds for the whole shared read. */
-    suspend fun <T> reading(network: Boolean, recoveryPending: () -> Boolean, block: suspend () -> T): T {
-        if (network) return networkReads.withLock { reading(false, recoveryPending, block) }
+    suspend fun <T> reading(recoveryPending: () -> Boolean, block: suspend () -> T): T {
         val shared = shared { if (recoveryPending()) null else Completed(block()) }
         return if (shared != null) shared.value else exclusive(block)
     }

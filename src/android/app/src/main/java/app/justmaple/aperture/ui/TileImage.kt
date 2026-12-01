@@ -9,13 +9,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
-import app.justmaple.aperture.cloud.CloudDerivativePending
 import app.justmaple.aperture.data.Photo
 import app.justmaple.aperture.data.ThumbnailTiles
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
 
 @Stable
 internal class TileImage(initial: ImageBitmap?) {
@@ -49,28 +45,12 @@ internal fun rememberTileImage(
             TileImage(if (fit) null else tiles.cached(photo, revision)?.asImageBitmap())
         }
     LaunchedEffect(photo.key, revision, fit) {
-        suspend fun load(edge: Int): ImageBitmap? = tiles.load(photo, edge, revision)?.asImageBitmap()
-        while (currentCoroutineContext().isActive) {
-            try {
-                tile.loaded(load(if (fit) 2048 else ThumbnailTiles.TILE_EDGE))
-                break
-            } catch (pending: CloudDerivativePending) {
-                if (tile.image == null && fit) {
-                    try {
-                        tile.loaded(load(ThumbnailTiles.TILE_EDGE))
-                    } catch (cancelled: CancellationException) {
-                        throw cancelled
-                    } catch (_: Exception) {
-                        tile.failedToLoad()
-                    }
-                }
-                delay(pending.retryMillis)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (_: Exception) {
-                tile.failedToLoad()
-                break
-            }
+        try {
+            tile.loaded(tiles.load(photo, if (fit) 2048 else ThumbnailTiles.TILE_EDGE, revision)?.asImageBitmap())
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            tile.failedToLoad()
         }
     }
     return tile

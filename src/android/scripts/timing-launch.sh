@@ -1,21 +1,20 @@
 #!/usr/bin/env bash
 # Cold launch: `am start -W` after `am force-stop`, TotalTime and WaitTime per round. Both end at the first
 # drawn frame, not when the photo grid has content. For emulators only: it installs over the app and replaces
-# its saved sources and cloud sign-ins for the run, then restores them (refuses a serial that is not
+# its saved sources for the run, then restores them (refuses a serial that is not
 # emulator-<port> unless TIMING_ALLOW_DEVICE=1).
-#   scripts/timing-launch.sh <serial> <app.apk> <androidTest.apk> <zero|one-local|one-local-one-cloud> [rounds]
-# one-local is a folder of 200 photos behind the debug document provider; the cloud source is a signed-in
-# server record with no reachable server, so only the cost of reading it is measured. The first launch
-# after install is discarded.
+#   scripts/timing-launch.sh <serial> <app.apk> <androidTest.apk> <zero|one-local> [rounds]
+# one-local is a folder of 200 photos behind the debug document provider. The first launch after install is
+# discarded.
 set -euo pipefail
 source "$(dirname "$0")/timing-lib.sh"
 timing_attach "${1:?Pass the adb serial}"
 apk="${2:?Pass the app APK}"
 test_apk="${3:?Pass the androidTest APK}"
-sources="${4:?Pass the sources: zero one-local one-local-one-cloud}"
+sources="${4:?Pass the sources: zero one-local}"
 rounds="${5:-7}"
 case "$sources" in
-zero | one-local | one-local-one-cloud) ;;
+zero | one-local) ;;
 *)
 	echo "Unknown sources $sources" >&2
 	exit 2

@@ -88,13 +88,4 @@ class XmpEncodingTest {
             )
         }
     }
-
-    @Test
-    fun cloudTextUsesTheServersUtf8ContractWithUnchangedForeignUnicodeXml() {
-        val xml = "<?xml version='1.0' encoding='UTF-16LE'?><x>café 😀</x>"
-        assertEquals(
-            "<?xml version='1.0' encoding='UTF-8'?><x>café 😀</x>",
-            XmpEncoding.forCloud(xml),
-        )
-    }
 }

@@ -1,7 +1,6 @@
 package app.justmaple.aperture.data
 
 import android.net.Uri
-import app.justmaple.aperture.cloud.CloudLibrary
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
@@ -23,7 +22,7 @@ internal suspend fun PhotoLibrary.scanSidecars(
         for ((parent, siblings) in photos.groupBy { it.parent }) {
             currentCoroutineContext().ensureActive()
             val entries =
-                if (parent != null && siblings.none { CloudLibrary.isCloud(it.uri) })
+                if (parent != null)
                     PhotoLibrary.io.shared {
                         currentCoroutineContext().ensureActive()
                         local.list(parent, fresh = true)
