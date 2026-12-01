@@ -35,7 +35,7 @@ import { RawPipelineService } from '../../raw-pipeline/raw-pipeline.service';
 import { XmpSerializerService } from '../../xmp/xmp-serializer.service';
 import { EditorStateService } from '../../editor/editor-state.service';
 import { CropSessionService } from '../../components/crop-overlay/crop-session.service';
-import { LIBRARY_BACKEND } from '../../api/library-backend.token';
+import { LIBRARY_BACKEND } from '../../workspace/library-backend.token';
 import { InfoPanelComponent } from '../../info/info-panel.component';
 import { defaultAdjustmentModel, type AdjustmentModel } from '../../models/adjustment-model';
 import type { Asset, AssetId } from '../../models/asset';

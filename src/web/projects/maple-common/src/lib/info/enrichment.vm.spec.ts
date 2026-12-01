@@ -15,7 +15,7 @@ import {
   taggedFaces,
   untaggedFaceCount,
 } from './enrichment.vm';
-import type { ApiAssetDetail, ApiEnrichmentStageState } from '../api/bun-api-backend.service';
+import type { ApiAssetDetail, ApiEnrichmentStageState } from '../workspace/server-api.types';
 
 // ─── Fixture builders ────────────────────────────────────────────────────
 

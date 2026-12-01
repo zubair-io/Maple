@@ -9,7 +9,7 @@
 // initTestEnvironment). These tests run under bun x vitest run directly.
 
 import { describe, it, expect } from 'vitest';
-import { toApiPath, parseAddress } from './maple-address';
+import { toApiPath, parseAddress } from '../addressing/maple-address';
 
 // ── URL contract assertions ────────────────────────────────────────────────────
 // Rather than testing the injectable class (requires Angular TestBed / ng test),

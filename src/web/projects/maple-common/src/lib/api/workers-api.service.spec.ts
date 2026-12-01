@@ -11,7 +11,7 @@ import {
   type PatchPerformanceResponse,
   type TemporalSettings,
 } from './workers-api.service';
-import { API_BASE_URL } from './api-base-url.token';
+import { API_BASE_URL } from '../workspace/api-base-url.token';
 
 const MOCK_STATUS: WorkersStatusResponse = {
   stages: [

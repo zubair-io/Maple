@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
-import { API_BASE_URL } from '../../api/api-base-url.token';
+import { API_BASE_URL } from '../../workspace/api-base-url.token';
 import { LibraryStateService } from '../../state/library-state.service';
 import { LibraryStore } from '../../state/library-store.service';
 import { defaultAdjustmentModel, type AdjustmentModel } from '../../models/adjustment-model';

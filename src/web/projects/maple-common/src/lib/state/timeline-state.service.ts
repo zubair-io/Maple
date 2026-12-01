@@ -21,7 +21,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { AuthService } from '../auth/auth.service';
 import { LibraryStateService } from './library-state.service';
 import { SidebarEntry } from '../models/folder';
-import type { ApiFolder } from '../api/bun-api-backend.service';
+import type { ApiFolder } from '../workspace/server-library-io';
 import { SERVER_LIBRARY_IO } from '../workspace/server-library-io';
 import { SearchParams } from '../api/search.service';
 import { parseAddress } from '../addressing/maple-address';

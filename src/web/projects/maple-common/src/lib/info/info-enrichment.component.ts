@@ -42,12 +42,8 @@ import {
 import { Router } from '@angular/router';
 import { Subscription } from 'rxjs';
 import { LibraryStateService } from '../state/library-state.service';
-import {
-  BunApiBackendService,
-  ApiAssetDetail,
-  ApiEnrichmentStage,
-  ApiPlace,
-} from '../api/bun-api-backend.service';
+import { BunApiBackendService } from '../api/bun-api-backend.service';
+import { ApiAssetDetail, ApiEnrichmentStage, ApiPlace } from '../workspace/server-api.types';
 import { MuiEnrichmentPanelComponent } from '@maple-ui';
 import { InfoVisionComponent } from './info-vision.component';
 import { InfoTranscriptComponent } from './info-transcript.component';

@@ -28,16 +28,19 @@ export * from './lib/raw-pipeline/embedded-preview.types';
 // by `raw-pipeline.worker.ts` through a relative import.
 
 // T4: Hosted vs Self-Hosted backend selection
-export * from './lib/api/library-backend.token';
+export * from './lib/workspace/library-backend.token';
 export * from './lib/workspace/workspace-capabilities';
 export * from './lib/workspace/workspace-persistence';
 export * from './lib/workspace/server-library-io';
 export * from './lib/stack/stack-preference.service';
 export * from './lib/workspace/hosted-workspace.providers';
 export * from './lib/workspace/self-hosted-workspace.providers';
-export * from './lib/api/api-base-url.token';
+export * from './lib/workspace/api-base-url.token';
 export * from './lib/api/bun-api-backend.service';
+export * from './lib/workspace/server-api.types';
 export * from './lib/api/filesystem-browse.service';
+export * from './lib/addressing/library-source';
+export * from './lib/addressing/address-for-abs-path';
 export * from './lib/api/folder-crud.service';
 export * from './lib/api/search.service';
 export * from './lib/api/workers-api.service';
@@ -242,7 +245,7 @@ export * from './lib/batch-metadata/batch-metadata-panel.component';
 export * from './lib/batch-metadata/batch-metadata-confirm-dialog.component';
 
 // #2637 — Inline single-asset rename (grid cell / info panel double-click, F2).
-export * from './lib/rename/asset-rename-capability';
+export * from './lib/workspace/capabilities/asset-rename-capability';
 export * from './lib/rename/asset-rename.service';
 
 // #2644 — Drag assets onto the folder tree to move or copy. Shared
@@ -251,13 +254,13 @@ export * from './lib/rename/asset-rename.service';
 // as `ASSET_RENAME_CAPABILITY` above. `provideSelfHostedWorkspace()`
 // (`self-hosted-workspace.providers.ts`) is the only place that overrides
 // the token with `useExisting: DragMoveService`.
-export * from './lib/drag-move/drag-move.types';
-export * from './lib/drag-move/drag-move-capability';
+export * from './lib/workspace/capabilities/drag-move.types';
+export * from './lib/workspace/capabilities/drag-move-capability';
 export * from './lib/drag-move/drag-move.service';
-export * from './lib/drag-move/drag-move-platform';
-export * from './lib/drag-move/asset-drag-data';
-export * from './lib/drag-move/drag-move-collision-dialog.component';
-export * from './lib/drag-move/drag-move-summary-banner.component';
+export * from './lib/workspace/capabilities/drag-move-platform';
+export * from './lib/workspace/capabilities/asset-drag-data';
+export * from './lib/components/drag-move/drag-move-collision-dialog.component';
+export * from './lib/components/drag-move/drag-move-summary-banner.component';
 export * from './lib/drag-move/move-to-dialog.component';
 export * from './lib/drag-move/move-to-tree-picker.component';
 
@@ -294,22 +297,22 @@ export * from './lib/batch-rename/batch-rename-dialog.component';
 // Trash row) is shared, so IT depends on `TrashCapability`/
 // `TRASH_CAPABILITY` only — never `TrashService` or `TrashPanelComponent`
 // directly.
-export * from './lib/trash/trash.types';
-export * from './lib/trash/trash-capability';
+export * from './lib/workspace/capabilities/trash.types';
+export * from './lib/workspace/capabilities/trash-capability';
 export * from './lib/trash/trash.service';
 export * from './lib/trash/trash-panel.component';
 export * from './lib/trash/trash-list.component';
 export * from './lib/trash/trash-status-banner.component';
 export * from './lib/trash/trash-item-row.component';
 export * from './lib/trash/trash-toolbar.component';
-export * from './lib/trash/trash-node-row.component';
+export * from './lib/components/trash-node-row/trash-node-row.component';
 export * from './lib/trash/trash-delete-confirm-dialog.component';
 
 // M2 — Unified library addressing (MapleAddress + LibrarySource strategy).
 export * from './lib/addressing/maple-address';
 export * from './lib/addressing/library-source';
 export * from './lib/addressing/library-source-selector';
-export * from './lib/addressing/http-library-source';
+export * from './lib/api/http-library-source';
 export * from './lib/addressing/fs-access-library-source';
 export * from './lib/addressing/library-slug-registry';
 export * from './lib/addressing/route-address';

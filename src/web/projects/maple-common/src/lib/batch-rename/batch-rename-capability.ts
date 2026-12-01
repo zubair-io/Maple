@@ -2,7 +2,7 @@
 // available. Batch rename is a `POST /api/assets/batch-rename[/preview]`
 // call — a Self-Hosted-only capability, same rationale as
 // `FOLDER_TREE_CRUD_ENABLED` (`folder-tree-crud-capability.ts`) and
-// `ASSET_RENAME_CAPABILITY` (`rename/asset-rename-capability.ts`): Hosted
+// `ASSET_RENAME_CAPABILITY` (`workspace/capabilities/asset-rename-capability.ts`): Hosted
 // has no server to rename files on, so this defaults to `false` and only
 // Self Hosted's composition root turns it on.
 //

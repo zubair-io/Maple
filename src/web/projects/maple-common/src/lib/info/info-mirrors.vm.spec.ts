@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { mirrorRows } from './info-mirrors.vm';
-import type { ApiAssetMirrorState } from '../api/bun-api-backend.service';
+import type { ApiAssetMirrorState } from '../workspace/server-api.types';
 
 function mirror(overrides: Partial<ApiAssetMirrorState>): ApiAssetMirrorState {
   return {

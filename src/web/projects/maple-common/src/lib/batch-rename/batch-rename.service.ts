@@ -22,7 +22,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { Observable, concat, forkJoin, map, of, catchError, switchMap, toArray } from 'rxjs';
-import { API_BASE_URL } from '../api/api-base-url.token';
+import { API_BASE_URL } from '../workspace/api-base-url.token';
 import { BunApiBackendService } from '../api/bun-api-backend.service';
 import { renameCompanions, withCompanionPreview } from './batch-rename-companions';
 import { FolderOccupancyService } from '../stack/folder-occupancy.service';

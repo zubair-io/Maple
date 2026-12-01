@@ -12,7 +12,7 @@
 
 import { Injectable, inject } from '@angular/core';
 import { Observable, Subscriber } from 'rxjs';
-import { API_BASE_URL } from './api-base-url.token';
+import { API_BASE_URL } from '../workspace/api-base-url.token';
 import { AuthService } from '../auth/auth.service';
 import type { WorkersStatusResponse } from './workers-api.service';
 

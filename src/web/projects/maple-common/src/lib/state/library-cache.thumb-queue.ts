@@ -15,7 +15,7 @@
 // waiting behind hundreds of requests for rows already passed. Dropping
 // not-yet-started work on unmount mirrors `TimelineThumbLoader.dropMonth`.
 
-import type { LibraryBackendKind } from '../api/library-backend.token';
+import type { LibraryBackendKind } from '../workspace/library-backend.token';
 import { MAX_CONCURRENT_THUMB_LOADS, thumbLoadBound } from './thumb-load-bound';
 
 /**

@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { MapConfigService, type MapConfig } from './map-config.service';
-import { API_BASE_URL } from './api-base-url.token';
+import { API_BASE_URL } from '../workspace/api-base-url.token';
 
 const CONFIG: MapConfig = {
   tile_url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',

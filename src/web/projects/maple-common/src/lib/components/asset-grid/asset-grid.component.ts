@@ -37,9 +37,12 @@ import type { CullFilter } from '../../state/browse-preferences.service';
 import { STORAGE_KEYS, TypedStorage } from '@maple-ui/util';
 import { parseAddress } from '../../addressing/maple-address';
 import { viewRouteCommands } from '../../addressing/route-address';
-import { DRAG_MOVE_CAPABILITY } from '../../drag-move/drag-move-capability';
-import { ASSET_GRID_DROP_LIST_ID, type AssetDragData } from '../../drag-move/asset-drag-data';
-import { TRASH_CAPABILITY } from '../../trash/trash-capability';
+import { DRAG_MOVE_CAPABILITY } from '../../workspace/capabilities/drag-move-capability';
+import {
+  ASSET_GRID_DROP_LIST_ID,
+  type AssetDragData,
+} from '../../workspace/capabilities/asset-drag-data';
+import { TRASH_CAPABILITY } from '../../workspace/capabilities/trash-capability';
 
 export type GridItem = { kind: 'folder'; folder: GridFolderItem } | { kind: 'image'; asset: Asset };
 

@@ -9,8 +9,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient, HttpEventType } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { HttpLibrarySource } from './http-library-source';
-import { API_BASE_URL } from '../api/api-base-url.token';
-import type { DownloadProgress } from '../api/filesystem-browse.service';
+import { API_BASE_URL } from '../workspace/api-base-url.token';
+import type { DownloadProgress } from '../addressing/library-source';
 
 describe('HttpLibrarySource.imageBlob download progress', () => {
   let src: HttpLibrarySource;

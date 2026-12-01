@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { API_BASE_URL } from '../api/api-base-url.token';
+import { API_BASE_URL } from '../workspace/api-base-url.token';
 import type { PanoJobView, PanoStitchRequest } from '../api/pano.service';
 import { PanoPreviewStore, PREVIEW_DEBOUNCE_MS, PREVIEW_POLL_MS } from './pano-preview.store';
 import { panoProgressLabel } from './pano-progress';

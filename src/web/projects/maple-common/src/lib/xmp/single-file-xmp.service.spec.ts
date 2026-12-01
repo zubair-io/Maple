@@ -2,7 +2,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { LIBRARY_BACKEND } from '../api/library-backend.token';
+import { LIBRARY_BACKEND } from '../workspace/library-backend.token';
 import { LibraryStateService } from '../state/library-state.service';
 import { provideHostedWorkspace } from '../workspace/hosted-workspace.providers';
 import { assertValidSingleFileXmp, SingleFileXmpService } from './single-file-xmp.service';

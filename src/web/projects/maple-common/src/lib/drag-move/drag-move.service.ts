@@ -50,8 +50,12 @@ import type {
   DragMoveCapability,
   DragMoveCollisionPolicy,
   DragMoveCollisionPrompt,
-} from './drag-move-capability';
-import type { DragMoveItemFailure, DragMoveMode, DragMoveSummary } from './drag-move.types';
+} from '../workspace/capabilities/drag-move-capability';
+import type {
+  DragMoveItemFailure,
+  DragMoveMode,
+  DragMoveSummary,
+} from '../workspace/capabilities/drag-move.types';
 
 // One entry in the relocate queue (#2976 added folders): an asset goes
 // through `POST /assets/:id/relocate`, a folder through

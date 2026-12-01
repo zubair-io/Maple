@@ -7,7 +7,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { type Observable, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { HttpLibrarySource } from './http-library-source';
-import { API_BASE_URL } from '../api/api-base-url.token';
+import { API_BASE_URL } from '../workspace/api-base-url.token';
 import { SERVER_LIBRARY_IO, type ApiDisplayConfig } from '../workspace/server-library-io';
 import { StackPreferenceService } from '../stack/stack-preference.service';
 

@@ -13,9 +13,9 @@ import { LibraryStateService } from '../../state/library-state.service';
 import { SidebarEntry } from '../../models/folder';
 import { FolderTreeNodeComponent, type FolderCrudRequestEvent } from './folder-tree-node.component';
 import { resolveFolderOpen } from './folder-tree-row';
-import { TRASH_CAPABILITY } from '../../trash/trash-capability';
-import { libraryIdForRootNode, trashCountLabel } from '../../trash/trash-node';
-import { TrashNodeRowComponent } from '../../trash/trash-node-row.component';
+import { TRASH_CAPABILITY } from '../../workspace/capabilities/trash-capability';
+import { libraryIdForRootNode, trashCountLabel } from '../../workspace/capabilities/trash-node';
+import { TrashNodeRowComponent } from '../trash-node-row/trash-node-row.component';
 
 @Component({
   selector: 'app-folder-tree-library-root',

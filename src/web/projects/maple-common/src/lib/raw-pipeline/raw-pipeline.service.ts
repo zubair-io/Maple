@@ -26,7 +26,7 @@ import {
 } from './raw-pipeline.lens-profile-choice-request';
 import type { ImportedLensProfile, LensProfileStatus } from '../lens/lens-profile.types';
 import type { CompatibleLensProfile, LensProfileEvidence } from '../lens/lens-profile-choice.types';
-import { LIBRARY_BACKEND } from '../api/library-backend.token';
+import { LIBRARY_BACKEND } from '../workspace/library-backend.token';
 import type { SampleQueue } from './raw-pipeline.samplers';
 import type { ImportedWhiteBalancePair } from './raw-pipeline.imported-wb-request';
 import { ImportedWbRequests } from './raw-pipeline.imported-wb-request';

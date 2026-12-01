@@ -6,7 +6,7 @@
 // boundary the way `asset-rename-capability.ts`'s split from
 // `asset-rename.service.ts` is, just keeps each file single-purpose.
 
-import type { AssetId } from '../models/asset';
+import type { AssetId } from '../../models/asset';
 
 export type DragMoveMode = 'move' | 'copy';
 

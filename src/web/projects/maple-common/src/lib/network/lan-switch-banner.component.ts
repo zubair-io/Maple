@@ -19,7 +19,7 @@ import { NavigationEnd, Router } from '@angular/router';
 import { filter, map } from 'rxjs';
 import { MuiButtonComponent } from '@maple-ui';
 import { AuthService } from '../auth/auth.service';
-import { LIBRARY_BACKEND } from '../api/library-backend.token';
+import { LIBRARY_BACKEND } from '../workspace/library-backend.token';
 import { LanSwitchCandidate, LanSwitchService } from './lan-switch.service';
 
 type Phase = 'hidden' | 'offering' | 'switching';

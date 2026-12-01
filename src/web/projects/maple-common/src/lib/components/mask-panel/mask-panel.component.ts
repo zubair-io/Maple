@@ -18,7 +18,7 @@
 // ones (add / remove / invert / reset) commit their own.
 
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { LIBRARY_BACKEND } from '../../api/library-backend.token';
+import { LIBRARY_BACKEND } from '../../workspace/library-backend.token';
 import { MuiButtonComponent } from '@maple-ui';
 import { MuiCheckboxComponent } from '@maple-ui';
 import { MuiListRowComponent } from '@maple-ui';

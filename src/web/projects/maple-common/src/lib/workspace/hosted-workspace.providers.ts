@@ -1,7 +1,7 @@
 import { EnvironmentProviders, makeEnvironmentProviders } from '@angular/core';
 import { FsAccessLibrarySource } from '../addressing/fs-access-library-source';
 import { LIBRARY_SOURCE } from '../addressing/library-source';
-import { LIBRARY_BACKEND } from '../api/library-backend.token';
+import { LIBRARY_BACKEND } from './library-backend.token';
 import { HOSTED_WORKSPACE_POLICY, WORKSPACE_CAPABILITIES } from './workspace-capabilities';
 import { SERVER_WORKSPACE_PERSISTENCE } from './workspace-persistence';
 import { SERVER_LIBRARY_IO } from './server-library-io';

@@ -21,7 +21,7 @@ import {
   type ObservabilityConfigCache,
 } from './observability-config-cache';
 import { BunApiBackendService } from '../api/bun-api-backend.service';
-import { API_BASE_URL } from '../api/api-base-url.token';
+import { API_BASE_URL } from '../workspace/api-base-url.token';
 import { AuthService } from '../auth/auth.service';
 import type { ObservabilityConfigResponse } from './observability-config.model';
 

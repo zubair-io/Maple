@@ -42,7 +42,7 @@ import {
 } from '../../shells/preview-shell/preview-video-access';
 import { MuiMediaCellComponent } from '@maple-ui';
 import type { MuiRatingFlagState } from '@maple-ui';
-import { ASSET_RENAME_CAPABILITY } from '../../rename/asset-rename-capability';
+import { ASSET_RENAME_CAPABILITY } from '../../workspace/capabilities/asset-rename-capability';
 import { InlineRenameFieldComponent } from '../inline-rename-field/inline-rename-field.component';
 
 @Component({

@@ -10,12 +10,12 @@ import { primarySidecarFilename } from '../xmp/sidecar-binding';
 import { firstValueFrom } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { DestroyRef, Injectable, effect, inject } from '@angular/core';
-import { FOLDER_LISTING_CACHE } from '../api/folder-listing-cache';
+import { FOLDER_LISTING_CACHE } from './folder-listing-cache';
 import { Asset, AssetId, ColorLabel, Flag } from '../models/asset';
 import { sameStack, stackFromWire } from '../models/asset-stack';
 import { GridFolderItem, SidebarEntry } from '../models/folder';
 import { AdjustmentModel, defaultAdjustmentModel } from '../models/adjustment-model';
-import type { ApiFolder } from '../api/bun-api-backend.service';
+import type { ApiFolder } from '../workspace/server-library-io';
 import { SERVER_LIBRARY_IO } from '../workspace/server-library-io';
 import { FolderAccessService } from '../folder-access/folder-access.service';
 import {

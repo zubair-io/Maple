@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { Subscription } from 'rxjs';
 import { WorkerEventsService, type WorkersStatusUpdate } from './worker-events.service';
-import { API_BASE_URL } from './api-base-url.token';
+import { API_BASE_URL } from '../workspace/api-base-url.token';
 import { AuthService } from '../auth/auth.service';
 import type { WorkersStatusResponse } from './workers-api.service';
 

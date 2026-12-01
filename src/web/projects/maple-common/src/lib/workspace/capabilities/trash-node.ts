@@ -3,8 +3,8 @@
 // file stays small. No Angular DI here on purpose: these are plain
 // functions the component calls with its own injected state.
 
-import type { ApiFolder } from '../workspace/server-library-io';
-import { parseAddress } from '../addressing/maple-address';
+import type { ApiFolder } from '../server-library-io';
+import { parseAddress } from '../../addressing/maple-address';
 import type { TrashCount } from './trash.types';
 
 /** Resolve the registered library a top-level (`level === 0`) folder-tree

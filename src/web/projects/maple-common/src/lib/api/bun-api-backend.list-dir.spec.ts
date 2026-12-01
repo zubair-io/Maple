@@ -10,8 +10,9 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { firstValueFrom } from 'rxjs';
-import { BunApiBackendService, type ApiDirListing } from './bun-api-backend.service';
-import { API_BASE_URL } from './api-base-url.token';
+import { BunApiBackendService } from './bun-api-backend.service';
+import { type ApiDirListing } from '../workspace/server-api.types';
+import { API_BASE_URL } from '../workspace/api-base-url.token';
 
 describe('BunApiBackendService.listDir (pre-registration picker)', () => {
   let api: BunApiBackendService;

@@ -50,7 +50,7 @@ import {
   BunApiBackendService,
   type ObservabilityTestResponse,
 } from '../api/bun-api-backend.service';
-import { API_BASE_URL } from '../api/api-base-url.token';
+import { API_BASE_URL } from '../workspace/api-base-url.token';
 import { AuthService } from '../auth/auth.service';
 import {
   OBSERVABILITY_CONFIG_CACHE,

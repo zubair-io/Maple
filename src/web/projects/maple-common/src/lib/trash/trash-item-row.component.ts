@@ -6,7 +6,7 @@
 import { MuiButtonComponent } from '@maple-ui';
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { DecimalPipe } from '@angular/common';
-import type { TrashItem } from './trash.types';
+import type { TrashItem } from '../workspace/capabilities/trash.types';
 
 @Component({
   selector: 'app-trash-item-row',

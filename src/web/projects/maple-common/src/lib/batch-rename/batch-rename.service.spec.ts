@@ -3,7 +3,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { BatchRenameService } from './batch-rename.service';
-import { API_BASE_URL } from '../api/api-base-url.token';
+import { API_BASE_URL } from '../workspace/api-base-url.token';
 import type { BatchRenameApplyResult, BatchRenamePreviewItem } from './batch-rename.types';
 
 function detail(id: string) {

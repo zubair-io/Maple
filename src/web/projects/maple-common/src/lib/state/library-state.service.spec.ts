@@ -16,9 +16,9 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 import { LibraryStateService } from './library-state.service';
 import { BunApiBackendService } from '../api/bun-api-backend.service';
-import type { ApiFolder } from '../api/bun-api-backend.service';
-import { LIBRARY_BACKEND } from '../api/library-backend.token';
-import { API_BASE_URL } from '../api/api-base-url.token';
+import type { ApiFolder } from '../workspace/server-library-io';
+import { LIBRARY_BACKEND } from '../workspace/library-backend.token';
+import { API_BASE_URL } from '../workspace/api-base-url.token';
 import { STORAGE_KEYS } from '@maple-ui/util';
 import { provideSelfHostedWorkspace } from '../workspace/self-hosted-workspace.providers';
 import type { AssetId } from '../models/asset';

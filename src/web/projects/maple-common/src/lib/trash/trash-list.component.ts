@@ -13,7 +13,7 @@ import { TrashItemRowComponent } from './trash-item-row.component';
 import { TrashStatusBannerComponent } from './trash-status-banner.component';
 import type { AssetId } from '../models/asset';
 import type { MuiToastVariant } from '@maple-ui';
-import type { TrashItem } from './trash.types';
+import type { TrashItem } from '../workspace/capabilities/trash.types';
 
 @Component({
   selector: 'app-trash-list',

@@ -16,8 +16,8 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 import { SidecarStore } from './sidecar.store';
 import { InMemorySidecarCache, SIDECAR_CACHE, type SidecarCache } from './sidecar-idb-cache';
-import { LIBRARY_BACKEND } from '../api/library-backend.token';
-import { API_BASE_URL } from '../api/api-base-url.token';
+import { LIBRARY_BACKEND } from '../workspace/library-backend.token';
+import { API_BASE_URL } from '../workspace/api-base-url.token';
 import { BunApiBackendService } from '../api/bun-api-backend.service';
 import { SERVER_WORKSPACE_PERSISTENCE } from '../workspace/workspace-persistence';
 

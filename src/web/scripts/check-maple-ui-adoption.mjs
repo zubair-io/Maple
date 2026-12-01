@@ -40,8 +40,8 @@
 // Those files' *siblings* that MW4 did fully migrate (folder-tree-node,
 // folder-tree-smart-row, folder-tree-footer, folder-rename-dialog,
 // folder-new-folder-dialog) are ratcheted individually via MIGRATED_FILES
-// instead — as is `trash/trash-node-row.component`, since `trash/` as a
-// whole still holds other unmigrated templates (trash-list, trash-panel,
+// instead — as is `components/trash-node-row`, which moved out of `trash/`
+// (#6329); `trash/` still holds other unmigrated templates (trash-list, trash-panel,
 // trash-toolbar, trash-item-row, trash-delete-confirm-dialog,
 // trash-status-banner).
 //
@@ -126,7 +126,7 @@ const MIGRATED_FILES = [
   '../projects/maple-common/src/lib/components/folder-tree/folder-tree-footer.component.html',
   '../projects/maple-common/src/lib/components/folder-tree/folder-rename-dialog.component.html',
   '../projects/maple-common/src/lib/components/folder-tree/folder-new-folder-dialog.component.html',
-  '../projects/maple-common/src/lib/trash/trash-node-row.component.html',
+  '../projects/maple-common/src/lib/components/trash-node-row/trash-node-row.component.html',
   // MW5 remainder (#3046) — tool-dock.component now composes mui-tool-dock;
   // its siblings under components/editor/ (film-panel, control-card) are
   // untouched this wave, so the directory itself isn't clean yet.

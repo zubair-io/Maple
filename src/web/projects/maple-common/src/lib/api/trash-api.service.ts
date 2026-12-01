@@ -32,7 +32,7 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Observable, catchError, map, of, throwError } from 'rxjs';
-import { API_BASE_URL } from './api-base-url.token';
+import { API_BASE_URL } from '../workspace/api-base-url.token';
 import type { AssetId } from '../models/asset';
 import type {
   RestoreAssetResult,
@@ -40,7 +40,7 @@ import type {
   TrashDeleteOutcome,
   TrashItem,
   TrashPage,
-} from '../trash/trash.types';
+} from '../workspace/capabilities/trash.types';
 
 /** Wire shape of one `GET /:id/trash` item — snake_case over the wire,
  * mapped to `TrashItem`'s camelCase in `listTrash`. */

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { libraryIdForRootNode, trashCountLabel } from './trash-node';
-import type { ApiFolder } from '../workspace/server-library-io';
+import type { ApiFolder } from '../server-library-io';
 
 const FOLDER: ApiFolder = {
   id: 'lib-1',

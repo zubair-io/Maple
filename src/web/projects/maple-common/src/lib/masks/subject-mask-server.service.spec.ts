@@ -4,7 +4,7 @@ import { describe, expect, it, beforeEach, afterEach } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { API_BASE_URL } from '../api/api-base-url.token';
+import { API_BASE_URL } from '../workspace/api-base-url.token';
 import { SubjectMaskServer, parseSubjectMaskDetection } from './subject-mask-server.service';
 
 describe('parseSubjectMaskDetection', () => {

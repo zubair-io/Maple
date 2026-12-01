@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting, HttpTestingController } from '@angular/common/http/testing';
 import { LibraryPickerComponent } from './library-picker.component';
-import { API_BASE_URL } from '../../api/api-base-url.token';
+import { API_BASE_URL } from '../../workspace/api-base-url.token';
 import { LIBRARY_SOURCE } from '../../addressing/library-source';
 import { vi } from 'vitest';
 

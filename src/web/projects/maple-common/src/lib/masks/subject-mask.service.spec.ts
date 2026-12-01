@@ -9,7 +9,7 @@
 import { describe, expect, it, beforeEach, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { of, throwError } from 'rxjs';
-import { LIBRARY_BACKEND } from '../api/library-backend.token';
+import { LIBRARY_BACKEND } from '../workspace/library-backend.token';
 import { RawPipelineService } from '../raw-pipeline/raw-pipeline.service';
 import type { MaskRasterUpload } from '../raw-pipeline/raw-pipeline.mask-raster.types';
 import type { BitmapMask, BitmapRecipe, LocalAdjustment } from '../models/local-adjustment';

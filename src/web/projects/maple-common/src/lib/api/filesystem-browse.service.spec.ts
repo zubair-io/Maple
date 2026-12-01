@@ -10,11 +10,12 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { firstValueFrom, of } from 'rxjs';
-import { FilesystemBrowseService, addressForAbsPath } from './filesystem-browse.service';
-import { API_BASE_URL } from './api-base-url.token';
+import { FilesystemBrowseService } from './filesystem-browse.service';
+import { addressForAbsPath } from '../addressing/address-for-abs-path';
+import { API_BASE_URL } from '../workspace/api-base-url.token';
 import { LibraryStore } from '../state/library-store.service';
 import { LIBRARY_SOURCE } from '../addressing/library-source';
-import { HttpLibrarySource } from '../addressing/http-library-source';
+import { HttpLibrarySource } from './http-library-source';
 import {
   SERVER_LIBRARY_IO,
   type ApiFolder,

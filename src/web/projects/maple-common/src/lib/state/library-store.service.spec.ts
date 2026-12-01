@@ -1,6 +1,6 @@
 import { assetAbsPath, buildLibrariesById } from './library-store.service';
 import { Asset, FileInfo } from '../models/asset';
-import { ApiFolder } from '../api/bun-api-backend.service';
+import { ApiFolder } from '../workspace/server-library-io';
 
 // Minimal Asset stub — `assetAbsPath` reads only `fileinfo` + `absPath`.
 function asset(

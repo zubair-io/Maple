@@ -6,8 +6,8 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 
 import { TimelineFilterRowComponent } from './timeline-filter-row.component';
 import { TimelineStateService } from '../../state/timeline-state.service';
-import { LIBRARY_BACKEND } from '../../api/library-backend.token';
-import { API_BASE_URL } from '../../api/api-base-url.token';
+import { LIBRARY_BACKEND } from '../../workspace/library-backend.token';
+import { API_BASE_URL } from '../../workspace/api-base-url.token';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { STORAGE_KEYS } from '@maple-ui/util';

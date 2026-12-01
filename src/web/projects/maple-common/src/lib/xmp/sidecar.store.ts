@@ -23,7 +23,7 @@
 
 import { Injectable, inject, signal } from '@angular/core';
 
-import { LIBRARY_BACKEND } from '../api/library-backend.token';
+import { LIBRARY_BACKEND } from '../workspace/library-backend.token';
 import type { AdjustmentModel } from '../models/adjustment-model';
 import type { XmpCulling, PassthroughBucket } from './xmp.types';
 import { XmpParserService } from './xmp-parser.service';

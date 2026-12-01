@@ -7,7 +7,7 @@
 // confirmation, since nothing else in this UI confirms a background move).
 
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
-import type { DragMoveSummary } from './drag-move.types';
+import type { DragMoveSummary } from '../../workspace/capabilities/drag-move.types';
 
 @Component({
   selector: 'app-drag-move-summary-banner',

@@ -28,13 +28,13 @@ import type { AssetId } from '../models/asset';
 import { stackTiles, type StackTile } from '../models/asset-stack';
 import { StackPairOpsService } from '../stack/stack-pair-ops.service';
 import { errorMessage } from '@maple-ui/util';
-import type { TrashCapability } from './trash-capability';
+import type { TrashCapability } from '../workspace/capabilities/trash-capability';
 import type {
   TrashAssetsSummary,
   TrashCount,
   TrashDeleteOutcome,
   TrashItemFailure,
-} from './trash.types';
+} from '../workspace/capabilities/trash.types';
 
 /** Page size for the sidebar-badge count fetch — large enough that most
  * libraries' trash fits in one page (an exact count), small enough to stay

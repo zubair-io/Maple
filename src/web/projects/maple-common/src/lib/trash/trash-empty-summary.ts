@@ -4,7 +4,7 @@
 // ever counted as "Permanently deleted".
 
 import type { MuiToastVariant } from '@maple-ui';
-import type { TrashDeleteOutcome, TrashItem } from './trash.types';
+import type { TrashDeleteOutcome, TrashItem } from '../workspace/capabilities/trash.types';
 import { keptCopiesNote } from './trash-kept-copy';
 
 /** One item's purge result; `null` when the call itself failed. */

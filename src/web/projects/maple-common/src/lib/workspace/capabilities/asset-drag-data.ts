@@ -3,7 +3,7 @@
 // both `asset-grid/` and `components/folder-tree/` — a plain data contract
 // between two sibling components, not owned by either.
 
-import type { AssetId } from '../models/asset';
+import type { AssetId } from '../../models/asset';
 
 /** Stable, readable `cdkDropList` id for the asset-grid's tile container —
  * cosmetic only (DOM inspection / debugging). Cross-list connection is NOT

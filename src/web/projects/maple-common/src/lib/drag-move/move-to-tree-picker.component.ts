@@ -15,7 +15,7 @@
 import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { LibraryStateService } from '../state/library-state.service';
 import type { SidebarEntry } from '../models/folder';
-import { DRAG_MOVE_CAPABILITY } from './drag-move-capability';
+import { DRAG_MOVE_CAPABILITY } from '../workspace/capabilities/drag-move-capability';
 
 @Component({
   selector: 'app-move-to-tree-picker',

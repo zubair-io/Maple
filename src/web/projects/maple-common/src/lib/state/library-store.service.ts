@@ -22,8 +22,8 @@ import {
   defaultAdjustmentModel,
   isDefaultAdjustment,
 } from '../models/adjustment-model';
-import { LIBRARY_BACKEND } from '../api/library-backend.token';
-import { ApiFolder } from '../api/bun-api-backend.service';
+import { LIBRARY_BACKEND } from '../workspace/library-backend.token';
+import { ApiFolder } from '../workspace/server-library-io';
 import { MapleFolderHandle } from '../folder-access/folder-access.types';
 import { MapleIndex } from '../maple-cache/maple-cache.types';
 import { rekeyAssetId } from './library-store-rename';

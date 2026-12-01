@@ -24,7 +24,7 @@
 // anyway (raw-wasm `resolve_into`'s digest fallback).
 
 import { Injectable, Injector, inject } from '@angular/core';
-import { LIBRARY_BACKEND } from '../api/library-backend.token';
+import { LIBRARY_BACKEND } from '../workspace/library-backend.token';
 import { RawPipelineService } from '../raw-pipeline/raw-pipeline.service';
 import type {
   BitmapRecipe,

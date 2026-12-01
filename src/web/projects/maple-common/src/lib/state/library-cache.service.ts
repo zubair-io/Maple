@@ -6,13 +6,18 @@ import { Injectable, inject, signal, effect, untracked, DestroyRef } from '@angu
 import { firstValueFrom } from 'rxjs';
 import { Asset, AssetId } from '../models/asset';
 import { SERVER_LIBRARY_IO } from '../workspace/server-library-io';
-import { FilesystemBrowseService, type DownloadProgress } from '../api/filesystem-browse.service';
+import { FilesystemBrowseService } from '../api/filesystem-browse.service';
 import { FolderEntry, MapleFolderHandle } from '../folder-access/folder-access.types';
 import { RawPipelineService } from '../raw-pipeline/raw-pipeline.service';
 import { resizeBitmapToCanvas, canvasToBlob } from '../raw-pipeline/image-utils';
 import { LibraryStore } from './library-store.service';
 import { LibrarySelection } from './library-selection.service';
-import { LIBRARY_SOURCE, type LibrarySource } from '../addressing/library-source';
+import { gatedProgressCallback } from './library-cache.open-progress';
+import {
+  LIBRARY_SOURCE,
+  type DownloadProgress,
+  type LibrarySource,
+} from '../addressing/library-source';
 import { parseAddress } from '../addressing/maple-address';
 import { BlobUrlChannel } from './blob-url-channel';
 import { LruCache } from './lru-cache';
@@ -270,55 +275,14 @@ export class LibraryCache {
     }
   }
 
-  /**
-   * Build the gated `onProgress` callback for a network read of `id`.
-   *
-   * Always returns a callback (never `undefined`). The callback arms a short
-   * timer on its first event; the bar only becomes visible once the timer
-   * fires (and only if `id` is still the in-flight read), so fast/LAN opens
-   * that resolve before the timer never paint a bar. We carry the known asset
-   * size through as `total` so the bar is determinate from the first painted
-   * frame.
-   */
   private makeProgressCallback(id: AssetId): (p: DownloadProgress) => void {
-    const knownSize = this.store.findAsset(id)?.size ?? null;
-    let armed = false;
-    let visible = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let latest: DownloadProgress = { loaded: 0, total: knownSize };
-
-    const publish = () => {
-      this.openDownloadProgress.set({
-        id,
-        loaded: latest.loaded,
-        total: latest.total ?? knownSize,
-      });
-    };
-
-    return (p: DownloadProgress) => {
-      latest = { loaded: p.loaded, total: p.total ?? knownSize };
-      if (visible) {
-        publish();
-        return;
-      }
-      if (!armed) {
-        armed = true;
-        timer = setTimeout(() => {
-          // Only paint if this asset is still the in-flight read.
-          if (!this.byteReads.has(id)) return;
-          visible = true;
-          publish();
-        }, LibraryCache.OPEN_PROGRESS_DELAY_MS);
-        // Stop the timer the moment the read settles. Handle BOTH outcomes on
-        // this derived promise: `.finally()` would mirror a rejected HTTP
-        // read into an otherwise-unobserved rejection even though the caller
-        // correctly catches it and shows the retry overlay.
-        void this.byteReads.get(id)?.then(
-          () => clearTimeout(timer),
-          () => clearTimeout(timer),
-        );
-      }
-    };
+    return gatedProgressCallback({
+      knownSize: this.store.findAsset(id)?.size ?? null,
+      delayMs: LibraryCache.OPEN_PROGRESS_DELAY_MS,
+      stillReading: () => this.byteReads.has(id),
+      settled: () => this.byteReads.get(id),
+      publish: (frame) => this.openDownloadProgress.set({ id, ...frame }),
+    });
   }
 
   /** Clear the open-progress signal if it's still showing `id`. */

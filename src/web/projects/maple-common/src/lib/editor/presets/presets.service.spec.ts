@@ -11,7 +11,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 
-import { LIBRARY_BACKEND } from '../../api/library-backend.token';
+import { LIBRARY_BACKEND } from '../../workspace/library-backend.token';
 import { BUILTIN_PRESETS } from './builtin-presets';
 import type { Preset } from './preset-model';
 import { PresetsService } from './presets.service';

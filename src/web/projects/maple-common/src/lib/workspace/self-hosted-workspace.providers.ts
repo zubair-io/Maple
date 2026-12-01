@@ -2,13 +2,13 @@ import { EXPORT_RECIPE_SERVER } from '../export/export-recipe-server';
 import { SelfHostedExportRecipeService } from '../export/self-hosted-export-recipe.service';
 import { EnvironmentProviders, inject, makeEnvironmentProviders } from '@angular/core';
 import { map } from 'rxjs';
-import { HttpLibrarySource } from '../addressing/http-library-source';
+import { HttpLibrarySource } from '../api/http-library-source';
 import { LIBRARY_SOURCE } from '../addressing/library-source';
 import { BunApiBackendService } from '../api/bun-api-backend.service';
 import { WorkflowApiService } from '../api/workflow-api.service';
 import { PRIMARY_VARIANT_ID } from '../generated/workflow.generated';
 import { WORKFLOW_VARIANT_SERVER } from './workflow-variant-server';
-import { LIBRARY_BACKEND } from '../api/library-backend.token';
+import { LIBRARY_BACKEND } from './library-backend.token';
 import { SELF_HOSTED_WORKSPACE_POLICY, WORKSPACE_CAPABILITIES } from './workspace-capabilities';
 import {
   SERVER_WORKSPACE_PERSISTENCE,
@@ -16,11 +16,11 @@ import {
 } from './workspace-persistence';
 import { SERVER_LIBRARY_IO } from './server-library-io';
 import { AssetRenameService } from '../rename/asset-rename.service';
-import { ASSET_RENAME_CAPABILITY } from '../rename/asset-rename-capability';
+import { ASSET_RENAME_CAPABILITY } from './capabilities/asset-rename-capability';
 import { DragMoveService } from '../drag-move/drag-move.service';
-import { DRAG_MOVE_CAPABILITY } from '../drag-move/drag-move-capability';
+import { DRAG_MOVE_CAPABILITY } from './capabilities/drag-move-capability';
 import { TrashService } from '../trash/trash.service';
-import { TRASH_CAPABILITY } from '../trash/trash-capability';
+import { TRASH_CAPABILITY } from './capabilities/trash-capability';
 
 import { PERSISTED_BATCH_SYNC } from '../editor/copy-paste/persisted-batch-sync';
 import { SelfHostedBatchSyncService } from '../editor/copy-paste/self-hosted-batch-sync.service';

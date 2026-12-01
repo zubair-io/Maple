@@ -7,8 +7,8 @@ import { AuthService } from '../../../auth/auth.service';
 import { TimelineStateService } from '../../../state/timeline-state.service';
 import { LibraryStateService } from '../../../state/library-state.service';
 import { SearchService } from '../../../api/search.service';
-import { API_BASE_URL } from '../../../api/api-base-url.token';
-import { LIBRARY_BACKEND } from '../../../api/library-backend.token';
+import { API_BASE_URL } from '../../../workspace/api-base-url.token';
+import { LIBRARY_BACKEND } from '../../../workspace/library-backend.token';
 import { provideSelfHostedWorkspace } from '../../../workspace/self-hosted-workspace.providers';
 import { clearPrefKeys } from '../timeline-view.test-helpers';
 

@@ -18,7 +18,7 @@ import { RANGE_CONTROLS } from '../mask-overlay/mask-range';
 import { EditorStateService } from '../../editor/editor-state.service';
 import { LibraryStateService } from '../../state/library-state.service';
 import { RawPipelineService } from '../../raw-pipeline/raw-pipeline.service';
-import { LIBRARY_BACKEND } from '../../api/library-backend.token';
+import { LIBRARY_BACKEND } from '../../workspace/library-backend.token';
 import { SubjectMaskService } from '../../masks/subject-mask.service';
 import { EditorWorkflowCommandsService } from '../../editor/editor-workflow-commands.service';
 import { SERVER_WORKSPACE_PERSISTENCE } from '../../workspace/workspace-persistence';
