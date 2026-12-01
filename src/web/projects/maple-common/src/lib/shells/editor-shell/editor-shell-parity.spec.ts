@@ -25,8 +25,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { By } from '@angular/platform-browser';
 import { of } from 'rxjs';
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { EditorShellComponent } from './editor-shell.component';
 import { LibraryStateService } from '../../state/library-state.service';
@@ -130,8 +128,6 @@ describe('EditorShellComponent — parity with the S5 editor (epic #1807 slice 5
     TestBed.configureTestingModule({
       imports: [EditorShellComponent],
       providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
         XmpSerializerService,
         { provide: ActivatedRoute, useValue: route },
         { provide: Router, useValue: { navigate: vi.fn() } },

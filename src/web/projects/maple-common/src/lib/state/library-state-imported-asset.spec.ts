@@ -28,8 +28,6 @@ import {
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { LibraryStore } from './library-store.service';
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 
 import {
@@ -110,12 +108,7 @@ describe('LibraryStateService.addImportedAsset', () => {
 
   beforeEach(() => {
     TestBed.configureTestingModule({
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        provideHostedWorkspace(),
-        { provide: LIBRARY_BACKEND, useValue: 'hosted' },
-      ],
+      providers: [provideHostedWorkspace(), { provide: LIBRARY_BACKEND, useValue: 'hosted' }],
     });
     svc = TestBed.inject(LibraryStateService);
   });

@@ -9,8 +9,6 @@
 //     delete if nothing was there before).
 
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
-import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { of, throwError } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
@@ -96,8 +94,6 @@ function makeBed(opts: { cache?: SidecarCache; backend?: 'self-hosted' | 'hosted
   const api = new ApiStub();
   TestBed.configureTestingModule({
     providers: [
-      provideHttpClient(),
-      provideHttpClientTesting(),
       { provide: LIBRARY_BACKEND, useValue: opts.backend ?? 'self-hosted' },
       { provide: API_BASE_URL, useValue: '/api' },
       { provide: SIDECAR_CACHE, useValue: cache },
@@ -123,7 +119,6 @@ describe('SidecarStore', () => {
     const cache = new InMemorySidecarCache();
     const { api } = makeBed({ cache });
     store = TestBed.inject(SidecarStore);
-    TestBed.inject(HttpTestingController);
 
     await store.write(PATH_A, SIDECAR_XML_UPDATED);
 
@@ -137,7 +132,6 @@ describe('SidecarStore', () => {
     const cache = new InMemorySidecarCache();
     const { api } = makeBed({ cache });
     store = TestBed.inject(SidecarStore);
-    TestBed.inject(HttpTestingController);
 
     // A prior successful write populates the in-memory map + IDB.
     await store.write(PATH_A, SIDECAR_XML_BASIC);
@@ -161,7 +155,6 @@ describe('SidecarStore', () => {
     await cache.put(PATH_A, SIDECAR_XML_BASIC);
     const { api } = makeBed({ cache });
     store = TestBed.inject(SidecarStore);
-    TestBed.inject(HttpTestingController);
 
     api.putResult = 'fail';
     await expect(store.write(PATH_A, SIDECAR_XML_UPDATED)).rejects.toThrow('POST failed');
@@ -177,7 +170,6 @@ describe('SidecarStore', () => {
     const cache = new InMemorySidecarCache();
     const { api } = makeBed({ cache });
     store = TestBed.inject(SidecarStore);
-    TestBed.inject(HttpTestingController);
 
     api.putResult = 'fail';
     await expect(store.write(PATH_A, SIDECAR_XML_UPDATED)).rejects.toThrow('POST failed');
@@ -191,7 +183,6 @@ describe('SidecarStore', () => {
     const cache = new DeferredFirstPutCache();
     const { api } = makeBed({ cache });
     store = TestBed.inject(SidecarStore);
-    TestBed.inject(HttpTestingController);
     api.putResult = 'fail';
 
     const write = store.write(PATH_A, SIDECAR_XML_UPDATED);
@@ -207,7 +198,6 @@ describe('SidecarStore', () => {
     const cache = new InMemorySidecarCache();
     const { api } = makeBed({ cache, backend: 'hosted' });
     store = TestBed.inject(SidecarStore);
-    TestBed.inject(HttpTestingController);
 
     await store.write(PATH_A, SIDECAR_XML_UPDATED);
 

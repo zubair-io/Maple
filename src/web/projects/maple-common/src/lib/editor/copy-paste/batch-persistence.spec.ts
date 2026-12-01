@@ -2,8 +2,6 @@ import { promises as fs } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
 import { provideHostedWorkspace } from '../../workspace/hosted-workspace.providers';
 import { FolderAccessService } from '../../folder-access/folder-access.service';
@@ -53,8 +51,6 @@ describe('persistent batch through real sidecar files', () => {
     await fs.mkdir(photos);
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
         provideHostedWorkspace(),
         {
           provide: FolderAccessService,

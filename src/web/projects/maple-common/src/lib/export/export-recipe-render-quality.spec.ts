@@ -1,4 +1,3 @@
-import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { describe, expect, it, vi } from 'vitest';
 import { ExportRecipeRenderService } from './export-recipe-render.service';
@@ -13,7 +12,6 @@ describe('browser recipe quality transport (#4197)', () => {
         const exportImage = vi.fn(async (..._args: unknown[]) => ({ blob: new Blob() }));
         TestBed.configureTestingModule({
           providers: [
-            provideHttpClient(),
             provideHostedWorkspace(),
             provideRouter([]),
             { provide: RawPipelineService, useValue: { exportImage } },
@@ -48,7 +46,6 @@ it('rejects imported numeric WebP quality before reading or rendering the source
   const getFile = vi.fn();
   TestBed.configureTestingModule({
     providers: [
-      provideHttpClient(),
       provideHostedWorkspace(),
       provideRouter([]),
       { provide: RawPipelineService, useValue: { exportImage } },

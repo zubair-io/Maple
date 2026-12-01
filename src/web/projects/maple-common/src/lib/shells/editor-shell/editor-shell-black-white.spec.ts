@@ -32,8 +32,6 @@ import { signal, type WritableSignal } from '@angular/core';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import { of } from 'rxjs';
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
 
 import { EditorShellComponent } from './editor-shell.component';
 import { LibraryStateService } from '../../state/library-state.service';
@@ -127,8 +125,6 @@ describe('EditorShellComponent — B&W / gray-mixer port (#276)', () => {
     TestBed.configureTestingModule({
       imports: [EditorShellComponent],
       providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
         XmpSerializerService,
         { provide: ActivatedRoute, useValue: route },
         { provide: Router, useValue: { navigate: vi.fn() } },

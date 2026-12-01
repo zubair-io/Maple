@@ -9,8 +9,6 @@ import { promises as fs, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { TestBed } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   initSync,
@@ -157,8 +155,6 @@ describe('Hosted openFolder with a stale focused asset (#4683)', () => {
     folderB = await stageFolder('b', -1);
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
         provideHostedWorkspace(),
         { provide: LIBRARY_BACKEND, useValue: 'hosted' },
         { provide: WorkflowXmpService, useClass: InProcessWorkflowXmp },

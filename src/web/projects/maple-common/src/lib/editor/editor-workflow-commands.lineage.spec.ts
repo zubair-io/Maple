@@ -4,8 +4,6 @@
 import { promises as fs, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { provideHttpClient } from '@angular/common/http';
-import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { FolderAccessService } from '../folder-access/folder-access.service';
@@ -77,8 +75,6 @@ describe('workflow commands lineage', () => {
     await fs.writeFile(join(root, 'a.xmp'), initial);
     TestBed.configureTestingModule({
       providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
         provideHostedWorkspace(),
         { provide: WorkflowXmpService, useValue: inProcessWorkflowXmp },
         {
