@@ -115,6 +115,7 @@ namespace Maple.WinUI
             Maple.UI.MuiToneCurveMath.VerifyParity();
             Maple.WinUI.Services.LaunchTimeline.Mark("abi-and-parity-checks-done");
             Maple.WinUI.Services.FileTypeRegistrar.EnsureRegistered();
+            Maple.WinUI.Services.LegacyCloud.LegacyCloudCleanupWindows.Run();
             Maple.WinUI.Services.LaunchTimeline.Mark("registrars-done");
             MainDispatcherQueue = DispatcherQueue.GetForCurrentThread();
             _window = new MainWindow();
