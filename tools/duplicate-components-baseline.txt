@@ -1,3 +1,2 @@
 # Known duplicate components (tools/check_duplicate_components.py).
 # This list may only shrink. Format: AppView@file|MuiView@file.
-PresetsPanel@src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PresetsPanel.swift|MuiPresetsPanel@src/apple/Packages/MapleUI/Sources/MapleUIOrganisms/Organisms/MuiPresetsPanel.swift
