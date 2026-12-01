@@ -32,7 +32,7 @@ namespace Maple.WinUI
                     // to display a ContentDialog that has no visual host.
                     if (Content.XamlRoot == null)
                     {
-                        await ViewModel.PrepareCloseAsync();
+                        await ViewModel.PrepareMetadataAsync();
                         return;
                     }
                     Exception? saveError = null;
@@ -40,12 +40,12 @@ namespace Maple.WinUI
                     var saving = new Microsoft.UI.Xaml.Controls.ContentDialog
                     {
                         Title = "Saving changes",
-                        Content = "Finishing local saves and cloud preview uploads…",
+                        Content = "Finishing saves…",
                         XamlRoot = Content.XamlRoot
                     };
                     saving.Opened += async (_, _) =>
                     {
-                        try { await ViewModel.PrepareCloseAsync(); }
+                        try { await ViewModel.PrepareMetadataAsync(); }
                         catch (Exception error) { saveError = error; }
                         finally { finished = true; saving.Hide(); }
                     };
@@ -59,7 +59,7 @@ namespace Maple.WinUI
                 try
                 {
                     await RunModalFlowGuardedAsync(() => ShowMessageAsync("Could not finish saving",
-                        error.Message + "\nThe window remains open. Check the connection or save location, then close again to retry."));
+                        error.Message + "\nThe window remains open. Check the save location, then close again to retry."));
                 }
                 finally { _closeSavePending = false; }
                 return;
@@ -67,7 +67,6 @@ namespace Maple.WinUI
             _closeSavePending = false;
             _closing = true;
             ReleaseAllGridTiles();
-            DisposeCloudMap();
             _repairMappingRequest?.Cancel();
             ResetComparison();
             // Reject late producers before any already-queued present callback runs.
@@ -122,24 +121,16 @@ namespace Maple.WinUI
             renderer.GpuUnavailable -= OnGpuUnavailable;
             renderer.RenderFailed -= OnRenderFailed;
             ViewModel.Dispose();
-            try
-            {
-                // CfDisconnect may wait for callbacks; leave the dispatcher live.
-                await Task.Run(_cloudFiles.Dispose); // keep persistent registration
-            }
+            try { await renderer.StopAsync(); }
             finally
             {
-                try { await renderer.StopAsync(); }
-                finally
+                if (_panelNative != IntPtr.Zero)
                 {
-                    if (_panelNative != IntPtr.Zero)
-                    {
-                        var panel = _panelNative;
-                        _panelNative = IntPtr.Zero;
-                        Marshal.Release(panel);
-                        _panelReleaseCount++;
-                        DiagLog.Write("[lifetime] window panel reference released");
-                    }
+                    var panel = _panelNative;
+                    _panelNative = IntPtr.Zero;
+                    Marshal.Release(panel);
+                    _panelReleaseCount++;
+                    DiagLog.Write("[lifetime] window panel reference released");
                 }
             }
         }

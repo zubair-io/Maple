@@ -26,8 +26,7 @@ internal sealed class TransferJobItem
 }
 
 /// <summary>Windows local sidecar delivery for #3880. Per-photo write-ahead files
-/// bound memory and reconcile interruption after the atomic sidecar rename.
-/// Cloud delivery uses the server's job protocol rather than this filesystem runner.</summary>
+/// bound memory and reconcile interruption after the atomic sidecar rename.</summary>
 public sealed class LocalTransferJob
 {
     private readonly string _directory;

@@ -24,8 +24,7 @@ public sealed partial class MainWindow
 
     private void OnEditorModelSynced()
     {
-        // A cloud sidecar can arrive after its embedded preview. Never keep a
-        // comparison rendered from the temporary default opening model.
+        // Never keep a comparison rendered from a previous photo's opening model.
         if (_openingSnapshotVersion != ViewModel.OpeningSnapshotVersion)
         {
             _openingSnapshotVersion = ViewModel.OpeningSnapshotVersion;
@@ -131,14 +130,9 @@ public sealed partial class MainWindow
     {
         var photo = ViewModel.SelectedPhoto;
         if (photo == null) return;
-        if (photo.IsCloud && photo.LocalCachePath == null)
-        {
-            ComparisonStatus.Text = "Comparison will be available after the original downloads.";
-            return;
-        }
         var generation = _compareGeneration;
         var baseline = ViewModel.OpeningSnapshot();
-        var path = photo.EditPath;
+        var path = photo.FilePath;
         var flag = RawFfi.maple_cancel_flag_new();
         _compareCancel.Reset(flag);
         _compareLoading = true;

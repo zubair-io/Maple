@@ -15,7 +15,7 @@ public sealed partial class MainWindow
         await ViewModel.PrepareMetadataAsync();
         var before = ViewModel.Adjustments.Clone();
         var depth = ViewModel.UndoCount;
-        var snapshot = await TransferSnapshot.ReadAsync(photo.FilePath, null, CancellationToken.None);
+        var snapshot = await TransferSnapshot.ReadAsync(photo.FilePath, CancellationToken.None);
         var incoming = before.Clone();
         incoming.Exposure = before.Exposure == 1.25 ? -.75 : 1.25;
         incoming.Contrast = before.Contrast == 27 ? -18 : 27;

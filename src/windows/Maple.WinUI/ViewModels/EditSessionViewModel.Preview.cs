@@ -37,8 +37,8 @@ public partial class EditSessionViewModel
     {
         if (_disposed) return;
         var selected = SelectedPhoto;
-        var requested = _previewRequest != null && selected is { IsCloud: false } local
-            ? new[] { local }
+        var requested = _previewRequest != null && selected != null
+            ? new[] { selected }
             : Array.Empty<PhotoItem>();
         var change = _savedPreviews.Enter(
             mode, requested.Concat(_owedThumbnails?.Photos ?? Array.Empty<PhotoItem>()).ToArray());
@@ -48,22 +48,18 @@ public partial class EditSessionViewModel
             if (requested.Length > 0) CancelPreviewRequest();
             CancelOwedThumbnails();
         }
-        if (selected != null && change.Release.Contains(selected)) RefreshSelectedSavedPreview(selected);
+        if (selected != null && change.Release.Contains(selected)) RefreshLocalPreview();
         var unselected = new List<PhotoItem>();
         foreach (var photo in change.Release.Where(owed => !ReferenceEquals(owed, selected)))
         {
             var listed = AllPhotos.Contains(photo);
-            var action = SavedPreviewDeferral.ClassifyUnselected(listed, photo.IsCloud, photo.IsCloud && CanRefreshCloudThumbnail(photo));
-            if (action == SavedPreviewReleaseAction.RefreshThumbnail)
+            if (SavedPreviewDeferral.ClassifyUnselected(listed) == SavedPreviewReleaseAction.RefreshThumbnail)
             {
                 // The old preview shows a superseded edit; the thumbnail stands in until reselection.
                 photo.PreviewPath = null;
                 unselected.Add(photo);
                 continue;
             }
-            // A cloud original that was never cached is not downloaded just for a thumbnail.
-            if (listed) DiagLog.Write($"[preview] cloud thumbnail not refreshed, no client or cached original: {photo.FileName}");
-            _ackedCloudSaves.TryRemove(photo, out _);
             _savedPreviews = _savedPreviews.Settle(photo, SavedPreviewRefreshOutcome.Refreshed);
         }
         if (unselected.Count > 0) RefreshOwedThumbnails(unselected);
@@ -71,7 +67,7 @@ public partial class EditSessionViewModel
 
     private void MarkSavedPreviewStale()
     {
-        if (_openPhoto is { IsCloud: false } photo) _savedPreviews = _savedPreviews.Edited(photo);
+        if (_openPhoto is { } photo) _savedPreviews = _savedPreviews.Edited(photo);
     }
 
     private void RefreshOwedThumbnails(IReadOnlyList<PhotoItem> photos)
@@ -93,9 +89,7 @@ public partial class EditSessionViewModel
                 }
                 try
                 {
-                    var published = photo.IsCloud
-                        ? await RefreshCloudThumbnailAsync(photo, cancellation)
-                        : await RefreshLocalThumbnailAsync(photo, cancellation);
+                    var published = await RefreshLocalThumbnailAsync(photo, cancellation);
                     outcomes.Add((photo, cancellation.IsCancellationRequested ? SavedPreviewRefreshOutcome.Cancelled
                         : published ? SavedPreviewRefreshOutcome.Refreshed : SavedPreviewRefreshOutcome.Failed));
                 }
@@ -122,22 +116,14 @@ public partial class EditSessionViewModel
     private void RetryOwedAfterSelectionMoved(PhotoItem photo)
     {
         if (_savedPreviews.Editing || ReferenceEquals(photo, SelectedPhoto)
-            || !_savedPreviews.Owed.Contains(photo) || !AllPhotos.Contains(photo)
-            || (photo.IsCloud && !CanRefreshCloudThumbnail(photo))) return;
+            || !_savedPreviews.Owed.Contains(photo) || !AllPhotos.Contains(photo)) return;
         photo.PreviewPath = null;
         RefreshOwedThumbnails(new[] { photo });
     }
 
-    private void RefreshSelectedSavedPreview(PhotoItem photo)
-    {
-        if (!photo.IsCloud) RefreshLocalPreview();
-        else if (!_disposed && AdjustmentsReady && _cloud is { } client)
-            RequestSavedCloudPreview(photo, Adjustments.Clone(), client, _photoOpenVersion);
-    }
-
     private void RefreshLocalPreview()
     {
-        if (!_disposed && SelectedPhoto is { IsCloud: false } photo && AdjustmentsReady)
+        if (!_disposed && SelectedPhoto is { } photo && AdjustmentsReady)
             RequestEmbeddedPreview(photo);
     }
 

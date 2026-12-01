@@ -34,12 +34,6 @@ public sealed partial class MainWindow
             await ShowMessageAsync("Edit metadata", "Select one or more photos first.");
             return;
         }
-        var cloud = ViewModel.ActiveCloudClient;
-        if (photos.Any(p => p.IsCloud && (p.CloudAddress == null || cloud == null)))
-        {
-            await ShowMessageAsync("Edit metadata", "The selected cloud photos need a connected server and a valid library address.");
-            return;
-        }
         var fields = new MetadataFields();
         var retryRead = new MuiButton { Label = "Retry loading metadata", Visibility = Visibility.Collapsed };
         fields.Root.Children.Add(retryRead);
@@ -69,7 +63,7 @@ public sealed partial class MainWindow
             if (items.Length == 0 || applied != null || busy) return;
             try
             {
-                var batch = new MetadataBatch(items, fields.Patch(), cloud);
+                var batch = new MetadataBatch(items, fields.Patch());
                 fields.ShowPreview(batch, false);
                 modal.CanApply = batch.Patch.HasChanges;
                 modal.ConfirmationMessage = $"Apply the previewed changes to {photos.Length} selected photo{(photos.Length == 1 ? "" : "s")}? Unchanged fields and original files are preserved.";
@@ -105,8 +99,8 @@ public sealed partial class MainWindow
                 var loaded = new List<MetadataBatchItem>();
                 foreach (var photo in photos)
                 {
-                    var target = new MetadataTarget(photo.FilePath, photo.FileName, photo.IsCloud ? photo.CloudAddress : null);
-                    try { loaded.Add(new(target, await MetadataBatch.ReadAsync(target, cloud, operation!.Token))); }
+                    var target = new MetadataTarget(photo.FilePath, photo.FileName);
+                    try { loaded.Add(new(target, await MetadataBatch.ReadAsync(target, operation!.Token))); }
                     catch (OperationCanceledException) { throw; }
                     catch (Exception error) { throw new InvalidOperationException($"{photo.FileName}: {error.Message}", error); }
                     modal.ApplyProgress = 100.0 * loaded.Count / photos.Length;
@@ -130,7 +124,7 @@ public sealed partial class MainWindow
             if (busy || items.Length == 0) return;
             try
             {
-                applied ??= new MetadataBatch(items, fields.Patch(), cloud);
+                applied ??= new MetadataBatch(items, fields.Patch());
                 BeginOperation();
                 await applied.ApplyAsync(operation!.Token, new MetadataProgress(item =>
                 {

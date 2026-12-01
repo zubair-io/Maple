@@ -1,5 +1,3 @@
-using System.Net;
-using Maple.WinUI.Services.Cloud;
 using Maple.WinUI.Services.Metadata;
 using Maple.WinUI.Services.Xmp;
 using Xunit;
@@ -33,7 +31,7 @@ public sealed class MetadataBatchTests : IDisposable
         var first = Item("first");
         var second = Item("second");
         File.WriteAllText(SidecarStore.SidecarPathFor(second.Target.Path), "<broken");
-        var batch = new MetadataBatch(new[] { first, second }, new(Rating: 2), null);
+        var batch = new MetadataBatch(new[] { first, second }, new(Rating: 2));
         await batch.ApplyAsync(CancellationToken.None);
         Assert.NotNull(first.Saved);
         Assert.Null(second.Saved);
@@ -56,7 +54,7 @@ public sealed class MetadataBatchTests : IDisposable
         var sidecar = SidecarStore.SidecarPathFor(item.Target.Path);
         var before = File.ReadAllBytes(sidecar);
         var original = File.ReadAllBytes(item.Target.Path);
-        var batch = new MetadataBatch(new[] { item }, new(Rating: 4, Flag: "pick"), null);
+        var batch = new MetadataBatch(new[] { item }, new(Rating: 4, Flag: "pick"));
         var reports = new List<bool>();
         // Allow the metadata read, but deny the atomic replacement while a
         // different application holds the sidecar without delete sharing.
@@ -74,7 +72,7 @@ public sealed class MetadataBatchTests : IDisposable
         Assert.Null(item.Error);
         Assert.Equal(4, item.Saved!.Rating);
         Assert.Equal("pick", item.Saved.Flag);
-        var persisted = await MetadataBatch.ReadAsync(item.Target, null, CancellationToken.None);
+        var persisted = await MetadataBatch.ReadAsync(item.Target, CancellationToken.None);
         Assert.Equal(4, persisted.Rating);
         Assert.Equal("pick", persisted.Flag);
         Assert.Equal(original, File.ReadAllBytes(item.Target.Path));
@@ -86,7 +84,7 @@ public sealed class MetadataBatchTests : IDisposable
         var first = Item("first");
         var second = Item("second");
         using var cancellation = new CancellationTokenSource();
-        var batch = new MetadataBatch(new[] { first, second }, new(Rating: 3), null);
+        var batch = new MetadataBatch(new[] { first, second }, new(Rating: 3));
         await batch.ApplyAsync(cancellation.Token, new ImmediateProgress(_ => cancellation.Cancel()));
         Assert.NotNull(first.Saved);
         Assert.Null(second.Saved);
@@ -95,31 +93,8 @@ public sealed class MetadataBatchTests : IDisposable
         Assert.NotNull(second.Saved);
     }
 
-    [Fact]
-    public async Task CloudMultiStatusFailureIsNotAnAcknowledgedSave()
-    {
-        using var client = new CloudClient("https://maple.example.test", new ReplyHandler(HttpStatusCode.MultiStatus,
-            """{"results":[{"address":"photos:a.dng","ok":false,"error":"Read-only library"}]}"""), _directory);
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => client.WriteMetadataAsync(
-            "photos:a.dng", new Dictionary<string, object?> { ["rating"] = 4 }, CancellationToken.None));
-        Assert.Contains("Read-only", error.Message);
-    }
-
-    [Fact]
-    public async Task CloudPermissionFailureIsNotAnAbsentSidecar()
-    {
-        using var client = new CloudClient("https://maple.example.test", new ReplyHandler(HttpStatusCode.Forbidden, ""), _directory);
-        await Assert.ThrowsAsync<HttpRequestException>(() => client.ReadMetadataXmpAsync("/photos/a.dng", CancellationToken.None));
-    }
-
     private sealed class ImmediateProgress(Action<MetadataBatchItem> report) : IProgress<MetadataBatchItem>
     {
         public void Report(MetadataBatchItem value) => report(value);
-    }
-
-    private sealed class ReplyHandler(HttpStatusCode status, string body) : HttpMessageHandler
-    {
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>
-            Task.FromResult(new HttpResponseMessage(status) { Content = new StringContent(body) });
     }
 }

@@ -46,7 +46,6 @@ public sealed partial class MainWindow
             throw new InvalidOperationException("Thumbnail generation changed the original or created a sidecar");
         await VerifyAdjustedBrowsePreviewAsync(fixture, thumbnails);
         await ViewModels.EditSessionViewModel.VerifyLocalPreviewAsync(fixture);
-        await ViewModels.EditSessionViewModel.VerifySavedCloudPreviewAsync(fixture, output);
         await VerifyInvalidSidecarThumbnailAsync(fixture, thumbnails);
     }
 

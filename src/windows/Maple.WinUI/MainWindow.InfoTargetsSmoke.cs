@@ -58,7 +58,6 @@ public sealed partial class MainWindow
     private async Task VerifyInspectorRetryTargetAsync()
     {
         var photo = ViewModel.SelectedPhoto ?? throw new InvalidOperationException("Retry qualification needs a local photo.");
-        if (photo.IsCloud) throw new InvalidOperationException("Retry qualification requires a local sidecar.");
         var path = Services.Xmp.SidecarStore.SidecarPathFor(photo.FilePath);
         if (!File.Exists(path))
             throw new InvalidOperationException("Retry qualification needs the sidecar created by the save-recovery checkpoint.");

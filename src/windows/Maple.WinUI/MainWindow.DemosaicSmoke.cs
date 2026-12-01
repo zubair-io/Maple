@@ -77,7 +77,7 @@ public sealed partial class MainWindow
         // identity a decoded image carries, since both copies hold identical pixels.
         bool ShowsPhoto(DecodedImage? image, PhotoItem photo) =>
             image?.ProfileSource is { } source
-            && string.Equals(source.Path, Path.GetFullPath(photo.EditPath), StringComparison.OrdinalIgnoreCase);
+            && string.Equals(source.Path, Path.GetFullPath(photo.FilePath), StringComparison.OrdinalIgnoreCase);
         bool FrameShows(PhotoItem photo) =>
             probe.Last is { } frame && renderer.IsCurrentFrame(frame) && ShowsPhoto(frame, photo);
         bool Ready(PhotoItem photo, DecodedImage? replaced) =>
@@ -88,7 +88,7 @@ public sealed partial class MainWindow
         {
             ViewModel.SelectedPhotos = Array.Empty<PhotoItem>();
             var input = (await ViewModel.CaptureExportInputsAsync()).Single();
-            Require(string.Equals(Path.GetFullPath(input.SourcePath), Path.GetFullPath(photo.EditPath), StringComparison.OrdinalIgnoreCase),
+            Require(string.Equals(Path.GetFullPath(input.SourcePath), Path.GetFullPath(photo.FilePath), StringComparison.OrdinalIgnoreCase),
                 $"the export snapshot was taken from {input.SourcePath}, not {photo.FileName}");
             return XmpParser.Parse(input.Xmp)?.Adjustments.Demosaic;
         }

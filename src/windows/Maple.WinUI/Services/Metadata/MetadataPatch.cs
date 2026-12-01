@@ -51,17 +51,6 @@ public sealed record MetadataPatch(
             MetadataValues.SetKeywords(document, UpdatedKeywords(MetadataValues.Read(document).Keywords));
     }
 
-    public IReadOnlyDictionary<string, object?> CloudFields(MetadataValues current)
-    {
-        Validate();
-        var fields = new Dictionary<string, object?>();
-        if (Rating != null) fields["rating"] = Rating;
-        if (Flag != null) fields["flag"] = Flag == "none" ? "unflagged" : Flag;
-        if (SetLabel) fields["colorLabel"] = Label;
-        if (KeywordOperation != KeywordOperation.Keep) fields["keywords"] = UpdatedKeywords(current.Keywords);
-        return fields;
-    }
-
     internal static string[] Normalize(IEnumerable<string> values) => values
         .Select(k => k.Trim()).Where(k => k.Length != 0).Distinct(StringComparer.Ordinal).ToArray();
 }

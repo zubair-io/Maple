@@ -12,7 +12,7 @@ namespace Maple.WinUI.Services
     /// the other shells.
     ///
     /// INVARIANT (#2948): every partial write — toggling one UI flag, adding
-    /// one library folder, protecting a new refresh token, … — MUST go
+    /// one library folder, … — MUST go
     /// through <see cref="Update"/>, never through
     /// `someCachedInstance.Save()` on an <see cref="AppSettings"/> that was
     /// loaded once and held onto (a UI-thread field captured at
@@ -32,35 +32,6 @@ namespace Maple.WinUI.Services
     public sealed class AppSettings
     {
         public List<string> LibraryFolders { get; set; } = new();
-        public string? CloudServerUrl { get; set; }
-        /// <summary>DPAPI-protected (current user) device refresh token from the
-        /// native-code sign-in — never stored in plain text.</summary>
-        public string? CloudRefreshTokenProtected { get; set; }
-
-        public void ProtectCloudRefreshToken(string refreshToken)
-        {
-            var blob = System.Security.Cryptography.ProtectedData.Protect(
-                System.Text.Encoding.UTF8.GetBytes(refreshToken), null,
-                System.Security.Cryptography.DataProtectionScope.CurrentUser);
-            CloudRefreshTokenProtected = Convert.ToBase64String(blob);
-        }
-
-        public string? UnprotectCloudRefreshToken()
-        {
-            if (string.IsNullOrEmpty(CloudRefreshTokenProtected))
-                return null;
-            try
-            {
-                var raw = System.Security.Cryptography.ProtectedData.Unprotect(
-                    Convert.FromBase64String(CloudRefreshTokenProtected),
-                    null, System.Security.Cryptography.DataProtectionScope.CurrentUser);
-                return System.Text.Encoding.UTF8.GetString(raw);
-            }
-            catch (System.Security.Cryptography.CryptographicException)
-            {
-                return null;
-            }
-        }
         // Pano provisioning overrides (#2583) — null = the PanoProvisioner
         // defaults under %LOCALAPPDATA%\Maple (pano-models\, ort\, and the
         // maple-cli.exe shipped beside the app).
@@ -73,9 +44,6 @@ namespace Maple.WinUI.Services
 
         public bool LeftPanelHidden { get; set; }
         public bool DetailPanelHidden { get; set; }
-        /// <summary>Maple Cloud as a File Explorer sync root (#2589) —
-        /// %USERPROFILE%\Maple Cloud with on-demand hydration.</summary>
-        public bool CloudFilesEnabled { get; set; }
         public double LeftPanelWidth { get; set; } = 260;
         public double DetailPanelWidth { get; set; } = 320;
         public string BrowseSort { get; set; } = "Name";
@@ -129,8 +97,7 @@ namespace Maple.WinUI.Services
         /// re-loads the current file from disk immediately before applying
         /// <paramref name="apply"/> and saving, so a change made by some
         /// OTHER code path since the last load (a library folder added or
-        /// renamed elsewhere this session, a token protected by the sign-in
-        /// flow, …) is never clobbered. <paramref name="apply"/> should
+        /// renamed elsewhere this session, …) is never clobbered. <paramref name="apply"/> should
         /// mutate ONLY the field(s) this call site owns — it isn't a full
         /// replacement, it's a read-modify-write on top of whatever the
         /// file currently holds. Returns the loaded-and-updated instance in

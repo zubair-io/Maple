@@ -104,9 +104,13 @@ namespace Maple.WinUI.ViewModels
         /// for — decode is lazy and only starts on Edit entry.</summary>
         private PhotoItem? _decodedPhoto;
         private (int Width, int Height)? _decodedImageSize;
+        private int _photoOpenVersion;
 
         [ObservableProperty]
         private PhotoItem? _selectedPhoto;
+
+        [ObservableProperty]
+        private bool _adjustmentsReady;
 
         [ObservableProperty]
         private bool _isDecoding;
@@ -152,7 +156,6 @@ namespace Maple.WinUI.ViewModels
 
         internal EditSessionViewModel(bool restoreSources)
         {
-            _cloudMetadataWrites.Failed += OnCloudMetadataFailure;
             // Both slots share _cancelGate (#3417 Jules review) so every
             // cancel-flag signal/free on the session is serialized under one
             // lock, not just within each flag's own lifecycle.
@@ -166,10 +169,7 @@ namespace Maple.WinUI.ViewModels
             _sidecarWatcher.SidecarChangedOnDisk += OnSidecarChangedOnDisk;
             SidecarSaved += RefreshLocalPreview;
             if (restoreSources)
-            {
                 InitializeLibrary();
-                _ = RestoreCloudSessionAsync();
-            }
         }
 
         // --- Open / decode ---
@@ -186,7 +186,6 @@ namespace Maple.WinUI.ViewModels
                 _photoOpenVersion++;
                 _decodedImageSize = null;
                 AdjustmentsReady = false;
-                HasSidecarLoadError = false;
                 IsDecoding = false;
                 Interlocked.Increment(ref _decodeGeneration);
                 CancelActiveDecode();
@@ -202,13 +201,9 @@ namespace Maple.WinUI.ViewModels
             _undoTimer = null;
             _adjustmentGesture = null;
             FlushSidecarNow();
-            PublishPendingCloudPreview();
             _photoOpenVersion++;
             AdjustmentsReady = false;
-            HasSidecarLoadError = false;
-            SidecarLoadError = string.Empty;
             _openPhoto = photo;
-            _openCloudGeneration = _cloudSlot.Generation;
             _asShotTemperature = 6500f;
             _asShotTint = 0;
             _sidecarDirty = false;
@@ -222,26 +217,6 @@ namespace Maple.WinUI.ViewModels
             ReleaseBrushRasters();
             IsDecoding = false;
             DecodeStatus = string.Empty;
-
-            if (photo.IsCloud)
-            {
-                // Cloud assets: culling state came from the search feed; the
-                // full adjustment sidecar is fetched from the server (with
-                // passthrough intact, so our full-document POST on flush never
-                // drops server-side metadata). The original downloads lazily on
-                // Edit entry (#2588 download-to-edit).
-                Adjustments = new AdjustmentState();
-                _originalModel = Adjustments.Clone();
-                OpeningSnapshotVersion++;
-                _undoBaseline = Adjustments.Clone();
-                _undoStack.Clear();
-                _redoStack.Clear();
-                SyncSlidersFromModel();
-                _cloudDoc = null;
-                RequestCloudPreview(photo);
-                _cloudSidecarLoad = LoadCloudSidecarAsync(photo);
-                return;
-            }
 
             var pending = _localMetadataWrites.ReadPending(photo.FilePath);
             var doc = pending ?? SidecarStore.Load(photo.FilePath);
@@ -273,11 +248,6 @@ namespace Maple.WinUI.ViewModels
             var photo = SelectedPhoto;
             if (photo == null || ReferenceEquals(_decodedPhoto, photo))
                 return;
-            if (photo.IsCloud)
-            {
-                _ = DownloadThenDecodeAsync(photo);
-                return;
-            }
             _decodedPhoto = photo;
             DecodeCurrent(photo);
         }
@@ -290,16 +260,11 @@ namespace Maple.WinUI.ViewModels
         private void DecodeCurrent(PhotoItem photo, bool preserveCurrentBase = false)
         {
             if (_disposed) return;
-            if (photo.IsCloud && photo.LocalCachePath == null)
-            {
-                EnsureDecoded();
-                return;
-            }
             ResetLensProfileState();   // #3480 — EditSessionViewModel.LensProfile.cs
             RefreshLensProfileChoices(photo);   // #3568 — the profile dropdown's option list
             var generation = Interlocked.Increment(ref _decodeGeneration);
             UpdateAutoProfileStatus(_autoProfileStatus.Begin(generation, keepOutcome: preserveCurrentBase));
-            CancelActiveDecode(photo.EditPath);
+            CancelActiveDecode(photo.FilePath);
             // Repair-only updates retain the last completed base so exposure and
             // other chain controls can render while the replacement decodes.
             if (!preserveCurrentBase)
@@ -323,7 +288,7 @@ namespace Maple.WinUI.ViewModels
                     // review). A worthwhile upgrade is scheduled separately
                     // once this lands (see ScheduleAmazeUpgrade below).
                     var decoded = RenderEngine.Decode(
-                        photo.EditPath, model, PreviewLongEdge, RefineDecodeQuality.Preview, cancelFlag);
+                        photo.FilePath, model, PreviewLongEdge, RefineDecodeQuality.Preview, cancelFlag);
                     if (generation != _decodeGeneration)
                         return;
                     RegisterBrushRastersAndPublish(generation, photo, decoded, model);
@@ -436,8 +401,7 @@ namespace Maple.WinUI.ViewModels
             if (photo != null && _sidecarDirty)
             {
                 _sidecarDirty = false;
-                if (photo.IsCloud) PushCloudSidecar(photo);
-                else _localMetadataWrites.Stage(photo.FilePath, Adjustments,
+                _localMetadataWrites.Stage(photo.FilePath, Adjustments,
                     photo.Rating, photo.FlagStatus, photo.ColorLabel,
                     ShouldDiscardBrushCorrectionsFor(photo.FilePath),
                     BrushCorrectionsToRestoreFor(photo.FilePath, Adjustments));
@@ -510,11 +474,6 @@ namespace Maple.WinUI.ViewModels
             var photo = SelectedPhoto;
             if (photo == null || stars < 0 || stars > 5)
                 return;
-            if (photo.IsCloud)
-            {
-                PushCloudCulling(photo, new Services.Metadata.MetadataPatch(Rating: stars));
-                return;
-            }
             photo.Rating = stars;
             ScheduleSidecarWrite();
         }
@@ -524,11 +483,6 @@ namespace Maple.WinUI.ViewModels
             var photo = SelectedPhoto;
             if (photo == null)
                 return;
-            if (photo.IsCloud)
-            {
-                PushCloudCulling(photo, new Services.Metadata.MetadataPatch(Flag: flag));
-                return;
-            }
             photo.FlagStatus = flag;
             ScheduleSidecarWrite();
         }
@@ -538,11 +492,6 @@ namespace Maple.WinUI.ViewModels
             var photo = SelectedPhoto;
             if (photo == null)
                 return;
-            if (photo.IsCloud)
-            {
-                PushCloudCulling(photo, new Services.Metadata.MetadataPatch(SetLabel: true, Label: label));
-                return;
-            }
             photo.ColorLabel = label;
             ScheduleSidecarWrite();
         }

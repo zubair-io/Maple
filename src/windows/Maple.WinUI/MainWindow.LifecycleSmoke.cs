@@ -23,7 +23,7 @@ namespace Maple.WinUI
             if (index < 0) return;
             if (args.Length != index + 4 &&
                 !(args.Length == index + 5 && args[^1] is "--visual-checkpoints" or "--shell-visual-checkpoints" or "--shell-visual-checkpoints-narrow" or "--keyboard-checkpoints" or "--inspector-focus-checkpoints"))
-                throw new ArgumentException("--lifecycle-smoke RAW OUT gpu|cpu|empty|source-size-fallback|cloud-preview|settings-sidebar|media-cell|media-cell-input|media-metadata-input|list-row|list-row-input|launch-timing|launch-timing-restored|grid-virtualization|tile-decode-timing [--visual-checkpoints|--shell-visual-checkpoints|--shell-visual-checkpoints-narrow|--keyboard-checkpoints|--inspector-focus-checkpoints]");
+                throw new ArgumentException("--lifecycle-smoke RAW OUT gpu|cpu|empty|source-size-fallback|settings-sidebar|media-cell|media-cell-input|media-metadata-input|list-row|list-row-input|launch-timing|launch-timing-restored|grid-virtualization|tile-decode-timing [--visual-checkpoints|--shell-visual-checkpoints|--shell-visual-checkpoints-narrow|--keyboard-checkpoints|--inspector-focus-checkpoints]");
             _ = RunLifecycleSmokeAsync(args[index + 1], args[index + 2], args[index + 3]);
         }
 
@@ -80,16 +80,6 @@ namespace Maple.WinUI
                     await VerifySourceSizeFallbackAsync(raw, output);
                     await File.WriteAllTextAsync(reportPath, JsonSerializer.Serialize(new
                         { passed = true, scope = "unsupported-source-size-fallback-only" }));
-                    return;
-                }
-                // #4151: isolate the same production cloud scenario without
-                // conflating offline publication with interactive frame timing.
-                if (expectedPath == "cloud-preview")
-                {
-                    RecordSmokeStage(output, "cloud-preview");
-                    await EditSessionViewModel.VerifySavedCloudPreviewAsync(raw, output);
-                    await File.WriteAllTextAsync(reportPath, JsonSerializer.Serialize(new
-                        { passed = true, scope = "cloud-preview-only" }));
                     return;
                 }
                 var hwnd = WinRT.Interop.WindowNative.GetWindowHandle(this);
@@ -210,12 +200,6 @@ namespace Maple.WinUI
                     await VerifyPreviewRecoveryAsync(raw, output);
                     RecordSmokeStage(output, "editor-preview-priority");
                     await ViewModel.VerifyEditorPreviewPriorityAsync(raw, output, SetMode);
-                    RecordSmokeStage(output, "cloud-opening");
-                    await EditSessionViewModel.VerifyCloudOpeningAsync(raw, output);
-                    RecordSmokeStage(output, "cloud-search");
-                    await EditSessionViewModel.VerifyCloudSearchAsync(output);
-                    RecordSmokeStage(output, "cloud-map");
-                    await VerifyCloudMapAsync(output);
                     RecordSmokeStage(output, "demosaic-choice");
                     await VerifyDemosaicChoiceAsync(raw, output);
                     RecordSmokeStage(output, "raw-jpeg-stack");
@@ -285,9 +269,6 @@ namespace Maple.WinUI
                     scopesLifecycle = expectedPath != "empty",
                     transferWatcherUndoRedo = expectedPath != "empty",
                     comparisonPreservesDocument = expectedPath != "empty",
-                    cloudOpeningReadiness = expectedPath != "empty",
-                    cloudSearchPagination = expectedPath != "empty",
-                    cloudMapHost = expectedPath != "empty",
                     responsiveDesign = expectedPath != "empty",
                     browseSelectionAndSort = expectedPath != "empty",
                     browseScrolling = expectedPath != "empty",

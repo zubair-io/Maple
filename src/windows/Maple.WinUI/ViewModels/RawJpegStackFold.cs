@@ -1,7 +1,7 @@
 // RawJpegStackFold.cs — folds each RAW+JPEG pair of the browsed folder into
 // the RAW's one tile (#5050, #5848). Every file stays a PhotoItem, so the
-// folder watcher and the cloud listing keep adding and removing plain files;
-// the fold is recomputed from them. WinUI-free, linked into Maple.WinUI.Tests.
+// folder watcher keeps adding and removing plain files; the fold is
+// recomputed from them. WinUI-free, linked into Maple.WinUI.Tests.
 
 using System;
 using System.Collections.Generic;
@@ -48,30 +48,11 @@ namespace Maple.WinUI.ViewModels
                 .ToDictionary(pair => byPath[pair.Key], pair => byPath[pair.Value]);
         }
 
-        /// <summary>Whether a listing folds pairs. A local folder follows the
-        /// device-local Settings switch; a cloud folder only its server's flag;
-        /// an active format filter turns folding off for both, as the server
-        /// does while an extension filter is active, so a JPG filter still
-        /// lists the JPEG of a pair.</summary>
-        public static bool ShouldFold(
-            bool inLocalFolder, bool localSwitchOn, bool inCloudFolder, bool serverFoldsPairs,
-            bool cloudListingComplete, bool formatFilterActive) =>
-            !formatFilterActive
-            && ((inLocalFolder && localSwitchOn) || (inCloudFolder && serverFoldsPairs && cloudListingComplete));
-
-        /// <summary>A cloud listing is complete only when every page arrived
-        /// and none was cut off: a pair is judged against the whole stem, and a
-        /// second RAW past the cap or behind a failed page would be missed.</summary>
-        public static bool IsCloudListingComplete(bool hitImageCap, bool pageFailed, bool cancelled, string? nextCursor) =>
-            !hitImageCap && !pageFailed && !cancelled && string.IsNullOrEmpty(nextCursor);
-
-        /// <summary>The cloud tiles that still need a thumbnail request: a
-        /// file hidden behind a RAW at load is never requested, so it joins
-        /// the next request once a format filter or switch makes it a tile.
-        /// Each photo is handed out once per <paramref name="requested"/>
-        /// set.</summary>
-        public static List<PhotoItem> NeedingCloudThumbnails(IEnumerable<PhotoItem> tiles, ISet<PhotoItem> requested) =>
-            tiles.Where(tile => tile.CloudAddress != null && tile.ThumbnailPath == null && requested.Add(tile)).ToList();
+        /// <summary>Whether a listing folds pairs: a local folder follows the
+        /// device-local Settings switch, and an active format filter turns
+        /// folding off so a JPG filter still lists the JPEG of a pair.</summary>
+        public static bool ShouldFold(bool inLocalFolder, bool localSwitchOn, bool formatFilterActive) =>
+            !formatFilterActive && inLocalFolder && localSwitchOn;
 
         public static bool IsFormatFilterActive(string formatFilter) => formatFilter != "All";
 

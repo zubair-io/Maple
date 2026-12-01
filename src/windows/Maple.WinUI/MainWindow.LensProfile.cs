@@ -164,7 +164,7 @@ namespace Maple.WinUI
             _lensProfileStatus.Visibility = Visibility.Visible;
             try
             {
-                var imported = await Task.Run(() => LensProfileStore.Import(file.Path, photo.EditPath));
+                var imported = await Task.Run(() => LensProfileStore.Import(file.Path, photo.FilePath));
                 if (!ReferenceEquals(photo, ViewModel.SelectedPhoto)) return;
                 _lensProfileStatus.Visibility = Visibility.Collapsed;
                 var reference = await ConfirmLensProfileAsync(imported);

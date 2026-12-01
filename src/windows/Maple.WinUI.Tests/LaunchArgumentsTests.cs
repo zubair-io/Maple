@@ -23,13 +23,10 @@ public sealed class LaunchArgumentsTests
     }
 
     [WindowsArgumentsFact]
-    public void ArgumentOnlyActivationAndProtocolRemainIntact()
+    public void ArgumentOnlyActivationRemainsIntact()
     {
         Assert.Equal(new[] { @"C:\Photo Library\first.jpg" },
             LaunchArguments.Parse("\"C:\\Photo Library\\first.jpg\""));
-        const string callback = "maple-app://callback?code=abc&state=def";
-        Assert.Equal(new[] { callback }, LaunchArguments.Parse("\"C:\\Maple.exe\" \"" + callback + "\""));
-        Assert.Equal(new[] { callback }, LaunchArguments.Parse(callback));
         Assert.Empty(LaunchArguments.Parse(null));
         Assert.Empty(LaunchArguments.Parse("  "));
         Assert.Empty(LaunchArguments.Parse("\"C:\\Maple.exe\""));

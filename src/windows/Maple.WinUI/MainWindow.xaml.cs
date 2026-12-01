@@ -28,7 +28,7 @@ namespace Maple.WinUI
         public MainWindow()
         {
             // Explicit fixture qualification must not race a restored user's
-            // library/cloud selection while its first frame is being checked.
+            // library selection while its first frame is being checked.
             ViewModel = new EditSessionViewModel(restoreSources: SmokeRestoresSources(Environment.GetCommandLineArgs()));
             LaunchTimeline.Mark("view-model-constructed");
             this.InitializeComponent();
@@ -37,26 +37,6 @@ namespace Maple.WinUI
             // system caption buttons overlay its right edge, the region
             // right of the menus drags the window.
             Maple.UI.MuiWindowChrome.Extend(this, TitleBarDragRegion);
-
-            // #2589: Maple Cloud in File Explorer. Constructed with an
-            // accessor (reconnects replace the client instance); started
-            // eagerly when enabled — the sync root itself needs no session,
-            // and its callbacks answer empty until one is restored.
-            _cloudFiles = new Services.CloudFiles.CloudFilesSyncRoot(() => ViewModel.ActiveCloudClient);
-            if (Services.AppSettings.Load().CloudFilesEnabled)
-            {
-                var startError = _cloudFiles.Start();
-                LaunchTimeline.Mark(startError == null ? "sync-root-started" : "sync-root-start-failed");
-                if (startError != null)
-                {
-                    // Keep the persisted flag aligned with reality — a
-                    // failed startup must not leave the Settings checkbox
-                    // claiming the sync root is running.
-                    Services.AppSettings.Update(s => s.CloudFilesEnabled = false);
-                    Services.DiagLog.Write($"[cloudfiles] startup: {startError} — setting disabled");
-                }
-            }
-            LaunchTimeline.Mark("cloud-files-block-done");
 
             if (this.Content is FrameworkElement root)
             {
@@ -98,9 +78,9 @@ namespace Maple.WinUI
                     RenderErrorBar.IsOpen = ViewModel.HasDecodeError;
                 }
             };
-            // A cloud directory holding only subfolders is not "empty" — its
-            // folder tiles ARE the content — so the empty-state text keys off
-            // both collections (#3082).
+            // A directory holding only subfolders is not "empty" — its folder
+            // tiles ARE the content — so the empty-state text keys off both
+            // collections (#3082).
             void UpdateEmptyState() => EmptyStateText.Visibility =
                 !ViewModel.IsLibraryLoading && string.IsNullOrEmpty(ViewModel.LibraryLoadStatus) &&
                 ViewModel.Photos.Count == 0 && ViewModel.BrowseFolders.Count == 0
@@ -176,7 +156,6 @@ namespace Maple.WinUI
             HookNativeDetail();
             HookFilmstripRail();   // #3402 — MainWindow.Filmstrip.cs
             InitializeBrowseDesign();
-            InitializeCloudMap();
             InitializeComparison();
             ViewModel.ModelSynced += OnEditorModelSynced;
             ViewModel.AdjustmentSettled += UpdateEditStatus;
@@ -184,7 +163,7 @@ namespace Maple.WinUI
             // Wire the grouped grid source only after the chrome exists —
             // setting Source synchronously raises the grid's first selection.
             // The grid has two presentations (docs/spec/13-windows-shell.md):
-            // date-grouped (Timeline selected → PhotoGroups, day headers) and
+            // date-grouped (a date period selected → PhotoGroups, day headers) and
             // flat Finder-style (folder browse → Photos, no headers). The
             // CollectionViewSource is retargeted whenever the VM flips.
             var gridSource = (Microsoft.UI.Xaml.Data.CollectionViewSource)
@@ -214,7 +193,6 @@ namespace Maple.WinUI
 
         private void SetMode(ShellMode mode)
         {
-            CloudMapContainer.Visibility = Visibility.Collapsed;
             if (_mode != mode) ResetComparison();
             if (_mode == ShellMode.Preview) _previewRailCompact = FilmstripRail.IsCollapsed;
             _mode = mode;

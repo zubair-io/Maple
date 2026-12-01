@@ -29,15 +29,6 @@ namespace Maple.WinUI.ViewModels
 {
     public partial class EditSessionViewModel
     {
-        /// <summary>Local (non-cloud) photos eligible for the batch-rename
-        /// dialog, in the order the caller (the grid's current selection)
-        /// supplied them — the same order that becomes each item's `{n}`
-        /// index. Cloud assets are filtered out; batch rename, like inline
-        /// rename, only reaches local Filesystem/SMB sources today (see
-        /// EditSessionViewModel.Rename.cs's CommitRenameAsync).</summary>
-        public static IReadOnlyList<PhotoItem> BatchRenameEligible(IReadOnlyList<PhotoItem> selection) =>
-            selection.Where(p => !p.IsCloud).ToList();
-
         /// <summary>Builds BatchRenameLogic's pure source-item list from
         /// <paramref name="photos"/>, keyed by each photo's CURRENT
         /// FilePath — stable for the lifetime of one dialog session, since

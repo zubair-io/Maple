@@ -32,7 +32,7 @@ namespace Maple.WinUI.ViewModels
         {
             if (_disposed || generation != _decodeGeneration || previewDecoded.IsRaster) return;
             if (!RefineDecodeQuality.ShouldScheduleAmazeUpgrade(
-                    RenderEngine.SensorLongEdge(photo.EditPath), PreviewLongEdge))
+                    RenderEngine.SensorLongEdge(photo.FilePath), PreviewLongEdge))
                 return;
 
             var amazeCancelFlag = RawFfi.maple_cancel_flag_new();
@@ -42,7 +42,7 @@ namespace Maple.WinUI.ViewModels
                 try
                 {
                     var upgraded = RenderEngine.Decode(
-                        photo.EditPath, model, PreviewLongEdge, RefineDecodeQuality.Amaze,
+                        photo.FilePath, model, PreviewLongEdge, RefineDecodeQuality.Amaze,
                         amazeCancelFlag, reuseAutoProfileFrom: previewDecoded);
                     if (!RefineDecodeQuality.IsStillCurrent(generation, _decodeGeneration))
                         return;

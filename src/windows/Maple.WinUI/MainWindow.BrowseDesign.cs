@@ -50,8 +50,6 @@ public sealed partial class MainWindow
             if (_closing) return;
             if (e.PropertyName == nameof(ViewModel.SearchText) && SearchBox.Text != ViewModel.SearchText)
                 SearchBox.Text = ViewModel.SearchText;
-            if (e.PropertyName is nameof(ViewModel.SearchFacets) or nameof(ViewModel.OwnerFacets) or nameof(ViewModel.CloudConnected))
-                UpdateSearchFacetControls();
             if (e.PropertyName is nameof(ViewModel.ActiveSectionName) or nameof(ViewModel.CurrentFolderPath))
             {
                 UpdateBrowseLocation();
@@ -68,9 +66,6 @@ public sealed partial class MainWindow
     private void UpdateBrowseLocation()
     {
         var section = ViewModel.ActiveSectionName;
-        UpdateSearchFacetControls();
-        SearchBox.Placeholder = ViewModel.IsServerSearch ? "Search Maple Cloud" : "Filter this folder";
-        SearchBox.AccessibleLabel = ViewModel.IsServerSearch ? "Search Maple Cloud" : "Filter this folder by name, camera or lens";
         BrowseLocationButton.Label = string.IsNullOrWhiteSpace(section) || section == "Library"
             ? "Library" : "Library › " + section;
         ToolTipService.SetToolTip(BrowseLocationButton, ViewModel.CurrentFolderPath);

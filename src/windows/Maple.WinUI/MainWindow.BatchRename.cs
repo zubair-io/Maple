@@ -51,16 +51,12 @@ namespace Maple.WinUI
 
         private async System.Threading.Tasks.Task RunOnBatchRenameAsync()
         {
-            var selection = ViewModel.SelectedPhotos;
-            var eligible = EditSessionViewModel.BatchRenameEligible(selection);
+            var eligible = ViewModel.SelectedPhotos;
             if (eligible.Count == 0)
             {
-                await ShowMessageAsync("Batch Rename",
-                    "Select one or more local photos in the grid first "
-                    + "(Cloud photos can't be renamed here yet — rename them from the source library).");
+                await ShowMessageAsync("Batch Rename", "Select one or more photos in the grid first.");
                 return;
             }
-            var skippedCloud = selection.Count - eligible.Count;
             var sources = EditSessionViewModel.BuildBatchRenameSources(eligible);
 
             var templateBox = new TextBox { Header = "Rename template", Text = "{original}" };
@@ -123,7 +119,7 @@ namespace Maple.WinUI
 
                 var ready = rows.Count(r => r.WouldApply);
                 var duplicates = rows.Count(r => r.IsDuplicateWithinBatch);
-                summaryText.Text = BuildPreviewSummary(ready, rows.Count, duplicates, skippedCloud);
+                summaryText.Text = BuildPreviewSummary(ready, rows.Count, duplicates);
                 dialog.IsPrimaryButtonEnabled = ready > 0;
             }
 
@@ -251,11 +247,8 @@ namespace Maple.WinUI
             await reportDialog.ShowAsync();
         }
 
-        private static string BuildPreviewSummary(int ready, int total, int duplicates, int skippedCloud)
+        private static string BuildPreviewSummary(int ready, int total, int duplicates)
         {
-            var cloudNote = skippedCloud > 0
-                ? $" {skippedCloud} Cloud photo{(skippedCloud == 1 ? "" : "s")} skipped (can't rename here yet)."
-                : string.Empty;
             // Duplicates ARE ready (WouldApply) — they're resolved by the
             // chosen conflict policy at apply time, same as a collision with
             // a pre-existing file — so they're called out as a heads-up, not
@@ -265,9 +258,9 @@ namespace Maple.WinUI
                   + "— the conflict policy below resolves it."
                 : string.Empty;
             return ready == total
-                ? $"{total} photo{(total == 1 ? "" : "s")} ready to rename.{duplicateNote}{cloudNote}"
+                ? $"{total} photo{(total == 1 ? "" : "s")} ready to rename.{duplicateNote}"
                 : $"{ready} of {total} ready — rows with an error are skipped at apply time."
-                  + $"{duplicateNote}{cloudNote}";
+                  + duplicateNote;
         }
 
         private static FrameworkElement BuildPreviewRow(BatchRenamePreviewRow row)

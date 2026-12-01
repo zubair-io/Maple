@@ -20,7 +20,7 @@ public sealed class TransferSnapshotTests : IDisposable
         doc.Adjustments.Exposure = 1.5;
         await File.WriteAllTextAsync(sidecar, XmpWriter.Serialize(doc), new UTF8Encoding(true));
         var bytes = await File.ReadAllBytesAsync(sidecar);
-        var snapshot = await TransferSnapshot.ReadAsync(path, null, CancellationToken.None);
+        var snapshot = await TransferSnapshot.ReadAsync(path, CancellationToken.None);
         Assert.Equal(SidecarStore.SnapshotHash(bytes), snapshot.ExpectedHash);
         Assert.Equal(1.5, snapshot.Document.Adjustments.Exposure);
         Assert.Equal(4, snapshot.Document.Rating);
@@ -32,11 +32,11 @@ public sealed class TransferSnapshotTests : IDisposable
     public async Task OnlyAbsentSidecarsUseDefaults()
     {
         var path = Path.Combine(_root, "photo.dng");
-        var missing = await TransferSnapshot.ReadAsync(path, null, CancellationToken.None);
+        var missing = await TransferSnapshot.ReadAsync(path, CancellationToken.None);
         Assert.Equal("absent", missing.ExpectedHash);
         await File.WriteAllTextAsync(SidecarStore.SidecarPathFor(path), "<invalid>");
-        await Assert.ThrowsAsync<InvalidDataException>(() => TransferSnapshot.ReadAsync(path, null, CancellationToken.None));
+        await Assert.ThrowsAsync<InvalidDataException>(() => TransferSnapshot.ReadAsync(path, CancellationToken.None));
         await File.WriteAllBytesAsync(SidecarStore.SidecarPathFor(path), new byte[] { 0xff, 0xfe, 0xff });
-        await Assert.ThrowsAnyAsync<Exception>(() => TransferSnapshot.ReadAsync(path, null, CancellationToken.None));
+        await Assert.ThrowsAnyAsync<Exception>(() => TransferSnapshot.ReadAsync(path, CancellationToken.None));
     }
 }

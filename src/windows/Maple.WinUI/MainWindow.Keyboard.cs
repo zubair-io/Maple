@@ -27,16 +27,6 @@ namespace Maple.WinUI
                 e.Handled = true;
                 return;
             }
-            if (CloudMapContainer.Visibility == Visibility.Visible)
-            {
-                if (e.Key == VirtualKey.Escape)
-                {
-                    SetMode(ShellMode.Browse);
-                    CloudMapButton.Focus(FocusState.Keyboard);
-                    e.Handled = true;
-                }
-                return;
-            }
             var ctrl = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Control)
                 .HasFlag(Windows.UI.Core.CoreVirtualKeyStates.Down);
             var shift = InputKeyboardSource.GetKeyStateForCurrentThread(VirtualKey.Shift)

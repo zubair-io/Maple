@@ -8,7 +8,6 @@ using Maple.UI;
 using Maple.UI.Atoms;
 using Maple.WinUI.Generated;
 using Maple.WinUI.Services;
-using Maple.WinUI.Services.Cloud;
 using Maple.WinUI.Services.Transfer;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Controls;
@@ -17,14 +16,11 @@ namespace Maple.WinUI;
 
 public sealed partial class MainWindow
 {
-    private sealed record TransferPhoto(string Path, string Name, bool Cloud, string Id);
-    private sealed record CopiedSettings(TransferPhoto Photo, TransferSnapshot Snapshot, CloudClient? Client);
+    private sealed record TransferPhoto(string Path, string Name);
+    private sealed record CopiedSettings(TransferPhoto Photo, TransferSnapshot Snapshot);
     private CopiedSettings? _copiedSettings;
-    private static string TransferRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Maple", "AdjustmentTransfers");
-    private static string LocalTransferRoot => Path.Combine(TransferRoot, "local");
-    private static string CloudTransferRoot => Path.Combine(TransferRoot, "cloud");
-    private static TransferPhoto FreezeTransferPhoto(ViewModels.PhotoItem photo) =>
-        new(photo.FilePath, photo.FileName, photo.IsCloud, photo.IsCloud ? photo.CloudAddress ?? photo.FilePath : photo.FilePath);
+    private static string LocalTransferRoot => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Maple", "AdjustmentTransfers", "local");
+    private static TransferPhoto FreezeTransferPhoto(ViewModels.PhotoItem photo) => new(photo.FilePath, photo.FileName);
 
     private async void OnCopySettings(object sender, RoutedEventArgs e) => await RunModalFlowGuardedAsync(async () =>
     {
@@ -40,9 +36,8 @@ public sealed partial class MainWindow
     {
         var photo = ViewModel.SelectedPhoto ?? throw new InvalidOperationException("Select the source photo first.");
         var frozen = FreezeTransferPhoto(photo);
-        var cloud = frozen.Cloud ? ViewModel.ActiveCloudClient ?? throw new InvalidOperationException("Connect to the source server first.") : null;
         await ViewModel.PrepareMetadataAsync();
-        return new(frozen, await TransferSnapshot.ReadAsync(frozen.Path, cloud, CancellationToken.None), cloud);
+        return new(frozen, await TransferSnapshot.ReadAsync(frozen.Path, CancellationToken.None));
     }
 
     private async void OnPasteSettings(object sender, RoutedEventArgs e) => await RunModalFlowGuardedAsync(() => TransferSettingsAsync(false));
@@ -56,27 +51,24 @@ public sealed partial class MainWindow
                 ViewModel.SelectedPhoto is { } current ? new[] { current } : Array.Empty<ViewModels.PhotoItem>();
             var targets = selected.Select(FreezeTransferPhoto).ToArray();
             var source = sync ? await CaptureSettingsAsync() : _copiedSettings ?? throw new InvalidOperationException("Copy settings from a photo first.");
-            if (sync) targets = targets.Where(t => t.Path != source.Photo.Path || t.Cloud != source.Photo.Cloud).ToArray();
+            if (sync) targets = targets.Where(t => t.Path != source.Photo.Path).ToArray();
             if (targets.Length == 0) throw new InvalidOperationException(sync ? "Select the source and at least one other photo to sync." : "Select at least one target photo.");
-            var cloud = targets.Any(t => t.Cloud) ? ViewModel.ActiveCloudClient ?? throw new InvalidOperationException("Connect to the target server first.") : null;
             await ViewModel.PrepareMetadataAsync();
-            var prepared = await PreviewTransferAsync(source, targets, cloud);
+            var prepared = await PreviewTransferAsync(source, targets);
             if (prepared == null) return;
-            var jobs = await PrepareTransferJobsAsync(targets, cloud, prepared);
-            if (jobs == null) return;
-            var (localJob, cloudJob) = jobs.Value;
+            var job = await PrepareTransferJobAsync(targets, prepared);
+            if (job == null) return;
             var currentPhoto = ViewModel.SelectedPhoto;
-            var undoBefore = currentPhoto != null && prepared.Snapshots.TryGetValue(FreezeTransferPhoto(currentPhoto).Id, out var original)
+            var undoBefore = currentPhoto != null && prepared.Snapshots.TryGetValue(currentPhoto.FilePath, out var original)
                 ? original.Document.Adjustments.Clone() : null;
-            if (localJob != null) await ShowTransferJobAsync(localJob, null, start: true, currentPhoto?.IsCloud == false ? undoBefore : null);
-            if (cloudJob != null) await ShowTransferJobAsync(null, cloudJob, start: true, currentPhoto?.IsCloud == true ? undoBefore : null);
+            await ShowTransferJobAsync(job, start: true, undoBefore);
         }
         catch (Exception error) { await ShowMessageAsync("Transfer settings", error.Message + "\nAny prepared jobs remain available in Edit → Transfer recovery."); }
     }
 
-    private sealed record PreparedTransfer(TransferPreviewResult Preview, Dictionary<string, TransferSnapshot> Snapshots, WhiteBalanceBaseline? Correction);
+    private sealed record PreparedTransfer(TransferPreviewResult Preview, Dictionary<string, TransferSnapshot> Snapshots);
 
-    private async Task<PreparedTransfer?> PreviewTransferAsync(CopiedSettings source, TransferPhoto[] targets, CloudClient? cloud)
+    private async Task<PreparedTransfer?> PreviewTransferAsync(CopiedSettings source, TransferPhoto[] targets)
     {
         var fields = new TransferPreviewFields();
         var modal = new MuiSelectivePasteModal(embedded: true)
@@ -108,9 +100,9 @@ public sealed partial class MainWindow
                 var relative = fields.Relative.CheckedState == true && modal.SelectedGroupIds!.Contains("white_balance");
                 var clipboard = new AdjustmentTransferSource(source.Snapshot.Document.Adjustments, source.Snapshot.Document.WbScaleVersion, sourceBaseline);
                 var result = TransferPreview.Build(clipboard, modal.SelectedGroupIds!, targets.Select(t =>
-                    new TransferPreviewTarget(t.Id, t.Name, snapshots[t.Id].Document, baselines.TryGetValue(t.Id, out var b) ? b : null)).ToArray(), relative);
+                    new TransferPreviewTarget(t.Path, t.Name, snapshots[t.Path].Document, baselines.TryGetValue(t.Path, out var b) ? b : null)).ToArray(), relative);
                 fields.Show(result);
-                preview = new(result, snapshots, relative ? AdjustmentTransfer.Correction(clipboard) : null);
+                preview = new(result, snapshots);
                 modal.CanApply = result.Groups.Any(g => g.Fields.Count > 0);
                 Status($"Review current and incoming values for {targets.Length} photo{(targets.Length == 1 ? "" : "s")}. Apply writes the checked groups.");
             }
@@ -129,21 +121,18 @@ public sealed partial class MainWindow
                 foreach (var target in targets)
                 {
                     Status("Reading " + target.Name);
-                    if (!snapshots.ContainsKey(target.Id)) snapshots.Add(target.Id,
-                        await TransferSnapshot.ReadAsync(target.Path, target.Cloud ? cloud : null, operation.Token));
+                    if (!snapshots.ContainsKey(target.Path)) snapshots.Add(target.Path,
+                        await TransferSnapshot.ReadAsync(target.Path, operation.Token));
                 }
                 if (fields.Relative.CheckedState == true)
                 {
                     Status("Reading source camera white balance…");
-                    sourceBaseline ??= source.Photo.Cloud
-                        ? await source.Client!.GetTransferBaselineAsync(source.Photo.Path, operation.Token)
-                        : await TransferBaseline.ReadAsync(source.Photo.Path, operation.Token);
+                    sourceBaseline ??= await TransferBaseline.ReadAsync(source.Photo.Path, operation.Token);
                     foreach (var target in targets)
                     {
                         Status("Reading camera white balance: " + target.Name);
-                        if (!baselines.ContainsKey(target.Id)) baselines.Add(target.Id, target.Cloud
-                            ? await cloud!.GetTransferBaselineAsync(target.Path, operation.Token)
-                            : await TransferBaseline.ReadAsync(target.Path, operation.Token));
+                        if (!baselines.ContainsKey(target.Path)) baselines.Add(target.Path,
+                            await TransferBaseline.ReadAsync(target.Path, operation.Token));
                     }
                 }
             }

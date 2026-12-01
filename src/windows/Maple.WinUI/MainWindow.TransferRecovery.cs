@@ -4,7 +4,6 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Maple.UI.Atoms;
-using Maple.WinUI.Services.Cloud;
 using Maple.WinUI.Services.Transfer;
 using Microsoft.UI.Xaml;
 using Microsoft.UI.Xaml.Automation;
@@ -38,24 +37,13 @@ public sealed partial class MainWindow
                     {
                         var job = await LocalTransferJob.OpenAsync(LocalTransferRoot, id);
                         var summary = await job.SummaryAsync();
-                        Add($"Local • {File.GetLastWriteTime(Path.Combine(directory, "job.json")):g} • {summary.Applied} applied, {summary.Pending} pending, {summary.Failures.Count} failed",
-                            () => ShowTransferJobAsync(job, null, false));
+                        Add($"{File.GetLastWriteTime(Path.Combine(directory, "job.json")):g} • {summary.Applied} applied, {summary.Pending} pending, {summary.Failures.Count} failed",
+                            () => ShowTransferJobAsync(job, false));
                     }
                     catch (Exception error)
                     {
                         rows.Children.Add(new TextBlock { Text = $"Could not read job {id}: {error.Message}", TextWrapping = TextWrapping.Wrap });
                     }
-                }
-            if (Directory.Exists(CloudTransferRoot))
-                foreach (var path in Directory.EnumerateFiles(CloudTransferRoot, "*.json").OrderDescending())
-                {
-                    var id = Path.GetFileNameWithoutExtension(path);
-                    Add($"Cloud transfer • {File.GetLastWriteTime(path):g}", async () =>
-                    {
-                        var client = ViewModel.ActiveCloudClient ?? throw new InvalidOperationException("Connect to the original server to recover this transfer.");
-                        var job = await CloudTransferJob.OpenAsync(CloudTransferRoot, id, client);
-                        await ShowTransferJobAsync(null, job, false);
-                    });
                 }
             if (rows.Children.Count == 0) rows.Children.Add(new TextBlock { Text = "No saved transfer jobs." });
             await host.ShowAsync();
@@ -64,7 +52,7 @@ public sealed partial class MainWindow
         catch (Exception error) { await ShowMessageAsync("Transfer recovery", error.Message); }
     });
 
-    private async Task ShowTransferJobAsync(LocalTransferJob? local, CloudTransferJob? cloud, bool start, Models.AdjustmentState? undoBefore = null)
+    private async Task ShowTransferJobAsync(LocalTransferJob job, bool start, Models.AdjustmentState? undoBefore = null)
     {
         var status = new TextBlock { TextWrapping = TextWrapping.Wrap, IsTextSelectionEnabled = true };
         AutomationProperties.SetLiveSetting(status, AutomationLiveSetting.Polite);
@@ -72,7 +60,7 @@ public sealed partial class MainWindow
         var progress = new MuiProgress { Label = "Transfer progress" };
         var resume = new MuiButton { Label = "Resume pending" };
         var retry = new MuiButton { Label = "Retry failed only" };
-        var reconnect = new MuiButton { Label = cloud == null ? "Refresh status" : "Refresh status / reconnect" };
+        var reconnect = new MuiButton { Label = "Refresh status" };
         var panel = new StackPanel { Spacing = 12 };
         panel.Children.Add(status); panel.Children.Add(progress);
         panel.Children.Add(new ScrollViewer { Content = failures, MaxHeight = 220 });
@@ -95,20 +83,7 @@ public sealed partial class MainWindow
             canResume = summary.Pending > 0; canRetry = summary.Failures.Count > 0;
             Status($"{summary.Applied} applied, {summary.Pending} pending, {summary.Failures.Count} failed." + (summary.Cancelled ? " Cancelled after the in-flight write." : ""));
             failures.Text = string.Join("\n", summary.Failures.Select(f => f.Name + ": " + f.Reason));
-            progress.Value = 100.0 * (summary.Applied + summary.Failures.Count) / local!.Count;
-        }
-        void CloudSummary(CloudTransferStatus state)
-        {
-            var result = state.Result ?? state.Checkpoint;
-            var running = state.Status is "queued" or "running";
-            canResume = !running && result?.Remaining.Length > 0;
-            canRetry = !running && result?.Failed.Length > 0;
-            progress.Value = state.Progress.Total == 0 ? 0 : 100.0 * state.Progress.Current / state.Progress.Total;
-            string Name(string id) => cloud!.Names.TryGetValue(id, out var name) ? name : id;
-            failures.Text = result == null ? "" : string.Join("\n", result.Failed.Select(f => Name(f.Id) + ": " + f.Reason));
-            Status($"Server: {state.Status}. {state.Progress.Current} of {state.Progress.Total} processed." +
-                (result == null ? "" : $" {result.Applied.Length} applied, {result.Failed.Length} failed, {result.Remaining.Length} pending.") +
-                (state.Error == null ? "" : " " + state.Error));
+            progress.Value = 100.0 * (summary.Applied + summary.Failures.Count) / job.Count;
         }
         async Task RunAsync(string action)
         {
@@ -116,53 +91,17 @@ public sealed partial class MainWindow
             busy = true; operation?.Dispose(); operation = new(); Enable();
             try
             {
-                string[] cloudApplied = [];
                 await ViewModel.PrepareMetadataAsync();
-                if (local != null)
-                {
-                    if (action == "refresh") LocalSummary(await local.SummaryAsync());
-                    else LocalSummary(await local.RunAsync(action == "retry", operation.Token,
-                        new TransferProgress(p => { progress.Value = 100.0 * (p.Applied + p.Failed) / p.Total; Status($"{p.Applied} applied, {p.Failed} failed, {p.Pending} pending. {p.Current}"); })));
-                    if (undoBefore != null && (selectedPhoto == null || !await local.IsCurrentAppliedAsync(selectedPhoto.FilePath))) undoBefore = null;
-                }
-                else
-                {
-                    if (cloud!.SubmissionPending && (action == "refresh" || operation.IsCancellationRequested))
-                    {
-                        canResume = true; canRetry = false;
-                        Status("Submission is not acknowledged. Resume pending reconnects using the saved request, without creating a duplicate job.");
-                        return;
-                    }
-                    if (cloud.SubmissionPending) await cloud.SubmitPendingAsync(CancellationToken.None);
-                    else if (action is "resume" or "retry") await cloud.ContinueAsync(action == "retry", CancellationToken.None);
-                    bool cancelSent = false;
-                    while (true)
-                    {
-                        var state = await cloud.ReadAsync(CancellationToken.None);
-                        CloudSummary(state);
-                        if (state.Status is not ("queued" or "running"))
-                        {
-                            cloudApplied = (state.Result ?? state.Checkpoint)?.Applied ?? [];
-                            var selectedId = selectedPhoto?.CloudAddress ?? selectedPhoto?.FilePath;
-                            if (selectedId == null || (state.Result ?? state.Checkpoint)?.Applied.Contains(selectedId) != true) undoBefore = null;
-                            break;
-                        }
-                        if (operation.IsCancellationRequested && !cancelSent)
-                        {
-                            await cloud.CancelAsync(CancellationToken.None);
-                            cancelSent = true;
-                            Status("Server cancellation requested; waiting for the in-flight write…");
-                        }
-                        await Task.Delay(750);
-                    }
-                }
+                if (action == "refresh") LocalSummary(await job.SummaryAsync());
+                else LocalSummary(await job.RunAsync(action == "retry", operation.Token,
+                    new TransferProgress(p => { progress.Value = 100.0 * (p.Applied + p.Failed) / p.Total; Status($"{p.Applied} applied, {p.Failed} failed, {p.Pending} pending. {p.Current}"); })));
+                if (undoBefore != null && (selectedPhoto == null || !await job.IsCurrentAppliedAsync(selectedPhoto.FilePath))) undoBefore = null;
                 if (selectedPhoto != null)
                 {
                     await ViewModel.RefreshAfterTransferAsync(selectedPhoto, undoBefore);
                     undoBefore = null;
                 }
-                if (local != null) await ViewModel.RefreshLocalTransferThumbnailsAsync(local);
-                else await ViewModel.RefreshCloudTransferThumbnailsAsync(cloud!.Client, cloudApplied);
+                await ViewModel.RefreshLocalTransferThumbnailsAsync(job);
             }
             catch (Exception error)
             {

@@ -127,14 +127,10 @@ namespace Maple.WinUI
         /// only that item travels, becoming the new selection" — exactly the
         /// design doc's "multi-select drag carries the whole selection if
         /// the dragged item is part of it" — so args.Items is already the
-        /// correct payload with no extra logic needed here. Cloud photos are
-        /// filtered out (DragMoveEligible); a drag that turns out to be
-        /// all-Cloud is canceled outright rather than starting a drag that
-        /// can only ever fail.</summary>
+        /// correct payload with no extra logic needed here.</summary>
         private void OnPhotoGridDragItemsStarting(object sender, DragItemsStartingEventArgs e)
         {
-            var eligible = EditSessionViewModel.DragMoveEligible(
-                e.Items.OfType<PhotoItem>().ToList());
+            var eligible = e.Items.OfType<PhotoItem>().ToList();
             if (eligible.Count == 0)
             {
                 e.Cancel = true;

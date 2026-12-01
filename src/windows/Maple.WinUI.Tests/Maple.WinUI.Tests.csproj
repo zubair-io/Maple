@@ -55,14 +55,6 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
-    <!-- AppSettings.cs (linked below) references
-         System.Security.Cryptography.ProtectedData/DataProtectionScope for
-         its cloud-refresh-token DPAPI helpers — unused by this project's
-         own tests (#2948's AppSettings.Update coverage never calls them),
-         but the file still needs the reference to compile. Cross-platform
-         to build; DPAPI itself only actually works on Windows at runtime,
-         same as Maple.WinUI.csproj's own reference to this package. -->
-    <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="8.0.0" />
     <!-- MuiQrMatrix.cs (linked below) encodes through QRCoder (MN4,
          #3053) — same version as Maple.WinUI.csproj; netstandard2.0,
          dependency-free, builds cross-platform like this project. -->
@@ -90,9 +82,8 @@
     review fix) is a plain bool-backed guard with zero dependencies of its
     own, linked individually the same way `DiagLog.cs` is.
 
-    `AppSettings.cs` (#2948) is plain System.IO/System.Text.Json plus the
-    DPAPI helpers noted on the PackageReference above — no WinUI dependency
-    of its own, linked the same way `DiagLog.cs`/`SingleFlightGate.cs` are.
+    `AppSettings.cs` (#2948) is plain System.IO/System.Text.Json — no WinUI
+    dependency of its own, linked the same way `DiagLog.cs`/`SingleFlightGate.cs` are.
     Its own tests use real file I/O against the real
     %LOCALAPPDATA%\Maple\settings.json (CLAUDE.md's "no mocks" reasoning
     applies here too: the invariant under test IS about what actually lands
@@ -440,34 +431,7 @@
   <ItemGroup>
     <Compile Include="..\Maple.WinUI\ViewModels\PhotoItem.cs" LinkBase="ViewModels" />
     <Compile Include="..\Maple.WinUI\ViewModels\RawJpegStackFold.cs" LinkBase="ViewModels" />
-    <Compile Include="..\Maple.WinUI\ViewModels\CloudFolderNode.cs" LinkBase="ViewModels" />
     <Compile Include="..\Maple.WinUI\ViewModels\FolderNavigation.cs" LinkBase="ViewModels" />
-    <!-- The whole Maple Cloud client (#1325 cutover audit): CloudClient's
-         partials, its wire models and the PKCE helper are plain
-         System.Net.Http / System.Text.Json / System.Security.Cryptography
-         with no WinUI dependency (the passkey ceremony hands its URL to
-         the shell; the client itself never touches a Window). Linked so
-         the routes each method builds are pinned against a fake
-         HttpMessageHandler through the internal transport constructor.
-         CloudFilesHydration.cs is the cldapi-free half of the Cloud Files
-         FETCH_DATA callback — the offset-0 rule and the aligned-chunk
-         streaming loop — split out of CloudFilesSyncRoot.cs (which stays
-         unlinked: it is P/Invoke into cldapi.dll end to end). -->
-    <Compile Include="..\Maple.WinUI\Services\Cloud\*.cs" LinkBase="Services\Cloud" />
-    <Compile Include="..\Maple.WinUI\Services\CloudFiles\CloudFilesHydration.cs" LinkBase="Services\CloudFiles" />
-    <Compile Include="..\Maple.WinUI\Services\CloudFiles\CloudFilesSyncRootCleanup.cs" LinkBase="Services\CloudFiles" />
-    <Compile Include="..\Maple.WinUI\Services\CloudFiles\CloudFilesListing.cs" LinkBase="Services\CloudFiles" />
-    <Compile Include="..\Maple.WinUI\Services\CloudFiles\CloudFilesPlaceholderTransfer.cs" LinkBase="Services\CloudFiles" />
-    <Compile Include="..\Maple.WinUI\Services\CloudFiles\CloudFilesAddress.cs" LinkBase="Services\CloudFiles" />
-    <Compile Include="..\Maple.WinUI\Services\CloudFiles\CloudChangeFeed.cs" LinkBase="Services\CloudFiles" />
-    <Compile Include="..\Maple.WinUI\Services\CloudFiles\CloudFilesChangeApply.cs" LinkBase="Services\CloudFiles" />
-    <Compile Include="..\Maple.WinUI\Services\CloudFiles\CloudFilesPlaceholderProbe.cs" LinkBase="Services\CloudFiles" />
-    <Compile Include="..\Maple.WinUI\Services\CloudFiles\CfApi.cs" LinkBase="Services\CloudFiles" />
-    <Compile Include="..\Maple.WinUI\Services\CloudFiles\CloudFilesSyncRoot.cs" LinkBase="Services\CloudFiles" />
-    <Compile Include="..\Maple.WinUI\Services\CloudFiles\CloudFilesSyncRoot.ChangeFeed.cs" LinkBase="Services\CloudFiles" />
-    <Compile Include="..\Maple.WinUI\Services\CloudFiles\CloudFilesSyncRoot.FileOperations.cs" LinkBase="Services\CloudFiles" />
-    <Compile Remove="CloudFilesRegistrationProbeTests.cs" />
-    <Compile Include="CloudFilesRegistrationProbeTests.cs" Condition="'$(MapleRunCloudFilesIntegration)' == 'true'" />
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\Maple.WinUI\Services\FileStampCache.cs" LinkBase="Services" />

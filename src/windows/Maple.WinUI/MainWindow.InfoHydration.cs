@@ -42,35 +42,16 @@ public sealed partial class MainWindow
         AddInspectorText("Loading metadata…");
         try
         {
-            string? xml = null;
-            Services.Cloud.CloudInspectorMetadata? cloud = null;
-            var unavailable = false;
+            var path = SidecarStore.SidecarPathFor(photo.FilePath);
+            var xml = await Task.Run(async () =>
+            {
+                if (!File.Exists(path)) return null;
+                using var stream = File.OpenRead(path);
+                if (stream.Length > 4 * 1024 * 1024) throw new IOException("Sidecar exceeds metadata read limit.");
+                using var reader = new StreamReader(stream);
+                return await reader.ReadToEndAsync(token);
+            }, token);
             var sidecarUnavailable = false;
-            if (photo.IsCloud)
-            {
-                var client = ViewModel.ActiveCloudClient;
-                if (client != null)
-                {
-                    var snapshot = await client.ReadInspectorAsync(photo.FilePath, token);
-                    xml = snapshot.Xmp;
-                    cloud = snapshot.Enrichment;
-                    unavailable = snapshot.EnrichmentUnavailable;
-                    sidecarUnavailable = snapshot.SidecarUnavailable;
-                }
-                else sidecarUnavailable = unavailable = true;
-            }
-            else
-            {
-                var path = SidecarStore.SidecarPathFor(photo.FilePath);
-                xml = await Task.Run(async () =>
-                {
-                    if (!File.Exists(path)) return null;
-                    using var stream = File.OpenRead(path);
-                    if (stream.Length > 4 * 1024 * 1024) throw new IOException("Sidecar exceeds metadata read limit.");
-                    using var reader = new StreamReader(stream);
-                    return await reader.ReadToEndAsync(token);
-                }, token);
-            }
             System.Collections.Generic.IReadOnlyList<(string Label, string Value)> localRows;
             try { localRows = await Task.Run(() => InspectorMetadata.ReadXmp(xml), token); }
             catch (System.Xml.XmlException error)
@@ -84,14 +65,7 @@ public sealed partial class MainWindow
             if (sidecarUnavailable) AddInspectorText("Sidecar metadata is currently unavailable.");
             else if (localRows.Count == 0) AddInspectorText("No caption, keywords or location in the sidecar.");
             foreach (var (label, value) in localRows) AddInspectorField(label, value);
-            if (photo.IsCloud)
-            {
-                AddInspectorText("Server enrichment");
-                if (unavailable) AddInspectorText("Not available. The server may be offline or this photo is not indexed.");
-                else if (cloud!.Rows().Count == 0) AddInspectorText("No enrichment available for this photo.");
-                else foreach (var (label, value) in cloud.Rows()) AddInspectorField(label, value);
-            }
-            if (sidecarUnavailable || unavailable) AddInspectorRetry();
+            if (sidecarUnavailable) AddInspectorRetry();
         }
         catch (OperationCanceledException) { }
         catch (Exception error)

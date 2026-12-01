@@ -473,7 +473,7 @@ namespace Maple.WinUI
             var generation = _colorCurvePickGeneration;
             _ = Task.Run(() =>
             {
-                var result = ColorCurveMath.SampleStageInput(photo.EditPath, before, p.X, p.Y);
+                var result = ColorCurveMath.SampleStageInput(photo.FilePath, before, p.X, p.Y);
                 DispatcherQueue.TryEnqueue(() =>
                 {
                     if (generation != _colorCurvePickGeneration

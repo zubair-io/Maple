@@ -22,7 +22,6 @@ $gridItems = 2000
 $libraryPhotos = 300
 $coldLaunches = 3
 $warmLaunches = 5
-$cloudFilesLaunches = 3
 $failures = @()
 Remove-Item $report, $nativeReport -ErrorAction SilentlyContinue
 
@@ -164,7 +163,7 @@ Add-Line "[timing] host: $([Environment]::OSVersion.VersionString), $env:PROCESS
 Add-Line "[timing] adapters: $((Get-CimInstance Win32_VideoController | ForEach-Object { $_.Name }) -join '; ')"
 Add-Line "[timing] source: $(& git -C $repo rev-parse HEAD)"
 
-Invoke-Stage 'native calls and loopback client benchmarks (dotnet test)' {
+Invoke-Stage 'native call benchmarks (dotnet test)' {
     $env:MAPLE_BENCH_OUT = $OutDirectory
     $log = Join-Path $OutDirectory 'bench-dotnet-test.log'
     dotnet test (Join-Path $repo 'src/windows/Maple.WinUI.Tests/Maple.WinUI.Tests.csproj') -c Release --no-build `
@@ -175,7 +174,7 @@ Invoke-Stage 'native calls and loopback client benchmarks (dotnet test)' {
     if (-not $cacheLine) { throw 'DisplayImageCacheConcurrencyTests printed no timing line' }
     Add-Content $nativeReport "[bench] W07 DisplayImageCacheConcurrencyTests: $($cacheLine.Line.Trim())"
     $text = Get-Content $nativeReport -Raw
-    foreach ($expected in @('W15 open', 'W15 CPU-fallback tick', 'W16 export, queue', 'W17 listing', 'D9 per tile, first fetch', 'D9 200 thumbnails, width 16', 'tiles: AVIF')) {
+    foreach ($expected in @('W15 open', 'W15 CPU-fallback tick', 'W16 export, queue', 'tiles: AVIF')) {
         if (-not $text.Contains($expected)) { throw "benchmark line missing: $expected" }
     }
 }
@@ -184,7 +183,7 @@ $smokeInput = Join-Path $fixtures 'input.dng'
 Copy-Item (Join-Path $repo 'src/apple/MapleUITests/Fixtures/synthetic/grey-l018-rggb.dng') $smokeInput -Force
 
 Invoke-Stage 'launch to first frame of the real app (lifecycle smoke mode launch-timing)' {
-    Add-Line '[timing] marks are milliseconds since the process start time; root-loaded is the Loaded event, first-render-after-loaded the first composition frame tick after it (root-loaded-before-hook would mean Loaded had already fired when the smoke attached, an upper bound); this launch restores no library and the Cloud Files setting is off'
+    Add-Line '[timing] marks are milliseconds since the process start time; root-loaded is the Loaded event, first-render-after-loaded the first composition frame tick after it (root-loaded-before-hook would mean Loaded had already fired when the smoke attached, an upper bound); this launch restores no library'
     Measure-Launch 'W01 bare' 'launch-timing' $smokeInput $bareLaunches | Out-Null
 }
 
@@ -199,24 +198,6 @@ Invoke-Stage "launch with a $libraryPhotos-photo library, cold and warm caches (
         $prepareWarm = { Set-AppSettings @{ LibraryFolders = @($library) } }
         Measure-Launch 'W05 library cold' 'launch-timing-restored' $library $coldLaunches $prepareCold | Out-Null
         Measure-Launch 'W05 library warm' 'launch-timing-restored' $library $warmLaunches $prepareWarm | Out-Null
-    }
-}
-
-Invoke-Stage 'launch with the Cloud Files setting on (lifecycle smoke mode launch-timing-restored)' {
-    if (-not $inCi) { Add-Line '[timing] skipped: this stage replaces settings.json and starts a sync root, so it runs only when GITHUB_ACTIONS is true'; return }
-    $empty = Join-Path $fixtures 'no-photos'
-    New-Item -ItemType Directory -Force $empty | Out-Null
-    Use-AppSettings {
-        $launches = Measure-Launch 'W01 cloud-files-setting-on' 'launch-timing-restored' $empty $cloudFilesLaunches { Set-AppSettings @{ CloudFilesEnabled = $true } }
-        $started = @($launches | Where-Object { $null -ne (Get-Mark $_ 'sync-root-started') }).Count
-        $failed = @($launches | Where-Object { $null -ne (Get-Mark $_ 'sync-root-start-failed') }).Count
-        Add-Line "[timing] W01 the sync root started in $started and failed to start in $failed of $($launches.Count) launches (the app writes the setting back to off when the start fails, so this script rewrites it before each launch)"
-        if ($started -eq 0) {
-            Add-Line '[timing] W01 the sync root never started on this runner: the launches above are NOT measurements with Cloud Files on'
-            Get-ChildItem $OutDirectory -Filter maple.log -Recurse | Select-Object -First 1 | ForEach-Object {
-                Select-String -Path $_.FullName -Pattern 'cloudfiles' | Select-Object -Last 3 | ForEach-Object { Add-Line "[timing] W01 maple.log: $($_.Line)" }
-            }
-        }
     }
 }
 
@@ -262,7 +243,7 @@ Invoke-Stage 'decision 8: how a 512 px lossless PNG tile is decoded for a 192 px
     }
 }
 
-Add-Line '== native and loopback benchmark lines =='
+Add-Line '== native benchmark lines =='
 if (Test-Path $nativeReport) { Get-Content $nativeReport | ForEach-Object { Add-Line $_ } }
 
 if ($failures.Count -gt 0) { throw ($failures -join "`n") }
