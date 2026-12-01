@@ -89,8 +89,9 @@ struct HistogramBlock: View {
       let sigma = w * 0.20
       path.move(to: CGPoint(x: 0, y: h))
       for x in stride(from: 0.0, through: w, by: 2.0) {
-        let dx = (x - center) / sigma
-        let y = h - h * amplitude * exp(-0.5 * dx * dx)
+        let dx: CGFloat = (x - center) / sigma
+        let falloff: CGFloat = exp(-0.5 * dx * dx)
+        let y: CGFloat = h - h * CGFloat(amplitude) * falloff
         path.addLine(to: CGPoint(x: x, y: y))
       }
       path.addLine(to: CGPoint(x: w, y: h))
