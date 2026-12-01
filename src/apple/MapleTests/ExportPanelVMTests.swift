@@ -10,6 +10,8 @@ import Foundation
 import XCTest
 
 @testable import Maple
+@testable import MapleLibraryUI
+@testable import MapleTheme
 @testable import MapleCore
 @testable import MapleRender
 
