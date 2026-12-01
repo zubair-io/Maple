@@ -57,7 +57,7 @@ struct OrganismsPanelsGalleryA: View {
     }
 
     private var hslPanelCard: some View {
-        GallerySpecimenCard(name: "HSL Panel", purpose: "Per-band hue / sat / luminance", builtFrom: "Chip Row, Living Slider") {
+        GallerySpecimenCard(name: "HSL Panel", purpose: "Per-band hue / sat / luminance", builtFrom: "Living Slider") {
             HslPanelDemo()
         }
     }
@@ -148,17 +148,22 @@ private struct ColorGradingPanelDemo: View {
 
 private struct HslPanelDemo: View {
     @State private var active = "red"
-    @State private var values: [String: MuiHslBandValue] = ["red": MuiHslBandValue(hue: 10, saturation: -5, luminance: 0)]
+    @State private var hue = 10.0
+    @State private var saturation = -5.0
+    @State private var luminance = 0.0
+    private static let bands: [(id: String, swatch: Color)] = [
+        ("red", .red), ("orange", .orange), ("yellow", .yellow), ("green", .green),
+        ("aqua", .cyan), ("blue", .blue), ("purple", .purple), ("magenta", .pink),
+    ]
     var body: some View {
-        MuiHslPanel(values: values, activeBandId: $active, valueChanged: { band, field, value in
-            var current = values[band] ?? MuiHslBandValue()
-            switch field {
-            case .hue: current = MuiHslBandValue(hue: value, saturation: current.saturation, luminance: current.luminance)
-            case .saturation: current = MuiHslBandValue(hue: current.hue, saturation: value, luminance: current.luminance)
-            case .luminance: current = MuiHslBandValue(hue: current.hue, saturation: current.saturation, luminance: value)
-            }
-            values[band] = current
-        })
-        .frame(width: 260, height: 200)
+        MuiHslPanel(
+            bands: Self.bands.map { MuiHslPanelBand(id: $0.id, label: $0.id.capitalized, swatch: $0.swatch, isModified: $0.id == "red") },
+            selectedBandId: active, onSelectBand: { active = $0 }
+        ) {
+            MuiLivingSlider(label: "Hue", value: $hue, range: -100...100, isBipolar: true)
+            MuiLivingSlider(label: "Saturation", value: $saturation, range: -100...100, isBipolar: true)
+            MuiLivingSlider(label: "Luminance", value: $luminance, range: -100...100, isBipolar: true)
+        }
+        .frame(width: 260)
     }
 }

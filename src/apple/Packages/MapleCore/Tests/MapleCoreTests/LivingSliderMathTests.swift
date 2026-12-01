@@ -56,7 +56,7 @@ final class GradientCatalogTests: XCTestCase {
     }
 
     /// HSL (#274) has a tool-level hue sweep AND a per-band track for each
-    /// of its 24 sub-params, so a slider in `HSLSection` always resolves a
+    /// of its 24 sub-params, so a slider in `EditorHslMixer` always resolves a
     /// gradient. Each per-band track ends on that band's own swatch.
     func testHSLResolvesATrackForEveryBandAndChannel() {
         let toolLevel = GradientCatalog.stops(for: .hsl)

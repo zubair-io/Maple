@@ -1,7 +1,7 @@
 import MapleRender
 import SwiftUI
 
-/// The monochrome counterpart to HSLSection. Every generated mix band stays
+/// The monochrome counterpart to EditorHslMixer. Every generated mix band stays
 /// reachable when the shared Color section's Black & White switch is on.
 struct BlackWhiteMixSection: View {
   @Bindable var state: EditorState

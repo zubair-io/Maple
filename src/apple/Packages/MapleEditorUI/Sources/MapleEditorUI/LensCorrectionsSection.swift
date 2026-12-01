@@ -14,7 +14,7 @@
 //
 // Replaces the group's living-slider stack while the Lens tool is armed,
 // the same swap-in-a-custom-surface pattern `FilmSection` (#2683) and
-// `HSLSection` (#274) use, for the same structural reason: the panel needs
+// `EditorHslMixer` (#274) use, for the same structural reason: the panel needs
 // a master on/off toggle ABOVE its sliders — a shape the generic
 // sub-param grid has no room for — so this IS the tool's whole control
 // surface (`displayRange` stays nil, matching Tone Curve / HSL / Film).

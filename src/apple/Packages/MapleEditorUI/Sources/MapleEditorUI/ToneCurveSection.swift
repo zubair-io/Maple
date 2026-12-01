@@ -1,7 +1,7 @@
 // ToneCurveSection.swift — Tone Curve tool surface (#367).
 //
 // Replaces the group's living-slider stack while the Tone Curve tool is
-// armed, the same swap-in-a-custom-surface pattern `HSLSection` (#274) and
+// armed, the same swap-in-a-custom-surface pattern `EditorHslMixer` (#274) and
 // `ColorGradingPanel` (#275) use — and for the same structural reason: the
 // tool carries eight fields and no single primary one, so
 // `ToolValueMapping.displayRange` is nil for it and this section IS its

@@ -20,7 +20,7 @@ struct SubParamRow: View {
 
   var body: some View {
     // HSL declares 24 sub-params but owns its own two-axis selector
-    // (`HSLSection`: 8 band swatches × 3 channel sliders, #274) — a
+    // (`EditorHslMixer`: 8 band swatches × 3 channel sliders, #274) — a
     // flat 24-chip row would neither fit the bar nor read as bands.
     let subs = state.armedTool == .hsl ? [] : state.armedSubParams
     if subs.count > 1 {

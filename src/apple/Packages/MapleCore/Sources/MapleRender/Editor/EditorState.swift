@@ -39,7 +39,7 @@ public final class EditorState {
   /// but the mode can also land straight on the model — a preset apply,
   /// an undo, a sidecar load — and every one of those paths would
   /// otherwise leave `.hsl` armed on a tool that no surface shows and
-  /// no gesture should edit: `HSLSection` renders on `armedTool == .hsl`
+  /// no gesture should edit: `EditorHslMixer` renders on `armedTool == .hsl`
   /// in four of the five control surfaces, and `DragBar` would happily
   /// scrub a band field through `armedSubParamId`. Normalising here
   /// makes the invariant total instead of chasing every writer.
@@ -210,7 +210,7 @@ public final class EditorState {
 
   /// True while the HSL 8-band surface may be rendered (#274 × #276).
   ///
-  /// `StackedAdjustmentsPanel` pins `HSLSection` to the Color section
+  /// `StackedAdjustmentsPanel` pins `EditorHslMixer` to the Color section
   /// rather than keying it on the armed tool — HSL carries 24 fields
   /// and no primary, so it is filtered out of the living-slider stack
   /// and cannot inherit the Black & White gate from either

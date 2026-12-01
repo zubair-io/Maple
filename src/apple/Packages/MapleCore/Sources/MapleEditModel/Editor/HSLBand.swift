@@ -78,7 +78,7 @@ public struct HSLBand: Identifiable, Equatable {
 // MARK: - HSLChannel
 
 /// The three per-band channels. Declaration order is presentation order
-/// in `HSLSection` and drives the sub-param declaration order below.
+/// in `EditorHslMixer` and drives the sub-param declaration order below.
 public enum HSLChannel: String, CaseIterable, Sendable {
     case hue, saturation, luminance
 
