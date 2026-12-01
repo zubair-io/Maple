@@ -1,6 +1,7 @@
-// ColorGradingPanel.swift — Color Grading tool surface (#275).
-//
-// Shared color-grading surface for the Apple editor's adjustments panel.
+// EditorColorGrading.swift — the Color Grading tool surface bound to the
+// edit (#275). The zone grid and its wheels are Maple UI's; this supplies
+// each zone's luminance slider, the balance and blending sliders and the
+// tonal zone weights strip, which reads the grade's own zone edges.
 //
 // Layout: four `MuiColorWheel`s (Shadows / Midtones / Highlights / Global)
 // in a 2×2 grid, each paired with its zone's luminance offset slider, plus
@@ -20,7 +21,7 @@ import MapleTheme
 import MapleUI
 import SwiftUI
 
-public struct ColorGradingPanel: View {
+public struct EditorColorGrading: View {
   @Bindable var state: EditorState
 
   public init(state: EditorState) {
@@ -29,9 +30,6 @@ public struct ColorGradingPanel: View {
   @State private var activeEdge: String?
   @Environment(\.mapleLayout) private var layout
 
-  private var isPhone: Bool { layout == .phone }
-  private var wheelSize: CGFloat { isPhone ? 72 : 96 }
-  private var gridSpacing: CGFloat { isPhone ? 10 : 14 }
 
   private struct Zone {
     let title: String
@@ -66,17 +64,22 @@ public struct ColorGradingPanel: View {
     ]
   }
 
-  private var columns: [GridItem] {
-    [GridItem(.flexible(), spacing: gridSpacing), GridItem(.flexible(), spacing: gridSpacing)]
-  }
-
   public var body: some View {
-    VStack(alignment: .leading, spacing: isPhone ? 10 : 14) {
-      LazyVGrid(columns: columns, spacing: isPhone ? 10 : 16) {
-        ForEach(zones, id: \.title) { zone in
-          zoneCell(zone)
-        }
+    MuiColorGradingPanel(
+      zones: zones.map { zone in
+        MuiColorGradingZone(
+          id: zone.title, title: zone.title, hue: bind(zone.hue),
+          saturation: bind(zone.saturation))
+      },
+      compact: layout == .phone,
+      titleColor: ProTokens.textMuted,
+      idPrefix: "editor-color-grading",
+      onWheelCommit: { state.commit() },
+      onWheelEnd: { state.endGesture() },
+      luminance: { zone in
+        if let match = zones.first(where: { $0.title == zone.id }) { luminanceSlider(match) }
       }
+    ) {
       EditorSlider(
         label: "Balance",
         value: bind(\.splitToneBalance),
@@ -109,9 +112,6 @@ public struct ColorGradingPanel: View {
 
       tonalZoneWeightsStrip
     }
-    .padding(.vertical, 4)
-    .accessibilityElement(children: .contain)
-    .accessibilityIdentifier("editor-color-grading-panel")
   }
 
   private var tonalZoneWeightsStrip: some View {
@@ -362,42 +362,23 @@ public struct ColorGradingPanel: View {
     return t * t * (3 - 2 * t)
   }
 
-  private func zoneCell(_ zone: Zone) -> some View {
-    VStack(spacing: isPhone ? 4 : 8) {
-      Text(zone.title.uppercased())
-        .font(.system(size: 9, weight: .semibold))
-        .tracking(0.6)
-        .foregroundStyle(ProTokens.textMuted)
-
-      MuiColorWheel(
-        label: "\(zone.title) colour wheel",
-        hue: bind(zone.hue),
-        saturation: bind(zone.saturation),
-        onCommit: { state.commit() },
-        onEnd: { state.endGesture() }
-      )
-      .frame(width: wheelSize, height: wheelSize)
-      .padding(4)
-
-      EditorSlider(
-        label: "Lum",
-        value: bind(zone.luminance),
-        range: zone.luminanceRange,
-        isBipolar: true,
-        defaultValue: 0,
-        onEditingChanged: { editing in
-          if editing {
-            state.beginSliderInteraction(
-              tool: .colorGrade,
-              subParamID: Tool.colorGrade.subParams.first { $0.keyPath == zone.luminance }?.id)
-          } else {
-            state.endGesture()
-          }
+  private func luminanceSlider(_ zone: Zone) -> some View {
+    EditorSlider(
+      label: "Lum",
+      value: bind(zone.luminance),
+      range: zone.luminanceRange,
+      isBipolar: true,
+      defaultValue: 0,
+      onEditingChanged: { editing in
+        if editing {
+          state.beginSliderInteraction(
+            tool: .colorGrade,
+            subParamID: Tool.colorGrade.subParams.first { $0.keyPath == zone.luminance }?.id)
+        } else {
+          state.endGesture()
         }
-      )
-    }
-    .accessibilityElement(children: .contain)
-    .accessibilityIdentifier("editor-color-grading-zone-\(zone.title.lowercased())")
+      }
+    )
   }
 
   private func bind(_ keyPath: WritableKeyPath<AdjustmentModel, Double>) -> Binding<Double> {

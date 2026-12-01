@@ -1,90 +1,128 @@
 // MuiColorGradingPanel.swift — Maple UI Organisms · Inspectors & panels
-// (unified-component-catalog.md §4.3). Shadows / mids / highlights, built
-// from Color Wheel, Living Slider. Fully controlled: every value is a
-// two-way `@Binding`, so the panel carries no state beyond what the
-// caller hands it. A color-grading tool at rest (every wheel centered,
-// blending at 50, balance at 0) is a normal starting point, not an
-// "empty" condition worth a separate state.
+// (unified-component-catalog.md §4.3). The colour grading surface (#275):
+// a two-column grid of zones, each a title over a colour wheel over the
+// host's luminance control, with the host's remaining controls underneath.
+//
+// The host supplies the luminance control of each zone and the controls
+// below the grid, so the panel holds no model or range types.
 
 import SwiftUI
 
-public struct MuiColorGradingPanel: View {
-    @Binding public var shadows: MuiColorWheelValue
-    @Binding public var shadowsLuminance: Double
-    @Binding public var midtones: MuiColorWheelValue
-    @Binding public var midtonesLuminance: Double
-    @Binding public var highlights: MuiColorWheelValue
-    @Binding public var highlightsLuminance: Double
-    @Binding public var blending: Double
-    @Binding public var balance: Double
+public struct MuiColorGradingZone: Identifiable {
+  public let id: String
+  public let title: String
+  public let hue: Binding<Double>
+  public let saturation: Binding<Double>
 
-    public init(
-        shadows: Binding<MuiColorWheelValue>,
-        shadowsLuminance: Binding<Double>,
-        midtones: Binding<MuiColorWheelValue>,
-        midtonesLuminance: Binding<Double>,
-        highlights: Binding<MuiColorWheelValue>,
-        highlightsLuminance: Binding<Double>,
-        blending: Binding<Double>,
-        balance: Binding<Double>
-    ) {
-        self._shadows = shadows
-        self._shadowsLuminance = shadowsLuminance
-        self._midtones = midtones
-        self._midtonesLuminance = midtonesLuminance
-        self._highlights = highlights
-        self._highlightsLuminance = highlightsLuminance
-        self._blending = blending
-        self._balance = balance
-    }
+  public init(id: String, title: String, hue: Binding<Double>, saturation: Binding<Double>) {
+    self.id = id
+    self.title = title
+    self.hue = hue
+    self.saturation = saturation
+  }
+}
 
-    public var body: some View {
-        ScrollView {
-            VStack(spacing: MuiTokens.spacingLg) {
-                HStack(alignment: .top, spacing: MuiTokens.spacingLg) {
-                    wheel(title: "Shadows", value: $shadows, luminance: $shadowsLuminance)
-                    wheel(title: "Midtones", value: $midtones, luminance: $midtonesLuminance)
-                    wheel(title: "Highlights", value: $highlights, luminance: $highlightsLuminance)
-                }
-                MuiLivingSlider(label: "Blending", value: $blending, range: 0...100)
-                MuiLivingSlider(label: "Balance", value: $balance, range: -100...100, isBipolar: true)
-            }
-            .padding(MuiTokens.spacingMd)
+public struct MuiColorGradingPanel<Luminance: View, Controls: View>: View {
+  let zones: [MuiColorGradingZone]
+  /// The tighter arrangement, with smaller wheels, for a phone.
+  let compact: Bool
+  let titleColor: Color
+  /// Namespaces the accessibility identifiers for the host.
+  let idPrefix: String
+  /// Called once before a wheel's first change, and once when it ends.
+  let onWheelCommit: () -> Void
+  let onWheelEnd: () -> Void
+  let luminance: (MuiColorGradingZone) -> Luminance
+  let controls: Controls
+
+  public init(
+    zones: [MuiColorGradingZone], compact: Bool = false, titleColor: Color = MuiTokens.textMuted,
+    idPrefix: String = "color-grading", onWheelCommit: @escaping () -> Void = {},
+    onWheelEnd: @escaping () -> Void = {},
+    @ViewBuilder luminance: @escaping (MuiColorGradingZone) -> Luminance,
+    @ViewBuilder controls: () -> Controls
+  ) {
+    self.zones = zones
+    self.compact = compact
+    self.titleColor = titleColor
+    self.idPrefix = idPrefix
+    self.onWheelCommit = onWheelCommit
+    self.onWheelEnd = onWheelEnd
+    self.luminance = luminance
+    self.controls = controls()
+  }
+
+  private var wheelSize: CGFloat { compact ? 72 : 96 }
+  private var gridSpacing: CGFloat { compact ? 10 : 14 }
+
+  private var columns: [GridItem] {
+    [GridItem(.flexible(), spacing: gridSpacing), GridItem(.flexible(), spacing: gridSpacing)]
+  }
+
+  public var body: some View {
+    VStack(alignment: .leading, spacing: compact ? 10 : 14) {
+      LazyVGrid(columns: columns, spacing: compact ? 10 : MuiTokens.spacingMd) {
+        ForEach(zones) { zone in
+          zoneCell(zone)
         }
+      }
+      controls
     }
+    .padding(.vertical, MuiTokens.spacingXs)
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("\(idPrefix)-panel")
+  }
 
-    private func wheel(title: String, value: Binding<MuiColorWheelValue>, luminance: Binding<Double>) -> some View {
-        VStack(spacing: MuiTokens.spacingXs) {
-            MuiText(title, variant: .toolLabel, color: .muted)
-            MuiColorWheel(
-                label: "\(title) hue and saturation", hue: value.hue, saturation: value.saturation
-            )
-            .frame(width: 76, height: 76)
-            MuiLivingSlider(label: "Luma", value: luminance, range: -100...100, isBipolar: true)
-        }
+  private func zoneCell(_ zone: MuiColorGradingZone) -> some View {
+    VStack(spacing: compact ? MuiTokens.spacingXs : MuiTokens.spacingSm) {
+      Text(zone.title.uppercased())
+        .font(.system(size: 9, weight: .semibold))
+        .tracking(0.6)
+        .foregroundStyle(titleColor)
+
+      MuiColorWheel(
+        label: "\(zone.title) colour wheel",
+        hue: zone.hue,
+        saturation: zone.saturation,
+        onCommit: onWheelCommit,
+        onEnd: onWheelEnd
+      )
+      .frame(width: wheelSize, height: wheelSize)
+      .padding(MuiTokens.spacingXs)
+
+      luminance(zone)
     }
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("\(idPrefix)-zone-\(zone.title.lowercased())")
+  }
 }
 
 #Preview("MuiColorGradingPanel") {
-    struct Demo: View {
-        @State private var shadows = MuiColorWheelValue(hue: 210, saturation: 20)
-        @State private var shadowsLuma = 0.0
-        @State private var mids = MuiColorWheelValue(hue: 0, saturation: 0)
-        @State private var midsLuma = 0.0
-        @State private var highlights = MuiColorWheelValue(hue: 40, saturation: 15)
-        @State private var highlightsLuma = 0.0
-        @State private var blending = 50.0
-        @State private var balance = 0.0
-        var body: some View {
-            MuiColorGradingPanel(
-                shadows: $shadows, shadowsLuminance: $shadowsLuma,
-                midtones: $mids, midtonesLuminance: $midsLuma,
-                highlights: $highlights, highlightsLuminance: $highlightsLuma,
-                blending: $blending, balance: $balance
-            )
-            .frame(width: 300, height: 340)
-            .background(MuiTokens.bg)
+  struct Demo: View {
+    @State private var hues = [210.0, 0, 40, 0]
+    @State private var saturations = [20.0, 0, 30, 0]
+    @State private var luminances = [0.0, 0, 0, 0]
+    @State private var balance = 0.0
+
+    var body: some View {
+      let titles = ["Shadows", "Midtones", "Highlights", "Global"]
+      MuiColorGradingPanel(
+        zones: titles.indices.map {
+          MuiColorGradingZone(
+            id: "\($0)", title: titles[$0], hue: $hues[$0], saturation: $saturations[$0])
+        },
+        luminance: { zone in
+          MuiLivingSlider(
+            label: "Lum", value: $luminances[Int(zone.id) ?? 0], range: -100...100, isBipolar: true)
+        },
+        controls: {
+          MuiLivingSlider(label: "Balance", value: $balance, range: -100...100, isBipolar: true)
         }
+      )
+      .frame(width: 320)
+      .padding()
+      .background(MuiTokens.bg)
     }
-    return Demo()
+  }
+  return Demo()
 }

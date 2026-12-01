@@ -42,7 +42,7 @@ public struct EditorToolPanel: View {
       case .hsl:
         EditorHslMixer(state: state).editorContextInsets()
       case .colorGrade:
-        ColorGradingPanel(state: state).editorContextInsets()
+        EditorColorGrading(state: state).editorContextInsets()
       case .toneCurve:
         ToneCurveSection(state: state).editorContextInsets()
       case .filmLook:
