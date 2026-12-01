@@ -185,8 +185,3 @@ export * from './lib/ui/video-player/mui-video-player.component';
 export * from './lib/ui/vision-row/mui-vision-row.component';
 export * from './lib/ui/waveform/mui-waveform.component';
 export * from './lib/ui/whiteboard-canvas/mui-whiteboard-canvas.component';
-export * from './lib/util/errors';
-export * from './lib/util/filename-ext';
-export * from './lib/util/idb';
-export * from './lib/util/natural-sort';
-export * from './lib/util/typed-storage';

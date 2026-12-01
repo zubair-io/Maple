@@ -4,7 +4,7 @@
 // (since we can't write back to the real filesystem).
 
 import { MapleFolderHandle, FolderEntry, FileMetadata } from './folder-access.types';
-import { openDb, reqToPromise, txDone } from '@maple-ui';
+import { openDb, reqToPromise, txDone } from '@maple-ui/util';
 
 const IDB_DB_NAME = 'maple-fallback-cache';
 const IDB_STORE = 'blobs';

@@ -25,7 +25,7 @@
 
 import { Injectable, inject, signal } from '@angular/core';
 
-import { errorMessage } from '@maple-ui';
+import { errorMessage } from '@maple-ui/util';
 import { firstValueFrom } from 'rxjs';
 import { trace, type Tracer } from '@opentelemetry/api';
 import { logs, SeverityNumber, type Logger } from '@opentelemetry/api-logs';

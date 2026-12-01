@@ -36,7 +36,7 @@ import { TrashService } from './trash.service';
 import { TrashListComponent } from './trash-list.component';
 import { TrashToolbarComponent } from './trash-toolbar.component';
 import { TrashDeleteConfirmDialogComponent } from './trash-delete-confirm-dialog.component';
-import { errorMessage } from '@maple-ui';
+import { errorMessage } from '@maple-ui/util';
 import { LibraryStateService } from '../state/library-state.service';
 import { formatAddress, parentAddress } from '../addressing/maple-address';
 import type { AssetId } from '../models/asset';

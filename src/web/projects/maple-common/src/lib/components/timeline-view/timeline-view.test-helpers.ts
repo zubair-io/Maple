@@ -8,7 +8,7 @@ import { of } from 'rxjs';
 import { vi } from 'vitest';
 
 import type { SearchParams, SearchResponse, SearchResult } from '../../api/search.service';
-import { STORAGE_KEYS } from '@maple-ui';
+import { STORAGE_KEYS } from '@maple-ui/util';
 
 /** Drop every persisted browse preference so one spec can't leak into the next. */
 export const clearPrefKeys = (): void => {

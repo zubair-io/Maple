@@ -10,7 +10,7 @@ import {
   signal,
 } from '@angular/core';
 import { LibraryStateService, isSupportedRaw } from '../../state/library-state.service';
-import { errorMessage } from '@maple-ui';
+import { errorMessage } from '@maple-ui/util';
 import { AssetId } from '../../models/asset';
 import { Router } from '@angular/router';
 import { FolderAccessService } from '../../folder-access/folder-access.service';

@@ -10,7 +10,7 @@
 // IndexedDB).
 
 import { Injectable, InjectionToken, inject } from '@angular/core';
-import { openDb, reqToPromise, txDone } from '@maple-ui';
+import { openDb, reqToPromise, txDone } from '@maple-ui/util';
 
 const IDB_DB_NAME = 'maple-subject-masks';
 const IDB_STORE = 'rasters-by-digest';

@@ -11,7 +11,7 @@ import { TestBed } from '@angular/core/testing';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 
 import { CanvasColorSpacePref, isCanvasColorSpace } from './canvas-color-space.pref';
-import { STORAGE_KEYS, TypedStorage } from '@maple-ui';
+import { STORAGE_KEYS, TypedStorage } from '@maple-ui/util';
 
 let originalMatchMedia: typeof window.matchMedia | undefined;
 let capturedOriginal = false;

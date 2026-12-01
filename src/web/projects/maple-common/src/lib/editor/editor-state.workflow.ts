@@ -3,7 +3,7 @@ import type { AssetId } from '../models/asset';
 import { defaultAdjustmentModel } from '../models/adjustment-model';
 import type { EditorStateService } from './editor-state.service';
 import type { RestoreCommand } from './editor-workflow-commands.service';
-import { errorMessage } from '@maple-ui';
+import { errorMessage } from '@maple-ui/util';
 
 /** One `bind()`: the asset and the generation that guards its async work. */
 export interface EditorBinding {

@@ -26,7 +26,7 @@ import { BunApiBackendService } from '../api/bun-api-backend.service';
 import type { ApiFolder } from '../api/bun-api-backend.service';
 import { LIBRARY_BACKEND } from '../api/library-backend.token';
 import { API_BASE_URL } from '../api/api-base-url.token';
-import { STORAGE_KEYS } from '@maple-ui';
+import { STORAGE_KEYS } from '@maple-ui/util';
 import { provideSelfHostedWorkspace } from '../workspace/self-hosted-workspace.providers';
 import { SIDECAR_CACHE } from './sidecar-idb-cache';
 import type { AssetId } from '../models/asset';

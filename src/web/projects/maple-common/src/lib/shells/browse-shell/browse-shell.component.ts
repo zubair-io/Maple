@@ -20,7 +20,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { CdkDropListGroup } from '@angular/cdk/drag-drop';
 import { LibraryStateService } from '../../state/library-state.service';
 import { LAST_SOURCE_KEY } from '../../state/library-fetch.service';
-import { TypedStorage } from '@maple-ui';
+import { TypedStorage } from '@maple-ui/util';
 import { parseAddress, formatAddress } from '../../addressing/maple-address';
 import {
   routeSegmentsToAddress,
