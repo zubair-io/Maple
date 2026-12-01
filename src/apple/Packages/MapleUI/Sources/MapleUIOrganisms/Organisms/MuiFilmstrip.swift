@@ -1,99 +1,62 @@
 // MuiFilmstrip.swift — Maple UI Organisms · Collections
-// (unified-component-catalog.md §4.1). Focus-following thumbnail strip,
-// built from Filmstrip Row, Filmstrip Rail — a thin orientation switcher
-// between the two (already-shipped MoleculesL2 wave A4 elements).
-//
-// Filmstrip Row/Rail already degrade gracefully to an empty strip with no
-// items, so this organism adds no loading/empty/error chrome of its own —
-// doing so would just duplicate what the children already handle.
-//
-// Known gap vs. the web reference: the web version additionally scrolls
-// the active cell into view on every `activeId` change via a direct DOM
-// query, because its Filmstrip Row/Rail don't own that behavior
-// themselves. Neither Swift molecule exposes a `ScrollViewProxy` to an
-// outer view, so replicating that here would mean changing the two
-// already-shipped molecules — out of scope for this organism wave. Both
-// molecules keep the active cell rendered with a selection ring, so it's
-// always visible once scrolled to manually.
+// (unified-component-catalog.md §4). The filmstrip in either orientation:
+// Filmstrip Row along the bottom, or Filmstrip Rail on the leading edge.
 
 import SwiftUI
 
-/// Horizontal (row) or vertical (rail) presentation.
 public enum MuiFilmstripOrientation: Sendable {
-    case horizontal, vertical
+  case horizontal, vertical
 }
 
-public struct MuiFilmstrip: View {
-    public let items: [MuiFilmstripItem]
-    public let orientation: MuiFilmstripOrientation
-    @Binding public var activeId: String?
-    @Binding public var collapsed: Bool
-    public let activated: ((String) -> Void)?
+public struct MuiFilmstrip<Item: Identifiable, Tile: View>: View {
+  let items: [Item]
+  let orientation: MuiFilmstripOrientation
+  let activeId: Item.ID?
+  let label: (Item) -> String
+  let onSelect: (Item) -> Void
+  let tile: (Item, Bool, MuiFilmstripTileShape) -> Tile
 
-    public init(
-        items: [MuiFilmstripItem],
-        orientation: MuiFilmstripOrientation = .horizontal,
-        activeId: Binding<String?> = .constant(nil),
-        collapsed: Binding<Bool> = .constant(false),
-        activated: ((String) -> Void)? = nil
-    ) {
-        self.items = items
-        self.orientation = orientation
-        self._activeId = activeId
-        self._collapsed = collapsed
-        self.activated = activated
-    }
+  public init(
+    items: [Item], orientation: MuiFilmstripOrientation = .horizontal, activeId: Item.ID?,
+    label: @escaping (Item) -> String, onSelect: @escaping (Item) -> Void,
+    @ViewBuilder tile: @escaping (_ item: Item, _ isActive: Bool, _ shape: MuiFilmstripTileShape) -> Tile
+  ) {
+    self.items = items
+    self.orientation = orientation
+    self.activeId = activeId
+    self.label = label
+    self.onSelect = onSelect
+    self.tile = tile
+  }
 
-    public var body: some View {
-        switch orientation {
-        case .horizontal:
-            MuiFilmstripRow(items: items, activeId: $activeId, activated: activated)
-        case .vertical:
-            MuiFilmstripRail(
-                items: items, activeId: activeId, label: \.alt,
-                onSelect: { item in
-                    activeId = item.id
-                    activated?(item.id)
-                }
-            ) { item, isActive, shape in
-                MuiFilmstripTile(isActive: isActive, shape: shape) {
-                    MuiImage(url: item.url, alt: item.alt, fit: .fill, radius: .none)
-                }
-            }
-        }
+  public var body: some View {
+    switch orientation {
+    case .horizontal:
+      MuiFilmstripRow(items: items, activeId: activeId, label: label, onSelect: onSelect, tile: tile)
+    case .vertical:
+      MuiFilmstripRail(items: items, activeId: activeId, label: label, onSelect: onSelect, tile: tile)
     }
+  }
 }
 
-#Preview("MuiFilmstrip — Horizontal") {
-    struct Demo: View {
-        @State private var active: String? = "2"
-        var body: some View {
-            MuiFilmstrip(
-                items: (1...8).map { MuiFilmstripItem(id: "\($0)", url: nil, alt: "Frame \($0)") },
-                orientation: .horizontal,
-                activeId: $active
-            )
-            .frame(height: 100)
-            .background(MuiTokens.bg)
-        }
-    }
-    return Demo()
-}
+#Preview("MuiFilmstrip") {
+  struct Demo: View {
+    @State private var active: String? = "2"
+    let orientation: MuiFilmstripOrientation
 
-#Preview("MuiFilmstrip — Vertical") {
-    struct Demo: View {
-        @State private var active: String? = "2"
-        @State private var collapsed = false
-        var body: some View {
-            MuiFilmstrip(
-                items: (1...8).map { MuiFilmstripItem(id: "\($0)", url: nil, alt: "Frame \($0)") },
-                orientation: .vertical,
-                activeId: $active,
-                collapsed: $collapsed
-            )
-            .frame(width: 100, height: 320)
-            .background(MuiTokens.bg)
-        }
+    var body: some View {
+      MuiFilmstrip(
+        items: (1...8).map { MuiFilmstripItem(id: "\($0)", url: nil, alt: "Frame \($0)") },
+        orientation: orientation, activeId: active, label: \.alt, onSelect: { active = $0.id }
+      ) { item, isActive, shape in
+        MuiFilmstripTile(item: item, isActive: isActive, shape: shape)
+      }
     }
-    return Demo()
+  }
+  return VStack(alignment: .leading, spacing: 16) {
+    Demo(orientation: .horizontal)
+    Demo(orientation: .vertical)
+  }
+  .padding()
+  .background(MuiTokens.bg)
 }

@@ -20,15 +20,17 @@ extension MoleculesL2GallerySection {
     }
 
     var filmstripRowCard: some View {
-        GallerySpecimenCard(name: "Filmstrip Row", purpose: "Horizontal scrolling thumbnails", builtFrom: "Media Cell") {
+        GallerySpecimenCard(name: "Filmstrip Row", purpose: "Horizontal scrolling thumbnails", builtFrom: "Filmstrip Tile") {
             MuiFilmstripRow(
                 items: [
                     MuiFilmstripItem(id: "1", url: nil, alt: "Frame 1"),
                     MuiFilmstripItem(id: "2", url: nil, alt: "Frame 2"),
                     MuiFilmstripItem(id: "3", url: nil, alt: "Frame 3"),
                 ],
-                activeId: .constant("2")
-            )
+                activeId: "2", label: \.alt, onSelect: { _ in }
+            ) { item, isActive, shape in
+                MuiFilmstripTile(item: item, isActive: isActive, shape: shape)
+            }
         }
     }
 

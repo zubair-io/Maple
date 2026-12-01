@@ -73,8 +73,10 @@ public struct MuiPreviewSurface: View {
 
             MuiFilmstripRow(
                 items: items.map { MuiFilmstripItem(id: $0.id, url: $0.url, alt: $0.alt) },
-                activeId: $activeId
-            )
+                activeId: activeId, label: \.alt, onSelect: { activeId = $0.id }
+            ) { item, isActive, shape in
+                MuiFilmstripTile(item: item, isActive: isActive, shape: shape)
+            }
             .padding(MuiTokens.spacingSm)
         }
     }

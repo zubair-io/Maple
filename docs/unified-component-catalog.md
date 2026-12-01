@@ -12,7 +12,7 @@ Colour, spacing, radius, and type tokens are not authored per platform. They liv
 
 ## Contracts
 
-Thirty-six components have a written behavioural contract under `docs/design/maple-ui/components/` — every atom, plus List Row, Select, and Vectorscope (the first Molecules-L1 contract, and the first in the histogram/waveform/parade "data plot" family — see that contract's Accessibility section for why the rest of the family stays uncontracted). Each contract states the tier and then the sections `tools/check-maple-ui-contracts.sh` requires: **Purpose**, **Variants**, **States**, **Tokens used**, **Props**, **Accessibility**. A missing or empty section fails the `maple-ui-contracts` job in `.github/workflows/cross.yml` (which also runs the checker's own self-test, `tools/check-maple-ui-contracts.test.sh`).
+Thirty-seven components have a written behavioural contract under `docs/design/maple-ui/components/` — every atom, plus List Row, Select, and Vectorscope (the first Molecules-L1 contract, and the first in the histogram/waveform/parade "data plot" family — see that contract's Accessibility section for why the rest of the family stays uncontracted). Each contract states the tier and then the sections `tools/check-maple-ui-contracts.sh` requires: **Purpose**, **Variants**, **States**, **Tokens used**, **Props**, **Accessibility**. A missing or empty section fails the `maple-ui-contracts` job in `.github/workflows/cross.yml` (which also runs the checker's own self-test, `tools/check-maple-ui-contracts.test.sh`).
 
 ```bash
 bash tools/check-maple-ui-contracts.sh
@@ -152,7 +152,7 @@ Atoms plus Level 1 molecules. Apple: `MoleculesL2/`. Windows: `MapleUI/Molecules
 | Event Popover      |  ✓  |   ✓   |    ✓    | —                                                                 |
 | Faces Row          |  ✓  |   ✓   |    ✓    | —                                                                 |
 | Filmstrip Rail     |  ✓  |   ✓   |    ✓    | [filmstrip-rail.md](design/maple-ui/components/filmstrip-rail.md) |
-| Filmstrip Row      |  ✓  |   ✓   |    ✓    | —                                                                 |
+| Filmstrip Row      |  ✓  |   ✓   |    ✓    | [filmstrip-row.md](design/maple-ui/components/filmstrip-row.md)   |
 | Keyword Row        |  ✓  |   ✓   |    ✓    | —                                                                 |
 | Media Cell         |  ✓  |   ✓   |    ✓    | —                                                                 |
 | Place Row          |  ✓  |   ✓   |    ✓    | —                                                                 |
