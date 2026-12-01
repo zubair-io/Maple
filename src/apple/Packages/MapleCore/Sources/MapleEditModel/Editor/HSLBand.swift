@@ -11,7 +11,7 @@
 // never disagree with the pipeline about which band is which.
 //
 // Mirrors the web catalog in
-// `src/web/projects/maple-common/src/lib/editor/tool-sub-param.ts`
+// `src/web/projects/maple-editor/src/lib/editor/tool-sub-param.ts`
 // (same ids, same labels, same declaration order).
 
 import Foundation

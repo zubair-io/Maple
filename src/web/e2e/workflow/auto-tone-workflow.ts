@@ -1,8 +1,8 @@
-import type { EditorStateService } from '../../projects/maple-common/src/lib/editor/editor-state.service';
-import type { RawPipelineService } from '../../projects/maple-common/src/lib/raw-pipeline/raw-pipeline.service';
-import type { AssetId } from '../../projects/maple-common/src/lib/models/asset';
-import { ADJUSTMENT_RANGES } from '../../projects/maple-common/src/lib/generated/adjustment-tables.generated';
-import { stableStringify } from '../../projects/maple-common/src/lib/editor/edit-transaction';
+import type { EditorStateService } from '../../projects/maple-editor/src/lib/editor/editor-state.service';
+import type { RawPipelineService } from '../../projects/maple-editor/src/lib/raw-pipeline/raw-pipeline.service';
+import type { AssetId } from '../../projects/maple-editor/src/lib/models/asset';
+import { ADJUSTMENT_RANGES } from '../../projects/maple-editor/src/lib/generated/adjustment-tables.generated';
+import { stableStringify } from '../../projects/maple-editor/src/lib/editor/edit-transaction';
 
 /** Real RAW analysis, visible values and exactly one shipping editor transaction. */
 export async function applyAutoTone(

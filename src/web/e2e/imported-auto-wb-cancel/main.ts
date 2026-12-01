@@ -1,7 +1,7 @@
 import '@angular/compiler';
 import { createApplication } from '@angular/platform-browser';
-import { RawPipelineService } from '../../projects/maple-common/src/lib/raw-pipeline/raw-pipeline.service';
-import { GPU_LIVE_RENDER_ENABLED } from '../../projects/maple-common/src/lib/raw-pipeline/gpu-live-render.token';
+import { RawPipelineService } from '../../projects/maple-editor/src/lib/raw-pipeline/raw-pipeline.service';
+import { GPU_LIVE_RENDER_ENABLED } from '../../projects/maple-editor/src/lib/raw-pipeline/gpu-live-render.token';
 
 // #5923: the production RawPipelineService and render worker in a real Chrome,
 // cross-origin isolated or not. A slider render issued while the imported Auto

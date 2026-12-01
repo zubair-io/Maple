@@ -1,7 +1,7 @@
 // ThumbnailDiskCacheKeyTests.swift — pins `ThumbnailDiskCache.cacheKey(for:)`,
 // which names the frozen legacy `<key>.v25.avif` thumb, to the same
 // `sha256(basename)[:16]` derivation used by:
-//   - Web (Maple Hosted Angular): src/web/projects/maple-common/src/lib/maple-cache/sha.ts
+//   - Web (Maple Hosted Angular): src/web/projects/maple-editor/src/lib/maple-cache/sha.ts
 //   - Server (Bun indexer):       src/api/src/fs/xmp.ts (sha256Prefix16)
 //
 // If it drifts, legacy thumbs another layer wrote are no longer adopted —

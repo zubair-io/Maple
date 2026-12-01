@@ -1,6 +1,6 @@
 import type { Page } from '@playwright/test';
-import { buildLiveParams } from '../../projects/maple-common/src/lib/components/image-canvas/image-canvas.live-params';
-import { defaultAdjustmentModel } from '../../projects/maple-common/src/lib/models/adjustment-model';
+import { buildLiveParams } from '../../projects/maple-editor/src/lib/components/image-canvas/image-canvas.live-params';
+import { defaultAdjustmentModel } from '../../projects/maple-editor/src/lib/models/adjustment-model';
 
 export interface HighlightTick {
   readonly workerId: number;

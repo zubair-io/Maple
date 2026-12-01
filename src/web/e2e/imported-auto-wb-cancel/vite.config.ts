@@ -6,7 +6,7 @@ import { rawWasmAssetsPlugin } from '../vite-raw-wasm-assets';
 
 const pkgDirectory = resolve(
   import.meta.dirname,
-  '../../projects/maple-common/src/lib/raw-pipeline/pkg',
+  '../../projects/maple-editor/src/lib/raw-pipeline/pkg',
 );
 const raws = resolve(import.meta.dirname, '../../../../test-fixtures/raws');
 const isolated = process.env['MAPLE_IMPORTED_WB_ISOLATED'] !== '0';

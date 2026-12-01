@@ -5,7 +5,7 @@ import {
   LibraryStateService,
   PreviewShellComponent,
   ProtocolHandlerComponent,
-} from '@maple-common';
+} from '@maple-editor';
 import { LandingComponent } from './landing/landing.component';
 import { HostedEditorRouteComponent } from './hosted-editor-route/hosted-editor-route.component';
 

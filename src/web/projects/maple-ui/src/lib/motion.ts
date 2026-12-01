@@ -8,7 +8,7 @@
 // `raw_core::ui_tokens::MOTION_TOKENS` and are emitted to
 // `./generated/ui-tokens.ts` by `tools/codegen.sh`. This file preserves the
 // stable `MapleMotion` API surface — every consumer keeps importing from
-// `maple-common` and gets the same shape as before.
+// `maple-editor` and gets the same shape as before.
 
 import { MAPLE_UI_MOTION } from './generated/ui-tokens';
 

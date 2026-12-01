@@ -22,7 +22,7 @@ TSCONFIG = """/* comment */
 {
   "compilerOptions": {
     "paths": {
-      "@maple-common": ["./projects/maple-common/src/public-api.ts"],
+      "@maple-editor": ["./projects/maple-editor/src/public-api.ts"],
       "@maple-ui": ["./projects/maple-ui/src/public-api.ts"],
       "@maple-ui/util": ["./projects/maple-ui/src/util.ts"]
     }
@@ -44,7 +44,7 @@ class WebReachabilityTest(unittest.TestCase):
         write(self.root, WEB / "tsconfig.json", TSCONFIG)
         write(
             self.root,
-            WEB / "projects/maple-common/src/public-api.ts",
+            WEB / "projects/maple-editor/src/public-api.ts",
             "export * from './lib/editor/editor';\n"
             "export * from './lib/api/dead.service';\n"
             "export * from './lib/state/used-by-name';\n",
@@ -52,7 +52,7 @@ class WebReachabilityTest(unittest.TestCase):
         write(self.root, LIB / "editor/editor.ts", "export class Editor {}\n")
         write(self.root, LIB / "api/dead.service.ts", "export class DeadService {}\n")
         write(self.root, LIB / "state/used-by-name.ts", "export const usedByName = 1;\n")
-        write(self.root, APP / "app.ts", "import { Editor } from '@maple-common';\n")
+        write(self.root, APP / "app.ts", "import { Editor } from '@maple-editor';\n")
 
     def tearDown(self) -> None:
         self.directory.cleanup()
@@ -68,7 +68,7 @@ class WebReachabilityTest(unittest.TestCase):
         self.assertEqual(self.dead(), ["api/dead.service.ts"])
 
     def test_a_namespace_import_of_an_alias_reaches_everything_it_exports(self) -> None:
-        write(self.root, APP / "all.ts", "import * as common from '@maple-common';\n")
+        write(self.root, APP / "all.ts", "import * as common from '@maple-editor';\n")
         self.assertEqual(self.dead(), [])
 
     def test_dynamic_import_and_worker_url_are_followed(self) -> None:
@@ -85,12 +85,12 @@ class WebReachabilityTest(unittest.TestCase):
         write(
             self.root,
             WEB / "e2e/a.spec.ts",
-            "import { DeadService } from '../projects/maple-common/src/lib/api/dead.service';\n",
+            "import { DeadService } from '../projects/maple-editor/src/lib/api/dead.service';\n",
         )
         write(
             self.root,
             "tools/check.ts",
-            "import { usedByName } from '../src/web/projects/maple-common/src/lib/state/used-by-name';\n",
+            "import { usedByName } from '../src/web/projects/maple-editor/src/lib/state/used-by-name';\n",
         )
         self.assertEqual(self.dead(), [])
 

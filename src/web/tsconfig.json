@@ -4,7 +4,7 @@
   "compileOnSave": false,
   "compilerOptions": {
     "paths": {
-      "@maple-common": ["./projects/maple-common/src/public-api.ts"],
+      "@maple-editor": ["./projects/maple-editor/src/public-api.ts"],
       "@maple-ui": ["./projects/maple-ui/src/public-api.ts"],
       "@maple-ui/export-modal": ["./projects/maple-ui/src/export-modal.ts"],
       "@maple-ui/util": ["./projects/maple-ui/src/util.ts"]
@@ -42,10 +42,10 @@
       "path": "./projects/maple-ui/tsconfig.spec.json"
     },
     {
-      "path": "./projects/maple-common/tsconfig.lib.json"
+      "path": "./projects/maple-editor/tsconfig.lib.json"
     },
     {
-      "path": "./projects/maple-common/tsconfig.spec.json"
+      "path": "./projects/maple-editor/tsconfig.spec.json"
     }
   ]
 }

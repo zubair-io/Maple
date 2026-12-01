@@ -70,7 +70,7 @@ src/
   web/                        # Angular workspace
     projects/maple-syrup/     # Maple Hosted: browser-only app (Azure Blob deploy) + Maple UI gallery
     projects/maple-ui/        # Design system library (mui-* components, icons, tokens); imports nothing below
-    projects/maple-common/    # Editor library (components, stores, render worker, XMP), built on maple-ui
+    projects/maple-editor/    # Editor library (components, stores, render worker, XMP), built on maple-ui
     e2e/                      # Playwright
   maple/                      # @justmaple/maple npm package: the Rust core for Node/Bun via bun:ffi
   windows/                    # Rust host crate + WinUI 3 (C#) shell
@@ -189,24 +189,24 @@ bun run start:syrup           # `maple-syrup` (browser-only) on http://localhost
 cd src/raw-pipeline/raw-wasm
 bash build.sh          # --target web --release --features gpu,parallel -Z build-std
 cd ../../web
-bash scripts/sync-raw-wasm.sh   # copies pkg/ into maple-common
+bash scripts/sync-raw-wasm.sh   # copies pkg/ into maple-editor
 
 # Format + test (there is no web lint step — Prettier is the only style gate)
 cd src/web
 bun run format        # prettier --write over files this branch changes vs origin/main
 bun run format:check  # mirrors CI's format gate (.github/workflows/cross.yml format-check)
 bun x ng test maple-ui       # `bun run test` is bare `ng test` with no default project — pass one
-bun x ng test Maple-common
+bun x ng test maple-editor
 bun x ng test maple
 ```
 
 To load a RAW file in dev automation without the native picker, drop it into `projects/maple-syrup/public/test.dng` and feed it into the hidden `<input type="file">` via `DataTransfer`. Setting `input.files` programmatically does not fire `change` — the synthetic event is required.
 
-**Canvas color-space (Web):** on WebGPU-capable browsers the live canvas routes through `render_bytes_gpu` (the GPU live path); `render_bytes` (WASM-CPU) is the fallback when WebGPU is unavailable. The Rust `WebLiveSession::open` (`src/raw-pipeline/raw-wasm/src/web_live_session.rs`) configures the canvas surface as **display-P3** once at session open; the render worker (`src/web/projects/maple-common/src/lib/raw-pipeline/raw-pipeline.worker.ts`) only reports the achieved tag. This matches the wide-gamut output of the core; do not assume an sRGB canvas. See `docs/web.md`.
+**Canvas color-space (Web):** on WebGPU-capable browsers the live canvas routes through `render_bytes_gpu` (the GPU live path); `render_bytes` (WASM-CPU) is the fallback when WebGPU is unavailable. The Rust `WebLiveSession::open` (`src/raw-pipeline/raw-wasm/src/web_live_session.rs`) configures the canvas surface as **display-P3** once at session open; the render worker (`src/web/projects/maple-editor/src/lib/raw-pipeline/raw-pipeline.worker.ts`) only reports the achieved tag. This matches the wide-gamut output of the core; do not assume an sRGB canvas. See `docs/web.md`.
 
 ## The Maple server lives in Just Maple
 
-The Self Hosted server (Bun + Elysia + SQLite + Temporal) and its web app (maple.lawrence.io) moved to the GitLab repository `maple/just-maple` (#6301). That repository builds the Rust core from this one, so a `raw-core`, `raw-ffi` or `src/maple` change reaches the server on its next core bump. This repository keeps the editor apps, the browser-only editor (mapleeditor.com), `maple-common` and the shared Rust core; do not add server code here.
+The Self Hosted server (Bun + Elysia + SQLite + Temporal) and its web app (maple.lawrence.io) moved to the GitLab repository `maple/just-maple` (#6301). That repository builds the Rust core from this one, so a `raw-core`, `raw-ffi` or `src/maple` change reaches the server on its next core bump. This repository keeps the editor apps, the browser-only editor (mapleeditor.com), `maple-editor` and the shared Rust core; do not add server code here.
 
 ## Build & test — Rust core
 
@@ -329,7 +329,7 @@ If a new feature adds allocation inside the render loop, it does not ship. If it
 - **Don't keep template scaffold code around.** If an Xcode or Angular generator leaves a placeholder (`ContentView`, `AppComponent` hello-world), delete it when you replace it.
 - **Prefer functional, immutable style.** Compute a value through immutable bindings (a ternary or a helper call) and early-return guards instead of mutating one binding across successive `if` branches — each binding is named once and the code reads as a pipeline of values. In TypeScript that means `const` over a reassigned `let`; in Swift use `let` (not `var`) and in Rust `let` (not `let mut`) wherever the value doesn't truly need to change. Write it this way the first time, not after review. e.g. `const stripped = name.replace(CIVIC_PREFIX, '').trim(); const final = stripped.length > 0 ? stripped : name; return final === 'New York' ? 'New York City' : final;` — not a `let out` mutated through successive `if`s.
 - **Prefer SPM modules** over a monolithic app target as soon as a feature has more than ~3 files. The edit model, sidecar formats, render path, source adapters and library values are separate modules of `src/apple/Packages/MapleCore` (`Sources/<Module>`); dependencies only point downward, as listed in `docs/apple.md` § MapleCore.
-- **Prefer Angular library projects** — `projects/maple-ui` for design-system components and tokens, `projects/maple-common` for cross-cutting editor code (the browser editor here and the Just Maple web app both build on it).
+- **Prefer Angular library projects** — `projects/maple-ui` for design-system components and tokens, `projects/maple-editor` for cross-cutting editor code (the browser editor here and the Just Maple web app both build on it).
 - **No mocks for the sidecar layer in tests.** Round-trip against real `.xmp` files in a temp directory. XMP is the contract; mocks let bugs through.
 - **Bundle ID:** `app.justmaple.aperture` (tests append `.Tests` / `.UITests`).
 - **Every PR closes a ticket.** Before starting work, ensure a GitHub issue exists for it — if not, open one (`gh issue create`) and add it to the right Project board (Files for FP work, KTLO for hygiene/bugs/refactors). Every PR description must include a `Closes #N` (or `Fixes #N`) line so the ticket auto-closes on merge. No drive-by PRs without a ticket.

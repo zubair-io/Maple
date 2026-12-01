@@ -2,7 +2,7 @@
 """Keep the web design system free of the libraries built on it (#6327).
 
 `src/web/projects/maple-ui` holds the Maple UI components, icons, tokens and
-helpers. `maple-common` (the editor and what is left of browse) and
+helpers. `maple-editor` (the editor and what is left of browse) and
 `maple-syrup` (the hosted app) import it by its `@maple-ui` alias. The other
 direction is not allowed: a file in maple-ui that imports either of them, by
 alias or by a relative path that leaves the project, fails.
@@ -24,7 +24,7 @@ from pathlib import Path
 
 PROJECTS = Path("src/web/projects")
 DESIGN_SYSTEM = "maple-ui"
-FORBIDDEN = ("maple-common", "maple-syrup")
+FORBIDDEN = ("maple-editor", "maple-syrup")
 
 TS_SPECIFIER = re.compile(
     r"""(?:\bfrom\s*|\bimport\s*\(?\s*|\brequire\s*\(\s*|\bnew\s+URL\s*\(\s*)(['"])([^'"\n]+)\1"""
@@ -94,7 +94,7 @@ def main() -> int:
             file=sys.stderr,
         )
         return 1
-    print("OK: maple-ui imports nothing from maple-common or maple-syrup")
+    print("OK: maple-ui imports nothing from maple-editor or maple-syrup")
     return 0
 
 

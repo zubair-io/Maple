@@ -1,8 +1,8 @@
 # Web (Angular workspace)
 
-`src/web/` is one Angular 21 workspace: the **`maple-syrup`** app and the two libraries it is built from, **`maple-ui`** (the design system) and **`maple-common`** (the editor and browse code, built on `maple-ui`). `maple-syrup` is the Hosted client at mapleeditor.com: browser-only, no server, no account — it opens files and folders through the File System Access API and does everything locally, running the full Rust RAW pipeline in the browser: a Web Worker loads the `raw-wasm` bundle and renders either through WebGPU (a persistent GPU session presenting straight to an `OffscreenCanvas`) or through the WASM-CPU fallback.
+`src/web/` is one Angular 21 workspace: the **`maple-syrup`** app and the two libraries it is built from, **`maple-ui`** (the design system) and **`maple-editor`** (the editor and browse code, built on `maple-ui`). `maple-syrup` is the Hosted client at mapleeditor.com: browser-only, no server, no account — it opens files and folders through the File System Access API and does everything locally, running the full Rust RAW pipeline in the browser: a Web Worker loads the `raw-wasm` bundle and renders either through WebGPU (a persistent GPU session presenting straight to an `OffscreenCanvas`) or through the WASM-CPU fallback.
 
-The Self Hosted client (maple.lawrence.io), which talks to the Maple server, lives with that server in the GitLab repository `maple/just-maple` (#6301) and builds on the same `maple-common`. That is why the library still carries the Self Hosted services, `provideSelfHostedWorkspace()` and the HTTP library source described below: Hosted never activates them, and `bun run check:hosted-capabilities` keeps them out of its bundle.
+The Self Hosted client (maple.lawrence.io), which talks to the Maple server, lives with that server in the GitLab repository `maple/just-maple` (#6301) and builds on the same `maple-editor`. That is why the library still carries the Self Hosted services, `provideSelfHostedWorkspace()` and the HTTP library source described below: Hosted never activates them, and `bun run check:hosted-capabilities` keeps them out of its bundle.
 
 ## The Hosted app
 
@@ -16,7 +16,7 @@ The Self Hosted client (maple.lawrence.io), which talks to the Maple server, liv
 | Service worker config | `ngsw-config.hosted.json` (app shell only)            |
 | Build output          | `dist/maple-syrup/browser/`, uploaded to blob storage |
 
-The fork happens in the app's `app.config.ts` via `provideSelfHostedWorkspace()` / `provideHostedWorkspace()` (`projects/maple-common/src/lib/workspace/`). Those set `LIBRARY_BACKEND` (`'self-hosted' | 'hosted'`), pick the `LIBRARY_SOURCE` implementation, and — for Self Hosted only — wire capability tokens for asset rename, drag-move, trash, folder CRUD and batch rename. Hosted provides `null` for the server-side tokens, so the components that depend on them never activate and the services behind them never enter Hosted's import graph.
+The fork happens in the app's `app.config.ts` via `provideSelfHostedWorkspace()` / `provideHostedWorkspace()` (`projects/maple-editor/src/lib/workspace/`). Those set `LIBRARY_BACKEND` (`'self-hosted' | 'hosted'`), pick the `LIBRARY_SOURCE` implementation, and — for Self Hosted only — wire capability tokens for asset rename, drag-move, trash, folder CRUD and batch rename. Hosted provides `null` for the server-side tokens, so the components that depend on them never activate and the services behind them never enter Hosted's import graph.
 
 ### Routes
 
@@ -30,7 +30,7 @@ Hosted serves the design-system catalog at `/maple-ui` (`projects/maple-syrup/sr
 
 ## `maple-ui`
 
-The Maple UI design system lives in `projects/maple-ui/src/lib/` and is exported from its `public-api.ts` under the `@maple-ui` path alias. It imports nothing from `maple-common` or `maple-syrup`; `tools/check_web_layers.py` (the `ui-architecture` CI job) fails a file that does. `maple-common`, `maple-syrup` and the e2e suites import it by the alias.
+The Maple UI design system lives in `projects/maple-ui/src/lib/` and is exported from its `public-api.ts` under the `@maple-ui` path alias. It imports nothing from `maple-editor` or `maple-syrup`; `tools/check_web_layers.py` (the `ui-architecture` CI job) fails a file that does. `maple-editor`, `maple-syrup` and the e2e suites import it by the alias.
 
 There are two more entry points, each for a case where importing from `@maple-ui` would load the whole design system:
 
@@ -48,11 +48,11 @@ The Vite harnesses under `e2e/` take all three aliases from `tsconfig.json` thro
 | `generated/`                                                                                                   | Codegen output from `raw-core`: `ui-tokens.ts`, `airport-tokens.ts` and their `.scss` partials                |
 | `util/`                                                                                                        | Dependency-free helpers: typed local storage, IndexedDB open, error message, natural sort, filename extension |
 
-The font and brand files the styles refer to are still under `projects/maple-common/src/assets/`.
+The font and brand files the styles refer to are still under `projects/maple-editor/src/assets/`.
 
-## `maple-common`
+## `maple-editor`
 
-The editor, browse and workspace code lives in `projects/maple-common/src/lib/` and is re-exported from `public-api.ts` under the `@maple-common` path alias. The top-level areas:
+The editor, browse and workspace code lives in `projects/maple-editor/src/lib/` and is re-exported from `public-api.ts` under the `@maple-editor` path alias. The top-level areas:
 
 | Area                                                                                             | What's in it                                                                                                                                                                                                                                                  |
 | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -99,7 +99,7 @@ Specs that exercise shared code in its server-backed mode use `provideInTestServ
 
 `tools/check_web_boundary.py` (the `ui-architecture` CI job) fails any import from the library into a server folder (`api/`, `auth/`, `trash/` and the other folders that used to hold the Self Hosted client) and any import of Angular's HTTP client in a source file. `HttpErrorResponse` is allowed, because a port may fail with one. There is no baseline.
 
-`tools/check_web_reachability.py` (same job) fails a `maple-common` source file that nothing reaches: not `maple-syrup`, an e2e suite, a workspace script, a repo tool, or a test of reachable code. A dead file is not kept alive by its own test. The Self Hosted screens and HTTP services were deleted on that basis (#6330, #6331); Just Maple keeps its own copy.
+`tools/check_web_reachability.py` (same job) fails a `maple-editor` source file that nothing reaches: not `maple-syrup`, an e2e suite, a workspace script, a repo tool, or a test of reachable code. A dead file is not kept alive by its own test. The Self Hosted screens and HTTP services were deleted on that basis (#6330, #6331); Just Maple keeps its own copy.
 
 Every committed editor action in `editor/` is one `EditTransaction` (`editor/edit-transaction.ts`), the hand-mirror of Apple's `EditTransaction.swift`: a per-binding id, the action class (`adjustment`, `auto`, `crop`, `paste`, `preset`, `reset`, plus `mask` / `repair` / `variant` reserved), a user-visible description, the semantic before/after model, a deterministic sidecar diff (canonical XMP attribute keys and values from `XmpSerializerService.modelAttributes`, omit-on-default on both platforms), and the render-invalidation scope (`crop` / `develop` / `decode`). `EditorStateService.commit(kind, description)` opens one, `LibraryStateService.updateAdjustment` ticks are previews, and `endEdit()` — from `endGesture()`, from every discrete edit, or lazily at the next boundary (`commit`, `undo`, `redo`, `bind`) — closes it: a no-op is dropped, anything else is exactly one entry on the 32-deep ring, is handed to the library as the state the sidecar persists, and is announced through the CDK `LiveAnnouncer`. `edit-transaction.spec.ts` pins the diff and wire format byte-equal to Apple's `EditTransactionTests`; `editor-state.transactions.spec.ts` pins one entry per action class with a valid redo path.
 
@@ -143,7 +143,7 @@ Styling is **Tailwind v4** through PostCSS (`src/web/postcss.config.json` regist
 
 ## The render worker
 
-`projects/maple-common/src/lib/raw-pipeline/raw-pipeline.worker.ts` is a module Web Worker that owns the WASM instance. `RawPipelineService` (same directory) lazily creates it, assigns each request a numeric id, and resolves the matching promise when the reply arrives. Every decode is off the main thread. The one WebAssembly module the main thread loads is the canvas zoom model (`pkg/canvas/`, about 60 KB, unthreaded), because a gesture needs its answer inside the same event; see [zoom](zoom.md#web). The worker handles these request kinds: `decode`, `develop-non-raw`, `decode-scene-linear`, `open-session`, `render-session`, `close-session`, `set-film-lut`, `resolve-imported-wb`, `auto-adjust`, `sample-wb`, `export`, `native-detail` / `close-native-detail`, and `register-mask-raster` / `release-mask-raster`.
+`projects/maple-editor/src/lib/raw-pipeline/raw-pipeline.worker.ts` is a module Web Worker that owns the WASM instance. `RawPipelineService` (same directory) lazily creates it, assigns each request a numeric id, and resolves the matching promise when the reply arrives. Every decode is off the main thread. The one WebAssembly module the main thread loads is the canvas zoom model (`pkg/canvas/`, about 60 KB, unthreaded), because a gesture needs its answer inside the same event; see [zoom](zoom.md#web). The worker handles these request kinds: `decode`, `develop-non-raw`, `decode-scene-linear`, `open-session`, `render-session`, `close-session`, `set-film-lut`, `resolve-imported-wb`, `auto-adjust`, `sample-wb`, `export`, `native-detail` / `close-native-detail`, and `register-mask-raster` / `release-mask-raster`.
 
 ### Two render paths
 
@@ -204,7 +204,7 @@ The other two workers are `embedded-preview.worker.ts` (pulls the camera's embed
 
 ## WASM build and sync
 
-The generated glue at `projects/maple-common/src/lib/raw-pipeline/pkg/` is **gitignored**. Every `*.worker.ts` imports it statically, so `ng serve`, `ng build` and `ng test` all fail with `Could not resolve "./pkg/raw_wasm"` until it exists. Build it from this checkout's own Rust source — never copy a `pkg/` from another worktree, since one built at a different revision can be missing exports the current code imports.
+The generated glue at `projects/maple-editor/src/lib/raw-pipeline/pkg/` is **gitignored**. Every `*.worker.ts` imports it statically, so `ng serve`, `ng build` and `ng test` all fail with `Could not resolve "./pkg/raw_wasm"` until it exists. Build it from this checkout's own Rust source — never copy a `pkg/` from another worktree, since one built at a different revision can be missing exports the current code imports.
 
 ```bash
 cd src/raw-pipeline/raw-wasm && bash build.sh
@@ -213,7 +213,7 @@ cd ../../web && bash scripts/sync-raw-wasm.sh
 
 `build.sh` runs `wasm-pack build --target web --release --features gpu,parallel -Z build-std=panic_abort,std` on the nightly toolchain pinned in `raw-wasm/rust-toolchain.toml`. Both features go into **one** bundle: `gpu` supplies the wgpu/WGSL entries, `parallel` supplies wasm-bindgen-rayon. A plain `wasm-pack build` is not equivalent. The script keeps a `pkg/.build-stamp` and no-ops in well under a second when no Rust source has changed (`--force` or `FORCE_WASM_REBUILD=1` overrides). In `src/web`, `npm run raw-wasm` chains build + sync, and the `prestart` / `prebuild` hooks run it automatically — but there is **no** `pretest` hook, so run it by hand before a test-only session.
 
-`scripts/sync-raw-wasm.sh` copies `pkg/` into `maple-common` and then patches wasm-bindgen-rayon's `workerHelpers.js`. Upstream spawns its thread-pool workers with a relative `new Worker(new URL('./workerHelpers.js', import.meta.url))`. esbuild folds that file into the render-worker chunk and does not rewrite a nested worker's spawn URL, so the worker cannot be served from the chunk-relative URL. The patch splits the file: the parent half keeps `startWorkers` and resolves the hash-free `pkg/workerHelpers.worker.js` from the app base, and that separate worker-side entry imports the glue at runtime. Both files are published by the `assets` globs in `angular.json`. The script aborts with a loud error if any of the upstream markers it depends on disappears, so a wasm-bindgen-rayon upgrade can't quietly reland the single-threaded fallback. Because `pkg/` is regenerated on every sync, the patch has to live in the script rather than in a committed edit.
+`scripts/sync-raw-wasm.sh` copies `pkg/` into `maple-editor` and then patches wasm-bindgen-rayon's `workerHelpers.js`. Upstream spawns its thread-pool workers with a relative `new Worker(new URL('./workerHelpers.js', import.meta.url))`. esbuild folds that file into the render-worker chunk and does not rewrite a nested worker's spawn URL, so the worker cannot be served from the chunk-relative URL. The patch splits the file: the parent half keeps `startWorkers` and resolves the hash-free `pkg/workerHelpers.worker.js` from the app base, and that separate worker-side entry imports the glue at runtime. Both files are published by the `assets` globs in `angular.json`. The script aborts with a loud error if any of the upstream markers it depends on disappears, so a wasm-bindgen-rayon upgrade can't quietly reland the single-threaded fallback. Because `pkg/` is regenerated on every sync, the patch has to live in the script rather than in a committed edit.
 
 ### Cross-origin isolation and threading
 
@@ -241,11 +241,11 @@ bun run start:syrup      # Hosted at http://localhost:4200
 bun run build:syrup      # → dist/maple-syrup/browser/
 ```
 
-Unit tests run on vitest through Angular's `@angular/build:unit-test` builder. There are 181 spec files in `maple-ui`, 402 in `maple-common` and 9 in `maple-syrup` — so **`ng test maple-syrup` does not run the library suites**, and CI runs each project on its own. Pass the project name explicitly:
+Unit tests run on vitest through Angular's `@angular/build:unit-test` builder. There are 181 spec files in `maple-ui`, 402 in `maple-editor` and 9 in `maple-syrup` — so **`ng test maple-syrup` does not run the library suites**, and CI runs each project on its own. Pass the project name explicitly:
 
 ```bash
 bun run test maple-ui       # the design system
-bun run test Maple-common   # the editor library (note the capital M — it's the angular.json project name)
+bun run test maple-editor   # the editor library (note the capital M — it's the angular.json project name)
 bun run test maple-syrup    # the Hosted app
 ```
 
@@ -257,7 +257,7 @@ bun run e2e:production                # the Hosted production project
 bun run e2e:production-artifacts      # brand assets, service worker, SW update, welcome intake
 ```
 
-Storybook is wired against the `maple-syrup` project (`.storybook/main.ts`, `bun run storybook` on port 6006, `bun run build-storybook`); it picks up stories from `projects/**/*.stories.ts` in any project and maps `maple-common`'s assets so bundled fonts resolve.
+Storybook is wired against the `maple-syrup` project (`.storybook/main.ts`, `bun run storybook` on port 6006, `bun run build-storybook`); it picks up stories from `projects/**/*.stories.ts` in any project and maps `maple-editor`'s assets so bundled fonts resolve.
 
 ## Gates
 
@@ -271,7 +271,7 @@ Storybook is wired against the `maple-syrup` project (`.storybook/main.ts`, `bun
 
 `angular.json` also sets production budgets: 3 MB warning / 8 MB error on the initial bundle, 8 kB / 16 kB per component stylesheet.
 
-CI (`.github/workflows/web.yml`) runs three jobs on every push and PR with no path filter: `web-build` (builds `maple-syrup`, then the four artifact/boundary/adoption checks and the production-artifact Playwright subset in installed Chrome), `web-test` (`ng test maple-syrup`), and `web-test-common` (`ng test Maple-common`). All three provision nightly Rust plus wasm-pack and build the WASM first, sharing one cargo cache key. Repo-wide gates in `.github/workflows/cross.yml` that also bite here: `format-check`, `file-budget` (400 soft / 600 hard LOC per file), `budget-headroom`, `codegen-drift`, `maple-ui-contracts`, and `fallow-audit-web` (dead code, complexity and duplication over changed files). More in [testing](testing.md).
+CI (`.github/workflows/web.yml`) runs three jobs on every push and PR with no path filter: `web-build` (builds `maple-syrup`, then the four artifact/boundary/adoption checks and the production-artifact Playwright subset in installed Chrome), `web-test` (`ng test maple-syrup`), and `web-test-common` (`ng test maple-editor`). All three provision nightly Rust plus wasm-pack and build the WASM first, sharing one cargo cache key. Repo-wide gates in `.github/workflows/cross.yml` that also bite here: `format-check`, `file-budget` (400 soft / 600 hard LOC per file), `budget-headroom`, `codegen-drift`, `maple-ui-contracts`, and `fallow-audit-web` (dead code, complexity and duplication over changed files). More in [testing](testing.md).
 
 ## Deployment
 

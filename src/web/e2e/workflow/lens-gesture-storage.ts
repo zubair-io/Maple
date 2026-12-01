@@ -4,10 +4,10 @@ import {
   type CycleSaved,
 } from './cycle-workflow-environment';
 import { control } from './fixture-control';
-import { LibraryStateService } from '../../projects/maple-common/src/lib/state/library-state.service';
-import { FolderAccessService } from '../../projects/maple-common/src/lib/folder-access/folder-access.service';
-import { EditorStateService } from '../../projects/maple-common/src/lib/editor/editor-state.service';
-import { GpuLiveRenderGate } from '../../projects/maple-common/src/lib/raw-pipeline/gpu-live-render.gate';
+import { LibraryStateService } from '../../projects/maple-editor/src/lib/state/library-state.service';
+import { FolderAccessService } from '../../projects/maple-editor/src/lib/folder-access/folder-access.service';
+import { EditorStateService } from '../../projects/maple-editor/src/lib/editor/editor-state.service';
+import { GpuLiveRenderGate } from '../../projects/maple-editor/src/lib/raw-pipeline/gpu-live-render.gate';
 
 /** Two owned originals and real sidecars exercise cross-photo writes (#4103). */
 export async function lensGestureStorage(deployment: CycleDeployment, xml: string) {

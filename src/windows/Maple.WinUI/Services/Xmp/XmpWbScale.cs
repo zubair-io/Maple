@@ -10,7 +10,7 @@
 //
 // Faithful C# port of raw-core's `stages::white_balance_v5` /
 // `color::dng_temperature` (mirrored 1:1 by the TypeScript reference at
-// `src/web/projects/maple-common/src/lib/xmp/xmp-wb-scale.ts` and
+// `src/web/projects/maple-editor/src/lib/xmp/xmp-wb-scale.ts` and
 // `wb-dng-temperature.ts`, and by Swift's `WbDngTemperature.swift`
 // `authoredPairToV5`). Only the load direction (`XyToTempTint`, legacy →
 // V5) is needed here — Windows only ever reads a legacy-stamped pair, never

@@ -2,7 +2,7 @@
 
 The Maple UI design system for the web: the `mui-*` components, the icon set, the design tokens and motion values, the layout service, and a few dependency-free helpers.
 
-It imports nothing from `maple-common` or `maple-syrup`; `tools/check_web_layers.py` holds that. Other projects import it by its alias:
+It imports nothing from `maple-editor` or `maple-syrup`; `tools/check_web_layers.py` holds that. Other projects import it by its alias:
 
 ```ts
 import { MuiButtonComponent } from '@maple-ui';

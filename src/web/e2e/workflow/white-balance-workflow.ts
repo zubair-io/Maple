@@ -3,23 +3,23 @@ import { workflowExportPixels } from './workflow-export-pixels';
 import { createApplication } from '@angular/platform-browser';
 import { provideHttpClient, withFetch } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
-import { provideHostedWorkspace } from '../../projects/maple-common/src/lib/workspace/hosted-workspace.providers';
-import { RawPipelineService } from '../../projects/maple-common/src/lib/raw-pipeline/raw-pipeline.service';
-import { GpuLiveRenderGate } from '../../projects/maple-common/src/lib/raw-pipeline/gpu-live-render.gate';
-import { EditorStateService } from '../../projects/maple-common/src/lib/editor/editor-state.service';
-import { LibraryStateService } from '../../projects/maple-common/src/lib/state/library-state.service';
-import { FolderAccessService } from '../../projects/maple-common/src/lib/folder-access/folder-access.service';
-import { XmpStoreService } from '../../projects/maple-common/src/lib/xmp/xmp-store.service';
-import { XmpSerializerService } from '../../projects/maple-common/src/lib/xmp/xmp-serializer.service';
-import { XmpParserService } from '../../projects/maple-common/src/lib/xmp/xmp-parser.service';
-import { defaultAdjustmentModel } from '../../projects/maple-common/src/lib/models/adjustment-model';
-import type { WhiteBalancePreset } from '../../projects/maple-common/src/lib/generated/white-balance-presets.generated';
-import { AdjustmentClipboardService } from '../../projects/maple-common/src/lib/editor/copy-paste/adjustment-clipboard.service';
-import { BatchSyncService } from '../../projects/maple-common/src/lib/editor/copy-paste/batch-sync.service';
+import { provideHostedWorkspace } from '../../projects/maple-editor/src/lib/workspace/hosted-workspace.providers';
+import { RawPipelineService } from '../../projects/maple-editor/src/lib/raw-pipeline/raw-pipeline.service';
+import { GpuLiveRenderGate } from '../../projects/maple-editor/src/lib/raw-pipeline/gpu-live-render.gate';
+import { EditorStateService } from '../../projects/maple-editor/src/lib/editor/editor-state.service';
+import { LibraryStateService } from '../../projects/maple-editor/src/lib/state/library-state.service';
+import { FolderAccessService } from '../../projects/maple-editor/src/lib/folder-access/folder-access.service';
+import { XmpStoreService } from '../../projects/maple-editor/src/lib/xmp/xmp-store.service';
+import { XmpSerializerService } from '../../projects/maple-editor/src/lib/xmp/xmp-serializer.service';
+import { XmpParserService } from '../../projects/maple-editor/src/lib/xmp/xmp-parser.service';
+import { defaultAdjustmentModel } from '../../projects/maple-editor/src/lib/models/adjustment-model';
+import type { WhiteBalancePreset } from '../../projects/maple-editor/src/lib/generated/white-balance-presets.generated';
+import { AdjustmentClipboardService } from '../../projects/maple-editor/src/lib/editor/copy-paste/adjustment-clipboard.service';
+import { BatchSyncService } from '../../projects/maple-editor/src/lib/editor/copy-paste/batch-sync.service';
 import {
   buildTransferPatch,
   type AdjustmentTransferRequest,
-} from '../../projects/maple-common/src/lib/editor/copy-paste/adjustment-transfer';
+} from '../../projects/maple-editor/src/lib/editor/copy-paste/adjustment-transfer';
 
 /** Shipping editor, folder persistence, RAW worker and export; no substitutes. */
 export async function whiteBalanceWorkflow(

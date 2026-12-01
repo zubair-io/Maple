@@ -83,7 +83,7 @@ const DEFERRED_ONLY_MARKERS = ['/mkdir', '/move', 'trash-folder'];
 
 const SOURCE_BOUNDARIES = [
   {
-    path: new URL('../projects/maple-common/src/lib/info/info-panel.component.ts', import.meta.url),
+    path: new URL('../projects/maple-editor/src/lib/info/info-panel.component.ts', import.meta.url),
     forbidden: ['InfoEnrichmentComponent', 'BunApiBackendService', 'LIBRARY_BACKEND'],
   },
   {
@@ -96,7 +96,7 @@ const SOURCE_BOUNDARIES = [
     // here for the same reason it was retired from SERVER_ONLY_MARKERS
     // above (a legitimate hosted Timeline organism exists since #3000).
     path: new URL(
-      '../projects/maple-common/src/lib/components/folder-tree/folder-tree.component.html',
+      '../projects/maple-editor/src/lib/components/folder-tree/folder-tree.component.html',
       import.meta.url,
     ),
     forbidden: [
@@ -116,7 +116,7 @@ const SOURCE_BOUNDARIES = [
     // exclusively behind that `@defer` boundary so they code-split into
     // their own chunk.
     path: new URL(
-      '../projects/maple-common/src/lib/components/folder-tree/folder-tree.component.ts',
+      '../projects/maple-editor/src/lib/components/folder-tree/folder-tree.component.ts',
       import.meta.url,
     ),
     forbidden: [
@@ -131,7 +131,7 @@ const SOURCE_BOUNDARIES = [
     // Same rule for the footer that now hosts the `@defer` block (#2847
     // review: the entry above was left pointing at the pre-#2749 file).
     path: new URL(
-      '../projects/maple-common/src/lib/components/folder-tree/folder-tree-footer.component.ts',
+      '../projects/maple-editor/src/lib/components/folder-tree/folder-tree-footer.component.ts',
       import.meta.url,
     ),
     forbidden: [

@@ -11,19 +11,19 @@ import { Component, createComponent, inject, type ApplicationRef } from '@angula
 import { NgTemplateOutlet } from '@angular/common';
 import { createApplication } from '@angular/platform-browser';
 import { LiveAnnouncer } from '@angular/cdk/a11y';
-import { provideHostedWorkspace } from '../../projects/maple-common/src/lib/workspace/hosted-workspace.providers';
-import { WorkflowControlsComponent } from '../../projects/maple-common/src/lib/editor/workflow-controls.component';
-import { EditorStateService } from '../../projects/maple-common/src/lib/editor/editor-state.service';
-import { LibraryStateService } from '../../projects/maple-common/src/lib/state/library-state.service';
-import { LibraryStore } from '../../projects/maple-common/src/lib/state/library-store.service';
-import { RawPipelineService } from '../../projects/maple-common/src/lib/raw-pipeline/raw-pipeline.service';
-import { FolderAccessService } from '../../projects/maple-common/src/lib/folder-access/folder-access.service';
-import { XmpStoreService } from '../../projects/maple-common/src/lib/xmp/xmp-store.service';
-import { XmpParserService } from '../../projects/maple-common/src/lib/xmp/xmp-parser.service';
-import { WorkflowXmpService } from '../../projects/maple-common/src/lib/xmp/workflow-xmp.service';
-import { WorkflowVariantStoreService } from '../../projects/maple-common/src/lib/xmp/workflow-variant-store.service';
-import { defaultAdjustmentModel } from '../../projects/maple-common/src/lib/models/adjustment-model';
-import type { MapleFolderHandle } from '../../projects/maple-common/src/lib/folder-access/folder-access.types';
+import { provideHostedWorkspace } from '../../projects/maple-editor/src/lib/workspace/hosted-workspace.providers';
+import { WorkflowControlsComponent } from '../../projects/maple-editor/src/lib/editor/workflow-controls.component';
+import { EditorStateService } from '../../projects/maple-editor/src/lib/editor/editor-state.service';
+import { LibraryStateService } from '../../projects/maple-editor/src/lib/state/library-state.service';
+import { LibraryStore } from '../../projects/maple-editor/src/lib/state/library-store.service';
+import { RawPipelineService } from '../../projects/maple-editor/src/lib/raw-pipeline/raw-pipeline.service';
+import { FolderAccessService } from '../../projects/maple-editor/src/lib/folder-access/folder-access.service';
+import { XmpStoreService } from '../../projects/maple-editor/src/lib/xmp/xmp-store.service';
+import { XmpParserService } from '../../projects/maple-editor/src/lib/xmp/xmp-parser.service';
+import { WorkflowXmpService } from '../../projects/maple-editor/src/lib/xmp/workflow-xmp.service';
+import { WorkflowVariantStoreService } from '../../projects/maple-editor/src/lib/xmp/workflow-variant-store.service';
+import { defaultAdjustmentModel } from '../../projects/maple-editor/src/lib/models/adjustment-model';
+import type { MapleFolderHandle } from '../../projects/maple-editor/src/lib/folder-access/folder-access.types';
 
 @Component({
   selector: 'workflow-qualification',

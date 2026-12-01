@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Keep the web editor free of server client code (#6329, #6331).
 
-`src/web/projects/maple-common/src/lib` is the editor. It reaches a server
+`src/web/projects/maple-editor/src/lib` is the editor. It reaches a server
 only through ports (injection tokens a server-backed host provides), so two
 things fail here:
 
@@ -26,7 +26,7 @@ import re
 import sys
 from pathlib import Path
 
-LIBRARY = Path("src/web/projects/maple-common/src/lib")
+LIBRARY = Path("src/web/projects/maple-editor/src/lib")
 SERVER_FOLDERS = frozenset(
     {
         "api",

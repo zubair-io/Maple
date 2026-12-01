@@ -8,7 +8,7 @@
 // in #624 — see DeepLinkService.
 
 import { Component, inject, OnInit } from '@angular/core';
-import { DeepLinkService, LibraryStateService } from '@maple-common';
+import { DeepLinkService, LibraryStateService } from '@maple-editor';
 import { HostedRootShellComponent } from './hosted-root-shell/hosted-root-shell.component';
 
 @Component({

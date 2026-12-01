@@ -210,7 +210,7 @@ jobs:
         run: bun x ng test maple-syrup
 
   web-test-common:
-    name: web-test (ng test Maple-common)
+    name: web-test (ng test maple-editor)
     needs: [changes, build-wasm]
     if: needs.changes.outputs.web == 'true'
     runs-on: ubuntu-24.04
@@ -251,12 +251,12 @@ jobs:
         working-directory: src/web
         run: bun x ng test maple-ui
 
-      # The gate. `ng test Maple-common` runs the shared-library unit suite and
+      # The gate. `ng test maple-editor` runs the shared-library unit suite and
       # exits non-zero on any failing spec; a plain `run:` step propagates that
-      # exit code. Capital-M `Maple-common` is the angular.json project name.
-      - name: Run web unit tests (ng test Maple-common)
+      # exit code. Capital-M `maple-editor` is the angular.json project name.
+      - name: Run web unit tests (ng test maple-editor)
         working-directory: src/web
-        run: bun x ng test Maple-common
+        run: bun x ng test maple-editor
 
       - name: Install Chromium for durable batch transfer tests
         working-directory: src/web

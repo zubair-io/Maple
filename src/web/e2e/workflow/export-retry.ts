@@ -1,15 +1,15 @@
 import '@angular/compiler';
 import { createEnvironmentInjector, Injector, type EnvironmentInjector } from '@angular/core';
-import { ExportRecipeQueueService } from '../../projects/maple-common/src/lib/export/export-recipe-queue.service';
-import { ExportRecipeRenderService } from '../../projects/maple-common/src/lib/export/export-recipe-render.service';
-import { RecipeDirectoryAccessService } from '../../projects/maple-common/src/lib/export/recipe-directory-access.service';
+import { ExportRecipeQueueService } from '../../projects/maple-editor/src/lib/export/export-recipe-queue.service';
+import { ExportRecipeRenderService } from '../../projects/maple-editor/src/lib/export/export-recipe-render.service';
+import { RecipeDirectoryAccessService } from '../../projects/maple-editor/src/lib/export/recipe-directory-access.service';
 import {
   readExportQueue,
   saveExportQueue,
   type RecipeTarget,
-} from '../../projects/maple-common/src/lib/export/export-recipe-store';
-import { DEFAULT_EXPORT_RECIPE } from '../../projects/maple-common/src/lib/generated/export-recipe.generated';
-import type { Asset } from '../../projects/maple-common/src/lib/models/asset';
+} from '../../projects/maple-editor/src/lib/export/export-recipe-store';
+import { DEFAULT_EXPORT_RECIPE } from '../../projects/maple-editor/src/lib/generated/export-recipe.generated';
+import type { Asset } from '../../projects/maple-editor/src/lib/models/asset';
 
 async function originalFixtures() {
   const root = await navigator.storage.getDirectory();

@@ -19,7 +19,7 @@
 //!
 //! ## Colour-space (`display-p3`)
 //! The live web canvas in this project is tagged **`display-p3`** (see
-//! `maple-common/.../webgl/pipeline.ts`), NOT `srgb`. Unlike P1b — where the
+//! `maple-editor/.../webgl/pipeline.ts`), NOT `srgb`. Unlike P1b — where the
 //! `CAMetalLayer.colorspace` is a layer property set on the Swift side, entirely
 //! outside wgpu — WebGPU couples `colorSpace` *into* the `GPUCanvasContext.configure()`
 //! call that wgpu owns, and wgpu-23 hardcodes it absent (→ browser default `srgb`;

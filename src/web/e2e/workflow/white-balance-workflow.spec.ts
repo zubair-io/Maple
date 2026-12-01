@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { WHITE_BALANCE_PRESETS } from '../../projects/maple-common/src/lib/generated/white-balance-presets.generated';
+import { WHITE_BALANCE_PRESETS } from '../../projects/maple-editor/src/lib/generated/white-balance-presets.generated';
 
 for (const deployment of ['Hosted']) {
   for (const mode of [...WHITE_BALANCE_PRESETS, 'Sampled', 'Auto Tone']) {

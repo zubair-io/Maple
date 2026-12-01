@@ -1,12 +1,12 @@
 import { createApplication } from '@angular/platform-browser';
 import { provideHttpClient, withFetch } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
-import { provideHostedWorkspace } from '../../projects/maple-common/src/lib/workspace/hosted-workspace.providers';
-import { LibraryStateService } from '../../projects/maple-common/src/lib/state/library-state.service';
-import { FolderAccessService } from '../../projects/maple-common/src/lib/folder-access/folder-access.service';
-import { fsAccessSettleWrites } from '../../projects/maple-common/src/lib/folder-access/fs-access-backend';
-import { EditorStateService } from '../../projects/maple-common/src/lib/editor/editor-state.service';
-import { GpuLiveRenderGate } from '../../projects/maple-common/src/lib/raw-pipeline/gpu-live-render.gate';
+import { provideHostedWorkspace } from '../../projects/maple-editor/src/lib/workspace/hosted-workspace.providers';
+import { LibraryStateService } from '../../projects/maple-editor/src/lib/state/library-state.service';
+import { FolderAccessService } from '../../projects/maple-editor/src/lib/folder-access/folder-access.service';
+import { fsAccessSettleWrites } from '../../projects/maple-editor/src/lib/folder-access/fs-access-backend';
+import { EditorStateService } from '../../projects/maple-editor/src/lib/editor/editor-state.service';
+import { GpuLiveRenderGate } from '../../projects/maple-editor/src/lib/raw-pipeline/gpu-live-render.gate';
 import { control } from './fixture-control';
 
 export type CycleDeployment = 'Hosted';

@@ -1,5 +1,5 @@
 // #4035: exercise both generated Web and package records, with strict wire parsing.
-import { parseSidecarWorkflow as web } from '../../../src/web/projects/maple-common/src/lib/generated/workflow.generated';
+import { parseSidecarWorkflow as web } from '../../../src/web/projects/maple-editor/src/lib/generated/workflow.generated';
 import { parseSidecarWorkflow as pkg } from '../../../src/maple/src/generated/workflow.generated';
 
 const input = await Bun.stdin.text();

@@ -53,7 +53,7 @@ or Safari Technology Preview).
 ## Colour-space (`display-p3`)
 
 The live web canvas in this project is tagged **`display-p3`**, NOT `srgb` (the
-`maple-common` WebGL pipeline sets `colorSpace: 'display-p3'`; the CLAUDE.md "srgb"
+`maple-editor` WebGL pipeline sets `colorSpace: 'display-p3'`; the CLAUDE.md "srgb"
 note is stale). This harness targets the same tag.
 
 The wrinkle, and why it's a **maintainer checkpoint** rather than a hard pass:

@@ -9,14 +9,14 @@ import {
 import { createApplication } from '@angular/platform-browser';
 import { provideHttpClient, withFetch } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
-import { provideHostedWorkspace } from '../../projects/maple-common/src/lib/workspace/hosted-workspace.providers';
-import { ProfileSectionComponent } from '../../projects/maple-common/src/lib/components/editor/profile-section.component';
-import { ImageCanvasComponent } from '../../projects/maple-common/src/lib/components/image-canvas/image-canvas.component';
-import { LibraryStateService } from '../../projects/maple-common/src/lib/state/library-state.service';
-import { EditorStateService } from '../../projects/maple-common/src/lib/editor/editor-state.service';
-import { XmpStoreService } from '../../projects/maple-common/src/lib/xmp/xmp-store.service';
-import { RawPipelineService } from '../../projects/maple-common/src/lib/raw-pipeline/raw-pipeline.service';
-import { GpuLiveRenderGate } from '../../projects/maple-common/src/lib/raw-pipeline/gpu-live-render.gate';
+import { provideHostedWorkspace } from '../../projects/maple-editor/src/lib/workspace/hosted-workspace.providers';
+import { ProfileSectionComponent } from '../../projects/maple-editor/src/lib/components/editor/profile-section.component';
+import { ImageCanvasComponent } from '../../projects/maple-editor/src/lib/components/image-canvas/image-canvas.component';
+import { LibraryStateService } from '../../projects/maple-editor/src/lib/state/library-state.service';
+import { EditorStateService } from '../../projects/maple-editor/src/lib/editor/editor-state.service';
+import { XmpStoreService } from '../../projects/maple-editor/src/lib/xmp/xmp-store.service';
+import { RawPipelineService } from '../../projects/maple-editor/src/lib/raw-pipeline/raw-pipeline.service';
+import { GpuLiveRenderGate } from '../../projects/maple-editor/src/lib/raw-pipeline/gpu-live-render.gate';
 @Component({
   selector: 'cold-profile-qualification',
   imports: [ProfileSectionComponent, ImageCanvasComponent],

@@ -5,7 +5,7 @@
 // to the same photo during migration:
 //   - API:   src/api/src/fs/xmp.test.ts ("sha256Prefix16 — cross-platform pinned vectors")
 //   - Apple: src/apple/Packages/MapleCore/Tests/MapleCoreTests/ThumbnailDiskCacheKeyTests.swift
-//   - Web:   src/web/projects/maple-common/src/lib/maple-cache/sha.spec.ts
+//   - Web:   src/web/projects/maple-editor/src/lib/maple-cache/sha.spec.ts
 
 using System;
 using System.IO;

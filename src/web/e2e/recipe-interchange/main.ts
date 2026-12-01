@@ -1,11 +1,11 @@
 import {
   saveRecipe,
   savedRecipes,
-} from '../../projects/maple-common/src/lib/export/export-recipe-store';
+} from '../../projects/maple-editor/src/lib/export/export-recipe-store';
 import {
   parseExportRecipe,
   exportRecipeProblem,
-} from '../../projects/maple-common/src/lib/generated/export-recipe.generated';
+} from '../../projects/maple-editor/src/lib/generated/export-recipe.generated';
 
 /** Thin test transport over actual production IndexedDB and admission (#4207). */
 Reflect.set(window, 'recipeInterchange', {

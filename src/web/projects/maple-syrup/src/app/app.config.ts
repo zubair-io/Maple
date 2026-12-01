@@ -8,7 +8,7 @@ import {
 import { provideRouter, withInMemoryScrolling, withRouterConfig } from '@angular/router';
 import { provideHttpClient, withFetch } from '@angular/common/http';
 import { provideServiceWorker } from '@angular/service-worker';
-import { AppUpdateService, provideHostedWorkspace } from '@maple-common';
+import { AppUpdateService, provideHostedWorkspace } from '@maple-editor';
 import { routes } from './app.routes';
 
 // Hosted: browser-only build. No server; offline support via service worker.

@@ -21,7 +21,7 @@ import { writeGatePng } from '../support/gate-image';
 import {
   EDITOR_PARITY_MANIFEST,
   parityPlaceholders,
-} from '../../projects/maple-common/src/lib/editor/parity/editor-parity';
+} from '../../projects/maple-editor/src/lib/editor/parity/editor-parity';
 
 const VIEWPORTS = [
   { name: 'desktop', width: 1440, height: 900, dockColumn: true },

@@ -1,6 +1,6 @@
 // XmpSidecarDocument — the Windows model of one parsed .xmp sidecar.
 //
-// Mirrors the TypeScript reference (`src/web/projects/maple-common/src/lib/xmp/`)
+// Mirrors the TypeScript reference (`src/web/projects/maple-editor/src/lib/xmp/`)
 // and the canonical contract in `docs/xmp-canonical-format.md`: adjustments,
 // culling (rating / flag / color label), version signaling, the WB scale
 // stamp, and the passthrough buckets that preserve everything Maple does not

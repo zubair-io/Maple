@@ -2,16 +2,16 @@ import '@angular/compiler';
 import { TestBed } from '@angular/core/testing';
 import { BrowserTestingModule, platformBrowserTesting } from '@angular/platform-browser/testing';
 import { provideHttpClient } from '@angular/common/http';
-import { provideHostedWorkspace } from '../../projects/maple-common/src/lib/workspace/hosted-workspace.providers';
-import { LibraryStateService } from '../../projects/maple-common/src/lib/state/library-state.service';
-import { LibraryStore } from '../../projects/maple-common/src/lib/state/library-store.service';
-import { XmpSerializerService } from '../../projects/maple-common/src/lib/xmp/xmp-serializer.service';
-import { XmpParserService } from '../../projects/maple-common/src/lib/xmp/xmp-parser.service';
-import { defaultAdjustmentModel } from '../../projects/maple-common/src/lib/models/adjustment-model';
-import { BatchSyncAssetIO } from '../../projects/maple-common/src/lib/editor/copy-paste/batch-sync-asset-io.service';
-import { BatchWorkerClient } from '../../projects/maple-common/src/lib/editor/copy-paste/batch-worker-client';
-import type { BatchOperation } from '../../projects/maple-common/src/lib/editor/copy-paste/batch-ledger';
-import type { Asset } from '../../projects/maple-common/src/lib/models/asset';
+import { provideHostedWorkspace } from '../../projects/maple-editor/src/lib/workspace/hosted-workspace.providers';
+import { LibraryStateService } from '../../projects/maple-editor/src/lib/state/library-state.service';
+import { LibraryStore } from '../../projects/maple-editor/src/lib/state/library-store.service';
+import { XmpSerializerService } from '../../projects/maple-editor/src/lib/xmp/xmp-serializer.service';
+import { XmpParserService } from '../../projects/maple-editor/src/lib/xmp/xmp-parser.service';
+import { defaultAdjustmentModel } from '../../projects/maple-editor/src/lib/models/adjustment-model';
+import { BatchSyncAssetIO } from '../../projects/maple-editor/src/lib/editor/copy-paste/batch-sync-asset-io.service';
+import { BatchWorkerClient } from '../../projects/maple-editor/src/lib/editor/copy-paste/batch-worker-client';
+import type { BatchOperation } from '../../projects/maple-editor/src/lib/editor/copy-paste/batch-ledger';
+import type { Asset } from '../../projects/maple-editor/src/lib/models/asset';
 
 interface Photo {
   name: string;

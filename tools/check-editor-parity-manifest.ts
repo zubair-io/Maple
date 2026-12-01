@@ -33,9 +33,9 @@ import type {
   EditorParityManifest,
   ParityCapability,
   ParityReachability,
-} from '../src/web/projects/maple-common/src/lib/editor/parity/editor-parity-types';
+} from '../src/web/projects/maple-editor/src/lib/editor/parity/editor-parity-types';
 
-const WEB_LIB = 'src/web/projects/maple-common/src/lib';
+const WEB_LIB = 'src/web/projects/maple-editor/src/lib';
 export const PATHS = {
   manifest: `${WEB_LIB}/editor/parity/editor-parity-manifest.ts`,
   toolModel: `${WEB_LIB}/editor/tool-model.ts`,

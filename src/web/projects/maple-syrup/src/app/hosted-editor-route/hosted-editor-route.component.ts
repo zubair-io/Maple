@@ -16,7 +16,7 @@ import {
   SingleFileXmpService,
   WORKSPACE_CAPABILITIES,
   noticeViewModel,
-} from '@maple-common';
+} from '@maple-editor';
 import { MuiToastComponent } from '@maple-ui';
 
 @Component({

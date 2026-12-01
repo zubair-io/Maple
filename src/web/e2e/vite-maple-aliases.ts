@@ -12,7 +12,7 @@ const tsconfig = JSON.parse(
 const escapeForRegExp = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
- * The workspace's path aliases (`@maple-common`, `@maple-ui`, ...) for a Vite
+ * The workspace's path aliases (`@maple-editor`, `@maple-ui`, ...) for a Vite
  * harness, read from `tsconfig.json` so the two cannot drift. Each alias
  * matches its whole specifier: `@maple-ui` must not swallow
  * `@maple-ui/export-modal`.

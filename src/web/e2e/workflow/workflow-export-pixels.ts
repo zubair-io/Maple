@@ -1,4 +1,4 @@
-import type { RawPipelineService } from '../../projects/maple-common/src/lib/raw-pipeline/raw-pipeline.service';
+import type { RawPipelineService } from '../../projects/maple-editor/src/lib/raw-pipeline/raw-pipeline.service';
 
 export async function workflowExportPixels(
   pipeline: RawPipelineService,

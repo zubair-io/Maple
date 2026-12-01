@@ -55,7 +55,7 @@ test-fixtures/*
 # XMPPassthroughNamespaceTests and the web xmp-namespaces spec. No RAWs.
 !test-fixtures/xmp-namespaces/
 # Exception: Lightroom profile-look sidecars (#4685) — two small XMPs shared
-# by the raw-core, MapleCore and maple-common reader/passthrough tests.
+# by the raw-core, MapleCore and maple-editor reader/passthrough tests.
 !test-fixtures/look-profiles/
 # Exception: Lightroom-shaped repair-spot sidecars (#5904) — small XMPs read by
 # the Android native repair writer tests and Android's XmpDocument splice test.
@@ -110,8 +110,8 @@ Cargo.lock.bak
 # wasm-pack / wasm-bindgen output
 src/raw-pipeline/raw-wasm/pkg/
 
-# raw-wasm synced into maple-common (rebuilt via scripts/sync-raw-wasm.sh)
-src/web/projects/maple-common/src/lib/raw-pipeline/pkg/
+# raw-wasm synced into maple-editor (rebuilt via scripts/sync-raw-wasm.sh)
+src/web/projects/maple-editor/src/lib/raw-pipeline/pkg/
 
 # Maple UI contract docs synced into maple-syrup (rebuilt via scripts/sync-maple-ui-docs.mjs)
 src/web/projects/maple-syrup/public/assets/maple-ui-docs/

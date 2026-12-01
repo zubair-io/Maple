@@ -2,18 +2,18 @@ import { createComponent, type ApplicationRef, type ComponentRef } from '@angula
 import { createApplication } from '@angular/platform-browser';
 import { provideHttpClient, withFetch } from '@angular/common/http';
 import { provideRouter } from '@angular/router';
-import { provideHostedWorkspace } from '../../projects/maple-common/src/lib/workspace/hosted-workspace.providers';
-import { RecipeExportDialogComponent } from '../../projects/maple-common/src/lib/export/recipe-export-dialog/recipe-export-dialog.component';
-import { LibraryStateService } from '../../projects/maple-common/src/lib/state/library-state.service';
-import { FolderAccessService } from '../../projects/maple-common/src/lib/folder-access/folder-access.service';
-import { ExportRecipeQueueService } from '../../projects/maple-common/src/lib/export/export-recipe-queue.service';
-import { saveRecipeDirectory } from '../../projects/maple-common/src/lib/export/export-recipe-store';
-import { RawPipelineService } from '../../projects/maple-common/src/lib/raw-pipeline/raw-pipeline.service';
-import { DEFAULT_EXPORT_RECIPE } from '../../projects/maple-common/src/lib/generated/export-recipe.generated';
+import { provideHostedWorkspace } from '../../projects/maple-editor/src/lib/workspace/hosted-workspace.providers';
+import { RecipeExportDialogComponent } from '../../projects/maple-editor/src/lib/export/recipe-export-dialog/recipe-export-dialog.component';
+import { LibraryStateService } from '../../projects/maple-editor/src/lib/state/library-state.service';
+import { FolderAccessService } from '../../projects/maple-editor/src/lib/folder-access/folder-access.service';
+import { ExportRecipeQueueService } from '../../projects/maple-editor/src/lib/export/export-recipe-queue.service';
+import { saveRecipeDirectory } from '../../projects/maple-editor/src/lib/export/export-recipe-store';
+import { RawPipelineService } from '../../projects/maple-editor/src/lib/raw-pipeline/raw-pipeline.service';
+import { DEFAULT_EXPORT_RECIPE } from '../../projects/maple-editor/src/lib/generated/export-recipe.generated';
 import type {
   ExportFormat,
   ExportColorSpace,
-} from '../../projects/maple-common/src/lib/raw-pipeline/raw-pipeline.types';
+} from '../../projects/maple-editor/src/lib/raw-pipeline/raw-pipeline.types';
 
 const filename = 'test_0007.DNG';
 let active: {

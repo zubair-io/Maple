@@ -1,26 +1,26 @@
 import '@angular/compiler';
 import { createApplication } from '@angular/platform-browser';
-import { HostedRawSidecarService } from '../../projects/maple-common/src/lib/state/hosted-raw-sidecar.service';
-import { RawPipelineService } from '../../projects/maple-common/src/lib/raw-pipeline/raw-pipeline.service';
-import { HostedPreviewResolver } from '../../projects/maple-common/src/lib/state/hosted-preview-resolver.service';
-import { HostedSidecarErrors } from '../../projects/maple-common/src/lib/state/hosted-sidecar-errors.service';
-import { LibraryStore } from '../../projects/maple-common/src/lib/state/library-store.service';
-import { MapleCacheService } from '../../projects/maple-common/src/lib/maple-cache/maple-cache.service';
-import { GPU_LIVE_RENDER_ENABLED } from '../../projects/maple-common/src/lib/raw-pipeline/gpu-live-render.token';
+import { HostedRawSidecarService } from '../../projects/maple-editor/src/lib/state/hosted-raw-sidecar.service';
+import { RawPipelineService } from '../../projects/maple-editor/src/lib/raw-pipeline/raw-pipeline.service';
+import { HostedPreviewResolver } from '../../projects/maple-editor/src/lib/state/hosted-preview-resolver.service';
+import { HostedSidecarErrors } from '../../projects/maple-editor/src/lib/state/hosted-sidecar-errors.service';
+import { LibraryStore } from '../../projects/maple-editor/src/lib/state/library-store.service';
+import { MapleCacheService } from '../../projects/maple-editor/src/lib/maple-cache/maple-cache.service';
+import { GPU_LIVE_RENDER_ENABLED } from '../../projects/maple-editor/src/lib/raw-pipeline/gpu-live-render.token';
 import {
   encodeDevelopedRenderToAvif,
   encodeDevelopedRenderToJpeg,
-} from '../../projects/maple-common/src/lib/raw-pipeline/image-utils';
-import { defaultAdjustmentModel } from '../../projects/maple-common/src/lib/models/adjustment-model';
-import { XmpSerializerService } from '../../projects/maple-common/src/lib/xmp/xmp-serializer.service';
-import { fallbackReadFile } from '../../projects/maple-common/src/lib/folder-access/fallback-backend';
-import type { MapleFolderHandle } from '../../projects/maple-common/src/lib/folder-access/folder-access.types';
-import type { AssetId } from '../../projects/maple-common/src/lib/models/asset';
+} from '../../projects/maple-editor/src/lib/raw-pipeline/image-utils';
+import { defaultAdjustmentModel } from '../../projects/maple-editor/src/lib/models/adjustment-model';
+import { XmpSerializerService } from '../../projects/maple-editor/src/lib/xmp/xmp-serializer.service';
+import { fallbackReadFile } from '../../projects/maple-editor/src/lib/folder-access/fallback-backend';
+import type { MapleFolderHandle } from '../../projects/maple-editor/src/lib/folder-access/folder-access.types';
+import type { AssetId } from '../../projects/maple-editor/src/lib/models/asset';
 import init, {
   render_bytes_sized,
   render_bytes_sized_with_film,
-} from '../../projects/maple-common/src/lib/raw-pipeline/pkg/raw_wasm';
-import { RAW_WASM_URL } from '../../projects/maple-common/src/lib/raw-pipeline/wasm-asset-url';
+} from '../../projects/maple-editor/src/lib/raw-pipeline/pkg/raw_wasm';
+import { RAW_WASM_URL } from '../../projects/maple-editor/src/lib/raw-pipeline/wasm-asset-url';
 
 interface Options {
   raw: number[];

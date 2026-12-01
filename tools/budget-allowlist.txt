@@ -23,7 +23,7 @@ src/raw-pipeline/raw-core/src/color/dcp.rs                                      
 src/raw-pipeline/raw-core/src/decode.rs                                           # 787  — RAW decode entry
 src/raw-pipeline/raw-core/src/test_support/synth_dng.rs                           # 702  — synthetic DNG generator (tests only)
 
-# --- Web (Angular + maple-common) ---
+# --- Web (Angular + maple-editor) ---
 
 # --- API (Bun + Elysia) ---
 

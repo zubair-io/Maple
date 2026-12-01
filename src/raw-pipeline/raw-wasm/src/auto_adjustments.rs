@@ -1,5 +1,5 @@
 //! Auto Adjustments WASM surface — one-shot eight-slider recommendation for
-//! a RAW file, exposed to the Angular `maple-common` package via wasm-bindgen.
+//! a RAW file, exposed to the Angular `maple-editor` package via wasm-bindgen.
 //!
 //! Phase M0: all eight fields populated from a single AE-Off/D65 probe buffer
 //! developed internally. Mirrors the Apple-side C-FFI

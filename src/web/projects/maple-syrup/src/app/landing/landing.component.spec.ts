@@ -6,8 +6,8 @@ import {
   LibraryStateService,
   MapleFolderHandle,
   folderPermissionError,
-} from '@maple-common';
-import type { DropSnapshot } from '@maple-common';
+} from '@maple-editor';
+import type { DropSnapshot } from '@maple-editor';
 import { LandingComponent, SINGLE_FILE_PERSISTENCE } from './landing.component';
 
 describe('LandingComponent', () => {

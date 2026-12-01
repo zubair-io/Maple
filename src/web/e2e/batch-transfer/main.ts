@@ -1,12 +1,12 @@
 import '@angular/compiler';
-import { BatchWorkerClient } from '../../projects/maple-common/src/lib/editor/copy-paste/batch-worker-client';
-import { buildTransferPatch } from '../../projects/maple-common/src/lib/editor/copy-paste/adjustment-transfer';
-import { defaultAdjustmentModel } from '../../projects/maple-common/src/lib/models/adjustment-model';
-import { XmpSerializerService } from '../../projects/maple-common/src/lib/xmp/xmp-serializer.service';
+import { BatchWorkerClient } from '../../projects/maple-editor/src/lib/editor/copy-paste/batch-worker-client';
+import { buildTransferPatch } from '../../projects/maple-editor/src/lib/editor/copy-paste/adjustment-transfer';
+import { defaultAdjustmentModel } from '../../projects/maple-editor/src/lib/models/adjustment-model';
+import { XmpSerializerService } from '../../projects/maple-editor/src/lib/xmp/xmp-serializer.service';
 import type {
   BatchOperation,
   BatchRecordView,
-} from '../../projects/maple-common/src/lib/editor/copy-paste/batch-ledger';
+} from '../../projects/maple-editor/src/lib/editor/copy-paste/batch-ledger';
 
 // A browser-only test host for the production Worker and IndexedDB ledger.
 // OPFS supplies actual durable files and transferable directory handles.

@@ -23,9 +23,9 @@ import {
   folderUnreadableError,
   persistFile,
   snapshotDrop,
-} from '@maple-common';
+} from '@maple-editor';
 import { MuiBannerComponent, MuiCommandMenuComponent, MuiListRowComponent } from '@maple-ui';
-import type { PersistedHandleRecord } from '@maple-common';
+import type { PersistedHandleRecord } from '@maple-editor';
 import type { MuiCommandItem } from '@maple-ui';
 import { resolveSingleFileSelection } from './single-file-selection';
 

@@ -45,20 +45,20 @@ class WebLayersTest(unittest.TestCase):
         self.assertEqual(self.found(), [])
 
     def test_alias_import_of_the_editor_library_fails(self) -> None:
-        write(self.root, UI / "ui/a/a.ts", "import { Asset } from '@maple-common';\n")
+        write(self.root, UI / "ui/a/a.ts", "import { Asset } from '@maple-editor';\n")
         self.assertEqual(
             self.found(),
-            ["src/web/projects/maple-ui/src/lib/ui/a/a.ts: imports maple-common (@maple-common)"],
+            ["src/web/projects/maple-ui/src/lib/ui/a/a.ts: imports maple-editor (@maple-editor)"],
         )
 
     def test_relative_import_that_leaves_the_project_fails(self) -> None:
         write(
             self.root,
             UI / "ui/a/a.ts",
-            "import { x } from '../../../../../maple-common/src/lib/models/asset';\n",
+            "import { x } from '../../../../../maple-editor/src/lib/models/asset';\n",
         )
         self.assertEqual(len(self.found()), 1)
-        self.assertIn("imports maple-common", self.found()[0])
+        self.assertIn("imports maple-editor", self.found()[0])
 
     def test_import_of_the_hosted_app_fails(self) -> None:
         write(self.root, UI / "a.ts", "export { y } from '../../../maple-syrup/src/app/app';\n")
@@ -68,41 +68,41 @@ class WebLayersTest(unittest.TestCase):
         write(
             self.root,
             UI / "a.ts",
-            "const m = import('@maple-common');\n"
-            "const w = new URL('../../../maple-common/src/lib/x.worker', import.meta.url);\n",
+            "const m = import('@maple-editor');\n"
+            "const w = new URL('../../../maple-editor/src/lib/x.worker', import.meta.url);\n",
         )
         self.assertEqual(len(self.found()), 2)
 
     def test_multi_line_import_fails(self) -> None:
-        write(self.root, UI / "a.ts", "import {\n  A,\n  B,\n} from '@maple-common';\n")
+        write(self.root, UI / "a.ts", "import {\n  A,\n  B,\n} from '@maple-editor';\n")
         self.assertEqual(len(self.found()), 1)
 
     def test_spec_files_are_checked(self) -> None:
-        write(self.root, UI / "a.spec.ts", "import { A } from '@maple-common';\n")
+        write(self.root, UI / "a.spec.ts", "import { A } from '@maple-editor';\n")
         self.assertEqual(len(self.found()), 1)
 
     def test_sass_use_of_the_editor_library_fails(self) -> None:
-        write(self.root, UI / "ui/a/a.scss", "@use '../../../../../maple-common/src/lib/x';\n")
-        self.assertIn("imports maple-common", self.found()[0])
+        write(self.root, UI / "ui/a/a.scss", "@use '../../../../../maple-editor/src/lib/x';\n")
+        self.assertIn("imports maple-editor", self.found()[0])
 
     def test_comments_are_ignored(self) -> None:
         write(
             self.root,
             UI / "util/typed-storage.ts",
-            "// import { TypedStorage } from '@maple-common';\n"
-            "/* import { A } from '@maple-common'; */\n"
-            "export const url = 'https://example.test/maple-common';\n",
+            "// import { TypedStorage } from '@maple-editor';\n"
+            "/* import { A } from '@maple-editor'; */\n"
+            "export const url = 'https://example.test/maple-editor';\n",
         )
         self.assertEqual(self.found(), [])
 
     def test_a_package_that_only_shares_the_prefix_passes(self) -> None:
-        write(self.root, UI / "a.ts", "import { A } from 'maple-commonplace';\n")
+        write(self.root, UI / "a.ts", "import { A } from 'maple-editorplace';\n")
         self.assertEqual(self.found(), [])
 
     def test_other_projects_may_import_the_design_system(self) -> None:
         write(
             self.root,
-            layers.PROJECTS / "maple-common/src/lib/a.ts",
+            layers.PROJECTS / "maple-editor/src/lib/a.ts",
             "import { MuiButtonComponent } from '@maple-ui';\n",
         )
         self.assertEqual(self.found(), [])

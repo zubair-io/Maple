@@ -2,12 +2,12 @@ import { cycleApplication, cycleStorage } from './cycle-workflow-environment';
 import type { CycleDeployment } from './cycle-workflow-environment';
 import { withWorkflowMetadata, foreignAudit } from './auto-tone-workflow';
 import { workflowExportPixels } from './workflow-export-pixels';
-import { RawPipelineService } from '../../projects/maple-common/src/lib/raw-pipeline/raw-pipeline.service';
-import { XmpParserService } from '../../projects/maple-common/src/lib/xmp/xmp-parser.service';
-import { XmpSerializerService } from '../../projects/maple-common/src/lib/xmp/xmp-serializer.service';
-import { WorkflowXmpService } from '../../projects/maple-common/src/lib/xmp/workflow-xmp.service';
-import { defaultAdjustmentModel } from '../../projects/maple-common/src/lib/models/adjustment-model';
-import { WORKFLOW_HISTORY_LIMIT } from '../../projects/maple-common/src/lib/generated/workflow.generated';
+import { RawPipelineService } from '../../projects/maple-editor/src/lib/raw-pipeline/raw-pipeline.service';
+import { XmpParserService } from '../../projects/maple-editor/src/lib/xmp/xmp-parser.service';
+import { XmpSerializerService } from '../../projects/maple-editor/src/lib/xmp/xmp-serializer.service';
+import { WorkflowXmpService } from '../../projects/maple-editor/src/lib/xmp/workflow-xmp.service';
+import { defaultAdjustmentModel } from '../../projects/maple-editor/src/lib/models/adjustment-model';
+import { WORKFLOW_HISTORY_LIMIT } from '../../projects/maple-editor/src/lib/generated/workflow.generated';
 
 /** #4090: actual visible editor gestures, durable fresh-root reload and RAW export. */
 export async function repeatedWorkflow(deployment: CycleDeployment) {

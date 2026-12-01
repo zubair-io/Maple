@@ -2,7 +2,7 @@
 //!
 //! This module is the **single source of truth** for the develop-settings
 //! schema. Swift (`MapleCore.AdjustmentModel`) and TypeScript
-//! (`maple-common/AdjustmentModel`) mirror this shape via the codegen at
+//! (`maple-editor/AdjustmentModel`) mirror this shape via the codegen at
 //! `tools/codegen.sh`, which reads the [`schema::ADJUSTMENT_SCHEMA`] const
 //! table.
 //!

@@ -15,7 +15,7 @@
 # standard library with those same features so atomic operations link cleanly.
 #
 # After a successful build, run `bash src/web/scripts/sync-raw-wasm.sh` to
-# copy the pkg/ output into maple-common.
+# copy the pkg/ output into maple-editor.
 
 set -euo pipefail
 
