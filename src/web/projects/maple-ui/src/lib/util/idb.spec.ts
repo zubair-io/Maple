@@ -10,8 +10,8 @@
 //   bun x vitest run src/web/projects/maple-ui/src/lib/util/idb.spec.ts \
 //     --globals --environment jsdom --no-coverage
 
-import { describe, it, expect } from 'vitest';
-import { reqToPromise, txDone } from './idb';
+import { afterEach, describe, it, expect, vi } from 'vitest';
+import { idbGet, idbPut, openKeyedStore, reqToPromise, txDone } from './idb';
 
 // ── Minimal IDB stubs ─────────────────────────────────────────────────────────
 
@@ -126,5 +126,101 @@ describe('txDone', () => {
     const p = txDone(tx);
     fireTxAbort(tx);
     await expect(p).rejects.toBe(err);
+  });
+});
+
+// ── One-record helpers ─────────────────────────────────
+
+function makeDb(request: IDBRequest) {
+  const put = vi.fn();
+  const tx = {
+    error: null,
+    oncomplete: null as (() => void) | null,
+    onerror: null as (() => void) | null,
+    onabort: null as (() => void) | null,
+    objectStore: vi.fn(() => ({ get: vi.fn(() => request), put })),
+  };
+  const db = { transaction: vi.fn(() => tx), close: vi.fn() };
+  return {
+    db: db as unknown as IDBDatabase,
+    tx,
+    put,
+    close: db.close,
+    transaction: db.transaction,
+  };
+}
+
+describe('idbGet', () => {
+  it('resolves with the record and closes the database', async () => {
+    const request = makeRequest({ id: 'a' });
+    const { db, close, transaction } = makeDb(request);
+    const pending = idbGet<{ id: string }>(db, 'store', 'a');
+    fireSuccess(request);
+    expect(await pending).toEqual({ id: 'a' });
+    expect(transaction).toHaveBeenCalledWith('store', 'readonly');
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+
+  it('closes the database when the read fails', async () => {
+    const request = makeRequest(null, new DOMException('boom'));
+    const { db, close } = makeDb(request);
+    const pending = idbGet(db, 'store', 'a');
+    fireError(request);
+    await expect(pending).rejects.toThrow('boom');
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('idbPut', () => {
+  it('writes the record, waits for the transaction and closes the database', async () => {
+    const { db, tx, put, close, transaction } = makeDb(makeRequest(null));
+    const pending = idbPut(db, 'store', { id: 'a' });
+    expect(put).toHaveBeenCalledWith({ id: 'a' });
+    expect(close).not.toHaveBeenCalled();
+    tx.oncomplete?.();
+    await pending;
+    expect(transaction).toHaveBeenCalledWith('store', 'readwrite');
+    expect(close).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('openKeyedStore', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  function stubOpen(existingStores: string[]) {
+    const createObjectStore = vi.fn();
+    const db = {
+      objectStoreNames: { contains: (name: string) => existingStores.includes(name) },
+      createObjectStore,
+    };
+    const request = {
+      result: db,
+      error: null,
+      onupgradeneeded: null as ((event: unknown) => void) | null,
+      onsuccess: null as (() => void) | null,
+      onerror: null as (() => void) | null,
+    };
+    vi.stubGlobal('indexedDB', { open: vi.fn(() => request) });
+    return { request, db, createObjectStore };
+  }
+
+  it('creates the store on first use and runs the migration in the same upgrade', async () => {
+    const { request, db, createObjectStore } = stubOpen([]);
+    const migrate = vi.fn();
+    const pending = openKeyedStore('name', 2, 'store', 'id', migrate);
+    request.onupgradeneeded?.({});
+    request.onsuccess?.();
+    expect(await pending).toBe(db);
+    expect(createObjectStore).toHaveBeenCalledWith('store', { keyPath: 'id' });
+    expect(migrate).toHaveBeenCalledWith(db);
+  });
+
+  it('leaves an existing store alone', async () => {
+    const { request, createObjectStore } = stubOpen(['store']);
+    const pending = openKeyedStore('name', 2, 'store', 'id');
+    request.onupgradeneeded?.({});
+    request.onsuccess?.();
+    await pending;
+    expect(createObjectStore).not.toHaveBeenCalled();
   });
 });

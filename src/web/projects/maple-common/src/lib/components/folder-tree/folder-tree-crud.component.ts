@@ -176,18 +176,25 @@ export class FolderTreeCrudComponent {
     });
   }
 
-  // ── Rename ─────────────────────────────────────────────────────────────
-
-  onRenameConfirm(name: string): void {
-    if (this.busy()) return;
+  private folderWithParent() {
     const node = this.request().node;
     const libraryId = this.resolveLibraryId(node);
     const addr = parseAddress(node.id);
     const parent = parentAddress(addr);
     if (!libraryId || !parent) {
       this.errorMessage.set('Could not resolve this library — try reloading.');
-      return;
+      return null;
     }
+    return { node, libraryId, addr, parent };
+  }
+
+  // ── Rename ─────────────────────────────────────────────────────────────
+
+  onRenameConfirm(name: string): void {
+    if (this.busy()) return;
+    const target = this.folderWithParent();
+    if (!target) return;
+    const { node, libraryId, addr, parent } = target;
     const targetAddr = childAddress(parent, name);
     this.errorMessage.set(null);
     this.busy.set(true);
@@ -227,14 +234,9 @@ export class FolderTreeCrudComponent {
 
   onTrashConfirm(): void {
     if (this.busy()) return;
-    const node = this.request().node;
-    const libraryId = this.resolveLibraryId(node);
-    const addr = parseAddress(node.id);
-    const parent = parentAddress(addr);
-    if (!libraryId || !parent) {
-      this.errorMessage.set('Could not resolve this library — try reloading.');
-      return;
-    }
+    const target = this.folderWithParent();
+    if (!target) return;
+    const { node, libraryId, addr, parent } = target;
     this.errorMessage.set(null);
     this.busy.set(true);
     this.crud.trashFolder(libraryId, addr.relPath).subscribe({

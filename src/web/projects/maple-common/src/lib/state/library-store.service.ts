@@ -125,12 +125,6 @@ export class LibraryStore {
   // re-exports them so component consumers are unchanged.
   /** Latest server-side registered libraries. */
   readonly registeredFolders = signal<ApiFolder[]>([]);
-  /**
-   * Reactive `hex(library_id) → absolute root path` map derived from
-   * `registeredFolders`. Pass to `assetAbsPath(asset, libraries)` to
-   * resolve content-addressed assets via `fileinfo[0]`.
-   */
-  readonly librariesById = computed(() => buildLibrariesById(this.registeredFolders()));
 
   /** True while the library-picker modal is open. */
   readonly pickerVisible = signal(false);
@@ -141,17 +135,6 @@ export class LibraryStore {
 
   closeLibraryPicker(): void {
     this.pickerVisible.set(false);
-  }
-
-  /** True while the indexer admin panel is open. */
-  readonly adminVisible = signal(false);
-
-  openIndexerAdmin(): void {
-    this.adminVisible.set(true);
-  }
-
-  closeIndexerAdmin(): void {
-    this.adminVisible.set(false);
   }
 
   /**
@@ -418,43 +401,6 @@ export class LibraryStore {
     }
   }
 
-  /** Returns the API id for a local asset id (Self-Hosted only). */
-  apiIdFor(assetId: AssetId): string | undefined {
-    return this.apiAssetIds.get(assetId);
-  }
-
-  /** Resolve the registered library that owns `selectedSourceId` (`slug:relPath` or legacy `fs:<absPath>`). */
-  currentRegisteredFolder(selectedSourceId: string): ApiFolder | null {
-    if (this.backend !== 'self-hosted') return null;
-    if (!selectedSourceId) return null;
-    const folders = this.registeredFolders();
-
-    // New format: slug:relPath
-    if (selectedSourceId.includes(':') && !selectedSourceId.startsWith('fs:')) {
-      try {
-        const addr = parseAddress(selectedSourceId);
-        return folders.find((f) => f.slug === addr.slug || f.id === addr.slug) ?? null;
-      } catch {
-        return null;
-      }
-    }
-
-    // Legacy: fs:<absPath> — path-prefix walk for backward compat.
-    if (selectedSourceId.startsWith('fs:')) {
-      const absPath = selectedSourceId.slice('fs:'.length);
-      if (!absPath) return null;
-      let best: ApiFolder | null = null;
-      for (const f of folders) {
-        if (absPath === f.path || absPath.startsWith(f.path + '/')) {
-          if (!best || f.path.length > best.path.length) best = f;
-        }
-      }
-      return best;
-    }
-
-    return null;
-  }
-
   // ── Sidebar helpers ────────────────────────────────────────────────────────
 
   ensureFolder(folderId: string, label: string): void {
@@ -497,19 +443,6 @@ export class LibraryStore {
         },
       ];
     });
-  }
-
-  /** Look up the SidebarEntry id whose absPath equals `absPath` (legacy). */
-  sourceIdForFsPath(absPath: string): string | null {
-    const walk = (entries: SidebarEntry[]): string | null => {
-      for (const e of entries) {
-        if (e.absPath === absPath) return e.id;
-        const hit = e.children ? walk(e.children) : null;
-        if (hit) return hit;
-      }
-      return null;
-    };
-    return walk(this.sidebarTree());
   }
 
   /**

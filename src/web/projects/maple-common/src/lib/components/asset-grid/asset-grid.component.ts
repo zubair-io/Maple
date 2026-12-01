@@ -102,6 +102,8 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
    * identity survives across re-packs of the same head item. Folder rows and
    * image rows share the same key space (folder ids are 'fs:<path>', asset
    * ids are UUIDs or 'fs:<path>' — disjoint by construction in practice). */
+  // Read by the template's `trackBy: trackRow`, which fallow does not parse.
+  // fallow-ignore-next-line unused-class-member
   trackRow = (_: number, row: GridRow): string => {
     if (row.kind === 'filter-empty') return 'filter-empty';
     const head = row.items[0];
@@ -123,8 +125,6 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
   private readonly trash = inject(TRASH_CAPABILITY);
   private readonly returnPosition = inject(BrowseReturnPositionService);
   protected readonly assetGridDropListId = ASSET_GRID_DROP_LIST_ID;
-
-  readonly STAR_INDICES = [1, 2, 3, 4, 5];
 
   private containerWidth = signal<number>(800);
   private ro?: ResizeObserver;

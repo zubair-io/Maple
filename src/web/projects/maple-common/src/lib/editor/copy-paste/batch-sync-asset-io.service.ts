@@ -126,14 +126,21 @@ export class BatchSyncAssetIO {
     }
   }
 
-  async baseline(id: AssetId): Promise<WhiteBalanceBaseline> {
-    if (this.library.backend === 'self-hosted') {
-      const path = this.store.absPathFor(id);
-      if (!path) throw new Error('Reopen the source photo in its registered library.');
-      const baseline = this.server?.getWhiteBalanceBaseline;
-      if (!baseline) throw new Error('This server cannot read a camera white balance.');
-      return firstValueFrom(baseline.call(this.server, path));
-    }
+  baseline(id: AssetId): Promise<WhiteBalanceBaseline> {
+    return this.library.backend === 'self-hosted'
+      ? this.serverBaseline(id)
+      : this.decodedBaseline(id);
+  }
+
+  private async serverBaseline(id: AssetId): Promise<WhiteBalanceBaseline> {
+    const path = this.store.absPathFor(id);
+    if (!path) throw new Error('Reopen the source photo in its registered library.');
+    const baseline = this.server?.getWhiteBalanceBaseline;
+    if (!baseline) throw new Error('This server cannot read a camera white balance.');
+    return firstValueFrom(baseline.call(this.server, path));
+  }
+
+  private async decodedBaseline(id: AssetId): Promise<WhiteBalanceBaseline> {
     const asset = this.store.findAsset(id);
     if (!asset) throw new Error('Reopen the source photo to read its camera white balance.');
     // Use the established decoder, sequentially and at a tiny output size.

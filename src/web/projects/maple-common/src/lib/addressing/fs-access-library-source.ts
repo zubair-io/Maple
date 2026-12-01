@@ -113,6 +113,8 @@ export class FsAccessLibrarySource implements LibrarySource {
   // signature (not dropped) so a caller holding a concrete
   // `FsAccessLibrarySource` reference doesn't need a different call
   // pattern than one holding the interface type.
+  // Called through the LibrarySource interface.
+  // fallow-ignore-next-line unused-class-member
   async imageBlob(a: MapleAddress, _onProgress?: (p: DownloadProgress) => void): Promise<Blob> {
     return this.getFile(a);
   }
@@ -175,6 +177,8 @@ export class FsAccessLibrarySource implements LibrarySource {
     return (await this.cache.readThumb(folderHandle, filename)) ?? null;
   }
 
+  // Called through the LibrarySource interface.
+  // fallow-ignore-next-line unused-class-member
   async previewBlob(a: MapleAddress): Promise<Blob | null> {
     // Hosted preview: same path as thumb for now. Full preview generation is M3.
     return this.thumbBlob(a);
