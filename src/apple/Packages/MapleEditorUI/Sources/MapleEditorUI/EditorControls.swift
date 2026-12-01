@@ -114,7 +114,7 @@ public struct EditorControls: View {
           )
           .frame(maxHeight: isBottom ? nil : .infinity)
 
-          ToolDock(
+          EditorToolDock(
             state: state, onPresetsTap: onPresetsTap,
             horizontal: isBottom,
             onGroupTap: { group in scroll(proxy, to: "group-\(group.rawValue)") })

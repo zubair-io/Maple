@@ -38,8 +38,8 @@ struct OrganismsNavigationGallery: View {
     private var toolDockCard: some View {
         GallerySpecimenCard(name: "Tool Dock", purpose: "Tool group switcher", builtFrom: "Action Button, Divider, Icon") {
             HStack(spacing: MuiTokens.spacingLg) {
-                ToolDockDemo(orientation: .vertical)
-                ToolDockDemo(orientation: .horizontal)
+                ToolDockDemo(horizontal: false)
+                ToolDockDemo(horizontal: true)
             }
         }
     }
@@ -88,15 +88,20 @@ private struct SidebarDemo: View {
 }
 
 private struct ToolDockDemo: View {
-    let orientation: MuiToolDockOrientation
-    @State private var active: String? = "crop"
+    let horizontal: Bool
+    @State private var active = "crop"
+    private static let symbols = ["crop": "crop", "adjust": "slider.horizontal.3", "heal": "bandage"]
     var body: some View {
-        MuiToolDock(entries: [
-            .item(MuiToolDockItem(id: "crop", icon: "crop", label: "Crop")),
-            .item(MuiToolDockItem(id: "adjust", icon: "slider.horizontal.3", label: "Adjust")),
-            .divider,
-            .item(MuiToolDockItem(id: "heal", icon: "bandage", label: "Heal", disabled: true)),
-        ], orientation: orientation, activeId: $active)
+        MuiToolDock(
+            entries: [.item(item("crop", "Crop")), .item(item("adjust", "Adjust")), .divider, .item(item("heal", "Heal"))],
+            horizontal: horizontal, onSelect: { active = $0 }
+        ) { item in
+            MuiToolDockSymbol(name: Self.symbols[item.id] ?? "circle")
+        }
+    }
+
+    private func item(_ id: String, _ label: String) -> MuiToolDockItem {
+        MuiToolDockItem(id: id, label: label, isSelected: id == active, isModified: id == "adjust", identifier: "gallery-dock-\(id)")
     }
 }
 
