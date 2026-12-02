@@ -59,7 +59,7 @@ Sizes that belong to one component and have no token of their kind (the colour w
 
 ## 2. The Pro palette against the generated set
 
-`MapleTheme/ProTokens.swift` declares 24 statics: 15 colours, one colour function, 3 glass constants and 5 motion durations.
+`MapleTheme/ProTokens.swift` declares 21 statics: 12 colours, one colour function, 3 glass constants and 5 motion durations.
 
 ### Colours
 
@@ -68,7 +68,6 @@ Nearest is by sRGB distance, against the 17 generated colour tokens and against 
 | Pro static             | Value     | Nearest generated token | Its value | Distance | Nearest Airport dark | Its value | Distance |
 | ---------------------- | --------- | ----------------------- | --------- | -------- | -------------------- | --------- | -------- |
 | `ProTokens.bg`         | `#15130F` | `image-canvas`          | `#141210` | 2        | `photo`              | `#141210` | 2        |
-| `ProTokens.canvas`     | `#0B0A08` | `image-canvas`          | `#141210` | 14       | `photo`              | `#141210` | 14       |
 | `ProTokens.canvasAlt`  | `#08070A` | `image-canvas`          | `#141210` | 17       | `photo`              | `#141210` | 17       |
 | `ProTokens.panel`      | `#1D1B17` | `bg`                    | `#1c1917` | 2        | `base`               | `#1c1917` | 2        |
 | `ProTokens.border`     | `#322D26` | `surface-alt`           | `#2e2c2a` | 6        | `float`              | `#312c27` | 2        |
@@ -77,8 +76,6 @@ Nearest is by sRGB distance, against the 17 generated colour tokens and against 
 | `ProTokens.textMuted`  | `#A8A097` | `text-muted`            | `#a8a29e` | 7        | `done`               | `#4fb37a` | 96       |
 | `ProTokens.textDim`    | `#6E675E` | `border-hi`             | `#5a5552` | 29       | `done`               | `#4fb37a` | 87       |
 | `ProTokens.accent`     | `#C4493A` | `primary`               | `#c4493a` | 0        | `active`             | `#e2574c` | 38       |
-| `ProTokens.star`       | `#EF9F27` | `star`                  | `#ef9f27` | 0        | `changed`            | `#e0a93c` | 28       |
-| `ProTokens.ok`         | `#62C172` | `success-text`          | `#4ade80` | 40       | `done`               | `#4fb37a` | 25       |
 | `ProTokens.curveRed`   | `#D1584A` | `primary`               | `#c4493a` | 25       | `active`             | `#e2574c` | 17       |
 | `ProTokens.curveGreen` | `#5AA361` | `success-text`          | `#4ade80` | 69       | `done`               | `#4fb37a` | 32       |
 | `ProTokens.curveBlue`  | `#4F7FC4` | `text-muted`            | `#a8a29e` | 103      | `done`               | `#4fb37a` | 90       |
@@ -161,7 +158,7 @@ The generated motion tokens, for reference:
 | `changed`  | `#e0a93c` | `#8a5a12` |
 | `done`     | `#4fb37a` | `#276b44` |
 
-`marker` is `#c4493a` in both themes, the same value as `primary` and `ProTokens.accent`. Ink is applied at four strengths: 1, 0.76, 0.64 and 0.32.
+`marker` is `#c4493a` in both themes, the same value as `primary` and `ProTokens.accent`. Views read it as `MuiTokens.marker`: the tone curve's focus rings and the preview rail's current frame do today. Ink is applied at four strengths: 1, 0.76, 0.64 and 0.32.
 
 Airport has no separate colours for secondary text: it draws `ink` at one of the four strengths. The distance columns in section 2 compare against Airport's solid colours only, so for the three text rows (`text`, `textMuted`, `textDim`) they say nothing useful. What dark `ink` (`#dddad8`) comes to at each strength, over the two surfaces text most often sits on:
 

@@ -24,8 +24,6 @@ public enum ProTokens {
 
     /// App window / outer background — near-black warm.
     public static let bg = Color(proHex: 0x15130F)
-    /// Image canvas backdrop.
-    public static let canvas = Color(proHex: 0x0B0A08)
     /// Alternate canvas (cool-dark variant, used for split-tone surfaces).
     public static let canvasAlt = Color(proHex: 0x08070A)
     /// Panel / inspector surface.
@@ -64,13 +62,6 @@ public enum ProTokens {
     public static func accent(_ alpha: UInt8) -> Color {
         Color(proHex: 0xC4493A, alpha: alpha)
     }
-
-    // ── Semantic ───────────────────────────────────────────────────────────
-
-    /// Star-rating glyph (warm amber).
-    public static let star = Color(proHex: 0xEF9F27)
-    /// Success / ok state (green).
-    public static let ok = Color(proHex: 0x62C172)
 
     // ── Per-channel curve strokes (#367) ───────────────────────────────────
     //

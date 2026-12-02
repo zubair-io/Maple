@@ -89,7 +89,7 @@ struct PreviewNavigationRail: View {
       photo(item, width: 90, height: 60)
         .overlay {
           RoundedRectangle(cornerRadius: 6)
-            .strokeBorder(item.id == activeID ? ProTokens.accent : .clear, lineWidth: 2)
+            .strokeBorder(item.id == activeID ? MuiTokens.marker : .clear, lineWidth: 2)
         }
     }
     .buttonStyle(.plain)
@@ -113,7 +113,7 @@ struct PreviewNavigationRail: View {
       .padding(4)
       .frame(minHeight: 52)
       .background(
-        item.id == activeID ? ProTokens.accent.opacity(0.2) : .clear,
+        item.id == activeID ? MuiTokens.marker.opacity(0.2) : .clear,
         in: RoundedRectangle(cornerRadius: 8))
     }
     .buttonStyle(.plain)
