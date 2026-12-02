@@ -15,6 +15,7 @@ extension AssetRef {
     scopeParentURL = asset.scopeParentURL
     explicitIsRaw = asset.explicitIsRaw
     thumbnailProvenance = asset.thumbnailProvenance
+    hostReference = asset.hostReference
     livePhoto = asset.livePhoto
     stack = asset.stack
     smbPath = asset.smbPath

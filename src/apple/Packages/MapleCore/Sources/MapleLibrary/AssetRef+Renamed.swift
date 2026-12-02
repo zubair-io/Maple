@@ -22,6 +22,7 @@ extension AssetRef {
       displayName: filename, hintExtension: ext.isEmpty ? nil : ext,
       stableID: stableID, captureDate: captureDate, explicitIsRaw: explicitIsRaw,
       thumbnailProvenance: thumbnailProvenance,
+      hostReference: hostReference,
       stack: stack,
       smbPath: path,
       smbSourceID: smbSourceID,

@@ -34,6 +34,14 @@ public actor ImmichSource: ImageSource {
     self.originals = originals
   }
 
+  public nonisolated var listedProvenance: AssetRef.ThumbnailProvenance? {
+    ImmichAssetReference(server: server).provenance
+  }
+
+  public nonisolated func hostReference(for ref: ImageRef) -> (any Hashable & Sendable)? {
+    ImmichAssetReference(server: server)
+  }
+
   public func images() async throws -> [ImageRef] {
     let assets = try await allPhotos(page: 1, collected: [])
     listed = Dictionary(assets.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })

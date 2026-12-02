@@ -248,7 +248,7 @@ extension EditSession {
   /// `AssetRef.displayName`) for sourceless assets (PhotoKit, Self Hosted).
   private var thumbnailPeek: Data? {
     guard let url = asset.primaryURL else {
-      return ThumbnailDiskCache.shared.syncPeekData(forKey: asset.stableID ?? asset.displayName)
+      return ThumbnailDiskCache.shared.syncPeekData(forKey: asset.sourcelessThumbnailKey)
     }
     return ThumbnailDiskCache.shared.syncPeekData(for: url)
   }

@@ -151,7 +151,7 @@ public actor ThumbnailProvider {
     switch backend {
     case .thumbnailLoader(let ref, _):
       guard let url = ref.primaryURL else {
-        return ThumbnailDiskCache.shared.syncPeekData(forKey: ref.stableID ?? ref.displayName)
+        return ThumbnailDiskCache.shared.syncPeekData(forKey: ref.sourcelessThumbnailKey)
       }
       return ThumbnailDiskCache.shared.syncPeekData(for: url)
     case .photoKit(let localID):

@@ -92,6 +92,7 @@ AdjustmentTransferTests
 AdjustmentTransferRenderTests
 AssetDropCollisionResolverTests
 AssetDragFilesTests
+AssetRefHostReferenceTests
 AssetRefStableIDTests
 AssetRefStubAudioTests
 AssetRefVideoTests

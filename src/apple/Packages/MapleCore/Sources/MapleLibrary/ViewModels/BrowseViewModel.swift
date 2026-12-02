@@ -204,7 +204,8 @@ public final class BrowseViewModel {
       let assetRefs = refs.map { ref -> AssetRef in
         if let url = ref.url {
           return AssetRef(
-            url: url, scopeParentURL: ref.scopeParentURL, captureDate: ref.captureDate)
+            url: url, scopeParentURL: ref.scopeParentURL, captureDate: ref.captureDate,
+            hostReference: source.hostReference(for: ref))
         }
         // Sourceless asset — build a bytes-backed ref. The closure
         // captures the source actor and the stable ref so the Rust
@@ -217,15 +218,13 @@ public final class BrowseViewModel {
         // #2674: SMB-sourced refs must carry `.smb` provenance so
         // `AppShell+FolderActions.ensureSession` wires a real
         // `SMBSidecarStore` for them.
-        let provenance: AssetRef.ThumbnailProvenance? =
-          (source as? ImmichSource).map { .immich(server: $0.server) }
-          ?? ((source is SMBSource) ? .smb : nil)
         return AssetRef(
           displayName: displayName,
           hintExtension: ext.isEmpty ? nil : ext,
           stableID: capturedRef.id,
           captureDate: capturedRef.captureDate,
-          thumbnailProvenance: provenance,
+          thumbnailProvenance: source.listedProvenance,
+          hostReference: source.hostReference(for: capturedRef),
           livePhoto: RawJpegStacking.smbLivePhoto(
             rawPath: capturedRef.smbPath,
             stack: capturedRef.smbPath.flatMap { smbStacks[$0] }, links: livePhotoLinks),

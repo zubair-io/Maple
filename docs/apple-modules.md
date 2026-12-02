@@ -146,9 +146,37 @@ library.environment(
 
 Like the library's other environment hooks, the slots do not cross a `.sheet` or `.popover`; set them again on content presented that way.
 
+## A library that is not on this device
+
+Maple's core knows local folders, Photos and SMB shares by name. Any other library, such as an app's own server, plugs in through seams that carry the app's values without Maple reading them. Each one defaults to what a local folder does, so Maple's own behaviour does not depend on them. This section grows as the seams land (#6350).
+
+### An asset's host reference, and where it was listed from
+
+An app's source is an `ImageSource`. Two members of that protocol, both optional to implement, say what the assets it lists carry:
+
+```swift
+public actor MyServerSource: ImageSource {
+  public nonisolated var listedProvenance: AssetRef.ThumbnailProvenance? {
+    .remote(origin: account)
+  }
+
+  public nonisolated func hostReference(for ref: ImageRef) -> (any Hashable & Sendable)? {
+    MyAssetReference(account: account, serverID: ref.id)
+  }
+  // images(), thumb(for:), preview(for:), rawBytes(for:), writeXMP(_:for:)
+}
+```
+
+- **`AssetRef.hostReference`** is the app's own value for finding the asset again: any `Hashable & Sendable` type. `BrowseViewModel` asks the source for it when it lists an asset, and every copy of the asset keeps it, including a copy with other bytes and a rename. The app reads it back with a cast (`asset.hostReference as? MyAssetReference`). Maple never looks inside it. Two assets are equal only if their references are too.
+- **`AssetRef.ThumbnailProvenance.remote(origin:)`** marks an asset a remote service listed. `origin` is the app's key for one server or account. `nil`, the default, leaves the asset to be resolved from its file URL.
+
+A remote asset's thumbnail is cached under `AssetRef.sourcelessThumbnailKey`, which is its `stableID` and nothing else. The origin is not part of the key, so a source must list ids that are unique across the servers it can reach.
+
+Maple's Immich source is built this way: its assets carry `.remote(origin:)` with the server's address and an `ImmichAssetReference`, and the places that act on an Immich photo read `asset.immichServer`.
+
 ## What the consumer check proves, and what it does not
 
-`MapleConsumerCheck` is a separate package, so only `public` API is in reach, and it uses plain `import`, never `@testable`. It builds the two views above and a third that owns its own `EditorState`, fills all five library slots, and reads `currentFolderURL`; one test loads a folder and checks that property follows it. Its tests host each one once in an off-screen window, on macOS and on the iPhone simulator, long enough for the editor to build its state and mount the real screen. No RAW is opened: the editor points at a file that does not exist and shows its empty canvas.
+`MapleConsumerCheck` is a separate package, so only `public` API is in reach, and it uses plain `import`, never `@testable`. It builds the two views above and a third that owns its own `EditorState`, fills all five library slots, and reads `currentFolderURL`; one test loads a folder and checks that property follows it. It also has a source of its own for a made-up server: a test lists it through `BrowseViewModel`, reads its own reference back from the asset and from a renamed copy, and checks the remote provenance and the thumbnail key. Its tests host each one once in an off-screen window, on macOS and on the iPhone simulator, long enough for the editor to build its state and mount the real screen. No RAW is opened: the editor points at a file that does not exist and shows its empty canvas.
 
 CI compiles the package on macOS in the Swift compile job (`apple.yml`). The hosting tests and the iPhone build run locally; CI's compile job has no linked core to run them against.
 

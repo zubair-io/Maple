@@ -45,6 +45,35 @@ final class ImmichSourceTests: XCTestCase {
     XCTAssertNil(cached)
   }
 
+  func testAListedPhotoCarriesTheRemoteProvenanceAndItsServer() async throws {
+    let server = FakeImmichServer()
+    server.update { $0.assets["a"] = .init(id: "a") }
+    let immich = source(server)
+    let browse = await BrowseViewModel()
+    await browse.loadSource(immich)
+    let listed = await browse.assets
+    let asset = try XCTUnwrap(listed.first)
+    XCTAssertEqual(asset.thumbnailProvenance, .remote(origin: server.baseURL.absoluteString))
+    XCTAssertEqual(
+      asset.hostReference as? ImmichAssetReference, ImmichAssetReference(server: server.baseURL))
+    XCTAssertEqual(asset.immichServer, server.baseURL)
+  }
+
+  func testAThumbnailCachedUnderTheAssetIDIsStillFoundForARemoteAsset() async {
+    let id = "kept-\(UUID().uuidString)"
+    let cached = Data("cached before the provenance moved".utf8)
+    await ThumbnailDiskCache.shared.storeThumbnailData(cached, forKey: id)
+    let reference = ImmichAssetReference(server: URL(string: "https://immich.test")!)
+    let asset = AssetRef(
+      displayName: "photo.dng", hintExtension: "dng", stableID: id,
+      thumbnailProvenance: reference.provenance, hostReference: reference,
+      bytesProvider: { throw CocoaError(.fileNoSuchFile) })
+    XCTAssertEqual(asset.sourcelessThumbnailKey, id)
+    let loaded = await ThumbnailLoader.shared.load(for: asset, from: nil)
+    XCTAssertEqual(loaded, cached)
+    await ThumbnailDiskCache.shared.removeThumbnail(forKey: id)
+  }
+
   func testListsEveryPageOfPhotosOnly() async throws {
     let server = FakeImmichServer()
     server.update {
