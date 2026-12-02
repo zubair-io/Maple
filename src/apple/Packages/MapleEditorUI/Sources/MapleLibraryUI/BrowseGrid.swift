@@ -107,6 +107,7 @@ public struct BrowseGrid: View {
   /// consumer in this file).
   @Environment(\.assetRename) private var assetRename
   @Environment(\.batchAdjustmentLibrary) var batchLibrary
+  @Environment(\.libraryHostSlots) private var hostSlots
   #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
   #endif
@@ -145,7 +146,7 @@ public struct BrowseGrid: View {
   /// empty-state overlay only takes over in that case — otherwise we're
   /// browsing a populated folder.
   private var isEmpty: Bool {
-    vm.assets.isEmpty && vm.subfolders.isEmpty
+    vm.assets.isEmpty && vm.subfolders.isEmpty && hostSlots.headerFolder(in: vm) == nil
   }
 
   /// Thumbnail provider for normal (local) mode.
@@ -199,6 +200,10 @@ public struct BrowseGrid: View {
   }
 
   public var body: some View {
+    hostSlots.contained(grid)
+  }
+
+  private var grid: some View {
     let visibleAssets =
       onReadGridFilterMetadata == nil
       ? vm.assets : vm.gridAssets(sessions: sessions)
@@ -357,6 +362,7 @@ public struct BrowseGrid: View {
     visibleAssets: [AssetRef], visibleIDs: Set<AssetRef.ID>
   ) -> some View {
     VStack(alignment: .leading, spacing: 0) {
+      hostSlots.header(in: vm)
       // Sub-folders first — Finder-style — in their own tile section
       // above the images (#3099). Hidden during multi-select so only
       // image tiles can be checked.
@@ -479,9 +485,9 @@ public struct BrowseGrid: View {
               vm.toggleSelected(asset.id)
             #endif
           } else {
-            // Normal mode: tap opens the editor.
+            // Normal mode: tap opens the editor, unless the host takes it.
             vm.selectedID = asset.id
-            onOpenEditor?(asset)
+            if !hostSlots.hostOpens(asset) { onOpenEditor?(asset) }
           }
         },
         makeItem: { asset in

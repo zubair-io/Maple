@@ -74,6 +74,7 @@ struct FolderTreeRow: View {
   /// Gates the "Move/Copy Selected Here" context-menu items.
   var selectedAssetCount: Int = 0
 
+  @Environment(\.libraryHostSlots) private var hostSlots
   @State private var expanded = false
   @State private var children: [URL] = []
   @State private var didEnumerate = false
@@ -270,6 +271,10 @@ struct FolderTreeRow: View {
         Button("Cancel", role: .cancel) {}
       } message: {
         Text(Self.trashConfirmMessage(displayName))
+      }
+
+      if isSelected, let accessory = hostSlots.selectedFolderAccessory {
+        accessory(url, depth)
       }
 
       if expanded {

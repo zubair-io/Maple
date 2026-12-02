@@ -121,9 +121,32 @@ public struct SecondAppLibrary: View {
 - **`DetailPanel`** shows the info panel for a session, or its empty state for none.
 - **`PreviewView`** is the fast full-size preview with its pager and filmstrip.
 
+### Adding the app's own views to the library
+
+The library views are Maple's, and a second app cannot edit them. What it adds goes through `LibraryHostSlots`, an environment value (`\.libraryHostSlots`) with four optional slots. Each is `nil` by default, and a `nil` slot leaves the view as Maple draws it; Maple's own app sets none.
+
+```swift
+library.environment(
+  \.libraryHostSlots,
+  LibraryHostSlots(
+    folderHeader: { folder in AnyView(NotesHeader(folder: folder)) },
+    gridContainer: { grid in AnyView(HStack { grid; NoteCards() }) },
+    onOpenAsset: { asset in openCard(for: asset) },
+    selectedFolderAccessory: { folder, depth in AnyView(PagesList(folder: folder, depth: depth)) }))
+```
+
+- **`folderHeader`** is drawn above the grid's content while a local folder is on screen, in `BrowseGrid` and in the phone's `LibraryGrid`. With a header, a local folder with no photos and no folders shows the header, not the empty state. Maple's own strip of sub-folders still follows it.
+- **`gridContainer`** wraps the whole grid, so the app can put a panel beside or over it.
+- **`onOpenAsset`** is asked on a photo tap before the grid opens it. Returning `true` means the app handled the tap. The photo is selected either way.
+- **`selectedFolderAccessory`** is drawn under the selected folder's row in the sources tree, given the folder and the row's depth.
+
+`BrowseViewModel.currentFolderURL` says which local folder is on screen: it is set when `loadFolder(url:)` starts listing a folder and is nil for every other source, and as soon as any other load begins. It is observed, so a view that reads it follows the folder.
+
+Like the library's other environment hooks, the slots do not cross a `.sheet` or `.popover`; set them again on content presented that way.
+
 ## What the consumer check proves, and what it does not
 
-`MapleConsumerCheck` is a separate package, so only `public` API is in reach, and it uses plain `import`, never `@testable`. It builds the two views above and a third that owns its own `EditorState`. Its tests host each one once in an off-screen window, on macOS and on the iPhone simulator, long enough for the editor to build its state and mount the real screen. No RAW is opened: the editor points at a file that does not exist and shows its empty canvas.
+`MapleConsumerCheck` is a separate package, so only `public` API is in reach, and it uses plain `import`, never `@testable`. It builds the two views above and a third that owns its own `EditorState`, fills all four library slots, and reads `currentFolderURL`; one test loads a folder and checks that property follows it. Its tests host each one once in an off-screen window, on macOS and on the iPhone simulator, long enough for the editor to build its state and mount the real screen. No RAW is opened: the editor points at a file that does not exist and shows its empty canvas.
 
 CI compiles the package on macOS in the Swift compile job (`apple.yml`). The hosting tests and the iPhone build run locally; CI's compile job has no linked core to run them against.
 

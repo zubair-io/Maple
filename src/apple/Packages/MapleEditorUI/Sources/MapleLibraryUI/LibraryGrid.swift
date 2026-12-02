@@ -97,8 +97,10 @@
 
     /// Mirrors `BrowseGrid.isEmpty` — the empty state takes over only when
     /// the source yields neither images nor sub-folders.
+    @Environment(\.libraryHostSlots) private var hostSlots
+
     private var isEmpty: Bool {
-      vm.assets.isEmpty && vm.subfolders.isEmpty
+      vm.assets.isEmpty && vm.subfolders.isEmpty && hostSlots.headerFolder(in: vm) == nil
     }
 
     private var displayedAssets: [AssetRef] {
@@ -146,6 +148,10 @@
     }
 
     public var body: some View {
+      hostSlots.contained(gridSurface)
+    }
+
+    private var gridSurface: some View {
       let visibleAssets = displayedAssets
       return ZStack(alignment: .bottomLeading) {
         // Zero images and zero sub-folders — hand the surface to the
@@ -176,6 +182,7 @@
       ScrollViewReader { proxy in
         ScrollView {
           VStack(alignment: .leading, spacing: 0) {
+            hostSlots.header(in: vm)
             if !vm.assets.isEmpty, let onReadGridFilterMetadata {
               GridFilterBar(
                 vm: vm, readMetadata: onReadGridFilterMetadata,
@@ -223,7 +230,7 @@
                 #if canImport(UIKit)
                   UISelectionFeedbackGenerator().selectionChanged()
                 #endif
-                onOpenEditor(asset, frame)
+                if !hostSlots.hostOpens(asset) { onOpenEditor(asset, frame) }
               },
               makeItem: makeItem
             )
