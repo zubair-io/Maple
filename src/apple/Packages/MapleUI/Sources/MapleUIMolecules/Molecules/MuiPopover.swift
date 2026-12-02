@@ -1,6 +1,6 @@
 // MuiPopover.swift — Maple UI Molecules-L1 (unified-component-catalog.md
 // §2.4). The anchored-floating-container primitive every overlay molecule
-// (Context/Suggestion Menu) composes — it has no Built-from
+// (Context Menu) composes — it has no Built-from
 // row of its own, it IS the positioning primitive. Exposed as a View
 // modifier (`.muiPopover`) rather than a wrapper view: the caller's own
 // trigger content becomes the anchor, and the panel attaches to it.

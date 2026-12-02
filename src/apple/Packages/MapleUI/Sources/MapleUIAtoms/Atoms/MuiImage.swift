@@ -43,7 +43,7 @@ public struct MuiImage: View {
 
     /// - Parameter onSettled: called once this load resolves to `.loaded`
     ///   or `.broken` (including the synchronous "no url" case) — lets a
-    ///   composing view (e.g. `MuiPreviewImage`) observe this atom's own
+    ///   composing view observe this atom's own
     ///   load lifecycle instead of running a second, duplicate decode of
     ///   the same url just to know when it's done.
     public init(
@@ -96,7 +96,7 @@ public struct MuiImage: View {
         // backing this call (`.task(id: url)`) and starts a fresh one for
         // the new url; skip applying this stale result so a cancelled
         // decode can't stomp the new load's `.loading` phase or fire
-        // `onSettled` (and drop `MuiPreviewImage`'s spinner) out of turn.
+        // `onSettled` (and drop a composing view's spinner) out of turn.
         guard !Task.isCancelled else { return }
         if let image {
             resolvedImage = image

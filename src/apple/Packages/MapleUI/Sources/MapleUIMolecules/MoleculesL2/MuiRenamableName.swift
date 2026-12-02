@@ -1,6 +1,6 @@
 // MuiRenamableName.swift — Maple UI Molecules-L2. The static-label chrome
-// MuiMediaCell and MuiInfoPanel put around `MuiInlineRenameField`: the name
-// as text until tapped, then the edit-mode field.
+// around `MuiInlineRenameField`: the name as text until tapped, then the
+// edit-mode field.
 
 import MapleUIAtoms
 import SwiftUI

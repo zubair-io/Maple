@@ -1,7 +1,7 @@
 // MoleculesL1PlotsGallery.swift — Molecules L1 tab, catalog §2.6 Data
-// plots: Histogram, Waveform, Parade, Vectorscope, Curve Plot, Heatmap
-// Layer. Every plot renders fixed, deterministic
-// sample data (no live image/telemetry source in the gallery).
+// plots: Histogram, Waveform, Parade, Vectorscope, Curve Plot. Every plot
+// renders fixed, deterministic sample data (no live image/telemetry source
+// in the gallery).
 
 import SwiftUI
 
@@ -53,13 +53,6 @@ extension MoleculesL1GallerySection2 {
                 MuiCurvePoint(x: 0.7, y: 0.6),
                 MuiCurvePoint(x: 1, y: 0.95),
             ]), width: 140, height: 100)
-        }
-    }
-
-    var heatmapLayerCard: some View {
-        GallerySpecimenCard(name: "Heatmap Layer", purpose: "Density overlay synced to a camera", builtFrom: "(none — plot primitive)") {
-            MuiHeatmapLayer(grid: Self.heatmapSampleGrid, width: 140, height: 84)
-                .background(MuiTokens.imageCanvas)
         }
     }
 

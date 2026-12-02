@@ -1,7 +1,7 @@
 // MapleUIGalleryView.swift — the in-app Maple UI catalog: a tier picker
-// over Tokens / Atoms / Molecules L1 / Molecules L2 / Organisms / Templates
-// / Pages, so a developer (or reviewer) can see every shipped atom and
-// what's still coming, without leaving the app.
+// over Tokens / Atoms / Molecules L1 / Molecules L2 / Organisms / Templates,
+// so a developer (or reviewer) can see every shipped component without
+// leaving the app.
 //
 // Wired in from Settings — see `SettingsView` (macOS/iPadOS) and
 // `PhoneSettingsView` (iPhone) in the Maple app target.
@@ -15,7 +15,6 @@ private enum GalleryTier: String, CaseIterable, Identifiable {
     case moleculesL2 = "Molecules L2"
     case organisms = "Organisms"
     case templates = "Templates"
-    case pages = "Pages"
 
     var id: String { rawValue }
 }
@@ -64,8 +63,6 @@ public struct MapleUIGalleryView: View {
             OrganismsGallerySection()
         case .templates:
             TemplatesGallerySection()
-        case .pages:
-            PagesGallerySection()
         }
     }
 }

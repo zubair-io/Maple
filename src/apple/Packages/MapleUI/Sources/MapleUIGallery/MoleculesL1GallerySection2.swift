@@ -1,5 +1,5 @@
 // MoleculesL1GallerySection2.swift — Molecules L1 tab: specimen cards for
-// 18 molecules (catalog §2.4 Overlays & menus, §2.5 Structure,
+// 12 molecules (catalog §2.4 Overlays & menus, §2.5 Structure,
 // §2.6 Data plots, §2.7 Media). Sibling to `MoleculesL1GallerySection`
 // (wave A3a's §2.1-2.3) — kept as a separate top-level section rather than
 // folded into that one so neither file needs to grow past the repo's
@@ -19,7 +19,6 @@ struct MoleculesL1GallerySection2: View {
             LazyVGrid(columns: columns, alignment: .leading, spacing: MuiTokens.spacingMd) {
                 popoverCard
                 contextMenuCard
-                suggestionMenuCard
 
                 collapsibleCard
                 pageHeaderCard
@@ -31,13 +30,8 @@ struct MoleculesL1GallerySection2: View {
                 paradeCard
                 vectorscopeCard
                 curvePlotCard
-                heatmapLayerCard
 
-                mapAnnotationCard
-                previewImageCard
-                videoPlayerCard
                 dragPreviewCard
-                codeBlockCard
             }
         }
     }

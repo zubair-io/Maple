@@ -1,15 +1,13 @@
-// MuiMenuNavMath.swift — pure keyboard-navigation math shared by the
-// overlay menus (MuiContextMenu, MuiSuggestionMenu —
-// unified-component-catalog.md §2.4). Mirrors the web reference's
-// per-component `onKeydown` handlers, factored into one place since both
-// menus wrap the same "arrow moves the active row" behavior with two
-// small variations:
+// MuiMenuNavMath.swift — pure keyboard-navigation math for the overlay
+// menus (MuiContextMenu — unified-component-catalog.md §2.4). Mirrors the
+// web reference's per-component `onKeydown` handlers: "arrow moves the
+// active row", in two variations:
 //
-// - Context Menu starts with **no** active row (`nil`), skips disabled
+// - A context menu starts with **no** active row (`nil`), skips disabled
 //   entries, and only moves among the caller-supplied `selectable` index
 //   set.
-// - Suggestion Menu starts active at index 0 and simply wraps over
-//   every visible row (the row count changes as the query filters, hence
+// - A filtering menu starts active at index 0 and simply wraps over every
+//   visible row (the row count changes as the query filters, hence
 //   `clampedIndex`).
 //
 // Kept side-effect-free so it's unit-testable without rendering a view or
