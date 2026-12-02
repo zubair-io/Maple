@@ -342,6 +342,7 @@ AgentScopeColorTests # #4104: paired ROI and canonical range coverage
 
 BrowseCancellationOwnershipTests
 ThumbnailFetchGateWaiterTests
+ThumbnailLoaderSourceFetchTests
 ThumbnailLoaderSourcelessProducerTests
 ThumbnailLoaderSlotPriorityTests
 ThumbnailLoaderDevelopLaneTests
@@ -440,6 +441,7 @@ ThumbnailDiskCacheSourcelessFileTests
 
 # Warm thumbnail decode proof (#6010): small JPEG writes into a temp dir.
 ThumbnailCacheDecodeProofTests
+ThumbnailChangeTokenTests
 
 # Saved-thumbnail disk reads four at a time (#6284): tiny files in a temp dir,
 # no decode.

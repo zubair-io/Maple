@@ -210,7 +210,9 @@ public struct PhotoThumbnailCell: View {
           // No arrival animation: a fade per tile, with 20–30 tiles resolving
           // at once, hitches the scroll. An empty answer is retried on a
           // backoff while the cell stays on screen (#5735).
-          let image = await ThumbnailRetry.load { () async -> CGImage? in
+          let image = await ThumbnailRetry.load(
+            delays: ThumbnailRetry.schedule(for: item.thumbnailSource)
+          ) { () async -> CGImage? in
             let bytes = await provider.thumbnail(for: item.thumbnailSource) { camera in
               let image = await ThumbnailDecoder.image(for: camera, key: "camera:" + key)
               guard !Task.isCancelled, let image else { return }

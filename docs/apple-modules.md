@@ -172,11 +172,34 @@ public actor MyServerSource: ImageSource {
 
 A remote asset's thumbnail is cached under `AssetRef.sourcelessThumbnailKey`, which is its `stableID` and nothing else. The origin is not part of the key, so a source must list ids that are unique across the servers it can reach.
 
-Maple's Immich source is built this way: its assets carry `.remote(origin:)` with the server's address and an `ImmichAssetReference`, and the places that act on an Immich photo read `asset.immichServer`.
+### When a remote thumbnail changes, and how fast to ask
+
+Two more optional members of `ImageSource` cover what only a remote source knows:
+
+```swift
+public nonisolated func thumbnailChangeToken(for ref: ImageRef) -> String? {
+  listedStamps[ref.id]  // the server's own stamp from the latest listing
+}
+
+public nonisolated var thumbnailsWaitOnNetwork: Bool { true }
+```
+
+- **`thumbnailChangeToken(for:)`** returns a value from the source's latest listing that changes when the source's own copy of that thumbnail changes: a thumbhash, or a stamp the server keeps. The loader keeps the token beside each cached thumbnail. When the source later reports a different one, that thumbnail alone is a cache miss and is fetched again. `nil`, the default, means the source never says, and the cached thumbnail is always used.
+- **`thumbnailsWaitOnNetwork`** is `true` for a source whose thumbnails are small network reads. Up to 16 of its fetches run at once instead of queueing behind the decode gate, and a tile that got nothing keeps asking (after 2, 6 and 15 seconds, then every 30) for as long as it is on screen. `false`, the default, keeps today's behaviour.
+
+The token is not a version number, and this is not a way to version thumbnails:
+
+1. It comes from the source. It must never be derived from a pipeline, app or build version.
+2. It is kept beside the cache entry (a small stamp file and an in-memory map). It never enters a file name or a cache key, so the same key reads the thumbnail with or without a token.
+3. Local folders, SMB shares and Photos return `nil`. Their thumbnails stay fresh from the original's and the sidecar's modification times, as before.
+
+A cached thumbnail with no token beside it (cached before its source had tokens) is taken as current and given the first token it is read under.
+
+Maple's Immich source is built this way. Its assets carry `.remote(origin:)` with the server's address and an `ImmichAssetReference`, and the places that act on an Immich photo read `asset.immichServer`. Its change token is the photo's thumbhash, which Immich changes when it renders a thumbnail again. It leaves `thumbnailsWaitOnNetwork` at `false`.
 
 ## What the consumer check proves, and what it does not
 
-`MapleConsumerCheck` is a separate package, so only `public` API is in reach, and it uses plain `import`, never `@testable`. It builds the two views above and a third that owns its own `EditorState`, fills all five library slots, and reads `currentFolderURL`; one test loads a folder and checks that property follows it. It also has a source of its own for a made-up server: a test lists it through `BrowseViewModel`, reads its own reference back from the asset and from a renamed copy, and checks the remote provenance and the thumbnail key. Its tests host each one once in an off-screen window, on macOS and on the iPhone simulator, long enough for the editor to build its state and mount the real screen. No RAW is opened: the editor points at a file that does not exist and shows its empty canvas.
+`MapleConsumerCheck` is a separate package, so only `public` API is in reach, and it uses plain `import`, never `@testable`. It builds the two views above and a third that owns its own `EditorState`, fills all five library slots, and reads `currentFolderURL`; one test loads a folder and checks that property follows it. It also has a source of its own for a made-up server: a test lists it through `BrowseViewModel`, reads its own reference back from the asset and from a renamed copy, and checks the remote provenance and the thumbnail key. A second test gives a thumbnail a new change token and expects exactly one more fetch. Its tests host each one once in an off-screen window, on macOS and on the iPhone simulator, long enough for the editor to build its state and mount the real screen. No RAW is opened: the editor points at a file that does not exist and shows its empty canvas.
 
 CI compiles the package on macOS in the Swift compile job (`apple.yml`). The hosting tests and the iPhone build run locally; CI's compile job has no linked core to run them against.
 

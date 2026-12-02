@@ -8,7 +8,8 @@ import Foundation
 extension ThumbnailLoader {
   /// Sourceless entry point — for assets without a filesystem URL (PhotoKit,
   /// SMB). Order of attempts:
-  ///   1. Disk cache hit on the asset's stable id.
+  ///   1. Disk cache hit on the asset's stable id, unless the source's change
+  ///      token says its thumbnail has been replaced since.
   ///   2. `source.thumb(for:)` — the on-share `.maple/thumbs/` or PhotoKit
   ///      fast path.
   ///   3. Render-from-bytes fallback: `bytesProvider` → ImageIO for a
@@ -31,7 +32,8 @@ extension ThumbnailLoader {
     guard !Task.isCancelled else { return nil }
     let key = asset.sourcelessThumbnailKey
 
-    if let hit = await ThumbnailDiskCache.shared.thumbnailData(forKey: key) {
+    let token = Self.imageRef(of: asset).flatMap { source?.thumbnailChangeToken(for: $0) }
+    if let hit = await ThumbnailDiskCache.shared.thumbnailData(forKey: key, currentToken: token) {
       return hit
     }
 
@@ -57,10 +59,14 @@ extension ThumbnailLoader {
     let provider = asset.bytesProvider
     let hint = asset.hintExtension ?? ""
     let ref = Self.imageRef(of: asset)
-    let task = startLocalProducer(key: coalescingKey) {
+    // A fetch already on the wire finishes and fills the cache when its last
+    // cell scrolls away, instead of being cancelled into the original's read.
+    let waitsOnNetwork = source?.thumbnailsWaitOnNetwork ?? false
+    let task = startLocalProducer(key: coalescingKey, gate: waitsOnNetwork ? .sourceFetch : .decode)
+    {
       await self.produceSourcelessThumbnail(
         source: source, ref: ref, key: key, coalescingKey: coalescingKey,
-        provider: provider, hint: hint)
+        provider: provider, hint: hint, producerHoldsDecodeSlot: !waitsOnNetwork)
     }
     return await awaitThumbnail(task)
   }
@@ -74,15 +80,17 @@ extension ThumbnailLoader {
 
   private nonisolated func produceSourcelessThumbnail(
     source: (any ImageSource)?, ref: ImageRef?, key: String, coalescingKey: String,
-    provider: (@Sendable () async throws -> Data)?, hint: String
+    provider: (@Sendable () async throws -> Data)?, hint: String,
+    producerHoldsDecodeSlot: Bool
   ) async -> Data? {
+    let token = ref.flatMap { source?.thumbnailChangeToken(for: $0) }
     if let source, let ref {
       let fetched: Result<Data?, any Error> = await {
         do { return .success(try await source.thumb(for: ref)) } catch { return .failure(error) }
       }()
       if case .success(let bytes?) = fetched {
         guard !Task.isCancelled else { return nil }
-        await ThumbnailDiskCache.shared.storeThumbnailData(bytes, forKey: key)
+        await ThumbnailDiskCache.shared.storeThumbnailData(bytes, forKey: key, token: token)
         return bytes
       }
       if case .failure(let error) = fetched, Self.isTransientSourceFailure(error) { return nil }
@@ -94,7 +102,13 @@ extension ThumbnailLoader {
     guard let provider, await fallbackIsWanted(key: key, coalescingKey: coalescingKey) else {
       return nil
     }
-    return await renderFallback(provider: provider, hint: hint, key: key, source: source, ref: ref)
+    if !producerHoldsDecodeSlot {
+      guard await tradeFetchSlotForDecodeSlot(coalescingKey: coalescingKey) else { return nil }
+    }
+    let rendered = await renderFallback(
+      provider: provider, hint: hint, key: key, source: source, ref: ref, token: token)
+    if !producerHoldsDecodeSlot { await releaseDecodeSlot() }
+    return rendered
   }
 
   // Built once per path: the SMB location pins the read and write-back to the
@@ -111,9 +125,27 @@ extension ThumbnailLoader {
     !unrenderableSourcelessKeys.contains(key) && waiterCount(forKey: coalescingKey) > 0
   }
 
+  /// A fetch slot is for the small request to the source: a producer that
+  /// moves on to reading the original hands it to the next queued tile, and
+  /// waits for its decode slot inactive, so a cell that scrolls away cancels it.
+  private func tradeFetchSlotForDecodeSlot(coalescingKey: String) async -> Bool {
+    let producer = Self.producerID
+    if let producer {
+      setProducerActive(producer, false)
+      await giveBackSlot(producer, gate: Self.producerGate)
+    }
+    do { try await acquireDecodeSlot() } catch { return false }
+    guard !Task.isCancelled, waiterCount(forKey: coalescingKey) > 0 else {
+      await releaseDecodeSlot()
+      return false
+    }
+    if let producer { setProducerActive(producer, true) }
+    return true
+  }
+
   private nonisolated func renderFallback(
     provider: @Sendable () async throws -> Data, hint: String, key: String,
-    source: (any ImageSource)?, ref: ImageRef?
+    source: (any ImageSource)?, ref: ImageRef?, token: String?
   ) async -> Data? {
     guard let bytes = try? await provider(), !Task.isCancelled else { return nil }
     guard let encoded = Self.fallbackThumbnails(from: bytes, hint: hint) else {
@@ -122,7 +154,7 @@ extension ThumbnailLoader {
     }
     await Self.persistFallbackRender(
       localData: encoded.local, onShareData: encoded.onShare,
-      key: key, source: source, ref: ref)
+      key: key, source: source, ref: ref, token: token)
     return encoded.local
   }
 
@@ -191,9 +223,9 @@ extension ThumbnailLoader {
   /// write-back completes" and "write-back receives the right bytes/ref."
   static func persistFallbackRender(
     localData: Data, onShareData: Data?, key: String,
-    source: (any ImageSource)?, ref: ImageRef?
+    source: (any ImageSource)?, ref: ImageRef?, token: String? = nil
   ) async {
-    await ThumbnailDiskCache.shared.storeThumbnailData(localData, forKey: key)
+    await ThumbnailDiskCache.shared.storeThumbnailData(localData, forKey: key, token: token)
     guard let source, let ref, let onShareData else { return }
     Task.detached(priority: .background) {
       await source.writeThumb(onShareData, for: ref)

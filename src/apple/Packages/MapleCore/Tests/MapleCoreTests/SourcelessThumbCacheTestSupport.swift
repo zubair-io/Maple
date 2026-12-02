@@ -31,5 +31,7 @@ func sourcelessThumbCacheFileURL(forKey key: String) -> URL {
 /// Removes the on-disk sourceless-thumb artifact for `key`, if any. Safe to
 /// call even when nothing was ever written for that key.
 func removeSourcelessThumbCacheFile(forKey key: String) {
-    try? FileManager.default.removeItem(at: sourcelessThumbCacheFileURL(forKey: key))
+    let file = sourcelessThumbCacheFileURL(forKey: key)
+    try? FileManager.default.removeItem(at: file)
+    try? FileManager.default.removeItem(at: file.appendingPathExtension("token"))
 }

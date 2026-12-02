@@ -82,6 +82,32 @@ final class SecondAppHostingTests: XCTestCase {
     XCTAssertEqual(asset.sourcelessThumbnailKey, "41")
   }
 
+  func testAThumbnailTheServerRendersAgainIsFetchedOnceMore() async throws {
+    let id = String(Int.random(in: 1_000_000...9_999_999))
+    let source = SecondAppRemoteSource(account: "second.test/ada", photos: [id: Data([1])])
+    source.serverRenderedThumbnail(of: id, stamp: "first")
+    let browse = BrowseViewModel()
+    await browse.loadSource(source)
+    let asset = try XCTUnwrap(browse.assets.first)
+    defer { Task { await ThumbnailDiskCache.shared.removeThumbnail(forKey: id) } }
+
+    let first = await ThumbnailLoader.shared.load(for: asset, from: source)
+    let cached = await ThumbnailLoader.shared.load(for: asset, from: source)
+    XCTAssertEqual(first, cached)
+    var requests = await source.thumbnailRequests
+    XCTAssertEqual(requests, 1)
+
+    source.serverRenderedThumbnail(of: id, stamp: "second")
+    let replaced = await ThumbnailLoader.shared.load(for: asset, from: source)
+    _ = await ThumbnailLoader.shared.load(for: asset, from: source)
+    requests = await source.thumbnailRequests
+    XCTAssertEqual(requests, 2)
+    XCTAssertNotEqual(replaced, first)
+    XCTAssertEqual(
+      Array(ThumbnailRetry.schedule(for: asset, from: source).prefix(4)),
+      [.seconds(2), .seconds(6), .seconds(15), .seconds(30)])
+  }
+
   private func host(_ view: some View, file: StaticString = #filePath, line: UInt = #line) {
     #if canImport(AppKit)
       let hosting = NSHostingView(rootView: view.frame(width: size.width, height: size.height))

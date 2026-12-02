@@ -19,11 +19,25 @@ public struct SecondAppAssetReference: Hashable, Sendable {
 public actor SecondAppRemoteSource: ImageSource {
   public nonisolated let account: String
   private let photos: [String: Data]
+  private let thumbnailStamps = Stamps()
+  public private(set) var thumbnailRequests = 0
 
   public init(account: String, photos: [String: Data]) {
     self.account = account
     self.photos = photos
   }
+
+  /// The server's own stamp for a photo's thumbnail: it changes when the
+  /// server renders that thumbnail again.
+  public nonisolated func serverRenderedThumbnail(of id: String, stamp: String) {
+    thumbnailStamps.set(stamp, for: id)
+  }
+
+  public nonisolated func thumbnailChangeToken(for ref: ImageRef) -> String? {
+    thumbnailStamps.stamp(for: ref.id)
+  }
+
+  public nonisolated var thumbnailsWaitOnNetwork: Bool { true }
 
   public nonisolated var listedProvenance: AssetRef.ThumbnailProvenance? {
     .remote(origin: account)
@@ -37,7 +51,10 @@ public actor SecondAppRemoteSource: ImageSource {
     photos.keys.sorted().map { ImageRef(id: $0, displayName: "\($0).dng") }
   }
 
-  public func thumb(for ref: ImageRef) async throws -> Data? { nil }
+  public func thumb(for ref: ImageRef) async throws -> Data? {
+    thumbnailRequests += 1
+    return Data("thumbnail \(thumbnailRequests) of \(ref.id)".utf8)
+  }
 
   public func preview(for ref: ImageRef) async throws -> Data? { nil }
 
@@ -49,4 +66,12 @@ public actor SecondAppRemoteSource: ImageSource {
   public func writeXMP(_ sidecar: Sidecar, for ref: ImageRef) async throws {
     throw ImageSourceError.notFound(ref.displayName)
   }
+}
+
+private final class Stamps: @unchecked Sendable {
+  private let lock = NSLock()
+  private var stamps: [String: String] = [:]
+
+  func stamp(for id: String) -> String? { lock.withLock { stamps[id] } }
+  func set(_ stamp: String, for id: String) { lock.withLock { stamps[id] = stamp } }
 }

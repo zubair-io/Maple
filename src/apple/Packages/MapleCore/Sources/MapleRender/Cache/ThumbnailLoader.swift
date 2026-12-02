@@ -57,6 +57,25 @@ public actor ThumbnailLoader {
   /// source again but never re-reads the original.
   var unrenderableSourcelessKeys: Set<String> = []
 
+  /// Cap on concurrent fetches from a source whose thumbnails are small
+  /// network reads (`ImageSource.thumbnailsWaitOnNetwork`), which would
+  /// otherwise queue behind the decode gate. A render from the original's
+  /// bytes for such a source still takes a decode slot.
+  public static let maxConcurrentSourceFetches = 16
+  let sourceFetchSlots = BoundedAsyncSemaphore(value: maxConcurrentSourceFetches)
+
+  enum ProducerGate {
+    case decode
+    case sourceFetch
+  }
+
+  func slots(for gate: ProducerGate) -> BoundedAsyncSemaphore {
+    switch gate {
+    case .decode: decodeSlots
+    case .sourceFetch: sourceFetchSlots
+    }
+  }
+
   /// In-flight loads, keyed by `ThumbnailDiskCache.memoryKey(for:)`. When two grid
   /// cells request the same thumbnail simultaneously (happens on scroll /
   /// layout churn), the second call awaits the first's Task instead of
