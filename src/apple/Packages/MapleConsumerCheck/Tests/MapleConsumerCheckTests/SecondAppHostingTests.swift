@@ -3,6 +3,7 @@
 // at a file that does not exist and shows its empty canvas.
 
 import MapleConsumerCheck
+import MapleLibrary
 import MapleRender
 import SwiftUI
 import XCTest
@@ -31,6 +32,25 @@ final class SecondAppHostingTests: XCTestCase {
 
   func testAnotherAppCanHostTheLibrary() {
     host(SecondAppLibrary(onEdit: { _ in }))
+  }
+
+  func testAnotherAppCanFollowTheLocalFolderOnScreen() async throws {
+    let folder = FileManager.default.temporaryDirectory
+      .appendingPathComponent("maple-consumer-check-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let browse = BrowseViewModel()
+    XCTAssertNil(browse.currentFolderURL)
+
+    await browse.loadFolder(url: folder)
+    XCTAssertEqual(browse.currentFolderURL, folder)
+
+    browse.beginLoadingPhotosFilter()
+    XCTAssertNil(browse.currentFolderURL)
+
+    await browse.loadFolder(url: folder)
+    browse.clear()
+    XCTAssertNil(browse.currentFolderURL)
   }
 
   private func host(_ view: some View, file: StaticString = #filePath, line: UInt = #line) {

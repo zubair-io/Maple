@@ -63,6 +63,11 @@ public final class BrowseViewModel {
   /// a Connect button that would silently do nothing (#2454). Only
   /// meaningful while `photosAuthNeeded` is true.
   public var photosAuthCanRequest: Bool = true
+  /// The local folder on screen, from the moment `loadFolder(url:)` starts
+  /// listing it. Nil for every other source, and as soon as any other load
+  /// begins. For a host app that shows something of its own beside a
+  /// folder's photos.
+  public internal(set) var currentFolderURL: URL?
   /// The source feeding the grid. Nil until the user picks one.
   /// `@ObservationIgnored` — callers interested in changes should observe
   /// `assets` / `selectedID` which change together with the source.
@@ -105,6 +110,7 @@ public final class BrowseViewModel {
     didSet {
       folderEnumerationTask?.cancel()
       folderEnumerationTask = nil
+      if currentFolderURL != nil { currentFolderURL = nil }
     }
   }
   @ObservationIgnored var pagedPhotoKitSource: PhotoKitSource?

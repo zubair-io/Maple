@@ -37,6 +37,7 @@ extension BrowseViewModel {
     }
     beginLoadingFilesystemFolder()
     let gen = loadGeneration
+    currentFolderURL = url
 
     isLoading = true
     defer {

@@ -19,6 +19,29 @@ public struct SecondAppLibrary: View {
     self.onEdit = onEdit
   }
 
+  /// What this app adds to Maple's library views: its own line above a
+  /// folder's photos and under the folder's row, a strip beside the grid,
+  /// and a photo tap it handles itself.
+  private var hostSlots: LibraryHostSlots {
+    LibraryHostSlots(
+      folderHeader: { folder in AnyView(Text(folder.lastPathComponent)) },
+      gridContainer: { grid in
+        AnyView(
+          HStack(spacing: 0) {
+            grid
+            Text(browse.currentFolderURL?.lastPathComponent ?? "No folder").frame(width: 120)
+          })
+      },
+      onOpenAsset: { asset in
+        guard browse.currentFolderURL != nil else { return false }
+        previewing = asset
+        return true
+      },
+      selectedFolderAccessory: { folder, depth in
+        AnyView(Text(folder.lastPathComponent).padding(.leading, CGFloat(depth) * 12))
+      })
+  }
+
   public var body: some View {
     HStack(spacing: 0) {
       sourcesTree.frame(width: 260)
@@ -27,6 +50,7 @@ public struct SecondAppLibrary: View {
         onOpenEditor: { previewing = $0 })
       DetailPanel(session: browse.selectedID.flatMap { sessions[$0] }).frame(width: 300)
     }
+    .environment(\.libraryHostSlots, hostSlots)
     .overlay {
       if let asset = previewing {
         PreviewView(

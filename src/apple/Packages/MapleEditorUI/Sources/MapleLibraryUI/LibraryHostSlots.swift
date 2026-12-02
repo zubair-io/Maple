@@ -1,0 +1,68 @@
+// LibraryHostSlots.swift — the places a host app may add its own views to
+// the library (#6344).
+//
+// A second app builds its library from these views but cannot edit them, so
+// what it adds goes through here. Delivered as an environment value, like
+// the library's other host hooks; every slot is `nil` by default, and a
+// `nil` slot leaves the view exactly as Maple draws it.
+
+import MapleLibrary
+import SwiftUI
+
+public struct LibraryHostSlots {
+  /// Drawn above the grid's content while a local folder is on screen
+  /// (`BrowseViewModel.currentFolderURL`). With a header, a local folder
+  /// that holds no photos and no folders shows the header, not the empty
+  /// state.
+  public var folderHeader: (@MainActor (URL) -> AnyView)?
+  /// Wraps the whole grid, so the host can put a panel beside or over it.
+  public var gridContainer: (@MainActor (AnyView) -> AnyView)?
+  /// Asked on a photo tap before the grid opens it. `true` means the host
+  /// handled the tap; the photo is selected either way.
+  public var onOpenAsset: (@MainActor (AssetRef) -> Bool)?
+  /// Drawn under the selected folder's row in the sources tree, given the
+  /// folder and the row's depth.
+  public var selectedFolderAccessory: (@MainActor (URL, Int) -> AnyView)?
+
+  public init(
+    folderHeader: (@MainActor (URL) -> AnyView)? = nil,
+    gridContainer: (@MainActor (AnyView) -> AnyView)? = nil,
+    onOpenAsset: (@MainActor (AssetRef) -> Bool)? = nil,
+    selectedFolderAccessory: (@MainActor (URL, Int) -> AnyView)? = nil
+  ) {
+    self.folderHeader = folderHeader
+    self.gridContainer = gridContainer
+    self.onOpenAsset = onOpenAsset
+    self.selectedFolderAccessory = selectedFolderAccessory
+  }
+
+  /// The folder the header is for: the local folder on screen, when the host
+  /// supplies a header.
+  @MainActor func headerFolder(in vm: BrowseViewModel) -> URL? {
+    folderHeader == nil ? nil : vm.currentFolderURL
+  }
+
+  @MainActor @ViewBuilder
+  func header(in vm: BrowseViewModel) -> some View {
+    if !vm.isSelecting, let folderHeader, let folder = vm.currentFolderURL {
+      folderHeader(folder)
+    }
+  }
+
+  @MainActor @ViewBuilder
+  func contained(_ grid: some View) -> some View {
+    if let gridContainer {
+      gridContainer(AnyView(grid))
+    } else {
+      grid
+    }
+  }
+
+  @MainActor func hostOpens(_ asset: AssetRef) -> Bool {
+    onOpenAsset?(asset) ?? false
+  }
+}
+
+extension EnvironmentValues {
+  @Entry public var libraryHostSlots = LibraryHostSlots()
+}
