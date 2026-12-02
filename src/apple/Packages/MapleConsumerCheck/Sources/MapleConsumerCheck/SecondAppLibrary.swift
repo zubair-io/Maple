@@ -21,10 +21,20 @@ public struct SecondAppLibrary: View {
 
   /// What this app adds to Maple's library views: its own line above a
   /// folder's photos and under the folder's row, a strip beside the grid,
-  /// and a photo tap it handles itself.
+  /// a photo tap it handles itself, and its own listing of a folder that
+  /// holds only folders.
   private var hostSlots: LibraryHostSlots {
     LibraryHostSlots(
-      folderHeader: { folder in AnyView(Text(folder.lastPathComponent)) },
+      folderHeader: { folder in
+        AnyView(
+          VStack(alignment: .leading) {
+            Text(folder.lastPathComponent)
+            if browse.assets.isEmpty {
+              ForEach(browse.subfolders, id: \.self) { Text($0.lastPathComponent) }
+            }
+          })
+      },
+      hidesSubfolders: { _ in browse.assets.isEmpty },
       gridContainer: { grid in
         AnyView(
           HStack(spacing: 0) {

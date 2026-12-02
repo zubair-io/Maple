@@ -15,6 +15,9 @@ public struct LibraryHostSlots {
   /// that holds no photos and no folders shows the header, not the empty
   /// state.
   public var folderHeader: (@MainActor (URL) -> AnyView)?
+  /// Asked for the local folder on screen: `true` leaves out the grid's own
+  /// strip of sub-folders, for a host that draws them itself in its header.
+  public var hidesSubfolders: (@MainActor (URL) -> Bool)?
   /// Wraps the whole grid, so the host can put a panel beside or over it.
   public var gridContainer: (@MainActor (AnyView) -> AnyView)?
   /// Asked on a photo tap before the grid opens it. `true` means the host
@@ -26,11 +29,13 @@ public struct LibraryHostSlots {
 
   public init(
     folderHeader: (@MainActor (URL) -> AnyView)? = nil,
+    hidesSubfolders: (@MainActor (URL) -> Bool)? = nil,
     gridContainer: (@MainActor (AnyView) -> AnyView)? = nil,
     onOpenAsset: (@MainActor (AssetRef) -> Bool)? = nil,
     selectedFolderAccessory: (@MainActor (URL, Int) -> AnyView)? = nil
   ) {
     self.folderHeader = folderHeader
+    self.hidesSubfolders = hidesSubfolders
     self.gridContainer = gridContainer
     self.onOpenAsset = onOpenAsset
     self.selectedFolderAccessory = selectedFolderAccessory
@@ -47,6 +52,11 @@ public struct LibraryHostSlots {
     if !vm.isSelecting, let folderHeader, let folder = vm.currentFolderURL {
       folderHeader(folder)
     }
+  }
+
+  @MainActor func showsSubfolders(in vm: BrowseViewModel) -> Bool {
+    guard let hidesSubfolders, let folder = vm.currentFolderURL else { return true }
+    return !hidesSubfolders(folder)
   }
 
   @MainActor @ViewBuilder

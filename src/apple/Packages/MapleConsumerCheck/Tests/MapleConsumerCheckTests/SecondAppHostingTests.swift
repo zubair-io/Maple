@@ -53,6 +53,17 @@ final class SecondAppHostingTests: XCTestCase {
     XCTAssertNil(browse.currentFolderURL)
   }
 
+  func testAFolderThatFailsToLoadIsNotTheFolderOnScreen() async {
+    let missing = FileManager.default.temporaryDirectory
+      .appendingPathComponent("maple-consumer-check-\(UUID().uuidString)", isDirectory: true)
+    let browse = BrowseViewModel()
+
+    await browse.loadFolder(url: missing)
+
+    XCTAssertNotNil(browse.loadError)
+    XCTAssertNil(browse.currentFolderURL)
+  }
+
   private func host(_ view: some View, file: StaticString = #filePath, line: UInt = #line) {
     #if canImport(AppKit)
       let hosting = NSHostingView(rootView: view.frame(width: size.width, height: size.height))
