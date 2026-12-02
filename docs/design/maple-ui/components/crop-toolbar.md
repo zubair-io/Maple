@@ -14,17 +14,14 @@ draws it through `EditorCropControls`, a binding in MapleEditorUI that connects 
 angle, Reset and Done to the edit, one undo step per action. The web has `lib/ui/crop-toolbar/`
 and Windows has `MuiCropToolbar.cs`.
 
-Apple's toolbar is the editor's own since it became the shared one, and differs from Web's. The
-differences are listed below, and #6310 tracks bringing Web to match.
+Apple's toolbar is the editor's own since it became the shared one. Web's follows it; what still
+differs is listed under Platform differences.
 
 ## Variants
 
 There is one variant: two rows, the presets above and the straighten slider with Reset and Done
 below, filling the width it is given. The preset row scrolls sideways when the presets do not
 fit.
-
-Web's toolbar is one wrapping row: a chip row of presets, a straighten drag bar and a Reset
-button. It has no Done button.
 
 ## States
 
@@ -73,13 +70,13 @@ Values with no matching token, kept as they were in the editor:
   - `onStraightenEnded`
   - `onReset` and `onDone`
 - Web (`mui-crop-toolbar`):
-  - Inputs: `aspect` and `angle` (two-way), `aspectChips`, `resetDisabled`, `straightenTestId`,
-    `resetTestId`
-  - Outputs: `aspectChanged`, `angleChanged`, `resetRequested`, `straightenDragStart`,
-    `straightenDragEnd`
+  - Inputs: `presets`, each with an `id`, a `label` and an optional `disabled`;
+    `selectedPresetId`; `angle` (two-way); `angleMin` and `angleMax`; `canReset`; `idPrefix`
+  - Outputs: `presetSelected`, given the preset's `id`; `straightenStarted`; `straightenEnded`;
+    `resetRequested`; `doneRequested`
 
-On Apple the host owns the values: the toolbar reports a preset choice and a reset and changes
-nothing itself. Web's toolbar sets its own aspect and angle back to their defaults on Reset.
+The host owns the values: the toolbar reports a preset choice, a reset and Done, and changes
+nothing itself.
 
 ## Accessibility
 
@@ -88,5 +85,20 @@ nothing itself. Web's toolbar sets its own aspect and angle back to their defaul
 - The slider is labelled "Straighten" and valued with the angle readout.
 - Reset is labelled "Reset crop" and Done "Done cropping".
 - Identifiers are built from the host's `idPrefix`: `-toolbar`, `-aspect-row`, `-aspect-` and the
-  preset's `id`, `-straighten`, `-reset` and `-done`. The editor's prefix is `editor-crop`, and
-  UI tests find the controls by these.
+  preset's `id`, `-straighten`, `-reset` and `-done`. The Apple editor's prefix is `editor-crop`
+  and the Web editor's is `crop`; UI tests find the controls by these.
+
+## Platform differences
+
+These are kept on purpose; they are not gaps to close.
+
+- **Straighten control.** Apple uses the system slider. Web has no system slider with a fine
+  mode, so it uses the [Drag Bar](drag-bar.md): the drag is relative to where it starts, a hold
+  slows it, and a double click returns the angle to 0°. The icon, the readout and the range are
+  the same.
+- **Start of a straighten edit.** Web also reports `straightenStarted`. The Web editor opens its
+  undo step before the first change of a drag; Apple's closes one after the last.
+- **Disabled preset.** A Web preset can be disabled. The Web editor disables the fixed ratios
+  until it knows the image's size, since there is nothing to snap them to; Apple's editor always
+  knows it.
+- **Fonts.** Web uses its own sans face at the sizes above where Apple uses the system font.

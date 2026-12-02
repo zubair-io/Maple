@@ -10,19 +10,16 @@
 // more — they're reached from the Colour/Effects sub-tool row instead (see
 // `control-card.component.ts`, `editor-shell-subtool-row.spec.ts`).
 //
-// #3046: the circle+label+dot chrome moved into `mui-tool-dock`/
-// `mui-action-button` — buttons are located here by their rendered `.label`
-// text (mui-action-button carries no `aria-label`, the visible label IS the
-// accessible name) and "active" is read via `aria-pressed`, not a
-// `dock-btn--active` class.
+// The circle+label+dot chrome is `mui-tool-dock`'s — buttons are located here
+// by their rendered `.label` text and "active" is read via `aria-pressed`.
 
 import { describe, it, expect, beforeEach } from 'vitest';
 import { signal } from '@angular/core';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
 
 import { ToolDockComponent } from './tool-dock.component';
-import { parityPlaceholders } from '../../editor/parity/editor-parity';
 import type { ToolGroup, ToolId } from '../../editor/tool-model';
+import { EditorStateService } from '../../editor/editor-state.service';
 import { LibraryStateService } from '../../state/library-state.service';
 import { defaultAdjustmentModel, type AdjustmentModel } from '../../models/adjustment-model';
 
@@ -32,6 +29,9 @@ import { defaultAdjustmentModel, type AdjustmentModel } from '../../models/adjus
 // (e.g. `editor-shell-subtool-row.spec.ts`). This isolated fixture only
 // needs the injector satisfied so `ToolDockComponent`'s `LibraryStateService`
 // dependency (Step 4) doesn't throw NG0201.
+const haptics: string[] = [];
+const EDITOR_STATE = { haptic: (event: string) => haptics.push(event) };
+
 const NO_FOCUS_LIBRARY_STATE = {
   focusedAssetId: () => null,
   adjustmentFor: () => signal(defaultAdjustmentModel()),
@@ -48,9 +48,13 @@ function render(inputs: {
   // one `it` (once per orientation) — TestBed refuses to reconfigure a
   // module it has already instantiated within the same test.
   TestBed.resetTestingModule();
+  haptics.length = 0;
   TestBed.configureTestingModule({
     imports: [ToolDockComponent],
-    providers: [{ provide: LibraryStateService, useValue: NO_FOCUS_LIBRARY_STATE }],
+    providers: [
+      { provide: LibraryStateService, useValue: NO_FOCUS_LIBRARY_STATE },
+      { provide: EditorStateService, useValue: EDITOR_STATE },
+    ],
   });
   const fixture = TestBed.createComponent(ToolDockComponent);
   fixture.componentRef.setInput('activeGroup', inputs.activeGroup ?? 'light');
@@ -75,9 +79,7 @@ function nativeEl(fixture: { nativeElement: unknown }): HTMLElement {
 }
 
 function buttons(fixture: { nativeElement: unknown }): HTMLButtonElement[] {
-  return Array.from(
-    nativeEl(fixture).querySelectorAll<HTMLButtonElement>('mui-action-button button'),
-  );
+  return Array.from(nativeEl(fixture).querySelectorAll<HTMLButtonElement>('mui-tool-dock button'));
 }
 
 function buttonFor(fixture: { nativeElement: unknown }, label: string): HTMLButtonElement {
@@ -114,6 +116,7 @@ describe('ToolDockComponent — accent dot (isModified, fix round 1)', () => {
             adjustmentFor: () => model,
           },
         },
+        { provide: EditorStateService, useValue: EDITOR_STATE },
       ],
     });
     fixture = TestBed.createComponent(ToolDockComponent);
@@ -209,9 +212,7 @@ describe('ToolDockComponent — vertical (default) orientation', () => {
     let armed: ToolId | null = null;
     fixture.componentInstance.toolChange.subscribe((t) => (armed = t));
     const healBtn = buttonFor(fixture, 'Heal');
-    expect(healBtn.disabled).toBe(false);
-    expect(healBtn.title).toBe('Heal');
-    expect(healBtn.getAttribute('aria-hidden')).toBeNull();
+    expect(healBtn.getAttribute('data-testid')).toBe('editor-dock-tool-heal');
     healBtn.click();
     expect(armed).toBe('heal');
   });
@@ -221,23 +222,8 @@ describe('ToolDockComponent — vertical (default) orientation', () => {
     let armed: ToolId | null = null;
     fixture.componentInstance.toolChange.subscribe((t) => (armed = t));
     const maskBtn = buttonFor(fixture, 'Mask');
-    expect(maskBtn.disabled).toBe(false);
-    expect(maskBtn.getAttribute('aria-hidden')).toBeNull();
     maskBtn.click();
     expect(armed).toBe('mask');
-  });
-
-  // #2449: the placeholders' label + ticket come from the parity manifest
-  // (#2448), so the dock and the manifest can't disagree about what is
-  // unavailable or why.
-  it('reads the disabled placeholders (label + ticket) from the parity manifest', () => {
-    const fixture = render({});
-    const titles = buttons(fixture)
-      .filter((b) => b.disabled)
-      .map((b) => b.title);
-    expect(titles).toEqual(
-      parityPlaceholders().map((row) => `${row.name} — coming in ${row.exception!.ticket}`),
-    );
   });
 });
 
@@ -275,7 +261,6 @@ describe('ToolDockComponent — horizontal (phone) orientation', () => {
   it('Crop is enabled and arms the crop tool (#1813 wired it; no longer a #1807 placeholder)', () => {
     const fixture = render({ orientation: 'horizontal' });
     const cropBtn = buttonFor(fixture, 'Crop');
-    expect(cropBtn.disabled).toBe(false);
 
     let toolEmitted: ToolId | null = null;
     fixture.componentInstance.toolChange.subscribe((t) => (toolEmitted = t));
@@ -305,21 +290,25 @@ describe('ToolDockComponent — horizontal (phone) orientation', () => {
     expect(curveBtn.getAttribute('aria-pressed')).toBe('true');
   });
 
-  // Regression guard for the #1807 follow-up (72px→64px dock-height fix):
-  // the horizontal bar genuinely overflows nine labelled buttons at 375px
-  // and must stay scrollable — only the scrollbar's *visual chrome* was
-  // hidden to reclaim the box-model height the gap arithmetic assumes.
-  // jsdom has no box model or real scrollbar rendering, so this cannot
-  // assert the 8px gap or the 64px bar height directly (that was verified
-  // in a real browser instead). What jsdom's CSS engine *can* confirm is
-  // that the stylesheet still declares `overflow-x: auto` on the glass
-  // wrapper — a regression that flipped it to `hidden`/`scroll`/`visible`
-  // while adding the scrollbar-hiding rules would break real scrolling and
-  // this test would catch it.
-  it('keeps overflow-x: auto on the horizontal dock (scrolling stays live; only scrollbar chrome is hidden)', () => {
+  it('lets the horizontal dock scroll sideways inside the glass card', () => {
     const fixture = render({ orientation: 'horizontal' });
-    const dockEl = nativeEl(fixture).querySelector('.dock-glass') as HTMLElement;
-    expect(getComputedStyle(dockEl).overflowX).toBe('auto');
+    const panel = nativeEl(fixture).querySelector('[data-testid="editor-tool-dock"]')!;
+    expect(panel.classList.contains('overflow-x-auto')).toBe(true);
+    expect(nativeEl(fixture).querySelector('.dock-glass--horizontal')).toBeTruthy();
+  });
+
+  it('names its group and tool buttons the way the Apple editor does', () => {
+    const fixture = render({});
+    expect(buttonFor(fixture, 'Light').getAttribute('data-testid')).toBe('editor-dock-group-light');
+    expect(buttonFor(fixture, 'Crop').getAttribute('data-testid')).toBe('editor-dock-tool-crop');
+  });
+
+  it('plays the selection haptic when an entry becomes selected, not on first render', () => {
+    const fixture = render({});
+    expect(haptics).toEqual([]);
+    fixture.componentRef.setInput('activeGroup', 'color');
+    fixture.detectChanges();
+    expect(haptics).toEqual(['switch']);
   });
 });
 
@@ -343,13 +332,16 @@ describe('ToolDockComponent — Crop entry (#1813)', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [ToolDockComponent],
-      providers: [{ provide: LibraryStateService, useValue: NO_FOCUS_LIBRARY_STATE }],
+      providers: [
+        { provide: LibraryStateService, useValue: NO_FOCUS_LIBRARY_STATE },
+        { provide: EditorStateService, useValue: EDITOR_STATE },
+      ],
     });
   });
 
-  it('renders an enabled Crop entry', () => {
+  it('renders a Crop entry', () => {
     renderCrop('light', 'exposure');
-    expect(buttonFor(fixture, 'Crop').disabled).toBe(false);
+    expect(buttonFor(fixture, 'Crop')).toBeTruthy();
   });
 
   it('clicking Crop emits toolChange("crop"), not groupChange', () => {
@@ -404,13 +396,16 @@ describe('ToolDockComponent — Presets entry (#1815)', () => {
   beforeEach(() => {
     TestBed.configureTestingModule({
       imports: [ToolDockComponent],
-      providers: [{ provide: LibraryStateService, useValue: NO_FOCUS_LIBRARY_STATE }],
+      providers: [
+        { provide: LibraryStateService, useValue: NO_FOCUS_LIBRARY_STATE },
+        { provide: EditorStateService, useValue: EDITOR_STATE },
+      ],
     });
   });
 
-  it('renders an enabled Presets entry', () => {
+  it('renders a Presets entry', () => {
     renderPresets(false, false);
-    expect(buttonFor(fixture, 'Presets').disabled).toBe(false);
+    expect(buttonFor(fixture, 'Presets')).toBeTruthy();
   });
 
   it('clicking Presets emits presetsPanelToggle, not curvePanelToggle', () => {
@@ -487,21 +482,12 @@ describe('Apple 11-entry parity', () => {
 
   it('draws a divider before Crop', () => {
     const fixture = render({});
-    const nodes = Array.from(nativeEl(fixture).querySelectorAll('mui-divider, mui-action-button'));
-    const dividerIndex = nodes.findIndex((n) => n.tagName.toLowerCase() === 'mui-divider');
+    const nodes = Array.from(nativeEl(fixture).querySelectorAll('.divider, mui-tool-dock button'));
+    const dividerIndex = nodes.findIndex((n) => n.classList.contains('divider'));
     const cropIndex = nodes.findIndex(
       (n) => n.querySelector('.label')?.textContent?.trim() === 'Crop',
     );
     expect(dividerIndex).toBeGreaterThan(-1);
     expect(dividerIndex).toBe(cropIndex - 1);
-  });
-
-  it('leaves no entry hidden from the accessibility tree', () => {
-    // Every dock entry is live since #3409 shipped Heal (Mask shipped in
-    // #1541). A future placeholder re-arms the aria-hidden path, and this
-    // count is what makes that visible.
-    const fixture = render({});
-    const hidden = nativeEl(fixture).querySelectorAll('button[aria-hidden="true"]');
-    expect(hidden.length).toBe(0);
   });
 });

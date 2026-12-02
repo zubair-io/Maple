@@ -219,7 +219,9 @@ describe('EditorShellComponent — responsive IA (#2449)', () => {
       expect(
         fixture.nativeElement.querySelector('[role="toolbar"][aria-label="Editor top bar"]'),
       ).not.toBeNull();
-      expect(fixture.nativeElement.querySelector('nav[aria-label="Editor tools"]')).not.toBeNull();
+      expect(
+        fixture.nativeElement.querySelector('[role="toolbar"][aria-label="Editor tools"]'),
+      ).not.toBeNull();
     }, 20000);
 
     it('phone exposes the same regions in the same order, with the bottom dock and no filmstrip', () => {

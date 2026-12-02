@@ -187,9 +187,6 @@ describe('EditorShellComponent — HSL / color-mix port (epic #1807 slice 4)', (
     TestBed.resetTestingModule();
   });
 
-  // `mui-action-button` (#3046) carries no `aria-label` — its visible
-  // `.label` span IS the accessible name — so these match on that text
-  // rather than a `[aria-label="..."]` attribute selector.
   function dockButtonByLabel(label: string): HTMLButtonElement {
     const buttons = Array.from(
       fixture.nativeElement.querySelectorAll('pro-tool-dock button'),

@@ -48,6 +48,8 @@ export class MuiDragBarComponent extends ScrubGestureBase {
   /** CSS `linear-gradient(...)` string. When given, an 8 px capsule filled
    * with it replaces the 1 px baseline. */
   readonly gradient = input<string | null>(null);
+  /** The spoken value, for a host that formats its own readout. */
+  readonly displayValue = input<string | null>(null);
   /** Passed through as the ruler's own `data-testid`, so an integration test
    * can find and drive the interactive element directly. */
   readonly testId = input<string | null>(null);
@@ -60,8 +62,8 @@ export class MuiDragBarComponent extends ScrubGestureBase {
     percentInRange(this.value(), this.min(), this.max(), 50),
   );
 
-  protected readonly valueText = computed(() =>
-    formatScrubValue(this.value(), this.min(), this.max()),
+  protected readonly valueText = computed(
+    () => this.displayValue() ?? formatScrubValue(this.value(), this.min(), this.max()),
   );
 
   protected scrubElement(): HTMLElement {

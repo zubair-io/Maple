@@ -1,5 +1,6 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
 import { MuiCropToolbarComponent } from '@maple-ui';
+import type { MuiCropPreset } from '@maple-ui';
 import { specimenLandscape, specimenPhoto } from './specimen-data';
 
 // Organism specimens (editing surfaces, map, communication, configuration)
@@ -22,12 +23,28 @@ export class TierOrganismsEditingComponent {
   readonly specimenLandscape = specimenLandscape;
 
   // --- Crop Toolbar ---
-  cropToolbarAspect = '4:5';
-  cropToolbarAngle = 2.5;
-  cropToolbarLastEvent = '—';
+  readonly cropPresets: readonly MuiCropPreset[] = [
+    'Free',
+    'Original',
+    '1:1',
+    '4:5',
+    '3:2',
+    '16:9',
+  ].map((label) => ({ id: label.toLowerCase(), label }));
+  readonly cropPresetId = signal('4:5');
+  readonly cropAngle = signal(2.5);
+  readonly cropLastEvent = signal('—');
+  readonly cropCanReset = computed(() => this.cropAngle() !== 0 || this.cropPresetId() !== 'free');
 
-  onCropToolbarReset(): void {
-    this.cropToolbarLastEvent = 'reset';
+  selectCropPreset(id: string): void {
+    this.cropPresetId.set(id);
+    this.cropLastEvent.set(`preset ${id}`);
+  }
+
+  resetCrop(): void {
+    this.cropPresetId.set('free');
+    this.cropAngle.set(0);
+    this.cropLastEvent.set('reset');
   }
   wizardIndex = 0;
   wizardLibraryPath = '';

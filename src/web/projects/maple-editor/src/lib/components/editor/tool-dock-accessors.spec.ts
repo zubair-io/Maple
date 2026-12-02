@@ -1,15 +1,7 @@
-// tool-dock-accessors.spec.ts — unit tests for `dockEntries()`, the
-// `MuiToolDockEntry[]` view-model `ToolDockComponent` builds for
-// `<mui-tool-dock>` (title, disabled, ariaHidden, selected, modified per
-// entry). Pulled out of tool-dock.component.spec.ts's DOM-level specs to
-// keep both files under the per-file line budget (#2311) — same split as
-// before #3046's chrome swap, just re-targeted at the entries computed
-// signal instead of the retired per-attribute ternary methods
-// (titleFor/ariaHiddenFor/etc. moved into `dockEntries()` itself).
-//
-// Kept separate from tool-dock.component.spec.ts's DOM-level specs, which
-// already confirm the template wires this computed signal into
-// `<mui-tool-dock>` correctly end to end.
+// tool-dock-accessors.spec.ts — unit tests for `dockEntries()`, the entries
+// `ToolDockComponent` builds for `<mui-tool-dock>` (selected, modified and
+// test id per entry). Kept apart from tool-dock.component.spec.ts's DOM-level
+// specs, which confirm the template passes these entries to the dock.
 
 import { describe, it, expect } from 'vitest';
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
@@ -17,6 +9,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { ToolDockComponent } from './tool-dock.component';
 import type { MuiToolDockItem } from '@maple-ui';
 import type { ToolGroup, ToolId } from '../../editor/tool-model';
+import { EditorStateService } from '../../editor/editor-state.service';
 import { LibraryStateService } from '../../state/library-state.service';
 import { defaultAdjustmentModel } from '../../models/adjustment-model';
 import { signal } from '@angular/core';
@@ -41,7 +34,10 @@ describe('ToolDockComponent — dockEntries() view-model', () => {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({
       imports: [ToolDockComponent],
-      providers: [{ provide: LibraryStateService, useValue: NO_FOCUS_LIBRARY_STATE }],
+      providers: [
+        { provide: LibraryStateService, useValue: NO_FOCUS_LIBRARY_STATE },
+        { provide: EditorStateService, useValue: { haptic: () => undefined } },
+      ],
     });
     fixture = TestBed.createComponent(ToolDockComponent);
     fixture.componentRef.setInput('activeGroup', activeGroup);
@@ -50,28 +46,11 @@ describe('ToolDockComponent — dockEntries() view-model', () => {
     fixture.detectChanges();
   }
 
-  it('title: plain label for every live entry', () => {
+  it('names group entries by their group and the rest by their id', () => {
     renderFor('light', null);
-    expect(itemFor(fixture, 'light').title).toBe('Light');
-    expect(itemFor(fixture, 'mask').title).toBe('Mask');
-    expect(itemFor(fixture, 'heal').title).toBe('Heal');
-  });
-
-  it('enabled entries stay in the accessibility tree (not hidden, labeled)', () => {
-    renderFor('light', null);
-    const item = itemFor(fixture, 'light');
-    expect(item.ariaHidden).toBe(false);
-    expect(item.disabled).toBeFalsy();
-    expect(item.label).toBe('Light');
-  });
-
-  it('every entry is in the a11y tree — no disabled placeholders remain', () => {
-    // Mask shipped in #1541 and Heal in #3409, so the dock has no dimmed,
-    // aria-hidden entry left. A future placeholder re-arms that path.
-    renderFor('light', null);
-    const item = itemFor(fixture, 'heal');
-    expect(item.ariaHidden).toBe(false);
-    expect(item.disabled).toBeFalsy();
+    expect(itemFor(fixture, 'light').testId).toBe('editor-dock-group-light');
+    expect(itemFor(fixture, 'curve').testId).toBe('editor-dock-tool-curve');
+    expect(itemFor(fixture, 'heal').testId).toBe('editor-dock-tool-heal');
   });
 
   it('a group entry is selected only while its group is active and no dock tool is armed', () => {
@@ -84,12 +63,5 @@ describe('ToolDockComponent — dockEntries() view-model', () => {
     renderFor('light', null, true);
     expect(itemFor(fixture, 'curve').selected).toBe(true);
     expect(itemFor(fixture, 'light').selected).toBe(true);
-  });
-
-  it('marks panel entries with panel: true so the dock treats them as toggles', () => {
-    renderFor('light', null);
-    expect(itemFor(fixture, 'curve').panel).toBe(true);
-    expect(itemFor(fixture, 'presets').panel).toBe(true);
-    expect(itemFor(fixture, 'light').panel).toBeFalsy();
   });
 });

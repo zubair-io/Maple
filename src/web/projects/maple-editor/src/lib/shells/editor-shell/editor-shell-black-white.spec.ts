@@ -176,9 +176,7 @@ describe('EditorShellComponent — B&W / gray-mixer port (#276)', () => {
   // CSS attribute selector — jsdom's selector engine mis-parses an
   // unescaped `&` inside a bracketed attribute-value string (reproduced
   // standalone against node_modules/jsdom; not an app bug), and "B&W" is
-  // exactly that label. `mui-action-button` (#3046) carries no `aria-label`
-  // at all — its visible `.label` span IS the accessible name — so this
-  // matches on that instead of an attribute either way.
+  // exactly that label, so this matches on the visible `.label` text.
   function dockButton(label: string): HTMLButtonElement | null {
     const buttons = Array.from(
       fixture.nativeElement.querySelectorAll('pro-tool-dock button'),

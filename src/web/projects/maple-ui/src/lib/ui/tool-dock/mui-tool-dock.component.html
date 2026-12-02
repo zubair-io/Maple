@@ -1,19 +1,33 @@
-<div [class]="rootClass()" role="toolbar">
+<div
+  [class]="panelClass()"
+  role="toolbar"
+  aria-label="Editor tools"
+  [attr.aria-orientation]="orientation()"
+  [attr.data-testid]="testId()"
+>
   @for (entry of entries(); track $index) {
     @if (asItem(entry); as item) {
-      <mui-action-button
-        [icon]="item.icon"
-        [label]="item.label"
-        [orientation]="itemOrientation()"
-        [selected]="isSelected(item)"
-        [disabled]="item.disabled ?? false"
-        [title]="item.title ?? null"
-        [ariaHidden]="item.ariaHidden ?? false"
-        [modified]="item.modified ?? false"
-        (pressed)="select(item)"
-      />
+      <button
+        type="button"
+        class="item flex w-[52px] flex-none cursor-pointer flex-col items-center gap-1 rounded-md focus-visible:outline-2 focus-visible:outline-primary"
+        [class.is-selected]="item.selected"
+        [attr.aria-label]="item.label"
+        [attr.aria-pressed]="item.selected"
+        [attr.data-testid]="item.testId"
+        (click)="toolSelected.emit(item.id)"
+      >
+        <span [class]="circleClass(item)">
+          <mui-icon [name]="item.icon" size="xs" />
+          @if (item.modified) {
+            <span
+              class="modified-dot absolute right-[3.5px] bottom-[3.5px] h-[5px] w-[5px] rounded-full bg-primary"
+            ></span>
+          }
+        </span>
+        <span [class]="labelClass(item)" aria-hidden="true">{{ item.label }}</span>
+      </button>
     } @else {
-      <mui-divider [orientation]="dividerOrientation()" />
+      <span [class]="dividerClass()" role="separator"></span>
     }
   }
 </div>

@@ -48,10 +48,9 @@
   >
     <div
       style="
-        height: 130px;
         display: flex;
-        align-items: center;
-        justify-content: center;
+        align-items: flex-start;
+        gap: 12px;
         overflow: hidden;
         background: #1c1917;
         border-radius: 8px;
@@ -59,9 +58,17 @@
       "
     >
       <mui-tool-dock
-        [entries]="toolDockEntries"
-        [(activeId)]="toolDockActiveId"
+        [entries]="toolDockEntries()"
         orientation="vertical"
+        testId="gallery-dock-vertical"
+        (toolSelected)="selectDockTool($event)"
+      />
+      <mui-tool-dock
+        [entries]="toolDockEntries()"
+        orientation="horizontal"
+        testId="gallery-dock-horizontal"
+        (toolSelected)="selectDockTool($event)"
+        style="flex: 1; min-width: 0"
       />
     </div>
     <div>
@@ -76,7 +83,7 @@
           letter-spacing: 0.05em;
         "
       >
-        Action Button, Divider, Icon
+        Icon
       </div>
     </div>
   </div>

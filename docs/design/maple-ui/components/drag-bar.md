@@ -78,7 +78,7 @@ across the axis and the middle tick is 14 pt.
 - Web (`mui-drag-bar`):
   - Inputs: `label`, used as the accessible name; `ariaLabel`, a value-carrying name that
     replaces it; `value` (two-way), `min`, `max`, `defaultValue`, `gradient` (a CSS gradient),
-    `resetBy`, `disabled`, `testId`
+    `displayValue`, a host-formatted readout spoken as the value; `resetBy`, `disabled`, `testId`
   - Outputs: `dragStart`, `dragEnd`, `feedback`, `resetRequest`
 
 ## Accessibility

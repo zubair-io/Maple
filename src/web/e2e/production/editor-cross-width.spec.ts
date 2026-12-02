@@ -147,7 +147,7 @@ async function expectPrimaryActionsReachable(page: Page): Promise<void> {
   for (const name of TOP_BAR) {
     await expectInViewport(page.getByRole('button', { name, exact: true }), name);
   }
-  const dock = page.getByRole('navigation', { name: 'Editor tools' });
+  const dock = page.getByRole('toolbar', { name: 'Editor tools' });
   const scrolls = (await page.locator('pro-tool-dock.dock-host--horizontal').count()) > 0;
   for (const name of DOCK) {
     await expectInViewport(
@@ -309,7 +309,7 @@ for (const viewport of VIEWPORTS) {
       page,
     }, testInfo) => {
       await openEditor(page);
-      const dock = page.getByRole('navigation', { name: 'Editor tools' });
+      const dock = page.getByRole('toolbar', { name: 'Editor tools' });
       // Every slider the manifest promises per group is exposed by name.
       for (const group of GROUPS) {
         const label = group[0].toUpperCase() + group.slice(1);
@@ -454,7 +454,7 @@ test('touch: tools and compare by tap — phone', async ({ browser }, testInfo) 
   const page = await context.newPage();
   try {
     await openEditor(page);
-    const dock = page.getByRole('navigation', { name: 'Editor tools' });
+    const dock = page.getByRole('toolbar', { name: 'Editor tools' });
     const color = dock.getByRole('button', { name: 'Color', exact: true });
     const box = (await color.boundingBox())!;
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);

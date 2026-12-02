@@ -123,7 +123,7 @@ test('Hosted editor commits Undo/Redo and Auto as visible, bounded, persistent a
   // plain buttons (aria-current="page"), not a WAI-ARIA tablist — the former
   // role="tab" markup was retired for being accessibility-incomplete (see
   // control-card.component.html).
-  const dock = page.getByRole('navigation', { name: 'Editor tools' });
+  const dock = page.getByRole('toolbar', { name: 'Editor tools' });
   await dock.getByRole('button', { name: 'Color', exact: true }).click();
   await expect(undo).toBeEnabled();
   const tint = page.getByRole('slider', { name: 'Tint' });

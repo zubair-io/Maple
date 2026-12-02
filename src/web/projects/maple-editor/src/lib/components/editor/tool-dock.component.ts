@@ -24,17 +24,13 @@
 // overlay is `MaskOverlayComponent`, the panel `MaskPanelComponent`).
 // Heal arms the Heal tool directly (#3409 — the deterministic clone / heal
 // brush; the overlay is `RetouchOverlayComponent`, the panel
-// `RetouchPanelComponent`). No dock entry is a disabled placeholder any
-// more; the `parityPlaceholders()` path below stays because it is the
-// manifest-driven mechanism a FUTURE placeholder would use, and it renders
-// nothing while the manifest lists none.
+// `RetouchPanelComponent`).
 //
-// The circle+label+dot glass chrome itself (#3046) now lives in
-// `mui-tool-dock`/`mui-action-button` — this wrapper's own job is building
-// the `MuiToolDockEntry[]` view-model from the ten Apple entries plus the
-// focused asset's `AdjustmentModel`, and translating the dock's generic
-// `toolSelected(id)` press back into the four typed outputs callers already
-// depend on (`groupChange`/`toolChange`/`curvePanelToggle`/`presetsPanelToggle`).
+// The chrome is `mui-tool-dock`. This host owns the selection: it builds the
+// dock's entries from the Apple list and the focused asset's
+// `AdjustmentModel`, says which are selected and which hold an edit, and
+// turns a press back into the four typed outputs its callers depend on
+// (`groupChange`/`toolChange`/`curvePanelToggle`/`presetsPanelToggle`).
 
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { MuiToolDockComponent } from '@maple-ui';
@@ -50,7 +46,7 @@ import {
 } from '../../editor/tool-model';
 import { subParamsFor } from '../../editor/tool-sub-param';
 import { GEOMETRY_SLIDERS } from './geometry-panel.component';
-import { parityPlaceholders } from '../../editor/parity/editor-parity';
+import { EditorStateService } from '../../editor/editor-state.service';
 import { LibraryStateService } from '../../state/library-state.service';
 import {
   defaultGeneratedAdjustmentModel,
@@ -85,30 +81,12 @@ export interface DockEntry {
    *  tool that renders inside the control card (Film) keeps its group lit,
    *  matching Apple, where the group button follows `armedGroup`. */
   exclusive?: boolean;
-  /** If true, entry is shown but non-interactive (coming in a later milestone). */
-  disabled?: boolean;
-  /** Code comment indicating the milestone ticket for disabled items. */
-  ticket?: string;
   /** If true, clicking this entry opens a floating panel rather than switching a group. */
   panel?: boolean;
   /** Draw a divider above this entry — separates the four group entries
    *  from the special tools (ToolDock.swift:34). */
   divideBefore?: boolean;
 }
-
-/** Icons are presentation, so they stay here; everything else about a
- *  placeholder (label, disabled, ticket) is read from the parity manifest.
- *  Empty today — Mask shipped in #1541 and Heal in #3409 — so the map is
- *  the slot the next placeholder's icon goes in, not stale data. */
-const PLACEHOLDER_ICONS: Readonly<Record<string, MapleIconName>> = {};
-
-const PLACEHOLDER_ENTRIES: readonly DockEntry[] = parityPlaceholders().map((row) => ({
-  id: row.id.replace(/^shell\.placeholder-/, ''),
-  icon: PLACEHOLDER_ICONS[row.id] ?? 'tool-dehaze',
-  label: row.name,
-  disabled: true,
-  ticket: row.exception?.ticket ?? undefined,
-}));
 
 const DOCK_ENTRIES: readonly DockEntry[] = [
   { id: 'light', icon: 'tool-exposure', label: 'Light', group: 'light' },
@@ -143,7 +121,6 @@ const DOCK_ENTRIES: readonly DockEntry[] = [
   // Heal (#3409) — the clone / heal brush, same shape as Mask: the dock
   // entry arms the canvas overlay + its own panel.
   { id: 'heal', icon: 'tool-texture', label: 'Heal', tool: 'heal' },
-  ...PLACEHOLDER_ENTRIES,
 ];
 
 /** Tools whose "modified" state is not a scalar-vs-default comparison —
@@ -181,7 +158,6 @@ const EXCLUSIVE_TOOL_IDS = new Set<ToolId>(
   standalone: true,
   imports: [MuiToolDockComponent],
   templateUrl: './tool-dock.component.html',
-  styleUrl: './tool-dock.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '[class]': 'hostClass()',
@@ -201,16 +177,14 @@ export class ToolDockComponent {
       : 'flex flex-col';
   }
 
-  /** Mutually-exclusive layout pair for the glass card's vertical-column vs
-   * horizontal-bar presentation (Tailwind port #3071) — `dock-glass` and
-   * `dock-glass--horizontal` kept bare (asserted in
-   * tool-dock.component.spec.ts). */
+  /** The editor's glass card behind the dock, whose own panel is left
+   *  transparent so the blur shows through. A desktop window is tall enough
+   *  to show every tool, so the dock's height cap follows the window. `dock-glass` is asserted in
+   *  tool-dock.component.spec.ts. */
   protected dockGlassClass(): string {
     const base =
-      'dock-glass flex rounded-[var(--pro-glass-radius-card)] border-[0.5px] border-[color:var(--pro-glass-border)] bg-[color:var(--pro-glass-bg)] px-1.5 py-2 shadow-[var(--pro-glass-shadow)] [backdrop-filter:var(--pro-glass-blur)] md:rounded-[var(--pro-glass-radius-card-desktop)] md:bg-[color:var(--pro-glass-bg-heavy)] md:[backdrop-filter:var(--pro-glass-blur-heavy)]';
-    return this.orientation() === 'horizontal'
-      ? `${base} dock-glass--horizontal w-full overflow-x-auto p-1.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden`
-      : base;
+      'dock-glass flex rounded-[var(--pro-glass-radius-card)] border-[0.5px] border-[color:var(--pro-glass-border)] bg-[color:var(--pro-glass-bg)] shadow-[var(--pro-glass-shadow)] [backdrop-filter:var(--pro-glass-blur)] [--mui-tool-dock-panel:transparent] [--mui-tool-dock-max-height:calc(100dvh-6rem)] md:rounded-[var(--pro-glass-radius-card-desktop)] md:bg-[color:var(--pro-glass-bg-heavy)] md:[backdrop-filter:var(--pro-glass-blur-heavy)]';
+    return this.orientation() === 'horizontal' ? `${base} dock-glass--horizontal w-full` : base;
   }
   /** Currently active tool group. */
   activeGroup = input.required<ToolGroup>();
@@ -235,6 +209,7 @@ export class ToolDockComponent {
   presetsPanelToggle = output<void>();
 
   private libraryState = inject(LibraryStateService);
+  private readonly editor = inject(EditorStateService);
 
   /** Adjustment model for the focused asset, or null when none is focused. */
   private readonly currentAdj = computed<AdjustmentModel | null>(() => {
@@ -248,7 +223,7 @@ export class ToolDockComponent {
    *  modified state has to surface on Color's/Effects' dot. */
   isModified(entry: DockEntry): boolean {
     const adj = this.currentAdj();
-    if (!adj || entry.disabled) return false;
+    if (!adj) return false;
     const tools = entry.group
       ? TOOLS_IN_GROUP[entry.group]
       : entry.tool
@@ -323,37 +298,21 @@ export class ToolDockComponent {
     return !!entry.group && entry.group === this.activeGroup();
   }
 
-  /** Tooltip text: the label alone when enabled, or the label plus the
-   *  milestone ticket when disabled — surfaces the same info a screen
-   *  reader user loses by being routed around the disabled button. */
-  titleFor(entry: DockEntry): string {
-    return entry.disabled ? `${entry.label} — coming in ${entry.ticket}` : entry.label;
-  }
-
-  /** The `MuiToolDockEntry[]` view-model fed to `<mui-tool-dock>` — the ten
-   *  Apple entries, each carrying this frame's active/modified/hidden state,
-   *  with a divider spliced in ahead of Crop. */
-  readonly dockEntries = computed<readonly MuiToolDockEntry[]>(() => {
-    const out: MuiToolDockEntry[] = [];
-    for (const entry of DOCK_ENTRIES) {
-      if (entry.divideBefore) out.push({ divider: true });
-      out.push({
+  readonly dockEntries = computed<readonly MuiToolDockEntry[]>(() =>
+    DOCK_ENTRIES.flatMap((entry): readonly MuiToolDockEntry[] => {
+      const item: MuiToolDockEntry = {
         id: entry.id,
         icon: entry.icon,
         label: entry.label,
-        disabled: entry.disabled,
-        modified: this.isModified(entry),
         selected: this.isActive(entry),
-        panel: entry.panel,
-        ariaHidden: !!entry.disabled,
-        title: this.titleFor(entry),
-      });
-    }
-    return out;
-  });
+        modified: this.isModified(entry),
+        testId: entry.group ? `editor-dock-group-${entry.group}` : `editor-dock-tool-${entry.id}`,
+      };
+      return entry.divideBefore ? [{ divider: true }, item] : [item];
+    }),
+  );
 
   onEntryClick(entry: DockEntry): void {
-    if (entry.disabled) return;
     if (entry.panel) {
       this.firePanelToggle(entry);
       return;
@@ -372,5 +331,9 @@ export class ToolDockComponent {
   onDockToolSelected(id: string): void {
     const entry = DOCK_ENTRIES.find((e) => e.id === id);
     if (entry) this.onEntryClick(entry);
+  }
+
+  protected onBecameSelected(): void {
+    this.editor.haptic('switch');
   }
 }
