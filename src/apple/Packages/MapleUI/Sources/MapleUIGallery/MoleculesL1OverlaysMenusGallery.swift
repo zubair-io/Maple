@@ -1,5 +1,5 @@
 // MoleculesL1OverlaysMenusGallery.swift — Molecules L1 tab, catalog §2.4
-// Overlays & menus: Popover, Context Menu, Suggestion Menu, Command Menu.
+// Overlays & menus: Popover, Context Menu, Suggestion Menu.
 // Each specimen shows its trigger with the panel pinned open via a
 // `.constant(true)` binding, so the gallery's static grid can display the
 // panel content without needing per-card interaction state.
@@ -51,19 +51,4 @@ extension MoleculesL1GallerySection2 {
         }
     }
 
-    var commandMenuCard: some View {
-        GallerySpecimenCard(name: "Command Menu", purpose: "Searchable command palette", builtFrom: "Popover, Input, Icon, Text") {
-            MuiCommandMenu(
-                open: .constant(true),
-                commands: [
-                    MuiCommandItem(id: "export", label: "Export…", icon: "square.and.arrow.up", shortcut: "⌘E"),
-                    MuiCommandItem(id: "crop", label: "Crop", icon: "crop"),
-                ],
-                select: { _ in }
-            ) {
-                MuiButton(label: "Command palette", variant: .secondary, leadingIcon: "command") {}
-            }
-            .padding(.bottom, 120)
-        }
-    }
 }

@@ -1,6 +1,6 @@
-// AtomsGalleryView.swift — Atoms tab: specimen cards for all 23 atoms —
-// wave 1's 10 (catalog §1.1 Actions, §1.2 Content), wave 2's 12 (§1.3
-// Form controls, §1.4 Media, §1.5 Feedback), plus MA2's Toggle (#3055).
+// AtomsGalleryView.swift — Atoms tab: specimen cards for all 22 atoms
+// (catalog §1.1 Actions, §1.2 Content, §1.3 Form controls, §1.4 Media,
+// §1.5 Feedback).
 
 import SwiftUI
 
@@ -28,7 +28,6 @@ struct AtomsGalleryView: View {
         segmentedToggleCard
         imageCard
         remoteImageCard
-        avatarCard
         qrCodeCard
         canvasSurfaceCard
         progressCard
@@ -215,16 +214,6 @@ struct AtomsGalleryView: View {
         }
       )
       .frame(width: 96, height: 72)
-    }
-  }
-
-  private var avatarCard: some View {
-    GallerySpecimenCard(name: "Avatar", purpose: "User image with initials fallback") {
-      HStack(spacing: MuiTokens.spacingSm) {
-        MuiAvatar(name: "Ada Lovelace", presence: .online)
-        MuiAvatar(name: "Grace Hopper", presence: .offline)
-        MuiAvatar(name: "Katherine Johnson")
-      }
     }
   }
 

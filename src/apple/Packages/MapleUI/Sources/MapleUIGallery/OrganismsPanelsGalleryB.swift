@@ -1,6 +1,5 @@
 // OrganismsPanelsGalleryB.swift — Organisms §4.3 (Inspectors & panels),
-// second half: Film Panel, Presets Panel, Scopes Panel, Backlinks Panel,
-// Version History Panel, Thread Panel. See OrganismsGallerySection.swift
+// second half: Film Panel, Presets Panel, Scopes Panel. See OrganismsGallerySection.swift
 // for the tab this feeds into, and OrganismsPanelsGalleryA.swift for the
 // first seven.
 
@@ -12,9 +11,6 @@ struct OrganismsPanelsGalleryB: View {
             filmPanelCard
             presetsPanelCard
             scopesPanelCard
-            backlinksPanelCard
-            versionHistoryPanelCard
-            threadPanelCard
         }
     }
 
@@ -42,42 +38,6 @@ struct OrganismsPanelsGalleryB: View {
     private var scopesPanelCard: some View {
         GallerySpecimenCard(name: "Scopes Panel", purpose: "Pinned four-up scope stack", builtFrom: "Histogram, Waveform, Parade, Vectorscope") {
             ScopesPanelDemo()
-        }
-    }
-
-    private var backlinksPanelCard: some View {
-        GallerySpecimenCard(name: "Backlinks Panel", purpose: "Inbound references", builtFrom: "List Row, Empty State") {
-            HStack(alignment: .top, spacing: MuiTokens.spacingSm) {
-                BacklinksPanelDemo()
-                statesColumn(
-                    loading: { MuiBacklinksPanel(links: [], loading: true) },
-                    empty: { MuiBacklinksPanel(links: []) }
-                )
-            }
-        }
-    }
-
-    private var versionHistoryPanelCard: some View {
-        GallerySpecimenCard(name: "Version History Panel", purpose: "Browse and restore versions", builtFrom: "List Row, Timestamp, Button, Dialog") {
-            HStack(alignment: .top, spacing: MuiTokens.spacingSm) {
-                VersionHistoryPanelDemo()
-                statesColumn(
-                    loading: { MuiVersionHistoryPanel(versions: [], loading: true) },
-                    empty: { MuiVersionHistoryPanel(versions: []) }
-                )
-            }
-        }
-    }
-
-    private var threadPanelCard: some View {
-        GallerySpecimenCard(name: "Thread Panel", purpose: "Reply thread", builtFrom: "Chat Message, Input, Button") {
-            HStack(alignment: .top, spacing: MuiTokens.spacingSm) {
-                ThreadPanelDemo()
-                statesColumn(
-                    loading: { MuiThreadPanel(messages: [], loading: true) },
-                    empty: { MuiThreadPanel(messages: []) }
-                )
-            }
         }
     }
 
@@ -146,36 +106,3 @@ private struct ScopesPanelDemo: View {
     }
 }
 
-private struct BacklinksPanelDemo: View {
-    var body: some View {
-        MuiBacklinksPanel(links: [
-            MuiBacklinkItem(id: "1", icon: "note.text", label: "Iceland trip journal", subtitle: "3 places"),
-            MuiBacklinkItem(id: "2", icon: "rectangle.stack", label: "2026 Portfolio Board"),
-        ])
-        .frame(width: 220, height: 100)
-    }
-}
-
-private struct VersionHistoryPanelDemo: View {
-    var body: some View {
-        MuiVersionHistoryPanel(versions: [
-            MuiVersionItem(id: "1", label: "Current edit", timestampValue: Date(), current: true),
-            MuiVersionItem(id: "2", label: "Before color grade", timestampValue: Date().addingTimeInterval(-3600)),
-        ])
-        .frame(width: 220, height: 140)
-    }
-}
-
-private struct ThreadPanelDemo: View {
-    @State private var draft = ""
-    var body: some View {
-        MuiThreadPanel(
-            messages: [
-                MuiThreadMessage(id: "1", author: "Alex", sentAt: Date().addingTimeInterval(-600), text: "Can we crop tighter?"),
-                MuiThreadMessage(id: "2", author: "You", sentAt: Date().addingTimeInterval(-300), text: "Sure, on it.", own: true),
-            ],
-            draft: $draft
-        )
-        .frame(width: 220, height: 200)
-    }
-}

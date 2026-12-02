@@ -1,6 +1,6 @@
-// OrganismsCollectionsGallery.swift — Organisms §4.1 (Collections): 6
-// specimen cards — Collection Grid, List View, Timeline, Kanban Board,
-// Filmstrip, Search Results. See OrganismsGallerySection.swift for the
+// OrganismsCollectionsGallery.swift — Organisms §4.1 (Collections): 5
+// specimen cards — Collection Grid, List View, Timeline, Filmstrip,
+// Search Results. See OrganismsGallerySection.swift for the
 // tab this feeds into.
 
 import SwiftUI
@@ -11,7 +11,6 @@ struct OrganismsCollectionsGallery: View {
             collectionGridCard
             listViewCard
             timelineCard
-            kanbanBoardCard
             filmstripCard
             searchResultsCard
         }
@@ -46,19 +45,6 @@ struct OrganismsCollectionsGallery: View {
     private var timelineCard: some View {
         GallerySpecimenCard(name: "Timeline", purpose: "Date-grouped infinite scroll", builtFrom: "Collection Grid, Text, Chip Row") {
             TimelineDemo()
-        }
-    }
-
-    private var kanbanBoardCard: some View {
-        GallerySpecimenCard(name: "Kanban Board", purpose: "Drag-and-drop column board", builtFrom: "Card, Text") {
-            VStack(alignment: .leading, spacing: MuiTokens.spacingSm) {
-                KanbanBoardDemo()
-                OrganismStatesRow(
-                    loading: { MuiKanbanBoard(columns: [], loading: true).frame(height: 60) },
-                    empty: { MuiKanbanBoard(columns: []).frame(height: 60) },
-                    error: { MuiKanbanBoard(columns: [], error: "Couldn't load the board.").frame(height: 60) }
-                )
-            }
         }
     }
 
@@ -144,20 +130,6 @@ private struct TimelineDemo: View {
             selectedIds: $selected
         )
         .frame(height: 320)
-    }
-}
-
-private struct KanbanBoardDemo: View {
-    var body: some View {
-        MuiKanbanBoard(columns: [
-            MuiKanbanColumn(id: "todo", title: "To Cull", cards: [
-                MuiKanbanCard(id: "1", title: "IMG_0042.dng", subtitle: "Iceland", badgeLabel: "RAW"),
-                MuiKanbanCard(id: "2", title: "IMG_0043.dng", subtitle: "Iceland"),
-            ]),
-            MuiKanbanColumn(id: "picked", title: "Picked", cards: [MuiKanbanCard(id: "3", title: "IMG_0050.dng")]),
-            MuiKanbanColumn(id: "final", title: "Final Selects", cards: []),
-        ])
-        .frame(height: 220)
     }
 }
 

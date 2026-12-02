@@ -1,6 +1,6 @@
 // MuiSplitLayout.swift — Maple UI Templates (unified-component-catalog.md
-// §5). Three-region layout: Sidebar, Center, Detail. Backs the Browse,
-// Editor, Document, and Chat pages (§6). Regions only — no content of its
+// §5). Three-region layout: Sidebar, Center, Detail. Backs the Browse
+// and Editor pages (§6). Regions only — no content of its
 // own.
 //
 // Sidebar and Detail are draggable-resizable (a `DragGesture` on a 1pt
@@ -29,7 +29,7 @@ public struct MuiSplitLayout<Sidebar: View, Center: View, Detail: View>: View {
     public let sidebarMax: Double
 
     /// Whether the Detail region is in use at all — a caller with nothing
-    /// to put there (e.g. Chat with no thread open) sets this false rather
+    /// to put there sets this false rather
     /// than projecting an empty region.
     public let showDetail: Bool
     @Binding public var detailWidth: Double

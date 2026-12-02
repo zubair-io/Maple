@@ -1,5 +1,5 @@
 // MuiAVPlayerTransport.swift — the real AVFoundation wiring behind
-// MuiVideoPlayer/MuiAudioPlayer when given a `url` (unified-component-
+// MuiVideoPlayer when given a `url` (unified-component-
 // catalog.md §2.7). AVPlayer has no declarative event-binding API the way
 // a web `<video>`/`<audio>` element does (`onloadedmetadata`,
 // `ontimeupdate`, `onplay`, `onpause`, `onended`), so this controller

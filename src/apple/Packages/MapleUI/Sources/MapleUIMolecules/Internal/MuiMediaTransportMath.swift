@@ -1,5 +1,5 @@
-// MuiMediaTransportMath.swift — pure transport math shared by
-// MuiVideoPlayer and MuiAudioPlayer (unified-component-catalog.md §2.7).
+// MuiMediaTransportMath.swift — pure transport math for
+// MuiVideoPlayer (unified-component-catalog.md §2.7).
 // Mirrors the web reference's `media-transport.ts` free functions
 // (`formatDuration`, `computeProgressPercent`, `computeSeekTime`).
 

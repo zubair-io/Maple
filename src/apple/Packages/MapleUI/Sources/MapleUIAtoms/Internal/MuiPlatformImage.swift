@@ -1,9 +1,7 @@
-// MuiPlatformImage.swift — cross-platform local-file image decode, shared
-// by MuiImage and MuiAvatar. Both atoms need the exact same thing: turn a
-// local/blob file URL into a SwiftUI `Image` off the main thread, and fail
-// gracefully (nil) rather than throwing, so each caller's own broken/error
-// presentation decides what happens next. Factored out once a second real
-// caller (Avatar) needed it — not built ahead of need.
+// MuiPlatformImage.swift — cross-platform local-file image decode for
+// MuiImage: turn a local/blob file URL into a SwiftUI `Image` off the main
+// thread, and fail gracefully (nil) rather than throwing, so the caller's
+// own broken/error presentation decides what happens next.
 
 import SwiftUI
 

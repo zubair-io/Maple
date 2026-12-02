@@ -1,10 +1,10 @@
 // MuiMediaTransportBar.swift — the play/pause + scrubber + mm:ss row
-// shared by MuiVideoPlayer and MuiAudioPlayer (unified-component-catalog.md
+// for MuiVideoPlayer (unified-component-catalog.md
 // §2.7's "Built from: Button, Progress, Timestamp" — no dedicated glyph
 // exists for play/pause in `MuiIcon`'s SF Symbol usage elsewhere in this
 // wave, so this reaches for `play.fill`/`pause.fill` directly, same as the
 // web reference's `⏵`/`⏸` transport button). Not part of the public API
-// surface — both players compose it internally.
+// surface — the player composes it internally.
 
 import SwiftUI
 

@@ -19,8 +19,7 @@ public struct MuiSelectOption: Identifiable, Equatable, Sendable {
 }
 
 /// A single-choice dropdown for a small, fixed option set (select.md
-/// §Purpose) — settings pages, sort orders, unit pickers. Distinct from
-/// Command Menu (a searchable molecule for large option sets).
+/// §Purpose) — settings pages, sort orders, unit pickers.
 ///
 /// Wraps SwiftUI's native `Picker` in the `.menu` style rather than a
 /// custom-drawn popover, so the platform's own combobox/menu role carries
