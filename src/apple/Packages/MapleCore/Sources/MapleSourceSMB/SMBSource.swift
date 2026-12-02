@@ -425,8 +425,6 @@ struct SMBIdCacheStorage: MapleIdCacheStorage {
 // MARK: - ImageSource conformance
 
 extension SMBSource: ImageSource {
-  public nonisolated var listedProvenance: AssetRef.ThumbnailProvenance? { .smb }
-
   /// Map enumerated `SMBAsset`s to `ImageRef`. `id` is the spec-form
   /// `maple_id` hex (#1995) — see `FilesystemSource.images()`'s doc
   /// comment for why (content-addressed id shared with the server indexer
