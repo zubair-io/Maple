@@ -269,6 +269,28 @@ export class LibraryServerFolders {
    *  - Push `listing.folders` into the sidebar tree as children of the node so
    *    the lazy-expand chevron has something to reveal.
    */
+  /** Re-pulls one folder's listing from the server without navigating to it:
+   * after a move, a trash or a restore, so the grid and tree show what the
+   * server did. `childrenOnly` refreshes only the tree's children, leaving
+   * unsaved ratings and labels in the grid alone. */
+  refreshFolderListing(sourceId: string, childrenOnly = false): void {
+    if (this.store.backend !== 'self-hosted') return;
+    if (!sourceId.includes(':')) return;
+    try {
+      this.tree.swrListFolder(
+        parseAddress(sourceId),
+        (listing, fresh) => {
+          if (!fresh) return;
+          if (childrenOnly) this.tree.attachFolderChildren(sourceId, listing.folders);
+          else this._applyFolderListing(sourceId, listing);
+        },
+        () => undefined,
+      );
+    } catch {
+      // An id that does not parse as an address has nothing to refresh.
+    }
+  }
+
   private _applyFolderListing(sourceId: string, listing: FolderListing): void {
     // Purge stale assets for this source so stale address-keyed ids don't
     // linger after a rename or deletion.

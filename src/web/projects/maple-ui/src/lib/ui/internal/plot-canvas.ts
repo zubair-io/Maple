@@ -69,7 +69,7 @@ export function watchAndDraw(deps: readonly (() => unknown)[], draw: () => void)
  * shared `draw()` prologue every plot molecule sized by `width`/`height`
  * (rather than a single `size`, like vectorscope) otherwise repeats
  * verbatim. */
-function beginSizedPlotDraw(
+export function beginSizedPlotDraw(
   canvasRef: ElementRef<HTMLCanvasElement> | undefined,
   width: () => number,
   height: () => number,

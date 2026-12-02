@@ -28,7 +28,7 @@
 // the next render tick — `WebPresentSurface` has no in-place reconfigure
 // path (see `raw-gpu/src/present_chain_web.rs`).
 
-import { Injectable, signal } from '@angular/core';
+import { Injectable, computed, signal } from '@angular/core';
 import { STORAGE_KEYS, TypedStorage } from '@maple-ui/util';
 
 export type CanvasColorSpace = 'display-p3' | 'srgb';
@@ -76,6 +76,10 @@ export class CanvasColorSpacePref {
    * very first render, no async round-trip needed. */
   private readonly stored = signal<CanvasColorSpace | null>(loadStored());
 
+  /** Whether the user chose a value, as opposed to riding the gamut-probed
+   * default: what a host's settings row says about where the value came from. */
+  readonly isExplicit = computed(() => this.stored() !== null);
+
   /** The effective preference: the stored choice, else the gamut-probed
    * default. A plain METHOD, not a `computed()` (Copilot review on #3224):
    * `screenSupportsP3()` reads `window.matchMedia`, which is not a reactive
@@ -92,8 +96,6 @@ export class CanvasColorSpacePref {
 
   /** Persist the user's choice and update the live signal immediately —
    * mirrors `GpuLiveRenderGate.apply`'s idempotent no-op-on-same-value shape. */
-  // Called by the workflow comparison harness (e2e/workflow/comparison.ts) and a host settings page.
-  // fallow-ignore-next-line unused-class-member
   set(value: CanvasColorSpace): void {
     if (this.stored() === value) return;
     this.stored.set(value);
