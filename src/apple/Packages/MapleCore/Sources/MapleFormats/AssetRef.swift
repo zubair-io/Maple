@@ -94,11 +94,15 @@ public struct AssetRef: Identifiable, Sendable, Equatable, Hashable {
     /// ref's session is created — mirroring `.photoKit`'s "resolve via the
     /// live session-scoped backend" shape.
     case smb
-    /// An Immich server's photo (#6259); `stableID` is the Immich asset id.
-    /// Stateless HTTP, so the server is enough to build a store.
-    case immich(server: URL)
+    /// A photo a remote service lists. `origin` is that service's own key
+    /// for one server or account, so two of them never share an entry.
+    case remote(origin: String)
   }
   public let thumbnailProvenance: ThumbnailProvenance?
+
+  /// What the app or source that listed this asset needs to find it again:
+  /// its own type, which it casts back. Maple carries it and never reads it.
+  public let hostReference: (any Hashable & Sendable)?
 
   /// The Live Photo half this listing entry is, with its partner's filename, derived by
   /// `LivePhotoPairing` for local folders and SMB (#5544).
@@ -133,6 +137,10 @@ public struct AssetRef: Identifiable, Sendable, Equatable, Hashable {
     guard let sidecarURL else { return false }
     return FileManager.default.fileExists(atPath: sidecarURL.path)
   }
+
+  /// The thumbnail cache key of an asset with no file URL. It is the stable
+  /// id alone, so where the asset was listed from never changes it.
+  public var sourcelessThumbnailKey: String { stableID ?? displayName }
 
   public var displayName: String {
     if let override = displayNameOverride, !override.isEmpty {
@@ -283,7 +291,8 @@ public struct AssetRef: Identifiable, Sendable, Equatable, Hashable {
   public init(
     url: URL, scopeParentURL: URL? = nil, captureDate: Date? = nil,
     livePhoto: LivePhotoLink? = nil,
-    stack: RawJpegStack? = nil
+    stack: RawJpegStack? = nil,
+    hostReference: (any Hashable & Sendable)? = nil
   ) {
     self.id = UUID()
     self.primaryURL = url
@@ -296,6 +305,7 @@ public struct AssetRef: Identifiable, Sendable, Equatable, Hashable {
     self.scopeParentURL = scopeParentURL
     self.explicitIsRaw = nil
     self.thumbnailProvenance = nil
+    self.hostReference = hostReference
     self.livePhoto = livePhoto
     self.stack = stack
     self.smbPath = nil
@@ -320,6 +330,7 @@ public struct AssetRef: Identifiable, Sendable, Equatable, Hashable {
     captureDate: Date? = nil,
     explicitIsRaw: Bool? = nil,
     thumbnailProvenance: ThumbnailProvenance? = nil,
+    hostReference: (any Hashable & Sendable)? = nil,
     livePhoto: LivePhotoLink? = nil,
     stack: RawJpegStack? = nil,
     smbPath: String? = nil,
@@ -338,6 +349,7 @@ public struct AssetRef: Identifiable, Sendable, Equatable, Hashable {
     self.scopeParentURL = nil
     self.explicitIsRaw = explicitIsRaw
     self.thumbnailProvenance = thumbnailProvenance
+    self.hostReference = hostReference
     self.livePhoto = livePhoto
     self.stack = stack
     self.smbPath = smbPath
@@ -346,6 +358,7 @@ public struct AssetRef: Identifiable, Sendable, Equatable, Hashable {
 
   public static func == (lhs: AssetRef, rhs: AssetRef) -> Bool {
     lhs.id == rhs.id
+      && lhs.hostReference.map { AnyHashable($0) } == rhs.hostReference.map { AnyHashable($0) }
   }
 
   public func hash(into hasher: inout Hasher) {

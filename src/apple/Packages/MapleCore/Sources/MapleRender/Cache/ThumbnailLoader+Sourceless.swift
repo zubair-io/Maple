@@ -29,7 +29,7 @@ extension ThumbnailLoader {
       return await load(for: url, scopeParentURL: asset.scopeParentURL)
     }
     guard !Task.isCancelled else { return nil }
-    let key = asset.stableID ?? asset.displayName
+    let key = asset.sourcelessThumbnailKey
 
     if let hit = await ThumbnailDiskCache.shared.thumbnailData(forKey: key) {
       return hit

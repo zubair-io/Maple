@@ -126,6 +126,20 @@ public protocol ImageSource: Actor {
   /// Persist a sidecar atomically (temp + rename). Throws if the source is
   /// read-only.
   func writeXMP(_ sidecar: Sidecar, for ref: ImageRef) async throws
+
+  /// The provenance every asset this source lists carries. `nil` leaves the
+  /// asset to be resolved from its URL or the source on screen.
+  nonisolated var listedProvenance: AssetRef.ThumbnailProvenance? { get }
+
+  /// What this source needs to find `ref` again, attached to the listed
+  /// asset as `AssetRef.hostReference`.
+  nonisolated func hostReference(for ref: ImageRef) -> (any Hashable & Sendable)?
+}
+
+extension ImageSource {
+  public nonisolated var listedProvenance: AssetRef.ThumbnailProvenance? { nil }
+
+  public nonisolated func hostReference(for ref: ImageRef) -> (any Hashable & Sendable)? { nil }
 }
 
 // MARK: - ImageSource default write-back

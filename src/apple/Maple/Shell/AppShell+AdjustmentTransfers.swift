@@ -42,7 +42,7 @@ extension AppShell {
         else { throw BatchAdjustmentError.wrongLibrary }
         return SMBSidecarStore(source: smb, ref: ref)
       case .immich(let server, _):
-        guard asset.thumbnailProvenance == .immich(server: server),
+        guard asset.immichServer == server,
           let client = ImmichServerStore.client(for: server)
         else { throw BatchAdjustmentError.wrongLibrary }
         return try ImmichSidecarStore(server: server, assetID: id, client: client)
@@ -70,16 +70,20 @@ extension AppShell {
         if case .smbShare = selection { throw CocoaError(.fileNoSuchFile) }
         guard let source else { throw BatchAdjustmentError.wrongLibrary }
         let provenance: AssetRef.ThumbnailProvenance
+        let hostReference: (any Hashable & Sendable)?
         switch selection {
-        case .photosFilter: provenance = .photoKit
-        case .smbShare: provenance = .smb
-        case .immich(let server, _): provenance = .immich(server: server)
+        case .photosFilter: (provenance, hostReference) = (.photoKit, nil)
+        case .smbShare: (provenance, hostReference) = (.smb, nil)
+        case .immich(let server, _):
+          let reference = ImmichAssetReference(server: server)
+          (provenance, hostReference) = (reference.provenance, reference)
         default: throw BatchAdjustmentError.wrongLibrary
         }
         let ref = ImageRef(id: target.id, displayName: target.name)
         return AssetRef(
           displayName: target.name, hintExtension: target.hintExtension, stableID: target.id,
           explicitIsRaw: target.isRaw, thumbnailProvenance: provenance,
+          hostReference: hostReference,
           bytesProvider: { try await source.rawBytes(for: ref) })
       },
       session: { asset in

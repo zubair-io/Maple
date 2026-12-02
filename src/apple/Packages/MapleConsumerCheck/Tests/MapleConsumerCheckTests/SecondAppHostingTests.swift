@@ -64,6 +64,24 @@ final class SecondAppHostingTests: XCTestCase {
     XCTAssertNil(browse.currentFolderURL)
   }
 
+  func testAnotherAppsRemoteSourceListsAssetsThatCarryItsOwnReference() async throws {
+    let source = SecondAppRemoteSource(account: "second.test/ada", photos: ["41": Data([1])])
+    let browse = BrowseViewModel()
+    await browse.loadSource(source)
+    XCTAssertNil(browse.loadError)
+    let asset = try XCTUnwrap(browse.assets.first)
+    let reference = SecondAppAssetReference(account: "second.test/ada", serverID: 41)
+    XCTAssertEqual(asset.hostReference as? SecondAppAssetReference, reference)
+    XCTAssertEqual(asset.thumbnailProvenance, .remote(origin: "second.test/ada"))
+
+    let renamed = try asset.renamedSMB(to: "renamed.dng", at: "/renamed.dng", source: SMBSource())
+    XCTAssertEqual(renamed.hostReference as? SecondAppAssetReference, reference)
+
+    let item = PhotoGridItem(local: asset, source: source, overlays: GridCellOverlays())
+    XCTAssertEqual(item.id, "41")
+    XCTAssertEqual(asset.sourcelessThumbnailKey, "41")
+  }
+
   private func host(_ view: some View, file: StaticString = #filePath, line: UInt = #line) {
     #if canImport(AppKit)
       let hosting = NSHostingView(rootView: view.frame(width: size.width, height: size.height))

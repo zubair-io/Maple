@@ -170,8 +170,7 @@ public struct ExportPanel: View {
   }
 
   private var immichServer: URL? {
-    guard case .immich(let server) = session.asset.thumbnailProvenance else { return nil }
-    return server
+    session.asset.immichServer
   }
 
   private func sendToImmich(server: URL) {
