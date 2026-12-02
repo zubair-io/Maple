@@ -10,6 +10,8 @@ import Foundation
 import AMSMB2
 
 extension SMBSource {
+    public nonisolated var listedProvenance: AssetRef.ThumbnailProvenance? { .smb }
+
     /// ONE transport read at `<assetDir>/.maple/thumbs/<filename>.avif` (#2690)
     /// — see `SMBThumbCache`'s file header for the full rationale. `nil` on
     /// a miss (not connected, or the entry doesn't exist yet) runs
