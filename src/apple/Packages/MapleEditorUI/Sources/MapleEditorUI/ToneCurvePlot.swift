@@ -28,6 +28,7 @@
 import MapleRender
 import MapleCanvasUI
 import MapleTheme
+import MapleUI
 import SwiftUI
 
 struct ToneCurvePlot: View {
@@ -245,7 +246,7 @@ struct ToneCurvePlot: View {
               index: index, responders: knotResponders, fill: ProTokens.text,
               stroke: index == 0 || index == count - 1 ? Color.white.opacity(0.30) : stroke,
               strokeWidth: index == 0 || index == count - 1 ? 1 : 1.5,
-              ring: ProTokens.accent,
+              ring: MuiTokens.marker,
               label: knotLabel(
                 index: index, count: count, isPinned: index == 0 || index == count - 1),
               value: "\(Int((knot.y * 100).rounded()))",
@@ -453,7 +454,7 @@ private struct ToneCurveKnotMarker: View {
       .frame(width: 9, height: 9)
       .overlay {
         if focus.wrappedValue == index {
-          Circle().stroke(ProTokens.accent, lineWidth: 2).frame(width: 17, height: 17)
+          Circle().stroke(MuiTokens.marker, lineWidth: 2).frame(width: 17, height: 17)
         }
       }
       .focusable().focused(focus, equals: index).focusEffectDisabled()

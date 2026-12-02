@@ -11,6 +11,15 @@ final class DesignTokensTests: XCTestCase {
         XCTAssertEqual(c.b, 0x3a / 255.0, accuracy: 0.0001)
     }
 
+    func testMarkerIsTheAirportMarkerAndEqualsPrimary() {
+        let marker = Color.parseMuiHex(AirportTokens.marker)
+        let primary = Color.parseMuiHex(MapleUITokens.primary)
+        XCTAssertEqual(marker.r, primary.r)
+        XCTAssertEqual(marker.g, primary.g)
+        XCTAssertEqual(marker.b, primary.b)
+        XCTAssertEqual(MuiTokens.marker, MuiTokens.primary)
+    }
+
     func testParseHexUppercase() {
         let c = Color.parseMuiHex("#FFFFFF")
         XCTAssertEqual(c.r, 1.0, accuracy: 0.0001)

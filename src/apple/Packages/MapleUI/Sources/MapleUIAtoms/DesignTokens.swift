@@ -90,6 +90,8 @@ public enum MuiTokens {
 
     public static let primary = Color(muiToken: MapleUITokens.primary)
     public static let primaryDim = Color(muiToken: MapleUITokens.primaryDim)
+    /// Airport's selection ring, focus ring and current filmstrip frame.
+    public static let marker = Color(muiHex: AirportTokens.marker)
 
     public static let warn = Color(muiToken: MapleUITokens.warn)
 
