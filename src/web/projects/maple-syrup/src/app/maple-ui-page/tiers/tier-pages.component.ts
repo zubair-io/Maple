@@ -1,12 +1,8 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import {
   MuiPageAdminComponent,
-  MuiPageBoardComponent,
   MuiPageBrowseComponent,
-  MuiPageChatComponent,
-  MuiPageDocumentComponent,
   MuiPageEditorComponent,
-  MuiPageNotificationsComponent,
   MuiPagePairingComponent,
   MuiPagePreviewComponent,
   MuiPageSearchComponent,
@@ -35,12 +31,8 @@ import {
   selector: 'app-tier-pages',
   imports: [
     MuiPageAdminComponent,
-    MuiPageBoardComponent,
     MuiPageBrowseComponent,
-    MuiPageChatComponent,
-    MuiPageDocumentComponent,
     MuiPageEditorComponent,
-    MuiPageNotificationsComponent,
     MuiPagePairingComponent,
     MuiPagePreviewComponent,
     MuiPageSearchComponent,

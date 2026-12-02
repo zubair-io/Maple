@@ -1,12 +1,8 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import {
-  MuiAudioPlayerComponent,
-  MuiAvatarGroupComponent,
-  MuiBubbleMenuComponent,
   MuiCodeBlockComponent,
   MuiCollapsibleComponent,
   MuiCommandMenuComponent,
-  MuiConnectionGraphComponent,
   MuiContextMenuComponent,
   MuiCurvePlotComponent,
   MuiDragPreviewComponent,
@@ -25,10 +21,6 @@ import {
   MuiWaveformComponent,
 } from '@maple-ui';
 import type {
-  MuiAvatarGroupMember,
-  MuiBubbleMenuEntry,
-  MuiConnectionGraphLink,
-  MuiConnectionGraphNode,
   MuiContextMenuEntry,
   MuiCurvePoint,
   MuiLabelValueRow,
@@ -53,20 +45,16 @@ import type {
     MuiCollapsibleComponent,
     MuiPageHeaderComponent,
     MuiToolbarComponent,
-    MuiBubbleMenuComponent,
     MuiLabelValueGridComponent,
-    MuiAvatarGroupComponent,
     MuiHistogramComponent,
     MuiWaveformComponent,
     MuiParadeComponent,
     MuiVectorscopeComponent,
     MuiCurvePlotComponent,
-    MuiConnectionGraphComponent,
     MuiHeatmapLayerComponent,
     MuiMapAnnotationComponent,
     MuiPreviewImageComponent,
     MuiVideoPlayerComponent,
-    MuiAudioPlayerComponent,
     MuiDragPreviewComponent,
     MuiCodeBlockComponent,
   ],
@@ -105,23 +93,9 @@ export class TierMolecules1StructureComponent {
     { id: 'settings', icon: 'gear', label: 'Settings' },
   ];
 
-  readonly bubbleMenuEntries: readonly MuiBubbleMenuEntry[] = [
-    { id: 'bold', icon: 'edit', label: 'Bold', active: true },
-    { id: 'tag', icon: 'tag', label: 'Highlight' },
-    { divider: true },
-    { id: 'link', icon: 'share-up-square', label: 'Link' },
-  ];
-
   readonly labelValueRows: readonly MuiLabelValueRow[] = [
     { label: 'Camera', value: 'Sony A7IV' },
     { label: 'ISO', value: '400' },
-  ];
-
-  readonly avatarGroupMembers: readonly MuiAvatarGroupMember[] = [
-    { name: 'Jules' },
-    { name: 'Sarah' },
-    { name: 'Sam' },
-    { name: 'Kim' },
   ];
 
   // --- 2.6 Data plots ---
@@ -172,18 +146,6 @@ export class TierMolecules1StructureComponent {
     { x: 0.7, y: 0.85 },
     { x: 1, y: 0.95 },
   ]);
-
-  readonly connectionGraphNodes: readonly MuiConnectionGraphNode[] = [
-    { id: 'raw', label: 'RAW', x: 0.15, y: 0.2 },
-    { id: 'core', label: 'Core', x: 0.5, y: 0.5 },
-    { id: 'wasm', label: 'WASM', x: 0.85, y: 0.2 },
-    { id: 'ffi', label: 'FFI', x: 0.25, y: 0.85 },
-  ];
-  readonly connectionGraphLinks: readonly MuiConnectionGraphLink[] = [
-    { source: 'raw', target: 'core' },
-    { source: 'core', target: 'wasm' },
-    { source: 'core', target: 'ffi' },
-  ];
 
   readonly heatmapGrid: readonly (readonly number[])[] = Array.from({ length: 5 }, (_, row) =>
     Array.from({ length: 8 }, (_, col) => {

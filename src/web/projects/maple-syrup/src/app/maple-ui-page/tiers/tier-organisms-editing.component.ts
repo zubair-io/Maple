@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 import {
   MuiBackupMonitorComponent,
   MuiButtonComponent,
-  MuiChatComponent,
   MuiControlSurfaceComponent,
   MuiCropOverlayComponent,
   MuiCropToolbarComponent,
@@ -12,29 +11,22 @@ import {
   MuiImageCanvasComponent,
   MuiMapSurfaceComponent,
   MuiMobileControlBarComponent,
-  MuiNotificationFeedComponent,
   MuiPipelineMonitorComponent,
   MuiPreviewSurfaceComponent,
-  MuiRichTextEditorComponent,
   MuiSettingsSectionComponent,
   MuiSetupWizardComponent,
-  MuiStructuredDataEditorComponent,
   MuiUserManagementComponent,
-  MuiWhiteboardCanvasComponent,
   MuiWizardStepDirective,
 } from '@maple-ui';
 import type {
   MuiBackupConfig,
   MuiBackupResult,
-  MuiChatMessageData,
   MuiControlSurfaceSlider,
   MuiCropRect,
   MuiDiagnosticCheck,
   MuiManagedUser,
   MuiMapAnnotationInput,
-  MuiMentionableUser,
   MuiMobileControlBarTool,
-  MuiNotificationItem,
   MuiPairedDevice,
   MuiPipelineStage,
   MuiPreviewSurfaceItem,
@@ -42,7 +34,6 @@ import type {
   MuiSettingsSectionFieldChange,
   MuiSettingsSectionRow,
   MuiTab,
-  MuiWhiteboardStroke,
 } from '@maple-ui';
 import { specimenLandscape, specimenPhoto } from './specimen-data';
 
@@ -60,7 +51,6 @@ import { specimenLandscape, specimenPhoto } from './specimen-data';
   imports: [
     MuiBackupMonitorComponent,
     MuiButtonComponent,
-    MuiChatComponent,
     MuiControlSurfaceComponent,
     MuiCropOverlayComponent,
     MuiCropToolbarComponent,
@@ -70,15 +60,11 @@ import { specimenLandscape, specimenPhoto } from './specimen-data';
     MuiImageCanvasComponent,
     MuiMapSurfaceComponent,
     MuiMobileControlBarComponent,
-    MuiNotificationFeedComponent,
     MuiPipelineMonitorComponent,
     MuiPreviewSurfaceComponent,
-    MuiRichTextEditorComponent,
     MuiSettingsSectionComponent,
     MuiSetupWizardComponent,
-    MuiStructuredDataEditorComponent,
     MuiUserManagementComponent,
-    MuiWhiteboardCanvasComponent,
     MuiWizardStepDirective,
   ],
   templateUrl: './tier-organisms-editing.component.html',
@@ -176,36 +162,6 @@ export class TierOrganismsEditingComponent {
     this.onMobileSliderChanged({ id, value: 0 });
   }
 
-  // --- Rich Text Editor ---
-  richTextValue = '<p>Today we discussed the roadmap for the fall release.</p>';
-  richTextLastEvent = '—';
-
-  onCommandExecuted(id: string): void {
-    this.richTextLastEvent = `command → ${id}`;
-  }
-
-  // --- Whiteboard Canvas ---
-  whiteboardTool: 'pen' | 'eraser' = 'pen';
-  whiteboardStrokes: readonly MuiWhiteboardStroke[] = [];
-  whiteboardPrompt = '';
-  whiteboardLastEvent = '—';
-
-  onPromptSubmitted(text: string): void {
-    this.whiteboardLastEvent = `prompt → "${text}"`;
-  }
-
-  // --- Structured Data Editor ---
-  structuredDataValue: Record<string, string | number | boolean> = {
-    lens: '85mm f/1.4',
-    iso: 400,
-    flash: false,
-  };
-  structuredDataError: string | null = null;
-
-  onStructuredParseError(message: string | null): void {
-    this.structuredDataError = message;
-  }
-
   // --- Preview Surface ---
   readonly previewSurfaceItems: readonly MuiPreviewSurfaceItem[] = [
     { id: 'v1', kind: 'image', src: this.specimenLandscape, alt: 'Frame 1' },
@@ -237,65 +193,6 @@ export class TierOrganismsEditingComponent {
   }
   onMapHeatmapToggled(visible: boolean): void {
     this.mapHeatmapVisible = visible;
-  }
-
-  // === 4.7 Communication ===
-
-  // --- Chat ---
-  chatMessages: readonly MuiChatMessageData[] = [
-    { id: 'c1', author: 'Sam', text: 'Sounds good!', sentAt: Date.now() - 5 * 60_000, own: false },
-    { id: 'c2', author: 'You', text: 'On it 👍', sentAt: Date.now() - 4 * 60_000, own: true },
-  ];
-  chatOthersTyping = true;
-  readonly chatMentionableUsers: readonly MuiMentionableUser[] = [
-    { id: 'u1', name: 'Sam Ortiz' },
-    { id: 'u2', name: 'Priya Shah' },
-  ];
-
-  onMessageSent(text: string): void {
-    this.chatMessages = [
-      ...this.chatMessages,
-      {
-        id: `c${this.chatMessages.length + 1}`,
-        author: 'You',
-        text,
-        sentAt: Date.now(),
-        own: true,
-      },
-    ];
-  }
-
-  // --- Notification Feed ---
-  readonly notificationItems: readonly MuiNotificationItem[] = [
-    {
-      id: 'n1',
-      label: 'Jane commented on your page',
-      category: 'mentions',
-      timestamp: Date.now() - 3_600_000,
-      read: false,
-    },
-    {
-      id: 'n2',
-      label: 'Sam shared a notebook',
-      category: 'shares',
-      timestamp: Date.now() - 7_200_000,
-      read: false,
-    },
-    {
-      id: 'n3',
-      label: 'Priya mentioned you in Ballet Session',
-      category: 'mentions',
-      timestamp: Date.now() - 86_400_000,
-      read: true,
-    },
-  ];
-  notificationLastEvent = '—';
-
-  onNotificationOpened(id: string): void {
-    this.notificationLastEvent = `opened → ${id}`;
-  }
-  onNotificationMarkedRead(id: string): void {
-    this.notificationLastEvent = `read → ${id}`;
   }
 
   // === 4.8 Configuration ===

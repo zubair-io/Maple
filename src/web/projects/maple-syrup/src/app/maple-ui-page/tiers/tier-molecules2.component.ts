@@ -1,14 +1,9 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import {
-  MuiBotOutputComponent,
   MuiButtonComponent,
   MuiCardComponent,
-  MuiChatMessageComponent,
   MuiDescriptionFieldComponent,
   MuiDialogComponent,
-  MuiEmbedShellComponent,
-  MuiEndpointFormComponent,
-  MuiEventPopoverComponent,
   MuiFacesRowComponent,
   MuiFilmstripRailComponent,
   MuiFilmstripRowComponent,
@@ -18,13 +13,9 @@ import {
   MuiPreviewListComponent,
   MuiProgressStepComponent,
   MuiQrScannerComponent,
-  MuiResponseViewerComponent,
   MuiSettingsRowComponent,
-  MuiSuggestionPreviewComponent,
   MuiTextComponent,
-  MuiTodoPopoverComponent,
   MuiTranscriptBlockComponent,
-  MuiTypingIndicatorComponent,
   MuiVisionRowComponent,
 } from '@maple-ui';
 import type { MuiChip, MuiFilmstripItem, MuiPreviewItem, MuiTranscriptEntry } from '@maple-ui';
@@ -38,15 +29,10 @@ import type { MuiChip, MuiFilmstripItem, MuiPreviewItem, MuiTranscriptEntry } fr
 @Component({
   selector: 'app-tier-molecules2',
   imports: [
-    MuiBotOutputComponent,
     MuiButtonComponent,
     MuiCardComponent,
-    MuiChatMessageComponent,
     MuiDescriptionFieldComponent,
     MuiDialogComponent,
-    MuiEmbedShellComponent,
-    MuiEndpointFormComponent,
-    MuiEventPopoverComponent,
     MuiFacesRowComponent,
     MuiFilmstripRailComponent,
     MuiFilmstripRowComponent,
@@ -56,13 +42,9 @@ import type { MuiChip, MuiFilmstripItem, MuiPreviewItem, MuiTranscriptEntry } fr
     MuiPreviewListComponent,
     MuiProgressStepComponent,
     MuiQrScannerComponent,
-    MuiResponseViewerComponent,
     MuiSettingsRowComponent,
-    MuiSuggestionPreviewComponent,
     MuiTextComponent,
-    MuiTodoPopoverComponent,
     MuiTranscriptBlockComponent,
-    MuiTypingIndicatorComponent,
     MuiVisionRowComponent,
   ],
   templateUrl: './tier-molecules2.component.html',
@@ -116,10 +98,6 @@ export class TierMolecules2Component {
     { id: '1', before: 'IMG_003.NEF', after: 'ballet-003.nef' },
   ];
 
-  // --- Response Viewer ---
-  readonly responseBody = '{ "ok": true }';
-  readonly responseHeaders = 'content-type: application/json';
-
   // --- Filmstrip Row / Rail ---
   readonly filmstripItems: readonly MuiFilmstripItem[] = [
     { id: 'f1', src: this.specimenPhoto, alt: 'Frame 1' },
@@ -129,17 +107,4 @@ export class TierMolecules2Component {
   ];
   filmstripRowActiveId: string | null = 'f2';
   filmstripRailActiveId: string | null = 'f1';
-
-  // --- Chat Message ---
-  // Fixed reference instant — a live `Date.now()` in the template would make
-  // this specimen silently drift as the page stays open (same rationale as
-  // TierMolecules1FormComponent's meeting-notes timestamp fixture).
-  readonly chatSentAt = Date.now() - 2 * 60_000;
-
-  // --- Todo Popover / Event Popover ---
-  readonly priorities: readonly MuiChip[] = [
-    { id: 'low', label: 'Low' },
-    { id: 'medium', label: 'Medium' },
-    { id: 'high', label: 'High' },
-  ];
 }

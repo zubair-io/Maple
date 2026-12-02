@@ -1,9 +1,0 @@
-// Residue: `:empty::before` placeholder text — a `content:`-bearing
-// pseudo-element (Tailwind's `before:content-[...]` arbitrary utility can't
-// cleanly carry this smart-quoted, multi-word string plus an `:empty`
-// compound selector) — see TAILWIND-CONVERSION.md "Residue rules".
-
-.editor:empty::before {
-  content: 'Type "/" for a command…';
-  color: var(--color-text-muted);
-}

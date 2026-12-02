@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import {
   MuiAdjustmentsPanelComponent,
-  MuiBacklinksPanelComponent,
   MuiCollectionGridComponent,
   MuiColorGradingPanelComponent,
   MuiEnrichmentPanelComponent,
@@ -11,22 +10,18 @@ import {
   MuiHslPanelComponent,
   MuiInfoPanelComponent,
   MuiInspectorPanelComponent,
-  MuiKanbanBoardComponent,
   MuiListViewComponent,
   MuiPresetsPanelComponent,
   MuiScopesPanelComponent,
   MuiSearchComponent,
   MuiSearchResultsComponent,
   MuiSidebarComponent,
-  MuiThreadPanelComponent,
   MuiTimelineComponent,
   MuiToneCurvePanelComponent,
   MuiToolDockComponent,
-  MuiVersionHistoryPanelComponent,
 } from '@maple-ui';
 import type {
   MuiAdjustmentTab,
-  MuiBacklinkItem,
   MuiChip,
   MuiCollectionItem,
   MuiContextMenuEntry,
@@ -36,8 +31,6 @@ import type {
   MuiFilterGroup,
   MuiHslBandValue,
   MuiInfoPanelHistogram,
-  MuiKanbanCard,
-  MuiKanbanColumn,
   MuiLabelValueRow,
   MuiListViewItem,
   MuiPresetItem,
@@ -46,12 +39,10 @@ import type {
   MuiSidebarSection,
   MuiSuggestionItem,
   MuiTab,
-  MuiThreadMessage,
   MuiTimelineGroup,
   MuiToolDockEntry,
   MuiToolbarEntry,
   MuiTranscriptEntry,
-  MuiVersionItem,
 } from '@maple-ui';
 import { scopeSample, thumb } from './specimen-data';
 
@@ -69,7 +60,6 @@ import { scopeSample, thumb } from './specimen-data';
   selector: 'app-tier-organisms-collections',
   imports: [
     MuiAdjustmentsPanelComponent,
-    MuiBacklinksPanelComponent,
     MuiCollectionGridComponent,
     MuiColorGradingPanelComponent,
     MuiEnrichmentPanelComponent,
@@ -79,18 +69,15 @@ import { scopeSample, thumb } from './specimen-data';
     MuiHslPanelComponent,
     MuiInfoPanelComponent,
     MuiInspectorPanelComponent,
-    MuiKanbanBoardComponent,
     MuiListViewComponent,
     MuiPresetsPanelComponent,
     MuiScopesPanelComponent,
     MuiSearchComponent,
     MuiSearchResultsComponent,
     MuiSidebarComponent,
-    MuiThreadPanelComponent,
     MuiTimelineComponent,
     MuiToneCurvePanelComponent,
     MuiToolDockComponent,
-    MuiVersionHistoryPanelComponent,
   ],
   templateUrl: './tier-organisms-collections.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -153,31 +140,6 @@ export class TierOrganismsCollectionsComponent {
     },
   ];
   timelineSelected: readonly string[] = [];
-
-  // --- Kanban Board ---
-  readonly kanbanColumns: readonly MuiKanbanColumn[] = [
-    {
-      id: 'todo',
-      title: 'To do',
-      cards: [
-        { id: 'k1', title: 'Cull import batch' } satisfies MuiKanbanCard,
-        { id: 'k2', title: 'Tag faces' } satisfies MuiKanbanCard,
-      ],
-    },
-    {
-      id: 'doing',
-      title: 'Doing',
-      cards: [{ id: 'k3', title: 'Ballet recital', src: thumb(0) } satisfies MuiKanbanCard],
-    },
-    {
-      id: 'done',
-      title: 'Done',
-      cards: [
-        { id: 'k4', title: 'Studio portraits', src: thumb(1), badgeLabel: 'Exported' },
-        { id: 'k5', title: 'Backup to archive' },
-      ] as MuiKanbanCard[],
-    },
-  ];
 
   // --- Filmstrip ---
   readonly filmstripItems: readonly MuiFilmstripItem[] = Array.from({ length: 6 }, (_, i) => ({
@@ -446,24 +408,4 @@ export class TierOrganismsCollectionsComponent {
 
   // --- Scopes Panel ---
   readonly scopesSample: MuiScopeSample = scopeSample();
-
-  // --- Backlinks Panel ---
-  readonly backlinks: readonly MuiBacklinkItem[] = [
-    { id: 'bl1', icon: 'folder', label: 'Q3 Planning', subtitle: 'Updated 2d ago' },
-    { id: 'bl2', icon: 'folder', label: 'Team Roadmap' },
-  ];
-
-  // --- Version History Panel ---
-  readonly versions: readonly MuiVersionItem[] = [
-    { id: 'v1', label: 'Current edit', timestampValue: this.baseTime, current: true },
-    { id: 'v2', label: 'Auto-save', timestampValue: this.baseTime - 86_400_000 },
-    { id: 'v3', label: 'Initial import', timestampValue: this.baseTime - 5 * 86_400_000 },
-  ];
-
-  // --- Thread Panel ---
-  readonly threadMessages: readonly MuiThreadMessage[] = [
-    { id: 'm1', author: 'S', sentAt: this.baseTime - 2 * 60_000, text: 'Sounds good, ship it' },
-    { id: 'm2', author: 'J', sentAt: this.baseTime - 60_000, text: 'Agreed 👍', own: true },
-  ];
-  threadDraft = '';
 }
