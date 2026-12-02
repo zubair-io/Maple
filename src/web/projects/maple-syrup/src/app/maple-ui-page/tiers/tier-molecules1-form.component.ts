@@ -2,7 +2,6 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 import {
   MuiBannerComponent,
   MuiChipRowComponent,
-  MuiColorWheelComponent,
   MuiDragBarComponent,
   MuiEmptyStateComponent,
   MuiFormFieldComponent,
@@ -20,7 +19,7 @@ import {
   MuiValueChipComponent,
   MuiValueHudComponent,
 } from '@maple-ui';
-import type { MuiChip, MuiColorWheelValue, MuiPad2dValue, MuiTab, MuiToastEntry } from '@maple-ui';
+import type { MuiChip, MuiPad2dValue, MuiTab, MuiToastEntry } from '@maple-ui';
 
 // Molecules L1 (form, selection, feedback) specimens — Wave 3 Lane A
 // (#3000). Every card renders the real `mui-*` molecule, composed from the
@@ -33,7 +32,6 @@ import type { MuiChip, MuiColorWheelValue, MuiPad2dValue, MuiTab, MuiToastEntry 
   imports: [
     MuiBannerComponent,
     MuiChipRowComponent,
-    MuiColorWheelComponent,
     MuiDragBarComponent,
     MuiEmptyStateComponent,
     MuiFormFieldComponent,
@@ -65,7 +63,6 @@ export class TierMolecules1FormComponent {
   warmthValue = 0.6;
   readonly warmthGradient = 'linear-gradient(90deg, #3b82f6, #f5f2eb, #f59e0b)';
   straightenValue = 8;
-  colorWheelValue: MuiColorWheelValue = { hue: 205, saturation: 45 };
   padValue: MuiPad2dValue = { x: 0.35, y: -0.2 };
 
   // --- 2.2 Selection ---

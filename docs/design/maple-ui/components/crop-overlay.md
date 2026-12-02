@@ -16,10 +16,9 @@ it is available and on the CPU otherwise. SwiftUI keeps only the drag gesture an
 element per handle. Maple UI does not depend on the core, so it has no crop overlay: a second
 drawing in SwiftUI would be a duplicate of this one.
 
-The web is different. It has two crop overlays: the editor's own (`components/crop-overlay/`,
-drawn in SVG) and a design-system `mui-crop-overlay` with its own drawing and math, used by the
-design-system image canvas and the gallery. #6310 tracks that. Windows has `MuiCropOverlay` in
-its design system.
+The web has one crop overlay too, the editor's own (`components/crop-overlay/`, drawn in SVG).
+Its design-system `mui-crop-overlay` was removed (#6337): only the gallery reached it. Windows
+has `MuiCropOverlay` in its design system.
 
 ## Variants
 
@@ -50,8 +49,6 @@ the crop, a frame, a rule-of-thirds grid and 12 pt corner dots.
 - Apple (`CropOverlay`):
   - `state`, the editor state. The overlay reads the crop, the selected aspect preset and the
     photo's size from it, and writes the crop back.
-- Web design system (`mui-crop-overlay`): a crop rectangle in container pixels (two-way), a
-  container size and a minimum size.
 
 ## Accessibility
 

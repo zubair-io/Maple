@@ -1,29 +1,12 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import {
-  MuiAddServerModalComponent,
-  MuiBatchMetadataModalComponent,
-  MuiBatchRenameModalComponent,
   MuiButtonComponent,
   MuiExportModalComponent,
-  MuiLibraryPickerModalComponent,
-  MuiMoveToModalComponent,
-  MuiPairDeviceModalComponent,
-  MuiPanoramaMergeModalComponent,
-  MuiResultReportModalComponent,
   MuiSelectivePasteModalComponent,
 } from '@maple-ui';
 import type {
-  MuiAddServerRequest,
-  MuiBatchMetadataValues,
-  MuiBatchRenameResult,
-  MuiBatchRenameSourceItem,
   MuiExportResultBanner,
   MuiExportSettings,
-  MuiLibraryPickerEntry,
-  MuiMoveToTreeNode,
-  MuiPanoramaFrame,
-  MuiPanoramaMergeSettings,
-  MuiResultItem,
   MuiSegmentedToggleOption,
   MuiSelectivePasteGroup,
 } from '@maple-ui';
@@ -40,19 +23,7 @@ import { specimenLandscape, specimenPhoto } from './specimen-data';
 // split out to stay under the file-budget ceiling.
 @Component({
   selector: 'app-tier-organisms-modals',
-  imports: [
-    MuiAddServerModalComponent,
-    MuiBatchMetadataModalComponent,
-    MuiBatchRenameModalComponent,
-    MuiButtonComponent,
-    MuiExportModalComponent,
-    MuiLibraryPickerModalComponent,
-    MuiMoveToModalComponent,
-    MuiPairDeviceModalComponent,
-    MuiPanoramaMergeModalComponent,
-    MuiResultReportModalComponent,
-    MuiSelectivePasteModalComponent,
-  ],
+  imports: [MuiButtonComponent, MuiExportModalComponent, MuiSelectivePasteModalComponent],
   templateUrl: './tier-organisms-modals.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -88,58 +59,6 @@ export class TierOrganismsModalsComponent {
     this.exportLastEvent = `export → ${settings.format} / ${settings.colorSpace} @ q${settings.quality}`;
   }
 
-  // --- Batch Rename ---
-  batchRenameOpen = false;
-  readonly batchRenameItems: readonly MuiBatchRenameSourceItem[] = [
-    { id: 'r1', filename: 'IMG_0031.NEF', date: '2026-03-04', camera: 'Z8' },
-    { id: 'r2', filename: 'IMG_0032.NEF', date: '2026-03-04', camera: 'Z8' },
-    { id: 'r3', filename: 'IMG_0033.NEF', date: '2026-03-04', camera: 'Z8' },
-  ];
-  batchRenameLastEvent = '—';
-
-  onRenameConfirmed(result: MuiBatchRenameResult): void {
-    this.batchRenameLastEvent = `renamed ${result.mapping.length} → "${result.template}"`;
-  }
-
-  // --- Batch Metadata ---
-  batchMetadataOpen = false;
-  batchMetadataLastEvent = '—';
-
-  onApplyRequested(values: MuiBatchMetadataValues): void {
-    this.batchMetadataLastEvent = `applied — ${values.keywords.length} keyword(s), rating ${values.rating}`;
-  }
-
-  // --- Move To ---
-  moveToOpen = false;
-  readonly moveToNodes: readonly MuiMoveToTreeNode[] = [
-    { id: 'lib', parentId: null, name: 'Library', depth: 0, hasChildren: true },
-    { id: '2026', parentId: 'lib', name: '2026 Client Work', depth: 1, hasChildren: true },
-    { id: 'ballet', parentId: '2026', name: 'Ballet Session', depth: 2, hasChildren: false },
-    { id: 'wedding', parentId: '2026', name: 'Wedding — Nair', depth: 2, hasChildren: false },
-    { id: 'archive', parentId: 'lib', name: 'Archive', depth: 1, hasChildren: false },
-  ];
-  moveToSelectedId: string | null = 'ballet';
-  moveToLastEvent = '—';
-
-  onMoveConfirmed(destination: string): void {
-    this.moveToLastEvent = `moved → ${destination}`;
-  }
-
-  // --- Panorama Merge ---
-  panoramaMergeOpen = false;
-  readonly panoramaFrames: readonly MuiPanoramaFrame[] = [
-    { id: 'p1', src: this.specimenLandscape, alt: 'Frame 1' },
-    { id: 'p2', src: this.specimenLandscape, alt: 'Frame 2' },
-    { id: 'p3', src: this.specimenLandscape, alt: 'Frame 3' },
-  ];
-  panoramaMergeStitching = true;
-  panoramaMergeProgress = 45;
-  panoramaMergeLastEvent = '—';
-
-  onMergeRequested(settings: MuiPanoramaMergeSettings): void {
-    this.panoramaMergeLastEvent = `merge → ${settings.projection} / ${settings.blendMode}`;
-  }
-
   // --- Selective Paste ---
   selectivePasteOpen = false;
   selectivePasteGroups: readonly MuiSelectivePasteGroup[] = [
@@ -161,66 +80,5 @@ export class TierOrganismsModalsComponent {
 
   onPasteConfirmed(ids: readonly string[]): void {
     this.selectivePasteLastEvent = `pasted → ${ids.join(', ') || 'none'}`;
-  }
-
-  // --- Library Picker ---
-  libraryPickerOpen = false;
-  readonly libraryPickerPath: readonly string[] = ['home-server', 'Photos'];
-  readonly libraryPickerEntries: readonly MuiLibraryPickerEntry[] = [
-    { id: 'f1', name: '2026 Client Work', kind: 'folder', itemCount: 412 },
-    { id: 'f2', name: 'Archive', kind: 'folder', itemCount: 8210 },
-    { id: 'file1', name: 'contact-sheet.pdf', kind: 'file' },
-  ];
-  libraryPickerLoading = false;
-  libraryPickerError: string | null = null;
-  libraryPickerLastEvent = '—';
-
-  onLibraryEntrySelected(id: string): void {
-    this.libraryPickerLastEvent = `selected → ${id}`;
-  }
-  onLibraryFolderOpened(name: string): void {
-    this.libraryPickerLastEvent = `opened → ${name}`;
-  }
-
-  // --- Add Server ---
-  addServerOpen = false;
-  addServerHost = 'server.local:8080';
-  addServerUsername = 'ada';
-  addServerPassword = '';
-  addServerConnecting = false;
-  addServerError: string | null = null;
-  addServerLastEvent = '—';
-
-  onConnectRequested(request: MuiAddServerRequest): void {
-    this.addServerConnecting = true;
-    this.addServerLastEvent = `connect → ${request.host} as ${request.username}`;
-  }
-
-  // --- Pair Device ---
-  pairDeviceOpen = false;
-  pairDeviceStep = 0;
-  readonly pairDeviceCode = 'MPL-7F2Q-9X';
-  pairDeviceLastEvent = '—';
-
-  onPairStepChanged(step: number): void {
-    this.pairDeviceStep = step;
-    this.pairDeviceLastEvent = `step → ${step}`;
-  }
-  onPaired(code: string): void {
-    this.pairDeviceLastEvent = `paired → ${code}`;
-  }
-
-  // --- Result Report ---
-  resultReportOpen = false;
-  readonly resultReportItems: readonly MuiResultItem[] = [
-    { id: 'e1', label: 'IMG_0031.jpg', status: 'success' },
-    { id: 'e2', label: 'IMG_0032.jpg', status: 'success' },
-    { id: 'e3', label: 'IMG_0033.jpg', status: 'error', detail: 'Disk full' },
-    { id: 'e4', label: 'IMG_0034.jpg', status: 'skipped', detail: 'Already exported' },
-  ];
-  resultReportLastEvent = '—';
-
-  onRetryFailed(ids: readonly string[]): void {
-    this.resultReportLastEvent = `retry → ${ids.join(', ')}`;
   }
 }

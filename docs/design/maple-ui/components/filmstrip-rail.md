@@ -11,17 +11,13 @@ thumbnails up to a cap, so a few photos make a short rail that the host centers 
 On Apple there is one rail, `MuiFilmstripRail` (`MoleculesL2/MuiFilmstripRail.swift`), with its
 thumbnail drawn by `MuiFilmstripTile`. The editor and the preview mount it through
 `AssetFilmstripRail`, a binding in MapleEditorUI that loads each thumbnail and passes the
-editor's palette. The web has `lib/ui/filmstrip-rail/` and Windows has `MuiFilmstripRail.cs`.
-
-Apple's rail is the editor's own since it became the shared one, and differs from Web's. The
-differences are listed below, and #6310 tracks bringing Web to match.
+editor's palette. Windows has `MuiFilmstripRail.cs`. Web's design system has no filmstrip rail:
+none of Maple's web apps used it, so it was removed (#6337).
 
 ## Variants
 
 There is one variant. The rail is 110 pt wide with 94 × 63 pt thumbnails, 6 pt apart, inside
 8 pt of padding and a 14 pt corner radius. Its scroll area is capped at 460 pt.
-
-Web's rail is a 96 px column of small media cells with the toggle above them.
 
 ## States
 
@@ -29,8 +25,6 @@ Web's rail is a 96 px column of small media cells with the toggle above them.
 - **Collapsed:** the panel slides fully off the leading edge and only the tab stays, with its
   chevron flipped. The slide takes 0.25 s. The thumbnails are removed while collapsed, so none
   load while hidden. The rail keeps this state itself.
-  - On the web the cells are hidden in place and the toggle stays above them; the host can read
-    and set the collapsed state.
 - **Active item:** its tile has a 2 pt `primary` inset stroke.
 - **Loading thumbnail:** the tile shows its placeholder fill until the host supplies an image.
 - **Many items:** past the cap, the thumbnails scroll inside the panel.
@@ -63,12 +57,9 @@ radius, 6 pt thumbnail gap, 36 pt tab height, 20 pt tab width.
   - `onSelect`
   - `tile`, the host's drawing of one thumbnail, given the item, whether it is active and the
     tile's shape. A host that decodes its own images returns `MuiFilmstripTile(image:…)`.
-- Web (`mui-filmstrip-rail`):
-  - Inputs: `items`, `activeId` and `collapsed` (two-way)
-  - Outputs: `activated`
 
 On Apple the host owns the selection: the rail reports a tap and does not change the active item
-itself. Web's rail sets its own `activeId`.
+itself.
 
 ## Accessibility
 

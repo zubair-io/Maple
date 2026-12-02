@@ -6,8 +6,8 @@
     <h1 class="m-0 mb-5 text-[56px] font-semibold leading-[1.1]">Unified Component Catalog</h1>
     <p class="m-0 mb-6 max-w-[820px] text-[17px] leading-[1.6] text-[#78716c]">
       Every element the two products need, grouped by what it is. Atoms are live specimens;
-      molecules are composed from them; organisms, templates and pages are shown as region diagrams
-      with what they're built from. Tokens render live from the generated single-source tables.
+      molecules are composed from them; organisms and templates are shown as region diagrams with
+      what they're built from. Tokens render live from the generated single-source tables.
     </p>
     <nav class="flex flex-wrap gap-7 border-t border-[#e7e5e4] pt-5">
       @for (tab of tabs; track tab.id) {
@@ -51,9 +51,5 @@
 
   <div class="tab-panel pt-14" [style.display]="activeTab() === 'templates' ? 'block' : 'none'">
     <app-tier-templates />
-  </div>
-
-  <div class="tab-panel pt-14" [style.display]="activeTab() === 'pages' ? 'block' : 'none'">
-    <app-tier-pages />
   </div>
 </main>

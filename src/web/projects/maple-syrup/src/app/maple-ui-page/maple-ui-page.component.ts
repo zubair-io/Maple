@@ -9,7 +9,6 @@ import { TierOrganismsCollectionsComponent } from './tiers/tier-organisms-collec
 import { TierOrganismsEditingComponent } from './tiers/tier-organisms-editing.component';
 import { TierOrganismsModalsComponent } from './tiers/tier-organisms-modals.component';
 import { TierTemplatesComponent } from './tiers/tier-templates.component';
-import { TierPagesComponent } from './tiers/tier-pages.component';
 
 export type CatalogTab =
   | 'tokens'
@@ -17,8 +16,7 @@ export type CatalogTab =
   | 'molecules1'
   | 'molecules2'
   | 'organisms'
-  | 'templates'
-  | 'pages';
+  | 'templates';
 
 export const CATALOG_TABS: readonly { readonly id: CatalogTab; readonly label: string }[] = [
   { id: 'tokens', label: '0 Tokens' },
@@ -27,7 +25,6 @@ export const CATALOG_TABS: readonly { readonly id: CatalogTab; readonly label: s
   { id: 'molecules2', label: '3 Molecules L2' },
   { id: 'organisms', label: '4 Organisms' },
   { id: 'templates', label: '5 Templates' },
-  { id: 'pages', label: '6 Pages' },
 ];
 
 // Public Unified Component Catalog for the Maple UI design system (#3000),
@@ -56,7 +53,6 @@ export const CATALOG_TABS: readonly { readonly id: CatalogTab; readonly label: s
     TierOrganismsModalsComponent,
     TierOrganismsEditingComponent,
     TierTemplatesComponent,
-    TierPagesComponent,
   ],
   templateUrl: './maple-ui-page.component.html',
   // Fixed height, not min-height: the global shell styles put

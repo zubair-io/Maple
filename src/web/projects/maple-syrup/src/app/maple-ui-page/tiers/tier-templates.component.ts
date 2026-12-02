@@ -1,14 +1,5 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
-import {
-  MuiAppShellComponent,
-  MuiDrawerShellComponent,
-  MuiOverlayShellComponent,
-  MuiSettingsShellComponent,
-  MuiSheetShellComponent,
-  MuiSplitLayoutComponent,
-  MuiTabShellComponent,
-} from '@maple-ui';
-import type { MuiTab } from '@maple-ui';
+import { MuiOverlayShellComponent, MuiSheetShellComponent } from '@maple-ui';
 
 // Template-tier specimens — Wave 5 (#3000). Every card now renders the real
 // `mui-*` shell inside a fixed 260x140 dark chip instead of the static
@@ -19,27 +10,8 @@ import type { MuiTab } from '@maple-ui';
 // content of their own, so there's nothing else to project.
 @Component({
   selector: 'app-tier-templates',
-  imports: [
-    MuiAppShellComponent,
-    MuiSplitLayoutComponent,
-    MuiTabShellComponent,
-    MuiSettingsShellComponent,
-    MuiOverlayShellComponent,
-    MuiSheetShellComponent,
-    MuiDrawerShellComponent,
-  ],
+  imports: [MuiOverlayShellComponent, MuiSheetShellComponent],
   templateUrl: './tier-templates.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class TierTemplatesComponent {
-  readonly tabShellTabs: readonly MuiTab[] = [
-    { id: 'timeline', label: 'Timeline' },
-    { id: 'map', label: 'Map' },
-  ];
-  tabShellActiveId = 'timeline';
-
-  sidebarWidth = 70;
-  detailWidth = 60;
-
-  drawerOpen = true;
-}
+export class TierTemplatesComponent {}

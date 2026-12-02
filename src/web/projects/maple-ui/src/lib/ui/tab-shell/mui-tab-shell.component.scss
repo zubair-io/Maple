@@ -1,9 +1,0 @@
-// Residue: phone-tier container query. Below 640px, the auto-placement tab
-// bar moves to the bottom (thumb reach) — no Tailwind utility expresses a
-// custom-breakpoint container query cleanly alongside the mutually
-// exclusive placement classes, so this stays plain CSS.
-@container (max-width: 640px) {
-  .placement-auto {
-    flex-direction: column-reverse;
-  }
-}

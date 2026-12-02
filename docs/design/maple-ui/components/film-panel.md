@@ -12,11 +12,8 @@ On Apple there is one panel, `MuiFilmPanel` (`Organisms/MuiFilmPanel.swift`). It
 category chips and the selected category's looks, and its host supplies the controls underneath.
 The editor draws it through `EditorFilmLooks`, a binding in MapleEditorUI that reads the
 generated film catalog, applies a look as one undo step, and supplies the Strength
-[Living Slider](living-slider.md) while a look is applied. The web has `lib/ui/film-panel/` and
-Windows has `MuiFilmPanel.cs`.
-
-Apple's panel is the editor's own since it became the shared one, and differs from Web's. The
-differences are listed below, and #6310 tracks bringing Web to match.
+[Living Slider](living-slider.md) while a look is applied. Windows has `MuiFilmPanel.cs`. Web's
+design system has no film panel: none of Maple's web apps used it, so it was removed (#6337).
 
 ## Variants
 
@@ -26,9 +23,6 @@ differences are listed below, and #6310 tracks bringing Web to match.
 
 In both, a scrolling row of capsule chips above picks the category, and only one category's
 looks show at a time.
-
-Web's panel is a chip row over a grid of look cards with thumbnails and a Strength slider it
-draws itself, with an empty state when there are no looks.
 
 ## States
 
@@ -75,10 +69,6 @@ minimum card width.
   - `identifier`, the accessibility identifier of the panel
   - `onSelectCategory`, and `onSelectLook`, which is given the look's `id` or none for "None"
   - `footer`, the host's controls under the looks
-- Web (`mui-film-panel`):
-  - Inputs: `categories`, `looks`, and two-way `strength`, `activeCategoryId` and
-    `selectedLookId`
-  - Outputs: `looksApplied`
 
 ## Accessibility
 

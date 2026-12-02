@@ -2,23 +2,14 @@ import { ChangeDetectionStrategy, Component } from '@angular/core';
 import {
   MuiButtonComponent,
   MuiCardComponent,
-  MuiDescriptionFieldComponent,
   MuiDialogComponent,
-  MuiFacesRowComponent,
-  MuiFilmstripRailComponent,
-  MuiFilmstripRowComponent,
   MuiKeywordRowComponent,
   MuiMediaCellComponent,
-  MuiPlaceRowComponent,
-  MuiPreviewListComponent,
   MuiProgressStepComponent,
-  MuiQrScannerComponent,
   MuiSettingsRowComponent,
   MuiTextComponent,
-  MuiTranscriptBlockComponent,
-  MuiVisionRowComponent,
 } from '@maple-ui';
-import type { MuiChip, MuiFilmstripItem, MuiPreviewItem, MuiTranscriptEntry } from '@maple-ui';
+import type { MuiChip } from '@maple-ui';
 
 // Molecules L2 specimens (unified-component-catalog.md §3) — Wave 4
 // (#3000). Every card renders the real `mui-*` molecule, composed from the
@@ -31,21 +22,12 @@ import type { MuiChip, MuiFilmstripItem, MuiPreviewItem, MuiTranscriptEntry } fr
   imports: [
     MuiButtonComponent,
     MuiCardComponent,
-    MuiDescriptionFieldComponent,
     MuiDialogComponent,
-    MuiFacesRowComponent,
-    MuiFilmstripRailComponent,
-    MuiFilmstripRowComponent,
     MuiKeywordRowComponent,
     MuiMediaCellComponent,
-    MuiPlaceRowComponent,
-    MuiPreviewListComponent,
     MuiProgressStepComponent,
-    MuiQrScannerComponent,
     MuiSettingsRowComponent,
     MuiTextComponent,
-    MuiTranscriptBlockComponent,
-    MuiVisionRowComponent,
   ],
   templateUrl: './tier-molecules2.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -65,46 +47,9 @@ export class TierMolecules2Component {
   // --- Dialog ---
   dialogOpen = false;
 
-  // --- Description Field ---
-  descriptionValue = 'A dancer stretching outdoors.';
-
-  // --- Transcript Block ---
-  readonly transcriptBase = new Date('2026-01-01T10:00:00Z').getTime();
-  readonly transcriptEntries: readonly MuiTranscriptEntry[] = [
-    { id: '1', offsetMs: 4000, speaker: 'Nick', text: 'So we beat on...' },
-  ];
-
-  // --- Faces Row ---
-  readonly facesPeople: readonly MuiChip[] = [
-    { id: 'a', label: 'A' },
-    { id: 'b', label: 'B' },
-  ];
-
-  // --- Vision Row ---
-  readonly visionLabels: readonly MuiChip[] = [
-    { id: 'outdoor', label: 'outdoor' },
-    { id: 'portrait', label: 'portrait' },
-    { id: 'dance', label: 'dance' },
-  ];
-
   // --- Keyword Row ---
   readonly keywordChips: readonly MuiChip[] = [
     { id: 'family', label: 'family' },
     { id: '2026', label: '2026' },
   ];
-
-  // --- Preview List ---
-  readonly previewItems: readonly MuiPreviewItem[] = [
-    { id: '1', before: 'IMG_003.NEF', after: 'ballet-003.nef' },
-  ];
-
-  // --- Filmstrip Row / Rail ---
-  readonly filmstripItems: readonly MuiFilmstripItem[] = [
-    { id: 'f1', src: this.specimenPhoto, alt: 'Frame 1' },
-    { id: 'f2', src: this.specimenPhoto, alt: 'Frame 2' },
-    { id: 'f3', src: this.specimenPhoto, alt: 'Frame 3' },
-    { id: 'f4', src: this.specimenPhoto, alt: 'Frame 4' },
-  ];
-  filmstripRowActiveId: string | null = 'f2';
-  filmstripRailActiveId: string | null = 'f1';
 }

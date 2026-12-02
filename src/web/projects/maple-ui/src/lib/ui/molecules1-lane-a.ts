@@ -9,7 +9,6 @@ export * from './search-bar/mui-search-bar.component';
 export * from './slider/mui-slider.component';
 export * from './living-slider/mui-living-slider.component';
 export * from './drag-bar/mui-drag-bar.component';
-export * from './color-wheel/mui-color-wheel.component';
 export * from './pad-2d/mui-pad-2d.component';
 
 // 2.2 Selection

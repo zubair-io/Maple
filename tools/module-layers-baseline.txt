@@ -1,3 +1,2 @@
 # Known tier and UI/core boundary violations (tools/check_module_layers.py).
 # This list may only shrink. Format: rule|file|symbol-or-module.
-unclassified|src/web/projects/maple-ui/src/lib/ui/panorama-edges|
