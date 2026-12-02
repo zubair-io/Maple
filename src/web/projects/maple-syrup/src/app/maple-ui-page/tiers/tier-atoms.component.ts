@@ -1,7 +1,6 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import {
   MuiActionButtonComponent,
-  MuiAvatarComponent,
   MuiBadgeComponent,
   MuiButtonComponent,
   MuiCanvasSurfaceComponent,
@@ -53,7 +52,6 @@ import type { MuiListItem, MuiSegmentedToggleOption } from '@maple-ui';
     MuiSegmentedToggleComponent,
     MuiImageComponent,
     MuiRemoteImageComponent,
-    MuiAvatarComponent,
     MuiQrCodeComponent,
     MuiCanvasSurfaceComponent,
     MuiProgressComponent,

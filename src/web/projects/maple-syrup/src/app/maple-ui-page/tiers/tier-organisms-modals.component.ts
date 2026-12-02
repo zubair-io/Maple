@@ -4,7 +4,6 @@ import {
   MuiBatchMetadataModalComponent,
   MuiBatchRenameModalComponent,
   MuiButtonComponent,
-  MuiCardDetailModalComponent,
   MuiExportModalComponent,
   MuiLibraryPickerModalComponent,
   MuiMoveToModalComponent,
@@ -12,18 +11,14 @@ import {
   MuiPanoramaMergeModalComponent,
   MuiResultReportModalComponent,
   MuiSelectivePasteModalComponent,
-  MuiShareModalComponent,
-  MuiTemplateGalleryModalComponent,
 } from '@maple-ui';
 import type {
   MuiAddServerRequest,
   MuiBatchMetadataValues,
   MuiBatchRenameResult,
   MuiBatchRenameSourceItem,
-  MuiCardDetailData,
   MuiExportResultBanner,
   MuiExportSettings,
-  MuiGalleryTemplate,
   MuiLibraryPickerEntry,
   MuiMoveToTreeNode,
   MuiPanoramaFrame,
@@ -31,7 +26,6 @@ import type {
   MuiResultItem,
   MuiSegmentedToggleOption,
   MuiSelectivePasteGroup,
-  MuiShareMember,
 } from '@maple-ui';
 import { specimenLandscape, specimenPhoto } from './specimen-data';
 
@@ -51,7 +45,6 @@ import { specimenLandscape, specimenPhoto } from './specimen-data';
     MuiBatchMetadataModalComponent,
     MuiBatchRenameModalComponent,
     MuiButtonComponent,
-    MuiCardDetailModalComponent,
     MuiExportModalComponent,
     MuiLibraryPickerModalComponent,
     MuiMoveToModalComponent,
@@ -59,8 +52,6 @@ import { specimenLandscape, specimenPhoto } from './specimen-data';
     MuiPanoramaMergeModalComponent,
     MuiResultReportModalComponent,
     MuiSelectivePasteModalComponent,
-    MuiShareModalComponent,
-    MuiTemplateGalleryModalComponent,
   ],
   templateUrl: './tier-organisms-modals.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -217,54 +208,6 @@ export class TierOrganismsModalsComponent {
   }
   onPaired(code: string): void {
     this.pairDeviceLastEvent = `paired → ${code}`;
-  }
-
-  // --- Share ---
-  shareOpen = false;
-  shareMembers: readonly MuiShareMember[] = [
-    { id: 's1', name: 'Jordan Ames', role: 'Editor', avatarUrl: null },
-    { id: 's2', name: 'Sam Ortiz', role: 'Viewer', avatarUrl: null },
-  ];
-  shareLastEvent = '—';
-
-  onMemberInvited(value: string): void {
-    this.shareLastEvent = `invited → ${value}`;
-  }
-  onMemberRemoved(id: string): void {
-    this.shareMembers = this.shareMembers.filter((member) => member.id !== id);
-    this.shareLastEvent = `removed → ${id}`;
-  }
-
-  // --- Template Gallery ---
-  templateGalleryOpen = false;
-  readonly galleryTemplates: readonly MuiGalleryTemplate[] = [
-    {
-      id: 't1',
-      name: 'Golden Hour',
-      thumbnailUrl: this.specimenLandscape,
-      description: 'Warm highlights, lifted shadows',
-      category: 'Landscape',
-    },
-    {
-      id: 't2',
-      name: 'Studio Portrait',
-      thumbnailUrl: this.specimenPhoto,
-      description: 'Neutral skin tones, soft contrast',
-      category: 'Portrait',
-    },
-  ];
-  templateGalleryLastEvent = '—';
-
-  onTemplateApplied(template: MuiGalleryTemplate): void {
-    this.templateGalleryLastEvent = `applied → ${template.name}`;
-  }
-
-  // --- Card Detail ---
-  cardDetailOpen = false;
-  cardDetailLastEvent = '—';
-
-  onCardSaved(data: MuiCardDetailData): void {
-    this.cardDetailLastEvent = `saved → "${data.title}" (${data.priority ?? 'no priority'})`;
   }
 
   // --- Result Report ---

@@ -7,7 +7,6 @@
 export * from './collection-grid/mui-collection-grid.component';
 export * from './list-view/mui-list-view.component';
 export * from './timeline/mui-timeline.component';
-export * from './kanban-board/mui-kanban-board.component';
 export * from './filmstrip/mui-filmstrip.component';
 export * from './search-results/mui-search-results.component';
 
@@ -28,6 +27,3 @@ export * from './tone-curve-panel/mui-tone-curve-panel.component';
 export * from './film-panel/mui-film-panel.component';
 export * from './presets-panel/mui-presets-panel.component';
 export * from './scopes-panel/mui-scopes-panel.component';
-export * from './backlinks-panel/mui-backlinks-panel.component';
-export * from './version-history-panel/mui-version-history-panel.component';
-export * from './thread-panel/mui-thread-panel.component';

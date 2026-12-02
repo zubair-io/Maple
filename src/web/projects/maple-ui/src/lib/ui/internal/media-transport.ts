@@ -1,7 +1,7 @@
-// Shared transport logic for the Maple UI media molecules (mui-audio-player,
-// mui-video-player — unified-component-catalog.md §2.7): both are "native
-// media element + play/pause + click-to-seek scrubber + mm:ss readout", one
-// over `<audio>`, one over `<video>`. Not part of the public API surface
+// Transport logic for the Maple UI video player (mui-video-player —
+// unified-component-catalog.md §2.7): a native media element with
+// play/pause, a click-to-seek scrubber and an mm:ss readout. Not part of the
+// public API surface
 // (see ../public-api.ts).
 
 import { Directive, signal, type WritableSignal } from '@angular/core';
@@ -58,9 +58,9 @@ export function computeSeekTime(event: MouseEvent, duration: number): number | n
   return clamped * duration;
 }
 
-/** The full play/pause/scrub/mm:ss transport state + wiring shared by
- * mui-audio-player and mui-video-player — every template-bound method both
- * components expose (`playing()`, `togglePlay()`, `onPlay()`, `seek()`,
+/** The full play/pause/scrub/mm:ss transport state + wiring of
+ * mui-video-player — every template-bound method the
+ * component exposes (`playing()`, `togglePlay()`, `onPlay()`, `seek()`,
  * etc.) lives here once. An `@Directive()` abstract base (Angular's
  * supported pattern for sharing component behavior without a template —
  * same shape as `DestructiveConfirmDialogBase`) rather than a third copy of
