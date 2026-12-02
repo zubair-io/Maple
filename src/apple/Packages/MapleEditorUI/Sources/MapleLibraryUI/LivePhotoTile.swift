@@ -8,19 +8,23 @@ struct GridCornerBadges: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 3) {
-      if overlays.hidden { GridBadgePill(text: "HIDDEN") }
+      if overlays.hidden { GridBadgePill { Text("HIDDEN") } }
       if overlays.livePhoto != nil {
-        GridBadgePill(text: "LIVE").accessibilityLabel("Live Photo")
+        GridBadgePill { Text("LIVE") }.accessibilityLabel("Live Photo")
+      }
+      if let badge = overlays.badge {
+        GridBadgePill { MuiIcon(name: badge.icon, size: .xs) }
+          .accessibilityLabel(badge.accessibilityLabel)
       }
     }
   }
 }
 
-private struct GridBadgePill: View {
-  let text: String
+private struct GridBadgePill<Content: View>: View {
+  @ViewBuilder let content: Content
 
   var body: some View {
-    Text(text)
+    content
       .font(.system(size: 9, weight: .bold))
       .foregroundStyle(.white)
       .padding(.horizontal, 6)

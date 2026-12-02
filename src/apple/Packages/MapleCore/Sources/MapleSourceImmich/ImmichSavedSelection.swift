@@ -2,7 +2,7 @@ import Foundation
 
 /// An Immich timeline or album as a saved host selection: the kind Maple
 /// files it under and the JSON it keeps. The API key is in Keychain.
-public struct ImmichSavedSelection: Codable, Equatable, Sendable {
+public struct ImmichSavedSelection: Codable, Hashable, Sendable {
   public static let kind = "immich"
 
   public let server: URL

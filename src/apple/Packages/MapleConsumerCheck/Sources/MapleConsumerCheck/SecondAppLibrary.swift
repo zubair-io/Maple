@@ -1,6 +1,7 @@
 // SecondAppLibrary.swift — the library's parts, arranged by an app that is
 // not Maple. How they are laid out and navigated between is the app's own.
 
+import MapleCanvasUI
 import MapleLibrary
 import MapleLibraryUI
 import SwiftUI
@@ -49,7 +50,8 @@ public struct SecondAppLibrary: View {
       },
       selectedFolderAccessory: { folder, depth in
         AnyView(Text(folder.lastPathComponent).padding(.leading, CGFloat(depth) * 12))
-      })
+      },
+      sourceSections: { selection in AnyView(SecondAppServerSection(selection: selection)) })
   }
 
   public var body: some View {
@@ -85,5 +87,67 @@ public struct SecondAppLibrary: View {
       onAddSMB: {},
       onPickSMB: { _ in },
       onCreateSMBFolder: { _, _, _ in })
+  }
+}
+
+/// The second app's own section of the sources tree: one row per folder on
+/// its server. A row is the selected one while the tree's selection holds it.
+public struct SecondAppServerSection: View {
+  public struct Row: Hashable, Sendable {
+    public let account: String
+    public let folder: Int
+
+    public init(account: String, folder: Int) {
+      self.account = account
+      self.folder = folder
+    }
+  }
+
+  public static let rows = [1, 2].map { Row(account: "second.test/ada", folder: $0) }
+
+  @Binding var selection: LibrarySelection
+
+  public init(selection: Binding<LibrarySelection>) {
+    _selection = selection
+  }
+
+  public var body: some View {
+    VStack(alignment: .leading) {
+      ForEach(Self.rows, id: \.self) { row in
+        Button("Server folder \(row.folder)") { selection = .host(row) }
+          .fontWeight(selection == .host(row) ? .bold : .regular)
+      }
+    }
+  }
+}
+
+/// A grid of the second app's own tiles, each built from plain values with a
+/// badge for a state only that app has.
+public struct SecondAppBadgedGrid: View {
+  private let provider = ThumbnailProvider.local()
+
+  public static func items(source: SecondAppRemoteSource, assets: [AssetRef]) -> [PhotoGridItem] {
+    assets.map { asset in
+      PhotoGridItem(
+        id: asset.sourcelessThumbnailKey,
+        displayName: asset.displayName,
+        thumbnailSource: .local(asset, source: ImageSourceBox(source)),
+        overlays: GridCellOverlays(
+          badge: GridCellBadge(icon: "cloud", accessibilityLabel: "Kept on the server only")))
+    }
+  }
+
+  let items: [PhotoGridItem]
+
+  public init(items: [PhotoGridItem]) {
+    self.items = items
+  }
+
+  public var body: some View {
+    LazyVGrid(columns: [GridItem(.adaptive(minimum: 120))]) {
+      ForEach(items) { item in
+        PhotoThumbnailCell(item: item, provider: provider, displayMode: .fit)
+      }
+    }
   }
 }

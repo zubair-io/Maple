@@ -26,6 +26,21 @@ public enum OverlayStyle: Sendable, Hashable {
     case desktop
 }
 
+// MARK: - GridCellBadge
+
+/// One badge a host puts on a grid tile for a state of its own (kept on the
+/// server only, waiting to upload). Maple draws the icon and speaks the label.
+public struct GridCellBadge: Sendable, Hashable {
+    /// An icon name from the Maple UI icon registry.
+    public var icon: String
+    public var accessibilityLabel: String
+
+    public init(icon: String, accessibilityLabel: String) {
+        self.icon = icon
+        self.accessibilityLabel = accessibilityLabel
+    }
+}
+
 // MARK: - GridCellOverlays
 
 /// All the badge/state data a `PhotoThumbnailCell` needs to render its overlay
@@ -45,6 +60,8 @@ public struct GridCellOverlays: Sendable, Hashable {
     public var hidden: Bool = false
     /// Which half of a Live Photo pair this tile is, or `nil` for any other asset.
     public var livePhoto: LivePhotoLink.Role? = nil
+    /// The host's own badge, or `nil` for none.
+    public var badge: GridCellBadge? = nil
 
     public init(
         rating: Int = 0,
@@ -52,7 +69,8 @@ public struct GridCellOverlays: Sendable, Hashable {
         isVideo: Bool = false,
         style: OverlayStyle = .phone,
         hidden: Bool = false,
-        livePhoto: LivePhotoLink.Role? = nil
+        livePhoto: LivePhotoLink.Role? = nil,
+        badge: GridCellBadge? = nil
     ) {
         self.rating = rating
         self.flag = flag
@@ -60,6 +78,7 @@ public struct GridCellOverlays: Sendable, Hashable {
         self.style = style
         self.hidden = hidden
         self.livePhoto = livePhoto
+        self.badge = badge
     }
 }
 

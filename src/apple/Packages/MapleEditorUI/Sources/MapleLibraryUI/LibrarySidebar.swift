@@ -144,6 +144,7 @@ public struct LibrarySidebar: View {
   /// False while the iPhone drawer is closed: reveals then jump without
   /// animation, so the drawer opens already on the selected row (#5674).
   @Environment(\.isSidebarPresented) private var isSidebarPresented
+  @Environment(\.libraryHostSlots) private var hostSlots
 
   /// Token returned by `PhotoKitChangeObserver.subscribe` — held for the
   /// view's lifetime so we can unsubscribe in `.task`'s cancellation.
@@ -213,11 +214,8 @@ public struct LibrarySidebar: View {
     VStack(alignment: .leading, spacing: 0) {
       ScrollViewReader { proxy in
         ScrollView {
-          // Source sections with nothing connected are omitted
-          // entirely, separators included (#2925) — Settings →
-          // Sources is where they're registered and recovered.
-          // Photos is the deliberate exception; see
-          // `LibrarySidebarVM.showsPhotosSection`.
+          // A section with nothing connected is omitted, separator included (#2925).
+          // Photos is the exception: `LibrarySidebarVM.showsPhotosSection`.
           VStack(alignment: .leading, spacing: 0) {
             if shouldRenderFoldersSection {
               foldersSection
@@ -227,6 +225,10 @@ public struct LibrarySidebar: View {
             if shouldRenderConnectionsSection {
               separator
               connectionsSection
+            }
+            if let hostSections = hostSlots.sourceSections {
+              separator
+              hostSections($selection)
             }
           }
           .padding(.vertical, 4)
@@ -531,11 +533,9 @@ public struct LibrarySidebar: View {
     savedFolders = SavedFolderStore.load()
   }
 
-  /// Extract the currently-selected folder path (top-level or sub-folder)
-  /// so `FolderTreeRow` can highlight the right row at any depth.
+  /// The selected folder's path, so `FolderTreeRow` highlights the right row at any depth.
   private var selectedPathBinding: String? {
-    if case .folder(let path) = selection { return path }
-    return nil
+    if case .folder(let path) = selection { path } else { nil }
   }
 
   private func handleSelectionChange(_ newSelection: LibrarySelection, proxy: ScrollViewProxy) {
