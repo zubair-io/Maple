@@ -1,87 +1,115 @@
 // MuiInlineRenameField — Maple UI Molecules-L1 (unified-component-catalog.md
-// §2.1). Edit-in-place name: renders as static text until activated, then
-// swaps to an Input with a commit/cancel affordance. Built from Input + Text.
+// §2.1, contract inline-rename-field.md). The text field a file name turns
+// into while it is being renamed in place.
+//
+// It is the field only: a host shows its own label and mounts this while
+// editing. It holds the rename mechanics once — seeding the draft, taking
+// focus, deciding what a submit means, warning about a changed extension and
+// showing why a rename failed — and renames nothing itself: the host commits
+// and cancels through the two outputs.
 
 import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
-  ViewChild,
+  afterNextRender,
   input,
-  model,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
-import { MuiIconComponent } from '../icon/mui-icon.component';
-import { MuiInputComponent } from '../input/mui-input.component';
 import { MuiTextComponent } from '../text/mui-text.component';
+
+/** What a submit of `draft` over `original` means. */
+export type MuiRenameSubmission =
+  | { readonly kind: 'ignore' }
+  | { readonly kind: 'cancel' }
+  | { readonly kind: 'confirmExtensionChange'; readonly name: string }
+  | { readonly kind: 'commit'; readonly name: string };
+
+/** The host's test for whether two names differ in extension. */
+export type MuiChangesExtension = (original: string, proposed: string) => boolean;
+
+const NEVER_CHANGES_EXTENSION: MuiChangesExtension = () => false;
+
+export function renameSubmission(
+  original: string,
+  draft: string,
+  changesExtension: MuiChangesExtension,
+): MuiRenameSubmission {
+  const name = draft.trim();
+  if (name.length === 0) return { kind: 'ignore' };
+  if (name === original) return { kind: 'cancel' };
+  return changesExtension(original, name)
+    ? { kind: 'confirmExtensionChange', name }
+    : { kind: 'commit', name };
+}
 
 @Component({
   selector: 'mui-inline-rename-field',
   standalone: true,
-  imports: [MuiIconComponent, MuiInputComponent, MuiTextComponent],
+  imports: [MuiTextComponent],
   templateUrl: './mui-inline-rename-field.component.html',
-  host: { class: 'inline-block max-w-full' },
+  host: { class: 'block max-w-full' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MuiInlineRenameFieldComponent {
-  readonly value = model<string>('');
-  readonly ariaLabel = input<string>('Name');
-  readonly disabled = input<boolean>(false);
+  /** The name being edited. */
+  readonly filename = input.required<string>();
+  /** Names the `data-testid` of each part for this host: `-field`, `-error`,
+   * `-extension-warning`, `-extension-cancel` and `-extension-confirm`. */
+  readonly idPrefix = input<string>('rename-field');
+  /** The host's reason for the last failed commit. */
+  readonly errorText = input<string | null>(null);
+  readonly autofocus = input<boolean>(true);
+  /** Without one, no rename warns. */
+  readonly changesExtension = input<MuiChangesExtension>(NEVER_CHANGES_EXTENSION);
 
-  /** Fires with the new name once a rename is committed (Enter or blur with a change). */
-  readonly renamed = output<string>();
+  /** The new name. */
+  readonly committed = output<string>();
+  readonly cancelled = output<void>();
 
-  // Reads the atom's host element rather than adding a focus API to
-  // MuiInputComponent — this molecule owns the "focus + select on activate"
-  // behavior, the atom itself stays a plain field.
-  @ViewChild(MuiInputComponent, { read: ElementRef })
-  private inputHostRef?: ElementRef<HTMLElement>;
+  private readonly field = viewChild.required<ElementRef<HTMLInputElement>>('field');
 
-  readonly editing = signal(false);
-  readonly draft = signal('');
-  readonly justCommitted = signal(false);
+  protected readonly draft = signal('');
+  protected readonly pendingExtensionChange = signal<string | null>(null);
 
-  startEditing(): void {
-    if (this.disabled()) return;
-    this.draft.set(this.value());
-    this.editing.set(true);
-    this.justCommitted.set(false);
-    queueMicrotask(() => {
-      const control = this.inputHostRef?.nativeElement.querySelector<HTMLInputElement>('.control');
-      control?.focus();
-      control?.select();
+  constructor() {
+    afterNextRender(() => {
+      const element = this.field().nativeElement;
+      this.draft.set(this.filename());
+      element.value = this.filename();
+      if (!this.autofocus()) return;
+      element.focus();
+      element.select();
     });
   }
 
-  onDraftChange(next: string): void {
-    this.draft.set(next);
+  protected onInput(event: Event): void {
+    this.draft.set((event.target as HTMLInputElement).value);
   }
 
-  commit(): void {
-    if (!this.editing()) return;
-    const next = this.draft().trim();
-    this.editing.set(false);
-    if (next.length === 0 || next === this.value()) return;
-    this.value.set(next);
-    this.renamed.emit(next);
-    this.justCommitted.set(true);
+  protected cancel(event: Event): void {
+    event.preventDefault();
+    this.cancelled.emit();
   }
 
-  cancel(): void {
-    this.editing.set(false);
+  protected keepEditing(): void {
+    this.pendingExtensionChange.set(null);
+    this.field().nativeElement.focus();
   }
 
-  onKeydown(event: KeyboardEvent): void {
-    switch (event.key) {
-      case 'Enter':
-        event.preventDefault();
-        this.commit();
-        break;
-      case 'Escape':
-        event.preventDefault();
-        this.cancel();
-        break;
-    }
+  protected renameAnyway(name: string): void {
+    this.pendingExtensionChange.set(null);
+    this.committed.emit(name);
+  }
+
+  protected submit(event: Event): void {
+    event.preventDefault();
+    const submission = renameSubmission(this.filename(), this.draft(), this.changesExtension());
+    if (submission.kind === 'cancel') this.cancelled.emit();
+    else if (submission.kind === 'confirmExtensionChange')
+      this.pendingExtensionChange.set(submission.name);
+    else if (submission.kind === 'commit') this.committed.emit(submission.name);
   }
 }

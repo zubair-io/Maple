@@ -1,25 +1,56 @@
-<div class="mui-inline-rename-field flex items-center">
-  @if (editing()) {
-    <mui-input
-      [value]="draft()"
-      (valueChange)="onDraftChange($event)"
-      [ariaLabel]="ariaLabel()"
-      size="sm"
-      (keydown)="onKeydown($event)"
-      (focusout)="commit()"
-    />
-  } @else {
-    <button
-      type="button"
-      class="display inline-flex max-w-full cursor-text items-center gap-1 rounded-md border border-transparent px-2 py-1 text-left enabled:hover:border-border enabled:hover:bg-surface-hover disabled:cursor-default disabled:opacity-60"
-      [disabled]="disabled()"
-      [attr.aria-label]="'Rename ' + value()"
-      (click)="startEditing()"
+<div class="mui-inline-rename-field flex flex-col gap-1.5">
+  <input
+    #field
+    type="text"
+    class="field text-filename w-full min-w-0 rounded-sm border border-border-hi bg-input-bg px-2 py-1 text-text-main outline-none focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary"
+    aria-label="Filename"
+    autocapitalize="off"
+    autocomplete="off"
+    spellcheck="false"
+    [attr.data-testid]="idPrefix() + '-field'"
+    [attr.aria-invalid]="errorText() ? 'true' : null"
+    (input)="onInput($event)"
+    (keydown.enter)="submit($event)"
+    (keydown.escape)="cancel($event)"
+  />
+  @if (errorText(); as error) {
+    <mui-text
+      variant="body"
+      color="error"
+      [block]="true"
+      role="alert"
+      [attr.data-testid]="idPrefix() + '-error'"
+      >{{ error }}</mui-text
     >
-      <mui-text variant="row-label" [truncate]="true">{{ value() }}</mui-text>
-      @if (justCommitted()) {
-        <mui-icon name="check" size="xs" class="confirm flex-none text-success-text" />
-      }
-    </button>
+  }
+  @if (pendingExtensionChange(); as proposed) {
+    <div
+      class="extension-warning flex flex-col gap-1.5"
+      role="group"
+      aria-label="File extension warning"
+      [attr.data-testid]="idPrefix() + '-extension-warning'"
+    >
+      <mui-text variant="body" color="muted" [block]="true"
+        >Changing the file extension doesn't convert the file — it stays the same format.</mui-text
+      >
+      <div class="flex gap-2">
+        <button
+          type="button"
+          class="text-body cursor-pointer font-sans text-text-muted hover:text-text-main focus-visible:outline-2 focus-visible:outline-primary"
+          [attr.data-testid]="idPrefix() + '-extension-cancel'"
+          (click)="keepEditing()"
+        >
+          Cancel
+        </button>
+        <button
+          type="button"
+          class="text-body cursor-pointer font-sans text-primary hover:opacity-90 focus-visible:outline-2 focus-visible:outline-primary"
+          [attr.data-testid]="idPrefix() + '-extension-confirm'"
+          (click)="renameAnyway(proposed)"
+        >
+          Rename Anyway
+        </button>
+      </div>
+    </div>
   }
 </div>

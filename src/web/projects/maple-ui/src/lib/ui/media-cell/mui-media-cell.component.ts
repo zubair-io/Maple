@@ -3,11 +3,12 @@
 // Rating & Flags, Inline Rename Field. The core grid-cell primitive that
 // Filmstrip Row/Rail compose.
 
-import { ChangeDetectionStrategy, Component, input, model, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, model, output, signal } from '@angular/core';
 import { MuiBadgeComponent } from '../badge/mui-badge.component';
 import { MuiImageComponent } from '../image/mui-image.component';
 import { MuiInlineRenameFieldComponent } from '../inline-rename-field/mui-inline-rename-field.component';
 import { MuiRatingFlagsComponent } from '../rating-flags/mui-rating-flags.component';
+import { MuiTextComponent } from '../text/mui-text.component';
 import type { MuiRatingFlagState } from '../rating-flags/mui-rating-flags.component';
 import { handleActivationKeydown } from '../internal/activation-keydown';
 
@@ -30,6 +31,7 @@ export type MuiMediaCellLayout = 'stacked' | 'overlay';
     MuiImageComponent,
     MuiInlineRenameFieldComponent,
     MuiRatingFlagsComponent,
+    MuiTextComponent,
   ],
   templateUrl: './mui-media-cell.component.html',
   styleUrl: './mui-media-cell.component.scss',
@@ -84,6 +86,16 @@ export class MuiMediaCellComponent {
    * `asset-thumb`'s pre-migration `thumbClick` output already had. */
   readonly pressed = output<MouseEvent>();
   readonly renamed = output<string>();
+
+  /** The cell shows the name as a label and mounts the rename field while
+   * renaming. */
+  protected readonly renaming = signal(false);
+
+  protected onRenameCommitted(name: string): void {
+    this.renaming.set(false);
+    this.filename.set(name);
+    this.renamed.emit(name);
+  }
 
   onCellClick(event: MouseEvent): void {
     this.pressed.emit(event);

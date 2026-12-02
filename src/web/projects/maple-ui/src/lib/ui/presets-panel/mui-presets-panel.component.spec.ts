@@ -2,211 +2,175 @@ import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
 import { describe, expect, it } from 'vitest';
 
-import { MuiPresetsPanelComponent } from './mui-presets-panel.component';
+import { MuiPresetsPanelComponent, type MuiPresetItem } from './mui-presets-panel.component';
 
-const PRESETS = [
-  { id: 'preset-1', name: 'Warm Portrait', updatedAt: new Date('2026-01-01T00:00:00Z') },
-  { id: 'preset-2', name: 'Cool Landscape', updatedAt: new Date('2026-02-01T00:00:00Z') },
+const BUILT_IN: readonly MuiPresetItem[] = [
+  { id: 'flat', name: 'Flat', summary: '2 settings' },
+  { id: 'punchy', name: 'Punchy', summary: '4 settings' },
+];
+const SAVED: readonly MuiPresetItem[] = [
+  { id: 'p1', name: 'Moody', summary: '5 settings' },
+  { id: 'p2', name: 'Bright & Airy', summary: '1 setting' },
 ];
 
-function render(): ComponentFixture<MuiPresetsPanelComponent> {
+function render(inputs: Record<string, unknown> = {}): {
+  fixture: ComponentFixture<MuiPresetsPanelComponent>;
+  events: string[];
+  byTestId: (id: string) => HTMLElement | null;
+} {
   TestBed.configureTestingModule({ imports: [MuiPresetsPanelComponent] });
   const fixture = TestBed.createComponent(MuiPresetsPanelComponent);
-  fixture.componentRef.setInput('presets', PRESETS);
+  const all = {
+    builtIn: BUILT_IN,
+    saved: SAVED,
+    canSave: false,
+    saveHint: 'Saves 3 edited settings.',
+    ...inputs,
+  };
+  for (const [name, value] of Object.entries(all)) fixture.componentRef.setInput(name, value);
+  const events: string[] = [];
+  const panel = fixture.componentInstance;
+  panel.saveRequested.subscribe(() => events.push('save'));
+  panel.applied.subscribe((id) => events.push(`apply ${id}`));
+  panel.deleted.subscribe((id) => events.push(`delete ${id}`));
   fixture.detectChanges();
-  return fixture;
+  const byTestId = (id: string): HTMLElement | null =>
+    fixture.nativeElement.querySelector(`[data-testid="${id}"]`);
+  return { fixture, events, byTestId };
 }
 
 describe('MuiPresetsPanelComponent', () => {
-  it('shows a spinner while loading and no rows', () => {
-    TestBed.configureTestingModule({ imports: [MuiPresetsPanelComponent] });
-    const fixture = TestBed.createComponent(MuiPresetsPanelComponent);
-    fixture.componentRef.setInput('presets', PRESETS);
-    fixture.componentRef.setInput('loading', true);
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.querySelector('mui-spinner')).not.toBeNull();
-    expect(fixture.nativeElement.querySelector('mui-list-row')).toBeNull();
-  });
-
-  it('shows an empty state when there are no presets', () => {
-    TestBed.configureTestingModule({ imports: [MuiPresetsPanelComponent] });
-    const fixture = TestBed.createComponent(MuiPresetsPanelComponent);
-    fixture.componentRef.setInput('presets', []);
-    fixture.detectChanges();
-
-    expect(fixture.nativeElement.querySelector('mui-empty-state')).not.toBeNull();
-  });
-
-  it('pressing a row emits applied with its id', () => {
-    const fixture = render();
-    const applied: string[] = [];
-    fixture.componentInstance.applied.subscribe((id) => applied.push(id));
-
-    const rows = fixture.nativeElement.querySelectorAll('.mui-list-row');
-    (rows[1] as HTMLElement).click();
-
-    expect(applied).toEqual(['preset-2']);
-  });
-
-  it('delete requires a confirm-dialog round trip before emitting deleted, and never triggers apply', () => {
-    const fixture = render();
-    const applied: string[] = [];
-    const deleted: string[] = [];
-    fixture.componentInstance.applied.subscribe((id) => applied.push(id));
-    fixture.componentInstance.deleted.subscribe((id) => deleted.push(id));
-
-    const deleteButton = fixture.nativeElement.querySelectorAll(
-      '.mui-list-row mui-button button',
-    )[0] as HTMLButtonElement;
-    deleteButton.click();
-    fixture.detectChanges();
-
-    expect(applied).toEqual([]);
-    expect(deleted).toEqual([]);
-    expect(fixture.componentInstance.dialogMode()).toBe('confirmDelete');
-    expect(fixture.nativeElement.querySelector('.mui-dialog-scrim')).not.toBeNull();
-
-    const dialogButtons = fixture.nativeElement.querySelectorAll('.mui-dialog .actions button');
-    (dialogButtons[1] as HTMLButtonElement).click();
-    fixture.detectChanges();
-
-    expect(deleted).toEqual(['preset-1']);
-    expect(fixture.componentInstance.dialogMode()).toBe('none');
-  });
-
-  it('inline confirmMode flips the row itself instead of opening a dialog', () => {
-    TestBed.configureTestingModule({ imports: [MuiPresetsPanelComponent] });
-    const fixture = TestBed.createComponent(MuiPresetsPanelComponent);
-    fixture.componentRef.setInput('presets', PRESETS);
-    fixture.componentRef.setInput('confirmMode', 'inline');
-    fixture.detectChanges();
-
-    const applied: string[] = [];
-    const deleted: string[] = [];
-    fixture.componentInstance.applied.subscribe((id) => applied.push(id));
-    fixture.componentInstance.deleted.subscribe((id) => deleted.push(id));
-
-    const deleteButton = fixture.nativeElement.querySelector(
-      '[data-testid="preset-delete-preset-1"]',
-    ) as HTMLButtonElement;
-    deleteButton.click();
-    fixture.detectChanges();
-
-    // No dialog opened; the row itself flipped into its confirm state.
-    expect(fixture.componentInstance.dialogMode()).toBe('none');
-    expect(fixture.nativeElement.querySelector('.mui-dialog-scrim')).toBeNull();
-    const confirmRow = fixture.nativeElement.querySelector(
-      '[data-testid="preset-delete-confirm-row-preset-1"]',
+  it('shows a title, the hint and a Built-in and a Saved section', () => {
+    const { fixture, byTestId } = render();
+    const text: string = fixture.nativeElement.textContent;
+    expect(text).toContain('Presets');
+    expect(byTestId('preset-save-hint')!.textContent).toContain('Saves 3 edited settings.');
+    const sections = [...fixture.nativeElement.querySelectorAll('.section')].map((el) =>
+      (el as HTMLElement).textContent!.trim(),
     );
-    expect(confirmRow).not.toBeNull();
-    expect(confirmRow!.textContent).toContain('Delete');
-    expect(confirmRow!.textContent).toContain('Warm Portrait');
-
-    // The confirming row is disabled — clicking it must not apply.
-    (confirmRow as HTMLElement).click();
-    expect(applied).toEqual([]);
-
-    const confirmButton = fixture.nativeElement.querySelector(
-      '[data-testid="preset-delete-confirm-preset-1"]',
-    ) as HTMLButtonElement;
-    confirmButton.click();
-    fixture.detectChanges();
-
-    expect(deleted).toEqual(['preset-1']);
-    expect(
-      fixture.nativeElement.querySelector('[data-testid="preset-delete-confirm-row-preset-1"]'),
-    ).toBeNull();
+    expect(sections).toEqual(['Built-in', 'Saved']);
+    expect(byTestId('preset-apply-flat')!.textContent).toContain('Flat');
+    expect(byTestId('preset-apply-flat')!.textContent).toContain('2 settings');
+    expect(byTestId('preset-apply-p1')!.textContent).toContain('Moody');
   });
 
-  it('inline confirmMode: cancel returns the row to normal without deleting', () => {
-    TestBed.configureTestingModule({ imports: [MuiPresetsPanelComponent] });
-    const fixture = TestBed.createComponent(MuiPresetsPanelComponent);
-    fixture.componentRef.setInput('presets', PRESETS);
-    fixture.componentRef.setInput('confirmMode', 'inline');
-    fixture.detectChanges();
-
-    const deleted: string[] = [];
-    fixture.componentInstance.deleted.subscribe((id) => deleted.push(id));
-
-    (
-      fixture.nativeElement.querySelector(
-        '[data-testid="preset-delete-preset-1"]',
-      ) as HTMLButtonElement
-    ).click();
-    fixture.detectChanges();
-
-    (
-      fixture.nativeElement.querySelector(
-        '[data-testid="preset-delete-cancel-preset-1"]',
-      ) as HTMLButtonElement
-    ).click();
-    fixture.detectChanges();
-
-    expect(deleted).toEqual([]);
-    expect(
-      fixture.nativeElement.querySelector('[data-testid="preset-delete-confirm-row-preset-1"]'),
-    ).toBeNull();
-    expect(
-      fixture.nativeElement.querySelector('[data-testid="preset-apply-preset-1"]'),
-    ).not.toBeNull();
+  it('carries the host identifier', () => {
+    const { byTestId } = render({ testId: 'editor-presets-panel' });
+    expect(byTestId('editor-presets-panel')).not.toBeNull();
   });
 
-  it('showSaveTrigger hides the built-in header trigger and save-prompt dialog', () => {
-    TestBed.configureTestingModule({ imports: [MuiPresetsPanelComponent] });
-    const fixture = TestBed.createComponent(MuiPresetsPanelComponent);
-    fixture.componentRef.setInput('presets', PRESETS);
-    fixture.componentRef.setInput('showSaveTrigger', false);
-    fixture.detectChanges();
+  it('keeps Save disabled and muted until the host says a save is possible', () => {
+    const { fixture, byTestId, events } = render();
+    const save = byTestId('preset-save') as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+    expect(save.classList.contains('text-text-muted')).toBe(true);
+    save.click();
+    expect(events).toEqual([]);
 
-    expect(fixture.nativeElement.querySelector('.header')).toBeNull();
-    fixture.componentInstance.dialogMode.set('savePrompt');
+    fixture.componentRef.setInput('canSave', true);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.mui-dialog-scrim')).toBeNull();
+    expect(save.disabled).toBe(false);
+    expect(save.classList.contains('text-primary')).toBe(true);
+    save.click();
+    expect(events).toEqual(['save']);
   });
 
-  it('showDeleteAction hides every row’s delete trigger', () => {
-    TestBed.configureTestingModule({ imports: [MuiPresetsPanelComponent] });
-    const fixture = TestBed.createComponent(MuiPresetsPanelComponent);
-    fixture.componentRef.setInput('presets', PRESETS);
-    fixture.componentRef.setInput('showDeleteAction', false);
-    fixture.detectChanges();
+  it('gives the draft name to the host and saves on Return only when possible', () => {
+    const { fixture, byTestId, events } = render();
+    const field = byTestId('preset-name-input') as HTMLInputElement;
+    expect(field.getAttribute('aria-label')).toBe('New preset name');
+    field.value = 'Evening';
+    field.dispatchEvent(new Event('input'));
+    expect(fixture.componentInstance.draftName()).toBe('Evening');
 
-    expect(
-      fixture.nativeElement.querySelector('[data-testid="preset-delete-preset-1"]'),
-    ).toBeNull();
-    expect(
-      fixture.nativeElement.querySelector('[data-testid="preset-apply-preset-1"]'),
-    ).not.toBeNull();
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(events).toEqual([]);
+    fixture.componentRef.setInput('canSave', true);
+    fixture.detectChanges();
+    field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    expect(events).toEqual(['save']);
   });
 
-  it('save-prompt requires a non-empty trimmed name before emitting saved', () => {
-    const fixture = render();
-    const saved: string[] = [];
-    fixture.componentInstance.saved.subscribe((name) => saved.push(name));
-
-    (fixture.nativeElement.querySelector('.header mui-button button') as HTMLButtonElement).click();
+  it('shows the draft name the host sets', () => {
+    const { fixture, byTestId } = render({ draftName: 'Evening' });
+    expect((byTestId('preset-name-input') as HTMLInputElement).value).toBe('Evening');
+    fixture.componentRef.setInput('draftName', '');
     fixture.detectChanges();
-    expect(fixture.componentInstance.dialogMode()).toBe('savePrompt');
+    expect((byTestId('preset-name-input') as HTMLInputElement).value).toBe('');
+  });
 
-    let dialogButtons = fixture.nativeElement.querySelectorAll('.mui-dialog .actions button');
-    (dialogButtons[1] as HTMLButtonElement).click();
+  it('shows the host error under the hint', () => {
+    const { fixture, byTestId } = render();
+    expect(byTestId('presets-error')).toBeNull();
+    fixture.componentRef.setInput('errorText', 'Could not save the preset.');
     fixture.detectChanges();
-    expect(saved).toEqual([]);
-    // whitespace-only submission leaves the dialog closed without emitting.
-    expect(fixture.componentInstance.dialogMode()).toBe('none');
+    expect(byTestId('presets-error')!.textContent).toContain('Could not save the preset.');
+    expect(byTestId('presets-error')!.getAttribute('role')).toBe('alert');
+  });
 
-    (fixture.nativeElement.querySelector('.header mui-button button') as HTMLButtonElement).click();
-    fixture.detectChanges();
-    const input = fixture.nativeElement.querySelector('.mui-dialog .control') as HTMLInputElement;
-    input.value = '  Moody Blue  ';
-    input.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
+  it('shows Loading in the Saved section while loading, with the built-ins still listed', () => {
+    const { byTestId } = render({ loading: true });
+    expect(byTestId('presets-loading')!.textContent).toContain('Loading…');
+    expect(byTestId('preset-apply-p1')).toBeNull();
+    expect(byTestId('preset-apply-flat')).not.toBeNull();
+  });
 
-    dialogButtons = fixture.nativeElement.querySelectorAll('.mui-dialog .actions button');
-    (dialogButtons[1] as HTMLButtonElement).click();
-    fixture.detectChanges();
+  it('asks for a name when nothing is saved', () => {
+    const { byTestId } = render({ saved: [] });
+    expect(byTestId('presets-empty')!.textContent).toContain('Nothing saved yet');
+    expect(byTestId('presets-loading')).toBeNull();
+  });
 
-    expect(saved).toEqual(['Moody Blue']);
+  it('applies a built-in or a saved preset on a press of its row', () => {
+    const { byTestId, events } = render();
+    byTestId('preset-apply-flat')!.click();
+    byTestId('preset-apply-p2')!.click();
+    expect(events).toEqual(['apply flat', 'apply p2']);
+    expect(byTestId('preset-apply-p2')!.getAttribute('aria-label')).toBe(
+      'Apply preset Bright & Airy',
+    );
+  });
+
+  it('offers a delete on saved presets only', () => {
+    const { byTestId } = render();
+    expect(byTestId('preset-delete-flat')).toBeNull();
+    expect(byTestId('preset-delete-p1')!.getAttribute('aria-label')).toBe('Delete preset Moody');
+  });
+
+  it('turns the row into an inline confirm, and reports the delete only on confirm', () => {
+    const { fixture, byTestId, events } = render();
+    byTestId('preset-delete-p1')!.click();
+    fixture.detectChanges();
+    expect(events).toEqual([]);
+    expect(byTestId('preset-apply-p1')).toBeNull();
+    expect(fixture.nativeElement.textContent).toContain('Delete “Moody”?');
+    expect(byTestId('preset-delete-confirm-p1')!.getAttribute('aria-label')).toBe(
+      'Confirm delete Moody',
+    );
+    expect(byTestId('preset-delete-cancel-p1')!.getAttribute('aria-label')).toBe('Cancel delete');
+    expect(byTestId('preset-apply-p2')).not.toBeNull();
+
+    byTestId('preset-delete-confirm-p1')!.click();
+    fixture.detectChanges();
+    expect(events).toEqual(['delete p1']);
+    expect(byTestId('preset-delete-confirm-p1')).toBeNull();
+  });
+
+  it('restores the row when the delete is cancelled', () => {
+    const { fixture, byTestId, events } = render();
+    byTestId('preset-delete-p1')!.click();
+    fixture.detectChanges();
+    byTestId('preset-delete-cancel-p1')!.click();
+    fixture.detectChanges();
+    expect(events).toEqual([]);
+    expect(byTestId('preset-apply-p1')).not.toBeNull();
+  });
+
+  it('opens no dialog', () => {
+    const { fixture, byTestId } = render();
+    byTestId('preset-delete-p1')!.click();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('mui-dialog')).toBeNull();
+    expect(document.querySelector('[role="dialog"]')).toBeNull();
   });
 });

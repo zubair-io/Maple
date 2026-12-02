@@ -11,20 +11,17 @@ iPhone and iPad and in a popover on the Mac.
 On Apple there is one panel, `MuiPresetsPanel` (`Organisms/MuiPresetsPanel.swift`). The editor
 draws it through `EditorPresets`, a binding in MapleEditorUI that loads the saved presets from
 the preset store, says what a save would capture, applies a preset as one undo step, and saves
-and deletes through the store. The web has `lib/ui/presets-panel/` and Windows has
+and deletes through the store. The web has `lib/ui/presets-panel/`, drawn by the web editor
+through its own `app-presets-panel` binding in the same way, and Windows has
 `MuiPresetsPanel.cs`.
 
-Apple's panel is the editor's own since it became the shared one, and differs from Web's. The
-differences are listed below, and #6310 tracks bringing Web to match.
+Apple and Web behave the same.
 
 ## Variants
 
 There is one variant: a title, a name field with a Save button, a line saying what a save would
 capture, and a scrolling list with a "Built-in" and a "Saved" section. It fills the space it is
 given.
-
-Web's panel is a header with a "Save…" button that opens a prompt, over a list of presets with
-their last-changed time, and uses dialogs to confirm a delete and to name a save.
 
 ## States
 
@@ -74,8 +71,10 @@ matching token, kept as they were in the editor:
   - `identifier`, the accessibility identifier of the panel
   - `onSave`, `onApply` and `onDelete`, the last two given the preset's `id`
 - Web (`mui-presets-panel`):
-  - Inputs: `presets`, `loading`
-  - Outputs: `applied`, `deleted`, `saved`
+  - Inputs: `builtIn` and `saved`, each a list of items with an `id`, a `name` and a `summary`;
+    `loading`, `draftName` (two-way), `canSave`, `saveHint`, `errorText`, and `testId`, the
+    panel's identifier
+  - Outputs: `saveRequested`, and `applied` and `deleted`, each given the preset's `id`
 
 ## Accessibility
 
@@ -86,5 +85,6 @@ matching token, kept as they were in the editor:
 - Identifiers: `preset-name-input`, `preset-save`, `preset-save-hint`, `presets-error`,
   `presets-loading`, `presets-empty`, and `preset-apply-`, `preset-delete-`,
   `preset-delete-confirm-` and `preset-delete-cancel-` followed by the preset's `id`. The panel
-  carries its host's identifier; the editor's is `editor-presets-panel`. UI tests find the
-  controls by these.
+  carries its host's identifier; the Apple editor's is `editor-presets-panel` and the Web
+  editor's is `presets-panel`. UI tests find the controls by these. They are accessibility
+  identifiers on Apple and `data-testid`s on Web.

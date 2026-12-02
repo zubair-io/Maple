@@ -130,7 +130,14 @@
           padding: 10px 14px;
         "
       >
-        <mui-inline-rename-field [(value)]="renameValue" ariaLabel="Roll name" />
+        <mui-inline-rename-field
+          [filename]="renameValue()"
+          idPrefix="gallery-rename"
+          [autofocus]="false"
+          [changesExtension]="changesExtension"
+          (committed)="renameValue.set($event)"
+          style="width: 180px"
+        />
       </div>
     </div>
     <div>

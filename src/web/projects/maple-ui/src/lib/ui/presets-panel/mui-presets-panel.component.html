@@ -1,95 +1,126 @@
-<div class="flex flex-col gap-1">
-  @if (showSaveTrigger()) {
-    <div class="header flex justify-end pb-1">
-      <mui-button variant="secondary" size="sm" iconLeading="plus" (pressed)="openSavePrompt()">
-        Save preset
-      </mui-button>
-    </div>
+<div
+  class="mui-presets-panel flex h-full min-h-0 flex-col gap-2.5 p-4"
+  [attr.data-testid]="testId()"
+>
+  <mui-text variant="sheet-title" [block]="true">Presets</mui-text>
+
+  <div class="save-row flex gap-2">
+    <input
+      type="text"
+      class="name-input text-row-label min-w-0 flex-1 rounded-[7px] border-[0.5px] border-border bg-input-bg px-2.5 py-[7px] font-sans text-text-main outline-none focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary"
+      placeholder="Preset name"
+      aria-label="New preset name"
+      data-testid="preset-name-input"
+      autocomplete="off"
+      [value]="draftName()"
+      (input)="onDraftInput($event)"
+      (keydown.enter)="save()"
+    />
+    <button
+      type="button"
+      class="save text-chip-label rounded-[7px] bg-surface-alt px-3 py-[7px] font-sans enabled:cursor-pointer enabled:hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-primary"
+      [class]="canSave() ? 'text-primary' : 'text-text-muted'"
+      aria-label="Save preset"
+      data-testid="preset-save"
+      [disabled]="!canSave()"
+      (click)="save()"
+    >
+      Save
+    </button>
+  </div>
+
+  <mui-text variant="body" color="muted" [block]="true" data-testid="preset-save-hint">{{
+    saveHint()
+  }}</mui-text>
+
+  @if (errorText(); as error) {
+    <mui-text
+      variant="body"
+      color="error"
+      [block]="true"
+      role="alert"
+      data-testid="presets-error"
+      >{{ error }}</mui-text
+    >
   }
 
-  @if (loading()) {
-    <mui-spinner placement="centered" />
-  } @else if (presets().length === 0) {
-    <mui-empty-state
-      icon="star"
-      title="No presets yet"
-      message="Save your current adjustments as a preset to reuse them later."
-    />
-  } @else {
-    @for (preset of presets(); track preset.id) {
-      @if (isConfirmingDelete(preset.id)) {
-        <mui-list-row
-          icon="star"
-          [label]="'Delete “' + preset.name + '”?'"
-          [pressable]="false"
-          [testId]="'preset-delete-confirm-row-' + preset.id"
-        >
-          <mui-button
-            trailing
-            variant="ghost"
-            size="sm"
-            [iconOnly]="true"
-            iconLeading="check"
-            ariaLabel="Confirm delete"
-            [testId]="'preset-delete-confirm-' + preset.id"
-            (pressed)="confirmInlineDelete(preset.id)"
-          />
-          <mui-button
-            trailing
-            variant="ghost"
-            size="sm"
-            [iconOnly]="true"
-            iconLeading="x"
-            ariaLabel="Cancel delete"
-            [testId]="'preset-delete-cancel-' + preset.id"
-            (pressed)="cancelInlineDelete()"
-          />
-        </mui-list-row>
-      } @else {
-        <mui-list-row
-          icon="star"
-          [label]="preset.name"
-          [timestampValue]="timestampFor(preset)"
-          [subtitle]="subtitleFor(preset)"
-          [testId]="'preset-apply-' + preset.id"
-          (pressed)="applied.emit(preset.id)"
-        >
-          @if (showDeleteAction()) {
-            <mui-button
-              trailing
-              variant="ghost"
-              size="sm"
-              [iconOnly]="true"
-              iconLeading="trash"
-              ariaLabel="Delete preset"
-              [testId]="'preset-delete-' + preset.id"
-              (pressed)="requestDelete(preset.id, $event)"
-            />
-          }
-        </mui-list-row>
+  <div class="list flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto">
+    <mui-text variant="eyebrow" color="muted" [block]="true" class="section pt-2"
+      >Built-in</mui-text
+    >
+    @for (preset of builtIn(); track preset.id) {
+      <ng-container
+        [ngTemplateOutlet]="presetRow"
+        [ngTemplateOutletContext]="{ $implicit: preset, deletable: false }"
+      />
+    }
+
+    <mui-text variant="eyebrow" color="muted" [block]="true" class="section pt-2">Saved</mui-text>
+    @if (loading()) {
+      <mui-text variant="body" color="muted" [block]="true" data-testid="presets-loading"
+        >Loading…</mui-text
+      >
+    } @else if (saved().length === 0) {
+      <mui-text variant="body" color="muted" [block]="true" data-testid="presets-empty"
+        >Nothing saved yet — name your current edit above.</mui-text
+      >
+    } @else {
+      @for (preset of saved(); track preset.id) {
+        <ng-container
+          [ngTemplateOutlet]="presetRow"
+          [ngTemplateOutletContext]="{ $implicit: preset, deletable: true }"
+        />
       }
     }
-  }
-
-  <mui-dialog
-    [open]="dialogMode() === 'confirmDelete'"
-    title="Delete preset?"
-    variant="confirm"
-    confirmLabel="Delete"
-    [destructive]="true"
-    (confirmed)="confirmDelete()"
-    (dismissed)="closeDialog()"
-  />
-  @if (showSaveTrigger()) {
-    <mui-dialog
-      [open]="dialogMode() === 'savePrompt'"
-      title="Save preset"
-      variant="prompt"
-      confirmLabel="Save"
-      promptPlaceholder="Preset name"
-      [(promptValue)]="savePromptValue"
-      (confirmed)="confirmSave($event)"
-      (dismissed)="closeDialog()"
-    />
-  }
+  </div>
 </div>
+
+<ng-template #presetRow let-preset let-deletable="deletable">
+  <div class="row flex items-center gap-2 rounded-lg bg-surface-alt px-2.5 py-2">
+    @if (confirmingDeleteId() === preset.id) {
+      <mui-text variant="row-label" class="min-w-0 flex-1" [truncate]="true"
+        >Delete “{{ preset.name }}”?</mui-text
+      >
+      <button
+        type="button"
+        class="icon-button flex h-6 w-6 flex-none cursor-pointer items-center justify-center rounded-sm text-error-text hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-primary"
+        [attr.aria-label]="'Confirm delete ' + preset.name"
+        [attr.data-testid]="'preset-delete-confirm-' + preset.id"
+        (click)="confirmDelete(preset.id)"
+      >
+        <mui-icon name="check" size="xs" />
+      </button>
+      <button
+        type="button"
+        class="icon-button flex h-6 w-6 flex-none cursor-pointer items-center justify-center rounded-sm text-text-muted hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-primary"
+        aria-label="Cancel delete"
+        [attr.data-testid]="'preset-delete-cancel-' + preset.id"
+        (click)="cancelDelete()"
+      >
+        <mui-icon name="x" size="xs" />
+      </button>
+    } @else {
+      <button
+        type="button"
+        class="apply flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-1 text-left focus-visible:outline-2 focus-visible:outline-primary"
+        [attr.aria-label]="'Apply preset ' + preset.name"
+        [attr.data-testid]="'preset-apply-' + preset.id"
+        (click)="applied.emit(preset.id)"
+      >
+        <mui-text variant="row-label" [truncate]="true">{{ preset.name }}</mui-text>
+        <mui-text variant="body" color="muted" class="flex-none">{{ preset.summary }}</mui-text>
+      </button>
+      @if (deletable) {
+        <button
+          type="button"
+          class="icon-button flex h-6 w-6 flex-none cursor-pointer items-center justify-center rounded-sm text-text-muted hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-primary"
+          [attr.aria-label]="'Delete preset ' + preset.name"
+          [attr.data-testid]="'preset-delete-' + preset.id"
+          (click)="requestDelete(preset.id)"
+        >
+          <mui-icon name="x" size="xs" />
+        </button>
+      }
+    }
+  </div>
+</ng-template>
