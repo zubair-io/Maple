@@ -1,6 +1,6 @@
 // MoleculesL1PlotsGallery.swift — Molecules L1 tab, catalog §2.6 Data
-// plots: Histogram, Waveform, Parade, Vectorscope, Curve Plot,
-// Connection Graph, Heatmap Layer. Every plot renders fixed, deterministic
+// plots: Histogram, Waveform, Parade, Vectorscope, Curve Plot, Heatmap
+// Layer. Every plot renders fixed, deterministic
 // sample data (no live image/telemetry source in the gallery).
 
 import SwiftUI
@@ -53,27 +53,6 @@ extension MoleculesL1GallerySection2 {
                 MuiCurvePoint(x: 0.7, y: 0.6),
                 MuiCurvePoint(x: 1, y: 0.95),
             ]), width: 140, height: 100)
-        }
-    }
-
-    var connectionGraphCard: some View {
-        GallerySpecimenCard(name: "Connection Graph", purpose: "Node-link graph", builtFrom: "(none — plot primitive)") {
-            let layout = MuiConnectionGraphMath.circularLayout(nodeCount: 5)
-            let nodes = layout.enumerated().map { index, position in
-                MuiConnectionGraphNode(id: "n\(index)", label: "N\(index)", x: position.x, y: position.y)
-            }
-            MuiConnectionGraph(
-                nodes: nodes,
-                links: [
-                    MuiConnectionGraphLink(source: "n0", target: "n1"),
-                    MuiConnectionGraphLink(source: "n1", target: "n2"),
-                    MuiConnectionGraphLink(source: "n2", target: "n3"),
-                    MuiConnectionGraphLink(source: "n3", target: "n4"),
-                    MuiConnectionGraphLink(source: "n4", target: "n0"),
-                ],
-                width: 160,
-                height: 96
-            )
         }
     }
 

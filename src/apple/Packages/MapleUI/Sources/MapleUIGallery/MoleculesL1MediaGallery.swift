@@ -1,5 +1,5 @@
 // MoleculesL1MediaGallery.swift — Molecules L1 tab, catalog §2.7 Media:
-// Map Annotation, Preview Image, Video Player, Audio Player, Drag Preview,
+// Map Annotation, Preview Image, Video Player, Drag Preview,
 // Code Block. The players are given no `url` (no real network/asset in
 // the gallery) — their transport bar still runs against the players' own
 // preset placeholder demo state.
@@ -26,13 +26,6 @@ extension MoleculesL1GallerySection2 {
     var videoPlayerCard: some View {
         GallerySpecimenCard(name: "Video Player", purpose: "Playback with transport controls", builtFrom: "Button, Progress, Timestamp") {
             MuiVideoPlayer(url: nil)
-                .frame(width: 200)
-        }
-    }
-
-    var audioPlayerCard: some View {
-        GallerySpecimenCard(name: "Audio Player", purpose: "Waveform-less audio transport", builtFrom: "Button, Progress, Timestamp") {
-            MuiAudioPlayer(url: nil, title: "Voice memo")
                 .frame(width: 200)
         }
     }

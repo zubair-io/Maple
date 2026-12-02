@@ -6,8 +6,7 @@
 //
 // Slots are `@ViewBuilder` closures rather than the web reference's
 // `slot="…"` content projection — SwiftUI has no attribute-based
-// projection, so each region is its own generic parameter, same idiom
-// MapleUI already uses for MuiEmbedShell's single `content` slot. Overlay
+// projection, so each region is its own generic parameter. Overlay
 // defaults to empty: unlike the web version (which needs an explicit
 // `pointer-events: none` on the overlay region so an empty one doesn't
 // swallow clicks to Nav/Content below it), an `EmptyView` in a SwiftUI

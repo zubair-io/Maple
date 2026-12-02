@@ -1,5 +1,5 @@
-// PagesGallerySection.swift — Pages tab: specimen cards for wave A7's 15
-// page compositions (catalog §6), the final tier of the Apple catalog.
+// PagesGallerySection.swift — Pages tab: specimen cards for the page
+// compositions (catalog §6), the final tier of the Apple catalog.
 //
 // A page is a full template-plus-organisms composition, sized for a real
 // desktop or tablet window — far bigger than a gallery chip has room for.
@@ -23,16 +23,12 @@ struct PagesGallerySection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: MuiTokens.spacingLg) {
-            MuiText("All 9 Pages", variant: .eyebrow, color: .muted)
+            MuiText("All 5 Pages", variant: .eyebrow, color: .muted)
             LazyVGrid(columns: columns, alignment: .leading, spacing: MuiTokens.spacingMd) {
                 card(name: "Browse", purpose: "Sidebar, Collection Grid, Timeline, Map Surface, Toolbar") { MuiPageBrowse() }
                 card(name: "Editor", purpose: "Image Canvas, Tool Dock, Control Surface, Adjustments, Inspector, Filmstrip") { MuiPageEditor() }
-                card(name: "Document", purpose: "Sidebar, Rich Text Editor, Backlinks Panel, Version History Panel") { MuiPageDocument() }
                 card(name: "Preview", purpose: "Preview Surface") { MuiPagePreview() }
                 card(name: "Search", purpose: "Search") { MuiPageSearch() }
-                card(name: "Board", purpose: "Kanban Board") { MuiPageBoard() }
-                card(name: "Chat", purpose: "Chat, Thread Panel") { MuiPageChat() }
-                card(name: "Notifications", purpose: "Notification Feed") { MuiPageNotifications() }
                 card(name: "Settings", purpose: "Settings Section, Device List, User Management") { MuiPageSettings() }
             }
         }

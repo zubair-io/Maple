@@ -1,8 +1,7 @@
 // OrganismsGallerySection.swift — Organisms tab: specimen cards for every
-// organism cataloged across §4.1-4.8. Wave A6a shipped §4.1-4.3
-// (Collections, Navigation, Inspectors & panels — 23 organisms); wave A6b
-// adds §4.4-4.8 (Modals, Editing surfaces, Map, Communication,
-// Configuration — 32 organisms). Card bodies are split across
+// organism cataloged across §4.1-4.8 (Collections, Navigation, Inspectors
+// & panels, Modals, Editing surfaces, Map, Communication, Configuration
+// — 43 organisms). Card bodies are split across
 // OrganismsCollectionsGallery.swift / OrganismsNavigationGallery.swift /
 // OrganismsPanelsGalleryA.swift / OrganismsPanelsGalleryB.swift /
 // OrganismsModalsGalleryA.swift / OrganismsModalsGalleryB.swift /
@@ -18,7 +17,7 @@ import SwiftUI
 struct OrganismsGallerySection: View {
     var body: some View {
         VStack(alignment: .leading, spacing: MuiTokens.spacingLg) {
-            MuiText("All 55 Organisms — §4.1-4.8", variant: .eyebrow, color: .muted)
+            MuiText("All 43 Organisms — §4.1-4.8", variant: .eyebrow, color: .muted)
 
             sectionHeader("4.1 Collections")
             OrganismsCollectionsGallery()
@@ -38,7 +37,7 @@ struct OrganismsGallerySection: View {
             OrganismsEditingSurfacesGalleryA()
             OrganismsEditingSurfacesGalleryB()
 
-            sectionHeader("4.6 Map / 4.7 Communication / 4.8 Configuration")
+            sectionHeader("4.6 Map / 4.8 Configuration")
             OrganismsMapCommsConfigGalleryA()
             OrganismsMapCommsConfigGalleryB()
         }

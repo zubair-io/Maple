@@ -1,6 +1,5 @@
 // MoleculesL2WorkflowGallery.swift — Molecules L2 tab, catalog §3
-// workflow group: Preview List, Progress Step, Suggestion Preview, Bot
-// Output.
+// workflow group: Preview List, Progress Step.
 
 import SwiftUI
 
@@ -24,21 +23,4 @@ extension MoleculesL2GallerySection {
         }
     }
 
-    var suggestionPreviewCard: some View {
-        GallerySpecimenCard(name: "Suggestion Preview", purpose: "Proposed change with accept/reject", builtFrom: "Text, Button") {
-            VStack(alignment: .leading, spacing: MuiTokens.spacingSm) {
-                MuiSuggestionPreview(description: "Rename to \"iceland-glacier-01.dng\"")
-                MuiSuggestionPreview(description: "Set place to Reykjavík", resolved: .accepted)
-            }
-        }
-    }
-
-    var botOutputCard: some View {
-        GallerySpecimenCard(name: "Bot Output", purpose: "Streaming generated result", builtFrom: "Text, Progress, Avatar") {
-            VStack(alignment: .leading, spacing: MuiTokens.spacingSm) {
-                MuiBotOutput(text: "Likely taken at golden hour near a coastline.", streaming: true)
-                MuiBotOutput(text: "Already-complete caption.", streaming: false)
-            }
-        }
-    }
 }

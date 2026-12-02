@@ -20,9 +20,8 @@
 //
 // Rating/flag/filename edits happen in place on the cell (MuiMediaCell
 // needs live `Binding`s for all three), so this organism keeps a small
-// `workingItems` copy resynced from `items` on every external change —
-// same "caller owns truth, view keeps a live working copy" shape as
-// MuiKanbanBoard's `workingColumns`.
+// `workingItems` copy resynced from `items` on every external change:
+// the caller owns the truth, the view keeps a live working copy.
 
 import SwiftUI
 

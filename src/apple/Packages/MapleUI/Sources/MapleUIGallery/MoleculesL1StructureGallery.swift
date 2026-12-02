@@ -1,6 +1,5 @@
 // MoleculesL1StructureGallery.swift — Molecules L1 tab, catalog §2.5
-// Structure: Collapsible, Page Header, Toolbar, Bubble Menu,
-// Label-Value Grid, Avatar Group.
+// Structure: Collapsible, Page Header, Toolbar, Label-Value Grid.
 
 import SwiftUI
 
@@ -41,24 +40,6 @@ extension MoleculesL1GallerySection2 {
         }
     }
 
-    var bubbleMenuCard: some View {
-        GallerySpecimenCard(name: "Bubble Menu", purpose: "Floating contextual format bar", builtFrom: "Icon, Divider") {
-            MuiBubbleMenu(
-                open: .constant(true),
-                entries: [
-                    .item(MuiBubbleMenuItem(id: "bold", icon: "bold", label: "Bold", active: true)),
-                    .item(MuiBubbleMenuItem(id: "italic", icon: "italic", label: "Italic")),
-                    .divider,
-                    .item(MuiBubbleMenuItem(id: "link", icon: "link", label: "Link")),
-                ],
-                itemSelected: { _ in }
-            ) {
-                Rectangle().fill(MuiTokens.surfaceAlt).frame(width: 120, height: 40)
-            }
-            .padding(.bottom, 44)
-        }
-    }
-
     var labelValueGridCard: some View {
         GallerySpecimenCard(name: "Label-Value Grid", purpose: "Two-column metadata grid", builtFrom: "Text") {
             MuiLabelValueGrid(rows: [
@@ -69,14 +50,4 @@ extension MoleculesL1GallerySection2 {
         }
     }
 
-    var avatarGroupCard: some View {
-        GallerySpecimenCard(name: "Avatar Group", purpose: "Overlapping avatars with overflow", builtFrom: "Avatar, Badge") {
-            MuiAvatarGroup(avatars: [
-                MuiAvatarGroupMember(name: "Ada Lovelace"),
-                MuiAvatarGroupMember(name: "Grace Hopper"),
-                MuiAvatarGroupMember(name: "Margaret Hamilton"),
-                MuiAvatarGroupMember(name: "Katherine Johnson"),
-            ])
-        }
-    }
 }

@@ -1,5 +1,5 @@
 // MuiMediaTransportModel.swift — the play/pause/seek/mm:ss transport state
-// shared by MuiVideoPlayer and MuiAudioPlayer (unified-component-catalog.md
+// for MuiVideoPlayer (unified-component-catalog.md
 // §2.7). Mirrors the web reference's `MediaTransportBase`: every
 // template-bound bit of state (`isPlaying`, `currentTime`, `duration`,
 // formatted readouts) lives here once; each player view supplies only the
@@ -91,7 +91,7 @@ final class MuiMediaTransportModel: ObservableObject {
     }
 }
 
-/// The placeholder player behind a `MuiVideoPlayer`/`MuiAudioPlayer` with
+/// The placeholder player behind a `MuiVideoPlayer` with
 /// no `url` — the gallery's "feed nothing" demo state. Rather than being a
 /// true no-op (which would leave the transport bar visually inert), each
 /// command routes through an optional closure the owning view wires back
