@@ -17,21 +17,22 @@ extension ThumbnailLoader {
 
   func startLocalProducer(
     key: String,
+    gate: ProducerGate = .decode,
     slotPriority: BoundedAsyncSemaphore.Priority = .standard,
     operation: @escaping @Sendable () async -> Data?
   ) -> Task<Data?, Never> {
     let producerID = UUID()
     let task = Task.detached(priority: .utility) { () -> Data? in
       do {
-        try await self.beginActiveProducer(producerID, slotPriority: slotPriority)
+        try await self.beginActiveProducer(producerID, gate: gate, slotPriority: slotPriority)
       } catch {
         await self.cleanupLocalProducer(producerID, key: key)
         return nil
       }
       let result = await Self.$producerID.withValue(producerID) {
-        await operation()
+        await Self.$producerGate.withValue(gate) { await operation() }
       }
-      await self.endActiveProducer(producerID, key: key)
+      await self.endActiveProducer(producerID, key: key, gate: gate)
       return result
     }
     taskProducerIDs[task] = producerID
@@ -42,11 +43,11 @@ extension ThumbnailLoader {
   /// Serialized against `finishWaiting` by the actor: a producer is either
   /// marked active (and kept) or abandoned before its work begins.
   private func beginActiveProducer(
-    _ id: UUID, slotPriority: BoundedAsyncSemaphore.Priority
+    _ id: UUID, gate: ProducerGate, slotPriority: BoundedAsyncSemaphore.Priority
   ) async throws {
-    try await decodeSlots.acquire(priority: slotPriority)
+    try await slots(for: gate).acquire(priority: slotPriority)
     guard !Task.isCancelled else {
-      await decodeSlots.release()
+      await slots(for: gate).release()
       throw CancellationError()
     }
     activeProducers.insert(id)
@@ -79,10 +80,10 @@ extension ThumbnailLoader {
     taskProducerIDs = taskProducerIDs.filter { $0.value != id }
   }
 
-  private func endActiveProducer(_ id: UUID, key: String) async {
+  private func endActiveProducer(_ id: UUID, key: String, gate: ProducerGate) async {
     let holdsSlot = !slotlessProducers.contains(id)
     cleanupLocalProducer(id, key: key)
-    if holdsSlot { await decodeSlots.release() }
+    if holdsSlot { await slots(for: gate).release() }
   }
 
   private func isProducerActive(_ task: Task<Data?, Never>) -> Bool {

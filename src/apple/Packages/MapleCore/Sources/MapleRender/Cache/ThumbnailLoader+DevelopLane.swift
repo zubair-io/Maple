@@ -3,6 +3,7 @@ import Foundation
 // Lock order: a develop never holds a decode slot and a develop permit at once.
 extension ThumbnailLoader {
   @TaskLocal static var producerID: UUID?
+  @TaskLocal static var producerGate: ProducerGate = .decode
   static let siblingEncodes = InFlightLimit(limit: 2)
 
   func developRawSidecar(
@@ -16,7 +17,7 @@ extension ThumbnailLoader {
     }
     guard rendered == nil, let producer = Self.producerID else { return rendered }
     // A sidecar that vanished leads to the embedded-preview read, which needs its decode slot.
-    try await retakeSlot(producer, priority: priority)
+    try await retakeSlot(producer, gate: Self.producerGate, priority: priority)
     return nil
   }
 
@@ -68,7 +69,7 @@ extension ThumbnailLoader {
     let producer = Self.producerID
     if let producer {
       setProducerActive(producer, false)
-      await giveBackSlot(producer)
+      await giveBackSlot(producer, gate: Self.producerGate)
       // An active producer is never cancelled when its last consumer leaves, so that is only recorded.
       guard !abandonedProducers.contains(producer) else {
         stopJoining(producer)
@@ -94,13 +95,13 @@ extension ThumbnailLoader {
     return try outcome.get()
   }
 
-  func giveBackSlot(_ producer: UUID) async {
+  func giveBackSlot(_ producer: UUID, gate: ProducerGate) async {
     guard slotlessProducers.insert(producer).inserted else { return }
-    await decodeSlots.release()
+    await slots(for: gate).release()
   }
 
   private func retakeSlot(
-    _ producer: UUID, priority: BoundedAsyncSemaphore.Priority
+    _ producer: UUID, gate: ProducerGate, priority: BoundedAsyncSemaphore.Priority
   ) async throws {
     guard slotlessProducers.contains(producer) else { return }
     guard !abandonedProducers.contains(producer) else {
@@ -108,9 +109,10 @@ extension ThumbnailLoader {
       throw CancellationError()
     }
     setProducerActive(producer, false)
-    try await decodeSlots.acquire(priority: priority)
+    let slots = slots(for: gate)
+    try await slots.acquire(priority: priority)
     guard !Task.isCancelled else {
-      await decodeSlots.release()
+      await slots.release()
       throw CancellationError()
     }
     slotlessProducers.remove(producer)

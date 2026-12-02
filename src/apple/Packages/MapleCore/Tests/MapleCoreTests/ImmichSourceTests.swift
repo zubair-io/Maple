@@ -26,23 +26,84 @@ final class ImmichSourceTests: XCTestCase {
       thumbhashRoot: root.appendingPathComponent("thumbhashes"))
   }
 
-  func testAChangedThumbhashNamesThePhotoStaleOnce() {
-    let freshness = ImmichThumbnailFreshness(root: root, server: URL(string: "https://immich.test")!)
-    XCTAssertEqual(freshness.staleAssetIDs(listed: ["a": "one", "b": "two"]), [])
-    XCTAssertEqual(freshness.staleAssetIDs(listed: ["a": "one", "b": "new"]), ["b"])
-    XCTAssertEqual(freshness.staleAssetIDs(listed: ["b": "new"]), [])
+  private func immichAsset(_ id: String, on server: FakeImmichServer) -> AssetRef {
+    let reference = ImmichAssetReference(server: server.baseURL)
+    return AssetRef(
+      displayName: "\(id).dng", hintExtension: "dng", stableID: id,
+      thumbnailProvenance: reference.provenance, hostReference: reference,
+      bytesProvider: { throw CocoaError(.fileNoSuchFile) })
   }
 
-  func testAThumbnailReplacedInImmichLeavesTheThumbnailCache() async throws {
+  private func thumbnailRequests(_ id: String, on server: FakeImmichServer) -> Int {
+    server.read { $0.requests.filter { $0.path == "assets/\(id)/thumbnail" }.count }
+  }
+
+  func testAThumbnailReplacedInImmichIsFetchedAgainOnce() async throws {
+    let id = "fresh-\(UUID().uuidString)"
+    defer { removeSourcelessThumbCacheFile(forKey: id) }
     let server = FakeImmichServer()
-    server.update { $0.assets["fresh-a"] = .init(id: "fresh-a", thumbhash: "one") }
+    server.update { $0.assets[id] = .init(id: id, thumbhash: "one") }
+    let immich = source(server)
+    let asset = immichAsset(id, on: server)
+    let loader = ThumbnailLoader()
+
+    _ = try await immich.images()
+    XCTAssertEqual(immich.thumbnailChangeToken(for: ImageRef(id: id, displayName: "a")), "one")
+    let first = await loader.load(for: asset, from: immich)
+    _ = await loader.load(for: asset, from: immich)
+    XCTAssertNotNil(first)
+    XCTAssertEqual(thumbnailRequests(id, on: server), 1, "a current thumbnail is read from the cache")
+
+    server.update { $0.assets[id]?.thumbhash = "two" }
+    _ = try await immich.images()
+    _ = await loader.load(for: asset, from: immich)
+    _ = await loader.load(for: asset, from: immich)
+    XCTAssertEqual(thumbnailRequests(id, on: server), 2, "a replaced thumbnail is fetched once more")
+  }
+
+  func testThumbnailsCachedUnderTheOldTableGetItsThumbhashesAndTheTableIsRetired() async throws {
+    let kept = "kept-\(UUID().uuidString)"
+    let replaced = "replaced-\(UUID().uuidString)"
+    defer { [kept, replaced].forEach(removeSourcelessThumbCacheFile) }
+    let server = FakeImmichServer()
+    server.update {
+      $0.assets[kept] = .init(id: kept, thumbhash: "one")
+      $0.assets[replaced] = .init(id: replaced, thumbhash: "two")
+    }
+    let table = ImmichRecordedThumbhashes(
+      root: root.appendingPathComponent("thumbhashes"), server: server.baseURL)
+    try FileManager.default.createDirectory(
+      at: table.fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+    try JSONEncoder().encode([kept: "one", replaced: "one"]).write(to: table.fileURL)
+    let cached = Data("cached by the earlier build".utf8)
+    await ThumbnailDiskCache.shared.storeThumbnailData(cached, forKey: kept)
+    await ThumbnailDiskCache.shared.storeThumbnailData(cached, forKey: replaced)
+
+    _ = try await source(server).images()
+
+    let keptHit = await ThumbnailDiskCache.shared.thumbnailData(forKey: kept, currentToken: "one")
+    let replacedHit = await ThumbnailDiskCache.shared.thumbnailData(
+      forKey: replaced, currentToken: "two")
+    XCTAssertEqual(keptHit, cached, "an unchanged thumbnail is not fetched again")
+    XCTAssertNil(replacedHit, "one Immich replaced while the old build was not running is a miss")
+    XCTAssertFalse(FileManager.default.fileExists(atPath: table.fileURL.path))
+  }
+
+  func testACachedThumbnailTheOldTableDoesNotCoverIsTakenAsCurrent() async throws {
+    let id = "uncovered-\(UUID().uuidString)"
+    defer { removeSourcelessThumbCacheFile(forKey: id) }
+    let server = FakeImmichServer()
+    server.update { $0.assets[id] = .init(id: id, thumbhash: "one") }
+    let cached = Data("cached with no record".utf8)
+    await ThumbnailDiskCache.shared.storeThumbnailData(cached, forKey: id)
     let immich = source(server)
     _ = try await immich.images()
-    await ThumbnailDiskCache.shared.storeThumbnailData(Data("old".utf8), forKey: "fresh-a")
-    server.update { $0.assets["fresh-a"]?.thumbhash = "two" }
-    _ = try await immich.images()
-    let cached = await ThumbnailDiskCache.shared.thumbnailData(forKey: "fresh-a")
-    XCTAssertNil(cached)
+
+    let loaded = await ThumbnailLoader().load(for: immichAsset(id, on: server), from: immich)
+    XCTAssertEqual(loaded, cached)
+    XCTAssertEqual(thumbnailRequests(id, on: server), 0)
+    let later = await ThumbnailDiskCache.shared.thumbnailData(forKey: id, currentToken: "two")
+    XCTAssertNil(later, "it took the token it was first read under")
   }
 
   func testAListedPhotoCarriesTheRemoteProvenanceAndItsServer() async throws {

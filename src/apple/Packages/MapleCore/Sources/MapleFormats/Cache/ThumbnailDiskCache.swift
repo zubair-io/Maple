@@ -55,6 +55,13 @@ public actor ThumbnailDiskCache {
     capacity: ThumbnailDiskCache.maxDataEntries)
   /// `dataMemCache` keys whose current bytes a caller has seen decode.
   private var decodableDataKeys: Set<String> = []
+  /// The source's change token each sourceless entry's bytes were fetched for.
+  private var fetchedTokens = RecencyOrderedStore<String, String>(
+    capacity: ThumbnailDiskCache.maxFetchedTokens)
+  /// Bumped by every sourceless store, so a token read before the store is
+  /// never written back over it.
+  private var sourcelessStoreGeneration = 0
+  private static let maxFetchedTokens = 20_000
   init() {}
 
   private let maxMemEntries = 100
@@ -228,6 +235,71 @@ public actor ThumbnailDiskCache {
     return await rememberReadThumbnail(data, forMemoryKey: hashed).data
   }
 
+  /// The cached bytes for `key`, unless they were fetched for a change token
+  /// other than `currentToken`: the source has replaced its thumbnail since,
+  /// so that is a miss. An entry with no token beside it is taken as current
+  /// and given this one, and a nil `currentToken` skips the check. The token
+  /// is no part of the key or the file name.
+  public nonisolated func thumbnailData(forKey key: String, currentToken: String?) async -> Data? {
+    guard let currentToken else { return await thumbnailData(forKey: key) }
+    let hashed = MapleThumbCacheKey.sha256Prefix16(key)
+    let fileURL = sourcelessFileURL(forHashedKey: hashed)
+    let probe = await sourcelessProbe(forHashedKey: hashed)
+    let fetchedFor = probe.token ?? Self.readFetchedToken(for: fileURL)
+    if let fetchedFor, fetchedFor != currentToken { return nil }
+    let stored: Data? =
+      if let warm = probe.data { warm } else { await thumbnailData(forKey: key) }
+    guard let data = stored else { return nil }
+    if probe.token == nil {
+      await rememberFetchedToken(
+        currentToken, forHashedKey: hashed, unlessStoredSince: probe.generation,
+        stamping: fetchedFor == nil ? fileURL : nil)
+    }
+    return data
+  }
+
+  /// One actor call for the warm path: the remembered bytes, the token they
+  /// were fetched for, and the store generation both were read at.
+  private func sourcelessProbe(forHashedKey hashed: String) -> (
+    data: Data?, token: String?, generation: Int
+  ) {
+    (dataMemCache.touch(hashed), fetchedTokens.peek(hashed), sourcelessStoreGeneration)
+  }
+
+  private func rememberFetchedToken(
+    _ token: String, forHashedKey hashed: String, unlessStoredSince generation: Int,
+    stamping fileURL: URL?
+  ) {
+    guard generation == sourcelessStoreGeneration else { return }
+    fetchedTokens.set(token, for: hashed)
+    if let fileURL { Self.writeFetchedToken(token, for: fileURL) }
+  }
+
+  /// Gives each cached thumbnail that has no token beside it the one in
+  /// `tokens`, keyed like `storeThumbnailData(_:forKey:)`. Entries that are
+  /// not cached, or already have a token, are left alone.
+  public func adoptChangeTokens(_ tokens: [String: String]) {
+    for (key, token) in tokens {
+      let fileURL = sourcelessFileURL(forHashedKey: hashKey(key))
+      guard fm.fileExists(atPath: fileURL.path),
+        !fm.fileExists(atPath: Self.tokenStampURL(for: fileURL).path)
+      else { continue }
+      Self.writeFetchedToken(token, for: fileURL)
+    }
+  }
+
+  private nonisolated static func tokenStampURL(for fileURL: URL) -> URL {
+    fileURL.appendingPathExtension("token")
+  }
+
+  private nonisolated static func readFetchedToken(for fileURL: URL) -> String? {
+    try? String(contentsOf: tokenStampURL(for: fileURL), encoding: .utf8)
+  }
+
+  private nonisolated static func writeFetchedToken(_ token: String, for fileURL: URL) {
+    try? token.write(to: tokenStampURL(for: fileURL), atomically: true, encoding: .utf8)
+  }
+
   /// Whether `key` has a thumbnail on disk, without reading it into memory.
   public nonisolated func hasSourcelessThumbnailFile(forKey key: String) -> Bool {
     let hashed = MapleThumbCacheKey.sha256Prefix16(key)
@@ -335,10 +407,19 @@ public actor ThumbnailDiskCache {
 
   /// Store pre-encoded AVIF bytes under an opaque stable key. Sibling of the
   /// URL-keyed overload — used for sourceless assets keyed by `AssetRef.id`.
-  public func storeThumbnailData(_ data: Data, forKey key: String) {
+  ///
+  /// `token` is the source's change token the bytes were fetched for. It is
+  /// kept in memory for the warm read and in a stamp beside the file, so it
+  /// survives a relaunch; a store without one clears any earlier token.
+  public func storeThumbnailData(_ data: Data, forKey key: String, token: String? = nil) {
     let hashed = hashKey(key)
     rememberData(data, forMemoryKey: hashed)
-    try? data.write(to: sourcelessFileURL(forHashedKey: hashed), options: .atomic)
+    sourcelessStoreGeneration += 1
+    if let token { fetchedTokens.set(token, for: hashed) } else { fetchedTokens.remove(hashed) }
+    let fileURL = sourcelessFileURL(forHashedKey: hashed)
+    try? fm.removeItem(at: Self.tokenStampURL(for: fileURL))
+    guard (try? data.write(to: fileURL, options: .atomic)) != nil, let token else { return }
+    Self.writeFetchedToken(token, for: fileURL)
   }
 
   /// Drops a sourceless thumbnail its source reports as replaced (#6259).
@@ -346,7 +427,11 @@ public actor ThumbnailDiskCache {
     let hashed = hashKey(key)
     forgetData(forMemoryKey: hashed)
     syncPeekCache.removeObject(forKey: hashed as NSString)
-    try? fm.removeItem(at: sourcelessFileURL(forHashedKey: hashed))
+    sourcelessStoreGeneration += 1
+    fetchedTokens.remove(hashed)
+    let fileURL = sourcelessFileURL(forHashedKey: hashed)
+    try? fm.removeItem(at: fileURL)
+    try? fm.removeItem(at: Self.tokenStampURL(for: fileURL))
   }
 
   /// `<asset folder>/.maple/thumbs/<filename.ext>.avif`, the shared unhashed
@@ -408,6 +493,7 @@ public actor ThumbnailDiskCache {
   /// `ThumbnailLoader.handleMemoryPressure()` in response to system-level
   /// memory warnings.
   public func shrinkMemCache(to percent: Int) {
+    fetchedTokens = RecencyOrderedStore(capacity: Self.maxFetchedTokens)
     let keep = max(1, (maxMemEntries * max(0, min(100, percent))) / 100)
     while memCache.count > keep {
       if let key = memCache.keys.first { memCache.removeValue(forKey: key) }

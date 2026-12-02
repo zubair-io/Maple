@@ -78,4 +78,38 @@ final class ThumbnailRetryTests: XCTestCase {
     let count = await attempts.count
     XCTAssertEqual(count, 1, "a cancelled cell makes no further attempts")
   }
+
+  func testTheNetworkScheduleBacksOffThenKeepsAskingEveryThirtySeconds() {
+    XCTAssertEqual(
+      Array(ThumbnailRetry.networkDelays.prefix(7)),
+      [
+        .seconds(2), .seconds(6), .seconds(15), .seconds(30), .seconds(30), .seconds(30),
+        .seconds(30),
+      ])
+  }
+
+  func testOnlyASourceThatWaitsOnTheNetworkGetsTheOpenEndedSchedule() {
+    let remote = AssetRef(
+      displayName: "a.cr2", hintExtension: "cr2", stableID: "remote-a",
+      bytesProvider: { throw CancellationError() })
+    let local = AssetRef(url: URL(fileURLWithPath: "/tmp/a.cr2"))
+    let short = ThumbnailRetry.delays
+    XCTAssertEqual(Array(ThumbnailRetry.schedule(for: local, from: nil)), short)
+    XCTAssertEqual(Array(ThumbnailRetry.schedule(for: local, from: NetworkSource())), short)
+    XCTAssertEqual(Array(ThumbnailRetry.schedule(for: remote, from: nil)), short)
+    XCTAssertEqual(Array(ThumbnailRetry.schedule(for: remote, from: SMBSource())), short)
+    XCTAssertEqual(
+      Array(ThumbnailRetry.schedule(for: remote, from: NetworkSource()).prefix(5)),
+      Array(ThumbnailRetry.networkDelays.prefix(5)))
+    XCTAssertEqual(Array(ThumbnailRetry.schedule(for: .photoKit(localID: "x"))), short)
+  }
+
+  private actor NetworkSource: ImageSource {
+    nonisolated var thumbnailsWaitOnNetwork: Bool { true }
+    func images() async throws -> [ImageRef] { [] }
+    func thumb(for ref: ImageRef) async throws -> Data? { nil }
+    func preview(for ref: ImageRef) async throws -> Data? { nil }
+    func rawBytes(for ref: ImageRef) async throws -> Data { throw CancellationError() }
+    func writeXMP(_ sidecar: Sidecar, for ref: ImageRef) async throws {}
+  }
 }

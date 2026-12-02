@@ -14,6 +14,35 @@ public enum ThumbnailRetry {
   /// its whole render.
   public static let delays: [Duration] = [.seconds(2), .seconds(6)]
 
+  /// Waits before each retry of a thumbnail a source answers over the
+  /// network: a growing backoff, then every 30 seconds for as long as the
+  /// cell stays on screen. A service that is starting up or busy can refuse
+  /// a whole first screen for longer than `delays` lasts, and asking it
+  /// again is one small request.
+  public static var networkDelays: some Sequence<Duration> {
+    (0...).lazy.map { networkRamp[min($0, networkRamp.count - 1)] }
+  }
+
+  private static let networkRamp: [Duration] = [
+    .seconds(2), .seconds(6), .seconds(15), .seconds(30),
+  ]
+
+  /// `networkDelays` for an asset with no file on this device whose source
+  /// answers thumbnails over the network, `delays` otherwise.
+  public static func schedule(
+    for asset: AssetRef, from source: (any ImageSource)?
+  ) -> AnySequence<Duration> {
+    asset.primaryURL == nil && source?.thumbnailsWaitOnNetwork == true
+      ? AnySequence(networkDelays) : AnySequence(delays)
+  }
+
+  public static func schedule(for source: ThumbnailSource) -> AnySequence<Duration> {
+    switch source {
+    case .local(let asset, let box): schedule(for: asset, from: box?.source)
+    case .photoKit: AnySequence(delays)
+    }
+  }
+
   /// `attempt`'s result, retried after each delay while it comes back empty
   /// and the calling task has not been cancelled.
   public static func load<Value>(

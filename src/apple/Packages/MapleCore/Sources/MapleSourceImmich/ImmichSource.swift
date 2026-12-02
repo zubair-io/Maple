@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// An Immich server's timeline or one of its albums, as an `ImageSource` (#6259).
 /// Thumbnails and previews are Immich's own; the original is downloaded once
@@ -18,7 +19,10 @@ public actor ImmichSource: ImageSource {
   public let scope: Scope
   private let client: ImmichClient
   private let originals: ImmichOriginalCache
-  private let thumbnailFreshness: ImmichThumbnailFreshness
+  private let recordedThumbhashes: ImmichRecordedThumbhashes
+  /// The thumbhash of each photo in the latest listing, read without an actor hop.
+  private nonisolated let listedThumbhashes = OSAllocatedUnfairLock<[String: String]>(
+    initialState: [:])
   private var listed: [String: ImmichAsset] = [:]
 
   public init(
@@ -26,8 +30,8 @@ public actor ImmichSource: ImageSource {
     originals: ImmichOriginalCache = .shared,
     thumbhashRoot: URL? = nil
   ) {
-    thumbnailFreshness = ImmichThumbnailFreshness(
-      root: thumbhashRoot ?? ImmichThumbnailFreshness.defaultRoot, server: server)
+    recordedThumbhashes = ImmichRecordedThumbhashes(
+      root: thumbhashRoot ?? ImmichRecordedThumbhashes.defaultRoot, server: server)
     self.server = server
     self.scope = scope
     self.client = client
@@ -42,15 +46,23 @@ public actor ImmichSource: ImageSource {
     ImmichAssetReference(server: server)
   }
 
+  /// Immich changes a photo's thumbhash when it renders the thumbnail again,
+  /// for example after an edit there (#6259).
+  public nonisolated func thumbnailChangeToken(for ref: ImageRef) -> String? {
+    listedThumbhashes.withLock { $0[ref.id] }
+  }
+
   public func images() async throws -> [ImageRef] {
     let assets = try await allPhotos(page: 1, collected: [])
     listed = Dictionary(assets.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     let thumbhashes = Dictionary(
       assets.compactMap { asset in asset.thumbhash.map { (asset.id, $0) } },
       uniquingKeysWith: { first, _ in first })
-    for stale in thumbnailFreshness.staleAssetIDs(listed: thumbhashes) {
-      await ThumbnailDiskCache.shared.removeThumbnail(forKey: stale)
+    if let recorded = recordedThumbhashes.recorded {
+      await ThumbnailDiskCache.shared.adoptChangeTokens(recorded)
+      recordedThumbhashes.retire()
     }
+    listedThumbhashes.withLock { $0 = thumbhashes }
     return assets.map(Self.imageRef)
   }
 

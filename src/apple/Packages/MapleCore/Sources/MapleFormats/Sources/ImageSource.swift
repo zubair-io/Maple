@@ -134,12 +134,32 @@ public protocol ImageSource: Actor {
   /// What this source needs to find `ref` again, attached to the listed
   /// asset as `AssetRef.hostReference`.
   nonisolated func hostReference(for ref: ImageRef) -> (any Hashable & Sendable)?
+
+  /// A value from this source's latest listing that changes when the source's
+  /// own copy of `ref`'s thumbnail changes, or nil when the source never
+  /// says. A thumbnail cached for a different token is fetched again.
+  ///
+  /// It is not a version number. It comes from the source, never from a
+  /// pipeline, app or build version. It is kept beside the cached thumbnail
+  /// and never enters a file name or a cache key. Local folders, SMB shares
+  /// and Photos return nil.
+  nonisolated func thumbnailChangeToken(for ref: ImageRef) -> String?
+
+  /// True when `thumb(for:)` is a small network read whose cost is the round
+  /// trip, so many may run at once and an empty answer is worth asking for
+  /// again. False keeps thumbnails on the decode gate: a Photos thumbnail is
+  /// a render and an encode, and SMB reads share one connection.
+  nonisolated var thumbnailsWaitOnNetwork: Bool { get }
 }
 
 extension ImageSource {
   public nonisolated var listedProvenance: AssetRef.ThumbnailProvenance? { nil }
 
   public nonisolated func hostReference(for ref: ImageRef) -> (any Hashable & Sendable)? { nil }
+
+  public nonisolated func thumbnailChangeToken(for ref: ImageRef) -> String? { nil }
+
+  public nonisolated var thumbnailsWaitOnNetwork: Bool { false }
 }
 
 // MARK: - ImageSource default write-back
