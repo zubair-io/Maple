@@ -1,42 +1,22 @@
 # .github/workflows/cloudflare.yml
 #
-# CI for the Cloudflare thumbnail-cache Worker (src/cloudflare/,
-# #1757/#1760). This is a standalone deploy unit with no shared imports
-# into src/web (the R2 key scheme and JWT verification are
-# independently re-implemented — see src/cloudflare/src/r2.ts and auth.ts),
-# so unlike web.yml this gate is safely path-scoped: a change elsewhere in
-# the repo cannot break this Worker.
+# CI for the two Cloudflare Workers that serve the browser editor:
+#   cloudflare-ssr-test           — the Hosted production SSR Worker
+#                                   (src/cloudflare/ssr/, #2474) that fronts
+#                                   the Azure Blob origin.
+#   cloudflare-drive-connect-test — Google Drive callback relay and managed
+#                                   OAuth proxy (src/cloudflare/drive-connect/, #4230).
+# The thumbnail-cache Worker moved to Just Maple with the server (#6324).
 #
-# Uses Node/npm, not Bun (every other subproject's convention) — see
-# src/cloudflare/README.md "Why Node, not Bun": @cloudflare/vitest-pool-workers
-# bridges the test runner and the worker isolate over a WebSocket, and Bun's
-# WebSocket implementation doesn't fire the `upgrade` event that bridge
-# needs, so `bun run test` hangs indefinitely under this package specifically.
+# Both are standalone deploy units with no imports into src/web, so this gate
+# is path-scoped. They use Node/npm, not Bun: @cloudflare/vitest-pool-workers
+# bridges the test runner and the Worker isolate over a WebSocket upgrade that
+# Bun does not fire.
 #
-# Three jobs, one per standalone Worker in this directory:
-#   cloudflare-test     — the thumbnail-cache Worker (src/cloudflare/).
-#   cloudflare-ssr-test — the Hosted production SSR Worker
-#                         (src/cloudflare/ssr/, #2474) that fronts the Azure
-#                         Blob origin for mapleaperture.com.
-#   cloudflare-drive-connect-test — Google Drive callback relay and managed OAuth proxy
-#                                   (src/cloudflare/drive-connect/, #4230).
-# All run typecheck + vitest on every push/PR that touches src/cloudflare/
-# or this workflow. The relay uses @cloudflare/vitest-plugin.
-#
-# No auto-deploy job for these Workers. wrangler.jsonc is gitignored in the
-# thumbnail-cache and SSR packages
-# (it holds per-operator values — origin URL, R2 bucket name, route/zone —
-# not project source; see each directory's wrangler.jsonc.example), so CI
-# has no real config to deploy with. Each operator (including this
-# project's own Cloudflare account) deploys manually from their machine:
-# `npm run deploy` in the relevant directory, using their own local
-# wrangler.jsonc.
-# The callback relay has committed narrow routes and a protected, manually
-# dispatched deploy-drive-connect.yml workflow; production secrets stay external.
-#
-# The thumbnail-cache and SSR test jobs generate throwaway wrangler.jsonc from
-# wrangler.jsonc.example — fine for typecheck/tests, which only need a
-# structurally valid config, not real account values.
+# No auto-deploy job here. The SSR wrangler.jsonc is gitignored (per-operator
+# values), so its test job copies wrangler.jsonc.example into place. The relay
+# has committed narrow routes and a protected, manually dispatched
+# deploy-drive-connect.yml workflow; production secrets stay external.
 
 name: cloudflare
 
@@ -54,42 +34,6 @@ concurrency:
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
-  cloudflare-test:
-    name: cloudflare-test (typecheck + vitest)
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7.0.1
-
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 22
-
-      - name: Install Worker deps
-        working-directory: src/cloudflare
-        run: npm ci
-
-      # wrangler.jsonc is gitignored (per-operator config) — CI needs a
-      # structurally valid one to typecheck/test against, so it copies the
-      # committed placeholder template. Never deployed anywhere.
-      - name: Generate a throwaway wrangler.jsonc from the example
-        working-directory: src/cloudflare
-        run: cp wrangler.jsonc.example wrangler.jsonc
-
-      # worker-configuration.d.ts (Env type, ~14k lines of Cloudflare's own
-      # runtime declarations) is gitignored — regenerate it from
-      # wrangler.jsonc before typechecking.
-      - name: Generate Worker types
-        working-directory: src/cloudflare
-        run: npm run cf-typegen
-
-      - name: Typecheck
-        working-directory: src/cloudflare
-        run: npm run typecheck
-
-      - name: Run Worker tests
-        working-directory: src/cloudflare
-        run: npm test
-
   cloudflare-ssr-test:
     name: cloudflare-ssr-test (typecheck + vitest)
     runs-on: ubuntu-latest

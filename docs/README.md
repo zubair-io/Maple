@@ -46,16 +46,7 @@ cloud editor, build/package commands and current qualification limits.
 
 ## Maple server (moved to Just Maple)
 
-The Self Hosted server and its web app now live in the GitLab repository `maple/just-maple` (#6301). These documents describe that server; they stay here only until they move into that repository, and the code they cite is no longer in this tree.
-
-| Doc                                            | Covers                                                                                                                                                                                        |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [api.md](api.md)                               | The Bun + Elysia server: process model, the SQLite library database, auth, library addressing, filesystem layout, native FFI, Cloudflare, the in-process search engine, settings, operations. |
-| [cloud-backup.md](cloud-backup.md)             | Self Hosted folder/Google Drive backup setup, OAuth trust, hosted relay deployment, Trash and purge obligations, recovery, and the provider contract.                                         |
-| [server-api.md](server-api.md)                 | The HTTP route reference, generated from the route sources with auth tier and parameters.                                                                                                     |
-| [sqlite-schema.md](sqlite-schema.md)           | The library schema: table layout, the key-type decision, every query pattern mapped to the index that serves it, and the migration runner.                                                    |
-| [indexer-enrichment.md](indexer-enrichment.md) | The discover sweep, the stage runner, every registered stage, the job runner, search indexing, and face clustering.                                                                           |
-| [temporal.md](temporal.md)                     | How the worker tier runs its background work on Temporal: the lanes, what the Temporal UI shows, outages, crash recovery, one namespace per server, configuration and running a server.       |
+The Self Hosted server, its web app and the thumbnail-cache Worker live in the GitLab repository `maple/just-maple` (#6301). Their documents (api, server-api, sqlite-schema, indexer-enrichment, temporal, cloud-backup) live in that repository's `docs/` folder.
 
 ## Operations and CI
 
@@ -92,5 +83,5 @@ The Self Hosted server and its web app now live in the GitLab repository `maple/
 
 - Derive from code, cite paths. Name the file that implements a mechanism; never cite line numbers.
 - No plans, tickets, or status. If it is work to do, open an issue.
-- Keep the filenames stable. Source comments cite `architecture.md`, `best-practices.md`, `caching.md`, `indexer-enrichment.md`, `xmp-canonical-format.md`, `zoom.md`, and the component contracts by path.
+- Keep the filenames stable. Source comments cite `architecture.md`, `best-practices.md`, `caching.md`, `xmp-canonical-format.md`, `zoom.md`, and the component contracts by path.
 - Markdown is formatted by Prettier with the repo config (`src/web/.prettierrc`); `bun run format` in `src/web` fixes the files a branch changes.

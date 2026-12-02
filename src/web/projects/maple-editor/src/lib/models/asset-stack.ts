@@ -17,7 +17,7 @@ export interface AssetStack {
   readonly companion: StackCompanion;
 }
 
-/** Wire shape of `ImageEntry.stack` (see `docs/api.md` § RAW+JPEG stacks). */
+/** Wire shape of `ImageEntry.stack` (see Just Maple `docs/api.md` § RAW+JPEG stacks). */
 export interface StackWire {
   readonly companion: {
     readonly name: string;

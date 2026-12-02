@@ -136,7 +136,6 @@ WORKFLOW_CONSUMERS = {
             "core-freshness",
             "deploy-drive-connect",
             "deploy-hosted",
-            "deploy-thumb-cache",
             "linux",
             "muse-pr-review",
             "raw-pipeline",

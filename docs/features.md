@@ -46,7 +46,7 @@ Self Hosted owners use **Settings → Backup** to select a registered library an
 
 Maple Trash and Restore remain the local workflow and update the remote catalog state. Explicit permanent deletion and retention expiry retain durable cleanup obligations through offline targets or interrupted uploads; missing scans never authorize remote deletion. Recovery previews available versions and coverage, then writes into an empty server directory without overwriting existing files. Interrupted recovery resumes the same job and pinned versions.
 
-Google setup uses an operator-owned Web Application client and `drive.file`, with client secrets and token exchange/renewal kept on the Self Hosted server. The callback comes from Network/Domain settings. Direct callbacks and the callback-only Hosted relay share the Bun callback handler. The Maple-provided client remains unavailable pending #4223's credential decision, and the relay's production rollout/live Google validation remains a release gate. See [Cloud backup](cloud-backup.md) for setup, folder-boundary enforcement, recovery and deployment limitations.
+Google setup uses an operator-owned Web Application client and `drive.file`, with client secrets and token exchange/renewal kept on the Self Hosted server. The callback comes from Network/Domain settings. Direct callbacks and the callback-only Hosted relay share the Bun callback handler. The Maple-provided client remains unavailable pending #4223's credential decision, and the relay's production rollout/live Google validation remains a release gate. See [Cloud backup](https://gitlab.lawrence.io/maple/just-maple/-/blob/main/docs/cloud-backup.md) for setup, folder-boundary enforcement, recovery and deployment limitations.
 
 ---
 
@@ -325,7 +325,7 @@ Web Self Hosted's settings shell (`src/web/projects/maple/src/app/settings/`) is
 
 Apple has no server-admin surface; its Settings scene holds device-local preferences only (General, Panorama, Sources, About). Windows' settings window is five local sections only: library folders, Maple Cloud connection, interface, panorama provisioning, and storage/diagnostics.
 
-Accounts have exactly two roles, `owner` and `member`, plus one per-user permission, file access. Authentication is passkey-based (WebAuthn) with short-lived access tokens and rotating refresh families; native apps sign in by handing the ceremony to the system browser and exchanging a one-time code. See [api.md](api.md) and [indexer-enrichment.md](indexer-enrichment.md) for what the stages and workers actually do.
+Accounts have exactly two roles, `owner` and `member`, plus one per-user permission, file access. Authentication is passkey-based (WebAuthn) with short-lived access tokens and rotating refresh families; native apps sign in by handing the ceremony to the system browser and exchanging a one-time code. See [api.md](https://gitlab.lawrence.io/maple/just-maple/-/blob/main/docs/api.md) and [indexer-enrichment.md](https://gitlab.lawrence.io/maple/just-maple/-/blob/main/docs/indexer-enrichment.md) for what the stages and workers actually do.
 
 ---
 
