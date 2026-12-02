@@ -7,18 +7,10 @@
 // `EditorStateService.applyPreset` (sparse merge → ONE undo entry →
 // existing debounced sidecar save).
 //
-// Chrome now delegates to `mui-presets-panel` (#3046), mounted TWICE — once
-// per section, matching the Built-in/Saved split the design-system
-// organism doesn't have a native notion of:
-//  - Built-in: `showDeleteAction="false"` (bundled presets can't be
-//    deleted), `loading="false"` (the bundled list is always ready).
-//  - Saved: the user's own presets, `confirmMode="inline"` — the row-flip
-//    delete-confirm behavior-preservation decision (#3046: extend
-//    `mui-presets-panel` with an inline mode rather than switching this
-//    workflow to its modal default).
-// Both mounts set `showSaveTrigger="false"`: Save itself stays this
-// wrapper's own always-visible name input + button (never a prompt
-// dialog — that was never the legacy interaction to begin with).
+// Chrome is `mui-presets-panel`: the name field, the hint, the Built-in and
+// Saved sections and the inline delete confirm are its own. This host loads
+// the saved presets, says what a save would capture and whether one is
+// possible, and saves, applies and deletes through the service.
 
 import {
   ChangeDetectionStrategy,
@@ -35,12 +27,11 @@ import { capturePresetFields, type Preset } from './preset-model';
 import { PresetsService } from './presets.service';
 import { MuiPresetsPanelComponent } from '@maple-ui';
 import type { MuiPresetItem } from '@maple-ui';
-import { MuiButtonComponent } from '@maple-ui';
 
 @Component({
   selector: 'app-presets-panel',
   standalone: true,
-  imports: [MuiPresetsPanelComponent, MuiButtonComponent],
+  imports: [MuiPresetsPanelComponent],
   templateUrl: './presets-panel.component.html',
   host: { class: 'block h-full min-h-0' },
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -61,6 +52,11 @@ export class PresetsPanelComponent implements OnInit {
     return adj ? capturePresetFields(adj) : {};
   });
   protected readonly capturedCount = computed(() => Object.keys(this.capturedFields()).length);
+  protected readonly saveHint = computed(() => {
+    const count = this.capturedCount();
+    if (count === 0) return 'No edited settings to save — adjust something first.';
+    return `Saves ${count} edited ${count === 1 ? 'setting' : 'settings'}.`;
+  });
   protected readonly canSave = computed(
     () => this.capturedCount() > 0 && this.draftName().trim().length > 0 && !this.presets.busy(),
   );
@@ -68,13 +64,13 @@ export class PresetsPanelComponent implements OnInit {
   /** Built-in presets as `mui-presets-panel` items — no timestamp of their
    *  own, so the field-count summary fills the subtitle line instead. */
   protected readonly builtinItems = computed<readonly MuiPresetItem[]>(() =>
-    this.presets.builtins.map((p) => ({ id: p.id, name: p.name, subtitle: this.fieldSummary(p) })),
+    this.presets.builtins.map((p) => ({ id: p.id, name: p.name, summary: this.fieldSummary(p) })),
   );
   protected readonly userItems = computed<readonly MuiPresetItem[]>(() =>
     this.presets.userPresets().map((p) => ({
       id: p.id,
       name: p.name,
-      subtitle: this.fieldSummary(p),
+      summary: this.fieldSummary(p),
     })),
   );
 
@@ -111,10 +107,6 @@ export class PresetsPanelComponent implements OnInit {
     if (created) {
       this.draftName.set('');
     }
-  }
-
-  protected onDraftNameInput(event: Event): void {
-    this.draftName.set((event.target as HTMLInputElement).value);
   }
 
   /** One-line summary of a preset's sparse fields, e.g. "2 settings". */

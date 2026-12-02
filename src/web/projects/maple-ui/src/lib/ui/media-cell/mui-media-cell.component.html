@@ -74,11 +74,24 @@
       (click)="$event.stopPropagation()"
       (keydown)="$event.stopPropagation()"
     >
-      <mui-inline-rename-field
-        [(value)]="filename"
-        [ariaLabel]="'Rename ' + filename()"
-        (renamed)="renamed.emit($event)"
-      />
+      @if (renaming()) {
+        <mui-inline-rename-field
+          class="min-w-0 flex-1"
+          [filename]="filename()"
+          idPrefix="media-cell-rename"
+          (committed)="onRenameCommitted($event)"
+          (cancelled)="renaming.set(false)"
+        />
+      } @else {
+        <button
+          type="button"
+          class="name inline-flex min-w-0 cursor-text items-center rounded-md border border-transparent px-2 py-1 text-left hover:border-border hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-primary"
+          [attr.aria-label]="'Rename ' + filename()"
+          (click)="renaming.set(true)"
+        >
+          <mui-text variant="filename" [truncate]="true">{{ filename() }}</mui-text>
+        </button>
+      }
       <mui-rating-flags [(rating)]="rating" [(flag)]="flag" />
     </div>
   </div>

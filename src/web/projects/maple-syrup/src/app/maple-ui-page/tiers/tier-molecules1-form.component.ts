@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import {
   MuiBannerComponent,
   MuiChipRowComponent,
@@ -27,6 +27,11 @@ import type { MuiChip, MuiPad2dValue, MuiTab, MuiToastEntry } from '@maple-ui';
 // tier shipped with — so this page can never drift from the shipped
 // implementation. Specimens are backed by local component state so drags,
 // clicks, and keyboard operation are all real, not decorative.
+function extensionOf(name: string): string {
+  const dot = name.lastIndexOf('.');
+  return dot > 0 ? name.slice(dot + 1).toLowerCase() : '';
+}
+
 @Component({
   selector: 'app-tier-molecules1-form',
   imports: [
@@ -56,7 +61,9 @@ export class TierMolecules1FormComponent {
   // --- 2.1 Form & entry ---
   filenameValue = 'test_0003.NEF';
   filenameError: string | null = null;
-  renameValue = 'test_0003';
+  readonly renameValue = signal('test_0003.dng');
+  readonly changesExtension = (original: string, proposed: string): boolean =>
+    extensionOf(original) !== extensionOf(proposed);
   searchValue = '';
   sliderValue = 0.3;
   warpValue = 40;

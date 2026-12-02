@@ -1,74 +1,12 @@
-<div
-  class="flex h-full min-h-0 flex-col gap-2.5 px-4 pt-1 pb-4 text-[color:var(--mpl-text-main,#e8e6e3)]"
-  data-testid="presets-panel"
->
-  <h2 class="m-0 text-[17px] font-bold">Presets</h2>
-
-  <!-- Save current edits as a new preset -->
-  <div class="flex gap-2">
-    <input
-      type="text"
-      class="min-w-0 flex-1 rounded-lg border border-border bg-[color:var(--color-input-bg,#1c1917)] px-2.5 py-2 text-[14px] text-[color:var(--mpl-text-main,#e8e6e3)] focus-visible:outline-[1.5px] focus-visible:outline-offset-0 focus-visible:outline-[color:var(--mpl-primary,#ea580c)]"
-      placeholder="Preset name"
-      [value]="draftName()"
-      (input)="onDraftNameInput($event)"
-      (keydown.enter)="canSave() && save()"
-      aria-label="New preset name"
-      data-testid="preset-name-input"
-    />
-    <mui-button
-      variant="primary"
-      size="sm"
-      [disabled]="!canSave()"
-      testId="preset-save"
-      (pressed)="save()"
-    >
-      Save
-    </mui-button>
-  </div>
-  <p class="m-0 text-[12px] text-text-muted" data-testid="preset-save-hint">
-    @if (capturedCount() === 0) {
-      No edited settings to save — adjust something first.
-    } @else {
-      Saves {{ capturedCount() }} edited {{ capturedCount() === 1 ? 'setting' : 'settings' }}.
-    }
-  </p>
-
-  @if (presets.error(); as err) {
-    <p
-      class="m-0 text-[12px] text-[color:var(--mpl-primary,#ea580c)]"
-      role="alert"
-      data-testid="presets-error"
-    >
-      {{ err }}
-    </p>
-  }
-
-  <div class="flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto">
-    <h3
-      class="mx-0 mt-2 mb-0.5 text-[11px] font-semibold tracking-[0.08em] text-text-muted uppercase"
-    >
-      Built-in
-    </h3>
-    <mui-presets-panel
-      [presets]="builtinItems()"
-      [showSaveTrigger]="false"
-      [showDeleteAction]="false"
-      (applied)="onApplied($event)"
-    />
-
-    <h3
-      class="mx-0 mt-2 mb-0.5 text-[11px] font-semibold tracking-[0.08em] text-text-muted uppercase"
-    >
-      Saved
-    </h3>
-    <mui-presets-panel
-      [presets]="userItems()"
-      [loading]="!presets.loaded()"
-      [showSaveTrigger]="false"
-      confirmMode="inline"
-      (applied)="onApplied($event)"
-      (deleted)="onDeleted($event)"
-    />
-  </div>
-</div>
+<mui-presets-panel
+  [builtIn]="builtinItems()"
+  [saved]="userItems()"
+  [loading]="!presets.loaded()"
+  [(draftName)]="draftName"
+  [canSave]="canSave()"
+  [saveHint]="saveHint()"
+  [errorText]="presets.error()"
+  (saveRequested)="save()"
+  (applied)="onApplied($event)"
+  (deleted)="onDeleted($event)"
+/>

@@ -123,8 +123,14 @@
       "
     >
       <mui-presets-panel
-        [presets]="presets"
-        confirmMode="inline"
+        [builtIn]="builtInPresets"
+        [saved]="savedPresets()"
+        [(draftName)]="presetDraftName"
+        [canSave]="presetDraftName().trim().length > 0"
+        saveHint="Saves 3 edited settings."
+        testId="gallery-presets-panel"
+        (saveRequested)="savePreset()"
+        (deleted)="deletePreset($event)"
         style="display: block; width: 100%"
       />
     </div>

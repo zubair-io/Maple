@@ -94,23 +94,15 @@ test('Hosted editor dock exposes only working, intentional panel actions', async
   await expect(presets).toBeVisible();
   await page.getByRole('textbox', { name: 'New preset name' }).fill('Action audit');
   await page.getByTestId('preset-save').click();
-  const savedPresets = presets.locator('mui-presets-panel').last();
-  const savedRow = savedPresets
-    .locator('[data-testid^="preset-apply-"]')
-    .filter({ hasText: 'Action audit' });
+  const savedRow = presets.getByRole('button', { name: 'Apply preset Action audit' });
   await expect(savedRow).toBeVisible();
-  await savedRow.getByRole('button', { name: 'Delete preset' }).click();
-  await savedPresets.getByRole('button', { name: 'Cancel delete' }).click();
+  await presets.getByRole('button', { name: 'Delete preset Action audit' }).click();
+  await presets.getByRole('button', { name: 'Cancel delete' }).click();
   await expect(savedRow).toBeVisible();
-  await savedRow.getByRole('button', { name: 'Delete preset' }).click();
-  await savedPresets.getByRole('button', { name: 'Confirm delete' }).click();
+  await presets.getByRole('button', { name: 'Delete preset Action audit' }).click();
+  await presets.getByRole('button', { name: 'Confirm delete Action audit' }).click();
   await expect(savedRow).toHaveCount(0);
-  await presets
-    .locator('mui-presets-panel')
-    .first()
-    .locator('[data-testid^="preset-apply-"]')
-    .filter({ hasText: 'Flat' })
-    .click();
+  await presets.getByRole('button', { name: 'Apply preset Flat', exact: true }).click();
   await expect(presets).toHaveCount(0);
   await expect(page.getByRole('slider', { name: 'Contrast' })).toHaveAttribute(
     'aria-valuenow',

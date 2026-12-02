@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import { MuiPresetsPanelComponent, MuiScopesPanelComponent, MuiToolDockComponent } from '@maple-ui';
 import type { MuiPresetItem, MuiScopeSample, MuiToolDockEntry } from '@maple-ui';
 import { scopeSample } from './specimen-data';
@@ -31,12 +31,28 @@ export class TierOrganismsCollectionsComponent {
   toolDockActiveId: string | null = 'adjust';
 
   // --- Presets Panel ---
-  private readonly presetsBase = new Date('2026-03-01T10:00:00Z').getTime();
-  readonly presets: readonly MuiPresetItem[] = [
-    { id: 'p1', name: 'Moody', updatedAt: this.presetsBase },
-    { id: 'p2', name: 'Bright & Airy', updatedAt: this.presetsBase - 3 * 86_400_000 },
-    { id: 'p3', name: 'Film Noir', updatedAt: this.presetsBase - 9 * 86_400_000 },
+  readonly builtInPresets: readonly MuiPresetItem[] = [
+    { id: 'flat', name: 'Flat', summary: '2 settings' },
+    { id: 'punchy', name: 'Punchy', summary: '4 settings' },
   ];
+  readonly savedPresets = signal<readonly MuiPresetItem[]>([
+    { id: 'p1', name: 'Moody', summary: '5 settings' },
+    { id: 'p2', name: 'Bright & Airy', summary: '3 settings' },
+  ]);
+  readonly presetDraftName = signal('');
+
+  savePreset(): void {
+    const name = this.presetDraftName().trim();
+    this.savedPresets.update((list) => [
+      ...list,
+      { id: `saved-${list.length + 1}-${name}`, name, summary: '3 settings' },
+    ]);
+    this.presetDraftName.set('');
+  }
+
+  deletePreset(id: string): void {
+    this.savedPresets.update((list) => list.filter((preset) => preset.id !== id));
+  }
 
   // --- Scopes Panel ---
   readonly scopesSample: MuiScopeSample = scopeSample();

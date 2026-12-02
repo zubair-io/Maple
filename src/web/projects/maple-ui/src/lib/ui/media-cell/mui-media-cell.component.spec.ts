@@ -49,9 +49,12 @@ describe('MuiMediaCellComponent', () => {
     const renamed: string[] = [];
     fixture.componentInstance.renamed.subscribe((name) => renamed.push(name));
 
-    (fixture.nativeElement.querySelector('.display') as HTMLButtonElement).click();
+    expect(fixture.nativeElement.querySelector('mui-inline-rename-field')).toBeNull();
+    (fixture.nativeElement.querySelector('.name') as HTMLButtonElement).click();
     fixture.detectChanges();
-    const control = fixture.nativeElement.querySelector('.control') as HTMLInputElement;
+    const control = fixture.nativeElement.querySelector(
+      '[data-testid="media-cell-rename-field"]',
+    ) as HTMLInputElement;
     control.value = 'ballet-003.nef';
     control.dispatchEvent(new Event('input'));
     control.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
@@ -59,6 +62,8 @@ describe('MuiMediaCellComponent', () => {
 
     expect(renamed).toEqual(['ballet-003.nef']);
     expect(fixture.componentInstance.filename()).toBe('ballet-003.nef');
+    expect(fixture.nativeElement.querySelector('mui-inline-rename-field')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.name').textContent).toContain('ballet-003.nef');
   });
 
   it('Enter/Space on the cell also emits pressed', () => {
