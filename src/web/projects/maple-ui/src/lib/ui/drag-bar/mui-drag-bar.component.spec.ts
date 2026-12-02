@@ -170,6 +170,13 @@ describe('MuiDragBarComponent', () => {
     expect(bar.getAttribute('aria-label')).toBe('Drag bar marker, value 12');
   });
 
+  it('speaks the host readout when given one', () => {
+    const { fixture, bar } = render();
+    fixture.componentRef.setInput('displayValue', '7.5°');
+    fixture.detectChanges();
+    expect(bar.getAttribute('aria-valuetext')).toBe('7.5°');
+  });
+
   it('passes testId through as the ruler’s own data-testid', () => {
     const { fixture, bar } = render();
     fixture.componentRef.setInput('testId', 'crop-straighten');

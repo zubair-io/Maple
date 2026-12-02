@@ -1,50 +1,32 @@
 // MuiToolDock — the Maple UI design-system Tool Dock organism
-// (unified-component-catalog.md §4.2; Built from: Action Button, Divider,
-// Icon). A single-select tool group switcher, laid out vertically or
-// horizontally. Like Toolbar, this is a thin always-populated control — a
-// caller with zero tools passes an empty `entries` array and the dock
-// simply renders nothing, no loading/empty chrome of its own.
+// (unified-component-catalog.md §4.2, contract tool-dock.md). One scrolling
+// rail of round buttons. The host says which items are selected and which
+// hold an edit; the dock reports a press and changes nothing itself.
+//
+// A host restyles the panel, button fill, outline, icon and label through
+// the five `--mui-tool-dock-*` colour properties, and lifts the vertical
+// dock's 520 px height cap through `--mui-tool-dock-max-height`.
 
-import { ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
-import { MuiActionButtonComponent } from '../action-button/mui-action-button.component';
-import type { MuiActionButtonOrientation } from '../action-button/mui-action-button.component';
-import { MuiDividerComponent } from '../divider/mui-divider.component';
-import type { MuiDividerOrientation } from '../divider/mui-divider.component';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  input,
+  output,
+  untracked,
+} from '@angular/core';
+import { MuiIconComponent } from '../icon/mui-icon.component';
 import type { MapleIconName } from '../icon/mui-icon.component';
 
 export interface MuiToolDockItem {
   readonly id: string;
-  readonly icon: MapleIconName;
   readonly label: string;
-  readonly disabled?: boolean;
-  readonly divider?: false;
-  /** Tooltip text — passed straight through to the underlying action
-   * button's `title`. */
-  readonly title?: string | null;
-  /** Explicit active/pressed state, computed by the caller. When omitted,
-   * the item falls back to the dock's own single-select `activeId` model —
-   * callers that need several independent activation predicates (e.g. a
-   * navigation entry active by group membership alongside an unrelated
-   * panel-toggle entry active by its own open/closed flag) set this
-   * directly instead of relying on one shared selected id. */
-  readonly selected?: boolean;
-  /** True hides this entry from the accessibility tree and tab order
-   * entirely — for a disabled placeholder a caller wants fully out of
-   * assistive-tech navigation, not merely dimmed (mirrors a platform's
-   * `.accessibilityHidden(true)`), rather than the ordinary "present but
-   * disabled" state `disabled` alone gives every other button. */
-  readonly ariaHidden?: boolean;
-  /** Shows an accent dot at the icon corner — "this entry's underlying
-   * state differs from default," independent of `selected`. */
+  readonly icon: MapleIconName;
+  readonly selected: boolean;
   readonly modified?: boolean;
-  /** Marks this entry as a PANEL TOGGLE (e.g. a flyout or floating panel)
-   * rather than a navigable group/tool selection. Panel entries still emit
-   * `toolSelected` on press, but pressing one does not move the dock's own
-   * `activeId` single-select model — a panel opening and a nav entry being
-   * "current" are independent facts, and a caller driving `selected`
-   * explicitly for both kinds must not have one silently overwritten by
-   * the other's click. */
-  readonly panel?: boolean;
+  readonly testId: string;
+  readonly divider?: false;
 }
 
 export interface MuiToolDockDivider {
@@ -54,10 +36,28 @@ export interface MuiToolDockDivider {
 export type MuiToolDockEntry = MuiToolDockItem | MuiToolDockDivider;
 export type MuiToolDockOrientation = 'vertical' | 'horizontal';
 
+const PANEL =
+  'mui-tool-dock flex gap-1 rounded-[14px] bg-[var(--mui-tool-dock-panel,var(--color-surface))] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden';
+const PANEL_HORIZONTAL = `${PANEL} is-horizontal h-[72px] w-full flex-row items-center overflow-x-auto px-2.5`;
+const PANEL_VERTICAL = `${PANEL} max-h-[var(--mui-tool-dock-max-height,520px)] w-16 flex-col items-center overflow-y-auto py-2.5`;
+
+const CIRCLE =
+  'circle relative flex h-9 w-9 items-center justify-center rounded-full border-[0.5px]';
+const CIRCLE_SELECTED = `${CIRCLE} border-primary bg-[color-mix(in_srgb,var(--color-primary)_16%,transparent)] text-primary`;
+const CIRCLE_RESTING = `${CIRCLE} border-[var(--mui-tool-dock-border,var(--color-border))] bg-[var(--mui-tool-dock-button,var(--color-surface-alt))] text-[var(--mui-tool-dock-icon,var(--color-text-main))]`;
+
+const LABEL = 'label max-w-full truncate font-sans text-[9px] leading-none';
+const LABEL_SELECTED = `${LABEL} font-semibold text-primary`;
+const LABEL_RESTING = `${LABEL} font-normal text-[var(--mui-tool-dock-label,var(--color-text-muted))]`;
+
+function isItem(entry: MuiToolDockEntry): entry is MuiToolDockItem {
+  return entry.divider !== true;
+}
+
 @Component({
   selector: 'mui-tool-dock',
   standalone: true,
-  imports: [MuiActionButtonComponent, MuiDividerComponent],
+  imports: [MuiIconComponent],
   templateUrl: './mui-tool-dock.component.html',
   host: { class: 'block' },
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -65,57 +65,51 @@ export type MuiToolDockOrientation = 'vertical' | 'horizontal';
 export class MuiToolDockComponent {
   readonly entries = input.required<readonly MuiToolDockEntry[]>();
   readonly orientation = input<MuiToolDockOrientation>('vertical');
-  /** Overrides the derived per-item icon/label layout below. A caller whose
-   * items must always stack icon-over-label regardless of the dock's own
-   * row axis — a phone bottom bar that scrolls a ROW of buttons, each of
-   * which is still icon-on-top / label-below, not two horizontal dock
-   * layouts sharing one item shape — sets this explicitly rather than
-   * accepting the orientation-derived default. */
-  readonly itemOrientationOverride = input<MuiActionButtonOrientation | null>(null);
-
-  readonly activeId = model<string | null>(null);
+  readonly testId = input<string>('tool-dock');
 
   readonly toolSelected = output<string>();
+  /** An item became a selected one, however that happened. */
+  readonly becameSelected = output<string>();
 
-  asItem(entry: MuiToolDockEntry): MuiToolDockItem | null {
-    return 'divider' in entry && entry.divider ? null : (entry as MuiToolDockItem);
-  }
-
-  /** A vertical dock stacks icon-over-label per item; a horizontal dock
-   * lays icon and label side by side — unless `itemOrientationOverride`
-   * pins one layout regardless of the dock's own row axis. */
-  itemOrientation(): MuiActionButtonOrientation {
-    return (
-      this.itemOrientationOverride() ??
-      (this.orientation() === 'vertical' ? 'stacked' : 'horizontal')
-    );
-  }
-
-  /** A divider between stacked (vertical) items is itself a horizontal
-   * rule, and vice versa. */
-  dividerOrientation(): MuiDividerOrientation {
-    return this.orientation() === 'vertical' ? 'horizontal' : 'vertical';
-  }
-
-  readonly rootClass = computed(() =>
-    this.orientation() === 'horizontal'
-      ? 'mui-tool-dock is-horizontal flex flex-row items-center gap-1'
-      : 'mui-tool-dock flex flex-col items-stretch gap-1',
+  protected readonly panelClass = computed(() =>
+    this.orientation() === 'horizontal' ? PANEL_HORIZONTAL : PANEL_VERTICAL,
   );
 
-  /** Whether an item shows as active — the caller's explicit `selected`
-   * when given, else a fallback to the dock's own single-select
-   * `activeId` model (see `MuiToolDockItem.selected`'s doc comment). */
-  isSelected(item: MuiToolDockItem): boolean {
-    return item.selected ?? this.activeId() === item.id;
+  protected readonly dividerClass = computed(() =>
+    this.orientation() === 'horizontal'
+      ? 'divider m-1 h-10 w-px flex-none bg-[var(--mui-tool-dock-border,var(--color-border))]'
+      : 'divider m-1 h-px w-10 flex-none bg-[var(--mui-tool-dock-border,var(--color-border))]',
+  );
+
+  private readonly selectedIds = computed(() =>
+    this.entries()
+      .filter(isItem)
+      .filter((item) => item.selected)
+      .map((item) => item.id),
+  );
+
+  private knownSelectedIds: readonly string[] | null = null;
+
+  constructor() {
+    effect(() => {
+      const now = this.selectedIds();
+      const before = this.knownSelectedIds;
+      this.knownSelectedIds = now;
+      if (before === null) return;
+      const arrived = now.filter((id) => !before.includes(id));
+      untracked(() => arrived.forEach((id) => this.becameSelected.emit(id)));
+    });
   }
 
-  select(item: MuiToolDockItem): void {
-    if (item.disabled) return;
-    // Panel-toggle entries (a flyout's own open/closed state) don't
-    // participate in the dock's single-select nav model — only group/tool
-    // entries move `activeId`.
-    if (!item.panel) this.activeId.set(item.id);
-    this.toolSelected.emit(item.id);
+  protected asItem(entry: MuiToolDockEntry): MuiToolDockItem | null {
+    return isItem(entry) ? entry : null;
+  }
+
+  protected circleClass(item: MuiToolDockItem): string {
+    return item.selected ? CIRCLE_SELECTED : CIRCLE_RESTING;
+  }
+
+  protected labelClass(item: MuiToolDockItem): string {
+    return item.selected ? LABEL_SELECTED : LABEL_RESTING;
   }
 }

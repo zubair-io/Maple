@@ -34,9 +34,8 @@ export function parityForWebTool(tool: ToolId): ParityCapability | null {
   return BY_WEB_TOOL.get(tool) ?? null;
 }
 
-/** Integrated-but-unreleased placeholders (`disabled: true`) — the dock
- *  renders these dimmed and out of the accessibility tree, never as
- *  working controls, with the exception ticket as the tooltip. */
+/** Integrated-but-unreleased placeholders (`disabled: true`). The dock
+ *  lists only working tools, so it shows none of these. */
 export function parityPlaceholders(): readonly ParityCapability[] {
   return EDITOR_PARITY_MANIFEST.capabilities.filter((capability) => capability.disabled === true);
 }

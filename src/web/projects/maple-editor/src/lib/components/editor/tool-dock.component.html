@@ -1,10 +1,10 @@
-<!-- ToolDock — glass column (vertical) or bar (horizontal, phone) wrapping
-     `mui-tool-dock`, which owns the circle+label+dot button chrome. -->
-<nav [class]="dockGlassClass()" aria-label="Editor tools">
+<div [class]="dockGlassClass()">
   <mui-tool-dock
+    class="min-w-0 flex-1"
     [entries]="dockEntries()"
     [orientation]="orientation()"
-    itemOrientationOverride="stacked"
+    testId="editor-tool-dock"
     (toolSelected)="onDockToolSelected($event)"
+    (becameSelected)="onBecameSelected()"
   />
-</nav>
+</div>

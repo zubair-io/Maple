@@ -24,7 +24,7 @@ async function openColorCurves(page: Page, file?: string): Promise<void> {
   await expect(page.getByText('Decoding RAW')).toHaveCount(0, { timeout: 120_000 });
 
   await page
-    .getByRole('navigation', { name: 'Editor tools' })
+    .getByRole('toolbar', { name: 'Editor tools' })
     .getByRole('button', { name: 'Color', exact: true })
     .click();
   await page.getByText('HSL', { exact: true }).click();
@@ -117,7 +117,7 @@ test('coincident grading edges have separate pointer targets and follow Balance'
   hostedOnly(testInfo);
   await openColorCurves(page);
   await page
-    .getByRole('navigation', { name: 'Editor tools' })
+    .getByRole('toolbar', { name: 'Editor tools' })
     .getByRole('button', { name: 'Effects', exact: true })
     .click();
   await page

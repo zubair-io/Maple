@@ -7,7 +7,7 @@ test('Hosted editor dock exposes only working, intentional panel actions', async
   test.skip(testInfo.project.name !== 'chrome-hosted');
   const { rawPath, originalHash } = await openDisposableHostedEditor(page, 'editor-action-panels');
   await expect(page.locator('editor-image-canvas canvas[data-gpu-live]')).toBeVisible();
-  const dock = page.getByRole('navigation', { name: 'Editor tools' });
+  const dock = page.getByRole('toolbar', { name: 'Editor tools' });
   await expect(dock).toBeVisible();
 
   // Optics has no dock entry at all (#2531 — Apple has no equivalent button).
@@ -74,10 +74,7 @@ test('Hosted editor dock exposes only working, intentional panel actions', async
 
   await dock.getByRole('button', { name: 'Crop', exact: true }).click();
   await expect(page.getByTestId('crop-toolbar')).toBeVisible();
-  const squareAspect = page
-    .getByTestId('crop-toolbar')
-    .locator('button[role="listitem"]')
-    .filter({ hasText: '1:1' });
+  const squareAspect = page.getByRole('button', { name: 'Aspect 1:1', exact: true });
   await expect(squareAspect).toBeEnabled();
   await squareAspect.click();
   await expect(squareAspect).toHaveAttribute('aria-pressed', 'true');

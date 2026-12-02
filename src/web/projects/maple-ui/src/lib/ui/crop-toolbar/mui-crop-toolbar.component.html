@@ -1,34 +1,68 @@
-<div class="mui-crop-toolbar flex flex-wrap items-center gap-4 rounded-lg bg-surface py-2 px-4">
-  <mui-chip-row
-    class="presets flex-none"
-    [chips]="aspectChips()"
-    mode="select"
-    [selectedId]="aspect()"
-    (selectedIdChange)="onAspectChange($event)"
-  />
-  <mui-text variant="tool-label" color="muted" class="straighten-label">Straighten</mui-text>
-  <mui-drag-bar
-    class="straighten min-w-[120px] flex-[1_1_160px]"
-    label="Straighten"
-    [value]="angle()"
-    (valueChange)="onAngleChange($event)"
-    [min]="-45"
-    [max]="45"
-    [testId]="straightenTestId()"
-    (dragStart)="straightenDragStart.emit()"
-    (dragEnd)="straightenDragEnd.emit()"
-  />
-  <mui-text variant="value-chip" color="muted" class="straighten-readout tabular-nums">{{
-    angleLabel()
-  }}</mui-text>
-  <mui-button
-    variant="ghost"
-    [iconLeading]="'revert'"
-    ariaLabel="Reset crop"
-    [disabled]="resetDisabled()"
-    [testId]="resetTestId()"
-    (pressed)="onReset()"
+<div
+  class="mui-crop-toolbar flex w-full flex-col gap-2 bg-bg px-4 py-1.5"
+  role="group"
+  aria-label="Crop"
+  [attr.data-testid]="idPrefix() + '-toolbar'"
+>
+  <div
+    class="aspect-row flex gap-1.5 overflow-x-auto px-0.5 py-0.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+    role="group"
+    aria-label="Aspect ratio"
+    [attr.data-testid]="idPrefix() + '-aspect-row'"
   >
-    Reset
-  </mui-button>
+    @for (preset of presets(); track preset.id) {
+      <button
+        type="button"
+        [class]="chipClass(preset)"
+        [disabled]="preset.disabled ?? false"
+        [attr.aria-label]="'Aspect ' + preset.label"
+        [attr.aria-pressed]="preset.id === selectedPresetId()"
+        [attr.data-testid]="idPrefix() + '-aspect-' + preset.id"
+        (click)="presetSelected.emit(preset.id)"
+      >
+        {{ preset.label }}
+      </button>
+    }
+  </div>
+  <div class="controls flex items-center gap-3">
+    <div class="straighten flex min-w-0 flex-1 items-center gap-2">
+      <mui-icon name="angle" size="xs" class="flex-none text-text-muted" />
+      <mui-drag-bar
+        class="min-w-0 flex-1"
+        label="Straighten"
+        [(value)]="angle"
+        [min]="angleMin()"
+        [max]="angleMax()"
+        [displayValue]="angleLabel()"
+        [testId]="idPrefix() + '-straighten'"
+        (dragStart)="straightenStarted.emit()"
+        (dragEnd)="straightenEnded.emit()"
+      />
+      <span
+        class="straighten-readout w-11 flex-none text-right font-sans text-[11px] font-medium text-text-muted tabular-nums"
+        aria-hidden="true"
+        >{{ angleLabel() }}</span
+      >
+    </div>
+    <button
+      type="button"
+      class="reset flex-none font-sans text-[12px] font-medium enabled:cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      [class]="canReset() ? 'text-text-main' : 'text-text-muted'"
+      aria-label="Reset crop"
+      [disabled]="!canReset()"
+      [attr.data-testid]="idPrefix() + '-reset'"
+      (click)="resetRequested.emit()"
+    >
+      Reset
+    </button>
+    <button
+      type="button"
+      class="done flex-none cursor-pointer font-sans text-[12px] font-semibold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      aria-label="Done cropping"
+      [attr.data-testid]="idPrefix() + '-done'"
+      (click)="doneRequested.emit()"
+    >
+      Done
+    </button>
+  </div>
 </div>

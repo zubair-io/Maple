@@ -171,9 +171,6 @@ describe('EditorShellComponent — crop tool port (#1813)', () => {
     TestBed.resetTestingModule();
   });
 
-  // `mui-action-button` (#3046) carries no `aria-label` — its visible
-  // `.label` span IS the accessible name — so these match on that text
-  // rather than a `[aria-label="..."]` attribute selector.
   function dockButtonByLabel(label: string): HTMLButtonElement {
     const buttons = Array.from(
       fixture.nativeElement.querySelectorAll('pro-tool-dock button'),
@@ -198,8 +195,6 @@ describe('EditorShellComponent — crop tool port (#1813)', () => {
   it('dock renders a Crop entry with an accessible label', () => {
     const btn = cropDockButton();
     expect(btn.disabled).toBe(false);
-    // `mui-action-button` (#3046) carries no `aria-label` — its visible
-    // `.label` span IS the accessible name.
     expect(btn.querySelector('.label')?.textContent?.trim()).toBe('Crop');
   });
 

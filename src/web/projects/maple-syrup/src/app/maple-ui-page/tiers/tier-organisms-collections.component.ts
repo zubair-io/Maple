@@ -1,6 +1,6 @@
-import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, signal } from '@angular/core';
 import { MuiPresetsPanelComponent, MuiScopesPanelComponent, MuiToolDockComponent } from '@maple-ui';
-import type { MuiPresetItem, MuiScopeSample, MuiToolDockEntry } from '@maple-ui';
+import type { MapleIconName, MuiPresetItem, MuiScopeSample, MuiToolDockEntry } from '@maple-ui';
 import { scopeSample } from './specimen-data';
 
 // Organism specimens (collections, navigation, inspectors) — every card
@@ -21,14 +21,29 @@ import { scopeSample } from './specimen-data';
 })
 export class TierOrganismsCollectionsComponent {
   // --- Tool Dock ---
-  readonly toolDockEntries: readonly MuiToolDockEntry[] = [
-    { id: 'adjust', icon: 'gear', label: 'Adjust' },
-    { id: 'color', icon: 'droplet', label: 'Color' },
-    { divider: true },
-    { id: 'crop', icon: 'split', label: 'Crop' },
-    { id: 'retouch', icon: 'edit', label: 'Retouch' },
-  ];
-  toolDockActiveId: string | null = 'adjust';
+  private readonly toolDockSelectedId = signal('adjust');
+  readonly toolDockEntries = computed<readonly MuiToolDockEntry[]>(() => {
+    const selectedId = this.toolDockSelectedId();
+    const item = (id: string, icon: MapleIconName, label: string): MuiToolDockEntry => ({
+      id,
+      icon,
+      label,
+      selected: id === selectedId,
+      modified: id === 'color',
+      testId: `gallery-dock-${id}`,
+    });
+    return [
+      item('adjust', 'gear', 'Adjust'),
+      item('color', 'droplet', 'Color'),
+      { divider: true },
+      item('crop', 'tool-crop', 'Crop'),
+      item('retouch', 'edit', 'Retouch'),
+    ];
+  });
+
+  selectDockTool(id: string): void {
+    this.toolDockSelectedId.set(id);
+  }
 
   // --- Presets Panel ---
   readonly builtInPresets: readonly MuiPresetItem[] = [

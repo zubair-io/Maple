@@ -176,9 +176,6 @@ describe('EditorShellComponent — presets port (#1815)', () => {
     TestBed.resetTestingModule();
   });
 
-  // `mui-action-button` (#3046) carries no `aria-label` — its visible
-  // `.label` span IS the accessible name — so these match on that text
-  // rather than a `[aria-label="..."]` attribute selector.
   function dockButtonByLabel(label: string): HTMLButtonElement {
     const buttons = Array.from(
       fixture.nativeElement.querySelectorAll('pro-tool-dock button'),
@@ -211,8 +208,6 @@ describe('EditorShellComponent — presets port (#1815)', () => {
   it('dock renders a Presets entry with an accessible label', () => {
     const btn = presetsDockButton();
     expect(btn.disabled).toBe(false);
-    // `mui-action-button` (#3046) carries no `aria-label` — its visible
-    // `.label` span IS the accessible name.
     expect(btn.querySelector('.label')?.textContent?.trim()).toBe('Presets');
   });
 

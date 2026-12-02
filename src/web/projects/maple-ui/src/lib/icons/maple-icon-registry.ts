@@ -82,6 +82,7 @@ export type MapleIconName =
   | 'copy'
   | 'paste'
   | 'revert'
+  | 'angle'
   | 'sidebar'
   | 'inspector'
   | 'filmstrip'
@@ -202,6 +203,7 @@ export const ICON_SHAPES: Record<MapleIconName, readonly IconShape[]> = {
   copy: [rect(5.5, 5.5, 8, 8, 1), path('M3.5 10.5v-7a1 1 0 011-1h7')],
   paste: [rect(3.5, 4.5, 9, 9, 1), path('M6 4.5V3h4v1.5M6 3h4')],
   revert: [path('M2.5 3v3.5H6'), path('M3 6.5A5.5 5.5 0 118 13.5')],
+  angle: [path('M11 3.5l-8 9h10.5'), path('M7.6 12.5a4.6 4.6 0 00-1.5-3.5')],
   sidebar: [
     rect(2, 3.5, 12, 9, 1.5),
     path('M6 3.5v9'),

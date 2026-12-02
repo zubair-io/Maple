@@ -32,15 +32,21 @@
   >
     <div style="background: #1c1917; border-radius: 8px; padding: 20px">
       <mui-crop-toolbar
-        [(aspect)]="cropToolbarAspect"
-        [(angle)]="cropToolbarAngle"
-        (resetRequested)="onCropToolbarReset()"
+        [presets]="cropPresets"
+        [selectedPresetId]="cropPresetId()"
+        [(angle)]="cropAngle"
+        [canReset]="cropCanReset()"
+        idPrefix="gallery-crop"
+        (presetSelected)="selectCropPreset($event)"
+        (straightenEnded)="cropLastEvent.set('straighten ended')"
+        (resetRequested)="resetCrop()"
+        (doneRequested)="cropLastEvent.set('done')"
       />
     </div>
     <div>
       <div style="font-weight: 600; font-size: 14px; color: #292524">Crop Toolbar</div>
       <div style="font-size: 12px; color: #78716c; margin-top: 2px">
-        Aspect presets and straighten
+        Aspect presets, straighten, Reset and Done
       </div>
       <div
         style="
@@ -51,10 +57,10 @@
           letter-spacing: 0.05em;
         "
       >
-        Chip Row, Drag Bar, Button
+        Drag Bar, Icon
       </div>
       <div style="font-size: 11px; color: #57534e; margin-top: 6px">
-        Last: {{ cropToolbarLastEvent }}
+        Last: {{ cropLastEvent() }}
       </div>
     </div>
   </div>
