@@ -349,10 +349,13 @@ export class LibraryStateService {
 
   /** Drops every cached listing and re-pulls the open folder: a listing's
    * shape follows server display settings, so a changed setting must not be
-   * answered from a listing cached under the old one. */
+   * answered from a listing cached under the old one. Clearing the persisted
+   * tier is best-effort, like its reads and writes: the re-pull happens even
+   * where IndexedDB is unavailable. */
   reloadListings(): void {
     void this.listingCache
       .clear()
+      .catch(() => undefined)
       .then(() => this.fetch_.refreshFolderListing(this.selection.selectedSourceId()));
   }
 
