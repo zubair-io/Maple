@@ -9,11 +9,12 @@ distance from the centre is the saturation, so the centre means "no tint". Color
 wheel each for shadows, midtones and highlights.
 
 On Apple there is one wheel, `MuiColorWheel` (`Molecules/MuiColorWheel.swift`), with its geometry
-in `MuiColorWheelMath`. The editor's color grading panel and the Maple UI panel both draw it. The
-web has `lib/ui/color-wheel/` and Windows has `MuiColorWheel.cs`.
+in `MuiColorWheelMath`. The editor's color grading panel and the Maple UI panel both draw it. Windows
+has `MuiColorWheel.cs`. Web's design system has no colour wheel: none of Maple's web apps used
+it, so it was removed (#6337).
 
-Apple's behaviour is ahead of Web and Windows since the editor's wheel became the shared one. The
-differences are listed under States and Accessibility, and #6310 tracks bringing Web to match.
+Apple's behaviour is ahead of Windows since the editor's wheel became the shared one. The
+differences are listed under States and Accessibility.
 
 ## Variants
 
@@ -26,15 +27,14 @@ host gives it. The color grading panels give it 76 × 76 pt.
   value.
   - Apple: an 18 pt puck filled with the current colour, with a 2 pt white outline and a soft
     shadow.
-  - Web: a 10 px white puck with a 2 px outline in `text-main`.
 - **Dragging:** the puck follows the pointer, and the value changes on every move. A touch
   outside the rim is held at full saturation.
   - Apple keeps hue and saturation as continuous values, and reads the hue from the angle even at
     the centre. It tells its host once before the first change of a drag (`onCommit`) and once
     when the drag ends (`onEnd`), so a host can make the whole drag one undo step. A drag that is
     interrupted still reports its end.
-  - Web and Windows round both values to whole numbers, and keep the previous hue while the puck
-    is at the centre. They report each change and have no start or end callbacks.
+  - Windows rounds both values to whole numbers, and keeps the previous hue while the puck is at
+    the centre. It reports each change and has no start or end callbacks.
 - **Disabled:** drawn at 45% opacity, takes no input and no focus.
 
 ## Tokens used
@@ -45,8 +45,6 @@ colour, which no token describes.
 - Puck: 18 pt across, 2 pt white outline, black shadow at 45% with a 1.5 pt radius
 - Disabled opacity: 0.45
 
-Web outlines its puck in `text-main`.
-
 ## Props
 
 - Apple (`MuiColorWheel`):
@@ -56,8 +54,6 @@ Web outlines its puck in `text-main`.
   - `disabled`
   - `onCommit`, called once before a drag's first change and before each nudge
   - `onEnd`, called once after a drag and after each nudge
-- Web (`mui-color-wheel`):
-  - Inputs: `value` (two-way, a hue and saturation pair), `size`, `ariaLabel`, `disabled`
 - Windows (`MuiColorWheel`):
   - `Hue`, `Saturation`, `WheelSize`, `AccessibleLabel`
   - Events: `ValueChanged`, `ResetRequested`
@@ -69,5 +65,5 @@ Web outlines its puck in `text-main`.
 - Keyboard, when focused: Left and Right change the hue, Up and Down change the saturation.
   - Apple steps by 2 on every platform, and each key press reports a start and an end like a
     drag.
-  - Web and Windows step by 1.
+  - Windows steps by 1.
 - Apple also offers the assistive adjust action: increment and decrement move the hue.

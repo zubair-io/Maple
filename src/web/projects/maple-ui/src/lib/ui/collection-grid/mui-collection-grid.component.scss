@@ -1,6 +1,0 @@
-// Residue only — layout moved to template utilities (see
-// mui-collection-grid.component.html) per the Tailwind conversion recipe.
-// The descendant-hover rule below can't be expressed as a template class.
-.cell-wrap:hover mui-media-cell {
-  cursor: pointer;
-}

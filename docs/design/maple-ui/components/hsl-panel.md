@@ -12,11 +12,8 @@ On Apple there is one panel, `MuiHslPanel` (`Organisms/MuiHslPanel.swift`). It d
 switch and the row of band swatches, and its host supplies the controls below them. The editor
 draws it through `EditorHslMixer`, a binding in MapleEditorUI that lists the bands in the
 pipeline's order, supplies three [Living Sliders](living-slider.md) for the selected band, and
-swaps in the color curves surface for the other mode. The web has `lib/ui/hsl-panel/` and
-Windows has `MuiHslPanel.cs`.
-
-Apple's panel is the editor's own since it became the shared one, and differs from Web's. The
-differences are listed below, and #6310 tracks bringing Web to match.
+swaps in the color curves surface for the other mode. Windows has `MuiHslPanel.cs`. Web's
+design system has no HSL panel: none of Maple's web apps used it, so it was removed (#6337).
 
 ## Variants
 
@@ -24,8 +21,6 @@ differences are listed below, and #6310 tracks bringing Web to match.
   Mixer" and "Color Curves". A host with one mode passes none and the row is left out.
 - **With bands:** a row of 18 pt round swatches, with the selected band's name in capitals at
   the trailing end. A mode that has no bands passes none and the row is left out.
-
-Web's panel is a chip row of band names over three sliders, with no mode switch.
 
 ## States
 
@@ -65,12 +60,9 @@ host's. Values with no matching token, kept as they were in the editor:
   - `idPrefix`, which names the accessibility identifiers for this host
   - `onSelectMode` and `onSelectBand`, given the `id`
   - `controls`, the host's controls for the selected band or mode
-- Web (`mui-hsl-panel`):
-  - Inputs: `bands`, `values`, `activeBandId` (two-way)
-  - Outputs: `valueChanged`
 
 On Apple the host owns the selection and the values: the panel reports a tap and draws what it
-is given. Web's panel sets its own active band and draws its own three sliders.
+is given.
 
 ## Accessibility
 

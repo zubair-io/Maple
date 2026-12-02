@@ -15,19 +15,14 @@ luminance control and the controls under the grid. The editor draws it through
 `EditorColorGrading`, a binding in MapleEditorUI that supplies the luminance, Balance and
 Blending [Living Sliders](living-slider.md) and the tonal zone weights strip. That strip plots
 how much each zone weighs across the tonal range from the grade's own zone edges, with a handle
-on each edge; it reads the core's zone-edge geometry, so it stays in the editor module. The web
-has `lib/ui/color-grading-panel/` and Windows has `MuiColorGradingPanel.cs`.
-
-Apple's panel is the editor's own since it became the shared one, and differs from Web's. The
-differences are listed below, and #6310 tracks bringing Web to match.
+on each edge; it reads the core's zone-edge geometry, so it stays in the editor module. Windows
+has `MuiColorGradingPanel.cs`. Web's design system has no colour grading panel: none of Maple's
+web apps used it, so it was removed (#6337).
 
 ## Variants
 
 - **Regular:** two columns of zones, 96 pt wheels, 14 pt between columns and rows of controls.
 - **Compact** (a phone): 72 pt wheels and 10 pt spacing.
-
-Web's panel is one row of three wheels (Shadows, Midtones, Highlights) with Blending and Balance
-sliders it draws itself. It has no Global zone and no zone weights strip.
 
 ## States
 
@@ -60,8 +55,6 @@ Values with no matching token, kept as they were in the editor:
   - `onWheelCommit` and `onWheelEnd`
   - `luminance`, the host's control under a zone's wheel
   - `controls`, the host's controls under the grid
-- Web (`mui-color-grading-panel`):
-  - Two-way values for the three wheels, their luminances, `blending` and `balance`
 
 ## Accessibility
 

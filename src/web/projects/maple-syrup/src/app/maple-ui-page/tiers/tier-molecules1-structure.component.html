@@ -110,50 +110,6 @@
     </div>
   </div>
 
-  <!-- Suggestion Menu -->
-  <div
-    style="
-      border: 1px solid #e7e5e4;
-      border-radius: 8px;
-      padding: 20px;
-      background: #ffffff;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    "
-  >
-    <div style="height: 120px; display: flex; align-items: flex-start; justify-content: center">
-      <div
-        style="
-          position: relative;
-          background: #1c1917;
-          border-radius: 8px;
-          padding: 24px 14px;
-          width: 100%;
-        "
-      >
-        <mui-suggestion-menu [open]="true" [items]="suggestionItems" placement="bottom" />
-      </div>
-    </div>
-    <div>
-      <div style="font-weight: 600; font-size: 14px; color: #292524">Suggestion Menu</div>
-      <div style="font-size: 12px; color: #78716c; margin-top: 2px">
-        Query-driven autocomplete list
-      </div>
-      <div
-        style="
-          font-size: 10px;
-          color: #a8a29e;
-          margin-top: 8px;
-          text-transform: uppercase;
-          letter-spacing: 0.05em;
-        "
-      >
-        Popover, Icon, Text
-      </div>
-    </div>
-  </div>
-
   <!-- Command Menu -->
   <div
     style="
@@ -373,8 +329,6 @@
     </div>
   </div>
 
-  <!-- Bubble Menu -->
-
   <!-- Label-Value Grid -->
   <div
     style="
@@ -424,8 +378,6 @@
       </div>
     </div>
   </div>
-
-  <!-- Avatar Group -->
 </div>
 
 <div
@@ -621,99 +573,6 @@
       </div>
     </div>
   </div>
-
-  <!-- Curve Plot -->
-  <div
-    style="
-      border: 1px solid #e7e5e4;
-      border-radius: 8px;
-      padding: 20px;
-      background: #ffffff;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    "
-  >
-    <div
-      style="
-        height: 72px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        overflow: hidden;
-      "
-    >
-      <div style="width: 96px; height: 64px">
-        <mui-curve-plot
-          [points]="curvePoints()"
-          (pointsChange)="curvePoints.set($event)"
-          [width]="96"
-          [height]="64"
-        />
-      </div>
-    </div>
-    <div>
-      <div style="font-weight: 600; font-size: 14px; color: #292524">Curve Plot</div>
-      <div style="font-size: 12px; color: #78716c; margin-top: 2px">Draggable point curve</div>
-      <div
-        style="
-          font-size: 10px;
-          color: #a8a29e;
-          margin-top: 8px;
-          text-transform: uppercase;
-          letter-spacing: 0.05em;
-        "
-      >
-        (plot primitive)
-      </div>
-    </div>
-  </div>
-
-  <!-- Connection Graph -->
-
-  <!-- Heatmap Layer -->
-  <div
-    style="
-      border: 1px solid #e7e5e4;
-      border-radius: 8px;
-      padding: 20px;
-      background: #ffffff;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    "
-  >
-    <div
-      style="
-        height: 72px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        overflow: hidden;
-      "
-    >
-      <div style="width: 96px; height: 60px">
-        <mui-heatmap-layer [grid]="heatmapGrid" [width]="96" [height]="60" />
-      </div>
-    </div>
-    <div>
-      <div style="font-weight: 600; font-size: 14px; color: #292524">Heatmap Layer</div>
-      <div style="font-size: 12px; color: #78716c; margin-top: 2px">
-        Density overlay synced to a camera
-      </div>
-      <div
-        style="
-          font-size: 10px;
-          color: #a8a29e;
-          margin-top: 8px;
-          text-transform: uppercase;
-          letter-spacing: 0.05em;
-        "
-      >
-        (plot primitive)
-      </div>
-    </div>
-  </div>
 </div>
 
 <div
@@ -736,146 +595,6 @@
     margin-bottom: 40px;
   "
 >
-  <!-- Map Annotation -->
-  <div
-    style="
-      border: 1px solid #e7e5e4;
-      border-radius: 8px;
-      padding: 20px;
-      background: #ffffff;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    "
-  >
-    <div
-      style="
-        height: 72px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        overflow: hidden;
-      "
-    >
-      <div style="background: #1c1917; border-radius: 8px; padding: 14px; display: flex; gap: 16px">
-        <mui-map-annotation [count]="12" />
-        <mui-map-annotation [src]="specimenPhoto" label="Golden Gate" />
-      </div>
-    </div>
-    <div>
-      <div style="font-weight: 600; font-size: 14px; color: #292524">Map Annotation</div>
-      <div style="font-size: 12px; color: #78716c; margin-top: 2px">
-        Thumbnail pin or count cluster
-      </div>
-      <div
-        style="
-          font-size: 10px;
-          color: #a8a29e;
-          margin-top: 8px;
-          text-transform: uppercase;
-          letter-spacing: 0.05em;
-        "
-      >
-        Image, Badge, Text
-      </div>
-    </div>
-  </div>
-
-  <!-- Preview Image -->
-  <div
-    style="
-      border: 1px solid #e7e5e4;
-      border-radius: 8px;
-      padding: 20px;
-      background: #ffffff;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    "
-  >
-    <div
-      style="
-        height: 72px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        overflow: hidden;
-      "
-    >
-      <div style="background: #1c1917; border-radius: 8px; padding: 10px; display: flex; gap: 10px">
-        <div style="width: 64px; height: 48px">
-          <mui-preview-image [src]="specimenPhoto" alt="Loaded photo" />
-        </div>
-        <div style="width: 64px; height: 48px">
-          <mui-preview-image [src]="specimenPhotoBroken" alt="Broken photo" />
-        </div>
-      </div>
-    </div>
-    <div>
-      <div style="font-weight: 600; font-size: 14px; color: #292524">Preview Image</div>
-      <div style="font-size: 12px; color: #78716c; margin-top: 2px">
-        Static image with load lifecycle
-      </div>
-      <div
-        style="
-          font-size: 10px;
-          color: #a8a29e;
-          margin-top: 8px;
-          text-transform: uppercase;
-          letter-spacing: 0.05em;
-        "
-      >
-        Image, Spinner
-      </div>
-    </div>
-  </div>
-
-  <!-- Video Player -->
-  <div
-    style="
-      border: 1px solid #e7e5e4;
-      border-radius: 8px;
-      padding: 20px;
-      background: #ffffff;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    "
-  >
-    <div
-      style="
-        height: 92px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        overflow: hidden;
-      "
-    >
-      <div style="background: #1c1917; border-radius: 8px; padding: 10px; width: 100%">
-        <mui-video-player src="/assets/sample-clip.mp4" />
-      </div>
-    </div>
-    <div>
-      <div style="font-weight: 600; font-size: 14px; color: #292524">Video Player</div>
-      <div style="font-size: 12px; color: #78716c; margin-top: 2px">
-        Playback with transport controls
-      </div>
-      <div
-        style="
-          font-size: 10px;
-          color: #a8a29e;
-          margin-top: 8px;
-          text-transform: uppercase;
-          letter-spacing: 0.05em;
-        "
-      >
-        Button, Progress, Timestamp
-      </div>
-    </div>
-  </div>
-
-  <!-- Audio Player -->
-
   <!-- Drag Preview -->
   <div
     style="
@@ -923,48 +642,6 @@
         "
       >
         Image, Badge
-      </div>
-    </div>
-  </div>
-
-  <!-- Code Block -->
-  <div
-    style="
-      border: 1px solid #e7e5e4;
-      border-radius: 8px;
-      padding: 20px;
-      background: #ffffff;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    "
-  >
-    <div
-      style="
-        height: 72px;
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        overflow: hidden;
-      "
-    >
-      <div style="width: 100%">
-        <mui-code-block [code]="codeBlockSnippet" />
-      </div>
-    </div>
-    <div>
-      <div style="font-weight: 600; font-size: 14px; color: #292524">Code Block</div>
-      <div style="font-size: 12px; color: #78716c; margin-top: 2px">Monospace block with copy</div>
-      <div
-        style="
-          font-size: 10px;
-          color: #a8a29e;
-          margin-top: 8px;
-          text-transform: uppercase;
-          letter-spacing: 0.05em;
-        "
-      >
-        Text, Button
       </div>
     </div>
   </div>

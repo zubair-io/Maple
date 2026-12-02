@@ -1,30 +1,21 @@
 import { ChangeDetectionStrategy, Component, signal } from '@angular/core';
 import {
-  MuiCodeBlockComponent,
   MuiCollapsibleComponent,
   MuiCommandMenuComponent,
   MuiContextMenuComponent,
-  MuiCurvePlotComponent,
   MuiDragPreviewComponent,
-  MuiHeatmapLayerComponent,
   MuiHistogramComponent,
   MuiLabelValueGridComponent,
-  MuiMapAnnotationComponent,
   MuiPageHeaderComponent,
   MuiParadeComponent,
   MuiPopoverComponent,
-  MuiPreviewImageComponent,
-  MuiSuggestionMenuComponent,
   MuiToolbarComponent,
   MuiVectorscopeComponent,
-  MuiVideoPlayerComponent,
   MuiWaveformComponent,
 } from '@maple-ui';
 import type {
   MuiContextMenuEntry,
-  MuiCurvePoint,
   MuiLabelValueRow,
-  MuiSuggestionItem,
   MuiToolbarEntry,
   MuiVectorscopeSample,
 } from '@maple-ui';
@@ -40,7 +31,6 @@ import type {
   imports: [
     MuiPopoverComponent,
     MuiContextMenuComponent,
-    MuiSuggestionMenuComponent,
     MuiCommandMenuComponent,
     MuiCollapsibleComponent,
     MuiPageHeaderComponent,
@@ -50,13 +40,7 @@ import type {
     MuiWaveformComponent,
     MuiParadeComponent,
     MuiVectorscopeComponent,
-    MuiCurvePlotComponent,
-    MuiHeatmapLayerComponent,
-    MuiMapAnnotationComponent,
-    MuiPreviewImageComponent,
-    MuiVideoPlayerComponent,
     MuiDragPreviewComponent,
-    MuiCodeBlockComponent,
   ],
   templateUrl: './tier-molecules1-structure.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -69,11 +53,6 @@ export class TierMolecules1StructureComponent {
     { id: 'duplicate', label: 'Duplicate', icon: 'copy' },
     { divider: true },
     { id: 'delete', label: 'Delete', icon: 'trash', destructive: true },
-  ];
-
-  readonly suggestionItems: readonly MuiSuggestionItem[] = [
-    { id: 'sarah', label: '@sarah', icon: 'person-circle' },
-    { id: 'sam', label: '@sam', icon: 'person-circle' },
   ];
 
   readonly commandItems = [
@@ -140,21 +119,6 @@ export class TierMolecules1StructureComponent {
     },
   );
 
-  readonly curvePoints = signal<readonly MuiCurvePoint[]>([
-    { x: 0, y: 0.05 },
-    { x: 0.35, y: 0.25 },
-    { x: 0.7, y: 0.85 },
-    { x: 1, y: 0.95 },
-  ]);
-
-  readonly heatmapGrid: readonly (readonly number[])[] = Array.from({ length: 5 }, (_, row) =>
-    Array.from({ length: 8 }, (_, col) => {
-      const dx = col / 7 - 0.35;
-      const dy = row / 4 - 0.5;
-      return Math.max(0, 1 - Math.hypot(dx, dy) * 2.2);
-    }),
-  );
-
   // --- 2.7 Media ---
 
   readonly specimenPhoto =
@@ -162,7 +126,4 @@ export class TierMolecules1StructureComponent {
     "<rect width='80' height='80' fill='%23c4493a'/>" +
     "<circle cx='40' cy='32' r='14' fill='%23422016'/>" +
     "<rect x='16' y='52' width='48' height='20' rx='8' fill='%23422016'/></svg>";
-  readonly specimenPhotoBroken = 'data:image/does-not-exist';
-
-  readonly codeBlockSnippet = 'const exposure = 0.0;';
 }

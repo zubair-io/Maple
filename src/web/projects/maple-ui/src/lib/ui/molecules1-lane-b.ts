@@ -5,7 +5,6 @@
 // §2.4 Overlays & menus
 export * from './popover/mui-popover.component';
 export * from './context-menu/mui-context-menu.component';
-export * from './suggestion-menu/mui-suggestion-menu.component';
 export * from './command-menu/mui-command-menu.component';
 
 // §2.5 Structure
@@ -19,12 +18,6 @@ export * from './histogram/mui-histogram.component';
 export * from './waveform/mui-waveform.component';
 export * from './parade/mui-parade.component';
 export * from './vectorscope/mui-vectorscope.component';
-export * from './curve-plot/mui-curve-plot.component';
-export * from './heatmap-layer/mui-heatmap-layer.component';
 
 // §2.7 Media
-export * from './map-annotation/mui-map-annotation.component';
-export * from './preview-image/mui-preview-image.component';
-export * from './video-player/mui-video-player.component';
 export * from './drag-preview/mui-drag-preview.component';
-export * from './code-block/mui-code-block.component';

@@ -1,6 +1,6 @@
 # Unified Component Catalog
 
-Maple UI is one design system implemented three times: as Angular components in `src/web/projects/maple-ui/src/lib/ui/`, as SwiftUI views in `src/apple/Packages/MapleUI/Sources/` (one module per tier: `MapleUIAtoms`, `MapleUIMolecules`, `MapleUITemplates`, `MapleUIOrganisms`, `MapleUIPages`, behind the `MapleUI` umbrella), and as WinUI controls in `src/windows/Maple.WinUI/MapleUI/`. Every element appears once here, under a design name, grouped by **what it is** rather than which product it came from. 166 elements are implemented somewhere. Windows carries 165 of them; Web carries 135 and Apple 127, because the components only a notes app needs were removed from both (§ Gaps).
+Maple UI is one design system implemented three times: as Angular components in `src/web/projects/maple-ui/src/lib/ui/`, as SwiftUI views in `src/apple/Packages/MapleUI/Sources/` (one module per tier: `MapleUIAtoms`, `MapleUIMolecules`, `MapleUITemplates`, `MapleUIOrganisms`, `MapleUIPages`, behind the `MapleUI` umbrella), and as WinUI controls in `src/windows/Maple.WinUI/MapleUI/`. Every element appears once here, under a design name, grouped by **what it is** rather than which product it came from. 166 elements are implemented somewhere. Windows carries nearly all of them. Web and Apple carry far fewer, because Maple keeps on those platforms only what its own apps use (§ Gaps, § Totals).
 
 Elements are grouped in dependency order: **atoms** depend on nothing, **molecules L1** are built only from atoms, **molecules L2** add earlier molecules, **templates** are regions with no content, **organisms** are built from molecules, and **pages** are a template plus organisms. The directory layout on all three platforms mirrors those tiers, and so do the gallery apps.
 
@@ -39,6 +39,7 @@ These are design tools, not product surfaces.
 Four single rows are not implemented everywhere, and one group of rows is absent from Web and Apple.
 
 - **Notes components** — 30 rows marked `—` under both Web and Apple, and Command Menu under Apple only (the Web editor uses it): Avatar; Audio Player, Avatar Group, Bubble Menu and Connection Graph; Bot Output, Chat Message, Embed Shell, Endpoint Form, Event Popover, Response Viewer, Suggestion Preview, To-do Popover and Typing Indicator; Backlinks Panel, Card Detail Modal, Chat, Kanban Board, Notification Feed, Rich Text Editor, Share Modal, Structured Data Editor, Template Gallery Modal, Thread Panel, Version History Panel and Whiteboard Canvas; and the Board, Chat, Document and Notifications pages. Only a notes app needs them and no Maple app used them, so they were removed from Maple's Web library and Apple package (#6336); Just Maple carries its own copies.
+- **Server screens, look-alikes, shells and pages** — the rows marked `—` under Web for the server and admin screens (device list, user management, setup wizard, pipeline monitor, diagnostics, the enrichment rows and so on), for the photo components the Web editor and library build themselves (collection grid, timeline, image canvas, map surface, the adjustment and colour panels, the batch modals and so on), for five of the seven templates, and for every page. `maple-syrup` reached none of them outside this gallery, so they were removed from Maple's Web library (#6337); Just Maple carries its own copies. Generic atoms and small generic pieces stay even where nothing uses them yet.
 
 - **Toggle** — an atom, contract written, implemented only on Apple (`Atoms/MuiToggle.swift`). No `mui-toggle` component on web and no `MuiToggle.cs` on Windows. The contract draws the line against Checkbox precisely: Toggle is for a preference that takes effect the instant it flips; a control whose change waits for a separate Save is a Checkbox.
 - **Crop Overlay** — an organism on Web and Windows, and deliberately absent from Apple's Maple UI. The Apple editor's overlay is drawn by the core overlay renderer and lives in MapleEditorUI; a second SwiftUI drawing in Maple UI would be a duplicate of it. The contract describes the editor's overlay.
@@ -51,7 +52,7 @@ Web additionally carries four internal sub-components that the other platforms f
 
 ## Tests
 
-Coverage exists on all three platforms but tests different things. Web has 143 spec files under `lib/ui/` running in `ng test`. Apple has 82 test files in `src/apple/Packages/MapleUI/Tests/MapleUITests/`. Windows has 93 in `src/windows/Maple.WinUI.Tests/`, run by `dotnet test` in `.github/workflows/windows.yml` — and note the shape: because a WinUI control can't be exercised headlessly, the Windows implementation splits pure logic into sibling `*Math`, `*Logic`, and `*Reducer` files (`MuiSliderMath.cs`, `MuiInlineEditLogic.cs`, `MuiBrowsePageReducer.cs`) and the tests target those. Apple uses the same trick for its geometry helpers under `Internal/`.
+Coverage exists on all three platforms but tests different things. Web has 71 spec files under `lib/ui/` running in `ng test`. Apple has 82 test files in `src/apple/Packages/MapleUI/Tests/MapleUITests/`. Windows has 93 in `src/windows/Maple.WinUI.Tests/`, run by `dotnet test` in `.github/workflows/windows.yml` — and note the shape: because a WinUI control can't be exercised headlessly, the Windows implementation splits pure logic into sibling `*Math`, `*Logic`, and `*Reducer` files (`MuiSliderMath.cs`, `MuiInlineEditLogic.cs`, `MuiBrowsePageReducer.cs`) and the tests target those. Apple uses the same trick for its geometry helpers under `Internal/`.
 
 ---
 
@@ -86,7 +87,7 @@ Nothing depends on anything else. Every atom has a contract.
 | Toast            |  ✓  |   ✓   |    ✓    | [toast.md](design/maple-ui/components/toast.md)                       |
 | Toggle           |  —  |   ✓   |    —    | [toggle.md](design/maple-ui/components/toggle.md)                     |
 
-22 implemented on Apple and Windows, 21 on web (Avatar is on Windows only, Toggle on Apple only); 24 contracted.
+22 on each platform (Avatar is on Windows only, Select on Web only, Toggle on Apple only); 24 contracted.
 
 ## 2. Molecules — Level 1
 
@@ -100,33 +101,33 @@ Built only from atoms. Web: `lib/ui/<name>/`, re-exported through `molecules1-la
 | Banner              |  ✓  |   ✓   |    ✓    | —                                                                           |
 | Bubble Menu         |  —  |   —   |    ✓    | —                                                                           |
 | Chip Row            |  ✓  |   ✓   |    ✓    | —                                                                           |
-| Code Block          |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Code Block          |  —  |   ✓   |    ✓    | —                                                                           |
 | Collapsible         |  ✓  |   ✓   |    ✓    | —                                                                           |
-| Color Wheel         |  ✓  |   ✓   |    ✓    | [color-wheel.md](design/maple-ui/components/color-wheel.md)                 |
+| Color Wheel         |  —  |   ✓   |    ✓    | [color-wheel.md](design/maple-ui/components/color-wheel.md)                 |
 | Command Menu        |  ✓  |   —   |    ✓    | —                                                                           |
 | Connection Graph    |  —  |   —   |    ✓    | —                                                                           |
 | Context Menu        |  ✓  |   ✓   |    ✓    | —                                                                           |
-| Curve Plot          |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Curve Plot          |  —  |   ✓   |    ✓    | —                                                                           |
 | Drag Bar            |  ✓  |   ✓   |    ✓    | [drag-bar.md](design/maple-ui/components/drag-bar.md)                       |
 | Drag Preview        |  ✓  |   ✓   |    ✓    | —                                                                           |
 | Empty State         |  ✓  |   ✓   |    ✓    | —                                                                           |
 | Form Field          |  ✓  |   ✓   |    ✓    | —                                                                           |
 | Frame-time HUD      |  ✓  |   ✓   |    ✓    | —                                                                           |
-| Heatmap Layer       |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Heatmap Layer       |  —  |   ✓   |    ✓    | —                                                                           |
 | Histogram           |  ✓  |   ✓   |    ✓    | —                                                                           |
 | Inline Rename Field |  ✓  |   ✓   |    ✓    | [inline-rename-field.md](design/maple-ui/components/inline-rename-field.md) |
 | Label-Value Grid    |  ✓  |   ✓   |    ✓    | —                                                                           |
 | List Row            |  ✓  |   ✓   |    ✓    | [list-row.md](design/maple-ui/components/list-row.md)                       |
 | Living Slider       |  ✓  |   ✓   |    ✓    | [living-slider.md](design/maple-ui/components/living-slider.md)             |
-| Map Annotation      |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Map Annotation      |  —  |   ✓   |    ✓    | —                                                                           |
 | Page Header         |  ✓  |   ✓   |    ✓    | —                                                                           |
 | Parade              |  ✓  |   ✓   |    ✓    | —                                                                           |
 | Popover             |  ✓  |   ✓   |    ✓    | —                                                                           |
-| Preview Image       |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Preview Image       |  —  |   ✓   |    ✓    | —                                                                           |
 | Rating & Flags      |  ✓  |   ✓   |    ✓    | —                                                                           |
 | Search Bar          |  ✓  |   ✓   |    ✓    | —                                                                           |
 | Slider              |  ✓  |   ✓   |    ✓    | [slider.md](design/maple-ui/components/slider.md)                           |
-| Suggestion Menu     |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Suggestion Menu     |  —  |   ✓   |    ✓    | —                                                                           |
 | Tabs                |  ✓  |   ✓   |    ✓    | —                                                                           |
 | Toast Container     |  ✓  |   ✓   |    ✓    | —                                                                           |
 | Toolbar             |  ✓  |   ✓   |    ✓    | —                                                                           |
@@ -134,10 +135,10 @@ Built only from atoms. Web: `lib/ui/<name>/`, re-exported through `molecules1-la
 | Value Chip          |  ✓  |   ✓   |    ✓    | —                                                                           |
 | Value HUD           |  ✓  |   ✓   |    ✓    | —                                                                           |
 | Vectorscope         |  ✓  |   ✓   |    ✓    | [vectorscope.md](design/maple-ui/components/vectorscope.md)                 |
-| Video Player        |  ✓  |   ✓   |    ✓    | —                                                                           |
+| Video Player        |  —  |   ✓   |    ✓    | —                                                                           |
 | Waveform            |  ✓  |   ✓   |    ✓    | —                                                                           |
 
-42 elements, complete on Windows; 38 on Web, 37 on Apple.
+42 elements, complete on Windows; 30 on Web, 37 on Apple.
 
 ## 3. Molecules — Level 2
 
@@ -148,29 +149,29 @@ Atoms plus Level 1 molecules. Apple: `MoleculesL2/`. Windows: `MapleUI/Molecules
 | Bot Output         |  —  |   —   |    ✓    | —                                                                 |
 | Card               |  ✓  |   ✓   |    ✓    | —                                                                 |
 | Chat Message       |  —  |   —   |    ✓    | —                                                                 |
-| Description Field  |  ✓  |   ✓   |    ✓    | —                                                                 |
+| Description Field  |  —  |   ✓   |    ✓    | —                                                                 |
 | Dialog             |  ✓  |   ✓   |    ✓    | —                                                                 |
 | Embed Shell        |  —  |   —   |    ✓    | —                                                                 |
 | Endpoint Form      |  —  |   —   |    ✓    | —                                                                 |
 | Event Popover      |  —  |   —   |    ✓    | —                                                                 |
-| Faces Row          |  ✓  |   ✓   |    ✓    | —                                                                 |
-| Filmstrip Rail     |  ✓  |   ✓   |    ✓    | [filmstrip-rail.md](design/maple-ui/components/filmstrip-rail.md) |
-| Filmstrip Row      |  ✓  |   ✓   |    ✓    | [filmstrip-row.md](design/maple-ui/components/filmstrip-row.md)   |
+| Faces Row          |  —  |   ✓   |    ✓    | —                                                                 |
+| Filmstrip Rail     |  —  |   ✓   |    ✓    | [filmstrip-rail.md](design/maple-ui/components/filmstrip-rail.md) |
+| Filmstrip Row      |  —  |   ✓   |    ✓    | [filmstrip-row.md](design/maple-ui/components/filmstrip-row.md)   |
 | Keyword Row        |  ✓  |   ✓   |    ✓    | —                                                                 |
 | Media Cell         |  ✓  |   ✓   |    ✓    | —                                                                 |
-| Place Row          |  ✓  |   ✓   |    ✓    | —                                                                 |
-| Preview List       |  ✓  |   ✓   |    ✓    | —                                                                 |
+| Place Row          |  —  |   ✓   |    ✓    | —                                                                 |
+| Preview List       |  —  |   ✓   |    ✓    | —                                                                 |
 | Progress Step      |  ✓  |   ✓   |    ✓    | —                                                                 |
-| QR Scanner         |  ✓  |   ✓   |    ✓    | —                                                                 |
+| QR Scanner         |  —  |   ✓   |    ✓    | —                                                                 |
 | Response Viewer    |  —  |   —   |    ✓    | —                                                                 |
 | Settings Row       |  ✓  |   ✓   |    ✓    | —                                                                 |
 | Suggestion Preview |  —  |   —   |    ✓    | —                                                                 |
 | To-do Popover      |  —  |   —   |    ✓    | —                                                                 |
-| Transcript Block   |  ✓  |   ✓   |    ✓    | —                                                                 |
+| Transcript Block   |  —  |   ✓   |    ✓    | —                                                                 |
 | Typing Indicator   |  —  |   —   |    ✓    | —                                                                 |
-| Vision Row         |  ✓  |   ✓   |    ✓    | —                                                                 |
+| Vision Row         |  —  |   ✓   |    ✓    | —                                                                 |
 
-24 elements, complete on Windows; 15 on Web and Apple. 66 molecules in total.
+24 elements, complete on Windows; 6 on Web, 15 on Apple. 66 molecules in total.
 
 ## 4. Templates
 
@@ -178,13 +179,13 @@ Regions only, no content. Apple: `Templates/`. Windows: `MapleUI/Templates/`. Ev
 
 | Component      | Regions                        | Web | Apple | Windows |
 | -------------- | ------------------------------ | :-: | :---: | :-----: |
-| App Shell      | navigation · content · overlay |  ✓  |   ✓   |    ✓    |
-| Drawer Shell   | scrim · panel                  |  ✓  |   ✓   |    ✓    |
+| App Shell      | navigation · content · overlay |  —  |   ✓   |    ✓    |
+| Drawer Shell   | scrim · panel                  |  —  |   ✓   |    ✓    |
 | Overlay Shell  | scrim · header · body · footer |  ✓  |   ✓   |    ✓    |
-| Settings Shell | section nav · pane             |  ✓  |   ✓   |    ✓    |
+| Settings Shell | section nav · pane             |  —  |   ✓   |    ✓    |
 | Sheet Shell    | scrim · grab handle · body     |  ✓  |   ✓   |    ✓    |
-| Split Layout   | sidebar · center · detail      |  ✓  |   ✓   |    ✓    |
-| Tab Shell      | tab bar · content              |  ✓  |   ✓   |    ✓    |
+| Split Layout   | sidebar · center · detail      |  —  |   ✓   |    ✓    |
+| Tab Shell      | tab bar · content              |  —  |   ✓   |    ✓    |
 
 ## 5. Organisms
 
@@ -192,65 +193,65 @@ Built from molecules. Apple splits these across `Organisms/` and `OrganismsB/`; 
 
 | Component              | Web | Apple | Windows |
 | ---------------------- | :-: | :---: | :-----: |
-| Add Server Modal       |  ✓  |   ✓   |    ✓    |
-| Adjustments Panel      |  ✓  |   ✓   |    ✓    |
+| Add Server Modal       |  —  |   ✓   |    ✓    |
+| Adjustments Panel      |  —  |   ✓   |    ✓    |
 | Backlinks Panel        |  —  |   —   |    ✓    |
-| Backup Monitor         |  ✓  |   ✓   |    ✓    |
-| Batch Metadata Modal   |  ✓  |   ✓   |    ✓    |
-| Batch Rename Modal     |  ✓  |   ✓   |    ✓    |
+| Backup Monitor         |  —  |   ✓   |    ✓    |
+| Batch Metadata Modal   |  —  |   ✓   |    ✓    |
+| Batch Rename Modal     |  —  |   ✓   |    ✓    |
 | Card Detail Modal      |  —  |   —   |    ✓    |
 | Chat                   |  —  |   —   |    ✓    |
-| Collection Grid        |  ✓  |   ✓   |    ✓    |
-| Color Grading Panel    |  ✓  |   ✓   |    ✓    |
-| Control Surface        |  ✓  |   ✓   |    ✓    |
-| Crop Overlay           |  ✓  |   —   |    ✓    |
+| Collection Grid        |  —  |   ✓   |    ✓    |
+| Color Grading Panel    |  —  |   ✓   |    ✓    |
+| Control Surface        |  —  |   ✓   |    ✓    |
+| Crop Overlay           |  —  |   —   |    ✓    |
 | Crop Toolbar           |  ✓  |   ✓   |    ✓    |
-| Device List            |  ✓  |   ✓   |    ✓    |
-| Diagnostics            |  ✓  |   ✓   |    ✓    |
-| Enrichment Panel       |  ✓  |   ✓   |    ✓    |
+| Device List            |  —  |   ✓   |    ✓    |
+| Diagnostics            |  —  |   ✓   |    ✓    |
+| Enrichment Panel       |  —  |   ✓   |    ✓    |
 | Export Modal           |  ✓  |   ✓   |    ✓    |
-| Film Panel             |  ✓  |   ✓   |    ✓    |
-| Filmstrip              |  ✓  |   ✓   |    ✓    |
-| Filter Panel           |  ✓  |   ✓   |    ✓    |
-| HSL Panel              |  ✓  |   ✓   |    ✓    |
-| Image Canvas           |  ✓  |   ✓   |    ✓    |
-| Info Panel             |  ✓  |   ✓   |    ✓    |
-| Inspector Panel        |  ✓  |   ✓   |    ✓    |
+| Film Panel             |  —  |   ✓   |    ✓    |
+| Filmstrip              |  —  |   ✓   |    ✓    |
+| Filter Panel           |  —  |   ✓   |    ✓    |
+| HSL Panel              |  —  |   ✓   |    ✓    |
+| Image Canvas           |  —  |   ✓   |    ✓    |
+| Info Panel             |  —  |   ✓   |    ✓    |
+| Inspector Panel        |  —  |   ✓   |    ✓    |
 | Kanban Board           |  —  |   —   |    ✓    |
-| Library Picker Modal   |  ✓  |   ✓   |    ✓    |
-| List View              |  ✓  |   ✓   |    ✓    |
-| Map Surface            |  ✓  |   ✓   |    ✓    |
+| Library Picker Modal   |  —  |   ✓   |    ✓    |
+| List View              |  —  |   ✓   |    ✓    |
+| Map Surface            |  —  |   ✓   |    ✓    |
 | Mask Overlay           |  ✓  |   —   |    ✓    |
 | Mask Panel             |  ✓  |   —   |    ✓    |
-| Mobile Control Bar     |  ✓  |   ✓   |    ✓    |
-| Move To Modal          |  ✓  |   ✓   |    ✓    |
+| Mobile Control Bar     |  —  |   ✓   |    ✓    |
+| Move To Modal          |  —  |   ✓   |    ✓    |
 | Notification Feed      |  —  |   —   |    ✓    |
-| Pair Device Modal      |  ✓  |   ✓   |    ✓    |
-| Panorama Merge Modal   |  ✓  |   ✓   |    ✓    |
-| Pipeline Monitor       |  ✓  |   ✓   |    ✓    |
+| Pair Device Modal      |  —  |   ✓   |    ✓    |
+| Panorama Merge Modal   |  —  |   ✓   |    ✓    |
+| Pipeline Monitor       |  —  |   ✓   |    ✓    |
 | Presets Panel          |  ✓  |   ✓   |    ✓    |
-| Preview Surface        |  ✓  |   ✓   |    ✓    |
-| Result Report Modal    |  ✓  |   ✓   |    ✓    |
+| Preview Surface        |  —  |   ✓   |    ✓    |
+| Result Report Modal    |  —  |   ✓   |    ✓    |
 | Rich Text Editor       |  —  |   —   |    ✓    |
 | Scopes Panel           |  ✓  |   ✓   |    ✓    |
-| Search                 |  ✓  |   ✓   |    ✓    |
-| Search Results         |  ✓  |   ✓   |    ✓    |
+| Search                 |  —  |   ✓   |    ✓    |
+| Search Results         |  —  |   ✓   |    ✓    |
 | Selective Paste Modal  |  ✓  |   ✓   |    ✓    |
-| Settings Section       |  ✓  |   ✓   |    ✓    |
-| Setup Wizard           |  ✓  |   ✓   |    ✓    |
+| Settings Section       |  —  |   ✓   |    ✓    |
+| Setup Wizard           |  —  |   ✓   |    ✓    |
 | Share Modal            |  —  |   —   |    ✓    |
-| Sidebar                |  ✓  |   ✓   |    ✓    |
+| Sidebar                |  —  |   ✓   |    ✓    |
 | Structured Data Editor |  —  |   —   |    ✓    |
 | Template Gallery Modal |  —  |   —   |    ✓    |
 | Thread Panel           |  —  |   —   |    ✓    |
-| Timeline               |  ✓  |   ✓   |    ✓    |
-| Tone Curve Panel       |  ✓  |   —   |    ✓    |
+| Timeline               |  —  |   ✓   |    ✓    |
+| Tone Curve Panel       |  —  |   —   |    ✓    |
 | Tool Dock              |  ✓  |   ✓   |    ✓    |
-| User Management        |  ✓  |   ✓   |    ✓    |
+| User Management        |  —  |   ✓   |    ✓    |
 | Version History Panel  |  —  |   —   |    ✓    |
 | Whiteboard Canvas      |  —  |   —   |    ✓    |
 
-57 elements; 41 complete on all three platforms. Mask Overlay and Mask Panel (the local-adjustment surfaces, `docs/design/maple-ui/components/mask-overlay.md` / `mask-panel.md`) shipped on the web first (#1541); Windows ships them in the design system as `MuiMaskOverlay` / `MuiMaskPanel`, wired to the production Mask tool (`MainWindow.Mask.cs`), and the Apple product surfaces live in the app target (`Views/Masks/MaskOverlay.swift`, `MaskPanel.swift`) rather than the MapleUI package, which is what the Apple `—` above records. Crop Overlay has an Apple `—` for a related reason: the Apple editor's overlay (`CropOverlay` in MapleEditorUI) is the only one, its mask, frame, grid and handles are drawn by the core overlay renderer, and Maple UI does not depend on the core, so the package carries no second SwiftUI drawing of it ([crop-overlay.md](design/maple-ui/components/crop-overlay.md)). Tone Curve Panel is the same case: the Apple editor's panel (`ToneCurveSection` in MapleEditorUI) draws its curve through the port of the core curve evaluator and edits it through the core's curve operations, so it stays in the editor module and Maple UI carries no second panel ([tone-curve-panel.md](design/maple-ui/components/tone-curve-panel.md)).
+57 elements, complete on Windows; 8 on Web. Mask Overlay and Mask Panel (the local-adjustment surfaces, `docs/design/maple-ui/components/mask-overlay.md` / `mask-panel.md`) shipped on the web first (#1541); Windows ships them in the design system as `MuiMaskOverlay` / `MuiMaskPanel`, wired to the production Mask tool (`MainWindow.Mask.cs`), and the Apple product surfaces live in the app target (`Views/Masks/MaskOverlay.swift`, `MaskPanel.swift`) rather than the MapleUI package, which is what the Apple `—` above records. Crop Overlay has an Apple `—` for a related reason: the Apple editor's overlay (`CropOverlay` in MapleEditorUI) is the only one, its mask, frame, grid and handles are drawn by the core overlay renderer, and Maple UI does not depend on the core, so the package carries no second SwiftUI drawing of it ([crop-overlay.md](design/maple-ui/components/crop-overlay.md)). Tone Curve Panel is the same case: the Apple editor's panel (`ToneCurveSection` in MapleEditorUI) draws its curve through the port of the core curve evaluator and edits it through the core's curve operations, so it stays in the editor module and Maple UI carries no second panel ([tone-curve-panel.md](design/maple-ui/components/tone-curve-panel.md)).
 
 ### Panorama Merge Modal: Web seam regions
 
@@ -287,37 +288,39 @@ A template plus organisms. Apple: `Pages/MuiPage*.swift`. Windows: `MapleUI/Page
 
 | Page          | Web | Apple | Windows |
 | ------------- | :-: | :---: | :-----: |
-| Admin         |  ✓  |   ✓   |    ✓    |
+| Admin         |  —  |   ✓   |    ✓    |
 | Board         |  —  |   —   |    ✓    |
-| Browse        |  ✓  |   ✓   |    ✓    |
+| Browse        |  —  |   ✓   |    ✓    |
 | Chat          |  —  |   —   |    ✓    |
 | Document      |  —  |   —   |    ✓    |
-| Editor        |  ✓  |   ✓   |    ✓    |
+| Editor        |  —  |   ✓   |    ✓    |
 | Notifications |  —  |   —   |    ✓    |
-| Pairing       |  ✓  |   ✓   |    ✓    |
-| Preview       |  ✓  |   ✓   |    ✓    |
-| Search        |  ✓  |   ✓   |    ✓    |
-| Settings      |  ✓  |   ✓   |    ✓    |
-| Sign In       |  ✓  |   ✓   |    ✓    |
-| TV Map        |  ✓  |   ✓   |    ✓    |
-| TV Timeline   |  ✓  |   ✓   |    ✓    |
-| TV Viewer     |  ✓  |   ✓   |    ✓    |
+| Pairing       |  —  |   ✓   |    ✓    |
+| Preview       |  —  |   ✓   |    ✓    |
+| Search        |  —  |   ✓   |    ✓    |
+| Settings      |  —  |   ✓   |    ✓    |
+| Sign In       |  —  |   ✓   |    ✓    |
+| TV Map        |  —  |   ✓   |    ✓    |
+| TV Timeline   |  —  |   ✓   |    ✓    |
+| TV Viewer     |  —  |   ✓   |    ✓    |
 
-15 page types, complete on Windows; 11 on Web, 5 on Apple (Browse, Editor, Preview, Search, Settings).
+15 page types, complete on Windows; none on Web, 5 on Apple (Browse, Editor, Preview, Search, Settings).
 
 ---
 
 ## Totals
 
-| Tier         |     Web |   Apple | Windows |
-| ------------ | ------: | ------: | ------: |
-| Atoms        |      21 |      22 |      22 |
-| Molecules L1 |      38 |      37 |      42 |
-| Molecules L2 |      15 |      15 |      24 |
-| Organisms    |      43 |      41 |      55 |
-| Templates    |       7 |       7 |       7 |
-| Pages        |      11 |       5 |      15 |
-| **Total**    | **135** | **127** | **165** |
+Each number is the count of ticks in that tier's table above.
+
+| Tier         |    Web |   Apple | Windows |
+| ------------ | -----: | ------: | ------: |
+| Atoms        |     22 |      22 |      22 |
+| Molecules L1 |     30 |      37 |      42 |
+| Molecules L2 |      6 |      15 |      24 |
+| Organisms    |      8 |      41 |      57 |
+| Templates    |      2 |       7 |       7 |
+| Pages        |      0 |      11 |      15 |
+| **Total**    | **68** | **133** | **167** |
 
 ## Using the catalog
 

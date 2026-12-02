@@ -19,31 +19,6 @@ export const specimenLandscape =
   "<circle cx='160' cy='30' r='16' fill='%23e8c468'/>" +
   "<path d='M0 90 L50 50 L90 80 L130 40 L200 90 L200 120 L0 120 Z' fill='%231c1917'/></svg>";
 
-// Small inline SVG data-URI thumbnail generator, one per index, cycling a
-// fixed palette. A photo/avatar in this tier is always a generated shape,
-// never an external URL, a real filesystem path, or a real person's
-// likeness.
-const THUMB_PALETTE = [
-  'c4493a',
-  '4a7a8c',
-  '8c6a4a',
-  '5a8c4a',
-  '8c4a7a',
-  '4a5a8c',
-  'a8763a',
-  '3a8c78',
-] as const;
-
-export function thumb(seed: number): string {
-  const color = THUMB_PALETTE[seed % THUMB_PALETTE.length];
-  return (
-    "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='80' height='80'>" +
-    `<rect width='80' height='80' fill='%23${color}'/>` +
-    "<circle cx='40' cy='32' r='14' fill='%23241f1c'/>" +
-    "<rect x='16' y='52' width='48' height='20' rx='8' fill='%23241f1c'/></svg>"
-  );
-}
-
 // Deterministic pseudo-scope data — a fixed sine/triangle mix per channel
 // rather than `Math.random()`, so the specimen renders identically on every
 // load instead of reshuffling on each page refresh.

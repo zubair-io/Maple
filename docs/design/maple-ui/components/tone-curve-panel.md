@@ -16,10 +16,9 @@ curve evaluator, the same one the render uses, and adds, moves and removes point
 core's curve operations. Maple UI does not depend on the core, and a second evaluator there would
 let the drawn curve disagree with the rendered one, so Maple UI has no tone curve panel.
 
-The web is different. It has two: the editor's `components/develop/tone-curve.component.ts`, and
-a design-system `mui-tone-curve-panel` (a curve plot with its own drawing, plus four sliders)
-that only the gallery uses. #6310 tracks that. Windows has `MuiToneCurvePanel` in its design
-system.
+The web has one too, the editor's `components/develop/tone-curve.component.ts`. Its
+design-system `mui-tone-curve-panel` was removed (#6337): only the gallery used it. Windows has
+`MuiToneCurvePanel` in its design system.
 
 ## Variants
 
@@ -58,8 +57,6 @@ generated `radius-sm`. The region sliders are [Living Sliders](living-slider.md)
 - Apple (`ToneCurveSection`):
   - `state`, the editor state. The panel reads and writes the eight point curves, the four
     region amounts, the three split points and the curve mode on the edit.
-- Web design system (`mui-tone-curve-panel`): points per channel, four region values and the
-  active channel, each two-way.
 
 ## Accessibility
 
