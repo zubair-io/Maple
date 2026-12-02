@@ -205,7 +205,7 @@ Ordering between stages is declared, not scheduled: each stage lists a `dependsO
 
 A stage that depends on configuration the operator may not have set yet — an API key, a service URL — starts `pausedOnFirstBoot: true`. `src/api/src/workers/stages/geocode.ts` is the precedent. This matters because a stage's `{ skip }` / `{ wrote }` / `{ patch }` return marks that asset permanently handled, so "not configured yet" must never reach that return path.
 
-Reserve `src/api/src/job-runner/` (`batch-jpeg-export.ts`, `pano-stitch.ts`) for genuinely one-off, user-selected actions bounded to a request: export these chosen photos, stitch this panorama. See [indexer-enrichment](indexer-enrichment.md) for the runtime.
+Reserve `src/api/src/job-runner/` (`batch-jpeg-export.ts`, `pano-stitch.ts`) for genuinely one-off, user-selected actions bounded to a request: export these chosen photos, stitch this panorama. See [indexer-enrichment](https://gitlab.lawrence.io/maple/just-maple/-/blob/main/docs/indexer-enrichment.md) for the runtime.
 
 ---
 
@@ -325,7 +325,7 @@ Anything that exists in two languages is single-sourced. Color matrices, the adj
 ## Related
 
 - [architecture](architecture.md) — how the products and the shared core fit together
-- [web](web.md), [apple](apple.md), [api](api.md), [windows](windows.md) — per-surface build and test
+- [web](web.md), [apple](apple.md), [api](https://gitlab.lawrence.io/maple/just-maple/-/blob/main/docs/api.md), [windows](windows.md) — per-surface build and test
 - [pipeline](pipeline.md) — the Rust image chain and codegen
 - [caching](caching.md) — every cache, its key, and its invalidation rule
 - [testing](testing.md) — the full gate and harness inventory

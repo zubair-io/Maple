@@ -19,7 +19,7 @@ The table below summarizes test and review workflows in [`.github/workflows/`](.
 | `apple.yml`         | `swift-build`, `swift-regressions`, `swift-regressions-coverage`                                                          | MapleCore compile gate, executable regressions against a real host Rust archive, and the run/excluded class-list gate                                                                                      | every push/PR runs `changes`; the macOS jobs run only when `tools/ci_changes.py` selects `swift` (Apple source, raw-pipeline, shared fixtures, API fixtures Swift boots, recipe-interchange inputs) |
 | `windows.yml`       | Wrapper contract, build/tests, selection/result                                                                           | Supported Windows wrapper build, raw-core tests, WinUI XMP/FFI-layout tests and real window-lifecycle smoke                                                                                                | every push to `main` + every PR; jobs selected by dependencies                                                                                                                                      |
 | `linux.yml`         | Native build/tests and archive                                                                                            | All-target Clippy, native library/integration tests serially on required software Vulkan, release binary and local-prefix archive; committed small fixtures, no physical-GPU or real-account qualification | Linux/shared Rust, film assets, native fixtures/icon or workflow changes; manual dispatch                                                                                                           |
-| `cloudflare.yml`    | `cloudflare-test`, `cloudflare-ssr-test`, `cloudflare-drive-connect-test`                                                 | Typecheck and Vitest for the thumbnail cache, Hosted SSR and Google Drive callback Workers                                                                                                                 | pushes/PRs touching `src/cloudflare/**` or this workflow                                                                                                                                            |
+| `cloudflare.yml`    | `cloudflare-ssr-test`, `cloudflare-drive-connect-test`                                                                    | Typecheck and Vitest for the Hosted SSR and Google Drive callback Workers                                                                                                                                  | pushes/PRs touching `src/cloudflare/**` or this workflow                                                                                                                                            |
 | `deploy-hosted.yml` | `build-and-deploy`                                                                                                        | Builds `maple-syrup` and uploads it to Azure Blob. **Publishing, not gating**                                                                                                                              | pushes to `main` touching `src/web/**` or `src/raw-pipeline/**`; `workflow_dispatch`                                                                                                                |
 
 ### Dependency-aware CI selection
@@ -538,21 +538,9 @@ For interactive native-window screenshot qualification, invoke the built app dir
 
 ---
 
-## Cloudflare Worker
+## Cloudflare Workers
 
-The thumbnail-cache Worker in `src/cloudflare/` is a standalone deploy unit with no shared imports into `src/web`, which is why its workflow can safely be path-scoped.
-
-```bash
-cd src/cloudflare
-npm ci
-npm run cf-typegen     # regenerates the gitignored worker-configuration.d.ts
-npm run typecheck
-npm test               # vitest via @cloudflare/vitest-pool-workers
-```
-
-It uses Node and npm rather than Bun — deliberately. `@cloudflare/vitest-pool-workers` bridges the test runner and the worker isolate over a WebSocket, and Bun's implementation doesn't fire the `upgrade` event that bridge needs, so `bun run test` hangs indefinitely on this package specifically.
-
-`wrangler.jsonc` is gitignored (it holds per-operator values), so CI copies `wrangler.jsonc.example` into place — structurally valid, never deployed. There is no auto-deploy job; operators run `npm run deploy` from their own machine. Test secrets are injected through the miniflare bindings in `vitest.config.ts`, not a `.dev.vars` file.
+`src/cloudflare/` holds two standalone Workers that serve the browser editor: the Hosted SSR Worker (`ssr/`) and the Google Drive callback relay (`drive-connect/`). Each has its own `package.json` and runs `npm ci`, `npm run cf-typegen`, `npm run typecheck` and `npm test`. They use Node and npm rather than Bun, because `@cloudflare/vitest-pool-workers` bridges the test runner and the Worker isolate over a WebSocket upgrade that Bun does not fire. The thumbnail-cache Worker moved to Just Maple with the server (#6324).
 
 ---
 

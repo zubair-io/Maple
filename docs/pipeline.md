@@ -389,7 +389,7 @@ Entry families:
 
 The **handle model** (`raw-ffi/src/handle.rs`) is what makes deep zoom viable: `maple_open_raw_handle` decodes the RAW and parses the XMP once and keeps both alive behind an opaque pointer, so a 100 MP decode runs once per asset open instead of once per tile. Re-rendering with a different model means closing and reopening — the handle never mutates its stored model. Callers must free it; failing to do so leaks tens to hundreds of megabytes.
 
-The Apple xcframework is built by `src/apple/scripts/build-xcframework.sh` for `aarch64-apple-ios`, `aarch64-apple-ios-sim`, `aarch64-apple-darwin` and `x86_64-apple-darwin`, always with `--features gpu` plus `pano` (macOS) or `pano-ios` (iOS). The server's dylib is built by `src/api/scripts/build-raw-ffi.sh` into `src/api/native/`. See [apple](apple.md) and [api](api.md).
+The Apple xcframework is built by `src/apple/scripts/build-xcframework.sh` for `aarch64-apple-ios`, `aarch64-apple-ios-sim`, `aarch64-apple-darwin` and `x86_64-apple-darwin`, always with `--features gpu` plus `pano` (macOS) or `pano-ios` (iOS). The server's dylib is built by `src/api/scripts/build-raw-ffi.sh` into `src/api/native/`. See [apple](apple.md) and [api](https://gitlab.lawrence.io/maple/just-maple/-/blob/main/docs/api.md).
 
 ## The WASM surface
 

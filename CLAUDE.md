@@ -74,7 +74,7 @@ src/
     e2e/                      # Playwright
   maple/                      # @justmaple/maple npm package: the Rust core for Node/Bun via bun:ffi
   windows/                    # Rust host crate + WinUI 3 (C#) shell
-  cloudflare/                 # Thumbnail-cache Worker (R2 edge cache)
+  cloudflare/                 # Hosted SSR Worker and Google Drive callback relay
   scripts/                    # Colour/pano/search harnesses, compare_images.py
 tools/                        # File-budget gates, codegen.sh, maple-ui contract check, calibration
 test-fixtures/                # RAWs gitignored; ACR references, budgets.json, corpora committed
