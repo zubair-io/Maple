@@ -168,4 +168,14 @@ final class PhotoGridItemTests: XCTestCase {
         }
         XCTAssertEqual(ref.id, asset.id)
     }
+
+    func testAHostBadgeIsPartOfATilesEquality() {
+        let badge = GridCellBadge(icon: "cloud", accessibilityLabel: "Kept on the server only")
+        XCTAssertNil(GridCellOverlays().badge)
+        XCTAssertEqual(GridCellOverlays(badge: badge), GridCellOverlays(badge: badge))
+        XCTAssertNotEqual(GridCellOverlays(badge: badge), GridCellOverlays())
+        XCTAssertNotEqual(
+            GridCellOverlays(badge: badge),
+            GridCellOverlays(badge: GridCellBadge(icon: "cloud", accessibilityLabel: "Uploading")))
+    }
 }

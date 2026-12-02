@@ -7,6 +7,8 @@ extension AppShell {
   /// never redirect a pending write to a different folder or share.
   var batchAdjustmentLibrary: BatchAdjustmentLibrary? {
     let selection = librarySelection
+    let immich: ImmichSavedSelection? =
+      if case .host(let row) = selection { row.base as? ImmichSavedSelection } else { nil }
     let source = browseVM.currentSource
     let root = browseVM.currentScopeRoot
     let assets = browseVM.assets
@@ -18,8 +20,9 @@ extension AppShell {
     case .photosFilter: scopeID = "photos:system-library"
     case .smbShare(let share):
       scopeID = "smb:\(share.host)/\(share.share)/\(share.username)"
-    case .immich(let server, let scope):
-      scopeID = "immich:\(server.absoluteString)/\(scope.albumID ?? "timeline")"
+    case .host:
+      guard let immich else { return nil }
+      scopeID = "immich:\(immich.server.absoluteString)/\(immich.scope.albumID ?? "timeline")"
     case .none: return nil
     }
     let store: @MainActor @Sendable (AssetRef) throws -> any SidecarStoreProtocol = { asset in
@@ -41,8 +44,8 @@ extension AppShell {
           let ref = asset.smbMutationRef
         else { throw BatchAdjustmentError.wrongLibrary }
         return SMBSidecarStore(source: smb, ref: ref)
-      case .immich(let server, _):
-        guard asset.immichServer == server,
+      case .host:
+        guard let server = immich?.server, asset.immichServer == server,
           let client = ImmichServerStore.client(for: server)
         else { throw BatchAdjustmentError.wrongLibrary }
         return try ImmichSidecarStore(server: server, assetID: id, client: client)
@@ -74,8 +77,9 @@ extension AppShell {
         switch selection {
         case .photosFilter: (provenance, hostReference) = (.photoKit, nil)
         case .smbShare: (provenance, hostReference) = (.smb, nil)
-        case .immich(let server, _):
-          let reference = ImmichAssetReference(server: server)
+        case .host:
+          guard let immich else { throw BatchAdjustmentError.wrongLibrary }
+          let reference = ImmichAssetReference(server: immich.server)
           (provenance, hostReference) = (reference.provenance, reference)
         default: throw BatchAdjustmentError.wrongLibrary
         }

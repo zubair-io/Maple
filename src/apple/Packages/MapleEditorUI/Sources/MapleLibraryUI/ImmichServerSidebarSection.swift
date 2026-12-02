@@ -25,7 +25,7 @@ struct ImmichServerSidebarSection: View {
   }
 
   private func item(icon: String, label: String, scope: ImmichSource.Scope) -> some View {
-    let target = LibrarySelection.immich(server: server.id, scope: scope)
+    let target = LibrarySelection.host(ImmichSavedSelection(server: server.id, scope: scope))
     return NavItem(icon: icon, label: label, isSelected: selection == target, indent: 44) {
       selection = target
       onOpen(server.id, scope)

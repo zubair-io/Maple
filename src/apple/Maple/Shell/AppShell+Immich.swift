@@ -15,7 +15,7 @@ extension AppShell {
       browseVM.loadError = ImmichError.unauthorized
       return nil
     }
-    let selection = LibrarySelection.immich(server: server, scope: scope)
+    let selection = LibrarySelection.host(ImmichSavedSelection(server: server, scope: scope))
     librarySelection = selection
     currentRootBookmark = nil
     return Task { @MainActor in

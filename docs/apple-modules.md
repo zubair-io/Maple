@@ -123,7 +123,7 @@ public struct SecondAppLibrary: View {
 
 ### Adding the app's own views to the library
 
-The library views are Maple's, and a second app cannot edit them. What it adds goes through `LibraryHostSlots`, an environment value (`\.libraryHostSlots`) with five optional slots. Each is `nil` by default, and a `nil` slot leaves the view as Maple draws it; Maple's own app sets none.
+The library views are Maple's, and a second app cannot edit them. What it adds goes through `LibraryHostSlots`, an environment value (`\.libraryHostSlots`) with six optional slots. Each is `nil` by default, and a `nil` slot leaves the view as Maple draws it; Maple's own app sets none.
 
 ```swift
 library.environment(
@@ -141,6 +141,7 @@ library.environment(
 - **`gridContainer`** wraps the whole grid, so the app can put a panel beside or over it.
 - **`onOpenAsset`** is asked on a photo tap before the grid opens it. Returning `true` means the app handled the tap. The photo is selected either way.
 - **`selectedFolderAccessory`** is drawn under the selected folder's row in the sources tree, given the folder and the row's depth.
+- **`sourceSections`** draws the app's own sections of the sources tree, after Maple's, and is given the tree's selection binding. See "The app's own rows in the sources tree" below.
 
 `BrowseViewModel.currentFolderURL` says which local folder is on screen: it is set when `loadFolder(url:)` starts listing a folder and is nil for every other source, as soon as any other load begins, and when the listing fails. So a header never stands in for a load error: the grid's own error and Retry show instead. It is observed, so a view that reads it follows the folder.
 
@@ -197,6 +198,39 @@ A cached thumbnail with no token beside it (cached before its source had tokens)
 
 Maple's Immich source is built this way. Its assets carry `.remote(origin:)` with the server's address and an `ImmichAssetReference`, and the places that act on an Immich photo read `asset.immichServer`. Its change token is the photo's thumbhash, which Immich changes when it renders a thumbnail again. It leaves `thumbnailsWaitOnNetwork` at `false`.
 
+### The app's own rows in the sources tree
+
+`LibraryHostSlots.sourceSections` draws the app's sections after Maple's own (folders, Photos, connections). The sources tree has one selected row across all of it, held in `LibrarySelection`. A row of the app's is selected with `.host`, carrying any `Hashable` value of the app's:
+
+```swift
+sourceSections: { selection in
+  AnyView(
+    ForEach(myFolders) { folder in
+      Button(folder.name) {
+        selection.wrappedValue = .host(folder.id)
+        open(folder)
+      }
+      .fontWeight(selection.wrappedValue == .host(folder.id) ? .bold : .regular)
+    })
+}
+```
+
+Setting the binding to `.host` takes the highlight off Maple's rows, and picking one of Maple's rows takes it off the app's. Maple compares the value and never reads it. Maple's own Immich rows are `.host` rows carrying an `ImmichSavedSelection`.
+
+### A badge on a grid tile
+
+A grid tile is a `PhotoGridItem`, which an app can build from plain values: an id, a display name, a `ThumbnailSource` and its overlays. `GridCellOverlays.badge` is one optional badge for a state only the app knows (kept on the server only, waiting to upload):
+
+```swift
+PhotoGridItem(
+  id: asset.sourcelessThumbnailKey, displayName: asset.displayName,
+  thumbnailSource: .local(asset, source: ImageSourceBox(source)),
+  overlays: GridCellOverlays(
+    badge: GridCellBadge(icon: "cloud", accessibilityLabel: "Kept on the server only")))
+```
+
+`icon` is a name from the Maple UI icon registry. The badge is drawn in the tile's top-left corner with the Hidden and Live badges and spoken by its label. It is part of the tile's equality, so a tile redraws when its badge changes. `nil`, the default, draws nothing.
+
 ### Reopening the app's own source on the next launch
 
 Maple saves the last source and reopens it on cold start. An app's source is saved as `SourceSelection.host(kind:payload:)`: `kind` names whose it is, and `payload` is JSON the app wrote. Maple stores the bytes and hands them back; it never reads them.
@@ -222,7 +256,7 @@ Maple's Immich source saves `ImmichSavedSelection` under the kind `immich`.
 
 ## What the consumer check proves, and what it does not
 
-`MapleConsumerCheck` is a separate package, so only `public` API is in reach, and it uses plain `import`, never `@testable`. It builds the two views above and a third that owns its own `EditorState`, fills all five library slots, and reads `currentFolderURL`; one test loads a folder and checks that property follows it. It also has a source of its own for a made-up server: a test lists it through `BrowseViewModel`, reads its own reference back from the asset and from a renamed copy, and checks the remote provenance and the thumbnail key. A second test gives a thumbnail a new change token and expects exactly one more fetch. A third saves a selection of its own source and expects its own opener to get the same bytes back on restore. Its tests host each one once in an off-screen window, on macOS and on the iPhone simulator, long enough for the editor to build its state and mount the real screen. No RAW is opened: the editor points at a file that does not exist and shows its empty canvas.
+`MapleConsumerCheck` is a separate package, so only `public` API is in reach, and it uses plain `import`, never `@testable`. It builds the two views above and a third that owns its own `EditorState`, fills all six library slots, and reads `currentFolderURL`; one test loads a folder and checks that property follows it. It also has a source of its own for a made-up server: a test lists it through `BrowseViewModel`, reads its own reference back from the asset and from a renamed copy, and checks the remote provenance and the thumbnail key. A second test gives a thumbnail a new change token and expects exactly one more fetch. A third saves a selection of its own source and expects its own opener to get the same bytes back on restore. It also draws its own section in the sources tree and selects a row of it, and hosts a grid of tiles built from values with a badge. Its tests host each one once in an off-screen window, on macOS and on the iPhone simulator, long enough for the editor to build its state and mount the real screen. No RAW is opened: the editor points at a file that does not exist and shows its empty canvas.
 
 CI compiles the package on macOS in the Swift compile job (`apple.yml`). The hosting tests and the iPhone build run locally; CI's compile job has no linked core to run them against.
 

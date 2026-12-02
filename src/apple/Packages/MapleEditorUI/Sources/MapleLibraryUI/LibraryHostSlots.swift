@@ -26,19 +26,25 @@ public struct LibraryHostSlots {
   /// Drawn under the selected folder's row in the sources tree, given the
   /// folder and the row's depth.
   public var selectedFolderAccessory: (@MainActor (URL, Int) -> AnyView)?
+  /// The host's own sections of the sources tree, drawn after Maple's. A
+  /// row selects itself by setting the binding to `.host` with its own
+  /// value, and is the highlighted row while the binding holds that value.
+  public var sourceSections: (@MainActor (Binding<LibrarySelection>) -> AnyView)?
 
   public init(
     folderHeader: (@MainActor (URL) -> AnyView)? = nil,
     hidesSubfolders: (@MainActor (URL) -> Bool)? = nil,
     gridContainer: (@MainActor (AnyView) -> AnyView)? = nil,
     onOpenAsset: (@MainActor (AssetRef) -> Bool)? = nil,
-    selectedFolderAccessory: (@MainActor (URL, Int) -> AnyView)? = nil
+    selectedFolderAccessory: (@MainActor (URL, Int) -> AnyView)? = nil,
+    sourceSections: (@MainActor (Binding<LibrarySelection>) -> AnyView)? = nil
   ) {
     self.folderHeader = folderHeader
     self.hidesSubfolders = hidesSubfolders
     self.gridContainer = gridContainer
     self.onOpenAsset = onOpenAsset
     self.selectedFolderAccessory = selectedFolderAccessory
+    self.sourceSections = sourceSections
   }
 
   /// The folder the header is for: the local folder on screen, when the host

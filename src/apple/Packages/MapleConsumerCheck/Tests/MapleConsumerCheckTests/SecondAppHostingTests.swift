@@ -4,6 +4,7 @@
 
 import MapleConsumerCheck
 import MapleLibrary
+import MapleLibraryUI
 import MapleRender
 import SwiftUI
 import XCTest
@@ -132,6 +133,34 @@ final class SecondAppHostingTests: XCTestCase {
     XCTAssertEqual(fallbacks, 0)
     XCTAssertEqual(
       SourceSelectionStore.load(from: defaults), .host(kind: "second-app", payload: payload))
+  }
+
+  func testARowOfTheAppsOwnSectionIsTheSelectedOneWhileTheSelectionHoldsIt() {
+    let first = SecondAppServerSection.rows[0]
+    let second = SecondAppServerSection.rows[1]
+    var selection = LibrarySelection.folder(path: "/photos")
+    let binding = Binding(get: { selection }, set: { selection = $0 })
+    host(SecondAppServerSection(selection: binding))
+
+    binding.wrappedValue = .host(first)
+    XCTAssertEqual(selection, .host(first))
+    XCTAssertNotEqual(selection, .host(second))
+    XCTAssertNotEqual(selection, .folder(path: "/photos"), "no row of Maple's is selected with it")
+  }
+
+  func testAnotherAppCanHostAGridOfItsOwnBadgedTiles() async {
+    let source = SecondAppRemoteSource(account: "second.test/ada", photos: ["51": Data([1])])
+    let browse = BrowseViewModel()
+    await browse.loadSource(source)
+    let items = SecondAppBadgedGrid.items(source: source, assets: browse.assets)
+    XCTAssertEqual(items.map(\.id), ["51"])
+    XCTAssertEqual(
+      items.first?.overlays.badge,
+      GridCellBadge(icon: "cloud", accessibilityLabel: "Kept on the server only"))
+    XCTAssertNotEqual(
+      items.first, PhotoGridItem(local: browse.assets[0], source: source, overlays: GridCellOverlays()),
+      "a badge is part of what makes a tile redraw")
+    host(SecondAppBadgedGrid(items: items))
   }
 
   private func host(_ view: some View, file: StaticString = #filePath, line: UInt = #line) {
