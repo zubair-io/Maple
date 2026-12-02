@@ -72,9 +72,11 @@ describe('what a server-backed host builds on', () => {
   let listFolder: ReturnType<typeof vi.fn<LibrarySource['listFolder']>>;
   let state: LibraryStateService;
   let store: LibraryStore;
+  let clearListings: () => Promise<void>;
 
   beforeEach(() => {
     clearPrefKeys();
+    clearListings = () => Promise.resolve();
     listing = { address: 'lib:trip', parent: 'lib:', folders: [], images: [] };
     listFolder = vi.fn<LibrarySource['listFolder']>(() => Promise.resolve(listing));
     const source: LibrarySource = {
@@ -87,7 +89,7 @@ describe('what a server-backed host builds on', () => {
       peek: () => null,
       get: () => Promise.resolve(null),
       put: () => undefined,
-      clear: () => Promise.resolve(),
+      clear: () => clearListings(),
     };
     TestBed.configureTestingModule({
       providers: [
@@ -197,6 +199,15 @@ describe('what a server-backed host builds on', () => {
     state.reloadListings();
 
     await vi.waitFor(() => expect(listFolder).toHaveBeenCalledTimes(2));
+  });
+
+  it('still re-pulls the open folder when the persisted listings cannot be cleared', async () => {
+    clearListings = () => Promise.reject(new Error('IndexedDB is unavailable'));
+    TestBed.inject(LibrarySelection).selectedSourceId.set('lib:trip');
+
+    state.reloadListings();
+
+    await vi.waitFor(() => expect(listFolder).toHaveBeenCalledTimes(1));
   });
 
   it('clears the selection', () => {
