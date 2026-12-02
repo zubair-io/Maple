@@ -524,6 +524,7 @@ public final class EditSession {
     model: AdjustmentModel = .default,
     culling: CullingState = CullingState(),
     remoteSidecarStore: (any SidecarStoreProtocol)? = nil,
+    previewSink: (any DisplayPreviewSink)? = nil,
     downloadProgress: DownloadProgress? = nil,
     filmLutStore: FilmLutStore = FilmLutStore()
   ) {
@@ -545,13 +546,14 @@ public final class EditSession {
       localSidecarStore.map { $0 as any SidecarStoreProtocol } ?? remoteSidecarStore
 
     // Preview sink parallels the sidecar store (#2009): a local file next
-    // to the RAW for URL-backed assets, else no destination.
+    // to the RAW for URL-backed assets, else the injected sink, else none.
+    let localPreviewSink = asset.primaryURL.map { url in
+      LocalDisplayPreviewSink(
+        previewURL: MapleSidecarPaths.previewURL(for: url), assetURL: url,
+        scopeParentURL: asset.scopeParentURL, sidecarStore: localSidecarStore)
+    }
     self.previewPersistence = DisplayPreviewPersistence(
-      sink: asset.primaryURL.map { url in
-        LocalDisplayPreviewSink(
-          previewURL: MapleSidecarPaths.previewURL(for: url), assetURL: url,
-          scopeParentURL: asset.scopeParentURL, sidecarStore: localSidecarStore)
-      })
+      sink: localPreviewSink.map { $0 as any DisplayPreviewSink } ?? previewSink)
 
     observeSidecarErrors()
   }

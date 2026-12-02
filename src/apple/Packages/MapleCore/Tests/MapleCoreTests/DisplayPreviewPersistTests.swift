@@ -94,4 +94,47 @@ final class DisplayPreviewPersistTests: XCTestCase {
     session.scheduleDisplayPreviewPersist(solidCIImage(800, 600))
     await session.flushDisplayPreviewPersist()  // must not crash
   }
+
+  /// A session for an asset with no local file writes its developed preview
+  /// through the sink it was given.
+  @MainActor
+  func testAnInjectedSinkReceivesTheRemoteAssetsPreviewOnExit() async throws {
+    let sink = SpyPreviewSink()
+    let asset = AssetRef(
+      displayName: "remote.dng", hintExtension: "dng", stableID: "remote-1",
+      thumbnailProvenance: .remote(origin: "host.test"),
+      bytesProvider: { throw CancellationError() })
+    let session = EditSession(asset: asset, previewSink: sink)
+
+    XCTAssertNotNil(session.displayPreviewSink)
+    session.scheduleDisplayPreviewPersist(solidCIImage(1_600, 1_200))
+    let beforeExit = await sink.count()
+    XCTAssertEqual(beforeExit, 0)
+
+    await session.persistDisplayPreviewOnExit()
+
+    let afterExit = await sink.count()
+    XCTAssertEqual(afterExit, 1)
+    let lastWrite = await sink.last()
+    let bytes = try XCTUnwrap(lastWrite)
+    XCTAssertEqual(bytes[4..<8], Data("ftyp".utf8), "the persisted preview is AVIF")
+  }
+
+  /// A local file keeps its own sink beside the RAW; an injected one is not used.
+  @MainActor
+  func testALocalFileIgnoresAnInjectedSink() async throws {
+    let directory = FileManager.default.temporaryDirectory
+      .appendingPathComponent("preview-sink-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let injected = SpyPreviewSink()
+    let session = EditSession(
+      asset: AssetRef(url: directory.appendingPathComponent("photo.dng")), previewSink: injected)
+
+    XCTAssertTrue(session.displayPreviewSink is LocalDisplayPreviewSink)
+    session.scheduleDisplayPreviewPersist(solidCIImage(800, 600))
+    await session.persistDisplayPreviewOnExit()
+    let writes = await injected.count()
+    XCTAssertEqual(writes, 0)
+  }
 }
