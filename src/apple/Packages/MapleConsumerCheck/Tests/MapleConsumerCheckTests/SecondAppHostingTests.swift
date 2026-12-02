@@ -2,6 +2,7 @@
 // be built and laid out from public API. No RAW is opened; the editor points
 // at a file that does not exist and shows its empty canvas.
 
+import CoreImage
 import MapleConsumerCheck
 import MapleLibrary
 import MapleLibraryUI
@@ -164,6 +165,29 @@ final class SecondAppHostingTests: XCTestCase {
       items.first?.accessibilityLabel(multiSelectChecked: nil), "51.dng, Kept on the server only",
       "the badge is heard, not only seen")
     host(SecondAppBadgedGrid(items: items))
+  }
+
+  func testAnotherAppsSinkReceivesTheDevelopedPreviewOfItsOwnAsset() async throws {
+    actor ServerPreviews: DisplayPreviewSink {
+      private(set) var uploads: [Data] = []
+      func write(_ bytes: Data) async { uploads.append(bytes) }
+    }
+    let previews = ServerPreviews()
+    let asset = AssetRef(
+      displayName: "61.dng", hintExtension: "dng", stableID: "61",
+      thumbnailProvenance: .remote(origin: "second.test/ada"),
+      hostReference: SecondAppAssetReference(account: "second.test/ada", serverID: 61),
+      bytesProvider: { throw CancellationError() })
+    let session = EditSession(asset: asset, previewSink: previews)
+
+    let frame = CIImage(color: CIColor(red: 0.4, green: 0.6, blue: 0.2))
+      .cropped(to: CGRect(x: 0, y: 0, width: 1_600, height: 1_200))
+    session.scheduleDisplayPreviewPersist(frame)
+    await session.persistDisplayPreviewOnExit()
+
+    let uploads = await previews.uploads
+    XCTAssertEqual(uploads.count, 1)
+    XCTAssertEqual(uploads.first?[4..<8], Data("ftyp".utf8), "what it is handed is an encoded AVIF")
   }
 
   private func host(_ view: some View, file: StaticString = #filePath, line: UInt = #line) {

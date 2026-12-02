@@ -231,6 +231,16 @@ PhotoGridItem(
 
 `icon` is a name from the Maple UI icon registry. The badge is drawn in the tile's top-left corner with the Hidden and Live badges. A tile is one accessibility element, so the badge's label is spoken as part of the tile's own label, after its name (`PhotoGridItem.accessibilityLabel(multiSelectChecked:)`). It is part of the tile's equality, so a tile redraws when its badge changes. `nil`, the default, draws nothing.
 
+### Where an edited remote photo's preview is saved
+
+While a photo is edited, Maple saves its developed display preview when the person pauses and when they leave the editor. For a local file that preview goes next to the RAW, like its sidecar. An asset with no local file has nowhere of Maple's to put it, so the app supplies the place:
+
+```swift
+EditSession(asset: asset, remoteSidecarStore: myStore, previewSink: MyPreviewUpload(asset))
+```
+
+`previewSink` is any `DisplayPreviewSink`: one method, `write(_:)`, handed the encoded AVIF. It is best effort and never throws, because a preview is a cache. A local file keeps its own sink whatever is passed, and with no sink the preview of a remote asset stays in memory only.
+
 ### Reopening the app's own source on the next launch
 
 Maple saves the last source and reopens it on cold start. An app's source is saved as `SourceSelection.host(kind:payload:)`: `kind` names whose it is, and `payload` is JSON the app wrote. Maple stores the bytes and hands them back; it never reads them.
@@ -256,7 +266,7 @@ Maple's Immich source saves `ImmichSavedSelection` under the kind `immich`.
 
 ## What the consumer check proves, and what it does not
 
-`MapleConsumerCheck` is a separate package, so only `public` API is in reach, and it uses plain `import`, never `@testable`. It builds the two views above and a third that owns its own `EditorState`, fills all six library slots, and reads `currentFolderURL`; one test loads a folder and checks that property follows it. It also has a source of its own for a made-up server: a test lists it through `BrowseViewModel`, reads its own reference back from the asset and from a renamed copy, and checks the remote provenance and the thumbnail key. A second test gives a thumbnail a new change token and expects exactly one more fetch. A third saves a selection of its own source and expects its own opener to get the same bytes back on restore. It also draws its own section in the sources tree and selects a row of it, and hosts a grid of tiles built from values with a badge. Its tests host each one once in an off-screen window, on macOS and on the iPhone simulator, long enough for the editor to build its state and mount the real screen. No RAW is opened: the editor points at a file that does not exist and shows its empty canvas.
+`MapleConsumerCheck` is a separate package, so only `public` API is in reach, and it uses plain `import`, never `@testable`. It builds the two views above and a third that owns its own `EditorState`, fills all six library slots, and reads `currentFolderURL`; one test loads a folder and checks that property follows it. It also has a source of its own for a made-up server: a test lists it through `BrowseViewModel`, reads its own reference back from the asset and from a renamed copy, and checks the remote provenance and the thumbnail key. A second test gives a thumbnail a new change token and expects exactly one more fetch. A third saves a selection of its own source and expects its own opener to get the same bytes back on restore. It also draws its own section in the sources tree and selects a row of it, and hosts a grid of tiles built from values with a badge. One more opens an edit session on its own asset with its own preview sink and expects one encoded preview to be written to it. Its tests host each one once in an off-screen window, on macOS and on the iPhone simulator, long enough for the editor to build its state and mount the real screen. No RAW is opened: the editor points at a file that does not exist and shows its empty canvas.
 
 CI compiles the package on macOS in the Swift compile job (`apple.yml`). The hosting tests and the iPhone build run locally; CI's compile job has no linked core to run them against.
 
