@@ -101,13 +101,15 @@
           [value]="valueFor(tool)"
           [min]="minFor(tool)"
           [max]="maxFor(tool)"
-          [step]="stepFor(tool)"
           [gradient]="gradientFor(tool)"
           [bipolar]="bipolarFor(tool)"
           (dragStart)="onSliderDragStart(tool)"
           (dragEnd)="onSliderDragEnd(tool)"
           (valueChange)="onSliderChange(tool, $event)"
+          resetBy="host"
+          [defaultValue]="defaultFor(tool)"
           (resetRequest)="onSliderReset(tool)"
+          (feedback)="onSliderFeedback($event)"
         />
       }
     </div>

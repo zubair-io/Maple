@@ -67,7 +67,11 @@ test('Hosted editor commits Undo/Redo and Auto as visible, bounded, persistent a
   const initialPixels = await stableCanvasSample(canvas);
 
   await exposure.focus();
-  await exposure.press('ArrowRight');
+  // End jumps to the top of the range. The sample below is a screenshot of the
+  // canvas region, which the control card overlaps, and the first sample can
+  // be taken while the RAW is still decoding; a one-step nudge is smaller than
+  // either of those, so only a large edit makes the comparisons meaningful.
+  await exposure.press('End');
   await expect(exposure).not.toHaveAttribute('aria-valuenow', String(initialExposure));
   const editedExposure = Number(await exposure.getAttribute('aria-valuenow'));
   expect(editedExposure).toBeGreaterThan(initialExposure);

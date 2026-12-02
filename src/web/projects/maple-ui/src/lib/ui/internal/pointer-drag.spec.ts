@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  arrowKeyDelta,
   formatSignedValue,
   isPointerDragEnd,
   isPointerDragMove,
@@ -25,19 +24,6 @@ describe('isPointerDragEnd', () => {
     expect(isPointerDragEnd(pointerEvent(1), 1)).toBe(true);
     expect(isPointerDragEnd(pointerEvent(2), 1)).toBe(false);
     expect(isPointerDragEnd(pointerEvent(1), null)).toBe(false);
-  });
-});
-
-describe('arrowKeyDelta', () => {
-  it('maps arrow keys to a signed step delta', () => {
-    expect(arrowKeyDelta('ArrowLeft', 5)).toBe(-5);
-    expect(arrowKeyDelta('ArrowDown', 5)).toBe(-5);
-    expect(arrowKeyDelta('ArrowRight', 5)).toBe(5);
-    expect(arrowKeyDelta('ArrowUp', 5)).toBe(5);
-  });
-
-  it('returns null for any other key', () => {
-    expect(arrowKeyDelta('Enter', 5)).toBeNull();
   });
 });
 

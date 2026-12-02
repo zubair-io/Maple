@@ -4,11 +4,12 @@
 // angle scrub (Drag Bar) and a Reset button that restores both to their
 // defaults.
 
-import { ChangeDetectionStrategy, Component, input, model, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
 import { MuiChipRowComponent } from '../chip-row/mui-chip-row.component';
 import type { MuiChip } from '../chip-row/mui-chip-row.component';
 import { MuiDragBarComponent } from '../drag-bar/mui-drag-bar.component';
 import { MuiButtonComponent } from '../button/mui-button.component';
+import { MuiTextComponent } from '../text/mui-text.component';
 
 /** Default four-preset showcase set — a caller with a real preset list
  * (e.g. the Pro Editor's nine Apple-parity aspects, #3046) passes its own
@@ -26,7 +27,7 @@ const DEFAULT_ANGLE = 0;
 @Component({
   selector: 'mui-crop-toolbar',
   standalone: true,
-  imports: [MuiChipRowComponent, MuiDragBarComponent, MuiButtonComponent],
+  imports: [MuiChipRowComponent, MuiDragBarComponent, MuiButtonComponent, MuiTextComponent],
   templateUrl: './mui-crop-toolbar.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'block' },
@@ -37,6 +38,7 @@ export class MuiCropToolbarComponent {
    * can pass any preset set without a closed union. */
   readonly aspect = model<string>(DEFAULT_ASPECT);
   readonly angle = model<number>(DEFAULT_ANGLE);
+  protected readonly angleLabel = computed(() => `${this.angle().toFixed(1)}°`);
 
   /** Discrete change events alongside the `model()`s above, for callers
    * that prefer an explicit event over reading the two-way-bound value. */

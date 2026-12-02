@@ -18,6 +18,7 @@
           [bipolar]="true"
           gradient="linear-gradient(90deg, #08070a 0%, #6e675e 50%, #f2efe9 100%)"
           (valueChange)="onLuminanceChange(zone, $event)"
+          resetBy="host"
           (resetRequest)="onLuminanceReset(zone)"
         />
       </div>
@@ -33,6 +34,7 @@
     [bipolar]="true"
     gradient="linear-gradient(90deg, #3b6fb0 0%, #a8a097 50%, #c4493a 100%)"
     (valueChange)="onBalanceChange($event)"
+    resetBy="host"
     (resetRequest)="onBalanceReset()"
   />
 
@@ -48,6 +50,8 @@
     (dragStart)="beginBlending()"
     (dragEnd)="endBlending()"
     (valueChange)="onBlendingChange($event)"
+    resetBy="host"
+    [defaultValue]="blendingDefault"
     (resetRequest)="onBlendingReset()"
   />
 

@@ -377,10 +377,8 @@
           [(value)]="warmthValue"
           [min]="-2"
           [max]="2"
-          [step]="0.1"
           [bipolar]="true"
           [gradient]="warmthGradient"
-          (resetRequest)="warmthValue = 0"
           style="width: 180px"
         />
       </div>
@@ -429,6 +427,8 @@
           max-height: 100%;
           display: flex;
           align-items: center;
+          flex-direction: column;
+          gap: 8px;
           justify-content: center;
           background: #1c1917;
           border-radius: 8px;
@@ -436,6 +436,12 @@
         "
       >
         <mui-drag-bar label="Straighten" [(value)]="straightenValue" style="width: 180px" />
+        <mui-drag-bar
+          label="Warmth"
+          [(value)]="rulerWarmthValue"
+          [gradient]="warmthGradient"
+          style="width: 180px"
+        />
       </div>
     </div>
     <div>

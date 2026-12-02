@@ -39,7 +39,7 @@ import {
   input,
   output,
 } from '@angular/core';
-import { MuiLivingSliderComponent } from '@maple-ui';
+import { MuiLivingSliderComponent, type MuiSliderFeedback } from '@maple-ui';
 import { ProfileSectionComponent } from './profile-section.component';
 import { MapleIconComponent, type MapleIconName } from '@maple-ui';
 import {
@@ -52,7 +52,6 @@ import {
   defaultDisplayValue,
   isWired,
 } from '../../editor/tool-model';
-import { toolMetadata } from '../../editor/tool-metadata';
 import { manualAdjustmentPatch } from '../../editor/editor-state.wb-sample';
 import { EditorStateService } from '../../editor/editor-state.service';
 import { LibraryStateService } from '../../state/library-state.service';
@@ -295,11 +294,8 @@ export class ControlCardComponent {
     return displayRange(tool)?.[1] ?? 100;
   }
 
-  /** Keyboard / drag quantum, derived from the generated range
-   *  (`tool-metadata.ts`, #2448): hundredths for the EV range, 50 K
-   *  detents for Kelvin, one for everything else. */
-  stepFor(tool: ToolId): number {
-    return toolMetadata(tool)?.step ?? 1;
+  defaultFor(tool: ToolId): number {
+    return defaultDisplayValue(tool);
   }
 
   labelFor(tool: ToolId): string {
@@ -414,6 +410,14 @@ export class ControlCardComponent {
       manualAdjustmentPatch({ [field]: defaultDisplayValue(tool) }, current),
     );
     this.editorState.haptic('reset');
+  }
+
+  /** Crossing the default and reaching an end of the range feel the same on
+   *  a slider as on the drag bar. A reset plays its own haptic above. */
+  onSliderFeedback(moment: MuiSliderFeedback): void {
+    if (moment === 'notch') this.editorState.haptic('zero-cross');
+    else if (moment === 'limit') this.editorState.haptic('extreme');
+    else this.editorState.haptic('switch');
   }
 
   /** Reset all adjustments in the active group. */

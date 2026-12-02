@@ -63,6 +63,7 @@ export class TierMolecules1FormComponent {
   warmthValue = 0.6;
   readonly warmthGradient = 'linear-gradient(90deg, #3b82f6, #f5f2eb, #f59e0b)';
   straightenValue = 8;
+  rulerWarmthValue = -30;
   padValue: MuiPad2dValue = { x: 0.35, y: -0.2 };
 
   // --- 2.2 Selection ---

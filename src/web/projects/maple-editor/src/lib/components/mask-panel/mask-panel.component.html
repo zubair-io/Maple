@@ -152,7 +152,7 @@
           [value]="group()?.opacity ?? 1"
           [min]="0"
           [max]="1"
-          [step]="0.01"
+          [defaultValue]="1"
           (valueChange)="session.setOpacity($event)"
           (dragStart)="onDragStart()"
           (dragEnd)="onDragEnd()"
@@ -164,7 +164,7 @@
           [value]="feather()!"
           [min]="0"
           [max]="1"
-          [step]="0.01"
+          resetBy="host"
           (valueChange)="onFeatherChange($event)"
           (dragStart)="onDragStart()"
           (dragEnd)="onDragEnd()"
@@ -184,7 +184,8 @@
           [value]="session.brush.size()"
           [min]="0.002"
           [max]="0.5"
-          [step]="0.001"
+          [defaultValue]="brushDefaults.size"
+          [displayValue]="brushSizeLabel()"
           (valueChange)="onBrushSizeChange($event)"
         />
         <mui-living-slider
@@ -192,7 +193,7 @@
           [value]="session.brush.feather()"
           [min]="0"
           [max]="1"
-          [step]="0.01"
+          [defaultValue]="brushDefaults.feather"
           (valueChange)="onBrushFeatherChange($event)"
         />
         <mui-living-slider
@@ -200,7 +201,7 @@
           [value]="session.brush.flow()"
           [min]="0.01"
           [max]="1"
-          [step]="0.01"
+          [defaultValue]="brushDefaults.flow"
           (valueChange)="onBrushFlowChange($event)"
         />
         <mui-checkbox
@@ -216,11 +217,11 @@
           [value]="valueOf(control)"
           [min]="control.min"
           [max]="control.max"
-          [step]="control.step"
           [bipolar]="control.bipolar"
           (valueChange)="onValueChange(control, $event)"
           (dragStart)="onDragStart()"
           (dragEnd)="onDragEnd()"
+          resetBy="host"
           (resetRequest)="onControlReset(control)"
         />
       }
@@ -276,7 +277,7 @@
               [value]="rangeValueOf(control)"
               [min]="control.min"
               [max]="control.max"
-              [step]="control.step"
+              resetBy="host"
               (valueChange)="onRangeValueChange(control, $event)"
               (dragStart)="onDragStart()"
               (dragEnd)="onDragEnd()"

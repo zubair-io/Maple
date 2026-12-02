@@ -11,7 +11,7 @@ function render(): { fixture: ComponentFixture<MuiDragBarComponent>; bar: HTMLEl
   fixture.detectChanges();
   const bar: HTMLElement = fixture.nativeElement.querySelector('.bar');
   bar.getBoundingClientRect = () =>
-    ({ left: 0, top: 0, width: 200, height: 20, right: 200, bottom: 20 }) as DOMRect;
+    ({ left: 0, top: 0, width: 200, height: 30, right: 200, bottom: 30 }) as DOMRect;
   bar.setPointerCapture = () => {};
   return { fixture, bar };
 }
@@ -20,167 +20,200 @@ function pointerEvent(type: string, clientX: number, pointerId = 1): PointerEven
   return new PointerEvent(type, { button: 0, clientX, pointerId, bubbles: true });
 }
 
+function key(bar: HTMLElement, type: 'keydown' | 'keyup', name: string): void {
+  bar.dispatchEvent(new KeyboardEvent(type, { key: name, bubbles: true }));
+}
+
 describe('MuiDragBarComponent', () => {
-  it('renders 21 ticks with the center one emphasized', () => {
+  it('draws 21 ticks with the middle one emphasised, a baseline and a marker', () => {
     const { fixture } = render();
-    const ticks = fixture.nativeElement.querySelectorAll('.tick');
+    const ticks: NodeListOf<HTMLElement> = fixture.nativeElement.querySelectorAll('.tick');
     expect(ticks.length).toBe(21);
     expect(fixture.nativeElement.querySelectorAll('.tick.emphasized').length).toBe(1);
+    expect(ticks[10].classList.contains('emphasized')).toBe(true);
+    expect(ticks[10].classList.contains('bg-border-hi')).toBe(true);
+    expect(ticks[0].classList.contains('bg-border')).toBe(true);
+    expect(fixture.nativeElement.querySelector('.baseline')).not.toBeNull();
+    expect(fixture.nativeElement.querySelector('.marker').classList.contains('bg-primary')).toBe(
+      true,
+    );
   });
 
-  it('clicking a position on the bar jumps the value to that position', () => {
+  it('draws no label row', () => {
+    const { fixture } = render();
+    expect(fixture.nativeElement.textContent.trim()).toBe('');
+  });
+
+  it('replaces the baseline with a gradient capsule when given a gradient', () => {
+    const { fixture } = render();
+    fixture.componentRef.setInput('gradient', 'linear-gradient(90deg, #3b82f6, #f59e0b)');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.baseline')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.rail').style.background).toContain(
+      'linear-gradient',
+    );
+  });
+
+  it('places the marker at the value', () => {
+    const { fixture } = render();
+    fixture.componentRef.setInput('value', 50);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.marker').style.left).toBe('75%');
+  });
+
+  it('does not move the value when the ruler is touched', () => {
     const { fixture, bar } = render();
-    // 150/200 = 75% of a [-100, 100] range -> value 50.
     bar.dispatchEvent(pointerEvent('pointerdown', 150));
-    fixture.detectChanges();
-    expect(fixture.componentInstance.value()).toBe(50);
+    expect(fixture.componentInstance.value()).toBe(0);
   });
 
-  it('dragging continues to update the value from pointer position', () => {
+  it('moves the value by the distance dragged, without snapping', () => {
     const { fixture, bar } = render();
-    bar.dispatchEvent(pointerEvent('pointerdown', 100)); // center -> 0
-    bar.dispatchEvent(pointerEvent('pointermove', 0)); // left edge -> -100
+    fixture.componentRef.setInput('value', 10);
     fixture.detectChanges();
+    bar.dispatchEvent(pointerEvent('pointerdown', 20));
+    bar.dispatchEvent(pointerEvent('pointermove', 33)); // +13 px of 200 px over a 200-wide range
+    expect(fixture.componentInstance.value()).toBeCloseTo(23, 10);
+    bar.dispatchEvent(pointerEvent('pointermove', 400));
+    expect(fixture.componentInstance.value()).toBe(100);
+  });
+
+  it('fires one dragStart and one dragEnd around a drag', () => {
+    const { fixture, bar } = render();
+    const events: string[] = [];
+    fixture.componentInstance.dragStart.subscribe(() => events.push('start'));
+    fixture.componentInstance.dragEnd.subscribe(() => events.push('end'));
+    bar.dispatchEvent(pointerEvent('pointerdown', 100));
+    bar.dispatchEvent(pointerEvent('pointermove', 120));
+    bar.dispatchEvent(pointerEvent('pointerup', 120));
+    expect(events).toEqual(['start', 'end']);
+  });
+
+  it('ignores a second pointer while one is dragging', () => {
+    const { fixture, bar } = render();
+    bar.dispatchEvent(pointerEvent('pointerdown', 100, 1));
+    bar.dispatchEvent(pointerEvent('pointermove', 150, 2));
+    expect(fixture.componentInstance.value()).toBe(0);
+    bar.dispatchEvent(pointerEvent('pointerup', 150, 2));
+    expect(fixture.componentInstance.dragging()).toBe(true);
+  });
+
+  it('nudges with the arrow keys by the step of the range, as one edit per held key', () => {
+    const { fixture, bar } = render();
+    const events: string[] = [];
+    fixture.componentInstance.dragStart.subscribe(() => events.push('start'));
+    fixture.componentInstance.dragEnd.subscribe(() => events.push('end'));
+    key(bar, 'keydown', 'ArrowRight');
+    key(bar, 'keydown', 'ArrowUp');
+    expect(fixture.componentInstance.value()).toBe(2);
+    key(bar, 'keydown', 'ArrowLeft');
+    expect(fixture.componentInstance.value()).toBe(1);
+    expect(events).toEqual(['start']);
+    key(bar, 'keyup', 'ArrowLeft');
+    expect(events).toEqual(['start', 'end']);
+  });
+
+  it('jumps to the ends of the range with Home and End', () => {
+    const { fixture, bar } = render();
+    key(bar, 'keydown', 'End');
+    expect(fixture.componentInstance.value()).toBe(100);
+    key(bar, 'keydown', 'Home');
     expect(fixture.componentInstance.value()).toBe(-100);
   });
 
-  it('ArrowRight/ArrowLeft nudge the value by one step and stop propagation', () => {
+  it('resets to the default itself on a double click', () => {
     const { fixture, bar } = render();
-    const ancestorHandler: KeyboardEvent[] = [];
-    fixture.nativeElement.addEventListener('keydown', (e: KeyboardEvent) =>
-      ancestorHandler.push(e),
-    );
-    bar.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    fixture.componentRef.setInput('defaultValue', 25);
+    fixture.componentRef.setInput('value', -40);
     fixture.detectChanges();
-    expect(fixture.componentInstance.value()).toBe(1);
-    expect(ancestorHandler.length).toBe(0);
+    const events: string[] = [];
+    fixture.componentInstance.dragStart.subscribe(() => events.push('start'));
+    fixture.componentInstance.dragEnd.subscribe(() => events.push('end'));
+    fixture.componentInstance.feedback.subscribe((moment) => events.push(moment));
+    bar.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    expect(fixture.componentInstance.value()).toBe(25);
+    expect(events).toEqual(['selection', 'start', 'end']);
   });
 
-  it('ariaLabel overrides the accessible name without rendering a visible label row', () => {
+  it('only reports the request when the host resets', () => {
     const { fixture, bar } = render();
-    fixture.componentRef.setInput('label', null);
-    fixture.componentRef.setInput('ariaLabel', 'Drag bar marker, value +5');
+    fixture.componentRef.setInput('resetBy', 'host');
+    fixture.componentRef.setInput('value', -40);
     fixture.detectChanges();
-    expect(bar.getAttribute('aria-label')).toBe('Drag bar marker, value +5');
-    expect(fixture.nativeElement.querySelector('.row')).toBeNull();
+    let requests = 0;
+    fixture.componentInstance.resetRequest.subscribe(() => requests++);
+    bar.dispatchEvent(new MouseEvent('dblclick', { bubbles: true }));
+    expect(requests).toBe(1);
+    expect(fixture.componentInstance.value()).toBe(-40);
   });
 
-  it('testId is passed through as the track element’s own data-testid', () => {
+  it('reports crossing the default and reaching an end of the range', () => {
+    const { fixture, bar } = render();
+    fixture.componentRef.setInput('value', -10);
+    fixture.detectChanges();
+    const moments: string[] = [];
+    fixture.componentInstance.feedback.subscribe((moment) => moments.push(moment));
+    bar.dispatchEvent(pointerEvent('pointerdown', 100));
+    bar.dispatchEvent(pointerEvent('pointermove', 105)); // -10 → -5
+    bar.dispatchEvent(pointerEvent('pointermove', 120)); // → +10, across the default
+    bar.dispatchEvent(pointerEvent('pointermove', 400)); // → the maximum
+    expect(moments).toEqual(['notch', 'limit']);
+  });
+
+  it('names itself with the label, or with the host name when given one', () => {
+    const { fixture, bar } = render();
+    expect(bar.getAttribute('role')).toBe('slider');
+    expect(bar.getAttribute('aria-label')).toBe('Straighten');
+    expect(bar.getAttribute('aria-valuetext')).toBe('0');
+    fixture.componentRef.setInput('ariaLabel', 'Drag bar marker, value 12');
+    fixture.detectChanges();
+    expect(bar.getAttribute('aria-label')).toBe('Drag bar marker, value 12');
+  });
+
+  it('passes testId through as the ruler’s own data-testid', () => {
     const { fixture, bar } = render();
     fixture.componentRef.setInput('testId', 'crop-straighten');
     fixture.detectChanges();
     expect(bar.getAttribute('data-testid')).toBe('crop-straighten');
   });
 
-  it('disables interaction when disabled', () => {
+  it('takes no input and no focus when disabled', () => {
     const { fixture, bar } = render();
     fixture.componentRef.setInput('disabled', true);
     fixture.detectChanges();
-    bar.dispatchEvent(pointerEvent('pointerdown', 150));
-    fixture.detectChanges();
+    bar.dispatchEvent(pointerEvent('pointerdown', 100));
+    bar.dispatchEvent(pointerEvent('pointermove', 150));
+    key(bar, 'keydown', 'ArrowRight');
     expect(fixture.componentInstance.value()).toBe(0);
-  });
-});
-
-// ── Relative drag mode (#3046) ──────────────────────────────────────────
-// The Pro Editor's drag-bar contract: touch-down never jumps the value —
-// only the pointer's DELTA from the down point moves it — plus a
-// long-press-to-fine-mode gesture and haptics-hook outputs.
-describe('MuiDragBarComponent — relative drag mode', () => {
-  beforeEach(() => vi.useFakeTimers());
-  afterEach(() => vi.useRealTimers());
-
-  function renderRelative(): { fixture: ComponentFixture<MuiDragBarComponent>; bar: HTMLElement } {
-    const rendered = render();
-    rendered.fixture.componentRef.setInput('dragMode', 'relative');
-    rendered.fixture.componentRef.setInput('value', 20);
-    rendered.fixture.detectChanges();
-    return rendered;
-  }
-
-  it('pointer-down does not move the value', () => {
-    const { fixture, bar } = renderRelative();
-    bar.dispatchEvent(pointerEvent('pointerdown', 150));
-    fixture.detectChanges();
-    expect(fixture.componentInstance.value()).toBe(20);
+    expect(bar.hasAttribute('tabindex')).toBe(false);
+    expect(bar.getAttribute('aria-disabled')).toBe('true');
   });
 
-  it('drag moves the value by the DELTA from the down point, not the raw position', () => {
-    const { fixture, bar } = renderRelative();
-    bar.dispatchEvent(pointerEvent('pointerdown', 100));
-    // +50px on a 200px-wide [-100,100] bar -> +50% of the range -> +50.
-    bar.dispatchEvent(pointerEvent('pointermove', 150));
-    fixture.detectChanges();
-    expect(fixture.componentInstance.value()).toBe(70); // started at 20
-  });
+  describe('fine mode', () => {
+    beforeEach(() => vi.useFakeTimers());
+    afterEach(() => vi.useRealTimers());
 
-  it('emits dragStart and dragEnd bounding the gesture', () => {
-    const { fixture, bar } = renderRelative();
-    let starts = 0;
-    let ends = 0;
-    fixture.componentInstance.dragStart.subscribe(() => starts++);
-    fixture.componentInstance.dragEnd.subscribe(() => ends++);
+    it('scales the rest of the drag to a quarter after a half-second hold', () => {
+      const { fixture, bar } = render();
+      const moments: string[] = [];
+      fixture.componentInstance.feedback.subscribe((moment) => moments.push(moment));
+      bar.dispatchEvent(pointerEvent('pointerdown', 100));
+      vi.advanceTimersByTime(500);
+      expect(fixture.componentInstance.fineMode()).toBe(true);
+      expect(moments).toEqual(['selection']);
+      bar.dispatchEvent(pointerEvent('pointermove', 140)); // 40 px would be +40; fine is +10
+      expect(fixture.componentInstance.value()).toBeCloseTo(10, 10);
+      bar.dispatchEvent(pointerEvent('pointerup', 140));
+      expect(fixture.componentInstance.fineMode()).toBe(false);
+    });
 
-    bar.dispatchEvent(pointerEvent('pointerdown', 100));
-    expect(starts).toBe(1);
-    expect(ends).toBe(0);
-    bar.dispatchEvent(pointerEvent('pointerup', 100));
-    expect(ends).toBe(1);
-  });
-
-  it('a long hold without movement engages fine mode and scales sensitivity down', () => {
-    const { fixture, bar } = renderRelative();
-    let engaged = 0;
-    fixture.componentInstance.fineModeEngaged.subscribe(() => engaged++);
-
-    bar.dispatchEvent(pointerEvent('pointerdown', 100));
-    expect(fixture.componentInstance.fineMode()).toBe(false);
-    vi.advanceTimersByTime(500);
-    expect(engaged).toBe(1);
-    expect(fixture.componentInstance.fineMode()).toBe(true);
-
-    // +50px would normally be +50; fine mode's default 0.25 sensitivity
-    // scales it to +12.5.
-    bar.dispatchEvent(pointerEvent('pointermove', 150));
-    fixture.detectChanges();
-    expect(fixture.componentInstance.value()).toBe(32.5); // 20 + 12.5
-  });
-
-  it('movement before the long-press threshold cancels fine mode', () => {
-    const { fixture, bar } = renderRelative();
-    let engaged = 0;
-    fixture.componentInstance.fineModeEngaged.subscribe(() => engaged++);
-
-    bar.dispatchEvent(pointerEvent('pointerdown', 100));
-    bar.dispatchEvent(pointerEvent('pointermove', 105)); // clears the timer
-    vi.advanceTimersByTime(500);
-    expect(engaged).toBe(0);
-    expect(fixture.componentInstance.fineMode()).toBe(false);
-  });
-
-  it('emits reachedExtreme when the drag carries the value to a bound', () => {
-    const { fixture, bar } = renderRelative();
-    let extremes = 0;
-    fixture.componentInstance.reachedExtreme.subscribe(() => extremes++);
-
-    bar.dispatchEvent(pointerEvent('pointerdown', 100));
-    bar.dispatchEvent(pointerEvent('pointermove', -100)); // far past the left edge
-    fixture.detectChanges();
-    expect(fixture.componentInstance.value()).toBe(-100);
-    expect(extremes).toBe(1);
-  });
-
-  it('emits crossedZero when the drag carries the value across zero', () => {
-    const { fixture, bar } = renderRelative();
-    fixture.componentRef.setInput('value', 10);
-    fixture.detectChanges();
-    let crossings = 0;
-    fixture.componentInstance.crossedZero.subscribe(() => crossings++);
-
-    bar.dispatchEvent(pointerEvent('pointerdown', 100));
-    // -20px on a 200px-wide [-100,100] bar -> -20 -> 10 + (-20) = -10.
-    bar.dispatchEvent(pointerEvent('pointermove', 80));
-    fixture.detectChanges();
-    expect(crossings).toBe(1);
+    it('stays at normal sensitivity when the pointer moves away before the hold', () => {
+      const { fixture, bar } = render();
+      bar.dispatchEvent(pointerEvent('pointerdown', 100));
+      bar.dispatchEvent(pointerEvent('pointermove', 140));
+      vi.advanceTimersByTime(1000);
+      expect(fixture.componentInstance.fineMode()).toBe(false);
+      expect(fixture.componentInstance.value()).toBeCloseTo(40, 10);
+    });
   });
 });

@@ -45,12 +45,19 @@ describe('MuiCropToolbarComponent', () => {
       ({ left: 0, top: 0, width: 200, height: 20, right: 200, bottom: 20 }) as DOMRect;
     bar.setPointerCapture = () => {};
 
-    // 180/200 = 90% of a [-45, 45] range -> round(-45 + 0.9*90) = 36.
-    bar.dispatchEvent(pointerEvent('pointerdown', 180));
+    // The ruler moves relative to where the drag starts: +80 px of a 200 px
+    // ruler over [-45, 45] is +36 degrees.
+    bar.dispatchEvent(pointerEvent('pointerdown', 100));
+    fixture.detectChanges();
+    expect(emitted).toEqual([]);
+    bar.dispatchEvent(pointerEvent('pointermove', 180));
     fixture.detectChanges();
 
-    expect(fixture.componentInstance.angle()).toBe(36);
-    expect(emitted).toEqual([36]);
+    expect(fixture.componentInstance.angle()).toBeCloseTo(36, 10);
+    expect(emitted).toHaveLength(1);
+    expect(fixture.nativeElement.querySelector('.straighten-readout').textContent.trim()).toBe(
+      '36.0°',
+    );
   });
 
   it('aspectChips is configurable — a caller can pass its own preset list', () => {

@@ -76,6 +76,7 @@ const BALANCE_RANGE = ADJUSTMENT_RANGES.splitToneBalance;
 const BLENDING_RANGE = ADJUSTMENT_RANGES.colorGradeBlending;
 const DEFAULTS = defaultGeneratedAdjustmentModel();
 const SHADOW_EDGE_DEFAULT = DEFAULTS.colorGradeShadowEdge;
+const BLENDING_DEFAULT = DEFAULTS.colorGradeBlending;
 const HIGHLIGHT_EDGE_DEFAULT = DEFAULTS.colorGradeHighlightEdge;
 const SHADOW_RANGE = ADJUSTMENT_RANGES.colorGradeShadowEdge;
 const HIGHLIGHT_RANGE = ADJUSTMENT_RANGES.colorGradeHighlightEdge;
@@ -158,6 +159,7 @@ export function computeZoneWeights(
 export class ColorGradingPanelComponent {
   private readonly library = inject(LibraryStateService);
   private readonly editor = inject(EditorStateService);
+  readonly blendingDefault = BLENDING_DEFAULT;
   readonly shadowMin = SHADOW_RANGE[0];
   readonly shadowMax = SHADOW_RANGE[1];
   readonly highlightMin = HIGHLIGHT_RANGE[0];

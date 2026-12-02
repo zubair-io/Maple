@@ -33,6 +33,11 @@ import {
   type PartialAdjustments,
 } from '../../models/local-adjustment';
 import { MaskSessionService } from '../mask-overlay/mask-session.service';
+import {
+  BRUSH_DEFAULT_FEATHER,
+  BRUSH_DEFAULT_FLOW,
+  BRUSH_DEFAULT_SIZE,
+} from '../mask-overlay/mask-brush';
 import { RANGE_CONTROLS, displayHue, type RangeControl } from '../mask-overlay/mask-range';
 import { CanvasPickService, RANGE_PICK_PROMPT } from '../image-canvas/canvas-pick.service';
 
@@ -133,6 +138,14 @@ export class MaskPanelComponent {
   protected readonly detectAvailable = inject(LIBRARY_BACKEND) === 'self-hosted';
   protected readonly controls = MASK_CONTROLS;
   protected readonly rangeControls = RANGE_CONTROLS;
+  protected readonly brushDefaults = {
+    size: BRUSH_DEFAULT_SIZE,
+    feather: BRUSH_DEFAULT_FEATHER,
+    flow: BRUSH_DEFAULT_FLOW,
+  };
+  /** The size range is a fraction of the image width, too narrow for the
+   *  slider's own two decimals. */
+  protected readonly brushSizeLabel = computed(() => this.session.brush.size().toFixed(3));
 
   protected readonly rows = computed(() =>
     this.session.layers().map((layer, index) => ({

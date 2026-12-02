@@ -13,9 +13,10 @@ drag, fine-mode, reset and keyboard contract. The editor reaches the same styles
 `EditorRuler`, a binding in MapleEditorUI that edits the selected tool's field, passes the
 editor's palette and plays its haptics, so a whole drag is one undo step.
 
-The web has `lib/ui/drag-bar/`, and Windows has `MuiDragBarMath` plus the WinUI smoke surface.
-Apple's behaviour is ahead of both since the editor's ruler became the shared one. The
-differences are listed below, and #6310 tracks bringing Web to match.
+The web has `lib/ui/drag-bar/`, which shares its drag, fine-mode, reset and keyboard code with the
+web living slider (`lib/ui/internal/scrub-gesture.ts`), and Windows has `MuiDragBarMath` plus the
+WinUI smoke surface. Apple and Web behave the same; the places where they differ on purpose are
+under Platform differences.
 
 ## Variants
 
@@ -38,14 +39,12 @@ across the axis and the middle tick is 14 pt.
 - **Default:** the baseline or gradient capsule, the ticks, and the value marker at the current
   value.
 - **Dragging:**
-  - On Apple the value moves relative to where the drag started, so touching the ruler never
-    makes the value jump. Horizontal drags track left and right; vertical drags go up for more and
-    down for less. The value is continuous.
-  - On the web the ruler jumps to the touch point by default and can move relative to the drag
-    start instead (`dragMode`). It snaps the value to `step`.
-- **Fine mode:** a long press scales the rest of the drag down. Apple waits 0.5 s and scales to
-  0.25×, starting from the value already shown. Web takes both numbers as inputs.
-- **Reset** (Apple): a double tap sets the value to `defaultValue`.
+  - The value moves relative to where the drag started, so touching the ruler never makes the
+    value jump. Horizontal drags track left and right; vertical drags go up for more and down
+    for less. The value is continuous.
+- **Fine mode:** a 0.5 s long press scales the rest of the drag to 0.25×, starting from the
+  value already shown.
+- **Reset:** a double tap or double click sets the value to `defaultValue`.
 - **Disabled:** input is ignored, for example while a sidecar loads. Apple follows the
   surrounding view's enabled state.
 - **Hidden (vertical bar):** tools without a single primary field (Crop, HSL, Color Grade, Tone
@@ -62,7 +61,8 @@ across the axis and the middle tick is 14 pt.
     against the tokens.
 - Vertical bar surface (the editor's, not the ruler's): `ProTokens.bg` at `ProGlass.opacity`,
   18 pt corner radius, column dividers in `ProTokens.border`
-- Web: `border` ticks, a `primary` middle tick, a `text-main` marker
+- Web: the same tokens. `border` baseline and ticks, a `border-hi` middle tick, a `primary`
+  marker
 
 ## Props
 
@@ -76,9 +76,10 @@ across the axis and the middle tick is 14 pt.
   - `palette`
   - `onFeedback`, `onCommit` and `onEditingChanged`, as on the living slider
 - Web (`mui-drag-bar`):
-  - Inputs: `label`, `ariaLabel`, `min`, `max`, `step`, `disabled`, `testId`, `dragMode`
-    (`absolute` | `relative`), `longPressMs` and `fineModeSensitivity`
-  - Outputs: `dragStart`, `dragEnd`, `fineModeEngaged`, `crossedZero` and `reachedExtreme`
+  - Inputs: `label`, used as the accessible name; `ariaLabel`, a value-carrying name that
+    replaces it; `value` (two-way), `min`, `max`, `defaultValue`, `gradient` (a CSS gradient),
+    `resetBy`, `disabled`, `testId`
+  - Outputs: `dragStart`, `dragEnd`, `feedback`, `resetRequest`
 
 ## Accessibility
 
@@ -90,7 +91,21 @@ across the axis and the middle tick is 14 pt.
   - Keyboard (when focused): Left/Down decrease, Right/Up increase, and Home/End jump to the ends of
     the range. The vertical ruler keeps these keys, so Up raises the value, matching the drag
     direction.
-- On the web, it's a `role="slider"` with arrow-key nudges.
+- On the web it's a `role="slider"` whose value text is the formatted value, with the same keys:
+  the arrows nudge by the keyboard step of the range and Home/End jump to its ends.
 - In the vertical bar, each group tab is a separate button labelled with the group name. The label
   is only turned on end when drawn, so VoiceOver reads it the usual way. The bar's Reset All button
   is labelled "Reset all adjustments".
+
+## Platform differences
+
+These are kept on purpose; they are not gaps to close.
+
+- **Vertical ruler.** Apple only. It exists for the landscape vertical control bar on iPad and
+  the open Duo, and Web has no such bar.
+- **Who resets.** As on the [living slider](living-slider.md): Web's `resetBy="host"` leaves the
+  reset to a host whose default is not a plain value on the ruler. The editor's ruler works in an
+  internal ±100 space where a one-sided tool's default is not the middle.
+- **Gradient.** Apple takes colour stops; Web takes a CSS gradient string.
+- **Disabled.** Apple follows the surrounding view's enabled state; Web takes a `disabled` input.
+- **Assistive actions.** Apple's named actions have no Web equivalent beyond the keyboard.
