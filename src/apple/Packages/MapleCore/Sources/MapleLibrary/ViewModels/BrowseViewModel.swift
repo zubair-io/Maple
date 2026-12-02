@@ -64,9 +64,9 @@ public final class BrowseViewModel {
   /// meaningful while `photosAuthNeeded` is true.
   public var photosAuthCanRequest: Bool = true
   /// The local folder on screen, from the moment `loadFolder(url:)` starts
-  /// listing it. Nil for every other source, and as soon as any other load
-  /// begins. For a host app that shows something of its own beside a
-  /// folder's photos.
+  /// listing it. Nil for every other source, as soon as any other load
+  /// begins, and when the listing fails. For a host app that shows something
+  /// of its own beside a folder's photos.
   public internal(set) var currentFolderURL: URL?
   /// The source feeding the grid. Nil until the user picks one.
   /// `@ObservationIgnored` — callers interested in changes should observe

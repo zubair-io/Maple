@@ -194,7 +194,7 @@
             // above the images (#3099) — the same `FolderTile` the desktop
             // BrowseGrid renders. Order stays reversed per #782 so the
             // first-level folders read newest/last-first on the phone.
-            if !vm.subfolders.isEmpty {
+            if !vm.subfolders.isEmpty && hostSlots.showsSubfolders(in: vm) {
               FolderTileSection {
                 ForEach(Array(vm.subfolders.reversed()), id: \.self) { url in
                   FolderTile(url: url) { onNavigateFolder(url) }

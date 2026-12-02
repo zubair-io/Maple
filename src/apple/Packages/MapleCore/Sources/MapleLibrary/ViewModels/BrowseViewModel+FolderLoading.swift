@@ -138,6 +138,9 @@ extension BrowseViewModel {
       listingGeneration &+= 1
     } catch {
       guard !error.isCancellation, !Task.isCancelled, gen == loadGeneration else { return }
+      // No folder is on screen once its listing fails: a host's header must
+      // not stand in for the error and its Retry.
+      currentFolderURL = nil
       loadError = error
     }
   }

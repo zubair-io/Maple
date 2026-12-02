@@ -366,7 +366,7 @@ public struct BrowseGrid: View {
       // Sub-folders first — Finder-style — in their own tile section
       // above the images (#3099). Hidden during multi-select so only
       // image tiles can be checked.
-      if !vm.isSelecting && !vm.subfolders.isEmpty {
+      if !vm.isSelecting && !vm.subfolders.isEmpty && hostSlots.showsSubfolders(in: vm) {
         FolderTileSection {
           ForEach(vm.subfolders, id: \.self) { url in
             // Single tap navigates into the folder; the tile's
