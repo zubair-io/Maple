@@ -82,3 +82,18 @@ export * from './lib/ui/value-chip/mui-value-chip.component';
 export * from './lib/ui/value-hud/mui-value-hud.component';
 export * from './lib/ui/vectorscope/mui-vectorscope.component';
 export * from './lib/ui/waveform/mui-waveform.component';
+
+// Drawing and drag helpers a host's own components build on, the way the
+// components here do.
+export {
+  PointerCaptureDragBase,
+  isPointerDragEnd,
+  isPointerDragMove,
+} from './lib/ui/internal/pointer-drag';
+export {
+  SizedCanvasPlotBase,
+  beginSizedPlotDraw,
+  resolveColor,
+  watchAndDraw,
+} from './lib/ui/internal/plot-canvas';
+export type { PlotFrame } from './lib/ui/internal/plot-canvas';

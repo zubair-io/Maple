@@ -291,6 +291,10 @@ export class LibraryFetch {
     this.serverFolders.addLibraryFolder(absPath);
   }
 
+  refreshFolderListing(sourceId: string, childrenOnly = false): void {
+    this.serverFolders.refreshFolderListing(sourceId, childrenOnly);
+  }
+
   openSelfHostedSubfolder(relPath: string, sourceId?: string, selectAssetId?: AssetId): void {
     this.serverFolders.openSelfHostedSubfolder(relPath, sourceId, selectAssetId);
   }

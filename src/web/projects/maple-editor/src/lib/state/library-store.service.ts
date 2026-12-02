@@ -384,6 +384,32 @@ export class LibraryStore {
    * path-keyed write (XMP sidecar POST, developed-preview PUT) — the
    * address fallback here is what revives them (#2406).
    */
+  apiIdFor(assetId: AssetId): string | undefined {
+    return this.apiAssetIds.get(assetId);
+  }
+
+  /** The registered library that owns `selectedSourceId` (`slug:relPath`, or
+   * a legacy `fs:<absPath>`, matched by its longest path prefix). */
+  currentRegisteredFolder(selectedSourceId: string): ApiFolder | null {
+    if (this.backend !== 'self-hosted' || !selectedSourceId) return null;
+    const folders = this.registeredFolders();
+    if (selectedSourceId.startsWith('fs:')) {
+      const absPath = selectedSourceId.slice('fs:'.length);
+      const owners = folders.filter((f) => absPath === f.path || absPath.startsWith(f.path + '/'));
+      return owners.reduce<ApiFolder | null>(
+        (best, f) => (best && best.path.length >= f.path.length ? best : f),
+        null,
+      );
+    }
+    if (!selectedSourceId.includes(':')) return null;
+    try {
+      const addr = parseAddress(selectedSourceId);
+      return folders.find((f) => f.slug === addr.slug || f.id === addr.slug) ?? null;
+    } catch {
+      return null;
+    }
+  }
+
   absPathFor(assetId: AssetId): string | undefined {
     const legacy = this.assetAbsPaths.get(assetId);
     if (legacy) return legacy;

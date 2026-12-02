@@ -237,3 +237,27 @@ export type {
 export type { BatchProgress, BatchSummary } from './lib/editor/copy-paste/batch-sync';
 export type { RecipeQueueRecord } from './lib/export/export-recipe-store';
 export type { StackFile, StackWire } from './lib/models/asset-stack';
+
+// What a server-backed host builds on beyond the ports: the library's state
+// classes it reads and refreshes, and the model, transfer and cache helpers
+// its own server services share with the editor. Nothing in the browser-only
+// app imports these; `state/server-host-surface.spec.ts` holds them here.
+export { LibraryStore } from './lib/state/library-store.service';
+export { LibrarySelection } from './lib/state/library-selection.service';
+export { XmpAdjustmentRestoreService } from './lib/xmp/xmp-adjustment-restore.service';
+export { BatchPreviewService } from './lib/editor/copy-paste/batch-preview.service';
+export { PRIMARY_VARIANT_ID } from './lib/generated/workflow.generated';
+export {
+  CURRENT_WHITE_BALANCE_SCALE_VERSION,
+  TRANSFER_XMP_ATTRIBUTES,
+  TRANSFER_XMP_ELEMENTS,
+} from './lib/generated/adjustment-transfer.generated';
+export { whiteBalanceCorrection } from './lib/editor/copy-paste/adjustment-transfer';
+export { cacheLensProfile, lensProfileDigest } from './lib/lens/lens-profile-cache';
+export {
+  MAX_CONCURRENT_THUMB_LOADS,
+  MULTIPLEXED_THUMB_LOADS,
+  thumbLoadBound,
+} from './lib/state/thumb-load-bound';
+export { stackFromSearchWire, stackTiles } from './lib/models/asset-stack';
+export type { SearchStackWire, StackCompanion, StackTile } from './lib/models/asset-stack';

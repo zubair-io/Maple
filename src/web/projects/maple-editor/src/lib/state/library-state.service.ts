@@ -329,6 +329,40 @@ export class LibraryStateService {
   readonly assetsInSelectedFolder = this.selection.assetsInSelectedFolder;
   readonly searchMatchedAssetsInSelectedFolder = this.selection.searchMatchedAssetsInSelectedFolder;
   readonly foldersInSelectedFolder = this.selection.foldersInSelectedFolder;
+
+  // What a server-backed host calls after it changes the library on the
+  // server (a move, a trash, a restore, a display setting). Nothing in the
+  // browser-only app does; `server-host-surface.ts` keeps them reachable.
+  readonly gridFolders = this.store.gridFolders;
+
+  currentRegisteredFolder(): ApiFolder | null {
+    return this.store.currentRegisteredFolder(this.selection.selectedSourceId());
+  }
+
+  refreshFolderListing(sourceId: string): void {
+    this.fetch_.refreshFolderListing(sourceId);
+  }
+
+  refreshFolderChildren(sourceId: string): void {
+    this.fetch_.refreshFolderListing(sourceId, true);
+  }
+
+  /** Drops every cached listing and re-pulls the open folder: a listing's
+   * shape follows server display settings, so a changed setting must not be
+   * answered from a listing cached under the old one. */
+  reloadListings(): void {
+    void this.listingCache
+      .clear()
+      .then(() => this.fetch_.refreshFolderListing(this.selection.selectedSourceId()));
+  }
+
+  apiIdFor(assetId: AssetId): string | undefined {
+    return this.store.apiIdFor(assetId);
+  }
+
+  clearSelection(): void {
+    this.selection.clearSelection();
+  }
   readonly focusedAsset = this.selection.focusedAsset;
   readonly selectedCount = this.selection.selectedCount;
   // (No selectedFolderCount re-export — every consumer wants either the
