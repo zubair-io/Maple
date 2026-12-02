@@ -1,5 +1,5 @@
 // MuiEscapeDismissible.swift — macOS Escape-to-dismiss + auto-focus-on-open,
-// shared by the modal Templates (Overlay Shell, Sheet Shell, Drawer Shell —
+// used by the modal Template (Overlay Shell —
 // unified-component-catalog.md §5). Mirrors the inline block MuiDialog
 // already carries (focusable + focused + `#if os(macOS)` `.onKeyPress`),
 // factored out here because three Templates need it verbatim where

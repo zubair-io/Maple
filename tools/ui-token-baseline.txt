@@ -28,6 +28,4 @@
 1 src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiValueChip.swift
 4 src/apple/Packages/MapleUI/Sources/MapleUIMolecules/Molecules/MuiVectorscope.swift
 2 src/apple/Packages/MapleUI/Sources/MapleUIMolecules/MoleculesL2/MuiDialog.swift
-2 src/apple/Packages/MapleUI/Sources/MapleUITemplates/Templates/MuiDrawerShell.swift
 2 src/apple/Packages/MapleUI/Sources/MapleUITemplates/Templates/MuiOverlayShell.swift
-2 src/apple/Packages/MapleUI/Sources/MapleUITemplates/Templates/MuiSheetShell.swift

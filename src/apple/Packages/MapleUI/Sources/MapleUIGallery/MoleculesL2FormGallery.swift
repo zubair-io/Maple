@@ -2,7 +2,7 @@
 // group: Dialog, Settings Row. Dialog is pinned open via
 // `isPresented: true`, the same "static grid, panel pinned open"
 // convention MoleculesL1OverlaysMenusGallery uses for Popover/Context
-// Menu/Suggestion Menu.
+// Menu.
 
 import SwiftUI
 

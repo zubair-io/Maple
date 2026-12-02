@@ -1,17 +1,9 @@
 // MoleculesL2MediaGallery.swift — Molecules L2 tab, catalog §3 media/grid
-// group: Media Cell, Card, Filmstrip Row, Filmstrip Rail.
+// group: Card, Filmstrip Row, Filmstrip Rail.
 
 import SwiftUI
 
 extension MoleculesL2GallerySection {
-    var mediaCellCard: some View {
-        GallerySpecimenCard(name: "Media Cell", purpose: "Thumbnail with badges, rating, selection", builtFrom: "Image, Badge, Rating & Flags, Inline Rename Field") {
-            HStack(alignment: .top, spacing: MuiTokens.spacingSm) {
-                MuiMediaCell(url: nil, alt: "Sunset", filename: .constant("IMG_0042.dng"), badges: ["RAW"], selected: true, rating: .constant(3), flag: .constant(.pick))
-                MuiMediaCell(url: nil, alt: "Portrait", filename: .constant("IMG_0043.jpg"), size: .sm)
-            }
-        }
-    }
 
     var cardCard: some View {
         GallerySpecimenCard(name: "Card", purpose: "Image + title + metadata tile", builtFrom: "Image, Text, Badge") {

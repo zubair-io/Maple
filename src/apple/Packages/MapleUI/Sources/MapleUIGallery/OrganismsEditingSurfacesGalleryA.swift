@@ -1,32 +1,13 @@
 // OrganismsEditingSurfacesGalleryA.swift — Organisms §4.5 (Editing
-// surfaces), first four: Image Canvas, Crop Toolbar, Control
-// Surface, Mobile Control Bar. See OrganismsGallerySection.swift for the
-// tab this feeds into, and OrganismsEditingSurfacesGalleryB.swift for the
-// remaining four.
+// surfaces): Crop Toolbar. See OrganismsGallerySection.swift for the tab
+// this feeds into.
 
 import SwiftUI
 
 struct OrganismsEditingSurfacesGalleryA: View {
     var body: some View {
         VStack(alignment: .leading, spacing: MuiTokens.spacingMd) {
-            GallerySpecimenCard(name: "Image Canvas", purpose: "Zoom, pan, before/after, render", builtFrom: "Canvas Surface, Preview Image") { ImageCanvasDemo() }
             GallerySpecimenCard(name: "Crop Toolbar", purpose: "Aspect presets and straighten", builtFrom: "Icon, Text") { CropToolbarDemo() }
-            GallerySpecimenCard(name: "Control Surface", purpose: "Panel for the armed tool", builtFrom: "Tabs, Living Slider, Chip Row, Value Chip") { ControlSurfaceDemo() }
-            GallerySpecimenCard(name: "Mobile Control Bar", purpose: "Phone bottom control stack", builtFrom: "Tool Dock, Control Surface, Tabs") { MobileControlBarDemo() }
-        }
-    }
-}
-
-private struct ImageCanvasDemo: View {
-    @State private var showBefore = false
-    var body: some View {
-        VStack(alignment: .leading, spacing: MuiTokens.spacingXs) {
-            MuiSegmentedToggle(
-                options: [MuiSegmentedOption(value: "after", label: "After"), MuiSegmentedOption(value: "before", label: "Before")],
-                value: Binding(get: { showBefore ? "before" : "after" }, set: { showBefore = $0 == "before" })
-            )
-            MuiImageCanvas(url: nil, showBefore: showBefore)
-                .frame(width: 260, height: 170)
         }
     }
 }
@@ -42,40 +23,3 @@ private struct CropToolbarDemo: View {
     }
 }
 
-private struct ControlSurfaceDemo: View {
-    @State private var activeTab = "light"
-    @State private var sliders: [MuiControlSurfaceSlider] = [
-        MuiControlSurfaceSlider(id: "exposure", label: "Exposure", value: 0.3, min: -5, max: 5, step: 0.1, unit: "EV"),
-        MuiControlSurfaceSlider(id: "contrast", label: "Contrast", value: 12, min: -100, max: 100),
-    ]
-    var body: some View {
-        MuiControlSurface(
-            tabs: [MuiTab(id: "light", label: "Light"), MuiTab(id: "color", label: "Color")],
-            activeTabId: $activeTab, sliders: sliders,
-            sliderChanged: { id, value in
-                if let idx = sliders.firstIndex(where: { $0.id == id }) {
-                    let s = sliders[idx]
-                    sliders[idx] = MuiControlSurfaceSlider(id: id, label: s.label, value: value, min: s.min, max: s.max, step: s.step, unit: s.unit)
-                }
-            }
-        )
-        .frame(width: 260, height: 220)
-    }
-}
-
-private struct MobileControlBarDemo: View {
-    @State private var activeTool: String? = "adjust"
-    @State private var activeTab = "light"
-    var body: some View {
-        MuiMobileControlBar(
-            tools: [
-                MuiMobileControlBarTool(id: "crop", icon: "crop", label: "Crop"),
-                MuiMobileControlBarTool(id: "adjust", icon: "slider.horizontal.3", label: "Adjust"),
-            ],
-            activeToolId: $activeTool,
-            tabs: [MuiTab(id: "light", label: "Light")], activeTabId: $activeTab,
-            sliders: [MuiControlSurfaceSlider(id: "exposure", label: "Exposure", value: 0.2, min: -5, max: 5, step: 0.1)]
-        )
-        .frame(width: 300)
-    }
-}

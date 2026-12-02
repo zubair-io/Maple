@@ -1,5 +1,5 @@
 // MoleculesL2GallerySection.swift — Molecules L2 tab: specimen cards for
-// the 14 molecules of catalog §3. Card bodies are split across
+// the 7 molecules of catalog §3 that Maple carries. Card bodies are split across
 // MoleculesL2MediaGallery.swift / MoleculesL2FormGallery.swift /
 // MoleculesL2EnrichmentGallery.swift / MoleculesL2WorkflowGallery.swift
 // (this type's `extension`s) to keep any one file under the repo's
@@ -12,9 +12,8 @@ struct MoleculesL2GallerySection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: MuiTokens.spacingLg) {
-            MuiText("All 14 Molecules-L2 elements", variant: .eyebrow, color: .muted)
+            MuiText("All 7 Molecules-L2 elements", variant: .eyebrow, color: .muted)
             LazyVGrid(columns: columns, alignment: .leading, spacing: MuiTokens.spacingMd) {
-                mediaCellCard
                 cardCard
                 filmstripRowCard
                 filmstripRailCard
@@ -22,14 +21,8 @@ struct MoleculesL2GallerySection: View {
                 dialogCard
                 settingsRowCard
 
-                descriptionFieldCard
-                transcriptBlockCard
-                facesRowCard
-                placeRowCard
-                visionRowCard
                 keywordRowCard
 
-                previewListCard
                 progressStepCard
             }
         }
