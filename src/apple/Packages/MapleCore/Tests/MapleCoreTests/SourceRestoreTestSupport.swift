@@ -26,6 +26,7 @@ final class SourceRestoreRecorder {
   var onAutoPick: () -> Void = {}
   let gate = SourceRestoreGate()
   var delaysEveryAction = true
+  var openableHostKinds: Set<String> = []
 
   func record(_ call: String) async {
     calls.append(call)
@@ -38,7 +39,10 @@ final class SourceRestoreRecorder {
         await record("openFolder:\(url.lastPathComponent):\(bookmark.count)")
       },
       connectSMB: { [self] share in Task { await record("connectSMB:\(share.host)") } },
-      openImmich: { [self] server, _ in Task { await record("openImmich:\(server.host ?? "")") } },
+      openHostSource: { [self] kind, payload in
+        guard openableHostKinds.contains(kind) else { return .unavailable }
+        return .opening(Task { await record("openHost:\(kind):\(payload.count)") })
+      },
       autoPickInitialSource: { [self] in
         onAutoPick()
         await record("autoPick")

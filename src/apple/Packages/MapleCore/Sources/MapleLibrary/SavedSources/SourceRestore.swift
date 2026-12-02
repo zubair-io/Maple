@@ -12,22 +12,31 @@
 
 import Foundation
 
+/// What the app made of a saved host selection on cold start.
+public enum HostSourceRestore: Sendable {
+  /// It is opening it; the task carries the load, when there is one to wait for.
+  case opening(Task<Void, Never>?)
+  /// No source of the app's can open it: unknown kind, unreadable payload,
+  /// or a server it no longer has. Maple forgets it and falls back.
+  case unavailable
+}
+
 @MainActor
 public struct SourceRestoreActions {
   public var openFolder: @MainActor (_ url: URL, _ bookmark: Data) async -> Void
   public var connectSMB: @MainActor (_ share: SMBCredentialStore.SavedShare) -> Task<Void, Never>?
-  public var openImmich: @MainActor (_ server: URL, _ scope: ImmichSource.Scope) -> Task<Void, Never>?
+  public var openHostSource: @MainActor (_ kind: String, _ payload: Data) -> HostSourceRestore
   public var autoPickInitialSource: @MainActor () async -> Void
 
   public init(
     openFolder: @escaping @MainActor (URL, Data) async -> Void,
     connectSMB: @escaping @MainActor (SMBCredentialStore.SavedShare) -> Task<Void, Never>?,
-    openImmich: @escaping @MainActor (URL, ImmichSource.Scope) -> Task<Void, Never>?,
+    openHostSource: @escaping @MainActor (String, Data) -> HostSourceRestore,
     autoPickInitialSource: @escaping @MainActor () async -> Void
   ) {
     self.openFolder = openFolder
     self.connectSMB = connectSMB
-    self.openImmich = openImmich
+    self.openHostSource = openHostSource
     self.autoPickInitialSource = autoPickInitialSource
   }
 }
@@ -196,13 +205,14 @@ public enum SourceRestore {
       await actions.autoPickInitialSource()
     case .smb(let share):
       await finish(actions.connectSMB(share))
-    case .immich(let server, let scope):
-      guard ImmichServerStore.server(for: server) != nil else {
+    case .host(let kind, let payload):
+      switch actions.openHostSource(kind, payload) {
+      case .opening(let load):
+        await finish(load)
+      case .unavailable:
         SourceSelectionStore.clear(ifStill: selection, from: defaults)
         await actions.autoPickInitialSource()
-        return
       }
-      await finish(actions.openImmich(server, scope))
     }
   }
 }

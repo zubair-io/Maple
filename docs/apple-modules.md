@@ -197,9 +197,32 @@ A cached thumbnail with no token beside it (cached before its source had tokens)
 
 Maple's Immich source is built this way. Its assets carry `.remote(origin:)` with the server's address and an `ImmichAssetReference`, and the places that act on an Immich photo read `asset.immichServer`. Its change token is the photo's thumbhash, which Immich changes when it renders a thumbnail again. It leaves `thumbnailsWaitOnNetwork` at `false`.
 
+### Reopening the app's own source on the next launch
+
+Maple saves the last source and reopens it on cold start. An app's source is saved as `SourceSelection.host(kind:payload:)`: `kind` names whose it is, and `payload` is JSON the app wrote. Maple stores the bytes and hands them back; it never reads them.
+
+```swift
+SourceSelectionStore.save(.host(kind: "my-server", payload: try JSONEncoder().encode(mySelection)))
+
+SourceRestoreActions(
+  openFolder: …, connectSMB: …,
+  openHostSource: { kind, payload in
+    guard kind == "my-server", let saved = MySelection(payload) else { return .unavailable }
+    return .opening(open(saved))  // the task carrying the load, or nil
+  },
+  autoPickInitialSource: …)
+```
+
+- **`.opening(task)`**: the app is opening it. Maple waits for the task the way it waits for a folder or a share.
+- **`.unavailable`**: no source of the app's can open it (a kind it does not know, a payload it cannot read, a server it no longer has). Maple forgets the selection and runs the launch fallback, exactly as for a folder whose bookmark is invalid. The next launch finds nothing saved, so it cannot loop.
+
+On disk a selection is a JSON object with one key. Maple's own four cases (`filesystem`, `photoKit`, `photoKitFilter`, `smb`) keep the shape they have always had. Any other key is a host selection: the key is the kind and the value, byte for byte, is the payload. That is the shape an earlier build wrote for a source it knew by name, so the two read each other's: an Immich selection saved by an earlier build opens in this one, and one saved by this build opens in an earlier one. A kind may not be one of Maple's four names, and a payload must be JSON; a selection that breaks either is not saved.
+
+Maple's Immich source saves `ImmichSavedSelection` under the kind `immich`.
+
 ## What the consumer check proves, and what it does not
 
-`MapleConsumerCheck` is a separate package, so only `public` API is in reach, and it uses plain `import`, never `@testable`. It builds the two views above and a third that owns its own `EditorState`, fills all five library slots, and reads `currentFolderURL`; one test loads a folder and checks that property follows it. It also has a source of its own for a made-up server: a test lists it through `BrowseViewModel`, reads its own reference back from the asset and from a renamed copy, and checks the remote provenance and the thumbnail key. A second test gives a thumbnail a new change token and expects exactly one more fetch. Its tests host each one once in an off-screen window, on macOS and on the iPhone simulator, long enough for the editor to build its state and mount the real screen. No RAW is opened: the editor points at a file that does not exist and shows its empty canvas.
+`MapleConsumerCheck` is a separate package, so only `public` API is in reach, and it uses plain `import`, never `@testable`. It builds the two views above and a third that owns its own `EditorState`, fills all five library slots, and reads `currentFolderURL`; one test loads a folder and checks that property follows it. It also has a source of its own for a made-up server: a test lists it through `BrowseViewModel`, reads its own reference back from the asset and from a renamed copy, and checks the remote provenance and the thumbnail key. A second test gives a thumbnail a new change token and expects exactly one more fetch. A third saves a selection of its own source and expects its own opener to get the same bytes back on restore. Its tests host each one once in an off-screen window, on macOS and on the iPhone simulator, long enough for the editor to build its state and mount the real screen. No RAW is opened: the editor points at a file that does not exist and shows its empty canvas.
 
 CI compiles the package on macOS in the Swift compile job (`apple.yml`). The hosting tests and the iPhone build run locally; CI's compile job has no linked core to run them against.
 

@@ -94,9 +94,8 @@ final class SourceSelectionTests: XCTestCase {
             .smb(SMBCredentialStore.SavedShare(host: "h", share: "s", username: "u")),
         ]
         for selection in cases {
-            let data = try JSONEncoder().encode(selection)
-            let back = try JSONDecoder().decode(SourceSelection.self, from: data)
-            XCTAssertEqual(back, selection)
+            let data = try XCTUnwrap(selection.savedData)
+            XCTAssertEqual(SourceSelection(savedData: data), selection)
         }
     }
 

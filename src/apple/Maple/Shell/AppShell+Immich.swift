@@ -24,10 +24,20 @@ extension AppShell {
       guard !Task.isCancelled, librarySelection == selection else { return }
       libraryTitle = title
       mode = .browse
-      SourceSelectionStore.save(.immich(server: server, scope: scope))
+      if let payload = ImmichSavedSelection(server: server, scope: scope).payload {
+        SourceSelectionStore.save(.host(kind: ImmichSavedSelection.kind, payload: payload))
+      }
       await browseVM.loadSource(ImmichSource(server: server, scope: scope, client: client))
       pruneSessionsForNewAssetList()
     }
+  }
+
+  /// The saved host selections this app can reopen on cold start: Immich's.
+  func restoreHostSource(kind: String, payload: Data) -> HostSourceRestore {
+    guard kind == ImmichSavedSelection.kind, let saved = ImmichSavedSelection(payload: payload),
+      ImmichServerStore.server(for: saved.server) != nil
+    else { return .unavailable }
+    return .opening(openImmich(server: saved.server, scope: saved.scope))
   }
 
   private func immichTitle(
