@@ -1,21 +1,17 @@
 // drag-bar.component.ts — responsive-program S5b (#625).
 //
-// 21-tick scrub bar. Long-press the marker → fine mode for the next drag.
-// Double-tap to reset to 0. Haptics via EditorStateService.haptic().
+// The editor's ruler for the armed (tool, subParam) pair. Chrome and gesture
+// (a drag that never jumps on touch-down, long-press fine mode, the feedback
+// moments) are `mui-drag-bar`'s; this wrapper translates the pair's internal
+// value in and out of `EditorStateService`, makes a drag one undo step, and
+// turns the ruler's feedback into the editor's haptics. A double click resets
+// through the service, because a tool's default is not always the middle of
+// the ruler.
 //
 // Spec: docs/design/responsive-program/s5-editor.md §3.
-//
-// Chrome + gesture math now delegate to `mui-drag-bar`'s `dragMode:
-// 'relative'` (#3046) — the same touch-down-never-jumps / long-press-fine
-// / haptics-hook contract this component used to own via
-// `drag-bar-math.ts`. This wrapper's own job is: translate the armed
-// (tool, subParam) pair's internal value in and out of
-// `EditorStateService`, and wire the gesture-boundary/haptics-hook outputs
-// back onto the service calls that used to live inline in
-// `onPointerDown`/`onPointerMove`/`onPointerUp`.
 
-import { ChangeDetectionStrategy, Component, HostListener, computed, inject } from '@angular/core';
-import { MuiDragBarComponent } from '@maple-ui';
+import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
+import { MuiDragBarComponent, type MuiSliderFeedback } from '@maple-ui';
 import { EditorStateService } from './editor-state.service';
 
 const VALUE_MIN = -100;
@@ -60,24 +56,21 @@ export class DragBarComponent {
     this.state.endGesture();
   }
 
-  onFineModeEngaged(): void {
-    this.state.fineMode.set(true);
-    this.state.haptic('switch');
+  onFeedback(moment: MuiSliderFeedback): void {
+    if (moment === 'notch') {
+      this.state.haptic('zero-cross');
+    } else if (moment === 'limit') {
+      this.state.haptic('extreme');
+    } else {
+      this.state.fineMode.set(true);
+      this.state.haptic('switch');
+    }
   }
 
-  onCrossedZero(): void {
-    this.state.haptic('zero-cross');
-  }
-
-  onReachedExtreme(): void {
-    this.state.haptic('extreme');
-  }
-
-  @HostListener('dblclick')
-  onDoubleClick(): void {
-    // Route through resetArmedTool so each tool snaps to its canonical
-    // default (e.g. Color NR → 25, Sharpen → 40, Temp → 6500), not the
-    // internal-zero point that drifts off-default for one-sided tools.
+  /** Each tool snaps to its canonical default (Color NR → 25, Sharpen → 40,
+   *  Temp → 6500), not the internal-zero point, which is off-default for a
+   *  one-sided tool. */
+  onReset(): void {
     this.state.resetArmedTool();
   }
 }

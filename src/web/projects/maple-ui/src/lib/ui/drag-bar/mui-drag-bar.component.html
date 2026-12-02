@@ -1,47 +1,44 @@
 <div
-  class="mui-drag-bar mui-chrome-control-column"
+  #barEl
+  class="mui-drag-bar bar relative h-[30px] touch-none cursor-ew-resize outline-offset-4 focus-visible:outline-2 focus-visible:outline-primary"
   [class.is-disabled]="disabled()"
   [class.mui-chrome-control-disabled]="disabled()"
+  [class.is-dragging]="dragging()"
+  [class.is-fine-mode]="fineMode()"
+  role="slider"
+  [attr.tabindex]="disabled() ? null : 0"
+  [attr.aria-label]="ariaLabel() ?? label()"
+  [attr.data-testid]="testId()"
+  [attr.aria-valuemin]="min()"
+  [attr.aria-valuemax]="max()"
+  [attr.aria-valuenow]="value()"
+  [attr.aria-valuetext]="valueText()"
+  [attr.aria-disabled]="disabled() ? 'true' : null"
+  aria-description="Arrow keys adjust. Double-click resets. Hold for fine adjustment."
+  (pointerdown)="onPointerDown($event)"
+  (pointermove)="onPointerMove($event)"
+  (pointerup)="onPointerUp($event)"
+  (pointercancel)="onPointerUp($event)"
+  (keydown)="onKeydown($event)"
 >
-  @if (label()) {
-    <div class="row mui-chrome-control-row">
-      <mui-text variant="tool-label" color="muted" class="label">{{ label() }}</mui-text>
-      <mui-text variant="value-chip" color="main" class="readout mui-chrome-control-readout">{{
-        valueLabel()
-      }}</mui-text>
-    </div>
+  @if (gradient(); as fill) {
+    <div
+      class="rail absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 rounded-full ring-[0.5px] ring-inset ring-border-hi/50"
+      [style.background]="fill"
+    ></div>
+  } @else {
+    <div class="baseline absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-border"></div>
+  }
+  @for (tick of ticks; track tick.pct) {
+    <div
+      class="tick absolute top-1/2 w-px -translate-x-1/2 -translate-y-1/2"
+      [class]="tick.emphasized ? 'h-[14px] bg-border-hi' : 'h-[6px] bg-border'"
+      [class.emphasized]="tick.emphasized"
+      [style.left.%]="tick.pct"
+    ></div>
   }
   <div
-    #barEl
-    class="bar relative h-5 touch-none cursor-ew-resize outline-offset-4"
-    [class]="outlineClass()"
-    role="slider"
-    tabindex="0"
-    [attr.aria-label]="ariaLabel() ?? label() ?? 'Scrub'"
-    [attr.data-testid]="testId()"
-    [attr.aria-valuemin]="min()"
-    [attr.aria-valuemax]="max()"
-    [attr.aria-valuenow]="value()"
-    [attr.aria-disabled]="disabled() ? 'true' : null"
-    [class.is-dragging]="dragging()"
-    [class.is-fine-mode]="fineMode()"
-    (pointerdown)="onPointerDown($event)"
-    (pointermove)="onPointerMove($event)"
-    (pointerup)="onPointerUp($event)"
-    (pointercancel)="onPointerUp($event)"
-    (keydown)="onKeydown($event)"
-  >
-    @for (tick of ticks; track tick.pct) {
-      <div
-        class="tick absolute bottom-[3px] w-px -translate-x-1/2"
-        [class]="tick.emphasized ? 'h-[14px] bg-primary' : 'h-[6px] bg-border'"
-        [class.emphasized]="tick.emphasized"
-        [style.left.%]="tick.pct"
-      ></div>
-    }
-    <div
-      class="marker absolute top-0 h-full w-[2px] -translate-x-1/2 bg-text-main"
-      [style.left.%]="markerPct()"
-    ></div>
-  </div>
+    class="marker absolute top-1/2 h-[22px] w-[2px] -translate-x-1/2 -translate-y-1/2 bg-primary"
+    [style.left.%]="markerPct()"
+  ></div>
 </div>

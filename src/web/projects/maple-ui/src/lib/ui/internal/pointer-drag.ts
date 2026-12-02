@@ -1,8 +1,7 @@
 // Shared pointer-capture drag helpers for the Maple UI molecules that
 // implement the "pointerdown hit-test → setPointerCapture →
-// pointermove/pointerup on the same element" convention (mui-color-wheel,
-// mui-pad-2d, mui-drag-bar, mui-living-slider — unified-component-catalog.md
-// §2.1). Not part of the public API surface (see ../public-api.ts).
+// pointermove/pointerup on the same element" convention
+// (unified-component-catalog.md §2.1). Not part of the public API surface (see ../public-api.ts).
 
 import { Directive, type WritableSignal, signal } from '@angular/core';
 
@@ -24,13 +23,12 @@ export function isPointerDragEnd(event: PointerEvent, activePointerId: number | 
   return event.pointerId === activePointerId;
 }
 
-/** Standard `pointerup` handler body shared by every pointer-capture-drag
- * molecule (mui-color-wheel, mui-pad-2d, mui-drag-bar, mui-living-slider):
+/** Standard `pointerup` handler body of a pointer-capture drag:
  * ends the drag — via the `dragging` signal — only if `event` is the
  * pointer the host is currently tracking, then clears the tracked pointer
  * id through `clearActivePointerId` (a plain class field on every caller,
  * not a signal, hence the callback rather than a `WritableSignal`). */
-export function endPointerDrag(
+function endPointerDrag(
   event: PointerEvent,
   activePointerId: number | null,
   dragging: WritableSignal<boolean>,
@@ -39,28 +37,6 @@ export function endPointerDrag(
   if (!isPointerDragEnd(event, activePointerId)) return;
   dragging.set(false);
   clearActivePointerId();
-}
-
-/** Converts an arrow-key press into a signed step delta along the control's
- * axis (`ArrowLeft`/`ArrowDown` decrease, `ArrowRight`/`ArrowUp` increase);
- * `null` for any other key, so the caller can early-return. */
-export function arrowKeyDelta(key: string, step: number): number | null {
-  if (key === 'ArrowLeft' || key === 'ArrowDown') return -step;
-  if (key === 'ArrowRight' || key === 'ArrowUp') return step;
-  return null;
-}
-
-/** `arrowKeyDelta` plus the "consume the event" pairing every `onKeydown`
- * handler needs whenever it acts on the key — `null` for a non-arrow key
- * leaves the event alone (no preventDefault/stopPropagation) so it can
- * still bubble to an ancestor shortcut; a real delta always stops it there
- * (mui-drag-bar, mui-living-slider — unified-component-catalog.md §2.1). */
-export function consumeArrowKeyDelta(event: KeyboardEvent, step: number): number | null {
-  const delta = arrowKeyDelta(event.key, step);
-  if (delta === null) return null;
-  event.preventDefault();
-  event.stopPropagation();
-  return delta;
 }
 
 /** Maps a value's position within `[min, max]` to a `[0, 100]` percentage —
@@ -79,7 +55,7 @@ export function percentInRange(
 
 /** Formats a scrub control's numeric value with an explicit `+` sign for
  * positive values and an optional unit suffix — the shared `valueLabel`
- * readout for mui-living-slider and mui-slider. Decimal precision scales
+ * readout for mui-slider. Decimal precision scales
  * with the control's step size (sub-0.1 steps show 2 decimals, sub-1 steps
  * show 1, whole steps show none). */
 export function formatSignedValue(value: number, step: number, unit: string): string {
@@ -91,11 +67,8 @@ export function formatSignedValue(value: number, step: number, unit: string): st
 
 /** Full "pointerdown hit-test → setPointerCapture → pointermove/pointerup
  * on the same element" wiring for a draggable 1- or 2-D puck whose value
- * comes straight from the pointer position (mui-color-wheel, mui-pad-2d —
- * both hit-test their own root element, capture, and derive `T` from the
- * event the same way; mui-drag-bar/mui-living-slider don't fit this exact
- * shape since their `onPointerMove` reads a `barWidth`/track ref computed
- * once up front rather than re-hit-testing an element each move). An
+ * comes straight from the pointer position (mui-pad-2d). The scrub controls
+ * move relative to where a drag starts, so they use `ScrubGestureBase`. An
  * `@Directive()` abstract base (Angular's supported pattern for sharing
  * component behavior without a template — same shape as
  * `DestructiveConfirmDialogBase`), not a fourth free-function copy each

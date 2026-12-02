@@ -6,6 +6,7 @@
     [selectedId]="aspect()"
     (selectedIdChange)="onAspectChange($event)"
   />
+  <mui-text variant="tool-label" color="muted" class="straighten-label">Straighten</mui-text>
   <mui-drag-bar
     class="straighten min-w-[120px] flex-[1_1_160px]"
     label="Straighten"
@@ -13,11 +14,13 @@
     (valueChange)="onAngleChange($event)"
     [min]="-45"
     [max]="45"
-    [step]="0.1"
     [testId]="straightenTestId()"
     (dragStart)="straightenDragStart.emit()"
     (dragEnd)="straightenDragEnd.emit()"
   />
+  <mui-text variant="value-chip" color="muted" class="straighten-readout tabular-nums">{{
+    angleLabel()
+  }}</mui-text>
   <mui-button
     variant="ghost"
     [iconLeading]="'revert'"

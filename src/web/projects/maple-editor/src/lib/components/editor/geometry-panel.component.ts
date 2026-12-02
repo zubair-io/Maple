@@ -138,6 +138,18 @@ export class GeometryPanelComponent {
     if (id && id === this.library.focusedAssetId()) this.editorState.endGesture();
   }
 
+  defaultFor(field: GeometryField): number {
+    return DEFAULTS[field];
+  }
+
+  /** Signed, to the slider's own precision, with its unit. */
+  readoutFor(slider: GeometrySlider): string {
+    const value = this.valueOf(slider.field);
+    const text = value.toFixed(slider.step < 1 ? 1 : 0);
+    const signed = value > 0 ? `+${text}` : text;
+    return slider.unit ? `${signed} ${slider.unit}` : signed;
+  }
+
   onValueChange(field: GeometryField, value: number): void {
     const id = this.gestureAsset();
     if (!id || id !== this.library.focusedAssetId()) return;

@@ -45,6 +45,8 @@
       (dragStart)="onDistortionDragStart()"
       (valueChange)="onDistortionChange($event)"
       (dragEnd)="onDistortionDragEnd()"
+      resetBy="host"
+      [defaultValue]="distortionMax"
       (resetRequest)="onDistortionReset()"
     />
     <div [class]="caInertOnly() ? 'opacity-[0.45]' : ''" data-testid="lens-corrections-ca-wrap">
@@ -57,6 +59,8 @@
         (dragStart)="onCaDragStart()"
         (valueChange)="onCaChange($event)"
         (dragEnd)="onCaDragEnd()"
+        resetBy="host"
+        [defaultValue]="caMax"
         (resetRequest)="onCaReset()"
       />
     </div>
@@ -69,6 +73,8 @@
       (dragStart)="onVignettingDragStart()"
       (valueChange)="onVignettingChange($event)"
       (dragEnd)="onVignettingDragEnd()"
+      resetBy="host"
+      [defaultValue]="vignettingMax"
       (resetRequest)="onVignettingReset()"
     />
   </div>

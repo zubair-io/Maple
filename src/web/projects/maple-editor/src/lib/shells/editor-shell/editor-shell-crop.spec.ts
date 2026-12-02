@@ -250,8 +250,8 @@ describe('EditorShellComponent — crop tool port (#1813)', () => {
     expect(isIdentityCrop(before.crop)).toBe(true);
 
     // The straighten control is `mui-drag-bar`'s pointer-capture div
-    // (#3046) — a real click-to-position drag, not a native
-    // `<input type="range">`'s `.value =` + `input` event.
+    // (#3046), driven by a real drag. The ruler moves relative to where the
+    // drag starts, so touching it changes nothing.
     const bar = fixture.nativeElement.querySelector(
       '[data-testid="crop-straighten"]',
     ) as HTMLElement | null;
@@ -260,11 +260,15 @@ describe('EditorShellComponent — crop tool port (#1813)', () => {
       ({ left: 0, top: 0, width: 200, height: 20, right: 200, bottom: 20 }) as DOMRect;
     bar!.setPointerCapture = () => {};
 
-    // x=127.78 on a 200px-wide [-45, 45] bar -> pct=0.6389 ->
-    // raw = -45 + 0.6389*90 = 12.5 (step 0.1 rounds it to exactly 12.5).
-    bar!.dispatchEvent(
-      new PointerEvent('pointerdown', { button: 0, clientX: 127.78, pointerId: 1, bubbles: true }),
-    );
+    const pointer = (type: string, clientX: number) =>
+      new PointerEvent(type, { button: 0, clientX, pointerId: 1, bubbles: true });
+    bar!.dispatchEvent(pointer('pointerdown', 100));
+    fixture.detectChanges();
+    expect(isIdentityCrop(modelFor(ASSET_ID)().crop)).toBe(true);
+
+    // +27.78 px of a 200 px ruler over [-45, 45] is +12.501 degrees.
+    bar!.dispatchEvent(pointer('pointermove', 127.78));
+    bar!.dispatchEvent(pointer('pointerup', 127.78));
     fixture.detectChanges();
 
     const after = modelFor(ASSET_ID)();
@@ -272,7 +276,7 @@ describe('EditorShellComponent — crop tool port (#1813)', () => {
     // changed, angle set, all other crop fields untouched (still identity
     // top/left/bottom/right) — the same partial-patch shape
     // CropToolbarComponent.onStraighten produces for the S5 editor.
-    expect(after.crop.angle).toBeCloseTo(12.5, 5);
+    expect(after.crop.angle).toBeCloseTo(12.5, 2);
     expect(after.crop.top).toBe(0);
     expect(after.crop.left).toBe(0);
     expect(after.crop.bottom).toBe(1);

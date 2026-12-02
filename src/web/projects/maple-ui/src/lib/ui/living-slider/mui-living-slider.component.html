@@ -1,40 +1,52 @@
 <div
   class="mui-living-slider mui-chrome-control-column"
   [class.is-disabled]="disabled()"
+  [class.is-modified]="modified()"
   [class.mui-chrome-control-disabled]="disabled()"
 >
-  <div class="row mui-chrome-control-row">
+  <div class="row mui-chrome-control-row" aria-hidden="true">
     <mui-text variant="tool-label" color="muted" class="label">{{ label() }}</mui-text>
-    <mui-text variant="value-chip" color="main" class="readout mui-chrome-control-readout">{{
-      valueLabel()
-    }}</mui-text>
+    <span
+      class="readout text-value-chip tabular-nums"
+      [class]="modified() ? 'text-primary' : 'text-text-muted'"
+      >{{ valueLabel() }}</span
+    >
   </div>
   <div
     #trackEl
-    class="track relative h-1.5 cursor-pointer touch-none rounded-sm outline-offset-4 focus-visible:outline-2 focus-visible:outline-primary"
-    [class]="dragging() ? 'is-dragging outline-2 outline-primary' : ''"
+    class="track group relative h-4 cursor-pointer touch-none outline-none"
+    [class.is-dragging]="dragging()"
+    [class.is-fine-mode]="fineMode()"
     role="slider"
-    tabindex="0"
+    [attr.tabindex]="disabled() ? null : 0"
     [attr.aria-label]="ariaLabel() ?? label()"
     [attr.aria-valuemin]="min()"
     [attr.aria-valuemax]="max()"
     [attr.aria-valuenow]="value()"
+    [attr.aria-valuetext]="valueLabel()"
     [attr.aria-disabled]="disabled() ? 'true' : null"
-    [style.background]="gradient()"
+    aria-description="Arrow keys adjust. Double-click resets. Hold for fine adjustment."
     (pointerdown)="onPointerDown($event)"
     (pointermove)="onPointerMove($event)"
     (pointerup)="onPointerUp($event)"
     (pointercancel)="onPointerUp($event)"
     (keydown)="onKeydown($event)"
   >
+    <div
+      class="rail absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 rounded-full ring-[0.5px] ring-inset ring-border-hi"
+      [style.background]="gradient()"
+    ></div>
     @if (bipolar()) {
       <div
-        class="zero-notch absolute top-[-2px] left-1/2 h-2.5 w-[1.5px] -translate-x-1/2 bg-white"
+        class="zero-notch absolute top-1/2 left-1/2 h-2 w-[1.5px] -translate-x-1/2 -translate-y-1/2 bg-white/80"
       ></div>
     }
-    <div
-      class="thumb pointer-events-none absolute top-1/2 h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-text-main bg-white shadow-[0_0_0_2px_var(--color-primary)]"
-      [style.left.%]="thumbPct()"
-    ></div>
+    <div class="absolute inset-x-2 inset-y-0">
+      <div
+        class="thumb pointer-events-none absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0.5px_1px_rgb(0_0_0/0.45)] ring-inset ring-primary group-focus-visible:ring-2"
+        [class.ring-2]="modified() || dragging()"
+        [style.left.%]="thumbPct()"
+      ></div>
+    </div>
   </div>
 </div>

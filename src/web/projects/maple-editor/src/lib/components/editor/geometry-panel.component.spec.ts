@@ -118,6 +118,25 @@ describe('GeometryPanelComponent (#3410)', () => {
     expect(updateAdjustment).toHaveBeenCalledTimes(4);
   });
 
+  it('formats each readout signed, to the slider precision, with its unit', () => {
+    const { component, fixture } = harness();
+    const bySlider = (field: GeometryField) => GEOMETRY_SLIDERS.find((s) => s.field === field)!;
+    component.onDragStart();
+    component.onValueChange('perspectiveRotate', 12.34);
+    component.onValueChange('perspectiveScale', 130);
+    component.onValueChange('perspectiveVertical', -20);
+    fixture.detectChanges();
+    expect(component.readoutFor(bySlider('perspectiveRotate'))).toBe('+12.3 °');
+    expect(component.readoutFor(bySlider('perspectiveScale'))).toBe('+130 %');
+    expect(component.readoutFor(bySlider('perspectiveVertical'))).toBe('-20');
+  });
+
+  it('gives each slider the identity value as its default', () => {
+    const { component } = harness();
+    expect(component.defaultFor('perspectiveScale')).toBe(100);
+    expect(component.defaultFor('perspectiveVertical')).toBe(0);
+  });
+
   it('resets a slider to the value that makes its factor the identity', () => {
     const { component, model, commit } = harness();
     component.onDragStart();

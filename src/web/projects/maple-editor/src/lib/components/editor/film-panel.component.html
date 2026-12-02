@@ -67,6 +67,8 @@
         [max]="strengthMax"
         gradient="linear-gradient(90deg, #4a443b 0%, #a8a097 100%)"
         (valueChange)="onStrengthChange($event)"
+        resetBy="host"
+        [defaultValue]="strengthMax"
         (resetRequest)="onStrengthReset()"
       />
     </div>

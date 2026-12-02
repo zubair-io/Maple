@@ -1,6 +1,6 @@
 <mui-drag-bar
-  data-testid="editor-drag-bar"
-  dragMode="relative"
+  testId="editor-drag-bar"
+  resetBy="host"
   [value]="internalValue()"
   (valueChange)="onValueChange($event)"
   [min]="valueMin"
@@ -9,7 +9,6 @@
   [ariaLabel]="ariaLabel()"
   (dragStart)="onDragStart()"
   (dragEnd)="onDragEnd()"
-  (fineModeEngaged)="onFineModeEngaged()"
-  (crossedZero)="onCrossedZero()"
-  (reachedExtreme)="onReachedExtreme()"
+  (feedback)="onFeedback($event)"
+  (resetRequest)="onReset()"
 />

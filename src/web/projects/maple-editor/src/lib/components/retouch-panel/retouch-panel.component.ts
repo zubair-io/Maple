@@ -21,7 +21,11 @@ import { MuiListRowComponent } from '@maple-ui';
 import { MuiLivingSliderComponent } from '@maple-ui';
 import { MuiSegmentedToggleComponent, type MuiSegmentedToggleOption } from '@maple-ui';
 import { MuiTextComponent } from '@maple-ui';
-import type { RetouchKind } from '../../models/retouch-spot';
+import {
+  RETOUCH_DEFAULT_FEATHER,
+  RETOUCH_DEFAULT_RADIUS,
+  type RetouchKind,
+} from '../../models/retouch-spot';
 import { RetouchSessionService } from '../retouch-overlay/retouch-session.service';
 
 const KIND_OPTIONS: readonly MuiSegmentedToggleOption[] = [
@@ -53,6 +57,11 @@ export class RetouchPanelComponent {
   protected readonly kindOptions = KIND_OPTIONS;
   protected readonly radiusMin = RADIUS_MIN;
   protected readonly radiusMax = RADIUS_MAX;
+  protected readonly radiusDefault = RETOUCH_DEFAULT_RADIUS;
+  protected readonly featherDefault = RETOUCH_DEFAULT_FEATHER;
+  /** The radius range is a fraction of the image width, too narrow for the
+   *  slider's own two decimals. */
+  protected readonly radiusLabel = computed(() => this.session.brushRadius().toFixed(3));
 
   protected readonly rows = computed(() =>
     this.session.spots().map((spot, index) => ({

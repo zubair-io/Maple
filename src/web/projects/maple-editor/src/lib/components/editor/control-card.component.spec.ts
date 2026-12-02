@@ -203,6 +203,20 @@ describe('ControlCardComponent — pointer/keyboard slider gestures push undo en
     expect(commit).toHaveBeenCalledWith('adjustment', 'Contrast');
   });
 
+  it('plays the drag bar haptics for a slider crossing its default, reaching an end and turning fine', () => {
+    const { componentInstance, haptic } = render({ activeGroup: 'light' });
+    componentInstance.onSliderFeedback('notch');
+    componentInstance.onSliderFeedback('limit');
+    componentInstance.onSliderFeedback('selection');
+    expect(haptic.mock.calls.map(([event]) => event)).toEqual(['zero-cross', 'extreme', 'switch']);
+  });
+
+  it('gives each slider its tool default, so the slider can mark a modified value', () => {
+    const { componentInstance } = render({ activeGroup: 'color' });
+    expect(componentInstance.defaultFor('temp')).toBe(6500);
+    expect(componentInstance.defaultFor('tint')).toBe(0);
+  });
+
   it('manual Color sliders and resets clear AUTO provenance and preserve the other WB value', () => {
     const { componentInstance, updateAdjustment } = render({ activeGroup: 'color' });
     componentInstance.onSliderChange('temp', 5800);
