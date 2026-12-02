@@ -108,6 +108,32 @@ final class SecondAppHostingTests: XCTestCase {
       [.seconds(2), .seconds(6), .seconds(15), .seconds(30)])
   }
 
+  func testASavedSelectionOfTheAppsOwnSourceIsHandedBackOnRestore() async throws {
+    let suite = "maple-consumer-check-\(UUID().uuidString)"
+    let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+    defer { defaults.removePersistentDomain(forName: suite) }
+    let payload = Data(#"{"account":"second.test/ada","folder":41}"#.utf8)
+    SourceSelectionStore.save(.host(kind: "second-app", payload: payload), to: defaults)
+
+    var opened: [Data] = []
+    var fallbacks = 0
+    let actions = SourceRestoreActions(
+      openFolder: { _, _ in },
+      connectSMB: { _ in nil },
+      openHostSource: { kind, saved in
+        guard kind == "second-app" else { return .unavailable }
+        opened.append(saved)
+        return .opening(nil)
+      },
+      autoPickInitialSource: { fallbacks += 1 })
+    await SourceRestore.run(actions, handle: SourceRestoreHandle(), defaults: defaults)
+
+    XCTAssertEqual(opened, [payload])
+    XCTAssertEqual(fallbacks, 0)
+    XCTAssertEqual(
+      SourceSelectionStore.load(from: defaults), .host(kind: "second-app", payload: payload))
+  }
+
   private func host(_ view: some View, file: StaticString = #filePath, line: UInt = #line) {
     #if canImport(AppKit)
       let hosting = NSHostingView(rootView: view.frame(width: size.width, height: size.height))

@@ -81,4 +81,37 @@ final class SourceRestoreTests: XCTestCase {
     await assertRunWaitsForTheLoad(recorder)
     XCTAssertEqual(recorder.calls, ["autoPick"])
   }
+
+  func testASavedHostSelectionIsHandedToTheAppWithItsBytes() async {
+    let payload = Data(#"{"server":"https://photos.example.test"}"#.utf8)
+    SourceSelectionStore.save(.host(kind: "second-app", payload: payload), to: defaults)
+    let recorder = SourceRestoreRecorder()
+    recorder.openableHostKinds = ["second-app"]
+    await assertRunWaitsForTheLoad(recorder)
+    XCTAssertEqual(recorder.calls, ["openHost:second-app:\(payload.count)"])
+    XCTAssertEqual(
+      SourceSelectionStore.load(from: defaults), .host(kind: "second-app", payload: payload))
+  }
+
+  func testAHostSelectionNoSourceClaimsIsForgottenAndFallsBackOnce() async {
+    SourceSelectionStore.save(.host(kind: "gone", payload: Data("{}".utf8)), to: defaults)
+    let recorder = SourceRestoreRecorder()
+    await assertRunWaitsForTheLoad(recorder)
+    XCTAssertEqual(recorder.calls, ["autoPick"])
+    XCTAssertNil(SourceSelectionStore.load(from: defaults))
+
+    let again = SourceRestoreRecorder()
+    await assertRunWaitsForTheLoad(again)
+    XCTAssertEqual(again.calls, ["autoPick"], "the next launch has nothing to trip over")
+  }
+
+  func testASelectionSavedByARemovedSourceFallsBackLikeAMissingOne() async {
+    defaults.set(
+      Data(#"{"cloudLibrary":{"serverID":"s","folderID":"f","libraryPath":"/"}}"#.utf8),
+      forKey: "app.justmaple.aperture.lastSource")
+    let recorder = SourceRestoreRecorder()
+    await assertRunWaitsForTheLoad(recorder)
+    XCTAssertEqual(recorder.calls, ["autoPick"])
+    XCTAssertNil(SourceSelectionStore.load(from: defaults))
+  }
 }
