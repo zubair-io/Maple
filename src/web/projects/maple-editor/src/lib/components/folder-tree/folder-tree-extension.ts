@@ -3,7 +3,19 @@ import { InjectionToken, Provider, Type } from '@angular/core';
 export interface FolderTreeExtensions {
   readonly header: Type<unknown>;
   readonly body: Type<unknown>;
+  /** Drawn under the selected folder's row, before its child folders. The
+   * component receives `SelectedFolderAccessoryInputs` as inputs. */
+  readonly selectedFolderAccessory?: Type<unknown>;
 }
+
+/** The selected row's folder address (the same value as
+ * `LibraryStateService.selectedSourceId()`) and its depth in the tree, 0 for
+ * a library root. A row indents 16px per depth; content that reads as the
+ * folder's children sits at `depth + 1`. */
+export type SelectedFolderAccessoryInputs = {
+  readonly address: string;
+  readonly depth: number;
+};
 
 /** Optional app-owned controls for the shared folder-tree layout slots. */
 export const FOLDER_TREE_EXTENSIONS = new InjectionToken<FolderTreeExtensions | null>(

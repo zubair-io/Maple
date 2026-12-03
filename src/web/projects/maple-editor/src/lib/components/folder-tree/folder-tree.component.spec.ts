@@ -1,4 +1,4 @@
-import { Component, signal } from '@angular/core';
+import { Component, input, signal } from '@angular/core';
 import { ComponentFixture, DeferBlockState, TestBed } from '@angular/core/testing';
 import { of } from 'rxjs';
 import { describe, expect, it, vi } from 'vitest';
@@ -15,6 +15,15 @@ class TestHeaderComponent {}
 
 @Component({ standalone: true, template: 'Body action' })
 class TestBodyComponent {}
+
+@Component({
+  standalone: true,
+  template: '<div data-testid="folder-accessory">{{ address() }} at {{ depth() }}</div>',
+})
+class TestAccessoryComponent {
+  readonly address = input.required<string>();
+  readonly depth = input.required<number>();
+}
 
 describe('FolderTreeComponent extensions', () => {
   it('renders app-provided header and body controls in normal-flow slots', async () => {
@@ -292,5 +301,80 @@ describe('FolderTreeComponent — crud outcome handling (#2705 review)', () => {
     });
     expect(state.openSelfHostedSubfolder).not.toHaveBeenCalled();
     expect(selectedSourceId(state)).toBe('lib1:other-folder');
+  });
+});
+
+describe('FolderTreeComponent — a host view under the selected folder row', () => {
+  async function render(withAccessory: boolean) {
+    const state = makeStateStub(makeTree());
+    TestBed.configureTestingModule({
+      imports: [FolderTreeComponent],
+      providers: [
+        { provide: LibraryStateService, useValue: state },
+        ...(withAccessory
+          ? [
+              provideFolderTreeExtensions({
+                header: TestHeaderComponent,
+                body: TestBodyComponent,
+                selectedFolderAccessory: TestAccessoryComponent,
+              }),
+            ]
+          : []),
+      ],
+    });
+    await TestBed.compileComponents();
+    const fixture = TestBed.createComponent(FolderTreeComponent);
+    fixture.detectChanges();
+    return { fixture, state };
+  }
+
+  const accessories = (fixture: ComponentFixture<FolderTreeComponent>): HTMLElement[] =>
+    Array.from(fixture.nativeElement.querySelectorAll('[data-testid="folder-accessory"]'));
+
+  it('adds nothing to the tree without a host', async () => {
+    const { fixture } = await render(false);
+    const nodes = Array.from(
+      fixture.nativeElement.querySelectorAll('app-folder-tree-node'),
+    ) as HTMLElement[];
+
+    expect(accessories(fixture)).toEqual([]);
+    expect(nodes.map((node) => node.children[0]?.tagName)).toEqual([
+      'MUI-TREE-ROW',
+      'MUI-TREE-ROW',
+    ]);
+    expect(nodes[1].children).toHaveLength(1);
+  });
+
+  it('draws the accessory right under the selected row, with its address and depth', async () => {
+    const { fixture } = await render(true);
+    const [accessory] = accessories(fixture);
+
+    expect(accessories(fixture)).toHaveLength(1);
+    expect(accessory.textContent).toBe('lib1:2026 at 1');
+    expect(accessory.parentElement?.previousElementSibling).toBe(
+      rowFor(fixture, '2026').closest('mui-tree-row'),
+    );
+  });
+
+  it('draws it before the open child folders of the selected row', async () => {
+    const { fixture, state } = await render(true);
+    state.selectedSourceId.set('lib1:');
+    fixture.detectChanges();
+    const [accessory] = accessories(fixture);
+    const childRow = rowFor(fixture, '2026');
+
+    expect(accessories(fixture)).toHaveLength(1);
+    expect(accessory.textContent).toBe('lib1: at 0');
+    expect(
+      accessory.compareDocumentPosition(childRow) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('follows the selection off the tree', async () => {
+    const { fixture, state } = await render(true);
+    state.selectedSourceId.set('elsewhere');
+    fixture.detectChanges();
+
+    expect(accessories(fixture)).toEqual([]);
   });
 });

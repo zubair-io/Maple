@@ -8,85 +8,114 @@
      accidental nesting. Same suppression and same reasoning as
      browse-shell.component.html, timeline-view.component.html,
      asset-thumb.component.html and export-dialog.component.html. -->
-<!-- Toolbar -->
-<div class="flex items-center gap-3 h-11 px-4 bg-bg border-b-[0.5px] border-border flex-shrink-0">
-  <!-- Breadcrumb -->
-  <div class="flex items-center gap-1.5 text-[11px]">
-    @if (state.currentFolder(); as f) {
-      <span class="text-text-muted">Local files</span>
-      <span class="text-text-muted">›</span>
-      <span class="text-text-main font-medium">{{ f.name }}</span>
-    } @else if (state.selectedSourceLabel()) {
-      <span class="text-text-muted">Library</span>
-      <span class="text-text-muted">›</span>
-      <span class="text-text-main font-medium">{{ state.selectedSourceLabel() }}</span>
-    }
-  </div>
-
-  <div class="flex-1"></div>
-
-  <!-- Thumb size slider -->
-  <div class="flex items-center gap-2 text-[11px] text-text-muted">
-    <maple-icon name="grid-sm" [size]="11" color="var(--color-text-muted)" />
-    <input
-      type="range"
-      min="60"
-      max="220"
-      aria-label="Thumbnail size"
-      [attr.aria-valuetext]="state.thumbSize() + ' pixels'"
-      class="w-24 cursor-pointer accent-primary"
-      [value]="state.thumbSize()"
-      (input)="onThumbSizeChange($event)"
-    />
-    <maple-icon name="grid-lg" [size]="13" color="var(--color-text-muted)" />
-  </div>
-
-  <div class="w-px h-5 bg-border"></div>
-
-  <!-- Sort pill -->
-  <mui-button
-    variant="secondary"
-    [active]="state.sort() === 'date'"
-    iconLeading="sort"
-    [ariaLabel]="'Sort: ' + (state.sort() === 'date' ? 'Date' : 'Name')"
-    (pressed)="toggleSort()"
-  >
-    {{ state.sort() === 'date' ? 'Date' : 'Name' }}
-  </mui-button>
-
-  <!-- Filter pill -->
-  <mui-button
-    #filterPill
-    variant="secondary"
-    [active]="state.filter() !== 'all'"
-    iconLeading="filter"
-    [ariaLabel]="'Filter: ' + filterLabel()"
-    (pressed)="cycleFilter()"
-  >
-    {{ filterLabel() }}
-  </mui-button>
-
-  <div class="w-px h-5 bg-border"></div>
-
-  <span class="font-mono text-[10px] text-text-muted tabular-nums whitespace-nowrap">
-    @if (state.selectedTotalCount() > 0) {
-      {{ state.selectedTotalCount() }} selected
-    } @else {
-      @let folderCount = state.foldersInSelectedFolder().length;
-      @let photoCount = state.assetsInSelectedFolder().length;
-      @if (folderCount > 0 && photoCount > 0) {
-        {{ folderCount }} folders · {{ photoCount }} photos
-      } @else if (folderCount > 0) {
-        {{ folderCount }} folders
-      } @else {
-        {{ photoCount }} photos
+<!-- Toolbar: `toolbar()` is the host's choice of full, compact or hidden. -->
+@if (toolbar() === 'full') {
+  <div class="flex items-center gap-3 h-11 px-4 bg-bg border-b-[0.5px] border-border flex-shrink-0">
+    <!-- Breadcrumb -->
+    <div class="flex items-center gap-1.5 text-[11px]">
+      @if (state.currentFolder(); as f) {
+        <span class="text-text-muted">Local files</span>
+        <span class="text-text-muted">›</span>
+        <span class="text-text-main font-medium">{{ f.name }}</span>
+      } @else if (state.selectedSourceLabel()) {
+        <span class="text-text-muted">Library</span>
+        <span class="text-text-muted">›</span>
+        <span class="text-text-main font-medium">{{ state.selectedSourceLabel() }}</span>
       }
-    }
-  </span>
-  <!-- Lives outside the virtual scroll so it exists before its text changes
-       and is never recycled away — otherwise the empty state goes unannounced. -->
-  <span class="sr-only" role="status">{{ filterHidesAllPhotos() ? filterEmptyTitle() : '' }}</span>
-</div>
+    </div>
+
+    <div class="flex-1"></div>
+
+    <!-- Thumb size slider -->
+    <div class="flex items-center gap-2 text-[11px] text-text-muted">
+      <maple-icon name="grid-sm" [size]="11" color="var(--color-text-muted)" />
+      <input
+        type="range"
+        min="60"
+        max="220"
+        aria-label="Thumbnail size"
+        [attr.aria-valuetext]="state.thumbSize() + ' pixels'"
+        class="w-24 cursor-pointer accent-primary"
+        [value]="state.thumbSize()"
+        (input)="onThumbSizeChange($event)"
+      />
+      <maple-icon name="grid-lg" [size]="13" color="var(--color-text-muted)" />
+    </div>
+
+    <div class="w-px h-5 bg-border"></div>
+
+    <!-- Sort pill -->
+    <mui-button
+      variant="secondary"
+      [active]="state.sort() === 'date'"
+      iconLeading="sort"
+      [ariaLabel]="sortAriaLabel()"
+      (pressed)="toggleSort()"
+    >
+      {{ sortLabel() }}
+    </mui-button>
+
+    <!-- Filter pill -->
+    <mui-button
+      #filterPill
+      variant="secondary"
+      [active]="state.filter() !== 'all'"
+      iconLeading="filter"
+      [ariaLabel]="'Filter: ' + filterLabel()"
+      (pressed)="cycleFilter()"
+    >
+      {{ filterLabel() }}
+    </mui-button>
+
+    <div class="w-px h-5 bg-border"></div>
+
+    <span class="font-mono text-[10px] text-text-muted tabular-nums whitespace-nowrap">
+      {{ countLabel() }}
+    </span>
+    <!-- Lives outside the virtual scroll so it exists before its text changes
+         and is never recycled away — otherwise the empty state goes unannounced. -->
+    <span class="sr-only" role="status">{{ filterEmptyStatus() }}</span>
+  </div>
+} @else if (toolbar() === 'compact') {
+  <div
+    class="asset-grid-toolbar-compact flex items-center gap-1 h-11 px-2 bg-bg border-b-[0.5px] border-border flex-shrink-0"
+  >
+    <mui-button
+      variant="secondary"
+      [iconOnly]="true"
+      [active]="state.sort() === 'date'"
+      iconLeading="sort"
+      [ariaLabel]="sortAriaLabel()"
+      [title]="sortAriaLabel()"
+      (pressed)="toggleSort()"
+    >
+      {{ sortLabel() }}
+    </mui-button>
+    <mui-button
+      #filterPill
+      variant="secondary"
+      [iconOnly]="true"
+      [active]="state.filter() !== 'all'"
+      iconLeading="filter"
+      [ariaLabel]="'Filter: ' + filterLabel()"
+      [title]="'Filter: ' + filterLabel()"
+      (pressed)="cycleFilter()"
+    >
+      {{ filterLabel() }}
+    </mui-button>
+    <div class="flex-1"></div>
+    <span
+      class="font-mono text-[10px] text-text-muted tabular-nums whitespace-nowrap"
+      [title]="countLabel()"
+      aria-hidden="true"
+      >{{ compactCount() }}</span
+    >
+    <span class="sr-only">{{ countLabel() }}</span>
+    <span class="sr-only" role="status">{{ filterEmptyStatus() }}</span>
+  </div>
+} @else {
+  <span class="sr-only" role="status">{{ filterEmptyStatus() }}</span>
+}
 
 <!-- Justified grid (cdk virtual scroll — only visible rows are rendered) -->
 <div

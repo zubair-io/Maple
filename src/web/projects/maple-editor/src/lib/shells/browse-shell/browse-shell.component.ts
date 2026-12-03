@@ -32,6 +32,7 @@ import { FolderTreeComponent } from '../../components/folder-tree/folder-tree.co
 import { SourcePickerDrawerComponent } from '../source-picker-drawer/source-picker-drawer.component';
 import { ToolbarActionsComponent } from './toolbar-actions/toolbar-actions.component';
 import { AssetGridComponent } from '../../components/asset-grid/asset-grid.component';
+import { ASSET_OPEN_HANDLER } from '../../components/asset-grid/asset-open-handler';
 import { DropZoneComponent } from '../../components/drop-zone/drop-zone.component';
 import { MuiButtonComponent } from '@maple-ui';
 import { PasteSettingsDialogComponent } from '../../editor/copy-paste/paste-settings-dialog.component';
@@ -93,6 +94,7 @@ export class BrowseShellComponent {
 
   state = inject(LibraryStateService);
   private router = inject(Router);
+  private readonly openHandler = inject(ASSET_OPEN_HANDLER);
   private route = inject(ActivatedRoute);
   private readonly clipboard = inject(AdjustmentClipboardService);
   protected readonly batch = inject(BatchSyncService);
@@ -482,8 +484,10 @@ export class BrowseShellComponent {
     if (e.key === 'Enter' && fid) {
       // Controls own native Enter activation, including the grid's tile buttons.
       if (target instanceof Element && target.closest('button, [role="button"], a[href]')) return;
-      void this.router.navigate(viewRouteCommands(fid));
       e.preventDefault();
+      const asset = this.state.focusedAsset();
+      if (asset && this.openHandler?.(asset)) return;
+      void this.router.navigate(viewRouteCommands(fid));
       return;
     }
   }

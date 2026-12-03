@@ -1,4 +1,4 @@
-import { signal } from '@angular/core';
+import { signal, type Provider } from '@angular/core';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
@@ -13,6 +13,7 @@ import { ASSET_RENAME_CAPABILITY } from '../../workspace/capabilities/asset-rena
 import { STORAGE_KEYS } from '@maple-ui/util';
 import { provideHostedWorkspace } from '../../workspace/hosted-workspace.providers';
 import { BrowseShellComponent } from './browse-shell.component';
+import { provideAssetOpenHandler } from '../../components/asset-grid/asset-open-handler';
 import type { Asset } from '../../models/asset';
 
 function clearPreferences(): void {
@@ -41,6 +42,10 @@ describe('BrowseShellComponent capability boundary', () => {
     globals.ResizeObserver = observer;
     globals.IntersectionObserver = observer;
     layout = signal<MapleLayout>('desktop');
+    await configureShell();
+  });
+
+  async function configureShell(extra: Provider[] = []): Promise<void> {
     await TestBed.configureTestingModule({
       imports: [BrowseShellComponent],
       providers: [
@@ -59,10 +64,11 @@ describe('BrowseShellComponent capability boundary', () => {
           },
         },
         { provide: LayoutService, useValue: { layout } },
+        ...extra,
       ],
     }).compileComponents();
     http = TestBed.inject(HttpTestingController);
-  });
+  }
 
   afterEach(() => {
     try {
@@ -203,6 +209,37 @@ describe('BrowseShellComponent capability boundary', () => {
     expect(navigate).toHaveBeenCalledWith(['/view', 'library', 'one.dng']);
   });
 
+  it('offers Enter-to-Preview to a host that handles photo opens, and opens what it declines', async () => {
+    const focused = { id: 'library:one.dng', filename: 'one.dng' } as Asset;
+    const offered: Asset[] = [];
+    let claims = true;
+    TestBed.resetTestingModule();
+    await configureShell([
+      provideAssetOpenHandler(() => (asset) => {
+        offered.push(asset);
+        return claims;
+      }),
+    ]);
+    const fixture = TestBed.createComponent(BrowseShellComponent);
+    fixture.detectChanges();
+    vi.spyOn(fixture.componentInstance.state, 'focusedAssetId').mockReturnValue(focused.id);
+    vi.spyOn(fixture.componentInstance.state, 'focusedAsset').mockReturnValue(focused);
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const enter = () => {
+      const event = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+      document.dispatchEvent(event);
+      return event;
+    };
+
+    expect(enter().defaultPrevented).toBe(true);
+    expect(offered).toEqual([focused]);
+    expect(navigate).not.toHaveBeenCalled();
+
+    claims = false;
+    enter();
+    expect(navigate).toHaveBeenCalledWith(['/view', 'library', 'one.dng']);
+  });
+
   describe('modifier chords (#5626)', () => {
     const focusedAsset: Asset = {
       id: 'library:2026/IMG_0001.CR3',
@@ -291,41 +328,22 @@ describe('BrowseShellComponent capability boundary', () => {
     clearPreferences();
     const startEditing = vi.fn();
     TestBed.resetTestingModule();
-    await TestBed.configureTestingModule({
-      imports: [BrowseShellComponent],
-      providers: [
-        provideRouter([]),
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        provideHostedWorkspace(),
-        {
-          provide: PERSISTED_BATCH_SYNC,
-          useValue: {
-            progress: signal(null),
-            lastSummary: signal(null),
-            error: signal(null),
-            remaining: signal([]),
-            needsReconnect: signal(false),
-          },
+    await configureShell([
+      {
+        provide: ASSET_RENAME_CAPABILITY,
+        useValue: {
+          editingAssetId: signal(null),
+          error: signal(null),
+          busy: signal(false),
+          collision: signal(null),
+          disabledReason: () => null,
+          startEditing,
+          cancel: vi.fn(),
+          commit: vi.fn(),
+          resolveCollision: vi.fn(),
         },
-        { provide: LayoutService, useValue: { layout } },
-        {
-          provide: ASSET_RENAME_CAPABILITY,
-          useValue: {
-            editingAssetId: signal(null),
-            error: signal(null),
-            busy: signal(false),
-            collision: signal(null),
-            disabledReason: () => null,
-            startEditing,
-            cancel: vi.fn(),
-            commit: vi.fn(),
-            resolveCollision: vi.fn(),
-          },
-        },
-      ],
-    }).compileComponents();
-    http = TestBed.inject(HttpTestingController);
+      },
+    ]);
     const fixture = TestBed.createComponent(BrowseShellComponent);
     fixture.detectChanges();
     const state = fixture.componentInstance.state;

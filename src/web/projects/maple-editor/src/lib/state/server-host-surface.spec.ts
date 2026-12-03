@@ -3,13 +3,17 @@
 // way a host imports it, through the entry points, so an export or a member
 // that goes missing fails this spec instead of failing the host later.
 
+import { Component, input, reflectComponentType } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
+  ASSET_OPEN_HANDLER,
+  AssetGridComponent,
   BatchPreviewService,
   CURRENT_WHITE_BALANCE_SCALE_VERSION,
   CanvasColorSpacePref,
+  FOLDER_TREE_EXTENSIONS,
   LIBRARY_SOURCE,
   LibrarySelection,
   LibraryStateService,
@@ -22,6 +26,8 @@ import {
   XmpAdjustmentRestoreService,
   cacheLensProfile,
   lensProfileDigest,
+  provideAssetOpenHandler,
+  provideFolderTreeExtensions,
   stackFromSearchWire,
   stackTiles,
   thumbLoadBound,
@@ -29,9 +35,14 @@ import {
 } from '@maple-editor';
 import type {
   ApiFolder,
+  Asset,
+  AssetGridToolbarMode,
+  AssetOpenHandler,
   FolderListing,
+  FolderTreeExtensions,
   LibrarySource,
   SearchStackWire,
+  SelectedFolderAccessoryInputs,
   StackCompanion,
   StackTile,
 } from '@maple-editor';
@@ -50,6 +61,15 @@ import { FOLDER_LISTING_CACHE, type FolderListingCacheApi } from './folder-listi
 import { provideInTestServerWorkspace } from '../workspace/testing/in-test-server-workspace';
 
 type HostTypes = [SearchStackWire, StackCompanion, StackTile, PlotFrame];
+
+@Component({ standalone: true, template: '' })
+class HostSlot {}
+
+@Component({ standalone: true, template: '{{ address() }} {{ depth() }}' })
+class HostFolderAccessory {
+  readonly address = input.required<SelectedFolderAccessoryInputs['address']>();
+  readonly depth = input.required<SelectedFolderAccessoryInputs['depth']>();
+}
 
 function folder(patch: Partial<ApiFolder>): ApiFolder {
   return {
@@ -222,5 +242,31 @@ describe('what a server-backed host builds on', () => {
     expect(pref.isExplicit()).toBe(false);
     pref.set('srgb');
     expect(pref.isExplicit()).toBe(true);
+  });
+
+  it('takes a view under the selected folder row, a photo-open handler and a toolbar mode', () => {
+    const opened: Asset[] = [];
+    const handler: AssetOpenHandler = (asset) => opened.push(asset) > 0;
+    const extensions: FolderTreeExtensions = {
+      header: HostSlot,
+      body: HostSlot,
+      selectedFolderAccessory: HostFolderAccessory,
+    };
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [provideFolderTreeExtensions(extensions), provideAssetOpenHandler(() => handler)],
+    });
+
+    expect(TestBed.inject(FOLDER_TREE_EXTENSIONS)?.selectedFolderAccessory).toBe(
+      HostFolderAccessory,
+    );
+    const asset = { id: 'lib:a.dng' } as Asset;
+    expect(TestBed.inject(ASSET_OPEN_HANDLER)?.(asset)).toBe(true);
+    expect(opened).toEqual([asset]);
+
+    const modes: AssetGridToolbarMode[] = ['full', 'compact', 'hidden'];
+    const gridInputs = reflectComponentType(AssetGridComponent)?.inputs ?? [];
+    expect(gridInputs.map((gridInput) => gridInput.templateName)).toContain('toolbar');
+    expect(modes).toHaveLength(3);
   });
 });
