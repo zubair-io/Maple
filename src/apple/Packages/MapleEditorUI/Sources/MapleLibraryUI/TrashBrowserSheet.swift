@@ -58,10 +58,12 @@ struct TrashBrowserSheet: View {
       }
 
       if let notice {
-        MuiToast(variant: .info, message: notice, autoDismissMs: nil, dismissed: { self.notice = nil })
-          .id(notice)
-          .padding(10)
-          .accessibilityIdentifier("trashBrowser.notice")
+        MuiToast(
+          variant: .info, message: notice, autoDismissMs: nil, dismissed: { self.notice = nil }
+        )
+        .id(notice)
+        .padding(10)
+        .accessibilityIdentifier("trashBrowser.notice")
       }
 
       content
@@ -76,7 +78,7 @@ struct TrashBrowserSheet: View {
       }
       .padding(16)
     }
-    .frame(minWidth: 460, minHeight: 380)
+    .sheetMinimumSize(width: 460, height: 380)
     .task(id: context.id) { await reload() }
     // `presenting:` (review finding, jules): SwiftUI runs the dialog's
     // dismissal — which flips `isPresented` false and, via our
