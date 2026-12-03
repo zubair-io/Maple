@@ -8,7 +8,7 @@ public enum WorkflowPublication: Equatable, Sendable {
 
   /// Recognize an accepted command even when its acknowledgement was lost.
   /// The immutable UUID must identify the identical payload, never a different edit.
-  func acknowledged(
+  public func acknowledged(
     in current: String?, variantId: String = WorkflowContract.primaryVariantID
   ) throws -> Bool {
     guard let current else { return false }
@@ -30,7 +30,7 @@ public enum WorkflowPublication: Equatable, Sendable {
     return true
   }
 
-  package func output(current: String?, variantId: String = WorkflowContract.primaryVariantID) throws
+  public func output(current: String?, variantId: String = WorkflowContract.primaryVariantID) throws
     -> String
   {
     if try acknowledged(in: current, variantId: variantId), let current { return current }

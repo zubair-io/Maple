@@ -5,7 +5,7 @@ import RawPipeline
 public struct WorkflowSidecarError: Error, LocalizedError {
   public let message: String
 
-  package init(message: String) {
+  public init(message: String) {
     self.message = message
   }
   public var errorDescription: String? { message }
@@ -22,7 +22,7 @@ public enum WorkflowSidecarCore {
   }
 
   /// Editor stores bind an immutable branch identity (#4063); legacy XMP is primary only.
-  package static func variantWorkflow(xmp: String, variantId: String) throws -> SidecarWorkflow? {
+  public static func variantWorkflow(xmp: String, variantId: String) throws -> SidecarWorkflow? {
     guard xmp.range(of: WorkflowContract.markupPattern, options: .regularExpression) != nil else {
       guard variantId == WorkflowContract.primaryVariantID else {
         throw WorkflowSidecarError(message: "The named variant has no workflow identity.")
@@ -66,12 +66,12 @@ public enum WorkflowSidecarCore {
       WorkflowHistoryCursor.self, from: Data(convert(.cursor, xmp).utf8))
   }
   /// Whether two sidecars hold the same adjustments, whatever their Workflow records or layout.
-  package static func holdSameAdjustments(_ first: String?, _ second: String?) throws -> Bool {
+  public static func holdSameAdjustments(_ first: String?, _ second: String?) throws -> Bool {
     guard let first, let second else { return first == nil && second == nil }
     return try first == second || checkpoint(xmp: first) == checkpoint(xmp: second)
   }
   /// `parentId` for the next entry a writer commits on top of `xmp` ("" with no history).
-  package static func headId(xmp: String?, variantId: String) throws -> String {
+  public static func headId(xmp: String?, variantId: String) throws -> String {
     guard let xmp else { return "" }
     return try variantWorkflow(xmp: xmp, variantId: variantId)?.history.last?.id ?? ""
   }
@@ -183,7 +183,7 @@ public struct WorkflowHistoryCursor: Decodable, Equatable, Sendable {
 
 extension WorkflowContract {
   /// `writer` label of every history entry this host records.
-  package static let appleWriter = "apple"
+  public static let appleWriter = "apple"
 }
 
 extension WorkflowHistoryEntry {

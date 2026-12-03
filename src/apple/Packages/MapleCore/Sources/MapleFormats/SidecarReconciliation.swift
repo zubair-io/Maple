@@ -10,7 +10,7 @@ public struct ReconciledSidecar: Equatable, Sendable {
   public let model: AdjustmentModel
   public let culling: CullingState
 
-  package init(xml: String, model: AdjustmentModel, culling: CullingState) {
+  public init(xml: String, model: AdjustmentModel, culling: CullingState) {
     self.xml = xml
     self.model = model
     self.culling = culling
@@ -42,14 +42,14 @@ package protocol AdoptionSettlingStore: ReconcilingSidecarStoreProtocol, Workflo
 }
 
 /// Fan-out of reconciled publications, owned by the publishing actor.
-package final class SidecarReconciliationHub: @unchecked Sendable {
+public final class SidecarReconciliationHub: @unchecked Sendable {
   private let lock = NSLock()
   private var subscribers: [UInt64: AsyncStream<ReconciledSidecar>.Continuation] = [:]
   private var nextID: UInt64 = 0
 
-  package init() {}
+  public init() {}
 
-  package func subscribe() -> AsyncStream<ReconciledSidecar> {
+  public func subscribe() -> AsyncStream<ReconciledSidecar> {
     AsyncStream { continuation in
       let id = register(continuation)
       continuation.onTermination = { [weak self] _ in self?.remove(id) }
@@ -69,9 +69,9 @@ package final class SidecarReconciliationHub: @unchecked Sendable {
     lock.withLock { _ = subscribers.removeValue(forKey: id) }
   }
 
-  var hasSubscribers: Bool { lock.withLock { !subscribers.isEmpty } }
+  public var hasSubscribers: Bool { lock.withLock { !subscribers.isEmpty } }
 
-  package func publish(_ document: ReconciledSidecar) {
+  public func publish(_ document: ReconciledSidecar) {
     let current = lock.withLock { Array(subscribers.values) }
     for continuation in current { continuation.yield(document) }
   }

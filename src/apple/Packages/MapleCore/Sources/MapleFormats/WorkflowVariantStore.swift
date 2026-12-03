@@ -7,7 +7,7 @@ public struct WorkflowVariantSidecar: Sendable {
   public let workflow: SidecarWorkflow?
   public let exists: Bool
 
-  package init(variantId: String, filename: String, workflow: SidecarWorkflow?, exists: Bool) {
+  public init(variantId: String, filename: String, workflow: SidecarWorkflow?, exists: Bool) {
     self.variantId = variantId
     self.filename = filename
     self.workflow = workflow
