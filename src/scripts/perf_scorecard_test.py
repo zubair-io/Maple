@@ -160,9 +160,9 @@ def test_exit_code_rules():
     assert sc.exit_code([row(sc.OVER_LIMIT), row("NOT MEASURED (x)")]) == 1
 
 
-def test_default_targets_are_all_five_and_runs_default_to_five():
+def test_default_targets_are_all_four_and_runs_default_to_five():
     args = sc.parse_args([])
-    assert args.targets == list(sc.TITLES) and len(args.targets) == 5
+    assert args.targets == list(sc.TITLES) and len(args.targets) == 4
     assert args.runs == 5
 
 
@@ -247,7 +247,8 @@ def test_committed_budgets_hold_every_limit_the_scorecard_reads():
     budgets = json.loads((sc.REPO_ROOT / sc.SCORECARD_BUDGETS).read_text())
     limits = {t: sc.limits_for(t, budgets, KEY)[0] for t in sc.TITLES}
     assert limits["preview"] == 150
-    assert limits["cold_launch"] == 1000 and limits["lan_thumbnails"] == 2000
+    assert set(budgets["targets"]) == set(sc.TITLES)
+    assert limits["cold_launch"] == 1000
     assert budgets["targets"]["grid_scroll"]["limitDroppedFrames"] == 0
     assert budgets["targets"]["export"]["limitFractionOfBaseline"] == 0.7
     this_machine = {t: sc.limits_for(t, budgets, KEY) for t in sc.TITLES}

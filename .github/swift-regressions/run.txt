@@ -522,9 +522,6 @@ ScrollRunFolderTests
 # Lazy Browse edit sessions (#6130): the per-photo observed buffer that holds
 # scrolled-past cells' sessions outside the shared dictionary. Pure in-memory.
 BrowseSessionBufferTests
-# LAN candidates probed in order, address only after the hostname fails (#6181): injected probes, no network.
-# A working LAN route survives a re-check; no status published mid-probe (#6181): injected probes and clock.
-# Network-path-change re-probe of LAN addresses (#6036): injected probes, activity and clock.
 # Preview read at the canonical sidecar path (#6070): one 8x4 AVIF in a temp folder,
 # with the source file and its freshness stamp the writer records.
 MapleSidecarPreviewReadTests

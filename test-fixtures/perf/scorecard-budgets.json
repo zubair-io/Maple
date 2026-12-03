@@ -33,9 +33,6 @@
     "cold_launch": {
       "limitMs": 1000
     },
-    "lan_thumbnails": {
-      "limitMs": 2000
-    },
     "grid_scroll": {
       "limitDroppedFrames": 0
     }
