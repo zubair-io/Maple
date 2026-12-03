@@ -142,6 +142,7 @@ library.environment(
 - **`onOpenAsset`** is asked on a photo tap before the grid opens it. Returning `true` means the app handled the tap. The photo is selected either way.
 - **`selectedFolderAccessory`** is drawn under the selected folder's row in the sources tree, given the folder and the row's depth.
 - **`sourceSections`** draws the app's own sections of the sources tree, after Maple's, and is given the tree's selection binding. See "The app's own rows in the sources tree" below.
+- **`infoAccessory`** is drawn at the end of the Info pane, given the photo the pane shows: the place for what only the app knows about that photo. Maple's own presentations of the pane (the inspector, the sheet and the popover over a preview) carry the slots across for it.
 
 `BrowseViewModel.currentFolderURL` says which local folder is on screen: it is set when `loadFolder(url:)` starts listing a folder and is nil for every other source, as soon as any other load begins, and when the listing fails. So a header never stands in for a load error: the grid's own error and Retry show instead. It is observed, so a view that reads it follows the folder.
 

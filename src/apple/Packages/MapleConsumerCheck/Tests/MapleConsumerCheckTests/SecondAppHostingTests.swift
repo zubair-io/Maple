@@ -211,6 +211,24 @@ final class SecondAppHostingTests: XCTestCase {
     host(SecondAppBadgedGrid(source: source, assets: browse.assets))
   }
 
+  func testTheInfoPaneAsksTheAppForItsOwnPartAboutThePhotoItShows() {
+    let reference = SecondAppAssetReference(account: "second.test/ada", serverID: 61)
+    let asset = AssetRef(
+      displayName: "61.dng", hintExtension: "dng", stableID: "61",
+      thumbnailProvenance: .remote(origin: "second.test/ada"), hostReference: reference,
+      bytesProvider: { throw CancellationError() })
+    var asked: [SecondAppAssetReference] = []
+
+    host(
+      SecondAppInfoPane(session: EditSession(asset: asset)) { reference in
+        asked.append(reference)
+        return "Seen by 3 people"
+      })
+
+    XCTAssertFalse(asked.isEmpty, "the pane drew the app's part")
+    XCTAssertEqual(Set(asked), [reference], "and asked about the photo it shows")
+  }
+
   func testAnotherAppsSinkReceivesTheDevelopedPreviewOfItsOwnAsset() async throws {
     actor ServerPreviews: DisplayPreviewSink {
       private(set) var uploads: [Data] = []

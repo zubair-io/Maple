@@ -85,6 +85,8 @@ public struct InfoPanelView: View {
     self.onClose = onClose
   }
 
+  @Environment(\.libraryHostSlots) private var hostSlots
+
   private var asset: AssetRef? { session?.asset }
 
   public var body: some View {
@@ -132,6 +134,9 @@ public struct InfoPanelView: View {
         }
         CameraLocationGrid(asset: session?.asset, cameraSupport: session?.cameraSupport)
         KeywordChipsRow(session: session)
+        if let asset, let infoAccessory = hostSlots.infoAccessory {
+          infoAccessory(asset)
+        }
       }
       .padding(MapleTokens.Spacing.panelInset)
       // 16pt bottom inset on the sheet so the last chip row clears the
