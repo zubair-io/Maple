@@ -61,7 +61,7 @@ struct AssetTrashResultSheet: View {
       }
       .padding(16)
     }
-    .frame(minWidth: 420, minHeight: 320)
+    .sheetMinimumSize(width: 420, height: 320)
   }
 
   @ViewBuilder
