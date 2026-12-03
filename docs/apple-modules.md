@@ -296,6 +296,12 @@ An edit session saves through a sidecar store. A local file has Maple's own; an 
 
 `WorkflowSidecarCore` is the shared engine these use, so every store merges and records history the same way: `reconcile`, `holdSameAdjustments`, `headId`, `variantWorkflow`, `checkpoint`, `commit`. A store reports a refusal with `WorkflowSidecarError(message:)`.
 
+Three things every such store owes the document it replaces, each shown by `SecondAppSidecarStore` in the consumer check against real sidecar files:
+
+- **Keep what the editor does not model.** A save serializes with the metadata and `XMPParser.parsePassthrough` of the document it replaces, and embeds that document's workflow record again, so snapshots, history and another app's fields outlive it.
+- **Record a real edit.** `commitSemantic` appends a `WorkflowHistoryEntry` with `WorkflowSidecarCore.commit`: its parent is `headId` of the document, its checkpoint is `checkpoint` of what is being saved, its writer is `WorkflowContract.appleWriter`.
+- **Merge a stale save.** When the stored document is no longer the one the editor read, and the two do not `holdSameAdjustments`, the save is `reconcile`d onto it and published through the hub.
+
 ### Reopening the app's own source on the next launch
 
 Maple saves the last source and reopens it on cold start. An app's source is saved as `SourceSelection.host(kind:payload:)`: `kind` names whose it is, and `payload` is JSON the app wrote. Maple stores the bytes and hands them back; it never reads them.
