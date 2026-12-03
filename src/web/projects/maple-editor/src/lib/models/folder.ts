@@ -66,3 +66,16 @@ export interface GridFolderItem {
   absPath?: string;
   parentSourceId: string;
 }
+
+/** Depth-first search for the entry with `id` in a sidebar tree. */
+export function findSidebarEntry(
+  entries: readonly SidebarEntry[],
+  id: string,
+): SidebarEntry | null {
+  for (const e of entries) {
+    if (e.id === id) return e;
+    const hit = e.children ? findSidebarEntry(e.children, id) : null;
+    if (hit) return hit;
+  }
+  return null;
+}

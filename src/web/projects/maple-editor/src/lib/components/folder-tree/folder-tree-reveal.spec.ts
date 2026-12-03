@@ -89,14 +89,14 @@ describe('FolderTreeComponent — a folder selected before the tree reached it',
 
   afterEach(clearPrefKeys);
 
-  async function render(withAccessory: boolean) {
+  async function render(withAccessory: boolean, cached: Record<string, FolderListing> = {}) {
     const source: LibrarySource = {
       listFolder,
       imageBlob: () => new Promise<Blob>(() => undefined),
       thumbBlob: () => Promise.resolve(null),
       previewBlob: () => Promise.resolve(null),
     };
-    const memory = new Map<string, FolderListing>();
+    const memory = new Map<string, FolderListing>(Object.entries(cached));
     const listingCache: FolderListingCacheApi = {
       peek: (address) => memory.get(address) ?? null,
       get: () => Promise.resolve(null),
@@ -189,5 +189,78 @@ describe('FolderTreeComponent — a folder selected before the tree reached it',
       expect(accessories(fixture).map((a) => a.textContent)).toEqual(['lib:2026/Trip at 2']);
     });
     expect(rowFor(fixture, '2026').getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('waits for the network listing when a cached one painted first and lacks the next folder', async () => {
+    // The root's cached listing predates 2026; its network read is held back.
+    let releaseRoot!: () => void;
+    const rootHeld = new Promise<void>((resolve) => (releaseRoot = resolve));
+    listFolder.mockImplementation(async (addr) => {
+      const key = `${addr.slug}:${addr.relPath}`;
+      if (key === 'lib:') await rootHeld;
+      const listing = LISTINGS[key];
+      if (!listing) throw new Error('missing');
+      return listing;
+    });
+    const { fixture, state } = await render(true, { 'lib:': listingOf('lib:', ['2025']) });
+    state.loadFolderTree();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(rowFor(fixture, '2025')).toBeTruthy();
+    });
+
+    // The cached root painted (2025 only) and the root reads as loaded while
+    // its network listing is pending; a reveal now must wait for that listing.
+    state.openSelfHostedSubfolder('2026/Trip', 'lib:2026/Trip');
+    // Let the reveal walk as far as it can on the cached listing first.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    releaseRoot();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(accessories(fixture).map((a) => a.textContent)).toEqual(['lib:2026/Trip at 2']);
+    });
+    expect(rowFor(fixture, 'Day 1')).toBeTruthy();
+  });
+
+  it('waits for a chevron load whose cached listing painted first and lacks the next folder', async () => {
+    // 2026's cached listing predates Trip; its network read is held back.
+    let release2026!: () => void;
+    const held = new Promise<void>((resolve) => (release2026 = resolve));
+    listFolder.mockImplementation(async (addr) => {
+      const key = `${addr.slug}:${addr.relPath}`;
+      if (key === 'lib:2026') await held;
+      const listing = LISTINGS[key];
+      if (!listing) throw new Error('missing');
+      return listing;
+    });
+    const { fixture, state } = await render(true, {
+      'lib:2026': listingOf('lib:2026', ['Spring']),
+    });
+    state.loadFolderTree();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(rowFor(fixture, '2026')).toBeTruthy();
+    });
+
+    // Expanding 2026 paints the cached listing (Spring only) and marks the row
+    // loaded while the network listing is still pending.
+    // What the row's chevron does.
+    state.setFolderOpen('lib:2026', true);
+    state.expandFsFolder({ id: 'lib:2026' });
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(rowFor(fixture, 'Spring')).toBeTruthy();
+    });
+
+    state.openSelfHostedSubfolder('2026/Trip', 'lib:2026/Trip');
+    // Let the reveal walk as far as it can on the cached listing first.
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    release2026();
+
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(accessories(fixture).map((a) => a.textContent)).toEqual(['lib:2026/Trip at 2']);
+    });
   });
 });
