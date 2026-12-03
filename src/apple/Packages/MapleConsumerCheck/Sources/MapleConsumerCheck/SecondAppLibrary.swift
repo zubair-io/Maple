@@ -107,11 +107,12 @@ public struct SecondAppServerSection: View {
 
   @Binding var selection: LibrarySelection
 
-  let onDropPhotos: (Set<AssetRef.ID>, Row) -> Void
+  /// Whether the app took photos dropped on a row; with none, it declines.
+  let onDropPhotos: (Set<AssetRef.ID>, Row) -> Bool
 
   public init(
     selection: Binding<LibrarySelection>,
-    onDropPhotos: @escaping (Set<AssetRef.ID>, Row) -> Void = { _, _ in }
+    onDropPhotos: @escaping (Set<AssetRef.ID>, Row) -> Bool = { _, _ in false }
   ) {
     _selection = selection
     self.onDropPhotos = onDropPhotos
