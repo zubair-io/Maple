@@ -38,13 +38,7 @@
     }
 
     private var canRenameOrMove: Bool {
-      guard hasSelection,
-        !(vm.currentSource is PhotoKitSource),
-        !selectedAssets.contains(where: { $0.thumbnailProvenance == .photoKit })
-      else { return false }
-      return selectedAssets.allSatisfy { $0.primaryURL != nil }
-        || (vm.currentSource is SMBSource
-          && selectedAssets.allSatisfy { $0.primaryURL == nil && $0.thumbnailProvenance == .smb })
+      SelectionFileCapability.canRenameOrMove(selectedAssets, from: vm.currentSource)
     }
 
     private var canExport: Bool {

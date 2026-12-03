@@ -11,7 +11,7 @@ import MapleLibrary
 /// Here") landed. One case per source kind the source tree shows today.
 /// PhotoKit deliberately has no case — the design doc: "PhotoKit is not a
 /// drag source or target" — so a PhotoKit row never constructs one of
-/// these in the first place.
+/// these in the first place. A source of the app's own has one case, `.host`.
 public enum AssetDropDestination: Equatable {
     /// `rootBookmark` is the nearest saved ancestor's security-scope
     /// bookmark — the same value `FolderTreeRow` already threads to every
@@ -20,6 +20,9 @@ public enum AssetDropDestination: Equatable {
     /// SMB has no subfolder tree in the sidebar yet (#2697), so the only
     /// valid SMB drop target is the connected share's root.
     case smb(share: SMBCredentialStore.SavedShare)
+    /// A folder of a source the app supplies, named by that source's own
+    /// value. The app's shell carries out the drop.
+    case host(AnyHashable)
 }
 
 /// The SMB connection and browsed share a drop batch started on (#4987).

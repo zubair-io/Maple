@@ -23,6 +23,8 @@ public struct FolderMovePrompt: Identifiable {
   public enum Target {
     case local(folderURL: URL, rootBookmark: Data)
     case smb(share: SMBCredentialStore.SavedShare, path: String)
+    /// A folder of a source the app supplies, named by that source's own value.
+    case host(AnyHashable)
   }
 
   public let id = UUID()

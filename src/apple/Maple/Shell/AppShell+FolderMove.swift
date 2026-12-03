@@ -83,6 +83,8 @@ extension AppShell {
         folderURL, into: URL(fileURLWithPath: destinationID), rootBookmark: rootBookmark)
     case .smb(let share, let path):
       moveSMBFolder(path, into: destinationID, share: share)
+    case .host:
+      return
     }
   }
 

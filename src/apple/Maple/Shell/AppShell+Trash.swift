@@ -174,6 +174,8 @@ extension AppShell {
         case .smb(let share):
             guard let source = await connectedTrashSMBSource(for: share) else { return [] }
             return ((try? await source.listTrash()) ?? []).map(TrashBrowserRow.init(local:))
+        case .host:
+            return []
         }
     }
 
@@ -193,6 +195,8 @@ extension AppShell {
                            originalRelativePath: row.displayName, trashedDate: row.trashedDate, size: row.size)
             )) != nil
             return ok ? .succeeded : .failed("")
+        case .host:
+            return .failed("")
         }
     }
 
@@ -217,6 +221,8 @@ extension AppShell {
             } catch {
                 return .failed("")
             }
+        case .host:
+            return .failed("")
         }
     }
 

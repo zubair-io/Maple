@@ -81,6 +81,7 @@ struct AssetTrashResultSheet: View {
       switch destination {
       case .osTrash: return "Moved to the Trash (Finder)"
       case .mapleTrash: return "Moved to Maple's Trash"
+      case .host(let description): return description
       }
     case .failed(let message):
       return message

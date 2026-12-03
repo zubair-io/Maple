@@ -10,11 +10,15 @@ import MapleLibrary
 public enum TrashBrowserContext: Identifiable {
     case local(libraryRoot: URL, rootBookmark: Data, displayName: String)
     case smb(SMBCredentialStore.SavedShare)
+    /// The trash of a source the app supplies, named by that source's own
+    /// value, with the title the browser shows.
+    case host(AnyHashable, title: String)
 
     public var id: String {
         switch self {
         case .local(let root, _, _): return "local:\(root.path)"
         case .smb(let share): return "smb:\(share.host)/\(share.share)"
+        case .host(let reference, _): return "host:\(reference.base)"
         }
     }
 
@@ -22,6 +26,7 @@ public enum TrashBrowserContext: Identifiable {
         switch self {
         case .local(_, _, let displayName): return displayName
         case .smb(let share): return "\(share.host) / \(share.share)"
+        case .host(_, let title): return title
         }
     }
 }
