@@ -336,6 +336,8 @@ What the packages hold for move and trash is the vocabulary the shared sheets an
 
 The sheets hand the value back and never read it. Carrying out the move or the trash is the app's.
 
+The Trash browser lists what the app loads into it. A row for an item in the app's own source is `TrashBrowserRow(id:displayName:trashedDate:size:originalRelativePath:)`, with whatever id the app needs to find the item again. Each row action answers a `TrashRowActionOutcome`; besides `.succeeded` and `.failed`, a source that needs them has `.kept(notice:)` (the trashed copy is gone but the photo is still in the library) and `.stale(reason:)` (the item was restored or purged elsewhere since the list loaded). Both take the row off the list and say why. Passing `onRestoreFolder` to `assetTrashSheets` groups the list by the folder each item was trashed from and gives each group a Restore Folder button; without it the list is flat, as it is for Maple's own sources.
+
 `SelectionFileCapability.canRenameOrMove(_:from:)` is the one check behind the phone selection bar's Rename and Move buttons: local files and connected SMB photos can, Photos never can, and anything else can only when its source conforms to `SourceFileOperations`.
 
 ### Saving a remote photo's edits

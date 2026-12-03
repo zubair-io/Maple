@@ -26,6 +26,15 @@ public struct SecondAppFileSheets: View {
   let folder: SecondAppServerFolder
   let onMove: (SecondAppServerFolder, String) -> Void
 
+  /// What the second app's server holds in its trash, as Maple's rows.
+  public static func trashRows(_ trashed: [(serverID: Int, path: String)]) -> [TrashBrowserRow] {
+    trashed.map {
+      TrashBrowserRow(
+        id: String($0.serverID), displayName: ($0.path as NSString).lastPathComponent,
+        trashedDate: nil, size: 0, originalRelativePath: $0.path)
+    }
+  }
+
   public init(
     folder: SecondAppServerFolder, onMove: @escaping (SecondAppServerFolder, String) -> Void
   ) {
@@ -50,10 +59,11 @@ public struct SecondAppFileSheets: View {
       }
       .assetTrashSheets(
         results: $trashResults, trashBrowserContext: $trashBrowser,
-        onLoad: { [] },
-        onRestore: { _ in .succeeded },
-        onPermanentlyDelete: { _ in .failed("The server keeps its trash for 30 days.") },
-        onDismissBrowser: {})
+        onLoad: { Self.trashRows([(91, "2026/Trip/91.dng"), (92, "92.dng")]) },
+        onRestore: { _ in .stale(reason: "This photo was already restored on another device.") },
+        onPermanentlyDelete: { _ in .kept(notice: "Another copy of this photo is still in the library.") },
+        onDismissBrowser: {},
+        onRestoreFolder: { _ in .succeeded })
   }
 }
 
