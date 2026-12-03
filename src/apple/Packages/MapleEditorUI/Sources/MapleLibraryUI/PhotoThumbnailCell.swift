@@ -127,9 +127,7 @@ public struct PhotoThumbnailCell: View {
   /// "<name>, selected / not selected" announcement BrowseGrid had before the
   /// shared-cell migration. Single-select mode announces just the name.
   private var accessibilityLabelText: String {
-    let name = item.overlays.livePhoto == nil ? item.displayName : "\(item.displayName), Live Photo"
-    guard let checked = multiSelectChecked else { return name }
-    return "\(name), \(checked ? "selected" : "not selected")"
+    item.accessibilityLabel(multiSelectChecked: multiSelectChecked)
   }
 
   /// Selection hint, multi-select only. Empty (no hint) in single-select
