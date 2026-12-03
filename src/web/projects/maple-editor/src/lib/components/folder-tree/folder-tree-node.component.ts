@@ -36,6 +36,7 @@ import {
   input,
   output,
 } from '@angular/core';
+import { NgComponentOutlet } from '@angular/common';
 import { CdkDrag, CdkDragDrop, CdkDropList, DragDropModule } from '@angular/cdk/drag-drop';
 import { LibraryStateService } from '../../state/library-state.service';
 import { SidebarEntry } from '../../models/folder';
@@ -47,6 +48,10 @@ import { isCopyModifierEvent } from '../../workspace/capabilities/drag-move-plat
 import type { AssetDragData } from '../../workspace/capabilities/asset-drag-data';
 import { MuiTreeRowComponent } from '@maple-ui';
 import { deriveFolderRows } from './folder-tree-row';
+import {
+  FOLDER_TREE_EXTENSIONS,
+  type SelectedFolderAccessoryInputs,
+} from './folder-tree-extension';
 
 /** Touch long-press → context menu. Same constants
  * `folder-tree.component.ts` used before this extraction. */
@@ -64,7 +69,12 @@ export interface FolderCrudRequestEvent {
 @Component({
   selector: 'app-folder-tree-node',
   standalone: true,
-  imports: [DragDropModule, MuiTreeRowComponent, forwardRef(() => FolderTreeNodeComponent)],
+  imports: [
+    DragDropModule,
+    MuiTreeRowComponent,
+    NgComponentOutlet,
+    forwardRef(() => FolderTreeNodeComponent),
+  ],
   templateUrl: './folder-tree-node.component.html',
   host: { class: 'block' },
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -73,6 +83,8 @@ export class FolderTreeNodeComponent {
   private readonly state = inject(LibraryStateService);
   private readonly crudEnabled = inject(FOLDER_CRUD) !== null;
   protected readonly dragMove = inject(DRAG_MOVE_CAPABILITY);
+  protected readonly selectedFolderAccessory =
+    inject(FOLDER_TREE_EXTENSIONS)?.selectedFolderAccessory ?? null;
 
   readonly node = input.required<SidebarEntry>();
   readonly level = input(0);
@@ -86,6 +98,10 @@ export class FolderTreeNodeComponent {
 
   private longPressTimer: ReturnType<typeof setTimeout> | null = null;
   private longPressStart: { x: number; y: number } | null = null;
+
+  protected readonly accessoryInputs = computed(
+    (): SelectedFolderAccessoryInputs => ({ address: this.node().id, depth: this.level() }),
+  );
 
   protected readonly hasLoadedChildren = computed(() => (this.node().children?.length ?? 0) > 0);
   protected readonly canExpand = computed(() => !!this.node().absPath || this.hasLoadedChildren());

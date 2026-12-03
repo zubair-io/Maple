@@ -90,7 +90,8 @@ The library holds no HTTP client code for a server. It reaches a server only thr
 | `SUBJECT_MASK_SERVER`                            | `masks/subject-mask-server.ts`                                                    | People detection and mask rasters by digest                                                                                                                                  | `null`                                       |
 | `PERSISTED_BATCH_SYNC`                           | `editor/copy-paste/persisted-batch-sync.ts`                                       | Server-side batch paste jobs                                                                                                                                                 | not provided                                 |
 | `EXPORT_RECIPE_SERVER`                           | `export/export-recipe-server.ts`                                                  | Server-side export recipes                                                                                                                                                   | not provided                                 |
-| `FOLDER_TREE_EXTENSIONS`, `INFO_PANEL_EXTENSION` | `components/folder-tree/folder-tree-extension.ts`, `info/info-panel-extension.ts` | The host's own sidebar and Info panel additions                                                                                                                              | `null`                                       |
+| `FOLDER_TREE_EXTENSIONS`, `INFO_PANEL_EXTENSION` | `components/folder-tree/folder-tree-extension.ts`, `info/info-panel-extension.ts` | The host's own sidebar and Info panel additions, and a view under the selected folder's row (see below)                                                                      | `null`                                       |
+| `ASSET_OPEN_HANDLER`                             | `components/asset-grid/asset-open-handler.ts`                                     | A photo open from the grid, offered to the host first (see below)                                                                                                            | `null`: the grid opens Preview               |
 | `PREVIEW_VIDEO_ACCESS`                           | `shells/preview-shell/preview-video-access.ts`                                    | Video URLs for the preview                                                                                                                                                   | `null`                                       |
 
 Every token in this table is exported from the library's entry point, with the interface it carries and the types its signatures name; `tools/check_web_ports.py` (the `ui-architecture` CI job) fails a row whose file is not exported.
@@ -118,7 +119,44 @@ Ports are what the library asks a host for. A server-backed host also reaches in
 | Thumbnails and lens profiles              | `MAX_CONCURRENT_THUMB_LOADS`, `MULTIPLEXED_THUMB_LOADS`, `thumbLoadBound`, `cacheLensProfile`, `lensProfileDigest`                                                                                                                                       |
 | Drawing and drag helpers, from `maple-ui` | `PointerCaptureDragBase`, `isPointerDragMove`, `isPointerDragEnd`, `SizedCanvasPlotBase`, `beginSizedPlotDraw`, `watchAndDraw`, `resolveColor`, and the type `PlotFrame`                                                                                 |
 
+| Slots in the library views | `FolderTreeExtensions.selectedFolderAccessory` and the type `SelectedFolderAccessoryInputs`, `ASSET_OPEN_HANDLER`, `provideAssetOpenHandler` and the type `AssetOpenHandler`, and `AssetGridComponent`'s `toolbar` input with the type `AssetGridToolbarMode` |
+
 To add to this surface, export the name and add it to that spec in the same change. To remove from it, check the host first.
+
+### Slots in the library views
+
+A host builds its browse screen from the library's components and cannot edit their markup, so what it adds or changes goes through the three slots below, the web side of Apple's `LibraryHostSlots` ([apple-modules.md](apple-modules.md)). Each is off by default, and with none set the tree and the grid render exactly as Maple draws them; Hosted sets none. `folder-tree.component.spec.ts` and `asset-grid-host.spec.ts` cover both cases.
+
+**A view under the selected folder's row.** `FolderTreeExtensions.selectedFolderAccessory`, next to the existing `header` and `body`, is a component drawn under the selected row of the folder tree, before its child folders (Apple's `selectedFolderAccessory`). It receives the row as inputs (`SelectedFolderAccessoryInputs`): `address`, the same value as `LibraryStateService.selectedSourceId()`, and `depth`, 0 for a library root. A row indents 16px per depth, so content that reads as the folder's children sits at `depth + 1`. It moves with the selection and is not drawn while the selection is not a tree folder.
+
+```ts
+@Component({ selector: 'host-folder-items', template: '…' })
+class FolderItemsComponent {
+  readonly address = input.required<string>();
+  readonly depth = input.required<number>();
+}
+
+provideFolderTreeExtensions({
+  header: HostHeaderComponent,
+  body: HostBodyComponent,
+  selectedFolderAccessory: FolderItemsComponent,
+});
+```
+
+**A photo open the host may handle.** `ASSET_OPEN_HANDLER` is asked, with the `Asset`, when a photo in the grid is opened: a plain click on a tile, or Enter on the focused photo in Browse. Returning `true` means the host handled it and the grid does not open Preview; the photo is selected either way. Selection gestures (Cmd/Ctrl-click, Shift-click, any click in Select mode) are never offered. `provideAssetOpenHandler` takes a factory that runs in an injection context, so the handler can use the host's services (Apple's `onOpenAsset`).
+
+```ts
+provideAssetOpenHandler(() => {
+  const cards = inject(HostCardStore);
+  return (asset) => cards.openBesideGrid(asset);
+});
+```
+
+**How much toolbar the grid shows.** `<app-asset-grid [toolbar]="…">` takes an `AssetGridToolbarMode`. `full` (the default) is Maple's toolbar. `compact` fits a one-column grid: sort and filter as icon buttons, named and titled with their current value, and the bare count, with the full count in its title and for screen readers; the breadcrumb and the size slider are left out. `hidden` leaves the toolbar out. The filter's empty-state announcer stays in every mode.
+
+```html
+<app-asset-grid [toolbar]="narrow() ? 'compact' : 'full'" />
+```
 
 ### Live Photo tiles and clip playback
 

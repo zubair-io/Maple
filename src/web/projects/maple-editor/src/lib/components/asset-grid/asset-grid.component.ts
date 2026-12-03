@@ -18,6 +18,7 @@ import {
   computed,
   effect,
   inject,
+  input,
   signal,
 } from '@angular/core';
 import { Router } from '@angular/router';
@@ -43,6 +44,11 @@ import {
   type AssetDragData,
 } from '../../workspace/capabilities/asset-drag-data';
 import { TRASH_CAPABILITY } from '../../workspace/capabilities/trash-capability';
+import { ASSET_OPEN_HANDLER } from './asset-open-handler';
+
+/** `full` is Maple's toolbar. `compact` fits a one-column grid: sort and
+ * filter as icon buttons and the bare count. `hidden` leaves it out. */
+export type AssetGridToolbarMode = 'full' | 'compact' | 'hidden';
 
 export type GridItem = { kind: 'folder'; folder: GridFolderItem } | { kind: 'image'; asset: Asset };
 
@@ -118,8 +124,11 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
   itemWidth = (item: GridItem, row: GridRow): number =>
     item.kind === 'folder' ? FOLDER_TILE_WIDTH : item.asset.aspectRatio * row.height;
 
+  readonly toolbar = input<AssetGridToolbarMode>('full');
+
   readonly state = inject(LibraryStateService);
   private readonly router = inject(Router);
+  private readonly openHandler = inject(ASSET_OPEN_HANDLER);
   private readonly injector = inject(Injector);
   protected readonly dragMove = inject(DRAG_MOVE_CAPABILITY);
   private readonly trash = inject(TRASH_CAPABILITY);
@@ -264,6 +273,29 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
     this.gridRows().map((row) => row.height + row.spacingBelow),
   );
 
+  readonly sortLabel = computed(() => (this.state.sort() === 'date' ? 'Date' : 'Name'));
+  readonly sortAriaLabel = computed(() => `Sort: ${this.sortLabel()}`);
+
+  readonly filterEmptyStatus = computed(() =>
+    this.filterHidesAllPhotos() ? this.filterEmptyTitle() : '',
+  );
+
+  readonly countLabel = computed(() => {
+    const selected = this.state.selectedTotalCount();
+    if (selected > 0) return `${selected} selected`;
+    const folderCount = this.state.foldersInSelectedFolder().length;
+    const photoCount = this.state.assetsInSelectedFolder().length;
+    if (folderCount > 0 && photoCount > 0) return `${folderCount} folders · ${photoCount} photos`;
+    return folderCount > 0 ? `${folderCount} folders` : `${photoCount} photos`;
+  });
+
+  readonly compactCount = computed(() => {
+    const selected = this.state.selectedTotalCount();
+    if (selected > 0) return selected;
+    const photoCount = this.state.assetsInSelectedFolder().length;
+    return photoCount > 0 ? photoCount : this.state.foldersInSelectedFolder().length;
+  });
+
   filterLabel = computed(() => {
     const f = this.state.filter();
     if (f === 'picks') return 'Picks';
@@ -331,6 +363,7 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
     const range = e.shiftKey;
     this.state.selectAsset(asset.id, additive, range);
     if (additive || range) return;
+    if (this.openHandler?.(asset)) return;
 
     const sourceId = this.state.selectedSourceId();
     if (sourceId) {
