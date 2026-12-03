@@ -274,6 +274,24 @@ PhotoGrid(
 - `dragPayload` and `contextMenuItems` are per element and off by default. On the Mac, `CopyPhotosMenuItem(identifier:assets:)` is Maple's "Copy" for a context menu.
 - The grid does not scroll; put it in a `ScrollView`, with whatever headers the screen has around it.
 
+### The browse header over a screen of the app's own
+
+On the iPad the folder grid has no navigation bar: a header floats over it with the sidebar toggle, the title, the grid controls and Settings. A screen of the app's own that replaces the grid (a timeline, a map) keeps that header with `floatingBrowseHeader(_:)`:
+
+```swift
+MyMapView()
+  .floatingBrowseHeader(
+    BrowseHeaderModel(
+      title: "Map", displayMode: nil, onBack: nil, isSidebarVisible: sidebarShown,
+      onSearch: { openSearch() }, onSettings: { openSettings() },
+      onToggleSidebar: { toggleSidebar() }))
+```
+
+- `displayMode` is the grid's fill or fit toggle; `nil` leaves it out, for a screen with no grid.
+- `onSearch` adds a Search button for the app's own search; `nil`, the default, leaves it out.
+- The selection toggle belongs to the folder grid and is not shown here.
+- It shows under the same conditions as over the grid (regular width, not the phone layout) and hides the navigation bar while it does. On the Mac it does nothing.
+
 ### Where an edited remote photo's preview is saved
 
 While a photo is edited, Maple saves its developed display preview when the person pauses and when they leave the editor. For a local file that preview goes next to the RAW, like its sidecar. An asset with no local file has nowhere of Maple's to put it, so the app supplies the place:

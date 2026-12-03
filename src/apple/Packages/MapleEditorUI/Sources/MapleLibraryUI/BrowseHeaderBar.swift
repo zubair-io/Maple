@@ -8,18 +8,22 @@ import SwiftUI
 /// which owns the sidebar visibility and Settings state.
 public struct BrowseHeaderModel {
   let title: String
-  let displayMode: Binding<GridDisplayMode>
+  /// The grid's fill or fit toggle; nil for a screen with no grid.
+  let displayMode: Binding<GridDisplayMode>?
   /// Opens the parent folder; nil at a source's root.
   let onBack: (() -> Void)?
   let isSidebarVisible: Bool
+  /// Opens the host's search; nil leaves the button out.
+  let onSearch: (() -> Void)?
   let onSettings: () -> Void
   let onToggleSidebar: () -> Void
 
   public init(
     title: String,
-    displayMode: Binding<GridDisplayMode>,
+    displayMode: Binding<GridDisplayMode>?,
     onBack: (() -> Void)?,
     isSidebarVisible: Bool,
+    onSearch: (() -> Void)? = nil,
     onSettings: @escaping () -> Void,
     onToggleSidebar: @escaping () -> Void
   ) {
@@ -27,6 +31,7 @@ public struct BrowseHeaderModel {
     self.displayMode = displayMode
     self.onBack = onBack
     self.isSidebarVisible = isSidebarVisible
+    self.onSearch = onSearch
     self.onSettings = onSettings
     self.onToggleSidebar = onToggleSidebar
   }
@@ -38,8 +43,9 @@ public struct BrowseHeaderModel {
 /// its title band.
 struct BrowseHeaderBar<Filters: View>: View {
   let model: BrowseHeaderModel
-  /// The folder grid's model, for its selection toggle.
-  let vm: BrowseViewModel
+  /// The folder grid's model, for its selection toggle; nil over a screen
+  /// that has no selection.
+  let vm: BrowseViewModel?
   @ViewBuilder let filters: () -> Filters
 
   var body: some View {
@@ -103,18 +109,24 @@ struct BrowseHeaderBar<Filters: View>: View {
   }
 
   @ViewBuilder private var trailingControls: some View {
-    let mode = model.displayMode
-    iconButton(
-      icon: mode.wrappedValue.toggleIconName,
-      label: mode.wrappedValue.toggleAccessibilityLabel,
-      id: "browse-grid-display-mode-toggle"
-    ) { mode.wrappedValue = mode.wrappedValue.toggled }
-    iconButton(
-      icon: vm.isSelecting ? "check" : "check_box",
-      label: vm.isSelecting
-        ? "Exit selection mode" : "Enter multi-select mode to choose images for panorama merge",
-      id: "multi-select-toggle"
-    ) { vm.isSelecting ? vm.exitSelectMode() : vm.enterSelectMode() }
+    if let mode = model.displayMode {
+      iconButton(
+        icon: mode.wrappedValue.toggleIconName,
+        label: mode.wrappedValue.toggleAccessibilityLabel,
+        id: "browse-grid-display-mode-toggle"
+      ) { mode.wrappedValue = mode.wrappedValue.toggled }
+    }
+    if let vm {
+      iconButton(
+        icon: vm.isSelecting ? "check" : "check_box",
+        label: vm.isSelecting
+          ? "Exit selection mode" : "Enter multi-select mode to choose images for panorama merge",
+        id: "multi-select-toggle"
+      ) { vm.isSelecting ? vm.exitSelectMode() : vm.enterSelectMode() }
+    }
+    if let onSearch = model.onSearch {
+      iconButton(icon: "search", label: "Search", id: "search-toggle", action: onSearch)
+    }
     iconButton(icon: "settings", label: "Settings", id: "settings-button", action: model.onSettings)
   }
 
@@ -130,5 +142,45 @@ struct BrowseHeaderBar<Filters: View>: View {
     .buttonStyle(.plain)
     .accessibilityLabel(label)
     .accessibilityIdentifier(id)
+  }
+}
+
+/// Floats the iPad Browse header over a screen of the host's own that has no
+/// folder grid (a timeline, a map), in place of the navigation bar, so the
+/// sidebar toggle, the title and Settings stay where they are over the grid.
+/// It shows under the same conditions as over the grid: regular width, not
+/// the phone layout; on the Mac it does nothing.
+private struct FloatingBrowseHeader: ViewModifier {
+  let model: BrowseHeaderModel?
+  #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+  #endif
+  @Environment(\.mapleLayout) private var layout
+
+  private var activeModel: BrowseHeaderModel? {
+    #if os(iOS)
+      horizontalSizeClass == .regular && layout != .phone ? model : nil
+    #else
+      nil
+    #endif
+  }
+
+  func body(content: Content) -> some View {
+    let header = activeModel
+    content
+      .safeAreaInset(edge: .top, spacing: 0) {
+        if let header {
+          BrowseHeaderBar(model: header, vm: nil) { EmptyView() }
+        }
+      }
+      #if os(iOS)
+        .toolbar(header != nil ? .hidden : .automatic, for: .navigationBar)
+      #endif
+  }
+}
+
+extension View {
+  public func floatingBrowseHeader(_ model: BrowseHeaderModel?) -> some View {
+    modifier(FloatingBrowseHeader(model: model))
   }
 }
