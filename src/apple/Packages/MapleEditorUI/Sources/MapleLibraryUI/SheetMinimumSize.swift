@@ -7,7 +7,7 @@
 
 import SwiftUI
 
-private struct SheetMinimumSize: ViewModifier {
+struct SheetMinimumSize: ViewModifier {
   let width: CGFloat
   let height: CGFloat
   #if os(iOS)
@@ -23,7 +23,15 @@ private struct SheetMinimumSize: ViewModifier {
   }
 
   func body(content: Content) -> some View {
-    content.frame(minWidth: isCompact ? nil : width, minHeight: isCompact ? nil : height)
+    let minimum = Self.minimum(width: width, height: height, isCompact: isCompact)
+    content.frame(minWidth: minimum.width, minHeight: minimum.height)
+  }
+
+  /// The minimum to apply: none at compact width.
+  static func minimum(width: CGFloat, height: CGFloat, isCompact: Bool) -> (
+    width: CGFloat?, height: CGFloat?
+  ) {
+    isCompact ? (nil, nil) : (width, height)
   }
 }
 
