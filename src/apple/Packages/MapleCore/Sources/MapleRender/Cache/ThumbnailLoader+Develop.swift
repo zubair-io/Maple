@@ -102,22 +102,10 @@ extension ThumbnailLoader {
   static func downscaledBitmap(of image: MapleImageData, to target: DerivativeTarget)
     -> SiblingBitmap?
   {
-    guard let full = cgImage(from: image) else { return nil }
-    let longEdge = CGFloat(max(image.width, image.height))
-    guard longEdge > target.longEdge else { return SiblingBitmap(image: full, target: target) }
-    let scale = target.longEdge / longEdge
-    let scaled = CIImage(cgImage: full).transformed(by: CGAffineTransform(scaleX: scale, y: scale))
     guard
-      let small = rawSidecarEncodeContext.createCGImage(
-        scaled, from: scaled.extent, format: .RGBA8,
-        colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!)
+      let small = opaqueBitmap(of: image, ctx: rawSidecarEncodeContext, longEdge: target.longEdge)
     else { return nil }
     return SiblingBitmap(image: small, target: target)
-  }
-
-  static func encodeSiblingBitmap(_ bitmap: SiblingBitmap) -> Data? {
-    ThumbnailEncoder.encode(
-      CIImage(cgImage: bitmap.image), ctx: rawSidecarEncodeContext, quality: bitmap.target.quality)
   }
 
   private static func cgImage(from image: MapleImageData) -> CGImage? {
@@ -151,36 +139,27 @@ extension ThumbnailLoader {
     targetLongEdge: CGFloat = ThumbnailDiskCache.defaultThumbSize.width,
     quality: CGFloat = ThumbnailEncoder.quality
   ) -> Data? {
-    guard image.pixels.count == image.width * image.height * 3 else { return nil }
-
-    let bitmapInfo = CGImageAlphaInfo.none.rawValue
-    let copy = image.pixels
-    guard let dp = CGDataProvider(data: copy as CFData) else { return nil }
-    let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)!
-    guard
-      let cgImg = CGImage(
-        width: image.width, height: image.height,
-        bitsPerComponent: 8, bitsPerPixel: 24,
-        bytesPerRow: image.width * 3,
-        space: colorSpace,
-        bitmapInfo: CGBitmapInfo(rawValue: bitmapInfo),
-        provider: dp,
-        decode: nil,
-        shouldInterpolate: true,
-        intent: .defaultIntent
-      )
+    guard let bitmap = opaqueBitmap(of: image, ctx: ctx, longEdge: targetLongEdge)
     else { return nil }
-
-    var ci = CIImage(cgImage: cgImg)
-    let longEdge = CGFloat(max(image.width, image.height))
-    if longEdge > targetLongEdge {
-      let scale = targetLongEdge / longEdge
-      ci = ci.transformed(by: CGAffineTransform(scaleX: scale, y: scale))
-    }
-
-    return ThumbnailEncoder.encode(ci, ctx: ctx, quality: quality)
+    return ThumbnailEncoder.encode(bitmap, quality: quality)
   }
 
+  private static func opaqueBitmap(of image: MapleImageData, ctx: CIContext, longEdge: CGFloat)
+    -> CGImage?
+  {
+    guard let full = cgImage(from: image) else { return nil }
+    let sourceLongEdge = CGFloat(max(full.width, full.height))
+    guard sourceLongEdge > longEdge else { return full }
+
+    let source = CIImage(cgImage: full)
+    let scale = longEdge / sourceLongEdge
+    let transform = CGAffineTransform(scaleX: scale, y: scale)
+    // Keep the previous integral bounds. Extend the photo's edge before
+    // scaling so the last row or column samples the photo instead of clear.
+    let bounds = source.extent.applying(transform).integral
+    let scaled = source.clampedToExtent().transformed(by: transform)
+    return ctx.createCGImage(scaled, from: bounds, format: .RGBX8, colorSpace: full.colorSpace)
+  }
 }
 
 /// One develop's encode of the output the caller asked for, plus the other tier
@@ -195,7 +174,7 @@ struct SiblingBitmap: @unchecked Sendable {
   let image: CGImage
   let target: DerivativeTarget
 
-  func encode() -> Data? { ThumbnailLoader.encodeSiblingBitmap(self) }
+  func encode() -> Data? { ThumbnailEncoder.encode(image, quality: target.quality) }
 }
 
 struct DerivativeTarget: Sendable {
