@@ -107,8 +107,14 @@ public struct SecondAppServerSection: View {
 
   @Binding var selection: LibrarySelection
 
-  public init(selection: Binding<LibrarySelection>) {
+  let onDropPhotos: (Set<AssetRef.ID>, Row) -> Void
+
+  public init(
+    selection: Binding<LibrarySelection>,
+    onDropPhotos: @escaping (Set<AssetRef.ID>, Row) -> Void = { _, _ in }
+  ) {
     _selection = selection
+    self.onDropPhotos = onDropPhotos
   }
 
   public var body: some View {
@@ -116,6 +122,10 @@ public struct SecondAppServerSection: View {
       ForEach(Self.rows, id: \.self) { row in
         Button("Server folder \(row.folder)") { selection = .host(row) }
           .fontWeight(selection == .host(row) ? .bold : .regular)
+          .sourcesTreeRow(
+            id: "second-app:\(row.account)/\(row.folder)", isSelected: selection == .host(row))
+          .assetOrFileDropDestination(
+            isTargeted: { _ in }, assets: { onDropPhotos($0, row) }, files: { _ in false })
       }
     }
   }
