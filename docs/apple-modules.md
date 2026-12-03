@@ -187,7 +187,8 @@ await browse.loadHostListing(from: mySource) {
 
 - The grid shows the assets and the folders, and `currentSource` becomes the source, so thumbnails and rename go through it.
 - The newest load wins: a listing that finishes after a later load began is dropped.
-- A thrown error becomes `loadError`, and the grid's Retry runs the same listing again. A cancelled load leaves the grid as it was, whether its listing threw or answered anyway.
+- A thrown error becomes `loadError`, and the grid's Retry runs the same listing again.
+- A load that has to wait before it can start (for a sign-in, say) takes a ticket first, `browse.beginNavigation()`, and starts only if `browse.isCurrent(ticket)` still holds afterwards: no later navigation has begun and no other load has started on that grid. So a folder the person picked during the wait is not replaced. A cancelled load leaves the grid as it was, whether its listing threw or answered anyway.
 
 ### When a remote thumbnail changes, and how fast to ask
 
