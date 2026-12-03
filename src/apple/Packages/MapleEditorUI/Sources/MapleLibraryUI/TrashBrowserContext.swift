@@ -14,12 +14,18 @@ public enum TrashBrowserContext: Identifiable {
     /// value, with the title the browser shows.
     case host(AnyHashable, title: String)
 
-    public var id: String {
+    /// A host context is identified by its reference's own equality, never
+    /// by how the reference prints: two libraries may print alike.
+    public var id: AnyHashable {
         switch self {
         case .local(let root, _, _): return "local:\(root.path)"
         case .smb(let share): return "smb:\(share.host)/\(share.share)"
-        case .host(let reference, _): return "host:\(reference.base)"
+        case .host(let reference, _): return HostID(reference: reference)
         }
+    }
+
+    private struct HostID: Hashable {
+        let reference: AnyHashable
     }
 
     var title: String {

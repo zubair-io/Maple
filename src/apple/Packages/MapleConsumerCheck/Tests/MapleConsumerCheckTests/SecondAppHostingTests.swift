@@ -309,6 +309,27 @@ final class SecondAppHostingTests: XCTestCase {
     XCTAssertNotEqual(trash.id, TrashBrowserContext.host(other, title: "Server trash").id)
     XCTAssertEqual(trash.id, TrashBrowserContext.host(trips, title: "Renamed").id)
 
+    struct LibraryA: Hashable, CustomStringConvertible {
+      let number: Int
+      var description: String { "\(number)" }
+    }
+    struct LibraryB: Hashable, CustomStringConvertible {
+      let number: Int
+      var description: String { "\(number)" }
+    }
+    let first = TrashBrowserContext.host(LibraryA(number: 1), title: "Trash")
+    XCTAssertNotEqual(
+      first.id, TrashBrowserContext.host(LibraryB(number: 1), title: "Trash").id,
+      "two libraries that print alike are still two trash browsers")
+    XCTAssertNotEqual(first.id, TrashBrowserContext.host(1, title: "Trash").id)
+    XCTAssertNotEqual(
+      TrashBrowserContext.host("local:/Photos", title: "Trash").id,
+      TrashBrowserContext.local(
+        libraryRoot: URL(fileURLWithPath: "/Photos"), rootBookmark: Data(), displayName: "Photos"
+      ).id,
+      "a host value can never pass for one of Maple's own contexts")
+    XCTAssertEqual(first.id, TrashBrowserContext.host(LibraryA(number: 1), title: "Other").id)
+
     let report = AssetTrashItemResult(
       displayName: "91.dng",
       outcome: .trashed(destination: .host(description: "Moved to the server's trash")))

@@ -64,7 +64,7 @@ struct TrashBrowserSheet: View {
       .padding(16)
     }
     .frame(minWidth: 460, minHeight: 380)
-    .task { await reload() }
+    .task(id: context.id) { await reload() }
     // `presenting:` (review finding, jules): SwiftUI runs the dialog's
     // dismissal — which flips `isPresented` false and, via our
     // `Binding`'s setter, nils `pendingPermanentDelete` — BEFORE the
