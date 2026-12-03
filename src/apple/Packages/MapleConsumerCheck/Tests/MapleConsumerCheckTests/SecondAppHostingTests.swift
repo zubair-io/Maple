@@ -229,6 +229,95 @@ final class SecondAppHostingTests: XCTestCase {
     XCTAssertEqual(Set(asked), [reference], "and asked about the photo it shows")
   }
 
+  func testTheHistogramAsksTheAppForOneItAlreadyHasBeforeTheFirstFrame() async {
+    final class Asked: @unchecked Sendable {
+      private let lock = NSLock()
+      private var references: [SecondAppAssetReference] = []
+      func record(_ reference: SecondAppAssetReference) { lock.withLock { references.append(reference) } }
+      var all: [SecondAppAssetReference] { lock.withLock { references } }
+    }
+    let reference = SecondAppAssetReference(account: "second.test/ada", serverID: 61)
+    let asset = AssetRef(
+      displayName: "61.dng", hintExtension: "dng", stableID: "61",
+      thumbnailProvenance: .remote(origin: "second.test/ada"), hostReference: reference,
+      bytesProvider: { throw CancellationError() })
+    let asked = Asked()
+
+    let onScreen = keepOnScreen(
+      SecondAppHistogram(session: EditSession(asset: asset)) { reference in
+        asked.record(reference)
+        return RGBHistogram(r: [0, 4, 1], g: [1, 3, 2], b: [2, 2, 3])
+      })
+    defer { onScreen() }
+    let deadline = ContinuousClock.now + .seconds(5)
+    while asked.all.isEmpty, ContinuousClock.now < deadline {
+      try? await Task.sleep(for: .milliseconds(20))
+    }
+
+    XCTAssertEqual(asked.all.first, reference, "no frame has been presented, so the app is asked")
+  }
+
+  func testTheAppIsAskedForItsHistogramWhileThePhotosBytesAreStillArriving() async {
+    final class Download: @unchecked Sendable {
+      private let lock = NSLock()
+      private var started = false
+      private var waiting: [CheckedContinuation<Void, Never>] = []
+      private var finished = false
+      private var askedWhileWaiting = false
+      var hasStarted: Bool { lock.withLock { started } }
+      var wasAskedWhileWaiting: Bool { lock.withLock { askedWhileWaiting } }
+      func recordAsk() { lock.withLock { if started && !finished { askedWhileWaiting = true } } }
+      func bytes() async throws -> Data {
+        await withCheckedContinuation { continuation in
+          let resumeNow = lock.withLock {
+            started = true
+            if finished { return true }
+            waiting.append(continuation)
+            return false
+          }
+          if resumeNow { continuation.resume() }
+        }
+        throw CancellationError()
+      }
+      func finish() {
+        let resumed = lock.withLock {
+          finished = true
+          defer { waiting = [] }
+          return waiting
+        }
+        resumed.forEach { $0.resume() }
+      }
+    }
+    let download = Download()
+    let asset = AssetRef(
+      displayName: "62.dng", hintExtension: "dng", stableID: "62",
+      thumbnailProvenance: .remote(origin: "second.test/ada"),
+      hostReference: SecondAppAssetReference(account: "second.test/ada", serverID: 62),
+      bytesProvider: { try await download.bytes() })
+    let session = EditSession(asset: asset)
+    session.previewSize = CGSize(width: 800, height: 600)
+    let renderDeadline = ContinuousClock.now + .seconds(5)
+    while !download.hasStarted, ContinuousClock.now < renderDeadline {
+      try? await Task.sleep(for: .milliseconds(20))
+    }
+    XCTAssertTrue(download.hasStarted, "the first render is waiting for the photo's bytes")
+
+    let onScreen = keepOnScreen(
+      SecondAppHistogram(session: session) { _ in
+        download.recordAsk()
+        return RGBHistogram(r: [0, 4, 1], g: [1, 3, 2], b: [2, 2, 3])
+      })
+    let deadline = ContinuousClock.now + .seconds(3)
+    while !download.wasAskedWhileWaiting, ContinuousClock.now < deadline {
+      try? await Task.sleep(for: .milliseconds(20))
+    }
+    let askedInTime = download.wasAskedWhileWaiting
+    download.finish()
+    onScreen()
+
+    XCTAssertTrue(askedInTime, "the app is asked without waiting for the render to end")
+  }
+
   func testAnotherAppsSinkReceivesTheDevelopedPreviewOfItsOwnAsset() async throws {
     actor ServerPreviews: DisplayPreviewSink {
       private(set) var uploads: [Data] = []
@@ -427,6 +516,24 @@ final class SecondAppHostingTests: XCTestCase {
     XCTAssertFalse(SelectionFileCapability.canRenameOrMove(browse.assets, from: ReadOnlyServer()))
     XCTAssertFalse(SelectionFileCapability.canRenameOrMove(browse.assets, from: nil))
     XCTAssertFalse(SelectionFileCapability.canRenameOrMove([], from: source))
+  }
+
+  /// Puts a view in a window and leaves it there, for a view whose work
+  /// outlives the first layout. Call the result to take it down.
+  private func keepOnScreen(_ view: some View) -> () -> Void {
+    #if canImport(AppKit)
+      let window = NSWindow(
+        contentRect: CGRect(origin: .zero, size: size), styleMask: [.borderless],
+        backing: .buffered, defer: false)
+      window.contentView = NSHostingView(rootView: view.frame(width: size.width, height: size.height))
+      window.orderBack(nil)
+      return { window.orderOut(nil) }
+    #elseif canImport(UIKit)
+      let window = UIWindow(frame: CGRect(origin: .zero, size: size))
+      window.rootViewController = UIHostingController(rootView: view)
+      window.isHidden = false
+      return { window.isHidden = true }
+    #endif
   }
 
   private func host(_ view: some View, file: StaticString = #filePath, line: UInt = #line) {

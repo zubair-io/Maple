@@ -278,6 +278,18 @@ EditSession(asset: asset, remoteSidecarStore: myStore, previewSink: MyPreviewUpl
 
 `previewSink` is any `DisplayPreviewSink`: one method, `write(_:)`, handed the encoded AVIF. It is best effort and never throws, because a preview is a cache. A local file keeps its own sink whatever is passed, and with no sink the preview of a remote asset stays in memory only.
 
+### A histogram before the photo's pixels arrive
+
+Maple's histogram (`MiniHistogram`) is computed on this device from the frame the editor is showing, so a remote photo has none until its bytes have arrived and a first frame is up. A source that keeps a histogram of each photo can fill the gap:
+
+```swift
+.environment(\.initialHistogram) { asset in
+  try await myServer.histogram(of: asset)
+}
+```
+
+It is asked only while the editor has presented no frame for the photo, and what it answers is shown until the on-device histogram replaces it. Answering `nil` leaves the placeholder. Maple's own presentations of the Info pane over a preview carry the value across, like the host slots.
+
 ### A panorama stitched somewhere else
 
 The merge sheet runs whatever `PanoStitching` its `PanoMergeSession` was built with, so an app passes its own: `PanoMergeSession(stitcher: MyServerStitcher())`. A stitcher that does not run in this process says so through three members, all `true` by default:

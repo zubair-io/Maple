@@ -34,6 +34,7 @@ struct InfoPresentation: ViewModifier {
   // re-injection across this inspector/sheet/popover boundary.
   @Environment(\.assetRename) private var assetRename
   @Environment(\.libraryHostSlots) private var hostSlots
+  @Environment(\.initialHistogram) private var initialHistogram
 
   func body(content: Content) -> some View {
     if isRegular {
@@ -50,6 +51,7 @@ struct InfoPresentation: ViewModifier {
               .environment(\.revealFolderAction, revealFolder)
               .environment(\.assetRename, assetRename)
               .environment(\.libraryHostSlots, hostSlots)
+              .environment(\.initialHistogram, initialHistogram)
               .frame(width: 280)
               .frame(maxHeight: .infinity)
           }
@@ -65,6 +67,7 @@ struct InfoPresentation: ViewModifier {
             .environment(\.revealFolderAction, revealFolder)
             .environment(\.assetRename, assetRename)
             .environment(\.libraryHostSlots, hostSlots)
+            .environment(\.initialHistogram, initialHistogram)
             // Same clamps `AppShellMacLayout` applies to the
             // editor's `DetailPanel` inspector.
             .inspectorColumnWidth(min: 240, ideal: 280, max: 360)
@@ -81,6 +84,7 @@ struct InfoPresentation: ViewModifier {
           .environment(\.revealFolderAction, revealFolder)
           .environment(\.assetRename, assetRename)
           .environment(\.libraryHostSlots, hostSlots)
+          .environment(\.initialHistogram, initialHistogram)
           .presentationDetents([.medium, .large])
         }
       #else
@@ -90,6 +94,7 @@ struct InfoPresentation: ViewModifier {
             .environment(\.revealFolderAction, revealFolder)
             .environment(\.assetRename, assetRename)
             .environment(\.libraryHostSlots, hostSlots)
+            .environment(\.initialHistogram, initialHistogram)
         }
       #endif
     }

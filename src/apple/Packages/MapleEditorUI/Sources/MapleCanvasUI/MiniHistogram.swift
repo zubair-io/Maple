@@ -31,6 +31,14 @@ private let miniHistogramLog = Logger(
   category: "MiniHistogram"
 )
 
+extension EnvironmentValues {
+  /// A histogram the host already has for a photo, for a source that keeps
+  /// one. It is asked only before the editor has presented a first frame,
+  /// and what it answers is shown until the on-device histogram replaces it.
+  /// `nil`, the default, means the on-device histogram is the only one.
+  @Entry public var initialHistogram: (@Sendable (AssetRef) async throws -> RGBHistogram?)? = nil
+}
+
 // MARK: - MiniHistogram
 
 public struct MiniHistogram<Placeholder: View>: View {
@@ -46,6 +54,7 @@ public struct MiniHistogram<Placeholder: View>: View {
     self.placeholder = placeholder
   }
 
+  @Environment(\.initialHistogram) private var initialHistogram
   @State private var histogram: RGBHistogram?
   @State private var loadFailed = false
   /// Identity of the asset the currently-shown `histogram` was computed for.
@@ -152,6 +161,18 @@ public struct MiniHistogram<Placeholder: View>: View {
     }
 
     do {
+      // Asked first: the on-device read below waits for the first render,
+      // which for a remote photo waits for its bytes.
+      if histogram == nil, session.histogramState.revision == 0, let initialHistogram {
+        let initial = try? await initialHistogram(asset)
+        try Task.checkCancellation()
+        guard gen == loadGeneration else { return }
+        if let initial, session.histogramState.revision == 0 {
+          histogram = initial
+          loadFailed = false
+          shownAssetID = asset.id
+        }
+      }
       try await Task.sleep(for: .milliseconds(350))
       let result = try await session.histogramForCurrentPreview()
       try Task.checkCancellation()
