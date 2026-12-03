@@ -150,7 +150,7 @@ struct BrowseHeaderBar<Filters: View>: View {
 /// sidebar toggle, the title and Settings stay where they are over the grid.
 /// It shows under the same conditions as over the grid: regular width, not
 /// the phone layout; on the Mac it does nothing.
-private struct FloatingBrowseHeader: ViewModifier {
+struct FloatingBrowseHeader: ViewModifier {
   let model: BrowseHeaderModel?
   #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
@@ -159,10 +159,15 @@ private struct FloatingBrowseHeader: ViewModifier {
 
   private var activeModel: BrowseHeaderModel? {
     #if os(iOS)
-      horizontalSizeClass == .regular && layout != .phone ? model : nil
+      Self.shows(isRegularWidth: horizontalSizeClass == .regular, layout: layout) ? model : nil
     #else
       nil
     #endif
+  }
+
+  /// On iOS the header floats at regular width outside the phone layout.
+  static func shows(isRegularWidth: Bool, layout: MapleLayout) -> Bool {
+    isRegularWidth && layout != .phone
   }
 
   func body(content: Content) -> some View {
