@@ -20,7 +20,7 @@ final class InfoPanelVMTests: XCTestCase {
 
   func testCameraLocationRowsProducesElevenRowsInOrder() {
     let entries: [ImageMetadataReader.ExifEntry] = []
-    let rows = InfoPanelVM.cameraLocationRows(from: entries)
+    let rows = InfoPanelVM.cameraLocationRows(from: entries, folder: "photos")
     XCTAssertEqual(rows.count, 11)
     XCTAssertEqual(
       rows.map(\.id),
@@ -28,6 +28,16 @@ final class InfoPanelVMTests: XCTestCase {
         "body", "taken", "lens", "aperture", "shutter", "iso", "focal",
         "dimensions", "coords", "size", "folder",
       ])
+  }
+
+  func testCameraLocationRowsLeaveOutFolderWhenThereIsNoneToShow() {
+    let rows = InfoPanelVM.cameraLocationRows(from: [])
+    XCTAssertEqual(
+      rows.map(\.id),
+      [
+        "body", "taken", "lens", "aperture", "shutter", "iso", "focal",
+        "dimensions", "coords", "size",
+      ], "the other rows keep their dash, so the grid's height does not depend on the photo")
   }
 
   func testCameraLocationRowsFallsBackToEmDashWhenMissing() {
@@ -81,12 +91,12 @@ final class InfoPanelVMTests: XCTestCase {
     XCTAssertEqual(value(exifOnly, "size"), "12.3 MB")
   }
 
-  func testCameraLocationRowsFolderFromDisplayFolderElseEmDash() {
+  func testCameraLocationRowsFolderFromDisplayFolderElseNoRow() {
     let withFolder = InfoPanelVM.cameraLocationRows(from: [], folder: "photos/2010/Family")
     XCTAssertEqual(value(withFolder, "folder"), "photos/2010/Family")
-    // No folder (e.g. PhotoKit) → em-dash; no EXIF File/Path fallback.
+    // No folder (e.g. PhotoKit) → no Folder row; no EXIF File/Path fallback.
     let none = InfoPanelVM.cameraLocationRows(from: [])
-    XCTAssertEqual(value(none, "folder"), "—")
+    XCTAssertNil(none.first { $0.id == "folder" })
   }
 
   // MARK: - combineMakeModel
