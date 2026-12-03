@@ -156,6 +156,8 @@ public final class BatchRenameViewModel: Identifiable {
 
   public internal(set) var preview: [BatchRenamePreviewItem]
   public private(set) var isPreviewing = false
+  /// Counts preview refreshes, so only the latest one publishes.
+  private var previewGeneration: UInt64 = 0
   public internal(set) var isApplying = false
   public internal(set) var applyResults: [BatchRenameApplyResult]?
 
@@ -224,31 +226,41 @@ public final class BatchRenameViewModel: Identifiable {
   /// uses `{date:...}`, via `ensureCapturedAtCacheIfNeeded`).
   public func refreshPreview() async {
     guard !assets.isEmpty else { return }
+    previewGeneration &+= 1
+    let generation = previewGeneration
     isPreviewing = true
-    defer { isPreviewing = false }
+    let rendered = await renderedPreview()
+    // A refresh started later owns the preview: an answer that arrives after
+    // it, from a source that took longer, must not replace what it showed.
+    guard generation == previewGeneration else { return }
+    preview = rendered.map { item in
+      guard let name = item.newFilename, Self.changesExtension(from: item.oldFilename, to: name)
+      else { return item }
+      var unsafe = item
+      unsafe.error = Self.extensionSafetyError
+      return unsafe
+    }
+    isPreviewing = false
+  }
+
+  private func renderedPreview() async -> [BatchRenamePreviewItem] {
     switch routing {
     case .unsupported(let reason):
-      preview = assets.map {
+      return assets.map {
         BatchRenamePreviewItem(id: $0.id, oldFilename: $0.fullFilename, error: reason)
       }
     case .source:
-      preview = await sourcePreview()
+      return await sourcePreview()
     case .filesystem, .smb:
       // Populated (if needed at all) and fully AWAITED before
       // rendering below — the preview is never computed against a
       // half-resolved cache, so it can't show a stale/wrong date for
       // some assets and a correct one for others within one render.
       await ensureCapturedAtCacheIfNeeded(for: template)
-      preview = Self.renderLocalPreview(
+      return Self.renderLocalPreview(
         assets: assets, template: template,
         sequenceStart: sequenceStart, sequencePadWidth: sequencePadWidth,
         capturedAtCache: capturedAtCache)
-    }
-    for index in preview.indices {
-      guard let name = preview[index].newFilename,
-        Self.changesExtension(from: preview[index].oldFilename, to: name)
-      else { continue }
-      preview[index].error = Self.extensionSafetyError
     }
   }
 
