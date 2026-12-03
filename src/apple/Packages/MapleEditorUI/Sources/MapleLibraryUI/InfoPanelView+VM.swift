@@ -32,7 +32,10 @@ enum InfoPanelVM {
   /// full GPS produce the same row count).
   ///
   /// `folder` is the asset's containing folder and drives the clickable
-  /// "Folder" row; `nil` (e.g. PhotoKit) renders "—" (#2518).
+  /// "Folder" row (#2518). A photo with no folder to show (PhotoKit, a
+  /// photo an app lists from its own server) has no Folder row: an app that
+  /// shows the photo's place in its own part of the pane would otherwise
+  /// show two, the first one empty (#6394).
   static func cameraLocationRows(
     from entries: [ImageMetadataReader.ExifEntry],
     folder: String? = nil
@@ -58,7 +61,7 @@ enum InfoPanelVM {
     // Folder has no EXIF fallback — a PhotoKit asset has no folder to open.
     let sizeValue = value(entries, section: "File", label: "Size")
 
-    return [
+    let rows = [
       Row(id: "body", label: "Body", value: body),
       Row(id: "taken", label: "Taken", value: date ?? "—"),
       Row(id: "lens", label: "Lens", value: lens ?? "—"),
@@ -69,8 +72,9 @@ enum InfoPanelVM {
       Row(id: "dimensions", label: "Dimensions", value: dimensions ?? "—"),
       Row(id: "coords", label: "Coords", value: coords),
       Row(id: "size", label: "Size", value: sizeValue ?? "—"),
-      Row(id: "folder", label: "Folder", value: folder ?? "—"),
     ]
+    guard let folder else { return rows }
+    return rows + [Row(id: "folder", label: "Folder", value: folder)]
   }
 
   static func combineMakeModel(make: String?, model: String?) -> String {
