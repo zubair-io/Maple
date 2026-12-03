@@ -139,6 +139,57 @@ final class BatchRenameSourceRoutingTests: XCTestCase {
       vm.applyResults?.first?.outcome, .failed(BatchRenameViewModel.extensionSafetyError))
   }
 
+  private actor SlowFirstSource: ImageSource, SourceFileOperations {
+    private var held: CheckedContinuation<Void, Never>?
+    private(set) var previews = 0
+
+    func releaseTheFirstPreview() {
+      held?.resume()
+      held = nil
+    }
+
+    func previewRename(_ batch: SourceRenameBatch) async -> [BatchRenamePreviewItem] {
+      previews += 1
+      if previews == 1 { await withCheckedContinuation { held = $0 } }
+      return batch.assets.map {
+        BatchRenamePreviewItem(
+          id: $0.id, oldFilename: $0.displayName,
+          newFilename: batch.template.replacingOccurrences(of: "{ext}", with: "dng"))
+      }
+    }
+
+    func rename(_ batch: SourceRenameBatch) async -> [BatchRenameApplyResult] { [] }
+    func images() async throws -> [ImageRef] { [] }
+    func thumb(for ref: ImageRef) async throws -> Data? { nil }
+    func preview(for ref: ImageRef) async throws -> Data? { nil }
+    func rawBytes(for ref: ImageRef) async throws -> Data { throw CancellationError() }
+    func writeXMP(_ sidecar: Sidecar, for ref: ImageRef) async throws {}
+  }
+
+  func testAnOlderPreviewThatFinishesLateDoesNotReplaceTheNewerOne() async {
+    let source = SlowFirstSource()
+    let vm = BatchRenameViewModel(assets: assets, renamingThrough: source)
+
+    vm.template = "older.jpg"
+    let older = Task { await vm.refreshPreview() }
+    while await source.previews < 1 { await Task.yield() }
+
+    vm.template = "newer.{ext}"
+    await vm.refreshPreview()
+    XCTAssertEqual(vm.preview.map(\.newFilename), assets.map { _ in "newer.dng" })
+    XCTAssertFalse(vm.isPreviewing)
+    XCTAssertTrue(vm.canApply)
+
+    await source.releaseTheFirstPreview()
+    await older.value
+    XCTAssertEqual(
+      vm.preview.map(\.newFilename), assets.map { _ in "newer.dng" },
+      "the template on screen is the one previewed")
+    XCTAssertTrue(vm.preview.allSatisfy { $0.error == nil }, "and its extension check stands")
+    XCTAssertTrue(vm.canApply)
+    XCTAssertFalse(vm.isPreviewing)
+  }
+
   func testASourceThatCannotRenameOpensTheSheetReadOnly() async {
     for source in [ReadOnlySource() as (any ImageSource)?, nil] {
       let vm = BatchRenameViewModel(assets: assets, renamingThrough: source)
