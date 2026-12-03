@@ -30,11 +30,14 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
+  afterRenderEffect,
   computed,
   forwardRef,
   inject,
   input,
   output,
+  viewChild,
 } from '@angular/core';
 import { NgComponentOutlet } from '@angular/common';
 import { CdkDrag, CdkDragDrop, CdkDropList, DragDropModule } from '@angular/cdk/drag-drop';
@@ -96,6 +99,8 @@ export class FolderTreeNodeComponent {
 
   readonly crudRequested = output<FolderCrudRequestEvent>();
 
+  private readonly row = viewChild.required(MuiTreeRowComponent, { read: ElementRef });
+
   private longPressTimer: ReturnType<typeof setTimeout> | null = null;
   private longPressStart: { x: number; y: number } | null = null;
 
@@ -117,6 +122,17 @@ export class FolderTreeNodeComponent {
     if (!children?.length) return [];
     return deriveFolderRows(children, this.state.folderOpen(), this.state.selectedSourceId());
   });
+
+  constructor() {
+    // Keep the selected row in view. A deep link or a reload selects a folder
+    // whose row only appears once the tree has opened the way down to it,
+    // possibly below the sidebar's fold; a click on a visible row is a no-op.
+    afterRenderEffect(() => {
+      if (!this.selected()) return;
+      const row = this.row().nativeElement as HTMLElement;
+      row.scrollIntoView?.({ block: 'nearest' });
+    });
+  }
 
   // ── Selection / expand ──────────────────────────────────────────────────
 
