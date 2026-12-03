@@ -214,6 +214,7 @@ RetouchInfoPreservationTests
 RevealInFileManagerSelectionTests
 RevealTargetTests
 SavedFolderStoreTests
+SelectionFileCapabilityTests
 SceneLinearChainF32BandingTests
 ChainCurvesWiringTests
 SessionPruningTests

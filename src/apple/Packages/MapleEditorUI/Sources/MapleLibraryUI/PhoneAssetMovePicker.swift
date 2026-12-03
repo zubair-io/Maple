@@ -9,10 +9,13 @@
   /// collision decisions, and partial-failure reporting.
   public enum PhoneAssetMoveSource {
     case local(rootURL: URL, rootBookmark: Data)
+    /// A library of a source the app supplies.
+    case host(PhoneHostMoveSource)
 
     var rootPath: String {
       switch self {
       case .local(let rootURL, _): rootURL.standardizedFileURL.path
+      case .host(let host): host.rootPath
       }
     }
 
@@ -22,7 +25,38 @@
         guard PhoneAssetMoveEligibility.isWithin(path, root: rootURL.standardizedFileURL.path)
         else { return nil }
         return .local(folderURL: URL(fileURLWithPath: path), rootBookmark: bookmark)
+      case .host(let host):
+        return .host(host.destination(path))
       }
+    }
+  }
+
+  /// What the picker needs to drill through a library that is not on this
+  /// device: where it starts, the folders under a path, and the app's own
+  /// value for the folder the person picks.
+  public struct PhoneHostMoveSource {
+    public struct Folder: Sendable {
+      public let path: String
+      public let name: String
+
+      public init(path: String, name: String) {
+        self.path = path
+        self.name = name
+      }
+    }
+
+    public let rootPath: String
+    public let folders: @Sendable (String) async throws -> [Folder]
+    public let destination: (String) -> AnyHashable
+
+    public init(
+      rootPath: String,
+      folders: @escaping @Sendable (String) async throws -> [Folder],
+      destination: @escaping (String) -> AnyHashable
+    ) {
+      self.rootPath = rootPath
+      self.folders = folders
+      self.destination = destination
     }
   }
 
@@ -38,6 +72,8 @@
         case .local(let rootURL, let bookmark):
           guard !bookmark.isEmpty, let url = asset.primaryURL else { return false }
           return isWithin(url.standardizedFileURL.path, root: rootURL.standardizedFileURL.path)
+        case .host:
+          return asset.primaryURL == nil
         }
       }
     }
@@ -190,6 +226,8 @@
           loaded = try await Task.detached(priority: .userInitiated) {
             try Self.localChildren(at: path, rootURL: rootURL, bookmark: bookmark)
           }.value
+        case .host(let host):
+          loaded = try await host.folders(path).map { Folder(path: $0.path, name: $0.name) }
         }
         try Task.checkCancellation()
         guard activeLoadID == requestID else { return }

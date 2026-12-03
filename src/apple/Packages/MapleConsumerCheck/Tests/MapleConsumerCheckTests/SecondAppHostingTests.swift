@@ -296,6 +296,47 @@ final class SecondAppHostingTests: XCTestCase {
     XCTAssertEqual(rename.applyResults?.first?.outcome, .failed(reason))
   }
 
+  func testMaplesMoveAndTrashTypesCarryTheAppsOwnFolder() {
+    let trips = SecondAppServerFolder(account: "second.test/ada", path: "/library/Trips")
+    let other = SecondAppServerFolder(account: "second.test/ada", path: "/library/2026")
+
+    XCTAssertEqual(AssetDropDestination.host(trips), .host(trips))
+    XCTAssertNotEqual(AssetDropDestination.host(trips), .host(other))
+    guard case .host(let dropped) = AssetDropDestination.host(trips) else { return XCTFail() }
+    XCTAssertEqual(dropped.base as? SecondAppServerFolder, trips, "the app gets its own value back")
+
+    let trash = TrashBrowserContext.host(trips, title: "Server trash")
+    XCTAssertNotEqual(trash.id, TrashBrowserContext.host(other, title: "Server trash").id)
+    XCTAssertEqual(trash.id, TrashBrowserContext.host(trips, title: "Renamed").id)
+
+    let report = AssetTrashItemResult(
+      displayName: "91.dng",
+      outcome: .trashed(destination: .host(description: "Moved to the server's trash")))
+    XCTAssertEqual(
+      report.outcome, .trashed(destination: .host(description: "Moved to the server's trash")))
+    XCTAssertNotEqual(report.outcome, .trashed(destination: .mapleTrash))
+
+    host(SecondAppFileSheets(folder: trips, onMove: { _, _ in }))
+  }
+
+  func testRenameAndMoveAreOfferedOnlyForASourceThatCarriesThemOut() async {
+    actor ReadOnlyServer: ImageSource {
+      func images() async throws -> [ImageRef] { [] }
+      func thumb(for ref: ImageRef) async throws -> Data? { nil }
+      func preview(for ref: ImageRef) async throws -> Data? { nil }
+      func rawBytes(for ref: ImageRef) async throws -> Data { throw CancellationError() }
+      func writeXMP(_ sidecar: Sidecar, for ref: ImageRef) async throws {}
+    }
+    let source = SecondAppRemoteSource(account: "second.test/ada", photos: ["95": Data([1])])
+    let browse = BrowseViewModel()
+    await browse.loadSource(source)
+
+    XCTAssertTrue(SelectionFileCapability.canRenameOrMove(browse.assets, from: source))
+    XCTAssertFalse(SelectionFileCapability.canRenameOrMove(browse.assets, from: ReadOnlyServer()))
+    XCTAssertFalse(SelectionFileCapability.canRenameOrMove(browse.assets, from: nil))
+    XCTAssertFalse(SelectionFileCapability.canRenameOrMove([], from: source))
+  }
+
   private func host(_ view: some View, file: StaticString = #filePath, line: UInt = #line) {
     #if canImport(AppKit)
       let hosting = NSHostingView(rootView: view.frame(width: size.width, height: size.height))
