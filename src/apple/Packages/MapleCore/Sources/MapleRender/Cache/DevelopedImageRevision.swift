@@ -10,6 +10,8 @@ public final class DevelopedImageRevision {
   public static let didChange = Notification.Name("MapleDevelopedImageDidChange")
 
   private var revisions: [URL: UInt64] = [:]
+  /// Photos listed without a file URL, by `AssetRef.sourcelessThumbnailKey`.
+  private var sourcelessRevisions: [String: UInt64] = [:]
 
   public init() {}
 
@@ -30,16 +32,25 @@ public final class DevelopedImageRevision {
     return "\(revisionKey):source:\(MapleThumbCacheKey.sha256Prefix16(sourceStamp))"
   }
 
+  /// The revision a view of `source` loads at: the file's for a local
+  /// photo, the photo's own for one its source lists without a file URL.
+  public func revision(for source: ThumbnailSource) -> UInt64 {
+    guard case .thumbnailLoader(let asset, _) = source.resolvedBackend() else { return 0 }
+    if let url = asset.primaryURL { return revision(for: url) }
+    return sourcelessRevisions[asset.sourcelessThumbnailKey, default: 0]
+  }
+
   /// Cells, warmers and retained preview seeds must share this same namespace.
   public func decodedKey(for id: String, source: ThumbnailSource) -> String {
-    decodedKey(for: id, url: source.localAssetURL)
+    guard let url = source.localAssetURL else { return reloadKey(for: id, source: source) }
+    return decodedKey(for: id, url: url)
   }
 
   /// Stable task identity for a view load. Source stamps are deliberately
   /// excluded: reading them while SwiftUI evaluates a grid cell can block the
   /// main thread on a network-backed folder.
   public func reloadKey(for id: String, source: ThumbnailSource) -> String {
-    let revision = revision(for: source.localAssetURL)
+    let revision = revision(for: source)
     return revision == 0 ? id : "\(id):developed:\(revision)"
   }
 
@@ -90,6 +101,15 @@ public final class DevelopedImageRevision {
   public func didPersist(for url: URL) {
     revisions[url, default: 0] &+= 1
     NotificationCenter.default.post(name: Self.didChange, object: url)
+  }
+
+  /// A photo listed without a file URL got a new developed image: the grid
+  /// tile and the Preview page load it from the source again. The caller
+  /// drops the cached thumbnail first.
+  public func didReplaceThumbnail(of asset: AssetRef) {
+    guard asset.primaryURL == nil else { return }
+    sourcelessRevisions[asset.sourcelessThumbnailKey, default: 0] &+= 1
+    NotificationCenter.default.post(name: Self.didChange, object: asset.sourcelessThumbnailKey)
   }
 }
 

@@ -61,6 +61,9 @@ public actor ThumbnailDiskCache {
   /// Bumped by every sourceless store, so a token read before the store is
   /// never written back over it.
   private var sourcelessStoreGeneration = 0
+  /// Per hashed key, how often `removeThumbnail(forKey:)` dropped it: a fetch
+  /// that began before a removal must not store its answer after it.
+  private var sourcelessRemovals: [String: Int] = [:]
   private static let maxFetchedTokens = 20_000
   init() {}
 
@@ -411,8 +414,13 @@ public actor ThumbnailDiskCache {
   /// `token` is the source's change token the bytes were fetched for. It is
   /// kept in memory for the warm read and in a stamp beside the file, so it
   /// survives a relaunch; a store without one clears any earlier token.
-  public func storeThumbnailData(_ data: Data, forKey key: String, token: String? = nil) {
+  /// `unlessRemovedSince` is a `sourcelessRemovalCount(forKey:)` read when
+  /// the fetch began; the bytes are dropped if the key was removed since.
+  public func storeThumbnailData(
+    _ data: Data, forKey key: String, token: String? = nil, unlessRemovedSince removals: Int? = nil
+  ) {
     let hashed = hashKey(key)
+    if let removals, sourcelessRemovals[hashed, default: 0] != removals { return }
     rememberData(data, forMemoryKey: hashed)
     sourcelessStoreGeneration += 1
     if let token { fetchedTokens.set(token, for: hashed) } else { fetchedTokens.remove(hashed) }
@@ -422,9 +430,15 @@ public actor ThumbnailDiskCache {
     Self.writeFetchedToken(token, for: fileURL)
   }
 
+  /// How often the sourceless thumbnail for `key` has been removed.
+  public func sourcelessRemovalCount(forKey key: String) -> Int {
+    sourcelessRemovals[hashKey(key), default: 0]
+  }
+
   /// Drops a sourceless thumbnail its source reports as replaced (#6259).
   public func removeThumbnail(forKey key: String) {
     let hashed = hashKey(key)
+    sourcelessRemovals[hashed, default: 0] += 1
     forgetData(forMemoryKey: hashed)
     syncPeekCache.removeObject(forKey: hashed as NSString)
     sourcelessStoreGeneration += 1

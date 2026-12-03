@@ -271,6 +271,7 @@ GpuPreviewPersistTests
 # no RAW fixtures, Metal device, or host services.
 DevelopedImageRevisionTests
 DevelopedImageRevisionStampLookupTests
+SourcelessThumbnailRefreshTests
 
 # RAW derivative regeneration (#3973): real committed sensor RAW and XMP,
 # including authored pixels, film LUT, and malformed/unreadable sidecars.

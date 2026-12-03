@@ -121,7 +121,15 @@ extension EditSession {
     guard !sidecarWritesDisabled, model == exitModel else { return }
     guard workflow.selectedVariantId == WorkflowContract.primaryVariantID else { return }
     await flushDisplayPreviewPersist(expectedModel: exitModel)
-    guard !sidecarWritesDisabled, model == exitModel, let url = asset.primaryURL else { return }
+    guard !sidecarWritesDisabled, model == exitModel else { return }
+    guard let url = asset.primaryURL else {
+      // No file to render a thumbnail beside: the app's sink took the
+      // developed preview, so the source's thumbnail is the one to show.
+      guard previewPersistence.takeDidWrite() else { return }
+      await ThumbnailLoader.shared.replaceSourcelessThumbnail(of: asset)
+      DevelopedImageRevision.shared.didReplaceThumbnail(of: asset)
+      return
+    }
     DevelopedImageRevision.shared.didPersist(for: url)
   }
 
