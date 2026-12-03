@@ -867,18 +867,18 @@
         "src/apple/Packages/MapleCore/Tests/MapleCoreTests/XMPPassthroughTests.swift",
         "src/apple/Packages/MapleCore/Sources/MapleFormats/XmpMetadata+Empty.swift"
       ],
-      "corpus_hash": "blake3:d3f54cd3920c86a45b9f22193f8582a792f310ca2ccc18f47fb88578d807378b",
+      "corpus_hash": "blake3:dcdb1230cf7d461926b5d928741d851715216120e43271b8721818e8b0d01f82",
       "status": "satisfied",
       "record": {
         "backend": "xctest-macos",
-        "corpus_hash": "blake3:d3f54cd3920c86a45b9f22193f8582a792f310ca2ccc18f47fb88578d807378b",
+        "corpus_hash": "blake3:dcdb1230cf7d461926b5d928741d851715216120e43271b8721818e8b0d01f82",
         "expected_cases": 9,
         "executed_cases": 9,
         "failed_cases": 0,
         "skipped_cases": 0,
-        "git_sha": "52982839c8d32fd5b3ec2ec367e485b13199c6f5",
-        "recorded_at": "2026-12-01T12:31:00Z",
-        "command": "swift test --package-path src/apple/Packages/MapleCore --filter SidecarTransactionContract --jobs 2"
+        "git_sha": "b9e24877e78e7b90e697c57cd97e5cce5d4c9ed5",
+        "recorded_at": "2026-12-03T16:25:55Z",
+        "command": "swift test --package-path src/apple/Packages/MapleCore --filter SidecarTransactionContract"
       }
     },
     {
