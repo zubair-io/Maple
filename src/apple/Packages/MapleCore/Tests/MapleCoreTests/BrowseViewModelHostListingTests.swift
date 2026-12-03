@@ -80,6 +80,33 @@ final class BrowseViewModelHostListingTests: XCTestCase {
     XCTAssertEqual(browse.assets.map(\.displayName), ["a.dng"])
   }
 
+  func testACancelledLoadWhoseListingAnswersAnywayLeavesWhatWasOnTheGrid() async {
+    let browse = BrowseViewModel()
+    let source = HostListedSource()
+    await browse.loadHostListing(from: source) { .init(assets: [self.asset("a.dng")]) }
+    let listed = browse.listingGeneration
+    let (mayAnswer, release) = AsyncStream<Void>.makeStream()
+    let (hasStarted, started) = AsyncStream<Void>.makeStream()
+
+    let load = Task {
+      await browse.loadHostListing(from: source) {
+        started.finish()
+        var waiting = mayAnswer.makeAsyncIterator()
+        _ = await Task.detached { await waiting.next() }.value
+        return .init(assets: [self.asset("ignored-the-cancel.dng")])
+      }
+    }
+    for await _ in hasStarted {}
+    load.cancel()
+    release.finish()
+    await load.value
+
+    XCTAssertEqual(browse.assets.map(\.displayName), ["a.dng"])
+    XCTAssertEqual(browse.listingGeneration, listed)
+    XCTAssertNil(browse.loadError)
+    XCTAssertFalse(browse.isLoading)
+  }
+
   func testACancelledListingLeavesWhatWasOnTheGrid() async {
     let browse = BrowseViewModel()
     let source = HostListedSource()
