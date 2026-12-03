@@ -44,7 +44,6 @@ TITLES = {
     "preview": "1280 px camera preview render",
     "export": "Default 24 MP export",
     "cold_launch": "Cold launch",
-    "lan_thumbnails": "LAN thumbnails",
     "grid_scroll": "Grid scroll",
 }
 OK, OVER_LIMIT, OVER_BUDGET = "ok", "OVER limit", "OVER budget"
