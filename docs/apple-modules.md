@@ -173,6 +173,21 @@ public actor MyServerSource: ImageSource {
 
 A remote asset's thumbnail is cached under `AssetRef.sourcelessThumbnailKey`, which is its `stableID` and nothing else. The origin is not part of the key, so a source must list ids that are unique across the servers it can reach.
 
+### A folder level the app lists itself
+
+`BrowseViewModel.loadSource(_:)` lists a flat source through `images()`. A source with folders, or one whose listing carries more than `ImageRef` holds (stacked pairs, capture dates, its own writers), lists a level itself and hands the result over:
+
+```swift
+await browse.loadHostListing(from: mySource) {
+  let level = try await mySource.list(path)
+  return .init(assets: level.photos.map(mySource.asset), subfolders: level.folders)
+}
+```
+
+- The grid shows the assets and the folders, and `currentSource` becomes the source, so thumbnails and rename go through it.
+- The newest load wins: a listing that finishes after a later load began is dropped.
+- A thrown error becomes `loadError`, and the grid's Retry runs the same listing again. A cancelled listing leaves the grid as it was.
+
 ### When a remote thumbnail changes, and how fast to ask
 
 Two more optional members of `ImageSource` cover what only a remote source knows:

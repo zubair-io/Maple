@@ -97,6 +97,37 @@ final class SecondAppHostingTests: XCTestCase {
     XCTAssertEqual(pair.stack?.companionFilename(forPrimaryFilename: "Trip.dng"), "Trip.jpg")
   }
 
+  func testAFolderLevelTheAppListsItselfIsPutOnTheGridAndTheNewestLoadWins() async {
+    let source = SecondAppRemoteSource(account: "second.test/ada", photos: ["41": Data([1])])
+    let raw = SecondAppAssetReference(account: "second.test/ada", serverID: 41)
+    let jpeg = SecondAppAssetReference(account: "second.test/ada", serverID: 42)
+    let browse = BrowseViewModel()
+    let (slowMayFinish, release) = AsyncStream<Void>.makeStream()
+    let (slowStarted, started) = AsyncStream<Void>.makeStream()
+
+    let slow = Task {
+      await browse.loadHostListing(from: source) {
+        started.finish()
+        for await _ in slowMayFinish {}
+        return .init(assets: [])
+      }
+    }
+    for await _ in slowStarted {}
+    await browse.loadHostListing(from: source) {
+      .init(
+        assets: [source.stackedPair(raw: raw, jpeg: jpeg, stem: "IMG_1")],
+        subfolders: [URL(fileURLWithPath: "/ada/2026")])
+    }
+    release.finish()
+    await slow.value
+
+    XCTAssertEqual(browse.assets.map(\.displayName), ["IMG_1.dng"])
+    XCTAssertEqual(browse.subfolders.map(\.path), ["/ada/2026"])
+    XCTAssertNotNil(browse.currentSource as? SecondAppRemoteSource)
+    XCTAssertNil(browse.loadError)
+    XCTAssertFalse(browse.isLoading)
+  }
+
   func testAThumbnailTheServerRendersAgainIsFetchedOnceMore() async throws {
     let id = String(Int.random(in: 1_000_000...9_999_999))
     let source = SecondAppRemoteSource(account: "second.test/ada", photos: [id: Data([1])])
