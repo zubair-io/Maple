@@ -72,4 +72,20 @@ final class BrowseNavigationTicketTests: XCTestCase {
     vm.finishAbandonedLoad(superseded)
     XCTAssertTrue(vm.isLoading, "the newer load owns the loading state")
   }
+
+  /// A host's navigation takes a ticket without starting a load on the model
+  /// yet. An older navigation given up meanwhile must not end the loading
+  /// state the newer one is now responsible for.
+  func testAnAbandonedLoadLeavesTheLoadingStateToALaterNavigation() {
+    let vm = BrowseViewModel()
+    vm.beginLoadingPhotosFilter()
+    let older = vm.beginNavigation()
+    let newer = vm.beginNavigation()
+
+    vm.finishAbandonedLoad(older)
+    XCTAssertTrue(vm.isLoading, "the later navigation owns the loading state")
+
+    vm.finishAbandonedLoad(newer)
+    XCTAssertFalse(vm.isLoading)
+  }
 }

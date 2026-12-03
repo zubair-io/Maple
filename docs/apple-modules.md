@@ -189,6 +189,8 @@ await browse.loadHostListing(from: mySource) {
 - The newest load wins: a listing that finishes after a later load began is dropped.
 - A thrown error becomes `loadError`, and the grid's Retry runs the same listing again.
 - A load that has to wait before it can start (for a sign-in, say) takes a ticket first, `browse.beginNavigation()`, and starts only if `browse.isCurrent(ticket)` still holds afterwards: no later navigation has begun and no other load has started on that grid. So a folder the person picked during the wait is not replaced. A cancelled load leaves the grid as it was, whether its listing threw or answered anyway.
+- Check `isCurrent(ticket)` on the main actor and start the load in the same step, with no `await` between the check and the call. `loadHostListing` claims the grid before it first suspends, so `guard browse.isCurrent(ticket) else { return }` followed directly by `await browse.loadHostListing(…)` is safe; anything awaited in between is a gap in which another navigation can begin.
+- A navigation that gives up instead of loading calls `browse.finishAbandonedLoad(ticket)`. It ends the loading state only while the ticket is still current, so it never ends the loading state of a later navigation or load.
 
 ### When a remote thumbnail changes, and how fast to ask
 
@@ -302,7 +304,14 @@ EditSession(asset: asset, remoteSidecarStore: myStore, previewSink: MyPreviewUpl
 
 `previewSink` is any `DisplayPreviewSink`: one method, `write(_:)`, handed the encoded AVIF. It is best effort and never throws, because a preview is a cache. A local file keeps its own sink whatever is passed, and with no sink the preview of a remote asset stays in memory only.
 
-When the editor is left after the sink took a new preview of an asset without a file URL, Maple drops the thumbnail it cached for that asset and the grid tile and the Preview page ask the source again, whatever its change token says. So a source whose server renders the thumbnail from the uploaded preview shows the edit as soon as the editor closes. An asset whose sink took nothing in that session keeps its cached thumbnail.
+When the editor is left after the sink took a new preview of an asset without a file URL, Maple drops the thumbnail it cached for that asset and the grid tile and the Preview page ask the source again, whatever its change token says. So a source whose server renders the thumbnail from the uploaded preview shows the edit as soon as the editor closes. An asset whose sink took nothing in that session keeps its cached thumbnail. Only tiles of the same source reload: a photo another source lists under the same id is left alone.
+
+This reload happens once, when the editor closes, and it asks the source straight away. The sink has to meet one of two conditions for that request to get the new picture:
+
+1. `write(_:)` returns only once the source's `thumb(for:)` for that photo answers with the new thumbnail (the upload is done and the server has rendered from it). The tile shows the edit as the editor closes.
+2. Otherwise the source reports a new `thumbnailChangeToken(for:)` for the photo once its new thumbnail is ready. The token is read when a tile loads, so the edit shows the next time that tile loads (it comes back on screen, or the folder is listed again), not at once.
+
+A sink that returns as soon as the upload is queued, from a source with no change token, can leave the old thumbnail cached for that photo until something else replaces it.
 
 ### A histogram before the photo's pixels arrive
 
