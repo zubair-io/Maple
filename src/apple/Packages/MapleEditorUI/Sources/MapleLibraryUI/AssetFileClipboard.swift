@@ -159,11 +159,16 @@ import SwiftUI
   }
 
   /// The right-click "Copy" for a tile or the Preview photo.
-  struct CopyPhotosMenuItem: View {
+  public struct CopyPhotosMenuItem: View {
     let identifier: String
     let assets: () -> [AssetRef]
 
-    var body: some View {
+    public init(identifier: String, assets: @escaping () -> [AssetRef]) {
+      self.identifier = identifier
+      self.assets = assets
+    }
+
+    public var body: some View {
       Button {
         AssetFileClipboard.shared.copy(assets())
       } label: {

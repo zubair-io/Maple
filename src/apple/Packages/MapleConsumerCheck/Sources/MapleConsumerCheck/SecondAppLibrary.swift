@@ -121,33 +121,68 @@ public struct SecondAppServerSection: View {
   }
 }
 
-/// A grid of the second app's own tiles, each built from plain values with a
-/// badge for a state only that app has.
+/// A grid of the second app's own photos on Maple's grid: each tile is built
+/// from plain values with a badge for a state only that app has, the last
+/// tile asks for the next page, a tap hands the photo back, and on the Mac a
+/// tile can be dragged out and copied.
 public struct SecondAppBadgedGrid: View {
   private let provider = ThumbnailProvider.local()
 
-  public static func items(source: SecondAppRemoteSource, assets: [AssetRef]) -> [PhotoGridItem] {
-    assets.map { asset in
-      PhotoGridItem(
-        id: asset.sourcelessThumbnailKey,
-        displayName: asset.displayName,
-        thumbnailSource: .local(asset, source: ImageSourceBox(source)),
-        overlays: GridCellOverlays(
-          badge: GridCellBadge(icon: "cloud", accessibilityLabel: "Kept on the server only")))
-    }
+  public static func item(source: SecondAppRemoteSource, asset: AssetRef) -> PhotoGridItem {
+    PhotoGridItem(
+      id: asset.sourcelessThumbnailKey,
+      displayName: asset.displayName,
+      thumbnailSource: .local(asset, source: ImageSourceBox(source)),
+      overlays: GridCellOverlays(
+        badge: GridCellBadge(icon: "cloud", accessibilityLabel: "Kept on the server only")))
   }
 
-  let items: [PhotoGridItem]
+  public static func items(source: SecondAppRemoteSource, assets: [AssetRef]) -> [PhotoGridItem] {
+    assets.map { item(source: source, asset: $0) }
+  }
 
-  public init(items: [PhotoGridItem]) {
-    self.items = items
+  let source: SecondAppRemoteSource
+  let assets: [AssetRef]
+  let onOpen: (AssetRef) -> Void
+  let onReachEnd: () -> Void
+
+  public init(
+    source: SecondAppRemoteSource, assets: [AssetRef],
+    onOpen: @escaping (AssetRef) -> Void = { _ in }, onReachEnd: @escaping () -> Void = {}
+  ) {
+    self.source = source
+    self.assets = assets
+    self.onOpen = onOpen
+    self.onReachEnd = onReachEnd
   }
 
   public var body: some View {
-    LazyVGrid(columns: [GridItem(.adaptive(minimum: 120))]) {
-      ForEach(items) { item in
-        PhotoThumbnailCell(item: item, provider: provider, displayMode: .fit)
-      }
+    ScrollView {
+      PhotoGrid(
+        data: assets,
+        columns: .fixed(4, spacing: 6),
+        provider: provider,
+        displayMode: .fit,
+        onAppearItem: { asset in
+          if asset.id == assets.last?.id { onReachEnd() }
+        },
+        dragPayload: Self.dragPayload,
+        contextMenuItems: Self.contextMenu,
+        onTap: { asset, _ in onOpen(asset) },
+        makeItem: { Self.item(source: source, asset: $0) })
     }
   }
+
+  #if os(macOS)
+    private static let dragPayload: ((AssetRef) -> DraggedAssetPayload?)? = { asset in
+      DraggedAssetPayload(ids: [asset.id]) { [asset] }
+    }
+
+    private static let contextMenu: ((AssetRef) -> AnyView?)? = { asset in
+      AnyView(CopyPhotosMenuItem(identifier: "second-app.copy.\(asset.displayName)") { [asset] })
+    }
+  #else
+    private static let dragPayload: ((AssetRef) -> DraggedAssetPayload?)? = nil
+    private static let contextMenu: ((AssetRef) -> AnyView?)? = nil
+  #endif
 }
