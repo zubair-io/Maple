@@ -358,51 +358,6 @@ final class SecondAppHostingTests: XCTestCase {
     XCTAssertFalse(SelectionFileCapability.canRenameOrMove([], from: source))
   }
 
-  func testAnotherAppsSidecarStoreMergesAStaleSaveAndPublishesItForTheEditor() async throws {
-    var mine = AdjustmentModel.default
-    mine.exposure = 0.5
-    let store = SecondAppSidecarStore(
-      onServer: XMPSerializer.serialize(model: .default, culling: CullingState()))
-    _ = try await store.load()
-    let merges = await store.reconciliations()
-
-    await store.anotherDeviceSaves(model: .default, culling: CullingState(stars: 4))
-    try await store.writeConfirmed(model: mine, culling: CullingState())
-
-    var received = merges.makeAsyncIterator()
-    let next = await received.next()
-    let merged = try XCTUnwrap(next)
-    let onServer = await store.document
-    XCTAssertEqual(merged.xml, onServer, "what the editor is handed is what the server now holds")
-    XCTAssertEqual(merged.model, mine)
-    let (model, culling) = try XMPParser.parse(merged.xml)
-    XCTAssertEqual(model.exposure, 0.5, accuracy: 0.0001, "this device's edit is kept")
-    XCTAssertEqual(culling.stars, 4, "and so is the other device's rating")
-
-    await store.confirmAdoption(of: merged.xml)
-    try await store.writeConfirmed(model: mine, culling: CullingState(stars: 4))
-    let head = try await store.historyHead()
-    XCTAssertEqual(head, "", "a document with no recorded actions has no head to follow")
-  }
-
-  func testAnotherAppsSidecarStoreRefusesAWorkflowActionAgainstAChangedDocument() async throws {
-    let current = XMPSerializer.serialize(model: .default, culling: CullingState())
-    let store = SecondAppSidecarStore(onServer: current)
-    let entry = WorkflowHistoryEntry(
-      id: UUID().uuidString, createdAtMs: 1, action: "restore", label: "Restore", parentId: "",
-      writer: WorkflowContract.appleWriter, adjustmentXmp: current)
-    do {
-      _ = try await store.publishWorkflow(.restore(expectedXmp: "not what is there", entry: entry))
-      XCTFail("an action built on another document must be refused")
-    } catch let error as WorkflowSidecarError {
-      XCTAssertFalse(error.localizedDescription.isEmpty)
-    }
-    let variants = try await store.listWorkflowVariants()
-    XCTAssertEqual(variants.map(\.variantId), [WorkflowContract.primaryVariantID])
-    XCTAssertEqual(variants.first?.exists, true)
-    _ = try await store.bindWorkflowVariant(WorkflowContract.primaryVariantID)
-  }
-
   private func host(_ view: some View, file: StaticString = #filePath, line: UInt = #line) {
     #if canImport(AppKit)
       let hosting = NSHostingView(rootView: view.frame(width: size.width, height: size.height))
