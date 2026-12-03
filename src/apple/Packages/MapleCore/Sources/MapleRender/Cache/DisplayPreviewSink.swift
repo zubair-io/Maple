@@ -18,6 +18,12 @@ public protocol DisplayPreviewSink: Sendable {
   /// Persist the already-encoded AVIF `bytes` as this asset's canonical
   /// `<filename>.avif` preview. Best-effort — never throws (a preview is a
   /// pure cache).
+  ///
+  /// For an asset without a file URL, leaving the editor after a write asks
+  /// the source for the photo's thumbnail again, once (#6392). Return only
+  /// when that request would get the new thumbnail. Otherwise the source has
+  /// to report a new `thumbnailChangeToken(for:)` once the new thumbnail is
+  /// ready, and the edit shows the next time the tile loads.
   func write(_ bytes: Data) async
 }
 
