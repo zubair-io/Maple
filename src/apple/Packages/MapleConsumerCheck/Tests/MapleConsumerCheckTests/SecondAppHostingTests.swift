@@ -210,6 +210,92 @@ final class SecondAppHostingTests: XCTestCase {
     XCTAssertTrue(session.stitcher.supportsEdges)
   }
 
+  func testTheBatchRenameSheetRenamesThroughTheAppsOwnSource() async throws {
+    let source = SecondAppRemoteSource(
+      account: "second.test/ada", photos: ["81": Data([1]), "82": Data([2]), "83": Data([3])],
+      namesOnServer: ["trip-02.dng"])
+    let browse = BrowseViewModel()
+    await browse.loadSource(source)
+    let assets = browse.assets
+    XCTAssertEqual(assets.count, 3)
+
+    let rename = BatchRenameViewModel(assets: assets, renamingThrough: source)
+    XCTAssertEqual(rename.routing, .source)
+    rename.template = "trip-{n}.{ext}"
+    rename.sequencePadWidth = 2
+    rename.collision = .skip
+    await rename.refreshPreview()
+    XCTAssertEqual(rename.preview.map(\.id), assets.map(\.id), "the preview is in selection order")
+    XCTAssertEqual(
+      rename.preview.map(\.newFilename), ["trip-01.dng", "trip-02.dng", "trip-03.dng"])
+    XCTAssertTrue(rename.canApply)
+
+    await rename.apply()
+    let results = try XCTUnwrap(rename.applyResults)
+    XCTAssertEqual(results.map(\.id), assets.map(\.id), "the results are in selection order")
+    XCTAssertEqual(results[0].outcome, .renamed(newFilename: "trip-01.dng"))
+    XCTAssertEqual(
+      results[1].outcome, .skipped(reason: "trip-02.dng already exists on the server."))
+    XCTAssertEqual(results[2].outcome, .renamed(newFilename: "trip-03.dng"))
+    XCTAssertEqual(
+      [results[0], results[2]].map(\.outcome),
+      [rename.preview[0], rename.preview[2]].map { .renamed(newFilename: $0.newFilename ?? "") },
+      "what was renamed is what the preview showed")
+  }
+
+  func testARenameAnswerShortOfTheSelectionIsFilledInNotDropped() async {
+    actor ForgetfulServer: ImageSource, SourceFileOperations {
+      func previewRename(_ batch: SourceRenameBatch) async -> [BatchRenamePreviewItem] {
+        batch.assets.dropFirst().reversed().map {
+          BatchRenamePreviewItem(id: $0.id, oldFilename: $0.displayName, newFilename: "kept.dng")
+        }
+      }
+      func rename(_ batch: SourceRenameBatch) async -> [BatchRenameApplyResult] {
+        batch.assets.dropFirst().reversed().map {
+          BatchRenameApplyResult(
+            id: $0.id, oldFilename: $0.displayName, outcome: .renamed(newFilename: "kept.dng"))
+        }
+      }
+      func images() async throws -> [ImageRef] { [] }
+      func thumb(for ref: ImageRef) async throws -> Data? { nil }
+      func preview(for ref: ImageRef) async throws -> Data? { nil }
+      func rawBytes(for ref: ImageRef) async throws -> Data { throw CancellationError() }
+      func writeXMP(_ sidecar: Sidecar, for ref: ImageRef) async throws {}
+    }
+    let assets = (1...3).map { AssetRef.preview(displayName: "IMG_\($0).dng") }
+    let rename = BatchRenameViewModel(assets: assets, renamingThrough: ForgetfulServer())
+    await rename.apply()
+
+    XCTAssertEqual(rename.preview.map(\.id), assets.map(\.id))
+    XCTAssertNil(rename.preview[0].newFilename)
+    XCTAssertNotNil(rename.preview[0].error, "the photo with no answer says so")
+    XCTAssertEqual(rename.applyResults?.map(\.id), assets.map(\.id))
+    guard case .failed = rename.applyResults?.first?.outcome else {
+      return XCTFail("a photo the source did not answer for is a failure, not a missing row")
+    }
+    XCTAssertEqual(rename.applyResults?[1].outcome, .renamed(newFilename: "kept.dng"))
+  }
+
+  func testASourceThatCannotRenameLeavesTheSheetReadOnly() async {
+    actor ReadOnlyServer: ImageSource {
+      func images() async throws -> [ImageRef] { [] }
+      func thumb(for ref: ImageRef) async throws -> Data? { nil }
+      func preview(for ref: ImageRef) async throws -> Data? { nil }
+      func rawBytes(for ref: ImageRef) async throws -> Data { throw CancellationError() }
+      func writeXMP(_ sidecar: Sidecar, for ref: ImageRef) async throws {}
+    }
+    let assets = [AssetRef.preview(displayName: "IMG_1.dng")]
+    let rename = BatchRenameViewModel(assets: assets, renamingThrough: ReadOnlyServer())
+    guard case .unsupported(let reason) = rename.routing else {
+      return XCTFail("a source that does not conform cannot rename")
+    }
+    await rename.refreshPreview()
+    XCTAssertFalse(rename.canApply, "the sheet's Rename button is off")
+    XCTAssertEqual(rename.preview.first?.error, reason)
+    await rename.apply()
+    XCTAssertEqual(rename.applyResults?.first?.outcome, .failed(reason))
+  }
+
   private func host(_ view: some View, file: StaticString = #filePath, line: UInt = #line) {
     #if canImport(AppKit)
       let hosting = NSHostingView(rootView: view.frame(width: size.width, height: size.height))

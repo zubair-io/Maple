@@ -56,6 +56,8 @@ extension BatchRenameViewModel {
       applyResults = await applyFilesystem()
     case .smb:
       applyResults = await applySMB()
+    case .source:
+      applyResults = await applySource()
     }
   }
 

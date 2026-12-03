@@ -241,6 +241,11 @@ extension AppShell {
     {
       return .smb
     }
+    if browseVM.currentSource is any SourceFileOperations,
+      assets.allSatisfy({ $0.primaryURL == nil })
+    {
+      return .source
+    }
     return .unsupported("Batch rename isn't available for this selection.")
   }
 

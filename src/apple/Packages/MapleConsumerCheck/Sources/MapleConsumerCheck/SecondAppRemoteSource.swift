@@ -20,11 +20,13 @@ public actor SecondAppRemoteSource: ImageSource {
   public nonisolated let account: String
   private let photos: [String: Data]
   private let thumbnailStamps = Stamps()
+  private var namesOnServer: Set<String> = []
   public private(set) var thumbnailRequests = 0
 
-  public init(account: String, photos: [String: Data]) {
+  public init(account: String, photos: [String: Data], namesOnServer: Set<String> = []) {
     self.account = account
     self.photos = photos
+    self.namesOnServer = namesOnServer
   }
 
   /// The server's own stamp for a photo's thumbnail: it changes when the
@@ -65,6 +67,42 @@ public actor SecondAppRemoteSource: ImageSource {
 
   public func writeXMP(_ sidecar: Sidecar, for ref: ImageRef) async throws {
     throw ImageSourceError.notFound(ref.displayName)
+  }
+}
+
+/// The second app's server renames its own files. It renders each name from
+/// the batch's template and numbering, and a name already taken on the server
+/// is skipped or numbered, as the collision choice says.
+extension SecondAppRemoteSource: SourceFileOperations {
+  private func rendered(_ batch: SourceRenameBatch) -> [String] {
+    batch.assets.indices.map { index in
+      let number = String(batch.sequenceStart + index)
+      let padded =
+        String(repeating: "0", count: max(0, batch.sequencePadWidth - number.count)) + number
+      return batch.template
+        .replacingOccurrences(of: "{n}", with: padded)
+        .replacingOccurrences(of: "{ext}", with: "dng")
+    }
+  }
+
+  public func previewRename(_ batch: SourceRenameBatch) async -> [BatchRenamePreviewItem] {
+    zip(batch.assets, rendered(batch)).map {
+      BatchRenamePreviewItem(id: $0.id, oldFilename: $0.displayName, newFilename: $1)
+    }
+  }
+
+  public func rename(_ batch: SourceRenameBatch) async -> [BatchRenameApplyResult] {
+    zip(batch.assets, rendered(batch)).map { asset, name in
+      let taken = namesOnServer.contains(name)
+      let outcome: BatchRenameItemOutcome =
+        switch (taken, batch.collision) {
+        case (false, _), (true, .replace): .renamed(newFilename: name)
+        case (true, .skip): .skipped(reason: "\(name) already exists on the server.")
+        case (true, .autoSuffix): .renamed(newFilename: "copy of \(name)")
+        }
+      if case .renamed(let final) = outcome { namesOnServer.insert(final) }
+      return BatchRenameApplyResult(id: asset.id, oldFilename: asset.displayName, outcome: outcome)
+    }
   }
 }
 
