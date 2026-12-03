@@ -124,11 +124,16 @@ public enum PanoMatcherOutcome: Sendable, Equatable {
   }
 
   /// One line for the merge sheet; `nil` when the selected matcher ran.
-  public var note: String? {
+  public var note: String? { note(onThisDevice: true) }
+
+  /// The same line for a stitch that may have run somewhere else: it names
+  /// this device only when the stitch ran on it.
+  public func note(onThisDevice: Bool) -> String? {
     switch self {
     case .used: return nil
     case .classicalFallback:
-      return "Used the classical matcher because the ML matcher couldn’t be loaded on this device."
+      let cause = "Used the classical matcher because the ML matcher couldn’t be loaded"
+      return onThisDevice ? "\(cause) on this device." : "\(cause)."
     }
   }
 }

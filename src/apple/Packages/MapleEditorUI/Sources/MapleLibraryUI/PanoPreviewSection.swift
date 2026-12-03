@@ -25,7 +25,9 @@ struct PanoPreviewSection: View {
     VStack(alignment: .leading, spacing: 8) {
       if let preview = session.lastPreview {
         previewImage(preview)
-        PanoMatcherNote(matcher: preview.matcher, onOpenPanoSettings: onOpenPanoSettings)
+        PanoMatcherNote(
+          matcher: preview.matcher, onThisDevice: session.stitcher.runsInDeviceMemory,
+          onOpenPanoSettings: onOpenPanoSettings)
         if session.stitcher.supportsSeamEditing {
           MuiButton(
             label: "Edit Seam Regions", variant: .secondary, size: .sm,

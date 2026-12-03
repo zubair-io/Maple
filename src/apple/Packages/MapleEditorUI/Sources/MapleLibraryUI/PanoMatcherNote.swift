@@ -9,10 +9,13 @@ import SwiftUI
 
 struct PanoMatcherNote: View {
   let matcher: PanoMatcherOutcome
+  /// Whether the stitch ran on this device. Elsewhere, the note names no
+  /// place and this device's Settings are not offered as the fix.
+  let onThisDevice: Bool
   var onOpenPanoSettings: (() -> Void)? = nil
 
   var body: some View {
-    if let note = matcher.note {
+    if let note = matcher.note(onThisDevice: onThisDevice) {
       HStack(alignment: .top, spacing: 8) {
         MuiIcon(name: "info", size: .sm)
           .foregroundStyle(.secondary)
@@ -23,7 +26,7 @@ struct PanoMatcherNote: View {
       }
       .accessibilityElement(children: .combine)
       .accessibilityIdentifier("pano-matcher-note")
-      if let openSettings = onOpenPanoSettings {
+      if onThisDevice, let openSettings = onOpenPanoSettings {
         Button("Set Up in Settings → Pano", action: openSettings)
           .accessibilityLabel("Open Settings → Pano to set up the ML matcher")
       }

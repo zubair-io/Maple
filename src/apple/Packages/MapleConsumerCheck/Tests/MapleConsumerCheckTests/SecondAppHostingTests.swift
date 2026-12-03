@@ -252,6 +252,11 @@ final class SecondAppHostingTests: XCTestCase {
     XCTAssertEqual(
       result.hostResult as? SecondAppPanoStitcher.Stored, SecondAppPanoStitcher.Stored(serverID: 71))
 
+    let fallback = PanoMatcherOutcome.classicalFallback(reason: "not installed on the server")
+    XCTAssertEqual(
+      fallback.note(onThisDevice: session.stitcher.runsInDeviceMemory)?.contains("this device"),
+      false, "a fallback on the app's server is not blamed on this device")
+
     let onDevice = MockPanoStitcher()
     session.use(onDevice)
     XCTAssertTrue(session.stitcher === onDevice)
