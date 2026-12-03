@@ -61,8 +61,8 @@ extension BatchRenameViewModel {
 
   /// The source's preview, one entry per asset in selection order whatever
   /// the source sent back.
-  func sourcePreview() async -> [BatchRenamePreviewItem] {
-    let answered = await fileOperations?.previewRename(sourceBatch) ?? []
+  func sourcePreview(_ batch: SourceRenameBatch) async -> [BatchRenamePreviewItem] {
+    let answered = await fileOperations?.previewRename(batch) ?? []
     let byID = Dictionary(answered.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     return assets.map {
       byID[$0.id]
@@ -71,8 +71,8 @@ extension BatchRenameViewModel {
     }
   }
 
-  func applySource() async -> [BatchRenameApplyResult] {
-    let answered = await fileOperations?.rename(sourceBatch) ?? []
+  func applySource(_ batch: SourceRenameBatch) async -> [BatchRenameApplyResult] {
+    let answered = await fileOperations?.rename(batch) ?? []
     let byID = Dictionary(answered.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
     return assets.map {
       byID[$0.id]

@@ -229,37 +229,56 @@ public final class BatchRenameViewModel: Identifiable {
     previewGeneration &+= 1
     let generation = previewGeneration
     isPreviewing = true
-    let rendered = await renderedPreview()
+    let validated = await validatedPreview(for: sourceBatch)
     // A refresh started later owns the preview: an answer that arrives after
     // it, from a source that took longer, must not replace what it showed.
     guard generation == previewGeneration else { return }
-    preview = rendered.map { item in
+    preview = validated
+    isPreviewing = false
+  }
+
+  /// The preview of `batch` with the extension check applied. `apply()`
+  /// renames from exactly what this returns, for the batch it was given.
+  func validatedPreview(for batch: SourceRenameBatch) async -> [BatchRenamePreviewItem] {
+    await renderedPreview(for: batch).map { item in
       guard let name = item.newFilename, Self.changesExtension(from: item.oldFilename, to: name)
       else { return item }
       var unsafe = item
       unsafe.error = Self.extensionSafetyError
       return unsafe
     }
+  }
+
+  /// Supersedes any refresh in flight and shows `validated`, unless a
+  /// refresh started since has already replaced it.
+  func publishApplied(_ validated: [BatchRenamePreviewItem], generation: UInt64) {
+    guard generation == previewGeneration else { return }
+    preview = validated
     isPreviewing = false
   }
 
-  private func renderedPreview() async -> [BatchRenamePreviewItem] {
+  func supersedePreviewRefreshes() -> UInt64 {
+    previewGeneration &+= 1
+    return previewGeneration
+  }
+
+  private func renderedPreview(for batch: SourceRenameBatch) async -> [BatchRenamePreviewItem] {
     switch routing {
     case .unsupported(let reason):
       return assets.map {
         BatchRenamePreviewItem(id: $0.id, oldFilename: $0.fullFilename, error: reason)
       }
     case .source:
-      return await sourcePreview()
+      return await sourcePreview(batch)
     case .filesystem, .smb:
       // Populated (if needed at all) and fully AWAITED before
       // rendering below — the preview is never computed against a
       // half-resolved cache, so it can't show a stale/wrong date for
       // some assets and a correct one for others within one render.
-      await ensureCapturedAtCacheIfNeeded(for: template)
+      await ensureCapturedAtCacheIfNeeded(for: batch.template)
       return Self.renderLocalPreview(
-        assets: assets, template: template,
-        sequenceStart: sequenceStart, sequencePadWidth: sequencePadWidth,
+        assets: assets, template: batch.template,
+        sequenceStart: batch.sequenceStart, sequencePadWidth: batch.sequencePadWidth,
         capturedAtCache: capturedAtCache)
     }
   }
@@ -267,10 +286,12 @@ public final class BatchRenameViewModel: Identifiable {
   static let extensionSafetyError =
     "Keep the original photo extension in the rename template (for example, .{ext})."
 
-  var hasUnsafeExtension: Bool {
+  var hasUnsafeExtension: Bool { Self.hasUnsafeExtension(in: preview) }
+
+  static func hasUnsafeExtension(in preview: [BatchRenamePreviewItem]) -> Bool {
     preview.contains {
       guard let name = $0.newFilename else { return false }
-      return Self.changesExtension(from: $0.oldFilename, to: name)
+      return changesExtension(from: $0.oldFilename, to: name)
     }
   }
 

@@ -158,12 +158,60 @@ final class BatchRenameSourceRoutingTests: XCTestCase {
       }
     }
 
-    func rename(_ batch: SourceRenameBatch) async -> [BatchRenameApplyResult] { [] }
+    private(set) var renamedTemplates: [String] = []
+
+    func rename(_ batch: SourceRenameBatch) async -> [BatchRenameApplyResult] {
+      renamedTemplates.append(batch.template)
+      return batch.assets.map {
+        BatchRenameApplyResult(
+          id: $0.id, oldFilename: $0.displayName,
+          outcome: .renamed(
+            newFilename: batch.template.replacingOccurrences(of: "{ext}", with: "dng")))
+      }
+    }
+
     func images() async throws -> [ImageRef] { [] }
     func thumb(for ref: ImageRef) async throws -> Data? { nil }
     func preview(for ref: ImageRef) async throws -> Data? { nil }
     func rawBytes(for ref: ImageRef) async throws -> Data { throw CancellationError() }
     func writeXMP(_ sidecar: Sidecar, for ref: ImageRef) async throws {}
+  }
+
+  func testATemplateEditedWhileApplyAwaitsItsPreviewIsNotRenamedUnchecked() async {
+    let source = SlowFirstSource()
+    let vm = BatchRenameViewModel(assets: assets, renamingThrough: source)
+    vm.template = "checked.{ext}"
+    let apply = Task { await vm.apply() }
+    while await source.previews < 1 { await Task.yield() }
+
+    vm.template = "unchecked.jpg"
+    vm.sequenceStart = 40
+    vm.collision = .replace
+    await source.releaseTheFirstPreview()
+    await apply.value
+
+    let renamed = await source.renamedTemplates
+    XCTAssertEqual(renamed, ["checked.{ext}"], "the rename is of the batch that was checked")
+    XCTAssertEqual(
+      vm.applyResults?.map(\.outcome),
+      assets.map { _ in .renamed(newFilename: "checked.dng") })
+  }
+
+  func testATemplateThatWasUnsafeWhenApplyStartedStaysRefusedWhateverItBecomes() async {
+    let source = SlowFirstSource()
+    let vm = BatchRenameViewModel(assets: assets, renamingThrough: source)
+    vm.template = "unsafe.jpg"
+    let apply = Task { await vm.apply() }
+    while await source.previews < 1 { await Task.yield() }
+
+    vm.template = "safe.{ext}"
+    await source.releaseTheFirstPreview()
+    await apply.value
+
+    let renamed = await source.renamedTemplates
+    XCTAssertTrue(renamed.isEmpty)
+    XCTAssertEqual(
+      vm.applyResults?.first?.outcome, .failed(BatchRenameViewModel.extensionSafetyError))
   }
 
   func testAnOlderPreviewThatFinishesLateDoesNotReplaceTheNewerOne() async {
