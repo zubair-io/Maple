@@ -15,7 +15,8 @@ extension View {
         onLoad: @escaping () async -> [TrashBrowserRow],
         onRestore: @escaping (TrashBrowserRow) async -> TrashRowActionOutcome,
         onPermanentlyDelete: @escaping (TrashBrowserRow) async -> TrashRowActionOutcome,
-        onDismissBrowser: @escaping () -> Void
+        onDismissBrowser: @escaping () -> Void,
+        onRestoreFolder: ((String) async -> TrashRowActionOutcome)? = nil
     ) -> some View {
         self
             .sheet(isPresented: Binding(
@@ -30,6 +31,7 @@ extension View {
                     onLoad: onLoad,
                     onRestore: onRestore,
                     onPermanentlyDelete: onPermanentlyDelete,
+                    onRestoreFolder: onRestoreFolder,
                     onDismiss: { trashBrowserContext.wrappedValue = nil }
                 )
             }

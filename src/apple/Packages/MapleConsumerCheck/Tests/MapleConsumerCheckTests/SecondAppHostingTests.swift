@@ -497,6 +497,11 @@ final class SecondAppHostingTests: XCTestCase {
       report.outcome, .trashed(destination: .host(description: "Moved to the server's trash")))
     XCTAssertNotEqual(report.outcome, .trashed(destination: .mapleTrash))
 
+    let rows = SecondAppFileSheets.trashRows([(91, "2026/Trip/91.dng"), (92, "92.dng")])
+    XCTAssertEqual(rows.map(\.id), ["91", "92"], "a row is found again by the app's own id")
+    XCTAssertEqual(rows.map(\.displayName), ["91.dng", "92.dng"])
+    XCTAssertEqual(rows.first?.originalRelativePath, "2026/Trip/91.dng")
+
     host(SecondAppFileSheets(folder: trips, onMove: { _, _ in }))
   }
 
