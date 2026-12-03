@@ -124,6 +124,9 @@ extension AppShell {
         return
       }
       batchRenameVM = BatchRenameViewModel(assets: assets, routing: .smb, smbSource: source)
+    case .source:
+      batchRenameVM = BatchRenameViewModel(
+        assets: assets, renamingThrough: browseVM.currentSource)
     }
   }
 }

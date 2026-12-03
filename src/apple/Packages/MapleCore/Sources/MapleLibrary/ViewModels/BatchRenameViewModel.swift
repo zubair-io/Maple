@@ -45,6 +45,8 @@ import Foundation
 public enum BatchRenameRouting: Equatable, Sendable {
   case filesystem
   case smb
+  /// The source renames its own files (`SourceFileOperations`).
+  case source
   /// PhotoKit has no user-writable path, or the assets aren't routable
   /// (mixed/empty selection). `String` is the user-facing reason.
   case unsupported(String)
@@ -97,6 +99,17 @@ public struct BatchRenamePreviewItem: Identifiable, Equatable, Sendable {
   /// identical name — a self-colliding template, surfaced before the
   /// user ever applies it (matches the API preview's `duplicate` field).
   public var duplicate: Bool = false
+
+  public init(
+    id: AssetRef.ID, oldFilename: String, newFilename: String? = nil, error: String? = nil,
+    duplicate: Bool = false
+  ) {
+    self.id = id
+    self.oldFilename = oldFilename
+    self.newFilename = newFilename
+    self.error = error
+    self.duplicate = duplicate
+  }
 }
 
 public enum BatchRenameItemOutcome: Equatable, Sendable {
@@ -109,6 +122,12 @@ public struct BatchRenameApplyResult: Identifiable, Equatable, Sendable {
   public let id: AssetRef.ID
   public let oldFilename: String
   public let outcome: BatchRenameItemOutcome
+
+  public init(id: AssetRef.ID, oldFilename: String, outcome: BatchRenameItemOutcome) {
+    self.id = id
+    self.oldFilename = oldFilename
+    self.outcome = outcome
+  }
 }
 
 // MARK: - BatchRenameViewModel
@@ -127,6 +146,8 @@ public final class BatchRenameViewModel: Identifiable {
   /// `internal` (not `private`) so `BatchRenameViewModel+Apply.swift` can
   /// read it.
   let smbSource: SMBSource?
+  /// The source that carries out a `.source` batch. `nil` for every other routing.
+  let fileOperations: (any SourceFileOperations)?
 
   public var template: String = "{original}.{ext}"
   public var sequenceStart: Int = 1
@@ -169,11 +190,13 @@ public final class BatchRenameViewModel: Identifiable {
   public init(
     assets: [AssetRef],
     routing: BatchRenameRouting,
-    smbSource: SMBSource? = nil
+    smbSource: SMBSource? = nil,
+    fileOperations: (any SourceFileOperations)? = nil
   ) {
     self.assets = assets
     self.routing = routing
     self.smbSource = smbSource
+    self.fileOperations = fileOperations
     self.preview = assets.map {
       BatchRenamePreviewItem(id: $0.id, oldFilename: $0.fullFilename)
     }
@@ -208,6 +231,8 @@ public final class BatchRenameViewModel: Identifiable {
       preview = assets.map {
         BatchRenamePreviewItem(id: $0.id, oldFilename: $0.fullFilename, error: reason)
       }
+    case .source:
+      preview = await sourcePreview()
     case .filesystem, .smb:
       // Populated (if needed at all) and fully AWAITED before
       // rendering below — the preview is never computed against a

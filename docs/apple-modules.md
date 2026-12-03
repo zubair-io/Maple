@@ -250,6 +250,26 @@ The merge sheet runs whatever `PanoStitching` its `PanoMergeSession` was built w
 
 `PanoResult.hostResult` carries back whatever only the app knows about the result, such as where its server stored the panorama; Maple never reads it. `PanoMergeSession.use(_:)` switches a session to another stitcher, for an app that offers both: whatever is in flight stops, the alignment is dropped because one stitcher cannot reuse another's, and the same frames are previewed again.
 
+### Renaming photos the source keeps
+
+Maple renames files in local folders and on SMB shares itself. A source whose files live somewhere else renames them itself, and says it can by also conforming to `SourceFileOperations`:
+
+```swift
+extension MyServerSource: SourceFileOperations {
+  public func previewRename(_ batch: SourceRenameBatch) async -> [BatchRenamePreviewItem] { … }
+  public func rename(_ batch: SourceRenameBatch) async -> [BatchRenameApplyResult] { … }
+}
+
+let sheetModel = BatchRenameViewModel(assets: selection, renamingThrough: browse.currentSource)
+```
+
+- The source is handed the whole batch as the sheet describes it: the photos in selection order, the template, the sequence start and pad width, and the collision choice. It is not handed finished names, because a remote source usually renders them itself (it holds each photo's capture date) and applies its own collision rules.
+- Each call answers one entry per photo: for the preview, the name it would take or why it cannot be renamed; for the rename, the name it took, or that it was skipped or failed, with the reason. One photo failing is its entry, never a thrown error for the batch.
+- The sheet's model keeps the answer honest. Entries are matched to photos by id, so the list is always in selection order whatever order the source used. A photo the source did not answer for is shown as "no result", not dropped. A template that would change a file's extension is refused before the source is asked to rename.
+- A source that does not conform is read-only for rename: `BatchRenameViewModel(assets:renamingThrough:)` then opens the sheet with its Rename button off and the reason on every row.
+
+Move, trash and folder operations join this protocol in a later change.
+
 ### Reopening the app's own source on the next launch
 
 Maple saves the last source and reopens it on cold start. An app's source is saved as `SourceSelection.host(kind:payload:)`: `kind` names whose it is, and `payload` is JSON the app wrote. Maple stores the bytes and hands them back; it never reads them.
@@ -275,7 +295,7 @@ Maple's Immich source saves `ImmichSavedSelection` under the kind `immich`.
 
 ## What the consumer check proves, and what it does not
 
-`MapleConsumerCheck` is a separate package, so only `public` API is in reach, and it uses plain `import`, never `@testable`. It builds the two views above and a third that owns its own `EditorState`, fills all six library slots, and reads `currentFolderURL`; one test loads a folder and checks that property follows it. It also has a source of its own for a made-up server: a test lists it through `BrowseViewModel`, reads its own reference back from the asset and from a renamed copy, and checks the remote provenance and the thumbnail key. A second test gives a thumbnail a new change token and expects exactly one more fetch. A third saves a selection of its own source and expects its own opener to get the same bytes back on restore. It also draws its own section in the sources tree and selects a row of it, and hosts a grid of tiles built from values with a badge. One more opens an edit session on its own asset with its own preview sink and expects one encoded preview to be written to it. The last supplies a stitcher that runs elsewhere and returns a fixed result with its own value attached, and switches the session back to an on-device one. Its tests host each one once in an off-screen window, on macOS and on the iPhone simulator, long enough for the editor to build its state and mount the real screen. No RAW is opened: the editor points at a file that does not exist and shows its empty canvas.
+`MapleConsumerCheck` is a separate package, so only `public` API is in reach, and it uses plain `import`, never `@testable`. It builds the two views above and a third that owns its own `EditorState`, fills all six library slots, and reads `currentFolderURL`; one test loads a folder and checks that property follows it. It also has a source of its own for a made-up server: a test lists it through `BrowseViewModel`, reads its own reference back from the asset and from a renamed copy, and checks the remote provenance and the thumbnail key. A second test gives a thumbnail a new change token and expects exactly one more fetch. A third saves a selection of its own source and expects its own opener to get the same bytes back on restore. It also draws its own section in the sources tree and selects a row of it, and hosts a grid of tiles built from values with a badge. One more opens an edit session on its own asset with its own preview sink and expects one encoded preview to be written to it. The last supplies a stitcher that runs elsewhere and returns a fixed result with its own value attached, and switches the session back to an on-device one. For rename, its source conforms to `SourceFileOperations`: tests rename three photos through the sheet's model with one name already taken, check the preview and the result agree and are in selection order, give a short and reordered answer and expect the gap filled, and check a source that does not conform leaves the sheet read-only. Its tests host each one once in an off-screen window, on macOS and on the iPhone simulator, long enough for the editor to build its state and mount the real screen. No RAW is opened: the editor points at a file that does not exist and shows its empty canvas.
 
 CI compiles the package on macOS in the Swift compile job (`apple.yml`). The hosting tests and the iPhone build run locally; CI's compile job has no linked core to run them against.
 

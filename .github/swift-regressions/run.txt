@@ -101,6 +101,7 @@ BatchAdjustmentSessionTests
 BatchAdjustmentTransferTests
 BatchMetadataSessionSafetyTests
 BatchMetadataViewModelTests
+BatchRenameSourceRoutingTests
 BatchRenameViewModelTests
 BoundedAsyncSemaphoreTests
 BoundedAsyncSemaphorePriorityTests
