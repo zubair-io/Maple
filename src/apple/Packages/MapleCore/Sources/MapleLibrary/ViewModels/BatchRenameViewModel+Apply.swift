@@ -37,8 +37,14 @@ extension BatchRenameViewModel {
     guard !isApplying else { return }
     isApplying = true
     defer { isApplying = false }
-    await refreshPreview()
-    if hasUnsafeExtension {
+    // The template, numbering and collision choice are read once. The check
+    // below and the rename both use this batch, so an edit made while the
+    // preview is awaited can never be renamed without having been checked.
+    let batch = sourceBatch
+    let generation = supersedePreviewRefreshes()
+    let validated = await validatedPreview(for: batch)
+    publishApplied(validated, generation: generation)
+    if Self.hasUnsafeExtension(in: validated) {
       applyResults = assets.map {
         BatchRenameApplyResult(
           id: $0.id, oldFilename: $0.fullFilename,
@@ -53,15 +59,17 @@ extension BatchRenameViewModel {
           id: $0.id, oldFilename: $0.fullFilename, outcome: .failed(reason))
       }
     case .filesystem:
-      applyResults = await applyFilesystem()
+      applyResults = await applyFilesystem(validated, collision: batch.collision)
     case .smb:
-      applyResults = await applySMB()
+      applyResults = await applySMB(validated, collision: batch.collision)
     case .source:
-      applyResults = await applySource()
+      applyResults = await applySource(batch)
     }
   }
 
-  func applyFilesystem() async -> [BatchRenameApplyResult] {
+  func applyFilesystem(
+    _ preview: [BatchRenamePreviewItem], collision: BatchRenameCollisionChoice
+  ) async -> [BatchRenameApplyResult] {
     var results: [BatchRenameApplyResult] = []
     results.reserveCapacity(assets.count)
     for (asset, item) in zip(assets, preview) {
@@ -118,7 +126,9 @@ extension BatchRenameViewModel {
     return results
   }
 
-  func applySMB() async -> [BatchRenameApplyResult] {
+  func applySMB(
+    _ preview: [BatchRenamePreviewItem], collision: BatchRenameCollisionChoice
+  ) async -> [BatchRenameApplyResult] {
     guard let smbSource else {
       return assets.map {
         BatchRenameApplyResult(
