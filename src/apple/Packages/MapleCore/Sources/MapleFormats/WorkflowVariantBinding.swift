@@ -5,7 +5,7 @@ public struct WorkflowVariantBinding: Sendable {
   package let writer: any WorkflowSidecarStoreProtocol
   package let sidecarURL: URL
 
-  package init(writer: any WorkflowSidecarStoreProtocol, sidecarURL: URL) {
+  public init(writer: any WorkflowSidecarStoreProtocol, sidecarURL: URL) {
     self.writer = writer
     self.sidecarURL = sidecarURL
   }
