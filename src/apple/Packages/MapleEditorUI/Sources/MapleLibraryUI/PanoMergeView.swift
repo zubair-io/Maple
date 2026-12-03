@@ -316,7 +316,9 @@ public struct PanoMergeView: View {
         .font(.caption)
         .foregroundStyle(.secondary)
 
-      PanoMatcherNote(matcher: result.matcher, onOpenPanoSettings: guardedOpenPanoSettings)
+      PanoMatcherNote(
+        matcher: result.matcher, onThisDevice: session.stitcher.runsInDeviceMemory,
+        onOpenPanoSettings: guardedOpenPanoSettings)
 
       if let reason = result.edges?.boundaryWarpReason {
         HStack(alignment: .firstTextBaseline, spacing: MuiTokens.spacingXs) {

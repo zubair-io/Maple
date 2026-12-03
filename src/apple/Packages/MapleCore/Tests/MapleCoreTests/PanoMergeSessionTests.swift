@@ -122,6 +122,17 @@ struct PanoMergeSessionTests {
         #expect(result.matcher.note != nil)
     }
 
+    @Test("a matcher fallback names this device only for a stitch that ran on it")
+    func fallbackNoteNamesThisDeviceOnlyWhenTheStitchRanHere() {
+        let fallback = PanoMatcherOutcome.classicalFallback(reason: "models missing")
+        #expect(fallback.note(onThisDevice: true)?.hasSuffix("on this device.") == true)
+        #expect(fallback.note == fallback.note(onThisDevice: true))
+        let elsewhere = fallback.note(onThisDevice: false)
+        #expect(elsewhere?.contains("classical matcher") == true)
+        #expect(elsewhere?.contains("this device") == false)
+        #expect(PanoMatcherOutcome.used(.classical).note(onThisDevice: false) == nil)
+    }
+
     @Test("failed run ends in error state")
     func failedRunEndsError() async throws {
         let stitcher = SynchronousMockStitcher()

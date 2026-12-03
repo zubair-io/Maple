@@ -260,7 +260,7 @@ EditSession(asset: asset, remoteSidecarStore: myStore, previewSink: MyPreviewUpl
 
 The merge sheet runs whatever `PanoStitching` its `PanoMergeSession` was built with, so an app passes its own: `PanoMergeSession(stitcher: MyServerStitcher())`. A stitcher that does not run in this process says so through three members, all `true` by default:
 
-- **`runsInDeviceMemory`**: `false` means the stitch is not sized to this device's memory, is not refused when the frames would not fit it, and is left running when the system warns that memory is low.
+- **`runsInDeviceMemory`**: `false` means the stitch is not sized to this device's memory, is not refused when the frames would not fit it, and is left running when the system warns that memory is low. A matcher fallback is then reported without naming this device, and without the link to this device's Settings.
 - **`supportsEdges`**: `false` hides the sheet's Edges section, for a stitcher that does not apply Boundary Warp or Auto Crop.
 - **`supportsSeamEditing`**: `false` hides Edit Seam Regions, and the session then accepts no seam regions, for a stitcher that cannot take them.
 
