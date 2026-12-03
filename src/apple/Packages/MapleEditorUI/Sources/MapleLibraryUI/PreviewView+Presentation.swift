@@ -33,6 +33,7 @@ struct InfoPresentation: ViewModifier {
   // #2638 — the filename row's rename affordance needs the same
   // re-injection across this inspector/sheet/popover boundary.
   @Environment(\.assetRename) private var assetRename
+  @Environment(\.libraryHostSlots) private var hostSlots
 
   func body(content: Content) -> some View {
     if isRegular {
@@ -48,6 +49,7 @@ struct InfoPresentation: ViewModifier {
             InfoPanelView(session: session, isInsideSheet: false, showsHistogram: false)
               .environment(\.revealFolderAction, revealFolder)
               .environment(\.assetRename, assetRename)
+              .environment(\.libraryHostSlots, hostSlots)
               .frame(width: 280)
               .frame(maxHeight: .infinity)
           }
@@ -62,6 +64,7 @@ struct InfoPresentation: ViewModifier {
             )
             .environment(\.revealFolderAction, revealFolder)
             .environment(\.assetRename, assetRename)
+            .environment(\.libraryHostSlots, hostSlots)
             // Same clamps `AppShellMacLayout` applies to the
             // editor's `DetailPanel` inspector.
             .inspectorColumnWidth(min: 240, ideal: 280, max: 360)
@@ -77,6 +80,7 @@ struct InfoPresentation: ViewModifier {
           )
           .environment(\.revealFolderAction, revealFolder)
           .environment(\.assetRename, assetRename)
+          .environment(\.libraryHostSlots, hostSlots)
           .presentationDetents([.medium, .large])
         }
       #else
@@ -85,6 +89,7 @@ struct InfoPresentation: ViewModifier {
             .frame(width: 320, height: 480)
             .environment(\.revealFolderAction, revealFolder)
             .environment(\.assetRename, assetRename)
+            .environment(\.libraryHostSlots, hostSlots)
         }
       #endif
     }

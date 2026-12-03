@@ -30,6 +30,9 @@ public struct LibraryHostSlots {
   /// row selects itself by setting the binding to `.host` with its own
   /// value, and is the highlighted row while the binding holds that value.
   public var sourceSections: (@MainActor (Binding<LibrarySelection>) -> AnyView)?
+  /// Drawn at the end of the Info pane for the photo it shows: what only
+  /// the host knows about that photo.
+  public var infoAccessory: (@MainActor (AssetRef) -> AnyView)?
 
   public init(
     folderHeader: (@MainActor (URL) -> AnyView)? = nil,
@@ -37,7 +40,8 @@ public struct LibraryHostSlots {
     gridContainer: (@MainActor (AnyView) -> AnyView)? = nil,
     onOpenAsset: (@MainActor (AssetRef) -> Bool)? = nil,
     selectedFolderAccessory: (@MainActor (URL, Int) -> AnyView)? = nil,
-    sourceSections: (@MainActor (Binding<LibrarySelection>) -> AnyView)? = nil
+    sourceSections: (@MainActor (Binding<LibrarySelection>) -> AnyView)? = nil,
+    infoAccessory: (@MainActor (AssetRef) -> AnyView)? = nil
   ) {
     self.folderHeader = folderHeader
     self.hidesSubfolders = hidesSubfolders
@@ -45,6 +49,7 @@ public struct LibraryHostSlots {
     self.onOpenAsset = onOpenAsset
     self.selectedFolderAccessory = selectedFolderAccessory
     self.sourceSections = sourceSections
+    self.infoAccessory = infoAccessory
   }
 
   /// The folder the header is for: the local folder on screen, when the host
