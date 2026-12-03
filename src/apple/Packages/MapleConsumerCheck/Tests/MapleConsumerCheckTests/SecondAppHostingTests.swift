@@ -208,7 +208,7 @@ final class SecondAppHostingTests: XCTestCase {
     XCTAssertEqual(
       items.first?.accessibilityLabel(multiSelectChecked: nil), "51.dng, Kept on the server only",
       "the badge is heard, not only seen")
-    host(SecondAppBadgedGrid(items: items))
+    host(SecondAppBadgedGrid(source: source, assets: browse.assets))
   }
 
   func testAnotherAppsSinkReceivesTheDevelopedPreviewOfItsOwnAsset() async throws {

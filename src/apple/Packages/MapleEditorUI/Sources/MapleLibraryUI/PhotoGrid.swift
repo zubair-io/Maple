@@ -31,7 +31,7 @@ import SwiftUI
 
 /// Describes how grid columns are computed. Pass one of the three presets
 /// or a custom fixed/adaptive value.
-enum ColumnStrategy {
+public enum ColumnStrategy {
   /// Exactly `count` equal-width flexible columns with the given spacing.
   case fixed(Int, spacing: CGFloat = 4)
   /// Adaptive columns filling the width, constrained to `min…max` points.
@@ -94,7 +94,7 @@ enum ColumnStrategy {
 /// result is forwarded to `PhotoThumbnailCell.multiSelectChecked`. Enables the
 /// top-trailing checkmark badge (BrowseGrid multi-select) without polluting the
 /// `PhotoGridItem` model with UI-only state.
-struct PhotoGrid<Element: Identifiable>: View {
+public struct PhotoGrid<Element: Identifiable>: View {
 
   let data: [Element]
   let columns: ColumnStrategy
@@ -137,7 +137,7 @@ struct PhotoGrid<Element: Identifiable>: View {
 
   @Environment(\.mapleLayout) private var layout
 
-  init(
+  public init(
     data: [Element],
     columns: ColumnStrategy,
     provider: ThumbnailProvider,
@@ -171,7 +171,7 @@ struct PhotoGrid<Element: Identifiable>: View {
     self.makeItem = makeItem
   }
 
-  var body: some View {
+  public var body: some View {
     LazyVGrid(
       columns: columns.gridItems(for: layout),
       spacing: columns.rowSpacing(for: layout)

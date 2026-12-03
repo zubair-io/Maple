@@ -246,6 +246,27 @@ PhotoGridItem(
 
 `icon` is a name from the Maple UI icon registry. The badge is drawn in the tile's top-left corner with the Hidden and Live badges. A tile is one accessibility element, so the badge's label is spoken as part of the tile's own label, after its name (`PhotoGridItem.accessibilityLabel(multiSelectChecked:)`). It is part of the tile's equality, so a tile redraws when its badge changes. `nil`, the default, draws nothing.
 
+### The grid itself, for the app's own screens
+
+`BrowseGrid` is the folder grid, bound to a `BrowseViewModel`. An app with a screen of its own (a timeline, a search) draws with the grid underneath it:
+
+```swift
+PhotoGrid(
+  data: results,
+  columns: .fixed(4, spacing: 6),
+  provider: ThumbnailProvider.local(),
+  displayMode: .fit,
+  onAppearItem: { if $0.id == results.last?.id { loadMore() } },
+  onTap: { photo, _ in open(photo) },
+  makeItem: { PhotoGridItem(id: $0.id, displayName: $0.name, thumbnailSource: …, overlays: …) })
+```
+
+- `data` is the app's own collection, of any `Identifiable` element. `makeItem` turns one element into a tile, and is called only for tiles on screen.
+- `onTap`, `onAppearItem` and the rest hand the app's element back, so the app keeps no lookup from tile to element.
+- `ColumnStrategy` is the column rule: `.fixed`, `.adaptive`, or `.responsiveBySizeClass` (Maple's own library layout).
+- `dragPayload` and `contextMenuItems` are per element and off by default. On the Mac, `CopyPhotosMenuItem(identifier:assets:)` is Maple's "Copy" for a context menu.
+- The grid does not scroll; put it in a `ScrollView`, with whatever headers the screen has around it.
+
 ### Where an edited remote photo's preview is saved
 
 While a photo is edited, Maple saves its developed display preview when the person pauses and when they leave the editor. For a local file that preview goes next to the RAW, like its sidecar. An asset with no local file has nowhere of Maple's to put it, so the app supplies the place:
