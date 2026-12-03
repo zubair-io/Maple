@@ -216,6 +216,7 @@ RevealTargetTests
 SavedFolderStoreTests
 SelectionFileCapabilityTests
 BrowseViewModelHostListingTests
+BrowseNavigationTicketTests
 SceneLinearChainF32BandingTests
 ChainCurvesWiringTests
 SessionPruningTests

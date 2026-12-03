@@ -113,6 +113,7 @@ public final class BrowseViewModel {
       if currentFolderURL != nil { currentFolderURL = nil }
     }
   }
+  @ObservationIgnored var pendingNavigation: UInt64 = 0
   @ObservationIgnored var pagedPhotoKitSource: PhotoKitSource?
   @ObservationIgnored var photoKitNextOffset = 0
   @ObservationIgnored public internal(set) var photoKitTotalCount = 0
