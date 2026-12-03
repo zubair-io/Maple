@@ -84,6 +84,19 @@ final class SecondAppHostingTests: XCTestCase {
     XCTAssertEqual(asset.sourcelessThumbnailKey, "41")
   }
 
+  func testAStackedPairOnTheAppsServerNamesItsJpegByTheAppsOwnReference() {
+    let source = SecondAppRemoteSource(account: "second.test/ada", photos: ["41": Data([1])])
+    let raw = SecondAppAssetReference(account: "second.test/ada", serverID: 41)
+    let jpeg = SecondAppAssetReference(account: "second.test/ada", serverID: 42)
+
+    let pair = source.stackedPair(raw: raw, jpeg: jpeg, stem: "IMG_1")
+
+    XCTAssertEqual(pair.stack?.hostCompanion as? SecondAppAssetReference, jpeg)
+    XCTAssertNil(pair.stack?.localCompanionURL)
+    XCTAssertNil(pair.stack?.smbCompanionRef)
+    XCTAssertEqual(pair.stack?.companionFilename(forPrimaryFilename: "Trip.dng"), "Trip.jpg")
+  }
+
   func testAThumbnailTheServerRendersAgainIsFetchedOnceMore() async throws {
     let id = String(Int.random(in: 1_000_000...9_999_999))
     let source = SecondAppRemoteSource(account: "second.test/ada", photos: [id: Data([1])])

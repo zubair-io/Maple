@@ -268,6 +268,8 @@ let sheetModel = BatchRenameViewModel(assets: selection, renamingThrough: browse
 - The sheet's model keeps the answer honest. Entries are matched to photos by id, so the list is always in selection order whatever order the source used. A photo the source did not answer for is shown as "no result", not dropped. A template that would change a file's extension is refused before the source is asked to rename.
 - A source that does not conform is read-only for rename: `BatchRenameViewModel(assets:renamingThrough:)` then opens the sheet with its Rename button off and the reason on every row.
 
+A RAW and its JPEG shown as one tile carry a `RawJpegStack` on the asset. For a pair in the app's own source, the JPEG's location is `.host(.init(myReference))`: the app's own `Hashable` value, which Maple compares and never reads. `stack.hostCompanion` hands it back, so the source can rename, move or trash the JPEG with its RAW.
+
 Move, trash and folder operations are not on this protocol. Maple's own are carried out by its app shell, and a second app's are carried out by its own shell, so nothing in these packages would call them.
 
 ### Moving and trashing photos the source keeps

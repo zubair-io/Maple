@@ -141,4 +141,22 @@ final class RawJpegStackListingTests: XCTestCase {
     XCTAssertEqual(AssetDragFiles.fileName(for: tile.stackCompanionDragAsset!), "IMG_1.JPG")
     XCTAssertNil(AssetRef(url: jpeg).stackCompanionDragAsset)
   }
+
+  func testACompanionInTheAppsOwnSourceIsCarriedByItsOwnValue() {
+    struct ServerFile: Hashable, Sendable {
+      let id: Int
+    }
+    func stack(_ file: ServerFile) -> RawJpegStack {
+      RawJpegStack(
+        primary: .init(name: "IMG_1.CR3", size: 10), companion: .init(name: "IMG_1.JPG", size: 4),
+        location: .host(.init(file)))
+    }
+    let first = stack(ServerFile(id: 7))
+    XCTAssertEqual(first.hostCompanion as? ServerFile, ServerFile(id: 7))
+    XCTAssertNil(first.localCompanionURL)
+    XCTAssertNil(first.smbCompanionRef)
+    XCTAssertEqual(first, stack(ServerFile(id: 7)))
+    XCTAssertNotEqual(first, stack(ServerFile(id: 8)))
+    XCTAssertEqual(first.companionFilename(forPrimaryFilename: "Trip.CR3"), "Trip.JPG")
+  }
 }

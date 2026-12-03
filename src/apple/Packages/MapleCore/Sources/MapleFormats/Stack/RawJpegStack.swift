@@ -21,6 +21,18 @@ public struct RawJpegStack: Hashable, Sendable {
   public enum Location: Hashable, Sendable {
     case local(URL)
     case smb(ImageRef)
+    /// In a source the app supplies, named by that source's own value.
+    case host(HostLocation)
+  }
+
+  /// A companion's location in the app's own terms. Maple compares it and
+  /// never reads it; the app casts `value` back to its own type.
+  public struct HostLocation: Hashable, @unchecked Sendable {
+    public let value: AnyHashable
+
+    public init<Value: Hashable & Sendable>(_ value: Value) {
+      self.value = AnyHashable(value)
+    }
   }
 
   public let primary: File
@@ -40,6 +52,12 @@ public struct RawJpegStack: Hashable, Sendable {
 
   public var smbCompanionRef: ImageRef? {
     if case .smb(let ref) = location { return ref }
+    return nil
+  }
+
+  /// The app's own value for a companion in a source it supplies.
+  public var hostCompanion: AnyHashable? {
+    if case .host(let location) = location { return location.value }
     return nil
   }
 
