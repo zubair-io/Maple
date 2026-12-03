@@ -205,6 +205,7 @@ public final class PanoMergeSession {
   public var seamFrames: [AssetRef] { PanoSourceOrder.frames(previewAssets) }
 
   public var seamAuthoringDisabledReason: String? {
+    guard stitcher.supportsSeamEditing else { return "This stitcher does not take seam regions." }
     if options.strategy == .tile { return "Seam constraints require Rotation or Auto, not Tile." }
     if options.boundaryWarp != 0 {
       return "Set Boundary Warp to zero before painting seam regions."

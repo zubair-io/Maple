@@ -240,6 +240,10 @@ final class SecondAppHostingTests: XCTestCase {
     XCTAssertTrue(session.stitcher === stitcher)
     XCTAssertFalse(session.stitcher.runsInDeviceMemory)
     XCTAssertFalse(session.stitcher.supportsEdges)
+    XCTAssertFalse(session.stitcher.supportsSeamEditing)
+    session.setSeamConstraints(SeamConstraintsRequest(canvas: .init(width: 8, height: 4), regions: []))
+    XCTAssertNil(session.options.seamConstraints, "a stitcher that takes no seam regions is given none")
+    XCTAssertNotNil(session.seamAuthoringDisabledReason)
     XCTAssertFalse(session.stitchBlockedByMemory, "one byte of memory does not refuse a server stitch")
 
     let frames = (0..<3).map { AssetRef.preview(displayName: "IMG_\($0).dng") }

@@ -148,6 +148,25 @@ final class PanoSeamSessionTests: XCTestCase {
     XCTAssertTrue(error.message.contains("invalid_seam_constraints"))
     XCTAssertFalse(session.seamAuthoringAvailable)
   }
+
+  func testAStitcherThatTakesNoSeamRegionsIsGivenNone() async {
+    let stitcher = SeamRecordingStitcher()
+    stitcher.supportsSeamEditing = false
+    let session = PanoMergeSession(
+      stitcher: stitcher, previewDebounce: .zero,
+      availableMemory: { nil }, freeSpace: { _, _ in nil })
+    session.preview(assets: [AssetRef.preview(displayName: "a"), AssetRef.preview(displayName: "b")])
+    await settle(session)
+
+    session.setSeamConstraints(
+      SeamConstraintsRequest(canvas: .init(width: 8, height: 4), regions: []))
+
+    XCTAssertNil(session.options.seamConstraints)
+    XCTAssertEqual(session.seamAuthoringDisabledReason, "This stitcher does not take seam regions.")
+
+    stitcher.supportsSeamEditing = true
+    XCTAssertTrue(session.seamAuthoringAvailable, "the same preview takes regions once it does")
+  }
 }
 
 @MainActor
@@ -156,6 +175,7 @@ private final class SeamRecordingStitcher: PanoStitching, @unchecked Sendable {
   var offeredAlignments: [PanoAlignment?] = []
   var stitchOptions: PanoOptions?
   var stale = false
+  nonisolated(unsafe) var supportsSeamEditing = true
   nonisolated func cancel() {}
 
   func preview(

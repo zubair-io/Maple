@@ -258,10 +258,11 @@ EditSession(asset: asset, remoteSidecarStore: myStore, previewSink: MyPreviewUpl
 
 ### A panorama stitched somewhere else
 
-The merge sheet runs whatever `PanoStitching` its `PanoMergeSession` was built with, so an app passes its own: `PanoMergeSession(stitcher: MyServerStitcher())`. A stitcher that does not run in this process says so through two members, both `true` by default:
+The merge sheet runs whatever `PanoStitching` its `PanoMergeSession` was built with, so an app passes its own: `PanoMergeSession(stitcher: MyServerStitcher())`. A stitcher that does not run in this process says so through three members, all `true` by default:
 
 - **`runsInDeviceMemory`**: `false` means the stitch is not sized to this device's memory, is not refused when the frames would not fit it, and is left running when the system warns that memory is low.
 - **`supportsEdges`**: `false` hides the sheet's Edges section, for a stitcher that does not apply Boundary Warp or Auto Crop.
+- **`supportsSeamEditing`**: `false` hides Edit Seam Regions, and the session then accepts no seam regions, for a stitcher that cannot take them.
 
 `PanoResult.hostResult` carries back whatever only the app knows about the result, such as where its server stored the panorama; Maple never reads it. `PanoMergeSession.use(_:)` switches a session to another stitcher, for an app that offers both: whatever is in flight stops, the alignment is dropped because one stitcher cannot reuse another's, and the same frames are previewed again.
 
