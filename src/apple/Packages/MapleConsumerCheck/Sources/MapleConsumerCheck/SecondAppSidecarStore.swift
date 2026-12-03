@@ -12,8 +12,20 @@ public actor SecondAppSidecarStore: ReconcilingSidecarStoreProtocol,
   WorkflowVariantSidecarStoreProtocol
 {
   public nonisolated let sidecarURL: URL
-  /// The document the editor's model still represents.
-  private var observed: String?
+  /// What the editor's model was last known to represent: nothing read yet,
+  /// or a document, which is `nil` for a file known to be absent.
+  private enum Observed {
+    case nothing
+    case document(String?)
+  }
+
+  /// A merge the editor has been handed and has not confirmed.
+  private struct Staged {
+    let published: String
+  }
+
+  private var observed = Observed.nothing
+  private var staged: Staged?
   private let reconciled = SidecarReconciliationHub()
   private let failures = AsyncStream<Error>.makeStream()
 
@@ -57,13 +69,13 @@ public actor SecondAppSidecarStore: ReconcilingSidecarStoreProtocol,
   ) throws {
     let current = try stored()
     let incoming = try document(model: model, culling: culling, replacing: current)
-    let stale = try isStale(current)
+    let base = try staleBase(current)
     let nowMs = UInt64(Date().timeIntervalSince1970 * 1000)
     let merged =
-      stale
-      ? try WorkflowSidecarCore.reconcile(
-        base: observed ?? "", current: current ?? "", incoming: incoming, nowMs: nowMs)
-      : incoming
+      try base.map {
+        try WorkflowSidecarCore.reconcile(
+          base: $0, current: current ?? "", incoming: incoming, nowMs: nowMs)
+      } ?? incoming
     let final =
       try action.map { action in
         try WorkflowSidecarCore.commit(
@@ -77,16 +89,26 @@ public actor SecondAppSidecarStore: ReconcilingSidecarStoreProtocol,
           in: merged)
       } ?? merged
     try store(final)
-    guard stale, reconciled.hasSubscribers else {
-      observed = final
+    guard base != nil, reconciled.hasSubscribers else {
+      observed = .document(final)
+      staged = nil
       return
     }
+    // Until the editor confirms the merge, its model is still the document
+    // it asked to save, so that is what its next save is compared against.
+    observed = .document(incoming)
+    staged = Staged(published: final)
     reconciled.publish(ReconciledSidecar(xml: final, model: model, culling: culling))
   }
 
-  private func isStale(_ current: String?) throws -> Bool {
-    guard let current, let observed, current != observed else { return false }
-    return try !WorkflowSidecarCore.holdSameAdjustments(current, observed)
+  /// The document a save must be merged from, or `nil` when the file is
+  /// still what the editor read. A file that appeared since an absent read
+  /// is merged from an empty base.
+  private func staleBase(_ current: String?) throws -> String? {
+    guard case .document(let represented) = observed, current != represented else { return nil }
+    guard let current else { throw XMPStoreError.externalConflict(sidecarURL) }
+    return try WorkflowSidecarCore.holdSameAdjustments(current, represented)
+      ? nil : represented ?? ""
   }
 
   // MARK: SidecarStoreProtocol
@@ -96,8 +118,10 @@ public actor SecondAppSidecarStore: ReconcilingSidecarStoreProtocol,
   }
 
   public func loadIfPresent() async throws -> (AdjustmentModel, CullingState)? {
-    observed = try stored()
-    return try observed.map { try XMPParser.parse($0) }
+    let current = try stored()
+    observed = .document(current)
+    staged = nil
+    return try current.map { try XMPParser.parse($0) }
   }
 
   public func update(model: AdjustmentModel, culling: CullingState) async {
@@ -126,7 +150,11 @@ public actor SecondAppSidecarStore: ReconcilingSidecarStoreProtocol,
 
   public func reconciliations() async -> AsyncStream<ReconciledSidecar> { reconciled.subscribe() }
 
-  public func confirmAdoption(of xml: String) async { observed = xml }
+  public func confirmAdoption(of xml: String) async {
+    guard staged?.published == xml else { return }
+    observed = .document(xml)
+    staged = nil
+  }
 
   // MARK: WorkflowSidecarStoreProtocol
 
@@ -139,7 +167,8 @@ public actor SecondAppSidecarStore: ReconcilingSidecarStoreProtocol,
       throw WorkflowSidecarError(message: "The server did not keep this checkpoint action.")
     }
     try store(output)
-    observed = output
+    observed = .document(output)
+    staged = nil
     return output
   }
 

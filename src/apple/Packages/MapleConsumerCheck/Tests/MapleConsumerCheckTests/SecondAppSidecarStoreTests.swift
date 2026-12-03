@@ -36,13 +36,12 @@ final class SecondAppSidecarStoreTests: XCTestCase {
     try write(XMPSerializer.serialize(model: .default, culling: CullingState()))
     let store = SecondAppSidecarStore(sidecarURL: sidecarURL)
     _ = try await store.load()
-    let merges = await store.reconciliations()
+    let merges = MergeLog(await store.reconciliations())
 
     try write(XMPSerializer.serialize(model: .default, culling: CullingState(stars: 4)))
     try await store.writeConfirmed(model: exposed(0.5), culling: CullingState())
 
-    var received = merges.makeAsyncIterator()
-    let next = await received.next()
+    let next = await merges.next()
     let merged = try XCTUnwrap(next)
     XCTAssertEqual(merged.xml, try onDisk(), "what the editor is handed is what the file now holds")
     XCTAssertEqual(merged.model, exposed(0.5))
@@ -54,6 +53,46 @@ final class SecondAppSidecarStoreTests: XCTestCase {
     try await store.writeConfirmed(model: exposed(0.5), culling: CullingState(stars: 4))
     let (_, saved) = try await SecondAppSidecarStore(sidecarURL: sidecarURL).load()
     XCTAssertEqual(saved.stars, 4)
+  }
+
+  func testAFileAnotherDeviceMadeAfterAnAbsentReadIsMergedNotOverwritten() async throws {
+    let store = SecondAppSidecarStore(sidecarURL: sidecarURL)
+    let read = try await store.loadIfPresent()
+    XCTAssertNil(read, "the photo had no sidecar when the editor opened it")
+    let merges = MergeLog(await store.reconciliations())
+
+    try write(XMPSerializer.serialize(model: .default, culling: CullingState(stars: 4)))
+    try await store.writeConfirmed(model: exposed(0.5), culling: CullingState())
+
+    let (model, culling) = try XMPParser.parse(try onDisk())
+    XCTAssertEqual(model.exposure, 0.5, accuracy: 0.0001, "this device's edit is kept")
+    XCTAssertEqual(culling.stars, 4, "and the other device's file was not overwritten")
+    let next = await merges.next()
+    XCTAssertEqual(next?.xml, try onDisk())
+  }
+
+  func testASaveBeforeTheEditorAdoptsAMergeIsComparedWithWhatItLastSaved() async throws {
+    try write(XMPSerializer.serialize(model: .default, culling: CullingState()))
+    let store = SecondAppSidecarStore(sidecarURL: sidecarURL)
+    _ = try await store.load()
+    let merges = MergeLog(await store.reconciliations())
+    try write(XMPSerializer.serialize(model: .default, culling: CullingState(stars: 4)))
+    try await store.writeConfirmed(model: exposed(0.5), culling: CullingState())
+    let first = await merges.next()
+    XCTAssertEqual(first?.xml, try onDisk())
+
+    try await store.writeConfirmed(model: exposed(0), culling: CullingState())
+
+    let (model, culling) = try XMPParser.parse(try onDisk())
+    XCTAssertEqual(model.exposure, 0, accuracy: 0.0001, "the editor's reversal lands")
+    XCTAssertEqual(culling.stars, 4, "and the rating it never adopted is not undone")
+    let second = await merges.next()
+    XCTAssertEqual(second?.xml, try onDisk(), "the editor is handed the newer merge")
+
+    await store.confirmAdoption(of: try XCTUnwrap(first).xml)
+    try await store.writeConfirmed(model: exposed(0), culling: CullingState())
+    let (_, kept) = try XMPParser.parse(try onDisk())
+    XCTAssertEqual(kept.stars, 4, "confirming a merge that is no longer the newest changes nothing")
   }
 
   func testARealEditLeavesAHistoryEntryThatTheNextOneFollows() async throws {
@@ -136,4 +175,35 @@ final class SecondAppSidecarStoreTests: XCTestCase {
     XCTAssertEqual(variants.first?.exists, true)
     _ = try await store.bindWorkflowVariant(WorkflowContract.primaryVariantID)
   }
+}
+
+/// The merges a store publishes, in order. `next()` answers `nil` when none
+/// comes, so a store that fails to publish one fails the test instead of
+/// hanging it.
+private actor MergeLog {
+  private var received: [ReconciledSidecar] = []
+  private var taken = 0
+  private var collecting: Task<Void, Never>?
+
+  init(_ merges: AsyncStream<ReconciledSidecar>) {
+    Task { await self.collect(merges) }
+  }
+
+  private func collect(_ merges: AsyncStream<ReconciledSidecar>) {
+    collecting = Task { for await merge in merges { self.append(merge) } }
+  }
+
+  private func append(_ merge: ReconciledSidecar) { received.append(merge) }
+
+  func next() async -> ReconciledSidecar? {
+    let deadline = ContinuousClock.now + .seconds(2)
+    while received.count <= taken, ContinuousClock.now < deadline {
+      try? await Task.sleep(for: .milliseconds(5))
+    }
+    guard received.count > taken else { return nil }
+    taken += 1
+    return received[taken - 1]
+  }
+
+  deinit { collecting?.cancel() }
 }
