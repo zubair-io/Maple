@@ -227,9 +227,14 @@ sourceSections: { selection in
         open(folder)
       }
       .fontWeight(selection.wrappedValue == .host(folder.id) ? .bold : .regular)
+      .sourcesTreeRow(id: "mine:\(folder.id)", isSelected: selection.wrappedValue == .host(folder.id))
     })
 }
 ```
+
+`sourcesTreeRow(id:isSelected:)` is how a row of the app's stays in view: while it is the selected row the tree scrolls to it, when it becomes selected and when the iPhone drawer opens, as it does for Maple's own folder rows. The id must be unique in the tree.
+
+`assetOrFileDropDestination(isTargeted:assets:files:)` makes a row a drop target the way Maple's own folder rows are: photos dragged from the grid arrive as their ids, files dragged in from outside as URLs.
 
 Setting the binding to `.host` takes the highlight off Maple's rows, and picking one of Maple's rows takes it off the app's. Maple compares the value and never reads it. Maple's own Immich rows are `.host` rows carrying an `ImmichSavedSelection`.
 

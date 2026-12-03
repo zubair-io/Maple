@@ -24,6 +24,17 @@ struct SelectedFolderRowPreferenceKey: PreferenceKey {
   }
 }
 
+extension View {
+  /// Marks a row a host section draws in the sources tree. While
+  /// `isSelected`, the tree keeps the row in view, as it does for Maple's
+  /// own folder rows: it scrolls to it when it becomes the selected row and
+  /// when the iPhone drawer opens. `id` must be unique in the tree.
+  public func sourcesTreeRow(id: String, isSelected: Bool) -> some View {
+    self.id(id)
+      .preference(key: SelectedFolderRowPreferenceKey.self, value: isSelected ? id : nil)
+  }
+}
+
 // MARK: - SectionHeaderRow
 
 struct SectionHeaderRow<Trailing: View>: View {

@@ -134,10 +134,9 @@ public struct LibrarySidebar: View {
   @State private var photosStatus: PHAuthorizationStatus = .notDetermined
   @State private var albums: [PhotoKitAlbum] = []
 
-  // Saved folders + connections are read from UserDefaults/Keychain on
-  // appearance. UserDefaults changes trigger a reload via `refreshFolders()`
-  // which the shell can invoke through `NotificationCenter` if needed.
+  // Read from UserDefaults/Keychain on appearance; `refreshFolders()` reloads.
   @State private var savedFolders: [SavedFolder] = []
+  @State private var selectedRowID: String?
   @State private var savedShares: [SMBCredentialStore.SavedShare] = []
   @State private var immichServers: [ImmichServer] = []
 
@@ -234,6 +233,7 @@ public struct LibrarySidebar: View {
           .padding(.vertical, 4)
         }
         .onPreferenceChange(SelectedFolderRowPreferenceKey.self) { selectedPath in
+          selectedRowID = selectedPath
           guard let selectedPath else { return }
           revealFolderRow(selectedPath, proxy: proxy, instantly: !isSidebarPresented)
         }
@@ -241,7 +241,7 @@ public struct LibrarySidebar: View {
           handleSelectionChange(newSelection, proxy: proxy)
         }
         .onChange(of: isSidebarPresented) { _, presented in
-          guard presented, let id = revealRowID(for: selection) else { return }
+          guard presented, let id = revealRowID(for: selection) ?? selectedRowID else { return }
           revealFolderRow(id, proxy: proxy, instantly: true)
         }
       }

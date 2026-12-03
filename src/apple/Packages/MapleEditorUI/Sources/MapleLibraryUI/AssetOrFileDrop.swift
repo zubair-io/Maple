@@ -23,7 +23,11 @@ enum AssetOrFileDrop: Transferable {
 }
 
 extension View {
-  func assetOrFileDropDestination(
+  /// Makes a row of the sources tree a drop target the way Maple's own
+  /// folder rows are: photos dragged from the grid arrive as their ids,
+  /// files dragged from outside as URLs. `files` answers whether it took
+  /// them.
+  public func assetOrFileDropDestination(
     isTargeted: @escaping (Bool) -> Void,
     assets: @escaping (Set<AssetRef.ID>) -> Void,
     files: @escaping ([URL]) -> Bool
