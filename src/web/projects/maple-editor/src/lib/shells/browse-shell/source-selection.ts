@@ -14,18 +14,8 @@
 // to the state/store facades.
 
 import type { LibraryStateService } from '../../state/library-state.service';
-import type { SidebarEntry } from '../../models/folder';
+import { findSidebarEntry, type SidebarEntry } from '../../models/folder';
 import { parseAddress } from '../../addressing/maple-address';
-
-/** Depth-first search for the entry with `id` in a sidebar tree. */
-function findEntry(entries: readonly SidebarEntry[], id: string): SidebarEntry | null {
-  for (const e of entries) {
-    if (e.id === id) return e;
-    const hit = e.children ? findEntry(e.children, id) : null;
-    if (hit) return hit;
-  }
-  return null;
-}
 
 /**
  * Select a sidebar entry by id — FS-walk subfolder (fetch + expand) or a
@@ -43,7 +33,7 @@ function findEntry(entries: readonly SidebarEntry[], id: string): SidebarEntry |
 export function selectSidebarEntry(state: LibraryStateService, id: string): void {
   if (state.viewMode() !== 'folder') state.setViewMode('folder');
   if (state.backend === 'hosted' && state.activateHostedFolder(id)) return;
-  const absPath = findEntry(state.sidebarTree(), id)?.absPath;
+  const absPath = findSidebarEntry(state.sidebarTree(), id)?.absPath;
   if (absPath || id.includes(':')) {
     // After M2, id is `slug:relPath`; derive relPath from it when there's no
     // explicit absPath.

@@ -15,7 +15,7 @@ import {
   parseAddress,
   type MapleAddress,
 } from '../addressing/maple-address';
-import type { SidebarEntry } from '../models/folder';
+import { findSidebarEntry, type SidebarEntry } from '../models/folder';
 import { BrowsePreferencesService } from './browse-preferences.service';
 import { FOLDER_LISTING_CACHE } from './folder-listing-cache';
 import { LibraryStore } from './library-store.service';
@@ -30,16 +30,6 @@ type ExpandableNode = {
 type ChildLoad = { readonly first: Promise<void>; readonly settled: Promise<void> };
 
 const SETTLED_LOAD: ChildLoad = { first: Promise.resolve(), settled: Promise.resolve() };
-
-/** Depth-first search for the sidebar entry with `id`. */
-function findEntry(entries: readonly SidebarEntry[], id: string): SidebarEntry | null {
-  for (const e of entries) {
-    if (e.id === id) return e;
-    const hit = e.children ? findEntry(e.children, id) : null;
-    if (hit) return hit;
-  }
-  return null;
-}
 
 /** The addresses from the library root down to the folder above `address`,
  * root first: `lib:2026/Trip` gives `lib:` and `lib:2026`. */
@@ -61,6 +51,9 @@ export class LibraryServerTree {
   private readonly prefs = inject(BrowsePreferencesService);
   /** Child listings in flight, so a second caller waits on the same one. */
   private readonly childLoads = new Map<string, ChildLoad>();
+  /** Network reads of a folder in flight, from any caller (the grid or the
+   * tree), settled once the listing is applied or the read fails. */
+  private readonly networkReads = new Map<string, Promise<void>>();
   /** Bumped by every `revealFolder`, so a newer selection stops an older walk. */
   private revealGeneration = 0;
 
@@ -103,7 +96,7 @@ export class LibraryServerTree {
       });
     }
 
-    void this.librarySource.listFolder(addr).then(
+    const read = this.librarySource.listFolder(addr).then(
       (listing) => {
         freshArrived = true;
         this.folderCache.put(cacheKey, listing);
@@ -113,6 +106,10 @@ export class LibraryServerTree {
         onError(err as HttpErrorResponse);
       },
     );
+    this.networkReads.set(cacheKey, read);
+    void read.finally(() => {
+      if (this.networkReads.get(cacheKey) === read) this.networkReads.delete(cacheKey);
+    });
   }
 
   /**
@@ -171,8 +168,11 @@ export class LibraryServerTree {
    * the network listing is or the read failed. A node already in flight hands
    * back the load already running. */
   private loadChildren(node: ExpandableNode): ChildLoad {
-    if (node.childrenStatus === 'loaded') return SETTLED_LOAD;
-    if (node.childrenStatus === 'loading') return this.childLoads.get(node.id) ?? SETTLED_LOAD;
+    // A cached listing marks the node loaded while its network listing is
+    // still on the way; hand that load back so a caller can wait for it.
+    const running = this.childLoads.get(node.id);
+    if (running) return running;
+    if (node.childrenStatus === 'loaded' || node.childrenStatus === 'loading') return SETTLED_LOAD;
     // node.id is the slug:relPath address after M2; skip if not parseable.
     if (!node.id.includes(':')) return SETTLED_LOAD;
 
@@ -248,25 +248,37 @@ export class LibraryServerTree {
   private async revealChain(chain: readonly string[], generation: number): Promise<void> {
     const target = chain[chain.length - 1];
     let parentLoad: ChildLoad = SETTLED_LOAD;
+    let parentId: string | null = null;
     for (const id of chain) {
-      let node = findEntry(this.store.sidebarTree(), id);
-      if (!node) {
-        // A cached listing of the parent may predate this folder; the
-        // network one has the final say.
-        await parentLoad.settled;
-        if (generation !== this.revealGeneration) return;
-        node = findEntry(this.store.sidebarTree(), id);
-      }
-      if (!node) return;
+      const node = await this.rowOnceListed(id, parentId, parentLoad);
+      if (!node || generation !== this.revealGeneration) return;
       if (this.prefs.folderOpen()[id] !== true) this.prefs.setFolderOpen(id, true);
       if (id === target) {
         this.attachCachedChildren(node);
         return;
       }
       parentLoad = this.loadChildren(node);
+      parentId = id;
       await parentLoad.first;
       if (generation !== this.revealGeneration) return;
     }
+  }
+
+  /** The row for `id`, waiting when it is missing for its parent's listing to
+   * settle: a cached listing of the parent may predate this folder, and the
+   * network one has the final say, whoever asked for it (the tree's own load,
+   * or the grid opening the parent). */
+  private async rowOnceListed(
+    id: string,
+    parentId: string | null,
+    parentLoad: ChildLoad,
+  ): Promise<SidebarEntry | null> {
+    const node = findSidebarEntry(this.store.sidebarTree(), id);
+    if (node) return node;
+    await parentLoad.settled;
+    const pending = parentId ? this.networkReads.get(parentId) : undefined;
+    if (pending) await pending.catch(() => undefined);
+    return findSidebarEntry(this.store.sidebarTree(), id);
   }
 
   /** The selected folder's own listing is read by whoever opened it into the
