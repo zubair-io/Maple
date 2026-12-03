@@ -19,7 +19,9 @@ extension BrowseViewModel {
 
   /// Puts a listing the app made itself on the grid. The newest load wins: a
   /// listing that finishes after a later load began is dropped. A thrown
-  /// error becomes `loadError`, and Retry runs the same listing again.
+  /// error becomes `loadError`, and Retry runs the same listing again. A load
+  /// whose task was cancelled puts nothing on the grid, whether its listing
+  /// threw or answered anyway.
   public func loadHostListing(
     from source: any ImageSource, _ list: @escaping @MainActor () async throws -> HostListing
   ) async {
@@ -36,7 +38,7 @@ extension BrowseViewModel {
 
     do {
       let listing = try await list()
-      guard gen == loadGeneration else { return }
+      guard gen == loadGeneration, !Task.isCancelled else { return }
       assets = listing.assets
       subfolders = listing.subfolders
       selectedID = nil
