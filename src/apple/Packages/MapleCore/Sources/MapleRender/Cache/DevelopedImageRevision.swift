@@ -10,8 +10,9 @@ public final class DevelopedImageRevision {
   public static let didChange = Notification.Name("MapleDevelopedImageDidChange")
 
   private var revisions: [URL: UInt64] = [:]
-  /// Photos listed without a file URL, by `AssetRef.sourcelessThumbnailKey`.
-  private var sourcelessRevisions: [String: UInt64] = [:]
+  /// Photos listed without a file URL, by the source that listed them and
+  /// their id: two sources may list the same id for different photos.
+  private var sourcelessRevisions: [SourcelessRevisionKey: UInt64] = [:]
 
   public init() {}
 
@@ -37,7 +38,7 @@ public final class DevelopedImageRevision {
   public func revision(for source: ThumbnailSource) -> UInt64 {
     guard case .thumbnailLoader(let asset, _) = source.resolvedBackend() else { return 0 }
     if let url = asset.primaryURL { return revision(for: url) }
-    return sourcelessRevisions[asset.sourcelessThumbnailKey, default: 0]
+    return sourcelessRevisions[SourcelessRevisionKey(asset), default: 0]
   }
 
   /// Cells, warmers and retained preview seeds must share this same namespace.
@@ -105,11 +106,27 @@ public final class DevelopedImageRevision {
 
   /// A photo listed without a file URL got a new developed image: the grid
   /// tile and the Preview page load it from the source again. The caller
-  /// drops the cached thumbnail first.
+  /// drops the cached thumbnail first. Only that source's tiles reload: a
+  /// photo another source lists under the same id keeps its thumbnail.
   public func didReplaceThumbnail(of asset: AssetRef) {
     guard asset.primaryURL == nil else { return }
-    sourcelessRevisions[asset.sourcelessThumbnailKey, default: 0] &+= 1
+    sourcelessRevisions[SourcelessRevisionKey(asset), default: 0] &+= 1
     NotificationCenter.default.post(name: Self.didChange, object: asset.sourcelessThumbnailKey)
+  }
+}
+
+/// A photo without a file URL, told apart from one another source lists
+/// under the same id: by the source's kind and server or account, and for a
+/// share by the connection that listed it.
+private struct SourcelessRevisionKey: Hashable {
+  let provenance: AssetRef.ThumbnailProvenance?
+  let smbSourceID: UUID?
+  let id: String
+
+  init(_ asset: AssetRef) {
+    provenance = asset.thumbnailProvenance
+    smbSourceID = asset.smbSourceID
+    id = asset.sourcelessThumbnailKey
   }
 }
 
