@@ -13,8 +13,11 @@ final class PanoMemoryGateTests: XCTestCase {
         scratchBytes: 24_000_000_000)
     private var assets: [AssetRef] { (0..<3).map { AssetRef.preview(displayName: "IMG_\($0).dng") } }
 
-    private func session(available: Int?, holdPreviews: Bool = false) async -> (PanoMergeSession, RecordingStitcher) {
+    private func session(
+        available: Int?, holdPreviews: Bool = false, runsInDeviceMemory: Bool = true
+    ) async -> (PanoMergeSession, RecordingStitcher) {
         let stitcher = RecordingStitcher()
+        stitcher.runsInDeviceMemory = runsInDeviceMemory
         stitcher.previewSizes = sizes
         stitcher.holdPreviews = holdPreviews
         let session = PanoMergeSession(
@@ -85,5 +88,55 @@ final class PanoMemoryGateTests: XCTestCase {
         let (session, stitcher) = await session(available: nil)
         session.cancel()
         XCTAssertEqual(stitcher.discardedPreviewCaches, 1)
+    }
+
+    func testAStitchThatRunsElsewhereIsNeverSizedOrRefusedByThisDevicesMemory() async {
+        let (session, stitcher) = await session(available: headBytes / 2, runsInDeviceMemory: false)
+        XCTAssertNil(session.memoryFit)
+        XCTAssertFalse(session.stitchBlockedByMemory)
+
+        session.start(assets: assets)
+        let deadline = ContinuousClock.now + .seconds(5)
+        while ContinuousClock.now < deadline, stitcher.stitchCaps.isEmpty {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertEqual(stitcher.stitchCaps, [nil], "it runs, with no canvas cap from this device")
+    }
+
+    func testMemoryPressureLeavesAStitchThatRunsElsewhereAlone() async {
+        let (session, stitcher) = await session(
+            available: Int.max / 4, holdPreviews: true, runsInDeviceMemory: false)
+        session.handleMemoryPressure()
+        XCTAssertTrue(session.isPreviewing)
+        stitcher.holdPreviews = false
+    }
+
+    func testSwitchingStitcherStopsTheWorkDropsTheAlignmentAndPreviewsAgain() async {
+        let (session, first) = await session(available: nil)
+        XCTAssertNotNil(session.alignment)
+        let second = RecordingStitcher()
+        second.previewSizes = sizes
+
+        session.use(second)
+        XCTAssertTrue(session.stitcher === second)
+        XCTAssertNil(session.alignment, "one stitcher cannot reuse another's alignment")
+        XCTAssertEqual(first.discardedPreviewCaches, 1)
+        let deadline = ContinuousClock.now + .seconds(5)
+        while ContinuousClock.now < deadline, second.previewCalls.isEmpty {
+            try? await Task.sleep(for: .milliseconds(5))
+        }
+        XCTAssertEqual(second.previewCalls.count, 1, "the same frames are previewed by the new one")
+        XCTAssertNil(second.previewCalls.first?.alignment)
+
+        let calls = first.previewCalls.count
+        session.use(second)
+        XCTAssertEqual(first.previewCalls.count, calls, "using the stitcher already in use does nothing")
+    }
+
+    func testAStitcherRunsOnThisDeviceAndAppliesEdgesUnlessItSaysOtherwise() {
+        let stitcher = MockPanoStitcher()
+        XCTAssertTrue(stitcher.runsInDeviceMemory)
+        XCTAssertTrue(stitcher.supportsEdges)
+        XCTAssertNil(PanoResult(outputURL: URL(fileURLWithPath: "/tmp/p.tif"), reportSummary: "").hostResult)
     }
 }

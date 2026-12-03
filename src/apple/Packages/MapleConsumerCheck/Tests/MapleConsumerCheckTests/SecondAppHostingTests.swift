@@ -190,6 +190,26 @@ final class SecondAppHostingTests: XCTestCase {
     XCTAssertEqual(uploads.first?[4..<8], Data("ftyp".utf8), "what it is handed is an encoded AVIF")
   }
 
+  func testAnotherAppsStitcherRunsElsewhereAndHandsBackItsOwnResult() async throws {
+    let stitcher = SecondAppPanoStitcher()
+    let session = PanoMergeSession(stitcher: stitcher, availableMemory: { 1 })
+    XCTAssertTrue(session.stitcher === stitcher)
+    XCTAssertFalse(session.stitcher.runsInDeviceMemory)
+    XCTAssertFalse(session.stitcher.supportsEdges)
+    XCTAssertFalse(session.stitchBlockedByMemory, "one byte of memory does not refuse a server stitch")
+
+    let frames = (0..<3).map { AssetRef.preview(displayName: "IMG_\($0).dng") }
+    let result = try await stitcher.stitch(
+      assets: frames, options: .default, alignment: nil, maxCanvasPixels: nil, progress: { _, _ in })
+    XCTAssertEqual(
+      result.hostResult as? SecondAppPanoStitcher.Stored, SecondAppPanoStitcher.Stored(serverID: 71))
+
+    let onDevice = MockPanoStitcher()
+    session.use(onDevice)
+    XCTAssertTrue(session.stitcher === onDevice)
+    XCTAssertTrue(session.stitcher.supportsEdges)
+  }
+
   private func host(_ view: some View, file: StaticString = #filePath, line: UInt = #line) {
     #if canImport(AppKit)
       let hosting = NSHostingView(rootView: view.frame(width: size.width, height: size.height))

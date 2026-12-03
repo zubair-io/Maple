@@ -135,7 +135,7 @@ public final class PanoMergeSession {
 
   // MARK: - Private
 
-  public let stitcher: any PanoStitching
+  public private(set) var stitcher: any PanoStitching
   private let memoryModel: PanoMemoryModel
   private let diskModel = PanoDiskModel()
   private let availableMemory: @Sendable () -> Int?
@@ -311,9 +311,11 @@ public final class PanoMergeSession {
     alignmentFrames = assets.map(\.id)
     lastPreview = preview
     previewBoundaryWarp = options.boundaryWarp
-    memoryFit = preview.stitchSizes.flatMap {
-      memoryModel.fit(sizes: $0, availableBytes: availableMemory())
-    }
+    memoryFit =
+      stitcher.runsInDeviceMemory
+      ? preview.stitchSizes.flatMap {
+        memoryModel.fit(sizes: $0, availableBytes: availableMemory())
+      } : nil
     diskFit = preview.stitchSizes.flatMap {
       diskModel.fit(sizes: $0, space: space)
     }
@@ -326,7 +328,7 @@ public final class PanoMergeSession {
   /// width. The same holds for the storage fit, whose PNG grows with the
   /// canvas.
   private func needsFreshFit(for options: PanoOptions) -> Bool {
-    memoryFitOptions != options.withoutEdges
+    stitcher.runsInDeviceMemory && memoryFitOptions != options.withoutEdges
       && (availableMemory() != nil || diskFit != nil)
   }
 
@@ -459,6 +461,18 @@ public final class PanoMergeSession {
     stitcher.discardPreviewCache()
   }
 
+  /// Run later previews and stitches with `stitcher`. Whatever is in flight
+  /// stops, and the alignment is dropped: one stitcher cannot reuse another's.
+  public func use(_ stitcher: any PanoStitching) {
+    guard stitcher !== self.stitcher else { return }
+    let assets = previewAssets
+    cancel()
+    alignment = nil
+    options.seamConstraints = nil
+    self.stitcher = stitcher
+    preview(assets: assets)
+  }
+
   /// Stop the in-flight work and surface `message` as the run's failure, for
   /// an end the user did not ask for (the system expiring a background task).
   @discardableResult
@@ -476,7 +490,7 @@ public final class PanoMergeSession {
   /// process over its memory limit, a stitch or preview running here stops
   /// with a message instead of the app being terminated mid-run.
   public func handleMemoryPressure() {
-    guard availableMemory() != nil else { return }
+    guard stitcher.runsInDeviceMemory, availableMemory() != nil else { return }
     let stopped = StitchError(underlying: PanoStitcherError.stoppedForMemory)
     if isRunning {
       abort(because: stopped.message)

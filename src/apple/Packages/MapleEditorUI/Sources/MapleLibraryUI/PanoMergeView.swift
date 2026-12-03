@@ -85,7 +85,7 @@ public struct PanoMergeView: View {
         photosFramesSection
         optionsSection
         PanoOutputSizeSection(session: session)
-        PanoEdgesSection(session: session)
+        if session.stitcher.supportsEdges { PanoEdgesSection(session: session) }
 
         switch session.state {
         case .idle:
