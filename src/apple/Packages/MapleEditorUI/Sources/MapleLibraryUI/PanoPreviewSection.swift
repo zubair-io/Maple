@@ -26,14 +26,16 @@ struct PanoPreviewSection: View {
       if let preview = session.lastPreview {
         previewImage(preview)
         PanoMatcherNote(matcher: preview.matcher, onOpenPanoSettings: onOpenPanoSettings)
-        MuiButton(
-          label: "Edit Seam Regions", variant: .secondary, size: .sm,
-          disabled: stitchProgress != nil || session.isRunning
-        ) {
-          showsSeamEditor = true
+        if session.stitcher.supportsSeamEditing {
+          MuiButton(
+            label: "Edit Seam Regions", variant: .secondary, size: .sm,
+            disabled: stitchProgress != nil || session.isRunning
+          ) {
+            showsSeamEditor = true
+          }
+          .accessibilityLabel("Edit panorama include and exclude seam regions")
+          .accessibilityIdentifier("pano-seam-editor")
         }
-        .accessibilityLabel("Edit panorama include and exclude seam regions")
-        .accessibilityIdentifier("pano-seam-editor")
       }
       if let stitchProgress {
         stitchStatus(stitchProgress)

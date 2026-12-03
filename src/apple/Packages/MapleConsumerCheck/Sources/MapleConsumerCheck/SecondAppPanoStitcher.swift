@@ -21,6 +21,8 @@ public final class SecondAppPanoStitcher: PanoStitching {
 
   public var supportsEdges: Bool { false }
 
+  public var supportsSeamEditing: Bool { false }
+
   public func stitch(
     assets: [AssetRef], options: PanoOptions, alignment: PanoAlignment?, maxCanvasPixels: Int?,
     progress: @escaping @MainActor (PanoStage, Double) -> Void

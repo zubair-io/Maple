@@ -271,12 +271,18 @@ public protocol PanoStitching: AnyObject, Sendable {
   /// Whether this stitcher applies Boundary Warp and Auto Crop. The merge
   /// sheet shows the Edges section only when it does.
   var supportsEdges: Bool { get }
+
+  /// Whether this stitcher takes painted include and exclude seam regions.
+  /// The merge sheet offers Edit Seam Regions only when it does.
+  var supportsSeamEditing: Bool { get }
 }
 
 extension PanoStitching {
   public var runsInDeviceMemory: Bool { true }
 
   public var supportsEdges: Bool { true }
+
+  public var supportsSeamEditing: Bool { true }
 
   public func discardPreviewCache() {}
 
