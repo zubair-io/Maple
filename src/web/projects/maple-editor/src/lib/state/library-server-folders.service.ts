@@ -102,10 +102,10 @@ export class LibraryServerFolders {
 
   /**
    * Pick a folder to land on after a `loadFolderTree` returns:
-   *   1. Respect any pre-set `selectedSourceId` (URL `?folder=…` was applied
-   *      synchronously in BrowseShell before this call). Still synthesize
-   *      ancestor tree nodes for sub-folder paths so the breadcrumb +
-   *      sidebar highlight resolve.
+   *   1. Respect any pre-set `selectedSourceId` (a deep link or reload on
+   *      `/browse/<slug>/<relPath>` opened it in BrowseShell before the
+   *      libraries were known). Its rows could not be revealed then, so
+   *      reveal them now that the library roots exist.
    *   2. Otherwise, try the last source the user picked (localStorage).
    *      Either the registered library itself, or a sub-folder inside one.
    *   3. Otherwise, open the first registered library.
@@ -113,9 +113,10 @@ export class LibraryServerFolders {
   private _selectInitialFolder(folders: ApiFolder[]): void {
     const existing = this.selection.selectedSourceId();
     if (existing && existing.includes(':')) {
-      // URL deep-link applied selection before libraries were known — nothing
-      // more to do; the address is already in slug:relPath form and the grid
-      // will fetch via LibrarySource when openSelfHostedSubfolder runs.
+      // URL deep-link applied selection before libraries were known. The grid
+      // already fetched it via openSelfHostedSubfolder; the tree could not
+      // show its row then, so open the way down to it now.
+      this.tree.revealFolder(existing);
       return;
     }
 
@@ -206,6 +207,10 @@ export class LibraryServerFolders {
       this.selection.resetForSourceChange();
     }
     this.selection.selectedSourceId.set(id);
+    // Open the tree down to this folder so its row shows, as a click through
+    // the tree would have; a deep link, a reload or a grid folder tile lands
+    // here with no path of open rows to it.
+    this.tree.revealFolder(id);
     this.status.backendLoading.set(true);
     this.status.backendError.set(null);
     this.status.backendEmpty.set(false);
