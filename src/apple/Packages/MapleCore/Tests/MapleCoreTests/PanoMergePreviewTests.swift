@@ -295,6 +295,8 @@ final class RecordingStitcher: PanoStitching, @unchecked Sendable {
     }
 
     @MainActor var discardedPreviewCaches = 0
+    nonisolated(unsafe) var runsInDeviceMemory = true
+    nonisolated(unsafe) var supportsEdges = true
 
     func cancel() {}
 

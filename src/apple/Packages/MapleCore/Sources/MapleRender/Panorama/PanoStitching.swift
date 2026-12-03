@@ -180,19 +180,24 @@ public struct PanoResult: Sendable {
   public let matcher: PanoMatcherOutcome
   /// What the engine did with the edge settings; `nil` when it did not say.
   public let edges: PanoEdgesReport?
+  /// What only the stitcher's app knows about the result, such as where it
+  /// stored the panorama. Maple carries it and never reads it.
+  public let hostResult: (any Sendable)?
 
   public init(
     outputURL: URL,
     reportSummary: String,
     alignmentOutcome: PanoAlignmentOutcome = .solved,
     matcher: PanoMatcherOutcome = .used(.classical),
-    edges: PanoEdgesReport? = nil
+    edges: PanoEdgesReport? = nil,
+    hostResult: (any Sendable)? = nil
   ) {
     self.outputURL = outputURL
     self.reportSummary = reportSummary
     self.alignmentOutcome = alignmentOutcome
     self.matcher = matcher
     self.edges = edges
+    self.hostResult = hostResult
   }
 }
 
@@ -257,9 +262,22 @@ public protocol PanoStitching: AnyObject, Sendable {
   /// Drop whatever this stitcher kept to make the next preview of the same
   /// frames faster. Called when the merge sheet closes.
   func discardPreviewCache()
+
+  /// Whether the stitch runs in this process, so its output must be sized
+  /// to this device's memory from a preview's fit. One that runs elsewhere
+  /// is not.
+  var runsInDeviceMemory: Bool { get }
+
+  /// Whether this stitcher applies Boundary Warp and Auto Crop. The merge
+  /// sheet shows the Edges section only when it does.
+  var supportsEdges: Bool { get }
 }
 
 extension PanoStitching {
+  public var runsInDeviceMemory: Bool { true }
+
+  public var supportsEdges: Bool { true }
+
   public func discardPreviewCache() {}
 
   public func freeSpace(for assets: [AssetRef]) -> PanoFreeSpace? { nil }
