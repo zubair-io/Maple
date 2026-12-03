@@ -13,9 +13,17 @@ final class DisplayPreviewPersistence {
   private var idleTask: Task<Void, Never>?
   private var writeTask: Task<Void, Never>?
   private var writeGeneration: UInt64 = 0
+  /// A preview reached the sink since `takeDidWrite()` last asked.
+  private var didWrite = false
 
   var hasDestination: Bool { sink != nil }
   var hasPendingImage: Bool { pendingImage != nil }
+
+  /// Whether a preview reached the sink since the last call.
+  func takeDidWrite() -> Bool {
+    defer { didWrite = false }
+    return didWrite
+  }
 
   init(
     sink: (any DisplayPreviewSink)?,
@@ -102,6 +110,7 @@ final class DisplayPreviewPersistence {
       let data = await Task.detached(priority: .utility) { encode(image) }.value
       guard let data, isCurrent() else { return }
       await sink.write(data)
+      self.didWrite = true
     }
     writeTask = writing
     await writing.value

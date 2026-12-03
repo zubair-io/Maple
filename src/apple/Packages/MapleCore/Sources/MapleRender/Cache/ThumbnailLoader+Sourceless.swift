@@ -41,6 +41,16 @@ extension ThumbnailLoader {
     return await joinSourcelessProducer(for: asset, key: key, from: source)
   }
 
+  /// The source has a new thumbnail for `asset` (#6392). Drops the cached
+  /// one, and a fetch that started before neither hands its answer to a
+  /// later load nor stores it.
+  public func replaceSourcelessThumbnail(of asset: AssetRef) async {
+    guard asset.primaryURL == nil else { return }
+    let key = asset.sourcelessThumbnailKey
+    inFlight.removeValue(forKey: "sourceless:" + key)
+    await ThumbnailDiskCache.shared.removeThumbnail(forKey: key)
+  }
+
   private func joinSourcelessProducer(
     for asset: AssetRef, key: String, from source: (any ImageSource)?
   ) async -> Data? {
@@ -84,13 +94,15 @@ extension ThumbnailLoader {
     producerHoldsDecodeSlot: Bool
   ) async -> Data? {
     let token = ref.flatMap { source?.thumbnailChangeToken(for: $0) }
+    let removals = await ThumbnailDiskCache.shared.sourcelessRemovalCount(forKey: key)
     if let source, let ref {
       let fetched: Result<Data?, any Error> = await {
         do { return .success(try await source.thumb(for: ref)) } catch { return .failure(error) }
       }()
       if case .success(let bytes?) = fetched {
         guard !Task.isCancelled else { return nil }
-        await ThumbnailDiskCache.shared.storeThumbnailData(bytes, forKey: key, token: token)
+        await ThumbnailDiskCache.shared.storeThumbnailData(
+          bytes, forKey: key, token: token, unlessRemovedSince: removals)
         return bytes
       }
       if case .failure(let error) = fetched, Self.isTransientSourceFailure(error) { return nil }
@@ -106,7 +118,8 @@ extension ThumbnailLoader {
       guard await tradeFetchSlotForDecodeSlot(coalescingKey: coalescingKey) else { return nil }
     }
     let rendered = await renderFallback(
-      provider: provider, hint: hint, key: key, source: source, ref: ref, token: token)
+      provider: provider, hint: hint, key: key, source: source, ref: ref, token: token,
+      removals: removals)
     if !producerHoldsDecodeSlot { await releaseDecodeSlot() }
     return rendered
   }
@@ -145,7 +158,7 @@ extension ThumbnailLoader {
 
   private nonisolated func renderFallback(
     provider: @Sendable () async throws -> Data, hint: String, key: String,
-    source: (any ImageSource)?, ref: ImageRef?, token: String?
+    source: (any ImageSource)?, ref: ImageRef?, token: String?, removals: Int
   ) async -> Data? {
     guard let bytes = try? await provider(), !Task.isCancelled else { return nil }
     guard let encoded = Self.fallbackThumbnails(from: bytes, hint: hint) else {
@@ -154,7 +167,7 @@ extension ThumbnailLoader {
     }
     await Self.persistFallbackRender(
       localData: encoded.local, onShareData: encoded.onShare,
-      key: key, source: source, ref: ref, token: token)
+      key: key, source: source, ref: ref, token: token, unlessRemovedSince: removals)
     return encoded.local
   }
 
@@ -223,9 +236,11 @@ extension ThumbnailLoader {
   /// write-back completes" and "write-back receives the right bytes/ref."
   static func persistFallbackRender(
     localData: Data, onShareData: Data?, key: String,
-    source: (any ImageSource)?, ref: ImageRef?, token: String? = nil
+    source: (any ImageSource)?, ref: ImageRef?, token: String? = nil,
+    unlessRemovedSince removals: Int? = nil
   ) async {
-    await ThumbnailDiskCache.shared.storeThumbnailData(localData, forKey: key, token: token)
+    await ThumbnailDiskCache.shared.storeThumbnailData(
+      localData, forKey: key, token: token, unlessRemovedSince: removals)
     guard let source, let ref, let onShareData else { return }
     Task.detached(priority: .background) {
       await source.writeThumb(onShareData, for: ref)

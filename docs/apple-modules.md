@@ -283,6 +283,8 @@ EditSession(asset: asset, remoteSidecarStore: myStore, previewSink: MyPreviewUpl
 
 `previewSink` is any `DisplayPreviewSink`: one method, `write(_:)`, handed the encoded AVIF. It is best effort and never throws, because a preview is a cache. A local file keeps its own sink whatever is passed, and with no sink the preview of a remote asset stays in memory only.
 
+When the editor is left after the sink took a new preview of an asset without a file URL, Maple drops the thumbnail it cached for that asset and the grid tile and the Preview page ask the source again, whatever its change token says. So a source whose server renders the thumbnail from the uploaded preview shows the edit as soon as the editor closes. An asset whose sink took nothing in that session keeps its cached thumbnail.
+
 ### A histogram before the photo's pixels arrive
 
 Maple's histogram (`MiniHistogram`) is computed on this device from the frame the editor is showing, so a remote photo has none until its bytes have arrived and a first frame is up. A source that keeps a histogram of each photo can fill the gap:
