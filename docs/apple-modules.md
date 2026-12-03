@@ -229,7 +229,7 @@ PhotoGridItem(
     badge: GridCellBadge(icon: "cloud", accessibilityLabel: "Kept on the server only")))
 ```
 
-`icon` is a name from the Maple UI icon registry. The badge is drawn in the tile's top-left corner with the Hidden and Live badges and spoken by its label. It is part of the tile's equality, so a tile redraws when its badge changes. `nil`, the default, draws nothing.
+`icon` is a name from the Maple UI icon registry. The badge is drawn in the tile's top-left corner with the Hidden and Live badges. A tile is one accessibility element, so the badge's label is spoken as part of the tile's own label, after its name (`PhotoGridItem.accessibilityLabel(multiSelectChecked:)`). It is part of the tile's equality, so a tile redraws when its badge changes. `nil`, the default, draws nothing.
 
 ### Reopening the app's own source on the next launch
 

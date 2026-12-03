@@ -178,4 +178,30 @@ final class PhotoGridItemTests: XCTestCase {
             GridCellOverlays(badge: badge),
             GridCellOverlays(badge: GridCellBadge(icon: "cloud", accessibilityLabel: "Uploading")))
     }
+
+    func testATileIsSpokenWithItsNameItsBadgesAndItsSelection() {
+        let badge = GridCellBadge(icon: "cloud", accessibilityLabel: "Kept on the server only")
+        func item(_ overlays: GridCellOverlays) -> PhotoGridItem {
+            PhotoGridItem(
+                id: "a", displayName: "IMG_1", thumbnailSource: .photoKit(localID: "a"),
+                overlays: overlays)
+        }
+        XCTAssertEqual(item(GridCellOverlays()).accessibilityLabel(multiSelectChecked: nil), "IMG_1")
+        XCTAssertEqual(
+            item(GridCellOverlays(livePhoto: .still)).accessibilityLabel(multiSelectChecked: nil),
+            "IMG_1, Live Photo")
+        XCTAssertEqual(
+            item(GridCellOverlays()).accessibilityLabel(multiSelectChecked: true), "IMG_1, selected")
+        XCTAssertEqual(
+            item(GridCellOverlays(livePhoto: .still))
+                .accessibilityLabel(multiSelectChecked: false),
+            "IMG_1, Live Photo, not selected")
+        XCTAssertEqual(
+            item(GridCellOverlays(badge: badge)).accessibilityLabel(multiSelectChecked: nil),
+            "IMG_1, Kept on the server only")
+        XCTAssertEqual(
+            item(GridCellOverlays(livePhoto: .still, badge: badge))
+                .accessibilityLabel(multiSelectChecked: true),
+            "IMG_1, Live Photo, Kept on the server only, selected")
+    }
 }

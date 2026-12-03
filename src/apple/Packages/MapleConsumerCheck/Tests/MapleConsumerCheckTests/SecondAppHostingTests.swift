@@ -160,6 +160,9 @@ final class SecondAppHostingTests: XCTestCase {
     XCTAssertNotEqual(
       items.first, PhotoGridItem(local: browse.assets[0], source: source, overlays: GridCellOverlays()),
       "a badge is part of what makes a tile redraw")
+    XCTAssertEqual(
+      items.first?.accessibilityLabel(multiSelectChecked: nil), "51.dng, Kept on the server only",
+      "the badge is heard, not only seen")
     host(SecondAppBadgedGrid(items: items))
   }
 

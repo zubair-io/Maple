@@ -125,6 +125,24 @@ extension PhotoGridItem: Hashable {
     }
 }
 
+// MARK: - Accessibility
+
+extension PhotoGridItem {
+    /// What a tile is spoken as: its name, then each state its badges show,
+    /// then whether it is selected while a multi-selection is open. The cell
+    /// is one accessibility element, so a badge is heard only through this.
+    public func accessibilityLabel(multiSelectChecked: Bool?) -> String {
+        [
+            displayName,
+            overlays.livePhoto == nil ? nil : "Live Photo",
+            overlays.badge?.accessibilityLabel,
+            multiSelectChecked.map { $0 ? "selected" : "not selected" },
+        ]
+        .compactMap { $0 }
+        .joined(separator: ", ")
+    }
+}
+
 // MARK: - Per-surface adapters
 
 extension PhotoGridItem {
