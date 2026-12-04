@@ -16,6 +16,8 @@ public final class DevelopedImageRevision {
 
   public init() {}
 
+  /// Zero until the photo is edited, then a number that rises with each
+  /// edit. Compare it for change; it is not a count of the photo's edits.
   public func revision(for url: URL?) -> UInt64 {
     guard let url else { return 0 }
     return revisions[url]
