@@ -49,6 +49,16 @@ extension AppShell {
             browseVM.setPhotosAuthNeeded(canRequest: status == .notDetermined)
             return nil
         }
+        return startPhotoKitLoad(filter: filter) {
+            let source = try PhotoKitSource()
+            try await source.fetchAssets(for: filter)
+            return source
+        }
+    }
+
+    func startPhotoKitLoad(
+        filter: PhotoKitFilter, prepareSource: @escaping @MainActor () async throws -> PhotoKitSource
+    ) -> Task<Void, Never> {
         // Clear the prior source's assets immediately so the user sees the
         // grid flip to "Loading…" the moment they click a Photos filter,
         // instead of staring at the previous folder's tiles while the
@@ -61,26 +71,22 @@ extension AppShell {
         model.beginLoadingPhotosFilter()
         let startedLoad = model.beginNavigation()
         return Task { @MainActor in
+            defer { model.finishAbandonedLoad(startedLoad) }
+            guard !Task.isCancelled, model.isCurrent(startedLoad) else { return }
             do {
-                let source = try PhotoKitSource()
-                try await source.fetchAssets(for: filter)
-                guard !Task.isCancelled else {
-                    model.finishAbandonedLoad(startedLoad)
-                    return
-                }
-                await browseVM.loadPhotoKitSource(source)
-                guard !Task.isCancelled else { return }
+                let source = try await prepareSource()
+                guard !Task.isCancelled, model.isCurrent(startedLoad) else { return }
+                await model.loadPhotoKitSource(source)
+                guard !Task.isCancelled, librarySelection == .photosFilter(filter) else { return }
                 // The filter just replaced the visible asset list wholesale —
                 // drop any session left over from whatever was open before (#2038).
                 pruneSessionsForNewAssetList()
                 guard GridScrollRunRequest.current == nil else { return }
                 SourceSelectionStore.save(.photoKitFilter(filter))
             } catch {
-                guard !Task.isCancelled else {
-                    model.finishAbandonedLoad(startedLoad)
-                    return
-                }
-                browseVM.loadError = error
+                guard !Task.isCancelled, !error.isCancellation, model.isCurrent(startedLoad)
+                else { return }
+                model.loadError = error
             }
         }
     }

@@ -9,22 +9,22 @@ public final class DevelopedImageRevision {
   public static let shared = DevelopedImageRevision()
   public static let didChange = Notification.Name("MapleDevelopedImageDidChange")
 
-  private var revisions: [URL: UInt64] = [:]
+  private var revisions = RecentImageRevisions<URL>()
   /// Photos listed without a file URL, by the source that listed them and
   /// their id: two sources may list the same id for different photos.
-  private var sourcelessRevisions: [SourcelessRevisionKey: UInt64] = [:]
+  private var sourcelessRevisions = RecentImageRevisions<SourcelessRevisionKey>()
 
   public init() {}
 
   public func revision(for url: URL?) -> UInt64 {
     guard let url else { return 0 }
-    return revisions[url, default: 0]
+    return revisions[url]
   }
 
   public func decodedKey(for id: String, url: URL?) -> String {
-    let revision = revision(for: url)
-    let revisionKey = revision == 0 ? id : "\(id):developed:\(revision)"
-    guard let url, url.isFileURL, FileManager.default.fileExists(atPath: url.path) else {
+    guard let url else { return id }
+    let revisionKey = revisions.decodedKey(for: id, at: url)
+    guard url.isFileURL, FileManager.default.fileExists(atPath: url.path) else {
       return revisionKey
     }
     // A synced, replaced, or removed XMP can change pixels without going
@@ -38,12 +38,12 @@ public final class DevelopedImageRevision {
   public func revision(for source: ThumbnailSource) -> UInt64 {
     guard case .thumbnailLoader(let asset, _) = source.resolvedBackend() else { return 0 }
     if let url = asset.primaryURL { return revision(for: url) }
-    return sourcelessRevisions[SourcelessRevisionKey(asset), default: 0]
+    return sourcelessRevisions[SourcelessRevisionKey(asset)]
   }
 
   /// Cells, warmers and retained preview seeds must share this same namespace.
   public func decodedKey(for id: String, source: ThumbnailSource) -> String {
-    guard let url = source.localAssetURL else { return reloadKey(for: id, source: source) }
+    guard let url = source.localAssetURL else { return decodedBaseKey(for: id, source: source) }
     return decodedKey(for: id, url: url)
   }
 
@@ -53,6 +53,12 @@ public final class DevelopedImageRevision {
   public func reloadKey(for id: String, source: ThumbnailSource) -> String {
     let revision = revision(for: source)
     return revision == 0 ? id : "\(id):developed:\(revision)"
+  }
+
+  private func decodedBaseKey(for id: String, source: ThumbnailSource) -> String {
+    guard case .thumbnailLoader(let asset, _) = source.resolvedBackend() else { return id }
+    if let url = asset.primaryURL { return revisions.decodedKey(for: id, at: url) }
+    return sourcelessRevisions.decodedKey(for: id, at: SourcelessRevisionKey(asset))
   }
 
   static let sourceStampLookupWidth = 16
@@ -78,7 +84,7 @@ public final class DevelopedImageRevision {
     priority: BoundedAsyncSemaphore.Priority = .standard,
     sourceStamp: @escaping @Sendable (URL) async -> String?
   ) async -> String {
-    let base = reloadKey(for: id, source: source)
+    let base = decodedBaseKey(for: id, source: source)
     guard let url = source.localAssetURL, url.isFileURL else { return base }
     do { try await Self.sourceStampSlots.acquire(priority: priority) } catch { return base }
     guard !Task.isCancelled else {
@@ -100,7 +106,7 @@ public final class DevelopedImageRevision {
   /// Publish only after both derived-image writes have completed, so a reload
   /// cannot fetch the old display preview over a freshly edited thumbnail.
   public func didPersist(for url: URL) {
-    revisions[url, default: 0] &+= 1
+    revisions.record(url)
     NotificationCenter.default.post(name: Self.didChange, object: url)
   }
 
@@ -110,8 +116,36 @@ public final class DevelopedImageRevision {
   /// photo another source lists under the same id keeps its thumbnail.
   public func didReplaceThumbnail(of asset: AssetRef) {
     guard asset.primaryURL == nil else { return }
-    sourcelessRevisions[SourcelessRevisionKey(asset), default: 0] &+= 1
+    sourcelessRevisions.record(SourcelessRevisionKey(asset))
     NotificationCenter.default.post(name: Self.didChange, object: asset.sourcelessThumbnailKey)
+  }
+}
+
+/// Keep the most recently edited photos in each namespace. A retained tile
+/// can reload on eviction, while an untouched tile keeps its task identity.
+private struct RecentImageRevisions<Key: Hashable> {
+  private var entries: [Key: UInt64] = [:]
+  private var latest: UInt64 = 0
+  private var evictedThrough: UInt64 = 0
+
+  subscript(key: Key) -> UInt64 { entries[key, default: 0] }
+
+  mutating func record(_ key: Key) {
+    if entries[key] == nil, entries.count == 1_024,
+      let oldest = entries.min(by: { $0.value < $1.value })
+    {
+      entries.removeValue(forKey: oldest.key)
+      evictedThrough = oldest.value
+    }
+    latest &+= 1
+    entries[key] = latest
+  }
+
+  func decodedKey(for id: String, at key: Key) -> String {
+    if let revision = entries[key] { return "\(id):developed:\(revision)" }
+    // Don't let an evicted photo reuse a cached bitmap (or an in-flight
+    // decode) from before its edit. Only the decoder sees this fallback.
+    return evictedThrough == 0 ? id : "\(id):revision-floor:\(evictedThrough)"
   }
 }
 

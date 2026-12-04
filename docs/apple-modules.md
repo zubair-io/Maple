@@ -306,6 +306,8 @@ EditSession(asset: asset, remoteSidecarStore: myStore, previewSink: MyPreviewUpl
 
 When the editor is left after the sink took a new preview of an asset without a file URL, Maple drops the thumbnail it cached for that asset and the grid tile and the Preview page ask the source again, whatever its change token says. So a source whose server renders the thumbnail from the uploaded preview shows the edit as soon as the editor closes. An asset whose sink took nothing in that session keeps its cached thumbnail. Only tiles of the same source reload: a photo another source lists under the same id is left alone.
 
+Hosts must give the same photo the same `thumbnailProvenance` on every route that lists it (folder, timeline, search). A route that assigns a different provenance misses the refresh after an edit.
+
 This reload happens once, when the editor closes, and it asks the source straight away. The sink has to meet one of two conditions for that request to get the new picture:
 
 1. `write(_:)` returns only once the source's `thumb(for:)` for that photo answers with the new thumbnail (the upload is done and the server has rendered from it). The tile shows the edit as the editor closes.

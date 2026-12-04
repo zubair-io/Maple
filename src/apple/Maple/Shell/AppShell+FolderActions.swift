@@ -24,6 +24,7 @@
 // noise; they're redundant-but-harmless inside a MainActor extension.
 
 import MapleCore
+import MapleLibraryUI
 import SwiftUI
 import os
 
@@ -53,17 +54,27 @@ extension AppShell {
     // URL — propagate it to the VM so each synthesised AssetRef carries
     // the scope reference through to the pipeline / loader.
     browseVM.currentScopeRoot = url
-    librarySelection = .folder(path: url.path)
+    let selection = LibrarySelection.folder(path: url.path)
+    librarySelection = selection
     libraryTitle = url.lastPathComponent
     mode = .browse
-    browseVM.beginLoadingFilesystemFolder()
+    let model = browseVM
+    model.beginLoadingFilesystemFolder()
+    let startedLoad = model.beginNavigation()
     Task { @MainActor in
+      defer { model.finishAbandonedLoad(startedLoad) }
+      guard !Task.isCancelled, model.isCurrent(startedLoad) else { return }
       await ThumbnailLoader.shared.cancelAll()
+      guard !Task.isCancelled, model.isCurrent(startedLoad), librarySelection == selection
+      else { return }
       await ThumbnailDiskCache.shared.configure(folderURL: url)
+      guard !Task.isCancelled, model.isCurrent(startedLoad), librarySelection == selection
+      else { return }
       await RenderedPreviewCache.shared.configure(folderURL: url)
-      guard librarySelection == .folder(path: url.path) else { return }
-      await browseVM.loadFolder(url: url)
-      guard librarySelection == .folder(path: url.path) else { return }
+      guard !Task.isCancelled, model.isCurrent(startedLoad), librarySelection == selection
+      else { return }
+      await model.loadFolder(url: url)
+      guard !Task.isCancelled, librarySelection == selection else { return }
       pruneSessionsForNewAssetList()
       #if DEBUG
         // Staged performance fixtures must not become user recent folders.
@@ -72,8 +83,8 @@ extension AppShell {
       let fs = FilesystemSource()
       do {
         try await fs.open(folderURL: url)
-        guard librarySelection == .folder(path: url.path) else { return }
         if let data = await fs.persistableBookmark {
+          guard !Task.isCancelled, librarySelection == selection else { return }
           currentRootBookmark = data
           // The scroll measurement's throwaway folder is opened like any
           // other but must not become the user's last or recent folder (#6048).
@@ -107,14 +118,20 @@ extension AppShell {
       // Fall back to a plain loadFolder — works for folders inside the
       // user's security-scope, fails silently for sandboxed reads.
       // Keep whatever scope root is already active.
-      librarySelection = .folder(path: url.path)
+      let selection = LibrarySelection.folder(path: url.path)
+      librarySelection = selection
       libraryTitle = url.lastPathComponent
-      browseVM.beginLoadingFilesystemFolder()
+      let model = browseVM
+      model.beginLoadingFilesystemFolder()
+      let startedLoad = model.beginNavigation()
       Task { @MainActor in
+        defer { model.finishAbandonedLoad(startedLoad) }
+        guard !Task.isCancelled, model.isCurrent(startedLoad) else { return }
         await ThumbnailLoader.shared.cancelAll()
-        guard librarySelection == .folder(path: url.path) else { return }
-        await browseVM.loadFolder(url: url)
-        guard librarySelection == .folder(path: url.path) else { return }
+        guard !Task.isCancelled, model.isCurrent(startedLoad), librarySelection == selection
+        else { return }
+        await model.loadFolder(url: url)
+        guard !Task.isCancelled, librarySelection == selection else { return }
         pruneSessionsForNewAssetList()
       }
       return
@@ -170,13 +187,18 @@ extension AppShell {
   /// they're guaranteed to exist in `browseVM.assets`.
   @MainActor
   func openSubFolder(url: URL, rootBookmark: Data, onComplete: (@MainActor () -> Void)? = nil) {
-    librarySelection = .folder(path: url.path)
+    let selection = LibrarySelection.folder(path: url.path)
+    librarySelection = selection
     libraryTitle = url.lastPathComponent
     currentRootBookmark = rootBookmark
     mode = .browse
-    browseVM.beginLoadingFilesystemFolder()
+    let model = browseVM
+    model.beginLoadingFilesystemFolder()
+    let startedLoad = model.beginNavigation()
     Task { @MainActor in
-      guard librarySelection == .folder(path: url.path) else { return }
+      defer { model.finishAbandonedLoad(startedLoad) }
+      guard !Task.isCancelled, model.isCurrent(startedLoad), librarySelection == selection
+      else { return }
       // Claim security scope via the root's bookmark. Child URLs live
       // inside the same scope on macOS, so a sandboxed read works.
       let rootURL: URL?
@@ -194,19 +216,22 @@ extension AppShell {
       if let rootURL { claimScope(for: rootURL) }
       // Propagate the scope-backed root to the VM so synthesised
       // AssetRefs carry it (enables sandboxed Rust FFI reads).
-      browseVM.currentScopeRoot = rootURL
+      model.currentScopeRoot = rootURL
       // #4150: discovery must not publish tiles against the previous
       // folder's cache, and cache I/O requires the claimed root scope.
       await ThumbnailLoader.shared.cancelAll()
-      guard librarySelection == .folder(path: url.path) else { return }
+      guard !Task.isCancelled, model.isCurrent(startedLoad), librarySelection == selection
+      else { return }
       await ThumbnailDiskCache.shared.configure(folderURL: url)
-      guard librarySelection == .folder(path: url.path) else { return }
+      guard !Task.isCancelled, model.isCurrent(startedLoad), librarySelection == selection
+      else { return }
       await RenderedPreviewCache.shared.configure(folderURL: url)
       // Non-recursive walk of the sub-folder — the grid shows only
       // RAWs directly inside it, matching Finder-style drill-down.
-      guard librarySelection == .folder(path: url.path) else { return }
-      await browseVM.loadFolder(url: url)
-      guard librarySelection == .folder(path: url.path) else { return }
+      guard !Task.isCancelled, model.isCurrent(startedLoad), librarySelection == selection
+      else { return }
+      await model.loadFolder(url: url)
+      guard !Task.isCancelled, librarySelection == selection else { return }
       pruneSessionsForNewAssetList()
       onComplete?()
     }
@@ -218,7 +243,9 @@ extension AppShell {
   @discardableResult
   func openSavedFolder(_ folder: SavedFolder) -> Task<Void, Never> {
     restoreHandle.supersede()
-    librarySelection = .folder(path: folder.path)
+    // The bookmark may follow a move. The sidebar identifies this row by its saved path.
+    let selection = LibrarySelection.folder(path: folder.path)
+    librarySelection = selection
     libraryTitle = folder.displayName
     // Invalidate (not "set to the new value") synchronously — `folder.
     // bookmark` only becomes a TRUE pairing with `activeScopeURL` once
@@ -241,16 +268,15 @@ extension AppShell {
     // without a URL model (PhotoKit / SelfHosted) and doesn't surface
     // sub-folders.
     return Task { @MainActor in
+      defer { model.finishAbandonedLoad(startedLoad) }
+      guard !Task.isCancelled, model.isCurrent(startedLoad) else { return }
       await ThumbnailLoader.shared.cancelAll()
-      guard !Task.isCancelled else {
-        model.finishAbandonedLoad(startedLoad)
-        return
-      }
+      guard !Task.isCancelled, model.isCurrent(startedLoad), librarySelection == selection
+      else { return }
       guard
         case .resolved(let folderURL, let bookmark) = SavedFolderBookmark.resolve(folder.bookmark)
       else {
-        browseVM.isLoading = false
-        browseVM.loadError = CocoaError(.fileReadNoPermission)
+        model.loadError = CocoaError(.fileReadNoPermission)
         return
       }
       // Hold scope open for the whole browse session — detached render
@@ -263,11 +289,7 @@ extension AppShell {
       // become consistent in the same tick, closing the I2 gap.
       currentRootBookmark = bookmark
       // Scope-backed root for the VM so AssetRefs carry the token.
-      browseVM.currentScopeRoot = folderURL
-      // A bookmark may follow a moved folder to a different URL. The sidebar
-      // still identifies the saved selection by its original path, so compare
-      // against that identity rather than discarding the resolved load.
-      guard librarySelection == .folder(path: folder.path) else { return }
+      model.currentScopeRoot = folderURL
       let prepareCache: @MainActor () async -> Void = {
         let accessing = folderURL.startAccessingSecurityScopedResource()
         defer { if accessing { folderURL.stopAccessingSecurityScopedResource() } }
@@ -282,14 +304,10 @@ extension AppShell {
         await RenderedPreviewCache.shared.configure(folderURL: folderURL)
       }
       await prepareCache()
-      guard !Task.isCancelled else {
-        model.finishAbandonedLoad(startedLoad)
-        return
-      }
-      await browseVM.loadFolder(url: folderURL, prepareRetry: prepareCache)
-      guard !Task.isCancelled, librarySelection == .folder(path: folder.path) else {
-        return
-      }
+      guard !Task.isCancelled, model.isCurrent(startedLoad), librarySelection == selection
+      else { return }
+      await model.loadFolder(url: folderURL, prepareRetry: prepareCache)
+      guard !Task.isCancelled, librarySelection == selection else { return }
       pruneSessionsForNewAssetList()
       SourceSelectionStore.save(.filesystem(bookmark: bookmark))
       SavedFolderStore.upsert(

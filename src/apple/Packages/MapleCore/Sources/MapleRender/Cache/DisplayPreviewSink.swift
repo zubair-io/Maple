@@ -23,7 +23,9 @@ public protocol DisplayPreviewSink: Sendable {
   /// the source for the photo's thumbnail again, once (#6392). Return only
   /// when that request would get the new thumbnail. Otherwise the source has
   /// to report a new `thumbnailChangeToken(for:)` once the new thumbnail is
-  /// ready, and the edit shows the next time the tile loads.
+  /// ready, and the edit shows the next time the tile loads. Give the same
+  /// photo the same `thumbnailProvenance` on every route that lists it
+  /// (folder, timeline, search), or the refresh will miss tiles on the other routes.
   func write(_ bytes: Data) async
 }
 
