@@ -42,7 +42,10 @@ extension View {
   /// Makes a row of the sources tree a drop target the way Maple's own
   /// folder rows are: photos dragged from the grid arrive as their ids,
   /// files dragged from outside as URLs. Each handler answers whether it
-  /// took the drop; a `false` tells the system the drop failed.
+  /// took the drop; a `false` tells the system the drop failed. A
+  /// single-expression `assets` closure returning `Bool` uses that value
+  /// as the accept or decline decision. Decide synchronously before
+  /// returning and only start work for a drop you accept.
   ///
   /// A drag from Maple's grid carries both the photos' ids and their file
   /// URLs. The ids go to `assets` and the URLs are dropped, as on Maple's own

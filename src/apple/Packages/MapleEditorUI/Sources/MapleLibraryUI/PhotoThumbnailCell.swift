@@ -120,7 +120,8 @@ public struct PhotoThumbnailCell: View {
   /// peek synchronously for an immediate scroll-back image.
   private var hotImage: CGImage? {
     guard item.thumbnailSource.localAssetURL == nil else { return nil }
-    return ThumbnailDecoder.cachedImage(forKey: reloadKey)
+    let key = DevelopedImageRevision.shared.decodedKey(for: item.id, source: item.thumbnailSource)
+    return ThumbnailDecoder.cachedImage(forKey: key)
   }
 
   /// Multi-select-aware accessibility label — restores the per-cell
