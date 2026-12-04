@@ -30,6 +30,9 @@ public struct LibraryHostSlots {
   /// row selects itself by setting the binding to `.host` with its own
   /// value, and is the highlighted row while the binding holds that value.
   public var sourceSections: (@MainActor (Binding<LibrarySelection>) -> AnyView)?
+  /// The host's own sections drawn before Maple's, at the top of the
+  /// sources tree, with the same selection contract as `sourceSections`.
+  public var leadingSourceSections: (@MainActor (Binding<LibrarySelection>) -> AnyView)?
   /// Drawn at the end of the Info pane for the photo it shows: what only
   /// the host knows about that photo.
   public var infoAccessory: (@MainActor (AssetRef) -> AnyView)?
@@ -41,6 +44,7 @@ public struct LibraryHostSlots {
     onOpenAsset: (@MainActor (AssetRef) -> Bool)? = nil,
     selectedFolderAccessory: (@MainActor (URL, Int) -> AnyView)? = nil,
     sourceSections: (@MainActor (Binding<LibrarySelection>) -> AnyView)? = nil,
+    leadingSourceSections: (@MainActor (Binding<LibrarySelection>) -> AnyView)? = nil,
     infoAccessory: (@MainActor (AssetRef) -> AnyView)? = nil
   ) {
     self.folderHeader = folderHeader
@@ -49,6 +53,7 @@ public struct LibraryHostSlots {
     self.onOpenAsset = onOpenAsset
     self.selectedFolderAccessory = selectedFolderAccessory
     self.sourceSections = sourceSections
+    self.leadingSourceSections = leadingSourceSections
     self.infoAccessory = infoAccessory
   }
 

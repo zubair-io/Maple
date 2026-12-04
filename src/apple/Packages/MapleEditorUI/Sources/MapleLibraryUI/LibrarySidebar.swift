@@ -216,6 +216,10 @@ public struct LibrarySidebar: View {
           // A section with nothing connected is omitted, separator included (#2925).
           // Photos is the exception: `LibrarySidebarVM.showsPhotosSection`.
           VStack(alignment: .leading, spacing: 0) {
+            if let leadingSections = hostSlots.leadingSourceSections {
+              leadingSections($selection)
+              separator
+            }
             if shouldRenderFoldersSection {
               foldersSection
               separator

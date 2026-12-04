@@ -51,8 +51,33 @@ describe('FolderTreeComponent extensions', () => {
     const header = fixture.nativeElement.querySelector('.section-bar');
 
     expect(header.textContent).toContain('Header action');
+    expect(header.textContent).toContain('Library');
     expect(header.textContent).not.toContain('Body action');
     expect(fixture.nativeElement.textContent).toContain('Body action');
+  });
+
+  it('draws the app body above the folder list, under the app label', async () => {
+    TestBed.configureTestingModule({
+      imports: [FolderTreeComponent],
+      providers: [
+        { provide: LibraryStateService, useValue: { sidebarTree: signal([]) } },
+        provideFolderTreeExtensions({
+          header: TestHeaderComponent,
+          body: TestBodyComponent,
+          label: 'Files',
+        }),
+      ],
+    });
+    await TestBed.compileComponents();
+
+    const fixture = TestBed.createComponent(FolderTreeComponent);
+    fixture.detectChanges();
+    const text: string = fixture.nativeElement.textContent;
+    const header = fixture.nativeElement.querySelector('.section-bar');
+
+    expect(header.textContent).toContain('Files');
+    expect(header.textContent).not.toContain('Library');
+    expect(text.indexOf('Body action')).toBeLessThan(text.indexOf('Files'));
   });
 
   it('hides the Library section (header + tree) for a member without file access (#2893)', async () => {
