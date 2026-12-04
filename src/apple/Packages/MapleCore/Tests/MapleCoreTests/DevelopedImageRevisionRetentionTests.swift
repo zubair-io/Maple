@@ -55,6 +55,24 @@ final class DevelopedImageRevisionRetentionTests: XCTestCase {
     XCTAssertEqual(revisions.reloadKey(for: "untouched", source: untouched), "untouched")
   }
 
+  func testReeditingAPhotoKeepsItsRevisionWhileAnOlderEditIsEvicted() {
+    let revisions = DevelopedImageRevision()
+    let reedited = asset("reedited")
+    let reeditedTile = ThumbnailSource.local(reedited, source: nil)
+    let oldest = ThumbnailSource.local(asset("0"), source: nil)
+    revisions.didReplaceThumbnail(of: reedited)
+    for index in 0..<1_023 {
+      revisions.didReplaceThumbnail(of: asset(String(index)))
+    }
+
+    revisions.didReplaceThumbnail(of: reedited)
+    let reeditedKey = revisions.reloadKey(for: "reedited", source: reeditedTile)
+    revisions.didReplaceThumbnail(of: asset("new"))
+
+    XCTAssertEqual(revisions.reloadKey(for: "reedited", source: reeditedTile), reeditedKey)
+    XCTAssertEqual(revisions.revision(for: oldest), 0)
+  }
+
   private func asset(_ id: String) -> AssetRef {
     AssetRef(
       displayName: "\(id).dng", hintExtension: "dng", stableID: id,
