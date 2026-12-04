@@ -32,7 +32,8 @@ final class GpuExitPreviewCacheTests: XCTestCase {
     defer { NotificationCenter.default.removeObserver(observer) }
     await session.persistDisplayPreviewOnExit()
     await fulfillment(of: [refresh], timeout: 1)
-    XCTAssertEqual(DevelopedImageRevision.shared.revision(for: url), revision + 1)
+    // The number only ever rises for a photo; it is not a count of its edits.
+    XCTAssertGreaterThan(DevelopedImageRevision.shared.revision(for: url), revision)
 
     let parsed = try XMPParser.parse(data: Data(contentsOf: SidecarPath.sidecarURL(for: url)))
     XCTAssertEqual(parsed.0.exposure, 1.25)
