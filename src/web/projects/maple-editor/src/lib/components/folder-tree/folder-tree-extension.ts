@@ -2,7 +2,10 @@ import { InjectionToken, Provider, Type } from '@angular/core';
 
 export interface FolderTreeExtensions {
   readonly header: Type<unknown>;
+  /** Drawn above the folder list's label, at the top of the sidebar. */
   readonly body: Type<unknown>;
+  /** The folder list's label; "Library" when absent. */
+  readonly label?: string;
   /** Drawn under the selected folder's row, before its child folders. The
    * component receives `SelectedFolderAccessoryInputs` as inputs. */
   readonly selectedFolderAccessory?: Type<unknown>;

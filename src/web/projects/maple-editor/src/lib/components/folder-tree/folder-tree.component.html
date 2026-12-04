@@ -1,16 +1,16 @@
+@if (extensions; as appExtensions) {
+  <ng-container *ngComponentOutlet="appExtensions.body" />
+}
+
 @if (canBrowseFiles) {
   <div class="section-bar box-border h-7 flex items-center pl-4 pr-3">
-    <span class="flex-1 text-[11px] font-semibold tracking-[0.04em] text-text-muted uppercase"
-      >Library</span
-    >
+    <span class="flex-1 text-[11px] font-semibold tracking-[0.04em] text-text-muted uppercase">{{
+      extensions?.label ?? 'Library'
+    }}</span>
     @if (extensions; as appExtensions) {
       <ng-container *ngComponentOutlet="appExtensions.header" />
     }
   </div>
-}
-
-@if (extensions; as appExtensions) {
-  <ng-container *ngComponentOutlet="appExtensions.body" />
 }
 
 @if (canBrowseFiles) {
