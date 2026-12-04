@@ -279,6 +279,7 @@ SourcelessRevisionScopeTests
 # including authored pixels, film LUT, and malformed/unreadable sidecars.
 ThumbnailLoaderRawSidecarTests
 RawThumbnailOpacityTests
+RawThumbnailEdgeTests
 ThumbnailLoaderCameraPreviewBufferTests
 
 PartialWhiteBalanceTests
