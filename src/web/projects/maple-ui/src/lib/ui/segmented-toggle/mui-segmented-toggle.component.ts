@@ -47,7 +47,7 @@ export class MuiSegmentedToggleComponent {
   );
 
   private static readonly SEGMENT_BASE =
-    'segment relative z-1 flex-1 cursor-pointer whitespace-nowrap rounded-sm border-none bg-transparent px-4 py-1 text-[12px] font-semibold text-text-muted transition-[color_150ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color-mix(in_srgb,var(--color-primary)_20%,transparent)]';
+    'segment relative z-1 flex-1 cursor-pointer whitespace-nowrap rounded-sm border-none bg-transparent px-4 py-1 text-[12px] font-semibold text-text-muted transition-[color_150ms] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary';
   private static readonly SEGMENT_SELECTED = 'is-selected text-text-main';
 
   /** Mutually-exclusive: only `color` changes between selected/unselected,

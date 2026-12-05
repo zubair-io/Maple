@@ -10,7 +10,8 @@ available and an animated indeterminate treatment when it isn't.
 
 ## Variants
 
-- **Bar** — a horizontal filling track. The default; fits inline in a list row or a toolbar.
+- **Bar** — a horizontal filling track. The default; fits inline in a list row or a toolbar. `sm`
+  is Airport's 2px marker line for jobs under a title; `md` is 4px.
 - **Ring** — an SVG stroke-dasharray ring. Fits where a bar's aspect ratio doesn't (a compact
   status chip, a thumbnail overlay).
 

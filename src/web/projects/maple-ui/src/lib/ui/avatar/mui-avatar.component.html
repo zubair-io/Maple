@@ -1,0 +1,20 @@
+@if (showPhoto()) {
+  <img
+    class="mui-avatar block rounded-full object-cover"
+    [class]="sizeClasses()"
+    [src]="src()"
+    [alt]="name()"
+    (error)="photoFailed.set(true)"
+  />
+} @else {
+  <span
+    class="mui-avatar inline-flex items-center justify-center rounded-full font-sans font-bold leading-none select-none"
+    [class]="sizeClasses() + ' ' + swatchClasses()"
+    role="img"
+    [attr.aria-label]="name()"
+    >{{ initials() }}</span
+  >
+}
+@if (presence(); as state) {
+  <span [class]="dotClasses()" role="img" [attr.aria-label]="state"></span>
+}

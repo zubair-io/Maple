@@ -48,7 +48,7 @@ export class MuiProgressComponent {
 
   readonly trackClasses = computed(
     () =>
-      `bar-track flex-1 overflow-hidden rounded-full bg-surface ${this.size() === 'sm' ? 'h-1' : 'h-2'}`,
+      `bar-track flex-1 overflow-hidden rounded-full bg-surface ${this.size() === 'sm' ? 'h-0.5' : 'h-1'}`,
   );
 
   readonly fillClasses = computed(() =>
