@@ -7,25 +7,20 @@
 // (fixed prompt/confirm copy + actions); this is the general shell for
 // everything else.
 //
-// Dismissal mirrors mui-dialog/mui-popover: Escape (document-level, only
-// while open) and an outside (scrim) click both emit `dismissed`, and the
-// panel receives focus on open. Overlay Shell additionally does basic Tab
-// focus containment (mui-popover's doc comment calls its own version
-// "focus containment basics — not a full trap"; this one goes one step
-// further and wraps Tab/Shift+Tab at the panel's first/last focusable
-// element, since — unlike a Popover — this is meant to be truly modal).
+// Dismissal: Escape and a scrim click both emit `dismissed`. The shell
+// renders through CDK overlay (scroll blocked, Escape only when topmost)
+// with focus trapped in the panel (see ../internal/overlay-focus).
 //
 // Scroll containment: Header and Footer are flex-shrink-0 chrome; only Body
 // scrolls (`overflow: auto`), so long content never pushes the actions off
 // screen.
 
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { OverlayFocusBase } from '../internal/overlay-focus';
 
 export type MuiOverlayShellSize = 'sm' | 'md' | 'lg' | 'full';
-
-const FOCUSABLE_SELECTOR =
-  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 const SIZE_CLASSES: Record<MuiOverlayShellSize, string> = {
   sm: 'max-w-[360px]',
@@ -37,6 +32,7 @@ const SIZE_CLASSES: Record<MuiOverlayShellSize, string> = {
 @Component({
   selector: 'mui-overlay-shell',
   standalone: true,
+  imports: [NgTemplateOutlet, CdkTrapFocus],
   templateUrl: './mui-overlay-shell.component.html',
   host: { class: 'contents' },
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -54,30 +50,7 @@ export class MuiOverlayShellComponent extends OverlayFocusBase {
    * `inline` input). */
   readonly contained = input<boolean>(false);
 
-  /** Also traps Tab/Shift+Tab at the panel's first/last focusable element —
-   * the one thing mui-dialog's Escape-only base behavior doesn't do (see
-   * `OverlayFocusBase.handleNonEscapeKeydown`'s doc comment). */
-  protected override handleNonEscapeKeydown(event: KeyboardEvent): void {
-    if (event.key === 'Tab') this.trapTab(event);
-  }
-
-  private trapTab(event: KeyboardEvent): void {
-    const panelEl = this.panel()?.nativeElement;
-    if (!panelEl) return;
-    const focusables = Array.from(panelEl.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
-    if (focusables.length === 0) {
-      event.preventDefault();
-      return;
-    }
-    const first = focusables[0];
-    const last = focusables[focusables.length - 1];
-    const active = panelEl.ownerDocument.activeElement;
-    if (event.shiftKey && active === first) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && active === last) {
-      event.preventDefault();
-      first.focus();
-    }
+  protected override renderInline(): boolean {
+    return this.contained();
   }
 }

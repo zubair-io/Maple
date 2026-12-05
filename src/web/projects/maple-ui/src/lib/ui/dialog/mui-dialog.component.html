@@ -1,4 +1,4 @@
-@if (open()) {
+<ng-template #modal>
   <div
     class="mui-dialog-scrim pointer-events-auto fixed inset-0 z-[200] flex items-center justify-center bg-[rgba(0,0,0,0.5)]"
     (click)="onScrimClick()"
@@ -10,6 +10,7 @@
       aria-modal="true"
       [attr.aria-label]="resolvedAriaLabel()"
       tabindex="-1"
+      cdkTrapFocus
       (click)="$event.stopPropagation()"
     >
       <mui-text variant="row-label" [block]="true">{{ title() }}</mui-text>
@@ -46,4 +47,4 @@
       </div>
     </div>
   </div>
-}
+</ng-template>

@@ -1,110 +1,122 @@
-// Shared "focus-on-open, Escape/scrim dismiss, listener cleanup" skeleton
-// behind every full-viewport modal overlay in this library (mui-dialog,
-// mui-overlay-shell — unified-component-catalog.md §§3, 5; mui-dialog
-// predates mui-overlay-shell, and both need exactly the same open/close
-// wiring). Not part of the public API surface (see ../public-api.ts).
+// Shared open/close wiring behind every full-viewport modal in this library
+// (mui-dialog, mui-overlay-shell — unified-component-catalog.md §§3, 5).
+// Not part of the public API surface (see ../public-api.ts).
+//
+// The modal renders through Angular CDK overlay: it is portalled into the
+// overlay container (no ancestor's stacking context or `overflow` can trap
+// it), page scroll is blocked while it is open, and Escape comes from the
+// overlay keyboard dispatcher, which hands each key only to the topmost
+// overlay, so Escape in a menu opened from a dialog closes the menu alone.
+// Each subclass marks its panel `cdkTrapFocus`, so Tab stays inside.
 
 import {
+  DestroyRef,
   Directive,
   ElementRef,
-  type OnDestroy,
+  TemplateRef,
+  ViewContainerRef,
   effect,
+  inject,
   input,
   output,
   viewChild,
 } from '@angular/core';
+import { Overlay, type OverlayRef } from '@angular/cdk/overlay';
+import { TemplatePortal } from '@angular/cdk/portal';
 
-/** An `@Directive()` abstract base (Angular's supported pattern for sharing
- * component behavior without a template — same shape as
- * `DestructiveConfirmDialogBase`), not a third free-function copy each
- * subclass re-wires by hand: the effect/listener/cleanup mechanics were
- * already byte-identical between mui-dialog and mui-overlay-shell.
- * `handleNonEscapeKeydown` is the one seam the two need —
- * mui-overlay-shell overrides it to add Tab focus containment; mui-dialog
- * leaves it as the default no-op (Escape-only). Each subclass's own
- * template still declares its own `#panel` div, but both resolve to a
- * plain `HTMLElement`, so the `viewChild` lives here too. */
 @Directive()
-export abstract class OverlayFocusBase implements OnDestroy {
+export abstract class OverlayFocusBase {
   readonly open = input<boolean>(false);
 
   /** Fires on Escape or a scrim click. */
   readonly dismissed = output<void>();
 
   readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
+  protected readonly modal = viewChild.required<TemplateRef<unknown>>('modal');
+
+  private readonly overlay = inject(Overlay);
+  private readonly viewContainer = inject(ViewContainerRef);
+  private overlayRef: OverlayRef | null = null;
   private previousFocus: HTMLElement | null = null;
-  private wasOpen = false;
 
   constructor() {
-    effect(() => {
-      if (this.open()) {
-        if (!this.wasOpen) {
-          const active = document.activeElement;
-          this.previousFocus =
-            active instanceof HTMLElement && active !== document.body ? active : null;
-        }
-        this.wasOpen = true;
-        queueMicrotask(() => {
-          if (!this.open()) return;
-          const target = this.focusTarget();
-          if (target) target.focus();
-          else this.panel()?.nativeElement.focus();
-        });
-        document.addEventListener('keydown', this.onKeydown);
-      } else {
-        document.removeEventListener('keydown', this.onKeydown);
-        if (this.wasOpen) {
-          const previous = this.previousFocus;
-          queueMicrotask(() => {
-            const active = document.activeElement;
-            if (previous?.isConnected && (active === document.body || !active?.isConnected)) {
-              previous.focus();
-            }
-          });
-        }
-        this.previousFocus = null;
-        this.wasOpen = false;
-      }
-    });
+    effect(() => (this.open() && !this.renderInline() ? this.attach() : this.detach()));
+    effect(() => (this.open() ? this.focusOnOpen() : this.restoreFocus()));
+    inject(DestroyRef).onDestroy(() => this.detach());
   }
 
-  ngOnDestroy(): void {
-    document.removeEventListener('keydown', this.onKeydown);
+  /** `true` renders the modal in place instead of in the overlay container
+   * (mui-overlay-shell's `contained` demo mode). */
+  protected renderInline(): boolean {
+    return false;
   }
-
-  private readonly onKeydown = (event: KeyboardEvent): void => {
-    if (event.key === 'Escape') {
-      this.requestDismiss();
-      return;
-    }
-    this.handleNonEscapeKeydown(event);
-  };
-
-  /** No-op by default; mui-overlay-shell overrides this to add Tab focus
-   * containment. */
-  protected handleNonEscapeKeydown(_event: KeyboardEvent): void {}
 
   /** Element to focus once the overlay opens, in place of the panel itself.
    * `undefined` (the default) keeps the panel focus. mui-dialog overrides
-   * this to focus its Cancel button for a `destructive` confirm — the
-   * platform convention (matches the legacy `DestructiveConfirmDialogBase`
-   * this replaced, MW2 #3029) of defaulting focus to the safe action so an
-   * accidental Enter right after opening can't complete a destructive
-   * confirm. */
+   * this to focus Cancel for a `destructive` confirm, so an accidental Enter
+   * right after opening can't complete it. */
   protected focusTarget(): { focus(): void } | undefined {
     return undefined;
   }
 
   /** Emits `dismissed` for Escape and a scrim click alike. mui-dialog
-   * overrides this to add its `busy` guard (MW2 #3029) — a request in
-   * flight must ignore Escape/scrim-click the same way it ignores a Cancel
-   * click, matching the legacy `DestructiveConfirmDialogBase.guardedCancel`
-   * behavior it replaced. */
+   * overrides this to ignore both while a request is in flight. */
   protected requestDismiss(): void {
     this.dismissed.emit();
   }
 
   onScrimClick(): void {
     this.requestDismiss();
+  }
+
+  onInlineKeydown(event: KeyboardEvent): void {
+    if (this.renderInline() && event.key === 'Escape') this.requestDismiss();
+  }
+
+  private attach(): void {
+    if (this.overlayRef) return;
+    const overlayRef = this.overlay.create({
+      positionStrategy: this.overlay.position().global(),
+      scrollStrategy: this.overlay.scrollStrategies.block(),
+      hasBackdrop: false,
+    });
+    overlayRef.keydownEvents().subscribe((event) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      event.preventDefault();
+      this.requestDismiss();
+    });
+    overlayRef.attach(new TemplatePortal(this.modal(), this.viewContainer));
+    this.overlayRef = overlayRef;
+  }
+
+  private detach(): void {
+    this.overlayRef?.dispose();
+    this.overlayRef = null;
+  }
+
+  private focusOnOpen(): void {
+    if (this.previousFocus === null) {
+      const active = document.activeElement;
+      this.previousFocus =
+        active instanceof HTMLElement && active !== document.body ? active : null;
+    }
+    queueMicrotask(() => {
+      if (!this.open()) return;
+      const target = this.focusTarget();
+      if (target) target.focus();
+      else this.panel()?.nativeElement.focus();
+    });
+  }
+
+  private restoreFocus(): void {
+    const previous = this.previousFocus;
+    this.previousFocus = null;
+    if (!previous) return;
+    queueMicrotask(() => {
+      const active = document.activeElement;
+      if (previous.isConnected && (active === document.body || !active?.isConnected)) {
+        previous.focus();
+      }
+    });
   }
 }

@@ -11,7 +11,7 @@
 // test.
 
 import { DeferBlockBehavior, DeferBlockState, TestBed } from '@angular/core/testing';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ExportDialogComponent } from './export-dialog.component';
 import { ImageExportService } from './image-export.service';
 import type { Asset } from '../models/asset';
@@ -45,22 +45,32 @@ async function setup(
 
 function exportButton(fixture: { nativeElement: Element }): HTMLButtonElement {
   const buttons = Array.from(
-    fixture.nativeElement.querySelectorAll('.mui-export-modal-footer button'),
+    document.querySelectorAll('.mui-export-modal-footer button'),
   ) as HTMLButtonElement[];
   return buttons.find((b) => b.textContent?.trim() === 'Export')!;
 }
 
+// The modal renders in the CDK overlay container, outside the fixture.
+function query(selector: string): HTMLElement {
+  return document.querySelector(selector) as HTMLElement;
+}
+
+afterEach(() => {
+  TestBed.resetTestingModule();
+  document.querySelectorAll('.cdk-overlay-container').forEach((el) => el.remove());
+});
+
 describe('ExportDialogComponent', () => {
   it('loads the options on first open and keeps the selected format when reopened', async () => {
     const { fixture } = await setup(undefined, DeferBlockBehavior.Playthrough, false);
-    expect(fixture.nativeElement.querySelector('mui-export-modal')).toBeNull();
+    expect(query('mui-export-modal')).toBeNull();
 
     fixture.componentRef.setInput('visible', true);
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
     expect(exportButton(fixture)).toBeDefined();
-    expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBe(document.activeElement);
+    expect(query('[role="dialog"]')).toBe(document.activeElement);
 
     fixture.componentInstance.onFormatChange('tiff');
     fixture.componentRef.setInput('visible', false);
@@ -68,7 +78,7 @@ describe('ExportDialogComponent', () => {
     fixture.componentRef.setInput('visible', true);
     fixture.detectChanges();
     expect(fixture.componentInstance.format()).toBe('tiff');
-    expect(fixture.nativeElement.querySelectorAll('mui-segmented-toggle').length).toBe(3);
+    expect(document.querySelectorAll('mui-segmented-toggle').length).toBe(3);
   });
 
   it('allows cancelling a slow load and does not reopen after the chunk arrives', async () => {
@@ -78,14 +88,14 @@ describe('ExportDialogComponent', () => {
     });
     const [block] = await fixture.getDeferBlocks();
     await block.render(DeferBlockState.Loading);
-    expect(fixture.nativeElement.querySelector('[role="status"]').textContent).toContain('Loading');
-    (fixture.nativeElement.querySelector('button') as HTMLButtonElement).click();
+    expect(query('[role="status"]').textContent).toContain('Loading');
+    (query('button') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(dismiss).toHaveBeenCalledOnce();
 
     await block.render(DeferBlockState.Complete);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
+    expect(query('[role="dialog"]')).toBeNull();
     expect(exporter.exportAsset).not.toHaveBeenCalled();
   });
 
@@ -93,10 +103,8 @@ describe('ExportDialogComponent', () => {
     const { fixture, dismiss } = await setup(undefined, DeferBlockBehavior.Manual);
     const [block] = await fixture.getDeferBlocks();
     await block.render(DeferBlockState.Error);
-    expect(fixture.nativeElement.querySelector('[role="alert"]').textContent).toContain(
-      'Could not load export options',
-    );
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    expect(query('[role="alert"]').textContent).toContain('Could not load export options');
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(dismiss).toHaveBeenCalledOnce();
   });
 
@@ -122,21 +130,21 @@ describe('ExportDialogComponent', () => {
 
   it('renders the mui-export-modal open with the format/color-space/size choice tables', async () => {
     const { fixture } = await setup();
-    expect(fixture.nativeElement.querySelector('mui-overlay-shell')).not.toBeNull();
-    expect(fixture.nativeElement.querySelectorAll('mui-segmented-toggle').length).toBe(3);
+    expect(query('mui-overlay-shell')).not.toBeNull();
+    expect(document.querySelectorAll('mui-segmented-toggle').length).toBe(3);
   });
 
   it('formatDetail and qualityVisible update live as the user changes the format picker', async () => {
     const { fixture } = await setup();
     // JPEG (default): quality field visible, JPEG's own blurb shown.
-    expect(fixture.nativeElement.querySelector('mui-form-field')).not.toBeNull();
+    expect(query('mui-form-field')).not.toBeNull();
     expect(fixture.componentInstance.formatDetail()).toContain('compressed');
 
     fixture.componentInstance.onFormatChange('tiff');
     fixture.detectChanges();
 
     expect(fixture.componentInstance.qualityVisible()).toBe(false);
-    expect(fixture.nativeElement.querySelector('mui-form-field')).toBeNull();
+    expect(query('mui-form-field')).toBeNull();
     expect(fixture.componentInstance.formatDetail()).toContain('lossless');
   });
 
@@ -201,9 +209,9 @@ describe('ExportDialogComponent', () => {
     fixture.detectChanges();
     expect(exportButton(fixture).disabled).toBe(true);
 
-    const cancel = Array.from(
-      fixture.nativeElement.querySelectorAll('.mui-export-modal-footer button'),
-    ).find((b) => (b as HTMLButtonElement).textContent?.trim() === 'Cancel') as HTMLButtonElement;
+    const cancel = Array.from(document.querySelectorAll('.mui-export-modal-footer button')).find(
+      (b) => (b as HTMLButtonElement).textContent?.trim() === 'Cancel',
+    ) as HTMLButtonElement;
     cancel.click();
     expect(dismiss).toHaveBeenCalledOnce();
   });

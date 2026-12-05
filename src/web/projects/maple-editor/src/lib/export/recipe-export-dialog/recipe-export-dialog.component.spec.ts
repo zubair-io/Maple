@@ -1,7 +1,7 @@
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { RecipeExportDialogComponent } from './recipe-export-dialog.component';
 import { ExportRecipeQueueService } from '../export-recipe-queue.service';
 import { DEFAULT_EXPORT_RECIPE, parseExportRecipe } from '../../generated/export-recipe.generated';
@@ -29,6 +29,12 @@ function mount() {
   fixture.detectChanges();
   return fixture;
 }
+// The dialog renders in the CDK overlay container, outside the fixture.
+afterEach(() => {
+  TestBed.resetTestingModule();
+  document.querySelectorAll('.cdk-overlay-container').forEach((el) => el.remove());
+});
+
 describe('recipe encoder quality controls (#4197)', () => {
   for (const format of ['jpeg', 'avif', 'webp', 'png', 'tiff'])
     it(`exposes only supported ${format} quality`, () => {
@@ -39,7 +45,7 @@ describe('recipe encoder quality controls (#4197)', () => {
       const fields = fixture.debugElement.query(By.directive(MuiExportOptionsFieldsComponent))
         .componentInstance as MuiExportOptionsFieldsComponent;
       expect(fields.qualityVisible()).toBe(['jpeg', 'avif'].includes(format));
-      expect(fixture.nativeElement.textContent.includes('Custom quality')).toBe(format === 'avif');
+      expect(document.body.textContent.includes('Custom quality')).toBe(format === 'avif');
       if (fields.qualityVisible()) {
         fields.onQualityCommitted('55');
         fixture.detectChanges();
@@ -53,10 +59,8 @@ describe('recipe encoder quality controls (#4197)', () => {
       component.recipe.set(parseExportRecipe({ ...DEFAULT_EXPORT_RECIPE, format, quality: null }));
       fixture.detectChanges();
       expect(component.recipe().quality).toBeNull();
-      expect(fixture.nativeElement.textContent).toContain(
-        'Automatic uses the shared recipe default',
-      );
-      const custom = Array.from(fixture.nativeElement.querySelectorAll('button')).find(
+      expect(document.body.textContent).toContain('Automatic uses the shared recipe default');
+      const custom = Array.from(document.querySelectorAll('button')).find(
         (button) => (button as HTMLButtonElement).textContent?.trim() === 'Custom quality',
       ) as HTMLButtonElement;
       expect(custom).toBeDefined();
@@ -67,7 +71,7 @@ describe('recipe encoder quality controls (#4197)', () => {
       fields.onQualityCommitted('64');
       fixture.detectChanges();
       expect(component.recipe().quality).toBe(64);
-      const automatic = Array.from(fixture.nativeElement.querySelectorAll('button')).find(
+      const automatic = Array.from(document.querySelectorAll('button')).find(
         (button) => (button as HTMLButtonElement).textContent?.trim() === 'Automatic',
       ) as HTMLButtonElement;
       automatic.click();
@@ -86,8 +90,8 @@ it('preserves unsupported imported WebP quality until the explicit lossless acti
   fixture.detectChanges();
   expect(component.recipe().quality).toBe(55);
   expect(component.problem()).toContain('Lossless');
-  expect(fixture.nativeElement.textContent).toContain('imported quality 55');
-  const clear = Array.from(fixture.nativeElement.querySelectorAll('button')).find(
+  expect(document.body.textContent).toContain('imported quality 55');
+  const clear = Array.from(document.querySelectorAll('button')).find(
     (button) => (button as HTMLButtonElement).textContent?.trim() === 'Use lossless quality',
   ) as HTMLButtonElement;
   clear.click();
@@ -104,6 +108,6 @@ it('does not label an unknown imported encoder as lossless', () => {
   );
   fixture.detectChanges();
   expect(component.problem()).toContain('Unsupported format');
-  expect(fixture.nativeElement.textContent).not.toContain('Use lossless quality');
+  expect(document.body.textContent).not.toContain('Use lossless quality');
   expect(component.recipe().quality).toBe(55);
 });
