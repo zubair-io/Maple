@@ -1,17 +1,17 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
-import { MuiPopoverComponent } from './mui-popover.component';
+import { MuiPopoverComponent, type MuiPopoverPlacement } from './mui-popover.component';
 
 @Component({
   standalone: true,
   imports: [MuiPopoverComponent],
   template: `
-    <div style="position: relative">
-      <button type="button">Trigger</button>
-      <mui-popover [open]="open()" placement="bottom" (closeRequested)="closeRequested()">
+    <div class="anchor" style="position: relative">
+      <button type="button" class="trigger">Trigger</button>
+      <mui-popover [open]="open()" [placement]="placement()" (closeRequested)="closeRequested()">
         <button type="button" class="inside">Inside</button>
       </mui-popover>
     </div>
@@ -19,6 +19,7 @@ import { MuiPopoverComponent } from './mui-popover.component';
 })
 class HostComponent {
   readonly open = signal(false);
+  readonly placement = signal<MuiPopoverPlacement>('bottom');
   closeCount = 0;
   closeRequested(): void {
     this.closeCount++;
@@ -45,59 +46,90 @@ class AutofocusHostComponent {
 function render(): ComponentFixture<HostComponent> {
   TestBed.configureTestingModule({ imports: [HostComponent] });
   const fixture = TestBed.createComponent(HostComponent);
+  document.body.appendChild(fixture.nativeElement);
   fixture.detectChanges();
   return fixture;
 }
 
-async function flushOpenTimer(): Promise<void> {
-  await new Promise((resolve) => setTimeout(resolve, 0));
+function panel(): HTMLElement | null {
+  return document.querySelector('.mui-popover');
 }
+
+function escape(): void {
+  document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+}
+
+afterEach(() => {
+  TestBed.resetTestingModule();
+  document.querySelectorAll('.cdk-overlay-container').forEach((el) => el.remove());
+});
 
 describe('MuiPopoverComponent', () => {
   it('renders nothing while closed and the panel once open, with the placement class applied', () => {
     const fixture = render();
-    expect(fixture.nativeElement.querySelector('.mui-popover')).toBeNull();
+    expect(panel()).toBeNull();
 
     fixture.componentInstance.open.set(true);
     fixture.detectChanges();
 
-    const panel = fixture.nativeElement.querySelector('.mui-popover');
-    expect(panel).toBeTruthy();
-    expect(panel.className).toContain('placement-bottom');
+    expect(panel()?.className).toContain('placement-bottom');
   });
 
-  it('emits closeRequested on an outside click but not an inside click', async () => {
+  it('renders the panel in the overlay container, outside any clipping ancestor', () => {
     const fixture = render();
     fixture.componentInstance.open.set(true);
     fixture.detectChanges();
-    await flushOpenTimer();
 
-    fixture.nativeElement
-      .querySelector('.inside')
-      .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    expect(fixture.nativeElement.querySelector('.mui-popover')).toBeNull();
+    expect(panel()?.closest('.cdk-overlay-container')).toBeTruthy();
+  });
+
+  it('emits closeRequested on an outside click but not an inside or trigger click', () => {
+    const fixture = render();
+    fixture.componentInstance.open.set(true);
+    fixture.detectChanges();
+
+    panel()!.querySelector<HTMLElement>('.inside')!.click();
+    fixture.nativeElement.querySelector('.trigger').click();
     expect(fixture.componentInstance.closeCount).toBe(0);
 
-    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    document.body.click();
     expect(fixture.componentInstance.closeCount).toBe(1);
   });
 
-  it('emits closeRequested on Escape', async () => {
+  it('emits closeRequested on Escape', () => {
     const fixture = render();
     fixture.componentInstance.open.set(true);
     fixture.detectChanges();
-    await flushOpenTimer();
 
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    escape();
     expect(fixture.componentInstance.closeCount).toBe(1);
   });
 
-  it('moves focus onto the panel once opened', async () => {
+  it('leaves an Escape that nested content already handled alone', () => {
     const fixture = render();
+    fixture.componentInstance.open.set(true);
+    fixture.detectChanges();
+
+    const event = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
+    event.preventDefault();
+    document.body.dispatchEvent(event);
+    expect(fixture.componentInstance.closeCount).toBe(0);
+  });
+
+  it('moves focus onto the panel once opened and back to the trigger once closed', async () => {
+    const fixture = render();
+    const trigger = fixture.nativeElement.querySelector('.trigger') as HTMLButtonElement;
+    trigger.focus();
+
     fixture.componentInstance.open.set(true);
     fixture.detectChanges();
     await Promise.resolve();
-    const panel = fixture.nativeElement.querySelector('.mui-popover');
-    expect(document.activeElement).toBe(panel);
+    expect(document.activeElement).toBe(panel());
+
+    fixture.componentInstance.open.set(false);
+    fixture.detectChanges();
+    expect(document.activeElement).toBe(trigger);
   });
 
   it('gives focus to an [autofocus] child instead of the bare panel', async () => {
@@ -107,19 +139,19 @@ describe('MuiPopoverComponent', () => {
     fixture.componentInstance.open.set(true);
     fixture.detectChanges();
     await Promise.resolve();
-    expect(document.activeElement).toBe(fixture.nativeElement.querySelector('input'));
+    expect(document.activeElement).toBe(panel()!.querySelector('input'));
   });
 
-  it('stops reacting to document clicks once closed again', async () => {
+  it('stops reacting to clicks and Escape once closed again', () => {
     const fixture = render();
     fixture.componentInstance.open.set(true);
     fixture.detectChanges();
-    await flushOpenTimer();
 
     fixture.componentInstance.open.set(false);
     fixture.detectChanges();
 
-    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    document.body.click();
+    escape();
     expect(fixture.componentInstance.closeCount).toBe(0);
   });
 });

@@ -1,10 +1,23 @@
 // MuiContextMenu — the Maple UI design-system Context Menu molecule
 // (unified-component-catalog.md §2.4; Built from: Popover, Icon, Text,
-// Divider). A keyboard-navigable action list anchored via MuiPopover; the
-// caller supplies the trigger element and owns `open` state, same contract
-// as the underlying Popover.
+// Divider). An action list anchored via MuiPopover; the caller supplies the
+// trigger element and owns `open` state, same contract as the underlying
+// Popover. Behaviour comes from Angular CDK menu: roving focus, arrows,
+// Home/End and typeahead, nested submenus, and `cdkTargetMenuAim`, which
+// keeps a submenu open while the pointer travels diagonally towards it.
 
-import { ChangeDetectionStrategy, Component, effect, input, output, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  input,
+  output,
+  viewChild,
+} from '@angular/core';
+import { InputModalityDetector } from '@angular/cdk/a11y';
+import type { ConnectedPosition } from '@angular/cdk/overlay';
+import { NgTemplateOutlet } from '@angular/common';
+import { CdkMenu, CdkMenuItem, CdkMenuTrigger, CdkTargetMenuAim } from '@angular/cdk/menu';
 import { MuiPopoverComponent, type MuiPopoverPlacement } from '../popover/mui-popover.component';
 import { MuiIconComponent } from '../icon/mui-icon.component';
 import type { MapleIconName } from '../icon/mui-icon.component';
@@ -18,6 +31,8 @@ export interface MuiContextMenuItem {
   readonly disabled?: boolean;
   readonly destructive?: boolean;
   readonly divider?: false;
+  /** Entries of a submenu that opens beside this row. */
+  readonly children?: readonly MuiContextMenuEntry[];
 }
 
 export interface MuiContextMenuDivider {
@@ -26,10 +41,54 @@ export interface MuiContextMenuDivider {
 
 export type MuiContextMenuEntry = MuiContextMenuItem | MuiContextMenuDivider;
 
+// The panel's 4px padding plus its 1px border: a submenu's first row lines
+// up with the row that opened it.
+const SUBMENU_ROW_ALIGN = -5;
+const SUBMENU_POSITIONS: ConnectedPosition[] = [
+  {
+    originX: 'end',
+    originY: 'top',
+    overlayX: 'start',
+    overlayY: 'top',
+    offsetY: SUBMENU_ROW_ALIGN,
+  },
+  {
+    originX: 'start',
+    originY: 'top',
+    overlayX: 'end',
+    overlayY: 'top',
+    offsetY: SUBMENU_ROW_ALIGN,
+  },
+  {
+    originX: 'end',
+    originY: 'bottom',
+    overlayX: 'start',
+    overlayY: 'bottom',
+    offsetY: -SUBMENU_ROW_ALIGN,
+  },
+  {
+    originX: 'start',
+    originY: 'bottom',
+    overlayX: 'end',
+    overlayY: 'bottom',
+    offsetY: -SUBMENU_ROW_ALIGN,
+  },
+];
+
 @Component({
   selector: 'mui-context-menu',
   standalone: true,
-  imports: [MuiPopoverComponent, MuiIconComponent, MuiTextComponent, MuiDividerComponent],
+  imports: [
+    NgTemplateOutlet,
+    CdkMenu,
+    CdkMenuItem,
+    CdkMenuTrigger,
+    CdkTargetMenuAim,
+    MuiPopoverComponent,
+    MuiIconComponent,
+    MuiTextComponent,
+    MuiDividerComponent,
+  ],
   templateUrl: './mui-context-menu.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'contents' },
@@ -42,57 +101,49 @@ export class MuiContextMenuComponent {
   readonly select = output<string>();
   readonly closeRequested = output<void>();
 
-  readonly activeIndex = signal<number>(-1);
+  readonly submenuPositions = SUBMENU_POSITIONS;
 
-  constructor() {
-    // A freshly (re)opened menu starts with no keyboard-active row — the
-    // previous session's highlight must not leak into the next open.
-    effect(() => {
-      if (this.open()) this.activeIndex.set(-1);
-    });
-  }
+  private readonly modality = inject(InputModalityDetector);
+  private openSubmenus = 0;
+  private readonly rootMenu = viewChild(CdkMenu);
 
   asItem(entry: MuiContextMenuEntry): MuiContextMenuItem | null {
     return 'divider' in entry && entry.divider ? null : (entry as MuiContextMenuItem);
   }
 
-  private selectableIndexes(): readonly number[] {
-    return this.entries()
-      .map((entry, index) => ({ entry, index }))
-      .filter(({ entry }) => this.asItem(entry) !== null && !this.asItem(entry)!.disabled)
-      .map(({ index }) => index);
-  }
-
-  onKeydown(event: KeyboardEvent): void {
-    const selectable = this.selectableIndexes();
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      if (selectable.length > 0) this.moveActive(1, selectable);
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      if (selectable.length > 0) this.moveActive(-1, selectable);
-    } else if (event.key === 'Enter') {
-      event.preventDefault();
-      const idx = this.activeIndex();
-      const item = idx >= 0 ? this.asItem(this.entries()[idx]) : null;
-      if (item) this.selectItem(item);
-    }
-  }
-
-  private moveActive(direction: 1 | -1, selectable: readonly number[]): void {
-    const current = this.activeIndex();
-    const currentPos = selectable.indexOf(current);
-    const nextPos =
-      currentPos === -1
-        ? direction === 1
-          ? 0
-          : selectable.length - 1
-        : (currentPos + direction + selectable.length) % selectable.length;
-    this.activeIndex.set(selectable[nextPos]);
+  hasChildren(item: MuiContextMenuItem): boolean {
+    return (item.children?.length ?? 0) > 0;
   }
 
   selectItem(item: MuiContextMenuItem): void {
-    if (item.disabled) return;
+    if (item.disabled || this.hasChildren(item)) return;
     this.select.emit(item.id);
+  }
+
+  focusFirstRow(): void {
+    this.rootMenu()?.focusFirstItem('program');
+  }
+
+  // CDK opens submenus on hover only while one is already open, and an
+  // inline root menu never counts as open. Open the first submenu here;
+  // after that CDK and its menu aim handle hovering, so a diagonal move
+  // across other rows keeps the open submenu.
+  openOnHover(trigger: CdkMenuTrigger): void {
+    if (this.openSubmenus > 0 || this.modality.mostRecentModality === 'touch') return;
+    trigger.open();
+  }
+
+  submenuOpened(): void {
+    this.openSubmenus++;
+  }
+
+  submenuClosed(): void {
+    this.openSubmenus = Math.max(0, this.openSubmenus - 1);
+  }
+
+  // The root menu is inline, so CDK has nothing to close on Escape there;
+  // Escape inside a submenu never reaches this element (its own overlay).
+  onRootKeydown(event: KeyboardEvent): void {
+    if (event.key === 'Escape') this.closeRequested.emit();
   }
 }

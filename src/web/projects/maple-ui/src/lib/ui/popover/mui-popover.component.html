@@ -1,5 +1,18 @@
-@if (open()) {
-  <div #panel [class]="panelClasses()" role="dialog" tabindex="-1">
+<ng-template
+  cdkConnectedOverlay
+  [cdkConnectedOverlayOrigin]="anchor()"
+  [cdkConnectedOverlayOpen]="open()"
+  [cdkConnectedOverlayPositions]="positions()"
+  [cdkConnectedOverlayViewportMargin]="viewportMargin"
+  [cdkConnectedOverlayPush]="true"
+  [cdkConnectedOverlayDisableClose]="true"
+  [cdkConnectedOverlayFlexibleDimensions]="false"
+  (attach)="onAttach()"
+  (detach)="onDetach()"
+  (overlayOutsideClick)="onOutsideClick($event)"
+  (overlayKeydown)="onKeydown($event)"
+>
+  <div #panel [class]="panelClasses()" [attr.role]="panelRole()" tabindex="-1">
     <ng-content />
   </div>
-}
+</ng-template>

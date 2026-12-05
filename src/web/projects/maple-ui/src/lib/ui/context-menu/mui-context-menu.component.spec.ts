@@ -1,13 +1,21 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { MuiContextMenuComponent, type MuiContextMenuEntry } from './mui-context-menu.component';
 
 const ENTRIES: readonly MuiContextMenuEntry[] = [
   { id: 'rename', label: 'Rename', icon: 'edit' },
   { id: 'duplicate', label: 'Duplicate', icon: 'copy' },
+  {
+    id: 'move',
+    label: 'Move to',
+    children: [
+      { id: 'move-photos', label: 'Photos' },
+      { id: 'move-notes', label: 'Notes' },
+    ],
+  },
   { divider: true },
   { id: 'delete', label: 'Delete', icon: 'trash', destructive: true },
   { id: 'locked', label: 'Locked', disabled: true },
@@ -40,67 +48,98 @@ class HostComponent {
 function render(): ComponentFixture<HostComponent> {
   TestBed.configureTestingModule({ imports: [HostComponent] });
   const fixture = TestBed.createComponent(HostComponent);
+  document.body.appendChild(fixture.nativeElement);
+  fixture.componentInstance.open.set(true);
   fixture.detectChanges();
   return fixture;
 }
 
-describe('MuiContextMenuComponent', () => {
-  it('renders one row per item, a divider for divider entries, and skips item fields for it', () => {
-    const fixture = render();
-    fixture.componentInstance.open.set(true);
-    fixture.detectChanges();
+function rootMenu(): HTMLElement {
+  return document.querySelector('.mui-context-menu:not(.mui-context-submenu)') as HTMLElement;
+}
 
-    const items = fixture.nativeElement.querySelectorAll('.item');
-    expect(items.length).toBe(4);
-    expect(fixture.nativeElement.querySelectorAll('mui-divider').length).toBe(1);
-    expect(items[2].className).toContain('destructive');
+function rootItems(): HTMLButtonElement[] {
+  return Array.from(rootMenu().querySelectorAll<HTMLButtonElement>(':scope > .item'));
+}
+
+function key(target: HTMLElement, name: string, keyCode: number): void {
+  target.dispatchEvent(
+    new KeyboardEvent('keydown', { key: name, keyCode, bubbles: true, cancelable: true }),
+  );
+}
+
+afterEach(() => {
+  TestBed.resetTestingModule();
+  document.querySelectorAll('.cdk-overlay-container').forEach((el) => el.remove());
+});
+
+describe('MuiContextMenuComponent', () => {
+  it('renders one menuitem per item and a divider for divider entries', () => {
+    render();
+    const items = rootItems();
+    expect(rootMenu().getAttribute('role')).toBe('menu');
+    expect(items.length).toBe(5);
+    expect(items.every((item) => item.getAttribute('role') === 'menuitem')).toBe(true);
+    expect(rootMenu().querySelectorAll('mui-divider').length).toBe(1);
+    expect(items[3].className).toContain('destructive');
+  });
+
+  it('wraps the menu in a presentation panel rather than a dialog', () => {
+    render();
+    expect(document.querySelector('.mui-popover')?.getAttribute('role')).toBe('presentation');
   });
 
   it('emits select with the item id on click, but not for a disabled item', () => {
     const fixture = render();
-    fixture.componentInstance.open.set(true);
-    fixture.detectChanges();
-
-    const items = fixture.nativeElement.querySelectorAll('.item') as NodeListOf<HTMLButtonElement>;
-    items[0].click();
+    rootItems()[0].click();
     expect(fixture.componentInstance.selected).toEqual(['rename']);
 
-    items[3].click(); // disabled "Locked" row
+    rootItems()[4].click();
     expect(fixture.componentInstance.selected).toEqual(['rename']);
   });
 
-  it('navigates active row with ArrowDown/ArrowUp, skipping the divider, and selects on Enter', () => {
-    const fixture = render();
-    fixture.componentInstance.open.set(true);
-    fixture.detectChanges();
+  it('focuses the first row on open and moves focus with the arrow keys', async () => {
+    render();
+    await Promise.resolve();
+    const items = rootItems();
+    expect(document.activeElement).toBe(items[0]);
 
-    const menu = fixture.nativeElement.querySelector('.mui-context-menu') as HTMLElement;
-    menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-    menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-    fixture.detectChanges();
-
-    const items = fixture.nativeElement.querySelectorAll('.item');
-    expect(items[1].className).toContain('active'); // "Duplicate" — divider is skipped
-
-    menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-    menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
-    expect(fixture.componentInstance.selected).toEqual(['delete']);
+    key(items[0], 'ArrowDown', 40);
+    expect(document.activeElement).toBe(items[1]);
+    // Disabled rows stay focusable (WAI-ARIA menu pattern) but never select.
+    key(items[1], 'End', 35);
+    expect(document.activeElement).toBe(items[4]);
+    expect(items[4].getAttribute('aria-disabled')).toBe('true');
   });
 
-  it('resets the active row every time the menu re-opens', () => {
+  it('opens a submenu beside its row and selects from it', () => {
     const fixture = render();
-    fixture.componentInstance.open.set(true);
+    const move = rootItems()[2];
+    expect(move.getAttribute('aria-haspopup')).toBe('menu');
+
+    move.click();
     fixture.detectChanges();
-    const menu = fixture.nativeElement.querySelector('.mui-context-menu') as HTMLElement;
-    menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
-    fixture.detectChanges();
+    const submenu = document.querySelector('.mui-context-submenu') as HTMLElement;
+    expect(submenu).toBeTruthy();
+    expect(submenu.getAttribute('role')).toBe('menu');
     expect(fixture.componentInstance.selected).toEqual([]);
 
-    fixture.componentInstance.open.set(false);
-    fixture.detectChanges();
-    fixture.componentInstance.open.set(true);
-    fixture.detectChanges();
+    submenu.querySelector<HTMLButtonElement>('.item')!.click();
+    expect(fixture.componentInstance.selected).toEqual(['move-photos']);
+  });
 
-    expect(fixture.nativeElement.querySelector('.item.active')).toBeNull();
+  it('closes only the submenu on Escape inside it, and the whole menu on Escape at the root', () => {
+    const fixture = render();
+    rootItems()[2].click();
+    fixture.detectChanges();
+    const submenu = document.querySelector('.mui-context-submenu') as HTMLElement;
+
+    key(submenu, 'Escape', 27);
+    fixture.detectChanges();
+    expect(document.querySelector('.mui-context-submenu')).toBeNull();
+    expect(fixture.componentInstance.closeCount).toBe(0);
+
+    key(rootMenu(), 'Escape', 27);
+    expect(fixture.componentInstance.closeCount).toBe(1);
   });
 });
