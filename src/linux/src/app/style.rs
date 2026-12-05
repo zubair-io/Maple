@@ -29,17 +29,6 @@ fn rgba(channels: &str) -> egui::Color32 {
     egui::Color32::from_rgba_unmultiplied(byte(0), byte(1), byte(2), (alpha * 255.0).round() as u8)
 }
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn every_canonical_colour_parses() {
-        for token in raw_core::ui_tokens::COLOR_TOKENS {
-            let _ = super::color(token.name);
-        }
-        assert_eq!(super::color("text_muted").a(), 163);
-    }
-}
-
 pub(super) fn apply(context: &egui::Context) {
     let mut visuals = egui::Visuals::dark();
     visuals.panel_fill = color("surface");
@@ -196,4 +185,15 @@ pub(super) fn tool_button(ui: &mut egui::Ui, group: &mut Group, item: Group) -> 
         *group = item;
     }
     response
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn every_canonical_colour_parses() {
+        for token in raw_core::ui_tokens::COLOR_TOKENS {
+            let _ = super::color(token.name);
+        }
+        assert_eq!(super::color("text_muted").a(), 163);
+    }
 }
