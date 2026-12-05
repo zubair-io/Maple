@@ -27,7 +27,7 @@ const GAP = 4;
 const VIEWPORT_MARGIN = 8;
 
 const BASE_CLASSES =
-  'mui-popover min-w-max rounded-lg border border-border bg-surface shadow-float outline-none';
+  'mui-popover min-w-max rounded-panel border border-border bg-surface-alt shadow-float outline-none';
 
 const BELOW: ConnectedPosition = {
   originX: 'start',

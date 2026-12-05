@@ -128,7 +128,7 @@ export class MuiToastComponent implements OnChanges, OnDestroy {
 
   readonly rootClass = computed(() => {
     const base =
-      'mui-toast flex items-center gap-2 bg-surface-alt text-text-main border border-border rounded-lg px-4 py-2 text-[13px] shadow-[0_4px_16px_rgba(0,0,0,0.32)]';
+      'mui-toast flex items-center gap-2 bg-surface-alt text-text-main border border-border rounded-panel px-4 py-2 text-[13px] shadow-float';
     const variantSurface = `variant-${this.variant()} surface-${this.surface()}`;
     const surfaceGlass =
       this.surface() === 'glass'
