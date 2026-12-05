@@ -142,4 +142,14 @@ describe('MuiContextMenuComponent', () => {
     key(rootMenu(), 'Escape', 27);
     expect(fixture.componentInstance.closeCount).toBe(1);
   });
+
+  it('leaves keys it does not handle alone inside a submenu', () => {
+    const fixture = render();
+    rootItems()[2].click();
+    fixture.detectChanges();
+    const submenu = document.querySelector('.mui-context-submenu') as HTMLElement;
+    const event = new KeyboardEvent('keydown', { key: 'Shift', bubbles: true, cancelable: true });
+    submenu.dispatchEvent(event);
+    expect(event.defaultPrevented).toBe(false);
+  });
 });
