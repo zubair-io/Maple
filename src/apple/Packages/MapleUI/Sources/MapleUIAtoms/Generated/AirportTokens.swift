@@ -56,6 +56,7 @@ public enum AirportTokens {
     )
 
     public static let marker = "#c4493a"
+    public static let scrim = "rgba(0, 0, 0, 0.5)"
 
     public static let ink1: Double = 1
     public static let ink2: Double = 0.76

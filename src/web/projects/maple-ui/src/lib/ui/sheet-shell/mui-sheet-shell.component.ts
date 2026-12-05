@@ -75,8 +75,8 @@ export class MuiSheetShellComponent {
 
   protected readonly scrimClasses = computed(() =>
     this.contained()
-      ? 'mui-sheet-shell-scrim contained absolute inset-0 z-[200] pointer-events-auto bg-[rgba(0,0,0,0.35)]'
-      : 'mui-sheet-shell-scrim fixed inset-0 z-[200] pointer-events-auto bg-[rgba(0,0,0,0.35)]',
+      ? 'mui-sheet-shell-scrim contained absolute inset-0 z-[200] pointer-events-auto bg-scrim'
+      : 'mui-sheet-shell-scrim fixed inset-0 z-[200] pointer-events-auto bg-scrim',
   );
 
   /** `contained` and `dragging` each change independent properties
@@ -86,7 +86,7 @@ export class MuiSheetShellComponent {
   protected readonly sheetClasses = computed(() => {
     const position = this.contained() ? 'contained absolute' : 'fixed';
     const transition = this.isDragging() ? 'dragging transition-none' : SHEET_TRANSITION;
-    return `mui-sheet-shell ${position} left-0 right-0 bottom-0 z-[201] flex flex-col overflow-hidden rounded-t-2xl bg-surface shadow-[0_-8px_30px_rgba(0,0,0,0.6)] outline-none ${transition}`;
+    return `mui-sheet-shell ${position} left-0 right-0 bottom-0 z-[201] flex flex-col overflow-hidden rounded-t-2xl bg-surface shadow-float outline-none ${transition}`;
   });
 
   protected readonly heightFraction = computed(() => {

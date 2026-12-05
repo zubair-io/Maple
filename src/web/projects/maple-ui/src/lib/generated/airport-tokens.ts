@@ -39,6 +39,7 @@ export const AIRPORT_THEMES = {
 export type AirportThemeName = keyof typeof AIRPORT_THEMES;
 
 export const AIRPORT_MARKER = '#c4493a';
+export const AIRPORT_SCRIM = 'rgba(0, 0, 0, 0.5)';
 
 export const AIRPORT_INK = {
   ink1: 1,

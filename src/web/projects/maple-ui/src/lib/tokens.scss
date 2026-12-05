@@ -70,6 +70,10 @@
   --color-error-text: #{ui.$maple-color-error-text};
   --color-star: #{ui.$maple-color-star};
 
+  /* Airport: one scrim behind dialogs and sheets, one shadow under floating panels */
+  --color-scrim: var(--airport-scrim);
+  --shadow-float: var(--airport-shadow);
+
   /* Typography — bundled per docs/design/responsive-program/s0-primitives.md §3.3 */
   --font-sans:
     'Lato', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif;

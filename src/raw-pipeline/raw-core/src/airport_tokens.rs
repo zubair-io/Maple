@@ -66,6 +66,9 @@ pub const AIRPORT_THEMES: &[AirportTheme] = &[
 /// Selection ring, focus ring and the current filmstrip frame, in both themes.
 pub const AIRPORT_MARKER: &str = "#c4493a";
 
+/// Dims what sits behind a dialog or sheet, in both themes.
+pub const AIRPORT_SCRIM: &str = "rgba(0, 0, 0, 0.5)";
+
 /// One ink, four strengths. ink.4 is for disabled text and decoration only.
 pub const AIRPORT_INK_STEPS: &[(&str, f64)] = &[
     ("ink_1", 1.0),

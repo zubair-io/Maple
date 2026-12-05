@@ -6,7 +6,7 @@
 
 use raw_core::airport_tokens::{
     AirportTheme, AIRPORT_INK_STEPS, AIRPORT_MARKER, AIRPORT_MOTION, AIRPORT_PANORAMA,
-    AIRPORT_RADIUS, AIRPORT_SPACE, AIRPORT_TARGET, AIRPORT_THEMES, AIRPORT_TYPE,
+    AIRPORT_RADIUS, AIRPORT_SCRIM, AIRPORT_SPACE, AIRPORT_TARGET, AIRPORT_THEMES, AIRPORT_TYPE,
 };
 
 use crate::camel_case;
@@ -73,7 +73,7 @@ pub fn emit_swift() -> String {
         ));
     }
     s.push_str(&format!(
-        "    public static let marker = \"{AIRPORT_MARKER}\"\n\n"
+        "    public static let marker = \"{AIRPORT_MARKER}\"\n    public static let scrim = \"{AIRPORT_SCRIM}\"\n\n"
     ));
     for (name, alpha) in AIRPORT_INK_STEPS {
         s.push_str(&format!(
@@ -141,7 +141,7 @@ pub fn emit_ts() -> String {
     }
     s.push_str("} as const;\n\nexport type AirportThemeName = keyof typeof AIRPORT_THEMES;\n\n");
     s.push_str(&format!(
-        "export const AIRPORT_MARKER = '{AIRPORT_MARKER}';\n\n"
+        "export const AIRPORT_MARKER = '{AIRPORT_MARKER}';\nexport const AIRPORT_SCRIM = '{AIRPORT_SCRIM}';\n\n"
     ));
     s.push_str("export const AIRPORT_INK = {\n");
     for (name, alpha) in AIRPORT_INK_STEPS {
@@ -212,7 +212,7 @@ pub fn emit_scss() -> String {
         s.push_str(&format!("\n{selector} {{\n{}}}\n", scss_theme(t)));
     }
     s.push_str(&format!(
-        "\n:root {{\n  --airport-marker: {AIRPORT_MARKER};\n"
+        "\n:root {{\n  --airport-marker: {AIRPORT_MARKER};\n  --airport-scrim: {AIRPORT_SCRIM};\n"
     ));
     for r in AIRPORT_TYPE {
         let n = kebab(r.name);
