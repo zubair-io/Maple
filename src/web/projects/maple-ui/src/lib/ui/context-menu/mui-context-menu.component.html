@@ -22,7 +22,7 @@
     [class.shadow-[0_12px_28px_rgba(0,0,0,0.35)]]="!root"
     cdkMenu
     cdkTargetMenuAim
-    (keydown)="root && onRootKeydown($event)"
+    (keydown)="onMenuKeydown($event, root)"
   >
     @for (entry of entries; track $index) {
       @if (asItem(entry); as item) {
@@ -32,9 +32,9 @@
             class="item has-submenu mui-chrome-menu-item-base hover:bg-bg-hover focus-visible:bg-bg-hover aria-disabled:hover:bg-transparent aria-expanded:bg-bg-hover aria-disabled:cursor-not-allowed aria-disabled:opacity-45"
             cdkMenuItem
             #trigger="cdkMenuTriggerFor"
-            (mouseenter)="root && openOnHover(trigger)"
-            (cdkMenuOpened)="root && submenuOpened()"
-            (cdkMenuClosed)="root && submenuClosed()"
+            (mouseenter)="openOnHover(trigger, root)"
+            (cdkMenuOpened)="submenuOpened(root)"
+            (cdkMenuClosed)="submenuClosed(root)"
             [cdkMenuTriggerFor]="menu"
             [cdkMenuPosition]="submenuPositions"
             [cdkMenuTriggerData]="{ $implicit: item.children, root: false }"

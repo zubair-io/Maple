@@ -128,22 +128,22 @@ export class MuiContextMenuComponent {
   // inline root menu never counts as open. Open the first submenu here;
   // after that CDK and its menu aim handle hovering, so a diagonal move
   // across other rows keeps the open submenu.
-  openOnHover(trigger: CdkMenuTrigger): void {
-    if (this.openSubmenus > 0 || this.modality.mostRecentModality === 'touch') return;
+  openOnHover(trigger: CdkMenuTrigger, fromRoot: boolean): void {
+    if (!fromRoot || this.openSubmenus > 0 || this.modality.mostRecentModality === 'touch') return;
     trigger.open();
   }
 
-  submenuOpened(): void {
-    this.openSubmenus++;
+  submenuOpened(fromRoot: boolean): void {
+    if (fromRoot) this.openSubmenus++;
   }
 
-  submenuClosed(): void {
-    this.openSubmenus = Math.max(0, this.openSubmenus - 1);
+  submenuClosed(fromRoot: boolean): void {
+    if (fromRoot) this.openSubmenus = Math.max(0, this.openSubmenus - 1);
   }
 
   // The root menu is inline, so CDK has nothing to close on Escape there;
   // Escape inside a submenu never reaches this element (its own overlay).
-  onRootKeydown(event: KeyboardEvent): void {
-    if (event.key === 'Escape') this.closeRequested.emit();
+  onMenuKeydown(event: KeyboardEvent, root: boolean): void {
+    if (root && event.key === 'Escape') this.closeRequested.emit();
   }
 }
