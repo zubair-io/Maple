@@ -239,14 +239,14 @@ public struct LibrarySidebar: View {
         .onPreferenceChange(SelectedFolderRowPreferenceKey.self) { selectedPath in
           selectedRowID = selectedPath
           guard let selectedPath else { return }
-          revealFolderRow(selectedPath, proxy: proxy, instantly: !isSidebarPresented)
+          SidebarReveal.reveal(selectedPath, proxy: proxy, instantly: !isSidebarPresented)
         }
         .onChange(of: selection) { _, newSelection in
           handleSelectionChange(newSelection, proxy: proxy)
         }
         .onChange(of: isSidebarPresented) { _, presented in
-          guard presented, let id = revealRowID(for: selection) ?? selectedRowID else { return }
-          revealFolderRow(id, proxy: proxy, instantly: true)
+          guard presented, let id = SidebarReveal.rowID(for: selection) ?? selectedRowID else { return }
+          SidebarReveal.reveal(id, proxy: proxy, instantly: true)
         }
       }
     }
@@ -551,30 +551,7 @@ public struct LibrarySidebar: View {
     default:
       break
     }
-    guard let id = revealRowID(for: newSelection) else { return }
-    revealFolderRow(id, proxy: proxy, instantly: !isSidebarPresented)
-  }
-
-  private func revealRowID(for selection: LibrarySelection) -> String? {
-    switch selection {
-    case .folder(let path):
-      return path
-    case .smbShare(let share):
-      return SidebarReveal.smbRowId(
-        host: share.host, share: share.share, username: share.username, path: "", depth: 0)
-    default:
-      return nil
-    }
-  }
-
-  /// An instant reveal happens out of sight, as the iPhone drawer opens, and
-  /// lands the row near the top with its parents above it. A visible one
-  /// scrolls only as far as needed, so a row already on screen stays put.
-  private func revealFolderRow(_ id: String, proxy: ScrollViewProxy, instantly: Bool) {
-    guard !instantly else {
-      withAnimation(nil) { proxy.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.2)) }
-      return
-    }
-    withAnimation(.easeInOut(duration: 0.15)) { proxy.scrollTo(id) }
+    guard let id = SidebarReveal.rowID(for: newSelection) else { return }
+    SidebarReveal.reveal(id, proxy: proxy, instantly: !isSidebarPresented)
   }
 }
