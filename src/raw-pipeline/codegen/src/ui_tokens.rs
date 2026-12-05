@@ -393,8 +393,8 @@ mod tests {
         let out = emit_swift(COLOR_TOKENS, MOTION_TOKENS, RADIUS_TOKENS, SPACING_TOKENS);
         assert!(out.contains("public enum MapleUITokens"));
         assert!(out.contains("public static let bg: String = \"#1c1917\""));
-        assert!(out.contains("public static let borderHi: String = \"#5a5552\""));
-        assert!(out.contains("public static let warn: String = \"#fbbf24\""));
+        assert!(out.contains("public static let border: String = \"#39342f\""));
+        assert!(out.contains("public static let warn: String = \"#e0a93c\""));
         assert!(out.contains("public static let bgHover: String = \"rgba(255, 255, 255, 0.06)\""));
         assert!(out.contains("public enum Motion"));
         assert!(out.contains("MotionSpec(ms: 240, ease: \"cubic-bezier(0.22, 1, 0.36, 1)\")"));
@@ -410,8 +410,8 @@ mod tests {
         let out = emit_ts(COLOR_TOKENS, MOTION_TOKENS, RADIUS_TOKENS, SPACING_TOKENS);
         assert!(out.contains("export const MAPLE_UI_COLORS"));
         assert!(out.contains("bg: '#1c1917'"));
-        assert!(out.contains("borderHi: '#5a5552'"));
-        assert!(out.contains("warn: '#fbbf24'"));
+        assert!(out.contains("border: '#39342f'"));
+        assert!(out.contains("warn: '#e0a93c'"));
         assert!(out.contains("export const MAPLE_UI_MOTION"));
         assert!(out.contains("drawer: { ms: 240, ease: 'cubic-bezier(0.22, 1, 0.36, 1)' }"));
         assert!(out.contains("filterFade: { ms: 120, ease: 'linear' }"));
@@ -427,8 +427,8 @@ mod tests {
     fn scss_emits_colors_and_motion() {
         let out = emit_scss(COLOR_TOKENS, MOTION_TOKENS, RADIUS_TOKENS, SPACING_TOKENS);
         assert!(out.contains("$maple-color-bg: #1c1917;"));
-        assert!(out.contains("$maple-color-border-hi: #5a5552;"));
-        assert!(out.contains("$maple-color-warn: #fbbf24;"));
+        assert!(out.contains("$maple-color-border: #39342f;"));
+        assert!(out.contains("$maple-color-warn: #e0a93c;"));
         assert!(out.contains("$maple-colors: ("));
         assert!(out.contains("'bg': #1c1917"));
         // Lowercase hex (prettier normalizes uppercase).
