@@ -20,7 +20,7 @@
       data-testid="live-badge"
       role="img"
       aria-label="Live Photo"
-      class="flex h-[14px] px-1 gap-0.5 items-center justify-center rounded-[3px] border-[0.5px] border-white/20 bg-black/60 backdrop-blur-[4px] text-[8px] font-semibold text-white"
+      class="flex h-[14px] px-1 gap-0.5 items-center justify-center rounded-[3px] border-[0.5px] border-over-photo-edge bg-over-photo backdrop-blur-[4px] text-[8px] font-semibold text-over-photo-ink"
     >
       LIVE
     </div>
@@ -31,7 +31,7 @@
       data-testid="stack-badge"
       role="img"
       aria-label="RAW and JPEG"
-      class="flex h-[14px] px-1 gap-0.5 items-center justify-center rounded-[3px] border-[0.5px] border-white/20 bg-black/60 backdrop-blur-[4px] text-[8px] font-semibold text-white"
+      class="flex h-[14px] px-1 gap-0.5 items-center justify-center rounded-[3px] border-[0.5px] border-over-photo-edge bg-over-photo backdrop-blur-[4px] text-[8px] font-semibold text-over-photo-ink"
     >
       RAW+JPEG
     </div>
@@ -61,7 +61,7 @@
   } @else if (!url && noPreviewBadge) {
     <div
       mediaCellTopLeft
-      class="flex h-[14px] px-1 gap-0.5 items-center justify-center rounded-[3px] border-[0.5px] border-white/20 bg-black/60 backdrop-blur-[4px] text-[8px] font-semibold text-white"
+      class="flex h-[14px] px-1 gap-0.5 items-center justify-center rounded-[3px] border-[0.5px] border-over-photo-edge bg-over-photo backdrop-blur-[4px] text-[8px] font-semibold text-over-photo-ink"
     >
       {{ noPreviewBadge }}
     </div>
@@ -73,7 +73,7 @@
       data-testid="select-checkbox"
       [class]="
         'flex h-[14px] w-[14px] items-center justify-center rounded-[3px] border-[0.5px] backdrop-blur-[4px] ' +
-        (selected() ? 'bg-primary border-primary' : 'bg-black/45 border-white/30')
+        (selected() ? 'bg-primary border-primary' : 'bg-over-photo border-over-photo-edge')
       "
     >
       @if (selected()) {
@@ -109,7 +109,7 @@
       <button
         type="button"
         data-testid="live-clip-play"
-        class="absolute top-1/2 left-1/2 z-20 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-[0.5px] border-white/30 bg-black/55 p-0 backdrop-blur-[4px]"
+        class="absolute top-1/2 left-1/2 z-20 flex h-7 w-7 -translate-x-1/2 -translate-y-1/2 cursor-pointer items-center justify-center rounded-full border-[0.5px] border-over-photo-edge bg-over-photo p-0 backdrop-blur-[4px]"
         [attr.aria-label]="(clipSrc() ? 'Stop ' : 'Play ') + 'Live Photo clip'"
         [attr.aria-pressed]="!!clipSrc()"
         (click)="onPlayClip($event)"

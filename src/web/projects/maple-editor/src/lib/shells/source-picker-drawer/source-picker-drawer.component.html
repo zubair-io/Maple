@@ -3,7 +3,7 @@
        release halfway through fades the dim alongside the slide. Tap
        anywhere on the dim to close. -->
   <div
-    class="scrim fixed inset-0 z-[90] bg-black/45 transition-opacity duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none motion-reduce:duration-0"
+    class="scrim fixed inset-0 z-[90] bg-scrim transition-opacity duration-[240ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none motion-reduce:duration-0"
     role="presentation"
     [style.opacity]="0.45 * scrimOpacity()"
     (click)="onClose()"

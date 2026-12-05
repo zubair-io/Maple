@@ -69,6 +69,15 @@ pub const AIRPORT_MARKER: &str = "#c4493a";
 /// Dims what sits behind a dialog or sheet, in both themes.
 pub const AIRPORT_SCRIM: &str = "rgba(0, 0, 0, 0.5)";
 
+/// Badges, HUDs and notices drawn over the photo: a translucent dark plate
+/// with a hairline edge and light ink, the same in both themes, because a
+/// solid panel would take the photo's room.
+pub const AIRPORT_OVER_PHOTO: &[(&str, &str)] = &[
+    ("plate", "rgba(0, 0, 0, 0.6)"),
+    ("edge", "rgba(255, 255, 255, 0.15)"),
+    ("ink", "#f2efe9"),
+];
+
 /// One ink, four strengths. ink.4 is for disabled text and decoration only.
 pub const AIRPORT_INK_STEPS: &[(&str, f64)] = &[
     ("ink_1", 1.0),
@@ -228,6 +237,23 @@ mod tests {
                 assert!(ratio >= 4.5, "{} {state}: {ratio:.2}", t.name);
             }
         }
+    }
+
+    fn over_photo(name: &str) -> &'static str {
+        AIRPORT_OVER_PHOTO
+            .iter()
+            .find(|(n, _)| *n == name)
+            .map(|(_, v)| *v)
+            .unwrap()
+    }
+
+    #[test]
+    fn over_photo_ink_passes_aa_even_over_a_white_photo() {
+        let plate = over_photo("plate");
+        assert!(plate.starts_with("rgba(0, 0, 0, "), "{plate}");
+        let alpha: f64 = plate["rgba(0, 0, 0, ".len()..plate.len() - 1].parse().unwrap();
+        let plate_over_white = over([0.0; 3], [255.0; 3], alpha);
+        assert!(contrast(rgb(over_photo("ink")), plate_over_white) >= 4.5);
     }
 
     #[test]
