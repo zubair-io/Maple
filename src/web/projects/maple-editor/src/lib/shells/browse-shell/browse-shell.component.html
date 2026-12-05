@@ -14,7 +14,7 @@
 <div class="w-full h-full bg-bg overflow-hidden flex flex-col font-sans">
   <!-- Toolbar -->
   <div
-    appToolbarRoom
+    [appToolbarRoom]="state.selectedCount() > 0"
     #toolbarRoom="toolbarRoom"
     class="toolbar flex h-auto min-h-[2.75rem] min-w-0 flex-shrink-0 flex-wrap items-center gap-2 gap-y-1.5 border-b-[0.5px] border-border bg-surface px-3 md:h-11 md:min-h-0 md:flex-nowrap md:gap-y-2"
   >

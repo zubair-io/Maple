@@ -1,4 +1,14 @@
-import { DestroyRef, Directive, ElementRef, afterNextRender, inject, signal } from '@angular/core';
+import {
+  DestroyRef,
+  Directive,
+  ElementRef,
+  afterNextRender,
+  effect,
+  inject,
+  input,
+  signal,
+  untracked,
+} from '@angular/core';
 
 @Directive({
   selector: '[appToolbarRoom]',
@@ -6,6 +16,7 @@ import { DestroyRef, Directive, ElementRef, afterNextRender, inject, signal } fr
   exportAs: 'toolbarRoom',
 })
 export class ToolbarRoomDirective {
+  readonly contentKey = input<unknown>(undefined, { alias: 'appToolbarRoom' });
   readonly crowded = signal(false);
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
@@ -20,6 +31,15 @@ export class ToolbarRoomDirective {
       resize.observe(this.host);
       mutation.observe(this.host, { childList: true, subtree: true, characterData: true });
       measure();
+    });
+    // The folded row's width can't be measured, so a change in what the row
+    // holds unfolds it and lets the next measurement fold it again if needed.
+    effect(() => {
+      this.contentKey();
+      untracked(() => {
+        this.widthNeeded = 0;
+        this.crowded.set(false);
+      });
     });
     inject(DestroyRef).onDestroy(() => {
       resize.disconnect();
