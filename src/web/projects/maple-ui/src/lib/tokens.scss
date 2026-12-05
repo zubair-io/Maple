@@ -129,6 +129,11 @@
   --text-filename--line-height: 1.3;
   --text-filename--font-weight: 400;
 
+  /* Airport radii: photos 0, controls 8, panels, cards and menus 14, pills 999. */
+  --radius-control: var(--airport-radius-control);
+  --radius-panel: var(--airport-radius-panel);
+  --radius-pill: var(--airport-radius-pill);
+
   /* Motion */
   --ease-default: #{ui.$maple-motion-drawer-ease};
 }
