@@ -8,9 +8,36 @@ pub(super) fn color(name: &str) -> egui::Color32 {
         .find(|token| token.name == name)
         .expect("canonical UI token")
         .value;
-    let channel =
-        |start| u8::from_str_radix(&value[start..start + 2], 16).expect("canonical hex color");
-    egui::Color32::from_rgb(channel(1), channel(3), channel(5))
+    match value
+        .strip_prefix("rgba(")
+        .and_then(|rest| rest.strip_suffix(')'))
+    {
+        Some(channels) => rgba(channels),
+        None => {
+            let channel = |start| {
+                u8::from_str_radix(&value[start..start + 2], 16).expect("canonical hex color")
+            };
+            egui::Color32::from_rgb(channel(1), channel(3), channel(5))
+        }
+    }
+}
+
+fn rgba(channels: &str) -> egui::Color32 {
+    let parts: Vec<&str> = channels.split(',').map(str::trim).collect();
+    let byte = |i: usize| parts[i].parse::<u8>().expect("canonical rgba channel");
+    let alpha = parts[3].parse::<f32>().expect("canonical rgba alpha");
+    egui::Color32::from_rgba_unmultiplied(byte(0), byte(1), byte(2), (alpha * 255.0).round() as u8)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn every_canonical_colour_parses() {
+        for token in raw_core::ui_tokens::COLOR_TOKENS {
+            let _ = super::color(token.name);
+        }
+        assert_eq!(super::color("text_muted").a(), 163);
+    }
 }
 
 pub(super) fn apply(context: &egui::Context) {
