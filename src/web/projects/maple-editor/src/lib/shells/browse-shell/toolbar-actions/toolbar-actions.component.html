@@ -20,16 +20,20 @@
       [ariaExpanded]="overflowMenuOpen()"
       (pressed)="toggleOverflowMenu()"
     />
-    @if (overflowMenuOpen()) {
+    <mui-popover
+      [open]="overflowMenuOpen()"
+      panelRole="presentation"
+      (closeRequested)="closeOverflowMenu()"
+    >
       <div
-        class="toolbar-overflow-menu absolute top-[calc(100%+4px)] right-0 z-20 flex min-w-[200px] flex-col gap-1 rounded-lg border-[0.5px] border-border bg-surface p-1.5 shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
+        class="toolbar-overflow-menu flex min-w-[200px] flex-col gap-1 p-1.5"
         role="menu"
         data-testid="toolbar-overflow-menu"
         (click)="closeOverflowMenu()"
       >
         <ng-container *ngTemplateOutlet="actionPills" />
       </div>
-    }
+    </mui-popover>
   </div>
 } @else {
   <ng-container *ngTemplateOutlet="actionPills" />
@@ -64,42 +68,46 @@
     the ⌘C / ⌘V shortcuts are ungated. App-specific actions are projected
     immediately above this block.
   -->
-  <!-- Copy Settings — requires a focused asset. -->
-  <mui-button
-    variant="secondary"
-    [active]="canCopySettings()"
-    [disabled]="!canCopySettings()"
-    [fullWidth]="collapsed()"
-    title="Copy the focused photo's develop settings  ⌘C"
-    ariaLabel="Copy settings"
-    (pressed)="copySettings.emit()"
-  >
-    Copy Settings
-  </mui-button>
+  <!-- Hidden until something is selected, so an empty selection never
+       crowds the bar with disabled pills; ⌘C / ⌘V stay available. -->
+  @if (selectedCount() > 0) {
+    <!-- Copy Settings — requires a focused asset. -->
+    <mui-button
+      variant="secondary"
+      [active]="canCopySettings()"
+      [disabled]="!canCopySettings()"
+      [fullWidth]="collapsed()"
+      title="Copy the focused photo's develop settings  ⌘C"
+      ariaLabel="Copy settings"
+      (pressed)="copySettings.emit()"
+    >
+      Copy Settings
+    </mui-button>
 
-  <!-- Paste Settings — requires clipboard contents + ≥1 selected. -->
-  <mui-button
-    variant="secondary"
-    [active]="canPasteSettings()"
-    [disabled]="!canPasteSettings()"
-    [fullWidth]="collapsed()"
-    title="Choose which develop-setting groups to paste  ⌘⇧V"
-    ariaLabel="Paste settings"
-    (pressed)="openPasteDialog.emit()"
-  >
-    Paste Settings…{{ canPasteSettings() ? ' (' + selectedCount() + ')' : '' }}
-  </mui-button>
+    <!-- Paste Settings — requires clipboard contents + ≥1 selected. -->
+    <mui-button
+      variant="secondary"
+      [active]="canPasteSettings()"
+      [disabled]="!canPasteSettings()"
+      [fullWidth]="collapsed()"
+      title="Choose which develop-setting groups to paste  ⌘⇧V"
+      ariaLabel="Paste settings"
+      (pressed)="openPasteDialog.emit()"
+    >
+      Paste Settings…{{ canPasteSettings() ? ' (' + selectedCount() + ')' : '' }}
+    </mui-button>
 
-  <!-- Sync Settings — requires a focused asset + ≥2 selected. -->
-  <mui-button
-    variant="secondary"
-    [active]="canSyncSettings()"
-    [disabled]="!canSyncSettings()"
-    [fullWidth]="collapsed()"
-    title="Apply the focused photo's settings to the rest of the selection"
-    ariaLabel="Sync settings"
-    (pressed)="syncSettings.emit()"
-  >
-    Sync Settings{{ canSyncSettings() ? ' (' + selectedCount() + ')' : '' }}
-  </mui-button>
+    <!-- Sync Settings — requires a focused asset + ≥2 selected. -->
+    <mui-button
+      variant="secondary"
+      [active]="canSyncSettings()"
+      [disabled]="!canSyncSettings()"
+      [fullWidth]="collapsed()"
+      title="Apply the focused photo's settings to the rest of the selection"
+      ariaLabel="Sync settings"
+      (pressed)="syncSettings.emit()"
+    >
+      Sync Settings{{ canSyncSettings() ? ' (' + selectedCount() + ')' : '' }}
+    </mui-button>
+  }
 </ng-template>

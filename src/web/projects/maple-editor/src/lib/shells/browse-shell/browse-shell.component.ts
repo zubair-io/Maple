@@ -31,6 +31,7 @@ import { LayoutService } from '@maple-ui';
 import { FolderTreeComponent } from '../../components/folder-tree/folder-tree.component';
 import { SourcePickerDrawerComponent } from '../source-picker-drawer/source-picker-drawer.component';
 import { ToolbarActionsComponent } from './toolbar-actions/toolbar-actions.component';
+import { ToolbarRoomDirective } from './toolbar-actions/toolbar-room.directive';
 import { AssetGridComponent } from '../../components/asset-grid/asset-grid.component';
 import { ASSET_OPEN_HANDLER } from '../../components/asset-grid/asset-open-handler';
 import { DropZoneComponent } from '../../components/drop-zone/drop-zone.component';
@@ -74,6 +75,7 @@ import { DragMoveSummaryBannerComponent } from '../../components/drag-move/drag-
     PasteSettingsDialogComponent,
     SourcePickerDrawerComponent,
     ToolbarActionsComponent,
+    ToolbarRoomDirective,
     RecipeExportDialogComponent,
     DragMoveCollisionDialogComponent,
     DragMoveSummaryBannerComponent,
