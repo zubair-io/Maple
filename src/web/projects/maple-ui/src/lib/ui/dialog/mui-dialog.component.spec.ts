@@ -1,6 +1,6 @@
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { MuiDialogComponent } from './mui-dialog.component';
 
@@ -13,12 +13,21 @@ function render(): ComponentFixture<MuiDialogComponent> {
   return fixture;
 }
 
+function query(selector: string): HTMLElement {
+  return document.querySelector(selector) as HTMLElement;
+}
+
+afterEach(() => {
+  TestBed.resetTestingModule();
+  document.querySelectorAll('.cdk-overlay-container').forEach((el) => el.remove());
+});
+
 describe('MuiDialogComponent', () => {
   it('renders nothing when closed', () => {
     const fixture = render();
     fixture.componentRef.setInput('open', false);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.mui-dialog-scrim')).toBeNull();
+    expect(query('.mui-dialog-scrim')).toBeNull();
   });
 
   it('emits confirmed with the prompt value on Confirm', () => {
@@ -29,7 +38,7 @@ describe('MuiDialogComponent', () => {
 
     const confirmed: string[] = [];
     fixture.componentInstance.confirmed.subscribe((v) => confirmed.push(v));
-    const buttons = fixture.nativeElement.querySelectorAll('.actions button');
+    const buttons = document.querySelectorAll('.actions button');
     (buttons[1] as HTMLButtonElement).click();
     expect(confirmed).toEqual(['Renamed roll']);
   });
@@ -39,14 +48,14 @@ describe('MuiDialogComponent', () => {
     let dismissedCount = 0;
     fixture.componentInstance.dismissed.subscribe(() => dismissedCount++);
 
-    const buttons = fixture.nativeElement.querySelectorAll('.actions button');
+    const buttons = document.querySelectorAll('.actions button');
     (buttons[0] as HTMLButtonElement).click();
     expect(dismissedCount).toBe(1);
 
-    (fixture.nativeElement.querySelector('.mui-dialog-scrim') as HTMLElement).click();
+    (query('.mui-dialog-scrim') as HTMLElement).click();
     expect(dismissedCount).toBe(2);
 
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(dismissedCount).toBe(3);
   });
 
@@ -54,35 +63,31 @@ describe('MuiDialogComponent', () => {
     const fixture = render();
     let dismissedCount = 0;
     fixture.componentInstance.dismissed.subscribe(() => dismissedCount++);
-    (fixture.nativeElement.querySelector('.mui-dialog') as HTMLElement).click();
+    (query('.mui-dialog') as HTMLElement).click();
     expect(dismissedCount).toBe(0);
   });
 
   it('omits the prompt input for the confirm variant', () => {
     const fixture = render();
-    expect(fixture.nativeElement.querySelector('.mui-dialog mui-input')).toBeNull();
+    expect(query('.mui-dialog mui-input')).toBeNull();
   });
 
   it('renders role="dialog" normally and role="alertdialog" when destructive', () => {
     const fixture = render();
-    expect(fixture.nativeElement.querySelector('.mui-dialog').getAttribute('role')).toBe('dialog');
+    expect(query('.mui-dialog').getAttribute('role')).toBe('dialog');
 
     fixture.componentRef.setInput('destructive', true);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.mui-dialog').getAttribute('role')).toBe(
-      'alertdialog',
-    );
+    expect(query('.mui-dialog').getAttribute('role')).toBe('alertdialog');
   });
 
   it('shows an inline errorMessage when set', () => {
     const fixture = render();
-    expect(fixture.nativeElement.querySelector('.error-message')).toBeNull();
+    expect(query('.error-message')).toBeNull();
 
     fixture.componentRef.setInput('errorMessage', 'Permission denied');
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.error-message').textContent).toContain(
-      'Permission denied',
-    );
+    expect(query('.error-message').textContent).toContain('Permission denied');
   });
 
   it('busy disables both actions and guards Cancel/Confirm/Escape/scrim from firing', () => {
@@ -90,7 +95,7 @@ describe('MuiDialogComponent', () => {
     fixture.componentRef.setInput('busy', true);
     fixture.detectChanges();
 
-    const buttons = fixture.nativeElement.querySelectorAll('.actions button');
+    const buttons = document.querySelectorAll('.actions button');
     expect((buttons[0] as HTMLButtonElement).disabled).toBe(true);
     expect((buttons[1] as HTMLButtonElement).disabled).toBe(true);
 
@@ -101,8 +106,8 @@ describe('MuiDialogComponent', () => {
 
     fixture.componentInstance.cancel();
     fixture.componentInstance.confirm();
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
-    (fixture.nativeElement.querySelector('.mui-dialog-scrim') as HTMLElement).click();
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    (query('.mui-dialog-scrim') as HTMLElement).click();
 
     expect(dismissedCount).toBe(0);
     expect(confirmedCount).toBe(0);
@@ -117,7 +122,14 @@ describe('MuiDialogComponent', () => {
     fixture.detectChanges();
     await new Promise((resolve) => queueMicrotask(() => resolve(undefined)));
 
-    const cancelButton = fixture.nativeElement.querySelectorAll('.actions button')[0];
+    const cancelButton = document.querySelectorAll('.actions button')[0];
     expect(document.activeElement).toBe(cancelButton);
+  });
+
+  it('renders in the overlay container with a focus trap around the panel', () => {
+    render();
+    const panel = query('.mui-dialog');
+    expect(panel.closest('.cdk-overlay-container')).toBeTruthy();
+    expect(panel.previousElementSibling?.classList).toContain('cdk-focus-trap-anchor');
   });
 });

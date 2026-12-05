@@ -272,12 +272,10 @@ describe('FolderTreeCrudComponent (#2643 / #2705 review)', () => {
     const host = fixture.componentInstance;
     clickMenuItem(fixture, 'Move to Trash');
 
-    const dialog = fixture.nativeElement.querySelector('[role="alertdialog"]');
+    const dialog = document.querySelector('[role="alertdialog"]');
     expect(dialog?.textContent).toContain('"2026"');
 
-    (
-      fixture.nativeElement.querySelector('.actions .variant-destructive') as HTMLButtonElement
-    ).click();
+    (document.querySelector('.actions .variant-destructive') as HTMLButtonElement).click();
     fixture.detectChanges();
 
     expect(crud.trashFolder).toHaveBeenCalledWith(LIBRARY.id, '2026');

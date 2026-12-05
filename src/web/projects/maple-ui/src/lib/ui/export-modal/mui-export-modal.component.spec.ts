@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import type {
   MuiExportModalPhase,
@@ -60,10 +60,19 @@ function render(): { fixture: ComponentFixture<HostComponent>; host: HostCompone
   return { fixture, host: fixture.componentInstance };
 }
 
+function query(selector: string): HTMLElement {
+  return document.querySelector(selector) as HTMLElement;
+}
+
+afterEach(() => {
+  TestBed.resetTestingModule();
+  document.querySelectorAll('.cdk-overlay-container').forEach((el) => el.remove());
+});
+
 describe('MuiExportModalComponent', () => {
   it('selecting a format segment updates the bound format model', () => {
     const { fixture, host } = render();
-    const segments = fixture.nativeElement.querySelectorAll(
+    const segments = document.querySelectorAll(
       'mui-segmented-toggle .segment',
     ) as NodeListOf<HTMLButtonElement>;
     segments[1].click();
@@ -77,7 +86,7 @@ describe('MuiExportModalComponent', () => {
     host.colorSpace.set('p3');
     fixture.detectChanges();
 
-    const buttons = fixture.nativeElement.querySelectorAll('.mui-export-modal-footer button');
+    const buttons = document.querySelectorAll('.mui-export-modal-footer button');
     (buttons[1] as HTMLButtonElement).click();
 
     expect(host.lastRequest).toEqual({ format: 'jpeg', quality: 75, colorSpace: 'p3' });
@@ -88,7 +97,7 @@ describe('MuiExportModalComponent', () => {
     host.exporting.set(true);
     host.progress.set(42);
     fixture.detectChanges();
-    const bar = fixture.nativeElement.querySelector('mui-progress .bar-fill') as HTMLElement;
+    const bar = query('mui-progress .bar-fill') as HTMLElement;
     expect(bar.style.width).toBe('42%');
   });
 
@@ -96,13 +105,13 @@ describe('MuiExportModalComponent', () => {
     const { fixture, host } = render();
     host.resultBanner.set({ message: 'Exported 4 files', variant: 'success' });
     fixture.detectChanges();
-    const banner = fixture.nativeElement.querySelector('mui-banner .message');
+    const banner = query('mui-banner .message');
     expect(banner?.textContent).toContain('Exported 4 files');
   });
 
   it('emits dismissed on Cancel', () => {
     const { fixture, host } = render();
-    const buttons = fixture.nativeElement.querySelectorAll('.mui-export-modal-footer button');
+    const buttons = document.querySelectorAll('.mui-export-modal-footer button');
     (buttons[0] as HTMLButtonElement).click();
     expect(host.dismissedCount).toBe(1);
   });
@@ -183,27 +192,25 @@ function renderPhased(): {
 describe('MuiExportModalComponent — #3046 phase machine', () => {
   it('options phase shows the format/color-space blurbs and the size picker', () => {
     const { fixture } = renderPhased();
-    const hints = Array.from(
-      fixture.nativeElement.querySelectorAll('.field-hint'),
-    ) as HTMLElement[];
+    const hints = Array.from(document.querySelectorAll('.field-hint')) as HTMLElement[];
     expect(hints.map((h) => h.textContent?.trim())).toContain('8-bit, compressed.');
     expect(hints.map((h) => h.textContent?.trim())).toContain('Safest everywhere.');
     expect(hints.map((h) => h.textContent?.trim())).toContain('Output: 4000 × 3000 px.');
-    expect(fixture.nativeElement.querySelectorAll('mui-segmented-toggle').length).toBe(3); // format, color space, size
+    expect(document.querySelectorAll('mui-segmented-toggle').length).toBe(3); // format, color space, size
   });
 
   it('hides the Quality field when qualityVisible is false', () => {
     const { fixture, host } = renderPhased();
-    expect(fixture.nativeElement.querySelector('mui-form-field')).not.toBeNull();
+    expect(query('mui-form-field')).not.toBeNull();
 
     host.qualityVisible.set(false);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('mui-form-field')).toBeNull();
+    expect(query('mui-form-field')).toBeNull();
   });
 
   it('selecting a size segment updates the bound maxSidePixels model', () => {
     const { fixture, host } = renderPhased();
-    const sizeToggle = fixture.nativeElement.querySelectorAll('mui-segmented-toggle')[2];
+    const sizeToggle = document.querySelectorAll('mui-segmented-toggle')[2];
     const segments = sizeToggle.querySelectorAll('.segment') as NodeListOf<HTMLButtonElement>;
     segments[1].click();
     fixture.detectChanges();
@@ -215,13 +222,13 @@ describe('MuiExportModalComponent — #3046 phase machine', () => {
     host.phase.set('exporting');
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('.mui-export-modal-footer')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.mui-export-modal-header mui-button')).toBeNull();
-    expect(fixture.nativeElement.querySelector('mui-progress')).not.toBeNull();
+    expect(query('.mui-export-modal-footer')).toBeNull();
+    expect(query('.mui-export-modal-header mui-button')).toBeNull();
+    expect(query('mui-progress')).not.toBeNull();
 
     // Escape/scrim-click must be a no-op mid-export — the busy guard.
     fixture.componentInstance.dismissedCount = 0;
-    (fixture.nativeElement.querySelector('.mui-overlay-shell-scrim') as HTMLElement).dispatchEvent(
+    (query('.mui-overlay-shell-scrim') as HTMLElement).dispatchEvent(
       new MouseEvent('click', { bubbles: true }),
     );
     expect(fixture.componentInstance.dismissedCount).toBe(0);
@@ -232,12 +239,10 @@ describe('MuiExportModalComponent — #3046 phase machine', () => {
     host.phase.set('done');
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('mui-banner .message')?.textContent).toContain(
-      'Exported test.jpg',
-    );
-    expect(fixture.nativeElement.textContent).toContain('4000 × 3000 px');
+    expect(query('mui-banner .message')?.textContent).toContain('Exported test.jpg');
+    expect(document.body.textContent).toContain('4000 × 3000 px');
 
-    const buttons = fixture.nativeElement.querySelectorAll('.mui-export-modal-footer button');
+    const buttons = document.querySelectorAll('.mui-export-modal-footer button');
     expect(buttons.length).toBe(1);
     (buttons[0] as HTMLButtonElement).click();
     expect(host.dismissedCount).toBe(1);
@@ -248,12 +253,10 @@ describe('MuiExportModalComponent — #3046 phase machine', () => {
     host.phase.set('error');
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('mui-banner .message')?.textContent).toContain(
-      'Export failed',
-    );
-    expect(fixture.nativeElement.textContent).toContain('Disk full.');
+    expect(query('mui-banner .message')?.textContent).toContain('Export failed');
+    expect(document.body.textContent).toContain('Disk full.');
 
-    const buttons = fixture.nativeElement.querySelectorAll(
+    const buttons = document.querySelectorAll(
       '.mui-export-modal-footer button',
     ) as NodeListOf<HTMLButtonElement>;
     expect(buttons.length).toBe(2);
@@ -266,7 +269,7 @@ describe('MuiExportModalComponent — #3046 phase machine', () => {
     host.maxSidePixels.set(2048);
     fixture.detectChanges();
 
-    const buttons = fixture.nativeElement.querySelectorAll('.mui-export-modal-footer button');
+    const buttons = document.querySelectorAll('.mui-export-modal-footer button');
     (buttons[1] as HTMLButtonElement).click();
 
     expect(host.lastRequest).toEqual({

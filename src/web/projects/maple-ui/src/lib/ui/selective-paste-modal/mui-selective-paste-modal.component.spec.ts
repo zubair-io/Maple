@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import type { MuiSelectivePasteGroup } from './mui-selective-paste-modal.component';
 import { MuiSelectivePasteModalComponent } from './mui-selective-paste-modal.component';
@@ -47,10 +47,19 @@ function toggle(input: HTMLInputElement, checked: boolean): void {
   input.dispatchEvent(new Event('change'));
 }
 
+function query(selector: string): HTMLElement {
+  return document.querySelector(selector) as HTMLElement;
+}
+
+afterEach(() => {
+  TestBed.resetTestingModule();
+  document.querySelectorAll('.cdk-overlay-container').forEach((el) => el.remove());
+});
+
 describe('MuiSelectivePasteModalComponent', () => {
   it('renders one checkbox per group, reflecting its enabled state', () => {
     const { fixture } = render();
-    const checkboxes = fixture.nativeElement.querySelectorAll(
+    const checkboxes = document.querySelectorAll(
       'mui-checkbox input',
     ) as NodeListOf<HTMLInputElement>;
     expect(checkboxes.length).toBe(3);
@@ -60,7 +69,7 @@ describe('MuiSelectivePasteModalComponent', () => {
 
   it('toggling a checkbox updates the bound groups model', () => {
     const { fixture, host } = render();
-    const checkboxes = fixture.nativeElement.querySelectorAll(
+    const checkboxes = document.querySelectorAll(
       'mui-checkbox input',
     ) as NodeListOf<HTMLInputElement>;
     toggle(checkboxes[2], true);
@@ -70,15 +79,13 @@ describe('MuiSelectivePasteModalComponent', () => {
 
   it('emits only the ids of groups left enabled on Paste', () => {
     const { fixture, host } = render();
-    const checkboxes = fixture.nativeElement.querySelectorAll(
+    const checkboxes = document.querySelectorAll(
       'mui-checkbox input',
     ) as NodeListOf<HTMLInputElement>;
     toggle(checkboxes[1], false); // disable color
     fixture.detectChanges();
 
-    const buttons = fixture.nativeElement.querySelectorAll(
-      '.mui-selective-paste-modal-footer button',
-    );
+    const buttons = document.querySelectorAll('.mui-selective-paste-modal-footer button');
     (buttons[1] as HTMLButtonElement).click();
 
     expect(host.lastEnabledIds).toEqual(['exposure']);
@@ -88,17 +95,13 @@ describe('MuiSelectivePasteModalComponent', () => {
     const { fixture, host } = render();
     host.groups.set(GROUPS.map((group) => ({ ...group, enabled: false })));
     fixture.detectChanges();
-    const buttons = fixture.nativeElement.querySelectorAll(
-      '.mui-selective-paste-modal-footer button',
-    );
+    const buttons = document.querySelectorAll('.mui-selective-paste-modal-footer button');
     expect((buttons[1] as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('emits dismissed on Cancel', () => {
     const { fixture, host } = render();
-    const buttons = fixture.nativeElement.querySelectorAll(
-      '.mui-selective-paste-modal-footer button',
-    );
+    const buttons = document.querySelectorAll('.mui-selective-paste-modal-footer button');
     (buttons[0] as HTMLButtonElement).click();
     expect(host.dismissedCount).toBe(1);
   });

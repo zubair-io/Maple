@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { MuiOverlayShellComponent } from './mui-overlay-shell.component';
 
@@ -39,17 +39,26 @@ function render(): { fixture: ComponentFixture<HostComponent>; host: HostCompone
   return { fixture, host: fixture.componentInstance };
 }
 
+function query(selector: string): HTMLElement {
+  return document.querySelector(selector) as HTMLElement;
+}
+
+afterEach(() => {
+  TestBed.resetTestingModule();
+  document.querySelectorAll('.cdk-overlay-container').forEach((el) => el.remove());
+});
+
 describe('MuiOverlayShellComponent', () => {
   it('renders nothing when closed', () => {
     const { fixture, host } = render();
     host.open.set(false);
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelector('.mui-overlay-shell-scrim')).toBeNull();
+    expect(query('.mui-overlay-shell-scrim')).toBeNull();
   });
 
   it('projects header, body, and footer into their own regions', () => {
     const { fixture } = render();
-    const el = fixture.nativeElement as HTMLElement;
+    const el = document.body;
     expect(el.querySelector('.header .header-probe')).not.toBeNull();
     expect(el.querySelector('.body .body-probe')).not.toBeNull();
     expect(el.querySelector('.footer .footer-probe')).not.toBeNull();
@@ -57,54 +66,42 @@ describe('MuiOverlayShellComponent', () => {
 
   it('applies the size class', () => {
     const { fixture } = render();
-    expect(fixture.nativeElement.querySelector('.mui-overlay-shell.size-lg')).not.toBeNull();
+    expect(query('.mui-overlay-shell.size-lg')).not.toBeNull();
   });
 
   it('emits dismissed on scrim click and Escape, not on a click inside the panel', () => {
     const { fixture, host } = render();
-    (fixture.nativeElement.querySelector('.mui-overlay-shell') as HTMLElement).click();
+    (query('.mui-overlay-shell') as HTMLElement).click();
     expect(host.dismissedCount).toBe(0);
 
-    (fixture.nativeElement.querySelector('.mui-overlay-shell-scrim') as HTMLElement).click();
+    (query('.mui-overlay-shell-scrim') as HTMLElement).click();
     expect(host.dismissedCount).toBe(1);
 
-    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }));
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
     expect(host.dismissedCount).toBe(2);
   });
 
-  it('wraps Tab from the last focusable to the first, and Shift+Tab back', () => {
-    const { fixture } = render();
-    const first = fixture.nativeElement.querySelector('.first-btn') as HTMLButtonElement;
-    const last = fixture.nativeElement.querySelector('.last-btn') as HTMLButtonElement;
-
-    last.focus();
-    const tabEvent = new KeyboardEvent('keydown', { key: 'Tab', cancelable: true });
-    document.dispatchEvent(tabEvent);
-    expect(tabEvent.defaultPrevented).toBe(true);
-    expect(document.activeElement).toBe(first);
-
-    first.focus();
-    const shiftTabEvent = new KeyboardEvent('keydown', {
-      key: 'Tab',
-      shiftKey: true,
-      cancelable: true,
-    });
-    document.dispatchEvent(shiftTabEvent);
-    expect(shiftTabEvent.defaultPrevented).toBe(true);
-    expect(document.activeElement).toBe(last);
+  // CDK's trap decides what is tabbable from layout, which jsdom lacks; the
+  // wrap itself is checked in a browser. Here: the trap's anchors surround
+  // the panel.
+  it('surrounds the panel with a focus trap', () => {
+    render();
+    const panel = query('.mui-overlay-shell');
+    expect(panel.previousElementSibling?.classList).toContain('cdk-focus-trap-anchor');
+    expect(panel.nextElementSibling?.classList).toContain('cdk-focus-trap-anchor');
   });
 
   it('returns keyboard focus to the trigger after the modal closes', async () => {
     const { fixture, host } = render();
     host.open.set(false);
     fixture.detectChanges();
-    const trigger = fixture.nativeElement.querySelector('.trigger') as HTMLButtonElement;
+    const trigger = query('.trigger') as HTMLButtonElement;
     trigger.focus();
 
     host.open.set(true);
     fixture.detectChanges();
     await Promise.resolve();
-    expect(document.activeElement).toBe(fixture.nativeElement.querySelector('[role="dialog"]'));
+    expect(document.activeElement).toBe(query('[role="dialog"]'));
 
     host.open.set(false);
     fixture.detectChanges();
@@ -116,8 +113,6 @@ describe('MuiOverlayShellComponent', () => {
     const { fixture, host } = render();
     host.contained.set(true);
     fixture.detectChanges();
-    expect(
-      fixture.nativeElement.querySelector('.mui-overlay-shell-scrim.contained'),
-    ).not.toBeNull();
+    expect(query('.mui-overlay-shell-scrim.contained')).not.toBeNull();
   });
 });

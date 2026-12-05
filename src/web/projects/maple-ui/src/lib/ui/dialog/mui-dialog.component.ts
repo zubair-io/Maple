@@ -1,9 +1,7 @@
 // MuiDialog — Maple UI Molecules-L2 (unified-component-catalog.md §3).
 // Prompt, confirm, or choice — built from Popover, Text, Input, Button.
-// Mirrors mui-popover's dismiss behavior (outside click, Escape, focus onto
-// the panel on open) but is modal rather than anchored: a fixed-position
-// scrim covers the viewport instead of positioning against a trigger
-// element, so it doesn't compose `<mui-popover>` directly.
+// Modal rather than anchored: a scrim covers the viewport, rendered through
+// CDK overlay with focus trapped in the panel (see ../internal/overlay-focus).
 //
 // `busy`/`errorMessage`/destructive focus+role (MW2, #3029): the first two
 // real product consumers — the "Delete Permanently" and "Move to Trash"
@@ -27,6 +25,7 @@ import {
 import { MuiButtonComponent } from '../button/mui-button.component';
 import { MuiInputComponent } from '../input/mui-input.component';
 import { MuiTextComponent } from '../text/mui-text.component';
+import { CdkTrapFocus } from '@angular/cdk/a11y';
 import { OverlayFocusBase } from '../internal/overlay-focus';
 
 export type MuiDialogVariant = 'confirm' | 'prompt';
@@ -34,7 +33,7 @@ export type MuiDialogVariant = 'confirm' | 'prompt';
 @Component({
   selector: 'mui-dialog',
   standalone: true,
-  imports: [MuiButtonComponent, MuiInputComponent, MuiTextComponent],
+  imports: [CdkTrapFocus, MuiButtonComponent, MuiInputComponent, MuiTextComponent],
   templateUrl: './mui-dialog.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: { class: 'contents' },
