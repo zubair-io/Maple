@@ -64,6 +64,12 @@ const POSITIONS: Record<MuiPopoverPlacement, ConnectedPosition[]> = {
   left: [LEFT, RIGHT, BELOW, ABOVE],
 };
 
+function liveAnchor(host: HTMLElement): ElementRef<HTMLElement> {
+  const ref = new ElementRef(host);
+  Object.defineProperty(ref, 'nativeElement', { get: () => nearestBox(host) });
+  return ref;
+}
+
 function nearestBox(host: HTMLElement): HTMLElement {
   const parent = host.parentElement;
   if (!parent) return host;
@@ -92,31 +98,59 @@ export class MuiPopoverComponent {
   readonly opened = output<void>();
 
   readonly panel = viewChild<ElementRef<HTMLElement>>('panel');
+  private readonly connected = viewChild.required(CdkConnectedOverlay);
 
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   // The caller's box that holds both the trigger and this popover: the
   // nearest ancestor that draws a box. Wrappers such as mui-context-menu are
-  // `display: contents` and measure as an empty rect at the origin. Read
-  // again on every open, since the box can change between opens.
-  readonly anchor = computed(() => {
-    this.open();
-    return new ElementRef(nearestBox(this.host.nativeElement));
-  });
+  // `display: contents` and measure as an empty rect at the origin. Resolved
+  // on every measurement, because a popover that starts open is created
+  // before its view is in the document.
+  readonly anchor = liveAnchor(this.host.nativeElement);
   readonly positions = computed(() => POSITIONS[this.placement()]);
   readonly panelClasses = computed(() => `${BASE_CLASSES} placement-${this.placement()}`);
   readonly viewportMargin = VIEWPORT_MARGIN;
 
   private returnFocusTo: HTMLElement | null = null;
+  private stopFollowing: (() => void) | null = null;
 
   onAttach(): void {
     this.returnFocusTo =
       document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    // The panel's view is created in the same tick as `attach`; wait for it.
-    queueMicrotask(() => this.focusInside());
+    // The panel's view is created in the same tick as `attach`; wait for it,
+    // then measure again in case the anchor was not laid out yet.
+    queueMicrotask(() => {
+      this.followAnchor();
+      this.focusInside();
+    });
+  }
+
+  // Keep the panel with its anchor when the anchor moves (any scrolling
+  // ancestor, not only the window CDK watches) or changes size, and hide it
+  // while the anchor draws nothing (inside a `display: none` tab).
+  private followAnchor(): void {
+    const overlayRef = this.connected().overlayRef;
+    if (!overlayRef) return;
+    const anchor = this.anchor.nativeElement;
+    const sync = (): void => {
+      const shown = anchor.getClientRects().length > 0;
+      overlayRef.hostElement.style.visibility = shown ? '' : 'hidden';
+      if (shown) overlayRef.updatePosition();
+    };
+    sync();
+    document.addEventListener('scroll', sync, { capture: true, passive: true });
+    const resize = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(sync);
+    resize?.observe(anchor);
+    this.stopFollowing = () => {
+      document.removeEventListener('scroll', sync, { capture: true });
+      resize?.disconnect();
+    };
   }
 
   onDetach(): void {
+    this.stopFollowing?.();
+    this.stopFollowing = null;
     const target = this.returnFocusTo;
     this.returnFocusTo = null;
     const focusIsLost = document.activeElement === null || document.activeElement === document.body;
@@ -140,7 +174,7 @@ export class MuiPopoverComponent {
   // Clicks on the trigger are the caller's to handle (it usually toggles
   // `open`); treating them as outside clicks would close and reopen.
   private anchorContains(target: EventTarget | null): boolean {
-    const anchor = this.anchor().nativeElement;
+    const anchor = this.anchor.nativeElement;
     return target instanceof Node && anchor !== this.host.nativeElement && anchor.contains(target);
   }
 
