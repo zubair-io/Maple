@@ -10,6 +10,7 @@ export * from './lib/layout-service';
 export * from './lib/motion';
 export * from './lib/tokens';
 export * from './lib/ui/action-button/mui-action-button.component';
+export * from './lib/ui/avatar/mui-avatar.component';
 export * from './lib/ui/badge/mui-badge.component';
 export * from './lib/ui/banner/mui-banner.component';
 export * from './lib/ui/button/mui-button.component';

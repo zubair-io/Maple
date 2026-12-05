@@ -33,8 +33,8 @@ story; Apple and Windows have no reusable button at all).
   number.
 - **Pressed** — the hover lift returns to `translateY(0)` (per the unified guide); no color change
   on press.
-- **Focused** — 1px `color.primary` border plus a 2px ring at `color.primary` 20% opacity, offset
-  2px outward.
+- **Focused** — 1px `color.primary` border plus Airport's focus ring: a 2px solid `color.primary`
+  (the Airport marker) outline, offset 2px outward. The same ring is on every focusable control.
 - **Disabled** — 40–50% opacity, `not-allowed` cursor (web) / disabled interaction (Apple/Windows).
   Never a separate greyed-out fill color — opacity is the only disabled signal.
 
