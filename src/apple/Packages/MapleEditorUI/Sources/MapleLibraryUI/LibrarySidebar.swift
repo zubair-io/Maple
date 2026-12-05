@@ -214,19 +214,24 @@ public struct LibrarySidebar: View {
       ScrollViewReader { proxy in
         ScrollView {
           // A section with nothing connected is omitted, separator included (#2925).
-          // Photos is the exception: `LibrarySidebarVM.showsPhotosSection`.
+          // Photos is the exception: `LibrarySidebarVM.showsPhotosSection`,
+          // unless the host offers the library itself (`hidesPhotosSection`).
           VStack(alignment: .leading, spacing: 0) {
             if let leadingSections = hostSlots.leadingSourceSections {
               leadingSections($selection)
-              separator
+              if shouldRenderFoldersSection || showsPhotos || shouldRenderConnectionsSection {
+                separator
+              }
             }
             if shouldRenderFoldersSection {
               foldersSection
-              separator
             }
-            photosSection
+            if showsPhotos {
+              if shouldRenderFoldersSection { separator }
+              photosSection
+            }
             if shouldRenderConnectionsSection {
-              separator
+              if shouldRenderFoldersSection || showsPhotos { separator }
               connectionsSection
             }
             if let hostSections = hostSlots.sourceSections {
@@ -357,6 +362,11 @@ public struct LibrarySidebar: View {
   // removed with #2925. The section it lived in no longer renders when
   // there are no folders, and Settings → Sources took over adding the
   // first one.
+
+  /// Maple always shows the Photos Library section; a host may take it over.
+  private var showsPhotos: Bool {
+    LibrarySidebarVM.showsPhotosSection && !hostSlots.hidesPhotosSection
+  }
 
   @ViewBuilder
   private var photosSection: some View {
