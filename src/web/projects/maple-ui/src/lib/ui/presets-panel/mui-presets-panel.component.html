@@ -7,7 +7,7 @@
   <div class="save-row flex gap-2">
     <input
       type="text"
-      class="name-input text-row-label min-w-0 flex-1 rounded-[7px] border-[0.5px] border-border bg-input-bg px-2.5 py-[7px] font-sans text-text-main outline-none focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary"
+      class="name-input text-row-label min-w-0 flex-1 rounded-[7px] border-[0.5px] border-border bg-input-bg px-2.5 py-[7px] font-sans text-text-main outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-0 focus-visible:outline-primary"
       placeholder="Preset name"
       aria-label="New preset name"
       data-testid="preset-name-input"
@@ -18,7 +18,7 @@
     />
     <button
       type="button"
-      class="save text-chip-label rounded-[7px] bg-surface-alt px-3 py-[7px] font-sans enabled:cursor-pointer enabled:hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-primary"
+      class="save text-chip-label rounded-[7px] bg-surface-alt px-3 py-[7px] font-sans enabled:cursor-pointer enabled:hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary"
       [class]="canSave() ? 'text-primary' : 'text-text-muted'"
       aria-label="Save preset"
       data-testid="preset-save"
@@ -83,7 +83,7 @@
       >
       <button
         type="button"
-        class="icon-button flex h-6 w-6 flex-none cursor-pointer items-center justify-center rounded-sm text-error-text hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-primary"
+        class="icon-button flex h-6 w-6 flex-none cursor-pointer items-center justify-center rounded-sm text-error-text hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary"
         [attr.aria-label]="'Confirm delete ' + preset.name"
         [attr.data-testid]="'preset-delete-confirm-' + preset.id"
         (click)="confirmDelete(preset.id)"
@@ -92,7 +92,7 @@
       </button>
       <button
         type="button"
-        class="icon-button flex h-6 w-6 flex-none cursor-pointer items-center justify-center rounded-sm text-text-muted hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-primary"
+        class="icon-button flex h-6 w-6 flex-none cursor-pointer items-center justify-center rounded-sm text-text-muted hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary"
         aria-label="Cancel delete"
         [attr.data-testid]="'preset-delete-cancel-' + preset.id"
         (click)="cancelDelete()"
@@ -102,7 +102,7 @@
     } @else {
       <button
         type="button"
-        class="apply flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-1 text-left focus-visible:outline-2 focus-visible:outline-primary"
+        class="apply flex min-w-0 flex-1 cursor-pointer items-center justify-between gap-1 text-left focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary"
         [attr.aria-label]="'Apply preset ' + preset.name"
         [attr.data-testid]="'preset-apply-' + preset.id"
         (click)="applied.emit(preset.id)"
@@ -113,7 +113,7 @@
       @if (deletable) {
         <button
           type="button"
-          class="icon-button flex h-6 w-6 flex-none cursor-pointer items-center justify-center rounded-sm text-text-muted hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-primary"
+          class="icon-button flex h-6 w-6 flex-none cursor-pointer items-center justify-center rounded-sm text-text-muted hover:bg-surface-hover focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary"
           [attr.aria-label]="'Delete preset ' + preset.name"
           [attr.data-testid]="'preset-delete-' + preset.id"
           (click)="requestDelete(preset.id)"

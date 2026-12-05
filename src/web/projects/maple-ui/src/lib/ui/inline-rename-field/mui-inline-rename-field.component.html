@@ -2,7 +2,7 @@
   <input
     #field
     type="text"
-    class="field text-filename w-full min-w-0 rounded-sm border border-border-hi bg-input-bg px-2 py-1 text-text-main outline-none focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-primary"
+    class="field text-filename w-full min-w-0 rounded-sm border border-border-hi bg-input-bg px-2 py-1 text-text-main outline-none focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-0 focus-visible:outline-primary"
     aria-label="Filename"
     autocapitalize="off"
     autocomplete="off"
@@ -36,7 +36,7 @@
       <div class="flex gap-2">
         <button
           type="button"
-          class="text-body cursor-pointer font-sans text-text-muted hover:text-text-main focus-visible:outline-2 focus-visible:outline-primary"
+          class="text-body cursor-pointer font-sans text-text-muted hover:text-text-main focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary"
           [attr.data-testid]="idPrefix() + '-extension-cancel'"
           (click)="keepEditing()"
         >
@@ -44,7 +44,7 @@
         </button>
         <button
           type="button"
-          class="text-body cursor-pointer font-sans text-primary hover:opacity-90 focus-visible:outline-2 focus-visible:outline-primary"
+          class="text-body cursor-pointer font-sans text-primary hover:opacity-90 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-primary"
           [attr.data-testid]="idPrefix() + '-extension-confirm'"
           (click)="renameAnyway(proposed)"
         >
