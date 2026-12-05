@@ -9,7 +9,12 @@ import androidx.compose.ui.unit.sp
 import app.justmaple.aperture.generated.UiTokens
 
 object MapleColors {
-    private fun color(value: String) = Color(android.graphics.Color.parseColor(value))
+    private val rgba = Regex("""rgba\(\s*(\d+),\s*(\d+),\s*(\d+),\s*([\d.]+)\s*\)""")
+
+    private fun color(value: String): Color =
+        rgba.matchEntire(value.trim())?.destructured?.let { (r, g, b, a) ->
+            Color(r.toInt(), g.toInt(), b.toInt(), (a.toFloat() * 255).toInt())
+        } ?: Color(android.graphics.Color.parseColor(value))
 
     val background = color(UiTokens.bg)
     val surface = color(UiTokens.surface)

@@ -23,6 +23,11 @@
 // -------------------------------------------------------------------------
 // Colors
 // -------------------------------------------------------------------------
+//
+// Every colour with an Airport counterpart takes the Airport dark theme's
+// value (`crate::airport_tokens`), so the Maple UI components wear Airport
+// without each call site moving; `colours_follow_the_airport_dark_theme`
+// pins the pairs.
 
 /// A single UI color token. `value` is the literal string emitted to all
 /// three targets (hex like `#1c1917` or `rgba(...)` — CSS understands both,
@@ -50,7 +55,7 @@ pub const COLOR_TOKENS: &[ColorToken] = &[
     },
     ColorToken {
         name: "surface_alt",
-        value: "#2e2c2a",
+        value: "#312c27",
         doc: "Alternate / nested panel surface.",
     },
     ColorToken {
@@ -60,7 +65,7 @@ pub const COLOR_TOKENS: &[ColorToken] = &[
     },
     ColorToken {
         name: "sidebar",
-        value: "#292524",
+        value: "#211e1b",
         doc: "Sidebar / tree column background.",
     },
     ColorToken {
@@ -76,23 +81,23 @@ pub const COLOR_TOKENS: &[ColorToken] = &[
     // --- Text ---
     ColorToken {
         name: "text_main",
-        value: "#e7e5e4",
+        value: "#f2efe9",
         doc: "Primary text color.",
     },
     ColorToken {
         name: "text_muted",
-        value: "#a8a29e",
+        value: "rgba(242, 239, 233, 0.64)",
         doc: "Secondary / metadata text color.",
     },
     // --- Borders ---
     ColorToken {
         name: "border",
-        value: "#44403c",
+        value: "#39342f",
         doc: "Default border / divider.",
     },
     ColorToken {
         name: "border_hi",
-        value: "#5a5552",
+        value: "rgba(242, 239, 233, 0.32)",
         doc: "Active ticks (drag-bar center tick), grab handles. \
               Responsive-program S0a (#581). One tier up from `border` \
               to preserve contrast headroom.",
@@ -111,7 +116,7 @@ pub const COLOR_TOKENS: &[ColorToken] = &[
     // --- Semantic signals ---
     ColorToken {
         name: "warn",
-        value: "#fbbf24",
+        value: "#e0a93c",
         doc: "Low-confidence signals (e.g. person detection chips). \
               Tailwind amber-400. Responsive-program S0a (#581).",
     },
@@ -136,7 +141,7 @@ pub const COLOR_TOKENS: &[ColorToken] = &[
     },
     ColorToken {
         name: "success_text",
-        value: "#4ade80",
+        value: "#4fb37a",
         doc: "Success banner text.",
     },
     ColorToken {
@@ -363,6 +368,54 @@ mod tests {
                 v,
             );
         }
+    }
+
+    fn value_of(name: &str) -> &'static str {
+        COLOR_TOKENS
+            .iter()
+            .find(|t| t.name == name)
+            .map(|t| t.value)
+            .unwrap_or_else(|| panic!("no colour token `{name}`"))
+    }
+
+    fn airport_ink(step: &str) -> String {
+        let dark = &crate::airport_tokens::AIRPORT_THEMES[0];
+        let alpha = crate::airport_tokens::AIRPORT_INK_STEPS
+            .iter()
+            .find(|(name, _)| *name == step)
+            .map(|(_, alpha)| *alpha)
+            .unwrap_or_else(|| panic!("no ink step `{step}`"));
+        let channel = |i: usize| u8::from_str_radix(&dark.ink[i..i + 2], 16).unwrap_or(0);
+        format!(
+            "rgba({}, {}, {}, {alpha})",
+            channel(1),
+            channel(3),
+            channel(5)
+        )
+    }
+
+    #[test]
+    fn colours_follow_the_airport_dark_theme() {
+        let dark = &crate::airport_tokens::AIRPORT_THEMES[0];
+        assert_eq!(dark.name, "dark");
+        let pairs = [
+            ("bg", dark.base),
+            ("input_bg", dark.base),
+            ("surface", dark.raised),
+            ("surface_alt", dark.float),
+            ("sidebar", dark.side),
+            ("image_canvas", dark.photo),
+            ("text_main", dark.ink),
+            ("border", dark.line),
+            ("primary", crate::airport_tokens::AIRPORT_MARKER),
+            ("warn", dark.changed),
+            ("success_text", dark.done),
+        ];
+        for (name, expected) in pairs {
+            assert_eq!(value_of(name), expected, "{name}");
+        }
+        assert_eq!(value_of("text_muted"), airport_ink("ink_3"));
+        assert_eq!(value_of("border_hi"), airport_ink("ink_4"));
     }
 
     #[test]

@@ -16,31 +16,31 @@ public enum MapleUITokens {
     /// Default panel surface.
     public static let surface: String = "#262524"
     /// Alternate / nested panel surface.
-    public static let surfaceAlt: String = "#2e2c2a"
+    public static let surfaceAlt: String = "#312c27"
     /// Hover state for surface elements.
     public static let surfaceHover: String = "#3a3836"
     /// Sidebar / tree column background.
-    public static let sidebar: String = "#292524"
+    public static let sidebar: String = "#211e1b"
     /// Text-input fill (matches window bg).
     public static let inputBg: String = "#1c1917"
     /// Image-canvas backdrop behind the loupe.
     public static let imageCanvas: String = "#141210"
     /// Primary text color.
-    public static let textMain: String = "#e7e5e4"
+    public static let textMain: String = "#f2efe9"
     /// Secondary / metadata text color.
-    public static let textMuted: String = "#a8a29e"
+    public static let textMuted: String = "rgba(242, 239, 233, 0.64)"
     /// Default border / divider.
-    public static let border: String = "#44403c"
+    public static let border: String = "#39342f"
     /// Active ticks (drag-bar center tick), grab handles. Responsive-program S0a (#581).
     /// One tier up from `border` to preserve contrast headroom.
-    public static let borderHi: String = "#5a5552"
+    public static let borderHi: String = "rgba(242, 239, 233, 0.32)"
     /// Brand primary (selection, primary action).
     public static let primary: String = "#c4493a"
     /// Dimmed primary (hover-of-selected, badge fill).
     public static let primaryDim: String = "#422016"
     /// Low-confidence signals (e.g. person detection chips). Tailwind amber-400.
     /// Responsive-program S0a (#581).
-    public static let warn: String = "#fbbf24"
+    public static let warn: String = "#e0a93c"
     /// Hover overlay (white at 6% opacity).
     public static let bgHover: String = "rgba(255, 255, 255, 0.06)"
     /// Active / pressed overlay (white at 10% opacity).
@@ -48,7 +48,7 @@ public enum MapleUITokens {
     /// Success banner fill.
     public static let successBg: String = "rgba(34, 197, 94, 0.15)"
     /// Success banner text.
-    public static let successText: String = "#4ade80"
+    public static let successText: String = "#4fb37a"
     /// Error banner fill.
     public static let errorBg: String = "rgba(239, 68, 68, 0.15)"
     /// Error banner text.

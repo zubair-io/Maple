@@ -12,26 +12,26 @@ export const MAPLE_UI_COLORS = {
   /** Default panel surface. */
   surface: '#262524',
   /** Alternate / nested panel surface. */
-  surfaceAlt: '#2e2c2a',
+  surfaceAlt: '#312c27',
   /** Hover state for surface elements. */
   surfaceHover: '#3a3836',
   /** Sidebar / tree column background. */
-  sidebar: '#292524',
+  sidebar: '#211e1b',
   /** Text-input fill (matches window bg). */
   inputBg: '#1c1917',
   /** Image-canvas backdrop behind the loupe. */
   imageCanvas: '#141210',
   /** Primary text color. */
-  textMain: '#e7e5e4',
+  textMain: '#f2efe9',
   /** Secondary / metadata text color. */
-  textMuted: '#a8a29e',
+  textMuted: 'rgba(242, 239, 233, 0.64)',
   /** Default border / divider. */
-  border: '#44403c',
+  border: '#39342f',
   /**
    * Active ticks (drag-bar center tick), grab handles. Responsive-program S0a (#581). One tier
    * up from `border` to preserve contrast headroom.
    */
-  borderHi: '#5a5552',
+  borderHi: 'rgba(242, 239, 233, 0.32)',
   /** Brand primary (selection, primary action). */
   primary: '#c4493a',
   /** Dimmed primary (hover-of-selected, badge fill). */
@@ -40,7 +40,7 @@ export const MAPLE_UI_COLORS = {
    * Low-confidence signals (e.g. person detection chips). Tailwind amber-400.
    * Responsive-program S0a (#581).
    */
-  warn: '#fbbf24',
+  warn: '#e0a93c',
   /** Hover overlay (white at 6% opacity). */
   bgHover: 'rgba(255, 255, 255, 0.06)',
   /** Active / pressed overlay (white at 10% opacity). */
@@ -48,7 +48,7 @@ export const MAPLE_UI_COLORS = {
   /** Success banner fill. */
   successBg: 'rgba(34, 197, 94, 0.15)',
   /** Success banner text. */
-  successText: '#4ade80',
+  successText: '#4fb37a',
   /** Error banner fill. */
   errorBg: 'rgba(239, 68, 68, 0.15)',
   /** Error banner text. */

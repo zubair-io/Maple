@@ -24,7 +24,8 @@ pub struct AirportTheme {
     pub shadow: &'static str,
 }
 
-/// Dark is the default: Maple's own warm-stone palette.
+/// Dark is the default: Maple's own warm-stone palette. Its ink is Maple's
+/// editor text colour, so moving Maple onto Airport does not dim it.
 pub const AIRPORT_THEMES: &[AirportTheme] = &[
     AirportTheme {
         name: "dark",
@@ -35,8 +36,8 @@ pub const AIRPORT_THEMES: &[AirportTheme] = &[
         photo: "#141210",
         selected: "#40271f",
         line: "#39342f",
-        ink: "#dddad8",
-        button: "#dddad8",
+        ink: "#f2efe9",
+        button: "#f2efe9",
         on_button: "#1c1917",
         active: "#e2574c",
         changed: "#e0a93c",
