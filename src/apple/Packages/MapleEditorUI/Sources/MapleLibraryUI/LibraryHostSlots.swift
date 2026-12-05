@@ -36,6 +36,10 @@ public struct LibraryHostSlots {
   /// Drawn at the end of the Info pane for the photo it shows: what only
   /// the host knows about that photo.
   public var infoAccessory: (@MainActor (AssetRef) -> AnyView)?
+  /// `true` leaves Maple's Photos Library section out of the sources tree,
+  /// for a host that offers the device library from its own section. That
+  /// host's row is then the way to the permission panel (#2454).
+  public var hidesPhotosSection: Bool
 
   public init(
     folderHeader: (@MainActor (URL) -> AnyView)? = nil,
@@ -45,7 +49,8 @@ public struct LibraryHostSlots {
     selectedFolderAccessory: (@MainActor (URL, Int) -> AnyView)? = nil,
     sourceSections: (@MainActor (Binding<LibrarySelection>) -> AnyView)? = nil,
     leadingSourceSections: (@MainActor (Binding<LibrarySelection>) -> AnyView)? = nil,
-    infoAccessory: (@MainActor (AssetRef) -> AnyView)? = nil
+    infoAccessory: (@MainActor (AssetRef) -> AnyView)? = nil,
+    hidesPhotosSection: Bool = false
   ) {
     self.folderHeader = folderHeader
     self.hidesSubfolders = hidesSubfolders
@@ -55,6 +60,7 @@ public struct LibraryHostSlots {
     self.sourceSections = sourceSections
     self.leadingSourceSections = leadingSourceSections
     self.infoAccessory = infoAccessory
+    self.hidesPhotosSection = hidesPhotosSection
   }
 
   /// The folder the header is for: the local folder on screen, when the host
