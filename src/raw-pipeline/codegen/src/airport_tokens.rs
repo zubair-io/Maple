@@ -5,8 +5,9 @@
 //! `[data-airport-theme='dark']`, light on `[data-airport-theme='light']`.
 
 use raw_core::airport_tokens::{
-    AirportTheme, AIRPORT_INK_STEPS, AIRPORT_MARKER, AIRPORT_MOTION, AIRPORT_PANORAMA,
-    AIRPORT_RADIUS, AIRPORT_SCRIM, AIRPORT_SPACE, AIRPORT_TARGET, AIRPORT_THEMES, AIRPORT_TYPE,
+    AirportTheme, AIRPORT_INK_STEPS, AIRPORT_MARKER, AIRPORT_MOTION, AIRPORT_OVER_PHOTO,
+    AIRPORT_PANORAMA, AIRPORT_RADIUS, AIRPORT_SCRIM, AIRPORT_SPACE, AIRPORT_TARGET, AIRPORT_THEMES,
+    AIRPORT_TYPE,
 };
 
 use crate::camel_case;
@@ -73,8 +74,15 @@ pub fn emit_swift() -> String {
         ));
     }
     s.push_str(&format!(
-        "    public static let marker = \"{AIRPORT_MARKER}\"\n    public static let scrim = \"{AIRPORT_SCRIM}\"\n\n"
+        "    public static let marker = \"{AIRPORT_MARKER}\"\n    public static let scrim = \"{AIRPORT_SCRIM}\"\n"
     ));
+    for (name, value) in AIRPORT_OVER_PHOTO {
+        s.push_str(&format!(
+            "    public static let {} = \"{value}\"\n",
+            camel_case(&format!("over_photo_{name}"))
+        ));
+    }
+    s.push('\n');
     for (name, alpha) in AIRPORT_INK_STEPS {
         s.push_str(&format!(
             "    public static let {}: Double = {}\n",
@@ -141,8 +149,13 @@ pub fn emit_ts() -> String {
     }
     s.push_str("} as const;\n\nexport type AirportThemeName = keyof typeof AIRPORT_THEMES;\n\n");
     s.push_str(&format!(
-        "export const AIRPORT_MARKER = '{AIRPORT_MARKER}';\nexport const AIRPORT_SCRIM = '{AIRPORT_SCRIM}';\n\n"
+        "export const AIRPORT_MARKER = '{AIRPORT_MARKER}';\nexport const AIRPORT_SCRIM = '{AIRPORT_SCRIM}';\n"
     ));
+    s.push_str("export const AIRPORT_OVER_PHOTO = {\n");
+    for (name, value) in AIRPORT_OVER_PHOTO {
+        s.push_str(&format!("  {}: '{value}',\n", camel_case(name)));
+    }
+    s.push_str("} as const;\n\n");
     s.push_str("export const AIRPORT_INK = {\n");
     for (name, alpha) in AIRPORT_INK_STEPS {
         s.push_str(&format!("  {}: {},\n", camel_case(name), number(*alpha)));
@@ -214,6 +227,9 @@ pub fn emit_scss() -> String {
     s.push_str(&format!(
         "\n:root {{\n  --airport-marker: {AIRPORT_MARKER};\n  --airport-scrim: {AIRPORT_SCRIM};\n"
     ));
+    for (name, value) in AIRPORT_OVER_PHOTO {
+        s.push_str(&format!("  --airport-over-photo-{name}: {value};\n"));
+    }
     for r in AIRPORT_TYPE {
         let n = kebab(r.name);
         let family = if r.family == "Lato" {

@@ -151,7 +151,7 @@
     @if (!loading()) {
       <div class="absolute inset-0 flex items-center justify-center z-[6] pointer-events-none">
         <div
-          class="flex flex-col items-center gap-2 bg-black/60 border-[0.5px] border-white/15 rounded-[14px] px-5 py-3.5 backdrop-blur-[6px]"
+          class="flex flex-col items-center gap-2 bg-over-photo border-[0.5px] border-over-photo-edge rounded-[14px] px-5 py-3.5 backdrop-blur-[6px]"
           role="progressbar"
           aria-label="Downloading image"
           [attr.aria-valuemin]="0"
@@ -189,7 +189,7 @@
   @if (deepDenoiseProgress(); as dn) {
     <div class="absolute inset-0 flex items-center justify-center z-[7] pointer-events-none">
       <div
-        class="flex flex-col items-center gap-2 bg-black/60 border-[0.5px] border-white/15 rounded-[14px] px-5 py-3.5 backdrop-blur-[6px]"
+        class="flex flex-col items-center gap-2 bg-over-photo border-[0.5px] border-over-photo-edge rounded-[14px] px-5 py-3.5 backdrop-blur-[6px]"
         role="progressbar"
         aria-label="Deep denoise"
         data-testid="deep-denoise-progress"
@@ -214,7 +214,7 @@
   @if (loading()) {
     <div class="absolute inset-0 flex items-center justify-center z-[6] pointer-events-none">
       <div
-        class="bg-black/60 border-[0.5px] border-white/15 rounded-[20px] px-3.5 py-1.5 font-sans text-[11px] text-white/70 backdrop-blur-[6px]"
+        class="bg-over-photo border-[0.5px] border-over-photo-edge rounded-[20px] px-3.5 py-1.5 font-sans text-[11px] text-over-photo-ink/70 backdrop-blur-[6px]"
       >
         Decoding RAW...
       </div>
@@ -228,7 +228,7 @@
   @if (byteLoadError(); as err) {
     <div class="absolute inset-0 flex items-center justify-center z-[8]" role="alert">
       <div
-        class="flex flex-col items-center gap-2.5 bg-black/70 border-[0.5px] border-white/15 rounded-[14px] px-5 py-4 backdrop-blur-[6px]"
+        class="flex flex-col items-center gap-2.5 bg-over-photo border-[0.5px] border-over-photo-edge rounded-[14px] px-5 py-4 backdrop-blur-[6px]"
         data-testid="byte-load-error"
       >
         <span class="font-sans text-[12px] text-white/85 text-center max-w-[240px]">

@@ -74,6 +74,11 @@
   --color-scrim: var(--airport-scrim);
   --shadow-float: var(--airport-shadow);
 
+  /* Airport: badges, HUDs and notices over the photo, fixed in every theme */
+  --color-over-photo: var(--airport-over-photo-plate);
+  --color-over-photo-edge: var(--airport-over-photo-edge);
+  --color-over-photo-ink: var(--airport-over-photo-ink);
+
   /* Typography — bundled per docs/design/responsive-program/s0-primitives.md §3.3 */
   --font-sans:
     'Lato', -apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Helvetica Neue', sans-serif;
