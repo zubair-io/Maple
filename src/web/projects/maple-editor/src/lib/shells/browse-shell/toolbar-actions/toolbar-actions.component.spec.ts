@@ -3,7 +3,7 @@
 // presentation, server-action projection, and shared action outputs.
 
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { Component, signal } from '@angular/core';
 
 import { ToolbarActionsComponent } from './toolbar-actions.component';
@@ -53,11 +53,24 @@ describe('ToolbarActionsComponent', () => {
     fixture.detectChanges();
   });
 
+  afterEach(() => {
+    document.querySelectorAll('.cdk-overlay-container').forEach((c) => c.remove());
+  });
+
   function el(): HTMLElement {
     return fixture.nativeElement as HTMLElement;
   }
 
+  it('hides the settings pills until something is selected', () => {
+    expect(el().querySelector('[aria-label="Copy settings"]')).toBeNull();
+    expect(el().querySelector('[aria-label="Paste settings"]')).toBeNull();
+    expect(el().querySelector('[aria-label="Sync settings"]')).toBeNull();
+    expect(el().querySelector('[aria-label="Select"]')).not.toBeNull();
+  });
+
   it('renders the inline pill row (no kebab) when not collapsed', () => {
+    host.selectedCount.set(1);
+    fixture.detectChanges();
     expect(el().querySelector('[data-testid="toolbar-overflow-toggle"]')).toBeNull();
     expect(el().querySelector('[aria-label="Copy settings"]')).not.toBeNull();
     expect(el().querySelector('[aria-label="Sync settings"]')).not.toBeNull();
@@ -70,6 +83,7 @@ describe('ToolbarActionsComponent', () => {
   it('collapses into a kebab menu that opens on toggle and closes on pill click', () => {
     host.collapsed.set(true);
     host.canCopySettings.set(true);
+    host.selectedCount.set(1);
     fixture.detectChanges();
 
     const toggle = el().querySelector(
@@ -81,20 +95,21 @@ describe('ToolbarActionsComponent', () => {
 
     toggle.click();
     fixture.detectChanges();
-    expect(el().querySelector('[data-testid="toolbar-overflow-menu"]')).not.toBeNull();
+    expect(document.querySelector('[data-testid="toolbar-overflow-menu"]')).not.toBeNull();
 
-    const copyBtn = el().querySelector('[aria-label="Copy settings"]') as HTMLButtonElement;
+    const copyBtn = document.querySelector('[aria-label="Copy settings"]') as HTMLButtonElement;
     expect(copyBtn).not.toBeNull();
     copyBtn.click();
     fixture.detectChanges();
 
     expect(host.copySettingsCount()).toBe(1);
-    expect(el().querySelector('[data-testid="toolbar-overflow-menu"]')).toBeNull();
+    expect(document.querySelector('[data-testid="toolbar-overflow-menu"]')).toBeNull();
   });
 
   it('emits openPasteDialog / syncSettings from their own pills', () => {
     host.canPasteSettings.set(true);
     host.canSyncSettings.set(true);
+    host.selectedCount.set(2);
     fixture.detectChanges();
 
     (el().querySelector('[aria-label="Paste settings"]') as HTMLButtonElement).click();

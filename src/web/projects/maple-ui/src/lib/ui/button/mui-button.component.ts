@@ -142,7 +142,7 @@ export class MuiButtonComponent {
    * pair rather than a static `justify-center` racing a conditional
    * `justify-start`. */
   readonly layoutClasses = computed(() =>
-    this.fullWidth() ? 'w-full justify-start' : 'justify-center',
+    this.fullWidth() ? 'w-full justify-start text-left' : 'justify-center',
   );
 
   /** `active`/`toggled` win over the variant's own color regardless of which
