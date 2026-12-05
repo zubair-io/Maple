@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { MuiPopoverComponent, type MuiPopoverPlacement } from './mui-popover.component';
 
@@ -153,5 +153,17 @@ describe('MuiPopoverComponent', () => {
     document.body.click();
     escape();
     expect(fixture.componentInstance.closeCount).toBe(0);
+  });
+
+  it('stops following its anchor when destroyed while open', async () => {
+    const fixture = render();
+    fixture.componentInstance.open.set(true);
+    fixture.detectChanges();
+    await Promise.resolve();
+    const remove = vi.spyOn(document, 'removeEventListener');
+
+    fixture.destroy();
+    expect(remove).toHaveBeenCalledWith('scroll', expect.any(Function), { capture: true });
+    remove.mockRestore();
   });
 });

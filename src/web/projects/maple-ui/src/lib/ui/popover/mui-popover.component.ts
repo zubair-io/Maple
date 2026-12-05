@@ -13,6 +13,7 @@ import {
   Component,
   ElementRef,
   computed,
+  DestroyRef,
   inject,
   input,
   output,
@@ -114,6 +115,12 @@ export class MuiPopoverComponent {
 
   private returnFocusTo: HTMLElement | null = null;
   private stopFollowing: (() => void) | null = null;
+
+  constructor() {
+    // CDK drops its detach subscription before disposing, so a popover
+    // destroyed while open never sees `detach`.
+    inject(DestroyRef).onDestroy(() => this.stopFollowing?.());
+  }
 
   onAttach(): void {
     this.returnFocusTo =

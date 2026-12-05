@@ -121,6 +121,7 @@ export class MuiContextMenuComponent {
   }
 
   focusFirstRow(): void {
+    this.openSubmenus = 0;
     this.rootMenu()?.focusFirstItem('program');
   }
 
@@ -128,8 +129,9 @@ export class MuiContextMenuComponent {
   // inline root menu never counts as open. Open the first submenu here;
   // after that CDK and its menu aim handle hovering, so a diagonal move
   // across other rows keeps the open submenu.
-  openOnHover(trigger: CdkMenuTrigger, fromRoot: boolean): void {
-    if (!fromRoot || this.openSubmenus > 0 || this.modality.mostRecentModality === 'touch') return;
+  openOnHover(trigger: CdkMenuTrigger, item: MuiContextMenuItem, fromRoot: boolean): void {
+    if (!fromRoot || item.disabled || this.openSubmenus > 0) return;
+    if (this.modality.mostRecentModality === 'touch') return;
     trigger.open();
   }
 
