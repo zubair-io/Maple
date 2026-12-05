@@ -5,7 +5,10 @@
   (closeRequested)="closeRequested.emit()"
   (opened)="focusFirstRow()"
 >
-  <ng-container *ngTemplateOutlet="menu; context: { $implicit: entries(), root: true }" />
+  <!-- Built only while open, so closing the menu also closes its submenus. -->
+  @if (open()) {
+    <ng-container *ngTemplateOutlet="menu; context: { $implicit: entries(), root: true }" />
+  }
 </mui-popover>
 
 <!-- One template for the root menu and every submenu: CDK menu finds its
@@ -32,10 +35,10 @@
             class="item has-submenu mui-chrome-menu-item-base hover:bg-bg-hover focus-visible:bg-bg-hover aria-disabled:hover:bg-transparent aria-expanded:bg-bg-hover aria-disabled:cursor-not-allowed aria-disabled:opacity-45"
             cdkMenuItem
             #trigger="cdkMenuTriggerFor"
-            (mouseenter)="openOnHover(trigger, root)"
+            (mouseenter)="openOnHover(trigger, item, root)"
             (cdkMenuOpened)="submenuOpened(root)"
             (cdkMenuClosed)="submenuClosed(root)"
-            [cdkMenuTriggerFor]="menu"
+            [cdkMenuTriggerFor]="item.disabled ? null : menu"
             [cdkMenuPosition]="submenuPositions"
             [cdkMenuTriggerData]="{ $implicit: item.children, root: false }"
             [cdkMenuItemDisabled]="item.disabled ?? false"

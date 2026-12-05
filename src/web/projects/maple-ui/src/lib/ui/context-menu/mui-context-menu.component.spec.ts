@@ -19,6 +19,12 @@ const ENTRIES: readonly MuiContextMenuEntry[] = [
   { divider: true },
   { id: 'delete', label: 'Delete', icon: 'trash', destructive: true },
   { id: 'locked', label: 'Locked', disabled: true },
+  {
+    id: 'archive',
+    label: 'Archive to',
+    disabled: true,
+    children: [{ id: 'archive-old', label: 'Old' }],
+  },
 ];
 
 @Component({
@@ -78,7 +84,7 @@ describe('MuiContextMenuComponent', () => {
     render();
     const items = rootItems();
     expect(rootMenu().getAttribute('role')).toBe('menu');
-    expect(items.length).toBe(5);
+    expect(items.length).toBe(6);
     expect(items.every((item) => item.getAttribute('role') === 'menuitem')).toBe(true);
     expect(rootMenu().querySelectorAll('mui-divider').length).toBe(1);
     expect(items[3].className).toContain('destructive');
@@ -108,8 +114,8 @@ describe('MuiContextMenuComponent', () => {
     expect(document.activeElement).toBe(items[1]);
     // Disabled rows stay focusable (WAI-ARIA menu pattern) but never select.
     key(items[1], 'End', 35);
-    expect(document.activeElement).toBe(items[4]);
-    expect(items[4].getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(items[5]);
+    expect(items[5].getAttribute('aria-disabled')).toBe('true');
   });
 
   it('opens a submenu beside its row and selects from it', () => {
@@ -151,5 +157,26 @@ describe('MuiContextMenuComponent', () => {
     const event = new KeyboardEvent('keydown', { key: 'Shift', bubbles: true, cancelable: true });
     submenu.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(false);
+  });
+
+  it('never opens the submenu of a disabled row', () => {
+    const fixture = render();
+    const archive = rootItems()[5];
+    archive.dispatchEvent(new MouseEvent('mouseenter'));
+    archive.click();
+    key(archive, 'ArrowRight', 39);
+    fixture.detectChanges();
+    expect(document.querySelector('.mui-context-submenu')).toBeNull();
+  });
+
+  it('closes an open submenu when the menu closes', () => {
+    const fixture = render();
+    rootItems()[2].click();
+    fixture.detectChanges();
+    expect(document.querySelector('.mui-context-submenu')).toBeTruthy();
+
+    fixture.componentInstance.open.set(false);
+    fixture.detectChanges();
+    expect(document.querySelector('.mui-context-submenu')).toBeNull();
   });
 });
