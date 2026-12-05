@@ -1,7 +1,7 @@
 import { Component, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import type { ComponentFixture } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { MuiCommandMenuComponent, type MuiCommandItem } from './mui-command-menu.component';
 
@@ -36,13 +36,18 @@ function render(): ComponentFixture<HostComponent> {
   return fixture;
 }
 
+afterEach(() => {
+  TestBed.resetTestingModule();
+  document.querySelectorAll('.cdk-overlay-container').forEach((el) => el.remove());
+});
+
 describe('MuiCommandMenuComponent', () => {
   it('lists every command unfiltered, with the first row active', () => {
     const fixture = render();
     fixture.componentInstance.open.set(true);
     fixture.detectChanges();
 
-    const items = fixture.nativeElement.querySelectorAll('.item');
+    const items = document.querySelectorAll('.item');
     expect(items.length).toBe(3);
     expect(items[0].className).toContain('active');
   });
@@ -52,12 +57,12 @@ describe('MuiCommandMenuComponent', () => {
     fixture.componentInstance.open.set(true);
     fixture.detectChanges();
 
-    const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
+    const input = document.querySelector('input') as HTMLInputElement;
     input.value = 'cop';
     input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
-    const items = fixture.nativeElement.querySelectorAll('.item');
+    const items = document.querySelectorAll('.item');
     expect(items.length).toBe(1);
     expect(items[0].textContent).toContain('Copy settings');
   });
@@ -67,15 +72,13 @@ describe('MuiCommandMenuComponent', () => {
     fixture.componentInstance.open.set(true);
     fixture.detectChanges();
 
-    const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
+    const input = document.querySelector('input') as HTMLInputElement;
     input.value = 'zzz';
     input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('.item')).toBeNull();
-    expect(fixture.nativeElement.querySelector('.empty')?.textContent).toContain(
-      'No matching commands',
-    );
+    expect(document.querySelector('.item')).toBeNull();
+    expect(document.querySelector('.empty')?.textContent).toContain('No matching commands');
   });
 
   it('selects the active filtered command on Enter', () => {
@@ -83,12 +86,12 @@ describe('MuiCommandMenuComponent', () => {
     fixture.componentInstance.open.set(true);
     fixture.detectChanges();
 
-    const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
+    const input = document.querySelector('input') as HTMLInputElement;
     input.value = 'c';
     input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
 
-    const menu = fixture.nativeElement.querySelector('.mui-command-menu') as HTMLElement;
+    const menu = document.querySelector('.mui-command-menu') as HTMLElement;
     menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     menu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
 
@@ -101,17 +104,17 @@ describe('MuiCommandMenuComponent', () => {
     const fixture = render();
     fixture.componentInstance.open.set(true);
     fixture.detectChanges();
-    const input = fixture.nativeElement.querySelector('input') as HTMLInputElement;
+    const input = document.querySelector('input') as HTMLInputElement;
     input.value = 'crop';
     input.dispatchEvent(new Event('input'));
     fixture.detectChanges();
-    expect(fixture.nativeElement.querySelectorAll('.item').length).toBe(1);
+    expect(document.querySelectorAll('.item').length).toBe(1);
 
     fixture.componentInstance.open.set(false);
     fixture.detectChanges();
     fixture.componentInstance.open.set(true);
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelectorAll('.item').length).toBe(3);
+    expect(document.querySelectorAll('.item').length).toBe(3);
   });
 });

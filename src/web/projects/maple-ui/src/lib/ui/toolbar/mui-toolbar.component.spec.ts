@@ -1,5 +1,5 @@
 import { TestBed } from '@angular/core/testing';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 
 import { MuiToolbarComponent, type MuiToolbarEntry } from './mui-toolbar.component';
 
@@ -10,6 +10,11 @@ const ENTRIES: readonly MuiToolbarEntry[] = [
   { id: 'export', icon: 'export', label: 'Export' },
   { id: 'settings', icon: 'gear', label: 'Settings' },
 ];
+
+afterEach(() => {
+  TestBed.resetTestingModule();
+  document.querySelectorAll('.cdk-overlay-container').forEach((el) => el.remove());
+});
 
 describe('MuiToolbarComponent', () => {
   it('renders every entry inline with no overflow button when maxVisible is unset', () => {
@@ -58,7 +63,7 @@ describe('MuiToolbarComponent', () => {
     fixture.componentInstance.overflowOpen.set(true);
     fixture.detectChanges();
 
-    const overflowItem = fixture.nativeElement.querySelector('.overflow-item') as HTMLButtonElement;
+    const overflowItem = document.querySelector('.overflow-item') as HTMLButtonElement;
     overflowItem.click();
 
     expect(selected).toBe('export');
