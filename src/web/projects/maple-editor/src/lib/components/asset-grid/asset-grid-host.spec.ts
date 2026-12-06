@@ -143,6 +143,33 @@ describe('AssetGridComponent — a host may give photos a right-click menu', () 
     expect(ran).toEqual([['lib:2026/a1', 'open']]);
   });
 
+  it('gives focus back to the right-clicked tile when the menu closes', () => {
+    const { component } = grid([], hostMenu);
+    const tile = document.createElement('div');
+    const cell = document.createElement('button');
+    const image = document.createElement('img');
+    cell.append(image);
+    tile.append(cell);
+    document.body.append(tile);
+    try {
+      const event = {
+        target: image,
+        currentTarget: tile,
+        clientX: 40,
+        clientY: 60,
+        preventDefault: vi.fn(),
+      } as unknown as MouseEvent;
+      component.onTileContextMenu(photo('lib:2026/a1'), event);
+      (document.activeElement as HTMLElement | null)?.blur();
+
+      component.closeTileMenu();
+
+      expect(document.activeElement).toBe(cell);
+    } finally {
+      tile.remove();
+    }
+  });
+
   it('keeps a selection that already holds the photo', () => {
     const { component, selectAsset } = grid(['lib:2026/a1', 'lib:2026/a2'], hostMenu);
     component.onTileContextMenu(photo('lib:2026/a1'), rightClick());

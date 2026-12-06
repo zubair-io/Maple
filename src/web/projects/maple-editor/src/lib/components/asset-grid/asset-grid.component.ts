@@ -48,6 +48,15 @@ import { TRASH_CAPABILITY } from '../../workspace/capabilities/trash-capability'
 import { ASSET_OPEN_HANDLER } from './asset-open-handler';
 import { ASSET_CONTEXT_MENU } from './asset-context-menu';
 
+function focusTarget(e: MouseEvent): HTMLElement | null {
+  const from = (e.target instanceof Element ? e.target : null) ?? e.currentTarget;
+  if (!(from instanceof Element)) return null;
+  return (
+    from.closest<HTMLElement>('button, [role="button"], [tabindex]:not([tabindex="-1"])') ??
+    (from instanceof HTMLElement ? from : null)
+  );
+}
+
 /** `full` is Maple's toolbar. `compact` fits a one-column grid: sort and
  * filter as icon buttons and the bare count. `hidden` leaves it out. */
 export type AssetGridToolbarMode = 'full' | 'compact' | 'hidden';
@@ -144,6 +153,7 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
     y: number;
     entries: readonly MuiContextMenuEntry[];
   } | null>(null);
+  private tileMenuReturnFocus: HTMLElement | null = null;
   private readonly injector = inject(Injector);
   protected readonly dragMove = inject(DRAG_MOVE_CAPABILITY);
   private readonly trash = inject(TRASH_CAPABILITY);
@@ -429,13 +439,23 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
     if (entries.length === 0) return;
     e.preventDefault();
     if (!this.state.selectedAssetIds().has(asset.id)) this.state.selectAsset(asset.id);
+    this.tileMenuReturnFocus = focusTarget(e);
     this.tileMenu.set({ asset, x: e.clientX, y: e.clientY, entries });
   }
 
   runTileMenu(id: string): void {
     const menu = this.tileMenu();
-    this.tileMenu.set(null);
+    this.closeTileMenu();
     if (menu) this.contextMenu?.run(menu.asset, id);
+  }
+
+  // The menu's popover is destroyed rather than detached, so its own focus
+  // restore never runs: the right-clicked tile takes focus back here.
+  closeTileMenu(): void {
+    const tile = this.tileMenuReturnFocus;
+    this.tileMenuReturnFocus = null;
+    this.tileMenu.set(null);
+    tile?.focus();
   }
 
   /**
