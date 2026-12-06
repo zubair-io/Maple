@@ -10,6 +10,7 @@ import { STORAGE_KEYS, TypedStorage } from '@maple-ui/util';
 
 import { AssetGridComponent, type AssetGridToolbarMode } from './asset-grid.component';
 import { ASSET_OPEN_HANDLER, provideAssetOpenHandler } from './asset-open-handler';
+import { provideAssetContextMenu } from './asset-context-menu';
 import { LibraryStateService } from '../../state/library-state.service';
 import type { CullFilter } from '../../state/browse-preferences.service';
 import type { Asset, AssetId } from '../../models/asset';
@@ -91,6 +92,61 @@ describe('AssetGridComponent — a host may handle a photo open', () => {
 
     expect(TestBed.inject(HostCards).opened).toEqual([]);
     expect(navigate).not.toHaveBeenCalled();
+  });
+});
+
+describe('AssetGridComponent — a host may give photos a right-click menu', () => {
+  function grid(selected: readonly string[], ...providers: unknown[]) {
+    const selectAsset = vi.fn();
+    TestBed.configureTestingModule({
+      providers: [
+        {
+          provide: LibraryStateService,
+          useValue: { selectAsset, selectedAssetIds: () => new Set(selected) },
+        },
+        { provide: Router, useValue: { navigate: vi.fn() } },
+        ...(providers as never[]),
+      ],
+    });
+    return {
+      component: TestBed.runInInjectionContext(() => new AssetGridComponent()),
+      selectAsset,
+    };
+  }
+
+  const ran: [AssetId, string][] = [];
+  const hostMenu = provideAssetContextMenu(() => ({
+    entries: () => [{ id: 'open', label: 'Open' }],
+    run: (asset, id) => ran.push([asset.id, id]),
+  }));
+  const rightClick = () =>
+    ({ clientX: 40, clientY: 60, preventDefault: vi.fn() }) as unknown as MouseEvent;
+
+  beforeEach(() => (ran.length = 0));
+
+  it('leaves the browser menu alone without a host menu', () => {
+    const { component, selectAsset } = grid([]);
+    const event = rightClick();
+    component.onTileContextMenu(photo('lib:2026/a1'), event);
+    expect(event.preventDefault).not.toHaveBeenCalled();
+    expect(selectAsset).not.toHaveBeenCalled();
+  });
+
+  it('opens the host menu at the pointer and selects the photo', () => {
+    const { component, selectAsset } = grid([], hostMenu);
+    const event = rightClick();
+    component.onTileContextMenu(photo('lib:2026/a1'), event);
+    expect(event.preventDefault).toHaveBeenCalled();
+    expect(selectAsset).toHaveBeenCalledWith('lib:2026/a1');
+
+    component.runTileMenu('open');
+    expect(ran).toEqual([['lib:2026/a1', 'open']]);
+  });
+
+  it('keeps a selection that already holds the photo', () => {
+    const { component, selectAsset } = grid(['lib:2026/a1', 'lib:2026/a2'], hostMenu);
+    component.onTileContextMenu(photo('lib:2026/a1'), rightClick());
+    expect(selectAsset).not.toHaveBeenCalled();
   });
 });
 

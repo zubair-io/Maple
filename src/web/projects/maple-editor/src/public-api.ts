@@ -149,6 +149,7 @@ export * from './lib/components/folder-tree/folder-trash-confirm-dialog.componen
 export * from './lib/components/folder-tree/folder-name-validation';
 export * from './lib/components/asset-grid/asset-grid.component';
 export * from './lib/components/asset-grid/asset-open-handler';
+export * from './lib/components/asset-grid/asset-context-menu';
 export * from './lib/components/asset-thumb/asset-thumb.component';
 export * from './lib/components/inline-rename-field/inline-rename-field.component';
 export * from './lib/components/drop-zone/drop-zone.component';
