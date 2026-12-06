@@ -211,6 +211,43 @@ describe('AssetGridComponent — a host may give photos a right-click menu', () 
     }
   });
 
+  it('opens a new menu at the new pointer on a right-click on another photo', () => {
+    const { component } = grid([], hostMenu);
+    const dom = tileWithCell();
+    const other = document.createElement('button');
+    document.body.append(other);
+    try {
+      component.tileMenu.open(photo('lib:2026/a1'), dom.event);
+      const first = component.tileMenu.shownList()[0];
+      dom.row.focus();
+      // The overlay sees the second right-click as a click outside and
+      // closes the first menu before the photo opens its own.
+      component.tileMenu.close();
+      const second = {
+        target: other,
+        currentTarget: other,
+        clientX: 300,
+        clientY: 200,
+        preventDefault: vi.fn(),
+      } as unknown as MouseEvent;
+      component.tileMenu.open(photo('lib:2026/a2'), second);
+
+      const shown = component.tileMenu.shownList();
+      expect(shown).toHaveLength(1);
+      // A different open, so the keyed view is built again at the new pointer.
+      expect(shown[0]).not.toBe(first);
+      expect([shown[0].asset.id, shown[0].x, shown[0].y]).toEqual(['lib:2026/a2', 300, 200]);
+
+      // Escape now gives focus to the second photo.
+      dom.row.focus();
+      component.tileMenu.close();
+      expect(document.activeElement).toBe(other);
+    } finally {
+      dom.remove();
+      other.remove();
+    }
+  });
+
   it('keeps a selection that already holds the photo', () => {
     const { component, selectAsset } = grid(['lib:2026/a1', 'lib:2026/a2'], hostMenu);
     component.tileMenu.open(photo('lib:2026/a1'), rightClick());
