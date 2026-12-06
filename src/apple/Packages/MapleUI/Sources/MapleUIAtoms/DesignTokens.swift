@@ -29,6 +29,30 @@ extension Color {
         }
     }
 
+    /// A colour that resolves to `dark` in a dark appearance and `light`
+    /// otherwise. A token with the same value in both stays a plain colour.
+    init(muiDark dark: String, light: String) {
+        guard dark != light else {
+            self.init(muiToken: dark)
+            return
+        }
+        #if canImport(UIKit)
+        let darkColor = UIColor(Color(muiToken: dark))
+        let lightColor = UIColor(Color(muiToken: light))
+        self.init(uiColor: UIColor { traits in
+            traits.userInterfaceStyle == .dark ? darkColor : lightColor
+        })
+        #elseif canImport(AppKit)
+        let darkColor = NSColor(Color(muiToken: dark))
+        let lightColor = NSColor(Color(muiToken: light))
+        self.init(nsColor: NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? darkColor : lightColor
+        })
+        #else
+        self.init(muiToken: dark)
+        #endif
+    }
+
     init(muiHex hex: String) {
         let c = Self.parseMuiHex(hex)
         self.init(red: c.r, green: c.g, blue: c.b)
@@ -74,39 +98,39 @@ extension Color {
 public enum MuiTokens {
     // MARK: Colors
 
-    public static let bg = Color(muiToken: MapleUITokens.bg)
-    public static let surface = Color(muiToken: MapleUITokens.surface)
-    public static let surfaceAlt = Color(muiToken: MapleUITokens.surfaceAlt)
-    public static let surfaceHover = Color(muiToken: MapleUITokens.surfaceHover)
-    public static let sidebar = Color(muiToken: MapleUITokens.sidebar)
-    public static let inputBg = Color(muiToken: MapleUITokens.inputBg)
-    public static let imageCanvas = Color(muiToken: MapleUITokens.imageCanvas)
+    public static let bg = Color(muiDark: MapleUITokens.bg, light: MapleUITokens.Light.bg)
+    public static let surface = Color(muiDark: MapleUITokens.surface, light: MapleUITokens.Light.surface)
+    public static let surfaceAlt = Color(muiDark: MapleUITokens.surfaceAlt, light: MapleUITokens.Light.surfaceAlt)
+    public static let surfaceHover = Color(muiDark: MapleUITokens.surfaceHover, light: MapleUITokens.Light.surfaceHover)
+    public static let sidebar = Color(muiDark: MapleUITokens.sidebar, light: MapleUITokens.Light.sidebar)
+    public static let inputBg = Color(muiDark: MapleUITokens.inputBg, light: MapleUITokens.Light.inputBg)
+    public static let imageCanvas = Color(muiDark: MapleUITokens.imageCanvas, light: MapleUITokens.Light.imageCanvas)
 
-    public static let textMain = Color(muiToken: MapleUITokens.textMain)
-    public static let textMuted = Color(muiToken: MapleUITokens.textMuted)
+    public static let textMain = Color(muiDark: MapleUITokens.textMain, light: MapleUITokens.Light.textMain)
+    public static let textMuted = Color(muiDark: MapleUITokens.textMuted, light: MapleUITokens.Light.textMuted)
 
-    public static let border = Color(muiToken: MapleUITokens.border)
-    public static let borderHi = Color(muiToken: MapleUITokens.borderHi)
+    public static let border = Color(muiDark: MapleUITokens.border, light: MapleUITokens.Light.border)
+    public static let borderHi = Color(muiDark: MapleUITokens.borderHi, light: MapleUITokens.Light.borderHi)
 
-    public static let primary = Color(muiToken: MapleUITokens.primary)
-    public static let primaryDim = Color(muiToken: MapleUITokens.primaryDim)
+    public static let primary = Color(muiDark: MapleUITokens.primary, light: MapleUITokens.Light.primary)
+    public static let primaryDim = Color(muiDark: MapleUITokens.primaryDim, light: MapleUITokens.Light.primaryDim)
     /// Airport's selection ring, focus ring and current filmstrip frame.
     public static let marker = Color(muiHex: AirportTokens.marker)
 
-    public static let warn = Color(muiToken: MapleUITokens.warn)
+    public static let warn = Color(muiDark: MapleUITokens.warn, light: MapleUITokens.Light.warn)
 
-    public static let bgHover = Color(muiToken: MapleUITokens.bgHover)
-    public static let bgActive = Color(muiToken: MapleUITokens.bgActive)
+    public static let bgHover = Color(muiDark: MapleUITokens.bgHover, light: MapleUITokens.Light.bgHover)
+    public static let bgActive = Color(muiDark: MapleUITokens.bgActive, light: MapleUITokens.Light.bgActive)
 
     // `successBg`/`errorBg` match MapleCore's own DesignTokens.swift: no
     // dedicated fill token exists yet in `ui_tokens.rs` (flagged in
     // button.md's Variants section), so these stay system-color-derived
     // rather than each atom guessing an alpha independently.
     public static let successBg = Color.green.opacity(0.15)
-    public static let successText = Color(muiToken: MapleUITokens.successText)
+    public static let successText = Color(muiDark: MapleUITokens.successText, light: MapleUITokens.Light.successText)
     public static let errorBg = Color.red.opacity(0.15)
-    public static let errorText = Color(muiToken: MapleUITokens.errorText)
-    public static let star = Color(muiToken: MapleUITokens.star)
+    public static let errorText = Color(muiDark: MapleUITokens.errorText, light: MapleUITokens.Light.errorText)
+    public static let star = Color(muiDark: MapleUITokens.star, light: MapleUITokens.Light.star)
 
     // MARK: Radius
 

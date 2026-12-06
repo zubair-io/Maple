@@ -58,6 +58,8 @@ public struct EditorView: View {
       )
       .environment(\.mapleLayout, layout.density)
     }
+    // The photo editor and preview keep the dark Pro palette in a light app.
+    .environment(\.colorScheme, .dark)
   }
 }
 

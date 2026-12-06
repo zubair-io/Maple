@@ -15,35 +15,35 @@ import MapleEditModel
 
 public struct MapleTokens {
     // Surfaces (sourced from raw_core::ui_tokens::COLOR_TOKENS via UITokens.swift)
-    public static let bg            = Color(token: MapleUITokens.bg)
-    public static let surface       = Color(token: MapleUITokens.surface)
-    public static let surfaceAlt    = Color(token: MapleUITokens.surfaceAlt)
-    public static let surfaceHover  = Color(token: MapleUITokens.surfaceHover)
-    public static let sidebar       = Color(token: MapleUITokens.sidebar)
-    public static let inputBg       = Color(token: MapleUITokens.inputBg)
-    public static let imageCanvas   = Color(token: MapleUITokens.imageCanvas)
+    public static let bg            = Color(tokenDark: MapleUITokens.bg, light: MapleUITokens.Light.bg)
+    public static let surface       = Color(tokenDark: MapleUITokens.surface, light: MapleUITokens.Light.surface)
+    public static let surfaceAlt    = Color(tokenDark: MapleUITokens.surfaceAlt, light: MapleUITokens.Light.surfaceAlt)
+    public static let surfaceHover  = Color(tokenDark: MapleUITokens.surfaceHover, light: MapleUITokens.Light.surfaceHover)
+    public static let sidebar       = Color(tokenDark: MapleUITokens.sidebar, light: MapleUITokens.Light.sidebar)
+    public static let inputBg       = Color(tokenDark: MapleUITokens.inputBg, light: MapleUITokens.Light.inputBg)
+    public static let imageCanvas   = Color(tokenDark: MapleUITokens.imageCanvas, light: MapleUITokens.Light.imageCanvas)
 
     // Text
-    public static let textMain      = Color(token: MapleUITokens.textMain)
-    public static let textMuted     = Color(token: MapleUITokens.textMuted)
+    public static let textMain      = Color(tokenDark: MapleUITokens.textMain, light: MapleUITokens.Light.textMain)
+    public static let textMuted     = Color(tokenDark: MapleUITokens.textMuted, light: MapleUITokens.Light.textMuted)
 
     // Borders
-    public static let border        = Color(token: MapleUITokens.border)
+    public static let border        = Color(tokenDark: MapleUITokens.border, light: MapleUITokens.Light.border)
     /// Active ticks (drag-bar center tick), grab handles. Responsive-program
     /// S0a (#581). One tier up from `border` to preserve contrast headroom.
-    public static let borderHi      = Color(token: MapleUITokens.borderHi)
+    public static let borderHi      = Color(tokenDark: MapleUITokens.borderHi, light: MapleUITokens.Light.borderHi)
 
     // Accent
-    public static let primary       = Color(token: MapleUITokens.primary)
-    public static let primaryDim    = Color(token: MapleUITokens.primaryDim)
+    public static let primary       = Color(tokenDark: MapleUITokens.primary, light: MapleUITokens.Light.primary)
+    public static let primaryDim    = Color(tokenDark: MapleUITokens.primaryDim, light: MapleUITokens.Light.primaryDim)
 
     /// Low-confidence signals (e.g. person detection chips). Tailwind amber-400.
     /// Responsive-program S0a (#581).
-    public static let warn          = Color(token: MapleUITokens.warn)
+    public static let warn          = Color(tokenDark: MapleUITokens.warn, light: MapleUITokens.Light.warn)
 
     // Hover / active overlays (rgba)
-    public static let bgHover       = Color(token: MapleUITokens.bgHover)
-    public static let bgActive      = Color(token: MapleUITokens.bgActive)
+    public static let bgHover       = Color(tokenDark: MapleUITokens.bgHover, light: MapleUITokens.Light.bgHover)
+    public static let bgActive      = Color(tokenDark: MapleUITokens.bgActive, light: MapleUITokens.Light.bgActive)
 
     // Semantic
     //
@@ -56,10 +56,10 @@ public struct MapleTokens {
     // Hex colors (`successText`, `errorText`, `star`) DO match exactly
     // across platforms, so they flow through `MapleUITokens` as expected.
     public static let successBg     = Color.green.opacity(0.15)
-    public static let successText   = Color(token: MapleUITokens.successText)
+    public static let successText   = Color(tokenDark: MapleUITokens.successText, light: MapleUITokens.Light.successText)
     public static let errorBg       = Color.red.opacity(0.15)
-    public static let errorText     = Color(token: MapleUITokens.errorText)
-    public static let star          = Color(token: MapleUITokens.star)
+    public static let errorText     = Color(tokenDark: MapleUITokens.errorText, light: MapleUITokens.Light.errorText)
+    public static let star          = Color(tokenDark: MapleUITokens.star, light: MapleUITokens.Light.star)
 
     // MARK: - Typography
     //
@@ -202,6 +202,30 @@ extension Color {
         } else {
             self = Color(red: 1, green: 0, blue: 1) // magenta on parse failure
         }
+    }
+
+    /// A colour that resolves to `dark` in a dark appearance and `light`
+    /// otherwise. A token with the same value in both stays a plain colour.
+    public init(tokenDark dark: String, light: String) {
+        guard dark != light else {
+            self.init(token: dark)
+            return
+        }
+        #if canImport(UIKit)
+        let darkColor = UIColor(Color(token: dark))
+        let lightColor = UIColor(Color(token: light))
+        self.init(uiColor: UIColor { traits in
+            traits.userInterfaceStyle == .dark ? darkColor : lightColor
+        })
+        #elseif canImport(AppKit)
+        let darkColor = NSColor(Color(token: dark))
+        let lightColor = NSColor(Color(token: light))
+        self.init(nsColor: NSColor(name: nil) { appearance in
+            appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua ? darkColor : lightColor
+        })
+        #else
+        self.init(token: dark)
+        #endif
     }
 
     public init(hex: String) {

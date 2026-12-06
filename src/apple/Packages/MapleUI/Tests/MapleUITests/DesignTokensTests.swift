@@ -20,6 +20,20 @@ final class DesignTokensTests: XCTestCase {
         XCTAssertEqual(MuiTokens.marker, MuiTokens.primary)
     }
 
+    func testSurfacesFollowTheAppearance() {
+        var dark = EnvironmentValues()
+        dark.colorScheme = .dark
+        var light = EnvironmentValues()
+        light.colorScheme = .light
+        let darkBg = MuiTokens.bg.resolve(in: dark)
+        let lightBg = MuiTokens.bg.resolve(in: light)
+        let expectedDark = Color.parseMuiHex(MapleUITokens.bg)
+        let expectedLight = Color.parseMuiHex(MapleUITokens.Light.bg)
+        XCTAssertEqual(Double(darkBg.red), expectedDark.r, accuracy: 0.01)
+        XCTAssertEqual(Double(lightBg.red), expectedLight.r, accuracy: 0.01)
+        XCTAssertEqual(MuiTokens.primary.resolve(in: dark), MuiTokens.primary.resolve(in: light))
+    }
+
     func testParseHexUppercase() {
         let c = Color.parseMuiHex("#FFFFFF")
         XCTAssertEqual(c.r, 1.0, accuracy: 0.0001)

@@ -56,6 +56,31 @@ public enum MapleUITokens {
     /// Star-rating glyph color.
     public static let star: String = "#ef9f27"
 
+    /// The same colours for a light appearance.
+    public enum Light {
+        public static let bg: String = "#ececec"
+        public static let surface: String = "#f6f6f6"
+        public static let surfaceAlt: String = "#e4e4e4"
+        public static let surfaceHover: String = "#f0d9d3"
+        public static let sidebar: String = "#e4e4e4"
+        public static let inputBg: String = "#ececec"
+        public static let imageCanvas: String = "#141210"
+        public static let textMain: String = "#141414"
+        public static let textMuted: String = "rgba(20, 20, 20, 0.76)"
+        public static let border: String = "#d2d2d2"
+        public static let borderHi: String = "rgba(20, 20, 20, 0.64)"
+        public static let primary: String = "#c4493a"
+        public static let primaryDim: String = "#f0d9d3"
+        public static let warn: String = "#8a5a12"
+        public static let bgHover: String = "#f6f6f6"
+        public static let bgActive: String = "#f0d9d3"
+        public static let successBg: String = "rgba(39, 107, 68, 0.12)"
+        public static let successText: String = "#276b44"
+        public static let errorBg: String = "rgba(168, 54, 31, 0.1)"
+        public static let errorText: String = "#a8361f"
+        public static let star: String = "#ef9f27"
+    }
+
     // MARK: - Motion
 
     /// Motion-token duration + easing pair. `ms` is integer milliseconds;
