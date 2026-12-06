@@ -140,6 +140,8 @@ public struct MuiRemoteImage: View {
             }
         }
         .clipped()
+        // Drawn on the fixed-dark photo canvas, so it keeps dark-scheme ink in a light app.
+        .environment(\.colorScheme, .dark)
         // Bind the task's identity to the tier URLs, not just the view's
         // own identity: SwiftUI reuses this view (List cells, record
         // updates) with a fresh `tiers` value on the *same* `@StateObject`

@@ -42,6 +42,8 @@ public struct MuiCanvasSurface<Content: View>: View {
                 }
             }
             .frame(width: geo.size.width, height: geo.size.height)
+            // Drawn on the fixed-dark photo canvas, so it keeps dark-scheme ink in a light app.
+            .environment(\.colorScheme, .dark)
             .onAppear { if !loading { onReady?() } }
             .onChange(of: loading) { _, isLoading in
                 if !isLoading { onReady?() }

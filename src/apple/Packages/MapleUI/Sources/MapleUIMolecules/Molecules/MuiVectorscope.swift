@@ -108,6 +108,7 @@ public struct MuiVectorscope: View {
     }
     .frame(width: size, height: size)
     .background(MuiTokens.imageCanvas, in: Circle())
+    .environment(\.colorScheme, .dark)
     .accessibilityElement(children: .ignore)
     .accessibilityLabel("Vectorscope")
   }
