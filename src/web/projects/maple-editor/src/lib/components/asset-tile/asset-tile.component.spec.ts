@@ -242,20 +242,27 @@ describe('AssetTileComponent — Select-mode checkbox (#2404)', () => {
     return fixture;
   }
 
-  it('renders no checkbox affordance when Select mode is off', async () => {
+  it('keeps the select circle hidden until hover when Select mode is off', async () => {
     const fixture = await render({ selecting: false, selected: true });
-    expect(fixture.nativeElement.querySelector('[data-testid="select-checkbox"]')).toBeNull();
+    const circle = fixture.nativeElement.querySelector('[data-testid="select-checkbox"]');
+    expect(circle).not.toBeNull();
+    expect(circle!.classList.contains('select-circle')).toBe(true);
+    expect(circle!.classList.contains('opacity-0')).toBe(true);
+    expect(circle!.classList.contains('group-hover/tile:opacity-100')).toBe(true);
+    // Outside Select mode the selection ring marks the photo, not the circle.
+    expect(circle!.classList.contains('bg-primary')).toBe(false);
   });
 
-  it('renders an unchecked affordance in Select mode when not selected', async () => {
+  it('renders an empty circle in Select mode when not selected', async () => {
     const fixture = await render({ selecting: true, selected: false });
     const badge = fixture.nativeElement.querySelector('[data-testid="select-checkbox"]');
     expect(badge).not.toBeNull();
+    expect(badge!.classList.contains('opacity-100')).toBe(true);
     expect(badge!.classList.contains('bg-primary')).toBe(false);
     expect(badge!.querySelector('svg')).toBeNull();
   });
 
-  it('renders a checked affordance in Select mode when selected', async () => {
+  it('renders a filled, checked circle in Select mode when selected', async () => {
     const fixture = await render({ selecting: true, selected: true });
     const badge = fixture.nativeElement.querySelector('[data-testid="select-checkbox"]');
     expect(badge).not.toBeNull();

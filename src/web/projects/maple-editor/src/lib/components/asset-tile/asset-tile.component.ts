@@ -50,7 +50,7 @@ import { InlineRenameFieldComponent } from '../inline-rename-field/inline-rename
   standalone: true,
   imports: [MapleIconComponent, MuiMediaCellComponent, InlineRenameFieldComponent],
   templateUrl: './asset-tile.component.html',
-  host: { class: 'block w-full h-full' },
+  host: { class: 'group/tile block w-full h-full' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class AssetTileComponent {
@@ -105,6 +105,19 @@ export class AssetTileComponent {
    * `edited` badge, while the grid's Select toggle is on. */
   readonly isSelecting = this.state.isSelecting;
 
+  /** The select circle's look: shown while selecting, otherwise revealed
+   * only by hovering or focusing the tile; filled once selected. */
+  readonly selectCircleClasses = computed(() => {
+    const checked = this.selected() && this.isSelecting();
+    return [
+      'select-circle pointer-events-auto flex h-[18px] w-[18px] cursor-pointer items-center justify-center rounded-full border-[1.5px] shadow-[0_1px_3px_rgba(0,0,0,0.35)] transition-opacity duration-[120ms]',
+      checked ? 'bg-primary border-primary' : 'bg-black/20 border-white',
+      this.isSelecting()
+        ? 'opacity-100'
+        : 'opacity-0 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100',
+    ].join(' ');
+  });
+
   /** The blob URL for this asset, or undefined until it loads (gradient
    * placeholder stays) — see `createAssetThumbnailUrlSignal`'s doc for the
    * ownership/cleanup contract, shared verbatim with `<maple-asset-thumb>`. */
@@ -131,4 +144,11 @@ export class AssetTileComponent {
     const flag = this.asset().flag;
     return flag === 'unflagged' ? 'none' : flag;
   });
+}
+
+/** True when a tile click landed on its select circle, which selects the
+ * photo instead of opening it (#6433). */
+export function isSelectCircleClick(event: Event): boolean {
+  const target = event.target as Element | null;
+  return !!target?.closest?.('.select-circle');
 }

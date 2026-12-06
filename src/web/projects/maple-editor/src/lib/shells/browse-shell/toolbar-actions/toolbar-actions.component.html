@@ -6,6 +6,25 @@
      (inline vs. collapsed, projected actions, each pill's output, the
      disabled/selection-count states) — see fallow's own suggested fix
      for this exact finding (suppress-file). #2293 fallow-audit-web fix. -->
+<!-- Select mode (#2404) — a keyboard-less tablet's only way to build a
+     selection now that a plain click navigates. Toggle, not a gated action,
+     so it's always enabled; state lives on LibraryStateService, not
+     persisted. It stays outside the overflow menu at every width (#6433):
+     the batch flow starts here, so it must never hide behind "More actions";
+     collapsed, it shrinks to its check icon instead. -->
+<mui-button
+  variant="secondary"
+  [active]="isSelecting()"
+  [ariaPressed]="isSelecting()"
+  [iconOnly]="collapsed()"
+  iconLeading="check"
+  title="Toggle select mode"
+  ariaLabel="Select"
+  (pressed)="toggleSelectMode.emit()"
+>
+  Select
+</mui-button>
+
 @if (collapsed()) {
   <div class="toolbar-overflow relative">
     <mui-button
@@ -40,24 +59,6 @@
 }
 
 <ng-template #actionPills>
-  <!-- Select mode (#2404) — a keyboard-less tablet's only way to build a
-       selection now that a plain click navigates. Toggle, not a gated
-       action, so it's always enabled; state lives on LibraryStateService,
-       not persisted, and survives leaving the mode so the pills below stay
-       usable. -->
-  <mui-button
-    variant="secondary"
-    [active]="isSelecting()"
-    [ariaPressed]="isSelecting()"
-    [fullWidth]="collapsed()"
-    iconLeading="check"
-    title="Toggle select mode"
-    ariaLabel="Select"
-    (pressed)="toggleSelectMode.emit()"
-  >
-    Select
-  </mui-button>
-
   <ng-content />
 
   <!--

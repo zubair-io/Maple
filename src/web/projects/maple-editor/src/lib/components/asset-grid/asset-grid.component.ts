@@ -30,7 +30,8 @@ import { LibraryStateService } from '../../state/library-state.service';
 import { MapleIconComponent } from '@maple-ui';
 import { Asset, AssetId } from '../../models/asset';
 import { GridFolderItem } from '../../models/folder';
-import { AssetTileComponent } from '../asset-tile/asset-tile.component';
+import { AssetTileComponent, isSelectCircleClick } from '../asset-tile/asset-tile.component';
+import { BatchBarComponent, showsBatchBar } from '../batch-bar/batch-bar.component';
 import { FolderTileComponent } from '../folder-tile/folder-tile.component';
 import { MuiButtonComponent } from '@maple-ui';
 import { MuiEmptyStateComponent } from '@maple-ui';
@@ -95,6 +96,7 @@ const FILTER_EMPTY_SUBJECTS: Record<Exclude<CullFilter, 'all'>, string> = {
     DragDropModule,
     AssetTileComponent,
     FolderTileComponent,
+    BatchBarComponent,
   ],
   templateUrl: './asset-grid.component.html',
   styleUrl: './asset-grid.component.scss',
@@ -283,9 +285,15 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
     this.filterHidesAllPhotos() ? this.filterEmptyTitle() : '',
   );
 
+  /** While the batch bar shows it owns the "N selected" count (#6433),
+   * so the toolbar falls back to the folder's totals. */
+  private readonly batchBarShown = computed(() =>
+    showsBatchBar(this.state.selectedAssetIds().size, this.state.isSelecting()),
+  );
+
   readonly countLabel = computed(() => {
     const selected = this.state.selectedTotalCount();
-    if (selected > 0) return `${selected} selected`;
+    if (selected > 0 && !this.batchBarShown()) return `${selected} selected`;
     const folderCount = this.state.foldersInSelectedFolder().length;
     const photoCount = this.state.assetsInSelectedFolder().length;
     if (folderCount > 0 && photoCount > 0) return `${folderCount} folders · ${photoCount} photos`;
@@ -294,7 +302,7 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
 
   readonly compactCount = computed(() => {
     const selected = this.state.selectedTotalCount();
-    if (selected > 0) return selected;
+    if (selected > 0 && !this.batchBarShown()) return selected;
     const photoCount = this.state.assetsInSelectedFolder().length;
     return photoCount > 0 ? photoCount : this.state.foldersInSelectedFolder().length;
   });
@@ -358,6 +366,12 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
    * lands on a torn-down component.
    */
   onThumbClick(asset: Asset, e: MouseEvent): void {
+    // The tile's select circle starts a batch with this photo (#6433).
+    if (!this.state.isSelecting() && isSelectCircleClick(e)) {
+      this.state.toggleSelectMode();
+      this.state.selectAsset(asset.id);
+      return;
+    }
     if (this.state.isSelecting()) {
       this.state.selectAsset(asset.id, !e.shiftKey, e.shiftKey);
       return;
