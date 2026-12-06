@@ -62,13 +62,20 @@ export class AssetTileMenu {
   }
 
   // The menu's popover is destroyed rather than detached, so its own focus
-  // restore never runs: the right-clicked tile takes focus back here.
+  // restore never runs: the right-clicked tile takes focus back here, unless
+  // a click outside the menu has already put focus somewhere else.
   close(): void {
     const tile = this.returnFocus;
     this.returnFocus = null;
+    const focusInMenuOrLost = focusIsInMenuOrLost();
     this.shown.set(null);
-    tile?.focus();
+    if (tile?.isConnected && focusInMenuOrLost) tile.focus();
   }
+}
+
+function focusIsInMenuOrLost(): boolean {
+  const active = document.activeElement;
+  return active === null || active === document.body || !!active.closest('.mui-context-menu');
 }
 
 function focusTarget(e: MouseEvent): HTMLElement | null {
