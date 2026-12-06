@@ -37,10 +37,12 @@
             type="button"
             class="item has-submenu mui-chrome-menu-item-base hover:bg-bg-hover focus-visible:bg-bg-hover aria-disabled:hover:bg-transparent aria-expanded:bg-bg-hover aria-disabled:cursor-not-allowed aria-disabled:opacity-45"
             cdkMenuItem
+            #row
             #trigger="cdkMenuTriggerFor"
             (mouseenter)="openOnHover(trigger, item, root)"
-            (cdkMenuOpened)="submenuOpened(root)"
-            (cdkMenuClosed)="submenuClosed(root)"
+            (keydown)="onRowKeydown($event)"
+            (cdkMenuOpened)="submenuOpened(trigger, row, root)"
+            (cdkMenuClosed)="submenuClosed(trigger, root)"
             [cdkMenuTriggerFor]="item.disabled ? null : menu"
             [cdkMenuPosition]="submenuPositions"
             [cdkMenuTriggerData]="{ $implicit: item.children, root: false }"
@@ -60,6 +62,7 @@
             [class.text-error-text]="item.destructive"
             cdkMenuItem
             [cdkMenuItemDisabled]="item.disabled ?? false"
+            (keydown)="onRowKeydown($event)"
             (cdkMenuItemTriggered)="selectItem(item)"
           >
             @if (item.icon) {
