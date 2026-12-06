@@ -43,7 +43,7 @@ const ENTRIES: readonly MuiContextMenuEntry[] = [
 })
 class HostComponent {
   readonly open = signal(false);
-  readonly entries = ENTRIES;
+  entries: readonly MuiContextMenuEntry[] = ENTRIES;
   closeCount = 0;
   selected: string[] = [];
   onSelect(id: string): void {
@@ -167,6 +167,32 @@ describe('MuiContextMenuComponent', () => {
     key(archive, 'ArrowRight', 39);
     fixture.detectChanges();
     expect(document.querySelector('.mui-context-submenu')).toBeNull();
+  });
+
+  it('scrolls a long submenu inside its panel and keyboard focus reaches its last row', () => {
+    const fixture = render();
+    const folders = Array.from({ length: 40 }, (_, i) => ({ id: `f${i}`, label: `Folder ${i}` }));
+    fixture.componentInstance.entries = [{ id: 'move', label: 'Move to', children: folders }];
+    fixture.componentInstance.open.set(false);
+    fixture.detectChanges();
+    fixture.componentInstance.open.set(true);
+    fixture.detectChanges();
+
+    rootItems()[0].click();
+    fixture.detectChanges();
+    const submenu = document.querySelector('.mui-context-submenu') as HTMLElement;
+    // Capped at half the screen so it fits above or below its row; the rest scrolls.
+    expect(submenu.className).toContain('max-h-[calc(50dvh-8px)]');
+    expect(submenu.className).toContain('overflow-y-auto');
+    expect(rootMenu().className).toContain('overflow-y-auto');
+
+    const rows = Array.from(submenu.querySelectorAll<HTMLButtonElement>('.item'));
+    expect(rows.length).toBe(40);
+    rows[0].focus();
+    key(rows[0], 'End', 35);
+    expect(document.activeElement).toBe(rows[39]);
+    rows[39].click();
+    expect(fixture.componentInstance.selected).toEqual(['f39']);
   });
 
   it('closes an open submenu when the menu closes', () => {

@@ -13,10 +13,13 @@
 
 <!-- One template for the root menu and every submenu: CDK menu finds its
      items by where they are declared, so the rows must sit inside the
-     cdkMenu element that owns them. -->
+     cdkMenu element that owns them.
+     A long menu scrolls inside its panel. A submenu opens down from its row
+     or up from it, and one of the two always has half the screen free, so a
+     panel capped at half the screen never runs off it. -->
 <ng-template #menu let-entries let-root="root">
   <div
-    class="mui-context-menu flex min-w-[160px] flex-col gap-[2px] p-1 outline-none"
+    class="mui-context-menu flex max-h-[calc(50dvh-8px)] min-w-[160px] flex-col gap-[2px] overflow-y-auto overscroll-contain p-1 outline-none *:shrink-0"
     [class.mui-context-submenu]="!root"
     [class.rounded-panel]="!root"
     [class.border]="!root"
