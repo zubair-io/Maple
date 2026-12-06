@@ -78,6 +78,7 @@ export const FILTER_EMPTY_ROW_HEIGHT = 220;
 
 const FILTER_EMPTY_SUBJECTS: Record<Exclude<CullFilter, 'all'>, string> = {
   picks: 'picks',
+  rejected: 'rejected photos',
   '4stars': '4+ star photos',
   edited: 'edited photos',
 };
@@ -299,6 +300,7 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
   filterLabel = computed(() => {
     const f = this.state.filter();
     if (f === 'picks') return 'Picks';
+    if (f === 'rejected') return 'Rejected';
     if (f === '4stars') return '4+ stars';
     if (f === 'edited') return 'Edited';
     return 'All';
@@ -517,7 +519,15 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
   cycleFilter(): void {
     const cur = this.state.filter();
     this.applyFilter(
-      cur === 'all' ? 'picks' : cur === 'picks' ? '4stars' : cur === '4stars' ? 'edited' : 'all',
+      cur === 'all'
+        ? 'picks'
+        : cur === 'picks'
+          ? 'rejected'
+          : cur === 'rejected'
+            ? '4stars'
+            : cur === '4stars'
+              ? 'edited'
+              : 'all',
     );
   }
 
