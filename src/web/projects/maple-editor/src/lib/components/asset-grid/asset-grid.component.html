@@ -210,17 +210,19 @@
 <!-- Keyed by the open itself: a right-click on another photo while the menu
      is open builds a new menu at the new pointer. A reused one would stay
      where the first right-click put it. -->
-@for (menu of tileMenu.shownList(); track menu) {
-  <div
-    class="pointer-events-none fixed z-[1000] h-px w-px"
-    [style.left.px]="menu.x"
-    [style.top.px]="menu.y"
-  >
-    <mui-context-menu
-      [open]="true"
-      [entries]="menu.entries"
-      (select)="tileMenu.run($event)"
-      (closeRequested)="tileMenu.close()"
-    />
-  </div>
+@for (menu of [tileMenu.shown()]; track menu) {
+  @if (menu) {
+    <div
+      class="pointer-events-none fixed z-[1000] h-px w-px"
+      [style.left.px]="menu.x"
+      [style.top.px]="menu.y"
+    >
+      <mui-context-menu
+        [open]="true"
+        [entries]="menu.entries"
+        (select)="tileMenu.run($event)"
+        (closeRequested)="tileMenu.close()"
+      />
+    </div>
+  }
 }
