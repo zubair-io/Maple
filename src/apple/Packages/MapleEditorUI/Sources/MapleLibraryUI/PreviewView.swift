@@ -170,6 +170,8 @@ public struct PreviewView: View {
       )
       .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
+    // The photo editor and preview keep the dark Pro palette in a light app.
+    .environment(\.colorScheme, .dark)
   }
 
   private func previewContent(

@@ -151,6 +151,18 @@ pub fn emit_swift(
             tok.value,
         ));
     }
+    s.push_str("\n    /// The same colours for a light appearance.\n");
+    s.push_str("    public enum Light {\n");
+    for tok in colors {
+        if let Some(value) = raw_core::ui_tokens::light_value(tok.name) {
+            s.push_str(&format!(
+                "        public static let {}: String = \"{}\"\n",
+                camel_case(tok.name),
+                value,
+            ));
+        }
+    }
+    s.push_str("    }\n");
     s.push_str("\n    // MARK: - Motion\n\n");
     s.push_str("    /// Motion-token duration + easing pair. `ms` is integer milliseconds;\n");
     s.push_str("    /// `ease` is a CSS easing-function string. SwiftUI consumers translate\n");
@@ -448,6 +460,18 @@ mod tests {
         assert!(out.contains("$maple-radius-full: 9999px;"));
         assert!(out.contains("$maple-spacing-xs: 4px;"));
         assert!(out.contains("$maple-spacing-xxl: 48px;"));
+    }
+
+    #[test]
+    fn swift_emits_a_light_value_for_every_colour() {
+        let out = emit_swift(COLOR_TOKENS, MOTION_TOKENS, RADIUS_TOKENS, SPACING_TOKENS);
+        let light = out.split("public enum Light {").nth(1).expect("Light enum");
+        let light = light.split("\n    }\n").next().unwrap_or("");
+        for tok in COLOR_TOKENS {
+            let line = format!("public static let {}: String = ", camel_case(tok.name));
+            assert!(light.contains(&line), "missing light {}", tok.name);
+        }
+        assert!(light.contains("public static let bg: String = \"#ececec\""));
     }
 
     #[test]
