@@ -218,7 +218,7 @@ describe('AssetGridComponent — a host may give photos a right-click menu', () 
     document.body.append(other);
     try {
       component.tileMenu.open(photo('lib:2026/a1'), dom.event);
-      const first = component.tileMenu.shownList()[0];
+      const first = component.tileMenu.shown();
       dom.row.focus();
       // The overlay sees the second right-click as a click outside and
       // closes the first menu before the photo opens its own.
@@ -232,11 +232,10 @@ describe('AssetGridComponent — a host may give photos a right-click menu', () 
       } as unknown as MouseEvent;
       component.tileMenu.open(photo('lib:2026/a2'), second);
 
-      const shown = component.tileMenu.shownList();
-      expect(shown).toHaveLength(1);
-      // A different open, so the keyed view is built again at the new pointer.
-      expect(shown[0]).not.toBe(first);
-      expect([shown[0].asset.id, shown[0].x, shown[0].y]).toEqual(['lib:2026/a2', 300, 200]);
+      const shown = component.tileMenu.shown();
+      // A different open, so the view keyed by it is built again at the new pointer.
+      expect(shown).not.toBe(first);
+      expect([shown?.asset.id, shown?.x, shown?.y]).toEqual(['lib:2026/a2', 300, 200]);
 
       // Escape now gives focus to the second photo.
       dom.row.focus();
