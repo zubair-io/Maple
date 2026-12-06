@@ -160,6 +160,7 @@ pub use types::{
 pub mod airport_tokens;
 pub mod ui_slider_gradients;
 pub mod ui_tokens;
+pub mod ui_tokens_light;
 
 /// Capability registry — what the editor can do, where it ships, and the
 /// evidence behind its `Core` / `Integrated` / `Released` state (#2430).
