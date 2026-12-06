@@ -68,6 +68,10 @@
     font-family: inherit;
     text-align: left;
     cursor: pointer;
+
+    @media (pointer: coarse) {
+      min-height: var(--airport-target);
+    }
   }
 
   // ── control-shell (was internal/_control-shell.scss) ─────────────────────

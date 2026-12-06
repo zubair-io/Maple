@@ -1,6 +1,6 @@
 <ng-template #modal>
   <div
-    class="mui-overlay-shell-scrim flex items-center justify-center bg-scrim"
+    class="mui-overlay-shell-scrim flex items-center justify-center bg-scrim max-[519px]:items-end"
     [class]="contained() ? 'contained absolute inset-0 z-[200]' : 'fixed inset-0 z-[200]'"
     (click)="onScrimClick()"
     (keydown)="onInlineKeydown($event)"

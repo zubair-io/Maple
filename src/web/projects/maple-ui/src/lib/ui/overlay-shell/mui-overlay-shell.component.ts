@@ -22,10 +22,14 @@ import { OverlayFocusBase } from '../internal/overlay-focus';
 
 export type MuiOverlayShellSize = 'sm' | 'md' | 'lg' | 'full';
 
+// Under 520 px (phone, closed Duo) a dialog docks to the bottom as a sheet.
+const SHEET_ON_PHONE =
+  'max-[519px]:max-w-full max-[519px]:rounded-b-none max-[519px]:border-x-0 max-[519px]:border-b-0 max-[519px]:pb-[env(safe-area-inset-bottom)]';
+
 const SIZE_CLASSES: Record<MuiOverlayShellSize, string> = {
-  sm: 'max-w-[360px]',
-  md: 'max-w-[560px]',
-  lg: 'max-w-[800px]',
+  sm: `max-w-[360px] ${SHEET_ON_PHONE}`,
+  md: `max-w-[560px] ${SHEET_ON_PHONE}`,
+  lg: `max-w-[800px] ${SHEET_ON_PHONE}`,
   full: 'max-h-full h-full max-w-full rounded-none',
 };
 
