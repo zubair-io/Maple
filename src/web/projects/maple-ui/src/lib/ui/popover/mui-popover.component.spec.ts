@@ -97,6 +97,23 @@ describe('MuiPopoverComponent', () => {
     expect(fixture.componentInstance.closeCount).toBe(1);
   });
 
+  it('stays open when the right button comes up, and closes on a right-click outside', () => {
+    const fixture = render();
+    fixture.componentInstance.open.set(true);
+    fixture.detectChanges();
+
+    // The release of the right-click that opened a context menu.
+    document.body.dispatchEvent(new MouseEvent('auxclick', { button: 2, bubbles: true }));
+    expect(fixture.componentInstance.closeCount).toBe(0);
+
+    // A middle click outside still counts as a click outside.
+    document.body.dispatchEvent(new MouseEvent('auxclick', { button: 1, bubbles: true }));
+    expect(fixture.componentInstance.closeCount).toBe(1);
+
+    document.body.dispatchEvent(new MouseEvent('contextmenu', { button: 2, bubbles: true }));
+    expect(fixture.componentInstance.closeCount).toBe(2);
+  });
+
   it('emits closeRequested on Escape', () => {
     const fixture = render();
     fixture.componentInstance.open.set(true);

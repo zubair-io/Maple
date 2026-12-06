@@ -207,7 +207,10 @@
   <maple-batch-bar />
 </div>
 
-@if (tileMenu.shown(); as menu) {
+<!-- Keyed by the open itself: a right-click on another photo while the menu
+     is open builds a new menu at the new pointer. A reused one would stay
+     where the first right-click put it. -->
+@for (menu of tileMenu.shownList(); track menu) {
   <div
     class="pointer-events-none fixed z-[1000] h-px w-px"
     [style.left.px]="menu.x"

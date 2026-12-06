@@ -164,7 +164,12 @@ export class MuiPopoverComponent {
     if (target?.isConnected && focusIsLost) target.focus();
   }
 
+  // Letting go of the right button sends one more click (`auxclick`). A menu
+  // opened by that right-click would take it as a click outside and close as
+  // soon as the button comes up. A right-click outside still closes the
+  // popover: its `contextmenu` event arrives on the press.
   onOutsideClick(event: MouseEvent): void {
+    if (event.type === 'auxclick' && event.button === 2) return;
     if (this.anchorContains(event.target)) return;
     this.closeRequested.emit();
   }

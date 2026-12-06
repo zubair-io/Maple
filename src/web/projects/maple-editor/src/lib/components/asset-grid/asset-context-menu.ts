@@ -1,4 +1,4 @@
-import { InjectionToken, Provider, inject, signal } from '@angular/core';
+import { InjectionToken, Provider, computed, inject, signal } from '@angular/core';
 import type { MuiContextMenuEntry } from '@maple-ui';
 import type { Asset, AssetId } from '../../models/asset';
 import type { LibraryStateService } from '../../state/library-state.service';
@@ -53,6 +53,11 @@ interface TileSelection {
  * on the whole selection. */
 export class AssetTileMenu {
   readonly shown = signal<ShownTileMenu | null>(null);
+  /** The open menu as a list of one, for a view keyed by each open. */
+  readonly shownList = computed(() => {
+    const shown = this.shown();
+    return shown ? [shown] : [];
+  });
   private returnFocus: HTMLElement | null = null;
 
   constructor(
