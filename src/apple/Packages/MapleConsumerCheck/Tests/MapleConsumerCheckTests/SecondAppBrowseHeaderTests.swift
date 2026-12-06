@@ -15,9 +15,17 @@ import XCTest
 @MainActor
 final class SecondAppBrowseHeaderTests: XCTestCase {
   func testAnotherAppCanPutMaplesBrowseHeaderOverAScreenOfItsOwn() {
+    assertLaysOut(SecondAppMapScreen(
+      isSidebarVisible: true, onSearch: {}, onSettings: {}, onToggleSidebar: {}))
+  }
+
+  func testAnotherAppCanLeaveOutTheSidebarToggleSearchAndSettings() {
+    assertLaysOut(SecondAppMapScreen(
+      isSidebarVisible: false, onSearch: nil, onSettings: nil, onToggleSidebar: nil))
+  }
+
+  private func assertLaysOut(_ screen: SecondAppMapScreen) {
     let size = CGSize(width: 1200, height: 800)
-    let screen = SecondAppMapScreen(
-      isSidebarVisible: true, onSearch: {}, onSettings: {}, onToggleSidebar: {})
     #if canImport(AppKit)
       let hosting = NSHostingView(rootView: screen.frame(width: size.width, height: size.height))
       hosting.frame = CGRect(origin: .zero, size: size)

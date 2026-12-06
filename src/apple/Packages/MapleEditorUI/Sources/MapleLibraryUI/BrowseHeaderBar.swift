@@ -15,8 +15,11 @@ public struct BrowseHeaderModel {
   let isSidebarVisible: Bool
   /// Opens the host's search; nil leaves the button out.
   let onSearch: (() -> Void)?
-  let onSettings: () -> Void
-  let onToggleSidebar: () -> Void
+  /// Opens the host's Settings; nil leaves the button out.
+  let onSettings: (() -> Void)?
+  /// Shows or hides the sidebar; nil leaves the button out, for a host that
+  /// opens its navigation some other way.
+  let onToggleSidebar: (() -> Void)?
 
   public init(
     title: String,
@@ -24,8 +27,8 @@ public struct BrowseHeaderModel {
     onBack: (() -> Void)?,
     isSidebarVisible: Bool,
     onSearch: (() -> Void)? = nil,
-    onSettings: @escaping () -> Void,
-    onToggleSidebar: @escaping () -> Void
+    onSettings: (() -> Void)?,
+    onToggleSidebar: (() -> Void)?
   ) {
     self.title = title
     self.displayMode = displayMode
@@ -34,6 +37,12 @@ public struct BrowseHeaderModel {
     self.onSearch = onSearch
     self.onSettings = onSettings
     self.onToggleSidebar = onToggleSidebar
+  }
+
+  /// Whether the trailing group has any button to show, so an empty glass
+  /// capsule is never drawn.
+  func hasTrailingControls(selectable: Bool) -> Bool {
+    displayMode != nil || selectable || onSearch != nil || onSettings != nil
   }
 }
 
@@ -67,14 +76,16 @@ struct BrowseHeaderBar<Filters: View>: View {
 
   private var controls: some View {
     HStack(spacing: 12) {
-      iconButton(
-        icon: "side_navigation",
-        label: model.isSidebarVisible ? "Hide sidebar" : "Show sidebar",
-        id: "browse-sidebar-toggle", action: model.onToggleSidebar
-      )
-      .frame(width: 44, height: 44)
-      .modifier(PhotoHeaderGlass())
-      .fixedSize()
+      if let onToggleSidebar = model.onToggleSidebar {
+        iconButton(
+          icon: "side_navigation",
+          label: model.isSidebarVisible ? "Hide sidebar" : "Show sidebar",
+          id: "browse-sidebar-toggle", action: onToggleSidebar
+        )
+        .frame(width: 44, height: 44)
+        .modifier(PhotoHeaderGlass())
+        .fixedSize()
+      }
 
       if let onBack = model.onBack {
         iconButton(icon: "chevron_left", label: "Back", id: "browse-back", action: onBack)
@@ -99,11 +110,13 @@ struct BrowseHeaderBar<Filters: View>: View {
       .frame(height: 44)
       .modifier(PhotoHeaderGlass())
 
-      HStack(spacing: 4) { trailingControls }
-        .padding(.horizontal, 4)
-        .frame(height: 44)
-        .modifier(PhotoHeaderGlass())
-        .fixedSize()
+      if model.hasTrailingControls(selectable: vm != nil) {
+        HStack(spacing: 4) { trailingControls }
+          .padding(.horizontal, 4)
+          .frame(height: 44)
+          .modifier(PhotoHeaderGlass())
+          .fixedSize()
+      }
     }
     .foregroundStyle(ProTokens.text)
   }
@@ -127,7 +140,9 @@ struct BrowseHeaderBar<Filters: View>: View {
     if let onSearch = model.onSearch {
       iconButton(icon: "search", label: "Search", id: "search-toggle", action: onSearch)
     }
-    iconButton(icon: "settings", label: "Settings", id: "settings-button", action: model.onSettings)
+    if let onSettings = model.onSettings {
+      iconButton(icon: "settings", label: "Settings", id: "settings-button", action: onSettings)
+    }
   }
 
   private func iconButton(
