@@ -149,6 +149,78 @@ describe('MuiContextMenuComponent', () => {
     expect(fixture.componentInstance.closeCount).toBe(1);
   });
 
+  it('closes only a submenu opened by hover on Escape, and keeps focus on its row', () => {
+    const fixture = render();
+    const move = rootItems()[2];
+    move.focus();
+    move.dispatchEvent(new MouseEvent('mouseenter'));
+    fixture.detectChanges();
+    expect(document.querySelector('.mui-context-submenu')).toBeTruthy();
+
+    // Focus stays on the root row while the pointer opens the submenu.
+    key(move, 'Escape', 27);
+    fixture.detectChanges();
+    expect(document.querySelector('.mui-context-submenu')).toBeNull();
+    expect(rootMenu()).toBeTruthy();
+    expect(document.activeElement).toBe(move);
+    expect(fixture.componentInstance.closeCount).toBe(0);
+
+    key(move, 'Escape', 27);
+    expect(fixture.componentInstance.closeCount).toBe(1);
+  });
+
+  it('returns focus to the row when Escape closes a submenu opened by the keyboard', () => {
+    const fixture = render();
+    const move = rootItems()[2];
+    move.focus();
+    key(move, 'ArrowRight', 39);
+    fixture.detectChanges();
+    const submenu = document.querySelector('.mui-context-submenu') as HTMLElement;
+    const first = submenu.querySelector<HTMLButtonElement>('.item')!;
+    expect(document.activeElement).toBe(first);
+
+    key(first, 'Escape', 27);
+    fixture.detectChanges();
+    expect(document.querySelector('.mui-context-submenu')).toBeNull();
+    expect(document.activeElement).toBe(move);
+    expect(fixture.componentInstance.closeCount).toBe(0);
+  });
+
+  it('closes one level per Escape in nested submenus', () => {
+    const fixture = render();
+    fixture.componentInstance.entries = [
+      {
+        id: 'move',
+        label: 'Move to',
+        children: [{ id: 'notes', label: 'Notes', children: [{ id: 'kyoto', label: 'Kyoto' }] }],
+      },
+    ];
+    fixture.componentInstance.open.set(false);
+    fixture.detectChanges();
+    fixture.componentInstance.open.set(true);
+    fixture.detectChanges();
+
+    const move = rootItems()[0];
+    move.focus();
+    move.dispatchEvent(new MouseEvent('mouseenter'));
+    fixture.detectChanges();
+    const notes = document.querySelector<HTMLButtonElement>('.mui-context-submenu .item')!;
+    notes.click();
+    fixture.detectChanges();
+    expect(document.querySelectorAll('.mui-context-submenu').length).toBe(2);
+
+    key(move, 'Escape', 27);
+    fixture.detectChanges();
+    expect(document.querySelectorAll('.mui-context-submenu').length).toBe(1);
+    expect(document.activeElement).toBe(notes);
+
+    key(notes, 'Escape', 27);
+    fixture.detectChanges();
+    expect(document.querySelectorAll('.mui-context-submenu').length).toBe(0);
+    expect(document.activeElement).toBe(move);
+    expect(fixture.componentInstance.closeCount).toBe(0);
+  });
+
   it('leaves keys it does not handle alone inside a submenu', () => {
     const fixture = render();
     rootItems()[2].click();
