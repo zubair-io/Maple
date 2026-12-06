@@ -27,7 +27,7 @@ import { RowHeightsVirtualScrollDirective } from './row-heights-virtual-scroll';
 import { BrowseReturnPositionService } from './browse-return-position.service';
 import { DragDropModule } from '@angular/cdk/drag-drop';
 import { LibraryStateService } from '../../state/library-state.service';
-import { MapleIconComponent } from '@maple-ui';
+import { MapleIconComponent, MuiContextMenuComponent, type MuiContextMenuEntry } from '@maple-ui';
 import { Asset, AssetId } from '../../models/asset';
 import { GridFolderItem } from '../../models/folder';
 import { AssetTileComponent, isSelectCircleClick } from '../asset-tile/asset-tile.component';
@@ -46,6 +46,7 @@ import {
 } from '../../workspace/capabilities/asset-drag-data';
 import { TRASH_CAPABILITY } from '../../workspace/capabilities/trash-capability';
 import { ASSET_OPEN_HANDLER } from './asset-open-handler';
+import { ASSET_CONTEXT_MENU } from './asset-context-menu';
 
 /** `full` is Maple's toolbar. `compact` fits a one-column grid: sort and
  * filter as icon buttons and the bare count. `hidden` leaves it out. */
@@ -90,6 +91,7 @@ const FILTER_EMPTY_SUBJECTS: Record<Exclude<CullFilter, 'all'>, string> = {
   imports: [
     MapleIconComponent,
     MuiButtonComponent,
+    MuiContextMenuComponent,
     MuiEmptyStateComponent,
     ScrollingModule,
     RowHeightsVirtualScrollDirective,
@@ -134,6 +136,14 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
   readonly state = inject(LibraryStateService);
   private readonly router = inject(Router);
   private readonly openHandler = inject(ASSET_OPEN_HANDLER);
+  private readonly contextMenu = inject(ASSET_CONTEXT_MENU);
+  /** The host's menu open on a photo, at the pointer. */
+  protected readonly tileMenu = signal<{
+    asset: Asset;
+    x: number;
+    y: number;
+    entries: readonly MuiContextMenuEntry[];
+  } | null>(null);
   private readonly injector = inject(Injector);
   protected readonly dragMove = inject(DRAG_MOVE_CAPABILITY);
   private readonly trash = inject(TRASH_CAPABILITY);
@@ -406,6 +416,26 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
     // id as one segment makes Preview resolve a bogus address and bounce back
     // to Browse.
     void this.router.navigate(viewRouteCommands(asset.id));
+  }
+
+  /**
+   * A right-click (or a long press, which browsers report the same way) on
+   * a photo opens the host's menu at the pointer. The photo becomes the
+   * selection first unless it is already part of it, as in Finder.
+   */
+  onTileContextMenu(asset: Asset, e: MouseEvent): void {
+    if (!this.contextMenu) return;
+    const entries = this.contextMenu.entries(asset);
+    if (entries.length === 0) return;
+    e.preventDefault();
+    if (!this.state.selectedAssetIds().has(asset.id)) this.state.selectAsset(asset.id);
+    this.tileMenu.set({ asset, x: e.clientX, y: e.clientY, entries });
+  }
+
+  runTileMenu(id: string): void {
+    const menu = this.tileMenu();
+    this.tileMenu.set(null);
+    if (menu) this.contextMenu?.run(menu.asset, id);
   }
 
   /**
