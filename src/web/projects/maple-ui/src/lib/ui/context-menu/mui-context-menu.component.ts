@@ -105,6 +105,9 @@ export class MuiContextMenuComponent {
 
   private readonly modality = inject(InputModalityDetector);
   private openSubmenus = 0;
+  // Every open submenu at any depth, outermost first, with the row that
+  // opened it.
+  private readonly openRows: { trigger: CdkMenuTrigger; row: HTMLElement }[] = [];
   private readonly rootMenu = viewChild(CdkMenu);
 
   asItem(entry: MuiContextMenuEntry): MuiContextMenuItem | null {
@@ -135,12 +138,31 @@ export class MuiContextMenuComponent {
     trigger.open();
   }
 
-  submenuOpened(fromRoot: boolean): void {
+  submenuOpened(trigger: CdkMenuTrigger, row: HTMLElement, fromRoot: boolean): void {
     if (fromRoot) this.openSubmenus++;
+    this.openRows.push({ trigger, row });
   }
 
-  submenuClosed(fromRoot: boolean): void {
+  submenuClosed(trigger: CdkMenuTrigger, fromRoot: boolean): void {
     if (fromRoot) this.openSubmenus = Math.max(0, this.openSubmenus - 1);
+    const at = this.openRows.findIndex((open) => open.trigger === trigger);
+    if (at >= 0) this.openRows.splice(at, 1);
+  }
+
+  // Escape closes the innermost open submenu and puts focus back on its row;
+  // with no submenu open it closes the menu. Focus need not be inside the
+  // innermost submenu: one opened by hover leaves focus on the row below
+  // it, and CDK would then close the menu that has focus along with every
+  // submenu above it. Handled on the rows, before CDK's own handler on the
+  // menu sees it.
+  onRowKeydown(event: KeyboardEvent): void {
+    if (event.key !== 'Escape') return;
+    const innermost = this.openRows.at(-1);
+    if (!innermost) return;
+    event.preventDefault();
+    event.stopPropagation();
+    innermost.trigger.close();
+    innermost.row.focus();
   }
 
   // The root menu is inline, so CDK has nothing to close on Escape there;
