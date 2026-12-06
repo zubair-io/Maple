@@ -115,7 +115,7 @@ export class MuiButtonComponent {
    * `px-*`/`py-*` pair is ever present — two same-specificity padding
    * utilities racing for the cascade would be undefined behavior. */
   readonly paddingClasses = computed(() => {
-    if (this.iconOnly()) return 'p-2 aspect-square';
+    if (this.iconOnly()) return 'p-2 aspect-square pointer-coarse:min-w-11';
     switch (this.size()) {
       case 'sm':
         return 'px-2 py-1';

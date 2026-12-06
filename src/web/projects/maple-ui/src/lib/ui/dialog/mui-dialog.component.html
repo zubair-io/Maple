@@ -1,11 +1,11 @@
 <ng-template #modal>
   <div
-    class="mui-dialog-scrim pointer-events-auto fixed inset-0 z-[200] flex items-center justify-center bg-scrim"
+    class="mui-dialog-scrim pointer-events-auto fixed inset-0 z-[200] flex items-center justify-center bg-scrim max-[519px]:items-end"
     (click)="onScrimClick()"
   >
     <div
       #panel
-      class="mui-dialog flex w-[min(360px,calc(100vw-48px))] flex-col gap-2 rounded-panel border border-border bg-surface-alt p-6 shadow-float outline-none"
+      class="mui-dialog flex w-[min(360px,calc(100vw-48px))] flex-col gap-2 rounded-panel border border-border bg-surface-alt p-6 shadow-float outline-none max-[519px]:w-full max-[519px]:rounded-b-none max-[519px]:border-x-0 max-[519px]:border-b-0 max-[519px]:pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
       [attr.role]="role()"
       aria-modal="true"
       [attr.aria-label]="resolvedAriaLabel()"
