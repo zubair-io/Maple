@@ -154,7 +154,7 @@ pub fn emit_swift(
     s.push_str("\n    /// The same colours for a light appearance.\n");
     s.push_str("    public enum Light {\n");
     for tok in colors {
-        if let Some(value) = raw_core::ui_tokens::light_value(tok.name) {
+        if let Some(value) = raw_core::ui_tokens_light::light_value(tok.name) {
             s.push_str(&format!(
                 "        public static let {}: String = \"{}\"\n",
                 camel_case(tok.name),
