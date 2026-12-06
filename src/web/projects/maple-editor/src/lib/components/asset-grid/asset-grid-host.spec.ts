@@ -143,30 +143,71 @@ describe('AssetGridComponent — a host may give photos a right-click menu', () 
     expect(ran).toEqual([['lib:2026/a1', 'open']]);
   });
 
-  it('gives focus back to the right-clicked tile when the menu closes', () => {
-    const { component } = grid([], hostMenu);
+  function tileWithCell() {
     const tile = document.createElement('div');
     const cell = document.createElement('button');
     const image = document.createElement('img');
     cell.append(image);
     tile.append(cell);
-    document.body.append(tile);
+    const menu = document.createElement('div');
+    menu.className = 'mui-context-menu';
+    const row = document.createElement('button');
+    menu.append(row);
+    const slider = document.createElement('input');
+    slider.type = 'range';
+    document.body.append(tile, menu, slider);
+    const event = {
+      target: image,
+      currentTarget: tile,
+      clientX: 40,
+      clientY: 60,
+      preventDefault: vi.fn(),
+    } as unknown as MouseEvent;
+    return {
+      cell,
+      row,
+      slider,
+      event,
+      remove: () => [tile, menu, slider].forEach((e) => e.remove()),
+    };
+  }
+
+  it('gives focus back to the right-clicked tile on Escape inside the menu', () => {
+    const { component } = grid([], hostMenu);
+    const dom = tileWithCell();
     try {
-      const event = {
-        target: image,
-        currentTarget: tile,
-        clientX: 40,
-        clientY: 60,
-        preventDefault: vi.fn(),
-      } as unknown as MouseEvent;
-      component.tileMenu.open(photo('lib:2026/a1'), event);
-      (document.activeElement as HTMLElement | null)?.blur();
-
+      component.tileMenu.open(photo('lib:2026/a1'), dom.event);
+      dom.row.focus();
       component.tileMenu.close();
-
-      expect(document.activeElement).toBe(cell);
+      expect(document.activeElement).toBe(dom.cell);
     } finally {
-      tile.remove();
+      dom.remove();
+    }
+  });
+
+  it('gives focus back to the tile when focus was lost', () => {
+    const { component } = grid([], hostMenu);
+    const dom = tileWithCell();
+    try {
+      component.tileMenu.open(photo('lib:2026/a1'), dom.event);
+      (document.activeElement as HTMLElement | null)?.blur();
+      component.tileMenu.close();
+      expect(document.activeElement).toBe(dom.cell);
+    } finally {
+      dom.remove();
+    }
+  });
+
+  it('leaves focus on a control clicked outside the menu', () => {
+    const { component } = grid([], hostMenu);
+    const dom = tileWithCell();
+    try {
+      component.tileMenu.open(photo('lib:2026/a1'), dom.event);
+      dom.slider.focus();
+      component.tileMenu.close();
+      expect(document.activeElement).toBe(dom.slider);
+    } finally {
+      dom.remove();
     }
   });
 
