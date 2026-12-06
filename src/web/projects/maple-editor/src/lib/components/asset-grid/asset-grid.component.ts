@@ -366,23 +366,33 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
    * lands on a torn-down component.
    */
   onThumbClick(asset: Asset, e: MouseEvent): void {
-    // The tile's select circle starts a batch with this photo (#6433).
-    if (!this.state.isSelecting() && isSelectCircleClick(e)) {
-      this.state.toggleSelectMode();
-      this.state.selectAsset(asset.id);
-      return;
-    }
+    if (this.startBatchFromCircle(asset, e) || this.selectWithoutOpening(asset, e)) return;
+    if (this.openHandler?.(asset)) return;
+    this.openInPreview(asset);
+  }
+
+  /** The tile's select circle starts a batch with this photo (#6433). */
+  private startBatchFromCircle(asset: Asset, e: MouseEvent): boolean {
+    if (this.state.isSelecting() || !isSelectCircleClick(e)) return false;
+    this.state.toggleSelectMode();
+    this.state.selectAsset(asset.id);
+    return true;
+  }
+
+  /** Applies the click to the selection; true when it should not open the
+   * photo (Select mode, Cmd/Ctrl toggle or Shift range). */
+  private selectWithoutOpening(asset: Asset, e: MouseEvent): boolean {
     if (this.state.isSelecting()) {
       this.state.selectAsset(asset.id, !e.shiftKey, e.shiftKey);
-      return;
+      return true;
     }
-
     const additive = e.metaKey || e.ctrlKey;
     const range = e.shiftKey;
     this.state.selectAsset(asset.id, additive, range);
-    if (additive || range) return;
-    if (this.openHandler?.(asset)) return;
+    return additive || range;
+  }
 
+  private openInPreview(asset: Asset): void {
     const sourceId = this.state.selectedSourceId();
     if (sourceId) {
       this.returnPosition.remember({
