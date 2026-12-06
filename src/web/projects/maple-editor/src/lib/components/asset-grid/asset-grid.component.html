@@ -174,7 +174,7 @@
               [asset]="item.asset"
               [selected]="isSelected"
               (thumbClick)="onThumbClick(item.asset, $event)"
-              (contextmenu)="onTileContextMenu(item.asset, $event)"
+              (contextmenu)="tileMenu.open(item.asset, $event)"
             />
           } @else {
             <maple-folder-tile
@@ -207,7 +207,7 @@
   <maple-batch-bar />
 </div>
 
-@if (tileMenu(); as menu) {
+@if (tileMenu.shown(); as menu) {
   <div
     class="pointer-events-none fixed z-[1000] h-px w-px"
     [style.left.px]="menu.x"
@@ -216,8 +216,8 @@
     <mui-context-menu
       [open]="true"
       [entries]="menu.entries"
-      (select)="runTileMenu($event)"
-      (closeRequested)="closeTileMenu()"
+      (select)="tileMenu.run($event)"
+      (closeRequested)="tileMenu.close()"
     />
   </div>
 }
