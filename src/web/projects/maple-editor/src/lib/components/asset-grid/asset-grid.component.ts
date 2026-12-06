@@ -126,6 +126,8 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
     item.kind === 'folder' ? FOLDER_TILE_WIDTH : item.asset.aspectRatio * row.height;
 
   readonly toolbar = input<AssetGridToolbarMode>('full');
+  /** A host that draws child folders itself (Just Maple's folder covers) turns the folder tiles off. */
+  readonly showFolders = input(true);
 
   readonly state = inject(LibraryStateService);
   private readonly router = inject(Router);
@@ -177,7 +179,7 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
   }
 
   readonly gridRows = computed((): GridRow[] => {
-    const folders = this.state.foldersInSelectedFolder();
+    const folders = this.showFolders() ? this.state.foldersInSelectedFolder() : [];
     const assets = this.state.assetsInSelectedFolder();
     const targetH = this.state.thumbSize();
     const containerW = this.containerWidth();

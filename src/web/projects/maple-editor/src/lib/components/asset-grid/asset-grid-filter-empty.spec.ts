@@ -159,6 +159,14 @@ describe('AssetGridComponent — filter hides every photo (#5712)', () => {
     expect(rowKinds()).toEqual(['folders', 'filter-empty']);
   });
 
+  it('leaves the subfolder tiles out when the host draws folders itself', () => {
+    gridFolders.set([{ id: 'lib:2026/France', name: 'France', parentSourceId: 'lib:2026' }]);
+    searchMatched.set([photo('a1')]);
+    fixture.componentRef.setInput('showFolders', false);
+
+    expect(rowKinds()).toEqual(['images']);
+  });
+
   it('words each filter', () => {
     searchMatched.set([photo('a1')]);
     const titles = (['rejected', '4stars', 'edited'] as const).map((f) => {
