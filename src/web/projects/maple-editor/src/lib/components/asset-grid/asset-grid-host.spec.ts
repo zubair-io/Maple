@@ -127,7 +127,7 @@ describe('AssetGridComponent — a host may give photos a right-click menu', () 
   it('leaves the browser menu alone without a host menu', () => {
     const { component, selectAsset } = grid([]);
     const event = rightClick();
-    component.onTileContextMenu(photo('lib:2026/a1'), event);
+    component.tileMenu.open(photo('lib:2026/a1'), event);
     expect(event.preventDefault).not.toHaveBeenCalled();
     expect(selectAsset).not.toHaveBeenCalled();
   });
@@ -135,11 +135,11 @@ describe('AssetGridComponent — a host may give photos a right-click menu', () 
   it('opens the host menu at the pointer and selects the photo', () => {
     const { component, selectAsset } = grid([], hostMenu);
     const event = rightClick();
-    component.onTileContextMenu(photo('lib:2026/a1'), event);
+    component.tileMenu.open(photo('lib:2026/a1'), event);
     expect(event.preventDefault).toHaveBeenCalled();
     expect(selectAsset).toHaveBeenCalledWith('lib:2026/a1');
 
-    component.runTileMenu('open');
+    component.tileMenu.run('open');
     expect(ran).toEqual([['lib:2026/a1', 'open']]);
   });
 
@@ -159,10 +159,10 @@ describe('AssetGridComponent — a host may give photos a right-click menu', () 
         clientY: 60,
         preventDefault: vi.fn(),
       } as unknown as MouseEvent;
-      component.onTileContextMenu(photo('lib:2026/a1'), event);
+      component.tileMenu.open(photo('lib:2026/a1'), event);
       (document.activeElement as HTMLElement | null)?.blur();
 
-      component.closeTileMenu();
+      component.tileMenu.close();
 
       expect(document.activeElement).toBe(cell);
     } finally {
@@ -172,7 +172,7 @@ describe('AssetGridComponent — a host may give photos a right-click menu', () 
 
   it('keeps a selection that already holds the photo', () => {
     const { component, selectAsset } = grid(['lib:2026/a1', 'lib:2026/a2'], hostMenu);
-    component.onTileContextMenu(photo('lib:2026/a1'), rightClick());
+    component.tileMenu.open(photo('lib:2026/a1'), rightClick());
     expect(selectAsset).not.toHaveBeenCalled();
   });
 });
