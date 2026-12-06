@@ -106,6 +106,22 @@ describe('ToolbarActionsComponent', () => {
     expect(document.querySelector('[data-testid="toolbar-overflow-menu"]')).toBeNull();
   });
 
+  // #6433 — Select starts the batch flow, so it stays on the bar at every
+  // width instead of folding into the kebab menu with the settings pills.
+  it('keeps Select on the bar, as an icon button, when collapsed', () => {
+    host.collapsed.set(true);
+    fixture.detectChanges();
+
+    const select = el().querySelector('button[aria-label="Select"]') as HTMLButtonElement;
+    expect(select).not.toBeNull();
+    expect(select.classList.contains('icon-only')).toBe(true);
+    expect(el().querySelector('[data-testid="toolbar-overflow-menu"]')).toBeNull();
+
+    select.click();
+    fixture.detectChanges();
+    expect(host.toggleSelectModeCount()).toBe(1);
+  });
+
   it('emits openPasteDialog / syncSettings from their own pills', () => {
     host.canPasteSettings.set(true);
     host.canSyncSettings.set(true);

@@ -67,20 +67,23 @@
     </div>
   }
 
-  @if (isSelecting()) {
-    <div
-      mediaCellTopRight
-      data-testid="select-checkbox"
-      [class]="
-        'flex h-[14px] w-[14px] items-center justify-center rounded-[3px] border-[0.5px] backdrop-blur-[4px] ' +
-        (selected() ? 'bg-primary border-primary' : 'bg-over-photo border-over-photo-edge')
-      "
-    >
-      @if (selected()) {
-        <maple-icon name="check" [size]="9" [strokeWidth]="2" color="white" />
-      }
-    </div>
-  }
+  <!-- Select circle (#2404, #6433). Hidden until the tile is hovered or
+       focused, always shown in Select mode; filled with a check once the
+       photo is in the selection. Clicking it selects the photo and turns
+       Select mode on instead of opening the photo (see
+       `isSelectCircleClick`), so it re-enables pointer events that the
+       overlay slot turns off. It stays inside the tile's <button> and is
+       not itself interactive, so there is no nested control. -->
+  <span
+    mediaCellTopRight
+    data-testid="select-checkbox"
+    aria-hidden="true"
+    [class]="selectCircleClasses()"
+  >
+    @if (selected() && isSelecting()) {
+      <maple-icon name="check" [size]="10" [strokeWidth]="2.5" color="white" />
+    }
+  </span>
   @if (a.edited) {
     <div
       mediaCellTopRight

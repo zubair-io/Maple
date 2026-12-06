@@ -1,0 +1,30 @@
+<!-- Positioned against the grid area (asset-grid's `relative` body), so it
+     sits at the bottom centre of the photos and never under the sidebar.
+     On a phone it wraps to two rows rather than running off screen. -->
+@if (shown()) {
+  <div
+    role="toolbar"
+    class="batch-bar absolute bottom-4 left-1/2 z-20 flex w-max max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-x-3 gap-y-1 rounded-[22px] border-[0.5px] border-border bg-surface py-1.5 pr-1.5 pl-4 font-sans shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
+    [attr.aria-label]="'Batch: ' + count() + ' selected'"
+  >
+    <span class="text-[12px] whitespace-nowrap text-text-muted">
+      Batch
+      <span class="font-medium text-text-main tabular-nums">{{ count() }} selected</span>
+    </span>
+    <mui-rating-flags
+      variant="pills"
+      [rating]="commonRating()"
+      [flag]="commonFlag()"
+      (ratingChange)="applyRating($event)"
+      (flagChange)="applyFlag($event)"
+    />
+    <mui-button
+      variant="ghost"
+      [iconOnly]="true"
+      iconLeading="x"
+      title="Clear selection  Esc"
+      ariaLabel="Clear selection"
+      (pressed)="clear()"
+    />
+  </div>
+}
