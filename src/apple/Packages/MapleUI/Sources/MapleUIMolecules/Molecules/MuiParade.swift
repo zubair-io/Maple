@@ -42,6 +42,7 @@ public struct MuiParade: View {
         }
         .frame(width: width, height: height)
         .background(MuiTokens.imageCanvas, in: RoundedRectangle(cornerRadius: MuiTokens.radiusSm, style: .continuous))
+        .environment(\.colorScheme, .dark)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Parade")
     }
