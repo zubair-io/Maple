@@ -35,7 +35,7 @@
         max="220"
         aria-label="Thumbnail size"
         [attr.aria-valuetext]="state.thumbSize() + ' pixels'"
-        class="w-24 cursor-pointer accent-primary"
+        class="w-24 cursor-pointer accent-primary pointer-coarse:h-11"
         [value]="state.thumbSize()"
         (input)="onThumbSizeChange($event)"
       />
