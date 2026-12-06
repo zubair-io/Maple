@@ -30,4 +30,19 @@ final class LibrarySheetAndHeaderRuleTests: XCTestCase {
     XCTAssertFalse(FloatingBrowseHeader.shows(isRegularWidth: true, layout: .phone))
     XCTAssertFalse(FloatingBrowseHeader.shows(isRegularWidth: false, layout: .phone))
   }
+
+  func testTheTrailingGroupIsLeftOutWhenTheHostGivesItNothing() {
+    let bare = BrowseHeaderModel(
+      title: "Map", displayMode: nil, onBack: nil, isSidebarVisible: false,
+      onSearch: nil, onSettings: nil, onToggleSidebar: nil)
+    XCTAssertFalse(bare.hasTrailingControls(selectable: false))
+    XCTAssertTrue(bare.hasTrailingControls(selectable: true))
+  }
+
+  func testSettingsAloneKeepsTheTrailingGroup() {
+    let model = BrowseHeaderModel(
+      title: "Map", displayMode: nil, onBack: nil, isSidebarVisible: true,
+      onSettings: {}, onToggleSidebar: {})
+    XCTAssertTrue(model.hasTrailingControls(selectable: false))
+  }
 }
