@@ -1,6 +1,9 @@
-import { InjectionToken, Provider, signal } from '@angular/core';
+import { InjectionToken, Provider, inject, signal } from '@angular/core';
 import type { MuiContextMenuEntry } from '@maple-ui';
 import type { Asset, AssetId } from '../../models/asset';
+import type { LibraryStateService } from '../../state/library-state.service';
+import type { DragMoveCapability } from '../../workspace/capabilities/drag-move-capability';
+import { AssetMoveMenu } from './asset-move-menu';
 
 /** A host's right-click menu for a photo in the grid: the rows to show for
  * `asset`, and what a chosen row does. Without one, a right-click on a photo
@@ -21,6 +24,16 @@ export function provideAssetContextMenu(factory: () => AssetContextMenu): Provid
   return { provide: ASSET_CONTEXT_MENU, useFactory: factory };
 }
 
+/** The grid's tile menu: the host's rows plus Move to, which moves photos
+ * out of the folder the grid shows. Runs in an injection context. */
+export function tileMenuFor(
+  state: LibraryStateService,
+  dragMove: DragMoveCapability,
+): AssetTileMenu {
+  const move = new AssetMoveMenu(dragMove, state.sidebarTree, state.selectedSourceId);
+  return new AssetTileMenu(inject(ASSET_CONTEXT_MENU), state, move);
+}
+
 interface ShownTileMenu {
   readonly asset: Asset;
   readonly x: number;
@@ -33,9 +46,11 @@ interface TileSelection {
   selectAsset(id: AssetId): void;
 }
 
-/** The grid's right-click menu on a photo: open at the pointer, run a row,
- * close. A right-click (or a long press, which browsers report the same
- * way) selects the photo first unless it is already in the selection. */
+/** The grid's right-click menu on a photo: the host's rows, then "Move to ▸"
+ * where photos can be moved. Open at the pointer, run a row, close. A
+ * right-click (or a long press, which browsers report the same way) selects
+ * the photo first unless it is already in the selection, and Move to acts
+ * on the whole selection. */
 export class AssetTileMenu {
   readonly shown = signal<ShownTileMenu | null>(null);
   private returnFocus: HTMLElement | null = null;
@@ -43,11 +58,11 @@ export class AssetTileMenu {
   constructor(
     private readonly menu: AssetContextMenu | null,
     private readonly selection: TileSelection,
+    private readonly move: AssetMoveMenu | null = null,
   ) {}
 
   open(asset: Asset, e: MouseEvent): void {
-    if (!this.menu) return;
-    const entries = this.menu.entries(asset);
+    const entries = this.entries(asset);
     if (entries.length === 0) return;
     e.preventDefault();
     if (!this.selection.selectedAssetIds().has(asset.id)) this.selection.selectAsset(asset.id);
@@ -58,7 +73,18 @@ export class AssetTileMenu {
   run(id: string): void {
     const shown = this.shown();
     this.close();
-    if (shown) this.menu?.run(shown.asset, id);
+    if (!shown) return;
+    const selected = this.selection.selectedAssetIds();
+    const assetIds = selected.has(shown.asset.id) ? [...selected] : [shown.asset.id];
+    if (this.move?.run(id, assetIds)) return;
+    this.menu?.run(shown.asset, id);
+  }
+
+  private entries(asset: Asset): MuiContextMenuEntry[] {
+    const host = this.menu?.entries(asset) ?? [];
+    const move = this.move?.entry();
+    if (!move) return [...host];
+    return host.length > 0 ? [...host, { divider: true }, move] : [move];
   }
 
   // The menu's popover is destroyed rather than detached, so its own focus

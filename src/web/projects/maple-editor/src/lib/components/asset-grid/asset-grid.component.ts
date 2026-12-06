@@ -46,7 +46,7 @@ import {
 } from '../../workspace/capabilities/asset-drag-data';
 import { TRASH_CAPABILITY } from '../../workspace/capabilities/trash-capability';
 import { ASSET_OPEN_HANDLER } from './asset-open-handler';
-import { ASSET_CONTEXT_MENU, AssetTileMenu } from './asset-context-menu';
+import { tileMenuFor } from './asset-context-menu';
 
 /** `full` is Maple's toolbar. `compact` fits a one-column grid: sort and
  * filter as icon buttons and the bare count. `hidden` leaves it out. */
@@ -136,9 +136,9 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
   readonly state = inject(LibraryStateService);
   private readonly router = inject(Router);
   private readonly openHandler = inject(ASSET_OPEN_HANDLER);
-  readonly tileMenu = new AssetTileMenu(inject(ASSET_CONTEXT_MENU), this.state);
   private readonly injector = inject(Injector);
   protected readonly dragMove = inject(DRAG_MOVE_CAPABILITY);
+  readonly tileMenu = tileMenuFor(this.state, this.dragMove);
   private readonly trash = inject(TRASH_CAPABILITY);
   private readonly returnPosition = inject(BrowseReturnPositionService);
   protected readonly assetGridDropListId = ASSET_GRID_DROP_LIST_ID;
@@ -487,17 +487,12 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
   }
 
   // ── Drag-move / drag-copy source (#2644) ───────────────────────────────
-  // Only image tiles are draggable — grid-to-folder-tree move/copy is
-  // scoped to assets (the ticket title, and the design doc's "Drag assets
-  // from the grid"); dragging a grid folder tile is a different, unscoped
-  // feature. `dragEnabled` gates whether tiles are draggable at all (NOOP
-  // capability → always `false` on Hosted); `dragDataFor` still has to
-  // exist unconditionally because `cdkDrag`'s `[cdkDragData]` binding is
-  // evaluated regardless of `[cdkDragDisabled]`.
-  //
-  // Touch-primary devices never get drag: an enabled `cdkDrag` sets
-  // `touch-action: none` on its tile, which hijacks a finger swipe as a
-  // drag and makes the grid unscrollable on phones and tablets.
+  // Only image tiles are draggable: grid-to-folder-tree move/copy is scoped
+  // to assets. `dragEnabled` gates dragging at all (always `false` on Hosted);
+  // `dragDataFor` must exist anyway, since `[cdkDragData]` is evaluated
+  // regardless of `[cdkDragDisabled]`. Touch-primary devices never get drag:
+  // an enabled `cdkDrag` sets `touch-action: none`, which turns a finger
+  // swipe into a drag and makes the grid unscrollable on phones and tablets.
 
   private readonly hasFinePointer =
     typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches;
