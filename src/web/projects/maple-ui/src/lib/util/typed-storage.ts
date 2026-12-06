@@ -24,7 +24,7 @@ export const STORAGE_KEYS = {
   THUMB_SIZE: 'cm.thumbSize',
   /** Sort key ('date' | 'name'). */
   SORT: 'cm.sort',
-  /** Cull filter ('all' | 'picks' | '4stars' | 'edited'). */
+  /** Cull filter ('all' | 'picks' | 'rejected' | '4stars' | 'edited'). */
   FILTER: 'cm.filter',
   /** Whether the left sidebar is hidden (boolean). */
   LEFT_HIDDEN: 'cm.leftHidden',

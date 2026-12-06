@@ -94,11 +94,13 @@ export class LibrarySelection {
     const culled =
       f === 'picks'
         ? searched.filter((a) => a.flag === 'pick')
-        : f === '4stars'
-          ? searched.filter((a) => a.rating >= 4)
-          : f === 'edited'
-            ? searched.filter((a) => a.edited === true)
-            : searched;
+        : f === 'rejected'
+          ? searched.filter((a) => a.flag === 'reject')
+          : f === '4stars'
+            ? searched.filter((a) => a.rating >= 4)
+            : f === 'edited'
+              ? searched.filter((a) => a.edited === true)
+              : searched;
     return this.prefs.sort() === 'name'
       ? [...culled].sort((a, b) => naturalCompare(a.filename, b.filename))
       : culled;

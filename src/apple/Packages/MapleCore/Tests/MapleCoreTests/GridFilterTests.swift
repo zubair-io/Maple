@@ -215,6 +215,21 @@ struct GridFilterTests {
     #expect(vm.gridAssets(sessions: [:]).count == 20)
   }
 
+  @Test("Rejected shows only rejected photos")
+  func rejectedFilter() async {
+    let vm = BrowseViewModel()
+    vm.assets = (0..<3).map { AssetRef.preview(displayName: "sample-\($0).jpg") }
+    let rejected = vm.assets[1]
+    vm.gridFilter = .rejected
+    await vm.loadGridFilterMetadata { asset in
+      GridFilterMetadata(
+        culling: CullingState(flag: asset.id == rejected.id ? .reject : .pick),
+        hasEdits: false)
+    }
+    #expect(vm.gridFilterError == nil)
+    #expect(vm.gridAssets(sessions: [:]).map(\.id) == [rejected.id])
+  }
+
   @Test("A failed metadata read never displays a partial result")
   func errorDoesNotPublishPartialMatches() async {
     let vm = BrowseViewModel()

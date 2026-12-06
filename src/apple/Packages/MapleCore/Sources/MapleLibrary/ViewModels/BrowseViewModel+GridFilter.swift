@@ -97,6 +97,7 @@ extension BrowseViewModel {
       switch gridFilter {
       case .all: return true
       case .picks: return culling.flag == .pick
+      case .rejected: return culling.flag == .reject
       case .fourStars: return culling.stars >= 4
       case .edited:
         return metadata.hasEdits || (session != nil && asset.hasEdits)

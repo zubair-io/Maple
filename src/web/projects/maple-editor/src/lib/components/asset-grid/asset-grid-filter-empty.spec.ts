@@ -17,6 +17,7 @@ import { STORAGE_KEYS, TypedStorage } from '@maple-ui/util';
 const matchesFilter = (a: Asset, f: CullFilter): boolean =>
   f === 'all' ||
   (f === 'picks' && a.flag === 'pick') ||
+  (f === 'rejected' && a.flag === 'reject') ||
   (f === '4stars' && a.rating >= 4) ||
   (f === 'edited' && a.edited === true);
 
@@ -160,12 +161,16 @@ describe('AssetGridComponent — filter hides every photo (#5712)', () => {
 
   it('words each filter', () => {
     searchMatched.set([photo('a1')]);
-    const titles = (['4stars', 'edited'] as const).map((f) => {
+    const titles = (['rejected', '4stars', 'edited'] as const).map((f) => {
       filter.set(f);
       return fixture.componentInstance.filterEmptyTitle();
     });
 
-    expect(titles).toEqual(['No 4+ star photos in this folder', 'No edited photos in this folder']);
+    expect(titles).toEqual([
+      'No rejected photos in this folder',
+      'No 4+ star photos in this folder',
+      'No edited photos in this folder',
+    ]);
     expect(fixture.componentInstance.filterEmptyMessage()).toBe(
       '1 photo is hidden by the Edited filter.',
     );
