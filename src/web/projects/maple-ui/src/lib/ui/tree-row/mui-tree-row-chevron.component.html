@@ -9,7 +9,7 @@
   } @else if (error()) {
     <button
       type="button"
-      class="chevron chevron-error inline-flex items-center justify-center w-4 h-4 flex-none border-none bg-transparent cursor-pointer transition-transform duration-[120ms] ease-in-out text-error-text text-[11px] font-semibold leading-none"
+      class="chevron chevron-error inline-flex items-center justify-center w-4 h-4 pointer-coarse:size-11 pointer-coarse:-m-3.5 flex-none border-none bg-transparent cursor-pointer transition-transform duration-[120ms] ease-in-out text-error-text text-[11px] font-semibold leading-none"
       [attr.aria-label]="errorTitle() ?? 'Retry'"
       [title]="errorTitle() ?? null"
       (click)="toggle.emit($event)"
@@ -20,7 +20,7 @@
     <button
       type="button"
       [class]="
-        'chevron inline-flex items-center justify-center w-4 h-4 flex-none border-none bg-transparent text-text-muted cursor-pointer transition-transform duration-[120ms] ease-in-out' +
+        'chevron inline-flex items-center justify-center w-4 h-4 pointer-coarse:size-11 pointer-coarse:-m-3.5 flex-none border-none bg-transparent text-text-muted cursor-pointer transition-transform duration-[120ms] ease-in-out' +
         (expanded() ? ' is-expanded rotate-90' : '')
       "
       [attr.aria-label]="expanded() ? 'Collapse' : 'Expand'"
