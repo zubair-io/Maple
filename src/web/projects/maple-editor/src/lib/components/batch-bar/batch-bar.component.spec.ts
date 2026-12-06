@@ -30,7 +30,9 @@ describe('BatchBarComponent', () => {
   const state = {
     selectedAssetIds: selected,
     isSelecting: selecting,
-    assetsInSelectedFolder: assets,
+    assets,
+    // The filtered grid list: only `a` survives the filter in these tests.
+    assetsInSelectedFolder: () => assets().slice(0, 1),
     setRating: vi.fn(),
     setFlag: vi.fn(),
     clearSelection: vi.fn(() => selected.set(new Set())),
@@ -71,15 +73,25 @@ describe('BatchBarComponent', () => {
     expect(el.textContent).toContain('2 selected');
   });
 
-  it('shows the shared rating and flag, and none when they differ', () => {
+  it('shows the shared rating and flag, and null when they differ', () => {
     selected.set(new Set(['a', 'b']));
     const fixture = render();
     expect(fixture.componentInstance.commonRating()).toBe(3);
     expect(fixture.componentInstance.commonFlag()).toBe('pick');
 
     selected.set(new Set(['a', 'c']));
-    expect(fixture.componentInstance.commonRating()).toBe(0);
-    expect(fixture.componentInstance.commonFlag()).toBe('none');
+    expect(fixture.componentInstance.commonRating()).toBeNull();
+    expect(fixture.componentInstance.commonFlag()).toBeNull();
+  });
+
+  // Codex review on #6434: a search or cull filter can hide selected photos,
+  // which the actions still change, so the bar reads the unfiltered list.
+  it('counts selected photos a filter hides when working out what they share', () => {
+    selected.set(new Set(['a', 'c']));
+    const fixture = render();
+    // `c` is selected but would be filtered out of the visible grid.
+    expect(fixture.componentInstance.commonFlag()).toBeNull();
+    expect(fixture.componentInstance.commonRating()).toBeNull();
   });
 
   it('rates and flags every selected photo', () => {
@@ -93,6 +105,24 @@ describe('BatchBarComponent', () => {
     bar(fixture)!.querySelector<HTMLButtonElement>('button[aria-label="Reject"]')!.click();
     expect(state.setFlag).toHaveBeenCalledWith('a', 'reject');
     expect(state.setFlag).toHaveBeenCalledWith('c', 'reject');
+  });
+
+  // Codex review on #6434: mixed flags used to read as unflagged, so the
+  // Unflagged control saw no change and never fired.
+  it('unflags a batch of mixed picks and rejects', () => {
+    assets.set([asset('a', 3, 'pick'), asset('b', 3, 'reject')]);
+    selected.set(new Set(['a', 'b']));
+    const fixture = render();
+    bar(fixture)!.querySelector<HTMLButtonElement>('button[aria-label="Unflagged"]')!.click();
+    expect(state.setFlag).toHaveBeenCalledWith('a', 'unflagged');
+    expect(state.setFlag).toHaveBeenCalledWith('b', 'unflagged');
+  });
+
+  it('steps the shared rating down from its own star', () => {
+    selected.set(new Set(['a', 'b']));
+    const fixture = render();
+    bar(fixture)!.querySelectorAll<HTMLButtonElement>('button.star')[2].click();
+    expect(state.setRating).toHaveBeenCalledWith('a', 2);
   });
 
   it('clears the selection and leaves Select mode from ✕', () => {

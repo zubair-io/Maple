@@ -14,9 +14,8 @@
 // so the count appears exactly once on screen.
 
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
-import { MuiButtonComponent, MuiRatingFlagsComponent } from '@maple-ui';
-import type { MuiRatingFlagState } from '@maple-ui';
-import type { Flag } from '../../models/asset';
+import { MuiButtonComponent, MuiIconComponent } from '@maple-ui';
+import type { Asset, Flag } from '../../models/asset';
 import { LibraryStateService } from '../../state/library-state.service';
 
 /** True when `count` selected photos make a batch worth the bar. */
@@ -27,7 +26,7 @@ export function showsBatchBar(count: number, selecting: boolean): boolean {
 @Component({
   selector: 'maple-batch-bar',
   standalone: true,
-  imports: [MuiButtonComponent, MuiRatingFlagsComponent],
+  imports: [MuiButtonComponent, MuiIconComponent],
   templateUrl: './batch-bar.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -40,33 +39,38 @@ export class BatchBarComponent {
     return count > 0 && showsBatchBar(count, this.state.isSelecting());
   });
 
+  readonly stars = [1, 2, 3, 4, 5] as const;
+
+  /** Every selected photo, read from the unfiltered collection: a search or
+   * cull filter can hide selected photos, and the actions below still change
+   * them, so what the bar shows must include them too. */
   private readonly selectedAssets = computed(() => {
     const ids = this.state.selectedAssetIds();
-    return this.state.assetsInSelectedFolder().filter((a) => ids.has(a.id));
+    return this.state.assets().filter((a) => ids.has(a.id));
   });
 
-  /** The rating every selected photo shares, else 0 (mixed or unrated). */
-  readonly commonRating = computed(() => {
-    const assets = this.selectedAssets();
-    const first = assets[0]?.rating ?? 0;
-    return assets.every((a) => a.rating === first) ? first : 0;
-  });
+  /** The rating every selected photo shares, or null when they differ. */
+  readonly commonRating = computed(() => this.shared((a) => a.rating));
 
-  /** The flag every selected photo shares, else none (mixed or unflagged). */
-  readonly commonFlag = computed<MuiRatingFlagState>(() => {
-    const assets = this.selectedAssets();
-    const first = assets[0]?.flag ?? 'unflagged';
-    const shared = assets.every((a) => a.flag === first) ? first : 'unflagged';
-    return shared === 'unflagged' ? 'none' : shared;
-  });
+  /** The flag every selected photo shares, or null when they differ. Mixed
+   * is kept apart from unflagged so Unflag still acts on a mixed batch. */
+  readonly commonFlag = computed(() => this.shared((a) => a.flag));
 
-  applyRating(rating: number): void {
+  private shared<T>(read: (a: Asset) => T): T | null {
+    const values = new Set(this.selectedAssets().map(read));
+    return values.size === 1 ? [...values][0] : null;
+  }
+
+  /** A star sets that rating on every selected photo; the shared rating's
+   * own star steps it down one, as the single-photo rating control does. */
+  rate(star: number): void {
+    const rating = star === this.commonRating() ? star - 1 : star;
     for (const id of this.state.selectedAssetIds()) this.state.setRating(id, rating);
   }
 
-  applyFlag(flag: MuiRatingFlagState): void {
-    const value: Flag = flag === 'none' ? 'unflagged' : flag;
-    for (const id of this.state.selectedAssetIds()) this.state.setFlag(id, value);
+  /** Always applies, even when the batch already shares this flag. */
+  applyFlag(flag: Flag): void {
+    for (const id of this.state.selectedAssetIds()) this.state.setFlag(id, flag);
   }
 
   /** ✕: drop the selection and leave Select mode, as Escape does. */

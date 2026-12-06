@@ -11,13 +11,50 @@
       Batch
       <span class="font-medium text-text-main tabular-nums">{{ count() }} selected</span>
     </span>
-    <mui-rating-flags
-      variant="pills"
-      [rating]="commonRating()"
-      [flag]="commonFlag()"
-      (ratingChange)="applyRating($event)"
-      (flagChange)="applyFlag($event)"
-    />
+    <div class="flex items-center" role="group" aria-label="Rating">
+      @for (star of stars; track star) {
+        <button
+          type="button"
+          class="star inline-flex h-7 w-6 cursor-pointer items-center justify-center rounded-md border-none bg-transparent p-0 focus-visible:outline-2 focus-visible:outline-primary"
+          [attr.aria-label]="star + (star > 1 ? ' stars' : ' star')"
+          [attr.aria-pressed]="star === commonRating()"
+          (click)="rate(star)"
+        >
+          <mui-icon
+            [name]="star <= (commonRating() ?? 0) ? 'star-filled' : 'star'"
+            size="sm"
+            [color]="star <= (commonRating() ?? 0) ? 'var(--color-star)' : 'var(--color-border)'"
+          />
+        </button>
+      }
+    </div>
+    <div class="flex items-center gap-1" role="group" aria-label="Flag">
+      <mui-button
+        variant="secondary"
+        [active]="commonFlag() === 'pick'"
+        [ariaPressed]="commonFlag() === 'pick'"
+        ariaLabel="Pick"
+        (pressed)="applyFlag('pick')"
+        >Pick</mui-button
+      >
+      <mui-button
+        variant="secondary"
+        [active]="commonFlag() === 'reject'"
+        [ariaPressed]="commonFlag() === 'reject'"
+        ariaLabel="Reject"
+        (pressed)="applyFlag('reject')"
+        >Reject</mui-button
+      >
+      <mui-button
+        variant="ghost"
+        [iconOnly]="true"
+        iconLeading="dot"
+        [ariaPressed]="commonFlag() === 'unflagged'"
+        title="Remove flags"
+        ariaLabel="Unflagged"
+        (pressed)="applyFlag('unflagged')"
+      />
+    </div>
     <mui-button
       variant="ghost"
       [iconOnly]="true"
