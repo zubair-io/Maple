@@ -247,6 +247,39 @@ describe('AssetGridComponent — a host may give photos a right-click menu', () 
     }
   });
 
+  it('leaves the browser menu to a rename field or other text inside the tile', () => {
+    const { component, selectAsset } = grid([], hostMenu);
+    const tile = document.createElement('div');
+    const field = document.createElement('input');
+    const textarea = document.createElement('textarea');
+    const editable = document.createElement('div');
+    editable.setAttribute('contenteditable', 'true');
+    const text = document.createElement('span');
+    editable.append(text);
+    tile.append(field, textarea, editable);
+    document.body.append(tile);
+    try {
+      for (const target of [field, textarea, text]) {
+        field.focus();
+        const event = {
+          target,
+          currentTarget: tile,
+          clientX: 40,
+          clientY: 60,
+          preventDefault: vi.fn(),
+        } as unknown as MouseEvent;
+        component.tileMenu.open(photo('lib:2026/a1'), event);
+        expect(event.preventDefault).not.toHaveBeenCalled();
+      }
+      expect(component.tileMenu.shown()).toBeNull();
+      expect(selectAsset).not.toHaveBeenCalled();
+      // The rename keeps focus.
+      expect(document.activeElement).toBe(field);
+    } finally {
+      tile.remove();
+    }
+  });
+
   it('keeps a selection that already holds the photo', () => {
     const { component, selectAsset } = grid(['lib:2026/a1', 'lib:2026/a2'], hostMenu);
     component.tileMenu.open(photo('lib:2026/a1'), rightClick());

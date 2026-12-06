@@ -62,6 +62,9 @@ export class AssetTileMenu {
   ) {}
 
   open(asset: Asset, e: MouseEvent): void {
+    // Typing in the tile (renaming it) keeps the browser's own menu with
+    // Cut, Copy and Paste, and the rename keeps focus.
+    if (inEditableField(e.target)) return;
     const entries = this.entries(asset);
     if (entries.length === 0) return;
     e.preventDefault();
@@ -97,6 +100,13 @@ export class AssetTileMenu {
     this.shown.set(null);
     if (tile?.isConnected && focusInMenuOrLost) tile.focus();
   }
+}
+
+function inEditableField(target: EventTarget | null): boolean {
+  return (
+    target instanceof Element &&
+    !!target.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])')
+  );
 }
 
 function focusIsInMenuOrLost(): boolean {
