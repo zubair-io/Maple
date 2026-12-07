@@ -8,7 +8,7 @@ The product bar is: color quality that a working photographer will trust, and a 
 
 Three-column shell (sources tree / image grid / detail inspector) on desktop and tablet, single-column on phone. Two modes — **Browse** (grid) and **Full image** (large preview with filmstrip). Every edit is non-destructive and persists to **XMP sidecars** — originals are never touched.
 
-The product surface is documented in `docs/features.md`. The UI contract is the Maple UI design system: `docs/unified-component-catalog.md` plus the per-component contracts under `docs/design/maple-ui/components/`. These are the source of truth, not this file. The full doc index is `docs/README.md`. For the engineering contract (file-size budget, commit rules, tooling), see `CONTRIBUTING.md`.
+The product surface is documented in `docs/features.md`. The visual design system is **Airport** (see § "Airport design system" below). The UI contract is the Maple UI design system: `docs/unified-component-catalog.md` plus the per-component contracts under `docs/design/maple-ui/components/`. These are the source of truth, not this file. The full doc index is `docs/README.md`. For the engineering contract (file-size budget, commit rules, tooling), see `CONTRIBUTING.md`.
 
 ## Load-bearing principles
 
@@ -49,10 +49,10 @@ src/
     MapleTests/ MapleUITests/ # App-target tests; XCUITest visual harnesses
     Packages/MapleCore/       # One package, one module per layer (docs/apple.md § MapleCore):
                               #   MapleEditModel, MapleFormats, MapleRender, MapleSources,
-                              #   MapleSourceSMB/Photos/Immich, MapleLibrary (browse and batch view models),
+                              #   MapleSourceSMB/Photos/Immich, MapleImmichKit, MapleLibrary (browse and batch view models),
                               #   MapleCore umbrella (re-exports and the agent bridge)
     Packages/MapleUI/         # Design-system components (Mui* views), one module per tier
-                              #   (MapleUIAtoms … MapleUIPages) behind the MapleUI umbrella
+                              #   (MapleUIAtoms … MapleUIPages, plus MapleUIGallery) behind the MapleUI umbrella
     Packages/MapleEditorUI/   # The app's view modules: MapleTheme, MapleCanvasUI, MapleEditorUI, MapleLibraryUI
     Packages/MapleConsumerCheck/ # A stand-in second app: builds the editor and library from public API only
     Packages/MapleMCP/        # Local MCP agent bridge
@@ -66,6 +66,9 @@ src/
     raw-wasm/                 # wasm-bindgen bindings for Web
     maple-cli/                # Deterministic headless CLI harness
     maple-pano/               # Panorama stitching
+    maple-search/             # In-process hybrid search engine (used by the Just Maple server)
+    raw-napi/                 # napi-rs binding for @justmaple/maple under plain Node
+    raw-wasm-canvas/          # Small unthreaded WASM module: the web canvas zoom model
     codegen/                  # Rust → Swift/TS/SCSS/WGSL generator (run via tools/codegen.sh)
   web/                        # Angular workspace
     projects/maple-syrup/     # Maple Hosted: browser-only app (Azure Blob deploy) + Maple UI gallery
@@ -74,6 +77,8 @@ src/
     e2e/                      # Playwright
   maple/                      # @justmaple/maple npm package: the Rust core for Node/Bun via bun:ffi
   windows/                    # Rust host crate + WinUI 3 (C#) shell
+  android/                    # Kotlin / Jetpack Compose app over raw-core/raw-gpu (#4623, in progress)
+  linux/                      # Native Rust Linux host (#4317, not a release surface yet)
   cloudflare/                 # Hosted SSR Worker and Google Drive callback relay
   scripts/                    # Colour/pano/search harnesses, compare_images.py
 tools/                        # File-budget gates, codegen.sh, maple-ui contract check, calibration
@@ -206,7 +211,18 @@ To load a RAW file in dev automation without the native picker, drop it into `pr
 
 ## The Maple server lives in Just Maple
 
-The Self Hosted server (Bun + Elysia + SQLite + Temporal) and its web app (maple.lawrence.io) moved to the GitLab repository `maple/just-maple` (#6301). That repository builds the Rust core from this one, so a `raw-core`, `raw-ffi` or `src/maple` change reaches the server on its next core bump. This repository keeps the editor apps, the browser-only editor (mapleeditor.com), `maple-editor` and the shared Rust core; do not add server code here.
+Maple is the photo editor and gallery, **local only**: no server, no account, no cloud features. **Just Maple** is the "one app" (Maple plus notes, notebooks, Home, data sources and bots) and owns the Maple server.
+
+The Self Hosted server (Bun + Elysia + SQLite + Temporal) and its web app (maple.lawrence.io) moved to the GitLab repository `maple/just-maple` (`gitlab.lawrence.io/maple/just-maple`, #6301). That repository imports this one as the git submodule `vendor/maple`, pinned to one commit and moved with its `scripts/bump-maple.sh` (the pin is also written to its `src/api/MAPLE_CORE_REF`). Its server web app builds on this repo's `maple-ui` and `maple-editor` libraries, and its Apple app builds on `MapleCore`, `MapleUI` and `MapleEditorUI`, so a change to those, `raw-core`, `raw-ffi` or `src/maple` reaches Just Maple on its next pin bump. Just Maple never edits the vendored copy: a change it needs in a shared module is a pull request here. Keep host hooks neutral (ports, injection tokens, `LibraryHostSlots`); never add navigation, an app shell or server code to the shared modules. This repository keeps the editor apps, the browser-only editor (mapleeditor.com), `maple-editor` and the shared Rust core; do not add server code here.
+
+## Airport design system
+
+Airport (version 2) is the design system Maple and Just Maple share, so the two feel like one app. Lato (Lato Light for big titles) and JetBrains Mono only; Maple's warm dark palette.
+
+- Doc: `docs/design/airport/README.md`; open gaps: `docs/design/airport-token-gaps.md`.
+- Tokens: single-sourced in `src/raw-pipeline/raw-core/src/airport_tokens.rs`, emitted by `tools/codegen.sh` to `AirportTokens.swift` (MapleUIAtoms), `airport-tokens.ts` and `_airport-tokens.scss` (`--airport-*`) in `maple-ui`. Never hand-copy hex values.
+- Design sources (outside this repo): the Sketch file `Airport 2.sketch` and the agent map `AGENTS.md` in the Airport design folder (`airport/v2/` in the Claude project "Airport", mirrored to the owner's Mac). The gold-standard screen reference is the prototype "Just Maple: the reference" (https://claude.ai/artifact/13rA7XoGYNFeUjVJsksmEA). The screenshot acceptance suite that checks builds against it lives in Just Maple (`src/web/e2e/acceptance`).
+- Agents have the `airport-design` skill for UI, mockup and Sketch work.
 
 ## Build & test — Rust core
 
