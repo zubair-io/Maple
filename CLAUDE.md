@@ -326,6 +326,7 @@ Every constant and schema that appears in more than one language is single-sourc
 - Swift `let` constants (`AdjustmentModel+Generated.swift`, `UITokens.swift`)
 - TypeScript `export const` constants (`adjustment-model.generated.ts`, `ui-tokens.ts`)
 - SCSS tokens (`_ui-tokens.scss`)
+- Airport 2 design tokens from `airport_tokens.rs`: `AirportTokens.swift` (MapleUIAtoms), `airport-tokens.ts` and `_airport-tokens.scss` (maple-ui). See `docs/design/airport/README.md`.
 - WGSL consts for the GPU path (`color_matrices.wgsl`, `agx_coeffs.wgsl`)
 
 The `codegen-drift` CI job (`.github/workflows/cross.yml`) confirms the committed outputs match a fresh generation, so the per-platform copies cannot drift. When a matrix or schema changes, run `tools/codegen.sh` and commit the regenerated files.
@@ -374,7 +375,8 @@ If a new feature adds allocation inside the render loop, it does not ship. If it
 | ----------------------------------------- | -------------------------------------------------------------------------------------------- |
 | Decide what a feature should do           | `docs/features.md`                                                                           |
 | Decide how a screen should look or behave | `docs/unified-component-catalog.md` + `docs/design/maple-ui/components/`                     |
-| Look up a color, font, or spacing token   | `src/raw-pipeline/raw-core/src/ui_tokens.rs` (source of truth; generated into Swift/TS/SCSS) |
+| Look up an Airport 2 token                | `src/raw-pipeline/raw-core/src/airport_tokens.rs` (generated into Swift/TS/SCSS)             |
+| Look up an older (pre-Airport) token      | `src/raw-pipeline/raw-core/src/ui_tokens.rs` (source of truth; generated into Swift/TS/SCSS) |
 | Look up the sidecar XMP schema            | `docs/xmp-canonical-format.md`                                                               |
 | Pick a pattern for an Angular component   | `docs/best-practices.md` § "Angular"                                                         |
 | Pick a pattern for a Swift view           | `docs/best-practices.md` § "Swift"                                                           |
