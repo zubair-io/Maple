@@ -8,7 +8,7 @@ The product bar is: color quality that a working photographer will trust, and a 
 
 Three-column shell (sources tree / image grid / detail inspector) on desktop and tablet, single-column on phone. Two modes — **Browse** (grid) and **Full image** (large preview with filmstrip). Every edit is non-destructive and persists to **XMP sidecars** — originals are never touched.
 
-The product surface is documented in `docs/features.md`. The UI contract is the Maple UI design system: `docs/unified-component-catalog.md` plus the per-component contracts under `docs/design/maple-ui/components/`. These are the source of truth, not this file. The full doc index is `docs/README.md`. For the engineering contract (file-size budget, commit rules, tooling), see `CONTRIBUTING.md`.
+The product surface is documented in `docs/features.md`. The visual design follows **Airport 2**, the design system Maple shares with Just Maple: `docs/design/airport/README.md`, with tokens generated from `src/raw-pipeline/raw-core/src/airport_tokens.rs`. The gold-standard reference is the prototype "Just Maple: the reference" (https://claude.ai/artifact/13rA7XoGYNFeUjVJsksmEA), and agents have the `airport-design` skill for UI work. The component contract is the Maple UI design system: `docs/unified-component-catalog.md` plus the per-component contracts under `docs/design/maple-ui/components/`. These are the source of truth, not this file. The full doc index is `docs/README.md`. For the engineering contract (file-size budget, commit rules, tooling), see `CONTRIBUTING.md`.
 
 ## Load-bearing principles
 
@@ -64,6 +64,9 @@ src/
     raw-gpu/                  # wgpu/WGSL GPU develop chain (Metal, WebGPU, lavapipe in CI)
     raw-ffi/                  # C-FFI static lib + cbindgen headers (Apple, Windows, bun:ffi)
     raw-wasm/                 # wasm-bindgen bindings for Web
+    raw-wasm-canvas/          # Canvas zoom model for the web shell (raw-core's canvas module as scalar exports)
+    raw-napi/                 # napi-rs binding for @justmaple/maple
+    maple-search/             # Hybrid search (embedding + BM25) for the Self Hosted server in Just Maple
     maple-cli/                # Deterministic headless CLI harness
     maple-pano/               # Panorama stitching
     codegen/                  # Rust → Swift/TS/SCSS/WGSL generator (run via tools/codegen.sh)
@@ -206,7 +209,13 @@ To load a RAW file in dev automation without the native picker, drop it into `pr
 
 ## The Maple server lives in Just Maple
 
-The Self Hosted server (Bun + Elysia + SQLite + Temporal) and its web app (maple.lawrence.io) moved to the GitLab repository `maple/just-maple` (#6301). That repository builds the Rust core from this one, so a `raw-core`, `raw-ffi` or `src/maple` change reaches the server on its next core bump. This repository keeps the editor apps, the browser-only editor (mapleeditor.com), `maple-editor` and the shared Rust core; do not add server code here.
+The Self Hosted server (Bun + Elysia + SQLite + Temporal) and its web app (maple.lawrence.io) moved to the GitLab repository `maple/just-maple` (#6301). This repository keeps the editor apps, the browser-only editor (mapleeditor.com), `maple-editor` and the shared Rust core; do not add server code here.
+
+Just Maple consumes this repository as the git submodule `vendor/maple`, pinned to one commit (its `src/api/MAPLE_CORE_REF` names the same commit). It links `maple-ui` and `maple-editor` straight from that checkout and builds its Apple app on `MapleCore`, `MapleUI` and `MapleEditorUI`. So:
+
+- A change Just Maple needs in a shared module (`maple-ui`, `maple-editor`, the Apple packages, the Rust core) lands here as a PR, and reaches Just Maple when its pin moves (a scheduled bump merge request there).
+- Keep the hooks neutral: ports, injection tokens and host slots that any host can fill. Do not import or name Just Maple types here.
+- A `raw-core`, `raw-ffi` or `src/maple` change reaches the server on its next pin bump.
 
 ## Build & test — Rust core
 
@@ -310,6 +319,7 @@ Every constant and schema that appears in more than one language is single-sourc
 - Swift `let` constants (`AdjustmentModel+Generated.swift`, `UITokens.swift`)
 - TypeScript `export const` constants (`adjustment-model.generated.ts`, `ui-tokens.ts`)
 - SCSS tokens (`_ui-tokens.scss`)
+- Airport 2 design tokens from `airport_tokens.rs`: `AirportTokens.swift` (MapleUIAtoms), `airport-tokens.ts` and `_airport-tokens.scss` (maple-ui). See `docs/design/airport/README.md`.
 - WGSL consts for the GPU path (`color_matrices.wgsl`, `agx_coeffs.wgsl`)
 
 The `codegen-drift` CI job (`.github/workflows/cross.yml`) confirms the committed outputs match a fresh generation, so the per-platform copies cannot drift. When a matrix or schema changes, run `tools/codegen.sh` and commit the regenerated files.
@@ -358,7 +368,8 @@ If a new feature adds allocation inside the render loop, it does not ship. If it
 | ----------------------------------------- | -------------------------------------------------------------------------------------------- |
 | Decide what a feature should do           | `docs/features.md`                                                                           |
 | Decide how a screen should look or behave | `docs/unified-component-catalog.md` + `docs/design/maple-ui/components/`                     |
-| Look up a color, font, or spacing token   | `src/raw-pipeline/raw-core/src/ui_tokens.rs` (source of truth; generated into Swift/TS/SCSS) |
+| Look up an Airport 2 token                | `src/raw-pipeline/raw-core/src/airport_tokens.rs` (generated into Swift/TS/SCSS)             |
+| Look up an older (pre-Airport) token      | `src/raw-pipeline/raw-core/src/ui_tokens.rs` (source of truth; generated into Swift/TS/SCSS) |
 | Look up the sidecar XMP schema            | `docs/xmp-canonical-format.md`                                                               |
 | Pick a pattern for an Angular component   | `docs/best-practices.md` § "Angular"                                                         |
 | Pick a pattern for a Swift view           | `docs/best-practices.md` § "Swift"                                                           |
