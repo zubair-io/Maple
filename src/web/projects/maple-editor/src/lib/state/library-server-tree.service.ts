@@ -17,6 +17,7 @@ import {
 } from '../addressing/maple-address';
 import { findSidebarEntry, type SidebarEntry } from '../models/folder';
 import { BrowsePreferencesService } from './browse-preferences.service';
+import { FOLDER_TREE_EXTENSIONS } from '../components/folder-tree/folder-tree-extension';
 import { FOLDER_LISTING_CACHE } from './folder-listing-cache';
 import { LibraryStore } from './library-store.service';
 
@@ -49,6 +50,8 @@ export class LibraryServerTree {
   private readonly librarySource: LibrarySource = inject(LIBRARY_SOURCE);
   private readonly folderCache = inject(FOLDER_LISTING_CACHE);
   private readonly prefs = inject(BrowsePreferencesService);
+  private readonly expandSelectedRoot =
+    inject(FOLDER_TREE_EXTENSIONS)?.expandSelectedLibraryRoot !== false;
   /** Child listings in flight, so a second caller waits on the same one. */
   private readonly childLoads = new Map<string, ChildLoad>();
   /** Network reads of a folder in flight, from any caller (the grid or the
@@ -252,7 +255,11 @@ export class LibraryServerTree {
     for (const id of chain) {
       const node = await this.rowOnceListed(id, parentId, parentLoad);
       if (!node || generation !== this.revealGeneration) return;
-      if (this.prefs.folderOpen()[id] !== true) this.prefs.setFolderOpen(id, true);
+      // A root row is already visible. Hosts can retain its chosen fold while
+      // deep links still unfold every ancestor needed to reach a nested row.
+      if ((chain.length > 1 || this.expandSelectedRoot) && this.prefs.folderOpen()[id] !== true) {
+        this.prefs.setFolderOpen(id, true);
+      }
       if (id === target) {
         this.attachCachedChildren(node);
         return;

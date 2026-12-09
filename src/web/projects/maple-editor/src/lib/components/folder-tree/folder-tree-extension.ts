@@ -6,6 +6,9 @@ export interface FolderTreeExtensions {
   readonly body: Type<unknown>;
   /** The folder list's label; "Library" when absent. */
   readonly label?: string;
+  /** Automatically unfold a selected library root. Defaults to true. A host
+   * that shows roots under another section can retain their own fold instead. */
+  readonly expandSelectedLibraryRoot?: boolean;
   /** Drawn under the selected folder's row, before its child folders. The
    * component receives `SelectedFolderAccessoryInputs` as inputs. */
   readonly selectedFolderAccessory?: Type<unknown>;
