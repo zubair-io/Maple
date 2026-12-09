@@ -89,7 +89,11 @@ describe('FolderTreeComponent — a folder selected before the tree reached it',
 
   afterEach(clearPrefKeys);
 
-  async function render(withAccessory: boolean, cached: Record<string, FolderListing> = {}) {
+  async function render(
+    withAccessory: boolean,
+    cached: Record<string, FolderListing> = {},
+    expandSelectedLibraryRoot = true,
+  ) {
     const source: LibrarySource = {
       listFolder,
       imageBlob: () => new Promise<Blob>(() => undefined),
@@ -113,6 +117,7 @@ describe('FolderTreeComponent — a folder selected before the tree reached it',
           ? [
               provideFolderTreeExtensions({
                 header: HostSlot,
+                expandSelectedLibraryRoot,
                 body: HostSlot,
                 selectedFolderAccessory: HostFolderAccessory,
               }),
@@ -139,6 +144,24 @@ describe('FolderTreeComponent — a folder selected before the tree reached it',
     });
     return { fixture, state };
   }
+
+  it.each([undefined, false, true])(
+    'retains the root fold preference %s when restoring the root',
+    async (fold) => {
+      const { fixture, state } = await render(true, {}, false);
+      if (fold !== undefined) state.setFolderOpen('lib:', fold);
+      state.openSelfHostedSubfolder('', 'lib:');
+      state.loadFolderTree();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(rowFor(fixture, 'Photos').getAttribute('aria-current')).toBe('true');
+        expect(listFolder).toHaveBeenCalledWith({ slug: 'lib', relPath: '' });
+      });
+      await fixture.whenStable();
+      expect(state.folderOpen()['lib:']).toBe(fold);
+      expect(rowFor(fixture, 'Photos').getAttribute('aria-expanded')).toBe(String(fold ?? false));
+    },
+  );
 
   it('opens the library and each folder above the selected one, and marks its row current', async () => {
     const { fixture, state } = await reloadOnTrip(false);
