@@ -70,6 +70,12 @@ Lato for everything, JetBrains Mono for numbers that line up. All roles scale wi
 
 Airport 2 uses Light, never Thin. Both apps bundle Lato Light and Black for the display and caps roles (`assets/fonts/` on the web, `Maple/Resources/Fonts/` on Apple). Signed values use a real minus (−) and zero has no sign.
 
+Web applications can use the native Lato widths from the Airport reference by setting
+`--airport-sans-family: var(--airport-reference-sans)` on `:root`. The generated
+sans-serif roles use that family. The bundled files are shared with the default
+Lato family. While a font loads, a locally installed Arial or Liberation Sans
+provides a metric-adjusted fallback, followed by the platform sans-serif stack.
+
 ## Space, shape and motion
 
 - **Space:** 4, 8, 12, 16, 24, 32, 48, 64, 96 (`--airport-space-1` to `-9`).

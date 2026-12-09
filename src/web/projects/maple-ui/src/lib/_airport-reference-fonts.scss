@@ -1,0 +1,40 @@
+// Reference-sized Lato is opt-in. The legacy Lato family keeps its existing
+// metric overrides. Both faces read the same bundled files.
+@use 'sass:math';
+
+:root {
+  --airport-reference-sans:
+    'Airport Lato', 'Airport Lato Fallback', -apple-system, 'Helvetica Neue', sans-serif;
+}
+
+// Fallback scales compare advances of the bundled Lato and Arial faces at
+// each weight using a mixed-case pangram and digits. Liberation Sans is
+// metrically compatible with Arial. If neither is installed, the platform
+// fallback remains available. The Lato hhea ascent/descent are 98.7/21.3% of
+// its em; compensate for size-adjust when declaring those on the fallback.
+@each $weight, $file, $scale in (300, 'Light', 95.98%), (400, 'Regular', 98.23%),
+  (700, 'Bold', 94.28%), (900, 'Black', 95.89%)
+{
+  @font-face {
+    font-family: 'Airport Lato';
+    font-style: normal;
+    font-weight: $weight;
+    font-display: swap;
+    src: url('/assets/fonts/Lato-#{$file}.woff2') format('woff2');
+  }
+
+  @font-face {
+    font-family: 'Airport Lato Fallback';
+    font-style: normal;
+    font-weight: $weight;
+    @if $weight >= 700 {
+      src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold');
+    } @else {
+      src: local('Arial'), local('ArialMT'), local('Liberation Sans');
+    }
+    size-adjust: $scale;
+    ascent-override: math.div(98.7%, $scale) * 100%;
+    descent-override: math.div(21.3%, $scale) * 100%;
+    line-gap-override: 0%;
+  }
+}
