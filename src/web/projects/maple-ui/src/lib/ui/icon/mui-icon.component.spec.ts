@@ -24,6 +24,27 @@ describe('MuiIconComponent', () => {
     expect(svg.querySelector('path')).toBeTruthy();
   });
 
+  it('renders a lined document and a chat bubble as outlined menu glyphs', () => {
+    const fixture = render();
+    const host = fixture.nativeElement as HTMLElement;
+    fixture.componentRef.setInput('name', 'document');
+    fixture.componentRef.setInput('size', 'sm');
+    fixture.detectChanges();
+    const svg = host.querySelector('svg')!;
+    expect(svg.getAttribute('viewBox')).toBe('0 0 16 16');
+    expect(svg.querySelector('rect')).not.toBeNull();
+    expect(svg.querySelector('path')?.getAttribute('d')).toBe('M5.5 5h5M5.5 8h5M5.5 11h3');
+
+    fixture.componentRef.setInput('name', 'chat');
+    fixture.detectChanges();
+    expect(svg.querySelector('rect')).toBeNull();
+    const bubble = svg.querySelector('path')!;
+    expect(bubble.getAttribute('d')).toBe('M2 3.5h12v8H7l-3 2.5v-2.5H2z');
+    expect(bubble.getAttribute('fill')).toBe('none');
+    expect(bubble.getAttribute('stroke')).toBe('currentColor');
+    expect(host.getAttribute('aria-hidden')).toBe('true');
+  });
+
   it('maps each size step to its pixel value per icon.md (xs 14 / sm 16 / md 24 / lg 30 / xl 36)', () => {
     const expected: Record<string, string> = { xs: '14', sm: '16', md: '24', lg: '30', xl: '36' };
     for (const [size, px] of Object.entries(expected)) {
