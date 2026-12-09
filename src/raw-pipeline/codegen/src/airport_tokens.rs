@@ -230,10 +230,11 @@ pub fn emit_scss() -> String {
     for (name, value) in AIRPORT_OVER_PHOTO {
         s.push_str(&format!("  --airport-over-photo-{name}: {value};\n"));
     }
+    s.push_str("  --airport-sans-family: 'Lato', -apple-system, 'Helvetica Neue', sans-serif;\n");
     for r in AIRPORT_TYPE {
         let n = kebab(r.name);
         let family = if r.family == "Lato" {
-            "'Lato', -apple-system, 'Helvetica Neue', sans-serif"
+            "var(--airport-sans-family)"
         } else {
             "'JetBrains Mono', ui-monospace, monospace"
         };
