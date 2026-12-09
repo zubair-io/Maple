@@ -18,15 +18,19 @@ const samples = [
   { text: 'NEEDS YOU', role: 'caps', font: 'Lato-Black.woff2' },
 ];
 
-test('Airport type keeps reference advances when warm and row geometry during a cold swap', async ({
+test('Airport type keeps reference advances when warm and row geometry through a font outage and reload', async ({
   page,
 }) => {
-  let release!: () => void;
-  const pending = new Promise<void>((resolve) => (release = resolve));
+  let available = false;
+  const blocked = new Set<string>();
   await page.route('https://airport.test/**', async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname.startsWith('/assets/fonts/')) {
-      await pending;
+      if (!available) {
+        blocked.add(url.pathname);
+        await route.abort('failed');
+        return;
+      }
       const file = path.join(
         web,
         'projects/maple-editor/src/assets/fonts',
@@ -47,60 +51,58 @@ test('Airport type keeps reference advances when warm and row geometry during a 
     });
   });
 
-  try {
-    await page.goto('https://airport.test/', { waitUntil: 'domcontentloaded' });
-    const rows = page.locator('body > div > span');
-    expect(await rows.first().evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(
-      /^["']?Lato["']?,/,
-    );
-    await page.evaluate(() =>
+  await page.goto('https://airport.test/');
+  const rows = page.locator('body > div > span');
+  expect(await rows.first().evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(
+    /^["']?Lato["']?,/,
+  );
+  const selectAirport = () =>
+    page.evaluate(async () => {
       document.documentElement.style.setProperty(
         '--airport-sans-family',
         'var(--airport-reference-sans)',
-      ),
-    );
-    expect(await rows.first().evaluate((el) => getComputedStyle(el).fontFamily)).toContain(
-      'Airport Lato',
-    );
-    await page.evaluate(
-      () =>
-        new Promise<void>((done) =>
-          requestAnimationFrame(() => requestAnimationFrame(() => done())),
-        ),
-    );
-    const geometry = () =>
-      rows.evaluateAll((els) =>
-        els.map((el) => {
-          const box = el.getBoundingClientRect();
-          return { width: box.width, height: box.height, top: box.top };
-        }),
       );
-    const cold = await geometry();
-    release();
-    await page.evaluate(() => document.fonts.ready.then(() => true));
-    const warm = await geometry();
-    const referenceWidths = await rows.evaluateAll(async (els, samples) => {
-      const widths: number[] = [];
-      for (let i = 0; i < els.length; i++) {
-        const el = els[i] as HTMLElement;
-        const style = getComputedStyle(el);
-        const family = 'Unscaled' + i;
-        const face = await new FontFace(family, `url("/assets/fonts/${samples[i].font}")`, {
-          weight: style.fontWeight,
-        }).load();
-        document.fonts.add(face);
-        el.style.fontFamily = family;
-        widths.push(el.getBoundingClientRect().width);
-      }
-      return widths;
-    }, samples);
-    for (let i = 0; i < samples.length; i++) {
-      expect(warm[i].width, samples[i].text).toBeCloseTo(referenceWidths[i], 1);
-      expect(cold[i].height, samples[i].text).toBe(warm[i].height);
-      expect(cold[i].top, samples[i].text).toBe(warm[i].top);
-      expect(Math.abs(cold[i].width - warm[i].width), samples[i].text).toBeLessThan(4);
+      document.body.getBoundingClientRect();
+      return Promise.allSettled(
+        [300, 400, 700, 900].map((weight) => document.fonts.load(weight + ' 16px "Airport Lato"')),
+      ).then((states) =>
+        states.every((state) => state.status === 'fulfilled' && state.value.length > 0),
+      );
+    });
+  expect(await selectAirport()).toBe(false);
+  expect(blocked.size).toBe(4);
+  const geometry = () =>
+    rows.evaluateAll((els) =>
+      els.map((el) => {
+        const box = el.getBoundingClientRect();
+        return { width: box.width, height: box.height, top: box.top };
+      }),
+    );
+  const cold = await geometry();
+  available = true;
+  await page.reload();
+  expect(await selectAirport()).toBe(true);
+  await page.evaluate(() => document.fonts.ready.then(() => true));
+  const warm = await geometry();
+  const referenceWidths = await rows.evaluateAll(async (els, samples) => {
+    const widths: number[] = [];
+    for (let i = 0; i < els.length; i++) {
+      const el = els[i] as HTMLElement;
+      const style = getComputedStyle(el);
+      const family = 'Unscaled' + i;
+      const face = await new FontFace(family, `url("/assets/fonts/${samples[i].font}")`, {
+        weight: style.fontWeight,
+      }).load();
+      document.fonts.add(face);
+      el.style.fontFamily = family;
+      widths.push(el.getBoundingClientRect().width);
     }
-  } finally {
-    release();
+    return widths;
+  }, samples);
+  for (let i = 0; i < samples.length; i++) {
+    expect(warm[i].width, samples[i].text).toBeCloseTo(referenceWidths[i], 1);
+    expect(cold[i].height, samples[i].text).toBe(warm[i].height);
+    expect(cold[i].top, samples[i].text).toBe(warm[i].top);
+    expect(Math.abs(cold[i].width - warm[i].width), samples[i].text).toBeLessThan(4);
   }
 });
