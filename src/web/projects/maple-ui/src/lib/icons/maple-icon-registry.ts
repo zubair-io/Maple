@@ -52,6 +52,8 @@ export type MapleIconName =
   | 'folder'
   | 'folder-open'
   | 'photos'
+  | 'document'
+  | 'chat'
   | 'heart'
   | 'check'
   | 'x'
@@ -138,6 +140,8 @@ export const ICON_SHAPES: Record<MapleIconName, readonly IconShape[]> = {
   'folder-open': [
     path('M2 5a1 1 0 011-1h3l1.5 1.5H13a1 1 0 011 1v.5H2.5L2 12a1 1 0 001 1h10l1-5.5'),
   ],
+  document: [rect(3.25, 1.75, 9.5, 12.5, 0.5), path('M5.5 5h5M5.5 8h5M5.5 11h3')],
+  chat: [path('M2 3.5h12v8H7l-3 2.5v-2.5H2z')],
   photos: [rect(2.5, 3.5, 11, 9, 1.5), circle(6, 7, 1), path('M13 10l-3-3-5 5')],
   heart: [path('M8 13s-5-2.8-5-6.3A2.7 2.7 0 018 5a2.7 2.7 0 015 1.7C13 10.2 8 13 8 13z')],
   check: [path('M3 8l3.5 3.5L13 5')],
