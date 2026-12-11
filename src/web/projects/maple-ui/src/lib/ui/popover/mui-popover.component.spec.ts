@@ -55,6 +55,15 @@ function panel(): HTMLElement | null {
   return document.querySelector('.mui-popover');
 }
 
+type ListenerCall = Parameters<typeof document.addEventListener>;
+
+function captureScrollCalls(calls: ListenerCall[]): ListenerCall[] {
+  return calls.filter(
+    ([type, , options]) =>
+      type === 'scroll' && typeof options === 'object' && options.capture === true,
+  );
+}
+
 function escape(): void {
   document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
 }
@@ -181,6 +190,46 @@ describe('MuiPopoverComponent', () => {
 
     fixture.destroy();
     expect(remove).toHaveBeenCalledWith('scroll', expect.any(Function), { capture: true });
+    remove.mockRestore();
+  });
+
+  it('leaves no scroll listener behind when opened and closed twice in one task', async () => {
+    const fixture = render();
+    const add = vi.spyOn(document, 'addEventListener');
+    const remove = vi.spyOn(document, 'removeEventListener');
+    for (let i = 0; i < 2; i++) {
+      fixture.componentInstance.open.set(true);
+      fixture.detectChanges();
+      fixture.componentInstance.open.set(false);
+      fixture.detectChanges();
+    }
+    await Promise.resolve();
+
+    expect(captureScrollCalls(add.mock.calls)).toHaveLength(
+      captureScrollCalls(remove.mock.calls).length,
+    );
+    expect(() => document.dispatchEvent(new Event('scroll'))).not.toThrow();
+    add.mockRestore();
+    remove.mockRestore();
+  });
+
+  it('follows its anchor with one listener after reopening', async () => {
+    const fixture = render();
+    fixture.componentInstance.open.set(true);
+    fixture.detectChanges();
+    await Promise.resolve();
+    fixture.componentInstance.open.set(false);
+    fixture.detectChanges();
+    const add = vi.spyOn(document, 'addEventListener');
+    const remove = vi.spyOn(document, 'removeEventListener');
+    fixture.componentInstance.open.set(true);
+    fixture.detectChanges();
+    await Promise.resolve();
+
+    expect(captureScrollCalls(add.mock.calls)).toHaveLength(1);
+    fixture.destroy();
+    expect(captureScrollCalls(remove.mock.calls)).toHaveLength(1);
+    add.mockRestore();
     remove.mockRestore();
   });
 });

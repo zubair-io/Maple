@@ -138,7 +138,9 @@ export class MuiPopoverComponent {
   // while the anchor draws nothing (inside a `display: none` tab).
   private followAnchor(): void {
     const overlayRef = this.connected().overlayRef;
-    if (!overlayRef) return;
+    // Opened and closed again before this microtask ran: nothing to follow.
+    if (!overlayRef?.hasAttached()) return;
+    this.stopFollowing?.();
     const anchor = this.anchor.nativeElement;
     const sync = (): void => {
       const shown = anchor.getClientRects().length > 0;
