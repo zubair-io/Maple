@@ -44,6 +44,28 @@ describe('MuiButtonComponent', () => {
     expect(btn.hasAttribute('title')).toBe(false);
   });
 
+  it('keeps the secondary outline: no static transparent border races border-border', () => {
+    const fixture = render();
+    const classes = button(fixture).className.split(/\s+/);
+    expect(classes).toContain('border-border');
+    expect(classes).not.toContain('border-transparent');
+  });
+
+  it('centres a full-width action and starts a full-width ghost row', () => {
+    const fixture = render();
+    fixture.componentRef.setInput('fullWidth', true);
+    for (const variant of ['primary', 'secondary', 'destructive'] as const) {
+      fixture.componentRef.setInput('variant', variant);
+      fixture.detectChanges();
+      expect(button(fixture).className).toContain('justify-center');
+      expect(button(fixture).className).toContain('text-center');
+    }
+    fixture.componentRef.setInput('variant', 'ghost');
+    fixture.detectChanges();
+    expect(button(fixture).className).toContain('justify-start');
+    expect(button(fixture).className).toContain('text-left');
+  });
+
   it('renders a button with the default secondary/md variant classes', () => {
     const fixture = render();
     const btn = button(fixture);

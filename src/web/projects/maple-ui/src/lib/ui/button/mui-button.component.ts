@@ -137,12 +137,17 @@ export class MuiButtonComponent {
     }
   });
 
-  /** `fullWidth` left-aligns the label instead of centering it — mutually
-   * exclusive with the default centered layout, so this is one computed
-   * pair rather than a static `justify-center` racing a conditional
+  /** A full-width ghost button is a row (a list entry, a filename), so its
+   * label starts at the leading edge; every other full-width button is an
+   * action and keeps its label centred, like a normal button. One computed
+   * value rather than a static `justify-center` racing a conditional
    * `justify-start`. */
   readonly layoutClasses = computed(() =>
-    this.fullWidth() ? 'w-full justify-start text-left' : 'justify-center',
+    this.fullWidth() && this.variant() === 'ghost'
+      ? 'w-full justify-start text-left'
+      : this.fullWidth()
+        ? 'w-full justify-center text-center'
+        : 'justify-center',
   );
 
   /** `active`/`toggled` win over the variant's own color regardless of which
