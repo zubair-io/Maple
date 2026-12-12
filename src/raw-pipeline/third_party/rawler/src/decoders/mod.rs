@@ -30,6 +30,7 @@ use crate::alloc_image_f32_plain;
 use crate::alloc_image_ok;
 use crate::alloc_image_plain;
 use crate::analyze::FormatDump;
+use crate::bits::Endian;
 use crate::bits::LEu32;
 use crate::bits::LookupTable;
 use crate::bits::scale_u16;
@@ -655,7 +656,7 @@ pub(crate) fn plain_image_from_ifd(ifd: &IFD, rawsource: &RawSource) -> Result<R
       let mut pixbuf: PixU16 = alloc_image_plain!(decode_width * cpp, decode_height, false);
       match (compression, ifd.data_mode()?) {
         (CompressionMethod::None, DataMode::Strips) => {
-          decode_strips::<u16>(&mut pixbuf, rawsource, ifd, PackedDecompressor::new(bits, endian))?;
+          decode_packed_strips::<u16>(&mut pixbuf, rawsource, ifd, bits, endian)?;
         }
         (CompressionMethod::None, DataMode::Tiles) => {
           decode_tiles::<u16>(&mut pixbuf, rawsource, ifd, PackedDecompressor::new(bits, endian))?;
@@ -717,7 +718,7 @@ pub(crate) fn plain_image_from_ifd(ifd: &IFD, rawsource: &RawSource) -> Result<R
       let mut pixbuf: PixF32 = alloc_image_f32_plain!(decode_width * cpp, decode_height, false);
       match (compression, ifd.data_mode()?) {
         (CompressionMethod::None, DataMode::Strips) => {
-          decode_strips::<f32>(&mut pixbuf, rawsource, ifd, PackedDecompressor::new(bits, endian))?;
+          decode_packed_strips::<f32>(&mut pixbuf, rawsource, ifd, bits, endian)?;
         }
         (CompressionMethod::None, DataMode::Tiles) => {
           decode_tiles::<f32>(&mut pixbuf, rawsource, ifd, PackedDecompressor::new(bits, endian))?;
@@ -753,11 +754,92 @@ where
   T: SubPixel + 'a,
 {
   let (strips, cont) = raw.strip_data(file)?;
+  let rows_per_strip = strip_rows(raw)?;
+  decode_strip_slices(pixbuf, strips, cont, rows_per_strip, dc)
+}
+
+fn strip_rows(raw: &IFD) -> Result<usize> {
   let height = fetch_tiff_tag!(raw, TiffCommonTag::ImageLength).force_usize(0);
   let rows_per_strip = raw.get_entry(TiffCommonTag::RowsPerStrip).map(|tag| tag.force_usize(0)).unwrap_or(height);
   if rows_per_strip == 0 {
     return Err(RawlerError::DecoderFailed("TIFF image declares zero rows per strip".to_string()));
   }
+  Ok(rows_per_strip)
+}
+
+/// Maple: uncompressed (packed) strips, checked for length before unpacking. The unpackers index
+/// rows straight out of the strip, so a strip shorter than its rows need would panic mid-decode.
+///
+/// DJI's Mavic 3 (Hasselblad L2D-20c) writes one 16-bit strip of 5376 x 3956 samples but declares a
+/// StripByteCounts of 5280 x 3956 x 2, the active area's width, while the full strip runs on to the
+/// end of the file. When a single contiguous strip comes up short and the file holds the bytes the
+/// declared image size needs, read those bytes, as LibRaw and Adobe do. Anything else that is short
+/// fails with a plain error instead of a panic.
+fn decode_packed_strips<'a, T>(pixbuf: &'a mut Pix2D<T>, file: &RawSource, raw: &IFD, bits: u32, endian: Endian) -> Result<()>
+where
+  T: SubPixel + 'a,
+  PackedDecompressor: Decompressor<'a, T>,
+{
+  let (mut strips, mut cont) = raw.strip_data(file)?;
+  let rows_per_strip = strip_rows(raw)?;
+  let height = pixbuf.height;
+  let row_bytes = (pixbuf.width * bits as usize).div_ceil(8);
+  let needed = row_bytes * height;
+  if let Some(src) = cont {
+    if src.len() < needed {
+      match packed_strip_extended(file, raw, strips.len(), needed) {
+        Some(full) => {
+          log::debug!("Uncompressed strip declares {} bytes but the image needs {}; reading {} bytes", src.len(), needed, full.len());
+          cont = Some(full);
+          strips = vec![full];
+        }
+        None => {
+          return Err(RawlerError::DecoderFailed(format!(
+            "Uncompressed strip data holds {} bytes but a {}x{} image at {} bits needs {}",
+            src.len(),
+            pixbuf.width,
+            height,
+            bits,
+            needed
+          )));
+        }
+      }
+    }
+  } else {
+    for (i, strip) in strips.iter().enumerate() {
+      let rows = rows_per_strip.min(height.saturating_sub(i * rows_per_strip));
+      if strip.len() < rows * row_bytes {
+        return Err(RawlerError::DecoderFailed(format!(
+          "Uncompressed strip {} holds {} bytes but its {} rows need {}",
+          i,
+          strip.len(),
+          rows,
+          rows * row_bytes
+        )));
+      }
+    }
+  }
+  decode_strip_slices(pixbuf, strips, cont, rows_per_strip, PackedDecompressor::new(bits, endian))
+}
+
+/// The bytes a short single strip should hold, when the file has them past its declared end.
+fn packed_strip_extended<'s>(file: &'s RawSource, raw: &IFD, strip_count: usize, needed: usize) -> Option<&'s [u8]> {
+  if strip_count != 1 {
+    return None;
+  }
+  let offset = single_short_or_long(raw.get_entry(TiffCommonTag::StripOffsets)?)? as u64;
+  let start = (raw.base as u64).checked_add(offset)?;
+  if start.checked_add(needed as u64)? > file.len() as u64 {
+    return None;
+  }
+  file.subview(start, needed as u64).ok()
+}
+
+#[multiversion(targets("x86_64+avx+avx2", "x86+sse", "aarch64+neon"))]
+fn decode_strip_slices<'a, T>(pixbuf: &'a mut Pix2D<T>, strips: Vec<&[u8]>, cont: Option<&[u8]>, rows_per_strip: usize, dc: impl Decompressor<'a, T>) -> Result<()>
+where
+  T: SubPixel + 'a,
+{
   let line_width = pixbuf.width;
   // If we have a continous buffer, we can optimize decompression of multiple strips.
   if let Some(src) = cont {
@@ -1202,3 +1284,4 @@ where
   });
   out
 }
+
