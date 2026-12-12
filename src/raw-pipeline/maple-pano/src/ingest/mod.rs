@@ -423,6 +423,47 @@ mod tests {
         }
     }
 
+    /// Rewrites the single StripByteCounts entry of a little-endian synthetic DNG.
+    fn with_strip_byte_count(mut bytes: Vec<u8>, count: u32) -> Vec<u8> {
+        let ifd = u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize;
+        let entries = u16::from_le_bytes(bytes[ifd..ifd + 2].try_into().unwrap()) as usize;
+        let entry = (0..entries)
+            .map(|i| ifd + 2 + i * 12)
+            .find(|&at| bytes[at..at + 2] == 279u16.to_le_bytes())
+            .expect("StripByteCounts entry");
+        bytes[entry + 8..entry + 12].copy_from_slice(&count.to_le_bytes());
+        bytes
+    }
+
+    /// DJI Mavic 3 (Hasselblad L2D-20c) DNGs declare a StripByteCounts sized for
+    /// the 5280-wide active area while the strip holds all 5376 columns and runs
+    /// to the end of the file. The frame must ingest, not panic in the unpacker.
+    #[test]
+    fn short_strip_byte_count_with_full_strip_on_disk_ingests() {
+        let dng = raw_core::test_support::synth_dng::SyntheticGreyDng::default();
+        let declared = (dng.width - 8) * dng.height * 2;
+        let bytes = with_strip_byte_count(dng.write_to_bytes(), declared);
+        let frame = ingest_bytes(&bytes, "dng").expect("short StripByteCounts must ingest");
+        assert!(frame.image.width() > 0 && frame.image.height() > 0);
+    }
+
+    /// A strip that really is short must fail as a decode error, not a caught panic.
+    #[test]
+    fn truncated_strip_is_a_decode_error_not_a_panic() {
+        let dng = raw_core::test_support::synth_dng::SyntheticGreyDng::default();
+        let declared = (dng.width - 8) * dng.height * 2;
+        let mut bytes = with_strip_byte_count(dng.write_to_bytes(), declared);
+        let short = bytes.len() - (8 * dng.height * 2) as usize;
+        bytes.truncate(short);
+        match ingest_bytes(&bytes, "dng").expect_err("a truncated strip must fail") {
+            PanoError::RawDecode {
+                source: raw_core::Error::Decode { .. },
+                ..
+            } => {}
+            other => panic!("expected a plain decode error, got {other:?}"),
+        }
+    }
+
     #[test]
     fn validity_mask_filled_true_counts_every_pixel() {
         // 65 bits forces a partial tail word — the masking path.
