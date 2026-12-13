@@ -383,6 +383,7 @@ PanoMergeDismissGuardTests
 # Panorama merge preview (#4579): PanoMergeSession preview/debounce/cancel
 # and alignment hand-off against an in-memory recording stitcher; no FFI.
 PanoMergePreviewTests
+PanoPreviewZoomTests
 
 # Panorama edges (#5575): Boundary Warp / Auto Crop reason copy, status
 # mapping, and the merge session's handling of an edge change; no FFI.
