@@ -45,11 +45,14 @@ public struct CropOverlay: View {
         /// Pointer at gesture start, normalized (for the `move` delta).
         let startNx: Double
         let startNy: Double
-        /// True once we've pushed the single undo snapshot for this gesture.
-        var committed: Bool
     }
 
     @State private var drag: DragState?
+    /// The gesture's one open edit transaction (#2432).
+    @State private var edit = GestureEditLifecycle()
+    /// True while the drag gesture is live. SwiftUI never calls `onEnded`
+    /// for a cancelled drag; this resetting does (as in `CanvasZoomHost`).
+    @GestureState private var dragGestureLive = false
 
     @Environment(\.displayScale) private var displayScale
 
@@ -80,6 +83,12 @@ public struct CropOverlay: View {
             .frame(width: geo.size.width, height: geo.size.height)
             .contentShape(Rectangle())
             .gesture(dragGesture(footprint: footprint, imgW: dims.w, imgH: dims.h))
+            .onChange(of: dragGestureLive) { _, live in
+                // The drag was cancelled (an edge swipe, a call, a second
+                // finger): keep the crop as dragged so far and close its
+                // transaction, as the release would have.
+                if !live { endDrag() }
+            }
             .accessibilityElement(children: .contain)
             .accessibilityLabel("Crop and straighten")
             .accessibilityIdentifier("editor-crop-overlay")
@@ -121,6 +130,7 @@ public struct CropOverlay: View {
         footprint: CropGeometry.Footprint, imgW: Double, imgH: Double
     ) -> some Gesture {
         DragGesture(minimumDistance: 0)
+            .updating($dragGestureLive) { _, live, _ in live = true }
             .onChanged { value in
                 let px = Double(value.location.x)
                 let py = Double(value.location.y)
@@ -135,18 +145,13 @@ public struct CropOverlay: View {
                         handle: handle,
                         startCrop: currentCrop(),
                         startNx: start.nx,
-                        startNy: start.ny,
-                        committed: false
+                        startNy: start.ny
                     )
                 }
-                guard var d = drag else { return }
-                if !d.committed {
-                    // One transaction per gesture (#2432) — opened before the
-                    // first mutation lands, closed in `onEnded` below.
-                    state.commit(kind: .crop, description: "Crop")
-                    d.committed = true
-                    drag = d
-                }
+                guard let d = drag else { return }
+                // One transaction per gesture (#2432) — opened before the
+                // first mutation lands, closed by `endDrag`.
+                edit.begin { state.commit(kind: .crop, description: "Crop") }
                 let norm = CropGeometry.pxToNormalized(px, py, footprint)
                 let next: Crop
                 if d.handle == .move {
@@ -164,10 +169,15 @@ public struct CropOverlay: View {
                 }
                 applyCrop(next)
             }
-            .onEnded { _ in
-                drag = nil
-                state.session.endEdit()
-            }
+            .onEnded { _ in endDrag() }
+    }
+
+    /// Close the gesture's transaction once, whether it ended or was
+    /// cancelled. A drag that never began (outside every handle) closes
+    /// nothing.
+    private func endDrag() {
+        drag = nil
+        edit.finish { state.session.endEdit() }
     }
 
     // MARK: - Model access

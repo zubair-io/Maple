@@ -17,6 +17,11 @@ public struct MaskOverlay: View {
   @State private var previewImage: CGImage?
   @State private var previewGeneration: UInt64 = 0
   @State private var strokeSmoother: StrokeSmoother?
+  /// The stroke's one open undo entry.
+  @State private var stroke = GestureEditLifecycle()
+  /// True while the brush drag is live. SwiftUI never calls `onEnded` for a
+  /// cancelled drag; this resetting does (as in `CanvasZoomHost`).
+  @GestureState private var strokeGestureLive = false
 
   private struct CoverageRequest: Hashable {
     let mask: LocalMask?
@@ -86,6 +91,11 @@ public struct MaskOverlay: View {
     .coordinateSpace(name: "maskBrushCanvas")
     .clipped()
     .onDisappear { finishStroke() }
+    .onChange(of: strokeGestureLive) { _, live in
+      // The drag was cancelled (an edge swipe, a call, a second finger):
+      // keep the dabs laid so far and close the stroke, as a release would.
+      if !live { finishStroke() }
+    }
     .onChange(of: state.session.selectedMaskId) { _, _ in finishStroke() }
   }
 
@@ -98,13 +108,14 @@ public struct MaskOverlay: View {
 
   private func strokeGesture(displayRect: CGRect, projection: MaskProjection) -> some Gesture {
     DragGesture(minimumDistance: 0, coordinateSpace: .named("maskBrushCanvas"))
+      .updating($strokeGestureLive) { _, live, _ in live = true }
       .onChanged { value in
         guard case .brush = state.session.selectedMaskGeometry else { return }
         let at = normalized(value.location, displayRect: displayRect, projection: projection)
-        if strokeSmoother == nil {
+        if !stroke.isOpen {
           guard at != nil else { return }
           strokeSmoother = StrokeSmoother()
-          state.session.beginBrushStroke()
+          stroke.begin { state.session.beginBrushStroke() }
         }
         if let segment = strokeSmoother?.segment(to: at) {
           stampStroke(from: segment.from, to: segment.to)
@@ -136,9 +147,8 @@ public struct MaskOverlay: View {
   }
 
   private func finishStroke() {
-    guard strokeSmoother != nil else { return }
     strokeSmoother = nil
-    state.session.endBrushStroke()
+    stroke.finish { state.session.endBrushStroke() }
   }
 
   @MainActor
