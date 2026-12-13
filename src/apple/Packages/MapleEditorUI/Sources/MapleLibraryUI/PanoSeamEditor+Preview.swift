@@ -73,6 +73,8 @@ extension PanoSeamEditor {
           .accessibilityLabel("Fit seam canvas to view")
           .accessibilityIdentifier("pano-seam-zoom-fit")
       }
+      // Its own width: the preview's corner would otherwise clip the button's label.
+      .fixedSize()
       .padding(MuiTokens.spacingXs)
     }
   }
