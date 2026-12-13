@@ -280,6 +280,11 @@ public protocol PanoStitching: AnyObject, Sendable {
   /// Whether this stitcher takes painted include and exclude seam regions.
   /// The merge sheet offers Edit Seam Regions only when it does.
   var supportsSeamEditing: Bool { get }
+
+  /// Whether every frame needs a file on this device. A stitcher that runs
+  /// on a server, or fetches the frames first, can merge frames that have
+  /// none; the merge sheet blocks Create Panorama only when this is true.
+  var needsFramesOnDevice: Bool { get }
 }
 
 extension PanoStitching {
@@ -288,6 +293,8 @@ extension PanoStitching {
   public var supportsEdges: Bool { true }
 
   public var supportsSeamEditing: Bool { true }
+
+  public var needsFramesOnDevice: Bool { true }
 
   public func discardPreviewCache() {}
 
