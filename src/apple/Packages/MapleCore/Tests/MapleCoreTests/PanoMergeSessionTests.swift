@@ -19,6 +19,7 @@ private final class SynchronousMockStitcher: PanoStitching {
     // this test-only class while keeping the package on Swift 5 language mode.
     nonisolated(unsafe) var shouldFail: Bool = false
     nonisolated(unsafe) var matcher: PanoMatcherOutcome = .used(.classical)
+    nonisolated(unsafe) var needsFramesOnDevice = true
     nonisolated(unsafe) private var cancelledFlag: Bool = false
 
     func cancel() { cancelledFlag = true }
@@ -60,6 +61,21 @@ private enum TestStitcherError: Error { case deliberate }
 
 @MainActor
 struct PanoMergeSessionTests {
+    @Test("frames with no file here block Create Panorama only for a stitcher that reads files here")
+    func framesMissingOnDevice() {
+        let onDisk = (0..<2).map { AssetRef(url: URL(fileURLWithPath: "/tmp/IMG_\($0).dng")) }
+        let withoutFiles = (0..<2).map { AssetRef.preview(displayName: "IMG_\($0).dng") }
+        let device = SynchronousMockStitcher()
+        let session = PanoMergeSession(stitcher: device)
+        #expect(!session.framesMissingOnDevice(onDisk))
+        #expect(session.framesMissingOnDevice(withoutFiles))
+
+        let remote = SynchronousMockStitcher()
+        remote.needsFramesOnDevice = false
+        session.use(remote)
+        #expect(!session.framesMissingOnDevice(withoutFiles))
+    }
+
 
     private func makeAssets(_ count: Int) -> [AssetRef] {
         (0..<count).map { AssetRef.preview(displayName: "IMG_\($0).dng") }

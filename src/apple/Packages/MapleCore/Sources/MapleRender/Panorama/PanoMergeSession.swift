@@ -462,6 +462,14 @@ public final class PanoMergeSession {
     stitcher.discardPreviewCache()
   }
 
+  /// Whether Create Panorama must wait: some frames have no file on this
+  /// device (Photos library frames) and this stitcher reads frames from
+  /// files here. A server stitcher, or one that fetches the frames, merges
+  /// them as they are.
+  public func framesMissingOnDevice(_ assets: [AssetRef]) -> Bool {
+    stitcher.needsFramesOnDevice && assets.contains { $0.primaryURL == nil }
+  }
+
   /// Run later previews and stitches with `stitcher`. Whatever is in flight
   /// stops, and the alignment is dropped: one stitcher cannot reuse another's.
   public func use(_ stitcher: any PanoStitching) {

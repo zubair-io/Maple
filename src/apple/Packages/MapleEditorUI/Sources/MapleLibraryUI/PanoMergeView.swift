@@ -182,8 +182,7 @@ public struct PanoMergeView: View {
 
   // MARK: - Frames from Photos
 
-  /// A frame from Photos has no file the stitcher can read.
-  private var blockedByPhotosFrames: Bool { assets.contains { $0.primaryURL == nil } }
+  private var blockedByPhotosFrames: Bool { session.framesMissingOnDevice(assets) }
 
   @ViewBuilder
   private var photosFramesSection: some View {
