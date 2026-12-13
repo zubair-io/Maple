@@ -114,6 +114,7 @@ CanvasZoomControllerTests
 CanvasZoomModelTests
 CanvasZoomPinchRebaseTests
 CanvasZoomStopsTests
+GestureEditLifecycleTests
 CapabilityRegistryTests
 CollisionResolverTests
 ColorCurvePickerTests
