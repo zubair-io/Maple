@@ -6,30 +6,42 @@ struct PanoSeamEditor: View {
   let session: PanoMergeSession
 
   @Environment(\.dismiss) private var dismiss
-  @State private var frame = "0"
-  @State private var kind = "include"
+  @State var frame = "0"
+  @State var kind = "include"
   @State private var x = "0"
   @State private var y = "0"
   @State private var width = "1"
   @State private var height = "1"
   @State private var error: String?
-  @GestureState private var drag: SeamDrag?
+  @GestureState var drag: SeamDrag?
+  @State var zoom = PanoPreviewZoom()
+  // The zoom a pinch began from, and whether a second finger joined the
+  // drag in progress (its rectangle is then dropped, not added).
+  @State var pinchStart: PinchStart?
+  @State var multiTouchDrag = false
 
-  private struct SeamDrag {
+  struct PinchStart {
+    let zoom: PanoPreviewZoom
+    let centroid: CGPoint
+    let magnification: CGFloat
+    let touchCount: Int
+  }
+
+  struct SeamDrag {
     let start: CGPoint
     var end: CGPoint
     let frame: Int
     let kind: SeamConstraintsRequest.Kind
   }
 
-  private var canvas: SeamConstraintsRequest.Canvas {
+  var canvas: SeamConstraintsRequest.Canvas {
     session.options.seamConstraints?.canvas
       ?? .init(
         width: session.lastPreview?.image.width ?? 0,
         height: session.lastPreview?.image.height ?? 0)
   }
 
-  private var regions: [SeamConstraintsRequest.Region] {
+  var regions: [SeamConstraintsRequest.Region] {
     session.options.seamConstraints?.regions ?? []
   }
 
@@ -244,115 +256,6 @@ struct PanoSeamEditor: View {
     }
   }
 
-  private func previewCanvas(_ preview: PanoPreview) -> some View {
-    GeometryReader { geometry in
-      let aspect = CGFloat(preview.image.width) / CGFloat(preview.image.height)
-      let imageWidth = min(geometry.size.width, 240 * aspect)
-      let size = CGSize(width: imageWidth, height: imageWidth / aspect)
-      ZStack(alignment: .topLeading) {
-        Image(decorative: preview.image, scale: 1)
-          .resizable()
-          .frame(width: size.width, height: size.height)
-        ForEach(Array(regions.enumerated()), id: \.offset) { index, region in
-          regionOverlay(
-            region.rect, kind: region.kind,
-            label:
-              "\(index + 1): \(region.kind == .include ? "Include" : "Exclude") \(region.frame + 1)",
-            size: size)
-        }
-        if let drag, let rect = dragRect(drag) {
-          regionOverlay(rect, kind: drag.kind, label: "New region", size: size)
-        }
-      }
-      .frame(width: size.width, height: size.height)
-      .contentShape(Rectangle())
-      .gesture(drawGesture(size: size))
-      .accessibilityElement(children: .ignore)
-      .accessibilityLabel(
-        "Uncropped panorama seam canvas, \(canvas.width) by \(canvas.height) pixels"
-      )
-      .accessibilityHint(
-        "Drag to add a rectangle, or use the labeled numeric coordinate fields below"
-      )
-      .accessibilityIdentifier("pano-seam-canvas")
-      .opacity(session.seamAuthoringAvailable ? 1 : 0.45)
-      .frame(width: geometry.size.width, height: 240)
-    }
-    .frame(height: 240)
-  }
-
-  private func regionOverlay(
-    _ rect: SeamConstraintsRequest.Rect,
-    kind: SeamConstraintsRequest.Kind, label: String, size: CGSize
-  ) -> some View {
-    let scaleX = size.width / CGFloat(max(1, canvas.width))
-    let scaleY = size.height / CGFloat(max(1, canvas.height))
-    let color = kind == .include ? MuiTokens.primary : MuiTokens.warn
-    return Rectangle()
-      .fill(color.opacity(0.15))
-      .overlay(
-        Rectangle().stroke(
-          color, style: StrokeStyle(lineWidth: 2, dash: kind == .exclude ? [5, 3] : []))
-      )
-      .overlay(alignment: .topLeading) {
-        Text(label).font(.caption2.bold())
-          .foregroundStyle(MuiTokens.textMain)
-          .padding(2)
-          .background(MuiTokens.surface)
-          .fixedSize()
-      }
-      .frame(width: CGFloat(rect.width) * scaleX, height: CGFloat(rect.height) * scaleY)
-      .offset(x: CGFloat(rect.x) * scaleX, y: CGFloat(rect.y) * scaleY)
-      .allowsHitTesting(false)
-      .accessibilityHidden(true)
-  }
-
-  private func drawGesture(size: CGSize) -> some Gesture {
-    DragGesture(minimumDistance: 0)
-      .updating($drag) { value, state, _ in
-        guard session.seamAuthoringAvailable else {
-          state = nil
-          return
-        }
-        let point = referencePoint(value.location, size: size)
-        if state == nil {
-          state = SeamDrag(
-            start: referencePoint(value.startLocation, size: size), end: point,
-            frame: Int(frame) ?? -1, kind: kind == "include" ? .include : .exclude)
-        } else {
-          state?.end = point
-        }
-      }
-      .onEnded { value in
-        var completed =
-          drag
-          ?? SeamDrag(
-            start: referencePoint(value.startLocation, size: size),
-            end: referencePoint(value.location, size: size),
-            frame: Int(frame) ?? -1, kind: kind == "include" ? .include : .exclude)
-        completed.end = referencePoint(value.location, size: size)
-        if let rect = dragRect(completed) {
-          add(rect, frame: completed.frame, kind: completed.kind)
-        }
-      }
-  }
-
-  private func referencePoint(_ point: CGPoint, size: CGSize) -> CGPoint {
-    CGPoint(
-      x: min(CGFloat(canvas.width), max(0, point.x * CGFloat(canvas.width) / max(1, size.width))),
-      y: min(CGFloat(canvas.height), max(0, point.y * CGFloat(canvas.height) / max(1, size.height)))
-    )
-  }
-
-  private func dragRect(_ drag: SeamDrag) -> SeamConstraintsRequest.Rect? {
-    guard drag.start.x != drag.end.x, drag.start.y != drag.end.y else { return nil }
-    let left = Int(min(drag.start.x, drag.end.x).rounded(.down))
-    let top = Int(min(drag.start.y, drag.end.y).rounded(.down))
-    let right = Int(max(drag.start.x, drag.end.x).rounded(.up))
-    let bottom = Int(max(drag.start.y, drag.end.y).rounded(.up))
-    return .init(x: left, y: top, width: right - left, height: bottom - top)
-  }
-
   private func addNumeric() {
     guard let x = Int(x.trimmingCharacters(in: .whitespacesAndNewlines)),
       let y = Int(y.trimmingCharacters(in: .whitespacesAndNewlines)),
@@ -367,7 +270,7 @@ struct PanoSeamEditor: View {
       frame: Int(frame) ?? -1, kind: kind == "include" ? .include : .exclude)
   }
 
-  private func add(
+  func add(
     _ rect: SeamConstraintsRequest.Rect, frame: Int, kind: SeamConstraintsRequest.Kind
   ) {
     guard session.seamAuthoringAvailable else { return }

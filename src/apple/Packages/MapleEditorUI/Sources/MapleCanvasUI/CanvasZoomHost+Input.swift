@@ -99,15 +99,25 @@ extension View {
   /// touch count lets the host re-anchor when a finger lifts or lands: the
   /// recognizer keeps reporting with one finger, its centroid then under that
   /// finger (#5732).
-  struct CanvasPinchGesture: UIGestureRecognizerRepresentable {
+  public struct CanvasPinchGesture: UIGestureRecognizerRepresentable {
     let onChanged: (_ scale: CGFloat, _ centroid: CGPoint, _ touchCount: Int) -> Void
     let onEnded: (CGFloat) -> Void
 
-    func makeUIGestureRecognizer(context: Context) -> UIPinchGestureRecognizer {
+    public init(
+      onChanged: @escaping (_ scale: CGFloat, _ centroid: CGPoint, _ touchCount: Int) -> Void,
+      onEnded: @escaping (CGFloat) -> Void
+    ) {
+      self.onChanged = onChanged
+      self.onEnded = onEnded
+    }
+
+    public func makeUIGestureRecognizer(context: Context) -> UIPinchGestureRecognizer {
       UIPinchGestureRecognizer()
     }
 
-    func handleUIGestureRecognizerAction(_ recognizer: UIPinchGestureRecognizer, context: Context) {
+    public func handleUIGestureRecognizerAction(
+      _ recognizer: UIPinchGestureRecognizer, context: Context
+    ) {
       // `context.converter.localLocation` is the centroid in the SwiftUI
       // view's LOCAL space (the viewport) — the space the zoom math uses.
       // `recognizer.location(in: recognizer.view)` is measured against a
@@ -134,35 +144,41 @@ extension View {
   /// drags pass straight through to the SwiftUI gestures above it; the
   /// monitor sees every scroll event first and only intercepts those whose
   /// cursor location falls inside this view's bounds in the key window.
-  struct ScrollWheelCatcher: NSViewRepresentable {
-    struct WheelEvent {
-      let deltaX: CGFloat
-      let deltaY: CGFloat
+  public struct ScrollWheelCatcher: NSViewRepresentable {
+    public struct WheelEvent {
+      public let deltaX: CGFloat
+      public let deltaY: CGFloat
       /// True for trackpads (continuous point deltas); false for
       /// line-based mouse wheels.
-      let precise: Bool
+      public let precise: Bool
       /// Cursor location in this view's (flipped, top-left-origin)
       /// coordinates — matches SwiftUI's local space.
-      let location: CGPoint
-      let commandHeld: Bool
-      let shiftHeld: Bool
-      let optionHeld: Bool
+      public let location: CGPoint
+      public let commandHeld: Bool
+      public let shiftHeld: Bool
+      public let optionHeld: Bool
       /// True during inertial-scroll momentum tails.
-      let isMomentum: Bool
+      public let isMomentum: Bool
     }
 
     /// Return true to consume the event (it never reaches AppKit),
     /// false to pass it through unchanged.
     let onWheel: @MainActor (WheelEvent) -> Bool
 
-    func makeNSView(context: Context) -> CatcherView {
+    public init(onWheel: @escaping @MainActor (WheelEvent) -> Bool) {
+      self.onWheel = onWheel
+    }
+
+    public typealias NSViewType = NSView
+
+    public func makeNSView(context: Context) -> NSView {
       let view = CatcherView()
       view.onWheel = onWheel
       return view
     }
 
-    func updateNSView(_ nsView: CatcherView, context: Context) {
-      nsView.onWheel = onWheel
+    public func updateNSView(_ nsView: NSView, context: Context) {
+      (nsView as? CatcherView)?.onWheel = onWheel
     }
 
     final class CatcherView: NSView {
