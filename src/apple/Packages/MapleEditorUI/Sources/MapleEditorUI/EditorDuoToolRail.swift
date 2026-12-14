@@ -74,7 +74,7 @@ import MapleCanvasUI
           .modifier(
             DuoToolAppearance(
               selected: state.armedGroup == group,
-              modified: group.hasEdits(in: state.session.model)))
+              modified: state.session.hasEdits(in: group)))
       }
       .accessibilityLabel(group.displayName)
       .accessibilityAddTraits(state.armedGroup == group ? .isSelected : [])

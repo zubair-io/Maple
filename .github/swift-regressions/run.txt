@@ -52,6 +52,7 @@ MaskCoordinatePrecisionTests
 # `EditorTestCase`, plus the sub-param memory tests that inject their own
 # store. `EditorStateTests` sat red on main for weeks before this — its
 # tool-count assertions were never run here.
+AsShotUneditedTests
 BlackWhiteMixInteractionTests
 CropEditingStateTests
 EditSessionSidecarWriteGuardTests

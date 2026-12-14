@@ -42,19 +42,18 @@ public struct EditorToolDock: View {
   ]
 
   private var entries: [MuiToolDockEntry] {
-    let model = state.session.model
     let groups = ToolGroup.allCases.map { group in
       MuiToolDockEntry.item(
         MuiToolDockItem(
           id: Self.groupID(group), label: group.displayName,
-          isSelected: state.armedGroup == group, isModified: group.hasEdits(in: model),
+          isSelected: state.armedGroup == group, isModified: state.session.hasEdits(in: group),
           identifier: "editor-dock-group-\(group.rawValue)"))
     }
     let tools = Self.dockTools.map { tool in
       MuiToolDockEntry.item(
         MuiToolDockItem(
           id: Self.toolID(tool), label: tool.displayName,
-          isSelected: state.armedTool == tool, isModified: tool.hasEdits(in: model),
+          isSelected: state.armedTool == tool, isModified: state.session.hasEdits(tool),
           identifier: "editor-dock-tool-\(tool.rawValue)"))
     }
     return groups + [.divider] + tools
@@ -106,41 +105,5 @@ extension ToolGroup {
     case .effects: "sparkles"
     case .detail: "camera.aperture"
     }
-  }
-
-  public func hasEdits(in model: AdjustmentModel) -> Bool {
-    Tool.tools(in: self).contains { tool in
-      // Film's catalog selection is an edit even at neutral Strength.
-      if tool == .filmLook, !model.filmLook.isEmpty { return true }
-      guard tool.isWired else { return false }
-      let subs = tool.subParams
-      if !subs.isEmpty {
-        return subs.contains { sub in
-          abs(model[keyPath: sub.keyPath] - sub.defaultDisplayValue) > 1e-6
-        }
-      }
-      guard ToolValueMapping.displayRange(for: tool) != nil else { return false }
-      let value = ToolValueMapping.currentDisplayValue(model, tool: tool)
-      return abs(value - ToolValueMapping.defaultDisplayValue(for: tool)) > 1e-6
-    }
-  }
-}
-
-extension Tool {
-  func hasEdits(in model: AdjustmentModel) -> Bool {
-    if self == .crop { return !model.crop.isIdentity }
-    if self == .filmLook { return !model.filmLook.isEmpty }
-    if self == .mask { return !model.localAdjustments.isEmpty }
-    if self == .heal { return !model.retouchSpots.isEmpty }
-    guard isWired else { return false }
-    let subs = subParams
-    if !subs.isEmpty {
-      return subs.contains { sub in
-        abs(model[keyPath: sub.keyPath] - sub.defaultDisplayValue) > 1e-6
-      }
-    }
-    guard ToolValueMapping.displayRange(for: self) != nil else { return false }
-    let value = ToolValueMapping.currentDisplayValue(model, tool: self)
-    return abs(value - ToolValueMapping.defaultDisplayValue(for: self)) > 1e-6
   }
 }

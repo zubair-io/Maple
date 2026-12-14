@@ -12,12 +12,11 @@ extension EditorState {
 
   // MARK: Per-tool and per-group reset (#1108)
 
-  /// Reset only the armed (tool, subParam) pair to its canonical
-  /// default. Defaults mirror the generated `AdjustmentModel` field
-  /// defaults (Color NR = 25, Sharpen = 40, Temp = 6500) so a fresh
-  /// asset never reads as "modified" and reset returns to the same
-  /// value the model was born with. On a multi-param tool only the
-  /// ARMED sub-param resets — the others keep their values (#1108).
+  /// Reset only the armed (tool, subParam) pair to its neutral: the
+  /// generated `AdjustmentModel` field defaults (Color NR = 25, Sharpen
+  /// = 40), and the as-shot pair for Temp and Tint, so reset returns to
+  /// the value a fresh open was born with. On a multi-param tool only
+  /// the ARMED sub-param resets — the others keep their values (#1108).
   public func resetArmedTool() {
     // The guard skips wired-but-value-less tools (presets, #1115) so
     // they can't push junk undo entries.
@@ -29,7 +28,7 @@ extension EditorState {
     if let sub = armedSubParam {
       setArmedDisplayValue(sub.defaultDisplayValue)
     } else {
-      setArmedDisplayValue(ToolValueMapping.defaultDisplayValue(for: armedTool))
+      setArmedDisplayValue(session.neutralDisplayValue(for: armedTool))
     }
     session.endEdit()
   }
@@ -53,7 +52,7 @@ extension EditorState {
     for tool in tools {
       if ToolValueMapping.displayRange(for: tool) != nil {
         ToolValueMapping.apply(
-          ToolValueMapping.defaultDisplayValue(for: tool),
+          session.neutralDisplayValue(for: tool),
           to: &reset,
           tool: tool
         )
@@ -88,9 +87,10 @@ extension EditorState {
         }
       }
     }
-    guard reset != session.model else { return }
+    let restored = session.withAsShotProvenance(reset)
+    guard restored != session.model else { return }
     commit(kind: .reset, description: "Reset \(group.displayName)")
-    session.model = reset
+    session.model = restored
     session.endEdit()
   }
 

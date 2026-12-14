@@ -82,7 +82,7 @@ public struct StackedAdjustmentsPanel: View {
       HStack(spacing: 6) {
         Text(sectionTitle(for: group).uppercased())
         Spacer(minLength: 0)
-        let count = modifiedCount(in: group)
+        let count = state.session.editedToolCount(in: group)
         if count > 0 { Text("\(count) edited").foregroundStyle(ProTokens.accent) }
       }
       .font(.caption.weight(.semibold))
@@ -199,32 +199,5 @@ public struct StackedAdjustmentsPanel: View {
     }
     .padding(.horizontal, Self.rowInset)
     .id(tool == .temp ? "temperature-slider" : tool.rawValue)
-  }
-
-  // MARK: - Modified count helper
-
-  /// How many tools in `group` have a non-neutral value (mirrors the
-  /// `isModified` logic in `ToolDockButton`).
-  private func modifiedCount(in group: ToolGroup) -> Int {
-    Tool.tools(in: group)
-      .filter { tool in
-        // Film (#2683): counts as modified once a look is chosen,
-        // even before Strength (its only sub-param) has moved.
-        if tool == .filmLook {
-          return !state.session.model.filmLook.isEmpty
-        }
-        guard tool.isWired else { return false }
-        let subs = tool.subParams
-        if !subs.isEmpty {
-          return subs.contains { sub in
-            abs(state.session.model[keyPath: sub.keyPath] - sub.defaultDisplayValue) > 1e-6
-          }
-        }
-        guard ToolValueMapping.displayRange(for: tool) != nil else { return false }
-        let v = ToolValueMapping.currentDisplayValue(state.session.model, tool: tool)
-        let neutral = ToolValueMapping.defaultDisplayValue(for: tool)
-        return abs(v - neutral) > 1e-6
-      }
-      .count
   }
 }
