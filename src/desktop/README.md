@@ -1,0 +1,51 @@
+# Maple desktop shell (GPUI spike)
+
+One Rust desktop shell for Windows, Linux and macOS on the Maple core, drawn with
+[GPUI](https://gpui.rs) (the UI framework of the Zed editor). It is a spike
+(#6470) toward replacing the WinUI 3 shell (`src/windows`) and the egui shell
+(`src/linux`); the SwiftUI Apple app and the Compose Android app stay. It is not
+a release surface.
+
+What it does today: open a folder, show every photo in a virtualised grid, and
+show a 1,280 px preview of the selected photo (arrow keys move the selection;
+Ctrl-O / Cmd-O opens a folder).
+
+- **Pixels** come from `raw-core`: a RAW's embedded camera preview, read by
+  seeking, or a raster's full decode, upright by EXIF orientation. Edited RAWs
+  still show the camera preview until #6471.
+- **Loading** goes through `maple-browse` (#6463): each frame the grid names the
+  tiles it wants (visible, then a page ahead, then a page behind) and queued work
+  nobody wants any more is dropped before it starts; decoded tiles live under a
+  256 MB budget that never evicts what is on screen; thumbnails are kept as small
+  JPEGs in the packed hot tier (`~/.cache/Maple/desktop-thumbs`,
+  `~/Library/Caches/Maple/desktop-thumbs`, `%LOCALAPPDATA%\Maple\desktop-thumbs`;
+  `MAPLE_THUMB_CACHE` overrides it).
+- **Design tokens** are read from `raw_core::airport_tokens` (Airport 2), with
+  Lato from `src/apple/Maple/Resources/Fonts`.
+
+GPUI 0.3 follows the latest stable Rust, so this crate pins 1.100.1 in its own
+`rust-toolchain.toml` (the core workspace pins 1.98.1). On Linux it needs the
+X11/Wayland/xkbcommon development packages and a Vulkan driver (see
+`.github/workflows/desktop.yml`).
+
+```bash
+cargo run --release --manifest-path src/desktop/Cargo.toml -- ~/Pictures/shoot
+
+# A 2,000-photo benchmark folder: 12 distinct 24 MP DNGs with camera previews, hard-linked.
+cargo run --release --manifest-path src/desktop/Cargo.toml --example fixture-folder -- /tmp/fixture 2000 12
+
+# Open it, wait for the first screen of tiles, scroll to the end at 3,000 px/s, write one JSON row, quit.
+MAPLE_THUMB_CACHE=/tmp/thumbs cargo run --release --manifest-path src/desktop/Cargo.toml -- \
+  /tmp/fixture --bench /tmp/bench.json --scroll-speed 3000
+
+# Every tile of a folder without a window, cold then warm.
+cargo run --release --manifest-path src/desktop/Cargo.toml --example tile-throughput -- /tmp/fixture
+```
+
+The benchmark row: `launch_to_first_frame_ms`, `launch_to_first_screen_ms` (every
+visible tile has pixels), the scroll's frame intervals (`frame_ms_*`,
+`dropped_frames` over 1.5 × 16.7 ms), the time the browser spends building its
+element tree per frame (`view_build_ms_*`), how many frames showed a tile without
+pixels, and peak resident memory (Linux and macOS). Frame intervals only mean something on
+a real GPU: under Xvfb with Mesa's software Vulkan every frame takes ~48 ms, even
+for an empty window.

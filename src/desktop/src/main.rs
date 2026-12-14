@@ -1,0 +1,90 @@
+use std::{borrow::Cow, path::PathBuf, time::Instant};
+
+use gpui::{px, size, App, AppContext, Bounds, TaskExt, WindowBounds, WindowOptions};
+use maple_desktop::{
+    app::{bind_keys, Browser},
+    probe::Probe,
+};
+
+const LATO: [&[u8]; 3] = [
+    include_bytes!("../../apple/Maple/Resources/Fonts/Lato-Regular.ttf"),
+    include_bytes!("../../apple/Maple/Resources/Fonts/Lato-Light.ttf"),
+    include_bytes!("../../apple/Maple/Resources/Fonts/Lato-Bold.ttf"),
+];
+const DEFAULT_SCROLL_SPEED: f32 = 3000.0;
+
+struct Arguments {
+    folder: Option<PathBuf>,
+    bench: Option<PathBuf>,
+    speed: f32,
+}
+
+fn arguments() -> Result<Arguments, String> {
+    let mut parsed = Arguments {
+        folder: None,
+        bench: None,
+        speed: DEFAULT_SCROLL_SPEED,
+    };
+    let mut items = std::env::args_os().skip(1);
+    while let Some(item) = items.next() {
+        match item.to_str() {
+            Some("--bench") => parsed.bench = items.next().map(PathBuf::from),
+            Some("--scroll-speed") => {
+                parsed.speed = items
+                    .next()
+                    .and_then(|value| value.to_str()?.parse().ok())
+                    .ok_or("--scroll-speed takes pixels per second")?;
+            }
+            _ => parsed.folder = Some(PathBuf::from(item)),
+        }
+    }
+    if parsed.bench.is_some() && parsed.folder.is_none() {
+        return Err(
+            "usage: maple-desktop <folder> [--bench out.json] [--scroll-speed px/s]".into(),
+        );
+    }
+    Ok(parsed)
+}
+
+fn main() {
+    let launched = Instant::now();
+    env_logger::init();
+    let arguments = match arguments() {
+        Ok(arguments) => arguments,
+        Err(usage) => {
+            eprintln!("{usage}");
+            std::process::exit(2);
+        }
+    };
+    gpui_platform::application().run(move |cx: &mut App| {
+        let fonts = LATO.iter().map(|font| Cow::Borrowed(*font)).collect();
+        if let Err(error) = cx.text_system().add_fonts(fonts) {
+            eprintln!("maple-desktop: could not load Lato: {error}");
+        }
+        bind_keys(cx);
+        let probe = arguments
+            .bench
+            .clone()
+            .map(|out| Probe::new(launched, out, arguments.speed));
+        let folder = arguments.folder.clone();
+        let bounds = Bounds::centered(None, size(px(1440.0), px(900.0)), cx);
+        cx.open_window(
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                app_id: Some("app.justmaple.aperture".into()),
+                ..Default::default()
+            },
+            move |window, cx| {
+                cx.new(|cx| {
+                    let mut browser = Browser::new(probe, window, cx);
+                    if let Some(folder) = folder.as_deref() {
+                        browser.open(folder, window, cx);
+                    }
+                    browser
+                })
+            },
+        )
+        .detach_and_log_err(cx);
+        cx.activate(true);
+    });
+}

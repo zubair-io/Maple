@@ -1,0 +1,247 @@
+//! The virtualised photo grid and the preview pane beside it.
+use std::ops::Range;
+
+use gpui::{
+    div, img, point, prelude::*, px, uniform_list, AnyElement, Context, ImageSource, ObjectFit,
+    Window,
+};
+
+use crate::{
+    app::{free, Browser, Preview},
+    theme,
+    tiles::Tile,
+};
+
+const PREVIEW_PANE_WIDTH: f32 = 400.0;
+
+pub struct Layout {
+    pub columns: usize,
+    pub tile: f32,
+    pub gap: f32,
+}
+
+/// As many `grid_column`-wide columns as fit, each stretched to fill the row.
+pub fn layout(width: f32) -> Layout {
+    let column = theme::panorama("grid_column");
+    let gap = theme::panorama("grid_gap");
+    let columns = (((width + gap) / (column + gap)).floor() as usize).max(1);
+    let tile = ((width - gap * (columns - 1) as f32) / columns as f32).floor();
+    Layout { columns, tile, gap }
+}
+
+impl Browser {
+    pub(crate) fn grid(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let width = f32::from(window.viewport_size().width) - PREVIEW_PANE_WIDTH;
+        let Layout { columns, tile, gap } = layout(width);
+        self.columns = columns;
+        self.drive_bench(window, cx);
+        let rows = self.photos.len().div_ceil(columns);
+        div().flex_1().h_full().bg(self.theme.base).child(
+            uniform_list(
+                "grid",
+                rows,
+                cx.processor(move |this, rows: Range<usize>, window, cx| {
+                    this.rows(rows, columns, tile, gap, window, cx)
+                }),
+            )
+            .track_scroll(&self.scroll)
+            .size_full(),
+        )
+    }
+
+    fn drive_bench(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let (visible, blank, failed) = (self.frame_visible, self.frame_blank, self.frame_failed);
+        let empty_folder = self.folder.is_some() && self.photos.is_empty();
+        let Some(probe) = self.probe.as_mut() else {
+            return;
+        };
+        if probe.is_done() {
+            return;
+        }
+        let distance = probe.frame(visible, blank, failed, empty_folder);
+        if probe.is_done() {
+            self.finish_bench(cx);
+            return;
+        }
+        if probe.is_scrolling() {
+            let handle = self.scroll.0.borrow().base_handle.clone();
+            let max = f32::from(handle.max_offset().y);
+            let next = (-f32::from(handle.offset().y) + distance).min(max);
+            handle.set_offset(point(px(0.0), px(-next)));
+            if next >= max {
+                probe.reached_end();
+            }
+        }
+        window.request_animation_frame();
+    }
+
+    fn finish_bench(&mut self, cx: &mut Context<Self>) {
+        let Some(probe) = self.probe.as_ref() else {
+            return;
+        };
+        let (produced, held) = self
+            .tiles
+            .as_ref()
+            .map_or((0, 0), |tiles| (tiles.produced(), tiles.held_bytes()));
+        let row = probe.row(self.photos.len(), produced, held);
+        let written = serde_json::to_string_pretty(&row)
+            .map_err(|error| error.to_string())
+            .and_then(|json| std::fs::write(&probe.out, json).map_err(|error| error.to_string()));
+        if let Err(error) = written {
+            eprintln!(
+                "maple-desktop: could not write {}: {error}",
+                probe.out.display()
+            );
+        }
+        cx.quit();
+    }
+
+    fn rows(
+        &mut self,
+        rows: Range<usize>,
+        columns: usize,
+        tile: f32,
+        gap: f32,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        let count = self.photos.len();
+        let visible = (rows.start * columns).min(count)..(rows.end * columns).min(count);
+        let page = visible.len().max(columns);
+        if let Some(tiles) = self.tiles.as_mut() {
+            let evicted = tiles.want(visible.clone(), page, count);
+            free(window, evicted);
+        }
+        self.frame_visible = visible.len();
+        self.frame_blank = 0;
+        self.frame_failed = 0;
+        let built: Vec<AnyElement> = rows
+            .map(|row| {
+                let cells: Vec<AnyElement> = (row * columns..((row + 1) * columns).min(count))
+                    .map(|index| self.cell(index, tile, window, cx))
+                    .collect();
+                div()
+                    .flex()
+                    .gap(px(gap))
+                    .pb(px(gap))
+                    .children(cells)
+                    .into_any_element()
+            })
+            .collect();
+        if let Some(probe) = self.probe.as_mut() {
+            probe.view_built(self.frame_started.elapsed());
+        }
+        built
+    }
+
+    fn cell(
+        &mut self,
+        index: usize,
+        tile: f32,
+        _window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let theme = &self.theme;
+        let (photo_bg, selected_border, ink_muted) = (theme.photo, theme.active, theme.ink_muted);
+        let selected = self.selected == Some(index);
+        let name = self.photos[index].name.clone();
+        let content: AnyElement = match self.tiles.as_mut().map(|tiles| tiles.tile(index)) {
+            Some(Tile::Ready(pixels)) => img(ImageSource::Render(pixels.image.clone()))
+                .size_full()
+                .object_fit(ObjectFit::Contain)
+                .into_any_element(),
+            Some(Tile::Failed) => {
+                self.frame_failed += 1;
+                div()
+                    .p(px(theme::space(1)))
+                    .text_size(px(13.0))
+                    .text_color(ink_muted)
+                    .child(format!("{name}\nNo preview"))
+                    .into_any_element()
+            }
+            Some(Tile::Pending) | None => {
+                self.frame_blank += 1;
+                div().into_any_element()
+            }
+        };
+        div()
+            .id(index)
+            .size(px(tile))
+            .flex_none()
+            .bg(photo_bg)
+            .when(selected, |cell| {
+                cell.border_2().border_color(selected_border)
+            })
+            .cursor_pointer()
+            .on_click(cx.listener(move |this, _, window, cx| this.select(index, window, cx)))
+            .child(content)
+            .into_any_element()
+    }
+
+    pub(crate) fn preview_pane(&self) -> impl IntoElement {
+        let theme = &self.theme;
+        let caption = |index: usize| {
+            self.photos
+                .get(index)
+                .map(|photo| photo.name.clone())
+                .unwrap_or_default()
+        };
+        let (body, name): (AnyElement, String) = match &self.preview {
+            Preview::Empty => (
+                div().child("Select a photo").into_any_element(),
+                String::new(),
+            ),
+            Preview::Loading(index) => (div().into_any_element(), caption(*index)),
+            Preview::Failed(index, error) => (
+                div().child(error.clone()).into_any_element(),
+                caption(*index),
+            ),
+            Preview::Ready(index, pixels) => (
+                img(ImageSource::Render(pixels.image.clone()))
+                    .size_full()
+                    .object_fit(ObjectFit::Contain)
+                    .into_any_element(),
+                caption(*index),
+            ),
+        };
+        div()
+            .w(px(PREVIEW_PANE_WIDTH))
+            .h_full()
+            .flex()
+            .flex_col()
+            .bg(theme.side)
+            .border_l_1()
+            .border_color(theme.line)
+            .child(
+                div()
+                    .flex_1()
+                    .m(px(theme::space(3)))
+                    .bg(theme.photo)
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .text_color(theme.ink_muted)
+                    .child(body),
+            )
+            .child(
+                div()
+                    .px(px(theme::space(3)))
+                    .pb(px(theme::space(3)))
+                    .text_size(px(13.0))
+                    .child(name),
+            )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::layout;
+
+    #[test]
+    fn columns_fill_the_width_at_the_airport_column_size() {
+        let fitted = layout(1000.0);
+        assert_eq!(fitted.columns, 5);
+        assert!(fitted.tile >= 166.0);
+        assert_eq!(layout(100.0).columns, 1);
+    }
+}
