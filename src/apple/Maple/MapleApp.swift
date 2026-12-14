@@ -20,6 +20,8 @@ struct MapleApp: App {
 
   init() {
     LaunchTimeline.shared.mark(.appInit)
+    StallWatchdog.shared.start()
+    HangDiagnosticsLog.shared.start()
     Self.registerBundledFonts()
     Self.installMemoryPressureObserver()
     // #5555: panorama scratch a killed run left behind.
@@ -115,6 +117,7 @@ struct MapleApp: App {
     }
     .commands { CanvasZoomCommands() }
     .onChange(of: scenePhase) { _, phase in
+      StallWatchdog.shared.setForeground(phase != .background)
       if phase == .background { ThumbnailDiskCache.shared.saveHotTierIndex() }
     }
     #if os(macOS)

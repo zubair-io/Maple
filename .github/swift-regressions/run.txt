@@ -22,6 +22,7 @@ DecodedCacheAutosaveTests
 DecodedCacheColdOpenTests
 DecodedCacheLiveModelTests
 RenderedPreviewCacheWriteTests
+StallRecorderTests
 TileBitmapDisplayTests
 RawRenderSourceTests
 RawRenderSourceCancellationTests
