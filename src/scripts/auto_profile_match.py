@@ -19,6 +19,7 @@ from pathlib import Path
 import auto_profile_alignment as alignment
 import auto_profile_diff as diff
 import auto_profile_gradients as gradients
+import auto_profile_preview_kind as preview_kind
 import auto_profile_quality as quality
 import numpy as np
 from PIL import Image
@@ -254,8 +255,11 @@ def qualify(cli, selected, out, budget, skipped=()):
                 row.update(candidate_sha256=sha(auto), reference_sha256=sha(preview))
                 row["photographic_status"] = row["status"]
                 row["gradients"] = gradients.check(cli, raw, folder, env)
+                local_tone_mapping = preview_kind.locally_tone_mapped(raw)
                 if row["gradients"]["status"] != "passed":
                     row["status"] = "failed"
+                elif local_tone_mapping:
+                    row.update(status="not-comparable", reason=local_tone_mapping)
             if sha(raw) != before:
                 raise RuntimeError("RAW changed during qualification")
         except (OSError, ValueError, RuntimeError, SystemExit) as error:
@@ -265,7 +269,7 @@ def qualify(cli, selected, out, budget, skipped=()):
         print(f"{name}: {row['status']}", flush=True)
     counts = {
         status: sum(c["status"] == status for c in identity["cases"])
-        for status in ["passed", "failed", "no-preview", "error"]
+        for status in ["passed", "failed", "no-preview", "not-comparable", "error"]
     }
     identity.update(
         counts=counts,

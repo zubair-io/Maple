@@ -2,6 +2,7 @@
 """Contract tests for Auto's embedded-JPEG gate (#5000)."""
 
 import json
+import struct
 import subprocess
 import sys
 import tempfile
@@ -10,8 +11,19 @@ from pathlib import Path
 from unittest.mock import patch
 
 import auto_profile_match as gate
+import auto_profile_preview_kind as preview_kind
 import numpy as np
 from PIL import Image
+
+
+def tiff_with_software(path, software, order="<"):
+    text = software.encode("ascii") + b"\0"
+    inline = len(text) <= 4
+    value = text.ljust(4, b"\0") if inline else struct.pack(order + "I", 26)
+    magic = b"II" if order == "<" else b"MM"
+    header = magic + struct.pack(order + "HI", 42, 8)
+    ifd = struct.pack(order + "H", 1) + struct.pack(order + "HHI", 305, 2, len(text))
+    path.write_bytes(header + ifd + value + struct.pack(order + "I", 0) + text)
 
 
 class AutoJpegGateTests(unittest.TestCase):
@@ -149,6 +161,40 @@ class AutoJpegGateTests(unittest.TestCase):
             self.assertRaisesRegex(ValueError, "does not equal Neutral"),
         ):
             gate.validate_previewless(self.cli, self.raw, self.out, {})
+
+    def test_locally_tone_mapped_preview_is_not_comparable_and_never_passes(self):
+        tiff_with_software(self.raw, "HDR+ 1.0.471358035zd")
+        rc, result = self.run_gate()
+        self.assertEqual(rc, 1)
+        case = result["cases"][0]
+        self.assertEqual(case["status"], "not-comparable")
+        self.assertEqual(case["photographic_status"], "passed")
+        self.assertIn("HDR+", case["reason"])
+        self.assertIn("reference_sha256", case)
+        self.assertEqual(result["counts"]["not-comparable"], 1)
+        self.assertEqual(result["counts"]["passed"], 0)
+
+    def test_locally_tone_mapped_preview_cannot_hide_gradient_failure(self):
+        tiff_with_software(self.raw, "HDR+ 1.0")
+        rc, result = self.run_gate(gradient_status="failed")
+        self.assertEqual(rc, 1)
+        self.assertEqual(result["cases"][0]["status"], "failed")
+
+    def test_ordinary_software_stays_comparable(self):
+        tiff_with_software(self.raw, "1.9.4.0")
+        rc, result = self.run_gate()
+        self.assertEqual(rc, 0)
+        self.assertEqual(result["counts"]["passed"], 1)
+
+    def test_ifd0_software_reads_both_byte_orders_and_inline_values(self):
+        for order in "<>":
+            tiff_with_software(self.raw, "HDR+ 1.0", order)
+            self.assertEqual(preview_kind.ifd0_software(self.raw), "HDR+ 1.0")
+            tiff_with_software(self.raw, "abc", order)
+            self.assertEqual(preview_kind.ifd0_software(self.raw), "abc")
+        self.raw.write_bytes(b"FUJIFILMCCD-RAW 0201")
+        self.assertIsNone(preview_kind.ifd0_software(self.raw))
+        self.assertIsNone(preview_kind.locally_tone_mapped(self.raw))
 
     def test_empty_filter_fails_closed(self):
         with self.assertRaises(ValueError):
