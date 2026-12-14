@@ -412,6 +412,11 @@ export class LibraryCache {
     if (this.thumbQueue.cancel(id)) this.thumbLoadingTokens.delete(id);
   }
 
+  /** Rank queued thumbnail loads, best first (the grid's visible rows, #6465). */
+  rankQueuedThumbnails(ids: readonly AssetId[]): void {
+    this.thumbQueue.setWanted(ids);
+  }
+
   private _clearQueue(): void {
     this.thumbQueue.clear();
     this.thumbLoadingTokens.clear();

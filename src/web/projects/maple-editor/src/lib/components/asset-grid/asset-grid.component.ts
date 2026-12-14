@@ -24,6 +24,7 @@ import {
 import { Router } from '@angular/router';
 import { ScrollingModule } from '@angular/cdk/scrolling';
 import { RowHeightsVirtualScrollDirective } from './row-heights-virtual-scroll';
+import { GridThumbPriorityDirective } from './grid-thumb-priority';
 import { BrowseReturnPositionService } from './browse-return-position.service';
 import { DragDropModule } from '@angular/cdk/drag-drop';
 import { LibraryStateService } from '../../state/library-state.service';
@@ -95,6 +96,7 @@ const FILTER_EMPTY_SUBJECTS: Record<Exclude<CullFilter, 'all'>, string> = {
     MuiEmptyStateComponent,
     ScrollingModule,
     RowHeightsVirtualScrollDirective,
+    GridThumbPriorityDirective,
     DragDropModule,
     AssetTileComponent,
     FolderTileComponent,
