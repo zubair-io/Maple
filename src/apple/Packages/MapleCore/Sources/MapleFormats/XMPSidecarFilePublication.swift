@@ -5,7 +5,8 @@ import Foundation
 /// publish fully synchronizes the staged bytes before rename, then synchronizes
 /// the parent directory and flushes the drive again after publication. Volumes
 /// without F_FULLFSYNC support fail confirmation rather than silently weakening
-/// the guarantee; unsupported directory fsync remains a volume limitation.
+/// the guarantee; network volumes fall back to fsync, and unsupported directory
+/// fsync remains a volume limitation.
 package enum XMPSidecarFilePublication {
   package typealias ReplaceDestination = (_ destination: URL, _ staged: URL) throws -> Void
 
@@ -81,8 +82,26 @@ package enum XMPSidecarFilePublication {
   }
 
   private static func synchronize(descriptor: Int32) throws {
-    // No fsync-only fallback: unsupported media cannot acknowledge a strict save.
-    guard fcntl(descriptor, F_FULLFSYNC) == 0 else { throw posixError() }
+    guard fcntl(descriptor, F_FULLFSYNC) != 0 else { return }
+    let fullFlushErrno = errno
+    guard
+      fallsBackToFsync(fullFlushErrno: fullFlushErrno, onLocalVolume: isLocalVolume(descriptor))
+    else { throw POSIXError(POSIXErrorCode(rawValue: fullFlushErrno) ?? .EIO) }
+    guard fsync(descriptor) == 0 else { throw posixError() }
+  }
+
+  /// smbfs refuses F_FULLFSYNC with ENOTSUP (#6476). A client cannot flush a
+  /// server's drive cache anyway; fsync there sends the protocol flush (SMB2
+  /// FLUSH), the strongest guarantee a network volume offers. Local media that
+  /// refuse a full flush still cannot acknowledge a strict save.
+  static func fallsBackToFsync(fullFlushErrno: Int32, onLocalVolume: Bool) -> Bool {
+    fullFlushErrno == ENOTSUP && !onLocalVolume
+  }
+
+  private static func isLocalVolume(_ descriptor: Int32) -> Bool {
+    var volume = statfs()
+    guard fstatfs(descriptor, &volume) == 0 else { return true }
+    return volume.f_flags & UInt32(MNT_LOCAL) != 0
   }
 
   private static func posixError() -> POSIXError {
