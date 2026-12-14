@@ -219,6 +219,7 @@ extension AppShell {
     // floating filmstrip/dock replace the side panels). The sidebar
     // returns on dismiss; ⌘\ and the Info button reopen them mid-session.
     .onChange(of: mode) { _, newMode in
+      StallWatchdog.shared.setActivity("\(newMode)")
       let imageOpen = (newMode == .preview || newMode == .editing)
       // Entering an image surface on the pane shell (iPad/Mac): drop every other
       // cached session so only the active asset's GPU + decoded buffers stay

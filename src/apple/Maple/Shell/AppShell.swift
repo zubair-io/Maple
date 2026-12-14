@@ -466,6 +466,7 @@ struct AppShell: View {
     .task { await PanoContinuedProcessing.shared.observe(panoMergeSession) }
     .task {
       LaunchTimeline.shared.mark(.shellAppeared)
+      StallWatchdog.shared.setActivity("\(mode)")
       configureAgentBrowseAdapter()
       guard !hasRestoredInitialSource else { return }
       if await runGridScrollMeasurementIfRequested() { return }
