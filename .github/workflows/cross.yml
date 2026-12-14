@@ -647,6 +647,7 @@ jobs:
           python3 -m unittest discover -s tools -p 'test_ci_ui_architecture.py'
           python3 -m unittest discover -s tools -p 'test_ci_app_target_views.py'
           python3 -m unittest discover -s tools -p 'test_ci_ui_tokens.py'
+          python3 -m unittest discover -s tools -p 'test_ci_render_only_draws.py'
           python3 -m unittest discover -s tools -p 'test_ci_web_layers.py'
           python3 -m unittest discover -s tools -p 'test_ci_web_boundary.py'
           python3 -m unittest discover -s tools -p 'test_ci_web_reachability.py'
@@ -664,6 +665,9 @@ jobs:
 
       - name: Check the shared UI modules gain no hard-coded colours
         run: python3 tools/check_ui_tokens.py
+
+      - name: Check SwiftUI render paths gain no collection work
+        run: python3 tools/check_render_only_draws.py
 
       - name: Check the web design system imports nothing built on it
         run: python3 tools/check_web_layers.py
@@ -693,6 +697,17 @@ jobs:
           if git cat-file -e "$merge_base:tools/ui-token-baseline.txt" 2>/dev/null; then
             git show "$merge_base:tools/ui-token-baseline.txt" > "$RUNNER_TEMP/ui-token-baseline.txt"
             python3 tools/check_ui_tokens.py --shrinks-from "$RUNNER_TEMP/ui-token-baseline.txt"
+          fi
+
+      - name: Render-path collection counts fall only
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          merge_base="$(git merge-base "$BASE_SHA" HEAD)"
+          if git cat-file -e "$merge_base:tools/render-only-draws-baseline.txt" 2>/dev/null; then
+            git show "$merge_base:tools/render-only-draws-baseline.txt" > "$RUNNER_TEMP/render-only-draws-baseline.txt"
+            python3 tools/check_render_only_draws.py --shrinks-from "$RUNNER_TEMP/render-only-draws-baseline.txt"
           fi
 
   # #2448: the editor surface + interaction parity manifest
