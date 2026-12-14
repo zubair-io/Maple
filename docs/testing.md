@@ -244,7 +244,10 @@ RAW_DIR=/path/to/raws OUTPUT_DIR=/path/to/new-evidence src/scripts/test_color_pi
 PNG and ACR-budget entries are not read. Evidence retains PNGs, logs, hashes,
 per-band results and `summary.json`. Render/extraction errors, missing RAWs,
 empty selections and zero measurable comparisons fail. Preview-less files
-are explicitly `no-preview`, never passing matches. CI without RAWs reports
+are explicitly `no-preview`, never passing matches. A RAW whose preview is
+locally tone-mapped (IFD0 Software `HDR+`, Google's burst pipeline) is
+`not-comparable`: it is rendered and scored for evidence, but a global Auto fit
+cannot match it, so it is neither a pass nor a failure (#6482). CI without RAWs reports
 physical accuracy as **NOT TESTED**, while runner contract tests still execute.
 
 Neutral retains AgX's intentional appearance. CPU/GPU parity, synthetic grey,
