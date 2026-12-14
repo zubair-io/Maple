@@ -16,7 +16,9 @@
     >
       {{ zoomLabel() }}
     </button>
-    <div
+    <button
+      type="button"
+      aria-label="Zoom out"
       class="tool-btn flex h-6 w-6 cursor-pointer items-center justify-center rounded font-sans text-[11px] text-text-muted bg-surface-alt border-[0.5px] border-border transition-colors duration-100 hover:bg-surface-hover hover:text-text-main"
       [class.opacity-40]="zoomHeld"
       [attr.aria-disabled]="zoomHeld"
@@ -24,15 +26,19 @@
       title="Zoom out"
     >
       −
-    </div>
-    <div
+    </button>
+    <button
+      type="button"
+      aria-label="Fit"
       class="tool-btn flex h-6 w-6 cursor-pointer items-center justify-center rounded font-sans text-[11px] text-text-muted bg-surface-alt border-[0.5px] border-border transition-colors duration-100 hover:bg-surface-hover hover:text-text-main"
       (click)="canvasSvc.zoomToFit()"
       title="Fit (⌘0)"
     >
       ⊡
-    </div>
-    <div
+    </button>
+    <button
+      type="button"
+      aria-label="Zoom to 100%"
       class="tool-btn flex h-6 min-w-6 cursor-pointer items-center justify-center rounded px-1 font-sans text-[11px] text-text-muted bg-surface-alt border-[0.5px] border-border transition-colors duration-100 hover:bg-surface-hover hover:text-text-main"
       [class.opacity-40]="zoomHeld"
       [attr.aria-disabled]="zoomHeld"
@@ -40,8 +46,10 @@
       title="100% (⌘1)"
     >
       1:1
-    </div>
-    <div
+    </button>
+    <button
+      type="button"
+      aria-label="Zoom in"
       class="tool-btn flex h-6 w-6 cursor-pointer items-center justify-center rounded font-sans text-[11px] text-text-muted bg-surface-alt border-[0.5px] border-border transition-colors duration-100 hover:bg-surface-hover hover:text-text-main"
       [class.opacity-40]="zoomHeld"
       [attr.aria-disabled]="zoomHeld"
@@ -49,15 +57,18 @@
       title="Zoom in"
     >
       +
-    </div>
+    </button>
     <div class="flex-1"></div>
-    <div
+    <button
+      type="button"
+      aria-label="Before and after"
       [class]="beforeAfterBtnClass(canvasSvc.showBeforeAfter())"
+      [attr.aria-pressed]="canvasSvc.showBeforeAfter()"
       (click)="canvasSvc.toggleBeforeAfter()"
       title="Before/After (b)"
     >
       B/A
-    </div>
+    </button>
   </div>
 }
 
