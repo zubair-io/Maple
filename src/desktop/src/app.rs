@@ -12,6 +12,8 @@ use gpui::{
 };
 
 use crate::{
+    elastic::Elastic,
+    glide::Glide,
     library::{self, Photo},
     pixels::{self, Pixels},
     probe::Probe,
@@ -54,6 +56,8 @@ pub struct Browser {
     pub(crate) photos: Arc<[Photo]>,
     pub(crate) tiles: Option<Tiles>,
     pub(crate) scroll: UniformListScrollHandle,
+    pub(crate) elastic: Elastic,
+    pub(crate) glide: Glide,
     pub(crate) columns: usize,
     pub(crate) selected: Option<usize>,
     pub(crate) preview: Preview,
@@ -101,6 +105,8 @@ impl Browser {
             photos: Arc::from(Vec::new()),
             tiles: None,
             scroll: UniformListScrollHandle::new(),
+            elastic: Elastic::default(),
+            glide: Glide::default(),
             columns: 1,
             selected: None,
             preview: Preview::Empty,
@@ -150,6 +156,8 @@ impl Browser {
         self.selected = None;
         self.preview = Preview::Empty;
         self.scroll = UniformListScrollHandle::new();
+        self.elastic.reset();
+        self.glide.cancel();
         if let Some(probe) = self.probe.as_mut() {
             probe.folder_opened(started.elapsed());
         }

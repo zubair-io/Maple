@@ -1,9 +1,9 @@
 //! The virtualised photo grid and the preview pane beside it.
-use std::ops::Range;
+use std::{ops::Range, time::Instant};
 
 use gpui::{
     div, img, point, prelude::*, px, uniform_list, AnyElement, Context, ImageSource, ObjectFit,
-    Window,
+    ScrollEvent, Window,
 };
 
 use crate::{
@@ -35,18 +35,70 @@ impl Browser {
         let Layout { columns, tile, gap } = layout(width);
         self.columns = columns;
         self.drive_bench(window, cx);
+        let now = Instant::now();
+        let gliding = self.glide_frame(now);
+        if self.elastic.tick(now) || gliding {
+            window.request_animation_frame();
+        }
+        let stretch = self
+            .elastic
+            .displacement(f32::from(window.viewport_size().height));
         let rows = self.photos.len().div_ceil(columns);
-        div().flex_1().h_full().bg(self.theme.base).child(
-            uniform_list(
-                "grid",
-                rows,
-                cx.processor(move |this, rows: Range<usize>, window, cx| {
-                    this.rows(rows, columns, tile, gap, window, cx)
+        div()
+            .id("grid-pane")
+            .flex_1()
+            .h_full()
+            .overflow_hidden()
+            .bg(self.theme.base)
+            .on_scroll(
+                cx.listener(|this, event: &ScrollEvent, window, cx| {
+                    this.scrolled(event, window, cx)
                 }),
             )
-            .track_scroll(&self.scroll)
-            .size_full(),
-        )
+            .child(
+                uniform_list(
+                    "grid",
+                    rows,
+                    cx.processor(move |this, rows: Range<usize>, window, cx| {
+                        this.rows(rows, columns, tile, gap, window, cx)
+                    }),
+                )
+                .track_scroll(&self.scroll)
+                .size_full()
+                .relative()
+                .top(px(stretch)),
+            )
+    }
+
+    /// Runs after the list has applied the event, so the offset it reads is
+    /// the unclamped one: trackpad deltas go to the edge stretch, wheel
+    /// notches are taken back and replayed as a glide.
+    fn scrolled(&mut self, event: &ScrollEvent, window: &mut Window, cx: &mut Context<Self>) {
+        let handle = self.scroll.0.borrow().base_handle.clone();
+        let offset = handle.offset();
+        let max = f32::from(handle.max_offset().y);
+        let kept = if event.delta.precise() {
+            self.glide.cancel();
+            self.elastic
+                .scroll(f32::from(offset.y), max, event.touch_phase)
+        } else {
+            let notch = f32::from(event.delta.pixel_delta(window.line_height()).y);
+            let before = f32::from(offset.y) - notch;
+            self.glide.wheel(before, notch, max);
+            before.clamp(-max.max(0.0), 0.0)
+        };
+        handle.set_offset(point(offset.x, px(kept)));
+        cx.notify();
+    }
+
+    fn glide_frame(&mut self, now: Instant) -> bool {
+        let handle = self.scroll.0.borrow().base_handle.clone();
+        let offset = handle.offset();
+        let Some(next) = self.glide.tick(f32::from(offset.y), now) else {
+            return false;
+        };
+        handle.set_offset(point(offset.x, px(next)));
+        true
     }
 
     fn drive_bench(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -168,6 +220,7 @@ impl Browser {
             .id(index)
             .size(px(tile))
             .flex_none()
+            .overflow_hidden()
             .bg(photo_bg)
             .when(selected, |cell| {
                 cell.border_2().border_color(selected_border)
