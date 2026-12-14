@@ -188,6 +188,7 @@ mod preview_probe;
 mod raster_develop;
 mod scene_linear_f32;
 mod scene_linear_f32_buffer;
+mod thumb_pack;
 mod thumbnail;
 // The flat `wb_frame_*` FFI-tail ↔ `SliderFrameExport` bridge (#1781/#1967),
 // shared by the fp16 chain, the f32 chain, and the GPU-live params — split
@@ -225,6 +226,7 @@ pub use auto_tone::MapleAutoTone;
 pub use buffers::{MapleImageBuffer, MapleSceneLinearBuffer};
 pub use cancel::MapleCancelFlag;
 pub use color_curve_sample::{maple_sample_color_curve_oriented, MapleColorCurveSample};
+pub use thumb_pack::MapleThumbPack;
 // #1153: cbindgen needs visibility on the callback typedef; the
 // `#[no_mangle]` registration entry is exported regardless.
 pub use deep_denoise_progress::{maple_set_deep_denoise_progress, MapleDeepDenoiseProgressFn};

@@ -89,6 +89,8 @@ raw-gpu = { path = "../raw-gpu", optional = true }
 maple-pano = { path = "../maple-pano", optional = true }
 # In-process hybrid search (#4462). Gated by the API-only `search` feature.
 maple-search = { path = "../maple-search", optional = true }
+# Packed hot thumbnail tier (#6463).
+maple-browse = { path = "../maple-browse" }
 rawler.workspace = true
 image.workspace = true
 thiserror.workspace = true

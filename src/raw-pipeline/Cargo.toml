@@ -6,6 +6,7 @@ members = [
     "maple-cli",
     "maple-pano",
     "maple-search",
+    "maple-browse",
     "raw-ffi",
     "raw-wasm",
     "raw-wasm-canvas",
