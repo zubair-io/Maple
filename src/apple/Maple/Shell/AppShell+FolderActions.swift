@@ -337,9 +337,11 @@ extension AppShell {
 
   /// A cell scrolled into view: its session waits in `browseSessionBuffer`
   /// so the shared `sessions` dictionary is not written once per cell (#6130).
+  /// It reads only the culling the tile shows; opening the photo hydrates
+  /// the rest (#6464).
   func primeVisibleCellSession(for asset: AssetRef) async {
     if let existing = sessions[asset.id] ?? browseSessionBuffer.session(for: asset.id) {
-      await existing.loadSidecar()
+      await existing.loadCullingForBrowse()
       return
     }
     let session = AppShellVM.makeSession(
@@ -347,7 +349,7 @@ extension AppShell {
       remoteStore: { remoteSidecarStore(for: asset) })
     browseSessionBuffer.stage(session, for: asset.id)
     scheduleBrowseSessionFlush()
-    await session.loadSidecar()
+    await session.loadCullingForBrowse()
   }
 
   func scheduleBrowseSessionFlush() {

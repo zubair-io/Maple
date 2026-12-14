@@ -13,8 +13,9 @@
 // Memory key: `memoryKey(for:)`, a hash of the full path, for the same reason;
 // the basename hash (`cacheKey(for:)`) only names the frozen legacy file.
 //
-// Bounds: 100 image entries (arbitrary eviction) + 600 data entries (least recently used)
-// in memory, plus a 2000-entry `NSCache` for the sync peek; disk is not evicted.
+// Bounds: 100 image entries + 600 data entries (both least recently used) in
+// memory, plus a 2000-entry `NSCache` for the sync peek; disk is not evicted.
+// `shared` reads a per-device packed JPEG copy (`HotThumbTier`) before the AVIF.
 //
 // Migration note: pre-2026-05 builds keyed thumbs by `MD5(url.path)`
 // (32 hex chars). Existing entries at the old key are harmless orphans
@@ -47,10 +48,11 @@ public struct CachedThumbnail: Sendable {
 }
 
 public actor ThumbnailDiskCache {
-  public static let shared = ThumbnailDiskCache()
+  public static let shared = ThumbnailDiskCache(hotTier: HotThumbTier.shared)
 
   private let fm = FileManager.default
-  private var memCache: [String: CIImage] = [:]  // hot in-memory cache
+  private var memCache = RecencyOrderedStore<String, CIImage>(
+    capacity: ThumbnailDiskCache.maxMemEntries)
   private var dataMemCache = RecencyOrderedStore<String, Data>(
     capacity: ThumbnailDiskCache.maxDataEntries)
   /// `dataMemCache` keys whose current bytes a caller has seen decode.
@@ -65,9 +67,15 @@ public actor ThumbnailDiskCache {
   /// that began before a removal must not store its answer after it.
   private var sourcelessRemovals: [String: Int] = [:]
   private static let maxFetchedTokens = 20_000
-  init() {}
+  /// Packed JPEG copies read before `.maple/thumbs/` (#6464); nil reads the
+  /// AVIFs only, as every instance but `shared` does.
+  private let hotTier: HotThumbTier?
 
-  private let maxMemEntries = 100
+  init(hotTier: HotThumbTier? = nil) {
+    self.hotTier = hotTier
+  }
+
+  private static let maxMemEntries = 100
   // Bytes are ~20-60 KB, so 600 is ~12-36 MB: enough for a full screen of a
   // dense 5K grid plus scroll-back, where 100 evicted visible cells (#6017).
   private static let maxDataEntries = 600
@@ -122,16 +130,14 @@ public actor ThumbnailDiskCache {
   public func thumbnail(for assetURL: URL) -> CIImage? {
     let key = Self.memoryKey(for: assetURL)
     // 1. Memory
-    if let img = memCache[key] { return img }
+    if let img = memCache.touch(key) { return img }
     // 2. Disk
     let fileURL = thumbFileURL(for: assetURL)
     guard LocalDerivativeSourceStamp.isFresh(fileURL, for: assetURL),
       let data = readThumb(at: fileURL, legacyKey: cacheKey(for: assetURL)),
       let ci = CIImage(data: data)
     else { return nil }
-    // Promote to memory cache
-    evictIfNeeded()
-    memCache[key] = ci
+    memCache.set(ci, for: key)
     return ci
   }
 
@@ -158,9 +164,19 @@ public actor ThumbnailDiskCache {
     let key = Self.memoryKey(for: assetURL, sourceSignature: signature)
     if let hit = await rememberedThumbnail(forMemoryKey: key) { return hit }
     do { try await Self.diskReadSlots.acquire(priority: priority) } catch { return nil }
+    let hotKey = hotTier.flatMap { _ in
+      HotThumbTier.key(
+        sourceSignature: signature, thumbURL: MapleSidecarPaths.thumbURL(for: assetURL),
+        assetURL: assetURL)
+    }
+    if let hotKey, let jpeg = hotTier?.jpeg(forKey: hotKey) {
+      await Self.diskReadSlots.release()
+      return await rememberReadThumbnail(jpeg, forMemoryKey: key, isKnownDecodable: true)
+    }
     let read = Self.readFreshThumb(for: assetURL, signature: signature)
     await Self.diskReadSlots.release()
     guard let read else { return nil }
+    if let hotKey { hotTier?.copyLater(read.data, forKey: hotKey) }
     return await rememberReadThumbnail(
       read.data, forMemoryKey: key, isKnownDecodable: read.isUnchangedOwnWrite)
   }
@@ -213,7 +229,7 @@ public actor ThumbnailDiskCache {
   /// rebuild the disposable derivative from the source image.
   public func removeThumbnail(for assetURL: URL) {
     let key = Self.memoryKey(for: assetURL)
-    memCache.removeValue(forKey: key)
+    memCache.remove(key)
     forgetData(forMemoryKey: key)
     syncPeekCache.removeObject(forKey: key as NSString)
     LocalDerivativeSourceStamp.remove(thumbFileURL(for: assetURL))
@@ -340,8 +356,7 @@ public actor ThumbnailDiskCache {
   /// Store a CIImage thumbnail as AVIF (`ThumbnailEncoder.quality`).
   public func storeThumbnail(_ image: CIImage, for assetURL: URL) {
     let key = Self.memoryKey(for: assetURL)
-    evictIfNeeded()
-    memCache[key] = image
+    memCache.set(image, for: key)
 
     let fileURL = thumbFileURL(for: assetURL, creatingDirectory: true)
     let ctx = CIContext()
@@ -501,6 +516,12 @@ public actor ThumbnailDiskCache {
     return MapleThumbCacheKey.sha256Prefix16(string)
   }
 
+  /// Write the hot tier's index, so the next launch opens it without a scan.
+  /// Call when the app goes to the background.
+  public nonisolated func saveHotTierIndex() {
+    hotTier?.saveIndex()
+  }
+
   // MARK: - Memory pressure
 
   /// Drop all but `percent`% of in-memory entries. Called from
@@ -508,28 +529,16 @@ public actor ThumbnailDiskCache {
   /// memory warnings.
   public func shrinkMemCache(to percent: Int) {
     fetchedTokens = RecencyOrderedStore(capacity: Self.maxFetchedTokens)
-    let keep = max(1, (maxMemEntries * max(0, min(100, percent))) / 100)
-    while memCache.count > keep {
-      if let key = memCache.keys.first { memCache.removeValue(forKey: key) }
-    }
+    let keep = max(1, (Self.maxMemEntries * max(0, min(100, percent))) / 100)
+    while memCache.count > keep, memCache.removeOldest() != nil {}
     let keepData = max(1, (Self.maxDataEntries * max(0, min(100, percent))) / 100)
     while dataMemCache.count > keepData, let key = dataMemCache.removeOldest() {
       decodableDataKeys.remove(key)
     }
   }
 
-  // MARK: - Eviction
-
-  private func evictIfNeeded() {
-    if memCache.count >= maxMemEntries {
-      // Simple FIFO eviction — remove oldest (random) entry.
-      if let key = memCache.keys.first { memCache.removeValue(forKey: key) }
-    }
-  }
-
   /// Every write replaces the bytes, so any earlier decode proof is void.
   private func rememberData(_ data: Data, forMemoryKey key: String) {
-    evictIfNeeded()
     if let evicted = dataMemCache.set(data, for: key) { decodableDataKeys.remove(evicted) }
     decodableDataKeys.remove(key)
     syncPeekCache.setObject(data as NSData, forKey: key as NSString)

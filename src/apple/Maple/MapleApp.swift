@@ -16,6 +16,7 @@ import SwiftUI
 
 @main
 struct MapleApp: App {
+  @Environment(\.scenePhase) private var scenePhase
 
   init() {
     LaunchTimeline.shared.mark(.appInit)
@@ -113,6 +114,9 @@ struct MapleApp: App {
       }
     }
     .commands { CanvasZoomCommands() }
+    .onChange(of: scenePhase) { _, phase in
+      if phase == .background { ThumbnailDiskCache.shared.saveHotTierIndex() }
+    }
     #if os(macOS)
       // Full-bleed editor (#4 follow-up): a HIDDEN title bar keeps the macOS
       // traffic-light controls floating over the content, so the editor can

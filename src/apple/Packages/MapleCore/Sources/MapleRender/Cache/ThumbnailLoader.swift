@@ -48,7 +48,11 @@ public actor ThumbnailLoader {
     let cores = ProcessInfo.processInfo.activeProcessorCount
     return max(4, min(12, cores / 2))
   }()
-  let decodeSlots = BoundedAsyncSemaphore(value: maxConcurrentDecodes)
+  /// A free slot goes to the shown local photo ranked best by the grids, then
+  /// to unranked work in arrival order (#6464).
+  let decodeSlots = BoundedAsyncSemaphore(value: maxConcurrentDecodes) {
+    ThumbnailWantedSet.shared.rank(forPath: $0)
+  }
   // One grid develop at a time, plus one permit reserved so a photo being opened never waits behind the grid.
   let gridDevelopLane = BoundedAsyncSemaphore(value: 1)
   let interactiveDevelopLane = BoundedAsyncSemaphore(value: 1)
@@ -87,8 +91,12 @@ public actor ThumbnailLoader {
   var cameraPreviewWaiters: [String: Set<UUID>] = [:]
 
   /// Camera seeds must not wait behind multi-second authored RAW develops.
-  /// Keep extraction bounded independently to avoid a cold-grid memory spike.
-  let cameraPreviewGate = BoundedAsyncSemaphore(value: 2)
+  /// Seeds are a cold grid's first pixels, so they run as wide as decodes and
+  /// the shown photos ranked best by the grids go first (#6464). Each holds
+  /// one decoded embedded preview, which bounds the cold-grid memory spike.
+  let cameraPreviewGate = BoundedAsyncSemaphore(value: maxConcurrentDecodes) {
+    ThumbnailWantedSet.shared.rank(forPath: $0)
+  }
 
   public init() {}
 
@@ -188,7 +196,7 @@ public actor ThumbnailLoader {
     //    span of the FFI call so the mmap inside `std::fs::read` sees
     //    an active scope.
     let scope = scopeParentURL ?? assetURL.deletingLastPathComponent()
-    let task = startLocalProducer(key: coalescingKey) { [self] in
+    let task = startLocalProducer(key: coalescingKey, rankKey: assetURL.path) { [self] in
       await Self.produceThumbnail(loader: self, assetURL: assetURL, scope: scope)
     }
     return await awaitThumbnail(task)
@@ -213,10 +221,12 @@ public actor ThumbnailLoader {
     taskProducerIDs.removeAll()
   }
 
-  /// Shrink the in-memory cache to roughly 25% of capacity. Called on
-  /// macOS memory pressure / iOS UIApplication.didReceiveMemoryWarning.
+  /// Shrink the in-memory caches: the bytes to roughly 25% of capacity, the
+  /// decoded bitmaps to the tiles a grid shows. Called on macOS memory
+  /// pressure / iOS UIApplication.didReceiveMemoryWarning.
   public func handleMemoryPressure() async {
     await ThumbnailDiskCache.shared.shrinkMemCache(to: 25)
+    ThumbnailDecoder.handleMemoryPressure()
   }
 
   /// Overwrite the on-disk thumbnail for `assetURL` with one rendered from

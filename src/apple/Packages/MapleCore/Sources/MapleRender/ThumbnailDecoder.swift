@@ -44,22 +44,34 @@ public enum ThumbnailDecoder {
   /// would strongly retain a copy of every encoded thumbnail purely as a key,
   /// and every lookup would hash / `memcmp` the whole byte array — the exact
   /// main-thread cost this type exists to remove, since `cachedImage(forKey:)`
-  /// is read synchronously in `ThumbnailImage`. A string key is O(1). `NSCache`
-  /// is thread-safe and evicts under memory pressure; `totalCostLimit` bounds
-  /// the DECODED-bitmap footprint (cost = pixels × 4 bytes) rather than a bare
-  /// count, since a 512 px bitmap is ~0.75 MB and a count cap would let the
-  /// cache grow into hundreds of MB.
-  private static let cache: NSCache<NSString, CGImage> = {
-    let cache = NSCache<NSString, CGImage>()
-    cache.totalCostLimit = 64 * 1024 * 1024  // ~64 MB of decoded bitmaps
-    return cache
-  }()
+  /// is read synchronously in `ThumbnailImage`. A string key is O(1). The
+  /// budget counts decoded bytes (a 512 px bitmap is ~0.75 MB), evicts least
+  /// recently used first, and never evicts a tile a grid shows (#6464, A38).
+  static let cache = PinnedImageCache(limitBytes: budgetBytes) {
+    ThumbnailWantedSet.shared.isShown(decodeKey: $0)
+  }
 
-  private static let decodeSlots = BoundedAsyncSemaphore(value: 4)
+  #if os(macOS)
+    static let budgetBytes = 192 * 1024 * 1024
+  #else
+    static let budgetBytes = 96 * 1024 * 1024
+  #endif
 
-  /// Byte cost of a decoded bitmap, for `NSCache.totalCostLimit` accounting.
-  private static func cost(of image: CGImage) -> Int {
-    image.bytesPerRow * image.height
+  /// A free slot goes to the best-ranked tile a grid shows, then to unranked
+  /// work in arrival order.
+  private static let decodeSlots = BoundedAsyncSemaphore(value: 4) {
+    ThumbnailWantedSet.shared.rank(forDecodeKey: $0)
+  }
+
+  /// Evict unshown bitmaps until the cache is back under budget; called when
+  /// a grid's shown set changes.
+  static func trimToBudget() {
+    cache.trim(to: budgetBytes)
+  }
+
+  /// Keep only what a grid shows. Called on memory pressure.
+  public static func handleMemoryPressure() {
+    cache.trim(to: 0)
   }
 
   /// Decode `data` into an eagerly-decoded, downsampled `CGImage`, off the
@@ -78,19 +90,18 @@ public enum ThumbnailDecoder {
   /// every cooperative worker while the main thread is scrolling. Queued
   /// work observes the caller's cancellation before touching ImageIO.
   public static func image(for data: Data, key: String) async -> CGImage? {
-    let nsKey = key as NSString
-    if let cached = cache.object(forKey: nsKey) { return cached }
+    if let cached = cache.object(forKey: key) { return cached }
 
     // Scrolled past before the decode started — don't burn a decode on a
     // tile that's no longer visible.
     guard !Task.isCancelled else { return nil }
-    do { try await decodeSlots.acquire() } catch { return nil }
+    do { try await decodeSlots.acquire(rankKey: key) } catch { return nil }
     // A different surface may have populated the cache while we queued.
-    let decoded = cache.object(forKey: nsKey) ?? autoreleasepool { decodeSync(data) }
+    let decoded = cache.object(forKey: key) ?? autoreleasepool { decodeSync(data) }
     await decodeSlots.release()
 
     guard let decoded else { return nil }
-    return storeUnlessCached(decoded, forKey: nsKey)
+    return storeUnlessCached(decoded, forKey: key)
   }
 
   /// Serializes every cache write that must not interleave with another
@@ -98,29 +109,44 @@ public enum ThumbnailDecoder {
   private static let storeLock = NSLock()
 
   /// A refresh may have replaced the entry while this decode ran; keep it.
-  static func storeUnlessCached(_ image: CGImage, forKey key: NSString) -> CGImage {
+  /// A final bitmap retires the camera seed shown in its place (A38).
+  static func storeUnlessCached(_ image: CGImage, forKey key: String) -> CGImage {
     storeLock.withLock {
       if let current = cache.object(forKey: key) { return current }
-      cache.setObject(image, forKey: key, cost: cost(of: image))
+      cache.set(image, forKey: key)
+      retireSupersededBitmaps(keeping: [key])
       return image
     }
   }
 
   static func storeReplacing(_ image: CGImage, keys: [String]) {
     storeLock.withLock {
-      for key in keys { cache.setObject(image, forKey: key as NSString, cost: cost(of: image)) }
+      for key in keys { cache.set(image, forKey: key) }
+      retireSupersededBitmaps(keeping: Set(keys))
     }
   }
 
   static func removeImages(forKeys keys: [String]) {
-    storeLock.withLock { for key in keys { cache.removeObject(forKey: key as NSString) } }
+    storeLock.withLock { for key in keys { cache.remove(forKey: key) } }
+  }
+
+  /// A final bitmap retires its camera seed, and for a shown photo (pinned,
+  /// so never evicted) every other revision's bitmap too.
+  private static func retireSupersededBitmaps(keeping kept: Set<String>) {
+    let finals = kept.filter { !$0.hasPrefix(ThumbnailWantedSet.cameraPrefix) }
+    for key in finals { cache.remove(forKey: ThumbnailWantedSet.cameraPrefix + key) }
+    let shownIDs = Set(finals.compactMap { ThumbnailWantedSet.shared.shownID(forDecodeKey: $0) })
+    guard !shownIDs.isEmpty else { return }
+    cache.removeAll { key in
+      !kept.contains(key) && shownIDs.contains { ThumbnailWantedSet.decodeKey(key, belongsTo: $0) }
+    }
   }
 
   /// Decode `data` once and make it the cached image for every key, replacing
   /// stale bitmaps of the same photo. Returns nil when the bytes do not decode.
   static func replaceImage(for data: Data, keys: [String]) async -> CGImage? {
     guard !Task.isCancelled else { return nil }
-    do { try await decodeSlots.acquire() } catch { return nil }
+    do { try await decodeSlots.acquire(rankKey: keys.first) } catch { return nil }
     let decoded = autoreleasepool { decodeSync(data) }
     await decodeSlots.release()
     if let decoded { storeReplacing(decoded, keys: keys) }
@@ -130,7 +156,7 @@ public enum ThumbnailDecoder {
   /// What the cache now holds for `key`, else `image`: a decode that finished
   /// after a refresh replaced the entry must not put the old pixels back.
   public static func latest(_ image: CGImage, forKey key: String) -> CGImage {
-    cache.object(forKey: key as NSString) ?? image
+    cache.object(forKey: key) ?? image
   }
 
   /// Convenience for the common `Data?` call site (bytes may still be
@@ -146,7 +172,7 @@ public enum ThumbnailDecoder {
   /// Lets a view render an already-decoded thumbnail on its very first frame
   /// instead of flashing a placeholder while `image(for:key:)` runs off-actor.
   public static func cachedImage(forKey key: String) -> CGImage? {
-    cache.object(forKey: key as NSString)
+    cache.object(forKey: key)
   }
 
   /// Synchronous eager + downsampled decode. Exposed for tests and for the

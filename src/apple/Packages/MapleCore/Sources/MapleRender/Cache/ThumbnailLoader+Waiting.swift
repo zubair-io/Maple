@@ -19,12 +19,14 @@ extension ThumbnailLoader {
     key: String,
     gate: ProducerGate = .decode,
     slotPriority: BoundedAsyncSemaphore.Priority = .standard,
+    rankKey: String? = nil,
     operation: @escaping @Sendable () async -> Data?
   ) -> Task<Data?, Never> {
     let producerID = UUID()
     let task = Task.detached(priority: .utility) { () -> Data? in
       do {
-        try await self.beginActiveProducer(producerID, gate: gate, slotPriority: slotPriority)
+        try await self.beginActiveProducer(
+          producerID, gate: gate, slotPriority: slotPriority, rankKey: rankKey)
       } catch {
         await self.cleanupLocalProducer(producerID, key: key)
         return nil
@@ -43,9 +45,10 @@ extension ThumbnailLoader {
   /// Serialized against `finishWaiting` by the actor: a producer is either
   /// marked active (and kept) or abandoned before its work begins.
   private func beginActiveProducer(
-    _ id: UUID, gate: ProducerGate, slotPriority: BoundedAsyncSemaphore.Priority
+    _ id: UUID, gate: ProducerGate, slotPriority: BoundedAsyncSemaphore.Priority,
+    rankKey: String?
   ) async throws {
-    try await slots(for: gate).acquire(priority: slotPriority)
+    try await slots(for: gate).acquire(priority: slotPriority, rankKey: rankKey)
     guard !Task.isCancelled else {
       await slots(for: gate).release()
       throw CancellationError()

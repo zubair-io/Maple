@@ -1,6 +1,6 @@
 // Value type with no locking of its own; the owner supplies isolation.
 
-struct RecencyOrderedStore<Key: Hashable, Value> {
+package struct RecencyOrderedStore<Key: Hashable, Value> {
   private struct Slot {
     var key: Key
     var value: Value
@@ -17,15 +17,15 @@ struct RecencyOrderedStore<Key: Hashable, Value> {
   private var newest = RecencyOrderedStore.none
   private var oldest = RecencyOrderedStore.none
 
-  init(capacity: Int) {
+  package init(capacity: Int) {
     self.capacity = max(1, capacity)
   }
 
-  var count: Int { index.count }
+  package var count: Int { index.count }
 
-  var oldestKey: Key? { oldest == Self.none ? nil : slots[oldest]?.key }
+  package var oldestKey: Key? { oldest == Self.none ? nil : slots[oldest]?.key }
 
-  var keysOldestFirst: [Key] {
+  package var keysOldestFirst: [Key] {
     var keys: [Key] = []
     var cursor = oldest
     while cursor != Self.none, let slot = slots[cursor] {
@@ -35,11 +35,11 @@ struct RecencyOrderedStore<Key: Hashable, Value> {
     return keys
   }
 
-  func peek(_ key: Key) -> Value? {
+  package func peek(_ key: Key) -> Value? {
     index[key].flatMap { slots[$0]?.value }
   }
 
-  mutating func touch(_ key: Key) -> Value? {
+  package mutating func touch(_ key: Key) -> Value? {
     guard let slot = index[key] else { return nil }
     moveToNewest(slot)
     return slots[slot]?.value
@@ -47,7 +47,7 @@ struct RecencyOrderedStore<Key: Hashable, Value> {
 
   /// Replacing an existing key evicts nothing; adding to a full store returns the evicted key.
   @discardableResult
-  mutating func set(_ value: Value, for key: Key) -> Key? {
+  package mutating func set(_ value: Value, for key: Key) -> Key? {
     if let slot = index[key] {
       slots[slot]?.value = value
       moveToNewest(slot)
@@ -62,7 +62,7 @@ struct RecencyOrderedStore<Key: Hashable, Value> {
     return evicted
   }
 
-  mutating func remove(_ key: Key) {
+  package mutating func remove(_ key: Key) {
     guard let slot = index.removeValue(forKey: key) else { return }
     unlink(slot)
     slots[slot] = nil
@@ -70,10 +70,25 @@ struct RecencyOrderedStore<Key: Hashable, Value> {
   }
 
   @discardableResult
-  mutating func removeOldest() -> Key? {
+  package mutating func removeOldest() -> Key? {
     guard oldest != Self.none, let key = slots[oldest]?.key else { return nil }
     remove(key)
     return key
+  }
+
+  /// Removes the least recently used entry `canEvict` allows, walking from
+  /// the oldest; nil when it allows none.
+  @discardableResult
+  package mutating func removeOldest(where canEvict: (Key) -> Bool) -> (key: Key, value: Value)? {
+    var cursor = oldest
+    while cursor != Self.none, let slot = slots[cursor] {
+      if canEvict(slot.key) {
+        remove(slot.key)
+        return (slot.key, slot.value)
+      }
+      cursor = slot.newer
+    }
+    return nil
   }
 
   private mutating func moveToNewest(_ slot: Int) {
