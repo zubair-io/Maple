@@ -605,6 +605,55 @@ jobs:
           python3 src/scripts/perf_scorecard.py --targets preview,export --regressions-only
           --machine-class "linux-x64 GitHub-hosted ubuntu-24.04"
 
+  perf-ab:
+    # Relative A/B gate (#6468): the base branch's and this PR's builds of the
+    # headless grid-loading benchmark run alternately on this one runner and
+    # their medians are compared, so the runner's absolute speed cancels out.
+    # Warns on a >10% regression; set PERF_GATE_FAIL to make it fail.
+    name: perf-ab (grid loading, base vs PR on one runner)
+    if: github.event_name == 'pull_request'
+    timeout-minutes: 45
+    runs-on: ubuntu-24.04
+    env:
+      PERF_GATE_FAIL: ''
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Cache cargo registry + raw-pipeline target
+        uses: actions/cache@v6
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            src/raw-pipeline/target
+          key: perf-ab-cargo-${{ runner.os }}-${{ hashFiles('src/raw-pipeline/**/Cargo.lock', 'src/raw-pipeline/**/Cargo.toml') }}
+      - name: Build the PR benchmark
+        working-directory: src/raw-pipeline
+        run: |
+          cargo build --release --locked -p maple-browse --bin browse-bench
+          cp target/release/browse-bench "$RUNNER_TEMP/head-bench"
+      - name: Build the base benchmark
+        run: |
+          git worktree add "$RUNNER_TEMP/base" "origin/${{ github.base_ref }}"
+          cd "$RUNNER_TEMP/base/src/raw-pipeline"
+          if cargo build --release --locked -p maple-browse --bin browse-bench \
+              --target-dir "$GITHUB_WORKSPACE/src/raw-pipeline/target"; then
+            cp "$GITHUB_WORKSPACE/src/raw-pipeline/target/release/browse-bench" "$RUNNER_TEMP/base-bench"
+          else
+            echo "::notice::the base branch has no browse-bench yet"
+          fi
+      - name: Gate unit tests
+        run: python3 -m unittest discover -s tools -p 'test_ci_perf_ab.py'
+      - name: Compare medians
+        shell: bash
+        run: >-
+          python3 tools/perf_ab.py --runs 9
+          --base "$RUNNER_TEMP/base-bench" --head "$RUNNER_TEMP/head-bench"
+          ${{ env.PERF_GATE_FAIL && '--fail' || '' }}
+          | tee -a "$GITHUB_STEP_SUMMARY"
+
   rust-tests:
     name: rust-tests (cargo test -p raw-core + grey gates)
     runs-on: ubuntu-24.04
