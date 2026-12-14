@@ -7,6 +7,7 @@ export * from './lib/models/color-label';
 export * from './lib/models/folder';
 export * from './lib/models/adjustment-model';
 export * from './lib/state/library-state.service';
+export * from './lib/diagnostics/ui-stall-log.service';
 export * from './lib/state/library-status.service';
 export * from './lib/state/browse-preferences.service';
 export * from './lib/raw-pipeline/raw-pipeline.service';
