@@ -79,6 +79,18 @@ Scope tightly, then finish completely. Build what the ticket requires and no con
 
 ---
 
+## Render only draws
+
+A SwiftUI `body`, an Angular template or a `@Composable` function runs on every state change and every scroll tick. It lays out values the view model already computed, and does nothing else. The Apple perf audit (A20–A29) found one bug class behind most grid jank: views that filter, sort, copy or compare collections while rendering, and cells that observe the whole grid.
+
+- **No O(n) work while rendering.** Derived collections (`gridAssets`, `Set(selectedIDs)`, a sorted list) are computed once per input change in the view model and passed in. Event closures inside a view (`.task`, `.onChange`, button actions) call a view-model method rather than doing collection work inline.
+- **Revision counters, not copies.** Detect change by comparing a counter or generation the model bumps, never by building a copy of state to compare with last frame's.
+- **Cells take values.** A grid cell gets the plain values it draws (`Equatable` on Apple), not the grid's dictionary or a closure over the whole model, so one item changing redraws one cell. Observation is per item.
+- **Share long lists.** Pass a list by reference (`Arc<[T]>` in Rust, the same array instance on web); don't copy it per frame.
+- **No I/O, no decode.** File reads, stats and image decodes happen in loaders off the UI thread (see `maple-browse`'s wanted-set loader and the platform thumbnail loaders); the view shows what has arrived.
+
+`tools/check_render_only_draws.py` ratchets this on Apple: it counts `.filter`, `.sorted`, `Set(` and the other collection calls inside computed properties and `-> some View` builders of every SwiftUI view in `MapleLibraryUI`, `MapleEditorUI` and `MapleCanvasUI`. The counts in `tools/render-only-draws-baseline.txt` may only fall.
+
 ## TypeScript
 
 Both workspaces are `"strict": true`. The web adds `noImplicitOverride`, `noPropertyAccessFromIndexSignature`, `noImplicitReturns`, `noFallthroughCasesInSwitch`, and `isolatedModules` (`src/web/tsconfig.json`), plus Angular's `strictTemplates`, `strictInjectionParameters`, and `strictInputAccessModifiers`.
