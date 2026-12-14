@@ -1,0 +1,21 @@
+# maple-browse — shell-independent grid loading (#6463): the wanted-set
+# scheduler, the pinned byte-budget decoded cache and the packed hot thumbnail
+# tier. No UI, no image math, no raw-core: the native shells, raw-ffi and the
+# Rust desktop shells all build on the same tested contract.
+[package]
+name = "maple-browse"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[[bin]]
+name = "browse-bench"
+path = "src/bin/browse-bench.rs"
+
+[dependencies]
+# Record checksums: SIMD CRC-32, already vendored for the offline Apple build.
+crc32fast = "1"
+
+[dev-dependencies]
+tempfile = "3"

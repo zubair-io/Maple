@@ -2344,6 +2344,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "maple-browse"
+version = "0.1.0"
+dependencies = [
+ "crc32fast",
+ "tempfile",
+]
+
+[[package]]
 name = "maple-cli"
 version = "0.1.0"
 dependencies = [
@@ -3403,6 +3411,7 @@ dependencies = [
  "blake3",
  "image",
  "libc",
+ "maple-browse",
  "maple-pano",
  "maple-search",
  "raw-core",

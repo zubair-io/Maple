@@ -205,6 +205,17 @@ jobs:
       - name: cargo fmt --check -p maple-search
         working-directory: src/raw-pipeline
         run: cargo fmt --check -p maple-search
+      # Shared grid loading (#6463): wanted-set queue, loader, pinned byte
+      # budget and the packed hot thumbnail tier raw-ffi exposes.
+      - name: cargo test -p maple-browse
+        working-directory: src/raw-pipeline
+        run: cargo test -p maple-browse
+      - name: cargo clippy -p maple-browse --all-targets
+        working-directory: src/raw-pipeline
+        run: cargo clippy -p maple-browse --all-targets -- -D warnings
+      - name: cargo fmt --check -p maple-browse
+        working-directory: src/raw-pipeline
+        run: cargo fmt --check -p maple-browse
       - name: cargo build -p raw-ffi --features search (compile gate)
         working-directory: src/raw-pipeline
         run: cargo build -p raw-ffi --features search
