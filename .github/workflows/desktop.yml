@@ -1,0 +1,94 @@
+name: desktop
+
+# The GPUI desktop shell spike (src/desktop, #6470): build, lint and test it on
+# Linux, Windows and macOS, then open a generated 500-photo folder in a real
+# window and record the launch/fill/scroll benchmark row. Hosted runners draw
+# with software or virtual GPUs, so the timings are evidence that the shell
+# runs on each OS, not performance numbers.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'src/desktop/**'
+      - 'src/raw-pipeline/raw-core/**'
+      - 'src/raw-pipeline/maple-browse/**'
+      - 'src/raw-pipeline/third_party/**'
+      - '.github/workflows/desktop.yml'
+  pull_request:
+    paths:
+      - 'src/desktop/**'
+      - 'src/raw-pipeline/raw-core/**'
+      - 'src/raw-pipeline/maple-browse/**'
+      - 'src/raw-pipeline/third_party/**'
+      - '.github/workflows/desktop.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  build-test-bench:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-latest, macos-15]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env:
+      CARGO_INCREMENTAL: '0'
+      MANIFEST: src/desktop/Cargo.toml
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: '1.100.1'
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src/desktop -> target
+      - name: Install X11, Wayland and software Vulkan
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
+            libx11-xcb-dev libxcb-xkb-dev libfontconfig-dev \
+            mesa-vulkan-drivers xvfb
+      - name: Format
+        run: cargo +1.100.1 fmt --manifest-path "$MANIFEST" --check
+      - name: Lint
+        run: cargo +1.100.1 clippy --locked --release --manifest-path "$MANIFEST" --all-targets --no-deps -- -D warnings
+      - name: Test
+        run: cargo +1.100.1 test --locked --release --manifest-path "$MANIFEST"
+      - name: Build the app and the benchmark fixture
+        run: |
+          cargo +1.100.1 build --locked --release --manifest-path "$MANIFEST" --bin maple-desktop --examples
+          cargo +1.100.1 run --locked --release --manifest-path "$MANIFEST" --example fixture-folder -- \
+            "$RUNNER_TEMP/fixture" 500 4
+      - name: Open the folder in a window and record the benchmark row
+        env:
+          MAPLE_THUMB_CACHE: ${{ runner.temp }}/thumbs
+        run: |
+          app=src/desktop/target/release/maple-desktop
+          run() { "$app" "$RUNNER_TEMP/fixture" --bench "$RUNNER_TEMP/bench-$1.json" --scroll-speed 3000; }
+          if [ "$RUNNER_OS" = Linux ]; then
+            run() { xvfb-run -a -s '-screen 0 1600x1000x24' "$app" "$RUNNER_TEMP/fixture" --bench "$RUNNER_TEMP/bench-$1.json" --scroll-speed 3000; }
+          fi
+          run cold
+          run warm
+          cat "$RUNNER_TEMP/bench-cold.json" "$RUNNER_TEMP/bench-warm.json"
+          for row in cold warm; do
+            python3 -c 'import json, sys; share = json.load(open(sys.argv[1]))["failed_tile_share"]; sys.exit(f"{sys.argv[1]}: {share:.0%} of tiles failed" if share else 0)' "$RUNNER_TEMP/bench-$row.json"
+          done
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: desktop-bench-${{ matrix.os }}
+          path: ${{ runner.temp }}/bench-*.json
+          if-no-files-found: warn
