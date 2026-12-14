@@ -69,6 +69,10 @@ internal fun BrowseGrid(
     DisposableEffect(model.library.tiles) {
         onDispose { model.library.tiles.want(emptyList()) }
     }
+    LaunchedEffect(gridState) {
+        snapshotFlow { gridState.isScrollInProgress }
+            .collect { scrolling -> UiActivity.tag = if (scrolling) "grid-scroll" else "browse" }
+    }
     val selection by model.browseSelection.state.collectAsState()
     val batch by model.batchSettings.state.collectAsState()
     val pastedRevisions = remember(batch.jobId, batch.completed) {

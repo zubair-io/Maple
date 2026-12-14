@@ -54,6 +54,7 @@ fun PhotoSurface(
     val field = if (cropActive) null else AdjustmentFields.byName[armed]?.takeIf(state::supportsField)
     val value = field?.let { state.values[it.name] ?: it.initial } ?: 0f
     if (state.selected == null) return
+    LaunchedEffect(editing) { UiActivity.tag = if (editing) "editor" else "preview" }
     VisibleGroupKeys(group.takeIf { editing })
     val selectGroup: (EditorGroup) -> Unit = {
         group = it

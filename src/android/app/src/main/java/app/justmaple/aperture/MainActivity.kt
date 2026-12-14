@@ -14,11 +14,13 @@ import app.justmaple.aperture.ui.LocalPhotoKeyTargets
 import app.justmaple.aperture.ui.MapleShell
 import app.justmaple.aperture.ui.MapleTheme
 import app.justmaple.aperture.ui.PhotoKeyTargets
+import app.justmaple.aperture.ui.UiStallMonitor
 import app.justmaple.aperture.ui.handlePhotoKey
 
 class MainActivity : ComponentActivity() {
     private val model: MapleViewModel by viewModels()
     private val keyTargets = PhotoKeyTargets()
+    private val stallMonitor by lazy { UiStallMonitor() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -61,6 +63,16 @@ class MainActivity : ComponentActivity() {
                 else -> null
             }
         if (uri != null && uri.scheme in setOf("content", "file")) model.openSingle(uri)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        stallMonitor.attach(window)
+    }
+
+    override fun onPause() {
+        stallMonitor.detach(window)
+        super.onPause()
     }
 
     override fun onTrimMemory(level: Int) {
