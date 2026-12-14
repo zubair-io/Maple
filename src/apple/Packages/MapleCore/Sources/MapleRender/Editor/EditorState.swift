@@ -337,7 +337,9 @@ public final class EditorState {
     if let sub = armedSubParam {
       session.model[keyPath: sub.keyPath] = value
     } else {
-      ToolValueMapping.apply(value, to: &session.model, tool: armedTool)
+      var next = session.model
+      ToolValueMapping.apply(value, to: &next, tool: armedTool)
+      session.model = session.withAsShotProvenance(next)
     }
   }
 

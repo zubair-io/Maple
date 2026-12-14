@@ -71,36 +71,7 @@ private struct ToolPillButton: View {
   var onPresetsTap: () -> Void = {}
 
   private var isSelected: Bool { state.armedTool == tool }
-  private var isModified: Bool {
-    // Crop (#638) is intentionally `isWired == false` (no drag-bar value;
-    // it arms the overlay instead — mirrors the web STUB_TOOLS decision),
-    // but it still carries a persisted `AdjustmentModel.crop`, so its dot
-    // must light whenever the crop is non-identity.
-    if tool == .crop {
-      return !state.session.model.crop.isIdentity
-    }
-    // Film (#2683): the dot must light on a chosen look even before
-    // Strength (its only sub-param) has been touched — mirrors the
-    // Crop special-case above.
-    if tool == .filmLook {
-      return !state.session.model.filmLook.isEmpty
-    }
-    guard tool.isWired else { return false }
-    // Multi-param pills (#1108): the dot lights when ANY sub-param is
-    // off its canonical default (e.g. Noise with only Color raised).
-    let subs = tool.subParams
-    if !subs.isEmpty {
-      return subs.contains { sub in
-        abs(state.session.model[keyPath: sub.keyPath] - sub.defaultDisplayValue) > 1e-6
-      }
-    }
-    let v = ToolValueMapping.currentDisplayValue(state.session.model, tool: tool)
-    // Neutral display value isn't always zero (temp default = 6500,
-    // Color NR default = 25). Pull from the canonical defaults table
-    // so a fresh asset never shows the modified dot.
-    let neutral = ToolValueMapping.defaultDisplayValue(for: tool)
-    return abs(v - neutral) > 1e-6
-  }
+  private var isModified: Bool { state.session.hasEdits(tool) }
 
   var body: some View {
     Button {

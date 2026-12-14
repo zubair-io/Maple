@@ -46,7 +46,7 @@ public struct LivingSliderRow: View {
   }
 
   private var defaultValue: Double {
-    armedSub?.defaultDisplayValue ?? ToolValueMapping.defaultDisplayValue(for: tool)
+    armedSub?.defaultDisplayValue ?? state.session.neutralDisplayValue(for: tool)
   }
 
   /// Bipolar when the canonical default sits at (≈) the range midpoint
@@ -57,8 +57,11 @@ public struct LivingSliderRow: View {
   private var isBipolar: Bool {
     let r = range
     let mid = (r.lowerBound + r.upperBound) / 2
-    return abs(defaultValue - mid) < (r.upperBound - r.lowerBound) * 0.05
-      && r.lowerBound < defaultValue
+    // The canonical default, not the as-shot neutral: a camera's tint
+    // must not decide whether Tint draws a centre notch.
+    let canonical = armedSub?.defaultDisplayValue ?? ToolValueMapping.defaultDisplayValue(for: tool)
+    return abs(canonical - mid) < (r.upperBound - r.lowerBound) * 0.05
+      && r.lowerBound < canonical
   }
 
   private var displayString: String? {
