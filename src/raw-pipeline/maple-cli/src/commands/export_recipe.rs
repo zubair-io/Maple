@@ -90,7 +90,7 @@ pub fn run(
         .suffix(".tmp")
         .tempfile_in(&directory)?;
     staging.write_all(&exported.bytes)?;
-    staging.as_file().sync_all()?;
+    raw_core::output_file::sync_durably(staging.as_file())?;
     // Keep the exclusively created file, closing its handle before Windows publication.
     let (file, temp) = staging.keep()?;
     drop(file);

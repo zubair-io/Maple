@@ -271,7 +271,7 @@ impl ExportRecipeToFileTask {
                 .open(&out_path)
                 .map_err(|e| format!("create export staging file: {e}"))?;
             file.write_all(&exported.bytes)
-                .and_then(|()| file.sync_all())
+                .and_then(|()| raw_core::output_file::sync_durably(&file))
                 .map_err(|e| format!("write export staging file: {e}"))
         })
     }

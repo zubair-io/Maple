@@ -37,8 +37,8 @@
       "integration": [
         {
           "source": "sidecar_contract_apple",
-          "status": "satisfied",
-          "detail": "satisfied"
+          "status": "stale_corpus",
+          "detail": "corpus changed since the record"
         },
         {
           "source": "gpu_chain_parity_lavapipe",
@@ -131,8 +131,8 @@
       "integration": [
         {
           "source": "sidecar_contract_apple",
-          "status": "satisfied",
-          "detail": "satisfied"
+          "status": "stale_corpus",
+          "detail": "corpus changed since the record"
         },
         {
           "source": "gpu_chain_parity_lavapipe",
@@ -261,8 +261,8 @@
       "integration": [
         {
           "source": "sidecar_contract_apple",
-          "status": "satisfied",
-          "detail": "satisfied"
+          "status": "stale_corpus",
+          "detail": "corpus changed since the record"
         },
         {
           "source": "gpu_chain_parity_lavapipe",
@@ -359,8 +359,8 @@
       "integration": [
         {
           "source": "sidecar_contract_apple",
-          "status": "satisfied",
-          "detail": "satisfied"
+          "status": "stale_corpus",
+          "detail": "corpus changed since the record"
         },
         {
           "source": "gpu_chain_parity_lavapipe",
@@ -436,8 +436,8 @@
       "integration": [
         {
           "source": "sidecar_contract_apple",
-          "status": "satisfied",
-          "detail": "satisfied"
+          "status": "stale_corpus",
+          "detail": "corpus changed since the record"
         },
         {
           "source": "gpu_chain_parity_lavapipe",
@@ -494,8 +494,8 @@
       "integration": [
         {
           "source": "sidecar_contract_apple",
-          "status": "satisfied",
-          "detail": "satisfied"
+          "status": "stale_corpus",
+          "detail": "corpus changed since the record"
         }
       ],
       "qualification": [
@@ -600,8 +600,8 @@
       "integration": [
         {
           "source": "sidecar_contract_apple",
-          "status": "satisfied",
-          "detail": "satisfied"
+          "status": "stale_corpus",
+          "detail": "corpus changed since the record"
         },
         {
           "source": "gpu_chain_parity_lavapipe",
@@ -647,15 +647,15 @@
       "integration": [
         {
           "source": "sidecar_contract_apple",
-          "status": "satisfied",
-          "detail": "satisfied"
+          "status": "stale_corpus",
+          "detail": "corpus changed since the record"
         }
       ],
       "qualification": [
         {
           "source": "sidecar_contract_apple",
-          "status": "satisfied",
-          "detail": "satisfied"
+          "status": "stale_corpus",
+          "detail": "corpus changed since the record"
         }
       ]
     },
@@ -867,8 +867,8 @@
         "src/apple/Packages/MapleCore/Tests/MapleCoreTests/XMPPassthroughTests.swift",
         "src/apple/Packages/MapleCore/Sources/MapleFormats/XmpMetadata+Empty.swift"
       ],
-      "corpus_hash": "blake3:dcdb1230cf7d461926b5d928741d851715216120e43271b8721818e8b0d01f82",
-      "status": "satisfied",
+      "corpus_hash": "blake3:cd8d0a75b5abe971f255d2c9be62df9dac4d08901d1ff7c7063645fd6ae5ba53",
+      "status": "stale_corpus",
       "record": {
         "backend": "xctest-macos",
         "corpus_hash": "blake3:dcdb1230cf7d461926b5d928741d851715216120e43271b8721818e8b0d01f82",

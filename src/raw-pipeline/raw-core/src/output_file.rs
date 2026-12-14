@@ -116,11 +116,77 @@ fn write_derived_once(out: &Path, inputs: &[&Path], bytes: &[u8]) -> io::Result<
     }
     let mut staging = builder.tempfile_in(parent)?;
     staging.write_all(bytes)?;
-    staging.as_file().sync_all()?;
+    sync_durably(staging.as_file())?;
     validate_destination(out, inputs)?;
     staging.persist(out).map_err(|e| e.error)?;
     // On Unix the rename is durable only after the containing directory is synced.
     #[cfg(unix)]
-    std::fs::File::open(parent)?.sync_all()?;
+    sync_durably(&std::fs::File::open(parent)?)?;
     Ok(())
+}
+
+/// `File::sync_all`, except where macOS smbfs refuses the F_FULLFSYNC it issues
+/// (#6478): a client cannot flush a server's drive cache, so on a network volume
+/// plain fsync (SMB2 FLUSH) is the strongest flush on offer. Local media that
+/// refuse a full flush still fail.
+pub fn sync_durably(file: &std::fs::File) -> io::Result<()> {
+    match file.sync_all() {
+        #[cfg(target_vendor = "apple")]
+        Err(error) if falls_back_to_fsync(&error, on_local_volume(file)) => fsync(file),
+        result => result,
+    }
+}
+
+#[cfg(all(unix, any(target_vendor = "apple", test)))]
+fn falls_back_to_fsync(full_flush_error: &io::Error, on_local_volume: bool) -> bool {
+    full_flush_error.raw_os_error() == Some(libc::ENOTSUP) && !on_local_volume
+}
+
+#[cfg(target_vendor = "apple")]
+fn on_local_volume(file: &std::fs::File) -> bool {
+    use std::os::fd::AsRawFd;
+    let mut volume = std::mem::MaybeUninit::<libc::statfs>::uninit();
+    // SAFETY: the descriptor is open for `file`'s lifetime and `volume` is a
+    // writable statfs-sized buffer.
+    if unsafe { libc::fstatfs(file.as_raw_fd(), volume.as_mut_ptr()) } != 0 {
+        return true;
+    }
+    // SAFETY: fstatfs returned 0, so it initialized the whole struct.
+    let volume = unsafe { volume.assume_init() };
+    volume.f_flags & libc::MNT_LOCAL as u32 != 0
+}
+
+#[cfg(target_vendor = "apple")]
+fn fsync(file: &std::fs::File) -> io::Result<()> {
+    use std::os::fd::AsRawFd;
+    // SAFETY: the descriptor is open for `file`'s lifetime.
+    if unsafe { libc::fsync(file.as_raw_fd()) } == 0 {
+        Ok(())
+    } else {
+        Err(io::Error::last_os_error())
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::falls_back_to_fsync;
+    use std::io;
+
+    #[test]
+    fn a_network_volume_refusing_a_full_flush_falls_back_to_fsync() {
+        let refused = io::Error::from_raw_os_error(libc::ENOTSUP);
+        assert!(falls_back_to_fsync(&refused, false));
+    }
+
+    #[test]
+    fn a_local_volume_refusing_a_full_flush_still_fails() {
+        let refused = io::Error::from_raw_os_error(libc::ENOTSUP);
+        assert!(!falls_back_to_fsync(&refused, true));
+    }
+
+    #[test]
+    fn an_io_error_never_falls_back() {
+        let failed = io::Error::from_raw_os_error(libc::EIO);
+        assert!(!falls_back_to_fsync(&failed, false));
+    }
 }
