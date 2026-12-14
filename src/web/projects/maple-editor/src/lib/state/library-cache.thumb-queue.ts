@@ -14,6 +14,12 @@
 // large folder therefore left the thumbnails you are actually looking at
 // waiting behind hundreds of requests for rows already passed. Dropping
 // not-yet-started work on unmount mirrors `TimelineThumbLoader.dropMonth`.
+//
+// `setWanted` is the other half (#6465): the grid reports what is on screen
+// first, then a page ahead and a page behind, and the next free slot goes to
+// the best-ranked queued load. Unmount already drops what scrolled away, so
+// ranking only orders; loads nobody ranked (the filmstrip, Preview) keep
+// their arrival order behind the ranked ones.
 
 import type { LibraryBackendKind } from '../workspace/library-backend.token';
 import { MAX_CONCURRENT_THUMB_LOADS, thumbLoadBound } from './thumb-load-bound';
@@ -29,6 +35,7 @@ export const QUEUE_CLEARED_MESSAGE = 'Queue cleared';
 
 interface QueuedLoad {
   id: string;
+  seq: number;
   run: () => Promise<void>;
   resolve: () => void;
   reject: (err: unknown) => void;
@@ -37,6 +44,8 @@ interface QueuedLoad {
 export class ThumbLoadQueue {
   private readonly queue: QueuedLoad[] = [];
   private inFlight = 0;
+  private nextSeq = 0;
+  private wantedRank: ReadonlyMap<string, number> = new Map();
 
   /** @param bound How many loads may run at once; read each time a slot frees. */
   constructor(private readonly bound: () => number = () => MAX_CONCURRENT_THUMB_LOADS) {}
@@ -58,9 +67,18 @@ export class ThumbLoadQueue {
    */
   enqueue(id: string, run: () => Promise<void>): Promise<void> {
     return new Promise<void>((resolve, reject) => {
-      this.queue.push({ id, run, resolve, reject });
+      this.queue.push({ id, seq: this.nextSeq++, run, resolve, reject });
       this._pump();
     });
+  }
+
+  /**
+   * Rank queued loads by `ids`, best first: what the grid shows, then a page
+   * ahead, then a page behind. Replaces the previous ranking. Ids with no
+   * queued load are remembered for when their tile mounts.
+   */
+  setWanted(ids: readonly string[]): void {
+    this.wantedRank = new Map(ids.map((id, index) => [id, index]));
   }
 
   /**
@@ -90,10 +108,23 @@ export class ThumbLoadQueue {
     for (const entry of dropped) entry.reject(new Error(QUEUE_CLEARED_MESSAGE));
   }
 
+  private _takeNext(): QueuedLoad | undefined {
+    const ranked = (entry: QueuedLoad): number =>
+      this.wantedRank.get(entry.id) ?? Number.MAX_SAFE_INTEGER;
+    const bestIndex = this.queue.reduce((best, entry, index) => {
+      const incumbent = this.queue[best]!;
+      const better =
+        ranked(entry) < ranked(incumbent) ||
+        (ranked(entry) === ranked(incumbent) && entry.seq < incumbent.seq);
+      return better ? index : best;
+    }, 0);
+    return this.queue.length > 0 ? this.queue.splice(bestIndex, 1)[0] : undefined;
+  }
+
   private _pump(): void {
     const bound = this.bound();
     while (this.inFlight < bound) {
-      const next = this.queue.shift();
+      const next = this._takeNext();
       if (!next) return;
       this.inFlight++;
       void next

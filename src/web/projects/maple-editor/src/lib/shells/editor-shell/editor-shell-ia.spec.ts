@@ -137,6 +137,7 @@ describe('EditorShellComponent — responsive IA (#2449)', () => {
       ensureThumbnailUrl: vi.fn(),
       subscribeThumbUrl: vi.fn(() => () => {}),
       cancelQueuedThumbnail: vi.fn(),
+      rankThumbnails: vi.fn(),
       peekNext: vi.fn(() => null),
       peekPrev: vi.fn(() => null),
     } as unknown as Partial<LibraryStateService>;

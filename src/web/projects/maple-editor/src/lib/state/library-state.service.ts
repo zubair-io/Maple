@@ -304,6 +304,10 @@ export class LibraryStateService {
     this.cache_.cancelQueuedThumbnail(id);
   }
 
+  rankThumbnails(ids: readonly AssetId[]): void {
+    this.cache_.rankQueuedThumbnails(ids);
+  }
+
   // ── Adjustment models ──────────────────────────────────────────────────────
   adjustmentFor(id: AssetId): Signal<AdjustmentModel> {
     return this.store.adjustmentFor(id);

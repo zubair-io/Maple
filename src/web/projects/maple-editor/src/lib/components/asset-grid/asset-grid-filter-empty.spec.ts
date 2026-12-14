@@ -80,6 +80,7 @@ describe('AssetGridComponent — filter hides every photo (#5712)', () => {
             thumbnailFailed: () => false,
             subscribeThumbUrl: () => () => {},
             cancelQueuedThumbnail: vi.fn(),
+            rankThumbnails: vi.fn(),
             selectedSourceId: () => 'lib:2026',
           },
         },
