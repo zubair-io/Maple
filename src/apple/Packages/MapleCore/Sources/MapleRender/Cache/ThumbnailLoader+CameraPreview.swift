@@ -92,7 +92,7 @@ extension ThumbnailLoader {
     let gate = cameraPreviewGate
     let cache = Self.cameraPreviewCache
     let task = Task.detached(priority: .userInitiated) { () -> Data? in
-      do { try await gate.acquire() } catch { return nil }
+      do { try await gate.acquire(rankKey: url.path) } catch { return nil }
       let accessing = scope.startAccessingSecurityScopedResource()
       let data = Task.isCancelled ? nil : Self.embeddedCameraJPEG(at: url)
       if accessing { scope.stopAccessingSecurityScopedResource() }

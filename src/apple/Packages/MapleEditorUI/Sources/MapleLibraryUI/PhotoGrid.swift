@@ -136,6 +136,7 @@ public struct PhotoGrid<Element: Identifiable>: View {
   let makeItem: (Element) -> PhotoGridItem
 
   @Environment(\.mapleLayout) private var layout
+  @State fileprivate var wanted = GridWantedTracker<Element>()
 
   public init(
     data: [Element],
@@ -180,6 +181,7 @@ public struct PhotoGrid<Element: Identifiable>: View {
         PhotoGridCell(element: element, grid: self)
       }
     }
+    .onDisappear { wanted.gridDisappeared() }
     #if os(macOS)
       .modifier(MacGridDragHost(isEnabled: dragPayload != nil))
     #endif
@@ -221,6 +223,13 @@ private struct PhotoGridCell<Element: Identifiable>: View {
       .overlay { LivePhotoClipOverlay(item: item).clipped() }
       .opacity(grid.isHidden?(element) == true ? 0 : 1)
     }
+    .onAppear {
+      grid.wanted.appeared(
+        element.id,
+        item: ThumbnailWantedSet.Item(id: item.id, path: item.thumbnailSource.localAssetURL?.path),
+        in: grid.data)
+    }
+    .onDisappear { grid.wanted.disappeared(element.id) }
     // Tag each photo cell so ScrollViewReader.scrollTo can target it.
     .id(element.id)
   }

@@ -71,6 +71,12 @@
 // Once `interactiveBurstLimit` interactive hand-offs in a row have passed
 // over queued standard waiters, the next permit goes to a standard waiter,
 // so a steady interactive stream slows the standard lane but never stalls it.
+//
+// Ranked hand-off (#6464): a semaphore built with a `ranker` hands a standard
+// permit to the queued waiter whose `rankKey` ranks best at that moment (the
+// grid's on-screen tiles, in reading order), then to unranked waiters in
+// arrival order. Ranks are read at hand-off, so a tile scrolled off screen
+// loses its place without touching the queue.
 
 import Foundation
 
@@ -80,11 +86,14 @@ public actor BoundedAsyncSemaphore {
     case standard
   }
 
-  private typealias Waiter = (id: UInt64, continuation: CheckedContinuation<Void, Error>)
+  private typealias Waiter = (
+    id: UInt64, rankKey: String?, continuation: CheckedContinuation<Void, Error>
+  )
 
   package static let interactiveBurstLimit = 4
 
   private let value: Int
+  private let ranker: (@Sendable (String) -> Int?)?
   private var current: Int = 0
 
   private var interactiveWaiters: [Waiter] = []
@@ -100,11 +109,12 @@ public actor BoundedAsyncSemaphore {
 
   /// Clamps to ≥1 — a 0/negative cap would suspend `acquire()` forever
   /// since `current < value` would never be true.
-  public init(value: Int) {
+  public init(value: Int, ranker: (@Sendable (String) -> Int?)? = nil) {
     self.value = max(1, value)
+    self.ranker = ranker
   }
 
-  public func acquire(priority: Priority = .standard) async throws {
+  public func acquire(priority: Priority = .standard, rankKey: String? = nil) async throws {
     try Task.checkCancellation()
 
     if current < value {
@@ -126,8 +136,9 @@ public actor BoundedAsyncSemaphore {
         // allocating `id` from this registration, so `cancelWaiter`
         // (which must hop onto the actor) can never observe `id` first.
         switch priority {
-        case .interactive: interactiveWaiters.append((id: id, continuation: cont))
-        case .standard: standardWaiters.append((id: id, continuation: cont))
+        case .interactive:
+          interactiveWaiters.append((id: id, rankKey: rankKey, continuation: cont))
+        case .standard: standardWaiters.append((id: id, rankKey: rankKey, continuation: cont))
         }
         notifyQueueObservers()
       }
@@ -163,7 +174,15 @@ public actor BoundedAsyncSemaphore {
       return interactiveWaiters.removeFirst()
     }
     interactiveHandoffsPastStandard = 0
-    return standardWaiters.isEmpty ? nil : standardWaiters.removeFirst()
+    return standardWaiters.isEmpty ? nil : standardWaiters.remove(at: nextStandardIndex())
+  }
+
+  private func nextStandardIndex() -> Int {
+    guard let ranker, standardWaiters.count > 1 else { return 0 }
+    let ranked = standardWaiters.indices.compactMap { index in
+      standardWaiters[index].rankKey.flatMap(ranker).map { (index: index, rank: $0) }
+    }
+    return ranked.min { $0.rank < $1.rank }?.index ?? 0
   }
 
   /// Invoked (via an unstructured `Task`) from `acquire()`'s `onCancel`

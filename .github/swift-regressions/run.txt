@@ -7,8 +7,12 @@
 # tools/check-swift-regressions-coverage.py keeps the two lists complete.
 #
 # Scheduling / cache / geometry / XMP / Metal-safe GPU state (#3363):
+BrowseCullingHydrationTests
 BrowseLoadingPerformanceTests
 CellFrameIndexTests
+GridLoadingRankTests
+HotThumbTierTests
+PinnedImageCacheTests
 RenderSchedulingBackpressureTests
 RenderRequestIdentityTests
 RenderActivityTests

@@ -408,6 +408,8 @@ public final class EditSession {
   /// write sidecars back out while reading them.
   @ObservationIgnored var isHydratingInitialState = false
   @ObservationIgnored var queuedCullingPatch: CullingPatch?
+  /// Set once `loadCullingForBrowse()` has read this photo's culling.
+  @ObservationIgnored var hasBrowseCulling = false
   @ObservationIgnored var cullingEditTail: Task<Error?, Never>?
 
   /// Flips on when a caller actually asks this session for pixels. The app
