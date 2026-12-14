@@ -75,6 +75,21 @@ final class XMPSidecarFilePublicationTests: XCTestCase {
     }
   }
 
+  func testANetworkVolumeThatRefusesAFullFlushFallsBackToFsync() {
+    XCTAssertTrue(
+      XMPSidecarFilePublication.fallsBackToFsync(fullFlushErrno: ENOTSUP, onLocalVolume: false))
+  }
+
+  func testALocalVolumeThatRefusesAFullFlushStillFailsTheSave() {
+    XCTAssertFalse(
+      XMPSidecarFilePublication.fallsBackToFsync(fullFlushErrno: ENOTSUP, onLocalVolume: true))
+  }
+
+  func testAnIOErrorFromAFullFlushNeverFallsBack() {
+    XCTAssertFalse(
+      XMPSidecarFilePublication.fallsBackToFsync(fullFlushErrno: EIO, onLocalVolume: false))
+  }
+
   func testConfirmExistingRejectsAMissingSidecar() {
     XCTAssertThrowsError(
       try XMPSidecarFilePublication.confirmExisting("<x/>", at: destination))
