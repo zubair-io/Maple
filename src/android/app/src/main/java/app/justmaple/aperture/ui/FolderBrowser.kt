@@ -27,11 +27,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.withContext
 import app.justmaple.aperture.*
 import app.justmaple.aperture.R
 import app.justmaple.aperture.data.Folder
 import app.justmaple.aperture.data.Photo
+import app.justmaple.aperture.data.wantedTileUris
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -55,6 +57,18 @@ internal fun BrowseGrid(
         applyBrowseCulling(photos, culling, filter, sort)
     }
     val pinchColumns = Modifier.gridPinch(gridState, columns) { columns = it }
+    val photoOrder = remember(visible) { visible.map { it.uri.toString() } }
+    val photoIndex = remember(photoOrder) { photoOrder.withIndex().associate { it.value to it.index } }
+    LaunchedEffect(gridState, photoOrder) {
+        snapshotFlow {
+            gridState.layoutInfo.visibleItemsInfo.mapNotNull { (it.key as? String)?.removePrefix("photo:") }
+        }
+            .distinctUntilChanged()
+            .collect { onScreen -> model.library.tiles.want(wantedTileUris(onScreen, photoOrder, photoIndex)) }
+    }
+    DisposableEffect(model.library.tiles) {
+        onDispose { model.library.tiles.want(emptyList()) }
+    }
     val selection by model.browseSelection.state.collectAsState()
     val batch by model.batchSettings.state.collectAsState()
     val pastedRevisions = remember(batch.jobId, batch.completed) {
