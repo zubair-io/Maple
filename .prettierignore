@@ -14,6 +14,7 @@ node_modules/
 **/vendor/
 # Upstream GPUI crates patched for the desktop shell (src/desktop/third_party/README.md).
 src/desktop/third_party/gpui/
+src/desktop/third_party/gpui_platform_apple/
 src/desktop/third_party/gpui_renderer_d3d11/
 src/desktop/third_party/gpui_renderer_wgpu/
 # Written by Xcode (schemes, Xcode Cloud manifest); Xcode rewrites its own style.
