@@ -2,7 +2,6 @@
 //! Apple app formats it (InfoPanelVM.cameraLocationRows, ImageMetadataReader+Exif).
 use std::{fs::File, io::Seek, io::SeekFrom, num::NonZeroUsize, path::Path};
 
-use raw_core::ExifOrientation;
 use rawler::rawsource::RawSource;
 
 use crate::library::{MediaKind, Photo};
@@ -54,22 +53,17 @@ fn header(path: &Path, kind: MediaKind) -> Result<Header, String> {
         ),
         MediaKind::Raster => {
             let exif = raw_core::api::read_jpeg_exif_from(RawSource::new_lazy(&paged)).ok();
-            let quarter_turn = exif.as_ref().is_some_and(|exif| {
-                matches!(
-                    exif.orientation,
-                    ExifOrientation::Transpose
-                        | ExifOrientation::Rotate90
-                        | ExifOrientation::Transverse
-                        | ExifOrientation::Rotate270
-                )
-            });
-            let dimensions = image::image_dimensions(path).ok().map(|(width, height)| {
-                if quarter_turn {
-                    (height, width)
-                } else {
-                    (width, height)
-                }
-            });
+            // The container's own orientation (JPEG, TIFF, PNG, WebP), as decoding applies it.
+            let dimensions = File::open(path)
+                .ok()
+                .map(std::io::BufReader::new)
+                .and_then(|mut reader| {
+                    raw_core::raster::probe_raster_metadata_reader(&mut reader).ok()
+                })
+                .map(|probe| match probe.orientation {
+                    Some(5..=8) => (probe.height, probe.width),
+                    _ => (probe.width, probe.height),
+                });
             (exif, dimensions)
         }
     })
