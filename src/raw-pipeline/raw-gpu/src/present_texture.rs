@@ -28,7 +28,6 @@ impl PresentTexture {
                 "Native present dimensions {dims:?} exceed 1..={limit}"
             ));
         }
-        let format = wgpu::TextureFormat::Rgba8Unorm;
         let texture = ctx.device.create_texture(&wgpu::TextureDescriptor {
             label: Some("maple-native-preview"),
             size: wgpu::Extent3d {
@@ -39,19 +38,38 @@ impl PresentTexture {
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            format,
+            format: wgpu::TextureFormat::Rgba8Unorm,
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT
                 | wgpu::TextureUsages::TEXTURE_BINDING
                 | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[wgpu::TextureFormat::Rgba8UnormSrgb],
         });
+        Self::from_texture(ctx, texture)
+    }
+
+    /// Presents into a texture the host made, such as one shared with a UI
+    /// toolkit's own device (#6519). It must be `Rgba8Unorm` with
+    /// `RENDER_ATTACHMENT` usage and `Rgba8UnormSrgb` among its view formats.
+    pub fn from_texture(ctx: &GpuContext, texture: wgpu::Texture) -> Result<Self, String> {
+        if texture.format() != wgpu::TextureFormat::Rgba8Unorm
+            || !texture
+                .usage()
+                .contains(wgpu::TextureUsages::RENDER_ATTACHMENT)
+        {
+            return Err(format!(
+                "Native present target must be a renderable Rgba8Unorm texture, not {:?} {:?}",
+                texture.format(),
+                texture.usage()
+            ));
+        }
+        let dims = (texture.width(), texture.height());
         let view = Arc::new(texture.create_view(&Default::default()));
         let srgb_view = Arc::new(texture.create_view(&wgpu::TextureViewDescriptor {
             label: Some("maple-native-preview-srgb-sampling"),
             format: Some(wgpu::TextureFormat::Rgba8UnormSrgb),
             ..Default::default()
         }));
-        let (pipeline, layout) = build_present_pipeline(ctx, format);
+        let (pipeline, layout) = build_present_pipeline(ctx, texture.format());
         Ok(Self {
             texture,
             view,

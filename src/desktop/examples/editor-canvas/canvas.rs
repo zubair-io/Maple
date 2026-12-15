@@ -1,4 +1,5 @@
-//! One RAW on `raw-gpu`'s resident live chain, read back to BGRA for GPUI each tick (option (a) of #6489).
+//! One RAW on `raw-gpu`'s resident live chain, read back to BGRA for GPUI each tick (option (a) of
+//! #6489), or with `--zero-copy` on Windows handed to GPUI as a shared texture (#6519).
 use std::{path::Path, time::Instant};
 
 use raw_core::{
@@ -21,10 +22,16 @@ pub struct TickTimes {
     pub bgra_ms: f64,
 }
 
+pub enum Pixels {
+    Bgra(Vec<u8>),
+    #[cfg(target_os = "windows")]
+    Shared(gpui::SharedTextureFrame),
+}
+
 pub struct Frame {
     pub width: u32,
     pub height: u32,
-    pub bgra: Vec<u8>,
+    pub pixels: Pixels,
     pub times: TickTimes,
 }
 
@@ -57,8 +64,12 @@ pub struct Canvas {
     geometry: PresentGeometry,
     staging: wgpu::Buffer,
     padded_row: u32,
+    #[cfg(target_os = "windows")]
+    shared: Option<crate::shared_windows::SharedTarget>,
     pub adapter: String,
     pub open_ms: f64,
+    /// Why `--zero-copy` fell back to the copy-back path, if it did.
+    pub fallback: Option<String>,
 }
 
 fn ms(since: Instant) -> f64 {
@@ -75,7 +86,17 @@ fn geometry(raw: &RawImage) -> PresentGeometry {
 }
 
 impl Canvas {
-    pub fn open(source: &Source, model: &AdjustmentModel, long_edge: u32) -> Result<Self, String> {
+    pub fn open(
+        source: &Source,
+        model: &AdjustmentModel,
+        long_edge: u32,
+        zero_copy: bool,
+    ) -> Result<Self, String> {
+        if zero_copy && !cfg!(target_os = "windows") {
+            return Err(
+                "--zero-copy runs on Windows only so far (macOS #6518, Linux #6520)".into(),
+            );
+        }
         let started = Instant::now();
         let ctx = GpuContext::new_blocking()?;
         let info = ctx.adapter.get_info();
@@ -113,6 +134,17 @@ impl Canvas {
             usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
+        #[cfg(target_os = "windows")]
+        let (shared, fallback) = if zero_copy {
+            match crate::shared_windows::SharedTarget::new(&ctx, dims) {
+                Ok(shared) => (Some(shared), None),
+                Err(reason) => (None, Some(reason)),
+            }
+        } else {
+            (None, None)
+        };
+        #[cfg(not(target_os = "windows"))]
+        let fallback = None;
         Ok(Self {
             geometry: geometry(&source.raw),
             ctx,
@@ -123,8 +155,11 @@ impl Canvas {
             sampling_scale: capture.nr_sampling_scale,
             staging,
             padded_row,
+            #[cfg(target_os = "windows")]
+            shared,
             adapter,
             open_ms: ms(started),
+            fallback,
         })
     }
 
@@ -143,6 +178,10 @@ impl Canvas {
             .session
             .render_chain_to_f32(&self.ctx, &self.profile.inputs, &CancelToken::new())?
             .ok_or("tick cancelled")?;
+        #[cfg(target_os = "windows")]
+        if self.shared.is_some() {
+            return self.present_shared(index, submit);
+        }
         self.target
             .present(&self.ctx, &self.session, index, self.geometry)?;
         let chain_submit_ms = ms(submit);
@@ -158,7 +197,7 @@ impl Canvas {
         Ok(Frame {
             width,
             height,
-            bgra,
+            pixels: Pixels::Bgra(bgra),
             times: TickTimes {
                 chain_submit_ms,
                 gpu_done_ms,
@@ -166,6 +205,40 @@ impl Canvas {
                 bgra_ms: ms(swizzle),
             },
         })
+    }
+
+    /// No readback: GPUI waits on the chain's fence on the GPU. A slot frees once the window has
+    /// drawn a newer frame, which the spike's one-frame-in-flight pacing guarantees.
+    #[cfg(target_os = "windows")]
+    fn present_shared(&mut self, index: usize, submit: Instant) -> Result<Frame, String> {
+        let shared = self.shared.as_mut().ok_or("no shared target")?;
+        let deadline = Instant::now() + std::time::Duration::from_secs(2);
+        let frame = loop {
+            if let Some(frame) = shared.present(&self.ctx, &self.session, index, self.geometry)? {
+                break frame;
+            }
+            if Instant::now() > deadline {
+                return Err("GPUI stopped drawing the shared canvas".into());
+            }
+            std::thread::sleep(std::time::Duration::from_micros(500));
+        };
+        let (width, height) = self.target.dims();
+        Ok(Frame {
+            width,
+            height,
+            pixels: Pixels::Shared(frame),
+            times: TickTimes {
+                chain_submit_ms: ms(submit),
+                ..TickTimes::default()
+            },
+        })
+    }
+
+    pub fn zero_copy(&self) -> bool {
+        #[cfg(target_os = "windows")]
+        return self.shared.is_some();
+        #[cfg(not(target_os = "windows"))]
+        false
     }
 
     fn read_back(&self) -> Result<Vec<u8>, String> {
@@ -253,7 +326,7 @@ pub fn cpu_tick(source: &Source, model: &AdjustmentModel, long_edge: u32) -> Res
     Ok(Frame {
         width,
         height,
-        bgra,
+        pixels: Pixels::Bgra(bgra),
         times: TickTimes {
             chain_submit_ms,
             bgra_ms: ms(swizzle),

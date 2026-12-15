@@ -1,6 +1,7 @@
 //! Editor canvas spike (#6489): a live `raw-gpu` develop inside a GPUI window, read back each tick.
 //!
 //! Usage: editor-canvas <raw> [--long-edge 1600] [--ticks 120] [--cpu-ticks 6] [--bench out.json]
+//!        [--zero-copy]
 //!
 //! A worker thread owns the GPU session. Each tick moves Exposure, develops,
 //! reads the frame back and hands it to the window; the next tick starts only
@@ -8,6 +9,8 @@
 //! slider-to-pixels latency through GPUI.
 mod canvas;
 mod report;
+#[cfg(target_os = "windows")]
+mod shared_windows;
 
 use std::{
     path::PathBuf,
@@ -19,13 +22,13 @@ use std::{
 };
 
 use gpui::{
-    div, img, prelude::*, px, size, App, Bounds, Context, ImageSource, ObjectFit, RenderImage,
-    TaskExt, Window, WindowBounds, WindowOptions,
+    div, img, point, prelude::*, px, size, App, Bounds, Context, ImageSource, ObjectFit,
+    Pixels as Px, RenderImage, TaskExt, Window, WindowBounds, WindowOptions,
 };
 use image::RgbaImage;
 use raw_core::types::adjustment::AdjustmentModel;
 
-use canvas::{Canvas, Frame, Source};
+use canvas::{Canvas, Frame, Pixels, Source};
 use report::{Report, Tick};
 
 struct Arguments {
@@ -34,14 +37,16 @@ struct Arguments {
     ticks: usize,
     cpu_ticks: usize,
     bench: Option<PathBuf>,
+    zero_copy: bool,
 }
 
 fn arguments() -> Result<Arguments, String> {
     let usage =
-        "usage: editor-canvas <raw> [--long-edge N] [--ticks N] [--cpu-ticks N] [--bench out.json]";
+        "usage: editor-canvas <raw> [--long-edge N] [--ticks N] [--cpu-ticks N] [--bench out.json] [--zero-copy]";
     let mut items = std::env::args().skip(1);
     let mut raw = None;
     let (mut long_edge, mut ticks, mut cpu_ticks, mut bench) = (1600, 120, 6, None);
+    let mut zero_copy = false;
     let number = |value: Option<String>| -> Result<usize, String> {
         value
             .and_then(|v| v.parse().ok())
@@ -53,6 +58,7 @@ fn arguments() -> Result<Arguments, String> {
             "--ticks" => ticks = number(items.next())?,
             "--cpu-ticks" => cpu_ticks = number(items.next())?,
             "--bench" => bench = items.next().map(PathBuf::from),
+            "--zero-copy" => zero_copy = true,
             _ => raw = Some(PathBuf::from(item)),
         }
     }
@@ -62,6 +68,7 @@ fn arguments() -> Result<Arguments, String> {
         ticks,
         cpu_ticks,
         bench,
+        zero_copy,
     })
 }
 
@@ -77,6 +84,8 @@ enum Message {
         adapter: String,
         open_ms: f64,
         dims: (u32, u32),
+        zero_copy: bool,
+        fallback: Option<String>,
     },
     Frame {
         frame: Frame,
@@ -92,11 +101,13 @@ fn worker(arguments: &Arguments, messages: Sender<Message>, drawn: Receiver<()>)
     let run = || -> Result<Vec<Tick>, String> {
         let source = Source::open(&arguments.raw)?;
         let mut model = AdjustmentModel::default();
-        let mut canvas = Canvas::open(&source, &model, arguments.long_edge)?;
+        let mut canvas = Canvas::open(&source, &model, arguments.long_edge, arguments.zero_copy)?;
         let _ = messages.send(Message::Opened {
             adapter: canvas.adapter.clone(),
             open_ms: canvas.open_ms,
             dims: canvas.dims(),
+            zero_copy: canvas.zero_copy(),
+            fallback: canvas.fallback.clone(),
         });
         for tick in 0..arguments.ticks {
             model.exposure = exposure(tick, arguments.ticks);
@@ -122,9 +133,19 @@ fn worker(arguments: &Arguments, messages: Sender<Message>, drawn: Receiver<()>)
     });
 }
 
+#[derive(Clone)]
+enum Shown {
+    Image(Arc<RenderImage>),
+    #[cfg(target_os = "windows")]
+    Shared {
+        frame: gpui::SharedTextureFrame,
+        dims: (u32, u32),
+    },
+}
+
 struct Spike {
-    shown: Option<Arc<RenderImage>>,
-    pending: Option<(Arc<RenderImage>, Tick, Instant)>,
+    shown: Option<Shown>,
+    pending: Option<(Shown, Tick, Instant)>,
     drawn: Sender<()>,
     report: Report,
     bench: Option<PathBuf>,
@@ -138,17 +159,39 @@ impl Spike {
                 adapter,
                 open_ms,
                 dims,
+                zero_copy,
+                fallback,
             } => {
-                self.status = format!("{adapter} · {}×{} · open {open_ms:.0} ms", dims.0, dims.1);
+                let mode = if zero_copy { "zero-copy" } else { "copy-back" };
+                self.status = format!(
+                    "{adapter} · {}×{} · {mode} · open {open_ms:.0} ms{}",
+                    dims.0,
+                    dims.1,
+                    fallback
+                        .as_ref()
+                        .map(|reason| format!(" · zero-copy unavailable: {reason}"))
+                        .unwrap_or_default()
+                );
                 self.report.opened(adapter, open_ms, dims);
+                self.report.mode = mode;
+                self.report.fallback = fallback;
             }
             Message::Frame { frame, started } => {
                 let created = Instant::now();
-                let buffer = RgbaImage::from_raw(frame.width, frame.height, frame.bgra)
-                    .expect("frame sized from its texture");
-                let image = Arc::new(RenderImage::new(vec![image::Frame::new(buffer)]));
+                let shown = match frame.pixels {
+                    Pixels::Bgra(bgra) => {
+                        let buffer = RgbaImage::from_raw(frame.width, frame.height, bgra)
+                            .expect("frame sized from its texture");
+                        Shown::Image(Arc::new(RenderImage::new(vec![image::Frame::new(buffer)])))
+                    }
+                    #[cfg(target_os = "windows")]
+                    Pixels::Shared(shared) => Shown::Shared {
+                        frame: shared,
+                        dims: (frame.width, frame.height),
+                    },
+                };
                 let tick = Tick::gpu(frame.times, created.elapsed());
-                self.pending = Some((image, tick, started));
+                self.pending = Some((shown, tick, started));
             }
             Message::Finished { cpu } => {
                 self.report.cpu = cpu;
@@ -178,8 +221,8 @@ impl Spike {
 
 impl Render for Spike {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        if let Some((image, mut tick, started)) = self.pending.take() {
-            if let Some(previous) = self.shown.replace(image) {
+        if let Some((shown, mut tick, started)) = self.pending.take() {
+            if let Some(Shown::Image(previous)) = self.shown.replace(shown) {
                 let _ = window.drop_image(previous);
             }
             // Timed once the frame that paints this image has been drawn and presented.
@@ -194,10 +237,19 @@ impl Render for Spike {
             });
         }
         let canvas = match self.shown.clone() {
-            Some(image) => img(ImageSource::Render(image))
+            Some(Shown::Image(image)) => img(ImageSource::Render(image))
                 .size_full()
                 .object_fit(ObjectFit::Contain)
                 .into_any_element(),
+            #[cfg(target_os = "windows")]
+            Some(Shown::Shared { frame, dims }) => gpui::canvas(
+                |_, _, _| {},
+                move |bounds, _, window, _| {
+                    window.paint_shared_texture(contain(bounds, dims), frame);
+                },
+            )
+            .size_full()
+            .into_any_element(),
             None => div().into_any_element(),
         };
         div()
@@ -213,6 +265,20 @@ impl Render for Spike {
                     .child(self.status.clone()),
             )
             .child(div().flex_1().min_h_0().child(canvas))
+    }
+}
+
+/// `ObjectFit::Contain` for a frame painted outside `img`.
+#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+fn contain(bounds: Bounds<Px>, dims: (u32, u32)) -> Bounds<Px> {
+    let scale = (bounds.size.width / dims.0 as f32).min(bounds.size.height / dims.1 as f32);
+    let fitted = size(dims.0 as f32 * scale, dims.1 as f32 * scale);
+    Bounds {
+        origin: point(
+            bounds.origin.x + (bounds.size.width - fitted.width) / 2.0,
+            bounds.origin.y + (bounds.size.height - fitted.height) / 2.0,
+        ),
+        size: fitted,
     }
 }
 

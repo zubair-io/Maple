@@ -60,6 +60,10 @@ pub struct Report {
     pub adapter: String,
     pub dims: (u32, u32),
     pub open_ms: f64,
+    /// "copy-back" or "zero-copy".
+    pub mode: &'static str,
+    /// Why `--zero-copy` ran the copy-back path instead.
+    pub fallback: Option<String>,
     pub error: Option<String>,
     #[serde(skip)]
     pub gpu: Vec<Tick>,
@@ -84,6 +88,7 @@ impl Report {
         Self {
             raw: raw.display().to_string(),
             long_edge,
+            mode: "copy-back",
             ..Self::default()
         }
     }

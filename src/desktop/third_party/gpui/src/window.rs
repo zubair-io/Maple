@@ -6051,6 +6051,32 @@ impl Window {
         });
     }
 
+    /// Paint a frame of a texture shared from another D3D device into the
+    /// scene for the next frame at the current z-index, without copying it.
+    /// The texture is stretched to `bounds` and clipped like any other
+    /// primitive, so elements painted later draw over it.
+    ///
+    /// This method should only be called as part of the paint phase of element drawing.
+    #[cfg(target_os = "windows")]
+    pub fn paint_shared_texture(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        shared_texture: crate::SharedTextureFrame,
+    ) {
+        use crate::PaintSurface;
+
+        self.invalidator.debug_assert_paint();
+
+        let bounds = self.snap_bounds(bounds);
+        let content_mask = self.snapped_content_mask();
+        self.next_frame.scene.insert_primitive(PaintSurface {
+            order: 0,
+            bounds,
+            content_mask,
+            shared_texture,
+        });
+    }
+
     /// Removes an image from the sprite atlas.
     pub fn drop_image(&mut self, data: Arc<RenderImage>) -> Result<()> {
         self.image_atlas_cache.request_drop(
