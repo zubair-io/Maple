@@ -1,69 +1,79 @@
-//! What a grid tile shows about its photo besides the pixels: stars, the flag and the
-//! colour label on an over-photo plate, and Airport's amber dot when it has edits.
-use gpui::{div, prelude::*, px, AnyElement};
+//! What a grid tile shows besides the pixels, as the Apple app's Mac grid draws it
+//! (PhotoThumbnailCell's desktop badges, MuiRatingFlags read-only): at the bottom-left,
+//! PICK or REJECT and five stars, only once the photo is rated or flagged.
+use gpui::{div, prelude::*, px, AnyElement, FontWeight};
 use maple_sidecar::Flag;
 
-use crate::{culling::Culling, theme::Theme};
+use crate::{culling::Culling, icons::icon, theme::Theme};
 
-const DOT: f32 = 8.0;
+const STARS: u8 = 5;
 
-/// The plate's text, or `None` when there is nothing to say.
-pub fn plate_text(culling: &Culling) -> Option<String> {
-    let stars = (culling.rating > 0).then(|| "★".repeat(usize::from(culling.rating)));
-    let flag = match culling.flag {
-        Flag::Pick => Some("Pick".to_owned()),
-        Flag::Reject => Some("Rejected".to_owned()),
+/// The flag's word, or `None` when unflagged.
+pub fn flag_word(flag: Flag) -> Option<&'static str> {
+    match flag {
+        Flag::Pick => Some("PICK"),
+        Flag::Reject => Some("REJECT"),
         Flag::Unflagged => None,
-    };
-    let label = culling.label.map(|label| label.adobe_word().to_owned());
-    let parts: Vec<String> = [stars, flag, label].into_iter().flatten().collect();
-    (!parts.is_empty()).then(|| parts.join(" · "))
+    }
 }
 
-pub fn overlay(theme: &Theme, culling: &Culling) -> Vec<AnyElement> {
-    let plate = plate_text(culling).map(|text| {
+pub fn shows_rating_flags(culling: &Culling) -> bool {
+    culling.rating > 0 || culling.flag != Flag::Unflagged
+}
+
+pub fn rating_flags(theme: &Theme, culling: &Culling) -> Option<AnyElement> {
+    if !shows_rating_flags(culling) {
+        return None;
+    }
+    let flag_colour = if culling.flag == Flag::Pick {
+        theme.done
+    } else {
+        theme.error_text
+    };
+    let flag = flag_word(culling.flag).map(|word| {
+        div()
+            .text_size(px(11.0))
+            .font_weight(FontWeight::BOLD)
+            .text_color(flag_colour)
+            .child(word)
+    });
+    let stars = div().flex().gap(px(1.0)).children((1..=STARS).map(|star| {
+        if star <= culling.rating {
+            icon("star_filled", 14.0, theme.star)
+        } else {
+            icon("star", 14.0, theme.ink_muted)
+        }
+    }));
+    Some(
         div()
             .absolute()
-            .left(px(6.0))
-            .bottom(px(6.0))
-            .px(px(6.0))
-            .py(px(2.0))
-            .rounded(px(4.0))
-            .bg(theme.plate)
-            .border_1()
-            .border_color(theme.plate_edge)
-            .text_color(theme.plate_ink)
-            .text_size(px(12.0))
-            .child(text)
-            .into_any_element()
-    });
-    let edited = culling.edited.then(|| {
-        div()
-            .absolute()
-            .top(px(8.0))
-            .right(px(8.0))
-            .size(px(DOT))
-            .rounded_full()
-            .bg(theme.changed)
-            .into_any_element()
-    });
-    plate.into_iter().chain(edited).collect()
+            .left(px(4.0))
+            .bottom(px(4.0))
+            .flex()
+            .items_center()
+            .gap(px(4.0))
+            .children(flag)
+            .child(stars)
+            .into_any_element(),
+    )
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use maple_sidecar::ColorLabel;
 
     #[test]
-    fn the_plate_lists_stars_flag_and_label_and_is_absent_when_unset() {
-        assert_eq!(plate_text(&Culling::default()), None);
-        let culling = Culling {
-            rating: 3,
-            flag: Flag::Pick,
-            label: Some(ColorLabel::Green),
-            edited: false,
-        };
-        assert_eq!(plate_text(&culling).as_deref(), Some("★★★ · Pick · Green"));
+    fn badges_show_only_for_rated_or_flagged_photos() {
+        assert!(!shows_rating_flags(&Culling::default()));
+        assert!(shows_rating_flags(&Culling {
+            rating: 1,
+            ..Culling::default()
+        }));
+        assert!(shows_rating_flags(&Culling {
+            flag: Flag::Reject,
+            ..Culling::default()
+        }));
+        assert_eq!(flag_word(Flag::Pick), Some("PICK"));
+        assert_eq!(flag_word(Flag::Unflagged), None);
     }
 }
