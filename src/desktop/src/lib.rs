@@ -26,5 +26,7 @@ pub mod probe;
 pub mod selection;
 pub mod settings;
 mod sidebar;
+mod stage;
 pub mod theme;
 pub mod tiles;
+mod zoom;

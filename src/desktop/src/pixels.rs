@@ -28,7 +28,6 @@ static LARGE_DECODES: Gate = Gate::new(4);
 
 /// Grid tiles are drawn at most ~240 logical px; 2x covers HiDPI.
 pub const THUMB_EDGE: u32 = 480;
-pub const PREVIEW_EDGE: u32 = 1280;
 
 #[derive(Clone)]
 pub struct Pixels {
@@ -55,6 +54,15 @@ pub fn upright_rgb(photo: &Photo, long_edge: u32) -> Result<RgbImage, String> {
                 .map_err(|develop_error| format!("{preview_error}; develop: {develop_error}"))
         }),
         MediaKind::Raster => raster(photo, long_edge),
+    }
+}
+
+/// The photo at its own size, for Preview's native-detail patch. A RAW gives its
+/// full-size camera preview; developing its sensor data at 1:1 is #6510.
+pub fn full_size(photo: &Photo) -> Result<RgbImage, String> {
+    match photo.kind {
+        MediaKind::Raw => camera_preview(photo, u32::MAX),
+        MediaKind::Raster => raster(photo, u32::MAX),
     }
 }
 

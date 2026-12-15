@@ -30,6 +30,7 @@ use crate::{
     probe::Probe,
     selection::{Extend, Selection},
     settings::SettingsStore,
+    stage::{display_tier, PreviewCanvas},
     theme::Theme,
     tiles::{self, Tiles},
 };
@@ -82,6 +83,7 @@ pub struct Browser {
     /// Preview's rail lists names instead of thumbnails.
     pub(crate) rail_list: bool,
     pub(crate) rail_scroll: UniformListScrollHandle,
+    pub(crate) canvas: PreviewCanvas,
     pub(crate) probe: Option<Probe>,
     pub(crate) frame_visible: usize,
     pub(crate) frame_blank: usize,
@@ -201,6 +203,7 @@ impl Browser {
                 .unwrap_or(true),
             rail_list: false,
             rail_scroll: UniformListScrollHandle::new(),
+            canvas: PreviewCanvas::default(),
             probe,
             frame_visible: 0,
             frame_blank: 0,
@@ -425,9 +428,13 @@ impl Browser {
             free(window, [previous.image]);
         }
         self.load_facts(index, &photo, window, cx);
+        self.canvas.reset(window);
+        let viewport = window.viewport_size();
+        let edge =
+            display_tier(f32::from(viewport.width.max(viewport.height)) * window.scale_factor());
         let produced = cx
             .background_executor()
-            .spawn(async move { pixels::produce(&photo, pixels::PREVIEW_EDGE) });
+            .spawn(async move { pixels::produce(&photo, edge) });
         self.preview_task = Some(cx.spawn_in(window, async move |this, cx| {
             let produced = produced.await;
             let _ = this.update_in(cx, |this, window, cx| {
@@ -495,6 +502,7 @@ impl Render for Browser {
             .track_focus(&self.focus)
             .map(|root| self.culling_actions(root, cx))
             .map(|root| self.movement_actions(root, cx))
+            .map(|root| self.zoom_actions(root, cx))
             .on_action(cx.listener(|this, _: &ShowBrowse, _, cx| {
                 this.open_menu = None;
                 this.show(Mode::Browse, cx)

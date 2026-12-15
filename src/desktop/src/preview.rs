@@ -9,8 +9,7 @@ use gpui::{
 };
 
 use crate::{
-    app::{free, Browser, Mode, Preview},
-    culling,
+    app::{free, Browser, Mode},
     icons::icon,
     tiles::Tile,
 };
@@ -56,7 +55,10 @@ impl Browser {
         };
         if let Some(index) = self.selection.cursor() {
             match mode {
-                Mode::Browse => self.scroll_to_photo(index),
+                Mode::Browse => {
+                    self.canvas.zoom.reset();
+                    self.scroll_to_photo(index)
+                }
                 Mode::Preview => self.rail_scroll.scroll_to_item(
                     self.position_of(index).unwrap_or(0),
                     gpui::ScrollStrategy::Center,
@@ -65,45 +67,6 @@ impl Browser {
         }
         self.mode = mode;
         cx.notify();
-    }
-
-    fn photo(&self) -> AnyElement {
-        let theme = &self.theme;
-        let caption = |index: usize| {
-            self.photos
-                .get(index)
-                .map(|photo| culling::spoken(&photo.name, self.culling.get(index)))
-                .unwrap_or_default()
-        };
-        let (body, label): (AnyElement, String) = match &self.preview {
-            Preview::Empty => (div().into_any_element(), String::new()),
-            Preview::Loading(index) => (div().into_any_element(), caption(*index)),
-            Preview::Failed(index, error) => (
-                div()
-                    .text_color(theme.ink_muted)
-                    .child(error.clone())
-                    .into_any_element(),
-                caption(*index),
-            ),
-            Preview::Ready(index, pixels) => (
-                img(ImageSource::Render(pixels.image.clone()))
-                    .size_full()
-                    .object_fit(ObjectFit::Contain)
-                    .into_any_element(),
-                caption(*index),
-            ),
-        };
-        div()
-            .id("preview-photo")
-            .role(Role::Image)
-            .aria_label(label)
-            .absolute()
-            .inset_0()
-            .flex()
-            .items_center()
-            .justify_center()
-            .child(body)
-            .into_any_element()
     }
 
     fn header(&self, cx: &mut Context<Self>) -> AnyElement {
@@ -128,12 +91,14 @@ impl Browser {
         let back = glass(div().id("preview-back"))
             .w(px(HEADER_HEIGHT))
             .flex_none()
+            .occlude()
             .role(Role::Button)
             .aria_label("Back")
             .cursor_pointer()
             .child(icon("chevron_left", HEADER_ICON, ink))
             .on_click(cx.listener(|this, _: &ClickEvent, _, cx| this.show(Mode::Browse, cx)));
         let title = glass(div().id("preview-filename"))
+            .occlude()
             .flex_1()
             .min_w_0()
             .px(px(12.0))
@@ -149,6 +114,7 @@ impl Browser {
                     .child(name),
             );
         let info = glass(div().id("preview-info-capsule"))
+            .occlude()
             .flex_none()
             .px(px(4.0))
             .child(
@@ -245,6 +211,7 @@ impl Browser {
             .child(
                 div()
                     .id("preview-navigation-rail")
+                    .occlude()
                     .role(Role::Navigation)
                     .aria_label(if list { "Photo list" } else { "Filmstrip" })
                     .w(px(rail_width(list)))
@@ -377,7 +344,7 @@ impl Browser {
 
     pub(crate) fn preview_full(
         &mut self,
-        _window: &mut Window,
+        window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let stage = div()
@@ -387,7 +354,7 @@ impl Browser {
             .min_w_0()
             .h_full()
             .bg(self.theme.base)
-            .child(self.photo())
+            .child(self.photo(window, cx))
             .child(self.rail(cx))
             .child(self.header(cx));
         let inspector = self.info_open.then(|| self.inspector(cx));
