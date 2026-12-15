@@ -20,6 +20,12 @@ serde_json = "1"
 futures = "0.3"
 env_logger = { version = "0.11", default-features = false }
 
+[dev-dependencies]
+# The editor canvas spike (#6489) only; the shipping binary does not link the GPU chain yet.
+raw-core = { path = "../raw-pipeline/raw-core", features = ["gpu"] }
+raw-gpu = { path = "../raw-pipeline/raw-gpu" }
+wgpu = "23"
+
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
