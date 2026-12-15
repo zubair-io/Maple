@@ -183,14 +183,15 @@ impl Browser {
     }
 
     pub(crate) fn content(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        if self.mode == Mode::Preview {
+            return self.preview_full(cx).into_any_element();
+        }
         let nothing_here = self.photos.is_empty() && self.subfolders.is_empty();
-        let body = match self.mode {
-            Mode::Preview => self.preview_full().into_any_element(),
-            Mode::Browse if nothing_here => {
-                self.drive_bench(window, cx);
-                self.empty_state().into_any_element()
-            }
-            Mode::Browse => {
+        let body = if nothing_here {
+            self.drive_bench(window, cx);
+            self.empty_state().into_any_element()
+        } else {
+            {
                 let grid = if self.shown.is_empty() {
                     self.drive_bench(window, cx);
                     div().flex_1().into_any_element()
@@ -207,7 +208,7 @@ impl Browser {
                     .into_any_element()
             }
         };
-        let browsing_photos = self.mode == Mode::Browse && !self.photos.is_empty();
+        let browsing_photos = !self.photos.is_empty();
         div()
             .flex_1()
             .min_w_0()

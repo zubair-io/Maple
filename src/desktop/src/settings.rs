@@ -27,6 +27,8 @@ pub struct Settings {
     pub folders: Vec<PathBuf>,
     /// The grid filter chip last chosen, by its label.
     pub grid_filter: Option<String>,
+    /// Whether Preview opens with its Info panel; the Mac opens it unless closed.
+    pub preview_info_open: Option<bool>,
 }
 
 pub struct SettingsStore {
