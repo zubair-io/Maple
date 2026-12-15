@@ -1172,8 +1172,29 @@ pub struct PaintSurface {
     pub content_mask: ContentMask<ScaledPixels>,
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     pub image_buffer: objc2_core_foundation::CFRetained<objc2_core_video::CVPixelBuffer>,
+    /// For a surface another GPU producer renders into: when to hand it back.
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    pub release: Option<SurfaceRelease>,
     #[cfg(any(target_os = "windows", target_os = "linux", target_os = "freebsd"))]
     pub shared_texture: SharedTextureFrame,
+}
+
+/// How the renderer reports that it is done with a frame of a surface that another
+/// GPU producer in this process (for example a wgpu device) renders into, on macOS.
+///
+/// The surface is an IOSurface-backed `CVPixelBuffer` in `32BGRA` or `64RGBAHalf`.
+/// The producer's GPU work on the frame must have completed before it is painted:
+/// the renderer samples it on its own command queue without waiting. Once a
+/// command buffer that drew the frame has completed, the renderer raises
+/// `released` to at least `value`, so the producer may reuse the IOSurface of any
+/// frame at or below it, except the newest frame it handed out.
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+#[derive(Clone, Debug)]
+pub struct SurfaceRelease {
+    /// This frame's number; strictly increasing per producer.
+    pub value: u64,
+    /// The newest `value` the renderer has finished drawing. One per producer.
+    pub released: std::sync::Arc<std::sync::atomic::AtomicU64>,
 }
 
 /// One frame of a texture that another Vulkan device in this process (for

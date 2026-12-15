@@ -1,5 +1,6 @@
 //! One RAW on `raw-gpu`'s resident live chain, read back to BGRA for GPUI each tick (option (a) of
-//! #6489), or with `--zero-copy` handed to GPUI as a shared texture (Windows #6519, Linux #6520).
+//! #6489), or with `--zero-copy` handed to GPUI as a shared texture (Windows #6519, Linux #6520,
+//! macOS #6518).
 use std::{path::Path, time::Instant};
 
 use raw_core::{
@@ -24,8 +25,8 @@ pub struct TickTimes {
 
 pub enum Pixels {
     Bgra(Vec<u8>),
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
-    Shared(gpui::SharedTextureFrame),
+    #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
+    Shared(crate::shared::Frame),
 }
 
 pub struct Frame {
@@ -56,7 +57,7 @@ impl Source {
 
 pub struct Canvas {
     // Declared before `ctx` so it drops first: its textures wrap the device's raw resources.
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
     shared: Option<crate::shared::SharedTarget>,
     ctx: GpuContext,
     session: LiveSession,
@@ -93,8 +94,14 @@ impl Canvas {
         long_edge: u32,
         zero_copy: bool,
     ) -> Result<Self, String> {
-        if zero_copy && !cfg!(any(target_os = "windows", target_os = "linux")) {
-            return Err("--zero-copy runs on Windows and Linux only so far (macOS #6518)".into());
+        if zero_copy
+            && !cfg!(any(
+                target_os = "windows",
+                target_os = "linux",
+                target_os = "macos"
+            ))
+        {
+            return Err("--zero-copy runs on Windows, Linux and macOS only".into());
         }
         let started = Instant::now();
         // Linux needs the chain's device opened with external memory before it can share.
@@ -144,14 +151,14 @@ impl Canvas {
             usage: wgpu::BufferUsages::MAP_READ | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        #[cfg(any(target_os = "windows", target_os = "linux"))]
+        #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
         let (shared, fallback) = if zero_copy {
             #[cfg(target_os = "linux")]
             let opened = match open_failure {
                 Some(reason) => Err(reason),
                 None => crate::shared::SharedTarget::new(&ctx, dims),
             };
-            #[cfg(target_os = "windows")]
+            #[cfg(any(target_os = "windows", target_os = "macos"))]
             let opened = crate::shared::SharedTarget::new(&ctx, dims);
             match opened {
                 Ok(shared) => (Some(shared), None),
@@ -160,7 +167,7 @@ impl Canvas {
         } else {
             (None, None)
         };
-        #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+        #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
         let fallback = None;
         Ok(Self {
             geometry: geometry(&source.raw),
@@ -172,7 +179,7 @@ impl Canvas {
             sampling_scale: capture.nr_sampling_scale,
             staging,
             padded_row,
-            #[cfg(any(target_os = "windows", target_os = "linux"))]
+            #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
             shared,
             adapter,
             open_ms: ms(started),
@@ -195,7 +202,7 @@ impl Canvas {
             .session
             .render_chain_to_f32(&self.ctx, &self.profile.inputs, &CancelToken::new())?
             .ok_or("tick cancelled")?;
-        #[cfg(any(target_os = "windows", target_os = "linux"))]
+        #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
         if self.shared.is_some() {
             return self.present_shared(index, submit);
         }
@@ -226,7 +233,7 @@ impl Canvas {
 
     /// No readback: GPUI waits on the chain's fence on the GPU. A slot frees once the window has
     /// drawn a newer frame, which the spike's one-frame-in-flight pacing guarantees.
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
     fn present_shared(&mut self, index: usize, submit: Instant) -> Result<Frame, String> {
         let shared = self.shared.as_mut().ok_or("no shared target")?;
         let deadline = Instant::now() + std::time::Duration::from_secs(2);
@@ -252,9 +259,9 @@ impl Canvas {
     }
 
     pub fn zero_copy(&self) -> bool {
-        #[cfg(any(target_os = "windows", target_os = "linux"))]
+        #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
         return self.shared.is_some();
-        #[cfg(not(any(target_os = "windows", target_os = "linux")))]
+        #[cfg(not(any(target_os = "windows", target_os = "linux", target_os = "macos")))]
         false
     }
 

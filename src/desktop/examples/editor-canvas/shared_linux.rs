@@ -21,6 +21,13 @@ use gpui::SharedTextureFrame;
 use raw_gpu::{GpuContext, LiveSession, PresentGeometry, PresentTexture};
 use wgpu::hal::api::Vulkan;
 
+/// One frame for [`paint`].
+pub type Frame = SharedTextureFrame;
+
+pub fn paint(window: &mut gpui::Window, bounds: gpui::Bounds<gpui::Pixels>, frame: Frame) {
+    window.paint_shared_texture(bounds, frame);
+}
+
 /// Three slots: GPUI may still be drawing one while the newest waits to be drawn.
 const SLOTS: usize = 3;
 const FORMAT: vk::Format = vk::Format::R8G8B8A8_UNORM;

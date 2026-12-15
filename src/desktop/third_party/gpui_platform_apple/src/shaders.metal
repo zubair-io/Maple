@@ -968,6 +968,16 @@ fragment float4 surface_fragment(SurfaceFragmentInput input [[stage_in]],
   return ycbcrToRGBTransform * ycbcr;
 }
 
+// A one-plane RGB surface another GPU producer rendered (32BGRA or 64RGBAHalf).
+// Metal swizzles BGRA on read, so both arrive as RGBA.
+fragment float4 rgb_surface_fragment(SurfaceFragmentInput input [[stage_in]],
+                                     texture2d<float> texture
+                                     [[texture(SurfaceInputIndex_YTexture)]]) {
+  constexpr sampler texture_sampler(mag_filter::linear, min_filter::linear);
+  float4 color = texture.sample(texture_sampler, input.texture_position);
+  return float4(color.rgb, 1.0);
+}
+
 struct NativeViewVertexOutput {
   float4 position [[position]];
 };
