@@ -1588,13 +1588,14 @@ impl WgpuRendererCore {
             }
         }
 
-        self.resources()
+        let _submission = self
+            .resources()
             .queue
             .submit(std::iter::once(encoder.finish()));
         #[cfg(any(target_os = "linux", target_os = "freebsd"))]
         {
-            let queue = self.resources().queue.clone();
-            self.shared_surfaces.finish_frame(&queue);
+            let device = self.resources().device.clone();
+            self.shared_surfaces.finish_frame(&device, &_submission);
         }
         Ok(())
     }

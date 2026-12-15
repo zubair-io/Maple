@@ -10,9 +10,10 @@ use std::{
     collections::HashMap,
     os::fd::{AsRawFd, BorrowedFd, IntoRawFd},
     sync::{
-        Arc,
+        Arc, Condvar, Mutex,
         atomic::{AtomicU64, Ordering},
     },
+    time::Duration,
 };
 
 use anyhow::{Context, Result, bail};
@@ -25,6 +26,8 @@ use wgpu::hal::api::Vulkan;
 
 /// Imported images not named by any frame for this many frames are released.
 const EVICT_AFTER_FRAMES: u64 = 120;
+/// How long the release thread blocks on the GPU before it checks for shutdown.
+const RELEASE_WAIT: Duration = Duration::from_millis(100);
 
 struct Imported {
     bind_group: wgpu::BindGroup,
@@ -40,9 +43,96 @@ pub(crate) struct SharedSurfaces {
     sprites: Vec<PolychromeSprite>,
     /// The texture to sample for each instance; `None` when importing failed.
     bind_groups: Vec<Option<wgpu::BindGroup>>,
-    /// Frames drawn this frame, reported once the GPU has finished drawing.
+    /// Frames drawn this frame, handed to the release thread after submit.
     releases: Vec<(Arc<AtomicU64>, u64)>,
     failed_ids: Vec<u64>,
+    reporter: Option<Reporter>,
+}
+
+/// Drawn frames waiting for their submission to finish on the GPU.
+#[derive(Default)]
+struct Pending {
+    releases: Vec<(wgpu::SubmissionIndex, Arc<AtomicU64>, u64)>,
+    stopped: bool,
+}
+
+/// A thread that waits on the GPU for each submission that drew a shared
+/// frame and then reports it. A thread rather than `on_submitted_work_done`,
+/// because native callbacks only fire when someone polls the device, and the
+/// window may go idle while the producer waits for a free image. The pending
+/// list keeps its capacity, so steady-state frames do not allocate.
+struct Reporter {
+    pending: Arc<(Mutex<Pending>, Condvar)>,
+}
+
+impl Reporter {
+    fn start(device: wgpu::Device) -> Result<Self> {
+        let pending = Arc::new((Mutex::new(Pending::default()), Condvar::new()));
+        let shared = Arc::clone(&pending);
+        std::thread::Builder::new()
+            .name("gpui-shared-surface-release".to_owned())
+            .spawn(move || report_releases(&device, &shared))
+            .context("starting the shared surface release thread")?;
+        Ok(Self { pending })
+    }
+
+    fn push(&self, index: &wgpu::SubmissionIndex, releases: &mut Vec<(Arc<AtomicU64>, u64)>) {
+        let (lock, ready) = &*self.pending;
+        let Ok(mut pending) = lock.lock() else {
+            return;
+        };
+        pending.releases.extend(
+            releases
+                .drain(..)
+                .map(|(released, value)| (index.clone(), released, value)),
+        );
+        ready.notify_one();
+    }
+}
+
+impl Drop for Reporter {
+    fn drop(&mut self) {
+        let (lock, ready) = &*self.pending;
+        if let Ok(mut pending) = lock.lock() {
+            pending.stopped = true;
+        }
+        ready.notify_one();
+    }
+}
+
+fn report_releases(device: &wgpu::Device, pending: &(Mutex<Pending>, Condvar)) {
+    let (lock, ready) = pending;
+    loop {
+        let (count, newest) = {
+            let Ok(mut guard) = lock.lock() else {
+                return;
+            };
+            while guard.releases.is_empty() && !guard.stopped {
+                guard = match ready.wait(guard) {
+                    Ok(guard) => guard,
+                    Err(_) => return,
+                };
+            }
+            let Some((newest, _, _)) = guard.releases.last() else {
+                return;
+            };
+            (guard.releases.len(), newest.clone())
+        };
+        let finished = device.poll(wgpu::PollType::Wait {
+            submission_index: Some(newest),
+            timeout: Some(RELEASE_WAIT),
+        });
+        if matches!(finished, Err(wgpu::PollError::Timeout)) {
+            continue;
+        }
+        // A lost device never finishes; releasing lets the producer move on.
+        let Ok(mut guard) = lock.lock() else {
+            return;
+        };
+        for (_, released, value) in guard.releases.drain(..count) {
+            released.fetch_max(value, Ordering::Release);
+        }
+    }
 }
 
 impl SharedSurfaces {
@@ -144,17 +234,26 @@ impl SharedSurfaces {
         self.bind_groups.get(index)?.as_ref()
     }
 
-    /// Reports this frame's drawn values once the queue has finished the work
-    /// submitted so far, then drops images no recent frame has named. Runs for
-    /// every rendered frame, with or without surfaces, so unused images age out.
-    pub(crate) fn finish_frame(&mut self, queue: &wgpu::Queue) {
+    /// Hands this frame's drawn values to the release thread, which reports
+    /// them once `submission` has finished on the GPU, then drops images no
+    /// recent frame has named. Runs for every rendered frame, with or without
+    /// surfaces, so unused images age out.
+    pub(crate) fn finish_frame(
+        &mut self,
+        device: &wgpu::Device,
+        submission: &wgpu::SubmissionIndex,
+    ) {
         if !self.releases.is_empty() {
-            let releases = std::mem::take(&mut self.releases);
-            queue.on_submitted_work_done(move || {
-                for (released, value) in releases {
-                    released.fetch_max(value, Ordering::Release);
+            if self.reporter.is_none() {
+                match Reporter::start(device.clone()) {
+                    Ok(reporter) => self.reporter = Some(reporter),
+                    Err(error) => log::error!("{error:#}"),
                 }
-            });
+            }
+            match &self.reporter {
+                Some(reporter) => reporter.push(submission, &mut self.releases),
+                None => self.releases.clear(),
+            }
         }
         self.bind_groups.clear();
         let frame = self.frame;
@@ -183,10 +282,8 @@ fn import(device: &wgpu::Device, frame: &SharedTextureFrame) -> Result<wgpu::Tex
         let mut ids = vk::PhysicalDeviceIDProperties::default();
         let mut properties = vk::PhysicalDeviceProperties2::default().push_next(&mut ids);
         unsafe {
-            instance.get_physical_device_properties2(
-                hal_device.raw_physical_device(),
-                &mut properties,
-            )
+            instance
+                .get_physical_device_properties2(hal_device.raw_physical_device(), &mut properties)
         };
         if ids.device_uuid != frame.device_uuid {
             bail!("the frame comes from another GPU than the window's");
