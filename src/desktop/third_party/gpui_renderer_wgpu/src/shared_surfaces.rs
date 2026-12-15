@@ -100,6 +100,12 @@ impl Drop for Reporter {
     }
 }
 
+fn release_now(releases: &mut Vec<(Arc<AtomicU64>, u64)>) {
+    for (released, value) in releases.drain(..) {
+        released.fetch_max(value, Ordering::Release);
+    }
+}
+
 fn report_releases(device: &wgpu::Device, pending: &(Mutex<Pending>, Condvar)) {
     let (lock, ready) = pending;
     loop {
@@ -241,7 +247,7 @@ impl SharedSurfaces {
     pub(crate) fn finish_frame(
         &mut self,
         device: &wgpu::Device,
-        submission: &wgpu::SubmissionIndex,
+        submission: Option<&wgpu::SubmissionIndex>,
     ) {
         if !self.releases.is_empty() {
             if self.reporter.is_none() {
@@ -250,9 +256,17 @@ impl SharedSurfaces {
                     Err(error) => log::error!("{error:#}"),
                 }
             }
-            match &self.reporter {
-                Some(reporter) => reporter.push(submission, &mut self.releases),
-                None => self.releases.clear(),
+            match (&self.reporter, submission) {
+                (Some(reporter), Some(submission)) => reporter.push(submission, &mut self.releases),
+                (None, Some(submission)) => {
+                    let _ = device.poll(wgpu::PollType::Wait {
+                        submission_index: Some(submission.clone()),
+                        timeout: None,
+                    });
+                    release_now(&mut self.releases);
+                }
+                // Nothing was submitted, so nothing reads the images.
+                (_, None) => release_now(&mut self.releases),
             }
         }
         self.bind_groups.clear();
