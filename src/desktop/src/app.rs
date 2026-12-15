@@ -26,6 +26,7 @@ use crate::{
     glide::Glide,
     library::{self, Photo},
     pixels::{self, Pixels},
+    preview::Viewer,
     probe::Probe,
     selection::{Extend, Selection},
     settings::SettingsStore,
@@ -66,6 +67,7 @@ pub struct Browser {
     /// Fit each photo inside its square instead of filling (cropping) it.
     pub(crate) fit: bool,
     pub(crate) select_mode: bool,
+    pub(crate) viewer: Viewer,
     pub(crate) tiles: Option<Tiles>,
     pub(crate) scroll: UniformListScrollHandle,
     pub(crate) elastic: Elastic,
@@ -177,6 +179,7 @@ impl Browser {
             sidebar_visible: true,
             fit: false,
             select_mode: false,
+            viewer: Viewer::new(saved.preview_info_open.unwrap_or(true)),
             tiles: None,
             scroll: UniformListScrollHandle::new(),
             elastic: Elastic::default(),
@@ -277,6 +280,7 @@ impl Browser {
         window.set_window_title(&format!("Library \u{2014} {name}"));
         self.selection.clear();
         self.preview = Preview::Empty;
+        self.viewer.forget();
         self.mode = Mode::Browse;
         self.scroll = UniformListScrollHandle::new();
         self.elastic.reset();
@@ -401,6 +405,7 @@ impl Browser {
         {
             free(window, [previous.image]);
         }
+        self.load_info(index, cx);
         let produced = cx
             .background_executor()
             .spawn(async move { pixels::produce(&photo, pixels::PREVIEW_EDGE) });
@@ -434,6 +439,9 @@ impl Browser {
             }
         }
         self.mode = mode;
+        if let Some(index) = self.selection.cursor() {
+            self.load_info(index, cx);
+        }
         cx.notify();
     }
 
@@ -502,7 +510,9 @@ impl Render for Browser {
             .text_color(theme.ink)
             .font_family("Lato")
             .text_size(px(13.0))
-            .when(self.sidebar_visible, |root| root.child(self.sidebar(cx)))
+            .when(self.sidebar_visible && self.mode == Mode::Browse, |root| {
+                root.child(self.sidebar(cx))
+            })
             .child(content)
     }
 }

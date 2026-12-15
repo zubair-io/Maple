@@ -29,6 +29,11 @@ icons!(
     "dock_to_left",
     "warning",
     "close",
+    "chevron_left",
+    "info",
+    "list",
+    "movie",
+    "flag_filled",
     "star",
     "star_filled",
 );

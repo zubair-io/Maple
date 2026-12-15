@@ -17,6 +17,8 @@ mod glide;
 mod grid;
 pub mod hot_tier;
 pub mod icons;
+mod info;
+mod info_panel;
 pub mod library;
 pub mod pixels;
 mod preview;
