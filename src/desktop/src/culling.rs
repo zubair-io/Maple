@@ -1,7 +1,11 @@
 //! Each photo's rating, flag, colour label and whether it has edits, read from its
 //! sidecar off the UI thread, and changed through one writer thread that keeps every
 //! change in the order it was made. Only photos the listing paired with a sidecar are read.
-use std::{path::PathBuf, sync::mpsc};
+use std::{
+    path::{Path, PathBuf},
+    sync::{mpsc, Arc, Condvar, Mutex},
+    time::Duration,
+};
 
 use futures::channel::mpsc::UnboundedSender;
 use maple_sidecar::{ColorLabel, Flag, SidecarDocument, SidecarStore};
@@ -59,9 +63,9 @@ fn of(document: &SidecarDocument) -> Culling {
 
 /// Opens, changes and saves one sidecar; the result is what the file now says,
 /// including any change made outside Maple that the save merged.
-pub fn write(original: &std::path::Path, change: Change) -> Result<Culling, String> {
+pub fn write(sidecar: &Path, change: Change) -> Result<Culling, String> {
     let (mut store, mut document) =
-        SidecarStore::open(original).map_err(|error| error.to_string())?;
+        SidecarStore::open_sidecar(sidecar.to_path_buf()).map_err(|error| error.to_string())?;
     change.apply(&mut document.culling);
     let merged = store.save(&document).map_err(|error| error.to_string())?;
     Ok(of(merged
@@ -74,29 +78,81 @@ pub struct Written {
     pub result: Result<Culling, String>,
 }
 
+struct Job {
+    path: PathBuf,
+    sidecar: PathBuf,
+    change: Change,
+}
+
 /// One thread for every sidecar write, so two changes to a photo land in order.
 pub struct Writer {
-    jobs: mpsc::Sender<(PathBuf, Change)>,
+    jobs: mpsc::Sender<Job>,
+    queued: Arc<(Mutex<usize>, Condvar)>,
 }
 
 impl Writer {
     pub fn start(done: UnboundedSender<Written>) -> Self {
-        let (jobs, queued) = mpsc::channel::<(PathBuf, Change)>();
+        let (jobs, inbox) = mpsc::channel::<Job>();
+        let queued = Arc::new((Mutex::new(0usize), Condvar::new()));
+        let counter = queued.clone();
         let _ = std::thread::Builder::new()
             .name("maple-sidecars".into())
             .spawn(move || {
-                for (path, change) in queued {
-                    let result = write(&path, change);
-                    if done.unbounded_send(Written { path, result }).is_err() {
-                        break;
+                for Job {
+                    path,
+                    sidecar,
+                    change,
+                } in inbox
+                {
+                    let result = write(&sidecar, change);
+                    let (count, idle) = &*counter;
+                    if let Ok(mut count) = count.lock() {
+                        *count = count.saturating_sub(1);
+                        idle.notify_all();
                     }
+                    let _ = done.unbounded_send(Written { path, result });
                 }
             });
-        Self { jobs }
+        Self { jobs, queued }
     }
 
-    pub fn queue(&self, path: PathBuf, change: Change) -> bool {
-        self.jobs.send((path, change)).is_ok()
+    /// Queues a change for `photo`, written to the sidecar the listing paired it with or,
+    /// when it has none yet, to the one Maple names for it.
+    pub fn queue(&self, photo: &Photo, change: Change) -> bool {
+        let Some(sidecar) = photo
+            .sidecar
+            .clone()
+            .or_else(|| maple_sidecar::sidecar_path(&photo.path).ok())
+        else {
+            return false;
+        };
+        let (count, _) = &*self.queued;
+        if let Ok(mut count) = count.lock() {
+            *count += 1;
+        }
+        let job = Job {
+            path: photo.path.clone(),
+            sidecar,
+            change,
+        };
+        let sent = self.jobs.send(job).is_ok();
+        if !sent {
+            if let Ok(mut count) = count.lock() {
+                *count = count.saturating_sub(1);
+            }
+        }
+        sent
+    }
+
+    /// Blocks until every queued write has landed or `limit` passes; true when none remain.
+    /// Quitting calls this so changes already shown in the grid reach disk.
+    pub fn drain(&self, limit: Duration) -> bool {
+        let (count, idle) = &*self.queued;
+        let Ok(count) = count.lock() else {
+            return false;
+        };
+        idle.wait_timeout_while(count, limit, |count| *count > 0)
+            .is_ok_and(|(count, _)| *count == 0)
     }
 }
 
@@ -178,8 +234,9 @@ mod tests {
         fs::create_dir_all(&folder).unwrap();
         let original = folder.join("a.dng");
         fs::write(&original, b"raw").unwrap();
-        write(&original, Change::Rating(3)).unwrap();
-        let after = write(&original, Change::Label(Some(ColorLabel::Blue))).unwrap();
+        let sidecar = maple_sidecar::sidecar_path(&original).unwrap();
+        write(&sidecar, Change::Rating(3)).unwrap();
+        let after = write(&sidecar, Change::Label(Some(ColorLabel::Blue))).unwrap();
         let photos = library::scan(&folder).unwrap();
         let reread = read(&photos[0]);
         let untouched = fs::read(&original).unwrap();
@@ -206,5 +263,29 @@ mod tests {
             "a.jpg".to_owned()
         );
         assert_eq!(spoken("a.jpg", None), "a.jpg");
+    }
+
+    #[test]
+    fn writes_to_the_listed_sidecar_and_drains_before_quit() {
+        let folder =
+            std::env::temp_dir().join(format!("maple-desktop-writer-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join("a.jpg"), b"x").unwrap();
+        fs::write(folder.join("A.XMP"), RATED_PICK).unwrap();
+        let photos = library::scan(&folder).unwrap();
+        let (done, _written) = futures::channel::mpsc::unbounded();
+        let writer = Writer::start(done);
+        assert!(writer.queue(&photos[0], Change::Rating(2)));
+        assert!(writer.drain(Duration::from_secs(5)));
+        let names: Vec<String> = fs::read_dir(&folder)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+            .filter(|name| name.to_lowercase().ends_with(".xmp"))
+            .collect();
+        let culling = read(&photos[0]).unwrap();
+        fs::remove_dir_all(&folder).unwrap();
+        assert_eq!(names, ["A.XMP"]);
+        assert_eq!(culling.rating, 2);
+        assert_eq!(culling.flag, Flag::Pick);
     }
 }

@@ -1,10 +1,10 @@
 //! The browser window: a toolbar, then the photo grid with a preview pane (Browse) or
 //! the selected photo filling the window (Preview).
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
-    time::Instant,
+    time::{Duration, Instant},
 };
 
 use futures::StreamExt;
@@ -42,6 +42,9 @@ pub enum Preview {
     Failed(usize, SharedString),
 }
 
+/// How long quitting waits for queued rating and label writes to reach disk.
+const QUIT_WRITE_LIMIT: Duration = Duration::from_secs(3);
+
 pub struct Browser {
     pub(crate) theme: Theme,
     pub(crate) focus: FocusHandle,
@@ -64,6 +67,9 @@ pub struct Browser {
     pub(crate) culling: Vec<Culling>,
     pub(crate) writer: culling::Writer,
     pub(crate) pending_writes: HashMap<PathBuf, usize>,
+    /// Photos changed since the folder's sidecars started loading, which that load
+    /// must not overwrite with what it read before the change.
+    pub(crate) changed_since_read: HashSet<usize>,
     settings: Option<Arc<SettingsStore>>,
     pack: Option<Arc<Mutex<ThumbPack>>>,
     pub(crate) frame_started: Instant,
@@ -119,6 +125,13 @@ impl Browser {
                 }
             }
         });
+        cx.on_app_quit(|this, _| {
+            if !this.writer.drain(QUIT_WRITE_LIMIT) {
+                diag::log("quit with sidecar writes still queued");
+            }
+            async {}
+        })
+        .detach();
         Self {
             theme: Theme::dark(),
             focus,
@@ -141,6 +154,7 @@ impl Browser {
             culling: Vec::new(),
             writer: culling::Writer::start(done),
             pending_writes: HashMap::new(),
+            changed_since_read: HashSet::new(),
             settings: settings.map(Arc::new),
             pack: tiles::open_pack(thumbnail_cache()),
             frame_started: Instant::now(),
@@ -209,16 +223,22 @@ impl Browser {
 
     fn read_culling(&mut self, photos: Arc<[Photo]>, window: &mut Window, cx: &mut Context<Self>) {
         self.culling = vec![Culling::default(); photos.len()];
+        self.changed_since_read.clear();
         let read = cx
             .background_executor()
             .spawn(async move { culling::read_all(&photos) });
         self.culling_task = Some(cx.spawn_in(window, async move |this, cx| {
             let read = read.await;
             let _ = this.update(cx, |this, cx| {
-                if read.len() == this.photos.len() {
-                    this.culling = read;
-                    cx.notify();
+                if read.len() != this.photos.len() {
+                    return;
                 }
+                for (index, culling) in read.into_iter().enumerate() {
+                    if !this.changed_since_read.contains(&index) {
+                        this.culling[index] = culling;
+                    }
+                }
+                cx.notify();
             });
         }));
     }
@@ -277,7 +297,12 @@ impl Browser {
         cx.notify();
     }
 
-    fn load_preview(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn load_preview(
+        &mut self,
+        index: usize,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let Some(photo) = self.photos.get(index).cloned() else {
             return;
         };

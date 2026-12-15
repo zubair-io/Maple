@@ -150,7 +150,12 @@ pub struct SidecarStore {
 
 impl SidecarStore {
     pub fn open(original: &Path) -> Result<(Self, SidecarDocument), SidecarError> {
-        let path = sidecar_path(original)?;
+        Self::open_sidecar(sidecar_path(original)?)
+    }
+
+    /// Opens a sidecar whose path is already known, such as one a folder listing paired
+    /// with a photo under a differently cased name (`A.XMP` on a case-sensitive disk).
+    pub fn open_sidecar(path: PathBuf) -> Result<(Self, SidecarDocument), SidecarError> {
         reject_symlink(&path)?;
         let document = match read_optional(&path)? {
             Some(source) => SidecarDocument::parse(&source)?,
