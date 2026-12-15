@@ -61,7 +61,9 @@ pub(crate) fn serialize(
                         matches!(model.wb_source, WbSource::Manual | WbSource::Auto),
                     ) && !(keep_rating && name == "xmp:Rating"))
                         || (name == "papp:Look" && attr.value() == "Neutral")
-                        || (drop_adobe_label && name == "xmp:Label")
+                        || (drop_adobe_label
+                            && name == "xmp:Label"
+                            && ColorLabel::from_adobe_word(attr.value()).is_some())
                 })
             {
                 let range = attr.range();

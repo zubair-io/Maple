@@ -87,3 +87,12 @@ fn a_legacy_maple_namespace_label_keeps_an_unchanged_adobe_word() {
         Some(ColorLabel::Blue)
     );
 }
+
+#[test]
+fn a_custom_label_in_another_description_survives_a_contradicted_colour() {
+    let source = r#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmp:Label="To Do"/><rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmp:Label="Red"/></rdf:RDF></x:xmpmeta>"#;
+    let (written, label) = relabel(source, Some(ColorLabel::Blue));
+    assert!(written.contains(r#"xmp:Label="To Do""#), "{written}");
+    assert!(!written.contains(r#"xmp:Label="Red""#), "{written}");
+    assert_eq!(label, Some(ColorLabel::Blue));
+}
