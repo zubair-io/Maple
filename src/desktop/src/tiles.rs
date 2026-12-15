@@ -33,7 +33,8 @@ pub struct Tiles {
     /// The budget drops evicted values; the window still has to free their GPU copies.
     images: HashMap<usize, Arc<RenderImage>>,
     failed: HashSet<usize>,
-    wanted: Range<usize>,
+    /// The grid positions and the filter order last asked for.
+    wanted: Option<(Range<usize>, Arc<[usize]>)>,
     produced: usize,
 }
 
@@ -80,23 +81,32 @@ impl Tiles {
             pack,
             images: HashMap::new(),
             failed: HashSet::new(),
-            wanted: 0..0,
+            wanted: None,
             produced: 0,
         }
     }
 
-    /// Cheap when the visible range has not changed, so the grid can call it every frame.
+    /// `visible` is a range of grid positions and `shown` maps each position to its photo,
+    /// so a filtered grid loads only what it shows. Cheap when nothing changed, so the
+    /// grid can call it every frame.
     pub fn want(
         &mut self,
         visible: Range<usize>,
         page: usize,
-        count: usize,
+        shown: &Arc<[usize]>,
     ) -> Vec<Arc<RenderImage>> {
-        if visible == self.wanted {
+        let unchanged = self
+            .wanted
+            .as_ref()
+            .is_some_and(|(range, order)| *range == visible && Arc::ptr_eq(order, shown));
+        if unchanged {
             return Vec::new();
         }
-        self.wanted = visible.clone();
-        let order = nearest_first(visible, page, count);
+        self.wanted = Some((visible.clone(), shown.clone()));
+        let order: Vec<usize> = nearest_first(visible, page, shown.len())
+            .into_iter()
+            .map(|position| shown[position])
+            .collect();
         let evicted = self.budget.set_pins(GRID, order.iter().copied());
         let wanted: Vec<usize> = order
             .into_iter()
