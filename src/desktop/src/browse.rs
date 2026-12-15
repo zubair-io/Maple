@@ -55,8 +55,11 @@ impl Browser {
 
     pub(crate) fn toggle_select_mode(&mut self, cx: &mut Context<Self>) {
         self.select_mode = !self.select_mode;
-        if !self.select_mode {
+        // As on the Mac, multi-select starts with nothing checked and ends back on one photo.
+        if self.select_mode {
             self.selection.clear_chosen();
+        } else {
+            self.selection.leave_multi_select();
         }
         cx.notify();
     }

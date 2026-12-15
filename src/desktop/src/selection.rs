@@ -89,10 +89,17 @@ impl Selection {
         self.cursor = cursor;
     }
 
-    /// Leaves multi-select mode: unchecks everything, keeping the cursor.
+    /// Unchecks everything, keeping the cursor.
     pub fn clear_chosen(&mut self) {
         self.chosen.clear();
         self.anchor = None;
+    }
+
+    /// Leaves multi-select mode: the checks go and the photo at the cursor is selected
+    /// again, as the Mac keeps its single selection, so commands still reach it.
+    pub fn leave_multi_select(&mut self) {
+        self.clear_chosen();
+        self.chosen.extend(self.cursor);
     }
 
     /// Drops chosen photos the grid no longer shows, so commands never reach hidden ones.
@@ -113,6 +120,18 @@ impl Selection {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn leaving_multi_select_selects_the_cursor_again() {
+        let shown = [0, 1, 2, 3];
+        let mut selection = super::Selection::default();
+        selection.choose(1, super::Extend::Replace, &shown);
+        selection.mark(2, super::Extend::Toggle, &shown);
+        selection.mark(1, super::Extend::Toggle, &shown);
+        selection.leave_multi_select();
+        assert_eq!(selection.targets(), vec![1]);
+        assert_eq!(selection.cursor(), Some(1));
+    }
+
     use super::*;
 
     const EVERY: [usize; 10] = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
