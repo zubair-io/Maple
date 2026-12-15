@@ -3,9 +3,13 @@
 //! fast session is warm, warm it, then take ticks on it. `MAPLE_PROFILE=1` adds the
 //! decode's stage timings.
 //!
-//! Usage: editor-open <raw> [--viewport 2400x1600]
+//! Usage: editor-open <raw> [--viewport 2400x1600] [--png out-folder]
+//!
+//! With `--png`, writes the sharp GPU frame and the CPU develop of the same request
+//! (`gpu.png`, `cpu.png`) for comparing them.
 use std::{path::PathBuf, sync::Arc, time::Instant};
 
+use maple_desktop::editor::{canvas::Frame, cpu::CpuCanvas};
 use maple_desktop::{
     editor::{
         canvas::{EditorCanvas, Phase, Request, Source},
@@ -15,6 +19,19 @@ use maple_desktop::{
 };
 use raw_core::types::adjustment::AdjustmentModel;
 
+/// Writes a frame's BGRA rows as an RGB PNG.
+fn save(frame: &Frame, path: &std::path::Path) -> Result<(), String> {
+    let bgra = frame.image.as_bytes(0).ok_or("frame has no pixels")?;
+    let rgb = bgra
+        .chunks_exact(4)
+        .flat_map(|p| [p[2], p[1], p[0]])
+        .collect();
+    image::RgbImage::from_raw(frame.size.0, frame.size.1, rgb)
+        .ok_or("frame size")?
+        .save(path)
+        .map_err(|error| error.to_string())
+}
+
 fn main() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
     let raw = PathBuf::from(
@@ -22,8 +39,11 @@ fn main() -> Result<(), String> {
             .ok_or("usage: editor-open <raw> [--viewport WxH]")?,
     );
     let mut viewport = (2400u32, 1600u32);
+    let mut png: Option<PathBuf> = None;
     while let Some(arg) = args.next() {
-        if arg == "--viewport" {
+        if arg == "--png" {
+            png = args.next().map(PathBuf::from);
+        } else if arg == "--viewport" {
             let value = args.next().ok_or("--viewport WxH")?;
             let (w, h) = value.split_once('x').ok_or("--viewport WxH")?;
             viewport = (
@@ -77,5 +97,17 @@ fn main() -> Result<(), String> {
     frame(&mut canvas, "tick", Phase::Fast)?;
     frame(&mut canvas, "refine", Phase::Refine)?;
     lap("total", started);
+    if let Some(folder) = png {
+        std::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
+        let mut cpu = CpuCanvas::new(source.clone());
+        for (name, canvas) in [
+            ("gpu.png", &mut canvas as &mut dyn EditorCanvas),
+            ("cpu.png", &mut cpu as &mut dyn EditorCanvas),
+        ] {
+            canvas.submit(&request(Phase::Refine), &raw_gpu::CancelToken::new())?;
+            let frame = canvas.finished(true)?.ok_or("no frame")?;
+            save(&frame, &folder.join(name))?;
+        }
+    }
     Ok(())
 }

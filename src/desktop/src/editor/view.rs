@@ -165,7 +165,9 @@ impl Browser {
             .min_w_0()
             .h_full()
             .bg(theme.base)
-            .child(body)
+            // Pinned to the canvas, as Preview's layer is: in flow, the image sizes its
+            // height from its width and draws larger than the canvas, cut off below.
+            .child(div().absolute().inset_0().child(body))
             .child(self.editor_header(cx));
         div()
             .id("editor")
