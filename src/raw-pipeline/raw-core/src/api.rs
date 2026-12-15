@@ -76,21 +76,96 @@ pub fn decode_raw(bytes: &[u8], ext: &str) -> Result<RawImage> {
 /// Reuses rawler's metadata pass (the same path `decode_raw` uses for
 /// orientation + baseline exposure). Cheap compared to a full RAW decode.
 pub fn read_exif(bytes: &[u8], ext: &str) -> Result<Exif> {
+    read_exif_from(RawSource::new_from_slice(bytes), ext)
+}
+
+/// [`read_exif`] from any source, such as a lazily paged file, so only the headers are read.
+pub fn read_exif_from(source: RawSource<'_>, ext: &str) -> Result<Exif> {
     let hint_path = format!("rawfile.{}", ext);
-    let source = RawSource::new_from_slice(bytes).with_path(std::path::Path::new(&hint_path));
+    let source = source.with_path(std::path::Path::new(&hint_path));
+    let exif = read_exif_source(&source, &hint_path);
+    match source.failure() {
+        Some(failure) => Err(Error::Io {
+            path: source.path().to_owned(),
+            source: failure,
+        }),
+        None => exif,
+    }
+}
+
+fn read_exif_source(source: &RawSource<'_>, hint_path: &str) -> Result<Exif> {
     let params = RawDecodeParams::default();
-    let decoder = rawler::get_decoder(&source).map_err(|e| Error::Decode {
-        path: std::path::PathBuf::from(&hint_path),
+    let decoder = rawler::get_decoder(source).map_err(|e| Error::Decode {
+        path: std::path::PathBuf::from(hint_path),
         reason: e.to_string(),
     })?;
     let md = decoder
-        .raw_metadata(&source, &params)
+        .raw_metadata(source, &params)
         .map_err(|e| Error::Decode {
-            path: std::path::PathBuf::from(&hint_path),
+            path: std::path::PathBuf::from(hint_path),
             reason: e.to_string(),
         })?;
-    let exif = &md.exif;
+    let root = decoder.ifd(WellKnownIFD::Root).ok().flatten();
+    Ok(summarise(&md.exif, &md.make, &md.model, root.as_deref()))
+}
 
+/// The camera details of a JPEG, read from its EXIF segment the way [`read_exif_from`]
+/// reads a RAW's. Walks only the segments ahead of the image data, so a damaged or huge
+/// file costs a few small reads. Errors when the file is not a JPEG or carries no EXIF.
+pub fn read_jpeg_exif_from(source: RawSource<'_>) -> Result<Exif> {
+    let decode_error = |reason: &str| Error::Decode {
+        path: std::path::PathBuf::from("image.jpg"),
+        reason: reason.to_owned(),
+    };
+    let tiff = jpeg_exif_tiff(&source).ok_or_else(|| decode_error("no EXIF segment"))?;
+    let root = rawler::formats::tiff::IFD::new_root(&mut std::io::Cursor::new(tiff), 0)
+        .map_err(|e| decode_error(&e.to_string()))?;
+    let exif = rawler::exif::Exif::new(&root).map_err(|e| decode_error(&e.to_string()))?;
+    let text = |tag: rawler::tags::TiffCommonTag| {
+        root.get_entry(tag)
+            .and_then(|entry| entry.as_string().map(|text| text.trim().to_owned()))
+            .unwrap_or_default()
+    };
+    let make = text(rawler::tags::TiffCommonTag::Make);
+    let model = text(rawler::tags::TiffCommonTag::Model);
+    Ok(summarise(&exif, &make, &model, Some(&root)))
+}
+
+/// The TIFF block inside the first "Exif" APP1 segment, found by stepping marker to
+/// marker from the start of the file and stopping at the image data.
+fn jpeg_exif_tiff(source: &RawSource<'_>) -> Option<Vec<u8>> {
+    const EXIF_HEADER: &[u8] = b"Exif\0\0";
+    const MAX_SEGMENTS: usize = 64;
+    if source.subview(0, 2).ok()? != [0xFF, 0xD8] {
+        return None;
+    }
+    let mut at = 2u64;
+    for _ in 0..MAX_SEGMENTS {
+        let header = source.subview(at, 4).ok()?;
+        let (marker, length) = (
+            u16::from_be_bytes([header[0], header[1]]),
+            u64::from(u16::from_be_bytes([header[2], header[3]])),
+        );
+        if header[0] != 0xFF || marker == 0xFFDA || marker == 0xFFD9 || length < 2 {
+            return None;
+        }
+        if marker == 0xFFE1 {
+            let payload = source.subview(at + 4, length - 2).ok()?;
+            if let Some(tiff) = payload.strip_prefix(EXIF_HEADER) {
+                return Some(tiff.to_vec());
+            }
+        }
+        at += 2 + length;
+    }
+    None
+}
+
+fn summarise(
+    exif: &rawler::exif::Exif,
+    make: &str,
+    model: &str,
+    root: Option<&rawler::formats::tiff::IFD>,
+) -> Exif {
     // Rawler's Rational is (n, d). Convert to f32 on extract.
     let rat_f32 = |r: &Rational| -> f32 {
         if r.d == 0 {
@@ -186,17 +261,11 @@ pub fn read_exif(bytes: &[u8], ext: &str) -> Result<Exif> {
         .as_deref()
         .filter(|name| !name.trim().is_empty())
         .map(str::to_owned)
-        .or_else(|| {
-            decoder
-                .ifd(WellKnownIFD::Root)
-                .ok()
-                .flatten()
-                .and_then(|root| crate::lens_profile::metadata::lens_model(&root))
-        });
+        .or_else(|| root.and_then(crate::lens_profile::metadata::lens_model));
 
-    Ok(Exif {
-        camera_make: none_if_empty(md.make.clone()),
-        camera_model: none_if_empty(md.model.clone()),
+    Exif {
+        camera_make: none_if_empty(make.to_owned()),
+        camera_model: none_if_empty(model.to_owned()),
         lens_make: exif.lens_make.clone(),
         lens_model,
         iso,
@@ -209,7 +278,7 @@ pub fn read_exif(bytes: &[u8], ext: &str) -> Result<Exif> {
             .orientation
             .map(ExifOrientation::from_u16)
             .unwrap_or_default(),
-    })
+    }
 }
 
 // ─── Tests ───────────────────────────────────────────────────────────────
@@ -324,5 +393,44 @@ mod tests {
         assert_eq!(hex.len(), 32);
         let back = crate::id::MapleId::from_hex(&hex).expect("from_hex");
         assert_eq!(back, id);
+    }
+}
+
+#[cfg(test)]
+mod jpeg_exif_tests {
+    use super::*;
+
+    fn segment(marker: u8, payload: &[u8]) -> Vec<u8> {
+        let length = u16::try_from(payload.len() + 2).unwrap().to_be_bytes();
+        [&[0xFF, marker], &length[..], payload].concat()
+    }
+
+    #[test]
+    fn finds_the_exif_block_and_stops_at_the_image_data() {
+        let tiff = b"II*\0\x08\0\0\0";
+        let jpeg = [
+            &[0xFF, 0xD8][..],
+            &segment(0xE0, b"JFIF\0\x01\x02")[..],
+            &segment(0xE1, &[b"Exif\0\0".as_slice(), tiff].concat())[..],
+            &[0xFF, 0xDA][..],
+        ]
+        .concat();
+        let source = RawSource::new_from_slice(&jpeg);
+        assert_eq!(jpeg_exif_tiff(&source).as_deref(), Some(&tiff[..]));
+    }
+
+    #[test]
+    fn a_damaged_or_foreign_file_has_no_exif_rather_than_hanging() {
+        let truncated = [0xFF, 0xD8, 0xFF, 0xE1, 0x40, 0x00, b'E'];
+        assert_eq!(jpeg_exif_tiff(&RawSource::new_from_slice(&truncated)), None);
+        let png = b"\x89PNG\r\n\x1a\n";
+        assert_eq!(jpeg_exif_tiff(&RawSource::new_from_slice(png)), None);
+        let no_exif = [
+            &[0xFF, 0xD8][..],
+            &segment(0xE0, b"JFIF\0")[..],
+            &[0xFF, 0xDA][..],
+        ]
+        .concat();
+        assert_eq!(jpeg_exif_tiff(&RawSource::new_from_slice(&no_exif)), None);
     }
 }

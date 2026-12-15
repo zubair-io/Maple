@@ -1,78 +1,412 @@
-//! The selected photo filling the content area in Preview.
-use gpui::{accesskit::Role, div, img, prelude::*, px, AnyElement, ImageSource, ObjectFit};
+//! The photo view a grid click opens, laid out as the Apple app's Mac Preview
+//! (PreviewView): the photo fitted edge to edge on the base colour, a floating header
+//! (Back, the file name, Info), the navigation rail down the left, and the Info panel on
+//! the right. The sidebar and the window toolbar step aside while it shows.
+use std::ops::Range;
 
-use crate::{
-    app::{Browser, Preview},
-    culling, theme,
+use gpui::{
+    accesskit::Role, div, img, prelude::*, px, uniform_list, AnyElement, Context, ImageSource,
+    ObjectFit, Rgba, SharedString, Task, UniformListScrollHandle, Window,
 };
 
-impl Browser {
-    fn shown_photo(&self) -> (AnyElement, String) {
-        let caption = |index: usize| {
-            self.photos
-                .get(index)
-                .map(|photo| culling::spoken(&photo.name, self.culling.get(index)))
-                .unwrap_or_default()
-        };
-        match &self.preview {
-            Preview::Empty => (
-                div().child("Select a photo").into_any_element(),
-                String::new(),
-            ),
-            Preview::Loading(index) => (div().into_any_element(), caption(*index)),
-            Preview::Failed(index, error) => (
-                div().child(error.clone()).into_any_element(),
-                caption(*index),
-            ),
-            Preview::Ready(index, pixels) => (
-                img(ImageSource::Render(pixels.image.clone()))
-                    .size_full()
-                    .object_fit(ObjectFit::Contain)
-                    .into_any_element(),
-                caption(*index),
-            ),
+use crate::{
+    app::{free, Browser, Mode, Preview},
+    chrome::hairline,
+    culling,
+    icons::icon,
+    info::{self, PhotoInfo},
+    tiles::Tile,
+};
+
+const HEADER_HEIGHT: f32 = 44.0;
+const HEADER_MAX_WIDTH: f32 = 600.0;
+const RAIL_THUMB: (f32, f32) = (90.0, 60.0);
+const RAIL_ROW: (f32, f32) = (56.0, 44.0);
+const RAIL_GAP: f32 = 6.0;
+const RAIL_MAX_HEIGHT: f32 = 480.0;
+const RAIL_TOGGLE_HEIGHT: f32 = 44.0;
+
+/// ProTokens on the Mac, which ui_tokens.rs doesn't carry: the floating panels' stroke
+/// and their fill (the fallback for the Mac's glass and thin material).
+pub(crate) const PRO_BORDER: Rgba = rgb(0x32, 0x2d, 0x26);
+const PRO_PANEL: Rgba = rgb(0x1d, 0x1b, 0x17);
+const PRO_TEXT_DIM: Rgba = rgb(0x6e, 0x67, 0x5e);
+
+const fn rgb(r: u8, g: u8, b: u8) -> Rgba {
+    Rgba {
+        r: r as f32 / 255.0,
+        g: g as f32 / 255.0,
+        b: b as f32 / 255.0,
+        a: 1.0,
+    }
+}
+
+/// Preview's own state: the Info panel (open by default, as on the Mac) and the rail.
+pub struct Viewer {
+    pub info_open: bool,
+    pub info: Option<(usize, PhotoInfo)>,
+    info_task: Option<Task<()>>,
+    pub rail_list: bool,
+    rail_scroll: UniformListScrollHandle,
+}
+
+impl Viewer {
+    pub fn new(info_open: bool) -> Self {
+        Self {
+            info_open,
+            info: None,
+            info_task: None,
+            rail_list: false,
+            rail_scroll: UniformListScrollHandle::new(),
         }
     }
 
-    fn photo_area(&self, id: &'static str, inset: f32) -> impl IntoElement {
-        let theme = &self.theme;
-        let (body, caption) = self.shown_photo();
+    /// Drops what was read for another folder's photos.
+    pub fn forget(&mut self) {
+        self.info = None;
+        self.info_task = None;
+    }
+}
+
+fn floating(element: gpui::Stateful<gpui::Div>) -> gpui::Stateful<gpui::Div> {
+    hairline(element)
+        .bg(Rgba {
+            a: 0.92,
+            ..PRO_PANEL
+        })
+        .border_color(PRO_BORDER)
+}
+
+impl Browser {
+    /// Reads the photo's camera details off the UI thread when Preview shows it.
+    pub(crate) fn load_info(&mut self, index: usize, cx: &mut Context<Self>) {
+        self.viewer.forget();
+        let Some(photo) = self.photos.get(index).cloned() else {
+            return;
+        };
+        if self.mode != Mode::Preview {
+            return;
+        }
+        let read = cx
+            .background_executor()
+            .spawn(async move { info::read(&photo) });
+        self.viewer.info_task = Some(cx.spawn(async move |this, cx| {
+            let read = read.await;
+            let _ = this.update(cx, |this, cx| {
+                this.viewer.info = Some((index, read));
+                cx.notify();
+            });
+        }));
+        if let Some(position) = self.position_of(index) {
+            self.viewer
+                .rail_scroll
+                .scroll_to_item(position, gpui::ScrollStrategy::Center);
+        }
+    }
+
+    fn photo_layer(&mut self) -> AnyElement {
+        let base = self.theme.base;
+        let fitted = |image| {
+            img(ImageSource::Render(image))
+                .size_full()
+                .object_fit(ObjectFit::Contain)
+                .into_any_element()
+        };
+        let body = match &self.preview {
+            Preview::Ready(_, pixels) => fitted(pixels.image.clone()),
+            Preview::Failed(..) => div()
+                .size_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(icon("photo", 56.0, PRO_TEXT_DIM.into()))
+                .into_any_element(),
+            Preview::Empty => div().into_any_element(),
+            // The grid's tile stands in until the larger image arrives, as on the Mac.
+            Preview::Loading(index) => {
+                let index = *index;
+                match self.tiles.as_mut().map(|tiles| tiles.tile(index)) {
+                    Some(Tile::Ready(pixels)) => fitted(pixels.image.clone()),
+                    _ => div().into_any_element(),
+                }
+            }
+        };
+        let caption = self
+            .selection
+            .cursor()
+            .and_then(|index| {
+                Some(culling::spoken(
+                    &self.photos.get(index)?.name,
+                    self.culling.get(index),
+                ))
+            })
+            .unwrap_or_default();
         div()
-            .flex_1()
-            .min_h_0()
+            .id("preview-full")
+            .role(Role::Image)
+            .aria_label(caption)
+            .absolute()
+            .inset_0()
+            .bg(base)
+            .child(body)
+            .into_any_element()
+    }
+
+    fn header(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let ink = self.theme.ink;
+        let name = self
+            .selection
+            .cursor()
+            .and_then(|index| self.photos.get(index))
+            .map(|photo| photo.name.clone())
+            .unwrap_or_default();
+        div()
+            .absolute()
+            .top(px(8.0))
+            .left_0()
+            .right_0()
             .flex()
-            .flex_col()
+            .justify_center()
             .child(
                 div()
-                    .id(id)
-                    .role(Role::Image)
-                    .aria_label(caption.clone())
-                    .flex_1()
-                    .min_h_0()
-                    .m(px(inset))
-                    .bg(theme.photo)
+                    .w_full()
+                    .max_w(px(HEADER_MAX_WIDTH))
+                    .px(px(20.0))
                     .flex()
-                    .items_center()
-                    .justify_center()
-                    .text_color(theme.ink_muted)
-                    .child(body),
-            )
-            .child(
-                div()
-                    .px(px(theme::space(3)))
-                    .pb(px(theme::space(3)))
-                    .text_size(px(13.0))
-                    .child(caption),
+                    .gap(px(12.0))
+                    .child(
+                        floating(div().id("preview-back"))
+                            .role(Role::Button)
+                            .aria_label("Back")
+                            .size(px(HEADER_HEIGHT))
+                            .flex_none()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded_full()
+                            .cursor_pointer()
+                            .on_click(cx.listener(|this, _, _, cx| this.show(Mode::Browse, cx)))
+                            .child(icon("chevron_left", 22.0, ink)),
+                    )
+                    .child(
+                        floating(div().id("preview-filename"))
+                            .flex_1()
+                            .min_w_0()
+                            .h(px(HEADER_HEIGHT))
+                            .px(px(12.0))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded_full()
+                            .font_family(".SystemUIFont")
+                            .font_weight(gpui::FontWeight::MEDIUM)
+                            .text_size(px(16.0))
+                            .child(div().truncate().child(name)),
+                    )
+                    .child(
+                        floating(div().id("preview-actions"))
+                            .h(px(HEADER_HEIGHT))
+                            .px(px(4.0))
+                            .flex()
+                            .items_center()
+                            .rounded_full()
+                            .child(
+                                div()
+                                    .id("preview-info")
+                                    .role(Role::Button)
+                                    .aria_label("Photo information")
+                                    .aria_selected(self.viewer.info_open)
+                                    .size(px(HEADER_HEIGHT))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .cursor_pointer()
+                                    .on_click(cx.listener(|this, _, _, cx| this.toggle_info(cx)))
+                                    .child(icon("info", 22.0, ink)),
+                            ),
+                    ),
             )
     }
 
-    pub(crate) fn preview_full(&self) -> impl IntoElement {
+    fn toggle_info(&mut self, cx: &mut Context<Self>) {
+        self.viewer.info_open = !self.viewer.info_open;
+        if let Some(settings) = self.settings.as_ref() {
+            let open = self.viewer.info_open;
+            if let Err(error) = settings.update(|settings| settings.preview_info_open = Some(open))
+            {
+                crate::diag::log(format!("settings: {error}"));
+            }
+        }
+        cx.notify();
+    }
+
+    fn rail(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
+        let ink = self.theme.ink;
+        let list = self.viewer.rail_list;
+        let (width, item_height) = if list {
+            (224.0, RAIL_ROW.1 + 8.0 + 2.0)
+        } else {
+            (106.0, RAIL_THUMB.1 + RAIL_GAP)
+        };
+        let (toggle_glyph, toggle_text, toggle_label) = if list {
+            ("movie", "Filmstrip", "Show filmstrip")
+        } else {
+            ("list", "Photo list", "Show photo list")
+        };
+        let count = self.shown.len();
+        let height = (RAIL_TOGGLE_HEIGHT + count as f32 * item_height + 12.0).min(RAIL_MAX_HEIGHT);
+        div()
+            .absolute()
+            .top_0()
+            .bottom_0()
+            .left(px(12.0))
+            .flex()
+            .items_center()
+            .child(
+                floating(div().id("preview-rail"))
+                    .w(px(width))
+                    .h(px(height))
+                    .p(px(6.0))
+                    .rounded(px(14.0))
+                    .flex()
+                    .flex_col()
+                    .child(
+                        div()
+                            .id("preview-rail-toggle")
+                            .role(Role::Button)
+                            .aria_label(toggle_label)
+                            .min_h(px(RAIL_TOGGLE_HEIGHT))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .gap(px(4.0))
+                            .cursor_pointer()
+                            .font_family(".SystemUIFont")
+                            .font_weight(gpui::FontWeight::SEMIBOLD)
+                            .text_size(px(12.0))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.viewer.rail_list = !this.viewer.rail_list;
+                                cx.notify();
+                            }))
+                            .child(icon(toggle_glyph, 16.0, ink))
+                            .child(toggle_text),
+                    )
+                    .child(
+                        uniform_list(
+                            "preview-rail-items",
+                            count,
+                            cx.processor(move |this, range: Range<usize>, window, cx| {
+                                this.rail_items(range, window, cx)
+                            }),
+                        )
+                        .track_scroll(&self.viewer.rail_scroll)
+                        .flex_1(),
+                    ),
+            )
+    }
+
+    fn rail_items(
+        &mut self,
+        range: Range<usize>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
+        let page = range.len().max(1);
+        if let Some(tiles) = self.tiles.as_mut() {
+            let evicted = tiles.want(range.clone(), page, &self.shown);
+            free(window, evicted);
+        }
+        let list = self.viewer.rail_list;
+        let cursor = self.selection.cursor();
+        let marker = self.theme.marker;
+        range
+            .map(|position| {
+                let index = self.shown[position];
+                let name = self.photos[index].name.clone();
+                let current = cursor == Some(index);
+                let (thumb_width, thumb_height) = if list { RAIL_ROW } else { RAIL_THUMB };
+                let image = match self.tiles.as_mut().map(|tiles| tiles.tile(index)) {
+                    Some(Tile::Ready(pixels)) => img(ImageSource::Render(pixels.image.clone()))
+                        .size_full()
+                        .object_fit(ObjectFit::Cover)
+                        .into_any_element(),
+                    _ => div().into_any_element(),
+                };
+                let thumb = div()
+                    .w(px(thumb_width))
+                    .h(px(thumb_height))
+                    .flex_none()
+                    .relative()
+                    .overflow_hidden()
+                    .rounded(px(6.0))
+                    .bg(PRO_PANEL)
+                    .child(image)
+                    .when(current && !list, |thumb| {
+                        thumb.child(
+                            div()
+                                .absolute()
+                                .inset_0()
+                                .rounded(px(6.0))
+                                .border_2()
+                                .border_color(marker),
+                        )
+                    });
+                div()
+                    .id(SharedString::from(format!("rail:{index}")))
+                    .role(Role::ListBoxOption)
+                    .aria_label(name.clone())
+                    .aria_selected(current)
+                    .cursor_pointer()
+                    .on_click(cx.listener(move |this, _, window, cx| {
+                        this.choose(index, crate::selection::Extend::Replace, window, cx)
+                    }))
+                    .map(|item| {
+                        if list {
+                            item.p(px(4.0))
+                                .mb(px(2.0))
+                                .min_h(px(52.0))
+                                .flex()
+                                .items_center()
+                                .gap(px(8.0))
+                                .rounded(px(8.0))
+                                .when(current, |item| item.bg(marker.opacity(0.2)))
+                                .child(thumb)
+                                .child(
+                                    div()
+                                        .flex_1()
+                                        .min_w_0()
+                                        .line_clamp(2)
+                                        .font_family(".SystemUIFont")
+                                        .text_size(px(12.0))
+                                        .child(name),
+                                )
+                        } else {
+                            item.pb(px(RAIL_GAP)).child(thumb)
+                        }
+                    })
+                    .into_any_element()
+            })
+            .collect()
+    }
+
+    pub(crate) fn preview_full(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
+        let photo = self.photo_layer();
+        let info_open = self.viewer.info_open;
         div()
             .flex_1()
-            .min_h_0()
+            .min_w_0()
+            .h_full()
             .flex()
-            .flex_col()
-            .bg(self.theme.base)
-            .child(self.photo_area("preview-full", 0.0))
+            .child(
+                div()
+                    .relative()
+                    .flex_1()
+                    .min_w_0()
+                    .h_full()
+                    .child(photo)
+                    .child(self.rail(cx))
+                    .child(self.header(cx)),
+            )
+            .when(info_open, |view| view.child(self.info_panel(cx)))
     }
 }

@@ -138,10 +138,18 @@ impl Browser {
     /// Shown at once; the writer's result then replaces it with what the file says.
     /// Every photo backed by a changed sidecar shows the change, so a RAW and its JPEG
     /// twin stay in step; each sidecar is written once.
-    fn change(&mut self, change: Change, cx: &mut Context<Self>) {
-        let sidecars: BTreeSet<PathBuf> = self
-            .selection
-            .targets()
+    pub(crate) fn change(&mut self, change: Change, cx: &mut Context<Self>) {
+        self.change_photos(self.selection.targets(), change, cx);
+    }
+
+    /// Preview's Info panel changes the photo on screen, whatever else is chosen.
+    pub(crate) fn change_photos(
+        &mut self,
+        photos: Vec<usize>,
+        change: Change,
+        cx: &mut Context<Self>,
+    ) {
+        let sidecars: BTreeSet<PathBuf> = photos
             .into_iter()
             .filter_map(|index| self.photos.get(index)?.sidecar_target())
             .collect();
