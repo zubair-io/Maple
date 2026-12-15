@@ -1,8 +1,8 @@
 //! Airport 2 tokens from `raw_core::airport_tokens`, the single source every Maple shell reads.
 use gpui::Hsla;
 use raw_core::airport_tokens::{
-    AirportTheme, AIRPORT_INK_STEPS, AIRPORT_PANORAMA, AIRPORT_RADIUS, AIRPORT_SPACE,
-    AIRPORT_THEMES,
+    AirportTheme, AIRPORT_INK_STEPS, AIRPORT_MARKER, AIRPORT_OVER_PHOTO, AIRPORT_PANORAMA,
+    AIRPORT_RADIUS, AIRPORT_SPACE, AIRPORT_THEMES,
 };
 
 pub struct Theme {
@@ -15,11 +15,42 @@ pub struct Theme {
     pub ink: Hsla,
     pub ink_muted: Hsla,
     pub active: Hsla,
+    pub changed: Hsla,
+    pub marker: Hsla,
+    pub plate: Hsla,
+    pub plate_edge: Hsla,
+    pub plate_ink: Hsla,
 }
 
-fn colour(hex: &str) -> Hsla {
-    let value = u32::from_str_radix(hex.trim_start_matches('#'), 16).unwrap_or(0xff00ff);
+/// `#rrggbb` or `rgba(r, g, b, a)`, the two forms the Airport tokens use.
+fn colour(token: &str) -> Hsla {
+    if let Some(inner) = token
+        .strip_prefix("rgba(")
+        .and_then(|rest| rest.strip_suffix(')'))
+    {
+        let parts: Vec<f32> = inner
+            .split(',')
+            .filter_map(|part| part.trim().parse().ok())
+            .collect();
+        if let [red, green, blue, alpha] = parts[..] {
+            return gpui::Rgba {
+                r: red / 255.0,
+                g: green / 255.0,
+                b: blue / 255.0,
+                a: alpha,
+            }
+            .into();
+        }
+    }
+    let value = u32::from_str_radix(token.trim_start_matches('#'), 16).unwrap_or(0xff00ff);
     gpui::rgb(value).into()
+}
+
+fn over_photo(name: &str) -> Hsla {
+    AIRPORT_OVER_PHOTO
+        .iter()
+        .find(|(token, _)| *token == name)
+        .map_or(gpui::black(), |(_, value)| colour(value))
 }
 
 fn dark() -> &'static AirportTheme {
@@ -43,6 +74,11 @@ impl Theme {
             ink,
             ink_muted: ink.opacity(ink_step("ink_3")),
             active: colour(tokens.active),
+            changed: colour(tokens.changed),
+            marker: colour(AIRPORT_MARKER),
+            plate: over_photo("plate"),
+            plate_edge: over_photo("edge"),
+            plate_ink: over_photo("ink"),
         }
     }
 }
@@ -70,4 +106,18 @@ pub fn panorama(name: &str) -> f32 {
         .iter()
         .find(|(token, _)| *token == name)
         .map_or(0.0, |(_, value)| f32::from(*value))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::colour;
+
+    #[test]
+    fn reads_hex_and_rgba_tokens() {
+        let plate = colour("rgba(0, 0, 0, 0.6)");
+        assert!((plate.a - 0.6).abs() < 1e-6);
+        assert_eq!(plate.l, 0.0);
+        let ink = colour("#ffffff");
+        assert_eq!((ink.l, ink.a), (1.0, 1.0));
+    }
 }

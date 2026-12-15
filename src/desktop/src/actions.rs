@@ -1,0 +1,176 @@
+//! What the culling and movement commands do: rate, flag and label the selection, and
+//! move or extend the selection with the arrow keys.
+use gpui::{Context, Div, InteractiveElement, Window};
+use maple_sidecar::{ColorLabel, Flag};
+
+use crate::{
+    app::{Browser, Mode},
+    commands::*,
+    culling::{Change, Written},
+    diag,
+    selection::Extend,
+};
+
+impl Browser {
+    /// Up and Down move a row in the grid and one photo in Preview, where there are no rows.
+    fn row_step(&self) -> isize {
+        match self.mode {
+            Mode::Browse => self.columns as isize,
+            Mode::Preview => 1,
+        }
+    }
+
+    fn move_by(
+        &mut self,
+        rows: bool,
+        forward: bool,
+        extend: Extend,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let size = if rows { self.row_step() } else { 1 };
+        let delta = if forward { size } else { -size };
+        self.step(delta, extend, window, cx);
+    }
+
+    pub(crate) fn movement_actions(&self, root: Div, cx: &mut Context<Self>) -> Div {
+        root.on_action(cx.listener(|this, _: &NextPhoto, window, cx| {
+            this.move_by(false, true, Extend::Replace, window, cx)
+        }))
+        .on_action(cx.listener(|this, _: &PreviousPhoto, window, cx| {
+            this.move_by(false, false, Extend::Replace, window, cx)
+        }))
+        .on_action(cx.listener(|this, _: &RowDown, window, cx| {
+            this.move_by(true, true, Extend::Replace, window, cx)
+        }))
+        .on_action(cx.listener(|this, _: &RowUp, window, cx| {
+            this.move_by(true, false, Extend::Replace, window, cx)
+        }))
+        .on_action(cx.listener(|this, _: &ExtendNext, window, cx| {
+            this.move_by(false, true, Extend::Range, window, cx)
+        }))
+        .on_action(cx.listener(|this, _: &ExtendPrevious, window, cx| {
+            this.move_by(false, false, Extend::Range, window, cx)
+        }))
+        .on_action(cx.listener(|this, _: &ExtendRowDown, window, cx| {
+            this.move_by(true, true, Extend::Range, window, cx)
+        }))
+        .on_action(cx.listener(|this, _: &ExtendRowUp, window, cx| {
+            this.move_by(true, false, Extend::Range, window, cx)
+        }))
+        .on_action(cx.listener(|this, _: &SelectAll, _, cx| {
+            this.selection.all(this.photos.len());
+            cx.notify();
+        }))
+    }
+
+    pub(crate) fn culling_actions(&self, root: Div, cx: &mut Context<Self>) -> Div {
+        root.on_action(cx.listener(|this, _: &Rate0, _, cx| this.change(Change::Rating(0), cx)))
+            .on_action(cx.listener(|this, _: &Rate1, _, cx| this.change(Change::Rating(1), cx)))
+            .on_action(cx.listener(|this, _: &Rate2, _, cx| this.change(Change::Rating(2), cx)))
+            .on_action(cx.listener(|this, _: &Rate3, _, cx| this.change(Change::Rating(3), cx)))
+            .on_action(cx.listener(|this, _: &Rate4, _, cx| this.change(Change::Rating(4), cx)))
+            .on_action(cx.listener(|this, _: &Rate5, _, cx| this.change(Change::Rating(5), cx)))
+            .on_action(
+                cx.listener(|this, _: &Pick, _, cx| this.change(Change::Flag(Flag::Pick), cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &Reject, _, cx| this.change(Change::Flag(Flag::Reject), cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &Unflag, _, cx| {
+                    this.change(Change::Flag(Flag::Unflagged), cx)
+                }),
+            )
+            .on_action(
+                cx.listener(|this, _: &LabelRed, _, cx| this.toggle_label(ColorLabel::Red, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &LabelOrange, _, cx| {
+                    this.toggle_label(ColorLabel::Orange, cx)
+                }),
+            )
+            .on_action(
+                cx.listener(|this, _: &LabelYellow, _, cx| {
+                    this.toggle_label(ColorLabel::Yellow, cx)
+                }),
+            )
+            .on_action(
+                cx.listener(|this, _: &LabelGreen, _, cx| this.toggle_label(ColorLabel::Green, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &LabelBlue, _, cx| this.toggle_label(ColorLabel::Blue, cx)),
+            )
+            .on_action(
+                cx.listener(|this, _: &LabelPurple, _, cx| {
+                    this.toggle_label(ColorLabel::Purple, cx)
+                }),
+            )
+            .on_action(
+                cx.listener(|this, _: &ClearLabel, _, cx| this.change(Change::Label(None), cx)),
+            )
+    }
+
+    /// A colour key on photos that all carry that colour takes it off, as in Lightroom.
+    fn toggle_label(&mut self, label: ColorLabel, cx: &mut Context<Self>) {
+        let targets = self.selection.targets();
+        let all_have_it = !targets.is_empty()
+            && targets.iter().all(|index| {
+                self.culling.get(*index).and_then(|culling| culling.label) == Some(label)
+            });
+        let change = Change::Label((!all_have_it).then_some(label));
+        self.change(change, cx);
+    }
+
+    /// Shown at once; the writer's result then replaces it with what the file says.
+    fn change(&mut self, change: Change, cx: &mut Context<Self>) {
+        for index in self.selection.targets() {
+            let (Some(photo), Some(culling)) =
+                (self.photos.get(index), self.culling.get_mut(index))
+            else {
+                continue;
+            };
+            *culling = change.applied_to(culling);
+            if self.writer.queue(photo.path.clone(), change) {
+                *self.pending_writes.entry(photo.path.clone()).or_default() += 1;
+            } else {
+                diag::log("sidecar writer stopped");
+            }
+        }
+        cx.notify();
+    }
+
+    pub(crate) fn adopt_written(&mut self, written: Written, cx: &mut Context<Self>) {
+        let still_pending = match self.pending_writes.get_mut(&written.path) {
+            Some(count) if *count > 1 => {
+                *count -= 1;
+                true
+            }
+            _ => {
+                self.pending_writes.remove(&written.path);
+                false
+            }
+        };
+        let Some(index) = self
+            .photos
+            .iter()
+            .position(|photo| photo.path == written.path)
+        else {
+            return;
+        };
+        match written.result {
+            // A later change to this photo is still queued: what's shown already includes it.
+            Ok(_) if still_pending => {}
+            Ok(culling) => {
+                if let Some(shown) = self.culling.get_mut(index) {
+                    *shown = culling;
+                }
+            }
+            Err(error) => {
+                diag::log(format!("{}: {error}", written.path.display()));
+                self.status = format!("Couldn't save {}: {error}", self.photos[index].name).into();
+            }
+        }
+        cx.notify();
+    }
+}

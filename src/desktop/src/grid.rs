@@ -8,8 +8,9 @@ use gpui::{
 
 use crate::{
     app::{free, Browser, Mode},
-    culling,
+    badges, culling,
     preview::PREVIEW_PANE_WIDTH,
+    selection::Extend,
     theme,
     tiles::Tile,
 };
@@ -197,8 +198,11 @@ impl Browser {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let theme = &self.theme;
-        let (photo_bg, selected_border, ink_muted) = (theme.photo, theme.active, theme.ink_muted);
-        let selected = self.selected == Some(index);
+        let (photo_bg, selected_border, ink_muted) = (theme.photo, theme.marker, theme.ink_muted);
+        let culling = self.culling.get(index).cloned().unwrap_or_default();
+        let rejected = culling.flag == maple_sidecar::Flag::Reject;
+        let badges = badges::overlay(theme, &culling);
+        let selected = self.selection.contains(index);
         let name = self.photos[index].name.clone();
         let spoken = culling::spoken(&name, self.culling.get(index));
         let content: AnyElement = match self.tiles.as_mut().map(|tiles| tiles.tile(index)) {
@@ -229,6 +233,7 @@ impl Browser {
             .aria_size_of_set(self.photos.len())
             .size(px(tile))
             .flex_none()
+            .relative()
             .overflow_hidden()
             .bg(photo_bg)
             .when(selected, |cell| {
@@ -236,12 +241,26 @@ impl Browser {
             })
             .cursor_pointer()
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
-                this.select(index, window, cx);
-                if event.click_count() == 2 {
+                let modifiers = event.modifiers();
+                let extend = if modifiers.shift {
+                    Extend::Range
+                } else if modifiers.secondary(cx) {
+                    Extend::Toggle
+                } else {
+                    Extend::Replace
+                };
+                this.choose(index, extend, window, cx);
+                if event.click_count() == 2 && extend == Extend::Replace {
                     this.show(Mode::Preview, cx);
                 }
             }))
-            .child(content)
+            .child(
+                div()
+                    .size_full()
+                    .when(rejected, |photo| photo.opacity(0.4))
+                    .child(content),
+            )
+            .children(badges)
             .into_any_element()
     }
 }

@@ -82,7 +82,11 @@ impl Browser {
             )
             .when(open, |title| {
                 title.child(deferred(
-                    anchored().snap_to_window().child(self.menu_list(menu, cx)),
+                    anchored()
+                        .position_mode(AnchoredPositionMode::Local)
+                        .position(point(px(0.0), px(MENU_TITLE_HEIGHT)))
+                        .snap_to_window()
+                        .child(self.menu_list(menu, cx)),
                 ))
             })
             .into_any_element()

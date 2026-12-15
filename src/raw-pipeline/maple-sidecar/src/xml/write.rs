@@ -2,7 +2,7 @@ use super::{
     descriptions, key, prefix, rating_value, replace, start_tag_end, CRS, EMPTY, PAPP, XMP,
 };
 use crate::controls::Control;
-use crate::{Culling, Flag, SidecarError};
+use crate::{ColorLabel, Culling, Flag, SidecarError};
 use raw_core::types::adjustment::{AdjustmentModel, Profile, WbScaleVersion, WbSource};
 use roxmltree::Document;
 use std::collections::BTreeMap;
@@ -35,6 +35,7 @@ pub(crate) fn serialize(
     if keep_rating {
         attributes.remove("xmp:Rating");
     }
+    let drop_adobe_label = contradicted_adobe_label(&descriptions, culling.label);
     for name in ["Version", "ProcessVersion"] {
         let value = descriptions
             .iter()
@@ -60,6 +61,7 @@ pub(crate) fn serialize(
                         matches!(model.wb_source, WbSource::Manual | WbSource::Auto),
                     ) && !(keep_rating && name == "xmp:Rating"))
                         || (name == "papp:Look" && attr.value() == "Neutral")
+                        || (drop_adobe_label && name == "xmp:Label")
                 })
             {
                 let range = attr.range();
@@ -178,7 +180,32 @@ fn attributes(
         }
         Flag::Unflagged => {}
     }
+    if let Some(label) = culling.label {
+        attrs.insert("papp:ColorLabel".into(), label.word().into());
+    }
     Ok(attrs)
+}
+
+/// `xmp:Label` belongs to its author (#4403). It goes only when the user changed the
+/// colour label and the authored word is a colour the new label contradicts; a custom
+/// word such as `To Do` always stays, and Maple never writes `xmp:Label` itself.
+fn contradicted_adobe_label(
+    descriptions: &[roxmltree::Node<'_, '_>],
+    label: Option<ColorLabel>,
+) -> bool {
+    let attribute = |namespace: &str, name: &str| {
+        descriptions
+            .iter()
+            .rev()
+            .find_map(|node| node.attribute((namespace, name)))
+    };
+    let Some(authored) = attribute(XMP, "Label").and_then(ColorLabel::from_adobe_word) else {
+        return false;
+    };
+    let current = attribute(PAPP, "ColorLabel")
+        .and_then(ColorLabel::from_word)
+        .or(Some(authored));
+    current != label && label != Some(authored)
 }
 
 fn owned(key: &str, authored_wb: bool) -> bool {
@@ -193,6 +220,7 @@ fn owned(key: &str, authored_wb: bool) -> bool {
                 | "crs:ProcessVersion"
                 | "xmp:Rating"
                 | "papp:Flag"
+                | "papp:ColorLabel"
                 | "papp:WbScaleVersion"
                 | "papp:RetouchFrameVersion"
         )
