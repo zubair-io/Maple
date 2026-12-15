@@ -32,7 +32,7 @@ pub struct Theme {
 }
 
 /// A colour the Apple app reads from `raw_core::ui_tokens`, generated into its `UITokens`.
-fn ui_token(name: &str) -> Hsla {
+pub fn ui_token(name: &str) -> Hsla {
     raw_core::ui_tokens::COLOR_TOKENS
         .iter()
         .find(|token| token.name == name)
