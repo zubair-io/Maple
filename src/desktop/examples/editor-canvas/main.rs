@@ -177,16 +177,18 @@ impl Spike {
 }
 
 impl Render for Spike {
-    fn render(&mut self, window: &mut Window, _cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if let Some((image, mut tick, started)) = self.pending.take() {
             if let Some(previous) = self.shown.replace(image) {
                 let _ = window.drop_image(previous);
             }
-            tick.present_ms = started.elapsed().as_secs_f64() * 1000.0;
-            self.report.gpu.push(tick);
+            // Timed once the frame that paints this image has been drawn and presented.
             window.on_next_frame({
                 let drawn = self.drawn.clone();
-                move |_, _| {
+                let spike = cx.entity().downgrade();
+                move |_, cx| {
+                    tick.present_ms = started.elapsed().as_secs_f64() * 1000.0;
+                    let _ = spike.update(cx, |spike, _| spike.report.gpu.push(tick));
                     let _ = drawn.send(());
                 }
             });
