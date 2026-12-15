@@ -11,7 +11,8 @@ def forward(points, affine, coefficients, fit_size):
         np.column_stack([linear @ coefficients[:3], linear @ coefficients[3:6]])
         / fit_size
     )
-    delta += xy * (xy * xy).sum(axis=1)[:, None] * coefficients[6]
+    r2 = (xy * xy).sum(axis=1)[:, None]
+    delta += xy * r2 * coefficients[6] + xy * r2 * r2 * coefficients[7]
     return (points + delta) @ affine[:, :2].T + affine[:, 2]
 
 

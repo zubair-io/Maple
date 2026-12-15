@@ -197,7 +197,9 @@ is gated against `liblensfun` by `lens_profile::lensfun::tests_parity`. The
 measurements behind the policy are in
 `test-fixtures/qualification/color-lens-vignetting-5791.md`. A bounded
 structural affine fit maps reference scene coordinates to the untouched candidate
-grid. A radial residual is accepted only when spatially held-out landmark error
+grid. A radial residual (r³ and r⁵ terms, so a lens profile's corner distortion
+that the camera JPEG lacks is modelled, #5000) is accepted only when spatially
+held-out landmark error
 improves by at least 25%, bidirectional coverage still passes, and the mapping
 has no folds or displacement exceeding the existing 10% geometry bound.
 OpenCV SIFT supplies mutual landmarks; selection never uses color scores.
