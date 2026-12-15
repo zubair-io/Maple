@@ -38,7 +38,8 @@ impl Browser {
         self.drive_bench(window, cx);
         let now = Instant::now();
         let gliding = self.glide_frame(now);
-        if self.elastic.tick(now) || gliding {
+        let flinging = self.fling_frame(now);
+        if self.elastic.tick(now) || gliding || flinging {
             window.request_animation_frame();
         }
         let stretch = self
@@ -83,9 +84,12 @@ impl Browser {
         let max = f32::from(handle.max_offset().y);
         let kept = if event.delta.precise() {
             self.glide.cancel();
+            let moved = f32::from(event.delta.pixel_delta(window.line_height()).y);
+            self.fling.touch(event.touch_phase, moved, Instant::now());
             self.elastic
                 .scroll(f32::from(offset.y), max, event.touch_phase)
         } else {
+            self.fling.cancel();
             let notch = f32::from(event.delta.pixel_delta(window.line_height()).y);
             let before = f32::from(offset.y) - notch;
             self.glide.wheel(before, notch, max);
@@ -93,6 +97,24 @@ impl Browser {
         };
         handle.set_offset(point(offset.x, px(kept)));
         cx.notify();
+    }
+
+    /// Moves the list by this frame's share of a trackpad flick; reaching an
+    /// edge hands the remaining speed to the edge bounce and ends the glide.
+    fn fling_frame(&mut self, now: Instant) -> bool {
+        let Some(step) = self.fling.tick(now) else {
+            return false;
+        };
+        let handle = self.scroll.0.borrow().base_handle.clone();
+        let offset = handle.offset();
+        let max = f32::from(handle.max_offset().y);
+        let reached = f32::from(offset.y) + step;
+        let kept = self.elastic.scroll(reached, max, gpui::TouchPhase::Moved);
+        if kept != reached {
+            self.fling.cancel();
+        }
+        handle.set_offset(point(offset.x, px(kept)));
+        true
     }
 
     fn glide_frame(&mut self, now: Instant) -> bool {
