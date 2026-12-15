@@ -58,8 +58,13 @@ impl Browser {
         .on_action(cx.listener(|this, _: &ExtendRowUp, window, cx| {
             this.move_by(true, false, Extend::Range, window, cx)
         }))
-        .on_action(cx.listener(|this, _: &SelectAll, _, cx| {
+        .on_action(cx.listener(|this, _: &SelectAll, window, cx| {
+            let before = this.selection.cursor();
             this.selection.all(this.photos.len());
+            match this.selection.cursor() {
+                Some(cursor) if before != Some(cursor) => this.load_preview(cursor, window, cx),
+                _ => {}
+            }
             cx.notify();
         }))
     }
@@ -131,7 +136,8 @@ impl Browser {
                 continue;
             };
             *culling = change.applied_to(culling);
-            if self.writer.queue(photo.path.clone(), change) {
+            self.changed_since_read.insert(index);
+            if self.writer.queue(photo, change) {
                 *self.pending_writes.entry(photo.path.clone()).or_default() += 1;
             } else {
                 diag::log("sidecar writer stopped");
