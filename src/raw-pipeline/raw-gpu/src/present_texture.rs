@@ -22,6 +22,16 @@ pub struct PresentTexture {
 
 impl PresentTexture {
     pub fn new(ctx: &GpuContext, dims: (u32, u32)) -> Result<Self, String> {
+        Self::with_format(ctx, dims, wgpu::TextureFormat::Rgba8Unorm)
+    }
+
+    /// `Bgra8Unorm` suits a consumer that uploads BGRA rows (GPUI's images): the
+    /// present pass writes that byte order, so a readback needs no swizzle.
+    pub fn with_format(
+        ctx: &GpuContext,
+        dims: (u32, u32),
+        format: wgpu::TextureFormat,
+    ) -> Result<Self, String> {
         let limit = ctx.device.limits().max_texture_dimension_2d;
         if dims.0 == 0 || dims.1 == 0 || dims.0 > limit || dims.1 > limit {
             return Err(format!(
@@ -38,11 +48,11 @@ impl PresentTexture {
             mip_level_count: 1,
             sample_count: 1,
             dimension: wgpu::TextureDimension::D2,
-            format: wgpu::TextureFormat::Rgba8Unorm,
+            format,
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT
                 | wgpu::TextureUsages::TEXTURE_BINDING
                 | wgpu::TextureUsages::COPY_SRC,
-            view_formats: &[wgpu::TextureFormat::Rgba8UnormSrgb],
+            view_formats: &[format.add_srgb_suffix()],
         });
         Self::from_texture(ctx, texture)
     }

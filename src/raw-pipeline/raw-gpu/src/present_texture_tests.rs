@@ -156,6 +156,48 @@ fn native_texture_matches_present_and_reuses_dispatch() {
     }
 }
 
+/// A BGRA target holds the RGBA target's pixels with red and blue swapped, so a
+/// BGRA consumer reads it back without a CPU swizzle.
+#[test]
+fn bgra_target_stores_the_rgba_present_in_bgra_order() {
+    let ctx = GpuContext::new_blocking().unwrap();
+    let (w, h) = (40_u32, 6_u32);
+    let session = LiveSession::new(&ctx, &scene_linear_rgba(w as usize, h as usize), w, h).unwrap();
+    let inputs = Case {
+        model: AdjustmentModel {
+            auto_exposure: AutoExposureMode::Off,
+            ..Default::default()
+        },
+        capture: None,
+        curve: None,
+        lut: nonidentity_lut(9),
+        wb_method: WbMethod::Cat16,
+        film_lut: None,
+        film_strength: 0.0,
+    }
+    .gpu_inputs();
+    let idx = session
+        .render_chain_to_f32(&ctx, &inputs, &CancelToken::new())
+        .unwrap()
+        .unwrap();
+    let rgba = crate::PresentTexture::new(&ctx, (w, h)).unwrap();
+    let bgra =
+        crate::PresentTexture::with_format(&ctx, (w, h), wgpu::TextureFormat::Bgra8Unorm).unwrap();
+    for target in [&rgba, &bgra] {
+        target
+            .present(&ctx, &session, idx, PresentGeometry::IDENTITY)
+            .unwrap();
+    }
+    let swapped: Vec<u8> = read_rgb(&ctx, &bgra)
+        .chunks_exact(3)
+        .flat_map(|pixel| [pixel[2], pixel[1], pixel[0]])
+        .collect();
+    assert_eq!(swapped, read_rgb(&ctx, &rgba));
+    assert!(
+        crate::PresentTexture::with_format(&ctx, (w, h), wgpu::TextureFormat::Rgba16Float).is_err()
+    );
+}
+
 fn read_rgb(ctx: &GpuContext, target: &crate::PresentTexture) -> Vec<u8> {
     // Diagnostic readback only: production exposes the resident texture view.
     let (w, h) = target.dims();
