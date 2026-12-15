@@ -3,8 +3,10 @@
 //! and a notch that arrives mid-glide extends the remaining distance.
 use std::time::Instant;
 
-/// Time constant of the ease toward the target: about 150 ms to settle.
-const EASE_SECONDS: f32 = 0.05;
+/// Time constant of the ease toward the target: 95% of a notch lands in about 240 ms
+/// and the tail settles by about 400 ms. 50 ms (150 ms to settle) read as stopping dead;
+/// browsers' wheel animations run 150–400 ms.
+const EASE_SECONDS: f32 = 0.08;
 const ARRIVED_PX: f32 = 0.5;
 const FIRST_FRAME_SECONDS: f32 = 1.0 / 60.0;
 
