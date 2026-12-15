@@ -65,7 +65,8 @@ impl Browser {
         }))
         .on_action(cx.listener(|this, _: &SelectAll, window, cx| {
             let before = this.selection.cursor();
-            this.selection.all(this.photos.len());
+            let shown = this.shown.clone();
+            this.selection.all(&shown);
             match this.selection.cursor() {
                 Some(cursor) if before != Some(cursor) => this.load_preview(cursor, window, cx),
                 _ => {}
@@ -153,6 +154,7 @@ impl Browser {
                 diag::log("sidecar writer stopped");
             }
         }
+        self.refilter();
         cx.notify();
     }
 
@@ -185,9 +187,11 @@ impl Browser {
             }
             Err(error) => {
                 diag::log(format!("{}: {error}", written.sidecar.display()));
-                self.status = format!("Couldn't save {}: {error}", self.photos[first].name).into();
+                self.error =
+                    Some(format!("Couldn't save {}: {error}", self.photos[first].name).into());
             }
         }
+        self.refilter();
         cx.notify();
     }
 }

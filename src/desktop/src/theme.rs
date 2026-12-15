@@ -20,6 +20,23 @@ pub struct Theme {
     pub plate: Hsla,
     pub plate_edge: Hsla,
     pub plate_ink: Hsla,
+    /// The Apple app's `surface_alt`: selected sidebar rows, idle chips and empty tiles.
+    pub float: Hsla,
+    pub done: Hsla,
+    pub error_text: Hsla,
+    pub star: Hsla,
+    /// The Mac's unified toolbar, which runs on over the filter chips: ink at 8 % on base.
+    pub bar: Hsla,
+    /// The Mac toolbar's round glass buttons: ink at 12 % on base.
+    pub glass: Hsla,
+}
+
+/// A colour the Apple app reads from `raw_core::ui_tokens`, generated into its `UITokens`.
+fn ui_token(name: &str) -> Hsla {
+    raw_core::ui_tokens::COLOR_TOKENS
+        .iter()
+        .find(|token| token.name == name)
+        .map_or(gpui::black(), |token| colour(token.value))
 }
 
 /// `#rrggbb` or `rgba(r, g, b, a)`, the two forms the Airport tokens use.
@@ -79,8 +96,27 @@ impl Theme {
             plate: over_photo("plate"),
             plate_edge: over_photo("edge"),
             plate_ink: over_photo("ink"),
+            float: colour(tokens.float),
+            done: colour(tokens.done),
+            error_text: ui_token("error_text"),
+            star: ui_token("star"),
+            bar: mix(colour(tokens.base), ink, 0.08),
+            glass: mix(colour(tokens.base), ink, 0.12),
         }
     }
+}
+
+/// `top` laid over `under` at `amount` opacity, flattened to one opaque colour.
+fn mix(under: Hsla, top: Hsla, amount: f32) -> Hsla {
+    let (under, top) = (under.to_rgb(), top.to_rgb());
+    let blend = |a: f32, b: f32| a + (b - a) * amount;
+    gpui::Rgba {
+        r: blend(under.r, top.r),
+        g: blend(under.g, top.g),
+        b: blend(under.b, top.b),
+        a: 1.0,
+    }
+    .into()
 }
 
 pub fn space(step: usize) -> f32 {
@@ -119,5 +155,12 @@ mod tests {
         assert_eq!(plate.l, 0.0);
         let ink = colour("#ffffff");
         assert_eq!((ink.l, ink.a), (1.0, 1.0));
+    }
+
+    #[test]
+    fn the_apple_apps_extra_colours_resolve() {
+        let theme = super::Theme::dark();
+        assert!(theme.star.a == 1.0 && theme.star.l > 0.0);
+        assert!(theme.error_text.a == 1.0 && theme.error_text.l > 0.0);
     }
 }

@@ -1,5 +1,6 @@
-//! The browser window: a toolbar, then the photo grid with a preview pane (Browse) or
-//! the selected photo filling the window (Preview).
+//! The browser window, laid out as the Apple app's Mac browse screen: the folder sidebar,
+//! then the toolbar, the filter chips and the photo grid (Browse), or the selected photo
+//! filling the content area (Preview).
 use std::{
     collections::{HashMap, HashSet},
     path::{Path, PathBuf},
@@ -15,11 +16,13 @@ use gpui::{
 use maple_browse::thumb_pack::ThumbPack;
 
 use crate::{
-    commands::{MenuName, OpenFolder, ShowBrowse, ShowPreview, CONTEXT},
+    commands::{MenuName, OpenFolder, ShowBrowse, ShowPreview, ToggleSidebar, CONTEXT},
     culling::{self, Culling, Written},
     diag,
     elastic::Elastic,
+    filter::GridFilter,
     fling::Fling,
+    folders::FolderTree,
     glide::Glide,
     library::{self, Photo},
     pixels::{self, Pixels},
@@ -50,8 +53,17 @@ pub struct Browser {
     pub(crate) theme: Theme,
     pub(crate) focus: FocusHandle,
     pub(crate) folder: Option<PathBuf>,
-    pub(crate) status: SharedString,
+    /// What went wrong last, shown in a banner above the grid until the next folder opens.
+    pub(crate) error: Option<SharedString>,
     pub(crate) photos: Arc<[Photo]>,
+    /// The photo indices the grid shows under the current filter, in folder order.
+    pub(crate) shown: Arc<[usize]>,
+    pub(crate) filter: GridFilter,
+    pub(crate) tree: FolderTree,
+    pub(crate) sidebar_visible: bool,
+    /// Fit each photo inside its square instead of filling (cropping) it.
+    pub(crate) fit: bool,
+    pub(crate) select_mode: bool,
     pub(crate) tiles: Option<Tiles>,
     pub(crate) scroll: UniformListScrollHandle,
     pub(crate) elastic: Elastic,
@@ -74,7 +86,7 @@ pub struct Browser {
     pub(crate) changed_since_read: HashSet<usize>,
     /// Which photos each sidecar backs (a RAW and its JPEG share one), built once per folder.
     pub(crate) by_sidecar: HashMap<PathBuf, Vec<usize>>,
-    settings: Option<Arc<SettingsStore>>,
+    pub(crate) settings: Option<Arc<SettingsStore>>,
     pack: Option<Arc<Mutex<ThumbPack>>>,
     pub(crate) frame_started: Instant,
     wake_task: Option<Task<()>>,
@@ -136,12 +148,26 @@ impl Browser {
             async {}
         })
         .detach();
+        let saved = settings
+            .as_ref()
+            .map(SettingsStore::load)
+            .unwrap_or_default();
         Self {
             theme: Theme::dark(),
             focus,
             folder: None,
-            status: "Open a folder to browse its photos".into(),
+            error: None,
             photos: Arc::from(Vec::new()),
+            shown: Arc::from(Vec::new()),
+            filter: saved
+                .grid_filter
+                .as_deref()
+                .and_then(GridFilter::from_label)
+                .unwrap_or_default(),
+            tree: FolderTree::with_roots(saved.folders),
+            sidebar_visible: true,
+            fit: false,
+            select_mode: false,
             tiles: None,
             scroll: UniformListScrollHandle::new(),
             elastic: Elastic::default(),
@@ -186,7 +212,7 @@ impl Browser {
             Ok(photos) => photos.into(),
             Err(error) => {
                 diag::log(format!("open {}: {error}", folder.display()));
-                self.status = format!("Can't open {}: {error}", folder.display()).into();
+                self.error = Some(format!("Can't open {}: {error}", folder.display()).into());
                 cx.notify();
                 return;
             }
@@ -210,9 +236,10 @@ impl Browser {
                 }
             }
         }));
-        self.status = format!("{} photos", photos.len()).into();
+        self.error = None;
         self.read_culling(photos.clone(), window, cx);
         self.remember(folder, cx);
+        self.show_in_tree(folder, cx);
         self.by_sidecar = photos
             .iter()
             .enumerate()
@@ -225,6 +252,7 @@ impl Browser {
                 by_sidecar
             });
         self.photos = photos;
+        self.refilter();
         self.folder = Some(folder.to_path_buf());
         self.selection.clear();
         self.preview = Preview::Empty;
@@ -256,6 +284,7 @@ impl Browser {
                         this.culling[index] = culling;
                     }
                 }
+                this.refilter();
                 cx.notify();
             });
         }));
@@ -274,6 +303,29 @@ impl Browser {
                 }
             })
             .detach();
+    }
+
+    pub(crate) fn save_roots(&self, cx: &mut Context<Self>) {
+        let Some(settings) = self.settings.clone() else {
+            return;
+        };
+        let roots = self.tree.roots().to_vec();
+        cx.background_executor()
+            .spawn(async move {
+                if let Err(error) = settings.update(|settings| settings.folders = roots) {
+                    diag::log(format!("settings: {error}"));
+                }
+            })
+            .detach();
+    }
+
+    pub(crate) fn scroll_to_photo(&self, index: usize) {
+        if let Some(position) = self.position_of(index) {
+            self.scroll.scroll_to_item(
+                position / self.columns.max(1),
+                gpui::ScrollStrategy::Nearest,
+            );
+        }
     }
 
     fn release_folder(&mut self, window: &mut Window) {
@@ -306,12 +358,12 @@ impl Browser {
             return;
         }
         let moved = self.selection.cursor() != Some(index);
-        self.selection.choose(index, extend);
+        let shown = self.shown.clone();
+        self.selection.choose(index, extend, &shown);
         if moved {
             self.load_preview(index, window, cx);
         }
-        self.scroll
-            .scroll_to_item(index / self.columns.max(1), gpui::ScrollStrategy::Nearest);
+        self.scroll_to_photo(index);
         cx.notify();
     }
 
@@ -358,8 +410,7 @@ impl Browser {
         };
         if mode == Mode::Browse {
             if let Some(index) = self.selection.cursor() {
-                self.scroll
-                    .scroll_to_item(index / self.columns.max(1), gpui::ScrollStrategy::Nearest);
+                self.scroll_to_photo(index);
             }
         }
         self.mode = mode;
@@ -373,15 +424,17 @@ impl Browser {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.photos.is_empty() {
+        let Some(last) = self.shown.len().checked_sub(1) else {
             return;
-        }
-        let last = self.photos.len() - 1;
+        };
         let next = self
             .selection
             .cursor()
-            .map_or(0, |index| index.saturating_add_signed(delta).min(last));
-        self.choose(next, extend, window, cx);
+            .and_then(|index| self.position_of(index))
+            .map_or(0, |position| {
+                position.saturating_add_signed(delta).min(last)
+            });
+        self.choose(self.shown[next], extend, window, cx);
     }
 
     fn prompt_for_folder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -412,17 +465,7 @@ pub fn free(window: &mut Window, images: impl IntoIterator<Item = Arc<RenderImag
 impl Render for Browser {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         self.frame_started = Instant::now();
-        let body = match self.mode {
-            Mode::Browse => div()
-                .flex()
-                .flex_row()
-                .flex_1()
-                .min_h_0()
-                .child(self.grid(window, cx))
-                .child(self.preview_pane())
-                .into_any_element(),
-            Mode::Preview => self.preview_full().into_any_element(),
-        };
+        let content = self.content(window, cx);
         let theme = &self.theme;
         div()
             .key_context(CONTEXT)
@@ -434,17 +477,18 @@ impl Render for Browser {
                 this.show(Mode::Browse, cx)
             }))
             .on_action(cx.listener(|this, _: &ShowPreview, _, cx| this.show(Mode::Preview, cx)))
+            .on_action(cx.listener(|this, _: &ToggleSidebar, _, cx| this.toggle_sidebar(cx)))
             .on_action(
                 cx.listener(|this, _: &OpenFolder, window, cx| this.prompt_for_folder(window, cx)),
             )
             .size_full()
             .flex()
-            .flex_col()
+            .flex_row()
             .bg(theme.base)
             .text_color(theme.ink)
             .font_family("Lato")
-            .text_size(px(15.0))
-            .child(self.toolbar(cx))
-            .child(body)
+            .text_size(px(13.0))
+            .when(self.sidebar_visible, |root| root.child(self.sidebar(cx)))
+            .child(content)
     }
 }

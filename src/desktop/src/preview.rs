@@ -1,12 +1,10 @@
-//! The selected photo: in a pane beside the grid while browsing, or filling the window in Preview.
+//! The selected photo filling the content area in Preview.
 use gpui::{accesskit::Role, div, img, prelude::*, px, AnyElement, ImageSource, ObjectFit};
 
 use crate::{
     app::{Browser, Preview},
     culling, theme,
 };
-
-pub const PREVIEW_PANE_WIDTH: f32 = 400.0;
 
 impl Browser {
     fn shown_photo(&self) -> (AnyElement, String) {
@@ -66,19 +64,6 @@ impl Browser {
                     .text_size(px(13.0))
                     .child(caption),
             )
-    }
-
-    pub(crate) fn preview_pane(&self) -> impl IntoElement {
-        let theme = &self.theme;
-        div()
-            .w(px(PREVIEW_PANE_WIDTH))
-            .h_full()
-            .flex()
-            .flex_col()
-            .bg(theme.side)
-            .border_l_1()
-            .border_color(theme.line)
-            .child(self.photo_area("preview-pane", theme::space(3)))
     }
 
     pub(crate) fn preview_full(&self) -> impl IntoElement {

@@ -1,42 +1,105 @@
-//! The toolbar: on Windows and Linux the menu bar drawn from the command table, then the
-//! folder name and status. macOS shows the same menus in its own menu bar.
+//! The bar above the grid, as the Apple app's Mac toolbar lays it out: the fill/fit and
+//! multi-select buttons (and the sidebar button while the sidebar is hidden), then the
+//! filter chips. On Windows and Linux the menu bar drawn from the command table leads
+//! the bar; macOS shows the same menus in its own menu bar.
 use gpui::{
     accesskit::Role, anchored, deferred, div, point, prelude::*, px, AnchoredPositionMode,
-    AnyElement, Context, SharedString, Window,
+    AnyElement, App, ClickEvent, Context, Div, Stateful, Window,
 };
 
 use crate::{
     app::Browser,
     commands::{self, MenuName},
-    theme,
+    filter::GridFilter,
+    icons::icon,
+    theme::{self, Theme},
 };
 
-const TOOLBAR_HEIGHT: f32 = 44.0;
+/// The height of the Mac's unified title bar and toolbar.
+pub const TOP_BAR_HEIGHT: f32 = 52.0;
+const BUTTON: f32 = 36.0;
+/// Clears the window buttons macOS draws over the bar when the sidebar is hidden.
+const TRAFFIC_LIGHTS_WIDTH: f32 = 78.0;
 const MENU_WIDTH: f32 = 240.0;
 const MENU_TITLE_HEIGHT: f32 = 28.0;
+const CHIP_HEIGHT: f32 = 28.0;
 
 pub const IN_WINDOW_MENUS: bool = !cfg!(target_os = "macos");
+
+/// A border of half a point, the hairline the Apple app strokes chips with.
+pub fn hairline<E: Styled>(mut element: E) -> E {
+    let widths = &mut element.style().border_widths;
+    let half = Some(px(0.5).into());
+    (widths.top, widths.right, widths.bottom, widths.left) = (half, half, half, half);
+    element
+}
+
+/// One of the Mac toolbar's round buttons.
+pub fn circle_button(
+    id: &'static str,
+    glyph: &'static str,
+    label: &'static str,
+    theme: &Theme,
+    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
+) -> Stateful<Div> {
+    hairline(
+        div()
+            .id(id)
+            .role(Role::Button)
+            .aria_label(label)
+            .size(px(BUTTON))
+            .flex_none()
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded_full()
+            .bg(theme.glass)
+            .border_color(theme.line)
+            .cursor_pointer()
+            .on_click(on_click)
+            .child(icon(glyph, 16.0, theme.ink_muted)),
+    )
+}
+
+/// Letter-spaced caps for section titles: GPUI has no tracking, so thin spaces stand in.
+pub fn eyebrow(text: &str) -> String {
+    text.to_uppercase()
+        .chars()
+        .map(String::from)
+        .collect::<Vec<_>>()
+        .join("\u{2009}")
+}
 
 impl Browser {
     pub(crate) fn toolbar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = &self.theme;
-        let folder: SharedString = self
-            .folder
-            .as_ref()
-            .and_then(|folder| folder.file_name())
-            .map_or("Maple".into(), |name| {
-                name.to_string_lossy().into_owned().into()
-            });
+        let lead = if !self.sidebar_visible && cfg!(target_os = "macos") {
+            TRAFFIC_LIGHTS_WIDTH
+        } else {
+            theme::space(1)
+        };
+        let (fit_glyph, fit_label) = if self.fit {
+            ("expand_all", "Fill cells with images")
+        } else {
+            ("collapse_all", "Fit images to cell")
+        };
+        let (select_glyph, select_label) = if self.select_mode {
+            ("check", "Exit selection mode")
+        } else {
+            ("check_box", "Enter multi-select mode")
+        };
         div()
+            .id("toolbar")
+            .role(Role::Toolbar)
             .flex()
             .items_center()
-            .gap(px(theme::space(2)))
-            .px(px(theme::space(3)))
-            .h(px(TOOLBAR_HEIGHT))
+            .gap(px(theme::space(1)))
+            .pl(px(lead))
+            .pr(px(theme::space(1)))
+            .h(px(TOP_BAR_HEIGHT))
             .flex_none()
-            .bg(theme.side)
-            .border_b_1()
-            .border_color(theme.line)
+            .bg(theme.bar)
+            .window_control_area(gpui::WindowControlArea::Drag)
             .when(IN_WINDOW_MENUS, |bar| {
                 bar.child(
                     div()
@@ -47,13 +110,78 @@ impl Browser {
                         .children(MenuName::ALL.map(|menu| self.menu_title(menu, cx))),
                 )
             })
-            .child(div().text_size(px(15.0)).child(folder))
-            .child(
-                div()
-                    .text_color(theme.ink_muted)
-                    .text_size(px(13.0))
-                    .child(self.status.clone()),
-            )
+            .when(!self.sidebar_visible, |bar| {
+                bar.child(circle_button(
+                    "show-sidebar",
+                    "dock_to_left",
+                    "Show sidebar",
+                    theme,
+                    cx.listener(|this, _, _, cx| this.toggle_sidebar(cx)),
+                ))
+            })
+            .child(circle_button(
+                "browse-grid-display-mode-toggle",
+                fit_glyph,
+                fit_label,
+                theme,
+                cx.listener(|this, _, _, cx| {
+                    this.fit = !this.fit;
+                    cx.notify();
+                }),
+            ))
+            .child(circle_button(
+                "multi-select-toggle",
+                select_glyph,
+                select_label,
+                theme,
+                cx.listener(|this, _, _, cx| this.toggle_select_mode(cx)),
+            ))
+    }
+
+    pub(crate) fn filter_chips(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = &self.theme;
+        div()
+            .id("grid-filter-bar")
+            .role(Role::RadioGroup)
+            .aria_label("Filter photos")
+            .flex()
+            .flex_none()
+            .gap(px(8.0))
+            .px(px(8.0))
+            .py(px(8.0))
+            .bg(theme.bar)
+            .children(GridFilter::ALL.map(|filter| {
+                let active = self.filter == filter;
+                hairline(
+                    div()
+                        .id(filter.label())
+                        .role(Role::RadioButton)
+                        .aria_label(filter.label())
+                        .aria_selected(active)
+                        .min_h(px(CHIP_HEIGHT))
+                        .px(px(10.0))
+                        .flex()
+                        .items_center()
+                        .rounded_full()
+                        .font_family(".SystemUIFont")
+                        .text_size(px(11.0))
+                        .font_weight(gpui::FontWeight::BOLD)
+                        .cursor_pointer()
+                        .map(|chip| {
+                            if active {
+                                chip.text_color(theme.marker)
+                                    .bg(theme.marker.opacity(0.22))
+                                    .border_color(theme.marker)
+                            } else {
+                                chip.text_color(theme.ink_muted)
+                                    .bg(theme.float)
+                                    .border_color(theme.line)
+                            }
+                        })
+                        .on_click(cx.listener(move |this, _, _, cx| this.set_filter(filter, cx)))
+                        .child(filter.label()),
+                )
+            }))
     }
 
     fn menu_title(&self, menu: MenuName, cx: &mut Context<Self>) -> AnyElement {

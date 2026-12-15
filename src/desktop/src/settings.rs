@@ -23,6 +23,10 @@ static TEMPORARIES: AtomicU64 = AtomicU64::new(0);
 #[serde(default)]
 pub struct Settings {
     pub last_folder: Option<PathBuf>,
+    /// The sidebar's top-level folders, in the order they were added.
+    pub folders: Vec<PathBuf>,
+    /// The grid filter chip last chosen, by its label.
+    pub grid_filter: Option<String>,
 }
 
 pub struct SettingsStore {

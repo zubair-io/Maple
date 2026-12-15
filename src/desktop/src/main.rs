@@ -1,17 +1,21 @@
 use std::{borrow::Cow, path::PathBuf, time::Instant};
 
-use gpui::{px, size, App, AppContext, Bounds, TaskExt, WindowBounds, WindowOptions};
+use gpui::{
+    point, px, size, App, AppContext, Bounds, TaskExt, TitlebarOptions, WindowBounds, WindowOptions,
+};
 use maple_desktop::{
     app::{cache_folder, Browser},
     commands, diag,
+    icons::Icons,
     probe::Probe,
     settings::{settings_folder, SettingsStore},
 };
 
-const LATO: [&[u8]; 3] = [
+const FONTS: [&[u8]; 4] = [
     include_bytes!("../../apple/Maple/Resources/Fonts/Lato-Regular.ttf"),
     include_bytes!("../../apple/Maple/Resources/Fonts/Lato-Light.ttf"),
     include_bytes!("../../apple/Maple/Resources/Fonts/Lato-Bold.ttf"),
+    include_bytes!("../../apple/Maple/Resources/Fonts/Merriweather-Bold.ttf"),
 ];
 const DEFAULT_SCROLL_SPEED: f32 = 3000.0;
 
@@ -59,45 +63,52 @@ fn main() {
             std::process::exit(2);
         }
     };
-    gpui_platform::application().run(move |cx: &mut App| {
-        let fonts = LATO.iter().map(|font| Cow::Borrowed(*font)).collect();
-        if let Err(error) = cx.text_system().add_fonts(fonts) {
-            diag::log(format!("could not load Lato: {error}"));
-        }
-        commands::bind_keys(cx);
-        if cfg!(target_os = "macos") {
-            cx.set_menus(commands::native_menus());
-        }
-        cx.on_app_quit(|_| async { diag::flush() }).detach();
-        let probe = arguments
-            .bench
-            .clone()
-            .map(|out| Probe::new(launched, out, arguments.speed));
-        let folder = arguments.folder.clone();
-        // A benchmark run neither reads nor rewrites the user's settings.
-        let settings = probe
-            .is_none()
-            .then(settings_folder)
-            .flatten()
-            .map(|folder| SettingsStore::in_folder(&folder));
-        let bounds = Bounds::centered(None, size(px(1440.0), px(900.0)), cx);
-        cx.open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                app_id: Some("app.justmaple.aperture".into()),
-                ..Default::default()
-            },
-            move |window, cx| {
-                cx.new(|cx| {
-                    let mut browser = Browser::new(probe, settings, window, cx);
-                    if let Some(folder) = folder.or_else(|| browser.last_folder()) {
-                        browser.open(&folder, window, cx);
-                    }
-                    browser
-                })
-            },
-        )
-        .detach_and_log_err(cx);
-        cx.activate(true);
-    });
+    gpui_platform::application()
+        .with_assets(Icons)
+        .run(move |cx: &mut App| {
+            let fonts = FONTS.iter().map(|font| Cow::Borrowed(*font)).collect();
+            if let Err(error) = cx.text_system().add_fonts(fonts) {
+                diag::log(format!("could not load Lato and Merriweather: {error}"));
+            }
+            commands::bind_keys(cx);
+            if cfg!(target_os = "macos") {
+                cx.set_menus(commands::native_menus());
+            }
+            cx.on_app_quit(|_| async { diag::flush() }).detach();
+            let probe = arguments
+                .bench
+                .clone()
+                .map(|out| Probe::new(launched, out, arguments.speed));
+            let folder = arguments.folder.clone();
+            // A benchmark run neither reads nor rewrites the user's settings.
+            let settings = probe
+                .is_none()
+                .then(settings_folder)
+                .flatten()
+                .map(|folder| SettingsStore::in_folder(&folder));
+            let bounds = Bounds::centered(None, size(px(1440.0), px(900.0)), cx);
+            cx.open_window(
+                WindowOptions {
+                    window_bounds: Some(WindowBounds::Windowed(bounds)),
+                    titlebar: Some(TitlebarOptions {
+                        title: Some("Maple".into()),
+                        appears_transparent: true,
+                        traffic_light_position: Some(point(px(18.0), px(18.0))),
+                    }),
+                    app_id: Some("app.justmaple.aperture".into()),
+                    ..Default::default()
+                },
+                move |window, cx| {
+                    cx.new(|cx| {
+                        let mut browser = Browser::new(probe, settings, window, cx);
+                        if let Some(folder) = folder.or_else(|| browser.last_folder()) {
+                            browser.open(&folder, window, cx);
+                        }
+                        browser
+                    })
+                },
+            )
+            .detach_and_log_err(cx);
+            cx.activate(true);
+        });
 }

@@ -9,11 +9,18 @@ use gpui::{
 use crate::{
     app::{free, Browser, Mode},
     badges, culling,
-    preview::PREVIEW_PANE_WIDTH,
+    icons::icon,
     selection::Extend,
-    theme,
+    sidebar::SIDEBAR_WIDTH,
     tiles::Tile,
 };
+
+/// PhotoGrid.swift on the Mac: adaptive columns at least 180 pt wide, 4 pt apart,
+/// inside 8 pt of padding; ThumbnailImage clips each square to a 4 pt radius.
+const MIN_COLUMN: f32 = 180.0;
+const GAP: f32 = 4.0;
+const PADDING: f32 = 8.0;
+const TILE_RADIUS: f32 = 4.0;
 
 pub struct Layout {
     pub columns: usize,
@@ -21,18 +28,26 @@ pub struct Layout {
     pub gap: f32,
 }
 
-/// As many `grid_column`-wide columns as fit, each stretched to fill the row.
+/// As many columns of at least `MIN_COLUMN` as fit, each stretched to fill the row,
+/// like SwiftUI's `GridItem(.adaptive(minimum: 180), spacing: 4)`.
 pub fn layout(width: f32) -> Layout {
-    let column = theme::panorama("grid_column");
-    let gap = theme::panorama("grid_gap");
-    let columns = (((width + gap) / (column + gap)).floor() as usize).max(1);
-    let tile = ((width - gap * (columns - 1) as f32) / columns as f32).floor();
-    Layout { columns, tile, gap }
+    let columns = (((width + GAP) / (MIN_COLUMN + GAP)).floor() as usize).max(1);
+    let tile = ((width - GAP * (columns - 1) as f32) / columns as f32).floor();
+    Layout {
+        columns,
+        tile,
+        gap: GAP,
+    }
 }
 
 impl Browser {
     pub(crate) fn grid(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let width = f32::from(window.viewport_size().width) - PREVIEW_PANE_WIDTH;
+        let sidebar = if self.sidebar_visible {
+            SIDEBAR_WIDTH
+        } else {
+            0.0
+        };
+        let width = f32::from(window.viewport_size().width) - sidebar - PADDING * 2.0;
         let Layout { columns, tile, gap } = layout(width);
         self.columns = columns;
         self.drive_bench(window, cx);
@@ -45,15 +60,18 @@ impl Browser {
         let stretch = self
             .elastic
             .displacement(f32::from(window.viewport_size().height));
-        let rows = self.photos.len().div_ceil(columns);
-        let count = self.photos.len();
+        let rows = self.shown.len().div_ceil(columns);
+        let count = self.shown.len();
         div()
             .id("grid-pane")
             .role(Role::ListBox)
             .aria_label(format!("{count} photos"))
             .flex_1()
-            .h_full()
+            .min_h_0()
+            .w_full()
             .overflow_hidden()
+            .px(px(PADDING))
+            .pt(px(PADDING))
             .bg(self.theme.base)
             .on_scroll(
                 cx.listener(|this, event: &ScrollEvent, window, cx| {
@@ -183,11 +201,11 @@ impl Browser {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
-        let count = self.photos.len();
+        let count = self.shown.len();
         let visible = (rows.start * columns).min(count)..(rows.end * columns).min(count);
         let page = visible.len().max(columns);
         if let Some(tiles) = self.tiles.as_mut() {
-            let evicted = tiles.want(visible.clone(), page, count);
+            let evicted = tiles.want(visible.clone(), page, &self.shown);
             free(window, evicted);
         }
         self.frame_visible = visible.len();
@@ -196,7 +214,7 @@ impl Browser {
         let built: Vec<AnyElement> = rows
             .map(|row| {
                 let cells: Vec<AnyElement> = (row * columns..((row + 1) * columns).min(count))
-                    .map(|index| self.cell(index, tile, window, cx))
+                    .map(|position| self.cell(position, tile, window, cx))
                     .collect();
                 div()
                     .flex()
@@ -214,31 +232,51 @@ impl Browser {
 
     fn cell(
         &mut self,
-        index: usize,
+        position: usize,
         tile: f32,
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        let index = self.shown[position];
         let theme = &self.theme;
-        let (photo_bg, selected_border, ink_muted) = (theme.photo, theme.marker, theme.ink_muted);
+        let (empty_bg, ink_muted, white) = (theme.float, theme.ink_muted, theme.ink);
         let culling = self.culling.get(index).cloned().unwrap_or_default();
-        let rejected = culling.flag == maple_sidecar::Flag::Reject;
-        let badges = badges::overlay(theme, &culling);
+        let badges = badges::rating_flags(theme, &culling);
         let selected = self.selection.contains(index);
+        let checkmark = self.select_mode.then(|| {
+            let (glyph, disc) = if selected {
+                ("check_circle_filled", theme.marker)
+            } else {
+                ("radio_button_unchecked", gpui::black().opacity(0.45))
+            };
+            div()
+                .absolute()
+                .top(px(6.0))
+                .right(px(6.0))
+                .rounded_full()
+                .bg(disc)
+                .child(icon(glyph, 24.0, white))
+        });
+        let fit = if self.fit {
+            ObjectFit::Contain
+        } else {
+            ObjectFit::Cover
+        };
         let name = self.photos[index].name.clone();
         let spoken = culling::spoken(&name, self.culling.get(index));
         let content: AnyElement = match self.tiles.as_mut().map(|tiles| tiles.tile(index)) {
             Some(Tile::Ready(pixels)) => img(ImageSource::Render(pixels.image.clone()))
                 .size_full()
-                .object_fit(ObjectFit::Contain)
+                .object_fit(fit)
                 .into_any_element(),
             Some(Tile::Failed) => {
                 self.frame_failed += 1;
                 div()
-                    .p(px(theme::space(1)))
-                    .text_size(px(13.0))
-                    .text_color(ink_muted)
-                    .child(format!("{name}\nNo preview"))
+                    .size_full()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .child(icon("photo", 16.0, ink_muted))
                     .into_any_element()
             }
             Some(Tile::Pending) | None => {
@@ -251,38 +289,32 @@ impl Browser {
             .role(Role::ListBoxOption)
             .aria_label(spoken)
             .aria_selected(selected)
-            .aria_position_in_set(index + 1)
-            .aria_size_of_set(self.photos.len())
+            .aria_position_in_set(position + 1)
+            .aria_size_of_set(self.shown.len())
             .size(px(tile))
             .flex_none()
             .relative()
             .overflow_hidden()
-            .bg(photo_bg)
-            .when(selected, |cell| {
-                cell.border_2().border_color(selected_border)
-            })
+            .rounded(px(TILE_RADIUS))
+            .bg(empty_bg)
             .cursor_pointer()
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                 let modifiers = event.modifiers();
                 let extend = if modifiers.shift {
                     Extend::Range
-                } else if modifiers.secondary(cx) {
+                } else if this.select_mode || modifiers.secondary(cx) {
                     Extend::Toggle
                 } else {
                     Extend::Replace
                 };
                 this.choose(index, extend, window, cx);
-                if event.click_count() == 2 && extend == Extend::Replace {
+                if extend == Extend::Replace {
                     this.show(Mode::Preview, cx);
                 }
             }))
-            .child(
-                div()
-                    .size_full()
-                    .when(rejected, |photo| photo.opacity(0.4))
-                    .child(content),
-            )
+            .child(content)
             .children(badges)
+            .children(checkmark)
             .into_any_element()
     }
 }
@@ -292,10 +324,11 @@ mod tests {
     use super::layout;
 
     #[test]
-    fn columns_fill_the_width_at_the_airport_column_size() {
-        let fitted = layout(1000.0);
-        assert_eq!(fitted.columns, 5);
-        assert!(fitted.tile >= 166.0);
+    fn columns_match_the_mac_apps_adaptive_grid() {
+        let mac_window = layout(1280.0 - 220.0 - 16.0);
+        assert_eq!(mac_window.columns, 5);
+        assert!((mac_window.tile - 205.0).abs() < 1.0);
+        assert_eq!(layout(180.0).columns, 1);
         assert_eq!(layout(100.0).columns, 1);
     }
 }
