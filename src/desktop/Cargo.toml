@@ -38,6 +38,16 @@ windows = { version = "0.58", features = [
     "Win32_Graphics_Dxgi_Common",
 ] }
 
+[target.'cfg(target_os = "macos")'.dev-dependencies]
+# The zero-copy canvas (#6518) builds IOSurface textures on wgpu-hal 23's Metal device (metal-rs
+# 0.29) and hands their pixel buffers to GPUI's objc2 Metal renderer.
+metal = "0.29"
+objc2 = "0.6"
+objc2-core-foundation = { version = "0.3", features = ["CFDictionary", "CFNumber", "CFString"] }
+objc2-core-video = { version = "0.3", features = ["CVBuffer", "CVImageBuffer", "CVPixelBuffer", "CVReturn", "objc2-io-surface"] }
+objc2-io-surface = "0.3"
+objc2-metal = { version = "0.3", features = ["MTLDevice", "MTLTexture", "MTLResource", "MTLPixelFormat", "objc2-io-surface"] }
+
 [target.'cfg(target_os = "linux")'.dev-dependencies]
 # The zero-copy canvas (#6520) opens raw-gpu's Vulkan device itself; wgpu-hal 23 uses ash 0.38.
 ash = "0.38"

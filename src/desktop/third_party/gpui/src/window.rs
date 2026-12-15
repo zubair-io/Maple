@@ -6048,6 +6048,36 @@ impl Window {
             bounds,
             content_mask,
             image_buffer,
+            release: None,
+        });
+    }
+
+    /// Paint a frame of a surface that another GPU producer renders into (an
+    /// IOSurface-backed `32BGRA` or `64RGBAHalf` pixel buffer) into the scene for
+    /// the next frame at the current z-index, without copying it. The renderer
+    /// raises `release.released` once it has finished drawing the frame; see
+    /// [`crate::SurfaceRelease`].
+    ///
+    /// This method should only be called as part of the paint phase of element drawing.
+    #[cfg(any(target_os = "macos", target_os = "ios"))]
+    pub fn paint_shared_surface(
+        &mut self,
+        bounds: Bounds<Pixels>,
+        image_buffer: CFRetained<CVPixelBuffer>,
+        release: crate::SurfaceRelease,
+    ) {
+        use crate::PaintSurface;
+
+        self.invalidator.debug_assert_paint();
+
+        let bounds = self.snap_bounds(bounds);
+        let content_mask = self.snapped_content_mask();
+        self.next_frame.scene.insert_primitive(PaintSurface {
+            order: 0,
+            bounds,
+            content_mask,
+            image_buffer,
+            release: Some(release),
         });
     }
 

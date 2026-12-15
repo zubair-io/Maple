@@ -26,6 +26,13 @@ use windows::Win32::{
     },
 };
 
+/// One frame for [`paint`].
+pub type Frame = SharedTextureFrame;
+
+pub fn paint(window: &mut gpui::Window, bounds: gpui::Bounds<gpui::Pixels>, frame: Frame) {
+    window.paint_shared_texture(bounds, frame);
+}
+
 /// Three slots: GPUI may still be drawing one while the newest waits to be drawn.
 const SLOTS: usize = 3;
 

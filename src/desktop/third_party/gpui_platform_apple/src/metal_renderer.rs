@@ -13,7 +13,9 @@ use objc2_core_graphics::{CGColorSpace, kCGColorSpaceDisplayP3};
 use objc2_core_video::{
     CVMetalTexture, CVMetalTextureCache, CVMetalTextureGetTexture, CVPixelBufferGetHeight,
     CVPixelBufferGetHeightOfPlane, CVPixelBufferGetPixelFormatType, CVPixelBufferGetWidth,
-    CVPixelBufferGetWidthOfPlane, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, kCVReturnSuccess,
+    CVPixelBufferGetWidthOfPlane, kCVPixelFormatType_32BGRA,
+    kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, kCVPixelFormatType_64RGBAHalf,
+    kCVReturnSuccess,
 };
 use objc2_foundation::{NSRange, NSString};
 #[cfg(any(test, feature = "bench-support"))]
@@ -136,6 +138,8 @@ pub struct MetalRenderer {
     monochrome_sprites_pipeline_state: Retained<ProtocolObject<dyn MTLRenderPipelineState>>,
     polychrome_sprites_pipeline_state: Retained<ProtocolObject<dyn MTLRenderPipelineState>>,
     surfaces_pipeline_state: Retained<ProtocolObject<dyn MTLRenderPipelineState>>,
+    /// Draws one-plane RGB surfaces (`32BGRA`, `64RGBAHalf`) that another GPU producer renders.
+    rgb_surfaces_pipeline_state: Retained<ProtocolObject<dyn MTLRenderPipelineState>>,
     native_views_pipeline_state: Retained<ProtocolObject<dyn MTLRenderPipelineState>>,
     depth_write_state: Retained<ProtocolObject<dyn MTLDepthStencilState>>,
     depth_test_state: Retained<ProtocolObject<dyn MTLDepthStencilState>>,
@@ -352,6 +356,15 @@ impl MetalRenderer {
             MTLPixelFormat::BGRA8Unorm,
             true,
         )?;
+        let rgb_surfaces_pipeline_state = build_pipeline_state(
+            &device,
+            &library,
+            "rgb_surfaces",
+            "surface_vertex",
+            "rgb_surface_fragment",
+            MTLPixelFormat::BGRA8Unorm,
+            true,
+        )?;
         // Blending is off so that the transparent output replaces what was drawn beneath it.
         let native_views_pipeline_state = build_pipeline_state(
             &device,
@@ -403,6 +416,7 @@ impl MetalRenderer {
             monochrome_sprites_pipeline_state,
             polychrome_sprites_pipeline_state,
             surfaces_pipeline_state,
+            rgb_surfaces_pipeline_state,
             native_views_pipeline_state,
             depth_write_state,
             depth_test_state,
@@ -542,14 +556,26 @@ impl MetalRenderer {
 
         let instance_buffer_pool = self.instance_buffer_pool.clone();
         let atlas_frame = self.sprite_atlas.begin_frame();
+        // Shared surfaces go back to their producers once this frame's reads are done.
+        let releases: Vec<_> = scene
+            .surfaces
+            .iter()
+            .filter_map(|surface| surface.release.clone())
+            .collect();
         let frame_resources = Cell::new(Some((writer.finish(), surface_textures, atlas_frame)));
         let block = RcBlock::new(
             move |_: ptr::NonNull<ProtocolObject<dyn MTLCommandBuffer>>| {
-                if let Some((instance_buffer, _surface_textures, atlas_frame)) =
+                if let Some((instance_buffer, surface_textures, atlas_frame)) =
                     frame_resources.take()
                 {
                     drop(atlas_frame);
+                    drop(surface_textures);
                     instance_buffer_pool.lock().release(instance_buffer);
+                }
+                for release in &releases {
+                    release
+                        .released
+                        .fetch_max(release.value, std::sync::atomic::Ordering::Release);
                 }
             },
         );
@@ -1212,40 +1238,54 @@ impl MetalRenderer {
             );
 
             let pixel_format = CVPixelBufferGetPixelFormatType(image_buffer);
+            let rgb_format = if pixel_format == kCVPixelFormatType_32BGRA {
+                Some(MTLPixelFormat::BGRA8Unorm)
+            } else if pixel_format == kCVPixelFormatType_64RGBAHalf {
+                Some(MTLPixelFormat::RGBA16Float)
+            } else {
+                None
+            };
+            if let Some(format) = rgb_format {
+                let texture = self.surface_texture(image_buffer, format, 0)?;
+                let metal_texture =
+                    CVMetalTextureGetTexture(&texture).context("retrieving surface Metal texture")?;
+                command_encoder.setRenderPipelineState(&self.rgb_surfaces_pipeline_state);
+                // SAFETY: The size is copied from a live value and the texture matches the
+                // shader's slot. The frame completion handler retains the CoreVideo wrapper
+                // until GPU reads finish.
+                unsafe {
+                    command_encoder.setVertexBytes_length_atIndex(
+                        ptr::NonNull::from(&texture_size).cast(),
+                        mem::size_of_val(&texture_size),
+                        SurfaceInputIndex::TextureSize as usize,
+                    );
+                    command_encoder.setFragmentTexture_atIndex(
+                        Some(&metal_texture),
+                        SurfaceInputIndex::YTexture as usize,
+                    );
+                }
+                surface_textures.push(texture);
+                // SAFETY: This draws one instance within the uploaded scene's surface range.
+                unsafe {
+                    command_encoder
+                        .drawPrimitives_vertexStart_vertexCount_instanceCount_baseInstance(
+                            MTLPrimitiveType::TriangleStrip,
+                            0,
+                            4,
+                            1,
+                            first_surface + index,
+                        );
+                }
+                continue;
+            }
             anyhow::ensure!(
                 pixel_format == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange,
                 "unsupported surface pixel format: {pixel_format:#x}"
             );
+            command_encoder.setRenderPipelineState(&self.surfaces_pipeline_state);
 
-            let plane_texture = |plane, format| -> Result<CFRetained<CVMetalTexture>> {
-                let width = CVPixelBufferGetWidthOfPlane(image_buffer, plane);
-                let height = CVPixelBufferGetHeightOfPlane(image_buffer, plane);
-                let mut texture = ptr::null_mut();
-                // SAFETY: The buffer has two planes matching these formats and dimensions, and the output pointer is writable.
-                let status = unsafe {
-                    CVMetalTextureCache::create_texture_from_image(
-                        None,
-                        &self.core_video_texture_cache,
-                        image_buffer,
-                        None,
-                        format,
-                        width,
-                        height,
-                        plane,
-                        ptr::NonNull::from(&mut texture),
-                    )
-                };
-                anyhow::ensure!(
-                    status == kCVReturnSuccess,
-                    "creating CoreVideo Metal texture for plane {plane}: status {status}"
-                );
-                let texture =
-                    ptr::NonNull::new(texture).context("retrieving CoreVideo Metal texture")?;
-                // SAFETY: The successful create call transfers ownership of this non-null texture.
-                Ok(unsafe { CFRetained::from_raw(texture) })
-            };
-            let y_texture = plane_texture(0, MTLPixelFormat::R8Unorm)?;
-            let cb_cr_texture = plane_texture(1, MTLPixelFormat::RG8Unorm)?;
+            let y_texture = self.surface_texture(image_buffer, MTLPixelFormat::R8Unorm, 0)?;
+            let cb_cr_texture = self.surface_texture(image_buffer, MTLPixelFormat::RG8Unorm, 1)?;
             let y_metal_texture =
                 CVMetalTextureGetTexture(&y_texture).context("retrieving luma Metal texture")?;
             let cb_cr_metal_texture = CVMetalTextureGetTexture(&cb_cr_texture)
@@ -1282,6 +1322,50 @@ impl MetalRenderer {
             }
         }
         Ok(())
+    }
+
+    /// A Metal texture over one plane of a surface's pixel buffer, through CoreVideo's cache.
+    fn surface_texture(
+        &self,
+        image_buffer: &objc2_core_video::CVPixelBuffer,
+        format: MTLPixelFormat,
+        plane: usize,
+    ) -> Result<CFRetained<CVMetalTexture>> {
+        let planar = objc2_core_video::CVPixelBufferIsPlanar(image_buffer);
+        let (width, height) = if planar {
+            (
+                CVPixelBufferGetWidthOfPlane(image_buffer, plane),
+                CVPixelBufferGetHeightOfPlane(image_buffer, plane),
+            )
+        } else {
+            (
+                CVPixelBufferGetWidth(image_buffer),
+                CVPixelBufferGetHeight(image_buffer),
+            )
+        };
+        let mut texture = ptr::null_mut();
+        // SAFETY: The caller names a plane and format the buffer holds, with its dimensions, and
+        // the output pointer is writable.
+        let status = unsafe {
+            CVMetalTextureCache::create_texture_from_image(
+                None,
+                &self.core_video_texture_cache,
+                image_buffer,
+                None,
+                format,
+                width,
+                height,
+                plane,
+                ptr::NonNull::from(&mut texture),
+            )
+        };
+        anyhow::ensure!(
+            status == kCVReturnSuccess,
+            "creating CoreVideo Metal texture for plane {plane}: status {status}"
+        );
+        let texture = ptr::NonNull::new(texture).context("retrieving CoreVideo Metal texture")?;
+        // SAFETY: The successful create call transfers ownership of this non-null texture.
+        Ok(unsafe { CFRetained::from_raw(texture) })
     }
 }
 
@@ -1841,6 +1925,7 @@ mod tests {
             bounds,
             content_mask: ContentMask { bounds },
             image_buffer: image_buffer.clone(),
+            release: None,
         });
         drop(image_buffer);
         scene.finish();

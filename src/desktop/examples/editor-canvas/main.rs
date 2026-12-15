@@ -1,7 +1,7 @@
 //! Editor canvas spike (#6489): a live `raw-gpu` develop inside a GPUI window, read back each tick.
 //!
 //! Usage: editor-canvas <raw> [--long-edge 1600] [--ticks 120] [--cpu-ticks 6] [--bench out.json]
-//!        [--zero-copy]   (Windows and Linux)
+//!        [--zero-copy]   (Windows, Linux and macOS)
 //!
 //! A worker thread owns the GPU session. Each tick moves Exposure, develops,
 //! reads the frame back and hands it to the window; the next tick starts only
@@ -11,10 +11,14 @@ mod canvas;
 mod report;
 #[cfg(target_os = "linux")]
 mod shared_linux;
+#[cfg(target_os = "macos")]
+mod shared_macos;
 #[cfg(target_os = "windows")]
 mod shared_windows;
 #[cfg(target_os = "linux")]
 use shared_linux as shared;
+#[cfg(target_os = "macos")]
+use shared_macos as shared;
 #[cfg(target_os = "windows")]
 use shared_windows as shared;
 
@@ -142,9 +146,9 @@ fn worker(arguments: &Arguments, messages: Sender<Message>, drawn: Receiver<()>)
 #[derive(Clone)]
 enum Shown {
     Image(Arc<RenderImage>),
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
     Shared {
-        frame: gpui::SharedTextureFrame,
+        frame: shared::Frame,
         dims: (u32, u32),
     },
 }
@@ -190,7 +194,7 @@ impl Spike {
                             .expect("frame sized from its texture");
                         Shown::Image(Arc::new(RenderImage::new(vec![image::Frame::new(buffer)])))
                     }
-                    #[cfg(any(target_os = "windows", target_os = "linux"))]
+                    #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
                     Pixels::Shared(shared) => Shown::Shared {
                         frame: shared,
                         dims: (frame.width, frame.height),
@@ -247,11 +251,11 @@ impl Render for Spike {
                 .size_full()
                 .object_fit(ObjectFit::Contain)
                 .into_any_element(),
-            #[cfg(any(target_os = "windows", target_os = "linux"))]
+            #[cfg(any(target_os = "windows", target_os = "linux", target_os = "macos"))]
             Some(Shown::Shared { frame, dims }) => gpui::canvas(
                 |_, _, _| {},
                 move |bounds, _, window, _| {
-                    window.paint_shared_texture(contain(bounds, dims), frame);
+                    shared::paint(window, contain(bounds, dims), frame);
                 },
             )
             .size_full()
