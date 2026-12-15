@@ -48,6 +48,7 @@ libc = "0.2"
 
 [patch.crates-io]
 gpui = { path = "third_party/gpui" }
+gpui_platform_apple = { path = "third_party/gpui_platform_apple" }
 gpui_renderer_d3d11 = { path = "third_party/gpui_renderer_d3d11" }
 gpui_renderer_wgpu = { path = "third_party/gpui_renderer_wgpu" }
 rawler = { path = "../raw-pipeline/third_party/rawler" }
