@@ -7,6 +7,7 @@ mod chrome;
 pub mod commands;
 pub mod culling;
 pub mod diag;
+pub mod editor;
 mod elastic;
 mod filter;
 mod fling;

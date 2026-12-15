@@ -3409,6 +3409,7 @@ dependencies = [
  "image",
  "libc",
  "maple-browse",
+ "maple-gpu-preview",
  "maple-sidecar",
  "pollster",
  "raw-core",
@@ -3416,6 +3417,16 @@ dependencies = [
  "rawler",
  "serde",
  "serde_json",
+ "tempfile",
+ "wgpu 23.0.1",
+]
+
+[[package]]
+name = "maple-gpu-preview"
+version = "0.1.0"
+dependencies = [
+ "raw-core",
+ "raw-gpu",
  "wgpu 23.0.1",
  "windows 0.58.0",
 ]
