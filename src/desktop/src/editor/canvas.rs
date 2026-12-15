@@ -150,16 +150,17 @@ impl Source {
         })
     }
 
-    /// The long edge to develop at so the cropped photo fills `viewport` (device
-    /// pixels) without exceeding its native size, in 32 px steps.
+    /// The long edge to develop at so the cropped photo fits `viewport` (device
+    /// pixels) exactly, without exceeding its native size: the canvas draws a sharp
+    /// frame pixel for pixel, so a rounded-up edge would be cut or resampled.
     pub fn viewport_edge(&self, model: &AdjustmentModel, viewport: (u32, u32)) -> u32 {
         let (width, height) = self.display;
         let (crop_width, crop_height) = CropPresentation::new(&model.crop, width, height).dims;
         let fit = (viewport.0 as f32 / crop_width.max(1) as f32)
             .min(viewport.1 as f32 / crop_height.max(1) as f32)
             .min(1.0);
-        let edge = (width.max(height) as f32 * fit).round() as u32;
-        edge.next_multiple_of(32).min(width.max(height).max(1))
+        let edge = (width.max(height) as f32 * fit).floor() as u32;
+        edge.clamp(1, width.max(height).max(1))
     }
 }
 
@@ -181,7 +182,7 @@ mod tests {
         let landscape = source((6000, 4000));
         let model = AdjustmentModel::default();
         assert_eq!(landscape.viewport_edge(&model, (1600, 1200)), 1600);
-        assert_eq!(landscape.viewport_edge(&model, (3000, 1000)), 1504);
+        assert_eq!(landscape.viewport_edge(&model, (3000, 1000)), 1500);
         assert_eq!(landscape.viewport_edge(&model, (20_000, 20_000)), 6000);
         let cropped = AdjustmentModel {
             crop: raw_core::types::Crop {
@@ -191,7 +192,7 @@ mod tests {
             },
             ..AdjustmentModel::default()
         };
-        assert_eq!(landscape.viewport_edge(&cropped, (1500, 2000)), 3008);
+        assert_eq!(landscape.viewport_edge(&cropped, (1500, 2000)), 3000);
     }
 
     #[test]

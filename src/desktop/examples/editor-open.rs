@@ -23,8 +23,10 @@ use raw_core::types::adjustment::AdjustmentModel;
 fn save(frame: &Frame, path: &std::path::Path) -> Result<(), String> {
     let bgra = frame.image.as_bytes(0).ok_or("frame has no pixels")?;
     let rgb = bgra
-        .chunks_exact(4)
-        .flat_map(|p| [p[2], p[1], p[0]])
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .flat_map(|&[blue, green, red, _]| [red, green, blue])
         .collect();
     image::RgbImage::from_raw(frame.size.0, frame.size.1, rgb)
         .ok_or("frame size")?
