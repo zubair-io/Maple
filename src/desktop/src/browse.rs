@@ -37,6 +37,7 @@ impl Browser {
 
     pub(crate) fn set_filter(&mut self, filter: GridFilter, cx: &mut Context<Self>) {
         self.filter = filter;
+        self.grid_menu.open = None;
         self.selection.clear();
         self.refilter();
         self.scroll = UniformListScrollHandle::new();
@@ -55,6 +56,7 @@ impl Browser {
 
     pub(crate) fn toggle_select_mode(&mut self, cx: &mut Context<Self>) {
         self.select_mode = !self.select_mode;
+        self.grid_menu.open = None;
         // As on the Mac, multi-select starts with nothing checked and ends back on one photo.
         if self.select_mode {
             self.selection.clear_chosen();
@@ -233,6 +235,8 @@ impl Browser {
                     .child(body)
                     .children(self.error_banner(cx)),
             )
+            .children(self.selection_bar(cx))
+            .children(self.context_menu(cx))
             .into_any_element()
     }
 }

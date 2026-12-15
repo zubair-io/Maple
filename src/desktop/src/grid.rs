@@ -3,7 +3,7 @@ use std::{ops::Range, time::Instant};
 
 use gpui::{
     accesskit::Role, div, img, point, prelude::*, px, uniform_list, AnyElement, ClickEvent,
-    Context, ImageSource, ObjectFit, ScrollEvent, Window,
+    Context, ImageSource, MouseButton, MouseDownEvent, ObjectFit, ScrollEvent, Window,
 };
 
 use crate::{
@@ -333,6 +333,12 @@ impl Browser {
                 this.choose(index, Extend::Replace, window, cx);
                 this.show(Mode::Preview, cx);
             }))
+            .on_mouse_down(
+                MouseButton::Right,
+                cx.listener(move |this, event: &MouseDownEvent, _, cx| {
+                    this.open_context_menu(index, event, cx);
+                }),
+            )
             .child(content)
             .children(badges)
             .children(checkmark)
