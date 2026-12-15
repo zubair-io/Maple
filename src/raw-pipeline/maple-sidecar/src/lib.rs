@@ -242,9 +242,21 @@ impl SidecarStore {
         // Record the publication even if directory durability fails: the
         // next retry must compare against the bytes actually on disk.
         published(self);
-        fs::File::open(parent)?.sync_all()?;
+        sync_directory(&parent)?;
         Ok(())
     }
+}
+
+/// Makes the rename durable. Windows can't open a directory as a file (Access is denied)
+/// and makes a rename durable with the file itself, so there is nothing to sync there.
+#[cfg(unix)]
+fn sync_directory(folder: &Path) -> std::io::Result<()> {
+    fs::File::open(folder)?.sync_all()
+}
+
+#[cfg(not(unix))]
+fn sync_directory(_folder: &Path) -> std::io::Result<()> {
+    Ok(())
 }
 
 /// Held by every in-process writer of a sidecar across its final comparison
