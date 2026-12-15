@@ -36,6 +36,9 @@ icons!(
     "flag_filled",
     "star",
     "star_filled",
+    "minimize",
+    "crop_square",
+    "filter_none",
 );
 
 pub struct Icons;
