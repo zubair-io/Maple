@@ -143,7 +143,7 @@ impl Browser {
             .filter_map(|index| self.photos.get(index)?.sidecar_target())
             .collect();
         for sidecar in sidecars {
-            for index in self.backed_by(&sidecar) {
+            for index in self.backed_by(&sidecar).to_vec() {
                 self.culling[index] = change.applied_to(&self.culling[index]);
                 self.changed_since_read.insert(index);
             }
@@ -156,15 +156,8 @@ impl Browser {
         cx.notify();
     }
 
-    fn backed_by(&self, sidecar: &Path) -> Vec<usize> {
-        self.photos
-            .iter()
-            .enumerate()
-            .filter(|(index, photo)| {
-                *index < self.culling.len() && photo.sidecar_target().as_deref() == Some(sidecar)
-            })
-            .map(|(index, _)| index)
-            .collect()
+    fn backed_by(&self, sidecar: &Path) -> &[usize] {
+        self.by_sidecar.get(sidecar).map_or(&[], Vec::as_slice)
     }
 
     pub(crate) fn adopt_written(&mut self, written: Written, cx: &mut Context<Self>) {
@@ -178,7 +171,7 @@ impl Browser {
                 false
             }
         };
-        let backed = self.backed_by(&written.sidecar);
+        let backed = self.backed_by(&written.sidecar).to_vec();
         let Some(&first) = backed.first() else {
             return;
         };
