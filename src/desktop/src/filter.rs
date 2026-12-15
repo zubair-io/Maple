@@ -1,5 +1,7 @@
 //! The grid's filter chips, with the Apple app's labels and rules (GridFilter.swift and
 //! BrowseViewModel+GridFilter.swift): which photos each one keeps.
+use std::{collections::HashSet, path::PathBuf};
+
 use maple_sidecar::Flag;
 
 use crate::{culling::Culling, library::Photo};
@@ -33,28 +35,52 @@ impl GridFilter {
         }
     }
 
-    pub fn from_label(label: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|filter| filter.label() == label)
+    /// The value the Mac app saves for the filter (GridFilter's raw value).
+    pub fn key(self) -> &'static str {
+        match self {
+            GridFilter::All => "all",
+            GridFilter::Picks => "picks",
+            GridFilter::Rejected => "rejected",
+            GridFilter::FourStars => "4stars",
+            GridFilter::Edited => "edited",
+        }
+    }
+
+    pub fn from_key(key: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|filter| filter.key() == key)
     }
 
     /// Edited means the photo has a sidecar at all, as on the Apple app.
-    pub fn keeps(self, photo: &Photo, culling: &Culling) -> bool {
+    pub fn keeps(self, has_sidecar: bool, culling: &Culling) -> bool {
         match self {
             GridFilter::All => true,
             GridFilter::Picks => culling.flag == Flag::Pick,
             GridFilter::Rejected => culling.flag == Flag::Reject,
             GridFilter::FourStars => culling.rating >= 4,
-            GridFilter::Edited => photo.sidecar.is_some() || culling.edited,
+            GridFilter::Edited => has_sidecar || culling.edited,
         }
     }
 
-    /// The photo indices the grid shows, in folder order.
-    pub fn shown(self, photos: &[Photo], culling: &[Culling]) -> Vec<usize> {
+    /// The photo indices the grid shows, in folder order. `written` holds the sidecars
+    /// saved since the folder was listed, which `Photo::sidecar` doesn't know about yet.
+    pub fn shown(
+        self,
+        photos: &[Photo],
+        culling: &[Culling],
+        written: &HashSet<PathBuf>,
+    ) -> Vec<usize> {
         photos
             .iter()
             .enumerate()
             .filter(|(index, photo)| {
-                self.keeps(photo, culling.get(*index).unwrap_or(&Culling::default()))
+                let has_sidecar = photo.sidecar.is_some()
+                    || photo
+                        .sidecar_target()
+                        .is_some_and(|sidecar| written.contains(&sidecar));
+                self.keeps(
+                    has_sidecar,
+                    culling.get(*index).unwrap_or(&Culling::default()),
+                )
             })
             .map(|(index, _)| index)
             .collect()
@@ -81,10 +107,10 @@ mod tests {
     #[test]
     fn each_chip_keeps_what_the_apple_app_keeps() {
         let photos = [
-            photo("a", false),
-            photo("b", true),
-            photo("c", true),
-            photo("d", false),
+            photo("a.dng", false),
+            photo("b.dng", true),
+            photo("c.dng", true),
+            photo("d.dng", false),
         ];
         let culling = [
             Culling::default(),
@@ -104,18 +130,33 @@ mod tests {
                 ..Culling::default()
             },
         ];
-        assert_eq!(GridFilter::All.shown(&photos, &culling), [0, 1, 2, 3]);
-        assert_eq!(GridFilter::Picks.shown(&photos, &culling), [1]);
-        assert_eq!(GridFilter::Rejected.shown(&photos, &culling), [2]);
-        assert_eq!(GridFilter::FourStars.shown(&photos, &culling), [1, 3]);
-        assert_eq!(GridFilter::Edited.shown(&photos, &culling), [1, 2, 3]);
+        let none = HashSet::new();
+        assert_eq!(
+            GridFilter::All.shown(&photos, &culling, &none),
+            [0, 1, 2, 3]
+        );
+        assert_eq!(GridFilter::Picks.shown(&photos, &culling, &none), [1]);
+        assert_eq!(GridFilter::Rejected.shown(&photos, &culling, &none), [2]);
+        assert_eq!(
+            GridFilter::FourStars.shown(&photos, &culling, &none),
+            [1, 3]
+        );
+        assert_eq!(
+            GridFilter::Edited.shown(&photos, &culling, &none),
+            [1, 2, 3]
+        );
+        let first_saved = HashSet::from([photos[0].sidecar_target().unwrap()]);
+        assert_eq!(
+            GridFilter::Edited.shown(&photos, &culling, &first_saved),
+            [0, 1, 2, 3]
+        );
     }
 
     #[test]
-    fn labels_round_trip() {
+    fn saved_keys_round_trip() {
         for filter in GridFilter::ALL {
-            assert_eq!(GridFilter::from_label(filter.label()), Some(filter));
+            assert_eq!(GridFilter::from_key(filter.key()), Some(filter));
         }
-        assert_eq!(GridFilter::from_label("nope"), None);
+        assert_eq!(GridFilter::from_key("4+ stars"), None);
     }
 }

@@ -35,7 +35,9 @@ impl Browser {
     ) {
         let size = if rows { self.row_step() } else { 1 };
         let delta = if forward { size } else { -size };
-        self.step(delta, extend, window, cx);
+        // Left and Right wrap round the ends, as on the Mac; rows and Shift ranges stop.
+        let wrap = !rows && extend == Extend::Replace;
+        self.step(delta, extend, wrap, window, cx);
     }
 
     pub(crate) fn movement_actions(&self, root: Div, cx: &mut Context<Self>) -> Div {
@@ -184,6 +186,7 @@ impl Browser {
                 for index in backed {
                     self.culling[index] = culling.clone();
                 }
+                self.written_sidecars.insert(written.sidecar.clone());
             }
             Err(error) => {
                 diag::log(format!("{}: {error}", written.sidecar.display()));

@@ -24,7 +24,8 @@ pub struct FolderTree {
     pub section_open: bool,
 }
 
-/// Immediate subfolders, skipping hidden ones, sorted by name.
+/// Immediate subfolders, skipping hidden ones, sorted by name as the Mac's tree sorts
+/// them: case-sensitively, so "Zion" comes before "alps".
 pub fn subfolders(folder: &Path) -> Vec<PathBuf> {
     let Ok(entries) = fs::read_dir(folder) else {
         return Vec::new();
@@ -35,7 +36,7 @@ pub fn subfolders(folder: &Path) -> Vec<PathBuf> {
         .map(|entry| entry.path())
         .filter(|path| !display_name(path).starts_with('.'))
         .collect();
-    found.sort_by_key(|path| display_name(path).to_lowercase());
+    found.sort_by_key(|path| display_name(path));
     found
 }
 
@@ -59,14 +60,26 @@ impl FolderTree {
         &self.roots
     }
 
-    /// Adds `folder` as a top-level folder unless it already sits inside one.
+    /// Saves `folder` as a top-level folder, as the Mac saves every folder the user
+    /// picks, even one inside another; the list stays in Finder's name order.
     /// True when the list of roots changed.
     pub fn add_root(&mut self, folder: &Path) -> bool {
-        if self.roots.iter().any(|root| folder.starts_with(root)) {
+        if self.roots.iter().any(|root| root == folder) {
             return false;
         }
         self.roots.push(folder.to_path_buf());
+        self.roots
+            .sort_by(|a, b| finder_order(&display_name(a), &display_name(b)));
         true
+    }
+
+    /// The deepest saved folder holding `folder`, which the tree opens down from.
+    fn root_of(&self, folder: &Path) -> Option<PathBuf> {
+        self.roots
+            .iter()
+            .filter(|root| folder.starts_with(root))
+            .max_by_key(|root| root.components().count())
+            .cloned()
     }
 
     pub fn is_expanded(&self, folder: &Path) -> bool {
@@ -90,10 +103,9 @@ impl FolderTree {
     /// Opens every folder between a root and `folder`, so the selected row is in view.
     /// Returns the ones that still need listing.
     pub fn reveal(&mut self, folder: &Path) -> Vec<PathBuf> {
-        let Some(root) = self.roots.iter().find(|root| folder.starts_with(root)) else {
+        let Some(root) = self.root_of(folder) else {
             return Vec::new();
         };
-        let root = root.clone();
         folder
             .ancestors()
             .skip(1)
@@ -130,6 +142,39 @@ impl FolderTree {
     }
 }
 
+/// Finder's name order (`localizedStandardCompare`): case ignored, runs of digits
+/// compared as numbers, so "IMG 9" comes before "img 10".
+pub fn finder_order(a: &str, b: &str) -> std::cmp::Ordering {
+    fn chunks(text: &str) -> Vec<(bool, String)> {
+        let mut chunks: Vec<(bool, String)> = Vec::new();
+        for character in text.chars().flat_map(char::to_lowercase) {
+            let digit = character.is_ascii_digit();
+            match chunks.last_mut() {
+                Some((was_digit, chunk)) if *was_digit == digit => chunk.push(character),
+                _ => chunks.push((digit, character.to_string())),
+            }
+        }
+        chunks
+    }
+    let key = |(digit, chunk): &(bool, String)| {
+        let number = if *digit {
+            chunk.trim_start_matches('0').len()
+        } else {
+            0
+        };
+        (number, chunk.clone())
+    };
+    chunks(a)
+        .iter()
+        .zip(chunks(b).iter())
+        .map(|(left, right)| match (left.0, right.0) {
+            (true, true) => key(left).cmp(&key(right)),
+            _ => left.1.cmp(&right.1),
+        })
+        .find(|order| order.is_ne())
+        .unwrap_or_else(|| a.chars().count().cmp(&b.chars().count()))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -153,6 +198,8 @@ mod tests {
             .map(|path| display_name(path))
             .collect();
         assert_eq!(names, ["A-trip", "b-shoot"]);
+        assert_eq!(finder_order("IMG 9", "img 10"), std::cmp::Ordering::Less);
+        assert_eq!(finder_order("b", "A"), std::cmp::Ordering::Greater);
     }
 
     #[test]
@@ -186,10 +233,18 @@ mod tests {
     }
 
     #[test]
-    fn a_folder_inside_a_root_is_not_added_again() {
+    fn picked_folders_are_saved_once_each_in_finder_order() {
         let mut tree = FolderTree::with_roots(vec![PathBuf::from("/photos")]);
-        assert!(!tree.add_root(Path::new("/photos/2025")));
-        assert!(tree.add_root(Path::new("/other")));
-        assert_eq!(tree.roots().len(), 2);
+        assert!(tree.add_root(Path::new("/photos/2025")));
+        assert!(!tree.add_root(Path::new("/photos")));
+        assert!(tree.add_root(Path::new("/archive")));
+        assert_eq!(
+            tree.roots(),
+            [
+                PathBuf::from("/photos/2025"),
+                PathBuf::from("/archive"),
+                PathBuf::from("/photos")
+            ]
+        );
     }
 }

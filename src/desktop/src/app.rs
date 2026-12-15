@@ -59,6 +59,8 @@ pub struct Browser {
     /// The photo indices the grid shows under the current filter, in folder order.
     pub(crate) shown: Arc<[usize]>,
     pub(crate) filter: GridFilter,
+    /// Sidecars saved since the folder was listed, so the Edited filter counts them.
+    pub(crate) written_sidecars: HashSet<PathBuf>,
     pub(crate) tree: FolderTree,
     pub(crate) sidebar_visible: bool,
     /// Fit each photo inside its square instead of filling (cropping) it.
@@ -92,6 +94,12 @@ pub struct Browser {
     wake_task: Option<Task<()>>,
     preview_task: Option<Task<()>>,
     culling_task: Option<Task<()>>,
+    /// False while the folder's sidecars are still being read.
+    pub(crate) culling_ready: bool,
+    /// The folder's subfolders, shown as tiles above the photos as on the Mac.
+    pub(crate) subfolders: Vec<PathBuf>,
+    /// The folder a failed open was for, so the error banner's Retry can try it again.
+    pub(crate) retry: Option<PathBuf>,
     _written_task: Task<()>,
 }
 
@@ -162,8 +170,9 @@ impl Browser {
             filter: saved
                 .grid_filter
                 .as_deref()
-                .and_then(GridFilter::from_label)
+                .and_then(GridFilter::from_key)
                 .unwrap_or_default(),
+            written_sidecars: HashSet::new(),
             tree: FolderTree::with_roots(saved.folders),
             sidebar_visible: true,
             fit: false,
@@ -193,6 +202,9 @@ impl Browser {
             wake_task: None,
             preview_task: None,
             culling_task: None,
+            culling_ready: false,
+            subfolders: Vec::new(),
+            retry: None,
             _written_task: written_task,
         }
     }
@@ -213,6 +225,7 @@ impl Browser {
             Err(error) => {
                 diag::log(format!("open {}: {error}", folder.display()));
                 self.error = Some(format!("Can't open {}: {error}", folder.display()).into());
+                self.retry = Some(folder.to_path_buf());
                 cx.notify();
                 return;
             }
@@ -237,6 +250,8 @@ impl Browser {
             }
         }));
         self.error = None;
+        self.retry = None;
+        self.subfolders = crate::folders::subfolders(folder);
         self.read_culling(photos.clone(), window, cx);
         self.remember(folder, cx);
         self.show_in_tree(folder, cx);
@@ -252,8 +267,14 @@ impl Browser {
                 by_sidecar
             });
         self.photos = photos;
+        self.written_sidecars.clear();
         self.refilter();
         self.folder = Some(folder.to_path_buf());
+        let name = folder.file_name().map_or_else(
+            || folder.display().to_string(),
+            |name| name.to_string_lossy().into_owned(),
+        );
+        window.set_window_title(&format!("Library \u{2014} {name}"));
         self.selection.clear();
         self.preview = Preview::Empty;
         self.mode = Mode::Browse;
@@ -269,6 +290,7 @@ impl Browser {
 
     fn read_culling(&mut self, photos: Arc<[Photo]>, window: &mut Window, cx: &mut Context<Self>) {
         self.culling = vec![Culling::default(); photos.len()];
+        self.culling_ready = false;
         self.changed_since_read.clear();
         let read = cx
             .background_executor()
@@ -279,6 +301,7 @@ impl Browser {
                 if read.len() != this.photos.len() {
                     return;
                 }
+                this.culling_ready = true;
                 for (index, culling) in read.into_iter().enumerate() {
                     if !this.changed_since_read.contains(&index) {
                         this.culling[index] = culling;
@@ -305,18 +328,15 @@ impl Browser {
             .detach();
     }
 
-    pub(crate) fn save_roots(&self, cx: &mut Context<Self>) {
-        let Some(settings) = self.settings.clone() else {
+    /// Saved inline: the write is a few bytes, and two quick adds must land in order.
+    pub(crate) fn save_roots(&self) {
+        let Some(settings) = self.settings.as_ref() else {
             return;
         };
         let roots = self.tree.roots().to_vec();
-        cx.background_executor()
-            .spawn(async move {
-                if let Err(error) = settings.update(|settings| settings.folders = roots) {
-                    diag::log(format!("settings: {error}"));
-                }
-            })
-            .detach();
+        if let Err(error) = settings.update(|settings| settings.folders = roots) {
+            diag::log(format!("settings: {error}"));
+        }
     }
 
     pub(crate) fn scroll_to_photo(&self, index: usize) {
@@ -421,19 +441,13 @@ impl Browser {
         &mut self,
         delta: isize,
         extend: Extend,
+        wrap: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(last) = self.shown.len().checked_sub(1) else {
+        let Some(next) = next_position(&self.shown, self.selection.cursor(), delta, wrap) else {
             return;
         };
-        let next = self
-            .selection
-            .cursor()
-            .and_then(|index| self.position_of(index))
-            .map_or(0, |position| {
-                position.saturating_add_signed(delta).min(last)
-            });
         self.choose(self.shown[next], extend, window, cx);
     }
 
@@ -490,5 +504,48 @@ impl Render for Browser {
             .text_size(px(13.0))
             .when(self.sidebar_visible, |root| root.child(self.sidebar(cx)))
             .child(content)
+    }
+}
+
+/// Where a step of `delta` from the photo `cursor` lands in `shown`, the grid's order.
+/// A cursor the filter now hides still has a place between its neighbours, so unflagging
+/// under Picks moves on rather than back to the start.
+pub(crate) fn next_position(
+    shown: &[usize],
+    cursor: Option<usize>,
+    delta: isize,
+    wrap: bool,
+) -> Option<usize> {
+    let last = shown.len().checked_sub(1)?;
+    let Some(cursor) = cursor else {
+        return Some(0);
+    };
+    let target = match shown.binary_search(&cursor) {
+        Ok(position) => position as isize + delta,
+        Err(after) if delta > 0 => after as isize + delta - 1,
+        Err(after) => after as isize + delta,
+    };
+    Some(match (wrap, target) {
+        (true, target) if target < 0 => last,
+        (true, target) if target > last as isize => 0,
+        (_, target) => target.clamp(0, last as isize) as usize,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::next_position;
+
+    #[test]
+    fn steps_follow_the_grid_and_wrap_only_when_asked() {
+        let shown = [1, 4, 6, 9];
+        assert_eq!(next_position(&shown, None, 1, true), Some(0));
+        assert_eq!(next_position(&shown, Some(4), 1, false), Some(2));
+        assert_eq!(next_position(&shown, Some(9), 1, true), Some(0));
+        assert_eq!(next_position(&shown, Some(1), -1, true), Some(3));
+        assert_eq!(next_position(&shown, Some(9), 4, false), Some(3));
+        assert_eq!(next_position(&shown, Some(5), 1, false), Some(2));
+        assert_eq!(next_position(&shown, Some(5), -1, false), Some(1));
+        assert_eq!(next_position(&[], Some(5), 1, true), None);
     }
 }

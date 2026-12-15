@@ -27,6 +27,8 @@ icons!(
     "radio_button_unchecked",
     "side_navigation",
     "dock_to_left",
+    "warning",
+    "close",
     "star",
     "star_filled",
 );
