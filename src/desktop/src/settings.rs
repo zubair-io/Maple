@@ -4,11 +4,20 @@ use std::{
     fs,
     io::Write,
     path::{Path, PathBuf},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Mutex,
+    },
 };
 
 use serde::{Deserialize, Serialize};
 
 const FILE_NAME: &str = "desktop-settings.json";
+
+/// Updates run one at a time, so two quick ones can't both read the old file, and each
+/// writes its own temporary file, so neither renames the other's half-written copy.
+static UPDATES: Mutex<()> = Mutex::new(());
+static TEMPORARIES: AtomicU64 = AtomicU64::new(0);
 
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -54,6 +63,9 @@ impl SettingsStore {
     }
 
     pub fn update(&self, change: impl FnOnce(&mut Settings)) -> std::io::Result<Settings> {
+        let _one_at_a_time = UPDATES
+            .lock()
+            .unwrap_or_else(|poisoned| poisoned.into_inner());
         let mut settings = self.load();
         change(&mut settings);
         let json = serde_json::to_string_pretty(&settings).map_err(std::io::Error::other)?;
@@ -62,7 +74,11 @@ impl SettingsStore {
             .parent()
             .ok_or_else(|| std::io::Error::other("settings path has no folder"))?;
         fs::create_dir_all(folder)?;
-        let temporary = self.path.with_extension("json.tmp");
+        let temporary = self.path.with_extension(format!(
+            "json.{}-{}.tmp",
+            std::process::id(),
+            TEMPORARIES.fetch_add(1, Ordering::Relaxed)
+        ));
         let mut file = fs::File::create(&temporary)?;
         file.write_all(json.as_bytes())?;
         file.sync_all()?;
@@ -119,5 +135,31 @@ mod tests {
         fs::write(folder.join(FILE_NAME), r#"{"future_field": 3}"#).unwrap();
         assert_eq!(store.load(), Settings::default());
         fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn concurrent_updates_all_land() {
+        let (folder, store) = store("concurrent");
+        let store = std::sync::Arc::new(store);
+        let threads: Vec<_> = (0..8)
+            .map(|n| {
+                let store = store.clone();
+                std::thread::spawn(move || {
+                    store
+                        .update(|settings| {
+                            settings.last_folder = Some(PathBuf::from(n.to_string()))
+                        })
+                        .unwrap()
+                })
+            })
+            .collect();
+        for thread in threads {
+            thread.join().unwrap();
+        }
+        let last = store.load().last_folder;
+        let leftovers = fs::read_dir(&folder).unwrap().count();
+        fs::remove_dir_all(&folder).unwrap();
+        assert!(last.is_some());
+        assert_eq!(leftovers, 1);
     }
 }
