@@ -74,6 +74,34 @@ impl Selection {
         self.cursor = Some(index);
     }
 
+    /// A click in multi-select mode: checks or unchecks photos without moving the cursor.
+    /// Shift ranges from the anchor only while the anchor is itself checked, as on the Mac.
+    pub fn mark(&mut self, index: usize, extend: Extend, shown: &[usize]) {
+        let cursor = self.cursor;
+        let anchor_checked = self
+            .anchor
+            .is_some_and(|anchor| self.chosen.contains(&anchor));
+        let extend = match extend {
+            Extend::Range if anchor_checked => Extend::Range,
+            _ => Extend::Toggle,
+        };
+        self.choose(index, extend, shown);
+        self.cursor = cursor;
+    }
+
+    /// Leaves multi-select mode: unchecks everything, keeping the cursor.
+    pub fn clear_chosen(&mut self) {
+        self.chosen.clear();
+        self.anchor = None;
+    }
+
+    /// Drops chosen photos the grid no longer shows, so commands never reach hidden ones.
+    /// The cursor stays, so the arrow keys still move on from where it was.
+    pub fn keep_only(&mut self, shown: &[usize]) {
+        self.chosen
+            .retain(|index| shown.binary_search(index).is_ok());
+    }
+
     pub fn all(&mut self, shown: &[usize]) {
         self.chosen = shown.iter().copied().collect();
         if let (None, Some(&first)) = (self.cursor, shown.first()) {
@@ -127,6 +155,33 @@ mod tests {
         selection.choose(2, Extend::Replace, &EVERY);
         selection.all(&[0, 1, 2, 3]);
         assert_eq!(selection.targets(), vec![0, 1, 2, 3]);
+        assert_eq!(selection.cursor(), Some(2));
+    }
+
+    #[test]
+    fn hidden_photos_leave_the_selection_but_the_cursor_stays() {
+        let mut selection = Selection::default();
+        selection.all(&EVERY);
+        selection.choose(5, Extend::Toggle, &EVERY);
+        selection.choose(5, Extend::Toggle, &EVERY);
+        selection.keep_only(&[1, 5, 7]);
+        assert_eq!(selection.targets(), vec![1, 5, 7]);
+        selection.keep_only(&[1, 7]);
+        assert_eq!(selection.targets(), vec![1, 7]);
+        assert_eq!(selection.cursor(), Some(5));
+    }
+
+    #[test]
+    fn marking_checks_without_moving_the_cursor() {
+        let mut selection = Selection::default();
+        selection.choose(2, Extend::Replace, &EVERY);
+        selection.clear_chosen();
+        selection.mark(4, Extend::Range, &EVERY);
+        assert_eq!(selection.targets(), vec![4]);
+        selection.mark(6, Extend::Range, &EVERY);
+        assert_eq!(selection.targets(), vec![4, 5, 6]);
+        selection.mark(5, Extend::Replace, &EVERY);
+        assert_eq!(selection.targets(), vec![4, 6]);
         assert_eq!(selection.cursor(), Some(2));
     }
 

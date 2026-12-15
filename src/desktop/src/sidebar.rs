@@ -1,5 +1,7 @@
 //! The sidebar as the Apple app draws it on the Mac (LibrarySidebar, MuiTreeRow): a
-//! FOLDERS section of the folders the user added, each opening onto its subfolders.
+//! FOLDERS section of the folders the user added, each opening onto its subfolders. Like
+//! the Mac, it draws nothing until a folder has been opened. The Mac's Photos Library
+//! section has no counterpart: PhotoKit is Apple-only.
 use std::path::{Path, PathBuf};
 
 use gpui::{
@@ -69,8 +71,7 @@ impl Browser {
                                 )
                             })
                             .child(div().my(px(4.0)).h(px(0.5)).bg(theme.line))
-                    })
-                    .when(!has_folders, |list| list.child(self.add_first_folder(cx))),
+                    }),
             )
     }
 
@@ -121,25 +122,6 @@ impl Browser {
                     }))
                     .child(icon("add", 14.0, theme.ink_muted)),
             )
-    }
-
-    fn add_first_folder(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = &self.theme;
-        div()
-            .id("add-first-folder")
-            .role(Role::Button)
-            .aria_label("Add folder")
-            .mx(px(12.0))
-            .h(px(ROW_HEIGHT))
-            .flex()
-            .items_center()
-            .gap(px(6.0))
-            .text_size(px(14.0))
-            .text_color(theme.ink_muted)
-            .cursor_pointer()
-            .on_click(cx.listener(|this, _, window, cx| this.prompt_to_add_folder(window, cx)))
-            .child(icon("add", 16.0, theme.ink_muted))
-            .child("Add folder")
     }
 
     fn folder_row(&self, row: Row, cx: &mut Context<Self>) -> AnyElement {
@@ -278,7 +260,7 @@ impl Browser {
     /// outside every saved one, and its ancestors opened.
     pub(crate) fn show_in_tree(&mut self, folder: &Path, cx: &mut Context<Self>) {
         if self.tree.add_root(folder) {
-            self.save_roots(cx);
+            self.save_roots();
         }
         let listings = self.tree.reveal(folder);
         self.list_folders(listings, cx);

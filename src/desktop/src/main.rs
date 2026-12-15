@@ -91,7 +91,7 @@ fn main() {
                 WindowOptions {
                     window_bounds: Some(WindowBounds::Windowed(bounds)),
                     titlebar: Some(TitlebarOptions {
-                        title: Some("Maple".into()),
+                        title: Some("Library \u{2014} All".into()),
                         appears_transparent: true,
                         traffic_light_position: Some(point(px(18.0), px(18.0))),
                     }),

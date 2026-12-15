@@ -21,6 +21,13 @@ const MIN_COLUMN: f32 = 180.0;
 const GAP: f32 = 4.0;
 const PADDING: f32 = 8.0;
 const TILE_RADIUS: f32 = 4.0;
+/// macOS's default (blue) accent colour in dark mode, which the Mac grid's check disc uses.
+const SYSTEM_ACCENT: gpui::Rgba = gpui::Rgba {
+    r: 10.0 / 255.0,
+    g: 132.0 / 255.0,
+    b: 1.0,
+    a: 1.0,
+};
 
 pub struct Layout {
     pub columns: usize,
@@ -145,7 +152,7 @@ impl Browser {
         true
     }
 
-    fn drive_bench(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    pub(crate) fn drive_bench(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (visible, blank, failed) = (self.frame_visible, self.frame_blank, self.frame_failed);
         let empty_folder = self.folder.is_some() && self.photos.is_empty();
         let Some(probe) = self.probe.as_mut() else {
@@ -239,23 +246,41 @@ impl Browser {
     ) -> AnyElement {
         let index = self.shown[position];
         let theme = &self.theme;
-        let (empty_bg, ink_muted, white) = (theme.float, theme.ink_muted, theme.ink);
+        let (empty_bg, ink_muted) = (theme.float, theme.ink_muted);
+        let placeholder = || {
+            div()
+                .size_full()
+                .flex()
+                .items_center()
+                .justify_center()
+                .child(icon("photo", 16.0, ink_muted))
+                .into_any_element()
+        };
         let culling = self.culling.get(index).cloned().unwrap_or_default();
         let badges = badges::rating_flags(theme, &culling);
         let selected = self.selection.contains(index);
+        // The Mac fills the checked disc with the system accent colour, macOS blue by default.
         let checkmark = self.select_mode.then(|| {
-            let (glyph, disc) = if selected {
-                ("check_circle_filled", theme.marker)
+            let (glyph, glyph_colour, disc) = if selected {
+                ("check_circle_filled", gpui::white(), SYSTEM_ACCENT.into())
             } else {
-                ("radio_button_unchecked", gpui::black().opacity(0.45))
+                (
+                    "radio_button_unchecked",
+                    gpui::white().opacity(0.9),
+                    gpui::black().opacity(0.45),
+                )
             };
             div()
                 .absolute()
-                .top(px(6.0))
-                .right(px(6.0))
+                .top(px(4.0))
+                .right(px(4.0))
+                .size(px(28.0))
+                .flex()
+                .items_center()
+                .justify_center()
                 .rounded_full()
                 .bg(disc)
-                .child(icon(glyph, 24.0, white))
+                .child(icon(glyph, 24.0, glyph_colour))
         });
         let fit = if self.fit {
             ObjectFit::Contain
@@ -271,17 +296,11 @@ impl Browser {
                 .into_any_element(),
             Some(Tile::Failed) => {
                 self.frame_failed += 1;
-                div()
-                    .size_full()
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .child(icon("photo", 16.0, ink_muted))
-                    .into_any_element()
+                placeholder()
             }
             Some(Tile::Pending) | None => {
                 self.frame_blank += 1;
-                div().into_any_element()
+                placeholder()
             }
         };
         div()
@@ -298,19 +317,21 @@ impl Browser {
             .rounded(px(TILE_RADIUS))
             .bg(empty_bg)
             .cursor_pointer()
+            // As on the Mac: a click opens the photo; in multi-select mode it checks it.
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
-                let modifiers = event.modifiers();
-                let extend = if modifiers.shift {
-                    Extend::Range
-                } else if this.select_mode || modifiers.secondary(cx) {
-                    Extend::Toggle
-                } else {
-                    Extend::Replace
-                };
-                this.choose(index, extend, window, cx);
-                if extend == Extend::Replace {
-                    this.show(Mode::Preview, cx);
+                if this.select_mode {
+                    let extend = if event.modifiers().shift {
+                        Extend::Range
+                    } else {
+                        Extend::Toggle
+                    };
+                    let shown = this.shown.clone();
+                    this.selection.mark(index, extend, &shown);
+                    cx.notify();
+                    return;
                 }
+                this.choose(index, Extend::Replace, window, cx);
+                this.show(Mode::Preview, cx);
             }))
             .child(content)
             .children(badges)

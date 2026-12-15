@@ -1,0 +1,68 @@
+//! The folder tiles the Mac grid shows above the photos (FolderTile.swift): one per
+//! subfolder, 180 × 64, a click opens it. Hidden in multi-select mode.
+use gpui::{accesskit::Role, div, prelude::*, px, AnyElement, Context, SharedString};
+
+use crate::{app::Browser, icons::icon};
+
+const TILE_WIDTH: f32 = 180.0;
+const TILE_HEIGHT: f32 = 64.0;
+const GAP: f32 = 4.0;
+const PADDING: f32 = 8.0;
+const SECTION_GAP: f32 = 12.0;
+
+impl Browser {
+    pub(crate) fn folder_tiles(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+        if self.select_mode || self.subfolders.is_empty() {
+            return None;
+        }
+        let theme = &self.theme;
+        let tiles = self.subfolders.iter().map(|folder| {
+            let name = folder
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let path = folder.clone();
+            div()
+                .id(SharedString::from(format!(
+                    "subfolder:{}",
+                    folder.display()
+                )))
+                .role(Role::Button)
+                .aria_label(name.clone())
+                .w(px(TILE_WIDTH))
+                .h(px(TILE_HEIGHT))
+                .px(px(14.0))
+                .flex()
+                .items_center()
+                .gap(px(10.0))
+                .rounded(px(4.0))
+                .bg(theme.raised)
+                .cursor_pointer()
+                .active(|tile| tile.bg(theme.selected))
+                .on_click(cx.listener(move |this, _, window, cx| this.open(&path, window, cx)))
+                .child(icon("folder", 20.0, theme.marker))
+                .child(
+                    div()
+                        .flex_1()
+                        .min_w_0()
+                        .truncate()
+                        .text_size(px(13.0))
+                        .child(name),
+                )
+        });
+        Some(
+            div()
+                .id("folder-tiles")
+                .flex()
+                .flex_wrap()
+                .flex_none()
+                .gap(px(GAP))
+                .px(px(PADDING))
+                .pt(px(PADDING))
+                .pb(px(SECTION_GAP - PADDING).max(px(0.0)))
+                .bg(theme.base)
+                .children(tiles)
+                .into_any_element(),
+        )
+    }
+}

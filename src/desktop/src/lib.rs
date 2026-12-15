@@ -10,6 +10,7 @@ pub mod diag;
 mod elastic;
 mod filter;
 mod fling;
+mod folder_tiles;
 pub mod folders;
 mod gate;
 mod glide;
