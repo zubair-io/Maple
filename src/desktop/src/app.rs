@@ -1,6 +1,6 @@
 //! The browser window, laid out as the Apple app's Mac browse screen: the folder sidebar,
 //! then the toolbar, the filter chips and the photo grid (Browse), or the selected photo
-//! filling the content area (Preview).
+//! filling the content area beside the info inspector (Preview).
 use std::{
     collections::{HashMap, HashSet},
     path::{Path, PathBuf},
@@ -16,7 +16,7 @@ use gpui::{
 use maple_browse::thumb_pack::ThumbPack;
 
 use crate::{
-    commands::{MenuName, OpenFolder, ShowBrowse, ShowPreview, ToggleSidebar, CONTEXT},
+    commands::{MenuName, OpenFolder, ShowBrowse, ShowPreview, ToggleInfo, ToggleSidebar, CONTEXT},
     culling::{self, Culling, Written},
     diag,
     elastic::Elastic,
@@ -24,6 +24,7 @@ use crate::{
     fling::Fling,
     folders::FolderTree,
     glide::Glide,
+    info::Facts,
     library::{self, Photo},
     pixels::{self, Pixels},
     probe::Probe,
@@ -74,6 +75,13 @@ pub struct Browser {
     pub(crate) columns: usize,
     pub(crate) selection: Selection,
     pub(crate) preview: Preview,
+    /// The cursor photo's headers, tagged with its photo.
+    pub(crate) facts: Option<(usize, Arc<Facts>)>,
+    /// Preview's info inspector is open; remembered across launches like the Mac's.
+    pub(crate) info_open: bool,
+    /// Preview's rail lists names instead of thumbnails.
+    pub(crate) rail_list: bool,
+    pub(crate) rail_scroll: UniformListScrollHandle,
     pub(crate) probe: Option<Probe>,
     pub(crate) frame_visible: usize,
     pub(crate) frame_blank: usize,
@@ -93,6 +101,7 @@ pub struct Browser {
     pub(crate) frame_started: Instant,
     wake_task: Option<Task<()>>,
     preview_task: Option<Task<()>>,
+    pub(crate) facts_task: Option<Task<()>>,
     culling_task: Option<Task<()>>,
     /// False while the folder's sidecars are still being read.
     pub(crate) culling_ready: bool,
@@ -185,6 +194,13 @@ impl Browser {
             columns: 1,
             selection: Selection::default(),
             preview: Preview::Empty,
+            facts: None,
+            info_open: settings
+                .as_ref()
+                .and_then(|settings| settings.load().preview_info_open)
+                .unwrap_or(true),
+            rail_list: false,
+            rail_scroll: UniformListScrollHandle::new(),
             probe,
             frame_visible: 0,
             frame_blank: 0,
@@ -201,6 +217,7 @@ impl Browser {
             frame_started: Instant::now(),
             wake_task: None,
             preview_task: None,
+            facts_task: None,
             culling_task: None,
             culling_ready: false,
             subfolders: Vec::new(),
@@ -277,8 +294,10 @@ impl Browser {
         window.set_window_title(&format!("Library \u{2014} {name}"));
         self.selection.clear();
         self.preview = Preview::Empty;
+        self.facts = None;
         self.mode = Mode::Browse;
         self.scroll = UniformListScrollHandle::new();
+        self.rail_scroll = UniformListScrollHandle::new();
         self.elastic.reset();
         self.glide.cancel();
         self.fling.cancel();
@@ -384,6 +403,10 @@ impl Browser {
             self.load_preview(index, window, cx);
         }
         self.scroll_to_photo(index);
+        self.rail_scroll.scroll_to_item(
+            self.position_of(index).unwrap_or(0),
+            gpui::ScrollStrategy::Nearest,
+        );
         cx.notify();
     }
 
@@ -401,6 +424,7 @@ impl Browser {
         {
             free(window, [previous.image]);
         }
+        self.load_facts(index, &photo, window, cx);
         let produced = cx
             .background_executor()
             .spawn(async move { pixels::produce(&photo, pixels::PREVIEW_EDGE) });
@@ -420,21 +444,6 @@ impl Browser {
                 cx.notify();
             });
         }));
-    }
-
-    pub(crate) fn show(&mut self, mode: Mode, cx: &mut Context<Self>) {
-        let mode = if self.selection.cursor().is_none() {
-            Mode::Browse
-        } else {
-            mode
-        };
-        if mode == Mode::Browse {
-            if let Some(index) = self.selection.cursor() {
-                self.scroll_to_photo(index);
-            }
-        }
-        self.mode = mode;
-        cx.notify();
     }
 
     pub(crate) fn step(
@@ -492,6 +501,7 @@ impl Render for Browser {
             }))
             .on_action(cx.listener(|this, _: &ShowPreview, _, cx| this.show(Mode::Preview, cx)))
             .on_action(cx.listener(|this, _: &ToggleSidebar, _, cx| this.toggle_sidebar(cx)))
+            .on_action(cx.listener(|this, _: &ToggleInfo, _, cx| this.toggle_info(cx)))
             .on_action(
                 cx.listener(|this, _: &OpenFolder, window, cx| this.prompt_for_folder(window, cx)),
             )

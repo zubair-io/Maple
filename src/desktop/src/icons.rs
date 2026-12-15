@@ -31,6 +31,11 @@ icons!(
     "close",
     "star",
     "star_filled",
+    "flag_filled",
+    "chevron_left",
+    "info",
+    "movie",
+    "list",
 );
 
 pub struct Icons;

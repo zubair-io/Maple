@@ -13,6 +13,7 @@ actions!(
         ShowBrowse,
         ShowPreview,
         ToggleSidebar,
+        ToggleInfo,
         NextPhoto,
         PreviousPhoto,
         RowUp,
@@ -137,6 +138,12 @@ pub const COMMANDS: &[Command] = &[
         menu: Some(MenuName::View),
         keys: &[Key::Primary("\\")],
         action: || Box::new(ToggleSidebar),
+    },
+    Command {
+        label: "Photo Information",
+        menu: Some(MenuName::View),
+        keys: &[Key::Primary("i")],
+        action: || Box::new(ToggleInfo),
     },
     Command {
         label: "Next Photo",

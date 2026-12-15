@@ -182,7 +182,7 @@ impl Browser {
     pub(crate) fn content(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let nothing_here = self.photos.is_empty() && self.subfolders.is_empty();
         let body = match self.mode {
-            Mode::Preview => self.preview_full().into_any_element(),
+            Mode::Preview => self.preview_full(window, cx),
             Mode::Browse if nothing_here => {
                 self.drive_bench(window, cx);
                 self.empty_state().into_any_element()

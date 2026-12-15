@@ -17,9 +17,9 @@ ICONS = {
     "Rounded": [
         "expand_more", "chevron_right", "folder", "add", "collapse_all", "expand_all",
         "check_box", "check", "side_navigation", "dock_to_left", "warning", "close", "star", "photo", "radio_button_unchecked",
-        "photo_library",
+        "photo_library", "chevron_left", "info", "movie", "list",
     ],
-    "RoundedFilled": ["star", "check_circle"],
+    "RoundedFilled": ["star", "check_circle", "flag"],
 }
 
 
