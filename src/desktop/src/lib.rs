@@ -5,6 +5,7 @@ pub mod commands;
 pub mod culling;
 pub mod diag;
 mod elastic;
+mod fling;
 mod gate;
 mod glide;
 mod grid;

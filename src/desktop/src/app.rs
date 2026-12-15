@@ -21,6 +21,7 @@ use crate::{
     culling::{self, Culling},
     diag,
     elastic::Elastic,
+    fling::Fling,
     glide::Glide,
     library::{self, Photo},
     pixels::{self, Pixels},
@@ -53,6 +54,7 @@ pub struct Browser {
     pub(crate) scroll: UniformListScrollHandle,
     pub(crate) elastic: Elastic,
     pub(crate) glide: Glide,
+    pub(crate) fling: Fling,
     pub(crate) columns: usize,
     pub(crate) selected: Option<usize>,
     pub(crate) preview: Preview,
@@ -116,6 +118,7 @@ impl Browser {
             scroll: UniformListScrollHandle::new(),
             elastic: Elastic::default(),
             glide: Glide::default(),
+            fling: Fling::default(),
             columns: 1,
             selected: None,
             preview: Preview::Empty,
@@ -185,6 +188,7 @@ impl Browser {
         self.scroll = UniformListScrollHandle::new();
         self.elastic.reset();
         self.glide.cancel();
+        self.fling.cancel();
         if let Some(probe) = self.probe.as_mut() {
             probe.folder_opened(started.elapsed());
         }
