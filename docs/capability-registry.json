@@ -905,9 +905,11 @@
       "corpus": [
         "src/raw-pipeline/raw-wasm/src/gpu_render.rs",
         "src/raw-pipeline/raw-wasm/src/gpu_render",
-        "src/apple/MapleUITests/Fixtures/synthetic/grey-l018-rggb.dng"
+        "src/apple/MapleUITests/Fixtures/synthetic/grey-l018-rggb.dng",
+        "src/raw-pipeline/raw-gpu/Cargo.toml",
+        "src/raw-pipeline/raw-gpu/src"
       ],
-      "corpus_hash": "blake3:f29910a5365e1c04d4b92ab260aba363b0d37108554f271fb09bd4b4366273c5",
+      "corpus_hash": "blake3:bd6e95831123e3631dd8b81c20ae7da93661e53744074a1479fd3c681c0c1e08",
       "status": "stale_corpus",
       "record": {
         "backend": "metal",
@@ -929,7 +931,16 @@
       "expected_cases": 1,
       "corpus": [
         "src/apple/MapleUITests/MapleUITests.swift",
-        "src/apple/MapleUITests/Goldens/test_0017-default.png"
+        "src/apple/MapleUITests/Goldens/test_0017-default.png",
+        "src/apple/MapleUITests/Helpers/CIEDE2000.swift",
+        "src/apple/MapleUITests/Helpers/CanvasCapture.swift",
+        "src/apple/MapleUITests/Helpers/GoldenStore.swift",
+        "src/apple/MapleUITests/Helpers/MapleAppDriver.swift",
+        "src/apple/MapleUITests/Helpers/StagedFixture.swift",
+        "src/apple/MapleUITests/Helpers/UITestFixtureRoot.swift",
+        "src/apple/Packages/MapleCore/Sources/MapleRender",
+        "src/apple/Packages/MapleEditorUI/Sources/MapleCanvasUI",
+        "src/raw-pipeline/raw-gpu/src"
       ],
       "corpus_hash": null,
       "status": "missing",

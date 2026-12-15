@@ -324,7 +324,7 @@ Generated from `src/raw-pipeline/raw-core/src/capability_registry/` (the registr
 - Covers: `apple`
 - Accepted backends: `metal`
 - Expected cases: 28
-- Corpus: `src/raw-pipeline/raw-wasm/src/gpu_render.rs`, `src/raw-pipeline/raw-wasm/src/gpu_render`, `src/apple/MapleUITests/Fixtures/synthetic/grey-l018-rggb.dng`
+- Corpus: `src/raw-pipeline/raw-wasm/src/gpu_render.rs`, `src/raw-pipeline/raw-wasm/src/gpu_render`, `src/apple/MapleUITests/Fixtures/synthetic/grey-l018-rggb.dng`, `src/raw-pipeline/raw-gpu/Cargo.toml`, `src/raw-pipeline/raw-gpu/src`
 - Record: corpus changed since the record — 28 of 28 executed, 0 failed, 0 skipped, on `metal`, commit `f230cd90283a8160620a42d3783a389c44889072`, recorded 2026-11-12T13:36:22Z
 
 ### `apple_canvas_golden`
@@ -333,5 +333,5 @@ Generated from `src/raw-pipeline/raw-core/src/capability_registry/` (the registr
 - Covers: `apple`
 - Accepted backends: `xcuitest-macos`
 - Expected cases: 1
-- Corpus: `src/apple/MapleUITests/MapleUITests.swift`, `src/apple/MapleUITests/Goldens/test_0017-default.png`
+- Corpus: `src/apple/MapleUITests/MapleUITests.swift`, `src/apple/MapleUITests/Goldens/test_0017-default.png`, `src/apple/MapleUITests/Helpers/CIEDE2000.swift`, `src/apple/MapleUITests/Helpers/CanvasCapture.swift`, `src/apple/MapleUITests/Helpers/GoldenStore.swift`, `src/apple/MapleUITests/Helpers/MapleAppDriver.swift`, `src/apple/MapleUITests/Helpers/StagedFixture.swift`, `src/apple/MapleUITests/Helpers/UITestFixtureRoot.swift`, `src/apple/Packages/MapleCore/Sources/MapleRender`, `src/apple/Packages/MapleEditorUI/Sources/MapleCanvasUI`, `src/raw-pipeline/raw-gpu/src`
 - Record: no record
