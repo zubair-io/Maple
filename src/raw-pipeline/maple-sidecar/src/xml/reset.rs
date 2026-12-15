@@ -1,6 +1,6 @@
 //! Reset known develop values using the shared wire inventory, retaining geometry.
 use super::{descriptions, key, replace};
-use crate::sidecar::SidecarError;
+use crate::SidecarError;
 use raw_core::types::adjustment::{TRANSFER_XMP_ATTRIBUTES, TRANSFER_XMP_ELEMENTS};
 
 pub(crate) fn reset(source: &str) -> Result<String, SidecarError> {

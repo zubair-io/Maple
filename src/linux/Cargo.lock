@@ -2498,6 +2498,7 @@ dependencies = [
  "eframe",
  "image",
  "libc",
+ "maple-sidecar",
  "raw-core",
  "raw-gpu",
  "rawler",
@@ -2509,6 +2510,16 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.21",
  "zbus 5.19.0",
+]
+
+[[package]]
+name = "maple-sidecar"
+version = "0.1.0"
+dependencies = [
+ "raw-core",
+ "roxmltree",
+ "tempfile",
+ "thiserror 2.0.21",
 ]
 
 [[package]]

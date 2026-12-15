@@ -1,7 +1,8 @@
-//! Non-destructive Linux sidecar documents and persistence (#4317).
+//! Non-destructive XMP sidecar documents and persistence, shared by the Rust desktop shells (#4317, #6488).
 //! Imported XML is retained; only this shell's owned scalar attributes change.
 //! Outside changes are merged by the shared `reconcile_xmp` (#4983).
 
+pub mod controls;
 mod xml;
 
 use std::fs;
@@ -331,9 +332,16 @@ fn reject_symlink(path: &Path) -> Result<(), SidecarError> {
 /// Sidecars and exports are read by other processes (the Self Hosted API,
 /// network shares), so a new file gets the umask default rather than the
 /// owner-only mode temp files are created with.
-pub(crate) fn shared_temp_file(parent: &Path) -> std::io::Result<NamedTempFile> {
+#[cfg(unix)]
+pub fn shared_temp_file(parent: &Path) -> std::io::Result<NamedTempFile> {
     use std::os::unix::fs::PermissionsExt;
     tempfile::Builder::new()
         .permissions(fs::Permissions::from_mode(0o666))
         .tempfile_in(parent)
+}
+
+/// Windows files inherit the folder's ACL, which is already what other readers see.
+#[cfg(not(unix))]
+pub fn shared_temp_file(parent: &Path) -> std::io::Result<NamedTempFile> {
+    tempfile::Builder::new().tempfile_in(parent)
 }

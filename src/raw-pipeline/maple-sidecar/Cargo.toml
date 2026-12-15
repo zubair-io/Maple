@@ -1,0 +1,19 @@
+# maple-sidecar — the Rust shells' XMP sidecar store (#6488): parse culling and
+# develop values, write only owned attributes while keeping foreign XML, and
+# compare-and-swap saves merged through raw-core's shared reconcile (#4983).
+# Moved from the egui Linux shell so the GPUI desktop shell writes the same bytes.
+[package]
+name = "maple-sidecar"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+raw-core = { path = "../raw-core" }
+roxmltree = "0.20"
+tempfile = "3"
+thiserror = "2"
+
+[dev-dependencies]
+tempfile = "3"
