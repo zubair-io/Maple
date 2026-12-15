@@ -1,6 +1,6 @@
 //! One-level folder listing: the photos the grid shows, sorted by name, and which have sidecars.
 use std::{
-    collections::HashMap,
+    collections::{HashMap, HashSet},
     fs,
     path::{Path, PathBuf},
     time::UNIX_EPOCH,
@@ -33,7 +33,7 @@ pub fn media_kind(path: &Path) -> Option<MediaKind> {
     raw_core::view::auto_profile::preview_coverage::is_supported_raw(path).then_some(MediaKind::Raw)
 }
 
-fn photo(path: PathBuf, sidecars: &HashMap<String, PathBuf>) -> Option<Photo> {
+fn photo(path: PathBuf, sidecars: &Sidecars) -> Option<Photo> {
     let kind = media_kind(&path)?;
     let metadata = fs::metadata(&path)
         .ok()
@@ -44,10 +44,7 @@ fn photo(path: PathBuf, sidecars: &HashMap<String, PathBuf>) -> Option<Photo> {
         .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
         .map_or(0, |since| since.as_nanos());
     let name = path.file_name()?.to_string_lossy().into_owned();
-    let sidecar = maple_sidecar::sidecar_path(&path)
-        .ok()
-        .and_then(|sidecar| Some(sidecar.file_name()?.to_string_lossy().to_lowercase()))
-        .and_then(|sidecar| sidecars.get(&sidecar).cloned());
+    let sidecar = sidecars.paired_with(&path);
     Some(Photo {
         path,
         name,
@@ -56,6 +53,61 @@ fn photo(path: PathBuf, sidecars: &HashMap<String, PathBuf>) -> Option<Photo> {
         size: metadata.len(),
         sidecar,
     })
+}
+
+/// The folder's sidecars, matched to photos by the exact name Maple writes and, failing
+/// that, case-insensitively when exactly one sidecar fits and no other photo owns it by
+/// its exact name (so `a.jpg` and `A.jpg` never share `a.xmp`).
+struct Sidecars {
+    exact: HashSet<String>,
+    folded: HashMap<String, Vec<PathBuf>>,
+    claimed: HashSet<String>,
+}
+
+impl Sidecars {
+    fn list(entries: &[PathBuf]) -> Self {
+        let names = |path: &PathBuf| Some(path.file_name()?.to_string_lossy().into_owned());
+        let sidecars: Vec<(String, &PathBuf)> = entries
+            .iter()
+            .filter_map(|path| Some((names(path)?, path)))
+            .filter(|(name, _)| name.to_lowercase().ends_with(".xmp"))
+            .collect();
+        let folded = sidecars.iter().fold(
+            HashMap::new(),
+            |mut folded: HashMap<_, Vec<_>>, (name, path)| {
+                folded
+                    .entry(name.to_lowercase())
+                    .or_default()
+                    .push((*path).clone());
+                folded
+            },
+        );
+        let claimed = entries
+            .iter()
+            .filter(|path| media_kind(path).is_some())
+            .filter_map(|path| names(&maple_sidecar::sidecar_path(path).ok()?))
+            .collect();
+        Self {
+            exact: sidecars.into_iter().map(|(name, _)| name).collect(),
+            folded,
+            claimed,
+        }
+    }
+
+    fn paired_with(&self, photo: &Path) -> Option<PathBuf> {
+        let expected = maple_sidecar::sidecar_path(photo).ok()?;
+        let name = expected.file_name()?.to_string_lossy().into_owned();
+        if self.exact.contains(&name) {
+            return Some(expected);
+        }
+        match self.folded.get(&name.to_lowercase())?.as_slice() {
+            [only] => {
+                let only_name = only.file_name()?.to_string_lossy().into_owned();
+                (!self.claimed.contains(&only_name)).then(|| only.clone())
+            }
+            _ => None,
+        }
+    }
 }
 
 /// Hidden entries (the `.maple/` cache among them) and unreadable entries are skipped.
@@ -67,12 +119,7 @@ pub fn scan(folder: &Path) -> std::io::Result<Vec<Photo>> {
         .filter(|entry| !entry.file_name().to_string_lossy().starts_with('.'))
         .map(|entry| entry.path())
         .collect();
-    let sidecars: HashMap<String, PathBuf> = entries
-        .iter()
-        .filter_map(|path| Some((path.file_name()?.to_string_lossy().to_lowercase(), path)))
-        .filter(|(name, _)| name.ends_with(".xmp"))
-        .map(|(name, path)| (name, path.clone()))
-        .collect();
+    let sidecars = Sidecars::list(&entries);
     let mut photos: Vec<Photo> = entries
         .into_iter()
         .filter_map(|path| photo(path, &sidecars))
@@ -119,5 +166,46 @@ mod tests {
         let canonical = fs::canonicalize(folder.join("a.jpg")).unwrap();
         fs::remove_dir_all(&folder).unwrap();
         assert_eq!(photos[0].path, canonical);
+    }
+
+    #[test]
+    fn photos_differing_only_in_case_keep_their_own_sidecars() {
+        let folder =
+            std::env::temp_dir().join(format!("maple-desktop-scan-case-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        for name in [
+            "a.jpg", "A.jpg", "a.xmp", "A.xmp", "b.jpg", "B.XMP", "c.jpg", "C.jpg", "c.xmp",
+        ] {
+            fs::write(folder.join(name), b"x").unwrap();
+        }
+        // A case-insensitive disk keeps one file per folded name; skip there.
+        let distinct = fs::read_dir(&folder).unwrap().count();
+        let pairs: Vec<(String, Option<String>)> = scan(&folder)
+            .unwrap()
+            .into_iter()
+            .map(|photo| {
+                let sidecar = photo
+                    .sidecar
+                    .map(|path| path.file_name().unwrap().to_string_lossy().into_owned());
+                (photo.name, sidecar)
+            })
+            .collect();
+        fs::remove_dir_all(&folder).unwrap();
+        if distinct < 9 {
+            return;
+        }
+        let paired = |name: &str| {
+            pairs
+                .iter()
+                .find(|(photo, _)| photo == name)
+                .unwrap()
+                .1
+                .clone()
+        };
+        assert_eq!(paired("a.jpg").as_deref(), Some("a.xmp"));
+        assert_eq!(paired("A.jpg").as_deref(), Some("A.xmp"));
+        assert_eq!(paired("b.jpg").as_deref(), Some("B.XMP"));
+        assert_eq!(paired("c.jpg").as_deref(), Some("c.xmp"));
+        assert_eq!(paired("C.jpg"), None);
     }
 }
