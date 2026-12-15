@@ -74,12 +74,11 @@ pub fn write(sidecar: &Path, change: Change) -> Result<Culling, String> {
 }
 
 pub struct Written {
-    pub path: PathBuf,
+    pub sidecar: PathBuf,
     pub result: Result<Culling, String>,
 }
 
 struct Job {
-    path: PathBuf,
     sidecar: PathBuf,
     change: Change,
 }
@@ -98,43 +97,25 @@ impl Writer {
         let _ = std::thread::Builder::new()
             .name("maple-sidecars".into())
             .spawn(move || {
-                for Job {
-                    path,
-                    sidecar,
-                    change,
-                } in inbox
-                {
+                for Job { sidecar, change } in inbox {
                     let result = write(&sidecar, change);
                     let (count, idle) = &*counter;
                     if let Ok(mut count) = count.lock() {
                         *count = count.saturating_sub(1);
                         idle.notify_all();
                     }
-                    let _ = done.unbounded_send(Written { path, result });
+                    let _ = done.unbounded_send(Written { sidecar, result });
                 }
             });
         Self { jobs, queued }
     }
 
-    /// Queues a change for `photo`, written to the sidecar the listing paired it with or,
-    /// when it has none yet, to the one Maple names for it.
-    pub fn queue(&self, photo: &Photo, change: Change) -> bool {
-        let Some(sidecar) = photo
-            .sidecar
-            .clone()
-            .or_else(|| maple_sidecar::sidecar_path(&photo.path).ok())
-        else {
-            return false;
-        };
+    pub fn queue(&self, sidecar: PathBuf, change: Change) -> bool {
         let (count, _) = &*self.queued;
         if let Ok(mut count) = count.lock() {
             *count += 1;
         }
-        let job = Job {
-            path: photo.path.clone(),
-            sidecar,
-            change,
-        };
+        let job = Job { sidecar, change };
         let sent = self.jobs.send(job).is_ok();
         if !sent {
             if let Ok(mut count) = count.lock() {
@@ -275,7 +256,7 @@ mod tests {
         let photos = library::scan(&folder).unwrap();
         let (done, _written) = futures::channel::mpsc::unbounded();
         let writer = Writer::start(done);
-        assert!(writer.queue(&photos[0], Change::Rating(2)));
+        assert!(writer.queue(photos[0].sidecar_target().unwrap(), Change::Rating(2)));
         assert!(writer.drain(Duration::from_secs(5)));
         let names: Vec<String> = fs::read_dir(&folder)
             .unwrap()

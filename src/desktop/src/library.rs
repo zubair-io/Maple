@@ -25,6 +25,16 @@ pub struct Photo {
     pub sidecar: Option<PathBuf>,
 }
 
+impl Photo {
+    /// The sidecar a change to this photo goes to: the listed one, else the one Maple names.
+    /// A RAW and a JPEG with the same stem share it.
+    pub fn sidecar_target(&self) -> Option<PathBuf> {
+        self.sidecar
+            .clone()
+            .or_else(|| maple_sidecar::sidecar_path(&self.path).ok())
+    }
+}
+
 pub fn media_kind(path: &Path) -> Option<MediaKind> {
     let extension = path.extension()?.to_str()?.to_ascii_lowercase();
     if RASTER_EXTENSIONS.contains(&extension.as_str()) {
@@ -207,5 +217,23 @@ mod tests {
         assert_eq!(paired("b.jpg").as_deref(), Some("B.XMP"));
         assert_eq!(paired("c.jpg").as_deref(), Some("c.xmp"));
         assert_eq!(paired("C.jpg"), None);
+    }
+
+    #[test]
+    fn a_raw_and_its_jpeg_share_one_sidecar() {
+        let folder =
+            std::env::temp_dir().join(format!("maple-desktop-scan-pair-{}", std::process::id()));
+        fs::create_dir_all(&folder).unwrap();
+        for name in ["a.dng", "a.jpg", "b.jpg"] {
+            fs::write(folder.join(name), b"x").unwrap();
+        }
+        let targets: Vec<Option<PathBuf>> = scan(&folder)
+            .unwrap()
+            .iter()
+            .map(Photo::sidecar_target)
+            .collect();
+        fs::remove_dir_all(&folder).unwrap();
+        assert_eq!(targets[0], targets[1]);
+        assert_ne!(targets[1], targets[2]);
     }
 }
