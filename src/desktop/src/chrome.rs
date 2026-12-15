@@ -86,7 +86,10 @@ impl Browser {
         let (select_glyph, select_label) = if self.select_mode {
             ("check", "Exit selection mode")
         } else {
-            ("check_box", "Enter multi-select mode")
+            (
+                "check_box",
+                "Enter multi-select mode to choose images for panorama merge",
+            )
         };
         div()
             .id("toolbar")

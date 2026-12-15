@@ -1,6 +1,6 @@
 //! What a grid tile shows besides the pixels, as the Apple app's Mac grid draws it
 //! (PhotoThumbnailCell's desktop badges, MuiRatingFlags read-only): at the bottom-left,
-//! PICK or REJECT and five stars, only once the photo is rated or flagged.
+//! PICK or REJECT, then five stars once the photo is rated.
 use gpui::{div, prelude::*, px, AnyElement, FontWeight};
 use maple_sidecar::Flag;
 
@@ -37,13 +37,15 @@ pub fn rating_flags(theme: &Theme, culling: &Culling) -> Option<AnyElement> {
             .text_color(flag_colour)
             .child(word)
     });
-    let stars = div().flex().gap(px(1.0)).children((1..=STARS).map(|star| {
-        if star <= culling.rating {
-            icon("star_filled", 14.0, theme.star)
-        } else {
-            icon("star", 14.0, theme.ink_muted)
-        }
-    }));
+    let stars = (culling.rating > 0).then(|| {
+        div().flex().gap(px(1.0)).children((1..=STARS).map(|star| {
+            if star <= culling.rating {
+                icon("star_filled", 14.0, theme.star)
+            } else {
+                icon("star", 14.0, theme.ink_muted)
+            }
+        }))
+    });
     Some(
         div()
             .absolute()
@@ -53,7 +55,7 @@ pub fn rating_flags(theme: &Theme, culling: &Culling) -> Option<AnyElement> {
             .items_center()
             .gap(px(4.0))
             .children(flag)
-            .child(stars)
+            .children(stars)
             .into_any_element(),
     )
 }
