@@ -82,14 +82,35 @@ pub const fn corpus_paths(source: EvidenceSource) -> &'static [&'static str] {
                 "src/apple/Packages/MapleCore/Tests/MapleCoreTests/XMPPassthroughTests.swift",
                 "src/apple/Packages/MapleCore/Sources/MapleFormats/XmpMetadata+Empty.swift",
             ],
-            EvidenceSource::GpuChainParityLavapipe | EvidenceSource::GpuChainParityMetal => &[
+            EvidenceSource::GpuChainParityLavapipe => &[
                 "src/raw-pipeline/raw-wasm/src/gpu_render.rs",
                 "src/raw-pipeline/raw-wasm/src/gpu_render",
                 "src/apple/MapleUITests/Fixtures/synthetic/grey-l018-rggb.dng",
             ],
+            // Only recorded on a Mac, so no CI run refreshes it (#5018): the
+            // WGSL chain and the wgpu/naga pin that compiles it to MSL stale
+            // the record too, not just the parity tests.
+            EvidenceSource::GpuChainParityMetal => &[
+                "src/raw-pipeline/raw-wasm/src/gpu_render.rs",
+                "src/raw-pipeline/raw-wasm/src/gpu_render",
+                "src/apple/MapleUITests/Fixtures/synthetic/grey-l018-rggb.dng",
+                "src/raw-pipeline/raw-gpu/Cargo.toml",
+                "src/raw-pipeline/raw-gpu/src",
+            ],
+            // Only recorded on a Mac (#5018): the harness, the Apple render
+            // and canvas modules, and the GPU chain the canvas draws through.
             EvidenceSource::AppleCanvasGolden => &[
                 "src/apple/MapleUITests/MapleUITests.swift",
                 "src/apple/MapleUITests/Goldens/test_0017-default.png",
+                "src/apple/MapleUITests/Helpers/CIEDE2000.swift",
+                "src/apple/MapleUITests/Helpers/CanvasCapture.swift",
+                "src/apple/MapleUITests/Helpers/GoldenStore.swift",
+                "src/apple/MapleUITests/Helpers/MapleAppDriver.swift",
+                "src/apple/MapleUITests/Helpers/StagedFixture.swift",
+                "src/apple/MapleUITests/Helpers/UITestFixtureRoot.swift",
+                "src/apple/Packages/MapleCore/Sources/MapleRender",
+                "src/apple/Packages/MapleEditorUI/Sources/MapleCanvasUI",
+                "src/raw-pipeline/raw-gpu/src",
             ],
         }
 }

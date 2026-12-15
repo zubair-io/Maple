@@ -183,6 +183,33 @@ fn evidence_source_ids_round_trip_and_declare_real_corpora() {
     }
 }
 
+/// No CI run refreshes a Mac-only record, so its corpus must cover the code
+/// it exercises, not only the tests (#5018).
+#[test]
+fn mac_only_records_go_stale_when_their_implementation_changes() {
+    let covers = |source: EvidenceSource, paths: &[&str]| {
+        for path in paths {
+            assert!(
+                source.corpus().contains(path),
+                "{} misses {path}",
+                source.id()
+            );
+        }
+    };
+    covers(
+        EvidenceSource::GpuChainParityMetal,
+        &["src/raw-pipeline/raw-gpu/src"],
+    );
+    covers(
+        EvidenceSource::AppleCanvasGolden,
+        &[
+            "src/raw-pipeline/raw-gpu/src",
+            "src/apple/Packages/MapleCore/Sources/MapleRender",
+            "src/apple/Packages/MapleEditorUI/Sources/MapleCanvasUI",
+        ],
+    );
+}
+
 /// The colour harness's expected count is the number of budget cells in
 /// `test-fixtures/budgets.json` — every cell is one ACR comparison across
 /// the neutral / auto / detail passes.
