@@ -10,11 +10,11 @@ class RadialGeometryTests(unittest.TestCase):
     def setUp(self):
         self.identity = np.array([[1.0, 0, 0], [0, 1.0, 0]])
         self.size = np.array([80, 64])
-        self.coefficients = np.array([0.1, 0.2, -0.1, 0.2, -0.1, 0.3, 0.003])
+        self.coefficients = np.array([0.1, 0.2, -0.1, 0.2, -0.1, 0.3, 0.003, 0.001])
 
     def test_identity_preserves_pixels_and_full_support(self):
         image = np.random.default_rng(3).random((64, 80, 3))
-        sampled, valid = geometry.resample(image, self.identity, np.zeros(7), self.size)
+        sampled, valid = geometry.resample(image, self.identity, np.zeros(8), self.size)
         np.testing.assert_allclose(sampled, image, atol=1e-12)
         self.assertTrue(valid.all())
 
@@ -27,13 +27,13 @@ class RadialGeometryTests(unittest.TestCase):
 
     def test_excessive_crop_fails_existing_limits(self):
         affine = np.array([[1.0, 0, 0.2], [0, 1.0, 0]])
-        report = geometry.geometry_checks((64, 80), affine, np.zeros(7), self.size)
+        report = geometry.geometry_checks((64, 80), affine, np.zeros(8), self.size)
         self.assertIn("candidate coverage", report["breaches"])
         self.assertIn("reference coverage", report["breaches"])
 
     def test_folded_map_is_rejected(self):
         affine = np.array([[-1.0, 0, 1.0], [0, 1.0, 0]])
-        report = geometry.geometry_checks((64, 80), affine, np.zeros(7), self.size)
+        report = geometry.geometry_checks((64, 80), affine, np.zeros(8), self.size)
         self.assertIn("folded geometry", report["breaches"])
 
     def test_native_mapping_uses_frozen_fit_coordinates(self):

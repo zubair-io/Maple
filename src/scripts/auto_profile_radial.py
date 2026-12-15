@@ -3,6 +3,8 @@
 import cv2
 import numpy as np
 
+RADIAL_PARAMETERS = 8
+
 
 def landmarks(a, b, valid):
     cv2.setRNGSeed(0)
@@ -39,11 +41,15 @@ def landmarks(a, b, valid):
 def basis(points, size, radial):
     xy = points / size * 2 - 1
     count = len(points)
-    result = np.zeros((count, 2, 7 if radial else 6))
+    result = np.zeros((count, 2, RADIAL_PARAMETERS if radial else 6))
     result[:, 0, :3] = np.column_stack([np.ones(count), xy])
     result[:, 1, 3:6] = np.column_stack([np.ones(count), xy])
     if radial:
-        result[:, :, 6] = xy * (xy * xy).sum(axis=1)[:, None] * size
+        # r^3 and r^5: a lens profile's distortion (Lensfun ptlens reaches r^4
+        # in radius) differs from the camera JPEG's mostly at the corners (#5000).
+        r2 = (xy * xy).sum(axis=1)[:, None]
+        result[:, :, 6] = xy * r2 * size
+        result[:, :, 7] = xy * r2 * r2 * size
     return result
 
 
@@ -57,7 +63,7 @@ def fit_residual(a, b, valid):
     folds = (np.floor(x[:, 0] / 64) + np.floor(x[:, 1] / 64)).astype(int) % 2
     if min(np.bincount(folds, minlength=2)) < 30:
         return None, {"reason": "insufficient spatial holdout"}
-    errors = {}
+    errors, p90 = {}, {}
     for radial in [False, True]:
         design = basis(x, size, radial)
         residuals = []
@@ -69,13 +75,15 @@ def fit_residual(a, b, valid):
                 rcond=None,
             )[0]
             residuals.extend(np.linalg.norm(design[test] @ coeff - delta[test], axis=1))
-        errors["radial" if radial else "affine"] = float(np.median(residuals))
-    info = {"landmarks": len(x), "held_out_median_px": errors}
+        name = "radial" if radial else "affine"
+        errors[name] = float(np.median(residuals))
+        p90[name] = float(np.quantile(residuals, 0.9))
+    info = {"landmarks": len(x), "held_out_median_px": errors, "held_out_p90_px": p90}
     # Reject unhelpful flexibility, even if its color scores would improve.
     if errors["radial"] > errors["affine"] * 0.75:
         return None, {**info, "reason": "no substantial held-out geometry improvement"}
     design = basis(x, size, True)
-    coeff = np.linalg.lstsq(design.reshape(-1, 7), delta.ravel(), rcond=None)[0]
+    coeff = np.linalg.lstsq(design.reshape(-1, RADIAL_PARAMETERS), delta.ravel(), rcond=None)[0]
     return coeff, {
         **info,
         "coefficients": coeff.tolist(),
