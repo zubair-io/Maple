@@ -21,8 +21,10 @@ use crate::error::{Error, Result};
 use crate::image::{ExifOrientation, RawImage};
 
 use rawler::decoders::{RawDecodeParams, WellKnownIFD};
-use rawler::formats::tiff::{Rational, SRational};
+use rawler::formats::tiff::reader::TiffReader;
+use rawler::formats::tiff::{GenericTiffReader, Rational, SRational, Value};
 use rawler::rawsource::RawSource;
+use rawler::tags::{ExifTag, TiffCommonTag};
 
 // ─── Types ────────────────────────────────────────────────────────────────
 
@@ -76,8 +78,13 @@ pub fn decode_raw(bytes: &[u8], ext: &str) -> Result<RawImage> {
 /// Reuses rawler's metadata pass (the same path `decode_raw` uses for
 /// orientation + baseline exposure). Cheap compared to a full RAW decode.
 pub fn read_exif(bytes: &[u8], ext: &str) -> Result<Exif> {
+    read_exif_from(RawSource::new_from_slice(bytes), ext)
+}
+
+/// [`read_exif`] over any source, so a shell can page a large RAW instead of reading it whole.
+pub fn read_exif_from(source: RawSource<'_>, ext: &str) -> Result<Exif> {
     let hint_path = format!("rawfile.{}", ext);
-    let source = RawSource::new_from_slice(bytes).with_path(std::path::Path::new(&hint_path));
+    let source = source.with_path(std::path::Path::new(&hint_path));
     let params = RawDecodeParams::default();
     let decoder = rawler::get_decoder(&source).map_err(|e| Error::Decode {
         path: std::path::PathBuf::from(&hint_path),
@@ -90,7 +97,87 @@ pub fn read_exif(bytes: &[u8], ext: &str) -> Result<Exif> {
             reason: e.to_string(),
         })?;
     let exif = &md.exif;
+    let none_if_empty = |s: String| if s.is_empty() { None } else { Some(s) };
 
+    // Rawler's generic EXIF pass leaves LensModel empty for DNG-family files
+    // (DJI, Hasselblad); the decode path reads it from the IFD, so do the same.
+    let lens_model = exif
+        .lens_model
+        .as_deref()
+        .filter(|name| !name.trim().is_empty())
+        .map(str::to_owned)
+        .or_else(|| {
+            decoder
+                .ifd(WellKnownIFD::Root)
+                .ok()
+                .flatten()
+                .and_then(|root| crate::lens_profile::metadata::lens_model(&root))
+        });
+
+    Ok(from_rawler(
+        exif,
+        none_if_empty(md.make.clone()),
+        none_if_empty(md.model.clone()),
+        lens_model,
+    ))
+}
+
+/// Extract EXIF metadata from a JPEG, PNG, TIFF, WebP or AVIF: its embedded EXIF block,
+/// read with the same field rules as [`read_exif`]. A file with no EXIF reads as empty.
+pub fn read_raster_exif(bytes: &[u8]) -> Result<Exif> {
+    // A TIFF is its own EXIF container: its IFDs hold the tags, so no block is stored apart.
+    let is_tiff = bytes.starts_with(b"II*\0") || bytes.starts_with(b"MM\0*");
+    let block: std::borrow::Cow<'_, [u8]> = if is_tiff {
+        std::borrow::Cow::Borrowed(bytes)
+    } else {
+        let sidecars = crate::raster_meta::read_sidecars(bytes);
+        let Some(stored) = sidecars.exif_as_stored() else {
+            return Ok(Exif::default());
+        };
+        std::borrow::Cow::Owned(crate::raster_meta::canonical_exif(&stored).0.to_vec())
+    };
+    let invalid = |reason: String| Error::Decode {
+        path: std::path::PathBuf::from("exif"),
+        reason,
+    };
+    let sub_ifds = [ExifTag::ExifOffset as u16, ExifTag::GPSInfo as u16];
+    let reader = GenericTiffReader::new(&mut std::io::Cursor::new(block.as_ref()), 0, 0, Some(1), &sub_ifds)
+        .map_err(|error| invalid(error.to_string()))?;
+    let Some(root) = reader.file().chain.first() else {
+        return Ok(Exif::default());
+    };
+    let exif = rawler::exif::Exif::new(root).map_err(|error| invalid(error.to_string()))?;
+    let exif_ifd = root.get_sub_ifd(ExifTag::ExifOffset);
+    // rawler's EXIF pass fills the lens only from its lens database, so read the tag itself.
+    let lens_model = exif
+        .lens_model
+        .clone()
+        .or_else(|| exif_ifd.and_then(|ifd| ascii(ifd, ExifTag::LensModel as u16)));
+    Ok(from_rawler(
+        &exif,
+        ascii(root, TiffCommonTag::Make as u16),
+        ascii(root, TiffCommonTag::Model as u16),
+        lens_model,
+    ))
+}
+
+fn ascii(ifd: &rawler::formats::tiff::IFD, tag: u16) -> Option<String> {
+    ifd.get_entry(tag).and_then(|entry| match &entry.value {
+        Value::Ascii(ascii) => ascii
+            .strings()
+            .first()
+            .map(|value| value.trim().to_owned())
+            .filter(|value| !value.is_empty()),
+        _ => None,
+    })
+}
+
+fn from_rawler(
+    exif: &rawler::exif::Exif,
+    camera_make: Option<String>,
+    camera_model: Option<String>,
+    lens_model: Option<String>,
+) -> Exif {
     // Rawler's Rational is (n, d). Convert to f32 on extract.
     let rat_f32 = |r: &Rational| -> f32 {
         if r.d == 0 {
@@ -177,26 +264,9 @@ pub fn read_exif(bytes: &[u8], ext: &str) -> Result<Exif> {
         }
     });
 
-    let none_if_empty = |s: String| if s.is_empty() { None } else { Some(s) };
-
-    // Rawler's generic EXIF pass leaves LensModel empty for DNG-family files
-    // (DJI, Hasselblad); the decode path reads it from the IFD, so do the same.
-    let lens_model = exif
-        .lens_model
-        .as_deref()
-        .filter(|name| !name.trim().is_empty())
-        .map(str::to_owned)
-        .or_else(|| {
-            decoder
-                .ifd(WellKnownIFD::Root)
-                .ok()
-                .flatten()
-                .and_then(|root| crate::lens_profile::metadata::lens_model(&root))
-        });
-
-    Ok(Exif {
-        camera_make: none_if_empty(md.make.clone()),
-        camera_model: none_if_empty(md.model.clone()),
+    Exif {
+        camera_make,
+        camera_model,
         lens_make: exif.lens_make.clone(),
         lens_model,
         iso,
@@ -209,7 +279,7 @@ pub fn read_exif(bytes: &[u8], ext: &str) -> Result<Exif> {
             .orientation
             .map(ExifOrientation::from_u16)
             .unwrap_or_default(),
-    })
+    }
 }
 
 // ─── Tests ───────────────────────────────────────────────────────────────
@@ -324,5 +394,57 @@ mod tests {
         assert_eq!(hex.len(), 32);
         let back = crate::id::MapleId::from_hex(&hex).expect("from_hex");
         assert_eq!(back, id);
+    }
+
+    fn jpeg_with_exif(exif: &[u8]) -> Vec<u8> {
+        let rgb = vec![90u8; 2 * 2 * 3];
+        let base = crate::jpeg::encode(2, 2, &rgb, 85).unwrap();
+        let mut payload = b"Exif\0\0".to_vec();
+        payload.extend_from_slice(exif);
+        let mut segment = vec![0xFFu8, 0xE1];
+        segment.extend_from_slice(&((payload.len() + 2) as u16).to_be_bytes());
+        segment.extend_from_slice(&payload);
+        [&base[..2], &segment[..], &base[2..]].concat()
+    }
+
+    #[test]
+    fn read_raster_exif_reads_camera_exposure_and_gps_from_a_jpeg() {
+        let tags: crate::raster_exif_author::ExifTags = serde_json::from_str(
+            r#"{
+              "IFD0":{"Make":"Canon","Model":"Canon EOS R5"},
+              "IFD2":{"DateTimeOriginal":"2026:10:01 12:30:00","ExposureTime":"1/125","FNumber":"28/10","ISOSpeedRatings":"400","FocalLength":"50/1","LensModel":"RF50mm F1.2 L USM"},
+              "IFD3":{"GPSLatitudeRef":"N","GPSLatitude":"51/1 30/1 0/1","GPSLongitudeRef":"W","GPSLongitude":"0/1 7/1 30/1"}
+            }"#,
+        )
+        .unwrap();
+        let block = crate::raster_exif_author::author_exif(&tags, None).unwrap();
+        let exif = read_raster_exif(&jpeg_with_exif(&block)).unwrap();
+        assert_eq!(exif.camera_make.as_deref(), Some("Canon"));
+        assert_eq!(exif.camera_model.as_deref(), Some("Canon EOS R5"));
+        assert_eq!(exif.lens_model.as_deref(), Some("RF50mm F1.2 L USM"));
+        assert_eq!(exif.iso, Some(400));
+        assert!((exif.shutter_s.unwrap() - 1.0 / 125.0).abs() < 1e-6);
+        assert!((exif.aperture.unwrap() - 2.8).abs() < 1e-6);
+        assert_eq!(exif.focal_mm, Some(50.0));
+        assert_eq!(exif.captured_at.as_deref(), Some("2026:10:01 12:30:00"));
+        let gps = exif.gps.unwrap();
+        assert!((gps.lat_deg - 51.5).abs() < 1e-9);
+        assert!((gps.lon_deg + 0.125).abs() < 1e-9);
+    }
+
+    #[test]
+    fn read_raster_exif_of_a_jpeg_without_exif_is_empty() {
+        let rgb = vec![90u8; 2 * 2 * 3];
+        let jpeg = crate::jpeg::encode(2, 2, &rgb, 85).unwrap();
+        let exif = read_raster_exif(&jpeg).unwrap();
+        assert!(exif.camera_make.is_none() && exif.iso.is_none() && exif.gps.is_none());
+    }
+
+    #[test]
+    fn read_raster_exif_reads_a_tiff_from_its_own_ifds() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../test-fixtures/jpeg-tiff/orientation6.tiff");
+        let exif = read_raster_exif(&std::fs::read(path).unwrap()).unwrap();
+        assert_eq!(exif.orientation, ExifOrientation::Rotate90);
     }
 }
