@@ -12,6 +12,7 @@ gpui = "0.3.0"
 gpui_platform = { version = "0.3.0", features = ["x11", "wayland", "font-kit"] }
 raw-core = { path = "../raw-pipeline/raw-core" }
 maple-browse = { path = "../raw-pipeline/maple-browse" }
+maple-sidecar = { path = "../raw-pipeline/maple-sidecar" }
 rawler = "0.7"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "tiff", "webp"] }
 serde = { version = "1", features = ["derive"] }

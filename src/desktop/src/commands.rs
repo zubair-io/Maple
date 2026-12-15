@@ -1,0 +1,219 @@
+//! Every command in one table: its menu, its label and its key. The keymap, the macOS
+//! menu bar and the in-window menu bar on Windows and Linux are all built from it, so a
+//! command can't have a key without a menu entry or show a key it doesn't answer to.
+use std::rc::Rc;
+
+use gpui::{actions, Action, App, KeyBinding, KeyBindingContextPredicate, Menu, MenuItem};
+
+actions!(
+    maple_desktop,
+    [
+        OpenFolder,
+        Quit,
+        ShowBrowse,
+        ShowPreview,
+        NextPhoto,
+        PreviousPhoto,
+        RowUp,
+        RowDown,
+    ]
+);
+
+pub const CONTEXT: &str = "Browser";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MenuName {
+    File,
+    View,
+    Photo,
+}
+
+impl MenuName {
+    pub const ALL: [MenuName; 3] = [MenuName::File, MenuName::View, MenuName::Photo];
+
+    pub fn title(self) -> &'static str {
+        match self {
+            MenuName::File => "File",
+            MenuName::View => "View",
+            MenuName::Photo => "Photo",
+        }
+    }
+}
+
+/// A key with the platform's command modifier (Cmd on macOS, Ctrl elsewhere), or a plain key.
+#[derive(Clone, Copy, Debug)]
+pub enum Key {
+    Plain(&'static str),
+    Primary(&'static str),
+}
+
+impl Key {
+    pub fn keystroke(self) -> String {
+        match self {
+            Key::Plain(key) => key.to_owned(),
+            Key::Primary(key) if cfg!(target_os = "macos") => format!("cmd-{key}"),
+            Key::Primary(key) => format!("ctrl-{key}"),
+        }
+    }
+
+    pub fn shown(self) -> String {
+        let name = |key: &str| match key {
+            "escape" => "Esc".to_owned(),
+            "enter" => "Enter".to_owned(),
+            "left" => "←".to_owned(),
+            "right" => "→".to_owned(),
+            "up" => "↑".to_owned(),
+            "down" => "↓".to_owned(),
+            other => other.to_uppercase(),
+        };
+        match self {
+            Key::Plain(key) => name(key),
+            Key::Primary(key) if cfg!(target_os = "macos") => format!("⌘{}", name(key)),
+            Key::Primary(key) => format!("Ctrl+{}", name(key)),
+        }
+    }
+}
+
+pub struct Command {
+    pub label: &'static str,
+    pub menu: Option<MenuName>,
+    pub keys: &'static [Key],
+    pub action: fn() -> Box<dyn Action>,
+}
+
+pub const COMMANDS: &[Command] = &[
+    Command {
+        label: "Open Folder…",
+        menu: Some(MenuName::File),
+        keys: &[Key::Primary("o")],
+        action: || Box::new(OpenFolder),
+    },
+    Command {
+        label: "Quit Maple",
+        menu: Some(MenuName::File),
+        keys: &[Key::Primary("q")],
+        action: || Box::new(Quit),
+    },
+    Command {
+        label: "Browse",
+        menu: Some(MenuName::View),
+        keys: &[Key::Plain("escape")],
+        action: || Box::new(ShowBrowse),
+    },
+    Command {
+        label: "Preview",
+        menu: Some(MenuName::View),
+        keys: &[Key::Plain("enter")],
+        action: || Box::new(ShowPreview),
+    },
+    Command {
+        label: "Next Photo",
+        menu: Some(MenuName::Photo),
+        keys: &[Key::Plain("right")],
+        action: || Box::new(NextPhoto),
+    },
+    Command {
+        label: "Previous Photo",
+        menu: Some(MenuName::Photo),
+        keys: &[Key::Plain("left")],
+        action: || Box::new(PreviousPhoto),
+    },
+    Command {
+        label: "Row Up",
+        menu: None,
+        keys: &[Key::Plain("up")],
+        action: || Box::new(RowUp),
+    },
+    Command {
+        label: "Row Down",
+        menu: None,
+        keys: &[Key::Plain("down")],
+        action: || Box::new(RowDown),
+    },
+];
+
+pub fn in_menu(menu: MenuName) -> impl Iterator<Item = &'static Command> {
+    COMMANDS
+        .iter()
+        .filter(move |command| command.menu == Some(menu))
+}
+
+pub fn bind_keys(cx: &mut App) {
+    let context = KeyBindingContextPredicate::parse(CONTEXT).ok().map(Rc::new);
+    let bindings: Vec<KeyBinding> = COMMANDS
+        .iter()
+        .flat_map(|command| command.keys.iter().map(move |key| (command, key)))
+        .filter_map(|(command, key)| {
+            KeyBinding::load(
+                &key.keystroke(),
+                (command.action)(),
+                context.clone(),
+                false,
+                None,
+                cx,
+            )
+            .ok()
+        })
+        .collect();
+    cx.bind_keys(bindings);
+    cx.on_action(|_: &Quit, cx| cx.quit());
+}
+
+/// The macOS menu bar; Windows and Linux draw the same menus inside the window.
+pub fn native_menus() -> Vec<Menu> {
+    MenuName::ALL
+        .into_iter()
+        .map(|menu| Menu {
+            name: menu.title().into(),
+            items: in_menu(menu)
+                .map(|command| MenuItem::Action {
+                    name: command.label.into(),
+                    action: (command.action)(),
+                    os_action: None,
+                    checked: false,
+                    disabled: false,
+                })
+                .collect(),
+            disabled: false,
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_menu_has_commands_and_every_keystroke_parses() {
+        for menu in MenuName::ALL {
+            assert!(in_menu(menu).next().is_some(), "{} is empty", menu.title());
+        }
+        for command in COMMANDS {
+            for key in command.keys {
+                let keystroke: &'static str = Box::leak(key.keystroke().into_boxed_str());
+                assert!(
+                    gpui::Keystroke::parse(keystroke).is_ok(),
+                    "{}",
+                    command.label
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn the_command_modifier_follows_the_platform() {
+        let open = Key::Primary("o");
+        if cfg!(target_os = "macos") {
+            assert_eq!(
+                (open.keystroke(), open.shown()),
+                ("cmd-o".into(), "⌘O".into())
+            );
+        } else {
+            assert_eq!(
+                (open.keystroke(), open.shown()),
+                ("ctrl-o".into(), "Ctrl+O".into())
+            );
+        }
+        assert_eq!(Key::Plain("escape").shown(), "Esc");
+    }
+}
