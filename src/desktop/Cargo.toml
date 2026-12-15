@@ -38,12 +38,18 @@ windows = { version = "0.58", features = [
     "Win32_Graphics_Dxgi_Common",
 ] }
 
+[target.'cfg(target_os = "linux")'.dev-dependencies]
+# The zero-copy canvas (#6520) opens raw-gpu's Vulkan device itself; wgpu-hal 23 uses ash 0.38.
+ash = "0.38"
+pollster = "0.4"
+
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
 [patch.crates-io]
 gpui = { path = "third_party/gpui" }
 gpui_renderer_d3d11 = { path = "third_party/gpui_renderer_d3d11" }
+gpui_renderer_wgpu = { path = "third_party/gpui_renderer_wgpu" }
 rawler = { path = "../raw-pipeline/third_party/rawler" }
 rav1d = { path = "../raw-pipeline/third_party/rav1d" }
 zune-jpeg = { path = "../raw-pipeline/third_party/zune-jpeg" }

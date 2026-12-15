@@ -1,0 +1,367 @@
+//! Zero-copy canvas on Linux (#6520): the live chain presents into linear RGBA8 Vulkan images
+//! whose memory GPUI's renderer imports by opaque fd and draws in the scene.
+//!
+//! raw-gpu runs on wgpu 23 and GPUI on wgpu 31, so they hold two Vulkan devices on one GPU. The
+//! chain's device is opened here with `VK_KHR_external_memory_fd`, which wgpu 23 does not enable
+//! by itself. Each frame's GPU work finishes before the frame is handed out, and a slot is reused
+//! only once GPUI reports that its draw of a newer frame has completed.
+use std::{
+    ffi::CStr,
+    os::fd::{FromRawFd, OwnedFd},
+    sync::{
+        atomic::{AtomicU64, Ordering},
+        Arc,
+    },
+};
+
+use ash::vk;
+use gpui::SharedTextureFrame;
+use raw_gpu::{GpuContext, LiveSession, PresentGeometry, PresentTexture};
+use wgpu::hal::api::Vulkan;
+
+/// Three slots: GPUI may still be drawing one while the newest waits to be drawn.
+const SLOTS: usize = 3;
+const FORMAT: vk::Format = vk::Format::R8G8B8A8_UNORM;
+const HANDLE_TYPE: vk::ExternalMemoryHandleTypeFlags = vk::ExternalMemoryHandleTypeFlags::OPAQUE_FD;
+
+fn vk_error(context: &str) -> impl Fn(vk::Result) -> String + '_ {
+    move |error| format!("{context}: {error}")
+}
+
+/// Opens the chain's GPU like `GpuContext::new_blocking`, on Vulkan and with external memory.
+/// GPUI asks wgpu for the high-performance adapter, so the chain asks for the same one.
+pub fn open_context() -> Result<GpuContext, String> {
+    let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
+        backends: wgpu::Backends::VULKAN,
+        ..Default::default()
+    });
+    let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
+        power_preference: wgpu::PowerPreference::HighPerformance,
+        ..Default::default()
+    }))
+    .ok_or("no Vulkan adapter")?;
+    let descriptor = GpuContext::device_descriptor(&adapter);
+    let open = unsafe {
+        adapter.as_hal::<Vulkan, _, _>(|adapter| {
+            let adapter = adapter.ok_or("the adapter is not Vulkan")?;
+            let instance = adapter.shared_instance().raw_instance();
+            let physical = adapter.raw_physical_device();
+            let available = instance
+                .enumerate_device_extension_properties(physical)
+                .map_err(vk_error("vkEnumerateDeviceExtensionProperties"))?;
+            let has = |name: &CStr| {
+                available
+                    .iter()
+                    .any(|extension| extension.extension_name_as_c_str() == Ok(name))
+            };
+            if !has(ash::khr::external_memory_fd::NAME) {
+                return Err("the GPU has no VK_KHR_external_memory_fd".to_string());
+            }
+            let mut extensions = adapter.required_device_extensions(descriptor.required_features);
+            extensions.push(ash::khr::external_memory_fd::NAME);
+            let mut features =
+                adapter.physical_device_features(&extensions, descriptor.required_features);
+            let names: Vec<_> = extensions.iter().map(|name| name.as_ptr()).collect();
+            let priorities = [1.0];
+            let queues = [vk::DeviceQueueCreateInfo::default()
+                .queue_family_index(0)
+                .queue_priorities(&priorities)];
+            let info = features.add_to_device_create(
+                vk::DeviceCreateInfo::default()
+                    .queue_create_infos(&queues)
+                    .enabled_extension_names(&names),
+            );
+            let raw = instance
+                .create_device(physical, &info, None)
+                .map_err(vk_error("vkCreateDevice"))?;
+            adapter
+                .device_from_raw(
+                    raw,
+                    None,
+                    &extensions,
+                    descriptor.required_features,
+                    &descriptor.memory_hints,
+                    0,
+                    0,
+                )
+                .map_err(|error| format!("wrapping the Vulkan device: {error}"))
+        })
+    }?;
+    let (device, queue) = unsafe { adapter.create_device_from_hal(open, &descriptor, None) }
+        .map_err(|error| format!("opening the Vulkan device: {error}"))?;
+    Ok(GpuContext::from_device(instance, adapter, device, queue))
+}
+
+struct Slot {
+    target: PresentTexture,
+    id: u64,
+    memory_fd: OwnedFd,
+    allocation_size: u64,
+    memory_type_index: u32,
+    value: u64,
+}
+
+pub struct SharedTarget {
+    slots: Vec<Slot>,
+    dims: (u32, u32),
+    device_uuid: [u8; 16],
+    released: Arc<AtomicU64>,
+    value: u64,
+}
+
+fn image_info(dims: (u32, u32)) -> vk::ImageCreateInfo<'static> {
+    vk::ImageCreateInfo::default()
+        .flags(vk::ImageCreateFlags::MUTABLE_FORMAT)
+        .image_type(vk::ImageType::TYPE_2D)
+        .format(FORMAT)
+        .extent(vk::Extent3D {
+            width: dims.0,
+            height: dims.1,
+            depth: 1,
+        })
+        .mip_levels(1)
+        .array_layers(1)
+        .samples(vk::SampleCountFlags::TYPE_1)
+        // Linear images carry no compression or layout metadata, so the two devices can take
+        // turns on the memory without ownership transfers.
+        .tiling(vk::ImageTiling::LINEAR)
+        .usage(
+            vk::ImageUsageFlags::COLOR_ATTACHMENT
+                | vk::ImageUsageFlags::SAMPLED
+                | vk::ImageUsageFlags::TRANSFER_SRC,
+        )
+        .sharing_mode(vk::SharingMode::EXCLUSIVE)
+        .initial_layout(vk::ImageLayout::UNDEFINED)
+}
+
+struct Exported {
+    image: vk::Image,
+    memory: vk::DeviceMemory,
+    fd: OwnedFd,
+    allocation_size: u64,
+    memory_type_index: u32,
+}
+
+fn export_image(device: &wgpu::hal::vulkan::Device, dims: (u32, u32)) -> Result<Exported, String> {
+    let raw = device.raw_device();
+    let instance = device.shared_instance().raw_instance();
+    let mut external = vk::ExternalMemoryImageCreateInfo::default().handle_types(HANDLE_TYPE);
+    let image = unsafe { raw.create_image(&image_info(dims).push_next(&mut external), None) }
+        .map_err(vk_error("vkCreateImage"))?;
+    let destroy_image = || unsafe { raw.destroy_image(image, None) };
+    let requirements = unsafe { raw.get_image_memory_requirements(image) };
+    let types =
+        unsafe { instance.get_physical_device_memory_properties(device.raw_physical_device()) };
+    let fits = |index: u32, flags: vk::MemoryPropertyFlags| {
+        requirements.memory_type_bits & (1 << index) != 0
+            && types.memory_types[index as usize]
+                .property_flags
+                .contains(flags)
+    };
+    let Some(memory_type_index) = (0..types.memory_type_count)
+        .find(|&index| fits(index, vk::MemoryPropertyFlags::DEVICE_LOCAL))
+        .or_else(|| {
+            (0..types.memory_type_count)
+                .find(|&index| fits(index, vk::MemoryPropertyFlags::empty()))
+        })
+    else {
+        destroy_image();
+        return Err("no memory type fits the shared image".into());
+    };
+    let mut export = vk::ExportMemoryAllocateInfo::default().handle_types(HANDLE_TYPE);
+    let mut dedicated = vk::MemoryDedicatedAllocateInfo::default().image(image);
+    let allocate = vk::MemoryAllocateInfo::default()
+        .allocation_size(requirements.size)
+        .memory_type_index(memory_type_index)
+        .push_next(&mut export)
+        .push_next(&mut dedicated);
+    let memory = match unsafe { raw.allocate_memory(&allocate, None) } {
+        Ok(memory) => memory,
+        Err(error) => {
+            destroy_image();
+            return Err(format!("vkAllocateMemory: {error}"));
+        }
+    };
+    let release = || unsafe {
+        raw.free_memory(memory, None);
+        raw.destroy_image(image, None);
+    };
+    if let Err(error) = unsafe { raw.bind_image_memory(image, memory, 0) } {
+        release();
+        return Err(format!("vkBindImageMemory: {error}"));
+    }
+    let fd_fn = ash::khr::external_memory_fd::Device::new(instance, raw);
+    let get = vk::MemoryGetFdInfoKHR::default()
+        .memory(memory)
+        .handle_type(HANDLE_TYPE);
+    let fd = match unsafe { fd_fn.get_memory_fd(&get) } {
+        Ok(fd) => unsafe { OwnedFd::from_raw_fd(fd) },
+        Err(error) => {
+            release();
+            return Err(format!("vkGetMemoryFdKHR: {error}"));
+        }
+    };
+    Ok(Exported {
+        image,
+        memory,
+        fd,
+        allocation_size: requirements.size,
+        memory_type_index,
+    })
+}
+
+fn device_uuid(device: &wgpu::hal::vulkan::Device) -> [u8; 16] {
+    let mut ids = vk::PhysicalDeviceIDProperties::default();
+    let mut properties = vk::PhysicalDeviceProperties2::default().push_next(&mut ids);
+    unsafe {
+        device
+            .shared_instance()
+            .raw_instance()
+            .get_physical_device_properties2(device.raw_physical_device(), &mut properties)
+    };
+    ids.device_uuid
+}
+
+fn supports_linear_targets(device: &wgpu::hal::vulkan::Device) -> bool {
+    let properties = unsafe {
+        device
+            .shared_instance()
+            .raw_instance()
+            .get_physical_device_format_properties(device.raw_physical_device(), FORMAT)
+    };
+    properties
+        .linear_tiling_features
+        .contains(vk::FormatFeatureFlags::COLOR_ATTACHMENT | vk::FormatFeatureFlags::SAMPLED_IMAGE)
+}
+
+static NEXT_ID: AtomicU64 = AtomicU64::new(1);
+
+fn shared_slot(ctx: &GpuContext, dims: (u32, u32)) -> Result<Slot, String> {
+    let exported = unsafe {
+        ctx.device
+            .as_hal::<Vulkan, _, _>(|device| export_image(device.ok_or("not Vulkan")?, dims))
+    }
+    .ok_or("the live chain's device is gone")??;
+    let size = wgpu::Extent3d {
+        width: dims.0,
+        height: dims.1,
+        depth_or_array_layers: 1,
+    };
+    let raw = unsafe {
+        ctx.device
+            .as_hal::<Vulkan, _, _>(|device| device.map(|device| device.raw_device().clone()))
+    }
+    .flatten()
+    .ok_or("the live chain's device is gone")?;
+    let (image, memory) = (exported.image, exported.memory);
+    let hal_texture = unsafe {
+        wgpu::hal::vulkan::Device::texture_from_raw(
+            image,
+            &wgpu::hal::TextureDescriptor {
+                label: Some("editor-canvas-shared"),
+                size,
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Rgba8Unorm,
+                usage: wgpu::hal::TextureUses::COLOR_TARGET | wgpu::hal::TextureUses::RESOURCE,
+                memory_flags: wgpu::hal::MemoryFlags::empty(),
+                view_formats: vec![wgpu::TextureFormat::Rgba8UnormSrgb],
+            },
+            Some(Box::new(move || {
+                raw.destroy_image(image, None);
+                raw.free_memory(memory, None);
+            })),
+        )
+    };
+    let texture = unsafe {
+        ctx.device.create_texture_from_hal::<Vulkan>(
+            hal_texture,
+            &wgpu::TextureDescriptor {
+                label: Some("editor-canvas-shared"),
+                size,
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: wgpu::TextureFormat::Rgba8Unorm,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                    | wgpu::TextureUsages::TEXTURE_BINDING
+                    | wgpu::TextureUsages::COPY_SRC,
+                view_formats: &[wgpu::TextureFormat::Rgba8UnormSrgb],
+            },
+        )
+    };
+    Ok(Slot {
+        target: PresentTexture::from_texture(ctx, texture)?,
+        id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
+        memory_fd: exported.fd,
+        allocation_size: exported.allocation_size,
+        memory_type_index: exported.memory_type_index,
+        value: 0,
+    })
+}
+
+impl SharedTarget {
+    pub fn new(ctx: &GpuContext, dims: (u32, u32)) -> Result<Self, String> {
+        let (uuid, linear) = unsafe {
+            ctx.device.as_hal::<Vulkan, _, _>(|device| {
+                device.map(|device| (device_uuid(device), supports_linear_targets(device)))
+            })
+        }
+        .flatten()
+        .ok_or("the live chain is not running on Vulkan")?;
+        if !linear {
+            return Err("the GPU cannot render to linear RGBA8 images".into());
+        }
+        let slots = (0..SLOTS)
+            .map(|_| shared_slot(ctx, dims))
+            .collect::<Result<_, _>>()?;
+        Ok(Self {
+            slots,
+            dims,
+            device_uuid: uuid,
+            released: Arc::new(AtomicU64::new(0)),
+            value: 0,
+        })
+    }
+
+    /// A slot GPUI is done with: unused, or holding a frame older than one GPUI has finished
+    /// drawing. GPUI's draws complete in order and the window only ever moves to newer frames, so
+    /// it will not sample that slot again. `None` means every slot is still in use, which happens
+    /// only while the window is not drawing; the caller keeps its model and tries again.
+    fn free_slot(&self) -> Option<usize> {
+        let drawn = self.released.load(Ordering::Acquire);
+        (0..self.slots.len())
+            .find(|&index| self.slots[index].value == 0 || self.slots[index].value < drawn)
+    }
+
+    /// Presents the session's output into a free slot, waits for the GPU to finish it, and
+    /// returns the frame for `Window::paint_shared_texture`.
+    pub fn present(
+        &mut self,
+        ctx: &GpuContext,
+        session: &LiveSession,
+        final_idx: usize,
+        geometry: PresentGeometry,
+    ) -> Result<Option<SharedTextureFrame>, String> {
+        let Some(index) = self.free_slot() else {
+            return Ok(None);
+        };
+        let slot = &mut self.slots[index];
+        slot.target.present(ctx, session, final_idx, geometry)?;
+        let _ = ctx.device.poll(wgpu::Maintain::Wait);
+        self.value += 1;
+        slot.value = self.value;
+        Ok(Some(SharedTextureFrame {
+            id: slot.id,
+            memory_fd: std::os::fd::AsRawFd::as_raw_fd(&slot.memory_fd),
+            allocation_size: slot.allocation_size,
+            memory_type_index: slot.memory_type_index,
+            width: self.dims.0,
+            height: self.dims.1,
+            device_uuid: self.device_uuid,
+            value: self.value,
+            released: self.released.clone(),
+        }))
+    }
+}

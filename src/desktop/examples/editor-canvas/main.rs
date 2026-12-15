@@ -1,7 +1,7 @@
 //! Editor canvas spike (#6489): a live `raw-gpu` develop inside a GPUI window, read back each tick.
 //!
 //! Usage: editor-canvas <raw> [--long-edge 1600] [--ticks 120] [--cpu-ticks 6] [--bench out.json]
-//!        [--zero-copy]
+//!        [--zero-copy]   (Windows and Linux)
 //!
 //! A worker thread owns the GPU session. Each tick moves Exposure, develops,
 //! reads the frame back and hands it to the window; the next tick starts only
@@ -9,8 +9,14 @@
 //! slider-to-pixels latency through GPUI.
 mod canvas;
 mod report;
+#[cfg(target_os = "linux")]
+mod shared_linux;
 #[cfg(target_os = "windows")]
 mod shared_windows;
+#[cfg(target_os = "linux")]
+use shared_linux as shared;
+#[cfg(target_os = "windows")]
+use shared_windows as shared;
 
 use std::{
     path::PathBuf,
@@ -136,7 +142,7 @@ fn worker(arguments: &Arguments, messages: Sender<Message>, drawn: Receiver<()>)
 #[derive(Clone)]
 enum Shown {
     Image(Arc<RenderImage>),
-    #[cfg(target_os = "windows")]
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
     Shared {
         frame: gpui::SharedTextureFrame,
         dims: (u32, u32),
@@ -184,7 +190,7 @@ impl Spike {
                             .expect("frame sized from its texture");
                         Shown::Image(Arc::new(RenderImage::new(vec![image::Frame::new(buffer)])))
                     }
-                    #[cfg(target_os = "windows")]
+                    #[cfg(any(target_os = "windows", target_os = "linux"))]
                     Pixels::Shared(shared) => Shown::Shared {
                         frame: shared,
                         dims: (frame.width, frame.height),
@@ -241,7 +247,7 @@ impl Render for Spike {
                 .size_full()
                 .object_fit(ObjectFit::Contain)
                 .into_any_element(),
-            #[cfg(target_os = "windows")]
+            #[cfg(any(target_os = "windows", target_os = "linux"))]
             Some(Shown::Shared { frame, dims }) => gpui::canvas(
                 |_, _, _| {},
                 move |bounds, _, window, _| {
@@ -269,7 +275,7 @@ impl Render for Spike {
 }
 
 /// `ObjectFit::Contain` for a frame painted outside `img`.
-#[cfg_attr(not(target_os = "windows"), allow(dead_code))]
+#[cfg_attr(not(any(target_os = "windows", target_os = "linux")), allow(dead_code))]
 fn contain(bounds: Bounds<Px>, dims: (u32, u32)) -> Bounds<Px> {
     let scale = (bounds.size.width / dims.0 as f32).min(bounds.size.height / dims.1 as f32);
     let fitted = size(dims.0 as f32 * scale, dims.1 as f32 * scale);

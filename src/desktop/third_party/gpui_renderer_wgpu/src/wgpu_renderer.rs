@@ -168,6 +168,8 @@ struct InstanceBindings {
     monochrome_sprites: InstanceBinding,
     subpixel_sprites: InstanceBinding,
     polychrome_sprites: InstanceBinding,
+    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+    shared_surfaces: InstanceBinding,
 }
 
 struct WgpuBindGroupLayouts {
@@ -225,6 +227,8 @@ struct WgpuRendererCore {
     transient_attachments: bool,
     adapter_info: wgpu::AdapterInfo,
     depth_texture: Option<DepthTexture>,
+    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+    shared_surfaces: crate::shared_surfaces::SharedSurfaces,
     /// Read by the headless renderer to create its render target.
     #[cfg(all(
         not(target_family = "wasm"),
@@ -1301,6 +1305,8 @@ impl WgpuRendererCore {
             transient_attachments: context.supports_transient_attachments(),
             adapter_info: context.adapter.get_info(),
             depth_texture: None,
+            #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+            shared_surfaces: Default::default(),
             #[cfg(all(
                 not(target_family = "wasm"),
                 any(test, feature = "bench-support", feature = "test-support")
@@ -1557,8 +1563,21 @@ impl WgpuRendererCore {
                             &mut pass,
                         )?;
                     }
-                    // Surfaces are macOS-only for video playback and are not
-                    // implemented by the WGPU renderer.
+                    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+                    PrimitiveBatch::Surfaces(range) => {
+                        pass.set_pipeline(&self.resources().pipelines.poly_sprites);
+                        pass.set_bind_group(1, &instance_bindings.shared_surfaces.bind_group, &[]);
+                        for index in range {
+                            let Some(texture) = self.shared_surfaces.bind_group(index) else {
+                                continue;
+                            };
+                            let instance =
+                                instance_bindings.shared_surfaces.first_instance + index as u32;
+                            pass.set_bind_group(2, texture, &[]);
+                            pass.draw(0..4, instance..instance + 1);
+                        }
+                    }
+                    #[cfg(not(any(target_os = "linux", target_os = "freebsd")))]
                     PrimitiveBatch::Surfaces(_surfaces) => {}
                     // Native views are only composited by the Metal renderer.
                     PrimitiveBatch::NativeViews(_) => {}
@@ -1572,6 +1591,11 @@ impl WgpuRendererCore {
         self.resources()
             .queue
             .submit(std::iter::once(encoder.finish()));
+        #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+        {
+            let queue = self.resources().queue.clone();
+            self.shared_surfaces.finish_frame(&queue);
+        }
         Ok(())
     }
 
@@ -1648,7 +1672,29 @@ impl WgpuRendererCore {
                 instance_offset,
                 &scene.polychrome_sprites,
             )?,
+            #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+            shared_surfaces: self.write_shared_surfaces(scene, instance_offset)?,
         })
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "freebsd"))]
+    fn write_shared_surfaces(
+        &mut self,
+        scene: &Scene,
+        instance_offset: &mut u64,
+    ) -> Result<InstanceBinding> {
+        let mut shared = std::mem::take(&mut self.shared_surfaces);
+        let resources = self.resources();
+        let (device, layout, sampler) = (
+            resources.device.clone(),
+            resources.bind_group_layouts.texture.clone(),
+            resources.atlas_sampler.clone(),
+        );
+        let sprites = shared.prepare(&device, &layout, &sampler, &scene.surfaces);
+        let binding =
+            self.write_instance_binding("shared_surfaces_bind_group", instance_offset, sprites);
+        self.shared_surfaces = shared;
+        binding
     }
 
     fn create_texture_bind_group(

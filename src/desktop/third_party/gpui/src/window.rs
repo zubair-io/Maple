@@ -6051,13 +6051,14 @@ impl Window {
         });
     }
 
-    /// Paint a frame of a texture shared from another D3D device into the
-    /// scene for the next frame at the current z-index, without copying it.
-    /// The texture is stretched to `bounds` and clipped like any other
-    /// primitive, so elements painted later draw over it.
+    /// Paint a frame of a texture shared from another GPU device (D3D on
+    /// Windows, Vulkan on Linux) into the scene for the next frame at the
+    /// current z-index, without copying it. The texture is stretched to
+    /// `bounds` and clipped like any other primitive, so elements painted
+    /// later draw over it.
     ///
     /// This method should only be called as part of the paint phase of element drawing.
-    #[cfg(target_os = "windows")]
+    #[cfg(any(target_os = "windows", target_os = "linux", target_os = "freebsd"))]
     pub fn paint_shared_texture(
         &mut self,
         bounds: Bounds<Pixels>,

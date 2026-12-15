@@ -1172,8 +1172,45 @@ pub struct PaintSurface {
     pub content_mask: ContentMask<ScaledPixels>,
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     pub image_buffer: objc2_core_foundation::CFRetained<objc2_core_video::CVPixelBuffer>,
-    #[cfg(target_os = "windows")]
+    #[cfg(any(target_os = "windows", target_os = "linux", target_os = "freebsd"))]
     pub shared_texture: SharedTextureFrame,
+}
+
+/// One frame of a texture that another Vulkan device in this process (for
+/// example a second wgpu instance) rendered, drawn without a copy.
+///
+/// The image is a 2D `R8G8B8A8_UNORM` image with `LINEAR` tiling, the
+/// `MUTABLE_FORMAT` flag, `COLOR_ATTACHMENT | SAMPLED | TRANSFER_SRC` usage and
+/// one mip level, bound to a dedicated allocation exported as an opaque fd.
+/// Linear tiling keeps both devices free of compression and layout
+/// metadata, so neither has to transfer ownership of the image. The producer
+/// finishes its GPU work on the frame before handing it over; the renderer
+/// stores `value` in `released` once its own draw of the frame has completed
+/// on the GPU.
+#[cfg(any(target_os = "linux", target_os = "freebsd"))]
+#[derive(Clone, Debug)]
+pub struct SharedTextureFrame {
+    /// Unique for the image's lifetime; never reused by the producer.
+    pub id: u64,
+    /// The opaque fd of the image's memory. The producer keeps it open while
+    /// any frame that names it can still be painted; the renderer imports a
+    /// duplicate.
+    pub memory_fd: i32,
+    /// The exported allocation's size, which the import must repeat.
+    pub allocation_size: u64,
+    /// The exported allocation's memory type, which the import must repeat.
+    pub memory_type_index: u32,
+    /// The image's width in pixels.
+    pub width: u32,
+    /// The image's height in pixels.
+    pub height: u32,
+    /// `VkPhysicalDeviceIDProperties::deviceUUID` of the producer's device.
+    /// The renderer draws nothing for a frame from another physical device.
+    pub device_uuid: [u8; 16],
+    /// This frame's number; strictly increasing per producer.
+    pub value: u64,
+    /// The newest `value` whose draw has completed on the renderer's GPU.
+    pub released: std::sync::Arc<std::sync::atomic::AtomicU64>,
 }
 
 /// A Windows NT handle to a shared D3D object, with an id that is unique for

@@ -425,31 +425,44 @@ impl GpuContext {
             .await
             .ok_or_else(|| "no suitable GPU adapter".to_string())?;
         let (device, queue) = adapter
-            .request_device(
-                &wgpu::DeviceDescriptor {
-                    label: Some("maple-gpu"),
-                    required_features: if cfg!(target_arch = "wasm32") {
-                        wgpu::Features::empty()
-                    } else {
-                        adapter.features()
-                            & (wgpu::Features::SUBGROUP
-                                | if cfg!(test) {
-                                    wgpu::Features::TIMESTAMP_QUERY
-                                } else {
-                                    wgpu::Features::empty()
-                                })
-                    },
-                    required_limits: adapter_clamped_limits(&adapter),
-                    memory_hints: wgpu::MemoryHints::default(),
-                },
-                // wgpu 23.0.1 still takes the trace-path arg (the plan's note
-                // assumed it was dropped in v22; this keeps it). `None` disables
-                // API tracing.
-                None,
-            )
+            .request_device(&Self::device_descriptor(&adapter), None)
             .await
             .map_err(|e| format!("device request failed: {e}"))?;
-        Ok(Self {
+        Ok(Self::from_device(instance, adapter, device, queue))
+    }
+
+    /// The features and limits every Maple device is opened with. A host that
+    /// opens the device itself (for example to enable Vulkan external memory,
+    /// #6520) passes this to `create_device_from_hal` so the chain sees the same
+    /// device either way.
+    pub fn device_descriptor(adapter: &wgpu::Adapter) -> wgpu::DeviceDescriptor<'static> {
+        wgpu::DeviceDescriptor {
+            label: Some("maple-gpu"),
+            required_features: if cfg!(target_arch = "wasm32") {
+                wgpu::Features::empty()
+            } else {
+                adapter.features()
+                    & (wgpu::Features::SUBGROUP
+                        | if cfg!(test) {
+                            wgpu::Features::TIMESTAMP_QUERY
+                        } else {
+                            wgpu::Features::empty()
+                        })
+            },
+            required_limits: adapter_clamped_limits(adapter),
+            memory_hints: wgpu::MemoryHints::default(),
+        }
+    }
+
+    /// Wraps a device the host opened with [`GpuContext::device_descriptor`]
+    /// from `adapter`, which `instance` produced.
+    pub fn from_device(
+        instance: wgpu::Instance,
+        adapter: wgpu::Adapter,
+        device: wgpu::Device,
+        queue: wgpu::Queue,
+    ) -> Self {
+        Self {
             device: Arc::new(device),
             queue: Arc::new(queue),
             instance: Arc::new(instance),
@@ -518,7 +531,7 @@ impl GpuContext {
             scope_snapshot_pipeline: OnceCell::new(),
             frame_pool: RefCell::new(FramePool::default()),
             bm3d_binding_cap: Cell::new(DEFAULT_BM3D_BINDING_CAP),
-        })
+        }
     }
 
     /// Native blocking constructor (drives the adapter/device request via
