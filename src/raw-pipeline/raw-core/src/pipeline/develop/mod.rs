@@ -413,7 +413,7 @@ mod tests_defringe;
 #[cfg(test)]
 mod tests_highlight_bounds;
 #[cfg(test)]
-mod tests_lossy_wb_tier;
+mod tests_lossy_wb_frame;
 #[cfg(test)]
 mod tests_sized_lateral_ca;
 #[cfg(test)]
