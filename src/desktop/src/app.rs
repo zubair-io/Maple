@@ -438,8 +438,10 @@ impl Browser {
                 self.scroll_to_photo(index);
             }
         }
+        self.switching_to(mode);
+        let entering_preview = mode == Mode::Preview && self.mode != Mode::Preview;
         self.mode = mode;
-        if let Some(index) = self.selection.cursor() {
+        if let Some(index) = self.selection.cursor().filter(|_| entering_preview) {
             self.load_info(index, cx);
         }
         cx.notify();
@@ -500,6 +502,9 @@ impl Render for Browser {
             }))
             .on_action(cx.listener(|this, _: &ShowPreview, _, cx| this.show(Mode::Preview, cx)))
             .on_action(cx.listener(|this, _: &ToggleSidebar, _, cx| this.toggle_sidebar(cx)))
+            .when(self.mode == Mode::Preview, |root| {
+                self.zoom_actions(root, cx)
+            })
             .on_action(
                 cx.listener(|this, _: &OpenFolder, window, cx| this.prompt_for_folder(window, cx)),
             )
