@@ -8,6 +8,7 @@ members = [
     "maple-search",
     "maple-browse",
     "maple-sidecar",
+    "maple-gpu-preview",
     "raw-ffi",
     "raw-wasm",
     "raw-wasm-canvas",

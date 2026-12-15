@@ -11,6 +11,7 @@ publish = false
 raw-gpu = { path = "../raw-pipeline/raw-gpu" }
 raw-core = { path = "../raw-pipeline/raw-core", features = ["avif", "gpu"] }
 maple-sidecar = { path = "../raw-pipeline/maple-sidecar" }
+maple-gpu-preview = { path = "../raw-pipeline/maple-gpu-preview" }
 rawler = "0.7"
 eframe = { version = "=0.30.0", default-features = false, features = ["wgpu", "wayland", "x11", "accesskit", "default_fonts"] }
 rfd = "0.15"
@@ -29,7 +30,7 @@ raw-core = { path = "../raw-pipeline/raw-core", features = ["test-support"] }
 
 [features]
 # Runs the tests that read the gitignored test-fixtures/raws (#1082).
-fixtures = []
+fixtures = ["maple-gpu-preview/fixtures"]
 
 # Keep the shared workspace's decoder safety patches in every native host.
 [patch.crates-io]

@@ -2,7 +2,6 @@
 //! perspective first and the crop as its own second resample, on every EXIF
 //! orientation. The composed single resample is the divergence it replaces.
 use super::*;
-use eframe::egui_wgpu::wgpu;
 use raw_core::image::{apply_orientation, ColorSpace, Image};
 use raw_core::stages::crop::{apply_f32_rgba, CropPresentation};
 use raw_core::stages::perspective::{aspect_ratio, warp_f32_rgba, Homography, Perspective};

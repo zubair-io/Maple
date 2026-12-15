@@ -2367,6 +2367,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "maple-gpu-preview"
+version = "0.1.0"
+dependencies = [
+ "raw-core",
+ "raw-gpu",
+ "wgpu",
+]
+
+[[package]]
 name = "maple-pano"
 version = "0.1.0"
 dependencies = [

@@ -11,6 +11,8 @@ on:
     branches: [main]
     paths:
       - 'src/raw-pipeline/**'
+      - 'resources/film-luts/**'
+      - 'test-fixtures/batch-transfer/**'
       - 'tools/install-nasm.sh'
       - 'src/scripts/perf_scorecard*.py'
       - 'test-fixtures/perf/scorecard-budgets.json'
@@ -60,6 +62,8 @@ on:
   pull_request:
     paths:
       - 'src/raw-pipeline/**'
+      - 'resources/film-luts/**'
+      - 'test-fixtures/batch-transfer/**'
       - 'tools/install-nasm.sh'
       - 'src/scripts/perf_scorecard*.py'
       - 'test-fixtures/perf/scorecard-budgets.json'
@@ -474,6 +478,17 @@ jobs:
       - name: cargo test -p raw-gpu (raw-core↔WGSL parity)
         working-directory: src/raw-pipeline
         run: cargo test -p raw-gpu -- --test-threads=1
+      # The resident preview the Rust shells develop through (#6517): the
+      # src/linux viewer and the src/desktop editor both drive this crate.
+      - name: cargo test -p maple-gpu-preview
+        working-directory: src/raw-pipeline
+        run: cargo test -p maple-gpu-preview -- --test-threads=1
+      - name: cargo clippy -p maple-gpu-preview --all-targets
+        working-directory: src/raw-pipeline
+        run: cargo clippy -p maple-gpu-preview --all-targets --no-deps -- -D warnings
+      - name: cargo fmt --check -p maple-gpu-preview
+        working-directory: src/raw-pipeline
+        run: cargo fmt --check -p maple-gpu-preview
       - name: cargo test -p raw-wasm --features gpu (render_bytes_gpu↔CPU parity)
         working-directory: src/raw-pipeline
         run: cargo test -p raw-wasm --features gpu

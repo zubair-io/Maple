@@ -109,7 +109,7 @@ fn drag(
 #[test]
 fn a_white_balance_drag_matches_the_develop_on_a_committed_raw() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../test-fixtures/batch-transfer/source.dng");
+        .join("../../../test-fixtures/batch-transfer/source.dng");
     let source = Source::read(&path);
     let ctx = GpuContext::new_blocking().unwrap();
     for (name, model) in combinations() {
@@ -120,7 +120,7 @@ fn a_white_balance_drag_matches_the_develop_on_a_committed_raw() {
 #[test]
 fn a_prefix_drag_hands_one_resume_plane_from_session_to_session() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../test-fixtures/batch-transfer/source.dng");
+        .join("../../../test-fixtures/batch-transfer/source.dng");
     let source = Source::read(&path);
     let ctx = GpuContext::new_blocking().unwrap();
     let model = AdjustmentModel::default();
