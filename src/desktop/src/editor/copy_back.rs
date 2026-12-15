@@ -60,10 +60,13 @@ impl CopyBack {
     }
 }
 
-/// Whether the session in `slot` can render at `edge` without reopening.
-fn fits(slot: &Option<Live>, edge: u32) -> bool {
-    slot.as_ref().is_some_and(|live| {
-        (live.edge as f32 - edge as f32).abs() <= live.edge as f32 * REOPEN_RATIO
+/// Whether the session in `slot` can render `phase` at `edge` without reopening. The
+/// fast phase tolerates a nearby size; the sharp frame is drawn pixel for pixel, so
+/// it reopens at the exact size once a resize settles.
+fn fits(slot: &Option<Live>, edge: u32, phase: Phase) -> bool {
+    slot.as_ref().is_some_and(|live| match phase {
+        Phase::Fast => (live.edge as f32 - edge as f32).abs() <= live.edge as f32 * REOPEN_RATIO,
+        Phase::Refine => live.edge == edge,
     })
 }
 
@@ -76,7 +79,7 @@ fn live<'a>(
     edge: u32,
     cancel: &CancelToken,
 ) -> Result<Option<&'a mut Live>, String> {
-    if !fits(slot, edge) {
+    if !fits(slot, edge, request.phase) {
         let raw = source.raw.as_ref().expect("checked at open");
         let Some(preview) = GpuPreview::open_cancellable_presenting(
             ctx,
@@ -121,8 +124,8 @@ impl EditorCanvas for CopyBack {
         // Until the fast session is warm, a drag tick renders on the refine session:
         // a sharper tick now beats waiting for a second decode.
         let borrow_refine = request.phase == Phase::Fast
-            && !fits(&self.fast, edge)
-            && fits(&self.refine, Phase::Refine.edge(viewport_edge));
+            && !fits(&self.fast, edge, Phase::Fast)
+            && fits(&self.refine, Phase::Refine.edge(viewport_edge), Phase::Fast);
         let slot = match request.phase {
             Phase::Fast if borrow_refine => &mut self.refine,
             Phase::Fast => &mut self.fast,

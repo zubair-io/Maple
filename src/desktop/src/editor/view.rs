@@ -139,10 +139,11 @@ impl Browser {
         };
         let viewport = window.viewport_size();
         let scale = window.scale_factor();
-        editor.set_viewport((
+        let canvas_px = (
             ((f32::from(viewport.width) - PANEL_WIDTH).max(1.0) * scale) as u32,
             (f32::from(viewport.height) * scale) as u32,
-        ));
+        );
+        editor.set_viewport(canvas_px);
         let theme = &self.theme;
         let fitted = |image| {
             img(ImageSource::Render(image))
@@ -151,7 +152,22 @@ impl Browser {
                 .into_any_element()
         };
         let body = match (&editor.shown, &editor.state, standin) {
-            (Some((image, _)), _, _) => fitted(image.clone()),
+            (Some((image, _)), _, _) => {
+                let size = image.size(0);
+                let frame = (size.width.0.max(0) as u32, size.height.0.max(0) as u32);
+                match placement(frame, canvas_px) {
+                    // A sharp frame developed for this canvas is drawn pixel for pixel:
+                    // any resample, even 1 %, softens the whole photo.
+                    Some((left, top)) => img(ImageSource::Render(image.clone()))
+                        .absolute()
+                        .left(px(left as f32 / scale))
+                        .top(px(top as f32 / scale))
+                        .w(px(frame.0 as f32 / scale))
+                        .h(px(frame.1 as f32 / scale))
+                        .into_any_element(),
+                    None => fitted(image.clone()),
+                }
+            }
             (None, State::Failed(error), _) => status(error.clone(), theme.error_text),
             (None, _, Some(image)) => fitted(image),
             (None, _, None) => status("Developing\u{2026}".into(), theme.ink_muted),
@@ -257,6 +273,18 @@ impl Browser {
     }
 }
 
+/// Where a frame sits, in device pixels, to be drawn 1:1 centred on the canvas: only a
+/// frame developed for this canvas (its long side fills it, to within rounding).
+/// `None` for one that must be scaled: a drag frame, or one from before a resize.
+pub(crate) fn placement(frame: (u32, u32), canvas: (u32, u32)) -> Option<(i32, i32)> {
+    const SLACK: i64 = 2;
+    let (fw, fh) = (i64::from(frame.0), i64::from(frame.1));
+    let (cw, ch) = (i64::from(canvas.0), i64::from(canvas.1));
+    let inside = fw <= cw + SLACK && fh <= ch + SLACK;
+    let fills = fw >= cw - SLACK || fh >= ch - SLACK;
+    (fw > 0 && fh > 0 && inside && fills).then(|| (((cw - fw) / 2) as i32, ((ch - fh) / 2) as i32))
+}
+
 fn status(text: gpui::SharedString, colour: gpui::Hsla) -> AnyElement {
     div()
         .size_full()
@@ -266,4 +294,21 @@ fn status(text: gpui::SharedString, colour: gpui::Hsla) -> AnyElement {
         .text_color(colour)
         .child(text)
         .into_any_element()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::placement;
+
+    #[test]
+    fn a_frame_for_this_canvas_is_centred_on_whole_pixels() {
+        assert_eq!(placement((1813, 1360), (2260, 1360)), Some((223, 0)));
+        assert_eq!(placement((2260, 1692), (2260, 1360)), None, "too tall");
+        assert_eq!(
+            placement((906, 680), (2260, 1360)),
+            None,
+            "a half-size drag frame"
+        );
+        assert_eq!(placement((1814, 1361), (2260, 1360)), Some((223, 0)));
+    }
 }
