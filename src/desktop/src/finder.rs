@@ -1,0 +1,171 @@
+//! Copy and Reveal in Finder for the grid's context menu, done as the Mac app does them.
+//! Copy stages copies in a temporary folder first (`AssetFileClipboard`), so a paste
+//! that moves the files moves the copies, never the originals.
+use std::{
+    collections::HashSet,
+    path::{Path, PathBuf},
+    sync::Mutex,
+};
+
+/// The JPEG folded under a RAW's tile travels with it, as the Mac's stack companion does:
+/// a `.jpg`/`.jpeg` beside it with the same name, in any case. Each file is listed once.
+pub fn with_companions(photos: &[(PathBuf, bool)]) -> Vec<PathBuf> {
+    let companion = |raw: &Path| -> Option<PathBuf> {
+        let stem = raw.file_stem()?.to_string_lossy().to_lowercase();
+        std::fs::read_dir(raw.parent()?)
+            .ok()?
+            .filter_map(Result::ok)
+            .map(|entry| entry.path())
+            .find(|candidate| {
+                candidate
+                    .file_stem()
+                    .map(|found| found.to_string_lossy().to_lowercase())
+                    == Some(stem.clone())
+                    && candidate.extension().is_some_and(|extension| {
+                        matches!(
+                            extension.to_string_lossy().to_lowercase().as_str(),
+                            "jpg" | "jpeg"
+                        )
+                    })
+            })
+    };
+    let mut seen = HashSet::new();
+    photos
+        .iter()
+        .flat_map(|(photo, is_raw)| {
+            std::iter::once(photo.clone()).chain(is_raw.then(|| companion(photo)).flatten())
+        })
+        .filter(|path| seen.insert(path.clone()))
+        .collect()
+}
+
+fn staging_root() -> PathBuf {
+    std::env::temp_dir().join("Maple Clipboard")
+}
+
+/// One Copy stages, publishes or clears at a time, so none removes another's files.
+static STAGING: Mutex<()> = Mutex::new(());
+
+/// Removes every staged batch except `keep`: at launch (none kept), and once a Copy's
+/// files are on the pasteboard, as the Mac does.
+pub fn clear_staged_except(keep: Option<&Path>) {
+    let _held = STAGING.lock();
+    let Ok(batches) = std::fs::read_dir(staging_root()) else {
+        return;
+    };
+    for batch in batches.filter_map(Result::ok).map(|entry| entry.path()) {
+        if Some(batch.as_path()) != keep {
+            let _ = std::fs::remove_dir_all(batch);
+        }
+    }
+}
+
+pub fn clear_staged() {
+    clear_staged_except(None);
+}
+
+/// Copies `files` into a fresh batch, each in its own folder so equal names can't
+/// collide: the batch and the staged paths, or why it failed (nothing left behind).
+pub fn stage(files: &[PathBuf]) -> Result<(PathBuf, Vec<PathBuf>), String> {
+    let _held = STAGING.lock();
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |since| since.as_nanos());
+    let batch = staging_root().join(stamp.to_string());
+    let staged: Result<Vec<PathBuf>, String> = files
+        .iter()
+        .enumerate()
+        .map(|(position, file)| {
+            let name = file.file_name().ok_or("a photo without a name")?;
+            let folder = batch.join(position.to_string());
+            std::fs::create_dir_all(&folder).map_err(|error| error.to_string())?;
+            let staged = folder.join(name);
+            std::fs::copy(file, &staged).map_err(|error| format!("{}: {error}", file.display()))?;
+            Ok(staged)
+        })
+        .collect();
+    match staged {
+        Ok(staged) => Ok((batch, staged)),
+        Err(error) => {
+            let _ = std::fs::remove_dir_all(&batch);
+            Err(error)
+        }
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn file_urls(paths: &[PathBuf]) -> Vec<objc2::rc::Retained<objc2_foundation::NSURL>> {
+    paths
+        .iter()
+        .filter_map(|path| path.to_str())
+        .map(|path| {
+            objc2_foundation::NSURL::fileURLWithPath(&objc2_foundation::NSString::from_str(path))
+        })
+        .collect()
+}
+
+/// Puts the files on the general pasteboard, as Finder's own Copy does.
+#[cfg(target_os = "macos")]
+pub fn publish(paths: &[PathBuf]) -> bool {
+    use objc2::runtime::ProtocolObject;
+    use objc2_app_kit::{NSPasteboard, NSPasteboardWriting};
+    let objects: Vec<_> = file_urls(paths)
+        .into_iter()
+        .map(ProtocolObject::<dyn NSPasteboardWriting>::from_retained)
+        .collect();
+    let pasteboard = NSPasteboard::generalPasteboard();
+    pasteboard.clearContents();
+    pasteboard.writeObjects(&objc2_foundation::NSArray::from_retained_slice(&objects))
+}
+
+/// Opens Finder with every one of `paths` selected.
+#[cfg(target_os = "macos")]
+pub fn reveal(paths: &[PathBuf], _cx: &gpui::App) {
+    let urls = file_urls(paths);
+    objc2_app_kit::NSWorkspace::sharedWorkspace()
+        .activateFileViewerSelectingURLs(&objc2_foundation::NSArray::from_retained_slice(&urls));
+}
+
+#[cfg(not(target_os = "macos"))]
+pub fn reveal(paths: &[PathBuf], cx: &gpui::App) {
+    if let Some(first) = paths.first() {
+        cx.reveal_path(first);
+    }
+}
+
+/// What the menu item says, after the platform's file manager.
+pub const REVEAL_LABEL: &str = if cfg!(target_os = "macos") {
+    "Reveal in Finder"
+} else if cfg!(target_os = "windows") {
+    "Show in Explorer"
+} else {
+    "Show in Folder"
+};
+
+#[cfg(test)]
+mod tests {
+    use super::{stage, with_companions};
+
+    #[test]
+    fn a_raw_brings_its_jpeg_once_and_staging_keeps_equal_names_apart() {
+        let folder = std::env::temp_dir().join(format!("maple-finder-{}", std::process::id()));
+        let other = folder.join("other");
+        std::fs::create_dir_all(&other).unwrap();
+        let raw = folder.join("A.dng");
+        std::fs::write(&raw, b"raw").unwrap();
+        std::fs::write(folder.join("a.jpg"), b"jpeg").unwrap();
+        let twin = other.join("A.dng");
+        std::fs::write(&twin, b"twin").unwrap();
+        let files = with_companions(&[(raw.clone(), true), (raw.clone(), true), (twin, true)]);
+        assert_eq!(files.len(), 3);
+        let (batch, staged) = stage(&files).unwrap();
+        assert_eq!(staged.len(), 3);
+        assert!(staged
+            .iter()
+            .all(|path| path.is_file() && path.starts_with(&batch)));
+        assert_eq!(std::fs::read(&staged[2]).unwrap(), b"twin");
+        assert_eq!(std::fs::read(&raw).unwrap(), b"raw");
+        std::fs::remove_dir_all(&batch).unwrap();
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+}
