@@ -73,3 +73,17 @@ fn a_store_saves_beside_the_original_and_leaves_the_original_alone() {
     assert_eq!(reopened.culling.flag, Flag::Reject);
     assert_eq!(store.path(), folder.path().join("a.xmp"));
 }
+
+#[test]
+fn a_legacy_maple_namespace_label_keeps_an_unchanged_adobe_word() {
+    let source = r#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:papp="http://ns.justmaple.app/1.0/" xmp:Label="Red" papp:ColorLabel="blue"/></rdf:RDF></x:xmpmeta>"#;
+    let mut document = SidecarDocument::parse(source).unwrap();
+    assert_eq!(document.culling.label, Some(ColorLabel::Blue));
+    document.culling.rating = 3;
+    let written = document.serialize().unwrap();
+    assert!(written.contains(r#"xmp:Label="Red""#), "{written}");
+    assert_eq!(
+        SidecarDocument::parse(&written).unwrap().culling.label,
+        Some(ColorLabel::Blue)
+    );
+}

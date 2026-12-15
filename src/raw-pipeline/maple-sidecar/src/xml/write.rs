@@ -193,16 +193,20 @@ fn contradicted_adobe_label(
     descriptions: &[roxmltree::Node<'_, '_>],
     label: Option<ColorLabel>,
 ) -> bool {
-    let attribute = |namespace: &str, name: &str| {
-        descriptions
-            .iter()
-            .rev()
-            .find_map(|node| node.attribute((namespace, name)))
+    // Keyed like the parser, so a sidecar using a legacy Maple namespace URI matches too.
+    let attribute = |wanted: &str| {
+        descriptions.iter().rev().find_map(|node| {
+            node.attributes()
+                .find(|attribute| {
+                    key(attribute.namespace(), attribute.name()).as_deref() == Some(wanted)
+                })
+                .map(|attribute| attribute.value())
+        })
     };
-    let Some(authored) = attribute(XMP, "Label").and_then(ColorLabel::from_adobe_word) else {
+    let Some(authored) = attribute("xmp:Label").and_then(ColorLabel::from_adobe_word) else {
         return false;
     };
-    let current = attribute(PAPP, "ColorLabel")
+    let current = attribute("papp:ColorLabel")
         .and_then(ColorLabel::from_word)
         .or(Some(authored));
     current != label && label != Some(authored)
