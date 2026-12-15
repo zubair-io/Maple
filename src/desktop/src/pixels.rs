@@ -162,3 +162,54 @@ pub fn gpu_ready(rgb: RgbImage) -> Pixels {
         height,
     }
 }
+
+/// The whole photo, upright and at full size, kept while Preview zooms into it so each
+/// settle crops instead of decoding again.
+pub type FullImage = std::sync::Arc<std::sync::Mutex<Option<(std::path::PathBuf, Arc<RgbImage>)>>>;
+
+/// The part of the photo on screen when zoomed in, at the size it is drawn: `region` is in
+/// the photo's oriented pixels (`native`), `out` the largest size worth making. Errors
+/// when the photo holds no more detail than the `shown_width` already on screen.
+pub fn produce_region(
+    photo: &Photo,
+    full: &FullImage,
+    region: (f64, f64, f64, f64),
+    native: (f32, f32),
+    out: (u32, u32),
+    shown_width: u32,
+) -> Result<Pixels, String> {
+    let cached = full.lock().ok().and_then(|held| {
+        held.as_ref()
+            .filter(|(path, _)| *path == photo.path)
+            .map(|(_, image)| image.clone())
+    });
+    let image = match cached {
+        Some(image) => image,
+        None => {
+            let decoded = Arc::new(upright_rgb(photo, u32::MAX)?);
+            if let Ok(mut held) = full.lock() {
+                *held = Some((photo.path.clone(), decoded.clone()));
+            }
+            decoded
+        }
+    };
+    if image.width() <= shown_width {
+        return Err("no more detail than shown".to_owned());
+    }
+    let x_ratio = f64::from(image.width()) / f64::from(native.0).max(1.0);
+    let y_ratio = f64::from(image.height()) / f64::from(native.1).max(1.0);
+    let (x, y, width, height) = region;
+    let scaled =
+        |value: f64, ratio: f64, limit: u32| ((value * ratio).round().max(0.0) as u32).min(limit);
+    let left = scaled(x, x_ratio, image.width().saturating_sub(1));
+    let top = scaled(y, y_ratio, image.height().saturating_sub(1));
+    let wide = scaled(width, x_ratio, image.width() - left).max(1);
+    let high = scaled(height, y_ratio, image.height() - top).max(1);
+    let cropped = image::imageops::crop_imm(image.as_ref(), left, top, wide, high).to_image();
+    let sized = if wide > out.0 || high > out.1 {
+        raw_core::preview::resize_long_edge(DynamicImage::ImageRgb8(cropped), out.0.max(out.1))
+    } else {
+        cropped
+    };
+    Ok(gpu_ready(sized))
+}

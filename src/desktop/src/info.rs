@@ -2,6 +2,7 @@
 //! Apple app formats it (InfoPanelVM.cameraLocationRows, ImageMetadataReader+Exif).
 use std::{fs::File, io::Seek, io::SeekFrom, num::NonZeroUsize, path::Path};
 
+use raw_core::ExifOrientation;
 use rawler::rawsource::RawSource;
 
 use crate::library::{MediaKind, Photo};
@@ -11,15 +12,13 @@ const MISSING: &str = "\u{2014}";
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PhotoInfo {
     pub rows: Vec<(&'static str, String)>,
+    /// The oriented pixel size; zoom's 100% is measured against it.
+    pub dimensions: Option<(u32, u32)>,
 }
 
 /// Reads only the file's headers: RAWs through a paged file, rasters through their header.
 pub fn read(photo: &Photo) -> PhotoInfo {
-    let exif = header_exif(&photo.path, photo.kind).ok();
-    let dimensions = match photo.kind {
-        MediaKind::Raster => image::image_dimensions(&photo.path).ok(),
-        MediaKind::Raw => None,
-    };
+    let (exif, dimensions) = header(&photo.path, photo.kind).unwrap_or_default();
     let folder = photo
         .path
         .parent()
@@ -28,7 +27,10 @@ pub fn read(photo: &Photo) -> PhotoInfo {
     rows(exif.as_ref(), dimensions, photo.size, folder)
 }
 
-fn header_exif(path: &Path, kind: MediaKind) -> Result<raw_core::api::Exif, String> {
+type Header = (Option<raw_core::api::Exif>, Option<(u32, u32)>);
+
+/// The camera details and the oriented pixel size, as the Mac's ImageIO reports them.
+fn header(path: &Path, kind: MediaKind) -> Result<Header, String> {
     let extension = path
         .extension()
         .and_then(|extension| extension.to_str())
@@ -41,12 +43,36 @@ fn header_exif(path: &Path, kind: MediaKind) -> Result<raw_core::api::Exif, Stri
         .and_then(NonZeroUsize::new)
         .ok_or("empty file")?;
     let paged = raw_core::paged_file::PagedFile::new(file, length);
-    let source = RawSource::new_lazy(&paged);
-    match kind {
-        MediaKind::Raw => raw_core::api::read_exif_from(source, extension),
-        MediaKind::Raster => raw_core::api::read_jpeg_exif_from(source),
-    }
-    .map_err(|error| error.to_string())
+    Ok(match kind {
+        MediaKind::Raw => (
+            raw_core::api::read_exif_from(RawSource::new_lazy(&paged), extension).ok(),
+            raw_core::raw_dimensions::from_source(
+                &RawSource::new_lazy(&paged).with_path(format!("rawfile.{extension}")),
+            )
+            .ok()
+            .map(|[width, height]| (width, height)),
+        ),
+        MediaKind::Raster => {
+            let exif = raw_core::api::read_jpeg_exif_from(RawSource::new_lazy(&paged)).ok();
+            let quarter_turn = exif.as_ref().is_some_and(|exif| {
+                matches!(
+                    exif.orientation,
+                    ExifOrientation::Transpose
+                        | ExifOrientation::Rotate90
+                        | ExifOrientation::Transverse
+                        | ExifOrientation::Rotate270
+                )
+            });
+            let dimensions = image::image_dimensions(path).ok().map(|(width, height)| {
+                if quarter_turn {
+                    (height, width)
+                } else {
+                    (width, height)
+                }
+            });
+            (exif, dimensions)
+        }
+    })
 }
 
 pub fn rows(
@@ -72,6 +98,7 @@ pub fn rows(
         .and_then(|exif| exif.gps)
         .map(|gps| format!("{:.6}\u{b0}, {:.6}\u{b0}", gps.lat_deg, gps.lon_deg));
     PhotoInfo {
+        dimensions,
         rows: [
             ("Body", or_missing(body)),
             (

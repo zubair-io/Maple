@@ -239,7 +239,7 @@ impl Browser {
                 this.open_menu = None;
                 cx.notify();
             }))
-            .children(commands::in_menu(menu).map(|command| {
+            .children(commands::listed_under(menu).map(|command| {
                 let shown = command
                     .keys
                     .first()

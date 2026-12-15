@@ -6,7 +6,7 @@ use gpui::{
 };
 
 use crate::{
-    app::{Browser, Mode},
+    app::{free, Browser, Mode},
     chrome::hairline,
     diag,
     filter::GridFilter,
@@ -180,8 +180,9 @@ impl Browser {
     }
 
     pub(crate) fn content(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
+        free(window, self.viewer.released.drain(..));
         if self.mode == Mode::Preview {
-            return self.preview_full(cx).into_any_element();
+            return self.preview_full(window, cx).into_any_element();
         }
         let nothing_here = self.photos.is_empty() && self.subfolders.is_empty();
         let body = if nothing_here {

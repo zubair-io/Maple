@@ -5,7 +5,7 @@ use maple_sidecar::Flag;
 
 use crate::{app::Browser, chrome::eyebrow, culling::Change, icons::icon};
 
-const PANEL_WIDTH: f32 = 280.0;
+pub(crate) const PANEL_WIDTH: f32 = 280.0;
 const STARS: u8 = 5;
 /// The widest label, "Dimensions", at 13 pt; the Mac's grid sizes its label column to it.
 const LABEL_COLUMN: f32 = 76.0;

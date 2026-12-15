@@ -28,3 +28,4 @@ pub mod settings;
 mod sidebar;
 pub mod theme;
 pub mod tiles;
+mod zoom;

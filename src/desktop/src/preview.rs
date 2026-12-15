@@ -2,11 +2,11 @@
 //! (PreviewView): the photo fitted edge to edge on the base colour, a floating header
 //! (Back, the file name, Info), the navigation rail down the left, and the Info panel on
 //! the right. The sidebar and the window toolbar step aside while it shows.
-use std::ops::Range;
+use std::{ops::Range, sync::Arc};
 
 use gpui::{
     accesskit::Role, div, img, prelude::*, px, uniform_list, AnyElement, Context, ImageSource,
-    ObjectFit, Rgba, SharedString, Task, UniformListScrollHandle, Window,
+    ObjectFit, RenderImage, Rgba, SharedString, Task, UniformListScrollHandle, Window,
 };
 
 use crate::{
@@ -16,6 +16,7 @@ use crate::{
     icons::icon,
     info::{self, PhotoInfo},
     tiles::Tile,
+    zoom::Zoom,
 };
 
 const HEADER_HEIGHT: f32 = 44.0;
@@ -48,6 +49,9 @@ pub struct Viewer {
     info_task: Option<Task<()>>,
     pub rail_list: bool,
     rail_scroll: UniformListScrollHandle,
+    pub zoom: Zoom,
+    /// Images dropped where no window was at hand; the next frame frees them.
+    pub released: Vec<Arc<RenderImage>>,
 }
 
 impl Viewer {
@@ -58,6 +62,8 @@ impl Viewer {
             info_task: None,
             rail_list: false,
             rail_scroll: UniformListScrollHandle::new(),
+            zoom: Zoom::default(),
+            released: Vec::new(),
         }
     }
 
@@ -70,6 +76,7 @@ impl Viewer {
 
 fn floating(element: gpui::Stateful<gpui::Div>) -> gpui::Stateful<gpui::Div> {
     hairline(element)
+        .occlude()
         .bg(Rgba {
             a: 0.92,
             ..PRO_PANEL
@@ -81,6 +88,8 @@ impl Browser {
     /// Reads the photo's camera details off the UI thread when Preview shows it.
     pub(crate) fn load_info(&mut self, index: usize, cx: &mut Context<Self>) {
         self.viewer.forget();
+        let released = self.viewer.zoom.reset(None);
+        self.viewer.released.extend(released);
         let Some(photo) = self.photos.get(index).cloned() else {
             return;
         };
@@ -104,8 +113,17 @@ impl Browser {
         }
     }
 
-    fn photo_layer(&mut self) -> AnyElement {
+    fn photo_layer(&mut self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
         let base = self.theme.base;
+        let cursor = self.selection.cursor();
+        let from_header = self
+            .viewer
+            .info
+            .as_ref()
+            .filter(|(index, _)| Some(*index) == cursor)
+            .and_then(|(_, info)| info.dimensions);
+        self.viewer.zoom.native = from_header.map(|(width, height)| (width as f32, height as f32));
+        self.follow_geometry(window, cx);
         let fitted = |image| {
             img(ImageSource::Render(image))
                 .size_full()
@@ -113,7 +131,7 @@ impl Browser {
                 .into_any_element()
         };
         let body = match &self.preview {
-            Preview::Ready(_, pixels) => fitted(pixels.image.clone()),
+            Preview::Ready(_, pixels) => self.zoomed_photo(pixels.image.clone(), window),
             Preview::Failed(..) => div()
                 .size_full()
                 .flex()
@@ -141,14 +159,16 @@ impl Browser {
                 ))
             })
             .unwrap_or_default();
-        div()
+        let layer = div()
             .id("preview-full")
             .role(Role::Image)
             .aria_label(caption)
             .absolute()
             .inset_0()
             .bg(base)
-            .child(body)
+            .child(body);
+        self.zoom_input(layer, cx)
+            .child(self.zoom_badge(window, cx))
             .into_any_element()
     }
 
@@ -389,8 +409,12 @@ impl Browser {
             .collect()
     }
 
-    pub(crate) fn preview_full(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
-        let photo = self.photo_layer();
+    pub(crate) fn preview_full(
+        &mut self,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement {
+        let photo = self.photo_layer(window, cx);
         let info_open = self.viewer.info_open;
         div()
             .flex_1()
