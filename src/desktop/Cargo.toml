@@ -12,7 +12,10 @@ exclude = ["third_party"]
 [dependencies]
 gpui = "0.3.0"
 gpui_platform = { version = "0.3.0", features = ["x11", "wayland", "font-kit"] }
-raw-core = { path = "../raw-pipeline/raw-core" }
+raw-core = { path = "../raw-pipeline/raw-core", features = ["gpu"] }
+raw-gpu = { path = "../raw-pipeline/raw-gpu" }
+maple-gpu-preview = { path = "../raw-pipeline/maple-gpu-preview" }
+wgpu = "23"
 maple-browse = { path = "../raw-pipeline/maple-browse" }
 maple-sidecar = { path = "../raw-pipeline/maple-sidecar" }
 rawler = "0.7"
@@ -23,10 +26,7 @@ futures = "0.3"
 env_logger = { version = "0.11", default-features = false }
 
 [dev-dependencies]
-# The editor canvas spike (#6489) only; the shipping binary does not link the GPU chain yet.
-raw-core = { path = "../raw-pipeline/raw-core", features = ["gpu"] }
-raw-gpu = { path = "../raw-pipeline/raw-gpu" }
-wgpu = "23"
+tempfile = "3"
 
 [target.'cfg(windows)'.dev-dependencies]
 # The zero-copy canvas (#6519) talks to wgpu-hal 23's D3D12 objects, which use windows 0.58.

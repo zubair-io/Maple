@@ -89,7 +89,7 @@ impl Browser {
     /// when the grid ticks again, and Preview's zoom with its full-size decode.
     pub(crate) fn switching_to(&mut self, mode: Mode) {
         match mode {
-            Mode::Browse => {
+            Mode::Browse | Mode::Edit => {
                 let released = self.viewer.zoom.reset(None);
                 self.viewer.released.extend(released);
             }

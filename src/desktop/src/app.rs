@@ -38,6 +38,7 @@ use crate::{
 pub enum Mode {
     Browse,
     Preview,
+    Edit,
 }
 
 pub enum Preview {
@@ -68,6 +69,7 @@ pub struct Browser {
     pub(crate) fit: bool,
     pub(crate) select_mode: bool,
     pub(crate) viewer: Viewer,
+    pub(crate) editor: Option<crate::editor::Editor>,
     pub(crate) tiles: Option<Tiles>,
     pub(crate) scroll: UniformListScrollHandle,
     pub(crate) elastic: Elastic,
@@ -155,6 +157,9 @@ impl Browser {
             if !this.writer.drain(QUIT_WRITE_LIMIT) {
                 diag::log("quit with sidecar writes still queued");
             }
+            if this.editor.as_mut().is_some_and(|editor| !editor.close()) {
+                diag::log("quit with an edit still being saved");
+            }
             async {}
         })
         .detach();
@@ -180,6 +185,7 @@ impl Browser {
             fit: false,
             select_mode: false,
             viewer: Viewer::new(saved.preview_info_open.unwrap_or(true)),
+            editor: None,
             tiles: None,
             scroll: UniformListScrollHandle::new(),
             elastic: Elastic::default(),
@@ -233,6 +239,9 @@ impl Browser {
                 return;
             }
         };
+        if self.editor.is_some() {
+            self.leave_editor(window, cx);
+        }
         self.release_folder(window);
         let (wake, mut woken) = futures::channel::mpsc::unbounded::<()>();
         self.tiles = Some(Tiles::new(
@@ -447,20 +456,6 @@ impl Browser {
         cx.notify();
     }
 
-    pub(crate) fn step(
-        &mut self,
-        delta: isize,
-        extend: Extend,
-        wrap: bool,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(next) = next_position(&self.shown, self.selection.cursor(), delta, wrap) else {
-            return;
-        };
-        self.choose(self.shown[next], extend, window, cx);
-    }
-
     fn prompt_for_folder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let chosen = cx.prompt_for_paths(PathPromptOptions {
             files: false,
@@ -494,13 +489,23 @@ impl Render for Browser {
         div()
             .key_context(CONTEXT)
             .track_focus(&self.focus)
-            .map(|root| self.culling_actions(root, cx))
-            .map(|root| self.movement_actions(root, cx))
-            .on_action(cx.listener(|this, _: &ShowBrowse, _, cx| {
+            .when(self.mode != Mode::Edit, |root| {
+                root.map(|root| self.culling_actions(root, cx))
+                    .map(|root| self.movement_actions(root, cx))
+            })
+            .on_action(cx.listener(|this, _: &ShowBrowse, window, cx| {
                 this.open_menu = None;
-                this.show(Mode::Browse, cx)
+                if this.mode == Mode::Edit {
+                    this.leave_editor(window, cx)
+                } else {
+                    this.show(Mode::Browse, cx)
+                }
             }))
-            .on_action(cx.listener(|this, _: &ShowPreview, _, cx| this.show(Mode::Preview, cx)))
+            .on_action(cx.listener(|this, _: &ShowPreview, _, cx| {
+                if this.mode != Mode::Edit {
+                    this.show(Mode::Preview, cx)
+                }
+            }))
             .on_action(cx.listener(|this, _: &ToggleSidebar, _, cx| this.toggle_sidebar(cx)))
             .when(self.mode == Mode::Preview, |root| {
                 self.zoom_actions(root, cx)
@@ -520,48 +525,5 @@ impl Render for Browser {
             })
             .child(content)
             .map(|root| crate::window_controls::over(root, theme, window))
-    }
-}
-
-/// Where a step of `delta` from the photo `cursor` lands in `shown`, the grid's order.
-/// A cursor the filter now hides still has a place between its neighbours, so unflagging
-/// under Picks moves on rather than back to the start.
-pub(crate) fn next_position(
-    shown: &[usize],
-    cursor: Option<usize>,
-    delta: isize,
-    wrap: bool,
-) -> Option<usize> {
-    let last = shown.len().checked_sub(1)?;
-    let Some(cursor) = cursor else {
-        return Some(0);
-    };
-    let target = match shown.binary_search(&cursor) {
-        Ok(position) => position as isize + delta,
-        Err(after) if delta > 0 => after as isize + delta - 1,
-        Err(after) => after as isize + delta,
-    };
-    Some(match (wrap, target) {
-        (true, target) if target < 0 => last,
-        (true, target) if target > last as isize => 0,
-        (_, target) => target.clamp(0, last as isize) as usize,
-    })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::next_position;
-
-    #[test]
-    fn steps_follow_the_grid_and_wrap_only_when_asked() {
-        let shown = [1, 4, 6, 9];
-        assert_eq!(next_position(&shown, None, 1, true), Some(0));
-        assert_eq!(next_position(&shown, Some(4), 1, false), Some(2));
-        assert_eq!(next_position(&shown, Some(9), 1, true), Some(0));
-        assert_eq!(next_position(&shown, Some(1), -1, true), Some(3));
-        assert_eq!(next_position(&shown, Some(9), 4, false), Some(3));
-        assert_eq!(next_position(&shown, Some(5), 1, false), Some(2));
-        assert_eq!(next_position(&shown, Some(5), -1, false), Some(1));
-        assert_eq!(next_position(&[], Some(5), 1, true), None);
     }
 }

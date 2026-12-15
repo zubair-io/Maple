@@ -17,11 +17,25 @@ use crate::{
 };
 
 impl Browser {
+    pub(crate) fn step(
+        &mut self,
+        delta: isize,
+        extend: Extend,
+        wrap: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(next) = next_position(&self.shown, self.selection.cursor(), delta, wrap) else {
+            return;
+        };
+        self.choose(self.shown[next], extend, window, cx);
+    }
+
     /// Up and Down move a row in the grid and one photo in Preview, where there are no rows.
     fn row_step(&self) -> isize {
         match self.mode {
             Mode::Browse => self.columns as isize,
-            Mode::Preview => 1,
+            Mode::Preview | Mode::Edit => 1,
         }
     }
 
@@ -168,7 +182,7 @@ impl Browser {
         cx.notify();
     }
 
-    fn backed_by(&self, sidecar: &Path) -> &[usize] {
+    pub(crate) fn backed_by(&self, sidecar: &Path) -> &[usize] {
         self.by_sidecar.get(sidecar).map_or(&[], Vec::as_slice)
     }
 
@@ -204,5 +218,48 @@ impl Browser {
         }
         self.refilter();
         cx.notify();
+    }
+}
+
+/// Where a step of `delta` from the photo `cursor` lands in `shown`, the grid's order.
+/// A cursor the filter now hides still has a place between its neighbours, so unflagging
+/// under Picks moves on rather than back to the start.
+pub(crate) fn next_position(
+    shown: &[usize],
+    cursor: Option<usize>,
+    delta: isize,
+    wrap: bool,
+) -> Option<usize> {
+    let last = shown.len().checked_sub(1)?;
+    let Some(cursor) = cursor else {
+        return Some(0);
+    };
+    let target = match shown.binary_search(&cursor) {
+        Ok(position) => position as isize + delta,
+        Err(after) if delta > 0 => after as isize + delta - 1,
+        Err(after) => after as isize + delta,
+    };
+    Some(match (wrap, target) {
+        (true, target) if target < 0 => last,
+        (true, target) if target > last as isize => 0,
+        (_, target) => target.clamp(0, last as isize) as usize,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::next_position;
+
+    #[test]
+    fn steps_follow_the_grid_and_wrap_only_when_asked() {
+        let shown = [1, 4, 6, 9];
+        assert_eq!(next_position(&shown, None, 1, true), Some(0));
+        assert_eq!(next_position(&shown, Some(4), 1, false), Some(2));
+        assert_eq!(next_position(&shown, Some(9), 1, true), Some(0));
+        assert_eq!(next_position(&shown, Some(1), -1, true), Some(3));
+        assert_eq!(next_position(&shown, Some(9), 4, false), Some(3));
+        assert_eq!(next_position(&shown, Some(5), 1, false), Some(2));
+        assert_eq!(next_position(&shown, Some(5), -1, false), Some(1));
+        assert_eq!(next_position(&[], Some(5), 1, true), None);
     }
 }

@@ -14,6 +14,10 @@ on:
       - 'src/raw-pipeline/raw-core/**'
       - 'src/raw-pipeline/maple-browse/**'
       - 'src/raw-pipeline/maple-sidecar/**'
+      - 'src/raw-pipeline/maple-gpu-preview/**'
+      - 'src/raw-pipeline/raw-gpu/**'
+      - 'resources/film-luts/**'
+      - 'test-fixtures/batch-transfer/**'
       - 'src/raw-pipeline/third_party/**'
       - '.github/workflows/desktop.yml'
   pull_request:
@@ -22,6 +26,10 @@ on:
       - 'src/raw-pipeline/raw-core/**'
       - 'src/raw-pipeline/maple-browse/**'
       - 'src/raw-pipeline/maple-sidecar/**'
+      - 'src/raw-pipeline/maple-gpu-preview/**'
+      - 'src/raw-pipeline/raw-gpu/**'
+      - 'resources/film-luts/**'
+      - 'test-fixtures/batch-transfer/**'
       - 'src/raw-pipeline/third_party/**'
       - '.github/workflows/desktop.yml'
   workflow_dispatch:

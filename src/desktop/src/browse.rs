@@ -187,6 +187,9 @@ impl Browser {
         if self.mode == Mode::Preview {
             return self.preview_full(window, cx).into_any_element();
         }
+        if self.mode == Mode::Edit {
+            return self.editor_screen(window, cx);
+        }
         let nothing_here = self.photos.is_empty() && self.subfolders.is_empty();
         let body = if nothing_here {
             self.drive_bench(window, cx);
