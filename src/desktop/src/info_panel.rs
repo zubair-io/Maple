@@ -63,7 +63,6 @@ impl Browser {
                 .child(icon("star_filled", 12.0, theme.star))
                 .child(
                     div()
-                        .font_family(".SystemUIFont")
                         .font_weight(FontWeight::BOLD)
                         .text_size(px(11.0))
                         .child(culling.rating.to_string()),
@@ -142,13 +141,7 @@ impl Browser {
             .flex()
             .flex_col()
             .gap(px(16.0))
-            .child(
-                div()
-                    .font_family("Menlo")
-                    .text_size(px(12.0))
-                    .line_clamp(2)
-                    .child(name),
-            )
+            .child(div().text_size(px(12.0)).line_clamp(2).child(name))
             .child(
                 div()
                     .id("info-rating-flags")

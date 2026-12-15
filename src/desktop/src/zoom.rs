@@ -423,7 +423,6 @@ impl Browser {
                         .rounded(px(4.0))
                         .bg(gpui::black().opacity(0.55))
                         .text_color(gpui::white())
-                        .font_family(".SystemUIFont")
                         .font_weight(gpui::FontWeight::MEDIUM)
                         .text_size(px(10.0))
                         .child(label),

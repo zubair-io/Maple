@@ -6,7 +6,7 @@ use std::{ops::Range, sync::Arc};
 
 use gpui::{
     accesskit::Role, div, img, prelude::*, px, uniform_list, AnyElement, Context, ImageSource,
-    ObjectFit, RenderImage, Rgba, SharedString, Task, UniformListScrollHandle, Window,
+    ObjectFit, RenderImage, SharedString, Task, UniformListScrollHandle, Window,
 };
 
 use crate::{
@@ -15,6 +15,7 @@ use crate::{
     culling,
     icons::icon,
     info::{self, PhotoInfo},
+    theme::Theme,
     tiles::Tile,
     zoom::Zoom,
 };
@@ -26,21 +27,6 @@ const RAIL_ROW: (f32, f32) = (56.0, 44.0);
 const RAIL_GAP: f32 = 6.0;
 const RAIL_MAX_HEIGHT: f32 = 480.0;
 const RAIL_TOGGLE_HEIGHT: f32 = 44.0;
-
-/// ProTokens on the Mac, which ui_tokens.rs doesn't carry: the floating panels' stroke
-/// and their fill (the fallback for the Mac's glass and thin material).
-pub(crate) const PRO_BORDER: Rgba = rgb(0x32, 0x2d, 0x26);
-const PRO_PANEL: Rgba = rgb(0x1d, 0x1b, 0x17);
-const PRO_TEXT_DIM: Rgba = rgb(0x6e, 0x67, 0x5e);
-
-const fn rgb(r: u8, g: u8, b: u8) -> Rgba {
-    Rgba {
-        r: r as f32 / 255.0,
-        g: g as f32 / 255.0,
-        b: b as f32 / 255.0,
-        a: 1.0,
-    }
-}
 
 /// Preview's own state: the Info panel (open by default, as on the Mac) and the rail.
 pub struct Viewer {
@@ -74,14 +60,12 @@ impl Viewer {
     }
 }
 
-fn floating(element: gpui::Stateful<gpui::Div>) -> gpui::Stateful<gpui::Div> {
+/// The Mac's floating glass, from the Airport palette: base at 92 % with a line edge.
+fn floating(element: gpui::Stateful<gpui::Div>, theme: &Theme) -> gpui::Stateful<gpui::Div> {
     hairline(element)
         .occlude()
-        .bg(Rgba {
-            a: 0.92,
-            ..PRO_PANEL
-        })
-        .border_color(PRO_BORDER)
+        .bg(theme.base.opacity(0.92))
+        .border_color(theme.line)
 }
 
 impl Browser {
@@ -137,7 +121,7 @@ impl Browser {
                 .flex()
                 .items_center()
                 .justify_center()
-                .child(icon("photo", 56.0, PRO_TEXT_DIM.into()))
+                .child(icon("photo", 56.0, self.theme.ink_muted))
                 .into_any_element(),
             Preview::Empty => div().into_any_element(),
             // The grid's tile stands in until the larger image arrives, as on the Mac.
@@ -195,7 +179,7 @@ impl Browser {
                     .flex()
                     .gap(px(12.0))
                     .child(
-                        floating(div().id("preview-back"))
+                        floating(div().id("preview-back"), &self.theme)
                             .role(Role::Button)
                             .aria_label("Back")
                             .size(px(HEADER_HEIGHT))
@@ -209,7 +193,7 @@ impl Browser {
                             .child(icon("chevron_left", 22.0, ink)),
                     )
                     .child(
-                        floating(div().id("preview-filename"))
+                        floating(div().id("preview-filename"), &self.theme)
                             .flex_1()
                             .min_w_0()
                             .h(px(HEADER_HEIGHT))
@@ -218,13 +202,12 @@ impl Browser {
                             .items_center()
                             .justify_center()
                             .rounded_full()
-                            .font_family(".SystemUIFont")
                             .font_weight(gpui::FontWeight::MEDIUM)
                             .text_size(px(16.0))
                             .child(div().truncate().child(name)),
                     )
                     .child(
-                        floating(div().id("preview-actions"))
+                        floating(div().id("preview-actions"), &self.theme)
                             .h(px(HEADER_HEIGHT))
                             .px(px(4.0))
                             .flex()
@@ -283,7 +266,7 @@ impl Browser {
             .flex()
             .items_center()
             .child(
-                floating(div().id("preview-rail"))
+                floating(div().id("preview-rail"), &self.theme)
                     .w(px(width))
                     .h(px(height))
                     .p(px(6.0))
@@ -301,7 +284,6 @@ impl Browser {
                             .justify_center()
                             .gap(px(4.0))
                             .cursor_pointer()
-                            .font_family(".SystemUIFont")
                             .font_weight(gpui::FontWeight::SEMIBOLD)
                             .text_size(px(12.0))
                             .on_click(cx.listener(|this, _, _, cx| {
@@ -359,7 +341,7 @@ impl Browser {
                     .relative()
                     .overflow_hidden()
                     .rounded(px(6.0))
-                    .bg(PRO_PANEL)
+                    .bg(self.theme.base)
                     .child(image)
                     .when(current && !list, |thumb| {
                         thumb.child(
@@ -396,7 +378,6 @@ impl Browser {
                                         .flex_1()
                                         .min_w_0()
                                         .line_clamp(2)
-                                        .font_family(".SystemUIFont")
                                         .text_size(px(12.0))
                                         .child(name),
                                 )
