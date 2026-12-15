@@ -6,6 +6,8 @@ license = "Proprietary"
 publish = false
 
 [workspace]
+# Vendored crates keep upstream style; CI lints and formats only this crate.
+exclude = ["third_party"]
 
 [dependencies]
 gpui = "0.3.0"
@@ -26,10 +28,22 @@ raw-core = { path = "../raw-pipeline/raw-core", features = ["gpu"] }
 raw-gpu = { path = "../raw-pipeline/raw-gpu" }
 wgpu = "23"
 
+[target.'cfg(windows)'.dev-dependencies]
+# The zero-copy canvas (#6519) talks to wgpu-hal 23's D3D12 objects, which use windows 0.58.
+windows = { version = "0.58", features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_Graphics_Direct3D12",
+    "Win32_Graphics_Dxgi",
+    "Win32_Graphics_Dxgi_Common",
+] }
+
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
 [patch.crates-io]
+gpui = { path = "third_party/gpui" }
+gpui_renderer_d3d11 = { path = "third_party/gpui_renderer_d3d11" }
 rawler = { path = "../raw-pipeline/third_party/rawler" }
 rav1d = { path = "../raw-pipeline/third_party/rav1d" }
 zune-jpeg = { path = "../raw-pipeline/third_party/zune-jpeg" }

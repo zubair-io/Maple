@@ -12,6 +12,9 @@ node_modules/
 **/dist/
 # `cargo vendor` output — upstream crate sources, not ours to format.
 **/vendor/
+# Upstream GPUI crates patched for the desktop shell (src/desktop/third_party/README.md).
+src/desktop/third_party/gpui/
+src/desktop/third_party/gpui_renderer_d3d11/
 # Written by Xcode (schemes, Xcode Cloud manifest); Xcode rewrites its own style.
 src/apple/Maple.xcodeproj/
 

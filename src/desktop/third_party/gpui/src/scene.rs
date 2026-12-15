@@ -1172,6 +1172,43 @@ pub struct PaintSurface {
     pub content_mask: ContentMask<ScaledPixels>,
     #[cfg(any(target_os = "macos", target_os = "ios"))]
     pub image_buffer: objc2_core_foundation::CFRetained<objc2_core_video::CVPixelBuffer>,
+    #[cfg(target_os = "windows")]
+    pub shared_texture: SharedTextureFrame,
+}
+
+/// A Windows NT handle to a shared D3D object, with an id that is unique for
+/// the object's lifetime. Renderers cache what they open by `id`, because a
+/// closed handle's value can be reused for a different object.
+#[cfg(target_os = "windows")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct SharedHandle {
+    /// Unique for the shared object's lifetime; never reused by the producer.
+    pub id: u64,
+    /// The raw NT `HANDLE` value. The producer owns it and keeps it open while
+    /// any frame that names it can still be painted.
+    pub handle: usize,
+}
+
+/// One frame of a texture that another D3D device (for example a D3D12 render
+/// chain) wrote, drawn without a copy.
+///
+/// The texture is a shared `B8G8R8A8_UNORM` 2D texture. The renderer waits on
+/// `ready` for `value` before it samples the texture, and signals `released`
+/// with `value` once its draw of the texture is queued. `released` only ever
+/// increases, so a producer may reuse the texture of any frame whose value is
+/// at or below `released`'s completed value, except the newest frame it
+/// handed out.
+#[cfg(target_os = "windows")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct SharedTextureFrame {
+    /// The shared texture (`D3D11_RESOURCE_MISC_SHARED_NTHANDLE`).
+    pub texture: SharedHandle,
+    /// Signaled by the producer with `value` when the texture holds the frame.
+    pub ready: SharedHandle,
+    /// Signaled by the renderer with `value` once it has drawn the frame.
+    pub released: SharedHandle,
+    /// This frame's fence value; strictly increasing per producer.
+    pub value: u64,
 }
 
 impl From<PaintSurface> for Primitive {

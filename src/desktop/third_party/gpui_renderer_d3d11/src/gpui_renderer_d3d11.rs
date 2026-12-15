@@ -3,6 +3,7 @@
 mod directx_atlas;
 mod directx_devices;
 mod directx_renderer;
+mod shared_surfaces;
 
 use std::sync::{
     Arc,
