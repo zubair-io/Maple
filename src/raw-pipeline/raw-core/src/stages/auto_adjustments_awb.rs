@@ -194,7 +194,7 @@ impl ProbeSpace {
 
     fn camera_tier(raw: &RawImage, model: &AdjustmentModel, neutral_clip: f32) -> Option<Self> {
         let (profile, source) = dcp::profile_for_with_source(raw).ok()?;
-        if raw.keeps_post_dcp_white_balance() || matches!(source, ProfileSource::RawlerFallback) {
+        if matches!(source, ProfileSource::RawlerFallback) {
             return None;
         }
         let frame = SliderFrame::resolve(raw, &profile);

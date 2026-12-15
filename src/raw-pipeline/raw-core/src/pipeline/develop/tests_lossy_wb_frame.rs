@@ -1,11 +1,7 @@
-//! #5081 review: an 8-bit lossy LinearRaw DNG decodes through its declared
-//! transfer but keeps its white balance on the post-DCP CAT16 tier
-//! (`RawImage::keeps_post_dcp_white_balance`), so a sidecar edited before
-//! #5081 keeps its meaning: the edited render is the as-shot render times
-//! exactly the CAT16 matrix the pre-#5081 chain applied for the stored pair
-//! (`white_balance::apply` of `resolve_wb`). Adopting the camera-space frame
-//! for these files needs a `WbScaleVersion` stamp and a converter (#5924).
-
+//! #5924: an 8-bit lossy LinearRaw DNG takes the camera-space white-balance
+//! frame like any LinearRaw, so its sliders read the same numbers as the
+//! original RAW. Owner decision: no `WbScaleVersion` stamp and no converter,
+//! so a pair edited on the old post-DCP CAT16 tier renders differently once.
 use crate::{
     cancel::CancelToken,
     decode::decode_bytes,
@@ -23,7 +19,7 @@ use crate::{
 const RED_BLUE: [f64; 4] = [0., 0.0625, 0., 0.9375];
 const GREEN: [f64; 4] = [0.01, 0.0625, 0., 0.9275];
 
-/// Sidecars a Maple editor wrote for a lossy DNG before #5081.
+/// Sidecars a Maple editor wrote for a lossy DNG on the CAT16 tier.
 const EDITED: [(&str, &str); 2] = [
     (
         "V5 manual 5000/+10",
@@ -122,7 +118,7 @@ fn lab(rgb: [f32; 3], scale: f32) -> [f32; 3] {
 }
 
 /// Mean CIEDE2000 between the render of `model` and the as-shot render with
-/// the pre-#5081 post-DCP CAT16 white balance applied for the same pair.
+/// the old post-DCP CAT16 white balance applied for the same pair.
 fn delta_from_cat16_meaning(raw: &RawImage, model: &AdjustmentModel) -> f32 {
     let (stage, capture, _) = creative(raw);
     let render = |model: &AdjustmentModel| {
@@ -149,48 +145,30 @@ fn delta_from_cat16_meaning(raw: &RawImage, model: &AdjustmentModel) -> f32 {
         / n
 }
 
+/// Both bit depths get the frame, and a CAT16-tier pair now reads in it: the
+/// accepted one-time shift is real, not an accident of the test scene.
 #[test]
-fn an_edited_sidecar_on_a_lossy_dng_keeps_its_cat16_meaning() {
-    let raw = linear_raw(255);
-    assert!(raw.keeps_post_dcp_white_balance());
-    assert!(!creative(&raw).2, "no camera-space frame");
-    assert!(raw.skipped_required_opcodes().is_empty(), "transfers run");
-    for (label, attributes) in EDITED {
-        let delta = delta_from_cat16_meaning(&raw, &sidecar(attributes));
-        assert!(
-            delta < 0.05,
-            "{label}: mean dE2000 {delta} from the CAT16 meaning"
-        );
-    }
-}
-
-/// The gate is not vacuous: the same pairs on a high-bit-depth LinearRaw (the
-/// camera-space frame) land far from the CAT16 meaning.
-#[test]
-fn the_camera_space_frame_reads_the_same_pairs_differently() {
-    let raw = linear_raw(4095);
-    assert!(!raw.keeps_post_dcp_white_balance());
-    assert!(creative(&raw).2, "the camera-space frame");
-    for (label, attributes) in EDITED {
-        let delta = delta_from_cat16_meaning(&raw, &sidecar(attributes));
-        assert!(delta > 1.0, "{label}: mean dE2000 only {delta}");
+fn a_lossy_dng_takes_the_camera_space_frame() {
+    for white_level in [255, 4095] {
+        let raw = linear_raw(white_level);
+        assert!(creative(&raw).2, "{white_level}: the camera-space frame");
+        assert!(raw.skipped_required_opcodes().is_empty(), "transfers run");
+        for (label, attributes) in EDITED {
+            let delta = delta_from_cat16_meaning(&raw, &sidecar(attributes));
+            assert!(
+                delta > 1.0,
+                "{white_level} {label}: mean dE2000 only {delta}"
+            );
+        }
     }
 }
 
 /// The same on the physical lossy DNG (needs `test-fixtures/raws`).
 #[test]
 #[ignore = "physical RAW: provision test-fixtures/raws/test_0006.DNG"]
-fn an_edited_sidecar_on_test_0006_keeps_its_cat16_meaning() {
+fn test_0006_takes_the_camera_space_frame() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../test-fixtures/raws/test_0006.DNG");
     let raw = crate::decode::decode(&path).expect("decode test_0006.DNG");
-    assert!(raw.keeps_post_dcp_white_balance());
-    assert!(!creative(&raw).2, "no camera-space frame");
-    for (label, attributes) in EDITED {
-        let delta = delta_from_cat16_meaning(&raw, &sidecar(attributes));
-        assert!(
-            delta < 0.05,
-            "{label}: mean dE2000 {delta} from the CAT16 meaning"
-        );
-    }
+    assert!(creative(&raw).2, "the camera-space frame");
 }
