@@ -39,6 +39,7 @@ icons!(
     "minimize",
     "crop_square",
     "filter_none",
+    "edit",
 );
 
 pub struct Icons;

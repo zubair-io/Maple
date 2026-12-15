@@ -8,6 +8,7 @@ pub mod commands;
 mod context_menu;
 pub mod culling;
 pub mod diag;
+pub mod editor;
 mod elastic;
 mod filter;
 mod finder;
