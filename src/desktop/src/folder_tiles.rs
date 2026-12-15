@@ -1,6 +1,6 @@
 //! The folder tiles the Mac grid shows above the photos (FolderTile.swift): one per
 //! subfolder, 180 × 64, a click opens it. Hidden in multi-select mode.
-use gpui::{accesskit::Role, div, prelude::*, px, AnyElement, Context, SharedString};
+use gpui::{accesskit::Role, div, prelude::*, px, relative, AnyElement, Context, SharedString};
 
 use crate::{app::Browser, icons::icon};
 
@@ -56,6 +56,11 @@ impl Browser {
                 .flex()
                 .flex_wrap()
                 .flex_none()
+                // A folder with many subfolders scrolls them here rather than pushing the
+                // photos out of the window. The Mac scrolls both together; the grid's
+                // uniform rows can't hold these tiles yet.
+                .max_h(relative(0.5))
+                .overflow_y_scroll()
                 .gap(px(GAP))
                 .px(px(PADDING))
                 .pt(px(PADDING))
