@@ -135,7 +135,44 @@ pub fn scan(folder: &Path) -> std::io::Result<Vec<Photo>> {
         .filter_map(|path| photo(path, &sidecars))
         .collect();
     photos.sort_by(|left, right| left.name.cmp(&right.name));
-    Ok(photos)
+    Ok(fold_raw_jpeg_pairs(photos))
+}
+
+/// A RAW and the JPEG beside it with the same name show as the RAW's one tile, as on the
+/// Mac (RawJpegPairing): only when that name has exactly one RAW and one `.jpg`/`.jpeg`,
+/// since the two share one sidecar and two tiles would edit the same file.
+fn fold_raw_jpeg_pairs(photos: Vec<Photo>) -> Vec<Photo> {
+    let stem = |photo: &Photo| {
+        photo
+            .path
+            .file_stem()
+            .map(|stem| stem.to_string_lossy().to_lowercase())
+    };
+    let is_jpeg = |photo: &Photo| {
+        photo.path.extension().is_some_and(|extension| {
+            matches!(
+                extension.to_string_lossy().to_lowercase().as_str(),
+                "jpg" | "jpeg"
+            )
+        })
+    };
+    let mut by_stem: HashMap<String, (usize, usize)> = HashMap::new();
+    for photo in &photos {
+        if let Some(stem) = stem(photo) {
+            let (raws, jpegs) = by_stem.entry(stem).or_default();
+            match (photo.kind, is_jpeg(photo)) {
+                (MediaKind::Raw, _) => *raws += 1,
+                (_, true) => *jpegs += 1,
+                _ => {}
+            }
+        }
+    }
+    photos
+        .into_iter()
+        .filter(|photo| {
+            !is_jpeg(photo) || stem(photo).and_then(|stem| by_stem.get(&stem)) != Some(&(1, 1))
+        })
+        .collect()
 }
 
 #[cfg(test)]
@@ -220,20 +257,25 @@ mod tests {
     }
 
     #[test]
-    fn a_raw_and_its_jpeg_share_one_sidecar() {
+    fn a_raw_and_its_jpeg_fold_into_the_raws_one_tile() {
         let folder =
             std::env::temp_dir().join(format!("maple-desktop-scan-pair-{}", std::process::id()));
         fs::create_dir_all(&folder).unwrap();
-        for name in ["a.dng", "a.jpg", "b.jpg"] {
+        for name in ["a.dng", "A.JPG", "b.jpg", "c.dng", "c.jpg", "c.jpeg"] {
             fs::write(folder.join(name), b"x").unwrap();
         }
-        let targets: Vec<Option<PathBuf>> = scan(&folder)
+        let distinct = fs::read_dir(&folder).unwrap().count();
+        let names: Vec<String> = scan(&folder)
             .unwrap()
-            .iter()
-            .map(Photo::sidecar_target)
+            .into_iter()
+            .map(|photo| photo.name)
             .collect();
+        let shared = maple_sidecar::sidecar_path(&folder.join("a.dng")).unwrap()
+            == maple_sidecar::sidecar_path(&folder.join("a.jpg")).unwrap();
         fs::remove_dir_all(&folder).unwrap();
-        assert_eq!(targets[0], targets[1]);
-        assert_ne!(targets[1], targets[2]);
+        assert!(shared);
+        if distinct == 6 {
+            assert_eq!(names, ["a.dng", "b.jpg", "c.dng", "c.jpeg", "c.jpg"]);
+        }
     }
 }
