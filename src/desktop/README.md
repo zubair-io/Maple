@@ -6,12 +6,27 @@ One Rust desktop shell for Windows, Linux and macOS on the Maple core, drawn wit
 (`src/linux`); the SwiftUI Apple app and the Compose Android app stay. It is not
 a release surface.
 
-What it does today: open a folder, show every photo in a virtualised grid, and
-show a 1,280 px preview of the selected photo (arrow keys move the selection;
-Ctrl-O / Cmd-O opens a folder).
+What it does today: open a folder (it reopens the last one at launch), show
+every photo in a virtualised grid with a 1,280 px preview of the selected photo
+beside it, and fill the window with that photo in Preview (Enter or a
+double-click; Esc returns to Browse). Arrow keys move the selection.
+
+- **Commands** live in one table (`src/commands.rs`): the keymap, the macOS menu
+  bar and the menu bar drawn inside the window on Windows and Linux are built
+  from it.
+- **Sidecars** are read and written through `maple-sidecar`, the store the egui
+  Linux shell uses too; each tile's accessible name carries its rating, flag and
+  whether it has edits.
+- **Settings** are one JSON file (`desktop-settings.json` under Application
+  Support, `%APPDATA%\Maple` or `$XDG_CONFIG_HOME/Maple`; `MAPLE_SETTINGS_DIR`
+  overrides it). Every write reloads it first. A `--bench` run never touches it.
+- **Diagnostics** go to `maple.log` in the cache folder through one background
+  writer that drops lines rather than stall a frame.
 
 - **Pixels** come from `raw-core`: a RAW's embedded camera preview, read by
-  seeking, or a raster's full decode, upright by EXIF orientation. Edited RAWs
+  seeking, a develop through the server's preview chain when the RAW has none,
+  or a raster's full decode, upright by EXIF orientation. At most four
+  full-size decodes run at once. Edited RAWs
   still show the camera preview until #6471.
 - **Loading** goes through `maple-browse` (#6463): each frame the grid names the
   tiles it wants (visible, then a page ahead, then a page behind) and queued work

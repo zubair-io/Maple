@@ -1,0 +1,123 @@
+//! Per-device settings in one JSON file. Every write reloads first, so a long-lived
+//! caller never writes a stale copy over a field another part of the app changed.
+use std::{
+    fs,
+    io::Write,
+    path::{Path, PathBuf},
+};
+
+use serde::{Deserialize, Serialize};
+
+const FILE_NAME: &str = "desktop-settings.json";
+
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Settings {
+    pub last_folder: Option<PathBuf>,
+}
+
+pub struct SettingsStore {
+    path: PathBuf,
+}
+
+/// `MAPLE_SETTINGS_DIR` overrides the per-user folder, so a benchmark or test starts clean.
+pub fn settings_folder() -> Option<PathBuf> {
+    if let Some(folder) = std::env::var_os("MAPLE_SETTINGS_DIR") {
+        return Some(PathBuf::from(folder));
+    }
+    let home = || std::env::var_os("HOME").map(PathBuf::from);
+    let base = if cfg!(target_os = "macos") {
+        home().map(|home| home.join("Library/Application Support"))
+    } else if cfg!(target_os = "windows") {
+        std::env::var_os("APPDATA").map(PathBuf::from)
+    } else {
+        std::env::var_os("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .or_else(|| home().map(|home| home.join(".config")))
+    };
+    base.map(|base| base.join("Maple"))
+}
+
+impl SettingsStore {
+    pub fn in_folder(folder: &Path) -> Self {
+        Self {
+            path: folder.join(FILE_NAME),
+        }
+    }
+
+    /// A missing or unreadable file reads as the defaults; the next update rewrites it.
+    pub fn load(&self) -> Settings {
+        fs::read_to_string(&self.path)
+            .ok()
+            .and_then(|json| serde_json::from_str(&json).ok())
+            .unwrap_or_default()
+    }
+
+    pub fn update(&self, change: impl FnOnce(&mut Settings)) -> std::io::Result<Settings> {
+        let mut settings = self.load();
+        change(&mut settings);
+        let json = serde_json::to_string_pretty(&settings).map_err(std::io::Error::other)?;
+        let folder = self
+            .path
+            .parent()
+            .ok_or_else(|| std::io::Error::other("settings path has no folder"))?;
+        fs::create_dir_all(folder)?;
+        let temporary = self.path.with_extension("json.tmp");
+        let mut file = fs::File::create(&temporary)?;
+        file.write_all(json.as_bytes())?;
+        file.sync_all()?;
+        fs::rename(&temporary, &self.path)?;
+        Ok(settings)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn store(name: &str) -> (PathBuf, SettingsStore) {
+        let folder = std::env::temp_dir().join(format!(
+            "maple-desktop-settings-{name}-{}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&folder);
+        let store = SettingsStore::in_folder(&folder);
+        (folder, store)
+    }
+
+    #[test]
+    fn a_missing_file_reads_as_defaults_and_an_update_creates_it() {
+        let (folder, store) = store("create");
+        assert_eq!(store.load(), Settings::default());
+        store
+            .update(|settings| settings.last_folder = Some("/photos".into()))
+            .unwrap();
+        assert_eq!(store.load().last_folder, Some(PathBuf::from("/photos")));
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn an_update_keeps_fields_written_by_another_owner_since_it_loaded() {
+        let (folder, store) = store("reload");
+        let stale = store.load();
+        let other = SettingsStore::in_folder(&folder);
+        other
+            .update(|settings| settings.last_folder = Some("/elsewhere".into()))
+            .unwrap();
+        let written = store.update(|_| {}).unwrap();
+        assert_ne!(written, stale);
+        assert_eq!(written.last_folder, Some(PathBuf::from("/elsewhere")));
+        fs::remove_dir_all(folder).unwrap();
+    }
+
+    #[test]
+    fn unknown_and_malformed_content_falls_back_to_defaults() {
+        let (folder, store) = store("malformed");
+        fs::create_dir_all(&folder).unwrap();
+        fs::write(folder.join(FILE_NAME), "{ not json").unwrap();
+        assert_eq!(store.load(), Settings::default());
+        fs::write(folder.join(FILE_NAME), r#"{"future_field": 3}"#).unwrap();
+        assert_eq!(store.load(), Settings::default());
+        fs::remove_dir_all(folder).unwrap();
+    }
+}

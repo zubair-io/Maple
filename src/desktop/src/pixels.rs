@@ -1,4 +1,5 @@
-//! Grid and preview pixels from the Maple core: a RAW's embedded camera preview, read by seeking, or a raster's full decode.
+//! Grid and preview pixels from the Maple core: a RAW's embedded camera preview, read by
+//! seeking, a develop when it has none, or a raster's full decode.
 use std::{
     fs::File,
     io::{Read, Seek, SeekFrom},
@@ -6,11 +7,24 @@ use std::{
     sync::Arc,
 };
 
+use raw_core::{
+    pipeline::{render_develop_preview, RawInput},
+    types::adjustment::AdjustmentModel,
+};
+
 use gpui::RenderImage;
 use image::{DynamicImage, Frame, RgbImage, RgbaImage};
 use rawler::rawsource::RawSource;
 
-use crate::library::{MediaKind, Photo};
+use crate::{
+    gate::Gate,
+    library::{MediaKind, Photo},
+};
+
+/// Full-size decodes (a 24 MP camera preview is ~72 MB of RGB, a RAW develop several
+/// times that) run at most this many at a time, whatever the worker count, so a cold
+/// folder open holds a bounded amount of decode memory.
+static LARGE_DECODES: Gate = Gate::new(4);
 
 /// Grid tiles are drawn at most ~240 logical px; 2x covers HiDPI.
 pub const THUMB_EDGE: u32 = 480;
@@ -36,7 +50,10 @@ pub fn produce(photo: &Photo, long_edge: u32) -> Result<Pixels, String> {
 pub fn upright_rgb(photo: &Photo, long_edge: u32) -> Result<RgbImage, String> {
     // An edited RAW still shows its camera preview until developed tiles land (#6471).
     match photo.kind {
-        MediaKind::Raw => camera_preview(photo, long_edge),
+        MediaKind::Raw => camera_preview(photo, long_edge).or_else(|preview_error| {
+            developed(photo, long_edge)
+                .map_err(|develop_error| format!("{preview_error}; develop: {develop_error}"))
+        }),
         MediaKind::Raster => raster(photo, long_edge),
     }
 }
@@ -57,6 +74,7 @@ fn reads_whole_file(extension: &str) -> bool {
 }
 
 fn camera_preview(photo: &Photo, long_edge: u32) -> Result<RgbImage, String> {
+    let _held = LARGE_DECODES.enter();
     let extension = extension(photo);
     let mut file = File::open(&photo.path).map_err(|error| error.to_string())?;
     let length = file
@@ -89,7 +107,35 @@ fn camera_preview(photo: &Photo, long_edge: u32) -> Result<RgbImage, String> {
     RgbImage::from_raw(width, height, upright).ok_or_else(|| "malformed preview".to_owned())
 }
 
+/// An unedited develop through the sized chain, as the server renders a RAW whose
+/// embedded preview is missing or unreadable.
+fn developed(photo: &Photo, long_edge: u32) -> Result<RgbImage, String> {
+    let _held = LARGE_DECODES.enter();
+    let bytes = std::fs::read(&photo.path).map_err(|error| error.to_string())?;
+    let extension = extension(photo);
+    let raw =
+        raw_core::decode::decode_bytes(&bytes, extension).map_err(|error| error.to_string())?;
+    let (width, height, rgb) = render_develop_preview(
+        &raw,
+        &AdjustmentModel::default(),
+        Some(RawInput::Bytes {
+            bytes: &bytes,
+            ext: extension,
+        }),
+        long_edge,
+        false,
+    )
+    .map_err(|error| error.to_string())?;
+    let developed =
+        RgbImage::from_raw(width, height, rgb).ok_or_else(|| "malformed develop".to_owned())?;
+    Ok(raw_core::preview::resize_long_edge(
+        DynamicImage::ImageRgb8(developed),
+        long_edge,
+    ))
+}
+
 fn raster(photo: &Photo, long_edge: u32) -> Result<RgbImage, String> {
+    let _held = LARGE_DECODES.enter();
     let bytes = std::fs::read(&photo.path).map_err(|error| error.to_string())?;
     let mut decoded = raw_core::raster::decode_raster(&bytes, Some(extension(photo)))
         .map_err(|error| error.to_string())?;

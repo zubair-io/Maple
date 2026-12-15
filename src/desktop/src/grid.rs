@@ -1,18 +1,18 @@
-//! The virtualised photo grid and the preview pane beside it.
+//! The virtualised photo grid.
 use std::{ops::Range, time::Instant};
 
 use gpui::{
-    div, img, point, prelude::*, px, uniform_list, AnyElement, Context, ImageSource, ObjectFit,
-    ScrollEvent, Window,
+    accesskit::Role, div, img, point, prelude::*, px, uniform_list, AnyElement, ClickEvent,
+    Context, ImageSource, ObjectFit, ScrollEvent, Window,
 };
 
 use crate::{
-    app::{free, Browser, Preview},
+    app::{free, Browser, Mode},
+    culling,
+    preview::PREVIEW_PANE_WIDTH,
     theme,
     tiles::Tile,
 };
-
-const PREVIEW_PANE_WIDTH: f32 = 400.0;
 
 pub struct Layout {
     pub columns: usize,
@@ -44,8 +44,11 @@ impl Browser {
             .elastic
             .displacement(f32::from(window.viewport_size().height));
         let rows = self.photos.len().div_ceil(columns);
+        let count = self.photos.len();
         div()
             .id("grid-pane")
+            .role(Role::ListBox)
+            .aria_label(format!("{count} photos"))
             .flex_1()
             .h_full()
             .overflow_hidden()
@@ -197,6 +200,7 @@ impl Browser {
         let (photo_bg, selected_border, ink_muted) = (theme.photo, theme.active, theme.ink_muted);
         let selected = self.selected == Some(index);
         let name = self.photos[index].name.clone();
+        let spoken = culling::spoken(&name, self.culling.get(index));
         let content: AnyElement = match self.tiles.as_mut().map(|tiles| tiles.tile(index)) {
             Some(Tile::Ready(pixels)) => img(ImageSource::Render(pixels.image.clone()))
                 .size_full()
@@ -218,6 +222,11 @@ impl Browser {
         };
         div()
             .id(index)
+            .role(Role::ListBoxOption)
+            .aria_label(spoken)
+            .aria_selected(selected)
+            .aria_position_in_set(index + 1)
+            .aria_size_of_set(self.photos.len())
             .size(px(tile))
             .flex_none()
             .overflow_hidden()
@@ -226,63 +235,14 @@ impl Browser {
                 cell.border_2().border_color(selected_border)
             })
             .cursor_pointer()
-            .on_click(cx.listener(move |this, _, window, cx| this.select(index, window, cx)))
+            .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
+                this.select(index, window, cx);
+                if event.click_count() == 2 {
+                    this.show(Mode::Preview, cx);
+                }
+            }))
             .child(content)
             .into_any_element()
-    }
-
-    pub(crate) fn preview_pane(&self) -> impl IntoElement {
-        let theme = &self.theme;
-        let caption = |index: usize| {
-            self.photos
-                .get(index)
-                .map(|photo| photo.name.clone())
-                .unwrap_or_default()
-        };
-        let (body, name): (AnyElement, String) = match &self.preview {
-            Preview::Empty => (
-                div().child("Select a photo").into_any_element(),
-                String::new(),
-            ),
-            Preview::Loading(index) => (div().into_any_element(), caption(*index)),
-            Preview::Failed(index, error) => (
-                div().child(error.clone()).into_any_element(),
-                caption(*index),
-            ),
-            Preview::Ready(index, pixels) => (
-                img(ImageSource::Render(pixels.image.clone()))
-                    .size_full()
-                    .object_fit(ObjectFit::Contain)
-                    .into_any_element(),
-                caption(*index),
-            ),
-        };
-        div()
-            .w(px(PREVIEW_PANE_WIDTH))
-            .h_full()
-            .flex()
-            .flex_col()
-            .bg(theme.side)
-            .border_l_1()
-            .border_color(theme.line)
-            .child(
-                div()
-                    .flex_1()
-                    .m(px(theme::space(3)))
-                    .bg(theme.photo)
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .text_color(theme.ink_muted)
-                    .child(body),
-            )
-            .child(
-                div()
-                    .px(px(theme::space(3)))
-                    .pb(px(theme::space(3)))
-                    .text_size(px(13.0))
-                    .child(name),
-            )
     }
 }
 
