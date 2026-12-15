@@ -55,6 +55,9 @@ impl Source {
 }
 
 pub struct Canvas {
+    // Declared before `ctx` so it drops first: its textures wrap the device's raw resources.
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    shared: Option<crate::shared::SharedTarget>,
     ctx: GpuContext,
     session: LiveSession,
     target: PresentTexture,
@@ -64,8 +67,6 @@ pub struct Canvas {
     geometry: PresentGeometry,
     staging: wgpu::Buffer,
     padded_row: u32,
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
-    shared: Option<crate::shared::SharedTarget>,
     pub adapter: String,
     pub open_ms: f64,
     /// Why `--zero-copy` fell back to the copy-back path, if it did.

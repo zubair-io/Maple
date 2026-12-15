@@ -48,17 +48,19 @@ impl PresentTexture {
     }
 
     /// Presents into a texture the host made, such as one shared with a UI
-    /// toolkit's own device (#6519). It must be `Rgba8Unorm` with
-    /// `RENDER_ATTACHMENT` usage and `Rgba8UnormSrgb` among its view formats.
+    /// toolkit's own device (#6519). It must be `Rgba8Unorm` or `Bgra8Unorm`
+    /// with `RENDER_ATTACHMENT` usage and its sRGB twin among its view formats.
     pub fn from_texture(ctx: &GpuContext, texture: wgpu::Texture) -> Result<Self, String> {
-        if texture.format() != wgpu::TextureFormat::Rgba8Unorm
-            || !texture
-                .usage()
-                .contains(wgpu::TextureUsages::RENDER_ATTACHMENT)
+        let format = texture.format();
+        if !matches!(
+            format,
+            wgpu::TextureFormat::Rgba8Unorm | wgpu::TextureFormat::Bgra8Unorm
+        ) || !texture
+            .usage()
+            .contains(wgpu::TextureUsages::RENDER_ATTACHMENT)
         {
             return Err(format!(
-                "Native present target must be a renderable Rgba8Unorm texture, not {:?} {:?}",
-                texture.format(),
+                "Native present target must be a renderable 8-bit RGBA or BGRA texture, not {format:?} {:?}",
                 texture.usage()
             ));
         }
@@ -66,10 +68,10 @@ impl PresentTexture {
         let view = Arc::new(texture.create_view(&Default::default()));
         let srgb_view = Arc::new(texture.create_view(&wgpu::TextureViewDescriptor {
             label: Some("maple-native-preview-srgb-sampling"),
-            format: Some(wgpu::TextureFormat::Rgba8UnormSrgb),
+            format: Some(format.add_srgb_suffix()),
             ..Default::default()
         }));
-        let (pipeline, layout) = build_present_pipeline(ctx, texture.format());
+        let (pipeline, layout) = build_present_pipeline(ctx, format);
         Ok(Self {
             texture,
             view,
