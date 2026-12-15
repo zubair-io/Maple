@@ -1,0 +1,229 @@
+//! The editor screen, laid out as the Mac editor: the photo developed live on the
+//! canvas, a floating header (Done, the file name), and the adjustments panel on the
+//! right. Opened by Preview's pencil; Done or Esc returns to Preview.
+use futures::StreamExt;
+use gpui::{
+    accesskit::Role, div, img, prelude::*, px, AnyElement, Context, ImageSource, MouseButton,
+    MouseMoveEvent, ObjectFit, Window,
+};
+
+use super::{render::Delivered, Editor, Event, Opened, State};
+use crate::{
+    app::{free, Browser, Mode},
+    diag,
+    icons::icon,
+    preview::floating,
+};
+
+pub(crate) const PANEL_WIDTH: f32 = 300.0;
+const HEADER_HEIGHT: f32 = 44.0;
+
+impl Browser {
+    /// Opens the editor on the photo Preview shows.
+    pub(crate) fn edit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(index) = self.selection.cursor() else {
+            return;
+        };
+        let Some(photo) = self.photos.get(index).cloned() else {
+            return;
+        };
+        let mut editor = Editor::new(index, photo.clone());
+        let (send, mut events) = futures::channel::mpsc::unbounded::<Event>();
+        let read = cx
+            .background_executor()
+            .spawn(async move { Opened::read(&photo) });
+        editor.task = Some(cx.spawn_in(window, async move |this, cx| {
+            let opened = read.await;
+            let started = this.update(cx, |this, cx| {
+                let Some(editor) = this.editor.as_mut() else {
+                    return;
+                };
+                match opened {
+                    Ok(opened) => {
+                        editor.opened(opened, move |event| send.unbounded_send(event).is_ok())
+                    }
+                    Err(error) => {
+                        diag::log(format!("editor: {}: {error}", editor.photo.name));
+                        editor.state = State::Failed(error.into());
+                    }
+                }
+                cx.notify();
+            });
+            if started.is_err() {
+                return;
+            }
+            while let Some(event) = events.next().await {
+                let handled =
+                    this.update_in(cx, |this, window, cx| this.editor_event(event, window, cx));
+                if handled.is_err() {
+                    break;
+                }
+            }
+        }));
+        self.editor = Some(editor);
+        self.switching_to(Mode::Edit);
+        self.mode = Mode::Edit;
+        cx.notify();
+    }
+
+    /// Saves the last edit and returns to Preview.
+    pub(crate) fn leave_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(mut editor) = self.editor.take() {
+            if !editor.close() {
+                diag::log("editor: closed with a save still queued");
+            }
+            free(window, editor.shown.take().map(|(image, _)| image));
+        }
+        self.mode = Mode::Preview;
+        cx.notify();
+    }
+
+    fn editor_event(&mut self, event: Event, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(editor) = self.editor.as_mut() else {
+            return;
+        };
+        match event {
+            Event::Frame(Delivered::Frame(frame)) => {
+                free(window, editor.adopt_frame(frame));
+            }
+            Event::Frame(Delivered::Failed(error)) => {
+                diag::log(format!("editor: render: {error}"));
+                editor.error = Some(error.into());
+            }
+            Event::WhiteBalanceEstimated(pair) => editor.adopt_estimate(pair),
+            Event::Saved(saved) => {
+                let sidecar = saved.sidecar.clone();
+                match editor.adopt_saved(*saved) {
+                    Ok(()) => self.saved_edit(&sidecar),
+                    Err(error) => {
+                        diag::log(format!("editor: save {}: {error}", sidecar.display()));
+                        editor.error = Some(format!("Couldn't save: {error}").into());
+                    }
+                }
+            }
+        }
+        cx.notify();
+    }
+
+    /// The grid's Edited badge and filter follow a saved develop edit.
+    fn saved_edit(&mut self, sidecar: &std::path::Path) {
+        let edited = self
+            .editor
+            .as_ref()
+            .and_then(Editor::session)
+            .map(|session| session.document.model.has_render_adjustments());
+        let Some(edited) = edited else {
+            return;
+        };
+        for index in self.backed_by(sidecar).to_vec() {
+            self.culling[index].edited = edited;
+        }
+        self.written_sidecars.insert(sidecar.to_path_buf());
+        self.refilter();
+    }
+
+    pub(crate) fn editor_screen(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
+        let Some(editor) = self.editor.as_mut() else {
+            return div().into_any_element();
+        };
+        let viewport = window.viewport_size();
+        let scale = window.scale_factor();
+        editor.set_viewport((
+            ((f32::from(viewport.width) - PANEL_WIDTH).max(1.0) * scale) as u32,
+            (f32::from(viewport.height) * scale) as u32,
+        ));
+        let theme = &self.theme;
+        let body = match (&editor.shown, &editor.state) {
+            (Some((image, _)), _) => img(ImageSource::Render(image.clone()))
+                .size_full()
+                .object_fit(ObjectFit::Contain)
+                .into_any_element(),
+            (None, State::Failed(error)) => status(error.clone(), theme.error_text),
+            (None, _) => status("Developing\u{2026}".into(), theme.ink_muted),
+        };
+        let canvas = div()
+            .id("editor-canvas")
+            .role(Role::Image)
+            .aria_label(format!("{}, editing", editor.photo.name))
+            .relative()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .bg(theme.base)
+            .child(body)
+            .child(self.editor_header(cx));
+        div()
+            .id("editor")
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .flex()
+            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, window, cx| {
+                this.drag_slider(event, window, cx)
+            }))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| this.end_slider_drag(cx)),
+            )
+            .child(canvas)
+            .child(self.editor_panel(cx))
+            .into_any_element()
+    }
+
+    fn editor_header(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let ink = self.theme.ink;
+        let name = self
+            .editor
+            .as_ref()
+            .map(|editor| editor.photo.name.clone())
+            .unwrap_or_default();
+        div()
+            .absolute()
+            .top(px(8.0))
+            .left(px(20.0))
+            .right(px(20.0))
+            .flex()
+            .gap(px(12.0))
+            .child(
+                floating(div().id("editor-done"), &self.theme)
+                    .role(Role::Button)
+                    .aria_label("Done editing")
+                    .size(px(HEADER_HEIGHT))
+                    .flex_none()
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded_full()
+                    .cursor_pointer()
+                    .on_click(cx.listener(|this, _, window, cx| this.leave_editor(window, cx)))
+                    .child(icon("chevron_left", 22.0, ink)),
+            )
+            .child(
+                floating(div().id("editor-filename"), &self.theme)
+                    .min_w_0()
+                    .h(px(HEADER_HEIGHT))
+                    .px(px(16.0))
+                    .flex()
+                    .items_center()
+                    .rounded_full()
+                    .font_weight(gpui::FontWeight::MEDIUM)
+                    .text_size(px(16.0))
+                    .child(div().truncate().child(name)),
+            )
+    }
+}
+
+fn status(text: gpui::SharedString, colour: gpui::Hsla) -> AnyElement {
+    div()
+        .size_full()
+        .flex()
+        .items_center()
+        .justify_center()
+        .text_color(colour)
+        .child(text)
+        .into_any_element()
+}

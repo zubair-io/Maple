@@ -9,7 +9,10 @@ a release surface.
 What it does today: open a folder (it reopens the last one at launch), show
 every photo in a virtualised grid with a 1,280 px preview of the selected photo
 beside it, and fill the window with that photo in Preview (Enter or a
-double-click; Esc returns to Browse). Arrow keys move the selection.
+double-click; Esc returns to Browse). Arrow keys move the selection. The pencil
+in Preview opens the editor: the photo developed on the GPU beside a
+Light/Color/Effects/Detail panel of sliders, saved to the XMP sidecar when each drag ends
+(Done or Esc closes it).
 
 - **Commands** live in one table (`src/commands.rs`): the keymap, the macOS menu
   bar and the menu bar drawn inside the window on Windows and Linux are built
@@ -35,6 +38,16 @@ double-click; Esc returns to Browse). Arrow keys move the selection.
   JPEGs in the packed hot tier (`~/.cache/Maple/desktop-thumbs`,
   `~/Library/Caches/Maple/desktop-thumbs`, `%LOCALAPPDATA%\Maple\desktop-thumbs`;
   `MAPLE_THUMB_CACHE` overrides it).
+- **Editing** draws through one `EditorCanvas` trait (`src/editor/canvas.rs`).
+  The copy-back backend develops each slider tick with `maple-gpu-preview`, the
+  resident GPU preview the Linux shell uses, into a BGRA texture sized for the
+  viewport, reads it back through two staging buffers without stalling, and hands
+  it to GPUI as an image. A drag develops at half the viewport's long edge; 150 ms
+  after the last tick a full-size refine replaces it. Only the newest tick is
+  developed. Photos the GPU chain cannot take, and every machine without a GPU,
+  develop on the CPU instead. The `editor-canvas` example already shares raw-gpu's
+  texture with the window without a copy; moving that path behind `EditorCanvas`
+  is #6533.
 - **Design tokens** are read from `raw_core::airport_tokens` (Airport 2), with
   Lato from `src/apple/Maple/Resources/Fonts`.
 
@@ -52,6 +65,10 @@ cargo run --release --manifest-path src/desktop/Cargo.toml --example fixture-fol
 # Open it, wait for the first screen of tiles, scroll to the end at 3,000 px/s, write one JSON row, quit.
 MAPLE_THUMB_CACHE=/tmp/thumbs cargo run --release --manifest-path src/desktop/Cargo.toml -- \
   /tmp/fixture --bench /tmp/bench.json --scroll-speed 3000
+
+# Slider ticks through the editor's canvas on a RAW: frame times per phase as JSON.
+cargo run --release --manifest-path src/desktop/Cargo.toml --example editor-bench -- \
+  photo.dng --long-edge 1600 --bench /tmp/editor.json
 
 # Every tile of a folder without a window, cold then warm.
 cargo run --release --manifest-path src/desktop/Cargo.toml --example tile-throughput -- /tmp/fixture

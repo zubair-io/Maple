@@ -3443,6 +3443,7 @@ dependencies = [
  "image",
  "libc",
  "maple-browse",
+ "maple-gpu-preview",
  "maple-sidecar",
  "metal",
  "objc2 0.6.5",
@@ -3464,6 +3465,15 @@ dependencies = [
  "unicode-normalization",
  "wgpu 23.0.1",
  "windows 0.58.0",
+]
+
+[[package]]
+name = "maple-gpu-preview"
+version = "0.1.0"
+dependencies = [
+ "raw-core",
+ "raw-gpu",
+ "wgpu 23.0.1",
 ]
 
 [[package]]

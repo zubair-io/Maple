@@ -61,7 +61,10 @@ impl Viewer {
 }
 
 /// The Mac's floating glass, from the Airport palette: base at 92 % with a line edge.
-fn floating(element: gpui::Stateful<gpui::Div>, theme: &Theme) -> gpui::Stateful<gpui::Div> {
+pub(crate) fn floating(
+    element: gpui::Stateful<gpui::Div>,
+    theme: &Theme,
+) -> gpui::Stateful<gpui::Div> {
     hairline(element)
         .occlude()
         .bg(theme.base.opacity(0.92))
@@ -213,6 +216,21 @@ impl Browser {
                             .flex()
                             .items_center()
                             .rounded_full()
+                            .child(
+                                div()
+                                    .id("preview-edit")
+                                    .role(Role::Button)
+                                    .aria_label("Edit photo")
+                                    .size(px(HEADER_HEIGHT))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .cursor_pointer()
+                                    .on_click(
+                                        cx.listener(|this, _, window, cx| this.edit(window, cx)),
+                                    )
+                                    .child(icon("edit", 22.0, ink)),
+                            )
                             .child(
                                 div()
                                     .id("preview-info")
