@@ -1,6 +1,6 @@
 //! One-level folder listing: the photos the grid shows, sorted by name, and which have sidecars.
 use std::{
-    collections::HashSet,
+    collections::HashMap,
     fs,
     path::{Path, PathBuf},
     time::UNIX_EPOCH,
@@ -21,7 +21,8 @@ pub struct Photo {
     pub kind: MediaKind,
     pub modified_ns: u128,
     pub size: u64,
-    pub has_sidecar: bool,
+    /// The sidecar as the listing spelled it, which may differ in case from the name Maple writes.
+    pub sidecar: Option<PathBuf>,
 }
 
 pub fn media_kind(path: &Path) -> Option<MediaKind> {
@@ -32,7 +33,7 @@ pub fn media_kind(path: &Path) -> Option<MediaKind> {
     raw_core::view::auto_profile::preview_coverage::is_supported_raw(path).then_some(MediaKind::Raw)
 }
 
-fn photo(path: PathBuf, sidecars: &HashSet<String>) -> Option<Photo> {
+fn photo(path: PathBuf, sidecars: &HashMap<String, PathBuf>) -> Option<Photo> {
     let kind = media_kind(&path)?;
     let metadata = fs::metadata(&path)
         .ok()
@@ -43,17 +44,17 @@ fn photo(path: PathBuf, sidecars: &HashSet<String>) -> Option<Photo> {
         .and_then(|time| time.duration_since(UNIX_EPOCH).ok())
         .map_or(0, |since| since.as_nanos());
     let name = path.file_name()?.to_string_lossy().into_owned();
-    let has_sidecar = maple_sidecar::sidecar_path(&path)
+    let sidecar = maple_sidecar::sidecar_path(&path)
         .ok()
         .and_then(|sidecar| Some(sidecar.file_name()?.to_string_lossy().to_lowercase()))
-        .is_some_and(|sidecar| sidecars.contains(&sidecar));
+        .and_then(|sidecar| sidecars.get(&sidecar).cloned());
     Some(Photo {
         path,
         name,
         kind,
         modified_ns,
         size: metadata.len(),
-        has_sidecar,
+        sidecar,
     })
 }
 
@@ -66,11 +67,11 @@ pub fn scan(folder: &Path) -> std::io::Result<Vec<Photo>> {
         .filter(|entry| !entry.file_name().to_string_lossy().starts_with('.'))
         .map(|entry| entry.path())
         .collect();
-    let sidecars: HashSet<String> = entries
+    let sidecars: HashMap<String, PathBuf> = entries
         .iter()
-        .filter_map(|path| path.file_name())
-        .map(|name| name.to_string_lossy().to_lowercase())
-        .filter(|name| name.ends_with(".xmp"))
+        .filter_map(|path| Some((path.file_name()?.to_string_lossy().to_lowercase(), path)))
+        .filter(|(name, _)| name.ends_with(".xmp"))
+        .map(|(name, path)| (name, path.clone()))
         .collect();
     let mut photos: Vec<Photo> = entries
         .into_iter()
@@ -95,7 +96,7 @@ mod tests {
         let names: Vec<(String, MediaKind, bool)> = scan(&folder)
             .unwrap()
             .into_iter()
-            .map(|photo| (photo.name, photo.kind, photo.has_sidecar))
+            .map(|photo| (photo.name, photo.kind, photo.sidecar.is_some()))
             .collect();
         fs::remove_dir_all(&folder).unwrap();
         assert_eq!(

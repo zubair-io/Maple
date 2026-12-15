@@ -101,11 +101,7 @@ impl Writer {
 }
 
 pub fn read(photo: &Photo) -> Option<Culling> {
-    if !photo.has_sidecar {
-        return None;
-    }
-    let path = maple_sidecar::sidecar_path(&photo.path).ok()?;
-    let source = std::fs::read_to_string(path).ok()?;
+    let source = std::fs::read_to_string(photo.sidecar.as_ref()?).ok()?;
     SidecarDocument::parse(&source).ok().as_ref().map(of)
 }
 
@@ -158,7 +154,7 @@ mod tests {
             std::env::temp_dir().join(format!("maple-desktop-culling-{}", std::process::id()));
         fs::create_dir_all(&folder).unwrap();
         fs::write(folder.join("a.jpg"), b"x").unwrap();
-        fs::write(folder.join("a.xmp"), RATED_PICK).unwrap();
+        fs::write(folder.join("a.XMP"), RATED_PICK).unwrap();
         fs::write(folder.join("b.jpg"), b"x").unwrap();
         let photos = library::scan(&folder).unwrap();
         let culling = read_all(&photos);
