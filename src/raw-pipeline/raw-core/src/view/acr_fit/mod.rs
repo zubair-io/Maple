@@ -39,7 +39,7 @@ pub use bake::{acr_model_as_profile_artifacts, bake_acr_model_lut};
 pub use from_pairs::{
     neutral_samples_from_pairs, solve_acr_model_from_display_pairs, sweep_samples_from_pairs,
 };
-pub use tonescale::{KnotRange, NeutralSample};
+pub use tonescale::{BinEstimate, KnotRange, NeutralSample};
 pub use wb::{estimate_illuminant_gains, WbEstimate};
 
 #[cfg(feature = "test-support")]

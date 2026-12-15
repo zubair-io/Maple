@@ -158,11 +158,45 @@ impl NeutralSample {
 ///
 /// `samples` must include at least 2 unclipped points. Samples are binned into
 /// `TONESCALE_KNOTS` log2 intervals; the knot value is the weighted mean of
-/// the samples in that bin. Bins with no samples are filled by linear
+/// the samples in that bin ([`BinEstimate::Mean`]). Bins with no samples are filled by linear
 /// interpolation from adjacent knots. Monotonicity is enforced after the fact
 /// by clamping each knot value to be ≥ the previous.
 pub fn fit_tonescale(samples: &[NeutralSample]) -> Option<Tonescale> {
-    fit_tonescale_with_range(samples, KnotRange::CHART_DEFAULT)
+    fit_tonescale_with_range(samples, KnotRange::CHART_DEFAULT, BinEstimate::Mean)
+}
+
+/// How a knot summarises the display luminances binned to it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BinEstimate {
+    /// The chart's noise-free patch values: the mean of a bin is its centre.
+    Mean,
+    /// A photo's pixel pairs (#5000): pairs that disagree on local detail
+    /// (sharpening, sub-pixel registration) regress a bin's mean toward the
+    /// frame mean, which lifts the shadow knots; the median ignores that tail.
+    Median,
+}
+
+impl BinEstimate {
+    fn of(self, values: &mut [f32]) -> f64 {
+        match self {
+            BinEstimate::Mean => {
+                values.iter().map(|&v| f64::from(v)).sum::<f64>() / values.len().max(1) as f64
+            }
+            BinEstimate::Median => f64::from(median(values)),
+        }
+    }
+
+    fn weighted(self, values: &mut [(f32, f32)]) -> f64 {
+        match self {
+            BinEstimate::Mean => {
+                let (sum, weight) = values.iter().fold((0.0f64, 0.0f64), |(s, w), &(v, vw)| {
+                    (s + f64::from(v) * f64::from(vw), w + f64::from(vw))
+                });
+                sum / weight
+            }
+            BinEstimate::Median => f64::from(weighted_median(values)),
+        }
+    }
 }
 
 /// Same as [`fit_tonescale`] but over a caller-supplied [`KnotRange`] instead
@@ -170,7 +204,11 @@ pub fn fit_tonescale(samples: &[NeutralSample]) -> Option<Tonescale> {
 /// derives its range from the FULL pair population's scene luminances via
 /// [`KnotRange::from_scene_luminances`] so the lattice covers the luminance
 /// span the model is actually evaluated against (#1740 M0.5).
-pub fn fit_tonescale_with_range(samples: &[NeutralSample], range: KnotRange) -> Option<Tonescale> {
+pub fn fit_tonescale_with_range(
+    samples: &[NeutralSample],
+    range: KnotRange,
+    estimate: BinEstimate,
+) -> Option<Tonescale> {
     if samples.len() < 2
         || !range.lo.is_finite()
         || !range.hi.is_finite()
@@ -184,11 +222,11 @@ pub fn fit_tonescale_with_range(samples: &[NeutralSample], range: KnotRange) -> 
 
     // Bin samples by log2(scene_lum) proximity to each knot.
     let bin_width = (knot_log2[TONESCALE_KNOTS - 1] - knot_log2[0]) / (TONESCALE_KNOTS - 1) as f32;
-    let mut sums = [0.0f64; TONESCALE_KNOTS];
     let mut counts = [0u32; TONESCALE_KNOTS];
     let mut weight_sums = [0.0f64; TONESCALE_KNOTS];
-    let mut neutral_sums = [0.0f64; TONESCALE_KNOTS];
     let mut neutral_counts = [0u32; TONESCALE_KNOTS];
+    let mut weighted_bins: [Vec<(f32, f32)>; TONESCALE_KNOTS] = Default::default();
+    let mut neutral_bins: [Vec<f32>; TONESCALE_KNOTS] = Default::default();
 
     for &s in samples {
         if !s.scene_lum.is_finite()
@@ -204,10 +242,10 @@ pub fn fit_tonescale_with_range(samples: &[NeutralSample], range: KnotRange) -> 
         let log2_l = s.scene_lum.log2();
         let fi = ((log2_l - knot_log2[0]) / bin_width).round() as isize;
         let idx = fi.clamp(0, (TONESCALE_KNOTS - 1) as isize) as usize;
-        sums[idx] += s.display_lum as f64 * s.neutral_weight as f64;
         weight_sums[idx] += s.neutral_weight as f64;
+        weighted_bins[idx].push((s.display_lum, s.neutral_weight));
         if s.is_neutral {
-            neutral_sums[idx] += s.display_lum as f64;
+            neutral_bins[idx].push(s.display_lum);
             neutral_counts[idx] += 1;
         }
         counts[idx] += 1;
@@ -228,12 +266,14 @@ pub fn fit_tonescale_with_range(samples: &[NeutralSample], range: KnotRange) -> 
     let mut vals: [f32; TONESCALE_KNOTS] = [f32::NAN; TONESCALE_KNOTS];
     for i in 0..TONESCALE_KNOTS {
         if counts[i] > 0 {
+            let neutral = estimate.of(&mut neutral_bins[i]);
             vals[i] = if neutral_counts[i] == counts[i] {
-                (neutral_sums[i] / neutral_counts[i] as f64) as f32
+                neutral as f32
             } else {
                 let prior = (counts[i] as f64).sqrt();
-                let soft_mean = sums[i] / weight_sums[i];
-                ((neutral_sums[i] + prior * soft_mean) / (neutral_counts[i] as f64 + prior)) as f32
+                let soft = estimate.weighted(&mut weighted_bins[i]);
+                let neutral_term = neutral * neutral_counts[i] as f64;
+                ((neutral_term + prior * soft) / (neutral_counts[i] as f64 + prior)) as f32
             };
         }
     }
@@ -305,20 +345,22 @@ mod support_tests {
     fn sparse_highlight_glints_do_not_move_the_global_curve() {
         let before = highlight_samples(true);
         let after = highlight_samples(false);
-        let fit = |s: &[NeutralSample]| fit_tonescale_with_range(s, RANGE).unwrap();
+        let fit =
+            |s: &[NeutralSample]| fit_tonescale_with_range(s, RANGE, BinEstimate::Median).unwrap();
         let a = fit(&before);
         let b = fit(&after);
-        // This reproduces #3633's seven-glint classification change. The
-        // former neutral-only mean moves the highlight knot by 0.05.
-        let neutral_only = |s: &[NeutralSample]| {
-            s.iter()
-                .filter(|p| p.is_neutral)
-                .copied()
-                .collect::<Vec<_>>()
+        // This reproduces #3633's seven-glint classification change: the
+        // highlight bin's neutral-only mean moves by 0.05, so a mean-based
+        // knot would follow the glints.
+        let neutral_highlight_mean = |s: &[NeutralSample]| {
+            let values: Vec<f32> = s
+                .iter()
+                .filter(|p| p.is_neutral && p.scene_lum == 0.5)
+                .map(|p| p.display_lum)
+                .collect();
+            values.iter().sum::<f32>() / values.len() as f32
         };
-        let old_a = fit(&neutral_only(&before));
-        let old_b = fit(&neutral_only(&after));
-        assert!((old_a.values[8] - old_b.values[8]).abs() > 0.04);
+        assert!((neutral_highlight_mean(&before) - neutral_highlight_mean(&after)).abs() > 0.04);
         assert_eq!(a.values[0], b.values[0], "shadow observations changed");
         for (x, y) in a.values.iter().zip(&b.values) {
             assert!(
@@ -344,8 +386,8 @@ mod support_tests {
                 ..s
             })
             .collect();
-        let a = fit_tonescale_with_range(&samples, RANGE).unwrap();
-        let b = fit_tonescale_with_range(&weighted, RANGE).unwrap();
+        let a = fit_tonescale_with_range(&samples, RANGE, BinEstimate::Median).unwrap();
+        let b = fit_tonescale_with_range(&weighted, RANGE, BinEstimate::Median).unwrap();
         assert_eq!(a.knots_log2, b.knots_log2);
         assert_eq!(a.values, b.values);
     }
@@ -357,18 +399,24 @@ mod support_tests {
                 neutral_weight: weight,
                 ..NeutralSample::new(0.2, 0.3)
             };
-            assert!(fit_tonescale_with_range(&[invalid; 2], RANGE).is_none());
+            assert!(fit_tonescale_with_range(&[invalid; 2], RANGE, BinEstimate::Median).is_none());
         }
         for value in [f32::NAN, f32::INFINITY, f32::NEG_INFINITY] {
-            assert!(
-                fit_tonescale_with_range(&[NeutralSample::new(value, 0.3); 2], RANGE).is_none()
-            );
-            assert!(
-                fit_tonescale_with_range(&[NeutralSample::new(0.2, value); 2], RANGE).is_none()
-            );
+            assert!(fit_tonescale_with_range(
+                &[NeutralSample::new(value, 0.3); 2],
+                RANGE,
+                BinEstimate::Median
+            )
+            .is_none());
+            assert!(fit_tonescale_with_range(
+                &[NeutralSample::new(0.2, value); 2],
+                RANGE,
+                BinEstimate::Median
+            )
+            .is_none());
         }
         let one_valid = [NeutralSample::new(0.2, 0.3), NeutralSample::new(0.0, 0.3)];
-        assert!(fit_tonescale_with_range(&one_valid, RANGE).is_none());
+        assert!(fit_tonescale_with_range(&one_valid, RANGE, BinEstimate::Median).is_none());
         for range in [
             KnotRange { lo: 0.0, hi: 1.0 },
             KnotRange { lo: 1.0, hi: 1.0 },
@@ -377,7 +425,12 @@ mod support_tests {
                 hi: f32::NAN,
             },
         ] {
-            assert!(fit_tonescale_with_range(&[NeutralSample::new(0.2, 0.3); 2], range).is_none());
+            assert!(fit_tonescale_with_range(
+                &[NeutralSample::new(0.2, 0.3); 2],
+                range,
+                BinEstimate::Median
+            )
+            .is_none());
         }
     }
 
@@ -391,12 +444,43 @@ mod support_tests {
                 is_neutral: false,
             })
             .collect();
-        let fit = fit_tonescale_with_range(&samples, RANGE).unwrap();
+        let fit = fit_tonescale_with_range(&samples, RANGE, BinEstimate::Median).unwrap();
         assert!(fit
             .values
             .iter()
             .all(|v| v.is_finite() && *v >= 0.0 && *v <= 1.0));
         assert!(fit.values.windows(2).all(|w| w[1] >= w[0]));
+    }
+}
+
+fn median(values: &mut [f32]) -> f32 {
+    if values.is_empty() {
+        return 0.0;
+    }
+    let mid = values.len() / 2;
+    *values.select_nth_unstable_by(mid, f32::total_cmp).1
+}
+
+/// Weighted median by quickselect: expected linear time, no full sort.
+fn weighted_median(values: &mut [(f32, f32)]) -> f32 {
+    let mut target = values.iter().map(|v| f64::from(v.1)).sum::<f64>() * 0.5;
+    let mut rest = values;
+    loop {
+        if rest.len() <= 1 {
+            return rest.first().map_or(0.0, |v| v.0);
+        }
+        let mid = rest.len() / 2;
+        let (left, pivot, right) =
+            std::mem::take(&mut rest).select_nth_unstable_by(mid, |a, b| a.0.total_cmp(&b.0));
+        let left_weight: f64 = left.iter().map(|v| f64::from(v.1)).sum();
+        if left_weight >= target {
+            rest = left;
+        } else if left_weight + f64::from(pivot.1) >= target || right.is_empty() {
+            return pivot.0;
+        } else {
+            target -= left_weight + f64::from(pivot.1);
+            rest = right;
+        }
     }
 }
 
