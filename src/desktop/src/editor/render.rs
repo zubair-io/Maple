@@ -1,7 +1,9 @@
 //! The editor's render worker. The UI posts the newest edit; the worker develops
 //! only the latest (an older request still waiting is replaced, one in flight is
 //! cancelled), renders drag ticks in the fast phase, and renders the refine phase
-//! once no tick has arrived for `REFINE_AFTER`, as the Mac app does.
+//! once no tick has arrived for `REFINE_AFTER`, as the Mac app does. A request
+//! posted in the refine phase (opening a photo) renders sharp at once. Once a
+//! refine frame is up, the idle worker warms the canvas for the next drag.
 use std::{
     sync::{Arc, Condvar, Mutex, PoisonError},
     time::{Duration, Instant},
@@ -84,13 +86,15 @@ impl Drop for Renderer {
 enum Next {
     Render(Box<Request>, CancelToken),
     Refine(CancelToken),
+    Warm(CancelToken),
     Collect,
     Stop,
 }
 
-/// What the worker does next: a posted request, the refine pass once it is due, or
-/// collecting a frame still in flight; otherwise it sleeps until one of those.
-fn next(mailbox: &Mailbox, refine_due: Option<Instant>, in_flight: bool) -> Next {
+/// What the worker does next: a posted request, the refine pass once it is due,
+/// collecting a frame still in flight, or warming for the next drag; otherwise it
+/// sleeps until one of those.
+fn next(mailbox: &Mailbox, refine_due: Option<Instant>, in_flight: bool, warm: bool) -> Next {
     let mut pending = mailbox.lock();
     loop {
         if pending.closed {
@@ -103,6 +107,11 @@ fn next(mailbox: &Mailbox, refine_due: Option<Instant>, in_flight: bool) -> Next
         }
         if in_flight {
             return Next::Collect;
+        }
+        if warm && refine_due.is_none() {
+            let cancel = CancelToken::new();
+            pending.cancel = Some(cancel.clone());
+            return Next::Warm(cancel);
         }
         pending = match refine_due {
             Some(due) if due <= Instant::now() => {
@@ -135,20 +144,22 @@ fn run(
     let mut last: Option<Request> = None;
     let mut refine_due = None;
     let mut in_flight = false;
+    let mut warm = false;
     loop {
-        let submitted = match next(mailbox, refine_due, in_flight) {
+        let submitted = match next(mailbox, refine_due, in_flight, warm) {
             Next::Stop => return Ok(()),
             Next::Render(request, cancel) => {
-                let fast = Request {
-                    phase: Phase::Fast,
-                    ..(*request).clone()
-                };
-                refine_due = Some(Instant::now() + REFINE_AFTER);
-                last = Some(*request);
-                canvas.submit(&fast, &cancel)
+                let request = *request;
+                // Opening renders sharp at once; a drag tick renders fast, then refines.
+                refine_due = (request.phase == Phase::Fast).then(|| Instant::now() + REFINE_AFTER);
+                warm = request.phase == Phase::Refine;
+                let submitted = canvas.submit(&request, &cancel);
+                last = Some(request);
+                submitted
             }
             Next::Refine(cancel) => {
                 refine_due = None;
+                warm = true;
                 last.as_ref().map_or(Ok(false), |request| {
                     let refine = Request {
                         phase: Phase::Refine,
@@ -156,6 +167,19 @@ fn run(
                     };
                     canvas.submit(&refine, &cancel)
                 })
+            }
+            Next::Warm(cancel) => {
+                warm = false;
+                if let Some(request) = last.as_ref() {
+                    let fast = Request {
+                        phase: Phase::Fast,
+                        ..request.clone()
+                    };
+                    if let Err(error) = canvas.warm(&fast, &cancel) {
+                        crate::diag::log(format!("editor: warm: {error}"));
+                    }
+                }
+                continue;
             }
             Next::Collect => Ok(false),
         };
@@ -214,7 +238,15 @@ mod tests {
         fn finished(&mut self, _: bool) -> Result<Option<Frame>, String> {
             Ok(self.done.drain(..).next_back())
         }
+
+        fn warm(&mut self, request: &Request, _: &CancelToken) -> Result<(), String> {
+            let _ = self.submitted.send((request.phase, WARMED));
+            Ok(())
+        }
     }
+
+    /// Marks a warm in the test's log, in place of a generation.
+    const WARMED: u64 = u64::MAX;
 
     const FAILS: u64 = 99;
 
@@ -245,6 +277,7 @@ mod tests {
         let wait = Duration::from_secs(5);
         assert_eq!(log.recv_timeout(wait).unwrap(), (Phase::Fast, 1));
         assert_eq!(log.recv_timeout(wait).unwrap(), (Phase::Refine, 1));
+        assert_eq!(log.recv_timeout(wait).unwrap(), (Phase::Fast, WARMED));
         renderer.post(request(2));
         assert_eq!(log.recv_timeout(wait).unwrap(), (Phase::Fast, 2));
         assert_eq!(log.recv_timeout(wait).unwrap(), (Phase::Refine, 2));
@@ -261,11 +294,36 @@ mod tests {
     }
 
     #[test]
+    fn opening_renders_sharp_at_once_then_warms_for_the_first_drag() {
+        let (submitted, log) = mpsc::channel();
+        let renderer = Renderer::start(
+            move || {
+                Ok(Box::new(Recording {
+                    submitted,
+                    done: Vec::new(),
+                }))
+            },
+            |_| true,
+        );
+        renderer.post(Request {
+            phase: Phase::Refine,
+            ..request(1)
+        });
+        let wait = Duration::from_secs(5);
+        assert_eq!(log.recv_timeout(wait).unwrap(), (Phase::Refine, 1));
+        assert_eq!(log.recv_timeout(wait).unwrap(), (Phase::Fast, WARMED));
+        renderer.post(request(2));
+        assert_eq!(log.recv_timeout(wait).unwrap(), (Phase::Fast, 2));
+        assert_eq!(log.recv_timeout(wait).unwrap(), (Phase::Refine, 2));
+        assert_eq!(log.recv_timeout(wait).unwrap(), (Phase::Fast, WARMED));
+    }
+
+    #[test]
     fn requests_posted_while_the_worker_is_busy_collapse_to_the_latest() {
         let mailbox = Mailbox::default();
         let first = request(1);
         mailbox.lock().latest = Some(first);
-        let Next::Render(_, cancel) = next(&mailbox, None, false) else {
+        let Next::Render(_, cancel) = next(&mailbox, None, false, false) else {
             panic!("a posted request renders");
         };
         let renderer = Renderer {
@@ -275,7 +333,7 @@ mod tests {
         renderer.post(request(2));
         renderer.post(request(3));
         assert!(cancel.is_cancelled(), "the request in flight is cancelled");
-        let Next::Render(latest, _) = next(&renderer.mailbox, None, false) else {
+        let Next::Render(latest, _) = next(&renderer.mailbox, None, false, false) else {
             panic!("the newest request renders");
         };
         assert_eq!(latest.generation, 3);
@@ -307,7 +365,7 @@ mod tests {
     #[test]
     fn a_tick_posted_as_the_refine_starts_cancels_it() {
         let mailbox = Mailbox::default();
-        let Next::Refine(cancel) = next(&mailbox, Some(Instant::now()), false) else {
+        let Next::Refine(cancel) = next(&mailbox, Some(Instant::now()), false, false) else {
             panic!("a due refine runs");
         };
         let renderer = Renderer {

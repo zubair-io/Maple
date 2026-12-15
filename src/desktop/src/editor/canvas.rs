@@ -24,6 +24,12 @@ pub trait EditorCanvas: Send {
     /// frames are dropped (latest wins). With `wait`, blocks until a submitted
     /// frame finishes, returning `None` only when nothing is in flight.
     fn finished(&mut self, wait: bool) -> Result<Option<Frame>, String>;
+
+    /// Gets ready for `request`'s drag ticks while the editor is idle, so the first
+    /// tick does not wait for that work. Returns quickly when `cancel` fires.
+    fn warm(&mut self, _request: &Request, _cancel: &raw_gpu::CancelToken) -> Result<(), String> {
+        Ok(())
+    }
 }
 
 /// A drag tick renders the fast phase; the refine phase follows once ticks stop.
