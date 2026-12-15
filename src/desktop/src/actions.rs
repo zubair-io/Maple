@@ -1,5 +1,10 @@
 //! What the culling and movement commands do: rate, flag and label the selection, and
 //! move or extend the selection with the arrow keys.
+use std::{
+    collections::BTreeSet,
+    path::{Path, PathBuf},
+};
+
 use gpui::{Context, Div, InteractiveElement, Window};
 use maple_sidecar::{ColorLabel, Flag};
 
@@ -128,17 +133,22 @@ impl Browser {
     }
 
     /// Shown at once; the writer's result then replaces it with what the file says.
+    /// Every photo backed by a changed sidecar shows the change, so a RAW and its JPEG
+    /// twin stay in step; each sidecar is written once.
     fn change(&mut self, change: Change, cx: &mut Context<Self>) {
-        for index in self.selection.targets() {
-            let (Some(photo), Some(culling)) =
-                (self.photos.get(index), self.culling.get_mut(index))
-            else {
-                continue;
-            };
-            *culling = change.applied_to(culling);
-            self.changed_since_read.insert(index);
-            if self.writer.queue(photo, change) {
-                *self.pending_writes.entry(photo.path.clone()).or_default() += 1;
+        let sidecars: BTreeSet<PathBuf> = self
+            .selection
+            .targets()
+            .into_iter()
+            .filter_map(|index| self.photos.get(index)?.sidecar_target())
+            .collect();
+        for sidecar in sidecars {
+            for index in self.backed_by(&sidecar) {
+                self.culling[index] = change.applied_to(&self.culling[index]);
+                self.changed_since_read.insert(index);
+            }
+            if self.writer.queue(sidecar.clone(), change) {
+                *self.pending_writes.entry(sidecar).or_default() += 1;
             } else {
                 diag::log("sidecar writer stopped");
             }
@@ -146,35 +156,43 @@ impl Browser {
         cx.notify();
     }
 
+    fn backed_by(&self, sidecar: &Path) -> Vec<usize> {
+        self.photos
+            .iter()
+            .enumerate()
+            .filter(|(index, photo)| {
+                *index < self.culling.len() && photo.sidecar_target().as_deref() == Some(sidecar)
+            })
+            .map(|(index, _)| index)
+            .collect()
+    }
+
     pub(crate) fn adopt_written(&mut self, written: Written, cx: &mut Context<Self>) {
-        let still_pending = match self.pending_writes.get_mut(&written.path) {
+        let still_pending = match self.pending_writes.get_mut(&written.sidecar) {
             Some(count) if *count > 1 => {
                 *count -= 1;
                 true
             }
             _ => {
-                self.pending_writes.remove(&written.path);
+                self.pending_writes.remove(&written.sidecar);
                 false
             }
         };
-        let Some(index) = self
-            .photos
-            .iter()
-            .position(|photo| photo.path == written.path)
-        else {
+        let backed = self.backed_by(&written.sidecar);
+        let Some(&first) = backed.first() else {
             return;
         };
         match written.result {
-            // A later change to this photo is still queued: what's shown already includes it.
+            // A later change to this sidecar is still queued: what's shown already includes it.
             Ok(_) if still_pending => {}
             Ok(culling) => {
-                if let Some(shown) = self.culling.get_mut(index) {
-                    *shown = culling;
+                for index in backed {
+                    self.culling[index] = culling.clone();
                 }
             }
             Err(error) => {
-                diag::log(format!("{}: {error}", written.path.display()));
-                self.status = format!("Couldn't save {}: {error}", self.photos[index].name).into();
+                diag::log(format!("{}: {error}", written.sidecar.display()));
+                self.status = format!("Couldn't save {}: {error}", self.photos[first].name).into();
             }
         }
         cx.notify();
