@@ -519,6 +519,7 @@ impl Render for Browser {
                 root.child(self.sidebar(cx))
             })
             .child(content)
+            .map(|root| crate::window_controls::over(root, theme, window))
     }
 }
 

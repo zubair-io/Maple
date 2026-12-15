@@ -98,7 +98,7 @@ impl Browser {
             .items_center()
             .gap(px(theme::space(1)))
             .pl(px(lead))
-            .pr(px(theme::space(1)))
+            .pr(px(theme::space(1) + crate::window_controls::WIDTH))
             .h(px(TOP_BAR_HEIGHT))
             .flex_none()
             .bg(theme.bar)
