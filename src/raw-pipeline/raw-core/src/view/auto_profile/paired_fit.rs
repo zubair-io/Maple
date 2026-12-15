@@ -123,6 +123,50 @@ fn solve(a: &[f64], b: &[f64]) -> Vec<f64> {
     x
 }
 
+/// Iteratively reweighted least squares rounds; the first is the plain fit.
+const IRLS_ITERATIONS: usize = 5;
+/// Huber threshold in units of the robust residual scale (1.345 = 95%
+/// Gaussian efficiency).
+const HUBER_K: f64 = 1.345;
+/// One 8-bit display code: below this the residuals are JPEG quantization.
+const RESIDUAL_SCALE_FLOOR: f64 = 1. / 255.;
+
+/// Huber weights on each row's RGB residual norm (#5000). A squared loss makes
+/// each node the conditional mean of the preview; in dark cells the
+/// disagreements are one-sided (clamped at black, brighter misregistered
+/// neighbours), so the mean lifts the shadows. Huber moves toward the median.
+fn reweight(
+    training: &[&Observation],
+    coarse: &ColorLut,
+    residuals: &mut [f64],
+    robust: &mut [f64],
+) {
+    for (residual, row) in residuals.iter_mut().zip(training) {
+        let mut squared = 0.;
+        for c in 0..3 {
+            let predicted: f64 = row
+                .weights
+                .iter()
+                .map(|&(j, w)| w * f64::from(coarse.data[j * 3 + c]))
+                .sum();
+            let error = row.target[c] - row.baseline[c] - predicted;
+            squared += error * error;
+        }
+        *residual = squared.sqrt();
+    }
+    let mut ordered = residuals.to_vec();
+    let middle = ordered.len() / 2;
+    let median = *ordered.select_nth_unstable_by(middle, f64::total_cmp).1;
+    let threshold = HUBER_K * (1.4826 * median).max(RESIDUAL_SCALE_FLOOR);
+    for (weight, &residual) in robust.iter_mut().zip(residuals.iter()) {
+        *weight = if residual <= threshold {
+            1.
+        } else {
+            threshold / residual
+        };
+    }
+}
+
 fn solve_observations(
     observations: &[Observation],
     prior: &ColorLut,
@@ -139,53 +183,71 @@ fn solve_observations(
     if population <= 0. {
         return None;
     }
-    let mut a = vec![0.; CELLS * CELLS];
-    let mut b = vec![[0.; 3]; CELLS];
+    let training: Vec<&Observation> = observations.iter().filter(|row| !row.validation).collect();
     let mut confidence = vec![0.; prior.size.pow(3)];
-    for row in observations.iter().filter(|row| !row.validation) {
+    for row in &training {
         for &(j, w) in &row.artifact_weights {
             confidence[j] += row.population as f64 * w * w;
         }
-        for &(j, u) in &row.weights {
-            for &(k, v) in &row.weights {
-                a[j * CELLS + k] += row.population as f64 * u * v;
-            }
-            for c in 0..3 {
-                b[j][c] += row.population as f64 * u * (row.target[c] - row.baseline[c]);
-            }
-        }
     }
-    for v in &mut a {
-        *v /= population;
-    }
-    for row in &mut b {
-        for v in row {
-            *v /= population;
-        }
-    }
-    for i in 0..CELLS {
-        a[i * CELLS + i] += 1e-8;
-        let xyz = [i % GRID, (i / GRID) % GRID, i / (GRID * GRID)];
-        for (axis, step) in [1, GRID, GRID * GRID].into_iter().enumerate() {
-            if xyz[axis] + 1 < GRID {
-                let j = i + step;
-                let lambda = 1e-5;
-                a[i * CELLS + i] += lambda;
-                a[j * CELLS + j] += lambda;
-                a[i * CELLS + j] -= lambda;
-                a[j * CELLS + i] -= lambda;
-            }
-        }
-    }
+    let mut robust = vec![1.; training.len()];
+    let mut residuals = vec![0.; training.len()];
+    let mut a = vec![0.; CELLS * CELLS];
+    let mut b = vec![[0.; 3]; CELLS];
     let mut coarse = ColorLut {
         size: GRID,
         data: vec![0.; CELLS * 3],
     };
-    for c in 0..3 {
-        let target: Vec<_> = b.iter().map(|row| row[c]).collect();
-        let delta = solve(&a, &target);
+    for iteration in 0..IRLS_ITERATIONS {
+        if iteration > 0 {
+            reweight(&training, &coarse, &mut residuals, &mut robust);
+        }
+        a.fill(0.);
+        b.fill([0.; 3]);
+        let mut weighted_population = 0.;
+        for (row, &robust_weight) in training.iter().zip(&robust) {
+            let weight = row.population as f64 * robust_weight;
+            weighted_population += weight;
+            for &(j, u) in &row.weights {
+                for &(k, v) in &row.weights {
+                    a[j * CELLS + k] += weight * u * v;
+                }
+                for c in 0..3 {
+                    b[j][c] += weight * u * (row.target[c] - row.baseline[c]);
+                }
+            }
+        }
+        if weighted_population <= 0. {
+            return None;
+        }
+        for v in &mut a {
+            *v /= weighted_population;
+        }
+        for row in &mut b {
+            for v in row {
+                *v /= weighted_population;
+            }
+        }
         for i in 0..CELLS {
-            coarse.data[i * 3 + c] = delta[i] as f32;
+            a[i * CELLS + i] += 1e-8;
+            let xyz = [i % GRID, (i / GRID) % GRID, i / (GRID * GRID)];
+            for (axis, step) in [1, GRID, GRID * GRID].into_iter().enumerate() {
+                if xyz[axis] + 1 < GRID {
+                    let j = i + step;
+                    let lambda = 1e-5;
+                    a[i * CELLS + i] += lambda;
+                    a[j * CELLS + j] += lambda;
+                    a[i * CELLS + j] -= lambda;
+                    a[j * CELLS + i] -= lambda;
+                }
+            }
+        }
+        for c in 0..3 {
+            let target: Vec<_> = b.iter().map(|row| row[c]).collect();
+            let delta = solve(&a, &target);
+            for i in 0..CELLS {
+                coarse.data[i * 3 + c] = delta[i] as f32;
+            }
         }
     }
     let mut result = prior.clone();

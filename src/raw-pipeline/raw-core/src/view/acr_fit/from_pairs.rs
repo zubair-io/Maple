@@ -35,7 +35,7 @@
 
 use super::field::{SweepSample, PAIRS_SHRINK_K};
 use super::model::{AcrModel, FitStats, Tonescale};
-use super::tonescale::{fit_tonescale_with_range, KnotRange, NeutralSample};
+use super::tonescale::{fit_tonescale_with_range, BinEstimate, KnotRange, NeutralSample};
 use crate::color::matrices::M_REC2020_TO_SRGB;
 use crate::color::oklab::rec2020_to_oklab;
 use crate::view::agx_inverse::srgb_gamma_inv;
@@ -297,13 +297,14 @@ pub fn solve_acr_model_from_display_pairs_cancellable(
     let neutral = collect_neutral_samples_cancellable(&sweep, cancel)?;
     let luminances = collect_scene_luminances_cancellable(&sweep, cancel)?;
     let knot_range = KnotRange::from_scene_luminances(&luminances);
-    let mut ts = fit_tonescale_with_range(&neutral, knot_range).ok_or_else(|| {
-        AcrFitError::Failed(format!(
-            "tonescale fit failed: {} usable tone samples out of {} total (need >= 2)",
-            neutral.len(),
-            pairs.len()
-        ))
-    })?;
+    let mut ts =
+        fit_tonescale_with_range(&neutral, knot_range, BinEstimate::Median).ok_or_else(|| {
+            AcrFitError::Failed(format!(
+                "tonescale fit failed: {} usable tone samples out of {} total (need >= 2)",
+                neutral.len(),
+                pairs.len()
+            ))
+        })?;
     shape_tonescale_for_display_domain(&mut ts);
 
     let (field, patches_used, patches_clipped) =

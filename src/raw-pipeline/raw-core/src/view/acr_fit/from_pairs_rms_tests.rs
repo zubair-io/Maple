@@ -140,8 +140,12 @@ fn triple_decode_reference(pairs: &[DisplayPair]) -> (Tonescale, HueChromaField)
         .iter()
         .map(|pair| rec2020_luma(decode_pair(pair, &inverse).0))
         .collect();
-    let mut tonescale =
-        fit_tonescale_with_range(&neutral, KnotRange::from_scene_luminances(&luminances)).unwrap();
+    let mut tonescale = fit_tonescale_with_range(
+        &neutral,
+        KnotRange::from_scene_luminances(&luminances),
+        BinEstimate::Median,
+    )
+    .unwrap();
     shape_tonescale_for_display_domain(&mut tonescale);
     let sweep: Vec<SweepSample> = pairs
         .iter()
