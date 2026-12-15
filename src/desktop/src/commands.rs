@@ -13,6 +13,10 @@ actions!(
         ShowBrowse,
         ShowPreview,
         ToggleSidebar,
+        ZoomToFit,
+        ActualSize,
+        ZoomIn,
+        ZoomOut,
         NextPhoto,
         PreviousPhoto,
         RowUp,
@@ -47,6 +51,8 @@ pub const CONTEXT: &str = "Browser";
 pub enum MenuName {
     File,
     View,
+    /// The View menu's "Zoom" submenu, as on the Mac.
+    Zoom,
     Photo,
 }
 
@@ -57,6 +63,7 @@ impl MenuName {
         match self {
             MenuName::File => "File",
             MenuName::View => "View",
+            MenuName::Zoom => "Zoom",
             MenuName::Photo => "Photo",
         }
     }
@@ -137,6 +144,30 @@ pub const COMMANDS: &[Command] = &[
         menu: Some(MenuName::View),
         keys: &[Key::Primary("\\")],
         action: || Box::new(ToggleSidebar),
+    },
+    Command {
+        label: "Zoom to Fit",
+        menu: Some(MenuName::Zoom),
+        keys: &[Key::Primary("0")],
+        action: || Box::new(ZoomToFit),
+    },
+    Command {
+        label: "Actual Size (100%)",
+        menu: Some(MenuName::Zoom),
+        keys: &[Key::Primary("1")],
+        action: || Box::new(ActualSize),
+    },
+    Command {
+        label: "Zoom In",
+        menu: Some(MenuName::Zoom),
+        keys: &[Key::Primary("=")],
+        action: || Box::new(ZoomIn),
+    },
+    Command {
+        label: "Zoom Out",
+        menu: Some(MenuName::Zoom),
+        keys: &[Key::Primary("-")],
+        action: || Box::new(ZoomOut),
     },
     Command {
         label: "Next Photo",
@@ -296,6 +327,12 @@ pub fn in_menu(menu: MenuName) -> impl Iterator<Item = &'static Command> {
         .filter(move |command| command.menu == Some(menu))
 }
 
+/// What the in-window menu lists under `menu`: its own commands, then any submenu's.
+pub fn listed_under(menu: MenuName) -> impl Iterator<Item = &'static Command> {
+    let submenu = (menu == MenuName::View).then_some(MenuName::Zoom);
+    in_menu(menu).chain(submenu.into_iter().flat_map(in_menu))
+}
+
 pub fn bind_keys(cx: &mut App) {
     let context = KeyBindingContextPredicate::parse(CONTEXT).ok().map(Rc::new);
     let bindings: Vec<KeyBinding> = COMMANDS
@@ -317,20 +354,30 @@ pub fn bind_keys(cx: &mut App) {
     cx.on_action(|_: &Quit, cx| cx.quit());
 }
 
+fn menu_items(menu: MenuName) -> impl Iterator<Item = MenuItem> {
+    in_menu(menu).map(|command| MenuItem::Action {
+        name: command.label.into(),
+        action: (command.action)(),
+        os_action: None,
+        checked: false,
+        disabled: false,
+    })
+}
+
 /// The macOS menu bar; Windows and Linux draw the same menus inside the window.
 pub fn native_menus() -> Vec<Menu> {
     MenuName::ALL
         .into_iter()
         .map(|menu| Menu {
             name: menu.title().into(),
-            items: in_menu(menu)
-                .map(|command| MenuItem::Action {
-                    name: command.label.into(),
-                    action: (command.action)(),
-                    os_action: None,
-                    checked: false,
-                    disabled: false,
-                })
+            items: menu_items(menu)
+                .chain((menu == MenuName::View).then(|| {
+                    MenuItem::Submenu(Menu {
+                        name: MenuName::Zoom.title().into(),
+                        items: menu_items(MenuName::Zoom).collect(),
+                        disabled: false,
+                    })
+                }))
                 .collect(),
             disabled: false,
         })

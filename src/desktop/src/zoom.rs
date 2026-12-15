@@ -1,0 +1,444 @@
+//! Preview's zoom, driven by the same model the Apple app uses (raw-core's canvas zoom):
+//! the badge cycling fit → fill → 100%, ⌘0 / ⌘1 / ⌘= / ⌘-, double-click between fit and
+//! 100%, pinch, ⌘-scroll to zoom, and scroll or drag to pan once zoomed in.
+use gpui::{
+    div, img, prelude::*, px, AnyElement, Context, ImageSource, MouseButton, MouseDownEvent,
+    MouseMoveEvent, ObjectFit, PinchEvent, RenderImage, ScrollDelta, ScrollEvent, TouchPhase,
+    Window,
+};
+use raw_core::canvas::{
+    CanvasZoomContext, CanvasZoomModel, DoubleTapBehavior, Point, Size, WheelIntent,
+};
+use std::sync::Arc;
+
+use crate::{
+    app::{free, Browser, Mode, Preview},
+    commands::{ActualSize, ZoomIn, ZoomOut, ZoomToFit},
+    pixels,
+};
+
+/// The Mac's refine debounce: detail is made once the view has been still this long.
+const DETAIL_SETTLE: std::time::Duration = std::time::Duration::from_millis(150);
+
+/// AppKit's line-based wheels arrive as lines; the Mac scales them by 8 into points.
+const LINE_POINTS: f32 = 8.0;
+
+#[derive(Default)]
+pub struct Zoom {
+    pub model: CanvasZoomModel,
+    /// The photo's oriented size in pixels, from its header; zoom waits for it, as the
+    /// Mac's does, so 100% never means 100% of a stand-in.
+    pub native: Option<(f32, f32)>,
+    /// The geometry the model last resolved against, to carry it across a resize, the
+    /// Info panel opening, or the real size arriving.
+    last_context: Option<CanvasZoomContext>,
+    drag_from: Option<gpui::Point<gpui::Pixels>>,
+    magnification: f64,
+    /// The sharp part of the photo on screen, over the fitted image: its region in the
+    /// photo's pixels, and the pixels.
+    pub detail: Option<((f64, f64, f64, f64), pixels::Pixels)>,
+    full: pixels::FullImage,
+    detail_task: Option<gpui::Task<()>>,
+}
+
+impl Zoom {
+    /// Back to fit for another photo. Hands back the sharp region's image, which the window
+    /// must free.
+    pub fn reset(&mut self, native: Option<(f32, f32)>) -> Option<Arc<RenderImage>> {
+        let detail = self.detail.take().map(|(_, pixels)| pixels.image);
+        *self = Self {
+            native,
+            ..Self::default()
+        };
+        detail
+    }
+}
+
+fn point(position: gpui::Point<gpui::Pixels>) -> Point {
+    Point::new(
+        f64::from(f32::from(position.x)),
+        f64::from(f32::from(position.y)),
+    )
+}
+
+/// The percentage the badge shows, from real pixels per image pixel.
+pub fn percent_label(effective_scale: f64) -> String {
+    format!("{}%", (effective_scale * 100.0).round() as i64)
+}
+
+impl Browser {
+    pub(crate) fn zoom_context(&self, window: &Window) -> CanvasZoomContext {
+        let viewport = window.viewport_size();
+        let panel = if self.viewer.info_open {
+            crate::info_panel::PANEL_WIDTH
+        } else {
+            0.0
+        };
+        let (width, height) = self.viewer.zoom.native.unwrap_or_default();
+        CanvasZoomContext::new(
+            Size::new(
+                f64::from(f32::from(viewport.width) - panel),
+                f64::from(f32::from(viewport.height)),
+            ),
+            Size::new(f64::from(width), f64::from(height)),
+            f64::from(window.scale_factor()),
+        )
+    }
+
+    /// What a change of screen leaves behind: the grid's coast, which would land as one jump
+    /// when the grid ticks again, and Preview's zoom with its full-size decode.
+    pub(crate) fn switching_to(&mut self, mode: Mode) {
+        match mode {
+            Mode::Browse => {
+                let released = self.viewer.zoom.reset(None);
+                self.viewer.released.extend(released);
+            }
+            Mode::Preview => {
+                self.fling.cancel();
+                self.glide.cancel();
+            }
+        }
+    }
+
+    /// Zoom works once the photo and its real size are both in, as on the Mac.
+    pub(crate) fn zoom_ready(&self) -> bool {
+        self.viewer.zoom.native.is_some() && matches!(self.preview, Preview::Ready(..))
+    }
+
+    /// Carries the model across a change of viewport or of the photo's known size.
+    pub(crate) fn follow_geometry(&mut self, window: &Window, cx: &mut Context<Self>) {
+        let context = self.zoom_context(window);
+        let zoom = &mut self.viewer.zoom;
+        if let Some(previous) = zoom.last_context.filter(|previous| *previous != context) {
+            let extent_arrived = previous.native_image_size() != context.native_image_size();
+            zoom.model = if extent_arrived {
+                zoom.model.image_extent_resolved(&previous, &context)
+            } else {
+                zoom.model.geometry_changed(&previous, &context)
+            };
+            zoom.last_context = Some(context);
+            self.ensure_detail(&context, window, cx);
+            return;
+        }
+        zoom.last_context = Some(context);
+    }
+
+    fn zoom_with(
+        &mut self,
+        window: &Window,
+        cx: &mut Context<Self>,
+        step: impl FnOnce(CanvasZoomModel, &CanvasZoomContext) -> CanvasZoomModel,
+    ) {
+        if !self.zoom_ready() {
+            return;
+        }
+        let context = self.zoom_context(window);
+        self.viewer.zoom.model = step(self.viewer.zoom.model, &context);
+        self.ensure_detail(&context, window, cx);
+        cx.notify();
+    }
+
+    /// Once zoomed in past what the fitted image holds, makes the part on screen at the
+    /// size it is drawn and lays it over the photo, as the Mac's native-detail pass does.
+    /// Waits for the view to settle, so a pinch or a drag doesn't decode every frame.
+    fn ensure_detail(
+        &mut self,
+        context: &CanvasZoomContext,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
+        let (Preview::Ready(index, shown), Some(native)) = (&self.preview, self.viewer.zoom.native)
+        else {
+            return;
+        };
+        let (index, shown_width) = (*index, shown.width);
+        let model = self.viewer.zoom.model;
+        if let Some((_, stale)) = self.viewer.zoom.detail.take() {
+            self.viewer.released.push(stale.image);
+        }
+        self.viewer.zoom.detail_task = None;
+        let scale = context.effective_scale(model.pixel_scale);
+        let held = f64::from(shown_width) / f64::from(native.0).max(1.0);
+        if !model.is_zoomed_in() || model.pinch_start_scale.is_some() || held >= scale {
+            return;
+        }
+        let rect = context
+            .canvas_math(model.pixel_scale, model.pan_offset)
+            .visible_source_rect();
+        if rect.width <= 0.0 || rect.height <= 0.0 {
+            return;
+        }
+        let Some(photo) = self.photos.get(index).cloned() else {
+            return;
+        };
+        let region = (rect.x, rect.y, rect.width, rect.height);
+        let detail_scale = scale.min(1.0);
+        let out = (
+            (rect.width * detail_scale).ceil() as u32,
+            (rect.height * detail_scale).ceil() as u32,
+        );
+        let executor = cx.background_executor().clone();
+        let full = self.viewer.zoom.full.clone();
+        let view = (model.pixel_scale, model.pan_offset);
+        self.viewer.zoom.detail_task = Some(cx.spawn_in(window, async move |this, cx| {
+            executor.timer(DETAIL_SETTLE).await;
+            let produced = executor
+                .spawn(async move {
+                    pixels::produce_region(&photo, &full, region, native, out, shown_width)
+                })
+                .await;
+            let Ok(pixels) = produced else {
+                return;
+            };
+            let _ = this.update_in(cx, |this, window, cx| {
+                let current = matches!(&this.preview, Preview::Ready(shown, _) if *shown == index);
+                let model = this.viewer.zoom.model;
+                if !current || (model.pixel_scale, model.pan_offset) != view {
+                    free(window, [pixels.image]);
+                    return;
+                }
+                if let Some((_, previous)) = this.viewer.zoom.detail.replace((region, pixels)) {
+                    free(window, [previous.image]);
+                }
+                cx.notify();
+            });
+        }));
+    }
+
+    pub(crate) fn zoom_to_fit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.zoom_with(window, cx, |model, context| model.reset_to_fit(context));
+    }
+
+    pub(crate) fn zoom_to_actual(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.zoom_with(window, cx, |model, context| {
+            model.zoom_to_scale(1.0, context)
+        });
+    }
+
+    pub(crate) fn zoom_in(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.zoom_with(window, cx, |model, context| model.step_zoom_in(context));
+    }
+
+    pub(crate) fn zoom_out(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.zoom_with(window, cx, |model, context| model.step_zoom_out(context));
+    }
+
+    /// The photo, fitted or placed at the model's scale and pan, with its input handlers.
+    pub(crate) fn zoomed_photo(&self, image: Arc<RenderImage>, window: &Window) -> AnyElement {
+        let context = self.zoom_context(window);
+        let model = self.viewer.zoom.model;
+        let native_width = self.viewer.zoom.native.map_or(1.0, |(width, _)| width);
+        let frame = (model.is_zoomed_in() && self.viewer.zoom.native.is_some())
+            .then(|| context.display_frame_in_points(model.pixel_scale))
+            .flatten();
+        let photo = img(ImageSource::Render(image));
+        let placed = match frame {
+            None => photo
+                .size_full()
+                .object_fit(ObjectFit::Contain)
+                .into_any_element(),
+            Some(frame) => {
+                let viewport = context.viewport_points();
+                let left = (viewport.width - frame.width) / 2.0 + model.pan_offset.width;
+                let top = (viewport.height - frame.height) / 2.0 + model.pan_offset.height;
+                let points_per_pixel = frame.width / f64::from(native_width);
+                let sharp =
+                    self.viewer
+                        .zoom
+                        .detail
+                        .as_ref()
+                        .map(|((x, y, width, height), pixels)| {
+                            img(ImageSource::Render(pixels.image.clone()))
+                                .absolute()
+                                .left(px((left + x * points_per_pixel) as f32))
+                                .top(px((top + y * points_per_pixel) as f32))
+                                .w(px((width * points_per_pixel) as f32))
+                                .h(px((height * points_per_pixel) as f32))
+                                .object_fit(ObjectFit::Fill)
+                        });
+                div()
+                    .size_full()
+                    .child(
+                        photo
+                            .absolute()
+                            .left(px(left as f32))
+                            .top(px(top as f32))
+                            .w(px(frame.width as f32))
+                            .h(px(frame.height as f32))
+                            .object_fit(ObjectFit::Fill),
+                    )
+                    .children(sharp)
+                    .into_any_element()
+            }
+        };
+        div()
+            .size_full()
+            .relative()
+            .overflow_hidden()
+            .child(placed)
+            .into_any_element()
+    }
+
+    pub(crate) fn zoom_actions(&self, root: gpui::Div, cx: &mut Context<Self>) -> gpui::Div {
+        root.on_action(cx.listener(|this, _: &ZoomToFit, w, cx| this.zoom_to_fit(w, cx)))
+            .on_action(cx.listener(|this, _: &ActualSize, w, cx| this.zoom_to_actual(w, cx)))
+            .on_action(cx.listener(|this, _: &ZoomIn, w, cx| this.zoom_in(w, cx)))
+            .on_action(cx.listener(|this, _: &ZoomOut, w, cx| this.zoom_out(w, cx)))
+    }
+
+    pub(crate) fn zoom_input(
+        &self,
+        element: gpui::Stateful<gpui::Div>,
+        cx: &mut Context<Self>,
+    ) -> gpui::Stateful<gpui::Div> {
+        element
+            .on_mouse_down(
+                MouseButton::Left,
+                cx.listener(|this, event: &MouseDownEvent, window, cx| {
+                    if event.click_count == 2 {
+                        let location = point(event.position);
+                        this.zoom_with(window, cx, |model, context| {
+                            model.double_tap(location, DoubleTapBehavior::ToggleFitAnd100, context)
+                        });
+                    } else {
+                        // A drag whose release was lost restarts from the frame on screen.
+                        this.viewer.zoom.drag_from = Some(event.position);
+                        this.viewer.zoom.model = this.viewer.zoom.model.drag_began();
+                    }
+                }),
+            )
+            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, window, cx| {
+                let Some(from) = this.viewer.zoom.drag_from else {
+                    return;
+                };
+                if event.pressed_button != Some(MouseButton::Left) {
+                    this.viewer.zoom.drag_from = None;
+                    this.viewer.zoom.model = this.viewer.zoom.model.drag_ended().0;
+                    return;
+                }
+                let translation = Size::new(
+                    f64::from(f32::from(event.position.x - from.x)),
+                    f64::from(f32::from(event.position.y - from.y)),
+                );
+                this.zoom_with(window, cx, |model, context| {
+                    model.drag_changed(translation, context).0
+                });
+            }))
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _, window, cx| {
+                    this.viewer.zoom.drag_from = None;
+                    this.viewer.zoom.model = this.viewer.zoom.model.drag_ended().0;
+                    let context = this.zoom_context(window);
+                    this.ensure_detail(&context, window, cx);
+                    cx.notify();
+                }),
+            )
+            .on_scroll(cx.listener(|this, event: &ScrollEvent, window, cx| {
+                if !this.zoom_ready() {
+                    return;
+                }
+                let (x, y) = match event.delta {
+                    ScrollDelta::Pixels(delta) => (f32::from(delta.x), f32::from(delta.y)),
+                    ScrollDelta::Lines(delta) => (delta.x * LINE_POINTS, delta.y * LINE_POINTS),
+                };
+                let context = this.zoom_context(window);
+                let model = this.viewer.zoom.model;
+                match model.wheel_intent(event.modifiers.platform, &context) {
+                    WheelIntent::Zoom if y != 0.0 => {
+                        this.viewer.zoom.model =
+                            model.wheel_zoom(f64::from(y), point(event.position), &context);
+                    }
+                    WheelIntent::Pan => {
+                        this.viewer.zoom.model =
+                            model.wheel_pan(Size::new(f64::from(x), f64::from(y)), &context);
+                    }
+                    _ => return,
+                }
+                this.ensure_detail(&context, window, cx);
+                cx.stop_propagation();
+                cx.notify();
+            }))
+            .on_pinch(cx.listener(|this, event: &PinchEvent, window, cx| {
+                if !this.zoom_ready() {
+                    return;
+                }
+                let context = this.zoom_context(window);
+                let zoom = &mut this.viewer.zoom;
+                if event.phase == TouchPhase::Started || zoom.magnification <= 0.0 {
+                    // A pinch the platform cancelled never sent its end; settle it first.
+                    zoom.model = zoom.model.pinch_cancelled(&context);
+                    zoom.magnification = 1.0;
+                }
+                zoom.magnification *= 1.0 + f64::from(event.delta);
+                zoom.model = if event.phase == TouchPhase::Ended {
+                    let ended = zoom.model.pinch_ended(zoom.magnification, &context);
+                    zoom.magnification = 0.0;
+                    ended
+                } else {
+                    zoom.model
+                        .pinch_changed(zoom.magnification, point(event.position), &context)
+                };
+                this.ensure_detail(&context, window, cx);
+                cx.notify();
+            }))
+    }
+
+    pub(crate) fn zoom_badge(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let context = self.zoom_context(window);
+        let ready = self.zoom_ready();
+        let label = if ready {
+            percent_label(context.effective_scale(self.viewer.zoom.model.pixel_scale))
+        } else {
+            "\u{2013}".to_owned()
+        };
+        let next = raw_core::canvas::next_stop(
+            self.viewer.zoom.model.current_stop(),
+            CanvasZoomModel::badge_stops(&context).as_slice(),
+        );
+        let action = match next {
+            raw_core::canvas::ZoomStop::Fit => "Zoom to Fit",
+            raw_core::canvas::ZoomStop::Fill => "Zoom to Fill",
+            raw_core::canvas::ZoomStop::ActualSize => "Actual Size",
+        };
+        div().absolute().left(px(8.0)).bottom(px(8.0)).child(
+            div()
+                .id("canvas-zoom-indicator")
+                .role(gpui::accesskit::Role::Button)
+                .aria_label(action)
+                .min_w(px(44.0))
+                .min_h(px(44.0))
+                .flex()
+                .items_center()
+                .justify_center()
+                .when(ready, |badge| badge.cursor_pointer())
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_click(cx.listener(|this, _, window, cx| {
+                    this.zoom_with(window, cx, |model, context| model.advance_stop(context))
+                }))
+                .child(
+                    div()
+                        .px(px(8.0))
+                        .py(px(4.0))
+                        .rounded(px(4.0))
+                        .bg(gpui::black().opacity(0.55))
+                        .text_color(gpui::white())
+                        .font_family(".SystemUIFont")
+                        .font_weight(gpui::FontWeight::MEDIUM)
+                        .text_size(px(10.0))
+                        .child(label),
+                ),
+        )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_badge_reads_whole_percentages() {
+        assert_eq!(percent_label(0.184), "18%");
+        assert_eq!(percent_label(1.0), "100%");
+    }
+}
