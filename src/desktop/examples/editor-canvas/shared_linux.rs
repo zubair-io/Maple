@@ -3,8 +3,10 @@
 //!
 //! raw-gpu runs on wgpu 23 and GPUI on wgpu 31, so they hold two Vulkan devices on one GPU. The
 //! chain's device is opened here with `VK_KHR_external_memory_fd`, which wgpu 23 does not enable
-//! by itself. Each frame's GPU work finishes before the frame is handed out, and a slot is reused
-//! only once GPUI reports that its draw of a newer frame has completed.
+//! by itself. Each frame's GPU work finishes and the image is released to
+//! `VK_QUEUE_FAMILY_EXTERNAL` before the frame is handed out. GPUI's renderer acquires the image,
+//! draws it, and returns it once a newer frame replaces it; a slot is reused only after that
+//! return, and is acquired back from the external family first.
 use std::{
     ffi::CStr,
     os::fd::{FromRawFd, OwnedFd},
@@ -98,15 +100,148 @@ struct Slot {
     memory_fd: OwnedFd,
     allocation_size: u64,
     memory_type_index: u32,
+    /// The last frame handed out in this slot; 0 before the first.
     value: u64,
+    /// The newest `value` GPUI has returned this slot's image for.
+    returned: Arc<AtomicU64>,
+    acquire: vk::CommandBuffer,
+    release: vk::CommandBuffer,
 }
 
 pub struct SharedTarget {
     slots: Vec<Slot>,
+    transfers: Transfers,
     dims: (u32, u32),
     device_uuid: [u8; 16],
-    released: Arc<AtomicU64>,
     value: u64,
+}
+
+/// The raw Vulkan objects the ownership transfers run with, on the chain's own queue and from
+/// the thread that presents.
+struct Transfers {
+    raw: ash::Device,
+    queue: vk::Queue,
+    family: u32,
+    pool: vk::CommandPool,
+    released: vk::Fence,
+}
+
+impl Transfers {
+    fn new(device: &wgpu::hal::vulkan::Device) -> Result<Self, String> {
+        let raw = device.raw_device().clone();
+        let family = device.queue_family_index();
+        let pool = unsafe {
+            raw.create_command_pool(
+                &vk::CommandPoolCreateInfo::default().queue_family_index(family),
+                None,
+            )
+        }
+        .map_err(vk_error("vkCreateCommandPool"))?;
+        let released = match unsafe { raw.create_fence(&vk::FenceCreateInfo::default(), None) } {
+            Ok(fence) => fence,
+            Err(error) => {
+                unsafe { raw.destroy_command_pool(pool, None) };
+                return Err(format!("vkCreateFence: {error}"));
+            }
+        };
+        Ok(Self {
+            queue: device.raw_queue(),
+            raw,
+            family,
+            pool,
+            released,
+        })
+    }
+
+    /// Records a reusable command buffer that moves `image` between the chain's queue family and
+    /// the external one. GPUI's side names the same layouts: the chain renders to the image and
+    /// GPUI samples it.
+    fn record(&self, image: vk::Image, acquire: bool) -> Result<vk::CommandBuffer, String> {
+        let allocate = vk::CommandBufferAllocateInfo::default()
+            .command_pool(self.pool)
+            .level(vk::CommandBufferLevel::PRIMARY)
+            .command_buffer_count(1);
+        let buffer = unsafe { self.raw.allocate_command_buffers(&allocate) }
+            .map_err(vk_error("vkAllocateCommandBuffers"))?[0];
+        let (source, target, old, new, written_before, written_after) = if acquire {
+            (
+                vk::QUEUE_FAMILY_EXTERNAL,
+                self.family,
+                vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL,
+                vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL,
+                vk::AccessFlags::empty(),
+                vk::AccessFlags::COLOR_ATTACHMENT_WRITE,
+            )
+        } else {
+            (
+                self.family,
+                vk::QUEUE_FAMILY_EXTERNAL,
+                vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL,
+                vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL,
+                vk::AccessFlags::COLOR_ATTACHMENT_WRITE,
+                vk::AccessFlags::empty(),
+            )
+        };
+        let barrier = vk::ImageMemoryBarrier::default()
+            .src_access_mask(written_before)
+            .dst_access_mask(written_after)
+            .old_layout(old)
+            .new_layout(new)
+            .src_queue_family_index(source)
+            .dst_queue_family_index(target)
+            .image(image)
+            .subresource_range(vk::ImageSubresourceRange {
+                aspect_mask: vk::ImageAspectFlags::COLOR,
+                base_mip_level: 0,
+                level_count: 1,
+                base_array_layer: 0,
+                layer_count: 1,
+            });
+        unsafe {
+            self.raw
+                .begin_command_buffer(buffer, &vk::CommandBufferBeginInfo::default())
+                .map_err(vk_error("vkBeginCommandBuffer"))?;
+            self.raw.cmd_pipeline_barrier(
+                buffer,
+                vk::PipelineStageFlags::ALL_COMMANDS,
+                vk::PipelineStageFlags::ALL_COMMANDS,
+                vk::DependencyFlags::empty(),
+                &[],
+                &[],
+                &[barrier],
+            );
+            self.raw
+                .end_command_buffer(buffer)
+                .map_err(vk_error("vkEndCommandBuffer"))?;
+        }
+        Ok(buffer)
+    }
+
+    fn submit(&self, buffer: vk::CommandBuffer, fence: vk::Fence) -> Result<(), String> {
+        let buffers = [buffer];
+        let submit = [vk::SubmitInfo::default().command_buffers(&buffers)];
+        unsafe { self.raw.queue_submit(self.queue, &submit, fence) }
+            .map_err(vk_error("vkQueueSubmit"))
+    }
+
+    /// Releases the image to the external family and waits until the GPU has done so, which
+    /// also covers the frame rendered into it just before.
+    fn release_and_wait(&self, buffer: vk::CommandBuffer) -> Result<(), String> {
+        unsafe { self.raw.reset_fences(&[self.released]) }.map_err(vk_error("vkResetFences"))?;
+        self.submit(buffer, self.released)?;
+        unsafe { self.raw.wait_for_fences(&[self.released], true, u64::MAX) }
+            .map_err(vk_error("vkWaitForFences"))
+    }
+}
+
+impl Drop for Transfers {
+    fn drop(&mut self) {
+        unsafe {
+            let _ = self.raw.device_wait_idle();
+            self.raw.destroy_fence(self.released, None);
+            self.raw.destroy_command_pool(self.pool, None);
+        }
+    }
 }
 
 fn image_info(dims: (u32, u32)) -> vk::ImageCreateInfo<'static> {
@@ -122,8 +257,7 @@ fn image_info(dims: (u32, u32)) -> vk::ImageCreateInfo<'static> {
         .mip_levels(1)
         .array_layers(1)
         .samples(vk::SampleCountFlags::TYPE_1)
-        // Linear images carry no compression or layout metadata, so the two devices can take
-        // turns on the memory without ownership transfers.
+        // Linear tiling gives both devices the same memory layout for the image.
         .tiling(vk::ImageTiling::LINEAR)
         .usage(
             vk::ImageUsageFlags::COLOR_ATTACHMENT
@@ -236,7 +370,7 @@ fn supports_linear_targets(device: &wgpu::hal::vulkan::Device) -> bool {
 
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
-fn shared_slot(ctx: &GpuContext, dims: (u32, u32)) -> Result<Slot, String> {
+fn shared_slot(ctx: &GpuContext, transfers: &Transfers, dims: (u32, u32)) -> Result<Slot, String> {
     let exported = unsafe {
         ctx.device
             .as_hal::<Vulkan, _, _>(|device| export_image(device.ok_or("not Vulkan")?, dims))
@@ -298,45 +432,56 @@ fn shared_slot(ctx: &GpuContext, dims: (u32, u32)) -> Result<Slot, String> {
         allocation_size: exported.allocation_size,
         memory_type_index: exported.memory_type_index,
         value: 0,
+        returned: Arc::new(AtomicU64::new(0)),
+        acquire: transfers.record(image, true)?,
+        release: transfers.record(image, false)?,
     })
 }
 
 impl SharedTarget {
     pub fn new(ctx: &GpuContext, dims: (u32, u32)) -> Result<Self, String> {
-        let (uuid, linear) = unsafe {
+        let opened = unsafe {
             ctx.device.as_hal::<Vulkan, _, _>(|device| {
-                device.map(|device| (device_uuid(device), supports_linear_targets(device)))
+                device.map(|device| {
+                    (
+                        device_uuid(device),
+                        supports_linear_targets(device),
+                        Transfers::new(device),
+                    )
+                })
             })
         }
         .flatten()
         .ok_or("the live chain is not running on Vulkan")?;
+        let (uuid, linear, transfers) = opened;
+        let transfers = transfers?;
         if !linear {
             return Err("the GPU cannot render to linear RGBA8 images".into());
         }
         let slots = (0..SLOTS)
-            .map(|_| shared_slot(ctx, dims))
+            .map(|_| shared_slot(ctx, &transfers, dims))
             .collect::<Result<_, _>>()?;
         Ok(Self {
             slots,
+            transfers,
             dims,
             device_uuid: uuid,
-            released: Arc::new(AtomicU64::new(0)),
             value: 0,
         })
     }
 
-    /// A slot GPUI is done with: unused, or holding a frame older than one GPUI has finished
-    /// drawing. GPUI's draws complete in order and the window only ever moves to newer frames, so
-    /// it will not sample that slot again. `None` means every slot is still in use, which happens
-    /// only while the window is not drawing; the caller keeps its model and tries again.
+    /// A slot the chain holds: never handed out, or returned by GPUI after its last frame. `None`
+    /// means GPUI holds every slot, which happens only while the window is not drawing; the
+    /// caller keeps its model and tries again.
     fn free_slot(&self) -> Option<usize> {
-        let drawn = self.released.load(Ordering::Acquire);
-        (0..self.slots.len())
-            .find(|&index| self.slots[index].value == 0 || self.slots[index].value < drawn)
+        self.slots
+            .iter()
+            .position(|slot| slot.value <= slot.returned.load(Ordering::Acquire))
     }
 
-    /// Presents the session's output into a free slot, waits for the GPU to finish it, and
-    /// returns the frame for `Window::paint_shared_texture`.
+    /// Presents the session's output into a free slot, releases the image for GPUI once the GPU
+    /// has finished it, and returns the frame for `Window::paint_shared_texture`. GPUI must
+    /// paint every frame it is given: it takes the image over when it first draws the frame.
     pub fn present(
         &mut self,
         ctx: &GpuContext,
@@ -348,8 +493,13 @@ impl SharedTarget {
             return Ok(None);
         };
         let slot = &mut self.slots[index];
+        if slot.value != 0 {
+            // Runs before the present below, which the queue executes in submission order.
+            self.transfers.submit(slot.acquire, vk::Fence::null())?;
+        }
         slot.target.present(ctx, session, final_idx, geometry)?;
-        let _ = ctx.device.poll(wgpu::Maintain::Wait);
+        self.transfers.release_and_wait(slot.release)?;
+        let _ = ctx.device.poll(wgpu::Maintain::Poll);
         self.value += 1;
         slot.value = self.value;
         Ok(Some(SharedTextureFrame {
@@ -361,7 +511,7 @@ impl SharedTarget {
             height: self.dims.1,
             device_uuid: self.device_uuid,
             value: self.value,
-            released: self.released.clone(),
+            released: slot.returned.clone(),
         }))
     }
 }
