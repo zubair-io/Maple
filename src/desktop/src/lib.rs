@@ -1,5 +1,7 @@
 //! Maple's GPUI desktop shell (spike): one Rust UI for Windows, Linux and macOS on the Maple core.
+mod actions;
 pub mod app;
+mod badges;
 mod chrome;
 pub mod commands;
 pub mod culling;
@@ -13,6 +15,7 @@ pub mod library;
 pub mod pixels;
 mod preview;
 pub mod probe;
+pub mod selection;
 pub mod settings;
 pub mod theme;
 pub mod tiles;

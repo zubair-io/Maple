@@ -40,10 +40,68 @@ pub enum Flag {
     Reject,
 }
 
+/// The six colour labels every Maple platform reads and writes (`papp:ColorLabel`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ColorLabel {
+    Red,
+    Orange,
+    Yellow,
+    Green,
+    Blue,
+    Purple,
+}
+
+impl ColorLabel {
+    pub const ALL: [ColorLabel; 6] = [
+        ColorLabel::Red,
+        ColorLabel::Orange,
+        ColorLabel::Yellow,
+        ColorLabel::Green,
+        ColorLabel::Blue,
+        ColorLabel::Purple,
+    ];
+
+    /// The `papp:ColorLabel` word.
+    pub fn word(self) -> &'static str {
+        match self {
+            ColorLabel::Red => "red",
+            ColorLabel::Orange => "orange",
+            ColorLabel::Yellow => "yellow",
+            ColorLabel::Green => "green",
+            ColorLabel::Blue => "blue",
+            ColorLabel::Purple => "purple",
+        }
+    }
+
+    /// Adobe's `xmp:Label` spelling of the same colour.
+    pub fn adobe_word(self) -> &'static str {
+        match self {
+            ColorLabel::Red => "Red",
+            ColorLabel::Orange => "Orange",
+            ColorLabel::Yellow => "Yellow",
+            ColorLabel::Green => "Green",
+            ColorLabel::Blue => "Blue",
+            ColorLabel::Purple => "Purple",
+        }
+    }
+
+    /// Case-sensitive, as on every other platform: an unknown word is no label.
+    pub fn from_word(word: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|label| label.word() == word)
+    }
+
+    pub fn from_adobe_word(word: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|label| label.adobe_word() == word)
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Culling {
     pub rating: u8,
     pub flag: Flag,
+    pub label: Option<ColorLabel>,
 }
 
 #[derive(Clone, Debug, Default)]

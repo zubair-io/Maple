@@ -1,6 +1,7 @@
 //! The browser window: a toolbar, then the photo grid with a preview pane (Browse) or
 //! the selected photo filling the window (Preview).
 use std::{
+    collections::HashMap,
     path::{Path, PathBuf},
     sync::{Arc, Mutex},
     time::Instant,
@@ -14,17 +15,15 @@ use gpui::{
 use maple_browse::thumb_pack::ThumbPack;
 
 use crate::{
-    commands::{
-        MenuName, NextPhoto, OpenFolder, PreviousPhoto, RowDown, RowUp, ShowBrowse, ShowPreview,
-        CONTEXT,
-    },
-    culling::{self, Culling},
+    commands::{MenuName, OpenFolder, ShowBrowse, ShowPreview, CONTEXT},
+    culling::{self, Culling, Written},
     diag,
     elastic::Elastic,
     glide::Glide,
     library::{self, Photo},
     pixels::{self, Pixels},
     probe::Probe,
+    selection::{Extend, Selection},
     settings::SettingsStore,
     theme::Theme,
     tiles::{self, Tiles},
@@ -54,7 +53,7 @@ pub struct Browser {
     pub(crate) elastic: Elastic,
     pub(crate) glide: Glide,
     pub(crate) columns: usize,
-    pub(crate) selected: Option<usize>,
+    pub(crate) selection: Selection,
     pub(crate) preview: Preview,
     pub(crate) probe: Option<Probe>,
     pub(crate) frame_visible: usize,
@@ -62,13 +61,16 @@ pub struct Browser {
     pub(crate) frame_failed: usize,
     pub(crate) mode: Mode,
     pub(crate) open_menu: Option<MenuName>,
-    pub(crate) culling: Arc<[Culling]>,
+    pub(crate) culling: Vec<Culling>,
+    pub(crate) writer: culling::Writer,
+    pub(crate) pending_writes: HashMap<PathBuf, usize>,
     settings: Option<Arc<SettingsStore>>,
     pack: Option<Arc<Mutex<ThumbPack>>>,
     pub(crate) frame_started: Instant,
     wake_task: Option<Task<()>>,
     preview_task: Option<Task<()>>,
     culling_task: Option<Task<()>>,
+    _written_task: Task<()>,
 }
 
 /// Maple's per-user cache folder: thumbnails and the diagnostic log live here.
@@ -106,6 +108,17 @@ impl Browser {
     ) -> Self {
         let focus = cx.focus_handle();
         window.focus(&focus, cx);
+        let (done, mut written) = futures::channel::mpsc::unbounded::<Written>();
+        let written_task = cx.spawn_in(window, async move |this, cx| {
+            while let Some(written) = written.next().await {
+                if this
+                    .update(cx, |this, cx| this.adopt_written(written, cx))
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        });
         Self {
             theme: Theme::dark(),
             focus,
@@ -117,7 +130,7 @@ impl Browser {
             elastic: Elastic::default(),
             glide: Glide::default(),
             columns: 1,
-            selected: None,
+            selection: Selection::default(),
             preview: Preview::Empty,
             probe,
             frame_visible: 0,
@@ -125,13 +138,16 @@ impl Browser {
             frame_failed: 0,
             mode: Mode::Browse,
             open_menu: None,
-            culling: Arc::from(Vec::new()),
+            culling: Vec::new(),
+            writer: culling::Writer::start(done),
+            pending_writes: HashMap::new(),
             settings: settings.map(Arc::new),
             pack: tiles::open_pack(thumbnail_cache()),
             frame_started: Instant::now(),
             wake_task: None,
             preview_task: None,
             culling_task: None,
+            _written_task: written_task,
         }
     }
 
@@ -179,7 +195,7 @@ impl Browser {
         self.remember(folder, cx);
         self.photos = photos;
         self.folder = Some(folder.to_path_buf());
-        self.selected = None;
+        self.selection.clear();
         self.preview = Preview::Empty;
         self.mode = Mode::Browse;
         self.scroll = UniformListScrollHandle::new();
@@ -192,12 +208,12 @@ impl Browser {
     }
 
     fn read_culling(&mut self, photos: Arc<[Photo]>, window: &mut Window, cx: &mut Context<Self>) {
-        self.culling = Arc::from(Vec::new());
+        self.culling = vec![Culling::default(); photos.len()];
         let read = cx
             .background_executor()
             .spawn(async move { culling::read_all(&photos) });
         self.culling_task = Some(cx.spawn_in(window, async move |this, cx| {
-            let read: Arc<[Culling]> = read.await.into();
+            let read = read.await;
             let _ = this.update(cx, |this, cx| {
                 if read.len() == this.photos.len() {
                     this.culling = read;
@@ -238,13 +254,33 @@ impl Browser {
     }
 
     pub fn select(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        self.choose(index, Extend::Replace, window, cx);
+    }
+
+    pub(crate) fn choose(
+        &mut self,
+        index: usize,
+        extend: Extend,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if index >= self.photos.len() {
+            return;
+        }
+        let moved = self.selection.cursor() != Some(index);
+        self.selection.choose(index, extend);
+        if moved {
+            self.load_preview(index, window, cx);
+        }
+        self.scroll
+            .scroll_to_item(index / self.columns.max(1), gpui::ScrollStrategy::Nearest);
+        cx.notify();
+    }
+
+    fn load_preview(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
         let Some(photo) = self.photos.get(index).cloned() else {
             return;
         };
-        if self.selected == Some(index) {
-            return;
-        }
-        self.selected = Some(index);
         if let Preview::Ready(_, previous) =
             std::mem::replace(&mut self.preview, Preview::Loading(index))
         {
@@ -256,7 +292,7 @@ impl Browser {
         self.preview_task = Some(cx.spawn_in(window, async move |this, cx| {
             let produced = produced.await;
             let _ = this.update_in(cx, |this, window, cx| {
-                if this.selected != Some(index) {
+                if this.selection.cursor() != Some(index) {
                     if let Ok(pixels) = produced {
                         free(window, [pixels.image]);
                     }
@@ -269,19 +305,16 @@ impl Browser {
                 cx.notify();
             });
         }));
-        self.scroll
-            .scroll_to_item(index / self.columns.max(1), gpui::ScrollStrategy::Nearest);
-        cx.notify();
     }
 
     pub(crate) fn show(&mut self, mode: Mode, cx: &mut Context<Self>) {
-        let mode = if self.selected.is_none() {
+        let mode = if self.selection.cursor().is_none() {
             Mode::Browse
         } else {
             mode
         };
         if mode == Mode::Browse {
-            if let Some(index) = self.selected {
+            if let Some(index) = self.selection.cursor() {
                 self.scroll
                     .scroll_to_item(index / self.columns.max(1), gpui::ScrollStrategy::Nearest);
             }
@@ -290,12 +323,22 @@ impl Browser {
         cx.notify();
     }
 
-    fn step(&mut self, delta: isize, window: &mut Window, cx: &mut Context<Self>) {
-        let last = self.photos.len().saturating_sub(1);
+    pub(crate) fn step(
+        &mut self,
+        delta: isize,
+        extend: Extend,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.photos.is_empty() {
+            return;
+        }
+        let last = self.photos.len() - 1;
         let next = self
-            .selected
+            .selection
+            .cursor()
             .map_or(0, |index| index.saturating_add_signed(delta).min(last));
-        self.select(next, window, cx);
+        self.choose(next, extend, window, cx);
     }
 
     fn prompt_for_folder(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -341,16 +384,8 @@ impl Render for Browser {
         div()
             .key_context(CONTEXT)
             .track_focus(&self.focus)
-            .on_action(cx.listener(|this, _: &PreviousPhoto, window, cx| this.step(-1, window, cx)))
-            .on_action(cx.listener(|this, _: &NextPhoto, window, cx| this.step(1, window, cx)))
-            .on_action(cx.listener(|this, _: &RowUp, window, cx| {
-                let columns = this.row_step();
-                this.step(-columns, window, cx)
-            }))
-            .on_action(cx.listener(|this, _: &RowDown, window, cx| {
-                let columns = this.row_step();
-                this.step(columns, window, cx)
-            }))
+            .map(|root| self.culling_actions(root, cx))
+            .map(|root| self.movement_actions(root, cx))
             .on_action(cx.listener(|this, _: &ShowBrowse, _, cx| {
                 this.open_menu = None;
                 this.show(Mode::Browse, cx)
@@ -368,15 +403,5 @@ impl Render for Browser {
             .text_size(px(15.0))
             .child(self.toolbar(cx))
             .child(body)
-    }
-}
-
-impl Browser {
-    /// Up and Down move a row in the grid and one photo in Preview, where there are no rows.
-    fn row_step(&self) -> isize {
-        match self.mode {
-            Mode::Browse => self.columns as isize,
-            Mode::Preview => 1,
-        }
     }
 }

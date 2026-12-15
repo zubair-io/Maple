@@ -1,5 +1,5 @@
 use super::{descriptions, key, prefix, replace, start_tag_end};
-use crate::{Culling, Flag, SidecarError};
+use crate::{ColorLabel, Culling, Flag, SidecarError};
 use raw_core::types::adjustment::{AdjustmentModel, WbScaleVersion, TRANSFER_XMP_ELEMENTS};
 use roxmltree::Document;
 
@@ -95,9 +95,13 @@ pub(crate) fn parse(source: &str) -> Result<(AdjustmentModel, Culling), SidecarE
         };
     }
     let mut culling = Culling::default();
+    let mut maple_label = None;
+    let mut adobe_label = None;
     for node in descriptions {
         for attr in node.attributes() {
             match key(attr.namespace(), attr.name()).as_deref() {
+                Some("papp:ColorLabel") => maple_label = ColorLabel::from_word(attr.value()),
+                Some("xmp:Label") => adobe_label = ColorLabel::from_adobe_word(attr.value()),
                 Some("xmp:Rating") => culling.rating = super::rating_value(attr.value()),
                 Some("papp:Flag") => {
                     culling.flag = match attr.value() {
@@ -110,5 +114,6 @@ pub(crate) fn parse(source: &str) -> Result<(AdjustmentModel, Culling), SidecarE
             }
         }
     }
+    culling.label = maple_label.or(adobe_label);
     Ok((model, culling))
 }
