@@ -70,6 +70,8 @@ pub struct Browser {
     /// Photos changed since the folder's sidecars started loading, which that load
     /// must not overwrite with what it read before the change.
     pub(crate) changed_since_read: HashSet<usize>,
+    /// Which photos each sidecar backs (a RAW and its JPEG share one), built once per folder.
+    pub(crate) by_sidecar: HashMap<PathBuf, Vec<usize>>,
     settings: Option<Arc<SettingsStore>>,
     pack: Option<Arc<Mutex<ThumbPack>>>,
     pub(crate) frame_started: Instant,
@@ -155,6 +157,7 @@ impl Browser {
             writer: culling::Writer::start(done),
             pending_writes: HashMap::new(),
             changed_since_read: HashSet::new(),
+            by_sidecar: HashMap::new(),
             settings: settings.map(Arc::new),
             pack: tiles::open_pack(thumbnail_cache()),
             frame_started: Instant::now(),
@@ -207,6 +210,17 @@ impl Browser {
         self.status = format!("{} photos", photos.len()).into();
         self.read_culling(photos.clone(), window, cx);
         self.remember(folder, cx);
+        self.by_sidecar = photos
+            .iter()
+            .enumerate()
+            .filter_map(|(index, photo)| Some((photo.sidecar_target()?, index)))
+            .fold(HashMap::new(), |mut by_sidecar, (sidecar, index)| {
+                by_sidecar
+                    .entry(sidecar)
+                    .or_insert_with(Vec::new)
+                    .push(index);
+                by_sidecar
+            });
         self.photos = photos;
         self.folder = Some(folder.to_path_buf());
         self.selection.clear();
