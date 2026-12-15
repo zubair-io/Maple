@@ -216,6 +216,16 @@ jobs:
       - name: cargo fmt --check -p maple-browse
         working-directory: src/raw-pipeline
         run: cargo fmt --check -p maple-browse
+      # The Rust shells' XMP sidecar store (#6488), shared by src/linux and src/desktop.
+      - name: cargo test -p maple-sidecar
+        working-directory: src/raw-pipeline
+        run: cargo test -p maple-sidecar
+      - name: cargo clippy -p maple-sidecar --all-targets
+        working-directory: src/raw-pipeline
+        run: cargo clippy -p maple-sidecar --all-targets --no-deps -- -D warnings
+      - name: cargo fmt --check -p maple-sidecar
+        working-directory: src/raw-pipeline
+        run: cargo fmt --check -p maple-sidecar
       - name: cargo build -p raw-ffi --features search (compile gate)
         working-directory: src/raw-pipeline
         run: cargo build -p raw-ffi --features search

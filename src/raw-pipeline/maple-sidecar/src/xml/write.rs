@@ -2,7 +2,7 @@ use super::{
     descriptions, key, prefix, rating_value, replace, start_tag_end, CRS, EMPTY, PAPP, XMP,
 };
 use crate::controls::Control;
-use crate::sidecar::{Culling, Flag, SidecarError};
+use crate::{Culling, Flag, SidecarError};
 use raw_core::types::adjustment::{AdjustmentModel, Profile, WbScaleVersion, WbSource};
 use roxmltree::Document;
 use std::collections::BTreeMap;

@@ -1,10 +1,10 @@
 //! Native Linux Rust desktop shell. Incremental delivery is tracked by #4317;
 //! resident GPU previews and release qualification remain.
 
-pub mod controls;
+pub use maple_sidecar::controls;
 pub mod diagnose;
 pub mod library;
-pub mod sidecar;
+pub use maple_sidecar as sidecar;
 
 pub mod app;
 pub mod jobs;

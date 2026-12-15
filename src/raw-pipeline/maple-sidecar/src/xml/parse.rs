@@ -1,5 +1,5 @@
 use super::{descriptions, key, prefix, replace, start_tag_end};
-use crate::sidecar::{Culling, Flag, SidecarError};
+use crate::{Culling, Flag, SidecarError};
 use raw_core::types::adjustment::{AdjustmentModel, WbScaleVersion, TRANSFER_XMP_ELEMENTS};
 use roxmltree::Document;
 
