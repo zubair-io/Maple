@@ -60,6 +60,13 @@ impl CopyBack {
     }
 }
 
+/// Whether the session in `slot` can render at `edge` without reopening.
+fn fits(slot: &Option<Live>, edge: u32) -> bool {
+    slot.as_ref().is_some_and(|live| {
+        (live.edge as f32 - edge as f32).abs() <= live.edge as f32 * REOPEN_RATIO
+    })
+}
+
 /// The phase's session at `edge`, opened (or reopened) as needed. `None` when cancelled.
 fn live<'a>(
     ctx: &GpuContext,
@@ -69,10 +76,7 @@ fn live<'a>(
     edge: u32,
     cancel: &CancelToken,
 ) -> Result<Option<&'a mut Live>, String> {
-    let stale = slot.as_ref().is_none_or(|live| {
-        (live.edge as f32 - edge as f32).abs() > live.edge as f32 * REOPEN_RATIO
-    });
-    if stale {
+    if !fits(slot, edge) {
         let raw = source.raw.as_ref().expect("checked at open");
         let Some(preview) = GpuPreview::open_cancellable_presenting(
             ctx,
@@ -111,14 +115,22 @@ impl EditorCanvas for CopyBack {
             return Ok(submitted);
         }
         let started = Instant::now();
-        let edge = request
-            .phase
-            .edge(self.source.viewport_edge(&request.model, request.viewport));
+        let viewport_edge = self.source.viewport_edge(&request.model, request.viewport);
+        let mut edge = request.phase.edge(viewport_edge);
         let (ctx, source) = (&self.ctx, &self.source);
+        // Until the fast session is warm, a drag tick renders on the refine session:
+        // a sharper tick now beats waiting for a second decode.
+        let borrow_refine = request.phase == Phase::Fast
+            && !fits(&self.fast, edge)
+            && fits(&self.refine, Phase::Refine.edge(viewport_edge));
         let slot = match request.phase {
+            Phase::Fast if borrow_refine => &mut self.refine,
             Phase::Fast => &mut self.fast,
             Phase::Refine => &mut self.refine,
         };
+        if borrow_refine {
+            edge = Phase::Refine.edge(viewport_edge);
+        }
         let Some(live) = live(ctx, source, slot, request, edge, cancel)? else {
             return Ok(false);
         };
@@ -142,6 +154,21 @@ impl EditorCanvas for CopyBack {
         )?;
         self.displaced = newest(self.displaced.take(), displaced);
         Ok(true)
+    }
+
+    fn warm(&mut self, request: &Request, cancel: &CancelToken) -> Result<(), String> {
+        if GpuPreview::validate(&request.model).is_err() {
+            return Ok(());
+        }
+        let edge = request
+            .phase
+            .edge(self.source.viewport_edge(&request.model, request.viewport));
+        let slot = match request.phase {
+            Phase::Fast => &mut self.fast,
+            Phase::Refine => &mut self.refine,
+        };
+        live(&self.ctx, &self.source, slot, request, edge, cancel)?;
+        Ok(())
     }
 
     fn finished(&mut self, wait: bool) -> Result<Option<Frame>, String> {

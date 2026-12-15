@@ -234,13 +234,20 @@ impl Editor {
     fn request(&mut self) {
         let viewport = self.viewport;
         let generation = self.generation;
+        // Until a frame is up, render sharp: opening shows the photo once, at full
+        // quality, rather than a soft frame and then a sharp one.
+        let phase = if self.shown.is_some() {
+            Phase::Fast
+        } else {
+            Phase::Refine
+        };
         let Some(session) = self.session_mut().filter(|_| viewport.0 > 0) else {
             return;
         };
         session.renderer.post(Request {
             model: Self::render_model(session),
             viewport,
-            phase: Phase::Fast,
+            phase,
             generation,
             issued: Instant::now(),
         });

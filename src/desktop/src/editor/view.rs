@@ -1,22 +1,26 @@
 //! The editor screen, laid out as the Mac editor: the photo developed live on the
 //! canvas, a floating header (Done, the file name), and the adjustments panel on the
 //! right. Opened by Preview's pencil; Done or Esc returns to Preview.
+use std::sync::Arc;
+
 use futures::StreamExt;
 use gpui::{
     accesskit::Role, div, img, prelude::*, px, AnyElement, Context, ImageSource, MouseButton,
-    MouseMoveEvent, ObjectFit, Window,
+    MouseMoveEvent, ObjectFit, RenderImage, Window,
 };
 
 use super::{render::Delivered, Editor, Event, Opened, State};
 use crate::{
-    app::{free, Browser, Mode},
+    app::{free, Browser, Mode, Preview},
     diag,
     icons::icon,
     preview::floating,
+    tiles::Tile,
 };
 
 pub(crate) const PANEL_WIDTH: f32 = 300.0;
 const HEADER_HEIGHT: f32 = 44.0;
+const HEADER_MAX_WIDTH: f32 = 600.0;
 
 impl Browser {
     /// Opens the editor on the photo Preview shows.
@@ -127,6 +131,9 @@ impl Browser {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        // Preview's image (or the grid's tile) stands in until the first frame is
+        // developed, so opening the editor never goes black.
+        let standin = self.editor_standin();
         let Some(editor) = self.editor.as_mut() else {
             return div().into_any_element();
         };
@@ -137,13 +144,17 @@ impl Browser {
             (f32::from(viewport.height) * scale) as u32,
         ));
         let theme = &self.theme;
-        let body = match (&editor.shown, &editor.state) {
-            (Some((image, _)), _) => img(ImageSource::Render(image.clone()))
+        let fitted = |image| {
+            img(ImageSource::Render(image))
                 .size_full()
                 .object_fit(ObjectFit::Contain)
-                .into_any_element(),
-            (None, State::Failed(error)) => status(error.clone(), theme.error_text),
-            (None, _) => status("Developing\u{2026}".into(), theme.ink_muted),
+                .into_any_element()
+        };
+        let body = match (&editor.shown, &editor.state, standin) {
+            (Some((image, _)), _, _) => fitted(image.clone()),
+            (None, State::Failed(error), _) => status(error.clone(), theme.error_text),
+            (None, _, Some(image)) => fitted(image),
+            (None, _, None) => status("Developing\u{2026}".into(), theme.ink_muted),
         };
         let canvas = div()
             .id("editor-canvas")
@@ -174,6 +185,19 @@ impl Browser {
             .into_any_element()
     }
 
+    /// The image Preview showed for the photo being edited, else its grid tile.
+    fn editor_standin(&mut self) -> Option<Arc<RenderImage>> {
+        let index = self.editor.as_ref()?.index;
+        match &self.preview {
+            Preview::Ready(shown, pixels) if *shown == index => Some(pixels.image.clone()),
+            _ => match self.tiles.as_mut()?.tile(index) {
+                Tile::Ready(pixels) => Some(pixels.image.clone()),
+                _ => None,
+            },
+        }
+    }
+
+    /// Done and the file name, centred over the canvas as Preview's header is.
     fn editor_header(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let ink = self.theme.ink;
         let name = self
@@ -184,35 +208,49 @@ impl Browser {
         div()
             .absolute()
             .top(px(8.0))
-            .left(px(20.0))
-            .right(px(20.0))
+            .left_0()
+            .right_0()
             .flex()
-            .gap(px(12.0))
+            .justify_center()
             .child(
-                floating(div().id("editor-done"), &self.theme)
-                    .role(Role::Button)
-                    .aria_label("Done editing")
-                    .size(px(HEADER_HEIGHT))
-                    .flex_none()
+                div()
+                    .w_full()
+                    .max_w(px(HEADER_MAX_WIDTH))
+                    .px(px(20.0))
                     .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded_full()
-                    .cursor_pointer()
-                    .on_click(cx.listener(|this, _, window, cx| this.leave_editor(window, cx)))
-                    .child(icon("chevron_left", 22.0, ink)),
-            )
-            .child(
-                floating(div().id("editor-filename"), &self.theme)
-                    .min_w_0()
-                    .h(px(HEADER_HEIGHT))
-                    .px(px(16.0))
-                    .flex()
-                    .items_center()
-                    .rounded_full()
-                    .font_weight(gpui::FontWeight::MEDIUM)
-                    .text_size(px(16.0))
-                    .child(div().truncate().child(name)),
+                    .gap(px(12.0))
+                    .child(
+                        floating(div().id("editor-done"), &self.theme)
+                            .role(Role::Button)
+                            .aria_label("Done editing")
+                            .size(px(HEADER_HEIGHT))
+                            .flex_none()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded_full()
+                            .cursor_pointer()
+                            .on_click(
+                                cx.listener(|this, _, window, cx| this.leave_editor(window, cx)),
+                            )
+                            .child(icon("chevron_left", 22.0, ink)),
+                    )
+                    .child(
+                        floating(div().id("editor-filename"), &self.theme)
+                            .flex_1()
+                            .min_w_0()
+                            .h(px(HEADER_HEIGHT))
+                            .px(px(12.0))
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .rounded_full()
+                            .font_weight(gpui::FontWeight::MEDIUM)
+                            .text_size(px(16.0))
+                            .child(div().truncate().child(name)),
+                    )
+                    // Balances Done, so the name sits at the canvas's centre.
+                    .child(div().size(px(HEADER_HEIGHT)).flex_none()),
             )
     }
 }
