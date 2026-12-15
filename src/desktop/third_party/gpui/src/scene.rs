@@ -1182,11 +1182,15 @@ pub struct PaintSurface {
 /// The image is a 2D `R8G8B8A8_UNORM` image with `LINEAR` tiling, the
 /// `MUTABLE_FORMAT` flag, `COLOR_ATTACHMENT | SAMPLED | TRANSFER_SRC` usage and
 /// one mip level, bound to a dedicated allocation exported as an opaque fd.
-/// Linear tiling keeps both devices free of compression and layout
-/// metadata, so neither has to transfer ownership of the image. The producer
-/// finishes its GPU work on the frame before handing it over; the renderer
-/// stores `value` in `released` once its own draw of the frame has completed
-/// on the GPU.
+/// The producer finishes its GPU work on the frame and releases the image to
+/// `VK_QUEUE_FAMILY_EXTERNAL`, changing its layout from
+/// `COLOR_ATTACHMENT_OPTIMAL` to `SHADER_READ_ONLY_OPTIMAL`, before handing
+/// the frame over. The renderer acquires the image when it first draws the
+/// frame. Once a rendered frame no longer draws it, the renderer returns the
+/// image with the reverse transfer and stores `value` in `released` when that
+/// has completed on the GPU. The producer must acquire the image from the
+/// external family before it renders to it again, and every frame handed
+/// over must be painted.
 #[cfg(any(target_os = "linux", target_os = "freebsd"))]
 #[derive(Clone, Debug)]
 pub struct SharedTextureFrame {
@@ -1209,7 +1213,8 @@ pub struct SharedTextureFrame {
     pub device_uuid: [u8; 16],
     /// This frame's number; strictly increasing per producer.
     pub value: u64,
-    /// The newest `value` whose draw has completed on the renderer's GPU.
+    /// The newest `value` of this image that the renderer has returned to
+    /// the producer. One counter per image.
     pub released: std::sync::Arc<std::sync::atomic::AtomicU64>,
 }
 

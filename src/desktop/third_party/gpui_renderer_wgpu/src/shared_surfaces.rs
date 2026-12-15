@@ -1,19 +1,20 @@
 //! Draws images that another Vulkan device in this process shares with this
 //! one (Maple patch, zubair-io/Maple#6520). The producer exports a linear
-//! RGBA8 image's memory as an opaque fd and finishes its GPU work on a frame
-//! before handing it over. This side imports the memory into its own
-//! `VkImage`, wraps it as a wgpu texture, samples it with the polychrome
-//! sprite pipeline, and reports each drawn frame back once the draw has
-//! completed on the GPU, so the producer knows when it may reuse the image.
+//! RGBA8 image's memory as an opaque fd, finishes its GPU work on a frame and
+//! releases the image to `VK_QUEUE_FAMILY_EXTERNAL` before handing it over.
+//! This side imports the memory into its own `VkImage`, acquires the image
+//! from the external family, samples it with the polychrome sprite pipeline,
+//! and returns it to the external family once a frame no longer draws it. The
+//! producer learns of the return through the frame's `released` counter.
 
 use std::{
-    collections::HashMap,
+    collections::{HashMap, VecDeque},
     os::fd::{AsRawFd, BorrowedFd, IntoRawFd},
     sync::{
         Arc, Condvar, Mutex,
-        atomic::{AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
-    time::Duration,
+    thread::JoinHandle,
 };
 
 use anyhow::{Context, Result, bail};
@@ -26,13 +27,133 @@ use wgpu::hal::api::Vulkan;
 
 /// Imported images not named by any frame for this many frames are released.
 const EVICT_AFTER_FRAMES: u64 = 120;
-/// How long the release thread blocks on the GPU before it checks for shutdown.
-const RELEASE_WAIT: Duration = Duration::from_millis(100);
+/// How long the release thread blocks on a fence before it checks for shutdown.
+const RELEASE_WAIT_NANOS: u64 = 100_000_000;
 
 struct Imported {
     bind_group: wgpu::BindGroup,
     size: Size<DevicePixels>,
     last_frame: u64,
+    /// The frame value this device holds the image for, between its acquire
+    /// from the external queue family and its return to it.
+    owned: Option<u64>,
+    released: Arc<AtomicU64>,
+    /// Set while the return transfer is still running on the GPU.
+    returning: Arc<AtomicBool>,
+    acquire: vk::CommandBuffer,
+    give_back: vk::CommandBuffer,
+    returned: vk::Fence,
+}
+
+/// The raw Vulkan objects the ownership transfers are recorded and submitted
+/// with. They run on the renderer's own queue, from the thread that renders.
+struct Transfers {
+    raw: ash::Device,
+    queue: vk::Queue,
+    family: u32,
+    pool: vk::CommandPool,
+}
+
+impl Transfers {
+    fn new(device: &wgpu::Device) -> Result<Self> {
+        let hal_device = unsafe { device.as_hal::<Vulkan>() }
+            .context("the window does not render with Vulkan")?;
+        let raw = hal_device.raw_device().clone();
+        let family = hal_device.queue_family_index();
+        let queue = hal_device.raw_queue();
+        let pool = unsafe {
+            raw.create_command_pool(
+                &vk::CommandPoolCreateInfo::default().queue_family_index(family),
+                None,
+            )
+        }
+        .context("vkCreateCommandPool")?;
+        Ok(Self {
+            raw,
+            queue,
+            family,
+            pool,
+        })
+    }
+
+    /// Records a reusable command buffer that moves `image` between this
+    /// device's queue family and the external one. Both sides of a transfer
+    /// name the same layouts: the producer leaves the image as a colour
+    /// attachment, and this device only ever samples it.
+    fn record(&self, image: vk::Image, acquire: bool) -> Result<vk::CommandBuffer> {
+        let allocate = vk::CommandBufferAllocateInfo::default()
+            .command_pool(self.pool)
+            .level(vk::CommandBufferLevel::PRIMARY)
+            .command_buffer_count(1);
+        let buffer = unsafe { self.raw.allocate_command_buffers(&allocate) }
+            .context("vkAllocateCommandBuffers")?[0];
+        let (source, target, old, new, read_before, read_after) = if acquire {
+            (
+                vk::QUEUE_FAMILY_EXTERNAL,
+                self.family,
+                vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL,
+                vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL,
+                vk::AccessFlags::empty(),
+                vk::AccessFlags::SHADER_READ,
+            )
+        } else {
+            (
+                self.family,
+                vk::QUEUE_FAMILY_EXTERNAL,
+                vk::ImageLayout::SHADER_READ_ONLY_OPTIMAL,
+                vk::ImageLayout::COLOR_ATTACHMENT_OPTIMAL,
+                vk::AccessFlags::SHADER_READ,
+                vk::AccessFlags::empty(),
+            )
+        };
+        let barrier = vk::ImageMemoryBarrier::default()
+            .src_access_mask(read_before)
+            .dst_access_mask(read_after)
+            .old_layout(old)
+            .new_layout(new)
+            .src_queue_family_index(source)
+            .dst_queue_family_index(target)
+            .image(image)
+            .subresource_range(vk::ImageSubresourceRange {
+                aspect_mask: vk::ImageAspectFlags::COLOR,
+                base_mip_level: 0,
+                level_count: 1,
+                base_array_layer: 0,
+                layer_count: 1,
+            });
+        unsafe {
+            self.raw
+                .begin_command_buffer(buffer, &vk::CommandBufferBeginInfo::default())
+                .context("vkBeginCommandBuffer")?;
+            self.raw.cmd_pipeline_barrier(
+                buffer,
+                vk::PipelineStageFlags::ALL_COMMANDS,
+                vk::PipelineStageFlags::ALL_COMMANDS,
+                vk::DependencyFlags::empty(),
+                &[],
+                &[],
+                &[barrier],
+            );
+            self.raw
+                .end_command_buffer(buffer)
+                .context("vkEndCommandBuffer")?;
+        }
+        Ok(buffer)
+    }
+
+    fn submit(&self, buffer: vk::CommandBuffer, fence: vk::Fence) -> Result<()> {
+        let buffers = [buffer];
+        let submit = [vk::SubmitInfo::default().command_buffers(&buffers)];
+        unsafe { self.raw.queue_submit(self.queue, &submit, fence) }.context("vkQueueSubmit")
+    }
+
+    fn destroy(&self, imported: &Imported) {
+        unsafe {
+            self.raw.destroy_fence(imported.returned, None);
+            self.raw
+                .free_command_buffers(self.pool, &[imported.acquire, imported.give_back]);
+        }
+    }
 }
 
 #[derive(Default)]
@@ -43,49 +164,65 @@ pub(crate) struct SharedSurfaces {
     sprites: Vec<PolychromeSprite>,
     /// The texture to sample for each instance; `None` when importing failed.
     bind_groups: Vec<Option<wgpu::BindGroup>>,
-    /// Frames drawn this frame, handed to the release thread after submit.
-    releases: Vec<(Arc<AtomicU64>, u64)>,
     failed_ids: Vec<u64>,
+    transfers: Option<Transfers>,
     reporter: Option<Reporter>,
 }
 
-/// Drawn frames waiting for their submission to finish on the GPU.
+/// An image on its way back to the producer.
+struct Return {
+    fence: vk::Fence,
+    released: Arc<AtomicU64>,
+    value: u64,
+    returning: Arc<AtomicBool>,
+}
+
+impl Return {
+    fn report(&self) {
+        self.returning.store(false, Ordering::Release);
+        self.released.fetch_max(self.value, Ordering::Release);
+    }
+}
+
 #[derive(Default)]
 struct Pending {
-    releases: Vec<(wgpu::SubmissionIndex, Arc<AtomicU64>, u64)>,
+    returns: VecDeque<Return>,
     stopped: bool,
 }
 
-/// A thread that waits on the GPU for each submission that drew a shared
-/// frame and then reports it. A thread rather than `on_submitted_work_done`,
-/// because native callbacks only fire when someone polls the device, and the
-/// window may go idle while the producer waits for a free image. The pending
-/// list keeps its capacity, so steady-state frames do not allocate.
+/// A thread that waits for each return transfer to finish on the GPU and then
+/// tells the producer. A thread rather than a completion callback, because
+/// the window may go idle while the producer waits for a free image. The
+/// queue keeps its capacity, so steady-state frames do not allocate.
 struct Reporter {
     pending: Arc<(Mutex<Pending>, Condvar)>,
+    thread: Option<JoinHandle<()>>,
 }
 
 impl Reporter {
-    fn start(device: wgpu::Device) -> Result<Self> {
+    fn start(device: wgpu::Device, raw: ash::Device) -> Result<Self> {
         let pending = Arc::new((Mutex::new(Pending::default()), Condvar::new()));
         let shared = Arc::clone(&pending);
-        std::thread::Builder::new()
+        let thread = std::thread::Builder::new()
             .name("gpui-shared-surface-release".to_owned())
-            .spawn(move || report_releases(&device, &shared))
+            .spawn(move || {
+                report_returns(&raw, &shared);
+                // The wgpu device keeps `raw` alive for as long as this thread waits on it.
+                drop(device);
+            })
             .context("starting the shared surface release thread")?;
-        Ok(Self { pending })
+        Ok(Self {
+            pending,
+            thread: Some(thread),
+        })
     }
 
-    fn push(&self, index: &wgpu::SubmissionIndex, releases: &mut Vec<(Arc<AtomicU64>, u64)>) {
+    fn push(&self, returned: Return) {
         let (lock, ready) = &*self.pending;
-        let Ok(mut pending) = lock.lock() else {
-            return;
-        };
-        pending.releases.extend(
-            releases
-                .drain(..)
-                .map(|(released, value)| (index.clone(), released, value)),
-        );
+        match lock.lock() {
+            Ok(mut pending) => pending.returns.push_back(returned),
+            Err(_) => returned.report(),
+        }
         ready.notify_one();
     }
 }
@@ -97,52 +234,49 @@ impl Drop for Reporter {
             pending.stopped = true;
         }
         ready.notify_one();
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
     }
 }
 
-fn release_now(releases: &mut Vec<(Arc<AtomicU64>, u64)>) {
-    for (released, value) in releases.drain(..) {
-        released.fetch_max(value, Ordering::Release);
-    }
-}
-
-fn report_releases(device: &wgpu::Device, pending: &(Mutex<Pending>, Condvar)) {
+fn report_returns(raw: &ash::Device, pending: &(Mutex<Pending>, Condvar)) {
     let (lock, ready) = pending;
     loop {
-        let (count, newest) = {
+        let fence = {
             let Ok(mut guard) = lock.lock() else {
                 return;
             };
-            while guard.releases.is_empty() && !guard.stopped {
+            while guard.returns.is_empty() && !guard.stopped {
                 guard = match ready.wait(guard) {
                     Ok(guard) => guard,
                     Err(_) => return,
                 };
             }
-            let Some((newest, _, _)) = guard.releases.last() else {
+            if guard.stopped {
+                return;
+            }
+            let Some(oldest) = guard.returns.front() else {
                 return;
             };
-            (guard.releases.len(), newest.clone())
+            oldest.fence
         };
-        let finished = device.poll(wgpu::PollType::Wait {
-            submission_index: Some(newest),
-            timeout: Some(RELEASE_WAIT),
-        });
-        if matches!(finished, Err(wgpu::PollError::Timeout)) {
+        let finished = unsafe { raw.wait_for_fences(&[fence], true, RELEASE_WAIT_NANOS) };
+        if matches!(finished, Err(vk::Result::TIMEOUT)) {
             continue;
         }
-        // A lost device never finishes; releasing lets the producer move on.
+        // A lost device never finishes; reporting lets the producer move on.
         let Ok(mut guard) = lock.lock() else {
             return;
         };
-        for (_, released, value) in guard.releases.drain(..count) {
-            released.fetch_max(value, Ordering::Release);
+        if let Some(returned) = guard.returns.pop_front() {
+            returned.report();
         }
     }
 }
 
 impl SharedSurfaces {
-    /// Imports what `surfaces` name and returns the sprite instances to upload.
+    /// Imports and acquires what `surfaces` name and returns the sprite instances to upload.
     pub(crate) fn prepare(
         &mut self,
         device: &wgpu::Device,
@@ -159,7 +293,7 @@ impl SharedSurfaces {
                 Err(error) => {
                     if !self.failed_ids.contains(&frame.id) {
                         self.failed_ids.push(frame.id);
-                        log::error!("importing shared texture {}: {error:#}", frame.id);
+                        log::error!("drawing shared texture {}: {error:#}", frame.id);
                     }
                     (None, Size::default())
                 }
@@ -197,8 +331,12 @@ impl SharedSurfaces {
         sampler: &wgpu::Sampler,
         frame: &SharedTextureFrame,
     ) -> Result<(Option<wgpu::BindGroup>, Size<DevicePixels>)> {
+        if self.transfers.is_none() {
+            self.transfers = Some(Transfers::new(device)?);
+        }
+        let transfers = self.transfers.as_ref().context("no transfer queue")?;
         if !self.imported.contains_key(&frame.id) {
-            let texture = import(device, frame)?;
+            let (texture, image) = import(device, frame)?;
             let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
             let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
                 label: Some("shared_surface_bind_group"),
@@ -214,6 +352,14 @@ impl SharedSurfaces {
                     },
                 ],
             });
+            let acquire = transfers.record(image, true)?;
+            let give_back = transfers.record(image, false)?;
+            let returned = unsafe {
+                transfers
+                    .raw
+                    .create_fence(&vk::FenceCreateInfo::default(), None)
+            }
+            .context("vkCreateFence")?;
             self.imported.insert(
                 frame.id,
                 Imported {
@@ -223,6 +369,12 @@ impl SharedSurfaces {
                         height: DevicePixels(frame.height as i32),
                     },
                     last_frame: self.frame,
+                    owned: None,
+                    released: frame.released.clone(),
+                    returning: Arc::new(AtomicBool::new(false)),
+                    acquire,
+                    give_back,
+                    returned,
                 },
             );
         }
@@ -230,8 +382,15 @@ impl SharedSurfaces {
             .imported
             .get_mut(&frame.id)
             .context("imported texture cache entry missing")?;
+        if imported.owned != Some(frame.value) {
+            if imported.owned.is_some() || imported.returning.load(Ordering::Acquire) {
+                bail!("the producer reused an image this device still holds");
+            }
+            // Submitted before this frame's draws, which the queue runs in order.
+            transfers.submit(imported.acquire, vk::Fence::null())?;
+            imported.owned = Some(frame.value);
+        }
         imported.last_frame = self.frame;
-        self.releases.push((frame.released.clone(), frame.value));
         Ok((Some(imported.bind_group.clone()), imported.size))
     }
 
@@ -240,40 +399,80 @@ impl SharedSurfaces {
         self.bind_groups.get(index)?.as_ref()
     }
 
-    /// Hands this frame's drawn values to the release thread, which reports
-    /// them once `submission` has finished on the GPU, then drops images no
-    /// recent frame has named. Runs for every rendered frame, with or without
-    /// surfaces, so unused images age out.
-    pub(crate) fn finish_frame(
-        &mut self,
-        device: &wgpu::Device,
-        submission: Option<&wgpu::SubmissionIndex>,
-    ) {
-        if !self.releases.is_empty() {
+    /// Returns every held image this frame did not draw to the producer, then
+    /// drops images no recent frame has named. Call it after the frame's
+    /// submit, for every rendered frame, with or without surfaces, so that
+    /// replaced images go back and unused ones age out.
+    pub(crate) fn finish_frame(&mut self, device: &wgpu::Device) {
+        self.bind_groups.clear();
+        let frame = self.frame;
+        self.frame += 1;
+        let Some(transfers) = &self.transfers else {
+            return;
+        };
+        for imported in self.imported.values_mut() {
+            let Some(value) = imported.owned.filter(|_| imported.last_frame != frame) else {
+                continue;
+            };
+            if let Err(error) = unsafe { transfers.raw.reset_fences(&[imported.returned]) }
+                .context("vkResetFences")
+                .and_then(|()| transfers.submit(imported.give_back, imported.returned))
+            {
+                log::error!("returning a shared texture: {error:#}");
+                continue;
+            }
+            imported.owned = None;
+            imported.returning.store(true, Ordering::Release);
+            let returned = Return {
+                fence: imported.returned,
+                released: imported.released.clone(),
+                value,
+                returning: imported.returning.clone(),
+            };
             if self.reporter.is_none() {
-                match Reporter::start(device.clone()) {
+                match Reporter::start(device.clone(), transfers.raw.clone()) {
                     Ok(reporter) => self.reporter = Some(reporter),
                     Err(error) => log::error!("{error:#}"),
                 }
             }
-            match (&self.reporter, submission) {
-                (Some(reporter), Some(submission)) => reporter.push(submission, &mut self.releases),
-                (None, Some(submission)) => {
-                    let _ = device.poll(wgpu::PollType::Wait {
-                        submission_index: Some(submission.clone()),
-                        timeout: None,
-                    });
-                    release_now(&mut self.releases);
+            match &self.reporter {
+                Some(reporter) => reporter.push(returned),
+                None => {
+                    let _ = unsafe {
+                        transfers
+                            .raw
+                            .wait_for_fences(&[returned.fence], true, u64::MAX)
+                    };
+                    returned.report();
                 }
-                // Nothing was submitted, so nothing reads the images.
-                (_, None) => release_now(&mut self.releases),
             }
         }
-        self.bind_groups.clear();
-        let frame = self.frame;
-        self.imported
-            .retain(|_, imported| frame - imported.last_frame < EVICT_AFTER_FRAMES);
-        self.frame += 1;
+        self.imported.retain(|_, imported| {
+            let keep = imported.owned.is_some()
+                || imported.returning.load(Ordering::Acquire)
+                || frame - imported.last_frame < EVICT_AFTER_FRAMES;
+            if !keep {
+                transfers.destroy(imported);
+            }
+            keep
+        });
+    }
+}
+
+impl Drop for SharedSurfaces {
+    fn drop(&mut self) {
+        // Stops the thread first: it waits on the fences destroyed below.
+        self.reporter = None;
+        let Some(transfers) = self.transfers.take() else {
+            return;
+        };
+        unsafe {
+            let _ = transfers.raw.device_wait_idle();
+            for imported in self.imported.values() {
+                transfers.destroy(imported);
+            }
+            transfers.raw.destroy_command_pool(transfers.pool, None);
+        }
     }
 }
 
@@ -282,8 +481,8 @@ const HANDLE_TYPE: vk::ExternalMemoryHandleTypeFlags = vk::ExternalMemoryHandleT
 
 /// Creates a `VkImage` with exactly the producer's parameters, binds the
 /// imported memory to it and hands both to wgpu, which then owns them.
-fn import(device: &wgpu::Device, frame: &SharedTextureFrame) -> Result<wgpu::Texture> {
-    let hal_texture = {
+fn import(device: &wgpu::Device, frame: &SharedTextureFrame) -> Result<(wgpu::Texture, vk::Image)> {
+    let (hal_texture, image) = {
         let hal_device = unsafe { device.as_hal::<Vulkan>() }
             .context("the window does not render with Vulkan")?;
         if !hal_device
@@ -345,18 +544,19 @@ fn import(device: &wgpu::Device, frame: &SharedTextureFrame) -> Result<wgpu::Tex
             texture_binding_view_dimension: None,
             view_formats: Vec::new(),
         };
-        unsafe {
+        let texture = unsafe {
             hal_device.texture_from_raw(
                 image,
                 &descriptor,
                 None,
                 wgpu::hal::vulkan::TextureMemory::Dedicated(memory),
             )
-        }
+        };
+        (texture, image)
     };
-    // Linear tiling keeps the producer's last layout readable as is, so the
-    // texture starts out as a render target that holds defined contents.
-    Ok(unsafe {
+    // The acquire transfer leaves the image in the sampled layout, which is
+    // the state wgpu is told it starts in and the only one it is used in.
+    let texture = unsafe {
         device.create_texture_from_hal::<Vulkan>(
             hal_texture,
             &wgpu::TextureDescriptor {
@@ -370,10 +570,11 @@ fn import(device: &wgpu::Device, frame: &SharedTextureFrame) -> Result<wgpu::Tex
                 view_formats: &[],
                 texture_binding_view_dimension: None,
             },
-            wgpu::TextureUses::COLOR_TARGET,
+            wgpu::TextureUses::RESOURCE,
             true,
         )
-    })
+    };
+    Ok((texture, image))
 }
 
 fn extent(frame: &SharedTextureFrame) -> wgpu::Extent3d {
