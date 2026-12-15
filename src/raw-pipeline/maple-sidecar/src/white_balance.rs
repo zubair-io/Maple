@@ -1,4 +1,5 @@
-//! Camera-aware UI values, resolved exclusively through raw-core (#4317).
+//! Camera-aware white-balance slider values, resolved exclusively through raw-core (#4317).
+//! Moved from the egui Linux shell so the GPUI desktop editor shows the same values.
 use crate::controls::Control;
 use raw_core::{
     color::dcp::{self, DcpProfile, ProfileSource},

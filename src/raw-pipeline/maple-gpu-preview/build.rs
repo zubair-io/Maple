@@ -1,13 +1,13 @@
 // The build needs catalog IDs; names/categories are consumed by the runtime UI.
 #[rustfmt::skip]
 #[allow(dead_code)]
-#[path = "../raw-pipeline/raw-core/src/film_catalog.rs"]
+#[path = "../raw-core/src/film_catalog.rs"]
 mod catalog;
 
 fn main() {
     let root = std::path::PathBuf::from(std::env::var_os("CARGO_MANIFEST_DIR").unwrap())
-        .join("../../resources/film-luts");
-    println!("cargo:rerun-if-changed=../raw-pipeline/raw-core/src/film_catalog.rs");
+        .join("../../../resources/film-luts");
+    println!("cargo:rerun-if-changed=../raw-core/src/film_catalog.rs");
     let mut source = String::from("const BUNDLED: &[(&str, &[u8])] = &[\n");
     for entry in catalog::FILM_CATALOG {
         let path = root

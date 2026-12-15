@@ -11,15 +11,15 @@ pub mod jobs;
 
 pub mod export;
 
-pub mod white_balance;
+pub use maple_sidecar::white_balance;
 
 pub mod auto_adjust;
 
-pub mod gpu_preview;
+pub use maple_gpu_preview::gpu_preview;
 
 pub mod gpu_texture;
 
-pub mod film;
+pub use maple_gpu_preview::film;
 
 pub mod detail;
 
