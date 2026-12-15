@@ -1,4 +1,4 @@
-//! Resident RAW preview integration slice of #4317.
+//! Resident RAW preview integration slice of #4317, shared by the Linux and GPUI desktop shells.
 //! Owned by one render worker on the native UI's shared device.
 use raw_core::{
     gpu_host::{
@@ -22,6 +22,7 @@ pub struct GpuPreview {
     profile: LiveProfile,
     sampling_scale: f32,
     long_edge: u32,
+    format: wgpu::TextureFormat,
     uploads: u64,
 }
 
@@ -47,13 +48,39 @@ impl GpuPreview {
         long_edge: u32,
         cancel: &CancelToken,
     ) -> Result<Option<Self>, String> {
-        let opened = Self::unreserved(ctx, raw, bytes, ext, model, long_edge, cancel)?;
+        Self::open_cancellable_presenting(
+            ctx,
+            raw,
+            bytes,
+            ext,
+            model,
+            long_edge,
+            wgpu::TextureFormat::Rgba8Unorm,
+            cancel,
+        )
+    }
+
+    /// As [`Self::open_cancellable`], presenting in `format`: `Bgra8Unorm` for a
+    /// consumer that uploads BGRA rows, so its readback needs no swizzle.
+    #[allow(clippy::too_many_arguments)]
+    pub fn open_cancellable_presenting(
+        ctx: &GpuContext,
+        raw: &RawImage,
+        bytes: &[u8],
+        ext: &str,
+        model: &AdjustmentModel,
+        long_edge: u32,
+        format: wgpu::TextureFormat,
+        cancel: &CancelToken,
+    ) -> Result<Option<Self>, String> {
+        let opened = Self::unreserved(ctx, raw, bytes, ext, model, long_edge, format, cancel)?;
         if let Some(preview) = &opened {
             preview.session.reserve_resume_cut(ctx);
         }
         Ok(opened)
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn unreserved(
         ctx: &GpuContext,
         raw: &RawImage,
@@ -61,15 +88,17 @@ impl GpuPreview {
         ext: &str,
         model: &AdjustmentModel,
         long_edge: u32,
+        format: wgpu::TextureFormat,
         cancel: &CancelToken,
     ) -> Result<Option<Self>, String> {
-        let result = Self::prepare(ctx, raw, bytes, ext, model, long_edge, cancel);
+        let result = Self::prepare(ctx, raw, bytes, ext, model, long_edge, format, cancel);
         if cancel.is_cancelled() {
             return Ok(None);
         }
         result.map(Some)
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn prepare(
         ctx: &GpuContext,
         raw: &RawImage,
@@ -77,6 +106,7 @@ impl GpuPreview {
         ext: &str,
         model: &AdjustmentModel,
         long_edge: u32,
+        format: wgpu::TextureFormat,
         cancel: &CancelToken,
     ) -> Result<Self, String> {
         if cancel.is_cancelled() {
@@ -110,7 +140,7 @@ impl GpuPreview {
             display_dims.0,
             display_dims.1,
         );
-        let target = PresentTexture::new(ctx, crop.dims)?;
+        let target = PresentTexture::with_format(ctx, crop.dims, format)?;
         let profile = LiveProfile::new(
             raw,
             bytes,
@@ -129,6 +159,7 @@ impl GpuPreview {
             profile,
             sampling_scale: capture.nr_sampling_scale,
             long_edge,
+            format,
             uploads: 1,
         })
     }
@@ -159,6 +190,10 @@ impl GpuPreview {
 
     pub fn target(&self) -> &PresentTexture {
         &self.target
+    }
+    /// The capture's long edge, clamped to the device's texture limit.
+    pub fn long_edge(&self) -> u32 {
+        self.long_edge
     }
     pub fn auto_fit(&self) -> Option<raw_core::view::auto_profile::AutoFitOutcome> {
         self.profile.auto_fit
@@ -191,8 +226,16 @@ impl GpuPreview {
         let ae = self.profile.effective_ae(model);
         if !prefix_matches(model, &self.prefix, ae) {
             // Prepare replacement resources before dropping the last valid frame.
-            let Some(replacement) =
-                Self::unreserved(ctx, raw, bytes, ext, model, self.long_edge, cancel)?
+            let Some(replacement) = Self::unreserved(
+                ctx,
+                raw,
+                bytes,
+                ext,
+                model,
+                self.long_edge,
+                self.format,
+                cancel,
+            )?
             else {
                 return Ok(false);
             };

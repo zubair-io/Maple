@@ -2492,12 +2492,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "maple-gpu-preview"
+version = "0.1.0"
+dependencies = [
+ "raw-core",
+ "raw-gpu",
+ "wgpu",
+]
+
+[[package]]
 name = "maple-linux"
 version = "0.1.0"
 dependencies = [
  "eframe",
  "image",
  "libc",
+ "maple-gpu-preview",
  "maple-sidecar",
  "raw-core",
  "raw-gpu",

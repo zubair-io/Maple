@@ -3,6 +3,7 @@
 //! Outside changes are merged by the shared `reconcile_xmp` (#4983).
 
 pub mod controls;
+pub mod white_balance;
 mod xml;
 
 use std::fs;

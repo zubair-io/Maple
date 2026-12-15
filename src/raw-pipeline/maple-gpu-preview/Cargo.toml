@@ -1,0 +1,22 @@
+# maple-gpu-preview — the Rust shells' resident RAW preview on raw-gpu's live chain:
+# cancellable open, prefix re-open, the embedded film LUTs and the crop/perspective
+# present geometry. Moved from the egui Linux shell so the GPUI desktop editor
+# draws through the same production path (#6517).
+[package]
+name = "maple-gpu-preview"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+raw-core = { path = "../raw-core", features = ["gpu"] }
+raw-gpu = { path = "../raw-gpu" }
+wgpu = "23"
+
+[dev-dependencies]
+raw-core = { path = "../raw-core", features = ["gpu", "test-support"] }
+
+[features]
+# Runs the tests that read the gitignored test-fixtures/raws (#1082).
+fixtures = []
