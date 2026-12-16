@@ -139,4 +139,11 @@ public enum AirportTokens {
         public static let histogramHeight: CGFloat = 26
         public static let glass: Double = 0.72
     }
+
+    public enum Histogram {
+        public static let red = "#ff453a"
+        public static let green = "#32d74b"
+        public static let blue = "#0a84ff"
+        public static let strength: Double = 0.7
+    }
 }
