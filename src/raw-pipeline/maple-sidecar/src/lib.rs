@@ -236,7 +236,7 @@ impl SidecarStore {
                 .set_permissions(metadata.permissions())?;
         }
         temporary.write_all(bytes.as_bytes())?;
-        temporary.as_file().sync_all()?;
+        raw_core::output_file::sync_durably(temporary.as_file())?;
         // Re-check after merge/write, immediately before atomic rename, under
         // the lock every in-process writer of a sidecar compares under.
         reject_symlink(&self.path)?;
@@ -258,7 +258,7 @@ impl SidecarStore {
 /// and makes a rename durable with the file itself, so there is nothing to sync there.
 #[cfg(unix)]
 fn sync_directory(folder: &Path) -> std::io::Result<()> {
-    fs::File::open(folder)?.sync_all()
+    raw_core::output_file::sync_durably(&fs::File::open(folder)?)
 }
 
 #[cfg(not(unix))]
