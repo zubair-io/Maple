@@ -34,6 +34,7 @@ mod orient;
 pub(crate) mod pano;
 mod render;
 mod scene_linear_chain;
+mod sensor_share;
 mod sized_detail;
 mod tile;
 
@@ -107,6 +108,7 @@ pub use scene_linear_chain::{
     encode_display_u10_f32, scene_linear_chain_haze_map, scene_linear_chain_haze_map_cancellable,
     scene_linear_chain_window_reach_px, ChainOptions, ChainWindow,
 };
+pub use sensor_share::SensorShare;
 pub use tile::{
     reject_untileable_tile, render_capture_tile_cancellable_f32,
     render_capture_tile_from_frame_context_f32, render_scene_linear_tile_cancellable_f32,
