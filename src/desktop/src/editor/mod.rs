@@ -492,7 +492,7 @@ impl Editor {
             .histogram_at
             .is_none_or(|at| at.elapsed() >= HISTOGRAM_INTERVAL);
         // A frame the window draws straight from the GPU has no pixels here; the
-        // refine frame that follows a drag does.
+        // drag tick read back each histogram interval, and the refine frame, do.
         if let Some(image) = frame
             .pixels
             .image()

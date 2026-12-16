@@ -111,27 +111,46 @@ fn frames_fit_the_viewport_for_each_phase() {
 }
 
 /// Frames no window ever draws never release their surfaces; drag ticks still skip
-/// the copy, on fresh surfaces. Refine frames are always read back.
+/// the copy, on fresh surfaces. One drag tick per histogram refresh is read back, as
+/// are refine frames.
 #[cfg(target_os = "macos")]
 #[test]
-fn drag_ticks_skip_the_copy_even_when_no_surface_is_released() {
+fn drag_ticks_skip_the_copy_but_for_the_histogram() {
     let source = source();
     let Some((_turn, mut canvas)) = canvas(&source) else {
         return;
     };
-    let surfaces: Vec<bool> = (1..=6)
-        .map(|generation| {
-            let frame = develop(&mut canvas, &request(Phase::Fast, generation, 0.0));
-            frame.pixels.image().is_none()
-        })
-        .collect();
-    assert!(canvas.draws_surfaces());
-    assert_eq!(surfaces, [true; 6]);
-    let refine = develop(&mut canvas, &request(Phase::Refine, 5, 0.0));
-    assert_eq!(
-        bytes(&refine).len(),
-        (refine.size.0 * refine.size.1 * 4) as usize
+    let surface = |canvas: &mut CopyBack, generation, phase| {
+        develop(canvas, &request(phase, generation, 0.0))
+            .pixels
+            .image()
+            .is_none()
+    };
+    assert!(
+        !surface(&mut canvas, 1, Phase::Fast),
+        "the first tick is read back"
     );
+    assert!(
+        surface(&mut canvas, 2, Phase::Fast),
+        "the next one is drawn as is"
+    );
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    let cancel = CancelToken::new();
+    for generation in 3..=5 {
+        assert!(canvas
+            .submit(&request(Phase::Fast, generation, 0.0), &cancel)
+            .expect("submit succeeds"));
+    }
+    let busy_drag = canvas
+        .finished(true)
+        .expect("readback succeeds")
+        .expect("a frame is ready after waiting");
+    assert!(
+        busy_drag.pixels.image().is_some(),
+        "ticks queued behind a histogram read-back do not supersede it"
+    );
+    assert!(!surface(&mut canvas, 6, Phase::Refine));
+    assert!(canvas.draws_surfaces());
     assert!(!CopyBack::open(source.clone())
         .expect("the GPU opened once already")
         .read_back_only()
