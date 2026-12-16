@@ -7,39 +7,56 @@ use std::{
     sync::Mutex,
 };
 
-/// The JPEG folded under a RAW's tile travels with it, as the Mac's stack companion does:
-/// a `.jpg`/`.jpeg` beside it with the same name, in any case. Each file is listed once,
-/// and each folder is read once however many of its RAWs are copied.
-pub fn with_companions(photos: &[(PathBuf, bool)]) -> Vec<PathBuf> {
-    let jpegs_by_stem = |folder: &Path| -> HashMap<String, PathBuf> {
-        std::fs::read_dir(folder)
-            .into_iter()
-            .flatten()
-            .filter_map(Result::ok)
-            .map(|entry| entry.path())
-            .filter(|candidate| {
-                candidate.extension().is_some_and(|extension| {
-                    matches!(
-                        extension.to_string_lossy().to_lowercase().as_str(),
-                        "jpg" | "jpeg"
-                    )
-                })
-            })
-            .filter_map(|jpeg| {
-                let stem = jpeg.file_stem()?.to_string_lossy().to_lowercase();
-                Some((stem, jpeg))
-            })
-            .collect()
+use crate::library::{media_kind, MediaKind};
+
+/// A folder's files by lowercased stem: how many RAWs carry it, and its `.jpg`/`.jpeg` files.
+type Stems = HashMap<String, (usize, Vec<PathBuf>)>;
+
+fn stems(folder: &Path) -> Stems {
+    let is_jpeg = |path: &Path| {
+        path.extension().is_some_and(|extension| {
+            matches!(
+                extension.to_string_lossy().to_lowercase().as_str(),
+                "jpg" | "jpeg"
+            )
+        })
     };
-    let mut folders: HashMap<PathBuf, HashMap<String, PathBuf>> = HashMap::new();
+    std::fs::read_dir(folder)
+        .into_iter()
+        .flatten()
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .fold(Stems::new(), |mut stems, path| {
+            if let Some(stem) = path.file_stem() {
+                let (raws, jpegs) = stems
+                    .entry(stem.to_string_lossy().to_lowercase())
+                    .or_default();
+                if media_kind(&path) == Some(MediaKind::Raw) {
+                    *raws += 1;
+                } else if is_jpeg(&path) {
+                    jpegs.push(path);
+                }
+            }
+            stems
+        })
+}
+
+/// The JPEG folded under a RAW's tile travels with it, as the Mac's stack companion does:
+/// the one `.jpg`/`.jpeg` beside the one RAW of that name, in any case, which is when the
+/// grid folds the pair. Each file is listed once, and each folder is read once.
+pub fn with_companions(photos: &[(PathBuf, bool)]) -> Vec<PathBuf> {
+    let mut folders: HashMap<PathBuf, Stems> = HashMap::new();
     let mut companion = |raw: &Path| -> Option<PathBuf> {
         let stem = raw.file_stem()?.to_string_lossy().to_lowercase();
         let folder = raw.parent()?;
-        folders
+        let (raws, jpegs) = folders
             .entry(folder.to_path_buf())
-            .or_insert_with(|| jpegs_by_stem(folder))
-            .get(&stem)
-            .cloned()
+            .or_insert_with(|| stems(folder))
+            .get(&stem)?;
+        match (raws, jpegs.as_slice()) {
+            (1, [jpeg]) => Some(jpeg.clone()),
+            _ => None,
+        }
     };
     let mut seen = HashSet::new();
     photos
@@ -195,6 +212,19 @@ mod tests {
         assert_eq!(std::fs::read(&staged[2]).unwrap(), b"twin");
         assert_eq!(std::fs::read(&raw).unwrap(), b"raw");
         std::fs::remove_dir_all(&batch).unwrap();
+        std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn an_ambiguous_name_brings_no_jpeg_as_the_grid_shows_it_unfolded() {
+        let folder =
+            std::env::temp_dir().join(format!("maple-finder-twins-{}", std::process::id()));
+        std::fs::create_dir_all(&folder).unwrap();
+        let raw = folder.join("a.dng");
+        ["a.dng", "a.jpg", "a.jpeg"]
+            .iter()
+            .for_each(|name| std::fs::write(folder.join(name), b"x").unwrap());
+        assert_eq!(with_companions(&[(raw.clone(), true)]), vec![raw]);
         std::fs::remove_dir_all(&folder).unwrap();
     }
 
