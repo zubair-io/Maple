@@ -72,6 +72,18 @@ fn outside_changes_are_not_steps() {
 }
 
 #[test]
+fn a_step_keeps_the_rating_given_since() {
+    let mut history = History::new(&exposed(0.0));
+    history.commit(&exposed(1.0));
+    let mut rated = exposed(1.0);
+    rated.culling.rating = 4;
+    let undone = history.undo(&rated).unwrap();
+    assert_eq!((undone.model.exposure, undone.culling.rating), (0.0, 4));
+    let redone = history.redo(&undone).unwrap();
+    assert_eq!((redone.model.exposure, redone.culling.rating), (1.0, 4));
+}
+
+#[test]
 fn undoing_reset_all_brings_back_a_curve_the_panel_has_no_slider_for() {
     let folder = tempfile::tempdir().unwrap();
     let photo = folder.path().join("a.dng");
