@@ -3412,17 +3412,20 @@ dependencies = [
  "metal",
  "objc2 0.6.5",
  "objc2-core-foundation",
+ "objc2-core-graphics",
  "objc2-core-video",
  "objc2-io-surface",
  "objc2-metal 0.3.2",
  "pollster",
  "raw-core",
  "raw-gpu",
+ "raw-window-handle",
  "rawler",
  "serde",
  "serde_json",
  "tempfile",
  "wgpu 23.0.1",
+ "windows 0.58.0",
 ]
 
 [[package]]
@@ -3432,7 +3435,6 @@ dependencies = [
  "raw-core",
  "raw-gpu",
  "wgpu 23.0.1",
- "windows 0.58.0",
 ]
 
 [[package]]
