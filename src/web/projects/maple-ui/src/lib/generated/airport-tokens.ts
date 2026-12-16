@@ -206,3 +206,9 @@ export const AIRPORT_HSL_BANDS = {
   purple: '#8a6bc4',
   magenta: '#c64fb0',
 } as const;
+
+export const AIRPORT_TONE_CURVE = {
+  red: '#d1584a',
+  green: '#5aa361',
+  blue: '#4f7fc4',
+} as const;
