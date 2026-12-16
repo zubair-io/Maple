@@ -134,7 +134,7 @@ pub(super) fn tool_button(ui: &mut egui::Ui, group: &mut Group, item: Group) -> 
             ui.painter()
                 .circle_stroke(center + egui::vec2(3.0, 0.0), 5.0, stroke);
         }
-        Group::Effects => {
+        Group::Effects | Group::Grade => {
             ui.painter().rect_stroke(
                 egui::Rect::from_center_size(center, egui::vec2(16.0, 16.0)),
                 4.0,

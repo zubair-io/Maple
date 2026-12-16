@@ -6,6 +6,8 @@ pub mod canvas;
 mod chrome;
 pub mod copy_back;
 pub mod cpu;
+mod grade;
+mod groups;
 mod header;
 pub mod histogram;
 pub mod history;
@@ -15,6 +17,8 @@ pub mod readback;
 pub mod render;
 mod save;
 mod view;
+
+pub use groups::{group_name, in_group, snap, GROUPS};
 
 use std::{
     sync::Arc,
@@ -47,25 +51,6 @@ const HISTOGRAM_INTERVAL: Duration = Duration::from_millis(350);
 
 /// How long leaving the editor or quitting waits for its last save.
 pub const SAVE_LIMIT: Duration = Duration::from_secs(3);
-
-/// The groups the Mac editor's tool dock switches the panel between.
-pub const GROUPS: [Group; 4] = [Group::Light, Group::Color, Group::Effects, Group::Detail];
-
-/// The Color group holds the HSL mixer, so its edits count there.
-pub fn in_group(control: Control, group: Group) -> bool {
-    control.group() == group || (group == Group::Color && control.group() == Group::Hsl)
-}
-
-pub fn group_name(group: Group) -> &'static str {
-    match group {
-        Group::Light => "Light",
-        Group::Color => "Color",
-        Group::Effects => "Effects",
-        Group::Detail => "Detail",
-        Group::Film => "Film",
-        Group::Hsl => "HSL",
-    }
-}
 
 /// What the background open reads before the first frame can be requested.
 pub struct Opened {
@@ -127,6 +112,8 @@ pub struct Editor {
     pub group: Group,
     /// The HSL band whose sliders the Color group shows, as an index into `HSL_BANDS`.
     pub hsl_band: usize,
+    /// Colour grading's wheel or edge being dragged, and where the panel drew its parts.
+    pub grade: grade::Gestures,
     pub state: State,
     pub shown: Option<(Arc<RenderImage>, Phase)>,
     /// The slider a drag is moving, if any.
@@ -155,6 +142,7 @@ impl Editor {
             photo,
             group: Group::Light,
             hsl_band: 0,
+            grade: grade::Gestures::default(),
             state: State::Opening,
             shown: None,
             dragging: None,
@@ -457,6 +445,7 @@ impl Editor {
         };
         session.document = document;
         self.dragging = None;
+        self.grade.held = None;
         self.generation += 1;
         self.request();
         self.save();
@@ -528,24 +517,4 @@ pub enum Closing {
     /// A save was still running at the limit; it finishes on its own thread.
     Queued,
     Failed(String),
-}
-
-/// Rounds a slider value to the control's step and keeps it in range.
-pub fn snap(control: Control, value: f32) -> f32 {
-    let (min, max) = control.spec().range;
-    let step = control.step();
-    ((value / step).round() * step).clamp(min, max)
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn slider_values_snap_to_their_step_inside_their_range() {
-        assert_eq!(snap(Control::Exposure, 1.234), 1.23);
-        assert_eq!(snap(Control::Contrast, 12.6), 13.0);
-        let (_, max) = Control::Exposure.spec().range;
-        assert_eq!(snap(Control::Exposure, max + 3.0), max);
-    }
 }

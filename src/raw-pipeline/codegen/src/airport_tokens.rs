@@ -5,10 +5,10 @@
 //! `[data-airport-theme='dark']`, light on `[data-airport-theme='light']`.
 
 use raw_core::airport_tokens::{
-    AirportTheme, AIRPORT_EDITOR, AIRPORT_EDITOR_GLASS, AIRPORT_HISTOGRAM,
-    AIRPORT_HISTOGRAM_STRENGTH, AIRPORT_HSL_BANDS, AIRPORT_INK_STEPS, AIRPORT_MARKER,
-    AIRPORT_MOTION, AIRPORT_OVER_PHOTO, AIRPORT_PANORAMA, AIRPORT_RADIUS, AIRPORT_SCRIM,
-    AIRPORT_SPACE, AIRPORT_TARGET, AIRPORT_THEMES, AIRPORT_TYPE,
+    AirportTheme, AIRPORT_EDITOR, AIRPORT_EDITOR_GLASS, AIRPORT_GRADE_ZONES,
+    AIRPORT_GRADE_ZONE_STRENGTH, AIRPORT_HISTOGRAM, AIRPORT_HISTOGRAM_STRENGTH, AIRPORT_HSL_BANDS,
+    AIRPORT_INK_STEPS, AIRPORT_MARKER, AIRPORT_MOTION, AIRPORT_OVER_PHOTO, AIRPORT_PANORAMA,
+    AIRPORT_RADIUS, AIRPORT_SCRIM, AIRPORT_SPACE, AIRPORT_TARGET, AIRPORT_THEMES, AIRPORT_TYPE,
 };
 
 use crate::camel_case;
@@ -164,7 +164,18 @@ pub fn emit_swift() -> String {
             hex
         ));
     }
-    s.push_str("    }\n}\n");
+    s.push_str("    }\n\n    public enum GradeZone {\n");
+    for (name, hex) in AIRPORT_GRADE_ZONES {
+        s.push_str(&format!(
+            "        public static let {} = \"{}\"\n",
+            camel_case(name),
+            hex
+        ));
+    }
+    s.push_str(&format!(
+        "        public static let strength: Double = {}\n    }}\n}}\n",
+        number(AIRPORT_GRADE_ZONE_STRENGTH)
+    ));
     s
 }
 
@@ -241,7 +252,14 @@ pub fn emit_ts() -> String {
     for (name, hex) in AIRPORT_HSL_BANDS {
         s.push_str(&format!("  {}: '{}',\n", camel_case(name), hex));
     }
-    s.push_str("} as const;\n");
+    s.push_str("} as const;\n\nexport const AIRPORT_GRADE_ZONES = {\n");
+    for (name, hex) in AIRPORT_GRADE_ZONES {
+        s.push_str(&format!("  {}: '{}',\n", camel_case(name), hex));
+    }
+    s.push_str(&format!(
+        "  strength: {},\n}} as const;\n",
+        number(AIRPORT_GRADE_ZONE_STRENGTH)
+    ));
     s
 }
 
@@ -331,6 +349,12 @@ pub fn emit_scss() -> String {
     for (name, hex) in AIRPORT_HSL_BANDS {
         s.push_str(&format!("  --airport-hsl-{name}: {hex};\n"));
     }
-    s.push_str("}\n");
+    for (name, hex) in AIRPORT_GRADE_ZONES {
+        s.push_str(&format!("  --airport-grade-{name}: {hex};\n"));
+    }
+    s.push_str(&format!(
+        "  --airport-grade-strength: {};\n}}\n",
+        number(AIRPORT_GRADE_ZONE_STRENGTH)
+    ));
     s
 }
