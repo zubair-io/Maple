@@ -4,7 +4,7 @@
 use gpui::{accesskit::Role, div, prelude::*, px, AnyElement, Context, FontWeight, SharedString};
 use maple_sidecar::controls::HSL_BANDS;
 
-use crate::{app::Browser, chrome::eyebrow, theme::space};
+use crate::{app::Browser, theme::space};
 
 const SWATCH: f32 = 18.0;
 const DOT: f32 = 3.0;
@@ -68,9 +68,9 @@ impl Browser {
             .flex()
             .items_center()
             .text_size(px(11.0))
-            .font_weight(FontWeight::BOLD)
+            .font_weight(FontWeight::SEMIBOLD)
             .text_color(theme.ink_muted)
-            .child(eyebrow("HSL"));
+            .child("HSL");
         let bands = div()
             .id("editor-hsl-bands")
             .role(Role::TabList)
@@ -99,7 +99,9 @@ impl Browser {
                         .child(header)
                         .child(bands),
                 )
-                .children(controls.map(|control| self.slider(control, cx)))
+                .children(controls.map(|control| {
+                    self.slider(control, format!("{label} {}", control.label()).into(), cx)
+                }))
                 .into_any_element(),
         )
     }

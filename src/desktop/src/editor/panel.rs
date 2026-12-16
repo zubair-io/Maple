@@ -115,7 +115,7 @@ impl Browser {
         let rows = Control::ALL
             .iter()
             .filter(|control| control.group() == state.group)
-            .map(|&control| self.slider(control, cx))
+            .map(|&control| self.slider(control, control.label().into(), cx))
             .collect::<Vec<_>>();
         let discard = state.close_failed.then(|| {
             div()
@@ -210,7 +210,13 @@ impl Browser {
             .children(error)
     }
 
-    pub(super) fn slider(&self, control: Control, cx: &mut Context<Self>) -> AnyElement {
+    /// `name` is what a screen reader announces; HSL sliders add their band to it.
+    pub(super) fn slider(
+        &self,
+        control: Control,
+        name: SharedString,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let theme = &self.theme;
         let Some(editor) = self.editor.as_ref() else {
             return div().into_any_element();
@@ -260,7 +266,7 @@ impl Browser {
                 control.name()
             )))
             .role(Role::Slider)
-            .aria_label(control.label())
+            .aria_label(name)
             .aria_numeric_value(f64::from(value))
             .aria_min_numeric_value(f64::from(min))
             .aria_max_numeric_value(f64::from(max))
