@@ -7,11 +7,14 @@ use std::sync::Arc;
 
 use futures::StreamExt;
 use gpui::{
-    accesskit::Role, div, img, prelude::*, px, AnyElement, Context, ImageSource, MouseButton,
-    MouseMoveEvent, ObjectFit, RenderImage, Window,
+    accesskit::Role, div, img, prelude::*, px, AnyElement, Context, ImageSource, ObjectFit,
+    RenderImage, Window,
 };
 
-use super::{chrome::controls_width, render::Delivered, Closing, Editor, Event, Opened, State};
+use super::{
+    chrome::controls_width, pointer::pointer_layer, render::Delivered, Closing, Editor, Event,
+    Opened, State,
+};
 use crate::{
     app::{free, Browser, Mode, Preview},
     diag,
@@ -261,17 +264,15 @@ impl Browser {
             .min_w_0()
             .h_full()
             .bg(theme.base)
-            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, window, cx| {
-                this.drag_slider(event, window, cx)
-            }))
-            .on_mouse_up(
-                MouseButton::Left,
-                cx.listener(|this, _, _, cx| this.end_slider_drag(cx)),
-            )
             .child(canvas)
             .child(rail)
             .child(self.editor_controls(cx))
             .child(self.editor_header(cx))
+            .child(pointer_layer(
+                cx.weak_entity(),
+                Self::drag_slider,
+                Self::end_slider_drag,
+            ))
             .into_any_element()
     }
 
