@@ -39,6 +39,27 @@ pub fn is_bare_identity(points: &[ToneCurvePoint]) -> bool {
     points == [(0.0, 0.0), (1.0, 1.0)]
 }
 
+/// Draws as the straight diagonal: the empty identity, or the bare corners Lightroom
+/// writes for every curve it leaves alone.
+pub fn is_straight(points: &[ToneCurvePoint]) -> bool {
+    points.is_empty() || is_bare_identity(points)
+}
+
+/// Whether two lists draw the same curve once both are read as the plot reads them.
+pub fn same_curve(a: &[ToneCurvePoint], b: &[ToneCurvePoint]) -> bool {
+    stored(materialize(a)) == stored(materialize(b))
+}
+
+/// `value` held to `[low, high]`; bounds that cross, as near-duplicate or unparseable
+/// neighbours give, collapse to their midpoint rather than panic as `f32::clamp` does.
+pub fn bounded(value: f32, low: f32, high: f32) -> f32 {
+    if low <= high {
+        value.clamp(low, high)
+    } else {
+        (low + high) / 2.0
+    }
+}
+
 /// Adds a point; a point closer than `MIN_X_GAP` to another's input leaves the list as is.
 pub fn insert(points: &[ToneCurvePoint], x: f32, y: f32) -> Vec<ToneCurvePoint> {
     let list = materialize(points);
@@ -47,9 +68,12 @@ pub fn insert(points: &[ToneCurvePoint], x: f32, y: f32) -> Vec<ToneCurvePoint> 
         return list;
     }
     let at = list.partition_point(|point| point.0 < x);
-    let mut inserted = list;
-    inserted.insert(at, (x, y.clamp(0.0, 1.0)));
-    inserted
+    list[..at]
+        .iter()
+        .copied()
+        .chain(std::iter::once((x, y.clamp(0.0, 1.0))))
+        .chain(list[at..].iter().copied())
+        .collect()
 }
 
 /// Moves point `index`: the end points keep their input of 0 and 1, and a point between
@@ -62,9 +86,11 @@ pub fn move_point(points: &[ToneCurvePoint], index: usize, x: f32, y: f32) -> Ve
     let x = match index {
         0 => 0.0,
         _ if index == last => 1.0,
-        _ => x
-            .clamp(0.0, 1.0)
-            .clamp(list[index - 1].0 + MIN_X_GAP, list[index + 1].0 - MIN_X_GAP),
+        _ => bounded(
+            x.clamp(0.0, 1.0),
+            list[index - 1].0 + MIN_X_GAP,
+            list[index + 1].0 - MIN_X_GAP,
+        ),
     };
     list.iter()
         .enumerate()
@@ -128,13 +154,13 @@ pub fn press(points: &[ToneCurvePoint], x: f32, y: f32) -> Option<(Vec<ToneCurve
 pub fn clamp_split(handle: usize, proposed: f32, [shadow, midtone, highlight]: [f32; 3]) -> f32 {
     let (low, high) = match handle {
         0 => (10.0, (midtone - MIN_SPLIT_GAP).clamp(10.0, 70.0)),
-        1 => {
-            let low = (shadow + MIN_SPLIT_GAP).clamp(20.0, 80.0);
-            (low, (highlight - MIN_SPLIT_GAP).min(80.0).max(low))
-        }
+        1 => (
+            (shadow + MIN_SPLIT_GAP).clamp(20.0, 80.0),
+            (highlight - MIN_SPLIT_GAP).min(80.0),
+        ),
         _ => ((midtone + MIN_SPLIT_GAP).clamp(30.0, 90.0), 90.0),
     };
-    proposed.clamp(low, high.max(low)).round()
+    bounded(proposed, low, high.max(low)).round()
 }
 
 #[cfg(test)]
@@ -175,6 +201,34 @@ mod tests {
         assert_eq!(move_point(&CURVE, 1, 3.0, 0.5)[1].0, 1.0 - MIN_X_GAP);
         assert_eq!(move_point(&CURVE, 1, 0.4, -1.0)[1], (0.4, 0.0));
         assert_eq!(move_point(&CURVE, 9, 0.4, 0.4), CURVE.to_vec());
+    }
+
+    #[test]
+    fn a_point_between_near_duplicate_neighbours_moves_without_panicking() {
+        let crowded = [
+            (0.0, 0.0),
+            (0.5, 0.4),
+            (0.501, 0.5),
+            (0.502, 0.6),
+            (1.0, 1.0),
+        ];
+        let (x, y) = move_point(&crowded, 2, 0.9, 0.55)[2];
+        assert!(
+            (x - 0.501).abs() < 1e-6 && y == 0.55,
+            "held between its neighbours"
+        );
+        let doubled = [(0.0, 0.0), (0.5, 0.4), (0.5, 0.5), (0.5, 0.6), (1.0, 1.0)];
+        assert_eq!(move_point(&doubled, 2, 0.1, 0.45)[2], (0.5, 0.45));
+        assert!(bounded(3.0, f32::NAN, 1.0).is_nan());
+        assert!(clamp_split(1, 50.0, [f32::NAN; 3]).is_nan());
+    }
+
+    #[test]
+    fn lightrooms_straight_curve_reads_as_the_identity() {
+        assert!(is_straight(&[]) && is_straight(&[(0.0, 0.0), (1.0, 1.0)]));
+        assert!(!is_straight(&CURVE));
+        assert!(same_curve(&[(0.0, 0.0), (1.0, 1.0)], &[]));
+        assert!(!same_curve(&CURVE, &[]));
     }
 
     #[test]

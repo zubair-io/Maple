@@ -2,15 +2,17 @@
 //! Display family, the Scene curves' mode, the channel chips with Reset curve, the plot,
 //! the selected point's readout, then for Scene curves the split bar and the four
 //! parametric region sliders.
+use std::sync::Arc;
+
 use gpui::{
-    accesskit::Role, div, prelude::*, px, AnyElement, Context, Div, FontWeight, Hsla, SharedString,
-    Stateful,
+    accesskit::Role, div, prelude::*, px, AnyElement, Context, Div, FontFeatures, FontWeight, Hsla,
+    SharedString, Stateful,
 };
-use maple_sidecar::controls::PARAMETRIC_REGIONS;
+use maple_sidecar::controls::{Control, PARAMETRIC_REGIONS};
 use raw_core::types::adjustment::{ToneCurveMode, ToneCurvePoint};
 
 use super::{
-    curve::{curve, Family, CHANNELS},
+    curve::{is_edited, Family, CHANNELS},
     curve_edit,
     panel::{slider_inset, track_width},
 };
@@ -22,9 +24,28 @@ use crate::{
 const DOT: f32 = 3.0;
 /// The Mac's selected-chip fill: the accent at 0x28 of 0xff.
 const SELECTED_FILL: f32 = 40.0 / 255.0;
+/// The Mac's chip label size, and its smaller size for the mode and the readouts.
+const CHIP_TEXT: f32 = 10.0;
+const SMALL_TEXT: f32 = 9.0;
 
 pub(super) fn small_text(colour: Hsla) -> Div {
-    div().text_size(px(10.0)).text_color(colour)
+    div().text_size(px(SMALL_TEXT)).text_color(colour)
+}
+
+/// Small text with figures of one width, as the Mac's `monospacedDigit` readouts.
+pub(super) fn figures(colour: Hsla) -> Div {
+    small_text(colour).font_features(FontFeatures(Arc::new(vec![("tnum".into(), 1)])))
+}
+
+/// The Mac's identifier for a parametric region slider.
+pub(super) fn region_slider_id(control: Control) -> Option<&'static str> {
+    match control {
+        Control::ParametricHighlights => Some("editor-tone-curve-highlights"),
+        Control::ParametricLights => Some("editor-tone-curve-lights"),
+        Control::ParametricDarks => Some("editor-tone-curve-darks"),
+        Control::ParametricShadows => Some("editor-tone-curve-shadows"),
+        _ => None,
+    }
 }
 
 impl Browser {
@@ -46,7 +67,7 @@ impl Browser {
                 choice.label(),
                 format!("{} tone curves", choice.label()),
                 (choice == family, false),
-                theme.active,
+                (theme.active, CHIP_TEXT),
             )
             .on_click(cx.listener(move |this, _, _, cx| {
                 if let Some(editor) = this.editor.as_mut() {
@@ -61,7 +82,7 @@ impl Browser {
             .flex_col()
             .gap(px(space(2)))
             .child(header)
-            .child(row("editor-tone-curve-families", "Tone curve family").children(families))
+            .child(row().children(families))
             .when(family == Family::Scene, |body| {
                 body.child(self.mode_row(cx))
             })
@@ -88,14 +109,15 @@ impl Browser {
         )
     }
 
-    /// A family, mode or channel chip; `(selected, edited)` set its ring and its dot.
+    /// A family, mode or channel chip; `(selected, edited)` set its ring and its dot,
+    /// `(tint, size)` its selected colour and its label size.
     fn chip(
         &self,
         id: String,
         label: &'static str,
         name: String,
         (selected, edited): (bool, bool),
-        tint: Hsla,
+        (tint, size): (Hsla, f32),
     ) -> Stateful<Div> {
         let theme = &self.theme;
         div()
@@ -117,7 +139,7 @@ impl Browser {
                     .justify_center()
                     .rounded(px(ui_radius("sm")))
                     .border(px(0.5))
-                    .text_size(px(10.0))
+                    .text_size(px(size))
                     .when(selected, |chip| {
                         chip.font_weight(FontWeight::SEMIBOLD)
                             .text_color(tint)
@@ -160,7 +182,7 @@ impl Browser {
                 label,
                 format!("{label} tone curve mode"),
                 (mode == current, false),
-                theme.active,
+                (theme.active, SMALL_TEXT),
             )
             .on_click(cx.listener(move |this, _, _, cx| {
                 if let Some(editor) = this.editor.as_mut() {
@@ -169,7 +191,7 @@ impl Browser {
                 }
             }))
         });
-        row("editor-tone-curve-modes", "Tone curve mode")
+        row()
             .child(small_text(theme.ink_muted).flex_1().child("Mode"))
             .children(modes)
     }
@@ -181,19 +203,19 @@ impl Browser {
             .as_ref()
             .and_then(|editor| Some((editor, editor.session()?)))
         else {
-            return row("editor-tone-curve-channels", "Tone curve channel");
+            return row();
         };
         let family = editor.curve.family;
         let shown = editor.curve.channel;
         let chips = CHANNELS.map(|channel| {
             let label = channel.label(family);
-            let edited = !curve(&session.document.model, family, channel).is_identity();
+            let edited = is_edited(&session.document.model, family, channel);
             self.chip(
                 format!("editor-tone-curve-channel-{}", label.to_lowercase()),
                 label,
                 format!("{label} tone curve"),
                 (channel == shown, edited),
-                self.curve_stroke(channel),
+                (self.curve_stroke(channel), CHIP_TEXT),
             )
             .on_click(cx.listener(move |this, _, _, cx| {
                 if let Some(editor) = this.editor.as_mut() {
@@ -202,7 +224,7 @@ impl Browser {
                 }
             }))
         });
-        let identity = curve(&session.document.model, family, shown).is_identity();
+        let identity = !is_edited(&session.document.model, family, shown);
         let reset = div()
             .id("editor-tone-curve-reset")
             .role(Role::Button)
@@ -226,7 +248,7 @@ impl Browser {
                     }))
             })
             .child(small_text(theme.ink_muted).child("Reset curve"));
-        row("editor-tone-curve-channels", "Tone curve channel")
+        row()
             .children(chips)
             .child(div().w(px(space(1))))
             .child(reset)
@@ -258,22 +280,51 @@ impl Browser {
                 .items_center()
                 .gap(px(6.0))
                 .child(
-                    small_text(theme.ink_muted)
+                    figures(theme.ink_muted)
                         .id("editor-tone-curve-knot-readout")
                         .role(Role::Label)
-                        .child(format!("In {:.0}% · Out {:.0}%", x * 100.0, y * 100.0)),
+                        .child(readout(x, y)),
                 )
                 .children(delete),
         )
     }
 }
 
-fn row(id: &'static str, name: &'static str) -> Stateful<Div> {
-    div()
-        .id(id)
-        .role(Role::TabList)
-        .aria_label(name)
-        .flex()
-        .items_start()
-        .gap(px(4.0))
+fn row() -> Div {
+    div().flex().items_start().gap(px(4.0))
+}
+
+/// The selected point as the Mac reads it out: whole percents, halves rounded away
+/// from zero.
+fn readout(x: f32, y: f32) -> String {
+    format!(
+        "In {:.0}% · Out {:.0}%",
+        (x * 100.0).round(),
+        (y * 100.0).round()
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_readout_rounds_halves_away_from_zero() {
+        assert_eq!(readout(0.125, 0.625), "In 13% · Out 63%");
+        assert_eq!(readout(0.0, 1.0), "In 0% · Out 100%");
+    }
+
+    #[test]
+    fn region_sliders_carry_the_macs_identifiers() {
+        assert_eq!(
+            PARAMETRIC_REGIONS.map(|control| region_slider_id(control).unwrap_or_default()),
+            [
+                "editor-tone-curve-highlights",
+                "editor-tone-curve-lights",
+                "editor-tone-curve-darks",
+                "editor-tone-curve-shadows",
+            ]
+        );
+        assert_eq!(region_slider_id(Control::Exposure), None);
+    }
 }

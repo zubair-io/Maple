@@ -274,10 +274,10 @@ impl Browser {
                     .bg(theme.ink),
             );
         div()
-            .id(SharedString::from(format!(
-                "editor-slider-{}",
-                control.name()
-            )))
+            .id(super::curve_view::region_slider_id(control).map_or_else(
+                || SharedString::from(format!("editor-slider-{}", control.name())),
+                SharedString::from,
+            ))
             .role(Role::Slider)
             .aria_label(name)
             .aria_numeric_value(f64::from(value))

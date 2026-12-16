@@ -2,8 +2,8 @@
 //! dashed identity diagonal and the frame's histogram as a ghost behind the curve, which
 //! is raw-core's own spline sampled, so the plot draws the shape the render applies. Each
 //! point is its own element, so a screen reader can name it. Press a point to drag it,
-//! press anywhere else to add a point there and drag that, double-click a point between
-//! the ends to delete it.
+//! press anywhere else to add a point there and drag that; as on the Mac, a point is
+//! deleted only from the readout's Delete point.
 use gpui::{
     accesskit::Role, canvas, div, point, prelude::*, px, relative, AnyElement, Bounds, Context,
     Hsla, MouseButton, MouseDownEvent, PathBuilder, Pixels, Point, SharedString, Window,
@@ -87,14 +87,20 @@ fn at(bounds: Bounds<Pixels>, (x, y): (f32, f32)) -> Point<Pixels> {
     )
 }
 
-fn stroke_lines(
-    window: &mut Window,
-    lines: &[[(f32, f32); 2]],
-    bounds: Bounds<Pixels>,
+/// How a set of lines is stroked: its colour, its width and its dash, if any.
+struct Ink<'a> {
     colour: Hsla,
-    dash: Option<&[Pixels]>,
-) {
-    let builder = PathBuilder::stroke(px(0.75));
+    width: f32,
+    dash: Option<&'a [Pixels]>,
+}
+
+fn stroke_lines(window: &mut Window, lines: &[[(f32, f32); 2]], bounds: Bounds<Pixels>, ink: Ink) {
+    let Ink {
+        colour,
+        width,
+        dash,
+    } = ink;
+    let builder = PathBuilder::stroke(px(width));
     let mut path = match dash {
         Some(dash) => builder.dash_array(dash),
         None => builder,
@@ -115,8 +121,11 @@ fn paint(drawing: &Drawing, bounds: Bounds<Pixels>, window: &mut Window) {
             window,
             &guides,
             bounds,
-            drawing.stroke.opacity(REGION_GUIDE),
-            Some(&[px(2.0), px(3.0)]),
+            Ink {
+                colour: drawing.stroke.opacity(REGION_GUIDE),
+                width: 0.75,
+                dash: Some(&[px(2.0), px(3.0)]),
+            },
         );
         let mut area = PathBuilder::fill();
         area.move_to(at(bounds, (0.0, 0.0)));
@@ -136,15 +145,21 @@ fn paint(drawing: &Drawing, bounds: Bounds<Pixels>, window: &mut Window) {
         window,
         &grid.collect::<Vec<_>>(),
         bounds,
-        drawing.ink.opacity(GRID),
-        None,
+        Ink {
+            colour: drawing.ink.opacity(GRID),
+            width: 0.5,
+            dash: None,
+        },
     );
     stroke_lines(
         window,
         &[[(0.0, 0.0), (1.0, 1.0)]],
         bounds,
-        drawing.ink.opacity(IDENTITY),
-        Some(&[px(3.0), px(4.0)]),
+        Ink {
+            colour: drawing.ink.opacity(IDENTITY),
+            width: 0.75,
+            dash: Some(&[px(3.0), px(4.0)]),
+        },
     );
     let mut curve = PathBuilder::stroke(px(1.5));
     for (index, sample) in drawing.curve.iter().enumerate() {
@@ -233,7 +248,7 @@ impl Browser {
                 .relative()
                 .size(px(side))
                 .rounded(px(ui_radius("sm")))
-                .bg(theme.float)
+                .bg(theme.photo)
                 .border(px(0.5))
                 .border_color(theme.line)
                 .cursor_crosshair()
@@ -308,15 +323,7 @@ impl Browser {
             return;
         };
         let (x, y) = curve_position(event.position, bounds);
-        let points = editor.curve_points();
-        let doomed = (event.click_count == 2)
-            .then(|| curve_edit::hit_test(&points, x, y, curve_edit::HIT_RADIUS))
-            .flatten()
-            .filter(|index| !curve_edit::is_endpoint(&points, *index));
-        match doomed {
-            Some(index) => editor.delete_curve_point(index),
-            None => editor.press_curve(x, y),
-        }
+        editor.press_curve(x, y);
         cx.notify();
     }
 
