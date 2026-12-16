@@ -135,6 +135,12 @@ impl SidecarDocument {
         Ok(())
     }
 
+    /// Whether two documents hold the same develop edit: the same settings and the
+    /// same retained XML, whatever their culling or the revision they were based on.
+    pub fn same_develop(&self, other: &Self) -> bool {
+        self.model == other.model && self.source == other.source
+    }
+
     pub fn serialize(&self) -> Result<String, SidecarError> {
         xml::serialize(self.source.as_deref(), &self.model, &self.culling)
     }

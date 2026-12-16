@@ -75,7 +75,7 @@ impl Editor {
         if model == session.document.model {
             return;
         }
-        session.history.commit(&outcome.started);
+        session.history.commit(&session.document);
         session.document.model = model;
         self.generation += 1;
         self.request();

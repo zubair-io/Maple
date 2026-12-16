@@ -1,47 +1,60 @@
 //! The editor's undo and redo: each finished edit (a slider drag, a reset, Auto) is one
-//! step, kept as the develop settings it replaced.
-use std::mem;
+//! step, kept as the whole sidecar document it replaced, so a step also brings back XML
+//! the panel has no slider for, such as an imported tone curve that Reset All removed.
+use std::{iter, mem};
 
-use raw_core::types::adjustment::AdjustmentModel;
+use maple_sidecar::{Merged, SidecarDocument};
 
-/// Enough for a long session without keeping every model since the photo opened.
+/// Enough for a long session without keeping every document since the photo opened.
 const STEPS: usize = 200;
 
 pub struct History {
-    undo: Vec<AdjustmentModel>,
-    redo: Vec<AdjustmentModel>,
-    committed: AdjustmentModel,
+    undo: Vec<SidecarDocument>,
+    redo: Vec<SidecarDocument>,
+    committed: SidecarDocument,
 }
 
 impl History {
-    pub fn new(model: &AdjustmentModel) -> Self {
+    pub fn new(document: &SidecarDocument) -> Self {
         Self {
             undo: Vec::new(),
             redo: Vec::new(),
-            committed: model.clone(),
+            committed: document.clone(),
         }
     }
 
-    /// Ends an edit: the settings it replaced become one undo step.
-    pub fn commit(&mut self, model: &AdjustmentModel) {
-        if *model == self.committed {
+    /// Ends an edit: the document it replaced becomes one undo step.
+    pub fn commit(&mut self, document: &SidecarDocument) {
+        if document.same_develop(&self.committed) {
             return;
         }
         self.undo
-            .push(mem::replace(&mut self.committed, model.clone()));
+            .push(mem::replace(&mut self.committed, document.clone()));
         if self.undo.len() > STEPS {
             self.undo.remove(0);
         }
         self.redo.clear();
     }
 
-    /// Takes settings that came from outside the editor, such as a merged sidecar, as
-    /// the current state without making them a step.
-    pub fn adopt(&mut self, model: &AdjustmentModel) {
-        self.committed = model.clone();
+    /// Takes a document that came from outside the editor, such as a merged sidecar,
+    /// as the current state without making it a step.
+    pub fn adopt(&mut self, document: &SidecarDocument) {
+        self.committed = document.clone();
     }
 
-    pub fn undo(&mut self, current: &AdjustmentModel) -> Option<AdjustmentModel> {
+    /// Carries every step through a save that merged an outside change, so undoing an
+    /// edit of this editor's never reverts that change (#5887). A step the merge
+    /// rejects keeps its own lineage, which still never reverts it.
+    pub fn rebase(&mut self, merged: &Merged) {
+        let steps = self.undo.iter_mut().chain(self.redo.iter_mut());
+        for step in steps.chain(iter::once(&mut self.committed)) {
+            if let Ok(rebased) = merged.rebase(step) {
+                *step = rebased;
+            }
+        }
+    }
+
+    pub fn undo(&mut self, current: &SidecarDocument) -> Option<SidecarDocument> {
         self.commit(current);
         let previous = self.undo.pop()?;
         self.redo
@@ -49,8 +62,8 @@ impl History {
         Some(previous)
     }
 
-    pub fn redo(&mut self, current: &AdjustmentModel) -> Option<AdjustmentModel> {
-        if *current != self.committed {
+    pub fn redo(&mut self, current: &SidecarDocument) -> Option<SidecarDocument> {
+        if !current.same_develop(&self.committed) {
             return None;
         }
         let next = self.redo.pop()?;
@@ -59,55 +72,15 @@ impl History {
         Some(next)
     }
 
-    pub fn can_undo(&self, current: &AdjustmentModel) -> bool {
-        !self.undo.is_empty() || *current != self.committed
+    pub fn can_undo(&self, current: &SidecarDocument) -> bool {
+        !self.undo.is_empty() || !current.same_develop(&self.committed)
     }
 
-    pub fn can_redo(&self, current: &AdjustmentModel) -> bool {
-        !self.redo.is_empty() && *current == self.committed
+    pub fn can_redo(&self, current: &SidecarDocument) -> bool {
+        !self.redo.is_empty() && current.same_develop(&self.committed)
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn exposed(exposure: f32) -> AdjustmentModel {
-        AdjustmentModel {
-            exposure,
-            ..AdjustmentModel::default()
-        }
-    }
-
-    #[test]
-    fn undo_and_redo_walk_the_committed_edits() {
-        let mut history = History::new(&exposed(0.0));
-        history.commit(&exposed(1.0));
-        history.commit(&exposed(2.0));
-        assert_eq!(history.undo(&exposed(2.0)), Some(exposed(1.0)));
-        assert_eq!(history.undo(&exposed(1.0)), Some(exposed(0.0)));
-        assert_eq!(history.undo(&exposed(0.0)), None);
-        assert_eq!(history.redo(&exposed(0.0)), Some(exposed(1.0)));
-        assert!(history.can_redo(&exposed(1.0)));
-        history.commit(&exposed(5.0));
-        assert!(!history.can_redo(&exposed(5.0)), "a new edit drops redo");
-        assert_eq!(history.undo(&exposed(5.0)), Some(exposed(1.0)));
-    }
-
-    #[test]
-    fn undo_during_an_edit_first_ends_it() {
-        let mut history = History::new(&exposed(0.0));
-        assert!(history.can_undo(&exposed(0.5)));
-        assert_eq!(history.undo(&exposed(0.5)), Some(exposed(0.0)));
-        assert_eq!(history.redo(&exposed(0.0)), Some(exposed(0.5)));
-    }
-
-    #[test]
-    fn outside_changes_are_not_steps() {
-        let mut history = History::new(&exposed(0.0));
-        history.adopt(&exposed(3.0));
-        assert!(!history.can_undo(&exposed(3.0)));
-        history.commit(&exposed(3.0));
-        assert_eq!(history.undo(&exposed(3.0)), None);
-    }
-}
+#[path = "history_tests.rs"]
+mod tests;
