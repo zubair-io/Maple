@@ -11,7 +11,7 @@ use gpui::{
     MouseMoveEvent, ObjectFit, RenderImage, Window,
 };
 
-use super::{chrome::controls_width, render::Delivered, Editor, Event, Opened, State};
+use super::{chrome::controls_width, render::Delivered, Closing, Editor, Event, Opened, State};
 use crate::{
     app::{free, Browser, Mode, Preview},
     diag,
@@ -67,24 +67,52 @@ impl Browser {
         cx.notify();
     }
 
-    /// Saves the last edit and returns to Preview.
-    pub(crate) fn leave_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.close_editor(window);
+    /// Saves the last edit and returns to Preview; stays in the editor, showing why, if
+    /// the save fails.
+    pub(crate) fn leave_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        let closed = self.close_editor(window);
+        if closed {
+            self.mode = Mode::Preview;
+        }
+        cx.notify();
+        closed
+    }
+
+    /// Returns to Preview without saving, after a save failed.
+    pub(crate) fn discard_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let Some(mut editor) = self.editor.take() {
+            diag::log(format!(
+                "editor: {}: left without saving",
+                editor.photo.name
+            ));
+            free(window, editor.shown.take().map(|(image, _)| image));
+        }
         self.mode = Mode::Preview;
         cx.notify();
     }
 
-    fn close_editor(&mut self, window: &mut Window) {
-        if let Some(mut editor) = self.editor.take() {
-            if !editor.close() {
-                diag::log("editor: closed with a save still queued");
+    /// False when the last save failed: the editor stays, so the edit isn't lost.
+    fn close_editor(&mut self, window: &mut Window) -> bool {
+        let Some(editor) = self.editor.as_mut() else {
+            return true;
+        };
+        match editor.close() {
+            Closing::Failed(error) => {
+                diag::log(format!(
+                    "editor: {}: save failed: {error}",
+                    editor.photo.name
+                ));
+                return false;
             }
+            Closing::Queued => diag::log("editor: closed with a save still queued"),
             // The editor's task, which hands `Saved` to the window, ends with it.
-            if let Some((sidecar, edited)) = editor.published() {
-                self.saved_edit(&sidecar, edited);
-            }
+            Closing::Done(Some((sidecar, edited))) => self.saved_edit(&sidecar, edited),
+            Closing::Done(None) => {}
+        }
+        if let Some(mut editor) = self.editor.take() {
             free(window, editor.shown.take().map(|(image, _)| image));
         }
+        true
     }
 
     /// The rail's choice while editing: the current photo's edits are saved, and the
@@ -97,7 +125,10 @@ impl Browser {
         {
             return;
         }
-        self.close_editor(window);
+        if !self.close_editor(window) {
+            cx.notify();
+            return;
+        }
         self.choose(index, crate::selection::Extend::Replace, window, cx);
         self.edit(window, cx);
     }

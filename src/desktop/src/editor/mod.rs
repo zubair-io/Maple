@@ -123,6 +123,9 @@ pub struct Editor {
     /// The slider a drag is moving, if any.
     pub dragging: Option<Control>,
     pub error: Option<SharedString>,
+    /// Leaving failed because the last save didn't reach the sidecar; the editor stays
+    /// open to retry, or to leave without saving.
+    pub close_failed: bool,
     pub histogram: Option<Histogram>,
     histogram_at: Option<Instant>,
     /// Auto is analysing the photo; it ignores further presses until it finishes.
@@ -146,6 +149,7 @@ impl Editor {
             shown: None,
             dragging: None,
             error: None,
+            close_failed: false,
             histogram: None,
             histogram_at: None,
             auto_running: false,
@@ -370,6 +374,13 @@ impl Editor {
     /// edit made since kept on top.
     pub fn adopt_saved(&mut self, saved: Saved) -> Result<(), String> {
         let caught_up = saved.generation == self.generation;
+        if caught_up && saved.result.is_ok() {
+            self.close_failed = false;
+            self.error = self
+                .error
+                .take()
+                .filter(|error| !error.starts_with("Couldn't save"));
+        }
         if saved.result.is_err() && self.saved_generation == saved.generation {
             self.saved_generation = 0;
         }
@@ -474,18 +485,39 @@ impl Editor {
         replaced.map(|(image, _)| image)
     }
 
-    /// The sidecar the newest finished save reached and whether it holds edits; read
-    /// after `close`, whose `Saved` events no longer reach the window.
-    pub fn published(&self) -> Option<(std::path::PathBuf, bool)> {
-        self.session().and_then(|session| session.saver.published())
-    }
-
-    /// Saves the last edit and waits for it; false if it is still queued at the limit.
-    pub fn close(&mut self) -> bool {
+    /// Saves the last edit and waits for it. A failed save keeps the edit: the editor
+    /// stays usable, shows why, and saves again on the next close.
+    pub fn close(&mut self) -> Closing {
         self.save();
-        self.session()
-            .is_none_or(|session| session.saver.drain(SAVE_LIMIT))
+        let Some(session) = self.session() else {
+            return Closing::Done(None);
+        };
+        if !session.saver.drain(SAVE_LIMIT) {
+            return Closing::Queued;
+        }
+        match session.saver.last() {
+            Some((_, Err(error))) => {
+                self.saved_generation = 0;
+                self.close_failed = true;
+                self.error = Some(format!("Couldn't save: {error}").into());
+                Closing::Failed(error)
+            }
+            last => {
+                self.close_failed = false;
+                Closing::Done(last.and_then(|(sidecar, outcome)| Some((sidecar, outcome.ok()?))))
+            }
+        }
     }
+}
+
+/// How leaving the editor went.
+#[derive(Debug, PartialEq)]
+pub enum Closing {
+    /// Every save reached the sidecar: the newest one's path and whether it holds edits.
+    Done(Option<(std::path::PathBuf, bool)>),
+    /// A save was still running at the limit; it finishes on its own thread.
+    Queued,
+    Failed(String),
 }
 
 /// Rounds a slider value to the control's step and keeps it in range.
