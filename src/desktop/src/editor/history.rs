@@ -54,12 +54,14 @@ impl History {
         }
     }
 
+    /// The step before `current`, carrying `current`'s culling: a step restores the
+    /// develop edit, never a rating or flag changed since.
     pub fn undo(&mut self, current: &SidecarDocument) -> Option<SidecarDocument> {
         self.commit(current);
         let previous = self.undo.pop()?;
         self.redo
             .push(mem::replace(&mut self.committed, previous.clone()));
-        Some(previous)
+        Some(with_culling(previous, current))
     }
 
     pub fn redo(&mut self, current: &SidecarDocument) -> Option<SidecarDocument> {
@@ -69,7 +71,7 @@ impl History {
         let next = self.redo.pop()?;
         self.undo
             .push(mem::replace(&mut self.committed, next.clone()));
-        Some(next)
+        Some(with_culling(next, current))
     }
 
     pub fn can_undo(&self, current: &SidecarDocument) -> bool {
@@ -79,6 +81,11 @@ impl History {
     pub fn can_redo(&self, current: &SidecarDocument) -> bool {
         !self.redo.is_empty() && current.same_develop(&self.committed)
     }
+}
+
+fn with_culling(mut step: SidecarDocument, current: &SidecarDocument) -> SidecarDocument {
+    step.culling = current.culling.clone();
+    step
 }
 
 #[cfg(test)]
