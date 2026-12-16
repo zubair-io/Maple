@@ -113,11 +113,10 @@ impl Browser {
                 finder::reveal(&paths, cx);
             }
             Item::Copy => {
-                let files = finder::with_companions(&targets);
                 self.grid_menu.copying = Some(cx.spawn(async move |this, cx| {
                     let staged = cx
                         .background_executor()
-                        .spawn(async move { finder::stage(&files) })
+                        .spawn(async move { finder::stage(&finder::with_companions(&targets)) })
                         .await;
                     let failure = match staged {
                         Ok((batch, staged)) => {
@@ -126,7 +125,7 @@ impl Browser {
                             cx.background_executor()
                                 .spawn(async move {
                                     match kept {
-                                        Some(batch) => finder::clear_staged_except(Some(&batch)),
+                                        Some(batch) => finder::clear_staged_before(&batch),
                                         None => {
                                             let _ = std::fs::remove_dir_all(batch);
                                         }
