@@ -1,0 +1,21 @@
+[package]
+name = "maple-thumb-web"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license = "Proprietary"
+description = "Square grid tiles from RAW embedded previews, for web decode workers (#6558 spike)."
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+raw-core = { path = "../raw-core" }
+image = { workspace = true }
+wasm-bindgen = "0.2"
+# uuid (via rawler) and getrandom need a browser entropy source on wasm32, as in raw-wasm.
+uuid = { version = "1", features = ["js"] }
+getrandom = { version = "0.4", features = ["wasm_js"] }
+
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = false

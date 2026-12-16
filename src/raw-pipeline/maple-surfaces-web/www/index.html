@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Maple Rust grid on the web</title>
+    <meta
+      name="claude:search"
+      content="A proof of concept of Maple's photo grid drawn by Rust and WebGPU inside a browser page. Open a folder of photos or RAW files, or load 20,000 demo tiles, and scroll the dark grid while a stats bar reports frame times and tile loading."
+    />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono&family=Lato:wght@300;400;700&display=swap"
+    />
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="title">
+        <h1>Maple grid</h1>
+        <p>
+          Rust surface in a browser page. The bar is HTML; every tile below is drawn by Rust through
+          <span id="backend">the GPU</span>.
+        </p>
+      </div>
+      <div class="actions">
+        <label class="button primary" for="folder">Open folder…</label>
+        <input id="folder" type="file" webkitdirectory multiple hidden />
+        <button id="demo" class="button" type="button">20,000 demo tiles</button>
+      </div>
+    </header>
+    <main id="stage">
+      <canvas id="grid" aria-hidden="true"></canvas>
+      <div id="scroller" tabindex="0" role="grid" aria-label="Photos">
+        <div id="spacer"></div>
+      </div>
+      <div id="empty">
+        <p>Open a folder of photos or RAW files, or load the demo, then scroll.</p>
+        <p class="small">
+          Files stay in your browser. RAW thumbnails come from each file's embedded preview, read by
+          Maple's Rust core in workers.
+        </p>
+      </div>
+    </main>
+    <footer>
+      <span id="selection">Nothing selected</span>
+      <span id="stats"></span>
+    </footer>
+    <script type="module" src="main.js"></script>
+  </body>
+</html>
