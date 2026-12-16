@@ -161,6 +161,33 @@ pub const AIRPORT_PANORAMA: &[(&str, u16)] = &[
     ("card_thread", 400),
 ];
 
+/// Editor chrome in points, as the Mac editor lays it out: the adjustments panel and
+/// tool dock floating over the canvas on the right, the header capsules with the
+/// histogram in the centre, and the filmstrip rail on the left.
+pub const AIRPORT_EDITOR: &[(&str, u16)] = &[
+    ("panel_width", 320),
+    ("panel_row_inset", 14),
+    ("dock_width", 64),
+    ("dock_max_height", 520),
+    ("dock_padding", 10),
+    ("dock_item_width", 52),
+    ("dock_item_circle", 36),
+    ("dock_icon", 14),
+    ("dock_label", 9),
+    ("dock_divider", 40),
+    ("modified_dot", 5),
+    ("chrome_gap", 12),
+    ("chrome_inset", 12),
+    ("chrome_top", 64),
+    ("header_max_width", 600),
+    ("header_icon", 22),
+    ("histogram_width", 140),
+    ("histogram_height", 26),
+];
+
+/// How opaque the editor's floating glass is: the base colour at this strength.
+pub const AIRPORT_EDITOR_GLASS: f64 = 0.72;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -251,7 +278,9 @@ mod tests {
     fn over_photo_ink_passes_aa_even_over_a_white_photo() {
         let plate = over_photo("plate");
         assert!(plate.starts_with("rgba(0, 0, 0, "), "{plate}");
-        let alpha: f64 = plate["rgba(0, 0, 0, ".len()..plate.len() - 1].parse().unwrap();
+        let alpha: f64 = plate["rgba(0, 0, 0, ".len()..plate.len() - 1]
+            .parse()
+            .unwrap();
         let plate_over_white = over([0.0; 3], [255.0; 3], alpha);
         assert!(contrast(rgb(over_photo("ink")), plate_over_white) >= 4.5);
     }

@@ -117,4 +117,26 @@ public enum AirportTokens {
         public static let cardData: CGFloat = 440
         public static let cardThread: CGFloat = 400
     }
+
+    public enum Editor {
+        public static let panelWidth: CGFloat = 320
+        public static let panelRowInset: CGFloat = 14
+        public static let dockWidth: CGFloat = 64
+        public static let dockMaxHeight: CGFloat = 520
+        public static let dockPadding: CGFloat = 10
+        public static let dockItemWidth: CGFloat = 52
+        public static let dockItemCircle: CGFloat = 36
+        public static let dockIcon: CGFloat = 14
+        public static let dockLabel: CGFloat = 9
+        public static let dockDivider: CGFloat = 40
+        public static let modifiedDot: CGFloat = 5
+        public static let chromeGap: CGFloat = 12
+        public static let chromeInset: CGFloat = 12
+        public static let chromeTop: CGFloat = 64
+        public static let headerMaxWidth: CGFloat = 600
+        public static let headerIcon: CGFloat = 22
+        public static let histogramWidth: CGFloat = 140
+        public static let histogramHeight: CGFloat = 26
+        public static let glass: Double = 0.72
+    }
 }
