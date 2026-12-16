@@ -185,7 +185,8 @@ impl Browser {
         let Some(folder) = self.folder.clone() else {
             return;
         };
-        if targets.is_empty() || self.grid_menu.trashing.is_some() {
+        // The editor holds the photo's sidecar open; trashing waits until it closes.
+        if targets.is_empty() || self.grid_menu.trashing.is_some() || self.mode == Mode::Edit {
             return;
         }
         let saving = self
@@ -213,7 +214,10 @@ impl Browser {
                 .or_else(|| self.shown[..last].iter().rev().find(stays))
                 .map(|&index| self.photos[index].path.clone())
         });
-        let mode = self.mode;
+        let mode = match self.mode {
+            Mode::Edit => Mode::Preview,
+            mode => mode,
+        };
         self.grid_menu.trashing = Some(cx.spawn_in(window, async move |this, cx| {
             let outcome = cx
                 .background_executor()
