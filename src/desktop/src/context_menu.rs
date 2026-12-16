@@ -183,7 +183,8 @@ impl Browser {
             return;
         };
         // The editor holds the photo's sidecar open; trashing waits until it closes.
-        if targets.is_empty() || self.grid_menu.trashing.is_some() || self.mode == Mode::Edit {
+        let busy = self.grid_menu.trashing.is_some() || self.grid_menu.folders.asking();
+        if targets.is_empty() || busy || self.mode == Mode::Edit {
             return;
         }
         let saving = self

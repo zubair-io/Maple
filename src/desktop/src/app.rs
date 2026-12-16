@@ -16,7 +16,7 @@ use gpui::{
 use maple_browse::thumb_pack::ThumbPack;
 
 use crate::{
-    commands::{MenuName, OpenFolder, Redo, ShowBrowse, ShowPreview, ToggleSidebar, Undo, CONTEXT},
+    commands::{MenuName, OpenFolder, Redo, ShowBrowse, ShowPreview, ToggleSidebar, Undo},
     culling::{self, Culling, Written},
     diag,
     elastic::Elastic,
@@ -492,7 +492,7 @@ impl Render for Browser {
         let content = self.content(window, cx);
         let theme = &self.theme;
         div()
-            .key_context(CONTEXT)
+            .key_context(self.key_context())
             .track_focus(&self.focus)
             .when(self.mode != Mode::Edit, |root| {
                 root.map(|root| self.culling_actions(root, cx))
