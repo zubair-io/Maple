@@ -1,16 +1,18 @@
 //! The grid's right-click menu, as the Mac app's (`BrowseGrid` context menu): Copy and
-//! Reveal in Finder, acting on the selection when the photo is part of a larger one.
-//! The Mac's Rename… and Move to Trash aren't here yet.
+//! Move to Trash and Reveal in Finder, acting on the selection when the photo is part of a
+//! larger one. The Mac's Rename… isn't here yet (#6492).
 use gpui::{
     accesskit::Role, anchored, deferred, div, prelude::*, px, AnchoredPositionMode, Context,
-    MouseButton, MouseDownEvent, Pixels, Point,
+    MouseButton, MouseDownEvent, Pixels, Point, Window,
 };
+
+use std::collections::HashSet;
 
 use crate::{
     app::{Browser, Mode},
     diag, finder,
     library::MediaKind,
-    theme,
+    theme, trash,
 };
 
 #[cfg(target_os = "macos")]
@@ -32,6 +34,8 @@ pub(crate) struct GridMenu {
     /// Kept by path, so a menu left open across a folder change can't reach another photo.
     pub(crate) open: Option<(std::path::PathBuf, Point<Pixels>)>,
     copying: Option<gpui::Task<()>>,
+    /// One batch at a time: a second would plan against files the first is still moving.
+    trashing: Option<gpui::Task<()>>,
 }
 
 /// Copy is listed only on the Mac, where the files reach the pasteboard.
@@ -39,6 +43,7 @@ pub(crate) struct GridMenu {
 #[derive(Clone, Copy)]
 enum Item {
     Copy,
+    Trash,
     Reveal,
 }
 
@@ -46,15 +51,16 @@ impl Item {
     fn label(self) -> &'static str {
         match self {
             Item::Copy => "Copy",
+            Item::Trash => trash::LABEL,
             Item::Reveal => finder::REVEAL_LABEL,
         }
     }
 }
 
 const ITEMS: &[Item] = if cfg!(target_os = "macos") {
-    &[Item::Copy, Item::Reveal]
+    &[Item::Copy, Item::Trash, Item::Reveal]
 } else {
-    &[Item::Reveal]
+    &[Item::Trash, Item::Reveal]
 };
 
 impl Browser {
@@ -102,12 +108,19 @@ impl Browser {
             .collect()
     }
 
-    fn run_context_item(&mut self, item: Item, photo: &std::path::Path, cx: &mut Context<Self>) {
+    fn run_context_item(
+        &mut self,
+        item: Item,
+        photo: &std::path::Path,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let targets = self.context_targets(photo);
         if targets.is_empty() {
             return;
         }
         match item {
+            Item::Trash => self.trash(targets, window, cx),
             Item::Reveal => {
                 let paths: Vec<_> = targets.into_iter().map(|(path, _)| path).collect();
                 finder::reveal(&paths, cx);
@@ -150,6 +163,91 @@ impl Browser {
         }
     }
 
+    /// The Delete key: the chosen photos, as the Mac's grid and Preview do.
+    pub(crate) fn trash_chosen(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let targets = self
+            .selection
+            .targets()
+            .into_iter()
+            .filter_map(|index| self.photos.get(index))
+            .map(|photo| (photo.path.clone(), photo.kind == MediaKind::Raw))
+            .collect();
+        self.trash(targets, window, cx);
+    }
+
+    /// Photos leave the grid only once the trash has them; the rest stay, with the reason.
+    fn trash(
+        &mut self,
+        targets: Vec<(std::path::PathBuf, bool)>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(folder) = self.folder.clone() else {
+            return;
+        };
+        if targets.is_empty() || self.grid_menu.trashing.is_some() {
+            return;
+        }
+        let saving = self
+            .photos
+            .iter()
+            .filter(|photo| targets.iter().any(|(target, _)| *target == photo.path))
+            .filter_map(|photo| photo.sidecar_target())
+            .any(|sidecar| self.pending_writes.contains_key(&sidecar));
+        if saving {
+            self.error = Some("These photos are still saving. Try again in a moment.".into());
+            cx.notify();
+            return;
+        }
+        let leaving: HashSet<&std::path::Path> =
+            targets.iter().map(|(path, _)| path.as_path()).collect();
+        let last = self
+            .shown
+            .iter()
+            .rposition(|&index| leaving.contains(self.photos[index].path.as_path()));
+        let stays = |index: &&usize| !leaving.contains(self.photos[**index].path.as_path());
+        let next = last.and_then(|last| {
+            self.shown[last..]
+                .iter()
+                .find(stays)
+                .or_else(|| self.shown[..last].iter().rev().find(stays))
+                .map(|&index| self.photos[index].path.clone())
+        });
+        let mode = self.mode;
+        self.grid_menu.trashing = Some(cx.spawn_in(window, async move |this, cx| {
+            let outcome = cx
+                .background_executor()
+                .spawn(async move { trash::send(&finder::with_companions(&targets)) })
+                .await;
+            for failure in &outcome.failures {
+                diag::log(format!("trash: {failure}"));
+            }
+            let _ = this.update_in(cx, |this, window, cx| {
+                this.grid_menu.trashing = None;
+                if !outcome.trashed.is_empty() && this.folder.as_deref() == Some(&*folder) {
+                    this.open(&folder, window, cx);
+                    let landed = next
+                        .and_then(|next| this.photos.iter().position(|photo| photo.path == next));
+                    if let Some(index) = landed {
+                        this.select(index, window, cx);
+                        this.show(mode, cx);
+                    }
+                }
+                if let Some(first) = outcome.failures.first() {
+                    let others = outcome.failures.len() - 1;
+                    this.error = Some(
+                        match others {
+                            0 => format!("Couldn't move to the trash: {first}"),
+                            _ => format!("Couldn't move to the trash: {first}, and {others} more"),
+                        }
+                        .into(),
+                    );
+                }
+                cx.notify();
+            });
+        }));
+    }
+
     pub(crate) fn context_menu(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         if self.mode != Mode::Browse {
             return None;
@@ -188,9 +286,9 @@ impl Browser {
                     .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                     .on_click(cx.listener({
                         let photo = photo.clone();
-                        move |this, _, _, cx| {
+                        move |this, _, window, cx| {
                             this.grid_menu.open = None;
-                            this.run_context_item(item, &photo, cx);
+                            this.run_context_item(item, &photo, window, cx);
                             cx.notify();
                         }
                     }))

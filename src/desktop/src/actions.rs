@@ -122,6 +122,9 @@ impl Browser {
             .on_action(
                 cx.listener(|this, _: &ClearLabel, _, cx| this.change(Change::Label(None), cx)),
             )
+            .on_action(
+                cx.listener(|this, _: &MoveToTrash, window, cx| this.trash_chosen(window, cx)),
+            )
     }
 
     /// A colour key on photos that all carry that colour takes it off, as in Lightroom.

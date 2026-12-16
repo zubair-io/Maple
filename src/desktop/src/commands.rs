@@ -42,6 +42,7 @@ actions!(
         LabelBlue,
         LabelPurple,
         ClearLabel,
+        MoveToTrash,
     ]
 );
 
@@ -97,6 +98,9 @@ impl Key {
 fn key_name(key: &str) -> String {
     match key {
         "escape" => "Esc".to_owned(),
+        "backspace" if cfg!(target_os = "macos") => "⌫".to_owned(),
+        "backspace" => "Backspace".to_owned(),
+        "delete" => "Del".to_owned(),
         "enter" => "Enter".to_owned(),
         "left" => "←".to_owned(),
         "right" => "→".to_owned(),
@@ -318,6 +322,12 @@ pub const COMMANDS: &[Command] = &[
         menu: Some(MenuName::Photo),
         keys: &[],
         action: || Box::new(ClearLabel),
+    },
+    Command {
+        label: crate::trash::LABEL,
+        menu: Some(MenuName::Photo),
+        keys: &[Key::Plain("backspace"), Key::Plain("delete")],
+        action: || Box::new(MoveToTrash),
     },
 ];
 
