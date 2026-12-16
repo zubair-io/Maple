@@ -73,9 +73,9 @@ impl Browser {
                             .justify_center()
                             .rounded_full()
                             .cursor_pointer()
-                            .on_click(
-                                cx.listener(|this, _, window, cx| this.leave_editor(window, cx)),
-                            )
+                            .on_click(cx.listener(|this, _, window, cx| {
+                                this.leave_editor(window, cx);
+                            }))
                             .child(icon("chevron_left", glyph, ink)),
                     )
                     .child(

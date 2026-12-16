@@ -117,6 +117,19 @@ impl Browser {
             .filter(|control| control.group() == state.group)
             .map(|&control| self.slider(control, cx))
             .collect::<Vec<_>>();
+        let discard = state.close_failed.then(|| {
+            div()
+                .id("editor-discard")
+                .role(Role::Button)
+                .aria_label("Leave without saving")
+                .min_h(px(target()))
+                .flex()
+                .items_center()
+                .cursor_pointer()
+                .text_color(theme.ink)
+                .child("Leave without saving")
+                .on_click(cx.listener(|this, _, window, cx| this.discard_editor(window, cx)))
+        });
         let error = state.error.clone().map(|error| {
             div()
                 .px(px(row_inset))
@@ -124,6 +137,7 @@ impl Browser {
                 .text_color(theme.error_text)
                 .text_size(px(12.0))
                 .child(error)
+                .children(discard)
         });
         let caption = |text: &str| {
             div()
