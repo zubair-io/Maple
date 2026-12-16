@@ -72,7 +72,7 @@ impl Browser {
     pub(crate) fn leave_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let closed = self.close_editor(window);
         if closed {
-            self.mode = Mode::Preview;
+            self.return_to_preview(cx);
         }
         cx.notify();
         closed
@@ -87,8 +87,19 @@ impl Browser {
             ));
             free(window, editor.shown.take().map(|(image, _)| image));
         }
-        self.mode = Mode::Preview;
+        self.return_to_preview(cx);
         cx.notify();
+    }
+
+    /// The filmstrip may have moved the editor to another photo, whose camera details
+    /// Preview never read while editing: read them, which zoom also needs.
+    fn return_to_preview(&mut self, cx: &mut Context<Self>) {
+        self.mode = Mode::Preview;
+        let cursor = self.selection.cursor();
+        let current = self.viewer.info.as_ref().map(|(index, _)| *index);
+        if let Some(index) = cursor.filter(|&index| current != Some(index)) {
+            self.load_info(index, cx);
+        }
     }
 
     /// False when the last save failed: the editor stays, so the edit isn't lost.
