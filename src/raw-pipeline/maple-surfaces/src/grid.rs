@@ -6,18 +6,15 @@ use std::ops::Range;
 
 use bytemuck::Pod;
 use bytemuck::Zeroable;
-use maple_browse::budget::DecodedBudget;
-use maple_browse::budget::ViewId;
-use maple_browse::wanted::WantedQueue;
 
 use crate::atlas::AtlasShape;
 use crate::atlas::Slot;
 use crate::atlas::SlotAllocator;
 use crate::layout::Layout;
 
-const GRID_VIEW: ViewId = ViewId(1);
-/// Slots the budget leaves free. Decodes in flight never exceed it, and pins
-/// never exceed the rest, so every delivered tile finds a slot.
+/// Slots kept beyond the wanted tiles. Decodes in flight never exceed it,
+/// and the wanted tiles never exceed the rest, so every delivered tile finds
+/// a slot.
 pub const SPARE_SLOTS: u32 = 16;
 
 pub const KIND_IMAGE: u32 = 0;
@@ -64,10 +61,11 @@ pub struct GridModel {
     scroll: f32,
     selection: Option<u32>,
     shown_rows: Range<u32>,
-    queue: WantedQueue<u32>,
-    budget: DecodedBudget<u32, ()>,
-    slot_of: HashMap<u32, Slot>,
     wanted: Vec<u32>,
+    next_wanted: Vec<u32>,
+    cursor: usize,
+    keep: Range<u32>,
+    slot_of: HashMap<u32, Slot>,
     slots: SlotAllocator,
     in_flight: HashSet<u32>,
     failed: HashSet<u32>,
@@ -86,14 +84,13 @@ impl GridModel {
             scroll: 0.0,
             selection: None,
             shown_rows: 0..0,
-            queue: WantedQueue::new(),
-            budget: DecodedBudget::new(
-                shape.capacity().saturating_sub(SPARE_SLOTS) as usize * shape.cell_bytes(),
-            ),
-            slot_of: HashMap::new(),
             wanted: Vec::new(),
+            next_wanted: Vec::new(),
+            cursor: 0,
+            keep: 0..0,
+            slot_of: HashMap::with_capacity(shape.capacity() as usize),
             slots: SlotAllocator::new(shape),
-            in_flight: HashSet::new(),
+            in_flight: HashSet::with_capacity(SPARE_SLOTS as usize),
             failed: HashSet::new(),
             stats: GridStats::default(),
             dirty: true,
@@ -164,6 +161,7 @@ impl GridModel {
 
     /// Recomputes what to load and what to keep when the shown rows change:
     /// on-screen first, then a page ahead, then a page behind, nearest first.
+    /// Both lists are reused, so scrolling allocates nothing.
     fn refresh(&mut self) {
         let shown = self.layout.visible_rows(self.scroll, self.count);
         if shown == self.shown_rows {
@@ -182,18 +180,16 @@ impl GridModel {
             .chain(self.layout.items_in_rows(ahead, self.count))
             .chain(self.layout.items_in_rows(behind, self.count).rev())
             .take(pinnable);
-        self.wanted.clear();
-        self.wanted.extend(wanted);
-        let missing = self
-            .wanted
+        self.next_wanted.clear();
+        self.next_wanted.extend(wanted);
+        self.keep = contiguous_span(&self.next_wanted);
+        let skipped = self.wanted[self.cursor.min(self.wanted.len())..]
             .iter()
-            .copied()
-            .filter(|id| self.needs_load(*id))
-            .collect::<Vec<_>>();
-        self.stats.skipped_before_start += self.queue.set_wanted(missing) as u64;
-        self.queue.forget_unwanted();
-        let evicted = self.budget.set_pins(GRID_VIEW, self.wanted.iter().copied());
-        self.release(evicted);
+            .filter(|id| !self.keep.contains(id) && self.needs_load(**id))
+            .count();
+        self.stats.skipped_before_start += skipped as u64;
+        std::mem::swap(&mut self.wanted, &mut self.next_wanted);
+        self.cursor = 0;
     }
 
     fn needs_load(&self, id: u32) -> bool {
@@ -202,15 +198,23 @@ impl GridModel {
             && !self.in_flight.contains(&id)
     }
 
-    /// Gives the atlas slots of evicted tiles back and lets them load again.
-    fn release(&mut self, evicted: Vec<u32>) {
-        for key in evicted {
-            if let Some(slot) = self.slot_of.remove(&key) {
-                self.slots.give_back(slot);
+    /// Frees the slot of the loaded tile furthest outside the wanted span.
+    fn evict_one(&mut self) -> Option<Slot> {
+        let distance = |id: u32| {
+            if id < self.keep.start {
+                self.keep.start - id
+            } else {
+                id.saturating_sub(self.keep.end.saturating_sub(1))
             }
-            self.queue.forget(&key);
-            self.stats.evicted += 1;
-        }
+        };
+        let victim = self
+            .slot_of
+            .keys()
+            .copied()
+            .filter(|id| !self.keep.contains(id))
+            .max_by_key(|id| distance(*id))?;
+        self.stats.evicted += 1;
+        self.slot_of.remove(&victim)
     }
 
     /// The next item the host should decode, best first. The host calls this
@@ -220,7 +224,8 @@ impl GridModel {
         if self.in_flight.len() >= SPARE_SLOTS as usize {
             return None;
         }
-        while let Some(id) = self.queue.start_next() {
+        while let Some(&id) = self.wanted.get(self.cursor) {
+            self.cursor += 1;
             if self.needs_load(id) {
                 self.in_flight.insert(id);
                 return Some(id);
@@ -234,16 +239,11 @@ impl GridModel {
     /// evicted to make room.
     pub fn deliver(&mut self, id: u32) -> Option<Slot> {
         self.in_flight.remove(&id);
-        if id >= self.count || self.slot_of.contains_key(&id) {
+        if !self.keep.contains(&id) || self.slot_of.contains_key(&id) {
             return None;
         }
-        let Some(slot) = self.slots.take() else {
-            self.queue.forget(&id);
-            return None;
-        };
+        let slot = self.slots.take().or_else(|| self.evict_one())?;
         self.slot_of.insert(id, slot);
-        let evicted = self.budget.insert(id, (), self.shape.cell_bytes());
-        self.release(evicted);
         self.stats.delivered += 1;
         if self.shown_items().contains(&id) {
             self.dirty = true;
@@ -339,7 +339,7 @@ impl GridModel {
             loaded: self.slot_of.len(),
             in_flight: self.in_flight.len(),
             failed: self.failed.len(),
-            used_bytes: self.budget.used_bytes(),
+            used_bytes: self.slot_of.len() * self.shape.cell_bytes(),
             ..self.stats
         }
     }
@@ -348,6 +348,17 @@ impl GridModel {
     pub fn shown_items(&self) -> Range<u32> {
         self.layout
             .items_in_rows(self.shown_rows.clone(), self.count)
+    }
+}
+
+/// The smallest range holding every id. The wanted list is a run of rows
+/// cut short at one end, so this is exactly its members.
+fn contiguous_span(ids: &[u32]) -> Range<u32> {
+    let low = ids.iter().copied().min();
+    let high = ids.iter().copied().max();
+    match (low, high) {
+        (Some(low), Some(high)) => low..high + 1,
+        _ => 0..0,
     }
 }
 

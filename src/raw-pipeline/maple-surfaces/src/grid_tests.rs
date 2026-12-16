@@ -117,3 +117,28 @@ fn an_atlas_sized_for_the_screen_loads_every_visible_tile() {
     grid.fill_instances(&mut tiles);
     assert!(tiles.iter().all(|tile| tile.kind == KIND_IMAGE));
 }
+
+#[test]
+fn the_wanted_list_is_one_run_of_items() {
+    let mut grid = grid(10_000);
+    for scroll in [0.0, 333.0, 9_000.0, 1e9] {
+        grid.set_scroll(scroll);
+        let mut sorted = grid.wanted.clone();
+        sorted.sort_unstable();
+        let span: Vec<u32> = grid.keep.clone().collect();
+        assert_eq!(sorted, span, "scroll {scroll}");
+    }
+}
+
+#[test]
+fn scrolling_reuses_the_wanted_lists() {
+    let mut grid = grid(10_000);
+    grid.set_scroll(1_000.0);
+    grid.set_scroll(2_000.0);
+    let buffers = (grid.wanted.as_ptr(), grid.next_wanted.as_ptr());
+    for step in 3..50 {
+        grid.set_scroll(step as f32 * 1_000.0);
+    }
+    let after = (grid.wanted.as_ptr(), grid.next_wanted.as_ptr());
+    assert!(after == buffers || after == (buffers.1, buffers.0));
+}
