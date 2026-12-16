@@ -243,105 +243,22 @@ pub(crate) fn develop_sized_camera(
     }
     // DefaultCrop coordinate divisor — tracks the demosaic output resolution so
     // `crop_to_default` (below) maps sensor-crop coords onto the actual
-    // post-demosaic buffer. The Bayer arm overrides this to 2 when it drops to
-    // half-res demosaic for a small target (#1637).
-    let mut crop_divisor = effective_quality_divisor(quality, raw.cfa);
-    let mut camera_rgb = match raw.cfa {
-        crate::image::CfaPattern::LinearRgb => stage("sized_linearraw_decode", || {
-            linearize::linearraw_to_camera_rgb_cancellable(raw, cancel)
-        })?,
-        crate::image::CfaPattern::XTrans(_) => {
-            // X-Trans dispatch — see `develop.rs` for the rationale.
-            let mut mosaic = stage("sized_linearize", || {
-                linearize::sensor_linearize_cancellable(raw, cancel)
-            });
-            cancel.check()?;
-            // Hot/dead-pixel suppression (#1106) — see the unsized variant.
-            stage("sized_hot_pixel", || {
-                hot_pixel::apply(&mut mosaic, raw.cfa, model.hot_pixel_suppression)
-            });
-            lateral_ca(&mut mosaic, raw, model, cancel)?;
-            stage("sized_demosaic_xtrans", || match quality {
-                RenderQuality::Preview => {
-                    demosaic::xtrans_bilinear_cancellable(&mosaic, raw.cfa, cancel)
-                }
-                RenderQuality::Full | RenderQuality::Amaze | RenderQuality::Auto => {
-                    demosaic::markesteijn(&mosaic, raw.cfa)
-                }
-            })
-        }
-        _ => {
-            let mut mosaic = stage("sized_linearize", || {
-                linearize::sensor_linearize_cancellable(raw, cancel)
-            });
-            cancel.check()?;
-            // Hot/dead-pixel suppression (#1106) — see the unsized variant.
-            stage("sized_hot_pixel", || {
-                hot_pixel::apply(&mut mosaic, raw.cfa, model.hot_pixel_suppression)
-            });
-            lateral_ca(&mut mosaic, raw, model, cancel)?;
-            // #1637: when the requested long edge is at most half the sensor's,
-            // demosaic straight to HALF resolution (sensor/2) even for
-            // Full/Amaze. The full-res RGB buffer (~1.4 GB on a 100 MP sensor)
-            // is then never allocated — that buffer (held twice on a cold Auto
-            // open: render + auto-profile fit) is what jetsam-killed iOS on
-            // large RAWs. #4373: the half-size buffer is RCD reconstructed in
-            // 64-row bands and averaged per 2×2 quad (bit-identical to full
-            // RCD then quad average), not `half_res`'s CFA-sample binning, so
-            // a bounded Full preview keeps full-quality reconstruction while
-            // only per-worker band scratch exists. `crop_divisor` follows to 2
-            // so the DefaultCrop coords still land on the half-res buffer.
-            let sensor_le = mosaic.width.max(mosaic.height);
-            let demosaic_half =
-                quality != RenderQuality::Preview && max_long_edge.saturating_mul(2) <= sensor_le;
-            if demosaic_half {
-                crop_divisor = 2;
-            }
-            // Kernel choice via `bayer_kernel` (#3413); see the unsized
-            // variant. The `demosaic_half` short-circuit above outranks it:
-            // the bounded reconstruction is RCD whatever kernel the
-            // full-resolution path would pick.
-            stage("sized_demosaic", || {
-                if demosaic_half {
-                    return demosaic::rcd_quad_half_cancellable(&mosaic, raw.cfa, cancel);
-                }
-                let algo = crate::pipeline::bayer_kernel(quality, model, raw);
-                demosaic::camera_demosaic_cancellable(
-                    algo,
-                    &mosaic,
-                    raw.cfa,
-                    raw.as_shot_neutral,
-                    crate::sensor_gain_maps::ClipGainContext::new(raw, (0, 0), 1),
-                    cancel,
-                )
-            })
-        }
+    // post-demosaic buffer. The Bayer arm drops to half-res demosaic for a
+    // small target (#1637), so the divisor follows to 2.
+    let bayer = !matches!(
+        raw.cfa,
+        crate::image::CfaPattern::LinearRgb | crate::image::CfaPattern::XTrans(_)
+    );
+    let demosaic_half = bayer && super::sensor_share::demosaics_half(raw, quality, max_long_edge);
+    let crop_divisor = if demosaic_half {
+        2
+    } else {
+        effective_quality_divisor(quality, raw.cfa)
     };
-    cancel.check()?;
-
-    // Match full develop: reconstruct sensor clipping before lens gain,
-    // warp, or downsampling mixes the clipped channels (#3633).
-    if raw.baseline_exposure.abs() > 1e-4 {
-        stage("sized_baseline_exposure", || {
-            let be_gain = raw.baseline_exposure.exp2();
-            camera_rgb.pixels.par_iter_mut().for_each(|p| {
-                p[0] *= be_gain;
-                p[1] *= be_gain;
-                p[2] *= be_gain;
-            });
-        });
-    }
-    dump_after("00a_baseline_exposure", &camera_rgb);
-    cancel.check()?;
-
-    // WB pre-gain (mirrors the unsized variant — see comment there).
-    stage("sized_white_balance::apply_pre_gain", || {
-        white_balance::apply_pre_gain(&mut camera_rgb, raw.as_shot_neutral)
-    });
-    stage("sized_highlight_recovery", || {
-        super::tile::recover_full_frame(&mut camera_rgb, raw, model, crop_divisor, cancel)
+    let mut camera_rgb = super::sensor_share::decoded(raw, model, demosaic_half, || {
+        sized_sensor(raw, model, quality, demosaic_half, crop_divisor, cancel)
     })?;
-    dump_after("00b_highlight_recovery", &camera_rgb);
+    cancel.check()?;
 
     // Stage 2a (#1695): OpcodeList3 still precedes DefaultCrop, so its
     // coordinates remain relative to the original ActiveArea.
@@ -413,6 +330,112 @@ pub(crate) fn develop_sized_camera(
         profile_source,
         whites_anchor_ev,
     })
+}
+
+/// The sensor stages of the sized decode: linearize and demosaic (half
+/// resolution when `demosaic_half`), baseline exposure, as-shot WB pre-gain
+/// and sensor highlight recovery. A [`super::sensor_share::SensorShare`] keeps
+/// this buffer for the next develop of the same RAW.
+fn sized_sensor(
+    raw: &RawImage,
+    model: &AdjustmentModel,
+    quality: RenderQuality,
+    demosaic_half: bool,
+    crop_divisor: u32,
+    cancel: CancelToken<'_>,
+) -> Result<crate::image::Image> {
+    let mut camera_rgb = match raw.cfa {
+        crate::image::CfaPattern::LinearRgb => stage("sized_linearraw_decode", || {
+            linearize::linearraw_to_camera_rgb_cancellable(raw, cancel)
+        })?,
+        crate::image::CfaPattern::XTrans(_) => {
+            // X-Trans dispatch — see `develop.rs` for the rationale.
+            let mut mosaic = stage("sized_linearize", || {
+                linearize::sensor_linearize_cancellable(raw, cancel)
+            });
+            cancel.check()?;
+            // Hot/dead-pixel suppression (#1106) — see the unsized variant.
+            stage("sized_hot_pixel", || {
+                hot_pixel::apply(&mut mosaic, raw.cfa, model.hot_pixel_suppression)
+            });
+            lateral_ca(&mut mosaic, raw, model, cancel)?;
+            stage("sized_demosaic_xtrans", || match quality {
+                RenderQuality::Preview => {
+                    demosaic::xtrans_bilinear_cancellable(&mosaic, raw.cfa, cancel)
+                }
+                RenderQuality::Full | RenderQuality::Amaze | RenderQuality::Auto => {
+                    demosaic::markesteijn(&mosaic, raw.cfa)
+                }
+            })
+        }
+        _ => {
+            let mut mosaic = stage("sized_linearize", || {
+                linearize::sensor_linearize_cancellable(raw, cancel)
+            });
+            cancel.check()?;
+            // Hot/dead-pixel suppression (#1106) — see the unsized variant.
+            stage("sized_hot_pixel", || {
+                hot_pixel::apply(&mut mosaic, raw.cfa, model.hot_pixel_suppression)
+            });
+            lateral_ca(&mut mosaic, raw, model, cancel)?;
+            // #1637: when the requested long edge is at most half the sensor's,
+            // demosaic straight to HALF resolution (sensor/2) even for
+            // Full/Amaze. The full-res RGB buffer (~1.4 GB on a 100 MP sensor)
+            // is then never allocated — that buffer (held twice on a cold Auto
+            // open: render + auto-profile fit) is what jetsam-killed iOS on
+            // large RAWs. #4373: the half-size buffer is RCD reconstructed in
+            // 64-row bands and averaged per 2×2 quad (bit-identical to full
+            // RCD then quad average), not `half_res`'s CFA-sample binning, so
+            // a bounded Full preview keeps full-quality reconstruction while
+            // only per-worker band scratch exists. `crop_divisor` follows to 2
+            // so the DefaultCrop coords still land on the half-res buffer.
+            // Kernel choice via `bayer_kernel` (#3413); see the unsized
+            // variant. The `demosaic_half` short-circuit above outranks it:
+            // the bounded reconstruction is RCD whatever kernel the
+            // full-resolution path would pick.
+            stage("sized_demosaic", || {
+                if demosaic_half {
+                    return demosaic::rcd_quad_half_cancellable(&mosaic, raw.cfa, cancel);
+                }
+                let algo = crate::pipeline::bayer_kernel(quality, model, raw);
+                demosaic::camera_demosaic_cancellable(
+                    algo,
+                    &mosaic,
+                    raw.cfa,
+                    raw.as_shot_neutral,
+                    crate::sensor_gain_maps::ClipGainContext::new(raw, (0, 0), 1),
+                    cancel,
+                )
+            })
+        }
+    };
+    cancel.check()?;
+
+    // Match full develop: reconstruct sensor clipping before lens gain,
+    // warp, or downsampling mixes the clipped channels (#3633).
+    if raw.baseline_exposure.abs() > 1e-4 {
+        stage("sized_baseline_exposure", || {
+            let be_gain = raw.baseline_exposure.exp2();
+            camera_rgb.pixels.par_iter_mut().for_each(|p| {
+                p[0] *= be_gain;
+                p[1] *= be_gain;
+                p[2] *= be_gain;
+            });
+        });
+    }
+    dump_after("00a_baseline_exposure", &camera_rgb);
+    cancel.check()?;
+
+    // WB pre-gain (mirrors the unsized variant — see comment there).
+    stage("sized_white_balance::apply_pre_gain", || {
+        white_balance::apply_pre_gain(&mut camera_rgb, raw.as_shot_neutral)
+    });
+    stage("sized_highlight_recovery", || {
+        super::tile::recover_full_frame(&mut camera_rgb, raw, model, crop_divisor, cancel)
+    })?;
+    dump_after("00b_highlight_recovery", &camera_rgb);
+    cancel.check()?;
+    Ok(camera_rgb)
 }
 
 fn develop_sized_after_colour(
