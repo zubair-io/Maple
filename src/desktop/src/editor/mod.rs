@@ -9,6 +9,7 @@ pub mod cpu;
 pub mod crop;
 mod crop_toolbar;
 mod crop_view;
+mod framing;
 mod header;
 pub mod histogram;
 pub mod history;
@@ -127,6 +128,12 @@ pub enum State {
     Failed(SharedString),
 }
 
+/// The frame on screen and the crop it pictures.
+pub struct Shown {
+    pub image: Arc<RenderImage>,
+    pub crop: Crop,
+}
+
 pub struct Editor {
     pub index: usize,
     pub photo: Photo,
@@ -136,7 +143,7 @@ pub struct Editor {
     /// The crop tool, while it is open.
     pub crop: Option<crop::CropTool>,
     pub state: State,
-    pub shown: Option<(Arc<RenderImage>, Phase)>,
+    pub shown: Option<Shown>,
     /// The slider a drag is moving, if any.
     pub dragging: Option<Control>,
     pub error: Option<SharedString>,
@@ -268,12 +275,7 @@ impl Editor {
     /// crop tool shows the whole photo, straightened, under its overlay.
     fn render_model(session: &Session, cropping: bool) -> AdjustmentModel {
         let mut model = session.document.model.clone();
-        if cropping {
-            model.crop = Crop {
-                angle: model.crop.angle,
-                ..Crop::IDENTITY
-            };
-        }
+        model.crop = framing::presented_crop(&model.crop, cropping);
         if needs_resolution(&model) {
             match session.imported_pair {
                 Some(pair) => apply_pair(&mut model, pair),
@@ -457,8 +459,11 @@ impl Editor {
             self.histogram_at = Some(Instant::now());
         }
         self.shown_generation = frame.generation;
-        let replaced = self.shown.replace((frame.image, frame.phase));
-        replaced.map(|(image, _)| image)
+        let replaced = self.shown.replace(Shown {
+            image: frame.image,
+            crop: frame.crop,
+        });
+        replaced.map(|shown| shown.image)
     }
 }
 

@@ -61,7 +61,7 @@ mod tests {
     };
 
     use super::*;
-    use crate::editor::{canvas::Source, view::placement};
+    use crate::editor::{canvas::Source, framing::framing};
 
     const WINDOW: (f32, f32) = (1444.0, 902.0);
     const RAIL: f32 = 120.0;
@@ -86,12 +86,24 @@ mod tests {
             (8192.0 * fit).round() as u32,
         );
         let frame = CropPresentation::new(&model.crop, full.0, full.1).dims;
-        let (left, top) = placement(frame, canvas).expect("a sharp frame is drawn 1:1");
+        let image = framing(
+            frame,
+            Some(&model.crop),
+            &model.crop,
+            Some(source.display),
+            canvas,
+        )
+        .image;
+        assert_eq!(
+            (image.width, image.height),
+            (f64::from(frame.0), f64::from(frame.1)),
+            "a sharp frame is drawn 1:1"
+        );
         (
-            room.left + left as f32 / scale,
-            room.top + top as f32 / scale,
-            frame.0 as f32 / scale,
-            frame.1 as f32 / scale,
+            room.left + image.x as f32 / scale,
+            room.top + image.y as f32 / scale,
+            image.width as f32 / scale,
+            image.height as f32 / scale,
         )
     }
 
