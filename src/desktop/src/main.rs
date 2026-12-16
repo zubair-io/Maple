@@ -9,6 +9,7 @@ use maple_desktop::{
     icons::Icons,
     probe::Probe,
     settings::{settings_folder, SettingsStore},
+    window_color,
 };
 
 const FONTS: [&[u8]; 4] = [
@@ -99,6 +100,7 @@ fn main() {
                     ..Default::default()
                 },
                 move |window, cx| {
+                    window_color::tag_srgb(window);
                     cx.new(|cx| {
                         let mut browser = Browser::new(probe, settings, window, cx);
                         if let Some(folder) = folder.or_else(|| browser.last_folder()) {

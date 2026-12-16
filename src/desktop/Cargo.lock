@@ -3411,14 +3411,18 @@ dependencies = [
  "maple-browse",
  "maple-gpu-preview",
  "maple-sidecar",
+ "objc2 0.6.5",
+ "objc2-core-graphics",
  "pollster",
  "raw-core",
  "raw-gpu",
+ "raw-window-handle",
  "rawler",
  "serde",
  "serde_json",
  "tempfile",
  "wgpu 23.0.1",
+ "windows 0.58.0",
 ]
 
 [[package]]
@@ -3428,7 +3432,6 @@ dependencies = [
  "raw-core",
  "raw-gpu",
  "wgpu 23.0.1",
- "windows 0.58.0",
 ]
 
 [[package]]

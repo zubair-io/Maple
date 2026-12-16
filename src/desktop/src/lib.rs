@@ -29,5 +29,6 @@ pub mod settings;
 mod sidebar;
 pub mod theme;
 pub mod tiles;
+pub mod window_color;
 mod window_controls;
 mod zoom;
