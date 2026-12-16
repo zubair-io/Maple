@@ -191,7 +191,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     container:
-      image: ${{ matrix.container }}
+      image: public.ecr.aws/docker/library/${{ matrix.container }}
       # Flatpak's bubblewrap sandbox creates mount and PID namespaces, which
       # Docker's default seccomp and capability set forbid. The container is
       # disposable, so it runs privileged for the Flatpak rows only.
