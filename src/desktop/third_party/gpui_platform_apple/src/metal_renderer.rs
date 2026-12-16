@@ -3,7 +3,7 @@ use anyhow::{Context as _, Result};
 use block2::RcBlock;
 use gpui::{
     AtlasTextureId, Bounds, ContentMask, DevicePixels, PaintSurface, PaintedPath, PrimitiveBatch,
-    ScaledPixels, Scene, Size, quad_depth, quad_depth_scale, size,
+    ScaledPixels, Scene, Size, SurfaceRelease, quad_depth, quad_depth_scale, size,
 };
 #[cfg(any(test, feature = "bench-support", feature = "test-support"))]
 use image::RgbaImage;
@@ -145,6 +145,8 @@ pub struct MetalRenderer {
     depth_test_state: Retained<ProtocolObject<dyn MTLDepthStencilState>>,
     depth_texture: Option<Retained<ProtocolObject<dyn MTLTexture>>>,
     instance_buffer_pool: Arc<Mutex<InstanceBufferPool>>,
+    /// Release lists of frames the GPU has finished, reused so drawing allocates none.
+    release_lists: Arc<Mutex<Vec<Vec<SurfaceRelease>>>>,
     sprite_atlas: Arc<MetalAtlas>,
     core_video_texture_cache: CFRetained<CVMetalTextureCache>,
     /// Offscreen render target reused across `render_scene` calls when
@@ -422,6 +424,7 @@ impl MetalRenderer {
             depth_test_state,
             depth_texture: None,
             instance_buffer_pool,
+            release_lists: Arc::default(),
             sprite_atlas,
             core_video_texture_cache,
             #[cfg(any(test, feature = "bench-support", feature = "test-support"))]
@@ -557,25 +560,34 @@ impl MetalRenderer {
         let instance_buffer_pool = self.instance_buffer_pool.clone();
         let atlas_frame = self.sprite_atlas.begin_frame();
         // Shared surfaces go back to their producers once this frame's reads are done.
-        let releases: Vec<_> = scene
-            .surfaces
-            .iter()
-            .filter_map(|surface| surface.release.clone())
-            .collect();
-        let frame_resources = Cell::new(Some((writer.finish(), surface_textures, atlas_frame)));
+        let release_lists = self.release_lists.clone();
+        let mut releases = release_lists.lock().pop().unwrap_or_default();
+        releases.extend(
+            scene
+                .surfaces
+                .iter()
+                .filter_map(|surface| surface.release.clone()),
+        );
+        let frame_resources = Cell::new(Some((
+            writer.finish(),
+            surface_textures,
+            atlas_frame,
+            releases,
+        )));
         let block = RcBlock::new(
             move |_: ptr::NonNull<ProtocolObject<dyn MTLCommandBuffer>>| {
-                if let Some((instance_buffer, surface_textures, atlas_frame)) =
+                if let Some((instance_buffer, surface_textures, atlas_frame, mut releases)) =
                     frame_resources.take()
                 {
                     drop(atlas_frame);
                     drop(surface_textures);
                     instance_buffer_pool.lock().release(instance_buffer);
-                }
-                for release in &releases {
-                    release
-                        .released
-                        .fetch_max(release.value, std::sync::atomic::Ordering::Release);
+                    for release in releases.drain(..) {
+                        release
+                            .released
+                            .fetch_max(release.value, std::sync::atomic::Ordering::Release);
+                    }
+                    release_lists.lock().push(releases);
                 }
             },
         );
