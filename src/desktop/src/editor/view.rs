@@ -203,12 +203,19 @@ impl Browser {
         let standin = self.editor_standin();
         let rail = self.rail(cx);
         let room_left = self.rail_reach();
-        let Some(editor) = self.editor.as_mut() else {
-            return div().into_any_element();
-        };
         let viewport = window.viewport_size();
         let scale = window.scale_factor();
         let room_width = (f32::from(viewport.width) - room_left - controls_width()).max(1.0);
+        let crop_layer = self.crop_layer(
+            raw_core::canvas::Size::new(
+                f64::from(room_width),
+                f64::from(f32::from(viewport.height)),
+            ),
+            cx,
+        );
+        let Some(editor) = self.editor.as_mut() else {
+            return div().into_any_element();
+        };
         let canvas_px = (
             (room_width * scale) as u32,
             (f32::from(viewport.height) * scale) as u32,
@@ -253,7 +260,8 @@ impl Browser {
             .bottom_0()
             .left(px(room_left))
             .w(px(room_width))
-            .child(body);
+            .child(body)
+            .children(crop_layer);
         div()
             .id("editor")
             .relative()
@@ -264,9 +272,16 @@ impl Browser {
             .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, window, cx| {
                 this.drag_slider(event, window, cx)
             }))
+            .on_mouse_move(
+                cx.listener(|this, event: &MouseMoveEvent, _, cx| this.drag_crop(event, cx)),
+            )
             .on_mouse_up(
                 MouseButton::Left,
                 cx.listener(|this, _, _, cx| this.end_slider_drag(cx)),
+            )
+            .on_mouse_up(
+                MouseButton::Left,
+                cx.listener(|this, _, _, cx| this.release_crop_gesture(cx)),
             )
             .child(canvas)
             .child(rail)

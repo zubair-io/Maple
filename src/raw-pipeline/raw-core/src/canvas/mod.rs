@@ -13,6 +13,7 @@
 //! pixels per image pixel, with `0` meaning fit-to-viewport.
 
 mod crop;
+mod crop_aspect;
 mod geometry;
 mod mapping;
 mod native_detail;
@@ -29,8 +30,9 @@ mod zoom_rules;
 pub use crop::{
     centered_crop_for_aspect, crop_rect_in_view, fit_footprint, hit_test_handle, move_crop,
     resize_crop, view_point_to_normalized, CropEdges, CropHandle, CropResizeOptions,
-    MIN_CROP_FRACTION,
+    CROP_HANDLE_TOLERANCE, MIN_CROP_FRACTION,
 };
+pub use crop_aspect::{CropAspectPreset, CropAspectRatio, CROP_ASPECT_PRESETS};
 pub use geometry::{Insets, Point, Rect, Size};
 pub use mapping::{CanvasMath, MAX_TEXTURE_EDGE};
 pub use native_detail::{

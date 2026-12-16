@@ -3,7 +3,7 @@ use super::{
 };
 use crate::controls::Control;
 use crate::{ColorLabel, Culling, Flag, SidecarError};
-use raw_core::types::adjustment::{AdjustmentModel, Profile, WbScaleVersion, WbSource};
+use raw_core::types::adjustment::{AdjustmentModel, Crop, Profile, WbScaleVersion, WbSource};
 use roxmltree::Document;
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -170,6 +170,7 @@ fn attributes(
     if model.auto_exposure == raw_core::types::adjustment::AutoExposureMode::Off {
         attrs.insert("papp:AutoExposure".into(), "Off".into());
     }
+    crop_attributes(&model.crop, &mut attrs);
     if culling.rating > 0 {
         attrs.insert("xmp:Rating".into(), culling.rating.to_string());
     }
@@ -186,6 +187,27 @@ fn attributes(
         attrs.insert("papp:ColorLabel".into(), label.word().into());
     }
     Ok(attrs)
+}
+
+/// The canonical crop group: the rect only when it trims the frame, the angle on its own
+/// when the photo is straightened, nothing at identity.
+fn crop_attributes(crop: &Crop, attrs: &mut BTreeMap<String, String>) {
+    let trims = crop.top != 0.0 || crop.left != 0.0 || crop.bottom != 1.0 || crop.right != 1.0;
+    if trims {
+        attrs.insert("crs:HasCrop".into(), "True".into());
+        for (key, edge) in [
+            ("crs:CropTop", crop.top),
+            ("crs:CropLeft", crop.left),
+            ("crs:CropBottom", crop.bottom),
+            ("crs:CropRight", crop.right),
+        ] {
+            attrs.insert(key.into(), format!("{edge:.6}"));
+        }
+        attrs.insert("crs:CropConstrainToWarp".into(), "0".into());
+    }
+    if crop.angle != 0.0 {
+        attrs.insert("crs:CropAngle".into(), format!("{:.6}", crop.angle));
+    }
 }
 
 /// `xmp:Label` belongs to its author (#4403). It goes only when the user changed the
@@ -229,6 +251,13 @@ fn owned(key: &str, authored_wb: bool) -> bool {
                 | "papp:ColorLabel"
                 | "papp:WbScaleVersion"
                 | "papp:RetouchFrameVersion"
+                | "crs:HasCrop"
+                | "crs:CropTop"
+                | "crs:CropLeft"
+                | "crs:CropBottom"
+                | "crs:CropRight"
+                | "crs:CropAngle"
+                | "crs:CropConstrainToWarp"
         )
         || (authored_wb
             && matches!(

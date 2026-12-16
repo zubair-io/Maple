@@ -48,6 +48,8 @@ icons!(
     "undo",
     "redo",
     "auto_fix_high",
+    "crop",
+    "straighten",
 );
 
 pub struct Icons;
