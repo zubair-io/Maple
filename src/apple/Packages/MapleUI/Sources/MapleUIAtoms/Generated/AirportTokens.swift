@@ -146,4 +146,15 @@ public enum AirportTokens {
         public static let blue = "#0a84ff"
         public static let strength: Double = 0.7
     }
+
+    public enum HslBand {
+        public static let red = "#c4493a"
+        public static let orange = "#e8a33d"
+        public static let yellow = "#e3d24a"
+        public static let green = "#3fae6a"
+        public static let aqua = "#45b6c4"
+        public static let blue = "#3b6fb0"
+        public static let purple = "#8a6bc4"
+        public static let magenta = "#c64fb0"
+    }
 }

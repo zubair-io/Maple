@@ -198,6 +198,18 @@ pub const AIRPORT_HISTOGRAM: &[(&str, &str)] = &[
 
 pub const AIRPORT_HISTOGRAM_STRENGTH: f64 = 0.7;
 
+/// The HSL mixer's band swatches, in `stages::hsl::HUE_CENTERS_DEG` order.
+pub const AIRPORT_HSL_BANDS: &[(&str, &str)] = &[
+    ("red", "#c4493a"),
+    ("orange", "#e8a33d"),
+    ("yellow", "#e3d24a"),
+    ("green", "#3fae6a"),
+    ("aqua", "#45b6c4"),
+    ("blue", "#3b6fb0"),
+    ("purple", "#8a6bc4"),
+    ("magenta", "#c64fb0"),
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -263,6 +275,20 @@ mod tests {
             );
         }
         assert!((0.0..=1.0).contains(&AIRPORT_HISTOGRAM_STRENGTH));
+    }
+
+    #[test]
+    fn hsl_bands_follow_the_stage_and_are_lowercase_hex() {
+        assert_eq!(
+            AIRPORT_HSL_BANDS.len(),
+            crate::stages::hsl::HUE_CENTERS_DEG.len()
+        );
+        for (_, v) in AIRPORT_HSL_BANDS {
+            assert!(
+                v.len() == 7 && v.starts_with('#') && *v == v.to_lowercase(),
+                "{v}"
+            );
+        }
     }
 
     #[test]
