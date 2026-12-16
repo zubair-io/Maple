@@ -1,12 +1,17 @@
-//! The copy-back backend: the production resident preview (`maple-gpu-preview`)
-//! presents each tick into a BGRA8 texture sized for the viewport, which is copied
-//! into double-buffered staging and handed to GPUI as an image. Each phase keeps its
-//! own resident session, so a drag never reopens the refine session or vice versa.
+//! The GPU backend: the production resident preview (`maple-gpu-preview`) presents
+//! each tick into a BGRA8 texture sized for the viewport, which is copied into
+//! double-buffered staging and handed to GPUI as an image. Each phase keeps its own
+//! resident session, so a drag never reopens the refine session or vice versa.
+//!
+//! On macOS a drag tick skips the copy: it presents into a surface the window draws
+//! as it is (#6533). The refine frame is still read back, for the histogram.
 use std::{sync::Arc, time::Instant};
 
 use maple_gpu_preview::GpuPreview;
 use raw_gpu::{CancelToken, GpuContext};
 
+#[cfg(target_os = "macos")]
+use super::canvas::{FrameTimes, Pixels};
 use super::{
     canvas::{EditorCanvas, Frame, Phase, Request, Source},
     cpu::CpuCanvas,
@@ -24,6 +29,11 @@ struct Live {
 }
 
 pub struct CopyBack {
+    // Declared before `ctx` so it drops first: its textures wrap the device's resources.
+    /// Unopened until the first drag tick, and again after one fails to open; `Err` only
+    /// for [`CopyBack::read_back_only`].
+    #[cfg(target_os = "macos")]
+    surfaces: Option<Result<super::surface::SharedTarget, String>>,
     ctx: GpuContext,
     source: Arc<Source>,
     fast: Option<Live>,
@@ -44,6 +54,8 @@ impl CopyBack {
         let ctx = GpuContext::new_blocking()?;
         let info = ctx.adapter.get_info();
         Ok(Self {
+            #[cfg(target_os = "macos")]
+            surfaces: None,
             adapter: format!("{} ({:?})", info.name, info.backend),
             ctx,
             cpu: CpuCanvas::new(source.clone()),
@@ -57,6 +69,54 @@ impl CopyBack {
 
     pub fn adapter(&self) -> &str {
         &self.adapter
+    }
+
+    /// Reads every frame back, drag ticks too: the benchmark's baseline.
+    pub fn read_back_only(self) -> Self {
+        #[cfg(target_os = "macos")]
+        return Self {
+            surfaces: Some(Err("reading every frame back".into())),
+            ..self
+        };
+        #[cfg(not(target_os = "macos"))]
+        self
+    }
+
+    /// Whether drag ticks may reach the window without a copy: on macOS, unless
+    /// [`Self::read_back_only`].
+    pub fn draws_surfaces(&self) -> bool {
+        #[cfg(target_os = "macos")]
+        return !matches!(self.surfaces, Some(Err(_)));
+        #[cfg(not(target_os = "macos"))]
+        false
+    }
+}
+
+/// Presents a drag tick into a surface the window draws; `None` when none could be
+/// opened, so the tick is read back and the next one tries again.
+#[cfg(target_os = "macos")]
+fn present_surface(
+    ctx: &GpuContext,
+    surfaces: &mut Option<Result<super::surface::SharedTarget, String>>,
+    preview: &GpuPreview,
+    developed: maple_gpu_preview::Developed,
+) -> Result<Option<super::surface::Surface>, String> {
+    let dims = preview.target().dims();
+    let stale = matches!(surfaces, Some(Ok(target)) if target.dims() != dims);
+    if surfaces.is_none() || stale {
+        *surfaces = match super::surface::SharedTarget::new(ctx, dims) {
+            Ok(target) => Some(Ok(target)),
+            Err(reason) => {
+                crate::diag::log(format!("editor: a drag tick is read back: {reason}"));
+                None
+            }
+        };
+    }
+    match surfaces {
+        Some(Ok(target)) => target
+            .present(ctx, |texture| preview.present_into(ctx, developed, texture))
+            .map(Some),
+        _ => Ok(None),
     }
 }
 
@@ -138,12 +198,36 @@ impl EditorCanvas for CopyBack {
             return Ok(false);
         };
         let raw = source.raw.as_ref().expect("checked at open");
-        if !live
-            .preview
-            .render(ctx, raw, &source.bytes, &source.ext, &request.model, cancel)?
-        {
+        let Some(developed) =
+            live.preview
+                .develop(ctx, raw, &source.bytes, &source.ext, &request.model, cancel)?
+        else {
             return Ok(false);
+        };
+        #[cfg(target_os = "macos")]
+        if request.phase == Phase::Fast {
+            let developed_at = Instant::now();
+            if let Some(surface) =
+                present_surface(ctx, &mut self.surfaces, &live.preview, developed)?
+            {
+                let frame = Frame {
+                    pixels: Pixels::Surface(surface),
+                    size: live.preview.target().dims(),
+                    phase: request.phase,
+                    generation: request.generation,
+                    issued: request.issued,
+                    times: FrameTimes {
+                        submit_ms: ms(developed_at - started),
+                        ready_ms: ms(developed_at.elapsed()),
+                        unpad_ms: 0.0,
+                    },
+                };
+                self.displaced = newest(self.displaced.take(), Some(Finished { sequence, frame }));
+                return Ok(true);
+            }
         }
+        live.preview
+            .present_into(ctx, developed, live.preview.target())?;
         // A crop reopens the session with a new size; its readback follows.
         if live.readback.size() != live.preview.target().dims() {
             live.readback = Readback::new(ctx, live.preview.target().dims());
@@ -194,6 +278,11 @@ impl EditorCanvas for CopyBack {
             .fold(self.displaced.take(), newest)
             .map(|finished| finished.frame))
     }
+}
+
+#[cfg(target_os = "macos")]
+fn ms(duration: std::time::Duration) -> f64 {
+    duration.as_secs_f64() * 1000.0
 }
 
 fn newest(a: Option<Finished>, b: Option<Finished>) -> Option<Finished> {

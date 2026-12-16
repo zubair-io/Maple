@@ -1,5 +1,6 @@
-//! The copy-back canvas on a real GPU: frames fit the viewport, arrive in BGRA
-//! order, and the newest request wins. Skips where the machine has no adapter.
+//! The GPU canvas on a real GPU: frames fit the viewport, arrive in BGRA order, the
+//! newest request wins, and on macOS drag ticks reach the window without a copy.
+//! Skips where the machine has no adapter.
 use std::{
     path::Path,
     sync::{Arc, Mutex, MutexGuard},
@@ -63,8 +64,16 @@ fn develop(canvas: &mut dyn EditorCanvas, request: &Request) -> Frame {
         .expect("a frame is ready after waiting")
 }
 
+fn bytes(frame: &Frame) -> &[u8] {
+    frame
+        .pixels
+        .image()
+        .and_then(|image| image.as_bytes(0))
+        .expect("frame has pixels on the CPU")
+}
+
 fn mean_bgra(frame: &Frame) -> [f64; 3] {
-    let bytes = frame.image.as_bytes(0).expect("frame has pixels");
+    let bytes = bytes(frame);
     let pixels = (bytes.len() / 4) as f64;
     let sum = bytes.as_chunks::<4>().0.iter().fold([0u64; 3], |acc, px| {
         [
@@ -79,9 +88,10 @@ fn mean_bgra(frame: &Frame) -> [f64; 3] {
 #[test]
 fn frames_fit_the_viewport_for_each_phase() {
     let source = source();
-    let Some((_turn, mut canvas)) = canvas(&source) else {
+    let Some((_turn, canvas)) = canvas(&source) else {
         return;
     };
+    let mut canvas = canvas.read_back_only();
     let refine = request(Phase::Refine, 1, 0.0);
     let edge = source.viewport_edge(&refine.model, refine.viewport);
     let native = source.display.0.max(source.display.1);
@@ -93,9 +103,39 @@ fn frames_fit_the_viewport_for_each_phase() {
             phase.edge(edge).min(native),
             "{phase:?} long edge"
         );
-        let bytes = frame.image.as_bytes(0).expect("frame has pixels");
-        assert_eq!(bytes.len(), (frame.size.0 * frame.size.1 * 4) as usize);
+        assert_eq!(
+            bytes(&frame).len(),
+            (frame.size.0 * frame.size.1 * 4) as usize
+        );
     }
+}
+
+/// Frames no window ever draws never release their surfaces; drag ticks still skip
+/// the copy, on fresh surfaces. Refine frames are always read back.
+#[cfg(target_os = "macos")]
+#[test]
+fn drag_ticks_skip_the_copy_even_when_no_surface_is_released() {
+    let source = source();
+    let Some((_turn, mut canvas)) = canvas(&source) else {
+        return;
+    };
+    let surfaces: Vec<bool> = (1..=6)
+        .map(|generation| {
+            let frame = develop(&mut canvas, &request(Phase::Fast, generation, 0.0));
+            frame.pixels.image().is_none()
+        })
+        .collect();
+    assert!(canvas.draws_surfaces());
+    assert_eq!(surfaces, [true; 6]);
+    let refine = develop(&mut canvas, &request(Phase::Refine, 5, 0.0));
+    assert_eq!(
+        bytes(&refine).len(),
+        (refine.size.0 * refine.size.1 * 4) as usize
+    );
+    assert!(!CopyBack::open(source.clone())
+        .expect("the GPU opened once already")
+        .read_back_only()
+        .draws_surfaces());
 }
 
 #[test]

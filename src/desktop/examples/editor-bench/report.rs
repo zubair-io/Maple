@@ -10,12 +10,17 @@ pub struct Tick {
     pub phase: Phase,
     pub width: u32,
     pub height: u32,
+    /// Drawn from the GPU's texture, without a copy.
+    pub surface: bool,
     #[serde(flatten)]
     pub times: FrameTimes,
     /// Posting the edit to its frame reaching the UI thread.
     pub received_ms: f64,
     /// Posting the edit to the window having drawn its frame (GPU), or the whole develop (CPU).
     pub present_ms: f64,
+    /// The UI thread's first paint of the frame: GPUI's upload of a read-back image.
+    /// `None` for a frame never painted (an empty canvas).
+    pub paint_ms: Option<f64>,
 }
 
 impl Tick {
@@ -24,9 +29,11 @@ impl Tick {
             phase: frame.phase,
             width: frame.size.0,
             height: frame.size.1,
+            surface: frame.pixels.image().is_none(),
             times: frame.times,
             received_ms: received.as_secs_f64() * 1000.0,
             present_ms: present.as_secs_f64() * 1000.0,
+            paint_ms: None,
         }
     }
 }
@@ -71,8 +78,8 @@ pub struct Report {
 struct Written<'a> {
     #[serde(flatten)]
     report: &'a Report,
-    fast: [(&'static str, Summary); 5],
-    refine: [(&'static str, Summary); 5],
+    fast: [(&'static str, Summary); 6],
+    refine: [(&'static str, Summary); 6],
     cpu_develop_ms: Summary,
     ticks: &'a [Tick],
     cpu: &'a [Tick],
@@ -87,21 +94,22 @@ impl Report {
         }
     }
 
-    fn phase(&self, phase: Phase) -> [(&'static str, Summary); 5] {
-        let pick = |field: fn(&Tick) -> f64| {
+    fn phase(&self, phase: Phase) -> [(&'static str, Summary); 6] {
+        let pick = |field: fn(&Tick) -> Option<f64>| {
             summary(
                 self.ticks
                     .iter()
                     .filter(|tick| tick.phase == phase)
-                    .map(field),
+                    .filter_map(field),
             )
         };
         [
-            ("submit_ms", pick(|t| t.times.submit_ms)),
-            ("ready_ms", pick(|t| t.times.ready_ms)),
-            ("unpad_ms", pick(|t| t.times.unpad_ms)),
-            ("received_ms", pick(|t| t.received_ms)),
-            ("present_ms", pick(|t| t.present_ms)),
+            ("submit_ms", pick(|t| Some(t.times.submit_ms))),
+            ("ready_ms", pick(|t| Some(t.times.ready_ms))),
+            ("unpad_ms", pick(|t| Some(t.times.unpad_ms))),
+            ("received_ms", pick(|t| Some(t.received_ms))),
+            ("paint_ms", pick(|t| t.paint_ms)),
+            ("present_ms", pick(|t| Some(t.present_ms))),
         ]
     }
 
