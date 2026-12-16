@@ -326,6 +326,14 @@ impl Browser {
                 this.culling_ready = true;
                 culling::adopt_read(&mut this.culling, read, &this.changed_since_read);
                 this.refilter();
+                // A filtered grid was empty until now, so the cursor could not be scrolled to.
+                if let Some(index) = this
+                    .selection
+                    .cursor()
+                    .filter(|_| this.filter != GridFilter::All)
+                {
+                    this.scroll_to_photo(index);
+                }
                 cx.notify();
             });
         }));
