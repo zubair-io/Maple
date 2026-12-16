@@ -21,13 +21,6 @@ pub const MIN_CROP_FRACTION: f64 = 0.05;
 /// radius (the web overlay's `HANDLE_TOLERANCE`).
 pub const CROP_HANDLE_TOLERANCE: f64 = 14.0;
 
-/// While the crop tool is open the photo and its overlay are inset together by the
-/// Mac's `EditorCropGeometry.insets`, in points: room for the floating header above,
-/// a handle margin on the other sides, and a gap clear of the side controls.
-pub const CROP_VIEW_TOP_INSET: f64 = 76.0;
-pub const CROP_HANDLE_MARGIN: f64 = 32.0;
-pub const CROP_CONTROLS_CLEARANCE: f64 = 16.0;
-
 /// Crop edges normalized to the display-oriented image, plus the straighten
 /// angle in degrees (positive = clockwise), which geometry never changes.
 #[derive(Clone, Copy, Debug, PartialEq)]

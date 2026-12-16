@@ -144,7 +144,7 @@ impl EditorCanvas for CopyBack {
         {
             return Ok(false);
         }
-        // A crop reopens the session with a new size; its readback follows.
+        // A new crop shape resizes the presented frame; its readback follows.
         if live.readback.size() != live.preview.target().dims() {
             live.readback = Readback::new(ctx, live.preview.target().dims());
         }

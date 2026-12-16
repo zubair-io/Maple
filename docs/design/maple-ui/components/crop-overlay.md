@@ -61,18 +61,28 @@ the crop, a frame, a rule-of-thirds grid and 12 pt corner dots.
 - Straighten, the aspect presets, Reset and Done are in the Crop Toolbar, which is reachable
   without the overlay.
 
+## Desktop
+
+The desktop editor (GPUI, `src/desktop`) matches Apple in these respects, which are not
+differences:
+
+- The mask, frame, grid and corner dots are the core renderer's primitives. GPUI paints them as
+  quads: the mask outside the crop becomes the four bands around it, and the dots become rounded
+  quads.
+- The handle elements, their labels and their identifiers are Apple's.
+- While the tool is open, the photo and the overlay are inset together by Apple's crop margins:
+  76 pt at the top, 32 pt past the rail and at the bottom, and 16 pt clear of the controls.
+- The overlay's hit area reaches one grab radius past the photo, so an edge that fills the room
+  can still be grabbed from just outside it.
+
 ## Platform differences
 
 These are kept on purpose; they are not gaps to close.
 
-- **Desktop drawing.** The desktop editor (GPUI, `src/desktop`) paints the core renderer's
-  primitives as GPUI quads: the mask outside the crop becomes the four bands around it, and the
-  corner dots become rounded quads. The handle elements, labels and identifiers are Apple's.
-  Its photo and overlay are inset together by Apple's crop margins (76 pt at the top, 32 pt on
-  the other sides, and 16 pt clear of the side controls).
 - **Desktop straighten.** GPUI cannot draw an image rotated, so the desktop editor does not
-  rotate the shown photo as Apple does. Each straighten tick presents the photo again from the
-  develop it already holds on the GPU, at the new angle, without developing it again.
-- **Desktop toolbar.** Beside the overlay, the desktop toolbar wraps its presets onto a second
-  row and puts Reset and Done on a row of their own below the straighten slider (see the Crop
-  Toolbar).
+  rotate the shown photo at fit as Apple does. Instead, each straighten tick draws the photo's
+  content rotated inside an upright frame of the photo's size, with the corners cut off. The GPU
+  develop chain still runs on every tick, but the photo is not developed again on the CPU or
+  uploaded again: the tick starts from the develop the GPU already holds.
+- **Desktop toolbar.** The desktop toolbar is laid out differently; see the
+  [Crop Toolbar](crop-toolbar.md).

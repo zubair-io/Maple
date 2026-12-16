@@ -125,6 +125,7 @@ impl Browser {
             },
         };
         let places = tool.places.clone();
+        let grab = CROP_HANDLE_TOLERANCE as f32;
         let surface = canvas(
             move |bounds, _, _| places.borrow_mut().overlay = Some(bounds),
             move |bounds: Bounds<Pixels>, _, window, _| {
@@ -145,8 +146,10 @@ impl Browser {
             },
         )
         .absolute()
-        .size_full();
-        let grab = CROP_HANDLE_TOLERANCE as f32;
+        .left(px(grab))
+        .top(px(grab))
+        .w(px(room.width as f32))
+        .h(px(room.height as f32));
         let handles = crop_handle_centers(input).map(|(handle, centre)| {
             let (name, label) = handle_name(handle);
             div()
@@ -154,17 +157,22 @@ impl Browser {
                 .role(Role::Group)
                 .aria_label(label)
                 .absolute()
-                .left(px(centre.x as f32 - grab))
-                .top(px(centre.y as f32 - grab))
+                .left(px(centre.x as f32))
+                .top(px(centre.y as f32))
                 .size(px(grab * 2.0))
         });
+        // The overlay reaches a grab radius past the photo, so a press just outside an
+        // edge that fills the room still lands on it and grabs that edge's handle.
         Some(
             div()
                 .id("editor-crop-overlay")
                 .role(Role::Group)
                 .aria_label("Crop and straighten")
                 .absolute()
-                .inset_0()
+                .top(px(-grab))
+                .left(px(-grab))
+                .w(px(room.width as f32 + 2.0 * grab))
+                .h(px(room.height as f32 + 2.0 * grab))
                 .on_mouse_down(
                     MouseButton::Left,
                     cx.listener(|this, event: &MouseDownEvent, _, cx| {

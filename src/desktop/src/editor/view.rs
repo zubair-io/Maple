@@ -1,8 +1,8 @@
 //! The editor screen, laid out as the Mac editor: the photo developed live on the
 //! canvas, with the filmstrip rail on the left, the floating header across the top,
 //! and the adjustments panel and tool dock floating on the right. The photo fits the
-//! room the rail, the header and the controls leave. Opened by Preview's pencil; Back or Esc
-//! returns to Preview.
+//! room the rail, the header and the controls leave. Opened by Preview's pencil; Back
+//! or Esc returns to Preview.
 use std::sync::Arc;
 
 use futures::StreamExt;

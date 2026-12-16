@@ -1,6 +1,6 @@
-//! The crop tool without a window: each gesture, preset and reset is one undo step, a
-//! gesture that changes nothing leaves no step and no save, even on close, and the crop reaches the
-//! photo's XMP sidecar through the canonical `crs:Crop*` keys.
+//! The crop tool without a window: each gesture, preset and reset is one undo step,
+//! a gesture that changes nothing leaves no step and no save, even on close, and the
+//! crop reaches the photo's XMP sidecar through the canonical `crs:Crop*` keys.
 use std::path::Path;
 
 use maple_desktop::{
@@ -219,4 +219,26 @@ fn a_press_while_a_gesture_is_open_ends_it_as_its_own_step() {
     assert!(editor.undo());
     assert_eq!(editor.crop_edges().map(|edges| edges.angle), Some(0.0));
     assert!(!editor.can_undo(), "two gestures, two steps");
+}
+
+#[test]
+fn a_press_just_outside_an_edge_that_fills_the_overlay_grabs_it() {
+    let folder = tempfile::tempdir().expect("temp folder");
+    let (mut editor, _) = opened(folder.path());
+    let footprint = fit_footprint(OVERLAY, editor.crop_image().expect("open"));
+    assert_eq!(footprint.y, 0.0, "the photo fills the overlay's height");
+    let above = |by: f64| Point::new(footprint.x + footprint.width / 2.0, footprint.y - by);
+    assert!(editor.press_crop(above(10.0), OVERLAY));
+    assert!(matches!(
+        editor.crop_held(),
+        Some(Held::Handle {
+            handle: CropHandle::Top,
+            ..
+        })
+    ));
+    editor.release_crop();
+    assert!(
+        !editor.press_crop(above(20.0), OVERLAY),
+        "past the grab radius"
+    );
 }

@@ -2,7 +2,7 @@
 //! tool is open: the aspect presets, the straighten slider with its readout, and Reset
 //! and Done. The presets wrap onto a second line rather than scroll sideways, and the
 //! slider has a row of its own so its track is as long as the other sliders'.
-use std::sync::Arc;
+use std::sync::{Arc, LazyLock};
 
 use gpui::{
     accesskit::Role, canvas, div, prelude::*, px, relative, AnyElement, Context, FontFeatures,
@@ -28,9 +28,8 @@ const THUMB: f32 = 12.0;
 const READOUT: f32 = 44.0;
 
 /// Digits of one width, so the readout holds still while the angle changes.
-fn tabular_digits() -> FontFeatures {
-    FontFeatures(Arc::new(vec![("tnum".into(), 1)]))
-}
+static TABULAR_DIGITS: LazyLock<FontFeatures> =
+    LazyLock::new(|| FontFeatures(Arc::new(vec![("tnum".into(), 1)])));
 
 impl Browser {
     pub(super) fn open_crop_tool(&mut self, cx: &mut Context<Self>) {
@@ -174,7 +173,7 @@ impl Browser {
                     .justify_end()
                     .text_size(px(11.0))
                     .text_color(theme.ink_muted)
-                    .font_features(tabular_digits())
+                    .font_features(TABULAR_DIGITS.clone())
                     .child(readout),
             );
         let can_reset = editor_state.can_reset_crop();

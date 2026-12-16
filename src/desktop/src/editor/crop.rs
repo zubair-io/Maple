@@ -41,13 +41,13 @@ pub enum Held {
     Straighten,
 }
 
-/// A gesture in progress: what it holds, the crop before it, and whether every edit
-/// before it had been saved.
+/// A gesture in progress: what it holds, the crop before it, and, when every edit
+/// before it had been handed to the saver, the generation that save carried.
 #[derive(Clone, Copy)]
 struct Gesture {
     held: Held,
     before: Crop,
-    was_saved: bool,
+    saved: Option<u64>,
 }
 
 pub struct CropTool {
@@ -256,7 +256,7 @@ impl Editor {
 
     /// Ends the gesture in progress: one undo step and a save, if it changed the crop.
     /// One that ends where it began leaves the editor as clean as it found it, so
-    /// closing writes nothing either.
+    /// closing writes nothing either, unless the save before it failed meanwhile.
     pub fn release_crop(&mut self) {
         let Some(gesture) = self.crop.as_mut().and_then(|tool| tool.held.take()) else {
             return;
@@ -266,7 +266,7 @@ impl Editor {
             .is_some_and(|session| session.document.model.crop != gesture.before);
         if changed {
             self.save();
-        } else if gesture.was_saved {
+        } else if gesture.saved == Some(self.saved_generation) {
             self.saved_generation = self.generation;
         }
     }
@@ -284,13 +284,13 @@ impl Editor {
         let Some(before) = self.session().map(|session| session.document.model.crop) else {
             return false;
         };
-        let was_saved = self.generation == self.saved_generation;
+        let saved = (self.generation == self.saved_generation).then_some(self.saved_generation);
         match self.crop.as_mut() {
             Some(tool) => {
                 tool.held = Some(Gesture {
                     held,
                     before,
-                    was_saved,
+                    saved,
                 });
                 true
             }
@@ -345,6 +345,55 @@ mod tests {
         };
         assert_eq!(crop_of(edges(&crop)), crop);
         assert_eq!(edges(&Crop::IDENTITY), CropEdges::full_frame(0.0));
+    }
+
+    fn opened_on_the_fixture(folder: &std::path::Path) -> Editor {
+        let fixture = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../test-fixtures/batch-transfer/source.dng");
+        std::fs::copy(fixture, folder.join("photo.dng")).expect("fixture copies");
+        let photo = crate::library::scan(folder)
+            .expect("folder lists")
+            .remove(0);
+        let mut editor = Editor::new(0, photo.clone());
+        editor.opened(super::super::Opened::read(&photo).expect("opens"), |_| true);
+        editor.set_viewport((640, 480));
+        editor.open_crop();
+        editor
+    }
+
+    /// Selects a preset (one saved edit), then straightens and back, with the preset's
+    /// save reported as `failed` while the slider is held.
+    fn still_straighten_over_a_save(failed: bool) -> Editor {
+        let folder = tempfile::tempdir().expect("temp folder");
+        let mut editor = opened_on_the_fixture(folder.path());
+        editor.select_aspect(2);
+        let saved = editor.saved_generation;
+        assert_eq!(
+            saved, editor.generation,
+            "the preset was handed to the saver"
+        );
+        editor.press_straighten(3.0);
+        if failed {
+            let _ = editor.adopt_saved(super::super::save::Saved {
+                sidecar: folder.path().join("photo.xmp"),
+                generation: saved,
+                result: Err("disk full".into()),
+            });
+        }
+        editor.drag_straighten_to(0.0);
+        editor.release_crop();
+        editor
+    }
+
+    #[test]
+    fn a_still_gesture_does_not_hide_a_save_that_failed_during_it() {
+        let clean = still_straighten_over_a_save(false);
+        assert_eq!(clean.saved_generation, clean.generation);
+        let owed = still_straighten_over_a_save(true);
+        assert_ne!(
+            owed.saved_generation, owed.generation,
+            "closing must save again"
+        );
     }
 
     #[test]

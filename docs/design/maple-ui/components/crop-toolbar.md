@@ -105,4 +105,5 @@ These are kept on purpose; they are not gaps to close.
 - **Desktop layout.** The desktop editor (GPUI, `src/desktop`) shows the toolbar in its 320 pt
   side panel. The presets wrap onto a second row instead of scrolling sideways. The straighten
   slider has a row of its own, so its track is as long as the other sliders' tracks, and Reset
-  and Done sit on a separate row below it. The slider has no double-click reset, as on Apple.
+  and Done sit on a separate row below it. Unlike Web, there is no double-click reset; Apple has
+  none either.

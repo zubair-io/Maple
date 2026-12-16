@@ -81,7 +81,12 @@ fn present_rgb(
 ) -> Vec<u8> {
     let target = PresentTexture::new(ctx, dims).unwrap();
     target.present(ctx, session, index, geometry).unwrap();
-    let (w, h) = dims;
+    read_target(ctx, &target)
+}
+
+/// A presented frame read back, as RGB bytes.
+fn read_target(ctx: &GpuContext, target: &PresentTexture) -> Vec<u8> {
+    let (w, h) = target.dims();
     let row_bytes = (w * 4).div_ceil(256) * 256;
     let readback = ctx.device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("geometry-test-present-readback"),
@@ -282,4 +287,49 @@ fn a_crop_or_straighten_presents_again_without_developing_again() {
             "{crop:?}"
         );
     }
+}
+
+#[test]
+fn a_straighten_presented_again_matches_a_fresh_open() {
+    let Ok(ctx) = GpuContext::new_blocking() else {
+        eprintln!("no GPU adapter, skipping");
+        return;
+    };
+    let bytes = SyntheticColorChart {
+        patch_size: 16,
+        guard: 2,
+        encoding: ChartEncoding::Camera,
+        ..Default::default()
+    }
+    .write_to_bytes();
+    let raw = raw_core::decode::decode_bytes(&bytes, "dng").unwrap();
+    let token = CancelToken::new();
+    let straightened = AdjustmentModel {
+        crop: Crop {
+            left: 0.1,
+            right: 0.8,
+            angle: 7.5,
+            ..Crop::IDENTITY
+        },
+        ..AdjustmentModel::default()
+    };
+    let mut held =
+        GpuPreview::open(&ctx, &raw, &bytes, "dng", &AdjustmentModel::default(), 2048).unwrap();
+    let mut fresh = GpuPreview::open(&ctx, &raw, &bytes, "dng", &straightened, 2048).unwrap();
+    for preview in [&mut held, &mut fresh] {
+        assert!(preview
+            .render(&ctx, &raw, &bytes, "dng", &straightened, &token)
+            .unwrap());
+    }
+    assert_eq!(
+        held.upload_count(),
+        1,
+        "the held develop was presented again"
+    );
+    assert_eq!(held.target().dims(), fresh.target().dims());
+    let worst = max_delta(
+        &read_target(&ctx, held.target()),
+        &read_target(&ctx, fresh.target()),
+    );
+    assert!(worst <= 1, "{worst} levels from a fresh open");
 }

@@ -2,9 +2,15 @@
 //! the floating chrome leaves visible: below the header, right of the rail and left of
 //! the controls. The crop tool insets the photo and its overlay together by the Mac's
 //! crop margins, so every handle stays clear of the chrome and can be grabbed.
-use raw_core::canvas::{CROP_CONTROLS_CLEARANCE, CROP_HANDLE_MARGIN, CROP_VIEW_TOP_INSET};
-
 use super::{chrome::controls_width, header::header_bottom};
+
+/// The crop tool's insets, the Mac's `EditorCropGeometry.insets`, in points.
+/// The top clears the floating header.
+const CROP_TOP: f32 = 76.0;
+/// Past the rail and at the bottom: room for a handle's grab zone.
+const CROP_HANDLE_MARGIN: f32 = 32.0;
+/// The gap kept clear of the side controls.
+const CROP_CONTROLS_CLEARANCE: f32 = 16.0;
 
 /// A rect in window points.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -28,12 +34,11 @@ pub fn canvas_room(window: (f32, f32), rail_reach: f32, cropping: bool) -> Room 
     let (width, height) = window;
     let right = width - controls_width();
     let (left, top, right, bottom) = if cropping {
-        let margin = CROP_HANDLE_MARGIN as f32;
         (
-            rail_reach + margin,
-            CROP_VIEW_TOP_INSET as f32,
-            right - CROP_CONTROLS_CLEARANCE as f32,
-            height - margin,
+            rail_reach + CROP_HANDLE_MARGIN,
+            CROP_TOP,
+            right - CROP_CONTROLS_CLEARANCE,
+            height - CROP_HANDLE_MARGIN,
         )
     } else {
         (rail_reach, header_bottom(), right, height)
