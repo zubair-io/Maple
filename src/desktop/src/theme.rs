@@ -1,8 +1,9 @@
 //! Airport 2 tokens from `raw_core::airport_tokens`, the single source every Maple shell reads.
 use gpui::Hsla;
 use raw_core::airport_tokens::{
-    AirportTheme, AIRPORT_INK_STEPS, AIRPORT_MARKER, AIRPORT_OVER_PHOTO, AIRPORT_PANORAMA,
-    AIRPORT_RADIUS, AIRPORT_SPACE, AIRPORT_THEMES,
+    AirportTheme, AIRPORT_EDITOR, AIRPORT_EDITOR_GLASS, AIRPORT_HISTOGRAM,
+    AIRPORT_HISTOGRAM_STRENGTH, AIRPORT_INK_STEPS, AIRPORT_MARKER, AIRPORT_OVER_PHOTO,
+    AIRPORT_PANORAMA, AIRPORT_RADIUS, AIRPORT_SPACE, AIRPORT_THEMES,
 };
 
 pub struct Theme {
@@ -29,6 +30,10 @@ pub struct Theme {
     pub bar: Hsla,
     /// The Mac toolbar's round glass buttons: ink at 12 % on base.
     pub glass: Hsla,
+    /// The editor's floating panel and tool dock: base at the editor glass strength.
+    pub editor_glass: Hsla,
+    /// The histogram's red, green and blue curves.
+    pub histogram: [Hsla; 3],
 }
 
 /// A colour the Apple app reads from `raw_core::ui_tokens`, generated into its `UITokens`.
@@ -102,6 +107,14 @@ impl Theme {
             star: ui_token("star"),
             bar: mix(colour(tokens.base), ink, 0.08),
             glass: mix(colour(tokens.base), ink, 0.12),
+            editor_glass: colour(tokens.base).opacity(AIRPORT_EDITOR_GLASS as f32),
+            histogram: ["red", "green", "blue"].map(|name| {
+                AIRPORT_HISTOGRAM
+                    .iter()
+                    .find(|(token, _)| *token == name)
+                    .map_or(gpui::black(), |(_, value)| colour(value))
+                    .opacity(AIRPORT_HISTOGRAM_STRENGTH as f32)
+            }),
         }
     }
 }
@@ -144,6 +157,13 @@ pub fn panorama(name: &str) -> f32 {
         .map_or(0.0, |(_, value)| f32::from(*value))
 }
 
+pub fn editor(name: &str) -> f32 {
+    AIRPORT_EDITOR
+        .iter()
+        .find(|(token, _)| *token == name)
+        .map_or(0.0, |(_, value)| f32::from(*value))
+}
+
 #[cfg(test)]
 mod tests {
     use super::colour;
@@ -162,5 +182,12 @@ mod tests {
         let theme = super::Theme::dark();
         assert!(theme.star.a == 1.0 && theme.star.l > 0.0);
         assert!(theme.error_text.a == 1.0 && theme.error_text.l > 0.0);
+    }
+
+    #[test]
+    fn the_editor_chrome_sizes_resolve() {
+        assert_eq!(super::editor("panel_width"), 320.0);
+        assert_eq!(super::editor("dock_width"), 64.0);
+        assert!(super::Theme::dark().editor_glass.a < 1.0);
     }
 }

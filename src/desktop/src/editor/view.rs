@@ -1,6 +1,8 @@
 //! The editor screen, laid out as the Mac editor: the photo developed live on the
-//! canvas, a floating header (Done, the file name), and the adjustments panel on the
-//! right. Opened by Preview's pencil; Done or Esc returns to Preview.
+//! canvas, with the filmstrip rail on the left, the floating header across the top,
+//! and the adjustments panel and tool dock floating on the right. The photo fits the
+//! room the rail and the controls leave. Opened by Preview's pencil; Back or Esc
+//! returns to Preview.
 use std::sync::Arc;
 
 use futures::StreamExt;
@@ -9,18 +11,12 @@ use gpui::{
     MouseMoveEvent, ObjectFit, RenderImage, Window,
 };
 
-use super::{render::Delivered, Editor, Event, Opened, State};
+use super::{chrome::controls_width, render::Delivered, Editor, Event, Opened, State};
 use crate::{
     app::{free, Browser, Mode, Preview},
     diag,
-    icons::icon,
-    preview::floating,
     tiles::Tile,
 };
-
-pub(crate) const PANEL_WIDTH: f32 = 300.0;
-const HEADER_HEIGHT: f32 = 44.0;
-const HEADER_MAX_WIDTH: f32 = 600.0;
 
 impl Browser {
     /// Opens the editor on the photo Preview shows.
@@ -33,6 +29,7 @@ impl Browser {
         };
         let mut editor = Editor::new(index, photo.clone());
         let (send, mut events) = futures::channel::mpsc::unbounded::<Event>();
+        editor.events = Some(send.clone());
         let read = cx
             .background_executor()
             .spawn(async move { Opened::read(&photo) });
@@ -72,14 +69,33 @@ impl Browser {
 
     /// Saves the last edit and returns to Preview.
     pub(crate) fn leave_editor(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.close_editor(window);
+        self.mode = Mode::Preview;
+        cx.notify();
+    }
+
+    fn close_editor(&mut self, window: &mut Window) {
         if let Some(mut editor) = self.editor.take() {
             if !editor.close() {
                 diag::log("editor: closed with a save still queued");
             }
             free(window, editor.shown.take().map(|(image, _)| image));
         }
-        self.mode = Mode::Preview;
-        cx.notify();
+    }
+
+    /// The rail's choice while editing: the current photo's edits are saved, and the
+    /// editor moves to the chosen one, as the Mac's filmstrip does.
+    pub(crate) fn edit_other(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
+        if self
+            .editor
+            .as_ref()
+            .is_some_and(|editor| editor.index == index)
+        {
+            return;
+        }
+        self.close_editor(window);
+        self.choose(index, crate::selection::Extend::Replace, window, cx);
+        self.edit(window, cx);
     }
 
     fn editor_event(&mut self, event: Event, window: &mut Window, cx: &mut Context<Self>) {
@@ -95,6 +111,7 @@ impl Browser {
                 editor.error = Some(error.into());
             }
             Event::WhiteBalanceEstimated(pair) => editor.adopt_estimate(pair),
+            Event::Auto(outcome) => editor.adopt_auto(*outcome),
             Event::Saved(saved) => {
                 let sidecar = saved.sidecar.clone();
                 match editor.adopt_saved(*saved) {
@@ -141,13 +158,16 @@ impl Browser {
         // Preview's image (or the grid's tile) stands in until the first frame is
         // developed, so opening the editor never goes black.
         let standin = self.editor_standin();
+        let rail = self.rail(cx);
+        let room_left = self.rail_reach();
         let Some(editor) = self.editor.as_mut() else {
             return div().into_any_element();
         };
         let viewport = window.viewport_size();
         let scale = window.scale_factor();
+        let room_width = (f32::from(viewport.width) - room_left - controls_width()).max(1.0);
         let canvas_px = (
-            ((f32::from(viewport.width) - PANEL_WIDTH).max(1.0) * scale) as u32,
+            (room_width * scale) as u32,
             (f32::from(viewport.height) * scale) as u32,
         );
         editor.set_viewport(canvas_px);
@@ -179,25 +199,25 @@ impl Browser {
             (None, _, Some(image)) => fitted(image),
             (None, _, None) => status("Developing\u{2026}".into(), theme.ink_muted),
         };
+        // Pinned to the room the chrome leaves, as Preview's layer is: in flow, the image
+        // sizes its height from its width and draws larger than the canvas, cut off below.
         let canvas = div()
             .id("editor-canvas")
             .role(Role::Image)
             .aria_label(format!("{}, editing", editor.photo.name))
+            .absolute()
+            .top_0()
+            .bottom_0()
+            .left(px(room_left))
+            .w(px(room_width))
+            .child(body);
+        div()
+            .id("editor")
             .relative()
             .flex_1()
             .min_w_0()
             .h_full()
             .bg(theme.base)
-            // Pinned to the canvas, as Preview's layer is: in flow, the image sizes its
-            // height from its width and draws larger than the canvas, cut off below.
-            .child(div().absolute().inset_0().child(body))
-            .child(self.editor_header(cx));
-        div()
-            .id("editor")
-            .flex_1()
-            .min_w_0()
-            .h_full()
-            .flex()
             .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, window, cx| {
                 this.drag_slider(event, window, cx)
             }))
@@ -206,7 +226,9 @@ impl Browser {
                 cx.listener(|this, _, _, cx| this.end_slider_drag(cx)),
             )
             .child(canvas)
-            .child(self.editor_panel(cx))
+            .child(rail)
+            .child(self.editor_controls(cx))
+            .child(self.editor_header(cx))
             .into_any_element()
     }
 
@@ -220,63 +242,6 @@ impl Browser {
                 _ => None,
             },
         }
-    }
-
-    /// Done and the file name, centred over the canvas as Preview's header is.
-    fn editor_header(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let ink = self.theme.ink;
-        let name = self
-            .editor
-            .as_ref()
-            .map(|editor| editor.photo.name.clone())
-            .unwrap_or_default();
-        div()
-            .absolute()
-            .top(px(8.0))
-            .left_0()
-            .right_0()
-            .flex()
-            .justify_center()
-            .child(
-                div()
-                    .w_full()
-                    .max_w(px(HEADER_MAX_WIDTH))
-                    .px(px(20.0))
-                    .flex()
-                    .gap(px(12.0))
-                    .child(
-                        floating(div().id("editor-done"), &self.theme)
-                            .role(Role::Button)
-                            .aria_label("Done editing")
-                            .size(px(HEADER_HEIGHT))
-                            .flex_none()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .rounded_full()
-                            .cursor_pointer()
-                            .on_click(
-                                cx.listener(|this, _, window, cx| this.leave_editor(window, cx)),
-                            )
-                            .child(icon("chevron_left", 22.0, ink)),
-                    )
-                    .child(
-                        floating(div().id("editor-filename"), &self.theme)
-                            .flex_1()
-                            .min_w_0()
-                            .h(px(HEADER_HEIGHT))
-                            .px(px(12.0))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .rounded_full()
-                            .font_weight(gpui::FontWeight::MEDIUM)
-                            .text_size(px(16.0))
-                            .child(div().truncate().child(name)),
-                    )
-                    // Balances Done, so the name sits at the canvas's centre.
-                    .child(div().size(px(HEADER_HEIGHT)).flex_none()),
-            )
     }
 }
 
