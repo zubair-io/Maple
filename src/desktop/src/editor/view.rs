@@ -119,9 +119,16 @@ impl Browser {
         let Some(edited) = edited else {
             return;
         };
-        for index in self.backed_by(sidecar).to_vec() {
-            self.culling[index].edited = edited;
-        }
+        let backing = self.backed_by(sidecar).to_vec();
+        crate::culling::change_local(
+            &mut self.culling,
+            &mut self.changed_since_read,
+            &backing,
+            |culling| crate::culling::Culling {
+                edited,
+                ..culling.clone()
+            },
+        );
         self.written_sidecars.insert(sidecar.to_path_buf());
         self.refilter();
     }
