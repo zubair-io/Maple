@@ -33,5 +33,6 @@ mod sidebar;
 pub mod theme;
 pub mod tiles;
 mod trash;
+pub mod window_color;
 mod window_controls;
 mod zoom;
