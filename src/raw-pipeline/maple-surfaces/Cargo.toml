@@ -8,5 +8,4 @@ description = "The photo grid as a GPU surface that any shell can host (#6556)."
 
 [dependencies]
 bytemuck = { version = "1", features = ["derive"] }
-maple-browse = { path = "../maple-browse" }
 wgpu = "23"

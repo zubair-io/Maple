@@ -2430,7 +2430,6 @@ name = "maple-surfaces"
 version = "0.1.0"
 dependencies = [
  "bytemuck",
- "maple-browse",
  "wgpu",
 ]
 
