@@ -30,7 +30,7 @@ pub(super) fn slider_inset() -> f32 {
     editor("panel_row_inset") + space(3)
 }
 
-fn track_width() -> f32 {
+pub(super) fn track_width() -> f32 {
     editor("panel_width") - 2.0 * slider_inset()
 }
 
@@ -73,24 +73,32 @@ impl Browser {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(control) = self.editor.as_ref().and_then(|editor| editor.dragging) else {
+        let dragging = self.editor.as_ref().and_then(|editor| editor.dragging);
+        let held = self.editor.as_ref().and_then(|editor| editor.curve.held);
+        if dragging.is_none() && held.is_none() {
             return;
-        };
+        }
         if event.pressed_button != Some(MouseButton::Left) {
             self.end_slider_drag(cx);
             return;
         }
-        self.slide_to(control, f32::from(event.position.x), window, cx);
+        match (held, dragging) {
+            (Some(held), _) => self.drag_curve_held(held, event.position, cx),
+            (None, Some(control)) => {
+                self.slide_to(control, f32::from(event.position.x), window, cx)
+            }
+            (None, None) => {}
+        }
     }
 
     pub(crate) fn end_slider_drag(&mut self, cx: &mut Context<Self>) {
         if let Some(editor) = self
             .editor
             .as_mut()
-            .filter(|editor| editor.dragging.is_some())
+            .filter(|editor| editor.dragging.is_some() || editor.curve.held.is_some())
         {
             editor.dragging = None;
-            editor.save();
+            editor.end_curve_gesture();
             cx.notify();
         }
     }
@@ -204,6 +212,11 @@ impl Browser {
                     .children(
                         (state.group == Group::Color)
                             .then(|| self.hsl_section(cx))
+                            .flatten(),
+                    )
+                    .children(
+                        (state.group == Group::Light)
+                            .then(|| self.curve_section(cx))
                             .flatten(),
                     ),
             )

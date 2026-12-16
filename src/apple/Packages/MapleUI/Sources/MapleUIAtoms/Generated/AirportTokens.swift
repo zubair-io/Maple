@@ -157,4 +157,10 @@ public enum AirportTokens {
         public static let purple = "#8a6bc4"
         public static let magenta = "#c64fb0"
     }
+
+    public enum ToneCurve {
+        public static let red = "#d1584a"
+        public static let green = "#5aa361"
+        public static let blue = "#4f7fc4"
+    }
 }

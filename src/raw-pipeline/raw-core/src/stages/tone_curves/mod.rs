@@ -38,10 +38,14 @@
 
 mod evaluator;
 mod parametric;
+mod plot;
 
 /// Canonical parametric plot geometry, emitted to each platform editor.
 pub use evaluator::REF_MAX;
 pub use parametric::{AXIS_MIDTONE, AXIS_TOP, AXIS_UNITS_PER_STOP, MIDGREY};
+pub use plot::{
+    parametric_axis_to_x, parametric_region_preview, parametric_splits, parametric_x_to_axis,
+};
 
 use evaluator::eval_curve_scene_linear;
 use parametric::build_parametric_curve;

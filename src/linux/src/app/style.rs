@@ -107,7 +107,7 @@ pub(super) fn tool_button(ui: &mut egui::Ui, group: &mut Group, item: Group) -> 
     };
     let stroke = egui::Stroke::new(1.5_f32, ink);
     match item {
-        Group::Light => {
+        Group::Light | Group::Curve => {
             ui.painter().circle_stroke(center, 3.0, stroke);
             for (x, y) in [
                 (0., -8.),

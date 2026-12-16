@@ -6,6 +6,11 @@ pub mod canvas;
 mod chrome;
 pub mod copy_back;
 pub mod cpu;
+mod curve;
+mod curve_edit;
+mod curve_plot;
+mod curve_splits;
+mod curve_view;
 mod header;
 pub mod histogram;
 pub mod history;
@@ -51,9 +56,13 @@ pub const SAVE_LIMIT: Duration = Duration::from_secs(3);
 /// The groups the Mac editor's tool dock switches the panel between.
 pub const GROUPS: [Group; 4] = [Group::Light, Group::Color, Group::Effects, Group::Detail];
 
-/// The Color group holds the HSL mixer, so its edits count there.
+/// Color holds the HSL mixer and Light the tone curve, so their edits count there.
 pub fn in_group(control: Control, group: Group) -> bool {
-    control.group() == group || (group == Group::Color && control.group() == Group::Hsl)
+    control.group() == group
+        || matches!(
+            (group, control.group()),
+            (Group::Color, Group::Hsl) | (Group::Light, Group::Curve)
+        )
 }
 
 pub fn group_name(group: Group) -> &'static str {
@@ -64,6 +73,7 @@ pub fn group_name(group: Group) -> &'static str {
         Group::Detail => "Detail",
         Group::Film => "Film",
         Group::Hsl => "HSL",
+        Group::Curve => "Tone Curve",
     }
 }
 
@@ -127,6 +137,8 @@ pub struct Editor {
     pub group: Group,
     /// The HSL band whose sliders the Color group shows, as an index into `HSL_BANDS`.
     pub hsl_band: usize,
+    /// The tone curve's shown family and channel, and the point or split a drag holds.
+    pub curve: curve::CurveState,
     pub state: State,
     pub shown: Option<(Arc<RenderImage>, Phase)>,
     /// The slider a drag is moving, if any.
@@ -155,6 +167,7 @@ impl Editor {
             photo,
             group: Group::Light,
             hsl_band: 0,
+            curve: curve::CurveState::default(),
             state: State::Opening,
             shown: None,
             dragging: None,
@@ -457,22 +470,24 @@ impl Editor {
         };
         session.document = document;
         self.dragging = None;
+        self.curve.held = None;
         self.generation += 1;
         self.request();
         self.save();
         true
     }
 
-    /// How many of a group's sliders are away from their default.
+    /// How many of a group's sliders, and for Light its drawn curves, are edited.
     pub fn edited_in(&self, group: Group) -> usize {
         self.session().map_or(0, |session| {
-            Control::ALL
+            let model = &session.document.model;
+            let sliders = Control::ALL
                 .iter()
                 .filter(|control| in_group(**control, group))
-                .filter(|control| {
-                    control.get(&session.document.model) != control.spec().default_f32
-                })
-                .count()
+                .filter(|control| control.get(model) != control.spec().default_f32)
+                .count();
+            let curves = (group == Group::Light).then(|| curve::edited_curves(model));
+            sliders + curves.unwrap_or(0)
         })
     }
 
