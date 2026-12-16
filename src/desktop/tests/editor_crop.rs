@@ -1,5 +1,5 @@
 //! The crop tool without a window: each gesture, preset and reset is one undo step, a
-//! gesture that changes nothing leaves no step and no save, and the crop reaches the
+//! gesture that changes nothing leaves no step and no save, even on close, and the crop reaches the
 //! photo's XMP sidecar through the canonical `crs:Crop*` keys.
 use std::path::Path;
 
@@ -67,8 +67,17 @@ fn a_handle_drag_is_one_undo_step_and_a_still_gesture_is_none() {
     drag(&mut editor, corner, &[]);
     let middle = centre(&editor);
     drag(&mut editor, corner, &[middle, corner]);
-    assert!(!editor.can_undo(), "a gesture that ends where it began");
+    editor.press_straighten(6.0);
+    editor.drag_straighten_to(0.0);
+    editor.release_crop();
+    assert!(!editor.can_undo(), "gestures that end where they began");
     assert!(!sidecar.exists(), "and nothing was saved");
+    assert_eq!(
+        editor.close(),
+        Closing::Done(None),
+        "closing writes nothing"
+    );
+    assert!(!sidecar.exists());
 
     assert!(editor.press_crop(corner, OVERLAY));
     assert!(matches!(
@@ -135,10 +144,6 @@ fn presets_straighten_and_reset_each_make_one_step() {
         "the straighten was one step"
     );
     assert!(editor.redo());
-    editor.level();
-    assert_eq!(editor.crop_edges().map(|edges| edges.angle), Some(0.0));
-    assert!(editor.undo());
-    assert_eq!(editor.crop_edges().map(|edges| edges.angle), Some(7.5));
 
     editor.reset_crop();
     assert!(!editor.can_reset_crop());
@@ -193,4 +198,25 @@ fn opening_and_closing_the_tool_writes_nothing() {
     editor.close_crop();
     assert!(matches!(editor.close(), Closing::Done(None)));
     assert!(!photo.sidecar_target().expect("a sidecar path").exists());
+}
+
+#[test]
+fn a_press_while_a_gesture_is_open_ends_it_as_its_own_step() {
+    let folder = tempfile::tempdir().expect("temp folder");
+    let (mut editor, _) = opened(folder.path());
+    editor.press_straighten(4.0);
+    let corner = bottom_right(&editor);
+    let middle = centre(&editor);
+    assert!(editor.press_crop(corner, OVERLAY), "its release was missed");
+    editor.drag_crop_to(middle, OVERLAY);
+    editor.release_crop();
+    let both = editor.crop_edges().expect("open");
+    assert_eq!(both.angle, 4.0);
+    assert!(both.right < 1.0);
+    assert!(editor.undo());
+    let straightened = editor.crop_edges().expect("open");
+    assert_eq!((straightened.angle, straightened.right), (4.0, 1.0));
+    assert!(editor.undo());
+    assert_eq!(editor.crop_edges().map(|edges| edges.angle), Some(0.0));
+    assert!(!editor.can_undo(), "two gestures, two steps");
 }

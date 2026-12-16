@@ -237,3 +237,49 @@ fn single_stage_geometry_is_kept_without_a_resampling_crop_over_perspective() {
 fn a_crop_over_perspective_is_drawn_on_the_gpu() {
     assert!(GpuPreview::validate(&corrected_model(-12.0)).is_ok());
 }
+
+#[test]
+fn a_crop_or_straighten_presents_again_without_developing_again() {
+    let bytes = SyntheticColorChart {
+        patch_size: 16,
+        guard: 2,
+        encoding: ChartEncoding::Camera,
+        ..Default::default()
+    }
+    .write_to_bytes();
+    let raw = raw_core::decode::decode_bytes(&bytes, "dng").unwrap();
+    let ctx = GpuContext::new_blocking().unwrap();
+    let token = CancelToken::new();
+    let mut preview =
+        GpuPreview::open(&ctx, &raw, &bytes, "dng", &AdjustmentModel::default(), 2048).unwrap();
+    let uploads = preview.upload_count();
+    let sensor = preview.session.dims();
+    let display = oriented_dims(raw.orientation, sensor);
+    for crop in [
+        Crop {
+            angle: 7.5,
+            ..Crop::IDENTITY
+        },
+        Crop {
+            left: 0.25,
+            right: 0.75,
+            angle: -3.0,
+            ..Crop::IDENTITY
+        },
+        Crop::IDENTITY,
+    ] {
+        let model = AdjustmentModel {
+            crop,
+            ..AdjustmentModel::default()
+        };
+        assert!(preview
+            .render(&ctx, &raw, &bytes, "dng", &model, &token)
+            .unwrap());
+        assert_eq!(preview.upload_count(), uploads, "{crop:?} developed again");
+        assert_eq!(
+            preview.target().dims(),
+            CropPresentation::new(&crop, display.0, display.1).dims,
+            "{crop:?}"
+        );
+    }
+}

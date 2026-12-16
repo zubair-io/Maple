@@ -60,3 +60,19 @@ the crop, a frame, a rule-of-thirds grid and 12 pt corner dots.
 - The drawn layer is hidden from assistive technology, since the elements above describe it.
 - Straighten, the aspect presets, Reset and Done are in the Crop Toolbar, which is reachable
   without the overlay.
+
+## Platform differences
+
+These are kept on purpose; they are not gaps to close.
+
+- **Desktop drawing.** The desktop editor (GPUI, `src/desktop`) paints the core renderer's
+  primitives as GPUI quads: the mask outside the crop becomes the four bands around it, and the
+  corner dots become rounded quads. The handle elements, labels and identifiers are Apple's.
+  Its photo and overlay are inset together by Apple's crop margins (76 pt at the top, 32 pt on
+  the other sides, and 16 pt clear of the side controls).
+- **Desktop straighten.** GPUI cannot draw an image rotated, so the desktop editor does not
+  rotate the shown photo as Apple does. Each straighten tick presents the photo again from the
+  develop it already holds on the GPU, at the new angle, without developing it again.
+- **Desktop toolbar.** Beside the overlay, the desktop toolbar wraps its presets onto a second
+  row and puts Reset and Done on a row of their own below the straighten slider (see the Crop
+  Toolbar).

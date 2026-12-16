@@ -2,9 +2,11 @@
 //! tool is open: the aspect presets, the straighten slider with its readout, and Reset
 //! and Done. The presets wrap onto a second line rather than scroll sideways, and the
 //! slider has a row of its own so its track is as long as the other sliders'.
+use std::sync::Arc;
+
 use gpui::{
-    accesskit::Role, canvas, div, prelude::*, px, relative, AnyElement, Context, FontWeight,
-    MouseButton, MouseDownEvent, SharedString,
+    accesskit::Role, canvas, div, prelude::*, px, relative, AnyElement, Context, FontFeatures,
+    FontWeight, MouseButton, MouseDownEvent, SharedString,
 };
 use maple_sidecar::controls::Group;
 use raw_core::{airport_tokens::AIRPORT_TARGET, canvas::CROP_ASPECT_PRESETS};
@@ -24,6 +26,11 @@ const TRACK_HEIGHT: f32 = 20.0;
 const THUMB: f32 = 12.0;
 /// The Mac's readout column, wide enough for "-45.0°".
 const READOUT: f32 = 44.0;
+
+/// Digits of one width, so the readout holds still while the angle changes.
+fn tabular_digits() -> FontFeatures {
+    FontFeatures(Arc::new(vec![("tnum".into(), 1)]))
+}
 
 impl Browser {
     pub(super) fn open_crop_tool(&mut self, cx: &mut Context<Self>) {
@@ -46,10 +53,7 @@ impl Browser {
         let Some(editor) = self.editor.as_mut() else {
             return;
         };
-        if event.click_count == 2 {
-            editor.release_crop();
-            editor.level();
-        } else if let Some(track) = editor
+        if let Some(track) = editor
             .crop
             .as_ref()
             .and_then(|tool| tool.places.borrow().track)
@@ -170,6 +174,7 @@ impl Browser {
                     .justify_end()
                     .text_size(px(11.0))
                     .text_color(theme.ink_muted)
+                    .font_features(tabular_digits())
                     .child(readout),
             );
         let can_reset = editor_state.can_reset_crop();

@@ -41,11 +41,19 @@ pub enum Held {
     Straighten,
 }
 
+/// A gesture in progress: what it holds, the crop before it, and whether every edit
+/// before it had been saved.
+#[derive(Clone, Copy)]
+struct Gesture {
+    held: Held,
+    before: Crop,
+    was_saved: bool,
+}
+
 pub struct CropTool {
     /// The selected preset, an index into `CROP_ASPECT_PRESETS`.
     pub aspect: usize,
-    /// The gesture in progress and the crop before it.
-    held: Option<(Held, Crop)>,
+    held: Option<Gesture>,
     pub places: Rc<RefCell<Places>>,
 }
 
@@ -119,7 +127,7 @@ impl Editor {
     }
 
     pub fn crop_held(&self) -> Option<Held> {
-        self.crop.as_ref()?.held.map(|(held, _)| held)
+        self.crop.as_ref()?.held.map(|gesture| gesture.held)
     }
 
     /// Opens the tool on the Free preset, showing the whole photo.
@@ -246,27 +254,20 @@ impl Editor {
         self.apply_crop(crop_of(CropEdges { angle, ..current }));
     }
 
-    /// Straightens back to level, as a double-click on the slider does.
-    pub fn level(&mut self) {
-        if let Some(current) = self.crop_edges().filter(|edges| edges.angle != 0.0) {
-            self.apply_crop(crop_of(CropEdges {
-                angle: 0.0,
-                ..current
-            }));
-            self.save();
-        }
-    }
-
     /// Ends the gesture in progress: one undo step and a save, if it changed the crop.
+    /// One that ends where it began leaves the editor as clean as it found it, so
+    /// closing writes nothing either.
     pub fn release_crop(&mut self) {
-        let Some((_, before)) = self.crop.as_mut().and_then(|tool| tool.held.take()) else {
+        let Some(gesture) = self.crop.as_mut().and_then(|tool| tool.held.take()) else {
             return;
         };
         let changed = self
             .session()
-            .is_some_and(|session| session.document.model.crop != before);
+            .is_some_and(|session| session.document.model.crop != gesture.before);
         if changed {
             self.save();
+        } else if gesture.was_saved {
+            self.saved_generation = self.generation;
         }
     }
 
@@ -277,13 +278,20 @@ impl Editor {
         }
     }
 
+    /// Starts a gesture; one whose release was missed ends first, as its own step.
     fn hold(&mut self, held: Held) -> bool {
+        self.release_crop();
         let Some(before) = self.session().map(|session| session.document.model.crop) else {
             return false;
         };
+        let was_saved = self.generation == self.saved_generation;
         match self.crop.as_mut() {
             Some(tool) => {
-                tool.held = Some((held, before));
+                tool.held = Some(Gesture {
+                    held,
+                    before,
+                    was_saved,
+                });
                 true
             }
             None => false,
