@@ -8,6 +8,12 @@ use crate::{
     library::{MediaKind, Photo},
 };
 
+/// Lightroom's sidecar for an unedited frame: its four point curves are the bare corners.
+const LIGHTROOM: &str = concat!(
+    env!("CARGO_MANIFEST_DIR"),
+    "/../../test-fixtures/tone-exposure/test_0017/baseline.acr.xmp"
+);
+
 /// An open editor on an empty sidecar, with no canvas: nothing here renders.
 fn editor(folder: &tempfile::TempDir) -> Editor {
     let path = folder.path().join("a.jpg");
@@ -130,4 +136,64 @@ fn a_mode_change_is_one_step() {
     assert_eq!(edited_curves(model), 1);
     assert!(editor.undo());
     assert!(!editor.can_undo());
+}
+
+/// An editor opened on Lightroom's sidecar, with that sidecar's text.
+fn lightroom_editor(folder: &tempfile::TempDir) -> (Editor, String) {
+    let written = std::fs::read_to_string(LIGHTROOM).unwrap();
+    std::fs::write(folder.path().join("a.xmp"), &written).unwrap();
+    let mut editor = editor(folder);
+    editor.show_curve(Family::Display, Channel::Luma);
+    (editor, written)
+}
+
+#[test]
+fn lightrooms_straight_curves_count_as_untouched() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut editor, _) = lightroom_editor(&folder);
+    let model = &editor.session().unwrap().document.model;
+    assert_eq!(
+        model.display_tone_curve_luma.points,
+        vec![(0.0, 0.0), (1.0, 1.0)]
+    );
+    assert_eq!(edited_curves(model), 0);
+    assert!(!is_edited(model, Family::Display, Channel::Red));
+    editor.reset_curve();
+    assert!(
+        !editor.can_undo(),
+        "Reset curve does nothing to a straight curve"
+    );
+}
+
+#[test]
+fn a_gesture_that_ends_where_it_began_leaves_lightrooms_curve_as_written() {
+    let folder = tempfile::tempdir().unwrap();
+    let (mut editor, written) = lightroom_editor(&folder);
+    let straight = vec![(0.0, 0.0), (1.0, 1.0)];
+    editor.press_curve(0.0, 0.0);
+    assert_eq!(editor.curve_points(), straight, "a grab writes nothing");
+    editor.drag_curve(0.0, 0.0);
+    editor.end_curve_gesture();
+    editor.press_curve(1.0, 1.0);
+    editor.drag_curve(1.0, 0.8);
+    editor.drag_curve(1.0, 1.0);
+    editor.end_curve_gesture();
+    assert_eq!(editor.curve_points(), straight);
+    assert!(!editor.can_undo());
+    assert_eq!(
+        std::fs::read_to_string(folder.path().join("a.xmp")).unwrap(),
+        written,
+        "no save was queued"
+    );
+}
+
+#[test]
+fn undo_lets_go_of_the_selected_point() {
+    let folder = tempfile::tempdir().unwrap();
+    let mut editor = editor(&folder);
+    editor.press_curve(0.5, 0.3);
+    editor.end_curve_gesture();
+    assert_eq!(editor.curve.selected, Some(1));
+    assert!(editor.undo());
+    assert_eq!(editor.curve.selected, None);
 }

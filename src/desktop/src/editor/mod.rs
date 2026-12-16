@@ -470,7 +470,7 @@ impl Editor {
         };
         session.document = document;
         self.dragging = None;
-        self.curve.held = None;
+        self.curve.release();
         self.generation += 1;
         self.request();
         self.save();

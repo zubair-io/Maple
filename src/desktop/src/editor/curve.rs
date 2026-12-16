@@ -69,25 +69,60 @@ pub fn curve(model: &AdjustmentModel, family: Family, channel: Channel) -> &Tone
     }
 }
 
-fn curve_mut(model: &mut AdjustmentModel, family: Family, channel: Channel) -> &mut ToneCurve {
+fn with_curve(
+    model: &AdjustmentModel,
+    family: Family,
+    channel: Channel,
+    curve: ToneCurve,
+) -> AdjustmentModel {
+    let model = model.clone();
     match (family, channel) {
-        (Family::Scene, Channel::Luma) => &mut model.tone_curve_luma,
-        (Family::Scene, Channel::Red) => &mut model.tone_curve_red,
-        (Family::Scene, Channel::Green) => &mut model.tone_curve_green,
-        (Family::Scene, Channel::Blue) => &mut model.tone_curve_blue,
-        (Family::Display, Channel::Luma) => &mut model.display_tone_curve_luma,
-        (Family::Display, Channel::Red) => &mut model.display_tone_curve_red,
-        (Family::Display, Channel::Green) => &mut model.display_tone_curve_green,
-        (Family::Display, Channel::Blue) => &mut model.display_tone_curve_blue,
+        (Family::Scene, Channel::Luma) => AdjustmentModel {
+            tone_curve_luma: curve,
+            ..model
+        },
+        (Family::Scene, Channel::Red) => AdjustmentModel {
+            tone_curve_red: curve,
+            ..model
+        },
+        (Family::Scene, Channel::Green) => AdjustmentModel {
+            tone_curve_green: curve,
+            ..model
+        },
+        (Family::Scene, Channel::Blue) => AdjustmentModel {
+            tone_curve_blue: curve,
+            ..model
+        },
+        (Family::Display, Channel::Luma) => AdjustmentModel {
+            display_tone_curve_luma: curve,
+            ..model
+        },
+        (Family::Display, Channel::Red) => AdjustmentModel {
+            display_tone_curve_red: curve,
+            ..model
+        },
+        (Family::Display, Channel::Green) => AdjustmentModel {
+            display_tone_curve_green: curve,
+            ..model
+        },
+        (Family::Display, Channel::Blue) => AdjustmentModel {
+            display_tone_curve_blue: curve,
+            ..model
+        },
     }
+}
+
+/// Whether a curve is drawn on: Lightroom's straight corners count as untouched.
+pub fn is_edited(model: &AdjustmentModel, family: Family, channel: Channel) -> bool {
+    !curve_edit::is_straight(&curve(model, family, channel).points)
 }
 
 /// How many point curves are drawn on, plus a non-default mode: each counts as one edit.
 pub fn edited_curves(model: &AdjustmentModel) -> usize {
     let drawn = [Family::Scene, Family::Display]
         .iter()
-        .flat_map(|&family| CHANNELS.map(|channel| curve(model, family, channel)))
-        .filter(|curve| !curve.is_identity())
+        .flat_map(|&family| CHANNELS.map(|channel| is_edited(model, family, channel)))
+        .filter(|&edited| edited)
         .count();
     drawn + usize::from(model.tone_curve_mode != ToneCurveMode::default())
 }
@@ -112,7 +147,18 @@ pub struct CurveState {
     /// The point the readout shows, as an index into the materialized list.
     pub selected: Option<usize>,
     pub held: Option<Held>,
+    /// The shown curve's points when the held point's gesture began.
+    start: Option<Vec<ToneCurvePoint>>,
     pub places: Rc<RefCell<Places>>,
+}
+
+impl CurveState {
+    /// Lets go of the held point and the selection, as an undo or redo does.
+    pub fn release(&mut self) {
+        self.held = None;
+        self.selected = None;
+        self.start = None;
+    }
 }
 
 impl Default for CurveState {
@@ -122,6 +168,7 @@ impl Default for CurveState {
             channel: Channel::Luma,
             selected: None,
             held: None,
+            start: None,
             places: Rc::default(),
         }
     }
@@ -142,13 +189,24 @@ impl Editor {
     }
 
     /// Replaces the shown channel's points; the sidecar follows when the gesture ends.
+    /// A list that draws the curve already there writes nothing.
     pub fn set_curve(&mut self, points: Vec<ToneCurvePoint>) {
+        if !curve_edit::same_curve(&self.curve_points(), &points) {
+            self.put_curve(curve_edit::stored(points));
+        }
+    }
+
+    fn put_curve(&mut self, points: Vec<ToneCurvePoint>) {
         let (family, channel) = (self.curve.family, self.curve.channel);
         let Some(session) = self.session_mut() else {
             return;
         };
-        let mut model = session.document.model.clone();
-        *curve_mut(&mut model, family, channel) = ToneCurve::new(curve_edit::stored(points));
+        let model = with_curve(
+            &session.document.model,
+            family,
+            channel,
+            ToneCurve::new(points),
+        );
         if model != session.document.model {
             session.document.model = model;
             self.generation += 1;
@@ -178,12 +236,14 @@ impl Editor {
         self.save();
     }
 
-    /// Starts a gesture on the plot at `(x, y)` in curve units: grabs a point, or adds
-    /// one and grabs that.
+    /// Starts a gesture on the plot at `(x, y)` in curve units: grabs a point, which
+    /// writes nothing until it moves, or adds one and grabs that.
     pub fn press_curve(&mut self, x: f32, y: f32) {
-        let Some((list, index)) = curve_edit::press(&self.curve_points(), x, y) else {
+        let points = self.curve_points();
+        let Some((list, index)) = curve_edit::press(&points, x, y) else {
             return;
         };
+        self.curve.start = Some(points);
         self.curve.held = Some(Held::Point(index));
         self.curve.selected = Some(index);
         self.set_curve(list);
@@ -208,6 +268,9 @@ impl Editor {
     }
 
     pub fn reset_curve(&mut self) {
+        if curve_edit::is_straight(&self.curve_points()) {
+            return;
+        }
         self.curve.selected = None;
         self.set_curve(Vec::new());
         self.save();
@@ -229,10 +292,19 @@ impl Editor {
         self.save();
     }
 
-    /// Ends a curve or split gesture; the whole gesture is one undo step.
+    /// Ends a curve or split gesture; the whole gesture is one undo step. A point
+    /// gesture that ends on the curve it began with puts those exact points back and
+    /// leaves no step and no save, so Lightroom's straight curves stay as written.
     pub fn end_curve_gesture(&mut self) {
-        self.curve.held = None;
-        self.save();
+        let held = self.curve.held.take();
+        match (held, self.curve.start.take()) {
+            (Some(Held::Point(_)), Some(start))
+                if curve_edit::same_curve(&start, &self.curve_points()) =>
+            {
+                self.put_curve(start)
+            }
+            _ => self.save(),
+        }
     }
 }
 

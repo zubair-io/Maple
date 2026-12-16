@@ -9,7 +9,10 @@ use gpui::{
 use maple_sidecar::controls::{Control, PARAMETRIC_SPLITS};
 use raw_core::stages::tone_curves::parametric_axis_to_x;
 
-use super::{curve::Held, curve_view::small_text};
+use super::{
+    curve::Held,
+    curve_view::{figures, small_text},
+};
 use crate::app::Browser;
 
 const SPLIT_TRACK: f32 = 20.0;
@@ -95,9 +98,6 @@ impl Browser {
             .gap(px(4.0))
             .child(
                 div()
-                    .id("editor-tone-curve-splits")
-                    .role(Role::Group)
-                    .aria_label("Parametric splits")
                     .relative()
                     .h(px(SPLIT_TRACK))
                     .child(measure)
@@ -117,7 +117,7 @@ impl Browser {
                 div()
                     .flex()
                     .justify_between()
-                    .child(small_text(theme.ink_muted).child(format!(
+                    .child(figures(theme.ink_muted).child(format!(
                         "Splits: {shadow:.0} / {midtone:.0} / {highlight:.0}"
                     )))
                     .children(reset),
