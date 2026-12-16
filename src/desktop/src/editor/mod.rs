@@ -16,6 +16,7 @@ mod save;
 mod view;
 
 use std::{
+    mem,
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -221,7 +222,7 @@ impl Editor {
             });
         }
         self.state = State::Ready(Box::new(Session {
-            history: History::new(&document.model),
+            history: History::new(&document),
             source,
             document,
             saver,
@@ -354,7 +355,7 @@ impl Editor {
 
     pub fn save(&mut self) {
         if let Some(session) = self.session_mut() {
-            session.history.commit(&session.document.model);
+            session.history.commit(&session.document);
         }
         let generation = self.generation;
         if generation == self.saved_generation {
@@ -377,6 +378,7 @@ impl Editor {
         let Some(merged) = saved.result? else {
             return Ok(());
         };
+        session.history.rebase(&merged);
         session.document = if caught_up {
             merged.document
         } else {
@@ -385,7 +387,7 @@ impl Editor {
                 .map_err(|error| error.to_string())?
         };
         if caught_up {
-            session.history.adopt(&session.document.model);
+            session.history.adopt(&session.document);
         }
         self.generation += 1;
         if caught_up {
@@ -406,32 +408,34 @@ impl Editor {
     pub fn undo(&mut self) -> bool {
         let next = self
             .session_mut()
-            .and_then(|session| session.history.undo(&session.document.model));
+            .and_then(|session| session.history.undo(&session.document));
         self.restore(next)
     }
 
     pub fn redo(&mut self) -> bool {
         let next = self
             .session_mut()
-            .and_then(|session| session.history.redo(&session.document.model));
+            .and_then(|session| session.history.redo(&session.document));
         self.restore(next)
     }
 
     pub fn can_undo(&self) -> bool {
         self.session()
-            .is_some_and(|session| session.history.can_undo(&session.document.model))
+            .is_some_and(|session| session.history.can_undo(&session.document))
     }
 
     pub fn can_redo(&self) -> bool {
         self.session()
-            .is_some_and(|session| session.history.can_redo(&session.document.model))
+            .is_some_and(|session| session.history.can_redo(&session.document))
     }
 
-    fn restore(&mut self, model: Option<AdjustmentModel>) -> bool {
-        let Some((model, session)) = model.zip(self.session_mut()) else {
+    /// Puts back a step's develop settings and XML; culling stays as it is now.
+    fn restore(&mut self, document: Option<SidecarDocument>) -> bool {
+        let Some((document, session)) = document.zip(self.session_mut()) else {
             return false;
         };
-        session.document.model = model;
+        let culling = mem::replace(&mut session.document, document).culling;
+        session.document.culling = culling;
         self.dragging = None;
         self.generation += 1;
         self.request();
@@ -469,6 +473,12 @@ impl Editor {
         self.shown_generation = frame.generation;
         let replaced = self.shown.replace((frame.image, frame.phase));
         replaced.map(|(image, _)| image)
+    }
+
+    /// The sidecar the newest finished save reached and whether it holds edits; read
+    /// after `close`, whose `Saved` events no longer reach the window.
+    pub fn published(&self) -> Option<(std::path::PathBuf, bool)> {
+        self.session().and_then(|session| session.saver.published())
     }
 
     /// Saves the last edit and waits for it; false if it is still queued at the limit.
