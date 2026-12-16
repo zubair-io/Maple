@@ -315,11 +315,7 @@ impl Browser {
                     return;
                 }
                 this.culling_ready = true;
-                for (index, culling) in read.into_iter().enumerate() {
-                    if !this.changed_since_read.contains(&index) {
-                        this.culling[index] = culling;
-                    }
-                }
+                culling::adopt_read(&mut this.culling, read, &this.changed_since_read);
                 this.refilter();
                 cx.notify();
             });

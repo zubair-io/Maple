@@ -11,7 +11,7 @@ use maple_sidecar::{ColorLabel, Flag};
 use crate::{
     app::{Browser, Mode},
     commands::*,
-    culling::{Change, Written},
+    culling::{self, Change, Written},
     diag,
     selection::Extend,
 };
@@ -168,10 +168,13 @@ impl Browser {
             .filter_map(|index| self.photos.get(index)?.sidecar_target())
             .collect();
         for sidecar in sidecars {
-            for index in self.backed_by(&sidecar).to_vec() {
-                self.culling[index] = change.applied_to(&self.culling[index]);
-                self.changed_since_read.insert(index);
-            }
+            let backing = self.backed_by(&sidecar).to_vec();
+            culling::change_local(
+                &mut self.culling,
+                &mut self.changed_since_read,
+                &backing,
+                |culling| change.applied_to(culling),
+            );
             if self.writer.queue(sidecar.clone(), change) {
                 *self.pending_writes.entry(sidecar).or_default() += 1;
             } else {

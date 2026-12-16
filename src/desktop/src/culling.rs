@@ -2,6 +2,7 @@
 //! sidecar off the UI thread, and changed through one writer thread that keeps every
 //! change in the order it was made. Only photos the listing paired with a sidecar are read.
 use std::{
+    collections::HashSet,
     path::{Path, PathBuf},
     sync::{mpsc, Arc, Condvar, Mutex},
     time::Duration,
@@ -177,11 +178,59 @@ pub fn spoken(name: &str, culling: Option<&Culling>) -> String {
         .join(", ")
 }
 
+/// Records a change the app made itself to these photos, so a sidecar read already under
+/// way does not put back what it read before the change.
+pub fn change_local(
+    culling: &mut [Culling],
+    changed: &mut HashSet<usize>,
+    indices: &[usize],
+    change: impl Fn(&Culling) -> Culling,
+) {
+    for &index in indices {
+        if let Some(slot) = culling.get_mut(index) {
+            *slot = change(slot);
+            changed.insert(index);
+        }
+    }
+}
+
+/// Takes a finished sidecar read, keeping every photo changed since it began.
+pub fn adopt_read(culling: &mut [Culling], read: Vec<Culling>, changed: &HashSet<usize>) {
+    for (index, (slot, read)) in culling.iter_mut().zip(read).enumerate() {
+        if !changed.contains(&index) {
+            *slot = read;
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::library;
     use std::fs;
+
+    #[test]
+    fn an_edit_saved_during_the_read_survives_it() {
+        let mut culling = vec![Culling::default(); 2];
+        let mut changed = HashSet::new();
+        change_local(&mut culling, &mut changed, &[1], |culling| Culling {
+            edited: true,
+            ..culling.clone()
+        });
+        let read = vec![
+            Culling {
+                rating: 3,
+                ..Culling::default()
+            },
+            Culling::default(),
+        ];
+        adopt_read(&mut culling, read, &changed);
+        assert_eq!(culling[0].rating, 3);
+        assert!(
+            culling[1].edited,
+            "the read from before the save must not undo it"
+        );
+    }
 
     const RATED_PICK: &str = r#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:papp="http://ns.justmaple.app/photo/1.0/" xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/" xmp:Rating="4" papp:Flag="pick" crs:Exposure2012="+0.50"/></rdf:RDF></x:xmpmeta>"#;
 
