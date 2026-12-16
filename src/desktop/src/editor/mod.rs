@@ -9,6 +9,7 @@ pub mod cpu;
 mod header;
 pub mod histogram;
 pub mod history;
+mod hsl;
 mod panel;
 pub mod readback;
 pub mod render;
@@ -50,6 +51,11 @@ pub const SAVE_LIMIT: Duration = Duration::from_secs(3);
 /// The groups the Mac editor's tool dock switches the panel between.
 pub const GROUPS: [Group; 4] = [Group::Light, Group::Color, Group::Effects, Group::Detail];
 
+/// The Color group holds the HSL mixer, so its edits count there.
+pub fn in_group(control: Control, group: Group) -> bool {
+    control.group() == group || (group == Group::Color && control.group() == Group::Hsl)
+}
+
 pub fn group_name(group: Group) -> &'static str {
     match group {
         Group::Light => "Light",
@@ -57,6 +63,7 @@ pub fn group_name(group: Group) -> &'static str {
         Group::Effects => "Effects",
         Group::Detail => "Detail",
         Group::Film => "Film",
+        Group::Hsl => "HSL",
     }
 }
 
@@ -118,6 +125,8 @@ pub struct Editor {
     pub index: usize,
     pub photo: Photo,
     pub group: Group,
+    /// The HSL band whose sliders the Color group shows, as an index into `HSL_BANDS`.
+    pub hsl_band: usize,
     pub state: State,
     pub shown: Option<(Arc<RenderImage>, Phase)>,
     /// The slider a drag is moving, if any.
@@ -145,6 +154,7 @@ impl Editor {
             index,
             photo,
             group: Group::Light,
+            hsl_band: 0,
             state: State::Opening,
             shown: None,
             dragging: None,
@@ -458,7 +468,7 @@ impl Editor {
         self.session().map_or(0, |session| {
             Control::ALL
                 .iter()
-                .filter(|control| control.group() == group)
+                .filter(|control| in_group(**control, group))
                 .filter(|control| {
                     control.get(&session.document.model) != control.spec().default_f32
                 })

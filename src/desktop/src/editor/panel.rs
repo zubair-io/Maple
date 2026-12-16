@@ -7,7 +7,7 @@ use gpui::{
     accesskit::Role, div, prelude::*, px, AnyElement, Context, Div, FontWeight, MouseButton,
     MouseDownEvent, MouseMoveEvent, SharedString, Stateful, Window,
 };
-use maple_sidecar::controls::Control;
+use maple_sidecar::controls::{Control, Group};
 
 use super::{chrome::panel_left, group_name};
 use crate::{
@@ -26,7 +26,7 @@ const TRACK_HEIGHT: f32 = 20.0;
 const THUMB: f32 = 12.0;
 
 /// A slider row's inset from the panel edge: the panel's own, plus the group body's.
-fn slider_inset() -> f32 {
+pub(super) fn slider_inset() -> f32 {
     editor("panel_row_inset") + space(3)
 }
 
@@ -200,12 +200,17 @@ impl Browser {
                     .overflow_y_scroll()
                     .pb(px(space(1)))
                     .child(group_header)
-                    .children(rows),
+                    .children(rows)
+                    .children(
+                        (state.group == Group::Color)
+                            .then(|| self.hsl_section(cx))
+                            .flatten(),
+                    ),
             )
             .children(error)
     }
 
-    fn slider(&self, control: Control, cx: &mut Context<Self>) -> AnyElement {
+    pub(super) fn slider(&self, control: Control, cx: &mut Context<Self>) -> AnyElement {
         let theme = &self.theme;
         let Some(editor) = self.editor.as_ref() else {
             return div().into_any_element();
