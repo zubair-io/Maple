@@ -28,7 +28,12 @@ static LARGE_DECODES: Gate = Gate::new(4);
 
 /// Grid tiles are drawn at most ~240 logical px; 2x covers HiDPI.
 pub const THUMB_EDGE: u32 = 480;
-pub const PREVIEW_EDGE: u32 = 1280;
+
+/// The Mac's display tier (#5432): Preview's still is made at the screen's resolution,
+/// within the sizes worth holding, so a fitted photo is sharp on a HiDPI display.
+pub fn display_tier(long_edge_px: f32) -> u32 {
+    (long_edge_px.round().max(0.0) as u32).clamp(2048, 4096)
+}
 
 #[derive(Clone)]
 pub struct Pixels {
@@ -212,4 +217,16 @@ pub fn produce_region(
         cropped
     };
     Ok(gpu_ready(sized))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::display_tier;
+
+    #[test]
+    fn the_display_tier_follows_the_screen_within_its_bounds() {
+        assert_eq!(display_tier(1440.0), 2048);
+        assert_eq!(display_tier(2880.0), 2880);
+        assert_eq!(display_tier(5120.0), 4096);
+    }
 }

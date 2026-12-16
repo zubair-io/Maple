@@ -9,12 +9,13 @@ use gpui::{
 use raw_core::canvas::{
     CanvasZoomContext, CanvasZoomModel, DoubleTapBehavior, Point, Size, WheelIntent,
 };
-use std::sync::Arc;
+use std::{sync::Arc, time::Instant};
 
 use crate::{
     app::{free, Browser, Mode, Preview},
     commands::{ActualSize, ZoomIn, ZoomOut, ZoomToFit},
     pixels,
+    settle::{Frame, Settle},
 };
 
 /// The Mac's refine debounce: detail is made once the view has been still this long.
@@ -39,6 +40,8 @@ pub struct Zoom {
     pub detail: Option<((f64, f64, f64, f64), pixels::Pixels)>,
     full: pixels::FullImage,
     detail_task: Option<gpui::Task<()>>,
+    /// The move from the frame last shown to where the model now rests.
+    settle: Option<Settle>,
 }
 
 impl Zoom {
@@ -117,12 +120,23 @@ impl Browser {
                 zoom.model.geometry_changed(&previous, &context)
             };
             zoom.last_context = Some(context);
+            zoom.settle = None;
             self.ensure_detail(&context, window, cx);
             return;
         }
         zoom.last_context = Some(context);
     }
 
+    /// Where the model rests: its scale in real pixels per image pixel, and its pan.
+    fn resting(&self, context: &CanvasZoomContext) -> Frame {
+        let model = self.viewer.zoom.model;
+        Frame {
+            scale: context.effective_scale(model.pixel_scale),
+            pan: model.pan_offset,
+        }
+    }
+
+    /// A finger moves the photo directly: the model changes and the picture follows at once.
     fn zoom_with(
         &mut self,
         window: &Window,
@@ -134,6 +148,32 @@ impl Browser {
         }
         let context = self.zoom_context(window);
         self.viewer.zoom.model = step(self.viewer.zoom.model, &context);
+        self.viewer.zoom.settle = None;
+        self.ensure_detail(&context, window, cx);
+        cx.notify();
+    }
+
+    /// Anything else that lands the zoom somewhere new (a command, a double-click, a
+    /// release that springs back) commits it and settles the picture from what was shown.
+    fn zoom_to(
+        &mut self,
+        window: &Window,
+        cx: &mut Context<Self>,
+        step: impl FnOnce(CanvasZoomModel, &CanvasZoomContext) -> CanvasZoomModel,
+    ) {
+        if !self.zoom_ready() {
+            return;
+        }
+        let context = self.zoom_context(window);
+        let now = Instant::now();
+        let from = self
+            .viewer
+            .zoom
+            .settle
+            .and_then(|settle| settle.shown(now))
+            .unwrap_or_else(|| self.resting(&context));
+        self.viewer.zoom.model = step(self.viewer.zoom.model, &context);
+        self.viewer.zoom.settle = Settle::new(from, self.resting(&context), now);
         self.ensure_detail(&context, window, cx);
         cx.notify();
     }
@@ -206,21 +246,21 @@ impl Browser {
     }
 
     pub(crate) fn zoom_to_fit(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.zoom_with(window, cx, |model, context| model.reset_to_fit(context));
+        self.zoom_to(window, cx, |model, context| model.reset_to_fit(context));
     }
 
     pub(crate) fn zoom_to_actual(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.zoom_with(window, cx, |model, context| {
+        self.zoom_to(window, cx, |model, context| {
             model.zoom_to_scale(1.0, context)
         });
     }
 
     pub(crate) fn zoom_in(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.zoom_with(window, cx, |model, context| model.step_zoom_in(context));
+        self.zoom_to(window, cx, |model, context| model.step_zoom_in(context));
     }
 
     pub(crate) fn zoom_out(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.zoom_with(window, cx, |model, context| model.step_zoom_out(context));
+        self.zoom_to(window, cx, |model, context| model.step_zoom_out(context));
     }
 
     /// The photo, fitted or placed at the model's scale and pan, with its input handlers.
@@ -228,19 +268,27 @@ impl Browser {
         let context = self.zoom_context(window);
         let model = self.viewer.zoom.model;
         let native_width = self.viewer.zoom.native.map_or(1.0, |(width, _)| width);
-        let frame = (model.is_zoomed_in() && self.viewer.zoom.native.is_some())
-            .then(|| context.display_frame_in_points(model.pixel_scale))
-            .flatten();
+        let now = Instant::now();
+        let moving = self.viewer.zoom.settle.and_then(|settle| settle.shown(now));
+        if moving.is_some() {
+            window.request_animation_frame();
+        }
+        let rests_zoomed = model.is_zoomed_in() && self.viewer.zoom.native.is_some();
+        let shown = moving.or_else(|| rests_zoomed.then(|| self.resting(&context)));
+        let frame = shown.and_then(|shown| {
+            let size = context.display_frame_in_points(shown.scale)?;
+            Some((size, shown.pan))
+        });
         let photo = img(ImageSource::Render(image));
         let placed = match frame {
             None => photo
                 .size_full()
                 .object_fit(ObjectFit::Contain)
                 .into_any_element(),
-            Some(frame) => {
+            Some((frame, pan)) => {
                 let viewport = context.viewport_points();
-                let left = (viewport.width - frame.width) / 2.0 + model.pan_offset.width;
-                let top = (viewport.height - frame.height) / 2.0 + model.pan_offset.height;
+                let left = (viewport.width - frame.width) / 2.0 + pan.width;
+                let top = (viewport.height - frame.height) / 2.0 + pan.height;
                 let points_per_pixel = frame.width / f64::from(native_width);
                 let sharp =
                     self.viewer
@@ -297,7 +345,7 @@ impl Browser {
                 cx.listener(|this, event: &MouseDownEvent, window, cx| {
                     if event.click_count == 2 {
                         let location = point(event.position);
-                        this.zoom_with(window, cx, |model, context| {
+                        this.zoom_to(window, cx, |model, context| {
                             model.double_tap(location, DoubleTapBehavior::ToggleFitAnd100, context)
                         });
                     } else {
@@ -328,10 +376,11 @@ impl Browser {
                 MouseButton::Left,
                 cx.listener(|this, _, window, cx| {
                     this.viewer.zoom.drag_from = None;
-                    this.viewer.zoom.model = this.viewer.zoom.model.drag_ended().0;
-                    let context = this.zoom_context(window);
-                    this.ensure_detail(&context, window, cx);
-                    cx.notify();
+                    if this.zoom_ready() {
+                        this.zoom_to(window, cx, |model, _| model.drag_ended().0);
+                    } else {
+                        this.viewer.zoom.model = this.viewer.zoom.model.drag_ended().0;
+                    }
                 }),
             )
             .on_scroll(cx.listener(|this, event: &ScrollEvent, window, cx| {
@@ -355,6 +404,7 @@ impl Browser {
                     }
                     _ => return,
                 }
+                this.viewer.zoom.settle = None;
                 this.ensure_detail(&context, window, cx);
                 cx.stop_propagation();
                 cx.notify();
@@ -371,16 +421,18 @@ impl Browser {
                     zoom.magnification = 1.0;
                 }
                 zoom.magnification *= 1.0 + f64::from(event.delta);
-                zoom.model = if event.phase == TouchPhase::Ended {
-                    let ended = zoom.model.pinch_ended(zoom.magnification, &context);
+                let magnification = zoom.magnification;
+                if event.phase == TouchPhase::Ended {
                     zoom.magnification = 0.0;
-                    ended
+                    this.zoom_to(window, cx, |model, context| {
+                        model.pinch_ended(magnification, context)
+                    });
                 } else {
-                    zoom.model
-                        .pinch_changed(zoom.magnification, point(event.position), &context)
-                };
-                this.ensure_detail(&context, window, cx);
-                cx.notify();
+                    let location = point(event.position);
+                    this.zoom_with(window, cx, |model, context| {
+                        model.pinch_changed(magnification, location, context)
+                    });
+                }
             }))
     }
 
@@ -414,7 +466,7 @@ impl Browser {
                 .when(ready, |badge| badge.cursor_pointer())
                 .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
                 .on_click(cx.listener(|this, _, window, cx| {
-                    this.zoom_with(window, cx, |model, context| model.advance_stop(context))
+                    this.zoom_to(window, cx, |model, context| model.advance_stop(context))
                 }))
                 .child(
                     div()

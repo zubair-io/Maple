@@ -31,6 +31,7 @@ pub mod probe;
 pub mod selection;
 mod selection_bar;
 pub mod settings;
+mod settle;
 mod sidebar;
 pub mod theme;
 pub mod tiles;

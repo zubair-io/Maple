@@ -420,9 +420,11 @@ impl Browser {
             free(window, [previous.image]);
         }
         self.load_info(index, cx);
+        let viewport = window.viewport_size();
+        let edge = f32::from(viewport.width.max(viewport.height)) * window.scale_factor();
         let produced = cx
             .background_executor()
-            .spawn(async move { pixels::produce(&photo, pixels::PREVIEW_EDGE) });
+            .spawn(async move { pixels::produce(&photo, pixels::display_tier(edge)) });
         self.preview_task = Some(cx.spawn_in(window, async move |this, cx| {
             let produced = produced.await;
             let _ = this.update_in(cx, |this, window, cx| {
