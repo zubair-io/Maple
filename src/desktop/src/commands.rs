@@ -10,6 +10,8 @@ actions!(
     [
         OpenFolder,
         Quit,
+        Undo,
+        Redo,
         ShowBrowse,
         ShowPreview,
         ToggleSidebar,
@@ -50,6 +52,7 @@ pub const CONTEXT: &str = "Browser";
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MenuName {
     File,
+    Edit,
     View,
     /// The View menu's "Zoom" submenu, as on the Mac.
     Zoom,
@@ -57,11 +60,17 @@ pub enum MenuName {
 }
 
 impl MenuName {
-    pub const ALL: [MenuName; 3] = [MenuName::File, MenuName::View, MenuName::Photo];
+    pub const ALL: [MenuName; 4] = [
+        MenuName::File,
+        MenuName::Edit,
+        MenuName::View,
+        MenuName::Photo,
+    ];
 
     pub fn title(self) -> &'static str {
         match self {
             MenuName::File => "File",
+            MenuName::Edit => "Edit",
             MenuName::View => "View",
             MenuName::Zoom => "Zoom",
             MenuName::Photo => "Photo",
@@ -126,6 +135,18 @@ pub const COMMANDS: &[Command] = &[
         menu: Some(MenuName::File),
         keys: &[Key::Primary("q")],
         action: || Box::new(Quit),
+    },
+    Command {
+        label: "Undo",
+        menu: Some(MenuName::Edit),
+        keys: &[Key::Primary("z")],
+        action: || Box::new(Undo),
+    },
+    Command {
+        label: "Redo",
+        menu: Some(MenuName::Edit),
+        keys: &[Key::Primary("shift-z")],
+        action: || Box::new(Redo),
     },
     Command {
         label: "Browse",

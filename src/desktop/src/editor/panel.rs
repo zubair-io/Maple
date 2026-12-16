@@ -1,24 +1,43 @@
-//! The adjustments panel: the Light / Color / Effects / Detail tabs and the selected
-//! group's sliders, built from maple-sidecar's `Control` so every value, range and
-//! default comes from raw-core's adjustment schema. Drag a slider to move it,
-//! double-click it to return it to its default.
+//! The adjustments panel, as the Mac's StackedAdjustmentsPanel: an ADJUSTMENTS header
+//! with Reset All, then the group the tool dock selected, its name and how many of its
+//! sliders are edited, and its sliders. The sliders come from maple-sidecar's
+//! `Control`, so every value, range and default is raw-core's adjustment schema. Drag a
+//! slider to move it, double-click it to return it to its default.
 use gpui::{
-    accesskit::Role, div, prelude::*, px, AnyElement, Context, FontWeight, MouseButton,
-    MouseDownEvent, MouseMoveEvent, SharedString, Window,
+    accesskit::Role, div, prelude::*, px, AnyElement, Context, Div, FontWeight, MouseButton,
+    MouseDownEvent, MouseMoveEvent, SharedString, Stateful, Window,
 };
 use maple_sidecar::controls::Control;
 
-use super::{group_name, view::PANEL_WIDTH, GROUPS};
-use crate::{app::Browser, chrome::eyebrow};
+use super::{chrome::panel_left, group_name};
+use crate::{
+    app::Browser,
+    chrome::{eyebrow, hairline},
+    icons::icon,
+    theme::{editor, radius, space},
+};
 
-const ROW_INSET: f32 = 14.0;
+/// The Mac's minimum hit target, which its panel rows use as their height.
+fn target() -> f32 {
+    f32::from(raw_core::airport_tokens::AIRPORT_TARGET)
+}
+
 const TRACK_HEIGHT: f32 = 20.0;
 const THUMB: f32 = 12.0;
 
+/// A slider row's inset from the panel edge: the panel's own, plus the group body's.
+fn slider_inset() -> f32 {
+    editor("panel_row_inset") + space(3)
+}
+
+fn track_width() -> f32 {
+    editor("panel_width") - 2.0 * slider_inset()
+}
+
 /// Where along the track `x` (window points) falls, 0 at its left end and 1 at its right.
 pub fn track_fraction(x: f32, window_width: f32) -> f32 {
-    let left = window_width - PANEL_WIDTH + ROW_INSET;
-    ((x - left) / (PANEL_WIDTH - 2.0 * ROW_INSET)).clamp(0.0, 1.0)
+    let left = panel_left(window_width) + slider_inset();
+    ((x - left) / track_width()).clamp(0.0, 1.0)
 }
 
 fn fraction_of(control: Control, value: f32) -> f32 {
@@ -76,117 +95,88 @@ impl Browser {
         }
     }
 
-    pub(crate) fn editor_panel(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(crate) fn editor_panel(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let theme = &self.theme;
-        let Some(editor) = self.editor.as_ref() else {
-            return div().id("editor-adjustments");
+        let panel = hairline(div().id("editor-adjustments"))
+            .role(Role::Group)
+            .aria_label("Adjustments")
+            .occlude()
+            .flex()
+            .flex_col()
+            .overflow_hidden()
+            .rounded(px(radius("panel")))
+            .bg(theme.editor_glass)
+            .border_color(theme.line);
+        let Some(state) = self.editor.as_ref() else {
+            return panel;
         };
-        let tabs = GROUPS
-            .iter()
-            .map(|&group| {
-                let selected = editor.group == group;
-                div()
-                    .id(SharedString::from(format!(
-                        "editor-group-{}",
-                        group_name(group)
-                    )))
-                    .role(Role::Tab)
-                    .aria_label(group_name(group))
-                    .aria_selected(selected)
-                    .flex_1()
-                    .h(px(44.0))
-                    .flex()
-                    .flex_col()
-                    .items_center()
-                    .justify_center()
-                    .gap(px(4.0))
-                    .cursor_pointer()
-                    .text_size(px(12.0))
-                    .text_color(if selected {
-                        theme.marker
-                    } else {
-                        theme.ink_muted
-                    })
-                    .when(selected, |tab| tab.font_weight(FontWeight::SEMIBOLD))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        if let Some(editor) = this.editor.as_mut() {
-                            editor.group = group;
-                            cx.notify();
-                        }
-                    }))
-                    .child(group_name(group))
-                    .child(
-                        div()
-                            .w(px(36.0))
-                            .h(px(1.5))
-                            .when(selected, |rule| rule.bg(theme.marker)),
-                    )
-            })
-            .collect::<Vec<_>>();
+        let row_inset = editor("panel_row_inset");
+        let edited = state.edited_in(state.group);
         let rows = Control::ALL
             .iter()
-            .filter(|control| control.group() == editor.group)
+            .filter(|control| control.group() == state.group)
             .map(|&control| self.slider(control, cx))
             .collect::<Vec<_>>();
-        let error = editor.error.clone().map(|error| {
+        let error = state.error.clone().map(|error| {
             div()
-                .px(px(ROW_INSET))
-                .py(px(8.0))
+                .px(px(row_inset))
+                .py(px(space(1)))
                 .text_color(theme.error_text)
                 .text_size(px(12.0))
                 .child(error)
         });
-        div()
-            .id("editor-adjustments")
-            .role(Role::Group)
-            .aria_label("Adjustments")
-            .w(px(PANEL_WIDTH))
-            .flex_none()
-            .h_full()
+        let caption = |text: &str| {
+            div()
+                .text_size(px(11.0))
+                .font_weight(FontWeight::BOLD)
+                .text_color(theme.ink_muted)
+                .child(eyebrow(text))
+        };
+        let reset_all = div()
+            .id("editor-reset")
+            .role(Role::Button)
+            .aria_label("Reset all adjustments")
+            .min_h(px(target()))
             .flex()
-            .flex_col()
-            .bg(theme.side)
-            .border_l_1()
-            .border_color(theme.line)
+            .items_center()
+            .gap(px(space(1) - 2.0))
+            .cursor_pointer()
+            .text_size(px(11.0))
+            .text_color(theme.ink_muted)
+            .on_click(cx.listener(|this, _, _, cx| {
+                if let Some(editor) = this.editor.as_mut() {
+                    editor.reset_all();
+                    cx.notify();
+                }
+            }))
+            .child(icon("rotate_left", 16.0, theme.ink_muted))
+            .child("Reset All");
+        let group_header = div()
+            .min_h(px(target()))
+            .px(px(row_inset))
+            .flex()
+            .items_center()
+            .justify_between()
+            .child(caption(group_name(state.group)))
+            .when(edited > 0, |header| {
+                header.child(
+                    div()
+                        .text_size(px(11.0))
+                        .text_color(theme.active)
+                        .child(format!("{edited} edited")),
+                )
+            });
+        panel
             .child(
                 div()
-                    .h(px(44.0))
-                    .px(px(ROW_INSET))
+                    .px(px(row_inset))
                     .flex()
                     .items_center()
                     .justify_between()
-                    .child(
-                        div()
-                            .text_size(px(11.0))
-                            .font_weight(FontWeight::SEMIBOLD)
-                            .text_color(theme.ink_muted)
-                            .child(eyebrow("Adjustments")),
-                    )
-                    .child(
-                        div()
-                            .id("editor-reset")
-                            .role(Role::Button)
-                            .aria_label("Reset all adjustments")
-                            .cursor_pointer()
-                            .text_size(px(12.0))
-                            .text_color(theme.marker)
-                            .on_click(cx.listener(|this, _, _, cx| {
-                                if let Some(editor) = this.editor.as_mut() {
-                                    editor.reset_all();
-                                    cx.notify();
-                                }
-                            }))
-                            .child("Reset"),
-                    ),
-            )
-            .child(
-                div()
-                    .id("editor-groups")
-                    .role(Role::TabList)
-                    .flex()
                     .border_b_1()
                     .border_color(theme.line)
-                    .children(tabs),
+                    .child(caption("Adjustments"))
+                    .child(reset_all),
             )
             .child(
                 div()
@@ -194,7 +184,8 @@ impl Browser {
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
-                    .py(px(6.0))
+                    .pb(px(space(1)))
+                    .child(group_header)
                     .children(rows),
             )
             .children(error)
@@ -210,7 +201,7 @@ impl Browser {
         let (min, max) = control.spec().range;
         let at = fraction_of(control, value);
         let origin = fraction_of(control, control.spec().default_f32);
-        let track_width = PANEL_WIDTH - 2.0 * ROW_INSET;
+        let track_width = track_width();
         let fill_left = at.min(origin) * track_width;
         let fill_width = (at - origin).abs() * track_width;
         let track = div()
@@ -255,8 +246,8 @@ impl Browser {
             .aria_min_numeric_value(f64::from(min))
             .aria_max_numeric_value(f64::from(max))
             .aria_numeric_value_step(f64::from(control.step()))
-            .px(px(ROW_INSET))
-            .py(px(6.0))
+            .px(px(slider_inset()))
+            .py(px(space(1)))
             .when(!enabled, |row| row.opacity(0.4))
             .when(enabled, |row| {
                 row.cursor_pointer().on_mouse_down(
@@ -300,10 +291,11 @@ mod tests {
 
     #[test]
     fn the_track_maps_the_panel_width_onto_the_control_range() {
-        let window = 1200.0;
-        let left = window - PANEL_WIDTH + ROW_INSET;
+        let window = 1440.0;
+        let left = panel_left(window) + slider_inset();
         assert_eq!(track_fraction(left, window), 0.0);
-        assert_eq!(track_fraction(window - ROW_INSET, window), 1.0);
+        assert_eq!(track_fraction(left + track_width(), window), 1.0);
+        assert_eq!(track_width(), 260.0, "the Mac's slider track");
         assert_eq!(track_fraction(0.0, window), 0.0);
         let (min, max) = Control::Exposure.spec().range;
         assert_eq!(value_at(Control::Exposure, 0.0), min);
@@ -315,9 +307,9 @@ mod tests {
 
     #[test]
     fn the_panel_offers_four_groups_with_their_sliders() {
-        for group in super::GROUPS {
+        for group in super::super::GROUPS {
             assert!(Control::ALL.iter().any(|control| control.group() == group));
         }
-        assert!(!super::GROUPS.contains(&maple_sidecar::controls::Group::Film));
+        assert!(!super::super::GROUPS.contains(&maple_sidecar::controls::Group::Film));
     }
 }

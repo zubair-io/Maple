@@ -40,6 +40,14 @@ icons!(
     "crop_square",
     "filter_none",
     "edit",
+    "light_mode",
+    "palette",
+    "auto_awesome",
+    "camera",
+    "rotate_left",
+    "undo",
+    "redo",
+    "auto_fix_high",
 );
 
 pub struct Icons;

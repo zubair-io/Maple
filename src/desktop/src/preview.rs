@@ -27,6 +27,7 @@ const RAIL_ROW: (f32, f32) = (56.0, 44.0);
 const RAIL_GAP: f32 = 6.0;
 const RAIL_MAX_HEIGHT: f32 = 480.0;
 const RAIL_TOGGLE_HEIGHT: f32 = 44.0;
+const RAIL_INSET: f32 = 12.0;
 
 /// Preview's own state: the Info panel (open by default, as on the Mac) and the rail.
 pub struct Viewer {
@@ -261,13 +262,28 @@ impl Browser {
         cx.notify();
     }
 
-    fn rail(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
+    fn rail_width(&self) -> f32 {
+        if self.viewer.rail_list {
+            224.0
+        } else {
+            106.0
+        }
+    }
+
+    /// How far the rail reaches in from the left edge, so a photo can fit beside it.
+    pub(crate) fn rail_reach(&self) -> f32 {
+        RAIL_INSET + self.rail_width()
+    }
+
+    /// Preview's filmstrip / photo list; the editor shows the same rail.
+    pub(crate) fn rail(&mut self, cx: &mut Context<Self>) -> impl IntoElement {
         let ink = self.theme.ink;
         let list = self.viewer.rail_list;
-        let (width, item_height) = if list {
-            (224.0, RAIL_ROW.1 + 8.0 + 2.0)
+        let width = self.rail_width();
+        let item_height = if list {
+            RAIL_ROW.1 + 8.0 + 2.0
         } else {
-            (106.0, RAIL_THUMB.1 + RAIL_GAP)
+            RAIL_THUMB.1 + RAIL_GAP
         };
         let (toggle_glyph, toggle_text, toggle_label) = if list {
             ("movie", "Filmstrip", "Show filmstrip")
@@ -280,7 +296,7 @@ impl Browser {
             .absolute()
             .top_0()
             .bottom_0()
-            .left(px(12.0))
+            .left(px(RAIL_INSET))
             .flex()
             .items_center()
             .child(
@@ -378,7 +394,11 @@ impl Browser {
                     .aria_selected(current)
                     .cursor_pointer()
                     .on_click(cx.listener(move |this, _, window, cx| {
-                        this.choose(index, crate::selection::Extend::Replace, window, cx)
+                        if this.mode == Mode::Edit {
+                            this.edit_other(index, window, cx);
+                        } else {
+                            this.choose(index, crate::selection::Extend::Replace, window, cx);
+                        }
                     }))
                     .map(|item| {
                         if list {

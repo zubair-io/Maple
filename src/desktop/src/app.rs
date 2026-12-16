@@ -16,7 +16,7 @@ use gpui::{
 use maple_browse::thumb_pack::ThumbPack;
 
 use crate::{
-    commands::{MenuName, OpenFolder, ShowBrowse, ShowPreview, ToggleSidebar, CONTEXT},
+    commands::{MenuName, OpenFolder, Redo, ShowBrowse, ShowPreview, ToggleSidebar, Undo, CONTEXT},
     culling::{self, Culling, Written},
     diag,
     elastic::Elastic,
@@ -503,6 +503,8 @@ impl Render for Browser {
                 }
             }))
             .on_action(cx.listener(|this, _: &ToggleSidebar, _, cx| this.toggle_sidebar(cx)))
+            .on_action(cx.listener(|this, _: &Undo, _, cx| this.undo_edit(cx)))
+            .on_action(cx.listener(|this, _: &Redo, _, cx| this.redo_edit(cx)))
             .when(self.mode == Mode::Preview, |root| {
                 self.zoom_actions(root, cx)
             })
