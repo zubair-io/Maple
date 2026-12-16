@@ -1,9 +1,14 @@
 //! The editor (#6517): a photo developed live on the GPU canvas with the Light, Color,
 //! Effects and Detail sliders beside it, as the Mac app's editor. Every change is saved
 //! to the photo's XMP sidecar; the original is never touched.
+mod auto;
 pub mod canvas;
+mod chrome;
 pub mod copy_back;
 pub mod cpu;
+mod header;
+pub mod histogram;
+pub mod history;
 mod panel;
 pub mod readback;
 pub mod render;
@@ -30,15 +35,19 @@ use self::{
     canvas::{EditorCanvas, Phase, Request, Source},
     copy_back::CopyBack,
     cpu::CpuCanvas,
+    histogram::Histogram,
+    history::History,
     render::Renderer,
     save::{Saved, Saver},
 };
 use crate::library::Photo;
 
+const HISTOGRAM_INTERVAL: Duration = Duration::from_millis(350);
+
 /// How long leaving the editor or quitting waits for its last save.
 pub const SAVE_LIMIT: Duration = Duration::from_secs(3);
 
-/// The groups the Mac editor's panel tabs between.
+/// The groups the Mac editor's tool dock switches the panel between.
 pub const GROUPS: [Group; 4] = [Group::Light, Group::Color, Group::Effects, Group::Detail];
 
 pub fn group_name(group: Group) -> &'static str {
@@ -85,6 +94,7 @@ pub enum Event {
     Frame(render::Delivered),
     Saved(Box<Saved>),
     WhiteBalanceEstimated((f32, f32)),
+    Auto(Box<auto::Outcome>),
 }
 
 pub struct Session {
@@ -95,6 +105,7 @@ pub struct Session {
     white_balance: Option<WhiteBalance>,
     /// A name-only imported Auto white balance, once estimated (#4669).
     imported_pair: Option<(f32, f32)>,
+    history: History,
 }
 
 pub enum State {
@@ -112,6 +123,12 @@ pub struct Editor {
     /// The slider a drag is moving, if any.
     pub dragging: Option<Control>,
     pub error: Option<SharedString>,
+    pub histogram: Option<Histogram>,
+    histogram_at: Option<Instant>,
+    /// Auto is analysing the photo; it ignores further presses until it finishes.
+    pub auto_running: bool,
+    /// Where background work (frames, saves, Auto) reports back to the window.
+    pub(crate) events: Option<futures::channel::mpsc::UnboundedSender<Event>>,
     generation: u64,
     saved_generation: u64,
     shown_generation: u64,
@@ -129,6 +146,10 @@ impl Editor {
             shown: None,
             dragging: None,
             error: None,
+            histogram: None,
+            histogram_at: None,
+            auto_running: false,
+            events: None,
             generation: 0,
             saved_generation: 0,
             shown_generation: 0,
@@ -200,6 +221,7 @@ impl Editor {
             });
         }
         self.state = State::Ready(Box::new(Session {
+            history: History::new(&document.model),
             source,
             document,
             saver,
@@ -331,6 +353,9 @@ impl Editor {
     }
 
     pub fn save(&mut self) {
+        if let Some(session) = self.session_mut() {
+            session.history.commit(&session.document.model);
+        }
         let generation = self.generation;
         if generation == self.saved_generation {
             return;
@@ -359,6 +384,9 @@ impl Editor {
                 .rebase(&session.document)
                 .map_err(|error| error.to_string())?
         };
+        if caught_up {
+            session.history.adopt(&session.document.model);
+        }
         self.generation += 1;
         if caught_up {
             self.saved_generation = self.generation;
@@ -374,10 +402,69 @@ impl Editor {
         }
     }
 
+    /// Steps back through the edit history; false when there is nothing to undo.
+    pub fn undo(&mut self) -> bool {
+        let next = self
+            .session_mut()
+            .and_then(|session| session.history.undo(&session.document.model));
+        self.restore(next)
+    }
+
+    pub fn redo(&mut self) -> bool {
+        let next = self
+            .session_mut()
+            .and_then(|session| session.history.redo(&session.document.model));
+        self.restore(next)
+    }
+
+    pub fn can_undo(&self) -> bool {
+        self.session()
+            .is_some_and(|session| session.history.can_undo(&session.document.model))
+    }
+
+    pub fn can_redo(&self) -> bool {
+        self.session()
+            .is_some_and(|session| session.history.can_redo(&session.document.model))
+    }
+
+    fn restore(&mut self, model: Option<AdjustmentModel>) -> bool {
+        let Some((model, session)) = model.zip(self.session_mut()) else {
+            return false;
+        };
+        session.document.model = model;
+        self.dragging = None;
+        self.generation += 1;
+        self.request();
+        self.save();
+        true
+    }
+
+    /// How many of a group's sliders are away from their default.
+    pub fn edited_in(&self, group: Group) -> usize {
+        self.session().map_or(0, |session| {
+            Control::ALL
+                .iter()
+                .filter(|control| control.group() == group)
+                .filter(|control| {
+                    control.get(&session.document.model) != control.spec().default_f32
+                })
+                .count()
+        })
+    }
+
     /// Shows a frame; returns the image it replaces, for the window to free.
     pub fn adopt_frame(&mut self, frame: canvas::Frame) -> Option<Arc<RenderImage>> {
         if frame.generation < self.shown_generation {
             return Some(frame.image);
+        }
+        // A drag delivers frames faster than the curve can be read; the Mac waits
+        // 350 ms between histogram refreshes for the same reason.
+        let due = self
+            .histogram_at
+            .is_none_or(|at| at.elapsed() >= HISTOGRAM_INTERVAL);
+        if frame.phase == Phase::Refine || due {
+            self.histogram = Histogram::of_image(&frame.image).or(self.histogram.take());
+            self.histogram_at = Some(Instant::now());
         }
         self.shown_generation = frame.generation;
         let replaced = self.shown.replace((frame.image, frame.phase));
