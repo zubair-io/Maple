@@ -166,3 +166,25 @@ export const AIRPORT_PANORAMA = {
   cardData: 440,
   cardThread: 400,
 } as const;
+
+export const AIRPORT_EDITOR = {
+  panelWidth: 320,
+  panelRowInset: 14,
+  dockWidth: 64,
+  dockMaxHeight: 520,
+  dockPadding: 10,
+  dockItemWidth: 52,
+  dockItemCircle: 36,
+  dockIcon: 14,
+  dockLabel: 9,
+  dockDivider: 40,
+  modifiedDot: 5,
+  chromeGap: 12,
+  chromeInset: 12,
+  chromeTop: 64,
+  headerMaxWidth: 600,
+  headerIcon: 22,
+  histogramWidth: 140,
+  histogramHeight: 26,
+  glass: 0.72,
+} as const;
