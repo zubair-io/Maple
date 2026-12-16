@@ -25,6 +25,7 @@ fn stems(folder: &Path) -> Stems {
         .into_iter()
         .flatten()
         .filter_map(Result::ok)
+        .filter(|entry| entry.file_type().is_ok_and(|kind| !kind.is_dir()))
         .map(|entry| entry.path())
         .fold(Stems::new(), |mut stems, path| {
             if let Some(stem) = path.file_stem() {
