@@ -2,4 +2,4 @@
 pub mod film;
 pub mod gpu_preview;
 
-pub use gpu_preview::GpuPreview;
+pub use gpu_preview::{Developed, GpuPreview};
