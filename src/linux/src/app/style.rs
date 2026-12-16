@@ -128,7 +128,7 @@ pub(super) fn tool_button(ui: &mut egui::Ui, group: &mut Group, item: Group) -> 
                 );
             }
         }
-        Group::Color => {
+        Group::Color | Group::Hsl => {
             ui.painter()
                 .circle_stroke(center - egui::vec2(3.0, 0.0), 5.0, stroke);
             ui.painter()
