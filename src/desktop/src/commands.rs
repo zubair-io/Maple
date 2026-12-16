@@ -49,6 +49,9 @@ actions!(
 );
 
 pub const CONTEXT: &str = "Browser";
+/// The window's context while a confirmation is up: only Escape is bound, so no
+/// command reaches the photos behind the question.
+pub const ASKING_CONTEXT: &str = "BrowserAsking";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MenuName {
@@ -382,6 +385,7 @@ pub fn bind_keys(cx: &mut App) {
         })
         .collect();
     cx.bind_keys(bindings);
+    cx.bind_keys([KeyBinding::new("escape", ShowBrowse, Some(ASKING_CONTEXT))]);
     cx.on_action(|_: &Quit, cx| cx.quit());
 }
 

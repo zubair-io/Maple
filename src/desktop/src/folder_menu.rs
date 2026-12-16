@@ -7,6 +7,7 @@ use gpui::{prelude::*, AnyElement, Context, MouseDownEvent, Pixels, Point, Task,
 
 use crate::{
     app::{Browser, Mode},
+    commands::{ASKING_CONTEXT, CONTEXT},
     diag, finder, folders,
     overlays::{self, Confirm},
     trash,
@@ -23,6 +24,11 @@ impl FolderMenu {
     pub(crate) fn close(&mut self) {
         self.open = None;
         self.confirming = None;
+    }
+
+    /// True while the confirmation waits for an answer.
+    pub(crate) fn asking(&self) -> bool {
+        self.confirming.is_some()
     }
 }
 
@@ -64,6 +70,14 @@ fn confirm_message(folder: &Path) -> String {
 }
 
 impl Browser {
+    pub(crate) fn key_context(&self) -> &'static str {
+        if self.grid_menu.folders.asking() {
+            ASKING_CONTEXT
+        } else {
+            CONTEXT
+        }
+    }
+
     pub(crate) fn open_folder_menu(
         &mut self,
         folder: &Path,
@@ -118,6 +132,7 @@ impl Browser {
         self.by_sidecar.clear();
         self.written_sidecars.clear();
         self.subfolders.clear();
+        self.selection.clear();
         self.viewer.forget();
         self.error = None;
         self.retry = None;
