@@ -16,7 +16,6 @@ mod save;
 mod view;
 
 use std::{
-    mem,
     sync::Arc,
     time::{Duration, Instant},
 };
@@ -378,17 +377,18 @@ impl Editor {
         let Some(merged) = saved.result? else {
             return Ok(());
         };
-        session.history.rebase(&merged);
         session.document = if caught_up {
+            // Only a merge with no save behind it moves the steps: one adopted mid-drag
+            // can be followed by a spurious merge of this editor's own queued save, which
+            // would fold a step into its neighbour. The Linux app waits the same way.
+            session.history.rebase(&merged);
+            session.history.adopt(&merged.document);
             merged.document
         } else {
             merged
                 .rebase(&session.document)
                 .map_err(|error| error.to_string())?
         };
-        if caught_up {
-            session.history.adopt(&session.document);
-        }
         self.generation += 1;
         if caught_up {
             self.saved_generation = self.generation;
@@ -434,8 +434,7 @@ impl Editor {
         let Some((document, session)) = document.zip(self.session_mut()) else {
             return false;
         };
-        let culling = mem::replace(&mut session.document, document).culling;
-        session.document.culling = culling;
+        session.document = document;
         self.dragging = None;
         self.generation += 1;
         self.request();

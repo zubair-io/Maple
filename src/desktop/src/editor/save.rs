@@ -129,5 +129,15 @@ mod tests {
         let (_, reread) = SidecarStore::open(&photo).unwrap();
         assert_eq!(reread.model.exposure, 1.25);
         assert_eq!(saver.published().map(|(_, edited)| edited), Some(true));
+
+        document.model.exposure = 0.0;
+        saver.save(3, document);
+        assert!(saver.drain(Duration::from_secs(10)));
+        let published = saver.published().unwrap();
+        assert!(
+            !published.1,
+            "the newest save, back at defaults, is recorded"
+        );
+        assert_eq!(published.0, folder.path().join("a.xmp"));
     }
 }
