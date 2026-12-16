@@ -195,3 +195,14 @@ export const AIRPORT_HISTOGRAM = {
   blue: '#0a84ff',
   strength: 0.7,
 } as const;
+
+export const AIRPORT_HSL_BANDS = {
+  red: '#c4493a',
+  orange: '#e8a33d',
+  yellow: '#e3d24a',
+  green: '#3fae6a',
+  aqua: '#45b6c4',
+  blue: '#3b6fb0',
+  purple: '#8a6bc4',
+  magenta: '#c64fb0',
+} as const;

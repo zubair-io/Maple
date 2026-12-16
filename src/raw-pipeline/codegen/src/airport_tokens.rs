@@ -6,7 +6,7 @@
 
 use raw_core::airport_tokens::{
     AirportTheme, AIRPORT_EDITOR, AIRPORT_EDITOR_GLASS, AIRPORT_HISTOGRAM,
-    AIRPORT_HISTOGRAM_STRENGTH, AIRPORT_INK_STEPS, AIRPORT_MARKER, AIRPORT_MOTION,
+    AIRPORT_HISTOGRAM_STRENGTH, AIRPORT_HSL_BANDS, AIRPORT_INK_STEPS, AIRPORT_MARKER, AIRPORT_MOTION,
     AIRPORT_OVER_PHOTO, AIRPORT_PANORAMA, AIRPORT_RADIUS, AIRPORT_SCRIM, AIRPORT_SPACE,
     AIRPORT_TARGET, AIRPORT_THEMES, AIRPORT_TYPE,
 };
@@ -154,9 +154,17 @@ pub fn emit_swift() -> String {
         ));
     }
     s.push_str(&format!(
-        "        public static let strength: Double = {}\n    }}\n}}\n",
+        "        public static let strength: Double = {}\n    }}\n\n    public enum HslBand {{\n",
         number(AIRPORT_HISTOGRAM_STRENGTH)
     ));
+    for (name, hex) in AIRPORT_HSL_BANDS {
+        s.push_str(&format!(
+            "        public static let {} = \"{}\"\n",
+            camel_case(name),
+            hex
+        ));
+    }
+    s.push_str("    }\n}\n");
     s
 }
 
@@ -227,9 +235,13 @@ pub fn emit_ts() -> String {
         s.push_str(&format!("  {}: '{}',\n", camel_case(name), hex));
     }
     s.push_str(&format!(
-        "  strength: {},\n}} as const;\n",
+        "  strength: {},\n}} as const;\n\nexport const AIRPORT_HSL_BANDS = {{\n",
         number(AIRPORT_HISTOGRAM_STRENGTH)
     ));
+    for (name, hex) in AIRPORT_HSL_BANDS {
+        s.push_str(&format!("  {}: '{}',\n", camel_case(name), hex));
+    }
+    s.push_str("} as const;\n");
     s
 }
 
@@ -313,8 +325,12 @@ pub fn emit_scss() -> String {
         s.push_str(&format!("  --airport-histogram-{name}: {hex};\n"));
     }
     s.push_str(&format!(
-        "  --airport-histogram-strength: {};\n}}\n",
+        "  --airport-histogram-strength: {};\n",
         number(AIRPORT_HISTOGRAM_STRENGTH)
     ));
+    for (name, hex) in AIRPORT_HSL_BANDS {
+        s.push_str(&format!("  --airport-hsl-{name}: {hex};\n"));
+    }
+    s.push_str("}\n");
     s
 }
