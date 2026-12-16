@@ -2,38 +2,51 @@
 //! Copy stages copies in a temporary folder first (`AssetFileClipboard`), so a paste
 //! that moves the files moves the copies, never the originals.
 use std::{
-    collections::HashSet,
+    collections::{HashMap, HashSet},
     path::{Path, PathBuf},
     sync::Mutex,
 };
 
 /// The JPEG folded under a RAW's tile travels with it, as the Mac's stack companion does:
-/// a `.jpg`/`.jpeg` beside it with the same name, in any case. Each file is listed once.
+/// a `.jpg`/`.jpeg` beside it with the same name, in any case. Each file is listed once,
+/// and each folder is read once however many of its RAWs are copied.
 pub fn with_companions(photos: &[(PathBuf, bool)]) -> Vec<PathBuf> {
-    let companion = |raw: &Path| -> Option<PathBuf> {
-        let stem = raw.file_stem()?.to_string_lossy().to_lowercase();
-        std::fs::read_dir(raw.parent()?)
-            .ok()?
+    let jpegs_by_stem = |folder: &Path| -> HashMap<String, PathBuf> {
+        std::fs::read_dir(folder)
+            .into_iter()
+            .flatten()
             .filter_map(Result::ok)
             .map(|entry| entry.path())
-            .find(|candidate| {
-                candidate
-                    .file_stem()
-                    .map(|found| found.to_string_lossy().to_lowercase())
-                    == Some(stem.clone())
-                    && candidate.extension().is_some_and(|extension| {
-                        matches!(
-                            extension.to_string_lossy().to_lowercase().as_str(),
-                            "jpg" | "jpeg"
-                        )
-                    })
+            .filter(|candidate| {
+                candidate.extension().is_some_and(|extension| {
+                    matches!(
+                        extension.to_string_lossy().to_lowercase().as_str(),
+                        "jpg" | "jpeg"
+                    )
+                })
             })
+            .filter_map(|jpeg| {
+                let stem = jpeg.file_stem()?.to_string_lossy().to_lowercase();
+                Some((stem, jpeg))
+            })
+            .collect()
+    };
+    let mut folders: HashMap<PathBuf, HashMap<String, PathBuf>> = HashMap::new();
+    let mut companion = |raw: &Path| -> Option<PathBuf> {
+        let stem = raw.file_stem()?.to_string_lossy().to_lowercase();
+        let folder = raw.parent()?;
+        folders
+            .entry(folder.to_path_buf())
+            .or_insert_with(|| jpegs_by_stem(folder))
+            .get(&stem)
+            .cloned()
     };
     let mut seen = HashSet::new();
     photos
         .iter()
         .flat_map(|(photo, is_raw)| {
-            std::iter::once(photo.clone()).chain(is_raw.then(|| companion(photo)).flatten())
+            let jpeg = if *is_raw { companion(photo) } else { None };
+            std::iter::once(photo.clone()).chain(jpeg)
         })
         .filter(|path| seen.insert(path.clone()))
         .collect()
@@ -46,22 +59,37 @@ fn staging_root() -> PathBuf {
 /// One Copy stages, publishes or clears at a time, so none removes another's files.
 static STAGING: Mutex<()> = Mutex::new(());
 
-/// Removes every staged batch except `keep`: at launch (none kept), and once a Copy's
-/// files are on the pasteboard, as the Mac does.
-pub fn clear_staged_except(keep: Option<&Path>) {
+/// Removes every staged batch at launch, as the Mac does.
+pub fn clear_staged() {
     let _held = STAGING.lock();
+    let _ = std::fs::remove_dir_all(staging_root());
+}
+
+fn batch_stamp(batch: &Path) -> Option<u128> {
+    batch.file_name()?.to_str()?.parse().ok()
+}
+
+fn staged_before(batch: &Path, newest: u128) -> bool {
+    batch_stamp(batch).is_some_and(|stamp| stamp < newest)
+}
+
+/// Once `published` is on the pasteboard, removes the batches staged before it. A batch
+/// staged after it belongs to a newer Copy that is still on its way to the pasteboard.
+pub fn clear_staged_before(published: &Path) {
+    let _held = STAGING.lock();
+    let Some(newest) = batch_stamp(published) else {
+        return;
+    };
     let Ok(batches) = std::fs::read_dir(staging_root()) else {
         return;
     };
-    for batch in batches.filter_map(Result::ok).map(|entry| entry.path()) {
-        if Some(batch.as_path()) != keep {
+    batches
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|batch| staged_before(batch, newest))
+        .for_each(|batch| {
             let _ = std::fs::remove_dir_all(batch);
-        }
-    }
-}
-
-pub fn clear_staged() {
-    clear_staged_except(None);
+        });
 }
 
 /// Copies `files` into a fresh batch, each in its own folder so equal names can't
@@ -144,7 +172,8 @@ pub const REVEAL_LABEL: &str = if cfg!(target_os = "macos") {
 
 #[cfg(test)]
 mod tests {
-    use super::{stage, with_companions};
+    use super::{stage, staged_before, with_companions};
+    use std::path::Path;
 
     #[test]
     fn a_raw_brings_its_jpeg_once_and_staging_keeps_equal_names_apart() {
@@ -167,5 +196,13 @@ mod tests {
         assert_eq!(std::fs::read(&raw).unwrap(), b"raw");
         std::fs::remove_dir_all(&batch).unwrap();
         std::fs::remove_dir_all(&folder).unwrap();
+    }
+
+    #[test]
+    fn only_batches_older_than_the_published_one_are_stale() {
+        assert!(staged_before(Path::new("/tmp/Maple Clipboard/10"), 20));
+        assert!(!staged_before(Path::new("/tmp/Maple Clipboard/20"), 20));
+        assert!(!staged_before(Path::new("/tmp/Maple Clipboard/30"), 20));
+        assert!(!staged_before(Path::new("/tmp/Maple Clipboard/notes"), 20));
     }
 }
