@@ -1,7 +1,7 @@
 //! The editor screen, laid out as the Mac editor: the photo developed live on the
 //! canvas, with the filmstrip rail on the left, the floating header across the top,
 //! and the adjustments panel and tool dock floating on the right. The photo fits the
-//! room the rail and the controls leave. Opened by Preview's pencil; Back or Esc
+//! room the rail, the header and the controls leave. Opened by Preview's pencil; Back or Esc
 //! returns to Preview.
 use std::sync::Arc;
 
@@ -11,7 +11,7 @@ use gpui::{
     MouseMoveEvent, ObjectFit, RenderImage, Window,
 };
 
-use super::{chrome::controls_width, render::Delivered, Closing, Editor, Event, Opened, State};
+use super::{render::Delivered, room::canvas_room, Closing, Editor, Event, Opened, State};
 use crate::{
     app::{free, Browser, Mode, Preview},
     diag,
@@ -202,24 +202,22 @@ impl Browser {
         // developed, so opening the editor never goes black.
         let standin = self.editor_standin();
         let rail = self.rail(cx);
-        let room_left = self.rail_reach();
         let viewport = window.viewport_size();
         let scale = window.scale_factor();
-        let room_width = (f32::from(viewport.width) - room_left - controls_width()).max(1.0);
+        let cropping = self.editor.as_ref().is_some_and(|editor| editor.cropping());
+        let room = canvas_room(
+            (f32::from(viewport.width), f32::from(viewport.height)),
+            self.rail_reach(),
+            cropping,
+        );
         let crop_layer = self.crop_layer(
-            raw_core::canvas::Size::new(
-                f64::from(room_width),
-                f64::from(f32::from(viewport.height)),
-            ),
+            raw_core::canvas::Size::new(f64::from(room.width), f64::from(room.height)),
             cx,
         );
         let Some(editor) = self.editor.as_mut() else {
             return div().into_any_element();
         };
-        let canvas_px = (
-            (room_width * scale) as u32,
-            (f32::from(viewport.height) * scale) as u32,
-        );
+        let canvas_px = room.pixels(scale);
         editor.set_viewport(canvas_px);
         let theme = &self.theme;
         let fitted = |image| {
@@ -256,10 +254,10 @@ impl Browser {
             .role(Role::Image)
             .aria_label(format!("{}, editing", editor.photo.name))
             .absolute()
-            .top_0()
-            .bottom_0()
-            .left(px(room_left))
-            .w(px(room_width))
+            .top(px(room.top))
+            .left(px(room.left))
+            .w(px(room.width))
+            .h(px(room.height))
             .child(body)
             .children(crop_layer);
         div()

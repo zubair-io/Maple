@@ -30,7 +30,8 @@ mod zoom_rules;
 pub use crop::{
     centered_crop_for_aspect, crop_rect_in_view, fit_footprint, hit_test_handle, move_crop,
     resize_crop, view_point_to_normalized, CropEdges, CropHandle, CropResizeOptions,
-    CROP_HANDLE_TOLERANCE, MIN_CROP_FRACTION,
+    CROP_CONTROLS_CLEARANCE, CROP_HANDLE_MARGIN, CROP_HANDLE_TOLERANCE, CROP_VIEW_TOP_INSET,
+    MIN_CROP_FRACTION,
 };
 pub use crop_aspect::{CropAspectPreset, CropAspectRatio, CROP_ASPECT_PRESETS};
 pub use geometry::{Insets, Point, Rect, Size};

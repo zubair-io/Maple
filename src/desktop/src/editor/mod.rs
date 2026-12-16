@@ -16,6 +16,7 @@ mod hsl;
 mod panel;
 pub mod readback;
 pub mod render;
+mod room;
 mod save;
 mod view;
 

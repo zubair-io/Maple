@@ -282,6 +282,49 @@ mod tests {
     }
 
     #[test]
+    fn nothing_but_the_grid_lines_paints_inside_the_crop() {
+        let crop = CropEdges {
+            top: 0.0,
+            left: 1.0 / 6.0,
+            bottom: 1.0,
+            right: 5.0 / 6.0,
+            angle: 0.0,
+        };
+        let (viewport, image) = (Size::new(900.0, 900.0), Size::new(3000.0, 2000.0));
+        let input = CropOverlayInput {
+            crop,
+            viewport,
+            image,
+            pixel_scale: 1.0,
+            active: None,
+        };
+        let footprint = fit_footprint(viewport, image);
+        let inset = CROP_OVERLAY_OVERSCAN;
+        let inside = Rect::new(
+            footprint.x + inset + footprint.width * crop.left + 8.0,
+            footprint.y + inset + footprint.height * crop.top + 8.0,
+            footprint.width * (crop.right - crop.left) - 16.0,
+            footprint.height * (crop.bottom - crop.top) - 16.0,
+        );
+        let covered: f64 = patches(&crop_overlay(input))
+            .iter()
+            .map(|patch| {
+                let width = (patch.rect.x + patch.rect.width).min(inside.x + inside.width)
+                    - patch.rect.x.max(inside.x);
+                let height = (patch.rect.y + patch.rect.height).min(inside.y + inside.height)
+                    - patch.rect.y.max(inside.y);
+                if width > 0.0 && height > 0.0 {
+                    assert!(width.min(height) <= 2.0, "{patch:?} fills the crop");
+                    width * height
+                } else {
+                    0.0
+                }
+            })
+            .sum();
+        assert!(covered < inside.width * inside.height * 0.01, "{covered}");
+    }
+
+    #[test]
     fn a_full_frame_crop_draws_no_mask() {
         let overlay = crop_overlay(CropOverlayInput {
             crop: CropEdges::full_frame(0.0),
