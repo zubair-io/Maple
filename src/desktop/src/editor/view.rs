@@ -79,6 +79,10 @@ impl Browser {
             if !editor.close() {
                 diag::log("editor: closed with a save still queued");
             }
+            // The editor's task, which hands `Saved` to the window, ends with it.
+            if let Some((sidecar, edited)) = editor.published() {
+                self.saved_edit(&sidecar, edited);
+            }
             free(window, editor.shown.take().map(|(image, _)| image));
         }
     }
@@ -114,8 +118,13 @@ impl Browser {
             Event::Auto(outcome) => editor.adopt_auto(*outcome),
             Event::Saved(saved) => {
                 let sidecar = saved.sidecar.clone();
-                match editor.adopt_saved(*saved) {
-                    Ok(()) => self.saved_edit(&sidecar),
+                let adopted = editor.adopt_saved(*saved).map(|()| {
+                    editor
+                        .session()
+                        .is_some_and(|session| session.document.model.has_render_adjustments())
+                });
+                match adopted {
+                    Ok(edited) => self.saved_edit(&sidecar, edited),
                     Err(error) => {
                         diag::log(format!("editor: save {}: {error}", sidecar.display()));
                         editor.error = Some(format!("Couldn't save: {error}").into());
@@ -127,15 +136,7 @@ impl Browser {
     }
 
     /// The grid's Edited badge and filter follow a saved develop edit.
-    fn saved_edit(&mut self, sidecar: &std::path::Path) {
-        let edited = self
-            .editor
-            .as_ref()
-            .and_then(Editor::session)
-            .map(|session| session.document.model.has_render_adjustments());
-        let Some(edited) = edited else {
-            return;
-        };
+    fn saved_edit(&mut self, sidecar: &std::path::Path, edited: bool) {
         let backing = self.backed_by(sidecar).to_vec();
         crate::culling::change_local(
             &mut self.culling,

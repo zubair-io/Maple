@@ -19,9 +19,14 @@ pub struct Saved {
 
 type Queued = Arc<(Mutex<usize>, Condvar)>;
 
+/// The newest save that reached the sidecar: its path, and whether it left develop
+/// edits in it.
+type Published = Arc<Mutex<Option<(PathBuf, bool)>>>;
+
 pub struct Saver {
     jobs: mpsc::Sender<(u64, SidecarDocument)>,
     queued: Queued,
+    published: Published,
 }
 
 impl Saver {
@@ -29,6 +34,8 @@ impl Saver {
         let (jobs, inbox) = mpsc::channel::<(u64, SidecarDocument)>();
         let queued: Queued = Arc::default();
         let counter = queued.clone();
+        let published = Published::default();
+        let publishing = published.clone();
         let _ = std::thread::Builder::new()
             .name("maple-editor-save".into())
             .spawn(move || {
@@ -37,6 +44,13 @@ impl Saver {
                         .try_iter()
                         .fold((0, first), |(skipped, _), newer| (skipped + 1, newer));
                     let result = store.save(&document).map_err(|error| error.to_string());
+                    if let Ok(merged) = &result {
+                        let saved = merged.as_ref().map_or(&document, |merged| &merged.document);
+                        *publishing.lock().unwrap_or_else(PoisonError::into_inner) = Some((
+                            store.path().to_path_buf(),
+                            saved.model.has_render_adjustments(),
+                        ));
+                    }
                     let (count, idle) = &*counter;
                     let mut count = count.lock().unwrap_or_else(PoisonError::into_inner);
                     *count = count.saturating_sub(1 + skipped);
@@ -49,7 +63,11 @@ impl Saver {
                     });
                 }
             });
-        Self { jobs, queued }
+        Self {
+            jobs,
+            queued,
+            published,
+        }
     }
 
     pub fn save(&self, generation: u64, document: SidecarDocument) {
@@ -58,6 +76,15 @@ impl Saver {
         if self.jobs.send((generation, document)).is_err() {
             *count.lock().unwrap_or_else(PoisonError::into_inner) -= 1;
         }
+    }
+
+    /// The sidecar the newest successful save reached, and whether it holds develop
+    /// edits, for a caller that stops listening for `Saved` before it arrives.
+    pub fn published(&self) -> Option<(PathBuf, bool)> {
+        self.published
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
     }
 
     /// Waits up to `limit` for queued saves to reach disk; false if some are still queued.
@@ -101,5 +128,6 @@ mod tests {
         assert!(last.result.is_ok());
         let (_, reread) = SidecarStore::open(&photo).unwrap();
         assert_eq!(reread.model.exposure, 1.25);
+        assert_eq!(saver.published().map(|(_, edited)| edited), Some(true));
     }
 }
