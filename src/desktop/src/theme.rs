@@ -35,7 +35,7 @@ pub struct Theme {
     /// The histogram's red, green and blue curves.
     pub histogram: [Hsla; 3],
     /// The HSL mixer's band swatches, in the hsl stage's band order.
-    pub hsl_bands: Vec<Hsla>,
+    pub hsl_bands: [Hsla; 8],
 }
 
 /// A colour the Apple app reads from `raw_core::ui_tokens`, generated into its `UITokens`.
@@ -117,10 +117,7 @@ impl Theme {
                     .map_or(gpui::black(), |(_, value)| colour(value))
                     .opacity(AIRPORT_HISTOGRAM_STRENGTH as f32)
             }),
-            hsl_bands: AIRPORT_HSL_BANDS
-                .iter()
-                .map(|(_, hex)| colour(hex))
-                .collect(),
+            hsl_bands: std::array::from_fn(|band| colour(AIRPORT_HSL_BANDS[band].1)),
         }
     }
 }
