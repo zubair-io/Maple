@@ -98,8 +98,8 @@ fn edit_files(stem: &str, names: &[String]) -> EditFiles {
                 return false;
             };
             tail == ".xmp"
-                || VARIANT_TAIL.is_match(tail)
-                || (CONFLICT_TAIL.is_match(tail) && !another_photos_sidecar(name))
+                || ((VARIANT_TAIL.is_match(tail) || CONFLICT_TAIL.is_match(tail))
+                    && !another_photos_sidecar(name))
         })
         .cloned()
         .collect::<BTreeSet<_>>()
@@ -354,6 +354,17 @@ mod tests {
                 "IMG_1 (conflict from Mac).dng".into(),
                 CONFLICT.into()
             ])
+        );
+    }
+
+    #[test]
+    fn another_photos_own_sidecar_is_not_a_workflow_variant() {
+        let named_like_a_variant = VARIANT.replace(".xmp", ".dng");
+        let folder = Folder::with(&["IMG_1.dng", "IMG_1.xmp", &named_like_a_variant, VARIANT]);
+        folder.trash(&["IMG_1.dng"]);
+        assert_eq!(
+            folder.left(),
+            sorted(vec![named_like_a_variant, VARIANT.into()])
         );
     }
 
