@@ -11,6 +11,7 @@ pub enum Group {
     Effects,
     Detail,
     Film,
+    Hsl,
 }
 
 macro_rules! controls {
@@ -53,7 +54,155 @@ controls!(
     (NrLuminance, nr_luminance, "Luminance noise", Detail),
     (NrColor, nr_color, "Color noise", Detail),
     (FilmStrength, film_strength, "Strength", Film),
+    (HueRed, hue_adjustment_red, "Hue", Hsl),
+    (SaturationRed, saturation_adjustment_red, "Saturation", Hsl),
+    (LuminanceRed, luminance_adjustment_red, "Luminance", Hsl),
+    (HueOrange, hue_adjustment_orange, "Hue", Hsl),
+    (
+        SaturationOrange,
+        saturation_adjustment_orange,
+        "Saturation",
+        Hsl
+    ),
+    (
+        LuminanceOrange,
+        luminance_adjustment_orange,
+        "Luminance",
+        Hsl
+    ),
+    (HueYellow, hue_adjustment_yellow, "Hue", Hsl),
+    (
+        SaturationYellow,
+        saturation_adjustment_yellow,
+        "Saturation",
+        Hsl
+    ),
+    (
+        LuminanceYellow,
+        luminance_adjustment_yellow,
+        "Luminance",
+        Hsl
+    ),
+    (HueGreen, hue_adjustment_green, "Hue", Hsl),
+    (
+        SaturationGreen,
+        saturation_adjustment_green,
+        "Saturation",
+        Hsl
+    ),
+    (LuminanceGreen, luminance_adjustment_green, "Luminance", Hsl),
+    (HueAqua, hue_adjustment_aqua, "Hue", Hsl),
+    (
+        SaturationAqua,
+        saturation_adjustment_aqua,
+        "Saturation",
+        Hsl
+    ),
+    (LuminanceAqua, luminance_adjustment_aqua, "Luminance", Hsl),
+    (HueBlue, hue_adjustment_blue, "Hue", Hsl),
+    (
+        SaturationBlue,
+        saturation_adjustment_blue,
+        "Saturation",
+        Hsl
+    ),
+    (LuminanceBlue, luminance_adjustment_blue, "Luminance", Hsl),
+    (HuePurple, hue_adjustment_purple, "Hue", Hsl),
+    (
+        SaturationPurple,
+        saturation_adjustment_purple,
+        "Saturation",
+        Hsl
+    ),
+    (
+        LuminancePurple,
+        luminance_adjustment_purple,
+        "Luminance",
+        Hsl
+    ),
+    (HueMagenta, hue_adjustment_magenta, "Hue", Hsl),
+    (
+        SaturationMagenta,
+        saturation_adjustment_magenta,
+        "Saturation",
+        Hsl
+    ),
+    (
+        LuminanceMagenta,
+        luminance_adjustment_magenta,
+        "Luminance",
+        Hsl
+    ),
 );
+
+/// The HSL mixer's bands in `stages::hsl::HUE_CENTERS_DEG` order, each with its hue,
+/// saturation and luminance controls.
+pub const HSL_BANDS: [(&str, [Control; 3]); 8] = [
+    (
+        "Red",
+        [
+            Control::HueRed,
+            Control::SaturationRed,
+            Control::LuminanceRed,
+        ],
+    ),
+    (
+        "Orange",
+        [
+            Control::HueOrange,
+            Control::SaturationOrange,
+            Control::LuminanceOrange,
+        ],
+    ),
+    (
+        "Yellow",
+        [
+            Control::HueYellow,
+            Control::SaturationYellow,
+            Control::LuminanceYellow,
+        ],
+    ),
+    (
+        "Green",
+        [
+            Control::HueGreen,
+            Control::SaturationGreen,
+            Control::LuminanceGreen,
+        ],
+    ),
+    (
+        "Aqua",
+        [
+            Control::HueAqua,
+            Control::SaturationAqua,
+            Control::LuminanceAqua,
+        ],
+    ),
+    (
+        "Blue",
+        [
+            Control::HueBlue,
+            Control::SaturationBlue,
+            Control::LuminanceBlue,
+        ],
+    ),
+    (
+        "Purple",
+        [
+            Control::HuePurple,
+            Control::SaturationPurple,
+            Control::LuminancePurple,
+        ],
+    ),
+    (
+        "Magenta",
+        [
+            Control::HueMagenta,
+            Control::SaturationMagenta,
+            Control::LuminanceMagenta,
+        ],
+    ),
+];
 
 impl Control {
     pub fn spec(self) -> &'static FieldSpec {
@@ -88,5 +237,49 @@ impl Control {
             model.wb_algorithm_version = 0.0;
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_control_has_a_schema_field_and_an_xmp_key() {
+        for control in Control::ALL {
+            let (min, max) = control.spec().range;
+            assert!(min < max, "{}", control.name());
+            assert!(!control.xmp().is_empty(), "{}", control.name());
+        }
+    }
+
+    #[test]
+    fn the_hsl_bands_hold_each_hsl_control_once() {
+        let banded: Vec<Control> = HSL_BANDS
+            .iter()
+            .flat_map(|(_, controls)| *controls)
+            .collect();
+        let hsl: Vec<Control> = Control::ALL
+            .iter()
+            .copied()
+            .filter(|control| control.group() == Group::Hsl)
+            .collect();
+        assert_eq!(banded.len(), 24);
+        assert!(hsl.iter().all(|control| banded.contains(control)));
+        assert_eq!(hsl.len(), banded.len());
+        assert_eq!(Control::HueRed.xmp(), "crs:HueAdjustmentRed");
+        assert_eq!(
+            Control::LuminanceMagenta.xmp(),
+            "crs:LuminanceAdjustmentMagenta"
+        );
+    }
+
+    #[test]
+    fn an_hsl_slider_writes_its_own_field() {
+        let mut model = AdjustmentModel::default();
+        Control::SaturationAqua.set(&mut model, -40.0).unwrap();
+        assert_eq!(model.saturation_adjustment_aqua, -40.0);
+        assert_eq!(model.saturation_adjustment_blue, 0.0);
+        assert!(Control::HueBlue.set(&mut model, 101.0).is_err());
     }
 }
