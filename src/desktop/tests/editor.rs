@@ -3,7 +3,7 @@
 use std::{path::Path, sync::mpsc, time::Duration};
 
 use maple_desktop::{
-    editor::{render::Delivered, Editor, Event, Opened},
+    editor::{render::Delivered, Closing, Editor, Event, Opened},
     library,
 };
 use maple_sidecar::controls::Control;
@@ -39,7 +39,10 @@ fn a_slider_tick_develops_and_saves_to_the_sidecar() {
         .expect("a frame is developed");
     assert!(frame.size.0 > 0 && frame.size.1 > 0);
 
-    assert!(editor.close(), "the save finishes");
+    assert!(
+        matches!(editor.close(), Closing::Done(Some((_, true)))),
+        "the save finishes with the edit"
+    );
     let sidecar = photo.sidecar_target().expect("a sidecar path");
     let xmp = std::fs::read_to_string(&sidecar).expect("the sidecar is written");
     assert!(xmp.contains("Exposure2012=\"1\""), "{xmp}");
@@ -48,4 +51,51 @@ fn a_slider_tick_develops_and_saves_to_the_sidecar() {
         std::fs::read(&original).expect("fixture reads"),
         "the original is untouched"
     );
+}
+
+#[cfg(unix)]
+#[test]
+fn a_save_that_fails_keeps_the_edit_until_a_retry_lands() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let folder = tempfile::tempdir().expect("temp folder");
+    let original = Path::new(env!("CARGO_MANIFEST_DIR")).join(FIXTURE);
+    std::fs::copy(&original, folder.path().join("photo.dng")).expect("fixture copies");
+    let photo = library::scan(folder.path())
+        .expect("folder lists")
+        .into_iter()
+        .next()
+        .expect("the photo is listed");
+    let mut editor = Editor::new(0, photo.clone());
+    editor.opened(Opened::read(&photo).expect("photo opens"), |_| true);
+    let sidecar = photo.sidecar_target().expect("a sidecar path");
+    let permissions = |mode| {
+        std::fs::set_permissions(folder.path(), std::fs::Permissions::from_mode(mode))
+            .expect("folder permissions change")
+    };
+
+    permissions(0o555);
+    if std::fs::write(folder.path().join("probe"), b"").is_ok() {
+        permissions(0o755);
+        eprintln!("skipping: a read-only folder is still writable here (running as root)");
+        return;
+    }
+    editor.set(Control::Exposure, 1.0);
+    let failed = editor.close();
+    permissions(0o755);
+    assert!(matches!(failed, Closing::Failed(_)), "{failed:?}");
+    assert!(editor.close_failed);
+    let shown = editor.error.clone().unwrap_or_default();
+    assert!(shown.starts_with("Couldn't save"), "{shown}");
+    assert_eq!(
+        editor.value(Control::Exposure),
+        Some(1.0),
+        "the edit is kept"
+    );
+    assert!(!sidecar.exists());
+
+    assert!(matches!(editor.close(), Closing::Done(Some((_, true)))));
+    assert!(!editor.close_failed);
+    let xmp = std::fs::read_to_string(&sidecar).expect("the retry writes the sidecar");
+    assert!(xmp.contains("Exposure2012=\"1\""), "{xmp}");
 }

@@ -159,8 +159,14 @@ impl Browser {
             if !this.writer.drain(QUIT_WRITE_LIMIT) {
                 diag::log("quit with sidecar writes still queued");
             }
-            if this.editor.as_mut().is_some_and(|editor| !editor.close()) {
-                diag::log("quit with an edit still being saved");
+            match this.editor.as_mut().map(crate::editor::Editor::close) {
+                Some(crate::editor::Closing::Queued) => {
+                    diag::log("quit with an edit still being saved")
+                }
+                Some(crate::editor::Closing::Failed(error)) => {
+                    diag::log(format!("quit with an edit that couldn't be saved: {error}"))
+                }
+                _ => {}
             }
             async {}
         })
@@ -242,8 +248,8 @@ impl Browser {
                 return;
             }
         };
-        if self.editor.is_some() {
-            self.leave_editor(window, cx);
+        if self.editor.is_some() && !self.leave_editor(window, cx) {
+            return;
         }
         self.release_folder(window);
         let (wake, mut woken) = futures::channel::mpsc::unbounded::<()>();
@@ -495,7 +501,7 @@ impl Render for Browser {
             .on_action(cx.listener(|this, _: &ShowBrowse, window, cx| {
                 this.close_menus();
                 if this.mode == Mode::Edit {
-                    this.leave_editor(window, cx)
+                    this.leave_editor(window, cx);
                 } else {
                     this.show(Mode::Browse, cx)
                 }

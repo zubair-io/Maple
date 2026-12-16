@@ -19,14 +19,16 @@ pub struct Saved {
 
 type Queued = Arc<(Mutex<usize>, Condvar)>;
 
-/// The newest save that reached the sidecar: its path, and whether it left develop
-/// edits in it.
-type Published = Arc<Mutex<Option<(PathBuf, bool)>>>;
+/// How the newest save the thread finished went: whether it left develop edits in the
+/// sidecar, or why it failed.
+pub type Outcome = Result<bool, String>;
+
+type Last = Arc<Mutex<Option<(PathBuf, Outcome)>>>;
 
 pub struct Saver {
     jobs: mpsc::Sender<(u64, SidecarDocument)>,
     queued: Queued,
-    published: Published,
+    last: Last,
 }
 
 impl Saver {
@@ -34,8 +36,8 @@ impl Saver {
         let (jobs, inbox) = mpsc::channel::<(u64, SidecarDocument)>();
         let queued: Queued = Arc::default();
         let counter = queued.clone();
-        let published = Published::default();
-        let publishing = published.clone();
+        let last = Last::default();
+        let finishing = last.clone();
         let _ = std::thread::Builder::new()
             .name("maple-editor-save".into())
             .spawn(move || {
@@ -44,13 +46,15 @@ impl Saver {
                         .try_iter()
                         .fold((0, first), |(skipped, _), newer| (skipped + 1, newer));
                     let result = store.save(&document).map_err(|error| error.to_string());
-                    if let Ok(merged) = &result {
-                        let saved = merged.as_ref().map_or(&document, |merged| &merged.document);
-                        *publishing.lock().unwrap_or_else(PoisonError::into_inner) = Some((
-                            store.path().to_path_buf(),
-                            saved.model.has_render_adjustments(),
-                        ));
-                    }
+                    let outcome = result.as_ref().map(|merged| {
+                        merged
+                            .as_ref()
+                            .map_or(&document, |merged| &merged.document)
+                            .model
+                            .has_render_adjustments()
+                    });
+                    *finishing.lock().unwrap_or_else(PoisonError::into_inner) =
+                        Some((store.path().to_path_buf(), outcome.map_err(Clone::clone)));
                     let (count, idle) = &*counter;
                     let mut count = count.lock().unwrap_or_else(PoisonError::into_inner);
                     *count = count.saturating_sub(1 + skipped);
@@ -63,11 +67,7 @@ impl Saver {
                     });
                 }
             });
-        Self {
-            jobs,
-            queued,
-            published,
-        }
+        Self { jobs, queued, last }
     }
 
     pub fn save(&self, generation: u64, document: SidecarDocument) {
@@ -78,10 +78,10 @@ impl Saver {
         }
     }
 
-    /// The sidecar the newest successful save reached, and whether it holds develop
-    /// edits, for a caller that stops listening for `Saved` before it arrives.
-    pub fn published(&self) -> Option<(PathBuf, bool)> {
-        self.published
+    /// The sidecar the newest finished save was for, and how it went, for a caller that
+    /// stops listening for `Saved` before it arrives.
+    pub fn last(&self) -> Option<(PathBuf, Outcome)> {
+        self.last
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
             .clone()
@@ -128,16 +128,36 @@ mod tests {
         assert!(last.result.is_ok());
         let (_, reread) = SidecarStore::open(&photo).unwrap();
         assert_eq!(reread.model.exposure, 1.25);
-        assert_eq!(saver.published().map(|(_, edited)| edited), Some(true));
+        assert_eq!(saver.last().map(|(_, outcome)| outcome), Some(Ok(true)));
 
         document.model.exposure = 0.0;
         saver.save(3, document);
         assert!(saver.drain(Duration::from_secs(10)));
-        let published = saver.published().unwrap();
-        assert!(
-            !published.1,
-            "the newest save, back at defaults, is recorded"
+        let (sidecar, outcome) = saver.last().unwrap();
+        assert_eq!(
+            outcome,
+            Ok(false),
+            "the newest save, back at defaults, counts"
         );
-        assert_eq!(published.0, folder.path().join("a.xmp"));
+        assert_eq!(sidecar, folder.path().join("a.xmp"));
+    }
+
+    #[test]
+    fn a_failed_save_is_the_last_outcome_until_one_lands() {
+        let folder = tempfile::tempdir().unwrap();
+        let photo = folder.path().join("a.dng");
+        let (store, mut document) = SidecarStore::open(&photo).unwrap();
+        let saver = Saver::start(store, |_| {});
+        let blocker = folder.path().join("a.xmp");
+        std::fs::create_dir(&blocker).unwrap();
+        document.model.exposure = 1.0;
+        saver.save(1, document.clone());
+        assert!(saver.drain(Duration::from_secs(10)));
+        assert!(matches!(saver.last(), Some((_, Err(_)))));
+
+        std::fs::remove_dir(&blocker).unwrap();
+        saver.save(2, document);
+        assert!(saver.drain(Duration::from_secs(10)));
+        assert_eq!(saver.last().map(|(_, outcome)| outcome), Some(Ok(true)));
     }
 }
