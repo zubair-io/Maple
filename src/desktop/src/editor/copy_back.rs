@@ -4,7 +4,8 @@
 //! resident session, so a drag never reopens the refine session or vice versa.
 //!
 //! On macOS a drag tick skips the copy: it presents into a surface the window draws
-//! as it is (#6533). The refine frame is still read back, for the histogram.
+//! as it is (#6533). One drag tick per histogram interval, and the refine frame,
+//! are still read back, for the histogram.
 use std::{sync::Arc, time::Instant};
 
 use maple_gpu_preview::GpuPreview;
@@ -34,6 +35,9 @@ pub struct CopyBack {
     /// for [`CopyBack::read_back_only`].
     #[cfg(target_os = "macos")]
     surfaces: Option<Result<super::surface::SharedTarget, String>>,
+    /// When a drag tick was last read back: the histogram's pixels during a drag.
+    #[cfg(target_os = "macos")]
+    read_back_at: Option<Instant>,
     ctx: GpuContext,
     source: Arc<Source>,
     fast: Option<Live>,
@@ -56,6 +60,8 @@ impl CopyBack {
         Ok(Self {
             #[cfg(target_os = "macos")]
             surfaces: None,
+            #[cfg(target_os = "macos")]
+            read_back_at: None,
             adapter: format!("{} ({:?})", info.name, info.backend),
             ctx,
             cpu: CpuCanvas::new(source.clone()),
@@ -204,8 +210,21 @@ impl EditorCanvas for CopyBack {
         else {
             return Ok(false);
         };
+        // Surfaces have no pixels here, so one drag tick per histogram refresh is read
+        // back, as the Mac app refreshes it while dragging. Until that read-back is
+        // collected, ticks keep reading back: a newer surface frame would supersede it.
         #[cfg(target_os = "macos")]
-        if request.phase == Phase::Fast {
+        let histogram_due = self
+            .read_back_at
+            .is_none_or(|at| at.elapsed() >= READ_BACK_INTERVAL);
+        #[cfg(target_os = "macos")]
+        let read_back_pending = live.readback.busy()
+            || self
+                .displaced
+                .as_ref()
+                .is_some_and(|displaced| displaced.frame.pixels.image().is_some());
+        #[cfg(target_os = "macos")]
+        if request.phase == Phase::Fast && !histogram_due && !read_back_pending {
             let developed_at = Instant::now();
             if let Some(surface) =
                 present_surface(ctx, &mut self.surfaces, &live.preview, developed)?
@@ -225,6 +244,10 @@ impl EditorCanvas for CopyBack {
                 self.displaced = newest(self.displaced.take(), Some(Finished { sequence, frame }));
                 return Ok(true);
             }
+        }
+        #[cfg(target_os = "macos")]
+        {
+            self.read_back_at = Some(Instant::now());
         }
         live.preview
             .present_into(ctx, developed, live.preview.target())?;
@@ -279,6 +302,12 @@ impl EditorCanvas for CopyBack {
             .map(|finished| finished.frame))
     }
 }
+
+/// The window takes a drag frame's pixels once per `HISTOGRAM_INTERVAL` from when it
+/// adopted the last; the slack keeps read-back latency from landing one just early.
+#[cfg(target_os = "macos")]
+const READ_BACK_INTERVAL: std::time::Duration =
+    super::HISTOGRAM_INTERVAL.saturating_add(std::time::Duration::from_millis(100));
 
 #[cfg(target_os = "macos")]
 fn ms(duration: std::time::Duration) -> f64 {
