@@ -30,15 +30,11 @@ static CONFLICT_TAIL: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(&format!("^(?i:{PAIRED_SIDECAR_SUFFIX_PATTERN})$")).expect("a fixed pattern")
 });
 
-/// Two names are one file's when their keys match: NFC, and lowercased where the volume
-/// folds case.
-fn key(name: &str, folds_case: bool) -> String {
-    let normalized: String = name.nfc().collect();
-    if folds_case {
-        normalized.to_lowercase()
-    } else {
-        normalized
-    }
+/// Two names are one file's when their keys match: NFC and lowercased, on every volume,
+/// because the grid pairs a sidecar to its photo whatever the case (`library::Sidecars`).
+/// That reads more photos as still using an edit file, so more stay in place, never fewer.
+fn key(name: &str) -> String {
+    name.nfc().collect::<String>().to_lowercase()
 }
 
 fn sidecar_name(photo_name: &str) -> Option<String> {
@@ -58,30 +54,6 @@ fn owns_edits(name: &str) -> bool {
     !name.starts_with('.')
         && !STAGING_NAME.is_match(name)
         && (media_kind(Path::new(name)).is_some() || video())
-}
-
-/// Whether the folder's volume treats `A.jpg` and `a.jpg` as one file. Unknown counts as
-/// folding, which leaves more edit files in place, never fewer.
-fn folds_case(folder: &Path, names: &[String]) -> bool {
-    if cfg!(target_os = "windows") {
-        return true;
-    }
-    let flipped = |name: &str| -> String {
-        name.chars()
-            .flat_map(|letter| {
-                if letter.is_lowercase() {
-                    letter.to_uppercase().collect::<Vec<_>>()
-                } else {
-                    letter.to_lowercase().collect()
-                }
-            })
-            .collect()
-    };
-    names
-        .iter()
-        .map(|name| (name, flipped(name)))
-        .find(|(name, other)| *name != other && !names.contains(other))
-        .is_none_or(|(_, other)| folder.join(other).symlink_metadata().is_ok())
 }
 
 /// The folder's files (never its subfolders). A folder that can't be listed is an error,
@@ -107,22 +79,21 @@ struct EditFiles {
 }
 
 /// The edit files of `stem` among `names`, the folder's listing once the photos are gone.
-fn edit_files(stem: &str, names: &[String], folds_case: bool) -> EditFiles {
-    let stem_key = key(stem, folds_case);
+fn edit_files(stem: &str, names: &[String]) -> EditFiles {
+    let stem_key = key(stem);
     let owners: Vec<&String> = names.iter().filter(|name| owns_edits(name)).collect();
     let claimed = owners
         .iter()
-        .any(|owner| sidecar_stem(owner).is_some_and(|other| key(&other, folds_case) == stem_key));
+        .any(|owner| sidecar_stem(owner).is_some_and(|other| key(&other) == stem_key));
     let another_photos_sidecar = |name: &str| {
-        owners.iter().any(|owner| {
-            sidecar_name(owner)
-                .is_some_and(|sidecar| key(&sidecar, folds_case) == key(name, folds_case))
-        })
+        owners
+            .iter()
+            .any(|owner| sidecar_name(owner).is_some_and(|sidecar| key(&sidecar) == key(name)))
     };
     let files: Vec<String> = names
         .iter()
         .filter(|name| {
-            let name_key = key(name, folds_case);
+            let name_key = key(name);
             let Some(tail) = name_key.strip_prefix(&stem_key) else {
                 return false;
             };
@@ -210,19 +181,18 @@ fn send_with(photos: &[PathBuf], mut trash: impl FnMut(&Path) -> Result<(), Stri
                 continue;
             }
         };
-        let folds_case = folds_case(&folder, &names);
         let mut handled = HashSet::new();
         for stem in stems {
-            let files = edit_files(&stem, &names, folds_case);
+            let files = edit_files(&stem, &names);
             for name in files.taken {
-                if handled.insert(key(&name, folds_case)) {
+                if handled.insert(key(&name)) {
                     if let Err(error) = trash(&folder.join(&name)) {
                         outcome.failures.push(format!("{name}: {error}"));
                     }
                 }
             }
             for name in files.shared {
-                if handled.insert(key(&name, folds_case)) {
+                if handled.insert(key(&name)) {
                     if let Err(error) = trash_copy(&folder.join(&name), &mut trash) {
                         crate::diag::log(format!("trash: no copy of {name}: {error}"));
                     }
@@ -402,11 +372,12 @@ mod tests {
         assert_eq!(folder.binned(), ["clip.mov.jpg", "clip.mov.xmp"]);
     }
 
-    #[cfg(target_os = "linux")]
     #[test]
-    fn a_case_sensitive_folder_keeps_names_that_differ_only_by_case_apart() {
-        let folder = Folder::with(&["IMG_1.dng", "IMG_1.xmp", "img_1.jpg", "img_1.xmp"]);
-        folder.trash(&["IMG_1.dng"]);
-        assert_eq!(folder.left(), ["img_1.jpg", "img_1.xmp"]);
+    fn a_photo_that_differs_only_by_case_keeps_the_sidecar_the_grid_pairs_it_with() {
+        let folder = Folder::with(&["A.dng", "A.XMP", "a.tif"]);
+        let outcome = folder.trash(&["A.dng"]);
+        assert!(outcome.failures.is_empty());
+        assert_eq!(folder.left(), ["A.XMP", "a.tif"]);
+        assert_eq!(folder.binned(), ["A.XMP", "A.dng"]);
     }
 }
