@@ -185,14 +185,14 @@ fn send_with(photos: &[PathBuf], mut trash: impl FnMut(&Path) -> Result<(), Stri
         for stem in stems {
             let files = edit_files(&stem, &names);
             for name in files.taken {
-                if handled.insert(key(&name)) {
+                if handled.insert(name.clone()) {
                     if let Err(error) = trash(&folder.join(&name)) {
                         outcome.failures.push(format!("{name}: {error}"));
                     }
                 }
             }
             for name in files.shared {
-                if handled.insert(key(&name)) {
+                if handled.insert(name.clone()) {
                     if let Err(error) = trash_copy(&folder.join(&name), &mut trash) {
                         crate::diag::log(format!("trash: no copy of {name}: {error}"));
                     }
@@ -366,6 +366,15 @@ mod tests {
             folder.left(),
             sorted(vec![named_like_a_variant, VARIANT.into()])
         );
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn sidecars_that_differ_only_by_case_both_follow_their_photos() {
+        let folder = Folder::with(&["A.dng", "A.xmp", "a.tif", "a.xmp"]);
+        folder.trash(&["A.dng", "a.tif"]);
+        assert!(folder.left().is_empty());
+        assert_eq!(folder.binned().len(), 4);
     }
 
     #[test]
