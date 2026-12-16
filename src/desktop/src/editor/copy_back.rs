@@ -24,6 +24,10 @@ struct Live {
 }
 
 pub struct CopyBack {
+    /// Keeps the photo's sensor decode until the drag session is warm, so the four
+    /// develops of an open (each session's capture and its Auto fit) decode once.
+    /// First, so it is released before the photo it names.
+    sensor: Option<raw_core::pipeline::SensorShare>,
     ctx: GpuContext,
     source: Arc<Source>,
     fast: Option<Live>,
@@ -43,6 +47,10 @@ impl CopyBack {
         }
         let ctx = GpuContext::new_blocking()?;
         let info = ctx.adapter.get_info();
+        let sensor = source
+            .raw
+            .as_ref()
+            .map(|raw| raw_core::pipeline::SensorShare::begin(raw));
         Ok(Self {
             adapter: format!("{} ({:?})", info.name, info.backend),
             ctx,
@@ -52,6 +60,7 @@ impl CopyBack {
             refine: None,
             sequence: 0,
             displaced: None,
+            sensor,
         })
     }
 
@@ -161,6 +170,7 @@ impl EditorCanvas for CopyBack {
 
     fn warm(&mut self, request: &Request, cancel: &CancelToken) -> Result<(), String> {
         if GpuPreview::validate(&request.model).is_err() {
+            self.sensor = None;
             return Ok(());
         }
         let edge = request
@@ -170,7 +180,10 @@ impl EditorCanvas for CopyBack {
             Phase::Fast => &mut self.fast,
             Phase::Refine => &mut self.refine,
         };
-        live(&self.ctx, &self.source, slot, request, edge, cancel)?;
+        let warmed = live(&self.ctx, &self.source, slot, request, edge, cancel)?.is_some();
+        if warmed && self.refine.is_some() && self.fast.is_some() {
+            self.sensor = None;
+        }
         Ok(())
     }
 
