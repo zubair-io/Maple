@@ -188,6 +188,16 @@ pub const AIRPORT_EDITOR: &[(&str, u16)] = &[
 /// How opaque the editor's floating glass is: the base colour at this strength.
 pub const AIRPORT_EDITOR_GLASS: f64 = 0.72;
 
+/// The editor header's histogram curves: the platform's dark-mode red, green and
+/// blue, each stroked at `AIRPORT_HISTOGRAM_STRENGTH`, as the Mac's MiniHistogram draws.
+pub const AIRPORT_HISTOGRAM: &[(&str, &str)] = &[
+    ("red", "#ff453a"),
+    ("green", "#32d74b"),
+    ("blue", "#0a84ff"),
+];
+
+pub const AIRPORT_HISTOGRAM_STRENGTH: f64 = 0.7;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -242,6 +252,17 @@ mod tests {
                 assert_eq!(v, v.to_lowercase(), "{v}");
             }
         }
+    }
+
+    #[test]
+    fn histogram_curves_are_lowercase_hex() {
+        for (_, v) in AIRPORT_HISTOGRAM {
+            assert!(
+                v.len() == 7 && v.starts_with('#') && *v == v.to_lowercase(),
+                "{v}"
+            );
+        }
+        assert!((0.0..=1.0).contains(&AIRPORT_HISTOGRAM_STRENGTH));
     }
 
     #[test]

@@ -188,3 +188,10 @@ export const AIRPORT_EDITOR = {
   histogramHeight: 26,
   glass: 0.72,
 } as const;
+
+export const AIRPORT_HISTOGRAM = {
+  red: '#ff453a',
+  green: '#32d74b',
+  blue: '#0a84ff',
+  strength: 0.7,
+} as const;
