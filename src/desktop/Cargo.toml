@@ -60,11 +60,14 @@ pollster = "0.4"
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
-# Already linked through GPUI's macOS platform: the file pasteboard and Finder selection it lacks.
+# objc2-foundation and objc2-app-kit are already linked through GPUI's macOS platform:
+# the file pasteboard and Finder selection it lacks.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
+objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "objc2", "CGColorSpace"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSString", "NSURL"] }
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSPasteboard", "NSWorkspace"] }
+raw-window-handle = "0.6"
 
 [patch.crates-io]
 gpui = { path = "third_party/gpui" }
