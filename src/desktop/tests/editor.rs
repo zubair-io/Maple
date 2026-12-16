@@ -6,7 +6,7 @@ use maple_desktop::{
     editor::{render::Delivered, Closing, Editor, Event, Opened},
     library,
 };
-use maple_sidecar::controls::Control;
+use maple_sidecar::controls::{Control, Group};
 
 const FIXTURE: &str = "../../test-fixtures/batch-transfer/source.dng";
 
@@ -51,6 +51,39 @@ fn a_slider_tick_develops_and_saves_to_the_sidecar() {
         std::fs::read(&original).expect("fixture reads"),
         "the original is untouched"
     );
+}
+
+#[test]
+fn an_hsl_band_edit_develops_and_saves_its_own_key() {
+    let folder = tempfile::tempdir().expect("temp folder");
+    let original = Path::new(env!("CARGO_MANIFEST_DIR")).join(FIXTURE);
+    std::fs::copy(&original, folder.path().join("photo.dng")).expect("fixture copies");
+    let photo = library::scan(folder.path())
+        .expect("folder lists")
+        .into_iter()
+        .next()
+        .expect("the photo is listed");
+
+    let (send, events) = mpsc::channel();
+    let mut editor = Editor::new(0, photo.clone());
+    editor.opened(Opened::read(&photo).expect("photo opens"), move |event| {
+        send.send(event).is_ok()
+    });
+    editor.set_viewport((640, 480));
+    editor.set(Control::SaturationBlue, -60.0);
+    editor.set(Control::LuminanceBlue, 25.0);
+    assert_eq!(editor.edited_in(Group::Color), 2);
+    assert_eq!(editor.edited_in(Group::Light), 0);
+
+    std::iter::from_fn(|| events.recv_timeout(Duration::from_secs(60)).ok())
+        .find(|event| matches!(event, Event::Frame(Delivered::Frame(_))))
+        .expect("a frame is developed");
+    assert!(matches!(editor.close(), Closing::Done(Some((_, true)))));
+    let xmp = std::fs::read_to_string(photo.sidecar_target().expect("a sidecar path"))
+        .expect("the sidecar is written");
+    assert!(xmp.contains("SaturationAdjustmentBlue=\"-60\""), "{xmp}");
+    assert!(xmp.contains("LuminanceAdjustmentBlue=\"25\""), "{xmp}");
+    assert!(!xmp.contains("SaturationAdjustmentRed=\"-"), "{xmp}");
 }
 
 #[cfg(unix)]

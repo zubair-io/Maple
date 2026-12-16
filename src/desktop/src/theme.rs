@@ -2,8 +2,8 @@
 use gpui::Hsla;
 use raw_core::airport_tokens::{
     AirportTheme, AIRPORT_EDITOR, AIRPORT_EDITOR_GLASS, AIRPORT_HISTOGRAM,
-    AIRPORT_HISTOGRAM_STRENGTH, AIRPORT_INK_STEPS, AIRPORT_MARKER, AIRPORT_OVER_PHOTO,
-    AIRPORT_PANORAMA, AIRPORT_RADIUS, AIRPORT_SPACE, AIRPORT_THEMES,
+    AIRPORT_HISTOGRAM_STRENGTH, AIRPORT_HSL_BANDS, AIRPORT_INK_STEPS, AIRPORT_MARKER,
+    AIRPORT_OVER_PHOTO, AIRPORT_PANORAMA, AIRPORT_RADIUS, AIRPORT_SPACE, AIRPORT_THEMES,
 };
 
 pub struct Theme {
@@ -34,6 +34,8 @@ pub struct Theme {
     pub editor_glass: Hsla,
     /// The histogram's red, green and blue curves.
     pub histogram: [Hsla; 3],
+    /// The HSL mixer's band swatches, in the hsl stage's band order.
+    pub hsl_bands: Vec<Hsla>,
 }
 
 /// A colour the Apple app reads from `raw_core::ui_tokens`, generated into its `UITokens`.
@@ -115,6 +117,10 @@ impl Theme {
                     .map_or(gpui::black(), |(_, value)| colour(value))
                     .opacity(AIRPORT_HISTOGRAM_STRENGTH as f32)
             }),
+            hsl_bands: AIRPORT_HSL_BANDS
+                .iter()
+                .map(|(_, hex)| colour(hex))
+                .collect(),
         }
     }
 }
