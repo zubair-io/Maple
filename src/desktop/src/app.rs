@@ -84,6 +84,7 @@ pub struct Browser {
     pub(crate) frame_failed: usize,
     pub(crate) mode: Mode,
     pub(crate) open_menu: Option<MenuName>,
+    pub(crate) grid_menu: crate::context_menu::GridMenu,
     pub(crate) culling: Vec<Culling>,
     pub(crate) writer: culling::Writer,
     pub(crate) pending_writes: HashMap<PathBuf, usize>,
@@ -141,6 +142,7 @@ impl Browser {
         cx: &mut Context<Self>,
     ) -> Self {
         let focus = cx.focus_handle();
+        std::thread::spawn(crate::finder::clear_staged);
         window.focus(&focus, cx);
         let (done, mut written) = futures::channel::mpsc::unbounded::<Written>();
         let written_task = cx.spawn_in(window, async move |this, cx| {
@@ -206,6 +208,7 @@ impl Browser {
             frame_failed: 0,
             mode: Mode::Browse,
             open_menu: None,
+            grid_menu: Default::default(),
             culling: Vec::new(),
             writer: culling::Writer::start(done),
             pending_writes: HashMap::new(),
@@ -496,7 +499,7 @@ impl Render for Browser {
                     .map(|root| self.movement_actions(root, cx))
             })
             .on_action(cx.listener(|this, _: &ShowBrowse, window, cx| {
-                this.open_menu = None;
+                this.close_menus();
                 if this.mode == Mode::Edit {
                     this.leave_editor(window, cx);
                 } else {
