@@ -5,9 +5,9 @@
 //! `[data-airport-theme='dark']`, light on `[data-airport-theme='light']`.
 
 use raw_core::airport_tokens::{
-    AirportTheme, AIRPORT_INK_STEPS, AIRPORT_MARKER, AIRPORT_MOTION, AIRPORT_OVER_PHOTO,
-    AIRPORT_PANORAMA, AIRPORT_RADIUS, AIRPORT_SCRIM, AIRPORT_SPACE, AIRPORT_TARGET, AIRPORT_THEMES,
-    AIRPORT_TYPE,
+    AirportTheme, AIRPORT_EDITOR, AIRPORT_EDITOR_GLASS, AIRPORT_INK_STEPS, AIRPORT_MARKER,
+    AIRPORT_MOTION, AIRPORT_OVER_PHOTO, AIRPORT_PANORAMA, AIRPORT_RADIUS, AIRPORT_SCRIM,
+    AIRPORT_SPACE, AIRPORT_TARGET, AIRPORT_THEMES, AIRPORT_TYPE,
 };
 
 use crate::camel_case;
@@ -133,7 +133,18 @@ pub fn emit_swift() -> String {
             pt
         ));
     }
-    s.push_str("    }\n}\n");
+    s.push_str("    }\n\n    public enum Editor {\n");
+    for (name, pt) in AIRPORT_EDITOR {
+        s.push_str(&format!(
+            "        public static let {}: CGFloat = {}\n",
+            camel_case(name),
+            pt
+        ));
+    }
+    s.push_str(&format!(
+        "        public static let glass: Double = {}\n    }}\n}}\n",
+        number(AIRPORT_EDITOR_GLASS)
+    ));
     s
 }
 
@@ -192,7 +203,14 @@ pub fn emit_ts() -> String {
     for (name, pt) in AIRPORT_PANORAMA {
         s.push_str(&format!("  {}: {},\n", camel_case(name), pt));
     }
-    s.push_str("} as const;\n");
+    s.push_str("} as const;\n\nexport const AIRPORT_EDITOR = {\n");
+    for (name, pt) in AIRPORT_EDITOR {
+        s.push_str(&format!("  {}: {},\n", camel_case(name), pt));
+    }
+    s.push_str(&format!(
+        "  glass: {},\n}} as const;\n",
+        number(AIRPORT_EDITOR_GLASS)
+    ));
     s
 }
 
@@ -265,6 +283,12 @@ pub fn emit_scss() -> String {
     for (name, pt) in AIRPORT_PANORAMA {
         s.push_str(&format!("  --airport-{}: {}px;\n", kebab(name), pt));
     }
-    s.push_str("}\n");
+    for (name, pt) in AIRPORT_EDITOR {
+        s.push_str(&format!("  --airport-editor-{}: {}px;\n", kebab(name), pt));
+    }
+    s.push_str(&format!(
+        "  --airport-editor-glass: {};\n}}\n",
+        number(AIRPORT_EDITOR_GLASS)
+    ));
     s
 }
