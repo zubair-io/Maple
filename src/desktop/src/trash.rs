@@ -125,7 +125,7 @@ pub struct Outcome {
     pub failures: Vec<String>,
 }
 
-fn system_trash(path: &Path) -> Result<(), String> {
+pub(crate) fn system_trash(path: &Path) -> Result<(), String> {
     #[cfg(target_os = "macos")]
     let moved = {
         use trash::macos::{DeleteMethod, TrashContextExtMacos};

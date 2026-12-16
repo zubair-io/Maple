@@ -366,7 +366,7 @@ impl Browser {
         }
     }
 
-    fn release_folder(&mut self, window: &mut Window) {
+    pub(crate) fn release_folder(&mut self, window: &mut Window) {
         if let Some(tiles) = self.tiles.take() {
             free(window, tiles.release());
         }
@@ -473,7 +473,7 @@ impl Browser {
                 return;
             };
             if let Some(folder) = paths.into_iter().next() {
-                let _ = this.update_in(cx, |this, window, cx| this.open(&folder, window, cx));
+                let _ = this.update_in(cx, |this, window, cx| this.pick(&folder, window, cx));
             }
         })
         .detach();

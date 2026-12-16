@@ -179,6 +179,10 @@ impl Browser {
                         .bg(theme.marker),
                 )
             })
+            .on_mouse_down(gpui::MouseButton::Right, {
+                let path = row.path.clone();
+                cx.listener(move |this, event, _, cx| this.open_folder_menu(&path, event, cx))
+            })
             .on_click(cx.listener(move |this, _, window, cx| {
                 if let Some(listing) = this.tree.expand(&path) {
                     this.list_folders(vec![listing], cx);
@@ -250,16 +254,25 @@ impl Browser {
                 return;
             };
             if let Some(folder) = paths.into_iter().next() {
-                let _ = this.update_in(cx, |this, window, cx| this.open(&folder, window, cx));
+                let _ = this.update_in(cx, |this, window, cx| this.pick(&folder, window, cx));
             }
         })
         .detach();
     }
 
+    /// A folder chosen in the picker is saved as a top-level folder, as the Mac saves
+    /// every folder the user picks, even one inside another.
+    pub(crate) fn pick(&mut self, folder: &Path, window: &mut Window, cx: &mut Context<Self>) {
+        if self.tree.add_root(folder) {
+            self.save_roots();
+        }
+        self.open(folder, window, cx);
+    }
+
     /// Makes `folder` reachable in the tree: added as a top-level folder when it is
     /// outside every saved one, and its ancestors opened.
     pub(crate) fn show_in_tree(&mut self, folder: &Path, cx: &mut Context<Self>) {
-        if self.tree.add_root(folder) {
+        if !self.tree.holds(folder) && self.tree.add_root(folder) {
             self.save_roots();
         }
         let listings = self.tree.reveal(folder);

@@ -1,10 +1,7 @@
 //! The grid's right-click menu, as the Mac app's (`BrowseGrid` context menu): Copy and
 //! Move to Trash and Reveal in Finder, acting on the selection when the photo is part of a
 //! larger one. The Mac's Rename… isn't here yet (#6492).
-use gpui::{
-    accesskit::Role, anchored, deferred, div, prelude::*, px, AnchoredPositionMode, Context,
-    MouseButton, MouseDownEvent, Pixels, Point, Window,
-};
+use gpui::{prelude::*, Context, MouseDownEvent, Pixels, Point, Window};
 
 use std::collections::HashSet;
 
@@ -12,7 +9,7 @@ use crate::{
     app::{Browser, Mode},
     diag, finder,
     library::MediaKind,
-    theme, trash,
+    overlays, trash,
 };
 
 #[cfg(target_os = "macos")]
@@ -26,8 +23,6 @@ fn publish(_staged: &[std::path::PathBuf]) -> bool {
     false
 }
 
-const MENU_WIDTH: f32 = 200.0;
-
 /// Where the menu is open (the photo and the click), and the Copy still staging files.
 #[derive(Default)]
 pub(crate) struct GridMenu {
@@ -35,7 +30,8 @@ pub(crate) struct GridMenu {
     pub(crate) open: Option<(std::path::PathBuf, Point<Pixels>)>,
     copying: Option<gpui::Task<()>>,
     /// One batch at a time: a second would plan against files the first is still moving.
-    trashing: Option<gpui::Task<()>>,
+    pub(crate) trashing: Option<gpui::Task<()>>,
+    pub(crate) folders: crate::folder_menu::FolderMenu,
 }
 
 /// Copy is listed only on the Mac, where the files reach the pasteboard.
@@ -80,6 +76,7 @@ impl Browser {
     pub(crate) fn close_menus(&mut self) {
         self.open_menu = None;
         self.grid_menu.open = None;
+        self.grid_menu.folders.close();
     }
 
     /// The photos a menu item acts on, in grid order: the selection when the photo is one
@@ -260,49 +257,28 @@ impl Browser {
         if self.context_targets(&photo).is_empty() {
             return None;
         }
-        let theme = &self.theme;
-        let list = div()
-            .id("grid-context-menu")
-            .role(Role::Menu)
-            .aria_label("Photo")
-            .w(px(MENU_WIDTH))
-            .p(px(theme::space(1)))
-            .bg(theme.raised)
-            .border_1()
-            .border_color(theme.line)
-            .rounded(px(theme::radius("control")))
-            .occlude()
-            .on_mouse_down_out(cx.listener(|this, _, _, cx| {
+        let items = ITEMS
+            .iter()
+            .map(|&item| {
+                let photo = photo.clone();
+                let chosen: overlays::Chosen = Box::new(cx.listener(move |this, _, window, cx| {
+                    this.grid_menu.open = None;
+                    this.run_context_item(item, &photo, window, cx);
+                    cx.notify();
+                }));
+                (item.label(), chosen)
+            })
+            .collect();
+        Some(overlays::menu(
+            "grid-context-menu",
+            "Photo",
+            position,
+            &self.theme,
+            items,
+            cx.listener(|this, _, _, cx| {
                 this.grid_menu.open = None;
                 cx.notify();
-            }))
-            .children(ITEMS.iter().map(|&item| {
-                div()
-                    .id(item.label())
-                    .role(Role::MenuItem)
-                    .aria_label(item.label())
-                    .px(px(theme::space(2)))
-                    .py(px(theme::space(1)))
-                    .rounded(px(theme::radius("control")))
-                    .hover(|style| style.bg(theme.line))
-                    .cursor_pointer()
-                    .child(item.label())
-                    .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-                    .on_click(cx.listener({
-                        let photo = photo.clone();
-                        move |this, _, window, cx| {
-                            this.grid_menu.open = None;
-                            this.run_context_item(item, &photo, window, cx);
-                            cx.notify();
-                        }
-                    }))
-            }));
-        Some(deferred(
-            anchored()
-                .position_mode(AnchoredPositionMode::Window)
-                .position(position)
-                .snap_to_window()
-                .child(list),
+            }),
         ))
     }
 }

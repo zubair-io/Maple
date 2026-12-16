@@ -1,0 +1,163 @@
+//! What floats over the window: a right-click menu, and the Mac's `MuiDialog` asking
+//! before something that can't be taken back from inside the app.
+use gpui::{
+    accesskit::Role, anchored, deferred, div, point, prelude::*, px, AnchoredPositionMode, App,
+    BoxShadow, ClickEvent, Deferred, FontWeight, MouseButton, MouseDownEvent, Pixels, Point,
+    SharedString, Window,
+};
+
+use crate::{
+    chrome::hairline,
+    theme::{self, Theme},
+};
+
+const MENU_WIDTH: f32 = 200.0;
+const DIALOG_MAX_WIDTH: f32 = 420.0;
+const SCRIM_OPACITY: f32 = 0.55;
+
+pub(crate) type Chosen = Box<dyn Fn(&ClickEvent, &mut Window, &mut App)>;
+
+pub(crate) fn menu(
+    id: &'static str,
+    label: &'static str,
+    position: Point<Pixels>,
+    theme: &Theme,
+    items: Vec<(&'static str, Chosen)>,
+    dismiss: impl Fn(&MouseDownEvent, &mut Window, &mut App) + 'static,
+) -> Deferred {
+    let line = theme.line;
+    let list = div()
+        .id(id)
+        .role(Role::Menu)
+        .aria_label(label)
+        .w(px(MENU_WIDTH))
+        .p(px(theme::space(1)))
+        .bg(theme.raised)
+        .border_1()
+        .border_color(theme.line)
+        .rounded(px(theme::radius("control")))
+        .occlude()
+        .on_mouse_down_out(dismiss)
+        .children(items.into_iter().map(|(item, chosen)| {
+            div()
+                .id(item)
+                .role(Role::MenuItem)
+                .aria_label(item)
+                .px(px(theme::space(2)))
+                .py(px(theme::space(1)))
+                .rounded(px(theme::radius("control")))
+                .hover(move |style| style.bg(line))
+                .cursor_pointer()
+                .child(item)
+                .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+                .on_click(chosen)
+        }));
+    deferred(
+        anchored()
+            .position_mode(AnchoredPositionMode::Window)
+            .position(position)
+            .snap_to_window()
+            .child(list),
+    )
+}
+
+pub(crate) struct Confirm {
+    pub title: SharedString,
+    pub message: SharedString,
+    pub action: &'static str,
+}
+
+/// A click on the scrim cancels, as Cancel does; the caller cancels on Escape.
+pub(crate) fn confirm(
+    asked: Confirm,
+    theme: &Theme,
+    window: &Window,
+    cancel: impl Fn(&mut Window, &mut App) + Clone + 'static,
+    confirmed: impl Fn(&mut Window, &mut App) + 'static,
+) -> Deferred {
+    let button = |label: &'static str| {
+        div()
+            .id(label)
+            .role(Role::Button)
+            .aria_label(label)
+            .px(px(theme::space(2)))
+            .py(px(theme::space(1)))
+            .rounded(px(theme::radius("control")))
+            .text_size(px(14.0))
+            .font_weight(FontWeight::SEMIBOLD)
+            .cursor_pointer()
+            .child(label)
+    };
+    let hover = theme::ui_token("surface_hover");
+    let viewport = window.viewport_size();
+    let panel = hairline(
+        div()
+            .id("dialog")
+            .role(Role::AlertDialog)
+            .aria_label(asked.title.clone())
+            .w_full()
+            .max_w(px(DIALOG_MAX_WIDTH))
+            .p(px(theme::space(3)))
+            .flex()
+            .flex_col()
+            .gap(px(theme::space(1)))
+            .bg(theme.raised)
+            .border_color(theme.line)
+            .rounded(px(theme::radius("panel")))
+            .shadow(vec![BoxShadow {
+                color: gpui::black().opacity(0.4),
+                offset: point(px(0.0), px(8.0)),
+                blur_radius: px(24.0),
+                spread_radius: px(0.0),
+                inset: false,
+            }])
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
+            .child(div().text_size(px(14.0)).child(asked.title))
+            .child(
+                div()
+                    .text_size(px(13.0))
+                    .text_color(theme.ink_muted)
+                    .child(asked.message),
+            )
+            .child(
+                div()
+                    .flex()
+                    .justify_end()
+                    .gap(px(theme::space(1)))
+                    .child(
+                        button("Cancel")
+                            .hover(move |style| style.bg(hover))
+                            .on_click({
+                                let cancel = cancel.clone();
+                                move |_, window, cx| cancel(window, cx)
+                            }),
+                    )
+                    .child(
+                        button(asked.action)
+                            .bg(theme::ui_token("error_bg"))
+                            .text_color(theme.error_text)
+                            .on_click(move |_, window, cx| confirmed(window, cx)),
+                    ),
+            ),
+    );
+    deferred(
+        anchored()
+            .position_mode(AnchoredPositionMode::Window)
+            .position(point(px(0.0), px(0.0)))
+            .child(
+                div()
+                    .id("dialog-scrim")
+                    .w(viewport.width)
+                    .h(viewport.height)
+                    .p(px(theme::space(3)))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .bg(gpui::black().opacity(SCRIM_OPACITY))
+                    .occlude()
+                    .on_mouse_down(MouseButton::Left, move |_, window, cx| cancel(window, cx))
+                    .child(panel),
+            ),
+    )
+    .with_priority(1)
+}

@@ -240,6 +240,7 @@ impl Browser {
             )
             .children(self.selection_bar(cx))
             .children(self.context_menu(cx))
+            .children(self.folder_overlays(window, cx))
             .into_any_element()
     }
 }

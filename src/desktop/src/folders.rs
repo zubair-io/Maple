@@ -73,6 +73,37 @@ impl FolderTree {
         true
     }
 
+    /// Takes `folder` off the saved list alone; its rows stay under any saved parent.
+    /// True when the list of roots changed.
+    pub fn remove_root(&mut self, folder: &Path) -> bool {
+        let before = self.roots.len();
+        self.roots.retain(|root| root != folder);
+        self.roots.len() != before
+    }
+
+    /// Whether a saved folder is, or holds, `folder`.
+    pub fn holds(&self, folder: &Path) -> bool {
+        self.root_of(folder).is_some()
+    }
+
+    pub fn is_root(&self, folder: &Path) -> bool {
+        self.roots.iter().any(|root| root == folder)
+    }
+
+    /// Forgets `folder` and everything under it, once it has left the disk.
+    /// True when the list of roots changed.
+    pub fn forget(&mut self, folder: &Path) -> bool {
+        let before = self.roots.len();
+        self.roots.retain(|root| !root.starts_with(folder));
+        self.expanded.retain(|open| !open.starts_with(folder));
+        self.children
+            .retain(|parent, _| !parent.starts_with(folder));
+        for children in self.children.values_mut() {
+            children.retain(|child| child != folder);
+        }
+        self.roots.len() != before
+    }
+
     /// The deepest saved folder holding `folder`, which the tree opens down from.
     fn root_of(&self, folder: &Path) -> Option<PathBuf> {
         self.roots
@@ -230,6 +261,43 @@ mod tests {
         assert_eq!(to_list, [root.join("b-shoot"), root.clone()]);
         assert!(tree.is_expanded(&root) && !tree.is_expanded(&deep));
         assert!(tree.reveal(Path::new("/elsewhere")).is_empty());
+    }
+
+    #[test]
+    fn a_forgotten_folder_takes_its_rows_and_saved_descendants_with_it() {
+        let mut tree = FolderTree::with_roots(vec!["/a".into(), "/a/b/c".into(), "/z".into()]);
+        tree.expand(Path::new("/a"));
+        tree.listed("/a".into(), vec!["/a/b".into(), "/a/keep".into()]);
+        tree.expand(Path::new("/a/b"));
+        tree.listed("/a/b".into(), vec!["/a/b/c".into()]);
+
+        assert!(tree.forget(Path::new("/a/b")));
+
+        assert_eq!(tree.roots(), [PathBuf::from("/a"), PathBuf::from("/z")]);
+        let shown: Vec<PathBuf> = tree.rows().into_iter().map(|row| row.path).collect();
+        assert_eq!(
+            shown,
+            [
+                PathBuf::from("/a"),
+                PathBuf::from("/a/keep"),
+                PathBuf::from("/z")
+            ]
+        );
+        assert!(!tree.forget(Path::new("/a/keep")));
+    }
+
+    #[test]
+    fn removing_a_saved_folder_leaves_it_under_its_saved_parent() {
+        let mut tree = FolderTree::with_roots(vec!["/a".into(), "/a/b".into()]);
+        tree.expand(Path::new("/a"));
+        tree.listed("/a".into(), vec!["/a/b".into()]);
+
+        assert!(tree.remove_root(Path::new("/a/b")));
+        assert!(!tree.remove_root(Path::new("/a/b")));
+
+        assert!(tree.is_root(Path::new("/a")) && !tree.is_root(Path::new("/a/b")));
+        let shown: Vec<PathBuf> = tree.rows().into_iter().map(|row| row.path).collect();
+        assert_eq!(shown, [PathBuf::from("/a"), PathBuf::from("/a/b")]);
     }
 
     #[test]
