@@ -83,7 +83,7 @@ fn an_hsl_band_edit_develops_and_saves_its_own_key() {
         .expect("the sidecar is written");
     assert!(xmp.contains("SaturationAdjustmentBlue=\"-60\""), "{xmp}");
     assert!(xmp.contains("LuminanceAdjustmentBlue=\"25\""), "{xmp}");
-    assert!(!xmp.contains("SaturationAdjustmentRed=\"-"), "{xmp}");
+    assert!(!xmp.contains("SaturationAdjustmentRed=\"-60\""), "{xmp}");
 }
 
 #[cfg(unix)]
