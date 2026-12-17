@@ -106,18 +106,21 @@ pub(crate) struct SharedDevice {
     pub queue: std::sync::Arc<wgpu::Queue>,
 }
 
-/// The shared GPU device, created on first use.
+/// Set once the shared context exists; the context is never torn down.
 #[cfg(target_vendor = "apple")]
-pub(crate) fn shared_device() -> Result<SharedDevice, String> {
-    let mut shared = lock_shared();
-    ensure_context(&mut shared)?;
-    let ctx = &shared.as_ref().expect("initialized above").ctx;
-    Ok(SharedDevice {
-        instance: ctx.instance.clone(),
-        adapter: ctx.adapter.clone(),
-        device: ctx.device.clone(),
-        queue: ctx.queue.clone(),
-    })
+static SHARED_DEVICE: std::sync::OnceLock<SharedDevice> = std::sync::OnceLock::new();
+
+/// The shared GPU device, created on first use. Once the context exists this
+/// never waits on `GPU_SHARED`, which a capture refine holds for seconds.
+#[cfg(target_vendor = "apple")]
+pub(crate) fn shared_device() -> Result<&'static SharedDevice, String> {
+    if let Some(device) = SHARED_DEVICE.get() {
+        return Ok(device);
+    }
+    ensure_context(&mut lock_shared())?;
+    SHARED_DEVICE
+        .get()
+        .ok_or_else(|| "shared GPU device missing after init".to_string())
 }
 
 /// Create the process-wide context on first use (a live open or a capture
@@ -127,6 +130,13 @@ fn ensure_context(shared: &mut Option<GpuShared>) -> Result<(), String> {
         return Ok(());
     }
     let ctx = GpuContext::new_blocking().map_err(|e| e.to_string())?;
+    #[cfg(target_vendor = "apple")]
+    let _ = SHARED_DEVICE.set(SharedDevice {
+        instance: ctx.instance.clone(),
+        adapter: ctx.adapter.clone(),
+        device: ctx.device.clone(),
+        queue: ctx.queue.clone(),
+    });
     // #4340: neutral frames omit this pass; finish driver compilation
     // during initialization, before the first Exposure gesture.
     #[cfg(target_os = "windows")]
