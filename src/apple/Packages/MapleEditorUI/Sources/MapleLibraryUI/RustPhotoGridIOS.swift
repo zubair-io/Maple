@@ -15,6 +15,7 @@
   struct RustPhotoGrid: UIViewRepresentable {
     let assets: [AssetRef]
     let source: (any ImageSource)?
+    let selectedID: AssetRef.ID?
     let provider: ThumbnailProvider
     /// The photo under a tap, with the tap point in window space.
     let onOpen: (AssetRef, CGRect) -> Void
@@ -25,7 +26,7 @@
 
     func updateUIView(_ view: RustGridHostUIView, context: Context) {
       view.onOpen = onOpen
-      view.show(assets, source: source)
+      view.show(assets, source: source, selectedID: selectedID)
     }
 
     static func dismantleUIView(_ view: RustGridHostUIView, coordinator: ()) {
@@ -96,8 +97,8 @@
       feeder.teardown()
     }
 
-    func show(_ assets: [AssetRef], source: (any ImageSource)?) {
-      guard feeder.show(assets, source: source) else { return }
+    func show(_ assets: [AssetRef], source: (any ImageSource)?, selectedID: AssetRef.ID?) {
+      guard feeder.show(assets, source: source, selectedID: selectedID) else { return }
       scroller.contentOffset = .zero
       syncContentSize()
     }
@@ -112,13 +113,17 @@
     }
 
     @objc private func tick(_ link: CADisplayLink) {
-      feeder.tick()
+      guard feeder.tick() != nil, let grid = feeder.grid else { return }
+      syncContentSize()
+      scroller.contentOffset.y = grid.scroll
     }
 
     @objc private func tapped(_ recognizer: UITapGestureRecognizer) {
       guard let grid = feeder.grid else { return }
       let point = recognizer.location(in: canvas)
-      guard let asset = feeder.asset(at: grid.click(at: point)) else { return }
+      let index = grid.click(at: point)
+      feeder.noteSelection(index)
+      guard let asset = feeder.asset(at: index) else { return }
       onOpen(asset, CGRect(origin: canvas.convert(point, to: nil), size: .zero))
     }
   }

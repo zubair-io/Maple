@@ -526,6 +526,7 @@ public struct BrowseGrid: View {
       return RustPhotoGrid(
         assets: visibleAssets,
         source: vm.currentSource,
+        selectedID: vm.selectedID,
         provider: localProvider,
         onSelect: { asset in vm.selectedID = asset.id },
         onOpen: open
@@ -534,6 +535,7 @@ public struct BrowseGrid: View {
       return RustPhotoGrid(
         assets: visibleAssets,
         source: vm.currentSource,
+        selectedID: vm.selectedID,
         provider: localProvider,
         onOpen: { asset, _ in open(asset) }
       )

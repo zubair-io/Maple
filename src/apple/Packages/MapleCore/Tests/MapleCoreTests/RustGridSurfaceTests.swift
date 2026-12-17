@@ -58,6 +58,15 @@ struct RustGridSurfaceTests {
     #expect(grid.scroll == 0)
   }
 
+  @Test func selectingAFarTileScrollsItIntoView() throws {
+    let grid = try makeGrid()
+    grid.setCount(700)
+    #expect(grid.select(650) == 650)
+    #expect(grid.scroll > 0)
+    #expect(grid.select(700) == nil)
+    #expect(grid.select(-1) == nil)
+  }
+
   @Test func centreCropsAWideImageToASquareTile() throws {
     let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
     let context = try #require(

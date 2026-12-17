@@ -336,6 +336,18 @@ pub unsafe extern "C" fn maple_grid_move_selection(
     })
 }
 
+/// Selects tile `index` and scrolls it into view. Returns the index, -1 when
+/// it is out of range, 99 for a contained panic.
+///
+/// # Safety
+/// `grid` is null or a live grid.
+#[no_mangle]
+pub unsafe extern "C" fn maple_grid_select(grid: *mut MapleGrid, index: u32) -> i32 {
+    with_grid("grid_select", grid, -1, |grid| {
+        grid.model.select(index).map_or(-1, |id| id as i32)
+    })
+}
+
 /// Draws if anything changed. Returns 1 when it drew, 0 when nothing
 /// changed, -1 when the surface failed (see `maple_last_error`), 99 for a
 /// contained panic.

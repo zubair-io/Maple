@@ -84,6 +84,16 @@ fn arrow_keys_scroll_the_selection_into_view() {
 }
 
 #[test]
+fn selecting_a_far_tile_scrolls_it_into_view() {
+    let mut grid = grid(1_000);
+    assert_eq!(grid.select(700), Some(700));
+    assert_eq!(grid.selection(), Some(700));
+    assert!(grid.shown_items().contains(&700));
+    assert_eq!(grid.select(1_000), None);
+    assert_eq!(grid.selection(), Some(700));
+}
+
+#[test]
 fn a_screen_larger_than_the_atlas_stops_asking() {
     let mut grid = GridModel::new(small_shape());
     grid.set_viewport(3_840.0, 4_000.0, 1.0);

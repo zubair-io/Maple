@@ -177,6 +177,7 @@
             RustPhotoGrid(
               assets: visibleAssets,
               source: vm.currentSource,
+              selectedID: vm.selectedID,
               provider: provider,
               onOpen: { asset, frame in
                 vm.selectedID = asset.id

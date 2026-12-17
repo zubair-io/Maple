@@ -81,6 +81,15 @@ public final class RustGridSurface {
     return id < 0 ? nil : Int(id)
   }
 
+  /// Selects a tile and scrolls it into view; returns it, or nil when the
+  /// index is out of range.
+  @discardableResult
+  public func select(_ index: Int) -> Int? {
+    guard index >= 0 else { return nil }
+    let id = maple_grid_select(handle, UInt32(index))
+    return id < 0 ? nil : Int(id)
+  }
+
   /// Draws if anything changed; returns whether it drew.
   @discardableResult
   public func render() -> Bool {
