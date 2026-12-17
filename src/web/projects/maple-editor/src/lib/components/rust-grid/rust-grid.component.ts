@@ -116,13 +116,17 @@ export class RustGridComponent implements AfterViewInit, OnDestroy {
   protected onKey(event: KeyboardEvent): void {
     if (!this.grid) return;
     if (event.key === 'Enter') {
+      event.stopPropagation();
       this.open(this.selected, event);
       return;
     }
     const move = ARROWS[event.key];
     if (!move) return;
     event.preventDefault();
+    event.stopPropagation();
     this.selected = this.grid.moveSelection(move[0], move[1]);
+    const asset = this.assets()[this.selected];
+    if (asset) this.state.focusedAssetId.set(asset.id);
     this.scroller().nativeElement.scrollTop = this.grid.scroll;
   }
 
