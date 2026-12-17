@@ -151,12 +151,18 @@ private class RustGridHost(
             val folder = folders.getOrNull(id)
             val photo = photos.getOrNull(id - folders.size)
             when {
-                folder != null -> NativeBridge.gridDeliver(handle, id, folderTilePixels(context, folder.name, cell))
+                folder != null -> loads[id] = scope.launch { drawFolder(handle, started, id, folder, cell) }
                 photo == null -> NativeBridge.gridFail(handle, id)
                 else -> loads[id] = scope.launch { load(handle, started, id, photo, cell) }
             }
         }
         NativeBridge.gridRender(handle)
+    }
+
+    private suspend fun drawFolder(handle: Long, started: Int, id: Int, folder: Folder, cell: Int) {
+        val pixels = withContext(Dispatchers.Default) { folderTilePixels(context, folder.name, cell) }
+        loads.remove(id)
+        if (handle == grid && started == generation) NativeBridge.gridDeliver(handle, id, pixels)
     }
 
     private suspend fun load(handle: Long, started: Int, id: Int, photo: Photo, cell: Int) {

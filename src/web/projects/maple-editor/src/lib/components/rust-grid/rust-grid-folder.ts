@@ -1,3 +1,5 @@
+import { MAPLE_UI_COLORS } from '@maple-ui';
+
 export interface FolderTileColors {
   readonly surface: string;
   readonly primary: string;
@@ -10,18 +12,21 @@ export function folderTileColors(host: Element): FolderTileColors {
   const read = (name: string, fallback: string): string =>
     style.getPropertyValue(name).trim() || fallback;
   return {
-    surface: read('--color-surface', '#2a2622'),
-    primary: read('--color-primary', '#e0603a'),
-    text: read('--color-text-main', '#f2ede6'),
+    surface: read('--color-surface', MAPLE_UI_COLORS.surface),
+    primary: read('--color-primary', MAPLE_UI_COLORS.primary),
+    text: read('--color-text-main', MAPLE_UI_COLORS.textMain),
   };
 }
 
+let sharedCanvas: HTMLCanvasElement | undefined;
+
 /** A folder tile at `cell` × `cell`: the folder glyph over its name, as RGBA bytes for the atlas. */
 export function folderTilePixels(name: string, cell: number, colors: FolderTileColors): Uint8Array {
-  const canvas = document.createElement('canvas');
-  canvas.width = cell;
-  canvas.height = cell;
-  const context = canvas.getContext('2d');
+  sharedCanvas ??= document.createElement('canvas');
+  const canvas = sharedCanvas;
+  if (canvas.width !== cell) canvas.width = cell;
+  if (canvas.height !== cell) canvas.height = cell;
+  const context = canvas.getContext('2d', { willReadFrequently: true });
   if (!context) throw new Error('no 2D context for the folder tile');
   context.fillStyle = colors.surface;
   context.fillRect(0, 0, cell, cell);
