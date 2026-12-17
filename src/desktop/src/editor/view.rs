@@ -325,7 +325,8 @@ impl Browser {
         let canvas = if cropping {
             canvas
         } else {
-            self.editor_zoom_input(canvas.overflow_hidden(), cx)
+            let badge = self.zoom_badge(window, cx);
+            self.editor_zoom_input(canvas.overflow_hidden().child(badge), cx)
         };
         div()
             .id("editor")
