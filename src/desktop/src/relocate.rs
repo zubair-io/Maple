@@ -281,16 +281,18 @@ impl Places<'_> {
                     return Ok(None);
                 }
                 let sidecar = key(tail) == ".xmp";
-                let (joins, replaces) = match held(&landing) {
-                    Some(holder) if identical(&from, &holder) => (true, false),
+                // What already holds the name may spell it in another case: that file is
+                // the one joined or replaced.
+                let (to, joins, replaces) = match held(&landing) {
+                    Some(holder) if identical(&from, &holder) => (holder, true, false),
                     Some(holder) if replace && sidecar && !still_read && holder.is_file() => {
-                        (false, true)
+                        (holder, false, true)
                     }
                     Some(_) => return Err(Refused::Taken(landing)),
                     None if !sidecar && anothers_sidecar(&landing) => {
                         return Err(Refused::Taken(landing))
                     }
-                    None => (false, false),
+                    None => (to, false, false),
                 };
                 Ok(Some(Edit {
                     from,
