@@ -102,3 +102,8 @@ These are kept on purpose; they are not gaps to close.
   until it knows the image's size, since there is nothing to snap them to; Apple's editor always
   knows it.
 - **Fonts.** Web uses its own sans face at the sizes above where Apple uses the system font.
+- **Desktop layout.** The desktop editor (GPUI, `src/desktop`) shows the toolbar in its 320 pt
+  side panel. The presets wrap onto a second row instead of scrolling sideways. The straighten
+  slider has a row of its own, so its track is as long as the other sliders' tracks, and Reset
+  and Done sit on a separate row below it. Unlike Web, there is no double-click reset; Apple has
+  none either.

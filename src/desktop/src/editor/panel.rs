@@ -208,8 +208,9 @@ impl Browser {
                     .child(caption("Adjustments"))
                     .child(reset_all),
             )
-            .child(
-                div()
+            .child(match self.crop_toolbar(cx) {
+                Some(toolbar) => div().id("editor-crop-controls").child(toolbar),
+                None => div()
                     .id("editor-sliders")
                     .flex_1()
                     .min_h_0()
@@ -232,7 +233,7 @@ impl Browser {
                             .then(|| self.curve_section(cx))
                             .flatten(),
                     ),
-            )
+            })
             .children(error)
     }
 

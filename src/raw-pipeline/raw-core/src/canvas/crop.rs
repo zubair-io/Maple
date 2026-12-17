@@ -17,6 +17,10 @@ use super::geometry::{Point, Rect, Size};
 /// cannot collapse the rect.
 pub const MIN_CROP_FRACTION: f64 = 0.05;
 
+/// How far from a handle, in points, a press still grabs it: every editor's grab
+/// radius (the web overlay's `HANDLE_TOLERANCE`).
+pub const CROP_HANDLE_TOLERANCE: f64 = 14.0;
+
 /// Crop edges normalized to the display-oriented image, plus the straighten
 /// angle in degrees (positive = clockwise), which geometry never changes.
 #[derive(Clone, Copy, Debug, PartialEq)]

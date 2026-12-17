@@ -6,11 +6,15 @@ pub mod canvas;
 mod chrome;
 pub mod copy_back;
 pub mod cpu;
+pub mod crop;
+mod crop_toolbar;
+mod crop_view;
 mod curve;
 mod curve_edit;
 mod curve_plot;
 mod curve_splits;
 mod curve_view;
+mod framing;
 mod grade;
 mod groups;
 mod header;
@@ -21,12 +25,14 @@ mod panel;
 pub(crate) mod pointer;
 pub mod readback;
 pub mod render;
+mod room;
 mod save;
 #[cfg(target_os = "macos")]
 pub mod surface;
 mod view;
 
 pub use groups::{group_name, in_group, snap, GROUPS};
+pub use save::Closing;
 
 use std::{
     sync::Arc,
@@ -41,7 +47,7 @@ use maple_sidecar::{
 };
 use raw_core::{
     stages::imported_auto_wb::{apply_pair, needs_resolution},
-    types::adjustment::AdjustmentModel,
+    types::{adjustment::AdjustmentModel, Crop},
 };
 
 use self::{
@@ -114,6 +120,15 @@ pub enum State {
     Failed(SharedString),
 }
 
+/// The frame on screen and the crop it pictures.
+pub struct Shown {
+    pub pixels: Pixels,
+    pub phase: Phase,
+    /// Its size in pixels.
+    pub size: (u32, u32),
+    pub crop: Crop,
+}
+
 pub struct Editor {
     pub index: usize,
     pub photo: Photo,
@@ -124,10 +139,10 @@ pub struct Editor {
     pub grade: grade::Gestures,
     /// The tone curve's shown family and channel, and the point or split a drag holds.
     pub curve: curve::CurveState,
+    /// The crop tool, while it is open.
+    pub crop: Option<crop::CropTool>,
     pub state: State,
-    pub shown: Option<(Pixels, Phase)>,
-    /// The shown frame's size in pixels.
-    pub shown_size: (u32, u32),
+    pub shown: Option<Shown>,
     /// The slider a drag is moving, if any.
     pub dragging: Option<Control>,
     pub error: Option<SharedString>,
@@ -156,9 +171,9 @@ impl Editor {
             hsl_band: 0,
             grade: grade::Gestures::default(),
             curve: curve::CurveState::default(),
+            crop: None,
             state: State::Opening,
             shown: None,
-            shown_size: (0, 0),
             dragging: None,
             error: None,
             close_failed: false,
@@ -257,9 +272,11 @@ impl Editor {
     }
 
     /// What the canvas renders: an unresolved imported Auto shows As Shot until its
-    /// estimate arrives, then the estimate, without writing either to the sidecar.
-    fn render_model(session: &Session) -> AdjustmentModel {
+    /// estimate arrives, then the estimate, without writing either to the sidecar. The
+    /// crop tool shows the whole photo, straightened, under its overlay.
+    fn render_model(session: &Session, cropping: bool) -> AdjustmentModel {
         let mut model = session.document.model.clone();
+        model.crop = framing::presented_crop(&model.crop, cropping);
         if needs_resolution(&model) {
             match session.imported_pair {
                 Some(pair) => apply_pair(&mut model, pair),
@@ -279,11 +296,12 @@ impl Editor {
         } else {
             Phase::Refine
         };
+        let cropping = self.cropping();
         let Some(session) = self.session_mut().filter(|_| viewport.0 > 0) else {
             return;
         };
         session.renderer.post(Request {
-            model: Self::render_model(session),
+            model: Self::render_model(session, cropping),
             viewport,
             phase,
             generation,
@@ -368,58 +386,6 @@ impl Editor {
         self.save();
     }
 
-    pub fn save(&mut self) {
-        if let Some(session) = self.session_mut() {
-            session.history.commit(&session.document);
-        }
-        let generation = self.generation;
-        if generation == self.saved_generation {
-            return;
-        }
-        if let Some(session) = self.session() {
-            session.saver.save(generation, session.document.clone());
-            self.saved_generation = generation;
-        }
-    }
-
-    /// Takes a finished save: an outside change merged into it is shown, with any
-    /// edit made since kept on top.
-    pub fn adopt_saved(&mut self, saved: Saved) -> Result<(), String> {
-        let caught_up = saved.generation == self.generation;
-        if caught_up && saved.result.is_ok() {
-            self.close_failed = false;
-            self.error = self
-                .error
-                .take()
-                .filter(|error| !error.starts_with("Couldn't save"));
-        }
-        if saved.result.is_err() && self.saved_generation == saved.generation {
-            self.saved_generation = 0;
-        }
-        let session = self.session_mut().ok_or("The editor closed")?;
-        let Some(merged) = saved.result? else {
-            return Ok(());
-        };
-        session.document = if caught_up {
-            // Only a merge with no save behind it moves the steps: one adopted mid-drag
-            // can be followed by a spurious merge of this editor's own queued save, which
-            // would fold a step into its neighbour. The Linux app waits the same way.
-            session.history.rebase(&merged);
-            session.history.adopt(&merged.document);
-            merged.document
-        } else {
-            merged
-                .rebase(&session.document)
-                .map_err(|error| error.to_string())?
-        };
-        self.generation += 1;
-        if caught_up {
-            self.saved_generation = self.generation;
-        }
-        self.request();
-        Ok(())
-    }
-
     pub fn adopt_estimate(&mut self, pair: (f32, f32)) {
         if let Some(session) = self.session_mut() {
             session.imported_pair = Some(pair);
@@ -461,6 +427,7 @@ impl Editor {
         self.dragging = None;
         self.grade.held = None;
         self.curve.release();
+        self.drop_crop_gesture();
         self.generation += 1;
         self.request();
         self.save();
@@ -502,42 +469,12 @@ impl Editor {
             self.histogram_at = Some(Instant::now());
         }
         self.shown_generation = frame.generation;
-        self.shown_size = frame.size;
-        let replaced = self.shown.replace((frame.pixels, frame.phase));
-        replaced.and_then(|(pixels, _)| pixels.into_image())
+        let replaced = self.shown.replace(Shown {
+            pixels: frame.pixels,
+            phase: frame.phase,
+            size: frame.size,
+            crop: frame.crop,
+        });
+        replaced.and_then(|shown| shown.pixels.into_image())
     }
-
-    /// Saves the last edit and waits for it. A failed save keeps the edit: the editor
-    /// stays usable, shows why, and saves again on the next close.
-    pub fn close(&mut self) -> Closing {
-        self.save();
-        let Some(session) = self.session() else {
-            return Closing::Done(None);
-        };
-        if !session.saver.drain(SAVE_LIMIT) {
-            return Closing::Queued;
-        }
-        match session.saver.last() {
-            Some((_, Err(error))) => {
-                self.saved_generation = 0;
-                self.close_failed = true;
-                self.error = Some(format!("Couldn't save: {error}").into());
-                Closing::Failed(error)
-            }
-            last => {
-                self.close_failed = false;
-                Closing::Done(last.and_then(|(sidecar, outcome)| Some((sidecar, outcome.ok()?))))
-            }
-        }
-    }
-}
-
-/// How leaving the editor went.
-#[derive(Debug, PartialEq)]
-pub enum Closing {
-    /// Every save reached the sidecar: the newest one's path and whether it holds edits.
-    Done(Option<(std::path::PathBuf, bool)>),
-    /// A save was still running at the limit; it finishes on its own thread.
-    Queued,
-    Failed(String),
 }

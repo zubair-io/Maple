@@ -1,19 +1,19 @@
 //! The editor screen, laid out as the Mac editor: the photo developed live on the
 //! canvas, with the filmstrip rail on the left, the floating header across the top,
 //! and the adjustments panel and tool dock floating on the right. The photo fits the
-//! room the rail and the controls leave. Opened by Preview's pencil; Back or Esc
-//! returns to Preview.
+//! room the rail, the header and the controls leave. Opened by Preview's pencil; Back
+//! or Esc returns to Preview.
 use std::sync::Arc;
 
 use futures::StreamExt;
 use gpui::{
-    accesskit::Role, div, img, prelude::*, px, AnyElement, Context, ImageSource, ObjectFit,
+    accesskit::Role, div, img, prelude::*, px, AnyElement, Context, ImageSource, MouseMoveEvent,
     RenderImage, Window,
 };
 
 use super::{
-    canvas::Pixels, chrome::controls_width, pointer::pointer_layer, render::Delivered, Closing,
-    Editor, Event, Opened, State,
+    canvas::Pixels, pointer::pointer_layer, render::Delivered, room::canvas_room, Closing, Editor,
+    Event, Opened, State,
 };
 use crate::{
     app::{free, Browser, Mode, Preview},
@@ -93,7 +93,7 @@ impl Browser {
                 editor
                     .shown
                     .take()
-                    .and_then(|(pixels, _)| pixels.into_image()),
+                    .and_then(|shown| shown.pixels.into_image()),
             );
         }
         self.return_to_preview(cx);
@@ -135,7 +135,7 @@ impl Browser {
                 editor
                     .shown
                     .take()
-                    .and_then(|(pixels, _)| pixels.into_image()),
+                    .and_then(|shown| shown.pixels.into_image()),
             );
         }
         true
@@ -217,49 +217,63 @@ impl Browser {
         // developed, so opening the editor never goes black.
         let standin = self.editor_standin();
         let rail = self.rail(cx);
-        let room_left = self.rail_reach();
+        let viewport = window.viewport_size();
+        let scale = window.scale_factor();
+        let cropping = self.editor.as_ref().is_some_and(|editor| editor.cropping());
+        let room = canvas_room(
+            (f32::from(viewport.width), f32::from(viewport.height)),
+            self.rail_reach(),
+            cropping,
+        );
+        let crop_layer = self.crop_layer(
+            raw_core::canvas::Size::new(f64::from(room.width), f64::from(room.height)),
+            cx,
+        );
         let Some(editor) = self.editor.as_mut() else {
             return div().into_any_element();
         };
-        let viewport = window.viewport_size();
-        let scale = window.scale_factor();
-        let room_width = (f32::from(viewport.width) - room_left - controls_width()).max(1.0);
-        let canvas_px = (
-            (room_width * scale) as u32,
-            (f32::from(viewport.height) * scale) as u32,
-        );
+        let canvas_px = room.pixels(scale);
         editor.set_viewport(canvas_px);
         let theme = &self.theme;
-        let fitted = |image| {
-            img(ImageSource::Render(image))
-                .size_full()
-                .object_fit(ObjectFit::Contain)
-                .into_any_element()
+        let failed = match (&editor.shown, &editor.state) {
+            (None, State::Failed(error)) => Some(error.clone()),
+            _ => None,
         };
-        let body = match (&editor.shown, &editor.state, standin) {
-            #[cfg(target_os = "macos")]
-            (Some((Pixels::Surface(surface), _)), _, _) => {
-                surface.clone().element(editor.shown_size)
-            }
-            (Some((Pixels::Image(image), _)), _, _) => {
-                let size = image.size(0);
-                let frame = (size.width.0.max(0) as u32, size.height.0.max(0) as u32);
-                match placement(frame, canvas_px) {
-                    // A sharp frame developed for this canvas is drawn pixel for pixel:
-                    // any resample, even 1 %, softens the whole photo.
-                    Some((left, top)) => img(ImageSource::Render(image.clone()))
-                        .absolute()
-                        .left(px(left as f32 / scale))
-                        .top(px(top as f32 / scale))
-                        .w(px(frame.0 as f32 / scale))
-                        .h(px(frame.1 as f32 / scale))
+        let body = match (failed, editor.framing(standin.as_ref(), canvas_px)) {
+            (Some(error), _) => status(error, theme.error_text),
+            (None, Some((pixels, drawn))) => {
+                let points = |value: f64| px(value as f32 / scale);
+                let inside = (
+                    points(drawn.image.x - drawn.clip.x),
+                    points(drawn.image.y - drawn.clip.y),
+                    points(drawn.image.width),
+                    points(drawn.image.height),
+                );
+                let frame = match pixels {
+                    Pixels::Image(image) => {
+                        placed(img(ImageSource::Render(image)), inside).into_any_element()
+                    }
+                    // Its box has the frame's own aspect, so the surface's contain fit
+                    // fills it exactly.
+                    #[cfg(target_os = "macos")]
+                    Pixels::Surface(surface) => placed(div(), inside)
+                        .child(surface.element((
+                            drawn.image.width.round() as u32,
+                            drawn.image.height.round() as u32,
+                        )))
                         .into_any_element(),
-                    None => fitted(image.clone()),
-                }
+                };
+                div()
+                    .absolute()
+                    .left(points(drawn.clip.x))
+                    .top(points(drawn.clip.y))
+                    .w(points(drawn.clip.width))
+                    .h(points(drawn.clip.height))
+                    .overflow_hidden()
+                    .child(frame)
+                    .into_any_element()
             }
-            (None, State::Failed(error), _) => status(error.clone(), theme.error_text),
-            (None, _, Some(image)) => fitted(image),
-            (None, _, None) => status("Developing\u{2026}".into(), theme.ink_muted),
+            (None, None) => status("Developing\u{2026}".into(), theme.ink_muted),
         };
         // Pinned to the room the chrome leaves, as Preview's layer is: in flow, the image
         // sizes its height from its width and draws larger than the canvas, cut off below.
@@ -268,11 +282,12 @@ impl Browser {
             .role(Role::Image)
             .aria_label(format!("{}, editing", editor.photo.name))
             .absolute()
-            .top_0()
-            .bottom_0()
-            .left(px(room_left))
-            .w(px(room_width))
-            .child(body);
+            .top(px(room.top))
+            .left(px(room.left))
+            .w(px(room.width))
+            .h(px(room.height))
+            .child(body)
+            .children(crop_layer);
         div()
             .id("editor")
             .relative()
@@ -286,10 +301,25 @@ impl Browser {
             .child(self.editor_header(cx))
             .child(pointer_layer(
                 cx.weak_entity(),
-                Self::drag_slider,
-                |this, _, cx| this.end_slider_drag(cx),
+                Self::follow_pointer,
+                |this, _, cx| this.release_pointer(cx),
             ))
             .into_any_element()
+    }
+
+    fn follow_pointer(
+        &mut self,
+        event: &MouseMoveEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.drag_slider(event, window, cx);
+        self.drag_crop(event, cx);
+    }
+
+    fn release_pointer(&mut self, cx: &mut Context<Self>) {
+        self.end_slider_drag(cx);
+        self.release_crop_gesture(cx);
     }
 
     /// The image Preview showed for the photo being edited, else its grid tile.
@@ -305,16 +335,12 @@ impl Browser {
     }
 }
 
-/// Where a frame sits, in device pixels, to be drawn 1:1 centred on the canvas: only a
-/// frame developed for this canvas (its long side fills it, to within rounding).
-/// `None` for one that must be scaled: a drag frame, or one from before a resize.
-pub(crate) fn placement(frame: (u32, u32), canvas: (u32, u32)) -> Option<(i32, i32)> {
-    const SLACK: i64 = 2;
-    let (fw, fh) = (i64::from(frame.0), i64::from(frame.1));
-    let (cw, ch) = (i64::from(canvas.0), i64::from(canvas.1));
-    let inside = fw <= cw + SLACK && fh <= ch + SLACK;
-    let fills = fw >= cw - SLACK || fh >= ch - SLACK;
-    (fw > 0 && fh > 0 && inside && fills).then(|| (((cw - fw) / 2) as i32, ((ch - fh) / 2) as i32))
+/// `element` pinned at `(left, top, width, height)` inside its parent.
+fn placed<E: Styled>(
+    element: E,
+    (left, top, width, height): (gpui::Pixels, gpui::Pixels, gpui::Pixels, gpui::Pixels),
+) -> E {
+    element.absolute().left(left).top(top).w(width).h(height)
 }
 
 fn status(text: gpui::SharedString, colour: gpui::Hsla) -> AnyElement {
@@ -326,21 +352,4 @@ fn status(text: gpui::SharedString, colour: gpui::Hsla) -> AnyElement {
         .text_color(colour)
         .child(text)
         .into_any_element()
-}
-
-#[cfg(test)]
-mod tests {
-    use super::placement;
-
-    #[test]
-    fn a_frame_for_this_canvas_is_centred_on_whole_pixels() {
-        assert_eq!(placement((1813, 1360), (2260, 1360)), Some((223, 0)));
-        assert_eq!(placement((2260, 1692), (2260, 1360)), None, "too tall");
-        assert_eq!(
-            placement((906, 680), (2260, 1360)),
-            None,
-            "a half-size drag frame"
-        );
-        assert_eq!(placement((1814, 1361), (2260, 1360)), Some((223, 0)));
-    }
 }
