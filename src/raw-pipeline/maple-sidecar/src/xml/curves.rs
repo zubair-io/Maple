@@ -1,0 +1,129 @@
+//! The point curves, the one part of a develop edit that is child elements rather than
+//! attributes: the scene-linear `papp:SceneLinearToneCurve*`, Lightroom's
+//! `crs:ToneCurvePV2012*` and the Oklab `papp:ColorCurve*` families, in the shape
+//! raw-core's own serializer writes. A curve the edit left alone keeps its authored
+//! bytes and place; a changed curve is rewritten where it stood; a new one goes first
+//! in the last description, as the Windows writer places it; a cleared one is removed.
+use std::ops::Range;
+
+use raw_core::{
+    types::adjustment::{AdjustmentModel, ToneCurve, TRANSFER_XMP_ELEMENTS},
+    xmp::serialize_tone_curves,
+};
+use roxmltree::Node;
+
+use super::key;
+
+fn curve<'a>(model: &'a AdjustmentModel, field: &str) -> Option<&'a ToneCurve> {
+    Some(match field {
+        "tone_curve_luma" => &model.tone_curve_luma,
+        "tone_curve_red" => &model.tone_curve_red,
+        "tone_curve_green" => &model.tone_curve_green,
+        "tone_curve_blue" => &model.tone_curve_blue,
+        "display_tone_curve_luma" => &model.display_tone_curve_luma,
+        "display_tone_curve_red" => &model.display_tone_curve_red,
+        "display_tone_curve_green" => &model.display_tone_curve_green,
+        "display_tone_curve_blue" => &model.display_tone_curve_blue,
+        "color_curve_hue_vs_hue" => &model.color_curve_hue_vs_hue,
+        "color_curve_hue_vs_sat" => &model.color_curve_hue_vs_sat,
+        "color_curve_hue_vs_luma" => &model.color_curve_hue_vs_luma,
+        "color_curve_luma_vs_sat" => &model.color_curve_luma_vs_sat,
+        "color_curve_sat_vs_sat" => &model.color_curve_sat_vs_sat,
+        "color_curve_sat_vs_luma" => &model.color_curve_sat_vs_luma,
+        _ => return None,
+    })
+}
+
+/// One curve's element at `indent`, through raw-core's serializer so the bytes match
+/// every other writer's; nothing for the identity.
+fn block(field: &str, points: &ToneCurve, indent: &str) -> String {
+    let mut only = AdjustmentModel::default();
+    if let Some(slot) = slot(&mut only, field) {
+        *slot = points.clone();
+    }
+    serialize_tone_curves(&only, indent)
+}
+
+fn slot<'a>(model: &'a mut AdjustmentModel, field: &str) -> Option<&'a mut ToneCurve> {
+    Some(match field {
+        "tone_curve_luma" => &mut model.tone_curve_luma,
+        "tone_curve_red" => &mut model.tone_curve_red,
+        "tone_curve_green" => &mut model.tone_curve_green,
+        "tone_curve_blue" => &mut model.tone_curve_blue,
+        "display_tone_curve_luma" => &mut model.display_tone_curve_luma,
+        "display_tone_curve_red" => &mut model.display_tone_curve_red,
+        "display_tone_curve_green" => &mut model.display_tone_curve_green,
+        "display_tone_curve_blue" => &mut model.display_tone_curve_blue,
+        "color_curve_hue_vs_hue" => &mut model.color_curve_hue_vs_hue,
+        "color_curve_hue_vs_sat" => &mut model.color_curve_hue_vs_sat,
+        "color_curve_hue_vs_luma" => &mut model.color_curve_hue_vs_luma,
+        "color_curve_luma_vs_sat" => &mut model.color_curve_luma_vs_sat,
+        "color_curve_sat_vs_sat" => &mut model.color_curve_sat_vs_sat,
+        "color_curve_sat_vs_luma" => &mut model.color_curve_sat_vs_luma,
+        _ => return None,
+    })
+}
+
+/// The whitespace that opens the line `at` sits on.
+pub(super) fn line_indent(source: &str, at: usize) -> &str {
+    let line_start = source[..at].rfind('\n').map_or(0, |newline| newline + 1);
+    let lead = &source[line_start..at];
+    &lead[..lead.len() - lead.trim_start().len()]
+}
+
+/// `range` widened back over the whitespace before it, so a removed element takes its
+/// line with it.
+fn with_leading_space(source: &str, range: Range<usize>) -> Range<usize> {
+    let before = &source[..range.start];
+    before.trim_end_matches(char::is_whitespace).len()..range.end
+}
+
+/// What saving `model` over `source` does to the curve elements: the in-place changes,
+/// and the elements for curves the source has no element for yet, at `child_indent`.
+pub(super) fn changes(
+    source: &str,
+    descriptions: &[Node<'_, '_>],
+    original: &AdjustmentModel,
+    model: &AdjustmentModel,
+    child_indent: &str,
+) -> (Vec<(Range<usize>, String)>, Vec<String>) {
+    let mut edits = Vec::new();
+    let mut added = Vec::new();
+    for (field, wire) in TRANSFER_XMP_ELEMENTS {
+        let (Some(now), Some(was)) = (curve(model, field), curve(original, field)) else {
+            continue;
+        };
+        let elements: Vec<Node<'_, '_>> = descriptions
+            .iter()
+            .flat_map(|description| description.children())
+            .filter(|child| {
+                child.is_element()
+                    && key(child.tag_name().namespace(), child.tag_name().name()).as_deref()
+                        == Some(*wire)
+            })
+            .collect();
+        if now == was {
+            continue;
+        }
+        let Some((last, earlier)) = elements.split_last() else {
+            if !now.is_identity() {
+                added.push(block(field, now, child_indent));
+            }
+            continue;
+        };
+        edits.extend(
+            earlier
+                .iter()
+                .map(|element| (with_leading_space(source, element.range()), String::new())),
+        );
+        let range = last.range();
+        edits.push(if now.is_identity() {
+            (with_leading_space(source, range), String::new())
+        } else {
+            let indent = line_indent(source, range.start);
+            let written = block(field, now, indent);
+            (range, written.trim_start().to_owned())
+        });
+    }
+    (edits, added)
+}

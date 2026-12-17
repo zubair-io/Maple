@@ -3,12 +3,15 @@ use maple_sidecar::controls::{Control, Group};
 
 pub const GROUPS: [Group; 4] = [Group::Light, Group::Color, Group::Effects, Group::Detail];
 
-/// Color holds the HSL mixer and Effects the colour grading, so their edits count there.
+/// Color holds the HSL mixer, Effects the colour grading and Light the tone curve, so their
+/// edits count there.
 pub fn in_group(control: Control, group: Group) -> bool {
     control.group() == group
         || matches!(
             (group, control.group()),
-            (Group::Color, Group::Hsl) | (Group::Effects, Group::Grade)
+            (Group::Color, Group::Hsl)
+                | (Group::Effects, Group::Grade)
+                | (Group::Light, Group::Curve)
         )
 }
 
@@ -21,6 +24,7 @@ pub fn group_name(group: Group) -> &'static str {
         Group::Film => "Film",
         Group::Hsl => "HSL",
         Group::Grade => "Color Grading",
+        Group::Curve => "Tone Curve",
     }
 }
 

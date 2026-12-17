@@ -13,6 +13,7 @@ pub enum Group {
     Film,
     Hsl,
     Grade,
+    Curve,
 }
 
 macro_rules! controls {
@@ -55,6 +56,33 @@ controls!(
     (NrLuminance, nr_luminance, "Luminance noise", Detail),
     (NrColor, nr_color, "Color noise", Detail),
     (FilmStrength, film_strength, "Strength", Film),
+    (
+        ParametricHighlights,
+        parametric_highlights,
+        "Highlights",
+        Curve
+    ),
+    (ParametricLights, parametric_lights, "Lights", Curve),
+    (ParametricDarks, parametric_darks, "Darks", Curve),
+    (ParametricShadows, parametric_shadows, "Shadows", Curve),
+    (
+        ParametricShadowSplit,
+        parametric_shadow_split,
+        "Shadow split",
+        Curve
+    ),
+    (
+        ParametricMidtoneSplit,
+        parametric_midtone_split,
+        "Midtone split",
+        Curve
+    ),
+    (
+        ParametricHighlightSplit,
+        parametric_highlight_split,
+        "Highlight split",
+        Curve
+    ),
     (HueRed, hue_adjustment_red, "Hue", Hsl),
     (SaturationRed, saturation_adjustment_red, "Saturation", Hsl),
     (LuminanceRed, luminance_adjustment_red, "Luminance", Hsl),
@@ -292,6 +320,21 @@ pub const GRADE_ZONES: [(&str, [Control; 3]); 4] = [
     ),
 ];
 
+/// The tone curve's parametric region sliders, in the order the Mac lists them.
+pub const PARAMETRIC_REGIONS: [Control; 4] = [
+    Control::ParametricHighlights,
+    Control::ParametricLights,
+    Control::ParametricDarks,
+    Control::ParametricShadows,
+];
+
+/// The split points between the parametric regions, shadows side first.
+pub const PARAMETRIC_SPLITS: [Control; 3] = [
+    Control::ParametricShadowSplit,
+    Control::ParametricMidtoneSplit,
+    Control::ParametricHighlightSplit,
+];
+
 impl Control {
     pub fn spec(self) -> &'static FieldSpec {
         ADJUSTMENT_SCHEMA
@@ -376,6 +419,44 @@ mod tests {
             .filter(|control| control.group() == Group::Grade)
             .count();
         assert_eq!(grade, 16);
+    }
+
+    #[test]
+    fn the_tone_curve_controls_write_their_crs_keys() {
+        assert_eq!(
+            PARAMETRIC_REGIONS.map(Control::xmp),
+            [
+                "crs:ParametricHighlights",
+                "crs:ParametricLights",
+                "crs:ParametricDarks",
+                "crs:ParametricShadows",
+            ]
+        );
+        assert_eq!(
+            PARAMETRIC_SPLITS.map(Control::xmp),
+            [
+                "crs:ParametricShadowSplit",
+                "crs:ParametricMidtoneSplit",
+                "crs:ParametricHighlightSplit",
+            ]
+        );
+        assert!(PARAMETRIC_REGIONS
+            .iter()
+            .chain(&PARAMETRIC_SPLITS)
+            .all(|control| control.group() == Group::Curve && control.step() == 1.0));
+        assert_eq!(
+            PARAMETRIC_SPLITS.map(|control| control.spec().default_f32),
+            [25.0, 50.0, 75.0]
+        );
+        let mut model = AdjustmentModel::default();
+        Control::ParametricDarks.set(&mut model, -30.0).unwrap();
+        Control::ParametricMidtoneSplit
+            .set(&mut model, 55.0)
+            .unwrap();
+        assert_eq!(
+            (model.parametric_darks, model.parametric_midtone_split),
+            (-30.0, 55.0)
+        );
     }
 
     #[test]

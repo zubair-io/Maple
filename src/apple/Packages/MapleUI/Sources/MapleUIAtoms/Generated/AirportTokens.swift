@@ -164,4 +164,10 @@ public enum AirportTokens {
         public static let highlights = "#ffd60a"
         public static let strength: Double = 0.85
     }
+
+    public enum ToneCurve {
+        public static let red = "#d1584a"
+        public static let green = "#5aa361"
+        public static let blue = "#4f7fc4"
+    }
 }

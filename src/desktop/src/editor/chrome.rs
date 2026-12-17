@@ -24,7 +24,7 @@ pub(crate) fn panel_left(window_width: f32) -> f32 {
 
 fn dock_glyph(group: Group) -> &'static str {
     match group {
-        Group::Light => "light_mode",
+        Group::Light | Group::Curve => "light_mode",
         Group::Color | Group::Hsl => "palette",
         Group::Effects | Group::Grade => "auto_awesome",
         Group::Detail | Group::Film => "camera",
