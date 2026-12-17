@@ -18,7 +18,8 @@ use crate::{
     text_field::{Submit, TextField},
 };
 
-const INVALID_NAME: &str = "Names can't contain \"/\", start or end with a dot or space, \
+pub(crate) const INVALID_NAME: &str =
+    "Names can't contain \"/\", start or end with a dot or space, \
      or be a reserved device name (like CON or COM1).";
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -56,7 +57,7 @@ fn create(parent: &Path, name: &str) -> io::Result<PathBuf> {
 
 /// A rename that only changes the case lands on the folder itself where names ignore
 /// case, so the place is taken only when what is there is a different folder.
-fn rename(folder: &Path, name: &str) -> io::Result<PathBuf> {
+pub(crate) fn rename(folder: &Path, name: &str) -> io::Result<PathBuf> {
     validate_filename(name).map_err(|_| invalid(name))?;
     let renamed = folder.with_file_name(name);
     if renamed == folder {
@@ -116,7 +117,8 @@ impl Browser {
         };
         let (kind, folder) = (naming.kind, naming.folder.clone());
         self.stop_naming(window, cx);
-        if self.grid_menu.folders.busy() || self.grid_menu.trashing.is_some() {
+        let menu = &self.grid_menu;
+        if menu.folders.busy() || menu.trashing.is_some() || menu.naming.busy() {
             return;
         }
         let saving = self

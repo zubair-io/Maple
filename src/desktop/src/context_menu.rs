@@ -1,6 +1,6 @@
 //! The grid's right-click menu, as the Mac app's (`BrowseGrid` context menu): Copy and
-//! Move to Trash and Reveal in Finder, acting on the selection when the photo is part of a
-//! larger one. The Mac's Rename… isn't here yet (#6492).
+//! Rename…, Move to Trash and Reveal in Finder. Rename… is for one photo; the others act on
+//! the selection when the photo is part of a larger one.
 use gpui::{prelude::*, Context, MouseDownEvent, Pixels, Point, Window};
 
 use std::collections::HashSet;
@@ -32,6 +32,7 @@ pub(crate) struct GridMenu {
     /// One batch at a time: a second would plan against files the first is still moving.
     pub(crate) trashing: Option<gpui::Task<()>>,
     pub(crate) folders: crate::folder_menu::FolderMenu,
+    pub(crate) naming: crate::photo_naming::PhotoNaming,
 }
 
 /// Copy is listed only on the Mac, where the files reach the pasteboard.
@@ -39,6 +40,7 @@ pub(crate) struct GridMenu {
 #[derive(Clone, Copy)]
 enum Item {
     Copy,
+    Rename,
     Trash,
     Reveal,
 }
@@ -47,6 +49,7 @@ impl Item {
     fn label(self) -> &'static str {
         match self {
             Item::Copy => "Copy",
+            Item::Rename => "Rename\u{2026}",
             Item::Trash => trash::LABEL,
             Item::Reveal => finder::REVEAL_LABEL,
         }
@@ -54,9 +57,9 @@ impl Item {
 }
 
 const ITEMS: &[Item] = if cfg!(target_os = "macos") {
-    &[Item::Copy, Item::Trash, Item::Reveal]
+    &[Item::Copy, Item::Rename, Item::Trash, Item::Reveal]
 } else {
-    &[Item::Trash, Item::Reveal]
+    &[Item::Rename, Item::Trash, Item::Reveal]
 };
 
 impl Browser {
@@ -117,6 +120,7 @@ impl Browser {
             return;
         }
         match item {
+            Item::Rename => self.ask_for_photo_name(photo, window, cx),
             Item::Trash => self.trash(targets, window, cx),
             Item::Reveal => {
                 let paths: Vec<_> = targets.into_iter().map(|(path, _)| path).collect();
@@ -183,7 +187,10 @@ impl Browser {
             return;
         };
         // The editor holds the photo's sidecar open; trashing waits until it closes.
-        let busy = self.grid_menu.trashing.is_some() || self.grid_menu.folders.asking();
+        let busy = self.grid_menu.trashing.is_some()
+            || self.grid_menu.folders.asking()
+            || self.grid_menu.naming.asking()
+            || self.grid_menu.naming.busy();
         if targets.is_empty() || busy || self.mode == Mode::Edit {
             return;
         }
@@ -255,11 +262,13 @@ impl Browser {
             return None;
         }
         let (photo, position) = self.grid_menu.open.clone()?;
-        if self.context_targets(&photo).is_empty() {
+        let targets = self.context_targets(&photo).len();
+        if targets == 0 {
             return None;
         }
         let items = ITEMS
             .iter()
+            .filter(|item| targets == 1 || !matches!(item, Item::Rename))
             .map(|&item| {
                 let photo = photo.clone();
                 let chosen: overlays::Chosen = Box::new(cx.listener(move |this, _, window, cx| {

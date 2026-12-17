@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "description": "Golden outcome-parity corpus for the file-management relocate primitive (#2633). Each case is `starting file tree -> operation -> expected resulting tree`, replayed independently against the TS relocate primitive (src/api/src/fs/relocate.ts), the Swift primitive (src/apple/Packages/MapleCore/Sources/MapleSources/FileOperations/LocalFileOperations.swift), and the C# primitive (src/windows/Maple.WinUI/Services/FileOperations/LocalFileOperations.cs) \u2014 proving identical OUTCOMES without shared code, the same philosophy as the XMP golden-file corpus. Every runner MUST assert `schema_version` equals the value below before running a single case; a mismatch is a hard failure, not a warning (unlike test-fixtures/filename-templates/cases.json's #2628 corpus, which shipped this field unasserted \u2014 flagged in #2633 review, not repeated here). A case whose `requires` capability the current platform/runtime doesn't have MUST be skipped with an explicit, printed message naming the case and the missing capability \u2014 a silently-omitted case is worse than no case at all.",
+  "description": "Golden outcome-parity corpus for the file-management relocate primitive (#2633). Each case is `starting file tree -> operation -> expected resulting tree`, replayed independently against the TS relocate primitive (src/api/src/fs/relocate.ts), the Swift primitive (src/apple/Packages/MapleCore/Sources/MapleSources/FileOperations/LocalFileOperations.swift), and the C# primitive (src/windows/Maple.WinUI/Services/FileOperations/LocalFileOperations.cs), and the desktop shell's Rust primitive (src/desktop/src/relocate.rs) \u2014 proving identical OUTCOMES without shared code, the same philosophy as the XMP golden-file corpus. Every runner MUST assert `schema_version` equals the value below before running a single case; a mismatch is a hard failure, not a warning (unlike test-fixtures/filename-templates/cases.json's #2628 corpus, which shipped this field unasserted \u2014 flagged in #2633 review, not repeated here). A case whose `requires` capability the current platform/runtime doesn't have MUST be skipped with an explicit, printed message naming the case and the missing capability \u2014 a silently-omitted case is worse than no case at all.",
   "kinds": {
     "relocate": "Exercise the asset-level relocate primitive directly: copy source (+ its .xmp sidecar, if any, and, when `operation.companions` is given, each listed non-sidecar companion \u2014 #2667's `extraCompanionAbsPaths`, e.g. a PhotoKit backup's apple_rendered_path) to destDir/destBasename under the given mode + collision policy, then assert the exact resulting file tree relative to a fresh temp root. `fault`, if present, perturbs the filesystem AFTER `setup` but BEFORE the operation runs (e.g. making a directory read-only), to deterministically reproduce a failure window without a literal process kill.",
     "folder-rename": "Exercise the folder-level rename/move primitive (createFolder/renameFolder in Swift+C#, POST /:id/move in the API) on a folder (not a single asset), asserting the resulting tree including the folder's own new name/casing.",
@@ -8,7 +8,7 @@
     "selector": "Exercise the API-only multi-location/stale-entry selection logic (activeFileInfo in src/api/src/library/relocate-asset.ts) against a synthetic fileinfo array \u2014 no filesystem I/O. Apple/Windows have no equivalent (their local sources are single-location by construction), so every case of this kind is `requires: [\"multi-location-fileinfo\"]`, a capability only the API runner declares.",
     "rename-reconcile": "Exercise each platform's PURE external-rename fingerprint matcher directly, no filesystem I/O: TS matchExternalRenameFingerprints in src/api/src/workers/discover/rename-reconcile.ts (built on the same groupByFingerprint/resolvableBucketPairs bucketing the production sweeper reconciliation uses); Swift ExternalRenameMatcher.match in src/apple/Packages/MapleCore/Sources/MapleSources/FileOperations/ExternalRenameMatcher.swift; C# RenameReconciliationLogic.ReconcileFingerprints in src/windows/Maple.WinUI/Services/FileOperations/RenameReconciliationLogic.cs. Each `missing` candidate is matched against each `new` candidate by a (size, dateTimeOriginal, cameraSerial) fingerprint \u2014 a match fires only when exactly one candidate on each side shares a fingerprint; every other shape (present on only one side, or shared by more than one candidate on either side) declines. A `null` dateTimeOriginal means that candidate's own EXIF capture time could not be read \u2014 it never enters the fingerprint pool at all (mirrors each platform's real \"unreadable EXIF\" provider, which excludes the file from matching entirely rather than falling back to a weaker, size-only fingerprint) \u2014 and a `null` cameraSerial means the camera serial was absent, which is compared for EQUALITY like any other field (mutual absence matches; present on only one side does not)."
   },
-  "notes": "A case with no `platforms` field is attempted by all three runners (api, apple, windows). A case WITH a `platforms` field restricts it to only the listed runners \u2014 used for a case that targets a primitive one surface genuinely doesn't have (e.g. `folder-rename`'s API exclusion below), never as a substitute for a `requires` capability skip. `requires` capabilities that a listed runner's platform/runtime doesn't have at run time (probed live, not assumed) must still produce a loud, per-case skip message \u2014 see `capabilities` below. A resulting tree comparison excludes anything under a top-level .maple/ directory (Apple-only LibraryIndex cache side effect of a relocate, not part of the relocate CONTRACT \u2014 docs/caching.md is explicit the cache is derived and disposable) and any leaked *.tmp.* publish artifact (its own distinct bug class from what this harness targets).",
+  "notes": "A case with no `platforms` field is attempted by all four runners (api, apple, windows, desktop). A case WITH a `platforms` field restricts it to only the listed runners \u2014 used for a case that targets a primitive one surface genuinely doesn't have (e.g. `folder-rename`'s API exclusion below), never as a substitute for a `requires` capability skip. `requires` capabilities that a listed runner's platform/runtime doesn't have at run time (probed live, not assumed) must still produce a loud, per-case skip message \u2014 see `capabilities` below. A resulting tree comparison excludes anything under a top-level .maple/ directory (Apple-only LibraryIndex cache side effect of a relocate, not part of the relocate CONTRACT \u2014 docs/caching.md is explicit the cache is derived and disposable) and any leaked *.tmp.* publish artifact (its own distinct bug class from what this harness targets).",
   "capabilities": {
     "symlinks": "Runner can create a real symlink/junction pointing at a directory without elevated privileges. True for the API (Bun on macOS/Linux CI) and Apple (APFS). Windows local junctions need no elevation either, but the existing #2632 test suite doesn't exercise them yet \u2014 the Windows runner skips this capability until that lands, rather than adding untested junction-creation code as a one-off inside this harness.",
     "case-insensitive-fs": "The runner's temp filesystem folds case for lookups but preserves the written casing (APFS default, NTFS). Probed live by each runner (write `a`, check whether `A` resolves to it) rather than assumed from the OS, since CI can mount a case-sensitive volume on any platform.",
@@ -162,7 +162,7 @@
       "name": "case_only_rename_folder_succeeds_with_contents",
       "kind": "folder-rename",
       "description": "Folder variant of the case-only rename: Album -> ALBUM in place. Contents must survive and the folder must list under the new casing. API-excluded: the API's folder rename (POST /:id/move in routes/folders.ts) is a Mongo-backed library operation keyed on a DB folder id, not a pure filesystem primitive callable in isolation, so it is out of scope for this filesystem-only harness.",
-      "platforms": ["apple", "windows"],
+      "platforms": ["apple", "windows", "desktop"],
       "requires": ["case-insensitive-fs"],
       "setup": {
         "files": [
@@ -485,7 +485,7 @@
       "name": "collision_fail_declines_and_leaves_both_untouched",
       "kind": "relocate",
       "description": "fail: destination occupied -> the relocate throws/errors rather than proceeding, source and occupant both untouched. This is Swift/C#'s nearest equivalent to the TS-only 'skip' policy (see collision_skip_declines_and_leaves_both_untouched) - the observable outcome (nothing changes, nothing written) is the same, but it is surfaced as an ERROR rather than a silent no-op, which is itself a real API-shape divergence this harness documents rather than hides.",
-      "platforms": ["apple", "windows"],
+      "platforms": ["apple", "windows", "desktop"],
       "requires": [],
       "setup": {
         "files": [
@@ -736,7 +736,7 @@
       "name": "shared_sidecar_raw_jpeg_move_copies_not_moves",
       "kind": "relocate",
       "description": "#4692 shared-sidecar ownership rule (docs/xmp-canonical-format.md \u00a7 Moving, renaming and trashing a photo). IMG_1.CR3 and IMG_1.JPG share IMG_1.xmp. Moving only the CR3 copies the sidecar to the destination and leaves the source sidecar for the JPG that still uses it.",
-      "platforms": ["api", "windows", "apple"],
+      "platforms": ["api", "windows", "apple", "desktop"],
       "requires": [],
       "setup": {
         "files": [
@@ -788,7 +788,7 @@
       "name": "shared_sidecar_raw_jpeg_rename_copies_not_moves",
       "kind": "relocate",
       "description": "#4692 shared-sidecar ownership rule (docs/xmp-canonical-format.md \u00a7 Moving, renaming and trashing a photo). Renaming IMG_1.CR3 to IMG_2.CR3 beside IMG_1.JPG gives IMG_2 its own copy of the sidecar; IMG_1.xmp stays for the JPG.",
-      "platforms": ["api", "windows", "apple"],
+      "platforms": ["api", "windows", "apple", "desktop"],
       "requires": [],
       "setup": {
         "files": [
@@ -841,7 +841,7 @@
       "name": "extension_only_rename_keeps_the_sole_sidecar",
       "kind": "relocate",
       "description": "#4692 shared-sidecar ownership rule (docs/xmp-canonical-format.md \u00a7 Moving, renaming and trashing a photo). X.CR3 -> X.DNG in the same folder maps the sidecar onto itself (X.xmp -> X.xmp). It must be neither copied nor unlinked.",
-      "platforms": ["api", "windows", "apple"],
+      "platforms": ["api", "windows", "apple", "desktop"],
       "requires": [],
       "setup": {
         "files": [
@@ -882,7 +882,7 @@
       "name": "destination_sibling_sidecar_forces_auto_suffix",
       "kind": "relocate",
       "description": "#4692 shared-sidecar ownership rule (docs/xmp-canonical-format.md \u00a7 Moving, renaming and trashing a photo). The destination photo name is free but its sidecar name belongs to Album/IMG_1.JPG. That is a collision for the whole asset: auto-suffix picks IMG_1.1 and the sibling's sidecar is byte-identical afterwards.",
-      "platforms": ["api", "windows", "apple"],
+      "platforms": ["api", "windows", "apple", "desktop"],
       "requires": [],
       "setup": {
         "files": [
@@ -938,7 +938,7 @@
       "name": "destination_orphan_sidecar_forces_auto_suffix_without_own_sidecar",
       "kind": "relocate",
       "description": "#4692 shared-sidecar ownership rule (docs/xmp-canonical-format.md \u00a7 Moving, renaming and trashing a photo). An unedited photo landing next to an orphan IMG_1.xmp would silently adopt its edits, so the occupied sidecar name is a collision even when the incoming asset has no sidecar.",
-      "platforms": ["api", "windows", "apple"],
+      "platforms": ["api", "windows", "apple", "desktop"],
       "requires": [],
       "setup": {
         "files": [
@@ -978,7 +978,7 @@
       "name": "replace_refuses_a_sidecar_owned_by_a_destination_sibling",
       "kind": "relocate",
       "description": "#4692 shared-sidecar ownership rule (docs/xmp-canonical-format.md \u00a7 Moving, renaming and trashing a photo). Replace may remove the destination sidecar only when no other same-stem photo there owns it. Album/IMG_1.JPG still uses Album/IMG_1.xmp, so replacing IMG_1.CR3 with an asset that brings its own sidecar fails and changes nothing.",
-      "platforms": ["api", "windows", "apple"],
+      "platforms": ["api", "windows", "apple", "desktop"],
       "requires": [],
       "setup": {
         "files": [
@@ -1040,7 +1040,7 @@
       "name": "replace_keeps_a_sibling_owned_sidecar_when_incoming_has_none",
       "kind": "relocate",
       "description": "#4692 shared-sidecar ownership rule (docs/xmp-canonical-format.md \u00a7 Moving, renaming and trashing a photo). Replace with an incoming asset that has no sidecar normally removes the stale destination sidecar, but not one Album/IMG_1.JPG still uses.",
-      "platforms": ["api", "windows", "apple"],
+      "platforms": ["api", "windows", "apple", "desktop"],
       "requires": [],
       "setup": {
         "files": [
@@ -1092,7 +1092,7 @@
       "name": "destination_identical_sidecar_is_joined_not_a_collision",
       "kind": "relocate",
       "description": "#4692 shared-sidecar ownership rule (docs/xmp-canonical-format.md \u00a7 Moving, renaming and trashing a photo). The second half of a RAW+JPEG pair moved after the first finds the sidecar the first one carried. Its bytes equal the incoming sidecar, so the photo joins it on the same stem instead of auto-suffixing.",
-      "platforms": ["api", "windows", "apple"],
+      "platforms": ["api", "windows", "apple", "desktop"],
       "requires": [],
       "setup": {
         "files": [
@@ -1198,7 +1198,7 @@
       "name": "destination_sibling_sidecar_fail_declines",
       "kind": "relocate",
       "description": "#4692 shared-sidecar ownership rule (docs/xmp-canonical-format.md \u00a7 Moving, renaming and trashing a photo). fail treats an occupied destination sidecar like an occupied photo: the relocate errors and nothing changes.",
-      "platforms": ["apple"],
+      "platforms": ["apple", "desktop"],
       "requires": [],
       "setup": {
         "files": [
@@ -1254,7 +1254,8 @@
       "description": "#6134 conflict copies travel with their photo (docs/xmp-canonical-format.md \u00a7 Moving, renaming and trashing a photo). IMG_1.CR3 has its own sidecar and a conflict copy. Moving it carries both; neither is left in the source folder.",
       "platforms": [
         "api",
-        "apple"
+        "apple",
+        "desktop"
       ],
       "requires": [],
       "setup": {
@@ -1305,7 +1306,8 @@
       "description": "#6134 conflict copies travel with their photo (docs/xmp-canonical-format.md \u00a7 Moving, renaming and trashing a photo). IMG_1.CR3 and IMG_1.JPG share IMG_1.xmp and a conflict copy. Moving only the CR3 copies both to the destination and leaves them at the source for the JPG that still uses them.",
       "platforms": [
         "api",
-        "apple"
+        "apple",
+        "desktop"
       ],
       "requires": [],
       "setup": {
@@ -1372,7 +1374,8 @@
       "description": "#6134 conflict copies travel with their photo (docs/xmp-canonical-format.md \u00a7 Moving, renaming and trashing a photo). Renaming IMG_1.CR3 renames its conflict copy to the new stem, as it does the sidecar.",
       "platforms": [
         "api",
-        "apple"
+        "apple",
+        "desktop"
       ],
       "requires": [],
       "setup": {
