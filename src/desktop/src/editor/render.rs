@@ -39,6 +39,40 @@ impl Mailbox {
     }
 }
 
+/// Workers that have not yet let go of the GPU, a stopped one included.
+static WORKING: (Mutex<usize>, Condvar) = (Mutex::new(0), Condvar::new());
+
+struct Working;
+
+impl Working {
+    fn begin() -> Self {
+        *WORKING.0.lock().unwrap_or_else(PoisonError::into_inner) += 1;
+        Self
+    }
+}
+
+impl Drop for Working {
+    fn drop(&mut self) {
+        *WORKING.0.lock().unwrap_or_else(PoisonError::into_inner) -= 1;
+        WORKING.1.notify_all();
+    }
+}
+
+/// Waits, on drop, up to its time for every worker to finish. A worker still inside the
+/// graphics driver when the process exits crashes in the driver's own teardown, and
+/// the exit handlers are too late to wait in: the driver's run first (#6636). Declare
+/// it before the editors it waits for.
+pub struct WorkersDone(pub Duration);
+
+impl Drop for WorkersDone {
+    fn drop(&mut self) {
+        let working = WORKING.0.lock().unwrap_or_else(PoisonError::into_inner);
+        let _ = WORKING
+            .1
+            .wait_timeout_while(working, self.0, |working| *working > 0);
+    }
+}
+
 /// Dropping the handle stops the worker after its current frame.
 pub struct Renderer {
     mailbox: Arc<Mailbox>,
@@ -51,9 +85,11 @@ impl Renderer {
     ) -> Self {
         let mailbox = Arc::new(Mailbox::default());
         let worker = mailbox.clone();
+        let working = Working::begin();
         let _ = std::thread::Builder::new()
             .name("maple-editor-render".into())
             .spawn(move || {
+                let _working = working;
                 if let Err(error) = open().and_then(|canvas| run(canvas, &worker, &delivered)) {
                     delivered(Delivered::Failed(error));
                 }

@@ -1,4 +1,8 @@
-use std::{borrow::Cow, path::PathBuf, time::Instant};
+use std::{
+    borrow::Cow,
+    path::PathBuf,
+    time::{Duration, Instant},
+};
 
 use gpui::{
     point, px, size, App, AppContext, Bounds, TaskExt, TitlebarOptions, WindowBounds, WindowOptions,
@@ -65,6 +69,7 @@ fn main() {
             std::process::exit(2);
         }
     };
+    let _workers = maple_desktop::editor::render::WorkersDone(Duration::from_secs(2));
     gpui_platform::application()
         .with_assets(Icons)
         .run(move |cx: &mut App| {
