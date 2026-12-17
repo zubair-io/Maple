@@ -212,7 +212,9 @@ impl Browser {
     }
 
     pub(crate) fn toggle_sidebar(&mut self, cx: &mut Context<Self>) {
-        self.sidebar_visible = !self.sidebar_visible;
+        let visible = !self.sidebar_visible;
+        self.sidebar_visible = visible;
+        self.save_setting(|settings| settings.sidebar_visible = Some(visible));
         cx.notify();
     }
 

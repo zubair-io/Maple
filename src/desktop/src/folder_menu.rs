@@ -337,6 +337,7 @@ impl Browser {
             .chain(self.export_sheet(window, cx))
             .chain(self.pasting_sheet(window, cx))
             .chain(self.trash_browser_sheet(window, cx))
+            .chain(self.preferences_sheet(window, cx))
             .collect()
     }
 }

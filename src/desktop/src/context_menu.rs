@@ -38,6 +38,7 @@ pub(crate) struct GridMenu {
     pub(crate) export: Option<crate::export_sheet::Exporting>,
     pub(crate) settings: crate::transfer_sheet::Settings,
     pub(crate) trash_browser: Option<crate::trash_browser::TrashBrowser>,
+    pub(crate) preferences: Option<crate::preferences::Preferences>,
 }
 
 impl GridMenu {
@@ -64,6 +65,7 @@ impl GridMenu {
             || self.export.is_some()
             || self.settings.pasting.is_some()
             || self.trash_browser.is_some()
+            || self.preferences.is_some()
     }
 }
 
