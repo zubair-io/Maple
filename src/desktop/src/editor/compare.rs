@@ -22,7 +22,8 @@ const KEYS: [&str; 2] = ["b", "\\"];
 pub struct Comparison {
     /// The edit the original was shown over: any later edit shows the edited photo again.
     over: Option<u64>,
-    pressed: Option<Instant>,
+    /// When the press began, and the edit it began over.
+    pressed: Option<(Instant, u64)>,
 }
 
 impl Session {
@@ -52,17 +53,17 @@ impl Comparison {
         if self.pressed.is_some() {
             return false;
         }
-        self.pressed = Some(now);
+        self.pressed = Some((now, generation));
         self.flip(generation);
         true
     }
 
-    /// A press held past `PEEK` was a look, so the release puts the picture back.
+    /// A press held past `PEEK` was a look, so the release puts the picture back, unless
+    /// an edit during the hold already has.
     fn release(&mut self, generation: u64, now: Instant) -> bool {
-        let held = self
-            .pressed
-            .take()
-            .is_some_and(|pressed| now.duration_since(pressed) >= PEEK);
+        let held = self.pressed.take().is_some_and(|(pressed, over)| {
+            over == generation && now.duration_since(pressed) >= PEEK
+        });
         if held {
             self.flip(generation);
         }
@@ -103,16 +104,15 @@ impl Browser {
 
     /// B and backslash, down and up: a key binding would only report the press.
     pub(crate) fn compare_keys(&self, root: gpui::Div, cx: &mut Context<Self>) -> gpui::Div {
-        let plain = |keystroke: &gpui::Keystroke| {
-            !keystroke.modifiers.modified() && KEYS.contains(&keystroke.key.as_str())
-        };
+        let ours = |keystroke: &gpui::Keystroke| KEYS.contains(&keystroke.key.as_str());
         root.on_key_down(cx.listener(move |this, event: &KeyDownEvent, _, cx| {
-            if plain(&event.keystroke) {
+            if ours(&event.keystroke) && !event.keystroke.modifiers.modified() {
                 this.compare(true, cx);
             }
         }))
+        // A modifier pressed during the hold must not leave the press open.
         .on_key_up(cx.listener(move |this, event: &KeyUpEvent, _, cx| {
-            if plain(&event.keystroke) {
+            if ours(&event.keystroke) {
                 this.compare(false, cx);
             }
         }))
@@ -171,5 +171,12 @@ mod tests {
         assert!(comparison.original(5));
         assert!(comparison.release(5, start + PEEK));
         assert!(!comparison.original(5), "a hold only peeks");
+        assert!(comparison.press(5, start));
+        assert!(
+            !comparison.release(6, start + PEEK),
+            "an edit during a hold ends it"
+        );
+        assert!(!comparison.original(6));
+        assert!(comparison.press(6, start), "and the press is over");
     }
 }
