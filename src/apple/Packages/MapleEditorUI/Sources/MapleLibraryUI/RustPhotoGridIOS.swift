@@ -1,0 +1,125 @@
+// RustPhotoGridIOS.swift — the iPhone/iPad host for the Rust photo grid
+// (#6604). The grid draws into a CAMetalLayer laid out in the safe area; a
+// transparent UIScrollView over it supplies touch scrolling with momentum
+// and bounce, and only its content offset reaches the grid. A tap opens the
+// photo under the finger.
+
+#if os(iOS)
+  import MapleCanvasUI
+  import MapleLibrary
+  import MapleRender
+  import QuartzCore
+  import SwiftUI
+  import UIKit
+
+  struct RustPhotoGrid: UIViewRepresentable {
+    let assets: [AssetRef]
+    let source: (any ImageSource)?
+    let provider: ThumbnailProvider
+    /// The photo under a tap, with the tap point in window space.
+    let onOpen: (AssetRef, CGRect) -> Void
+
+    func makeUIView(context: Context) -> RustGridHostUIView {
+      RustGridHostUIView(feeder: RustGridFeeder(provider: provider))
+    }
+
+    func updateUIView(_ view: RustGridHostUIView, context: Context) {
+      view.onOpen = onOpen
+      view.show(assets, source: source)
+    }
+
+    static func dismantleUIView(_ view: RustGridHostUIView, coordinator: ()) {
+      view.teardown()
+    }
+  }
+
+  private final class MetalLayerView: UIView {
+    override class var layerClass: AnyClass { CAMetalLayer.self }
+    var metalLayer: CAMetalLayer { layer as! CAMetalLayer }
+  }
+
+  final class RustGridHostUIView: UIView, UIScrollViewDelegate {
+    private let feeder: RustGridFeeder
+    private let canvas = MetalLayerView()
+    private let scroller = UIScrollView()
+    private var displayLink: CADisplayLink?
+    var onOpen: (AssetRef, CGRect) -> Void = { _, _ in }
+
+    init(feeder: RustGridFeeder) {
+      self.feeder = feeder
+      super.init(frame: .zero)
+      canvas.isUserInteractionEnabled = false
+      scroller.backgroundColor = .clear
+      scroller.contentInsetAdjustmentBehavior = .never
+      scroller.alwaysBounceVertical = true
+      scroller.delegate = self
+      scroller.addGestureRecognizer(
+        UITapGestureRecognizer(target: self, action: #selector(tapped(_:))))
+      addSubview(canvas)
+      addSubview(scroller)
+      accessibilityIdentifier = "browse-rust-grid"
+      scroller.accessibilityLabel = "Photo grid"
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override func didMoveToWindow() {
+      super.didMoveToWindow()
+      displayLink?.invalidate()
+      displayLink = nil
+      guard let window else { return }
+      let screen = window.windowScene?.screen.bounds.size ?? window.bounds.size
+      let side = max(screen.width, screen.height)
+      feeder.attach(to: canvas.metalLayer, screenSize: CGSize(width: side, height: side))
+      setNeedsLayout()
+      let link = CADisplayLink(target: self, selector: #selector(tick))
+      link.add(to: .main, forMode: .common)
+      displayLink = link
+    }
+
+    override func layoutSubviews() {
+      super.layoutSubviews()
+      let area = bounds.inset(by: safeAreaInsets)
+      canvas.frame = area
+      scroller.frame = area
+      guard let grid = feeder.grid, area.width > 0, area.height > 0 else { return }
+      let scale = window?.screen.scale ?? traitCollection.displayScale
+      canvas.metalLayer.contentsScale = scale
+      grid.resize(area.size, scale: scale)
+      syncContentSize()
+    }
+
+    func teardown() {
+      displayLink?.invalidate()
+      displayLink = nil
+      feeder.teardown()
+    }
+
+    func show(_ assets: [AssetRef], source: (any ImageSource)?) {
+      guard feeder.show(assets, source: source) else { return }
+      scroller.contentOffset = .zero
+      syncContentSize()
+    }
+
+    private func syncContentSize() {
+      guard let grid = feeder.grid else { return }
+      scroller.contentSize = CGSize(width: scroller.bounds.width, height: grid.contentHeight)
+    }
+
+    func scrollViewDidScroll(_ scrollView: UIScrollView) {
+      feeder.grid?.scroll = scrollView.contentOffset.y
+    }
+
+    @objc private func tick(_ link: CADisplayLink) {
+      feeder.tick()
+    }
+
+    @objc private func tapped(_ recognizer: UITapGestureRecognizer) {
+      guard let grid = feeder.grid else { return }
+      let point = recognizer.location(in: canvas)
+      guard let asset = feeder.asset(at: grid.click(at: point)) else { return }
+      onOpen(asset, CGRect(origin: canvas.convert(point, to: nil), size: .zero))
+    }
+  }
+#endif
