@@ -454,15 +454,3 @@ final class ThumbnailLoaderRawCameraTierTests: XCTestCase {
   }
 
 }
-
-// CI stages the committed sensor fixture beside Packages, while a checkout
-// keeps it at the repository root. Locate the same real file in either layout.
-private func rawDerivativeFixture(_ relativePath: String) -> URL? {
-  var directory = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
-  while directory.path != "/" {
-    let candidate = directory.appendingPathComponent(relativePath)
-    if FileManager.default.fileExists(atPath: candidate.path) { return candidate }
-    directory.deleteLastPathComponent()
-  }
-  return nil
-}
