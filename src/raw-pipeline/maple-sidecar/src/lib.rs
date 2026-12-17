@@ -144,6 +144,20 @@ impl SidecarDocument {
     pub fn serialize(&self) -> Result<String, SidecarError> {
         xml::serialize(self.source.as_deref(), &self.model, &self.culling)
     }
+
+    /// The photo's keywords, in the order they were written.
+    pub fn keywords(&self) -> Result<Vec<String>, SidecarError> {
+        self.source
+            .as_deref()
+            .map_or_else(|| Ok(Vec::new()), xml::keywords::read)
+    }
+
+    /// Replaces the keywords, blank ones and repeats left out; none removes the list.
+    pub fn set_keywords(&mut self, keywords: &[String]) -> Result<(), SidecarError> {
+        let current = self.serialize()?;
+        self.source = Some(xml::keywords::write(&current, keywords)?);
+        Ok(())
+    }
 }
 
 /// Saves are compare-and-swap against the revision a document was based on.
