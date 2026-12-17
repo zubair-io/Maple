@@ -139,6 +139,15 @@ impl TextField {
         &self.text
     }
 
+    /// Adds `text` at the end, where the caret then stands.
+    pub(crate) fn append(&mut self, text: &str, cx: &mut Context<Self>) {
+        self.text.push_str(&one_line(text));
+        self.selected = self.text.len()..self.text.len();
+        self.reversed = false;
+        self.marked = None;
+        cx.notify();
+    }
+
     pub(crate) fn focus(&self, window: &mut Window, cx: &mut App) {
         window.focus(&self.focus, cx);
     }

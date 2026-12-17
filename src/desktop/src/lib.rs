@@ -2,6 +2,8 @@
 mod actions;
 pub mod app;
 mod badges;
+mod batch_rename;
+mod batch_rename_sheet;
 mod browse;
 mod chrome;
 pub mod commands;
