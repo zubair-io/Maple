@@ -32,10 +32,14 @@ public final class EditorSeedStore {
     isDisplayPreview = false
   }
 
-  /// A thumbnail arriving after the display preview does not replace it, and
-  /// a load for an asset no longer open is dropped.
+  /// A thumbnail arriving after the display preview does not replace it, nor
+  /// one no larger than the still already shown (the one Preview handed
+  /// over): swapping it would flash a softer copy of the same photo. A load
+  /// for an asset no longer open is dropped.
   public func publish(_ image: CGImage, for id: AssetRef.ID, isDisplayPreview: Bool) {
     guard assetID == id, isDisplayPreview || !self.isDisplayPreview else { return }
+    let shownLongEdge = self.image.map { max($0.width, $0.height) } ?? 0
+    guard isDisplayPreview || max(image.width, image.height) > shownLongEdge else { return }
     self.image = image
     self.isDisplayPreview = isDisplayPreview
   }
