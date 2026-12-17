@@ -97,6 +97,7 @@ pub struct Browser {
     pack: Option<Arc<Mutex<ThumbPack>>>,
     pub(crate) frame_started: Instant,
     wake_task: Option<Task<()>>,
+    pub(crate) watch: Option<crate::folder_watch::Watch>,
     preview_task: Option<Task<()>>,
     culling_task: Option<Task<()>>,
     /// False while the folder's sidecars are still being read.
@@ -229,6 +230,7 @@ impl Browser {
             pack: tiles::open_pack(thumbnail_cache()),
             frame_started: Instant::now(),
             wake_task: None,
+            watch: None,
             preview_task: None,
             culling_task: None,
             culling_ready: false,
@@ -286,6 +288,7 @@ impl Browser {
         self.subfolders = crate::folders::subfolders(folder);
         self.read_culling(photos.clone(), window, cx);
         self.follow_outside_renames(folder, window, cx);
+        self.watch_folder(folder, window, cx);
         self.remember(folder, cx);
         self.show_in_tree(folder, cx);
         self.by_sidecar = photos

@@ -340,19 +340,7 @@ impl Browser {
                 if !still_open || this.mode == Mode::Edit || this.grid_menu.changing_files() {
                     return;
                 }
-                let mode = this.mode;
-                let shown = this
-                    .selection
-                    .cursor()
-                    .and_then(|index| this.photos.get(index))
-                    .map(|photo| photo.path.clone());
-                this.open(&folder, window, cx);
-                let kept = shown
-                    .and_then(|path| this.photos.iter().position(|listed| listed.path == path));
-                if let Some(index) = kept {
-                    this.select(index, window, cx);
-                    this.show(mode, cx);
-                }
+                this.reload(&folder, window, cx);
             });
         })
         .detach();
