@@ -29,6 +29,10 @@ pub struct Settings {
     pub grid_filter: Option<String>,
     /// Whether Preview opens with its Info panel; the Mac opens it unless closed.
     pub preview_info_open: Option<bool>,
+    /// Whether the folders sidebar shows; it does unless hidden.
+    pub sidebar_visible: Option<bool>,
+    /// Whether a RAW and its JPEG show as one tile; they do unless turned off.
+    pub stack_raw_jpeg: Option<bool>,
 }
 
 pub struct SettingsStore {
@@ -80,6 +84,10 @@ impl SettingsStore {
         Self {
             path: folder.join(FILE_NAME),
         }
+    }
+
+    pub fn path(&self) -> &Path {
+        &self.path
     }
 
     /// A missing or unreadable file reads as the defaults; the next update rewrites it.

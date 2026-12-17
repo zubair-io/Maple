@@ -167,7 +167,7 @@ fn shutter(seconds: f32) -> String {
 }
 
 /// Decimal units, as macOS's file-size formatter writes them.
-fn file_size(bytes: u64) -> String {
+pub(crate) fn file_size(bytes: u64) -> String {
     let bytes = bytes as f64;
     match bytes {
         bytes if bytes < 1_000.0 => format!("{bytes:.0} bytes"),

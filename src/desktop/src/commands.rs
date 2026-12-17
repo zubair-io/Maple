@@ -15,6 +15,7 @@ actions!(
         ShowBrowse,
         ShowPreview,
         ToggleSidebar,
+        ShowSettings,
         ZoomToFit,
         ActualSize,
         ZoomIn,
@@ -137,6 +138,12 @@ pub const COMMANDS: &[Command] = &[
         menu: Some(MenuName::File),
         keys: &[Key::Primary("o")],
         action: || Box::new(OpenFolder),
+    },
+    Command {
+        label: "Settings…",
+        menu: Some(MenuName::File),
+        keys: &[Key::Primary(",")],
+        action: || Box::new(ShowSettings),
     },
     Command {
         label: "Quit Maple",

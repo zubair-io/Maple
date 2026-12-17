@@ -123,7 +123,17 @@ impl Sidecars {
 /// Hidden entries (the `.maple/` cache among them) and unreadable entries are skipped.
 /// Sidecars are matched from the same listing, so no photo costs an extra file probe.
 pub fn scan(folder: &Path) -> std::io::Result<Vec<Photo>> {
-    files(folder).map(fold_raw_jpeg_pairs)
+    listing(folder, true)
+}
+
+/// The grid's tiles: a RAW and its JPEG as one unless the user asked for both.
+pub fn listing(folder: &Path, pairs_as_one: bool) -> std::io::Result<Vec<Photo>> {
+    let photos = files(folder)?;
+    Ok(if pairs_as_one {
+        fold_raw_jpeg_pairs(photos)
+    } else {
+        photos
+    })
 }
 
 /// Every photo file in the folder, a RAW's JPEG too, which `scan` shows as one tile.

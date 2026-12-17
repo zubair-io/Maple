@@ -81,15 +81,21 @@ impl Browser {
                     while changed.try_recv().is_ok() {}
                 }
                 loop {
-                    let found =
-                        cx.background_executor()
-                            .spawn({
-                                let folder = watched.clone();
-                                async move {
-                                    (library::scan(&folder).ok(), folders::subfolders(&folder))
-                                }
-                            })
-                            .await;
+                    let Ok(pairs_as_one) = this.read_with(cx, |this, _| this.stack_pairs) else {
+                        return;
+                    };
+                    let found = cx
+                        .background_executor()
+                        .spawn({
+                            let folder = watched.clone();
+                            async move {
+                                (
+                                    library::listing(&folder, pairs_as_one).ok(),
+                                    folders::subfolders(&folder),
+                                )
+                            }
+                        })
+                        .await;
                     let settled = this.update_in(cx, |this, window, cx| {
                         this.adopt_listing(&watched, found.0.as_deref(), &found.1, window, cx)
                     });

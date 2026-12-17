@@ -75,6 +75,7 @@ jobs:
       - name: Build the app
         shell: pwsh
         run: |
+          $env:MAPLE_VERSION = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { '0.0.0' }
           cargo build --locked --release --target ${{ matrix.target }} --manifest-path src/desktop/Cargo.toml --bin maple-desktop
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           New-Item -ItemType Directory publish | Out-Null

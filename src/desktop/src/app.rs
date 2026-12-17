@@ -16,7 +16,9 @@ use gpui::{
 use maple_browse::thumb_pack::ThumbPack;
 
 use crate::{
-    commands::{MenuName, OpenFolder, Redo, ShowBrowse, ShowPreview, ToggleSidebar, Undo},
+    commands::{
+        MenuName, OpenFolder, Redo, ShowBrowse, ShowPreview, ShowSettings, ToggleSidebar, Undo,
+    },
     culling::{self, Culling, Written},
     diag,
     elastic::Elastic,
@@ -65,6 +67,7 @@ pub struct Browser {
     pub(crate) written_sidecars: HashSet<PathBuf>,
     pub(crate) tree: FolderTree,
     pub(crate) sidebar_visible: bool,
+    pub(crate) stack_pairs: bool,
     /// Fit each photo inside its square instead of filling (cropping) it.
     pub(crate) fit: bool,
     pub(crate) select_mode: bool,
@@ -179,7 +182,8 @@ impl Browser {
                 .unwrap_or_default(),
             written_sidecars: HashSet::new(),
             tree: FolderTree::with_roots(saved.folders),
-            sidebar_visible: true,
+            sidebar_visible: saved.sidebar_visible.unwrap_or(true),
+            stack_pairs: saved.stack_raw_jpeg.unwrap_or(true),
             fit: false,
             select_mode: false,
             viewer: Viewer::new(saved.preview_info_open.unwrap_or(true)),
@@ -229,7 +233,7 @@ impl Browser {
 
     pub fn open(&mut self, folder: &Path, window: &mut Window, cx: &mut Context<Self>) {
         let started = Instant::now();
-        let photos: Arc<[Photo]> = match library::scan(folder) {
+        let photos: Arc<[Photo]> = match library::listing(folder, self.stack_pairs) {
             Ok(photos) => photos.into(),
             Err(error) => {
                 diag::log(format!("open {}: {error}", folder.display()));
@@ -511,6 +515,7 @@ impl Render for Browser {
                     || this.stop_pasting(window, cx)
                     || this.stop_white_balance_pick(cx)
                     || this.stop_trash_browser(cx)
+                    || this.stop_preferences(cx)
                 {
                     return;
                 }
@@ -528,6 +533,7 @@ impl Render for Browser {
                 }
             }))
             .on_action(cx.listener(|this, _: &ToggleSidebar, _, cx| this.toggle_sidebar(cx)))
+            .on_action(cx.listener(|this, _: &ShowSettings, _, cx| this.show_preferences(cx)))
             .on_action(cx.listener(|this, _: &Undo, _, cx| this.undo_edit(cx)))
             .on_action(cx.listener(|this, _: &Redo, _, cx| this.redo_edit(cx)))
             .map(|root| self.compare_keys(root, cx))
