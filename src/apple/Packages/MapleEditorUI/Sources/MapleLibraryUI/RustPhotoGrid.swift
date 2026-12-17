@@ -183,8 +183,9 @@
       window?.makeFirstResponder(self)
       guard let grid else { return }
       let point = convert(event.locationInWindow, from: nil)
-      guard let index = grid.click(at: point), assets.indices.contains(index) else { return }
-      selected = index
+      // A click between tiles clears the Rust selection; keep Return in step.
+      selected = grid.click(at: point).flatMap { assets.indices.contains($0) ? $0 : nil }
+      guard let index = selected else { return }
       if event.clickCount >= 2 {
         onOpen(assets[index])
       } else {
