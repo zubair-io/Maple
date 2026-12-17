@@ -30,6 +30,7 @@ pub mod readback;
 pub mod render;
 mod room;
 mod save;
+mod scopes;
 mod slider_keys;
 #[cfg(target_os = "macos")]
 pub mod surface;
@@ -162,6 +163,8 @@ pub struct Editor {
     pub close_failed: bool,
     pub histogram: Option<Histogram>,
     histogram_at: Option<Instant>,
+    pub(crate) scopes_open: bool,
+    pub(crate) scopes: Option<scopes::Scopes>,
     /// Auto is analysing the photo; it ignores further presses until it finishes.
     pub auto_running: bool,
     /// Where background work (frames, saves, Auto) reports back to the window.
@@ -195,6 +198,8 @@ impl Editor {
             close_failed: false,
             histogram: None,
             histogram_at: None,
+            scopes_open: false,
+            scopes: None,
             auto_running: false,
             events: None,
             generation: 0,
@@ -487,6 +492,9 @@ impl Editor {
             .filter(|_| frame.phase == Phase::Refine || due)
         {
             self.histogram = Histogram::of_image(image).or(self.histogram.take());
+            if self.scopes_open {
+                self.scopes = scopes::Scopes::of_image(image).or(self.scopes.take());
+            }
             self.histogram_at = Some(Instant::now());
         }
         self.shown_generation = frame.generation;

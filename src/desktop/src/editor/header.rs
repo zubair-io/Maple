@@ -1,5 +1,6 @@
 //! The editor's floating header, as the Mac's PillHeader: Back, the title capsule with
-//! the rendered frame's histogram, and Before/After, Auto, Undo, Redo and Export.
+//! the rendered frame's histogram (a click on it opens the scopes), and Before/After,
+//! Auto, Presets, Undo, Redo and Export.
 use gpui::{accesskit::Role, div, prelude::*, px, Context, SharedString};
 
 use super::histogram::curves;
@@ -92,11 +93,20 @@ impl Browser {
                     )
                     .child(
                         floating(div().id("editor-histogram"), theme)
-                            .role(Role::Image)
+                            .role(Role::Button)
                             .aria_label(SharedString::from(format!(
-                                "Histogram of {}",
-                                state.photo.name
+                                "Histogram of {}. {} scopes",
+                                state.photo.name,
+                                if state.scopes_open { "Hide" } else { "Show" }
                             )))
+                            .aria_expanded(state.scopes_open)
+                            .cursor_pointer()
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if let Some(editor) = this.editor.as_mut() {
+                                    editor.toggle_scopes();
+                                    cx.notify();
+                                }
+                            }))
                             .flex_1()
                             .min_w_0()
                             .h(px(HEADER_HEIGHT))
