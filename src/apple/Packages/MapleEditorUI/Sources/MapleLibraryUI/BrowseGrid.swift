@@ -522,22 +522,29 @@ public struct BrowseGrid: View {
       vm.selectedID = asset.id
       if !hostSlots.hostOpens(asset) { onOpenEditor?(asset) }
     }
+    // The same folders, in the same order, as the SwiftUI grid's tiles.
+    let folders =
+      !vm.isSelecting && hostSlots.showsSubfolders(in: vm) ? vm.subfolders : []
     #if os(macOS)
       return RustPhotoGrid(
+        folders: folders,
         assets: visibleAssets,
         source: vm.currentSource,
         selectedID: vm.selectedID,
         provider: localProvider,
         onSelect: { asset in vm.selectedID = asset.id },
-        onOpen: open
+        onOpen: open,
+        onOpenFolder: { url in onNavigateFolder?(url) }
       )
     #else
       return RustPhotoGrid(
+        folders: folders,
         assets: visibleAssets,
         source: vm.currentSource,
         selectedID: vm.selectedID,
         provider: localProvider,
-        onOpen: { asset, _ in open(asset) }
+        onOpen: { asset, _ in open(asset) },
+        onOpenFolder: { url in onNavigateFolder?(url) }
       )
     #endif
   }
