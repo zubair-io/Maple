@@ -13,8 +13,7 @@ import XCTest
 
 final class FilmLookXMPTests: XCTestCase {
     func testAllSimulationSidecarsReachNativeRenderer() throws {
-        let root = (0..<7).reduce(URL(fileURLWithPath: #filePath)) { url, _ in url.deletingLastPathComponent() }
-        let raw = root.appendingPathComponent("test-fixtures/batch-transfer/source.dng")
+        let raw = try XCTUnwrap(rawDerivativeFixture("test-fixtures/batch-transfer/source.dng"))
         let xmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".xmp")
         defer { try? FileManager.default.removeItem(at: xmp) }
         var outputs = Set<Data>()

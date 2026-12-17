@@ -10,10 +10,7 @@ extension NativeExportSnapshotTests {
   func testFilmSimulationsCaptureAndExportWithoutBundledLUTs() async throws {
     let root = try SidecarContractIO.makeTempDirectory(prefix: "native-simulation")
     defer { try? FileManager.default.removeItem(at: root) }
-    let repo = (0..<7).reduce(URL(fileURLWithPath: #filePath)) { url, _ in
-      url.deletingLastPathComponent()
-    }
-    let fixture = repo.appendingPathComponent("test-fixtures/batch-transfer/source.dng")
+    let fixture = try XCTUnwrap(rawDerivativeFixture("test-fixtures/batch-transfer/source.dng"))
     let workspace = root.appendingPathComponent("queue")
     var sessions: [EditSession] = []
     for id in FilmCatalog.simulationIDs {

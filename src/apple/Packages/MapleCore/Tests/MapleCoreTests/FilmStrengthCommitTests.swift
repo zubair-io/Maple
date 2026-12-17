@@ -51,8 +51,7 @@ final class FilmStrengthCommitTests: EditorTestCase {
     }
 
     func testSimulationGrainGesturesPersistAcrossReopening() async throws {
-        let root = (0..<7).reduce(URL(fileURLWithPath: #filePath)) { url, _ in url.deletingLastPathComponent() }
-        let source = root.appendingPathComponent("test-fixtures/batch-transfer/source.dng")
+        let source = try XCTUnwrap(rawDerivativeFixture("test-fixtures/batch-transfer/source.dng"))
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: folder) }
