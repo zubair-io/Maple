@@ -44,12 +44,11 @@ extension ThumbnailLoader {
     else { throw RawSidecarDerivativeError.decodeFailed }
 
     let lattice = FilmLutStore(bundle: filmBundle).lattice(for: model.filmLook)
-    let filmActive = lattice != nil && model.filmStrength > 0
+    let film = FilmLookCube(model: model, lattice: lattice)
     let processed = pipeline.processSceneLinearNonRaw(
-      decoded: decoded, model: model,
-      targetPrimariesOverride: filmActive ? .srgb : nil)
-    let developed = FilmLookCube.apply(
-      to: processed, lattice: lattice, strengthPct: model.filmStrength)
+      decoded: decoded, model: film.modelBeforeFilm,
+      targetPrimariesOverride: film.active ? .srgb : nil)
+    let developed = film.apply(to: processed)
     let cropped = CropImageStage.apply(crop, to: developed, nativeSize: decoded.extent.size)
     let edge = max(cropped.extent.width, cropped.extent.height)
     let scale = edge > targetLongEdge ? targetLongEdge / edge : 1

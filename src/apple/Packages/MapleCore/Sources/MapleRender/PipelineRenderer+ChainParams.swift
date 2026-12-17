@@ -55,6 +55,7 @@ extension PipelineRenderer {
     params.blacks = Float(model.blacks)
     params.vibrance = Float(model.vibrance)
     params.saturation = Float(model.saturation)
+    params.richness = Float(model.richness)
     params.clarity = Float(model.clarity)
     params.texture = Float(model.texture)
     params.nr_luminance = Float(model.nrLuminance)

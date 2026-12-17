@@ -19,8 +19,8 @@
 use crate::error::set_last_error;
 use raw_core::view::encode::TargetPrimaries;
 
-/// Shared body for both encode entries below — validates arguments, runs
-/// `raw_core::pipeline::encode_display_f32` at `target`, and copies the
+/// Shared body for the encode entries below — validates arguments, runs
+/// `raw_core::pipeline::encode_display_richness_f32` at `target`, and copies the
 /// result into `out_ptr`. See [`maple_encode_display_f32`]'s doc for the
 /// full stage description; `context` prefixes every `set_last_error` message
 /// so a failure names the entry point that actually rejected the call.
@@ -34,6 +34,7 @@ unsafe fn encode_display_inner(
     width: u32,
     height: u32,
     target: TargetPrimaries,
+    richness: f32,
     out_ptr: *mut f32,
 ) -> i32 {
     if in_ptr.is_null() || out_ptr.is_null() {
@@ -65,7 +66,9 @@ unsafe fn encode_display_inner(
 
     let in_slice = std::slice::from_raw_parts(in_ptr, lanes);
 
-    let out_vec = match raw_core::pipeline::encode_display_f32(in_slice, width, height, target) {
+    let out_vec = match raw_core::pipeline::encode_display_richness_f32(
+        in_slice, width, height, target, richness,
+    ) {
         Ok(v) => v,
         Err(e) => {
             set_last_error(format!("{context}: {e}"));
@@ -127,6 +130,7 @@ pub unsafe extern "C" fn maple_encode_display_srgb_f32(
             width,
             height,
             TargetPrimaries::Srgb,
+            0.0,
             out_ptr,
         )
     })
@@ -154,6 +158,35 @@ pub unsafe extern "C" fn maple_encode_display_f32(
             width,
             height,
             TargetPrimaries::from_u32(target_primaries),
+            0.0,
+            out_ptr,
+        )
+    })
+}
+
+/// Like [`maple_encode_display_f32`] with Richness in slider units [-100, 100].
+/// Use this after a standalone scene-linear chain, including patch composites.
+/// A fused chain already applies `MapleAdjustmentParams.richness`.
+///
+/// # Safety
+/// The buffers must each address `4 * width * height` f32 and may alias.
+#[no_mangle]
+pub unsafe extern "C" fn maple_encode_display_richness_f32(
+    in_ptr: *const f32,
+    width: u32,
+    height: u32,
+    target_primaries: u32,
+    richness: f32,
+    out_ptr: *mut f32,
+) -> i32 {
+    crate::error::catch_panic_rc("maple_encode_display_richness_f32", || {
+        encode_display_inner(
+            "encode_display_richness_f32",
+            in_ptr,
+            width,
+            height,
+            TargetPrimaries::from_u32(target_primaries),
+            richness,
             out_ptr,
         )
     })

@@ -350,12 +350,13 @@ pub fn render_detail_tile_cancellable(
     );
     let origin = (sx - crop.0, sy - crop.1);
     let window = (origin, (crop.2, crop.3));
-    if super::wide_gamut_auto::engaged(context.target, context.auto_guard) {
+    if super::wide_gamut_auto::engaged(context.target, context.auto_guard, context.model.richness) {
         display_prefix::apply_linear(&mut scene, &context.model, film_lut, window);
         super::wide_gamut_auto::encode_with_artifacts(
             &mut scene,
             context.profile_curve.as_ref(),
             context.profile_lut.as_ref(),
+            context.model.richness,
         );
     } else {
         display_prefix::apply(&mut scene, &context.model, film_lut, context.target, window);
@@ -366,7 +367,9 @@ pub fn render_detail_tile_cancellable(
         if let Some(lut) = &context.profile_lut {
             lut.apply_with_strength(pixels, auto_profile::lut::lut_strength_from_env());
         }
-        if context.auto_guard {
+        if crate::view::richness::active(context.model.richness) {
+            crate::view::richness::apply(&mut scene, context.model.richness);
+        } else if context.auto_guard {
             encode::gamut_guard_display_encoded_srgb(&mut scene);
         }
     }

@@ -1,24 +1,13 @@
 //! Byte-identity coverage for the #2092 fused FFI entry
 //! (`maple_apply_chain_and_encode_display_f32`).
 //!
-//! The load-bearing claim of #2092 is: the fused entry's output is
-//! EXACTLY what the two-step Swift path (`applySceneLinearChainViaFFI`
-//! then `encodeDisplayViaFFI`) already produces — it is the same two
-//! Rust functions called back-to-back, just without the intervening
-//! Swift-side CIImage wrap/readback. `maple_apply_chain_and_encode_display_f32`
-//! internally calls `maple_encode_display_f32` with `target_primaries = 0`
-//! (#3190 — see `scene_linear_chain_fused.rs`'s `apply_chain_and_encode_inner`),
-//! so its two-step equivalent is `maple_apply_scene_linear_chain_f32` then
-//! `maple_encode_display_f32(.., 0, ..)` — `maple_encode_display_srgb_f32`
-//! is a thin, behavior-identical wrapper over that same call, kept only for
-//! external callers that predate #3190. These tests build a synthetic f32
-//! RGBA buffer, run BOTH the two-step sequence and the fused entry, then
-//! assert bit-for-bit equality — no ΔE tolerance, no epsilon, since this
-//! is a call-ordering change, not a math change.
+//! Compare the two-step Swift path with the fused entry, bit for bit.
+//! The standalone encode receives the same slider value as the fused chain.
+//! Scene-linear output must remain independent of Richness.
 
 use crate::scene_linear_chain::{
-    maple_apply_scene_linear_chain_f32, maple_encode_display_f32, maple_encode_display_srgb_f32,
-    MapleAdjustmentParams,
+    maple_apply_scene_linear_chain_f32, maple_encode_display_f32,
+    maple_encode_display_richness_f32, MapleAdjustmentParams,
 };
 use crate::scene_linear_chain_fused::{
     maple_apply_chain_and_encode_display_f32, maple_apply_chain_and_encode_display_scoped_f32,
@@ -48,6 +37,7 @@ fn default_params() -> MapleAdjustmentParams {
         blacks: 0.0,
         vibrance: 0.0,
         saturation: 0.0,
+        richness: 0.0,
         clarity: 0.0,
         texture: 0.0,
         nr_luminance: 0.0,
@@ -196,7 +186,14 @@ fn run_two_step(
 
     let mut encoded = vec![0f32; lanes];
     let rc2 = unsafe {
-        maple_encode_display_srgb_f32(chained.as_ptr(), width, height, encoded.as_mut_ptr())
+        maple_encode_display_richness_f32(
+            chained.as_ptr(),
+            width,
+            height,
+            0,
+            params.richness,
+            encoded.as_mut_ptr(),
+        )
     };
     assert_eq!(rc2, 0, "two-step encode call failed");
     encoded
@@ -250,6 +247,7 @@ fn fused_matches_two_step_nondefault_model() {
     params.shadows = 25.0;
     params.vibrance = 30.0;
     params.saturation = -10.0;
+    params.richness = 45.0;
     params.clarity = 10.0;
     params.dehaze = 5.0;
     params.hsl_sat_red = 20.0;
@@ -275,6 +273,7 @@ fn fused_matches_two_step_non_raw_shape() {
     let input = synthetic_input(width as usize, height as usize);
     let mut params = default_params();
     params.skip_agx = 1;
+    params.richness = -70.0;
     params.input_shape = 1;
     params.temperature = 7000.0;
     params.tint = -12.0;
@@ -448,6 +447,7 @@ fn scoped_fused_entry_histograms_the_encoded_output_weighted_by_the_target_layer
         adjustments: Default::default(),
     };
     let flat = raw_core::types::layers_to_flat(&[layer]);
+    params.richness = -85.0;
     params.local_adjustments_ptr = flat.as_ptr();
     params.local_adjustments_len = flat.len();
 
@@ -477,6 +477,7 @@ fn scoped_fused_entry_histograms_the_encoded_output_weighted_by_the_target_layer
         )
     };
     assert_eq!(rc, 0, "scoped fused call failed");
+    assert_eq!(out, run_fused(&input, width, height, &params));
     assert_eq!(stats.frame, 1, "the CPU path always reports frame 1");
     let expected_total = (width / 2 * height) * 255;
     assert_eq!(
@@ -533,4 +534,23 @@ fn scoped_fused_entry_with_null_scope_out_still_encodes() {
         out, two_step,
         "a scoped call with no scope target must still byte-match the unscoped two-step sequence"
     );
+}
+
+#[test]
+fn richness_only_changes_the_final_encoded_pixels() {
+    let input = synthetic_input(4, 3);
+    let neutral = run_fused(&input, 4, 3, &default_params());
+    for richness in [-100.0, 100.0] {
+        let params = MapleAdjustmentParams {
+            richness,
+            ..default_params()
+        };
+        let actual = run_fused(&input, 4, 3, &params);
+        assert_ne!(actual, neutral);
+        for (src, dst) in neutral.chunks_exact(4).zip(actual.chunks_exact(4)) {
+            let expected =
+                raw_core::view::richness::apply_pixel([src[0], src[1], src[2]], richness);
+            assert_eq!(dst, [expected[0], expected[1], expected[2], 1.0]);
+        }
+    }
 }

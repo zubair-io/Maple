@@ -178,8 +178,7 @@ impl RasterDetailImage {
             nr_sampling_scale: 1.0,
             whites_anchor_ev: None,
         };
-        encode::rec2020_to_display(&mut image, target);
-        encode::srgb_gamma_encode(&mut image);
+        crate::view::richness::encode(&mut image, target, model.richness);
         let rgb = encode::dither_and_quantize_windowed(&mut image, (x, y));
         let result: Vec<u8> = (rect.src_y - y..rect.src_y - y + rect.src_h)
             .flat_map(|row| {

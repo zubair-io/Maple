@@ -120,6 +120,11 @@ export const ADJUSTMENT_FIELDS: XmpFieldMapping<NumericAdjustmentKey>[] = [
   numericField('crs:ParametricHighlightSplit', 'parametricHighlightSplit'),
   numericField('crs:Vibrance', 'vibrance'),
   numericField('crs:Saturation', 'saturation'),
+  {
+    ...numericField('papp:Richness', 'richness'),
+    // Swift and Rust round ties away from zero. JS Math.round alone rounds −0.125 to −0.12.
+    serialize: (v) => String((Math.sign(v) * Math.round(Math.abs(v) * 100)) / 100),
+  },
   numericField('crs:Clarity2012', 'clarity'),
   numericField('crs:Texture', 'texture'),
   numericField('crs:Dehaze', 'dehaze'),

@@ -186,7 +186,7 @@ it('keeps a stale full GPU reply from enabling scalar dispatch for a newly selec
   const held = pending<DecodedImage>();
   host.pipeline.renderLiveSession.mockReturnValueOnce(held.promise).mockResolvedValueOnce(frame);
   const present = new ImageCanvasGpuPresent(host as unknown as GpuPresentHost);
-  const params = new Float32Array(19);
+  const params = buildLiveParams(store.adjustmentFor(ID)());
   const work = present.render('<old Auto/>', 1, params);
   store.setAdjustment(ID, { profile: 'Neutral' });
   store.setAdjustment(ID, { profile: 'Auto' });

@@ -43,6 +43,7 @@ final class GpuLiveSessionTests: XCTestCase {
             parametricShadows: 13,
             vibrance: 20,
             saturation: -10,
+            richness: 37.25,
             clarity: 35,
             texture: 12,
             dehaze: 18,
@@ -109,6 +110,7 @@ final class GpuLiveSessionTests: XCTestCase {
         XCTAssertEqual(p.blacks, Float(model.blacks))
         XCTAssertEqual(p.vibrance, Float(model.vibrance))
         XCTAssertEqual(p.saturation, Float(model.saturation))
+        XCTAssertEqual(p.richness, Float(model.richness))
         XCTAssertEqual(p.clarity, Float(model.clarity))
         XCTAssertEqual(p.texture, Float(model.texture))
         XCTAssertEqual(p.dehaze, Float(model.dehaze))
@@ -154,6 +156,7 @@ final class GpuLiveSessionTests: XCTestCase {
         XCTAssertEqual(p.capture_sharpening_enabled, 0)
         XCTAssertEqual(p.dehaze, 0)
         XCTAssertEqual(p.vibrance, 0)
+        XCTAssertEqual(p.richness, 0)
     }
 
     /// #3152: the default model's split points (ACR's 25/50/75) reach the FFI

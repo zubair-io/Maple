@@ -52,6 +52,25 @@ describe('XMP numeric round-trip', () => {
     });
   });
 
+  it.each([
+    [-0.125, -0.13],
+    [-0.005, -0.01],
+    [0.005, 0.01],
+    [0.125, 0.13],
+  ])('rounds Richness %s to %s with ties away from zero', (richness, expected) => {
+    const model = { ...defaultAdjustmentModel(), richness, saturation: -0.125 };
+    const xml = serializer.serialize(model);
+    expect(xml).toContain(`papp:Richness="${expected}"`);
+    expect(xml).toContain('crs:Saturation="-0.12"');
+    expect(parser.parseAdjustmentModel(xml).model.richness).toBe(expected);
+  });
+
+  it.each([-0.004, 0, 0.004])('omits Richness %s when it rounds to zero', (richness) => {
+    const model = { ...defaultAdjustmentModel(), richness };
+    expect(serializer.serialize(model)).not.toContain('papp:Richness=');
+    expect(roundTrip(model).richness).toBe(0);
+  });
+
   // #953: Sharpen Amount = 0 (sharpening off) must survive a write/read cycle.
   // Before the fix the 0-sentinel omitted it on write and it read back as 40.
   it('preserves Sharpen Amount = 0 across a round-trip (regressed to 40 before #953)', () => {

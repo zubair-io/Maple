@@ -6,7 +6,8 @@
 // gamut, while the GPU-live P3 path keeps the wide gamut. On a P3 target the
 // tail now runs inside raw-core's P3 encode (`rec2020_to_p3_auto_encoded`)
 // from the same composed lattice the cube is baked from, and no cube is
-// applied afterwards.
+// applied afterwards. When Richness is active, the same lattice route
+// keeps sRGB Auto before Richness without a second display pass.
 
 import CoreImage
 import Foundation
@@ -72,26 +73,26 @@ extension AutoProfileLUT {
 
 extension ImageEditPipeline {
   /// How one render reaches display values: the encode's primaries, the Auto
-  /// lattice when the tail runs inside a P3 encode, and the cube CoreImage
-  /// applies after an sRGB encode otherwise.
+  /// lattice for an in-core encode, or the cube CoreImage applies afterwards.
   struct DisplayEncodePlan {
     let target: CanvasColorSpace
-    let p3Auto: AutoProfileLUT.Lattice?
+    let autoLattice: AutoProfileLUT.Lattice?
     let cube: CIFilter?
 
     /// `requested` is the canvas setting, or `.srgb` when the caller composites
-    /// an sRGB-baked film cube afterwards. An Auto cube keeps the sRGB encode
-    /// unless the target is P3 and its lattice is readable.
-    nonisolated static func resolve(requested: CanvasColorSpace, profileLUT: CIFilter?)
-      -> DisplayEncodePlan
-    {
+    /// an sRGB-baked film cube afterwards. At zero, leave the sRGB path unchanged.
+    nonisolated static func resolve(
+      requested: CanvasColorSpace, profileLUT: CIFilter?, richness: Double
+    ) -> DisplayEncodePlan {
       guard let profileLUT else {
-        return DisplayEncodePlan(target: requested, p3Auto: nil, cube: nil)
+        return DisplayEncodePlan(target: requested, autoLattice: nil, cube: nil)
       }
-      if requested == .displayP3, let lattice = AutoProfileLUT.lattice(of: profileLUT) {
-        return DisplayEncodePlan(target: .displayP3, p3Auto: lattice, cube: nil)
+      if requested == .displayP3 || richness != 0,
+        let lattice = AutoProfileLUT.lattice(of: profileLUT)
+      {
+        return DisplayEncodePlan(target: requested, autoLattice: lattice, cube: nil)
       }
-      return DisplayEncodePlan(target: .srgb, p3Auto: nil, cube: profileLUT)
+      return DisplayEncodePlan(target: .srgb, autoLattice: nil, cube: profileLUT)
     }
 
     var colorSpace: CGColorSpace {
@@ -102,19 +103,19 @@ extension ImageEditPipeline {
 }
 
 extension PipelineRenderer {
-  /// `encodeDisplay` at Display P3 with the Auto tail applied inside the
-  /// encode (`maple_encode_display_p3_auto_f32`).
-  static func encodeDisplayP3Auto(
-    inputBytes: Data, width: Int, height: Int, lattice: AutoProfileLUT.Lattice
+  /// Apply Auto then Richness before the optional P3 gamut restoration.
+  static func encodeDisplayAuto(
+    inputBytes: Data, width: Int, height: Int, target: CanvasColorSpace,
+    lattice: AutoProfileLUT.Lattice, richness: Float
   ) throws -> Data {
-    let expectedBytes = try p3AutoExpectedBytes(inputBytes, width, height, "encodeDisplayP3Auto")
+    let expectedBytes = try autoExpectedBytes(inputBytes, width, height, "encodeDisplayAuto")
     var output = Data(count: expectedBytes)
     let rc = lattice.rgb.withUnsafeBufferPointer { lut in
       output.withUnsafeMutableBytes { outBuf -> Int32 in
         inputBytes.withUnsafeBytes { inBuf -> Int32 in
-          maple_encode_display_p3_auto_f32(
+          maple_encode_display_auto_richness_f32(
             inBuf.bindMemory(to: Float.self).baseAddress!, UInt32(width), UInt32(height),
-            lut.baseAddress!, UInt32(lattice.dimension),
+            target.wireValue, lut.baseAddress!, UInt32(lattice.dimension), richness,
             outBuf.bindMemory(to: Float.self).baseAddress!)
         }
       }
@@ -123,11 +124,10 @@ extension PipelineRenderer {
     return output
   }
 
-  /// The fused chain + P3 Auto encode
-  /// (`maple_apply_chain_and_encode_display_p3_auto_f32`); a non-nil `window`
+  /// The fused chain + Auto encode. A non-nil `window`
   /// runs the chain windowed for a native-detail patch, recovering dehaze
   /// with `haze`.
-  static func applyChainAndEncodeDisplayP3Auto(
+  static func applyChainAndEncodeDisplayAuto(
     inputBytes: Data,
     width: Int,
     height: Int,
@@ -135,12 +135,13 @@ extension PipelineRenderer {
     curves: ChainToneCurves,
     noiseProfile: [Float]?,
     localAdjustments: [LocalAdjustment],
+    target: CanvasColorSpace,
     lattice: AutoProfileLUT.Lattice,
     window: MapleChainWindow? = nil,
     haze: HazeMap? = nil
   ) throws -> Data {
-    let expectedBytes = try p3AutoExpectedBytes(
-      inputBytes, width, height, "applyChainAndEncodeDisplayP3Auto")
+    let expectedBytes = try autoExpectedBytes(
+      inputBytes, width, height, "applyChainAndEncodeDisplayAuto")
     var output = Data(count: expectedBytes)
     let rc: Int32 = try withChainPointers(
       params, noiseProfile: noiseProfile, localAdjustments: localAdjustments
@@ -153,8 +154,8 @@ extension PipelineRenderer {
             return inputBytes.withUnsafeBytes { inBuf -> Int32 in
               let inPtr = inBuf.bindMemory(to: Float.self).baseAddress!
               let encode = { (windowPtr: UnsafePointer<MapleChainWindow>?) -> Int32 in
-                maple_apply_chain_and_encode_display_p3_auto_f32(
-                  inPtr, UInt32(width), UInt32(height), &p, curvesPtr,
+                maple_apply_chain_and_encode_display_auto_f32(
+                  inPtr, UInt32(width), UInt32(height), &p, curvesPtr, target.wireValue,
                   lut.baseAddress!, UInt32(lattice.dimension), windowPtr, haze?.pointer, outPtr)
               }
               guard let window else { return encode(nil) }
@@ -168,7 +169,7 @@ extension PipelineRenderer {
     return output
   }
 
-  private static func p3AutoExpectedBytes(
+  private static func autoExpectedBytes(
     _ inputBytes: Data, _ width: Int, _ height: Int, _ name: String
   ) throws -> Int {
     guard width > 0, height > 0 else {

@@ -338,6 +338,21 @@ fn brightness_serialize_roundtrip_and_default_omission() {
     assert_eq!(parsed.brightness, 42.0);
 }
 
+#[test]
+fn richness_uses_signed_slider_units_and_omits_wire_zero() {
+    let fragment = |richness| {
+        serialize(&AdjustmentModel {
+            richness,
+            ..AdjustmentModel::default()
+        })
+    };
+    for amount in [0.0, 0.004, -0.004, f32::NAN, f32::INFINITY] {
+        assert!(!fragment(amount).contains("papp:Richness"));
+    }
+    assert!(fragment(-56.789).contains(r#"papp:Richness="-56.79""#));
+    assert!(fragment(100.0).contains(r#"papp:Richness="100""#));
+}
+
 /// Chroma pre-filter (#1104): parses from the Maple-proprietary
 /// `papp:ChromaPrefilter` key. Deliberately distinct from ACR's
 /// `crs:ColorNoiseReduction` (which maps onto the late-chain `nr_color`

@@ -125,3 +125,72 @@ fn invalid_lattices_are_rejected_without_writing() {
         assert!(out.iter().all(|v| *v == -1.0));
     }
 }
+
+#[test]
+fn richness_matches_the_core_after_auto_in_both_targets() {
+    let input = saturated_ramp();
+    let lut = warm_lut();
+    let mut chained = vec![0.0; input.len()];
+    let rc = unsafe {
+        maple_apply_scene_linear_chain_f32(
+            input.as_ptr(),
+            WIDTH,
+            1,
+            &default_params(),
+            chained.as_mut_ptr(),
+        )
+    };
+    assert_eq!(rc, 0, "{}", last_error());
+    for target in [0, 1] {
+        for richness in [-100.0, 0.0, 100.0] {
+            let params = MapleAdjustmentParams {
+                richness,
+                ..default_params()
+            };
+            let expected = raw_core::pipeline::encode_display_auto_richness_f32(
+                &chained,
+                WIDTH,
+                1,
+                TargetPrimaries::from_u32(target),
+                lut.size,
+                &lut.data,
+                richness,
+            )
+            .unwrap();
+            let mut standalone = chained.clone();
+            let rc = unsafe {
+                maple_encode_display_auto_richness_f32(
+                    standalone.as_ptr(),
+                    WIDTH,
+                    1,
+                    target,
+                    lut.data.as_ptr(),
+                    lut.size as u32,
+                    richness,
+                    standalone.as_mut_ptr(),
+                )
+            };
+            assert_eq!(rc, 0, "{}", last_error());
+            assert_eq!(standalone, expected);
+
+            let mut fused = vec![0.0; input.len()];
+            let rc = unsafe {
+                maple_apply_chain_and_encode_display_auto_f32(
+                    input.as_ptr(),
+                    WIDTH,
+                    1,
+                    &params,
+                    std::ptr::null(),
+                    target,
+                    lut.data.as_ptr(),
+                    lut.size as u32,
+                    std::ptr::null(),
+                    std::ptr::null(),
+                    fused.as_mut_ptr(),
+                )
+            };
+            assert_eq!(rc, 0, "{}", last_error());
+            assert_eq!(fused, expected);
+        }
+    }
+}

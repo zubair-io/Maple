@@ -131,11 +131,12 @@ pub unsafe extern "C" fn maple_apply_chain_scope_rgba_f32(
                 return -1;
             }
         };
-        let rc = crate::scene_linear_chain::maple_encode_display_f32(
+        let rc = crate::scene_linear_chain::maple_encode_display_richness_f32(
             chain.as_ptr(),
             width,
             height,
             0,
+            ci.model.richness,
             output,
         );
         if rc != 0 {

@@ -176,6 +176,7 @@ pub(super) fn make_params(
         tone_curve_mode: mode,
         vibrance: model.vibrance,
         saturation: model.saturation,
+        richness: model.richness,
         clarity: model.clarity,
         texture: model.texture,
         dehaze: model.dehaze,

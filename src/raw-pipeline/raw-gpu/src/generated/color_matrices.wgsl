@@ -80,3 +80,6 @@ const SHARPEN_PRESERVED_DARKENING: f32 = 0.4f;
 // Dark-channel transmission guards from stages/dehaze.rs (#4654).
 const DEHAZE_TRANSMISSION_OMEGA: f32 = 0.95f;
 const DEHAZE_AIRLIGHT_FLOOR: f32 = 1e-6f;
+// Signed inverse-color blend from view/richness.rs (#6612).
+const RICHNESS_MAX_BLEND: f32 = 0.3f;
+const RICHNESS_LUMA: vec3<f32> = vec3<f32>(0.3f, 0.59f, 0.11f);

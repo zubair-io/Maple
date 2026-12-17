@@ -376,14 +376,13 @@ pub(crate) fn visit_live_chain<'a>(
     // artifacts (fit in gamma space from a camera JPEG). NON-RAW input has no
     // JPEG to fit, so there is no look to apply — and applying the default
     // "identity" artifacts is NOT a no-op: it crushes white from 1.0 to ~0.973
-    // (byte 248 instead of 255). The CPU non-RAW path runs ONLY display_encode +
-    // srgb_gamma for exactly this reason. Skip them for non-RAW so the colorimetric
-    // encode is the whole tail; RAW keeps them — but ONLY when actually fitted
+    // (byte 248 instead of 255). Non-RAW skips those stages but can still
+    // engage Richness. RAW keeps the Auto stages only when actually fitted
     // (Neutral / unavailable-Auto carry empty/0 artifacts, and the CPU RAW path
     // `if let Some`s past them too). Each artifact gates independently, via the
     // same presence predicates the full composer uses.
     // #1516 (completes the #1513 non-RAW view-tail skip — AgX above + look here).
-    // When either is engaged they run inside the sRGB gamma pass (#6242).
+    // Both run inside gamma (#6242), followed by Richness in the same dispatch.
     match GammaLookPass::new(inputs) {
         Some(gamma_look) => sink.push(gamma_look),
         None => sink.push(SrgbGammaPass),

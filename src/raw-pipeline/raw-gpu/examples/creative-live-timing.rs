@@ -43,6 +43,7 @@ fn tick_inputs<'a>(
         },
         vibrance: 0.0,
         saturation: 0.0,
+        richness: 0.0,
         clarity: 0.0,
         texture: 0.0,
         dehaze: 0.0,

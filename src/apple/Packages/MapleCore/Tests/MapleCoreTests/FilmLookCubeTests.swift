@@ -108,6 +108,21 @@ final class FilmLookCubeTests: XCTestCase {
         XCTAssertEqual(b, 4 / denom, accuracy: 1e-6)
     }
 
+    func testRichnessIsAppliedOnceAfterFilmAndItsStrengthBlend() throws {
+        let lut: [Float] = Array(repeating: [0.6, 0.4, 0.5], count: 27).flatMap { $0 }
+        let model = AdjustmentModel(richness: -100, filmStrength: 50)
+        let active = FilmLookCube(model: model, lattice: (lut, 3, 1))
+        XCTAssertEqual(active.modelBeforeFilm.richness, 0)
+        XCTAssertEqual(FilmLookCube(model: model, lattice: nil).modelBeforeFilm.richness, -100)
+        let filter = try XCTUnwrap(FilmLookCube.colorCubeFilter(
+            size: 3, film: lut, strengthPct: model.filmStrength, richness: model.richness))
+        let data = try XCTUnwrap(filter.value(forKey: "inputCubeData") as? Data)
+        let center = node(data, size: 3, r: 1, g: 1, b: 1)
+        // The neutral midpoint picks up 0.1 of red-green separation from
+        // the half-strength look. The signed 30% blend leaves 40% of it.
+        XCTAssertEqual(center.0 - center.1, 0.04, accuracy: 1e-5)
+    }
+
     // MARK: - Strength midpoint
 
     /// Strength 50 is the exact midpoint between identity and the full-look

@@ -213,6 +213,7 @@ public enum RawCoreBridge {
     // Hue/sat/local-contrast/dehaze
     m.vibrance = d.vibrance
     m.saturation = d.saturation
+    m.richness = d.richness  // Display-only edits must not invalidate the decoded RAW.
     m.clarity = d.clarity
     m.texture = d.texture
     m.dehaze = d.dehaze

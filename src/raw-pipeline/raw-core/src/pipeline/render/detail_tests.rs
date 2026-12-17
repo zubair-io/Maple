@@ -220,6 +220,7 @@ fn detail_keeps_the_exact_auto_pair_and_film_of_the_base() {
         let model = AdjustmentModel {
             profile: Profile::Auto,
             exposure: 0.4,
+            richness: -60.0,
             film_strength: 70.0,
             sharpen_amount: 0.0,
             nr_color: 0.0,

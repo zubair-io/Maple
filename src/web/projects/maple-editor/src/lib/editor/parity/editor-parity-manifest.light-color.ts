@@ -154,6 +154,15 @@ export const COLOR_TOOLS: readonly ParityCapability[] = [
     units: '±100',
     copyPaste: 'color',
   }),
+  sliderTool({
+    id: 'richness',
+    name: 'Richness',
+    group: 'color',
+    order: 45,
+    field: 'richness',
+    units: '±100',
+    copyPaste: 'color',
+  }),
   panelTool({
     id: 'hsl',
     name: 'HSL',

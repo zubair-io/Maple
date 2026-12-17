@@ -398,4 +398,7 @@ pub struct MapleGpuLiveParams {
     /// a sensor-framed whole frame. Appended at the struct tail.
     pub nr_grid_origin_x: i32,
     pub nr_grid_origin_y: i32,
+    /// Richness in slider units [-100, 100]. Applied after Auto in the
+    /// display encode. Zero preserves the original pixels.
+    pub richness: f32,
 }

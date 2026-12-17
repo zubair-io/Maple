@@ -113,23 +113,20 @@ extension EditSession {
     // is resolved once here and reused for both the pin decision and
     // the actual `apply` below.
     let filmLattice = filmLutStore.lattice(for: exportModel.filmLook)
-    let filmActive = filmLattice != nil && exportModel.filmStrength > 0
+    let film = FilmLookCube(
+      model: exportModel, lattice: isFast || !exportIsRaw ? filmLattice : nil)
     // The export decode's own creative stage rides processSceneLinear(wbFrame:).
     let image = try await renderActor.renderForExport(
-      asset: asset, model: exportModel, asShot: wbDeltaAnchor,
+      asset: asset, model: film.modelBeforeFilm, asShot: wbDeltaAnchor,
       targetSize: targetSize,
       qualityOverride: qualityOverride,
-      targetPrimariesOverride: filmActive ? .srgb : primaries
+      targetPrimariesOverride: film.active ? .srgb : primaries
     )
     // Non-RAW (and fast RAW) film-look export (#2713): the CIImage-graph
     // path above has no FFI film-look stage (`maple_render_file_with_film`
     // is full-RAW only), so apply `FilmLookCube` directly on the
     // display-encoded CIImage result.
-    let developed =
-      (!isFast && exportIsRaw)
-      ? image
-      : FilmLookCube.apply(
-        to: image, lattice: filmLattice, strengthPct: exportModel.filmStrength)
+    let developed = film.apply(to: image)
     // Scene-linear renders return the full oriented frame. The live canvas
     // crops separately; export must do the same, even while the crop tool
     // is armed. The full RAW film path above already crops in Rust (#3357).

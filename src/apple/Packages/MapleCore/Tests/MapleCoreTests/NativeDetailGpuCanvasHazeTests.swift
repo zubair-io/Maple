@@ -81,7 +81,7 @@ final class NativeDetailGpuCanvasHazeTests: XCTestCase {
       nrGridOrigin: .zero, fullSize: size, asShot: nil, noiseProfile: nil, iso: exports.iso,
       wbFrame: exports.wbFrame,
       whitesAnchorEv: exports.whitesAnchorEv,
-      encodePlan: .resolve(requested: .srgb, profileLUT: nil))
+      encodePlan: .resolve(requested: .srgb, profileLUT: nil, richness: m.richness))
     // CoreImage is y-up: the rect's top row is the rendered extent's top.
     let bounds = CGRect(
       x: rect.minX - grown.minX, y: grown.maxY - rect.maxY, width: rect.width, height: rect.height)

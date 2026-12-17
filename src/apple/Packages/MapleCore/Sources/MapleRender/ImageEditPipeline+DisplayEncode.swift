@@ -21,9 +21,8 @@ extension ImageEditPipeline {
   /// reference-import defaults (`sharpenAmount: 40, nrColor: 25`, #1933)
   /// that gate essentially never held. Those kernels are gone and the Rust
   /// chain runs both stages internally, so the fused path is now reachable
-  /// at any slider state. The Auto Profile `CIColorCube` was never in the
-  /// gap — on an sRGB encode it applies AFTER the encode, via
-  /// `applyAutoCubeIfEncoded`; on a P3 encode the tail runs inside it (#4741).
+  /// at any slider state. Auto runs in the encode for P3 (#4741) and
+  /// whenever Richness needs the result. Ordinary sRGB uses the CI cube.
   ///
   /// Also reuses `ffiInputBufferCache` (#1959/#2083) exactly like
   /// `applySceneLinearChainViaFFI` — same key, same weak identity anchor,
@@ -64,7 +63,7 @@ extension ImageEditPipeline {
     iso: UInt32 = 0,
     readbackCacheAnchor: CIImage? = nil,
     targetPrimaries: CanvasColorSpace = .srgb,
-    p3Auto: AutoProfileLUT.Lattice? = nil
+    autoLattice: AutoProfileLUT.Lattice? = nil
   ) -> CIImage? {
     let extent = scaled.extent
     let w = Int(extent.width.rounded())
@@ -128,12 +127,12 @@ extension ImageEditPipeline {
       let outputBytes: Data
       do {
         outputBytes = try mapleStage("fused chain+encode") {
-          if let p3Auto {
-            return try PipelineRenderer.applyChainAndEncodeDisplayP3Auto(
+          if let autoLattice {
+            return try PipelineRenderer.applyChainAndEncodeDisplayAuto(
               inputBytes: inputBytes, width: w, height: h, params: params,
               curves: PipelineRenderer.ChainToneCurves(model: model),
               noiseProfile: noiseProfile, localAdjustments: model.localAdjustments,
-              lattice: p3Auto)
+              target: targetPrimaries, lattice: autoLattice)
           }
           return try PipelineRenderer.applyChainAndEncodeDisplayTarget(
             inputBytes: inputBytes, width: w, height: h, params: params,
@@ -209,7 +208,7 @@ extension ImageEditPipeline {
 
   /// Apply raw-core's canonical display encode (#877, P3-aware since
   /// #3190) to a post-AgX **display-linear Rec.2020** CIImage: materialise
-  /// it to f32 RGBA, hand it to the `maple_encode_display_f32` FFI (Oklab
+  /// it to f32 RGBA, hand it to the `maple_encode_display_richness_f32` FFI (Oklab
   /// gamut compression against `targetPrimaries`' hull + display gamma —
   /// the EXACT stages the CPU/CLI reference runs between AgX and the Auto
   /// Profile cube), and wrap the result back into a CIImage tagged to
@@ -242,7 +241,8 @@ extension ImageEditPipeline {
   nonisolated func encodeDisplayViaFFI(
     _ input: CIImage,
     targetPrimaries: CanvasColorSpace = .srgb,
-    p3Auto: AutoProfileLUT.Lattice? = nil
+    richness: Float,
+    autoLattice: AutoProfileLUT.Lattice? = nil
   ) -> CIImage? {
     let extent = input.extent
     let w = Int(extent.width.rounded())
@@ -290,13 +290,14 @@ extension ImageEditPipeline {
       let outputBytes: Data
       do {
         outputBytes = try mapleStage("encode display (Oklab gamut)") {
-          if let p3Auto {
-            return try PipelineRenderer.encodeDisplayP3Auto(
-              inputBytes: inputBytes, width: w, height: h, lattice: p3Auto)
+          if let autoLattice {
+            return try PipelineRenderer.encodeDisplayAuto(
+              inputBytes: inputBytes, width: w, height: h, target: targetPrimaries,
+              lattice: autoLattice, richness: richness)
           }
           return try PipelineRenderer.encodeDisplay(
             inputBytes: inputBytes, width: w, height: h,
-            targetPrimaries: targetPrimaries.wireValue
+            targetPrimaries: targetPrimaries.wireValue, richness: richness
           )
         }
       } catch {
@@ -333,9 +334,8 @@ extension ImageEditPipeline {
   /// `encoded` is the result of `encodeDisplayViaFFI`: a non-nil
   /// display-encoded CIImage on success, or `nil` when the gamut-correct
   /// encode failed. `profileLUT` is non-nil only when `DisplayEncodePlan`
-  /// kept the sRGB encode, so a P3 Auto encode (#4741) arrives here with no
-  /// cube and passes through unchanged. `fallback` is the un-encoded, still
-  /// **Rec.2020-tagged** display-linear image (the encode's input).
+  /// kept the external cube. In-core Auto passes through unchanged.
+  /// `fallback` is the un-encoded, **Rec.2020-tagged** display-linear image.
   ///
   /// On success the sRGB-tagged Auto cube applies on its matching
   /// sRGB-encoded domain. On encode failure we return the Rec.2020 `fallback`

@@ -106,6 +106,8 @@ enum ToolGlyphShapes {
         // Same droplet filled higher — the stronger sibling.
         case .saturation:
             return [.path(droplet), .path("M6.6 10.8h2.8"), .path("M6.7 8.4h2.6")]
+        case .richness:
+            return [.path(droplet), .circle(cx: 8, cy: 9.5, r: 1.25)]
         // Three tracks with knobs at different offsets.
         case .hsl:
             return [

@@ -33,6 +33,7 @@ namespace Maple.UI.Pages
             new("shadows", "Shadows", ""),
             new("vibrance", "Vibrance", ""),
             new("saturation", "Saturation", ""),
+            new("richness", "Richness", ""),
             new("temp", "Temp", "K"),
             new("tint", "Tint", ""),
             new("texture", "Texture", ""),
@@ -52,6 +53,7 @@ namespace Maple.UI.Pages
         {
             ("vibrance", "tool-vibrance", "Vibrance"),
             ("saturation", "tool-saturation", "Saturation"),
+            ("richness", "tool-richness", "Richness"),
             ("temp", "tool-temp", "Temp"),
             ("tint", "tool-tint", "Tint"),
         };

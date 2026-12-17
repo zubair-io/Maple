@@ -168,6 +168,7 @@ fn schema_matches_struct() {
         color_curve_luma_vs_sat,
         color_curve_sat_vs_sat,
         color_curve_sat_vs_luma,
+        richness,
     } = m;
     let expected_order = [
         "temperature",
@@ -303,6 +304,7 @@ fn schema_matches_struct() {
         "color_curve_luma_vs_sat",
         "color_curve_sat_vs_sat",
         "color_curve_sat_vs_luma",
+        "richness",
     ];
     assert_eq!(
         ADJUSTMENT_SCHEMA.len(),
@@ -448,6 +450,7 @@ fn schema_matches_struct() {
         color_curve_luma_vs_sat,
         color_curve_sat_vs_sat,
         color_curve_sat_vs_luma,
+        richness,
     );
     // `local_adjustments` is allow-listed: it carries structured data
     // (Vec<LocalAdjustment>) and is documented as not part of the schema

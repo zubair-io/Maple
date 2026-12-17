@@ -28,6 +28,7 @@ enum class EditorGroup(val label: String, val tools: List<EditorTool>) {
             EditorTool("Tint", "tint", Icons.Outlined.Tune),
             EditorTool("Vibrance", "vibrance", Icons.Outlined.FilterVintage),
             EditorTool("Saturation", "saturation", Icons.Outlined.Palette),
+            EditorTool("Richness", "richness", Icons.Outlined.ColorLens),
         ),
     ),
     Effects(

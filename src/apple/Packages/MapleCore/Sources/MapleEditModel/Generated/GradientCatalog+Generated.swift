@@ -45,6 +45,10 @@ extension GradientCatalog {
     GradientStop(t: 0.0, hex: 0x6E675E),
     GradientStop(t: 1.0, hex: 0xC4493A),
   ]
+  public static let richness: [GradientStop] = [
+    GradientStop(t: 0.0, hex: 0x6E675E),
+    GradientStop(t: 1.0, hex: 0xC64FB0),
+  ]
   public static let hsl: [GradientStop] = [
     GradientStop(t: 0.0, hex: 0xC4493A),
     GradientStop(t: 0.33, hex: 0xE8A33D),

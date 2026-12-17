@@ -232,7 +232,8 @@ fn an_upstream_edit_reruns_the_chain() {
     }
 }
 
-const IGNORED: [(&str, Edit); 30] = [
+const IGNORED: [(&str, Edit); 31] = [
+    ("richness", |i| i.richness = -90.0),
     ("whites_anchor_ev", |i| i.whites_anchor_ev = 1.0),
     ("tone[4]", |i| i.tone[4] = -60.0),
     ("contrast", |i| i.contrast = -50.0),
@@ -471,4 +472,32 @@ fn the_key_is_exact_as_inputs_grow_and_shrink() {
         i.tone[4] += 30.0;
         i.contrast -= 10.0;
     })));
+}
+
+#[test]
+fn richness_resumes_the_warm_view_tail_in_both_directions() {
+    let ctx = GpuContext::new_blocking().expect("gpu context");
+    for shape in [
+        crate::InputShape::PostDcpRec2020Fp16,
+        crate::InputShape::LinearRec2020Fp16,
+    ] {
+        let session = open(&ctx);
+        let mut inputs = engaged(mild_case());
+        inputs.input_shape = shape;
+        inputs.target_primaries = 1;
+        let plain = render(&session, &ctx, &inputs);
+        // Non-RAW changes binding layout on the first tick away from zero.
+        inputs.richness = 40.0;
+        render(&session, &ctx, &inputs);
+        for richness in [-80.0, 75.0] {
+            inputs.richness = richness;
+            let count = session.cut.resumed();
+            let out = render(&session, &ctx, &inputs);
+            assert_eq!(session.cut.resumed(), count + 1);
+            assert_same(&out, &fresh(&ctx, &inputs), "Richness");
+            assert_ne!(out, plain);
+        }
+        inputs.richness = 0.0;
+        assert_same(&render(&session, &ctx, &inputs), &plain, "reset Richness");
+    }
 }

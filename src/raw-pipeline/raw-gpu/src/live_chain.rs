@@ -152,9 +152,8 @@ pub fn dehaze_is_active(inputs: &FullChainInputs) -> bool {
 /// `display_encode`, and `srgb_gamma` carrying the Auto Profile curve and
 /// residual LUT when they are fitted — one fused pass, #6242). A neutral RAW
 /// chain has exactly this many passes whether or not Auto artifacts are
-/// present; each engaged slider adds one (or, for the spatial stages, still
-/// one `Pass` — they orchestrate their own sub-dispatches). A Display-P3
-/// target with fitted artifacts adds the P3 Auto restore (#4741). NON-RAW
+/// present. Richness runs inside gamma for every input shape. A Display-P3
+/// target with fitted artifacts or Richness adds the P3 restore (#4741). NON-RAW
 /// shapes skip the whole LOOK portion — `agx` (#1513) plus the curve and LUT
 /// (#1516) — leaving only the colorimetric encode (`display_encode` +
 /// `srgb_gamma`), so a neutral non-RAW chain has `VIEW_TAIL_PASS_COUNT - 1`.
@@ -164,10 +163,8 @@ pub const VIEW_TAIL_PASS_COUNT: usize = 3;
 
 /// Expected view-tail passes for the actual input shape and fitted artifacts.
 pub fn view_tail_pass_count(inputs: &FullChainInputs) -> usize {
-    if inputs.input_shape != InputShape::PostDcpRec2020Fp16 {
-        return VIEW_TAIL_PASS_COUNT - 1;
-    }
-    VIEW_TAIL_PASS_COUNT + usize::from(p3_auto_is_active(inputs))
+    VIEW_TAIL_PASS_COUNT - usize::from(inputs.input_shape != InputShape::PostDcpRec2020Fp16)
+        + usize::from(p3_auto_is_active(inputs))
 }
 
 // Parity tests live in a sibling file to keep this module under the 600-LOC
@@ -184,6 +181,10 @@ pub(crate) mod tests;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "live_chain/tests_gating.rs"]
 mod tests_gating;
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests_richness;
+
 // The scope-pass alpha-lane contract (#3272) lives in its own file (600-LOC
 // budget); reuses `tests::run_live_chain` (`pub(super)` there). Same split
 // shape as `tests_gating`.

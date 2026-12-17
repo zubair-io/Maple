@@ -22,7 +22,7 @@
 
 use crate::error::set_last_error;
 use crate::scene_linear_chain::chain_inputs_from_params;
-use crate::scene_linear_chain::{maple_encode_display_srgb_f32, MapleAdjustmentParams};
+use crate::scene_linear_chain::{maple_encode_display_richness_f32, MapleAdjustmentParams};
 use raw_core::types::{ToneCurve, ToneCurveMode};
 
 /// User point tone curves for the curves-aware chain entry. Each pointer is
@@ -356,5 +356,5 @@ unsafe fn chain_with_film(
         return 9;
     }
 
-    maple_encode_display_srgb_f32(out_vec.as_ptr(), width, height, out_ptr)
+    maple_encode_display_richness_f32(out_vec.as_ptr(), width, height, 0, p.richness, out_ptr)
 }

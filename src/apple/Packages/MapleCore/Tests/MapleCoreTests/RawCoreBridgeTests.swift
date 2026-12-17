@@ -29,6 +29,7 @@ final class RawCoreBridgeTests: XCTestCase {
             parametricShadows: -12,
             vibrance: 20,
             saturation: -10,
+            richness: 37.25,
             clarity: 35,
             texture: 12,
             dehaze: 18,
@@ -113,6 +114,7 @@ final class RawCoreBridgeTests: XCTestCase {
         // Presence
         XCTAssertEqual(stripped.vibrance, d.vibrance)
         XCTAssertEqual(stripped.saturation, d.saturation)
+        XCTAssertEqual(stripped.richness, d.richness)
         XCTAssertEqual(stripped.clarity, d.clarity)
         XCTAssertEqual(stripped.texture, d.texture)
         XCTAssertEqual(stripped.dehaze, d.dehaze)

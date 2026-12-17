@@ -116,6 +116,7 @@ export const ADJUSTMENT_RANGES = {
   colorGradeBlending: [0.0, 100.0] as const,
   colorGradeShadowEdge: [0.1, 0.564622] as const,
   colorGradeHighlightEdge: [0.564622, 0.9] as const,
+  richness: [-100.0, 100.0] as const,
 } as const;
 
 /**
@@ -194,6 +195,7 @@ export const ADJUSTMENT_GROUPS: readonly AdjustmentGroupSpec[] = [
     fields: [
       'vibrance',
       'saturation',
+      'richness',
       'hue_adjustment_red',
       'hue_adjustment_orange',
       'hue_adjustment_yellow',

@@ -121,7 +121,7 @@ enum XMPKnownFields {
     "rdf:about", "crs:Version", "crs:ProcessVersion", "crs:HasSettings",
   ]
 
-  /// Scene-linear develop sliders + the WB group.
+  /// Global develop sliders + the WB group.
   private static let develop: Set<String> = [
     "crs:WhiteBalance", "crs:Temperature", "crs:Tint", "papp:WbScaleVersion",
     "papp:WbSource", "papp:WbSampleX", "papp:WbSampleY", "papp:WbAlgorithmVersion",
@@ -130,7 +130,8 @@ enum XMPKnownFields {
     "crs:ParametricHighlights", "crs:ParametricLights",
     "crs:ParametricDarks", "crs:ParametricShadows",
     "crs:ParametricShadowSplit", "crs:ParametricMidtoneSplit", "crs:ParametricHighlightSplit",
-    "crs:Vibrance", "crs:Saturation", "crs:Clarity2012", "crs:Texture", "crs:Dehaze",
+    "crs:Vibrance", "crs:Saturation", "papp:Richness",
+    "crs:Clarity2012", "crs:Texture", "crs:Dehaze",
     "crs:Sharpness", "crs:SharpenRadius", "crs:SharpenDetail", "crs:SharpenEdgeMasking",
     "papp:CaptureSharpeningAmount", "papp:CaptureSharpeningSigma",
     // Read-only legacy alias (#456) — parsed into `captureSharpeningSigma`

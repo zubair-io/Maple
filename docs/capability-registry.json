@@ -199,6 +199,7 @@
       "fields": [
         "vibrance",
         "saturation",
+        "richness",
         "hue_adjustment_red",
         "hue_adjustment_orange",
         "hue_adjustment_yellow",
@@ -867,7 +868,7 @@
         "src/apple/Packages/MapleCore/Tests/MapleCoreTests/XMPPassthroughTests.swift",
         "src/apple/Packages/MapleCore/Sources/MapleFormats/XmpMetadata+Empty.swift"
       ],
-      "corpus_hash": "blake3:cd8d0a75b5abe971f255d2c9be62df9dac4d08901d1ff7c7063645fd6ae5ba53",
+      "corpus_hash": "blake3:af332896661eac6908256cd5ace18baabbe06de9314c8c5e9c7dc7e5b7e6c3c7",
       "status": "stale_corpus",
       "record": {
         "backend": "xctest-macos",
@@ -909,7 +910,7 @@
         "src/raw-pipeline/raw-gpu/Cargo.toml",
         "src/raw-pipeline/raw-gpu/src"
       ],
-      "corpus_hash": "blake3:3850ccc2f5e6ef3529bf42f47cce40391cd399d05a3cd4158553bd1c683ac7de",
+      "corpus_hash": "blake3:fa98e53b363d23b033dcc1e207fc2bf7d87797861dcd4d6d6bb694e15ec58872",
       "status": "stale_corpus",
       "record": {
         "backend": "metal",

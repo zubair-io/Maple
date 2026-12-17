@@ -1,4 +1,4 @@
-// Tests the GPU live-session fast-path gate (#1914): which models the 19-scalar
+// Tests the GPU live-session fast-path gate (#1914): which models the 20-scalar
 // `render_with_params` path can faithfully render, and which must route through
 // the full `render(xmp)` path so their edits aren't silently dropped.
 
@@ -36,7 +36,7 @@ describe('canUseLiveFastPath (#1914)', () => {
     expect(canUseLiveFastPath(fastPathBaseline())).toBe(true);
   });
 
-  it('accepts pure 19-scalar edits (exposure/contrast/…/grain) on that baseline', () => {
+  it('accepts pure 20-scalar edits (exposure/contrast/…/richness) on that baseline', () => {
     const m: AdjustmentModel = {
       ...fastPathBaseline(),
       exposure: 1.5,
@@ -45,6 +45,7 @@ describe('canUseLiveFastPath (#1914)', () => {
       clarity: 40,
       grainAmount: 10,
       vignetteAmount: -25,
+      richness: -100,
     };
     expect(canUseLiveFastPath(m)).toBe(true);
   });
@@ -192,7 +193,7 @@ describe('canUseLiveFastPath (#1914)', () => {
 });
 
 describe('buildLiveParams (#1914)', () => {
-  it('packs the 19 scalar fields in the wasm ABI order', () => {
+  it('packs the 20 scalar fields in the wasm ABI order', () => {
     const m: AdjustmentModel = {
       ...fastPathBaseline(),
       whiteBalancePreset: 'Custom',
@@ -215,10 +216,11 @@ describe('buildLiveParams (#1914)', () => {
       grainAmount: 17,
       grainSize: 18,
       grainRoughness: 19,
+      richness: -20,
     };
     const p = buildLiveParams(m);
     expect(Array.from(p)).toEqual([
-      1, 2, 3, 4, 5, 6, 7, 8, 9, 5200, 11, 12, 13, 14, 15, 16, 17, 18, 19,
+      1, 2, 3, 4, 5, 6, 7, 8, 9, 5200, 11, 12, 13, 14, 15, 16, 17, 18, 19, -20,
     ]);
   });
 

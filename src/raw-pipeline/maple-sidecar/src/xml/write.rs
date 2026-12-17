@@ -154,7 +154,13 @@ fn attributes(
         attrs.insert("papp:FilmLook".into(), model.film_look.clone());
     }
     for control in Control::ALL {
-        let value = number(control.get(model))?;
+        let raw = control.get(model);
+        // Match raw-core's f32 half-away-from-zero ties for Richness only.
+        let value = if *control == Control::Richness {
+            number((raw * 100.0).round() / 100.0)?
+        } else {
+            number(raw)?
+        };
         let authored_wb = match control {
             Control::Temperature => model.temperature_seen,
             Control::Tint => model.tint_seen,

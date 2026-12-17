@@ -1,7 +1,7 @@
 // image-canvas.live-params.ts — the GPU live-session fast-path gate (#1914).
 //
 // The persistent `WebLiveSession` has two re-render entry points:
-//   - `render_with_params(params)` — the hot path: it applies a flat array of 19
+//   - `render_with_params(params)` — the hot path: it applies a flat array of 20
 //     scalar sliders onto a CLONE of the cached, stripped develop prefix, skipping
 //     XML parsing (#1038).
 //   - `render(xmp)` — the full path: it parses the whole model and re-develops when
@@ -30,7 +30,7 @@ import {
 
 // Computed ONCE at module load (never per render tick): the canonical default model
 // and the list of fields the fast path CANNOT carry. Excluded from that list are the
-// 19 scalar params it packs, `whiteBalancePreset` (a UI label ridden by
+// 20 scalar params it packs, `whiteBalancePreset` (a UI label ridden by
 // temperature/tint), `crop` and the four `toneCurve*` point curves (nested
 // objects, compared structurally below),
 // `wbScaleVersion` (parse-state, not an edit), and `sharpenAmount`/`nrColor` (checked
@@ -46,6 +46,7 @@ const FAST_PATH_OR_SPECIAL_KEYS = new Set<keyof AdjustmentModel>([
   'blacks',
   'vibrance',
   'saturation',
+  'richness',
   'temperature',
   'tint',
   'clarity',
@@ -89,7 +90,7 @@ function canUseScalarWhiteBalance(model: AdjustmentModel): boolean {
 }
 
 /**
- * Whether the 19-scalar fast path (`WebLiveSession::render_with_params`) can
+ * Whether the 20-scalar fast path (`WebLiveSession::render_with_params`) can
  * faithfully render `model`, or whether it must route through the full
  * `render(xmp)` path (#1914).
  *
@@ -113,7 +114,7 @@ function hasOnlyDefaultNonScalarFields(model: AdjustmentModel): boolean {
   // `crop` is a nested object — compare structurally; a non-identity crop can't ride
   // the fast path.
   if (!isIdentityCrop(model.crop)) return false;
-  // A local-adjustment layer stack (#358) is a nested list the 19-scalar
+  // A local-adjustment layer stack (#358) is a nested list the 20-scalar
   // params can't carry; a non-empty stack routes to the full `render(xmp)`
   // path, where raw-core parses the masks straight from the sidecar text.
   if (model.localAdjustments.length !== 0) return false;
@@ -158,7 +159,7 @@ export function canUseLiveFastPath(
 }
 
 /**
- * Build the flat 19-scalar parameter array `WebLiveSession::render_with_params`
+ * Build the flat 20-scalar parameter array `WebLiveSession::render_with_params`
  * consumes (the field order is the wasm ABI contract — keep it in lockstep with
  * `render_with_params`). Only called once `canUseLiveFastPath(model)` is true.
  *
@@ -166,7 +167,7 @@ export function canUseLiveFastPath(
  * As-Shot, partial imports and legacy scales through XMP instead (#3434).
  */
 export function buildLiveParams(model: AdjustmentModel): Float32Array {
-  const params = new Float32Array(19);
+  const params = new Float32Array(20);
   params[0] = model.exposure;
   params[1] = model.brightness;
   params[2] = model.contrast;
@@ -186,5 +187,6 @@ export function buildLiveParams(model: AdjustmentModel): Float32Array {
   params[16] = model.grainAmount;
   params[17] = model.grainSize;
   params[18] = model.grainRoughness;
+  params[19] = model.richness;
   return params;
 }

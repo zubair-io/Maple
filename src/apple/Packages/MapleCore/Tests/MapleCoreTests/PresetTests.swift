@@ -102,13 +102,14 @@ final class PresetTests: XCTestCase {
   func testCaptureApplyRoundTripsOntoDefaultModel() {
     var edited = AdjustmentModel.default
     edited.contrast = -50
+    edited.richness = 37.25
     edited.temperature = 7200
     edited.wbSource = .preset
     edited.profile = .neutral
 
     let fields = PresetAdjustments.captureFields(from: edited)
     let (merged, applied) = PresetAdjustments.merged(.default, applying: fields)
-    XCTAssertEqual(applied, 4)
+    XCTAssertEqual(applied, 5)
     XCTAssertEqual(merged, edited)
   }
 

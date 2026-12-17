@@ -20,8 +20,8 @@ namespace Maple.WinUI.Native
         /// </summary>
         public static void VerifyAbi()
         {
-            RequireSize(sizeof(MapleAdjustmentParams), 808, "MapleAdjustmentParams", "scene_linear_chain.rs");
-            RequireSize(sizeof(MapleGpuLiveParams), 1192, "MapleGpuLiveParams", "gpu_live/repr.rs");
+            RequireSize(sizeof(MapleAdjustmentParams), 816, "MapleAdjustmentParams", "scene_linear_chain.rs");
+            RequireSize(sizeof(MapleGpuLiveParams), 1200, "MapleGpuLiveParams", "gpu_live/repr.rs");
             RequireSize(sizeof(MapleSceneLinearBufferF32), 488, "MapleSceneLinearBufferF32", "buffers.rs");
             RequireSize(sizeof(MapleCaptureCreative), 632, "MapleCaptureCreative", "capture_creative.rs");
             RequireSize(sizeof(MapleCaptureBufferF32), 1120, "MapleCaptureBufferF32", "capture_creative.rs");

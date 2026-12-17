@@ -185,6 +185,7 @@ impl Case {
             },
             vibrance: self.model.vibrance,
             saturation: self.model.saturation,
+            richness: self.model.richness,
             hsl_hue: [
                 self.model.hue_adjustment_red,
                 self.model.hue_adjustment_orange,
@@ -477,7 +478,9 @@ pub fn cpu_oracle(input: &[f32], w: u32, h: u32, case: &Case) -> Vec<f32> {
     // Repack to RGBA (alpha 1.0) to match the GPU readback shape.
     let mut out = Vec::with_capacity(input.len());
     for px in rgb.chunks_exact(3) {
-        out.extend_from_slice(&[px[0], px[1], px[2], 1.0]);
+        let [r, g, b] =
+            raw_core::view::richness::apply_pixel([px[0], px[1], px[2]], case.model.richness);
+        out.extend_from_slice(&[r, g, b, 1.0]);
     }
     out
 }

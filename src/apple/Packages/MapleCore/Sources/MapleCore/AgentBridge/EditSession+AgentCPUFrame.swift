@@ -99,17 +99,19 @@ extension EditSession {
     let scale: Float = NoiseSamplingScale.reduced(
       snapshot.nrSamplingScale, from: source,
       to: CGSize(width: floats.width, height: floats.height))
+    let film = FilmLookCube(model: model, lattice: filmLattice)
     let params: MapleAdjustmentParams = PipelineRenderer.makeParams(
-      from: model,
+      from: film.modelBeforeFilm,
       decodedTemperature: resolvedIsRaw ? (anchor?.temperature ?? 6500) : 6500,
       decodedTint: resolvedIsRaw ? (anchor?.tint ?? 0) : 0, skipAgX: !resolvedIsRaw,
       iso: snapshot.iso, wbFrame: resolvedIsRaw ? snapshot.wbFrame : nil,
       whitesAnchorEv: snapshot.whitesAnchorEv, nrSamplingScale: scale,
       nrGridOrigin: snapshot.nrGridOrigin)
-    let paired: [Float] = try PipelineRenderer.agentScopeFrame(
+    let (paired, cube) = try PipelineRenderer.agentScopeFrame(
       pixels: floats.pixels,
       width: floats.width, height: floats.height, params: params, layer: layer,
-      noiseProfile: snapshot.noiseProfile, localAdjustments: model.localAdjustments)
+      noiseProfile: snapshot.noiseProfile, localAdjustments: model.localAdjustments,
+      profileLUT: profileLUT)
     var rgb = paired
     for index in stride(from: 3, to: rgb.count, by: 4) {
       rgb[index] = 1
@@ -122,9 +124,8 @@ extension EditSession {
       bitmapData: rgbaData,
       bytesPerRow: floats.width * 16, size: CGSize(width: floats.width, height: floats.height),
       format: .RGBAf, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
-    let auto: CIImage = AutoProfileLUT.apply(profileLUT, to: encoded)
-    let final: CIImage = FilmLookCube.apply(
-      to: auto, lattice: filmLattice, strengthPct: model.filmStrength)
+    let auto: CIImage = AutoProfileLUT.apply(cube, to: encoded)
+    let final = film.apply(to: auto)
     let canvas: CIImage = CropImageStage.apply(crop, to: final, nativeSize: nativeSize)
     guard hasMask else { return (canvas, nil) }
     let coverage: [Float] = stride(from: 3, to: paired.count, by: 4).map { (index: Int) -> Float in

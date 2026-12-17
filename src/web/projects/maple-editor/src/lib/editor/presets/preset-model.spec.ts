@@ -119,11 +119,13 @@ describe('capturePresetFields', () => {
   it('round-trips through buildApplyPatch onto a default model', () => {
     const adj = defaultAdjustmentModel();
     adj.contrast = -50;
+    adj.richness = 50;
     adj.temperature = 7200;
     adj.highlightRecovery = 'Blend';
     const fields = capturePresetFields(adj);
     expect(buildApplyPatch(fields)).toEqual({
       contrast: -50,
+      richness: 50,
       temperature: 7200,
       highlightRecovery: 'Blend',
     });

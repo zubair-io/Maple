@@ -58,6 +58,7 @@ function canonicalFixtureModel(): AdjustmentModel {
     parametricHighlightSplit: 80,
     vibrance: 15,
     saturation: -10,
+    richness: -37.25,
     clarity: 20,
     texture: 7,
     dehaze: 5,
@@ -436,6 +437,7 @@ const CANONICAL_GOLDEN_DOCUMENT = `<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSz
       papp:HotPixelSuppression="On"
       papp:Profile="Neutral"
       papp:RetouchFrameVersion="2"
+      papp:Richness="-37.25"
       papp:ToneCurveMode="RatioPreserving"
       papp:WbMethod="DiagonalRec2020"
       papp:WbScaleVersion="5">

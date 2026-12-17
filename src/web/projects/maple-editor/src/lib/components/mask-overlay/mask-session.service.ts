@@ -9,7 +9,7 @@
 // updateAdjustment` — one source of truth, the same rule every other tool
 // obeys. The render needs no host change: the canvas hands raw-core the
 // serialized sidecar, which now carries the containers (#358), and the
-// 19-scalar fast path already routes a non-empty stack to the full path.
+// scalar fast path already routes a non-empty stack to the full path.
 //
 // Undo boundaries: a DISCRETE edit (add, remove, invert, reset) commits its
 // own snapshot; a CONTINUOUS one (a slider or a canvas-handle drag) opens a

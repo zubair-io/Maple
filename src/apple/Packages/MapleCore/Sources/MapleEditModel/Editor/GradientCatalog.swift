@@ -96,6 +96,7 @@ public enum GradientCatalog {
     case .tint: return tint
     case .vibrance: return vibrance
     case .saturation: return saturation
+    case .richness: return richness
     case .clarity: return clarity
     case .texture: return texture
     case .dehaze: return dehaze

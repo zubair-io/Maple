@@ -539,6 +539,14 @@ pub const ADJUSTMENT_SCHEMA: &[FieldSpec] = &[
     color_curves::COLOR_CURVE_LUMA_VS_SAT,
     color_curves::COLOR_CURVE_SAT_VS_SAT,
     color_curves::COLOR_CURVE_SAT_VS_LUMA,
+    FieldSpec {
+        name: "richness",
+        kind: FieldKind::F32,
+        range: (-100.0, 100.0),
+        default_f32: super::defaults::DEFAULT_RICHNESS,
+        enum_name: "",
+        doc: "Richness — signed inverse-color blend up to 30%. XMP key `papp:Richness`.",
+    },
 ];
 
 #[cfg(test)]

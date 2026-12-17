@@ -62,6 +62,7 @@ export type ToolId =
   | 'tint'
   | 'vibrance'
   | 'saturation'
+  | 'richness'
   | 'hsl'
   | 'bwMix'
   // Effects
@@ -104,6 +105,7 @@ export const TOOL_DISPLAY: Record<ToolId, string> = {
   tint: 'Tint',
   vibrance: 'Vibrance',
   saturation: 'Saturation',
+  richness: 'Richness',
   hsl: 'HSL',
   bwMix: 'B&W',
   clarity: 'Clarity',
@@ -134,7 +136,7 @@ export const TOOLS_IN_GROUP: Record<ToolGroup, readonly ToolId[]> = {
   // bwMix (#276) joins Color directly after hsl: both drive the same
   // 8-hue-band Oklab stage, exclusively — HSL edits per-hue color, bwMix
   // (Black & White) collapses it to monochrome via 8 gray-mixer weights.
-  color: ['temp', 'tint', 'vibrance', 'saturation', 'hsl', 'bwMix'],
+  color: ['temp', 'tint', 'vibrance', 'saturation', 'richness', 'hsl', 'bwMix'],
   effects: ['clarity', 'texture', 'dehaze', 'vignette', 'grain', 'colorGrade', 'filmLook'],
   // lensCorrections (#2231) joins Detail: DNG-embedded distortion/CA/
   // vignetting scales, decode-product like sharpen/noise/colorNR.
@@ -230,6 +232,7 @@ const DISPLAY_RANGE: Partial<Record<ToolId, readonly [number, number]>> = {
   blacks: ADJUSTMENT_RANGES.blacks,
   vibrance: ADJUSTMENT_RANGES.vibrance,
   saturation: ADJUSTMENT_RANGES.saturation,
+  richness: ADJUSTMENT_RANGES.richness,
   clarity: ADJUSTMENT_RANGES.clarity,
   texture: ADJUSTMENT_RANGES.texture,
   dehaze: ADJUSTMENT_RANGES.dehaze,
@@ -323,6 +326,7 @@ const PRIMARY_FIELD: Partial<Record<ToolId, keyof AdjustmentModel>> = {
   tint: 'tint',
   vibrance: 'vibrance',
   saturation: 'saturation',
+  richness: 'richness',
   clarity: 'clarity',
   texture: 'texture',
   dehaze: 'dehaze',

@@ -128,6 +128,7 @@ fn immediate_pass_construction_does_not_allocate_pass_boxes_or_lists() {
     inputs.tone[0] = 1.0;
     inputs.vibrance = 25.0;
     inputs.saturation = 10.0;
+    inputs.richness = 75.0;
     inputs.clarity = 15.0;
     inputs.texture = 20.0;
     inputs.dehaze = 10.0;

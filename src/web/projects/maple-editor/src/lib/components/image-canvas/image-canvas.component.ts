@@ -513,7 +513,7 @@ export class ImageCanvasComponent
       let params: Float32Array | undefined = undefined;
       if (a) {
         const model = this.state.adjustmentFor(a.id)();
-        // #1914: only take the 19-scalar fast path when it can faithfully render
+        // #1914: only take the scalar fast path when it can faithfully render
         // the model. HSL / tone / split-tone / sharpen / NR / profile edits it
         // can't carry leave `params` undefined, so `gpuPresent.render` routes
         // through the full render(xmp) path instead of silently dropping them.

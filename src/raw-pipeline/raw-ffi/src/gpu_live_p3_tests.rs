@@ -43,6 +43,7 @@ fn gpu_live_render_p3_primaries_marshals_correctly() {
         shadows: 5.0,
         vibrance: 6.0,
         saturation: 5.0,
+        richness: -65.0,
         sharpen_amount: 50.0,
         sharpen_radius: 1.0,
         sharpen_detail: 25.0,
@@ -113,6 +114,7 @@ fn gpu_live_render_p3_primaries_marshals_correctly() {
             },
             vibrance: model.vibrance,
             saturation: model.saturation,
+            richness: model.richness,
             hsl_hue: [
                 model.hue_adjustment_red,
                 model.hue_adjustment_orange,
@@ -311,4 +313,30 @@ fn catch_panic_rc_contains_panics_as_rc_99() {
 
     // A non-panicking body passes its rc through untouched.
     assert_eq!(crate::error::catch_panic_rc("test_entry", || -7), -7);
+}
+
+#[test]
+fn richness_reaches_gpu_inputs_in_slider_units_without_a_device() {
+    let input = scene_linear_rgba(8, 8);
+    let curve = nonidentity_curve();
+    let lut = nonidentity_lut(9);
+    for richness in [-100.0, 0.0, 37.5, 100.0] {
+        let model = AdjustmentModel {
+            richness,
+            saturation: -25.0,
+            vibrance: 20.0,
+            ..AdjustmentModel::default()
+        };
+        let arrays = owned_arrays(&model, &curve, &lut);
+        let mut params = make_params(&input, &model, WbMethod::Cat16, 9, &arrays);
+        for target in [0, 1] {
+            params.target_primaries = target;
+            // All borrowed arrays outlive the inputs built here.
+            let inputs = unsafe { params::inputs_from_params(&params) }.unwrap();
+            assert_eq!(inputs.richness, richness);
+            assert_eq!(inputs.saturation, model.saturation);
+            assert_eq!(inputs.vibrance, model.vibrance);
+            assert_eq!(inputs.target_primaries, target);
+        }
+    }
 }

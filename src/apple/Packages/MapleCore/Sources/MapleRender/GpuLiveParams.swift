@@ -180,6 +180,7 @@ extension PipelineRenderer {
     // --- color / spatial sliders ---
     p.vibrance = Float(model.vibrance)
     p.saturation = Float(model.saturation)
+    p.richness = Float(model.richness)
     p.clarity = Float(model.clarity)
     p.texture = Float(model.texture)
     p.dehaze = Float(model.dehaze)

@@ -24,9 +24,9 @@
 //!   (color_grade) and grain —
 //!   **rec2020_to_srgb** (= [`DisplayEncodePass`]) ·
 //!   **srgb_gamma_encode** (= [`SrgbGammaPass`]) · auto_profile-curve ·
-//!   auto_profile-residual-LUT · look · dither/quantize.
+//!   auto_profile-residual-LUT · **Richness** · look · dither/quantize.
 //!
-//! The **bold** stages are the 21 GPU-ported [`Pass`]es this module composes (in
+//! The **bold** stages are GPU-ported [`Pass`]es this module composes (in
 //! exactly that order). The rest are gaps:
 //!
 //! - **Upstream / out of scope** (run before the post-DCP scene-linear buffer this
@@ -46,7 +46,7 @@
 //!   this f32-RGBA crate's scope).
 //!
 //! With `srgb_gamma_encode` ported, the assembled chain's tail runs
-//! `display_encode → srgb_gamma → auto_profile_curve → residual_lut` — the full
+//! `display_encode → srgb_gamma → auto_profile_curve → residual_lut → richness` — the full
 //! f32 view tail (sans the f32 → u8 dither). The end-to-end parity test mirrors
 //! that exactly on the CPU side (it also runs `srgb_gamma_encode` in the same
 //! position) so the comparison is GPU-vs-CPU of the *same* composed stages —
@@ -311,6 +311,9 @@ pub struct FullChainInputs<'a> {
     /// live builder runs the creative stage in place of the white-balance
     /// pass and leaves capture sharpening to the capture stage.
     pub creative: Option<crate::CreativeInputs<'a>>,
+    /// Signed Richness in UI units [-100, 100], applied in encoded sRGB
+    /// after Auto and before the optional P3 headroom restore. Zero bypasses it.
+    pub richness: f32,
 }
 
 mod shape;
@@ -507,6 +510,9 @@ pub fn build_split<'a>(
             size: inputs.residual_lut_size,
             data: inputs.residual_lut_data.as_ref().into(),
         }));
+    }
+    if inputs.richness_is_active() {
+        suffix.push(Box::new(crate::gamma_look::RichnessPass(inputs.richness)));
     }
     if let Some((_, restore)) = p3_auto {
         suffix.push(Box::new(restore));

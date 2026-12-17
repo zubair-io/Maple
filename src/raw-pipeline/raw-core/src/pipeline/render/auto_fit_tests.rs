@@ -72,6 +72,7 @@ fn heavily_edited_model() -> AdjustmentModel {
         blacks: -20.0,
         vibrance: 25.0,
         saturation: -10.0,
+        richness: 85.0,
         clarity: 35.0,
         texture: 15.0,
         dehaze: 12.0,

@@ -24,7 +24,7 @@
 //
 // ## Render-tick budget
 //
-// A point-curve edit CANNOT ride the 19-scalar GPU fast path — the
+// A point-curve edit CANNOT ride the scalar GPU fast path — the
 // stripped develop prefix has no curve slot, so `canUseLiveFastPath`
 // rejects it (see `image-canvas.live-params.ts`) and the tick routes
 // through the full `render(xmp)` path: serialize, parse, re-run the

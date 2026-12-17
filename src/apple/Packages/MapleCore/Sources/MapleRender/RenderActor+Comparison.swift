@@ -52,7 +52,7 @@ extension RenderActor {
       try Task.checkCancellation()
       let boundedTarget = ImageEditPipeline.cappedToDelivered(
         target, delivered: decoded.extent.size)
-      let filmActive = filmLattice != nil && model.filmStrength > 0
+      let film = FilmLookCube(model: model, lattice: filmLattice)
       let processed: CIImage
       if let raw {
         let anchor =
@@ -62,20 +62,19 @@ extension RenderActor {
               temperature: Double(frame.sceneCCT), tint: Double(frame.asShotTint))
           } ?? asShot
         processed = pipeline.processSceneLinear(
-          decoded: decoded, model: model, targetSize: boundedTarget,
+          decoded: decoded, model: film.modelBeforeFilm, targetSize: boundedTarget,
           asShot: anchor, decodedAtModel: model, profileLUT: profileLUT,
           noiseProfile: raw.noiseProfile, iso: raw.iso, wbFrame: raw.wbFrame,
           whitesAnchorEv: raw.whitesAnchorEv, nrSamplingScale: raw.nrSamplingScale,
-          nrGridOrigin: raw.nrGridOrigin, targetPrimariesOverride: filmActive ? .srgb : nil)
+          nrGridOrigin: raw.nrGridOrigin, targetPrimariesOverride: film.active ? .srgb : nil)
       } else {
         processed = pipeline.processSceneLinearNonRaw(
-          decoded: decoded, model: model, targetSize: boundedTarget,
-          targetPrimariesOverride: filmActive ? .srgb : nil)
+          decoded: decoded, model: film.modelBeforeFilm, targetSize: boundedTarget,
+          targetPrimariesOverride: film.active ? .srgb : nil)
       }
-      let film = FilmLookCube.apply(
-        to: processed, lattice: filmLattice, strengthPct: model.filmStrength)
+      let developed = film.apply(to: processed)
       try Task.checkCancellation()
-      return CropImageStage.apply(model.crop, to: film, nativeSize: nativeSize)
+      return CropImageStage.apply(model.crop, to: developed, nativeSize: nativeSize)
     }
     return try await withTaskCancellationHandler {
       try await work.value

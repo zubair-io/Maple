@@ -23,6 +23,7 @@ pub const TRANSFER_XMP_ATTRIBUTES: &[(&str, &[&str])] = &[
     ),
     ("vibrance", &["crs:Vibrance"]),
     ("saturation", &["crs:Saturation"]),
+    ("richness", &["papp:Richness"]),
     ("clarity", &["crs:Clarity2012"]),
     ("texture", &["crs:Texture"]),
     ("dehaze", &["crs:Dehaze"]),

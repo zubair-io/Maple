@@ -138,6 +138,7 @@ extension AdjustmentModel {
     case colorCurveLumaVsSat = "color_curve_luma_vs_sat"
     case colorCurveSatVsSat = "color_curve_sat_vs_sat"
     case colorCurveSatVsLuma = "color_curve_sat_vs_luma"
+    case richness = "richness"
   }
 
   // MARK: - Range constants (canonical, generated)
@@ -355,6 +356,8 @@ extension AdjustmentModel {
   public static let colorGradeShadowEdgeRange: ClosedRange<Double> = 0.1...0.564622
   /// Colour-grading highlight zone lower Oklab-L edge (#5040); defaults to MIDTONE_ANCHOR_L (cbrt(0.18) ≈ 0.564622). XMP: papp:ColorGradeHighlightEdge.
   public static let colorGradeHighlightEdgeRange: ClosedRange<Double> = 0.564622...0.9
+  /// Richness — signed inverse-color blend up to 30%. XMP key `papp:Richness`.
+  public static let richnessRange: ClosedRange<Double> = -100.0...100.0
 }
 
 // MARK: - Copy / paste / sync groups (#944, canonical, generated)
@@ -426,6 +429,7 @@ extension AdjustmentGroup {
       return [
         "vibrance",
         "saturation",
+        "richness",
         "hue_adjustment_red",
         "hue_adjustment_orange",
         "hue_adjustment_yellow",

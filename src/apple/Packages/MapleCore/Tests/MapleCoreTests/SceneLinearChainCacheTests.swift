@@ -259,6 +259,7 @@ final class SceneLinearChainCacheTests: XCTestCase {
       ("nrColor", { $0.nrColor = 75 }),
       ("captureSharpeningAmount", { $0.captureSharpeningAmount = 50 }),
       ("captureSharpeningSigma", { $0.captureSharpeningSigma = 1.5 }),
+      ("richness", { $0.richness = 75 }),  // Display encode follows the cached scene chain.
     ]
 
     for (label, mutate) in mutations {

@@ -29,6 +29,7 @@ final class AdjustmentGroupMergeTests: XCTestCase {
         var source = AdjustmentModel.default
         source.vibrance = 40
         source.saturation = 30
+        source.richness = -70
         source.exposure = 3.0 // .tone, not .color — must NOT move
 
         var target = AdjustmentModel.default
@@ -39,6 +40,7 @@ final class AdjustmentGroupMergeTests: XCTestCase {
 
         XCTAssertEqual(merged.vibrance, 40)
         XCTAssertEqual(merged.saturation, 30)
+        XCTAssertEqual(merged.richness, -70)
         XCTAssertEqual(merged.exposure, -1.0, "Tone group field must stay at the target's value")
     }
 

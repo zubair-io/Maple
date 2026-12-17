@@ -15,6 +15,7 @@ const DOWNSTREAM: &[&str] = &[
     "nr_color",
     "nr_grid_origin_x",
     "nr_grid_origin_y",
+    "richness",
     "vignette_amount",
     "vignette_feather",
     "grain_amount",

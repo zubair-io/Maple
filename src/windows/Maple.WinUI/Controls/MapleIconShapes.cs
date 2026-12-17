@@ -44,7 +44,7 @@ namespace Maple.WinUI.Controls
         private static IconShape Dot(double x, double y) =>
             new() { PathData = $"M{x} {y}v0.01", StrokeWidth = ToolStroke };
 
-        /// <summary>Teardrop outline shared by vibrance/saturation.</summary>
+        /// <summary>Teardrop outline shared by the global color tools.</summary>
         private const string Droplet =
             "M8 2.8C6 5.2 4.3 7.4 4.3 9.6C4.3 11.64 5.96 13.3 8 13.3" +
             "C10.04 13.3 11.7 11.64 11.7 9.6C11.7 7.4 10 5.2 8 2.8Z";
@@ -196,6 +196,7 @@ namespace Maple.WinUI.Controls
                 ["tool-tint"] = new[] { Ct(6.3, 8, 3.5), Ct(9.7, 8, 3.5) },
                 ["tool-vibrance"] = new[] { Pt(Droplet), Pt("M6.6 10.8h2.8") },
                 ["tool-saturation"] = new[] { Pt(Droplet), Pt("M6.6 10.8h2.8"), Pt("M6.7 8.4h2.6") },
+                ["tool-richness"] = new[] { Pt(Droplet), Ct(8, 9.5, 1.25) },
                 ["tool-hsl"] = new[]
                 {
                     Pt("M2.6 4.6h10.8M2.6 8h10.8M2.6 11.4h10.8"),

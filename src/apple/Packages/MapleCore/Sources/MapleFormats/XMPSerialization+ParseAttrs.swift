@@ -86,6 +86,7 @@ extension _XMPParserDelegate {
       model.perspective.y = d(value) ?? model.perspective.y
     case "crs:Vibrance": model.vibrance = d(value) ?? model.vibrance
     case "crs:Saturation": model.saturation = d(value) ?? model.saturation
+    case "papp:Richness": model.richness = d(value) ?? model.richness
     case "crs:Clarity2012": model.clarity = d(value) ?? model.clarity
     case "crs:Texture": model.texture = d(value) ?? model.texture
     case "crs:Dehaze": model.dehaze = d(value) ?? model.dehaze

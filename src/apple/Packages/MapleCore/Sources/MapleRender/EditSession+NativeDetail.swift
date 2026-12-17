@@ -161,9 +161,10 @@ extension EditSession {
       // sRGB regardless of the canvas setting so the cube isn't fed
       // P3-gamma bytes it would misinterpret as sRGB-gamma. Auto follows
       // the same plan as the full-frame render (#4741).
-      let filmActive = filmLattice != nil && m.filmStrength > 0
+      let film = FilmLookCube(model: m, lattice: filmLattice)
       let encodePlan = ImageEditPipeline.DisplayEncodePlan.resolve(
-        requested: filmActive ? .srgb : CanvasColorSpace.current, profileLUT: profileLUT)
+        requested: film.active ? .srgb : CanvasColorSpace.current,
+        profileLUT: profileLUT, richness: film.modelBeforeFilm.richness)
       let fullSize = nativeImageSize
       let materialised = try await Task.detached(priority: .userInitiated) {
         () throws -> CIImage? in
@@ -172,7 +173,7 @@ extension EditSession {
         let processed = try pipeline.processSceneLinearWindow(
           decoded: patch.image,
           hazeSource: hazeSource,
-          model: m,
+          model: film.modelBeforeFilm,
           origin: decodeRect.origin,
           nrGridOrigin: patch.nrGridOrigin,
           fullSize: fullSize,
@@ -191,11 +192,7 @@ extension EditSession {
         // "film vanishes at 100% zoom" gap: this is the CPU
         // native-detail path that renders every interactive
         // pixel-for-pixel refine.
-        let filmed = FilmLookCube.apply(
-          to: processed,
-          lattice: filmLattice,
-          strengthPct: m.filmStrength
-        )
+        let filmed = film.apply(to: processed)
         let cropped = filmed.cropped(to: localDetailRect)
         // Tag must match what the windowed chain actually encoded —
         // see `materializeRegion`'s doc comment (jules review on #3239:

@@ -166,7 +166,7 @@ describe('ImageCanvasGpuPresent — present-failure detection (#1572)', () => {
       width: 4000,
       height: 3000,
     });
-    const params = new Float32Array(19);
+    const params = buildLiveParams(defaultAdjustmentModel());
     const auto = '<rdf:Description papp:Profile="Auto"/>';
     const neutral = '<rdf:Description papp:Profile="Neutral"/>';
 
@@ -234,7 +234,7 @@ describe('ImageCanvasGpuPresent — present-failure detection (#1572)', () => {
       width: 4000,
       height: 3000,
     });
-    const params = new Float32Array(19);
+    const params = buildLiveParams(defaultAdjustmentModel());
     await present.render('Auto', 1, params);
     let resolveNeutral!: (value: { colorSpace: string; width: number; height: number }) => void;
     render.mockImplementationOnce(
@@ -276,7 +276,7 @@ describe('ImageCanvasGpuPresent — present-failure detection (#1572)', () => {
     const render = vi
       .mocked(host.pipeline.renderLiveSession)
       .mockResolvedValue({ ...frame, autoFit: 'applied' });
-    const params = new Float32Array(19);
+    const params = buildLiveParams(defaultAdjustmentModel());
     await present.render('Auto', 1, params);
     expect(host.state.seedLensProfile).toHaveBeenLastCalledWith('asset-1', null, 'applied', 0);
     const count = vi.mocked(host.state.seedLensProfile).mock.calls.length;

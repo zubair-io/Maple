@@ -157,7 +157,7 @@ fn apply_attributes(
 /// This is intentionally a seed for Auto Profile Phase 1 (#536) — full
 /// XMP sidecar writing lives in the Swift and TypeScript layers per
 /// `docs/architecture.md`. Only the Maple-proprietary `papp:` keys with no
-/// `crs:` home are emitted here (`papp:Profile`, `papp:Brightness`,
+/// `crs:` home are emitted here (`papp:Profile`, `papp:Brightness`, `papp:Richness`,
 /// `papp:ChromaPrefilter`, `papp:HotPixelSuppression`, `papp:DeepDenoise`,
 /// `papp:Demosaic`, `papp:FilmLook`, `papp:FilmStrength`); the legacy
 /// `papp:Look` is
@@ -263,9 +263,14 @@ pub fn serialize(model: &AdjustmentModel) -> String {
     if model.film_strength != 100.0 {
         out.push_str(&format!(r#" papp:FilmStrength="{}""#, model.film_strength));
     }
-    // Colour-grading zone-isolation controls (#5040) — emitted only when
-    // non-default under the canonical 2-decimal wire codec.
+    // Richness and colour-grading zone-isolation controls (#5040) use
+    // the canonical two-decimal wire codec for both omission and output.
     for (key, value, default) in [
+        (
+            "papp:Richness",
+            model.richness,
+            crate::types::adjustment::defaults::DEFAULT_RICHNESS,
+        ),
         (
             "papp:ColorGradeBlending",
             model.color_grade_blending,

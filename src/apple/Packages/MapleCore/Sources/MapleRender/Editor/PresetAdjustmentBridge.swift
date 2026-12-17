@@ -61,6 +61,7 @@ extension AdjustmentModel.FieldName {
     case .parametricHighlightSplit: return \.parametricHighlightSplit
     case .vibrance: return \.vibrance
     case .saturation: return \.saturation
+    case .richness: return \.richness
     case .clarity: return \.clarity
     case .texture: return \.texture
     case .sharpenAmount: return \.sharpenAmount
@@ -222,6 +223,7 @@ extension AdjustmentModel.FieldName {
     case .parametricShadows: return AdjustmentModel.parametricShadowsRange
     case .vibrance: return AdjustmentModel.vibranceRange
     case .saturation: return AdjustmentModel.saturationRange
+    case .richness: return AdjustmentModel.richnessRange
     case .clarity: return AdjustmentModel.clarityRange
     case .texture: return AdjustmentModel.textureRange
     case .sharpenAmount: return AdjustmentModel.sharpenAmountRange

@@ -36,25 +36,27 @@ pub fn gamut_guard_display_encoded_srgb(img: &mut Image) {
         "gamut_guard_display_encoded_srgb: expected DisplayEncodedSrgb, got {:?}",
         img.space
     );
-    img.pixels.par_iter_mut().for_each(|p| {
-        // Fast path: already in [0, 1] per channel ⇒ in-gamut in encoded
-        // space, so the naive clamp was a no-op and the hue is safe. Leave
-        // byte-identical (also avoids a lossy gamma decode/re-encode round-trip).
-        if (0.0..=1.0).contains(&p[0]) && (0.0..=1.0).contains(&p[1]) && (0.0..=1.0).contains(&p[2])
-        {
-            return;
-        }
-        let lin = [
-            srgb_gamma_inv(p[0]),
-            srgb_gamma_inv(p[1]),
-            srgb_gamma_inv(p[2]),
-        ];
-        let compressed =
-            compress_to_unit_cube_oklab(lin, srgb_linear_to_oklab, oklab_to_srgb_linear);
-        p[0] = srgb_gamma(compressed[0]);
-        p[1] = srgb_gamma(compressed[1]);
-        p[2] = srgb_gamma(compressed[2]);
-    });
+    img.pixels.par_iter_mut().for_each(|p| *p = guard_pixel(*p));
+}
+
+#[inline]
+pub(crate) fn guard_pixel(mut p: [f32; 3]) -> [f32; 3] {
+    // Fast path: already in [0, 1] per channel ⇒ in-gamut in encoded
+    // space, so the naive clamp was a no-op and the hue is safe. Leave
+    // byte-identical (also avoids a lossy gamma decode/re-encode round-trip).
+    if (0.0..=1.0).contains(&p[0]) && (0.0..=1.0).contains(&p[1]) && (0.0..=1.0).contains(&p[2]) {
+        return p;
+    }
+    let lin = [
+        srgb_gamma_inv(p[0]),
+        srgb_gamma_inv(p[1]),
+        srgb_gamma_inv(p[2]),
+    ];
+    let compressed = compress_to_unit_cube_oklab(lin, srgb_linear_to_oklab, oklab_to_srgb_linear);
+    p[0] = srgb_gamma(compressed[0]);
+    p[1] = srgb_gamma(compressed[1]);
+    p[2] = srgb_gamma(compressed[2]);
+    p
 }
 
 #[cfg(test)]

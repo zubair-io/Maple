@@ -273,8 +273,7 @@ pub fn render_export_raster_cancellable(
         *pixel = [rgba[0], rgba[1], rgba[2]];
     }
     scene.space = ColorSpace::DisplayLinearRec2020;
-    encode::rec2020_to_display(&mut scene, target);
-    encode::srgb_gamma_encode(&mut scene);
+    crate::view::richness::encode(&mut scene, target, model.richness);
     if cancel.is_cancelled() {
         return Err(Error::Cancelled);
     }

@@ -25,7 +25,7 @@ public enum ToolGroup: String, CaseIterable, Sendable, Hashable {
     }
 }
 
-/// 27 tools grouped per spec §2 "Groups & tools". Capture-sharpening
+/// Tools grouped per spec §2 "Groups & tools". Capture-sharpening
 /// Amount / Sigma (`captureSharpen` / `captureSigma`) joined the Detail
 /// group in #875 when the Develop tab — their only prior surface — was
 /// removed; they map directly to the `captureSharpening*` fields.
@@ -49,7 +49,7 @@ public enum Tool: String, CaseIterable, Sendable, Hashable {
     // Light
     case exposure, brightness, contrast, highlights, shadows, whites, blacks, toneCurve
     // Color
-    case temp, tint, vibrance, saturation, hsl, bwMix
+    case temp, tint, vibrance, saturation, richness, hsl, bwMix
     // Effects
     case clarity, texture, dehaze, vignette, grain, filmLook, colorGrade
     // Detail
@@ -67,7 +67,7 @@ public enum Tool: String, CaseIterable, Sendable, Hashable {
         case .exposure, .brightness, .contrast, .highlights, .shadows, .whites, .blacks,
              .toneCurve:
             return .light
-        case .temp, .tint, .vibrance, .saturation, .hsl, .bwMix:
+        case .temp, .tint, .vibrance, .saturation, .richness, .hsl, .bwMix:
             return .color
         case .clarity, .texture, .dehaze, .vignette, .grain, .filmLook, .colorGrade:
             return .effects
@@ -91,6 +91,7 @@ public enum Tool: String, CaseIterable, Sendable, Hashable {
         case .tint:       return "Tint"
         case .vibrance:   return "Vibrance"
         case .saturation: return "Saturation"
+        case .richness:   return "Richness"
         case .hsl:        return "HSL"
         case .bwMix:      return "B&W"
         case .clarity:    return "Clarity"

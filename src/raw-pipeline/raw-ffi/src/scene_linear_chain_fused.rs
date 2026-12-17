@@ -3,8 +3,7 @@
 //! `ImageEditPipeline.processSceneLinear` (Apple, per slider tick) makes
 //! TWO separate FFI round trips back to back: `applySceneLinearChainViaFFI`
 //! (→ `maple_apply_scene_linear_chain_f32`) followed by
-//! `encodeDisplayViaFFI` (→ `maple_encode_display_srgb_f32` at this file's
-//! original scope, `maple_encode_display_f32` since #3190 — see below).
+//! `encodeDisplayViaFFI` (→ `maple_encode_display_richness_f32`).
 //! Between the two Swift wraps the chain's output bytes into a `CIImage`
 //! and then
 //! immediately renders that SAME CIImage back to bytes for the encode call
@@ -16,7 +15,7 @@
 //! entries back-to-back over one caller-provided input buffer, through one
 //! Rust-owned intermediate buffer, into one caller-provided output buffer.
 //! It deliberately calls `maple_apply_scene_linear_chain_f32` and
-//! `maple_encode_display_srgb_f32` THEMSELVES (not a re-implementation of
+//! `maple_encode_display_richness_f32` THEMSELVES (not a re-implementation of
 //! their marshalling/math) so there is no way for this entry's output to
 //! drift from the two-step Swift path — see `ChainFuseByteIdentityTests`
 //! and the sibling Rust unit test in `scene_linear_chain_fused_tests.rs`
@@ -42,7 +41,7 @@
 
 use crate::error::set_last_error;
 use crate::scene_linear_chain::{
-    maple_apply_scene_linear_chain_f32, maple_encode_display_f32, MapleAdjustmentParams,
+    maple_apply_scene_linear_chain_f32, maple_encode_display_richness_f32, MapleAdjustmentParams,
 };
 use crate::MapleScopeStats;
 
@@ -138,17 +137,18 @@ unsafe fn apply_chain_and_encode_inner(
     // Stage 2: the exact same encode entry the two-step path calls (by
     // symbol, per the module doc's "no re-implementation" contract), fed
     // directly from the chain's output — no intervening wrap/readback.
-    maple_encode_display_f32(
+    maple_encode_display_richness_f32(
         intermediate.as_ptr(),
         width,
         height,
         target_primaries,
+        (*params).richness,
         out_ptr,
     )
 }
 
 /// Run the per-tick scene-linear chain (`maple_apply_scene_linear_chain_f32`)
-/// and the display encode (`maple_encode_display_f32`, called here with
+/// and the display encode (`maple_encode_display_richness_f32`, called here with
 /// `target_primaries = 0` / sRGB — see [`maple_apply_chain_and_encode_display_target_f32`]
 /// for the P3-capable sibling) back-to-back over a single input buffer,
 /// writing the final sRGB-gamma-encoded sRGB-primary f32 RGBA result
@@ -244,7 +244,7 @@ pub unsafe extern "C" fn maple_apply_chain_and_encode_display_target_f32(
 /// verbatim, neither of which has a weights channel to thread through. This
 /// entry instead calls straight through to
 /// [`raw_core::pipeline::apply_scene_linear_chain_f32_scoped`] and
-/// `maple_encode_display_f32` — the same two underlying operations, just not
+/// `maple_encode_display_richness_f32` — the same two underlying operations, just not
 /// wrapped a second time — so it stays sourced from the identical chain +
 /// encode math, not a re-implementation of either.
 ///
@@ -340,13 +340,20 @@ pub unsafe extern "C" fn maple_apply_chain_and_encode_display_scoped_f32(
 
         // Encode (sRGB target) directly into the caller's output buffer — same
         // symbol the unscoped fused entries call.
-        let rc = maple_encode_display_f32(chain_out.as_ptr(), width, height, 0, out_ptr);
+        let rc = maple_encode_display_richness_f32(
+            chain_out.as_ptr(),
+            width,
+            height,
+            0,
+            p.richness,
+            out_ptr,
+        );
         if rc != 0 {
             return rc;
         }
 
         if !scope_out.is_null() {
-            // SAFETY: rc == 0 means `maple_encode_display_f32` wrote all `lanes`
+            // SAFETY: rc == 0 means `maple_encode_display_richness_f32` wrote all `lanes`
             // lanes to `out_ptr` (that entry's own contract; unaffected by this
             // caller).
             let encoded = std::slice::from_raw_parts(out_ptr, lanes);

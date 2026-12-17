@@ -188,7 +188,7 @@ impl GpuContext {
             compile_with_matrices(
                 &self.device,
                 "display-encode",
-                include_str!("display_encode.wgsl"),
+                crate::display_encode::DISPLAY_ENCODE,
             )
         })
     }

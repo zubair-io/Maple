@@ -222,6 +222,7 @@ fn edited_export_matches_non_raw_live_chain_and_respects_size_cap() {
         exposure: 0.3,
         saturation: 15.0,
         vibrance: 8.0,
+        richness: -65.0,
         temperature: 7000.0,
         tint: 3.0,
         grain_amount: 10.0,
@@ -245,8 +246,14 @@ fn edited_export_matches_non_raw_live_chain_and_respects_size_cap() {
         },
     )
     .unwrap();
-    let expected =
-        crate::pipeline::encode_display_srgb_f32(&chained, decoded.width, decoded.height).unwrap();
+    let expected = crate::pipeline::encode_display_richness_f32(
+        &chained,
+        decoded.width,
+        decoded.height,
+        TargetPrimaries::Srgb,
+        edits.richness,
+    )
+    .unwrap();
     let (width, height, output) = render_export_raster(
         &bytes,
         &edits,

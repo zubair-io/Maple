@@ -105,6 +105,7 @@ pub(crate) unsafe fn chain_inputs_from_params(
     model.blacks = p.blacks;
     model.vibrance = p.vibrance;
     model.saturation = p.saturation;
+    model.richness = p.richness;
     model.clarity = p.clarity;
     model.texture = p.texture;
     model.nr_luminance = p.nr_luminance;

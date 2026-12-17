@@ -39,6 +39,51 @@ final class CanvasColorSpaceTests: XCTestCase {
         XCTAssertEqual(CanvasColorSpace.displayP3.wireValue, 1)
     }
 
+    func testRichnessFollowsAutoInFusedAndSplitDisplayEncodes() throws {
+        // Constant Auto output makes applying Richness before the LUT observable.
+        let lut: [Float] = Array(repeating: [0.6, 0.4, 0.5], count: 8).flatMap { $0 }
+        let cube = try XCTUnwrap(AutoProfileLUT.buildCubeFromLUT(lut, dimension: 2))
+        let filter = try XCTUnwrap(AutoProfileLUT.makeFilter(from: cube))
+        let base = ImageEditPipeline.DisplayEncodePlan.resolve(
+            requested: .srgb, profileLUT: filter, richness: 0)
+        XCTAssertNil(base.autoLattice)
+        XCTAssertTrue(base.cube === filter)
+
+        let input: [Float] = [0.18, 0.18, 0.18, 1]
+        let data = input.withUnsafeBytes { Data($0) }
+        for target in [CanvasColorSpace.srgb, .displayP3] {
+            for amount in [-100.0, 100] {
+                let model = AdjustmentModel(richness: amount, sharpenAmount: 0, nrColor: 0)
+                let params = PipelineRenderer.makeParams(from: model)
+                let plan = ImageEditPipeline.DisplayEncodePlan.resolve(
+                    requested: target, profileLUT: filter, richness: amount)
+                XCTAssertNil(plan.cube)
+                XCTAssertEqual(plan.target, target)
+                let lattice = try XCTUnwrap(plan.autoLattice)
+                let chained = try PipelineRenderer.applySceneLinearChain(
+                    inputBytes: data, width: 1, height: 1, params: params)
+                let split = try PipelineRenderer.encodeDisplayAuto(
+                    inputBytes: chained, width: 1, height: 1, target: target,
+                    lattice: lattice, richness: Float(amount))
+                let fused = try PipelineRenderer.applyChainAndEncodeDisplayAuto(
+                    inputBytes: data, width: 1, height: 1, params: params,
+                    curves: .init(model: model), noiseProfile: nil, localAdjustments: [],
+                    target: target, lattice: lattice)
+                XCTAssertEqual(fused, split)
+                if target == .srgb {
+                    let pixel = fused.withUnsafeBytes { Array($0.bindMemory(to: Float.self)) }
+                    XCTAssertEqual(pixel[0] - pixel[1], amount < 0 ? 0.08 : 0.32, accuracy: 1e-5)
+                    XCTAssertEqual(pixel[3], 1)
+                    let scope = try PipelineRenderer.agentScopeFrame(
+                        pixels: input, width: 1, height: 1, params: params, layer: -1,
+                        noiseProfile: nil, localAdjustments: [], profileLUT: filter)
+                    XCTAssertNil(scope.cube)
+                    XCTAssertEqual(scope.pixels, pixel)
+                }
+            }
+        }
+    }
+
     /// With no UserDefaults key written, `current` falls back to the cached
     /// display-capability flag — exercised deterministically in BOTH
     /// directions via the `setMainDisplaySupportsP3ForTests` seam rather

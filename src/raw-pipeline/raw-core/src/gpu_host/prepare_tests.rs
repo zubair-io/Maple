@@ -23,6 +23,7 @@ fn hot_controls_reuse_the_exact_prefix_and_source_bytes() {
         temperature: 8500.0,
         temperature_seen: true,
         vibrance: 35.0,
+        richness: -42.0,
         hue_adjustment_red: 20.0,
         saturation_adjustment_blue: -15.0,
         luminance_adjustment_green: 10.0,
@@ -103,6 +104,7 @@ fn refresh_retains_image_artifacts_and_canonical_mapping() {
         exposure: 2.0,
         contrast: 15.0,
         vibrance: 35.0,
+        richness: -42.0,
         tone_curve_luma: crate::types::ToneCurve {
             points: vec![(0.0, 0.0), (0.5, 0.6), (1.0, 1.0)],
         },
@@ -140,6 +142,7 @@ fn refresh_retains_image_artifacts_and_canonical_mapping() {
     assert_eq!(inputs.display_tone_curves.master, inputs.tone_curves.luma);
     assert_eq!(inputs.tone[0], 2.0);
     assert_eq!(inputs.vibrance, 35.0);
+    assert_eq!(inputs.richness, -42.0);
     assert_eq!(inputs.residual_lut_size, 2);
     assert_eq!(inputs.iso, 800);
     assert_eq!(inputs.whites_anchor_ev, -1.0);

@@ -408,22 +408,47 @@ final class EditorStateTests: EditorTestCase {
         // Brightness in Light (#1108 / #1102), + B&W Mix in Color (#276),
         // + Tone Curve in Light (#367), + Film in Effects, + Lens
         // Corrections in Detail (#2231), + Mask and Heal in Detail (#3274),
-        // + Geometry (#3410) and Defringe (#3411) in Detail:
-        // 29 → 33.
-        XCTAssertEqual(Tool.allCases.count, 33)
+        // + Geometry (#3410) and Defringe (#3411) in Detail,
+        // + Richness (#6612) in Color.
+        XCTAssertEqual(Tool.allCases.count, 34)
     }
 
     func testToolGroupMembership() {
         // Light gained Brightness (#1108): 6 → 7, then Tone Curve (#367): 7 → 8.
         XCTAssertEqual(Tool.tools(in: .light).count, 8)
-        // Color gained B&W Mix (#276): 5 → 6.
-        XCTAssertEqual(Tool.tools(in: .color).count, 6)
+        XCTAssertEqual(Tool.tools(in: .color),
+                       [.temp, .tint, .vibrance, .saturation, .richness, .hsl, .bwMix])
         // Effects gained Film: 6 → 7.
         XCTAssertEqual(Tool.tools(in: .effects).count, 7)
         // Detail gained captureSharpen + captureSigma (#875): 5 → 7, then
         // Lens Corrections (#2231): 7 → 8, then Mask + Heal (#3274): 8 → 10,
         // then Geometry (#3410) and Defringe (#3411): 10 → 12.
         XCTAssertEqual(Tool.tools(in: .detail).count, 12)
+    }
+
+    func testRichnessUsesSignedSliderUnitsAndResetsIndependently() {
+        let session = makeSession()
+        let state = EditorState(session: session)
+        session.model.saturation = 25
+        session.model.vibrance = -10
+        state.arm(tool: .richness)
+        XCTAssertEqual(state.armedGroup, .color)
+        XCTAssertEqual(state.armedTool.displayName, "Richness")
+        XCTAssertEqual(ToolValueMapping.displayRange(for: .richness), -100...100)
+        XCTAssertEqual(state.armedDisplayValue, 0)
+        for value in [-100.0, -50, 0, 50, 100] {
+            state.setArmedInternalValue(value)
+            XCTAssertEqual(state.armedDisplayValue, value)
+            XCTAssertEqual(session.model.richness, value)
+        }
+        state.resetArmedTool()
+        XCTAssertEqual(session.model.richness, 0)
+        state.undo()
+        XCTAssertEqual(session.model.richness, 100)
+        state.redo()
+        XCTAssertEqual(session.model.richness, 0)
+        XCTAssertEqual(session.model.saturation, 25)
+        XCTAssertEqual(session.model.vibrance, -10)
     }
 
     func testBrightnessToolWiresToModel() {
@@ -463,9 +488,11 @@ final class EditorStateTests: EditorTestCase {
         // itself owns. Geometry (#3410) and Defringe (#3411) joined wired
         // with that same no-primary-field shape — seven `crs:Perspective*`
         // sub-params and six defringe sub-params respectively — so only
-        // crop, mask and heal stay unwired: 28 → 30.
+        // crop, mask and heal stay unwired. Richness (#6612) is the
+        // 31st wired tool.
         let wired = Tool.allCases.filter { $0.isWired }
-        XCTAssertEqual(wired.count, 30)
+        XCTAssertEqual(wired.count, 31)
+        XCTAssertTrue(Tool.richness.isWired)
         XCTAssertTrue(Tool.hsl.isWired)
         XCTAssertNil(ToolValueMapping.displayRange(for: .hsl))
         XCTAssertTrue(Tool.toneCurve.isWired)

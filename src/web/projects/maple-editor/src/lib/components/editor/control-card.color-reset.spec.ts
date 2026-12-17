@@ -10,8 +10,9 @@ import { LensCorrectionCapabilities } from '../../state/library-store-lens-corre
 import { LibraryStateService } from '../../state/library-state.service';
 
 describe('ControlCardComponent Color reset', () => {
-  it('resets every HSL and B&W mixer field with one undo boundary', () => {
+  it('resets Richness, HSL and B&W mixer fields with one undo boundary', () => {
     const adjustment = defaultAdjustmentModel();
+    adjustment.richness = 75;
     adjustment.hueAdjustmentRed = 25;
     adjustment.saturationAdjustmentGreen = -12;
     adjustment.luminanceAdjustmentMagenta = 40;
@@ -53,6 +54,7 @@ describe('ControlCardComponent Color reset', () => {
     expect(commit).toHaveBeenCalledTimes(1);
     expect(updateAdjustment).toHaveBeenCalledTimes(1);
     const patch: AdjustmentModel = updateAdjustment.mock.lastCall?.[1];
+    expect(patch.richness).toBe(0);
     const defaults = defaultAdjustmentModel();
     for (const tool of ['hsl', 'bwMix'] as const) {
       for (const sub of subParamsFor(tool)) {

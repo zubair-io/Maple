@@ -314,6 +314,19 @@ class XmpDocumentTest {
     }
 
     @Test
+    fun richnessRoundsSignedTiesAwayFromZeroAndOmitsWireZero() {
+        val field = AdjustmentFields.byName.getValue("richness")
+        val source = XmpDocument().withField(field, 50f)
+        for ((value, expected) in listOf(
+            -.125f to "-0.13", .125f to "0.13",
+            -.005f to "-0.01", .005f to "0.01",
+            -.004f to null, .004f to null,
+        )) {
+            assertEquals(expected, roundTrip(source.withField(field, value)).attribute(field.xmp))
+        }
+    }
+
+    @Test
     fun returningToDefaultRemovesAllAuthoredCopies() {
         val source =
             XmpDocument.EMPTY.replace(

@@ -111,6 +111,7 @@ object AdjustmentFields {
         AdjustmentField(124, "color_grade_blending", 0.0f, 100.0f, 100.0f, "papp:ColorGradeBlending", true),
         AdjustmentField(125, "color_grade_shadow_edge", 0.1f, 0.564622f, 0.564622f, "papp:ColorGradeShadowEdge", true),
         AdjustmentField(126, "color_grade_highlight_edge", 0.564622f, 0.9f, 0.564622f, "papp:ColorGradeHighlightEdge", true),
+        AdjustmentField(133, "richness", -100.0f, 100.0f, 0.0f, "papp:Richness", true),
     )
     val byName = all.associateBy { it.name }
 

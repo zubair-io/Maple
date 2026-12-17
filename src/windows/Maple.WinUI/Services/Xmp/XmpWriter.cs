@@ -77,7 +77,10 @@ namespace Maple.WinUI.Services.Xmp
                     ? field.Key == "crs:Temperature" ? imported.Temperature : imported.Tint
                     : field.Get(state);
                 if (value == null) continue;
-                var wire = XmpSchema.FormatNumber(value.Value);
+                // Richness uses symmetric ties. Preserve the legacy codec for every other slider.
+                var wire = XmpSchema.FormatNumber(field.Key == "papp:Richness"
+                    ? Math.Round(value.Value, 2, MidpointRounding.AwayFromZero)
+                    : value.Value);
                 var defaultWire = XmpSchema.FormatNumber(field.Get(XmpSchema.Defaults));
                 var authoredAxis = wbAxis && (imported != null || state.WhiteBalancePreset == "Auto" || wbPairAuthored);
                 if (wire == defaultWire && !authoredAxis) continue;

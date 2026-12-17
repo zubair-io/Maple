@@ -271,6 +271,7 @@ pub(super) unsafe fn inputs_from_params(
         },
         vibrance: p.vibrance,
         saturation: p.saturation,
+        richness: p.richness,
         clarity: p.clarity,
         texture: p.texture,
         dehaze: p.dehaze,
