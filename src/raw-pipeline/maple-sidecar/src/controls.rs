@@ -12,11 +12,12 @@ pub enum Group {
     Detail,
     Film,
     Hsl,
+    Grade,
 }
 
 macro_rules! controls {
     ($(($variant:ident, $field:ident, $label:literal, $group:ident)),+ $(,)?) => {
-        #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
         pub enum Control { $($variant),+ }
         impl Control {
             pub const ALL: &'static [Self] = &[$(Self::$variant),+];
@@ -133,6 +134,57 @@ controls!(
         "Luminance",
         Hsl
     ),
+    (ShadowsHue, split_tone_shadow_hue, "Hue", Grade),
+    (
+        ShadowsSaturation,
+        split_tone_shadow_saturation,
+        "Saturation",
+        Grade
+    ),
+    (ShadowsLuminance, color_grade_shadow_luminance, "Lum", Grade),
+    (MidtonesHue, color_grade_midtone_hue, "Hue", Grade),
+    (
+        MidtonesSaturation,
+        color_grade_midtone_saturation,
+        "Saturation",
+        Grade
+    ),
+    (
+        MidtonesLuminance,
+        color_grade_midtone_luminance,
+        "Lum",
+        Grade
+    ),
+    (HighlightsHue, split_tone_highlight_hue, "Hue", Grade),
+    (
+        HighlightsSaturation,
+        split_tone_highlight_saturation,
+        "Saturation",
+        Grade
+    ),
+    (
+        HighlightsLuminance,
+        color_grade_highlight_luminance,
+        "Lum",
+        Grade
+    ),
+    (GlobalHue, color_grade_global_hue, "Hue", Grade),
+    (
+        GlobalSaturation,
+        color_grade_global_saturation,
+        "Saturation",
+        Grade
+    ),
+    (GlobalLuminance, color_grade_global_luminance, "Lum", Grade),
+    (GradeBalance, split_tone_balance, "Balance", Grade),
+    (GradeBlending, color_grade_blending, "Blending", Grade),
+    (ShadowEdge, color_grade_shadow_edge, "Shadow Edge", Grade),
+    (
+        HighlightEdge,
+        color_grade_highlight_edge,
+        "Highlight Edge",
+        Grade
+    ),
 );
 
 /// The HSL mixer's bands in `stages::hsl::HUE_CENTERS_DEG` order, each with its hue,
@@ -200,6 +252,42 @@ pub const HSL_BANDS: [(&str, [Control; 3]); 8] = [
             Control::HueMagenta,
             Control::SaturationMagenta,
             Control::LuminanceMagenta,
+        ],
+    ),
+];
+
+/// Colour grading's wheels, each zone's hue, saturation and luminance.
+pub const GRADE_ZONES: [(&str, [Control; 3]); 4] = [
+    (
+        "Shadows",
+        [
+            Control::ShadowsHue,
+            Control::ShadowsSaturation,
+            Control::ShadowsLuminance,
+        ],
+    ),
+    (
+        "Midtones",
+        [
+            Control::MidtonesHue,
+            Control::MidtonesSaturation,
+            Control::MidtonesLuminance,
+        ],
+    ),
+    (
+        "Highlights",
+        [
+            Control::HighlightsHue,
+            Control::HighlightsSaturation,
+            Control::HighlightsLuminance,
+        ],
+    ),
+    (
+        "Global",
+        [
+            Control::GlobalHue,
+            Control::GlobalSaturation,
+            Control::GlobalLuminance,
         ],
     ),
 ];
@@ -272,6 +360,22 @@ mod tests {
             Control::LuminanceMagenta.xmp(),
             "crs:LuminanceAdjustmentMagenta"
         );
+    }
+
+    #[test]
+    fn the_grade_zones_use_crs_split_toning_for_shadows_and_highlights() {
+        assert_eq!(GRADE_ZONES[0].1[0].xmp(), "crs:SplitToningShadowHue");
+        assert_eq!(
+            GRADE_ZONES[2].1[1].xmp(),
+            "crs:SplitToningHighlightSaturation"
+        );
+        assert_eq!(Control::ShadowsHue.spec().range, (0.0, 360.0));
+        assert_eq!(Control::GradeBlending.spec().default_f32, 100.0);
+        let grade = Control::ALL
+            .iter()
+            .filter(|control| control.group() == Group::Grade)
+            .count();
+        assert_eq!(grade, 16);
     }
 
     #[test]

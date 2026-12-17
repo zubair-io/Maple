@@ -157,4 +157,11 @@ public enum AirportTokens {
         public static let purple = "#8a6bc4"
         public static let magenta = "#c64fb0"
     }
+
+    public enum GradeZone {
+        public static let shadows = "#64d2ff"
+        public static let midtones = "#ff9f0a"
+        public static let highlights = "#ffd60a"
+        public static let strength: Double = 0.85
+    }
 }
