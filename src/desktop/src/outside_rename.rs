@@ -17,7 +17,6 @@ use serde::{Deserialize, Serialize};
 use crate::{
     app::{Browser, Mode},
     diag,
-    library::Photo,
     relocate::{identical, tail_of},
     trash::{edit_files, file_names, key, sidecar_stem},
 };
@@ -305,25 +304,28 @@ impl Browser {
     pub(crate) fn follow_outside_renames(
         &self,
         folder: &Path,
-        photos: &[Photo],
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         let Some(index) = crate::app::cache_folder().map(|cache| index_path(&cache, folder)) else {
             return;
         };
-        let listed: Vec<Listed> = photos
-            .iter()
-            .map(|photo| Listed {
-                name: photo.name.clone(),
-                size: photo.size,
-                modified_ns: u64::try_from(photo.modified_ns).unwrap_or(u64::MAX),
-            })
-            .collect();
         let folder = folder.to_path_buf();
         let followed = cx.background_executor().spawn({
             let folder = folder.clone();
-            async move { reconcile(&folder, &listed, &index, crate::info::captured_at) }
+            async move {
+                // Every file, not the grid's tiles: a RAW's JPEG is renamed on its own.
+                let listed: Vec<Listed> = crate::library::files(&folder)
+                    .unwrap_or_default()
+                    .iter()
+                    .map(|photo| Listed {
+                        name: photo.name.clone(),
+                        size: photo.size,
+                        modified_ns: u64::try_from(photo.modified_ns).unwrap_or(u64::MAX),
+                    })
+                    .collect();
+                reconcile(&folder, &listed, &index, crate::info::captured_at)
+            }
         });
         cx.spawn_in(window, async move |this, cx| {
             let applied = followed.await;
@@ -335,8 +337,21 @@ impl Browser {
             }
             let _ = this.update_in(cx, |this, window, cx| {
                 let still_open = this.folder.as_deref() == Some(folder.as_path());
-                if still_open && this.mode != Mode::Edit && !this.grid_menu.changing_files() {
-                    this.open(&folder, window, cx);
+                if !still_open || this.mode == Mode::Edit || this.grid_menu.changing_files() {
+                    return;
+                }
+                let mode = this.mode;
+                let shown = this
+                    .selection
+                    .cursor()
+                    .and_then(|index| this.photos.get(index))
+                    .map(|photo| photo.path.clone());
+                this.open(&folder, window, cx);
+                let kept = shown
+                    .and_then(|path| this.photos.iter().position(|listed| listed.path == path));
+                if let Some(index) = kept {
+                    this.select(index, window, cx);
+                    this.show(mode, cx);
                 }
             });
         })

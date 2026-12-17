@@ -145,6 +145,16 @@ fn fits(slot: &Option<Live>, edge: u32, phase: Phase) -> bool {
     })
 }
 
+/// The long edge to develop at for `request`. The session binds the whole uncropped
+/// develop as one RGBA f32 buffer, so it is held to what the device binds.
+fn held_edge(ctx: &GpuContext, source: &Source, request: &Request) -> u32 {
+    let bytes = u64::from(ctx.device.limits().max_storage_buffer_binding_size);
+    source.held_edge(
+        source.viewport_edge(&request.model, request.viewport),
+        bytes / 16,
+    )
+}
+
 /// The phase's session at `edge`, opened (or reopened) as needed. `None` when cancelled.
 fn live<'a>(
     ctx: &GpuContext,
@@ -193,7 +203,7 @@ impl EditorCanvas for CopyBack {
             return Ok(submitted);
         }
         let started = Instant::now();
-        let viewport_edge = self.source.viewport_edge(&request.model, request.viewport);
+        let viewport_edge = held_edge(&self.ctx, &self.source, request);
         let mut edge = request.phase.edge(viewport_edge);
         let (ctx, source) = (&self.ctx, &self.source);
         // Until the fast session is warm, a drag tick renders on the refine session:
@@ -283,7 +293,7 @@ impl EditorCanvas for CopyBack {
         }
         let edge = request
             .phase
-            .edge(self.source.viewport_edge(&request.model, request.viewport));
+            .edge(held_edge(&self.ctx, &self.source, request));
         let slot = match request.phase {
             Phase::Fast => &mut self.fast,
             Phase::Refine => &mut self.refine,
