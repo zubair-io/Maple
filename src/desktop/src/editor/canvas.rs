@@ -1,7 +1,7 @@
 //! The one interface the editor draws through. A backend develops the photo for a
 //! request and hands back frames GPUI can paint; how the pixels reach the window
-//! (read back to the CPU today, a shared surface on the zero-copy backends of
-//! #6518–#6520) stays behind it.
+//! (read back to the CPU, or on macOS a surface the window draws without a copy)
+//! stays behind it.
 use std::{path::Path, sync::Arc, time::Instant};
 
 use gpui::RenderImage;
@@ -71,8 +71,37 @@ pub struct FrameTimes {
     pub unpad_ms: f64,
 }
 
+/// How a frame's pixels reach the window.
+#[derive(Clone)]
+pub enum Pixels {
+    /// Read back to the CPU and uploaded by GPUI.
+    Image(Arc<RenderImage>),
+    /// Drawn by the window straight from the develop chain's texture.
+    #[cfg(target_os = "macos")]
+    Surface(super::surface::Surface),
+}
+
+impl Pixels {
+    pub fn image(&self) -> Option<&Arc<RenderImage>> {
+        match self {
+            Self::Image(image) => Some(image),
+            #[cfg(target_os = "macos")]
+            Self::Surface(_) => None,
+        }
+    }
+
+    /// The image GPUI holds for this frame, to free once it is replaced.
+    pub fn into_image(self) -> Option<Arc<RenderImage>> {
+        match self {
+            Self::Image(image) => Some(image),
+            #[cfg(target_os = "macos")]
+            Self::Surface(_) => None,
+        }
+    }
+}
+
 pub struct Frame {
-    pub image: Arc<RenderImage>,
+    pub pixels: Pixels,
     pub size: (u32, u32),
     pub phase: Phase,
     pub generation: u64,
@@ -91,7 +120,7 @@ impl Frame {
         let buffer = image::RgbaImage::from_raw(size.0, size.1, bgra)
             .ok_or("Frame bytes do not match its size")?;
         Ok(Self {
-            image: Arc::new(RenderImage::new(vec![image::Frame::new(buffer)])),
+            pixels: Pixels::Image(Arc::new(RenderImage::new(vec![image::Frame::new(buffer)]))),
             size,
             phase: request.phase,
             generation: request.generation,
