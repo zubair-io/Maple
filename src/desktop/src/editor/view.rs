@@ -12,8 +12,8 @@ use gpui::{
 };
 
 use super::{
-    chrome::controls_width, pointer::pointer_layer, render::Delivered, Closing, Editor, Event,
-    Opened, State,
+    canvas::Pixels, chrome::controls_width, pointer::pointer_layer, render::Delivered, Closing,
+    Editor, Event, Opened, State,
 };
 use crate::{
     app::{free, Browser, Mode, Preview},
@@ -88,7 +88,13 @@ impl Browser {
                 "editor: {}: left without saving",
                 editor.photo.name
             ));
-            free(window, editor.shown.take().map(|(image, _)| image));
+            free(
+                window,
+                editor
+                    .shown
+                    .take()
+                    .and_then(|(pixels, _)| pixels.into_image()),
+            );
         }
         self.return_to_preview(cx);
         cx.notify();
@@ -124,7 +130,13 @@ impl Browser {
             Closing::Done(None) => {}
         }
         if let Some(mut editor) = self.editor.take() {
-            free(window, editor.shown.take().map(|(image, _)| image));
+            free(
+                window,
+                editor
+                    .shown
+                    .take()
+                    .and_then(|(pixels, _)| pixels.into_image()),
+            );
         }
         true
     }
@@ -225,7 +237,11 @@ impl Browser {
                 .into_any_element()
         };
         let body = match (&editor.shown, &editor.state, standin) {
-            (Some((image, _)), _, _) => {
+            #[cfg(target_os = "macos")]
+            (Some((Pixels::Surface(surface), _)), _, _) => {
+                surface.clone().element(editor.shown_size)
+            }
+            (Some((Pixels::Image(image), _)), _, _) => {
                 let size = image.size(0);
                 let frame = (size.width.0.max(0) as u32, size.height.0.max(0) as u32);
                 match placement(frame, canvas_px) {

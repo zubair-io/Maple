@@ -219,8 +219,28 @@ impl GpuPreview {
         model: &AdjustmentModel,
         cancel: &CancelToken,
     ) -> Result<bool, String> {
-        if cancel.is_cancelled() {
+        let Some(developed) = self.develop(ctx, raw, bytes, ext, model, cancel)? else {
             return Ok(false);
+        };
+        self.present_into(ctx, developed, &self.target)?;
+        Ok(true)
+    }
+
+    /// Runs the chain without presenting it: `None` for a superseded render. The
+    /// frame goes to [`Self::target`] or, through [`Self::present_into`], to a
+    /// texture of the caller's the size of `target()`, such as one the window
+    /// draws without a copy.
+    pub fn develop(
+        &mut self,
+        ctx: &GpuContext,
+        raw: &RawImage,
+        bytes: &[u8],
+        ext: &str,
+        model: &AdjustmentModel,
+        cancel: &CancelToken,
+    ) -> Result<Option<Developed>, String> {
+        if cancel.is_cancelled() {
+            return Ok(None);
         }
         Self::validate(model)?;
         let ae = self.profile.effective_ae(model);
@@ -237,7 +257,7 @@ impl GpuPreview {
                 cancel,
             )?
             else {
-                return Ok(false);
+                return Ok(None);
             };
             // The replaced session's plane moves to its replacement, so a prefix drag creates none.
             if !replacement.session.adopt_resume_cut(&self.session) {
@@ -267,15 +287,31 @@ impl GpuPreview {
             .session
             .render_chain_to_f32(ctx, &self.profile.inputs, cancel)?
         else {
-            return Ok(false);
+            return Ok(None);
         };
-        let transform = present_geometry(raw.orientation, self.session.dims(), model);
+        let geometry = present_geometry(raw.orientation, self.session.dims(), model);
         if cancel.is_cancelled() {
-            return Ok(false);
+            return Ok(None);
         }
-        self.target.present(ctx, &self.session, index, transform)?;
-        Ok(true)
+        Ok(Some(Developed { index, geometry }))
     }
+
+    /// Presents a [`Self::develop`]ed frame into `target`, which must be `target()`'s size.
+    pub fn present_into(
+        &self,
+        ctx: &GpuContext,
+        developed: Developed,
+        target: &PresentTexture,
+    ) -> Result<(), String> {
+        target.present(ctx, &self.session, developed.index, developed.geometry)
+    }
+}
+
+/// A chain output [`GpuPreview::develop`] left ready to present.
+#[derive(Clone, Copy, Debug)]
+pub struct Developed {
+    index: usize,
+    geometry: PresentGeometry,
 }
 
 /// The display → sensor transform for the present pass. An identity
