@@ -313,11 +313,11 @@ fn build_with_storage(
         // empty-grid case) is the composition builder's skip gate; the key is
         // 0 alongside it so a no-look chain never carries a stale identity.
         film_strength: model.film_strength,
-        portra: crate::portra400::Settings::from_model(model).map(|stock| raw_gpu::PortraView {
-            table: crate::portra400::stocks::table(stock.code),
-            strength: stock.strength,
-            grain_gain: stock.gain(),
-        }),
+        portra: film_view(
+            crate::portra400::stocks::code(&model.film_look).unwrap_or_default(),
+            model.film_strength,
+            model.film_grain,
+        ),
         film_lut_size: film_lut.map(|l| l.size as u32).unwrap_or(0),
         film_lut_key: if film_lut.is_some() { film_lut_key } else { 0 },
         film_lut_data: film_lut.map(|l| l.data.clone()).unwrap_or_default().into(),
@@ -392,4 +392,21 @@ pub fn update_chain_inputs(model: &AdjustmentModel, inputs: &mut FullChainInputs
     replacement.scope = inputs.scope;
     replacement.mask_orientation = inputs.mask_orientation;
     *inputs = replacement;
+}
+
+/// Translate the catalog selection into the same shader parameters for native and web.
+pub fn film_view(code: u32, strength: f32, grain: f32) -> Option<raw_gpu::PortraView> {
+    crate::portra400::stocks::id(code)?;
+    (strength > 0.0).then(|| {
+        let stock = crate::portra400::Settings {
+            code,
+            strength: (strength / 100.0).min(1.0),
+            grain,
+        };
+        raw_gpu::PortraView {
+            table: crate::portra400::stocks::table(code),
+            strength: stock.strength,
+            grain_gain: stock.gain(),
+        }
+    })
 }
