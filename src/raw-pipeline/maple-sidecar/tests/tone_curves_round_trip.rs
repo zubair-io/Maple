@@ -155,3 +155,39 @@ fn a_redrawn_curve_writes_the_canonical_bytes() {
     redrawn.model.tone_curve_luma = document.model.tone_curve_luma.clone();
     assert_eq!(redrawn.serialize().unwrap(), kept);
 }
+
+#[test]
+fn clearing_the_first_curve_while_drawing_another_saves() {
+    let folder = tempfile::tempdir().unwrap();
+    let photo = folder.path().join("a.dng");
+    let (mut store, mut document) = SidecarStore::open(&photo).unwrap();
+    document.model.tone_curve_luma = bent();
+    store.save(&document).unwrap();
+    let (mut store, mut reopened) = SidecarStore::open(&photo).unwrap();
+    reopened.model.tone_curve_luma = ToneCurve::default();
+    reopened.model.tone_curve_red = bent();
+    store.save(&reopened).unwrap();
+    let written = fs::read_to_string(folder.path().join("a.xmp")).unwrap();
+    assert!(
+        !written.contains("<papp:SceneLinearToneCurve>"),
+        "{written}"
+    );
+    let read = SidecarDocument::parse(&written).unwrap().model;
+    assert!(read.tone_curve_luma.is_identity());
+    assert_eq!(read.tone_curve_red, bent());
+}
+
+#[test]
+fn a_curve_uses_the_documents_own_rdf_prefix() {
+    let source = "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n  <r:RDF xmlns:r=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n    <r:Description r:about=\"\">\n      <dc:title xmlns:dc=\"http://purl.org/dc/elements/1.1/\">kept</dc:title>\n    </r:Description>\n  </r:RDF>\n</x:xmpmeta>\n";
+    let mut document = SidecarDocument::parse(source).unwrap();
+    document.model.tone_curve_luma = bent();
+    let written = document.serialize().unwrap();
+    assert!(
+        written.contains("<r:Seq>") && !written.contains("rdf:"),
+        "{written}"
+    );
+    assert!(written.contains(">kept</dc:title>"), "{written}");
+    let read = SidecarDocument::parse(&written).unwrap();
+    assert_eq!(read.model.tone_curve_luma, bent());
+}
