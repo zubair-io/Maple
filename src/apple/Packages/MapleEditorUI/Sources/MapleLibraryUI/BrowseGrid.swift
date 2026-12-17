@@ -225,7 +225,9 @@ public struct BrowseGrid: View {
         ScrollViewReader { proxy in
           Group {
             #if os(macOS)
-              if useRustGrid {
+              // Photos pages in as cells appear; the Rust grid has no such
+              // callback yet, so a Photos library keeps the SwiftUI grid.
+              if useRustGrid && !(vm.currentSource is PhotoKitSource) {
                 rustGrid(visibleAssets: visibleAssets)
               } else {
                 scrollGrid(visibleAssets: visibleAssets, visibleIDs: visibleIDs)
