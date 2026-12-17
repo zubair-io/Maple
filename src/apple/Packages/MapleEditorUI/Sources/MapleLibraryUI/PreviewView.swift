@@ -32,8 +32,8 @@
 // current folder's assets, wrapping. Pure selection logic lives in
 // `PreviewView+VM.swift` and is unit-tested.
 
-import MapleLibrary
 import MapleCanvasUI
+import MapleLibrary
 import MapleTheme
 import MapleUI
 import SwiftUI
@@ -114,9 +114,6 @@ public struct PreviewView: View {
   @State private var infoSession: EditSession?
   /// Kept above the adaptive rail so folding to compact and reopening does
   /// not reset its mode or either scroll position.
-  @State private var showsNavigationList = false
-  @State private var railThumbnailPosition: AssetRef.ID?
-  @State private var railListPosition: AssetRef.ID?
   /// Finger travel of the pull-down (iPhone) — the still follows it.
   @State private var plainPullTranslation: CGSize = .zero
   /// The photo area at rest, in window space (`photoAreaAtRestReporter`).
@@ -225,17 +222,18 @@ public struct PreviewView: View {
           .background(photoAreaAtRestReporter(inset: Self.photoAreaInset(isWide: isWide)))
 
         if isWide {
-          PreviewNavigationRail(
+          // The editor's rail, placed as the editor places it, so it does
+          // not change when the user taps Edit.
+          AssetFilmstripRail(
             assets: assets,
             activeID: asset.id,
             source: source,
-            showsList: $showsNavigationList,
-            thumbnailPosition: $railThumbnailPosition,
-            listPosition: $railListPosition,
+            identifierPrefix: "preview",
             onSelect: onSelectAsset
           )
           .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-          .padding(.leading, 12)
+          .padding(.leading, MuiFilmstripRailMetrics.leadingInset)
+          .ignoresSafeArea(edges: .bottom)
           .opacity(chromeOpacity)
         }
       }

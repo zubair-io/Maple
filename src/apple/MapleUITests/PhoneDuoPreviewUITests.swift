@@ -89,7 +89,7 @@ import XCTest
       let width = app.otherElements["preview-view"].frame.width
       let wide = width >= 600
       XCTAssertEqual(
-        app.otherElements["preview-navigation-rail"].exists, wide,
+        app.descendants(matching: .any)["preview-filmstrip-rail"].exists, wide,
         "Navigation rail at \(width)pt", file: file, line: line)
       XCTAssertEqual(
         app.descendants(matching: .any)["editor-filmstrip"].exists, !wide,
