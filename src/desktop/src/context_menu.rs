@@ -35,6 +35,7 @@ pub(crate) struct GridMenu {
     pub(crate) naming: crate::photo_naming::PhotoNaming,
     pub(crate) moving: crate::photo_moving::PhotoMoving,
     pub(crate) batch: Option<crate::batch_rename_sheet::BatchRename>,
+    pub(crate) trash_browser: Option<crate::trash_browser::TrashBrowser>,
 }
 
 impl GridMenu {
@@ -45,6 +46,10 @@ impl GridMenu {
             || self.naming.busy()
             || self.moving.busy()
             || self.batch.as_ref().is_some_and(|batch| batch.busy())
+            || self
+                .trash_browser
+                .as_ref()
+                .is_some_and(|browser| browser.busy())
     }
 
     /// True while a sheet or a dialog waits for an answer and holds the keys.
@@ -53,6 +58,7 @@ impl GridMenu {
             || self.naming.asking()
             || self.moving.asking()
             || self.batch.is_some()
+            || self.trash_browser.is_some()
     }
 }
 
@@ -255,10 +261,13 @@ impl Browser {
             Mode::Edit => Mode::Preview,
             mode => mode,
         };
+        let root = self.tree.root_of(&folder);
         self.grid_menu.trashing = Some(cx.spawn_in(window, async move |this, cx| {
             let outcome = cx
                 .background_executor()
-                .spawn(async move { trash::send(&finder::with_companions(&targets)) })
+                .spawn(
+                    async move { trash::send(&finder::with_companions(&targets), root.as_deref()) },
+                )
                 .await;
             for failure in &outcome.failures {
                 diag::log(format!("trash: {failure}"));

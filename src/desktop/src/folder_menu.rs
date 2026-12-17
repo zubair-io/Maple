@@ -1,7 +1,8 @@
 //! The sidebar's right-click menu on a folder, as the Mac's `FolderTreeRow`: New Folder
 //! and Rename after asking for a name, Move to Trash after a confirmation, Reveal in
 //! Finder, and Remove from list on a saved folder; with photos chosen, Move Selected Here
-//! and Copy Selected Here lead it, and a folder inside a saved one has Move Folder to….
+//! and Copy Selected Here lead it, a folder inside a saved one has Move Folder to…, and a
+//! saved folder with a trash of Maple's own has Show Trash….
 use std::path::{Path, PathBuf};
 
 use gpui::{prelude::*, AnyElement, Context, MouseDownEvent, Pixels, Point, Task, Window};
@@ -12,16 +13,18 @@ use crate::{
     diag, finder,
     folder_moving::{self, FolderMoving},
     folder_naming::{Kind, Naming},
-    folders,
+    folders, maple_trash,
     overlays::{self, Dialog},
     photo_moving::{COPY_LABEL, MOVE_LABEL},
     relocate::Transfer,
-    trash,
+    trash, trash_browser,
 };
 
 #[derive(Default)]
 pub(crate) struct FolderMenu {
     open: Option<(PathBuf, Point<Pixels>)>,
+    /// The open menu's folder is a saved one with a trash of Maple's own.
+    has_trash: bool,
     confirming: Option<PathBuf>,
     trashing: Option<Task<()>>,
     pub(crate) naming: Option<Naming>,
@@ -55,6 +58,7 @@ enum Item {
     Rename,
     MoveFolder,
     Trash,
+    ShowTrash,
     Reveal,
     Remove,
 }
@@ -68,6 +72,7 @@ impl Item {
             Item::Rename => "Rename\u{2026}",
             Item::MoveFolder => folder_moving::LABEL,
             Item::Trash => trash::LABEL,
+            Item::ShowTrash => trash_browser::LABEL,
             Item::Reveal => finder::REVEAL_LABEL,
             Item::Remove => "Remove from list",
         }
@@ -111,6 +116,8 @@ impl Browser {
     ) {
         self.close_menus();
         self.grid_menu.folders.open = Some((folder.to_path_buf(), event.position));
+        self.grid_menu.folders.has_trash =
+            self.tree.is_root(folder) && maple_trash::folder_of(folder).is_dir();
         cx.notify();
     }
 
@@ -128,6 +135,7 @@ impl Browser {
             Item::Rename => self.ask_for_name(Kind::Rename, folder, window, cx),
             Item::MoveFolder => self.begin_folder_move(folder, window, cx),
             Item::Trash => self.grid_menu.folders.confirming = Some(folder.to_path_buf()),
+            Item::ShowTrash => self.show_trash(folder, window, cx),
             Item::Reveal => finder::reveal(&[folder.to_path_buf()], cx),
             Item::Remove => {
                 if self.tree.remove_root(folder) {
@@ -178,11 +186,7 @@ impl Browser {
     }
 
     fn trash_folder(&mut self, folder: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        if self.grid_menu.folders.busy()
-            || self.grid_menu.trashing.is_some()
-            || self.grid_menu.naming.busy()
-            || self.grid_menu.moving.busy()
-        {
+        if self.grid_menu.changing_files() {
             return;
         }
         if self
@@ -194,12 +198,19 @@ impl Browser {
             cx.notify();
             return;
         }
+        let root = self.tree.root_of(&folder);
         self.grid_menu.folders.trashing = Some(cx.spawn_in(window, async move |this, cx| {
             let moved = cx
                 .background_executor()
                 .spawn({
                     let folder = folder.clone();
-                    async move { trash::system_trash(&folder) }
+                    async move {
+                        trash::system_trash(&folder).or_else(|refused| {
+                            root.and_then(|root| maple_trash::keep_folder(&folder, &root).ok())
+                                .map(|_| ())
+                                .ok_or(refused)
+                        })
+                    }
                 })
                 .await;
             let _ = this.update_in(cx, |this, window, cx| {
@@ -257,6 +268,7 @@ impl Browser {
                     (Item::Rename, true),
                     (Item::MoveFolder, !self.tree.is_root(&folder)),
                     (Item::Trash, true),
+                    (Item::ShowTrash, self.grid_menu.folders.has_trash),
                     (Item::Reveal, true),
                     (Item::Remove, self.tree.is_root(&folder)),
                 ];
@@ -322,6 +334,7 @@ impl Browser {
             .chain(self.photo_moving_sheet(window, cx))
             .chain(self.folder_moving_sheet(window, cx))
             .chain(self.batch_rename_sheet(window, cx))
+            .chain(self.trash_browser_sheet(window, cx))
             .collect()
     }
 }

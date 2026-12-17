@@ -2,7 +2,8 @@
 //! (`LocalFileOperations+Trash`): the photo goes to the system's own trash, with the edit
 //! files only it reads (its sidecar, workflow variants and conflict copies). While another
 //! photo of the same name still reads them they stay, and the trash gets copies.
-//! Nothing here deletes: a file the system trash refuses stays where it is.
+//! Nothing here deletes: a file the system trash refuses goes to Maple's own trash on its
+//! saved folder (`maple_trash`), and stays where it is when that refuses it too.
 use std::{
     collections::{BTreeMap, BTreeSet, HashSet},
     path::{Path, PathBuf},
@@ -47,12 +48,17 @@ pub(crate) fn sidecar_stem(photo_name: &str) -> Option<String> {
     Some(sidecar_name(photo_name)?.strip_suffix(".xmp")?.to_owned())
 }
 
+/// A copy in flight under a staging name, which no listing shows.
+pub(crate) fn is_staging(name: &str) -> bool {
+    STAGING_NAME.is_match(name)
+}
+
 /// A file that can own edits: a photo the grid lists, or a video, whose sidecar keeps the
 /// whole name. Hidden files and staging copies in flight are neither.
 pub(crate) fn owns_edits(name: &str) -> bool {
     let video = || sidecar_name(name).is_some_and(|sidecar| sidecar == format!("{name}.xmp"));
     !name.starts_with('.')
-        && !STAGING_NAME.is_match(name)
+        && !is_staging(name)
         && (media_kind(Path::new(name)).is_some() || video())
 }
 
@@ -140,24 +146,39 @@ pub(crate) fn system_trash(path: &Path) -> Result<(), String> {
     moved.map_err(|error| error.to_string())
 }
 
-/// Sends `photos` to the system trash, then the edit files each one leaves unread.
-pub fn send(photos: &[PathBuf]) -> Outcome {
-    send_with(photos, system_trash)
+/// Sends `photos` to the system trash, then the edit files each one leaves unread. A
+/// photo the system trash refuses goes to Maple's own under `root`, edit files included.
+pub fn send(photos: &[PathBuf], root: Option<&Path>) -> Outcome {
+    send_with(photos, system_trash, |photo| {
+        let root = root.ok_or("no saved folder")?;
+        crate::maple_trash::keep(photo, root).map(|_| ())
+    })
 }
 
-fn send_with(photos: &[PathBuf], mut trash: impl FnMut(&Path) -> Result<(), String>) -> Outcome {
+fn send_with(
+    photos: &[PathBuf],
+    mut trash: impl FnMut(&Path) -> Result<(), String>,
+    mut keep: impl FnMut(&Path) -> Result<(), String>,
+) -> Outcome {
     let mut outcome = Outcome::default();
+    let mut in_system_trash = Vec::new();
     let mut seen = HashSet::new();
     for photo in photos.iter().filter(|photo| seen.insert(photo.as_path())) {
         match trash(photo) {
-            Ok(()) => outcome.trashed.push(photo.clone()),
-            Err(error) => outcome
-                .failures
-                .push(format!("{}: {error}", display_name(photo))),
+            Ok(()) => in_system_trash.push(photo.clone()),
+            Err(error) => match keep(photo) {
+                Ok(()) => outcome.trashed.push(photo.clone()),
+                Err(kept) => {
+                    crate::diag::log(format!("trash: {}: {kept}", photo.display()));
+                    outcome
+                        .failures
+                        .push(format!("{}: {error}", display_name(photo)));
+                }
+            },
         }
     }
-    let stems_by_folder = outcome
-        .trashed
+    outcome.trashed.extend(in_system_trash.iter().cloned());
+    let stems_by_folder = in_system_trash
         .iter()
         .filter_map(|photo| {
             let stem = sidecar_stem(&photo.file_name()?.to_string_lossy())?;
@@ -257,10 +278,14 @@ mod tests {
 
         fn trash(&self, names: &[&str]) -> Outcome {
             let photos: Vec<PathBuf> = names.iter().map(|name| self.path(name)).collect();
-            send_with(&photos, |path| {
-                std::fs::rename(path, self.bin.path().join(path.file_name().unwrap()))
-                    .map_err(|error| error.to_string())
-            })
+            send_with(
+                &photos,
+                |path| {
+                    std::fs::rename(path, self.bin.path().join(path.file_name().unwrap()))
+                        .map_err(|error| error.to_string())
+                },
+                no_trash_of_our_own,
+            )
         }
 
         fn left(&self) -> Vec<String> {
@@ -270,6 +295,10 @@ mod tests {
         fn binned(&self) -> Vec<String> {
             sorted(file_names(self.bin.path()).unwrap())
         }
+    }
+
+    fn no_trash_of_our_own(_: &Path) -> Result<(), String> {
+        Err("no saved folder".into())
     }
 
     fn sorted(mut names: Vec<String>) -> Vec<String> {
@@ -327,16 +356,35 @@ mod tests {
     fn a_photo_the_trash_refuses_keeps_its_edits() {
         let folder = Folder::with(&["IMG_1.dng", "IMG_1.xmp", "IMG_2.dng", "IMG_2.xmp"]);
         let photos = [folder.path("IMG_1.dng"), folder.path("IMG_2.dng")];
-        let outcome = send_with(&photos, |path| {
+        let refusing = |path: &Path| {
             if path.file_name().unwrap() == "IMG_1.dng" {
                 return Err("no trash on this volume".into());
             }
             std::fs::rename(path, folder.bin.path().join(path.file_name().unwrap()))
                 .map_err(|error| error.to_string())
-        });
+        };
+        let outcome = send_with(&photos, refusing, no_trash_of_our_own);
         assert_eq!(outcome.trashed, [folder.path("IMG_2.dng")]);
         assert_eq!(outcome.failures, ["IMG_1.dng: no trash on this volume"]);
         assert_eq!(folder.left(), ["IMG_1.dng", "IMG_1.xmp"]);
+    }
+
+    #[test]
+    fn a_photo_the_system_trash_refuses_goes_to_maples_own_with_its_edits() {
+        let folder = Folder::with(&["IMG_1.dng", "IMG_1.xmp", "IMG_1.jpg"]);
+        let outcome = send_with(
+            &[folder.path("IMG_1.dng")],
+            |_| Err("no trash on this volume".into()),
+            |photo| crate::maple_trash::keep(photo, folder.folder.path()).map(|_| ()),
+        );
+        assert_eq!(outcome.trashed, [folder.path("IMG_1.dng")]);
+        assert!(outcome.failures.is_empty());
+        assert_eq!(folder.left(), ["IMG_1.jpg", "IMG_1.xmp"]);
+        let kept = crate::maple_trash::folder_of(folder.folder.path());
+        assert_eq!(
+            sorted(file_names(&kept).unwrap()),
+            ["IMG_1.dng", "IMG_1.xmp"]
+        );
     }
 
     #[test]
