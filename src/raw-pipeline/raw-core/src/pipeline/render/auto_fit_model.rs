@@ -197,9 +197,9 @@ mod tests {
     }
 
     /// #5791: the share is measured on the preview as extracted, before the
-    /// proxy shrink, so the GPU proxy fit and the CPU render (which pairs
-    /// the unshrunk preview) develop at one scale. On this frame the shrink
-    /// alone moves a 70% preview's reading from 75 to the full correction.
+    /// fit's shrink, so fits of every size develop at one scale. On this frame
+    /// the shrink alone moves a 70% preview's reading from 75 to the full
+    /// correction.
     #[test]
     fn the_share_is_measured_before_the_proxy_shrink() {
         use crate::image::CfaPattern;

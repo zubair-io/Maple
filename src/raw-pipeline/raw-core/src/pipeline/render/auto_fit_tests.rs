@@ -2,7 +2,7 @@
 //! sibling file so `auto_fit.rs` stays under the 600-LOC hard budget. Test
 //! contents were moved verbatim.
 
-use super::super::auto_fit_model::fit_develop_model;
+use super::super::auto_fit_model::{fit_develop_model, fit_develop_model_for};
 use super::*;
 use crate::types::adjustment::AutoExposureMode;
 
@@ -362,4 +362,35 @@ fn standalone_fit_proxies_every_sensor_to_the_proxy_edge_3510() {
     // A body whose embedded JPEG is smaller than the proxy fits at its size.
     assert_eq!(auto_fit_max_long_edge(&preview(960, 640)), 960);
     assert_eq!(auto_fit_max_long_edge(&preview(1536, 1024)), 1536);
+}
+
+/// #6632: a render-size fit pairs the embedded preview shrunk to its own
+/// develop, so its cost follows the render and not the size of the JPEG.
+#[test]
+fn a_render_size_fit_pairs_the_preview_at_its_own_size() {
+    use crate::image::CfaPattern;
+    use crate::view::auto_profile::preview_vignetting::tests::{frame, preview};
+
+    let _guard = auto_profile::cache::test_lock();
+    let raw = frame(CfaPattern::Rggb);
+    let embedded = preview(&raw, 1.0);
+    let edge = embedded.image.width().max(embedded.image.height()) / 2;
+    let shrunk = downsample_preview_for_fit(embedded.clone(), Some(edge));
+    assert_eq!(shrunk.image.width().max(shrunk.image.height()), edge);
+    let pinned = fit_develop_model_for(&AdjustmentModel::default(), &raw, Some(&embedded));
+    let fit = |paired: ExtractedPreview| {
+        fit_artifacts_from_pinned_develop(
+            &raw,
+            &pinned,
+            RenderQuality::Amaze,
+            Some(edge),
+            Some(paired),
+            None,
+            None,
+            None,
+        )
+    };
+    let fitted = fit(embedded);
+    assert!(fitted.1.is_some(), "the synthetic frame must fit");
+    assert_eq!(fitted, fit(shrunk));
 }
