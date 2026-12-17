@@ -1,6 +1,7 @@
-//! The sidebar's right-click menu on a folder, as the Mac's `FolderTreeRow`: Move to
-//! Trash after a confirmation, Reveal in Finder, and Remove from list on a saved folder.
-//! The Mac's New Folder, Rename and Move Folder aren't here yet (#6492).
+//! The sidebar's right-click menu on a folder, as the Mac's `FolderTreeRow`: New Folder
+//! and Rename after asking for a name, Move to Trash after a confirmation, Reveal in
+//! Finder, and Remove from list on a saved folder. The Mac's Move Folder isn't here
+//! yet (#6492).
 use std::path::{Path, PathBuf};
 
 use gpui::{prelude::*, AnyElement, Context, MouseDownEvent, Pixels, Point, Task, Window};
@@ -8,8 +9,10 @@ use gpui::{prelude::*, AnyElement, Context, MouseDownEvent, Pixels, Point, Task,
 use crate::{
     app::{Browser, Mode},
     commands::{ASKING_CONTEXT, CONTEXT},
-    diag, finder, folders,
-    overlays::{self, Confirm},
+    diag, finder,
+    folder_naming::{Kind, Naming},
+    folders,
+    overlays::{self, Dialog},
     trash,
 };
 
@@ -18,6 +21,8 @@ pub(crate) struct FolderMenu {
     open: Option<(PathBuf, Point<Pixels>)>,
     confirming: Option<PathBuf>,
     trashing: Option<Task<()>>,
+    pub(crate) naming: Option<Naming>,
+    pub(crate) renaming: Option<Task<()>>,
 }
 
 impl FolderMenu {
@@ -26,14 +31,21 @@ impl FolderMenu {
         self.confirming = None;
     }
 
-    /// True while the confirmation waits for an answer.
+    /// True while a folder is on its way to the trash, being made or being renamed.
+    pub(crate) fn busy(&self) -> bool {
+        self.trashing.is_some() || self.renaming.is_some()
+    }
+
+    /// True while a confirmation or a name waits for an answer.
     pub(crate) fn asking(&self) -> bool {
-        self.confirming.is_some()
+        self.confirming.is_some() || self.naming.is_some()
     }
 }
 
 #[derive(Clone, Copy)]
 enum Item {
+    NewFolder,
+    Rename,
     Trash,
     Reveal,
     Remove,
@@ -42,6 +54,8 @@ enum Item {
 impl Item {
     fn label(self) -> &'static str {
         match self {
+            Item::NewFolder => "New Folder",
+            Item::Rename => "Rename\u{2026}",
             Item::Trash => trash::LABEL,
             Item::Reveal => finder::REVEAL_LABEL,
             Item::Remove => "Remove from list",
@@ -49,7 +63,7 @@ impl Item {
     }
 }
 
-fn name_of(folder: &Path) -> String {
+pub(crate) fn name_of(folder: &Path) -> String {
     folder.file_name().map_or_else(
         || folder.display().to_string(),
         |name| name.to_string_lossy().into_owned(),
@@ -97,6 +111,8 @@ impl Browser {
         cx: &mut Context<Self>,
     ) {
         match item {
+            Item::NewFolder => self.ask_for_name(Kind::New, folder, window, cx),
+            Item::Rename => self.ask_for_name(Kind::Rename, folder, window, cx),
             Item::Trash => self.grid_menu.folders.confirming = Some(folder.to_path_buf()),
             Item::Reveal => finder::reveal(&[folder.to_path_buf()], cx),
             Item::Remove => {
@@ -148,7 +164,7 @@ impl Browser {
     }
 
     fn trash_folder(&mut self, folder: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        if self.grid_menu.folders.trashing.is_some() || self.grid_menu.trashing.is_some() {
+        if self.grid_menu.folders.busy() || self.grid_menu.trashing.is_some() {
             return;
         }
         if self
@@ -213,10 +229,17 @@ impl Browser {
             .open
             .clone()
             .map(|(folder, position)| {
+                let all = [
+                    Item::NewFolder,
+                    Item::Rename,
+                    Item::Trash,
+                    Item::Reveal,
+                    Item::Remove,
+                ];
                 let listed = if self.tree.is_root(&folder) {
-                    &[Item::Trash, Item::Reveal, Item::Remove][..]
+                    &all[..]
                 } else {
-                    &[Item::Trash, Item::Reveal][..]
+                    &all[..4]
                 };
                 let items = listed
                     .iter()
@@ -255,12 +278,15 @@ impl Browser {
                     });
                 }
             };
-            let asked = Confirm {
+            let asked = Dialog {
                 title: trash::LABEL.into(),
                 message: confirm_message(&folder).into(),
+                field: None,
                 action: trash::LABEL,
+                destructive: true,
+                enabled: true,
             };
-            overlays::confirm(asked, &self.theme, window, cancel, move |window, cx| {
+            overlays::dialog(asked, &self.theme, window, cancel, move |window, cx| {
                 let _ = browser.update(cx, |this, cx| {
                     this.grid_menu.folders.confirming = None;
                     this.trash_folder(folder.clone(), window, cx);
@@ -269,7 +295,10 @@ impl Browser {
             })
             .into_any_element()
         });
-        menu.into_iter().chain(dialog).collect()
+        menu.into_iter()
+            .chain(dialog)
+            .chain(self.naming_dialog(window, cx))
+            .collect()
     }
 }
 

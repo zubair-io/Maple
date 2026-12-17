@@ -1,9 +1,9 @@
-//! What floats over the window: a right-click menu, and the Mac's `MuiDialog` asking
-//! before something that can't be taken back from inside the app.
+//! What floats over the window: a right-click menu, and the Mac's `MuiDialog`, asking
+//! before something that can't be taken back from inside the app or asking for a name.
 use gpui::{
-    accesskit::Role, anchored, deferred, div, point, prelude::*, px, AnchoredPositionMode, App,
-    BoxShadow, ClickEvent, Deferred, FontWeight, MouseButton, MouseDownEvent, Pixels, Point,
-    SharedString, Window,
+    accesskit::Role, anchored, deferred, div, point, prelude::*, px, AnchoredPositionMode,
+    AnyElement, App, BoxShadow, ClickEvent, Deferred, FontWeight, MouseButton, MouseDownEvent,
+    Pixels, Point, SharedString, Window,
 };
 
 use crate::{
@@ -61,15 +61,18 @@ pub(crate) fn menu(
     )
 }
 
-pub(crate) struct Confirm {
+pub(crate) struct Dialog {
     pub title: SharedString,
     pub message: SharedString,
+    pub field: Option<AnyElement>,
     pub action: &'static str,
+    pub destructive: bool,
+    pub enabled: bool,
 }
 
 /// A click on the scrim cancels, as Cancel does; the caller cancels on Escape.
-pub(crate) fn confirm(
-    asked: Confirm,
+pub(crate) fn dialog(
+    asked: Dialog,
     theme: &Theme,
     window: &Window,
     cancel: impl Fn(&mut Window, &mut App) + Clone + 'static,
@@ -93,7 +96,11 @@ pub(crate) fn confirm(
     let panel = hairline(
         div()
             .id("dialog")
-            .role(Role::AlertDialog)
+            .role(if asked.destructive {
+                Role::AlertDialog
+            } else {
+                Role::Dialog
+            })
             .aria_label(asked.title.clone())
             .w_full()
             .max_w(px(DIALOG_MAX_WIDTH))
@@ -119,6 +126,7 @@ pub(crate) fn confirm(
                     .text_color(theme.ink_muted)
                     .child(asked.message),
             )
+            .children(asked.field)
             .child(
                 div()
                     .flex()
@@ -134,9 +142,22 @@ pub(crate) fn confirm(
                     )
                     .child(
                         button(asked.action)
-                            .bg(theme::ui_token("error_bg"))
-                            .text_color(theme.error_text)
-                            .on_click(move |_, window, cx| confirmed(window, cx)),
+                            .map(|button| {
+                                if asked.destructive {
+                                    button
+                                        .bg(theme::ui_token("error_bg"))
+                                        .text_color(theme.error_text)
+                                } else {
+                                    button.bg(theme::ui_token("primary"))
+                                }
+                            })
+                            .map(|button| {
+                                if asked.enabled {
+                                    button.on_click(move |_, window, cx| confirmed(window, cx))
+                                } else {
+                                    button.opacity(0.5).cursor_default()
+                                }
+                            }),
                     ),
             ),
     );
