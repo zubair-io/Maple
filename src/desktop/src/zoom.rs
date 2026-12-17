@@ -365,7 +365,7 @@ impl Browser {
                 };
                 let context = this.zoom_context(window);
                 let model = this.viewer.zoom.model;
-                match model.wheel_intent(event.modifiers.platform, &context) {
+                match model.wheel_intent(wheel_zooms(event), &context) {
                     WheelIntent::Zoom if y != 0.0 => {
                         this.viewer.zoom.model =
                             model.wheel_zoom(f64::from(y), point(event.position), &context);
@@ -490,6 +490,16 @@ impl Browser {
     }
 }
 
+/// ⌘-scroll zooms on the Mac. Elsewhere Ctrl-scroll does (`platform` is the Windows
+/// key there), and so does a notched mouse wheel alone, which has no pinch to zoom with;
+/// a touchpad's smooth scroll still pans.
+fn wheel_zooms(event: &ScrollEvent) -> bool {
+    if cfg!(target_os = "macos") {
+        return event.modifiers.platform;
+    }
+    event.modifiers.control || matches!(event.delta, ScrollDelta::Lines(_))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -498,5 +508,25 @@ mod tests {
     fn the_badge_reads_whole_percentages() {
         assert_eq!(percent_label(0.184), "18%");
         assert_eq!(percent_label(1.0), "100%");
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    #[test]
+    fn off_the_mac_ctrl_or_a_notched_wheel_zooms_and_a_touchpad_pans() {
+        use gpui::{px, Modifiers};
+
+        let scroll = |delta, modifiers| ScrollEvent {
+            delta,
+            modifiers,
+            ..ScrollEvent::default()
+        };
+        let smooth = || ScrollDelta::Pixels(gpui::point(px(0.0), px(12.0)));
+        assert!(wheel_zooms(&scroll(
+            ScrollDelta::Lines(gpui::point(0.0, 3.0)),
+            Modifiers::default()
+        )));
+        assert!(wheel_zooms(&scroll(smooth(), Modifiers::control())));
+        assert!(!wheel_zooms(&scroll(smooth(), Modifiers::default())));
+        assert!(!wheel_zooms(&scroll(smooth(), Modifiers::command())));
     }
 }
