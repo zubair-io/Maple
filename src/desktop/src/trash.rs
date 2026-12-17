@@ -162,19 +162,12 @@ fn send_with(
 ) -> Outcome {
     let mut outcome = Outcome::default();
     let mut in_system_trash = Vec::new();
+    let mut refused = Vec::new();
     let mut seen = HashSet::new();
     for photo in photos.iter().filter(|photo| seen.insert(photo.as_path())) {
         match trash(photo) {
             Ok(()) => in_system_trash.push(photo.clone()),
-            Err(error) => match keep(photo) {
-                Ok(()) => outcome.trashed.push(photo.clone()),
-                Err(kept) => {
-                    crate::diag::log(format!("trash: {}: {kept}", photo.display()));
-                    outcome
-                        .failures
-                        .push(format!("{}: {error}", display_name(photo)));
-                }
-            },
+            Err(error) => refused.push((photo.clone(), error)),
         }
     }
     outcome.trashed.extend(in_system_trash.iter().cloned());
@@ -218,6 +211,19 @@ fn send_with(
                         crate::diag::log(format!("trash: no copy of {name}: {error}"));
                     }
                 }
+            }
+        }
+    }
+    // Last, so a refused photo that shares edits with one already in the system trash
+    // takes them only after that one got its copy.
+    for (photo, error) in refused {
+        match keep(&photo) {
+            Ok(()) => outcome.trashed.push(photo),
+            Err(kept) => {
+                crate::diag::log(format!("trash: {}: {kept}", photo.display()));
+                outcome
+                    .failures
+                    .push(format!("{}: {error}", display_name(&photo)));
             }
         }
     }
@@ -367,6 +373,30 @@ mod tests {
         assert_eq!(outcome.trashed, [folder.path("IMG_2.dng")]);
         assert_eq!(outcome.failures, ["IMG_1.dng: no trash on this volume"]);
         assert_eq!(folder.left(), ["IMG_1.dng", "IMG_1.xmp"]);
+    }
+
+    #[test]
+    fn a_pair_split_between_the_two_trashes_both_keep_their_edits() {
+        let folder = Folder::with(&["IMG_1.dng", "IMG_1.jpg", "IMG_1.xmp"]);
+        let outcome = send_with(
+            &[folder.path("IMG_1.dng"), folder.path("IMG_1.jpg")],
+            |path| {
+                if path.extension().unwrap() == "jpg" {
+                    return Err("no trash on this volume".into());
+                }
+                std::fs::rename(path, folder.bin.path().join(path.file_name().unwrap()))
+                    .map_err(|error| error.to_string())
+            },
+            |photo| crate::maple_trash::keep(photo, folder.folder.path()).map(|_| ()),
+        );
+        assert_eq!(outcome.trashed.len(), 2);
+        assert!(folder.left().is_empty());
+        assert_eq!(folder.binned(), ["IMG_1.dng", "IMG_1.xmp"]);
+        let kept = crate::maple_trash::folder_of(folder.folder.path());
+        assert_eq!(
+            sorted(file_names(&kept).unwrap()),
+            ["IMG_1.jpg", "IMG_1.xmp"]
+        );
     }
 
     #[test]

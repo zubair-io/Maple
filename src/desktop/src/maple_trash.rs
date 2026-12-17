@@ -315,9 +315,16 @@ pub(crate) fn restore(item: &Path, root: &Path) -> Result<PathBuf, String> {
     for line in &landed.left_behind {
         diag::log(format!("restore: {line}"));
     }
-    unmark(item);
-    if let Some(emptied) = item.parent() {
-        prune(emptied, &folder_of(root));
+    if item.symlink_metadata().is_ok() {
+        // The copy landed but the trashed file couldn't be removed: it keeps its date and
+        // is hidden as restored, so it ages out instead of being restored twice.
+        let restored = item.with_file_name(format!("{}{RESTORED}{}", name_of(item), Day::today()));
+        let _ = fs::create_dir(restored);
+    } else {
+        unmark(item);
+        if let Some(emptied) = item.parent() {
+            prune(emptied, &folder_of(root));
+        }
     }
     Ok(landed.photo)
 }
