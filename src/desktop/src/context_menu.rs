@@ -235,11 +235,7 @@ impl Browser {
             return;
         };
         // The editor holds the photo's sidecar open; trashing waits until it closes.
-        let busy = self.grid_menu.trashing.is_some()
-            || self.grid_menu.folders.asking()
-            || self.grid_menu.naming.asking()
-            || self.grid_menu.naming.busy()
-            || self.grid_menu.moving.busy();
+        let busy = self.grid_menu.changing_files() || self.grid_menu.asking();
         if targets.is_empty() || busy || self.mode == Mode::Edit {
             return;
         }
