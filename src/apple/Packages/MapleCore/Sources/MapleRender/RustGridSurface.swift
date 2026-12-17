@@ -1,0 +1,121 @@
+// RustGridSurface.swift — the shared Rust photo grid (#6600, epic #6556)
+// drawn into a host CAMetalLayer. Layout, selection, what to load next, the
+// tile atlas and drawing all live in `maple-surfaces`; the host scrolls,
+// decodes tiles and hands them back. Main thread only.
+
+import CoreGraphics
+import Foundation
+import QuartzCore
+import RawPipeline
+import os
+
+private let renderLogger = Logger(subsystem: "app.justmaple.aperture", category: "rust-grid")
+
+@MainActor
+public final class RustGridSurface {
+  private let handle: OpaquePointer
+  /// Side, in pixels, of the square RGBA8 tiles `deliver` takes.
+  public let cell: Int
+
+  /// `screenSize` (points) is the largest window the grid will fill; the
+  /// tile atlas holds every tile it can show plus prefetch.
+  public init?(layer: CAMetalLayer, screenSize: CGSize) {
+    guard
+      let handle = maple_grid_create(
+        Unmanaged.passUnretained(layer).toOpaque(),
+        Float(screenSize.width), Float(screenSize.height))
+    else {
+      let message = maple_last_error().map { String(cString: $0) } ?? "unknown error"
+      renderLogger.error("rust grid create failed: \(message, privacy: .public)")
+      return nil
+    }
+    self.handle = handle
+    self.cell = Int(maple_grid_cell(handle))
+  }
+
+  deinit {
+    maple_grid_destroy(handle)
+  }
+
+  public func resize(_ size: CGSize, scale: CGFloat) {
+    maple_grid_resize(handle, Float(size.width), Float(size.height), Float(scale))
+  }
+
+  public func setCount(_ count: Int) {
+    maple_grid_set_count(handle, UInt32(clamping: count))
+  }
+
+  public var scroll: CGFloat {
+    get { CGFloat(maple_grid_scroll(handle)) }
+    set { maple_grid_set_scroll(handle, Float(newValue)) }
+  }
+
+  public var contentHeight: CGFloat { CGFloat(maple_grid_content_height(handle)) }
+
+  /// The next item index to decode, best first, or `nil` when nothing is wanted.
+  public func nextRequest() -> Int? {
+    let id = maple_grid_next_request(handle)
+    return id < 0 ? nil : Int(id)
+  }
+
+  /// `rgba` is `cell` × `cell` RGBA8. Returns whether the grid kept it.
+  @discardableResult
+  public func deliver(_ index: Int, rgba: [UInt8]) -> Bool {
+    rgba.withUnsafeBufferPointer { buffer in
+      maple_grid_deliver(handle, UInt32(index), buffer.baseAddress, UInt(buffer.count)) == 1
+    }
+  }
+
+  public func fail(_ index: Int) {
+    maple_grid_fail(handle, UInt32(index))
+  }
+
+  /// Selects the tile under a viewport point (points); returns its index.
+  public func click(at point: CGPoint) -> Int? {
+    let id = maple_grid_click(handle, Float(point.x), Float(point.y))
+    return id < 0 ? nil : Int(id)
+  }
+
+  public func moveSelection(columns: Int, rows: Int) -> Int? {
+    let id = maple_grid_move_selection(handle, Int32(columns), Int32(rows))
+    return id < 0 ? nil : Int(id)
+  }
+
+  /// Draws if anything changed; returns whether it drew.
+  @discardableResult
+  public func render() -> Bool {
+    let rc = maple_grid_render(handle)
+    if rc < 0 || rc == 99 {
+      let message = maple_last_error().map { String(cString: $0) } ?? "unknown error"
+      renderLogger.error("rust grid render failed: \(message, privacy: .public)")
+    }
+    return rc == 1
+  }
+
+  /// Centre-crops `image` to a `side` × `side` sRGB RGBA8 tile.
+  public nonisolated static func tile(from image: CGImage, side: Int) -> [UInt8]? {
+    guard side > 0, image.width > 0, image.height > 0,
+      let space = CGColorSpace(name: CGColorSpace.sRGB)
+    else { return nil }
+    var pixels = [UInt8](repeating: 0, count: side * side * 4)
+    let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+      guard
+        let context = CGContext(
+          data: buffer.baseAddress, width: side, height: side, bitsPerComponent: 8,
+          bytesPerRow: side * 4, space: space,
+          bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+      else { return false }
+      let fill = CGFloat(side) / CGFloat(min(image.width, image.height))
+      let width = CGFloat(image.width) * fill
+      let height = CGFloat(image.height) * fill
+      context.interpolationQuality = .high
+      context.draw(
+        image,
+        in: CGRect(
+          x: (CGFloat(side) - width) / 2, y: (CGFloat(side) - height) / 2,
+          width: width, height: height))
+      return true
+    }
+    return drawn ? pixels : nil
+  }
+}

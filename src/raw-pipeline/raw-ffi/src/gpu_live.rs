@@ -96,6 +96,30 @@ fn lock_shared() -> std::sync::MutexGuard<'static, Option<GpuShared>> {
         .unwrap_or_else(|poisoned| poisoned.into_inner())
 }
 
+/// Handles on the shared GPU device for a surface that draws on its own (the
+/// photo grid, #6600) without holding the lock while it draws.
+#[cfg(target_vendor = "apple")]
+pub(crate) struct SharedDevice {
+    pub instance: std::sync::Arc<wgpu::Instance>,
+    pub adapter: std::sync::Arc<wgpu::Adapter>,
+    pub device: std::sync::Arc<wgpu::Device>,
+    pub queue: std::sync::Arc<wgpu::Queue>,
+}
+
+/// The shared GPU device, created on first use.
+#[cfg(target_vendor = "apple")]
+pub(crate) fn shared_device() -> Result<SharedDevice, String> {
+    let mut shared = lock_shared();
+    ensure_context(&mut shared)?;
+    let ctx = &shared.as_ref().expect("initialized above").ctx;
+    Ok(SharedDevice {
+        instance: ctx.instance.clone(),
+        adapter: ctx.adapter.clone(),
+        device: ctx.device.clone(),
+        queue: ctx.queue.clone(),
+    })
+}
+
 /// Create the process-wide context on first use (a live open or a capture
 /// refine, whichever comes first).
 fn ensure_context(shared: &mut Option<GpuShared>) -> Result<(), String> {

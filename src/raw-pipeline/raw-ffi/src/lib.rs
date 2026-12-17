@@ -102,6 +102,9 @@ mod gpu;
 // zero-alloc render runner + its `MapleGpuLiveParams` struct). Same `gpu` gate.
 #[cfg(feature = "gpu")]
 mod gpu_live;
+// #6600: the maple-surfaces photo grid drawn into a host `CAMetalLayer`.
+#[cfg(all(feature = "gpu", target_vendor = "apple"))]
+mod grid_surface;
 // Epic #925 / P4b-apple (#1028): the gpu-gated Auto Profile artifact FFI — fit
 // the per-image curve + residual LUT as SEPARATE artifacts (the un-composed
 // inputs the wgpu live chain's curve + residual-LUT passes consume), vs the
