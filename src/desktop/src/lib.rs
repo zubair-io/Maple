@@ -14,6 +14,7 @@ mod filter;
 mod finder;
 mod fling;
 mod folder_menu;
+mod folder_moving;
 mod folder_naming;
 mod folder_tiles;
 pub mod folders;

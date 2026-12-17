@@ -173,7 +173,7 @@ impl Browser {
         }
     }
 
-    fn folder_renamed(
+    pub(crate) fn folder_renamed(
         &mut self,
         from: &Path,
         to: &Path,

@@ -510,7 +510,10 @@ impl Render for Browser {
                     .map(|root| self.movement_actions(root, cx))
             })
             .on_action(cx.listener(|this, _: &ShowBrowse, window, cx| {
-                if this.stop_photo_naming(window, cx) || this.stop_photo_moving(window, cx) {
+                if this.stop_photo_naming(window, cx)
+                    || this.stop_photo_moving(window, cx)
+                    || this.stop_folder_moving(window, cx)
+                {
                     return;
                 }
                 this.stop_naming(window, cx);

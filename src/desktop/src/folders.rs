@@ -135,7 +135,7 @@ impl FolderTree {
     }
 
     /// The deepest saved folder holding `folder`, which the tree opens down from.
-    fn root_of(&self, folder: &Path) -> Option<PathBuf> {
+    pub(crate) fn root_of(&self, folder: &Path) -> Option<PathBuf> {
         self.roots
             .iter()
             .filter(|root| folder.starts_with(root))
