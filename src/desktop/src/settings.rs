@@ -53,6 +53,28 @@ pub fn settings_folder() -> Option<PathBuf> {
     base.map(|base| base.join("Maple"))
 }
 
+/// Maple's per-user cache folder: thumbnails and the diagnostic log live here.
+pub fn cache_folder() -> Option<PathBuf> {
+    let home = || std::env::var_os("HOME").map(PathBuf::from);
+    let base = if cfg!(target_os = "macos") {
+        home().map(|home| home.join("Library/Caches"))
+    } else if cfg!(target_os = "windows") {
+        std::env::var_os("LOCALAPPDATA").map(PathBuf::from)
+    } else {
+        std::env::var_os("XDG_CACHE_HOME")
+            .map(PathBuf::from)
+            .or_else(|| home().map(|home| home.join(".cache")))
+    };
+    base.map(|base| base.join("Maple"))
+}
+
+/// `MAPLE_THUMB_CACHE` overrides the per-user cache folder, so a benchmark can start cold.
+pub(crate) fn thumbnail_cache() -> Option<PathBuf> {
+    std::env::var_os("MAPLE_THUMB_CACHE")
+        .map(PathBuf::from)
+        .or_else(|| cache_folder().map(|folder| folder.join("desktop-thumbs")))
+}
+
 impl SettingsStore {
     pub fn in_folder(folder: &Path) -> Self {
         Self {

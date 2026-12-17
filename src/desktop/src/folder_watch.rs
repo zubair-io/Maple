@@ -132,7 +132,8 @@ impl Browser {
         true
     }
 
-    /// Reads the folder again and comes back to the same photo, mode and scroll position.
+    /// Reads the folder again and comes back to the same photo, checks, mode and scroll
+    /// position.
     pub(crate) fn reload(&mut self, folder: &Path, window: &mut Window, cx: &mut Context<Self>) {
         let mode = self.mode;
         let shown = self
@@ -140,12 +141,28 @@ impl Browser {
             .cursor()
             .and_then(|index| self.photos.get(index))
             .map(|photo| photo.path.clone());
+        let checked: Vec<PathBuf> = self
+            .selection
+            .targets()
+            .into_iter()
+            .filter_map(|index| Some(self.photos.get(index)?.path.clone()))
+            .collect();
         let offset = self.scroll.0.borrow().base_handle.offset();
         self.open(folder, window, cx);
         let kept = shown.and_then(|path| self.photos.iter().position(|listed| listed.path == path));
         if let Some(index) = kept {
             self.select(index, window, cx);
             self.show(mode, cx);
+        }
+        if !checked.is_empty() {
+            let survivors: Vec<usize> = checked
+                .iter()
+                .filter_map(|path| self.photos.iter().position(|listed| &listed.path == path))
+                .collect();
+            self.selection.clear_chosen();
+            self.selection.check(survivors);
+            let shown = self.shown.clone();
+            self.selection.keep_only(&shown);
         }
         self.scroll.0.borrow().base_handle.set_offset(offset);
     }

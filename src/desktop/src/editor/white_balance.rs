@@ -6,7 +6,13 @@ use gpui::{
     MouseDownEvent, Pixels, Point, SharedString,
 };
 use raw_core::{
-    stages::white_balance_sample::{sample_white_balance, WbSample},
+    image::RawImage,
+    stages::{
+        color_curve_sample::display_point_to_sensor,
+        crop::CropPresentation,
+        perspective::{aspect_ratio, Perspective},
+        white_balance_sample::{sample_white_balance, WbSample},
+    },
     types::adjustment::{AdjustmentModel, WbScaleVersion, WbSource, WhiteBalancePreset},
 };
 
@@ -47,9 +53,12 @@ pub struct Picker {
     pub frame: Option<Bounds<Pixels>>,
     /// Where the illuminant menu is open.
     menu: Option<Point<Pixels>>,
+    /// Counts the samples asked for, so a cancelled one's late answer is told apart.
+    request: u64,
 }
 
 pub struct Sampled {
+    request: u64,
     started: AdjustmentModel,
     at: (f32, f32),
     result: Result<WbSample, String>,
@@ -140,6 +149,31 @@ fn within(frame: Bounds<Pixels>, position: Point<Pixels>) -> Option<(f32, f32)> 
     ((0.0..=1.0).contains(&across) && (0.0..=1.0).contains(&down)).then_some((across, down))
 }
 
+fn upright(raw: &RawImage) -> (u32, u32) {
+    if raw.orientation.swaps_wh() {
+        (raw.height, raw.width)
+    } else {
+        (raw.width, raw.height)
+    }
+}
+
+/// A point of the shown photo as the point of the whole, upright photo under it: back
+/// through the crop and the perspective. None where the crop shows no photo.
+fn uncropped(
+    (width, height): (u32, u32),
+    model: &AdjustmentModel,
+    at: (f32, f32),
+) -> Option<(f32, f32)> {
+    let (x, y) = CropPresentation::new(&model.crop, width, height)
+        .inverse
+        .project(at.0 * 2.0 - 1.0, at.1 * 2.0 - 1.0)?;
+    let (x, y) = Perspective::from_model(model)
+        .inverse_matrix(aspect_ratio(width, height))
+        .project(x, y)?;
+    let (x, y) = ((x + 1.0) * 0.5, (y + 1.0) * 0.5);
+    ((0.0..=1.0).contains(&x) && (0.0..=1.0).contains(&y)).then_some((x, y))
+}
+
 impl Editor {
     /// The tools read the sensor data, so rasters have none, as on the Mac.
     pub fn white_balance_tools(&self) -> bool {
@@ -192,17 +226,25 @@ impl Editor {
         let source = self.session().and_then(|session| {
             Some((session.source.raw.clone()?, session.document.model.clone()))
         });
+        let at = at
+            .zip(source.as_ref())
+            .and_then(|(at, (raw, model))| uncropped(upright(raw), model, at));
         let (Some(at), Some((raw, started)), Some(send)) = (at, source, self.events.clone()) else {
             self.error = Some("Pick a neutral area inside the photo.".into());
             return true;
         };
+        self.picker.request += 1;
+        let request = self.picker.request;
         let spawned = std::thread::Builder::new()
             .name("editor-white-balance".into())
             .stack_size(STACK)
             .spawn(move || {
-                let result = sample_white_balance(&raw, &started, at.0, at.1)
+                // The sampler reads the sensor as the camera held it.
+                let (across, down) = display_point_to_sensor(raw.orientation, at.0, at.1);
+                let result = sample_white_balance(&raw, &started, across, down)
                     .map_err(|error| error.to_string());
                 let _ = send.unbounded_send(Event::WhiteBalanceSampled(Box::new(Sampled {
+                    request,
                     started,
                     at,
                     result,
@@ -221,7 +263,7 @@ impl Editor {
     /// Applies a finished sample, unless the pick was cancelled or the photo edited
     /// while it ran. A surface that cannot be neutral leaves the eyedropper armed.
     pub fn adopt_sample(&mut self, sampled: Sampled) {
-        if self.picker.state != Pick::Sampling {
+        if self.picker.state != Pick::Sampling || sampled.request != self.picker.request {
             return;
         }
         let unchanged = self
@@ -387,6 +429,42 @@ impl Browser {
 mod tests {
     use super::*;
     use gpui::{point, size};
+
+    #[test]
+    fn a_click_on_a_cropped_photo_lands_on_the_whole_photo_under_it() {
+        let whole = AdjustmentModel::default();
+        let near = |found: Option<(f32, f32)>, wanted: (f32, f32)| {
+            found.is_some_and(|(x, y)| (x - wanted.0).abs() < 0.01 && (y - wanted.1).abs() < 0.01)
+        };
+        assert!(near(uncropped((600, 400), &whole, (0.3, 0.7)), (0.3, 0.7)));
+        let right_half = AdjustmentModel {
+            crop: raw_core::types::Crop {
+                left: 0.5,
+                ..raw_core::types::Crop::IDENTITY
+            },
+            ..whole.clone()
+        };
+        assert!(near(
+            uncropped((600, 400), &right_half, (0.5, 0.5)),
+            (0.75, 0.5)
+        ));
+        assert!(near(
+            uncropped((600, 400), &right_half, (0.0, 1.0)),
+            (0.5, 1.0)
+        ));
+        let straightened = AdjustmentModel {
+            crop: raw_core::types::Crop {
+                angle: 20.0,
+                ..raw_core::types::Crop::IDENTITY
+            },
+            ..whole
+        };
+        assert!(near(
+            uncropped((600, 400), &straightened, (0.5, 0.5)),
+            (0.5, 0.5)
+        ));
+        assert_eq!(uncropped((600, 400), &straightened, (0.0, 0.0)), None);
+    }
 
     #[test]
     fn a_named_illuminant_is_authored_and_as_shot_gives_the_camera_back() {
