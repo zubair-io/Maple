@@ -11,7 +11,7 @@ use gpui::{
     point, px, size, App, AppContext, Bounds, TaskExt, TitlebarOptions, WindowBounds, WindowOptions,
 };
 use maple_desktop::{
-    app::{cache_folder, Browser},
+    app::Browser,
     commands, diag,
     icons::Icons,
     probe::Probe,
@@ -81,7 +81,7 @@ fn main() {
     borrow_parent_console();
     let launched = Instant::now();
     env_logger::init();
-    diag::start(cache_folder());
+    diag::start(maple_desktop::settings::cache_folder());
     let arguments = match arguments() {
         Ok(arguments) => arguments,
         Err(usage) => {

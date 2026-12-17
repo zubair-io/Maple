@@ -29,7 +29,7 @@ use crate::{
     preview::Viewer,
     probe::Probe,
     selection::{Extend, Selection},
-    settings::SettingsStore,
+    settings::{thumbnail_cache, SettingsStore},
     theme::Theme,
     tiles::{self, Tiles},
 };
@@ -107,28 +107,6 @@ pub struct Browser {
     /// The folder a failed open was for, so the error banner's Retry can try it again.
     pub(crate) retry: Option<PathBuf>,
     _written_task: Task<()>,
-}
-
-/// Maple's per-user cache folder: thumbnails and the diagnostic log live here.
-pub fn cache_folder() -> Option<PathBuf> {
-    let home = || std::env::var_os("HOME").map(PathBuf::from);
-    let base = if cfg!(target_os = "macos") {
-        home().map(|home| home.join("Library/Caches"))
-    } else if cfg!(target_os = "windows") {
-        std::env::var_os("LOCALAPPDATA").map(PathBuf::from)
-    } else {
-        std::env::var_os("XDG_CACHE_HOME")
-            .map(PathBuf::from)
-            .or_else(|| home().map(|home| home.join(".cache")))
-    };
-    base.map(|base| base.join("Maple"))
-}
-
-/// `MAPLE_THUMB_CACHE` overrides the per-user cache folder, so a benchmark can start cold.
-fn thumbnail_cache() -> Option<PathBuf> {
-    std::env::var_os("MAPLE_THUMB_CACHE")
-        .map(PathBuf::from)
-        .or_else(|| cache_folder().map(|folder| folder.join("desktop-thumbs")))
 }
 
 fn workers() -> usize {

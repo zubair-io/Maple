@@ -307,7 +307,8 @@ impl Browser {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(index) = crate::app::cache_folder().map(|cache| index_path(&cache, folder)) else {
+        let Some(index) = crate::settings::cache_folder().map(|cache| index_path(&cache, folder))
+        else {
             return;
         };
         let folder = folder.to_path_buf();

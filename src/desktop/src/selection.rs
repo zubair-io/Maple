@@ -89,6 +89,11 @@ impl Selection {
         self.cursor = cursor;
     }
 
+    /// Checks photos again after the folder was read anew.
+    pub fn check(&mut self, indices: impl IntoIterator<Item = usize>) {
+        self.chosen.extend(indices);
+    }
+
     /// Unchecks everything, keeping the cursor.
     pub fn clear_chosen(&mut self) {
         self.chosen.clear();
