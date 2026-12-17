@@ -204,6 +204,30 @@ fn a_sidecar_the_other_half_of_a_pair_still_reads_is_copied() {
 }
 
 #[test]
+fn both_halves_of_a_pair_renamed_apart_each_get_the_edits() {
+    let taken = HashMap::from([
+        ("IMG_1.dng", "2026:01:01 10:00:00"),
+        ("IMG_1.jpeg", "2026:01:01 10:00:00"),
+    ]);
+    let folder = Folder::with(&["IMG_1.dng", "IMG_1.jpeg", "IMG_1.xmp", VARIANT]);
+    folder.scan(&taken);
+    folder.rename("IMG_1.dng", "Beach.dng");
+    folder.rename("IMG_1.jpeg", "Shore.jpeg");
+    assert_eq!(folder.scan(&taken).len(), 2);
+    assert_eq!(
+        folder.names(),
+        [
+            "Beach.dng",
+            "Beach.v0f8fad5b-d9cb-469f-a165-70867728950e.xmp",
+            "Beach.xmp",
+            "Shore.jpeg",
+            "Shore.v0f8fad5b-d9cb-469f-a165-70867728950e.xmp",
+            "Shore.xmp",
+        ]
+    );
+}
+
+#[test]
 fn edits_already_at_the_new_name_are_never_replaced() {
     let folder = Folder::with(&["IMG_1.dng", "IMG_1.xmp"]);
     folder.scan(&taken());

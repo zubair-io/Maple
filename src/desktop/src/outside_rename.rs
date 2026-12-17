@@ -134,10 +134,11 @@ fn copy_new(from: &Path, to: &Path) -> std::io::Result<()> {
 }
 
 /// Moves the edit files of `old`, which is gone, to `new`, which is there. Edits another
-/// photo still reads are copied and stay. Nothing moves when the new name already has
+/// photo still reads are copied and stay, as all of them do while `owed`: another
+/// renamed photo is still to receive them. Nothing moves when the new name already has
 /// different edits, or when the two names pair with the same sidecar anyway. True when
 /// an edit file was carried.
-fn follow(folder: &Path, old: &str, new: &str) -> bool {
+fn follow(folder: &Path, old: &str, new: &str, owed: bool) -> bool {
     let Ok(names) = file_names(folder) else {
         return false;
     };
@@ -152,7 +153,7 @@ fn follow(folder: &Path, old: &str, new: &str) -> bool {
     let carried: Vec<(PathBuf, PathBuf, bool)> = edits
         .taken
         .iter()
-        .map(|name| (name, false))
+        .map(|name| (name, owed))
         .chain(edits.shared.iter().map(|name| (name, true)))
         .filter_map(|(name, stays)| {
             let landing = format!("{new_stem}{}", tail_of(name, &old_stem)?);
@@ -250,9 +251,18 @@ pub(crate) fn reconcile(
             })
         })
         .collect();
-    let applied: Vec<(String, String)> = matches(&missing, &arrived)
-        .into_iter()
-        .filter(|(old, new)| follow(folder, old, new))
+    let renames = matches(&missing, &arrived);
+    let stem = |name: &str| sidecar_stem(name).map(|stem| key(&stem));
+    let applied: Vec<(String, String)> = renames
+        .iter()
+        .enumerate()
+        .filter(|(at, (old, new))| {
+            let owed = renames[at + 1..]
+                .iter()
+                .any(|(later, _)| stem(later) == stem(old));
+            follow(folder, old, new, owed)
+        })
+        .map(|(_, renamed)| renamed.clone())
         .collect();
 
     let mut warm_up = WARM_UP;
