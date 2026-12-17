@@ -133,12 +133,11 @@ private class RustGridHost(
         if (grid == 0L) return
         val handle = grid
         val cell = NativeBridge.gridCell(handle)
-        var id = NativeBridge.gridNextRequest(handle)
-        while (id >= 0) {
+        val started = generation
+        generateSequence { NativeBridge.gridNextRequest(handle).takeIf { it >= 0 } }.forEach { id ->
             val photo = photos.getOrNull(id)
             if (photo == null) NativeBridge.gridFail(handle, id)
-            else loads[id] = scope.launch { load(handle, generation, id, photo, cell) }
-            id = NativeBridge.gridNextRequest(handle)
+            else loads[id] = scope.launch { load(handle, started, id, photo, cell) }
         }
         NativeBridge.gridRender(handle)
     }
