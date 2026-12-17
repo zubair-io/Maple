@@ -1,9 +1,5 @@
-// Asset grid — justified rows of thumbnail cells.
-//
-// Thumbnail acquisition is delegated to `LibraryStateService.ensureThumbnailUrl`
-// (single source of truth for FS-walk / server-asset / .maple-cache /
-// decode-fallback paths). The shared `<maple-asset-tile>` component fires
-// that loader on mount, so this file only owns layout + selection.
+// Justified rows of thumbnails. `<maple-asset-tile>` loads each thumbnail through
+// `LibraryStateService.ensureThumbnailUrl`, so this file owns layout and selection.
 
 import {
   AfterViewInit,
