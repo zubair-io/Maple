@@ -25,6 +25,19 @@ public sealed class XmpFilmTests
         }
     }
 
+    [Fact]
+    public async System.Threading.Tasks.Task SimulationsNeverOpenLegacyLuts()
+    {
+        var cache = new FilmLutCache("missing", _ => throw new InvalidOperationException());
+        foreach (var id in Generated.FilmCatalog.SimulationIds)
+        {
+            Assert.False(FilmLutCache.RequiresLut(id));
+            Assert.Null(await cache.LoadAsync(id));
+        }
+        Assert.True(FilmLutCache.RequiresLut("future_stock"));
+        Assert.True(FilmLutCache.RequiresLut(Generated.FilmCatalog.All[0].Id));
+    }
+
     [Theory]
     [InlineData("slide_fuji_velvia_50", 0)]
     [InlineData("black_white_kodak_tri_x_400", 65)]

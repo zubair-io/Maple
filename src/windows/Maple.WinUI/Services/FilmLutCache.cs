@@ -46,9 +46,12 @@ public sealed class FilmLutCache
     internal FilmLutCache(string directory, Func<byte[], (uint Size, float[] Data)> decode) =>
         (_directory, _decode) = (directory, decode);
 
+    internal static bool RequiresLut(string id) =>
+        !string.IsNullOrEmpty(id) && FilmCatalog.SimulationCode(id) == 0;
+
     public async Task<FilmLut?> LoadAsync(string id, CancellationToken cancellation = default)
     {
-        if (string.IsNullOrEmpty(id)) return null;
+        if (!RequiresLut(id)) return null;
         if (!_ids.Contains(id)) throw new InvalidDataException($"Film look '{id}' is not in the shared catalog.");
         var load = _loads.GetOrAdd(id, key => new Lazy<Task<FilmLut>>(() => Task.Run(async () =>
         {
