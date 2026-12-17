@@ -206,7 +206,10 @@ pub(crate) fn active_mask(inputs: &FullChainInputs) -> u32 {
     }
     // Bit 17: film look (epic #2683, Task 7) — same predicate as the
     // `build_live_split` gate (loaded LUT + engaged strength).
-    if inputs.portra.is_none() && inputs.film_lut_size > 0 && inputs.film_strength > SLIDER_EPS {
+    if (!is_raw_shape || inputs.portra.is_none())
+        && inputs.film_lut_size > 0
+        && inputs.film_strength > SLIDER_EPS
+    {
         m |= bit::FILM_LOOK;
     }
     // Bit 18: display-referred tone curves (#2232) — same predicate as the
