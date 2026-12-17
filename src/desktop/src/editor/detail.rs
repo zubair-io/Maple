@@ -2,8 +2,9 @@
 //! (docs/zoom.md § "The native-detail patch"): frames develop the whole photo at a
 //! bounded size, so once the zoom and the edit rest, the part on screen is developed
 //! alone at the photo's own size and drawn over the frame. raw-core's canvas rules pick
-//! the part and say when a pan has left it. An edit the patch develop refuses keeps the
-//! frame alone.
+//! the part and say when a pan has left it. A RAW patch is developed from the sensor
+//! data; a JPEG or TIFF patch from the decoded photo, kept for as long as the editor is
+//! open. An edit the patch develop refuses keeps the frame alone.
 use std::{
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -40,10 +41,12 @@ const WORKING_PIXELS: u64 = 16 << 20;
 const ANCHOR_EDGE: u32 = 1536;
 
 type Anchors = Arc<Mutex<Option<(AdjustmentModel, DetailContext)>>>;
+type Decoded = Arc<Mutex<Option<pipeline::RasterDetailImage>>>;
 
 #[derive(Default)]
 pub struct Detail {
     anchors: Anchors,
+    decoded: Decoded,
     shown: Option<Patch>,
     asked: Option<(AdjustmentModel, Rect)>,
     cancel: Arc<AtomicBool>,
@@ -92,19 +95,42 @@ fn tile(patch: Rect) -> TileRect {
     }
 }
 
+fn patch(
+    developed: raw_core::error::Result<(u32, u32, Vec<u8>)>,
+) -> Result<Option<RgbImage>, String> {
+    match developed {
+        Ok((width, height, rgb)) => RgbImage::from_raw(width, height, rgb)
+            .map(Some)
+            .ok_or_else(|| "malformed patch".to_owned()),
+        Err(raw_core::error::Error::Cancelled) => Ok(None),
+        Err(error) => Err(error.to_string()),
+    }
+}
+
 fn develop(
     source: &Source,
-    anchors: &Anchors,
+    (anchors, decoded): (&Anchors, &Decoded),
     model: &AdjustmentModel,
     rect: Rect,
     cancel: &AtomicBool,
 ) -> Result<Option<RgbImage>, String> {
-    let Some(raw) = source.raw.as_ref() else {
-        return Err("only a RAW develops a patch".into());
-    };
     let token = raw_core::CancelToken::new(cancel);
     let (model, film) = film::renderable(model)?;
     let lut = film.as_ref().map(|film| film.lut);
+    let Some(raw) = source.raw.as_ref() else {
+        let mut decoded = decoded.lock().unwrap_or_else(|held| held.into_inner());
+        if decoded.is_none() {
+            match pipeline::RasterDetailImage::open(&source.bytes, token) {
+                Ok(image) => *decoded = Some(image),
+                Err(raw_core::error::Error::Cancelled) => return Ok(None),
+                Err(error) => return Err(error.to_string()),
+            }
+        }
+        let Some(image) = decoded.as_ref() else {
+            return Ok(None);
+        };
+        return patch(image.render_tile(&model, tile(rect), lut, WORKING_PIXELS, token));
+    };
     let mut anchors = anchors.lock().unwrap_or_else(|held| held.into_inner());
     if anchors
         .as_ref()
@@ -135,20 +161,14 @@ fn develop(
     let Some((_, context)) = anchors.as_ref() else {
         return Ok(None);
     };
-    match pipeline::render_detail_tile_cancellable(
+    patch(pipeline::render_detail_tile_cancellable(
         raw,
         context,
         tile(rect),
         lut,
         WORKING_PIXELS,
         token,
-    ) {
-        Ok((width, height, rgb)) => RgbImage::from_raw(width, height, rgb)
-            .map(Some)
-            .ok_or_else(|| "malformed patch".to_owned()),
-        Err(raw_core::error::Error::Cancelled) => Ok(None),
-        Err(error) => Err(error.to_string()),
-    }
+    ))
 }
 
 impl Browser {
@@ -181,7 +201,6 @@ impl Browser {
         let request = editor.session().and_then(|session| {
             let (zoom, context) = editor.zoom.resting()?;
             let (on_screen, patch) = wanted(&zoom, &context)?;
-            session.source.raw.as_ref()?;
             Some((
                 session.source.clone(),
                 session.pictured(original),
@@ -223,13 +242,15 @@ impl Browser {
             let cancel = Arc::new(AtomicBool::new(false));
             detail.cancel = cancel.clone();
             detail.asked = Some((model.clone(), rect));
-            let anchors = detail.anchors.clone();
+            let caches = (detail.anchors.clone(), detail.decoded.clone());
             let executor = cx.background_executor().clone();
             detail.task = Some(cx.spawn_in(window, async move |this, cx| {
                 executor.timer(REST).await;
                 let key = (model.clone(), rect);
                 let developed = executor
-                    .spawn(async move { develop(&source, &anchors, &model, rect, &cancel) })
+                    .spawn(async move {
+                        develop(&source, (&caches.0, &caches.1), &model, rect, &cancel)
+                    })
                     .await;
                 let _ = this.update_in(cx, |this, window, cx| {
                     let Some(detail) = this.editor.as_mut().map(|editor| &mut editor.detail) else {
