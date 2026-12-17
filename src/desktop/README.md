@@ -84,17 +84,17 @@ for an empty window.
 
 ## Windows icon, installer and signing
 
+This crate is the Windows app Maple releases (#6641); the WinUI app in `src/windows` is no longer packaged.
+
 A Windows build carries the Maple icon (`build.rs` compiles `src/windows/Maple.WinUI/Assets/maple.ico` into the executable as icon resource 1, which GPUI also uses for the window) and, in release, opens no console. Started from a terminal it borrows that terminal's console for its usage error and diagnostics.
 
-`installer/maple-desktop.iss` is an Inno Setup script for a per-user install with no UAC prompt. The payload is the one executable, so CI links the C runtime statically (`RUSTFLAGS=-C target-feature=+crt-static`) and the app starts on a PC with no Visual C++ runtime.
+`installer/maple.iss` is an Inno Setup script for a per-user install with no UAC prompt. The payload is the one executable, installed as `Maple.exe`, so CI links the C runtime statically (`RUSTFLAGS=-C target-feature=+crt-static`) and the app starts on a PC with no Visual C++ runtime. The script keeps the WinUI installer's AppId, name and folder, so it upgrades a WinUI install in place: it clears the old payload from the install folder and takes the old `bin` entry off the user PATH. The `maple` command-line shim and `maple-cli.exe` are no longer installed.
 
 ```powershell
 $env:RUSTFLAGS = "-C target-feature=+crt-static"
 cargo build --release --bin maple-desktop
-& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVersion=0.0.0 installer\maple-desktop.iss
+& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVersion=0.0.0 installer\maple.iss
 ```
 
-- `desktop.yml` builds an unsigned installer on every run and uploads it as the artifact `desktop-windows-installer-unsigned`.
-- `release.yml` builds it in `desktop-windows-build` (no secrets) and `desktop-windows-app` signs the executable and the installer with the same Azure Trusted Signing profile as the WinUI app and uploads `desktop-windows-x64`. The artifact is not attached to the GitHub release.
-
-The installer registers as **Maple Preview** with its own AppId and folder, so it installs beside the WinUI app (`src/windows/installer/maple.iss`) while the two are compared. Replacing the WinUI app means taking that script's AppId, name and release asset. x64 only: the desktop shell has no arm64 Windows CI yet.
+- `desktop.yml` builds, tests and packages on x64 and arm64 Windows runners and uploads an unsigned installer from each (`desktop-windows-installer-unsigned-X64`, `-ARM64`).
+- `release.yml` builds both architectures in `windows-build` (no secrets), and `windows-app` signs the executable and the installer with Azure Trusted Signing on an x64 runner. It attaches `MapleSetup-<arch>-<version>.exe` and `Maple-Windows-<arch>-<version>.zip` to the release, the names the WinUI app used.

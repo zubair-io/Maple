@@ -14,7 +14,7 @@ RUST_TOOLCHAIN_MASTER_SHA = "683b588c487a69d01f6c6ddf40f036ff682cc2c8"
 DESKTOP_TOOLCHAIN = tomllib.loads((ROOT / "src/desktop/rust-toolchain.toml").read_text())[
     "toolchain"
 ]["channel"]
-DESKTOP_BUILDERS = {"desktop-windows-build"}
+DESKTOP_BUILDERS = {"windows-build"}
 
 
 class SupplyChainTests(unittest.TestCase):
@@ -37,7 +37,7 @@ class SupplyChainTests(unittest.TestCase):
         )["toolchain"]["channel"]
         expected = {
             "android-distribution": (1, native),
-            "release": (2, native),
+            "release": (1, native),
             "publish-package": (3, native),
             "deploy-hosted": (1, wasm),
         }
