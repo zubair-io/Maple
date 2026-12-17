@@ -334,6 +334,7 @@ impl Browser {
             .chain(self.photo_moving_sheet(window, cx))
             .chain(self.folder_moving_sheet(window, cx))
             .chain(self.batch_rename_sheet(window, cx))
+            .chain(self.export_sheet(window, cx))
             .chain(self.trash_browser_sheet(window, cx))
             .collect()
     }

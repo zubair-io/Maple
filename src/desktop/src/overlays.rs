@@ -189,6 +189,25 @@ pub(crate) fn sheet_button(label: &'static str, theme: &Theme, chosen: Chosen) -
     .into_any_element()
 }
 
+/// One choice in a sheet's row of choices; `on` marks the one in force.
+pub(crate) fn chip(label: &'static str, on: bool, theme: &Theme) -> gpui::Stateful<gpui::Div> {
+    let float = theme.float;
+    hairline(
+        div()
+            .id(label)
+            .role(Role::Button)
+            .aria_label(label)
+            .px(px(theme::space(1)))
+            .py(px(4.0))
+            .rounded(px(theme::radius("control")))
+            .border_color(theme.line)
+            .text_size(px(12.0))
+            .cursor_pointer()
+            .when(on, |chip| chip.bg(float).font_weight(FontWeight::SEMIBOLD))
+            .child(label),
+    )
+}
+
 fn panel(title: SharedString, role: Role, theme: &Theme) -> gpui::Stateful<gpui::Div> {
     hairline(
         div()

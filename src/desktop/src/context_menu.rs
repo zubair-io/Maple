@@ -35,6 +35,7 @@ pub(crate) struct GridMenu {
     pub(crate) naming: crate::photo_naming::PhotoNaming,
     pub(crate) moving: crate::photo_moving::PhotoMoving,
     pub(crate) batch: Option<crate::batch_rename_sheet::BatchRename>,
+    pub(crate) export: Option<crate::export_sheet::Exporting>,
     pub(crate) trash_browser: Option<crate::trash_browser::TrashBrowser>,
 }
 
@@ -58,6 +59,7 @@ impl GridMenu {
             || self.naming.asking()
             || self.moving.asking()
             || self.batch.is_some()
+            || self.export.is_some()
             || self.trash_browser.is_some()
     }
 }
@@ -68,6 +70,7 @@ impl GridMenu {
 enum Item {
     Copy,
     Rename,
+    Export,
     Trash,
     Reveal,
 }
@@ -77,6 +80,7 @@ impl Item {
         match self {
             Item::Copy => "Copy",
             Item::Rename => "Rename\u{2026}",
+            Item::Export => crate::export_sheet::LABEL,
             Item::Trash => trash::LABEL,
             Item::Reveal => finder::REVEAL_LABEL,
         }
@@ -84,9 +88,15 @@ impl Item {
 }
 
 const ITEMS: &[Item] = if cfg!(target_os = "macos") {
-    &[Item::Copy, Item::Rename, Item::Trash, Item::Reveal]
+    &[
+        Item::Copy,
+        Item::Rename,
+        Item::Export,
+        Item::Trash,
+        Item::Reveal,
+    ]
 } else {
-    &[Item::Rename, Item::Trash, Item::Reveal]
+    &[Item::Rename, Item::Export, Item::Trash, Item::Reveal]
 };
 
 impl Browser {
@@ -151,6 +161,10 @@ impl Browser {
         }
         match item {
             Item::Rename => self.ask_for_photo_name(photo, window, cx),
+            Item::Export => {
+                let paths: Vec<_> = targets.into_iter().map(|(path, _)| path).collect();
+                self.export_photos(&paths, cx);
+            }
             Item::Trash => self.trash(targets, window, cx),
             Item::Reveal => {
                 let paths: Vec<_> = targets.into_iter().map(|(path, _)| path).collect();

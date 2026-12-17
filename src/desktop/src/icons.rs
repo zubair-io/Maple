@@ -52,6 +52,7 @@ icons!(
     "straighten",
     "delete",
     "contrast",
+    "ios_share",
 );
 
 pub struct Icons;
