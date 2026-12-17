@@ -41,6 +41,7 @@ pub(crate) struct GridMenu {
     pub(crate) preferences: Option<crate::preferences::Preferences>,
     pub(crate) keywords: Option<crate::keywords_sheet::Keywords>,
     pub(crate) search: crate::search::Search,
+    pub(crate) presets: Option<crate::presets_sheet::Presets>,
 }
 
 impl GridMenu {
@@ -73,6 +74,7 @@ impl GridMenu {
             || self.trash_browser.is_some()
             || self.preferences.is_some()
             || self.keywords.is_some()
+            || self.presets.is_some()
     }
 }
 

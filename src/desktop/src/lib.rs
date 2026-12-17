@@ -41,6 +41,8 @@ mod photo_moving;
 mod photo_naming;
 pub mod pixels;
 mod preferences;
+mod presets;
+mod presets_sheet;
 mod preview;
 pub mod probe;
 mod relocate;

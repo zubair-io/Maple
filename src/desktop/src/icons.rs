@@ -55,6 +55,7 @@ icons!(
     "ios_share",
     "colorize",
     "search",
+    "style",
 );
 
 pub struct Icons;

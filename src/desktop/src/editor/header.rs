@@ -127,6 +127,14 @@ impl Browser {
                                     }))
                                 },
                             ))
+                            .child(button("editor-presets", "Presets", "style", ready).when(
+                                ready,
+                                |button| {
+                                    button.on_click(cx.listener(|this, _, window, cx| {
+                                        this.show_presets(window, cx)
+                                    }))
+                                },
+                            ))
                             .child(button("editor-undo", "Undo", "undo", undo).when(
                                 undo,
                                 |button| {
