@@ -68,7 +68,7 @@ fn extension(name: &str) -> String {
 }
 
 /// A name that had no extension has none to lose, so it never asks.
-fn extension_changed(original: &str, proposed: &str) -> bool {
+pub(crate) fn extension_changed(original: &str, proposed: &str) -> bool {
     let had = extension(original);
     !had.is_empty() && extension(proposed) != had
 }
@@ -380,7 +380,7 @@ impl Browser {
             title: "Rename Photo".into(),
             message,
             field: Some(field),
-            action: if warns { "Rename Anyway" } else { "Rename" },
+            action: if warns { "Rename Anyway" } else { "Rename" }.into(),
             destructive: false,
             enabled: !naming.field.read(cx).text().trim().is_empty(),
         };

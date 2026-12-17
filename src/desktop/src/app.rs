@@ -513,6 +513,7 @@ impl Render for Browser {
                 if this.stop_photo_naming(window, cx)
                     || this.stop_photo_moving(window, cx)
                     || this.stop_folder_moving(window, cx)
+                    || this.stop_batch_rename(window, cx)
                 {
                     return;
                 }

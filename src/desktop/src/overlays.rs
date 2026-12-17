@@ -65,7 +65,7 @@ pub(crate) struct Dialog {
     pub title: SharedString,
     pub message: SharedString,
     pub field: Option<AnyElement>,
-    pub action: &'static str,
+    pub action: SharedString,
     pub destructive: bool,
     pub enabled: bool,
 }
@@ -78,11 +78,11 @@ pub(crate) fn dialog(
     cancel: impl Fn(&mut Window, &mut App) + Clone + 'static,
     confirmed: impl Fn(&mut Window, &mut App) + 'static,
 ) -> Deferred {
-    let button = |label: &'static str| {
+    let button = |label: SharedString| {
         div()
-            .id(label)
+            .id(label.clone())
             .role(Role::Button)
-            .aria_label(label)
+            .aria_label(label.clone())
             .px(px(theme::space(2)))
             .py(px(theme::space(1)))
             .rounded(px(theme::radius("control")))
@@ -114,7 +114,7 @@ pub(crate) fn dialog(
                 .justify_end()
                 .gap(px(theme::space(1)))
                 .child(
-                    button("Cancel")
+                    button("Cancel".into())
                         .hover(move |style| style.bg(hover))
                         .on_click({
                             let cancel = cancel.clone();
@@ -145,7 +145,7 @@ pub(crate) fn dialog(
 }
 
 /// The Mac's sheets that offer more than two answers or list what happened: a title, a
-/// line under it and the caller's rows. A click on the scrim does nothing, since each
+/// line under it when there is one, and the caller's rows. A click on the scrim does nothing, since each
 /// one needs an answer.
 pub(crate) fn sheet(
     title: SharedString,
@@ -156,12 +156,14 @@ pub(crate) fn sheet(
 ) -> Deferred {
     let panel = panel(title.clone(), Role::Dialog, theme)
         .child(div().text_size(px(14.0)).child(title))
-        .child(
-            div()
-                .text_size(px(13.0))
-                .text_color(theme.ink_muted)
-                .child(message),
-        )
+        .when(!message.is_empty(), |panel| {
+            panel.child(
+                div()
+                    .text_size(px(13.0))
+                    .text_color(theme.ink_muted)
+                    .child(message),
+            )
+        })
         .children(rows);
     over_scrim(panel, window, |_, _| {})
 }

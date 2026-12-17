@@ -26,6 +26,13 @@ pub fn read(photo: &Photo) -> PhotoInfo {
     rows(exif.as_ref(), dimensions, photo.size, folder)
 }
 
+/// The EXIF capture time, as "YYYY:MM:DD HH:MM:SS".
+pub(crate) fn captured_at(path: &Path) -> Option<String> {
+    let kind = crate::library::media_kind(path)?;
+    let (exif, _) = header(path, kind).ok()?;
+    exif?.captured_at
+}
+
 type Header = (Option<raw_core::api::Exif>, Option<(u32, u32)>);
 
 /// The camera details and the oriented pixel size, as the Mac's ImageIO reports them.

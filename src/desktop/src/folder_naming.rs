@@ -223,7 +223,7 @@ impl Browser {
             title: title.into(),
             message: if valid { hint } else { INVALID_NAME.into() }.into(),
             field: Some(field),
-            action,
+            action: action.into(),
             destructive: false,
             enabled: valid,
         };

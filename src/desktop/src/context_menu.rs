@@ -34,12 +34,25 @@ pub(crate) struct GridMenu {
     pub(crate) folders: crate::folder_menu::FolderMenu,
     pub(crate) naming: crate::photo_naming::PhotoNaming,
     pub(crate) moving: crate::photo_moving::PhotoMoving,
+    pub(crate) batch: Option<crate::batch_rename_sheet::BatchRename>,
 }
 
 impl GridMenu {
     /// True while photos or folders are being trashed, renamed or moved.
     pub(crate) fn changing_files(&self) -> bool {
-        self.trashing.is_some() || self.folders.busy() || self.naming.busy() || self.moving.busy()
+        self.trashing.is_some()
+            || self.folders.busy()
+            || self.naming.busy()
+            || self.moving.busy()
+            || self.batch.as_ref().is_some_and(|batch| batch.busy())
+    }
+
+    /// True while a sheet or a dialog waits for an answer and holds the keys.
+    pub(crate) fn asking(&self) -> bool {
+        self.folders.asking()
+            || self.naming.asking()
+            || self.moving.asking()
+            || self.batch.is_some()
     }
 }
 

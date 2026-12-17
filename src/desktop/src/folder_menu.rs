@@ -96,8 +96,7 @@ fn confirm_message(folder: &Path) -> String {
 
 impl Browser {
     pub(crate) fn key_context(&self) -> &'static str {
-        let menu = &self.grid_menu;
-        if menu.folders.asking() || menu.naming.asking() || menu.moving.asking() {
+        if self.grid_menu.asking() {
             ASKING_CONTEXT
         } else {
             CONTEXT
@@ -303,7 +302,7 @@ impl Browser {
                 title: trash::LABEL.into(),
                 message: confirm_message(&folder).into(),
                 field: None,
-                action: trash::LABEL,
+                action: trash::LABEL.into(),
                 destructive: true,
                 enabled: true,
             };
@@ -322,6 +321,7 @@ impl Browser {
             .chain(self.photo_naming_dialog(window, cx))
             .chain(self.photo_moving_sheet(window, cx))
             .chain(self.folder_moving_sheet(window, cx))
+            .chain(self.batch_rename_sheet(window, cx))
             .collect()
     }
 }

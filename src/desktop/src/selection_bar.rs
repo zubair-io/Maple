@@ -1,7 +1,8 @@
 //! The Mac grid's bar under the photos in multi-select mode (`PanoSelectionBar`): Select
-//! All or Deselect All, then how many are selected. The Mac's batch buttons (merge to
-//! panorama, metadata, rename, export, settings) open screens this shell doesn't have yet.
-use gpui::{div, prelude::*, px, Context, FontWeight, SharedString};
+//! All or Deselect All, how many are selected, and Batch Rename…. The Mac's other batch
+//! buttons (merge to panorama, metadata, export, settings) open screens this shell
+//! doesn't have yet.
+use gpui::{accesskit::Role, div, prelude::*, px, Context, FontWeight, SharedString};
 
 use crate::{app::Browser, theme::ui_token};
 
@@ -65,6 +66,31 @@ impl Browser {
                     }))
             })
             .child(label);
+        let has_chosen = selected > 0;
+        let batch_rename = div()
+            .id("selection-bar-batch-rename")
+            .role(Role::Button)
+            .aria_label(SharedString::from(format!(
+                "Batch rename {selected} selected images"
+            )))
+            .min_h(px(44.0))
+            .flex()
+            .items_center()
+            .px(px(8.0))
+            .py(px(4.0))
+            .rounded(px(8.0))
+            .text_size(px(13.0))
+            .font_weight(FontWeight::SEMIBOLD)
+            .text_color(theme.ink)
+            .when(!has_chosen, |button| button.opacity(0.4))
+            .when(has_chosen, |button| {
+                button
+                    .hover(|button| button.bg(ui_token("surface_hover")))
+                    .on_click(
+                        cx.listener(|this, _, window, cx| this.begin_batch_rename(window, cx)),
+                    )
+            })
+            .child(crate::batch_rename_sheet::LABEL);
         Some(
             div()
                 .flex_none()
@@ -91,7 +117,8 @@ impl Browser {
                                 .text_color(theme.ink_muted)
                                 .child(count_label(selected)),
                         )
-                        .child(div().flex_1()),
+                        .child(div().flex_1())
+                        .child(batch_rename),
                 ),
         )
     }

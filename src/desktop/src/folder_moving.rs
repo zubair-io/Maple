@@ -418,7 +418,7 @@ impl Browser {
             title: TITLE.into(),
             message: SharedString::default(),
             field: Some(field),
-            action: "Move",
+            action: "Move".into(),
             destructive: false,
             enabled: picker.chosen.is_some(),
         };
