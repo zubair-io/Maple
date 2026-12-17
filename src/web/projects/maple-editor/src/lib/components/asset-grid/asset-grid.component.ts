@@ -419,7 +419,7 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
    * block, and Select mode makes every click a toggle — none of those
    * navigate. Only a plain click outside Select mode drills in.
    */
-  onFolderTileClick(folder: GridFolderItem, e: MouseEvent): void {
+  onFolderTileClick(folder: GridFolderItem, e: MouseEvent | KeyboardEvent): void {
     if (this.state.isSelecting()) {
       this.state.selectFolder(folder.id, !e.shiftKey, e.shiftKey);
       return;

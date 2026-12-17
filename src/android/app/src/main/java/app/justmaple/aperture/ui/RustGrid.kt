@@ -24,12 +24,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.viewinterop.AndroidView
 import app.justmaple.aperture.MapleViewModel
+import app.justmaple.aperture.data.Folder
 import app.justmaple.aperture.data.NativeBridge
 import app.justmaple.aperture.data.Photo
 import app.justmaple.aperture.data.ThumbnailTiles
@@ -57,18 +59,24 @@ internal object RustGridSetting {
     }
 }
 
-/** Browse's photo grid drawn by Rust (`maple-surfaces`) into a SurfaceView. Compose owns scrolling
- * and taps; Rust owns layout, which tiles to load and drawing. */
+/** Browse's grid drawn by Rust (`maple-surfaces`) into a SurfaceView: subfolders first, then
+ * photos. Compose owns scrolling and taps; Rust owns layout, which tiles to load and drawing. */
 @Composable
-internal fun RustPhotoGrid(model: MapleViewModel, photos: List<Photo>, modifier: Modifier = Modifier) {
+internal fun RustPhotoGrid(
+    model: MapleViewModel,
+    folders: List<Folder>,
+    photos: List<Photo>,
+    modifier: Modifier = Modifier,
+) {
     val density = LocalDensity.current.density
     val configuration = LocalConfiguration.current
+    val context = LocalContext.current.applicationContext
     val host = remember {
-        RustGridHost(model.library.tiles, configuration.screenWidthDp.toFloat(),
+        RustGridHost(context, model.library.tiles, configuration.screenWidthDp.toFloat(),
             configuration.screenHeightDp.toFloat())
     }
     DisposableEffect(host) { onDispose { host.close() } }
-    LaunchedEffect(photos) { host.setPhotos(photos) }
+    LaunchedEffect(folders, photos) { host.setItems(folders, photos) }
     LaunchedEffect(host) {
         while (true) {
             withFrameNanos {}
@@ -84,10 +92,12 @@ internal fun RustPhotoGrid(model: MapleViewModel, photos: List<Photo>, modifier:
         Box(
             Modifier.fillMaxSize()
                 .scrollable(scrolling, Orientation.Vertical)
-                .pointerInput(photos) {
+                .pointerInput(folders, photos) {
                     detectTapGestures { offset ->
                         val id = host.click(offset.x / density, offset.y / density)
-                        photos.getOrNull(id)?.let { model.openFromBrowse(it, photos) }
+                        val folder = folders.getOrNull(id)
+                        if (folder != null) model.browse(folder)
+                        else photos.getOrNull(id - folders.size)?.let { model.openFromBrowse(it, photos) }
                     }
                 }
                 .testTag("browse-rust-grid")
@@ -97,20 +107,23 @@ internal fun RustPhotoGrid(model: MapleViewModel, photos: List<Photo>, modifier:
 }
 
 private class RustGridHost(
+    private val context: Context,
     private val tiles: ThumbnailTiles,
     private val screenWidth: Float,
     private val screenHeight: Float,
 ) : SurfaceHolder.Callback {
     private var renderer = 0L
     private var grid = 0L
+    private var folders: List<Folder> = emptyList()
     private var photos: List<Photo> = emptyList()
     private var size = Triple(0f, 0f, 1f)
     private var scroll = 0f
     private var generation = 0
     private val loads = HashMap<Int, Job>()
 
-    fun setPhotos(next: List<Photo>) {
-        photos = next
+    fun setItems(nextFolders: List<Folder>, nextPhotos: List<Photo>) {
+        folders = nextFolders
+        photos = nextPhotos
         scroll = 0f
         reset()
     }
@@ -135,9 +148,13 @@ private class RustGridHost(
         val cell = NativeBridge.gridCell(handle)
         val started = generation
         generateSequence { NativeBridge.gridNextRequest(handle).takeIf { it >= 0 } }.forEach { id ->
-            val photo = photos.getOrNull(id)
-            if (photo == null) NativeBridge.gridFail(handle, id)
-            else loads[id] = scope.launch { load(handle, started, id, photo, cell) }
+            val folder = folders.getOrNull(id)
+            val photo = photos.getOrNull(id - folders.size)
+            when {
+                folder != null -> NativeBridge.gridDeliver(handle, id, folderTilePixels(context, folder.name, cell))
+                photo == null -> NativeBridge.gridFail(handle, id)
+                else -> loads[id] = scope.launch { load(handle, started, id, photo, cell) }
+            }
         }
         NativeBridge.gridRender(handle)
     }
@@ -158,7 +175,7 @@ private class RustGridHost(
         loads.values.forEach { it.cancel() }
         loads.clear()
         if (grid == 0L) return
-        NativeBridge.gridSetCount(grid, photos.size)
+        NativeBridge.gridSetCount(grid, folders.size + photos.size)
         scroll = NativeBridge.gridSetScroll(grid, scroll)
     }
 
