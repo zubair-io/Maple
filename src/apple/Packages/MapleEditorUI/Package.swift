@@ -46,6 +46,7 @@ let package = Package(
         "MapleTheme",
         "MapleCanvasUI",
         .product(name: "MapleLibrary", package: "MapleCore"),
+        .product(name: "MapleRender", package: "MapleCore"),
         .product(name: "MapleUI", package: "MapleUI"),
       ]
     ),
