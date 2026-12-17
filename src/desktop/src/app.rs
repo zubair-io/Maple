@@ -286,6 +286,7 @@ impl Browser {
             });
         self.photos = photos;
         self.written_sidecars.clear();
+        self.search_follows(folder, cx);
         self.refilter();
         self.folder = Some(folder.to_path_buf());
         let name = folder.file_name().map_or_else(
@@ -500,7 +501,7 @@ impl Render for Browser {
         let content = self.content(window, cx);
         let theme = &self.theme;
         div()
-            .key_context(self.key_context())
+            .key_context(self.key_context(window, cx))
             .track_focus(&self.focus)
             .when(self.mode != Mode::Edit, |root| {
                 root.map(|root| self.culling_actions(root, cx))
@@ -517,6 +518,7 @@ impl Render for Browser {
                     || this.stop_trash_browser(cx)
                     || this.stop_preferences(cx)
                     || this.stop_keywords(window, cx)
+                    || this.stop_search(window, cx)
                 {
                     return;
                 }

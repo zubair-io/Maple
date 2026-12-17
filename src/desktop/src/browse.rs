@@ -51,16 +51,37 @@ impl Browser {
     /// filter changed.
     /// Until the sidecars are read, only All can say what it shows; the Mac waits too.
     pub(crate) fn refilter(&mut self) {
-        let waiting = !self.culling_ready && self.filter != GridFilter::All;
-        self.shown = if waiting {
+        let search = &self.grid_menu.search;
+        self.shown = if self.waits_for_sidecars() {
             Vec::new()
         } else {
             self.filter
                 .shown(&self.photos, &self.culling, &self.written_sidecars)
+                .into_iter()
+                .filter(|index| {
+                    let culling = self.culling.get(*index).cloned().unwrap_or_default();
+                    !search.narrows() || search.keeps(&self.photos[*index], &culling)
+                })
+                .collect()
         }
         .into();
         let shown = self.shown.clone();
         self.selection.keep_only(&shown);
+    }
+
+    fn waits_for_sidecars(&self) -> bool {
+        let reads_sidecars =
+            self.filter != GridFilter::All || self.grid_menu.search.label.is_some();
+        !self.culling_ready && reads_sidecars
+    }
+
+    /// Filters again and shows the grid from the top.
+    pub(crate) fn regrid(&mut self) {
+        self.refilter();
+        self.scroll = UniformListScrollHandle::new();
+        self.elastic.reset();
+        self.glide.cancel();
+        self.fling.cancel();
     }
 
     /// Where photo `index` sits in the grid, if the filter shows it.
@@ -72,11 +93,7 @@ impl Browser {
         self.filter = filter;
         self.grid_menu.open = None;
         self.selection.clear();
-        self.refilter();
-        self.scroll = UniformListScrollHandle::new();
-        self.elastic.reset();
-        self.glide.cancel();
-        self.fling.cancel();
+        self.regrid();
         // Saved inline: the write is a few bytes, and two quick clicks must land in order.
         if let Some(settings) = self.settings.as_ref() {
             let key = filter.key().to_owned();
@@ -136,8 +153,11 @@ impl Browser {
 
     /// The line under the chips while a filter waits for the sidecars or matches nothing.
     fn filter_status(&self) -> Option<impl IntoElement> {
-        let text = if !self.culling_ready && self.filter != GridFilter::All {
+        let search = &self.grid_menu.search;
+        let text = if self.waits_for_sidecars() {
             "Filtering photos\u{2026}"
+        } else if self.shown.is_empty() && search.typed() && search.reading.is_some() {
+            "Reading cameras and lenses\u{2026}"
         } else if self.shown.is_empty() && !self.photos.is_empty() {
             "No matching photos"
         } else {
@@ -259,6 +279,7 @@ impl Browser {
             .when(browsing_photos, |content| {
                 content
                     .child(self.filter_chips(cx))
+                    .children(self.search_options(cx))
                     .children(self.filter_status())
             })
             .child(

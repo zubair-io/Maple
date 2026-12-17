@@ -142,6 +142,9 @@ impl Browser {
             .on_action(
                 cx.listener(|this, _: &RenamePhoto, window, cx| this.rename_chosen(window, cx)),
             )
+            .on_action(
+                cx.listener(|this, _: &FilterFolder, window, cx| this.begin_search(window, cx)),
+            )
     }
 
     /// A colour key on photos that all carry that colour takes it off, as in Lightroom.

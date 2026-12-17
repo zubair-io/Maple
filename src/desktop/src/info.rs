@@ -35,12 +35,7 @@ pub(crate) fn captured_at(path: &Path) -> Option<String> {
 
 type Header = (Option<raw_core::api::Exif>, Option<(u32, u32)>);
 
-/// The camera details and the oriented pixel size, as the Mac's ImageIO reports them.
-fn header(path: &Path, kind: MediaKind) -> Result<Header, String> {
-    let extension = path
-        .extension()
-        .and_then(|extension| extension.to_str())
-        .unwrap_or_default();
+fn paged(path: &Path) -> Result<raw_core::paged_file::PagedFile<File>, String> {
     let mut file = File::open(path).map_err(|error| error.to_string())?;
     let length = file
         .seek(SeekFrom::End(0))
@@ -48,7 +43,43 @@ fn header(path: &Path, kind: MediaKind) -> Result<Header, String> {
         .and_then(|length| usize::try_from(length).ok())
         .and_then(NonZeroUsize::new)
         .ok_or("empty file")?;
-    let paged = raw_core::paged_file::PagedFile::new(file, length);
+    Ok(raw_core::paged_file::PagedFile::new(file, length))
+}
+
+fn extension(path: &Path) -> &str {
+    path.extension()
+        .and_then(|extension| extension.to_str())
+        .unwrap_or_default()
+}
+
+/// The camera and lens names in lower case, which the folder search matches against.
+pub(crate) fn gear(photo: &Photo) -> String {
+    let exif = paged(&photo.path).ok().and_then(|paged| match photo.kind {
+        MediaKind::Raw => {
+            raw_core::api::read_exif_from(RawSource::new_lazy(&paged), extension(&photo.path)).ok()
+        }
+        MediaKind::Raster => raw_core::api::read_jpeg_exif_from(RawSource::new_lazy(&paged)).ok(),
+    });
+    exif.map(|exif| {
+        [
+            exif.camera_make,
+            exif.camera_model,
+            exif.lens_make,
+            exif.lens_model,
+        ]
+        .into_iter()
+        .flatten()
+        .collect::<Vec<_>>()
+        .join(" ")
+        .to_lowercase()
+    })
+    .unwrap_or_default()
+}
+
+/// The camera details and the oriented pixel size, as the Mac's ImageIO reports them.
+fn header(path: &Path, kind: MediaKind) -> Result<Header, String> {
+    let extension = extension(path);
+    let paged = paged(path)?;
     Ok(match kind {
         MediaKind::Raw => (
             raw_core::api::read_exif_from(RawSource::new_lazy(&paged), extension).ok(),
