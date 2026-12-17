@@ -95,6 +95,6 @@ cargo build --release --bin maple-desktop
 ```
 
 - `desktop.yml` builds an unsigned installer on every run and uploads it as the artifact `desktop-windows-installer-unsigned`.
-- `release.yml`'s `desktop-windows` job signs the executable and the installer with the same Azure Trusted Signing profile as the WinUI app and uploads `desktop-windows-x64`. The artifact is not attached to the GitHub release.
+- `release.yml` builds it in `desktop-windows-build` (no secrets) and `desktop-windows-app` signs the executable and the installer with the same Azure Trusted Signing profile as the WinUI app and uploads `desktop-windows-x64`. The artifact is not attached to the GitHub release.
 
 The installer registers as **Maple Preview** with its own AppId and folder, so it installs beside the WinUI app (`src/windows/installer/maple.iss`) while the two are compared. Replacing the WinUI app means taking that script's AppId, name and release asset. x64 only: the desktop shell has no arm64 Windows CI yet.
