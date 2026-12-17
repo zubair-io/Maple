@@ -1,6 +1,6 @@
 //! A gesture keeps following the pointer over the floating panels. A div's mouse-move
 //! and mouse-up listeners fire only while it is hovered, and the panels occlude what
-//! lies under them, so a slider dragged across its own panel would hear only its press.
+//! lies under them, so a slider or a pan dragged across a panel would hear only its press.
 use gpui::{
     canvas, prelude::*, Context, DispatchPhase, MouseButton, MouseMoveEvent, MouseUpEvent,
     WeakEntity, Window,
@@ -9,7 +9,7 @@ use gpui::{
 pub fn pointer_layer<V: 'static>(
     view: WeakEntity<V>,
     on_move: fn(&mut V, &MouseMoveEvent, &mut Window, &mut Context<V>),
-    on_release: fn(&mut V, &mut Context<V>),
+    on_release: fn(&mut V, &mut Window, &mut Context<V>),
 ) -> impl IntoElement {
     canvas(
         |_, _, _| {},
@@ -21,9 +21,11 @@ pub fn pointer_layer<V: 'static>(
                         .ok();
                 }
             });
-            window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
+            window.on_mouse_event(move |event: &MouseUpEvent, phase, window, cx| {
                 if phase == DispatchPhase::Bubble && event.button == MouseButton::Left {
-                    released.update(cx, on_release).ok();
+                    released
+                        .update(cx, |this, cx| on_release(this, window, cx))
+                        .ok();
                 }
             });
         },
@@ -59,7 +61,7 @@ mod tests {
                 .child(pointer_layer(
                     cx.weak_entity(),
                     |this, _, _, _| this.moves += 1,
-                    |this, _| this.releases += 1,
+                    |this, _, _| this.releases += 1,
                 ))
         }
     }

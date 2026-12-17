@@ -355,34 +355,6 @@ impl Browser {
                     }
                 }),
             )
-            .on_mouse_move(cx.listener(|this, event: &MouseMoveEvent, window, cx| {
-                let Some(from) = this.viewer.zoom.drag_from else {
-                    return;
-                };
-                if event.pressed_button != Some(MouseButton::Left) {
-                    this.viewer.zoom.drag_from = None;
-                    this.viewer.zoom.model = this.viewer.zoom.model.drag_ended().0;
-                    return;
-                }
-                let translation = Size::new(
-                    f64::from(f32::from(event.position.x - from.x)),
-                    f64::from(f32::from(event.position.y - from.y)),
-                );
-                this.zoom_with(window, cx, |model, context| {
-                    model.drag_changed(translation, context).0
-                });
-            }))
-            .on_mouse_up(
-                MouseButton::Left,
-                cx.listener(|this, _, window, cx| {
-                    this.viewer.zoom.drag_from = None;
-                    if this.zoom_ready() {
-                        this.zoom_to(window, cx, |model, _| model.drag_ended().0);
-                    } else {
-                        this.viewer.zoom.model = this.viewer.zoom.model.drag_ended().0;
-                    }
-                }),
-            )
             .on_scroll(cx.listener(|this, event: &ScrollEvent, window, cx| {
                 if !this.zoom_ready() {
                     return;
@@ -434,6 +406,41 @@ impl Browser {
                     });
                 }
             }))
+    }
+
+    /// Follows a pan anywhere in the window, so it keeps going over the header, rail and panel.
+    pub(crate) fn pan_preview(
+        &mut self,
+        event: &MouseMoveEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(from) = self.viewer.zoom.drag_from else {
+            return;
+        };
+        if event.pressed_button != Some(MouseButton::Left) {
+            self.viewer.zoom.drag_from = None;
+            self.viewer.zoom.model = self.viewer.zoom.model.drag_ended().0;
+            return;
+        }
+        let translation = Size::new(
+            f64::from(f32::from(event.position.x - from.x)),
+            f64::from(f32::from(event.position.y - from.y)),
+        );
+        self.zoom_with(window, cx, |model, context| {
+            model.drag_changed(translation, context).0
+        });
+    }
+
+    pub(crate) fn end_preview_pan(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.viewer.zoom.drag_from.take().is_none() {
+            return;
+        }
+        if self.zoom_ready() {
+            self.zoom_to(window, cx, |model, _| model.drag_ended().0);
+        } else {
+            self.viewer.zoom.model = self.viewer.zoom.model.drag_ended().0;
+        }
     }
 
     pub(crate) fn zoom_badge(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
