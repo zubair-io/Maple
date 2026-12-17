@@ -44,6 +44,7 @@ impl Browser {
         if let Some(editor) = self.editor.as_mut() {
             editor.close_crop();
             editor.group = Group::Light;
+            editor.keyed = None;
             cx.notify();
         }
     }

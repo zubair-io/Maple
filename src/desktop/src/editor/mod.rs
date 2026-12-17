@@ -29,6 +29,7 @@ pub mod readback;
 pub mod render;
 mod room;
 mod save;
+mod slider_keys;
 #[cfg(target_os = "macos")]
 pub mod surface;
 mod view;
@@ -152,6 +153,8 @@ pub struct Editor {
     pub shown: Option<Shown>,
     /// The slider a drag is moving, if any.
     pub dragging: Option<Control>,
+    /// The slider the arrow keys move.
+    pub keyed: Option<Control>,
     pub error: Option<SharedString>,
     /// Leaving failed because the last save didn't reach the sidecar; the editor stays
     /// open to retry, or to leave without saving.
@@ -186,6 +189,7 @@ impl Editor {
             state: State::Opening,
             shown: None,
             dragging: None,
+            keyed: None,
             error: None,
             close_failed: false,
             histogram: None,
