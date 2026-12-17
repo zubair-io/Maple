@@ -1,7 +1,7 @@
+import MapleCanvasUI
 // Keep render and crop observations inside the canvas subtree. EditorView
 // composes stable child identities and does not observe per-frame state.
 import MapleRender
-import MapleCanvasUI
 import MapleTheme
 import SwiftUI
 
@@ -34,14 +34,15 @@ struct EditorCanvasView: View {
             wheelExcludedFrame: wheelExclusionFrame,
             badgeInsets: badgeInsets(in: geometry),
             safeAreaFrame: visibleSafeArea(in: geometry),
-            coverFrames: visibleCoverFrames,
-            chromeMeasured: coverFrames != nil
+            coverFrames: visibleCoverFrames(in: geometry),
+            chromeMeasured: coverFrames != nil || usesCompactPhotoFrame(in: geometry)
           ) {
             canvasLeaf
           } fallback: {
             canvasPlaceholder
               .paddedToVisibleCanvas(
-                safeArea: visibleSafeArea(in: geometry), coverFrames: visibleCoverFrames)
+                safeArea: visibleSafeArea(in: geometry),
+                coverFrames: visibleCoverFrames(in: geometry))
           }
           // The GPU canvas draws the seed (#5758); this loads it and lays
           // the canvas out at its aspect until the real size lands.
@@ -49,7 +50,8 @@ struct EditorCanvasView: View {
           // Download progress over the seed (#2374), in the visible area.
           downloadOverlay
             .paddedToVisibleCanvas(
-              safeArea: visibleSafeArea(in: geometry), coverFrames: visibleCoverFrames)
+              safeArea: visibleSafeArea(in: geometry), coverFrames: visibleCoverFrames(in: geometry)
+            )
           // Crop overlay (#638): shown while the Crop tool is armed.
           // The canvas renders UNCROPPED under the overlay. Zoom is held at
           // fit while it shows (#5743); a settle onto fit moves it with the
@@ -126,10 +128,21 @@ struct EditorCanvasView: View {
     isFullBleed(in: geometry) ? geometry.frame(in: .global) : nil
   }
 
-  /// The crop tool keeps its inset canvas; everywhere else the chrome over
-  /// the canvas shapes the visible area fit and centring use.
-  private var visibleCoverFrames: [CGRect] {
-    state.armedTool == .crop ? [] : coverFrames ?? []
+  /// The crop tool keeps its inset canvas. A compact phone fits the photo
+  /// in Preview's frame, so opening the editor moves nothing (#6613);
+  /// everywhere else the chrome over the canvas shapes the visible area fit
+  /// and centring use.
+  private func visibleCoverFrames(in geometry: GeometryProxy) -> [CGRect] {
+    guard state.armedTool != .crop else { return [] }
+    guard !usesCompactPhotoFrame(in: geometry) else {
+      return CompactPhotoFrame.coverFrames(in: geometry.frame(in: .global))
+    }
+    return coverFrames ?? []
+  }
+
+  private func usesCompactPhotoFrame(in geometry: GeometryProxy) -> Bool {
+    !isRegular && state.armedTool != .crop
+      && CompactPhotoFrame.applies(toWidth: geometry.size.width)
   }
 
   /// The full-bleed canvas reaches the screen corner, so the badge steps
