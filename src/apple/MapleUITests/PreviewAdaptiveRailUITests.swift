@@ -11,7 +11,7 @@ import XCTest
       XCUIDevice.shared.orientation = .portrait
     }
 
-    func testWidePreviewRailListAndInfoPreserveActiveAsset() throws {
+    func testWidePreviewRailAndInfoPreserveActiveAsset() throws {
       let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         .appendingPathComponent("Fixtures/layout/rgb-gradient.png")
       let directory = FileManager.default.temporaryDirectory
@@ -38,22 +38,9 @@ import XCTest
       XCTAssertTrue(filename.exists)
       XCTAssertEqual(filename.label, displayName)
 
-      let rail = element("preview-navigation-rail", in: app)
+      let rail = element("preview-filmstrip-rail", in: app)
       XCTAssertTrue(rail.waitForExistence(timeout: 5), "Wide Preview should show its left rail")
-      XCTAssertTrue(element("preview-filmstrip-rail", in: app).exists)
-
-      let toggle = app.buttons["preview-navigation-toggle"]
-      XCTAssertTrue(toggle.exists)
-      XCTAssertEqual(toggle.label, "Show photo list")
-      toggle.tap()
-      XCTAssertTrue(element("preview-photo-list", in: app).waitForExistence(timeout: 5))
-      XCTAssertEqual(toggle.label, "Show filmstrip")
-      XCTAssertEqual(filename.label, displayName)
-      XCTAssertTrue(app.buttons[displayName].exists)
-
-      toggle.tap()
-      XCTAssertTrue(element("preview-filmstrip-rail", in: app).waitForExistence(timeout: 5))
-      XCTAssertEqual(filename.label, displayName)
+      XCTAssertFalse(app.buttons["preview-navigation-toggle"].exists)
 
       let info = app.buttons["preview-info"]
       XCTAssertTrue(info.exists)
