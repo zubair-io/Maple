@@ -2,7 +2,7 @@
 // (#6604). The grid draws into a CAMetalLayer laid out in the safe area; a
 // transparent UIScrollView over it supplies touch scrolling with momentum
 // and bounce, and only its content offset reaches the grid. A tap opens the
-// photo under the finger.
+// folder or photo under the finger.
 
 #if os(iOS)
   import MapleCanvasUI
@@ -13,12 +13,14 @@
   import UIKit
 
   struct RustPhotoGrid: UIViewRepresentable {
+    let folders: [URL]
     let assets: [AssetRef]
     let source: (any ImageSource)?
     let selectedID: AssetRef.ID?
     let provider: ThumbnailProvider
     /// The photo under a tap, with the tap point in window space.
     let onOpen: (AssetRef, CGRect) -> Void
+    let onOpenFolder: (URL) -> Void
 
     func makeUIView(context: Context) -> RustGridHostUIView {
       RustGridHostUIView(feeder: RustGridFeeder(provider: provider))
@@ -26,7 +28,10 @@
 
     func updateUIView(_ view: RustGridHostUIView, context: Context) {
       view.onOpen = onOpen
-      view.show(assets, source: source, selectedID: selectedID)
+      view.onOpenFolder = onOpenFolder
+      view.show(
+        folders: folders, photos: assets, source: source, selectedID: selectedID,
+        colorScheme: context.environment.colorScheme)
     }
 
     static func dismantleUIView(_ view: RustGridHostUIView, coordinator: ()) {
@@ -45,6 +50,7 @@
     private let scroller = UIScrollView()
     private var displayLink: CADisplayLink?
     var onOpen: (AssetRef, CGRect) -> Void = { _, _ in }
+    var onOpenFolder: (URL) -> Void = { _ in }
 
     init(feeder: RustGridFeeder) {
       self.feeder = feeder
@@ -97,8 +103,14 @@
       feeder.teardown()
     }
 
-    func show(_ assets: [AssetRef], source: (any ImageSource)?, selectedID: AssetRef.ID?) {
-      guard feeder.show(assets, source: source, selectedID: selectedID) else { return }
+    func show(
+      folders: [URL], photos: [AssetRef], source: (any ImageSource)?, selectedID: AssetRef.ID?,
+      colorScheme: ColorScheme
+    ) {
+      feeder.colorScheme = colorScheme
+      guard
+        feeder.show(folders: folders, photos: photos, source: source, selectedID: selectedID)
+      else { return }
       scroller.contentOffset = .zero
       syncContentSize()
     }
@@ -123,8 +135,14 @@
       let point = recognizer.location(in: canvas)
       let index = grid.click(at: point)
       feeder.noteSelection(index)
-      guard let asset = feeder.asset(at: index) else { return }
-      onOpen(asset, CGRect(origin: canvas.convert(point, to: nil), size: .zero))
+      switch feeder.item(at: index) {
+      case .folder(let url):
+        onOpenFolder(url)
+      case .photo(let asset):
+        onOpen(asset, CGRect(origin: canvas.convert(point, to: nil), size: .zero))
+      case nil:
+        break
+      }
     }
   }
 #endif

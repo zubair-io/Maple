@@ -175,6 +175,8 @@
               .padding(.vertical, 8)
             }
             RustPhotoGrid(
+              // The same folders, in the same order, as the SwiftUI grid's tiles.
+              folders: hostSlots.showsSubfolders(in: vm) ? Array(vm.subfolders.reversed()) : [],
               assets: visibleAssets,
               source: vm.currentSource,
               selectedID: vm.selectedID,
@@ -182,7 +184,8 @@
               onOpen: { asset, frame in
                 vm.selectedID = asset.id
                 if !hostSlots.hostOpens(asset) { onOpenEditor(asset, frame) }
-              }
+              },
+              onOpenFolder: onNavigateFolder
             )
           }
         } else {

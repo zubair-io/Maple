@@ -287,10 +287,10 @@ struct GeneralSettingsTab: View {
 
   #if os(macOS)
     private static let rustGridCaption =
-      "Draws the photo grid with the shared Rust surface. Photos only: no badges, folder tiles, context menus or multi-select yet. Double-click or Return opens a photo."
+      "Draws the photo grid with the shared Rust surface: folders first, then photos. No badges, context menus or multi-select yet. Double-click or Return opens a folder or photo."
   #else
     private static let rustGridCaption =
-      "Draws the photo grid with the shared Rust surface. Photos only: no badges, folder tiles, context menus, multi-select or pinch-to-resize yet. Tap a photo to open it."
+      "Draws the photo grid with the shared Rust surface: folders first, then photos. No badges, context menus, multi-select or pinch-to-resize yet. Tap a folder or photo to open it."
   #endif
 
   var body: some View {
