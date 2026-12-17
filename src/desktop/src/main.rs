@@ -1,3 +1,6 @@
+// A release build on Windows is a window app: no console opens behind it.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 use std::{
     borrow::Cow,
     path::PathBuf,
@@ -58,7 +61,24 @@ fn arguments() -> Result<Arguments, String> {
     Ok(parsed)
 }
 
+// A window app has no console of its own, so one started from a terminal borrows that terminal's
+// for its usage error and diagnostics.
+#[cfg(all(windows, not(debug_assertions)))]
+fn borrow_parent_console() {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn AttachConsole(process: u32) -> i32;
+    }
+    const PARENT_PROCESS: u32 = u32::MAX;
+    // SAFETY: AttachConsole takes no pointers; failing (no parent console) leaves the process as it was.
+    unsafe {
+        AttachConsole(PARENT_PROCESS);
+    }
+}
+
 fn main() {
+    #[cfg(all(windows, not(debug_assertions)))]
+    borrow_parent_console();
     let launched = Instant::now();
     env_logger::init();
     diag::start(cache_folder());

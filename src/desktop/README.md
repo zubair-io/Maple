@@ -81,3 +81,20 @@ element tree per frame (`view_build_ms_*`), how many frames showed a tile withou
 pixels, and peak resident memory (Linux and macOS). Frame intervals only mean something on
 a real GPU: under Xvfb with Mesa's software Vulkan every frame takes ~48 ms, even
 for an empty window.
+
+## Windows icon, installer and signing
+
+A Windows build carries the Maple icon (`build.rs` compiles `src/windows/Maple.WinUI/Assets/maple.ico` into the executable as icon resource 1, which GPUI also uses for the window) and, in release, opens no console. Started from a terminal it borrows that terminal's console for its usage error and diagnostics.
+
+`installer/maple-desktop.iss` is an Inno Setup script for a per-user install with no UAC prompt. The payload is the one executable, so CI links the C runtime statically (`RUSTFLAGS=-C target-feature=+crt-static`) and the app starts on a PC with no Visual C++ runtime.
+
+```powershell
+$env:RUSTFLAGS = "-C target-feature=+crt-static"
+cargo build --release --bin maple-desktop
+& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVersion=0.0.0 installer\maple-desktop.iss
+```
+
+- `desktop.yml` builds an unsigned installer on every run and uploads it as the artifact `desktop-windows-installer-unsigned`.
+- `release.yml`'s `desktop-windows` job signs the executable and the installer with the same Azure Trusted Signing profile as the WinUI app and uploads `desktop-windows-x64`. The artifact is not attached to the GitHub release.
+
+The installer registers as **Maple Preview** with its own AppId and folder, so it installs beside the WinUI app (`src/windows/installer/maple.iss`) while the two are compared. Replacing the WinUI app means taking that script's AppId, name and release asset. x64 only: the desktop shell has no arm64 Windows CI yet.
