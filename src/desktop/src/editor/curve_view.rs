@@ -111,7 +111,7 @@ impl Browser {
 
     /// A family, mode or channel chip; `(selected, edited)` set its ring and its dot,
     /// `(tint, size)` its selected colour and its label size.
-    fn chip(
+    pub(super) fn chip(
         &self,
         id: String,
         label: &'static str,

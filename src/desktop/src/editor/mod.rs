@@ -25,6 +25,7 @@ pub mod history;
 mod hsl;
 mod panel;
 pub(crate) mod pointer;
+mod profile;
 pub mod readback;
 pub mod render;
 mod room;
