@@ -3,7 +3,10 @@
 use std::{path::Path, sync::mpsc, time::Duration};
 
 use maple_desktop::{
-    editor::{render::Delivered, Closing, Editor, Event, Opened},
+    editor::{
+        render::{Delivered, WorkersDone},
+        Closing, Editor, Event, Opened,
+    },
     library,
 };
 use maple_sidecar::controls::{Control, Group};
@@ -12,6 +15,7 @@ const FIXTURE: &str = "../../test-fixtures/batch-transfer/source.dng";
 
 #[test]
 fn a_slider_tick_develops_and_saves_to_the_sidecar() {
+    let _done = WorkersDone(Duration::from_secs(60));
     let folder = tempfile::tempdir().expect("temp folder");
     let original = Path::new(env!("CARGO_MANIFEST_DIR")).join(FIXTURE);
     let raw = folder.path().join("photo.dng");
@@ -59,6 +63,7 @@ fn a_slider_tick_develops_and_saves_to_the_sidecar() {
 
 #[test]
 fn an_hsl_band_edit_develops_and_saves_its_own_key() {
+    let _done = WorkersDone(Duration::from_secs(60));
     let folder = tempfile::tempdir().expect("temp folder");
     let original = Path::new(env!("CARGO_MANIFEST_DIR")).join(FIXTURE);
     std::fs::copy(&original, folder.path().join("photo.dng")).expect("fixture copies");
@@ -93,6 +98,7 @@ fn an_hsl_band_edit_develops_and_saves_its_own_key() {
 #[cfg(unix)]
 #[test]
 fn a_save_that_fails_keeps_the_edit_until_a_retry_lands() {
+    let _done = WorkersDone(Duration::from_secs(60));
     use std::os::unix::fs::PermissionsExt;
 
     let folder = tempfile::tempdir().expect("temp folder");
