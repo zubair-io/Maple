@@ -11,7 +11,7 @@ pub mod histogram;
 pub mod history;
 mod hsl;
 mod panel;
-mod pointer;
+pub(crate) mod pointer;
 pub mod readback;
 pub mod render;
 mod save;

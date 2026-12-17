@@ -271,7 +271,7 @@ impl Browser {
             .child(pointer_layer(
                 cx.weak_entity(),
                 Self::drag_slider,
-                Self::end_slider_drag,
+                |this, _, cx| this.end_slider_drag(cx),
             ))
             .into_any_element()
     }

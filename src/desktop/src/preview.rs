@@ -13,6 +13,7 @@ use crate::{
     app::{free, Browser, Mode, Preview},
     chrome::hairline,
     culling,
+    editor::pointer::pointer_layer,
     icons::icon,
     info::{self, PhotoInfo},
     theme::Theme,
@@ -451,5 +452,10 @@ impl Browser {
                     .child(self.header(cx)),
             )
             .when(info_open, |view| view.child(self.info_panel(cx)))
+            .child(pointer_layer(
+                cx.weak_entity(),
+                Self::pan_preview,
+                Self::end_preview_pan,
+            ))
     }
 }
