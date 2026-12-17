@@ -58,68 +58,86 @@ impl Browser {
         let Some(editor_state) = self.editor.as_ref() else {
             return div().id("editor-tools");
         };
+        let cropping = editor_state.cropping();
+        let item =
+            |id: SharedString, label: &'static str, glyph, selected: bool, modified: bool| {
+                let accent = theme.active;
+                let circle = hairline(div())
+                    .relative()
+                    .size(px(editor("dock_item_circle")))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .rounded_full()
+                    .bg(if selected {
+                        accent.opacity(0.18)
+                    } else {
+                        theme.raised
+                    })
+                    .border_color(if selected { accent } else { theme.line })
+                    .child(icon(
+                        glyph,
+                        editor("dock_icon"),
+                        if selected { accent } else { theme.ink },
+                    ))
+                    .when(modified, |circle| {
+                        circle.child(
+                            div()
+                                .absolute()
+                                .top(px(1.0))
+                                .right(px(1.0))
+                                .size(px(editor("modified_dot")))
+                                .rounded_full()
+                                .bg(accent),
+                        )
+                    });
+                div()
+                    .id(id)
+                    .role(Role::Tab)
+                    .aria_label(label)
+                    .aria_selected(selected)
+                    .w(px(editor("dock_item_width")))
+                    .py(px(space(0)))
+                    .flex()
+                    .flex_col()
+                    .items_center()
+                    .gap(px(space(0)))
+                    .cursor_pointer()
+                    .text_size(px(editor("dock_label")))
+                    .text_color(if selected { accent } else { theme.ink_muted })
+                    .when(selected, |item| item.font_weight(FontWeight::SEMIBOLD))
+                    .child(circle)
+                    .child(label)
+            };
         let items = GROUPS.iter().map(|&group| {
-            let selected = editor_state.group == group;
-            let modified = editor_state.edited_in(group) > 0;
-            let accent = theme.active;
-            let circle_size = editor("dock_item_circle");
-            let dot = editor("modified_dot");
-            let circle = hairline(div())
-                .relative()
-                .size(px(circle_size))
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded_full()
-                .bg(if selected {
-                    accent.opacity(0.18)
-                } else {
-                    theme.raised
-                })
-                .border_color(if selected { accent } else { theme.line })
-                .child(icon(
-                    dock_glyph(group),
-                    editor("dock_icon"),
-                    if selected { accent } else { theme.ink },
-                ))
-                .when(modified, |circle| {
-                    circle.child(
-                        div()
-                            .absolute()
-                            .top(px(1.0))
-                            .right(px(1.0))
-                            .size(px(dot))
-                            .rounded_full()
-                            .bg(accent),
-                    )
-                });
-            div()
-                .id(SharedString::from(format!(
-                    "editor-tool-{}",
-                    group_name(group)
-                )))
-                .role(Role::Tab)
-                .aria_label(group_name(group))
-                .aria_selected(selected)
-                .w(px(editor("dock_item_width")))
-                .py(px(space(0)))
-                .flex()
-                .flex_col()
-                .items_center()
-                .gap(px(space(0)))
-                .cursor_pointer()
-                .text_size(px(editor("dock_label")))
-                .text_color(if selected { accent } else { theme.ink_muted })
-                .when(selected, |item| item.font_weight(FontWeight::SEMIBOLD))
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    if let Some(editor) = this.editor.as_mut() {
-                        editor.group = group;
-                        cx.notify();
-                    }
-                }))
-                .child(circle)
-                .child(group_name(group))
+            item(
+                SharedString::from(format!("editor-tool-{}", group_name(group))),
+                group_name(group),
+                dock_glyph(group),
+                !cropping && editor_state.group == group,
+                editor_state.edited_in(group) > 0,
+            )
+            .on_click(cx.listener(move |this, _, _, cx| {
+                if let Some(editor) = this.editor.as_mut() {
+                    editor.close_crop();
+                    editor.group = group;
+                    cx.notify();
+                }
+            }))
         });
+        let crop = item(
+            "editor-dock-tool-crop".into(),
+            "Crop",
+            "crop",
+            cropping,
+            editor_state.can_reset_crop(),
+        )
+        .on_click(cx.listener(|this, _, _, cx| this.open_crop_tool(cx)));
+        let divider = div()
+            .my(px(space(0)))
+            .w(px(editor("dock_divider")))
+            .h(px(1.0))
+            .bg(theme.line);
         hairline(div().id("editor-tools"))
             .role(Role::TabList)
             .aria_label("Tools")
@@ -135,6 +153,8 @@ impl Browser {
             .bg(theme.editor_glass)
             .border_color(theme.line)
             .children(items)
+            .child(divider)
+            .child(crop)
     }
 }
 

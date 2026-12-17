@@ -1,0 +1,165 @@
+//! Where the photo sits in the editor window. As on the Mac, the photo fits the area
+//! the floating chrome leaves visible: below the header, right of the rail and left of
+//! the controls. The crop tool insets the photo and its overlay together by the Mac's
+//! crop margins, so every handle stays clear of the chrome and can be grabbed.
+use super::{chrome::controls_width, header::header_bottom};
+
+/// The crop tool's insets, the Mac's `EditorCropGeometry.insets`, in points.
+/// The top clears the floating header.
+const CROP_TOP: f32 = 76.0;
+/// Past the rail and at the bottom: room for a handle's grab zone.
+const CROP_HANDLE_MARGIN: f32 = 32.0;
+/// The gap kept clear of the side controls.
+const CROP_CONTROLS_CLEARANCE: f32 = 16.0;
+
+/// A rect in window points.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Room {
+    pub left: f32,
+    pub top: f32,
+    pub width: f32,
+    pub height: f32,
+}
+
+impl Room {
+    /// The room in device pixels, the size frames are developed for.
+    pub fn pixels(&self, scale: f32) -> (u32, u32) {
+        ((self.width * scale) as u32, (self.height * scale) as u32)
+    }
+}
+
+/// The photo's room in a `window` of that size (points), with the rail reaching
+/// `rail_reach` in from the left.
+pub fn canvas_room(window: (f32, f32), rail_reach: f32, cropping: bool) -> Room {
+    let (width, height) = window;
+    let right = width - controls_width();
+    let (left, top, right, bottom) = if cropping {
+        (
+            rail_reach + CROP_HANDLE_MARGIN,
+            CROP_TOP,
+            right - CROP_CONTROLS_CLEARANCE,
+            height - CROP_HANDLE_MARGIN,
+        )
+    } else {
+        (rail_reach, header_bottom(), right, height)
+    };
+    Room {
+        left,
+        top,
+        width: (right - left).max(1.0),
+        height: (bottom - top).max(1.0),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+
+    use raw_core::{
+        stages::crop::CropPresentation,
+        types::{adjustment::AdjustmentModel, Crop},
+    };
+
+    use super::*;
+    use crate::editor::{canvas::Source, framing::framing};
+
+    const WINDOW: (f32, f32) = (1444.0, 902.0);
+    const RAIL: f32 = 120.0;
+
+    fn source() -> Source {
+        Source {
+            raw: None,
+            bytes: Arc::new(Vec::new()),
+            ext: "dng".into(),
+            display: (12288, 8192),
+        }
+    }
+
+    /// The window rect a sharp frame of `model` is drawn at, in points.
+    fn drawn(model: &AdjustmentModel, room: Room, scale: f32) -> (f32, f32, f32, f32) {
+        let source = source();
+        let canvas = room.pixels(scale);
+        let edge = source.viewport_edge(model, canvas);
+        let fit = edge as f32 / 12288.0;
+        let full = (
+            (12288.0 * fit).round() as u32,
+            (8192.0 * fit).round() as u32,
+        );
+        let frame = CropPresentation::new(&model.crop, full.0, full.1).dims;
+        let image = framing(
+            frame,
+            Some(&model.crop),
+            &model.crop,
+            Some(source.display),
+            canvas,
+        )
+        .image;
+        assert_eq!(
+            (image.width, image.height),
+            (f64::from(frame.0), f64::from(frame.1)),
+            "a sharp frame is drawn 1:1"
+        );
+        (
+            room.left + image.x as f32 / scale,
+            room.top + image.y as f32 / scale,
+            image.width as f32 / scale,
+            image.height as f32 / scale,
+        )
+    }
+
+    fn square() -> AdjustmentModel {
+        AdjustmentModel {
+            crop: Crop {
+                left: 0.166667,
+                right: 0.833333,
+                ..Crop::IDENTITY
+            },
+            ..AdjustmentModel::default()
+        }
+    }
+
+    #[test]
+    fn a_cropped_photo_fits_below_the_header_and_left_of_the_controls() {
+        let room = canvas_room(WINDOW, RAIL, false);
+        assert_eq!(room.top, header_bottom());
+        assert_eq!(room.left + room.width, WINDOW.0 - controls_width());
+        for scale in [1.0, 2.0] {
+            let (left, top, width, height) = drawn(&square(), room, scale);
+            assert!((width - height).abs() <= 1.0, "a 1:1 crop draws square");
+            assert!((height - room.height).abs() <= 1.0, "it fills the height");
+            assert!(top >= room.top && top + height <= WINDOW.1 + 0.5);
+            assert!(left >= room.left && left + width <= room.left + room.width + 0.5);
+            let centre = left + width / 2.0;
+            assert!((centre - (room.left + room.width / 2.0)).abs() <= 1.0);
+        }
+    }
+
+    #[test]
+    fn the_uncropped_photo_is_letterboxed_in_the_same_room() {
+        let room = canvas_room(WINDOW, RAIL, false);
+        let (left, top, width, height) = drawn(&AdjustmentModel::default(), room, 2.0);
+        assert!((width - room.width).abs() <= 1.0, "3:2 fills the width");
+        assert!((width / height - 1.5).abs() < 0.01);
+        assert!(top > room.top && top + height < WINDOW.1);
+        assert_eq!(left, room.left);
+    }
+
+    #[test]
+    fn the_crop_tool_insets_the_photo_by_the_macs_margins() {
+        let room = canvas_room(WINDOW, RAIL, true);
+        assert_eq!(room.top, 76.0);
+        assert_eq!(room.left, RAIL + 32.0);
+        assert_eq!(room.top + room.height, WINDOW.1 - 32.0);
+        assert_eq!(room.left + room.width, WINDOW.0 - controls_width() - 16.0);
+        assert!(
+            room.top > header_bottom(),
+            "the top handles clear the header"
+        );
+    }
+
+    #[test]
+    fn a_window_too_small_for_the_chrome_keeps_a_room() {
+        let room = canvas_room((100.0, 50.0), RAIL, true);
+        assert_eq!((room.width, room.height), (1.0, 1.0));
+    }
+}

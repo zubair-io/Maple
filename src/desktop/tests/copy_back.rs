@@ -225,3 +225,72 @@ fn rasters_do_not_open_on_the_gpu() {
     };
     assert!(CopyBack::open(Arc::new(raster)).is_err());
 }
+
+/// A sharp frame's pixel at `(x, y)`, as BGR.
+fn pixel(frame: &Frame, x: u32, y: u32) -> [i32; 3] {
+    let bytes = bytes(frame);
+    let at = ((y * frame.size.0 + x) * 4) as usize;
+    [0, 1, 2].map(|channel| i32::from(bytes[at + channel]))
+}
+
+#[test]
+fn a_cropped_frame_shows_exactly_the_crop_of_the_uncropped_photo() {
+    let source = source();
+    let Some((_turn, mut canvas)) = canvas(&source) else {
+        return;
+    };
+    let (width, height) = source.display;
+    let full = develop(
+        &mut canvas,
+        &Request {
+            viewport: (width, height),
+            ..request(Phase::Refine, 1, 0.0)
+        },
+    );
+    assert_eq!(full.size, (width, height));
+    let left = width / 6;
+    let crop = raw_core::types::Crop {
+        left: left as f32 / width as f32,
+        right: (width - left) as f32 / width as f32,
+        ..raw_core::types::Crop::IDENTITY
+    };
+    let cropped = develop(
+        &mut canvas,
+        &Request {
+            model: AdjustmentModel {
+                crop,
+                ..AdjustmentModel::default()
+            },
+            viewport: (width, height),
+            ..request(Phase::Refine, 2, 0.0)
+        },
+    );
+    assert_eq!(cropped.size, (width - 2 * left, height), "the crop, 1:1");
+    let column = |frame: &Frame, x: u32| -> f64 {
+        (0..frame.size.1)
+            .map(|y| pixel(frame, x, y).iter().sum::<i32>() as f64)
+            .sum::<f64>()
+            / f64::from(frame.size.1)
+    };
+    let mismatch = |offset: u32| -> f64 {
+        (0..cropped.size.0)
+            .map(|x| (column(&cropped, x) - column(&full, x + offset)).abs())
+            .sum()
+    };
+    let shown = (0..=2 * left)
+        .min_by(|a, b| mismatch(*a).total_cmp(&mismatch(*b)))
+        .expect("offsets to try");
+    assert_eq!(shown, left, "the frame starts at the crop's left edge");
+    let worst = (0..cropped.size.1)
+        .flat_map(|y| (0..cropped.size.0).map(move |x| (x, y)))
+        .flat_map(|(x, y)| {
+            let (shown, source) = (pixel(&cropped, x, y), pixel(&full, x + left, y));
+            (0..3).map(move |channel| (shown[channel] - source[channel]).abs())
+        })
+        .max()
+        .unwrap_or(0);
+    assert!(
+        worst <= 2,
+        "the crop's pixels differ by up to {worst} levels"
+    );
+}

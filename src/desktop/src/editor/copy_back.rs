@@ -242,6 +242,7 @@ impl EditorCanvas for CopyBack {
                     pixels: Pixels::Surface(surface),
                     size: live.preview.target().dims(),
                     phase: request.phase,
+                    crop: request.model.crop,
                     generation: request.generation,
                     issued: request.issued,
                     times: FrameTimes {
@@ -260,7 +261,7 @@ impl EditorCanvas for CopyBack {
         }
         live.preview
             .present_into(ctx, developed, live.preview.target())?;
-        // A crop reopens the session with a new size; its readback follows.
+        // A new crop shape resizes the presented frame; its readback follows.
         if live.readback.size() != live.preview.target().dims() {
             live.readback = Readback::new(ctx, live.preview.target().dims());
         }
