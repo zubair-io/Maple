@@ -1,3 +1,5 @@
+#![cfg(target_os = "android")]
+
 //! Browse's photo grid drawn by `maple-surfaces` into a SurfaceView (#6599,
 //! behind the Rust grid setting). The host calls everything from the main
 //! thread; sizes are in dp with the display density as the scale.
@@ -9,6 +11,9 @@ use raw_window_handle::{
     AndroidDisplayHandle, AndroidNdkWindowHandle, RawDisplayHandle, RawWindowHandle,
 };
 use std::{ffi::c_void, ptr::NonNull, rc::Rc};
+
+#[path = "grid_abi.rs"]
+mod abi;
 
 const CELL: u32 = 320;
 const MAX_ATLAS_SIDE: u32 = 4096;

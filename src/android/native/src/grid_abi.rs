@@ -1,4 +1,4 @@
-//! C entry points for [`crate::grid::AndroidGrid`]; the JNI side is `bridge.cpp`.
+//! C entry points for [`crate::grid::AndroidGrid`]; the JNI side is `grid_bridge.cpp`.
 
 use crate::grid::AndroidGrid;
 use crate::guarded;

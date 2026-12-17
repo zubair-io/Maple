@@ -5,10 +5,7 @@ mod canvas_zoom;
 mod crop_overlay;
 mod fields;
 mod film;
-#[cfg(target_os = "android")]
 mod grid;
-#[cfg(target_os = "android")]
-mod grid_abi;
 mod mask_document;
 mod mask_jni;
 mod mask_model;
@@ -25,6 +22,7 @@ mod retouch_jni;
 mod retouch_legacy;
 mod retouch_write;
 mod scopes;
+mod surface_abi;
 mod transfer;
 mod xml_carry;
 mod xmp;
@@ -337,57 +335,6 @@ pub unsafe extern "C" fn maple_android_raster_compatible(xml: *const c_char) -> 
     guarded(false, || {
         let model = xmp::parse(text(xml)?)?;
         Ok(raw_core::pipeline::validate_raster_adjustments(&model).is_ok())
-    })
-}
-
-#[cfg(target_os = "android")]
-#[no_mangle]
-pub unsafe extern "C" fn maple_android_surface(
-    handle: *mut c_void,
-    window: *mut c_void,
-    width: u32,
-    height: u32,
-    wide_color: bool,
-) -> i32 {
-    guarded(-1, || {
-        let session = handle.cast::<Session>().as_mut().ok_or("Closed editor")?;
-        // Drop the old surface before JNI releases its ANativeWindow reference.
-        session.surface = None;
-        if let Some(window) = std::ptr::NonNull::new(window) {
-            session.surface = Some(raw_gpu::AndroidPresentSurface::new(
-                &session.ctx,
-                window,
-                width,
-                height,
-                wide_color,
-            )?);
-            session.target_primaries = session.surface.as_ref().unwrap().target_primaries();
-        }
-        Ok(0)
-    })
-}
-
-#[no_mangle]
-pub unsafe extern "C" fn maple_android_output_primaries(handle: *mut c_void) -> u32 {
-    guarded(0, || {
-        Ok(handle
-            .cast::<Session>()
-            .as_ref()
-            .ok_or("Closed editor")?
-            .target_primaries)
-    })
-}
-
-#[cfg(target_os = "android")]
-#[no_mangle]
-pub unsafe extern "C" fn maple_android_render(handle: *mut c_void, cancel: *const c_void) -> i32 {
-    guarded(-1, || {
-        let presented = handle
-            .cast::<Session>()
-            .as_mut()
-            .ok_or("Closed editor")?
-            .render(cancellation::token(cancel)?)?;
-        Ok(if presented { 0 } else { 1 })
     })
 }
 
