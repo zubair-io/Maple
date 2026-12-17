@@ -45,6 +45,7 @@ actions!(
         LabelPurple,
         ClearLabel,
         MoveToTrash,
+        RenamePhoto,
     ]
 );
 
@@ -346,6 +347,12 @@ pub const COMMANDS: &[Command] = &[
         menu: Some(MenuName::Photo),
         keys: &[],
         action: || Box::new(ClearLabel),
+    },
+    Command {
+        label: "Rename\u{2026}",
+        menu: Some(MenuName::Photo),
+        keys: &[Key::Plain("f2")],
+        action: || Box::new(RenamePhoto),
     },
     Command {
         label: crate::trash::LABEL,

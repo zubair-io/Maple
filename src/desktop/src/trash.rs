@@ -33,23 +33,23 @@ static CONFLICT_TAIL: LazyLock<Regex> = LazyLock::new(|| {
 /// Two names are one file's when their keys match: NFC and lowercased, on every volume,
 /// because the grid pairs a sidecar to its photo whatever the case (`library::Sidecars`).
 /// That reads more photos as still using an edit file, so more stay in place, never fewer.
-fn key(name: &str) -> String {
+pub(crate) fn key(name: &str) -> String {
     name.nfc().collect::<String>().to_lowercase()
 }
 
-fn sidecar_name(photo_name: &str) -> Option<String> {
+pub(crate) fn sidecar_name(photo_name: &str) -> Option<String> {
     let sidecar = maple_sidecar::sidecar_path(Path::new(photo_name)).ok()?;
     Some(sidecar.file_name()?.to_string_lossy().into_owned())
 }
 
 /// The name a photo's sidecar carries before `.xmp`: the whole name for a video.
-fn sidecar_stem(photo_name: &str) -> Option<String> {
+pub(crate) fn sidecar_stem(photo_name: &str) -> Option<String> {
     Some(sidecar_name(photo_name)?.strip_suffix(".xmp")?.to_owned())
 }
 
 /// A file that can own edits: a photo the grid lists, or a video, whose sidecar keeps the
 /// whole name. Hidden files and staging copies in flight are neither.
-fn owns_edits(name: &str) -> bool {
+pub(crate) fn owns_edits(name: &str) -> bool {
     let video = || sidecar_name(name).is_some_and(|sidecar| sidecar == format!("{name}.xmp"));
     !name.starts_with('.')
         && !STAGING_NAME.is_match(name)
@@ -58,7 +58,7 @@ fn owns_edits(name: &str) -> bool {
 
 /// The folder's files (never its subfolders). A folder that can't be listed is an error,
 /// never "nothing there".
-fn file_names(folder: &Path) -> std::io::Result<Vec<String>> {
+pub(crate) fn file_names(folder: &Path) -> std::io::Result<Vec<String>> {
     std::fs::read_dir(folder)?
         .map(|entry| {
             let entry = entry?;
@@ -69,17 +69,17 @@ fn file_names(folder: &Path) -> std::io::Result<Vec<String>> {
         .collect()
 }
 
-/// What a trashed photo's stem leaves behind in its folder.
+/// The edit files a photo's stem has in its folder once the photo itself is gone.
 #[derive(Debug, Default, PartialEq, Eq)]
-struct EditFiles {
+pub(crate) struct EditFiles {
     /// Nothing else reads these: they follow the photo.
-    taken: Vec<String>,
-    /// Another photo of the stem still reads these: the trash gets copies.
-    shared: Vec<String>,
+    pub(crate) taken: Vec<String>,
+    /// Another photo of the stem still reads these: they stay, and copies go.
+    pub(crate) shared: Vec<String>,
 }
 
 /// The edit files of `stem` among `names`, the folder's listing once the photos are gone.
-fn edit_files(stem: &str, names: &[String]) -> EditFiles {
+pub(crate) fn edit_files(stem: &str, names: &[String]) -> EditFiles {
     let stem_key = key(stem);
     let owners: Vec<&String> = names.iter().filter(|name| owns_edits(name)).collect();
     let claimed = owners

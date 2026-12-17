@@ -18,6 +18,7 @@ on:
       - 'src/raw-pipeline/raw-gpu/**'
       - 'resources/film-luts/**'
       - 'test-fixtures/batch-transfer/**'
+      - 'test-fixtures/file-operations/**'
       - 'src/raw-pipeline/third_party/**'
       - '.github/workflows/desktop.yml'
   pull_request:
@@ -30,6 +31,7 @@ on:
       - 'src/raw-pipeline/raw-gpu/**'
       - 'resources/film-luts/**'
       - 'test-fixtures/batch-transfer/**'
+      - 'test-fixtures/file-operations/**'
       - 'src/raw-pipeline/third_party/**'
       - '.github/workflows/desktop.yml'
   workflow_dispatch:

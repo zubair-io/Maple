@@ -407,6 +407,7 @@ impl Browser {
         let shown = self.shown.clone();
         self.selection.choose(index, extend, &shown);
         if moved {
+            self.stop_photo_naming(window, cx);
             self.load_preview(index, window, cx);
         }
         self.scroll_to_photo(index);
@@ -509,6 +510,9 @@ impl Render for Browser {
                     .map(|root| self.movement_actions(root, cx))
             })
             .on_action(cx.listener(|this, _: &ShowBrowse, window, cx| {
+                if this.stop_photo_naming(window, cx) {
+                    return;
+                }
                 this.stop_naming(window, cx);
                 this.close_menus();
                 if this.mode == Mode::Edit {

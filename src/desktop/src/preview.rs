@@ -251,7 +251,7 @@ impl Browser {
             )
     }
 
-    fn toggle_info(&mut self, cx: &mut Context<Self>) {
+    pub(crate) fn toggle_info(&mut self, cx: &mut Context<Self>) {
         self.viewer.info_open = !self.viewer.info_open;
         if let Some(settings) = self.settings.as_ref() {
             let open = self.viewer.info_open;

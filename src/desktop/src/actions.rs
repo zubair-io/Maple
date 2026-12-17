@@ -139,6 +139,9 @@ impl Browser {
             .on_action(
                 cx.listener(|this, _: &MoveToTrash, window, cx| this.trash_chosen(window, cx)),
             )
+            .on_action(
+                cx.listener(|this, _: &RenamePhoto, window, cx| this.rename_chosen(window, cx)),
+            )
     }
 
     /// A colour key on photos that all carry that colour takes it off, as in Lightroom.
@@ -166,8 +169,8 @@ impl Browser {
         change: Change,
         cx: &mut Context<Self>,
     ) {
-        // A folder on its way to a new name or the trash takes its sidecars with it.
-        if self.grid_menu.folders.busy() {
+        // A folder or photo on its way to a new name or the trash takes its sidecars with it.
+        if self.grid_menu.folders.busy() || self.grid_menu.naming.busy() {
             return;
         }
         let sidecars: BTreeSet<PathBuf> = photos

@@ -29,6 +29,7 @@ unicode-segmentation = "1"
 unicode-normalization = "0.1.26"
 regex = "1.13.2"
 tempfile = "3.27.0"
+same-file = "1"
 
 [dev-dependencies]
 gpui = { version = "0.3.0", features = ["test-support"] }

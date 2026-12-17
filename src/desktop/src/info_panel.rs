@@ -36,6 +36,7 @@ impl Browser {
             .and_then(|index| self.photos.get(index))
             .map(|photo| photo.name.clone())
             .unwrap_or_default();
+        let filename = self.filename_row(name, cx);
         let culling = cursor
             .and_then(|index| self.culling.get(index))
             .cloned()
@@ -141,7 +142,7 @@ impl Browser {
             .flex()
             .flex_col()
             .gap(px(16.0))
-            .child(div().text_size(px(12.0)).line_clamp(2).child(name))
+            .child(filename)
             .child(
                 div()
                     .id("info-rating-flags")

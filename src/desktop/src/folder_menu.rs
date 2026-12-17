@@ -85,7 +85,7 @@ fn confirm_message(folder: &Path) -> String {
 
 impl Browser {
     pub(crate) fn key_context(&self) -> &'static str {
-        if self.grid_menu.folders.asking() {
+        if self.grid_menu.folders.asking() || self.grid_menu.naming.asking() {
             ASKING_CONTEXT
         } else {
             CONTEXT
@@ -164,7 +164,10 @@ impl Browser {
     }
 
     fn trash_folder(&mut self, folder: PathBuf, window: &mut Window, cx: &mut Context<Self>) {
-        if self.grid_menu.folders.busy() || self.grid_menu.trashing.is_some() {
+        if self.grid_menu.folders.busy()
+            || self.grid_menu.trashing.is_some()
+            || self.grid_menu.naming.busy()
+        {
             return;
         }
         if self
@@ -298,6 +301,7 @@ impl Browser {
         menu.into_iter()
             .chain(dialog)
             .chain(self.naming_dialog(window, cx))
+            .chain(self.photo_naming_dialog(window, cx))
             .collect()
     }
 }
