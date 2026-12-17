@@ -1,0 +1,408 @@
+{
+  "date": "2026-11-12",
+  "issue": "https://github.com/zubair-io/Maple/issues/5877",
+  "artifact": {
+    "package": "dji.go.v5",
+    "version": "1.21.18",
+    "build": 3132440,
+    "sha256": "a4d0bcfb6be9731bcc07dc66b67a3492c770ceda9d0fa94ec247df2889be8a0d",
+    "executed": false
+  },
+  "recovery": {
+    "description": "21 embedded DEX map tables located in libdatajar.so. Selected analysis copies rebuilt headers and string indexes from plaintext string_data; every string-index entry above the protected first 128 KiB matched its reconstructed offset. Original method, class, prototype and code tables beyond that boundary were retained. Synthetic headers/checksums and DEX version are analysis metadata, not recovered original headers.",
+    "original_class_count": 984,
+    "datajar_sha256": "39d57900b050cf8610a56d950e84dc577e72fdd349d8559fab9de1e0f4a0df57",
+    "jadx_version": "0.7.1",
+    "original_inspection_evidence": "ev_615c5ae1b192931a8609286909a4d418ec13a536b8e64bc5b505b4d8ba1b1a47",
+    "native_analysis": "Readable original AArch64 code/dynamic symbols inspected through derived ELF section metadata. Original APK and native bytes were not modified."
+  },
+  "mavic_4_pro": {
+    "product": "UAV137 / WA341",
+    "marketing_mapping": {
+      "class": "com.dji.mainpageui.device.business.vertical.device.VerticalDeviceConnectedFragment",
+      "method": "updateConnectRcOrGogglesRow",
+      "derived_dex": 11,
+      "evidence": "ev_d668e6646e17c0dc9c079fdc2bc6839ee8789f3a84bf94d124b8ad472b942652"
+    },
+    "resource": "assets/lte/wlm_dev_cfg.json",
+    "resource_sha256": "05d0e0f54883b7cdee20975e19d327f3e1a9e157abaf4e1abda8e75505c763a9",
+    "product_id": 137,
+    "wlm_dev_model": 14,
+    "ble_pid": 120
+  },
+  "native_member": {
+    "path": "lib/arm64-v8a/libsdk_jni.so",
+    "sha256": "314422188a0c6d8754c02ed9dc4bbd7c7c2760536acb7a839424e72122509f27"
+  },
+  "beacon": {
+    "command": "51/13",
+    "payload_bytes": 55,
+    "device_identity_range": [
+      1,
+      24
+    ],
+    "link_modes_range": [
+      24,
+      27
+    ],
+    "counter_range": [
+      39,
+      43
+    ],
+    "uptime_milliseconds_range": [
+      43,
+      47
+    ],
+    "session_range": [
+      49,
+      51
+    ],
+    "ranges": "zero-based, end exclusive; multibyte integers little endian",
+    "builder": "wlm_xmit_beacon 0x5352ad4",
+    "zero_session_rejection": "wlm_beacon_msg_handler 0x5351de4..0x5351eb4",
+    "initial_profile": 5,
+    "initial_profile_evidence": "wlm_parse_config: 0x534bdb0/0x534bdbc load original constant at 0x13b34c0 (05 05 00 00 00 00 00 00); 0x534bdc8 stores it to context; 0x5352b60/0x5352b74 copy context byte 0 into beacon byte 0. Later negotiation may lower the current value."
+  },
+  "modern_peer_hint": {
+    "command": "51/17",
+    "payload_bytes": 61,
+    "dispatch": "0x535bea0..0x535bfec; response branch 0x535c11c",
+    "request_handler": "wlm_dev_hint_req_handler 0x5351414",
+    "response_handler": "wlm_dev_hint_ack_handler 0x5350fb4",
+    "source_identity_range": [
+      1,
+      24
+    ],
+    "target_identity_range": [
+      24,
+      47
+    ],
+    "link_modes_range": [
+      47,
+      50
+    ],
+    "response_status_offset": 53,
+    "reply": "Validate local/peer device identities; preserve all 61 request bytes except status byte 53 set to zero; reverse source/destination, preserve sequence, set response bit 0x80. Handler identity comparisons at 0x53514e0..0x53514f4; reply construction at 0x53516b8..0x5351720.",
+    "unknowns": "Meanings of remaining suffix fields and complete unsolicited-request initialization are unresolved. No invented unsolicited request is sent."
+  },
+  "legacy_mode_switch": {
+    "command": "51/02",
+    "builder": "0x5367c40",
+    "handler": "wlm_link_switch_handler 0x535dcf4",
+    "payload": "Three link-mode bytes followed by a little-endian u16 request sequence.",
+    "reference_payload": "05 01 04 01 00",
+    "reference_meaning": "HYBRID_SDR_WIFI, SDR_ONLY, WIFI_ONLY; sequence 1. This is not a generic authentication opcode."
+  },
+  "qualification": {
+    "hardware_observed": [
+      "Probe BLE approval and credentials",
+      "Probe Wi-Fi join and WLM beacons",
+      "Working DJI Fly registration and photo catalogue recorded",
+      "31 tests pass including full private stream/catalogue replay",
+      "Owner confirmed build 4 photo catalogue on Gemini",
+      "Build 4 saved a DNG; independent metadata read confirmed 12288 x 8192 Hasselblad L3D-100c DNG 1.4",
+      "2026-11-15: Mac exact-path Wi-Fi HTTPv2 download of a panorama source DNG matched the USB original byte for byte (28123136 bytes,6144x4096)."
+    ],
+    "not_yet_verified": [
+      "Native ORIGIN0/subIndex1 DUSS result: request not sent because the Mac media-session handshake failed.",
+      "New combined normal-photo/panorama date/all-selection and export flow on iPhone/iPad hardware.",
+      "Layouts outside canonical four-digit captures/sources in detected plain DCIM/DJI_NNN prefixes."
+    ],
+    "log_limitation": "Builds 1 and 2 omitted 51/17 entirely; their reports cannot establish absence of that command. Static APK code does not establish runtime behavior on the owner's aircraft.",
+    "download": {
+      "bytes": 155480064,
+      "sha256": "f7f2c8ca73121a3238d7d7b27c11dc7260f81fa34fb0de6a01c4f3c84b35b9b5",
+      "reference_match": false
+    },
+    "latest_mac_state": {
+      "wifi_joined": true,
+      "correct_ble_drone_confirmed": true,
+      "persistent_identity_confirmed": true,
+      "ble_permission": "07/45 returned 00 02 (native NEED_CONFIRM \u2192 Java NEED_REQUEST). 07/46 returned 00; the native callback and JNI forward that byte unchanged to VerifyDeviceResult.DENY. The Mac has not been approved.",
+      "http_positive_control": "Exact PANORAMA DNG downloaded successfully and matched the USB reference; prior ordinary-DNG404 controls remain historical, not current capability evidence.",
+      "approval_evidence": [
+        "ev_2d0530e229ed6af7213de3c70d0f6e5480e8e7bfcb61549ac6719214506ac92a",
+        "ev_b9cdde0da7cbd36f94784a21af530fe7340bf1422d3b91d19cfc4bbcde635406",
+        "ev_63218b6912371de2c3b89008793ff74edd79d10f44575f3bb785faefb7b36897"
+      ],
+      "implementation": "Transport ACK 00 is sent before interpreting the notification result. Raw 00 remains denial. 34 offline tests passed; the signed Mac bundle compiles. Timestamped logs and an independent http-original command are available.",
+      "blocker": "No blocker to tested canonical HTTP discovery/full-set download. DUSS child-index and Mac BLE approval remain unqualified.",
+      "wifi_observation": "On2026-11-15 the aircraft network appeared after the owner unpluggedUSB; MacjoinedviaSystemSettings androute192.168.2.1useden0. HTTPoriginalsucceeded.",
+      "native_approval_trace": {
+        "07/45": "Callback 0x264a024 uses jump table 0x143c348; NEED_CONFIRM branch creates IntMsg(3) at 0x264a894.",
+        "07/46": "Callback 0x2640ad4 accepts the one-byte result, sends transport ACK 00, and forwards IntMsg(rawByte0) with outer retCode 0.",
+        "jni": "Lambda operator 0x1ddee54 loads IntMsg+8 at 0x1ddeed8 and passes w22 unchanged to Java at 0x1ddf18c..0x1ddf190.",
+        "java": "UAVBluetoothManager.H0 passes the integer to VerifyDeviceResult.find; 0=DENY, 1=ALLOW, 3=NEED_REQUEST.",
+        "limitation": "This establishes client interpretation, not why firmware replied with denial after the owner reported a beep or changed lights."
+      },
+      "latest_handshake": "07/93 was not acknowledged; component-original request was not sent. Independent exact-path HTTP succeeded."
+    },
+    "verified": [
+      "2026-11-15: independent Wi-Fi discovery matched all57 USB panorama folders and all21 sources in a selected group; all21 downloaded and validated,619786240bytes. Native Swift scanner independently reproduced57folders/57dates/21sources."
+    ]
+  },
+  "working_fly_capture": {
+    "sha256": "b813b95c574c32cc9e34af14e83bd4c870bd69314943d33a298cb6e06f24d1fa",
+    "client": "DJI Fly iOS 1.21.18 on owner Gemini",
+    "scope": "Only UDP to/from 192.168.2.1 with port 9003 at either endpoint. Original trace remains private; no owner serials, credentials, image metadata or packet payloads are committed.",
+    "phone_port": "Ephemeral; 53135, 63948 and 50092 observed across sessions. Remote port 9003.",
+    "identity_report": {
+      "command": "07/93",
+      "sender": 2,
+      "receiver": 7,
+      "flags": 64,
+      "bytes": 24,
+      "body": "01 + remotePort:u16LE + 00 + localWlmSerial:20B; same serial as local beacon",
+      "first_wire": "raw/unwrapped",
+      "result": "00 success followed by 51/17 within 12-24 ms in two connections"
+    },
+    "media_requests": "00/26 is wrapped inside 51/01, outer 3b -> e9, inner 02 -> 01.",
+    "trailer": {
+      "bytes": 22,
+      "source_hash": "Rolling hash of local beacon serial capped at 20/NUL terminated plus _0; h=((h<<8)|byte) mod 4294967291",
+      "offsets": "0:u32LE source hash; 4:02 WiFi; 5:u32LE counter; 9:ffffffff target; 13:01 single fragment; 14:82 WiFi/version2; 15..21:zero",
+      "native": "wlm_compute_dev_id_hash 0x534b424; wrapper construction 0x5368d84; transfer decision 0x5369498"
+    },
+    "catalogue": {
+      "layout": "CompositePack variable records; nominal total 8+518*count",
+      "anchor": "19 06 at T, record starts T-18",
+      "fields": "u32LE size T-14, opaque handle T-10, storage handle>>30; media path TLV1a/01 without extension, filename TLV0d with extension; validate matching basenames",
+      "replay": "98 complete media frames, 16 pages, 320 records and 86 DNG entries including repeated pages"
+    },
+    "not_copied": [
+      "Unrelated subscriptions, camera commands, flight/remote-control status messages",
+      "Fly install identity or derived source hash",
+      "Unresolved capability advertisement feature bits"
+    ]
+  },
+  "panoramas": {
+    "observed": "Recorded top-level catalogue has type 4 JPG entries with DCIM/DJI_001 paths; no panorama children were expanded in that recording. The current probe displays these parents separately from normal DNG originals.",
+    "apk_distinction": "PlaybackMediaTypePanoramaPhoto.a chooses ordinary photo export for finished panoramas without subphotos; component groups use PlaybackAppStitchPanoExportTask. FetchMediaFilesDirectlyRequest has an explicit mFetchSubMedia boolean. This is static evidence, not a successful child-list request on this aircraft.",
+    "evidence": [
+      "ev_152395ca431eb9a3562d4ba1f8573ea5c2e8ba71ce4a45b7c3f989b595e6ea57",
+      "ev_98c34552e602088d95a3fee1714d13c55e86cd2fd74cb13d5bb6bb41bb7fb93b"
+    ],
+    "child_query": {
+      "build": 6,
+      "length": 33,
+      "handle_offset": 10,
+      "count_offset": 14,
+      "mode_offset": 16,
+      "mode": 16,
+      "suffix_added": false,
+      "scope": "Static APK encoding; live child records and handles unverified. No arbitrary directory listing or stitching.",
+      "proof": "libcross_playback.so generated JNI 0x18a674..0x18a810 and adapter 0x16dbec..0x16dca4 pass fetchSubMedia to request builder 0x232718..0x232864, FileListRequest+0x25. libsdk_jni.so ctor 0x24d8880..0x24d88b0 selects mode16; CreateStartRequestPack 0x24d931c..0x24d952c allocates 23B body and writes mode at body+6.",
+      "cross_playback_sha256": "e89cef12318fdab3b5579f6bf787035f891d3e48922175378a3cca56c2dcfbf9",
+      "identity": "Child entries use requested parent storage/file index and distinct validated returned paths. Their raw record indices are subindices, not storage-aware global file handles.",
+      "correction": "Build 5 copied the normal list filter vector into the direct submedia request. APK direct fetch instead uses an empty filter vector: full offsets17..26 all zero. Build 6 applies this correction. Native mode16 response record indices are subindices; parent file index/storage are restored from the request.",
+      "mode_only_limitation": "The earlier mode-only conclusion was incomplete: it held only when retaining the same filter configuration. Actual direct-fetch requests disable those filters. This encoding is still not proven to be Fly panorama export flow.",
+      "native_child_index_proof": "ConsumeMediaItem 0x24db974..0x24db990 moves returned index into subIndex and restores requested parent file index. Direct native request builder uses an empty filter vector."
+    },
+    "failed_build5_capture": {
+      "sha256": "4229f5093a3845fc5cb4e6237e5bbab98640de3fe8e912e99287fa86db3b0dd9",
+      "observed": "One mode16 request with inherited filters received DUML00/26 ACK d6 followed by a cancelled 00/27 transfer. The app previously ignored the rejection until timeout.",
+      "meaning": "Ccode.PARAM_ERROR = 214 in supplied APK",
+      "evidence": "ev_944d911ea1e7d62895c2292869c01748aa2dec0403796aa618a36289dff69027",
+      "scope": "Private drone-only UDP capture. No packet payloads or owner media metadata committed."
+    },
+    "original_jpeg": {
+      "build": 6,
+      "method": "Original catalogue path including returned JPG extension via /v2, same disk-backed unchanged-byte download path as DNG. JPEG structure/dimensions, HTTP Content-Length and nonzero catalogue size validated; SHA-256 generated.",
+      "hardware_verified": false,
+      "hardware_observed": "Build 7 received HTTP200 but rejected the body during JPEG inspection. Build 8 temporarily retains one bounded unverified rejected response for local USB inspection; not offered as an import or automatically shared.",
+      "actual_response": {
+        "bytes": 63471616,
+        "width": 19000,
+        "height": 7356,
+        "trailing_after_eoi": 3905,
+        "sha256": "f56b5d0d7f242cd83a4e37428fa070e8b8b0d51adeee09ccca8eca9202423d60",
+        "validation": "Updated JPEG marker walker accepts trailer without stripping any bytes; independent execution against actual response passed. Physical Files/export flow not re-tested; focus is RAW panorama source capability."
+      }
+    },
+    "failed_build6_capture": {
+      "sha256": "e1a66b5cbdd901527cdc9c73623f24b1acb68ce3cb9f5d16a028a1f7c6d12352",
+      "observed": "Normal list succeeded. Four unfiltered mode16 source-list requests received D6 PARAM_ERROR and cancellation. Removing the inherited filters did not resolve source access.",
+      "app_limitation": "Build 6 decoded rejection codes but receive routing queued only 00/27, dropping 00/26 ACKs. Build 7 retains both and pins status/errors to the visible bottom edge."
+    },
+    "native_component_probe": {
+      "build": 10,
+      "goal": "Determine whether native PANO component1 returns a RAW/DNG source, JPEG source, or stitched output; no RAW capability claim before actual bytes validate.",
+      "parent_count": "Native bounded extension prefix yields count1 for all10distinctparents across6repeated45-itempages. Upper2bits1 are panorama handling state, not image format.",
+      "count_prefix": "From record25: 1a and1b skip1+u32LElength;1d skips29;03 skips2;02 skips4;05 reads type thenu16LE&0x3fff. Unknown layouts yield no count.",
+      "request": "DUML00/26, 64B body/header: 4a204010 +session:u16LE+zero4;54B body has parent:u32@0,count1:u16@4,datatype5@6,subIndex1@7,offset0@8,sizeffffffff@12,extendedSubIndex0@16,segSubIndex0@20,offset64/size64zero@22/30,01@38,11:u32@39,1:u16@43,01@45,9:u32@46,rate0@50.",
+      "data": "Reply byte1&31=1;session@4,index@6. First32-bit declared data total=u32@14-13;firstslice[23,packetLength-byte22). Later slice[10,packetLength). Complete only with contiguous0..finalflag and exact byte total. Bounded512MiB,4096pendingchunks,30sidle/600stotal.",
+      "ack": "4a02 +u16LE(0x1000|15+8N)+session+zero4+nextExpected:u32+N:u8+atmost3missing(start,count)u32pairs.",
+      "close": "4a240e10+session+zero4+01000000.",
+      "native_evidence": "CreateStartRequestPack0x24c9b58..0x24c9e70, ACK0x24c2780..0x24c28d4, data0x24caf00..0x24caf18, IsLastPack0x24c1e30; complete native ledger kept privately.",
+      "hardware_verified": false,
+      "hardware_observed": "Executed via Device Hub on Gemini. Normal catalogue accepted. Native PANO5/subIndex1 request rejected by DUML ACK E3 (Ccode.INVALID_PARAM), followed by task1 abort. No source bytes/file received. This does not prove universal lack of access; it proves this tested request did not retrieve panorama originals.",
+      "error_evidence": "Supplied APK Ccode enum E3=INVALID_PARAM; /tmp native capture remains private."
+    },
+    "usb_reference": {
+      "date": "2026-11-12",
+      "observed": "Read-only USB inspection found57PANORAMAfolders and819DNGsources. Latestgroup has21DNGs, not the1component advertised by the top-level catalogue.",
+      "path_pattern": "DCIM/PANORAMA/<cameraDir>_<captureIndex>/PANO_<sourceIndex>.DNG",
+      "reference": {
+        "bytes": 28123136,
+        "width": 6144,
+        "height": 4096,
+        "dng_version": "1.4.0.0",
+        "make": "Hasselblad",
+        "model": "L3D-100c",
+        "sha256": "b714f841914846c2188b718638be2f9ab0a19a303e54845eb8cf65848bbd27bb"
+      },
+      "privacy": "Exact owner path and complete USB filename index remain in private local test artifacts. No source files modified.",
+      "wireless_match_verified": true
+    },
+    "original_child_followup": {
+      "date": "2026-11-14",
+      "status": "Static route established; on2026-11-15 Mac session setup failed before the DUSS request was sent. Separate exact-path HTTP DNG retrieval succeeded.",
+      "managed_entry": {
+        "class": "com.uav.playback.task.PlaybackTask",
+        "method": "d",
+        "observation": "Nonvideo media uses PHOTO_ORIGIN; no panorama-specific override in this method.",
+        "evidence_id": "ev_cd237766e8ae5c35d8058a17f41556361707a217f5f0cdc0bebddd0b3a22af72"
+      },
+      "native_entry": "libcross_playback MediaFileOperator::getMediaFileRequest 0x254ac4; PHOTO_ORIGIN=3 writes FileDataRequest datatype0 at0x254e18 and retains subIndex at0x254c88..254c94.",
+      "index_proof": "GenerateSubMediaFile 0x24dd264..0x24dd26c copies full parent index and sets child ordinal1..N; no new RAW file handle is inferred. SDK index copy at0x24c9bdc..0x24c9bf0 is unmasked.",
+      "wire_proof": "libsdk_jni CreateStartRequestPack 0x24c9b58..0x24c9e98 has no datatype-specific branch. With the existing bounded probe parameters, ORIGIN0 changes only full packet offset16 (body6) from5to0; parent index, child index1, count1, offset0, lengthFFFFFFFF and unconditional11/9TLVs remain identical.",
+      "path_metadata": "PhysicalPathInfo tag1a supplies path text; following tag1b supplies pair count/path type and (datatype,format) pairs. Captured panorama parents advertise MAIN path with (0,0),(1,0),(2,0): JPEG original/thumbnail/screen. Normal DNGs advertise datatype0,format1. No PANORAMA source path or RAW companion is established by those parent records.",
+      "path_metadata_native": "GetFileHelper 0x24e3d04; pair loop0x24e4a00..0x24e4a18; PhysicalPathInfo construction0x24e4a1c..0x24e4a2c.",
+      "transport": "Use the existing DUSS read for the child-index experiment. HTTPv1 has no file_subindex parameter; HTTPv2 selects a physical path by datatype/format and the advertised parent path is JPEG. The separate known-path /v2 experiment remains relevant to the actual USB DNG path.",
+      "red_herring": "PanoramaOriginalFile Count/Format log strings are camera saving-format capabilities in KeyPanoramaOriginalFileSettingRangeTopicPush at0x384a81c, not a remote original-file list.",
+      "mac_command": "component-original <storage:0|1|2> [output-directory]",
+      "limitations": [
+        "Generic ORIGIN is not a RAW-specific panorama selector.",
+        "Synthetic component count1 is not the USB group count21.",
+        "A valid returned DNG still needs its byte count/hash compared with the USB reference; a JPEG or error cannot establish universal RAW unavailability.",
+        "No aircraft requests were sent during this offline follow-up."
+      ],
+      "managed_entry_chain": [
+        {
+          "method": "PlaybackFlyModelUtils.w",
+          "observation": "Constructs ORIGIN PlaybackDownloadFileReq for the requested parent media.",
+          "evidence_id": "ev_a786d2893046b0a79ae9dd2497b0ea93e66bed5c14ce60de461f678e20e9a616"
+        },
+        {
+          "method": "PlaybackTask.d",
+          "observation": "Selects PHOTO_ORIGIN for nonvideo media.",
+          "evidence_id": "ev_cd237766e8ae5c35d8058a17f41556361707a217f5f0cdc0bebddd0b3a22af72"
+        },
+        {
+          "method": "FlyFileDownloadManagerV1.J",
+          "observation": "Calls native insertDownloadTasks with the parent and PHOTO_ORIGIN; no RAW-only argument or Java HTTP override.",
+          "evidence_id": "ev_c375f64599ed3bb3868c38df386d6355b41697670108a8434f7282ca91c39116"
+        },
+        {
+          "method": "FlyFileDownloadManagerV1.K0",
+          "observation": "Watches native panorama subtasks and compares successful count with parent pano count.",
+          "evidence_id": "ev_7624ee3ec19643dea73f210a1022655cc4e834c80e086282017d4166ee827275"
+        }
+      ],
+      "path_metadata_scope": "Full bounded native tag walk consumed all 60 repeated panorama records to final padding. Each had exactly one MAIN path with three JPEG pairs; no alternate RAW path was present in these recorded parents.",
+      "offline_validation": {
+        "unit_tests_passed": 34,
+        "private_capture_test_skipped": 1,
+        "failures": 0,
+        "signed_mac_bundle_compiled": true,
+        "cli_usage_verified": true,
+        "aircraft_requests_sent": false
+      },
+      "remaining_questions": [
+        {
+          "question": "Can the standard ORIGIN child read return a USB panorama source DNG?",
+          "status": "unresolved; hardware test prepared"
+        },
+        {
+          "question": "Can an approved session fetch the exact USB panorama DNG physical path over HTTPv2?",
+          "status": "answered on2026-11-15: exact-path HTTPv2 returned a byte-identical DNG despite no completed Mac WLM session."
+        },
+        {
+          "question": "Does the APK establish a complete RAW panorama-folder enumeration method?",
+          "status": "unresolved; no such method found in this bounded follow-up"
+        }
+      ]
+    },
+    "wifi_dng_proof": {
+      "date": "2026-11-15",
+      "hardware_verified": true,
+      "aircraft": "Mavic 4 Pro",
+      "client": "Native Mac probe, shared MapleDJI URLSession transfer",
+      "method": "GET /v2?storage=1&path=<exact PANORAMA DNG path obtained from USB>",
+      "bytes": 28123136,
+      "width": 6144,
+      "height": 4096,
+      "sha256": "b714f841914846c2188b718638be2f9ab0a19a303e54845eb8cf65848bbd27bb",
+      "usb_reference_byte_match": true,
+      "verification": "Independent SHA-256 plus streaming byte-for-byte comparison of completed Wi-Fi download against previously saved USB original.",
+      "probe_sha256": "8c9684056404ac5ff6c8d3e1d5ef6d1c204d66d5c71f6200b7a1c222011d378e",
+      "session_observation": "Mac joined the aircraft Wi-Fi. Its WLM07/93 identity/port report was not acknowledged; component-original exited before sending the component request. The independent http-original request then downloaded and validated the exact DNG without requiring that WLM registration.",
+      "limits": [
+        "This initial single-file proof was superseded by wireless_discovery_and_batch for the tested canonical naming layout.",
+        "Only this first source has an independent USB byte/hash match; all21 have independent USB membership matching.",
+        "ORIGIN0 child-index DUSS remains untested because its media-session setup failed.",
+        "The precise cause of previous HTTP404 and BLE denial remains unresolved; neither blocked the observed successful direct HTTP transfer."
+      ],
+      "privacy": "Exact owner path, full filename index, downloaded image and local proof paths remain private; no owner originals modified."
+    },
+    "wireless_discovery_and_batch": {
+      "date": "2026-11-15",
+      "hardware_verified": true,
+      "client": "Mac, Python HEAD scanner plus native MapleDJI original validator; separate live Swift discovery/source scan",
+      "discovery_input": "Only storage selection and canonical naming layout; no USB index/path input.",
+      "protocol": "HEAD /v2 with literal-slash path query. Safe same-host301 directory redirect means present;404 means absent. Autoindex after following redirect is403. HEAD originals requires200,positive length and original media content type.",
+      "algorithm": "Check all1000plain DCIM/DJI_NNN names; for each detected prefix check every capture0000..9999; for each selected panorama check every PANO_0001.DNG..PANO_9999.DNG, including gaps. Four concurrent connections and DCIM positive controls.",
+      "folders": 57,
+      "folder_usb_comparison": {
+        "missing": 0,
+        "extra": 0
+      },
+      "selected_group": {
+        "files": 21,
+        "bytes": 619786240,
+        "width": 6144,
+        "height": 4096,
+        "distinct_sha256": 21,
+        "usb_membership_missing": 0,
+        "usb_membership_extra": 0,
+        "independent_usb_byte_hash_matches": 1
+      },
+      "swift_live_result": {
+        "folders": 57,
+        "dated_folders": 57,
+        "selected_sources": 21,
+        "selected_bytes": 619786240
+      },
+      "coverage": "Canonical four-digit captures/sources within detected plain DCIM/DJI_NNN prefixes. Custom names, orphan prefixes and wider numeric names are not covered. No first-gap termination.",
+      "privacy": "Owner filenames, path index, images and proof artifacts remain local; no camera originals modified."
+    }
+  },
+  "import_build_15": {
+    "platform": "iPhone/iPad",
+    "installed_on_gemini": true,
+    "features": [
+      "Connect",
+      "Discover panorama folders independently over HTTP",
+      "Paginate normal DNG catalogue with explicit incomplete-list error",
+      "Group normal DNGs and panorama sets by HTTP file date",
+      "Select individual items, date, or all loaded items",
+      "Named unique destination with per-panorama folders",
+      "Validate unchanged DNG bytes, dimensions, counts and hashes",
+      "Partial/complete manifest and Files folder export"
+    ],
+    "hardware_ui_e2e_verified": false,
+    "validation": {
+      "swift_tests_executed": 42,
+      "private_capture_skipped": 1,
+      "failures": 0,
+      "signed_ios_build_succeeded": true,
+      "python_cli_tests_passed": 4
+    },
+    "sketch": {
+      "document": "Maple-vNext-Platforms",
+      "page": "32 \u00b7 Library / Import",
+      "frames": 18,
+      "valid_flow_links": 54
+    }
+  }
+}

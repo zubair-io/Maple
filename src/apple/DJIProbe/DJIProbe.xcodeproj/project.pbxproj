@@ -1,0 +1,31 @@
+// !$*UTF8*$!
+{
+ archiveVersion = 1;
+ classes = {};
+ objectVersion = 77;
+ objects = {
+  A00000000000000000000001 = {isa = PBXProject; attributes = {BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 2710; TargetAttributes = {A00000000000000000000002 = {CreatedOnToolsVersion = 27.1; }; }; }; buildConfigurationList = A00000000000000000000003; compatibilityVersion = "Xcode 16.0"; developmentRegion = en; knownRegions = (en, Base); mainGroup = A00000000000000000000004; packageReferences = (A00000000000000000000010, A00000000000000000000011); preferredProjectObjectVersion = 77; productRefGroup = A00000000000000000000005; projectDirPath = ""; projectRoot = ""; targets = (A00000000000000000000002); };
+  A00000000000000000000002 = {isa = PBXNativeTarget; buildConfigurationList = A00000000000000000000006; buildPhases = (A00000000000000000000007, A00000000000000000000008, A00000000000000000000009); buildRules = (); dependencies = (); fileSystemSynchronizedGroups = (A0000000000000000000000A); name = DJIProbe; packageProductDependencies = (A00000000000000000000012, A00000000000000000000013); productName = DJIProbe; productReference = A0000000000000000000000B; productType = "com.apple.product-type.application"; };
+  A00000000000000000000003 = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000020, A00000000000000000000021); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+  A00000000000000000000004 = {isa = PBXGroup; children = (A0000000000000000000000A, A00000000000000000000005); sourceTree = "<group>"; };
+  A00000000000000000000005 = {isa = PBXGroup; children = (A0000000000000000000000B); name = Products; sourceTree = "<group>"; };
+  A00000000000000000000006 = {isa = XCConfigurationList; buildConfigurations = (A00000000000000000000022, A00000000000000000000023); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+  A00000000000000000000007 = {isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+  A00000000000000000000008 = {isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (A00000000000000000000014, A00000000000000000000015); runOnlyForDeploymentPostprocessing = 0; };
+  A00000000000000000000009 = {isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+  A0000000000000000000000A = {isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; };
+  A0000000000000000000000B = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DJIProbe.app; sourceTree = BUILT_PRODUCTS_DIR; };
+  A00000000000000000000010 = {isa = XCLocalSwiftPackageReference; relativePath = ../Packages/MapleDJI; };
+  A00000000000000000000011 = {isa = XCLocalSwiftPackageReference; relativePath = ../Packages/MapleUI; };
+  A00000000000000000000012 = {isa = XCSwiftPackageProductDependency; package = A00000000000000000000010; productName = MapleDJI; };
+  A00000000000000000000013 = {isa = XCSwiftPackageProductDependency; package = A00000000000000000000011; productName = MapleUI; };
+  A00000000000000000000014 = {isa = PBXBuildFile; productRef = A00000000000000000000012; };
+  A00000000000000000000015 = {isa = PBXBuildFile; productRef = A00000000000000000000013; };
+  A00000000000000000000020 = {isa = XCBuildConfiguration; buildSettings = {CLANG_ENABLE_MODULES = YES; DEBUG_INFORMATION_FORMAT = dwarf; ENABLE_TESTABILITY = YES; GCC_OPTIMIZATION_LEVEL = 0; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = iphoneos; SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG; SWIFT_OPTIMIZATION_LEVEL = "-Onone"; }; name = Debug; };
+  A00000000000000000000021 = {isa = XCBuildConfiguration; buildSettings = {CLANG_ENABLE_MODULES = YES; DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym"; IPHONEOS_DEPLOYMENT_TARGET = 17.0; SDKROOT = iphoneos; SWIFT_COMPILATION_MODE = wholemodule; }; name = Release; };
+  A00000000000000000000022 = {isa = XCBuildConfiguration; baseConfigurationReference = A00000000000000000000024; buildSettings = {}; name = Debug; };
+  A00000000000000000000023 = {isa = XCBuildConfiguration; baseConfigurationReference = A00000000000000000000024; buildSettings = {}; name = Release; };
+  A00000000000000000000024 = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Probe.xcconfig; sourceTree = SOURCE_ROOT; };
+ };
+ rootObject = A00000000000000000000001;
+}
