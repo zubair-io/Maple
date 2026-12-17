@@ -33,21 +33,35 @@ fn neighbour(sliders: &[Control], from: Option<Control>, back: bool) -> Option<C
 }
 
 impl Editor {
-    fn group_sliders(&self) -> Vec<Control> {
-        Control::ALL
+    /// The sliders the panel shows now, top to bottom: nested sections too, and none
+    /// of a band or a group that is no longer drawn.
+    fn shown_sliders(&self) -> Vec<Control> {
+        let places = self.grade.places.borrow();
+        let mut drawn: Vec<(Control, f32, f32)> = places
+            .tracks
             .iter()
-            .copied()
-            .filter(|control| control.group() == self.group && self.enabled(*control))
-            .collect()
+            .filter(|(control, _)| self.enabled(**control))
+            .map(|(control, track)| {
+                (
+                    *control,
+                    f32::from(track.origin.y),
+                    f32::from(track.origin.x),
+                )
+            })
+            .collect();
+        drawn.sort_by(|left, right| left.1.total_cmp(&right.1).then(left.2.total_cmp(&right.2)));
+        drawn.into_iter().map(|(control, _, _)| control).collect()
     }
 
     /// True when the key was a slider's.
     fn key_slider(&mut self, key: &str, back: bool) -> bool {
         if key == "tab" {
-            self.keyed = neighbour(&self.group_sliders(), self.keyed, back);
+            self.keyed = neighbour(&self.shown_sliders(), self.keyed, back);
             return self.keyed.is_some();
         }
-        let Some(control) = self.keyed.filter(|control| self.enabled(*control)) else {
+        let shown = self.shown_sliders();
+        let Some(control) = self.keyed.filter(|control| shown.contains(control)) else {
+            self.keyed = None;
             return false;
         };
         let moved = self

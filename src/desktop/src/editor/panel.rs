@@ -126,6 +126,8 @@ impl Browser {
         let Some(state) = self.editor.as_ref() else {
             return panel;
         };
+        // Each drawn slider records its track again, so the map holds what is on screen.
+        state.grade.places.borrow_mut().tracks.clear();
         let row_inset = editor("panel_row_inset");
         let edited = state.edited_in(state.group);
         let rows = Control::ALL
