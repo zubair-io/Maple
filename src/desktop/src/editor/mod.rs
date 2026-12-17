@@ -14,6 +14,7 @@ mod curve_edit;
 mod curve_plot;
 mod curve_splits;
 mod curve_view;
+mod detail;
 mod framing;
 mod grade;
 mod groups;
@@ -161,6 +162,7 @@ pub struct Editor {
     shown_generation: u64,
     viewport: (u32, u32),
     pub(crate) zoom: zoom::EditorZoom,
+    detail: detail::Detail,
     pub(crate) task: Option<Task<()>>,
 }
 
@@ -188,6 +190,7 @@ impl Editor {
             shown_generation: 0,
             viewport: (0, 0),
             zoom: zoom::EditorZoom::default(),
+            detail: detail::Detail::default(),
             task: None,
         }
     }

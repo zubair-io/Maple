@@ -93,7 +93,9 @@ impl Browser {
                 editor
                     .shown
                     .take()
-                    .and_then(|shown| shown.pixels.into_image()),
+                    .and_then(|shown| shown.pixels.into_image())
+                    .into_iter()
+                    .chain(editor.detail.release()),
             );
         }
         self.return_to_preview(cx);
@@ -135,7 +137,9 @@ impl Browser {
                 editor
                     .shown
                     .take()
-                    .and_then(|shown| shown.pixels.into_image()),
+                    .and_then(|shown| shown.pixels.into_image())
+                    .into_iter()
+                    .chain(editor.detail.release()),
             );
         }
         true
@@ -243,6 +247,7 @@ impl Browser {
             cx,
         );
         let zoomed = self.editor_zoom_frame(room, window, cx);
+        let detail = self.editor_detail(window, cx);
         let Some(editor) = self.editor.as_mut() else {
             return div().into_any_element();
         };
@@ -289,6 +294,15 @@ impl Browser {
                     .h(points(drawn.clip.height))
                     .overflow_hidden()
                     .child(frame)
+                    .children(detail.map(|(within, patch)| {
+                        let part = (
+                            inside.0 + inside.2 * within.x as f32,
+                            inside.1 + inside.3 * within.y as f32,
+                            inside.2 * within.width as f32,
+                            inside.3 * within.height as f32,
+                        );
+                        placed(img(ImageSource::Render(patch)), part)
+                    }))
                     .into_any_element()
             }
             (None, None) => status("Developing\u{2026}".into(), theme.ink_muted),

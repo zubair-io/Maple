@@ -4,8 +4,8 @@
 //! in Preview's frame, so it can run under the floating chrome or shrink clear of it.
 //!
 //! A gesture moves the frame on screen; once it rests, frames are developed for the
-//! size the photo is drawn at, up to `DEVELOP_PIXELS` (#6635 tracks a sharp 100 % of a
-//! larger photo, which needs a develop of the visible region alone).
+//! size the photo is drawn at, up to `DEVELOP_PIXELS`; `detail` draws the part on screen
+//! sharp over them from 100 % up.
 use std::time::Duration;
 
 use gpui::{
@@ -42,6 +42,18 @@ pub struct EditorZoom {
     /// The canvas frames are developed for while zoomed, in device pixels.
     developed: Option<(u32, u32)>,
     settling: Option<Task<()>>,
+}
+
+impl EditorZoom {
+    /// The zoom and its geometry while no drag or pinch is moving the photo.
+    pub(super) fn resting(&self) -> Option<(CanvasZoomModel, CanvasZoomContext)> {
+        let still = self.drag_from.is_none()
+            && self.magnification == 0.0
+            && self.model.pinch_start_scale.is_none();
+        self.last_context
+            .filter(|_| still)
+            .map(|context| (self.model, context))
+    }
 }
 
 /// Where a zoomed photo's box sits: its size, and its top-left from the room's, in
