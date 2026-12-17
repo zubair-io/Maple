@@ -4,6 +4,7 @@ use raw_core::airport_tokens::{
     AirportTheme, AIRPORT_EDITOR, AIRPORT_EDITOR_GLASS, AIRPORT_GRADE_ZONES, AIRPORT_HISTOGRAM,
     AIRPORT_HISTOGRAM_STRENGTH, AIRPORT_HSL_BANDS, AIRPORT_INK_STEPS, AIRPORT_MARKER,
     AIRPORT_OVER_PHOTO, AIRPORT_PANORAMA, AIRPORT_RADIUS, AIRPORT_SPACE, AIRPORT_THEMES,
+    AIRPORT_TONE_CURVE,
 };
 
 pub struct Theme {
@@ -38,6 +39,8 @@ pub struct Theme {
     pub hsl_bands: [Hsla; 8],
     /// The tonal zone weights strip's shadow, midtone and highlight colours, at full strength.
     pub grade_zones: [Hsla; 3],
+    /// The tone curve's red, green and blue channel strokes; Luma takes `active`.
+    pub tone_curve: [Hsla; 3],
 }
 
 /// A colour the Apple app reads from `raw_core::ui_tokens`, generated into its `UITokens`.
@@ -121,6 +124,7 @@ impl Theme {
             }),
             hsl_bands: std::array::from_fn(|band| colour(AIRPORT_HSL_BANDS[band].1)),
             grade_zones: std::array::from_fn(|zone| colour(AIRPORT_GRADE_ZONES[zone].1)),
+            tone_curve: std::array::from_fn(|channel| colour(AIRPORT_TONE_CURVE[channel].1)),
         }
     }
 }
@@ -140,6 +144,14 @@ fn mix(under: Hsla, top: Hsla, amount: f32) -> Hsla {
 
 pub fn space(step: usize) -> f32 {
     f32::from(AIRPORT_SPACE[step.min(AIRPORT_SPACE.len() - 1)])
+}
+
+/// A corner radius the Apple app reads from `raw_core::ui_tokens`, such as its chips' `sm`.
+pub fn ui_radius(name: &str) -> f32 {
+    raw_core::ui_tokens::RADIUS_TOKENS
+        .iter()
+        .find(|token| token.name == name)
+        .map_or(0.0, |token| token.px as f32)
 }
 
 pub fn radius(name: &str) -> f32 {

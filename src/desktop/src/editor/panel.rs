@@ -30,7 +30,7 @@ pub(super) fn slider_inset() -> f32 {
     editor("panel_row_inset") + space(3)
 }
 
-fn track_width() -> f32 {
+pub(super) fn track_width() -> f32 {
     editor("panel_width") - 2.0 * slider_inset()
 }
 
@@ -80,33 +80,33 @@ impl Browser {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let held = self.editor.as_ref().and_then(|editor| editor.grade.held);
         let dragging = self.editor.as_ref().and_then(|editor| editor.dragging);
-        if held.is_none() && dragging.is_none() {
+        let grade_held = self.editor.as_ref().and_then(|editor| editor.grade.held);
+        let curve_held = self.editor.as_ref().and_then(|editor| editor.curve.held);
+        if dragging.is_none() && grade_held.is_none() && curve_held.is_none() {
             return;
         }
         if event.pressed_button != Some(MouseButton::Left) {
             self.end_slider_drag(cx);
             return;
         }
-        match (held, dragging) {
-            (Some(held), _) => self.drag_grade(held, event.position, cx),
-            (None, Some(control)) => {
+        match (grade_held, curve_held, dragging) {
+            (Some(held), _, _) => self.drag_grade(held, event.position, cx),
+            (None, Some(held), _) => self.drag_curve_held(held, event.position, cx),
+            (None, None, Some(control)) => {
                 self.slide_to(control, f32::from(event.position.x), window, cx)
             }
-            (None, None) => {}
+            (None, None, None) => {}
         }
     }
 
     pub(crate) fn end_slider_drag(&mut self, cx: &mut Context<Self>) {
-        if let Some(editor) = self
-            .editor
-            .as_mut()
-            .filter(|editor| editor.dragging.is_some() || editor.grade.held.is_some())
-        {
+        if let Some(editor) = self.editor.as_mut().filter(|editor| {
+            editor.dragging.is_some() || editor.grade.held.is_some() || editor.curve.held.is_some()
+        }) {
             editor.dragging = None;
             editor.grade.held = None;
-            editor.save();
+            editor.end_curve_gesture();
             cx.notify();
         }
     }
@@ -226,6 +226,11 @@ impl Browser {
                         (state.group == Group::Effects)
                             .then(|| self.grade_section(cx))
                             .flatten(),
+                    )
+                    .children(
+                        (state.group == Group::Light)
+                            .then(|| self.curve_section(cx))
+                            .flatten(),
                     ),
             )
             .children(error)
@@ -303,10 +308,10 @@ impl Browser {
                     .bg(theme.ink),
             );
         div()
-            .id(SharedString::from(format!(
-                "editor-slider-{}",
-                control.name()
-            )))
+            .id(super::curve_view::region_slider_id(control).map_or_else(
+                || SharedString::from(format!("editor-slider-{}", control.name())),
+                SharedString::from,
+            ))
             .role(Role::Slider)
             .aria_label(name)
             .aria_numeric_value(f64::from(value))
