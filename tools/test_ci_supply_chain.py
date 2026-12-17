@@ -10,6 +10,11 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 # Verified in dtolnay/rust-toolchain master history with GitHub's compare API.
 RUST_TOOLCHAIN_MASTER_SHA = "683b588c487a69d01f6c6ddf40f036ff682cc2c8"
+# GPUI follows the latest stable Rust, so the desktop shell pins its own toolchain.
+DESKTOP_TOOLCHAIN = tomllib.loads((ROOT / "src/desktop/rust-toolchain.toml").read_text())[
+    "toolchain"
+]["channel"]
+DESKTOP_BUILDERS = {"desktop-windows-build"}
 
 
 class SupplyChainTests(unittest.TestCase):
@@ -32,7 +37,7 @@ class SupplyChainTests(unittest.TestCase):
         )["toolchain"]["channel"]
         expected = {
             "android-distribution": (1, native),
-            "release": (1, native),
+            "release": (2, native),
             "publish-package": (3, native),
             "deploy-hosted": (1, wasm),
         }
@@ -40,22 +45,23 @@ class SupplyChainTests(unittest.TestCase):
             config = yaml.safe_load(
                 (ROOT / f".github/workflows/{name}.yml").read_text()
             )
-            steps = (
-                step for job in config["jobs"].values() for step in job.get("steps", [])
-            )
             rust_steps = [
-                step
-                for step in steps
+                (job_id, step)
+                for job_id, job in config["jobs"].items()
+                for step in job.get("steps", [])
                 if step.get("uses", "").startswith("dtolnay/rust-toolchain@")
             ]
             self.assertEqual(len(rust_steps), count, name)
-            for step in rust_steps:
+            for job_id, step in rust_steps:
                 with self.subTest(workflow=name, step=step.get("name")):
                     self.assertEqual(
                         step["uses"],
                         f"dtolnay/rust-toolchain@{RUST_TOOLCHAIN_MASTER_SHA}",
                     )
-                    self.assertEqual(step["with"]["toolchain"], toolchain)
+                    self.assertEqual(
+                        step["with"]["toolchain"],
+                        DESKTOP_TOOLCHAIN if job_id in DESKTOP_BUILDERS else toolchain,
+                    )
 
     def test_privileged_workflow_actions_are_immutable(self):
         for path in (ROOT / ".github/workflows").glob("*.yml"):
@@ -84,10 +90,11 @@ class SupplyChainTests(unittest.TestCase):
             config = yaml.safe_load(
                 (ROOT / f".github/workflows/{name}.yml").read_text()
             )
-            for job in config["jobs"].values():
+            for job_id, job in config["jobs"].items():
+                expected = DESKTOP_TOOLCHAIN if job_id in DESKTOP_BUILDERS else toolchain
                 for step in job.get("steps", []):
                     if step.get("uses", "").startswith("dtolnay/rust-toolchain@"):
-                        self.assertEqual(step["with"]["toolchain"], toolchain)
+                        self.assertEqual(step["with"]["toolchain"], expected)
         wasm = tomllib.loads(
             (ROOT / "src/raw-pipeline/raw-wasm/rust-toolchain.toml").read_text()
         )["toolchain"]
