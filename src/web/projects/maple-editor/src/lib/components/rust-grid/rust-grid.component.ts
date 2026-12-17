@@ -139,8 +139,7 @@ export class RustGridComponent implements AfterViewInit, OnDestroy {
     event.preventDefault();
     event.stopPropagation();
     this.selected = this.grid.moveSelection(move[0], move[1]);
-    const asset = this.assetAt(this.selected);
-    if (asset) this.state.focusedAssetId.set(asset.id);
+    this.state.focusedAssetId.set(this.assetAt(this.selected)?.id ?? null);
     this.scroller().nativeElement.scrollTop = this.grid.scroll;
   }
 
@@ -204,7 +203,7 @@ export class RustGridComponent implements AfterViewInit, OnDestroy {
     for (let id = grid.nextRequest(); id >= 0; id = grid.nextRequest()) {
       const folder = this.folders()[id];
       if (folder) {
-        grid.deliver(id, folderTilePixels(folder.name, grid.cell, this.folderColors()));
+        void this.drawFolder(grid, id, folder.name);
         continue;
       }
       const asset = this.assetAt(id);
@@ -230,6 +229,14 @@ export class RustGridComponent implements AfterViewInit, OnDestroy {
     for (const [id, load] of this.loads) {
       if (!load.decoding && this.state.thumbnailFailed(load.asset.id)) this.finish(grid, id, null);
     }
+  }
+
+  /** Folder tiles are drawn after the frame, so they stay within the grid's in-flight bound. */
+  private async drawFolder(grid: RustGrid, id: number, name: string): Promise<void> {
+    const generation = this.generation;
+    await new Promise((resolve) => setTimeout(resolve));
+    if (generation !== this.generation || this.grid !== grid) return;
+    grid.deliver(id, folderTilePixels(name, grid.cell, this.folderColors()));
   }
 
   private async decode(grid: RustGrid, id: number, load: TileLoad, url: string): Promise<void> {
