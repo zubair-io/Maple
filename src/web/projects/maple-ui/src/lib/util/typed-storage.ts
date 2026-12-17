@@ -30,6 +30,7 @@ export const STORAGE_KEYS = {
   LEFT_HIDDEN: 'cm.leftHidden',
   /** Whether the right inspector panel is hidden (boolean). */
   DETAIL_HIDDEN: 'cm.detailHidden',
+  SHOW_LEGACY_FILM: 'cm.showLegacyFilmLooks',
   /** Sidebar section expand map (Record<string, boolean>). */
   SECTIONS: 'cm.sections',
   /** Sidebar folder expand map (Record<string, boolean>). */

@@ -11,7 +11,8 @@ import {
 } from '@angular/core';
 import { LibraryStateService } from '../../state/library-state.service';
 import { EditorStateService } from '../../editor/editor-state.service';
-import { MuiLivingSliderComponent } from '@maple-ui';
+import { MuiLivingSliderComponent, MuiToggleComponent } from '@maple-ui';
+import { BrowsePreferencesService } from '../../state/browse-preferences.service';
 import {
   FEATURED_FILM_LOOK_IDS,
   FILM_SIMULATION_IDS,
@@ -83,7 +84,7 @@ const STRENGTH_RANGE = ADJUSTMENT_RANGES.filmStrength;
 @Component({
   selector: 'film-panel',
   standalone: true,
-  imports: [MuiLivingSliderComponent],
+  imports: [MuiLivingSliderComponent, MuiToggleComponent],
   templateUrl: './film-panel.component.html',
   host: { class: 'block min-h-0' },
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -93,7 +94,23 @@ export class FilmPanelComponent {
   private readonly editorState = inject(EditorStateService);
 
   readonly categories = CATEGORY_OPTIONS;
-  readonly showsLegacy = signal(false);
+  readonly preferences = inject(BrowsePreferencesService);
+  private readonly legacySelected = signal(false);
+  readonly showsLegacy = computed(() => this.preferences.showLegacyFilm() && this.legacySelected());
+  readonly hiddenSelection = computed(() => {
+    const id = this.activeLookId();
+    if (
+      this.preferences.showLegacyFilm() ||
+      (!this.supportsSimulation() && FEATURED_FILM_LOOK_IDS.includes(id))
+    )
+      return null;
+    return FILM_CATALOG.find((entry) => entry.id === id)?.name;
+  });
+
+  selectLegacy(selected: boolean): void {
+    this.legacySelected.set(selected);
+  }
+
   readonly supportsSimulation = computed(() =>
     isSupportedRaw(this.library.focusedAsset()?.filename ?? ''),
   );
@@ -149,7 +166,7 @@ export class FilmPanelComponent {
       if (tool !== 'filmLook') return;
       const lookId = untracked(this.activeLookId);
       const entry = FILM_CATALOG.find((item) => item.id === lookId);
-      this.showsLegacy.set(
+      this.legacySelected.set(
         !!entry && (this.supportsSimulation() || !FEATURED_FILM_LOOK_IDS.includes(lookId)),
       );
       this.selectedCategory.set(entry?.category ?? CATEGORY_ORDER[0]);
