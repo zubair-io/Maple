@@ -137,6 +137,15 @@ impl Browser {
         .when(has_chosen, |button| {
             button.on_click(cx.listener(|this, _, window, cx| this.begin_batch_rename(window, cx)))
         });
+        let keywords = action(
+            "selection-bar-keywords",
+            crate::keywords_sheet::LABEL,
+            format!("Edit keywords of {selected} selected images"),
+            has_chosen,
+        )
+        .when(has_chosen, |button| {
+            button.on_click(cx.listener(|this, _, window, cx| this.begin_keywords(window, cx)))
+        });
         Some(
             div()
                 .flex_none()
@@ -168,6 +177,7 @@ impl Browser {
                         .child(copy)
                         .child(paste)
                         .child(export)
+                        .child(keywords)
                         .child(batch_rename),
                 ),
         )

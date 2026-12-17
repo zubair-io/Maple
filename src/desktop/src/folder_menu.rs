@@ -338,6 +338,7 @@ impl Browser {
             .chain(self.pasting_sheet(window, cx))
             .chain(self.trash_browser_sheet(window, cx))
             .chain(self.preferences_sheet(window, cx))
+            .chain(self.keywords_sheet(window, cx))
             .collect()
     }
 }
