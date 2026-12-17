@@ -45,6 +45,16 @@
         [.preview(second), .edit(second)])
     }
 
+    func testClosingEditorLandsOnPreview() {
+      let asset = AssetRef.preview(displayName: "IMG_0001.dng")
+
+      XCTAssertEqual(
+        LibraryDestination.closingEditor(in: [.preview(asset), .edit(asset)]), [.preview(asset)])
+      XCTAssertEqual(
+        LibraryDestination.closingEditor(in: [.preview(asset)]), [.preview(asset)],
+        "nothing to close when the editor is already gone")
+    }
+
     // MARK: - Folder stack (#5674)
 
     @MainActor
