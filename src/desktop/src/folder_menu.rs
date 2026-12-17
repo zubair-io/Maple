@@ -1,7 +1,7 @@
 //! The sidebar's right-click menu on a folder, as the Mac's `FolderTreeRow`: New Folder
 //! and Rename after asking for a name, Move to Trash after a confirmation, Reveal in
 //! Finder, and Remove from list on a saved folder; with photos chosen, Move Selected Here
-//! and Copy Selected Here lead it. The Mac's Move Folder isn't here yet (#6492).
+//! and Copy Selected Here lead it, and a folder inside a saved one has Move Folder to….
 use std::path::{Path, PathBuf};
 
 use gpui::{prelude::*, AnyElement, Context, MouseDownEvent, Pixels, Point, Task, Window};
@@ -10,6 +10,7 @@ use crate::{
     app::{Browser, Mode},
     commands::{ASKING_CONTEXT, CONTEXT},
     diag, finder,
+    folder_moving::{self, FolderMoving},
     folder_naming::{Kind, Naming},
     folders,
     overlays::{self, Dialog},
@@ -24,6 +25,8 @@ pub(crate) struct FolderMenu {
     confirming: Option<PathBuf>,
     trashing: Option<Task<()>>,
     pub(crate) naming: Option<Naming>,
+    pub(crate) moving: Option<FolderMoving>,
+    /// A folder being made, renamed or moved.
     pub(crate) renaming: Option<Task<()>>,
 }
 
@@ -40,7 +43,7 @@ impl FolderMenu {
 
     /// True while a confirmation or a name waits for an answer.
     pub(crate) fn asking(&self) -> bool {
-        self.confirming.is_some() || self.naming.is_some()
+        self.confirming.is_some() || self.naming.is_some() || self.moving.is_some()
     }
 }
 
@@ -50,6 +53,7 @@ enum Item {
     CopyHere,
     NewFolder,
     Rename,
+    MoveFolder,
     Trash,
     Reveal,
     Remove,
@@ -62,6 +66,7 @@ impl Item {
             Item::CopyHere => COPY_LABEL,
             Item::NewFolder => "New Folder",
             Item::Rename => "Rename\u{2026}",
+            Item::MoveFolder => folder_moving::LABEL,
             Item::Trash => trash::LABEL,
             Item::Reveal => finder::REVEAL_LABEL,
             Item::Remove => "Remove from list",
@@ -122,6 +127,7 @@ impl Browser {
             Item::CopyHere => self.relocate_chosen(Transfer::Copy, folder, window, cx),
             Item::NewFolder => self.ask_for_name(Kind::New, folder, window, cx),
             Item::Rename => self.ask_for_name(Kind::Rename, folder, window, cx),
+            Item::MoveFolder => self.begin_folder_move(folder, window, cx),
             Item::Trash => self.grid_menu.folders.confirming = Some(folder.to_path_buf()),
             Item::Reveal => finder::reveal(&[folder.to_path_buf()], cx),
             Item::Remove => {
@@ -250,6 +256,7 @@ impl Browser {
                     (Item::CopyHere, takes_photos),
                     (Item::NewFolder, true),
                     (Item::Rename, true),
+                    (Item::MoveFolder, !self.tree.is_root(&folder)),
                     (Item::Trash, true),
                     (Item::Reveal, true),
                     (Item::Remove, self.tree.is_root(&folder)),
@@ -314,6 +321,7 @@ impl Browser {
             .chain(self.naming_dialog(window, cx))
             .chain(self.photo_naming_dialog(window, cx))
             .chain(self.photo_moving_sheet(window, cx))
+            .chain(self.folder_moving_sheet(window, cx))
             .collect()
     }
 }

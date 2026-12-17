@@ -99,12 +99,14 @@ pub(crate) fn dialog(
     };
     let panel = panel(asked.title.clone(), role, theme)
         .child(div().text_size(px(14.0)).child(asked.title))
-        .child(
-            div()
-                .text_size(px(13.0))
-                .text_color(theme.ink_muted)
-                .child(asked.message),
-        )
+        .when(!asked.message.is_empty(), |panel| {
+            panel.child(
+                div()
+                    .text_size(px(13.0))
+                    .text_color(theme.ink_muted)
+                    .child(asked.message),
+            )
+        })
         .children(asked.field)
         .child(
             div()
