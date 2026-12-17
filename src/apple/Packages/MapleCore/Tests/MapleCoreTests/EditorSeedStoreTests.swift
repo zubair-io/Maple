@@ -71,13 +71,24 @@ final class EditorSeedStoreTests: XCTestCase {
     XCTAssertTrue(store.image(for: asset) === seed)
   }
 
-  func testAThumbnailDoesNotReplaceTheLargerStillPreviewHandedOver() throws {
+  func testNothingReplacesTheStillPreviewHandedOver() throws {
     let store = EditorSeedStore()
     let asset = UUID()
-    let handedOver = try image(width: 1620, height: 1080)
-    store.begin(asset)
-    store.publish(handedOver, for: asset, isDisplayPreview: false)
+    let handedOver = try image(width: 512, height: 341)
+    store.adoptHandedOver(handedOver, for: asset, isDisplayPreview: false)
     store.publish(try image(width: 512, height: 341), for: asset, isDisplayPreview: false)
+    store.publish(try image(width: 1280, height: 853), for: asset, isDisplayPreview: true)
     XCTAssertTrue(store.image(for: asset) === handedOver)
+  }
+
+  func testOpeningAnotherPhotoDropsTheHandedOverStill() throws {
+    let store = EditorSeedStore()
+    let first = UUID()
+    let second = UUID()
+    store.adoptHandedOver(try image(width: 512, height: 341), for: first, isDisplayPreview: false)
+    store.begin(second)
+    let thumbnail = try image(width: 512, height: 341)
+    store.publish(thumbnail, for: second, isDisplayPreview: false)
+    XCTAssertTrue(store.image(for: second) === thumbnail)
   }
 }

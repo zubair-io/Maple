@@ -114,7 +114,8 @@ public final class EditorState {
       zoom.receive(handoff)
       seed.begin(session.asset.id)
       if let still = handoff.still {
-        seed.publish(still.image, for: session.asset.id, isDisplayPreview: still.isDisplayPreview)
+        seed.adoptHandedOver(
+          still.image, for: session.asset.id, isDisplayPreview: still.isDisplayPreview)
       }
     }
   }
