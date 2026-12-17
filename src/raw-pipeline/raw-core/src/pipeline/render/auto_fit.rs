@@ -467,6 +467,7 @@ pub(super) fn run_auto_profile_stage(
     // A P3-encoded buffer carries the same space tag, so only the target says
     // whether these pixels are the sRGB fit domain (#4741).
     if pinned_pixels && !fits_at_export_size && target == encode::TargetPrimaries::Srgb {
+        let preview = preview.map(|preview| downsample_preview_for_fit(preview, max_long_edge));
         let pixels: &mut [f32] = bytemuck::cast_slice_mut(&mut scene.pixels);
         let artifacts = auto_profile::apply_pipeline::fit_auto_profile_artifacts(
             pixels,
@@ -538,7 +539,10 @@ pub(super) fn fit_artifacts_from_pinned_develop(
             downsample_preview_for_fit(preview, Some(export_edge)),
         )
     } else {
-        (max_long_edge, preview)
+        (
+            max_long_edge,
+            downsample_preview_for_fit(preview, max_long_edge),
+        )
     };
     let Ok(mut side) = develop_display_for_auto_fit(raw, pinned, quality, fit_edge) else {
         return (render_curve(cached_curve), cached_lut);

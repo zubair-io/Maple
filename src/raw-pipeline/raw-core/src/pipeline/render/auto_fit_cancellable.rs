@@ -67,10 +67,8 @@ pub fn fit_auto_profile_from_raw_at_cap_cancellable(
                 }
                 FitCap::Render(edge) => Some(edge),
             };
-            // A render-size fit pairs against the original embedded preview;
-            // the standalone proxy (#3510) and the export-size fit shrink it.
-            let shrink_to = mle.filter(|_| cap == FitCap::Proxy || fits_at_export_size);
-            let (pinned, preview) = fit_model_and_preview(model, raw, preview, shrink_to);
+            // Every capped fit shrinks the preview to its develop (#3510, #6632).
+            let (pinned, preview) = fit_model_and_preview(model, raw, preview, mle);
             let mut scene =
                 develop_display_for_auto_fit_cancellable(raw, &pinned, quality, mle, cancel)
                     .map_err(|e| {
