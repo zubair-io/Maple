@@ -184,6 +184,7 @@ pub const TRANSFER_XMP_ATTRIBUTES: &[(&str, &[&str])] = &[
     ("defringe_green_hue_lo", &["crs:DefringeGreenHueLo"]),
     ("defringe_green_hue_hi", &["crs:DefringeGreenHueHi"]),
     ("film_strength", &["papp:FilmStrength"]),
+    ("film_grain", &["papp:FilmGrain"]),
     ("wb_sample_x", &["papp:WbSampleX"]),
     ("wb_sample_y", &["papp:WbSampleY"]),
     ("wb_algorithm_version", &["papp:WbAlgorithmVersion"]),

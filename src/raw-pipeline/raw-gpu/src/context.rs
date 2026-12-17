@@ -150,6 +150,7 @@ pub struct GpuContext {
     /// (params uniform + src/dst storage + the baked-LUT storage buffer).
     /// Built on first use via [`GpuContext::agx_pipeline`].
     pub(crate) agx_pipeline: OnceCell<wgpu::ComputePipeline>,
+    pub(crate) portra_agx_pipeline: OnceCell<wgpu::ComputePipeline>,
     /// Lazily-compiled residual-LUT compute pipeline (`residual_lut.wgsl`). A P2
     /// view-transform stage (#990): the per-image residual 3D LUT (#924) sampled
     /// by trilinear interpolation. Pure lookup — no Oklab — so, like exposure /
@@ -494,6 +495,7 @@ impl GpuContext {
             local_spatial_blend_pipeline: OnceCell::new(),
             auto_profile_curve_pipeline: OnceCell::new(),
             agx_pipeline: OnceCell::new(),
+            portra_agx_pipeline: OnceCell::new(),
             residual_lut_pipeline: OnceCell::new(),
             film_lut_pipeline: OnceCell::new(),
             tone_curves_pipeline: OnceCell::new(),

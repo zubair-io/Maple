@@ -289,6 +289,25 @@ impl GpuContext {
         })
     }
 
+    pub(crate) fn portra_agx_pipeline(&self) -> &wgpu::ComputePipeline {
+        self.portra_agx_pipeline.get_or_init(|| {
+            let source = format!(
+                "{}\n{}\n{}\n{}\n{}",
+                include_str!("generated/color_matrices.wgsl"),
+                include_str!("generated/agx_coeffs.wgsl"),
+                include_str!("agx.wgsl"),
+                include_str!("generated/portra400.wgsl"),
+                include_str!("agx/portra400.wgsl"),
+            );
+            crate::context_pipelines_helpers::compile_source_entry(
+                &self.device,
+                "portra-agx",
+                &source,
+                "main_portra",
+            )
+        })
+    }
+
     /// The cached residual-LUT compute pipeline (epic #925 P2 / #990).
     ///
     /// The kernel is a pure trilinear 3D-LUT lookup (no Oklab), so — like

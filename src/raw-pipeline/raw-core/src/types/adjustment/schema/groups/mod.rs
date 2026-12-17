@@ -307,6 +307,7 @@ const EFFECTS_FIELDS: &[&str] = &[
     "grain_roughness",
     "film_look",
     "film_strength",
+    "film_grain",
 ];
 
 /// Crop rect + straighten angle, plus the seven manual-geometry scalars

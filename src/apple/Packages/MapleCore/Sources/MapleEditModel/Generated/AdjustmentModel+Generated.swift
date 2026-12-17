@@ -47,6 +47,7 @@ extension AdjustmentModel {
     case grainRoughness = "grain_roughness"
     case filmLook = "film_look"
     case filmStrength = "film_strength"
+    case filmGrain = "film_grain"
     case splitToneShadowHue = "split_tone_shadow_hue"
     case splitToneShadowSaturation = "split_tone_shadow_saturation"
     case splitToneHighlightHue = "split_tone_highlight_hue"
@@ -224,6 +225,8 @@ extension AdjustmentModel {
   public static let grainRoughnessRange: ClosedRange<Double> = 0.0...100.0
   /// Film look blend strength in percent; 100 = full look, lerped in display-linear against the pre-look value. XMP: papp:FilmStrength.
   public static let filmStrengthRange: ClosedRange<Double> = 0.0...100.0
+  /// Built-in film simulation grain intensity. XMP: papp:FilmGrain.
+  public static let filmGrainRange: ClosedRange<Double> = 0.0...2.92
   /// Split-tone shadow hue in degrees (#1111, tone/zoom design spec § 10.3) — display-linear Oklab tint.
   public static let splitToneShadowHueRange: ClosedRange<Double> = 0.0...360.0
   /// Split-tone shadow saturation (#1111); 0 disables the shadow tint.
@@ -527,6 +530,7 @@ extension AdjustmentGroup {
         "grain_roughness",
         "film_look",
         "film_strength",
+        "film_grain",
       ]
     case .geometry:
       return [

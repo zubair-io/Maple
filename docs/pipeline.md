@@ -253,6 +253,8 @@ Three separate things share the word "auto":
 
 ### The view transform and output
 
+For a RAW with a versioned [simulation ID](strategy/milestones/film-simulation-sources.md), `agx::apply_with_film` evaluates the selected density and texture model from scene-linear Rec.2020 at the view boundary. Strength blends the ordinary and simulated AgX results. A simulation never resolves an external LUT. Zero strength takes the ordinary view path. The independent display grain control remains available.
+
 After develop, `pipeline/render/mod.rs` runs the display tail:
 
 1. **AgX** (`view/agx.rs`) — inset matrix → ratio-preserving sigmoid below common diffuse white; when every inset RGB channel exceeds 1.0, a smooth common-highlight roll-off converges toward the neutral shoulder while preserving channel-difference ratios (#4635) → outset matrix → hue-preserving Oklab gamut compression into `[0,1]³`. The sigmoid is a baked 512-entry `f32` LUT (`view/agx_lut.bin`); the coefficients and matrices in `view/agx_coeffs.rs` are derived by `src/scripts/derive_agx_lut.py`. Output space is display-linear Rec.2020. `model.contrast` modulates the sigmoid slope about mid-grey. `model.whites` (`view/agx_whites.rs`, #3601) remaps the normalised log coordinate between the log encode and the contrast slope: positive applies an image-scaled bump displacement, while negative applies a rising compression weight that reaches midtones and preserves deep shadows — replacing the old scene-linear whites gain, which barely moved pixels because post-DCP scene-linear content sits mostly below the midpoint that gain measured against.

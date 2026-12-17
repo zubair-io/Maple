@@ -162,9 +162,11 @@ The lens-correction scales only ever do something on a DNG whose vendor wrote an
 
 ### Effects
 
-`vignetteAmount` (−100 … 100, negative darkens corners), `vignetteFeather` (0–100, default 50), `grainAmount` (0–100), `grainSize` (0–100, default 25), `grainRoughness` (0–100, default 50), plus `filmLook` and `filmStrength`.
+`vignetteAmount` (−100 … 100, negative darkens corners), `vignetteFeather` (0–100, default 50), `grainAmount` (0–100), `grainSize` (0–100, default 25), `grainRoughness` (0–100, default 50), plus `filmLook`, `filmStrength` and `filmGrain`.
 
-**Film looks** are 100 baked 3-D LUTs shipped as `.mlut` files under `resources/film-luts/`, catalogued in `src/raw-pipeline/raw-core/src/film_catalog.rs` across six families: black & white (18), cinema print (12), color negative (20), consumer vintage (20), instant (10), and slide (20). `filmStrength` blends the look against the pre-look value in display-linear, so 100 is the full look. The catalog id is what lands in the sidecar.
+On Apple and Web, **Film** opens with ten [film simulations](strategy/milestones/film-simulation-sources.md) on RAW photos. Exposure affects each stock's response. Strength blends the simulation with the normal view in display-linear space. Film Grain controls the stock texture from 0 to 2.92, with a midpoint default of 1.46. Setting it to zero preserves the stock's smooth colour and tone response.
+
+**Legacy Looks** retains all 100 original baked 3-D LUTs and their sidecar IDs. Non-RAW images keep the original ten featured LUTs and access to the full catalog. The LUT assets ship under `resources/film-luts/` and their catalog lives in `src/raw-pipeline/raw-core/src/film_catalog.rs`.
 
 ### Geometry
 

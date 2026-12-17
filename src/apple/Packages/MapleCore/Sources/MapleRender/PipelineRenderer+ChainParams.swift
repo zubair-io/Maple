@@ -44,6 +44,9 @@ extension PipelineRenderer {
     params.nr_sampling_scale = nrSamplingScale
     params.nr_grid_origin_x = nrGridOrigin.x
     params.nr_grid_origin_y = nrGridOrigin.y
+    params.portra_400 = FilmCatalog.simulationCode(model.filmLook)
+    params.portra_strength = Float(model.filmStrength)
+    params.portra_grain = Float(model.filmGrain)
     // #4738: the CPU chain honours the model's WB method like the live
     // chain does (0 = CAT16, 1 = diagonal Rec.2020).
     params.wb_method = model.wbMethod == .diagonalRec2020 ? 1 : 0

@@ -248,7 +248,10 @@ fn render_raw(
     options: &ExportOptions,
     film: Option<&FilmLut>,
 ) -> Result<Rendered, String> {
-    if !model.film_look.is_empty() && film.is_none() {
+    if !model.film_look.is_empty()
+        && crate::portra400::stocks::code(&model.film_look).is_none()
+        && film.is_none()
+    {
         return Err(format!("film LUT unavailable: {}", model.film_look));
     }
     crate::export::render_export_pixels_with_film(raw, model, source, options, film)

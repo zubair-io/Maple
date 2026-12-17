@@ -1,25 +1,44 @@
-<!-- FilmPanelComponent — category chip row + filtered catalog picker +
-     strength slider (#2683, #2780). One category's looks at a time, not all
-     100 stacked into a single scroll — see the file banner. -->
 <div class="flex min-h-0 flex-col gap-2.5 p-2.5" data-testid="film-panel">
-  <div
-    class="flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-    role="group"
-    aria-label="Film categories"
-    data-testid="film-category-row"
-  >
-    @for (category of categories; track category.id) {
-      <button
-        type="button"
-        [class]="filmCategoryChipClass(isCategoryActive(category.id))"
-        [attr.aria-pressed]="isCategoryActive(category.id)"
-        [attr.data-testid]="'film-category-' + category.id"
-        (click)="selectCategory(category.id)"
-      >
-        {{ category.label }}
-      </button>
-    }
+  <div class="flex gap-1.5" role="group" aria-label="Film collection">
+    <button
+      type="button"
+      [class]="filmCategoryChipClass(!showsLegacy())"
+      [attr.aria-pressed]="!showsLegacy()"
+      data-testid="film-featured"
+      (click)="showsLegacy.set(false)"
+    >
+      {{ supportsSimulation() ? 'Simulations' : 'Featured' }}
+    </button>
+    <button
+      type="button"
+      [class]="filmCategoryChipClass(showsLegacy())"
+      [attr.aria-pressed]="showsLegacy()"
+      data-testid="film-legacy"
+      (click)="showsLegacy.set(true)"
+    >
+      Legacy Looks
+    </button>
   </div>
+  @if (showsLegacy()) {
+    <div
+      class="flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      role="group"
+      aria-label="Film categories"
+      data-testid="film-category-row"
+    >
+      @for (category of categories; track category.id) {
+        <button
+          type="button"
+          [class]="filmCategoryChipClass(isCategoryActive(category.id))"
+          [attr.aria-pressed]="isCategoryActive(category.id)"
+          [attr.data-testid]="'film-category-' + category.id"
+          (click)="selectCategory(category.id)"
+        >
+          {{ category.label }}
+        </button>
+      }
+    </div>
+  }
 
   <div
     class="flex max-h-[240px] flex-col gap-0.5 overflow-y-auto"
@@ -38,12 +57,7 @@
     </button>
 
     <div class="mt-1.5 flex flex-col gap-0.5 first-of-type:mt-1">
-      <div
-        class="px-2 pt-1 pb-0.5 text-[11px] font-semibold tracking-[0.04em] text-text-muted uppercase"
-      >
-        {{ activeGroup().label }}
-      </div>
-      @for (look of activeGroup().looks; track look.id) {
+      @for (look of visibleLooks(); track look.id) {
         <button
           type="button"
           [class]="filmLookRowClass(isActive(look.id), false)"
@@ -71,6 +85,20 @@
         [defaultValue]="strengthMax"
         (resetRequest)="onStrengthReset()"
       />
+      @if (isSimulation() && supportsSimulation()) {
+        <mui-living-slider
+          data-testid="film-grain-row"
+          label="Film Grain"
+          [value]="grain()"
+          [min]="grainRange[0]"
+          [max]="grainRange[1]"
+          [defaultValue]="grainDefault"
+          [displayValue]="grain().toFixed(2)"
+          resetBy="host"
+          (valueChange)="onGrainChange($event)"
+          (resetRequest)="onGrainChange()"
+        />
+      }
     </div>
   }
 </div>

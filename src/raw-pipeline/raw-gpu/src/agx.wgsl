@@ -37,7 +37,11 @@ struct Params {
     count: u32,      // number of RGBA pixels
     contrast: f32,   // -100..+100; 0 = reference Sobotka sigmoid
     whites: f32,     // resolved amount: -100..+110 (raw-core view::whites_anchor)
-    _pad1: u32,
+    width: u32,
+    film_strength: f32,
+    grain_gain: f32,
+    pitch: f32,
+    _padding: u32,
 };
 
 @group(0) @binding(0) var<uniform> params: Params;
@@ -275,6 +279,22 @@ fn oklab_gamut_compress(rgb: vec3<f32>) -> vec3<f32> {
     return clamp_unit_scrub_non_finite_vec3(oklab_to_rec2020(vec3<f32>(l, a * s, b * s)));
 }
 
+fn agx_view(rgb: vec3<f32>, slope: f32) -> vec3<f32> {
+    // 1) Inset matrix: Rec.2020 -> AgX-Base-Rec.2020. No pre-clamp — the
+    //    ratio-preserving sigmoid handles deep shadow uniformly.
+    let inset = mul_agx_inset(rgb);
+
+    // 2) Ratio-preserving sigmoid (hue invariant). The whites white-point
+    //    remap runs inside the sigmoid, before the contrast slope.
+    let sig = agx_hue_sigmoid(inset, slope, params.whites);
+
+    // 3) Outset matrix back to Rec.2020 primaries.
+    let outc = mul_agx_outset(sig);
+
+    // 4) Hue-preserving Oklab gamut compression to [0, 1]^3.
+    return oklab_gamut_compress(outc);
+}
+
 @compute @workgroup_size(64)
 fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num_workgroups) ng: vec3<u32>) {
     let i = gid.y * ng.x * 64u + gid.x;
@@ -286,19 +306,6 @@ fn main(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num_workgroups) 
     // slope = 1 + (contrast/100)*0.5. At +100 -> 1.5x, at -100 -> 0.5x.
     let slope = 1.0 + (params.contrast / 100.0) * 0.5;
 
-    // 1) Inset matrix: Rec.2020 -> AgX-Base-Rec.2020. No pre-clamp — the
-    //    ratio-preserving sigmoid handles deep shadow uniformly.
-    let inset = mul_agx_inset(px.rgb);
-
-    // 2) Ratio-preserving sigmoid (hue invariant). The whites white-point
-    //    remap runs inside the sigmoid, before the contrast slope.
-    let sig = agx_hue_sigmoid(inset, slope, params.whites);
-
-    // 3) Outset matrix back to Rec.2020 primaries.
-    let outc = mul_agx_outset(sig);
-
-    // 4) Hue-preserving Oklab gamut compression to [0, 1]^3.
-    let display = oklab_gamut_compress(outc);
-
+    let display = agx_view(px.rgb, slope);
     output_buf[i] = vec4<f32>(display, px.a);
 }

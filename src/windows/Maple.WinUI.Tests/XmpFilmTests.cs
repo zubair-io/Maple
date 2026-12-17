@@ -8,6 +8,23 @@ namespace Maple.WinUI.Tests;
 
 public sealed class XmpFilmTests
 {
+    [Fact]
+    public void SimulationGrainRoundTripsAndSkipsTheDecodeCacheKey()
+    {
+        Assert.Equal(10, Generated.FilmCatalog.SimulationIds.Count);
+        foreach (var id in Generated.FilmCatalog.SimulationIds)
+        foreach (var grain in new[] { 0, 0.37, 1.46, 2.92 })
+        {
+            var document = new XmpSidecarDocument { Adjustments = new() { FilmLook = id, FilmGrain = grain } };
+            var model = XmpParser.Parse(XmpWriter.Serialize(document))!.Adjustments;
+            Assert.Equal(id, model.FilmLook);
+            Assert.Equal(grain, model.FilmGrain);
+            var decode = RenderEngine.StripChainStages(model);
+            Assert.Equal(1.46, decode.FilmGrain);
+            Assert.False(RenderEngine.DecodeInputsChanged(model, decode));
+        }
+    }
+
     [Theory]
     [InlineData("slide_fuji_velvia_50", 0)]
     [InlineData("black_white_kodak_tri_x_400", 65)]

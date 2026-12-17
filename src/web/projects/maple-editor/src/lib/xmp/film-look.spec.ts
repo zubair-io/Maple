@@ -5,6 +5,7 @@
 // newer catalog build than the one this client shipped with — must still
 // round-trip byte-for-byte rather than being dropped or migrated.
 
+import { FILM_SIMULATION_IDS } from '../generated/film-catalog.generated';
 import { TestBed } from '@angular/core/testing';
 import { describe, it, expect, beforeEach } from 'vitest';
 
@@ -36,6 +37,32 @@ describe('XMP papp:FilmLook / papp:FilmStrength round-trip (#2683)', () => {
     TestBed.configureTestingModule({});
     parser = TestBed.inject(XmpParserService);
     serializer = TestBed.inject(XmpSerializerService);
+  });
+
+  it('round-trips every simulation with decimal grain and an explicit zero', () => {
+    for (const filmLook of FILM_SIMULATION_IDS) {
+      for (const filmGrain of [0, 0.37, 1.46, 2.92]) {
+        const xml = serializer.serialize({
+          ...defaultAdjustmentModel(),
+          filmLook,
+          filmGrain,
+          filmStrength: 73,
+        });
+        const { model, passthrough } = parser.parseAdjustmentModel(xml);
+        expect(model.filmLook).toBe(filmLook);
+        expect(model.filmStrength).toBe(73);
+        expect(xml.includes('papp:FilmGrain=')).toBe(filmGrain !== 1.46);
+        expect({ ...defaultAdjustmentModel(), ...model }.filmGrain).toBe(filmGrain);
+        const reset = serializer.serialize(
+          { ...defaultAdjustmentModel(), ...model, filmGrain: 1.46, filmStrength: 100 },
+          passthrough,
+        );
+        expect(reset.match(/papp:FilmLook=/g)).toHaveLength(1);
+        expect(reset).not.toContain('papp:FilmGrain=');
+        expect(reset).not.toContain('papp:FilmStrength=');
+        expect(parser.parseAdjustmentModel(reset).model.filmLook).toBe(filmLook);
+      }
+    }
   });
 
   // ── Serialize → parse round trip ──────────────────────────────────────

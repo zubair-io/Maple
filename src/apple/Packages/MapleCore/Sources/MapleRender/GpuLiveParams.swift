@@ -100,6 +100,9 @@ extension PipelineRenderer {
     p.nr_sampling_scale = nrSamplingScale
     p.nr_grid_origin_x = nrGridOrigin.x
     p.nr_grid_origin_y = nrGridOrigin.y
+    p.portra_400 = FilmCatalog.simulationCode(model.filmLook)
+    p.portra_strength = Float(model.filmStrength)
+    p.portra_grain = Float(model.filmGrain)
 
     // --- white balance (DELTA when `asShotCCT/asShotTint` are supplied:
     //     the FFI computes `M_net = M_live · M_decoded⁻¹` matching

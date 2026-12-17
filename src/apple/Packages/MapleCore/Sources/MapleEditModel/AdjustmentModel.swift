@@ -373,6 +373,12 @@ public struct AdjustmentModel: Codable, Sendable, Equatable, Hashable {
   /// `MapleGpuLiveParams`). XMP key `papp:FilmStrength`; 100 (default,
   /// full look) omits the attribute on write.
   public var filmStrength: Double  // 0..100, default 100
+  // Optional storage keeps earlier Codable edits readable.
+  private var filmGrainOverride: Double?
+  public var filmGrain: Double {
+    get { filmGrainOverride ?? 1.46 }
+    set { filmGrainOverride = newValue == 1.46 ? nil : newValue }
+  }
 
   /// Manual geometry (#3410) — the seven `crs:Perspective*` scalars, grouped
   /// into one nested value type the way `crop` is. See `Perspective.swift`

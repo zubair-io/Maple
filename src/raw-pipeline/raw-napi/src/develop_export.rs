@@ -220,7 +220,9 @@ impl ExportRecipeToFileTask {
             } else {
                 raw_core::xmp::parse(&xml).map_err(|e| e.to_string())?
             };
-            let film = if model.film_look.is_empty() {
+            let film = if model.film_look.is_empty()
+                || raw_core::portra400::stocks::code(&model.film_look).is_some()
+            {
                 None
             } else {
                 if !model

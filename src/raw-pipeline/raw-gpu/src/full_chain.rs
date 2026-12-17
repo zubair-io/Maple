@@ -256,6 +256,7 @@ pub struct FullChainInputs<'a> {
     /// Display-linear — runs between `color_grade` and `grain` in the view
     /// tail. Appended at the struct tail per the append-only convention.
     pub film_strength: f32,
+    pub portra: Option<crate::agx::PortraView>,
     /// Film-look LUT node count per axis. `0` (paired with an empty
     /// `film_lut_data`) means "no look loaded" — the composition builder
     /// ([`build_split`]) omits [`FilmLutPass`] entirely rather than binding
@@ -449,10 +450,7 @@ pub fn build_split<'a>(
     // View tail: AgX for every profile. Auto and Neutral differ only in the
     // Auto Profile tail layered on below; the AcrMatch branch that used to
     // switch this to a baked LUT was retired in #2312.
-    suffix.push(Box::new(AgxPass {
-        contrast: inputs.contrast,
-        whites: crate::whites_anchor::resolve(inputs.tone[4], inputs.whites_anchor_ev),
-    }));
+    suffix.push(film_view_pass(inputs));
     // Display-referred point curves (#2232, `crs:ToneCurvePV2012*`) —
     // post-AgX, before color_grade (raw-core's `pipeline::render` 16a0
     // position). A DIFFERENT quantity from `tone_curves` in the prefix
@@ -471,7 +469,7 @@ pub fn build_split<'a>(
     // film LUT has no data to bind, so this composer omits the pass rather
     // than binding an empty buffer — the same data-presence gate
     // `local_adjustments` uses above, and the Auto Profile look below.
-    if inputs.film_lut_size > 0 {
+    if inputs.portra.is_none() && inputs.film_lut_size > 0 {
         suffix.push(Box::new(FilmLutPass {
             size: inputs.film_lut_size,
             strength: inputs.film_strength,
@@ -539,3 +537,13 @@ mod tests;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "full_chain/tests_absent_curve.rs"]
 mod tests_absent_curve;
+pub(crate) fn film_view_pass(inputs: &FullChainInputs<'_>) -> Box<dyn crate::Pass> {
+    let agx = AgxPass {
+        contrast: inputs.contrast,
+        whites: crate::whites_anchor::resolve(inputs.tone[4], inputs.whites_anchor_ev),
+    };
+    match inputs.portra {
+        Some(stock) => Box::new(crate::agx::PortraPass { agx, stock }),
+        None => Box::new(agx),
+    }
+}

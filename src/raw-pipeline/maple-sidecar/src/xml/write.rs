@@ -153,6 +153,10 @@ fn attributes(
     if !model.film_look.is_empty() {
         attrs.insert("papp:FilmLook".into(), model.film_look.clone());
     }
+    let grain = number(model.film_grain)?;
+    if grain != number(raw_core::portra400::DEFAULT_GRAIN)? {
+        attrs.insert("papp:FilmGrain".into(), grain);
+    }
     for control in Control::ALL {
         let raw = control.get(model);
         // Match raw-core's f32 half-away-from-zero ties for Richness only.
@@ -283,6 +287,7 @@ fn owned(key: &str, authored_wb: bool) -> bool {
                 | "papp:ToneCurveMode"
                 | "papp:Profile"
                 | "papp:FilmLook"
+                | "papp:FilmGrain"
                 | "crs:HasSettings"
                 | "crs:Version"
                 | "crs:ProcessVersion"

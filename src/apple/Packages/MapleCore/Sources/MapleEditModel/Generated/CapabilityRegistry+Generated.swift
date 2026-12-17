@@ -357,6 +357,7 @@ public enum CapabilityRegistry {
         "grain_roughness",
         "film_look",
         "film_strength",
+        "film_grain",
       ],
       integration: [.sidecarContractApple, .gpuChainParityLavapipe],
       qualification: [.greyAdjustments, .gpuChainParityMetal, .appleCanvasGolden],

@@ -151,6 +151,7 @@ extension AdjustmentModel.FieldName {
     // Film-look blend strength (epic #2683) — numeric, like every other
     // blend-strength field.
     case .filmStrength: return \.filmStrength
+    case .filmGrain: return \.filmGrain
     // Deprecated alias — no Swift property (see AdjustmentModel docs).
     case .captureSharpeningRadius: return nil
     // Enum-valued fields have no *numeric* key path. `.highlightRecovery`
@@ -310,6 +311,7 @@ extension AdjustmentModel.FieldName {
     case .defringeGreenHueLo: return AdjustmentModel.defringeGreenHueLoRange
     case .defringeGreenHueHi: return AdjustmentModel.defringeGreenHueHiRange
     case .filmStrength: return AdjustmentModel.filmStrengthRange
+    case .filmGrain: return AdjustmentModel.filmGrainRange
     // Manual geometry (#3410) — declared explicitly rather than left to the
     // catch-all so a pasted preset is CLAMPED to the canonical range; the
     // catch-all's `nil` would apply an out-of-range keystone unchecked.

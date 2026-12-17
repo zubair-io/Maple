@@ -162,6 +162,7 @@ const ABSOLUTE_FIELDS: &[&str] = &[
     "grain_roughness",
     "film_look",
     "film_strength",
+    "film_grain",
     // Manual geometry (#3410). Absolute, not `AssetRelative` like `crop`:
     // every one of the seven is already normalized to the target frame's own
     // half-extents (see `stages::perspective::matrix`), so the same number

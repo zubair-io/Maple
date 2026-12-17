@@ -313,6 +313,11 @@ fn build_with_storage(
         // empty-grid case) is the composition builder's skip gate; the key is
         // 0 alongside it so a no-look chain never carries a stale identity.
         film_strength: model.film_strength,
+        portra: crate::portra400::Settings::from_model(model).map(|stock| raw_gpu::PortraView {
+            table: crate::portra400::stocks::table(stock.code),
+            strength: stock.strength,
+            grain_gain: stock.gain(),
+        }),
         film_lut_size: film_lut.map(|l| l.size as u32).unwrap_or(0),
         film_lut_key: if film_lut.is_some() { film_lut_key } else { 0 },
         film_lut_data: film_lut.map(|l| l.data.clone()).unwrap_or_default().into(),

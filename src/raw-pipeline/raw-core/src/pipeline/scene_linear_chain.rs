@@ -277,7 +277,7 @@ pub fn apply_scene_linear_chain(
     });
     if !skip_agx {
         stage("ffi_chain_agx", || {
-            agx::apply(&mut img, model.contrast, model.whites)
+            agx::apply_with_film(&mut img, model, None)
         });
     } else {
         // Non-RAW input (skip_agx) is already display-referred — a JPEG /

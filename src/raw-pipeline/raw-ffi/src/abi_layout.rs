@@ -155,6 +155,9 @@ pub(crate) fn describe(name: &str) -> Option<String> {
                 nr_grid_origin_x,
                 nr_grid_origin_y,
                 richness,
+                portra_400,
+                portra_strength,
+                portra_grain,
             }))
         }
         "MapleToneCurves" => Some(layout!(crate::scene_linear_chain_curves::MapleToneCurves {

@@ -67,15 +67,15 @@ fn exported_layouts_are_ordered_and_bounded() {
     }
     let (size, fields) = parse(&describe("MapleAdjustmentParams").unwrap());
     assert_eq!(
-        size, 816,
-        "RawFfi.VerifyAbi pins MapleAdjustmentParams at 816 bytes with Richness"
+        size, 824,
+        "RawFfi.VerifyAbi pins MapleAdjustmentParams at 824 bytes with film simulation"
     );
-    assert_eq!(fields.last().map(|f| f.0.as_str()), Some("richness"));
+    assert_eq!(fields.last().map(|f| f.0.as_str()), Some("portra_grain"));
     for (name, pinned) in [
         ("MapleSceneLinearBufferF32", 488),
         ("MapleCaptureBufferF32", 1120),
         #[cfg(feature = "gpu")]
-        ("MapleGpuLiveParams", 1200),
+        ("MapleGpuLiveParams", 1208),
     ] {
         let (size, _) = parse(&describe(name).unwrap());
         assert_eq!(

@@ -63,7 +63,9 @@ pub fn run(
     let resolved_film_dir = film_dir
         .map(Path::to_path_buf)
         .unwrap_or_else(super::render::default_film_lut_dir);
-    let film = if model.film_look.is_empty() {
+    let film = if model.film_look.is_empty()
+        || raw_core::portra400::stocks::code(&model.film_look).is_some()
+    {
         None
     } else {
         if !model

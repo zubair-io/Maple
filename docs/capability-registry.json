@@ -432,7 +432,8 @@
         "grain_size",
         "grain_roughness",
         "film_look",
-        "film_strength"
+        "film_strength",
+        "film_grain"
       ],
       "integration": [
         {
@@ -868,7 +869,7 @@
         "src/apple/Packages/MapleCore/Tests/MapleCoreTests/XMPPassthroughTests.swift",
         "src/apple/Packages/MapleCore/Sources/MapleFormats/XmpMetadata+Empty.swift"
       ],
-      "corpus_hash": "blake3:af332896661eac6908256cd5ace18baabbe06de9314c8c5e9c7dc7e5b7e6c3c7",
+      "corpus_hash": "blake3:2ff42a59f2f9873c5dd9a1a92058c599df5ce1aa0d5387836d09ca0a00d69ddf",
       "status": "stale_corpus",
       "record": {
         "backend": "xctest-macos",
@@ -910,7 +911,7 @@
         "src/raw-pipeline/raw-gpu/Cargo.toml",
         "src/raw-pipeline/raw-gpu/src"
       ],
-      "corpus_hash": "blake3:fa98e53b363d23b033dcc1e207fc2bf7d87797861dcd4d6d6bb694e15ec58872",
+      "corpus_hash": "blake3:b89aec69937fe370300eef927ac0e5760e12c2a1b5ce79971ddfeac39d8b2fe7",
       "status": "stale_corpus",
       "record": {
         "backend": "metal",

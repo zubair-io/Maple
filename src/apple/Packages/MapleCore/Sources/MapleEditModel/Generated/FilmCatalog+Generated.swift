@@ -29,6 +29,22 @@ public struct FilmLookEntry: Sendable {
 
 /// The full film-look catalog, in canonical (category, id) order.
 public enum FilmCatalog {
+    public static let simulationIDs: [String] = [
+        "sim_portra_400_135_c41_v1",
+        "sim_ektar_100_135_c41_v1",
+        "sim_portra_800_135_c41_v1",
+        "sim_portra_160_135_c41_v1",
+        "sim_tri_x_400_135_d76_v1",
+        "sim_hp5_plus_135_hc_v1",
+        "sim_t_max_100_135_d76_v1",
+        "sim_provia_100f_135_e6_v1",
+        "sim_velvia_50_135_e6_v1",
+        "sim_2383_portra_400_ecp2d_v1",
+    ]
+    public static func simulationCode(_ id: String) -> UInt32 {
+        simulationIDs.firstIndex(of: id).map { UInt32($0 + 1) } ?? 0
+    }
+
     public static let all: [FilmLookEntry] = [
         FilmLookEntry(id: "black_white_agfa_apx_100", name: "Agfa APX 100", category: .blackWhite),
         FilmLookEntry(id: "black_white_agfa_apx_25", name: "Agfa APX 25", category: .blackWhite),
@@ -130,5 +146,18 @@ public enum FilmCatalog {
         FilmLookEntry(id: "slide_kodak_elite_extracolor_100", name: "Kodak Elite Extracolor 100", category: .slide),
         FilmLookEntry(id: "slide_kodak_kodachrome_200", name: "Kodak Kodachrome 200", category: .slide),
         FilmLookEntry(id: "slide_kodak_kodachrome_25", name: "Kodak Kodachrome 25", category: .slide),
+    ]
+
+    public static let featuredIDs: [String] = [
+        "color_negative_kodak_portra_400",
+        "color_negative_kodak_ektar_100",
+        "color_negative_kodak_portra_800",
+        "color_negative_kodak_portra_160",
+        "black_white_kodak_tri_x_400",
+        "black_white_ilford_hp_5_plus_400",
+        "black_white_kodak_t_max_100",
+        "slide_fuji_provia_100f",
+        "slide_fuji_velvia_50",
+        "cinema_print_kodak_2383_constlmap",
     ]
 }

@@ -131,6 +131,7 @@ fn render_chain_to_f32_second_render_is_zero_alloc() {
         iso: 0,
         // No film look loaded — the FilmLutPass skip gate (epic #2683, Task 9).
         film_strength: 0.0,
+        portra: None,
         film_lut_size: 0,
         film_lut_key: 0,
         film_lut_data: Vec::new().into(),

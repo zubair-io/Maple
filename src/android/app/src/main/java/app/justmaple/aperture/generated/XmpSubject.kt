@@ -119,6 +119,7 @@ object XmpSubject {
         "papp:ColorGradeShadowEdge",
         "papp:DeepDenoise",
         "papp:Demosaic",
+        "papp:FilmGrain",
         "papp:FilmLook",
         "papp:FilmStrength",
         "papp:HighlightRecoveryMode",

@@ -286,6 +286,9 @@ extension XMPSerializer {
     // and only alongside a look (an id-less strength is meaningless, but
     // mirrors every other blend-strength field's omit-on-default rule
     // rather than special-casing on `filmLook`).
+    if model.filmGrain != 1.46 {
+      attrs.append(("papp:FilmGrain", fmtNum(model.filmGrain)))
+    }
     if model.filmStrength != 100 {
       attrs.append(("papp:FilmStrength", fmtNum(model.filmStrength)))
     }

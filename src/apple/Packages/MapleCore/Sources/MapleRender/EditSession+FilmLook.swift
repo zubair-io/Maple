@@ -39,7 +39,7 @@ extension EditSession {
             await driver.setFilmLut(data: resolved.data, size: resolved.size, key: resolved.key)
         } else {
             await driver.clearFilmLut()
-            if !model.filmLook.isEmpty {
+            if !model.filmLook.isEmpty && FilmCatalog.simulationCode(model.filmLook) == 0 {
                 editSessionLogger.notice(
                     "film look \(self.model.filmLook, privacy: .public) not found — rendering without it")
             }

@@ -208,6 +208,8 @@ pub struct AdjustmentModel {
     /// Film look blend strength in percent; 100 = full look (`papp:FilmStrength`).
     pub film_strength: f32,
 
+    pub film_grain: f32,
+
     // Colour grading (#275): display-linear Oklab three-zone tint (`stages::color_grade`).
     pub split_tone_shadow_hue: f32,           // 0..360, default 0
     pub split_tone_shadow_saturation: f32,    // 0..100, default 0

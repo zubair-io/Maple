@@ -43,6 +43,9 @@ pub fn resolve(id: &str) -> Result<Option<ResolvedFilm>, String> {
 pub fn renderable(
     model: &AdjustmentModel,
 ) -> Result<(Cow<'_, AdjustmentModel>, Option<ResolvedFilm>), String> {
+    if raw_core::portra400::stocks::code(&model.film_look).is_some() {
+        return Ok((Cow::Borrowed(model), None));
+    }
     let film = resolve(&model.film_look)?;
     let model = if film.is_none() && !model.film_look.is_empty() {
         Cow::Owned(AdjustmentModel {
@@ -58,6 +61,19 @@ pub fn renderable(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn film_simulations_need_no_bundled_lattice() {
+        for id in raw_core::portra400::stocks::IDS {
+            let model = AdjustmentModel {
+                film_look: id.into(),
+                ..Default::default()
+            };
+            let (live, lut) = renderable(&model).unwrap();
+            assert_eq!(live.film_look, id);
+            assert!(lut.is_none());
+        }
+    }
+
     #[test]
     fn complete_catalog_is_embedded_valid_and_reuses_decoded_storage() {
         assert_eq!(BUNDLED.len(), raw_core::film_catalog::FILM_CATALOG.len());

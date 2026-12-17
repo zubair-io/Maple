@@ -515,14 +515,18 @@ fn film_fields_round_trip_and_stay_silent_at_defaults() {
     let mut m = AdjustmentModel::default();
     assert_eq!(m.film_look, "");
     assert_eq!(m.film_strength, 100.0);
+    assert_eq!(m.film_grain, crate::portra400::DEFAULT_GRAIN);
     let silent = serialize(&m);
     assert!(
-        !silent.contains("FilmLook") && !silent.contains("FilmStrength"),
+        !silent.contains("FilmLook")
+            && !silent.contains("FilmStrength")
+            && !silent.contains("FilmGrain"),
         "default film fields must not be serialized, got: {silent}"
     );
 
     m.film_look = "color_negative_kodak_portra_400".into();
     m.film_strength = 62.0;
+    m.film_grain = 0.0;
     let xml = serialize(&m);
     assert!(
         xml.contains(r#"papp:FilmLook="color_negative_kodak_portra_400""#),
@@ -539,6 +543,7 @@ fn film_fields_round_trip_and_stay_silent_at_defaults() {
     let back = parse(&doc).expect("parse round-trip");
     assert_eq!(back.film_look, m.film_look);
     assert_eq!(back.film_strength, 62.0);
+    assert_eq!(back.film_grain, 0.0);
 }
 
 /// `film_look` is free-form text, not a closed enum — unlike every other

@@ -186,6 +186,10 @@ public enum RawCoreBridge {
     // contrast. brightness (#1102) is a midtone-band gain inside
     // scene_tone_controls — the decode bakes it and the chain re-applies
     // it, so it must be zeroed here like every other scene_tone control.
+    // Film is applied by the live view pass. Keep drag ticks out of the decode key.
+    m.filmLook = d.filmLook
+    m.filmStrength = d.filmStrength
+    m.filmGrain = d.filmGrain
     m.exposure = d.exposure
     m.brightness = d.brightness
     m.contrast = d.contrast
@@ -321,6 +325,7 @@ public enum RawCoreBridge {
     m.grainRoughness = d.grainRoughness
     m.filmLook = d.filmLook
     m.filmStrength = d.filmStrength
+    m.filmGrain = d.filmGrain
     m.sharpenRadius = d.sharpenRadius
     m.sharpenDetail = d.sharpenDetail
     m.sharpenMasking = d.sharpenMasking

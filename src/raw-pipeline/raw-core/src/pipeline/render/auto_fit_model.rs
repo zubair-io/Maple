@@ -107,11 +107,13 @@ pub(in crate::pipeline::render) fn uses_pinned_fit_pixels(
     film: Option<&FilmLut>,
 ) -> bool {
     // Inactive film metadata cannot change the developed pixels or Auto route.
-    (film.is_none() || active.film_strength <= 0.0)
+    crate::portra400::Settings::from_model(active).is_none()
+        && (film.is_none() || active.film_strength <= 0.0)
         && *active
             == AdjustmentModel {
                 film_look: active.film_look.clone(),
                 film_strength: active.film_strength,
+                film_grain: active.film_grain,
                 ..pinned
             }
 }
@@ -119,6 +121,22 @@ pub(in crate::pipeline::render) fn uses_pinned_fit_pixels(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn film_simulations_cannot_supply_auto_fit_pixels() {
+        for id in crate::portra400::stocks::IDS {
+            let mut active = AdjustmentModel {
+                film_look: id.into(),
+                film_grain: 1.8,
+                auto_exposure: AutoExposureMode::Off,
+                ..Default::default()
+            };
+            let pinned = fit_develop_model(&active);
+            assert!(!uses_pinned_fit_pixels(&active, pinned.clone(), None));
+            active.film_strength = 0.0;
+            assert!(uses_pinned_fit_pixels(&active, pinned, None));
+        }
+    }
 
     #[test]
     fn inactive_film_metadata_preserves_the_pinned_fit_route() {

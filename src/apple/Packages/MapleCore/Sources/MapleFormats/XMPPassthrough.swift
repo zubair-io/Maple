@@ -141,7 +141,7 @@ enum XMPKnownFields {
     "crs:LuminanceSmoothing", "crs:ColorNoiseReduction",
     "papp:ChromaPrefilter", "papp:DeepDenoise", "papp:HotPixelSuppression",
     "papp:LensProfile",
-    "papp:FilmLook", "papp:FilmStrength",
+    "papp:FilmLook", "papp:FilmStrength", "papp:FilmGrain",
     "papp:RetouchFrameVersion",
     "papp:Demosaic",
     "papp:HighlightRecoveryMode", "papp:AutoExposure", "papp:Look", "papp:Profile",

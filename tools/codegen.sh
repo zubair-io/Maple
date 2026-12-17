@@ -236,6 +236,7 @@ FILM_CS_OUT="src/windows/Maple.WinUI/Generated/FilmCatalog.g.cs"
 "$BIN" --schema film-catalog --target swift --out "$FILM_SWIFT_OUT"
 "$BIN" --schema film-catalog --target ts --out "$FILM_TS_OUT"
 "$BIN" --schema film-catalog --target cs --out "$FILM_CS_OUT"
+"$BIN" --schema portra400 --target wgsl --out "src/raw-pipeline/raw-gpu/src/generated/portra400.wgsl"
 
 # --- Capability registry (#2430) ------------------------------------------
 # The registry table is reviewed Rust; the `core` / `integrated` /

@@ -417,7 +417,11 @@ struct Params {
     count: u32,
     contrast: f32,
     whites: f32,
-    _pad1: u32,
+    width: u32,
+    film_strength: f32,
+    grain_gain: f32,
+    pitch: f32,
+    _padding: u32,
 }
 
 /// A GPU-resident AgX view-transform stage. Carries `contrast` and `whites`
@@ -442,6 +446,46 @@ impl Pass for AgxPass {
         dst: &wgpu::Buffer,
         dims: (u32, u32),
     ) {
+        self.encode_view(ctx, encoder, src, dst, dims, None);
+    }
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct PortraView {
+    pub table: Option<&'static [[f32; 4]; 67]>,
+    pub strength: f32,
+    pub grain_gain: f32,
+}
+
+pub(crate) struct PortraPass {
+    pub agx: AgxPass,
+    pub stock: PortraView,
+}
+
+impl Pass for PortraPass {
+    fn encode(
+        &self,
+        ctx: &GpuContext,
+        encoder: &mut wgpu::CommandEncoder,
+        src: &wgpu::Buffer,
+        dst: &wgpu::Buffer,
+        dims: (u32, u32),
+    ) {
+        self.agx
+            .encode_view(ctx, encoder, src, dst, dims, Some(self.stock));
+    }
+}
+
+impl AgxPass {
+    fn encode_view(
+        &self,
+        ctx: &GpuContext,
+        encoder: &mut wgpu::CommandEncoder,
+        src: &wgpu::Buffer,
+        dst: &wgpu::Buffer,
+        dims: (u32, u32),
+        stock: Option<PortraView>,
+    ) {
         let (width, height) = dims;
         let pixel_count = width * height;
 
@@ -449,7 +493,11 @@ impl Pass for AgxPass {
             count: pixel_count,
             contrast: self.contrast,
             whites: self.whites,
-            _pad1: 0,
+            width,
+            film_strength: stock.map_or(0.0, |s| s.strength),
+            grain_gain: stock.map_or(0.0, |s| s.grain_gain),
+            pitch: 36_000.0 / width.max(height).max(1) as f32,
+            _padding: 0,
         };
         // Baked LUT in a READ-ONLY STORAGE buffer (4-byte stride). A uniform
         // array<f32> would get a 16-byte per-element stride and silently
@@ -458,7 +506,24 @@ impl Pass for AgxPass {
         // chain shape, reused every tick (never re-uploaded on a same-sig hit).
         let lut_buf = pool_data_storage(ctx, AGX_LUT_BYTES, "agx-lut");
 
-        // Pooled 4-binding dispatch: params @0, src @1, dst @2, LUT @3.
+        if let Some(view) = stock {
+            // A single header row selects the spectral Portra solver.
+            let data: &[[f32; 4]] = match view.table {
+                Some(rows) => rows,
+                None => &[[0.; 4]],
+            };
+            let chart = pool_data_storage(ctx, bytemuck::cast_slice(data), "film-chart");
+            encode_simple(
+                ctx,
+                encoder,
+                ctx.portra_agx_pipeline(),
+                bytemuck::bytes_of(&params),
+                &[src, dst, lut_buf.as_ref(), chart.as_ref()],
+                pixel_count,
+                "film-agx",
+            );
+            return;
+        }
         encode_simple(
             ctx,
             encoder,

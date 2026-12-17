@@ -31,6 +31,65 @@ final class FilmStrengthCommitTests: EditorTestCase {
         state.setArmedDisplayValue(value)
     }
 
+    func testSimulationGrainUsesLiveSliderAndLeavesDecodeUnchanged() {
+        let state = makeState()
+        let baseline = RawCoreBridge.stripAppleGPUStages(state.session.model)
+        XCTAssertEqual(FilmCatalog.simulations.count, 10)
+        for (index, look) in FilmCatalog.simulations.enumerated() {
+            XCTAssertEqual(FilmCatalog.simulationCode(look.id), UInt32(index + 1))
+            XCTAssertEqual(FilmCatalog.simulationCode(FilmCatalog.featuredIDs[index]), 0)
+        }
+        state.session.model.filmLook = FilmCatalog.simulationIDs[0]
+        let sub = Tool.filmLook.subParams[1]
+        XCTAssertEqual(sub.defaultDisplayValue, 1.46)
+        XCTAssertEqual(sub.range, 0...2.92)
+        state.arm(subParamId: sub.id)
+        state.setArmedDisplayValue(0)
+        XCTAssertEqual(state.session.model.filmGrain, 0)
+        XCTAssertEqual(state.session.model.filmStrength, 100)
+        XCTAssertEqual(RawCoreBridge.stripAppleGPUStages(state.session.model), baseline)
+    }
+
+    func testSimulationGrainGesturesPersistAcrossReopening() async throws {
+        let root = (0..<7).reduce(URL(fileURLWithPath: #filePath)) { url, _ in url.deletingLastPathComponent() }
+        let source = root.appendingPathComponent("test-fixtures/batch-transfer/source.dng")
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let raw = folder.appendingPathComponent("film.dng")
+        try FileManager.default.copyItem(at: source, to: raw)
+        let sidecar = SidecarPath.sidecarURL(for: raw)
+        let session = EditSession(asset: AssetRef(url: raw))
+        await session.loadSidecar()
+        let state = EditorState(session: session, armedGroup: .effects, armedTool: .filmLook)
+        for id in FilmCatalog.simulationIDs {
+            state.commit()
+            session.model.filmLook = id
+            session.model.filmStrength = 73
+            for grain in [2.92, 0.0, 1.8, 1.46] {
+                state.beginSliderInteraction(tool: .filmLook, subParamID: "filmGrain")
+                state.setArmedDisplayValue(grain)
+                state.endGesture()
+                await session.flushPendingSidecarWrite()
+                XCTAssertNil(session.sidecarError)
+                let xml = try String(contentsOf: sidecar, encoding: .utf8)
+                // History contains older settings. Check only the active description.
+                let description = try XCTUnwrap(xml.components(separatedBy: "<rdf:Description").dropFirst().first)
+                let attributes = description.prefix { $0 != ">" }
+                XCTAssertEqual(attributes.contains("papp:FilmGrain="), grain != 1.46)
+                XCTAssertTrue(XMPParser.parsePassthrough(xml).unknownAttributes.allSatisfy {
+                    !["papp:FilmLook", "papp:FilmStrength", "papp:FilmGrain"].contains($0.name)
+                })
+                let reopened = EditSession(asset: AssetRef(url: raw))
+                await reopened.loadSidecar()
+                XCTAssertEqual(reopened.model.filmLook, id)
+                XCTAssertEqual(reopened.model.filmGrain, grain)
+                XCTAssertEqual(reopened.model.filmStrength, 73)
+            }
+        }
+        XCTAssertEqual(try Data(contentsOf: source), try Data(contentsOf: raw))
+    }
+
     func testCommittingStrengthAtOneHundredKeepsTheLookArmed() {
         let state = makeState()
         // Mirrors EditorFilmLooks.selectLook: commit boundary, then the write.

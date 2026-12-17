@@ -200,6 +200,7 @@
 //! their default dependency trees** — default builds never compile wgpu.
 
 mod agx;
+pub use agx::PortraView;
 mod airlight;
 mod auto_profile_curve;
 mod bm3d;

@@ -87,6 +87,12 @@ pub fn chain_signature(inputs: &FullChainInputs, dims: (u32, u32), session_id: u
     // a cached bind group still pointing at the OLD grid buffer. `film_lut_size`
     // additionally covers a different-sized grid replacing the pooled buffer
     // (same shape as the `residual_lut_size` fold above).
+    // The spectral view binds one row, the other stocks bind a full chart.
+    // Equal-size charts reuse the allocation and pool_data updates their bytes.
+    inputs
+        .portra
+        .map(|view| view.table.map_or(1, |rows| rows.len()))
+        .hash(&mut h);
     (inputs.film_lut_key as u64).hash(&mut h);
     (inputs.film_lut_size as u64).hash(&mut h);
     // The local-adjustment LAYER COUNT is the second pooled data buffer whose

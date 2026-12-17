@@ -401,4 +401,8 @@ pub struct MapleGpuLiveParams {
     /// Richness in slider units [-100, 100]. Applied after Auto in the
     /// display encode. Zero preserves the original pixels.
     pub richness: f32,
+    /// One-based simulation code from the generated film catalog. Zero uses the ordinary view.
+    pub portra_400: u32,
+    pub portra_strength: f32,
+    pub portra_grain: f32,
 }

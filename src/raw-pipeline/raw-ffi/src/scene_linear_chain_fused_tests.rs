@@ -26,6 +26,9 @@ fn default_params() -> MapleAdjustmentParams {
         nr_grid_origin_y: 0,
         wb_method: 0,
         creative_ptr: std::ptr::null(),
+        portra_400: 0,
+        portra_strength: 0.0,
+        portra_grain: 0.0,
         whites_anchor_ev: f32::NAN,
         temperature: 5500.0,
         tint: 0.0,
@@ -554,3 +557,6 @@ fn richness_only_changes_the_final_encoded_pixels() {
         }
     }
 }
+
+#[path = "film_simulation_tests.rs"]
+mod film_simulation_tests;

@@ -124,6 +124,8 @@ export interface GeneratedAdjustmentModel {
   filmLook: string;
   /** Film look blend strength in percent; 100 = full look, lerped in display-linear against the pre-look value. XMP: papp:FilmStrength. Range: [0.0, 100.0]. */
   filmStrength: number;
+  /** Built-in film simulation grain intensity. XMP: papp:FilmGrain. Range: [0.0, 2.92]. */
+  filmGrain: number;
   /** Split-tone shadow hue in degrees (#1111, tone/zoom design spec § 10.3) — display-linear Oklab tint. Range: [0.0, 360.0]. */
   splitToneShadowHue: number;
   /** Split-tone shadow saturation (#1111); 0 disables the shadow tint. Range: [0.0, 100.0]. */
@@ -355,6 +357,7 @@ export function defaultGeneratedAdjustmentModel(): GeneratedAdjustmentModel {
     grainRoughness: 50.0,
     filmLook: '',
     filmStrength: 100.0,
+    filmGrain: 1.46,
     splitToneShadowHue: 0.0,
     splitToneShadowSaturation: 0.0,
     splitToneHighlightHue: 0.0,
