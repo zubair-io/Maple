@@ -18,6 +18,7 @@ fn header_top() -> f32 {
 }
 
 /// How far down the window the header reaches, in points.
+#[cfg(test)]
 pub(super) fn header_bottom() -> f32 {
     header_top() + HEADER_HEIGHT
 }
