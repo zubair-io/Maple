@@ -151,6 +151,9 @@ public struct BrowseGrid: View {
 
   /// Thumbnail provider for normal (local) mode.
   @State private var localProvider = ThumbnailProvider.local()
+  #if os(macOS)
+    @AppStorage(RustGridPreference.defaultsKey) private var useRustGrid = false
+  #endif
 
   /// Drives the selective-paste sheet (#944) — a toggle per
   /// `AdjustmentGroup`, presented from the selection bar's "Paste
@@ -220,21 +223,17 @@ public struct BrowseGrid: View {
         // switch. We fade it under the empty-state only when nothing is
         // loaded at all.
         ScrollViewReader { proxy in
-          ScrollView {
-            VStack(spacing: 0) {
-              Color.clear.frame(height: 0).id(Self.topAnchorID)
-              normalGrid(visibleAssets: visibleAssets, visibleIDs: visibleIDs)
-              // UITest sentinel — the harness uses
-              // `app.otherElements["browse-grid"]` to confirm browse
-              // mode is active before driving thumbnail selection.
-              .accessibilityIdentifier("browse-grid")
-              .padding(8)
-              // Bottom padding so the last row isn't hidden under
-              // the selection bar when it's shown.
-              .padding(.bottom, vm.isSelecting ? 60 : 0)
-            }
+          Group {
+            #if os(macOS)
+              if useRustGrid {
+                rustGrid(visibleAssets: visibleAssets)
+              } else {
+                scrollGrid(visibleAssets: visibleAssets, visibleIDs: visibleIDs)
+              }
+            #else
+              scrollGrid(visibleAssets: visibleAssets, visibleIDs: visibleIDs)
+            #endif
           }
-          .accessibilityIdentifier("browse-scroll")
           .background(MapleTokens.bg)
           .opacity(isEmpty ? 0 : 1)
           // Empty state — only when the folder has zero folders AND zero
@@ -352,6 +351,24 @@ public struct BrowseGrid: View {
       onPasteAdjustments: clipboard != nil
         ? { pasteAdjustments() } : nil
     )
+  }
+
+  private func scrollGrid(visibleAssets: [AssetRef], visibleIDs: Set<AssetRef.ID>) -> some View {
+    ScrollView {
+      VStack(spacing: 0) {
+        Color.clear.frame(height: 0).id(Self.topAnchorID)
+        normalGrid(visibleAssets: visibleAssets, visibleIDs: visibleIDs)
+          // UITest sentinel — the harness uses
+          // `app.otherElements["browse-grid"]` to confirm browse
+          // mode is active before driving thumbnail selection.
+          .accessibilityIdentifier("browse-grid")
+          .padding(8)
+          // Bottom padding so the last row isn't hidden under
+          // the selection bar when it's shown.
+          .padding(.bottom, vm.isSelecting ? 60 : 0)
+      }
+    }
+    .accessibilityIdentifier("browse-scroll")
   }
 
   // MARK: - Normal grid (local assets + subfolders)
@@ -501,6 +518,23 @@ public struct BrowseGrid: View {
     // ForEach inside PhotoGrid tags each element by `element.id` (AssetRef.ID),
     // which is the same value `vm.selectedID` holds — so scrollTo works.
   }
+
+  #if os(macOS)
+    /// The shared Rust grid (#6600): photos only, click selects, double-click
+    /// or Return opens.
+    private func rustGrid(visibleAssets: [AssetRef]) -> some View {
+      RustPhotoGrid(
+        assets: visibleAssets,
+        source: vm.currentSource,
+        provider: localProvider,
+        onSelect: { asset in vm.selectedID = asset.id },
+        onOpen: { asset in
+          vm.selectedID = asset.id
+          if !hostSlots.hostOpens(asset) { onOpenEditor?(asset) }
+        }
+      )
+    }
+  #endif
 
   // MARK: - Overlay derivation
 

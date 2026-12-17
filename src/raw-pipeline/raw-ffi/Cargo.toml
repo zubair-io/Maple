@@ -22,7 +22,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 # FFI needs a direct (optional) path dep to name `raw_gpu::`. We also flip
 # `raw-core/gpu` so both crates resolve to the same `raw-gpu` build (mirrors
 # raw-wasm's `gpu = ["dep:raw-gpu", ...]`).
-gpu = ["dep:raw-gpu", "raw-core/gpu"]
+gpu = ["dep:raw-gpu", "dep:maple-surfaces", "dep:wgpu", "raw-core/gpu"]
 
 # Gates fixture-dependent tests on the gitignored `test-fixtures/` tree —
 # forwards raw-core's `fixtures` feature (#1082 semantics: without it the
@@ -73,6 +73,11 @@ raw-core = { path = "../raw-core", features = ["avif"] }
 # Headless GPU resource core (epic #925). Gated by the `gpu` feature; absent
 # from default builds. wgpu is pulled in transitively through here.
 raw-gpu = { path = "../raw-gpu", optional = true }
+# The photo grid surface (#6600), hosted in a CAMetalLayer on Apple.
+maple-surfaces = { path = "../maple-surfaces", optional = true }
+# The same wgpu raw-gpu and maple-surfaces build against, named directly by
+# the grid host.
+wgpu = { version = "23", optional = true }
 # Panorama stitching core (epic #1234 / M3 #1235). Gated by the `pano`
 # feature; absent from default builds. The `ml` sub-feature (ALIKED +
 # LightGlue via ort) is unconditionally enabled here because the FFI surface

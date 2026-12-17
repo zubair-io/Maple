@@ -3464,12 +3464,14 @@ dependencies = [
  "maple-browse",
  "maple-pano",
  "maple-search",
+ "maple-surfaces",
  "raw-core",
  "raw-gpu",
  "rawler",
  "serde_json",
  "tempfile",
  "thiserror 2.0.18",
+ "wgpu",
 ]
 
 [[package]]
