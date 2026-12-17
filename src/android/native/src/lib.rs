@@ -5,6 +5,10 @@ mod canvas_zoom;
 mod crop_overlay;
 mod fields;
 mod film;
+#[cfg(target_os = "android")]
+mod grid;
+#[cfg(target_os = "android")]
+mod grid_abi;
 mod mask_document;
 mod mask_jni;
 mod mask_model;

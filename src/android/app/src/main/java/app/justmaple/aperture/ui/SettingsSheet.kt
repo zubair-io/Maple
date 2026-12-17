@@ -153,6 +153,31 @@ internal fun SettingsSheet(
                                         )
                                     }
                                 }
+                                SettingsGroup("Experimental") {
+                                    val context = LocalContext.current
+                                    val rustGrid by RustGridSetting.state(context)
+                                    Row(
+                                        Modifier.fillMaxWidth()
+                                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Column(Modifier.weight(1f).padding(end = 12.dp)) {
+                                            Text("Rust grid", fontSize = 16.sp)
+                                            Text(
+                                                "Draws Browse with Maple's shared Rust grid. Folder tiles, badges and selection are not in it yet.",
+                                                color = MapleColors.muted,
+                                                fontSize = 13.sp,
+                                            )
+                                        }
+                                        Switch(
+                                            rustGrid,
+                                            { RustGridSetting.set(context, it) },
+                                            Modifier.testTag("settings-rust-grid").semantics {
+                                                contentDescription = "Rust grid"
+                                            },
+                                        )
+                                    }
+                                }
                                 Text(
                                     "Edits save automatically to XMP sidecars. Your original photos stay unchanged.",
                                     color = MapleColors.muted,

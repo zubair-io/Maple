@@ -130,4 +130,22 @@ object NativeBridge {
         format: String, quality: Int, maxEdge: Int, displayP3: Boolean)
 
     external fun stageBitmap(bitmap: Bitmap, destination: String, profile: FloatArray)
+
+    /** The Rust browse grid (#6599) on [surface]; sizes are in dp. See `grid_abi.rs`. */
+    external fun gridOpen(renderer: Long, surface: Surface, screenWidth: Float, screenHeight: Float): Long
+    external fun gridClose(grid: Long)
+    external fun gridCell(grid: Long): Int
+    external fun gridResize(grid: Long, width: Float, height: Float, density: Float)
+    external fun gridSetCount(grid: Long, count: Int)
+    external fun gridContentHeight(grid: Long): Float
+    /** Sets the scroll offset in dp; returns it after clamping. */
+    external fun gridSetScroll(grid: Long, scroll: Float): Float
+    /** The next photo index to load, or -1. */
+    external fun gridNextRequest(grid: Long): Int
+    /** [pixels] is a direct buffer of `cell` × `cell` RGBA bytes. */
+    external fun gridDeliver(grid: Long, id: Int, pixels: java.nio.ByteBuffer): Boolean
+    external fun gridFail(grid: Long, id: Int)
+    /** The photo index under a point in dp, or -1. */
+    external fun gridClick(grid: Long, x: Float, y: Float): Int
+    external fun gridRender(grid: Long)
 }

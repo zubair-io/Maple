@@ -1,0 +1,209 @@
+package app.justmaple.aperture.ui
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
+import android.view.SurfaceHolder
+import android.view.SurfaceView
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.rememberScrollableState
+import androidx.compose.foundation.gestures.scrollable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.viewinterop.AndroidView
+import app.justmaple.aperture.MapleViewModel
+import app.justmaple.aperture.data.NativeBridge
+import app.justmaple.aperture.data.Photo
+import app.justmaple.aperture.data.ThumbnailTiles
+import java.nio.ByteBuffer
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+/** Settings switch for the experimental Rust browse grid (#6599), off by default. */
+internal object RustGridSetting {
+    private const val KEY = "rustGrid"
+    private var state: MutableState<Boolean>? = null
+
+    private fun preferences(context: Context) =
+        context.applicationContext.getSharedPreferences("browse-grid", Context.MODE_PRIVATE)
+
+    fun state(context: Context): MutableState<Boolean> =
+        state ?: mutableStateOf(preferences(context).getBoolean(KEY, false)).also { state = it }
+
+    fun set(context: Context, enabled: Boolean) {
+        preferences(context).edit().putBoolean(KEY, enabled).apply()
+        state(context).value = enabled
+    }
+}
+
+/** Browse's photo grid drawn by Rust (`maple-surfaces`) into a SurfaceView. Compose owns scrolling
+ * and taps; Rust owns layout, which tiles to load and drawing. */
+@Composable
+internal fun RustPhotoGrid(model: MapleViewModel, photos: List<Photo>, modifier: Modifier = Modifier) {
+    val density = LocalDensity.current.density
+    val configuration = LocalConfiguration.current
+    val host = remember {
+        RustGridHost(model.library.tiles, configuration.screenWidthDp.toFloat(),
+            configuration.screenHeightDp.toFloat())
+    }
+    DisposableEffect(host) { onDispose { host.close() } }
+    LaunchedEffect(photos) { host.setPhotos(photos) }
+    LaunchedEffect(host) {
+        while (true) {
+            withFrameNanos {}
+            host.frame(this)
+        }
+    }
+    val scrolling = rememberScrollableState { delta -> host.scrollBy(-delta / density) * -density }
+    Box(modifier.onSizeChanged { host.resize(it.width / density, it.height / density, density) }) {
+        AndroidView(
+            factory = { context -> SurfaceView(context).apply { holder.addCallback(host) } },
+            modifier = Modifier.fillMaxSize(),
+        )
+        Box(
+            Modifier.fillMaxSize()
+                .scrollable(scrolling, Orientation.Vertical)
+                .pointerInput(photos) {
+                    detectTapGestures { offset ->
+                        val id = host.click(offset.x / density, offset.y / density)
+                        photos.getOrNull(id)?.let { model.openFromBrowse(it, photos) }
+                    }
+                }
+                .testTag("browse-rust-grid")
+                .semantics { contentDescription = "Photos" }
+        )
+    }
+}
+
+private class RustGridHost(
+    private val tiles: ThumbnailTiles,
+    private val screenWidth: Float,
+    private val screenHeight: Float,
+) : SurfaceHolder.Callback {
+    private var renderer = 0L
+    private var grid = 0L
+    private var photos: List<Photo> = emptyList()
+    private var size = Triple(0f, 0f, 1f)
+    private var scroll = 0f
+    private var generation = 0
+    private val loads = HashMap<Int, Job>()
+
+    fun setPhotos(next: List<Photo>) {
+        photos = next
+        scroll = 0f
+        reset()
+    }
+
+    fun resize(width: Float, height: Float, density: Float) {
+        size = Triple(width, height, density)
+        if (grid != 0L) NativeBridge.gridResize(grid, width, height, density)
+    }
+
+    fun scrollBy(delta: Float): Float {
+        if (grid == 0L) return 0f
+        val before = scroll
+        scroll = NativeBridge.gridSetScroll(grid, before + delta)
+        return scroll - before
+    }
+
+    fun click(x: Float, y: Float): Int = if (grid == 0L) -1 else NativeBridge.gridClick(grid, x, y)
+
+    fun frame(scope: CoroutineScope) {
+        if (grid == 0L) return
+        val handle = grid
+        val cell = NativeBridge.gridCell(handle)
+        var id = NativeBridge.gridNextRequest(handle)
+        while (id >= 0) {
+            val photo = photos.getOrNull(id)
+            if (photo == null) NativeBridge.gridFail(handle, id)
+            else loads[id] = scope.launch { load(handle, generation, id, photo, cell) }
+            id = NativeBridge.gridNextRequest(handle)
+        }
+        NativeBridge.gridRender(handle)
+    }
+
+    private suspend fun load(handle: Long, started: Int, id: Int, photo: Photo, cell: Int) {
+        val pixels = runCatching {
+            withContext(Dispatchers.Default) {
+                tiles.load(photo, ThumbnailTiles.TILE_EDGE, null)?.let { centreSquare(it, cell) }
+            }
+        }.getOrNull()
+        loads.remove(id)
+        if (handle != grid || started != generation) return
+        if (pixels == null) NativeBridge.gridFail(handle, id) else NativeBridge.gridDeliver(handle, id, pixels)
+    }
+
+    private fun reset() {
+        generation += 1
+        loads.values.forEach { it.cancel() }
+        loads.clear()
+        if (grid == 0L) return
+        NativeBridge.gridSetCount(grid, photos.size)
+        scroll = NativeBridge.gridSetScroll(grid, scroll)
+    }
+
+    override fun surfaceCreated(holder: SurfaceHolder) {
+        if (renderer == 0L) renderer = NativeBridge.createRenderer()
+        grid = NativeBridge.gridOpen(renderer, holder.surface, screenWidth, screenHeight)
+        val (width, height, density) = size
+        if (width > 0f) NativeBridge.gridResize(grid, width, height, density)
+        reset()
+    }
+
+    override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
+
+    override fun surfaceDestroyed(holder: SurfaceHolder) {
+        releaseGrid()
+    }
+
+    fun close() {
+        releaseGrid()
+        if (renderer != 0L) NativeBridge.closeRenderer(renderer)
+        renderer = 0L
+    }
+
+    private fun releaseGrid() {
+        generation += 1
+        loads.values.forEach { it.cancel() }
+        loads.clear()
+        if (grid != 0L) NativeBridge.gridClose(grid)
+        grid = 0L
+    }
+}
+
+private fun centreSquare(source: Bitmap, cell: Int): ByteBuffer {
+    val software = if (source.config == Bitmap.Config.HARDWARE) source.copy(Bitmap.Config.ARGB_8888, false) else source
+    val side = minOf(software.width, software.height)
+    val left = (software.width - side) / 2
+    val top = (software.height - side) / 2
+    val tile = Bitmap.createBitmap(cell, cell, Bitmap.Config.ARGB_8888)
+    Canvas(tile).drawBitmap(software, Rect(left, top, left + side, top + side), Rect(0, 0, cell, cell),
+        Paint(Paint.FILTER_BITMAP_FLAG))
+    val pixels = ByteBuffer.allocateDirect(cell * cell * 4)
+    tile.copyPixelsToBuffer(pixels)
+    tile.recycle()
+    if (software !== source) software.recycle()
+    pixels.rewind()
+    return pixels
+}

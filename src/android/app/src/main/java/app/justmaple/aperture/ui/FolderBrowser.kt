@@ -142,6 +142,10 @@ internal fun BrowseGrid(
             )
             return@Column
         }
+        if (RustGridSetting.state(context).value) {
+            RustPhotoGrid(model, visible, Modifier.weight(1f).fillMaxWidth())
+            return@Column
+        }
         BoxWithConstraints(Modifier.weight(1f)) {
             // Fixed 180×64 Maple folder tiles wrap independently of photo sizing.
             val folderColumns = ((maxWidth - 4.dp) / 184.dp).toInt().coerceAtLeast(1)

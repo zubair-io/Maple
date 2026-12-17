@@ -1409,12 +1409,22 @@ version = "0.1.0"
 dependencies = [
  "half",
  "image",
+ "maple-surfaces",
  "moxcms",
  "quick-xml",
  "raw-core",
  "raw-gpu",
+ "raw-window-handle",
  "serde_json",
  "tiff",
+ "wgpu",
+]
+
+[[package]]
+name = "maple-surfaces"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
  "wgpu",
 ]
 

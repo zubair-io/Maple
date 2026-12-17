@@ -13,6 +13,9 @@ crate-type = ["staticlib", "rlib"]
 [dependencies]
 raw-core = { path = "../../raw-pipeline/raw-core", features = ["gpu", "avif"] }
 raw-gpu = { path = "../../raw-pipeline/raw-gpu" }
+maple-surfaces = { path = "../../raw-pipeline/maple-surfaces" }
+raw-window-handle = "0.6"
+wgpu = "23"
 serde_json = "1"
 quick-xml = "0.37"
 half = "=2.7.1"
@@ -22,8 +25,6 @@ image = { version = "=0.25.10", default-features = false, features = ["png", "jp
 
 [dev-dependencies]
 raw-core = { path = "../../raw-pipeline/raw-core", features = ["test-support"] }
-# Reads the present target and chain buffer back in the geometry gate (#5083).
-wgpu = "23"
 
 [features]
 # Runs the tests that read the gitignored test-fixtures/raws (#1082).

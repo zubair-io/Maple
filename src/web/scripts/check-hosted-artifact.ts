@@ -105,6 +105,10 @@ async function verifySecurityHeaders(): Promise<void> {
     rules.get('/pkg/canvas/raw_wasm_canvas_bg.wasm')?.get('Content-Type') === 'application/wasm',
     '_headers omits the canvas zoom WASM MIME override',
   );
+  assertContract(
+    rules.get('/pkg/grid/maple_surfaces_web_bg.wasm')?.get('Content-Type') === 'application/wasm',
+    '_headers omits the Rust grid WASM MIME override',
+  );
 }
 
 async function verifyIndexCspCompatibility(): Promise<void> {
@@ -190,6 +194,14 @@ async function verifyBinaryAssets(): Promise<string> {
   assertContract(
     (await text('/pkg/canvas/raw_wasm_canvas.js')).includes('export function canvas_scratch_ptr'),
     '/pkg/canvas/raw_wasm_canvas.js omits the canvas zoom exports',
+  );
+  assertContract(
+    startsWith(await bytes('/pkg/grid/maple_surfaces_web_bg.wasm'), [0x00, 0x61, 0x73, 0x6d]),
+    '/pkg/grid/maple_surfaces_web_bg.wasm has invalid magic bytes',
+  );
+  assertContract(
+    (await text('/pkg/grid/maple_surfaces_web.js')).includes('export function createGrid'),
+    '/pkg/grid/maple_surfaces_web.js omits the grid exports',
   );
   assertContract(
     (await text('/pkg/raw_wasm.js')).includes('export function initThreadPool'),

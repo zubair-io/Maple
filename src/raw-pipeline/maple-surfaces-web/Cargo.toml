@@ -4,7 +4,7 @@ version = "0.1.0"
 edition.workspace = true
 rust-version.workspace = true
 license = "Proprietary"
-description = "Browser host for the maple-surfaces grid (#6558 spike)."
+description = "Browser host for the maple-surfaces grid: the web editor's Rust grid (#6598)."
 
 [lib]
 crate-type = ["cdylib", "rlib"]

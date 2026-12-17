@@ -1,0 +1,17 @@
+<div class="stage" #stage>
+  <canvas #canvas aria-hidden="true"></canvas>
+  <div
+    class="scroller"
+    #scroller
+    tabindex="0"
+    role="grid"
+    aria-label="Photos"
+    (click)="onClick($event)"
+    (keydown)="onKey($event)"
+  >
+    <div class="spacer" #spacer></div>
+  </div>
+  @if (failure(); as message) {
+    <p class="failure">The Rust grid could not start: {{ message }}</p>
+  }
+</div>

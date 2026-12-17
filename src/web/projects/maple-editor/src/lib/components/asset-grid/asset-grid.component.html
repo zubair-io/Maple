@@ -124,71 +124,78 @@
   [id]="assetGridDropListId"
   cdkDropListSortingDisabled
 >
-  <cdk-virtual-scroll-viewport
-    class="grid-scroll flex-1 bg-bg"
-    #gridContainer
-    [mapleRowHeights]="rowBoxHeights()"
-    [mapleThumbPriority]="gridRows()"
-    [mapleThumbRowHeights]="rowBoxHeights()"
-    [minBufferPx]="600"
-    [maxBufferPx]="900"
-  >
-    <!-- Spacing lives INSIDE the row box (padding, not margin) so each row's
-         rendered height equals the box height the scroll strategy was told
-         about (#3103). -->
-    <div
-      *cdkVirtualFor="let row of gridRows(); trackBy: trackRow"
-      class="flex"
-      [style.gap.px]="row.gap"
-      [style.padding-bottom.px]="row.spacingBelow"
+  @if (rustGrid) {
+    <maple-rust-grid
+      [assets]="state.assetsInSelectedFolder()"
+      (thumbClick)="onThumbClick($event.asset, $event.event)"
+    />
+  } @else {
+    <cdk-virtual-scroll-viewport
+      class="grid-scroll flex-1 bg-bg"
+      #gridContainer
+      [mapleRowHeights]="rowBoxHeights()"
+      [mapleThumbPriority]="gridRows()"
+      [mapleThumbRowHeights]="rowBoxHeights()"
+      [minBufferPx]="600"
+      [maxBufferPx]="900"
     >
-      @if (row.kind === 'filter-empty') {
-        <div class="flex flex-1 items-center justify-center" [style.height.px]="row.height">
-          <mui-empty-state
-            icon="filter"
-            [title]="filterEmptyTitle()"
-            [message]="filterEmptyMessage()"
-            actionLabel="Show all"
-            (actionPressed)="showAllPhotos()"
-          />
-        </div>
-      }
-      @for (item of row.items; track itemKey(item)) {
-        <div
-          class="flex-shrink-0"
-          [style.width.px]="itemWidth(item, row)"
-          [style.height.px]="row.height"
-          cdkDrag
-          [cdkDragDisabled]="!isDraggable(item)"
-          [cdkDragData]="dragDataFor(item)"
-        >
-          @if (isDraggable(item)) {
-            <div
-              *cdkDragPreview
-              class="flex items-center whitespace-nowrap rounded-md border-[0.5px] border-border bg-surface px-3 py-1.5 text-[12px] font-medium text-text-main shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
-            >
-              {{ dragPreviewLabel(item) }}
-            </div>
-          }
-          @if (item.kind === 'image') {
-            @let isSelected = state.selectedAssetIds().has(item.asset.id);
-            <maple-asset-tile
-              [asset]="item.asset"
-              [selected]="isSelected"
-              (thumbClick)="onThumbClick(item.asset, $event)"
-              (contextmenu)="tileMenu.open(item.asset, $event)"
+      <!-- Spacing lives INSIDE the row box (padding, not margin) so each row's
+           rendered height equals the box height the scroll strategy was told
+           about (#3103). -->
+      <div
+        *cdkVirtualFor="let row of gridRows(); trackBy: trackRow"
+        class="flex"
+        [style.gap.px]="row.gap"
+        [style.padding-bottom.px]="row.spacingBelow"
+      >
+        @if (row.kind === 'filter-empty') {
+          <div class="flex flex-1 items-center justify-center" [style.height.px]="row.height">
+            <mui-empty-state
+              icon="filter"
+              [title]="filterEmptyTitle()"
+              [message]="filterEmptyMessage()"
+              actionLabel="Show all"
+              (actionPressed)="showAllPhotos()"
             />
-          } @else {
-            <maple-folder-tile
-              [folder]="item.folder"
-              [selected]="state.selectedFolderIds().has(item.folder.id)"
-              (folderClick)="onFolderTileClick(item.folder, $event)"
-            />
-          }
-        </div>
-      }
-    </div>
-  </cdk-virtual-scroll-viewport>
+          </div>
+        }
+        @for (item of row.items; track itemKey(item)) {
+          <div
+            class="flex-shrink-0"
+            [style.width.px]="itemWidth(item, row)"
+            [style.height.px]="row.height"
+            cdkDrag
+            [cdkDragDisabled]="!isDraggable(item)"
+            [cdkDragData]="dragDataFor(item)"
+          >
+            @if (isDraggable(item)) {
+              <div
+                *cdkDragPreview
+                class="flex items-center whitespace-nowrap rounded-md border-[0.5px] border-border bg-surface px-3 py-1.5 text-[12px] font-medium text-text-main shadow-[0_8px_24px_rgba(0,0,0,0.35)]"
+              >
+                {{ dragPreviewLabel(item) }}
+              </div>
+            }
+            @if (item.kind === 'image') {
+              @let isSelected = state.selectedAssetIds().has(item.asset.id);
+              <maple-asset-tile
+                [asset]="item.asset"
+                [selected]="isSelected"
+                (thumbClick)="onThumbClick(item.asset, $event)"
+                (contextmenu)="tileMenu.open(item.asset, $event)"
+              />
+            } @else {
+              <maple-folder-tile
+                [folder]="item.folder"
+                [selected]="state.selectedFolderIds().has(item.folder.id)"
+                (folderClick)="onFolderTileClick(item.folder, $event)"
+              />
+            }
+          </div>
+        }
+      </div>
+    </cdk-virtual-scroll-viewport>
+  }
 
   @if (
     state.assetsInSelectedFolder().length === 0 &&
