@@ -102,6 +102,9 @@ fn main() {
                 cx.set_menus(commands::native_menus());
             }
             cx.on_app_quit(|_| async { diag::flush() }).detach();
+            if arguments.bench.is_none() {
+                maple_desktop::open_with::register();
+            }
             let probe = arguments
                 .bench
                 .clone()

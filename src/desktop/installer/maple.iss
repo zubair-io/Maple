@@ -56,6 +56,11 @@ Source: "{#AppExe}"; DestDir: "{app}"; DestName: "Maple.exe"; Flags: ignoreversi
 [Icons]
 Name: "{userprograms}\Maple"; Filename: "{app}\Maple.exe"
 
+; The app lists itself under Explorer's "Open with" at launch (src/open_with.rs);
+; uninstalling takes that entry away again.
+[Registry]
+Root: HKCU; Subkey: "Software\Classes\Maple.Exposure.Image"; Flags: dontcreatekey uninsdeletekey
+
 [Run]
 Filename: "{app}\Maple.exe"; Description: "Open Maple"; Flags: nowait postinstall skipifsilent
 
