@@ -25,7 +25,19 @@ impl Browser {
             return;
         };
         self.open(folder, window, cx);
-        if let Some(index) = self.photos.iter().position(|listed| listed.path == photo) {
+        // A RAW's JPEG has no tile of its own: the pair shows as the RAW's.
+        let pair = || {
+            let stem = photo.file_stem()?.to_string_lossy().to_lowercase();
+            self.photos.iter().position(|listed| {
+                listed.kind == crate::library::MediaKind::Raw
+                    && listed
+                        .path
+                        .file_stem()
+                        .is_some_and(|listed| listed.to_string_lossy().to_lowercase() == stem)
+            })
+        };
+        let listed = self.photos.iter().position(|listed| listed.path == photo);
+        if let Some(index) = listed.or_else(pair) {
             self.select(index, window, cx);
             self.show(Mode::Preview, cx);
         }

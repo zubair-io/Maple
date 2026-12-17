@@ -123,6 +123,11 @@ impl Sidecars {
 /// Hidden entries (the `.maple/` cache among them) and unreadable entries are skipped.
 /// Sidecars are matched from the same listing, so no photo costs an extra file probe.
 pub fn scan(folder: &Path) -> std::io::Result<Vec<Photo>> {
+    files(folder).map(fold_raw_jpeg_pairs)
+}
+
+/// Every photo file in the folder, a RAW's JPEG too, which `scan` shows as one tile.
+pub fn files(folder: &Path) -> std::io::Result<Vec<Photo>> {
     let folder = fs::canonicalize(folder)?;
     let entries: Vec<PathBuf> = fs::read_dir(&folder)?
         .filter_map(Result::ok)
@@ -135,7 +140,7 @@ pub fn scan(folder: &Path) -> std::io::Result<Vec<Photo>> {
         .filter_map(|path| photo(path, &sidecars))
         .collect();
     photos.sort_by(|left, right| left.name.cmp(&right.name));
-    Ok(fold_raw_jpeg_pairs(photos))
+    Ok(photos)
 }
 
 /// A RAW and the JPEG beside it with the same name show as the RAW's one tile, as on the
@@ -270,10 +275,12 @@ mod tests {
             .into_iter()
             .map(|photo| photo.name)
             .collect();
+        let every = files(&folder).unwrap().len();
         let shared = maple_sidecar::sidecar_path(&folder.join("a.dng")).unwrap()
             == maple_sidecar::sidecar_path(&folder.join("a.jpg")).unwrap();
         fs::remove_dir_all(&folder).unwrap();
         assert!(shared);
+        assert_eq!(every, distinct);
         if distinct == 6 {
             assert_eq!(names, ["a.dng", "b.jpg", "c.dng", "c.jpeg", "c.jpg"]);
         }

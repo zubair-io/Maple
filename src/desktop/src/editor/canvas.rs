@@ -197,6 +197,14 @@ impl Source {
         let edge = (width.max(height) as f32 * fit).floor() as u32;
         edge.clamp(1, width.max(height).max(1))
     }
+
+    /// `edge`, or the longest edge whose whole, uncropped develop is at most `pixels`.
+    pub fn held_edge(&self, edge: u32, pixels: u64) -> u32 {
+        let (width, height) = self.display;
+        let whole = (f64::from(width) * f64::from(height)).max(1.0);
+        let most = f64::from(width.max(height)) * (pixels as f64 / whole).sqrt();
+        edge.min((most.floor() as u32).max(1))
+    }
 }
 
 #[cfg(test)]
@@ -210,6 +218,16 @@ mod tests {
             ext: "dng".into(),
             display,
         }
+    }
+
+    #[test]
+    fn a_zoomed_crop_is_held_to_what_the_whole_develop_may_bind() {
+        let photo = source((6000, 4000));
+        assert_eq!(photo.held_edge(1500, 8 << 20), 1500);
+        let held = photo.held_edge(6000, 8 << 20);
+        let scale = f64::from(held) / 6000.0;
+        assert!(6000.0 * 4000.0 * scale * scale <= f64::from(8 << 20));
+        assert!(held > 3500);
     }
 
     #[test]
