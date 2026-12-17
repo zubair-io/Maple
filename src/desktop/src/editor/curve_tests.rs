@@ -15,7 +15,7 @@ const LIGHTROOM: &str = concat!(
 );
 
 /// An open editor on an empty sidecar, with no canvas: nothing here renders.
-fn editor(folder: &tempfile::TempDir) -> Editor {
+pub(in crate::editor) fn editor(folder: &tempfile::TempDir) -> Editor {
     let path = folder.path().join("a.jpg");
     let (store, document) = SidecarStore::open(&path).unwrap();
     let photo = Photo {

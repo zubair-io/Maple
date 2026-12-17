@@ -310,4 +310,4 @@ impl Editor {
 
 #[cfg(test)]
 #[path = "curve_tests.rs"]
-mod tests;
+pub(super) mod tests;
