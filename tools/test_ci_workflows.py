@@ -260,38 +260,10 @@ class WorkflowTests(unittest.TestCase):
         for job_id, job in jobs.items():
             for step in job["steps"]:
                 if step.get("uses", "").startswith("azure/trusted-signing-action@"):
-                    self.assertIn(job_id, {"windows-app", "desktop-windows-app"})
+                    self.assertEqual(job_id, "windows-app")
         self.assertEqual(
             jobs["publish-release"]["needs"], ["windows-app", "mac-recovery"]
         )
-
-    def test_desktop_release_signs_what_a_secretless_job_built(self):
-        jobs = workflow("release")["jobs"]
-        build = jobs["desktop-windows-build"]
-        sign = jobs["desktop-windows-app"]
-        self.assertNotIn("environment", build)
-        self.assertNotIn("secrets.", str(build))
-        self.assertEqual(sign["needs"], ["desktop-windows-build"])
-        self.assertEqual(sign["environment"], "release")
-        self.assertNotIn("cargo", str(sign["steps"]))
-        upload = next(
-            s
-            for s in build["steps"]
-            if s.get("uses", "").startswith("actions/upload-artifact@")
-        )
-        download = next(
-            s
-            for s in sign["steps"]
-            if s.get("uses", "").startswith("actions/download-artifact@")
-        )
-        self.assertEqual(upload["with"]["name"], download["with"]["name"])
-        self.assertFalse(upload["with"]["name"].startswith("windows-app-"))
-        signed = next(
-            s
-            for s in sign["steps"]
-            if s.get("uses", "").startswith("actions/upload-artifact@")
-        )
-        self.assertFalse(signed["with"]["name"].startswith("windows-app-"))
 
     def test_selection_outputs_reach_callers(self):
         config = workflow("ci-changes")

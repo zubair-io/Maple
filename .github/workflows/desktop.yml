@@ -49,7 +49,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest, macos-15]
+        os: [ubuntu-24.04, windows-latest, windows-11-arm, macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
@@ -109,16 +109,18 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
+          $arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x64' }
           choco install innosetup --version=6.5.4 -y --no-progress
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" `
+            /DAppArch=$arch `
             /DAppExe="$env:GITHUB_WORKSPACE\src\desktop\target\release\maple-desktop.exe" `
             /DOutputDir="$env:RUNNER_TEMP\installer" `
-            src\desktop\installer\maple-desktop.iss
+            src\desktop\installer\maple.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
       - uses: actions/upload-artifact@v6
         if: runner.os == 'Windows'
         with:
-          name: desktop-windows-installer-unsigned
+          name: desktop-windows-installer-unsigned-${{ runner.arch }}
           path: ${{ runner.temp }}/installer/*.exe
           if-no-files-found: error
       - uses: actions/upload-artifact@v6
