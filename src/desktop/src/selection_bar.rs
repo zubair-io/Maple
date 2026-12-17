@@ -1,10 +1,10 @@
 //! The Mac grid's bar under the photos in multi-select mode (`PanoSelectionBar`): Select
-//! All or Deselect All, how many are selected, Export… and Batch Rename…. The Mac's other
-//! batch buttons (merge to panorama, metadata, settings) open screens this shell
+//! All or Deselect All, how many are selected, Sync, Copy and Paste Settings, Export… and
+//! Batch Rename…. The Mac's other batch buttons (merge to panorama, metadata) open screens this shell
 //! doesn't have yet.
 use gpui::{accesskit::Role, div, prelude::*, px, Context, FontWeight, SharedString};
 
-use crate::{app::Browser, theme::ui_token};
+use crate::{app::Browser, theme::ui_token, transfer_sheet};
 
 /// The Mac's wording for the count under the grid.
 pub(crate) fn count_label(selected: usize) -> String {
@@ -67,7 +67,7 @@ impl Browser {
             })
             .child(label);
         let has_chosen = selected > 0;
-        let action = |id: &'static str, label: &'static str, spoken: String| {
+        let action = |id: &'static str, label: &'static str, spoken: String, has_chosen: bool| {
             div()
                 .id(id)
                 .role(Role::Button)
@@ -91,14 +91,48 @@ impl Browser {
             "selection-bar-export",
             crate::export_sheet::LABEL,
             format!("Export {selected} selected images"),
+            has_chosen,
         )
         .when(has_chosen, |button| {
             button.on_click(cx.listener(|this, _, _, cx| this.export_selected(cx)))
+        });
+        let (can_sync, can_copy, can_paste) = (
+            self.can_sync_settings(),
+            self.can_copy_settings(),
+            self.can_paste_settings(),
+        );
+        let sync = action(
+            "selection-bar-sync-settings",
+            transfer_sheet::SYNC_LABEL,
+            "Sync adjustments from one selected image to the rest of the selection".into(),
+            can_sync,
+        )
+        .when(can_sync, |button| {
+            button.on_click(cx.listener(|this, _, _, cx| this.sync_settings(cx)))
+        });
+        let copy = action(
+            "selection-bar-copy-settings",
+            transfer_sheet::COPY_LABEL,
+            "Copy settings from the focused photo".into(),
+            can_copy,
+        )
+        .when(can_copy, |button| {
+            button.on_click(cx.listener(|this, _, _, cx| this.copy_settings(cx)))
+        });
+        let paste = action(
+            "selection-bar-paste-settings",
+            transfer_sheet::PASTE_LABEL,
+            format!("Paste all copied adjustments onto {selected} selected images"),
+            can_paste,
+        )
+        .when(can_paste, |button| {
+            button.on_click(cx.listener(|this, _, _, cx| this.paste_settings(cx)))
         });
         let batch_rename = action(
             "selection-bar-batch-rename",
             crate::batch_rename_sheet::LABEL,
             format!("Batch rename {selected} selected images"),
+            has_chosen,
         )
         .when(has_chosen, |button| {
             button.on_click(cx.listener(|this, _, window, cx| this.begin_batch_rename(window, cx)))
@@ -130,6 +164,9 @@ impl Browser {
                                 .child(count_label(selected)),
                         )
                         .child(div().flex_1())
+                        .child(sync)
+                        .child(copy)
+                        .child(paste)
                         .child(export)
                         .child(batch_rename),
                 ),
