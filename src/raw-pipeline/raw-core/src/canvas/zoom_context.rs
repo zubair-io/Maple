@@ -21,12 +21,19 @@ const MAX_FILL_OVER_FIT: f64 = 8.0;
 /// re-centring "home" position and the pan range all resolve against the
 /// VISIBLE area — the viewport minus the insets — so the photo settles
 /// centred in what the user can actually see.
+///
+/// A host whose chrome floats over a photo fitted beneath it (the phone
+/// editor, which fits where Preview does, #6613) names the area the chrome
+/// actually leaves visible as the pan area. The photo may then be panned and
+/// rest anywhere it covers or sits inside that area, at any scale down to the
+/// zoom-out floor, as well as at its fitted home.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct CanvasZoomContext {
     viewport_points: Size,
     native_image_size: Size,
     display_scale: f64,
     insets: Insets,
+    pan_insets: Option<Insets>,
 }
 
 impl CanvasZoomContext {
@@ -43,6 +50,7 @@ impl CanvasZoomContext {
                 1.0
             },
             insets: Insets::ZERO,
+            pan_insets: None,
         }
     }
 
@@ -52,6 +60,16 @@ impl CanvasZoomContext {
     pub fn with_insets(self, insets: Insets) -> Self {
         Self {
             insets: insets.sanitized_within(self.viewport_points),
+            ..self
+        }
+    }
+
+    /// The same geometry with the pan area: `insets` of the viewport the
+    /// chrome leaves visible, sanitized like `with_insets`.
+    #[must_use]
+    pub fn with_pan_insets(self, insets: Insets) -> Self {
+        Self {
+            pan_insets: Some(insets.sanitized_within(self.viewport_points)),
             ..self
         }
     }
@@ -74,6 +92,13 @@ impl CanvasZoomContext {
     #[must_use]
     pub fn insets(&self) -> Insets {
         self.insets
+    }
+
+    /// The pan area's insets, when the host names one apart from the fit
+    /// area.
+    #[must_use]
+    pub fn pan_insets(&self) -> Option<Insets> {
+        self.pan_insets
     }
 
     /// The part of the viewport the chrome leaves uncovered, in points.
@@ -206,18 +231,24 @@ impl CanvasZoomContext {
     /// Largest pan per axis (points) away from `home_pan` that keeps the
     /// image covering the visible area: zero on an axis where the image does
     /// not overflow it, so the image stays centred there (the letterbox
-    /// axis, and every axis below fit).
+    /// axis, and every axis below fit). With a pan area, the farthest the
+    /// resting range reaches from home.
     #[must_use]
     pub fn max_pan_offset(&self, pixel_scale: f64) -> Size {
-        let overflow = self.visible_overflow(pixel_scale);
-        Size::new(overflow.width.max(0.0), overflow.height.max(0.0))
+        let range = self.rest_range(pixel_scale);
+        let home = self.home_pan();
+        Size::new(
+            (range.hi.width - home.width).max(home.width - range.lo.width),
+            (range.hi.height - home.height).max(home.height - range.lo.height),
+        )
     }
 
     /// The resting pan range: `pan` clamped into `home_pan ± max_pan_offset`
-    /// per axis; a NaN component becomes the home position.
+    /// per axis (with a pan area, into its resting range); a NaN component
+    /// becomes the home position.
     #[must_use]
     pub fn clamped_pan(&self, pan: Size, pixel_scale: f64) -> Size {
-        self.pan_within(pan, self.max_pan_offset(pixel_scale))
+        self.pan_within(pan, self.rest_range(pixel_scale), Size::ZERO)
     }
 
     /// The live-pinch pan range, which is continuous across fit: per axis the
@@ -228,8 +259,88 @@ impl CanvasZoomContext {
     /// anywhere in the visible area — wherever the fingers put it.
     #[must_use]
     pub fn pinch_clamped_pan(&self, pan: Size, pixel_scale: f64) -> Size {
+        self.pan_within(pan, self.pinch_range(pixel_scale), Size::ZERO)
+    }
+
+    /// `clamped_pan`, widened toward a drag's `base` pan where that lies
+    /// outside the range (the frame an interrupted settle was showing): the
+    /// drag starts exactly there and can move the photo back in, never
+    /// further out.
+    #[must_use]
+    pub fn clamped_pan_from(&self, pan: Size, pixel_scale: f64, base: Size) -> Size {
+        let excess = difference(base, self.clamped_pan(base, pixel_scale));
+        self.pan_within(pan, self.rest_range(pixel_scale), excess)
+    }
+
+    /// `pinch_clamped_pan`, widened the same way toward the pinch's start
+    /// pan where that lies outside its own range at the start scale.
+    #[must_use]
+    pub fn pinch_clamped_pan_from(
+        &self,
+        pan: Size,
+        pixel_scale: f64,
+        start_pan: Size,
+        start_scale: f64,
+    ) -> Size {
+        let excess = difference(start_pan, self.pinch_clamped_pan(start_pan, start_scale));
+        self.pan_within(pan, self.pinch_range(pixel_scale), excess)
+    }
+
+    /// Where the image may rest at `pixel_scale`: covering the visible area
+    /// on an axis it overflows, centred elsewhere — or, with a pan area,
+    /// anywhere it covers or sits inside that area.
+    fn rest_range(&self, pixel_scale: f64) -> PanRange {
+        if let Some(pan_insets) = self.pan_insets {
+            return self.free_range(pan_insets, pixel_scale);
+        }
         let overflow = self.visible_overflow(pixel_scale);
-        self.pan_within(pan, Size::new(overflow.width.abs(), overflow.height.abs()))
+        PanRange::around(
+            self.home_pan(),
+            Size::new(overflow.width.max(0.0), overflow.height.max(0.0)),
+        )
+    }
+
+    fn pinch_range(&self, pixel_scale: f64) -> PanRange {
+        if let Some(pan_insets) = self.pan_insets {
+            return self.free_range(pan_insets, pixel_scale);
+        }
+        let overflow = self.visible_overflow(pixel_scale);
+        PanRange::around(
+            self.home_pan(),
+            Size::new(overflow.width.abs(), overflow.height.abs()),
+        )
+    }
+
+    /// Per axis the image covers the pan area (larger than it) or sits inside
+    /// it (smaller), widened to include the fitted home position.
+    fn free_range(&self, pan_insets: Insets, pixel_scale: f64) -> PanRange {
+        let home = self.home_pan();
+        let Some(frame) = self.display_frame_in_points(pixel_scale) else {
+            return PanRange::around(home, Size::ZERO);
+        };
+        let axis = |extent: f64, viewport: f64, lead: f64, trail: f64, home: f64| {
+            let centre = (lead - trail) / 2.0;
+            let reach = (extent - (viewport - lead - trail)).abs() / 2.0;
+            ((centre - reach).min(home), (centre + reach).max(home))
+        };
+        let (left, right) = axis(
+            frame.width,
+            self.viewport_points.width,
+            pan_insets.left,
+            pan_insets.right,
+            home.width,
+        );
+        let (top, bottom) = axis(
+            frame.height,
+            self.viewport_points.height,
+            pan_insets.top,
+            pan_insets.bottom,
+            home.height,
+        );
+        PanRange {
+            lo: Size::new(left, top),
+            hi: Size::new(right, bottom),
+        }
     }
 
     /// Half of `display frame − visible area` per axis (points), negative
@@ -245,42 +356,42 @@ impl CanvasZoomContext {
             })
     }
 
-    /// `clamped_pan`, widened toward a drag's `base` pan where that lies
-    /// outside the range (the frame an interrupted settle was showing): the
-    /// drag starts exactly there and can move the photo back in, never
-    /// further out.
-    #[must_use]
-    pub fn clamped_pan_from(&self, pan: Size, pixel_scale: f64, base: Size) -> Size {
-        let excess = difference(base, self.clamped_pan(base, pixel_scale));
-        self.pan_within_widened(pan, self.max_pan_offset(pixel_scale), excess)
-    }
-
-    /// `pinch_clamped_pan`, widened the same way toward the pinch's start
-    /// pan where that lies outside its own range at the start scale.
-    #[must_use]
-    pub fn pinch_clamped_pan_from(
-        &self,
-        pan: Size,
-        pixel_scale: f64,
-        start_pan: Size,
-        start_scale: f64,
-    ) -> Size {
-        let excess = difference(start_pan, self.pinch_clamped_pan(start_pan, start_scale));
-        let overflow = self.visible_overflow(pixel_scale);
-        let limit = Size::new(overflow.width.abs(), overflow.height.abs());
-        self.pan_within_widened(pan, limit, excess)
-    }
-
-    fn pan_within(&self, pan: Size, limit: Size) -> Size {
-        self.pan_within_widened(pan, limit, Size::ZERO)
-    }
-
-    fn pan_within_widened(&self, pan: Size, limit: Size, excess: Size) -> Size {
+    /// `pan` within `range`, the bound on `excess`'s side pushed out by it; a
+    /// NaN component becomes the home position.
+    fn pan_within(&self, pan: Size, range: PanRange, excess: Size) -> Size {
         let home = self.home_pan();
         Size::new(
-            home.width + clamp_widened(pan.width - home.width, limit.width, excess.width),
-            home.height + clamp_widened(pan.height - home.height, limit.height, excess.height),
+            clamp_widened(
+                pan.width,
+                range.lo.width,
+                range.hi.width,
+                excess.width,
+                home.width,
+            ),
+            clamp_widened(
+                pan.height,
+                range.lo.height,
+                range.hi.height,
+                excess.height,
+                home.height,
+            ),
         )
+    }
+}
+
+/// A per-axis pan interval, in the pan offset's own terms.
+#[derive(Clone, Copy, Debug)]
+struct PanRange {
+    lo: Size,
+    hi: Size,
+}
+
+impl PanRange {
+    fn around(centre: Size, reach: Size) -> Self {
+        Self {
+            lo: Size::new(centre.width - reach.width, centre.height - reach.height),
+            hi: Size::new(centre.width + reach.width, centre.height + reach.height),
+        }
     }
 }
 
@@ -288,14 +399,17 @@ fn difference(a: Size, b: Size) -> Size {
     Size::new(a.width - b.width, a.height - b.height)
 }
 
-/// `value` within `±limit`, the bound on `excess`'s side pushed out by it.
-fn clamp_widened(value: f64, limit: f64, excess: f64) -> f64 {
+/// `value` within `lo…hi`, the bound on `excess`'s side pushed out by it; NaN
+/// becomes `home`.
+fn clamp_widened(value: f64, lo: f64, hi: f64, excess: f64, home: f64) -> f64 {
     if value.is_nan() {
-        0.0
+        home
     } else {
         let excess = if excess.is_finite() { excess } else { 0.0 };
-        value
-            .max(-limit + excess.min(0.0))
-            .min(limit + excess.max(0.0))
+        value.max(lo + excess.min(0.0)).min(hi + excess.max(0.0))
     }
 }
+
+#[cfg(test)]
+#[path = "zoom_pan_area_tests.rs"]
+mod pan_area_tests;

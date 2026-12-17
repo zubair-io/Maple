@@ -50,6 +50,9 @@ public final class CanvasZoomController {
   /// Parts of the viewport the host's chrome covers. Fit, fill and the
   /// centred position resolve inside what is left.
   public internal(set) var viewportInsets: CanvasViewportInsets = .zero
+  /// The area the photo may be panned in, where the host names one apart
+  /// from the fit area (`CanvasZoomContext.panInsets`).
+  public internal(set) var viewportPanInsets: CanvasViewportInsets?
   /// Whether the host has measured the chrome over the canvas, so the zoom
   /// resolves in the visible area the photo rests in. The host draws the
   /// photo only from then on: the chrome reports its frames a layout pass
@@ -115,7 +118,8 @@ public final class CanvasZoomController {
       viewportPoints: viewportPoints,
       nativeImageSize: provisionalImageSize ?? realImageSize,
       displayScale: displayScale,
-      insets: viewportInsets
+      insets: viewportInsets,
+      panInsets: viewportPanInsets
     )
   }
 
@@ -220,6 +224,21 @@ public final class CanvasZoomController {
     carryIntoCurrentGeometry()
     commitToSession()
     return wasOnScreen
+  }
+
+  /// The pan area changed. The photo keeps its place unless that leaves it
+  /// outside the new resting range. Returns whether a photo already on
+  /// screen moved.
+  @discardableResult
+  public func panInsetsChanged(_ panInsets: CanvasViewportInsets?) -> Bool {
+    guard panInsets != viewportPanInsets else { return false }
+    viewportPanInsets = panInsets
+    guard viewportPoints != .zero else { return false }
+    let before = model
+    carryIntoCurrentGeometry()
+    guard model != before else { return false }
+    commitToSession()
+    return isChromeMeasured
   }
 
   /// Hold the frame the host is showing mid-animation as the resting state,

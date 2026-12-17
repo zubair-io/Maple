@@ -71,8 +71,9 @@ impl CanvasZoomModel {
     }
 
     /// Pinch release: commit the final scale at the last focal point, clear
-    /// the start capture, then settle. Below fit, or within fit's detent
-    /// band, it returns to fit centred in the visible area; within fill's
+    /// the start capture, then settle. Below fit (unless the context has a
+    /// pan area), or within fit's detent band, it returns to fit centred in
+    /// the visible area; within fill's
     /// band it lands on fill; anywhere else the pan comes into the resting
     /// range. Without a prior change frame (or with a non-finite
     /// magnification) the scale is left as is, but the settle still applies.
@@ -115,7 +116,9 @@ impl CanvasZoomModel {
             ..committed
         };
         let scale = context.effective_scale(released.pixel_scale);
-        if scale < fit {
+        // With a pan area the photo may rest smaller than fit, where it was
+        // let go.
+        if scale < fit && context.pan_insets().is_none() {
             return released.reset_to_fit(context);
         }
         match detent(scale, fit, fill) {

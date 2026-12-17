@@ -42,6 +42,11 @@ extension CanvasZoomController {
       model.pinchCancelled(context: shown)
       model.dragCancelled()
       model.reclampPan(context: shown)
+      // A photo moved or shrunk within the pan area returns to fit: the
+      // next surface has no chrome to move it clear of.
+      if shown.panInsets != nil, shown.effectiveScale(for: model.pixelScale) <= shown.fitScale {
+        model.resetToFit(context: shown)
+      }
       return model
     }()
     return CanvasZoomHandoff(
@@ -58,7 +63,8 @@ extension CanvasZoomController {
       resolvesProvisional
       ? CanvasZoomContext(
         viewportPoints: handoff.context.viewportPoints, nativeImageSize: realImageSize,
-        displayScale: handoff.context.displayScale, insets: handoff.context.insets)
+        displayScale: handoff.context.displayScale, insets: handoff.context.insets,
+        panInsets: handoff.context.panInsets)
       : handoff.context
     if resolvesProvisional { model.imageExtentResolved(from: handoff.context, to: shown) }
     provisionalImageSize = realImageSize == .zero ? handoff.provisionalImageSize : nil

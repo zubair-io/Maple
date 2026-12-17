@@ -55,35 +55,51 @@ public struct CanvasViewportInsets: Equatable, Sendable {
 /// centred position resolve inside the visible area the insets leave. Stored
 /// exactly as Rust sanitizes it (non-finite or negative sizes → `.zero`,
 /// display scale ≥ 0.001, insets that leave no room dropped).
+///
+/// `panInsets`, when set, is the part of the viewport the chrome actually
+/// leaves visible where it differs from the fit area: the photo may be
+/// panned and rest anywhere it covers or sits inside it, at any scale down
+/// to the zoom-out floor (the phone editor, fitted where Preview fits).
 public struct CanvasZoomContext: Equatable, Sendable {
   public let viewportPoints: CGSize
   public let nativeImageSize: CGSize
   public let displayScale: CGFloat
   public let insets: CanvasViewportInsets
+  public let panInsets: CanvasViewportInsets?
 
   public init(
     viewportPoints: CGSize, nativeImageSize: CGSize, displayScale: CGFloat,
-    insets: CanvasViewportInsets = .zero
+    insets: CanvasViewportInsets = .zero, panInsets: CanvasViewportInsets? = nil
   ) {
     let sanitized = maple_canvas_zoom_context_sanitize(
-      MapleCanvasZoomContext(
-        viewport_points: MapleCanvasSize(viewportPoints),
-        native_image_size: MapleCanvasSize(nativeImageSize),
-        display_scale: Double(displayScale),
-        insets: insets.ffi
-      ))
+      Self.ffi(
+        viewportPoints: viewportPoints, nativeImageSize: nativeImageSize,
+        displayScale: displayScale, insets: insets, panInsets: panInsets))
     self.viewportPoints = CGSize(sanitized.viewport_points)
     self.nativeImageSize = CGSize(sanitized.native_image_size)
     self.displayScale = CGFloat(sanitized.display_scale)
     self.insets = CanvasViewportInsets(sanitized.insets)
+    self.panInsets =
+      sanitized.has_pan_insets != 0 ? CanvasViewportInsets(sanitized.pan_insets) : nil
   }
 
   var ffi: MapleCanvasZoomContext {
+    Self.ffi(
+      viewportPoints: viewportPoints, nativeImageSize: nativeImageSize,
+      displayScale: displayScale, insets: insets, panInsets: panInsets)
+  }
+
+  private static func ffi(
+    viewportPoints: CGSize, nativeImageSize: CGSize, displayScale: CGFloat,
+    insets: CanvasViewportInsets, panInsets: CanvasViewportInsets?
+  ) -> MapleCanvasZoomContext {
     MapleCanvasZoomContext(
       viewport_points: MapleCanvasSize(viewportPoints),
       native_image_size: MapleCanvasSize(nativeImageSize),
       display_scale: Double(displayScale),
-      insets: insets.ffi
+      insets: insets.ffi,
+      has_pan_insets: panInsets == nil ? 0 : 1,
+      pan_insets: (panInsets ?? .zero).ffi
     )
   }
 
