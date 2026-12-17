@@ -24,7 +24,7 @@ interface TileLoad {
   decoding: boolean;
 }
 
-export interface RustGridClick {
+interface RustGridClick {
   readonly asset: Asset;
   readonly event: MouseEvent | KeyboardEvent;
 }

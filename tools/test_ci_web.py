@@ -226,11 +226,14 @@ class WebWorkflowTests(unittest.TestCase):
                 pkg = crate / "pkg"
                 pkg.mkdir(parents=True)
                 (pkg / "canvas").mkdir()
+                (pkg / "grid").mkdir()
                 for name in (
                     "raw_wasm_bg.wasm",
                     "raw_wasm.js",
                     "canvas/raw_wasm_canvas_bg.wasm",
                     "canvas/raw_wasm_canvas.js",
+                    "grid/maple_surfaces_web_bg.wasm",
+                    "grid/maple_surfaces_web.js",
                     ".build-stamp",
                 ):
                     artifact = pkg / name
