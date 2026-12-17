@@ -1,5 +1,6 @@
-import MapleTheme
 import MapleLibraryUI
+import MapleTheme
+
 // PhoneTabShell.swift — top-level iPhone shell for the responsive
 // program (S1a, #597). Hosts a `TabView` with NavigationStack tabs
 // (Library / Settings) so each tab preserves its own push depth and the
@@ -290,7 +291,11 @@ import MapleLibraryUI
         onClose: { heroClose = PreviewHeroCloseRequest(fromRect: nil) },
         onPullDownCommitted: { rect in heroClose = PreviewHeroCloseRequest(fromRect: rect) },
         chromeRevealed: heroPhase == .open,
-        onEdit: { asset in libraryPath.append(.edit(asset)) },
+        // Preview and the editor share the canvas (#5764) and the header,
+        // so Edit swaps only the chrome around the photo: no stack slide.
+        onEdit: { asset in
+          withTransaction(\.disablesAnimations, true) { libraryPath.append(.edit(asset)) }
+        },
         onSelectionChanged: { asset in
           browseVM.selectedID = asset.id
           // Follow the page so the hero's subject (and the tile it hides

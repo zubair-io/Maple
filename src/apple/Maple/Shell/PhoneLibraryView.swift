@@ -148,6 +148,11 @@ import MapleLibraryUI
           libraryPath = LibraryDestination.replacingAsset(in: libraryPath, with: sibling)
         },
         makeEditSession: makeEditSession,
+        onClose: {
+          withTransaction(\.disablesAnimations, true) {
+            libraryPath = LibraryDestination.closingEditor(in: libraryPath)
+          }
+        },
         sessions: $sessions,
         sessionBuffer: sessionBuffer
       )

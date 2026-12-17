@@ -1,5 +1,6 @@
-import MapleLibraryUI
 import MapleEditorUI
+import MapleLibraryUI
+
 // EditorDestination.swift — responsive-program S5 (#625).
 //
 // Push destination for the iPhone Library tab. Resolves (or creates)
@@ -27,9 +28,11 @@ import MapleEditorUI
     /// the editor mounts immediately and the session hydrates its sidecar
     /// lazily on first render, exactly as the primed path does.
     let makeEditSession: (AssetRef) -> EditSession
+    /// Back to the Preview beneath, which keeps the canvas and header in
+    /// place, so the host closes without a stack slide.
+    let onClose: () -> Void
     @Binding var sessions: [AssetRef.ID: EditSession]
     let sessionBuffer: BrowseSessionBuffer<AssetRef.ID, EditSession>
-    @Environment(\.dismiss) private var dismiss
 
     @State private var state: EditorState?
 
@@ -127,7 +130,7 @@ import MapleEditorUI
     /// where the editor left it (#5764).
     private func closeToPreview() {
       state?.handOffCanvas()
-      dismiss()
+      onClose()
     }
   }
 

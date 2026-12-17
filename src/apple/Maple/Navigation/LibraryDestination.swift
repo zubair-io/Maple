@@ -101,6 +101,13 @@
       }
     }
 
+    /// The editor's Back lands on the Preview beneath it, keeping everything
+    /// below the editor.
+    static func closingEditor(in path: [LibraryDestination]) -> [LibraryDestination] {
+      guard case .edit? = path.last else { return path }
+      return Array(path.dropLast())
+    }
+
     /// Whether the Preview hero should be visible and interactive.
     ///
     /// The hero remains mounted while the editor is pushed so its paging and
