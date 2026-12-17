@@ -474,6 +474,8 @@ mod tests_display_tone_curves;
 #[cfg(test)]
 mod tests_effects;
 #[cfg(test)]
+mod tests_film;
+#[cfg(test)]
 mod tests_import;
 #[cfg(test)]
 mod tests_lens;

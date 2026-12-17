@@ -56,12 +56,17 @@ export class ExportRecipeRenderService {
     return this.names.name(target, recipe);
   }
 
+  private async resolveFilm(id: string) {
+    if (!id || FILM_SIMULATION_IDS.includes(id)) return null;
+    const lattice = await this.films.getLattice(id);
+    if (!lattice) throw new Error(`Film look ${id} is unavailable. Reconnect and retry.`);
+    return lattice;
+  }
+
   async render(target: RecipeTarget, recipe: ExportRecipe): Promise<ExportedFile> {
     const problem = exportRecipeProblem(recipe);
     if (problem) throw new Error(problem);
-    const film = target.filmLook ? await this.films.getLattice(target.filmLook) : null;
-    if (target.filmLook && !FILM_SIMULATION_IDS.includes(target.filmLook) && !film)
-      throw new Error(`Film look ${target.filmLook} is unavailable. Reconnect and retry.`);
+    const film = await this.resolveFilm(target.filmLook);
     const source = target.sourceHandle
       ? target.sourceHandle.getFile().then(async (file) => new Uint8Array(await file.arrayBuffer()))
       : this.library.bytesForAsset(target.id);

@@ -566,28 +566,5 @@ fn chain_signature_differs_by_session_id_alone() {
 #[path = "tests_allocation.rs"]
 pub(crate) mod allocations;
 
-#[test]
-fn film_simulations_match_live_chain() {
-    let (w, h) = (32, 24);
-    let input = scene_linear_rgba(w, h);
-    let ctx = GpuContext::new_blocking().expect("gpu context");
-    let img = GpuImage::upload(&ctx, &input, w as u32, h as u32);
-    let runner = ChainRunner::new(&ctx, &img);
-    for id in raw_core::portra400::stocks::IDS {
-        let mut case = neutral_case();
-        case.model.film_look = id.into();
-        case.model.film_strength = 85.;
-        let inputs = case.gpu_inputs_for(&input);
-        assert!(inputs.portra.is_some());
-        // Dehaze is disabled in the neutral case, so airlight is unused.
-        let passes = build_live_chain(&inputs, AirlightSource::Cpu([0.; 3]));
-        let refs: Vec<&dyn Pass> = passes.iter().map(|p| p.as_ref()).collect();
-        let gpu = runner.run_blocking(&refs);
-        let cpu = cpu_oracle(&input, w as u32, h as u32, &case);
-        let diff = max_abs_diff(&gpu, &cpu);
-        assert!(diff < LIVE_CHAIN_BUDGET, "{id} live diff {diff}");
-    }
-}
-
 #[path = "tests_film_tick.rs"]
 mod film_tick;

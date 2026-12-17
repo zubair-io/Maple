@@ -2,34 +2,34 @@
 
 The ten featured looks are the simulation targets. Their existing catalog IDs continue to identify baked LUTs. Simulations use separate versioned IDs. The Rust tables contain approximate manual readings. A versioned simulation ID and its baked LUT counterpart are distinct sidecar values.
 
-| Stock | Format and process target | Manufacturer data to extract |
-| --- | --- | --- |
-| Kodak Portra 400 | 135, EI 400, normal C-41 | Daylight Status M curves, record sensitivities, dye densities and print grain guidance. [E‑4050](https://kodakprofessional.com/sites/default/files/2025-07/e4050.pdf) |
-| Kodak Ektar 100 | 135, EI 100, normal C-41 | RGB characteristic curves, spectral sensitivity, dye densities and print grain information. [E‑4046](https://kodakprofessional.com/sites/default/files/2025-07/e4046.pdf) |
-| Kodak Portra 800 | 135, EI 800, normal C-41 | Characteristic, spectral sensitivity and dye-density curves. Use the Portra 800 sheet for this generation. [E‑4040](https://www.kodakprofessional.com/sites/default/files/2025-07/e4040.pdf) |
-| Kodak Portra 160 | 135, EI 160, normal C-41 | Status M characteristic curves, spectral data and print grain info for current Portra 160. [E‑4051](https://kodakprofessional.com/sites/default/files/2025-07/e4051.pdf) |
-| Kodak Tri‑X 400 | 135, 400TX, D-76 at published conditions | 400TX characteristic curves by developer, spectral sensitivity, diffuse RMS granularity and resolving power. [F‑4017](https://www.kodakprofessional.com/sites/default/files/wysiwyg/film/f4017_trix_320400.pdf) |
-| Ilford HP5 Plus | 135, EI 400, ILFOTEC HC 1+31 at 20 °C | Characteristic curve, spectral sensitivity and developer/time guidance. Fit grain separately. [HP5 Plus technical sheet](https://www.ilfordphoto.com/amfile/file/download/file/1903/product/695/) |
-| Kodak T‑Max 100 | 135, 100TMX, D-76 at published conditions | Characteristic, spectral and modulation-transfer curves, plus granularity. [F‑4016](https://www.kodakprofessional.com/sites/default/files/wysiwyg/pro/resources/f4016_TMax_100.pdf) |
-| Fujifilm Provia 100F | 135, RDP III, normal E-6 | Reversal characteristic, sensitivity, dye density and granularity data. [Provia 100F technical sheet](https://asset.fujifilm.com/www/us/files/2025-06/76ccbf624f1b5db023c093c94917708f/films_provia-100f_datasheet_01.pdf) |
-| Fujifilm Velvia 50 | 135, RVP 50, normal E-6 | Characteristic curves, dye densities and granularity. Use AF3‑0221 for RVP50. [Velvia 50 data sheet](https://asset.fujifilm.com/www/tw/files/2026-02/255fa811e5092bf80d09edaeefa257b8/films_velvia-50_datasheet_01.pdf) |
-| Kodak Vision 2383 | Print from a defined colour negative, normal ECP‑2D | Printer exposure versus print density, spectral sensitivity, dye densities and LAD calibration. [H‑1‑2383](https://www.kodak.com/content/products-brochures/motion-picture/KODAK-VISION-Color-Print-Film-2383-3383-technical-information.pdf) |
+| Stock                | Format and process target                           | Manufacturer data to extract                                                                                                                                                                                                                  |
+| -------------------- | --------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Kodak Portra 400     | 135, EI 400, normal C-41                            | Daylight Status M curves, record sensitivities, dye densities and print grain guidance. [E‑4050](https://kodakprofessional.com/sites/default/files/2025-07/e4050.pdf)                                                                         |
+| Kodak Ektar 100      | 135, EI 100, normal C-41                            | RGB characteristic curves, spectral sensitivity, dye densities and print grain information. [E‑4046](https://kodakprofessional.com/sites/default/files/2025-07/e4046.pdf)                                                                     |
+| Kodak Portra 800     | 135, EI 800, normal C-41                            | Characteristic, spectral sensitivity and dye-density curves. Use the Portra 800 sheet for this generation. [E‑4040](https://www.kodakprofessional.com/sites/default/files/2025-07/e4040.pdf)                                                  |
+| Kodak Portra 160     | 135, EI 160, normal C-41                            | Status M characteristic curves, spectral data and print grain info for current Portra 160. [E‑4051](https://kodakprofessional.com/sites/default/files/2025-07/e4051.pdf)                                                                      |
+| Kodak Tri‑X 400      | 135, 400TX, D-76 at published conditions            | 400TX characteristic curves by developer, spectral sensitivity, diffuse RMS granularity and resolving power. [F‑4017](https://www.kodakprofessional.com/sites/default/files/wysiwyg/film/f4017_trix_320400.pdf)                               |
+| Ilford HP5 Plus      | 135, EI 400, ILFOTEC HC 1+31 at 20 °C               | Characteristic curve, spectral sensitivity and developer/time guidance. Fit grain separately. [HP5 Plus technical sheet](https://www.ilfordphoto.com/amfile/file/download/file/1903/product/695/)                                             |
+| Kodak T‑Max 100      | 135, 100TMX, D-76 at published conditions           | Characteristic, spectral and modulation-transfer curves, plus granularity. [F‑4016](https://www.kodakprofessional.com/sites/default/files/wysiwyg/pro/resources/f4016_TMax_100.pdf)                                                           |
+| Fujifilm Provia 100F | 135, RDP III, normal E-6                            | Reversal characteristic, sensitivity, dye density and granularity data. [Provia 100F technical sheet](https://asset.fujifilm.com/www/us/files/2025-06/76ccbf624f1b5db023c093c94917708f/films_provia-100f_datasheet_01.pdf)                    |
+| Fujifilm Velvia 50   | 135, RVP 50, normal E-6                             | Characteristic curves, dye densities and granularity. Use AF3‑0221 for RVP50. [Velvia 50 data sheet](https://asset.fujifilm.com/www/tw/files/2026-02/255fa811e5092bf80d09edaeefa257b8/films_velvia-50_datasheet_01.pdf)                       |
+| Kodak Vision 2383    | Print from a defined colour negative, normal ECP‑2D | Printer exposure versus print density, spectral sensitivity, dye densities and LAD calibration. [H‑1‑2383](https://www.kodak.com/content/products-brochures/motion-picture/KODAK-VISION-Color-Print-Film-2383-3383-technical-information.pdf) |
 
 ## Chart readings and assumptions
 
 The samples in `raw-core/src/portra400/stocks.rs` are approximate optical densities read from the linked graphs. The horizontal step is 0.5 log₁₀ exposure units, except on the steep print curve. Treat the readout as uncertain by roughly 0.05–0.10 density units in smooth regions and more at steep knees. The number of decimals in the tables does not imply laboratory precision. The exposure origins and grey placements below are approximate.
 
-| Record | Selected chart | First sample | Grey sample index (zero-based) |
-| --- | --- | --- | --- |
-| Ektar 100 | E-4046 p. 4, daylight | −3 | 3.9 |
-| Portra 800 | E-4040 p. 4, EI 800, top left | −3.5 | 3.6 |
-| Portra 160 | E-4051 p. 4, daylight | −3 | 4 |
-| Tri-X | F-4017 p. 9, 35 mm D-76 large tank, 8 minutes, 20 °C | −3.5 | 3.3 |
-| HP5 Plus | November 2018 p. 5, ILFOTEC HC 1+31, 6½ minutes, 20 °C | 0 relative | 4.2 |
-| T-Max | F-4016 p. 8, D-76 small tank, 7½ minutes, 20 °C | −3 | 3.9 |
-| Provia | RDP III p. 6, E-6 | −3.5 | 4.45 |
-| Velvia | RVP50 p. 8, E-6 | −3 | 4.05 |
-| 2383 | H-1-2383 p. 4, ECP-2D | −0.5 in steps of 0.25 | per-channel LAD |
+| Record     | Selected chart                                         | First sample          | Grey sample index (zero-based) |
+| ---------- | ------------------------------------------------------ | --------------------- | ------------------------------ |
+| Ektar 100  | E-4046 p. 4, daylight                                  | −3                    | 3.9                            |
+| Portra 800 | E-4040 p. 4, EI 800, top left                          | −3.5                  | 3.6                            |
+| Portra 160 | E-4051 p. 4, daylight                                  | −3                    | 4                              |
+| Tri-X      | F-4017 p. 9, 35 mm D-76 large tank, 8 minutes, 20 °C   | −3.5                  | 3.3                            |
+| HP5 Plus   | November 2018 p. 5, ILFOTEC HC 1+31, 6½ minutes, 20 °C | 0 relative            | 4.2                            |
+| T-Max      | F-4016 p. 8, D-76 small tank, 7½ minutes, 20 °C        | −3                    | 3.9                            |
+| Provia     | RDP III p. 6, E-6                                      | −3.5                  | 4.45                           |
+| Velvia     | RVP50 p. 8, E-6                                        | −3                    | 4.05                           |
+| 2383       | H-1-2383 p. 4, ECP-2D                                  | −0.5 in steps of 0.25 | per-channel LAD                |
 
 Portra 400 retains the E-4050 daylight spectral approximation, scanner inversion and 512-site variance model described in [the study](portra-400.md). The other nine profiles use a faster effective response. For an input record L, sample the chart at the grey index plus log₁₀(L / 0.18) divided by the horizontal step. Use the difference from grey density, multiplied by log₂(10) and the fitted scale, as output stops. Scales are positive for the inverted negatives and negative for the directly viewed transparencies and print. The colour records share 85% of the neutral wedge response to limit colour casts. Saturation is adjusted in stop space. Silver profiles evaluate a single weighted daylight record and use one shared noise sample.
 

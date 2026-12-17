@@ -17,26 +17,26 @@ public struct EditorFilmLooks: View {
   /// the panel's horizontal card row — see the file header note.
   @Environment(\.mapleLayout) private var layout
 
-  /// `FilmCatalog.all` grouped by category. Built once — the catalog is a
-  /// static generated table, not session state.
-  private static let looksByCategory: [FilmCategory: [FilmLookEntry]] =
-    Dictionary(grouping: FilmCatalog.all, by: \.category)
-
-  private static let featured = FilmCatalog.featuredIDs.compactMap { id in
-    FilmCatalog.all.first { $0.id == id }
+  private static func rows(_ entries: [FilmLookEntry]) -> [MuiFilmLook] {
+    entries.map { MuiFilmLook(id: $0.id, name: $0.name) }
   }
+
+  private static let looksByCategory = Dictionary(grouping: FilmCatalog.all, by: \.category)
+    .mapValues { rows($0) }
+  private static let simulations = rows(FilmCatalog.simulations)
+  private static let featured = rows(FilmCatalog.featuredIDs.compactMap { id in
+    FilmCatalog.all.first { $0.id == id }
+  })
+  private static let legacy = FilmCategory.allCases.map {
+    MuiFilmCategory(id: $0.rawValue, label: "Legacy · " + categoryDisplayName($0))
+  }
+  private static let rawCategories = [MuiFilmCategory(id: "featured", label: "Simulations")] + legacy
+  private static let rasterCategories = [MuiFilmCategory(id: "featured", label: "Featured")] + legacy
   @State private var selectedCategory = "featured"
 
-  private var categories: [MuiFilmCategory] {
-    [MuiFilmCategory(id: "featured", label: state.session.asset.isRaw ? "Simulations" : "Featured")]
-      + FilmCategory.allCases.map {
-        MuiFilmCategory(id: $0.rawValue, label: "Legacy · " + Self.categoryDisplayName($0))
-      }
-  }
-
-  private var visibleLooks: [FilmLookEntry] {
+  private var visibleLooks: [MuiFilmLook] {
     guard let category = FilmCategory(rawValue: selectedCategory) else {
-      return state.session.asset.isRaw ? FilmCatalog.simulations : Self.featured
+      return state.session.asset.isRaw ? Self.simulations : Self.featured
     }
     return Self.looksByCategory[category] ?? []
   }
@@ -50,11 +50,9 @@ public struct EditorFilmLooks: View {
 
   public var body: some View {
     MuiFilmPanel(
-      categories: categories,
+      categories: state.session.asset.isRaw ? Self.rawCategories : Self.rasterCategories,
       selectedCategoryId: selectedCategory,
-      looks: visibleLooks.map {
-        MuiFilmLook(id: $0.id, name: $0.name)
-      },
+      looks: visibleLooks,
       selectedLookId: isLookActive ? activeLookId : nil,
       compact: layout == .phone,
       palette: Self.palette,
@@ -77,7 +75,7 @@ public struct EditorFilmLooks: View {
       revealSelection()
     }
     .onChange(of: activeLookId) { _, id in
-      if !id.isEmpty && !visibleLooks.contains(where: { $0.id == id }) { revealSelection() }
+      if !id.isEmpty { revealSelection() }
     }
   }
 
