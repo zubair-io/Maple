@@ -29,6 +29,8 @@ final class RustGridFeeder {
   private(set) var grid: RustGridSurface?
   private(set) var assets: [AssetRef] = []
   private var source: (any ImageSource)?
+  private var selectedID: AssetRef.ID?
+  private var revealPending = false
   private var generation = 0
   private var stats = RustGridTimings()
 
@@ -43,6 +45,7 @@ final class RustGridFeeder {
     layer.isOpaque = true
     grid = RustGridSurface(layer: layer, screenSize: screenSize)
     grid?.setCount(assets.count)
+    revealPending = true
   }
 
   func teardown() {
@@ -50,16 +53,32 @@ final class RustGridFeeder {
     grid = nil
   }
 
-  /// Returns whether the list changed, which starts the grid over.
+  /// Returns whether the list changed, which starts the grid over. A new
+  /// list or a selection made elsewhere (such as the photo a viewer was
+  /// showing) is scrolled into view on the next tick.
   @discardableResult
-  func show(_ newAssets: [AssetRef], source newSource: (any ImageSource)?) -> Bool {
+  func show(
+    _ newAssets: [AssetRef], source newSource: (any ImageSource)?,
+    selectedID newSelection: AssetRef.ID?
+  ) -> Bool {
     source = newSource
+    if newSelection != selectedID {
+      selectedID = newSelection
+      revealPending = true
+    }
     guard newAssets.map(\.id) != assets.map(\.id) else { return false }
     assets = newAssets
     generation += 1
     stats = RustGridTimings()
     grid?.setCount(newAssets.count)
+    revealPending = true
     return true
+  }
+
+  /// The grid's own selection, so a click or tap is not scrolled to again
+  /// when it comes back as the selected ID.
+  func noteSelection(_ index: Int?) {
+    selectedID = asset(at: index)?.id
   }
 
   func asset(at index: Int?) -> AssetRef? {
@@ -67,8 +86,11 @@ final class RustGridFeeder {
   }
 
   /// Starts every tile the grid wants and draws if anything changed.
-  func tick() {
-    guard let grid else { return }
+  /// Returns the tile it scrolled into view, if it revealed one.
+  @discardableResult
+  func tick() -> Int? {
+    guard let grid else { return nil }
+    let revealed = revealSelection(in: grid)
     while let index = grid.nextRequest() {
       guard let asset = asset(at: index) else {
         grid.fail(index)
@@ -80,6 +102,16 @@ final class RustGridFeeder {
     if grid.render() {
       stats.frame(CACurrentMediaTime() - start)
     }
+    return revealed
+  }
+
+  private func revealSelection(in grid: RustGridSurface) -> Int? {
+    guard revealPending else { return nil }
+    revealPending = false
+    guard let selectedID, let index = assets.firstIndex(where: { $0.id == selectedID }) else {
+      return nil
+    }
+    return grid.select(index)
   }
 
   private func load(_ index: Int, asset: AssetRef, side: Int, generation: Int) {
@@ -121,6 +153,7 @@ final class RustGridFeeder {
   struct RustPhotoGrid: NSViewRepresentable {
     let assets: [AssetRef]
     let source: (any ImageSource)?
+    let selectedID: AssetRef.ID?
     let provider: ThumbnailProvider
     let onSelect: (AssetRef) -> Void
     let onOpen: (AssetRef) -> Void
@@ -132,7 +165,7 @@ final class RustGridFeeder {
     func updateNSView(_ view: RustGridHostView, context: Context) {
       view.onSelect = onSelect
       view.onOpen = onOpen
-      view.show(assets, source: source)
+      view.show(assets, source: source, selectedID: selectedID)
     }
 
     static func dismantleNSView(_ view: RustGridHostView, coordinator: ()) {
@@ -205,12 +238,12 @@ final class RustGridFeeder {
       feeder.teardown()
     }
 
-    func show(_ assets: [AssetRef], source: (any ImageSource)?) {
-      if feeder.show(assets, source: source) { selected = nil }
+    func show(_ assets: [AssetRef], source: (any ImageSource)?, selectedID: AssetRef.ID?) {
+      if feeder.show(assets, source: source, selectedID: selectedID) { selected = nil }
     }
 
     @objc private func tick(_ link: CADisplayLink) {
-      feeder.tick()
+      if let revealed = feeder.tick() { selected = revealed }
     }
 
     // MARK: Input
@@ -227,6 +260,7 @@ final class RustGridFeeder {
       let point = convert(event.locationInWindow, from: nil)
       // A click between tiles clears the Rust selection; keep Return in step.
       selected = grid.click(at: point).flatMap { feeder.asset(at: $0) == nil ? nil : $0 }
+      feeder.noteSelection(selected)
       guard let asset = feeder.asset(at: selected) else { return }
       if event.clickCount >= 2 {
         onOpen(asset)
@@ -249,6 +283,7 @@ final class RustGridFeeder {
         let index = grid.moveSelection(columns: step.columns, rows: step.rows)
         guard let asset = feeder.asset(at: index) else { return }
         selected = index
+        feeder.noteSelection(index)
         onSelect(asset)
         return
       }

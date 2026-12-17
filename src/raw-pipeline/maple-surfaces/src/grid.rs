@@ -315,9 +315,18 @@ impl GridModel {
         let step = i64::from(rows) * i64::from(self.layout.columns) + i64::from(columns);
         let next = (current + if self.selection.is_some() { step } else { 0 })
             .clamp(0, i64::from(self.count) - 1) as u32;
-        self.selection = Some(next);
+        self.select(next)
+    }
+
+    /// Selects a tile and scrolls it into view, such as the photo a viewer
+    /// was showing when the grid comes back.
+    pub fn select(&mut self, id: u32) -> Option<u32> {
+        if id >= self.count {
+            return None;
+        }
+        self.selection = Some(id);
         self.dirty = true;
-        let (_, top) = self.layout.origin(next);
+        let (_, top) = self.layout.origin(id);
         let bottom = top + self.layout.tile;
         let margin = crate::layout::PADDING;
         if top - margin < self.scroll {
@@ -325,7 +334,7 @@ impl GridModel {
         } else if bottom + margin > self.scroll + self.layout.height {
             self.set_scroll(bottom + margin - self.layout.height);
         }
-        Some(next)
+        Some(id)
     }
 
     /// True once after anything that changes the picture.
