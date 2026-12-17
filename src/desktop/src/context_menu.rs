@@ -36,6 +36,7 @@ pub(crate) struct GridMenu {
     pub(crate) moving: crate::photo_moving::PhotoMoving,
     pub(crate) batch: Option<crate::batch_rename_sheet::BatchRename>,
     pub(crate) export: Option<crate::export_sheet::Exporting>,
+    pub(crate) settings: crate::transfer_sheet::Settings,
     pub(crate) trash_browser: Option<crate::trash_browser::TrashBrowser>,
 }
 
@@ -47,6 +48,7 @@ impl GridMenu {
             || self.naming.busy()
             || self.moving.busy()
             || self.batch.as_ref().is_some_and(|batch| batch.busy())
+            || self.settings.busy()
             || self
                 .trash_browser
                 .as_ref()
@@ -60,6 +62,7 @@ impl GridMenu {
             || self.moving.asking()
             || self.batch.is_some()
             || self.export.is_some()
+            || self.settings.pasting.is_some()
             || self.trash_browser.is_some()
     }
 }

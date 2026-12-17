@@ -520,6 +520,7 @@ impl Render for Browser {
                     || this.stop_folder_moving(window, cx)
                     || this.stop_batch_rename(window, cx)
                     || this.stop_export(window, cx)
+                    || this.stop_pasting(window, cx)
                     || this.stop_trash_browser(cx)
                 {
                     return;
