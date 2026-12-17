@@ -88,11 +88,19 @@ final class RustGridFeeder {
     let provider = provider
     let requested = CACurrentMediaTime()
     Task { @MainActor [weak self] in
-      let data = await provider.thumbnail(for: thumbnailSource)
-      let rgba = await Task.detached(priority: .userInitiated) { () -> [UInt8]? in
-        guard let data, let image = ThumbnailDecoder.decodeSync(data) else { return nil }
-        return RustGridSurface.tile(from: image, side: side)
-      }.value
+      let rgba = await ThumbnailRetry.load(
+        delays: ThumbnailRetry.schedule(for: thumbnailSource),
+        sleep: { [weak self] delay in
+          try await Task.sleep(for: delay)
+          guard let self, generation == self.generation else { throw CancellationError() }
+        }
+      ) { () async -> [UInt8]? in
+        let data = await provider.thumbnail(for: thumbnailSource)
+        return await Task.detached(priority: .userInitiated) { () -> [UInt8]? in
+          guard let data, let image = ThumbnailDecoder.decodeSync(data) else { return nil }
+          return RustGridSurface.tile(from: image, side: side)
+        }.value
+      }
       guard let self, let grid = self.grid, generation == self.generation else { return }
       guard let rgba else {
         grid.fail(index)
