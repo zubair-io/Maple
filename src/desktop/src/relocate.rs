@@ -69,7 +69,7 @@ fn same_file(a: &Path, b: &Path) -> bool {
     same_file::is_same_file(a, b).unwrap_or(false)
 }
 
-fn identical(a: &Path, b: &Path) -> bool {
+pub(crate) fn identical(a: &Path, b: &Path) -> bool {
     let same_size = || Some(fs::metadata(a).ok()?.len() == fs::metadata(b).ok()?.len());
     same_file(a, b)
         || (same_size() == Some(true)
@@ -77,7 +77,7 @@ fn identical(a: &Path, b: &Path) -> bool {
 }
 
 /// What follows `stem` in `name`, in the name's own spelling.
-fn tail_of<'a>(name: &'a str, stem: &str) -> Option<&'a str> {
+pub(crate) fn tail_of<'a>(name: &'a str, stem: &str) -> Option<&'a str> {
     let folded = key(name);
     let tail = folded.strip_prefix(&key(stem))?;
     name.char_indices()

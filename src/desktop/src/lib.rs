@@ -29,6 +29,7 @@ mod info;
 mod info_panel;
 pub mod library;
 mod maple_trash;
+mod outside_rename;
 mod overlays;
 mod photo_moving;
 mod photo_naming;
