@@ -1,0 +1,144 @@
+use crate::atlas::AtlasShape;
+use crate::grid::*;
+
+fn small_shape() -> AtlasShape {
+    AtlasShape {
+        cell: 4,
+        cells_per_side: 8,
+        layers: 1,
+    }
+}
+
+fn instances(grid: &GridModel) -> Vec<TileInstance> {
+    let mut tiles = Vec::new();
+    grid.fill_instances(&mut tiles);
+    tiles
+}
+
+fn grid(count: u32) -> GridModel {
+    let mut grid = GridModel::new(small_shape());
+    grid.set_viewport(800.0, 600.0, 2.0);
+    grid.set_count(count);
+    grid
+}
+
+#[test]
+fn requests_start_with_the_screen() {
+    let mut grid = grid(1_000);
+    let shown = grid.shown_items();
+    let first: Vec<u32> = std::iter::from_fn(|| grid.next_request())
+        .take(shown.len())
+        .collect();
+    assert_eq!(first, shown.collect::<Vec<_>>());
+}
+
+#[test]
+fn passing_tiles_are_never_requested() {
+    let mut grid = grid(10_000);
+    grid.set_scroll(50_000.0);
+    let next = grid.next_request().expect("a tile is wanted");
+    assert!(grid.shown_items().contains(&next));
+}
+
+#[test]
+fn delivered_tiles_draw_and_are_not_requested_again() {
+    let mut grid = grid(100);
+    let id = grid.next_request().unwrap();
+    assert!(grid.deliver(id).is_some());
+    assert_eq!(instances(&grid)[id as usize].kind, KIND_IMAGE);
+    assert!(std::iter::from_fn(|| grid.next_request()).all(|other| other != id));
+}
+
+#[test]
+fn full_atlas_evicts_tiles_far_from_view() {
+    let mut grid = grid(5_000);
+    let capacity = small_shape().capacity();
+    let mut loaded = 0;
+    while let Some(id) = grid.next_request() {
+        if grid.deliver(id).is_some() {
+            loaded += 1;
+        }
+    }
+    assert!(loaded <= capacity);
+    grid.set_scroll(20_000.0);
+    let id = grid.next_request().unwrap();
+    assert!(grid.deliver(id).is_some(), "an off-screen tile made room");
+}
+
+#[test]
+fn failed_tiles_show_as_failed() {
+    let mut grid = grid(10);
+    let id = grid.next_request().unwrap();
+    grid.fail(id);
+    assert_eq!(instances(&grid)[id as usize].kind, KIND_FAILED);
+}
+
+#[test]
+fn arrow_keys_scroll_the_selection_into_view() {
+    let mut grid = grid(1_000);
+    grid.move_selection(0, 0);
+    grid.move_selection(0, 40);
+    let selected = grid.selection().unwrap();
+    assert!(grid.shown_items().contains(&selected));
+    assert!(grid.scroll() > 0.0);
+}
+
+#[test]
+fn a_screen_larger_than_the_atlas_stops_asking() {
+    let mut grid = GridModel::new(small_shape());
+    grid.set_viewport(3_840.0, 4_000.0, 1.0);
+    grid.set_count(10_000);
+    let mut requested = std::collections::HashSet::new();
+    for _ in 0..1_000 {
+        let Some(id) = grid.next_request() else { break };
+        assert!(requested.insert(id), "tile {id} was requested twice");
+        assert!(grid.deliver(id).is_some(), "tile {id} found no slot");
+    }
+    assert!(requested.len() <= small_shape().capacity() as usize);
+}
+
+#[test]
+fn an_atlas_sized_for_the_screen_loads_every_visible_tile() {
+    let (width, height) = (5_120.0, 2_880.0);
+    let cells_per_layer = 64;
+    let layers = slots_needed(width, height).div_ceil(cells_per_layer);
+    let shape = AtlasShape {
+        cell: 4,
+        cells_per_side: 8,
+        layers,
+    };
+    let mut grid = GridModel::new(shape);
+    grid.set_viewport(width, height, 1.0);
+    grid.set_count(100_000);
+    while let Some(id) = grid.next_request() {
+        grid.deliver(id);
+    }
+    let mut tiles = Vec::new();
+    grid.fill_instances(&mut tiles);
+    assert!(tiles.iter().all(|tile| tile.kind == KIND_IMAGE));
+}
+
+#[test]
+fn the_wanted_list_is_one_run_of_items() {
+    let mut grid = grid(10_000);
+    for scroll in [0.0, 333.0, 9_000.0, 1e9] {
+        grid.set_scroll(scroll);
+        let mut sorted = grid.wanted.clone();
+        sorted.sort_unstable();
+        let span: Vec<u32> = grid.keep.clone().collect();
+        assert_eq!(sorted, span, "scroll {scroll}");
+    }
+}
+
+#[test]
+fn scrolling_reuses_the_wanted_lists() {
+    let mut grid = grid(10_000);
+    grid.set_scroll(1_000.0);
+    grid.set_scroll(2_000.0);
+    let buffers = (grid.wanted.as_ptr(), grid.next_wanted.as_ptr());
+    for step in 3..50 {
+        grid.set_scroll(step as f32 * 1_000.0);
+    }
+    let after = (grid.wanted.as_ptr(), grid.next_wanted.as_ptr());
+    assert!(after == buffers || after == (buffers.1, buffers.0));
+}

@@ -230,6 +230,22 @@ jobs:
       - name: cargo fmt --check -p maple-sidecar
         working-directory: src/raw-pipeline
         run: cargo fmt --check -p maple-sidecar
+      # The grid as a GPU surface any shell hosts (#6557), and its browser
+      # spike (#6558): the grid module and the RAW tile decoder for workers.
+      - name: cargo test -p maple-surfaces -p maple-thumb-web
+        working-directory: src/raw-pipeline
+        run: cargo test -p maple-surfaces -p maple-thumb-web
+      - name: cargo clippy -p maple-surfaces -p maple-thumb-web --all-targets
+        working-directory: src/raw-pipeline
+        run: cargo clippy -p maple-surfaces -p maple-thumb-web --all-targets --no-deps -- -D warnings
+      - name: cargo clippy -p maple-surfaces-web (wasm32)
+        working-directory: src/raw-pipeline
+        run: |
+          rustup target add wasm32-unknown-unknown
+          cargo clippy --target wasm32-unknown-unknown -p maple-surfaces-web --no-deps -- -D warnings
+      - name: cargo fmt --check (maple-surfaces crates)
+        working-directory: src/raw-pipeline
+        run: cargo fmt --check -p maple-surfaces -p maple-surfaces-web -p maple-thumb-web
       - name: cargo build -p raw-ffi --features search (compile gate)
         working-directory: src/raw-pipeline
         run: cargo build -p raw-ffi --features search

@@ -2426,6 +2426,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "maple-surfaces"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "wgpu",
+]
+
+[[package]]
+name = "maple-surfaces-web"
+version = "0.1.0"
+dependencies = [
+ "console_error_panic_hook",
+ "maple-surfaces",
+ "wasm-bindgen",
+ "wasm-bindgen-futures",
+ "web-sys",
+ "wgpu",
+]
+
+[[package]]
+name = "maple-thumb-web"
+version = "0.1.0"
+dependencies = [
+ "getrandom 0.4.2",
+ "image",
+ "raw-core",
+ "uuid",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "matrixmultiply"
 version = "0.3.10"
 source = "registry+https://github.com/rust-lang/crates.io-index"

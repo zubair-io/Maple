@@ -1,0 +1,11 @@
+[package]
+name = "maple-surfaces"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license = "Proprietary"
+description = "The photo grid as a GPU surface that any shell can host (#6556)."
+
+[dependencies]
+bytemuck = { version = "1", features = ["derive"] }
+wgpu = "23"
