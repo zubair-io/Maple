@@ -40,6 +40,15 @@ pub fn subfolders(folder: &Path) -> Vec<PathBuf> {
     found
 }
 
+/// Where `path` is once `from`, which holds it, has become `to`.
+pub fn rebased(path: &Path, from: &Path, to: &Path) -> PathBuf {
+    match path.strip_prefix(from) {
+        Ok(rest) if rest.as_os_str().is_empty() => to.to_path_buf(),
+        Ok(rest) => to.join(rest),
+        Err(_) => path.to_path_buf(),
+    }
+}
+
 fn display_name(path: &Path) -> String {
     path.file_name().map_or_else(
         || path.display().to_string(),
@@ -102,6 +111,27 @@ impl FolderTree {
             children.retain(|child| child != folder);
         }
         self.roots.len() != before
+    }
+
+    /// Carries `from` and everything under it over to `to`, once it has been renamed.
+    /// True when the list of roots changed.
+    pub fn renamed(&mut self, from: &Path, to: &Path) -> bool {
+        let moved = |path: &PathBuf| rebased(path, from, to);
+        let roots: Vec<PathBuf> = self.roots.iter().map(moved).collect();
+        let changed = roots != self.roots;
+        self.roots = roots;
+        self.roots
+            .sort_by(|a, b| finder_order(&display_name(a), &display_name(b)));
+        self.expanded = self.expanded.iter().map(moved).collect();
+        self.children = std::mem::take(&mut self.children)
+            .into_iter()
+            .map(|(parent, children)| {
+                let mut children: Vec<PathBuf> = children.iter().map(moved).collect();
+                children.sort_by_key(|path| display_name(path));
+                (moved(&parent), children)
+            })
+            .collect();
+        changed
     }
 
     /// The deepest saved folder holding `folder`, which the tree opens down from.
@@ -250,6 +280,22 @@ mod tests {
         assert!(!tree.rows()[1].may_have_children);
         tree.collapse(&root);
         assert_eq!(tree.rows().len(), 1);
+    }
+
+    #[test]
+    fn a_renamed_folder_keeps_its_place_and_its_open_children() {
+        let root = tree_on_disk("renamed");
+        let mut tree = FolderTree::with_roots(vec![root.clone()]);
+        for folder in [root.clone(), root.join("b-shoot")] {
+            let to_list = tree.expand(&folder).unwrap();
+            tree.listed(to_list.clone(), subfolders(&to_list));
+        }
+        assert!(!tree.renamed(&root.join("b-shoot"), &root.join("0-shoot")));
+        let names: Vec<String> = tree.rows().into_iter().map(|row| row.name).collect();
+        assert_eq!(names[1..], ["0-shoot", "raw", "A-trip"]);
+        let moved = root.with_file_name("elsewhere");
+        assert!(tree.renamed(&root, &moved));
+        assert_eq!(tree.rows()[2].path, moved.join("0-shoot/raw"));
     }
 
     #[test]

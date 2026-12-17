@@ -509,6 +509,7 @@ impl Render for Browser {
                     .map(|root| self.movement_actions(root, cx))
             })
             .on_action(cx.listener(|this, _: &ShowBrowse, window, cx| {
+                this.stop_naming(window, cx);
                 this.close_menus();
                 if this.mode == Mode::Edit {
                     this.leave_editor(window, cx);

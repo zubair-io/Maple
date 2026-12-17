@@ -386,6 +386,7 @@ pub fn bind_keys(cx: &mut App) {
         .collect();
     cx.bind_keys(bindings);
     cx.bind_keys([KeyBinding::new("escape", ShowBrowse, Some(ASKING_CONTEXT))]);
+    crate::text_field::bind_keys(cx);
     cx.on_action(|_: &Quit, cx| cx.quit());
 }
 
