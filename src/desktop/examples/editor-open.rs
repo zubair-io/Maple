@@ -21,7 +21,11 @@ use raw_core::types::adjustment::AdjustmentModel;
 
 /// Writes a frame's BGRA rows as an RGB PNG.
 fn save(frame: &Frame, path: &std::path::Path) -> Result<(), String> {
-    let bgra = frame.image.as_bytes(0).ok_or("frame has no pixels")?;
+    let bgra = frame
+        .pixels
+        .image()
+        .and_then(|image| image.as_bytes(0))
+        .ok_or("frame has no pixels on the CPU")?;
     let rgb = bgra
         .as_chunks::<4>()
         .0

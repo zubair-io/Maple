@@ -15,6 +15,8 @@ pub(crate) mod pointer;
 pub mod readback;
 pub mod render;
 mod save;
+#[cfg(target_os = "macos")]
+pub mod surface;
 mod view;
 
 use std::{
@@ -34,7 +36,7 @@ use raw_core::{
 };
 
 use self::{
-    canvas::{EditorCanvas, Phase, Request, Source},
+    canvas::{EditorCanvas, Phase, Pixels, Request, Source},
     copy_back::CopyBack,
     cpu::CpuCanvas,
     histogram::Histogram,
@@ -129,7 +131,9 @@ pub struct Editor {
     /// The HSL band whose sliders the Color group shows, as an index into `HSL_BANDS`.
     pub hsl_band: usize,
     pub state: State,
-    pub shown: Option<(Arc<RenderImage>, Phase)>,
+    pub shown: Option<(Pixels, Phase)>,
+    /// The shown frame's size in pixels.
+    pub shown_size: (u32, u32),
     /// The slider a drag is moving, if any.
     pub dragging: Option<Control>,
     pub error: Option<SharedString>,
@@ -158,6 +162,7 @@ impl Editor {
             hsl_band: 0,
             state: State::Opening,
             shown: None,
+            shown_size: (0, 0),
             dragging: None,
             error: None,
             close_failed: false,
@@ -480,20 +485,27 @@ impl Editor {
     /// Shows a frame; returns the image it replaces, for the window to free.
     pub fn adopt_frame(&mut self, frame: canvas::Frame) -> Option<Arc<RenderImage>> {
         if frame.generation < self.shown_generation {
-            return Some(frame.image);
+            return frame.pixels.into_image();
         }
         // A drag delivers frames faster than the curve can be read; the Mac waits
         // 350 ms between histogram refreshes for the same reason.
         let due = self
             .histogram_at
             .is_none_or(|at| at.elapsed() >= HISTOGRAM_INTERVAL);
-        if frame.phase == Phase::Refine || due {
-            self.histogram = Histogram::of_image(&frame.image).or(self.histogram.take());
+        // A frame the window draws straight from the GPU has no pixels here; the
+        // drag tick read back each histogram interval, and the refine frame, do.
+        if let Some(image) = frame
+            .pixels
+            .image()
+            .filter(|_| frame.phase == Phase::Refine || due)
+        {
+            self.histogram = Histogram::of_image(image).or(self.histogram.take());
             self.histogram_at = Some(Instant::now());
         }
         self.shown_generation = frame.generation;
-        let replaced = self.shown.replace((frame.image, frame.phase));
-        replaced.map(|(image, _)| image)
+        self.shown_size = frame.size;
+        let replaced = self.shown.replace((frame.pixels, frame.phase));
+        replaced.and_then(|(pixels, _)| pixels.into_image())
     }
 
     /// Saves the last edit and waits for it. A failed save keeps the edit: the editor
