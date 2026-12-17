@@ -206,3 +206,10 @@ export const AIRPORT_HSL_BANDS = {
   purple: '#8a6bc4',
   magenta: '#c64fb0',
 } as const;
+
+export const AIRPORT_GRADE_ZONES = {
+  shadows: '#64d2ff',
+  midtones: '#ff9f0a',
+  highlights: '#ffd60a',
+  strength: 0.85,
+} as const;

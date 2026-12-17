@@ -1,7 +1,7 @@
 //! Airport 2 tokens from `raw_core::airport_tokens`, the single source every Maple shell reads.
 use gpui::Hsla;
 use raw_core::airport_tokens::{
-    AirportTheme, AIRPORT_EDITOR, AIRPORT_EDITOR_GLASS, AIRPORT_HISTOGRAM,
+    AirportTheme, AIRPORT_EDITOR, AIRPORT_EDITOR_GLASS, AIRPORT_GRADE_ZONES, AIRPORT_HISTOGRAM,
     AIRPORT_HISTOGRAM_STRENGTH, AIRPORT_HSL_BANDS, AIRPORT_INK_STEPS, AIRPORT_MARKER,
     AIRPORT_OVER_PHOTO, AIRPORT_PANORAMA, AIRPORT_RADIUS, AIRPORT_SPACE, AIRPORT_THEMES,
 };
@@ -36,6 +36,8 @@ pub struct Theme {
     pub histogram: [Hsla; 3],
     /// The HSL mixer's band swatches, in the hsl stage's band order.
     pub hsl_bands: [Hsla; 8],
+    /// The tonal zone weights strip's shadow, midtone and highlight colours, at full strength.
+    pub grade_zones: [Hsla; 3],
 }
 
 /// A colour the Apple app reads from `raw_core::ui_tokens`, generated into its `UITokens`.
@@ -118,6 +120,7 @@ impl Theme {
                     .opacity(AIRPORT_HISTOGRAM_STRENGTH as f32)
             }),
             hsl_bands: std::array::from_fn(|band| colour(AIRPORT_HSL_BANDS[band].1)),
+            grade_zones: std::array::from_fn(|zone| colour(AIRPORT_GRADE_ZONES[zone].1)),
         }
     }
 }
