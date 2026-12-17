@@ -121,6 +121,7 @@ impl Browser {
                 if let Some(editor) = this.editor.as_mut() {
                     editor.close_crop();
                     editor.group = group;
+                    editor.keyed = None;
                     cx.notify();
                 }
             }))

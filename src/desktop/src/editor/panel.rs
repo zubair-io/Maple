@@ -269,6 +269,7 @@ impl Browser {
         };
         let value = editor.value(control).unwrap_or(control.spec().default_f32);
         let enabled = editor.enabled(control);
+        let keyed = editor.keyed == Some(control);
         let (min, max) = control.spec().range;
         let at = fraction_of(control, value);
         let origin = fraction_of(control, control.spec().default_f32);
@@ -313,7 +314,8 @@ impl Browser {
                     .ml(px(-THUMB / 2.0))
                     .size(px(THUMB))
                     .rounded_full()
-                    .bg(theme.ink),
+                    .bg(theme.ink)
+                    .when(keyed, |thumb| thumb.border_2().border_color(theme.marker)),
             );
         div()
             .id(super::curve_view::region_slider_id(control).map_or_else(
@@ -343,6 +345,7 @@ impl Browser {
                         }
                         if let Some(editor) = this.editor.as_mut() {
                             editor.dragging = Some(control);
+                            editor.keyed = Some(control);
                         }
                         this.slide_to(control, f32::from(event.position.x), window, cx);
                     }),
