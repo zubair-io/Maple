@@ -25,6 +25,10 @@ impl Browser {
             return;
         };
         self.open(folder, window, cx);
+        // An editor whose last save failed stays up to retry or discard.
+        if self.editor.is_some() {
+            return;
+        }
         // A RAW's JPEG has no tile of its own: the pair shows as the RAW's.
         let pair = || {
             let stem = photo.file_stem()?.to_string_lossy().to_lowercase();

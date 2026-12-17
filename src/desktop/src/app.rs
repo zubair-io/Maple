@@ -144,6 +144,13 @@ impl Browser {
         let focus = cx.focus_handle();
         std::thread::spawn(crate::finder::clear_staged);
         window.focus(&focus, cx);
+        // A compare key released over another application never reports its release.
+        cx.observe_window_activation(window, |this, window, cx| {
+            if !window.is_window_active() {
+                this.compare(false, cx);
+            }
+        })
+        .detach();
         let (done, mut written) = futures::channel::mpsc::unbounded::<Written>();
         let written_task = cx.spawn_in(window, async move |this, cx| {
             while let Some(written) = written.next().await {
