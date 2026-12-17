@@ -12,7 +12,7 @@ use raw_core::{
 };
 use roxmltree::Node;
 
-use super::key;
+use super::{key, RDF};
 
 fn curve<'a>(model: &'a AdjustmentModel, field: &str) -> Option<&'a ToneCurve> {
     Some(match field {
@@ -35,13 +35,20 @@ fn curve<'a>(model: &'a AdjustmentModel, field: &str) -> Option<&'a ToneCurve> {
 }
 
 /// One curve's element at `indent`, through raw-core's serializer so the bytes match
-/// every other writer's; nothing for the identity.
-fn block(field: &str, points: &ToneCurve, indent: &str) -> String {
+/// every other writer's, with its list in the document's own RDF prefix; nothing for
+/// the identity.
+fn block(field: &str, points: &ToneCurve, indent: &str, rdf: &str) -> String {
     let mut only = AdjustmentModel::default();
     if let Some(slot) = slot(&mut only, field) {
         *slot = points.clone();
     }
-    serialize_tone_curves(&only, indent)
+    let written = serialize_tone_curves(&only, indent);
+    match rdf {
+        "rdf:" => written,
+        _ => written
+            .replace("<rdf:", &format!("<{rdf}"))
+            .replace("</rdf:", &format!("</{rdf}")),
+    }
 }
 
 fn slot<'a>(model: &'a mut AdjustmentModel, field: &str) -> Option<&'a mut ToneCurve> {
@@ -87,6 +94,11 @@ pub(super) fn changes(
     model: &AdjustmentModel,
     child_indent: &str,
 ) -> (Vec<(Range<usize>, String)>, Vec<String>) {
+    let rdf = descriptions
+        .last()
+        .and_then(|description| description.lookup_prefix(RDF))
+        .filter(|prefix| !prefix.is_empty())
+        .map_or_else(String::new, |prefix| format!("{prefix}:"));
     let mut edits = Vec::new();
     let mut added = Vec::new();
     for (field, wire) in TRANSFER_XMP_ELEMENTS {
@@ -107,7 +119,7 @@ pub(super) fn changes(
         }
         let Some((last, earlier)) = elements.split_last() else {
             if !now.is_identity() {
-                added.push(block(field, now, child_indent));
+                added.push(block(field, now, child_indent, &rdf));
             }
             continue;
         };
@@ -121,7 +133,7 @@ pub(super) fn changes(
             (with_leading_space(source, range), String::new())
         } else {
             let indent = line_indent(source, range.start);
-            let written = block(field, now, indent);
+            let written = block(field, now, indent, &rdf);
             (range, written.trim_start().to_owned())
         });
     }

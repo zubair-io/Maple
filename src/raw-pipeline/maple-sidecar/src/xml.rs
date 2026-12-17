@@ -46,7 +46,8 @@ pub(super) fn description_count(source: &str) -> Result<usize, SidecarError> {
 }
 
 fn replace(source: &str, mut changes: Vec<(Range<usize>, String)>) -> String {
-    changes.sort_by_key(|(range, _)| range.start);
+    // An insertion queued where a removal widened over its leading space begins must go first.
+    changes.sort_by_key(|(range, _)| (range.start, range.end));
     let mut result = String::new();
     let mut cursor = 0;
     for (range, value) in changes {
