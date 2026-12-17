@@ -283,8 +283,14 @@ struct GeneralSettingsTab: View {
   // Default mirrors `RawJpegStackPreference.isEnabled` (ON) so the toggle reads correctly before
   // the key is ever written. Covers local folders and SMB shares.
   @AppStorage(RawJpegStackPreference.defaultsKey) private var stackRawJpeg = true
+  @AppStorage(RustGridPreference.defaultsKey) private var useRustGrid = false
+
   #if os(macOS)
-    @AppStorage(RustGridPreference.defaultsKey) private var useRustGrid = false
+    private static let rustGridCaption =
+      "Draws the photo grid with the shared Rust surface. Photos only: no badges, folder tiles, context menus or multi-select yet. Double-click or Return opens a photo."
+  #else
+    private static let rustGridCaption =
+      "Draws the photo grid with the shared Rust surface. Photos only: no badges, folder tiles, context menus, multi-select or pinch-to-resize yet. Tap a photo to open it."
   #endif
 
   var body: some View {
@@ -304,19 +310,15 @@ struct GeneralSettingsTab: View {
           NotificationCenter.default.post(name: RawJpegStackPreference.didChange, object: nil)
         }
         .accessibilityIdentifier("general.settings.stackRawJpeg")
-        #if os(macOS)
-          Toggle(isOn: $useRustGrid) {
-            VStack(alignment: .leading, spacing: 2) {
-              Text("Rust grid (experimental)")
-              Text(
-                "Draws Browse's photo grid with the shared Rust surface. Photos only: no badges, folder tiles, context menus or multi-select yet. Double-click or Return opens a photo."
-              )
+        Toggle(isOn: $useRustGrid) {
+          VStack(alignment: .leading, spacing: 2) {
+            Text("Rust grid (experimental)")
+            Text(Self.rustGridCaption)
               .font(.caption)
               .foregroundStyle(.secondary)
-            }
           }
-          .accessibilityIdentifier("general.settings.rustGrid")
-        #endif
+        }
+        .accessibilityIdentifier("general.settings.rustGrid")
       }
       .listRowBackground(MapleTokens.surface)
       Section("Rendering") {

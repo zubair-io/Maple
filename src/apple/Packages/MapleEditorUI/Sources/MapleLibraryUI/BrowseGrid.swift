@@ -151,9 +151,7 @@ public struct BrowseGrid: View {
 
   /// Thumbnail provider for normal (local) mode.
   @State private var localProvider = ThumbnailProvider.local()
-  #if os(macOS)
-    @AppStorage(RustGridPreference.defaultsKey) private var useRustGrid = false
-  #endif
+  @AppStorage(RustGridPreference.defaultsKey) private var useRustGrid = false
 
   /// Drives the selective-paste sheet (#944) — a toggle per
   /// `AdjustmentGroup`, presented from the selection bar's "Paste
@@ -224,17 +222,13 @@ public struct BrowseGrid: View {
         // loaded at all.
         ScrollViewReader { proxy in
           Group {
-            #if os(macOS)
-              // Photos pages in as cells appear; the Rust grid has no such
-              // callback yet, so a Photos library keeps the SwiftUI grid.
-              if useRustGrid && !(vm.currentSource is PhotoKitSource) {
-                rustGrid(visibleAssets: visibleAssets)
-              } else {
-                scrollGrid(visibleAssets: visibleAssets, visibleIDs: visibleIDs)
-              }
-            #else
+            // Photos pages in as cells appear; the Rust grid has no such
+            // callback yet, so a Photos library keeps the SwiftUI grid.
+            if useRustGrid && !(vm.currentSource is PhotoKitSource) {
+              rustGrid(visibleAssets: visibleAssets)
+            } else {
               scrollGrid(visibleAssets: visibleAssets, visibleIDs: visibleIDs)
-            #endif
+            }
           }
           .background(MapleTokens.bg)
           .opacity(isEmpty ? 0 : 1)
@@ -521,22 +515,30 @@ public struct BrowseGrid: View {
     // which is the same value `vm.selectedID` holds — so scrollTo works.
   }
 
-  #if os(macOS)
-    /// The shared Rust grid (#6600): photos only, click selects, double-click
-    /// or Return opens.
-    private func rustGrid(visibleAssets: [AssetRef]) -> some View {
-      RustPhotoGrid(
+  /// The shared Rust grid (#6600, #6604): photos only. On the Mac a click
+  /// selects and a double-click or Return opens; on iPad a tap opens.
+  private func rustGrid(visibleAssets: [AssetRef]) -> some View {
+    let open = { (asset: AssetRef) in
+      vm.selectedID = asset.id
+      if !hostSlots.hostOpens(asset) { onOpenEditor?(asset) }
+    }
+    #if os(macOS)
+      return RustPhotoGrid(
         assets: visibleAssets,
         source: vm.currentSource,
         provider: localProvider,
         onSelect: { asset in vm.selectedID = asset.id },
-        onOpen: { asset in
-          vm.selectedID = asset.id
-          if !hostSlots.hostOpens(asset) { onOpenEditor?(asset) }
-        }
+        onOpen: open
       )
-    }
-  #endif
+    #else
+      return RustPhotoGrid(
+        assets: visibleAssets,
+        source: vm.currentSource,
+        provider: localProvider,
+        onOpen: { asset, _ in open(asset) }
+      )
+    #endif
+  }
 
   // MARK: - Overlay derivation
 
