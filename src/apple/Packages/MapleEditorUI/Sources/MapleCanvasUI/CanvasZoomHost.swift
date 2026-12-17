@@ -63,6 +63,10 @@ public struct CanvasZoomHost<CanvasLeaf: View, Fallback: View>: View {
   /// inspector, dock, filmstrip). With `safeAreaFrame` they define the
   /// visible area that fit, fill and the centred position resolve inside.
   var coverFrames: [CGRect] = []
+  /// Global frames of the chrome that bounds where the photo may be panned
+  /// and rest at any scale, when that differs from the fit area
+  /// (`CanvasZoomContext.panInsets`); `nil` pans within the fit area.
+  var panCoverFrames: [CGRect]? = nil
   /// False until the chrome has reported `coverFrames`, a layout pass after
   /// the canvas measured its viewport. The photo is drawn once the
   /// controller has them, so it is first drawn where it rests (#5769).
@@ -83,6 +87,7 @@ public struct CanvasZoomHost<CanvasLeaf: View, Fallback: View>: View {
     badgeInsets: EdgeInsets = EdgeInsets(),
     safeAreaFrame: CGRect? = nil,
     coverFrames: [CGRect] = [],
+    panCoverFrames: [CGRect]? = nil,
     chromeMeasured: Bool = true,
     paging: CanvasPagingHooks? = nil,
     @ViewBuilder canvasLeaf: @escaping () -> CanvasLeaf,
@@ -96,6 +101,7 @@ public struct CanvasZoomHost<CanvasLeaf: View, Fallback: View>: View {
     self.badgeInsets = badgeInsets
     self.safeAreaFrame = safeAreaFrame
     self.coverFrames = coverFrames
+    self.panCoverFrames = panCoverFrames
     self.chromeMeasured = chromeMeasured
     self.paging = paging
     self.canvasLeaf = canvasLeaf
@@ -113,7 +119,7 @@ public struct CanvasZoomHost<CanvasLeaf: View, Fallback: View>: View {
   }
   /// Chrome insets that changed mid-pinch; applied on release so the photo
   /// never moves under still fingers.
-  @State var pendingInsets: CanvasViewportInsets?
+  @State var pendingChrome: CanvasChrome?
   /// True from a drag's first frame to its end. SwiftUI never calls
   /// `onEnded` for a cancelled drag; `dragGestureLive` resetting does.
   @State var dragInProgress = false
@@ -215,6 +221,7 @@ public struct CanvasZoomHost<CanvasLeaf: View, Fallback: View>: View {
       .overlay(alignment: .bottomLeading) { zoomBadge(clearing: visibleInsets(geo)) }
       .focusedSceneValue(\.canvasZoomController, canvasReady ? controller : nil)
       .onAppear {
+        controller.panInsetsChanged(visibleChrome(geo).panInsets)
         controller.viewportChanged(
           points: geo.size, displayScale: displayScale, insets: visibleInsets(geo),
           chromeMeasured: chromeMeasured)
@@ -222,15 +229,18 @@ public struct CanvasZoomHost<CanvasLeaf: View, Fallback: View>: View {
       .onChange(of: geo.size) { _, newSize in
         settle = nil
         let insets = visibleInsets(geo)
-        if isPinching { pendingInsets = insets }
+        if isPinching {
+          pendingChrome = visibleChrome(geo)
+        } else {
+          controller.panInsetsChanged(visibleChrome(geo).panInsets)
+        }
         controller.viewportChanged(
           points: newSize, displayScale: displayScale,
           insets: isPinching ? controller.viewportInsets : insets, chromeMeasured: chromeMeasured)
         refreshLivePinch()
       }
-      .onChange(of: CanvasChrome(insets: visibleInsets(geo), measured: chromeMeasured)) {
-        _, chrome in
-        insetsChanged(chrome.insets)
+      .onChange(of: visibleChrome(geo)) { _, chrome in
+        insetsChanged(chrome)
       }
       .onChange(of: controller.restingFrame) { _, settled in
         retargetSettle(to: settled)
@@ -425,7 +435,7 @@ public struct CanvasZoomHost<CanvasLeaf: View, Fallback: View>: View {
       guard pinchActive else { return }
       resetPinchState()
       pinchIgnored = true
-      if let pending = pendingInsets { insetsChanged(pending) }
+      if let pending = pendingChrome { insetsChanged(pending) }
     }
 
     /// Clear the per-gesture pinch bookkeeping so a release can't leave state

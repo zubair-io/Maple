@@ -14,6 +14,7 @@ fn landscape() -> MapleCanvasZoomContext {
         },
         display_scale: 2.0,
         insets: MapleCanvasInsets::default(),
+        ..Default::default()
     }
 }
 
@@ -280,5 +281,32 @@ fn holding_a_shown_frame_reaches_the_core_and_refuses_before_the_image_is_known(
     assert_eq!(
         maple_canvas_zoom_hold_shown(MapleCanvasZoomState::default(), 1.0, pan, unknown),
         MapleCanvasZoomState::default()
+    );
+}
+
+#[test]
+fn pan_area_crosses_the_boundary_and_lets_a_fitted_photo_pan() {
+    let pan_insets = MapleCanvasInsets {
+        top: 100.0,
+        left: 0.0,
+        bottom: 300.0,
+        right: 0.0,
+    };
+    let context = MapleCanvasZoomContext {
+        has_pan_insets: 1,
+        pan_insets,
+        ..landscape()
+    };
+
+    let sanitized = maple_canvas_zoom_context_sanitize(context);
+    assert_eq!(sanitized.has_pan_insets, 1);
+    assert_eq!(sanitized.pan_insets, pan_insets);
+    assert_eq!(
+        maple_canvas_zoom_drag_intent(MapleCanvasZoomState::default(), context),
+        MAPLE_CANVAS_DRAG_INTENT_PAN
+    );
+    assert_eq!(
+        maple_canvas_zoom_drag_intent(MapleCanvasZoomState::default(), landscape()),
+        MAPLE_CANVAS_DRAG_INTENT_EDITING
     );
 }

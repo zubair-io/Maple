@@ -27,10 +27,12 @@ pub enum WheelIntent {
 }
 
 impl CanvasZoomModel {
-    /// True when the image overflows the viewport on some axis.
+    /// True when the image overflows the viewport on some axis, or, with a
+    /// pan area, has room to move within it at any scale, fit included.
     #[must_use]
     pub fn can_pan(&self, context: &CanvasZoomContext) -> bool {
-        self.is_zoomed_in() && context.max_pan_offset(self.pixel_scale) != Size::ZERO
+        let movable = self.is_zoomed_in() || context.pan_insets().is_some();
+        movable && context.max_pan_offset(self.pixel_scale) != Size::ZERO
     }
 
     /// `Pan` when the image overflows the viewport, else `Editing`.

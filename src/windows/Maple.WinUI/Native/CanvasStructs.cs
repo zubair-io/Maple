@@ -63,6 +63,10 @@ namespace Maple.WinUI.Native
         public MapleCanvasSize native_image_size;
         public double display_scale;
         public MapleCanvasInsets insets;
+        /// <summary>Nonzero when <see cref="pan_insets"/> names a pan area
+        /// apart from the fit area.</summary>
+        public byte has_pan_insets;
+        public MapleCanvasInsets pan_insets;
     }
 
     /// <summary>The zoom state the host keeps between transitions; all-zero

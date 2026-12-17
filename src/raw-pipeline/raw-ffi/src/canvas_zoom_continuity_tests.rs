@@ -18,6 +18,7 @@ fn context(display_scale: f64) -> MapleCanvasZoomContext {
         },
         display_scale,
         insets: MapleCanvasInsets::default(),
+        ..Default::default()
     }
 }
 

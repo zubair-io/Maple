@@ -35,6 +35,7 @@ struct EditorCanvasView: View {
             badgeInsets: badgeInsets(in: geometry),
             safeAreaFrame: visibleSafeArea(in: geometry),
             coverFrames: visibleCoverFrames(in: geometry),
+            panCoverFrames: mirrorsPreview ? coverFrames : nil,
             chromeMeasured: coverFrames != nil || mirrorsPreview
           ) {
             canvasLeaf
@@ -141,7 +142,8 @@ struct EditorCanvasView: View {
 
   /// The chrome over the canvas shapes the visible area fit and centring
   /// use, except where the canvas mirrors Preview, whose chrome floats over
-  /// the photo.
+  /// the photo: there it only bounds where the photo can be panned clear of
+  /// it (`panCoverFrames`).
   private func visibleCoverFrames(in geometry: GeometryProxy) -> [CGRect] {
     guard state.armedTool != .crop else { return [] }
     guard mirrorsPreview else { return coverFrames ?? [] }
