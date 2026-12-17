@@ -35,7 +35,7 @@ struct EditorCanvasView: View {
             badgeInsets: badgeInsets(in: geometry),
             safeAreaFrame: visibleSafeArea(in: geometry),
             coverFrames: visibleCoverFrames(in: geometry),
-            chromeMeasured: coverFrames != nil || usesCompactPhotoFrame(in: geometry)
+            chromeMeasured: coverFrames != nil || mirrorsPreview
           ) {
             canvasLeaf
           } fallback: {
@@ -112,37 +112,41 @@ struct EditorCanvasView: View {
     }
   }
 
+  /// A phone (the Duo's screens included) fits the photo exactly where
+  /// Preview does, so Edit and Back move nothing (#6613): the compact frame
+  /// on a narrow screen, the whole screen on a wide one. The crop tool keeps
+  /// its inset canvas so its handles stay clear of the controls.
+  private var mirrorsPreview: Bool {
+    MapleShellKind.currentIdiom == .phone && state.armedTool != .crop
+  }
+
   /// iPad, the open Duo and the Mac draw the photo edge to edge, beneath
   /// the status bar, header and controls, so fit is the whole screen
-  /// (#5710). The crop tool keeps its inset canvas so its handles stay
-  /// clear of the controls.
+  /// (#5710).
   private func isFullBleed(in geometry: GeometryProxy) -> Bool {
-    isRegular && state.armedTool != .crop
-      && FullBleedCanvas.isAllowed(
-        idiom: MapleShellKind.currentIdiom, screen: FullBleedCanvas.screen(of: geometry))
+    let allowed = FullBleedCanvas.isAllowed(
+      idiom: MapleShellKind.currentIdiom, screen: FullBleedCanvas.screen(of: geometry))
+    guard !mirrorsPreview else {
+      return allowed && !CompactPhotoFrame.applies(toWidth: geometry.size.width)
+    }
+    return isRegular && state.armedTool != .crop && allowed
   }
 
   /// The region clear of the system bars, when the full-bleed canvas runs
   /// beneath them: this view's own frame, which keeps the safe area.
+  /// Preview's wide fit runs beneath them too.
   private func visibleSafeArea(in geometry: GeometryProxy) -> CGRect? {
-    isFullBleed(in: geometry) ? geometry.frame(in: .global) : nil
+    isFullBleed(in: geometry) && !mirrorsPreview ? geometry.frame(in: .global) : nil
   }
 
-  /// The crop tool keeps its inset canvas. A compact phone fits the photo
-  /// in Preview's frame, so opening the editor moves nothing (#6613);
-  /// everywhere else the chrome over the canvas shapes the visible area fit
-  /// and centring use.
+  /// The chrome over the canvas shapes the visible area fit and centring
+  /// use, except where the canvas mirrors Preview, whose chrome floats over
+  /// the photo.
   private func visibleCoverFrames(in geometry: GeometryProxy) -> [CGRect] {
     guard state.armedTool != .crop else { return [] }
-    guard !usesCompactPhotoFrame(in: geometry) else {
-      return CompactPhotoFrame.coverFrames(in: geometry.frame(in: .global))
-    }
-    return coverFrames ?? []
-  }
-
-  private func usesCompactPhotoFrame(in geometry: GeometryProxy) -> Bool {
-    !isRegular && state.armedTool != .crop
-      && CompactPhotoFrame.applies(toWidth: geometry.size.width)
+    guard mirrorsPreview else { return coverFrames ?? [] }
+    return CompactPhotoFrame.applies(toWidth: geometry.size.width)
+      ? CompactPhotoFrame.coverFrames(in: geometry.frame(in: .global)) : []
   }
 
   /// The full-bleed canvas reaches the screen corner, so the badge steps
