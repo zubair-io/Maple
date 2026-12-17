@@ -94,6 +94,7 @@ public actor GpuLiveSession {
   package let whitesAnchorEv: Float
   package let nrSamplingScale: Float
   /// The upload's chroma NR grid origin in the developed frame (#6246).
+  private let filmCrop: MaskAffine
   package let nrGridOrigin: SIMD2<Int32>
 
   /// The per-image Auto Profile artifacts (fit once via `fitAutoProfile`); `nil`
@@ -158,7 +159,7 @@ public actor GpuLiveSession {
     pixels: [Float], width: Int, height: Int, noiseProfile: [Float]? = nil, iso: UInt32 = 0,
     whitesAnchorEv: Float = .nan,
     nrSamplingScale: Float = 1,
-    nrGridOrigin: SIMD2<Int32> = .zero
+    nrGridOrigin: SIMD2<Int32> = .zero, filmCrop: MaskAffine = .identity
   ) throws {
     self.width = width
     self.height = height
@@ -167,6 +168,7 @@ public actor GpuLiveSession {
     self.whitesAnchorEv = whitesAnchorEv
     self.nrSamplingScale = nrSamplingScale
     self.nrGridOrigin = nrGridOrigin
+    self.filmCrop = filmCrop
     let expected = width * height * 4
     guard pixels.count == expected, width > 0, height > 0 else {
       throw GpuLiveError(
@@ -320,13 +322,15 @@ public actor GpuLiveSession {
     guard var h = handle else {
       throw GpuLiveError(message: "present: session is closed")
     }
-    let params = PipelineRenderer.makeGpuLiveParams(
+    var params = PipelineRenderer.makeGpuLiveParams(
       from: model, asShotCCT: asShotCCT, asShotTint: asShotTint,
       inputShape: inputShape, wbFrame: wbFrame, whitesAnchorEv: whitesAnchorEv,
       nrSamplingScale: nrSamplingScale, nrGridOrigin: nrGridOrigin,
       targetColorSpace: targetColorSpace,
       scopeEnabled: scopeEnabled, scopeLayer: scopeLayer
     )
+    params.film_crop = (Float(filmCrop.a), Float(filmCrop.b), Float(filmCrop.c),
+                        Float(filmCrop.d), Float(filmCrop.tx), Float(filmCrop.ty))
     let layerPtr = Unmanaged.passUnretained(layer).toOpaque()
     let cancelPtr = cancel?.pointer
 
@@ -383,7 +387,7 @@ public actor GpuLiveSession {
     guard let h = handle else {
       throw GpuLiveError(message: "renderToBuffer: session is closed")
     }
-    let params = PipelineRenderer.makeGpuLiveParams(
+    var params = PipelineRenderer.makeGpuLiveParams(
       from: model,
       asShotCCT: asShotCCT,
       asShotTint: asShotTint,
@@ -391,6 +395,8 @@ public actor GpuLiveSession {
       wbFrame: wbFrame, whitesAnchorEv: whitesAnchorEv, nrSamplingScale: nrSamplingScale,
       nrGridOrigin: nrGridOrigin, targetColorSpace: targetColorSpace
     )
+    params.film_crop = (Float(filmCrop.a), Float(filmCrop.b), Float(filmCrop.c),
+                        Float(filmCrop.d), Float(filmCrop.tx), Float(filmCrop.ty))
     var out = [UInt8](repeating: 0, count: width * height * 3)
     let rc = withGpuLiveParams(params, curves: model) { pp in
       withUnsafePointer(to: h) { hp in

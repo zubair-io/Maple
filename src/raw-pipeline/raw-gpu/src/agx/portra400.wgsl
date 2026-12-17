@@ -134,7 +134,8 @@ fn main_portra(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(num_workg
     }
     let px = input_buf[i];
     let slope = 1.0 + (params.contrast / 100.0) * 0.5;
-    let xy = vec2<f32>(f32(i % params.width), f32(i / params.width));
+    let center = vec3<f32>(f32(i % params.width) + 0.5, f32(i / params.width) + 0.5, 1.0);
+    let xy = vec2<f32>(dot(params.frame_x.xyz, center), dot(params.frame_y.xyz, center)) - 0.5;
     let simulated = agx_view(film_scene(px.rgb, xy, params.pitch, params.grain_gain), slope);
     var display = simulated;
     if (params.film_strength < 1.0) {

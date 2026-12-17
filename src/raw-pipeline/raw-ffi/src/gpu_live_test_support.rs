@@ -158,6 +158,7 @@ pub(super) fn make_params(
         portra_400: 0,
         portra_strength: 0.0,
         portra_grain: 0.0,
+        film_crop: [0.; 6],
         whites_anchor_ev: input_whites_anchor(input),
         temperature: model.temperature,
         tint: model.tint,

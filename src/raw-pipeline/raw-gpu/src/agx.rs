@@ -422,6 +422,8 @@ struct Params {
     grain_gain: f32,
     pitch: f32,
     _padding: u32,
+    frame_x: [f32; 4],
+    frame_y: [f32; 4],
 }
 
 /// A GPU-resident AgX view-transform stage. Carries `contrast` and `whites`
@@ -455,7 +457,10 @@ pub struct PortraView {
     pub table: Option<&'static [[f32; 4]; 67]>,
     pub strength: f32,
     pub grain_gain: f32,
+    pub crop: [f32; 6],
 }
+
+mod film_frame;
 
 pub(crate) struct PortraPass {
     pub agx: AgxPass,
@@ -489,6 +494,7 @@ impl AgxPass {
         let (width, height) = dims;
         let pixel_count = width * height;
 
+        let (edge, frame_x, frame_y) = film_frame::transform(dims, stock.map_or([0.; 6], |s| s.crop));
         let params = Params {
             count: pixel_count,
             contrast: self.contrast,
@@ -496,7 +502,9 @@ impl AgxPass {
             width,
             film_strength: stock.map_or(0.0, |s| s.strength),
             grain_gain: stock.map_or(0.0, |s| s.grain_gain),
-            pitch: 36_000.0 / width.max(height).max(1) as f32,
+            pitch: 36_000.0 / edge,
+            frame_x,
+            frame_y,
             _padding: 0,
         };
         // Baked LUT in a READ-ONLY STORAGE buffer (4-byte stride). A uniform

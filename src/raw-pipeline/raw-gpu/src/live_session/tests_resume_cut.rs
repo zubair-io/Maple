@@ -300,6 +300,7 @@ const IGNORED: [(&str, Edit); 32] = [
     ("target_primaries", |i| i.target_primaries = 1),
     ("portra", |i| {
         i.portra = Some(crate::PortraView {
+            crop: [0.; 6],
             table: None,
             strength: 1.0,
             grain_gain: 1.8,

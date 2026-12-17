@@ -404,6 +404,7 @@ pub fn film_view(code: u32, strength: f32, grain: f32) -> Option<raw_gpu::Portra
             grain,
         };
         raw_gpu::PortraView {
+            crop: [0.; 6],
             table: crate::portra400::stocks::table(code),
             strength: stock.strength,
             grain_gain: stock.gain(),

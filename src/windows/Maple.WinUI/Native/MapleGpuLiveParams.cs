@@ -233,6 +233,7 @@ namespace Maple.WinUI.Native
         public uint portra_400;
         public float portra_strength;
         public float portra_grain;
+        public fixed float film_crop[6];
 
         /// <summary>
         /// Build live-chain params from the canonical model + decode exports.
