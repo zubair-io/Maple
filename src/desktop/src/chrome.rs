@@ -4,7 +4,7 @@
 //! the bar; macOS shows the same menus in its own menu bar.
 use gpui::{
     accesskit::Role, anchored, deferred, div, point, prelude::*, px, AnchoredPositionMode,
-    AnyElement, App, ClickEvent, Context, Div, Stateful, Window,
+    AnyElement, App, ClickEvent, Context, Div, SharedString, Stateful, Window,
 };
 
 use crate::{
@@ -62,6 +62,43 @@ pub fn circle_button(
 }
 
 /// Letter-spaced caps for section titles: GPUI has no tracking, so thin spaces stand in.
+/// GridFilterBar's capsule: tinted with the marker colour while it is the one chosen.
+pub(crate) fn pill(
+    label: impl Into<SharedString>,
+    active: bool,
+    theme: &Theme,
+) -> gpui::Stateful<gpui::Div> {
+    let label: SharedString = label.into();
+    hairline(
+        div()
+            .id(label.clone())
+            .role(Role::Button)
+            .aria_label(label.clone())
+            .aria_selected(active)
+            .min_h(px(CHIP_HEIGHT))
+            .px(px(10.0))
+            .flex()
+            .items_center()
+            .rounded_full()
+            .font_family(".SystemUIFont")
+            .text_size(px(11.0))
+            .font_weight(gpui::FontWeight::BOLD)
+            .cursor_pointer()
+            .map(|chip| {
+                if active {
+                    chip.text_color(theme.marker)
+                        .bg(theme.marker.opacity(0.22))
+                        .border_color(theme.marker)
+                } else {
+                    chip.text_color(theme.ink_muted)
+                        .bg(theme.float)
+                        .border_color(theme.line)
+                }
+            })
+            .child(label),
+    )
+}
+
 pub fn eyebrow(text: &str) -> String {
     text.to_uppercase()
         .chars()
@@ -154,37 +191,12 @@ impl Browser {
             .py(px(8.0))
             .bg(theme.bar)
             .children(GridFilter::ALL.map(|filter| {
-                let active = self.filter == filter;
-                hairline(
-                    div()
-                        .id(filter.label())
-                        .role(Role::RadioButton)
-                        .aria_label(filter.label())
-                        .aria_selected(active)
-                        .min_h(px(CHIP_HEIGHT))
-                        .px(px(10.0))
-                        .flex()
-                        .items_center()
-                        .rounded_full()
-                        .font_family(".SystemUIFont")
-                        .text_size(px(11.0))
-                        .font_weight(gpui::FontWeight::BOLD)
-                        .cursor_pointer()
-                        .map(|chip| {
-                            if active {
-                                chip.text_color(theme.marker)
-                                    .bg(theme.marker.opacity(0.22))
-                                    .border_color(theme.marker)
-                            } else {
-                                chip.text_color(theme.ink_muted)
-                                    .bg(theme.float)
-                                    .border_color(theme.line)
-                            }
-                        })
-                        .on_click(cx.listener(move |this, _, _, cx| this.set_filter(filter, cx)))
-                        .child(filter.label()),
-                )
+                pill(filter.label(), self.filter == filter, theme)
+                    .role(Role::RadioButton)
+                    .on_click(cx.listener(move |this, _, _, cx| this.set_filter(filter, cx)))
             }))
+            .child(div().flex_1())
+            .children(self.search_controls(cx))
     }
 
     fn menu_title(&self, menu: MenuName, cx: &mut Context<Self>) -> AnyElement {

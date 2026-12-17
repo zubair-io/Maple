@@ -148,6 +148,10 @@ impl TextField {
         cx.notify();
     }
 
+    pub(crate) fn focus_handle(&self) -> FocusHandle {
+        self.focus.clone()
+    }
+
     pub(crate) fn focus(&self, window: &mut Window, cx: &mut App) {
         window.focus(&self.focus, cx);
     }

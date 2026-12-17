@@ -47,6 +47,7 @@ actions!(
         ClearLabel,
         MoveToTrash,
         RenamePhoto,
+        FilterFolder,
     ]
 );
 
@@ -354,6 +355,12 @@ pub const COMMANDS: &[Command] = &[
         menu: Some(MenuName::Photo),
         keys: &[],
         action: || Box::new(ClearLabel),
+    },
+    Command {
+        label: "Filter This Folder\u{2026}",
+        menu: Some(MenuName::Photo),
+        keys: &[Key::Primary("f")],
+        action: || Box::new(FilterFolder),
     },
     Command {
         label: "Rename\u{2026}",

@@ -54,6 +54,7 @@ icons!(
     "contrast",
     "ios_share",
     "colorize",
+    "search",
 );
 
 pub struct Icons;

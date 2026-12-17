@@ -40,6 +40,7 @@ pub(crate) struct GridMenu {
     pub(crate) trash_browser: Option<crate::trash_browser::TrashBrowser>,
     pub(crate) preferences: Option<crate::preferences::Preferences>,
     pub(crate) keywords: Option<crate::keywords_sheet::Keywords>,
+    pub(crate) search: crate::search::Search,
 }
 
 impl GridMenu {

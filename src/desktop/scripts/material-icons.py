@@ -18,7 +18,7 @@ ICONS = {
         "expand_more", "chevron_right", "folder", "add", "collapse_all", "expand_all",
         "check_box", "check", "side_navigation", "dock_to_left", "warning", "close", "chevron_left", "info", "list", "movie", "star", "photo", "radio_button_unchecked",
         "photo_library", "minimize", "crop_square", "filter_none", "edit", "light_mode", "palette",
-        "auto_awesome", "camera", "rotate_left", "undo", "redo", "auto_fix_high", "crop", "straighten", "delete", "contrast", "ios_share", "colorize",
+        "auto_awesome", "camera", "rotate_left", "undo", "redo", "auto_fix_high", "crop", "straighten", "delete", "contrast", "ios_share", "colorize", "search",
     ],
     "RoundedFilled": ["star", "check_circle", "flag"],
 }

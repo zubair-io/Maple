@@ -44,6 +44,8 @@ mod preferences;
 mod preview;
 pub mod probe;
 mod relocate;
+mod search;
+mod search_bar;
 pub mod selection;
 mod selection_bar;
 pub mod settings;
