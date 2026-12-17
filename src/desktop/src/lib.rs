@@ -21,6 +21,7 @@ mod folder_menu;
 mod folder_moving;
 mod folder_naming;
 mod folder_tiles;
+mod folder_watch;
 pub mod folders;
 mod gate;
 mod glide;
