@@ -27,6 +27,8 @@ pub struct MapleGrid {
     renderer: GridRenderer,
     model: GridModel,
     tiles: Vec<TileInstance>,
+    /// The last frame could not be drawn; draw again even if nothing changed.
+    redraw: bool,
 }
 
 fn atlas_shape(adapter: &wgpu::Adapter, screen_width: f32, screen_height: f32) -> AtlasShape {
@@ -59,7 +61,7 @@ unsafe fn create(
     let surface = instance
         .create_surface_unsafe(wgpu::SurfaceTargetUnsafe::CoreAnimationLayer(layer))
         .map_err(|error| format!("grid surface: {error}"))?;
-    let capabilities = surface.get_capabilities(&adapter);
+    let capabilities = surface.get_capabilities(adapter);
     let format = capabilities
         .formats
         .iter()
@@ -77,17 +79,18 @@ unsafe fn create(
         alpha_mode: wgpu::CompositeAlphaMode::Opaque,
         view_formats: vec![],
     };
-    surface.configure(&device, &config);
-    let shape = atlas_shape(&adapter, screen_width, screen_height);
-    let renderer = GridRenderer::new(&device, format, shape);
+    surface.configure(device, &config);
+    let shape = atlas_shape(adapter, screen_width, screen_height);
+    let renderer = GridRenderer::new(device, format, shape);
     Ok(MapleGrid {
         surface,
-        device,
-        queue,
+        device: device.clone(),
+        queue: queue.clone(),
         config,
         renderer,
         model: GridModel::new(shape),
         tiles: Vec::new(),
+        redraw: false,
     })
 }
 
@@ -104,9 +107,16 @@ impl MapleGrid {
     }
 
     fn render(&mut self) -> Result<bool, String> {
-        if !self.model.take_dirty() {
+        let dirty = self.model.take_dirty();
+        if !dirty && !self.redraw {
             return Ok(false);
         }
+        let drawn = self.draw();
+        self.redraw = drawn.is_err();
+        drawn.map(|()| true)
+    }
+
+    fn draw(&mut self) -> Result<(), String> {
         let frame = match self.surface.get_current_texture() {
             Ok(frame) => frame,
             Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
@@ -130,7 +140,7 @@ impl MapleGrid {
             &self.tiles,
         );
         frame.present();
-        Ok(true)
+        Ok(())
     }
 }
 
