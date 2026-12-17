@@ -83,6 +83,8 @@ public struct AdjustmentModel: Codable, Sendable, Equatable, Hashable {
   // Presence
   public var vibrance: Double  // -100..100, default 0
   public var saturation: Double  // -100..100, default 0
+  /// Signed slider units. The display encoder maps the endpoints to a 30% blend.
+  @RichnessValue public var richness: Double = 0
   public var clarity: Double  // -100..100, default 0
   public var texture: Double  // -100..100, default 0
   public var dehaze: Double  // -100..100, default 0

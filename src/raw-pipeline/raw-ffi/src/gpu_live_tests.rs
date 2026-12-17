@@ -86,7 +86,7 @@ pub(super) fn cpu_reference(
     );
     raw_core::stages::noise_reduction::apply_color(&mut img, model.nr_color, None, TEST_ISO);
 
-    // View tail: agx → rec2020_to_srgb → srgb_gamma_encode → curve → LUT.
+    // View tail: agx → rec2020_to_srgb → srgb_gamma_encode → curve → LUT → Richness.
     raw_core::view::agx::apply(&mut img, model.contrast, model.whites);
     raw_core::view::encode::rec2020_to_srgb(&mut img);
     raw_core::view::encode::srgb_gamma_encode(&mut img);
@@ -101,7 +101,9 @@ pub(super) fn cpu_reference(
     // session runs (`dither_and_quantize` is byte-identical GPU-vs-CPU, C2).
     let mut rgba = Vec::with_capacity(input.len());
     for px in rgb.chunks_exact(3) {
-        rgba.extend_from_slice(&[px[0], px[1], px[2], 1.0]);
+        let [r, g, b] =
+            raw_core::view::richness::apply_pixel([px[0], px[1], px[2]], model.richness);
+        rgba.extend_from_slice(&[r, g, b, 1.0]);
     }
     raw_gpu::dither_and_quantize(&rgba, w as usize, h as usize)
 }
@@ -246,6 +248,14 @@ fn gpu_live_render_matches_cpu_within_tolerance() {
 
     for (name, model, wb_method) in [
         ("mild", mild_model(), WbMethod::Cat16),
+        (
+            "richness",
+            AdjustmentModel {
+                richness: 100.0,
+                ..mild_model()
+            },
+            WbMethod::Cat16,
+        ),
         ("aggressive", aggressive_model(), WbMethod::Cat16),
         ("masked", masked_model(), WbMethod::Cat16),
     ] {
@@ -373,6 +383,7 @@ pub(super) fn direct_raw_gpu(
         },
         vibrance: model.vibrance,
         saturation: model.saturation,
+        richness: model.richness,
         // HSL 8-band adjustments (#1112) — pass through from the model.
         hsl_hue: [
             model.hue_adjustment_red,

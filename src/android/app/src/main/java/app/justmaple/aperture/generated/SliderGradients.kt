@@ -48,6 +48,10 @@ object SliderGradients {
         0.0f to Color(0xFF6E675E),
         1.0f to Color(0xFFC4493A),
     )
+    val richness = arrayOf(
+        0.0f to Color(0xFF6E675E),
+        1.0f to Color(0xFFC64FB0),
+    )
     val hsl = arrayOf(
         0.0f to Color(0xFFC4493A),
         0.33f to Color(0xFFE8A33D),

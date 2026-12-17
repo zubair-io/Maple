@@ -24,6 +24,29 @@ pub fn encode_display_p3_auto_f32(
     lut_size: usize,
     lut: &[f32],
 ) -> Result<Vec<f32>> {
+    encode_display_auto_richness_f32(
+        in_f32_rgba,
+        width,
+        height,
+        crate::view::encode::TargetPrimaries::P3,
+        lut_size,
+        lut,
+        0.0,
+    )
+}
+
+/// Apply the composed sRGB Auto lattice and then Richness in the same traversal.
+pub fn encode_display_auto_richness_f32(
+    in_f32_rgba: &[f32],
+    width: u32,
+    height: u32,
+    target: crate::view::encode::TargetPrimaries,
+    lut_size: usize,
+    lut: &[f32],
+    richness: f32,
+) -> Result<Vec<f32>> {
+    use crate::view::{encode, richness};
+    use rayon::prelude::*;
     let invalid =
         |message: String| Error::Pipeline(format!("encode_display_p3_auto_f32: {message}"));
     let expected_lut = (2..=MAX_LUT_SIZE)
@@ -56,10 +79,15 @@ pub fn encode_display_p3_auto_f32(
         nr_sampling_scale: 1.0,
         whites_anchor_ev: None,
     };
-    crate::view::encode::rec2020_to_p3_auto_encoded(
-        &mut img,
-        prepared_tail(None, Some((lut_size, lut)), 1.0),
-    );
+    let auto = prepared_tail(None, Some((lut_size, lut)), 1.0);
+    let tail = |rgb| richness::apply_pixel(auto(rgb), richness);
+    match target {
+        encode::TargetPrimaries::P3 => encode::rec2020_to_p3_auto_encoded(&mut img, tail),
+        encode::TargetPrimaries::Srgb => {
+            encode::rec2020_to_display_encoded(&mut img, target);
+            img.pixels.par_iter_mut().for_each(|p| *p = tail(*p));
+        }
+    }
     Ok(img
         .pixels
         .iter()

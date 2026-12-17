@@ -63,6 +63,7 @@ fn inputs(
         },
         vibrance: m.vibrance,
         saturation: m.saturation,
+        richness: m.richness,
         clarity: m.clarity,
         texture: m.texture,
         dehaze: m.dehaze,

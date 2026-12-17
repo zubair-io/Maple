@@ -42,6 +42,7 @@ public let adjustmentTransferModes: [String: AdjustmentTransferMode] = [
   "display_tone_curve_blue": .absolute,
   "vibrance": .absolute,
   "saturation": .absolute,
+  "richness": .absolute,
   "hue_adjustment_red": .absolute,
   "hue_adjustment_orange": .absolute,
   "hue_adjustment_yellow": .absolute,

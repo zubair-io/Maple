@@ -74,30 +74,7 @@ const OFF_AB_BAND: u32 = 210u;
 
 @group(0) @binding(3) var<storage, read> curve: array<f32>;                  // flat ProfileCurve
 
-// Sign-preserving cube root (WGSL has no `cbrt`; `pow(x, 1/3)` is NaN for x<0).
-// Mirrors Rust's `f32::cbrt`. Same helper as the vibrance / saturation kernels.
-fn cbrt_signed(x: f32) -> f32 {
-    return sign(x) * pow(abs(x), 1.0 / 3.0);
-}
-
-// Linear sRGB D65 → Oklab. Mirrors raw_core::color::oklab::srgb_linear_to_oklab
-// — NO Rec.2020→sRGB rotation (the input is ALREADY linear sRGB, so applying it
-// would double-rotate the primaries). #1948: the auto-profile display buffer is
-// sRGB primaries, so its Oklab entry skips that inner multiply.
-fn srgb_linear_to_oklab(rgb: vec3<f32>) -> vec3<f32> {
-    let lms = mul_srgb_to_lms(rgb);
-    let lms_cube = vec3<f32>(cbrt_signed(lms.x), cbrt_signed(lms.y), cbrt_signed(lms.z));
-    return mul_lms_to_lab(lms_cube);
-}
-
-// Oklab → linear sRGB. Mirrors raw_core::color::oklab::oklab_to_srgb_linear —
-// lands in linear sRGB, no Rec.2020 step.
-fn oklab_to_srgb_linear(lab: vec3<f32>) -> vec3<f32> {
-    let lms_cube = mul_lab_to_lms(lab);
-    let lms = lms_cube * lms_cube * lms_cube; // cube — sign-preserving by construction
-    return mul_lms_to_srgb(lms);
-}
-
+// The Oklab conversion pair is shared with display encoding in display_gamut_lib.wgsl.
 // sRGB gamma decode (linear ← display-encoded). Mirrors
 // raw_core::view::agx_inverse::srgb_gamma_inv (clamp [0,1] first).
 fn srgb_gamma_inv(y_in: f32) -> f32 {

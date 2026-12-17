@@ -68,6 +68,7 @@ namespace Maple.UI.Gallery
                             {
                                 new MuiAdjustmentSlider("vibrance", "Vibrance", 18, -100, 100, 1, "", true),
                                 new MuiAdjustmentSlider("saturation", "Saturation", 0, -100, 100, 1, "", true),
+                                new MuiAdjustmentSlider("richness", "Richness", 0, -100, 100, 1, "", true),
                             }),
                         }),
                         new MuiAdjustmentCategory("detail", "Detail", new[]

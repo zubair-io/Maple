@@ -59,7 +59,7 @@ pub enum AdjustmentGroup {
     WhiteBalance,
     /// Scene tone controls, the PV2012 parametric curve, and the point curves.
     Tone,
-    /// Saturation, vibrance, the 24 HSL bands, split toning, and the
+    /// Saturation, vibrance, richness, the 24 HSL bands, split toning, and the
     /// render-shaping enums.
     Color,
     /// Sharpening, noise reduction, presence, dehaze, and the decode-product
@@ -173,12 +173,13 @@ const TONE_FIELDS: &[&str] = &[
     "display_tone_curve_blue",
 ];
 
-/// Saturation / vibrance, the 24 HSL band controls, split toning, and the
+/// Saturation, vibrance, richness, the 24 HSL band controls, split toning, and the
 /// render-shaping enums (`profile`, `look`, `highlight_recovery`) that decide
 /// how scene colour lands on the display.
 const COLOR_FIELDS: &[&str] = &[
     "vibrance",
     "saturation",
+    "richness",
     "hue_adjustment_red",
     "hue_adjustment_orange",
     "hue_adjustment_yellow",

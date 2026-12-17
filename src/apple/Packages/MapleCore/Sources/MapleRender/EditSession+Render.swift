@@ -284,18 +284,18 @@ extension EditSession {
         // sRGB, same as the Auto Profile cube — pin the encode to
         // sRGB whenever film is active so it isn't fed P3-gamma
         // bytes it would misinterpret as sRGB-gamma.
-        let filmActive = filmLattice != nil && m.filmStrength > 0
+        let film = FilmLookCube(model: m, lattice: filmLattice)
         image = try await renderActor.renderCPUPreview {
           let processed = mapleStage(filterStageName) { () -> CIImage in
             if !isRaw {
               return pipeline.processSceneLinearNonRaw(
-                decoded: cached, model: m, targetSize: processTarget,
+                decoded: cached, model: film.modelBeforeFilm, targetSize: processTarget,
                 assetID: assetID,
-                targetPrimariesOverride: filmActive ? .srgb : nil
+                targetPrimariesOverride: film.active ? .srgb : nil
               )
             }
             return pipeline.processSceneLinear(
-              decoded: cached, model: m, targetSize: processTarget,
+              decoded: cached, model: film.modelBeforeFilm, targetSize: processTarget,
               asShot: asShot, decodedAtModel: cachedDecodedAtModel,
               profileLUT: profileLUT,
               assetID: assetID,
@@ -304,11 +304,10 @@ extension EditSession {
               wbFrame: cachedWbFrame, whitesAnchorEv: snapshot.whitesAnchorEv,
               nrSamplingScale: snapshot.nrSamplingScale,
               nrGridOrigin: snapshot.nrGridOrigin,
-              targetPrimariesOverride: filmActive ? .srgb : nil
+              targetPrimariesOverride: film.active ? .srgb : nil
             )
           }
-          return FilmLookCube.apply(
-            to: processed, lattice: filmLattice, strengthPct: m.filmStrength)
+          return film.apply(to: processed)
         }
       } else {
         // Both phases decode to their bounded display target so the
@@ -421,18 +420,18 @@ extension EditSession {
         }
         // #3190 review follow-up: same sRGB pin as the cached branch
         // above — `FilmLookCube` assumes sRGB-encoded input.
-        let filmActive = filmLattice != nil && m.filmStrength > 0
+        let film = FilmLookCube(model: m, lattice: filmLattice)
         let processed = try await renderActor.renderCPUPreview {
           let developed = mapleStage(filterStageName) { () -> CIImage in
             if !isRaw {
               return pipeline.processSceneLinearNonRaw(
-                decoded: decoded, model: m, targetSize: processTarget,
+                decoded: decoded, model: film.modelBeforeFilm, targetSize: processTarget,
                 assetID: assetID,
-                targetPrimariesOverride: filmActive ? .srgb : nil
+                targetPrimariesOverride: film.active ? .srgb : nil
               )
             }
             return pipeline.processSceneLinear(
-              decoded: decoded, model: m, targetSize: processTarget,
+              decoded: decoded, model: film.modelBeforeFilm, targetSize: processTarget,
               asShot: freshAsShot, decodedAtModel: freshDecodedAtModel,
               profileLUT: profileLUT,
               assetID: assetID,
@@ -441,11 +440,10 @@ extension EditSession {
               wbFrame: freshWbFrame, whitesAnchorEv: freshSnapshot.whitesAnchorEv,
               nrSamplingScale: freshSnapshot.nrSamplingScale,
               nrGridOrigin: freshSnapshot.nrGridOrigin,
-              targetPrimariesOverride: filmActive ? .srgb : nil
+              targetPrimariesOverride: film.active ? .srgb : nil
             )
           }
-          return FilmLookCube.apply(
-            to: developed, lattice: filmLattice, strengthPct: m.filmStrength)
+          return film.apply(to: developed)
         }
         image = processed
       }

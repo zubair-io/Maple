@@ -6,6 +6,9 @@ import app.justmaple.aperture.generated.AdjustmentFields
 import app.justmaple.aperture.generated.XmpSubject
 import java.io.StringReader
 import java.util.Locale
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.math.sign
 import org.json.JSONArray
 import org.json.JSONObject
 import org.xmlpull.v1.XmlPullParser
@@ -175,7 +178,7 @@ private constructor(
     fun withField(field: AdjustmentField, value: Float): XmpDocument {
         require(value.isFinite() && value in field.minimum..field.maximum)
         require(field.xmp.isNotEmpty()) { "No scalar XMP representation for ${field.name}" }
-        val number = format(value)
+        val number = formatField(field, value)
         val additions = mapOf(field.xmp to if (number == format(field.initial)) null else number)
         val wb =
             if (field.name == "temperature" || field.name == "tint")
@@ -514,6 +517,13 @@ private constructor(
                 "papp" -> 2
                 else -> 500
             }
+
+        fun formatField(field: AdjustmentField, value: Float): String {
+            if (field.name != "richness") return format(value)
+            // Round in f32 before formatting promotes ±0.005f just below the tie.
+            val cents = (abs(value) * 100f).roundToInt()
+            return format(sign(value) * cents / 100f)
+        }
 
         fun format(value: Float) =
             String.format(Locale.ROOT, "%.2f", value).trimEnd('0').trimEnd('.').let {

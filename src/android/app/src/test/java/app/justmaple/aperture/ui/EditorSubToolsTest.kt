@@ -46,7 +46,7 @@ class EditorSubToolsTest {
             fieldsForSubTool(EditorGroup.Light, "basic").map { it.name },
         )
         assertEquals(
-            listOf("temperature", "tint", "vibrance", "saturation"),
+            listOf("temperature", "tint", "vibrance", "saturation", "richness"),
             fieldsForSubTool(EditorGroup.Color, "basic").map { it.name },
         )
     }

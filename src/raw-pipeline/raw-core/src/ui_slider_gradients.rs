@@ -52,6 +52,10 @@ pub const SLIDER_GRADIENTS: &[SliderGradient] = &[
         stops: &[(0.0, 0x6E675E), (1.0, 0xC4493A)],
     },
     SliderGradient {
+        name: "richness",
+        stops: &[(0.0, 0x6E675E), (1.0, 0xC64FB0)],
+    },
+    SliderGradient {
         name: "hsl",
         stops: &[
             (0.0, 0xC4493A),

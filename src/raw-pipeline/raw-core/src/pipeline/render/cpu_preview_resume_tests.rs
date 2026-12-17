@@ -11,7 +11,8 @@ macro_rules! edits {
     };
 }
 
-const LATE_EDITS: [(&str, Edit); 27] = edits! {
+const LATE_EDITS: [(&str, Edit); 28] = edits! {
+    richness: -70.,
     contrast: 35.,
     whites: 40.,
     display_tone_curve_luma: s_curve(),

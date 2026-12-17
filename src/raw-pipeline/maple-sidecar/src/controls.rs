@@ -46,6 +46,7 @@ controls!(
     (Blacks, blacks, "Blacks", Light),
     (Vibrance, vibrance, "Vibrance", Color),
     (Saturation, saturation, "Saturation", Color),
+    (Richness, richness, "Richness", Color),
     (Clarity, clarity, "Clarity", Effects),
     (Texture, texture, "Texture", Effects),
     (Dehaze, dehaze, "Dehaze", Effects),

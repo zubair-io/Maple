@@ -35,6 +35,7 @@ extension AdjustmentModel {
     parametricHighlightSplit: Double = AdjustmentModel.parametricHighlightSplitDefault,
     vibrance: Double = 0,
     saturation: Double = 0,
+    richness: Double = 0,
     clarity: Double = 0,
     texture: Double = 0,
     dehaze: Double = 0,
@@ -244,6 +245,7 @@ extension AdjustmentModel {
     self.filmStrength = filmStrength
     self.demosaic = demosaic
     // Wrapped properties use setters after every stored member is initialized.
+    self.richness = richness
     self.colorGradeBlending = colorGradeBlending
     self.colorGradeShadowEdge = colorGradeShadowEdge
     self.colorGradeHighlightEdge = colorGradeHighlightEdge

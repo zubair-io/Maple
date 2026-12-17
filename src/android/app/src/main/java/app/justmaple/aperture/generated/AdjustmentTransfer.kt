@@ -41,6 +41,7 @@ object AdjustmentTransfer {
         "display_tone_curve_blue" to AdjustmentTransferMode.Absolute,
         "vibrance" to AdjustmentTransferMode.Absolute,
         "saturation" to AdjustmentTransferMode.Absolute,
+        "richness" to AdjustmentTransferMode.Absolute,
         "hue_adjustment_red" to AdjustmentTransferMode.Absolute,
         "hue_adjustment_orange" to AdjustmentTransferMode.Absolute,
         "hue_adjustment_yellow" to AdjustmentTransferMode.Absolute,
@@ -171,6 +172,7 @@ object AdjustmentTransfer {
         "parametric_highlight_split" to listOf("crs:ParametricHighlightSplit"),
         "vibrance" to listOf("crs:Vibrance"),
         "saturation" to listOf("crs:Saturation"),
+        "richness" to listOf("papp:Richness"),
         "clarity" to listOf("crs:Clarity2012"),
         "texture" to listOf("crs:Texture"),
         "dehaze" to listOf("crs:Dehaze"),
@@ -342,6 +344,7 @@ object AdjustmentTransfer {
             listOf(
                 "vibrance",
                 "saturation",
+                "richness",
                 "hue_adjustment_red",
                 "hue_adjustment_orange",
                 "hue_adjustment_yellow",

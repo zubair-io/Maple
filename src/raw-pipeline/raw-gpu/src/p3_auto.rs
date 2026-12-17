@@ -5,9 +5,9 @@
 //! the single `display_encode` pass with a pair around it:
 //! `P3AutoSplitPass` (Rec.2020 → the sRGB render's linear pixel, plus the
 //! headroom ratio in a pooled side plane) and, after `srgb_gamma`, the unchanged
-//! curve and residual LUT, `P3AutoRestorePass` (re-adds the ratio in Oklab and
-//! encodes to P3). It is engaged only for a P3 target with fitted Auto artifacts;
-//! every other chain keeps its existing passes.
+//! curve, residual LUT and Richness, `P3AutoRestorePass` (re-adds the ratio in
+//! Oklab and encodes to P3). P3 needs this pair whenever an sRGB-domain
+//! adjustment runs, including Richness on Neutral RAW and non-RAW images.
 
 use std::sync::{Arc, Mutex};
 
@@ -23,10 +23,10 @@ const P3_TARGET: u32 = 1;
 /// Whether the chain for `inputs` takes the split / restore pair. Single-sourced
 /// for both composers, the live pool's active mask and the pass count.
 pub(crate) fn p3_auto_is_active(inputs: &FullChainInputs) -> bool {
-    inputs.target_primaries == P3_TARGET
-        && inputs.input_shape == InputShape::PostDcpRec2020Fp16
+    let fitted = inputs.input_shape == InputShape::PostDcpRec2020Fp16
         && (profile_curve_is_active(&inputs.profile_curve_flat)
-            || residual_lut_is_active(inputs.residual_lut_size, &inputs.residual_lut_data))
+            || residual_lut_is_active(inputs.residual_lut_size, &inputs.residual_lut_data));
+    inputs.target_primaries == P3_TARGET && (fitted || inputs.richness_is_active())
 }
 
 #[repr(C)]
@@ -95,7 +95,7 @@ impl GpuContext {
             crate::context_pipelines_helpers::compile_with_matrices_entry(
                 &self.device,
                 "p3-auto-split",
-                include_str!("display_encode.wgsl"),
+                crate::display_encode::DISPLAY_ENCODE,
                 "main_p3_split",
             )
         })
@@ -106,7 +106,7 @@ impl GpuContext {
             crate::context_pipelines_helpers::compile_with_matrices_entry(
                 &self.device,
                 "p3-auto-restore",
-                include_str!("display_encode.wgsl"),
+                crate::display_encode::DISPLAY_ENCODE,
                 "main_p3_restore",
             )
         })

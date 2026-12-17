@@ -339,6 +339,9 @@ pub struct AdjustmentModel {
     pub color_curve_luma_vs_sat: ToneCurve,
     pub color_curve_sat_vs_sat: ToneCurve,
     pub color_curve_sat_vs_luma: ToneCurve,
+
+    /// Signed inverse-color blend on the display render. ±100 means ±30%.
+    pub richness: f32,
 }
 
 /// Fresh-import defaults. Split into a sibling module (#376) so this

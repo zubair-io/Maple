@@ -292,6 +292,7 @@ namespace Maple.WinUI.Services.Xmp
             F("crs:ParametricHighlightSplit", a => a.ParametricHighlightSplit, (a, v) => a.ParametricHighlightSplit = v),
             F("crs:Vibrance", a => a.Vibrance, (a, v) => a.Vibrance = v),
             F("crs:Saturation", a => a.Saturation, (a, v) => a.Saturation = v),
+            F("papp:Richness", a => a.Richness, (a, v) => a.Richness = v),
             F("crs:Clarity2012", a => a.Clarity, (a, v) => a.Clarity = v),
             F("crs:Texture", a => a.Texture, (a, v) => a.Texture = v),
             F("crs:Dehaze", a => a.Dehaze, (a, v) => a.Dehaze = v),

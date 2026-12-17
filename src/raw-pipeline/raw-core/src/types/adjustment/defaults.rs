@@ -14,6 +14,8 @@ use super::*;
 
 /// Reference-renderer fresh-import sharpening amount, shared by CPU/GPU.
 pub(crate) const DEFAULT_SHARPEN_AMOUNT: f32 = 40.0;
+/// An absent Richness key leaves the render untouched.
+pub(crate) const DEFAULT_RICHNESS: f32 = 0.0;
 
 impl AdjustmentModel {
     /// False exactly when the model is the fresh-import default: an empty or
@@ -219,6 +221,7 @@ impl Default for AdjustmentModel {
             color_curve_luma_vs_sat: ToneCurve::default(),
             color_curve_sat_vs_sat: ToneCurve::default(),
             color_curve_sat_vs_luma: ToneCurve::default(),
+            richness: DEFAULT_RICHNESS,
         }
     }
 }

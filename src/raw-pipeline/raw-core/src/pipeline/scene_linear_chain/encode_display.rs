@@ -43,6 +43,17 @@ pub fn encode_display_f32(
     height: u32,
     target: TargetPrimaries,
 ) -> Result<Vec<f32>> {
+    encode_display_richness_f32(in_f32_rgba, width, height, target, 0.0)
+}
+
+/// Encode a neutral display buffer with the signed Richness control.
+pub fn encode_display_richness_f32(
+    in_f32_rgba: &[f32],
+    width: u32,
+    height: u32,
+    target: TargetPrimaries,
+    richness: f32,
+) -> Result<Vec<f32>> {
     use crate::image::{ColorSpace, Image};
     use crate::view::encode;
 
@@ -92,12 +103,16 @@ pub fn encode_display_f32(
     // Canonical encode: Oklab gamut compression (against the TARGET
     // primaries' hull) then sRGB/P3-shared gamma OETF. Identical call
     // sequence to `pipeline::render`.
-    stage("ffi_encode_rec2020_to_display", || {
-        encode::rec2020_to_display(&mut img, target)
-    });
-    stage("ffi_encode_srgb_gamma", || {
-        encode::srgb_gamma_encode(&mut img)
-    });
+    if crate::view::richness::active(richness) {
+        crate::view::richness::encode(&mut img, target, richness);
+    } else {
+        stage("ffi_encode_rec2020_to_display", || {
+            encode::rec2020_to_display(&mut img, target)
+        });
+        stage("ffi_encode_srgb_gamma", || {
+            encode::srgb_gamma_encode(&mut img)
+        });
+    }
 
     // Pack the display-gamma-encoded [0,1] result back to f32 RGBA.
     let out = stage("ffi_encode_pack_f32", || {

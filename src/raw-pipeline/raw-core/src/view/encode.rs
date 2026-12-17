@@ -411,6 +411,7 @@ mod tests {
 #[path = "encode_gamut_guard.rs"]
 mod encode_gamut_guard;
 pub use encode_gamut_guard::gamut_guard_display_encoded_srgb;
+pub(crate) use encode_gamut_guard::guard_pixel;
 
 // P3 / TargetPrimaries tests (#1337) live in a sibling file (600-LOC budget).
 #[cfg(test)]

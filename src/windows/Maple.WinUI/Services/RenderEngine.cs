@@ -263,6 +263,9 @@ namespace Maple.WinUI.Services
             var p = MapleAdjustmentParams.From(
                 model, image.DecodedTemperature, image.DecodedTint, image.Iso, image.WhitesAnchorEv, image.NrSamplingScale, image.NrGridOrigin);
             p.skip_agx = image.IsRaster ? 1u : 0u;
+            // A fitted Auto profile finishes the CPU image in the LUT call below.
+            // Defer Richness to that pass so it sees the fitted colour exactly once.
+            if (image.DisplayLut != null) p.richness = 0;
 
             // Point (#2576) and display-referred (#2232) curves ride a
             // sibling struct — the scalar params ABI can't carry knot lists.
@@ -326,7 +329,7 @@ namespace Maple.WinUI.Services
             // Auto Profile tail on the CPU fallback path: the composed
             // display-domain LUT post-encode (the CIColorCube equivalent).
             if (image.DisplayLut != null)
-                ApplyDisplayLut(chainScratch, floatCount, image.DisplayLut, image.DisplayLutN);
+                ApplyDisplayLut(chainScratch, floatCount, image.DisplayLut, image.DisplayLutN, (float)model.Richness);
 
             var src = chainScratch;
             for (int i = 0, o = 0; i < floatCount; i += 4, o += 4)
@@ -459,7 +462,7 @@ namespace Maple.WinUI.Services
         /// <summary>Shared-core 3D-LUT application over display-encoded RGB —
         /// the CPU-fallback equivalent of Apple's post-encode CIColorCube.
         /// Layout: data[((b*n+g)*n+r)*3+c], R fastest.</summary>
-        public static void ApplyDisplayLut(float[] rgba, int floatCount, float[] lut, int n)
+        public static void ApplyDisplayLut(float[] rgba, int floatCount, float[] lut, int n, float richness = 0)
         {
             if (floatCount < 0 || floatCount > rgba.Length || floatCount % 4 != 0)
                 throw new ArgumentOutOfRangeException(nameof(floatCount));
@@ -467,8 +470,8 @@ namespace Maple.WinUI.Services
             fixed (float* pixels = rgba)
             fixed (float* grid = lut)
             {
-                var rc = RawFfi.maple_apply_display_lut_rgba_f32(
-                    pixels, (nuint)floatCount, grid, (nuint)lut.Length, (uint)n);
+                var rc = RawFfi.maple_apply_display_lut_richness_rgba_f32(
+                    pixels, (nuint)floatCount, grid, (nuint)lut.Length, (uint)n, richness);
                 if (rc != 0)
                     throw new InvalidOperationException("display LUT failed: " + RawFfi.LastError());
             }

@@ -103,6 +103,32 @@ describe('ControlCardComponent — pointer/keyboard slider gestures push undo en
     expect(componentInstance.defaultFor('tint')).toBe(0);
   });
 
+  it('places Richness after Saturation and records a single signed Color edit', () => {
+    const { fixture, updateAdjustment, commit } = render({ activeGroup: 'color' });
+    const sliders = fixture.debugElement.queryAll(By.directive(MuiLivingSliderComponent));
+    const labels = sliders.map((slider) => slider.componentInstance.label());
+    const index = labels.indexOf('Richness');
+    expect(index).toBeGreaterThan(0);
+    expect(labels[index - 1]).toBe('Saturation');
+    const control = sliders[index].componentInstance as MuiLivingSliderComponent;
+    expect(control.bipolar()).toBe(true);
+    expect([control.min(), control.value(), control.max()]).toEqual([-100, 0, 100]);
+
+    control.dragStart.emit();
+    control.value.set(-100);
+    expect(updateAdjustment).toHaveBeenLastCalledWith('asset-1', { richness: -100 });
+    control.value.set(100);
+    control.dragEnd.emit();
+    expect(updateAdjustment).toHaveBeenLastCalledWith('asset-1', { richness: 100 });
+    expect(commit).toHaveBeenCalledExactlyOnceWith('adjustment', 'Richness');
+    fixture.detectChanges();
+    const track = sliders[index].nativeElement.querySelector('[role="slider"]');
+    expect(track.getAttribute('aria-valuetext')).toBe('+100');
+
+    control.resetRequest.emit();
+    expect(updateAdjustment).toHaveBeenLastCalledWith('asset-1', { richness: 0 });
+  });
+
   it('manual Color sliders and resets clear AUTO provenance and preserve the other WB value', () => {
     const { componentInstance, updateAdjustment } = render({ activeGroup: 'color' });
     componentInstance.onSliderChange('temp', 5800);

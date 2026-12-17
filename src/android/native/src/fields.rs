@@ -108,6 +108,7 @@ pub fn get(model: &AdjustmentModel, index: usize) -> Option<f32> {
         124 => Some(model.color_grade_blending),
         125 => Some(model.color_grade_shadow_edge),
         126 => Some(model.color_grade_highlight_edge),
+        133 => Some(model.richness),
         _ => None,
     }
 }
@@ -225,6 +226,7 @@ pub fn set(model: &mut AdjustmentModel, index: usize, value: f32) -> Result<(), 
         124 => model.color_grade_blending = value,
         125 => model.color_grade_shadow_edge = value,
         126 => model.color_grade_highlight_edge = value,
+        133 => model.richness = value,
         _ => return Err("Adjustment is not numeric".into()),
     }
     if index < 2 {
@@ -342,6 +344,7 @@ pub fn raster_allowed(index: usize) -> bool {
         124 => true,
         125 => true,
         126 => true,
+        133 => true,
         _ => false,
     }
 }

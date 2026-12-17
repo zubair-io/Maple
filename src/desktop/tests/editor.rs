@@ -30,6 +30,9 @@ fn a_slider_tick_develops_and_saves_to_the_sidecar() {
     editor.set_viewport((640, 480));
     editor.set(Control::Exposure, 1.0);
     assert_eq!(editor.value(Control::Exposure), Some(1.0));
+    editor.set(Control::Richness, -100.0);
+    assert_eq!(editor.value(Control::Richness), Some(-100.0));
+    assert_eq!(editor.edited_in(Group::Color), 1);
 
     let frame = std::iter::from_fn(|| events.recv_timeout(Duration::from_secs(60)).ok())
         .find_map(|event| match event {
@@ -46,6 +49,7 @@ fn a_slider_tick_develops_and_saves_to_the_sidecar() {
     let sidecar = photo.sidecar_target().expect("a sidecar path");
     let xmp = std::fs::read_to_string(&sidecar).expect("the sidecar is written");
     assert!(xmp.contains("Exposure2012=\"1\""), "{xmp}");
+    assert!(xmp.contains("papp:Richness=\"-100\""), "{xmp}");
     assert_eq!(
         std::fs::read(&raw).expect("raw reads"),
         std::fs::read(&original).expect("fixture reads"),

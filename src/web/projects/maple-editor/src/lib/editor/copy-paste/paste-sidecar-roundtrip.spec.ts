@@ -42,6 +42,7 @@ function sourceModel(): AdjustmentModel {
     shadows: 35,
     vibrance: 22,
     saturation: -15,
+    richness: -100,
     clarity: 18,
     sharpenAmount: 70,
     vignetteAmount: -25,
@@ -58,6 +59,7 @@ function targetModel(): AdjustmentModel {
     tint: -8,
     exposure: -0.5,
     saturation: 44,
+    richness: 100,
     clarity: -10,
     sharpenAmount: 55,
     vignetteAmount: 10,
@@ -97,9 +99,23 @@ describe('paste → sidecar round trip (#944)', () => {
     expect(model.temperature).toBe(5100);
     expect(model.tint).toBe(-8);
     expect(model.saturation).toBe(44);
+    expect(model.richness).toBe(100);
     expect(model.clarity).toBe(-10);
     expect(model.sharpenAmount).toBe(55);
     expect(model.vignetteAmount).toBe(10);
+  });
+
+  it('pastes signed Richness with Color and omits the attribute after reset', () => {
+    const { model, xml } = pasteAndRoundTrip(['color']);
+    expect(xml).toContain('papp:Richness="-100"');
+    expect(model.richness).toBe(-100);
+    expect(model.saturation).toBe(-15);
+    expect(model.vibrance).toBe(22);
+
+    const { passthrough } = parser.parseAdjustmentModel(xml);
+    const reset = { ...targetModel(), ...buildGroupPatch(defaultAdjustmentModel(), ['color']) };
+    expect(reset.richness).toBe(0);
+    expect(ser.serialize(reset, passthrough)).not.toContain('papp:Richness');
   });
 
   it('preserves the target rating, flag, colour label and keywords', () => {

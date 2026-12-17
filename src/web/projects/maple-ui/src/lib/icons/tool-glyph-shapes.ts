@@ -11,7 +11,7 @@
 // The set is drawn as a family, not as 23 individual icons. Shared motifs:
 //   • Disc (r 4.8, centred) — the Light group's tonal-band tools.
 //   • Sun (core circle + radial rays) — Exposure / Brightness / Highlights.
-//   • Droplet — Vibrance / Saturation, with fill-level chords for "how much".
+//   • Droplet — Vibrance / Saturation / Richness, with chords or an inner ring.
 //   • Rounded frame (10.8 square, rx 2.8) — the image-wide Effects tools.
 //   • Round-cap dot (`v0.01`, renders as a 1.6 disc) — grain, colour-grading
 //     zone pucks, chroma speckles.
@@ -34,6 +34,7 @@ export type ToolIconName =
   | 'tool-tint'
   | 'tool-vibrance'
   | 'tool-saturation'
+  | 'tool-richness'
   | 'tool-hsl'
   | 'tool-bw'
   | 'tool-clarity'
@@ -144,6 +145,7 @@ export const TOOL_ICON_SHAPES: Record<ToolIconName, readonly IconShape[]> = {
   // Same droplet, filled higher — two chords read as the stronger, flatter
   // sibling of Vibrance.
   'tool-saturation': [p(DROPLET), p('M6.6 10.8h2.8'), p('M6.7 8.4h2.6')],
+  'tool-richness': [p(DROPLET), c(8, 9.5, 1.25)],
   // Three tracks with knobs at different offsets — hue, saturation and
   // luminance moving independently.
   'tool-hsl': [

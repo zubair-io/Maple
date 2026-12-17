@@ -179,6 +179,7 @@ macro_rules! view_tail_fields {
 }
 
 view_tail_fields! {
+    richness,
     whites_anchor_ev,
     contrast,
     grain_amount,

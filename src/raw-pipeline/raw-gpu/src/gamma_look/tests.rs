@@ -140,6 +140,7 @@ fn fused_gamma_look_is_byte_identical_to_the_separate_passes() {
                     .flatten()
                     .collect();
                 let gamma_look = GammaLookPass {
+                    richness: 0.0,
                     curve: curve.as_deref().map(Cow::Borrowed),
                     lut: lut
                         .as_ref()
@@ -205,4 +206,84 @@ fn gamma_look_follows_the_live_gates() {
         ..case.gpu_inputs()
     };
     assert!(GammaLookPass::new(&non_raw).is_none());
+}
+
+#[test]
+fn richness_matches_encoded_cpu_on_greys_bounds_and_out_of_gamut_samples() {
+    let ctx = GpuContext::new_blocking().expect("gpu context");
+    let input: Vec<f32> = [
+        [0.0, 0.0, 0.0, 0.1],
+        [1.0, 1.0, 1.0, 0.2],
+        [0.4, 0.4, 0.4, 0.3],
+        [0.71, 0.35, 0.24, 0.4],
+        [0.32, 0.52, 0.76, 0.5],
+        [1.0, 0.0, 0.0, 0.6],
+        [0.03, 0.04, 0.9, 0.7],
+        [0.04, 0.98, 0.94, 0.8],
+        [0.9, -0.2, 0.1, 0.9],
+        [0.4, 1.07, 0.8, 1.0],
+    ]
+    .into_iter()
+    .flatten()
+    .collect();
+    let image = GpuImage::upload(&ctx, &input, (input.len() / 4) as u32, 1);
+    let runner = ChainRunner::new(&ctx, &image);
+    for value in [-150.0, -100.0, -50.0, 0.0, 50.0, 100.0, 150.0] {
+        let actual = runner.run_blocking(&[&RichnessPass(value)]);
+        for (src, out) in input.chunks_exact(4).zip(actual.chunks_exact(4)) {
+            assert_eq!(out[3].to_bits(), src[3].to_bits());
+            if value == 0.0 || (src[0] == src[1] && src[1] == src[2]) {
+                assert!(out.iter().zip(src).all(|(a, b)| a.to_bits() == b.to_bits()));
+            }
+            let cpu = raw_core::view::richness::apply_pixel([src[0], src[1], src[2]], value);
+            let tolerance = if src[..3].iter().all(|v| (0.0..=1.0).contains(v)) {
+                3e-6
+            } else {
+                1e-4
+            };
+            assert!(
+                out.iter().zip(cpu).all(|(a, b)| (*a - b).abs() < tolerance),
+                "Richness {value} on {src:?}: GPU {out:?}, CPU {cpu:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn richness_fused_after_auto_matches_the_standalone_chain() {
+    let ctx = GpuContext::new_blocking().expect("gpu context");
+    let input = scene_linear_rgba(WIDTH, HEIGHT);
+    let curve = production_curve();
+    let lut = nonidentity_lut(9);
+    let encode = DisplayEncodePass {
+        target_primaries: 0,
+    };
+    let standalone_curve = AutoProfileCurvePass {
+        flat_curve: curve.as_slice().into(),
+    };
+    let standalone_lut = ResidualLutPass {
+        size: lut.size,
+        data: lut.data.as_slice().into(),
+    };
+    for richness in [-100.0, 100.0] {
+        let fused = GammaLookPass {
+            curve: Some(curve.as_slice().into()),
+            lut: Some((lut.size, lut.data.as_slice().into())),
+            richness,
+        };
+        let actual = run(&ctx, &input, &[&encode, &fused]);
+        let expected = run(
+            &ctx,
+            &input,
+            &[
+                &encode,
+                &SrgbGammaPass,
+                &standalone_curve,
+                &standalone_lut,
+                &RichnessPass(richness),
+            ],
+        );
+        let mismatches = expected.iter().zip(&actual).filter(|(a, b)| a != b).count();
+        assert_eq!(mismatches, 0, "Richness {richness}: differing fused lanes");
+    }
 }

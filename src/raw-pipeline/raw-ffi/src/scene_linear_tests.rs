@@ -485,6 +485,7 @@ fn swift_stripped_xmp_round_trips_to_rust_model() {
     assert_eq!(model.blacks, 0.0);
     assert_eq!(model.vibrance, 0.0);
     assert_eq!(model.saturation, 0.0);
+    assert_eq!(model.richness, 0.0);
     assert_eq!(model.clarity, 0.0);
     assert_eq!(model.texture, 0.0);
     assert_eq!(model.dehaze, 0.0);

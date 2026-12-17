@@ -229,6 +229,7 @@ namespace Maple.WinUI.Native
         // is read); zero for a sensor-framed whole frame.
         public int nr_grid_origin_x;
         public int nr_grid_origin_y;
+        public float richness;
 
         /// <summary>
         /// Build live-chain params from the canonical model + decode exports.
@@ -263,6 +264,7 @@ namespace Maple.WinUI.Native
                 tone_curve_mode = m.ToneCurveMode == ToneCurveMode.RatioPreserving ? 1u : 0u,
                 vibrance = (float)m.Vibrance,
                 saturation = (float)m.Saturation,
+                richness = (float)m.Richness,
                 clarity = (float)m.Clarity,
                 texture = (float)m.Texture,
                 dehaze = (float)m.Dehaze,

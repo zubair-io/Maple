@@ -155,12 +155,22 @@ fn raw_android_binding_matches_cpu_reference_and_reuses_pool() {
         .join("../../../test-fixtures/batch-transfer/source.dng");
     let xml = "<rdf:Description xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\"/>";
     let mut session = Session::open(path.to_str().unwrap(), xml, 2048).unwrap();
-    for exposure in [0.0, 1.25, -0.75] {
-        let field = raw_core::types::ADJUSTMENT_SCHEMA
+    let field = |name| {
+        raw_core::types::ADJUSTMENT_SCHEMA
             .iter()
-            .position(|f| f.name == "exposure")
-            .unwrap();
-        crate::fields::set(&mut session.model, field, exposure).unwrap();
+            .position(|f| f.name == name)
+            .unwrap()
+    };
+    for (exposure, richness) in [
+        (0.0, 0.0),
+        (1.25, 0.0),
+        (-0.75, 0.0),
+        (0.0, -100.0),
+        (0.0, 100.0),
+    ] {
+        crate::fields::set(&mut session.model, field("exposure"), exposure).unwrap();
+        crate::fields::set(&mut session.model, field("richness"), richness).unwrap();
+        assert_eq!(session.model.richness, richness);
         session.update().unwrap();
         let gpu = session
             .live
@@ -188,7 +198,7 @@ fn raw_android_binding_matches_cpu_reference_and_reuses_pool() {
             .unwrap();
         assert!(
             worst <= 2,
-            "CPU/GPU maximum byte difference {worst}, exposure {exposure}"
+            "CPU/GPU maximum byte difference {worst}, exposure {exposure}, richness {richness}"
         );
     }
     let allocations = session.live.pool_alloc_count(&session.ctx);

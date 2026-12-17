@@ -7,15 +7,19 @@
 //! splits). A null `curves` renders bit-for-bit like the curve-less entry.
 
 use crate::error::set_last_error;
-use crate::scene_linear_chain::maple_encode_display_f32;
+use crate::scene_linear_chain::maple_encode_display_richness_f32;
 use crate::scene_linear_chain::{chain_inputs_from_params, MapleAdjustmentParams};
 use crate::scene_linear_chain_curves::{inject_tone_curves, MapleChainWindow, MapleToneCurves};
 
 /// What the chain output is encoded to: the plain display encode at a target,
-/// or Display P3 with the Auto tail applied inside the encode (#4741).
+/// or a target with the Auto profile applied before Richness.
 pub(crate) enum DisplayEncode<'a> {
     Target(u32),
-    P3Auto { lut: &'a [f32], lut_size: usize },
+    Auto {
+        target_primaries: u32,
+        lut: &'a [f32],
+        lut_size: usize,
+    },
 }
 
 /// # Safety
@@ -134,7 +138,7 @@ pub(crate) unsafe fn chain_and_encode_target(
     haze: *const crate::MapleHazeMap,
 ) -> i32 {
     let context = match (&encode, window.is_some()) {
-        (DisplayEncode::P3Auto { .. }, _) => "apply_chain_and_encode_display_p3_auto_f32",
+        (DisplayEncode::Auto { .. }, _) => "apply_chain_and_encode_display_auto_f32",
         (_, true) => "apply_chain_and_encode_display_target_window_f32",
         (_, false) => "apply_chain_and_encode_display_target_curves_f32",
     };
@@ -148,7 +152,14 @@ pub(crate) unsafe fn chain_and_encode_target(
         ));
         return 2;
     }
-    if let DisplayEncode::Target(target_primaries @ 2..) = encode {
+    let target_primaries = match encode {
+        DisplayEncode::Target(t)
+        | DisplayEncode::Auto {
+            target_primaries: t,
+            ..
+        } => t,
+    };
+    if target_primaries > 1 {
         set_last_error(format!(
             "{context}: unsupported target_primaries={target_primaries}"
         ));
@@ -205,14 +216,27 @@ pub(crate) unsafe fn chain_and_encode_target(
         return 9;
     }
     match encode {
-        DisplayEncode::Target(target_primaries) => {
-            maple_encode_display_f32(rendered.as_ptr(), width, height, target_primaries, out_ptr)
-        }
-        DisplayEncode::P3Auto { lut, lut_size } => {
-            use crate::scene_linear_chain_p3_auto::{encode_p3_auto, write_encoded};
+        DisplayEncode::Target(target_primaries) => maple_encode_display_richness_f32(
+            rendered.as_ptr(),
+            width,
+            height,
+            target_primaries,
+            p.richness,
+            out_ptr,
+        ),
+        DisplayEncode::Auto { lut, lut_size, .. } => {
+            use crate::scene_linear_chain_p3_auto::{encode_auto, write_encoded};
             write_encoded(
                 context,
-                encode_p3_auto(&rendered, width, height, lut, lut_size),
+                encode_auto(
+                    &rendered,
+                    width,
+                    height,
+                    target_primaries,
+                    lut,
+                    lut_size,
+                    p.richness,
+                ),
                 out_ptr,
             )
         }

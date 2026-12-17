@@ -111,3 +111,62 @@ fn overlapping_or_unaligned_buffers_are_rejected() {
     );
     assert_eq!(aligned, [0; 5]);
 }
+
+#[test]
+fn richness_runs_after_the_display_lut_without_touching_alpha() {
+    let lut = corner_lut();
+    let source = [0.8, 0.5, 0.2, 0.37];
+    let sampled = ColorLut::sample_grid(2, &lut, [source[0], source[1], source[2]]);
+    for richness in [-100.0, 0.0, 100.0] {
+        let mut rgba = source;
+        let rc = unsafe {
+            maple_apply_display_lut_richness_rgba_f32(
+                rgba.as_mut_ptr(),
+                rgba.len(),
+                lut.as_ptr(),
+                lut.len(),
+                2,
+                richness,
+            )
+        };
+        assert_eq!(rc, 0);
+        let expected = raw_core::view::richness::apply_pixel(sampled, richness);
+        assert_eq!(&rgba[..3], &expected);
+        assert_eq!(rgba[3], source[3]);
+    }
+}
+
+#[test]
+fn richness_transforms_blended_film_nodes_in_place_without_allocating() {
+    let nodes = [0.55, 0.45, 0.40, 1.0, 0.31, 0.58, 0.42, 0.37];
+    for richness in [-100.0, 0.0, 100.0] {
+        let mut rgba = nodes;
+        let allocations = crate::allocation_counter::count(|| {
+            let rc =
+                unsafe { maple_apply_richness_rgba_f32(rgba.as_mut_ptr(), rgba.len(), richness) };
+            assert_eq!(rc, 0);
+        });
+        assert_eq!(allocations, 0);
+        assert_eq!(nodes == rgba, richness == 0.0);
+        for (src, dst) in nodes.chunks_exact(4).zip(rgba.chunks_exact(4)) {
+            let rgb = raw_core::view::richness::apply_pixel([src[0], src[1], src[2]], richness);
+            assert_eq!(dst, [rgb[0], rgb[1], rgb[2], src[3]]);
+        }
+    }
+}
+
+#[test]
+fn richness_rejects_invalid_film_node_buffers_before_writing() {
+    let nodes = [0.55, 0.45, 0.40, 1.0];
+    let mut rgba = nodes;
+    let ptr: *mut f32 = rgba.as_mut_ptr();
+    for (p, len) in [
+        (std::ptr::null_mut(), 4),
+        (ptr, 3),
+        (ptr, usize::MAX - 3),
+        (ptr.cast::<u8>().wrapping_add(1).cast(), 4),
+    ] {
+        assert_eq!(unsafe { maple_apply_richness_rgba_f32(p, len, 100.0) }, 1);
+        assert_eq!(rgba, nodes);
+    }
+}

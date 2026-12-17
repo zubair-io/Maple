@@ -121,6 +121,7 @@ fn schema_f32_defaults_match_struct_default() {
             "color_grade_blending" => m.color_grade_blending,
             "color_grade_shadow_edge" => m.color_grade_shadow_edge,
             "color_grade_highlight_edge" => m.color_grade_highlight_edge,
+            "richness" => m.richness,
             other => panic!("unknown f32 field {}", other),
         };
         assert_eq!(

@@ -62,11 +62,11 @@ extension ImageEditPipeline {
       }
       let window = PipelineRenderer.chainWindow(origin: origin, fullSize: fullSize)
       return try mapleStage("native detail windowed chain+encode") {
-        if let lattice = encodePlan.p3Auto {
-          return try PipelineRenderer.applyChainAndEncodeDisplayP3Auto(
+        if let lattice = encodePlan.autoLattice {
+          return try PipelineRenderer.applyChainAndEncodeDisplayAuto(
             inputBytes: input, width: w, height: h, params: params, curves: curves,
             noiseProfile: noiseProfile, localAdjustments: model.localAdjustments,
-            lattice: lattice, window: window, haze: haze)
+            target: encodePlan.target, lattice: lattice, window: window, haze: haze)
         }
         return try PipelineRenderer.applyChainAndEncodeDisplayTargetWindow(
           inputBytes: input, width: w, height: h, params: params,

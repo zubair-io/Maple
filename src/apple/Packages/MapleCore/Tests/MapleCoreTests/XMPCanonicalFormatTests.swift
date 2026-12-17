@@ -56,6 +56,7 @@ final class XMPCanonicalFormatTests: XCTestCase {
         m.parametricHighlightSplit = 80
         m.vibrance = 15
         m.saturation = -10
+        m.richness = -37.25
         m.clarity = 20
         m.texture = 7
         m.dehaze = 5
@@ -378,6 +379,7 @@ let xmpCanonicalGoldenDocument = """
       papp:HotPixelSuppression="On"
       papp:Profile="Neutral"
       papp:RetouchFrameVersion="2"
+      papp:Richness="-37.25"
       papp:ToneCurveMode="RatioPreserving"
       papp:WbMethod="DiagonalRec2020"
       papp:WbScaleVersion="5">

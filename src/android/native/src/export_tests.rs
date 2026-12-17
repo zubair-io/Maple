@@ -81,3 +81,43 @@ fn configured_exports_use_core_containers_profiles_and_16_bit_tiff() {
     assert_eq!(original, std::fs::read(&source).unwrap());
     std::fs::remove_dir_all(root).unwrap();
 }
+
+#[test]
+fn signed_richness_from_a_sidecar_changes_raw_export_chroma() {
+    let root = std::env::temp_dir().join(format!("maple-richness-{}", std::process::id()));
+    std::fs::create_dir(&root).unwrap();
+    let source = root.join("photo.dng");
+    let original = include_bytes!("../../../../test-fixtures/batch-transfer/source.dng");
+    std::fs::write(&source, original).unwrap();
+    let chroma = |value: i32| {
+        let xmp = source.with_extension("xmp");
+        std::fs::write(
+            &xmp,
+            format!(
+                r#"<rdf:Description xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:papp="http://ns.justmaple.app/photo/1.0/" papp:Richness="{value}"/>"#
+            ),
+        )
+        .unwrap();
+        let target = root.join(format!("export-{value}.png"));
+        export_configured(
+            source.to_str().unwrap(),
+            &std::fs::read_to_string(xmp).unwrap(),
+            target.to_str().unwrap(),
+            "png",
+            95,
+            0,
+            false,
+        )
+        .unwrap();
+        image::open(target)
+            .unwrap()
+            .into_rgb8()
+            .pixels()
+            .map(|p| u64::from(p.0.iter().max().unwrap() - p.0.iter().min().unwrap()))
+            .sum::<u64>()
+    };
+    let [muted, baseline, enriched] = [-100, 0, 100].map(chroma);
+    assert!(muted < baseline && baseline < enriched);
+    assert_eq!(std::fs::read(source).unwrap(), original.as_slice());
+    std::fs::remove_dir_all(root).unwrap();
+}

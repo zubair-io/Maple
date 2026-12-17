@@ -48,8 +48,31 @@
 
 import CoreImage
 import Foundation
+import RawPipeline
 
-package enum FilmLookCube {
+package struct FilmLookCube: Sendable {
+    package typealias Lattice = (data: [Float], size: Int, key: UInt32)
+    private let lattice: Lattice?
+    private let richness: Double
+    package let active: Bool
+    package let modelBeforeFilm: AdjustmentModel
+
+    /// The CPU preview composites Film after Auto. Defer Richness only
+    /// when a resolved film cube will apply it, keeping missing looks safe.
+    package init(model: AdjustmentModel, lattice: Lattice?) {
+        self.lattice = lattice
+        active = lattice != nil && model.filmStrength > 0
+        richness = active ? model.richness : 0
+        var before = model
+        if active { before.richness = 0 }
+        modelBeforeFilm = before
+    }
+
+    package func apply(to image: CIImage) -> CIImage {
+        Self.apply(to: image, lattice: lattice, strengthPct: modelBeforeFilm.filmStrength,
+                   richness: richness)
+    }
+
     /// Apply `lattice` to `image`, blended toward identity by
     /// `strengthPct` (0...100). Returns `image` unchanged when there is no
     /// lattice, `strengthPct <= 0` (matching raw-core's identity
@@ -57,11 +80,13 @@ package enum FilmLookCube {
     /// look must never fail a render.
     package static func apply(
         to image: CIImage,
-        lattice: (data: [Float], size: Int, key: UInt32)?,
-        strengthPct: Double
+        lattice: Lattice?,
+        strengthPct: Double,
+        richness: Double = 0
     ) -> CIImage {
         guard let lattice, strengthPct > 0,
-              let filter = colorCubeFilter(size: lattice.size, film: lattice.data, strengthPct: strengthPct)
+              let filter = colorCubeFilter(size: lattice.size, film: lattice.data,
+                                           strengthPct: strengthPct, richness: richness)
         else { return image }
         filter.setValue(image, forKey: kCIInputImageKey)
         return filter.outputImage ?? image
@@ -70,7 +95,9 @@ package enum FilmLookCube {
     /// Builds the `CIColorCubeWithColorSpace` filter for one (lattice,
     /// strength) pair. `nil` on a malformed lattice (wrong element count
     /// for `size`, or `size <= 1` — degenerate, no interpolation possible).
-    static func colorCubeFilter(size: Int, film: [Float], strengthPct: Double) -> CIFilter? {
+    static func colorCubeFilter(
+        size: Int, film: [Float], strengthPct: Double, richness: Double = 0
+    ) -> CIFilter? {
         let n = size
         guard n > 1, film.count == n * n * n * 3 else { return nil }
         let t = Float(min(max(strengthPct / 100.0, 0.0), 1.0))
@@ -99,6 +126,14 @@ package enum FilmLookCube {
             }
         }
 
+        // Use the existing RGBA cube after strength blending. This keeps
+        // one CoreImage pass, independent of the number of image pixels.
+        if richness != 0 {
+            let result = rgba.withUnsafeMutableBufferPointer { nodes in
+                maple_apply_richness_rgba_f32(nodes.baseAddress, UInt(nodes.count), Float(richness))
+            }
+            guard result == 0 else { return nil }
+        }
         guard let filter = CIFilter(name: "CIColorCubeWithColorSpace"),
               let colorSpace = CGColorSpace(name: CGColorSpace.sRGB)
         else { return nil }

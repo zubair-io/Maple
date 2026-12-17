@@ -63,6 +63,7 @@ namespace Maple.WinUI.ViewModels
                     Sl("Tint", -150, 150, 1, m => m.Tint, WhiteBalanceProvenance.SetManualTint, plain),
                     Sl("Vibrance", -100, 100, 1, m => m.Vibrance, (m, v) => m.Vibrance = v, plain),
                     Sl("Saturation", -100, 100, 1, m => m.Saturation, (m, v) => m.Saturation = v, plain),
+                    Sl("Richness", -100, 100, 1, m => m.Richness, (m, v) => m.Richness = v, plain),
                 }, expanded: true),
 
                 new("Effects", new[]

@@ -128,7 +128,9 @@ impl CpuPreview {
         if let Some(lut) = &self.context.profile_lut {
             lut.apply_with_strength(pixels, auto_profile::lut::lut_strength_from_env());
         }
-        if self.context.auto_guard {
+        if crate::view::richness::active(model.richness) {
+            crate::view::richness::apply(&mut self.working, model.richness);
+        } else if self.context.auto_guard {
             encode::gamut_guard_display_encoded_srgb(&mut self.working);
         }
         if cancel.is_cancelled() {

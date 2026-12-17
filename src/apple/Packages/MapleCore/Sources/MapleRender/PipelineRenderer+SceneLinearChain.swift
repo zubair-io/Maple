@@ -182,12 +182,10 @@ extension PipelineRenderer {
   }
 
   /// P3-aware sibling of `encodeDisplaySRGB` (#3190), via
-  /// `maple_encode_display_f32`. Identical contract, plus `targetPrimaries`
-  /// (`CanvasColorSpace.wireValue`: `0` = sRGB, `1` = Display P3) selecting
-  /// which primaries' hull the Oklab gamut compression targets. Returns
-  /// display-gamma-encoded f32 RGBA in THAT primaries space — the caller
-  /// must tag the resulting `CIImage` to match (sRGB tag for `0`, Display
-  /// P3 tag for `1`), not always sRGB.
+  /// `maple_encode_display_richness_f32`. The target is the canvas wire value
+  /// (0 for sRGB, 1 for Display P3). When active, Richness runs before
+  /// wide-gamut restoration. Tag the resulting gamma-encoded f32 RGBA
+  /// `CIImage` with the requested primaries.
   ///
   /// Rejects a `targetPrimaries` outside `CanvasColorSpace`'s two wire
   /// values (`0`/`1`) rather than letting the Rust side's defensive
@@ -198,7 +196,8 @@ extension PipelineRenderer {
     inputBytes: Data,
     width: Int,
     height: Int,
-    targetPrimaries: UInt32
+    targetPrimaries: UInt32,
+    richness: Float = 0
   ) throws -> Data {
     // Zero/negative dims must fail HERE, not at the buffer pointers below
     // (Copilot review on #3239, same reasoning `applyChainAndEncodeDisplay`
@@ -233,8 +232,8 @@ extension PipelineRenderer {
       let outPtr = outBuf.bindMemory(to: Float.self).baseAddress!
       return inputBytes.withUnsafeBytes { inBuf -> Int32 in
         let inPtr = inBuf.bindMemory(to: Float.self).baseAddress!
-        return maple_encode_display_f32(
-          inPtr, UInt32(width), UInt32(height), targetPrimaries, outPtr
+        return maple_encode_display_richness_f32(
+          inPtr, UInt32(width), UInt32(height), targetPrimaries, richness, outPtr
         )
       }
     }

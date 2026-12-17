@@ -1,9 +1,9 @@
-//! Display-P3 encode entries that run the Auto tail inside the encode (#4741).
+//! Auto encodes for sRGB and Display P3. Richness follows the Auto profile.
 //!
 //! The Apple CoreImage path otherwise applies the Auto tail as an sRGB colour
 //! cube after an sRGB encode, which caps a P3 canvas, patch or export at the
 //! sRGB gamut. These entries take the composed curve∘residual lattice that cube
-//! is baked from (`maple_compute_auto_profile_lut`) and return P3-encoded
+//! is baked from (`maple_compute_auto_profile_lut`) and return display-encoded
 //! pixels with the tail already applied; the host applies no cube afterwards.
 
 use crate::error::set_last_error;
@@ -11,6 +11,7 @@ use crate::scene_linear_chain::MapleAdjustmentParams;
 use crate::scene_linear_chain_curves::{MapleChainWindow, MapleToneCurves};
 use crate::scene_linear_chain_curves_target::{chain_and_encode_target, DisplayEncode};
 use raw_core::view::auto_profile::MAX_LUT_SIZE;
+use raw_core::view::encode::TargetPrimaries;
 
 /// Borrow `lut_ptr` as an `n³ × 3` lattice, or set the error and return `None`.
 ///
@@ -25,15 +26,25 @@ unsafe fn borrow_lut<'a>(context: &str, lut_ptr: *const f32, lut_size: u32) -> O
     Some(std::slice::from_raw_parts(lut_ptr, n.pow(3) * 3))
 }
 
-/// Encode `rendered` (display-linear Rec.2020 RGBA) to P3 with the tail.
-pub(crate) fn encode_p3_auto(
+/// Encode `rendered` (display-linear Rec.2020 RGBA) with the Auto profile.
+pub(crate) fn encode_auto(
     rendered: &[f32],
     width: u32,
     height: u32,
+    target_primaries: u32,
     lut: &[f32],
     lut_size: usize,
+    richness: f32,
 ) -> raw_core::error::Result<Vec<f32>> {
-    raw_core::pipeline::encode_display_p3_auto_f32(rendered, width, height, lut_size, lut)
+    raw_core::pipeline::encode_display_auto_richness_f32(
+        rendered,
+        width,
+        height,
+        TargetPrimaries::from_u32(target_primaries),
+        lut_size,
+        lut,
+        richness,
+    )
 }
 
 /// Copy a finished encode to `out_ptr`, or set the error. Called only after
@@ -78,8 +89,29 @@ pub unsafe extern "C" fn maple_encode_display_p3_auto_f32(
     lut_size: u32,
     out_ptr: *mut f32,
 ) -> i32 {
-    const CONTEXT: &str = "encode_display_p3_auto_f32";
-    crate::error::catch_panic_rc("maple_encode_display_p3_auto_f32", || {
+    maple_encode_display_auto_richness_f32(
+        in_ptr, width, height, 1, lut_ptr, lut_size, 0.0, out_ptr,
+    )
+}
+
+/// Encode with Auto followed by Richness in slider units [-100, 100].
+/// Select sRGB (0) or Display P3 (1) with `target_primaries`.
+///
+/// # Safety
+/// Buffer and lattice requirements match [`maple_encode_display_p3_auto_f32`].
+#[no_mangle]
+pub unsafe extern "C" fn maple_encode_display_auto_richness_f32(
+    in_ptr: *const f32,
+    width: u32,
+    height: u32,
+    target_primaries: u32,
+    lut_ptr: *const f32,
+    lut_size: u32,
+    richness: f32,
+    out_ptr: *mut f32,
+) -> i32 {
+    const CONTEXT: &str = "encode_display_auto_richness_f32";
+    crate::error::catch_panic_rc("maple_encode_display_auto_richness_f32", || {
         if in_ptr.is_null() || out_ptr.is_null() {
             set_last_error(format!("{CONTEXT}: null pointer"));
             return 1;
@@ -87,6 +119,12 @@ pub unsafe extern "C" fn maple_encode_display_p3_auto_f32(
         let Some(lut) = borrow_lut(CONTEXT, lut_ptr, lut_size) else {
             return 1;
         };
+        if target_primaries > 1 {
+            set_last_error(format!(
+                "{CONTEXT}: unsupported target_primaries={target_primaries}"
+            ));
+            return 2;
+        }
         if width == 0 || height == 0 {
             set_last_error(format!(
                 "{CONTEXT}: zero dimension width={width} height={height}"
@@ -100,12 +138,14 @@ pub unsafe extern "C" fn maple_encode_display_p3_auto_f32(
             set_last_error(format!("{CONTEXT}: pixel-count overflow"));
             return 3;
         };
-        let encoded = encode_p3_auto(
+        let encoded = encode_auto(
             std::slice::from_raw_parts(in_ptr, lanes),
             width,
             height,
+            target_primaries,
             lut,
             lut_size as usize,
+            richness,
         );
         write_encoded(CONTEXT, encoded, out_ptr)
     })
@@ -114,7 +154,7 @@ pub unsafe extern "C" fn maple_encode_display_p3_auto_f32(
 /// The fused chain + P3 Auto encode: the chain of
 /// `maple_apply_chain_and_encode_display_target_curves_f32` (or, with a
 /// non-null `window`, of `maple_apply_chain_and_encode_display_target_window_f32`)
-/// followed by [`maple_encode_display_p3_auto_f32`] in one call.
+/// followed by the P3 Auto encode with `params.richness` in one call.
 ///
 /// Returns as the target entries do, plus 1 for an invalid lattice.
 ///
@@ -134,12 +174,33 @@ pub unsafe extern "C" fn maple_apply_chain_and_encode_display_p3_auto_f32(
     haze: *const crate::MapleHazeMap,
     out_ptr: *mut f32,
 ) -> i32 {
-    crate::error::catch_panic_rc("maple_apply_chain_and_encode_display_p3_auto_f32", || {
-        let Some(lut) = borrow_lut(
-            "apply_chain_and_encode_display_p3_auto_f32",
-            lut_ptr,
-            lut_size,
-        ) else {
+    maple_apply_chain_and_encode_display_auto_f32(
+        in_ptr, width, height, params, curves, 1, lut_ptr, lut_size, window, haze, out_ptr,
+    )
+}
+
+/// Run the chain and Auto profile, then apply `params.richness`.
+/// Select sRGB (0) or Display P3 (1) with `target_primaries`.
+///
+/// # Safety
+/// As [`maple_apply_chain_and_encode_display_p3_auto_f32`].
+#[no_mangle]
+pub unsafe extern "C" fn maple_apply_chain_and_encode_display_auto_f32(
+    in_ptr: *const f32,
+    width: u32,
+    height: u32,
+    params: *const MapleAdjustmentParams,
+    curves: *const MapleToneCurves,
+    target_primaries: u32,
+    lut_ptr: *const f32,
+    lut_size: u32,
+    window: *const MapleChainWindow,
+    haze: *const crate::MapleHazeMap,
+    out_ptr: *mut f32,
+) -> i32 {
+    crate::error::catch_panic_rc("maple_apply_chain_and_encode_display_auto_f32", || {
+        let Some(lut) = borrow_lut("apply_chain_and_encode_display_auto_f32", lut_ptr, lut_size)
+        else {
             return 1;
         };
         chain_and_encode_target(
@@ -148,7 +209,8 @@ pub unsafe extern "C" fn maple_apply_chain_and_encode_display_p3_auto_f32(
             height,
             params,
             curves,
-            DisplayEncode::P3Auto {
+            DisplayEncode::Auto {
+                target_primaries,
                 lut,
                 lut_size: lut_size as usize,
             },

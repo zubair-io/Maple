@@ -21,7 +21,7 @@ final class GradientCatalogTests: XCTestCase {
         // Light
         .exposure, .brightness, .contrast, .highlights, .shadows, .whites, .blacks,
         // Color
-        .temp, .tint, .vibrance, .saturation,
+        .temp, .tint, .vibrance, .saturation, .richness,
         // Effects (excluding colorGrade which uses hue/sat wheels)
         .clarity, .texture, .dehaze, .vignette, .grain,
         // Detail

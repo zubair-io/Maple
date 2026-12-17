@@ -152,18 +152,21 @@ while IFS= read -r kernel; do
 		continue
 	fi
 
-	# The Auto look stages share libraries with the fused sRGB gamma + look
+	# Display encode and Auto share libraries with the fused sRGB gamma + look
 	# pass; validate each file inside the module gamma_look.rs assembles it into.
 	look_module=()
 	case "$base" in
+	display_gamut_lib.wgsl | display_encode.wgsl)
+		look_module=("$COLOR_MATRICES" "$WGSL_DIR/display_gamut_lib.wgsl" "$WGSL_DIR/display_encode.wgsl")
+		;;
 	auto_profile_curve_lib.wgsl | auto_profile_curve.wgsl)
-		look_module=("$COLOR_MATRICES" "$WGSL_DIR/auto_profile_curve_lib.wgsl" "$WGSL_DIR/auto_profile_curve.wgsl")
+		look_module=("$COLOR_MATRICES" "$WGSL_DIR/display_gamut_lib.wgsl" "$WGSL_DIR/auto_profile_curve_lib.wgsl" "$WGSL_DIR/auto_profile_curve.wgsl")
 		;;
 	residual_lut_lib.wgsl | residual_lut.wgsl)
 		look_module=("$WGSL_DIR/residual_lut_lib.wgsl" "$WGSL_DIR/residual_lut.wgsl")
 		;;
 	gamma_look.wgsl)
-		look_module=("$COLOR_MATRICES" "$WGSL_DIR/auto_profile_curve_lib.wgsl" "$WGSL_DIR/residual_lut_lib.wgsl" "$WGSL_DIR/gamma_look.wgsl")
+		look_module=("$COLOR_MATRICES" "$WGSL_DIR/display_gamut_lib.wgsl" "$WGSL_DIR/auto_profile_curve_lib.wgsl" "$WGSL_DIR/residual_lut_lib.wgsl" "$WGSL_DIR/gamma_look.wgsl")
 		;;
 	esac
 	if [[ ${#look_module[@]} -gt 0 ]]; then

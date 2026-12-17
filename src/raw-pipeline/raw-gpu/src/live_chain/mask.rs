@@ -63,8 +63,9 @@ pub(super) mod bit {
     pub(in crate::live_chain) const POST_DCP_HIGHLIGHT: u32 = 1 << 24;
     pub(in crate::live_chain) const CREATIVE_GAIN: u32 = 1 << 25;
     pub(super) const P3_AUTO: u32 = 1 << 26;
+    pub(super) const RICHNESS: u32 = 1 << 27;
 
-    pub(super) const ALL: [u32; 27] = [
+    pub(super) const ALL: [u32; 28] = [
         CAPTURE_SHARPENING,
         WHITE_BALANCE,
         SCENE_TONE,
@@ -92,6 +93,7 @@ pub(super) mod bit {
         POST_DCP_HIGHLIGHT,
         CREATIVE_GAIN,
         P3_AUTO,
+        RICHNESS,
     ];
 }
 
@@ -227,6 +229,11 @@ pub(crate) fn active_mask(inputs: &FullChainInputs) -> u32 {
     }
     if !color_curves_is_identity(&inputs.color_curves) {
         m |= bit::COLOR_CURVES;
+    }
+    // Richness selects the fused gamma pipeline only when Auto hasn't
+    // already selected it. Further ticks only change its uniform.
+    if inputs.richness_is_active() && m & (bit::PROFILE_CURVE | bit::RESIDUAL_LUT) == 0 {
+        m |= bit::RICHNESS;
     }
     if p3_auto_is_active(inputs) {
         m |= bit::P3_AUTO;

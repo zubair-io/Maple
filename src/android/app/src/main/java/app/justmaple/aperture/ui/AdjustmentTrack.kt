@@ -19,6 +19,7 @@ internal fun adjustmentTrack(field: AdjustmentField, alpha: Float = 1f): Brush {
             "tint" -> SliderGradients.tint
             "vibrance" -> SliderGradients.vibrance
             "saturation" -> SliderGradients.saturation
+            "richness" -> SliderGradients.richness
             "clarity" -> SliderGradients.clarity
             "texture" -> SliderGradients.texture
             "dehaze" -> SliderGradients.dehaze

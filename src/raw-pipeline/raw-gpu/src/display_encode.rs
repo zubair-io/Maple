@@ -50,6 +50,12 @@ use crate::chain::Pass;
 use crate::context::GpuContext;
 use crate::spatial::encode_simple;
 
+pub(crate) const DISPLAY_ENCODE: &str = concat!(
+    include_str!("display_gamut_lib.wgsl"),
+    "\n",
+    include_str!("display_encode.wgsl"),
+);
+
 /// `repr(C)` params uniform shared by the WGSL kernel (`display_encode.wgsl`).
 /// `count` is the RGBA pixel count; `target_primaries` selects the matrix
 /// (0 = sRGB, 1 = Display P3 per #1337); `_pad*` round the struct to 16 bytes.

@@ -80,6 +80,7 @@ pub fn render_from_scene_linear(
     });
     // No per-pixel Look pass — #443 retired the static Look LUT (see
     // `render_from_raw_with_quality`); Auto Profile owns view-shaping.
+    crate::view::richness::apply(&mut scene, model.richness);
     let bytes = stage("synth_dither_and_quantize", || {
         encode::dither_and_quantize(&mut scene)
     });
@@ -209,6 +210,7 @@ pub fn render_from_scene_linear_with_chain(
     });
     // No per-pixel Look pass — #443 retired the static Look LUT (see
     // `render_from_raw_with_quality`); Auto Profile owns view-shaping.
+    crate::view::richness::apply(&mut scene, model.richness);
     let bytes = stage("synth_dither_and_quantize", || {
         encode::dither_and_quantize(&mut scene)
     });

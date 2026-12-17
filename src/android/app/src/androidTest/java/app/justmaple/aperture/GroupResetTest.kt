@@ -54,18 +54,23 @@ class GroupResetTest {
                 model.attribute("crs:ConvertToGrayscale", "True")
                 model.setField("exposure", .7f)
                 model.setField("vibrance", 20f)
+                model.setField("richness", -75f)
                 model.commitGesture()
                 assertEquals(.7f, model.state.value.values.getValue("exposure"), .001f)
                 assertEquals(20f, model.state.value.values.getValue("vibrance"), .001f)
+                assertEquals(-75f, model.state.value.values.getValue("richness"), .001f)
             }
             awaitSaved()
             compose.onNodeWithText("Color").performClick()
             compose.onNodeWithText("Reset Color").performClick()
             assertSaved("crs:ConvertToGrayscale", null, "vibrance", 0f)
+            assertSaved("papp:Richness", null, "richness", 0f)
             compose.runOnIdle { model.undo() }
             assertSaved("crs:ConvertToGrayscale", "True", "vibrance", 20f)
+            assertSaved("papp:Richness", "-75", "richness", -75f)
             compose.runOnIdle { model.redo() }
             assertSaved("crs:ConvertToGrayscale", null, "vibrance", 0f)
+            assertSaved("papp:Richness", null, "richness", 0f)
 
             val film = FilmCatalog.all.first().id
             compose.runOnIdle {

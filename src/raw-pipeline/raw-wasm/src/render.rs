@@ -408,7 +408,7 @@ pub fn render_bytes_sized(
 /// sRGB→linear→Rec.2020 conversion of the already browser-decoded pixels
 /// (`decodeNonRawToSceneLinearF32` on the Web side), packed f32 RGBA,
 /// row-major, 4 lanes/pixel, alpha ignored — the same layout
-/// `apply_scene_linear_chain_f32` / `encode_display_srgb_f32` already
+/// `apply_scene_linear_chain_f32` / `encode_display_richness_f32` already
 /// document and that `RenderActor.renderPreview`'s non-RAW branch feeds on
 /// Apple (there via `decodeSceneLinearNonRaw` + CoreImage instead of a
 /// browser canvas, same colour math).
@@ -440,8 +440,14 @@ pub fn develop_non_raw(
     let chained =
         raw_core::pipeline::apply_scene_linear_chain_f32(in_f32_rgba, width, height, &model, &opts)
             .map_err(|e| JsError::new(&e.to_string()))?;
-    let encoded = raw_core::pipeline::encode_display_srgb_f32(&chained, width, height)
-        .map_err(|e| JsError::new(&e.to_string()))?;
+    let encoded = raw_core::pipeline::encode_display_richness_f32(
+        &chained,
+        width,
+        height,
+        raw_core::view::encode::TargetPrimaries::Srgb,
+        model.richness,
+    )
+    .map_err(|e| JsError::new(&e.to_string()))?;
 
     // Pack sRGB-gamma-encoded f32 [0,1] RGBA -> u8 RGB (drop alpha), matching
     // every other entry in this file's `MapleRender.rgb` contract.

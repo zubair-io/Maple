@@ -323,23 +323,26 @@ describe('EditorStateService', () => {
       svc.commit();
       svc.setArmedDisplayValue(1.5);
 
-      const ok = svc.applyPreset(preset({ contrast: -50, saturation: -100 }));
+      const ok = svc.applyPreset(preset({ contrast: -50, saturation: -100, richness: 85 }));
       expect(ok).toBe(true);
 
       const after = lib.adjustmentFor(ID)();
       expect(after.contrast).toBe(-50);
       expect(after.saturation).toBe(-100);
+      expect(after.richness).toBe(85);
       expect(after.exposure).toBeCloseTo(1.5, 9);
 
       svc.undo();
       const undone = lib.adjustmentFor(ID)();
       expect(undone.contrast).toBe(0);
       expect(undone.saturation).toBe(0);
+      expect(undone.richness).toBe(0);
       expect(undone.exposure).toBeCloseTo(1.5, 9);
 
       svc.redo();
       expect(lib.adjustmentFor(ID)().contrast).toBe(-50);
       expect(lib.adjustmentFor(ID)().saturation).toBe(-100);
+      expect(lib.adjustmentFor(ID)().richness).toBe(85);
     });
 
     it('clamps out-of-range numeric values to the generated range', () => {
@@ -380,6 +383,7 @@ describe('EditorStateService', () => {
         exposure: 2,
         contrast: 40,
         saturation: -30,
+        richness: -100,
         sharpenAmount: 120,
         profile: 'Neutral',
         whiteBalancePreset: 'Custom',
@@ -438,11 +442,9 @@ describe('EditorStateService', () => {
 
   describe('tool catalog', () => {
     it('verifies tool registry configuration', () => {
-      // 26 + mask (#1541) + geometry (#3410) + captureSharpen (#3414)
-      // + defringe (#3411) + heal (#3409).
-      expect(ALL_TOOLS.length).toBe(31);
+      expect(ALL_TOOLS.length).toBe(32);
       expect(TOOLS_IN_GROUP.light.length).toBe(7);
-      expect(TOOLS_IN_GROUP.color.length).toBe(6);
+      expect(TOOLS_IN_GROUP.color.length).toBe(7);
       expect(TOOLS_IN_GROUP.effects.length).toBe(7);
       // Detail gained lensCorrections (#2231): 5 → 6, then geometry (#3410),
       // captureSharpen (#3414), defringe (#3411) and heal (#3409).
@@ -452,7 +454,8 @@ describe('EditorStateService', () => {
       // Geometry (#3410) and Defringe (#3411) are wired: their sliders write
       // real model fields, even though the drag bar has no primary among
       // them. Heal (#3409), like crop and mask, has no drag-bar field at all.
-      expect(wired.length).toBe(28);
+      expect(wired.length).toBe(29);
+      expect(isWired('richness')).toBe(true);
       expect(isWired('captureSharpen')).toBe(true);
       expect(isWired('heal')).toBe(false);
       expect(isWired('vignette')).toBe(true);

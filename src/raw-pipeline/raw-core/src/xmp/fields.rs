@@ -91,6 +91,7 @@ pub(super) fn set_field(
         "crs:PerspectiveY" => m.perspective_y = v()?,
         "crs:Vibrance" => m.vibrance = v()?,
         "crs:Saturation" => m.saturation = v()?,
+        "papp:Richness" => m.richness = v()?,
         "crs:Clarity2012" => m.clarity = v()?,
         "crs:Texture" => m.texture = v()?,
         "crs:Sharpness" => m.sharpen_amount = v()?,

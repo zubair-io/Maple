@@ -1,5 +1,6 @@
 import XCTest
 @testable import MapleCore
+@testable import MapleFormats
 
 final class AdjustmentModelTests: XCTestCase {
 
@@ -95,6 +96,43 @@ final class AdjustmentModelTests: XCTestCase {
         let xml = xmp(attrs: #"crs:Vibrance="75""#)
         let (m, _) = try XMPParser.parse(xml)
         XCTAssertEqual(m.vibrance, 75)
+    }
+
+    func testRichnessDefaultsForLegacyJSONAndClampsToSliderUnits() throws {
+        let source = AdjustmentModel(richness: 123)
+        XCTAssertEqual(source.richness, 100)
+        XCTAssertTrue(source.isVisuallyEditedBeyondWhiteBalance)
+        var legacy = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(source))
+            as? [String: Any])
+        XCTAssertEqual(legacy.removeValue(forKey: "richness") as? Double, 100)
+        let old = try JSONSerialization.data(withJSONObject: legacy)
+        XCTAssertEqual(try JSONDecoder().decode(AdjustmentModel.self, from: old), .default)
+        XCTAssertEqual(AdjustmentModel(richness: -123).richness, -100)
+        XCTAssertEqual(AdjustmentModel(richness: .nan).richness, 0)
+    }
+
+    func testRichnessSidecarRoundTripAndReset() async throws {
+        let url = FileManager.default.temporaryDirectory
+            .appendingPathComponent(UUID().uuidString).appendingPathExtension("dng")
+        let sidecar = SidecarPath.sidecarURL(for: url)
+        defer { try? FileManager.default.removeItem(at: sidecar) }
+        let store = XMPSidecarStore(rawURL: url)
+        let cases: [(Double, Double)] = [
+            (-100, -100), (-37.25, -37.25), (100, 100),
+            (-0.125, -0.13), (0.125, 0.13), (-0.005, -0.01), (0.005, 0.01),
+            (0.004, 0), (-0.004, 0), (25, 25), (0, 0),
+        ]
+        for (amount, expected) in cases {
+            let existing = try await store.existingSidecarXML(at: sidecar)
+            try await store.writeSidecar(
+                model: AdjustmentModel(richness: amount), culling: CullingState(),
+                existingXML: existing, at: sidecar, durable: true
+            )
+            let xml = try String(contentsOf: sidecar, encoding: .utf8)
+            let (read, _) = try await XMPSidecarStore(rawURL: url).load()
+            XCTAssertEqual(read.richness, expected)
+            XCTAssertEqual(xml.contains("papp:Richness="), expected != 0)
+        }
     }
 
     func testParseDehaze() throws {

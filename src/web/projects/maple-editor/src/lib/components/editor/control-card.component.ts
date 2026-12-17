@@ -66,7 +66,7 @@ import { subParamsFor } from '../../editor/tool-sub-param';
  *  panel instead). */
 const SLIDER_TOOLS: Partial<Record<ToolGroup, readonly ToolId[]>> = {
   light: ['exposure', 'brightness', 'contrast', 'highlights', 'shadows', 'whites', 'blacks'],
-  color: ['temp', 'tint', 'vibrance', 'saturation'],
+  color: ['temp', 'tint', 'vibrance', 'saturation', 'richness'],
   effects: ['clarity', 'texture', 'dehaze', 'vignette', 'grain'],
   detail: ['sharpen', 'noise', 'colorNR'],
 };

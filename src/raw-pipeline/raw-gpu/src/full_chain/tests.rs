@@ -518,3 +518,22 @@ fn absent_look_omits_curve_and_lut_passes_independently() {
         "an absent LUT must omit exactly its own pass"
     );
 }
+
+#[test]
+fn richness_full_chain_matches_after_auto_and_omits_zero() {
+    let input = scene_linear_rgba(8, 8);
+    let mut case = mild_case();
+    let base = case.gpu_inputs_for(&input);
+    let count = build_full_chain_passes(&base, [0.0; 3]).len();
+    let plain = cpu_oracle(&input, 8, 8, &case);
+    for richness in [-100.0, 100.0] {
+        case.model.richness = richness;
+        let inputs = case.gpu_inputs_for(&input);
+        assert_eq!(build_full_chain_passes(&inputs, [0.0; 3]).len(), count + 1);
+        let cpu = cpu_oracle(&input, 8, 8, &case);
+        assert!(max_abs_diff(&cpu, &plain) > 0.01);
+        let gpu = run_gpu_chain(&input, 8, 8, &inputs);
+        let diff = max_abs_diff(&gpu, &cpu);
+        assert!(diff < FULL_CHAIN_BUDGET, "Richness {richness}: {diff:e}");
+    }
+}

@@ -151,7 +151,7 @@ pub(crate) fn resolve_target_color_space(requested: Option<&str>) -> &str {
 }
 
 /// Build the `AdjustmentModel` for `WebLiveSession::render_with_params` from a
-/// flat 19-scalar parameter slice (#4736), starting from default kept-prefix
+/// flat 20-scalar parameter slice (#4736), starting from default kept-prefix
 /// fields with `sharpen_amount` and `nr_color` zeroed to match the stripped prefix.
 #[cfg(any(target_arch = "wasm32", test))]
 pub(crate) fn model_from_live_params(params: &[f32]) -> Result<AdjustmentModel, String> {
@@ -183,6 +183,8 @@ pub(crate) fn model_from_live_params(params: &[f32]) -> Result<AdjustmentModel, 
         grain_amount: params[16],
         grain_size: params[17],
         grain_roughness: params[18],
+        // Older workers can still send the original 19 lanes.
+        richness: params.get(19).copied().unwrap_or_default(),
         sharpen_amount: 0.0,
         nr_color: 0.0,
         ..AdjustmentModel::default()
@@ -272,9 +274,12 @@ mod primaries_tests {
         assert!(super::model_from_live_params(&[0.0; 18]).is_err());
         let params = [
             0.5, 1.0, 10.0, -15.0, 20.0, 5.0, -5.0, 12.0, 8.0, 5200.0, 4.0, 15.0, 10.0, 5.0, -10.0,
-            50.0, 0.0, 25.0, 50.0,
+            50.0, 0.0, 25.0, 50.0, -37.0,
         ];
-        let rev = super::model_from_live_params(&params).expect("19 params valid");
+        let old = super::model_from_live_params(&params[..19]).expect("legacy params valid");
+        assert_eq!(old.richness, 0.0);
+        let rev = super::model_from_live_params(&params).expect("20 params valid");
+        assert_eq!(rev.richness, -37.0);
         assert_eq!(
             (rev.exposure, rev.temperature, rev.tint),
             (0.5, 5200.0, 4.0)

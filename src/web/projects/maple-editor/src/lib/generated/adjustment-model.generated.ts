@@ -306,6 +306,8 @@ export interface GeneratedAdjustmentModel {
   colorCurveSatVsSat: ToneCurve;
   /** Oklab Sat vs Luma secondary curve (#5041, `papp:ColorCurveSatVsLuma`). Normalized Oklab chroma axis (C / 0.32); y = 0.5 is neutral (1x L, full range [0.7x, 1.3x]). Identity (empty) by default. */
   colorCurveSatVsLuma: ToneCurve;
+  /** Richness — signed inverse-color blend up to 30%. XMP key `papp:Richness`. Range: [-100.0, 100.0]. */
+  richness: number;
 }
 
 /** Canonical raw-core defaults, generated from `ADJUSTMENT_SCHEMA`. */
@@ -444,6 +446,7 @@ export function defaultGeneratedAdjustmentModel(): GeneratedAdjustmentModel {
     colorCurveLumaVsSat: { points: [] },
     colorCurveSatVsSat: { points: [] },
     colorCurveSatVsLuma: { points: [] },
+    richness: 0.0,
   };
 }
 

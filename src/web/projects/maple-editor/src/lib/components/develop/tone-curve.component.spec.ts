@@ -11,7 +11,7 @@
 // It also pins the render-tick bound the ticket asks for: a burst of
 // `pointermove` events inside one animation frame must NOT produce one model
 // write each. That is the property that keeps a drag off the WASM boundary
-// per mouse-move (`render(xmp)` cannot ride the 19-scalar fast path for a
+// per mouse-move (`render(xmp)` cannot ride the scalar fast path for a
 // curve edit — see `image-canvas.live-params.ts`).
 
 import { TestBed } from '@angular/core/testing';

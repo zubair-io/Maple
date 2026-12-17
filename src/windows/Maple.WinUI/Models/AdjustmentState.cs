@@ -101,6 +101,7 @@ namespace Maple.WinUI.Models
         // --- Presence / color ---
         public double Vibrance = 0.0;
         public double Saturation = 0.0;
+        public double Richness = 0.0;
         public double Clarity = 0.0;
         public double Texture = 0.0;
         public double Dehaze = 0.0;

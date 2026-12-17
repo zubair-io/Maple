@@ -229,19 +229,25 @@ describe('handleEditorKeydown (epic #1807 slice 5 parity)', () => {
     expect(shell.onGroupChange).toHaveBeenCalledWith('detail');
   });
 
+  it('] cycles from Saturation to Richness', () => {
+    shell.editorState.armedTool.set('saturation');
+    dispatch(makeKeyEvent(']'));
+    expect(shell.onToolChange).toHaveBeenCalledWith('richness');
+  });
+
   it(']  never cycles onto hsl while Black & White is On (#276)', () => {
     shell.editorState.currentAdjustment = () => ({ blackWhite: 'On' });
-    shell.editorState.armedTool.set('saturation'); // color group, just before hsl
+    shell.editorState.armedTool.set('richness'); // color group, just before hsl
     dispatch(makeKeyEvent(']'));
     expect(shell.onToolChange).toHaveBeenCalledTimes(1);
-    // Next after saturation in the full list would be hsl — with B&W on it
+    // Next after richness in the full list would be hsl — with B&W on it
     // must skip straight to bwMix.
     expect(shell.onToolChange.mock.calls[0][0]).toBe('bwMix');
   });
 
   it(']  cycles onto hsl normally while Black & White is Off', () => {
     shell.editorState.currentAdjustment = () => ({ blackWhite: 'Off' });
-    shell.editorState.armedTool.set('saturation');
+    shell.editorState.armedTool.set('richness');
     dispatch(makeKeyEvent(']'));
     expect(shell.onToolChange.mock.calls[0][0]).toBe('hsl');
   });

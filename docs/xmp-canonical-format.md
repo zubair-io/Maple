@@ -179,6 +179,7 @@ The schema's single source of truth is `ADJUSTMENT_SCHEMA` in `src/raw-pipeline/
 | `papp:ToneCurveMode`                      | `toneCurveMode`                      | `PerChannel` \| `RatioPreserving` | `PerChannel`          |
 | `crs:Vibrance`                            | `vibrance`                           | −100 – 100                        | 0                     |
 | `crs:Saturation`                          | `saturation`                         | −100 – 100                        | 0                     |
+| `papp:Richness`                           | `richness`                           | −100 – 100                        | 0                     |
 | `crs:Clarity2012`                         | `clarity`                            | −100 – 100                        | 0                     |
 | `crs:Texture`                             | `texture`                            | −100 – 100                        | 0                     |
 | `crs:Dehaze`                              | `dehaze`                             | −100 – 100                        | 0                     |

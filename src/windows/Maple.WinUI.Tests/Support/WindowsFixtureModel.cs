@@ -78,6 +78,7 @@ namespace Maple.WinUI.Tests.Support
             ParametricHighlightSplit = 80,
             Vibrance = 15,
             Saturation = -10,
+            Richness = -37.25,
             Clarity = 20,
             Texture = 7,
             Dehaze = 5,

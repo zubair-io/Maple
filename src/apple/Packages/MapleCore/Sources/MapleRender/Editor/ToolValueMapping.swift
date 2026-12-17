@@ -20,6 +20,7 @@ public enum ToolValueMapping {
     case .exposure: return -4.0...4.0  // EV
     case .temp: return 2000...12000  // K
     case .tint: return AdjustmentModel.tintRange  // ±150, ACR's crs:Tint span (#1870)
+    case .richness: return AdjustmentModel.richnessRange
     case .brightness,
       .contrast, .highlights, .shadows, .whites, .blacks,
       .vibrance, .saturation,
@@ -122,6 +123,7 @@ public enum ToolValueMapping {
     case .tint: return model.tint
     case .vibrance: return model.vibrance
     case .saturation: return model.saturation
+    case .richness: return model.richness
     case .clarity: return model.clarity
     case .texture: return model.texture
     case .dehaze: return model.dehaze
@@ -187,6 +189,7 @@ public enum ToolValueMapping {
     case .tint: model.tint = value
     case .vibrance: model.vibrance = value
     case .saturation: model.saturation = value
+    case .richness: model.richness = value
     case .clarity: model.clarity = value
     case .texture: model.texture = value
     case .dehaze: model.dehaze = value

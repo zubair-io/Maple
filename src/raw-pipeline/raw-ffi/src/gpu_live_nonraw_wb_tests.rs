@@ -98,6 +98,7 @@ fn cpu_params_nonraw() -> MapleAdjustmentParams {
         blacks: 0.0,
         vibrance: 0.0,
         saturation: 0.0,
+        richness: 0.0,
         clarity: 0.0,
         texture: 0.0,
         nr_luminance: 0.0,

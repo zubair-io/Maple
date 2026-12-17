@@ -97,6 +97,10 @@ extension XMPSerializer {
     if model.brightness != 0 {
       attrs.append(("papp:Brightness", fmtNum(model.brightness)))
     }
+    // Omit values that round to zero at the sidecar's two-decimal precision.
+    if (model.richness * 100).rounded() != 0 {
+      attrs.append(("papp:Richness", fmtNum(model.richness)))
+    }
     // Parametric tone-curve region sliders (#365) — Lightroom-compatible
     // PV2012 `crs:` keys, emit only when non-default (0) so sidecars
     // written before the tone-curve widget existed stay byte-identical.

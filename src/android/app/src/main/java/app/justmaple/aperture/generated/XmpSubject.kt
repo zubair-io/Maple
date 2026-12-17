@@ -129,6 +129,7 @@ object XmpSubject {
         "papp:Look",
         "papp:Profile",
         "papp:RetouchFrameVersion",
+        "papp:Richness",
         "papp:ToneCurveMode",
         "papp:WbAlgorithmVersion",
         "papp:WbMethod",

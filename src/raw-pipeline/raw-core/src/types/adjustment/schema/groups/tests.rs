@@ -160,6 +160,7 @@ fn all_struct_field_names() -> Vec<&'static str> {
         color_curve_luma_vs_sat: _,
         color_curve_sat_vs_sat: _,
         color_curve_sat_vs_luma: _,
+        richness: _,
     } = AdjustmentModel::default();
 
     vec![
@@ -305,6 +306,7 @@ fn all_struct_field_names() -> Vec<&'static str> {
         "color_curve_luma_vs_sat",
         "color_curve_sat_vs_sat",
         "color_curve_sat_vs_luma",
+        "richness",
     ]
 }
 

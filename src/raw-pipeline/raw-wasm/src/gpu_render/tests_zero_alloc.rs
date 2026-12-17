@@ -70,6 +70,7 @@ fn render_chain_to_f32_second_render_is_zero_alloc() {
         },
         vibrance: 0.0,
         saturation: 0.0,
+        richness: 62.0,
         clarity: 0.0,
         texture: 0.0,
         dehaze: 0.0,

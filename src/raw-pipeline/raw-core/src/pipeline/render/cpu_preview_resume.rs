@@ -41,7 +41,7 @@ macro_rules! classify_model {
 classify_model! {
     detail: [sharpen_amount, nr_luminance, nr_color],
     view_tail: [
-        contrast, whites, grain_amount, grain_size, grain_roughness, film_look,
+        contrast, whites, richness, grain_amount, grain_size, grain_roughness, film_look,
         film_strength, split_tone_shadow_hue, split_tone_shadow_saturation,
         split_tone_highlight_hue, split_tone_highlight_saturation, split_tone_balance,
         color_grade_shadow_luminance, color_grade_midtone_hue,

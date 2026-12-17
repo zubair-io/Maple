@@ -68,9 +68,7 @@ pub fn run(
     raw_core::view::agx::apply(&mut img, model.contrast, model.whites);
     raw_core::view::encode::rec2020_to_srgb(&mut img);
     raw_core::view::encode::srgb_gamma_encode(&mut img);
-    // No per-pixel Look pass: #443 retired the static Look LUT, matching
-    // `render_from_raw_with_quality`'s view-tail (Auto Profile owns
-    // view-shaping). `tile` previews still match `batch` / live FFI.
+    raw_core::view::richness::apply(&mut img, model.richness);
     let u8_bytes = raw_core::view::encode::dither_and_quantize(&mut img);
     let png = raw_core::png::encode(w, h, &u8_bytes)?;
     std::fs::write(out, png)?;

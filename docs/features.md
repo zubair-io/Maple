@@ -118,7 +118,7 @@ The Android editor's Light → Tone Curve panel edits both point-curve families 
 
 ### Color
 
-- `vibrance`, `saturation`: −100 … 100.
+- **Vibrance**, **Saturation** and **Richness** range from −100 to +100. Richness starts at 0. Drag left to mute the finished color or right to enrich it. Both ends apply a 30% blend. A setting of −17 gives about 5% muting. Reset to return to 0.
 - **HSL**: eight bands (red, orange, yellow, green, aqua, blue, purple, magenta) × hue / saturation / luminance = 24 sliders, each −100 … 100.
 - **Black & white**: `blackWhite` (`Off` / `On`) plus eight `grayMixer*` weights. Turning it on routes the same eight-band stage into a monochrome path and makes the 24 HSL sliders inert.
 - **Color grading**: four wheels. Shadows and highlights use the `splitToneShadowHue`/`Saturation` and `splitToneHighlightHue`/`Saturation` pairs (hue 0–360°, saturation 0–100); midtone and global have their own hue/saturation; all four zones have a luminance offset (−100 … 100); `splitToneBalance` warps the tonal axis. `colorGradeBlending` (0–100, default 100) and the shadow and highlight pivots `colorGradeShadowEdge` / `colorGradeHighlightEdge` set how the three zones overlap; the panel draws the resulting weights as a strip with draggable pivot handles on Apple, Web and Windows.

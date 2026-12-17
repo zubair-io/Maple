@@ -176,6 +176,7 @@ export const CAPABILITY_REGISTRY: readonly CapabilityRecord[] = [
     fields: [
       'vibrance',
       'saturation',
+      'richness',
       'hue_adjustment_red',
       'hue_adjustment_orange',
       'hue_adjustment_yellow',

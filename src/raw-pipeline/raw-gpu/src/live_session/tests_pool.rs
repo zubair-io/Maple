@@ -525,3 +525,34 @@ fn p3_auto_ticks_reuse_the_session_headroom_and_are_zero_alloc() {
     assert!(holder.is_empty(), "the restore pass must take the plane");
     assert_ne!(outputs[0], outputs[2], "an exposure tick must move pixels");
 }
+
+#[test]
+fn richness_ticks_reuse_fused_look_pool_and_update_pixels() {
+    let ctx = GpuContext::new_blocking().expect("gpu context");
+    let input = scene_linear_rgba(8, 8);
+    let cancel = CancelToken::new();
+    for target_primaries in [0, 1] {
+        let case = neutral_case();
+        let session = LiveSession::new(&ctx, &input, 8, 8).expect("session");
+        let render = |richness| {
+            let inputs = FullChainInputs {
+                target_primaries,
+                richness,
+                ..case.gpu_inputs_for(&input)
+            };
+            session
+                .render_to_buffer(&ctx, &inputs, &cancel)
+                .unwrap()
+                .unwrap()
+        };
+        let neutral = render(0.0);
+        let warm = session.pool_alloc_count(&ctx);
+        let muted = render(-100.0);
+        let richer = render(100.0);
+        assert_ne!(muted, neutral);
+        assert_ne!(richer, neutral);
+        assert_ne!(muted, richer);
+        assert_eq!(neutral, render(0.0));
+        assert_eq!(session.pool_alloc_count(&ctx), warm);
+    }
+}

@@ -71,6 +71,7 @@ const ABSOLUTE_FIELDS: &[&str] = &[
     "display_tone_curve_blue",
     "vibrance",
     "saturation",
+    "richness",
     "hue_adjustment_red",
     "hue_adjustment_orange",
     "hue_adjustment_yellow",
@@ -202,6 +203,8 @@ mod tests {
         );
         assert_eq!(transfer_mode("temperature"), Some(TransferMode::Relative));
         assert_eq!(transfer_mode("tint"), Some(TransferMode::Relative));
+        assert!(AdjustmentGroup::Color.fields().contains(&"richness"));
+        assert_eq!(transfer_mode("richness"), Some(TransferMode::Absolute));
         assert_eq!(transfer_mode("crop"), Some(TransferMode::AssetRelative));
         assert_eq!(transfer_mode("unknown_future_field"), None);
         assert_eq!(

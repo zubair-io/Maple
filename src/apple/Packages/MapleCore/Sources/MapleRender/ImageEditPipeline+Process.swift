@@ -119,7 +119,8 @@ extension ImageEditPipeline {
     // path) — CoreImage then does its own coherent Rec.2020→canvas
     // conversion.
     return encodeDisplayViaFFI(
-      chained, targetPrimaries: targetPrimariesOverride ?? CanvasColorSpace.current
+      chained, targetPrimaries: targetPrimariesOverride ?? CanvasColorSpace.current,
+      richness: Float(model.richness)
     ) ?? chained
   }
 
@@ -174,8 +175,7 @@ extension ImageEditPipeline {
     // format's primaries; when nil, the encode follows the canvas
     // (`DisplayEncodePlan.resolve`). A caller that is about to composite
     // a film-look cube on the result MUST pass `.srgb` here whenever its
-    // lattice is active, which also keeps an Auto render on the sRGB
-    // encode + cube route.
+    // lattice is active.
     targetPrimariesOverride: CanvasColorSpace? = nil
   ) -> CIImage {
     let scaled = Self.prescaleForDisplay(decoded, targetSize: targetSize)
@@ -196,10 +196,9 @@ extension ImageEditPipeline {
     // and the chain cache key.
     let _ = decodedAtModel
     let frame = wbFrame
-    // #4741: on a P3 target the Auto tail runs inside the encode, so the
-    // wide gamut survives; an sRGB target keeps the encode + cube route.
     let encodePlan = DisplayEncodePlan.resolve(
-      requested: targetPrimariesOverride ?? CanvasColorSpace.current, profileLUT: profileLUT)
+      requested: targetPrimariesOverride ?? CanvasColorSpace.current,
+      profileLUT: profileLUT, richness: model.richness)
     let decodedTemp = asShot?.temperature ?? 6500.0
     let decodedTint = asShot?.tint ?? 0.0
     if let asShot {
@@ -216,11 +215,8 @@ extension ImageEditPipeline {
     // chain and the encode any more (#1043 retired the intervening
     // Metal sharpen / nr_color kernels), so the only remaining gate is
     // that the #661 `sceneLinearChainCache` would MISS anyway (a HIT
-    // there is strictly cheaper: it skips the FFI entirely). Bounded to
-    // On success, the Auto Profile cube (if any) is the ONLY remaining step
-    // — it applies AFTER the encode either way, fused or not, so
-    // applying it here to `fusedEncoded` matches
-    // `applyAutoCubeIfEncoded`'s success branch exactly.
+    // there skips the scene chain). Apply any remaining CoreImage cube
+    // only after a successful encode.
     if !Self.fusedChainEncodeDisabled {
       let extent = scaled.extent
       let w = Int(extent.width.rounded())
@@ -246,11 +242,8 @@ extension ImageEditPipeline {
             noiseProfile: noiseProfile,
             iso: iso,
             readbackCacheAnchor: targetSize != nil ? decoded : nil,
-            // #3190: the Auto cube is fit in sRGB, so it only ever
-            // follows an sRGB encode; on P3 the tail runs inside the
-            // encode instead (#4741).
             targetPrimaries: encodePlan.target,
-            p3Auto: encodePlan.p3Auto
+            autoLattice: encodePlan.autoLattice
           )
         {
           return AutoProfileLUT.apply(encodePlan.cube, to: fusedEncoded)
@@ -304,9 +297,8 @@ extension ImageEditPipeline {
     // to match, so:
     //   * Neutral is gamut-correct (no green clip), matching the CLI, and
     //     honors `CanvasColorSpace.current` (P3 target when selected).
-    //   * Auto on an sRGB target: the cube below applies on its matching
-    //     sRGB-encoded domain (it is fit in sRGB). Auto on a P3 target:
-    //     the tail runs inside the encode and no cube follows (#4741). A
+    //   * Auto is fit in sRGB. For P3 (#4741) or active Richness, the
+    //     encode runs Auto first and there is no cube to apply below. A
     //     caller compositing a film-look cube afterward (also sRGB-baked)
     //     pins the sRGB route via `targetPrimariesOverride`.
     //   * the canvas raster (`createCGImage(displayP3)`) converts
@@ -314,16 +306,9 @@ extension ImageEditPipeline {
     //     clips, whether the buffer was already P3 (a no-op convert) or
     //     still sRGB.
     let encoded = encodeDisplayViaFFI(
-      chained, targetPrimaries: encodePlan.target, p3Auto: encodePlan.p3Auto)
-    // Auto Profile (#812) — the LAST display-space op, matching the CPU
-    // path's `auto_profile` → quantize order. `profileLUT` is a
-    // CIColorCubeWithColorSpace tagged sRGB; on a successful encode its
-    // input is already in that exact space, so CoreImage's cube color
-    // management is a no-op convert. Nil for `Profile::Neutral` — the
-    // canvas then renders the gamut-correct AgX+encode output. The caller
-    // resolves + caches the cube per image via `AutoProfileLUT` so this is
-    // never a per-tick cost.
-    //
+      chained, targetPrimaries: encodePlan.target, richness: Float(model.richness),
+      autoLattice: encodePlan.autoLattice)
+    // At zero Richness, sRGB still uses the cached CoreImage Auto cube.
     // #877 error-path safety: the sRGB cube and the sRGB encode travel
     // together. If the encode FAILED (`encoded == nil`), applying the
     // sRGB-tagged cube to the un-encoded Rec.2020 buffer would be a

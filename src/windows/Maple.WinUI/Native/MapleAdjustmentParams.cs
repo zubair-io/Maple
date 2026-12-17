@@ -140,6 +140,7 @@ namespace Maple.WinUI.Native
         // is read); zero for a sensor-framed whole frame.
         public int nr_grid_origin_x;
         public int nr_grid_origin_y;
+        public float richness;
 
         /// <summary>
         /// Build params from the canonical model, mirroring the Swift reference
@@ -170,6 +171,7 @@ namespace Maple.WinUI.Native
                 blacks = (float)m.Blacks,
                 vibrance = (float)m.Vibrance,
                 saturation = (float)m.Saturation,
+                richness = (float)m.Richness,
                 clarity = (float)m.Clarity,
                 texture = (float)m.Texture,
                 nr_luminance = (float)m.NrLuminance,

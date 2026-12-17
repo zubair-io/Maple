@@ -57,7 +57,8 @@ namespace Maple.WinUI.Services
             m.ColorCurveHueVsLuma.Clear(); m.ColorCurveLumaVsSat.Clear();
             m.ColorCurveSatVsSat.Clear(); m.ColorCurveSatVsLuma.Clear();
             m.Crop = Models.CropState.Identity;   // display-side (#2582), never baked at decode
-            m.Vibrance = 0; m.Saturation = 0; m.Clarity = 0; m.Texture = 0; m.Dehaze = 0;
+            m.Vibrance = 0; m.Saturation = 0; m.Richness = 0;
+            m.Clarity = 0; m.Texture = 0; m.Dehaze = 0;
             m.HueAdjustmentRed = 0; m.HueAdjustmentOrange = 0; m.HueAdjustmentYellow = 0;
             m.HueAdjustmentGreen = 0; m.HueAdjustmentAqua = 0; m.HueAdjustmentBlue = 0;
             m.HueAdjustmentPurple = 0; m.HueAdjustmentMagenta = 0;

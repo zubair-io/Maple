@@ -196,7 +196,7 @@ internal fun displayValue(field: AdjustmentField, value: Float) =
     when (field.name) {
         "temperature" -> "${value.toInt()} K"
         "exposure" -> "${XmpDocument.format(value)} EV"
-        else -> XmpDocument.format(value)
+        else -> XmpDocument.formatField(field, value)
     }
 
 internal fun toolGlyph(field: String): Int =
@@ -212,6 +212,7 @@ internal fun toolGlyph(field: String): Int =
         "tint" -> R.drawable.tool_tint
         "vibrance" -> R.drawable.tool_vibrance
         "saturation" -> R.drawable.tool_saturation
+        "richness" -> R.drawable.tool_richness
         "clarity" -> R.drawable.tool_clarity
         "texture" -> R.drawable.tool_texture
         "dehaze" -> R.drawable.tool_dehaze

@@ -420,6 +420,7 @@ fn render_display_scene_with_context_cancellable(
     let wide_gamut_auto = wide_gamut_auto::engaged(
         target,
         model.profile == Profile::Auto && raw_source.is_some(),
+        model.richness,
     );
     if wide_gamut_auto {
         display_prefix::apply_linear(&mut scene, model, film_lut, ((0, 0), full));
@@ -473,21 +474,18 @@ fn render_display_scene_with_context_cancellable(
         if cancel.is_cancelled() {
             return Err(crate::error::Error::Cancelled);
         }
+    }
+    if (model.profile == Profile::Auto && raw_source.is_some())
+        || crate::view::richness::active(model.richness)
+    {
         wide_gamut_auto::finish_auto_tail(
             &mut scene,
             wide_gamut_auto,
             artifacts.0.as_ref(),
             artifacts.1.as_ref(),
+            model.richness,
         );
     }
-    // The DisplayLookCurve (#371) used to shape pixels here; #443 retired
-    // the static Look LUT and the Auto Profile stage (`view::auto_profile`,
-    // applied above) now owns per-image view-shaping. The `Look` enum
-    // survives only for XMP back-compat (legacy `papp:Look` migrates to
-    // `papp:Profile`), so there is no per-pixel Look pass — quantize (the
-    // caller's, at the caller's depth) plus the geometry tail in
-    // `render::finish` are all that remain.
-    //
     // The buffer is returned at its actual rendered dimensions — `Full`
     // matches the sensor, `Preview` is half-res in both axes (because of
     // `demosaic::half_res`), and Apple/Web consumers handle the resolution

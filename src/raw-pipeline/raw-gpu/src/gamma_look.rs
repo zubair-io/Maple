@@ -1,4 +1,4 @@
-//! The live chain's sRGB gamma encode and Auto Profile look as one pass (#6242).
+//! The live chain's sRGB gamma, Auto Profile and Richness in one pass (#6242, #6612).
 //!
 //! For a RAW shape with fitted Auto artifacts the live chain runs sRGB gamma,
 //! the Auto Profile curve and the residual LUT back to back, all per-pixel.
@@ -29,6 +29,7 @@ const RESIDUAL_LUT_LIB: &str = include_str!("residual_lut_lib.wgsl");
 pub(crate) fn auto_profile_curve_module() -> String {
     [
         COLOR_MATRICES,
+        include_str!("display_gamut_lib.wgsl"),
         AUTO_PROFILE_CURVE_LIB,
         include_str!("auto_profile_curve.wgsl"),
     ]
@@ -42,6 +43,7 @@ pub(crate) fn residual_lut_module() -> String {
 fn gamma_look_module() -> String {
     [
         COLOR_MATRICES,
+        include_str!("display_gamut_lib.wgsl"),
         AUTO_PROFILE_CURVE_LIB,
         RESIDUAL_LUT_LIB,
         include_str!("gamma_look.wgsl"),
@@ -58,20 +60,26 @@ struct Params {
     curve_apply_chroma: u32,
     lut_size: u32,
     opaque_zero: u32,
-    _pad0: u32,
+    richness: f32,
     _pad1: u32,
 }
 
-/// sRGB gamma → (Auto curve) → (residual LUT) in one dispatch, gated exactly
-/// as the live builder gates the separate passes: the look stages only for a
-/// RAW shape with fitted artifacts.
+impl FullChainInputs<'_> {
+    pub(crate) fn richness_is_active(&self) -> bool {
+        self.richness.is_finite() && self.richness != 0.0
+    }
+}
+
+/// sRGB gamma → (Auto curve) → (residual LUT) → (Richness) in one dispatch.
+/// Only RAWs with fitted artifacts take the Auto stages.
 pub(crate) struct GammaLookPass<'a> {
+    richness: f32,
     curve: Option<Cow<'a, [f32]>>,
     lut: Option<(usize, Cow<'a, [f32]>)>,
 }
 
 impl<'a> GammaLookPass<'a> {
-    /// `None` when neither look stage is engaged: the tail is plain sRGB gamma.
+    /// With no look and zero Richness, keep the plain sRGB gamma pass.
     pub(crate) fn new(inputs: &'a FullChainInputs<'_>) -> Option<Self> {
         let is_raw_shape = inputs.input_shape == InputShape::PostDcpRec2020Fp16;
         let curve = (is_raw_shape && profile_curve_is_active(&inputs.profile_curve_flat))
@@ -84,7 +92,16 @@ impl<'a> GammaLookPass<'a> {
                 inputs.residual_lut_data.as_ref().into(),
             )
         });
-        (curve.is_some() || lut.is_some()).then_some(Self { curve, lut })
+        let richness = if inputs.richness_is_active() {
+            inputs.richness
+        } else {
+            0.0
+        };
+        (curve.is_some() || lut.is_some() || richness != 0.0).then_some(Self {
+            richness,
+            curve,
+            lut,
+        })
     }
 }
 
@@ -142,7 +159,7 @@ impl Pass for GammaLookPass<'_> {
             curve_apply_chroma,
             lut_size,
             opaque_zero: 0,
-            _pad0: 0,
+            richness: self.richness,
             _pad1: 0,
         };
         let curve_buf = pool_data_storage(ctx, bytemuck::cast_slice(curve), "gamma-look-curve");
@@ -155,6 +172,44 @@ impl Pass for GammaLookPass<'_> {
             &[src, dst, curve_buf.as_ref(), lut_buf.as_ref()],
             pixel_count,
             "gamma-look",
+        );
+    }
+}
+
+/// Canonical composer only. The live composer applies the same WGSL function
+/// in gamma_look, so dragging Richness adds no extra full-frame dispatch.
+pub(crate) struct RichnessPass(pub(crate) f32);
+
+impl Pass for RichnessPass {
+    fn encode(
+        &self,
+        ctx: &GpuContext,
+        encoder: &mut wgpu::CommandEncoder,
+        src: &wgpu::Buffer,
+        dst: &wgpu::Buffer,
+        dims: (u32, u32),
+    ) {
+        let pipeline = ctx.richness_pipeline.get_or_init(|| {
+            crate::context_pipelines_helpers::compile_source_entry(
+                &ctx.device,
+                "richness",
+                &gamma_look_module(),
+                "main_richness",
+            )
+        });
+        let params = Params {
+            count: dims.0 * dims.1,
+            richness: self.0,
+            ..bytemuck::Zeroable::zeroed()
+        };
+        encode_simple(
+            ctx,
+            encoder,
+            pipeline,
+            bytemuck::bytes_of(&params),
+            &[src, dst],
+            params.count,
+            "richness",
         );
     }
 }

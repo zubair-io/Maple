@@ -30,6 +30,7 @@ describe('displayRange (sourced from generated ADJUSTMENT_RANGES)', () => {
     blacks: [-100, 100],
     vibrance: [-100, 100],
     saturation: [-100, 100],
+    richness: [-100, 100],
     clarity: [-100, 100],
     texture: [-100, 100],
     dehaze: [-100, 100],

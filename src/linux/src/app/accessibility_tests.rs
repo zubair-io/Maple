@@ -138,3 +138,49 @@ fn thumbnail_open_node_survives_the_thumbnail_load() {
     assert!(!app.browse);
     assert_eq!(app.selected.as_ref().unwrap().path, path);
 }
+
+#[test]
+fn accessible_richness_slider_round_trips_editor_units() {
+    use egui::accesskit::{Action, ActionData, ActionRequest, Role};
+    let (_directory, path) = super::tests::fixture();
+    let context = egui::Context::default();
+    context.enable_accesskit();
+    let mut app = MapleApp::from_context(context.clone());
+    app.open_path(path.clone());
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while app.texture.is_none() {
+        frame(&mut app, &context, Vec::new());
+        assert!(Instant::now() < deadline, "photo did not load");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    click(&mut app, &context, "Color");
+    let nodes = frame(&mut app, &context, Vec::new());
+    let (target, slider) = nodes
+        .iter()
+        .find(|(_, node)| node.role() == Role::Slider && node.label() == Some("Richness"))
+        .expect("Richness in Color");
+    assert_eq!(slider.min_numeric_value(), Some(-100.0));
+    assert_eq!(slider.max_numeric_value(), Some(100.0));
+    assert_eq!(slider.numeric_value(), Some(0.0));
+    frame(
+        &mut app,
+        &context,
+        vec![egui::Event::AccessKitActionRequest(ActionRequest {
+            action: Action::SetValue,
+            target: *target,
+            data: Some(ActionData::NumericValue(-75.0)),
+        })],
+    );
+    assert_eq!(app.document.as_ref().unwrap().model.richness, -75.0);
+    app.undo(false);
+    assert_eq!(app.document.as_ref().unwrap().model.richness, 0.0);
+    app.undo(true);
+    app.flush();
+    while app.saving != 0 {
+        frame(&mut app, &context, Vec::new());
+        assert!(Instant::now() < deadline, "save did not finish");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let (_, saved) = crate::sidecar::SidecarStore::open(&path).unwrap();
+    assert_eq!(saved.model.richness, -75.0);
+}
