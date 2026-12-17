@@ -126,8 +126,10 @@
 >
   @if (rustGrid) {
     <maple-rust-grid
+      [folders]="showFolders() ? state.foldersInSelectedFolder() : []"
       [assets]="state.assetsInSelectedFolder()"
       (thumbClick)="onThumbClick($event.asset, $event.event)"
+      (folderClick)="onFolderTileClick($event.folder, $event.event)"
     />
   } @else {
     <cdk-virtual-scroll-viewport
