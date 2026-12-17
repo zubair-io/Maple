@@ -11,6 +11,10 @@ public final class EditorSeedStore {
   public private(set) var assetID: AssetRef.ID?
   public private(set) var image: CGImage?
   public private(set) var isDisplayPreview = false
+  /// The still Preview was showing when it handed the photo over. It stays
+  /// until the RAW is on screen, so the only change the user sees is the
+  /// RAW arriving.
+  private var isHandedOver = false
 
   public init() {}
 
@@ -30,16 +34,22 @@ public final class EditorSeedStore {
     assetID = id
     image = nil
     isDisplayPreview = false
+    isHandedOver = false
   }
 
-  /// A thumbnail arriving after the display preview does not replace it, nor
-  /// one no larger than the still already shown (the one Preview handed
-  /// over): swapping it would flash a softer copy of the same photo. A load
-  /// for an asset no longer open is dropped.
+  /// Show the still Preview handed over for `id`; no later load replaces it.
+  public func adoptHandedOver(_ image: CGImage, for id: AssetRef.ID, isDisplayPreview: Bool) {
+    begin(id)
+    self.image = image
+    self.isDisplayPreview = isDisplayPreview
+    isHandedOver = true
+  }
+
+  /// A thumbnail arriving after the display preview does not replace it,
+  /// nothing replaces a handed-over still, and a load for an asset no longer
+  /// open is dropped.
   public func publish(_ image: CGImage, for id: AssetRef.ID, isDisplayPreview: Bool) {
-    guard assetID == id, isDisplayPreview || !self.isDisplayPreview else { return }
-    let shownLongEdge = self.image.map { max($0.width, $0.height) } ?? 0
-    guard isDisplayPreview || max(image.width, image.height) > shownLongEdge else { return }
+    guard assetID == id, !isHandedOver, isDisplayPreview || !self.isDisplayPreview else { return }
     self.image = image
     self.isDisplayPreview = isDisplayPreview
   }

@@ -1,7 +1,7 @@
 import CoreImage
 import MapleCanvasUI
-import MapleTheme
 import MapleRender
+import MapleTheme
 // Canvas content, loading seed, and download progress observation.
 import SwiftUI
 
@@ -57,10 +57,12 @@ extension EditorCanvasView {
   var canvasLeaf: some View {
     ZStack {
       canvasLeafContent
-      if !useGpuCanvas {
-        EditorSeedImage(
-          assetID: state.session.asset.id, visible: seedVisible, store: seedStore)
-      }
+      // Over the GPU canvas too: the GPU placeholder needs its session open
+      // and a pixel upload first, so the seed would vanish for a few frames.
+      // This draws the still Preview showed from the first frame until the
+      // RAW is presented.
+      EditorSeedImage(
+        assetID: state.session.asset.id, visible: seedVisible, store: seedStore)
     }
     .rotationEffect(.degrees(straightenAngle))
   }
