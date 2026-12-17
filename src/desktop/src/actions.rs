@@ -166,6 +166,10 @@ impl Browser {
         change: Change,
         cx: &mut Context<Self>,
     ) {
+        // A folder on its way to a new name or the trash takes its sidecars with it.
+        if self.grid_menu.folders.busy() {
+            return;
+        }
         let sidecars: BTreeSet<PathBuf> = photos
             .into_iter()
             .filter_map(|index| self.photos.get(index)?.sidecar_target())
