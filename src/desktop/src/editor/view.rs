@@ -177,6 +177,7 @@ impl Browser {
             }
             Event::WhiteBalanceEstimated(pair) => editor.adopt_estimate(pair),
             Event::Auto(outcome) => editor.adopt_auto(*outcome),
+            Event::WhiteBalanceSampled(sampled) => editor.adopt_sample(*sampled),
             Event::Saved(saved) => {
                 let sidecar = saved.sidecar.clone();
                 let adopted = editor.adopt_saved(*saved).map(|()| {
@@ -248,6 +249,7 @@ impl Browser {
         );
         let zoomed = self.editor_zoom_frame(room, window, cx);
         let detail = self.editor_detail(window, cx);
+        let pick = self.pick_cursor();
         let Some(editor) = self.editor.as_mut() else {
             return div().into_any_element();
         };
@@ -272,6 +274,13 @@ impl Browser {
                     points(drawn.image.width),
                     points(drawn.image.height),
                 );
+                editor.picker.frame = Some(gpui::Bounds::new(
+                    gpui::point(
+                        px(room.left) + points(drawn.image.x + offset.0),
+                        px(room.top) + points(drawn.image.y + offset.1),
+                    ),
+                    gpui::size(points(drawn.image.width), points(drawn.image.height)),
+                ));
                 let frame = match pixels {
                     Pixels::Image(image) => {
                         placed(img(ImageSource::Render(image)), inside).into_any_element()
@@ -318,6 +327,7 @@ impl Browser {
             .left(px(room.left))
             .w(px(canvas_width))
             .h(px(room.height))
+            .when_some(pick, |canvas, cursor| canvas.cursor(cursor))
             .child(body)
             .children(crop_layer);
         // The crop tool's handles reach past its room, so only the zoomed photo is cut
@@ -340,6 +350,7 @@ impl Browser {
             .child(self.editor_controls(cx))
             .child(self.editor_header(cx))
             .children(self.export_sheet(window, cx))
+            .children(self.white_balance_menu(cx))
             .child(pointer_layer(
                 cx.weak_entity(),
                 Self::follow_pointer,

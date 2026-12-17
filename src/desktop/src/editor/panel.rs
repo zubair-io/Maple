@@ -131,7 +131,14 @@ impl Browser {
         let rows = Control::ALL
             .iter()
             .filter(|control| control.group() == state.group)
-            .map(|&control| self.slider(control, control.label().into(), cx))
+            .flat_map(|&control| {
+                let tools = (control == Control::Temperature)
+                    .then(|| self.white_balance_row(cx))
+                    .flatten();
+                tools
+                    .into_iter()
+                    .chain([self.slider(control, control.label().into(), cx)])
+            })
             .collect::<Vec<_>>();
         let discard = state.close_failed.then(|| {
             div()

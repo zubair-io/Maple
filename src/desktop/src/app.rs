@@ -521,6 +521,7 @@ impl Render for Browser {
                     || this.stop_batch_rename(window, cx)
                     || this.stop_export(window, cx)
                     || this.stop_pasting(window, cx)
+                    || this.stop_white_balance_pick(cx)
                     || this.stop_trash_browser(cx)
                 {
                     return;
