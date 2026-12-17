@@ -89,7 +89,9 @@ final class RustGridFeeder {
     let requested = CACurrentMediaTime()
     Task { @MainActor [weak self] in
       let rgba = await ThumbnailRetry.load(
-        delays: ThumbnailRetry.schedule(for: thumbnailSource),
+        // Bounded: an unfinished request holds one of the grid's in-flight
+        // slots, and a network source's schedule never ends on its own.
+        delays: ThumbnailRetry.schedule(for: thumbnailSource).prefix(4),
         sleep: { [weak self] delay in
           try await Task.sleep(for: delay)
           guard let self, generation == self.generation else { throw CancellationError() }
