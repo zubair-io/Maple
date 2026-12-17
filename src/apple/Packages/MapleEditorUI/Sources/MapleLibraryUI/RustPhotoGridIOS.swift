@@ -14,6 +14,8 @@
 
   struct RustPhotoGrid: UIViewRepresentable {
     let folders: [URL]
+    /// The phone lists folders last-first (#782).
+    var foldersReversed = false
     let assets: [AssetRef]
     let source: (any ImageSource)?
     let selectedID: AssetRef.ID?
@@ -30,7 +32,8 @@
       view.onOpen = onOpen
       view.onOpenFolder = onOpenFolder
       view.show(
-        folders: folders, photos: assets, source: source, selectedID: selectedID,
+        folders: foldersReversed ? folders.reversed() : folders, photos: assets, source: source,
+        selectedID: selectedID,
         colorScheme: context.environment.colorScheme)
     }
 

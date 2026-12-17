@@ -118,13 +118,7 @@ final class RustGridFeeder {
     while let index = grid.nextRequest() {
       switch item(at: index) {
       case .folder(let url):
-        guard
-          let rgba = RustGridFolderTile.rgba(for: url, side: grid.cell, colorScheme: colorScheme)
-        else {
-          grid.fail(index)
-          continue
-        }
-        grid.deliver(index, rgba: rgba)
+        loadFolder(index, url: url, side: grid.cell, generation: generation)
       case .photo(let asset):
         load(index, asset: asset, side: grid.cell, generation: generation)
       case nil:
@@ -145,6 +139,22 @@ final class RustGridFeeder {
       return nil
     }
     return grid.select(folders.count + photo)
+  }
+
+  /// Drawn in its own main-actor task, not in the frame callback, and
+  /// handed over later like a thumbnail, so it counts against the grid's
+  /// in-flight limit.
+  private func loadFolder(_ index: Int, url: URL, side: Int, generation: Int) {
+    let colorScheme = colorScheme
+    Task { @MainActor [weak self] in
+      let rgba = await RustGridFolderTile.rgba(for: url, side: side, colorScheme: colorScheme)
+      guard let self, let grid = self.grid, generation == self.generation else { return }
+      guard let rgba else {
+        grid.fail(index)
+        return
+      }
+      grid.deliver(index, rgba: rgba)
+    }
   }
 
   private func load(_ index: Int, asset: AssetRef, side: Int, generation: Int) {
