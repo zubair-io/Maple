@@ -34,6 +34,7 @@ fn editor(folder: &tempfile::TempDir) -> Editor {
             display: (1, 1),
         }),
         history: History::new(&document),
+        opened: document.model.clone(),
         document,
         saver: Saver::start(store, |_| {}),
         renderer: Renderer::start(|| Err("no canvas in tests".into()), |_| true),

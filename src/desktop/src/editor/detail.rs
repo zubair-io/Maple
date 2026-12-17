@@ -177,13 +177,14 @@ impl Browser {
         cx: &mut Context<Self>,
     ) -> Option<(Rect, Arc<RenderImage>)> {
         let editor = self.editor.as_mut()?;
+        let original = editor.showing_original();
         let request = editor.session().and_then(|session| {
             let (zoom, context) = editor.zoom.resting()?;
             let (on_screen, patch) = wanted(&zoom, &context)?;
             session.source.raw.as_ref()?;
             Some((
                 session.source.clone(),
-                session.document.model.clone(),
+                session.pictured(original),
                 on_screen,
                 patch,
             ))

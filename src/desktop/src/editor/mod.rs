@@ -4,6 +4,7 @@
 mod auto;
 pub mod canvas;
 mod chrome;
+mod compare;
 pub mod copy_back;
 pub mod cpu;
 pub mod crop;
@@ -114,6 +115,8 @@ pub struct Session {
     /// A name-only imported Auto white balance, once estimated (#4669).
     imported_pair: Option<(f32, f32)>,
     history: History,
+    /// The settings the photo opened with, for before and after.
+    opened: AdjustmentModel,
 }
 
 pub enum State {
@@ -163,6 +166,7 @@ pub struct Editor {
     viewport: (u32, u32),
     pub(crate) zoom: zoom::EditorZoom,
     detail: detail::Detail,
+    comparison: compare::Comparison,
     pub(crate) task: Option<Task<()>>,
 }
 
@@ -191,6 +195,7 @@ impl Editor {
             viewport: (0, 0),
             zoom: zoom::EditorZoom::default(),
             detail: detail::Detail::default(),
+            comparison: compare::Comparison::default(),
             task: None,
         }
     }
@@ -259,6 +264,7 @@ impl Editor {
         }
         self.state = State::Ready(Box::new(Session {
             history: History::new(&document),
+            opened: document.model.clone(),
             source,
             document,
             saver,
@@ -280,8 +286,8 @@ impl Editor {
     /// What the canvas renders: an unresolved imported Auto shows As Shot until its
     /// estimate arrives, then the estimate, without writing either to the sidecar. The
     /// crop tool shows the whole photo, straightened, under its overlay.
-    fn render_model(session: &Session, cropping: bool) -> AdjustmentModel {
-        let mut model = session.document.model.clone();
+    fn render_model(session: &Session, cropping: bool, original: bool) -> AdjustmentModel {
+        let mut model = session.pictured(original);
         model.crop = framing::presented_crop(&model.crop, cropping);
         if needs_resolution(&model) {
             match session.imported_pair {
@@ -302,12 +308,12 @@ impl Editor {
         } else {
             Phase::Refine
         };
-        let cropping = self.cropping();
+        let (cropping, original) = (self.cropping(), self.showing_original());
         let Some(session) = self.session_mut().filter(|_| viewport.0 > 0) else {
             return;
         };
         session.renderer.post(Request {
-            model: Self::render_model(session, cropping),
+            model: Self::render_model(session, cropping, original),
             viewport,
             phase,
             generation,
