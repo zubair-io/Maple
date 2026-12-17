@@ -86,7 +86,7 @@ namespace Maple.WinUI.Services
             m.ColorGradeHighlightEdge = d.ColorGradeHighlightEdge;
             m.VignetteAmount = 0; m.VignetteFeather = d.VignetteFeather;
             m.GrainAmount = 0; m.GrainSize = d.GrainSize; m.GrainRoughness = d.GrainRoughness;
-            m.FilmLook = ""; m.FilmStrength = d.FilmStrength;
+            m.FilmLook = ""; m.FilmStrength = d.FilmStrength; m.FilmGrain = d.FilmGrain;
             m.LocalAdjustments.Clear();
             m.SharpenAmount = 0; m.SharpenRadius = d.SharpenRadius;
             m.SharpenDetail = d.SharpenDetail; m.SharpenMasking = 0;
