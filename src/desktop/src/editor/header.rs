@@ -1,5 +1,5 @@
 //! The editor's floating header, as the Mac's PillHeader: Back, the title capsule with
-//! the rendered frame's histogram, and Before/After, Auto, Undo and Redo.
+//! the rendered frame's histogram, and Before/After, Auto, Undo, Redo and Export.
 use gpui::{accesskit::Role, div, prelude::*, px, Context, SharedString};
 
 use super::histogram::curves;
@@ -52,6 +52,7 @@ impl Browser {
                 ))
         };
         let (auto, undo, redo) = (state.auto_available(), state.can_undo(), state.can_redo());
+        let ready = state.session().is_some();
         let histogram = state.histogram.clone().map(|histogram| {
             div()
                 .w_full()
@@ -138,6 +139,14 @@ impl Browser {
                                 |button| {
                                     button
                                         .on_click(cx.listener(|this, _, _, cx| this.redo_edit(cx)))
+                                },
+                            ))
+                            .child(button("editor-export", "Export", "ios_share", ready).when(
+                                ready,
+                                |button| {
+                                    button.on_click(
+                                        cx.listener(|this, _, _, cx| this.export_edited(cx)),
+                                    )
                                 },
                             )),
                     ),

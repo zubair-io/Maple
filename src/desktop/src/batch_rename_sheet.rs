@@ -7,8 +7,8 @@ use std::{
 };
 
 use gpui::{
-    accesskit::Role, div, prelude::*, px, AnyElement, Context, Entity, FontWeight, SharedString,
-    Subscription, Task, Window,
+    accesskit::Role, div, prelude::*, px, AnyElement, Context, Entity, SharedString, Subscription,
+    Task, Window,
 };
 use raw_core::filename::SequenceOptions;
 
@@ -18,7 +18,6 @@ use crate::{
         apply, can_apply, changes_an_extension, plan, uses_dates, Choice, Dates, Outcome, Planned,
         DEFAULT_TEMPLATE, EXTENSION_ERROR, TOKENS,
     },
-    chrome::hairline,
     icons::icon,
     info,
     overlays::{self, Dialog},
@@ -293,24 +292,7 @@ impl Browser {
         let planned = batch.planned(cx);
         let ready = can_apply(&planned) && !batch.busy();
         let heading = |text: &'static str| div().text_size(px(12.0)).text_color(muted).child(text);
-        let chip = |label: &'static str, on: bool| {
-            hairline(
-                div()
-                    .id(label)
-                    .role(Role::Button)
-                    .aria_label(label)
-                    .px(px(theme::space(1)))
-                    .py(px(4.0))
-                    .rounded(px(theme::radius("control")))
-                    .border_color(theme.line)
-                    .text_size(px(12.0))
-                    .cursor_pointer()
-                    .when(on, |chip| {
-                        chip.bg(theme.float).font_weight(FontWeight::SEMIBOLD)
-                    })
-                    .child(label),
-            )
-        };
+        let chip = |label: &'static str, on: bool| overlays::chip(label, on, theme);
         let tokens = TOKENS.map(|token| {
             chip(token, false)
                 .aria_label(SharedString::from(format!("Insert {token} token")))
