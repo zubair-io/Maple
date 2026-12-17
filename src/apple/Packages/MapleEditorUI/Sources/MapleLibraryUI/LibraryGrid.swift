@@ -175,8 +175,9 @@
               .padding(.vertical, 8)
             }
             RustPhotoGrid(
-              // The same folders, in the same order, as the SwiftUI grid's tiles.
-              folders: hostSlots.showsSubfolders(in: vm) ? vm.subfolders : [],
+              // The same folders, in the same order, as the SwiftUI grid's
+              // tiles; none while selecting, so a tap can't navigate away.
+              folders: hostSlots.showsSubfolders(in: vm) && !vm.isSelecting ? vm.subfolders : [],
               foldersReversed: true,
               assets: visibleAssets,
               source: vm.currentSource,
