@@ -18,6 +18,14 @@ beforeEach(clearAllKeys);
 afterEach(clearAllKeys);
 
 describe('BrowsePreferencesService.viewMode', () => {
+  it('keeps legacy film visibility when the editor reopens', () => {
+    const prefs = TestBed.inject(BrowsePreferencesService);
+    expect(prefs.showLegacyFilm()).toBe(true);
+    prefs.setShowLegacyFilm(false);
+    TestBed.resetTestingModule();
+    expect(TestBed.inject(BrowsePreferencesService).showLegacyFilm()).toBe(false);
+  });
+
   it('defaults to folder with nothing persisted', () => {
     const service = TestBed.inject(BrowsePreferencesService);
     expect(service.viewMode()).toBe('folder');

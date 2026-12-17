@@ -1,24 +1,26 @@
 <div class="flex min-h-0 flex-col gap-2.5 p-2.5" data-testid="film-panel">
-  <div class="flex gap-1.5" role="group" aria-label="Film collection">
-    <button
-      type="button"
-      [class]="filmCategoryChipClass(!showsLegacy())"
-      [attr.aria-pressed]="!showsLegacy()"
-      data-testid="film-featured"
-      (click)="showsLegacy.set(false)"
-    >
-      {{ supportsSimulation() ? 'Simulations' : 'Featured' }}
-    </button>
-    <button
-      type="button"
-      [class]="filmCategoryChipClass(showsLegacy())"
-      [attr.aria-pressed]="showsLegacy()"
-      data-testid="film-legacy"
-      (click)="showsLegacy.set(true)"
-    >
-      Legacy Looks
-    </button>
-  </div>
+  @if (preferences.showLegacyFilm()) {
+    <div class="flex gap-1.5" role="group" aria-label="Film collection">
+      <button
+        type="button"
+        [class]="filmCategoryChipClass(!showsLegacy())"
+        [attr.aria-pressed]="!showsLegacy()"
+        data-testid="film-featured"
+        (click)="selectLegacy(false)"
+      >
+        {{ supportsSimulation() ? 'Simulations' : 'Featured' }}
+      </button>
+      <button
+        type="button"
+        [class]="filmCategoryChipClass(showsLegacy())"
+        [attr.aria-pressed]="showsLegacy()"
+        data-testid="film-legacy"
+        (click)="selectLegacy(true)"
+      >
+        Legacy Looks
+      </button>
+    </div>
+  }
   @if (showsLegacy()) {
     <div
       class="flex gap-1.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
@@ -72,6 +74,9 @@
     </div>
   </div>
 
+  @if (hiddenSelection(); as name) {
+    <span class="text-xs text-text-muted">Applied · {{ name }}</span>
+  }
   @if (hasActiveLook()) {
     <div class="border-t border-border pt-1" data-testid="film-strength-row">
       <mui-living-slider
@@ -101,4 +106,10 @@
       }
     </div>
   }
+  <mui-toggle
+    class="py-2"
+    label="Show Legacy Film Looks"
+    [checked]="preferences.showLegacyFilm()"
+    (checkedChange)="preferences.setShowLegacyFilm($event)"
+  />
 </div>

@@ -166,6 +166,8 @@ The lens-correction scales only ever do something on a DNG whose vendor wrote an
 
 On Apple and Web, **Film** opens with ten [film simulations](strategy/milestones/film-simulation-sources.md) on RAW photos. Exposure affects each stock's response. Strength blends the simulation with the normal view in display-linear space. Film Grain controls the stock texture from 0 to 2.92, with a midpoint default of 1.46. Setting it to zero preserves the stock's smooth colour and tone response.
 
+Turn off **Show Legacy Film Looks** in Apple Settings → General → Film or at the bottom of the web Film panel to hide the legacy collection on this device. The setting starts on. A previously applied look stays visible by name and continues to render and export. The setting never changes a photo’s sidecar.
+
 **Legacy Looks** retains all 100 original baked 3-D LUTs and their sidecar IDs. Non-RAW images keep the original ten featured LUTs and access to the full catalog. The LUT assets ship under `resources/film-luts/` and their catalog lives in `src/raw-pipeline/raw-core/src/film_catalog.rs`.
 
 ### Geometry

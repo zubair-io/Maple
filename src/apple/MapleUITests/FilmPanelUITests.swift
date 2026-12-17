@@ -24,10 +24,12 @@ import XCTest
 
     /// Arm the Film tool and return the running app, or skip when the
     /// fixture is absent (mirrors every other harness in this target).
-    private func launchWithFilmArmed() throws -> XCUIApplication {
+    private func launchWithFilmArmed(showLegacy: Bool = true) throws -> XCUIApplication {
       let fixture = try UITestFixtureRoot.locate("test_0017.dng", file: #filePath, line: #line)
       let driver = try MapleAppDriver.launch(
-        fixtureURL: fixture, launchArguments: ["-ApplePersistenceIgnoreState", "YES"]
+        fixtureURL: fixture, launchArguments: [
+          "-ApplePersistenceIgnoreState", "YES", "-editor.showLegacyFilmLooks", showLegacy ? "YES" : "NO"
+        ]
       )
       // Keep the staged RAW alive through selection and the follow-up render.
       addTeardownBlock { driver.cleanupStagedFixture() }
@@ -61,6 +63,14 @@ import XCTest
       XCTAssertTrue(app.buttons["film-look-row-\(Self.knownLookID)"].exists)
       XCTAssertFalse(app.buttons["film-look-row-\(Self.otherCategoryLookID)"].exists)
       XCTAssertFalse(app.otherElements["slider-film-strength"].exists)
+    }
+
+    func testHidingLegacyKeepsSimulationsAndClearAvailable() throws {
+      let app = try launchWithFilmArmed(showLegacy: false)
+      XCTAssertTrue(app.buttons["film-look-row-\(Self.knownLookID)"].waitForExistence(timeout: 10))
+      XCTAssertTrue(app.buttons["film-look-none"].exists)
+      XCTAssertFalse(app.buttons["film-category-black_white"].exists)
+      XCTAssertFalse(app.buttons["film-category-color_negative"].exists)
     }
 
     func testLegacyLooksRetainCategoryBrowsing() throws {

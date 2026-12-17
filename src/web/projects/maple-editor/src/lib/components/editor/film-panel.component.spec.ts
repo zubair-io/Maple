@@ -19,6 +19,7 @@
 // the SAME asset.
 
 import { TestBed } from '@angular/core/testing';
+import { STORAGE_KEYS, TypedStorage } from '@maple-ui/util';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { signal } from '@angular/core';
 
@@ -154,6 +155,36 @@ describe('FilmPanelComponent', () => {
     expect(panel.grain()).toBe(2.92);
     panel.onGrainChange();
     expect(panel.grain()).toBe(1.46);
+  });
+
+  it('hides legacy categories across photos without modifying applied looks', () => {
+    const { fixture, state } = makeFixture();
+    state.focusedAsset.set({ filename: 'photo.dng' });
+    state.seedLook('edited', BW_LOOK.id);
+    state.focusedAssetId.set('edited');
+    fixture.detectChanges();
+    const toggle = el(fixture).querySelector<HTMLButtonElement>('[role="switch"]')!;
+    expect(toggle.getAttribute('aria-checked')).toBe('true');
+    try {
+      toggle.click();
+      fixture.detectChanges();
+      expect(el(fixture).querySelector('[data-testid="film-legacy"]')).toBeNull();
+      expect(categoryChips(fixture)).toHaveLength(0);
+      expect(lookButtons(fixture)).toHaveLength(11);
+      expect(el(fixture).textContent).toContain('Applied · ' + BW_LOOK.name);
+      state.focusedAssetId.set(ASSET_ID);
+      fixture.detectChanges();
+      state.focusedAssetId.set('edited');
+      fixture.detectChanges();
+      expect(categoryChips(fixture)).toHaveLength(0);
+      expect(fixture.componentInstance.activeLookId()).toBe(BW_LOOK.id);
+      toggle.click();
+      fixture.detectChanges();
+      expect(categoryChips(fixture)).toHaveLength(6);
+      expect(state.updateAdjustment).not.toHaveBeenCalled();
+    } finally {
+      TypedStorage.remove(STORAGE_KEYS.SHOW_LEGACY_FILM);
+    }
   });
 
   it('reopens a former featured LUT in Legacy Looks on RAW', () => {

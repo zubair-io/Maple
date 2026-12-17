@@ -32,13 +32,28 @@ public struct EditorFilmLooks: View {
   }
   private static let rawCategories = [MuiFilmCategory(id: "featured", label: "Simulations")] + legacy
   private static let rasterCategories = [MuiFilmCategory(id: "featured", label: "Featured")] + legacy
+  @AppStorage(LegacyFilmPreference.defaultsKey)
+  private var showLegacy = LegacyFilmPreference.defaultValue
   @State private var selectedCategory = "featured"
 
   private var visibleLooks: [MuiFilmLook] {
-    guard let category = FilmCategory(rawValue: selectedCategory) else {
+    guard showLegacy, let category = FilmCategory(rawValue: selectedCategory) else {
       return state.session.asset.isRaw ? Self.simulations : Self.featured
     }
     return Self.looksByCategory[category] ?? []
+  }
+
+  private var visibleCategories: [MuiFilmCategory] {
+    let all = state.session.asset.isRaw ? Self.rawCategories : Self.rasterCategories
+    return showLegacy ? all : [all[0]]
+  }
+
+  private static let names = Dictionary(uniqueKeysWithValues: FilmCatalog.all.map { ($0.id, $0.name) })
+
+  private var hiddenSelectionName: String? {
+    guard !showLegacy, state.session.asset.isRaw || !FilmCatalog.featuredIDs.contains(activeLookId)
+    else { return nil }
+    return Self.names[activeLookId]
   }
 
   private var activeLookId: String { state.session.model.filmLook }
@@ -50,8 +65,8 @@ public struct EditorFilmLooks: View {
 
   public var body: some View {
     MuiFilmPanel(
-      categories: state.session.asset.isRaw ? Self.rawCategories : Self.rasterCategories,
-      selectedCategoryId: selectedCategory,
+      categories: visibleCategories,
+      selectedCategoryId: showLegacy ? selectedCategory : "featured",
       looks: visibleLooks,
       selectedLookId: isLookActive ? activeLookId : nil,
       compact: layout == .phone,
@@ -64,6 +79,9 @@ public struct EditorFilmLooks: View {
         if let id { selectLook(id) } else { clearLook() }
       }
     ) {
+      if let name = hiddenSelectionName {
+        Text("Applied · " + name).font(.caption).foregroundStyle(.secondary)
+      }
       if isLookActive {
         slider(Tool.filmLook.subParams[0], identifier: "slider-film-strength")
         if state.session.asset.isRaw && FilmCatalog.simulationCode(activeLookId) != 0 {
@@ -74,6 +92,7 @@ public struct EditorFilmLooks: View {
     .onChange(of: state.session.asset.id, initial: true) { _, _ in
       revealSelection()
     }
+    .onChange(of: showLegacy) { _, _ in revealSelection() }
     .onChange(of: activeLookId) { _, id in
       if !id.isEmpty { revealSelection() }
     }

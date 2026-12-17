@@ -283,6 +283,8 @@ struct GeneralSettingsTab: View {
   // Default mirrors `RawJpegStackPreference.isEnabled` (ON) so the toggle reads correctly before
   // the key is ever written. Covers local folders and SMB shares.
   @AppStorage(RawJpegStackPreference.defaultsKey) private var stackRawJpeg = true
+  @AppStorage(LegacyFilmPreference.defaultsKey)
+  private var showLegacyFilmLooks = LegacyFilmPreference.defaultValue
   @AppStorage(RustGridPreference.defaultsKey) private var useRustGrid = false
 
   #if os(macOS)
@@ -321,6 +323,14 @@ struct GeneralSettingsTab: View {
         .accessibilityIdentifier("general.settings.rustGrid")
       }
       .listRowBackground(MapleTokens.surface)
+      Section("Film") {
+        Toggle("Show Legacy Film Looks", isOn: $showLegacyFilmLooks)
+          .accessibilityIdentifier("settings-show-legacy-film-looks")
+        Text("Hiding the legacy collection keeps existing edits and exports unchanged.")
+          .font(.caption)
+          .foregroundStyle(.secondary)
+      }
+
       Section("Rendering") {
         Toggle(isOn: $useAmaze) {
           VStack(alignment: .leading, spacing: 2) {

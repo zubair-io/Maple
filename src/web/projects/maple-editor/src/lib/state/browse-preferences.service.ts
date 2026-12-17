@@ -104,6 +104,15 @@ export class BrowsePreferencesService {
 
   // ── Panel toggles ──────────────────────────────────────────────────────────
 
+  readonly showLegacyFilm = signal(
+    TypedStorage.get<boolean>(STORAGE_KEYS.SHOW_LEGACY_FILM) !== false,
+  );
+
+  setShowLegacyFilm(show: boolean): void {
+    this.showLegacyFilm.set(show);
+    TypedStorage.set(STORAGE_KEYS.SHOW_LEGACY_FILM, show);
+  }
+
   toggleSidebar(): void {
     this.sidebarVisible.update((v) => !v);
     TypedStorage.set(STORAGE_KEYS.LEFT_HIDDEN, !this.sidebarVisible());

@@ -5,3 +5,9 @@ extension FilmCatalog {
         return FilmLookEntry(id: pair.1, name: look.name, category: look.category)
     }
 }
+
+/// Local picker preference. Saved film edits are independent of visibility.
+public enum LegacyFilmPreference {
+  public static let defaultsKey = "editor.showLegacyFilmLooks"
+  public static let defaultValue = true
+}
