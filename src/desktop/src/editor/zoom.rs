@@ -45,6 +45,10 @@ pub struct EditorZoom {
 }
 
 impl EditorZoom {
+    pub(crate) fn context(&self) -> Option<CanvasZoomContext> {
+        self.last_context
+    }
+
     /// The zoom and its geometry while no drag or pinch is moving the photo.
     pub(super) fn resting(&self) -> Option<(CanvasZoomModel, CanvasZoomContext)> {
         let still = self.drag_from.is_none()

@@ -447,15 +447,27 @@ impl Browser {
     }
 
     pub(crate) fn zoom_badge(&self, window: &Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let context = self.zoom_context(window);
-        let ready = self.zoom_ready();
+        let edited = self
+            .editor
+            .as_ref()
+            .filter(|_| self.mode == Mode::Edit)
+            .map(|editor| (editor.zoom.model, editor.zoom.context()));
+        let (model, context, ready) = match edited {
+            Some((model, Some(context))) => (model, context, true),
+            Some((model, None)) => (model, self.zoom_context(window), false),
+            None => (
+                self.viewer.zoom.model,
+                self.zoom_context(window),
+                self.zoom_ready(),
+            ),
+        };
         let label = if ready {
-            percent_label(context.effective_scale(self.viewer.zoom.model.pixel_scale))
+            percent_label(context.effective_scale(model.pixel_scale))
         } else {
             "\u{2013}".to_owned()
         };
         let next = raw_core::canvas::next_stop(
-            self.viewer.zoom.model.current_stop(),
+            model.current_stop(),
             CanvasZoomModel::badge_stops(&context).as_slice(),
         );
         let action = match next {
