@@ -539,6 +539,7 @@ impl Render for Browser {
             .on_action(cx.listener(|this, _: &ToggleSidebar, _, cx| this.toggle_sidebar(cx)))
             .on_action(cx.listener(|this, _: &Undo, _, cx| this.undo_edit(cx)))
             .on_action(cx.listener(|this, _: &Redo, _, cx| this.redo_edit(cx)))
+            .map(|root| self.compare_keys(root, cx))
             .map(|root| self.drop_target(root, cx))
             .when(self.mode == Mode::Preview, |root| {
                 self.zoom_actions(root, cx)

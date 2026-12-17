@@ -1,5 +1,5 @@
 //! The editor's floating header, as the Mac's PillHeader: Back, the title capsule with
-//! the rendered frame's histogram, and Auto, Undo and Redo.
+//! the rendered frame's histogram, and Before/After, Auto, Undo and Redo.
 use gpui::{accesskit::Role, div, prelude::*, px, Context, SharedString};
 
 use super::histogram::curves;
@@ -114,6 +114,7 @@ impl Browser {
                             .flex_none()
                             .items_center()
                             .rounded_full()
+                            .child(self.compare_button(HEADER_HEIGHT, cx))
                             .child(button("editor-auto", "Auto", "auto_fix_high", auto).when(
                                 auto,
                                 |button| {

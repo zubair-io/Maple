@@ -51,6 +51,7 @@ icons!(
     "crop",
     "straighten",
     "delete",
+    "contrast",
 );
 
 pub struct Icons;
