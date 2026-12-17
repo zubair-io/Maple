@@ -1,6 +1,8 @@
 //! The browse screen's content column, as the Apple app's Mac browse screen lays it out:
 //! the toolbar, the filter chips while the folder has photos, any error, then the grid,
 //! or the empty state when nothing is shown. The filter state it reads lives here too.
+use std::path::Path;
+
 use gpui::{
     accesskit::Role, div, prelude::*, px, AnyElement, Context, UniformListScrollHandle, Window,
 };
@@ -14,6 +16,21 @@ use crate::{
 };
 
 impl Browser {
+    /// Opens the photo's folder and shows the photo in Preview, as a double-click in the
+    /// grid does. A path the folder scan doesn't list leaves the folder in Browse.
+    pub fn open_photo(&mut self, photo: &Path, window: &mut Window, cx: &mut Context<Self>) {
+        // The scan lists canonical paths (`\\?\C:\…` on Windows), so match in that form.
+        let photo = std::fs::canonicalize(photo).unwrap_or_else(|_| photo.to_path_buf());
+        let Some(folder) = photo.parent() else {
+            return;
+        };
+        self.open(folder, window, cx);
+        if let Some(index) = self.photos.iter().position(|listed| listed.path == photo) {
+            self.select(index, window, cx);
+            self.show(Mode::Preview, cx);
+        }
+    }
+
     /// Recomputes which photos the grid shows, after the photos, their culling or the
     /// filter changed.
     /// Until the sidecars are read, only All can say what it shows; the Mac waits too.

@@ -47,7 +47,8 @@ fn arguments() -> Result<Arguments, String> {
     }
     if parsed.bench.is_some() && parsed.folder.is_none() {
         return Err(
-            "usage: maple-desktop <folder> [--bench out.json] [--scroll-speed px/s]".into(),
+            "usage: maple-desktop <folder or photo> [--bench out.json] [--scroll-speed px/s]"
+                .into(),
         );
     }
     Ok(parsed)
@@ -103,8 +104,12 @@ fn main() {
                     window_color::tag_srgb(window);
                     cx.new(|cx| {
                         let mut browser = Browser::new(probe, settings, window, cx);
-                        if let Some(folder) = folder.or_else(|| browser.last_folder()) {
-                            browser.open(&folder, window, cx);
+                        match folder.or_else(|| browser.last_folder()) {
+                            Some(photo) if photo.is_file() => {
+                                browser.open_photo(&photo, window, cx)
+                            }
+                            Some(folder) => browser.open(&folder, window, cx),
+                            None => {}
                         }
                         browser
                     })
