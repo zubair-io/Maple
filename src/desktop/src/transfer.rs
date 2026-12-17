@@ -4,7 +4,10 @@
 use std::collections::BTreeSet;
 
 use maple_sidecar::{controls::Control, white_balance::WhiteBalance, SidecarStore};
-use raw_core::types::adjustment::{schema::AdjustmentGroup, AdjustmentModel, WbScaleVersion};
+use raw_core::{
+    stages::imported_auto_wb,
+    types::adjustment::{schema::AdjustmentGroup, AdjustmentModel, WbScaleVersion},
+};
 
 use crate::{
     editor::canvas::Source,
@@ -227,10 +230,19 @@ fn reference(photo: &Photo) -> Result<WhiteBalance, String> {
 }
 
 pub(crate) fn baseline(photo: &Photo, model: &AdjustmentModel) -> Result<Baseline, String> {
-    let reference = reference(photo)?;
+    if photo.kind != MediaKind::Raw {
+        return Err(NO_BASELINE.into());
+    }
+    let source = Source::open(photo)?;
+    let raw = source.raw.as_ref().ok_or(NO_BASELINE)?;
+    let reference = WhiteBalance::from_raw(raw)?;
+    // An imported Auto has no numbers yet; as-shot would read as no correction at all.
+    let never = std::sync::atomic::AtomicBool::new(false);
+    let edited = imported_auto_wb::resolve(raw, model, raw_core::CancelToken::new(&never))
+        .map_err(|error| error.to_string())?;
     let read = Baseline {
         as_shot: reference.values(&AdjustmentModel::default()),
-        edited: reference.values(model),
+        edited: reference.values(&edited),
     };
     let finite = |(temperature, tint): (f32, f32)| temperature.is_finite() && tint.is_finite();
     (finite(read.as_shot) && finite(read.edited))
