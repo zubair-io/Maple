@@ -293,15 +293,14 @@ impl Case {
             target_primaries: 0,
             // All oracle cases are RAW — the full chain.
             input_shape: crate::full_chain::InputShape::PostDcpRec2020Fp16,
-            // The absent profile and known ISO match the CPU oracle. Both sides
-            // exercise the existing ISO fallback rather than comparing different
-            // per-image metadata. Explicit profile rows are covered separately.
+            // Match the CPU oracle’s ISO fallback. Explicit profiles have separate cases.
             noise_profile: Vec::new(),
             iso: CASE_ISO,
             // Off by default (`film_lut: None`) — omits `FilmLutPass`.
             film_strength: self.film_strength,
             portra: raw_core::portra400::Settings::from_model(&self.model).map(|stock| {
                 crate::PortraView {
+                    crop: [0.; 6],
                     table: raw_core::portra400::stocks::table(stock.code),
                     strength: stock.strength,
                     grain_gain: stock.gain(),

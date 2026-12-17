@@ -405,4 +405,20 @@ pub struct MapleGpuLiveParams {
     pub portra_400: u32,
     pub portra_strength: f32,
     pub portra_grain: f32,
+    /// Normalized output to full-frame affine (a,b,c,d,tx,ty). Zero means full frame.
+    pub film_crop: [f32; 6],
+}
+
+impl MapleGpuLiveParams {
+    pub(super) fn film_view(&self) -> Option<raw_gpu::PortraView> {
+        let view = raw_core::gpu_host::model::film_view(
+            self.portra_400,
+            self.portra_strength,
+            self.portra_grain,
+        )?;
+        Some(raw_gpu::PortraView {
+            crop: self.film_crop,
+            ..view
+        })
+    }
 }

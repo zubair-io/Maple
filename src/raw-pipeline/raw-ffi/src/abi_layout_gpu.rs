@@ -184,6 +184,7 @@ pub(super) fn describe(name: &str) -> Option<String> {
             portra_400,
             portra_strength,
             portra_grain,
+            film_crop,
         })),
         "MapleGpuLiveSession" => Some(layout!(crate::gpu_live::MapleGpuLiveSession { inner })),
         _ => None,

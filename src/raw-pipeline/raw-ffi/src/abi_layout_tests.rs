@@ -75,7 +75,7 @@ fn exported_layouts_are_ordered_and_bounded() {
         ("MapleSceneLinearBufferF32", 488),
         ("MapleCaptureBufferF32", 1120),
         #[cfg(feature = "gpu")]
-        ("MapleGpuLiveParams", 1208),
+        ("MapleGpuLiveParams", 1232),
     ] {
         let (size, _) = parse(&describe(name).unwrap());
         assert_eq!(

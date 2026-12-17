@@ -42,6 +42,8 @@ struct Params {
     grain_gain: f32,
     pitch: f32,
     _padding: u32,
+    frame_x: vec4<f32>,
+    frame_y: vec4<f32>,
 };
 
 @group(0) @binding(0) var<uniform> params: Params;

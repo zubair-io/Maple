@@ -395,11 +395,7 @@ pub(super) unsafe fn inputs_from_params(
         // risking a read past a mismatched host buffer — `build_split`'s
         // `film_lut_size > 0` presence check then omits `FilmLutPass` entirely.
         film_strength: p.film_strength,
-        portra: raw_core::gpu_host::model::film_view(
-            p.portra_400,
-            p.portra_strength,
-            p.portra_grain,
-        ),
+        portra: p.film_view(),
         film_lut_size,
         film_lut_key: p.film_lut_key,
         film_lut_data,

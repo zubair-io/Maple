@@ -428,6 +428,7 @@ fn film_views_match_production_rust() {
                     whites: 0.0,
                 },
                 stock: super::PortraView {
+                    crop: [0.; 6],
                     table: raw_core::portra400::stocks::table(settings.code),
                     strength: settings.strength,
                     grain_gain: settings.gain(),
@@ -446,5 +447,33 @@ fn film_views_match_production_rust() {
                 );
             }
         }
+    }
+}
+
+#[test]
+fn film_crop_samples_the_same_grain_as_the_full_frame() {
+    let ctx = GpuContext::new_blocking().expect("gpu context");
+    let render = |w, h, crop| {
+        let pixels = [0.18f32, 0.22, 0.26, 1.0].repeat((w * h) as usize);
+        let input = GpuImage::upload(&ctx, &pixels, w, h);
+        let pass = super::PortraPass {
+            agx: AgxPass {
+                contrast: 0.,
+                whites: 0.,
+            },
+            stock: super::PortraView {
+                crop,
+                table: None,
+                strength: 1.,
+                grain_gain: 1.46,
+            },
+        };
+        ChainRunner::new(&ctx, &input).run_blocking(&[&pass])
+    };
+    let full = render(256, 128, [0.; 6]);
+    let crop = render(128, 64, [0.5, 0., 0., 0.5, 0.25, 0.125]);
+    for y in 0..64 {
+        let start = ((y + 16) * 256 + 64) * 4;
+        assert_eq!(&crop[y * 512..(y + 1) * 512], &full[start..start + 512]);
     }
 }

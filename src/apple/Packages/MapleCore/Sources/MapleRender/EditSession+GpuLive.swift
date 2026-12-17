@@ -173,8 +173,8 @@ extension EditSession {
     // Re-express every layer through the crop's affine so the live canvas
     // places each mask exactly where the refine and the export do. An
     // identity `appliedCrop` passes the stack through untouched.
-    let m = await renderModel(
-      remappedThrough: MaskAffine.cropToFullFrame(appliedCrop, nativeSize: nativeImageSize))
+    let frame = MaskAffine.cropToFullFrame(appliedCrop, nativeSize: nativeImageSize)
+    let m = await renderModel(remappedThrough: frame)
     let pipeline = self.pipeline
 
     let dims = Self.gpuTargetDims(for: decoded, targetSize: targetSize, pipeline: pipeline)
@@ -205,7 +205,7 @@ extension EditSession {
           inputShape: inputShape, identity: uploadIdentity,
           noiseProfile: noiseProfile, iso: iso, whitesAnchorEv: whitesAnchorEv,
           nrSamplingScale: uploadNrSamplingScale, nrGridOrigin: nrGridOrigin,
-          wbFrame: resolvedIsRaw ? wbFrame : nil
+          filmCrop: frame, wbFrame: resolvedIsRaw ? wbFrame : nil
         ) {
           try Task.checkCancellation()
           guard let buf = pipeline.sceneLinearFloats(from: decoded, targetSize: targetSize) else {
