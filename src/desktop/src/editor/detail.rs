@@ -161,7 +161,7 @@ impl Browser {
         cx: &mut Context<Self>,
     ) -> Option<(Rect, Arc<RenderImage>)> {
         let (rect, image) = self.editor_patch(window, cx)?;
-        let size = self.editor.as_ref()?.zoom.resting()?.1.native_image_size();
+        let size = self.editor.as_ref()?.zoom.context()?.native_image_size();
         let within = Rect {
             x: rect.x / size.width,
             y: rect.y / size.height,
