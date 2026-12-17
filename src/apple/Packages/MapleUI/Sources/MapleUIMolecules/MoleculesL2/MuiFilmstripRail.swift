@@ -60,7 +60,8 @@ public struct MuiFilmstripRail<Item: Identifiable, Tile: View>: View {
     items: [Item], activeId: Item.ID?, palette: MuiFilmstripRailPalette = .tokens,
     identifierPrefix: String = "maple", label: @escaping (Item) -> String,
     onSelect: @escaping (Item) -> Void,
-    @ViewBuilder tile: @escaping (_ item: Item, _ isActive: Bool, _ shape: MuiFilmstripTileShape) -> Tile
+    @ViewBuilder tile:
+      @escaping (_ item: Item, _ isActive: Bool, _ shape: MuiFilmstripTileShape) -> Tile
   ) {
     self.items = items
     self.activeId = activeId
@@ -72,6 +73,7 @@ public struct MuiFilmstripRail<Item: Identifiable, Tile: View>: View {
   }
 
   @State private var collapsed = false
+  @State private var scrolledId: Item.ID?
 
   private var railWidth: CGFloat { MuiFilmstripRailMetrics.width }
   private var thumbSize: CGSize { MuiFilmstripRailMetrics.thumbSize }
@@ -105,9 +107,18 @@ public struct MuiFilmstripRail<Item: Identifiable, Tile: View>: View {
           LazyVStack(spacing: MuiFilmstripRailMetrics.thumbSpacing) {
             ForEach(items) { item in
               cell(item)
+                .id(item.id)
             }
           }
+          .scrollTargetLayout()
           .padding(.bottom, 2)
+        }
+        // Keeps the open photo in view: on open, when paging changes it,
+        // and when the rail expands again.
+        .scrollPosition(id: $scrolledId, anchor: .center)
+        .onAppear { scrolledId = activeId }
+        .onChange(of: activeId) { _, newId in
+          withAnimation(.easeInOut(duration: 0.25)) { scrolledId = newId }
         }
         // Content-height up to the cap: the scroll area hugs the
         // thumbnails when there are few, scrolls when there are many.
