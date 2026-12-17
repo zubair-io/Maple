@@ -519,6 +519,7 @@ impl Render for Browser {
                     || this.stop_preferences(cx)
                     || this.stop_keywords(window, cx)
                     || this.stop_search(window, cx)
+                    || this.stop_presets(window, cx)
                 {
                     return;
                 }

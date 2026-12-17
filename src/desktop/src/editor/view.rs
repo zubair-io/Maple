@@ -350,6 +350,7 @@ impl Browser {
             .child(self.editor_controls(cx))
             .child(self.editor_header(cx))
             .children(self.export_sheet(window, cx))
+            .children(self.presets_sheet(window, cx))
             .children(self.white_balance_menu(cx))
             .child(pointer_layer(
                 cx.weak_entity(),

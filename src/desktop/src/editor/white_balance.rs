@@ -181,7 +181,7 @@ impl Editor {
             .is_some_and(|session| session.source.raw.is_some())
     }
 
-    fn replace_model(&mut self, model: AdjustmentModel) {
+    pub(crate) fn replace_model(&mut self, model: AdjustmentModel) {
         let Some(session) = self.session_mut() else {
             return;
         };
