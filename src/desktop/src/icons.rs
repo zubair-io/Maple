@@ -50,6 +50,7 @@ icons!(
     "auto_fix_high",
     "crop",
     "straighten",
+    "delete",
 );
 
 pub struct Icons;

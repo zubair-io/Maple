@@ -175,6 +175,10 @@ impl Browser {
             .as_ref()
             .map(SettingsStore::load)
             .unwrap_or_default();
+        std::thread::spawn({
+            let roots = saved.folders.clone();
+            move || crate::maple_trash::sweep_all(&roots)
+        });
         Self {
             theme: Theme::dark(),
             focus,
@@ -514,6 +518,7 @@ impl Render for Browser {
                     || this.stop_photo_moving(window, cx)
                     || this.stop_folder_moving(window, cx)
                     || this.stop_batch_rename(window, cx)
+                    || this.stop_trash_browser(cx)
                 {
                     return;
                 }
