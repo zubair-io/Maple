@@ -6,8 +6,10 @@ use std::{path::Path, sync::Arc, time::Instant};
 
 use gpui::RenderImage;
 use raw_core::{
-    pipeline::native_render_dims, stages::crop::CropPresentation,
-    types::adjustment::AdjustmentModel, RawImage,
+    pipeline::native_render_dims,
+    stages::crop::CropPresentation,
+    types::{adjustment::AdjustmentModel, Crop},
+    RawImage,
 };
 
 use crate::library::{MediaKind, Photo};
@@ -104,6 +106,9 @@ pub struct Frame {
     pub pixels: Pixels,
     pub size: (u32, u32),
     pub phase: Phase,
+    /// The crop the frame pictures, which can trail the editor's: a frame is drawn by
+    /// where its region sits in the current crop, never stretched to the new shape.
+    pub crop: Crop,
     pub generation: u64,
     pub issued: Instant,
     pub times: FrameTimes,
@@ -123,6 +128,7 @@ impl Frame {
             pixels: Pixels::Image(Arc::new(RenderImage::new(vec![image::Frame::new(buffer)]))),
             size,
             phase: request.phase,
+            crop: request.model.crop,
             generation: request.generation,
             issued: request.issued,
             times,
