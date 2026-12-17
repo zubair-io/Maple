@@ -322,6 +322,8 @@ pub(crate) fn describe(name: &str) -> Option<String> {
             native_image_size,
             display_scale,
             insets,
+            has_pan_insets,
+            pan_insets,
         })),
         "MapleCanvasZoomState" => Some(layout!(crate::canvas_zoom::MapleCanvasZoomState {
             pixel_scale,

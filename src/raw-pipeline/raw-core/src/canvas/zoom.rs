@@ -116,6 +116,13 @@ impl CanvasZoomModel {
         if !tracked.can_pan(context) {
             return (tracked, false);
         }
+        // A pan area lets the photo move at fit; it then rests at fit's
+        // scale, wherever it is put.
+        let tracked = if tracked.is_zoomed_in() {
+            tracked
+        } else {
+            tracked.at_free_scale(context.fit_scale())
+        };
         let baseline = tracked.drag_translation_base.unwrap_or(Size::ZERO);
         let raw = Size::new(
             tracked.base_pan.width + translation.width - baseline.width,

@@ -12,7 +12,7 @@
 use crate::canvas_math::{MapleCanvasPoint, MapleCanvasSize};
 use crate::canvas_zoom_rules::{stop_code, MAPLE_CANVAS_ZOOM_STOP_NONE};
 use raw_core::canvas::{
-    self, CanvasZoomContext, CanvasZoomModel, DoubleTapBehavior, DragIntent, WheelIntent,
+    self, CanvasZoomContext, CanvasZoomModel, DoubleTapBehavior, DragIntent, Insets, WheelIntent,
 };
 
 pub use crate::canvas_zoom_insets::MapleCanvasInsets;
@@ -50,6 +50,11 @@ pub struct MapleCanvasZoomContext {
     pub native_image_size: MapleCanvasSize,
     pub display_scale: f64,
     pub insets: MapleCanvasInsets,
+    /// Nonzero when `pan_insets` names a pan area apart from the fit area:
+    /// the part of the viewport the chrome leaves visible, where the photo
+    /// may be panned and rest at any scale (`CanvasZoomContext::with_pan_insets`).
+    pub has_pan_insets: u8,
+    pub pan_insets: MapleCanvasInsets,
 }
 
 /// `raw_core::canvas::CanvasZoomModel` flattened: each `has_*` flag marks
@@ -90,12 +95,17 @@ pub struct MapleCanvasZoomTransition {
 
 impl From<MapleCanvasZoomContext> for CanvasZoomContext {
     fn from(context: MapleCanvasZoomContext) -> Self {
-        CanvasZoomContext::new(
+        let core = CanvasZoomContext::new(
             context.viewport_points.into(),
             context.native_image_size.into(),
             context.display_scale,
         )
-        .with_insets(context.insets.into())
+        .with_insets(context.insets.into());
+        if context.has_pan_insets != 0 {
+            core.with_pan_insets(context.pan_insets.into())
+        } else {
+            core
+        }
     }
 }
 
@@ -106,6 +116,8 @@ impl From<CanvasZoomContext> for MapleCanvasZoomContext {
             native_image_size: context.native_image_size().into(),
             display_scale: context.display_scale(),
             insets: context.insets().into(),
+            has_pan_insets: u8::from(context.pan_insets().is_some()),
+            pan_insets: context.pan_insets().unwrap_or(Insets::ZERO).into(),
         }
     }
 }

@@ -145,7 +145,7 @@ fn canvas_layouts_match_the_winui_size_guard() {
         ("MapleCanvasPoint", 16),
         ("MapleCanvasRect", 32),
         ("MapleCanvasInsets", 32),
-        ("MapleCanvasZoomContext", 72),
+        ("MapleCanvasZoomContext", 112),
         ("MapleCanvasZoomState", 176),
         ("MapleCanvasZoomTransition", 184),
         ("MapleCanvasMathInput", 64),

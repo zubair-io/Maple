@@ -13,6 +13,7 @@ import SwiftUI
 /// The visible area's insets and whether the chrome has reported them yet.
 struct CanvasChrome: Equatable {
   let insets: CanvasViewportInsets
+  let panInsets: CanvasViewportInsets?
   let measured: Bool
 }
 
@@ -24,6 +25,15 @@ extension CanvasZoomHost {
   func visibleInsets(_ geo: GeometryProxy) -> CanvasViewportInsets {
     CanvasViewportInsets.covering(
       viewport: geo.frame(in: .global), safeArea: safeAreaFrame, frames: coverFrames)
+  }
+
+  func visibleChrome(_ geo: GeometryProxy) -> CanvasChrome {
+    CanvasChrome(
+      insets: visibleInsets(geo),
+      panInsets: panCoverFrames.map {
+        CanvasViewportInsets.covering(viewport: geo.frame(in: .global), safeArea: nil, frames: $0)
+      },
+      measured: chromeMeasured)
   }
 
   var isPinching: Bool {
@@ -102,25 +112,28 @@ extension CanvasZoomHost {
   /// area and animate any move it causes from what is on screen. Deferred
   /// while a pinch is live (#5736); not animated before the photo is drawn,
   /// which includes the chrome's first report (#5769).
-  func insetsChanged(_ insets: CanvasViewportInsets) {
+  func insetsChanged(_ chrome: CanvasChrome) {
     guard !isPinching else {
-      pendingInsets = insets
+      pendingChrome = chrome
       return
     }
-    pendingInsets = nil
+    pendingChrome = nil
     let shown = settle?.shown(at: Date()) ?? controller.restingFrame
     settle = nil
-    let movedOnScreen = controller.viewportInsetsChanged(insets, chromeMeasured: chromeMeasured)
-    if canvasReady, movedOnScreen { beginSettle(from: shown) }
+    let panAreaMoved = controller.panInsetsChanged(chrome.panInsets)
+    let insetsMoved = controller.viewportInsetsChanged(
+      chrome.insets, chromeMeasured: chromeMeasured)
+    if canvasReady, panAreaMoved || insetsMoved { beginSettle(from: shown) }
   }
 
   /// Release: commit, apply any chrome change held during the pinch, then
   /// animate from the last frame shown to the settled zoom.
   func settleRelease(from shown: CanvasShownFrame, commit: () -> Void) {
     commit()
-    if let pending = pendingInsets {
-      pendingInsets = nil
-      controller.viewportInsetsChanged(pending, chromeMeasured: chromeMeasured)
+    if let pending = pendingChrome {
+      pendingChrome = nil
+      controller.panInsetsChanged(pending.panInsets)
+      controller.viewportInsetsChanged(pending.insets, chromeMeasured: chromeMeasured)
     }
     beginSettle(from: shown)
   }
