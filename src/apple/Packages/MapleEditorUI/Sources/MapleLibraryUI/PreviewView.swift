@@ -32,8 +32,8 @@
 // current folder's assets, wrapping. Pure selection logic lives in
 // `PreviewView+VM.swift` and is unit-tested.
 
-import MapleLibrary
 import MapleCanvasUI
+import MapleLibrary
 import MapleTheme
 import MapleUI
 import SwiftUI
@@ -129,7 +129,7 @@ public struct PreviewView: View {
   /// Preview's rail/Info adaptation, not the size class or reference pixels.
   private func usesWideLayout(_ width: CGFloat) -> Bool {
     #if os(iOS)
-      width >= 600
+      !CompactPhotoFrame.applies(toWidth: width)
     #else
       true
     #endif
@@ -480,7 +480,9 @@ public struct PreviewView: View {
     onSelectAsset(prev)
   }
 
-  private static func photoAreaInset(isWide: Bool) -> CGFloat { isWide ? 0 : 8 }
+  private static func photoAreaInset(isWide: Bool) -> CGFloat {
+    isWide ? 0 : CompactPhotoFrame.sideInset
+  }
 
   /// Publishes where the photo is drawn (window space) so the iPhone hero
   /// can land its still exactly on Preview's own.
