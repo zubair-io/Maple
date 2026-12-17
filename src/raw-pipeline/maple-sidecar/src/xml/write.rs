@@ -1,9 +1,11 @@
 use super::{
-    descriptions, key, prefix, rating_value, replace, start_tag_end, CRS, EMPTY, PAPP, XMP,
+    curves, descriptions, key, prefix, rating_value, replace, start_tag_end, CRS, EMPTY, PAPP, XMP,
 };
 use crate::controls::Control;
 use crate::{ColorLabel, Culling, Flag, SidecarError};
-use raw_core::types::adjustment::{AdjustmentModel, Profile, WbScaleVersion, WbSource};
+use raw_core::types::adjustment::{
+    AdjustmentModel, Profile, ToneCurveMode, WbScaleVersion, WbSource,
+};
 use roxmltree::Document;
 use std::collections::BTreeMap;
 use std::ops::Range;
@@ -44,7 +46,17 @@ pub(crate) fn serialize(
             .unwrap_or("11.0");
         attributes.insert(format!("crs:{name}"), value.to_owned());
     }
-    let mut replacements = Vec::new();
+    let original = super::parse(source)
+        .map(|(model, _)| model)
+        .unwrap_or_default();
+    let last = descriptions[descriptions.len() - 1];
+    let child_indent = last
+        .children()
+        .find(|child| child.is_element())
+        .map(|child| curves::line_indent(source, child.range().start).to_owned())
+        .unwrap_or_else(|| format!("{}  ", curves::line_indent(source, last.range().start)));
+    let (mut replacements, added) =
+        curves::changes(source, &descriptions, &original, model, &child_indent);
     for (index, node) in descriptions.iter().enumerate() {
         let start = node.range().start;
         let end = start + start_tag_end(&source[start..])?;
@@ -98,7 +110,25 @@ pub(crate) fn serialize(
                 rebuilt.push_str(&format!("\n      {name}=\"{}\"", escape(value)));
             }
         }
-        rebuilt.push_str(suffix);
+        let is_last = index + 1 == descriptions.len();
+        match (is_last && !added.is_empty(), suffix) {
+            (true, "/>") => {
+                let name_end = tag[1..]
+                    .find(|ch: char| ch.is_whitespace() || ch == '/' || ch == '>')
+                    .map_or(tag.len(), |offset| offset + 1);
+                rebuilt.push_str(&format!(
+                    ">\n{}\n{}</{}>",
+                    added.join("\n"),
+                    curves::line_indent(source, start),
+                    &tag[1..name_end]
+                ));
+            }
+            (true, _) => {
+                rebuilt.push_str(suffix);
+                replacements.push((end..end, format!("\n{}", added.join("\n"))));
+            }
+            (false, _) => rebuilt.push_str(suffix),
+        }
         replacements.push((start..end, rebuilt));
     }
     let serialized = replace(source, replacements);
@@ -167,6 +197,9 @@ fn attributes(
     if let (false, Some(stamp)) = (model.retouch_spots.is_empty(), model.retouch_frame.stamp()) {
         attrs.insert("papp:RetouchFrameVersion".into(), stamp.into());
     }
+    if model.tone_curve_mode == ToneCurveMode::RatioPreserving {
+        attrs.insert("papp:ToneCurveMode".into(), "RatioPreserving".into());
+    }
     if model.auto_exposure == raw_core::types::adjustment::AutoExposureMode::Off {
         attrs.insert("papp:AutoExposure".into(), "Off".into());
     }
@@ -219,6 +252,7 @@ fn owned(key: &str, authored_wb: bool) -> bool {
         || matches!(
             key,
             "papp:AutoExposure"
+                | "papp:ToneCurveMode"
                 | "papp:Profile"
                 | "papp:FilmLook"
                 | "crs:HasSettings"

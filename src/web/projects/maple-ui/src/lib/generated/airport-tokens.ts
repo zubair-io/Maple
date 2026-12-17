@@ -213,3 +213,9 @@ export const AIRPORT_GRADE_ZONES = {
   highlights: '#ffd60a',
   strength: 0.85,
 } as const;
+
+export const AIRPORT_TONE_CURVE = {
+  red: '#d1584a',
+  green: '#5aa361',
+  blue: '#4f7fc4',
+} as const;

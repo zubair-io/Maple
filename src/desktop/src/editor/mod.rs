@@ -6,6 +6,11 @@ pub mod canvas;
 mod chrome;
 pub mod copy_back;
 pub mod cpu;
+mod curve;
+mod curve_edit;
+mod curve_plot;
+mod curve_splits;
+mod curve_view;
 mod grade;
 mod groups;
 mod header;
@@ -117,6 +122,8 @@ pub struct Editor {
     pub hsl_band: usize,
     /// Colour grading's wheel or edge being dragged, and where the panel drew its parts.
     pub grade: grade::Gestures,
+    /// The tone curve's shown family and channel, and the point or split a drag holds.
+    pub curve: curve::CurveState,
     pub state: State,
     pub shown: Option<(Pixels, Phase)>,
     /// The shown frame's size in pixels.
@@ -148,6 +155,7 @@ impl Editor {
             group: Group::Light,
             hsl_band: 0,
             grade: grade::Gestures::default(),
+            curve: curve::CurveState::default(),
             state: State::Opening,
             shown: None,
             shown_size: (0, 0),
@@ -452,22 +460,24 @@ impl Editor {
         session.document = document;
         self.dragging = None;
         self.grade.held = None;
+        self.curve.release();
         self.generation += 1;
         self.request();
         self.save();
         true
     }
 
-    /// How many of a group's sliders are away from their default.
+    /// How many of a group's sliders, and for Light its drawn curves, are edited.
     pub fn edited_in(&self, group: Group) -> usize {
         self.session().map_or(0, |session| {
-            Control::ALL
+            let model = &session.document.model;
+            let sliders = Control::ALL
                 .iter()
                 .filter(|control| in_group(**control, group))
-                .filter(|control| {
-                    control.get(&session.document.model) != control.spec().default_f32
-                })
-                .count()
+                .filter(|control| control.get(model) != control.spec().default_f32)
+                .count();
+            let curves = (group == Group::Light).then(|| curve::edited_curves(model));
+            sliders + curves.unwrap_or(0)
         })
     }
 

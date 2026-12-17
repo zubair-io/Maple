@@ -126,7 +126,11 @@ const MIN_SPLIT_GAP: f32 = 1.0;
 /// the axis's natural pivot, default 50, the anchor `axis_to_authoring_x`
 /// already treats as midgrey — and the two flanks then clamp toward it,
 /// same convention `region_amplitude` uses for the sliders themselves.
-fn ordered_splits(split_shadow: f32, split_midtone: f32, split_highlight: f32) -> (f32, f32, f32) {
+pub(super) fn ordered_splits(
+    split_shadow: f32,
+    split_midtone: f32,
+    split_highlight: f32,
+) -> (f32, f32, f32) {
     let midtone = split_midtone.clamp(2.0 * MIN_SPLIT_GAP, AXIS_MAX - 2.0 * MIN_SPLIT_GAP);
     let shadow = split_shadow.clamp(MIN_SPLIT_GAP, midtone - MIN_SPLIT_GAP);
     let highlight = split_highlight.clamp(midtone + MIN_SPLIT_GAP, AXIS_MAX - MIN_SPLIT_GAP);
@@ -137,7 +141,11 @@ fn ordered_splits(split_shadow: f32, split_midtone: f32, split_highlight: f32) -
 /// the given (already-[`ordered_splits`]-repaired) split points. Order
 /// matches the slider order used throughout: shadows, darks, lights,
 /// highlights. With the default splits these are −3 / −1 / +1 / +3 stops.
-fn region_centres(split_shadow: f32, split_midtone: f32, split_highlight: f32) -> [f32; 4] {
+pub(super) fn region_centres(
+    split_shadow: f32,
+    split_midtone: f32,
+    split_highlight: f32,
+) -> [f32; 4] {
     [
         split_shadow * 0.5,
         (split_shadow + split_midtone) * 0.5,
@@ -222,7 +230,7 @@ fn smoothstep(a: f32, b: f32, p: f32) -> (f32, f32) {
 /// [`AXIS_TOP`]. Every window is non-negative — that is what makes the
 /// direction property structural (see [`ordered_splits`] for why the
 /// centres must be monotonically increasing for this to hold).
-fn region_windows(p: f32, centres: &[f32; 4]) -> ([f32; 4], [f32; 4]) {
+pub(super) fn region_windows(p: f32, centres: &[f32; 4]) -> ([f32; 4], [f32; 4]) {
     let (s01, d01) = smoothstep(centres[0], centres[1], p);
     let (s12, d12) = smoothstep(centres[1], centres[2], p);
     let (s23, d23) = smoothstep(centres[2], centres[3], p);

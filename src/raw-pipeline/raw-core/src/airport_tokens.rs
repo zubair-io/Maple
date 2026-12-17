@@ -222,6 +222,14 @@ pub const AIRPORT_GRADE_ZONES: &[(&str, &str)] = &[
 
 pub const AIRPORT_GRADE_ZONE_STRENGTH: f64 = 0.85;
 
+/// The tone curve plot's red, green and blue channel strokes, as the Mac's ProTokens
+/// curve colours; the Luma (Master) curve takes the theme's accent.
+pub const AIRPORT_TONE_CURVE: &[(&str, &str)] = &[
+    ("red", "#d1584a"),
+    ("green", "#5aa361"),
+    ("blue", "#4f7fc4"),
+];
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -299,6 +307,18 @@ mod tests {
             );
         }
         assert!((0.0..=1.0).contains(&AIRPORT_GRADE_ZONE_STRENGTH));
+    }
+
+    #[test]
+    fn tone_curve_channels_are_lowercase_hex() {
+        let names: Vec<&str> = AIRPORT_TONE_CURVE.iter().map(|(name, _)| *name).collect();
+        assert_eq!(names, ["red", "green", "blue"]);
+        for (_, v) in AIRPORT_TONE_CURVE {
+            assert!(
+                v.len() == 7 && v.starts_with('#') && *v == v.to_lowercase(),
+                "{v}"
+            );
+        }
     }
 
     #[test]
