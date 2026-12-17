@@ -1,8 +1,8 @@
-//! Where the photo sits in the editor window. As on the Mac, the photo fits the area
-//! the floating chrome leaves visible: below the header, right of the rail and left of
-//! the controls. The crop tool insets the photo and its overlay together by the Mac's
-//! crop margins, so every handle stays clear of the chrome and can be grabbed.
-use super::{chrome::controls_width, header::header_bottom};
+//! Where the photo sits in the editor window. The photo keeps Preview's frame, so going
+//! from Preview to the editor never moves or resizes it: the header, the rail and the
+//! controls float over it. The crop tool insets the photo and its overlay together by
+//! the Mac's crop margins, so every handle stays clear of the chrome and can be grabbed.
+use super::chrome::controls_width;
 
 /// The crop tool's insets, the Mac's `EditorCropGeometry.insets`, in points.
 /// The top clears the floating header.
@@ -28,20 +28,20 @@ impl Room {
     }
 }
 
-/// The photo's room in a `window` of that size (points), with the rail reaching
-/// `rail_reach` in from the left.
-pub fn canvas_room(window: (f32, f32), rail_reach: f32, cropping: bool) -> Room {
+/// The photo's room in a `window` of that size (points). Outside the crop tool it is
+/// Preview's frame: the window less Preview's `info` pane, `0.0` when that is closed.
+/// The crop tool's room clears the rail, which reaches `rail_reach` in from the left.
+pub fn canvas_room(window: (f32, f32), info: f32, rail_reach: f32, cropping: bool) -> Room {
     let (width, height) = window;
-    let right = width - controls_width();
     let (left, top, right, bottom) = if cropping {
         (
             rail_reach + CROP_HANDLE_MARGIN,
             CROP_TOP,
-            right - CROP_CONTROLS_CLEARANCE,
+            width - controls_width() - CROP_CONTROLS_CLEARANCE,
             height - CROP_HANDLE_MARGIN,
         )
     } else {
-        (rail_reach, header_bottom(), right, height)
+        (0.0, 0.0, width - info, height)
     };
     Room {
         left,
@@ -61,7 +61,7 @@ mod tests {
     };
 
     use super::*;
-    use crate::editor::{canvas::Source, framing::framing};
+    use crate::editor::{canvas::Source, framing::framing, header::header_bottom};
 
     const WINDOW: (f32, f32) = (1444.0, 902.0);
     const RAIL: f32 = 120.0;
@@ -119,34 +119,53 @@ mod tests {
     }
 
     #[test]
-    fn a_cropped_photo_fits_below_the_header_and_left_of_the_controls() {
-        let room = canvas_room(WINDOW, RAIL, false);
-        assert_eq!(room.top, header_bottom());
-        assert_eq!(room.left + room.width, WINDOW.0 - controls_width());
-        for scale in [1.0, 2.0] {
-            let (left, top, width, height) = drawn(&square(), room, scale);
-            assert!((width - height).abs() <= 1.0, "a 1:1 crop draws square");
-            assert!((height - room.height).abs() <= 1.0, "it fills the height");
-            assert!(top >= room.top && top + height <= WINDOW.1 + 0.5);
-            assert!(left >= room.left && left + width <= room.left + room.width + 0.5);
-            let centre = left + width / 2.0;
-            assert!((centre - (room.left + room.width / 2.0)).abs() <= 1.0);
+    fn the_photo_sits_where_preview_fits_it_under_the_floating_chrome() {
+        use raw_core::canvas::{CanvasZoomContext, Size};
+
+        for (info, scale) in [(0.0, 1.0), (0.0, 2.0), (280.0, 1.0), (280.0, 2.0)] {
+            let room = canvas_room(WINDOW, info, RAIL, false);
+            let frame = (WINDOW.0 - info, WINDOW.1);
+            assert_eq!(
+                room,
+                Room {
+                    left: 0.0,
+                    top: 0.0,
+                    width: frame.0,
+                    height: frame.1
+                }
+            );
+            let preview = CanvasZoomContext::new(
+                Size::new(f64::from(frame.0), f64::from(frame.1)),
+                Size::new(12288.0, 8192.0),
+                f64::from(scale),
+            );
+            let fitted = preview.fit_scale() as f32 / scale;
+            let (left, top, width, height) = drawn(&AdjustmentModel::default(), room, scale);
+            assert!(
+                (width - 12288.0 * fitted).abs() <= 1.0,
+                "{width} at {info}, {scale}"
+            );
+            assert!((height - 8192.0 * fitted).abs() <= 1.0);
+            assert!((left - (frame.0 - width) / 2.0).abs() <= 1.0);
+            assert!((top - (frame.1 - height) / 2.0).abs() <= 1.0);
         }
     }
 
     #[test]
-    fn the_uncropped_photo_is_letterboxed_in_the_same_room() {
-        let room = canvas_room(WINDOW, RAIL, false);
-        let (left, top, width, height) = drawn(&AdjustmentModel::default(), room, 2.0);
-        assert!((width - room.width).abs() <= 1.0, "3:2 fills the width");
-        assert!((width / height - 1.5).abs() < 0.01);
-        assert!(top > room.top && top + height < WINDOW.1);
-        assert_eq!(left, room.left);
+    fn a_cropped_photo_is_centred_in_the_same_frame() {
+        let room = canvas_room(WINDOW, 0.0, RAIL, false);
+        for scale in [1.0, 2.0] {
+            let (left, top, width, height) = drawn(&square(), room, scale);
+            assert!((width - height).abs() <= 1.0, "a 1:1 crop draws square");
+            assert!((height - room.height).abs() <= 1.0, "it fills the height");
+            assert!(top.abs() <= 0.5);
+            assert!((left + width / 2.0 - room.width / 2.0).abs() <= 1.0);
+        }
     }
 
     #[test]
     fn the_crop_tool_insets_the_photo_by_the_macs_margins() {
-        let room = canvas_room(WINDOW, RAIL, true);
+        let room = canvas_room(WINDOW, 0.0, RAIL, true);
         assert_eq!(room.top, 76.0);
         assert_eq!(room.left, RAIL + 32.0);
         assert_eq!(room.top + room.height, WINDOW.1 - 32.0);
@@ -159,7 +178,7 @@ mod tests {
 
     #[test]
     fn a_window_too_small_for_the_chrome_keeps_a_room() {
-        let room = canvas_room((100.0, 50.0), RAIL, true);
+        let room = canvas_room((100.0, 50.0), 280.0, RAIL, true);
         assert_eq!((room.width, room.height), (1.0, 1.0));
     }
 }

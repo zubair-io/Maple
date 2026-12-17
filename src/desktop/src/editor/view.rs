@@ -220,8 +220,14 @@ impl Browser {
         let viewport = window.viewport_size();
         let scale = window.scale_factor();
         let cropping = self.editor.as_ref().is_some_and(|editor| editor.cropping());
+        let info = if self.viewer.info_open {
+            crate::info_panel::PANEL_WIDTH
+        } else {
+            0.0
+        };
         let room = canvas_room(
             (f32::from(viewport.width), f32::from(viewport.height)),
+            info,
             self.rail_reach(),
             cropping,
         );
@@ -275,8 +281,8 @@ impl Browser {
             }
             (None, None) => status("Developing\u{2026}".into(), theme.ink_muted),
         };
-        // Pinned to the room the chrome leaves, as Preview's layer is: in flow, the image
-        // sizes its height from its width and draws larger than the canvas, cut off below.
+        // Pinned to its room, as Preview's layer is: in flow, the image sizes its height
+        // from its width and draws larger than the canvas, cut off below.
         let canvas = div()
             .id("editor-canvas")
             .role(Role::Image)
