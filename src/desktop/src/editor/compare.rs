@@ -90,7 +90,7 @@ impl Editor {
 }
 
 impl Browser {
-    fn compare(&mut self, press: bool, cx: &mut Context<Self>) {
+    pub(crate) fn compare(&mut self, press: bool, cx: &mut Context<Self>) {
         let free = self.mode == Mode::Edit && !self.grid_menu.asking();
         let Some(editor) = self.editor.as_mut().filter(|_| free) else {
             return;
