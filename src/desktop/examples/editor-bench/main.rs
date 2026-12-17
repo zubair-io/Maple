@@ -1,27 +1,32 @@
-//! Times the editor's production canvas (#6517) in a real GPUI window: the copy-back
-//! backend behind `EditorCanvas`, driven by the editor's render worker.
+//! Times the editor's production canvas (#6517) in a real GPUI window: the GPU
+//! backend behind `EditorCanvas`, driven by the editor's render worker. On macOS drag
+//! ticks reach the window as surfaces without a copy (#6533); `--copy-back` reads
+//! every frame back instead, for comparison.
 //!
-//! Usage: editor-bench <raw> [--long-edge 1600] [--bursts 6] [--burst 20] [--cpu-ticks 4] [--bench out.json]
+//! Usage: editor-bench <raw> [--long-edge 1600] [--bursts 6] [--burst 20] [--cpu-ticks 4] [--copy-back] [--bench out.json]
 //!
 //! Each burst posts one Exposure tick per drawn frame, as a slider drag does, then
 //! stops until the refine frame lands. A tick's `present_ms` runs from posting the
 //! edit to the window having drawn its frame: the full slider-to-pixels latency;
-//! `received_ms` is when the frame reached the UI thread, before GPUI uploads it.
+//! `received_ms` is when the frame reached the UI thread, before GPUI uploads it;
+//! `paint_ms` is the UI thread's first paint of the frame, which includes that upload.
 mod report;
 
 use std::{
+    cell::Cell,
     path::PathBuf,
+    rc::Rc,
     sync::Arc,
     time::{Duration, Instant},
 };
 
 use gpui::{
-    div, img, prelude::*, px, size, App, Bounds, Context, ImageSource, ObjectFit, RenderImage,
-    TaskExt, Window, WindowBounds, WindowOptions,
+    canvas, div, point, prelude::*, px, size, App, Bounds, Context, TaskExt, Window, WindowBounds,
+    WindowOptions,
 };
 use maple_desktop::{
     editor::{
-        canvas::{EditorCanvas, Frame, Phase, Request, Source},
+        canvas::{EditorCanvas, Frame, Phase, Pixels, Request, Source},
         copy_back::CopyBack,
         cpu::CpuCanvas,
         render::{Delivered, Renderer},
@@ -38,14 +43,16 @@ struct Arguments {
     bursts: usize,
     burst: usize,
     cpu_ticks: usize,
+    copy_back: bool,
     bench: Option<PathBuf>,
 }
 
 fn arguments() -> Result<Arguments, String> {
-    let usage = "usage: editor-bench <raw> [--long-edge N] [--bursts N] [--burst N] [--cpu-ticks N] [--bench out.json]";
+    let usage = "usage: editor-bench <raw> [--long-edge N] [--bursts N] [--burst N] [--cpu-ticks N] [--copy-back] [--bench out.json]";
     let mut items = std::env::args().skip(1);
     let mut raw = None;
     let (mut long_edge, mut bursts, mut burst, mut cpu_ticks, mut bench) = (1600, 6, 20, 4, None);
+    let mut copy_back = false;
     let number = |value: Option<String>| -> Result<usize, String> {
         value
             .and_then(|v| v.parse().ok())
@@ -58,6 +65,7 @@ fn arguments() -> Result<Arguments, String> {
             "--burst" => burst = number(items.next())?,
             "--cpu-ticks" => cpu_ticks = number(items.next())?,
             "--bench" => bench = items.next().map(PathBuf::from),
+            "--copy-back" => copy_back = true,
             _ => raw = Some(PathBuf::from(item)),
         }
     }
@@ -67,6 +75,7 @@ fn arguments() -> Result<Arguments, String> {
         bursts,
         burst,
         cpu_ticks,
+        copy_back,
         bench,
     })
 }
@@ -113,8 +122,10 @@ fn cpu_ticks(source: Arc<Source>, arguments: &Arguments) -> Result<Vec<Tick>, St
 struct Bench {
     arguments: Arguments,
     renderer: Option<Renderer>,
-    shown: Option<Arc<RenderImage>>,
+    shown: Option<(Pixels, (u32, u32))>,
     pending: Option<(Frame, Duration)>,
+    /// The shown frame's first paint, in ms; later repaints reuse its upload.
+    painted: Rc<Cell<Option<f64>>>,
     model: AdjustmentModel,
     tick: usize,
     report: Report,
@@ -198,23 +209,51 @@ impl Bench {
 impl Render for Bench {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         if let Some((frame, received)) = self.pending.take() {
-            if let Some(previous) = self.shown.replace(frame.image.clone()) {
+            self.painted.set(None);
+            let replaced = self.shown.replace((frame.pixels.clone(), frame.size));
+            if let Some(previous) = replaced.and_then(|(pixels, _)| pixels.into_image()) {
                 let _ = window.drop_image(previous);
             }
             let bench = cx.entity().downgrade();
+            let painted = self.painted.clone();
             window.on_next_frame(move |_, cx| {
-                let tick = Tick::of(&frame, received, frame.issued.elapsed());
+                let mut tick = Tick::of(&frame, received, frame.issued.elapsed());
+                tick.paint_ms = painted.get();
                 let _ = bench.update(cx, |bench, cx| {
                     bench.report.ticks.push(tick);
                     bench.drawn(frame.phase, cx);
                 });
             });
         }
+        let painted = self.painted.clone();
         let canvas = match self.shown.clone() {
-            Some(image) => img(ImageSource::Render(image))
-                .size_full()
-                .object_fit(ObjectFit::Contain)
-                .into_any_element(),
+            Some((pixels, dims)) => canvas(
+                |_, _, _| {},
+                move |bounds, _, window, _| {
+                    let started = Instant::now();
+                    let fitted = contain(bounds, dims);
+                    match &pixels {
+                        Pixels::Image(image) => {
+                            let corners = gpui::Corners::default();
+                            let _ = window.paint_image(
+                                fitted,
+                                fitted,
+                                corners,
+                                image.clone(),
+                                0,
+                                false,
+                            );
+                        }
+                        #[cfg(target_os = "macos")]
+                        Pixels::Surface(surface) => surface.paint(window, fitted),
+                    }
+                    if painted.get().is_none() {
+                        painted.set(Some(started.elapsed().as_secs_f64() * 1000.0));
+                    }
+                },
+            )
+            .size_full()
+            .into_any_element(),
             None => div().into_any_element(),
         };
         div()
@@ -230,6 +269,20 @@ impl Render for Bench {
                     .child(self.status.clone()),
             )
             .child(div().flex_1().min_h_0().child(canvas))
+    }
+}
+
+/// `ObjectFit::Contain` for a `dims`-sized frame.
+fn contain(bounds: Bounds<gpui::Pixels>, dims: (u32, u32)) -> Bounds<gpui::Pixels> {
+    let scale =
+        (bounds.size.width / dims.0.max(1) as f32).min(bounds.size.height / dims.1.max(1) as f32);
+    let fitted = size(dims.0 as f32 * scale, dims.1 as f32 * scale);
+    Bounds {
+        origin: point(
+            bounds.origin.x + (bounds.size.width - fitted.width) / 2.0,
+            bounds.origin.y + (bounds.size.height - fitted.height) / 2.0,
+        ),
+        size: fitted,
     }
 }
 
@@ -251,6 +304,7 @@ fn main() {
             }
         };
         let gpu = match CopyBack::open(source) {
+            Ok(gpu) if arguments.copy_back => gpu.read_back_only(),
             Ok(gpu) => gpu,
             Err(error) => {
                 eprintln!("editor-bench: no GPU canvas: {error}");
@@ -289,6 +343,7 @@ fn main() {
                     renderer: Some(renderer),
                     shown: None,
                     pending: None,
+                    painted: Rc::default(),
                     model: AdjustmentModel::default(),
                     tick: 0,
                     report,
