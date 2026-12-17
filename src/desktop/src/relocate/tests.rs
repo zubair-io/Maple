@@ -22,7 +22,13 @@ impl Folder {
     }
 
     fn rename(&self, from: &str, to: &str) -> Result<Relocated, Refused> {
-        relocate(&self.path(from), self.0.path(), Some(to))
+        relocate(
+            &self.path(from),
+            self.0.path(),
+            Some(to),
+            Transfer::Move,
+            Collision::Fail,
+        )
     }
 
     fn names(&self) -> Vec<String> {
@@ -112,12 +118,18 @@ fn an_edit_file_that_cannot_land_withdraws_the_ones_that_did() {
         to: folder.path(to),
         stays: false,
         joins: false,
+        replaces: false,
     };
-    let edits = [
-        edit("IMG_1.xmp", "IMG_2.xmp"),
-        edit(VARIANT, "IMG_2.late.xmp"),
-    ];
-    let refused = carry(&folder.path("IMG_1.dng"), &folder.path("IMG_2.dng"), &edits);
+    let plan = Plan {
+        target: folder.path("IMG_2.dng"),
+        displaces: false,
+        edits: vec![
+            edit("IMG_1.xmp", "IMG_2.xmp"),
+            edit(VARIANT, "IMG_2.late.xmp"),
+        ],
+        stale: None,
+    };
+    let refused = carry(&folder.path("IMG_1.dng"), Transfer::Move, &plan);
     assert!(matches!(refused, Err(Refused::Taken(name)) if name == "IMG_2.late.xmp"));
     assert_eq!(
         folder.names(),
@@ -166,7 +178,14 @@ fn edits_cannot_follow_a_name_with_no_extension() {
 #[test]
 fn a_move_to_another_folder_keeps_the_name_and_brings_the_edits() {
     let folder = Folder::with(&["IMG_1.dng", "IMG_1.xmp", "Album/IMG_9.dng"]);
-    let moved = relocate(&folder.path("IMG_1.dng"), &folder.path("Album"), None).unwrap();
+    let moved = relocate(
+        &folder.path("IMG_1.dng"),
+        &folder.path("Album"),
+        None,
+        Transfer::Move,
+        Collision::Fail,
+    )
+    .unwrap();
     assert_eq!(moved.photo, folder.path("Album").join("IMG_1.dng"));
     assert!(folder.names().is_empty());
     assert!(folder.holds("Album/IMG_1.xmp", "IMG_1.xmp"));

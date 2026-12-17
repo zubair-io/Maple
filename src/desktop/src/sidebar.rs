@@ -14,6 +14,7 @@ use crate::{
     chrome::{circle_button, eyebrow, TOP_BAR_HEIGHT},
     folders::{self, Row},
     icons::icon,
+    photo_moving::DraggedPhoto,
 };
 
 pub const SIDEBAR_WIDTH: f32 = 220.0;
@@ -153,6 +154,7 @@ impl Browser {
                 .into_any_element()
         });
         let path = row.path.clone();
+        let drop_fill = theme.selected;
         div()
             .id(SharedString::from(format!("folder:{}", row.path.display())))
             .role(Role::TreeItem)
@@ -182,6 +184,13 @@ impl Browser {
             .on_mouse_down(gpui::MouseButton::Right, {
                 let path = row.path.clone();
                 cx.listener(move |this, event, _, cx| this.open_folder_menu(&path, event, cx))
+            })
+            .drag_over::<DraggedPhoto>(move |row, _, _, _| row.bg(drop_fill))
+            .on_drop({
+                let path = row.path.clone();
+                cx.listener(move |this, dragged: &DraggedPhoto, window, cx| {
+                    this.drop_photos(dragged, &path, window, cx)
+                })
             })
             .on_click(cx.listener(move |this, _, window, cx| {
                 if let Some(listing) = this.tree.expand(&path) {

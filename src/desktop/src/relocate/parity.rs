@@ -10,7 +10,7 @@ use std::{
 use raw_core::filename::validate_filename;
 use serde::Deserialize;
 
-use super::relocate;
+use super::{relocate, Collision, Transfer};
 
 const CORPUS: &str = include_str!("../../../../test-fixtures/file-operations/cases.json");
 const SCHEMA_VERSION: u32 = 1;
@@ -213,18 +213,20 @@ fn build(case: &Case, root: &Path) {
     }
 }
 
-/// What this runner can't replay: the policies the desktop shell has no caller for yet.
-fn unbuilt(case: &Case) -> Option<String> {
+/// The policies the Apple runner knows; the API's own Skip and Keep Both are not here.
+fn policy(case: &Case) -> Result<(Transfer, Collision), String> {
     let operation = &case.operation;
-    let collides = case.expected.renamed_on_collision == Some(true);
-    match (operation.mode.as_deref(), operation.collision.as_deref()) {
-        (Some("copy"), _) => Some("copy mode is not built in the desktop shell".into()),
-        (_, Some("fail")) => None,
-        (_, Some("auto-suffix")) if !collides => None,
-        (_, Some(policy)) => Some(format!(
-            "collision \"{policy}\" is not built in the desktop shell"
+    let mode = match operation.mode.as_deref() {
+        Some("copy") => Transfer::Copy,
+        _ => Transfer::Move,
+    };
+    match operation.collision.as_deref() {
+        Some("fail") => Ok((mode, Collision::Fail)),
+        Some("auto-suffix") => Ok((mode, Collision::AutoSuffix)),
+        Some("replace") => Ok((mode, Collision::Replace)),
+        other => Err(format!(
+            "no collision policy {other:?} in the desktop shell"
         )),
-        (_, None) => Some("no collision policy".into()),
     }
 }
 
@@ -245,7 +247,9 @@ fn run_relocate(case: &Case, root: &Path) {
             case.name
         );
     }
-    let outcome = relocate(&source, &folder, operation.dest_basename.as_deref());
+    let (mode, collision) = policy(case).unwrap();
+    let requested = operation.dest_basename.as_deref();
+    let outcome = relocate(&source, &folder, requested, mode, collision);
     if let Some(folder) = locked {
         set_writable(folder, true);
     }
@@ -260,6 +264,15 @@ fn run_relocate(case: &Case, root: &Path) {
         "{}: outcome ({outcome:?})",
         case.name
     );
+    if let (Ok(relocated), Some(renamed)) = (&outcome, case.expected.renamed_on_collision) {
+        let asked = requested.map_or_else(|| source.file_name(), |name| Some(name.as_ref()));
+        assert_eq!(
+            relocated.photo.file_name() != asked,
+            renamed,
+            "{}: renamed on collision",
+            case.name
+        );
+    }
     assert_tree(case, root);
 }
 
@@ -290,8 +303,11 @@ fn the_shared_corpus_leaves_the_same_trees_here() {
         .filter(|case| matches!(case.kind.as_str(), "relocate" | "folder-rename"))
         .filter(|case| {
             let root = tempfile::tempdir().unwrap();
-            let skipped = missing_capability(case, root.path())
-                .or_else(|| (case.kind == "relocate").then(|| unbuilt(case)).flatten());
+            let skipped = missing_capability(case, root.path()).or_else(|| {
+                (case.kind == "relocate")
+                    .then(|| policy(case).err())
+                    .flatten()
+            });
             match skipped {
                 Some(reason) => {
                     eprintln!("SKIPPED {}: {reason}", case.name);
@@ -308,7 +324,7 @@ fn the_shared_corpus_leaves_the_same_trees_here() {
             }
         })
         .count();
-    assert!(ran >= 10, "only {ran} corpus cases ran");
+    assert!(ran >= 18, "only {ran} corpus cases ran");
 }
 
 #[test]

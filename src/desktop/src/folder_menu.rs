@@ -1,7 +1,7 @@
 //! The sidebar's right-click menu on a folder, as the Mac's `FolderTreeRow`: New Folder
 //! and Rename after asking for a name, Move to Trash after a confirmation, Reveal in
-//! Finder, and Remove from list on a saved folder. The Mac's Move Folder isn't here
-//! yet (#6492).
+//! Finder, and Remove from list on a saved folder; with photos chosen, Move Selected Here
+//! and Copy Selected Here lead it. The Mac's Move Folder isn't here yet (#6492).
 use std::path::{Path, PathBuf};
 
 use gpui::{prelude::*, AnyElement, Context, MouseDownEvent, Pixels, Point, Task, Window};
@@ -13,6 +13,8 @@ use crate::{
     folder_naming::{Kind, Naming},
     folders,
     overlays::{self, Dialog},
+    photo_moving::{COPY_LABEL, MOVE_LABEL},
+    relocate::Transfer,
     trash,
 };
 
@@ -44,6 +46,8 @@ impl FolderMenu {
 
 #[derive(Clone, Copy)]
 enum Item {
+    MoveHere,
+    CopyHere,
     NewFolder,
     Rename,
     Trash,
@@ -54,6 +58,8 @@ enum Item {
 impl Item {
     fn label(self) -> &'static str {
         match self {
+            Item::MoveHere => MOVE_LABEL,
+            Item::CopyHere => COPY_LABEL,
             Item::NewFolder => "New Folder",
             Item::Rename => "Rename\u{2026}",
             Item::Trash => trash::LABEL,
@@ -85,7 +91,8 @@ fn confirm_message(folder: &Path) -> String {
 
 impl Browser {
     pub(crate) fn key_context(&self) -> &'static str {
-        if self.grid_menu.folders.asking() || self.grid_menu.naming.asking() {
+        let menu = &self.grid_menu;
+        if menu.folders.asking() || menu.naming.asking() || menu.moving.asking() {
             ASKING_CONTEXT
         } else {
             CONTEXT
@@ -111,6 +118,8 @@ impl Browser {
         cx: &mut Context<Self>,
     ) {
         match item {
+            Item::MoveHere => self.relocate_chosen(Transfer::Move, folder, window, cx),
+            Item::CopyHere => self.relocate_chosen(Transfer::Copy, folder, window, cx),
             Item::NewFolder => self.ask_for_name(Kind::New, folder, window, cx),
             Item::Rename => self.ask_for_name(Kind::Rename, folder, window, cx),
             Item::Trash => self.grid_menu.folders.confirming = Some(folder.to_path_buf()),
@@ -167,6 +176,7 @@ impl Browser {
         if self.grid_menu.folders.busy()
             || self.grid_menu.trashing.is_some()
             || self.grid_menu.naming.busy()
+            || self.grid_menu.moving.busy()
         {
             return;
         }
@@ -232,21 +242,22 @@ impl Browser {
             .open
             .clone()
             .map(|(folder, position)| {
-                let all = [
-                    Item::NewFolder,
-                    Item::Rename,
-                    Item::Trash,
-                    Item::Reveal,
-                    Item::Remove,
+                let takes_photos = !self.selection.is_empty()
+                    && self.mode != Mode::Edit
+                    && self.folder.as_deref() != Some(&*folder);
+                let listed = [
+                    (Item::MoveHere, takes_photos),
+                    (Item::CopyHere, takes_photos),
+                    (Item::NewFolder, true),
+                    (Item::Rename, true),
+                    (Item::Trash, true),
+                    (Item::Reveal, true),
+                    (Item::Remove, self.tree.is_root(&folder)),
                 ];
-                let listed = if self.tree.is_root(&folder) {
-                    &all[..]
-                } else {
-                    &all[..4]
-                };
                 let items = listed
-                    .iter()
-                    .map(|&item| {
+                    .into_iter()
+                    .filter(|(_, listed)| *listed)
+                    .map(|(item, _)| {
                         let folder = folder.clone();
                         let chosen: overlays::Chosen =
                             Box::new(cx.listener(move |this, _, window, cx| {
@@ -302,6 +313,7 @@ impl Browser {
             .chain(dialog)
             .chain(self.naming_dialog(window, cx))
             .chain(self.photo_naming_dialog(window, cx))
+            .chain(self.photo_moving_sheet(window, cx))
             .collect()
     }
 }

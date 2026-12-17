@@ -170,7 +170,10 @@ impl Browser {
         cx: &mut Context<Self>,
     ) {
         // A folder or photo on its way to a new name or the trash takes its sidecars with it.
-        if self.grid_menu.folders.busy() || self.grid_menu.naming.busy() {
+        if self.grid_menu.folders.busy()
+            || self.grid_menu.naming.busy()
+            || self.grid_menu.moving.busy()
+        {
             return;
         }
         let sidecars: BTreeSet<PathBuf> = photos

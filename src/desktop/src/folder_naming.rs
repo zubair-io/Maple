@@ -118,7 +118,7 @@ impl Browser {
         let (kind, folder) = (naming.kind, naming.folder.clone());
         self.stop_naming(window, cx);
         let menu = &self.grid_menu;
-        if menu.folders.busy() || menu.trashing.is_some() || menu.naming.busy() {
+        if menu.changing_files() {
             return;
         }
         let saving = self

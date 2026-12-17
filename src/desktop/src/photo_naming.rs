@@ -16,7 +16,7 @@ use crate::{
     folder_menu::name_of,
     folder_naming::INVALID_NAME,
     overlays::{self, Dialog},
-    relocate::relocate,
+    relocate::{relocate, Collision, Transfer},
     text_field::{Submit, TextField},
     theme,
 };
@@ -112,10 +112,7 @@ impl Browser {
         cx: &mut Context<Self>,
     ) {
         let menu = &self.grid_menu;
-        let busy = menu.naming.busy()
-            || menu.trashing.is_some()
-            || menu.folders.busy()
-            || menu.folders.asking();
+        let busy = menu.changing_files() || menu.folders.asking();
         if busy || self.mode == Mode::Edit {
             return;
         }
@@ -207,7 +204,15 @@ impl Browser {
                 .background_executor()
                 .spawn({
                     let (photo, folder) = (photo.clone(), folder.clone());
-                    async move { relocate(&photo, &folder, Some(&name)) }
+                    async move {
+                        relocate(
+                            &photo,
+                            &folder,
+                            Some(&name),
+                            Transfer::Move,
+                            Collision::Fail,
+                        )
+                    }
                 })
                 .await;
             let _ = this.update_in(cx, |this, window, cx| {
