@@ -210,6 +210,14 @@ impl Browser {
             .on_mouse_down(
                 MouseButton::Left,
                 cx.listener(|this, event: &MouseDownEvent, window, cx| {
+                    let picked = this
+                        .editor
+                        .as_mut()
+                        .is_some_and(|editor| editor.pick_at(event.position));
+                    if picked {
+                        cx.notify();
+                        return;
+                    }
                     if event.click_count == 2 {
                         let location = point(event.position);
                         this.editor_zoom_with(window, cx, |model, context| {

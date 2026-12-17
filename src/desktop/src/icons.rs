@@ -53,6 +53,7 @@ icons!(
     "delete",
     "contrast",
     "ios_share",
+    "colorize",
 );
 
 pub struct Icons;

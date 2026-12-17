@@ -32,6 +32,7 @@ mod save;
 #[cfg(target_os = "macos")]
 pub mod surface;
 mod view;
+mod white_balance;
 mod zoom;
 
 pub use groups::{group_name, in_group, snap, GROUPS};
@@ -104,6 +105,7 @@ pub enum Event {
     Saved(Box<Saved>),
     WhiteBalanceEstimated((f32, f32)),
     Auto(Box<auto::Outcome>),
+    WhiteBalanceSampled(Box<white_balance::Sampled>),
 }
 
 pub struct Session {
@@ -167,6 +169,7 @@ pub struct Editor {
     pub(crate) zoom: zoom::EditorZoom,
     detail: detail::Detail,
     comparison: compare::Comparison,
+    pub(crate) picker: white_balance::Picker,
     pub(crate) task: Option<Task<()>>,
 }
 
@@ -196,6 +199,7 @@ impl Editor {
             zoom: zoom::EditorZoom::default(),
             detail: detail::Detail::default(),
             comparison: compare::Comparison::default(),
+            picker: white_balance::Picker::default(),
             task: None,
         }
     }
