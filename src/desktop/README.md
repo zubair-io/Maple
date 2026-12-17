@@ -88,7 +88,7 @@ This crate is the Windows app Maple releases (#6641); the WinUI app in `src/wind
 
 A Windows build carries the Maple icon (`build.rs` compiles `src/windows/Maple.WinUI/Assets/maple.ico` into the executable as icon resource 1, which GPUI also uses for the window) and, in release, opens no console. Started from a terminal it borrows that terminal's console for its usage error and diagnostics.
 
-`installer/maple.iss` is an Inno Setup script for a per-user install with no UAC prompt. The payload is the one executable, installed as `Maple.exe`, so CI links the C runtime statically (`RUSTFLAGS=-C target-feature=+crt-static`) and the app starts on a PC with no Visual C++ runtime. The script keeps the WinUI installer's AppId, name and folder, so it upgrades a WinUI install in place: it clears the old payload from the install folder and takes the old `bin` entry off the user PATH. The `maple` command-line shim and `maple-cli.exe` are no longer installed.
+`installer/maple.iss` is an Inno Setup script for a per-user install with no UAC prompt. The payload is the one executable, installed as `Maple.exe`, so CI links the C runtime statically (`RUSTFLAGS=-C target-feature=+crt-static`) and the app starts on a PC with no Visual C++ runtime. The script keeps the WinUI installer's AppId, name and folder, so it upgrades a WinUI install in place: it first runs that install's own uninstaller, which removes exactly the files the WinUI installer wrote and its `bin` entry on the user PATH. The `maple` command-line shim and `maple-cli.exe` are no longer installed.
 
 ```powershell
 $env:RUSTFLAGS = "-C target-feature=+crt-static"
