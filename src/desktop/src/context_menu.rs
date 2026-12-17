@@ -39,6 +39,7 @@ pub(crate) struct GridMenu {
     pub(crate) settings: crate::transfer_sheet::Settings,
     pub(crate) trash_browser: Option<crate::trash_browser::TrashBrowser>,
     pub(crate) preferences: Option<crate::preferences::Preferences>,
+    pub(crate) keywords: Option<crate::keywords_sheet::Keywords>,
 }
 
 impl GridMenu {
@@ -50,6 +51,10 @@ impl GridMenu {
             || self.moving.busy()
             || self.batch.as_ref().is_some_and(|batch| batch.busy())
             || self.settings.busy()
+            || self
+                .keywords
+                .as_ref()
+                .is_some_and(|keywords| keywords.busy())
             || self
                 .trash_browser
                 .as_ref()
@@ -66,6 +71,7 @@ impl GridMenu {
             || self.settings.pasting.is_some()
             || self.trash_browser.is_some()
             || self.preferences.is_some()
+            || self.keywords.is_some()
     }
 }
 

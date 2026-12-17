@@ -30,6 +30,8 @@ pub mod hot_tier;
 pub mod icons;
 mod info;
 mod info_panel;
+mod keywords;
+mod keywords_sheet;
 pub mod library;
 mod maple_trash;
 pub mod open_with;

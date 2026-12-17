@@ -516,6 +516,7 @@ impl Render for Browser {
                     || this.stop_white_balance_pick(cx)
                     || this.stop_trash_browser(cx)
                     || this.stop_preferences(cx)
+                    || this.stop_keywords(window, cx)
                 {
                     return;
                 }
