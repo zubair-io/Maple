@@ -164,16 +164,26 @@
           BrowseEmptyState(vm: vm, onGrantPhotosAccess: onGrantPhotosAccess)
         } else if useRustGrid && !(vm.currentSource is PhotoKitSource) {
           // The shared Rust grid (#6604): photos only, a tap opens. Photos
-          // libraries keep the SwiftUI grid, which pages them in.
-          RustPhotoGrid(
-            assets: visibleAssets,
-            source: vm.currentSource,
-            provider: provider,
-            onOpen: { asset, frame in
-              vm.selectedID = asset.id
-              if !hostSlots.hostOpens(asset) { onOpenEditor(asset, frame) }
+          // libraries keep the SwiftUI grid, which pages them in. The filter
+          // bar stays: its task is what loads the filter metadata.
+          VStack(spacing: 0) {
+            if !vm.assets.isEmpty, let onReadGridFilterMetadata {
+              GridFilterBar(
+                vm: vm, readMetadata: onReadGridFilterMetadata,
+                matchingCount: visibleAssets.count
+              )
+              .padding(.vertical, 8)
             }
-          )
+            RustPhotoGrid(
+              assets: visibleAssets,
+              source: vm.currentSource,
+              provider: provider,
+              onOpen: { asset, frame in
+                vm.selectedID = asset.id
+                if !hostSlots.hostOpens(asset) { onOpenEditor(asset, frame) }
+              }
+            )
+          }
         } else {
           grid(visibleAssets: visibleAssets)
         }
