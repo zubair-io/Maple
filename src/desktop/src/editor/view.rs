@@ -231,15 +231,27 @@ impl Browser {
             self.rail_reach(),
             cropping,
         );
+        // Outside the crop tool the canvas is the whole window: a zoomed photo may
+        // cover what the fitted one leaves clear.
+        let canvas_width = if cropping {
+            room.width
+        } else {
+            f32::from(viewport.width)
+        };
         let crop_layer = self.crop_layer(
             raw_core::canvas::Size::new(f64::from(room.width), f64::from(room.height)),
             cx,
         );
+        let zoomed = self.editor_zoom_frame(room, window, cx);
         let Some(editor) = self.editor.as_mut() else {
             return div().into_any_element();
         };
-        let canvas_px = room.pixels(scale);
-        editor.set_viewport(canvas_px);
+        // Zoomed, the photo's box is its own canvas, placed in the room by the pan.
+        let (canvas_px, offset, develop_px) = match zoomed {
+            Some((placed, develop)) => (placed.canvas, placed.offset, develop),
+            None => (room.pixels(scale), (0.0, 0.0), room.pixels(scale)),
+        };
+        editor.set_viewport(develop_px);
         let theme = &self.theme;
         let failed = match (&editor.shown, &editor.state) {
             (None, State::Failed(error)) => Some(error.clone()),
@@ -271,8 +283,8 @@ impl Browser {
                 };
                 div()
                     .absolute()
-                    .left(points(drawn.clip.x))
-                    .top(points(drawn.clip.y))
+                    .left(points(drawn.clip.x + offset.0))
+                    .top(points(drawn.clip.y + offset.1))
                     .w(points(drawn.clip.width))
                     .h(points(drawn.clip.height))
                     .overflow_hidden()
@@ -290,10 +302,17 @@ impl Browser {
             .absolute()
             .top(px(room.top))
             .left(px(room.left))
-            .w(px(room.width))
+            .w(px(canvas_width))
             .h(px(room.height))
             .child(body)
             .children(crop_layer);
+        // The crop tool's handles reach past its room, so only the zoomed photo is cut
+        // to it.
+        let canvas = if cropping {
+            canvas
+        } else {
+            self.editor_zoom_input(canvas.overflow_hidden(), cx)
+        };
         div()
             .id("editor")
             .relative()
@@ -308,7 +327,10 @@ impl Browser {
             .child(pointer_layer(
                 cx.weak_entity(),
                 Self::follow_pointer,
-                |this, _, cx| this.release_pointer(cx),
+                |this, window, cx| {
+                    this.release_pointer(cx);
+                    this.end_editor_pan(window, cx);
+                },
             ))
             .into_any_element()
     }
@@ -321,6 +343,7 @@ impl Browser {
     ) {
         self.drag_slider(event, window, cx);
         self.drag_crop(event, cx);
+        self.pan_editor(event, window, cx);
     }
 
     fn release_pointer(&mut self, cx: &mut Context<Self>) {

@@ -22,7 +22,7 @@ use crate::{
 const DETAIL_SETTLE: std::time::Duration = std::time::Duration::from_millis(150);
 
 /// AppKit's line-based wheels arrive as lines; the Mac scales them by 8 into points.
-const LINE_POINTS: f32 = 8.0;
+pub(crate) const LINE_POINTS: f32 = 8.0;
 
 #[derive(Default)]
 pub struct Zoom {
@@ -57,7 +57,7 @@ impl Zoom {
     }
 }
 
-fn point(position: gpui::Point<gpui::Pixels>) -> Point {
+pub(crate) fn point(position: gpui::Point<gpui::Pixels>) -> Point {
     Point::new(
         f64::from(f32::from(position.x)),
         f64::from(f32::from(position.y)),
@@ -161,6 +161,9 @@ impl Browser {
         cx: &mut Context<Self>,
         step: impl FnOnce(CanvasZoomModel, &CanvasZoomContext) -> CanvasZoomModel,
     ) {
+        if self.mode == Mode::Edit {
+            return self.editor_zoom_with(window, cx, step);
+        }
         if !self.zoom_ready() {
             return;
         }
@@ -493,7 +496,7 @@ impl Browser {
 /// ⌘-scroll zooms on the Mac. Elsewhere Ctrl-scroll does (`platform` is the Windows
 /// key there), and so does a notched mouse wheel alone, which has no pinch to zoom with;
 /// a touchpad's smooth scroll still pans.
-fn wheel_zooms(event: &ScrollEvent) -> bool {
+pub(crate) fn wheel_zooms(event: &ScrollEvent) -> bool {
     if cfg!(target_os = "macos") {
         return event.modifiers.platform;
     }

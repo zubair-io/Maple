@@ -30,6 +30,7 @@ mod save;
 #[cfg(target_os = "macos")]
 pub mod surface;
 mod view;
+mod zoom;
 
 pub use groups::{group_name, in_group, snap, GROUPS};
 pub use save::Closing;
@@ -159,6 +160,7 @@ pub struct Editor {
     saved_generation: u64,
     shown_generation: u64,
     viewport: (u32, u32),
+    pub(crate) zoom: zoom::EditorZoom,
     pub(crate) task: Option<Task<()>>,
 }
 
@@ -185,6 +187,7 @@ impl Editor {
             saved_generation: 0,
             shown_generation: 0,
             viewport: (0, 0),
+            zoom: zoom::EditorZoom::default(),
             task: None,
         }
     }
