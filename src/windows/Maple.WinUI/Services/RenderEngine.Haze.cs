@@ -20,7 +20,7 @@ namespace Maple.WinUI.Services
             try
             {
                 var handle = haze?.DangerousGetHandle() ?? IntPtr.Zero;
-                return string.IsNullOrEmpty(model.FilmLook)
+                return !FilmLutCache.RequiresLut(model.FilmLook)
                     ? RawFfi.ApplyWindow(input, (uint)image.Width, (uint)image.Height, p, curves,
                         IntPtr.Zero, 0, &window, handle, output)
                     : RawFfi.ApplyWindow(input, (uint)image.Width, (uint)image.Height, p, curves,

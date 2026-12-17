@@ -251,7 +251,7 @@ namespace Maple.WinUI.Services
             ref float[]? chainScratch, byte[] bgraOut, FilmLut? film = null, MapleChainWindow? window = null,
             DecodedImage? hazeFrame = null)
         {
-            if (!string.IsNullOrEmpty(model.FilmLook) && (film?.Id != model.FilmLook || film.NativeHandle == null))
+            if (FilmLutCache.RequiresLut(model.FilmLook) && (film?.Id != model.FilmLook || film.NativeHandle == null))
                 throw new InvalidOperationException($"Film look '{model.FilmLook}' has not been loaded.");
             var pixelCount = image.Width * image.Height;
             var floatCount = pixelCount * 4;
@@ -315,7 +315,7 @@ namespace Maple.WinUI.Services
                 int rc;
                 if (window is { } detailWindow)
                     rc = ApplyWindow(image, model, film, detailWindow, hazeFrame, inPtr, &p, &curves, outPtr);
-                else rc = string.IsNullOrEmpty(model.FilmLook)
+                else rc = !FilmLutCache.RequiresLut(model.FilmLook)
                     ? RawFfi.maple_apply_chain_and_encode_display_curves_f32(
                         inPtr, (uint)image.Width, (uint)image.Height, &p, &curves, outPtr)
                     : RawFfi.maple_apply_chain_and_encode_display_curves_film_f32(

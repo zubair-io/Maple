@@ -16,7 +16,7 @@ public sealed partial class RenderScheduler
         {
             if (!double.IsFinite(state.FilmStrength) || state.FilmStrength < 0 || state.FilmStrength > 100)
                 throw new InvalidOperationException("Film strength must be between 0 and 100.");
-            if (string.IsNullOrEmpty(state.FilmLook)) _activeFilm = null;
+            if (!FilmLutCache.RequiresLut(state.FilmLook)) _activeFilm = null;
             else if (_activeFilm?.Id != state.FilmLook)
                 // First use loads on the worker, before any frame is presented.
                 // Strength ticks retain the same native handle and GPU lattice.
