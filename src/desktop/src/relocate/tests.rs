@@ -214,3 +214,26 @@ fn a_tail_keeps_the_spelling_the_file_has() {
     );
     assert_eq!(tail_of("IMG_10.xmp", "IMG_2"), None);
 }
+
+#[test]
+fn an_identical_sidecar_spelled_in_another_case_is_joined_where_it_is() {
+    let root = tempfile::tempdir().unwrap();
+    let (from, into) = (root.path().join("from"), root.path().join("into"));
+    fs::create_dir_all(&from).unwrap();
+    fs::create_dir_all(&into).unwrap();
+    fs::write(from.join("IMG_1.dng"), b"raw").unwrap();
+    fs::write(from.join("IMG_1.xmp"), b"edits").unwrap();
+    fs::write(into.join("IMG_1.XMP"), b"edits").unwrap();
+    let moved = relocate(
+        &from.join("IMG_1.dng"),
+        &into,
+        None,
+        Transfer::Move,
+        Collision::Fail,
+    )
+    .unwrap();
+    assert!(moved.left_behind.is_empty(), "{:?}", moved.left_behind);
+    assert!(!from.join("IMG_1.xmp").exists());
+    assert_eq!(fs::read(into.join("IMG_1.XMP")).unwrap(), b"edits");
+    assert!(into.join("IMG_1.dng").is_file());
+}
