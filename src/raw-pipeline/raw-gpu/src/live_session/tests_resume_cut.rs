@@ -232,7 +232,7 @@ fn an_upstream_edit_reruns_the_chain() {
     }
 }
 
-const IGNORED: [(&str, Edit); 31] = [
+const IGNORED: [(&str, Edit); 32] = [
     ("richness", |i| i.richness = -90.0),
     ("whites_anchor_ev", |i| i.whites_anchor_ev = 1.0),
     ("tone[4]", |i| i.tone[4] = -60.0),
@@ -298,6 +298,13 @@ const IGNORED: [(&str, Edit); 31] = [
         i.residual_lut_data = Vec::new().into();
     }),
     ("target_primaries", |i| i.target_primaries = 1),
+    ("portra", |i| {
+        i.portra = Some(crate::PortraView {
+            table: None,
+            strength: 1.0,
+            grain_gain: 1.8,
+        });
+    }),
     ("film_strength", |i| i.film_strength = 90.0),
     ("film_lut_size film_lut_data", |i| {
         let lut = random_film_lut(4, 11);

@@ -11,7 +11,7 @@ macro_rules! edits {
     };
 }
 
-const LATE_EDITS: [(&str, Edit); 28] = edits! {
+const LATE_EDITS: [(&str, Edit); 29] = edits! {
     richness: -70.,
     contrast: 35.,
     whites: 40.,
@@ -37,6 +37,7 @@ const LATE_EDITS: [(&str, Edit); 28] = edits! {
     color_grade_highlight_edge: 0.8,
     film_look: "another-look".into(),
     film_strength: 60.,
+    film_grain: 1.8,
     grain_amount: 45.,
     grain_size: 70.,
     grain_roughness: 20.,
@@ -262,6 +263,30 @@ fn slider_sequences_match_fresh_renders_and_keep_only_repeated_late_ticks() {
             );
         }
     }
+}
+
+#[test]
+fn film_grain_resumes_with_the_same_result_as_fresh_simulations() {
+    let bytes = chart(12);
+    let raw = crate::decode::decode_bytes(&bytes, "dng").unwrap();
+    let source = RawInput::Bytes {
+        bytes: &bytes,
+        ext: "dng",
+    };
+    let base = engaged(Profile::Neutral);
+    let (mut resident, _) =
+        CpuPreview::open(&raw, source, base.clone(), RenderQuality::Preview, 80, None).unwrap();
+    let models = crate::portra400::stocks::IDS.into_iter().flat_map(|id| {
+        let stock = AdjustmentModel {
+            film_look: id.into(),
+            ..base.clone()
+        };
+        [0.0, 1.46, 2.92].map(|film_grain| AdjustmentModel {
+            film_grain,
+            ..stock.clone()
+        })
+    });
+    drive(&mut resident, &raw, source, models, 80, None);
 }
 
 #[test]

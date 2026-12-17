@@ -349,7 +349,10 @@ pub(crate) fn visit_live_chain<'a>(
     // is a bit-identical no-op (mirrors `film_look::apply`'s own
     // `strength <= 0.0` short-circuit) and an unloaded LUT has no grid to
     // bind.
-    if inputs.portra.is_none() && inputs.film_lut_size > 0 && inputs.film_strength > SLIDER_EPS {
+    if (!is_raw_shape || inputs.portra.is_none())
+        && inputs.film_lut_size > 0
+        && inputs.film_strength > SLIDER_EPS
+    {
         sink.push(FilmLutPass {
             size: inputs.film_lut_size,
             strength: inputs.film_strength,

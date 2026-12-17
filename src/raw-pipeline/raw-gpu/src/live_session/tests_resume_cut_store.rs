@@ -73,6 +73,7 @@ fn the_guard_and_the_sweep_hold_with_every_prefix_stage_engaged() {
         "profile_curve_flat",
         "residual_lut_data",
         "residual_lut_size residual_lut_data",
+        "portra",
         "film_lut_key",
     ];
     for (base, inert) in [
