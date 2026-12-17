@@ -399,3 +399,52 @@ fn embedded_lut_matches_raw_core_file() {
         raw_core::view::agx::AGX_LUT_SIZE
     );
 }
+
+#[test]
+fn film_views_match_production_rust() {
+    let ctx = GpuContext::new_blocking().expect("gpu context");
+    let input = agx_buffer();
+    let count = (input.len() / 4) as u32;
+    let gpu_input = GpuImage::upload(&ctx, &input, count, 1);
+    let runner = ChainRunner::new(&ctx, &gpu_input);
+    for id in raw_core::portra400::stocks::IDS {
+        for (film_strength, film_grain) in [(100.0, 0.0), (100.0, 1.46), (45.0, 2.92)] {
+            let model = raw_core::types::adjustment::AdjustmentModel {
+                film_look: id.to_owned(),
+                film_strength,
+                film_grain,
+                ..Default::default()
+            };
+            let settings = raw_core::portra400::Settings::from_model(&model).unwrap();
+            let mut image =
+                raw_core::Image::new(count, 1, raw_core::ColorSpace::SceneLinearRec2020);
+            for (p, rgba) in image.pixels.iter_mut().zip(input.chunks_exact(4)) {
+                p.copy_from_slice(&rgba[..3]);
+            }
+            raw_core::view::agx::apply_with_film(&mut image, &model, None);
+            let pass = super::PortraPass {
+                agx: AgxPass {
+                    contrast: 0.0,
+                    whites: 0.0,
+                },
+                stock: super::PortraView {
+                    table: raw_core::portra400::stocks::table(settings.code),
+                    strength: settings.strength,
+                    grain_gain: settings.gain(),
+                },
+            };
+            let gpu = runner.run_blocking(&[&pass]);
+            for ((pixel, reference), source) in gpu
+                .chunks_exact(4)
+                .zip(image.pixels)
+                .zip(input.chunks_exact(4))
+            {
+                assert_eq!(pixel[3], source[3]);
+                assert!(
+                    max_abs_diff(&reference, &pixel[..3]) < 1e-4,
+                    "{id} {pixel:?} vs {reference:?}"
+                );
+            }
+        }
+    }
+}

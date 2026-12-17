@@ -40,7 +40,7 @@ pub(super) fn resolve_film_lut(
     model: &xmp::AdjustmentModel,
     film_lut_dir: &Path,
 ) -> Option<film::FilmLut> {
-    if model.film_look.is_empty() {
+    if model.film_look.is_empty() || raw_core::portra400::stocks::code(&model.film_look).is_some() {
         return None;
     }
     let path = film_lut_dir.join(format!("{}.mlut", model.film_look));

@@ -115,6 +115,7 @@ pub(super) fn bench_inputs(layers_flat: Vec<f32>) -> FullChainInputs<'static> {
         // No film look for this bench — it measures local_adjustments, not
         // the film-look stage.
         film_strength: 0.0,
+        portra: None,
         film_lut_size: 0,
         film_lut_key: 0,
         film_lut_data: Vec::new().into(),

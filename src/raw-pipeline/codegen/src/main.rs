@@ -163,6 +163,7 @@ enum Schema {
     /// #925 P2 / #990). TS target: `M_SRGB_TO_REC2020` only — the one matrix
     /// `image-utils.ts`'s non-RAW ingestion path consumes (#1944).
     ColorMatrices,
+    Portra400,
     /// `raw_core::film_catalog::FILM_CATALOG` — the FilmCategory enum/union,
     /// the FilmLookEntry shape, and the full 100-entry catalog (epic #2683,
     /// Task 6).
@@ -387,6 +388,11 @@ fn main() {
             | Target::Kotlin,
         ) => {
             eprintln!("codegen: --schema color-matrices supports only the wgsl / ts targets");
+            std::process::exit(2);
+        }
+        (Schema::Portra400, Target::Wgsl) => raw_core::portra400::shader_constants(),
+        (Schema::Portra400, _) => {
+            eprintln!("codegen: --schema portra400 supports only the wgsl target");
             std::process::exit(2);
         }
         (Schema::FilmCatalog, Target::Swift) => film_catalog::emit_swift(FILM_CATALOG),

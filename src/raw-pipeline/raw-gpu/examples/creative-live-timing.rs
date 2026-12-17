@@ -96,6 +96,7 @@ fn tick_inputs<'a>(
         noise_profile: Vec::new(),
         iso: 0,
         film_strength: 0.0,
+        portra: None,
         film_lut_size: 0,
         film_lut_key: 0,
         film_lut_data: Vec::new().into(),

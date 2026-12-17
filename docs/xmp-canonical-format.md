@@ -226,6 +226,7 @@ The schema's single source of truth is `ADJUSTMENT_SCHEMA` in `src/raw-pipeline/
 | `papp:FilmLook`                           | `filmLook`                           | catalog id (free-form)            | `""`                  |
 | `papp:LensProfile`                        | `lensProfile`                        | LCP reference (free-form, #2435)  | `""`                  |
 | `papp:FilmStrength`                       | `filmStrength`                       | 0 – 100                           | 100                   |
+| `papp:FilmGrain`                          | `filmGrain`                          | 0.00 – 2.92                       | 1.46                  |
 | `papp:Profile`                            | `profile`                            | `Auto` \| `Neutral`               | `Auto`                |
 | `papp:Look`                               | `look`                               | `Default` \| `Neutral`            | `Default` (legacy)    |
 | `crs:LensProfileEnable`                   | `lensProfileEnable`                  | `1` \| `0`                        | `On`                  |
@@ -641,7 +642,7 @@ Three independent version numbers appear in or around a sidecar, and they mean d
 
 New fields are added by extending `ADJUSTMENT_SCHEMA`, regenerating with `tools/codegen.sh`, and mirroring the key in all writers; because absent attributes read back as the canonical default and defaults are omitted on write, a new field costs nothing in existing sidecars. Removing a field is the harder direction — the reader arm has to stay (as `papp:Look`'s does) or old sidecars stop round-tripping.
 
-Presets are **not** stored in XMP. A preset is a named, schema-versioned _sparse_ adjustment model living in its own `presets` table (`src/api/src/routes/presets.ts`, `src/api/src/presets/preset-validation.ts`); applying one writes the resolved field values into the sidecar like any other slider move. Preset validation follows the same philosophy as passthrough: unknown fields from a newer schema version are accepted and preserved verbatim rather than rejected. Film looks likewise store only the catalog id in `papp:FilmLook` — the `.mlut` payloads ship with the app (`raw-core/src/film_catalog.rs`).
+Presets are **not** stored in XMP. A preset is a named, schema-versioned _sparse_ adjustment model living in its own `presets` table (`src/api/src/routes/presets.ts`, `src/api/src/presets/preset-validation.ts`); applying one writes the resolved field values into the sidecar like any other slider move. Preset validation follows the same philosophy as passthrough: unknown fields from a newer schema version are accepted and preserved verbatim rather than rejected. Film looks store the versioned simulation ID or the original LUT ID in `papp:FilmLook`. Only legacy IDs require a shipped `.mlut` payload. Omitting `papp:FilmGrain` restores the simulation default of 1.46. An explicit zero suppresses stock texture.
 
 ### Workflow storage and XMP bindings (#4035, #4036; workflow UI under #2437)
 

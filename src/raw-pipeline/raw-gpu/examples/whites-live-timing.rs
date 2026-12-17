@@ -84,6 +84,7 @@ fn bench_inputs(anchor: f32, sampling_scale: f32) -> FullChainInputs<'static> {
         noise_profile: Vec::new(),
         iso: 0,
         film_strength: 0.0,
+        portra: None,
         film_lut_size: 0,
         film_lut_key: 0,
         film_lut_data: Vec::new().into(),

@@ -210,6 +210,7 @@ fn gpu_live_render_p3_primaries_marshals_correctly() {
             iso: TEST_ISO,
             // No film look in this fixture (epic #2683 default: off).
             film_strength: 0.0,
+            portra: None,
             film_lut_size: 0,
             film_lut_key: 0,
             film_lut_data: Vec::new().into(),

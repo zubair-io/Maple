@@ -293,6 +293,10 @@ pub fn serialize(model: &AdjustmentModel) -> String {
             out.push_str(&format!(r#" {key}="{rounded}""#));
         }
     }
+    if model.film_grain != crate::portra400::DEFAULT_GRAIN {
+        out.push_str(&format!(r#" papp:FilmGrain="{}""#, model.film_grain));
+    }
+
     // Parametric tone-curve region sliders (#365) — Lightroom-compatible
     // PV2012 `crs:` keys, emitted only when non-default (0) to mirror the
     // Swift/TS writers. Both the omit test and the emitted value go through

@@ -141,6 +141,9 @@ namespace Maple.WinUI.Native
         public int nr_grid_origin_x;
         public int nr_grid_origin_y;
         public float richness;
+        public uint portra_400;
+        public float portra_strength;
+        public float portra_grain;
 
         /// <summary>
         /// Build params from the canonical model, mirroring the Swift reference
@@ -158,6 +161,9 @@ namespace Maple.WinUI.Native
                 nr_sampling_scale = nrSamplingScale,
                 nr_grid_origin_x = nrGridOrigin.X,
                 nr_grid_origin_y = nrGridOrigin.Y,
+                portra_400 = Maple.WinUI.Generated.FilmCatalog.SimulationCode(m.FilmLook),
+                portra_strength = (float)m.FilmStrength,
+                portra_grain = (float)m.FilmGrain,
                 temperature = (float)m.Temperature,
                 tint = (float)m.Tint,
                 // #4740: the CPU chain honours the model's WB method like

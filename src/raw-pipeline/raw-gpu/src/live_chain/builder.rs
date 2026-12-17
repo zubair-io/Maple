@@ -314,10 +314,14 @@ pub(crate) fn visit_live_chain<'a>(
     // (#1513).
     sink.enter_view_tail();
     if is_raw_shape {
-        sink.push(AgxPass {
+        let agx = AgxPass {
             contrast: inputs.contrast,
             whites: crate::whites_anchor::resolve(inputs.tone[4], inputs.whites_anchor_ev),
-        });
+        };
+        match inputs.portra {
+            Some(stock) => sink.push(crate::agx::PortraPass { agx, stock }),
+            None => sink.push(agx),
+        }
     }
     // Display-referred point curves (#2232, `crs:ToneCurvePV2012*`) —
     // post-AgX, before color_grade. GATED on all four curves being
@@ -345,7 +349,7 @@ pub(crate) fn visit_live_chain<'a>(
     // is a bit-identical no-op (mirrors `film_look::apply`'s own
     // `strength <= 0.0` short-circuit) and an unloaded LUT has no grid to
     // bind.
-    if inputs.film_lut_size > 0 && inputs.film_strength > SLIDER_EPS {
+    if inputs.portra.is_none() && inputs.film_lut_size > 0 && inputs.film_strength > SLIDER_EPS {
         sink.push(FilmLutPass {
             size: inputs.film_lut_size,
             strength: inputs.film_strength,

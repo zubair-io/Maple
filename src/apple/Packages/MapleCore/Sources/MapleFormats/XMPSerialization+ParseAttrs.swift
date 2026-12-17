@@ -297,6 +297,7 @@ extension _XMPParserDelegate {
     case "papp:FilmLook": model.filmLook = value
     case "papp:LensProfile": model.lensProfile = value
     case "papp:FilmStrength": model.filmStrength = d(value) ?? model.filmStrength
+    case "papp:FilmGrain": model.filmGrain = d(value) ?? model.filmGrain
     // Crop / straighten (#277, spec § 3.12). Rect fields gated by
     // `hasCrop` (above). `crs:CropAngle` is always parsed — it can
     // appear without a rect for a pure straighten.

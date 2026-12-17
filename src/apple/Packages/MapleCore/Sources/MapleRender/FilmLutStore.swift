@@ -58,7 +58,7 @@ public struct FilmLutStore {
     /// Returns the cached lattice unchanged on a repeat call for the SAME
     /// `id` (the LRU hit) without touching disk or the FFI again.
     public func lattice(for id: String) -> (data: [Float], size: Int, key: UInt32)? {
-        guard !id.isEmpty else { return nil }
+        guard !id.isEmpty, FilmCatalog.simulationCode(id) == 0 else { return nil }
         if cache.id == id, let hit = cache.lattice {
             return hit
         }

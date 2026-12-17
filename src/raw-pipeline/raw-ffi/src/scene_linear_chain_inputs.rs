@@ -81,6 +81,11 @@ pub(crate) unsafe fn chain_inputs_from_params(
     // the AdjustmentModel::default() values so this matches the Rust
     // pipeline's behavior on the cheap-stage subset.
     let mut model = raw_core::xmp::AdjustmentModel::default();
+    if let Some(id) = raw_core::portra400::stocks::id(p.portra_400) {
+        model.film_look = id.to_owned();
+        model.film_strength = p.portra_strength;
+        model.film_grain = p.portra_grain;
+    }
     model.temperature = p.temperature;
     model.tint = p.tint;
     // FFI-supplied temperature and tint are ALWAYS explicit user state — the

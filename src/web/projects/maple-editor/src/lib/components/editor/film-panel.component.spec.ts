@@ -25,7 +25,12 @@ import { signal } from '@angular/core';
 import { FilmPanelComponent } from './film-panel.component';
 import { LibraryStateService } from '../../state/library-state.service';
 import { EditorStateService } from '../../editor/editor-state.service';
-import { FILM_CATALOG, type FilmCategory } from '../../generated/film-catalog.generated';
+import {
+  FEATURED_FILM_LOOK_IDS,
+  FILM_SIMULATION_IDS,
+  FILM_CATALOG,
+  type FilmCategory,
+} from '../../generated/film-catalog.generated';
 import { defaultAdjustmentModel, type AdjustmentModel } from '../../models/adjustment-model';
 import type { ToolId } from '../../editor/tool-model';
 
@@ -36,6 +41,7 @@ const ASSET_ID = 'local-asset-1';
  *  shape real filmstrip navigation has, needed to exercise the round-1 fix
  *  (re-derive the chip row's category when the focused asset changes). */
 class FakeLibraryStateService {
+  focusedAsset = signal({ filename: 'picture.jpg' });
   focusedAssetId = signal<string | undefined>(ASSET_ID);
   private readonly models = new Map<string, ReturnType<typeof signal<AdjustmentModel>>>();
 
@@ -88,23 +94,30 @@ function lookButtons(fixture: ReturnType<typeof TestBed.createComponent>): HTMLB
 }
 
 function categoryChips(fixture: ReturnType<typeof TestBed.createComponent>): HTMLButtonElement[] {
-  return Array.from(el(fixture).querySelectorAll<HTMLButtonElement>('.film-category-chip'));
+  return Array.from(
+    el(fixture).querySelectorAll<HTMLButtonElement>(
+      '[data-testid="film-category-row"] .film-category-chip',
+    ),
+  );
 }
 
-/** Lands the chip row on `look`'s category, then clicks its row — the list
- *  only shows one category at a time, so a look outside the default
- *  selection needs its chip picked first. */
+function openLegacy(fixture: ReturnType<typeof TestBed.createComponent>): void {
+  el(fixture).querySelector<HTMLButtonElement>('[data-testid="film-legacy"]')!.click();
+  fixture.detectChanges();
+}
+
 function clickLook(
   fixture: ReturnType<typeof TestBed.createComponent>,
   look: (typeof FILM_CATALOG)[number],
 ): void {
-  categoryChips(fixture)
-    .find((c) => c.dataset['testid'] === `film-category-${look.category}`)!
-    .click();
-  fixture.detectChanges();
-  lookButtons(fixture)
-    .find((b) => b.textContent?.trim() === look.name)!
-    .click();
+  if (!FEATURED_FILM_LOOK_IDS.includes(look.id)) {
+    openLegacy(fixture);
+    categoryChips(fixture)
+      .find((c) => c.dataset['testid'] === `film-category-${look.category}`)!
+      .click();
+    fixture.detectChanges();
+  }
+  el(fixture).querySelector<HTMLButtonElement>(`[data-testid="film-look-row-${look.id}"]`)!.click();
   fixture.detectChanges();
 }
 
@@ -119,8 +132,49 @@ describe('FilmPanelComponent', () => {
     TestBed.resetTestingModule();
   });
 
+  it('selects all ten RAW simulations and preserves zero and reset grain', () => {
+    const { fixture, state } = makeFixture();
+    state.focusedAsset.set({ filename: 'photo.CR2' });
+    fixture.detectChanges();
+    const rows = lookButtons(fixture).slice(1);
+    expect(rows.map((row) => row.dataset['testid'])).toEqual(
+      FILM_SIMULATION_IDS.map((id) => 'film-look-row-' + id),
+    );
+    rows.forEach((row, i) => {
+      row.click();
+      fixture.detectChanges();
+      expect(fixture.componentInstance.activeLookId()).toBe(FILM_SIMULATION_IDS[i]);
+      expect(el(fixture).querySelector('[data-testid="film-grain-row"]')).toBeTruthy();
+    });
+    const panel = fixture.componentInstance;
+    expect(panel.grain()).toBe(1.46);
+    panel.onGrainChange(0);
+    expect(panel.grain()).toBe(0);
+    panel.onGrainChange(2.92);
+    expect(panel.grain()).toBe(2.92);
+    panel.onGrainChange();
+    expect(panel.grain()).toBe(1.46);
+  });
+
+  it('reopens a former featured LUT in Legacy Looks on RAW', () => {
+    const { fixture, state } = makeFixture();
+    state.focusedAsset.set({ filename: 'photo.dng' });
+    const OTHER_ASSET_ID = 'raw-with-lut';
+    state.seedLook(OTHER_ASSET_ID, FEATURED_FILM_LOOK_IDS[0]);
+    state.focusedAssetId.set(OTHER_ASSET_ID);
+    fixture.detectChanges();
+    expect(fixture.componentInstance.showsLegacy()).toBe(true);
+    expect(
+      lookButtons(fixture).find((row) => row.getAttribute('aria-selected') === 'true')?.dataset[
+        'testid'
+      ],
+    ).toBe('film-look-row-' + FEATURED_FILM_LOOK_IDS[0]);
+    expect(el(fixture).querySelector('[data-testid="film-grain-row"]')).toBeNull();
+  });
+
   it('renders 6 category chips in catalog declaration order', () => {
     const { fixture } = makeFixture();
+    openLegacy(fixture);
     const chips = categoryChips(fixture);
     expect(chips.length).toBe(6);
     expect(new Set(chips.map((c) => c.textContent?.trim())).size).toBe(6);
@@ -129,20 +183,19 @@ describe('FilmPanelComponent', () => {
     expect(chips[0].getAttribute('aria-pressed')).toBe('true');
   });
 
-  it("lists only the selected category's looks, plus the always-present None row", () => {
+  it('opens with the ten featured looks in order and None', () => {
     const { fixture } = makeFixture();
-    const colorNegCount = FILM_CATALOG.filter((e) => e.category === 'color_negative').length;
     const rows = lookButtons(fixture);
-    // +1 for None.
-    expect(rows.length).toBe(colorNegCount + 1);
     expect(rows[0].textContent?.trim()).toBe('None');
-
-    // A look from a category NOT currently selected is absent from the list.
-    expect(rows.some((r) => r.textContent?.trim() === BW_LOOK.name)).toBe(false);
+    expect(rows.slice(1).map((row) => row.dataset['testid'])).toEqual(
+      FEATURED_FILM_LOOK_IDS.map((id) => `film-look-row-${id}`),
+    );
+    expect(categoryChips(fixture)).toHaveLength(0);
   });
 
-  it('clicking a category chip swaps the list to that category, keeping None pinned', () => {
+  it('clicking a legacy category swaps the list, keeping None pinned', () => {
     const { fixture } = makeFixture();
+    openLegacy(fixture);
     const bwChip = categoryChips(fixture).find(
       (c) => c.dataset['testid'] === `film-category-${BW_CATEGORY}`,
     )!;
@@ -150,7 +203,9 @@ describe('FilmPanelComponent', () => {
     bwChip.click();
     fixture.detectChanges();
 
-    const bwCount = FILM_CATALOG.filter((e) => e.category === BW_CATEGORY).length;
+    const bwCount = FILM_CATALOG.filter(
+      (e) => e.category === BW_CATEGORY && !FEATURED_FILM_LOOK_IDS.includes(e.id),
+    ).length;
     const rows = lookButtons(fixture);
     expect(rows.length).toBe(bwCount + 1);
     expect(rows[0].textContent?.trim()).toBe('None');

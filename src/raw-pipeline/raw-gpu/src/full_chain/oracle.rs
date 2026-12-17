@@ -300,6 +300,13 @@ impl Case {
             iso: CASE_ISO,
             // Off by default (`film_lut: None`) — omits `FilmLutPass`.
             film_strength: self.film_strength,
+            portra: raw_core::portra400::Settings::from_model(&self.model).map(|stock| {
+                crate::PortraView {
+                    table: raw_core::portra400::stocks::table(stock.code),
+                    strength: stock.strength,
+                    grain_gain: stock.gain(),
+                }
+            }),
             film_lut_size: self.film_lut.as_ref().map_or(0, |l| l.size as u32),
             film_lut_key: if self.film_lut.is_some() { 1 } else { 0 },
             film_lut_data: self
@@ -444,7 +451,7 @@ pub fn cpu_oracle(input: &[f32], w: u32, h: u32, case: &Case) -> Vec<f32> {
     //     matching the GPU suffix AND raw-core's render tail exactly). ALWAYS
     //     runs on both sides — even a neutral image must go through the view
     //     transform to become a display image. ---
-    raw_core::view::agx::apply(&mut img, case.model.contrast, case.model.whites);
+    raw_core::view::agx::apply_with_film(&mut img, &case.model, None);
     // Display-referred point curves (#2232) — post-AgX, before color_grade,
     // matching the GPU suffix's `DisplayToneCurvePass` position exactly.
     raw_core::stages::display_tone_curve::apply(&mut img, &case.model);

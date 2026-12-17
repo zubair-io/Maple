@@ -103,7 +103,7 @@ namespace Maple.WinUI.Generated
                 new CapabilityAssetClass[] { CapabilityAssetClass.Raw, CapabilityAssetClass.NonRaw },
                 new CapabilityPreviewPath[] { CapabilityPreviewPath.CpuReference, CapabilityPreviewPath.GpuLive, CapabilityPreviewPath.WasmCpu, CapabilityPreviewPath.WasmGpu },
                 new CapabilityExportPath[] { CapabilityExportPath.MapleCli, CapabilityExportPath.AppleFfi, CapabilityExportPath.Wasm, CapabilityExportPath.ApiFfi },
-                new string[] { "vignette_amount", "vignette_feather", "grain_amount", "grain_size", "grain_roughness", "film_look", "film_strength" },
+                new string[] { "vignette_amount", "vignette_feather", "grain_amount", "grain_size", "grain_roughness", "film_look", "film_strength", "film_grain" },
                 new CapabilityEvidenceSource[] { CapabilityEvidenceSource.SidecarContractApple, CapabilityEvidenceSource.GpuChainParityLavapipe },
                 new CapabilityEvidenceSource[] { CapabilityEvidenceSource.GreyAdjustments, CapabilityEvidenceSource.GpuChainParityMetal, CapabilityEvidenceSource.AppleCanvasGolden },
                 CapabilityReleaseState.Core),

@@ -207,6 +207,7 @@ namespace Maple.WinUI.Models
         // to the Film host; sidecar parsing must retain newer catalog ids.
         public string FilmLook = "";
         public double FilmStrength = 100.0;
+        public double FilmGrain = 1.46;
 
         // --- Lens corrections ---
         public ToggleMode LensProfileEnable = ToggleMode.On;

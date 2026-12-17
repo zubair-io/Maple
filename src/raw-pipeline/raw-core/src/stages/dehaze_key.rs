@@ -102,6 +102,7 @@ pub fn haze_key(model: &AdjustmentModel) -> AdjustmentModel {
         grain_roughness: d.grain_roughness,
         film_look: d.film_look.clone(),
         film_strength: d.film_strength,
+        film_grain: d.film_grain,
         split_tone_shadow_hue: d.split_tone_shadow_hue,
         split_tone_shadow_saturation: d.split_tone_shadow_saturation,
         split_tone_highlight_hue: d.split_tone_highlight_hue,

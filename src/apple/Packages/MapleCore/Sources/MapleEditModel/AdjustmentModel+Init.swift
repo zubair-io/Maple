@@ -128,6 +128,7 @@ extension AdjustmentModel {
     filmLook: String = "",
     lensProfile: String = "",
     filmStrength: Double = 100,
+    filmGrain: Double = 1.46,
     demosaic: DemosaicChoice = .auto
   ) {
     self.temperature = temperature
@@ -249,5 +250,6 @@ extension AdjustmentModel {
     self.colorGradeBlending = colorGradeBlending
     self.colorGradeShadowEdge = colorGradeShadowEdge
     self.colorGradeHighlightEdge = colorGradeHighlightEdge
+    self.filmGrain = filmGrain
   }
 }

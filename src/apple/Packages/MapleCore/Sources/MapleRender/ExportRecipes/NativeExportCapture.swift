@@ -117,7 +117,11 @@ public enum NativeExportCapture {
           artifacts: artifacts)
         targets.append(target)
         let model = try XMPParser.parse(data: Data(target.xmp.utf8)).0
-        if !model.filmLook.isEmpty && model.filmStrength > 0 { films.insert(model.filmLook) }
+        if !model.filmLook.isEmpty && model.filmStrength > 0
+          && FilmCatalog.simulationCode(model.filmLook) == 0
+        {
+          films.insert(model.filmLook)
+        }
       }
       let film = try await captureFilms(
         ids: films, workspace: workspace, jobID: id, bundle: bundle, artifacts: artifacts)

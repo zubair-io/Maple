@@ -153,6 +153,7 @@ pub(super) fn set_field(
         // a newer catalog still opens instead of failing the whole parse.
         "papp:FilmLook" => m.film_look = value.to_string(),
         "papp:FilmStrength" => m.film_strength = v()?,
+        "papp:FilmGrain" => m.film_grain = v()?,
         "crs:SplitToningShadowHue" => m.split_tone_shadow_hue = v()?,
         "crs:SplitToningShadowSaturation" => m.split_tone_shadow_saturation = v()?,
         "crs:SplitToningHighlightHue" => m.split_tone_highlight_hue = v()?,

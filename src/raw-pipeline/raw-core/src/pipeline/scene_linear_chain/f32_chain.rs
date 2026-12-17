@@ -179,7 +179,14 @@ pub(super) fn apply_scene_linear_chain_f32_inner_cancellable(
     })?;
     if !skip_agx {
         cancellable_stage("ffi_chain_agx", cancel, || {
-            agx::apply(&mut img, model.contrast, model.whites)
+            agx::apply_with_film(
+                &mut img,
+                model,
+                window.map(|w| crate::portra400::Footprint {
+                    origin: [w.x as f32, w.y as f32],
+                    long_edge: w.full_width.max(w.full_height) as f32,
+                }),
+            )
         })?;
     } else {
         // Non-RAW retag — see the fp16 sibling for the full rationale. #2478
@@ -195,7 +202,9 @@ pub(super) fn apply_scene_linear_chain_f32_inner_cancellable(
     cancellable_stage("ffi_chain_color_grade", cancel, || {
         color_grade::apply_model(&mut img, model)
     })?;
-    if let Some(lut) = film_lut {
+    if let Some(lut) =
+        film_lut.filter(|_| crate::portra400::stocks::code(&model.film_look).is_none())
+    {
         cancellable_stage("ffi_chain_film_look", cancel, || {
             crate::stages::film_look::apply(&mut img, lut, model.film_strength)
         })?;

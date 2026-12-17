@@ -230,6 +230,16 @@ while IFS= read -r kernel; do
 		continue
 	fi
 
+	# The Portra entry shares AgX's view functions and uniform layout.
+	if [[ "$kernel" == "$WGSL_DIR/agx/portra400.wgsl" ]]; then
+		cat "$COLOR_MATRICES" "$AGX_COEFFS" "$WGSL_DIR/agx.wgsl" \
+			"$GEN_DIR/portra400.wgsl" "$kernel" >"$assembled"
+		if validate "$assembled"; then
+			echo "PASS  $base  (+agx+portra400 coefficients)"
+			continue
+		fi
+	fi
+
 	# Failed every rung — a real error. Show the richest-context diagnostic.
 	echo "FAIL  $base — WGSL does not validate under any header prefix:" >&2
 	sed 's/^/    /' "$TMP/err" >&2

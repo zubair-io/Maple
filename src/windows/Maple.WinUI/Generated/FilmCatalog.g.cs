@@ -8,6 +8,22 @@ public sealed record FilmLookEntry(string Id, string Name, string Category);
 
 public static class FilmCatalog
 {
+    public static readonly System.Collections.ObjectModel.ReadOnlyCollection<string> SimulationIds =
+        System.Array.AsReadOnly(new string[]
+        {
+            "sim_portra_400_135_c41_v1",
+            "sim_ektar_100_135_c41_v1",
+            "sim_portra_800_135_c41_v1",
+            "sim_portra_160_135_c41_v1",
+            "sim_tri_x_400_135_d76_v1",
+            "sim_hp5_plus_135_hc_v1",
+            "sim_t_max_100_135_d76_v1",
+            "sim_provia_100f_135_e6_v1",
+            "sim_velvia_50_135_e6_v1",
+            "sim_2383_portra_400_ecp2d_v1",
+        });
+    public static uint SimulationCode(string id) => (uint)(SimulationIds.IndexOf(id) + 1);
+
     public static readonly System.Collections.Generic.IReadOnlyList<FilmLookEntry> All =
         System.Array.AsReadOnly(new FilmLookEntry[]
         {
@@ -111,5 +127,20 @@ public static class FilmCatalog
             new("slide_kodak_elite_extracolor_100", "Kodak Elite Extracolor 100", "slide"),
             new("slide_kodak_kodachrome_200", "Kodak Kodachrome 200", "slide"),
             new("slide_kodak_kodachrome_25", "Kodak Kodachrome 25", "slide"),
+        });
+
+    public static readonly System.Collections.Generic.IReadOnlyList<string> FeaturedIds =
+        System.Array.AsReadOnly(new string[]
+        {
+            "color_negative_kodak_portra_400",
+            "color_negative_kodak_ektar_100",
+            "color_negative_kodak_portra_800",
+            "color_negative_kodak_portra_160",
+            "black_white_kodak_tri_x_400",
+            "black_white_ilford_hp_5_plus_400",
+            "black_white_kodak_t_max_100",
+            "slide_fuji_provia_100f",
+            "slide_fuji_velvia_50",
+            "cinema_print_kodak_2383_constlmap",
         });
 }

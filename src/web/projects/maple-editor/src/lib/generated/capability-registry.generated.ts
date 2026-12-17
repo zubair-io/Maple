@@ -332,6 +332,7 @@ export const CAPABILITY_REGISTRY: readonly CapabilityRecord[] = [
       'grain_roughness',
       'film_look',
       'film_strength',
+      'film_grain',
     ],
     integration: ['sidecar_contract_apple', 'gpu_chain_parity_lavapipe'],
     qualification: ['grey_adjustments', 'gpu_chain_parity_metal', 'apple_canvas_golden'],

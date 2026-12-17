@@ -134,6 +134,7 @@ prefix_policy! {
         // Film is a display-tail resource, not part of RAW development.
         film_look: String::new(),
         film_strength: 100.0,
+        film_grain: crate::portra400::DEFAULT_GRAIN,
         // Unauthored defaults → the camera As-Shot prefix; live WB is a frame delta.
         temperature: 6500.0,
         tint: 0.0,

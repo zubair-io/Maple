@@ -21,6 +21,7 @@
 // loaded one.
 
 import { Injectable, inject } from '@angular/core';
+import { FILM_SIMULATION_IDS } from '../generated/film-catalog.generated';
 import { FILM_LUT_CACHE, type FilmLutCache } from './film-lut-idb-cache';
 
 @Injectable({ providedIn: 'root' })
@@ -44,7 +45,7 @@ export class FilmLutService {
    * magic is a miss, so the re-fetch overwrites it.
    */
   async getLattice(lookId: string): Promise<ArrayBuffer | null> {
-    if (!lookId) return null;
+    if (!lookId || FILM_SIMULATION_IDS.includes(lookId)) return null;
 
     const cached = await this.cache.get(lookId);
     if (cached && hasMlutMagic(cached)) return cached;

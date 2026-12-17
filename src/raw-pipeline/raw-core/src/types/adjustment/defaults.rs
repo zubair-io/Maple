@@ -85,6 +85,7 @@ impl Default for AdjustmentModel {
             // selected, so the stage is a bit-identical skip.
             film_look: String::new(),
             film_strength: 100.0,
+            film_grain: crate::portra400::DEFAULT_GRAIN,
             split_tone_shadow_hue: 0.0,
             split_tone_shadow_saturation: 0.0,
             split_tone_highlight_hue: 0.0,

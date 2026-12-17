@@ -51,6 +51,7 @@ public static class AdjustmentFields
         new("grain_roughness", "GrainRoughness", "Number", 0.0, 100.0, 50.0, true, "Absolute"),
         new("film_look", "FilmLook", "String", 0.0, 0.0, 0.0, true, "Absolute"),
         new("film_strength", "FilmStrength", "Number", 0.0, 100.0, 100.0, true, "Absolute"),
+        new("film_grain", "FilmGrain", "Number", 0.0, 2.92, 1.46, true, "Absolute"),
         new("split_tone_shadow_hue", "SplitToneShadowHue", "Number", 0.0, 360.0, 0.0, true, "Absolute"),
         new("split_tone_shadow_saturation", "SplitToneShadowSaturation", "Number", 0.0, 100.0, 0.0, true, "Absolute"),
         new("split_tone_highlight_hue", "SplitToneHighlightHue", "Number", 0.0, 360.0, 0.0, true, "Absolute"),
@@ -151,7 +152,7 @@ public static class AdjustmentFields
         new("tone", "Tone", new[] { "exposure", "brightness", "contrast", "highlights", "shadows", "whites", "blacks", "parametric_highlights", "parametric_lights", "parametric_darks", "parametric_shadows", "parametric_shadow_split", "parametric_midtone_split", "parametric_highlight_split", "auto_exposure", "tone_curve_mode", "tone_curve_luma", "tone_curve_red", "tone_curve_green", "tone_curve_blue", "display_tone_curve_luma", "display_tone_curve_red", "display_tone_curve_green", "display_tone_curve_blue" }),
         new("color", "Color", new[] { "vibrance", "saturation", "richness", "hue_adjustment_red", "hue_adjustment_orange", "hue_adjustment_yellow", "hue_adjustment_green", "hue_adjustment_aqua", "hue_adjustment_blue", "hue_adjustment_purple", "hue_adjustment_magenta", "saturation_adjustment_red", "saturation_adjustment_orange", "saturation_adjustment_yellow", "saturation_adjustment_green", "saturation_adjustment_aqua", "saturation_adjustment_blue", "saturation_adjustment_purple", "saturation_adjustment_magenta", "luminance_adjustment_red", "luminance_adjustment_orange", "luminance_adjustment_yellow", "luminance_adjustment_green", "luminance_adjustment_aqua", "luminance_adjustment_blue", "luminance_adjustment_purple", "luminance_adjustment_magenta", "black_white", "gray_mixer_red", "gray_mixer_orange", "gray_mixer_yellow", "gray_mixer_green", "gray_mixer_aqua", "gray_mixer_blue", "gray_mixer_purple", "gray_mixer_magenta", "split_tone_shadow_hue", "split_tone_shadow_saturation", "split_tone_highlight_hue", "split_tone_highlight_saturation", "split_tone_balance", "color_grade_shadow_luminance", "color_grade_midtone_hue", "color_grade_midtone_saturation", "color_grade_midtone_luminance", "color_grade_highlight_luminance", "color_grade_global_hue", "color_grade_global_saturation", "color_grade_global_luminance", "color_grade_blending", "color_grade_shadow_edge", "color_grade_highlight_edge", "color_curve_hue_vs_hue", "color_curve_hue_vs_sat", "color_curve_hue_vs_luma", "color_curve_luma_vs_sat", "color_curve_sat_vs_sat", "color_curve_sat_vs_luma", "highlight_recovery", "look", "profile" }),
         new("detail", "Detail", new[] { "clarity", "texture", "dehaze", "sharpen_amount", "sharpen_radius", "sharpen_detail", "sharpen_masking", "capture_sharpening_amount", "capture_sharpening_sigma", "nr_luminance", "nr_color", "chroma_prefilter", "hot_pixel_suppression", "deep_denoise", "lens_profile_enable", "lens_correction_distortion", "lens_correction_ca", "lens_correction_vignetting", "demosaic", "auto_lateral_ca", "defringe_purple_amount", "defringe_purple_hue_lo", "defringe_purple_hue_hi", "defringe_green_amount", "defringe_green_hue_lo", "defringe_green_hue_hi" }),
-        new("effects", "Effects", new[] { "vignette_amount", "vignette_feather", "grain_amount", "grain_size", "grain_roughness", "film_look", "film_strength" }),
+        new("effects", "Effects", new[] { "vignette_amount", "vignette_feather", "grain_amount", "grain_size", "grain_roughness", "film_look", "film_strength", "film_grain" }),
         new("geometry", "Geometry", new[] { "crop", "perspective_vertical", "perspective_horizontal", "perspective_rotate", "perspective_scale", "perspective_aspect", "perspective_x", "perspective_y" }),
     };
 
@@ -200,6 +201,7 @@ public static class AdjustmentFields
         ["display_tone_curve_luma"] = "Absolute",
         ["display_tone_curve_red"] = "Absolute",
         ["exposure"] = "Absolute",
+        ["film_grain"] = "Absolute",
         ["film_look"] = "Absolute",
         ["film_strength"] = "Absolute",
         ["grain_amount"] = "Absolute",
@@ -401,6 +403,7 @@ public static class AdjustmentFields
         ["defringe_green_hue_lo"] = new[] { "crs:DefringeGreenHueLo" },
         ["defringe_green_hue_hi"] = new[] { "crs:DefringeGreenHueHi" },
         ["film_strength"] = new[] { "papp:FilmStrength" },
+        ["film_grain"] = new[] { "papp:FilmGrain" },
         ["wb_sample_x"] = new[] { "papp:WbSampleX" },
         ["wb_sample_y"] = new[] { "papp:WbSampleY" },
         ["wb_algorithm_version"] = new[] { "papp:WbAlgorithmVersion" },

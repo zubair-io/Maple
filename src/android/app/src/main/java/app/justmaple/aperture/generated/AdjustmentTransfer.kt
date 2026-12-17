@@ -133,6 +133,7 @@ object AdjustmentTransfer {
         "grain_roughness" to AdjustmentTransferMode.Absolute,
         "film_look" to AdjustmentTransferMode.Absolute,
         "film_strength" to AdjustmentTransferMode.Absolute,
+        "film_grain" to AdjustmentTransferMode.Absolute,
         "crop" to AdjustmentTransferMode.AssetRelative,
         "perspective_vertical" to AdjustmentTransferMode.Absolute,
         "perspective_horizontal" to AdjustmentTransferMode.Absolute,
@@ -249,6 +250,7 @@ object AdjustmentTransfer {
         "defringe_green_hue_lo" to listOf("crs:DefringeGreenHueLo"),
         "defringe_green_hue_hi" to listOf("crs:DefringeGreenHueHi"),
         "film_strength" to listOf("papp:FilmStrength"),
+        "film_grain" to listOf("papp:FilmGrain"),
         "wb_sample_x" to listOf("papp:WbSampleX"),
         "wb_sample_y" to listOf("papp:WbSampleY"),
         "wb_algorithm_version" to listOf("papp:WbAlgorithmVersion"),
@@ -448,6 +450,7 @@ object AdjustmentTransfer {
                 "grain_roughness",
                 "film_look",
                 "film_strength",
+                "film_grain",
             ),
         ),
         AdjustmentTransferGroup(

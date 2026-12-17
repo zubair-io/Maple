@@ -55,6 +55,7 @@ fn schema_f32_defaults_match_struct_default() {
             "grain_size" => m.grain_size,
             "grain_roughness" => m.grain_roughness,
             "film_strength" => m.film_strength,
+            "film_grain" => m.film_grain,
             "split_tone_shadow_hue" => m.split_tone_shadow_hue,
             "split_tone_shadow_saturation" => m.split_tone_shadow_saturation,
             "split_tone_highlight_hue" => m.split_tone_highlight_hue,

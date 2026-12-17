@@ -1,15 +1,7 @@
 // FilmPanelUITests.swift — presence/reachability gate for the Film widget
 // (#2683).
 //
-// Sibling of `ToneCurvePanelUITests.testToneCurvePanelExposesItsControls`,
-// same shape and same reason: XCUITest automation-mode is blocked on this
-// development Mac (#2525 — every class times out "enabling automation
-// mode"), so this file is written to the harness's existing pattern and
-// verified structurally rather than run locally. It asserts the controls
-// `EditorFilmLooks` promises are present and labelled — CI or another machine
-// runs it for real.
-//
-// The Film dock button reveals EditorFilmLooks in the shared stacked inspector
+// The Film dock button reveals FilmSection in the shared stacked inspector
 // at every MapleLayout (#3252).
 
 import XCTest
@@ -23,40 +15,31 @@ import XCTest
       continueAfterFailure = false
     }
 
-    /// A catalog id known to exist in `FilmCatalog.all` — kept here as a
-    /// literal (not re-derived from `MapleCore`, which this UI-test target
-    /// does not link) so the test still catches a catalog id that changed
-    /// or a category that got dropped.
-    private static let knownLookID = "color_negative_kodak_portra_400"
-    private static let knownLookName = "Kodak Portra 400"
+    /// Pin the versioned Portra ID independently of the generated catalog.
+    private static let knownLookID = "sim_portra_400_135_c41_v1"
 
-    /// A known look from a DIFFERENT category — `black_white`, the first
-    /// `FilmCategory.allCases` entry and therefore the default chip
-    /// selection whenever no look is armed. Used to prove the chip row
-    /// actually switches which category's rows are reachable.
+    /// A black-and-white LUT found only in Legacy Looks.
     private static let otherCategoryLookID = "black_white_agfa_apx_100"
     private static let otherCategoryLookName = "Agfa APX 100"
-
-    /// The six `FilmCategory` raw values, in `FilmCategory.allCases`
-    /// declaration order (mirrors `Generated/FilmCatalog+Generated.swift`).
-    private static let categoryRawValues = [
-      "black_white", "cinema_print", "color_negative",
-      "consumer_vintage", "instant", "slide",
-    ]
 
     /// Arm the Film tool and return the running app, or skip when the
     /// fixture is absent (mirrors every other harness in this target).
     private func launchWithFilmArmed() throws -> XCUIApplication {
-      let driver = try MapleAppDriver.launch(fixture: "test_0017.dng")
-      driver.waitForCanvasReady(timeout: 30)
-      // The decode that needed the staged fixture file has already
-      // happened by this point — safe to clean up now rather than leak a
-      // maple-uitest-* dir per run (Copilot review on #3193). This
-      // helper returns only `app`, not `driver`, so there is no later
-      // point a caller could `defer` this from.
-      driver.cleanupStagedFixture()
-
-      let app = XCUIApplication()
+      let fixture = try UITestFixtureRoot.locate("test_0017.dng", file: #filePath, line: #line)
+      let driver = try MapleAppDriver.launch(
+        fixtureURL: fixture, launchArguments: ["-ApplePersistenceIgnoreState", "YES"]
+      )
+      // Keep the staged RAW alive through selection and the follow-up render.
+      addTeardownBlock { driver.cleanupStagedFixture() }
+      let app = driver.app
+      if !app.windows.firstMatch.waitForExistence(timeout: 5) {
+        app.menuBarItems["File"].click()
+        app.menuItems["New Window"].click()
+      }
+      let ready = app.descendants(matching: .any).matching(
+        NSPredicate(format: "identifier == 'canvas-render-ready' OR (label == 'Editor canvas' AND value == 'canvas-render-ready')")
+      ).firstMatch
+      XCTAssertTrue(ready.waitForExistence(timeout: 30), app.debugDescription)
       let filmButton = app.buttons["editor-dock-tool-filmLook"]
       XCTAssertTrue(
         filmButton.waitForExistence(timeout: 10),
@@ -67,91 +50,35 @@ import XCTest
       return app
     }
 
-    func testFilmPanelExposesCategoryChipsAndDefaultsToFirstCategory() throws {
+    func testFilmPanelOpensWithFeaturedLooks() throws {
       let app = try launchWithFilmArmed()
-
-      XCTAssertTrue(
-        app.descendants(matching: .any).matching(identifier: "editor-film-section")
-          .firstMatch.waitForExistence(timeout: 10),
-        "Film section did not appear after arming the Film tool."
-      )
-      XCTAssertTrue(
-        app.descendants(matching: .any).matching(identifier: "film-category-row")
-          .firstMatch.waitForExistence(timeout: 10),
-        "Category chip row did not appear."
-      )
-
-      for category in Self.categoryRawValues {
-        let chip = app.buttons["film-category-\(category)"]
-        XCTAssertTrue(chip.exists, "category chip \(category) missing")
-      }
-
-      let noneRow = app.buttons["film-look-none"]
-      XCTAssertTrue(noneRow.exists, "\"None\" row missing")
-      XCTAssertEqual(noneRow.label, "None film look")
-
-      // No look armed yet — defaults to the first category (black_white),
-      // so its rows are reachable without switching chips...
-      let defaultCategoryRow = app.buttons["film-look-row-\(Self.otherCategoryLookID)"]
-      XCTAssertTrue(
-        defaultCategoryRow.exists,
-        "default-category (black_white) row \(Self.otherCategoryLookID) missing"
-      )
-      XCTAssertEqual(defaultCategoryRow.label, "\(Self.otherCategoryLookName) film look")
-
-      // ...while a DIFFERENT category's row is not shown until its chip
-      // is selected — proves the list is actually filtered, not just the
-      // chip row cosmetically added on top of the old flat scroll.
-      XCTAssertFalse(
-        app.buttons["film-look-row-\(Self.knownLookID)"].exists,
-        "color_negative row must not be reachable while black_white is selected"
-      )
-
-      // No look is armed yet — the strength slider only surfaces once one
-      // is picked.
+      XCTAssertTrue(app.buttons["film-category-featured"].waitForExistence(timeout: 10))
+      let simulations = app.buttons.matching(
+        NSPredicate(format: "identifier BEGINSWITH 'film-look-row-sim_'")
+      ).allElementsBoundByIndex
+      XCTAssertEqual(Set(simulations.map { $0.identifier }).count, 10)
+      XCTAssertTrue(app.buttons["film-look-none"].exists)
+      XCTAssertTrue(app.buttons["film-look-row-\(Self.knownLookID)"].exists)
+      XCTAssertFalse(app.buttons["film-look-row-\(Self.otherCategoryLookID)"].exists)
       XCTAssertFalse(app.otherElements["slider-film-strength"].exists)
     }
 
-    func testSwitchingCategoryChipShowsThatCategorysLooks() throws {
+    func testLegacyLooksRetainCategoryBrowsing() throws {
       let app = try launchWithFilmArmed()
-
-      XCTAssertTrue(
-        app.descendants(matching: .any).matching(identifier: "film-category-row")
-          .firstMatch.waitForExistence(timeout: 10),
-        "Category chip row did not appear."
-      )
-
-      // Defaults to black_white — switch to color_negative via its chip.
-      let colorNegativeChip = app.buttons["film-category-color_negative"]
-      XCTAssertTrue(colorNegativeChip.waitForExistence(timeout: 10))
-      colorNegativeChip.click()
-
-      let knownRow = app.buttons["film-look-row-\(Self.knownLookID)"]
-      XCTAssertTrue(
-        knownRow.waitForExistence(timeout: 10),
-        "known look row \(Self.knownLookID) did not appear after selecting its category chip"
-      )
-      XCTAssertEqual(knownRow.label, "\(Self.knownLookName) film look")
-
-      // The None row stays pinned above the list regardless of category.
-      XCTAssertTrue(
-        app.buttons["film-look-none"].exists, "\"None\" row missing after switching category")
-
-      // The previously-default category's row is no longer reachable.
-      XCTAssertFalse(
-        app.buttons["film-look-row-\(Self.otherCategoryLookID)"].exists,
-        "black_white row must not be reachable after switching to color_negative"
-      )
+      app.buttons["film-category-black_white"].click()
+      let legacyBlackWhite = app.buttons["film-look-row-\(Self.otherCategoryLookID)"]
+      XCTAssertTrue(legacyBlackWhite.waitForExistence(timeout: 10))
+      XCTAssertEqual(legacyBlackWhite.label, "\(Self.otherCategoryLookName) film look")
+      app.buttons["film-category-color_negative"].click()
+      XCTAssertTrue(app.buttons["film-look-none"].exists)
+      XCTAssertFalse(legacyBlackWhite.exists)
+      XCTAssertTrue(app.buttons["film-look-row-color_negative_kodak_portra_400"].exists)
+      app.buttons["film-category-featured"].click()
+      XCTAssertTrue(app.buttons["film-look-row-\(Self.knownLookID)"].exists)
     }
 
     func testSelectingALookRevealsTheStrengthSlider() throws {
       let app = try launchWithFilmArmed()
-
-      // The known look lives in color_negative; black_white is the
-      // default chip selection, so switch categories first.
-      let colorNegativeChip = app.buttons["film-category-color_negative"]
-      XCTAssertTrue(colorNegativeChip.waitForExistence(timeout: 10))
-      colorNegativeChip.click()
 
       let knownRow = app.buttons["film-look-row-\(Self.knownLookID)"]
       XCTAssertTrue(knownRow.waitForExistence(timeout: 10))
@@ -163,6 +90,18 @@ import XCTest
         "Strength slider did not appear after selecting a look."
       )
       XCTAssertEqual(slider.label, "Strength")
+      let grain = app.otherElements["slider-film-grain"]
+      XCTAssertTrue(grain.waitForExistence(timeout: 10))
+      XCTAssertEqual(grain.label, "Film Grain")
+      // Persistence is verified with a writable RAW copy in FilmStrengthCommitTests.
+      grain.click()
+      grain.typeKey(.end, modifierFlags: [])
+      grain.typeKey(.home, modifierFlags: [])
+      grain.doubleClick()
+      app.buttons["film-category-black_white"].click()
+      app.buttons["film-look-row-\(Self.otherCategoryLookID)"].click()
+      XCTAssertFalse(grain.exists)
+      XCTAssertTrue(slider.exists)
     }
   }
 #endif  // os(macOS)

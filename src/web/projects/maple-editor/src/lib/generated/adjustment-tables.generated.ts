@@ -50,6 +50,7 @@ export const ADJUSTMENT_RANGES = {
   grainSize: [0.0, 100.0] as const,
   grainRoughness: [0.0, 100.0] as const,
   filmStrength: [0.0, 100.0] as const,
+  filmGrain: [0.0, 2.92] as const,
   splitToneShadowHue: [0.0, 360.0] as const,
   splitToneShadowSaturation: [0.0, 100.0] as const,
   splitToneHighlightHue: [0.0, 360.0] as const,
@@ -299,6 +300,7 @@ export const ADJUSTMENT_GROUPS: readonly AdjustmentGroupSpec[] = [
       'grain_roughness',
       'film_look',
       'film_strength',
+      'film_grain',
     ],
   },
   {

@@ -225,3 +225,28 @@ fn unresolved_film_is_an_error_instead_of_an_unrequested_different_render() {
             .contains("film LUT unavailable")
     );
 }
+
+#[test]
+fn simulations_export_distinct_pixels_without_external_luts() {
+    let bytes = fixture();
+    let raw = decode_bytes(&bytes, "dng").unwrap();
+    let recipe = ExportRecipe {
+        format: "png".into(),
+        quality: None,
+        ..Default::default()
+    };
+    let mut outputs = std::collections::HashSet::new();
+    for id in crate::portra400::stocks::IDS {
+        let model = AdjustmentModel {
+            film_look: id.into(),
+            film_strength: 100.,
+            ..Default::default()
+        };
+        let export = export_with_recipe(&raw, &model, None, &recipe, None).unwrap();
+        let pixels = image::load_from_memory(&export.bytes)
+            .unwrap()
+            .to_rgb8()
+            .into_raw();
+        assert!(outputs.insert(pixels), "duplicate export {id}");
+    }
+}

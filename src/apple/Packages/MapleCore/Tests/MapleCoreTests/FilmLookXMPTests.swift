@@ -7,10 +7,41 @@
 // the sidecar layer, so the headline assertion below reads bytes that
 // actually landed on disk (mirrors `ColorLabelSidecarTests.swift`).
 
+import CryptoKit
 import XCTest
 @testable import MapleCore
 
 final class FilmLookXMPTests: XCTestCase {
+    func testAllSimulationSidecarsReachNativeRenderer() throws {
+        let root = (0..<7).reduce(URL(fileURLWithPath: #filePath)) { url, _ in url.deletingLastPathComponent() }
+        let raw = root.appendingPathComponent("test-fixtures/batch-transfer/source.dng")
+        let xmp = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".xmp")
+        defer { try? FileManager.default.removeItem(at: xmp) }
+        var outputs = Set<Data>()
+        for id in FilmCatalog.simulationIDs {
+            var model = AdjustmentModel()
+            model.profile = .neutral
+            model.filmLook = id
+            let xml = XMPSerializer.serialize(model: model, culling: CullingState())
+            try xml.write(to: xmp, atomically: true, encoding: .utf8)
+            let image = try PipelineRenderer.render(rawPath: raw, xmpPath: xmp, quality: .amaze)
+            XCTAssertTrue(outputs.insert(image.pixels).inserted, id)
+            print("Film parity", id, SHA256.hash(data: image.pixels))
+        }
+    }
+
+    func testSimulationGrainRoundTrip() throws {
+        for id in FilmCatalog.simulationIDs {
+            for grain in [0.0, 0.37, 1.46, 2.92] {
+                let model = AdjustmentModel(filmLook: id, filmGrain: grain)
+                let xml = XMPSerializer.serialize(model: model, culling: CullingState())
+                let (read, _) = try XMPParser.parse(xml)
+                XCTAssertEqual(read.filmLook, id)
+                XCTAssertEqual(read.filmGrain, grain)
+            }
+        }
+    }
+
 
     // MARK: - Parse
 
@@ -101,6 +132,7 @@ final class FilmLookXMPTests: XCTestCase {
         await store.flush()
 
         let sidecarURL = await store.url
+        defer { try? FileManager.default.removeItem(at: sidecarURL) }
         let xml = try String(contentsOf: sidecarURL, encoding: .utf8)
         XCTAssertTrue(xml.contains(#"papp:FilmLook="slide_kodak_ektachrome_100""#))
         XCTAssertTrue(xml.contains(#"papp:FilmStrength="80""#))
@@ -108,6 +140,23 @@ final class FilmLookXMPTests: XCTestCase {
         let (parsed, _) = try XMPParser.parse(xml)
         XCTAssertEqual(parsed.filmLook, "slide_kodak_ektachrome_100")
         XCTAssertEqual(parsed.filmStrength, 80)
+
+        // Updating another field must not re-emit the legacy LUT as passthrough.
+        model.exposure = 0.5
+        await store.update(model: model, culling: CullingState())
+        await store.flush()
+        let updated = try String(contentsOf: sidecarURL, encoding: .utf8)
+        XCTAssertEqual(updated.components(separatedBy: "papp:FilmLook=").count, 2)
+        XCTAssertEqual(updated.components(separatedBy: "papp:FilmStrength=").count, 2)
+        let (preserved, _) = try XMPParser.parse(updated)
+        XCTAssertEqual(preserved.filmLook, model.filmLook)
+        XCTAssertEqual(preserved.filmStrength, 80)
+        XCTAssertEqual(preserved.exposure, 0.5)
+
+        await store.update(model: .default, culling: CullingState())
+        await store.flush()
+        let cleared = try String(contentsOf: sidecarURL, encoding: .utf8)
+        XCTAssertFalse(cleared.contains("papp:Film"))
     }
 
     // MARK: - Helpers

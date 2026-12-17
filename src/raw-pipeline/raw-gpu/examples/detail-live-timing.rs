@@ -116,6 +116,7 @@ fn inputs(
         noise_profile,
         iso,
         film_strength: 0.0,
+        portra: None,
         film_lut_size: 0,
         film_lut_key: 0,
         film_lut_data: Vec::new().into(),

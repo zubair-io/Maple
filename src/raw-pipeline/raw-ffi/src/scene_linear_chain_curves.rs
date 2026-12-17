@@ -322,7 +322,11 @@ unsafe fn chain_with_film(
             return 8;
         }
     };
-    ci.model.film_strength = strength;
+    // The separate strength argument belongs to the cached LUT. Both the
+    // curves-only and tiled callers can pass zero when a simulation is active.
+    if film.is_some() && ci.model.film_look.is_empty() {
+        ci.model.film_strength = strength;
+    }
     if !curves.is_null() {
         inject_tone_curves(&mut ci.model, &*curves);
     }

@@ -201,7 +201,7 @@ view_tail_fields! {
     color_grade_blending,
     color_grade_shadow_edge,
     color_grade_highlight_edge,
-    film_strength,
+    film_strength, portra,
     film_lut_size,
     film_lut_key,
     film_lut_data,

@@ -134,6 +134,7 @@ public let adjustmentTransferModes: [String: AdjustmentTransferMode] = [
   "grain_roughness": .absolute,
   "film_look": .absolute,
   "film_strength": .absolute,
+  "film_grain": .absolute,
   "crop": .assetRelative,
   "perspective_vertical": .absolute,
   "perspective_horizontal": .absolute,

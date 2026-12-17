@@ -1,3 +1,4 @@
+import { FILM_SIMULATION_IDS } from '../generated/film-catalog.generated';
 import { RecipeFilenameEngine } from './recipe-filename-engine';
 import { DestroyRef, Injectable, inject } from '@angular/core';
 import { LibraryStateService } from '../state/library-state.service';
@@ -59,7 +60,7 @@ export class ExportRecipeRenderService {
     const problem = exportRecipeProblem(recipe);
     if (problem) throw new Error(problem);
     const film = target.filmLook ? await this.films.getLattice(target.filmLook) : null;
-    if (target.filmLook && !film)
+    if (target.filmLook && !FILM_SIMULATION_IDS.includes(target.filmLook) && !film)
       throw new Error(`Film look ${target.filmLook} is unavailable. Reconnect and retry.`);
     const source = target.sourceHandle
       ? target.sourceHandle.getFile().then(async (file) => new Uint8Array(await file.arrayBuffer()))

@@ -71,7 +71,16 @@ fn view_stages(
     // and Neutral differ only in the Auto Profile tail layered on below;
     // the chart-fitted AcrMatch branch that used to sit here was retired in
     // #2312 (superseded by Auto's per-image embedded-JPEG fit).
-    stage("agx", || agx::apply(scene, model.contrast, model.whites));
+    stage("agx", || {
+        agx::apply_with_film(
+            scene,
+            model,
+            Some(crate::portra400::Footprint {
+                origin: [window.0 .0 as f32, window.0 .1 as f32],
+                long_edge: window.1 .0.max(window.1 .1) as f32,
+            }),
+        )
+    });
     dump_after("16_agx", scene);
     // Display-referred point curves (#2232, `crs:ToneCurvePV2012*`) — run
     // immediately after AgX, before color_grade, in the display-linear
@@ -99,7 +108,9 @@ fn view_stages(
     // `model.film_look` / `model.film_strength`: a host that couldn't
     // resolve the `.mlut` asset passes `None` here (see
     // `render_from_raw_with_quality_source_and_film`).
-    if let Some(lut) = film_lut {
+    if let Some(lut) =
+        film_lut.filter(|_| crate::portra400::stocks::code(&model.film_look).is_none())
+    {
         stage("film_look", || {
             film_look::apply(scene, lut, model.film_strength)
         });

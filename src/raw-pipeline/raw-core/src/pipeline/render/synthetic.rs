@@ -46,7 +46,7 @@ pub fn render_from_scene_linear(
     // before stages 16/17 in the dump dir.
     dump_after("00_synthetic_input", &scene);
     stage("synth_agx", || {
-        agx::apply(&mut scene, model.contrast, model.whites)
+        agx::apply_with_film(&mut scene, model, None)
     });
     dump_after("16_agx", &scene);
     // Display-referred point curves (#2232) — same post-AgX position as the
@@ -176,7 +176,7 @@ pub fn render_from_scene_linear_with_chain(
     });
     dump_after("15_nr_color", &scene);
     stage("synth_agx", || {
-        agx::apply(&mut scene, model.contrast, model.whites)
+        agx::apply_with_film(&mut scene, model, None)
     });
     dump_after("16_agx", &scene);
     // Display-referred point curves (#2232) — same post-AgX position as the
