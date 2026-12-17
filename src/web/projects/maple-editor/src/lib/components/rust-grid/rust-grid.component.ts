@@ -4,6 +4,7 @@ import {
   Component,
   ElementRef,
   OnDestroy,
+  computed,
   effect,
   inject,
   input,
@@ -59,6 +60,10 @@ export class RustGridComponent implements AfterViewInit, OnDestroy {
   private readonly scroller = viewChild.required<ElementRef<HTMLElement>>('scroller');
   private readonly spacer = viewChild.required<ElementRef<HTMLElement>>('spacer');
 
+  private readonly photoIds = computed(() => this.assets().map((asset) => asset.id), {
+    equal: (a, b) => a.length === b.length && a.every((id, i) => id === b[i]),
+  });
+
   private grid: RustGrid | null = null;
   private readonly loads = new Map<number, TileLoad>();
   private generation = 0;
@@ -70,8 +75,8 @@ export class RustGridComponent implements AfterViewInit, OnDestroy {
 
   constructor() {
     effect(() => {
-      const assets = this.assets();
-      untracked(() => this.reset(assets));
+      this.photoIds();
+      untracked(() => this.reset(this.assets()));
     });
   }
 
