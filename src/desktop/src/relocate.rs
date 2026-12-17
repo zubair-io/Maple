@@ -1,11 +1,13 @@
 //! Moving or renaming a photo, as the Mac app's `LocalFileOperations.relocate` does for a
 //! local folder (docs/xmp-canonical-format.md § "Moving, renaming and trashing a photo"):
 //! the photo lands under a name nothing holds, with the edit files only it reads. Edits
-//! another photo of the same name still reads are copied and stay. Nothing is ever
-//! replaced, and a step that fails leaves a duplicate behind, never a missing file.
+//! another photo of the same name still reads are copied and stay. Nothing is replaced
+//! unless a Replace was asked for, and a step that fails leaves a duplicate behind,
+//! never a missing file.
 use std::{
     fmt, fs, io,
     path::{Path, PathBuf},
+    sync::atomic::{AtomicU32, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
 
@@ -53,6 +55,8 @@ struct Edit {
     stays: bool,
     /// The new name already holds these exact bytes, so nothing is copied.
     joins: bool,
+    /// A Replace swaps it in over the sidecar the displaced photo alone read.
+    replaces: bool,
 }
 
 fn name_of(path: &Path) -> String {
@@ -81,11 +85,30 @@ fn tail_of<'a>(name: &'a str, stem: &str) -> Option<&'a str> {
         .find(|candidate| key(candidate) == tail)
 }
 
-/// Moves `source` into `folder`, under `name` when one is given.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Transfer {
+    Move,
+    Copy,
+}
+
+/// What happens when the name is taken in the folder the photo is going to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Collision {
+    Fail,
+    /// The next free `name.N.ext`: the Mac's Keep Both.
+    AutoSuffix,
+    Replace,
+}
+
+const FREE_NAME_ATTEMPTS: usize = 1000;
+
+/// Moves or copies `source` into `folder`, under `name` when one is given.
 pub(crate) fn relocate(
     source: &Path,
     folder: &Path,
     name: Option<&str>,
+    mode: Transfer,
+    collision: Collision,
 ) -> Result<Relocated, Refused> {
     let source_name = name_of(source);
     let from = source
@@ -110,164 +133,343 @@ pub(crate) fn relocate(
         .into_iter()
         .filter(|listed| *listed != source_name)
         .collect();
-    let target = folder.join(name);
     // Where names ignore case the new spelling is the photo itself, not a taken name.
     let respelled = same_folder
         && key(name) == key(&source_name)
         && !beside.iter().any(|listed| listed == name)
-        && same_file(source, &target);
+        && same_file(source, &folder.join(name));
     if respelled {
-        return respell(source, &target, &beside);
+        return match mode {
+            Transfer::Move => respell(source, &folder.join(name), &beside),
+            Transfer::Copy => Err(Refused::SameFile),
+        };
     }
     let there = if same_folder {
         beside.clone()
     } else {
         file_names(folder).map_err(failed)?
     };
-    if target.symlink_metadata().is_ok() {
-        return Err(Refused::Taken(name.to_owned()));
-    }
-    let edits = edits_to_carry(source, &target, same_folder, &beside, &there)?;
-    carry(source, &target, &edits)
+    let places = Places {
+        source,
+        folder,
+        same_folder,
+        beside: &beside,
+        there: &there,
+    };
+    let plan = match collision {
+        Collision::AutoSuffix => free_names(name)
+            .map(|candidate| places.plan(&candidate, false))
+            .find(|plan| !matches!(plan, Err(Refused::Taken(_))))
+            .unwrap_or_else(|| Err(Refused::Taken(name.to_owned())))?,
+        Collision::Fail => places.plan(name, false)?,
+        Collision::Replace => places.plan(name, true)?,
+    };
+    carry(source, mode, &plan)
 }
 
-/// The photo's edit files paired with their new names; refused when a new name is held
-/// by anything but the same bytes, or when the new stem already has edits of its own.
-fn edits_to_carry(
-    source: &Path,
-    target: &Path,
-    same_folder: bool,
-    beside: &[String],
-    there: &[String],
-) -> Result<Vec<Edit>, Refused> {
-    let (from, folder) = (source.parent(), target.parent());
-    let (Some(from), Some(folder)) = (from, folder) else {
-        return Ok(Vec::new());
+/// `name`, then `stem.1.ext`, `stem.2.ext` and on, as the Mac's `CollisionResolver` counts.
+fn free_names(name: &str) -> impl Iterator<Item = String> + '_ {
+    let path = Path::new(name);
+    let extension = path.extension().map(|found| found.to_string_lossy());
+    let stem = match &extension {
+        Some(extension) => &name[..name.len() - extension.len() - 1],
+        None => name,
     };
-    let target_name = name_of(target);
-    let stem = sidecar_stem(&name_of(source));
-    let new_stem = sidecar_stem(&target_name);
-    let own = stem
-        .as_deref()
-        .map(|stem| edit_files(stem, beside))
-        .unwrap_or_default();
-    let listed: Vec<(&String, bool)> = own
-        .taken
-        .iter()
-        .map(|name| (name, false))
-        .chain(own.shared.iter().map(|name| (name, true)))
-        .collect();
-    let (Some(stem), Some(new_stem)) = (stem.as_deref(), new_stem.as_deref()) else {
-        return if listed.is_empty() {
-            Ok(Vec::new())
-        } else {
-            Err(Refused::Failed(
-                "The photo's edits can't follow a name with no file extension.".into(),
-            ))
-        };
-    };
-    let held = |landing: &str| {
-        let exact = folder.join(landing);
-        if exact.symlink_metadata().is_ok() {
-            return Some(exact);
-        }
-        there
-            .iter()
-            .find(|listed| key(listed) == key(landing))
-            .map(|listed| folder.join(listed))
-    };
-    let anothers_sidecar = |landing: &str| {
-        there
-            .iter()
-            .filter(|owner| owns_edits(owner) && key(owner) != key(&target_name))
-            .any(|owner| sidecar_name(owner).is_some_and(|sidecar| key(&sidecar) == key(landing)))
-    };
-    let edits = listed
-        .iter()
-        .map(|&(name, stays)| {
-            let tail = tail_of(name, stem)
-                .ok_or_else(|| Refused::Failed(format!("{name} can't follow the photo")))?;
-            let landing = format!("{new_stem}{tail}");
-            let (from, to) = (from.join(name), folder.join(&landing));
-            // An extension-only rename maps the sidecar onto itself: it is left alone.
-            if same_folder && (landing == *name || same_file(&from, &to)) {
-                return Ok(None);
-            }
-            let joins = match held(&landing) {
-                Some(holder) if identical(&from, &holder) => true,
-                Some(_) => return Err(Refused::Taken(landing)),
-                None if key(tail) != ".xmp" && anothers_sidecar(&landing) => {
-                    return Err(Refused::Taken(landing))
-                }
-                None => false,
-            };
-            Ok(Some(Edit {
-                from,
-                to,
-                stays,
-                joins,
-            }))
-        })
-        .filter_map(Result::transpose)
-        .collect::<Result<Vec<Edit>, Refused>>()?;
-    let not_ours: Vec<String> = there
-        .iter()
-        .filter(|name| !same_folder || !listed.iter().any(|(own, _)| own == name))
-        .cloned()
-        .collect();
-    let waiting = edit_files(new_stem, &not_ours);
-    let unclaimed = waiting.taken.iter().chain(&waiting.shared).find(|name| {
-        !edits
-            .iter()
-            .any(|edit| key(&name_of(&edit.to)) == key(name))
+    let numbered = (1..=FREE_NAME_ATTEMPTS).map(move |count| match &extension {
+        Some(extension) => format!("{stem}.{count}.{extension}"),
+        None => format!("{stem}.{count}"),
     });
-    match unclaimed {
-        Some(name) => Err(Refused::Taken(name.clone())),
-        None => Ok(edits),
+    std::iter::once(name.to_owned()).chain(numbered)
+}
+
+/// Where the photo comes from and goes to, with both folders' listings.
+struct Places<'a> {
+    source: &'a Path,
+    folder: &'a Path,
+    same_folder: bool,
+    beside: &'a [String],
+    there: &'a [String],
+}
+
+/// Everything one relocate will put in place.
+struct Plan {
+    target: PathBuf,
+    /// The photo already at the target, which a Replace takes the place of.
+    displaces: bool,
+    edits: Vec<Edit>,
+    /// A sidecar a displaced photo leaves at the target with nothing left to read it.
+    stale: Option<PathBuf>,
+}
+
+impl Places<'_> {
+    /// Refused when `name`, or a name one of the photo's edit files needs, is held by
+    /// anything but the same bytes, or when the new stem already has edits of its own.
+    /// A Replace takes over the photo there and a sidecar only that photo read.
+    fn plan(&self, name: &str, replace: bool) -> Result<Plan, Refused> {
+        let target = self.folder.join(name);
+        let displaces = match target.symlink_metadata() {
+            Ok(found) if replace && found.is_dir() => {
+                return Err(Refused::Failed(format!(
+                    "\u{201c}{name}\u{201d} is a folder, which a photo can't replace."
+                )))
+            }
+            Ok(_) if replace => true,
+            Ok(_) => return Err(Refused::Taken(name.to_owned())),
+            Err(_) => false,
+        };
+        let (Some(from), folder) = (self.source.parent(), self.folder) else {
+            return Err(Refused::Missing(name_of(self.source)));
+        };
+        let stem = sidecar_stem(&name_of(self.source));
+        let own = stem
+            .as_deref()
+            .map(|stem| edit_files(stem, self.beside))
+            .unwrap_or_default();
+        let listed: Vec<(&String, bool)> = own
+            .taken
+            .iter()
+            .map(|name| (name, false))
+            .chain(own.shared.iter().map(|name| (name, true)))
+            .collect();
+        let new_stem = sidecar_stem(name);
+        let (Some(stem), Some(new_stem)) = (stem.as_deref(), new_stem.as_deref()) else {
+            return if listed.is_empty() {
+                Ok(Plan {
+                    target,
+                    displaces,
+                    edits: Vec::new(),
+                    stale: None,
+                })
+            } else {
+                Err(Refused::Failed(
+                    "The photo's edits can't follow a name with no file extension.".into(),
+                ))
+            };
+        };
+        let held = |landing: &str| {
+            let exact = folder.join(landing);
+            if exact.symlink_metadata().is_ok() {
+                return Some(exact);
+            }
+            self.there
+                .iter()
+                .find(|listed| key(listed) == key(landing))
+                .map(|listed| folder.join(listed))
+        };
+        let others = || {
+            self.there
+                .iter()
+                .filter(|owner| owns_edits(owner) && key(owner) != key(name))
+        };
+        let anothers_sidecar = |landing: &str| {
+            others().any(|owner| {
+                sidecar_name(owner).is_some_and(|sidecar| key(&sidecar) == key(landing))
+            })
+        };
+        let still_read = others()
+            .any(|owner| sidecar_stem(owner).is_some_and(|other| key(&other) == key(new_stem)));
+        let edits = listed
+            .iter()
+            .map(|&(listed_name, stays)| {
+                let tail = tail_of(listed_name, stem).ok_or_else(|| {
+                    Refused::Failed(format!("{listed_name} can't follow the photo"))
+                })?;
+                let landing = format!("{new_stem}{tail}");
+                let (from, to) = (from.join(listed_name), folder.join(&landing));
+                // An extension-only rename maps the sidecar onto itself: it is left alone.
+                if self.same_folder && (landing == *listed_name || same_file(&from, &to)) {
+                    return Ok(None);
+                }
+                let sidecar = key(tail) == ".xmp";
+                let (joins, replaces) = match held(&landing) {
+                    Some(holder) if identical(&from, &holder) => (true, false),
+                    Some(holder) if replace && sidecar && !still_read && holder.is_file() => {
+                        (false, true)
+                    }
+                    Some(_) => return Err(Refused::Taken(landing)),
+                    None if !sidecar && anothers_sidecar(&landing) => {
+                        return Err(Refused::Taken(landing))
+                    }
+                    None => (false, false),
+                };
+                Ok(Some(Edit {
+                    from,
+                    to,
+                    stays,
+                    joins,
+                    replaces,
+                }))
+            })
+            .filter_map(Result::transpose)
+            .collect::<Result<Vec<Edit>, Refused>>()?;
+        let not_ours: Vec<String> = self
+            .there
+            .iter()
+            .filter(|name| !self.same_folder || !listed.iter().any(|(own, _)| own == name))
+            .cloned()
+            .collect();
+        let waiting = edit_files(new_stem, &not_ours);
+        let unclaimed: Vec<&String> = waiting
+            .taken
+            .iter()
+            .chain(&waiting.shared)
+            .filter(|name| {
+                !edits
+                    .iter()
+                    .any(|edit| key(&name_of(&edit.to)) == key(name))
+            })
+            .collect();
+        let lone_sidecar =
+            |name: &&String| tail_of(name, new_stem).is_some_and(|tail| key(tail) == ".xmp");
+        let stale = match unclaimed.as_slice() {
+            [] => None,
+            [sidecar] if displaces && lone_sidecar(sidecar) => {
+                (!still_read).then(|| folder.join(sidecar))
+            }
+            [name, ..] => return Err(Refused::Taken((*name).clone())),
+        };
+        Ok(Plan {
+            target,
+            displaces,
+            edits,
+            stale,
+        })
     }
 }
 
-/// Edit files land first and the photo last, so a failure withdraws what landed and
-/// every original is still in place. Originals go only after everything has landed.
-fn carry(source: &Path, target: &Path, edits: &[Edit]) -> Result<Relocated, Refused> {
-    let mut landed: Vec<&Path> = Vec::new();
-    let arriving = edits
+/// What landed, and the file it took the place of, kept until everything has landed.
+struct Landed<'a> {
+    at: &'a Path,
+    replaced: Option<PathBuf>,
+}
+
+fn withdraw(landed: Vec<Landed>) {
+    for landed in landed.into_iter().rev() {
+        let _ = match landed.replaced {
+            Some(kept) => fs::rename(kept, landed.at),
+            None => fs::remove_file(landed.at),
+        };
+    }
+}
+
+/// Edit files land first and the photo last, so a failure withdraws what landed, puts
+/// back what was replaced, and every original is still in place. Originals go only
+/// after everything has landed, and never on a copy.
+fn carry(source: &Path, mode: Transfer, plan: &Plan) -> Result<Relocated, Refused> {
+    let copying = mode == Transfer::Copy;
+    let arriving = plan
+        .edits
         .iter()
         .filter(|edit| !edit.joins)
-        .map(|edit| (edit.from.as_path(), edit.to.as_path(), edit.stays))
-        .chain(std::iter::once((source, target, false)));
-    for (from, to, copied) in arriving {
-        if let Err(refused) = place(from, to, copied) {
-            for path in landed {
-                let _ = fs::remove_file(path);
+        .map(|edit| {
+            (
+                edit.from.as_path(),
+                edit.to.as_path(),
+                edit.stays || copying,
+                edit.replaces,
+            )
+        })
+        .chain(std::iter::once((
+            source,
+            plan.target.as_path(),
+            copying,
+            plan.displaces,
+        )));
+    let mut landed: Vec<Landed> = Vec::new();
+    for (from, to, copied, over) in arriving {
+        match place(from, to, copied, over) {
+            Ok(replaced) => landed.push(Landed { at: to, replaced }),
+            Err(refused) => {
+                withdraw(landed);
+                return Err(refused);
             }
-            return Err(refused);
         }
-        landed.push(to);
     }
-    let photo_left = fs::remove_file(source)
-        .err()
-        .map(|error| format!("{}: {error}", name_of(source)));
-    let edits_left = edits.iter().filter(|edit| !edit.stays).filter_map(|edit| {
-        if !identical(&edit.from, &edit.to) {
-            return Some(format!("{}: changed while moving", name_of(&edit.from)));
+    if let Some(stale) = &plan.stale {
+        if let Err(error) = fs::remove_file(stale) {
+            withdraw(landed);
+            return Err(failed(error));
         }
-        fs::remove_file(&edit.from)
-            .err()
-            .map(|error| format!("{}: {error}", name_of(&edit.from)))
-    });
+    }
+    for kept in landed.into_iter().filter_map(|landed| landed.replaced) {
+        let _ = fs::remove_file(kept);
+    }
+    let left_behind = match mode {
+        Transfer::Copy => Vec::new(),
+        Transfer::Move => {
+            let photo_left = fs::remove_file(source)
+                .err()
+                .map(|error| format!("{}: {error}", name_of(source)));
+            let edits_left = plan
+                .edits
+                .iter()
+                .filter(|edit| !edit.stays)
+                .filter_map(|edit| {
+                    if !identical(&edit.from, &edit.to) {
+                        return Some(format!("{}: changed while moving", name_of(&edit.from)));
+                    }
+                    fs::remove_file(&edit.from)
+                        .err()
+                        .map(|error| format!("{}: {error}", name_of(&edit.from)))
+                });
+            photo_left.into_iter().chain(edits_left).collect()
+        }
+    };
     Ok(Relocated {
-        photo: target.to_path_buf(),
-        left_behind: photo_left.into_iter().chain(edits_left).collect(),
+        photo: plan.target.clone(),
+        left_behind,
     })
 }
 
-/// Puts `from`'s bytes at `to` only if nothing is there. A hard link does it at once on
-/// one volume; a file that stays behind, or a volume without links, gets a checked copy.
-fn place(from: &Path, to: &Path, copied: bool) -> Result<(), Refused> {
+/// A name beside `to` that the listings skip, as every stack's relocate stages its files.
+fn staging_name(to: &Path) -> PathBuf {
+    static COUNT: AtomicU32 = AtomicU32::new(0);
+    let clock = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |since| since.subsec_nanos());
+    let unique = clock.wrapping_add(COUNT.fetch_add(1, Ordering::Relaxed));
+    to.with_file_name(format!(
+        "{}.tmp.{}-{unique:08x}",
+        name_of(to),
+        std::process::id()
+    ))
+}
+
+/// A second name for the same bytes where the volume has hard links, else a checked copy.
+fn linked_or_copied(from: &Path, beside: &Path) -> Result<PathBuf, Refused> {
+    let staged = staging_name(beside);
+    match fs::hard_link(from, &staged) {
+        Ok(()) => Ok(staged),
+        Err(_) => staged_copy(from, beside),
+    }
+}
+
+/// Puts `from`'s bytes at `to`. Unless it goes `over` what is there, it lands only if
+/// nothing is: a hard link does that at once on one volume, and a file that stays
+/// behind, or a volume without links, gets a checked copy. Going over swaps in one step
+/// and hands back the replaced file under a staging name.
+fn place(from: &Path, to: &Path, copied: bool, over: bool) -> Result<Option<PathBuf>, Refused> {
+    if over {
+        let staged = if copied {
+            staged_copy(from, to)?
+        } else {
+            linked_or_copied(from, to)?
+        };
+        let swapped = linked_or_copied(to, to).and_then(|kept| {
+            fs::rename(&staged, to)
+                .map(|()| kept.clone())
+                .map_err(|error| {
+                    let _ = fs::remove_file(&kept);
+                    failed(error)
+                })
+        });
+        return swapped.map(Some).inspect_err(|_| {
+            let _ = fs::remove_file(&staged);
+        });
+    }
     if !copied {
         match fs::hard_link(from, to) {
-            Ok(()) => return Ok(()),
+            Ok(()) => return Ok(None),
             Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {
                 return Err(Refused::Taken(name_of(to)))
             }
@@ -283,22 +485,15 @@ fn place(from: &Path, to: &Path, copied: bool) -> Result<(), Refused> {
         Err(_) if to.symlink_metadata().is_ok() => Err(Refused::Taken(name_of(to))),
         Err(_) => fs::rename(&staged, to).map_err(failed),
     };
-    published.inspect_err(|_| {
+    published.map(|()| None).inspect_err(|_| {
         let _ = fs::remove_file(&staged);
     })
 }
 
-/// A copy beside `to` under a `.tmp.` name the listings skip, with the original's
-/// modified time, so caches keyed on it still hold.
+/// A copy beside `to` under a staging name, with the original's modified time, so
+/// caches keyed on it still hold.
 fn staged_copy(from: &Path, to: &Path) -> Result<PathBuf, Refused> {
-    let unique = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map_or(0, |since| since.subsec_nanos());
-    let staged = to.with_file_name(format!(
-        "{}.tmp.{}-{unique:08x}",
-        name_of(to),
-        std::process::id()
-    ));
+    let staged = staging_name(to);
     let copy = || -> io::Result<()> {
         let original = fs::metadata(from)?;
         let written = fs::copy(from, &staged)?;

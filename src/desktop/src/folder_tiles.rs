@@ -2,7 +2,7 @@
 //! subfolder, 180 × 64, a click opens it. Hidden in multi-select mode.
 use gpui::{accesskit::Role, div, prelude::*, px, relative, AnyElement, Context, SharedString};
 
-use crate::{app::Browser, icons::icon};
+use crate::{app::Browser, icons::icon, photo_moving::DraggedPhoto};
 
 const TILE_WIDTH: f32 = 180.0;
 const TILE_HEIGHT: f32 = 64.0;
@@ -22,6 +22,7 @@ impl Browser {
                 .map(|name| name.to_string_lossy().into_owned())
                 .unwrap_or_default();
             let path = folder.clone();
+            let drop_fill = theme.selected;
             div()
                 .id(SharedString::from(format!(
                     "subfolder:{}",
@@ -40,6 +41,13 @@ impl Browser {
                 .cursor_pointer()
                 .active(|tile| tile.bg(theme.selected))
                 .on_click(cx.listener(move |this, _, window, cx| this.open(&path, window, cx)))
+                .drag_over::<DraggedPhoto>(move |tile, _, _, _| tile.bg(drop_fill))
+                .on_drop({
+                    let path = folder.clone();
+                    cx.listener(move |this, dragged: &DraggedPhoto, window, cx| {
+                        this.drop_photos(dragged, &path, window, cx)
+                    })
+                })
                 .child(icon("folder", 20.0, theme.marker))
                 .child(
                     div()

@@ -26,6 +26,7 @@ mod info;
 mod info_panel;
 pub mod library;
 mod overlays;
+mod photo_moving;
 mod photo_naming;
 pub mod pixels;
 mod preview;

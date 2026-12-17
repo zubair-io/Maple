@@ -339,6 +339,9 @@ impl Browser {
                     this.open_context_menu(index, event, cx);
                 }),
             )
+            .on_drag(self.dragged(index), |dragged, grabbed, _, cx| {
+                cx.new(|_| dragged.picked_up_at(grabbed))
+            })
             .child(content)
             .children(badges)
             .children(checkmark)

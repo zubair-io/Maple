@@ -33,6 +33,14 @@ pub(crate) struct GridMenu {
     pub(crate) trashing: Option<gpui::Task<()>>,
     pub(crate) folders: crate::folder_menu::FolderMenu,
     pub(crate) naming: crate::photo_naming::PhotoNaming,
+    pub(crate) moving: crate::photo_moving::PhotoMoving,
+}
+
+impl GridMenu {
+    /// True while photos or folders are being trashed, renamed or moved.
+    pub(crate) fn changing_files(&self) -> bool {
+        self.trashing.is_some() || self.folders.busy() || self.naming.busy() || self.moving.busy()
+    }
 }
 
 /// Copy is listed only on the Mac, where the files reach the pasteboard.
@@ -84,7 +92,10 @@ impl Browser {
 
     /// The photos a menu item acts on, in grid order: the selection when the photo is one
     /// of several selected, else the photo alone. None once the photo has left the grid.
-    fn context_targets(&self, photo: &std::path::Path) -> Vec<(std::path::PathBuf, bool)> {
+    pub(crate) fn context_targets(
+        &self,
+        photo: &std::path::Path,
+    ) -> Vec<(std::path::PathBuf, bool)> {
         let Some(index) = self.shown.iter().copied().find(|&index| {
             self.photos
                 .get(index)
@@ -176,6 +187,24 @@ impl Browser {
         self.trash(targets, window, cx);
     }
 
+    /// The photo the cursor lands on once `leaving` have gone: the next one shown, else
+    /// the one before.
+    pub(crate) fn neighbour_of(
+        &self,
+        leaving: &HashSet<&std::path::Path>,
+    ) -> Option<std::path::PathBuf> {
+        let last = self
+            .shown
+            .iter()
+            .rposition(|&index| leaving.contains(self.photos[index].path.as_path()))?;
+        let stays = |index: &&usize| !leaving.contains(self.photos[**index].path.as_path());
+        self.shown[last..]
+            .iter()
+            .find(stays)
+            .or_else(|| self.shown[..last].iter().rev().find(stays))
+            .map(|&index| self.photos[index].path.clone())
+    }
+
     /// Photos leave the grid only once the trash has them; the rest stay, with the reason.
     fn trash(
         &mut self,
@@ -190,7 +219,8 @@ impl Browser {
         let busy = self.grid_menu.trashing.is_some()
             || self.grid_menu.folders.asking()
             || self.grid_menu.naming.asking()
-            || self.grid_menu.naming.busy();
+            || self.grid_menu.naming.busy()
+            || self.grid_menu.moving.busy();
         if targets.is_empty() || busy || self.mode == Mode::Edit {
             return;
         }
@@ -207,18 +237,7 @@ impl Browser {
         }
         let leaving: HashSet<&std::path::Path> =
             targets.iter().map(|(path, _)| path.as_path()).collect();
-        let last = self
-            .shown
-            .iter()
-            .rposition(|&index| leaving.contains(self.photos[index].path.as_path()));
-        let stays = |index: &&usize| !leaving.contains(self.photos[**index].path.as_path());
-        let next = last.and_then(|last| {
-            self.shown[last..]
-                .iter()
-                .find(stays)
-                .or_else(|| self.shown[..last].iter().rev().find(stays))
-                .map(|&index| self.photos[index].path.clone())
-        });
+        let next = self.neighbour_of(&leaving);
         let mode = match self.mode {
             Mode::Edit => Mode::Preview,
             mode => mode,

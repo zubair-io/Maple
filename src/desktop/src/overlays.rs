@@ -92,16 +92,105 @@ pub(crate) fn dialog(
             .child(label)
     };
     let hover = theme::ui_token("surface_hover");
-    let viewport = window.viewport_size();
-    let panel = hairline(
+    let role = if asked.destructive {
+        Role::AlertDialog
+    } else {
+        Role::Dialog
+    };
+    let panel = panel(asked.title.clone(), role, theme)
+        .child(div().text_size(px(14.0)).child(asked.title))
+        .child(
+            div()
+                .text_size(px(13.0))
+                .text_color(theme.ink_muted)
+                .child(asked.message),
+        )
+        .children(asked.field)
+        .child(
+            div()
+                .flex()
+                .justify_end()
+                .gap(px(theme::space(1)))
+                .child(
+                    button("Cancel")
+                        .hover(move |style| style.bg(hover))
+                        .on_click({
+                            let cancel = cancel.clone();
+                            move |_, window, cx| cancel(window, cx)
+                        }),
+                )
+                .child(
+                    button(asked.action)
+                        .map(|button| {
+                            if asked.destructive {
+                                button
+                                    .bg(theme::ui_token("error_bg"))
+                                    .text_color(theme.error_text)
+                            } else {
+                                button.bg(theme::ui_token("primary"))
+                            }
+                        })
+                        .map(|button| {
+                            if asked.enabled {
+                                button.on_click(move |_, window, cx| confirmed(window, cx))
+                            } else {
+                                button.opacity(0.5).cursor_default()
+                            }
+                        }),
+                ),
+        );
+    over_scrim(panel, window, move |window, cx| cancel(window, cx))
+}
+
+/// The Mac's sheets that offer more than two answers or list what happened: a title, a
+/// line under it and the caller's rows. A click on the scrim does nothing, since each
+/// one needs an answer.
+pub(crate) fn sheet(
+    title: SharedString,
+    message: SharedString,
+    rows: Vec<AnyElement>,
+    theme: &Theme,
+    window: &Window,
+) -> Deferred {
+    let panel = panel(title.clone(), Role::Dialog, theme)
+        .child(div().text_size(px(14.0)).child(title))
+        .child(
+            div()
+                .text_size(px(13.0))
+                .text_color(theme.ink_muted)
+                .child(message),
+        )
+        .children(rows);
+    over_scrim(panel, window, |_, _| {})
+}
+
+/// One full-width answer on a sheet.
+pub(crate) fn sheet_button(label: &'static str, theme: &Theme, chosen: Chosen) -> AnyElement {
+    let hover = theme::ui_token("surface_hover");
+    hairline(
+        div()
+            .id(label)
+            .role(Role::Button)
+            .aria_label(label)
+            .px(px(theme::space(2)))
+            .py(px(theme::space(1)))
+            .rounded(px(theme::radius("control")))
+            .border_color(theme.line)
+            .text_size(px(14.0))
+            .cursor_pointer()
+            .hover(move |style| style.bg(hover))
+            .on_click(chosen)
+            .child(label),
+    )
+    .into_any_element()
+}
+
+fn panel(title: SharedString, role: Role, theme: &Theme) -> gpui::Stateful<gpui::Div> {
+    hairline(
         div()
             .id("dialog")
-            .role(if asked.destructive {
-                Role::AlertDialog
-            } else {
-                Role::Dialog
-            })
-            .aria_label(asked.title.clone())
+            .role(role)
+            .aria_label(title)
             .w_full()
             .max_w(px(DIALOG_MAX_WIDTH))
             .p(px(theme::space(3)))
@@ -118,49 +207,16 @@ pub(crate) fn dialog(
                 spread_radius: px(0.0),
                 inset: false,
             }])
-            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation())
-            .child(div().text_size(px(14.0)).child(asked.title))
-            .child(
-                div()
-                    .text_size(px(13.0))
-                    .text_color(theme.ink_muted)
-                    .child(asked.message),
-            )
-            .children(asked.field)
-            .child(
-                div()
-                    .flex()
-                    .justify_end()
-                    .gap(px(theme::space(1)))
-                    .child(
-                        button("Cancel")
-                            .hover(move |style| style.bg(hover))
-                            .on_click({
-                                let cancel = cancel.clone();
-                                move |_, window, cx| cancel(window, cx)
-                            }),
-                    )
-                    .child(
-                        button(asked.action)
-                            .map(|button| {
-                                if asked.destructive {
-                                    button
-                                        .bg(theme::ui_token("error_bg"))
-                                        .text_color(theme.error_text)
-                                } else {
-                                    button.bg(theme::ui_token("primary"))
-                                }
-                            })
-                            .map(|button| {
-                                if asked.enabled {
-                                    button.on_click(move |_, window, cx| confirmed(window, cx))
-                                } else {
-                                    button.opacity(0.5).cursor_default()
-                                }
-                            }),
-                    ),
-            ),
-    );
+            .on_mouse_down(MouseButton::Left, |_, _, cx| cx.stop_propagation()),
+    )
+}
+
+fn over_scrim(
+    panel: impl IntoElement,
+    window: &Window,
+    missed: impl Fn(&mut Window, &mut App) + 'static,
+) -> Deferred {
+    let viewport = window.viewport_size();
     deferred(
         anchored()
             .position_mode(AnchoredPositionMode::Window)
@@ -176,7 +232,7 @@ pub(crate) fn dialog(
                     .justify_center()
                     .bg(gpui::black().opacity(SCRIM_OPACITY))
                     .occlude()
-                    .on_mouse_down(MouseButton::Left, move |_, window, cx| cancel(window, cx))
+                    .on_mouse_down(MouseButton::Left, move |_, window, cx| missed(window, cx))
                     .child(panel),
             ),
     )
