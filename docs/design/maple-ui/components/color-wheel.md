@@ -19,7 +19,7 @@ differences are listed under States and Accessibility.
 ## Variants
 
 There is one variant. The wheel is always a circle and fills the smaller side of the space its
-host gives it. The color grading panels give it 76 × 76 pt.
+host gives it. The color grading panels give it 96 × 96 pt, or 72 × 72 pt when compact.
 
 ## States
 

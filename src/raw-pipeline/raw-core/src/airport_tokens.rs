@@ -210,6 +210,18 @@ pub const AIRPORT_HSL_BANDS: &[(&str, &str)] = &[
     ("magenta", "#c64fb0"),
 ];
 
+/// Colour grading's tonal zone weights strip: the platform's dark-mode cyan, orange and
+/// yellow for the shadow, midtone and highlight curves, edge lines and handles. The
+/// curves are stroked at `AIRPORT_GRADE_ZONE_STRENGTH`; the Mac draws its highlight
+/// curve a touch stronger, at 0.90.
+pub const AIRPORT_GRADE_ZONES: &[(&str, &str)] = &[
+    ("shadows", "#64d2ff"),
+    ("midtones", "#ff9f0a"),
+    ("highlights", "#ffd60a"),
+];
+
+pub const AIRPORT_GRADE_ZONE_STRENGTH: f64 = 0.85;
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -275,6 +287,18 @@ mod tests {
             );
         }
         assert!((0.0..=1.0).contains(&AIRPORT_HISTOGRAM_STRENGTH));
+    }
+
+    #[test]
+    fn grade_zones_are_lowercase_hex() {
+        assert_eq!(AIRPORT_GRADE_ZONES.len(), 3);
+        for (_, v) in AIRPORT_GRADE_ZONES {
+            assert!(
+                v.len() == 7 && v.starts_with('#') && *v == v.to_lowercase(),
+                "{v}"
+            );
+        }
+        assert!((0.0..=1.0).contains(&AIRPORT_GRADE_ZONE_STRENGTH));
     }
 
     #[test]
