@@ -67,6 +67,7 @@
 
     /// Local-only thumbnail provider.
     @State private var provider = ThumbnailProvider.local()
+    @AppStorage(RustGridPreference.defaultsKey) private var useRustGrid = false
 
     /// Persisted column tier. Read through `columns` so a stale value from
     /// an older tier list can never produce an unknown layout.
@@ -161,6 +162,18 @@
         // empty ScrollView, i.e. nothing.
         if isEmpty {
           BrowseEmptyState(vm: vm, onGrantPhotosAccess: onGrantPhotosAccess)
+        } else if useRustGrid && !(vm.currentSource is PhotoKitSource) {
+          // The shared Rust grid (#6604): photos only, a tap opens. Photos
+          // libraries keep the SwiftUI grid, which pages them in.
+          RustPhotoGrid(
+            assets: visibleAssets,
+            source: vm.currentSource,
+            provider: provider,
+            onOpen: { asset, frame in
+              vm.selectedID = asset.id
+              if !hostSlots.hostOpens(asset) { onOpenEditor(asset, frame) }
+            }
+          )
         } else {
           grid(visibleAssets: visibleAssets)
         }
