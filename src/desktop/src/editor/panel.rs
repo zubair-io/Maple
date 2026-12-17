@@ -4,8 +4,8 @@
 //! `Control`, so every value, range and default is raw-core's adjustment schema. Drag a
 //! slider to move it, double-click it to return it to its default.
 use gpui::{
-    accesskit::Role, div, prelude::*, px, AnyElement, Context, Div, FontWeight, MouseButton,
-    MouseDownEvent, MouseMoveEvent, SharedString, Stateful, Window,
+    accesskit::Role, canvas, div, prelude::*, px, relative, AnyElement, Context, Div, FontWeight,
+    MouseButton, MouseDownEvent, MouseMoveEvent, SharedString, Stateful, Window,
 };
 use maple_sidecar::controls::{Control, Group};
 
@@ -60,7 +60,14 @@ fn shown(control: Control, value: f32) -> String {
 
 impl Browser {
     fn slide_to(&mut self, control: Control, x: f32, window: &Window, cx: &mut Context<Self>) {
-        let fraction = track_fraction(x, f32::from(window.viewport_size().width));
+        let measured = self
+            .editor
+            .as_ref()
+            .and_then(|editor| editor.grade.places.borrow().tracks.get(&control).copied());
+        let fraction = measured.map_or_else(
+            || track_fraction(x, f32::from(window.viewport_size().width)),
+            |track| ((x - f32::from(track.origin.x)) / f32::from(track.size.width)).clamp(0.0, 1.0),
+        );
         if let Some(editor) = self.editor.as_mut() {
             editor.set(control, value_at(control, fraction));
             cx.notify();
@@ -73,23 +80,32 @@ impl Browser {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let Some(control) = self.editor.as_ref().and_then(|editor| editor.dragging) else {
+        let held = self.editor.as_ref().and_then(|editor| editor.grade.held);
+        let dragging = self.editor.as_ref().and_then(|editor| editor.dragging);
+        if held.is_none() && dragging.is_none() {
             return;
-        };
+        }
         if event.pressed_button != Some(MouseButton::Left) {
             self.end_slider_drag(cx);
             return;
         }
-        self.slide_to(control, f32::from(event.position.x), window, cx);
+        match (held, dragging) {
+            (Some(held), _) => self.drag_grade(held, event.position, cx),
+            (None, Some(control)) => {
+                self.slide_to(control, f32::from(event.position.x), window, cx)
+            }
+            (None, None) => {}
+        }
     }
 
     pub(crate) fn end_slider_drag(&mut self, cx: &mut Context<Self>) {
         if let Some(editor) = self
             .editor
             .as_mut()
-            .filter(|editor| editor.dragging.is_some())
+            .filter(|editor| editor.dragging.is_some() || editor.grade.held.is_some())
         {
             editor.dragging = None;
+            editor.grade.held = None;
             editor.save();
             cx.notify();
         }
@@ -205,6 +221,11 @@ impl Browser {
                         (state.group == Group::Color)
                             .then(|| self.hsl_section(cx))
                             .flatten(),
+                    )
+                    .children(
+                        (state.group == Group::Effects)
+                            .then(|| self.grade_section(cx))
+                            .flatten(),
                     ),
             )
             .children(error)
@@ -217,6 +238,18 @@ impl Browser {
         name: SharedString,
         cx: &mut Context<Self>,
     ) -> AnyElement {
+        self.slider_row(control, name, slider_inset(), cx)
+    }
+
+    /// A slider whose track fills the row less `inset` each side; drags read where
+    /// the track was last drawn.
+    pub(super) fn slider_row(
+        &self,
+        control: Control,
+        name: SharedString,
+        inset: f32,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let theme = &self.theme;
         let Some(editor) = self.editor.as_ref() else {
             return div().into_any_element();
@@ -226,12 +259,20 @@ impl Browser {
         let (min, max) = control.spec().range;
         let at = fraction_of(control, value);
         let origin = fraction_of(control, control.spec().default_f32);
-        let track_width = track_width();
-        let fill_left = at.min(origin) * track_width;
-        let fill_width = (at - origin).abs() * track_width;
+        let places = editor.grade.places.clone();
         let track = div()
             .relative()
             .h(px(TRACK_HEIGHT))
+            .child(
+                canvas(
+                    move |bounds, _, _| {
+                        places.borrow_mut().tracks.insert(control, bounds);
+                    },
+                    |_, _, _, _| {},
+                )
+                .absolute()
+                .size_full(),
+            )
             .child(
                 div()
                     .absolute()
@@ -246,8 +287,8 @@ impl Browser {
                 div()
                     .absolute()
                     .top(px(TRACK_HEIGHT / 2.0 - 1.0))
-                    .left(px(fill_left))
-                    .w(px(fill_width))
+                    .left(relative(at.min(origin)))
+                    .w(relative((at - origin).abs()))
                     .h(px(2.0))
                     .bg(theme.marker),
             )
@@ -255,7 +296,8 @@ impl Browser {
                 div()
                     .absolute()
                     .top(px((TRACK_HEIGHT - THUMB) / 2.0))
-                    .left(px(at * track_width - THUMB / 2.0))
+                    .left(relative(at))
+                    .ml(px(-THUMB / 2.0))
                     .size(px(THUMB))
                     .rounded_full()
                     .bg(theme.ink),
@@ -271,7 +313,7 @@ impl Browser {
             .aria_min_numeric_value(f64::from(min))
             .aria_max_numeric_value(f64::from(max))
             .aria_numeric_value_step(f64::from(control.step()))
-            .px(px(slider_inset()))
+            .px(px(inset))
             .py(px(space(1)))
             .when(!enabled, |row| row.opacity(0.4))
             .when(enabled, |row| {
