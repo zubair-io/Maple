@@ -278,6 +278,7 @@ impl Browser {
         self.retry = None;
         self.subfolders = crate::folders::subfolders(folder);
         self.read_culling(photos.clone(), window, cx);
+        self.follow_outside_renames(folder, &photos, window, cx);
         self.remember(folder, cx);
         self.show_in_tree(folder, cx);
         self.by_sidecar = photos
