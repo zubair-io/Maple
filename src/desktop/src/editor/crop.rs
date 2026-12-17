@@ -81,6 +81,29 @@ pub fn edges(crop: &Crop) -> CropEdges {
     }
 }
 
+/// How many clockwise quarter turns an imported `crs:CropAngle` of 90, 180 or 270
+/// gives the presented photo; none for any other angle.
+fn quarter_turns(angle: f64) -> u8 {
+    let turns = (angle.rem_euclid(360.0) / 90.0).round();
+    if (angle.rem_euclid(360.0) - turns * 90.0).abs() < 0.01 {
+        turns as u8 % 4
+    } else {
+        0
+    }
+}
+
+/// `edges` as they sit on the photo after `quarters` clockwise quarter turns, the
+/// frame the crop tool shows and drags in.
+fn turned(edges: CropEdges, quarters: u8) -> CropEdges {
+    (0..quarters).fold(edges, |edges, _| CropEdges {
+        left: 1.0 - edges.bottom,
+        right: 1.0 - edges.top,
+        top: edges.left,
+        bottom: edges.right,
+        angle: edges.angle,
+    })
+}
+
 fn crop_of(edges: CropEdges) -> Crop {
     Crop {
         top: edges.top as f32,
@@ -113,17 +136,37 @@ impl Editor {
         self.crop.is_some()
     }
 
-    /// The photo's upright, uncropped size, which the crop is relative to.
+    fn quarters(&self) -> u8 {
+        self.session().map_or(0, |session| {
+            quarter_turns(f64::from(session.document.model.crop.angle))
+        })
+    }
+
+    /// The photo's uncropped size as presented, turned with the crop's quarter turns.
     pub fn crop_image(&self) -> Option<Size> {
+        let quarters = self.quarters();
         self.session().map(|session| {
             let (width, height) = session.source.display;
+            let (width, height) = if quarters % 2 == 1 {
+                (height, width)
+            } else {
+                (width, height)
+            };
             Size::new(f64::from(width), f64::from(height))
         })
     }
 
+    /// The crop's edges on the presented photo.
     pub fn crop_edges(&self) -> Option<CropEdges> {
+        let quarters = self.quarters();
         self.session()
-            .map(|session| edges(&session.document.model.crop))
+            .map(|session| turned(edges(&session.document.model.crop), quarters))
+    }
+
+    /// The model crop for edges on the presented photo, turned back by the quarter
+    /// turns they were shown with.
+    fn stored(&self, shown: CropEdges) -> Crop {
+        crop_of(turned(shown, (4 - self.quarters()) % 4))
     }
 
     pub fn crop_held(&self) -> Option<Held> {
@@ -162,11 +205,8 @@ impl Editor {
         let Some(ratio) = tool.preset().resolve(image) else {
             return;
         };
-        self.apply_crop(crop_of(centered_crop_for_aspect(
-            ratio,
-            image,
-            current.angle,
-        )));
+        let centered = self.stored(centered_crop_for_aspect(ratio, image, current.angle));
+        self.apply_crop(centered);
         self.save();
     }
 
@@ -234,7 +274,8 @@ impl Editor {
                 },
             ),
         };
-        self.apply_crop(crop_of(next));
+        let next = self.stored(next);
+        self.apply_crop(next);
     }
 
     pub fn press_straighten(&mut self, angle: f64) {
@@ -251,7 +292,8 @@ impl Editor {
             return;
         };
         let angle = angle.clamp(-STRAIGHTEN_LIMIT, STRAIGHTEN_LIMIT);
-        self.apply_crop(crop_of(CropEdges { angle, ..current }));
+        let next = self.stored(CropEdges { angle, ..current });
+        self.apply_crop(next);
     }
 
     /// Ends the gesture in progress: one undo step and a save, if it changed the crop.
@@ -393,6 +435,93 @@ mod tests {
         assert_ne!(
             owed.saved_generation, owed.generation,
             "closing must save again"
+        );
+    }
+
+    #[test]
+    fn a_quarter_turned_crop_is_shown_where_the_presentation_puts_it() {
+        use raw_core::stages::crop::CropPresentation;
+        for (angle, quarters) in [(90.0, 1), (180.0, 2), (270.0, 3), (-90.0, 3)] {
+            assert_eq!(quarter_turns(angle), quarters);
+            let presented = CropPresentation::new(
+                &Crop {
+                    angle: angle as f32,
+                    ..Crop::IDENTITY
+                },
+                600,
+                400,
+            );
+            let sideways = quarters % 2 == 1;
+            assert_eq!(
+                presented.dims,
+                if sideways { (400, 600) } else { (600, 400) }
+            );
+            for (x, y) in [(0.1, 0.2), (0.7, 0.35), (0.25, 0.9)] {
+                let point = CropEdges {
+                    left: x,
+                    right: x,
+                    top: y,
+                    bottom: y,
+                    angle,
+                };
+                let shown = turned(point, quarters);
+                let m = presented.inverse.0;
+                let (nx, ny) = (shown.left as f32 * 2.0 - 1.0, shown.top as f32 * 2.0 - 1.0);
+                let source = (
+                    (m[0] * nx + m[1] * ny + m[2] + 1.0) / 2.0,
+                    (m[3] * nx + m[4] * ny + m[5] + 1.0) / 2.0,
+                );
+                assert!(
+                    (f64::from(source.0) - x).abs() < 1e-4
+                        && (f64::from(source.1) - y).abs() < 1e-4,
+                    "{angle}: ({x}, {y}) shown at ({}, {}) maps back to {source:?}",
+                    shown.left,
+                    shown.top
+                );
+                let back = turned(shown, (4 - quarters) % 4);
+                assert!((back.left - x).abs() < 1e-12 && (back.top - y).abs() < 1e-12);
+            }
+        }
+        assert_eq!(quarter_turns(3.5), 0);
+        assert_eq!(quarter_turns(0.0), 0);
+    }
+
+    #[test]
+    fn a_sideways_crop_drags_in_the_turned_frame_and_saves_unturned() {
+        let folder = tempfile::tempdir().expect("temp folder");
+        let mut editor = opened_on_the_fixture(folder.path());
+        let unturned = editor.crop_image().expect("open");
+        editor.apply_crop(Crop {
+            left: 0.0,
+            top: 0.0,
+            right: 0.5,
+            bottom: 1.0,
+            angle: 90.0,
+        });
+        let image = editor.crop_image().expect("open");
+        assert_eq!(
+            (image.width, image.height),
+            (unturned.height, unturned.width)
+        );
+        let shown = editor.crop_edges().expect("open");
+        assert_eq!(
+            (shown.left, shown.top, shown.right, shown.bottom),
+            (0.0, 0.0, 1.0, 0.5),
+            "the photo's left half sits at the top once turned clockwise"
+        );
+        let stored = editor.stored(CropEdges {
+            bottom: 0.25,
+            ..shown
+        });
+        assert_eq!(
+            (
+                stored.left,
+                stored.top,
+                stored.right,
+                stored.bottom,
+                stored.angle
+            ),
+            (0.0, 0.0, 0.25, 1.0, 90.0)
         );
     }
 
