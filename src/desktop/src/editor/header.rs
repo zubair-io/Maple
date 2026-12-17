@@ -12,6 +12,16 @@ use crate::{
 
 const HEADER_HEIGHT: f32 = 44.0;
 
+/// The header's distance from the window's top, in points.
+fn header_top() -> f32 {
+    space(1)
+}
+
+/// How far down the window the header reaches, in points.
+pub(super) fn header_bottom() -> f32 {
+    header_top() + HEADER_HEIGHT
+}
+
 impl Browser {
     pub(crate) fn editor_header(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = &self.theme;
@@ -50,7 +60,7 @@ impl Browser {
         });
         div()
             .absolute()
-            .top(px(space(1)))
+            .top(px(header_top()))
             .left_0()
             .right_0()
             .flex()

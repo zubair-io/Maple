@@ -13,8 +13,8 @@ fn native_worker_publishes_resident_frames_and_saves_without_touching_raw() {
     let bytes = std::fs::read(source).unwrap();
     let path = root.path().join("source.dng");
     std::fs::write(&path, &bytes).unwrap();
-    // Imported geometry is retained verbatim: the current inspector owns
-    // scalar develop controls, not crop authoring.
+    // The Linux inspector has no crop tool, so imported geometry goes back to the
+    // sidecar as it came; the renders below only check that a crop presents.
     std::fs::write(root.path().join("source.xmp"), r#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/" crs:HasCrop="True" crs:CropLeft="0.25" crs:CropRight="0.75" crs:CropTop="0" crs:CropBottom="1" crs:CropAngle="0"/></rdf:RDF></x:xmpmeta>"#).unwrap();
     let photo = Folder::scan(root.path()).unwrap().photos.remove(0);
     let gpu = raw_gpu::GpuContext::new_blocking().unwrap();
@@ -31,6 +31,7 @@ fn native_worker_publishes_resident_frames_and_saves_without_touching_raw() {
         Event::Opened(1, Ok((doc, _))) => *doc,
         _ => panic!("RAW open failed"),
     };
+    let imported = document.model.crop;
     worker.send(Command::Render(1, 1, document.model.clone()));
     let first = match receive(&worker) {
         Event::GpuRendered(1, 1, frame) => frame,
@@ -76,6 +77,7 @@ fn native_worker_publishes_resident_frames_and_saves_without_touching_raw() {
         Event::GpuRendered(1, 5, frame) => assert!(frame.dims.0 < neutral.dims.0),
         _ => panic!("A crop over perspective must present on the GPU as two resamples"),
     }
+    document.model.crop = imported;
     worker.send(Command::Save(1, document));
     assert!(matches!(receive(&worker), Event::Saved(1, Ok(None))));
     worker.finish();

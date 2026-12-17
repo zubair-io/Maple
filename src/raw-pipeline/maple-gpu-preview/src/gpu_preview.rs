@@ -4,7 +4,7 @@ use raw_core::{
     gpu_host::{
         capture::{develop_capture_prefix_rgba_cancellable, LiveCreative},
         live_profile::LiveProfile,
-        model::prefix_matches,
+        prefix::pixel_prefix_matches,
     },
     types::adjustment::AdjustmentModel,
     ExifOrientation, RawImage,
@@ -130,17 +130,11 @@ impl GpuPreview {
         let (width, height) = (capture.width, capture.height);
         let session = LiveSession::new(ctx, &capture.rgba, width, height)?;
         let film = crate::film::resolve(&model.film_look)?;
-        let display_dims = if raw.orientation.swaps_wh() {
-            (height, width)
-        } else {
-            (width, height)
-        };
-        let crop = raw_core::stages::crop::CropPresentation::new(
-            &model.crop,
-            display_dims.0,
-            display_dims.1,
-        );
-        let target = PresentTexture::with_format(ctx, crop.dims, format)?;
+        let target = PresentTexture::with_format(
+            ctx,
+            presented_dims(raw.orientation, (width, height), model),
+            format,
+        )?;
         let profile = LiveProfile::new(
             raw,
             bytes,
@@ -244,7 +238,8 @@ impl GpuPreview {
         }
         Self::validate(model)?;
         let ae = self.profile.effective_ae(model);
-        if !prefix_matches(model, &self.prefix, ae) {
+        // The capture is sensor framed, so a crop or straighten only re-presents it.
+        if !pixel_prefix_matches(model, &self.prefix, ae) {
             // Prepare replacement resources before dropping the last valid frame.
             let Some(replacement) = Self::unreserved(
                 ctx,
@@ -293,6 +288,10 @@ impl GpuPreview {
         if cancel.is_cancelled() {
             return Ok(None);
         }
+        let dims = presented_dims(raw.orientation, self.session.dims(), model);
+        if self.target.dims() != dims {
+            self.target = PresentTexture::with_format(ctx, dims, self.format)?;
+        }
         Ok(Some(Developed { index, geometry }))
     }
 
@@ -312,6 +311,20 @@ impl GpuPreview {
 pub struct Developed {
     index: usize,
     geometry: PresentGeometry,
+}
+
+/// The size the cropped, upright frame presents at, from the capture's sensor size.
+fn presented_dims(
+    orientation: ExifOrientation,
+    (sensor_width, sensor_height): (u32, u32),
+    model: &AdjustmentModel,
+) -> (u32, u32) {
+    let (width, height) = if orientation.swaps_wh() {
+        (sensor_height, sensor_width)
+    } else {
+        (sensor_width, sensor_height)
+    };
+    raw_core::stages::crop::CropPresentation::new(&model.crop, width, height).dims
 }
 
 /// The display → sensor transform for the present pass. An identity
