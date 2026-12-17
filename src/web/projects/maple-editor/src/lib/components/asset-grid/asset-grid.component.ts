@@ -48,6 +48,8 @@ import {
 import { TRASH_CAPABILITY } from '../../workspace/capabilities/trash-capability';
 import { ASSET_OPEN_HANDLER } from './asset-open-handler';
 import { tileMenuFor } from './asset-context-menu';
+import { RustGridComponent } from '../rust-grid/rust-grid.component';
+import { rustGridEnabled } from '../rust-grid/rust-grid.pref';
 
 /** `full` is Maple's toolbar. `compact` fits a one-column grid: sort and
  * filter as icon buttons and the bare count. `hidden` leaves it out. */
@@ -101,6 +103,7 @@ const FILTER_EMPTY_SUBJECTS: Record<Exclude<CullFilter, 'all'>, string> = {
     AssetTileComponent,
     FolderTileComponent,
     BatchBarComponent,
+    RustGridComponent,
   ],
   templateUrl: './asset-grid.component.html',
   styleUrl: './asset-grid.component.scss',
@@ -144,6 +147,7 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
   private readonly trash = inject(TRASH_CAPABILITY);
   private readonly returnPosition = inject(BrowseReturnPositionService);
   protected readonly assetGridDropListId = ASSET_GRID_DROP_LIST_ID;
+  protected readonly rustGrid = rustGridEnabled();
 
   private containerWidth = signal<number>(800);
   private ro?: ResizeObserver;
@@ -370,14 +374,14 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
    * no longer exists — a plain click already navigates, so a second click
    * lands on a torn-down component.
    */
-  onThumbClick(asset: Asset, e: MouseEvent): void {
+  onThumbClick(asset: Asset, e: MouseEvent | KeyboardEvent): void {
     if (this.startBatchFromCircle(asset, e) || this.selectWithoutOpening(asset, e)) return;
     if (this.openHandler?.(asset)) return;
     this.openInPreview(asset);
   }
 
   /** The tile's select circle starts a batch with this photo (#6433). */
-  private startBatchFromCircle(asset: Asset, e: MouseEvent): boolean {
+  private startBatchFromCircle(asset: Asset, e: MouseEvent | KeyboardEvent): boolean {
     if (this.state.isSelecting() || !isSelectCircleClick(e)) return false;
     this.state.toggleSelectMode();
     this.state.selectAsset(asset.id);
@@ -386,7 +390,7 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
 
   /** Applies the click to the selection; true when it should not open the
    * photo (Select mode, Cmd/Ctrl toggle or Shift range). */
-  private selectWithoutOpening(asset: Asset, e: MouseEvent): boolean {
+  private selectWithoutOpening(asset: Asset, e: MouseEvent | KeyboardEvent): boolean {
     if (this.state.isSelecting()) {
       this.state.selectAsset(asset.id, !e.shiftKey, e.shiftKey);
       return true;

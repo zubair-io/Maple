@@ -1,0 +1,167 @@
+//! Browse's photo grid drawn by `maple-surfaces` into a SurfaceView (#6599,
+//! behind the Rust grid setting). The host calls everything from the main
+//! thread; sizes are in dp with the display density as the scale.
+
+use maple_surfaces::atlas::AtlasShape;
+use maple_surfaces::grid::{slots_needed, GridModel, TileInstance};
+use maple_surfaces::render::GridRenderer;
+use raw_window_handle::{
+    AndroidDisplayHandle, AndroidNdkWindowHandle, RawDisplayHandle, RawWindowHandle,
+};
+use std::{ffi::c_void, ptr::NonNull, rc::Rc};
+
+const CELL: u32 = 320;
+const MAX_ATLAS_SIDE: u32 = 4096;
+
+pub struct AndroidGrid {
+    ctx: Rc<raw_gpu::GpuContext>,
+    surface: wgpu::Surface<'static>,
+    config: wgpu::SurfaceConfiguration,
+    renderer: GridRenderer,
+    model: GridModel,
+    tiles: Vec<TileInstance>,
+}
+
+impl AndroidGrid {
+    /// The host keeps `window` acquired until this grid is dropped.
+    pub unsafe fn new(
+        ctx: Rc<raw_gpu::GpuContext>,
+        window: NonNull<c_void>,
+        screen_width: f32,
+        screen_height: f32,
+    ) -> Result<Self, String> {
+        let surface = ctx
+            .instance
+            .create_surface_unsafe(wgpu::SurfaceTargetUnsafe::RawHandle {
+                raw_display_handle: RawDisplayHandle::Android(AndroidDisplayHandle::new()),
+                raw_window_handle: RawWindowHandle::AndroidNdk(AndroidNdkWindowHandle::new(window)),
+            })
+            .map_err(|error| error.to_string())?;
+        let capabilities = surface.get_capabilities(&ctx.adapter);
+        let format = capabilities
+            .formats
+            .iter()
+            .copied()
+            .find(|format| {
+                matches!(
+                    format,
+                    wgpu::TextureFormat::Rgba8Unorm | wgpu::TextureFormat::Bgra8Unorm
+                )
+            })
+            .or_else(|| capabilities.formats.first().copied())
+            .ok_or("Android surface has no compatible format")?;
+        let limits = ctx.device.limits();
+        let cells_per_side = (limits.max_texture_dimension_2d.min(MAX_ATLAS_SIDE) / CELL).max(1);
+        let layers = slots_needed(screen_width, screen_height)
+            .div_ceil(cells_per_side * cells_per_side)
+            .clamp(1, limits.max_texture_array_layers.max(1));
+        let shape = AtlasShape {
+            cell: CELL,
+            cells_per_side,
+            layers,
+        };
+        let config = wgpu::SurfaceConfiguration {
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            format,
+            width: 1,
+            height: 1,
+            present_mode: wgpu::PresentMode::Fifo,
+            desired_maximum_frame_latency: 2,
+            alpha_mode: capabilities
+                .alpha_modes
+                .first()
+                .copied()
+                .unwrap_or(wgpu::CompositeAlphaMode::Auto),
+            view_formats: vec![],
+        };
+        let renderer = GridRenderer::new(&ctx.device, format, shape);
+        Ok(Self {
+            ctx,
+            surface,
+            config,
+            renderer,
+            model: GridModel::new(shape),
+            tiles: Vec::new(),
+        })
+    }
+
+    pub fn cell(&self) -> u32 {
+        self.model.shape().cell
+    }
+
+    pub fn resize(&mut self, width: f32, height: f32, density: f32) {
+        self.model.set_viewport(width, height, density);
+        let (device_width, device_height) = self.model.device_size();
+        if (device_width, device_height) != (self.config.width, self.config.height) {
+            self.config.width = device_width;
+            self.config.height = device_height;
+            self.surface.configure(&self.ctx.device, &self.config);
+        }
+    }
+
+    pub fn set_count(&mut self, count: u32) {
+        self.model.set_count(count);
+    }
+
+    pub fn content_height(&self) -> f32 {
+        self.model.content_height()
+    }
+
+    pub fn set_scroll(&mut self, scroll: f32) {
+        self.model.set_scroll(scroll);
+    }
+
+    pub fn scroll(&self) -> f32 {
+        self.model.scroll()
+    }
+
+    pub fn next_request(&mut self) -> Option<u32> {
+        self.model.next_request()
+    }
+
+    pub fn deliver(&mut self, id: u32, rgba: &[u8]) -> bool {
+        match self.model.deliver(id) {
+            Some(slot) => self.renderer.upload(&self.ctx.queue, slot, rgba),
+            None => false,
+        }
+    }
+
+    pub fn fail(&mut self, id: u32) {
+        self.model.fail(id);
+    }
+
+    pub fn click(&mut self, x: f32, y: f32) -> Option<u32> {
+        self.model.click(x, y)
+    }
+
+    /// Draws if anything changed; returns whether it drew.
+    pub fn render(&mut self) -> Result<bool, String> {
+        if self.config.width <= 1 || !self.model.take_dirty() {
+            return Ok(false);
+        }
+        let frame = match self.surface.get_current_texture() {
+            Ok(frame) => frame,
+            Err(wgpu::SurfaceError::Outdated | wgpu::SurfaceError::Lost) => {
+                self.surface.configure(&self.ctx.device, &self.config);
+                self.surface
+                    .get_current_texture()
+                    .map_err(|error| error.to_string())?
+            }
+            Err(error) => return Err(error.to_string()),
+        };
+        let view = frame
+            .texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
+        self.model.fill_instances(&mut self.tiles);
+        self.renderer.draw(
+            &self.ctx.device,
+            &self.ctx.queue,
+            &view,
+            (self.config.width, self.config.height),
+            self.model.scale(),
+            &self.tiles,
+        );
+        frame.present();
+        Ok(true)
+    }
+}

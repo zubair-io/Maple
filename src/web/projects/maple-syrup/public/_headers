@@ -15,3 +15,6 @@
 
 /pkg/canvas/raw_wasm_canvas_bg.wasm
   Content-Type: application/wasm
+
+/pkg/grid/maple_surfaces_web_bg.wasm
+  Content-Type: application/wasm

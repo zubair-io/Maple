@@ -151,6 +151,7 @@ export * from './lib/components/folder-tree/folder-name-validation';
 export * from './lib/components/asset-grid/asset-grid.component';
 export * from './lib/components/asset-grid/asset-open-handler';
 export * from './lib/components/asset-grid/asset-context-menu';
+export { rememberRustGridChoice } from './lib/components/rust-grid/rust-grid.pref';
 export * from './lib/components/asset-thumb/asset-thumb.component';
 export * from './lib/components/inline-rename-field/inline-rename-field.component';
 export * from './lib/components/drop-zone/drop-zone.component';

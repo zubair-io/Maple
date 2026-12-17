@@ -1,0 +1,224 @@
+import {
+  AfterViewInit,
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  OnDestroy,
+  effect,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+  viewChild,
+} from '@angular/core';
+import { Asset } from '../../models/asset';
+import { LibraryStateService } from '../../state/library-state.service';
+import { RustGrid, createRustGrid } from './rust-grid-wasm';
+import { tilePixels } from './rust-grid-tile';
+
+interface TileLoad {
+  readonly asset: Asset;
+  readonly generation: number;
+  unsubscribe: () => void;
+  decoding: boolean;
+}
+
+export interface RustGridClick {
+  readonly asset: Asset;
+  readonly event: MouseEvent | KeyboardEvent;
+}
+
+const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
+
+/** Browse's photo grid drawn by Rust (`maple-surfaces`) in one canvas
+ * (#6598, behind the Rust grid setting). The page scrolls a tall spacer and
+ * hands the offset to Rust; thumbnails come from the same loader as the
+ * Angular grid's tiles. */
+@Component({
+  selector: 'maple-rust-grid',
+  standalone: true,
+  templateUrl: './rust-grid.component.html',
+  styleUrl: './rust-grid.component.scss',
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class RustGridComponent implements AfterViewInit, OnDestroy {
+  readonly assets = input.required<readonly Asset[]>();
+  readonly thumbClick = output<RustGridClick>();
+
+  protected readonly failure = signal<string | null>(null);
+
+  private readonly state = inject(LibraryStateService);
+  private readonly stage = viewChild.required<ElementRef<HTMLElement>>('stage');
+  private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
+  private readonly scroller = viewChild.required<ElementRef<HTMLElement>>('scroller');
+  private readonly spacer = viewChild.required<ElementRef<HTMLElement>>('spacer');
+
+  private grid: RustGrid | null = null;
+  private readonly loads = new Map<number, TileLoad>();
+  private generation = 0;
+  private selected = -1;
+  private lastScroll = -1;
+  private frame = 0;
+  private resizer?: ResizeObserver;
+  private destroyed = false;
+
+  constructor() {
+    effect(() => {
+      const assets = this.assets();
+      untracked(() => this.reset(assets));
+    });
+  }
+
+  async ngAfterViewInit(): Promise<void> {
+    const grid = await createRustGrid(this.canvas().nativeElement).catch((error: unknown) => {
+      this.failure.set(error instanceof Error ? error.message : String(error));
+      return null;
+    });
+    if (!grid) return;
+    if (this.destroyed) {
+      grid.free();
+      return;
+    }
+    this.grid = grid;
+    this.resizer = new ResizeObserver(() => this.resize());
+    this.resizer.observe(this.stage().nativeElement);
+    this.resize();
+    this.reset(this.assets());
+    this.frame = requestAnimationFrame(this.tick);
+  }
+
+  ngOnDestroy(): void {
+    this.destroyed = true;
+    cancelAnimationFrame(this.frame);
+    this.resizer?.disconnect();
+    this.dropLoads();
+    this.grid?.free();
+    this.grid = null;
+  }
+
+  protected onClick(event: MouseEvent): void {
+    if (!this.grid) return;
+    const box = this.stage().nativeElement.getBoundingClientRect();
+    this.open(this.grid.click(event.clientX - box.left, event.clientY - box.top), event);
+  }
+
+  protected onKey(event: KeyboardEvent): void {
+    if (!this.grid) return;
+    if (event.key === 'Enter') {
+      this.open(this.selected, event);
+      return;
+    }
+    const move = ARROWS[event.key];
+    if (!move) return;
+    event.preventDefault();
+    this.selected = this.grid.moveSelection(move[0], move[1]);
+    this.scroller().nativeElement.scrollTop = this.grid.scroll;
+  }
+
+  private open(id: number, event: MouseEvent | KeyboardEvent): void {
+    const asset = this.assets()[id];
+    if (!asset) return;
+    this.selected = id;
+    this.thumbClick.emit({ asset, event });
+  }
+
+  private reset(assets: readonly Asset[]): void {
+    if (!this.grid) return;
+    this.generation += 1;
+    this.dropLoads();
+    this.selected = -1;
+    this.grid.setCount(assets.length);
+    this.spacer().nativeElement.style.height = `${this.grid.contentHeight()}px`;
+    this.scroller().nativeElement.scrollTop = 0;
+    this.lastScroll = -1;
+  }
+
+  private resize(): void {
+    if (!this.grid) return;
+    const width = this.scroller().nativeElement.clientWidth;
+    const height = this.stage().nativeElement.clientHeight;
+    const scale = window.devicePixelRatio || 1;
+    const canvas = this.canvas().nativeElement;
+    canvas.style.width = `${width}px`;
+    canvas.width = Math.max(1, Math.round(width * scale));
+    canvas.height = Math.max(1, Math.round(height * scale));
+    this.grid.resize(width, height, scale);
+    this.spacer().nativeElement.style.height = `${this.grid.contentHeight()}px`;
+  }
+
+  private readonly tick = (): void => {
+    const grid = this.grid;
+    if (!grid) return;
+    const top = this.scroller().nativeElement.scrollTop;
+    if (top !== this.lastScroll) {
+      this.lastScroll = top;
+      grid.setScroll(top);
+    }
+    this.startLoads(grid);
+    this.failLoads(grid);
+    try {
+      grid.render();
+    } catch (error) {
+      this.failure.set(error instanceof Error ? error.message : String(error));
+      return;
+    }
+    this.frame = requestAnimationFrame(this.tick);
+  };
+
+  private startLoads(grid: RustGrid): void {
+    for (let id = grid.nextRequest(); id >= 0; id = grid.nextRequest()) {
+      const asset = this.assets()[id];
+      if (!asset) {
+        grid.fail(id);
+        continue;
+      }
+      const load: TileLoad = {
+        asset,
+        generation: this.generation,
+        unsubscribe: () => undefined,
+        decoding: false,
+      };
+      this.loads.set(id, load);
+      this.state.ensureThumbnailUrl(asset);
+      load.unsubscribe = this.state.subscribeThumbUrl(asset.id, (url) => {
+        if (url && !load.decoding) void this.decode(grid, id, load, url);
+      });
+    }
+  }
+
+  private failLoads(grid: RustGrid): void {
+    for (const [id, load] of this.loads) {
+      if (!load.decoding && this.state.thumbnailFailed(load.asset.id)) this.finish(grid, id, null);
+    }
+  }
+
+  private async decode(grid: RustGrid, id: number, load: TileLoad, url: string): Promise<void> {
+    load.decoding = true;
+    const pixels = await tilePixels(url, grid.cell).catch(() => null);
+    if (load.generation !== this.generation || this.grid !== grid) return;
+    this.finish(grid, id, pixels);
+  }
+
+  private finish(grid: RustGrid, id: number, pixels: Uint8Array | null): void {
+    const load = this.loads.get(id);
+    if (!load) return;
+    this.loads.delete(id);
+    load.unsubscribe();
+    if (pixels) grid.deliver(id, pixels);
+    else grid.fail(id);
+  }
+
+  private dropLoads(): void {
+    for (const load of this.loads.values()) {
+      load.unsubscribe();
+      this.state.cancelQueuedThumbnail(load.asset.id);
+    }
+    this.loads.clear();
+  }
+}

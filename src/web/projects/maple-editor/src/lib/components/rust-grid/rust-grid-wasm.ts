@@ -1,0 +1,54 @@
+// The Rust browse grid (maple-surfaces-web, #6598): Maple's grid layout,
+// tile loading and drawing from `maple-surfaces`, on WebGPU with a WebGL2
+// fallback. It is an unthreaded module like the canvas zoom model, loaded on
+// the main thread only when the Rust grid setting is on.
+
+import { GRID_WASM_GLUE_URL, GRID_WASM_URL } from '../../raw-pipeline/wasm-asset-url';
+
+/** The grid as `maple-surfaces-web` exports it. Ids are item indexes; `-1`
+ * means none. */
+export interface RustGrid {
+  readonly backend: string;
+  readonly cell: number;
+  setCount(count: number): void;
+  resize(width: number, height: number, scale: number): void;
+  contentHeight(): number;
+  setScroll(scroll: number): void;
+  readonly scroll: number;
+  nextRequest(): number;
+  deliver(id: number, rgba: Uint8Array): boolean;
+  fail(id: number): void;
+  click(x: number, y: number): number;
+  moveSelection(columns: number, rows: number): number;
+  render(): boolean;
+  free(): void;
+}
+
+interface RustGridGlue {
+  default(init: { module_or_path: string }): Promise<unknown>;
+  createGrid(
+    canvas: HTMLCanvasElement,
+    screenWidth: number,
+    screenHeight: number,
+  ): Promise<RustGrid>;
+}
+
+let pending: Promise<RustGridGlue> | null = null;
+
+function loadGlue(): Promise<RustGridGlue> {
+  pending ??= (async () => {
+    const glue = (await import(/* @vite-ignore */ GRID_WASM_GLUE_URL)) as RustGridGlue;
+    await glue.default({ module_or_path: GRID_WASM_URL });
+    return glue;
+  })().catch((error: unknown) => {
+    pending = null;
+    throw error;
+  });
+  return pending;
+}
+
+/** Opens a grid on `canvas`, with an atlas sized for this screen. */
+export async function createRustGrid(canvas: HTMLCanvasElement): Promise<RustGrid> {
+  const glue = await loadGlue();
+  return glue.createGrid(canvas, screen.width, screen.height);
+}

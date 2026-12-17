@@ -56,6 +56,8 @@ export const STORAGE_KEYS = {
    * `'display-p3'` when this browser's screen reports the P3 gamut, else
    * `'srgb'`. */
   CANVAS_COLOR_SPACE: 'cm.canvasColorSpace',
+  /** Whether Browse draws the experimental Rust grid (boolean, #6598). */
+  RUST_GRID: 'cm.rustGrid',
 } as const;
 
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];

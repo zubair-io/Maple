@@ -2,7 +2,8 @@
 #
 # Build the raw-wasm crate into a wasm-pack `pkg/` directory with threading
 # (wasm-bindgen-rayon) enabled, then the main thread's small canvas zoom
-# module (raw-wasm-canvas, #5714) into `pkg/canvas/`.
+# module (raw-wasm-canvas, #5714) into `pkg/canvas/`, then the Rust browse
+# grid (maple-surfaces-web, #6598) into `pkg/grid/`.
 #
 # Prerequisites (one-time):
 #   cargo install wasm-pack
@@ -37,12 +38,27 @@ build_canvas() {
 	)
 }
 
+# The browse grid surface (maple-surfaces-web, #6598): also unthreaded, loaded
+# on the main thread only when the Rust grid setting is on.
+build_grid() {
+	echo "[raw-wasm] Building maple-surfaces-web (Rust browse grid)"
+	(
+		cd "$WORKSPACE_DIR/maple-surfaces-web"
+		CARGO_TARGET_DIR="$WORKSPACE_DIR/target/wasm-grid" wasm-pack build \
+			--target web \
+			--release \
+			--no-typescript \
+			--out-dir "$SCRIPT_DIR/pkg/grid"
+	)
+}
+
 # Fast-path: skip if no Rust source has changed since the last successful
 # build. Stamp is touched at the end on success. Set FORCE_WASM_REBUILD=1 or
 # pass --force to bypass.
 WORKSPACE_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
 STAMP="$SCRIPT_DIR/pkg/.build-stamp"
 CANVAS_WASM="$SCRIPT_DIR/pkg/canvas/raw_wasm_canvas_bg.wasm"
+GRID_WASM="$SCRIPT_DIR/pkg/grid/maple_surfaces_web_bg.wasm"
 
 if [[ "${FORCE_WASM_REBUILD:-}" != "1" && "${1:-}" != "--force" &&
 	-f "$STAMP" ]]; then
@@ -50,12 +66,13 @@ if [[ "${FORCE_WASM_REBUILD:-}" != "1" && "${1:-}" != "--force" &&
 		\( -type d \( -name target -o -name .git -o -name pkg \) -prune \) -o \
 		-type f \( -name '*.rs' -o -name 'Cargo.toml' -o -name 'Cargo.lock' \) \
 		-newer "$STAMP" -print -quit 2>/dev/null)
-	if [[ -z "$changes" && -f "$CANVAS_WASM" ]]; then
+	if [[ -z "$changes" && -f "$CANVAS_WASM" && -f "$GRID_WASM" ]]; then
 		echo "[raw-wasm] No source changes since last build — skipping."
 		exit 0
 	fi
 	if [[ -z "$changes" ]]; then
 		build_canvas
+		build_grid
 		touch "$STAMP"
 		exit 0
 	fi
@@ -82,6 +99,7 @@ wasm-pack build \
 	-Z build-std=panic_abort,std
 
 build_canvas
+build_grid
 
 touch "$STAMP"
 

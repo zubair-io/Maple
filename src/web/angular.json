@@ -77,6 +77,11 @@
                 "output": "/pkg"
               },
               {
+                "glob": "grid/maple_surfaces_web{.js,_bg.wasm}",
+                "input": "projects/maple-editor/src/lib/raw-pipeline/pkg",
+                "output": "/pkg"
+              },
+              {
                 "glob": "*.mlut",
                 "input": "../../resources/film-luts",
                 "output": "/film-luts"

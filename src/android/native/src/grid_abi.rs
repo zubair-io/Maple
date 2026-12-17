@@ -1,0 +1,132 @@
+//! C entry points for [`crate::grid::AndroidGrid`]; the JNI side is `bridge.cpp`.
+
+use crate::grid::AndroidGrid;
+use crate::guarded;
+use std::{ffi::c_void, ptr, rc::Rc};
+
+unsafe fn grid<'a>(handle: *mut c_void) -> Result<&'a mut AndroidGrid, String> {
+    handle
+        .cast::<AndroidGrid>()
+        .as_mut()
+        .ok_or_else(|| "Closed grid".to_owned())
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn maple_android_grid_new(
+    context: *mut c_void,
+    window: *mut c_void,
+    screen_width: f32,
+    screen_height: f32,
+) -> *mut c_void {
+    guarded(ptr::null_mut(), || {
+        let context = context
+            .cast::<Rc<raw_gpu::GpuContext>>()
+            .as_ref()
+            .ok_or("Closed renderer")?;
+        let window = ptr::NonNull::new(window).ok_or("Missing Android window")?;
+        let grid = AndroidGrid::new(Rc::clone(context), window, screen_width, screen_height)?;
+        Ok(Box::into_raw(Box::new(grid)).cast())
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn maple_android_grid_free(handle: *mut c_void) {
+    if !handle.is_null() {
+        guarded((), || {
+            drop(Box::from_raw(handle.cast::<AndroidGrid>()));
+            Ok(())
+        });
+    }
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn maple_android_grid_cell(handle: *mut c_void) -> u32 {
+    guarded(0, || Ok(grid(handle)?.cell()))
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn maple_android_grid_resize(
+    handle: *mut c_void,
+    width: f32,
+    height: f32,
+    density: f32,
+) -> i32 {
+    guarded(-1, || {
+        grid(handle)?.resize(width, height, density);
+        Ok(0)
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn maple_android_grid_set_count(handle: *mut c_void, count: u32) -> i32 {
+    guarded(-1, || {
+        grid(handle)?.set_count(count);
+        Ok(0)
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn maple_android_grid_content_height(handle: *mut c_void) -> f32 {
+    guarded(0.0, || Ok(grid(handle)?.content_height()))
+}
+
+/// Sets the scroll offset in dp and returns it after clamping.
+#[no_mangle]
+pub unsafe extern "C" fn maple_android_grid_set_scroll(handle: *mut c_void, scroll: f32) -> f32 {
+    guarded(0.0, || {
+        let grid = grid(handle)?;
+        grid.set_scroll(scroll);
+        Ok(grid.scroll())
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn maple_android_grid_next_request(handle: *mut c_void) -> i32 {
+    guarded(-1, || {
+        Ok(grid(handle)?
+            .next_request()
+            .and_then(|id| i32::try_from(id).ok())
+            .unwrap_or(-1))
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn maple_android_grid_deliver(
+    handle: *mut c_void,
+    id: u32,
+    rgba: *const u8,
+    len: usize,
+) -> bool {
+    guarded(false, || {
+        if rgba.is_null() {
+            return Err("Missing tile pixels".into());
+        }
+        let pixels = std::slice::from_raw_parts(rgba, len);
+        Ok(grid(handle)?.deliver(id, pixels))
+    })
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn maple_android_grid_fail(handle: *mut c_void, id: u32) {
+    guarded((), || {
+        grid(handle)?.fail(id);
+        Ok(())
+    })
+}
+
+/// Selects the tile under a viewport point in dp; returns it or -1.
+#[no_mangle]
+pub unsafe extern "C" fn maple_android_grid_click(handle: *mut c_void, x: f32, y: f32) -> i32 {
+    guarded(-1, || {
+        Ok(grid(handle)?
+            .click(x, y)
+            .and_then(|id| i32::try_from(id).ok())
+            .unwrap_or(-1))
+    })
+}
+
+/// 1 when it drew, 0 when nothing changed, -1 on error.
+#[no_mangle]
+pub unsafe extern "C" fn maple_android_grid_render(handle: *mut c_void) -> i32 {
+    guarded(-1, || Ok(i32::from(grid(handle)?.render()?)))
+}

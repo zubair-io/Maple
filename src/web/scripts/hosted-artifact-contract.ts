@@ -17,4 +17,6 @@ export const HOSTED_WASM_ASSETS = [
   '/pkg/workerHelpers.worker.js',
   '/pkg/canvas/raw_wasm_canvas_bg.wasm',
   '/pkg/canvas/raw_wasm_canvas.js',
+  '/pkg/grid/maple_surfaces_web_bg.wasm',
+  '/pkg/grid/maple_surfaces_web.js',
 ] as const;
