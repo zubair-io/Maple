@@ -40,7 +40,8 @@ impl Browser {
             .border_color(theme.line)
             .child(
                 div()
-                    .h(px(crate::title_row::CAPTION_HEIGHT / 2.0))
+                    .h(px(crate::title_row::CAPTION_HEIGHT / 2.0
+                        + crate::title_row::TRAFFIC_LIGHTS_CLEARANCE))
                     .flex_none()
                     .window_control_area(gpui::WindowControlArea::Drag),
             )
