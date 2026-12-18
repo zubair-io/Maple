@@ -15,6 +15,7 @@ mod curve_edit;
 mod curve_plot;
 mod curve_splits;
 mod curve_view;
+mod demosaic;
 mod detail;
 mod framing;
 mod grade;

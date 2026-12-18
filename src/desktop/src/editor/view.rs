@@ -353,6 +353,7 @@ impl Browser {
             .children(self.presets_sheet(window, cx))
             .children(self.scopes_panel(cx))
             .children(self.white_balance_menu(cx))
+            .children(self.demosaic_menu(cx))
             .child(pointer_layer(
                 cx.weak_entity(),
                 Self::follow_pointer,

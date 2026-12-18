@@ -139,7 +139,12 @@ impl Browser {
                     .into_iter()
                     .flatten()
                     .flatten();
-                tools.chain([self.slider(control, control.label().into(), cx)])
+                let kernel = (control == Control::SharpenAmount)
+                    .then(|| self.demosaic_row(cx))
+                    .flatten();
+                tools
+                    .chain(kernel)
+                    .chain([self.slider(control, control.label().into(), cx)])
             })
             .collect::<Vec<_>>();
         let discard = state.close_failed.then(|| {
