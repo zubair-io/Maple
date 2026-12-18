@@ -1,6 +1,6 @@
-//! The editor's floating header, as the Mac's PillHeader: Back, the title capsule with
-//! the rendered frame's histogram (a click on it opens the scopes), and Before/After,
-//! Auto, Presets, Undo, Redo and Export.
+//! The editor's floating header in the Airport design: the capsule with the rendered
+//! frame's histogram (a click on it opens the scopes), then Auto, Undo and More, with a
+//! Close circle at the window's top right. More holds the rest of the editor's commands.
 use gpui::{accesskit::Role, div, prelude::*, px, Context, SharedString};
 
 use super::histogram::curves;
@@ -9,9 +9,15 @@ use crate::{
     icons::icon,
     preview::floating,
     theme::{editor, space},
+    title_row::TitleMenu,
 };
 
 const HEADER_HEIGHT: f32 = 44.0;
+/// Windows lays its caption buttons over the window's top right corner.
+#[cfg(target_os = "windows")]
+const CAPTION_CLEARANCE: f32 = crate::title_row::CAPTION_HEIGHT;
+#[cfg(not(target_os = "windows"))]
+const CAPTION_CLEARANCE: f32 = 0.0;
 
 /// The header's distance from the window's top, in points.
 fn header_top() -> f32 {
@@ -52,8 +58,7 @@ impl Browser {
                     },
                 ))
         };
-        let (auto, undo, redo) = (state.auto_available(), state.can_undo(), state.can_redo());
-        let ready = state.session().is_some();
+        let (auto, undo) = (state.auto_available(), state.can_undo());
         let histogram = state.histogram.clone().map(|histogram| {
             div()
                 .w_full()
@@ -61,6 +66,22 @@ impl Browser {
                 .h(px(editor("histogram_height")))
                 .child(curves(histogram, theme.histogram))
         });
+        let close = floating(div().id("editor-done"), theme)
+            .role(Role::Button)
+            .aria_label("Done editing")
+            .absolute()
+            .top(px(header_top() + CAPTION_CLEARANCE))
+            .right(px(space(3)))
+            .size(px(HEADER_HEIGHT))
+            .flex()
+            .items_center()
+            .justify_center()
+            .rounded_full()
+            .cursor_pointer()
+            .on_click(cx.listener(|this, _, window, cx| {
+                this.leave_editor(window, cx);
+            }))
+            .child(icon("close", glyph, ink));
         div()
             .absolute()
             .top(px(header_top()))
@@ -68,6 +89,7 @@ impl Browser {
             .right_0()
             .flex()
             .justify_center()
+            .child(close)
             .child(
                 div()
                     .w_full()
@@ -75,22 +97,6 @@ impl Browser {
                     .px(px(20.0))
                     .flex()
                     .gap(px(space(2)))
-                    .child(
-                        floating(div().id("editor-done"), theme)
-                            .role(Role::Button)
-                            .aria_label("Done editing")
-                            .size(px(HEADER_HEIGHT))
-                            .flex_none()
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .rounded_full()
-                            .cursor_pointer()
-                            .on_click(cx.listener(|this, _, window, cx| {
-                                this.leave_editor(window, cx);
-                            }))
-                            .child(icon("chevron_left", glyph, ink)),
-                    )
                     .child(
                         floating(div().id("editor-histogram"), theme)
                             .role(Role::Button)
@@ -125,7 +131,6 @@ impl Browser {
                             .flex_none()
                             .items_center()
                             .rounded_full()
-                            .child(self.compare_button(HEADER_HEIGHT, cx))
                             .child(button("editor-auto", "Auto", "auto_fix_high", auto).when(
                                 auto,
                                 |button| {
@@ -137,14 +142,6 @@ impl Browser {
                                     }))
                                 },
                             ))
-                            .child(button("editor-presets", "Presets", "style", ready).when(
-                                ready,
-                                |button| {
-                                    button.on_click(cx.listener(|this, _, window, cx| {
-                                        this.show_presets(window, cx)
-                                    }))
-                                },
-                            ))
                             .child(button("editor-undo", "Undo", "undo", undo).when(
                                 undo,
                                 |button| {
@@ -152,21 +149,7 @@ impl Browser {
                                         .on_click(cx.listener(|this, _, _, cx| this.undo_edit(cx)))
                                 },
                             ))
-                            .child(button("editor-redo", "Redo", "redo", redo).when(
-                                redo,
-                                |button| {
-                                    button
-                                        .on_click(cx.listener(|this, _, _, cx| this.redo_edit(cx)))
-                                },
-                            ))
-                            .child(button("editor-export", "Export", "ios_share", ready).when(
-                                ready,
-                                |button| {
-                                    button.on_click(
-                                        cx.listener(|this, _, _, cx| this.export_edited(cx)),
-                                    )
-                                },
-                            )),
+                            .child(self.title_menu_button(TitleMenu::Editor, cx)),
                     ),
             )
     }

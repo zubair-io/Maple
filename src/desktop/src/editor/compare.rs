@@ -4,15 +4,11 @@
 //! the document, its history or the sidecar.
 use std::time::{Duration, Instant};
 
-use gpui::{accesskit::Role, div, prelude::*, px, Context, KeyDownEvent, KeyUpEvent};
+use gpui::{prelude::*, Context, KeyDownEvent, KeyUpEvent};
 use raw_core::types::adjustment::AdjustmentModel;
 
 use super::{Editor, Session};
-use crate::{
-    app::{Browser, Mode},
-    icons::icon,
-    theme::editor,
-};
+use crate::app::{Browser, Mode};
 
 const PEEK: Duration = Duration::from_millis(300);
 const KEYS: [&str; 2] = ["b", "\\"];
@@ -117,41 +113,6 @@ impl Browser {
                 this.compare(false, cx);
             }
         }))
-    }
-
-    pub(super) fn compare_button(&self, size: f32, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = &self.theme;
-        let original = self.editor.as_ref().is_some_and(Editor::showing_original);
-        div()
-            .id("editor-before-after")
-            .role(Role::Button)
-            .aria_label(if original {
-                "Show edited"
-            } else {
-                "Show original"
-            })
-            .size(px(size))
-            .flex()
-            .items_center()
-            .justify_center()
-            .cursor_pointer()
-            .on_mouse_down(
-                gpui::MouseButton::Left,
-                cx.listener(|this, _, _, cx| this.compare(true, cx)),
-            )
-            .on_mouse_up(
-                gpui::MouseButton::Left,
-                cx.listener(|this, _, _, cx| this.compare(false, cx)),
-            )
-            .on_mouse_up_out(
-                gpui::MouseButton::Left,
-                cx.listener(|this, _, _, cx| this.compare(false, cx)),
-            )
-            .child(icon(
-                "contrast",
-                editor("header_icon"),
-                if original { theme.active } else { theme.ink },
-            ))
     }
 }
 

@@ -1,5 +1,5 @@
-//! The adjustments panel, as the Mac's StackedAdjustmentsPanel: an ADJUSTMENTS header
-//! with Reset All, then the group the tool dock selected, its name and how many of its
+//! The adjustments panel of the Airport editor design: an "Adjust: light" heading naming
+//! the group the tool dock selected and how many of its
 //! sliders are edited, and its sliders. The sliders come from maple-sidecar's
 //! `Control`, so every value, range and default is raw-core's adjustment schema. Drag a
 //! slider to move it, double-click it to return it to its default.
@@ -15,8 +15,7 @@ use maple_sidecar::controls::{Control, Group};
 use super::{chrome::panel_left, group_name};
 use crate::{
     app::Browser,
-    chrome::{eyebrow, hairline},
-    icons::icon,
+    chrome::hairline,
     theme::{editor, radius, space},
 };
 
@@ -137,11 +136,11 @@ impl Browser {
             .iter()
             .filter(|control| control.group() == state.group)
             .flat_map(|&control| {
-                let tools = (control == Control::Temperature)
-                    .then(|| [self.profile_row(cx), self.white_balance_row(cx)])
-                    .into_iter()
-                    .flatten()
-                    .flatten();
+                let tools = match control {
+                    Control::Exposure => self.profile_row(cx),
+                    Control::Temperature => self.white_balance_row(cx),
+                    _ => None,
+                };
                 let pad = match control {
                     Control::Tint => self.white_balance_pad(cx),
                     _ => None,
@@ -152,6 +151,7 @@ impl Browser {
                     _ => None,
                 };
                 tools
+                    .into_iter()
                     .chain(kernel)
                     .chain([self.slider(control, control.label().into(), cx)])
                     .chain(pad)
@@ -183,59 +183,41 @@ impl Browser {
                 .child(error)
                 .children(discard)
         });
-        let caption = |text: &str| {
-            div()
-                .text_size(px(11.0))
-                .font_weight(FontWeight::BOLD)
-                .text_color(theme.ink_muted)
-                .child(eyebrow(text))
-        };
-        let reset_all = div()
-            .id("editor-reset")
-            .role(Role::Button)
-            .aria_label("Reset all adjustments")
-            .min_h(px(target()))
-            .flex()
-            .items_center()
-            .gap(px(space(1) - 2.0))
-            .cursor_pointer()
-            .text_size(px(11.0))
-            .text_color(theme.ink_muted)
-            .on_click(cx.listener(|this, _, _, cx| {
-                if let Some(editor) = this.editor.as_mut() {
-                    editor.reset_all();
-                    cx.notify();
-                }
-            }))
-            .child(icon("rotate_left", 16.0, theme.ink_muted))
-            .child("Reset All");
-        let group_header = div()
+        let heading_type = crate::theme::type_role("heading");
+        let subject = if state.cropping() {
+            "crop"
+        } else if state.masks.open {
+            "mask"
+        } else if state.heal.open {
+            "heal"
+        } else {
+            group_name(state.group)
+        }
+        .to_lowercase();
+        let heading = div()
+            .id("editor-panel-heading")
+            .role(Role::Heading)
+            .aria_label(format!("Adjust: {subject}"))
             .min_h(px(target()))
             .px(px(row_inset))
             .flex()
             .items_center()
-            .justify_between()
-            .child(caption(group_name(state.group)))
-            .when(edited > 0, |header| {
-                header.child(
+            .gap(px(space(0)))
+            .border_b_1()
+            .border_color(theme.line)
+            .text_size(px(f32::from(heading_type.size)))
+            .child(div().font_weight(FontWeight::BOLD).child("Adjust:"))
+            .child(div().flex_1().text_color(theme.ink_muted).child(subject))
+            .when(edited > 0, |heading| {
+                heading.child(
                     div()
-                        .text_size(px(11.0))
+                        .text_size(px(f32::from(crate::theme::type_role("label").size)))
                         .text_color(theme.active)
                         .child(format!("{edited} edited")),
                 )
             });
         panel
-            .child(
-                div()
-                    .px(px(row_inset))
-                    .flex()
-                    .items_center()
-                    .justify_between()
-                    .border_b_1()
-                    .border_color(theme.line)
-                    .child(caption("Adjustments"))
-                    .child(reset_all),
-            )
+            .child(heading)
             .child(
                 match (
                     self.crop_toolbar(cx),
@@ -249,7 +231,6 @@ impl Browser {
                         .min_h_0()
                         .overflow_y_scroll()
                         .pb(px(space(1)))
-                        .child(group_header)
                         .children(rows)
                         .children(
                             (state.group == Group::Color)
