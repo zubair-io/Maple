@@ -44,7 +44,9 @@ jobs:
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: src/android/native -> target
-          cache-on-failure: true
+          # Saved only by a passing run: a run cancelled mid-build once saved a half-built AV1 encoder (#6673).
+          # The prefix moved past that entry, which the unchanged lockfile would otherwise keep restoring.
+          prefix-key: v1-rust
       - name: Install pinned Android SDK (bounded download recovery)
         run: bash src/android/scripts/install-ci-sdk.sh
       - name: Install nasm (AV1 encoder x86_64 assembly, #6165)
