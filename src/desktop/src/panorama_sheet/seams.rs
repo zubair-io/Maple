@@ -106,10 +106,11 @@ impl Seams {
 
 /// Why regions cannot be drawn now, if they cannot.
 fn refusal(shown: Option<&Shown>, choices: Choices) -> Option<&'static str> {
-    if choices.strategy == StrategyRequest::Tile || shown.is_some_and(|shown| shown.tile) {
+    let current = shown.filter(|shown| shown.choices == choices);
+    if choices.strategy == StrategyRequest::Tile || current.is_some_and(|shown| shown.tile) {
         return Some(TILE_REASON);
     }
-    (!shown.is_some_and(|shown| shown.choices == choices)).then_some(WAIT_REASON)
+    current.is_none().then_some(WAIT_REASON)
 }
 
 /// The whole preview pixels a drag from `from` to `to` covers on a preview of `canvas`
