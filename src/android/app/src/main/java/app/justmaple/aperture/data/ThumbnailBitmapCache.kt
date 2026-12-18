@@ -30,12 +30,8 @@ internal class ThumbnailBitmapCache(val maxBytes: Long) {
         bitmaps.setPinned(photoUris)
     }
 
-    /** Told the photo URI each time an edit drops its tiles. */
-    @Volatile var onDrop: ((String) -> Unit)? = null
-
     fun drop(photoUri: String) {
         bitmaps.removeWhere { it.photoUri == photoUri }
-        onDrop?.invoke(photoUri)
     }
 
     fun onTrimMemory(level: Int) {

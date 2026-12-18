@@ -37,10 +37,11 @@ import app.justmaple.aperture.data.NativeBridge
 import app.justmaple.aperture.data.Photo
 import app.justmaple.aperture.data.ThumbnailTiles
 import java.nio.ByteBuffer
-import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -70,6 +71,8 @@ internal fun RustPhotoGrid(
     photos: List<Photo>,
     columns: Int,
     bottomInset: Dp,
+    opened: Photo?,
+    pastedRevisions: Map<String, String>,
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current.density
@@ -83,6 +86,7 @@ internal fun RustPhotoGrid(
     LaunchedEffect(folders, photos) { host.setItems(folders, photos) }
     LaunchedEffect(columns) { host.setColumns(columns) }
     LaunchedEffect(bottomInset) { host.setBottomInset(bottomInset.value) }
+    LaunchedEffect(opened, pastedRevisions) { host.setEdits(opened, pastedRevisions) }
     LaunchedEffect(host) {
         while (true) {
             withFrameNanos {}
@@ -142,12 +146,9 @@ private class RustGridHost(
     private var scroll = 0f
     private var generation = 0
     private val loads = HashMap<Int, Job>()
-    private val edited = ConcurrentLinkedQueue<String>()
-    private val onEdit: (String) -> Unit = { edited.add(it) }
-
-    init {
-        tiles.cache.onDrop = onEdit
-    }
+    private var revisions: Map<String, String> = emptyMap()
+    private var opened: Photo? = null
+    private val stale = HashSet<Int>()
 
     fun setItems(nextFolders: List<Folder>, nextPhotos: List<Photo>) {
         if (nextFolders == folders && nextPhotos == photos) return
@@ -186,7 +187,6 @@ private class RustGridHost(
     fun frame(scope: CoroutineScope) {
         if (grid == 0L) return
         val handle = grid
-        reloadEdited(handle)
         val cell = NativeBridge.gridCell(handle)
         val started = generation
         generateSequence { NativeBridge.gridNextRequest(handle).takeIf { it >= 0 } }.forEach { id ->
@@ -201,11 +201,26 @@ private class RustGridHost(
         NativeBridge.gridRender(handle)
     }
 
-    private fun reloadEdited(handle: Long) {
-        if (edited.isEmpty()) return
-        val uris = generateSequence { edited.poll() }.toSet()
+    /**
+     * The photo last opened (it may have been edited) and batch-paste revisions. Their tiles decode
+     * again, past the cache, as the regular grid's do when it comes back.
+     */
+    fun setEdits(nextOpened: Photo?, nextRevisions: Map<String, String>) {
+        val changed = nextRevisions.filter { (uri, revision) -> revisions[uri] != revision }.keys
+        revisions = nextRevisions
+        opened = nextOpened
+        reload(changed)
+    }
+
+    private fun reload(uris: Set<String>) {
+        if (uris.isEmpty() || grid == 0L) return
         photos.forEachIndexed { index, photo ->
-            if (photo.uri.toString() in uris) NativeBridge.gridReload(handle, folders.size + index)
+            if (photo.uri.toString() in uris) {
+                val id = folders.size + index
+                loads.remove(id)?.cancel()
+                stale += id
+                NativeBridge.gridReload(grid, id)
+            }
         }
     }
 
@@ -216,13 +231,16 @@ private class RustGridHost(
     }
 
     private suspend fun load(handle: Long, started: Int, id: Int, photo: Photo, cell: Int) {
+        val edited = id in stale
         val pixels = runCatching {
             withContext(Dispatchers.Default) {
-                (tiles.cached(photo, null) ?: tiles.load(photo, ThumbnailTiles.TILE_EDGE, null))
+                (tiles.cached(photo, null).takeIf { !edited } ?: tiles.load(photo, ThumbnailTiles.TILE_EDGE, null))
                     ?.let { centreSquare(it, cell) }
             }
         }.getOrNull()
+        if (!currentCoroutineContext().isActive) return
         loads.remove(id)
+        stale -= id
         if (handle != grid || started != generation) return
         if (pixels == null) NativeBridge.gridFail(handle, id) else NativeBridge.gridDeliver(handle, id, pixels)
     }
@@ -249,7 +267,7 @@ private class RustGridHost(
             setBottomInset(bottomInset)
             reset()
         }
-        reloadEdited(grid)
+        if (reattached) reload(setOfNotNull(opened?.uri?.toString()))
         NativeBridge.gridRender(grid)
     }
 
@@ -266,7 +284,6 @@ private class RustGridHost(
     }
 
     fun close() {
-        if (tiles.cache.onDrop === onEdit) tiles.cache.onDrop = null
         park()
         if (grid != 0L) NativeBridge.gridClose(grid)
         grid = 0L

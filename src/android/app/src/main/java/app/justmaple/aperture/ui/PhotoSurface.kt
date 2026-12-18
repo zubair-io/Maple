@@ -18,6 +18,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
@@ -129,21 +131,24 @@ fun PhotoSurface(
                 val dockMaxHeight = (maxHeight - 84.dp).coerceAtLeast(1.dp)
                 val badgeStart =
                     if (regular && state.showFilmstrip) 136.dp else 12.dp
+                // The phone editor's controls are opaque, so the canvas ends where they begin and
+                // the photo centres in what stays visible, as Preview's does above its bar.
+                val canvasAboveControls = editing && !regular
+                var bottomControlsHeight by remember { mutableStateOf(0.dp) }
+                val density = LocalDensity.current
                 val badgeBottom =
                     when {
-                        regular -> 12.dp
-                        editing && adjustments && state.showFilmstrip -> 220.dp
-                        editing && adjustments -> 156.dp
-                        editing && state.showFilmstrip -> 76.dp
-                        !editing && state.showFilmstrip -> 132.dp
-                        !editing -> 72.dp
-                        else -> 12.dp
+                        regular || canvasAboveControls -> 12.dp
+                        state.showFilmstrip -> 132.dp
+                        else -> 72.dp
                     }
                 PhotoCanvas(
                     model = model,
                     state = state,
                     onHistogram = { histogram = it },
-                    modifier = Modifier.fillMaxSize(),
+                    modifier =
+                        Modifier.fillMaxSize()
+                            .padding(bottom = if (canvasAboveControls) bottomControlsHeight else 0.dp),
                     zoomState = zoomState,
                     badgeStartPadding = badgeStart,
                     badgeBottomPadding = badgeBottom,
@@ -183,7 +188,11 @@ fun PhotoSurface(
                     }
                 }
                 if (!regular)
-                    Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth()) {
+                    Column(
+                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged {
+                            bottomControlsHeight = with(density) { it.height.toDp() }
+                        }
+                    ) {
                         if (state.showFilmstrip)
                             MapleGlass(
                                 Modifier.fillMaxWidth(),
