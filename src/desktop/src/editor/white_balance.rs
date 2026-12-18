@@ -55,6 +55,7 @@ pub struct Picker {
     menu: Option<Point<Pixels>>,
     /// Where the demosaic menu is open.
     pub(super) demosaic_menu: Option<Point<Pixels>>,
+    pub(super) lens_menu: Option<Point<Pixels>>,
     /// Counts the samples asked for, so a cancelled one's late answer is told apart.
     request: u64,
 }
@@ -299,7 +300,8 @@ impl Browser {
             .picker
             .menu
             .take()
-            .or(editor.picker.demosaic_menu.take());
+            .or(editor.picker.demosaic_menu.take())
+            .or(editor.picker.lens_menu.take());
         let busy = menu.is_some() || editor.picker.state != Pick::Off;
         editor.picker.state = Pick::Off;
         if busy {

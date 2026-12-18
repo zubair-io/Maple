@@ -452,7 +452,7 @@ pub(super) fn set_field(
         "crs:DefringeGreenHueHi" => m.defringe_green_hue_hi = v()?,
         "papp:LensProfile" => {
             if !value.is_empty() {
-                crate::lens_profile::profile_id(value).map_err(Error::Xmp)?;
+                crate::lens_profile::parse_reference(value).map_err(Error::Xmp)?;
             }
             m.lens_profile = value.to_owned();
         }

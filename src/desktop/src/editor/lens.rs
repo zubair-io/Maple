@@ -1,5 +1,5 @@
-//! The Lens group: the corrections a DNG carries in its `OpcodeList3`, switched as a whole
-//! and scaled per family. Shown only for a photo that carries them.
+//! The Lens group: the corrections a DNG carries in its `OpcodeList3`, or a lens profile's,
+//! switched as a whole and scaled per family. Shown only for a photo that has either.
 use gpui::{div, prelude::*, px, AnyElement, Context};
 use maple_sidecar::controls::Control;
 use raw_core::types::adjustment::{AdjustmentModel, LensProfileEnable};
@@ -10,26 +10,30 @@ use crate::{app::Browser, theme::space};
 const LABEL_SIZE: f32 = 12.0;
 const PICKER_WIDTH: f32 = 148.0;
 
-/// Whether `control` scales anything: the switch is on and the photo carries that family.
+/// Whether `control` scales anything: the switch is on and the photo, or its lens profile,
+/// carries that family.
 pub(super) fn scales(session: &Session, control: Control) -> bool {
-    let on = session.document.model.lens_profile_enable == LensProfileEnable::On;
-    let carried = session
-        .source
-        .raw
-        .as_ref()
-        .is_some_and(|raw| match control {
+    let model = &session.document.model;
+    let carried = session.source.raw.as_ref().is_some_and(|raw| {
+        if raw.opcode_list3.is_none() {
+            return session.lenses.corrects(raw, model, control);
+        }
+        match control {
             Control::LensDistortion => !raw.lens_correction_distortion_inert(),
             Control::LensChromaticAberration => !raw.lens_correction_ca_inert(),
             _ => raw.has_lens_corrections(),
-        });
-    on && carried
+        }
+    });
+    model.lens_profile_enable == LensProfileEnable::On && carried
 }
 
 impl Editor {
     pub fn lens_corrections(&self) -> bool {
-        self.session()
-            .and_then(|session| session.source.raw.as_ref())
-            .is_some_and(|raw| raw.has_lens_corrections())
+        self.session().is_some_and(|session| {
+            let embedded = session.source.raw.as_ref();
+            embedded.is_some_and(|raw| raw.has_lens_corrections())
+                || session.lenses.offered(&session.document.model)
+        })
     }
 
     /// One undo step, like any other choice in the panel.
@@ -68,27 +72,32 @@ impl Browser {
                 }
             }))
         });
+        let switch = div()
+            .id("editor-lens")
+            .px(px(slider_inset()))
+            .pb(px(space(1)))
+            .flex()
+            .items_center()
+            .justify_between()
+            .child(
+                div()
+                    .text_size(px(LABEL_SIZE))
+                    .text_color(theme.ink_muted)
+                    .child("Lens corrections"),
+            )
+            .child(
+                div()
+                    .w(px(PICKER_WIDTH))
+                    .flex()
+                    .gap(px(space(0)))
+                    .children(choices),
+            );
         Some(
             div()
-                .id("editor-lens")
-                .px(px(slider_inset()))
-                .pb(px(space(1)))
                 .flex()
-                .items_center()
-                .justify_between()
-                .child(
-                    div()
-                        .text_size(px(LABEL_SIZE))
-                        .text_color(theme.ink_muted)
-                        .child("Lens corrections"),
-                )
-                .child(
-                    div()
-                        .w(px(PICKER_WIDTH))
-                        .flex()
-                        .gap(px(space(0)))
-                        .children(choices),
-                )
+                .flex_col()
+                .child(switch)
+                .children(self.lens_profile_row(cx))
                 .into_any_element(),
         )
     }

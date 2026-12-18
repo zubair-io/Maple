@@ -25,6 +25,7 @@ pub mod histogram;
 pub mod history;
 mod hsl;
 mod lens;
+mod lens_profile;
 mod panel;
 pub(crate) mod pointer;
 mod profile;
@@ -124,6 +125,7 @@ pub struct Session {
     history: History,
     /// The settings the photo opened with, for before and after.
     opened: AdjustmentModel,
+    lenses: lens_profile::Lenses,
 }
 
 pub enum State {
@@ -281,6 +283,7 @@ impl Editor {
         self.state = State::Ready(Box::new(Session {
             history: History::new(&document),
             opened: document.model.clone(),
+            lenses: lens_profile::Lenses::of(source.raw.as_deref()),
             source,
             document,
             saver,

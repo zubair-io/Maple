@@ -40,6 +40,7 @@ pub(in crate::editor) fn editor(folder: &tempfile::TempDir) -> Editor {
         renderer: Renderer::start(|| Err("no canvas in tests".into()), |_| true),
         white_balance: None,
         imported_pair: None,
+        lenses: Default::default(),
     };
     let mut editor = Editor::new(0, photo);
     editor.state = State::Ready(Box::new(session));
