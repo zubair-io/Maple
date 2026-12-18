@@ -75,18 +75,6 @@ export interface AssetMetadataSnapshot {
 }
 
 // ---------------------------------------------------------------------------
-// Geocode candidate (from GET /api/geocode/search)
-// ---------------------------------------------------------------------------
-
-export interface GeocodeCandidate {
-  displayName: string;
-  lat: number;
-  lon: number;
-  /** Structured address components from Nominatim (city, country, etc.). */
-  address: Record<string, string>;
-}
-
-// ---------------------------------------------------------------------------
 // computeMixedValues — pure function (no Angular, testable standalone)
 // ---------------------------------------------------------------------------
 
