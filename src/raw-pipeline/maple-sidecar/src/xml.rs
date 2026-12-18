@@ -1,8 +1,10 @@
 //! Namespace-aware reading and attribute-preserving document writing.
 mod curves;
 pub(super) mod keywords;
+mod lists;
 mod local;
 mod parse;
+pub(super) mod texts;
 mod write;
 pub(super) use parse::parse;
 pub(super) use write::serialize;

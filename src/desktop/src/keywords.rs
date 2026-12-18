@@ -1,9 +1,10 @@
-//! Keywords for one photo or a selection, as the batch metadata sheets on the Mac and in
-//! the WinUI app treat them: a keyword on every photo, or on only some, can be removed
-//! from all of them, and new ones are added to all of them. Each photo keeps the rest.
+//! Keywords and descriptive text for one photo or a selection, as the batch metadata
+//! sheets on the Mac and in the WinUI app treat them: a keyword on every photo, or on only
+//! some, can be removed from all of them, and new ones are added to all of them. Each
+//! photo keeps the rest. A text is written to every photo when it was edited.
 use std::{collections::BTreeSet, path::PathBuf};
 
-use maple_sidecar::SidecarStore;
+use maple_sidecar::{SidecarStore, TextField};
 
 use crate::library::Photo;
 
@@ -69,26 +70,58 @@ fn opened(photo: &Photo) -> Result<(SidecarStore, maple_sidecar::SidecarDocument
     SidecarStore::open_sidecar(sidecar).map_err(|error| error.to_string())
 }
 
-pub(crate) fn read(photo: &Photo) -> Result<Vec<String>, String> {
-    let (_, document) = opened(photo)?;
-    document.keywords().map_err(|error| error.to_string())
+/// One text per `TextField::ALL` entry.
+pub(crate) type Texts = [Option<String>; 4];
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub(crate) struct Carried {
+    pub words: Vec<String>,
+    pub texts: Texts,
 }
 
-/// Writes the photo's sidecar only when its keywords really change, and names it then.
+pub(crate) fn read(photo: &Photo) -> Result<Carried, String> {
+    let (_, document) = opened(photo)?;
+    let failed = |error: maple_sidecar::SidecarError| error.to_string();
+    let text = |field| document.text(field).map_err(failed);
+    Ok(Carried {
+        words: document.keywords().map_err(failed)?,
+        texts: [
+            text(TextField::ALL[0])?,
+            text(TextField::ALL[1])?,
+            text(TextField::ALL[2])?,
+            text(TextField::ALL[3])?,
+        ],
+    })
+}
+
+/// Writes the photo's sidecar only when something really changes, and names it then.
 pub(crate) fn write(
     photo: &Photo,
     added: &[String],
     removed: &BTreeSet<String>,
+    texts: &[(TextField, String)],
 ) -> Result<Option<PathBuf>, String> {
     let (mut store, mut document) = opened(photo)?;
-    let own = document.keywords().map_err(|error| error.to_string())?;
+    let failed = |error: maple_sidecar::SidecarError| error.to_string();
+    let own = document.keywords().map_err(failed)?;
     let wanted = changed(&own, added, removed);
-    if wanted == own {
+    let rewritten: Vec<&(TextField, String)> = texts
+        .iter()
+        .map(|entry| Ok((entry, document.text(entry.0).map_err(failed)?)))
+        .collect::<Result<Vec<_>, String>>()?
+        .into_iter()
+        .filter(|(entry, current)| current.as_deref().unwrap_or("") != entry.1)
+        .map(|(entry, _)| entry)
+        .collect();
+    if wanted == own && rewritten.is_empty() {
         return Ok(None);
     }
-    document
-        .set_keywords(&wanted)
-        .map_err(|error| error.to_string())?;
+    if wanted != own {
+        document.set_keywords(&wanted).map_err(failed)?;
+    }
+    for (field, text) in rewritten {
+        document.set_text(*field, text).map_err(failed)?;
+    }
     store
         .save(&document)
         .map(|_| photo.sidecar_target())
@@ -144,15 +177,15 @@ mod tests {
             std::fs::write(folder.path().join(name), b"raw").unwrap();
         }
         let photos = library::scan(folder.path()).unwrap();
-        let written = write(&photos[0], &words(&["sea", "dusk"]), &BTreeSet::new());
+        let written = write(&photos[0], &words(&["sea", "dusk"]), &BTreeSet::new(), &[]);
         assert_eq!(written, Ok(photos[0].sidecar_target()));
         let removed = BTreeSet::from(["dusk".to_owned()]);
         for photo in &photos {
-            write(photo, &words(&["boats"]), &removed).unwrap();
+            write(photo, &words(&["boats"]), &removed, &[]).unwrap();
         }
         let photos = library::scan(folder.path()).unwrap();
-        assert_eq!(read(&photos[0]).unwrap(), words(&["sea", "boats"]));
-        assert_eq!(read(&photos[1]).unwrap(), words(&["boats"]));
+        assert_eq!(read(&photos[0]).unwrap().words, words(&["sea", "boats"]));
+        assert_eq!(read(&photos[1]).unwrap().words, words(&["boats"]));
     }
 
     #[test]
@@ -161,7 +194,29 @@ mod tests {
         std::fs::write(folder.path().join("a.dng"), b"raw").unwrap();
         let photos = library::scan(folder.path()).unwrap();
         let removed = BTreeSet::from(["dusk".to_owned()]);
-        assert_eq!(write(&photos[0], &[], &removed), Ok(None));
+        assert_eq!(write(&photos[0], &[], &removed, &[]), Ok(None));
         assert!(!folder.path().join("a.xmp").exists());
+    }
+
+    #[test]
+    fn an_edited_text_is_written_and_one_left_as_it_was_is_not() {
+        let folder = tempfile::tempdir().unwrap();
+        std::fs::write(folder.path().join("a.dng"), b"raw").unwrap();
+        let photos = library::scan(folder.path()).unwrap();
+        let none = BTreeSet::new();
+        let title = [(TextField::Title, "Harbour".to_owned())];
+        assert_eq!(
+            write(&photos[0], &[], &none, &[(TextField::Title, String::new())]),
+            Ok(None)
+        );
+        assert_eq!(
+            write(&photos[0], &[], &none, &title),
+            Ok(photos[0].sidecar_target())
+        );
+        let photos = library::scan(folder.path()).unwrap();
+        assert_eq!(write(&photos[0], &[], &none, &title), Ok(None));
+        let carried = read(&photos[0]).unwrap();
+        assert_eq!(carried.texts[0].as_deref(), Some("Harbour"));
+        assert_eq!(carried.texts[1], None);
     }
 }

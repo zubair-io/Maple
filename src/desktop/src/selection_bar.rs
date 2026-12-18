@@ -139,7 +139,7 @@ impl Browser {
         let keywords = action(
             "selection-bar-keywords",
             crate::keywords_sheet::LABEL,
-            format!("Edit keywords of {selected} selected images"),
+            format!("Edit metadata of {selected} selected images"),
             has_chosen,
         )
         .when(has_chosen, |button| {
