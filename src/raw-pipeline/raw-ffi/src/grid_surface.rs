@@ -75,7 +75,7 @@ unsafe fn create(
         width: 1,
         height: 1,
         present_mode: wgpu::PresentMode::Fifo,
-        desired_maximum_frame_latency: 2,
+        desired_maximum_frame_latency: 1,
         alpha_mode: wgpu::CompositeAlphaMode::Opaque,
         view_formats: vec![],
     };
