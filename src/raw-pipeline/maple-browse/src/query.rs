@@ -7,7 +7,7 @@
 //! `flag:reject`, `flag:none`, `label:green` (`color:` is an alias),
 //! `label:none`, `kind:raw` (a RAW, with or without a JPEG), `kind:pair`,
 //! `kind:heic`, `kind:jpeg`, `edited:yes`, `edited:no`, and `camera:x-t5`
-//! (part of the camera's name). A value with spaces is quoted:
+//! (the camera's whole model name, any case). A value with spaces is quoted:
 //! `camera:"X-T5"`. An unknown key, or a key with no value, is free text.
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -94,17 +94,18 @@ pub struct PhotoFacts {
     pub kind: Kind,
     pub edited: bool,
     pub camera: String,
-    pub lens: String,
     pub folder: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Query {
-    /// Lowercase words that must each appear in a photo's name, camera, lens
-    /// or folder.
+    /// Lowercase words that must each appear in a photo's name, camera or
+    /// folder.
     pub text: Vec<String>,
     /// The set facets, lowercase, last token winning.
     pub facets: Vec<(Facet, String)>,
+    /// The same facets as the query spells them, for showing.
+    pub written: Vec<(Facet, String)>,
 }
 
 impl Query {
@@ -179,6 +180,8 @@ pub fn parse(input: &str) -> Query {
                 Some(f) if !token.value.is_empty() => {
                     query.facets.retain(|(g, _)| *g != f);
                     query.facets.push((f, token.value.to_lowercase()));
+                    query.written.retain(|(g, _)| *g != f);
+                    query.written.push((f, token.value.to_string()));
                 }
                 _ if !token.value.is_empty() || token.key.is_some() => {
                     query.text.push(
@@ -203,7 +206,8 @@ pub fn with_facet(input: &str, facet: Facet, value: Option<&str>) -> String {
         .into_iter()
         .filter(|t| t.key.and_then(Facet::from_key) != Some(facet))
         .map(|t| t.raw.to_string());
-    let added = value.filter(|v| !v.is_empty()).map(|v| {
+    let unquoted = value.map(|v| v.replace('"', ""));
+    let added = unquoted.as_deref().filter(|v| !v.is_empty()).map(|v| {
         if v.contains(char::is_whitespace) {
             format!("{}:\"{v}\"", facet.key())
         } else {
@@ -213,7 +217,32 @@ pub fn with_facet(input: &str, facet: Facet, value: Option<&str>) -> String {
     kept.chain(added).collect::<Vec<_>>().join(" ")
 }
 
-fn facet_matches(facet: Facet, value: &str, photo: &PhotoFacts) -> bool {
+/// A photo ready for matching: its text lowercased once per run.
+pub struct Prepared<'a> {
+    photo: &'a PhotoFacts,
+    text: String,
+    camera: String,
+}
+
+pub fn prepare(photos: &[PhotoFacts]) -> Vec<Prepared<'_>> {
+    photos
+        .iter()
+        .map(|photo| Prepared {
+            photo,
+            text: [
+                photo.name.as_str(),
+                photo.camera.as_str(),
+                photo.folder.as_str(),
+            ]
+            .join(" ")
+            .to_lowercase(),
+            camera: photo.camera.to_lowercase(),
+        })
+        .collect()
+}
+
+fn facet_matches(facet: Facet, value: &str, prepared: &Prepared) -> bool {
+    let photo = prepared.photo;
     match facet {
         Facet::Rating => match value {
             "none" => photo.stars == 0,
@@ -247,63 +276,55 @@ fn facet_matches(facet: Facet, value: &str, photo: &PhotoFacts) -> bool {
             "no" | "false" => !photo.edited,
             _ => false,
         },
-        Facet::Camera => photo.camera.to_lowercase().contains(value),
+        Facet::Camera => prepared.camera == value,
     }
 }
 
 /// Whether the photo matches every set facet but `skip`, and every word.
-pub fn matches(query: &Query, photo: &PhotoFacts, skip: Option<Facet>) -> bool {
-    let facets_hold = query
+pub fn matches(query: &Query, prepared: &Prepared, skip: Option<Facet>) -> bool {
+    query
         .facets
         .iter()
         .filter(|(f, _)| Some(*f) != skip)
-        .all(|(f, v)| facet_matches(*f, v, photo));
-    let haystack = [
-        photo.name.as_str(),
-        photo.camera.as_str(),
-        photo.lens.as_str(),
-        photo.folder.as_str(),
-    ]
-    .join(" ")
-    .to_lowercase();
-    facets_hold
+        .all(|(f, v)| facet_matches(*f, v, prepared))
         && query
             .text
             .iter()
-            .all(|word| haystack.contains(word.as_str()))
+            .all(|word| prepared.text.contains(word.as_str()))
 }
 
 /// For a facet's menu: `any` with how many photos match the rest of the
 /// query, then each value the facet offers and how many photos would match
 /// with that value in place of the facet's current one. Camera offers the
 /// cameras of the photos that match the rest of the query, most photos first.
-pub fn facet_counts(query: &Query, photos: &[PhotoFacts], facet: Facet) -> Vec<(String, usize)> {
-    let rest: Vec<&PhotoFacts> = photos
+pub fn facet_counts(query: &Query, prepared: &[Prepared], facet: Facet) -> Vec<(String, usize)> {
+    let rest: Vec<&Prepared> = prepared
         .iter()
         .filter(|p| matches(query, p, Some(facet)))
         .collect();
-    let count = |value: &str| {
-        rest.iter()
-            .filter(|p| facet_matches(facet, value, p))
-            .count()
-    };
     let values: Vec<(String, usize)> = if facet == Facet::Camera {
-        let cameras: std::collections::BTreeSet<&str> = rest
+        let by_camera = rest
             .iter()
-            .map(|p| p.camera.as_str())
+            .map(|p| p.photo.camera.as_str())
             .filter(|c| !c.is_empty())
-            .collect();
+            .fold(std::collections::BTreeMap::new(), |mut counts, camera| {
+                *counts.entry(camera).or_insert(0usize) += 1;
+                counts
+            });
         sorted_by_count(
-            cameras
+            by_camera
                 .into_iter()
-                .map(|c| (c.to_string(), count(&c.to_lowercase())))
+                .map(|(camera, n)| (camera.to_string(), n))
                 .collect(),
         )
     } else {
         facet
             .fixed_values()
             .iter()
-            .map(|v| (v.to_string(), count(v)))
+            .map(|v| {
+                let n = rest.iter().filter(|p| facet_matches(facet, v, p)).count();
+                (v.to_string(), n)
+            })
             .collect()
     };
     std::iter::once(("any".to_string(), rest.len()))

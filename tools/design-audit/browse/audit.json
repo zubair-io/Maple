@@ -1,7 +1,7 @@
 {
   "headline": "Maple's browse screens against the Airport design",
   "lede": "Each screen of the \"browsing folders\" design beside the same screen in the app, opened on the design's own photos (the Lisbon in March shoot). The distance is a rough pixel score from 0 (identical) to 1; the list under each screen is the hand audit, and it is what decides the status.",
-  "updated": "18 Dec 2026",
+  "updated": "2026-12-18",
   "platforms": {
     "mac": {
       "note": "Mac app, Debug build of main at 1512 × 982 points, the design's desktop size. The fixture has no RAW files, so names end in .JPG and RAW + JPEG pairs show as single photos; that difference is the fixture's, not the app's. The prototype's own Sizes and View as switches are hidden from the design pictures.",
@@ -84,7 +84,8 @@
               "note": "Run 3: the typed query lights \"Rating: 3+\" and \"Kind: RAW\" as outlined pills with a ×, and the count reads \"0 of 20 photos\". It finds none because the fixture holds JPEGs, not RAW files; the same query on RAW files is covered by the Rust and Swift tests."
             },
             {
-              "what": "Set pill look. The design's set pill is outlined in maple with the facet name in quiet ink and the value in full ink; the app matches, but its pills sit 2 pt taller and the field has a border at rest where the design's is a flat raised fill."
+              "what": "Set pill look. The design's set pill is outlined in maple with the facet name in quiet ink and the value in full ink; the app matches, but the field has a border at rest where the design's is a flat raised fill.",
+              "note": "Run 4: chips, their × and the menu rows now take 44 pt targets while the outline keeps the design's height; the field's border is still open."
             },
             {
               "what": "No-match line. With nothing left the app says \"Nothing here matches · Clear the filter\" under the row; the design replaces the grid with the full empty state (screen 05)."
@@ -96,7 +97,7 @@
           "differences": [
             {
               "what": "No facet menus. The design's Rating chip opens a menu (Any rating, No rating, 1 star and up … 5 stars) with the count each choice would leave. The app had no facet menus.",
-              "note": "Run 3: every chip now opens a menu with its values and the count each would leave, the current one marked with a maple dot (tested in BrowseQueryTests). The capture can't open a menu yet, so this stays open until a picture shows it."
+              "note": "Run 3: every chip now opens a menu with its values and the count each would leave, the current one marked with a maple dot (tested in BrowseQueryTests). The capture can't open a menu yet, so this stays open until a picture shows it. Run 4: a menu counts only while it is open, and the camera values match the whole model name."
             }
           ]
         },

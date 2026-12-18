@@ -12,7 +12,7 @@ struct GridFilterBar: View {
   var axis: Axis = .vertical
 
   private var loadKey: String {
-    "\(vm.query.isEmpty)-\(vm.listingGeneration)-\(vm.assets.count)-\(vm.gridFilterAssetIdentityGeneration)"
+    "\(vm.query.isEmpty)-\(vm.gridFilterLoadRequest)-\(vm.listingGeneration)-\(vm.assets.count)-\(vm.gridFilterAssetIdentityGeneration)"
   }
 
   var body: some View {
@@ -54,7 +54,7 @@ struct GridFilterBar: View {
           .accessibilityIdentifier("grid-filter-loading")
       } else if let error = vm.gridFilterError {
         HStack {
-          Text("Couldn’t read photo ratings: \(error.localizedDescription)")
+          Text("Couldn’t read photo details: \(error.localizedDescription)")
             .lineLimit(axis == .vertical ? nil : 1)
           Button("Retry") { Task { await loadFilter() } }
         }

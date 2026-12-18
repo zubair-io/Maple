@@ -99,7 +99,7 @@
         uniquingKeysWith: { first, _ in first })
       let named = (state.select ?? []) + [state.open, state.edit].compactMap { $0 }
       let missing = named.filter { assetsByStem[$0] == nil }.map { "no photo named \($0)" }
-      browseVM.setQuery(state.query ?? "")
+      browseVM.setQuery(state.query ?? "", remember: false)
       let stems = Set(state.select ?? [])
       if state.selecting == true || stems.count > 1 { browseVM.enterSelectMode() }
       if !stems.isEmpty {

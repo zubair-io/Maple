@@ -40,9 +40,14 @@ public final class BrowseViewModel {
     UserDefaults.standard.string(forKey: "browse.query")
     ?? (GridFilter(rawValue: UserDefaults.standard.string(forKey: "cm.filter") ?? "all")
       ?? .all).query
-  @ObservationIgnored var queryMemo:
-    (query: String, facts: [BrowseQuery.Facts], outcome: BrowseQuery.Outcome)?
-  public var gridFilterMetadata: [AssetRef.ID: GridFilterMetadata] = [:]
+  @ObservationIgnored var queryMemo: (key: BrowseQueryMemoKey, outcome: BrowseQuery.Outcome)?
+  public var gridFilterMetadata: [AssetRef.ID: GridFilterMetadata] = [:] {
+    didSet { gridFilterFactsRevision &+= 1 }
+  }
+  @ObservationIgnored var gridFilterFactsRevision: UInt64 = 0
+  /// Bumped when the query needs facts this listing hasn't read yet; the
+  /// filter controls key their read task on it.
+  public internal(set) var gridFilterLoadRequest: UInt64 = 0
   public var gridFilterLoading = false
   public var gridFilterError: Error?
   @ObservationIgnored var gridFilterLoadGeneration: UInt64 = 0
