@@ -1,9 +1,11 @@
 //! The selected gradient's or ellipse's outline and handles over the photo. A mask lives
 //! in the whole upright photo, so its points pass through the perspective and the crop on
 //! their way to the screen, and a dragged handle comes back the same way.
+use std::sync::Arc;
+
 use gpui::{
-    accesskit::Role, canvas, div, point, prelude::*, px, AnyElement, Bounds, Context, Hsla,
-    MouseButton, MouseMoveEvent, PathBuilder, Pixels, Point,
+    accesskit::Role, canvas, div, img, point, prelude::*, px, AnyElement, Bounds, Context, Hsla,
+    ImageSource, MouseButton, MouseMoveEvent, PathBuilder, Pixels, Point, RenderImage,
 };
 use raw_core::{
     stages::{
@@ -19,6 +21,7 @@ use crate::app::Browser;
 const KNOB: f32 = 14.0;
 const LINE: f32 = 1.5;
 
+#[derive(Clone, PartialEq)]
 pub(in crate::editor) struct Projection {
     crop: Homography,
     unwarp: Homography,
@@ -33,7 +36,7 @@ fn through(first: &Homography, second: &Homography, (x, y): (f32, f32)) -> Optio
 }
 
 impl Projection {
-    fn new(model: &AdjustmentModel, (width, height): (u32, u32)) -> Option<Self> {
+    pub(super) fn new(model: &AdjustmentModel, (width, height): (u32, u32)) -> Option<Self> {
         let crop = CropPresentation::new(&model.crop, width, height).inverse;
         let unwarp = Perspective::from_model(model).inverse_matrix(aspect_ratio(width, height));
         Some(Self {
@@ -112,10 +115,22 @@ impl Browser {
         true
     }
 
-    pub(in crate::editor) fn mask_layer(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
+    pub(in crate::editor) fn mask_layer(
+        &self,
+        tint: Option<Arc<RenderImage>>,
+        cx: &mut Context<Self>,
+    ) -> Option<AnyElement> {
         let editor = self.editor.as_ref().filter(|editor| editor.masking())?;
         let mask = editor.mask_shape()?;
         let (projection, frame) = self.mask_projection()?;
+        let tint = tint.map(|image| {
+            img(ImageSource::Render(image))
+                .absolute()
+                .left(frame.origin.x)
+                .top(frame.origin.y)
+                .w(frame.size.width)
+                .h(frame.size.height)
+        });
         let place = |at: Point2| Some(on_screen(frame, projection.to_shown(at)?));
         let lines: Vec<Vec<Point<Pixels>>> = outline(mask)
             .iter()
@@ -171,6 +186,7 @@ impl Browser {
                 .id("editor-mask-overlay")
                 .absolute()
                 .inset_0()
+                .children(tint)
                 .child(drawn)
                 .children(knobs)
                 .into_any_element(),

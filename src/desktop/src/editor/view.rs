@@ -95,7 +95,8 @@ impl Browser {
                     .take()
                     .and_then(|shown| shown.pixels.into_image())
                     .into_iter()
-                    .chain(editor.detail.release()),
+                    .chain(editor.detail.release())
+                    .chain(editor.masks.release_coverage()),
             );
         }
         self.return_to_preview(cx);
@@ -139,7 +140,8 @@ impl Browser {
                     .take()
                     .and_then(|shown| shown.pixels.into_image())
                     .into_iter()
-                    .chain(editor.detail.release()),
+                    .chain(editor.detail.release())
+                    .chain(editor.masks.release_coverage()),
             );
         }
         true
@@ -249,6 +251,7 @@ impl Browser {
         );
         let zoomed = self.editor_zoom_frame(room, window, cx);
         let detail = self.editor_detail(window, cx);
+        let mask_tint = self.mask_coverage(window, cx);
         let pick = self.pick_cursor();
         let Some(editor) = self.editor.as_mut() else {
             return div().into_any_element();
@@ -346,7 +349,7 @@ impl Browser {
             .h_full()
             .bg(theme.base)
             .child(canvas)
-            .children(self.mask_layer(cx))
+            .children(self.mask_layer(mask_tint, cx))
             .children(self.heal_layer(cx))
             .child(rail)
             .child(self.editor_controls(cx))
