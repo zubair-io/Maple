@@ -214,7 +214,7 @@ internal fun PhotoCanvas(
         }
         // Preview's image stays over the editor's surface until its first frame has reached the
         // screen, as on iPhone; the compositor shows a finished frame a refresh or two later.
-        var standIn by remember(state.selected?.key) { mutableStateOf(true) }
+        var standIn by remember(state.selected?.key) { mutableStateOf(!editing || state.rendering) }
         LaunchedEffect(editing, state.rendering) {
             if (editing && !state.rendering) repeat(2) { withFrameNanos {} }
             standIn = !editing || state.rendering
