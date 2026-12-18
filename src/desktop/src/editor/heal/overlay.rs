@@ -30,7 +30,7 @@ fn rim(centre: Point2, radius: f32, aspect: f32) -> Vec<Point2> {
 }
 
 impl Browser {
-    fn photo_point(&self, position: Point<Pixels>) -> Option<Point2> {
+    pub(in crate::editor) fn photo_point(&self, position: Point<Pixels>) -> Option<Point2> {
         let (projection, frame) = self.mask_projection()?;
         let across = f32::from(position.x - frame.origin.x) / f32::from(frame.size.width);
         let down = f32::from(position.y - frame.origin.y) / f32::from(frame.size.height);

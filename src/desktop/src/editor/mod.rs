@@ -343,11 +343,16 @@ impl Editor {
             Phase::Refine
         };
         let (cropping, original) = (self.cropping(), self.showing_original());
-        let Some(session) = self.session_mut().filter(|_| viewport.0 > 0) else {
+        let Some(session) = self.session().filter(|_| viewport.0 > 0) else {
+            return;
+        };
+        let model = Self::render_model(session, cropping, original);
+        let model = self.masks.brushes.bound(model, session.source.display);
+        let Some(session) = self.session_mut() else {
             return;
         };
         session.renderer.post(Request {
-            model: Self::render_model(session, cropping, original),
+            model,
             viewport,
             phase,
             generation,

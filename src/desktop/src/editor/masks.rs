@@ -1,6 +1,7 @@
 //! The Mask tool: linear and radial local-adjustment layers, as the Mac's `MaskPanel`.
 //! Layers other hosts author (brushes, groups, people) are listed and their local
 //! sliders work; only gradients and ellipses can be added or reshaped here.
+mod brush;
 mod coverage;
 mod group;
 mod handles;
@@ -19,6 +20,7 @@ use raw_core::types::{
 
 use super::{heal::SpotField, Editor};
 
+pub use brush::TipField;
 pub(in crate::editor) use overlay::{on_screen, stroke};
 pub use range::RangeField;
 
@@ -55,6 +57,7 @@ pub enum Slide {
     Local(usize),
     Range(RangeField),
     Spot(SpotField),
+    Tip(TipField),
 }
 
 pub struct Spec {
@@ -84,6 +87,7 @@ impl Slide {
             },
             Self::Spot(field) => field.spec(),
             Self::Range(field) => field.spec(),
+            Self::Tip(field) => field.spec(),
             Self::Local(index) => {
                 let control = LOCAL_CONTROLS[index];
                 Spec {
@@ -128,6 +132,7 @@ pub struct Masks {
     tracks: Rc<RefCell<HashMap<Slide, Bounds<Pixels>>>>,
     coverage: coverage::Coverage,
     pub(in crate::editor) pick: super::white_balance::Pick,
+    pub(in crate::editor) brushes: brush::Brushes,
     pick_request: u64,
 }
 
@@ -169,7 +174,7 @@ fn value_of(layer: &LocalAdjustment, slide: Slide, component: usize) -> Option<f
         Slide::Opacity => group::opacity(&layer),
         Slide::Local(index) => Some((FIELDS[index].1)(&mut layer.adjustments).unwrap_or(0.0)),
         Slide::Range(field) => range::value(&layer, field),
-        Slide::Spot(_) => None,
+        Slide::Spot(_) | Slide::Tip(_) => None,
     }
 }
 
@@ -189,7 +194,7 @@ fn with_value(layer: &mut LocalAdjustment, slide: Slide, value: f32, component: 
             *(FIELDS[index].1)(&mut layer.adjustments) = (value != 0.0).then_some(value);
         }
         Slide::Range(field) => range::set(layer, field, value),
-        Slide::Spot(_) => {}
+        Slide::Spot(_) | Slide::Tip(_) => {}
     }
 }
 
@@ -237,6 +242,7 @@ impl Editor {
     pub fn close_masks(&mut self) {
         self.masks.open = false;
         self.masks.pick = super::white_balance::Pick::Off;
+        self.end_stroke();
         self.masks.keyed = None;
         self.end_mask_slide();
     }
@@ -279,14 +285,19 @@ impl Editor {
     }
 
     pub fn mask_value(&self, slide: Slide) -> Option<f32> {
+        if let Slide::Tip(field) = slide {
+            return Some(self.tip_value(field));
+        }
         value_of(self.selected_mask()?.1, slide, self.masks.component)
     }
 
     /// Moves a slider of the selected layer; the sidecar follows when the drag ends.
     pub fn set_mask(&mut self, slide: Slide, value: f32) {
         let value = slide.snapped(value);
-        if let Slide::Spot(field) = slide {
-            return self.set_spot(field, value);
+        match slide {
+            Slide::Spot(field) => return self.set_spot(field, value),
+            Slide::Tip(field) => return self.set_tip(field, value),
+            _ => {}
         }
         let Some(index) = self.masks.selected else {
             return;

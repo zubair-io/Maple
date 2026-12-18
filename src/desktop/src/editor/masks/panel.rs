@@ -55,6 +55,9 @@ impl Browser {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if self.drag_brush(event, cx) {
+            return;
+        }
         if event.pressed_button == Some(MouseButton::Left) && self.drag_mask_handle(event, cx) {
             return;
         }
@@ -77,6 +80,7 @@ impl Browser {
     }
 
     pub(in crate::editor) fn release_mask(&mut self, cx: &mut Context<Self>) {
+        self.release_brush(cx);
         if let Some(editor) = self
             .editor
             .as_mut()
@@ -337,8 +341,31 @@ impl Browser {
                 div()
                     .flex()
                     .gap(px(space(1)))
-                    .child(add("editor-mask-add-linear", "Add Linear", Shape::Linear))
-                    .child(add("editor-mask-add-radial", "Add Radial", Shape::Radial)),
+                    .items_center()
+                    .child(
+                        div()
+                            .text_size(px(LABEL_SIZE))
+                            .text_color(theme.ink_muted)
+                            .child("Add"),
+                    )
+                    .child(
+                        add("editor-mask-add-linear", "Linear", Shape::Linear)
+                            .aria_label("Add Linear"),
+                    )
+                    .child(
+                        add("editor-mask-add-radial", "Radial", Shape::Radial)
+                            .aria_label("Add Radial"),
+                    )
+                    .child(
+                        self.mask_button("editor-mask-add-brush", "Brush")
+                            .aria_label("Add Brush")
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                if let Some(editor) = this.editor.as_mut() {
+                                    editor.add_brush_mask();
+                                    cx.notify();
+                                }
+                            })),
+                    ),
             );
         let note = |text: &'static str| {
             div()
@@ -351,34 +378,38 @@ impl Browser {
         let empty = state
             .mask_layers()
             .is_empty()
-            .then(|| note("Add a linear or radial mask to adjust part of the photo."));
-        let controls = state.selected_mask().map(|(_, layer)| {
-            let shape = match group::leaf(&layer.mask, state.masks.component) {
-                Mask::Linear { .. } | Mask::Radial { .. } => state
-                    .mask_value(Slide::Feather)
-                    .map(|feather| self.mask_slider(Slide::Feather, feather, cx)),
-                _ => Some(
-                    note("This mask's shape was made in another Maple app.").into_any_element(),
-                ),
-            };
-            let invert = state
-                .mask_inverted()
-                .map(|inverted| self.mask_invert_row(inverted, cx));
-            let composing = self.mask_group_rows(cx);
-            let sliders = (0..LOCAL_CONTROLS.len()).filter_map(|index| {
-                let slide = Slide::Local(index);
-                Some(self.mask_slider(slide, state.mask_value(slide)?, cx))
+            .then(|| note("Add a linear, radial or brush mask to adjust part of the photo."));
+        let controls =
+            state.selected_mask().map(|(_, layer)| {
+                let shape =
+                    match group::leaf(&layer.mask, state.masks.component) {
+                        Mask::Linear { .. } | Mask::Radial { .. } => state
+                            .mask_value(Slide::Feather)
+                            .map(|feather| self.mask_slider(Slide::Feather, feather, cx))
+                            .into_iter()
+                            .collect(),
+                        Mask::Brush { .. } => self.brush_rows(cx),
+                        _ => vec![note("This mask's shape was made in another Maple app.")
+                            .into_any_element()],
+                    };
+                let invert = state
+                    .mask_inverted()
+                    .map(|inverted| self.mask_invert_row(inverted, cx));
+                let composing = self.mask_group_rows(cx);
+                let sliders = (0..LOCAL_CONTROLS.len()).filter_map(|index| {
+                    let slide = Slide::Local(index);
+                    Some(self.mask_slider(slide, state.mask_value(slide)?, cx))
+                });
+                div()
+                    .mt(px(space(1)))
+                    .border_t_1()
+                    .border_color(theme.line)
+                    .children(composing)
+                    .children(shape)
+                    .children(invert)
+                    .children(sliders.collect::<Vec<_>>())
+                    .children(self.mask_range_rows(layer.range.is_some(), cx))
             });
-            div()
-                .mt(px(space(1)))
-                .border_t_1()
-                .border_color(theme.line)
-                .children(composing)
-                .children(shape)
-                .children(invert)
-                .children(sliders.collect::<Vec<_>>())
-                .children(self.mask_range_rows(layer.range.is_some(), cx))
-        });
         Some(
             div()
                 .id("editor-masks")
