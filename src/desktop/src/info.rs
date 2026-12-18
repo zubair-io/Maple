@@ -58,7 +58,7 @@ pub(crate) fn gear(photo: &Photo) -> String {
         MediaKind::Raw => {
             raw_core::api::read_exif_from(RawSource::new_lazy(&paged), extension(&photo.path)).ok()
         }
-        MediaKind::Raster => raw_core::api::read_jpeg_exif_from(RawSource::new_lazy(&paged)).ok(),
+        MediaKind::Raster => raw_core::api::read_raster_exif_from(RawSource::new_lazy(&paged)).ok(),
     });
     exif.map(|exif| {
         [
@@ -90,7 +90,7 @@ fn header(path: &Path, kind: MediaKind) -> Result<Header, String> {
             .map(|[width, height]| (width, height)),
         ),
         MediaKind::Raster => {
-            let exif = raw_core::api::read_jpeg_exif_from(RawSource::new_lazy(&paged)).ok();
+            let exif = raw_core::api::read_raster_exif_from(RawSource::new_lazy(&paged)).ok();
             // The container's own orientation (JPEG, TIFF, PNG, WebP), as decoding applies it.
             let dimensions = File::open(path)
                 .ok()
