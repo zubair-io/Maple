@@ -78,3 +78,53 @@ fn a_brushed_lightroom_repair_survives_every_spot_edit() {
     store.save(&doc).unwrap();
     kept("cleared");
 }
+
+const LEGACY: &str = r#"<x:xmpmeta xmlns:x="adobe:ns:meta/">
+  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+    <rdf:Description rdf:about=""
+      xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/"
+      crs:Exposure2012="+0.25">
+      <crs:RetouchInfo>
+        <rdf:Seq>
+          <rdf:li>centerX = 0.5, centerY = 0.5, radius = 0.02, sourceState = sourceSetExplicitly, sourceX = 0.6, sourceY = 0.5, spotType = heal</rdf:li>
+          <rdf:li>centerX = 0.1, centerY = 0.2, radius = 0.01, sourceState = sourceSetExplicitly, sourceX = 0.3, sourceY = 0.4, spotType = clone</rdf:li>
+        </rdf:Seq>
+      </crs:RetouchInfo>
+    </rdf:Description>
+  </rdf:RDF>
+</x:xmpmeta>
+"#;
+
+#[test]
+fn deleting_spots_read_from_the_legacy_list_does_not_bring_them_back() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("legacy.xmp");
+    std::fs::write(&path, LEGACY).unwrap();
+    let (mut store, mut doc) = SidecarStore::open_sidecar(path.clone()).unwrap();
+    assert_eq!(doc.model.retouch_spots.len(), 2);
+
+    doc.model.retouch_spots.remove(0);
+    store.save(&doc).unwrap();
+    let xml = std::fs::read_to_string(&path).unwrap();
+    assert!(!xml.contains("RetouchInfo"), "got: {xml}");
+    assert!(xml.contains("crs:Exposure2012=\"0.25\""), "got: {xml}");
+    let (mut store, mut reopened) = SidecarStore::open_sidecar(path.clone()).unwrap();
+    assert_eq!(reopened.model.retouch_spots, doc.model.retouch_spots);
+
+    reopened.model.retouch_spots.clear();
+    store.save(&reopened).unwrap();
+    let (_, emptied) = SidecarStore::open_sidecar(path).unwrap();
+    assert!(emptied.model.retouch_spots.is_empty());
+}
+
+#[test]
+fn clearing_the_legacy_list_at_once_leaves_no_spot() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("legacy.xmp");
+    std::fs::write(&path, LEGACY).unwrap();
+    let (mut store, mut doc) = SidecarStore::open_sidecar(path.clone()).unwrap();
+    doc.model.retouch_spots.clear();
+    store.save(&doc).unwrap();
+    let (_, emptied) = SidecarStore::open_sidecar(path).unwrap();
+    assert!(emptied.model.retouch_spots.is_empty());
+}

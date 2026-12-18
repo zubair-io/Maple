@@ -27,6 +27,8 @@ struct Family {
     /// Whether two one-entry models hold one correction before and after an edit: it
     /// kept its place or its settings. Corrections carry no identity of their own.
     kin: fn(&AdjustmentModel, &AdjustmentModel) -> bool,
+    /// A read-only older container the reader falls back to when the others are empty.
+    legacy: Option<&'static str>,
     serialize: fn(&AdjustmentModel, &str) -> String,
 }
 
@@ -48,6 +50,7 @@ const FAMILIES: [Family; 2] = [
             let (left, right) = (&left.local_adjustments[0], &right.local_adjustments[0]);
             left.mask == right.mask || left.adjustments == right.adjustments
         },
+        legacy: None,
         serialize: serialize_local_adjustments,
     },
     Family {
@@ -62,6 +65,7 @@ const FAMILIES: [Family; 2] = [
             let (left, right) = (left.retouch_spots[0], right.retouch_spots[0]);
             left.center == right.center || left.source == right.source
         },
+        legacy: Some("crs:RetouchInfo"),
         serialize: serialize_retouch_areas,
     },
 ];
@@ -190,6 +194,40 @@ pub(super) fn changes(
         })
 }
 
+/// The legacy entries the reader made corrections of, to cut: the saved list is written
+/// in the current containers, and what stayed would come back once that list is empty.
+/// An entry the reader could not decode stays.
+fn superseded(
+    source: &str,
+    descriptions: &[Node<'_, '_>],
+    family: &Family,
+    entries: usize,
+) -> Vec<(Range<usize>, String)> {
+    descriptions
+        .iter()
+        .flat_map(|description| description.children())
+        .filter(|child| child.is_element() && named(child).as_deref() == family.legacy)
+        .flat_map(|element| {
+            let items: Vec<Range<usize>> = element
+                .descendants()
+                .filter(|node| node.has_tag_name((RDF, "li")))
+                .map(|item| item.range())
+                .collect();
+            let read: Vec<Range<usize>> = items
+                .iter()
+                .filter(|item| read(source, item, family, entries))
+                .cloned()
+                .collect();
+            if read.len() == items.len() && !items.is_empty() {
+                vec![element.range()]
+            } else {
+                read
+            }
+        })
+        .map(|cut| (with_leading_space(source, cut), String::new()))
+        .collect()
+}
+
 /// One of the family's containers as the document holds it.
 struct Held<'a, 'input> {
     slot: usize,
@@ -297,6 +335,7 @@ fn rewritten(
             })
         })
         .collect();
+    let superseded = superseded(source, descriptions, family, entries);
     let every: Vec<&Range<usize>> = held.iter().flat_map(|held| &held.ours).collect();
     // The entry a correction reads as, found by reading the document with no other.
     let entry_of = |item: &Range<usize>| {
@@ -311,7 +350,7 @@ fn rewritten(
             .filter(|model| (family.count)(model) == 1)
     };
     let mut filled = vec![false; family.containers.len()];
-    let mut edits = Vec::new();
+    let mut edits = superseded;
     for held in &held {
         let first = held.sequence.is_some() && !std::mem::replace(&mut filled[held.slot], true);
         let wanted: Vec<&Wanted> = wanted

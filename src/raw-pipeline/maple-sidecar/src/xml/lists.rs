@@ -65,6 +65,16 @@ fn escape(text: &str) -> String {
         .replace('>', "&gt;")
 }
 
+/// What goes ahead of an RDF element's name where `node` stands: its prefix and a
+/// colon, or nothing in a document that makes RDF the default namespace.
+fn rdf_tag(node: Node<'_, '_>) -> Result<String, SidecarError> {
+    match node.lookup_prefix(RDF).filter(|prefix| !prefix.is_empty()) {
+        Some(prefix) => Ok(format!("{prefix}:")),
+        None if node.lookup_namespace_uri(None) == Some(RDF) => Ok(String::new()),
+        None => Err(SidecarError::Invalid("XMP has no RDF prefix".into())),
+    }
+}
+
 fn container(values: &[String], shape: &Shape, indent: &str, rdf: &str) -> String {
     let language = if shape.language {
         " xml:lang=\"x-default\""
@@ -76,12 +86,12 @@ fn container(values: &[String], shape: &Shape, indent: &str, rdf: &str) -> Strin
         .iter()
         .map(|value| {
             format!(
-                "{indent}    <{rdf}:li{language}>{}</{rdf}:li>\n",
+                "{indent}    <{rdf}li{language}>{}</{rdf}li>\n",
                 escape(value)
             )
         })
         .collect();
-    format!("\n{indent}  <{rdf}:{kind}>\n{items}{indent}  </{rdf}:{kind}>\n{indent}")
+    format!("\n{indent}  <{rdf}{kind}>\n{items}{indent}  </{rdf}{kind}>\n{indent}")
 }
 
 fn block(values: &[String], shape: &Shape, indent: &str, dc: &str, rdf: &str) -> String {
@@ -104,10 +114,8 @@ fn refilled(
     let range = node.range();
     let element = &source[range.clone()];
     let tag_end = start_tag_end(element)?;
-    let rdf = node
-        .lookup_prefix(RDF)
-        .ok_or_else(|| SidecarError::Invalid("XMP has no RDF prefix".into()))?;
-    let content = container(values, shape, line_indent(source, range.start), rdf);
+    let rdf = rdf_tag(node)?;
+    let content = container(values, shape, line_indent(source, range.start), &rdf);
     let tag = &element[..tag_end];
     Ok(match tag.strip_suffix("/>") {
         Some(open) => {
@@ -146,9 +154,7 @@ fn placed(
     let start = description.range().start;
     let tag_end = start + start_tag_end(&source[start..])?;
     let tag = &source[start..tag_end];
-    let rdf = description
-        .lookup_prefix(RDF)
-        .ok_or_else(|| SidecarError::Invalid("XMP has no RDF prefix".into()))?;
+    let rdf = rdf_tag(description)?;
     let declared = description.lookup_prefix(DC);
     if declared.is_none() && description.lookup_namespace_uri(Some("dc")).is_some() {
         return Err(SidecarError::Invalid(
@@ -166,7 +172,7 @@ fn placed(
         || format!("{own_indent}  "),
         |child| line_indent(source, child.range().start).to_owned(),
     );
-    let bag = block(values, shape, &indent, dc, rdf);
+    let bag = block(values, shape, &indent, dc, &rdf);
     if tag.ends_with("/>") {
         let closed = format!(
             "{declaration}>\n{indent}{bag}\n{own_indent}</{}>",
