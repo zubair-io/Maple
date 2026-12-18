@@ -21,6 +21,12 @@ use crate::{
 pub const MARGIN: f32 = 32.0;
 /// Clears the caption buttons Windows lays over the window's top right corner.
 pub(crate) const CAPTION_HEIGHT: f32 = 32.0;
+/// macOS draws its traffic lights over the window's top left corner; what sits there
+/// starts this far lower.
+#[cfg(target_os = "macos")]
+pub(crate) const TRAFFIC_LIGHTS_CLEARANCE: f32 = 28.0;
+#[cfg(not(target_os = "macos"))]
+pub(crate) const TRAFFIC_LIGHTS_CLEARANCE: f32 = 0.0;
 const GLYPH: f32 = 20.0;
 const MENU_WIDTH: f32 = 260.0;
 const MORE_SECTIONS: [MenuName; 3] = [MenuName::File, MenuName::Edit, MenuName::View];

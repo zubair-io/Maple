@@ -185,7 +185,7 @@ impl Browser {
         let target = f32::from(raw_core::airport_tokens::AIRPORT_TARGET);
         floating(div().id("preview-filename"), &self.theme)
             .absolute()
-            .top(px(INSET))
+            .top(px(INSET + crate::title_row::TRAFFIC_LIGHTS_CLEARANCE))
             .left(px(INSET))
             .max_w(px(480.0))
             .h(px(target))
