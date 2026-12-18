@@ -33,6 +33,8 @@ pub struct Settings {
     pub sidebar_visible: Option<bool>,
     /// Whether a RAW and its JPEG show as one tile; they do unless turned off.
     pub stack_raw_jpeg: Option<bool>,
+    /// The grid's thumbnail size, as its narrowest tile edge; medium unless chosen.
+    pub thumbnail_size: Option<u32>,
 }
 
 pub struct SettingsStore {

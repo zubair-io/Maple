@@ -5,6 +5,7 @@ use maple_sidecar::ColorLabel;
 use crate::{
     app::Browser,
     chrome::{hairline, pill},
+    grid::TileSize,
     icons::icon,
     search::{formats, PLACEHOLDER},
     theme,
@@ -64,7 +65,7 @@ impl Browser {
         [field, options]
     }
 
-    /// The row under the chips: one format, one colour label.
+    /// The row under the chips: one format, one colour label, and the thumbnail size.
     pub(crate) fn search_options(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let theme = &self.theme;
         let search = &self.grid_menu.search;
@@ -103,6 +104,15 @@ impl Browser {
             pill(label_name(label), search.label == Some(label), theme)
                 .on_click(cx.listener(move |this, _, _, cx| this.keep_label(Some(label), cx)))
         });
+        let size_chips = TileSize::ALL.map(|size| {
+            pill(size.name(), self.tile_size == size, theme).on_click(cx.listener(
+                move |this, _, _, cx| {
+                    this.tile_size = size;
+                    this.save_setting(|settings| settings.thumbnail_size = Some(size.edge()));
+                    cx.notify();
+                },
+            ))
+        });
         Some(
             div()
                 .id("grid-search-options")
@@ -119,7 +129,9 @@ impl Browser {
                 .children(format_chips.into_iter().flatten())
                 .child(heading("Color label"))
                 .child(all_labels)
-                .children(label_chips),
+                .children(label_chips)
+                .child(heading("Thumbnails"))
+                .children(size_chips),
         )
     }
 }

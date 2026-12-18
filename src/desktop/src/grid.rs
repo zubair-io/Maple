@@ -17,7 +17,42 @@ use crate::{
 
 /// PhotoGrid.swift on the Mac: adaptive columns at least 180 pt wide, 4 pt apart,
 /// inside 8 pt of padding; ThumbnailImage clips each square to a 4 pt radius.
-const MIN_COLUMN: f32 = 180.0;
+/// The narrowest a tile may be, as the Windows app's three thumbnail sizes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TileSize {
+    Small,
+    Medium,
+    Large,
+}
+
+impl TileSize {
+    pub const ALL: [Self; 3] = [Self::Small, Self::Medium, Self::Large];
+
+    pub fn edge(self) -> u32 {
+        match self {
+            Self::Small => 128,
+            Self::Medium => 180,
+            Self::Large => 240,
+        }
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Small => "Small",
+            Self::Medium => "Medium",
+            Self::Large => "Large",
+        }
+    }
+
+    /// The size a saved edge stands for; an edge between two sizes is the nearer one.
+    pub fn of(edge: Option<u32>) -> Self {
+        match edge {
+            Some(edge) if edge <= 150 => Self::Small,
+            Some(edge) if edge >= 210 => Self::Large,
+            _ => Self::Medium,
+        }
+    }
+}
 const GAP: f32 = 4.0;
 const PADDING: f32 = 8.0;
 const TILE_RADIUS: f32 = 4.0;
@@ -35,10 +70,11 @@ pub struct Layout {
     pub gap: f32,
 }
 
-/// As many columns of at least `MIN_COLUMN` as fit, each stretched to fill the row,
+/// As many columns of at least the tile size as fit, each stretched to fill the row,
 /// like SwiftUI's `GridItem(.adaptive(minimum: 180), spacing: 4)`.
-pub fn layout(width: f32) -> Layout {
-    let columns = (((width + GAP) / (MIN_COLUMN + GAP)).floor() as usize).max(1);
+pub fn layout(width: f32, size: TileSize) -> Layout {
+    let floor = size.edge() as f32;
+    let columns = (((width + GAP) / (floor + GAP)).floor() as usize).max(1);
     let tile = ((width - GAP * (columns - 1) as f32) / columns as f32).floor();
     Layout {
         columns,
@@ -55,7 +91,7 @@ impl Browser {
             0.0
         };
         let width = f32::from(window.viewport_size().width) - sidebar - PADDING * 2.0;
-        let Layout { columns, tile, gap } = layout(width);
+        let Layout { columns, tile, gap } = layout(width, self.tile_size);
         self.columns = columns;
         self.drive_bench(window, cx);
         let now = Instant::now();
@@ -357,14 +393,24 @@ impl Browser {
 
 #[cfg(test)]
 mod tests {
-    use super::layout;
+    use super::{layout, TileSize};
 
     #[test]
     fn columns_match_the_mac_apps_adaptive_grid() {
-        let mac_window = layout(1280.0 - 220.0 - 16.0);
+        let mac_window = layout(1280.0 - 220.0 - 16.0, TileSize::Medium);
         assert_eq!(mac_window.columns, 5);
         assert!((mac_window.tile - 205.0).abs() < 1.0);
-        assert_eq!(layout(180.0).columns, 1);
-        assert_eq!(layout(100.0).columns, 1);
+        assert_eq!(layout(180.0, TileSize::Medium).columns, 1);
+        assert_eq!(layout(100.0, TileSize::Medium).columns, 1);
+    }
+
+    #[test]
+    fn a_smaller_tile_fits_more_columns_and_a_saved_edge_finds_its_size() {
+        let columns = TileSize::ALL.map(|size| layout(1044.0, size).columns);
+        assert_eq!(columns, [7, 5, 4]);
+        assert_eq!(TileSize::of(None), TileSize::Medium);
+        for size in TileSize::ALL {
+            assert_eq!(TileSize::of(Some(size.edge())), size);
+        }
     }
 }
