@@ -24,6 +24,7 @@ mod header;
 pub mod histogram;
 pub mod history;
 mod hsl;
+mod lens;
 mod panel;
 pub(crate) mod pointer;
 mod profile;
@@ -365,6 +366,7 @@ impl Editor {
         let raster = session.source.raw.is_none();
         (!white_balance || session.white_balance.is_some())
             && !(raster && matches!(control, Control::Contrast | Control::Whites))
+            && (control.group() != Group::Lens || lens::scales(session, control))
     }
 
     /// Moves a slider; the canvas follows at once and the sidecar when the drag ends.

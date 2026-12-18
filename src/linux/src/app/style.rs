@@ -142,7 +142,7 @@ pub(super) fn tool_button(ui: &mut egui::Ui, group: &mut Group, item: Group) -> 
             );
             ui.painter().circle_stroke(center, 3.0, stroke);
         }
-        Group::Detail => {
+        Group::Detail | Group::Lens => {
             let points = [
                 center + egui::vec2(-9.0, 5.0),
                 center + egui::vec2(-5.0, 5.0),

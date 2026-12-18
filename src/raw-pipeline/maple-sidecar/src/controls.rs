@@ -14,6 +14,7 @@ pub enum Group {
     Hsl,
     Grade,
     Curve,
+    Lens,
 }
 
 macro_rules! controls {
@@ -57,6 +58,24 @@ controls!(
     (NrLuminance, nr_luminance, "Luminance noise", Detail),
     (NrColor, nr_color, "Color noise", Detail),
     (FilmStrength, film_strength, "Strength", Film),
+    (
+        LensDistortion,
+        lens_correction_distortion,
+        "Distortion",
+        Lens
+    ),
+    (
+        LensChromaticAberration,
+        lens_correction_ca,
+        "Chromatic aberration",
+        Lens
+    ),
+    (
+        LensVignetting,
+        lens_correction_vignetting,
+        "Vignetting",
+        Lens
+    ),
     (
         ParametricHighlights,
         parametric_highlights,

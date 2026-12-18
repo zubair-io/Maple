@@ -56,6 +56,7 @@ icons!(
     "colorize",
     "search",
     "style",
+    "photo_camera",
 );
 
 pub struct Icons;
