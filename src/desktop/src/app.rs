@@ -68,6 +68,7 @@ pub struct Browser {
     pub(crate) tree: FolderTree,
     pub(crate) sidebar_visible: bool,
     pub(crate) stack_pairs: bool,
+    pub(crate) tile_size: crate::grid::TileSize,
     /// Fit each photo inside its square instead of filling (cropping) it.
     pub(crate) fit: bool,
     pub(crate) select_mode: bool,
@@ -184,6 +185,7 @@ impl Browser {
             tree: FolderTree::with_roots(saved.folders),
             sidebar_visible: saved.sidebar_visible.unwrap_or(true),
             stack_pairs: saved.stack_raw_jpeg.unwrap_or(true),
+            tile_size: crate::grid::TileSize::of(saved.thumbnail_size),
             fit: false,
             select_mode: false,
             viewer: Viewer::new(saved.preview_info_open.unwrap_or(true)),
