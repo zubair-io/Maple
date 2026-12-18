@@ -16,6 +16,7 @@ use serde_json::Value;
 
 const SCHEMA_VERSION: u32 = 1;
 const NAME_MAX: usize = 120;
+const IMPORT_LIMIT: u64 = 4 * 1024 * 1024;
 const BUILT_IN: &str = include_str!(
     "../../apple/Packages/MapleCore/Sources/MapleRender/Resources/builtin-presets.json"
 );
@@ -44,6 +45,7 @@ pub(crate) enum Refusal {
     Nothing,
     Taken(String),
     BuiltIn(String),
+    Unreadable,
     Disk(String),
 }
 
@@ -63,6 +65,7 @@ impl std::fmt::Display for Refusal {
             Refusal::BuiltIn(name) => {
                 write!(f, "\u{201c}{name}\u{201d} is a built-in preset name.")
             }
+            Refusal::Unreadable => f.write_str("That file is not a Maple preset."),
             Refusal::Disk(error) => f.write_str(error),
         }
     }
@@ -229,38 +232,96 @@ pub(crate) fn saved(folder: &Path) -> Vec<Preset> {
     presets
 }
 
+fn free_name(folder: &Path, raw_name: &str, except: Option<&str>) -> Result<String, Refusal> {
+    let name = normalized_name(raw_name).ok_or(Refusal::Name)?;
+    let same = |preset: &Preset| preset.name.to_lowercase() == name.to_lowercase();
+    if built_ins().iter().any(same) {
+        return Err(Refusal::BuiltIn(name));
+    }
+    let taken = saved(folder)
+        .iter()
+        .any(|preset| Some(preset.id.as_str()) != except && same(preset));
+    if taken {
+        return Err(Refusal::Taken(name));
+    }
+    Ok(name)
+}
+
+fn disk(error: std::io::Error) -> Refusal {
+    Refusal::Disk(error.to_string())
+}
+
+fn written(preset: &Preset, file: &Path) -> Result<(), Refusal> {
+    let folder = file.parent().unwrap_or(Path::new("."));
+    let json = serde_json::to_string_pretty(preset).map_err(|error| disk(error.into()))?;
+    fs::create_dir_all(folder).map_err(disk)?;
+    let mut staged = tempfile::NamedTempFile::new_in(folder).map_err(disk)?;
+    staged.write_all(json.as_bytes()).map_err(disk)?;
+    staged
+        .persist(file)
+        .map(|_| ())
+        .map_err(|error| disk(error.error))
+}
+
+fn kept(folder: &Path, preset: Preset) -> Result<Preset, Refusal> {
+    if preset.fields.is_empty() {
+        return Err(Refusal::Nothing);
+    }
+    written(&preset, &folder.join(format!("{}.json", preset.id)))?;
+    Ok(preset)
+}
+
 pub(crate) fn save(
     folder: &Path,
     raw_name: &str,
     fields: BTreeMap<String, Value>,
 ) -> Result<Preset, Refusal> {
-    let name = normalized_name(raw_name).ok_or(Refusal::Name)?;
-    if fields.is_empty() {
-        return Err(Refusal::Nothing);
-    }
-    let same = |preset: &Preset| preset.name.to_lowercase() == name.to_lowercase();
-    if built_ins().iter().any(same) {
-        return Err(Refusal::BuiltIn(name));
-    }
-    if saved(folder).iter().any(same) {
-        return Err(Refusal::Taken(name));
-    }
     let preset = Preset {
         id: uuid::Uuid::new_v4().to_string(),
         schema_version: SCHEMA_VERSION,
-        name,
+        name: free_name(folder, raw_name, None)?,
         fields,
         extra: BTreeMap::new(),
         built_in: false,
     };
-    let disk = |error: std::io::Error| Refusal::Disk(error.to_string());
-    let json = serde_json::to_string_pretty(&preset).map_err(|error| disk(error.into()))?;
-    fs::create_dir_all(folder).map_err(disk)?;
-    let mut file = tempfile::NamedTempFile::new_in(folder).map_err(disk)?;
-    file.write_all(json.as_bytes()).map_err(disk)?;
-    file.persist(folder.join(format!("{}.json", preset.id)))
-        .map_err(|error| disk(error.error))?;
-    Ok(preset)
+    kept(folder, preset)
+}
+
+pub(crate) fn rename(folder: &Path, id: &str, raw_name: &str) -> Result<Preset, Refusal> {
+    let current = saved(folder)
+        .into_iter()
+        .find(|preset| preset.id == id)
+        .ok_or(Refusal::Unreadable)?;
+    let name = free_name(folder, raw_name, Some(id))?;
+    kept(folder, Preset { name, ..current })
+}
+
+/// Takes a preset document from anywhere into the store under a fresh id, as a saved
+/// preset whatever the file says of itself.
+pub(crate) fn imported(folder: &Path, file: &Path) -> Result<Preset, Refusal> {
+    let size = fs::metadata(file).map_err(disk)?.len();
+    if size > IMPORT_LIMIT {
+        return Err(Refusal::Unreadable);
+    }
+    let read: Preset = serde_json::from_str(&fs::read_to_string(file).map_err(disk)?)
+        .map_err(|_| Refusal::Unreadable)?;
+    if !read.fields.values().all(scalar) {
+        return Err(Refusal::Unreadable);
+    }
+    let name = free_name(folder, &read.name, None)?;
+    kept(
+        folder,
+        Preset {
+            id: uuid::Uuid::new_v4().to_string(),
+            name,
+            built_in: false,
+            ..read
+        },
+    )
+}
+
+pub(crate) fn exported(preset: &Preset, file: &Path) -> Result<(), Refusal> {
+    written(preset, file)
 }
 
 pub(crate) fn delete(folder: &Path, id: &str) -> Result<(), String> {
@@ -389,5 +450,49 @@ mod tests {
         let again: Value = serde_json::from_str(&serde_json::to_string(&read[0]).unwrap()).unwrap();
         assert_eq!(again, serde_json::from_str::<Value>(&document).unwrap());
         assert!(delete(folder.path(), "../outside").is_err());
+    }
+
+    #[test]
+    fn a_rename_keeps_the_file_and_refuses_a_name_in_use() {
+        let folder = tempfile::tempdir().unwrap();
+        let warm = save(folder.path(), "Warm", fields(r#"{"exposure": 0.5}"#)).unwrap();
+        save(folder.path(), "Cool", fields(r#"{"exposure": -0.5}"#)).unwrap();
+        assert_eq!(
+            rename(folder.path(), &warm.id, "cool"),
+            Err(Refusal::Taken("cool".to_owned()))
+        );
+        let renamed = rename(folder.path(), &warm.id, " Warmer ").unwrap();
+        assert_eq!(
+            (renamed.id.as_str(), renamed.name.as_str()),
+            (warm.id.as_str(), "Warmer")
+        );
+        assert_eq!(
+            rename(folder.path(), &warm.id, "warmer").unwrap().name,
+            "warmer"
+        );
+        assert_eq!(saved(folder.path()).len(), 2);
+    }
+
+    #[test]
+    fn an_exported_preset_imports_under_a_new_id_with_its_unknown_keys() {
+        let folder = tempfile::tempdir().unwrap();
+        let elsewhere = tempfile::tempdir().unwrap();
+        let file = elsewhere.path().join("Warm.json");
+        let warm = Preset {
+            extra: fields(r#"{"author": "someone"}"#),
+            ..save(folder.path(), "Warm", fields(r#"{"exposure": 0.5}"#)).unwrap()
+        };
+        exported(&warm, &file).unwrap();
+        assert_eq!(
+            imported(folder.path(), &file),
+            Err(Refusal::Taken("Warm".to_owned()))
+        );
+        delete(folder.path(), &warm.id).unwrap();
+        let back = imported(folder.path(), &file).unwrap();
+        assert_ne!(back.id, warm.id);
+        assert_eq!((&back.fields, &back.extra), (&warm.fields, &warm.extra));
+        assert_eq!(saved(folder.path()), vec![back]);
+        fs::write(&file, "not a preset").unwrap();
+        assert_eq!(imported(folder.path(), &file), Err(Refusal::Unreadable));
     }
 }
