@@ -33,6 +33,8 @@ pub struct Tiles {
     /// The budget drops evicted values; the window still has to free their GPU copies.
     images: HashMap<usize, Arc<RenderImage>>,
     failed: HashSet<usize>,
+    /// Shown tiles whose photo changed: they stay up until their replacement arrives.
+    stale: HashSet<usize>,
     /// The grid positions and the filter order last asked for.
     wanted: Option<(Range<usize>, Arc<[usize]>)>,
     produced: usize,
@@ -81,6 +83,7 @@ impl Tiles {
             pack,
             images: HashMap::new(),
             failed: HashSet::new(),
+            stale: HashSet::new(),
             wanted: None,
             produced: 0,
         }
@@ -110,7 +113,10 @@ impl Tiles {
         let evicted = self.budget.set_pins(GRID, order.iter().copied());
         let wanted: Vec<usize> = order
             .into_iter()
-            .filter(|index| self.budget.peek(index).is_none() && !self.failed.contains(index))
+            .filter(|index| {
+                let missing = self.budget.peek(index).is_none() || self.stale.contains(index);
+                missing && !self.failed.contains(index)
+            })
             .collect();
         self.loader.set_wanted(wanted);
         self.forget(evicted)
@@ -119,20 +125,35 @@ impl Tiles {
     /// Moves finished tiles into the budget; returns the images it evicted, for the window to free.
     pub fn settle(&mut self) -> Vec<Arc<RenderImage>> {
         let mut evicted = Vec::new();
+        let mut replaced = Vec::new();
         for delivery in self.loader.drain() {
             self.produced += 1;
             match delivery.value {
                 Some(pixels) => {
                     let bytes = pixels.bytes();
-                    self.images.insert(delivery.key, pixels.image.clone());
+                    self.stale.remove(&delivery.key);
+                    replaced.extend(self.images.insert(delivery.key, pixels.image.clone()));
                     evicted.extend(self.budget.insert(delivery.key, pixels, bytes));
                 }
+                None if self.stale.remove(&delivery.key) => {}
                 None => {
                     self.failed.insert(delivery.key);
                 }
             }
         }
-        self.forget(evicted)
+        replaced.extend(self.forget(evicted));
+        replaced
+    }
+
+    /// Loads `index` again because its photo or its edits changed; what is shown stays
+    /// until the new tile arrives.
+    pub fn renew(&mut self, index: usize) {
+        self.failed.remove(&index);
+        if self.budget.peek(&index).is_some() {
+            self.stale.insert(index);
+        }
+        self.loader.forget(&index);
+        self.wanted = None;
     }
 
     /// Evicted tiles may load again when scrolled back to.

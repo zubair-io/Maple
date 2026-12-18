@@ -78,6 +78,7 @@ impl Browser {
             self.return_to_preview(cx);
             if let Some(index) = self.selection.cursor() {
                 self.develop_preview(index, window, cx);
+                self.renew_tiles(index);
             }
         }
         cx.notify();

@@ -45,6 +45,15 @@ impl Browser {
             .is_some_and(|culling| culling.edited)
     }
 
+    /// The grid tiles of every photo sharing `index`'s sidecar load again.
+    pub(crate) fn renew_tiles(&mut self, index: usize) {
+        let sidecar = self.photos.get(index).and_then(Photo::sidecar_target);
+        let backed = sidecar.map_or_else(Vec::new, |sidecar| self.backed_by(&sidecar).to_vec());
+        if let Some(tiles) = self.tiles.as_mut() {
+            backed.into_iter().for_each(|index| tiles.renew(index));
+        }
+    }
+
     /// Develops the photo Preview is on when it has edits, and shows that in place of
     /// what is up. Whatever was read at full size for zooming is read again.
     pub(crate) fn develop_preview(
