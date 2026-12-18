@@ -239,3 +239,33 @@ fn a_field_maple_does_not_model_survives_edits_to_the_other_masks() {
         "a new mask takes nothing from a deleted one"
     );
 }
+
+#[test]
+fn an_empty_self_closing_list_takes_new_masks_inside_it() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("empty.xmp");
+    std::fs::write(
+        &path,
+        r#"<x:xmpmeta xmlns:x="adobe:ns:meta/">
+  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+    <rdf:Description rdf:about=""
+      xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/">
+      <crs:GradientBasedCorrections><rdf:Seq/></crs:GradientBasedCorrections>
+      <crs:CircularGradientBasedCorrections>
+        <rdf:Seq/>
+      </crs:CircularGradientBasedCorrections>
+    </rdf:Description>
+  </rdf:RDF>
+</x:xmpmeta>
+"#,
+    )
+    .unwrap();
+    let (mut store, mut doc) = SidecarStore::open_sidecar(path.clone()).unwrap();
+    assert!(doc.model.local_adjustments.is_empty());
+    doc.model.local_adjustments = layers();
+    store.save(&doc).unwrap();
+    let (_, reopened) = SidecarStore::open_sidecar(path.clone()).unwrap();
+    assert_eq!(reopened.model.local_adjustments, layers());
+    let xml = std::fs::read_to_string(&path).unwrap();
+    assert!(!xml.contains("<rdf:Seq/>"));
+}

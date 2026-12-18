@@ -314,7 +314,12 @@ fn rewritten(
                 .containers
                 .iter()
                 .position(|container| *container == name)?;
-            let sequence = element.children().find(|child| child.is_element());
+            // An empty self-closing list has no inside to write into; its container is
+            // written anew instead.
+            let sequence = element
+                .children()
+                .find(|child| child.is_element())
+                .filter(|sequence| !source[sequence.range()].ends_with("/>"));
             let items: Vec<Range<usize>> = sequence
                 .iter()
                 .flat_map(|sequence| sequence.children())

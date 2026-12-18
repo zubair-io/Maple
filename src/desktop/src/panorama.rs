@@ -57,18 +57,61 @@ pub(crate) fn frames<'a>(photos: impl IntoIterator<Item = &'a Photo>) -> Vec<Pat
     frames.into_iter().map(|photo| photo.path.clone()).collect()
 }
 
-/// `<first frame>-pano.png` beside the first frame, numbered when that name is taken.
-pub(crate) fn output(first: &Path) -> PathBuf {
-    let folder = first.parent().unwrap_or(Path::new("."));
+const NAMES_TRIED: usize = 1000;
+
+/// `<first frame>-pano.png` beside the first frame, then numbered names.
+fn names(first: &Path) -> impl Iterator<Item = PathBuf> {
+    let folder = first.parent().unwrap_or(Path::new(".")).to_owned();
     let stem = first
         .file_stem()
         .map(|stem| stem.to_string_lossy().into_owned())
         .unwrap_or_default();
     std::iter::once(format!("{stem}-pano.png"))
-        .chain((2..).map(|copy| format!("{stem}-pano-{copy}.png")))
-        .map(|name| folder.join(name))
-        .find(|candidate| !candidate.exists())
-        .unwrap_or_else(|| folder.join(format!("{stem}-pano.png")))
+        .chain((2..).map(move |copy| format!("{stem}-pano-{copy}.png")))
+        .map(move |name| folder.join(name))
+        .take(NAMES_TRIED)
+}
+
+/// Whether `staged` now also stands at `name`; false when the name was already taken.
+fn claimed(staged: &Path, name: &Path) -> std::io::Result<bool> {
+    let taken = |error: &std::io::Error| error.kind() == std::io::ErrorKind::AlreadyExists;
+    match std::fs::hard_link(staged, name) {
+        Ok(()) => return Ok(true),
+        Err(error) if taken(&error) => return Ok(false),
+        // A volume without hard links: copy into a file only this call can have made.
+        Err(_) => {}
+    }
+    let mut copy = match std::fs::File::options()
+        .write(true)
+        .create_new(true)
+        .open(name)
+    {
+        Ok(copy) => copy,
+        Err(error) if taken(&error) => return Ok(false),
+        Err(error) => return Err(error),
+    };
+    let copied = std::fs::File::open(staged)
+        .and_then(|mut whole| std::io::copy(&mut whole, &mut copy))
+        .and_then(|_| copy.sync_all());
+    if let Err(error) = copied {
+        let _ = std::fs::remove_file(name);
+        return Err(error);
+    }
+    Ok(true)
+}
+
+/// Gives the finished file the first name nothing holds, create-only, so a file that
+/// took a name while the frames were stitching is never replaced.
+fn published(staged: &Path, first: &Path) -> Result<PathBuf, String> {
+    let placed = names(first)
+        .find_map(|name| match claimed(staged, &name) {
+            Ok(true) => Some(Ok(name)),
+            Ok(false) => None,
+            Err(error) => Some(Err(error.to_string())),
+        })
+        .unwrap_or_else(|| Err("Every panorama name in this folder is taken".to_owned()));
+    let _ = std::fs::remove_file(staged);
+    placed
 }
 
 fn refusal(error: StitchError) -> String {
@@ -107,7 +150,8 @@ pub(crate) fn stitch(
     cancel: &AtomicBool,
 ) -> Result<PathBuf, String> {
     let first = frames.first().ok_or("No frames to merge")?;
-    let written = output(first);
+    let folder = first.parent().unwrap_or(Path::new("."));
+    let staged = folder.join(format!(".{}.pano", uuid::Uuid::new_v4()));
     let options = StitchOptions {
         retention: choices.retention,
         local_align: choices.local_align,
@@ -117,7 +161,7 @@ pub(crate) fn stitch(
     };
     let mut sink = PngCanvasSink::new(
         Some(DisplayPng {
-            path: written.clone(),
+            path: staged.clone(),
             meta: metadata(first),
             sidecars: false,
         }),
@@ -128,7 +172,7 @@ pub(crate) fn stitch(
     })
     .map_err(refusal)?;
     sink.finish().map_err(|error| error.to_string())?;
-    Ok(written)
+    published(&staged, first)
 }
 
 #[cfg(test)]
@@ -156,13 +200,26 @@ mod tests {
     }
 
     #[test]
-    fn the_panorama_takes_a_name_nothing_holds() {
+    fn the_panorama_takes_a_name_nothing_holds_and_replaces_none() {
         let folder = tempfile::tempdir().unwrap();
         let first = folder.path().join("IMG_0001.dng");
-        assert_eq!(output(&first), folder.path().join("IMG_0001-pano.png"));
-        std::fs::write(folder.path().join("IMG_0001-pano.png"), b"").unwrap();
-        std::fs::write(folder.path().join("IMG_0001-pano-2.png"), b"").unwrap();
-        assert_eq!(output(&first), folder.path().join("IMG_0001-pano-3.png"));
+        let stage = |bytes: &[u8]| {
+            let staged = folder.path().join(".staged.pano");
+            std::fs::write(&staged, bytes).unwrap();
+            staged
+        };
+        let plain = folder.path().join("IMG_0001-pano.png");
+        assert_eq!(published(&stage(b"one"), &first).unwrap(), plain);
+        std::fs::write(folder.path().join("IMG_0001-pano-2.png"), b"theirs").unwrap();
+        let third = folder.path().join("IMG_0001-pano-3.png");
+        assert_eq!(published(&stage(b"two"), &first).unwrap(), third);
+        assert_eq!(std::fs::read(&plain).unwrap(), b"one");
+        assert_eq!(
+            std::fs::read(folder.path().join("IMG_0001-pano-2.png")).unwrap(),
+            b"theirs"
+        );
+        assert_eq!(std::fs::read(&third).unwrap(), b"two");
+        assert!(!folder.path().join(".staged.pano").exists());
     }
 
     #[test]
