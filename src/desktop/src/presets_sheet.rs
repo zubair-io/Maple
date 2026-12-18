@@ -36,9 +36,11 @@ impl Editor {
     /// Merges the preset into the open photo's settings as one undo step. False when it
     /// names nothing this app can apply.
     fn apply_preset(&mut self, preset: &Preset) -> bool {
-        let merged = self
-            .session()
-            .and_then(|session| presets::applied(&session.document.model, &preset.fields));
+        let merged = self.session().and_then(|session| {
+            presets::applied(&session.document.model, &preset.fields, |control| {
+                self.enabled(control)
+            })
+        });
         match merged {
             Some(model) => {
                 self.replace_model(model);

@@ -131,10 +131,12 @@ pub(crate) fn captured(model: &AdjustmentModel) -> BTreeMap<String, Value> {
 }
 
 /// The model with the preset's fields merged in, or None when it names nothing this
-/// app can apply. Numbers are clamped to the field's range.
+/// app can apply to this photo. Numbers are clamped to the field's range, and a control
+/// the photo does not `take` keeps its value.
 pub(crate) fn applied(
     model: &AdjustmentModel,
     fields: &BTreeMap<String, Value>,
+    takes: impl Fn(Control) -> bool,
 ) -> Option<AdjustmentModel> {
     let mut merged = model.clone();
     let mut count = 0;
@@ -143,6 +145,7 @@ pub(crate) fn applied(
             .iter()
             .find(|control| control.name() == name.as_str());
         let took = match (control, name.as_str(), value) {
+            (Some(control), _, _) if !takes(*control) => false,
             (Some(control), _, Value::Number(number)) => number
                 .as_f64()
                 .filter(|number| number.is_finite())
@@ -291,7 +294,8 @@ mod tests {
         assert!(built_ins().iter().all(|preset| preset.built_in));
         assert!(built_ins().iter().all(|preset| applied(
             &AdjustmentModel::default(),
-            &preset.fields
+            &preset.fields,
+            |_| true
         )
         .is_some()));
     }
@@ -323,14 +327,26 @@ mod tests {
         let merged = applied(
             &model,
             &fields(r#"{"contrast":500,"profile":"Neutral","from_the_future":1,"saturation":"x"}"#),
+            |_| true,
         )
         .unwrap();
         assert_eq!(merged.exposure, 1.0);
         assert_eq!(merged.contrast, 100.0);
         assert_eq!(merged.profile, Profile::Neutral);
         assert_eq!(merged.saturation, model.saturation);
-        assert_eq!(applied(&model, &fields(r#"{"from_the_future":1}"#)), None);
-        assert_eq!(applied(&model, &fields(r#"{"profile":"Vivid"}"#)), None);
+        let nothing = |json| applied(&model, &fields(json), |_| true);
+        assert_eq!(nothing(r#"{"from_the_future":1}"#), None);
+        assert_eq!(nothing(r#"{"profile":"Vivid"}"#), None);
+    }
+
+    #[test]
+    fn a_control_the_photo_does_not_take_keeps_its_value() {
+        let model = AdjustmentModel::default();
+        let raster = |control| control != Control::Contrast;
+        let merged = applied(&model, &fields(r#"{"contrast":40,"exposure":0.5}"#), raster).unwrap();
+        assert_eq!(merged.contrast, model.contrast);
+        assert_eq!(merged.exposure, 0.5);
+        assert_eq!(applied(&model, &fields(r#"{"contrast":40}"#), raster), None);
     }
 
     #[test]
