@@ -341,6 +341,16 @@ impl Browser {
         .collect()
     }
 
+    pub(crate) fn set_tile_size(&mut self, size: TileSize, cx: &mut Context<Self>) {
+        self.tile_size = size;
+        self.save_setting(|settings| settings.thumbnail_size = Some(size.edge()));
+        cx.notify();
+    }
+
+    pub(crate) fn step_tile_size(&mut self, larger: bool, cx: &mut Context<Self>) {
+        self.set_tile_size(self.tile_size.stepped(larger), cx);
+    }
+
     fn view_rows(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = &self.theme;
         let sorts = Sort::ALL.map(|sort| {
@@ -353,23 +363,19 @@ impl Browser {
             )
         });
         let sizes = TileSize::ALL.map(|size| {
+            let keys = match size {
+                TileSize::Small => commands::Key::Primary("-").shown(),
+                TileSize::Medium => String::new(),
+                TileSize::Large => commands::Key::Primary("=").shown(),
+            };
             self.menu_row(
                 size.name(),
-                "",
+                keys,
                 Some(self.tile_size == size),
                 cx,
-                move |this, _, _| {
-                    this.tile_size = size;
-                    this.save_setting(|settings| settings.thumbnail_size = Some(size.edge()));
-                },
+                move |this, _, cx| this.set_tile_size(size, cx),
             )
         });
-        let tiles =
-            [("Fill the tile", false), ("Show the whole photo", true)].map(|(label, fit)| {
-                self.menu_row(label, "", Some(self.fit == fit), cx, move |this, _, _| {
-                    this.fit = fit
-                })
-            });
         let views = [("Grid", false), ("List", true)].map(|(label, list)| {
             self.menu_row(
                 label,
@@ -388,8 +394,6 @@ impl Browser {
             .chain(sorts)
             .chain(std::iter::once(section("Size", theme)))
             .chain(sizes)
-            .chain(std::iter::once(section("Tiles", theme)))
-            .chain(tiles)
             .collect()
     }
 

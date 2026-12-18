@@ -355,7 +355,13 @@ impl Browser {
             .into_any_element()
     }
 
+    /// The Zoom keys size the grid's tiles in Browse and zoom the photo everywhere else.
     pub(crate) fn zoom_actions(&self, root: gpui::Div, cx: &mut Context<Self>) -> gpui::Div {
+        if self.mode == Mode::Browse {
+            return root
+                .on_action(cx.listener(|this, _: &ZoomIn, _, cx| this.step_tile_size(true, cx)))
+                .on_action(cx.listener(|this, _: &ZoomOut, _, cx| this.step_tile_size(false, cx)));
+        }
         root.on_action(cx.listener(|this, _: &ZoomToFit, w, cx| this.zoom_to_fit(w, cx)))
             .on_action(cx.listener(|this, _: &ActualSize, w, cx| this.zoom_to_actual(w, cx)))
             .on_action(cx.listener(|this, _: &ZoomIn, w, cx| this.zoom_in(w, cx)))

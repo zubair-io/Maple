@@ -68,7 +68,6 @@ pub struct Browser {
     pub(crate) stack_pairs: bool,
     pub(crate) tile_size: crate::grid::TileSize,
     /// Fit each photo inside its square instead of filling (cropping) it.
-    pub(crate) fit: bool,
     pub(crate) select_mode: bool,
     pub(crate) viewer: Viewer,
     pub(crate) editor: Option<crate::editor::Editor>,
@@ -184,7 +183,6 @@ impl Browser {
             sidebar_visible: saved.sidebar_visible.unwrap_or(true),
             stack_pairs: saved.stack_raw_jpeg.unwrap_or(true),
             tile_size: crate::grid::TileSize::of(saved.thumbnail_size),
-            fit: false,
             select_mode: false,
             viewer: Viewer::new(saved.preview_info_open.unwrap_or(false)),
             editor: None,
@@ -534,9 +532,7 @@ impl Render for Browser {
             .map(|root| self.slider_keys(root, cx))
             .map(|root| self.drop_target(root, cx))
             .map(|root| self.drag_out(root, cx))
-            .when(self.mode != Mode::Browse, |root| {
-                self.zoom_actions(root, cx)
-            })
+            .map(|root| self.zoom_actions(root, cx))
             .on_action(
                 cx.listener(|this, _: &OpenFolder, window, cx| this.prompt_for_folder(window, cx)),
             )
