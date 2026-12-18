@@ -164,7 +164,9 @@ pub(crate) fn relocate(
         Collision::Fail => places.plan(name, false)?,
         Collision::Replace => places.plan(name, true)?,
     };
-    carry(source, mode, &plan)
+    let moved = carry(source, mode, &plan)?;
+    crate::shared_thumbs::relocated(source, mode, &moved.photo);
+    Ok(moved)
 }
 
 /// `name`, then `stem.1.ext`, `stem.2.ext` and on, as the Mac's `CollisionResolver` counts.

@@ -12,12 +12,12 @@ use crate::{
     edited_preview, export,
     library::Photo,
     pixels::{self, Pixels},
+    shared_thumbs::{self, Inputs},
 };
 
 const JPEG_QUALITY: u8 = 85;
-// Entries kept before edited photos were developed hold the camera's rendering under the
-// earlier name, so the name moved on.
-const VARIANT: &str = "desktop-grid-480-developed";
+// Earlier names held 480 px tiles, some of them the camera's rendering of an edited photo.
+const VARIANT: &str = "desktop-grid-512";
 static DEVELOPING: Mutex<()> = Mutex::new(());
 
 fn modified_ns(path: &Path) -> Option<i128> {
@@ -42,28 +42,37 @@ fn decode(jpeg: &[u8]) -> Option<RgbImage> {
         .map(|decoded| decoded.into_rgb8())
 }
 
-/// A pack miss renders from the original and stores the result; a pack that can't be written still shows the tile.
+/// A pack miss reads the shared thumbnail, else renders from the original and publishes it;
+/// a pack or a folder that can't be written still shows the tile.
 pub fn thumbnail(photo: &Photo, pack: Option<&Mutex<ThumbPack>>) -> Result<Pixels, String> {
-    let Some(pack) = pack else {
-        return rendered(photo).map(|(rgb, _)| pixels::gpu_ready(rgb));
-    };
     let key = key(photo);
-    let packed = pack
-        .lock()
-        .unwrap_or_else(PoisonError::into_inner)
-        .get(&key);
+    let packed = pack.and_then(|pack| {
+        pack.lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(&key)
+    });
     if let Some(rgb) = packed.as_deref().and_then(decode) {
         return Ok(pixels::gpu_ready(rgb));
     }
-    let (rgb, keeps) = rendered(photo)?;
-    if let Some(jpeg) = keeps
-        .then(|| raw_core::jpeg::encode(rgb.width(), rgb.height(), rgb.as_raw(), JPEG_QUALITY))
-        .and_then(Result::ok)
-    {
-        let _ = pack
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .put(&key, &jpeg);
+    let inputs = Inputs::of(photo);
+    let shared = shared_thumbs::read_fresh(photo, inputs);
+    let publishes = shared.is_none();
+    let (rgb, keeps) = match shared {
+        Some(rgb) => (rgb, true),
+        None => rendered(photo)?,
+    };
+    if keeps {
+        if let Some((pack, jpeg)) = pack
+            .zip(raw_core::jpeg::encode(rgb.width(), rgb.height(), rgb.as_raw(), JPEG_QUALITY).ok())
+        {
+            let _ = pack
+                .lock()
+                .unwrap_or_else(PoisonError::into_inner)
+                .put(&key, &jpeg);
+        }
+        if publishes {
+            shared_thumbs::publish(photo, inputs, &rgb);
+        }
     }
     Ok(pixels::gpu_ready(rgb))
 }

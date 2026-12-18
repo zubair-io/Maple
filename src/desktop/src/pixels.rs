@@ -27,7 +27,7 @@ use crate::{
 static LARGE_DECODES: Gate = Gate::new(4);
 
 /// Grid tiles are drawn at most ~240 logical px; 2x covers HiDPI.
-pub const THUMB_EDGE: u32 = 480;
+pub const THUMB_EDGE: u32 = crate::shared_thumbs::LONG_EDGE_PX;
 
 /// The Mac's display tier (#5432): Preview's still is made at the screen's resolution,
 /// within the sizes worth holding, so a fitted photo is sharp on a HiDPI display.
