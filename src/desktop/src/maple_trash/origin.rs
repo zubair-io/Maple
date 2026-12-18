@@ -20,7 +20,8 @@ fn record_of(trashed: &Path) -> PathBuf {
 
 /// Best effort: without the record a restore falls back to the photo's place in the trash.
 pub(super) fn record(trashed: &Path, original: &Path) {
-    let _ = fs::write(record_of(trashed), original.to_string_lossy().as_bytes());
+    let native: PathBuf = original.components().collect();
+    let _ = fs::write(record_of(trashed), native.to_string_lossy().as_bytes());
 }
 
 /// The recorded path under the saved folder. The record is a file on a drive anyone may
