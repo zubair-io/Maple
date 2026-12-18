@@ -37,6 +37,8 @@ mod maple_trash;
 pub mod open_with;
 mod outside_rename;
 mod overlays;
+mod panorama;
+mod panorama_sheet;
 mod photo_moving;
 mod photo_naming;
 pub mod pixels;

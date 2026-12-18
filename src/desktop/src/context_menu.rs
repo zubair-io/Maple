@@ -42,6 +42,7 @@ pub(crate) struct GridMenu {
     pub(crate) keywords: Option<crate::keywords_sheet::Keywords>,
     pub(crate) search: crate::search::Search,
     pub(crate) presets: Option<crate::presets_sheet::Presets>,
+    pub(crate) panorama: Option<crate::panorama_sheet::Merging>,
 }
 
 impl GridMenu {
@@ -57,6 +58,7 @@ impl GridMenu {
                 .keywords
                 .as_ref()
                 .is_some_and(|keywords| keywords.busy())
+            || self.panorama.as_ref().is_some_and(|merging| merging.busy())
             || self
                 .trash_browser
                 .as_ref()
@@ -75,6 +77,7 @@ impl GridMenu {
             || self.preferences.is_some()
             || self.keywords.is_some()
             || self.presets.is_some()
+            || self.panorama.is_some()
     }
 }
 

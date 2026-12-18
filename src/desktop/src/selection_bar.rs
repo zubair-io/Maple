@@ -1,7 +1,6 @@
 //! The Mac grid's bar under the photos in multi-select mode (`PanoSelectionBar`): Select
-//! All or Deselect All, how many are selected, Sync, Copy and Paste Settings, Export… and
-//! Batch Rename…. The Mac's other batch buttons (merge to panorama, metadata) open screens this shell
-//! doesn't have yet.
+//! All or Deselect All, how many are selected, Sync, Copy and Paste Settings, Export…,
+//! Keywords…, Merge to Panorama… and Batch Rename….
 use gpui::{accesskit::Role, div, prelude::*, px, Context, FontWeight, SharedString};
 
 use crate::{app::Browser, theme::ui_token, transfer_sheet};
@@ -146,6 +145,16 @@ impl Browser {
         .when(has_chosen, |button| {
             button.on_click(cx.listener(|this, _, window, cx| this.begin_keywords(window, cx)))
         });
+        let can_merge = self.can_merge_panorama();
+        let panorama = action(
+            "selection-bar-panorama",
+            crate::panorama_sheet::LABEL,
+            "Merge the selected RAW frames into a panorama".into(),
+            can_merge,
+        )
+        .when(can_merge, |button| {
+            button.on_click(cx.listener(|this, _, _, cx| this.begin_panorama(cx)))
+        });
         Some(
             div()
                 .flex_none()
@@ -178,6 +187,7 @@ impl Browser {
                         .child(paste)
                         .child(export)
                         .child(keywords)
+                        .child(panorama)
                         .child(batch_rename),
                 ),
         )

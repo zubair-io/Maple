@@ -520,6 +520,7 @@ impl Render for Browser {
                     || this.stop_keywords(window, cx)
                     || this.stop_search(window, cx)
                     || this.stop_presets(window, cx)
+                    || this.stop_panorama(window, cx)
                 {
                     return;
                 }
