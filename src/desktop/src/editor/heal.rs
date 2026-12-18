@@ -207,6 +207,7 @@ impl Editor {
 
     pub fn close_heal(&mut self) {
         self.heal.open = false;
+        self.masks.keyed = None;
         self.end_heal_gesture();
     }
 

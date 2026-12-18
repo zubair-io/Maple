@@ -21,7 +21,11 @@ fn nudged(control: Control, value: f32, key: &str) -> Option<f32> {
 }
 
 /// The slider Tab moves to from `from` among `sliders`, wrapping at either end.
-fn neighbour(sliders: &[Control], from: Option<Control>, back: bool) -> Option<Control> {
+pub(super) fn neighbour<T: Copy + PartialEq>(
+    sliders: &[T],
+    from: Option<T>,
+    back: bool,
+) -> Option<T> {
     let at = from.and_then(|from| sliders.iter().position(|slider| *slider == from));
     let next = match (at, back) {
         (None, false) => 0,
@@ -55,6 +59,9 @@ impl Editor {
 
     /// True when the key was a slider's.
     fn key_slider(&mut self, key: &str, back: bool) -> bool {
+        if self.masking() || self.healing() {
+            return self.key_tool_slider(key, back);
+        }
         if key == "tab" {
             self.keyed = neighbour(&self.shown_sliders(), self.keyed, back);
             return self.keyed.is_some();
@@ -103,7 +110,9 @@ impl Browser {
             if !KEYS.contains(&event.keystroke.key.as_str()) {
                 return;
             }
-            if let Some(editor) = this.editor.as_mut().filter(|editor| editor.keyed.is_some()) {
+            let keyed =
+                |editor: &&mut Editor| editor.keyed.is_some() || editor.masks.keyed.is_some();
+            if let Some(editor) = this.editor.as_mut().filter(keyed) {
                 editor.save();
                 cx.notify();
             }
@@ -145,6 +154,6 @@ mod tests {
             neighbour(&sliders, Some(Control::Exposure), true),
             Some(Control::Contrast)
         );
-        assert_eq!(neighbour(&[], None, false), None);
+        assert_eq!(neighbour::<Control>(&[], None, false), None);
     }
 }

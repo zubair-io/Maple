@@ -2,6 +2,7 @@
 //! Layers other hosts author (brushes, groups, people) are listed and their local
 //! sliders work; only gradients and ellipses can be added or reshaped here.
 mod handles;
+mod keys;
 mod overlay;
 mod panel;
 
@@ -104,6 +105,8 @@ pub struct Masks {
     pub open: bool,
     pub selected: Option<usize>,
     pub held: Option<Slide>,
+    /// The slider the arrow keys move.
+    pub keyed: Option<Slide>,
     pub grabbed: Option<handles::Handle>,
     tracks: Rc<RefCell<HashMap<Slide, Bounds<Pixels>>>>,
 }
@@ -200,6 +203,7 @@ impl Editor {
 
     pub fn close_masks(&mut self) {
         self.masks.open = false;
+        self.masks.keyed = None;
         self.end_mask_slide();
     }
 
