@@ -45,7 +45,7 @@ struct Destination {
 
 /// Every folder under `root`, parents before children, without hidden folders and
 /// without the moving folder's own subtree. Stops early once `stopped` is set.
-fn destinations(root: &Path, moving: &Path, stopped: &AtomicBool) -> Vec<Destination> {
+fn destinations(root: &Path, moving: Option<&Path>, stopped: &AtomicBool) -> Vec<Destination> {
     let mut found = Vec::new();
     let mut waiting = vec![(root.to_path_buf(), None::<PathBuf>, 0)];
     while let Some((folder, parent, depth)) = waiting.pop() {
@@ -54,7 +54,7 @@ fn destinations(root: &Path, moving: &Path, stopped: &AtomicBool) -> Vec<Destina
         }
         let children: Vec<PathBuf> = folders::subfolders(&folder)
             .into_iter()
-            .filter(|child| child != moving)
+            .filter(|child| Some(child.as_path()) != moving)
             .collect();
         found.push(Destination {
             name: name_of(&folder),
@@ -153,8 +153,10 @@ enum Phase {
     Picking(Picker),
 }
 
+/// What the sheet finds a place for: `folder` itself, or the selected photos inside it.
 pub(crate) struct FolderMoving {
     folder: PathBuf,
+    photos: bool,
     phase: Phase,
 }
 
@@ -165,17 +167,36 @@ impl Browser {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if let Some(root) = self.tree.root_of(folder).filter(|root| root != folder) {
+            self.find_destinations(folder, false, root, window, cx);
+        }
+    }
+
+    /// The same sheet for the selected photos, which may land in any folder of their root.
+    pub(crate) fn begin_photo_move(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(folder) = self.folder.clone() else {
+            return;
+        };
+        let root = self.tree.root_of(&folder).unwrap_or_else(|| folder.clone());
+        self.find_destinations(&folder, true, root, window, cx);
+    }
+
+    fn find_destinations(
+        &mut self,
+        folder: &Path,
+        photos: bool,
+        root: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let menu = &self.grid_menu;
         if menu.changing_files() || menu.folders.asking() {
             return;
         }
-        let Some(root) = self.tree.root_of(folder).filter(|root| root != folder) else {
-            return;
-        };
         let stopped = Arc::new(AtomicBool::new(false));
         let found = cx.background_executor().spawn({
-            let (moving, stopped) = (folder.to_path_buf(), stopped.clone());
-            async move { destinations(&root, &moving, &stopped) }
+            let (moving, stopped) = ((!photos).then(|| folder.to_path_buf()), stopped.clone());
+            async move { destinations(&root, moving.as_deref(), &stopped) }
         });
         let walk = cx.spawn_in(window, async move |this, cx| {
             let nodes = found.await;
@@ -199,6 +220,7 @@ impl Browser {
         });
         self.grid_menu.folders.moving = Some(FolderMoving {
             folder: folder.to_path_buf(),
+            photos,
             phase: Phase::Finding {
                 _walk: Finding {
                     stopped,
@@ -227,14 +249,24 @@ impl Browser {
         let chosen = match self.grid_menu.folders.moving.as_ref() {
             Some(FolderMoving {
                 folder,
+                photos,
                 phase: Phase::Picking(picker),
-            }) => picker.chosen.clone().map(|parent| (folder.clone(), parent)),
+            }) => picker
+                .chosen
+                .clone()
+                .map(|parent| (folder.clone(), *photos, parent)),
             _ => None,
         };
-        let Some((folder, parent)) = chosen else {
+        let Some((folder, photos, parent)) = chosen else {
             return;
         };
         self.stop_folder_moving(window, cx);
+        if photos {
+            if folder != parent {
+                self.relocate_chosen(crate::relocate::Transfer::Move, &parent, window, cx);
+            }
+            return;
+        }
         if folder.parent() == Some(parent.as_path()) || self.grid_menu.changing_files() {
             return;
         }
@@ -467,7 +499,7 @@ mod tests {
     fn the_tree_lists_parents_first_and_leaves_out_the_moving_folder() {
         let root = library();
         let moving = root.path().join("2025/maui");
-        let found = destinations(root.path(), &moving, &AtomicBool::new(false));
+        let found = destinations(root.path(), Some(&moving), &AtomicBool::new(false));
         let listed: Vec<(String, usize, bool)> = found
             .iter()
             .skip(1)
@@ -491,7 +523,7 @@ mod tests {
         let root = library();
         let found = destinations(
             root.path(),
-            &root.path().join("2024"),
+            Some(&root.path().join("2024")),
             &AtomicBool::new(true),
         );
         assert!(found.is_empty());
@@ -500,11 +532,7 @@ mod tests {
     #[test]
     fn folders_show_only_under_open_parents_and_a_search_lists_matches_flat() {
         let root = library();
-        let found = destinations(
-            root.path(),
-            &root.path().join("none"),
-            &AtomicBool::new(false),
-        );
+        let found = destinations(root.path(), None, &AtomicBool::new(false));
         let closed = visible(&found, "", &HashSet::new());
         assert_eq!(closed.len(), 1);
         let open: HashSet<PathBuf> = [root.path().to_path_buf(), root.path().join("2025")].into();

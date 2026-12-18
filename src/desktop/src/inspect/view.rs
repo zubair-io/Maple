@@ -291,7 +291,7 @@ impl Browser {
             .children(buttons)
     }
 
-    /// One photo: Edit and Open. Several: Export.
+    /// One photo: Edit and Open. Several: Export and Move to….
     fn inspect_actions(&self, count: usize, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = &self.theme;
         let button = |id: &'static str, label: &'static str, primary: bool| {
@@ -329,6 +329,10 @@ impl Browser {
             row.child(
                 button("inspect-export", "Export", true)
                     .on_click(cx.listener(|this, _, _, cx| this.export_selected(cx))),
+            )
+            .child(
+                button("inspect-move", "Move to\u{2026}", false)
+                    .on_click(cx.listener(|this, _, window, cx| this.begin_photo_move(window, cx))),
             )
         }
     }
