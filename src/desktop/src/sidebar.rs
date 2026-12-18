@@ -1,7 +1,7 @@
-//! The sidebar as the Apple app draws it on the Mac (LibrarySidebar, MuiTreeRow): a
-//! FOLDERS section of the folders the user added, each opening onto its subfolders. Like
-//! the Mac, it draws nothing until a folder has been opened. The Mac's Photos Library
-//! section has no counterpart: PhotoKit is Apple-only.
+//! The sidebar of the Airport browse design: a PHOTOS heading over the folders the user
+//! added, each opening onto its subfolders, the open folder as a filled rounded row, and
+//! a SETTINGS row at the foot of the list. The design's Timeline, Maps and Photo Library
+//! rows have nothing behind them on this platform, so they are not drawn.
 use std::path::{Path, PathBuf};
 
 use gpui::{
@@ -11,17 +11,16 @@ use gpui::{
 
 use crate::{
     app::Browser,
-    chrome::{circle_button, eyebrow, TOP_BAR_HEIGHT},
+    chrome::eyebrow,
     folders::{self, Row},
     icons::icon,
     photo_moving::DraggedPhoto,
 };
 
-pub const SIDEBAR_WIDTH: f32 = 220.0;
-const SECTION_HEADER_HEIGHT: f32 = 30.0;
-const ROW_HEIGHT: f32 = 44.0;
+pub const SIDEBAR_WIDTH: f32 = 320.0;
+const ROW_HEIGHT: f32 = 32.0;
 const ROW_INDENT: f32 = 16.0;
-const SELECTED_BAR: f32 = 2.0;
+const INSET: f32 = 12.0;
 
 impl Browser {
     pub(crate) fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -37,22 +36,13 @@ impl Browser {
             .flex()
             .flex_col()
             .bg(theme.side)
+            .border_r_1()
+            .border_color(theme.line)
             .child(
                 div()
-                    .h(px(TOP_BAR_HEIGHT))
+                    .h(px(crate::title_row::CAPTION_HEIGHT / 2.0))
                     .flex_none()
-                    .flex()
-                    .items_center()
-                    .justify_end()
-                    .px(px(8.0))
-                    .window_control_area(gpui::WindowControlArea::Drag)
-                    .child(circle_button(
-                        "sidebar-toggle",
-                        "dock_to_left",
-                        "Hide sidebar",
-                        theme,
-                        cx.listener(|this, _, _, cx| this.toggle_sidebar(cx)),
-                    )),
+                    .window_control_area(gpui::WindowControlArea::Drag),
             )
             .child(
                 div()
@@ -60,69 +50,61 @@ impl Browser {
                     .flex_1()
                     .min_h_0()
                     .overflow_y_scroll()
-                    .py(px(4.0))
-                    .when(has_folders, |list| {
-                        list.child(self.section_header(cx))
-                            .when(self.tree.section_open, |list| {
-                                list.children(
-                                    self.tree
-                                        .rows()
-                                        .into_iter()
-                                        .map(|row| self.folder_row(row, cx)),
-                                )
-                            })
-                            .child(div().my(px(4.0)).h(px(0.5)).bg(theme.line))
-                    }),
+                    .px(px(INSET))
+                    .child(self.section_header(cx))
+                    .when(has_folders && self.tree.section_open, |list| {
+                        list.children(
+                            self.tree
+                                .rows()
+                                .into_iter()
+                                .map(|row| self.folder_row(row, cx)),
+                        )
+                    })
+                    .child(self.settings_row(cx)),
+            )
+    }
+
+    fn heading(
+        &self,
+        id: &'static str,
+        glyph: &'static str,
+        title: &'static str,
+    ) -> gpui::Stateful<gpui::Div> {
+        let theme = &self.theme;
+        let caps = crate::theme::type_role("caps");
+        div()
+            .id(id)
+            .role(Role::Button)
+            .aria_label(title)
+            .h(px(ROW_HEIGHT))
+            .px(px(INSET))
+            .flex()
+            .items_center()
+            .gap(px(crate::theme::space(1)))
+            .cursor_pointer()
+            .child(icon(glyph, 14.0, theme.ink_muted))
+            .child(
+                div()
+                    .flex_1()
+                    .text_size(px(f32::from(caps.size)))
+                    .font_weight(gpui::FontWeight::BLACK)
+                    .text_color(theme.ink_muted)
+                    .child(eyebrow(title)),
             )
     }
 
     fn section_header(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = &self.theme;
-        let open = self.tree.section_open;
-        div()
-            .id("folders-header")
-            .role(Role::Button)
-            .aria_label("Folders")
-            .aria_expanded(open)
-            .h(px(SECTION_HEADER_HEIGHT))
-            .px(px(12.0))
-            .flex()
-            .items_center()
-            .gap(px(6.0))
-            .cursor_pointer()
+        self.heading("folders-header", "photo", "Photos")
+            .aria_expanded(self.tree.section_open)
             .on_click(cx.listener(|this, _, _, cx| {
                 this.tree.section_open = !this.tree.section_open;
                 cx.notify();
             }))
-            .child(icon(
-                if open { "expand_more" } else { "chevron_right" },
-                14.0,
-                theme.ink_muted,
-            ))
-            .child(
-                div()
-                    .flex_1()
-                    .text_size(px(10.0))
-                    .font_weight(gpui::FontWeight::BOLD)
-                    .text_color(theme.ink_muted)
-                    .child(eyebrow("Folders")),
-            )
-            .child(
-                div()
-                    .id("add-folder")
-                    .role(Role::Button)
-                    .aria_label("Add folder")
-                    .size(px(28.0))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .cursor_pointer()
-                    .on_click(cx.listener(|this, _, window, cx| {
-                        cx.stop_propagation();
-                        this.prompt_to_add_folder(window, cx)
-                    }))
-                    .child(icon("add", 14.0, theme.ink_muted)),
-            )
+    }
+
+    fn settings_row(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        self.heading("sidebar-settings", "tune", "Settings")
+            .on_click(cx.listener(|this, _, _, cx| this.show_preferences(cx)))
     }
 
     fn folder_row(&self, row: Row, cx: &mut Context<Self>) -> AnyElement {
@@ -161,26 +143,15 @@ impl Browser {
             .aria_label(row.name.clone())
             .aria_selected(selected)
             .aria_expanded(row.expanded)
-            .relative()
             .min_h(px(ROW_HEIGHT))
-            .py(px(8.0))
-            .pl(px(16.0 + row.depth as f32 * ROW_INDENT))
-            .pr(px(16.0))
+            .pl(px(INSET + (row.depth + 1) as f32 * ROW_INDENT))
+            .pr(px(INSET))
             .flex()
             .items_center()
-            .gap(px(4.0))
+            .gap(px(crate::theme::space(1)))
+            .rounded(px(crate::theme::radius("control")))
             .cursor_pointer()
-            .when(selected, |row| {
-                row.bg(theme.float).child(
-                    div()
-                        .absolute()
-                        .left_0()
-                        .top_0()
-                        .bottom_0()
-                        .w(px(SELECTED_BAR))
-                        .bg(theme.marker),
-                )
-            })
+            .when(selected, |row| row.bg(theme.selected))
             .on_mouse_down(gpui::MouseButton::Right, {
                 let path = row.path.clone();
                 cx.listener(move |this, event, _, cx| this.open_folder_menu(&path, event, cx))
@@ -198,16 +169,17 @@ impl Browser {
                 }
                 this.open(&path, window, cx);
             }))
-            .child(chevron.unwrap_or_else(|| div().w(px(16.0)).flex_none().into_any_element()))
             .child(icon("folder", 16.0, theme.ink_muted))
             .child(
                 div()
                     .flex_1()
                     .min_w_0()
                     .truncate()
-                    .text_size(px(14.0))
+                    .text_size(px(f32::from(crate::theme::type_role("callout").size)))
+                    .when(selected, |name| name.font_weight(gpui::FontWeight::BOLD))
                     .child(row.name),
             )
+            .children(chevron)
             .into_any_element()
     }
 

@@ -20,7 +20,7 @@ use crate::{
 /// The design's margin on both sides of the title, the filter row and the grid.
 pub const MARGIN: f32 = 32.0;
 /// Clears the caption buttons Windows lays over the window's top right corner.
-const CAPTION_HEIGHT: f32 = 32.0;
+pub(crate) const CAPTION_HEIGHT: f32 = 32.0;
 const GLYPH: f32 = 20.0;
 const MENU_WIDTH: f32 = 260.0;
 const MORE_SECTIONS: [MenuName; 3] = [MenuName::File, MenuName::Edit, MenuName::View];
@@ -151,15 +151,6 @@ impl Browser {
                             .child(holding),
                     )
                     .child(div().flex_1())
-                    .when(!self.sidebar_visible, |row| {
-                        row.child(self.title_button(
-                            "show-sidebar",
-                            "dock_to_left",
-                            "Show sidebar",
-                            false,
-                            cx.listener(|this, _, _, cx| this.toggle_sidebar(cx)),
-                        ))
-                    })
                     .child(self.title_menu_button(TitleMenu::Add, cx))
                     .child(self.title_button(
                         "multi-select-toggle",

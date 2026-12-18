@@ -1,14 +1,8 @@
 //! The filter chips over the grid, and the small pieces of chrome other bars share.
-use gpui::{
-    accesskit::Role, div, prelude::*, px, App, ClickEvent, Context, Div, SharedString, Stateful,
-    Window,
-};
+use gpui::{accesskit::Role, div, prelude::*, px, Context, SharedString};
 
-use crate::{app::Browser, filter::GridFilter, icons::icon, theme::Theme};
+use crate::{app::Browser, filter::GridFilter, theme::Theme};
 
-/// The height of the Mac's unified title bar and toolbar.
-pub const TOP_BAR_HEIGHT: f32 = 52.0;
-const BUTTON: f32 = 36.0;
 const CHIP_HEIGHT: f32 = 28.0;
 
 /// A border of half a point, the hairline the Apple app strokes chips with.
@@ -17,35 +11,6 @@ pub fn hairline<E: Styled>(mut element: E) -> E {
     let half = Some(px(0.5).into());
     (widths.top, widths.right, widths.bottom, widths.left) = (half, half, half, half);
     element
-}
-
-/// One of the Mac toolbar's round buttons.
-pub fn circle_button(
-    id: &'static str,
-    glyph: &'static str,
-    label: &'static str,
-    theme: &Theme,
-    on_click: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static,
-) -> Stateful<Div> {
-    hairline(
-        div()
-            .id(id)
-            .role(Role::Button)
-            .aria_label(label)
-            .size(px(BUTTON))
-            .flex_none()
-            .flex()
-            .items_center()
-            .justify_center()
-            .rounded_full()
-            .bg(theme.glass)
-            .border_color(theme.line)
-            .cursor_pointer()
-            // A window drag area underneath takes the press on Windows unless hidden.
-            .occlude()
-            .on_click(on_click)
-            .child(icon(glyph, 16.0, theme.ink_muted)),
-    )
 }
 
 /// Letter-spaced caps for section titles: GPUI has no tracking, so thin spaces stand in.

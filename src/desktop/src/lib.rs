@@ -5,6 +5,7 @@ pub mod app;
 mod badges;
 mod batch_rename;
 mod batch_rename_sheet;
+mod breadcrumb;
 mod browse;
 mod chrome;
 pub mod commands;
