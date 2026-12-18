@@ -21,8 +21,9 @@ const MAX_ATLAS_SIDE: u32 = 4096;
 
 pub struct AndroidGrid {
     ctx: Rc<raw_gpu::GpuContext>,
-    surface: wgpu::Surface<'static>,
+    surface: Option<wgpu::Surface<'static>>,
     config: wgpu::SurfaceConfiguration,
+    redraw: bool,
     renderer: GridRenderer,
     model: GridModel,
     tiles: Vec<TileInstance>,
@@ -36,13 +37,7 @@ impl AndroidGrid {
         screen_width: f32,
         screen_height: f32,
     ) -> Result<Self, String> {
-        let surface = ctx
-            .instance
-            .create_surface_unsafe(wgpu::SurfaceTargetUnsafe::RawHandle {
-                raw_display_handle: RawDisplayHandle::Android(AndroidDisplayHandle::new()),
-                raw_window_handle: RawWindowHandle::AndroidNdk(AndroidNdkWindowHandle::new(window)),
-            })
-            .map_err(|error| error.to_string())?;
+        let surface = create_surface(&ctx, window)?;
         let capabilities = surface.get_capabilities(&ctx.adapter);
         let format = capabilities
             .formats
@@ -83,12 +78,38 @@ impl AndroidGrid {
         let renderer = GridRenderer::new(&ctx.device, format, shape);
         Ok(Self {
             ctx,
-            surface,
+            surface: Some(surface),
             config,
+            redraw: false,
             renderer,
             model: GridModel::new(shape),
             tiles: Vec::new(),
         })
+    }
+
+    /// The SurfaceView went away; the grid keeps its tiles for the next one.
+    pub fn detach(&mut self) {
+        self.surface = None;
+        self.model.cancel_requests();
+    }
+
+    /// Draws into a new window straight away with the tiles it kept, so a
+    /// return to Browse never shows an empty surface.
+    pub unsafe fn attach(&mut self, window: NonNull<c_void>) -> Result<(), String> {
+        let surface = create_surface(&self.ctx, window)?;
+        if !surface
+            .get_capabilities(&self.ctx.adapter)
+            .formats
+            .contains(&self.config.format)
+        {
+            return Err("Android surface changed format".to_owned());
+        }
+        if self.config.width > 1 {
+            surface.configure(&self.ctx.device, &self.config);
+        }
+        self.surface = Some(surface);
+        self.redraw = true;
+        Ok(())
     }
 
     pub fn cell(&self) -> u32 {
@@ -101,7 +122,10 @@ impl AndroidGrid {
         if (device_width, device_height) != (self.config.width, self.config.height) {
             self.config.width = device_width;
             self.config.height = device_height;
-            self.surface.configure(&self.ctx.device, &self.config);
+            if let Some(surface) = &self.surface {
+                surface.configure(&self.ctx.device, &self.config);
+            }
+            self.redraw = true;
         }
     }
 
@@ -146,19 +170,24 @@ impl AndroidGrid {
 
     /// Draws if anything changed; returns whether it drew.
     pub fn render(&mut self) -> Result<bool, String> {
-        if self.config.width <= 1 || !self.model.take_dirty() {
+        let dirty = self.model.take_dirty();
+        let Some(surface) = &self.surface else {
+            return Ok(false);
+        };
+        if self.config.width <= 1 || !(dirty || self.redraw) {
             return Ok(false);
         }
-        let frame = match self.surface.get_current_texture() {
+        let frame = match surface.get_current_texture() {
             Ok(frame) => frame,
             Err(wgpu::SurfaceError::Outdated | wgpu::SurfaceError::Lost) => {
-                self.surface.configure(&self.ctx.device, &self.config);
-                self.surface
+                surface.configure(&self.ctx.device, &self.config);
+                surface
                     .get_current_texture()
                     .map_err(|error| error.to_string())?
             }
             Err(error) => return Err(error.to_string()),
         };
+        self.redraw = false;
         let view = frame
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
@@ -174,4 +203,16 @@ impl AndroidGrid {
         frame.present();
         Ok(true)
     }
+}
+
+unsafe fn create_surface(
+    ctx: &raw_gpu::GpuContext,
+    window: NonNull<c_void>,
+) -> Result<wgpu::Surface<'static>, String> {
+    ctx.instance
+        .create_surface_unsafe(wgpu::SurfaceTargetUnsafe::RawHandle {
+            raw_display_handle: RawDisplayHandle::Android(AndroidDisplayHandle::new()),
+            raw_window_handle: RawWindowHandle::AndroidNdk(AndroidNdkWindowHandle::new(window)),
+        })
+        .map_err(|error| error.to_string())
 }

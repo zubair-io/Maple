@@ -194,3 +194,20 @@ fn fixed_columns_stop_at_what_the_atlas_holds() {
     assert!(layout_columns < 7);
     assert!(grid.shown_items().len() as u32 <= small_shape().capacity() - SPARE_SLOTS);
 }
+
+#[test]
+fn cancelled_loads_are_asked_for_again_and_loaded_tiles_are_kept() {
+    let mut grid = grid(1_000);
+    let first = grid.next_request().expect("a tile is wanted");
+    assert!(grid.deliver(first).is_some());
+    let started: Vec<u32> = std::iter::from_fn(|| grid.next_request()).collect();
+    assert!(grid.next_request().is_none(), "every decoder is busy");
+
+    grid.cancel_requests();
+
+    let again: Vec<u32> = std::iter::from_fn(|| grid.next_request()).collect();
+    assert_eq!(again.first(), started.first());
+    assert!(!again.contains(&first));
+    assert_eq!(grid.stats().loaded, 1);
+    assert_eq!(instances(&grid)[first as usize].kind, KIND_IMAGE);
+}

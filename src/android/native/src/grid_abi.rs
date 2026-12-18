@@ -41,6 +41,26 @@ pub unsafe extern "C" fn maple_android_grid_free(handle: *mut c_void) {
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn maple_android_grid_detach(handle: *mut c_void) {
+    guarded((), || {
+        grid(handle)?.detach();
+        Ok(())
+    });
+}
+
+#[no_mangle]
+pub unsafe extern "C" fn maple_android_grid_attach(
+    handle: *mut c_void,
+    window: *mut c_void,
+) -> i32 {
+    guarded(-1, || {
+        let window = ptr::NonNull::new(window).ok_or("Missing Android window")?;
+        grid(handle)?.attach(window)?;
+        Ok(0)
+    })
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn maple_android_grid_cell(handle: *mut c_void) -> u32 {
     guarded(0, || Ok(grid(handle)?.cell()))
 }

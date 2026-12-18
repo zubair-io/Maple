@@ -72,11 +72,11 @@ internal fun RustPhotoGrid(
     val density = LocalDensity.current.density
     val configuration = LocalConfiguration.current
     val context = LocalContext.current.applicationContext
-    val host = remember {
-        RustGridHost(context, model.library.tiles, configuration.screenWidthDp.toFloat(),
+    val host = remember(model.library.tiles) {
+        RustGridHosts.host(context, model.library.tiles, configuration.screenWidthDp.toFloat(),
             configuration.screenHeightDp.toFloat())
     }
-    DisposableEffect(host) { onDispose { host.close() } }
+    DisposableEffect(host) { onDispose { host.park() } }
     LaunchedEffect(folders, photos) { host.setItems(folders, photos) }
     LaunchedEffect(columns) { host.setColumns(columns) }
     LaunchedEffect(host) {
@@ -111,9 +111,21 @@ internal fun RustPhotoGrid(
 private const val PHOTO_GAP = 3f
 private const val PHOTO_PADDING = 4f
 
+// One grid for the app's life: a return to Browse redraws the tiles it kept instead of a black surface.
+private object RustGridHosts {
+    private var current: RustGridHost? = null
+
+    fun host(context: Context, tiles: ThumbnailTiles, screenWidth: Float, screenHeight: Float): RustGridHost =
+        current?.takeIf { it.tiles === tiles }
+            ?: RustGridHost(context, tiles, screenWidth, screenHeight).also {
+                current?.close()
+                current = it
+            }
+}
+
 private class RustGridHost(
     private val context: Context,
-    private val tiles: ThumbnailTiles,
+    val tiles: ThumbnailTiles,
     private val screenWidth: Float,
     private val screenHeight: Float,
 ) : SurfaceHolder.Callback {
@@ -127,6 +139,7 @@ private class RustGridHost(
     private val loads = HashMap<Int, Job>()
 
     fun setItems(nextFolders: List<Folder>, nextPhotos: List<Photo>) {
+        if (nextFolders == folders && nextPhotos == photos) return
         folders = nextFolders
         photos = nextPhotos
         scroll = 0f
@@ -198,25 +211,34 @@ private class RustGridHost(
     }
 
     override fun surfaceCreated(holder: SurfaceHolder) {
-        grid = NativeBridge.gridOpen(GridRenderer.handle(), holder.surface, screenWidth, screenHeight)
+        val reattached = grid != 0L && runCatching { NativeBridge.gridAttach(grid, holder.surface) }.isSuccess
+        if (!reattached) {
+            close()
+            grid = NativeBridge.gridOpen(GridRenderer.handle(), holder.surface, screenWidth, screenHeight)
+        }
         val (width, height, density) = size
         if (width > 0f) NativeBridge.gridResize(grid, width, height, density)
-        setColumns(columns)
-        reset()
+        if (!reattached) {
+            setColumns(columns)
+            reset()
+        }
+        NativeBridge.gridRender(grid)
     }
 
     override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
 
-    override fun surfaceDestroyed(holder: SurfaceHolder) {
-        releaseGrid()
-    }
+    override fun surfaceDestroyed(holder: SurfaceHolder) = park()
 
-    fun close() = releaseGrid()
-
-    private fun releaseGrid() {
+    /** Off screen: loads stop and the surface goes, the tiles stay. */
+    fun park() {
         generation += 1
         loads.values.forEach { it.cancel() }
         loads.clear()
+        if (grid != 0L) NativeBridge.gridDetach(grid)
+    }
+
+    fun close() {
+        park()
         if (grid != 0L) NativeBridge.gridClose(grid)
         grid = 0L
     }
