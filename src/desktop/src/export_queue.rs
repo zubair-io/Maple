@@ -2,10 +2,7 @@
 //! still to be written, where, and how. It is rewritten after every photo and removed
 //! when the run ends, so one found at launch is an export that Maple was closed on,
 //! and it is offered again.
-use std::{
-    fs::{self, File},
-    path::{Path, PathBuf},
-};
+use std::path::{Path, PathBuf};
 
 use gpui::{AnyElement, Context, IntoElement, Window};
 use serde::{Deserialize, Serialize};
@@ -13,12 +10,13 @@ use serde::{Deserialize, Serialize};
 use crate::{
     app::Browser,
     export::{Job, Plan},
-    export_recipes, library,
+    export_recipes,
+    ledger::{self, Kept},
+    library,
     overlays::{self, Dialog},
 };
 
 const LEDGER: &str = "queue.json";
-const LOCK: &str = "queue.lock";
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) struct Ledger {
@@ -29,43 +27,17 @@ pub(crate) struct Ledger {
     pub left: Vec<PathBuf>,
 }
 
-/// An export in progress. The lock tells a second Maple that the ledger is not an
-/// interrupted run.
+/// An export in progress.
 pub(crate) struct Running {
-    folder: PathBuf,
+    kept: Kept,
     ledger: Ledger,
-    _lock: File,
-}
-
-fn locked(folder: &Path) -> Option<File> {
-    fs::create_dir_all(folder).ok()?;
-    let lock = File::options()
-        .create(true)
-        .truncate(false)
-        .write(true)
-        .open(folder.join(LOCK))
-        .ok()?;
-    lock.try_lock().ok()?;
-    Some(lock)
-}
-
-fn written(folder: &Path, ledger: &Ledger) -> Option<()> {
-    let json = serde_json::to_vec_pretty(ledger).ok()?;
-    let staged = maple_sidecar::shared_temp_file(folder).ok()?;
-    fs::write(staged.path(), json).ok()?;
-    staged.persist(folder.join(LEDGER)).ok().map(drop)
 }
 
 impl Running {
     /// None when the ledger cannot be kept; the export then runs without one.
     pub(crate) fn begin(folder: &Path, ledger: Ledger) -> Option<Self> {
-        let lock = locked(folder)?;
-        written(folder, &ledger)?;
-        Some(Self {
-            folder: folder.to_owned(),
-            ledger,
-            _lock: lock,
-        })
+        let kept = Kept::begin(folder.join(LEDGER), &ledger)?;
+        Some(Self { kept, ledger })
     }
 
     /// The first photo left was exported, or failed for a reason the results give.
@@ -74,56 +46,55 @@ impl Running {
             self.ledger.left.remove(0);
             self.ledger.done += 1;
         }
-        let _ = written(&self.folder, &self.ledger);
+        self.kept.write(&self.ledger);
     }
 
     pub(crate) fn end(self) {
-        let _ = fs::remove_file(self.folder.join(LEDGER));
+        self.kept.end();
     }
 }
 
 /// The export Maple was closed on, unless another Maple is running it now.
 pub(crate) fn interrupted(folder: &Path) -> Option<Ledger> {
-    let json = fs::read(folder.join(LEDGER)).ok()?;
-    let _lock = locked(folder)?;
-    let ledger: Ledger = serde_json::from_slice(&json).ok()?;
+    let file = folder.join(LEDGER);
+    let ledger: Ledger = ledger::interrupted(&file)?;
     if ledger.left.is_empty() {
-        let _ = fs::remove_file(folder.join(LEDGER));
+        ledger::discard(&file);
         return None;
     }
     Some(ledger)
 }
 
 fn discard(folder: &Path) {
-    if locked(folder).is_some() {
-        let _ = fs::remove_file(folder.join(LEDGER));
-    }
+    ledger::discard(&folder.join(LEDGER));
 }
 
-/// The photos left, as they are on disk now; one that is gone fails when its turn comes.
+/// The photo at a path a ledger kept, as it is on disk now; one that is gone fails
+/// when its turn comes.
+pub(crate) fn listed(path: &Path) -> library::Photo {
+    path.parent()
+        .and_then(|folder| library::files(folder).ok())
+        .and_then(|photos| photos.into_iter().find(|photo| photo.path == path))
+        .unwrap_or_else(|| library::Photo {
+            name: path
+                .file_name()
+                .map(|name| name.to_string_lossy().into_owned())
+                .unwrap_or_default(),
+            kind: library::media_kind(path).unwrap_or(library::MediaKind::Raster),
+            path: path.to_owned(),
+            modified_ns: 0,
+            size: 0,
+            sidecar: None,
+        })
+}
+
 fn jobs(ledger: &Ledger) -> Vec<Job> {
     ledger
         .left
         .iter()
-        .map(|path| {
-            let listed = path
-                .parent()
-                .and_then(|folder| library::files(folder).ok())
-                .and_then(|photos| photos.into_iter().find(|photo| &photo.path == path));
-            Job {
-                photo: listed.unwrap_or_else(|| library::Photo {
-                    name: path
-                        .file_name()
-                        .map(|name| name.to_string_lossy().into_owned())
-                        .unwrap_or_default(),
-                    kind: library::media_kind(path).unwrap_or(library::MediaKind::Raster),
-                    path: path.clone(),
-                    modified_ns: 0,
-                    size: 0,
-                    sidecar: None,
-                }),
-                model: None,
-            }
+        .map(|path| Job {
+            photo: listed(path),
+            model: None,
         })
         .collect()
 }

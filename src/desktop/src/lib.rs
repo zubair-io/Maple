@@ -39,6 +39,7 @@ mod info_keywords;
 mod info_panel;
 mod keywords;
 mod keywords_sheet;
+mod ledger;
 mod lens_store;
 pub mod library;
 mod maple_trash;

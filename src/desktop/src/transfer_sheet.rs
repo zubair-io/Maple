@@ -12,6 +12,7 @@ use crate::{
     transfer::{self, differences, every_group, Difference, Groups, Request},
 };
 
+mod queue;
 mod view;
 
 pub(crate) const COPY_LABEL: &str = "Copy Settings";
@@ -39,6 +40,8 @@ pub(crate) struct Pasting {
     targets: Vec<Photo>,
     groups: Groups,
     relative: bool,
+    /// Which target the Before and After list reads.
+    previewing: usize,
     preview: Preview,
     /// Counts the previews asked for, so a slow one cannot land over a newer choice.
     asked: u64,
@@ -46,6 +49,8 @@ pub(crate) struct Pasting {
     applying: Option<Task<()>>,
     pasted: usize,
     failures: Option<Vec<(String, String)>>,
+    /// Found at launch: the sheet asks whether to finish it.
+    interrupted: bool,
 }
 
 #[derive(Default)]
@@ -220,12 +225,14 @@ impl Browser {
             targets,
             groups: every_group(),
             relative: false,
+            previewing: 0,
             preview: Preview::Reading,
             asked: 0,
             reading: None,
             applying: None,
             pasted: 0,
             failures: None,
+            interrupted: false,
         });
         self.preview_pasting(cx);
     }
@@ -234,7 +241,7 @@ impl Browser {
         let Some(pasting) = self.grid_menu.settings.pasting.as_mut() else {
             return;
         };
-        let Some(target) = pasting.targets.first().cloned() else {
+        let Some(target) = pasting.targets.get(pasting.previewing).cloned() else {
             return;
         };
         pasting.asked += 1;
@@ -263,13 +270,33 @@ impl Browser {
         cx.notify();
     }
 
+    /// The Before and After list moves to the next or the previous target.
+    fn preview_another(&mut self, forward: bool, cx: &mut Context<Self>) {
+        let free = self
+            .grid_menu
+            .settings
+            .pasting
+            .as_mut()
+            .filter(|pasting| pasting.applying.is_none());
+        let Some(pasting) = free else {
+            return;
+        };
+        let photos = pasting.targets.len().max(1);
+        let step = if forward { 1 } else { photos - 1 };
+        pasting.previewing = (pasting.previewing + step) % photos;
+        self.preview_pasting(cx);
+    }
+
     /// Escape closes the sheet, except while the sidecars are being written. True when it was up.
     pub(crate) fn stop_pasting(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         if self.grid_menu.settings.pasting.is_none() {
             return false;
         }
         if !self.grid_menu.settings.busy() {
-            self.grid_menu.settings.pasting = None;
+            let dropped = self.grid_menu.settings.pasting.take();
+            if dropped.is_some_and(|pasting| pasting.interrupted) {
+                queue::discard();
+            }
             window.focus(&self.focus, cx);
             cx.notify();
         }
@@ -287,6 +314,12 @@ impl Browser {
             return;
         }
         let request = request.clone();
+        let mut running = queue::Running::begin(
+            &pasting.source.photo,
+            &request,
+            pasting.sync,
+            &pasting.targets,
+        );
         let targets: Vec<(Photo, bool)> = pasting
             .targets
             .iter()
@@ -314,12 +347,18 @@ impl Browser {
                     })
                     .await;
                 failures.extend(result.err().map(|error| (name, error)));
+                if let Some(running) = running.as_mut() {
+                    running.advance();
+                }
                 let _ = this.update(cx, |this, cx| {
                     if let Some(pasting) = this.grid_menu.settings.pasting.as_mut() {
                         pasting.pasted = done + 1;
                     }
                     cx.notify();
                 });
+            }
+            if let Some(running) = running {
+                running.end();
             }
             let _ = this.update_in(cx, |this, window, cx| {
                 this.announce(crate::announce::finished(

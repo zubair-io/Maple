@@ -140,6 +140,7 @@ fn main() {
                             None => {}
                         }
                         browser.offer_interrupted_export(cx);
+                        browser.offer_interrupted_paste(cx);
                         browser
                     })
                 },

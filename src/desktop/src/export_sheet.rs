@@ -192,6 +192,7 @@ impl Browser {
             }
             self.grid_menu.export = None;
             window.focus(&self.focus, cx);
+            self.offer_interrupted_paste(cx);
         }
         cx.notify();
         true
