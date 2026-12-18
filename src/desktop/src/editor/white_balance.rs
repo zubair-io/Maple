@@ -25,7 +25,7 @@ use crate::{
 };
 
 /// The develop chain recurses deeply; the Apple FFI runs the sampler on the same stack size.
-const STACK: usize = 16 * 1024 * 1024;
+pub(super) const STACK: usize = 16 * 1024 * 1024;
 const CHOICES: [WhiteBalancePreset; 8] = [
     WhiteBalancePreset::AsShot,
     WhiteBalancePreset::Auto,
@@ -147,13 +147,13 @@ fn provenance(model: &AdjustmentModel) -> String {
 }
 
 /// Where `position` falls in `frame`, from its top left to its bottom right.
-fn within(frame: Bounds<Pixels>, position: Point<Pixels>) -> Option<(f32, f32)> {
+pub(super) fn within(frame: Bounds<Pixels>, position: Point<Pixels>) -> Option<(f32, f32)> {
     let across = f32::from(position.x - frame.origin.x) / f32::from(frame.size.width);
     let down = f32::from(position.y - frame.origin.y) / f32::from(frame.size.height);
     ((0.0..=1.0).contains(&across) && (0.0..=1.0).contains(&down)).then_some((across, down))
 }
 
-fn upright(raw: &RawImage) -> (u32, u32) {
+pub(super) fn upright(raw: &RawImage) -> (u32, u32) {
     if raw.orientation.swaps_wh() {
         (raw.height, raw.width)
     } else {
@@ -163,7 +163,7 @@ fn upright(raw: &RawImage) -> (u32, u32) {
 
 /// A point of the shown photo as the point of the whole, upright photo under it: back
 /// through the crop and the perspective. None where the crop shows no photo.
-fn uncropped(
+pub(super) fn uncropped(
     (width, height): (u32, u32),
     model: &AdjustmentModel,
     at: (f32, f32),
@@ -217,6 +217,7 @@ impl Editor {
     }
 
     pub fn toggle_pick(&mut self) {
+        self.masks.pick = Pick::Off;
         self.picker.state = match self.picker.state {
             Pick::Off if self.white_balance_tools() && !self.cropping() => Pick::Armed,
             Pick::Off => Pick::Off,
@@ -306,8 +307,10 @@ impl Browser {
             .take()
             .or(editor.picker.demosaic_menu.take())
             .or(editor.picker.lens_menu.take());
-        let busy = menu.is_some() || editor.picker.state != Pick::Off;
+        let busy =
+            menu.is_some() || editor.picker.state != Pick::Off || editor.masks.pick != Pick::Off;
         editor.picker.state = Pick::Off;
+        editor.masks.pick = Pick::Off;
         if busy {
             cx.notify();
         }
@@ -318,7 +321,7 @@ impl Browser {
     pub(super) fn pick_cursor(&self) -> Option<CursorStyle> {
         self.editor
             .as_ref()
-            .filter(|editor| editor.picker.state != Pick::Off)
+            .filter(|editor| editor.picker.state != Pick::Off || editor.masks.pick != Pick::Off)
             .map(|_| CursorStyle::Crosshair)
     }
 

@@ -1,6 +1,6 @@
 //! The colour range of a mask layer, as the Mac's `MaskRangeSection`: the layer reaches
-//! only the pixels whose hue, chroma and lightness fall in a band. The hue is a slider
-//! here, where the Mac seeds it from a sampled colour.
+//! only the pixels whose hue, chroma and lightness fall in a band. `sample` seeds the
+//! band from a colour picked in the photo.
 use gpui::{div, prelude::*, px, AnyElement, Context};
 use raw_core::types::{LocalAdjustment, RangeRefinement, SKIN_TONE_RANGE};
 
@@ -181,11 +181,15 @@ impl Browser {
                     .children(choices),
             )
             .into_any_element();
+        let sampler = self.mask_range_sampler(cx);
         let sliders = RangeField::ALL.into_iter().filter_map(|field| {
             let slide = Slide::Range(field);
             Some(self.mask_slider(slide, state.mask_value(slide)?, cx))
         });
-        std::iter::once(toggle).chain(sliders).collect()
+        std::iter::once(toggle)
+            .chain(sampler)
+            .chain(sliders)
+            .collect()
     }
 }
 
