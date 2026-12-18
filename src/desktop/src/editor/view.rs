@@ -1,8 +1,7 @@
 //! The editor screen, laid out as the Mac editor: the photo developed live on the
-//! canvas, with the filmstrip rail on the left, the floating header across the top,
-//! and the adjustments panel and tool dock floating on the right. The photo fits the
-//! room the rail, the header and the controls leave. Opened by Preview's pencil; Back
-//! or Esc returns to Preview.
+//! canvas, with the floating header across the top and the adjustments panel and tool
+//! dock floating on the right. Opened by Preview's Edit; Close or Esc returns to
+//! Preview.
 use std::sync::Arc;
 
 use futures::StreamExt;
@@ -151,24 +150,6 @@ impl Browser {
         true
     }
 
-    /// The rail's choice while editing: the current photo's edits are saved, and the
-    /// editor moves to the chosen one, as the Mac's filmstrip does.
-    pub(crate) fn edit_other(&mut self, index: usize, window: &mut Window, cx: &mut Context<Self>) {
-        if self
-            .editor
-            .as_ref()
-            .is_some_and(|editor| editor.index == index)
-        {
-            return;
-        }
-        if !self.close_editor(window) {
-            cx.notify();
-            return;
-        }
-        self.choose(index, crate::selection::Extend::Replace, window, cx);
-        self.edit(window, cx);
-    }
-
     fn editor_event(&mut self, event: Event, window: &mut Window, cx: &mut Context<Self>) {
         let Some(editor) = self.editor.as_mut() else {
             return;
@@ -228,7 +209,6 @@ impl Browser {
         // Preview's image (or the grid's tile) stands in until the first frame is
         // developed, so opening the editor never goes black.
         let standin = self.editor_standin();
-        let rail = self.rail(cx);
         let viewport = window.viewport_size();
         let scale = window.scale_factor();
         let cropping = self.editor.as_ref().is_some_and(|editor| editor.cropping());
@@ -240,7 +220,6 @@ impl Browser {
         let room = canvas_room(
             (f32::from(viewport.width), f32::from(viewport.height)),
             info,
-            self.rail_reach(),
             cropping,
         );
         // Outside the crop tool the canvas is the whole window: a zoomed photo may
@@ -357,7 +336,6 @@ impl Browser {
             .children(self.mask_layer(mask_tint, cx))
             .children(self.brush_surface(cx))
             .children(self.heal_layer(cx))
-            .child(rail)
             .child(self.editor_controls(cx))
             .child(self.editor_header(cx))
             .children(self.export_sheet(window, cx))

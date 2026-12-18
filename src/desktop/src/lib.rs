@@ -22,6 +22,7 @@ mod export_queue;
 mod export_recipes;
 mod export_recipes_sheet;
 mod export_sheet;
+mod filmstrip;
 mod filter;
 mod finder;
 mod fling;

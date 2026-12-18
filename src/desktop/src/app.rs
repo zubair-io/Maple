@@ -186,7 +186,7 @@ impl Browser {
             tile_size: crate::grid::TileSize::of(saved.thumbnail_size),
             fit: false,
             select_mode: false,
-            viewer: Viewer::new(saved.preview_info_open.unwrap_or(true)),
+            viewer: Viewer::new(saved.preview_info_open.unwrap_or(false)),
             editor: None,
             tiles: None,
             scroll: UniformListScrollHandle::new(),
