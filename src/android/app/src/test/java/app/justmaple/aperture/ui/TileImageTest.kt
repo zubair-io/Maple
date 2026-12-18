@@ -75,16 +75,23 @@ class TileImageTest {
     }
 
     @Test
-    fun aRememberedBitmapNeverFillsAFitTile() {
+    fun aFitTileOpensOnTheGridTileUntilItsLargerPreviewArrives() {
         val harness = harness()
-        harness.cache.put(TileKey(photo.uri.toString(), photo.key, 512, null), bitmap(10))
+        val gridTile = bitmap(10)
+        harness.cache.put(TileKey(photo.uri.toString(), photo.key, 512, null), gridTile)
         compose.setContent {
-            val tile = rememberTileImage(photo, harness.tiles, fit = true, revision = null)
+            val tile = rememberTileImage(photo, harness.tiles, fit = true, revision = "document-1")
             harness.seen += tile.image?.asAndroidBitmap()
         }
         compose.waitForIdle()
 
-        assertNull(harness.seen.first())
+        assertSame("first frame", gridTile, harness.seen.first())
+
+        val preview = bitmap(40)
+        harness.gate.complete(preview)
+        compose.waitForIdle()
+
+        assertSame(preview, harness.seen.last())
     }
 
     @Test

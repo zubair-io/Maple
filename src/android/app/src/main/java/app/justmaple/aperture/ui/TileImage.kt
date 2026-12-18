@@ -42,7 +42,7 @@ internal fun rememberTileImage(
 ): TileImage {
     val tile =
         remember(photo.key) {
-            TileImage(if (fit) null else tiles.cached(photo, revision)?.asImageBitmap())
+            TileImage(gridTile(photo, tiles, fit, revision)?.asImageBitmap())
         }
     LaunchedEffect(photo.key, revision, fit) {
         try {
@@ -55,3 +55,7 @@ internal fun rememberTileImage(
     }
     return tile
 }
+
+// Preview opens on the tile the grid last drew, as on iPhone, until its larger preview decodes.
+private fun gridTile(photo: Photo, tiles: ThumbnailTiles, fit: Boolean, revision: String?) =
+    tiles.cached(photo, revision) ?: if (fit) tiles.cached(photo, null) else null
