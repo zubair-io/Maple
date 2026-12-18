@@ -42,116 +42,124 @@ internal fun ControlsInspector(
     val filmId = state.document.attribute("papp:FilmLook").orEmpty()
     val bw = state.document.attribute("crs:ConvertToGrayscale")
     val monochrome = bw == "1" || bw.equals("True", ignoreCase = true)
-    Column(modifier) {
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "ADJUSTMENTS",
-                Modifier.weight(1f),
-                style = MaterialTheme.typography.labelMedium,
-                color = MapleColors.muted,
-            )
-            TextButton(
-                { model.resetGroup(group) },
-                enabled = state.canEdit,
-            ) {
-                Text("Reset ${group.label}")
-            }
-        }
-        HorizontalDivider(color = MapleColors.border, thickness = .5.dp)
-        Text(
-            group.label.uppercase(),
-            Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
-            color = MapleColors.muted,
-            style = MaterialTheme.typography.labelMedium,
-        )
-
-        if (group == EditorGroup.Color)
+    BoxWithConstraints(modifier) {
+        // Too short for a fixed header over its own scrolling list (a sideways phone): the whole panel scrolls.
+        val scrollsWhole = maxHeight < 400.dp
+        Column(if (scrollsWhole) Modifier.fillMaxSize().verticalScroll(rememberScrollState()) else Modifier.fillMaxSize()) {
             Row(
-                Modifier.padding(horizontal = 16.dp),
+                Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Black & white", Modifier.weight(1f))
-                Switch(
-                    monochrome,
-                    { model.attribute("crs:ConvertToGrayscale", if (it) "True" else null) },
+                Text(
+                    "ADJUSTMENTS",
+                    Modifier.weight(1f),
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MapleColors.muted,
                 )
+                TextButton(
+                    { model.resetGroup(group) },
+                    enabled = state.canEdit,
+                ) {
+                    Text("Reset ${group.label}")
+                }
             }
-        if (group == EditorGroup.Effects)
-            Box(Modifier.padding(horizontal = 16.dp)) {
-                TextButton({ filmsOpen = true }) {
-                    Text(
-                        "Film · ${FilmCatalog.all.find { it.id == filmId }?.label ?: filmId.ifEmpty { "None" }}"
+            HorizontalDivider(color = MapleColors.border, thickness = .5.dp)
+            Text(
+                group.label.uppercase(),
+                Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                color = MapleColors.muted,
+                style = MaterialTheme.typography.labelMedium,
+            )
+
+            if (group == EditorGroup.Color)
+                Row(
+                    Modifier.padding(horizontal = 16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("Black & white", Modifier.weight(1f))
+                    Switch(
+                        monochrome,
+                        { model.attribute("crs:ConvertToGrayscale", if (it) "True" else null) },
                     )
                 }
-                DropdownMenu(
-                    filmsOpen,
-                    { filmsOpen = false },
-                    modifier = Modifier.heightIn(max = 320.dp),
-                ) {
-                    DropdownMenuItem(
-                        text = { Text("None") },
-                        onClick = {
-                            model.attribute("papp:FilmLook", null)
-                            filmsOpen = false
-                        },
-                    )
-                    FilmCatalog.all.forEach { film ->
+            if (group == EditorGroup.Effects)
+                Box(Modifier.padding(horizontal = 16.dp)) {
+                    TextButton({ filmsOpen = true }) {
+                        Text(
+                            "Film · ${FilmCatalog.all.find { it.id == filmId }?.label ?: filmId.ifEmpty { "None" }}"
+                        )
+                    }
+                    DropdownMenu(
+                        filmsOpen,
+                        { filmsOpen = false },
+                        modifier = Modifier.heightIn(max = 320.dp),
+                    ) {
                         DropdownMenuItem(
-                            text = { Text(film.label) },
+                            text = { Text("None") },
                             onClick = {
-                                model.attribute("papp:FilmLook", film.id)
+                                model.attribute("papp:FilmLook", null)
                                 filmsOpen = false
                             },
                         )
+                        FilmCatalog.all.forEach { film ->
+                            DropdownMenuItem(
+                                text = { Text(film.label) },
+                                onClick = {
+                                    model.attribute("papp:FilmLook", film.id)
+                                    filmsOpen = false
+                                },
+                            )
+                        }
                     }
                 }
-            }
-        if (subTools.size > 1)
-            SubToolSelector(
-                subTools,
-                subTool,
-                setSubTool,
-                Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
-        if (group == EditorGroup.Light && subTool == "curve")
-            ToneCurvePanel(
-                model,
-                state,
-                curveFamily,
-                { curveFamily = it },
-                Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
-        if (group == EditorGroup.Color && subTool == "wb")
-            WbPresetChips(
-                wbPresets,
-                model::applyWbPreset,
-                state,
-                Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
-        if (group == EditorGroup.Color && subTool == "hsl")
-            HslBandChips(band, { band = it }, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-        if (group == EditorGroup.Effects && subTool == "presets")
-            BuiltInPresetsRow(
-                model,
-                state,
-                Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
-            )
-        if (group == EditorGroup.Detail && subTool == "crop")
-            CropControlsSection(model, state, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-        if (group == EditorGroup.Detail && subTool == "mask")
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).testTag("editor-mask-scroll")) {
-                MaskPanel(model, state, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-            }
-        else if (group == EditorGroup.Detail && subTool == "heal")
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).testTag("editor-heal-scroll")) {
-                HealPanel(model, state, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
-            }
-        else InspectorSliders(model, state, group, subTool, band, curveFamily, filmId, monochrome)
+            if (subTools.size > 1)
+                SubToolSelector(
+                    subTools,
+                    subTool,
+                    setSubTool,
+                    Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            if (group == EditorGroup.Light && subTool == "curve")
+                ToneCurvePanel(
+                    model,
+                    state,
+                    curveFamily,
+                    { curveFamily = it },
+                    Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            if (group == EditorGroup.Color && subTool == "wb")
+                WbPresetChips(
+                    wbPresets,
+                    model::applyWbPreset,
+                    state,
+                    Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            if (group == EditorGroup.Color && subTool == "hsl")
+                HslBandChips(band, { band = it }, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+            if (group == EditorGroup.Effects && subTool == "presets")
+                BuiltInPresetsRow(
+                    model,
+                    state,
+                    Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                )
+            if (group == EditorGroup.Detail && subTool == "crop")
+                CropControlsSection(model, state, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+            if (group == EditorGroup.Detail && subTool == "mask")
+                Column(panelScroll(scrollsWhole).testTag("editor-mask-scroll")) {
+                    MaskPanel(model, state, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                }
+            else if (group == EditorGroup.Detail && subTool == "heal")
+                Column(panelScroll(scrollsWhole).testTag("editor-heal-scroll")) {
+                    HealPanel(model, state, Modifier.padding(horizontal = 16.dp, vertical = 4.dp))
+                }
+            else InspectorSliders(model, state, group, subTool, band, curveFamily, filmId, monochrome, scrollsWhole)
+        }
     }
 }
+
+@Composable
+private fun ColumnScope.panelScroll(scrollsWhole: Boolean) =
+    if (scrollsWhole) Modifier else Modifier.weight(1f).verticalScroll(rememberScrollState())
 
 @Composable
 private fun ColumnScope.InspectorSliders(
@@ -163,6 +171,7 @@ private fun ColumnScope.InspectorSliders(
     curveFamily: ToneCurveFamily,
     filmId: String,
     monochrome: Boolean,
+    scrollsWhole: Boolean,
 ) {
     val sliderFields =
         when {
@@ -170,25 +179,25 @@ private fun ColumnScope.InspectorSliders(
             group == EditorGroup.Light && subTool == "curve" -> toneCurveSliders(curveFamily)
             else -> fieldsForSubTool(group, subTool, fullInspector = true)
         }
+    val shown = sliderFields.filter { state.supportsField(it) && (!it.name.startsWith("gray_mixer_") || monochrome) }
+    val row: @Composable (AdjustmentField) -> Unit = { field ->
+        AdjustmentSliderRow(
+            field,
+            state.values[field.name] ?: field.initial,
+            state.canEdit &&
+                (field.name != "film_strength" || filmId.isNotEmpty()) &&
+                (!field.name.startsWith("gray_mixer_") || monochrome),
+            onChange = { model.setField(field.name, it) },
+            onCommit = model::commitGesture,
+        )
+    }
     key(group, subTool, band) {
-        LazyColumn(Modifier.weight(1f).testTag("adjustment-sliders")) {
-            items(
-                sliderFields.filter {
-                    state.supportsField(it) && (!it.name.startsWith("gray_mixer_") || monochrome)
-                },
-                key = { it.name },
-            ) { field ->
-                AdjustmentSliderRow(
-                    field,
-                    state.values[field.name] ?: field.initial,
-                    state.canEdit &&
-                        (field.name != "film_strength" || filmId.isNotEmpty()) &&
-                        (!field.name.startsWith("gray_mixer_") || monochrome),
-                    onChange = { model.setField(field.name, it) },
-                    onCommit = model::commitGesture,
-                )
+        if (scrollsWhole)
+            Column(Modifier.testTag("adjustment-sliders")) { shown.forEach { field -> key(field.name) { row(field) } } }
+        else
+            LazyColumn(Modifier.weight(1f).testTag("adjustment-sliders")) {
+                items(shown, key = { it.name }) { field -> row(field) }
             }
-        }
     }
 }
 
