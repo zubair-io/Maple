@@ -4,8 +4,7 @@ import MapleEditModel
 extension BrowseViewModel {
   /// The Show-row preset the query is exactly, if any.
   public var gridFilter: GridFilter? {
-    get { GridFilter.allCases.first { $0.query == query } }
-    set { query = (newValue ?? .all).query }
+    GridFilter.allCases.first { $0.query == query }
   }
 
   public func invalidateGridFilterForAssetIdentityChange() {
@@ -20,16 +19,19 @@ extension BrowseViewModel {
   }
 
   /// Replaces the query. Facts already read for this listing are kept, so
-  /// typing filters at once; a listing still unread shows as loading.
-  public func setQuery(_ newQuery: String) {
+  /// typing filters at once; a listing still unread is read again.
+  /// `remember: false` leaves the query kept across launches alone.
+  public func setQuery(_ newQuery: String, remember: Bool = true) {
     guard query != newQuery else { return }
     query = newQuery
     selectedIDs = []
     selectedID = nil
-    UserDefaults.standard.set(newQuery, forKey: "browse.query")
-    gridFilterError = nil
-    gridFilterLoading =
+    if remember { UserDefaults.standard.set(newQuery, forKey: "browse.query") }
+    let needsFacts =
       !newQuery.isEmpty && (assets.isEmpty || gridFilterMetadata.count != assets.count)
+    gridFilterError = nil
+    gridFilterLoading = needsFacts
+    if needsFacts { gridFilterLoadRequest &+= 1 }
   }
 
   /// Sets or clears one facet's token, keeping the rest of the query.
@@ -112,10 +114,21 @@ extension BrowseViewModel {
     return zip(assets, matches).filter(\.1).map(\.0)
   }
 
-  /// The query run over the listing: which photos match, and each facet's
-  /// counts. Live edits in open sessions win over the facts read from disk.
-  /// Runs again only when the query or a photo's facts change.
-  public func queryOutcome(sessions: [AssetRef.ID: EditSession]) -> BrowseQuery.Outcome {
+  /// The query run over the listing: which photos match and, with
+  /// `withCounts`, each facet's counts. Live edits in open sessions win over
+  /// the facts read from disk. The core runs again only when the query, the
+  /// listing, the facts read or an open session's culling change.
+  public func queryOutcome(
+    sessions: [AssetRef.ID: EditSession], withCounts: Bool = false
+  ) -> BrowseQuery.Outcome {
+    guard withCounts || !query.isEmpty else { return .empty }
+    let key = BrowseQueryMemoKey(
+      query: query, listing: listingGeneration, assetCount: assets.count,
+      identity: gridFilterAssetIdentityGeneration, facts: gridFilterFactsRevision,
+      sessions: Self.cullingSignature(of: sessions))
+    if let memo = queryMemo, memo.key == key, memo.outcome.hasCounts || !withCounts {
+      return memo.outcome
+    }
     let facts = assets.map { asset in
       let metadata = gridFilterMetadata[asset.id]
       let session = sessions[asset.id]
@@ -126,11 +139,28 @@ extension BrowseViewModel {
       return BrowseQuery.Facts(
         asset: asset, culling: culling, edited: edited, camera: metadata?.camera ?? "")
     }
-    if let memo = queryMemo, memo.query == query, memo.facts == facts {
-      return memo.outcome
-    }
-    let outcome = BrowseQuery.run(query, over: facts) ?? .empty
-    queryMemo = (query, facts, outcome)
+    let outcome = BrowseQuery.run(query, over: facts, withCounts: withCounts) ?? .empty
+    queryMemo = (key, outcome)
     return outcome
   }
+
+  private static func cullingSignature(of sessions: [AssetRef.ID: EditSession]) -> Int {
+    sessions.reduce(0) { signature, entry in
+      var hasher = Hasher()
+      hasher.combine(entry.key)
+      hasher.combine(entry.value.hasLoadedSidecar)
+      hasher.combine(entry.value.culling)
+      return signature ^ hasher.finalize()
+    }
+  }
+}
+
+/// What a query's outcome depends on, cheap to compare on every redraw.
+struct BrowseQueryMemoKey: Equatable {
+  let query: String
+  let listing: UInt64
+  let assetCount: Int
+  let identity: UInt64
+  let facts: UInt64
+  let sessions: Int
 }

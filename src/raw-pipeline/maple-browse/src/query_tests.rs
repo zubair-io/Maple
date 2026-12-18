@@ -1,4 +1,6 @@
-use crate::query::{facet_counts, matches, parse, with_facet, Facet, Flag, Kind, PhotoFacts};
+use crate::query::{
+    facet_counts, matches, parse, prepare, with_facet, Facet, Flag, Kind, PhotoFacts,
+};
 
 fn photo(name: &str) -> PhotoFacts {
     PhotoFacts {
@@ -9,7 +11,6 @@ fn photo(name: &str) -> PhotoFacts {
         kind: Kind::Raw,
         edited: false,
         camera: "Fujifilm X-T5".into(),
-        lens: "XF 33mm".into(),
         folder: "Lisbon in March".into(),
     }
 }
@@ -62,6 +63,7 @@ fn color_is_label_and_the_last_token_wins() {
 fn quoted_values_and_words_keep_their_spaces() {
     let q = parse(r#"camera:"Mavic 3" "in march""#);
     assert_eq!(q.value(Facet::Camera), Some("mavic 3"));
+    assert_eq!(q.written, vec![(Facet::Camera, "Mavic 3".to_string())]);
     assert_eq!(q.text, vec!["in march"]);
 }
 
@@ -99,12 +101,14 @@ fn with_facet_replaces_appends_and_clears() {
 #[test]
 fn rating_is_a_floor_and_none_is_unrated() {
     let photos = library();
+    let prepared = prepare(&photos);
     let names = |q: &str| -> Vec<String> {
         let query = parse(q);
         photos
             .iter()
-            .filter(|p| matches(&query, p, None))
-            .map(|p| p.name.clone())
+            .zip(&prepared)
+            .filter(|(_, p)| matches(&query, p, None))
+            .map(|(photo, _)| photo.name.clone())
             .collect()
     };
     assert_eq!(names("rating:4"), ["DSCF4127.RAF", "IMG_10189.HEIC"]);
@@ -115,8 +119,9 @@ fn rating_is_a_floor_and_none_is_unrated() {
 #[test]
 fn every_facet_and_word_must_hold() {
     let photos = library();
+    let prepared = prepare(&photos);
     let count = |q: &str| {
-        photos
+        prepared
             .iter()
             .filter(|p| matches(&parse(q), p, None))
             .count()
@@ -129,7 +134,9 @@ fn every_facet_and_word_must_hold() {
     assert_eq!(count("label:none"), 3);
     assert_eq!(count("edited:yes"), 1);
     assert_eq!(count("edited:no rating:3"), 2);
-    assert_eq!(count("camera:x-t5"), 2);
+    assert_eq!(count("camera:x-t5"), 0);
+    assert_eq!(count(r#"camera:"fujifilm x-t5""#), 2);
+    assert_eq!(count("x-t5"), 2);
     assert_eq!(count("lisbon dscf"), 2);
     assert_eq!(count("mavic"), 1);
     assert_eq!(count("camera:z8"), 0);
@@ -140,7 +147,7 @@ fn counts_use_the_rest_of_the_query() {
     let photos = library();
     let q = parse("rating:3 flag:pick");
     assert_eq!(
-        facet_counts(&q, &photos, Facet::Flag),
+        facet_counts(&q, &prepare(&photos), Facet::Flag),
         [
             ("any".into(), 3),
             ("pick".into(), 1),
@@ -149,7 +156,7 @@ fn counts_use_the_rest_of_the_query() {
         ]
     );
     assert_eq!(
-        facet_counts(&q, &photos, Facet::Rating),
+        facet_counts(&q, &prepare(&photos), Facet::Rating),
         [
             ("any".into(), 1),
             ("none".into(), 0),
@@ -163,7 +170,7 @@ fn counts_use_the_rest_of_the_query() {
 
 #[test]
 fn camera_counts_come_from_the_photos() {
-    let counts = facet_counts(&parse(""), &library(), Facet::Camera);
+    let counts = facet_counts(&parse(""), &prepare(&library()), Facet::Camera);
     assert_eq!(
         counts,
         [
@@ -172,5 +179,13 @@ fn camera_counts_come_from_the_photos() {
             ("DJI Mavic 3 Pro".into(), 1),
             ("iPhone 15 Pro".into(), 1)
         ]
+    );
+}
+
+#[test]
+fn a_quote_in_a_value_is_dropped() {
+    assert_eq!(
+        with_facet("", Facet::Camera, Some(r#"EOS "R""#)),
+        r#"camera:"EOS R""#
     );
 }

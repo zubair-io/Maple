@@ -14,7 +14,7 @@ struct GridFilterTests {
   @Test("Changing filters enters loading state before the metadata task starts")
   func selectionSetsLoadingSynchronously() {
     let vm = BrowseViewModel()
-    vm.gridFilter = .all
+    vm.selectGridFilter(.all)
     vm.selectGridFilter(.picks)
     #expect(vm.gridFilterLoading)
     vm.selectGridFilter(.all)
@@ -106,7 +106,7 @@ struct GridFilterTests {
     }
     #expect(vm.gridFilterError == nil)
     #expect(vm.gridAssets(sessions: [:]).map(\.id) == [assets[19].id])
-    vm.gridFilter = .edited
+    vm.selectGridFilter(.edited)
     #expect(vm.gridAssets(sessions: [:]).map(\.id) == [assets[19].id])
     #expect(vm.gridFilterMetadata[assets[0].id]?.hasEdits == false)
   }
@@ -182,7 +182,7 @@ struct GridFilterTests {
     let vm = BrowseViewModel()
     let asset = AssetRef.preview(displayName: "pick.jpg")
     vm.assets = [asset]
-    vm.gridFilter = .all
+    vm.selectGridFilter(.all)
     vm.selectGridFilter(.picks)
     await vm.loadGridFilterMetadata { _ in
       GridFilterMetadata(culling: CullingState(flag: .pick), hasEdits: false)
@@ -196,7 +196,7 @@ struct GridFilterTests {
     let vm = BrowseViewModel()
     vm.assets = (0..<20).map { AssetRef.preview(displayName: "sample-\($0).jpg") }
     let last = vm.assets[19]
-    vm.gridFilter = .picks
+    vm.selectGridFilter(.picks)
     await vm.loadGridFilterMetadata { asset in
       GridFilterMetadata(
         culling: CullingState(
@@ -207,11 +207,11 @@ struct GridFilterTests {
     #expect(vm.gridFilterError == nil)
     #expect(vm.gridAssets(sessions: [:]).map(\.id) == [last.id])
 
-    vm.gridFilter = .fourStars
+    vm.selectGridFilter(.fourStars)
     #expect(vm.gridAssets(sessions: [:]).map(\.id) == [last.id])
-    vm.gridFilter = .edited
+    vm.selectGridFilter(.edited)
     #expect(vm.gridAssets(sessions: [:]).map(\.id) == [last.id])
-    vm.gridFilter = .all
+    vm.selectGridFilter(.all)
     #expect(vm.gridAssets(sessions: [:]).count == 20)
   }
 
@@ -220,7 +220,7 @@ struct GridFilterTests {
     let vm = BrowseViewModel()
     vm.assets = (0..<3).map { AssetRef.preview(displayName: "sample-\($0).jpg") }
     let rejected = vm.assets[1]
-    vm.gridFilter = .rejected
+    vm.selectGridFilter(.rejected)
     await vm.loadGridFilterMetadata { asset in
       GridFilterMetadata(
         culling: CullingState(flag: asset.id == rejected.id ? .reject : .pick),
@@ -234,7 +234,7 @@ struct GridFilterTests {
   func errorDoesNotPublishPartialMatches() async {
     let vm = BrowseViewModel()
     vm.assets = (0..<3).map { AssetRef.preview(displayName: "sample-\($0).jpg") }
-    vm.gridFilter = .picks
+    vm.selectGridFilter(.picks)
     await vm.loadGridFilterMetadata { asset in
       if asset.displayName == "sample-2.jpg" {
         throw ImageSourceError.notFound("sidecar")
@@ -251,7 +251,7 @@ struct GridFilterTests {
     let vm = BrowseViewModel()
     let asset = AssetRef.preview(displayName: "as-shot.jpg")
     vm.assets = [asset]
-    vm.gridFilter = .edited
+    vm.selectGridFilter(.edited)
     await vm.loadGridFilterMetadata { _ in
       GridFilterMetadata(culling: CullingState(), hasEdits: false)
     }

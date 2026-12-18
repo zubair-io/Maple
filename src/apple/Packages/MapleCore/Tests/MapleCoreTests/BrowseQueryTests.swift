@@ -42,7 +42,7 @@ struct BrowseQueryTests {
     #expect(names(vm) == ["DSCF4111.RAF", "DSCF4127.RAF"])
     vm.setQuery("color:red")
     #expect(names(vm) == ["DSCF4111.RAF"])
-    vm.setQuery("camera:mavic")
+    vm.setQuery("camera:\"mavic 3 pro\"")
     #expect(names(vm) == ["DJI_0621.DNG"])
     vm.setQuery("edited:yes")
     #expect(names(vm) == ["DSCF4127.RAF"])
@@ -70,7 +70,7 @@ struct BrowseQueryTests {
   func facetCounts() async {
     let (vm, _) = await browse()
     vm.setQuery("flag:pick")
-    let outcome = vm.queryOutcome(sessions: [:])
+    let outcome = vm.queryOutcome(sessions: [:], withCounts: true)
     #expect(outcome.value(of: .flag) == "pick")
     #expect(outcome.counts(of: .rating).map(\.count) == [1, 0, 1, 1, 0, 0])
     #expect(outcome.counts(of: .flag).first == .init(value: "any", count: 4))
@@ -82,6 +82,19 @@ struct BrowseQueryTests {
     let (vm, assets) = await browse()
     vm.setQuery("")
     #expect(vm.gridAssets(sessions: [:]).map(\.id) == assets.map(\.id))
-    #expect(vm.queryOutcome(sessions: [:]).counts(of: .kind).map(\.count) == [4, 3, 0, 1, 0])
+    let counts = vm.queryOutcome(sessions: [:], withCounts: true).counts(of: .kind)
+    #expect(counts.map(\.count) == [4, 3, 0, 1, 0])
+  }
+
+  @Test("A new query after a failed read asks for the facts again")
+  func queryAfterFailedReadReloads() async {
+    struct Unreadable: Error {}
+    let (vm, _) = await browse()
+    await vm.loadGridFilterMetadata { _ in throw Unreadable() }
+    let request = vm.gridFilterLoadRequest
+    vm.setQuery("flag:pick")
+    #expect(vm.gridFilterLoading)
+    #expect(vm.gridFilterError == nil)
+    #expect(vm.gridFilterLoadRequest != request)
   }
 }

@@ -16,8 +16,12 @@ struct BrowseFilterRow: View {
   @State private var text = ""
   @State private var openFacet: BrowseQuery.Facet?
 
-  private var loadKey: String {
-    "\(vm.listingGeneration)-\(vm.assets.count)-\(vm.gridFilterAssetIdentityGeneration)"
+  /// Facts are read only once something needs them: a query, or an open
+  /// menu that counts.
+  private var loadKey: String? {
+    guard !vm.query.isEmpty || openFacet != nil else { return nil }
+    return
+      "\(vm.gridFilterLoadRequest)-\(vm.listingGeneration)-\(vm.assets.count)-\(vm.gridFilterAssetIdentityGeneration)"
   }
 
   var body: some View {
@@ -25,10 +29,10 @@ struct BrowseFilterRow: View {
     VStack(alignment: .leading, spacing: AirportTokens.space[1]) {
       HStack(spacing: AirportTokens.space[3]) {
         MuiSearchBar(value: $text, placeholder: "Filter \(placeName)")
-          .frame(width: 250)
+          .frame(width: AirportTokens.space[5] * 8)
           .accessibilityIdentifier("browse-query-field")
-        Rectangle().fill(MuiTokens.border).frame(width: 1, height: 20)
-        HStack(spacing: AirportTokens.space[1]) {
+        Rectangle().fill(MuiTokens.border).frame(width: 1, height: AirportTokens.space[4])
+        HStack(spacing: 0) {
           ForEach(BrowseQuery.Facet.allCases, id: \.self) { facet in
             chip(facet, outcome: outcome)
           }
@@ -43,8 +47,16 @@ struct BrowseFilterRow: View {
     .onChange(of: vm.query) { _, query in
       if text != query { text = query }
     }
-    .onChange(of: text) { _, typed in vm.setQuery(typed) }
-    .task(id: loadKey) { await loadFacts() }
+    .task(id: text) {
+      guard text != vm.query else { return }
+      try? await Task.sleep(for: .milliseconds(250))
+      guard !Task.isCancelled else { return }
+      vm.setQuery(text)
+    }
+    .task(id: loadKey) {
+      guard loadKey != nil else { return }
+      await loadFacts()
+    }
   }
 
   @ViewBuilder
@@ -56,8 +68,9 @@ struct BrowseFilterRow: View {
         .accessibilityIdentifier("grid-filter-loading")
     } else if let error = vm.gridFilterError {
       HStack {
-        Text("Couldn’t read photo ratings: \(error.localizedDescription)").lineLimit(1)
+        Text("Couldn’t read photo details: \(error.localizedDescription)").lineLimit(1)
         Button("Retry") { Task { await loadFacts() } }
+          .accessibilityIdentifier("grid-filter-retry")
       }
       .font(MuiTokens.airportFont(AirportTokens.Typography.callout))
       .foregroundStyle(MuiTokens.textMuted)
@@ -85,11 +98,11 @@ struct BrowseFilterRow: View {
       Button {
         openFacet = facet
       } label: {
-        HStack(spacing: 4) {
+        HStack(spacing: AirportTokens.space[0]) {
           if let value {
             Text("\(BrowseFacetNames.title(facet)):")
               .foregroundStyle(MuiTokens.textMuted)
-            Text(BrowseFacetNames.short(of: value, in: facet, counts: outcome.counts(of: facet)))
+            Text(BrowseFacetNames.short(of: value, in: facet))
               .foregroundStyle(MuiTokens.textMain)
           } else {
             Text(BrowseFacetNames.title(facet)).foregroundStyle(MuiTokens.textMuted)
@@ -97,19 +110,19 @@ struct BrowseFilterRow: View {
           }
         }
         .font(MuiTokens.airportFont(AirportTokens.Typography.callout))
+        .frame(minHeight: AirportTokens.target)
         .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
       .accessibilityLabel(
         value.map {
-          "\(BrowseFacetNames.title(facet)): "
-            + BrowseFacetNames.name(of: $0, in: facet, counts: outcome.counts(of: facet))
-        } ?? BrowseFacetNames.title(facet)
+          "\(BrowseFacetNames.title(facet)): \(BrowseFacetNames.name(of: $0, in: facet))"
+        }
+          ?? BrowseFacetNames.title(facet)
       )
       .accessibilityIdentifier("browse-facet-\(facet.rawValue)")
       .popover(isPresented: isOpen, arrowEdge: .bottom) {
-        BrowseFacetMenu(facet: facet, current: value, counts: outcome.counts(of: facet)) {
-          picked in
+        BrowseFacetMenu(vm: vm, sessions: sessions, facet: facet, current: value) { picked in
           openFacet = nil
           vm.setQueryFacet(facet, to: picked)
         }
@@ -119,6 +132,8 @@ struct BrowseFilterRow: View {
           vm.setQueryFacet(facet, to: nil)
         } label: {
           MuiIcon(name: "close", size: .xs).foregroundStyle(MuiTokens.textMuted)
+            .frame(width: AirportTokens.space[4], height: AirportTokens.target)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Clear \(BrowseFacetNames.title(facet))")
@@ -126,10 +141,10 @@ struct BrowseFilterRow: View {
       }
     }
     .padding(.horizontal, AirportTokens.space[3])
-    .frame(minHeight: 32)
-    .overlay {
+    .background {
       if value != nil {
         Capsule().strokeBorder(MuiTokens.primary, lineWidth: 1)
+          .padding(.vertical, AirportTokens.space[1] / 2 + AirportTokens.space[0])
       }
     }
   }
@@ -149,14 +164,16 @@ struct BrowseFilterRow: View {
 }
 
 /// One facet's menu: its name in caps, then each value with how many photos
-/// it would show; the current value carries a maple dot.
+/// it would show; the current value carries a maple dot. Counted when shown.
 private struct BrowseFacetMenu: View {
+  let vm: BrowseViewModel
+  let sessions: [AssetRef.ID: EditSession]
   let facet: BrowseQuery.Facet
   let current: String?
-  let counts: [BrowseQuery.Count]
   let picked: (String?) -> Void
 
   var body: some View {
+    let counts = vm.queryOutcome(sessions: sessions, withCounts: true).counts(of: facet)
     VStack(alignment: .leading, spacing: 0) {
       Text(BrowseFacetNames.title(facet).uppercased())
         .font(MuiTokens.airportFont(AirportTokens.Typography.caps))
@@ -164,22 +181,31 @@ private struct BrowseFacetMenu: View {
         .foregroundStyle(MuiTokens.textMuted)
         .padding(.horizontal, AirportTokens.space[3])
         .padding(.bottom, AirportTokens.space[1])
-      ForEach(counts, id: \.value) { count in
-        entry(count)
+      if vm.gridFilterLoading || vm.gridFilterMetadata.count != vm.assets.count {
+        Text("Counting…")
+          .font(MuiTokens.airportFont(AirportTokens.Typography.callout))
+          .foregroundStyle(MuiTokens.textMuted)
+          .padding(.horizontal, AirportTokens.space[3])
+          .accessibilityIdentifier("browse-facet-counting")
+      } else {
+        ForEach(counts, id: \.value) { count in
+          entry(count)
+        }
       }
     }
     .padding(.vertical, AirportTokens.space[3])
-    .frame(minWidth: 220)
+    .frame(minWidth: AirportTokens.space[7] * 3)
     .background(MuiTokens.surface)
   }
 
   private func entry(_ row: BrowseQuery.Count) -> some View {
-    let isCurrent = (current ?? "any") == row.value.lowercased()
+    let isCurrent = (current ?? "any").lowercased() == row.value.lowercased()
+    let name = BrowseFacetNames.name(of: row.value, in: facet)
     return Button {
       picked(row.value == "any" ? nil : row.value)
     } label: {
       HStack {
-        Text(BrowseFacetNames.name(of: row.value, in: facet, counts: counts))
+        Text(name)
           .font(MuiTokens.airportFont(AirportTokens.Typography.body))
           .foregroundStyle(MuiTokens.textMain)
         Spacer(minLength: AirportTokens.space[4])
@@ -187,13 +213,15 @@ private struct BrowseFacetMenu: View {
           .font(MuiTokens.airportFont(AirportTokens.Typography.callout))
           .foregroundStyle(MuiTokens.textMuted)
           .monospacedDigit()
-        Circle().fill(isCurrent ? MuiTokens.marker : .clear).frame(width: 6, height: 6)
+        Circle().fill(isCurrent ? MuiTokens.marker : .clear)
+          .frame(width: AirportTokens.space[1] - 2, height: AirportTokens.space[1] - 2)
       }
       .padding(.horizontal, AirportTokens.space[3])
-      .frame(minHeight: 36)
+      .frame(minHeight: AirportTokens.target)
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
+    .accessibilityLabel("\(name), \(row.count) \(row.count == 1 ? "photo" : "photos")")
     .accessibilityAddTraits(isCurrent ? .isSelected : [])
     .accessibilityIdentifier("browse-facet-\(facet.rawValue)-\(row.value)")
   }
@@ -213,21 +241,18 @@ enum BrowseFacetNames {
   }
 
   /// The value as a set chip shows it: a rating floor reads "3+".
-  static func short(
-    of value: String, in facet: BrowseQuery.Facet, counts: [BrowseQuery.Count]
-  ) -> String {
-    switch (facet, value) {
+  static func short(of value: String, in facet: BrowseQuery.Facet) -> String {
+    switch (facet, value.lowercased()) {
     case (.rating, "none"): "None"
     case (.rating, "5"): "5"
     case (.rating, let stars): "\(stars)+"
-    default: name(of: value, in: facet, counts: counts)
+    default: name(of: value, in: facet)
     }
   }
 
-  static func name(
-    of value: String, in facet: BrowseQuery.Facet, counts: [BrowseQuery.Count]
-  ) -> String {
-    switch (facet, value) {
+  /// A menu value as words; a camera keeps its own spelling.
+  static func name(of value: String, in facet: BrowseQuery.Facet) -> String {
+    switch (facet, value.lowercased()) {
     case (.rating, "any"): "Any rating"
     case (.rating, "none"): "No rating"
     case (.rating, "1"): "1 star and up"
@@ -248,8 +273,6 @@ enum BrowseFacetNames {
     case (.edited, "yes"): "Edited"
     case (.edited, "no"): "Not edited"
     case (.camera, "any"): "Any camera"
-    case (.camera, let camera):
-      counts.first { $0.value.lowercased() == camera.lowercased() }?.value ?? camera
     default: value
     }
   }
