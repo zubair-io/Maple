@@ -163,6 +163,11 @@ pub struct Brushes {
 }
 
 impl Brushes {
+    /// Forgets a stroke in progress without painting the rest of it.
+    pub(in crate::editor) fn drop_stroke(&mut self) {
+        self.stroke = None;
+    }
+
     fn repainted(kept: Option<Painted>, dabs: &[BrushDab], size: (u32, u32)) -> BrushCanvas {
         match kept.filter(|kept| kept.size == size && dabs.starts_with(&kept.dabs)) {
             Some(kept) => {
