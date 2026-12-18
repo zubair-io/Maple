@@ -13,6 +13,7 @@ use std::{
 use raw_core::filename::{TRASH_ORIGINAL_PATH_SUFFIX, TRASH_RESTORE_COLLISION_SUFFIX};
 
 mod day;
+mod origin;
 #[cfg(test)]
 mod tests;
 
@@ -116,6 +117,9 @@ pub(crate) fn keep(photo: &Path, root: &Path) -> Result<PathBuf, String> {
         diag::log(format!("trash: {line}"));
     }
     mark(&moved.photo, Day::today());
+    if let Ok(original) = photo.strip_prefix(root) {
+        origin::record(&moved.photo, original);
+    }
     Ok(moved.photo)
 }
 
@@ -132,9 +136,15 @@ pub(crate) fn keep_folder(folder: &Path, root: &Path) -> Result<PathBuf, String>
         .ok_or_else(|| Refused::Taken(name).to_string())?;
     fs::rename(folder, &target).map_err(|error| error.to_string())?;
     let today = Day::today();
+    let came_from = folder.strip_prefix(root).ok();
     for listing in walk(&target) {
+        let inner = listing.folder.strip_prefix(&target).ok();
         for file in listing.files.iter().filter(|file| !is_sidecar(file)) {
-            mark(&listing.folder.join(file), today);
+            let trashed = listing.folder.join(file);
+            mark(&trashed, today);
+            if let (Some(came_from), Some(inner)) = (came_from, inner) {
+                origin::record(&trashed, &came_from.join(inner).join(file));
+            }
         }
     }
     Ok(target)
@@ -222,12 +232,13 @@ fn entries(root: &Path) -> Vec<Entry> {
                     !is_sidecar(name)
                         && !is_staging(name)
                         && marker(name).is_none()
-                        && !name.to_lowercase().ends_with(TRASH_ORIGINAL_PATH_SUFFIX)
+                        && !origin::is_record(name)
                 })
                 .map(|name| Entry {
                     item: Trashed {
                         path: listing.folder.join(name),
-                        original: inside.join(name),
+                        original: origin::recorded(&listing.folder.join(name))
+                            .unwrap_or_else(|| inside.join(name)),
                         day: dated(name, false),
                     },
                     restored: dated(name, true),
@@ -293,7 +304,8 @@ fn prune(folder: &Path, bin: &Path) {
 /// Puts a trashed photo back in the folder it came from, with its edit files.
 pub(crate) fn restore(item: &Path, root: &Path) -> Result<PathBuf, String> {
     let inside = inside_trash(item, root)?;
-    let folder = root.join(&inside);
+    let original = origin::recorded(item).unwrap_or_else(|| inside.join(name_of(item)));
+    let folder = root.join(original.parent().unwrap_or(Path::new("")));
     let real_root = fs::canonicalize(root).map_err(|error| error.to_string())?;
     let reaches_outside = folder
         .ancestors()
@@ -302,11 +314,12 @@ pub(crate) fn restore(item: &Path, root: &Path) -> Result<PathBuf, String> {
     if reaches_outside {
         return Err(format!("{} is outside the saved folder", folder.display()));
     }
-    let name = name_of(item);
+    let name = name_of(&original);
+    let numbered = name != name_of(item);
     let landed = restored_names(&name)
         .enumerate()
         .map(|(attempt, candidate)| {
-            let renamed = (attempt > 0).then_some(candidate.as_str());
+            let renamed = (attempt > 0 || numbered).then_some(candidate.as_str());
             relocate(item, &folder, renamed, Transfer::Move, Collision::Fail)
         })
         .find(|landed| !matches!(landed, Err(Refused::Taken(_))))
@@ -322,6 +335,7 @@ pub(crate) fn restore(item: &Path, root: &Path) -> Result<PathBuf, String> {
         let _ = fs::create_dir(restored);
     } else {
         unmark(item);
+        origin::forget(item);
         if let Some(emptied) = item.parent() {
             prune(emptied, &folder_of(root));
         }
@@ -340,6 +354,7 @@ pub(crate) fn delete(item: &Path, root: &Path) -> Result<(), String> {
         }
     }
     unmark(item);
+    origin::forget(item);
     prune(folder, &folder_of(root));
     Ok(())
 }
@@ -375,6 +390,16 @@ pub(crate) fn sweep(root: &Path, today: Day) -> usize {
                 })
                 .filter(|name| fs::remove_dir(listing.folder.join(name)).is_ok())
                 .count();
+            let records = listing
+                .files
+                .iter()
+                .filter(|name| origin::is_record(name))
+                .filter(|name| {
+                    let item = &name[..name.len() - TRASH_ORIGINAL_PATH_SUFFIX.len()];
+                    !listing.files.iter().any(|file| file == item)
+                })
+                .filter(|name| fs::remove_file(listing.folder.join(name)).is_ok())
+                .count();
             let read: BTreeSet<String> = listing
                 .files
                 .iter()
@@ -399,7 +424,7 @@ pub(crate) fn sweep(root: &Path, today: Day) -> usize {
                 })
                 .filter(|sidecar| fs::remove_file(sidecar).is_ok())
                 .count();
-            (listing.folder, markers + sidecars)
+            (listing.folder, markers + records + sidecars)
         })
         .collect::<BTreeMap<_, _>>();
     let bin = folder_of(root);

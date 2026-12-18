@@ -46,6 +46,7 @@ impl Library {
 
     fn names(&self, folder: &str) -> Vec<String> {
         let mut names = file_names(&self.path(folder)).unwrap();
+        names.retain(|name| !origin::is_record(name));
         names.sort();
         names
     }
@@ -84,7 +85,65 @@ fn a_second_photo_of_the_same_name_keeps_both() {
     fs::write(library.path("IMG_1.dng"), "another").unwrap();
     let second = library.keep("IMG_1.dng");
     assert_eq!(second, library.trashed("IMG_1.1.dng"));
-    assert_eq!(library.listed(), ["IMG_1.1.dng", "IMG_1.dng"]);
+    assert_eq!(library.listed(), ["IMG_1.dng", "IMG_1.dng"]);
+}
+
+#[test]
+fn a_numbered_photo_restores_under_the_name_it_had() {
+    let library = Library::with(&["Album/IMG_1.dng", "Album/IMG_1.xmp"]);
+    library.keep("Album/IMG_1.dng");
+    fs::write(library.path("Album/IMG_1.dng"), "another").unwrap();
+    fs::write(library.path("Album/IMG_1.xmp"), "its edits").unwrap();
+    let second = library.keep("Album/IMG_1.dng");
+    assert_eq!(second, library.trashed("Album/IMG_1.1.dng"));
+    assert_eq!(
+        fs::read_to_string(library.trashed("Album/IMG_1.1.dng.origpath")).unwrap(),
+        Path::new("Album").join("IMG_1.dng").to_string_lossy()
+    );
+
+    let back = restore(&second, library.root()).unwrap();
+    assert_eq!(back, library.path("Album/IMG_1.dng"));
+    assert_eq!(fs::read_to_string(&back).unwrap(), "another");
+    assert_eq!(library.names("Album"), ["IMG_1.dng", "IMG_1.xmp"]);
+    assert_eq!(
+        fs::read_to_string(library.path("Album/IMG_1.xmp")).unwrap(),
+        "its edits"
+    );
+    assert!(!library.trashed("Album/IMG_1.1.dng.origpath").exists());
+}
+
+#[test]
+fn a_record_that_points_outside_the_saved_folder_is_ignored() {
+    for hostile in [
+        "../escaped.dng",
+        "/tmp/escaped.dng",
+        "C:\\escaped.dng",
+        ".maple/trash/x.dng",
+        "",
+    ] {
+        let library = Library::with(&["Album/IMG_1.dng"]);
+        let kept = library.keep("Album/IMG_1.dng");
+        fs::write(library.trashed("Album/IMG_1.dng.origpath"), hostile).unwrap();
+        assert_eq!(library.listed(), ["Album/IMG_1.dng"], "{hostile}");
+        let back = restore(&kept, library.root()).unwrap();
+        assert_eq!(back, library.path("Album/IMG_1.dng"), "{hostile}");
+    }
+}
+
+#[test]
+fn a_record_written_on_windows_reads_here() {
+    let library = Library::with(&["Album/IMG_1.dng"]);
+    let kept = library.keep("Album/IMG_1.dng");
+    fs::write(
+        library.trashed("Album/IMG_1.dng.origpath"),
+        "Other\\IMG_9.dng",
+    )
+    .unwrap();
+    assert_eq!(library.listed(), ["Other/IMG_9.dng"]);
+    assert_eq!(
+        restore(&kept, library.root()).unwrap(),
+        library.path("Other/IMG_9.dng")
+    );
 }
 
 #[test]
@@ -261,7 +320,8 @@ fn the_sweep_clears_markers_and_old_sidecars_left_with_no_photo() {
     library.keep("Album/IMG_2.dng");
     fs::remove_file(library.trashed("Album/IMG_1.dng")).unwrap();
     let orphan = library.trashed("Album/IMG_1.xmp");
-    assert_eq!(sweep(library.root(), today()), 1);
+    assert_eq!(sweep(library.root(), today()), 2);
+    assert!(!library.trashed("Album/IMG_1.dng.origpath").exists());
     assert!(orphan.is_file(), "a recent sidecar waits its thirty days");
     let long_ago = std::time::SystemTime::now() - Duration::from_secs(40 * 86_400);
     fs::File::options()
