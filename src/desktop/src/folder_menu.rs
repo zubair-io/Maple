@@ -340,6 +340,7 @@ impl Browser {
             .chain(self.preferences_sheet(window, cx))
             .chain(self.keywords_sheet(window, cx))
             .chain(self.panorama_sheet(window, cx))
+            .chain([self.announcements()])
             .collect()
     }
 }

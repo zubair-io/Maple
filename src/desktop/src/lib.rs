@@ -1,5 +1,6 @@
 //! Maple's GPUI desktop shell (spike): one Rust UI for Windows, Linux and macOS on the Maple core.
 mod actions;
+mod announce;
 pub mod app;
 mod badges;
 mod batch_rename;

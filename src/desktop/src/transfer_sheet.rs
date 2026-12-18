@@ -300,6 +300,7 @@ impl Browser {
         let folder: Option<PathBuf> = self.folder.clone();
         let applying = cx.spawn_in(window, async move |this, cx| {
             let mut failures = Vec::new();
+            let asked = targets.len();
             for (done, (photo, held)) in targets.into_iter().enumerate() {
                 let name = photo.name.clone();
                 let request = request.clone();
@@ -321,6 +322,11 @@ impl Browser {
                 });
             }
             let _ = this.update_in(cx, |this, window, cx| {
+                this.announce(crate::announce::finished(
+                    "Pasted settings to",
+                    asked - failures.len(),
+                    failures.len(),
+                ));
                 if failures.is_empty() {
                     this.grid_menu.settings.pasting = None;
                     window.focus(&this.focus, cx);

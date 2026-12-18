@@ -180,6 +180,9 @@ impl Browser {
             .into_iter()
             .filter_map(|index| self.photos.get(index)?.sidecar_target())
             .collect();
+        if !sidecars.is_empty() {
+            self.announce(crate::announce::culled(change, sidecars.len()));
+        }
         for sidecar in sidecars {
             let backing = self.backed_by(&sidecar).to_vec();
             culling::change_local(

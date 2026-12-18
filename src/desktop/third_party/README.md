@@ -12,6 +12,7 @@ The first commit that added this folder holds the untouched upstream copies. Run
 | #6520  | `gpui_renderer_wgpu`  | `shared_surfaces.rs` imports the fd as a linear Vulkan image on GPUI's own device and wraps it as a wgpu texture. It acquires the image from `VK_QUEUE_FAMILY_EXTERNAL`, draws it with the polychrome sprite pipeline, and returns it once a frame no longer draws it. A thread waits for the return on the GPU and raises the counter. |
 | #6518  | `gpui`                | On macOS, `SurfaceRelease` and `PaintSurface::release`. `Window::paint_shared_surface` paints an IOSurface-backed pixel buffer another GPU producer renders into, and says when it is done with it.                                                                                                                                     |
 | #6518  | `gpui_platform_apple` | `draw_surfaces` also draws one-plane `32BGRA` and `64RGBAHalf` pixel buffers, with a new `rgb_surface_fragment`. Upstream drew only biplanar YCbCr video. Each frame's completion handler raises the `released` counter of every shared surface it drew.                                                                                |
+| #6678  | `gpui`                | `aria_live` on interactive elements sets AccessKit's `live` on the node, so a status line is announced when its name changes. |
 
 ## Moving to a newer GPUI
 
