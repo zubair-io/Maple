@@ -1,9 +1,10 @@
-//! C ABI over `maple_browse::query` (#6699): the browse filter grammar every
-//! native host shares. Requests and answers are UTF-8 JSON; an answer is owned
+//! C ABI over `maple_browse::query` and `maple_browse::arrange` (#6699): the
+//! browse filter grammar and grid order every native host shares. Requests and answers are UTF-8 JSON; an answer is owned
 //! by the host and freed once with [`maple_free_browse_query_json`].
 
 use std::ffi::{c_char, CStr, CString};
 
+use maple_browse::arrange::{arrange, ArrangeFacts, GroupBy, SortKey};
 use maple_browse::query::{
     facet_counts, matches, parse, prepare, with_facet, Facet, Flag, Kind, PhotoFacts,
 };
@@ -100,7 +101,86 @@ pub unsafe extern "C" fn maple_browse_query_run(
     length: usize,
     out_json: *mut *mut c_char,
 ) -> i32 {
-    crate::error::catch_panic_rc("maple_browse_query_run", || {
+    respond(
+        "maple_browse_query_run",
+        request_json,
+        length,
+        out_json,
+        run_query,
+    )
+}
+
+fn arrange_facts_from(value: &Value) -> ArrangeFacts {
+    ArrangeFacts {
+        name: value["name"].as_str().unwrap_or_default().to_string(),
+        captured: value["captured"].as_i64(),
+        day: value["day"].as_str().unwrap_or_default().to_string(),
+        stars: value["stars"].as_u64().unwrap_or(0).min(5) as u8,
+        bytes: value["bytes"].as_u64().unwrap_or(0),
+        changed: value["changed"].as_i64(),
+        camera: value["camera"].as_str().unwrap_or_default().to_string(),
+        pick: value["pick"].as_bool().unwrap_or(false),
+    }
+}
+
+/// Request: `{"sort": "captured"|"name"|"rating"|"size"|"changed",
+/// "ascending": true, "group": "day"|"camera"|"nothing", "photos":
+/// [{"name","captured","day","stars","bytes","changed","camera","pick"}]}`.
+/// Answer: `{"order": [index...], "groups": [{"key","start","count","picks"}]}`.
+pub fn run_arrange(request: &Value) -> Result<Value, String> {
+    let sort = request["sort"]
+        .as_str()
+        .and_then(SortKey::from_key)
+        .ok_or("unknown sort")?;
+    let group = request["group"]
+        .as_str()
+        .and_then(GroupBy::from_key)
+        .ok_or("unknown group")?;
+    let photos: Vec<ArrangeFacts> = request["photos"]
+        .as_array()
+        .ok_or("photos must be an array")?
+        .iter()
+        .map(arrange_facts_from)
+        .collect();
+    let ascending = request["ascending"].as_bool().unwrap_or(true);
+    let arranged = arrange(&photos, sort, ascending, group);
+    let groups: Vec<Value> = arranged
+        .groups
+        .iter()
+        .map(|g| json!({ "key": g.key, "start": g.start, "count": g.count, "picks": g.picks }))
+        .collect();
+    Ok(json!({ "order": arranged.order, "groups": groups }))
+}
+
+/// Orders a folder's photos and folds them into groups; see [`run_arrange`]
+/// for the JSON. Same return codes and ownership as [`maple_browse_query_run`].
+///
+/// # Safety
+/// `request_json` must point to `length` readable bytes and `out_json` to a
+/// writable pointer.
+#[no_mangle]
+pub unsafe extern "C" fn maple_browse_arrange(
+    request_json: *const u8,
+    length: usize,
+    out_json: *mut *mut c_char,
+) -> i32 {
+    respond(
+        "maple_browse_arrange",
+        request_json,
+        length,
+        out_json,
+        run_arrange,
+    )
+}
+
+unsafe fn respond(
+    name: &'static str,
+    request_json: *const u8,
+    length: usize,
+    out_json: *mut *mut c_char,
+    handle: fn(&Value) -> Result<Value, String>,
+) -> i32 {
+    crate::error::catch_panic_rc(name, || {
         if out_json.is_null() || request_json.is_null() || length > MAX_REQUEST_BYTES {
             return RC_NULL_ARGUMENT;
         }
@@ -110,7 +190,7 @@ pub unsafe extern "C" fn maple_browse_query_run(
         };
         let answer = serde_json::from_str::<Value>(text)
             .map_err(|e| e.to_string())
-            .and_then(|request| run_query(&request));
+            .and_then(|request| handle(&request));
         match answer {
             Ok(value) => write_out(out_json, value.to_string()),
             Err(error) => {
@@ -163,6 +243,25 @@ pub unsafe extern "C" fn maple_free_browse_query_json(json: *mut c_char) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn arrange_answers_order_and_groups() {
+        let request = json!({
+            "sort": "captured", "ascending": false, "group": "day",
+            "photos": [
+                {"name": "A.RAF", "captured": 10, "day": "2026-03-07", "pick": true},
+                {"name": "B.RAF", "captured": 30, "day": "2026-03-08"},
+                {"name": "C.RAF", "captured": 20, "day": "2026-03-07"}
+            ]
+        });
+        let answer = run_arrange(&request).unwrap();
+        assert_eq!(answer["order"], json!([1, 2, 0]));
+        assert_eq!(
+            answer["groups"][1],
+            json!({"key": "2026-03-07", "start": 1, "count": 2, "picks": 1})
+        );
+        assert!(run_arrange(&json!({"sort": "colour", "group": "day", "photos": []})).is_err());
+    }
 
     #[test]
     fn run_answers_matches_facets_and_counts() {
