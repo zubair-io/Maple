@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -43,6 +44,7 @@ internal fun BrowseGrid(
     photos: List<Photo>,
     folders: List<Folder>,
     folderPicker: () -> Unit,
+    bottomInset: Dp = 0.dp,
 ) {
     val context = LocalContext.current.applicationContext
     val gridPreferences = remember(context) { context.getSharedPreferences("browse-grid", Context.MODE_PRIVATE) }
@@ -143,7 +145,7 @@ internal fun BrowseGrid(
             return@Column
         }
         if (RustGridSetting.state(context).value) {
-            RustPhotoGrid(model, directories, visible, columns, Modifier.weight(1f).fillMaxWidth())
+            RustPhotoGrid(model, directories, visible, columns, bottomInset, Modifier.weight(1f).fillMaxWidth())
             return@Column
         }
         BoxWithConstraints(Modifier.weight(1f)) {
@@ -154,7 +156,7 @@ internal fun BrowseGrid(
                 GridCells.Fixed(columns),
                 Modifier.fillMaxSize().testTag("browse-grid").then(pinchColumns),
                 state = gridState,
-                contentPadding = PaddingValues(4.dp),
+                contentPadding = PaddingValues(start = 4.dp, top = 4.dp, end = 4.dp, bottom = 4.dp + bottomInset),
                 horizontalArrangement = Arrangement.spacedBy(3.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {

@@ -29,6 +29,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.viewinterop.AndroidView
 import app.justmaple.aperture.MapleViewModel
 import app.justmaple.aperture.data.Folder
@@ -67,6 +68,7 @@ internal fun RustPhotoGrid(
     folders: List<Folder>,
     photos: List<Photo>,
     columns: Int,
+    bottomInset: Dp,
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current.density
@@ -79,6 +81,7 @@ internal fun RustPhotoGrid(
     DisposableEffect(host) { onDispose { host.park() } }
     LaunchedEffect(folders, photos) { host.setItems(folders, photos) }
     LaunchedEffect(columns) { host.setColumns(columns) }
+    LaunchedEffect(bottomInset) { host.setBottomInset(bottomInset.value) }
     LaunchedEffect(host) {
         while (true) {
             withFrameNanos {}
@@ -134,6 +137,7 @@ private class RustGridHost(
     private var photos: List<Photo> = emptyList()
     private var size = Triple(0f, 0f, 1f)
     private var columns = 3
+    private var bottomInset = 0f
     private var scroll = 0f
     private var generation = 0
     private val loads = HashMap<Int, Job>()
@@ -150,6 +154,12 @@ private class RustGridHost(
     fun setColumns(next: Int) {
         columns = next
         if (grid != 0L) NativeBridge.gridSetSpacing(grid, columns, PHOTO_GAP, PHOTO_PADDING, 0f)
+    }
+
+    /** Room under the floating tab bar, in dp, so the last row scrolls clear of it. */
+    fun setBottomInset(next: Float) {
+        bottomInset = next
+        if (grid != 0L) NativeBridge.gridSetBottomInset(grid, bottomInset)
     }
 
     fun resize(width: Float, height: Float, density: Float) {
@@ -220,6 +230,7 @@ private class RustGridHost(
         if (width > 0f) NativeBridge.gridResize(grid, width, height, density)
         if (!reattached) {
             setColumns(columns)
+            setBottomInset(bottomInset)
             reset()
         }
         NativeBridge.gridRender(grid)

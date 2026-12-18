@@ -12,7 +12,9 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -101,8 +103,16 @@ fun MapleShell(model: MapleViewModel) {
             },
         )
     }
+    val density = LocalDensity.current
+    var tabBarHeight by remember { mutableStateOf(0.dp) }
     val content: @Composable () -> Unit = {
-        Column(Modifier.fillMaxSize().background(MapleColors.background).safeDrawingPadding()) {
+        val floatingTabs = !tablet && browsing
+        Column(
+            Modifier.fillMaxSize().background(MapleColors.background).windowInsetsPadding(
+                if (floatingTabs) WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                else WindowInsets.safeDrawing
+            )
+        ) {
             state.error?.let { message ->
                 // Message first, actions on their own wrapping row: up to four
                 // buttons must stay readable at phone widths (#4765).
@@ -123,112 +133,120 @@ fun MapleShell(model: MapleViewModel) {
                     }
                 }
             }
-            Row(Modifier.weight(1f)) {
-                if (pinnedSources) {
-                    val sidebarWidth =
-                        if (bookBrowseSplit) posture.primaryPaneSpanDp else 220.dp
-                    Box(
-                        Modifier.width(sidebarWidth)
-                            .fillMaxHeight()
-                            .background(MapleColors.sidebar),
-                    ) {
-                        sidebar()
-                    }
-                    if (bookBrowseSplit) {
-                        Spacer(Modifier.width(posture.hingeSpanDp).fillMaxHeight())
-                    }
-                }
-                Column(Modifier.weight(1f)) {
-                    if (browsing) {
-                        LibraryHeader(
-                            if (tab == "Library")
-                                state.folder?.let { "Library — ${it.name}" } ?: "Library"
-                            else tab,
-                            tablet,
-                            onSources = {
-                                if (posture.canPinSourcesSidebar || posture.isBookSplit)
-                                    sourcesVisible = !sourcesVisible
-                                else scope.launch { drawer.open() }
-                            },
-                            onSearch = { tab = "Search" },
-                            onSettings = { settingsOpen = true },
-                            onFolder = { folderPicker.launch(null) },
-                        )
-                        when (tab) {
-                            "Search" ->
-                                LocalFolderSearch(query, { query = it }, model, state) {
-                                    folderPicker.launch(null)
-                                }
-                            else ->
-                                BrowseGrid(
-                                    model,
-                                    state,
-                                    state.photos,
-                                    state.folders,
-                                    folderPicker = { folderPicker.launch(null) },
-                                )
-                        }
-                    } else {
-                        PhotoSurface(
-                            model,
-                            state,
-                            tablet,
-                            showInspector = !info,
-                            onInfo = { info = !info },
-                            onExport = { exportDialogOpen = true },
-                            posture = posture,
-                            onExportSidecar = {
-                                sidecar.launch(state.selected?.sidecarName ?: "photo.xmp")
-                            },
-                        )
-                    }
-                }
-                if (inlineInfo && info && !browsing)
-                    Box(Modifier.width(280.dp).fillMaxHeight().background(MapleColors.surface)) {
-                        InfoPanel(
-                            state, model.library,
-                            onExportSidecar = {
-                                sidecar.launch(state.selected?.sidecarName ?: "photo.xmp")
-                            },
-                        )
-                    }
-            }
-            if (!tablet && browsing) {
-                Row(
-                    Modifier.fillMaxWidth()
-                        .padding(horizontal = 24.dp, vertical = 8.dp)
-                        .background(
-                            MapleColors.surface,
-                            androidx.compose.foundation.shape.CircleShape,
-                        ),
-                    horizontalArrangement = Arrangement.SpaceEvenly,
-                ) {
-                    for ((label, icon) in
-                        listOf(
-                            "Library" to Icons.Outlined.PhotoLibrary,
-                            "Search" to Icons.Outlined.Search,
-                            "Settings" to Icons.Outlined.Settings,
-                        )) {
-                        Column(
-                            Modifier.weight(1f)
-                                .clickable {
-                                    if (label == "Settings") settingsOpen = true else tab = label
-                                }
-                                .padding(10.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
+            Box(Modifier.weight(1f)) {
+                Row(Modifier.fillMaxSize()) {
+                    if (pinnedSources) {
+                        val sidebarWidth =
+                            if (bookBrowseSplit) posture.primaryPaneSpanDp else 220.dp
+                        Box(
+                            Modifier.width(sidebarWidth)
+                                .fillMaxHeight()
+                                .background(MapleColors.sidebar),
                         ) {
-                            Icon(
-                                icon,
-                                label,
-                                tint = if (tab == label) MapleColors.primary else MapleColors.muted,
-                                modifier = Modifier.size(22.dp),
+                            sidebar()
+                        }
+                        if (bookBrowseSplit) {
+                            Spacer(Modifier.width(posture.hingeSpanDp).fillMaxHeight())
+                        }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        if (browsing) {
+                            LibraryHeader(
+                                if (tab == "Library")
+                                    state.folder?.let { "Library — ${it.name}" } ?: "Library"
+                                else tab,
+                                tablet,
+                                onSources = {
+                                    if (posture.canPinSourcesSidebar || posture.isBookSplit)
+                                        sourcesVisible = !sourcesVisible
+                                    else scope.launch { drawer.open() }
+                                },
+                                onSearch = { tab = "Search" },
+                                onSettings = { settingsOpen = true },
+                                onFolder = { folderPicker.launch(null) },
                             )
-                            Text(
-                                label,
-                                style = MaterialTheme.typography.labelSmall,
-                                color =
-                                    if (tab == label) MapleColors.primary else MapleColors.muted,
+                            when (tab) {
+                                "Search" ->
+                                    Box(Modifier.padding(bottom = tabBarHeight)) {
+                                        LocalFolderSearch(query, { query = it }, model, state) {
+                                            folderPicker.launch(null)
+                                        }
+                                    }
+                                else ->
+                                    BrowseGrid(
+                                        model,
+                                        state,
+                                        state.photos,
+                                        state.folders,
+                                        folderPicker = { folderPicker.launch(null) },
+                                        bottomInset = if (floatingTabs) tabBarHeight else 0.dp,
+                                    )
+                            }
+                        } else {
+                            PhotoSurface(
+                                model,
+                                state,
+                                tablet,
+                                showInspector = !info,
+                                onInfo = { info = !info },
+                                onExport = { exportDialogOpen = true },
+                                posture = posture,
+                                onExportSidecar = {
+                                    sidecar.launch(state.selected?.sidecarName ?: "photo.xmp")
+                                },
                             )
+                        }
+                    }
+                    if (inlineInfo && info && !browsing)
+                        Box(Modifier.width(280.dp).fillMaxHeight().background(MapleColors.surface)) {
+                            InfoPanel(
+                                state, model.library,
+                                onExportSidecar = {
+                                    sidecar.launch(state.selected?.sidecarName ?: "photo.xmp")
+                                },
+                            )
+                        }
+                }
+                if (floatingTabs) {
+                    Row(
+                        Modifier.align(Alignment.BottomCenter)
+                            .onSizeChanged { tabBarHeight = with(density) { it.height.toDp() } }
+                            .navigationBarsPadding()
+                            .fillMaxWidth()
+                            .padding(horizontal = 24.dp, vertical = 8.dp)
+                            .background(
+                                MapleColors.surface,
+                                androidx.compose.foundation.shape.CircleShape,
+                            ),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                    ) {
+                        for ((label, icon) in
+                            listOf(
+                                "Library" to Icons.Outlined.PhotoLibrary,
+                                "Search" to Icons.Outlined.Search,
+                                "Settings" to Icons.Outlined.Settings,
+                            )) {
+                            Column(
+                                Modifier.weight(1f)
+                                    .clickable {
+                                        if (label == "Settings") settingsOpen = true else tab = label
+                                    }
+                                    .padding(10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) {
+                                Icon(
+                                    icon,
+                                    label,
+                                    tint = if (tab == label) MapleColors.primary else MapleColors.muted,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                                Text(
+                                    label,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color =
+                                        if (tab == label) MapleColors.primary else MapleColors.muted,
+                                )
+                            }
                         }
                     }
                 }

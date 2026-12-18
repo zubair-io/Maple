@@ -14,6 +14,7 @@ uint32_t maple_android_grid_cell(void *);
 int maple_android_grid_resize(void *, float, float, float);
 int maple_android_grid_set_items(void *, uint32_t, uint32_t);
 int maple_android_grid_set_spacing(void *, uint32_t, float, float, float);
+int maple_android_grid_set_bottom_inset(void *, float);
 float maple_android_grid_content_height(void *);
 float maple_android_grid_set_scroll(void *, float);
 int32_t maple_android_grid_next_request(void *);
@@ -66,6 +67,7 @@ extern "C" JNIEXPORT void JNICALL Java_app_justmaple_aperture_data_NativeBridge_
 }
 extern "C" JNIEXPORT void JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridSetItems(JNIEnv *, jobject, jlong handle, jint folders, jint photos) { maple_android_grid_set_items(grid(handle)->core, static_cast<uint32_t>(folders), static_cast<uint32_t>(photos)); }
 extern "C" JNIEXPORT void JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridSetSpacing(JNIEnv *, jobject, jlong handle, jint columns, jfloat gap, jfloat padding, jfloat radius) { maple_android_grid_set_spacing(grid(handle)->core, static_cast<uint32_t>(columns), gap, padding, radius); }
+extern "C" JNIEXPORT void JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridSetBottomInset(JNIEnv *, jobject, jlong handle, jfloat inset) { maple_android_grid_set_bottom_inset(grid(handle)->core, inset); }
 extern "C" JNIEXPORT jfloat JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridContentHeight(JNIEnv *, jobject, jlong handle) { return maple_android_grid_content_height(grid(handle)->core); }
 extern "C" JNIEXPORT jfloat JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridSetScroll(JNIEnv *, jobject, jlong handle, jfloat scroll) { return maple_android_grid_set_scroll(grid(handle)->core, scroll); }
 extern "C" JNIEXPORT jint JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridNextRequest(JNIEnv *, jobject, jlong handle) { return maple_android_grid_next_request(grid(handle)->core); }
