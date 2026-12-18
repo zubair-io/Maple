@@ -43,6 +43,14 @@ impl TileSize {
         }
     }
 
+    pub fn stepped(self, larger: bool) -> Self {
+        match (self, larger) {
+            (Self::Small, true) | (Self::Large, false) => Self::Medium,
+            (_, true) => Self::Large,
+            (_, false) => Self::Small,
+        }
+    }
+
     /// The size a saved edge stands for; an edge between two sizes is the nearer one.
     pub fn of(edge: Option<u32>) -> Self {
         match edge {
@@ -353,17 +361,12 @@ impl Browser {
                     }
                 })
         });
-        let fit = if self.fit {
-            ObjectFit::Contain
-        } else {
-            ObjectFit::Cover
-        };
         let name = self.photos[index].name.clone();
         let spoken = culling::spoken(&name, self.culling.get(index));
         let content: AnyElement = match self.tiles.as_mut().map(|tiles| tiles.tile(index)) {
             Some(Tile::Ready(pixels)) => img(ImageSource::Render(pixels.image.clone()))
                 .size_full()
-                .object_fit(fit)
+                .object_fit(ObjectFit::Cover)
                 .into_any_element(),
             Some(Tile::Failed) => {
                 self.frame_failed += 1;
@@ -424,6 +427,15 @@ impl Browser {
 #[cfg(test)]
 mod tests {
     use super::{layout, TileSize};
+
+    #[test]
+    fn the_size_keys_stop_at_the_smallest_and_largest_tiles() {
+        assert_eq!(TileSize::Small.stepped(true), TileSize::Medium);
+        assert_eq!(TileSize::Medium.stepped(true), TileSize::Large);
+        assert_eq!(TileSize::Large.stepped(true), TileSize::Large);
+        assert_eq!(TileSize::Medium.stepped(false), TileSize::Small);
+        assert_eq!(TileSize::Small.stepped(false), TileSize::Small);
+    }
 
     #[test]
     fn the_design_window_holds_five_medium_columns() {
