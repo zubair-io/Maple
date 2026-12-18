@@ -1,6 +1,8 @@
 //! The Mask tool: linear and radial local-adjustment layers, as the Mac's `MaskPanel`.
 //! Layers other hosts author (brushes, groups, people) are listed and their local
 //! sliders work; only gradients and ellipses can be added or reshaped here.
+mod handles;
+mod overlay;
 mod panel;
 
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
@@ -98,6 +100,7 @@ pub struct Masks {
     pub open: bool,
     pub selected: Option<usize>,
     pub held: Option<Slide>,
+    pub grabbed: Option<handles::Handle>,
     tracks: Rc<RefCell<HashMap<Slide, Bounds<Pixels>>>>,
 }
 
@@ -238,8 +241,21 @@ impl Editor {
         });
     }
 
+    /// Follows a dragged handle; the sidecar follows when the drag ends.
+    pub fn reshape_mask(&mut self, handle: handles::Handle, to: Point2) {
+        let Some(index) = self.masks.selected else {
+            return;
+        };
+        self.edit_masks(|layers| {
+            if let Some(layer) = layers.get_mut(index) {
+                layer.mask = handles::dragged(&layer.mask, handle, to);
+            }
+        });
+    }
+
     pub fn end_mask_slide(&mut self) {
-        if self.masks.held.take().is_some() {
+        let (held, grabbed) = (self.masks.held.take(), self.masks.grabbed.take());
+        if held.is_some() || grabbed.is_some() {
             self.save();
         }
     }

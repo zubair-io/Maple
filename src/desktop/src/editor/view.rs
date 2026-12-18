@@ -346,6 +346,7 @@ impl Browser {
             .h_full()
             .bg(theme.base)
             .child(canvas)
+            .children(self.mask_layer(cx))
             .child(rail)
             .child(self.editor_controls(cx))
             .child(self.editor_header(cx))

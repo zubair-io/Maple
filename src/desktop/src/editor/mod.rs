@@ -462,6 +462,7 @@ impl Editor {
         self.dragging = None;
         self.grade.held = None;
         self.masks.held = None;
+        self.masks.grabbed = None;
         self.curve.release();
         self.drop_crop_gesture();
         self.generation += 1;
