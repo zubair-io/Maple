@@ -395,7 +395,7 @@ mod tests {
         let kept = crate::maple_trash::folder_of(folder.folder.path());
         assert_eq!(
             sorted(file_names(&kept).unwrap()),
-            ["IMG_1.jpg", "IMG_1.xmp"]
+            ["IMG_1.jpg", "IMG_1.jpg.origpath", "IMG_1.xmp"]
         );
     }
 
@@ -413,7 +413,7 @@ mod tests {
         let kept = crate::maple_trash::folder_of(folder.folder.path());
         assert_eq!(
             sorted(file_names(&kept).unwrap()),
-            ["IMG_1.dng", "IMG_1.xmp"]
+            ["IMG_1.dng", "IMG_1.dng.origpath", "IMG_1.xmp"]
         );
     }
 
