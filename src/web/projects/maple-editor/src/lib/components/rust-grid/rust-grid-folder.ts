@@ -27,9 +27,7 @@ const ICON_SIZE = 24;
 const ICON_GAP = 10;
 const FONT_SIZE = 13;
 /** The `folder` glyph from the maple-ui icon registry, on its 16-unit grid. */
-const FOLDER_GLYPH = new Path2D(
-  'M2 5a1 1 0 011-1h3l1.5 1.5H13a1 1 0 011 1V12a1 1 0 01-1 1H3a1 1 0 01-1-1V5z',
-);
+const FOLDER_GLYPH = 'M2 5a1 1 0 011-1h3l1.5 1.5H13a1 1 0 011 1V12a1 1 0 01-1 1H3a1 1 0 01-1-1V5z';
 
 /**
  * `maple-folder-tile` as RGBA bytes for one `cell` × `cell` atlas slot: the
@@ -81,7 +79,7 @@ function drawFolderGlyph(
   context.lineWidth = 1.5;
   context.lineCap = 'round';
   context.lineJoin = 'round';
-  context.stroke(FOLDER_GLYPH);
+  context.stroke(new Path2D(FOLDER_GLYPH));
   context.restore();
 }
 
