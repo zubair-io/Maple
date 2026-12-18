@@ -127,13 +127,13 @@ fun PhotoSurface(
             )
         PostureKind.Normal ->
             BoxWithConstraints(Modifier.fillMaxSize().background(MapleColors.canvas)) {
-                val regular = (tablet || posture.isWideLayout) && maxWidth >= 600.dp
+                // A phone turned sideways takes the tablet layout, with the editor panel at the side.
+                val regular = (tablet || posture.isWideLayout || maxWidth > maxHeight) && maxWidth >= 600.dp
                 val dockMaxHeight = (maxHeight - 84.dp).coerceAtLeast(1.dp)
                 val badgeStart =
                     if (regular && state.showFilmstrip) 136.dp else 12.dp
                 // The phone editor's controls are opaque, so the canvas ends where they begin and
                 // the photo centres in what stays visible, as Preview's does above its bar.
-                // A landscape phone has no room left above them, so its canvas stays full height.
                 val canvasAboveControls = editing && !regular && maxHeight > maxWidth
                 val badgeBottom =
                     when {
