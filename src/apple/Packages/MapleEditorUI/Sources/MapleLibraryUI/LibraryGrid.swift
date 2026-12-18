@@ -182,7 +182,7 @@
               assets: visibleAssets,
               spacing: RustGridSpacing(
                 columns: columns, gap: LibraryGridZoom.spacing, padding: LibraryGridZoom.spacing,
-                radius: 0),
+                radius: ThumbnailImage.cornerRadius),
               source: vm.currentSource,
               selectedID: vm.selectedID,
               provider: provider,
