@@ -5,6 +5,7 @@ mod handles;
 mod keys;
 mod overlay;
 mod panel;
+mod range;
 
 use std::{cell::RefCell, collections::HashMap, rc::Rc};
 
@@ -16,6 +17,7 @@ use raw_core::types::{
 use super::{heal::SpotField, Editor};
 
 pub(in crate::editor) use overlay::{on_screen, stroke};
+pub use range::RangeField;
 
 const DEFAULT_FEATHER: f32 = 50.0;
 const DEFAULT_RADIUS: f32 = 0.2;
@@ -47,6 +49,7 @@ const FIELDS: [(&str, Field); 17] = [
 pub enum Slide {
     Feather,
     Local(usize),
+    Range(RangeField),
     Spot(SpotField),
 }
 
@@ -69,6 +72,7 @@ impl Slide {
                 default: DEFAULT_FEATHER,
             },
             Self::Spot(field) => field.spec(),
+            Self::Range(field) => field.spec(),
             Self::Local(index) => {
                 let control = LOCAL_CONTROLS[index];
                 Spec {
@@ -142,6 +146,7 @@ fn value_of(layer: &LocalAdjustment, slide: Slide) -> Option<f32> {
     match slide {
         Slide::Feather => feather_of(&mut layer.mask).map(|feather| *feather * 100.0),
         Slide::Local(index) => Some((FIELDS[index].1)(&mut layer.adjustments).unwrap_or(0.0)),
+        Slide::Range(field) => range::value(&layer, field),
         Slide::Spot(_) => None,
     }
 }
@@ -156,6 +161,7 @@ fn with_value(layer: &mut LocalAdjustment, slide: Slide, value: f32) {
         Slide::Local(index) => {
             *(FIELDS[index].1)(&mut layer.adjustments) = (value != 0.0).then_some(value);
         }
+        Slide::Range(field) => range::set(layer, field, value),
         Slide::Spot(_) => {}
     }
 }
