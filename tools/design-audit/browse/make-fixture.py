@@ -37,24 +37,22 @@ SIDECAR = """<?xpacket begin="\ufeff" id="W5M0MpCehiHzreSzNTczkc9d"?>
 """
 
 
-def folder_path(folders: dict, key: str) -> Path:
-    parts = []
-    while key:
-        parts.append(folders[key]["name"])
-        key = folders[key].get("up")
-    return Path(*reversed(parts))
+def folder_path(folders: dict, key: str | None) -> Path:
+    if not key:
+        return Path()
+    return folder_path(folders, folders[key].get("up")) / folders[key]["name"]
 
 
 def sidecar(photo: dict) -> str | None:
-    attrs = []
-    if photo.get("stars"):
-        attrs.append(f'xmp:Rating="{photo["stars"]}"')
-    if photo.get("flag") in ("pick", "reject"):
-        attrs.append(f'papp:Flag="{photo["flag"]}"')
-    if photo.get("label"):
-        attrs.append(f'papp:ColorLabel="{photo["label"]}"')
-    if photo.get("ed"):
-        attrs.append('crs:Exposure2012="0.5"')
+    candidates = (
+        f'xmp:Rating="{photo["stars"]}"' if photo.get("stars") else None,
+        f'papp:Flag="{photo["flag"]}"'
+        if photo.get("flag") in ("pick", "reject")
+        else None,
+        f'papp:ColorLabel="{photo["label"]}"' if photo.get("label") else None,
+        'crs:Exposure2012="0.5"' if photo.get("ed") else None,
+    )
+    attrs = [a for a in candidates if a]
     if not attrs:
         return None
     return SIDECAR.format(attrs="".join(f"\n      {a}" for a in attrs))
@@ -68,7 +66,8 @@ def stage_photo(design: Path, folder: Path, photo: dict) -> None:
     if is_heic:
         subprocess.run(
             ["sips", "-s", "format", "heic", str(source), "--out", str(target)],
-            check=True, capture_output=True,
+            check=True,
+            capture_output=True,
         )
     else:
         shutil.copyfile(source, target)
@@ -76,11 +75,18 @@ def stage_photo(design: Path, folder: Path, photo: dict) -> None:
     day = photo["iso8"].replace("-", ":")
     subprocess.run(
         [
-            "exiftool", "-q", "-overwrite_original",
-            f"-DateTimeOriginal={day}:00", f"-CreateDate={day}:00",
-            f"-Make={make}", f"-Model={model}", f"-LensModel={lens}",
-            f"-ISO={photo['iso']}", f"-FNumber={photo['f']}",
-            f"-ExposureTime={photo['sh']}", f"-FocalLength={photo['mm']}",
+            "exiftool",
+            "-q",
+            "-overwrite_original",
+            f"-DateTimeOriginal={day}:00",
+            f"-CreateDate={day}:00",
+            f"-Make={make}",
+            f"-Model={model}",
+            f"-LensModel={lens}",
+            f"-ISO={photo['iso']}",
+            f"-FNumber={photo['f']}",
+            f"-ExposureTime={photo['sh']}",
+            f"-FocalLength={photo['mm']}",
             str(target),
         ],
         check=True,
