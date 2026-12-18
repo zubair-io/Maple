@@ -44,6 +44,10 @@ pub struct Session {
     pub target_primaries: u32,
     #[cfg(target_os = "android")]
     pub surface: Option<raw_gpu::AndroidPresentSurface>,
+    /// Whether the GPU has finished a frame for this surface; until then the
+    /// app keeps Preview's image over it.
+    #[cfg(target_os = "android")]
+    pub surface_shown: bool,
 }
 
 #[cfg(test)]
@@ -395,6 +399,8 @@ impl Session {
             target_primaries: 0,
             #[cfg(target_os = "android")]
             surface: None,
+            #[cfg(target_os = "android")]
+            surface_shown: false,
         })
     }
 
@@ -449,6 +455,10 @@ impl Session {
             index,
             self.geometry(),
         )?;
+        if !self.surface_shown {
+            self.ctx.device.poll(wgpu::Maintain::Wait);
+            self.surface_shown = true;
+        }
         Ok(!cancel.is_cancelled())
     }
 }

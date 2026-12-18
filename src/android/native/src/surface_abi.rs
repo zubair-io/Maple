@@ -16,6 +16,7 @@ pub unsafe extern "C" fn maple_android_surface(
         let session = handle.cast::<Session>().as_mut().ok_or("Closed editor")?;
         // Drop the old surface before JNI releases its ANativeWindow reference.
         session.surface = None;
+        session.surface_shown = false;
         if let Some(window) = std::ptr::NonNull::new(window) {
             session.surface = Some(raw_gpu::AndroidPresentSurface::new(
                 &session.ctx,
