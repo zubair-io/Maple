@@ -44,6 +44,7 @@ pub(crate) struct GridMenu {
     pub(crate) sort: crate::sort::Sorting,
     pub(crate) presets: Option<crate::presets_sheet::Presets>,
     pub(crate) panorama: Option<crate::panorama_sheet::Merging>,
+    pub(crate) inspect: crate::inspect::Inspect,
     /// The last result told to a screen reader.
     pub(crate) said: gpui::SharedString,
 }

@@ -183,6 +183,11 @@ impl Browser {
             .into_any_element()
     }
 
+    /// The sidebar steps aside for the Inspect panel, as in the design.
+    pub(crate) fn sidebar_shown(&self) -> bool {
+        self.sidebar_visible && self.mode == crate::app::Mode::Browse && !self.inspecting()
+    }
+
     pub(crate) fn toggle_sidebar(&mut self, cx: &mut Context<Self>) {
         let visible = !self.sidebar_visible;
         self.sidebar_visible = visible;

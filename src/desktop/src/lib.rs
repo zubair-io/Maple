@@ -40,6 +40,7 @@ pub mod icons;
 mod info;
 mod info_keywords;
 mod info_panel;
+mod inspect;
 mod keywords;
 mod keywords_sheet;
 mod ledger;

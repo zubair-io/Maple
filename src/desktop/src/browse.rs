@@ -268,7 +268,8 @@ impl Browser {
             }
         };
         let browsing_photos = !self.photos.is_empty();
-        div()
+        let inspect = self.inspect_panel(cx);
+        let browse = div()
             .flex_1()
             .min_w_0()
             .h_full()
@@ -294,7 +295,14 @@ impl Browser {
             )
             .children(self.selection_bar(cx))
             .children(self.context_menu(cx))
-            .children(self.folder_overlays(window, cx))
+            .children(self.folder_overlays(window, cx));
+        div()
+            .flex_1()
+            .min_w_0()
+            .h_full()
+            .flex()
+            .child(browse)
+            .children(inspect)
             .into_any_element()
     }
 }

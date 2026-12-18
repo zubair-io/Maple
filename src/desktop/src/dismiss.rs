@@ -20,5 +20,6 @@ impl Browser {
             || self.stop_search(window, cx)
             || self.stop_presets(window, cx)
             || self.stop_panorama(window, cx)
+            || self.stop_inspecting(cx)
     }
 }

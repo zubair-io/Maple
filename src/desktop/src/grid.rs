@@ -55,14 +55,7 @@ impl TileSize {
 const GAP: f32 = 2.0;
 const PADDING: f32 = crate::title_row::MARGIN;
 const REJECTED_OPACITY: f32 = 0.32;
-/// macOS's default (blue) accent colour in dark mode, which the Mac grid's check disc uses.
-const SYSTEM_ACCENT: gpui::Rgba = gpui::Rgba {
-    r: 10.0 / 255.0,
-    g: 132.0 / 255.0,
-    b: 1.0,
-    a: 1.0,
-};
-
+const CHECK: f32 = 20.0;
 pub struct Layout {
     pub columns: usize,
     pub tile: f32,
@@ -83,12 +76,14 @@ pub fn layout(width: f32, size: TileSize) -> Layout {
 
 impl Browser {
     pub(crate) fn grid(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let sidebar = if self.sidebar_visible {
+        let beside = if self.inspecting() {
+            crate::inspect::WIDTH
+        } else if self.sidebar_shown() {
             SIDEBAR_WIDTH
         } else {
             0.0
         };
-        let width = f32::from(window.viewport_size().width) - sidebar - PADDING * 2.0;
+        let width = f32::from(window.viewport_size().width) - beside - PADDING * 2.0;
         let Layout { columns, tile, gap } = layout(width, self.tile_size);
         self.columns = columns;
         self.drive_bench(window, cx);
@@ -294,28 +289,29 @@ impl Browser {
         let marks = badges::marks(theme, &culling);
         let rejected = culling.flag == maple_sidecar::Flag::Reject;
         let selected = self.selection.contains(index);
-        // The Mac fills the checked disc with the system accent colour, macOS blue by default.
-        let checkmark = self.select_mode.then(|| {
-            let (glyph, glyph_colour, disc) = if selected {
-                ("check_circle_filled", gpui::white(), SYSTEM_ACCENT.into())
-            } else {
-                (
-                    "radio_button_unchecked",
-                    gpui::white().opacity(0.9),
-                    gpui::black().opacity(0.45),
-                )
-            };
+        let checking = self.select_mode || self.inspecting();
+        let marker = theme.marker;
+        let ring = (checking && selected)
+            .then(|| div().absolute().inset_0().border_2().border_color(marker));
+        let checkmark = (checking && (selected || self.select_mode)).then(|| {
             div()
                 .absolute()
-                .top(px(4.0))
-                .right(px(4.0))
-                .size(px(28.0))
+                .top(px(crate::theme::space(1)))
+                .left(px(crate::theme::space(1)))
+                .size(px(CHECK))
                 .flex()
                 .items_center()
                 .justify_center()
                 .rounded_full()
-                .bg(disc)
-                .child(icon(glyph, 24.0, glyph_colour))
+                .map(|disc| {
+                    if selected {
+                        disc.bg(marker).child(icon("check", 14.0, gpui::white()))
+                    } else {
+                        disc.bg(gpui::black().opacity(0.45))
+                            .border_1()
+                            .border_color(gpui::white().opacity(0.9))
+                    }
+                })
         });
         let fit = if self.fit {
             ObjectFit::Contain
@@ -352,7 +348,8 @@ impl Browser {
             .rounded(px(crate::theme::radius("photo")))
             .bg(empty_bg)
             .cursor_pointer()
-            // As on the Mac: a click opens the photo; in multi-select mode it checks it.
+            // A click opens the photo; in multi-select mode it checks it, and beside the
+            // Inspect panel it selects it, with a double-click to open.
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
                 if this.select_mode {
                     let extend = if event.modifiers().shift {
@@ -363,6 +360,10 @@ impl Browser {
                     let shown = this.shown.clone();
                     this.selection.mark(index, extend, &shown);
                     cx.notify();
+                    return;
+                }
+                if this.inspecting() && event.click_count() < 2 {
+                    this.inspect_click(index, event.modifiers(), window, cx);
                     return;
                 }
                 this.choose(index, Extend::Replace, window, cx);
@@ -390,6 +391,7 @@ impl Browser {
                     .child(content),
             )
             .children(marks)
+            .children(ring)
             .children(checkmark)
             .into_any_element()
     }
