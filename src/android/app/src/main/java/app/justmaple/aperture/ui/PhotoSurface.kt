@@ -130,8 +130,11 @@ fun PhotoSurface(
                 // A phone turned sideways takes the tablet layout, with the editor panel at the side.
                 val regular = (tablet || posture.isWideLayout || maxWidth > maxHeight) && maxWidth >= 600.dp
                 val dockMaxHeight = (maxHeight - 84.dp).coerceAtLeast(1.dp)
+                val inspectorShown = editing && regular && showInspector && adjustments
+                // A sideways phone's panel would cover half the photo, so the photo keeps clear of the chrome.
+                val photoClearsChrome = inspectorShown && !(tablet || posture.isWideLayout)
                 val badgeStart =
-                    if (regular && state.showFilmstrip) 136.dp else 12.dp
+                    if (regular && state.showFilmstrip && !photoClearsChrome) 136.dp else 12.dp
                 // The phone editor's controls are opaque, so the canvas ends where they begin and
                 // the photo centres in what stays visible, as Preview's does above its bar.
                 val canvasAboveControls = editing && !regular && maxHeight > maxWidth
@@ -146,7 +149,15 @@ fun PhotoSurface(
                         model = model,
                         state = state,
                         onHistogram = { histogram = it },
-                        modifier = Modifier.fillMaxSize(),
+                        modifier =
+                            if (photoClearsChrome)
+                                Modifier.fillMaxSize().padding(
+                                    start = if (state.showFilmstrip) 136.dp else 12.dp,
+                                    top = 64.dp,
+                                    end = INSPECTOR_REACH + 12.dp,
+                                    bottom = 12.dp,
+                                )
+                            else Modifier.fillMaxSize(),
                         zoomState = zoomState,
                         badgeStartPadding = badgeStart,
                         badgeBottomPadding = badgeBottom,
@@ -189,7 +200,7 @@ fun PhotoSurface(
                             .padding(start = 12.dp)
                             .heightIn(max = (maxHeight - 96.dp).coerceAtLeast(1.dp)),
                     )
-                if (editing && regular && showInspector && adjustments) {
+                if (inspectorShown) {
                     Row(
                         Modifier.align(Alignment.TopEnd)
                             .padding(top = 72.dp, bottom = 12.dp, end = 12.dp)
@@ -210,7 +221,7 @@ fun PhotoSurface(
                                 onSubToolChange = { subTool = it },
                             )
                         }
-                        ToolDock(group, selectGroup, Modifier.heightIn(max = dockMaxHeight))
+                        ToolDock(group, selectGroup, Modifier.heightIn(max = dockMaxHeight), tight = photoClearsChrome)
                     }
                 }
                 if (!editing)
@@ -265,8 +276,10 @@ fun PhotoSurface(
     }
 }
 
+private val INSPECTOR_REACH = 12.dp + 64.dp + 12.dp + 320.dp
+
 @Composable
-internal fun ToolDock(group: EditorGroup, onSelect: (EditorGroup) -> Unit, modifier: Modifier) {
+internal fun ToolDock(group: EditorGroup, onSelect: (EditorGroup) -> Unit, modifier: Modifier, tight: Boolean = false) {
     MapleGlass(modifier.width(64.dp).testTag("editor-tool-dock"), RoundedCornerShape(18.dp)) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
@@ -275,7 +288,7 @@ internal fun ToolDock(group: EditorGroup, onSelect: (EditorGroup) -> Unit, modif
             for (next in EditorGroup.entries) Column(
                 Modifier.fillMaxWidth()
                     .selectable(next == group, role = Role.Tab, onClick = { onSelect(next) })
-                    .padding(vertical = 6.dp),
+                    .padding(vertical = if (tight) 2.dp else 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Box(

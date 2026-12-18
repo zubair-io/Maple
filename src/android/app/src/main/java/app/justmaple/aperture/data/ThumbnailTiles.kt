@@ -4,18 +4,27 @@ import android.graphics.Bitmap
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
-/** Loads grid tiles, visible first; only the 512 px ones are remembered. */
+/**
+ * Loads grid tiles, visible first. The 512 px ones are remembered, and so is the last larger image,
+ * so Preview's photo is back at once when a rotation rebuilds the screen.
+ */
 internal class ThumbnailTiles(
     val cache: ThumbnailBitmapCache,
     private val queue: WantedLoadQueue = WantedLoadQueue(DECODE_SLOTS),
     private val decode: suspend (Photo, Int) -> Bitmap?,
 ) {
+    @Volatile private var lastFitted: Pair<TileKey, Bitmap>? = null
+
     fun cached(photo: Photo, revision: String?): Bitmap? = cache[key(photo, TILE_EDGE, revision)]
+
+    fun fitted(photo: Photo, revision: String?): Bitmap? =
+        lastFitted?.takeIf { (held, _) -> held == key(photo, held.edge, revision) }?.second
 
     suspend fun load(photo: Photo, edge: Int, revision: String?): Bitmap? {
         val bitmap = queue.run(photo.uri.toString()) { decode(photo, edge) } ?: return null
         currentCoroutineContext().ensureActive()
         if (edge == TILE_EDGE) cache.put(key(photo, edge, revision), bitmap)
+        else lastFitted = key(photo, edge, revision) to bitmap
         return bitmap
     }
 

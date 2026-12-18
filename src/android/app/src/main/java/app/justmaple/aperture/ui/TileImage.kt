@@ -58,4 +58,5 @@ internal fun rememberTileImage(
 
 // Preview opens on the tile the grid last drew, as on iPhone, until its larger preview decodes.
 private fun gridTile(photo: Photo, tiles: ThumbnailTiles, fit: Boolean, revision: String?) =
-    tiles.cached(photo, revision) ?: if (fit) tiles.cached(photo, null) else null
+    if (fit) tiles.fitted(photo, revision) ?: tiles.cached(photo, revision) ?: tiles.cached(photo, null)
+    else tiles.cached(photo, revision)
