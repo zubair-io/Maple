@@ -3,12 +3,6 @@ use raw_core::capability_registry::{Evidence, EvidenceRecord, Finding};
 
 pub(crate) const SWIFT_TYPES: &str = "public struct CameraEvidenceRecord: Sendable {\n    public let gitSha: String\n    public let corpusHash: String\n    public let backend: String\n}\n\npublic struct CameraQualificationEvidence: Sendable {\n    public let source: String\n    public let status: String\n    public let record: CameraEvidenceRecord?\n}\n\n";
 pub(crate) const TS_TYPES: &str = "export interface CameraEvidenceRecord {\n  readonly gitSha: string;\n  readonly corpusHash: string;\n  readonly backend: string;\n}\n\nexport interface CameraQualificationEvidence {\n  readonly source: string;\n  readonly status: string;\n  readonly record: CameraEvidenceRecord | null;\n}\n\n";
-pub(crate) const CS_TYPES: &str = "    public sealed record CameraEvidenceRecord(string GitSha, string CorpusHash, string Backend);\n    public sealed record CameraQualificationEvidence(string Source, string Status, CameraEvidenceRecord? Record);\n\n";
-
-/// JSON quoting also preserves arbitrary rejected record strings in TS/C#.
-fn quoted(value: &str) -> String {
-    serde_json::to_string(value).expect("string serialization")
-}
 
 fn swift_quoted(value: &str) -> String {
     let mut out = String::from("\"");
@@ -58,22 +52,6 @@ pub(crate) fn ts(finding: &Finding, evidence: &Evidence) -> String {
     }
 }
 
-pub(crate) fn cs(finding: &Finding, evidence: &Evidence) -> String {
-    let value = record(evidence, finding).map_or("null".to_owned(), |r| {
-        format!(
-            "new CameraEvidenceRecord({}, {}, {})",
-            quoted(&r.git_sha),
-            quoted(&r.corpus_hash),
-            quoted(&r.backend)
-        )
-    });
-    format!(
-        "new CameraQualificationEvidence({}, {}, {value})",
-        quoted(finding.source.id()),
-        quoted(finding.status.id())
-    )
-}
-
 pub(crate) fn json(finding: &Finding, evidence: &Evidence) -> crate::capability_summary::J {
     use crate::capability_summary::J;
     record(evidence, finding).map_or(J::Null, |r| {
@@ -109,7 +87,7 @@ pub(crate) fn md(finding: &Finding, evidence: &Evidence) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{support_tiers, support_tiers_cs, support_tiers_summary};
+    use crate::{support_tiers, support_tiers_summary};
     use raw_core::capability_registry::EvidenceSource;
     use raw_core::support_tiers::SupportRegistry;
 
@@ -118,7 +96,6 @@ mod tests {
         vec![
             support_tiers::emit_swift(&registry, evidence),
             support_tiers::emit_ts(&registry, evidence),
-            support_tiers_cs::emit_cs(&registry, evidence),
             support_tiers_summary::emit_md(&registry, evidence),
             support_tiers_summary::emit_json(&registry, evidence),
         ]
@@ -130,8 +107,7 @@ mod tests {
         let values = outputs(&evidence);
         assert!(values[0].contains("record: nil"));
         assert!(values[1].contains("record: null"));
-        assert!(values[2].contains("\"missing\", null"));
-        let json: serde_json::Value = serde_json::from_str(&values[4]).unwrap();
+        let json: serde_json::Value = serde_json::from_str(&values[3]).unwrap();
         for body in json["fixtured_bodies"].as_array().unwrap() {
             for finding in body["qualification"].as_array().unwrap() {
                 assert!(finding["record"].is_null());
@@ -165,7 +141,7 @@ mod tests {
             assert!(!output.contains("pipelineVersion"));
             assert!(!output.contains("pipeline_version"));
         }
-        let json: serde_json::Value = serde_json::from_str(&values[4]).unwrap();
+        let json: serde_json::Value = serde_json::from_str(&values[3]).unwrap();
         for body in json["fixtured_bodies"].as_array().unwrap() {
             for finding in body["qualification"].as_array().unwrap() {
                 if finding["source"] == source.id() {
@@ -185,6 +161,5 @@ mod tests {
     fn record_strings_are_escaped_for_each_consumer() {
         assert_eq!(swift_quoted("x\n\"\\\u{1}"), "\"x\\n\\\"\\\\\\u{1}\"");
         assert_eq!(ts_quoted("camera's"), "\"camera's\"");
-        assert_eq!(quoted("x\n\"\\"), "\"x\\n\\\"\\\\\"");
     }
 }

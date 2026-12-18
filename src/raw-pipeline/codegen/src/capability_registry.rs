@@ -1,4 +1,4 @@
-//! Capability-registry emitters — Swift, TypeScript, and C# consumers of
+//! Capability-registry emitters — Swift and TypeScript consumers of
 //! `raw_core::capability_registry::CAPABILITY_REGISTRY` with the release
 //! state computed from the evidence records on disk (ticket #2430).
 //!
@@ -101,15 +101,6 @@ fn rows(registry: &[Capability], evidence: &Evidence) -> Vec<Row> {
             state: classify(c, evidence).state,
         })
         .collect()
-}
-
-fn pascal_case(snake: &str) -> String {
-    let camel = camel_case(snake);
-    let mut chars = camel.chars();
-    match chars.next() {
-        Some(first) => first.to_uppercase().chain(chars).collect(),
-        None => String::new(),
-    }
 }
 
 // -------------------------------------------------------------------------
@@ -293,93 +284,6 @@ fn ts_array(key: &str, values: &[&str]) -> String {
     s
 }
 
-// -------------------------------------------------------------------------
-// C#
-// -------------------------------------------------------------------------
-
-pub(crate) fn emit_cs(registry: &[Capability], evidence: &Evidence) -> String {
-    let mut s = banner("//");
-    s.push_str("\nusing System.Collections.Generic;\n\n");
-    s.push_str("namespace Maple.WinUI.Generated\n{\n");
-    for (name, cases) in closed_enums() {
-        let members: Vec<String> = cases.iter().map(|id| pascal_case(id)).collect();
-        s.push_str(&format!(
-            "    public enum Capability{name} {{ {} }}\n",
-            members.join(", ")
-        ));
-    }
-    s.push_str(
-        "\n    /// <summary>One editor capability and its computed release state.</summary>\n",
-    );
-    s.push_str("    public sealed record CapabilityRecord(\n");
-    s.push_str("        string Id,\n");
-    s.push_str("        string Title,\n");
-    s.push_str("        string Owner,\n");
-    s.push_str("        IReadOnlyList<CapabilitySurface> Surfaces,\n");
-    s.push_str("        IReadOnlyList<CapabilityStorageAdapter> StorageAdapters,\n");
-    s.push_str("        IReadOnlyList<CapabilityAssetClass> AssetClasses,\n");
-    s.push_str("        IReadOnlyList<CapabilityPreviewPath> PreviewPaths,\n");
-    s.push_str("        IReadOnlyList<CapabilityExportPath> ExportPaths,\n");
-    s.push_str("        IReadOnlyList<string> Fields,\n");
-    s.push_str("        IReadOnlyList<CapabilityEvidenceSource> Integration,\n");
-    s.push_str("        IReadOnlyList<CapabilityEvidenceSource> Qualification,\n");
-    s.push_str("        CapabilityReleaseState ReleaseState);\n\n");
-    s.push_str(
-        "    /// <summary>The registry plus the build the states were computed for.</summary>\n",
-    );
-    s.push_str("    public static class CapabilityRegistry\n    {\n");
-    s.push_str(&format!(
-        "        public const uint SchemaVersion = {};\n\n",
-        current_schema_version()
-    ));
-    s.push_str("        public static readonly IReadOnlyList<CapabilityRecord> All = new CapabilityRecord[]\n        {\n");
-    for row in rows(registry, evidence) {
-        s.push_str("            new(\n");
-        s.push_str(&format!("                \"{}\",\n", row.id));
-        s.push_str(&format!(
-            "                \"{}\",\n",
-            row.title.replace('"', "\\\"")
-        ));
-        s.push_str(&format!("                \"{}\",\n", row.owner));
-        s.push_str(&cs_enum_array("CapabilitySurface", &row.surfaces));
-        s.push_str(&cs_enum_array(
-            "CapabilityStorageAdapter",
-            &row.storage_adapters,
-        ));
-        s.push_str(&cs_enum_array("CapabilityAssetClass", &row.asset_classes));
-        s.push_str(&cs_enum_array("CapabilityPreviewPath", &row.preview_paths));
-        s.push_str(&cs_enum_array("CapabilityExportPath", &row.export_paths));
-        s.push_str(&cs_string_array(&row.fields));
-        s.push_str(&cs_enum_array("CapabilityEvidenceSource", &row.integration));
-        s.push_str(&cs_enum_array(
-            "CapabilityEvidenceSource",
-            &row.qualification,
-        ));
-        s.push_str(&format!(
-            "                CapabilityReleaseState.{}),\n",
-            pascal_case(row.state.id())
-        ));
-    }
-    s.push_str("        };\n    }\n}\n");
-    s
-}
-
-fn cs_enum_array(ty: &str, ids: &[&str]) -> String {
-    let members: Vec<String> = ids
-        .iter()
-        .map(|id| format!("{ty}.{}", pascal_case(id)))
-        .collect();
-    format!("                new {ty}[] {{ {} }},\n", members.join(", "))
-}
-
-fn cs_string_array(values: &[&str]) -> String {
-    let quoted: Vec<String> = values.iter().map(|v| format!("\"{v}\"")).collect();
-    format!(
-        "                new string[] {{ {} }},\n",
-        quoted.join(", ")
-    )
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -429,26 +333,6 @@ mod tests {
     }
 
     #[test]
-    fn cs_emits_enums_record_and_registry() {
-        let out = emit_cs(CAPABILITY_REGISTRY, &no_evidence());
-        assert!(out.contains("namespace Maple.WinUI.Generated"));
-        assert!(out.contains("public enum CapabilitySurface { Apple, Web, Windows }"));
-        assert!(out.contains("public sealed record CapabilityRecord("));
-        assert!(out.contains(&format!(
-            "public const uint SchemaVersion = {};",
-            current_schema_version()
-        )));
-        assert!(!out.contains("PipelineOutputVersion"));
-        assert_eq!(
-            out.matches("            new(\n").count(),
-            CAPABILITY_REGISTRY.len()
-        );
-        assert!(
-            out.contains("new CapabilityStorageAdapter[] { CapabilityStorageAdapter.ApiFilesystem")
-        );
-    }
-
-    #[test]
     fn determinism_double_emit_is_identical() {
         let e = no_evidence();
         assert_eq!(
@@ -458,10 +342,6 @@ mod tests {
         assert_eq!(
             emit_ts(CAPABILITY_REGISTRY, &e),
             emit_ts(CAPABILITY_REGISTRY, &e)
-        );
-        assert_eq!(
-            emit_cs(CAPABILITY_REGISTRY, &e),
-            emit_cs(CAPABILITY_REGISTRY, &e)
         );
     }
 }

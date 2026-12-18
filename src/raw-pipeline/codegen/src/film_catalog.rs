@@ -1,4 +1,4 @@
-//! Film-catalog emitters — Swift + TypeScript + C# output for
+//! Film-catalog emitters — Swift + TypeScript output for
 //! `raw_core::film_catalog::FILM_CATALOG` (epic #2683, Task 6).
 //!
 //! Mirrors `adjustment.rs`'s string-building style. `FILM_CATALOG` is
@@ -187,37 +187,6 @@ fn emit_ts_entry(entry: &FilmLookEntry) -> String {
     }
 }
 
-pub(crate) fn emit_cs(catalog: &[FilmLookEntry]) -> String {
-    let mut s = String::from(BANNER_TS);
-    s.push_str("// Windows Film host integration: #3877.\n\n");
-    s.push_str("namespace Maple.WinUI.Generated;\n\n");
-    s.push_str("public sealed record FilmLookEntry(string Id, string Name, string Category);\n\n");
-    s.push_str("public static class FilmCatalog\n{\n");
-    s.push_str("    public static readonly System.Collections.ObjectModel.ReadOnlyCollection<string> SimulationIds =\n        System.Array.AsReadOnly(new string[]\n        {\n");
-    for id in raw_core::portra400::stocks::IDS {
-        s.push_str(&format!("            \"{id}\",\n"));
-    }
-    s.push_str("        });\n    public static uint SimulationCode(string id) => (uint)(SimulationIds.IndexOf(id) + 1);\n\n");
-    s.push_str("    public static readonly System.Collections.Generic.IReadOnlyList<FilmLookEntry> All =\n");
-    s.push_str("        System.Array.AsReadOnly(new FilmLookEntry[]\n        {\n");
-    for entry in catalog {
-        s.push_str(&format!(
-            "            new(\"{}\", \"{}\", \"{}\"),\n",
-            entry.id.replace('\\', "\\\\").replace('"', "\\\""),
-            entry.name.replace('\\', "\\\\").replace('"', "\\\""),
-            category_snake(entry.category),
-        ));
-    }
-    s.push_str("        });\n\n");
-    s.push_str("    public static readonly System.Collections.Generic.IReadOnlyList<string> FeaturedIds =\n");
-    s.push_str("        System.Array.AsReadOnly(new string[]\n        {\n");
-    for id in FEATURED_FILM_LOOK_IDS {
-        s.push_str(&format!("            \"{id}\",\n"));
-    }
-    s.push_str("        });\n}\n");
-    s
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -229,24 +198,6 @@ mod tests {
         assert_eq!(unique.len(), FEATURED_FILM_LOOK_IDS.len());
         for id in unique {
             assert!(FILM_CATALOG.iter().any(|entry| entry.id == id), "{id}");
-        }
-    }
-
-    #[test]
-    fn cs_emits_every_shared_entry_in_order() {
-        let out = emit_cs(FILM_CATALOG);
-        assert_eq!(out.matches("            new(").count(), FILM_CATALOG.len());
-        let mut last = 0;
-        for entry in FILM_CATALOG {
-            let line = format!(
-                "new(\"{}\", \"{}\", \"{}\")",
-                entry.id,
-                entry.name,
-                category_snake(entry.category)
-            );
-            let offset = out.find(&line).expect("missing shared film entry");
-            assert!(offset > last);
-            last = offset;
         }
     }
 

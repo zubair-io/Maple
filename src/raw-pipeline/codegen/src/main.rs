@@ -3,7 +3,7 @@
 //! Schemas include:
 //!
 //! - `color-labels` (`raw_core::color_labels::COLOR_LABELS`) — culling XMP
-//!   wire values for Swift, API/Web TypeScript and Windows C#.
+//!   wire values for Swift and API/Web TypeScript.
 //! - `adjustment` (`raw_core::types::ADJUSTMENT_SCHEMA`, ticket #118) — slider
 //!   range constants, the canonical field-name enum, the TS interface, and
 //!   the TS default factory. Swift defaults stay hand-written in
@@ -13,8 +13,7 @@
 //! - `ui-tokens` (`raw_core::ui_tokens::{COLOR_TOKENS, MOTION_TOKENS,
 //!   RADIUS_TOKENS, SPACING_TOKENS}`, ticket #606) — design-system colors,
 //!   motion specs, radius, and spacing. Swift/TS/SCSS emitters live in
-//!   `ui_tokens.rs`; the WinUI/XAML emitter lives in `ui_tokens_xaml.rs`,
-//!   both next to this file.
+//!   `ui_tokens.rs` next to this file.
 //! - `film-catalog` (`raw_core::film_catalog::FILM_CATALOG`, epic #2683
 //!   Task 6) — the FilmCategory enum/union, the FilmLookEntry shape, and
 //!   the full catalog. Emitter lives in `film_catalog.rs` next to this
@@ -22,7 +21,7 @@
 //! - `capability-registry` (`raw_core::capability_registry::
 //!   CAPABILITY_REGISTRY` + the evidence records under
 //!   `--evidence-dir`, ticket #2430) — every editor capability with its
-//!   computed `core` / `integrated` / `released` state, to Swift, TS, C#,
+//!   computed `core` / `integrated` / `released` state, to Swift, TS,
 //!   and the markdown + JSON release summaries. Emitters live in
 //!   `capability_registry.rs` and `capability_summary.rs`.
 //!
@@ -32,7 +31,6 @@
 
 mod adjustment;
 mod adjustment_api;
-mod adjustment_cs;
 mod adjustment_groups;
 mod adjustment_tables;
 mod adjustment_transfer;
@@ -54,14 +52,11 @@ mod maple_id;
 mod pano_memory;
 mod ranked_window;
 mod raster_recipe;
-mod scope_targets;
 mod seam_constraints;
 mod support_evidence;
 mod support_tiers;
-mod support_tiers_cs;
 mod support_tiers_summary;
 mod ui_tokens;
-mod ui_tokens_xaml;
 mod white_balance_presets;
 mod workflow;
 
@@ -95,14 +90,6 @@ enum Target {
     /// WGSL output. Only valid for `--schema color-matrices` (epic #925 P2 /
     /// #990) — emits the GPU scene-linear kernels' baked color matrices.
     Wgsl,
-    /// WinUI XAML `ResourceDictionary` output. Only valid for `--schema
-    /// ui-tokens`; closes the Windows codegen gap tracked under milestone
-    /// #22 — `Themes/Tokens.xaml` was previously hand-mirrored.
-    Xaml,
-    /// C# output — the WinUI shell's copies. Valid for `--schema
-    /// capability-registry` (#2430), `--schema support-tiers`, `--schema
-    /// export-recipe`, and `--schema white-balance-presets` (#2434).
-    Cs,
     /// Markdown release summary. Only valid for `--schema
     /// capability-registry` (#2430).
     Md,
@@ -118,9 +105,7 @@ enum Schema {
     LocalMaskWire,
     /// Canvas overlay primitive tags and uniform capacity (#5715).
     CanvasOverlay,
-    /// Broadcast graticule directions from the shared Rec.709 scope producer.
-    ScopeTargets,
-    /// Auto Profile fit return codes for the WinUI host (#5458).
+    /// Auto Profile fit return codes (#5458).
     AutoFitCodes,
     /// maple_id derivation version for device id caches (#5106).
     MapleId,
@@ -257,9 +242,8 @@ fn main() {
         (Schema::Filename, target) => filename::emit(target),
         (Schema::ColorLabels, Target::Swift) => color_labels::emit_swift(),
         (Schema::ColorLabels, Target::Ts) => color_labels::emit_ts(),
-        (Schema::ColorLabels, Target::Cs) => color_labels::emit_cs(),
         (Schema::ColorLabels, _) => {
-            eprintln!("color-labels supports swift / ts / cs");
+            eprintln!("color-labels supports swift / ts");
             std::process::exit(2);
         }
         (Schema::Workflow, Target::Ts) => workflow::emit_ts(),
@@ -270,9 +254,8 @@ fn main() {
         }
         (Schema::ExportRecipe, Target::Ts) => export_recipe::emit_ts(),
         (Schema::ExportRecipe, Target::Swift) => export_recipe::emit_swift(),
-        (Schema::ExportRecipe, Target::Cs) => export_recipe::emit_cs(),
         (Schema::ExportRecipe, _) => {
-            eprintln!("export-recipe supports ts / swift / cs");
+            eprintln!("export-recipe supports ts / swift");
             std::process::exit(2);
         }
         (Schema::BatchTransferApi, Target::Ts) => batch_transfer_contract::emit_api(),
@@ -295,24 +278,15 @@ fn main() {
             );
             std::process::exit(2);
         }
-        (Schema::AutoFitCodes, Target::Cs) => auto_fit_codes::emit_cs(),
         (Schema::AutoFitCodes, Target::Ts) => auto_fit_codes::emit_ts(),
         (Schema::AutoFitCodes, _) => {
-            eprintln!("auto-fit-codes supports cs / ts");
-            std::process::exit(2);
-        }
-        (Schema::ScopeTargets, Target::Cs) => scope_targets::emit_cs(),
-        (Schema::ScopeTargets, _) => {
-            eprintln!("scope-targets supports cs");
+            eprintln!("auto-fit-codes supports ts");
             std::process::exit(2);
         }
         (Schema::WhiteBalancePresets, Target::Swift) => white_balance_presets::emit_swift(),
         (Schema::WhiteBalancePresets, Target::Ts) => white_balance_presets::emit_ts(),
-        (Schema::WhiteBalancePresets, Target::Cs) => white_balance_presets::emit_cs(),
         (Schema::WhiteBalancePresets, _) => {
-            eprintln!(
-                "codegen: --schema white-balance-presets supports only swift / ts / cs targets"
-            );
+            eprintln!("codegen: --schema white-balance-presets supports only swift / ts targets");
             std::process::exit(2);
         }
         (Schema::RasterRecipe, Target::Ts) => raster_recipe::emit_ts(),
@@ -333,14 +307,11 @@ fn main() {
         (Schema::Adjustment, Target::Swift) => emit_swift(ADJUSTMENT_SCHEMA),
         (Schema::Adjustment, Target::Ts) => emit_ts(ADJUSTMENT_SCHEMA),
         (Schema::Adjustment, Target::TsTables) => emit_ts_tables(ADJUSTMENT_SCHEMA),
-        (Schema::Adjustment, Target::Cs) => adjustment_cs::emit_cs(),
         (
             Schema::Adjustment,
-            Target::Scss | Target::Wgsl | Target::Xaml | Target::Md | Target::Json | Target::Kotlin,
+            Target::Scss | Target::Wgsl | Target::Md | Target::Json | Target::Kotlin,
         ) => {
-            eprintln!(
-                "codegen: --schema adjustment supports only swift / ts / ts-tables / cs targets"
-            );
+            eprintln!("codegen: --schema adjustment supports only swift / ts / ts-tables targets");
             std::process::exit(2);
         }
         (Schema::UiTokens, Target::Swift) => {
@@ -352,17 +323,9 @@ fn main() {
         (Schema::UiTokens, Target::Scss) => {
             ui_tokens::emit_scss(COLOR_TOKENS, MOTION_TOKENS, RADIUS_TOKENS, SPACING_TOKENS)
         }
-        (Schema::UiTokens, Target::Xaml) => {
-            ui_tokens_xaml::emit_xaml(COLOR_TOKENS, RADIUS_TOKENS, SPACING_TOKENS)
-        }
         (
             Schema::UiTokens,
-            Target::TsTables
-            | Target::Wgsl
-            | Target::Cs
-            | Target::Md
-            | Target::Json
-            | Target::Kotlin,
+            Target::TsTables | Target::Wgsl | Target::Md | Target::Json | Target::Kotlin,
         ) => {
             eprintln!("codegen: --schema ui-tokens has no ts-tables / WGSL target");
             std::process::exit(2);
@@ -381,8 +344,6 @@ fn main() {
             Target::Swift
             | Target::Scss
             | Target::TsTables
-            | Target::Xaml
-            | Target::Cs
             | Target::Md
             | Target::Json
             | Target::Kotlin,
@@ -397,18 +358,16 @@ fn main() {
         }
         (Schema::FilmCatalog, Target::Swift) => film_catalog::emit_swift(FILM_CATALOG),
         (Schema::FilmCatalog, Target::Ts) => film_catalog::emit_ts(FILM_CATALOG),
-        (Schema::FilmCatalog, Target::Cs) => film_catalog::emit_cs(FILM_CATALOG),
         (
             Schema::FilmCatalog,
             Target::TsTables
             | Target::Scss
             | Target::Wgsl
-            | Target::Xaml
             | Target::Md
             | Target::Json
             | Target::Kotlin,
         ) => {
-            eprintln!("codegen: --schema film-catalog supports only the swift / ts / cs targets");
+            eprintln!("codegen: --schema film-catalog supports only the swift / ts targets");
             std::process::exit(2);
         }
         (Schema::CapabilityRegistry, Target::Swift) => {
@@ -416,9 +375,6 @@ fn main() {
         }
         (Schema::CapabilityRegistry, Target::Ts) => {
             capability_registry::emit_ts(CAPABILITY_REGISTRY, &load_evidence(&cli))
-        }
-        (Schema::CapabilityRegistry, Target::Cs) => {
-            capability_registry::emit_cs(CAPABILITY_REGISTRY, &load_evidence(&cli))
         }
         (Schema::CapabilityRegistry, Target::Md) => {
             capability_summary::emit_md(CAPABILITY_REGISTRY, &load_evidence(&cli))
@@ -428,16 +384,12 @@ fn main() {
         }
         (
             Schema::CapabilityRegistry,
-            Target::TsTables | Target::Scss | Target::Wgsl | Target::Xaml | Target::Kotlin,
+            Target::TsTables | Target::Scss | Target::Wgsl | Target::Kotlin,
         ) => {
             eprintln!(
-                "codegen: --schema capability-registry supports only the swift / ts / cs / md / json targets"
+                "codegen: --schema capability-registry supports only the swift / ts / md / json targets"
             );
             std::process::exit(2);
-        }
-        (Schema::SupportTiers, Target::Cs) => {
-            let evidence = load_evidence(&cli);
-            support_tiers_cs::emit_cs(&SupportRegistry::compute(&evidence), &evidence)
         }
         (Schema::SupportTiers, Target::Swift) => {
             let evidence = load_evidence(&cli);
@@ -455,12 +407,9 @@ fn main() {
             let evidence = load_evidence(&cli);
             support_tiers_summary::emit_json(&SupportRegistry::compute(&evidence), &evidence)
         }
-        (
-            Schema::SupportTiers,
-            Target::TsTables | Target::Scss | Target::Wgsl | Target::Xaml | Target::Kotlin,
-        ) => {
+        (Schema::SupportTiers, Target::TsTables | Target::Scss | Target::Wgsl | Target::Kotlin) => {
             eprintln!(
-                "codegen: --schema support-tiers supports only the swift / ts / cs / md / json targets"
+                "codegen: --schema support-tiers supports only the swift / ts / md / json targets"
             );
             std::process::exit(2);
         }

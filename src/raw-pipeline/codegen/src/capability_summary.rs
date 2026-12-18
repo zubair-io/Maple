@@ -1,7 +1,7 @@
 //! Release summaries for the capability registry (#2430): the
 //! human-readable `docs/capability-registry.md` and the machine-readable
 //! `docs/capability-registry.json`. Both are derived from the same
-//! `classify` pass the Swift / TS / C# consumers use, so the four never
+//! `classify` pass the Swift / TS consumers use, so the three never
 //! disagree about a capability's state or why it holds it.
 //!
 //! Markdown is emitted as headings + lists only (no tables) and JSON is
