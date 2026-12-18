@@ -45,7 +45,8 @@ internal fun ControlsInspector(
     BoxWithConstraints(modifier) {
         // Too short for a fixed header over its own scrolling list (a sideways phone): the whole panel scrolls.
         val scrollsWhole = maxHeight < 400.dp
-        Column(if (scrollsWhole) Modifier.fillMaxSize().verticalScroll(rememberScrollState()) else Modifier.fillMaxSize()) {
+        val wholeScroll = remember(group, subTool) { ScrollState(0) }
+        Column(if (scrollsWhole) Modifier.fillMaxSize().verticalScroll(wholeScroll) else Modifier.fillMaxSize()) {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 44.dp).padding(horizontal = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
