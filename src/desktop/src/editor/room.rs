@@ -36,7 +36,7 @@ pub fn canvas_room(window: (f32, f32), info: f32, cropping: bool) -> Room {
         (
             CROP_HANDLE_MARGIN,
             CROP_TOP,
-            width - controls_width() - CROP_CONTROLS_CLEARANCE,
+            width - info - controls_width() - CROP_CONTROLS_CLEARANCE,
             height - CROP_HANDLE_MARGIN,
         )
     } else {

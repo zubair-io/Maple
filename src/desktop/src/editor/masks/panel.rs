@@ -36,12 +36,13 @@ impl Browser {
     }
 
     fn slide_mask_to(&mut self, slide: Slide, x: f32, window: &Window, cx: &mut Context<Self>) {
+        let width = self.editor_width(window);
         let Some(editor) = self.editor.as_mut() else {
             return;
         };
         let measured = editor.masks.tracks.borrow().get(&slide).copied();
         let fraction = measured.map_or_else(
-            || track_fraction(x, f32::from(window.viewport_size().width)),
+            || track_fraction(x, width),
             |track| ((x - f32::from(track.origin.x)) / f32::from(track.size.width)).clamp(0.0, 1.0),
         );
         let spec = slide.spec();

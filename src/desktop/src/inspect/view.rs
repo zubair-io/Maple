@@ -8,7 +8,7 @@ use maple_sidecar::Flag;
 
 use super::{facts_of_many, facts_of_one, shared_flag, shared_rating, WIDTH};
 use crate::{
-    app::{Browser, Mode},
+    app::Browser,
     culling::{Change, Culling},
     icons::icon,
     info_panel::next_rating,
@@ -317,13 +317,13 @@ impl Browser {
         if count == 1 {
             row.child(button("inspect-edit", "Edit", true).on_click(cx.listener(
                 |this, _, window, cx| {
-                    this.show(Mode::Preview, cx);
+                    this.open_inspected(window, cx);
                     this.edit(window, cx);
                 },
             )))
             .child(
                 button("inspect-open", "Open", false)
-                    .on_click(cx.listener(|this, _, _, cx| this.show(Mode::Preview, cx))),
+                    .on_click(cx.listener(|this, _, window, cx| this.open_inspected(window, cx))),
             )
         } else {
             row.child(

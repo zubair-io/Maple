@@ -66,8 +66,9 @@ impl Browser {
             .editor
             .as_ref()
             .and_then(|editor| editor.grade.places.borrow().tracks.get(&control).copied());
+        let width = self.editor_width(window);
         let fraction = measured.map_or_else(
-            || track_fraction(x, f32::from(window.viewport_size().width)),
+            || track_fraction(x, width),
             |track| ((x - f32::from(track.origin.x)) / f32::from(track.size.width)).clamp(0.0, 1.0),
         );
         if let Some(editor) = self.editor.as_mut() {

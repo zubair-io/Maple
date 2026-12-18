@@ -171,6 +171,14 @@ impl Browser {
         self.selection.targets()
     }
 
+    /// Opens the one inspected photo, which a Ctrl-click may have left the cursor off.
+    pub(crate) fn open_inspected(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let [index] = self.inspected()[..] {
+            self.choose(index, crate::selection::Extend::Replace, window, cx);
+            self.show(Mode::Preview, cx);
+        }
+    }
+
     /// A click on a tile while the panel is open: Ctrl adds or removes, Shift ranges.
     pub(crate) fn inspect_click(
         &mut self,
