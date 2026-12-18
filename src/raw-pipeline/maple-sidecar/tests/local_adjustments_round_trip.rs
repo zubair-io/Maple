@@ -339,3 +339,34 @@ fn a_mask_edit_spells_rdf_as_its_own_description_does() {
         doc.model.local_adjustments
     );
 }
+
+#[test]
+fn a_mask_group_round_trips_with_its_shapes_and_how_they_combine() {
+    use raw_core::types::{Mask, MaskCombine, MaskComponent, MaskGroup};
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("group.xmp");
+    let shapes = layers();
+    let mut group = MaskGroup::new(vec![
+        MaskComponent::new(shapes[0].mask.clone(), MaskCombine::Add, false).unwrap(),
+        MaskComponent::new(shapes[1].mask.clone(), MaskCombine::Subtract, true).unwrap(),
+    ]);
+    group.opacity = 0.5;
+    group.invert = true;
+    let grouped = LocalAdjustment {
+        mask: Mask::Group(group),
+        ..shapes[1].clone()
+    };
+    let (mut store, mut doc) = SidecarStore::open_sidecar(path.clone()).unwrap();
+    doc.model.local_adjustments = vec![shapes[0].clone(), grouped.clone()];
+    store.save(&doc).unwrap();
+    let (mut store, mut reopened) = SidecarStore::open_sidecar(path.clone()).unwrap();
+    assert_eq!(
+        reopened.model.local_adjustments,
+        [shapes[0].clone(), grouped.clone()]
+    );
+
+    reopened.model.local_adjustments.remove(0);
+    store.save(&reopened).unwrap();
+    let (_, reopened) = SidecarStore::open_sidecar(path).unwrap();
+    assert_eq!(reopened.model.local_adjustments, [grouped]);
+}

@@ -50,6 +50,7 @@ pub(crate) fn parse(source: &str) -> Result<(AdjustmentModel, Culling), SidecarE
                             name,
                             "crs:GradientBasedCorrections"
                                 | "crs:CircularGradientBasedCorrections"
+                                | "crs:MaskGroupBasedCorrections"
                                 | "crs:RetouchAreas"
                                 | "papp:BrushCorrections"
                                 | "papp:Workflow"
