@@ -194,11 +194,17 @@ impl Browser {
         let applying = cx.spawn_in(window, async move |this, cx| {
             let (written, failures): (Vec<_>, Vec<_>) =
                 writing.await.into_iter().partition(Result::is_ok);
+            let updated = written.len();
             let written = written.into_iter().filter_map(Result::ok).flatten();
             let failures: Vec<_> = failures.into_iter().filter_map(Result::err).collect();
             let _ = this.update_in(cx, |this, window, cx| {
                 this.written_sidecars.extend(written);
                 this.refilter();
+                this.announce(crate::announce::finished(
+                    "Updated the metadata of",
+                    updated,
+                    failures.len(),
+                ));
                 if failures.is_empty() {
                     this.grid_menu.keywords = None;
                     window.focus(&this.focus, cx);

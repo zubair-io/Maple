@@ -198,6 +198,17 @@ impl Browser {
                 let moved = results
                     .iter()
                     .any(|(old, outcome)| matches!(outcome, Outcome::Renamed(new) if new != old));
+                let count = |wanted: fn(&Outcome) -> bool| {
+                    results
+                        .iter()
+                        .filter(|(_, outcome)| wanted(outcome))
+                        .count()
+                };
+                this.announce(crate::announce::finished(
+                    "Renamed",
+                    count(|outcome| matches!(outcome, Outcome::Renamed(_))),
+                    count(|outcome| matches!(outcome, Outcome::Failed(_))),
+                ));
                 if let Some(batch) = this.grid_menu.batch.as_mut() {
                     batch.applying = None;
                     batch.results = Some(results);
