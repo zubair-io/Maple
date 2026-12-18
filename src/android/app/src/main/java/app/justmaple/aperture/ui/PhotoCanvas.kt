@@ -163,9 +163,10 @@ internal fun PhotoCanvas(
                 }
             else Modifier
 
-        if (state.mode == PhotoMode.Edit) {
-            val width = minOf(maxWidth, maxHeight * aspect)
-            val canvasHeight = width / aspect
+        val editing = state.mode == PhotoMode.Edit
+        val width = minOf(maxWidth, maxHeight * aspect)
+        val canvasHeight = width / aspect
+        if (editing) {
             Box(Modifier.size(width, canvasHeight).then(zoomModifier)) {
                 AndroidView(
                     factory = { context ->
@@ -210,12 +211,14 @@ internal fun PhotoCanvas(
                     )
                 }
             }
-        } else
+        }
+        // Preview's image stays over the editor's surface until its first frame, as on iPhone.
+        if (!editing || state.rendering)
             state.selected?.let {
                 PhotoThumbnail(
                     it,
                     model.library,
-                    Modifier.fillMaxSize().then(zoomModifier),
+                    (if (editing) Modifier.size(width, canvasHeight) else Modifier.fillMaxSize()).then(zoomModifier),
                     fit = true,
                     revision = state.document.original,
                 )
@@ -234,8 +237,7 @@ internal fun PhotoCanvas(
         // Above the native detail patch, in the same zoomed box as the image, so the
         // handles and tint follow pinch and pan and stay visible over refined pixels.
         if (state.mode == PhotoMode.Edit && canvasTool != null) {
-            val width = minOf(maxWidth, maxHeight * aspect)
-            Box(Modifier.size(width, width / aspect).then(zoomModifier)) {
+            Box(Modifier.size(width, canvasHeight).then(zoomModifier)) {
                 val zoom = if (zoomState.isZoomed) zoomFactor else 1f
                 when (canvasTool) {
                     CanvasTool.Mask -> MaskOverlay(model, state, zoom)
