@@ -10,6 +10,7 @@ use maple_pano::{
     ba::RetentionPolicy,
     exif_embed::build_exif_blob,
     render::PngMetadata,
+    seam::{SeamConstraintsRequest, SeamStrategy},
     stitch::{
         stitch_reusing, DisplayPng, FeatureEngine, PngCanvasSink, SolvedAlignment, StitchError,
         StitchOptions, StrategyRequest,
@@ -141,8 +142,16 @@ fn metadata(first: &Path) -> PngMetadata {
     }
 }
 
-fn options(choices: Choices) -> StitchOptions {
+/// Seam regions need the graph-cut seam, which the default seam cannot honour them with.
+fn options(choices: Choices, seams: Option<SeamConstraintsRequest>) -> StitchOptions {
+    let seam_strategy = if seams.is_some() {
+        SeamStrategy::GraphCut
+    } else {
+        SeamStrategy::default()
+    };
     StitchOptions {
+        seam_strategy,
+        seam_constraints: seams,
         retention: choices.retention,
         local_align: choices.local_align,
         strategy: choices.strategy,
@@ -158,6 +167,8 @@ pub(crate) struct Previewed {
     pub(crate) bgra: Vec<u8>,
     /// About how large the merged panorama will be.
     pub(crate) full: (u32, u32),
+    /// Whether the frames were laid out as a mosaic, which takes no seam regions.
+    pub(crate) tile: bool,
     /// How the frames fit together, which the merge starts from instead of matching again.
     pub(crate) alignment: SolvedAlignment,
 }
@@ -167,11 +178,13 @@ pub(crate) struct Previewed {
 pub(crate) fn preview(
     frames: &[PathBuf],
     choices: Choices,
+    seams: Option<SeamConstraintsRequest>,
     offered: Option<&SolvedAlignment>,
     progress: impl FnMut(u32, f32),
     cancel: &AtomicBool,
 ) -> Result<Previewed, String> {
-    let built = maple_pano::stitch::preview(frames, &options(choices), offered, progress, || {
+    let options = options(choices, seams);
+    let built = maple_pano::stitch::preview(frames, &options, offered, progress, || {
         cancel.load(Ordering::Acquire)
     })
     .map_err(refusal)?;
@@ -187,6 +200,7 @@ pub(crate) fn preview(
         size: (built.width, built.height),
         bgra,
         full: built.full_canvas_estimate,
+        tile: built.strategy == maple_pano::strategy::Strategy::Tile,
         alignment: built.alignment,
     })
 }
@@ -197,6 +211,7 @@ pub(crate) fn preview(
 pub(crate) fn stitch(
     frames: &[PathBuf],
     choices: Choices,
+    seams: Option<SeamConstraintsRequest>,
     offered: Option<&SolvedAlignment>,
     progress: impl FnMut(u32, f32),
     cancel: &AtomicBool,
@@ -204,7 +219,7 @@ pub(crate) fn stitch(
     let first = frames.first().ok_or("No frames to merge")?;
     let folder = first.parent().unwrap_or(Path::new("."));
     let staged = folder.join(format!(".{}.pano", uuid::Uuid::new_v4()));
-    let options = options(choices);
+    let options = options(choices, seams);
     let mut sink = PngCanvasSink::new(
         Some(DisplayPng {
             path: staged.clone(),
@@ -277,6 +292,7 @@ mod tests {
         assert!(stitch(
             std::slice::from_ref(&only),
             Choices::default(),
+            None,
             None,
             |_, _| {},
             &cancel
