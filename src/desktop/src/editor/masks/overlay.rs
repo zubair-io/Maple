@@ -19,7 +19,7 @@ use crate::app::Browser;
 const KNOB: f32 = 14.0;
 const LINE: f32 = 1.5;
 
-struct Projection {
+pub(in crate::editor) struct Projection {
     crop: Homography,
     unwarp: Homography,
     warp: Homography,
@@ -45,23 +45,31 @@ impl Projection {
     }
 
     /// A point of the shown photo as the point of the whole photo under it.
-    fn to_photo(&self, shown: (f32, f32)) -> Option<Point2> {
+    pub(in crate::editor) fn to_photo(&self, shown: (f32, f32)) -> Option<Point2> {
         through(&self.crop, &self.unwarp, shown).map(|(x, y)| Point2::new(x, y))
     }
 
-    fn to_shown(&self, photo: Point2) -> Option<(f32, f32)> {
+    pub(in crate::editor) fn to_shown(&self, photo: Point2) -> Option<(f32, f32)> {
         through(&self.warp, &self.recrop, (photo.x, photo.y))
     }
 }
 
-fn on_screen(frame: Bounds<Pixels>, (across, down): (f32, f32)) -> Point<Pixels> {
+pub(in crate::editor) fn on_screen(
+    frame: Bounds<Pixels>,
+    (across, down): (f32, f32),
+) -> Point<Pixels> {
     point(
         frame.origin.x + frame.size.width * across,
         frame.origin.y + frame.size.height * down,
     )
 }
 
-fn stroke(window: &mut gpui::Window, line: &[Point<Pixels>], width: f32, colour: Hsla) {
+pub(in crate::editor) fn stroke(
+    window: &mut gpui::Window,
+    line: &[Point<Pixels>],
+    width: f32,
+    colour: Hsla,
+) {
     let Some((first, rest)) = line.split_first() else {
         return;
     };
@@ -76,7 +84,7 @@ fn stroke(window: &mut gpui::Window, line: &[Point<Pixels>], width: f32, colour:
 }
 
 impl Browser {
-    fn mask_projection(&self) -> Option<(Projection, Bounds<Pixels>)> {
+    pub(in crate::editor) fn mask_projection(&self) -> Option<(Projection, Bounds<Pixels>)> {
         let editor = self.editor.as_ref()?;
         let session = editor.session()?;
         let projection = Projection::new(&session.document.model, session.source.display)?;

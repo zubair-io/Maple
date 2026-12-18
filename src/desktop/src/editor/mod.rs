@@ -21,6 +21,7 @@ mod framing;
 mod grade;
 mod groups;
 mod header;
+pub(crate) mod heal;
 pub mod histogram;
 pub mod history;
 mod hsl;
@@ -183,6 +184,7 @@ pub struct Editor {
     comparison: compare::Comparison,
     pub(crate) picker: white_balance::Picker,
     pub(crate) masks: masks::Masks,
+    pub(crate) heal: heal::Heal,
     pub(crate) task: Option<Task<()>>,
 }
 
@@ -217,6 +219,7 @@ impl Editor {
             comparison: compare::Comparison::default(),
             picker: white_balance::Picker::default(),
             masks: masks::Masks::default(),
+            heal: heal::Heal::default(),
             task: None,
         }
     }
@@ -463,6 +466,7 @@ impl Editor {
         self.grade.held = None;
         self.masks.held = None;
         self.masks.grabbed = None;
+        self.heal.grabbed = None;
         self.curve.release();
         self.drop_crop_gesture();
         self.generation += 1;

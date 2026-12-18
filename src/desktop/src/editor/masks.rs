@@ -12,7 +12,9 @@ use raw_core::types::{
     local_adjustment::controls::LOCAL_CONTROLS, LocalAdjustment, Mask, PartialAdjustments, Point2,
 };
 
-use super::Editor;
+use super::{heal::SpotField, Editor};
+
+pub(in crate::editor) use overlay::{on_screen, stroke};
 
 const DEFAULT_FEATHER: f32 = 50.0;
 const DEFAULT_RADIUS: f32 = 0.2;
@@ -44,6 +46,7 @@ const FIELDS: [(&str, Field); 17] = [
 pub enum Slide {
     Feather,
     Local(usize),
+    Spot(SpotField),
 }
 
 pub struct Spec {
@@ -64,6 +67,7 @@ impl Slide {
                 step: 1.0,
                 default: DEFAULT_FEATHER,
             },
+            Self::Spot(field) => field.spec(),
             Self::Local(index) => {
                 let control = LOCAL_CONTROLS[index];
                 Spec {
@@ -104,6 +108,13 @@ pub struct Masks {
     tracks: Rc<RefCell<HashMap<Slide, Bounds<Pixels>>>>,
 }
 
+impl Masks {
+    /// The measured tracks belong to the rows drawn last; a panel forgets them as it draws.
+    pub(in crate::editor) fn forget_tracks(&self) {
+        self.tracks.borrow_mut().clear();
+    }
+}
+
 pub fn layer_name(layer: &LocalAdjustment, index: usize) -> String {
     let kind = match &layer.mask {
         Mask::Linear { .. } => "Linear",
@@ -128,6 +139,7 @@ fn value_of(layer: &LocalAdjustment, slide: Slide) -> Option<f32> {
     match slide {
         Slide::Feather => feather_of(&mut layer.mask).map(|feather| *feather * 100.0),
         Slide::Local(index) => Some((FIELDS[index].1)(&mut layer.adjustments).unwrap_or(0.0)),
+        Slide::Spot(_) => None,
     }
 }
 
@@ -141,6 +153,7 @@ fn with_value(layer: &mut LocalAdjustment, slide: Slide, value: f32) {
         Slide::Local(index) => {
             *(FIELDS[index].1)(&mut layer.adjustments) = (value != 0.0).then_some(value);
         }
+        Slide::Spot(_) => {}
     }
 }
 
@@ -177,6 +190,7 @@ impl Editor {
 
     pub fn open_masks(&mut self) {
         self.close_crop();
+        self.close_heal();
         self.keyed = None;
         self.masks.open = true;
         if self.selected_mask().is_none() {
@@ -230,10 +244,13 @@ impl Editor {
 
     /// Moves a slider of the selected layer; the sidecar follows when the drag ends.
     pub fn set_mask(&mut self, slide: Slide, value: f32) {
+        let value = slide.snapped(value);
+        if let Slide::Spot(field) = slide {
+            return self.set_spot(field, value);
+        }
         let Some(index) = self.masks.selected else {
             return;
         };
-        let value = slide.snapped(value);
         self.edit_masks(|layers| {
             if let Some(layer) = layers.get_mut(index) {
                 with_value(layer, slide, value);

@@ -58,6 +58,7 @@ icons!(
     "style",
     "photo_camera",
     "gradient",
+    "healing",
 );
 
 pub struct Icons;
