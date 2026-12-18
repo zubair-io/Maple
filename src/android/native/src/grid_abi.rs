@@ -61,6 +61,14 @@ pub unsafe extern "C" fn maple_android_grid_attach(
 }
 
 #[no_mangle]
+pub unsafe extern "C" fn maple_android_grid_reload(handle: *mut c_void, id: u32) {
+    guarded((), || {
+        grid(handle)?.reload(id);
+        Ok(())
+    });
+}
+
+#[no_mangle]
 pub unsafe extern "C" fn maple_android_grid_cell(handle: *mut c_void) -> u32 {
     guarded(0, || Ok(grid(handle)?.cell()))
 }

@@ -305,6 +305,17 @@ impl GridModel {
         self.cursor = 0;
     }
 
+    /// The pixels for `id` changed (its photo was edited); it is loaded again.
+    pub fn reload(&mut self, id: u32) {
+        if let Some(slot) = self.slot_of.remove(&id) {
+            self.slots.give_back(slot);
+        }
+        self.failed.remove(&id);
+        self.in_flight.remove(&id);
+        self.cursor = 0;
+        self.dirty = true;
+    }
+
     /// A decoded tile for `id` arrived; returns the atlas slot to upload its
     /// pixels into, or `None` when it is no longer needed or nothing can be
     /// evicted to make room.

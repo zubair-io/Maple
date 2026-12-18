@@ -211,3 +211,20 @@ fn cancelled_loads_are_asked_for_again_and_loaded_tiles_are_kept() {
     assert_eq!(grid.stats().loaded, 1);
     assert_eq!(instances(&grid)[first as usize].kind, KIND_IMAGE);
 }
+
+#[test]
+fn a_reloaded_tile_is_asked_for_again() {
+    let mut grid = grid(1_000);
+    let first = grid.next_request().expect("a tile is wanted");
+    assert!(grid.deliver(first).is_some());
+    while grid.next_request().is_some() {}
+    grid.cancel_requests();
+    while let Some(id) = grid.next_request() {
+        grid.deliver(id);
+    }
+
+    grid.reload(first);
+
+    assert_eq!(grid.next_request(), Some(first));
+    assert_eq!(instances(&grid)[first as usize].kind, KIND_LOADING);
+}
