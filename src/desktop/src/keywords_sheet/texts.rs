@@ -1,4 +1,4 @@
-//! The title, creator, caption and copyright rows of the metadata sheet. A row starts
+//! The descriptive text rows of the metadata sheet. A row starts
 //! with the text every photo shares; one the photos disagree on starts empty and is
 //! written only when something is typed.
 use gpui::{div, prelude::*, px, AnyElement, Context, Entity, Subscription};
@@ -6,7 +6,7 @@ use maple_sidecar::TextField as Kind;
 
 use crate::{app::Browser, keywords::Texts, text_field::TextField, theme};
 
-const LABEL_WIDTH: f32 = 84.0;
+const LABEL_WIDTH: f32 = 96.0;
 
 #[derive(Debug, PartialEq, Eq)]
 enum Shared {
@@ -32,6 +32,16 @@ fn label(kind: Kind) -> &'static str {
         Kind::Creator => "Creator",
         Kind::Caption => "Caption",
         Kind::Copyright => "Copyright",
+        Kind::Headline => "Headline",
+        Kind::JobTitle => "Job title",
+        Kind::Credit => "Credit",
+        Kind::Source => "Source",
+        Kind::Instructions => "Instructions",
+        Kind::UsageTerms => "Usage terms",
+        Kind::Sublocation => "Sublocation",
+        Kind::City => "City",
+        Kind::State => "State",
+        Kind::Country => "Country",
     }
 }
 
@@ -70,7 +80,7 @@ impl Browser {
             .map(|(index, &kind)| {
                 let shared = shared(
                     read.iter()
-                        .map(|texts| texts[index].as_deref().unwrap_or("")),
+                        .map(|texts| texts.get(index).and_then(Option::as_deref).unwrap_or("")),
                 );
                 let (hint, text) = match &shared {
                     Shared::Same(text) => ("", text.clone()),

@@ -1,5 +1,5 @@
-//! The Dublin Core list properties (`dc:subject`, `dc:title`, `dc:creator`,
-//! `dc:description`, `dc:rights`). They are not part of the develop model, so they live
+//! The list properties (`dc:subject`, `dc:title`, `dc:creator`, `dc:description`,
+//! `dc:rights`, `xmpRights:UsageTerms`). They are not part of the develop model, so they live
 //! in the document's retained XML: read from it, and written by replacing the list where
 //! it stood, or placing a new one in the last description. Every other byte is kept.
 use std::ops::Range;
@@ -12,9 +12,21 @@ use crate::SidecarError;
 const DC: &str = "http://purl.org/dc/elements/1.1/";
 const XML: &str = "http://www.w3.org/XML/1998/namespace";
 
+/// A namespace and the prefix Maple declares for it where a document has none.
+pub(crate) struct Space {
+    pub uri: &'static str,
+    pub prefix: &'static str,
+}
+
+pub(crate) const DUBLIN_CORE: Space = Space {
+    uri: DC,
+    prefix: "dc",
+};
+
 /// One list property: its element, the RDF container it holds, and the `dc` elements
 /// every writer puts ahead of it.
 pub(crate) struct Shape {
+    pub space: Space,
     pub name: &'static str,
     pub container: &'static str,
     pub language: bool,
@@ -23,7 +35,7 @@ pub(crate) struct Shape {
 
 /// The descriptions of the photo itself: those sharing the first one's `rdf:about`. A
 /// description of another resource is foreign and stays untouched.
-fn own<'a, 'input>(descriptions: Vec<Node<'a, 'input>>) -> Vec<Node<'a, 'input>> {
+pub(crate) fn own<'a, 'input>(descriptions: Vec<Node<'a, 'input>>) -> Vec<Node<'a, 'input>> {
     let about = |node: &Node<'_, '_>| node.attribute((RDF, "about")).unwrap_or("").to_owned();
     let subject = descriptions.first().map(about);
     descriptions
@@ -36,11 +48,11 @@ fn elements<'a, 'input>(descriptions: &[Node<'a, 'input>], shape: &Shape) -> Vec
     descriptions
         .iter()
         .flat_map(|description| description.children())
-        .filter(|child| child.has_tag_name((DC, shape.name)))
+        .filter(|child| child.has_tag_name((shape.space.uri, shape.name)))
         .collect()
 }
 
-fn parsed(source: &str) -> Result<Document<'_>, SidecarError> {
+pub(crate) fn parsed(source: &str) -> Result<Document<'_>, SidecarError> {
     Document::parse(source).map_err(|error| SidecarError::Invalid(error.to_string()))
 }
 
@@ -144,6 +156,26 @@ fn element_name(tag: &str) -> &str {
     &tag[1..end]
 }
 
+/// The prefix `space` goes by at `node`, and the declaration to add when it has none.
+pub(crate) fn bound(node: Node<'_, '_>, space: &Space) -> Result<(String, String), SidecarError> {
+    let declared = node
+        .lookup_prefix(space.uri)
+        .filter(|prefix| !prefix.is_empty());
+    match declared {
+        Some(prefix) => Ok((prefix.to_owned(), String::new())),
+        None if node.lookup_namespace_uri(Some(space.prefix)).is_some() => {
+            Err(SidecarError::Invalid(format!(
+                "The {} namespace prefix is bound to a foreign URI",
+                space.prefix
+            )))
+        }
+        None => Ok((
+            space.prefix.to_owned(),
+            format!("\n      xmlns:{}=\"{}\"", space.prefix, space.uri),
+        )),
+    }
+}
+
 /// Where a new list goes in `description`, and the text that puts it there.
 fn placed(
     source: &str,
@@ -155,24 +187,14 @@ fn placed(
     let tag_end = start + start_tag_end(&source[start..])?;
     let tag = &source[start..tag_end];
     let rdf = rdf_tag(description)?;
-    let declared = description.lookup_prefix(DC);
-    if declared.is_none() && description.lookup_namespace_uri(Some("dc")).is_some() {
-        return Err(SidecarError::Invalid(
-            "The dc namespace prefix is bound to a foreign URI".into(),
-        ));
-    }
-    let dc = declared.unwrap_or("dc");
-    let declaration = match declared {
-        Some(_) => String::new(),
-        None => format!("\n      xmlns:dc=\"{DC}\""),
-    };
+    let (dc, declaration) = bound(description, &shape.space)?;
     let own_indent = line_indent(source, start);
     let first = description.children().find(|child| child.is_element());
     let indent = first.map_or_else(
         || format!("{own_indent}  "),
         |child| line_indent(source, child.range().start).to_owned(),
     );
-    let bag = block(values, shape, &indent, dc, &rdf);
+    let bag = block(values, shape, &indent, &dc, &rdf);
     if tag.ends_with("/>") {
         let closed = format!(
             "{declaration}>\n{indent}{bag}\n{own_indent}</{}>",

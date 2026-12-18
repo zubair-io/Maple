@@ -71,7 +71,7 @@ fn opened(photo: &Photo) -> Result<(SidecarStore, maple_sidecar::SidecarDocument
 }
 
 /// One text per `TextField::ALL` entry.
-pub(crate) type Texts = [Option<String>; 4];
+pub(crate) type Texts = Vec<Option<String>>;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct Carried {
@@ -82,15 +82,12 @@ pub(crate) struct Carried {
 pub(crate) fn read(photo: &Photo) -> Result<Carried, String> {
     let (_, document) = opened(photo)?;
     let failed = |error: maple_sidecar::SidecarError| error.to_string();
-    let text = |field| document.text(field).map_err(failed);
     Ok(Carried {
         words: document.keywords().map_err(failed)?,
-        texts: [
-            text(TextField::ALL[0])?,
-            text(TextField::ALL[1])?,
-            text(TextField::ALL[2])?,
-            text(TextField::ALL[3])?,
-        ],
+        texts: TextField::ALL
+            .iter()
+            .map(|&field| document.text(field).map_err(failed))
+            .collect::<Result<Texts, String>>()?,
     })
 }
 
