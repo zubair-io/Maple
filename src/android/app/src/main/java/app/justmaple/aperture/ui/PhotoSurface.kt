@@ -18,8 +18,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.*
@@ -134,27 +134,52 @@ fun PhotoSurface(
                 // The phone editor's controls are opaque, so the canvas ends where they begin and
                 // the photo centres in what stays visible, as Preview's does above its bar.
                 val canvasAboveControls = editing && !regular
-                var bottomControlsHeight by remember { mutableStateOf(0.dp) }
-                val density = LocalDensity.current
                 val badgeBottom =
                     when {
                         regular || canvasAboveControls -> 12.dp
                         state.showFilmstrip -> 132.dp
                         else -> 72.dp
                     }
-                PhotoCanvas(
-                    model = model,
-                    state = state,
-                    onHistogram = { histogram = it },
-                    modifier =
-                        Modifier.fillMaxSize()
-                            .padding(bottom = if (canvasAboveControls) bottomControlsHeight else 0.dp),
-                    zoomState = zoomState,
-                    badgeStartPadding = badgeStart,
-                    badgeBottomPadding = badgeBottom,
-                    showCropOverlay = cropActive,
-                    canvasTool = canvasTool,
-                )
+                CanvasOverControls(canvasAboveControls) {
+                    PhotoCanvas(
+                        model = model,
+                        state = state,
+                        onHistogram = { histogram = it },
+                        modifier = Modifier.fillMaxSize(),
+                        zoomState = zoomState,
+                        badgeStartPadding = badgeStart,
+                        badgeBottomPadding = badgeBottom,
+                        showCropOverlay = cropActive,
+                        canvasTool = canvasTool,
+                    )
+                    if (!regular)
+                        Column(Modifier.fillMaxWidth()) {
+                            if (state.showFilmstrip)
+                                MapleGlass(
+                                    Modifier.fillMaxWidth(),
+                                    RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
+                                ) {
+                                    HorizontalFilmstrip(model, state)
+                                }
+                            if (editing && adjustments)
+                                MapleGlass(
+                                    Modifier.fillMaxWidth(),
+                                    RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
+                                ) {
+                                    PhoneEditorControls(
+                                        model,
+                                        state,
+                                        group,
+                                        armed,
+                                        selectGroup,
+                                        { armed = it },
+                                        { more = true },
+                                        activeSubTool = subTool,
+                                        onSubToolChange = { subTool = it },
+                                    )
+                                }
+                        }
+                }
                 if (regular && state.showFilmstrip)
                     FloatingFilmstrip(
                         model,
@@ -187,37 +212,6 @@ fun PhotoSurface(
                         ToolDock(group, selectGroup, Modifier.heightIn(max = dockMaxHeight))
                     }
                 }
-                if (!regular)
-                    Column(
-                        Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged {
-                            bottomControlsHeight = with(density) { it.height.toDp() }
-                        }
-                    ) {
-                        if (state.showFilmstrip)
-                            MapleGlass(
-                                Modifier.fillMaxWidth(),
-                                RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-                            ) {
-                                HorizontalFilmstrip(model, state)
-                            }
-                        if (editing && adjustments)
-                            MapleGlass(
-                                Modifier.fillMaxWidth(),
-                                RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-                            ) {
-                                PhoneEditorControls(
-                                    model,
-                                    state,
-                                    group,
-                                    armed,
-                                    selectGroup,
-                                    { armed = it },
-                                    { more = true },
-                                    activeSubTool = subTool,
-                                    onSubToolChange = { subTool = it },
-                                )
-                            }
-                    }
                 if (!editing)
                     MapleGlass(
                         Modifier.align(Alignment.BottomCenter)
@@ -372,6 +366,26 @@ internal fun HorizontalFilmstrip(model: MapleViewModel, state: MapleState) {
                     .clickable { model.open(photo) },
                 revision = state.document.original.takeIf { photo == state.selected },
             )
+        }
+    }
+}
+
+/**
+ * The photo canvas first, then the bottom controls pinned to the bottom. When [canvasAboveControls] the canvas
+ * ends where the controls begin, measured in the same pass so the photo never lands a frame out of place.
+ */
+@Composable
+private fun CanvasOverControls(canvasAboveControls: Boolean, content: @Composable () -> Unit) {
+    Layout(content) { measurables, constraints ->
+        val loose = constraints.copy(minWidth = 0, minHeight = 0)
+        val controls = measurables.getOrNull(1)?.measure(loose)
+        val controlsHeight = controls?.height ?: 0
+        val canvasHeight =
+            if (canvasAboveControls) (constraints.maxHeight - controlsHeight).coerceAtLeast(0) else constraints.maxHeight
+        val canvas = measurables[0].measure(Constraints.fixed(constraints.maxWidth, canvasHeight))
+        layout(constraints.maxWidth, constraints.maxHeight) {
+            canvas.place(0, 0)
+            controls?.place(0, constraints.maxHeight - controlsHeight)
         }
     }
 }
