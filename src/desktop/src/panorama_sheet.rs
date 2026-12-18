@@ -1,6 +1,8 @@
 //! Merge to Panorama… from the selection bar, as the Mac's merge sheet: how the frames are
 //! kept, aligned and laid out, then one long stitch off the main thread that reports its
-//! stage. The sheet turns into the file written, or into why nothing was.
+//! stage. A preview built from the frames' proxies shows the result first, and the merge
+//! starts from the fit that preview solved. The sheet turns into the file written, or
+//! into why nothing was.
 use std::{
     path::PathBuf,
     sync::{
@@ -10,20 +12,47 @@ use std::{
     time::Duration,
 };
 
-use gpui::{accesskit::Role, div, prelude::*, px, AnyElement, Context, SharedString, Task, Window};
-use maple_pano::{ba::RetentionPolicy, stitch::StrategyRequest};
+use gpui::{
+    accesskit::Role, div, img, prelude::*, px, AnyElement, Context, ImageSource, RenderImage,
+    SharedString, Task, Window,
+};
+use maple_pano::{
+    ba::RetentionPolicy,
+    stitch::{SolvedAlignment, StrategyRequest},
+};
 
 use crate::{
-    app::{Browser, Mode},
+    app::{free, Browser, Mode},
     finder,
     overlays::{self, Dialog},
-    panorama::{frames, stitch, Choices, MINIMUM_FRAMES, STAGES},
+    panorama::{frames, preview, stitch, Choices, Previewed, MINIMUM_FRAMES, STAGES},
     theme,
 };
 
 pub(crate) const LABEL: &str = "Merge to Panorama\u{2026}";
 const STACK: usize = 64 * 1024 * 1024;
 const TICK: Duration = Duration::from_millis(200);
+/// The room the preview is fitted into.
+const PREVIEW_BOX: (f32, f32) = (400.0, 200.0);
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Job {
+    Preview,
+    Merge,
+}
+
+enum Outcome {
+    Previewed(Box<Result<Previewed, String>>),
+    Merged(Result<PathBuf, String>),
+}
+
+struct Shown {
+    image: Arc<RenderImage>,
+    size: (u32, u32),
+    full: (u32, u32),
+    /// The choices this preview was built with.
+    choices: Choices,
+}
 
 pub(crate) struct Merging {
     frames: Vec<PathBuf>,
@@ -31,7 +60,12 @@ pub(crate) struct Merging {
     cancel: Arc<AtomicBool>,
     /// The stage in the high half and its thousandths done in the low half.
     reached: Arc<AtomicU64>,
-    running: Option<Task<()>>,
+    running: Option<(Job, Task<()>)>,
+    preview: Option<Shown>,
+    /// How the last preview fitted the frames together.
+    alignment: Option<Arc<SolvedAlignment>>,
+    /// Why the last preview could not be built.
+    refused: Option<String>,
     result: Option<Result<PathBuf, String>>,
 }
 
@@ -39,6 +73,12 @@ impl Merging {
     pub(crate) fn busy(&self) -> bool {
         self.running.is_some()
     }
+}
+
+fn fitted((width, height): (u32, u32)) -> (f32, f32) {
+    let (width, height) = (width.max(1) as f32, height.max(1) as f32);
+    let scale = (PREVIEW_BOX.0 / width).min(PREVIEW_BOX.1 / height);
+    (width * scale, height * scale)
 }
 
 fn packed(stage: u32, fraction: f32) -> u64 {
@@ -52,6 +92,17 @@ fn progress(reached: u64, stopping: bool) -> String {
     }
     let stage = STAGES.get((reached >> 32) as usize).unwrap_or(&"Working");
     format!("{stage} {}%", (reached & 0xFFFF_FFFF) / 10)
+}
+
+fn outlook(shown: &Shown, choices: Choices) -> String {
+    if shown.choices == choices {
+        format!(
+            "The merged panorama will be about {} \u{00d7} {} pixels.",
+            shown.full.0, shown.full.1
+        )
+    } else {
+        "The options changed since this preview was built.".to_owned()
+    }
 }
 
 fn summary(frames: usize) -> String {
@@ -88,6 +139,9 @@ impl Browser {
             cancel: Arc::new(AtomicBool::new(false)),
             reached: Arc::new(AtomicU64::new(0)),
             running: None,
+            preview: None,
+            alignment: None,
+            refused: None,
             result: None,
         });
         cx.notify();
@@ -101,19 +155,60 @@ impl Browser {
         if merging.busy() {
             merging.cancel.store(true, Ordering::Release);
         } else {
-            self.grid_menu.panorama = None;
+            let closed = self.grid_menu.panorama.take();
+            free(window, closed.and_then(|it| it.preview).map(|it| it.image));
             window.focus(&self.focus, cx);
         }
         cx.notify();
         true
     }
 
-    fn run_panorama(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(merging) = self.grid_menu.panorama.as_ref().filter(|it| !it.busy()) else {
+    /// Takes a finished preview: its picture replaces the one shown, and the merge will
+    /// start from its fit. A cancelled one leaves the sheet as it was.
+    fn adopt_preview(
+        &mut self,
+        built: Result<Previewed, String>,
+        choices: Choices,
+        window: &mut Window,
+    ) {
+        let Some(merging) = self.grid_menu.panorama.as_mut() else {
             return;
         };
+        let cancelled = merging.cancel.load(Ordering::Acquire);
+        let built = match built {
+            Ok(built) => built,
+            Err(error) => {
+                merging.refused = (!cancelled).then_some(error);
+                return;
+            }
+        };
+        let image = image::RgbaImage::from_raw(built.size.0, built.size.1, built.bgra)
+            .map(|buffer| Arc::new(RenderImage::new(vec![image::Frame::new(buffer)])));
+        let Some(image) = image else {
+            merging.refused = Some("The preview could not be shown".to_owned());
+            return;
+        };
+        merging.alignment = Some(Arc::new(built.alignment));
+        let previous = merging.preview.replace(Shown {
+            image,
+            size: built.size,
+            full: built.full,
+            choices,
+        });
+        free(window, previous.map(|it| it.image));
+        self.announce("Panorama preview ready".to_owned());
+    }
+
+    fn run_panorama(&mut self, job: Job, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(merging) = self.grid_menu.panorama.as_mut().filter(|it| !it.busy()) else {
+            return;
+        };
+        merging.cancel.store(false, Ordering::Release);
+        merging.reached.store(0, Ordering::Release);
+        merging.refused = None;
         let (frames, choices) = (merging.frames.clone(), merging.choices);
         let (cancel, reached) = (merging.cancel.clone(), merging.reached.clone());
+        let offered = merging.alignment.clone();
         let (send, mut done) = futures::channel::oneshot::channel();
         // The solver recurses deeper than a pool thread's stack allows.
         let spawned = std::thread::Builder::new()
@@ -122,7 +217,15 @@ impl Browser {
             .spawn(move || {
                 let report =
                     |stage, fraction| reached.store(packed(stage, fraction), Ordering::Release);
-                let _ = send.send(stitch(&frames, choices, report, &cancel));
+                let offered = offered.as_deref();
+                let _ = send.send(match job {
+                    Job::Preview => Outcome::Previewed(Box::new(preview(
+                        &frames, choices, offered, report, &cancel,
+                    ))),
+                    Job::Merge => {
+                        Outcome::Merged(stitch(&frames, choices, offered, report, &cancel))
+                    }
+                });
             });
         if let Err(error) = spawned {
             if let Some(merging) = self.grid_menu.panorama.as_mut() {
@@ -139,10 +242,23 @@ impl Browser {
                     Ok(None) => {
                         let _ = this.update(cx, |_, cx| cx.notify());
                     }
-                    Err(_) => break Err("The merge stopped unexpectedly".to_owned()),
+                    Err(_) => {
+                        break Outcome::Merged(Err("The merge stopped unexpectedly".to_owned()))
+                    }
                 }
             };
             let _ = this.update_in(cx, |this, window, cx| {
+                if let Some(merging) = this.grid_menu.panorama.as_mut() {
+                    merging.running = None;
+                }
+                let result = match result {
+                    Outcome::Merged(result) => result,
+                    Outcome::Previewed(built) => {
+                        this.adopt_preview(*built, choices, window);
+                        cx.notify();
+                        return;
+                    }
+                };
                 let folder = result
                     .as_ref()
                     .ok()
@@ -155,7 +271,6 @@ impl Browser {
                     Err(error) => format!("The panorama was not made: {error}"),
                 });
                 if let Some(merging) = this.grid_menu.panorama.as_mut() {
-                    merging.running = None;
                     merging.result = Some(result);
                 }
                 if let Some(folder) = folder.filter(|folder| {
@@ -167,7 +282,7 @@ impl Browser {
             });
         });
         if let Some(merging) = self.grid_menu.panorama.as_mut() {
-            merging.running = Some(running);
+            merging.running = Some((job, running));
         }
         cx.notify();
     }
@@ -240,6 +355,50 @@ impl Browser {
         })
         .into();
         let busy = merging.busy();
+        let previewing = matches!(merging.running, Some((Job::Preview, _)));
+        let shown = merging.preview.as_ref().map(|shown| {
+            let (width, height) = fitted(shown.size);
+            div()
+                .flex()
+                .flex_col()
+                .items_center()
+                .gap(px(4.0))
+                .child(
+                    img(ImageSource::Render(shown.image.clone()))
+                        .id("panorama-preview")
+                        .role(Role::Image)
+                        .aria_label("Panorama preview")
+                        .w(px(width))
+                        .h(px(height))
+                        .rounded(px(theme::radius("control"))),
+                )
+                .child(
+                    div()
+                        .text_size(px(12.0))
+                        .text_color(muted)
+                        .child(outlook(shown, choices)),
+                )
+        });
+        let refused = merging.refused.clone().map(|error| {
+            div()
+                .text_size(px(12.0))
+                .text_color(theme.error_text)
+                .child(format!("No preview: {error}"))
+        });
+        let build = (!busy).then(|| {
+            let label = if merging.preview.is_some() {
+                "Refresh Preview"
+            } else {
+                "Build Preview"
+            };
+            div()
+                .flex()
+                .child(overlays::chip(label, false, theme).on_click(cx.listener(
+                    |this, _, window, cx| {
+                        this.run_panorama(Job::Preview, window, cx);
+                    },
+                )))
+        });
         let stopping = merging.cancel.load(Ordering::Acquire);
         let reached = merging.reached.load(Ordering::Acquire);
         let form = div()
@@ -255,19 +414,32 @@ impl Browser {
             .child(group("Frame retention", retention))
             .child(group("Local alignment", alignment))
             .child(group("Strategy", strategy))
+            .children(shown)
+            .children(refused)
+            .children(build)
             .children(busy.then(|| {
+                let line = progress(reached, stopping);
                 div()
                     .id("panorama-progress")
                     .role(Role::Status)
                     .text_size(px(13.0))
-                    .child(progress(reached, stopping))
+                    .child(if previewing && !stopping {
+                        format!("Preview: {line}")
+                    } else {
+                        line
+                    })
             }))
             .into_any_element();
         let asked = Dialog {
             title: "Merge to Panorama".into(),
             message: SharedString::default(),
             field: Some(form),
-            action: if busy { "Merging\u{2026}" } else { "Merge" }.into(),
+            action: match merging.running {
+                Some((Job::Preview, _)) => "Previewing\u{2026}",
+                Some((Job::Merge, _)) => "Merging\u{2026}",
+                None => "Merge",
+            }
+            .into(),
             destructive: false,
             enabled: !busy,
         };
@@ -282,7 +454,7 @@ impl Browser {
         };
         Some(
             overlays::dialog(asked, theme, window, cancel, move |window, cx| {
-                let _ = browser.update(cx, |this, cx| this.run_panorama(window, cx));
+                let _ = browser.update(cx, |this, cx| this.run_panorama(Job::Merge, window, cx));
             })
             .into_any_element(),
         )
@@ -327,7 +499,14 @@ impl Browser {
 
 #[cfg(test)]
 mod tests {
-    use super::{packed, progress};
+    use super::{fitted, packed, progress};
+
+    #[test]
+    fn a_preview_fits_its_box_whatever_its_shape() {
+        assert_eq!(fitted((2048, 512)), (400.0, 100.0));
+        assert_eq!(fitted((1000, 2000)), (100.0, 200.0));
+        assert_eq!(fitted((0, 0)), (200.0, 200.0));
+    }
 
     #[test]
     fn progress_names_the_stage_and_its_whole_percent() {
