@@ -26,7 +26,12 @@
               "what": "Inspect. The design has an Inspect button (I) in the title row; the app has no Inspect panel yet (see screens 08 and 09)."
             },
             {
-              "what": "Filter row. The design has a filter field (\"Filter Lisbon in March\", ⌘F), a scope chip (\"This folder\") and quiet facet chips: Rating, Flag, Label, Kind, Edits, Camera. The app has five filled pills: All, Picks, Rejected, 4+ stars, Edited."
+              "what": "Filter row. The design has a filter field (\"Filter Lisbon in March\", ⌘F), a scope chip (\"This folder\") and quiet facet chips: Rating, Flag, Label, Kind, Edits, Camera. The app has five filled pills: All, Picks, Rejected, 4+ stars, Edited.",
+              "status": "fixed",
+              "note": "Run 3: a filter field (\"Filter Lisbon in March\") and quiet Rating, Flag, Label, Kind, Edits and Camera chips replace the five pills. The field and chips share one query, parsed and matched in the shared Rust core. The scope chip and ⌘F are listed below."
+            },
+            {
+              "what": "Scope chip and ⌘F. The design has a \"This folder\" scope chip after the field (This folder, Folders inside, Whole library) and ⌘F focuses the field; the app has neither yet (see screen 06)."
             },
             {
               "what": "Grouping. The design groups photos by day under folding headers (\"Saturday 7 March · 7 photos · 2 picks\"); the app shows one ungrouped grid."
@@ -71,18 +76,27 @@
           ]
         },
         "02-filter": {
-          "status": "missing",
+          "status": "differs",
           "differences": [
             {
-              "what": "No query. The design filters with typed tokens (rating:3 kind:raw); the set chips light up as filled pills with a × (\"Rating: 3+\", \"Kind: RAW\") and the title count reads \"7 of 20 photos · 491 MB\". The app has no filter field or query grammar."
+              "what": "No query. The design filters with typed tokens (rating:3 kind:raw); the set chips light up as filled pills with a × (\"Rating: 3+\", \"Kind: RAW\") and the title count reads \"7 of 20 photos · 491 MB\". The app had no filter field or query grammar.",
+              "status": "fixed",
+              "note": "Run 3: the typed query lights \"Rating: 3+\" and \"Kind: RAW\" as outlined pills with a ×, and the count reads \"0 of 20 photos\". It finds none because the fixture holds JPEGs, not RAW files; the same query on RAW files is covered by the Rust and Swift tests."
+            },
+            {
+              "what": "Set pill look. The design's set pill is outlined in maple with the facet name in quiet ink and the value in full ink; the app matches, but its pills sit 2 pt taller and the field has a border at rest where the design's is a flat raised fill."
+            },
+            {
+              "what": "No-match line. With nothing left the app says \"Nothing here matches · Clear the filter\" under the row; the design replaces the grid with the full empty state (screen 05)."
             }
           ]
         },
         "03-filter-menu": {
-          "status": "missing",
+          "status": "differs",
           "differences": [
             {
-              "what": "No facet menus. The design's Rating chip opens a menu (Any rating, No rating, 1 star and up … 5 stars) with the count each choice would leave. The app has no facet menus."
+              "what": "No facet menus. The design's Rating chip opens a menu (Any rating, No rating, 1 star and up … 5 stars) with the count each choice would leave. The app had no facet menus.",
+              "note": "Run 3: every chip now opens a menu with its values and the count each would leave, the current one marked with a maple dot (tested in BrowseQueryTests). The capture can't open a menu yet, so this stays open until a picture shows it."
             }
           ]
         },
@@ -98,7 +112,8 @@
           "status": "missing",
           "differences": [
             {
-              "what": "No-match state. The design shows \"Nothing here matches\" in Light 28, \"No photo in Lisbon in March matches camera:z8\" and buttons for the wider scopes with their counts (\"Search everywhere · 3\") and \"Clear the filter\". The app can only say \"No matching photos\" for its five fixed filters."
+              "what": "No-match state. The design shows \"Nothing here matches\" in Light 28, \"No photo in Lisbon in March matches camera:z8\" and buttons for the wider scopes with their counts (\"Search everywhere · 3\") and \"Clear the filter\". The app can only say \"No matching photos\" for its five fixed filters.",
+              "note": "Run 3: the filter row now says \"Nothing here matches\" with a \"Clear the filter\" button. Still missing: the Light 28 heading in place of the grid, the sentence naming the query, and the wider-scope buttons with their counts."
             }
           ]
         },

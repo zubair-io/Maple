@@ -12,7 +12,7 @@ struct GridFilterBar: View {
   var axis: Axis = .vertical
 
   private var loadKey: String {
-    "\(vm.gridFilter.rawValue)-\(vm.listingGeneration)-\(vm.assets.count)-\(vm.gridFilterAssetIdentityGeneration)"
+    "\(vm.query.isEmpty)-\(vm.listingGeneration)-\(vm.assets.count)-\(vm.gridFilterAssetIdentityGeneration)"
   }
 
   var body: some View {
@@ -61,7 +61,7 @@ struct GridFilterBar: View {
         .font(.caption)
         .padding(.horizontal, 8)
         .accessibilityIdentifier("grid-filter-error")
-      } else if vm.gridFilter != .all,
+      } else if !vm.query.isEmpty,
         vm.gridFilterMetadata.count == vm.assets.count,
         matchingCount == 0
       {
@@ -79,7 +79,7 @@ struct GridFilterBar: View {
 
   @MainActor
   private func loadFilter() async {
-    if vm.gridFilter != .all { vm.gridFilterLoading = true }
+    if !vm.query.isEmpty { vm.gridFilterLoading = true }
     do {
       try await vm.loadRemainingPhotoKitForFilter()
       try Task.checkCancellation()

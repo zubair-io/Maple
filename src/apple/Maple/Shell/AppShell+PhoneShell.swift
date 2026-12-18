@@ -55,7 +55,7 @@ extension AppShell {
       // Folder stack (#5674): see AppShell+PhoneFolderStack.swift.
       .onChange(of: phoneFolderLocationKey) { reconcilePhoneFolderStack() }
       .onChange(of: libraryPath) { old, new in phoneLibraryPathChanged(from: old, to: new) }
-      .onChange(of: browseVM.gridFilter) { _, filter in syncPhoneFolderGridFilter(filter) }
+      .onChange(of: browseVM.query) { _, query in syncPhoneFolderQuery(query) }
       .onChange(of: folderRefreshGeneration) { refreshPhoneFolderSubfolders() }
       .onChange(of: ObjectIdentifier(browseVM)) {
         guard AgentEditService.shared.browseDelegate === agentBrowseAdapter else { return }

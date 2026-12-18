@@ -64,7 +64,7 @@ extension BrowseViewModel {
   /// A metadata filter must cover the whole Photos listing even when none
   /// of the first page's tiles match and therefore no paging tile appears.
   public func loadRemainingPhotoKitForFilter() async throws {
-    guard gridFilter != .all, currentSource is PhotoKitSource else { return }
+    guard !query.isEmpty, currentSource is PhotoKitSource else { return }
     try await waitForActivePhotoKitPage()
     guard let source = pagedPhotoKitSource,
       photoKitNextOffset < photoKitTotalCount
