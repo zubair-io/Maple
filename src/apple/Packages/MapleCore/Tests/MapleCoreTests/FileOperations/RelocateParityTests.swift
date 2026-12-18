@@ -6,7 +6,7 @@
 // primitives (`LocalFileOperations.relocate`, `FilenameValidation.
 // isValidPathComponent`, `LocalFileOperations.renameFolder`). The Bun runner
 // (`src/api/src/fs/relocate.parity.test.ts`) and the Windows runner
-// (`src/windows/Maple.WinUI.Tests/RelocateParityTests.cs`) replay the SAME
+// (`src/desktop/src/relocate/parity.rs`) replay the SAME
 // corpus against their own primitives — proving identical OUTCOMES without
 // sharing code, the same philosophy as the XMP golden-file corpus.
 //
