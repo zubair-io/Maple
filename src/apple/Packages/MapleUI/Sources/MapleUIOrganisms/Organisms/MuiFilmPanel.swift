@@ -95,7 +95,7 @@ public struct MuiFilmPanel<Footer: View>: View {
 
   public var body: some View {
     VStack(alignment: .leading, spacing: 10) {
-      categoryChipRow
+      if categories.count > 1 { categoryChipRow }
       if compact {
         lookStrip
       } else {

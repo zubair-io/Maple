@@ -9,5 +9,5 @@ extension FilmCatalog {
 /// Local picker preference. Saved film edits are independent of visibility.
 public enum LegacyFilmPreference {
   public static let defaultsKey = "editor.showLegacyFilmLooks"
-  public static let defaultValue = true
+  public static let defaultValue = false
 }

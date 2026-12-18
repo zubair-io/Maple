@@ -105,7 +105,7 @@ export class BrowsePreferencesService {
   // ── Panel toggles ──────────────────────────────────────────────────────────
 
   readonly showLegacyFilm = signal(
-    TypedStorage.get<boolean>(STORAGE_KEYS.SHOW_LEGACY_FILM) !== false,
+    TypedStorage.get<boolean>(STORAGE_KEYS.SHOW_LEGACY_FILM) === true,
   );
 
   setShowLegacyFilm(show: boolean): void {
