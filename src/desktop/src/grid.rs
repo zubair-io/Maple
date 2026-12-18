@@ -131,6 +131,7 @@ impl Browser {
                     this.scrolled(event, window, cx)
                 }),
             )
+            .when(listing, |pane| pane.flex().flex_col())
             .children(listing.then(|| self.list_header()))
             .child(
                 uniform_list(
@@ -145,7 +146,14 @@ impl Browser {
                     }),
                 )
                 .track_scroll(&self.scroll)
-                .size_full()
+                .w_full()
+                .map(|list| {
+                    if listing {
+                        list.flex_1().min_h_0()
+                    } else {
+                        list.h_full()
+                    }
+                })
                 .relative()
                 .top(px(stretch)),
             )
