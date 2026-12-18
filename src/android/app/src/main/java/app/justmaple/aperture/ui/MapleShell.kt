@@ -167,7 +167,7 @@ fun MapleShell(model: MapleViewModel) {
                             )
                             when (tab) {
                                 "Search" ->
-                                    Box(Modifier.padding(bottom = tabBarHeight)) {
+                                    Column(Modifier.padding(bottom = tabBarHeight)) {
                                         LocalFolderSearch(query, { query = it }, model, state) {
                                             folderPicker.launch(null)
                                         }

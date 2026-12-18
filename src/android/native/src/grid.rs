@@ -164,6 +164,10 @@ impl AndroidGrid {
         }
     }
 
+    pub fn reload(&mut self, id: u32) {
+        self.model.reload(id);
+    }
+
     pub fn fail(&mut self, id: u32) {
         self.model.fail(id);
     }

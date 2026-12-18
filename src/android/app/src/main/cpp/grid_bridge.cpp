@@ -20,6 +20,7 @@ float maple_android_grid_set_scroll(void *, float);
 int32_t maple_android_grid_next_request(void *);
 bool maple_android_grid_deliver(void *, uint32_t, const uint8_t *, size_t);
 void maple_android_grid_fail(void *, uint32_t);
+void maple_android_grid_reload(void *, uint32_t);
 int32_t maple_android_grid_click(void *, float, float);
 int maple_android_grid_render(void *);
 }
@@ -68,6 +69,7 @@ extern "C" JNIEXPORT void JNICALL Java_app_justmaple_aperture_data_NativeBridge_
 extern "C" JNIEXPORT void JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridSetItems(JNIEnv *, jobject, jlong handle, jint folders, jint photos) { maple_android_grid_set_items(grid(handle)->core, static_cast<uint32_t>(folders), static_cast<uint32_t>(photos)); }
 extern "C" JNIEXPORT void JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridSetSpacing(JNIEnv *, jobject, jlong handle, jint columns, jfloat gap, jfloat padding, jfloat radius) { maple_android_grid_set_spacing(grid(handle)->core, static_cast<uint32_t>(columns), gap, padding, radius); }
 extern "C" JNIEXPORT void JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridSetBottomInset(JNIEnv *, jobject, jlong handle, jfloat inset) { maple_android_grid_set_bottom_inset(grid(handle)->core, inset); }
+extern "C" JNIEXPORT void JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridReload(JNIEnv *, jobject, jlong handle, jint id) { maple_android_grid_reload(grid(handle)->core, static_cast<uint32_t>(id)); }
 extern "C" JNIEXPORT jfloat JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridContentHeight(JNIEnv *, jobject, jlong handle) { return maple_android_grid_content_height(grid(handle)->core); }
 extern "C" JNIEXPORT jfloat JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridSetScroll(JNIEnv *, jobject, jlong handle, jfloat scroll) { return maple_android_grid_set_scroll(grid(handle)->core, scroll); }
 extern "C" JNIEXPORT jint JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridNextRequest(JNIEnv *, jobject, jlong handle) { return maple_android_grid_next_request(grid(handle)->core); }

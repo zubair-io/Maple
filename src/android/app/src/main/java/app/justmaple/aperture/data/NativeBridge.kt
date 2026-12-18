@@ -149,6 +149,7 @@ object NativeBridge {
     /** [pixels] is a direct buffer of `cell` × `cell` RGBA bytes. */
     external fun gridDeliver(grid: Long, id: Int, pixels: java.nio.ByteBuffer): Boolean
     external fun gridFail(grid: Long, id: Int)
+    external fun gridReload(grid: Long, id: Int)
     /** The photo index under a point in dp, or -1. */
     external fun gridClick(grid: Long, x: Float, y: Float): Int
     external fun gridRender(grid: Long)

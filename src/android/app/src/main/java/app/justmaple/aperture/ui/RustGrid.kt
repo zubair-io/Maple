@@ -37,6 +37,7 @@ import app.justmaple.aperture.data.NativeBridge
 import app.justmaple.aperture.data.Photo
 import app.justmaple.aperture.data.ThumbnailTiles
 import java.nio.ByteBuffer
+import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -141,6 +142,12 @@ private class RustGridHost(
     private var scroll = 0f
     private var generation = 0
     private val loads = HashMap<Int, Job>()
+    private val edited = ConcurrentLinkedQueue<String>()
+    private val onEdit: (String) -> Unit = { edited.add(it) }
+
+    init {
+        tiles.cache.onDrop = onEdit
+    }
 
     fun setItems(nextFolders: List<Folder>, nextPhotos: List<Photo>) {
         if (nextFolders == folders && nextPhotos == photos) return
@@ -179,6 +186,7 @@ private class RustGridHost(
     fun frame(scope: CoroutineScope) {
         if (grid == 0L) return
         val handle = grid
+        reloadEdited(handle)
         val cell = NativeBridge.gridCell(handle)
         val started = generation
         generateSequence { NativeBridge.gridNextRequest(handle).takeIf { it >= 0 } }.forEach { id ->
@@ -191,6 +199,14 @@ private class RustGridHost(
             }
         }
         NativeBridge.gridRender(handle)
+    }
+
+    private fun reloadEdited(handle: Long) {
+        if (edited.isEmpty()) return
+        val uris = generateSequence { edited.poll() }.toSet()
+        photos.forEachIndexed { index, photo ->
+            if (photo.uri.toString() in uris) NativeBridge.gridReload(handle, folders.size + index)
+        }
     }
 
     private suspend fun drawFolder(handle: Long, started: Int, id: Int, folder: Folder, cell: Int) {
@@ -233,6 +249,7 @@ private class RustGridHost(
             setBottomInset(bottomInset)
             reset()
         }
+        reloadEdited(grid)
         NativeBridge.gridRender(grid)
     }
 
@@ -249,6 +266,7 @@ private class RustGridHost(
     }
 
     fun close() {
+        if (tiles.cache.onDrop === onEdit) tiles.cache.onDrop = null
         park()
         if (grid != 0L) NativeBridge.gridClose(grid)
         grid = 0L
