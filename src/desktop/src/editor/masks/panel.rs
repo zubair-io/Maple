@@ -98,10 +98,15 @@ impl Browser {
         let span = spec.max - spec.min;
         let at = ((value - spec.min) / span).clamp(0.0, 1.0);
         let origin = (-spec.min / span).clamp(0.0, 1.0);
-        let tracks = self
+        let (tracks, keyed) = self
             .editor
             .as_ref()
-            .map(|editor| editor.masks.tracks.clone())
+            .map(|editor| {
+                (
+                    editor.masks.tracks.clone(),
+                    editor.masks.keyed == Some(slide),
+                )
+            })
             .unwrap_or_default();
         let bar = |left: f32, width: f32| {
             div()
@@ -134,7 +139,8 @@ impl Browser {
                     .ml(px(-THUMB / 2.0))
                     .size(px(THUMB))
                     .rounded_full()
-                    .bg(theme.ink),
+                    .bg(theme.ink)
+                    .when(keyed, |thumb| thumb.border_2().border_color(theme.marker)),
             );
         div()
             .id(SharedString::from(format!(
@@ -157,6 +163,7 @@ impl Browser {
                         return;
                     };
                     editor.masks.held = Some(slide);
+                    editor.masks.keyed = Some(slide);
                     if event.click_count == 2 {
                         editor.set_mask(slide, slide.spec().default);
                         editor.end_mask_slide();
