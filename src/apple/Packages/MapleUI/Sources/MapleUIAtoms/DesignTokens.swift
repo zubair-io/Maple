@@ -119,7 +119,7 @@ public enum MuiTokens {
     /// Airport's ink for marks drawn straight on a photo.
     public static let overPhotoInk = Color(muiHex: AirportTokens.overPhotoInk)
     /// The plate behind marks drawn on a photo, also their drop shadow.
-    public static let overPhotoPlate = Color(muiHex: AirportTokens.overPhotoPlate)
+    public static let overPhotoPlate = Color(muiToken: AirportTokens.overPhotoPlate)
 
     public static let warn = Color(muiDark: MapleUITokens.warn, light: MapleUITokens.Light.warn)
 

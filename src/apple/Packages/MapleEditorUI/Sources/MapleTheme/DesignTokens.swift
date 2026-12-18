@@ -277,8 +277,3 @@ extension View {
         #endif
     }
 }
-
-// StarView / FlagBadge were deleted in the Maple UI adoption epic (#3019,
-// wave MA4) — their one call site (PhotoThumbnailCell's desktop badge row)
-// now delegates to MapleUI's `MuiRatingFlags(readonly:)`. See
-// PhotoThumbnailCell.swift.
