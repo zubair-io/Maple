@@ -139,6 +139,7 @@ fn main() {
                             Some(folder) => browser.open(&folder, window, cx),
                             None => {}
                         }
+                        browser.offer_interrupted_export(cx);
                         browser
                     })
                 },

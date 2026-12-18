@@ -18,6 +18,8 @@ use raw_core::{
     view::encode::TargetPrimaries,
 };
 
+use serde::{Deserialize, Serialize};
+
 use crate::{editor::canvas::Source, lens_store, library::Photo};
 
 /// The Mac's fit-size export when no canvas has measured one.
@@ -25,7 +27,7 @@ pub(crate) const FIT_EDGE: u32 = 2040;
 pub(crate) const DEFAULT_QUALITY: u8 = 92;
 const NAMES_TRIED: u32 = 1000;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum Format {
     JpegSrgb,
     JpegP3,
@@ -65,7 +67,7 @@ impl Format {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) enum Size {
     Fit,
     Full,
@@ -82,7 +84,7 @@ impl Size {
     }
 }
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Choices {
     pub format: Format,
     pub size: Size,
@@ -131,7 +133,7 @@ impl Choices {
 }
 
 /// What an export runs: the sheet's own choices, or a saved recipe.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub(crate) enum Plan {
     Sheet(Choices),
     Recipe(Box<ExportRecipe>),

@@ -19,6 +19,7 @@ use raw_core::export_recipe::ExportRecipe;
 use crate::{
     app::{Browser, Mode},
     export::{export, quality, Choices, Format, Job, Plan, Size, DEFAULT_QUALITY},
+    export_queue::{Ledger, Running},
     export_recipes, finder,
     icons::icon,
     overlays::{self, Dialog},
@@ -43,6 +44,8 @@ pub(crate) struct Exporting {
     running: Option<Task<()>>,
     written: usize,
     results: Option<Vec<(String, Result<PathBuf, String>)>>,
+    /// The export Maple was closed on, until it is resumed or dropped.
+    interrupted: Option<Ledger>,
     _typed: Subscription,
     _named: Subscription,
 }
@@ -97,6 +100,19 @@ impl Browser {
         if jobs.is_empty() || menu.changing_files() || menu.asking() {
             return;
         }
+        self.show_export(jobs, None, cx);
+    }
+
+    pub(crate) fn begin_interrupted_export(
+        &mut self,
+        jobs: Vec<Job>,
+        ledger: Ledger,
+        cx: &mut Context<Self>,
+    ) {
+        self.show_export(jobs, Some(ledger), cx);
+    }
+
+    fn show_export(&mut self, jobs: Vec<Job>, interrupted: Option<Ledger>, cx: &mut Context<Self>) {
         let theme = &self.theme;
         let quality = cx.new(|cx| TextField::new("92", DEFAULT_QUALITY.to_string(), theme, cx));
         let name = cx.new(|cx| TextField::new("Recipe name", String::new(), theme, cx));
@@ -117,6 +133,7 @@ impl Browser {
             running: None,
             written: 0,
             results: None,
+            interrupted,
         });
         cx.notify();
     }
@@ -170,6 +187,9 @@ impl Browser {
         if exporting.busy() {
             exporting.cancel.store(true, Ordering::Release);
         } else {
+            if exporting.interrupted.is_some() {
+                self.drop_interrupted_export();
+            }
             self.grid_menu.export = None;
             window.focus(&self.focus, cx);
         }
@@ -210,21 +230,60 @@ impl Browser {
         let Some(plan) = exporting.plan(cx).filter(|_| !exporting.busy()) else {
             return;
         };
+        self.run_plan(plan, folder, 0, window, cx);
+    }
+
+    pub(crate) fn resume_export(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let ledger = self
+            .grid_menu
+            .export
+            .as_mut()
+            .and_then(|exporting| exporting.interrupted.take());
+        if let Some(ledger) = ledger {
+            self.run_plan(ledger.plan, ledger.folder, ledger.done, window, cx);
+        }
+    }
+
+    /// `done` photos of the run were exported before these; a recipe's sequence goes on
+    /// from there.
+    fn run_plan(
+        &mut self,
+        plan: Plan,
+        folder: PathBuf,
+        done: u64,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(exporting) = self.grid_menu.export.as_ref() else {
+            return;
+        };
         let (jobs, cancel) = (exporting.jobs.clone(), exporting.cancel.clone());
+        let ledger = Ledger {
+            folder: folder.clone(),
+            plan: plan.clone(),
+            done,
+            left: jobs.iter().map(|job| job.photo.path.clone()).collect(),
+        };
+        let mut queue = export_recipes::folder().and_then(|kept| Running::begin(&kept, ledger));
         let running = cx.spawn_in(window, async move |this, cx| {
             let mut results = Vec::with_capacity(jobs.len());
             for (index, job) in jobs.into_iter().enumerate() {
                 let name = job.photo.name.clone();
                 let (folder, cancel, plan) = (folder.clone(), cancel.clone(), plan.clone());
-                let result = cx
+                let (result, kept) = cx
                     .background_executor()
                     .spawn(async move {
                         if cancel.load(Ordering::Acquire) {
-                            return Err("Cancelled".to_owned());
+                            return (Err("Cancelled".to_owned()), queue);
                         }
-                        export(&job, index as u64, &plan, &folder, &cancel)
+                        let result = export(&job, done + index as u64, &plan, &folder, &cancel);
+                        if let Some(queue) = queue.as_mut() {
+                            queue.advance();
+                        }
+                        (result, queue)
                     })
                     .await;
+                queue = kept;
                 results.push((name, result));
                 let written = results.len();
                 let _ = this.update(cx, |this, cx| {
@@ -233,6 +292,9 @@ impl Browser {
                     }
                     cx.notify();
                 });
+            }
+            if let Some(queue) = queue {
+                queue.end();
             }
             let _ = this.update_in(cx, |this, window, cx| {
                 let wrote = results.iter().any(|(_, result)| result.is_ok());
@@ -263,6 +325,9 @@ impl Browser {
         let muted = theme.ink_muted;
         if let Some(results) = exporting.results.as_ref() {
             return Some(self.export_results(results, window, cx));
+        }
+        if let Some(ledger) = exporting.interrupted.as_ref() {
+            return Some(self.interrupted_export_sheet(ledger, window, cx));
         }
         let heading = |text: &'static str| div().text_size(px(12.0)).text_color(muted).child(text);
         let group = |label: &'static str, chips: Vec<gpui::Stateful<gpui::Div>>| {
