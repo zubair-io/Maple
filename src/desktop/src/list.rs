@@ -23,6 +23,8 @@ use crate::{
 
 const ROW: f32 = 52.0;
 const THUMB: (f32, f32) = (56.0, 36.0);
+/// The least the name keeps when the pane is narrow; the other columns give way first.
+const NAME_MIN: f32 = 160.0;
 const KIND_COLUMN: f32 = 200.0;
 const ABOUT_COLUMN: f32 = 300.0;
 const CHANGED_COLUMN: f32 = 96.0;
@@ -61,7 +63,13 @@ impl Browser {
     pub(crate) fn list_header(&self) -> impl IntoElement {
         let theme = &self.theme;
         let caps = theme::type_role("caps");
-        let column = |title: &str| div().flex_none().child(eyebrow(title));
+        let column = |title: &str| {
+            div()
+                .min_w_0()
+                .overflow_hidden()
+                .whitespace_nowrap()
+                .child(eyebrow(title))
+        };
         div()
             .flex_none()
             .h(px(f32::from(raw_core::airport_tokens::AIRPORT_TARGET)))
@@ -74,7 +82,13 @@ impl Browser {
             .font_weight(FontWeight::BLACK)
             .text_color(theme.ink_muted)
             .child(div().w(px(THUMB.0)).flex_none())
-            .child(div().flex_1().child(eyebrow("Name")))
+            .child(
+                div()
+                    .flex_1()
+                    .flex_shrink_0()
+                    .min_w(px(NAME_MIN))
+                    .child(eyebrow("Name")),
+            )
             .child(column("Kind").w(px(KIND_COLUMN)))
             .child(column("About").w(px(ABOUT_COLUMN)))
             .child(column("Changed").w(px(CHANGED_COLUMN)))
@@ -160,16 +174,24 @@ impl Browser {
             .child(
                 div()
                     .flex_1()
-                    .min_w_0()
+                    .flex_shrink_0()
+                    .min_w(px(NAME_MIN))
                     .truncate()
                     .when(rejected, |name| name.text_color(theme.ink_muted))
                     .child(photo.name.clone()),
             )
-            .child(div().w(px(KIND_COLUMN)).flex_none().child(kind(photo)))
+            .child(
+                div()
+                    .w(px(KIND_COLUMN))
+                    .min_w_0()
+                    .truncate()
+                    .child(kind(photo)),
+            )
             .child(
                 div()
                     .w(px(ABOUT_COLUMN))
-                    .flex_none()
+                    .min_w_0()
+                    .overflow_hidden()
                     .flex()
                     .items_center()
                     .gap(px(space(1)))
@@ -180,7 +202,8 @@ impl Browser {
             .child(
                 div()
                     .w(px(CHANGED_COLUMN))
-                    .flex_none()
+                    .min_w_0()
+                    .truncate()
                     .child(changed(photo)),
             )
             .into_any_element()
