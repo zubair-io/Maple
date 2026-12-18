@@ -14,8 +14,7 @@
 1 src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/AssetTrashResultSheet.swift
 1 src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/BatchAdjustmentProgressView.swift
 1 src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/BatchMetadataTextSection.swift
-4 src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/BrowseGrid+Arrangement.swift
-2 src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/BrowseGrid.swift
+3 src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/BrowseGrid.swift
 1 src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/BrowseGridKeyboard.swift
 2 src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/FolderTile.swift
 2 src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/LibraryGrid.swift

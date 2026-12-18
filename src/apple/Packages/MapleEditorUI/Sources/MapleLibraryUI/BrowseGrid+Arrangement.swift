@@ -13,7 +13,7 @@ import SwiftUI
 extension BrowseGrid {
   @ViewBuilder
   func arrangedGrid(visibleAssets: [AssetRef], visibleIDs: Set<AssetRef.ID>) -> some View {
-    if header != nil {
+    if header != nil, vm.arrangesGrid {
       let sections = vm.arrangedSections(visibleAssets, sessions: sessions)
       let columns = Self.columns(for: vm.arrangement.size)
       LazyVStack(alignment: .leading, spacing: 0) {
@@ -54,9 +54,7 @@ extension BrowseGrid {
       columns: columns,
       provider: localProvider,
       displayMode: resolvedDisplayMode,
-      selection: vm.isSelecting
-        ? vm.selectedIDs
-        : (vm.selectedID.map { Set([$0]) } ?? []),
+      selection: gridSelection,
       onAppearItem: { asset in
         guard vm.currentSource is PhotoKitSource else { return }
         Task { await vm.loadMorePhotoKitIfNeeded(appearing: asset.id) }
@@ -89,16 +87,7 @@ extension BrowseGrid {
           guard asset.thumbnailProvenance != .photoKit, !(vm.currentSource is PhotoKitSource)
           else { return nil }
         #endif
-        let active =
-          vm.isSelecting
-          ? vm.selectedIDs.intersection(visibleIDs)
-          : (vm.selectedID.flatMap { visibleIDs.contains($0) ? Set([$0]) : nil } ?? [])
-        guard active.contains(asset.id), active.count > 1 else {
-          return DraggedAssetPayload(ids: [asset.id], resolveAssets: { [asset] })
-        }
-        return DraggedAssetPayload(ids: Array(active)) {
-          vm.assets.filter { active.contains($0.id) }
-        }
+        return dragPayload(for: asset, visibleIDs: visibleIDs)
       },
       contextMenuItems: { (asset: AssetRef) in
         // Reveal in Finder (#2658) rides in the same per-cell menu
@@ -179,7 +168,7 @@ struct BrowseSectionHeader: View {
         MuiIcon(name: isFolded ? "chevron_right" : "expand_more", size: .xs)
           .foregroundStyle(MuiTokens.textMuted)
         Text(section.title)
-          .font(MuiTokens.airportFont(AirportTokens.Typography.callout))
+          .font(MuiTokens.airportFont(AirportTokens.Typography.body))
           .fontWeight(.bold)
           .foregroundStyle(MuiTokens.textMain)
         Text(section.detail)
@@ -195,6 +184,7 @@ struct BrowseSectionHeader: View {
     .accessibilityLabel("\(section.title), \(section.detail)")
     .accessibilityValue(isFolded ? "Folded" : "Open")
     .accessibilityHint(isFolded ? "Shows these photos" : "Hides these photos")
+    .accessibilityAddTraits(.isHeader)
     .accessibilityIdentifier("browse-section-\(section.id)")
   }
 }

@@ -42,7 +42,11 @@ struct BrowseSignpost: View {
     .padding(.top, AirportTokens.space[3])
     .padding(.bottom, AirportTokens.space[2])
     .background(MuiTokens.bg)
-    .task(id: SizeKey(generation: vm.listingGeneration, count: vm.assets.count)) {
+    .task(
+      id: SizeKey(
+        generation: vm.listingGeneration, count: vm.assets.count,
+        needsDates: vm.arrangementNeedsDates)
+    ) {
       await vm.loadListingFileFacts()
     }
     .accessibilityElement(children: .contain)
@@ -52,6 +56,7 @@ struct BrowseSignpost: View {
   private struct SizeKey: Equatable {
     let generation: UInt64
     let count: Int
+    let needsDates: Bool
   }
 
   private var actions: some View {

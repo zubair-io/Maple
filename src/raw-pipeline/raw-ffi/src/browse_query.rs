@@ -119,14 +119,13 @@ fn arrange_facts_from(value: &Value) -> ArrangeFacts {
         bytes: value["bytes"].as_u64().unwrap_or(0),
         changed: value["changed"].as_i64(),
         camera: value["camera"].as_str().unwrap_or_default().to_string(),
-        pick: value["pick"].as_bool().unwrap_or(false),
     }
 }
 
 /// Request: `{"sort": "captured"|"name"|"rating"|"size"|"changed",
 /// "ascending": true, "group": "day"|"camera"|"nothing", "photos":
-/// [{"name","captured","day","stars","bytes","changed","camera","pick"}]}`.
-/// Answer: `{"order": [index...], "groups": [{"key","start","count","picks"}]}`.
+/// [{"name","captured","day","stars","bytes","changed","camera"}]}`.
+/// Answer: `{"order": [index...], "groups": [{"key","start","count"}]}`.
 pub fn run_arrange(request: &Value) -> Result<Value, String> {
     let sort = request["sort"]
         .as_str()
@@ -147,7 +146,7 @@ pub fn run_arrange(request: &Value) -> Result<Value, String> {
     let groups: Vec<Value> = arranged
         .groups
         .iter()
-        .map(|g| json!({ "key": g.key, "start": g.start, "count": g.count, "picks": g.picks }))
+        .map(|g| json!({ "key": g.key, "start": g.start, "count": g.count }))
         .collect();
     Ok(json!({ "order": arranged.order, "groups": groups }))
 }
@@ -249,7 +248,7 @@ mod tests {
         let request = json!({
             "sort": "captured", "ascending": false, "group": "day",
             "photos": [
-                {"name": "A.RAF", "captured": 10, "day": "2026-03-07", "pick": true},
+                {"name": "A.RAF", "captured": 10, "day": "2026-03-07"},
                 {"name": "B.RAF", "captured": 30, "day": "2026-03-08"},
                 {"name": "C.RAF", "captured": 20, "day": "2026-03-07"}
             ]
@@ -258,7 +257,7 @@ mod tests {
         assert_eq!(answer["order"], json!([1, 2, 0]));
         assert_eq!(
             answer["groups"][1],
-            json!({"key": "2026-03-07", "start": 1, "count": 2, "picks": 1})
+            json!({"key": "2026-03-07", "start": 1, "count": 2})
         );
         assert!(run_arrange(&json!({"sort": "colour", "group": "day", "photos": []})).is_err());
     }

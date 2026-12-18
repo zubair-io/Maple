@@ -43,13 +43,15 @@ public final class BrowseViewModel {
   public internal(set) var foldedSections: Set<String> = []
   @ObservationIgnored var arrangementMemo:
     (key: BrowseArrangementMemoKey, sections: [BrowseSection], ordered: [AssetRef])?
+  @ObservationIgnored var pickedSectionsMemo:
+    (placement: BrowseArrangementMemoKey, culling: Int, sections: [BrowseSection])?
   /// The browse query (#6699): the whole filter state, one string of
   /// `key:value` tokens and words. Kept across launches; a stored Show-row
   /// choice from before the query existed becomes its query.
   public internal(set) var query: String =
     UserDefaults.standard.string(forKey: "browse.query")
     ?? (GridFilter(rawValue: UserDefaults.standard.string(forKey: "cm.filter") ?? "all")
-      ?? .all).query
+    ?? .all).query
   @ObservationIgnored var queryMemo: (key: BrowseQueryMemoKey, outcome: BrowseQuery.Outcome)?
   public var gridFilterMetadata: [AssetRef.ID: GridFilterMetadata] = [:] {
     didSet { gridFilterFactsRevision &+= 1 }

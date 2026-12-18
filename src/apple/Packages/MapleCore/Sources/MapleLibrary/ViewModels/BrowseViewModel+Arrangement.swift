@@ -22,66 +22,105 @@ extension BrowseViewModel {
     }
   }
 
+  /// A paged Photos library keeps its own date order: arranging it would
+  /// reshuffle the grid as each page arrives.
+  public var arrangesGrid: Bool { pagedPhotoKitSource == nil }
+
   /// Whether placing the photos needs facts only their sidecars hold.
-  public var arrangementNeedsFacts: Bool { arrangement.sort == .rating }
+  public var arrangementNeedsFacts: Bool {
+    arrangesGrid && (arrangement.sort == .rating || arrangement.grouping == .camera)
+  }
+
+  /// Whether placing the photos needs their capture dates.
+  public var arrangementNeedsDates: Bool {
+    arrangesGrid && (arrangement.sort == .captured || arrangement.grouping == .day)
+  }
 
   public func toggleSection(_ id: String) {
     foldedSections.formSymmetricDifference([id])
   }
 
-  /// `visible` in grid order, folded into sections. One untitled section
-  /// when grouping by nothing. Placed again only when the photos, their
-  /// facts or the arrangement change.
+  /// `visible` in grid order, folded into sections, each counting its
+  /// picks once every photo's flag is known. One untitled section when
+  /// grouping by nothing or not arranging.
   public func arrangedSections(
     _ visible: [AssetRef], sessions: [AssetRef.ID: EditSession]
   ) -> [BrowseSection] {
-    let key = memoKey(visible, sessions: sessions)
-    if let memo = arrangementMemo, memo.key == key { return memo.sections }
-    return arrange(visible, sessions: sessions, key: key).sections
+    guard arrangesGrid else {
+      return [BrowseSection(id: "all", title: "", detail: "", assets: visible)]
+    }
+    let placed = placement(visible, sessions: sessions)
+    guard gridFilterMetadata.count == assets.count, placed.sections.count > 1 else {
+      return placed.sections
+    }
+    let culling = Self.cullingSignature(of: sessions)
+    if let memo = pickedSectionsMemo, memo.placement == placed.key, memo.culling == culling {
+      return memo.sections
+    }
+    let picked = placed.sections.map { section in
+      let picks = section.assets.count { self.culling(of: $0, sessions: sessions)?.flag == .pick }
+      return BrowseSection(
+        id: section.id, title: section.title,
+        detail: Self.sectionDetail(count: section.assets.count, picks: picks),
+        assets: section.assets)
+    }
+    pickedSectionsMemo = (placed.key, culling, picked)
+    return picked
   }
 
-  /// `visible` in the order the grid shows it, folded runs included, for
-  /// keyboard movement and range selection.
+  /// `visible` in the order the grid shows it, for keyboard movement and
+  /// range selection; folded sections are left out unless asked for, as
+  /// the full-image filmstrip does.
   public func arrangedOrder(
-    _ visible: [AssetRef], sessions: [AssetRef.ID: EditSession]
+    _ visible: [AssetRef], sessions: [AssetRef.ID: EditSession], includingFolded: Bool = false
   ) -> [AssetRef] {
-    let key = memoKey(visible, sessions: sessions)
-    if let memo = arrangementMemo, memo.key == key { return memo.ordered }
-    return arrange(visible, sessions: sessions, key: key).ordered
+    guard arrangesGrid else { return visible }
+    let placed = placement(visible, sessions: sessions)
+    guard !includingFolded, !foldedSections.isEmpty else { return placed.ordered }
+    return placed.sections.filter { !foldedSections.contains($0.id) }.flatMap(\.assets)
   }
 
-  /// Live culling only moves photos when sorting by rating or counting
-  /// picks, so other arrangements ignore session changes while scrolling.
+  private func placement(
+    _ visible: [AssetRef], sessions: [AssetRef.ID: EditSession]
+  ) -> (key: BrowseArrangementMemoKey, sections: [BrowseSection], ordered: [AssetRef]) {
+    let key = memoKey(visible, sessions: sessions)
+    if let memo = arrangementMemo, memo.key == key { return memo }
+    let placed = arrange(visible, sessions: sessions)
+    arrangementMemo = (key, placed.sections, placed.ordered)
+    return (key, placed.sections, placed.ordered)
+  }
+
+  /// Live culling only moves photos when sorting by rating, so other
+  /// arrangements ignore rating and flag keystrokes.
   private func memoKey(
     _ visible: [AssetRef], sessions: [AssetRef.ID: EditSession]
   ) -> BrowseArrangementMemoKey {
-    let readsCulling = arrangement.sort == .rating || gridFilterMetadata.count == assets.count
-    return BrowseArrangementMemoKey(
+    BrowseArrangementMemoKey(
       arrangement: arrangement, query: query, shown: visible.count,
       identity: gridFilterAssetIdentityGeneration, listing: listingGeneration,
       facts: gridFilterFactsRevision, files: listingFileFactsRevision,
-      sessions: readsCulling ? Self.cullingSignature(of: sessions) : 0)
+      sessions: arrangement.sort == .rating ? Self.cullingSignature(of: sessions) : 0)
+  }
+
+  private func culling(of asset: AssetRef, sessions: [AssetRef.ID: EditSession]) -> CullingState? {
+    sessions[asset.id].flatMap { $0.hasLoadedSidecar ? $0.culling : nil }
+      ?? gridFilterMetadata[asset.id]?.culling
   }
 
   private func arrange(
-    _ visible: [AssetRef], sessions: [AssetRef.ID: EditSession], key: BrowseArrangementMemoKey
+    _ visible: [AssetRef], sessions: [AssetRef.ID: EditSession]
   ) -> (sections: [BrowseSection], ordered: [AssetRef]) {
-    let picksKnown = gridFilterMetadata.count == assets.count
     let facts = visible.map { asset in
-      let culling =
-        sessions[asset.id].flatMap { $0.hasLoadedSidecar ? $0.culling : nil }
-        ?? gridFilterMetadata[asset.id]?.culling
       let file = listingFileFacts[asset.id]
       let captured = asset.captureDate ?? file?.captured
       return BrowseArrangement.Facts(
         name: asset.displayName,
         captured: captured.map { Int64($0.timeIntervalSince1970) },
         day: captured.map(Self.dayKey) ?? "",
-        stars: culling?.stars ?? 0,
+        stars: culling(of: asset, sessions: sessions)?.stars ?? 0,
         bytes: file?.bytes ?? 0,
         changed: file?.changed.map { Int64($0.timeIntervalSince1970) },
-        camera: gridFilterMetadata[asset.id]?.camera ?? "",
-        pick: culling?.flag == .pick)
+        camera: gridFilterMetadata[asset.id]?.camera ?? "")
     }
     let placed = arrangement.place(facts)
     let ordered = placed.map { $0.order.map { visible[$0] } } ?? visible
@@ -90,13 +129,12 @@ extension BrowseViewModel {
         BrowseSection(
           id: group.key.isEmpty ? "-" : group.key,
           title: sectionTitle(for: group.key),
-          detail: Self.sectionDetail(count: group.count, picks: picksKnown ? group.picks : nil),
+          detail: Self.sectionDetail(count: group.count, picks: 0),
           assets: Array(ordered[group.start..<group.start + group.count]))
       } ?? []
     let result =
       sections.isEmpty
       ? [BrowseSection(id: "all", title: "", detail: "", assets: ordered)] : sections
-    arrangementMemo = (key, result, ordered)
     return (result, ordered)
   }
 
@@ -109,9 +147,9 @@ extension BrowseViewModel {
     }
   }
 
-  private static func sectionDetail(count: Int, picks: Int?) -> String {
+  private static func sectionDetail(count: Int, picks: Int) -> String {
     let photos = "\(count) \(count == 1 ? "photo" : "photos")"
-    guard let picks, picks > 0 else { return photos }
+    guard picks > 0 else { return photos }
     return "\(photos) · \(picks) \(picks == 1 ? "pick" : "picks")"
   }
 
