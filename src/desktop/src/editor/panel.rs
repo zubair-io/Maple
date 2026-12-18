@@ -224,33 +224,38 @@ impl Browser {
                     .child(caption("Adjustments"))
                     .child(reset_all),
             )
-            .child(match (self.crop_toolbar(cx), self.mask_panel(cx)) {
-                (Some(toolbar), _) => div().id("editor-crop-controls").child(toolbar),
-                (None, Some(masks)) => masks,
-                (None, None) => div()
-                    .id("editor-sliders")
-                    .flex_1()
-                    .min_h_0()
-                    .overflow_y_scroll()
-                    .pb(px(space(1)))
-                    .child(group_header)
-                    .children(rows)
-                    .children(
-                        (state.group == Group::Color)
-                            .then(|| self.hsl_section(cx))
-                            .flatten(),
-                    )
-                    .children(
-                        (state.group == Group::Effects)
-                            .then(|| self.grade_section(cx))
-                            .flatten(),
-                    )
-                    .children(
-                        (state.group == Group::Light)
-                            .then(|| self.curve_section(cx))
-                            .flatten(),
-                    ),
-            })
+            .child(
+                match (
+                    self.crop_toolbar(cx),
+                    self.mask_panel(cx).or_else(|| self.heal_panel(cx)),
+                ) {
+                    (Some(toolbar), _) => div().id("editor-crop-controls").child(toolbar),
+                    (None, Some(masks)) => masks,
+                    (None, None) => div()
+                        .id("editor-sliders")
+                        .flex_1()
+                        .min_h_0()
+                        .overflow_y_scroll()
+                        .pb(px(space(1)))
+                        .child(group_header)
+                        .children(rows)
+                        .children(
+                            (state.group == Group::Color)
+                                .then(|| self.hsl_section(cx))
+                                .flatten(),
+                        )
+                        .children(
+                            (state.group == Group::Effects)
+                                .then(|| self.grade_section(cx))
+                                .flatten(),
+                        )
+                        .children(
+                            (state.group == Group::Light)
+                                .then(|| self.curve_section(cx))
+                                .flatten(),
+                        ),
+                },
+            )
             .children(error)
     }
 

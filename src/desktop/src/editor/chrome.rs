@@ -61,6 +61,7 @@ impl Browser {
         };
         let cropping = editor_state.cropping();
         let masking = editor_state.masking();
+        let healing = editor_state.healing();
         let item =
             |id: SharedString, label: &'static str, glyph, selected: bool, modified: bool| {
                 let accent = theme.active;
@@ -99,6 +100,7 @@ impl Browser {
                     .aria_label(label)
                     .aria_selected(selected)
                     .w(px(editor("dock_item_width")))
+                    .flex_none()
                     .py(px(space(0)))
                     .flex()
                     .flex_col()
@@ -117,13 +119,14 @@ impl Browser {
                 SharedString::from(format!("editor-tool-{}", group_name(group))),
                 group_name(group),
                 dock_glyph(group),
-                !cropping && !masking && editor_state.group == group,
+                !cropping && !masking && !healing && editor_state.group == group,
                 editor_state.edited_in(group) > 0,
             )
             .on_click(cx.listener(move |this, _, _, cx| {
                 if let Some(editor) = this.editor.as_mut() {
                     editor.close_crop();
                     editor.close_masks();
+                    editor.close_heal();
                     editor.group = group;
                     editor.keyed = None;
                     cx.notify();
@@ -146,6 +149,16 @@ impl Browser {
             !editor_state.mask_layers().is_empty(),
         )
         .on_click(cx.listener(|this, _, _, cx| this.open_mask_tool(cx)));
+        let heal = editor_state.can_heal().then(|| {
+            item(
+                "editor-dock-tool-heal".into(),
+                "Heal",
+                "healing",
+                healing,
+                !editor_state.spots().is_empty(),
+            )
+            .on_click(cx.listener(|this, _, _, cx| this.open_heal_tool(cx)))
+        });
         let divider = div()
             .my(px(space(0)))
             .w(px(editor("dock_divider")))
@@ -157,6 +170,7 @@ impl Browser {
             .occlude()
             .w(px(editor("dock_width")))
             .max_h(px(editor("dock_max_height")))
+            .overflow_y_scroll()
             .py(px(editor("dock_padding")))
             .flex()
             .flex_col()
@@ -169,6 +183,7 @@ impl Browser {
             .child(divider)
             .child(crop)
             .child(mask)
+            .children(heal)
     }
 }
 

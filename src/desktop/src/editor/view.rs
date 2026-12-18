@@ -347,6 +347,7 @@ impl Browser {
             .bg(theme.base)
             .child(canvas)
             .children(self.mask_layer(cx))
+            .children(self.heal_layer(cx))
             .child(rail)
             .child(self.editor_controls(cx))
             .child(self.editor_header(cx))
@@ -375,6 +376,7 @@ impl Browser {
     ) {
         self.drag_slider(event, window, cx);
         self.drag_mask(event, window, cx);
+        self.drag_heal(event, cx);
         self.drag_crop(event, cx);
         self.pan_editor(event, window, cx);
     }
@@ -382,6 +384,7 @@ impl Browser {
     fn release_pointer(&mut self, cx: &mut Context<Self>) {
         self.end_slider_drag(cx);
         self.release_mask(cx);
+        self.release_heal(cx);
         self.release_crop_gesture(cx);
     }
 

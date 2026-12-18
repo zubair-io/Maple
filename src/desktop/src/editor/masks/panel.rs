@@ -87,15 +87,17 @@ impl Browser {
         }
     }
 
-    fn mask_slider(&self, slide: Slide, value: f32, cx: &mut Context<Self>) -> AnyElement {
+    pub(in crate::editor) fn mask_slider(
+        &self,
+        slide: Slide,
+        value: f32,
+        cx: &mut Context<Self>,
+    ) -> AnyElement {
         let theme = &self.theme;
         let spec = slide.spec();
         let span = spec.max - spec.min;
         let at = ((value - spec.min) / span).clamp(0.0, 1.0);
-        let origin = match slide {
-            Slide::Feather => 0.0,
-            Slide::Local(_) => (-spec.min / span).clamp(0.0, 1.0),
-        };
+        let origin = (-spec.min / span).clamp(0.0, 1.0);
         let tracks = self
             .editor
             .as_ref()
@@ -176,7 +178,11 @@ impl Browser {
             .into_any_element()
     }
 
-    fn mask_button(&self, id: &'static str, label: &'static str) -> Stateful<Div> {
+    pub(in crate::editor) fn mask_button(
+        &self,
+        id: &'static str,
+        label: &'static str,
+    ) -> Stateful<Div> {
         let theme = &self.theme;
         div()
             .id(id)
@@ -296,7 +302,7 @@ impl Browser {
     pub(in crate::editor) fn mask_panel(&self, cx: &mut Context<Self>) -> Option<Stateful<Div>> {
         let state = self.editor.as_ref().filter(|editor| editor.masking())?;
         let theme = &self.theme;
-        state.masks.tracks.borrow_mut().clear();
+        state.masks.forget_tracks();
         let add = |id, label, shape: Shape| {
             self.mask_button(id, label)
                 .on_click(cx.listener(move |this, _, _, cx| {
