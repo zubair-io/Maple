@@ -171,15 +171,17 @@ impl Browser {
         let writing = cx.background_executor().spawn(async move {
             photos
                 .iter()
-                .filter_map(|photo| {
-                    let failed = write(photo, &added, &removed).err()?;
-                    Some((photo.name.clone(), failed))
-                })
+                .map(|photo| write(photo, &added, &removed).map_err(|it| (photo.name.clone(), it)))
                 .collect::<Vec<_>>()
         });
         let applying = cx.spawn_in(window, async move |this, cx| {
-            let failures = writing.await;
+            let (written, failures): (Vec<_>, Vec<_>) =
+                writing.await.into_iter().partition(Result::is_ok);
+            let written = written.into_iter().filter_map(Result::ok).flatten();
+            let failures: Vec<_> = failures.into_iter().filter_map(Result::err).collect();
             let _ = this.update_in(cx, |this, window, cx| {
+                this.written_sidecars.extend(written);
+                this.refilter();
                 if failures.is_empty() {
                     this.grid_menu.keywords = None;
                     window.focus(&this.focus, cx);

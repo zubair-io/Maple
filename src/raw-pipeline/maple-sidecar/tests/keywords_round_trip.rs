@@ -145,3 +145,52 @@ fn another_prefix_for_the_same_namespace_is_kept() {
         words(&["one"])
     );
 }
+
+const TWO_RESOURCES: &str = r#"<x:xmpmeta xmlns:x="adobe:ns:meta/">
+  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#" xmlns:dc="http://purl.org/dc/elements/1.1/">
+    <rdf:Description rdf:about="">
+      <dc:subject>
+        <rdf:Bag>
+          <rdf:li>boats</rdf:li>
+        </rdf:Bag>
+      </dc:subject>
+    </rdf:Description>
+    <rdf:Description rdf:about="uuid:other">
+      <dc:subject>
+        <rdf:Bag>
+          <rdf:li>theirs</rdf:li>
+        </rdf:Bag>
+      </dc:subject>
+    </rdf:Description>
+  </rdf:RDF>
+</x:xmpmeta>
+"#;
+
+#[test]
+fn another_resources_keywords_are_neither_read_nor_rewritten() {
+    let mut document = SidecarDocument::parse(TWO_RESOURCES).unwrap();
+    assert_eq!(document.keywords().unwrap(), words(&["boats"]));
+    document.set_keywords(&words(&["dusk"])).unwrap();
+    assert_eq!(document.keywords().unwrap(), words(&["dusk"]));
+    let xml = document.serialize().unwrap();
+    assert!(xml.contains("<rdf:li>theirs</rdf:li>"));
+    document.set_keywords(&[]).unwrap();
+    let cleared = document.serialize().unwrap();
+    assert!(cleared.contains("<rdf:li>theirs</rdf:li>"));
+    assert!(!cleared.contains("<rdf:li>dusk</rdf:li>"));
+}
+
+const LOCAL_DECLARATION: &str = r#"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="">
+  <dc:subject xmlns:dc="http://purl.org/dc/elements/1.1/"><rdf:Bag><rdf:li>boats</rdf:li></rdf:Bag></dc:subject>
+  <dc:subject xmlns:dc="http://purl.org/dc/elements/1.1/"/>
+</rdf:Description></rdf:RDF></x:xmpmeta>"#;
+
+#[test]
+fn a_namespace_declared_on_the_keyword_element_stays_bound() {
+    let mut document = SidecarDocument::parse(LOCAL_DECLARATION).unwrap();
+    document.set_keywords(&words(&["dusk", "sea"])).unwrap();
+    let xml = document.serialize().unwrap();
+    assert!(xml.contains(r#"<dc:subject xmlns:dc="http://purl.org/dc/elements/1.1/">"#));
+    let reread = SidecarDocument::parse(&xml).unwrap();
+    assert_eq!(reread.keywords().unwrap(), words(&["dusk", "sea"]));
+}

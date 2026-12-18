@@ -1,7 +1,7 @@
 //! Keywords for one photo or a selection, as the batch metadata sheets on the Mac and in
 //! the WinUI app treat them: a keyword on every photo, or on only some, can be removed
 //! from all of them, and new ones are added to all of them. Each photo keeps the rest.
-use std::collections::BTreeSet;
+use std::{collections::BTreeSet, path::PathBuf};
 
 use maple_sidecar::SidecarStore;
 
@@ -74,24 +74,24 @@ pub(crate) fn read(photo: &Photo) -> Result<Vec<String>, String> {
     document.keywords().map_err(|error| error.to_string())
 }
 
-/// Writes the photo's sidecar only when its keywords really change.
+/// Writes the photo's sidecar only when its keywords really change, and names it then.
 pub(crate) fn write(
     photo: &Photo,
     added: &[String],
     removed: &BTreeSet<String>,
-) -> Result<(), String> {
+) -> Result<Option<PathBuf>, String> {
     let (mut store, mut document) = opened(photo)?;
     let own = document.keywords().map_err(|error| error.to_string())?;
     let wanted = changed(&own, added, removed);
     if wanted == own {
-        return Ok(());
+        return Ok(None);
     }
     document
         .set_keywords(&wanted)
         .map_err(|error| error.to_string())?;
     store
         .save(&document)
-        .map(|_| ())
+        .map(|_| photo.sidecar_target())
         .map_err(|error| error.to_string())
 }
 
@@ -144,7 +144,8 @@ mod tests {
             std::fs::write(folder.path().join(name), b"raw").unwrap();
         }
         let photos = library::scan(folder.path()).unwrap();
-        write(&photos[0], &words(&["sea", "dusk"]), &BTreeSet::new()).unwrap();
+        let written = write(&photos[0], &words(&["sea", "dusk"]), &BTreeSet::new());
+        assert_eq!(written, Ok(photos[0].sidecar_target()));
         let removed = BTreeSet::from(["dusk".to_owned()]);
         for photo in &photos {
             write(photo, &words(&["boats"]), &removed).unwrap();
@@ -160,7 +161,7 @@ mod tests {
         std::fs::write(folder.path().join("a.dng"), b"raw").unwrap();
         let photos = library::scan(folder.path()).unwrap();
         let removed = BTreeSet::from(["dusk".to_owned()]);
-        write(&photos[0], &[], &removed).unwrap();
+        assert_eq!(write(&photos[0], &[], &removed), Ok(None));
         assert!(!folder.path().join("a.xmp").exists());
     }
 }

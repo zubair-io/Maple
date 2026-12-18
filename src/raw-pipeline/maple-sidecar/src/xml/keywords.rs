@@ -24,6 +24,17 @@ pub(crate) fn tidy<'a>(keywords: impl IntoIterator<Item = &'a str>) -> Vec<Strin
         })
 }
 
+/// The descriptions of the photo itself: those sharing the first one's `rdf:about`. A
+/// description of another resource is foreign and stays untouched.
+fn own<'a, 'input>(descriptions: Vec<Node<'a, 'input>>) -> Vec<Node<'a, 'input>> {
+    let about = |node: &Node<'_, '_>| node.attribute((RDF, "about")).unwrap_or("").to_owned();
+    let subject = descriptions.first().map(about);
+    descriptions
+        .into_iter()
+        .filter(|description| Some(about(description)) == subject)
+        .collect()
+}
+
 fn subjects<'a, 'input>(descriptions: &[Node<'a, 'input>]) -> Vec<Node<'a, 'input>> {
     descriptions
         .iter()
@@ -38,7 +49,7 @@ fn parsed(source: &str) -> Result<Document<'_>, SidecarError> {
 
 pub(crate) fn read(source: &str) -> Result<Vec<String>, SidecarError> {
     let document = parsed(source)?;
-    let subjects = subjects(&descriptions(&document));
+    let subjects = subjects(&own(descriptions(&document)));
     Ok(tidy(
         subjects
             .iter()
@@ -54,14 +65,46 @@ fn escape(text: &str) -> String {
         .replace('>', "&gt;")
 }
 
-fn block(keywords: &[String], indent: &str, dc: &str, rdf: &str) -> String {
+fn bag(keywords: &[String], indent: &str, rdf: &str) -> String {
     let items: String = keywords
         .iter()
         .map(|keyword| format!("{indent}    <{rdf}:li>{}</{rdf}:li>\n", escape(keyword)))
         .collect();
+    format!("\n{indent}  <{rdf}:Bag>\n{items}{indent}  </{rdf}:Bag>\n{indent}")
+}
+
+fn block(keywords: &[String], indent: &str, dc: &str, rdf: &str) -> String {
     format!(
-        "<{dc}:subject>\n{indent}  <{rdf}:Bag>\n{items}{indent}  </{rdf}:Bag>\n{indent}</{dc}:subject>"
+        "<{dc}:subject>{}</{dc}:subject>",
+        bag(keywords, indent, rdf)
     )
+}
+
+/// The element's content replaced by a fresh bag. Its start tag stays as written, so a
+/// namespace declared there stays bound.
+fn refilled(
+    source: &str,
+    subject: Node<'_, '_>,
+    keywords: &[String],
+) -> Result<(Range<usize>, String), SidecarError> {
+    let range = subject.range();
+    let element = &source[range.clone()];
+    let tag_end = start_tag_end(element)?;
+    let rdf = subject
+        .lookup_prefix(RDF)
+        .ok_or_else(|| SidecarError::Invalid("XMP has no RDF prefix".into()))?;
+    let content = bag(keywords, line_indent(source, range.start), rdf);
+    let tag = &element[..tag_end];
+    Ok(match tag.strip_suffix("/>") {
+        Some(open) => {
+            let name = element_name(tag);
+            (range, format!("{}>{content}</{name}>", open.trim_end()))
+        }
+        None => {
+            let close = element.rfind("</").unwrap_or(element.len());
+            (range.start + tag_end..range.start + close, content)
+        }
+    })
 }
 
 /// `range` with the whitespace before it, so a removed element takes its line along.
@@ -139,7 +182,7 @@ fn placed(
 pub(crate) fn write(source: &str, keywords: &[String]) -> Result<String, SidecarError> {
     let keywords = tidy(keywords.iter().map(String::as_str));
     let document = parsed(source)?;
-    let descriptions = descriptions(&document);
+    let descriptions = own(descriptions(&document));
     let Some(last) = descriptions.last().copied() else {
         return Err(SidecarError::Invalid("XMP has no RDF description".into()));
     };
@@ -150,17 +193,9 @@ pub(crate) fn write(source: &str, keywords: &[String]) -> Result<String, Sidecar
         (None, true) => return Ok(source.to_owned()),
         (None, false) => placed(source, last, &keywords)?,
         (Some(_), true) => subjects.iter().map(removed).collect(),
-        (Some((kept, repeats)), false) => {
-            let name = element_name(&source[kept.range()]);
-            let dc = name.split_once(':').map_or("dc", |(prefix, _)| prefix);
-            let rdf = kept
-                .lookup_prefix(RDF)
-                .ok_or_else(|| SidecarError::Invalid("XMP has no RDF prefix".into()))?;
-            let indent = line_indent(source, kept.range().start);
-            std::iter::once((kept.range(), block(&keywords, indent, dc, rdf)))
-                .chain(repeats.iter().map(removed))
-                .collect()
-        }
+        (Some((kept, repeats)), false) => std::iter::once(refilled(source, *kept, &keywords)?)
+            .chain(repeats.iter().map(removed))
+            .collect(),
     };
     Ok(replace(source, changes))
 }
