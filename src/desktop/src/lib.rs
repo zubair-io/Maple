@@ -10,6 +10,7 @@ pub mod commands;
 mod context_menu;
 pub mod culling;
 pub mod diag;
+mod drag_out;
 pub mod editor;
 mod elastic;
 mod export;

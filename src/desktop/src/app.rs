@@ -544,6 +544,7 @@ impl Render for Browser {
             .map(|root| self.compare_keys(root, cx))
             .map(|root| self.slider_keys(root, cx))
             .map(|root| self.drop_target(root, cx))
+            .map(|root| self.drag_out(root, cx))
             .when(self.mode != Mode::Browse, |root| {
                 self.zoom_actions(root, cx)
             })

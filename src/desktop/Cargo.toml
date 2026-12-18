@@ -58,6 +58,15 @@ pollster = "0.4"
 
 [target.'cfg(windows)'.dependencies]
 windows-registry = "0.6.1"
+# The outbound file drag (#6663) uses the shell's own data object and drag loop. Named apart
+# from the dev-dependency above, which stays on the version wgpu-hal uses.
+windows-shell = { package = "windows", version = "0.62", features = [
+    "Win32_Foundation",
+    "Win32_System_Com",
+    "Win32_System_Ole",
+    "Win32_UI_Shell",
+    "Win32_UI_Shell_Common",
+] }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

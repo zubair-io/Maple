@@ -342,6 +342,12 @@ impl Browser {
             .on_drag(self.dragged(index), |dragged, grabbed, _, cx| {
                 cx.new(|_| dragged.picked_up_at(grabbed))
             })
+            .external_drag_payload({
+                let browser = cx.entity().downgrade();
+                move |dragged: &crate::photo_moving::DraggedPhoto, _, cx| {
+                    browser.upgrade()?.read(cx).drag_payload(dragged)
+                }
+            })
             .child(content)
             .children(badges)
             .children(checkmark)

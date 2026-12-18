@@ -119,6 +119,10 @@ impl Render for DraggedPhoto {
 }
 
 impl DraggedPhoto {
+    pub(crate) fn photo(&self) -> &Path {
+        &self.photo
+    }
+
     pub(crate) fn picked_up_at(&self, grabbed: gpui::Point<gpui::Pixels>) -> Self {
         Self {
             grabbed,
