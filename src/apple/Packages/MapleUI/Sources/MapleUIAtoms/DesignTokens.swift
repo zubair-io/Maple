@@ -205,4 +205,19 @@ public enum MuiTokens {
             }
         }
     }
+
+    /// An Airport type role in the app's bundled Lato faces. JetBrains Mono
+    /// is not bundled, so `value` uses the system monospaced face.
+    public static func airportFont(_ role: AirportTokens.TypeRole) -> Font {
+        guard role.family == "Lato" else {
+            return .system(size: role.size, weight: .medium, design: .monospaced)
+        }
+        let face: String = switch role.weight {
+        case ..<350: "Lato-Light"
+        case ..<600: "Lato-Regular"
+        case ..<800: "Lato-Bold"
+        default: "Lato-Black"
+        }
+        return .custom(face, size: role.size)
+    }
 }

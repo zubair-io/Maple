@@ -332,7 +332,14 @@ struct AppShell: View {
         }
       )
     #else
-      return nil
+      return BrowseHeaderModel(
+        title: libraryTitle,
+        displayMode: $browseDisplayMode,
+        onBack: nil,
+        isSidebarVisible: columnVisibility != .detailOnly,
+        onSettings: { showAppSettings() },
+        onToggleSidebar: nil
+      )
     #endif
   }
 
