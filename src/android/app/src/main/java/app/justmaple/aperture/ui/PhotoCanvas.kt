@@ -73,6 +73,8 @@ internal fun PhotoCanvas(
                 state.values.isNotEmpty() &&
                 surface?.isValid == true
         ) {
+            val photo = state.selected
+            val revision = state.document.original
             delay(300)
             var sampled: RgbHistogram? = null
             repeat(5) {
@@ -85,6 +87,9 @@ internal fun PhotoCanvas(
                 sampled?.let { Result.success(it) }
                     ?: Result.failure(IllegalStateException("Histogram capture is unavailable"))
             )
+            val canvas = view
+            if (sampled != null && photo != null && canvas != null && !state.comparingBefore && !showCropOverlay)
+                copyEditorStill(surface, canvas.width, canvas.height)?.let { model.library.tiles.keepFitted(photo, revision, it) }
         }
     }
     val crop = remember(state.document) { state.document.cropRect() }
