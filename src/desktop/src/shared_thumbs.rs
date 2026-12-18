@@ -93,7 +93,12 @@ fn published(photo: &Photo, built_from: Inputs, image: &RgbImage) -> io::Result<
     }
     plain_directory(thumbs.parent().ok_or(io::ErrorKind::InvalidInput)?)?;
     plain_directory(thumbs)?;
-    raw_core::output_file::write_derived(&entry, &[&photo.path], &bytes)
+    raw_core::output_file::write_derived(&entry, &[&photo.path], &bytes)?;
+    // An edit saved while the entry was being written would sit under an entry newer than it.
+    if Inputs::of(photo) != built_from {
+        let _ = fs::remove_file(&entry);
+    }
+    Ok(())
 }
 
 /// A symlinked cache folder would send the write wherever the folder's owner pointed it.

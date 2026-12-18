@@ -10,7 +10,7 @@ use maple_browse::thumb_pack::{ThumbKey, ThumbPack};
 
 use crate::{
     edited_preview, export,
-    library::Photo,
+    library::{MediaKind, Photo},
     pixels::{self, Pixels},
     shared_thumbs::{self, Inputs},
 };
@@ -77,11 +77,20 @@ pub fn thumbnail(photo: &Photo, pack: Option<&Mutex<ThumbPack>>) -> Result<Pixel
     Ok(pixels::gpu_ready(rgb))
 }
 
+/// A raster that carries a colour profile is read through the develop, which honours it;
+/// the plain decode would hand its samples on as sRGB.
+fn carries_profile(photo: &Photo) -> bool {
+    photo.kind == MediaKind::Raster
+        && std::fs::File::open(&photo.path)
+            .and_then(|mut file| raw_core::raster_meta::read_sidecars_reader(&mut file))
+            .is_ok_and(|found| found.icc.is_some())
+}
+
 /// An edited photo developed with its saved adjustments, else as the camera rendered it.
 /// A develop that fails falls back to the camera's rendering, which is then not kept.
 fn rendered(photo: &Photo) -> Result<(RgbImage, bool), String> {
     let edited = export::saved(photo).is_ok_and(|model| model.has_render_adjustments());
-    if !edited {
+    if !edited && !carries_profile(photo) {
         return pixels::upright_rgb(photo, pixels::THUMB_EDGE).map(|rgb| (rgb, true));
     }
     // Each develop holds a whole decoded RAW, so tile workers take turns.
