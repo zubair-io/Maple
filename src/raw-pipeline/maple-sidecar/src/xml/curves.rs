@@ -71,6 +71,34 @@ fn slot<'a>(model: &'a mut AdjustmentModel, field: &str) -> Option<&'a mut ToneC
     })
 }
 
+/// The RDF prefix bound where `node` stands, with its colon; empty when RDF is the
+/// default namespace there.
+fn rdf_prefix(node: &Node<'_, '_>) -> String {
+    node.lookup_prefix(RDF)
+        .filter(|prefix| !prefix.is_empty())
+        .map_or_else(String::new, |prefix| format!("{prefix}:"))
+}
+
+/// The qualified name the element opening at `at` was written with.
+fn written_name(source: &str, at: usize) -> &str {
+    let name = source[at..].trim_start_matches('<');
+    let end = name
+        .find(|c: char| c.is_whitespace() || c == '>' || c == '/')
+        .unwrap_or(name.len());
+    &name[..end]
+}
+
+/// `written`, an element named `wire`, under the name its place already binds: an
+/// earlier description may bind the namespace to another prefix than the last one does.
+fn renamed(written: &str, wire: &str, name: &str) -> String {
+    if name == wire || name.is_empty() {
+        return written.to_owned();
+    }
+    written
+        .replacen(&format!("<{wire}"), &format!("<{name}"), 1)
+        .replace(&format!("</{wire}>"), &format!("</{name}>"))
+}
+
 /// The whitespace that opens the line `at` sits on.
 pub(super) fn line_indent(source: &str, at: usize) -> &str {
     let line_start = source[..at].rfind('\n').map_or(0, |newline| newline + 1);
@@ -94,11 +122,7 @@ pub(super) fn changes(
     model: &AdjustmentModel,
     child_indent: &str,
 ) -> (Vec<(Range<usize>, String)>, Vec<String>) {
-    let rdf = descriptions
-        .last()
-        .and_then(|description| description.lookup_prefix(RDF))
-        .filter(|prefix| !prefix.is_empty())
-        .map_or_else(String::new, |prefix| format!("{prefix}:"));
+    let rdf = descriptions.last().map_or_else(String::new, rdf_prefix);
     let mut edits = Vec::new();
     let mut added = Vec::new();
     for (field, wire) in TRANSFER_XMP_ELEMENTS {
@@ -133,8 +157,13 @@ pub(super) fn changes(
             (with_leading_space(source, range), String::new())
         } else {
             let indent = line_indent(source, range.start);
-            let written = block(field, now, indent, &rdf);
-            (range, written.trim_start().to_owned())
+            let written = block(field, now, indent, &rdf_prefix(last));
+            let named = renamed(
+                written.trim_start(),
+                wire,
+                written_name(source, range.start),
+            );
+            (range, named)
         });
     }
     (edits, added)
