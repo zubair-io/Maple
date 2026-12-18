@@ -133,6 +133,10 @@ impl AndroidGrid {
         self.model.set_items(folders, photos);
     }
 
+    pub fn set_bottom_inset(&mut self, inset: f32) {
+        self.model.set_bottom_inset(inset);
+    }
+
     pub fn set_spacing(&mut self, spacing: Spacing) {
         self.model.set_spacing(spacing);
     }

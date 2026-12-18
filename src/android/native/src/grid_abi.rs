@@ -90,6 +90,17 @@ pub unsafe extern "C" fn maple_android_grid_set_items(
     })
 }
 
+#[no_mangle]
+pub unsafe extern "C" fn maple_android_grid_set_bottom_inset(
+    handle: *mut c_void,
+    inset: f32,
+) -> i32 {
+    guarded(-1, || {
+        grid(handle)?.set_bottom_inset(inset);
+        Ok(0)
+    })
+}
+
 /// `columns` 0 keeps the adaptive columns.
 #[no_mangle]
 pub unsafe extern "C" fn maple_android_grid_set_spacing(
