@@ -9,7 +9,7 @@ use crate::{
     app::Browser,
     chrome::hairline,
     icons::icon,
-    theme::{editor, radius, space},
+    theme::{editor, radius, space, type_role},
 };
 
 /// How far the controls reach in from the window's right edge.
@@ -64,36 +64,22 @@ impl Browser {
         let healing = editor_state.healing();
         let item =
             |id: SharedString, label: &'static str, glyph, selected: bool, modified: bool| {
-                let accent = theme.active;
-                let circle = hairline(div())
-                    .relative()
-                    .size(px(editor("dock_item_circle")))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    .rounded_full()
-                    .bg(if selected {
-                        accent.opacity(0.18)
-                    } else {
-                        theme.raised
-                    })
-                    .border_color(if selected { accent } else { theme.line })
-                    .child(icon(
-                        glyph,
-                        editor("dock_icon"),
-                        if selected { accent } else { theme.ink },
-                    ))
-                    .when(modified, |circle| {
-                        circle.child(
-                            div()
-                                .absolute()
-                                .top(px(1.0))
-                                .right(px(1.0))
-                                .size(px(editor("modified_dot")))
-                                .rounded_full()
-                                .bg(accent),
-                        )
-                    });
+                let ink = if selected { theme.ink } else { theme.ink_muted };
+                let glyph =
+                    div()
+                        .relative()
+                        .child(icon(glyph, space(3), ink))
+                        .when(modified, |glyph| {
+                            glyph.child(
+                                div()
+                                    .absolute()
+                                    .top(px(-space(0)))
+                                    .right(px(-space(1)))
+                                    .size(px(editor("modified_dot")))
+                                    .rounded_full()
+                                    .bg(theme.active),
+                            )
+                        });
                 div()
                     .id(id)
                     .role(Role::Tab)
@@ -101,16 +87,19 @@ impl Browser {
                     .aria_selected(selected)
                     .w(px(editor("dock_item_width")))
                     .flex_none()
-                    .py(px(space(0)))
+                    .py(px(space(1)))
                     .flex()
                     .flex_col()
                     .items_center()
                     .gap(px(space(0)))
+                    .rounded(px(radius("control")))
                     .cursor_pointer()
-                    .text_size(px(editor("dock_label")))
-                    .text_color(if selected { accent } else { theme.ink_muted })
-                    .when(selected, |item| item.font_weight(FontWeight::SEMIBOLD))
-                    .child(circle)
+                    .text_size(px(f32::from(type_role("caps").size)))
+                    .text_color(ink)
+                    .when(selected, |item| {
+                        item.bg(theme.raised).font_weight(FontWeight::BOLD)
+                    })
+                    .child(glyph)
                     .child(label)
             };
         let lens = editor_state.lens_corrections().then_some(Group::Lens);
