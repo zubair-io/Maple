@@ -20,6 +20,8 @@ use crate::{
 
 mod texts;
 
+const TEXTS_HEIGHT: f32 = 264.0;
+
 pub(crate) const LABEL: &str = "Metadata\u{2026}";
 
 pub(crate) struct Keywords {
@@ -332,7 +334,16 @@ impl Browser {
             .flex_col()
             .gap(px(theme::space(2)))
             .on_action(cx.listener(|this, _: &Submit, window, cx| this.submit_keywords(window, cx)))
-            .children(self.text_rows(&keywords.texts))
+            .child(
+                div()
+                    .id("metadata-texts")
+                    .flex()
+                    .flex_col()
+                    .gap(px(theme::space(2)))
+                    .max_h(px(TEXTS_HEIGHT))
+                    .overflow_y_scroll()
+                    .children(self.text_rows(&keywords.texts)),
+            )
             .child(heading(
                 "Keywords on these photos (click one to remove it)".into(),
             ))

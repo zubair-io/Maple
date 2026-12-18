@@ -118,3 +118,94 @@ fn a_document_with_rdf_as_its_default_namespace_takes_text_and_keywords() {
         assert_eq!(again.keywords().unwrap(), vec!["sea".to_owned()]);
     }
 }
+
+#[test]
+fn the_iptc_texts_are_attributes_every_reader_finds() {
+    let mut document = SidecarDocument::parse(LIGHTROOM).unwrap();
+    document
+        .set_text(TextField::Headline, "Boats \"at\" dusk")
+        .unwrap();
+    document.set_text(TextField::City, "Hamburg").unwrap();
+    document.set_text(TextField::Sublocation, "Pier 7").unwrap();
+    document
+        .set_text(TextField::Instructions, "Line one\nLine two")
+        .unwrap();
+    document
+        .set_text(TextField::UsageTerms, "Editorial only")
+        .unwrap();
+    let written = document.serialize().unwrap();
+    assert!(written.contains(r#"photoshop:Headline="Boats &quot;at&quot; dusk""#));
+    assert!(written.contains(r#"Iptc4xmpCore:Location="Pier 7""#));
+    assert_eq!(
+        written
+            .matches("xmlns:photoshop=\"http://ns.adobe.com/photoshop/1.0/\"")
+            .count(),
+        1
+    );
+    assert!(
+        written.find("<dc:subject>").unwrap() < written.find("<xmpRights:UsageTerms>").unwrap()
+    );
+    let reread = SidecarDocument::parse(&written).unwrap();
+    assert_eq!(
+        reread.text(TextField::Instructions).unwrap().as_deref(),
+        Some("Line one\nLine two")
+    );
+    assert_eq!(
+        reread.text(TextField::UsageTerms).unwrap().as_deref(),
+        Some("Editorial only")
+    );
+    assert_eq!(
+        reread.text(TextField::City).unwrap().as_deref(),
+        Some("Hamburg")
+    );
+    assert_eq!(
+        reread.text(TextField::Title).unwrap().as_deref(),
+        Some("Harbour")
+    );
+    assert_eq!(reread.culling.rating, 3);
+}
+
+#[test]
+fn an_iptc_text_written_as_an_element_is_read_and_replaced() {
+    let source = LIGHTROOM.replace(
+        "<dc:subject>",
+        "<ps:Credit xmlns:ps=\"http://ns.adobe.com/photoshop/1.0/\">Agency</ps:Credit>\n      <dc:subject>",
+    );
+    let mut document = SidecarDocument::parse(&source).unwrap();
+    assert_eq!(
+        document.text(TextField::Credit).unwrap().as_deref(),
+        Some("Agency")
+    );
+    document.set_text(TextField::Credit, "Wire").unwrap();
+    let written = document.serialize().unwrap();
+    assert!(!written.contains("Agency"));
+    assert_eq!(
+        SidecarDocument::parse(&written)
+            .unwrap()
+            .text(TextField::Credit)
+            .unwrap()
+            .as_deref(),
+        Some("Wire")
+    );
+    document.set_text(TextField::Credit, " ").unwrap();
+    let cleared = document.serialize().unwrap();
+    assert!(!cleared.contains("Credit"));
+    assert!(cleared.contains("<dc:subject>"));
+}
+
+#[test]
+fn a_bare_description_takes_the_iptc_texts() {
+    let mut document = SidecarDocument::parse(BARE).unwrap();
+    document.set_text(TextField::Country, "Germany").unwrap();
+    document.set_text(TextField::State, "Hamburg").unwrap();
+    let reread = SidecarDocument::parse(&document.serialize().unwrap()).unwrap();
+    assert_eq!(
+        reread.text(TextField::Country).unwrap().as_deref(),
+        Some("Germany")
+    );
+    assert_eq!(
+        reread.text(TextField::State).unwrap().as_deref(),
+        Some("Hamburg")
+    );
+    assert_eq!(reread.culling.rating, 2);
+}

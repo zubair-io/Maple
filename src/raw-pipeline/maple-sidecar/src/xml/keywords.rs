@@ -1,8 +1,9 @@
 //! Keywords, the `dc:subject` bag.
-use super::lists::{self, Shape};
+use super::lists::{self, Shape, DUBLIN_CORE};
 use crate::SidecarError;
 
 const SUBJECT: Shape = Shape {
+    space: DUBLIN_CORE,
     name: "subject",
     container: "Bag",
     language: false,
