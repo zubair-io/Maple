@@ -173,6 +173,7 @@ pub struct Editor {
     pub(crate) scopes: Option<scopes::Scopes>,
     /// Auto is analysing the photo; it ignores further presses until it finishes.
     pub auto_running: bool,
+    pub auto_fit: Option<raw_core::view::auto_profile::AutoFitOutcome>,
     /// Where background work (frames, saves, Auto) reports back to the window.
     pub(crate) events: Option<futures::channel::mpsc::UnboundedSender<Event>>,
     generation: u64,
@@ -209,6 +210,7 @@ impl Editor {
             scopes_open: false,
             scopes: None,
             auto_running: false,
+            auto_fit: None,
             events: None,
             generation: 0,
             saved_generation: 0,
@@ -513,6 +515,7 @@ impl Editor {
             self.histogram_at = Some(Instant::now());
         }
         self.shown_generation = frame.generation;
+        self.auto_fit = frame.auto_fit.or(self.auto_fit);
         let replaced = self.shown.replace(Shown {
             pixels: frame.pixels,
             phase: frame.phase,

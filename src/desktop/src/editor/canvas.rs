@@ -13,6 +13,7 @@ use raw_core::{
 };
 
 use crate::library::{MediaKind, Photo};
+use raw_core::view::auto_profile::AutoFitOutcome;
 
 /// Smallest long edge a frame is developed at, so a tiny window still shows detail.
 const MIN_EDGE: u32 = 256;
@@ -112,6 +113,8 @@ pub struct Frame {
     pub generation: u64,
     pub issued: Instant,
     pub times: FrameTimes,
+    /// What the Auto profile's fit achieved for the session that developed the frame.
+    pub auto_fit: Option<AutoFitOutcome>,
 }
 
 impl Frame {
@@ -132,6 +135,7 @@ impl Frame {
             generation: request.generation,
             issued: request.issued,
             times,
+            auto_fit: None,
         })
     }
 }

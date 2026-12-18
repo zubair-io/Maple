@@ -11,6 +11,13 @@ use raw_core::{
 
 use super::canvas::{EditorCanvas, Frame, FrameTimes, Request, Source};
 
+type Developed = (
+    u32,
+    u32,
+    Vec<u8>,
+    Option<raw_core::view::auto_profile::AutoFitOutcome>,
+);
+
 pub struct CpuCanvas {
     source: Arc<Source>,
     done: Option<Frame>,
@@ -21,7 +28,7 @@ impl CpuCanvas {
         Self { source, done: None }
     }
 
-    fn develop(&self, request: &Request) -> Result<(u32, u32, Vec<u8>), String> {
+    fn develop(&self, request: &Request) -> Result<Developed, String> {
         let edge = request
             .phase
             .edge(self.source.viewport_edge(&request.model, request.viewport));
@@ -39,8 +46,7 @@ impl CpuCanvas {
                 }),
                 Some(edge),
                 lut,
-            )
-            .map(|(width, height, rgb, _)| (width, height, rgb)),
+            ),
             None => pipeline::render_export_raster(
                 &source.bytes,
                 &model,
@@ -50,7 +56,7 @@ impl CpuCanvas {
                 lut,
             )
             .and_then(|(width, height, pixels)| match pixels {
-                ExportPixels::Eight(rgb) => Ok((width, height, rgb)),
+                ExportPixels::Eight(rgb) => Ok((width, height, rgb, None)),
                 ExportPixels::Sixteen(_) => Err(raw_core::error::Error::Pipeline(
                     "An eight-bit develop returned sixteen bits".into(),
                 )),
@@ -66,7 +72,7 @@ impl EditorCanvas for CpuCanvas {
             return Ok(false);
         }
         let started = Instant::now();
-        let (width, height, rgb) = self.develop(request)?;
+        let (width, height, rgb, auto_fit) = self.develop(request)?;
         if cancel.is_cancelled() {
             return Ok(false);
         }
@@ -83,7 +89,10 @@ impl EditorCanvas for CpuCanvas {
             ready_ms: 0.0,
             unpad_ms: swizzle.elapsed().as_secs_f64() * 1000.0,
         };
-        self.done = Some(Frame::from_bgra(bgra, (width, height), request, times)?);
+        self.done = Some(Frame {
+            auto_fit,
+            ..Frame::from_bgra(bgra, (width, height), request, times)?
+        });
         Ok(true)
     }
 
