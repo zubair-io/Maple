@@ -262,6 +262,7 @@ internal constructor(
                     canRedo = false,
                 )
             }
+            prepareNativeDimensions()
             if (nextMode == PhotoMode.Edit) startEditor(token)
         } catch (failure: Exception) {
             if (token == generation) fail(failure)
