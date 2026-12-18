@@ -104,8 +104,8 @@ impl AndroidGrid {
         }
     }
 
-    pub fn set_count(&mut self, count: u32) {
-        self.model.set_count(count);
+    pub fn set_items(&mut self, folders: u32, photos: u32) {
+        self.model.set_items(folders, photos);
     }
 
     pub fn content_height(&self) -> f32 {

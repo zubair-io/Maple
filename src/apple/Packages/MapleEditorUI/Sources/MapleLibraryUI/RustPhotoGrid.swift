@@ -55,7 +55,7 @@ final class RustGridFeeder {
     layer.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
     layer.isOpaque = true
     grid = RustGridSurface(layer: layer, screenSize: screenSize)
-    grid?.setCount(count)
+    grid?.setItems(folders: folders.count, photos: assets.count)
     revealPending = true
   }
 
@@ -63,8 +63,6 @@ final class RustGridFeeder {
     generation += 1
     grid = nil
   }
-
-  private var count: Int { folders.count + assets.count }
 
   /// Returns whether the folders or photos changed, which starts the grid
   /// over. A new list or a selection made elsewhere (such as the photo a
@@ -84,7 +82,7 @@ final class RustGridFeeder {
     assets = newAssets
     generation += 1
     stats = RustGridTimings()
-    grid?.setCount(count)
+    grid?.setItems(folders: folders.count, photos: assets.count)
     revealPending = true
     return true
   }

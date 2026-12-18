@@ -50,12 +50,14 @@ pub struct GridStats {
 /// whatever is left over.
 #[must_use]
 pub fn slots_needed(width: f32, height: f32) -> u32 {
-    Layout::new(width, height).max_visible() + SPARE_SLOTS
+    Layout::new(width, height).max_visible_with_folders() + SPARE_SLOTS
 }
 
 pub struct GridModel {
     shape: AtlasShape,
     count: u32,
+    folders: u32,
+    bottom_inset: f32,
     layout: Layout,
     scale: f32,
     scroll: f32,
@@ -79,6 +81,8 @@ impl GridModel {
         Self {
             shape,
             count: 0,
+            folders: 0,
+            bottom_inset: 0.0,
             layout: Layout::new(1.0, 1.0),
             scale: 1.0,
             scroll: 0.0,
@@ -102,14 +106,33 @@ impl GridModel {
         self.shape
     }
 
-    /// Starts over with `count` items; results still in flight are ignored.
-    pub fn set_count(&mut self, count: u32) {
+    /// Starts over with `folders` folder tiles followed by `photos` photos;
+    /// results still in flight are ignored.
+    pub fn set_items(&mut self, folders: u32, photos: u32) {
         *self = Self {
-            layout: self.layout,
+            layout: self.layout.with_folders(folders),
             scale: self.scale,
+            bottom_inset: self.bottom_inset,
             ..Self::new(self.shape)
         };
-        self.count = count;
+        self.folders = folders;
+        self.count = folders.saturating_add(photos);
+        self.refresh();
+    }
+
+    #[must_use]
+    pub fn folders(&self) -> u32 {
+        self.folders
+    }
+
+    /// Keeps `inset` logical pixels free below the last row, so it can scroll
+    /// clear of a bar floating over the bottom of the grid.
+    pub fn set_bottom_inset(&mut self, inset: f32) {
+        self.bottom_inset = inset.max(0.0);
+        self.layout = self.layout.with_bottom_inset(self.bottom_inset);
+        self.scroll = self.scroll.clamp(0.0, self.layout.max_scroll(self.count));
+        self.dirty = true;
+        self.shown_rows = 0..0;
         self.refresh();
     }
 
@@ -119,7 +142,9 @@ impl GridModel {
     }
 
     pub fn set_viewport(&mut self, width: f32, height: f32, scale: f32) {
-        self.layout = Layout::new(width, height);
+        self.layout = Layout::new(width, height)
+            .with_folders(self.folders)
+            .with_bottom_inset(self.bottom_inset);
         self.scale = scale.max(0.5);
         self.scroll = self.scroll.clamp(0.0, self.layout.max_scroll(self.count));
         self.shown_rows = 0..0;
@@ -267,16 +292,16 @@ impl GridModel {
             .items_in_rows(self.shown_rows.clone(), self.count);
         tiles.clear();
         tiles.extend(items.map(|id| {
-            let (x, y) = self.layout.origin(id);
-            let tile = self.layout.tile;
+            let (x, y) = self.layout.origin(id, self.count);
+            let (width, height) = self.layout.size(id, self.count);
             let rect = [
                 x * self.scale,
                 (y - self.scroll) * self.scale,
-                tile * self.scale,
-                tile * self.scale,
+                width * self.scale,
+                height * self.scale,
             ];
             let (kind, uv, layer) = match self.slot_of.get(&id) {
-                Some(slot) => (KIND_IMAGE, self.shape.uv(*slot), slot.layer),
+                Some(slot) => (KIND_IMAGE, self.uv(id, *slot), slot.layer),
                 None if self.failed.contains(&id) => (KIND_FAILED, [0.0; 4], 0),
                 None => (KIND_LOADING, [0.0; 4], 0),
             };
@@ -289,6 +314,17 @@ impl GridModel {
                 padding: 0,
             }
         }));
+    }
+
+    /// A folder fills only the top of its cell: see [`crate::layout::folder_pixels`].
+    fn uv(&self, id: u32, slot: Slot) -> [f32; 4] {
+        let [u0, v0, u1, v1] = self.shape.uv(slot);
+        if id >= self.folders {
+            return [u0, v0, u1, v1];
+        }
+        let side = self.shape.side() as f32;
+        let (_, rows) = crate::layout::folder_pixels(self.shape.cell);
+        [u0, v0, u1, v0 + (rows as f32 - 1.0) / side]
     }
 
     /// Selects the tile under a viewport point (logical pixels).
@@ -311,10 +347,10 @@ impl GridModel {
         if self.count == 0 {
             return None;
         }
-        let current = self.selection.unwrap_or(0) as i64;
-        let step = i64::from(rows) * i64::from(self.layout.columns) + i64::from(columns);
-        let next = (current + if self.selection.is_some() { step } else { 0 })
-            .clamp(0, i64::from(self.count) - 1) as u32;
+        let next = match self.selection {
+            Some(current) => self.layout.step(current, columns, rows, self.count),
+            None => 0,
+        };
         self.select(next)
     }
 
@@ -326,13 +362,13 @@ impl GridModel {
         }
         self.selection = Some(id);
         self.dirty = true;
-        let (_, top) = self.layout.origin(id);
-        let bottom = top + self.layout.tile;
+        let (_, top) = self.layout.origin(id, self.count);
+        let bottom = top + self.layout.size(id, self.count).1;
         let margin = crate::layout::PADDING;
         if top - margin < self.scroll {
             self.set_scroll(top - margin);
-        } else if bottom + margin > self.scroll + self.layout.height {
-            self.set_scroll(bottom + margin - self.layout.height);
+        } else if bottom + margin + self.bottom_inset > self.scroll + self.layout.height {
+            self.set_scroll(bottom + margin + self.bottom_inset - self.layout.height);
         }
         Some(id)
     }

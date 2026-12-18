@@ -41,8 +41,14 @@ public final class RustGridSurface {
     maple_grid_resize(handle, Float(size.width), Float(size.height), Float(scale))
   }
 
-  public func setCount(_ count: Int) {
-    maple_grid_set_count(handle, UInt32(clamping: count))
+  /// Starts over with `folders` folder tiles followed by `photos` photos.
+  public func setItems(folders: Int, photos: Int) {
+    maple_grid_set_items(handle, UInt32(clamping: folders), UInt32(clamping: photos))
+  }
+
+  /// Room in points kept below the last row, for a bar floating over the grid.
+  public func setBottomInset(_ inset: CGFloat) {
+    maple_grid_set_bottom_inset(handle, Float(inset))
   }
 
   public var scroll: CGFloat {
@@ -103,9 +109,29 @@ public final class RustGridSurface {
 
   /// Centre-crops `image` to a `side` × `side` sRGB RGBA8 tile.
   public nonisolated static func tile(from image: CGImage, side: Int) -> [UInt8]? {
-    guard side > 0, image.width > 0, image.height > 0,
-      let space = CGColorSpace(name: CGColorSpace.sRGB)
-    else { return nil }
+    guard image.width > 0, image.height > 0 else { return nil }
+    let fill = CGFloat(side) / CGFloat(min(image.width, image.height))
+    let width = CGFloat(image.width) * fill
+    let height = CGFloat(image.height) * fill
+    return pixels(
+      of: image, side: side,
+      in: CGRect(
+        x: (CGFloat(side) - width) / 2, y: (CGFloat(side) - height) / 2,
+        width: width, height: height))
+  }
+
+  /// `image` across the full width of a `side` × `side` tile and aligned to
+  /// its top, as the grid samples a folder tile.
+  public nonisolated static func topAlignedTile(from image: CGImage, side: Int) -> [UInt8]? {
+    guard image.width > 0, image.height > 0 else { return nil }
+    let height = CGFloat(side) * CGFloat(image.height) / CGFloat(image.width)
+    return pixels(
+      of: image, side: side,
+      in: CGRect(x: 0, y: CGFloat(side) - height, width: CGFloat(side), height: height))
+  }
+
+  private nonisolated static func pixels(of image: CGImage, side: Int, in rect: CGRect) -> [UInt8]? {
+    guard side > 0, let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
     var pixels = [UInt8](repeating: 0, count: side * side * 4)
     let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
       guard
@@ -114,15 +140,8 @@ public final class RustGridSurface {
           bytesPerRow: side * 4, space: space,
           bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
       else { return false }
-      let fill = CGFloat(side) / CGFloat(min(image.width, image.height))
-      let width = CGFloat(image.width) * fill
-      let height = CGFloat(image.height) * fill
       context.interpolationQuality = .high
-      context.draw(
-        image,
-        in: CGRect(
-          x: (CGFloat(side) - width) / 2, y: (CGFloat(side) - height) / 2,
-          width: width, height: height))
+      context.draw(image, in: rect)
       return true
     }
     return drawn ? pixels : nil

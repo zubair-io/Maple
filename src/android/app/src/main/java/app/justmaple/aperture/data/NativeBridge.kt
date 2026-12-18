@@ -136,7 +136,7 @@ object NativeBridge {
     external fun gridClose(grid: Long)
     external fun gridCell(grid: Long): Int
     external fun gridResize(grid: Long, width: Float, height: Float, density: Float)
-    external fun gridSetCount(grid: Long, count: Int)
+    external fun gridSetItems(grid: Long, folders: Int, photos: Int)
     external fun gridContentHeight(grid: Long): Float
     /** Sets the scroll offset in dp; returns it after clamping. */
     external fun gridSetScroll(grid: Long, scroll: Float): Float

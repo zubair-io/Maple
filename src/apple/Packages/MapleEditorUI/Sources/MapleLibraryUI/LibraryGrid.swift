@@ -189,6 +189,7 @@
               },
               onOpenFolder: onNavigateFolder
             )
+            .ignoresSafeArea(.container, edges: .bottom)
           }
         } else {
           grid(visibleAssets: visibleAssets)

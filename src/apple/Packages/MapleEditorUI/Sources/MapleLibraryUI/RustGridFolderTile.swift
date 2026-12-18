@@ -1,50 +1,46 @@
-// RustGridFolderTile.swift — the square bitmap the Rust photo grid shows for
-// a sub-folder (#6628). The host draws it with native text at the grid's
-// cell size and delivers it like a thumbnail, so the shared Rust core stays
-// unaware of folders.
+// RustGridFolderTile.swift — the bitmap the Rust photo grid shows for a
+// sub-folder (#6628): `FolderTile`'s 180 × 64 design, rendered at the atlas
+// cell's width into the top of the cell, which is all the grid samples.
 
 import MapleRender
 import MapleTheme
 import MapleUI
 import SwiftUI
 
-/// The folder tile as a SwiftUI view, laid out at `designSide` points and
-/// rendered at the atlas cell size.
+/// `FolderTile`'s label and ground, without the button and drop target.
 private struct RustGridFolderTileView: View {
-  static let designSide: CGFloat = 180
-
   let name: String
 
   var body: some View {
-    VStack(spacing: 10) {
-      MuiIcon(name: "folder", size: .xl, filled: true, color: MapleTokens.primary)
-        .scaleEffect(1.5)
-        .frame(width: 54, height: 54)
+    HStack(spacing: 10) {
+      MuiIcon(name: "folder", size: .md)
+        .font(.system(size: 20))
+        .foregroundStyle(MapleTokens.primary)
       Text(name)
         .font(MapleTokens.Typography.body)
         .foregroundStyle(MapleTokens.textMain)
-        .multilineTextAlignment(.center)
-        .lineLimit(2)
+        .lineLimit(1)
         .truncationMode(.tail)
+      Spacer(minLength: 0)
     }
-    .padding(14)
-    .frame(width: Self.designSide, height: Self.designSide)
+    .padding(.horizontal, 14)
+    .frame(width: FolderTile.width, height: FolderTile.height)
     .background(MapleTokens.surface)
   }
 }
 
 enum RustGridFolderTile {
-  /// The tile for `url`, `side` pixels square. SwiftUI renders only on the
-  /// main actor; the copy into RGBA8 happens off it.
+  /// The tile for `url` in a `side` × `side` atlas cell. SwiftUI renders only
+  /// on the main actor; the copy into RGBA8 happens off it.
   @MainActor
   static func rgba(for url: URL, side: Int, colorScheme: ColorScheme) async -> [UInt8]? {
     let renderer = ImageRenderer(
       content: RustGridFolderTileView(name: url.lastPathComponent)
         .environment(\.colorScheme, colorScheme))
-    renderer.scale = CGFloat(side) / RustGridFolderTileView.designSide
+    renderer.scale = CGFloat(side) / FolderTile.width
     guard let image = renderer.cgImage else { return nil }
     return await Task.detached(priority: .userInitiated) {
-      RustGridSurface.tile(from: image, side: side)
+      RustGridSurface.topAlignedTile(from: image, side: side)
     }.value
   }
 }

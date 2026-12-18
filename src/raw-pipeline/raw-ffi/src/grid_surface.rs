@@ -210,15 +210,26 @@ pub unsafe extern "C" fn maple_grid_resize(
     });
 }
 
-/// Starts over with `count` items; tiles still being decoded are dropped
-/// when they arrive.
+/// Starts over with `folders` folder tiles followed by `photos` photos;
+/// tiles still being decoded are dropped when they arrive.
 ///
 /// # Safety
 /// `grid` is null or a live grid.
 #[no_mangle]
-pub unsafe extern "C" fn maple_grid_set_count(grid: *mut MapleGrid, count: u32) {
-    with_grid("grid_set_count", grid, (), |grid| {
-        grid.model.set_count(count)
+pub unsafe extern "C" fn maple_grid_set_items(grid: *mut MapleGrid, folders: u32, photos: u32) {
+    with_grid("grid_set_items", grid, (), |grid| {
+        grid.model.set_items(folders, photos)
+    });
+}
+
+/// Room in points kept below the last row for a bar floating over the grid.
+///
+/// # Safety
+/// `grid` is null or a live grid.
+#[no_mangle]
+pub unsafe extern "C" fn maple_grid_set_bottom_inset(grid: *mut MapleGrid, inset: f32) {
+    with_grid("grid_set_bottom_inset", grid, (), |grid| {
+        grid.model.set_bottom_inset(inset)
     });
 }
 

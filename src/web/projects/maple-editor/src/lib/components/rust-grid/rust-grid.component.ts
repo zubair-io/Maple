@@ -161,7 +161,7 @@ export class RustGridComponent implements AfterViewInit, OnDestroy {
     this.generation += 1;
     this.dropLoads();
     this.selected = -1;
-    this.grid.setCount(this.itemIds().length);
+    this.grid.setItems(this.folders().length, this.assets().length);
     this.spacer().nativeElement.style.height = `${this.grid.contentHeight()}px`;
     this.scroller().nativeElement.scrollTop = 0;
     this.lastScroll = -1;
@@ -236,7 +236,7 @@ export class RustGridComponent implements AfterViewInit, OnDestroy {
     const generation = this.generation;
     await new Promise((resolve) => setTimeout(resolve));
     if (generation !== this.generation || this.grid !== grid) return;
-    grid.deliver(id, folderTilePixels(name, grid.cell, this.folderColors()));
+    grid.deliver(id, folderTilePixels(name, grid.cell, grid.folderRows(), this.folderColors()));
   }
 
   private async decode(grid: RustGrid, id: number, load: TileLoad, url: string): Promise<void> {

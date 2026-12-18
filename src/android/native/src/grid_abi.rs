@@ -58,9 +58,13 @@ pub unsafe extern "C" fn maple_android_grid_resize(
 }
 
 #[no_mangle]
-pub unsafe extern "C" fn maple_android_grid_set_count(handle: *mut c_void, count: u32) -> i32 {
+pub unsafe extern "C" fn maple_android_grid_set_items(
+    handle: *mut c_void,
+    folders: u32,
+    photos: u32,
+) -> i32 {
     guarded(-1, || {
-        grid(handle)?.set_count(count);
+        grid(handle)?.set_items(folders, photos);
         Ok(0)
     })
 }

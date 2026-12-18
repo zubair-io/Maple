@@ -1,8 +1,10 @@
 // RustPhotoGridIOS.swift — the iPhone/iPad host for the Rust photo grid
-// (#6604). The grid draws into a CAMetalLayer laid out in the safe area; a
-// transparent UIScrollView over it supplies touch scrolling with momentum
-// and bounce, and only its content offset reaches the grid. A tap opens the
-// folder or photo under the finger.
+// (#6604). The grid draws into a CAMetalLayer that runs to the bottom of the
+// screen, under the tab bar, as the SwiftUI grid does; the bottom safe area
+// becomes room below the last row. A transparent UIScrollView over it
+// supplies touch scrolling with momentum and bounce, and only its content
+// offset reaches the grid, drawn in the same callback so the tiles move with
+// the finger. A tap opens the folder or photo under the finger.
 
 #if os(iOS)
   import MapleCanvasUI
@@ -84,19 +86,26 @@
       feeder.attach(to: canvas.metalLayer, screenSize: CGSize(width: side, height: side))
       setNeedsLayout()
       let link = CADisplayLink(target: self, selector: #selector(tick))
+      link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
       link.add(to: .main, forMode: .common)
       displayLink = link
     }
 
     override func layoutSubviews() {
       super.layoutSubviews()
-      let area = bounds.inset(by: safeAreaInsets)
+      let bottom = safeAreaInsets.bottom
+      let area = bounds.inset(
+        by: UIEdgeInsets(
+          top: safeAreaInsets.top, left: safeAreaInsets.left, bottom: 0,
+          right: safeAreaInsets.right))
       canvas.frame = area
       scroller.frame = area
+      scroller.verticalScrollIndicatorInsets.bottom = bottom
       guard let grid = feeder.grid, area.width > 0, area.height > 0 else { return }
       let scale = window?.screen.scale ?? traitCollection.displayScale
       canvas.metalLayer.contentsScale = scale
       grid.resize(area.size, scale: scale)
+      grid.setBottomInset(bottom)
       syncContentSize()
     }
 
@@ -124,7 +133,9 @@
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
-      feeder.grid?.scroll = scrollView.contentOffset.y
+      guard let grid = feeder.grid, grid.scroll != scrollView.contentOffset.y else { return }
+      grid.scroll = scrollView.contentOffset.y
+      feeder.tick()
     }
 
     @objc private func tick(_ link: CADisplayLink) {
