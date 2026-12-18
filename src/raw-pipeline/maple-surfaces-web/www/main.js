@@ -105,7 +105,7 @@ const selectionLine = $('selection');
     items = list;
     demo = isDemo;
     decodeTimes.length = 0;
-    grid.setCount(isDemo ? DEMO_COUNT : list.length);
+    grid.setItems(0, isDemo ? DEMO_COUNT : list.length);
     spacer.style.height = `${grid.contentHeight()}px`;
     scroller.scrollTop = 0;
     $('empty').hidden = true;
