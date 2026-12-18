@@ -511,20 +511,7 @@ impl Render for Browser {
                     .map(|root| self.movement_actions(root, cx))
             })
             .on_action(cx.listener(|this, _: &ShowBrowse, window, cx| {
-                if this.stop_photo_naming(window, cx)
-                    || this.stop_photo_moving(window, cx)
-                    || this.stop_folder_moving(window, cx)
-                    || this.stop_batch_rename(window, cx)
-                    || this.stop_export(window, cx)
-                    || this.stop_pasting(window, cx)
-                    || this.stop_white_balance_pick(cx)
-                    || this.stop_trash_browser(cx)
-                    || this.stop_preferences(cx)
-                    || this.stop_keywords(window, cx)
-                    || this.stop_search(window, cx)
-                    || this.stop_presets(window, cx)
-                    || this.stop_panorama(window, cx)
-                {
+                if this.dismiss(window, cx) {
                     return;
                 }
                 this.stop_naming(window, cx);

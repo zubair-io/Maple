@@ -20,7 +20,7 @@ use super::{panel::slider_inset, Editor, Event};
 use crate::{
     app::{Browser, Mode},
     icons::icon,
-    overlays,
+    lens_store, overlays,
     theme::{editor, space},
 };
 
@@ -56,6 +56,7 @@ pub struct Picker {
     /// Where the demosaic menu is open.
     pub(super) demosaic_menu: Option<Point<Pixels>>,
     pub(super) lens_menu: Option<Point<Pixels>>,
+    pub(super) lens_import: Option<super::lens_import::Import>,
     /// Counts the samples asked for, so a cancelled one's late answer is told apart.
     request: u64,
 }
@@ -190,6 +191,9 @@ impl Editor {
         };
         if model == session.document.model {
             return;
+        }
+        if model.lens_profile != session.document.model.lens_profile {
+            lens_store::restore(lens_store::folder().as_deref(), &model.lens_profile);
         }
         session.history.commit(&session.document);
         session.document.model = model;

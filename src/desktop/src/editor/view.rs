@@ -357,6 +357,7 @@ impl Browser {
             .children(self.white_balance_menu(cx))
             .children(self.demosaic_menu(cx))
             .children(self.lens_menu(cx))
+            .children(self.lens_import_dialog(window, cx))
             .child(pointer_layer(
                 cx.weak_entity(),
                 Self::follow_pointer,

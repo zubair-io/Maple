@@ -41,6 +41,8 @@ struct Offer {
 #[derive(Default)]
 pub(super) struct Lenses {
     embedded: bool,
+    /// A RAW without corrections of its own: one a profile can be imported for.
+    open: bool,
     automatic: Option<SharedString>,
     bundled: Vec<(String, SharedString)>,
     resolved: RefCell<Option<(String, Resolved)>>,
@@ -88,6 +90,7 @@ impl Lenses {
         };
         Self {
             embedded: false,
+            open: true,
             automatic: lens_profile::resolve_auto(raw)
                 .ok()
                 .flatten()
@@ -98,7 +101,7 @@ impl Lenses {
     }
 
     pub(super) fn offered(&self, model: &AdjustmentModel) -> bool {
-        !self.embedded && (!self.bundled.is_empty() || !model.lens_profile.is_empty())
+        !self.embedded && (self.open || !model.lens_profile.is_empty())
     }
 
     fn resolved(&self, raw: &RawImage, model: &AdjustmentModel) -> Resolved {
@@ -234,6 +237,7 @@ impl Browser {
                 MouseButton::Left,
                 cx.listener(|this, event: &MouseDownEvent, _, cx| {
                     if let Some(editor) = this.editor.as_mut() {
+                        editor.picker.lens_import = None;
                         editor.picker.lens_menu = Some(event.position);
                         cx.notify();
                     }
@@ -252,9 +256,32 @@ impl Browser {
                 .flex()
                 .flex_col()
                 .gap(px(2.0))
-                .child(quiet("Lens".into(), LABEL_SIZE))
+                .child(
+                    div()
+                        .flex()
+                        .items_center()
+                        .justify_between()
+                        .child(quiet("Lens".into(), LABEL_SIZE))
+                        .child(
+                            div()
+                                .id("editor-lens-import")
+                                .role(Role::Button)
+                                .aria_label("Import a lens profile")
+                                .px(px(space(1)))
+                                .rounded(px(theme::radius("control")))
+                                .text_size(px(NOTE_SIZE))
+                                .text_color(theme.ink_muted)
+                                .hover(|style| style.bg(theme.line))
+                                .cursor_pointer()
+                                .child("Import Profile\u{2026}")
+                                .on_click(cx.listener(|this, _, window, cx| {
+                                    this.import_lens_profile(window, cx)
+                                })),
+                        ),
+                )
                 .child(picker)
                 .child(quiet(resolved.note, NOTE_SIZE))
+                .children(self.lens_import_note())
                 .into_any_element(),
         )
     }
@@ -336,6 +363,7 @@ mod tests {
 
     fn lenses() -> Lenses {
         Lenses {
+            open: true,
             automatic: Some("Canon EF 50mm f/1.8 STM".into()),
             bundled: vec![
                 ("lensfun1:canon/a@canon-ef".into(), "Canon A".into()),
@@ -382,7 +410,7 @@ mod tests {
     }
 
     #[test]
-    fn a_raster_or_a_body_outside_the_bundle_has_no_picker() {
+    fn a_raster_has_no_picker_unless_its_sidecar_names_a_lens() {
         let model = AdjustmentModel::default();
         assert!(!Lenses::of(None).offered(&model));
         assert!(lenses().offered(&model));
