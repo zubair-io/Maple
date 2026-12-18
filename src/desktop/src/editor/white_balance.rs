@@ -2,8 +2,11 @@
 //! named illuminants, the eyedropper that makes a clicked surface neutral, and a line
 //! saying where the white balance came from. Each is one undo step.
 use gpui::{
-    accesskit::Role, div, prelude::*, px, AnyElement, Bounds, Context, CursorStyle, MouseButton,
-    MouseDownEvent, Pixels, Point, SharedString,
+    accesskit::{Live, Role},
+    div,
+    prelude::*,
+    px, AnyElement, Bounds, Context, CursorStyle, MouseButton, MouseDownEvent, Pixels, Point,
+    SharedString,
 };
 use raw_core::{
     image::RawImage,
@@ -397,6 +400,9 @@ impl Browser {
                 .child(
                     div()
                         .id("editor-wb-provenance")
+                        .role(Role::Status)
+                        .aria_live(Live::Polite)
+                        .aria_label(SharedString::from(provenance(model)))
                         .px(px(space(1)))
                         .text_size(px(11.0))
                         .text_color(theme.ink_muted)

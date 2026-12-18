@@ -4,8 +4,11 @@
 //! `Control`, so every value, range and default is raw-core's adjustment schema. Drag a
 //! slider to move it, double-click it to return it to its default.
 use gpui::{
-    accesskit::Role, canvas, div, prelude::*, px, relative, AnyElement, Context, Div, FontWeight,
-    MouseButton, MouseDownEvent, MouseMoveEvent, SharedString, Stateful, Window,
+    accesskit::{Live, Role},
+    canvas, div,
+    prelude::*,
+    px, relative, AnyElement, Context, Div, FontWeight, MouseButton, MouseDownEvent,
+    MouseMoveEvent, SharedString, Stateful, Window,
 };
 use maple_sidecar::controls::{Control, Group};
 
@@ -169,6 +172,10 @@ impl Browser {
         });
         let error = state.error.clone().map(|error| {
             div()
+                .id("editor-error")
+                .role(Role::Status)
+                .aria_live(Live::Polite)
+                .aria_label(error.clone())
                 .px(px(row_inset))
                 .py(px(space(1)))
                 .text_color(theme.error_text)

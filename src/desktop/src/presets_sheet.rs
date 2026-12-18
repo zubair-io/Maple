@@ -105,6 +105,7 @@ impl Browser {
             .as_mut()
             .is_some_and(|editor| editor.apply_preset(preset));
         if applied {
+            self.announce(format!("Applied {}", preset.name));
             self.stop_presets(window, cx);
         } else if let Some(sheet) = self.grid_menu.presets.as_mut() {
             sheet.error = Some(
