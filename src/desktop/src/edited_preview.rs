@@ -8,6 +8,7 @@ use image::RgbImage;
 use raw_core::{
     export::{ExportFormat, ExportOptions},
     pipeline::ExportPixels,
+    types::AdjustmentModel,
     view::encode::TargetPrimaries,
 };
 
@@ -21,7 +22,14 @@ use crate::{
 
 /// `photo` under its saved adjustments, upright, no longer than `long_edge`.
 pub(crate) fn developed(photo: &Photo, long_edge: u32) -> Result<RgbImage, String> {
-    let model = export::saved(photo)?;
+    developed_under(photo, &export::saved(photo)?, long_edge)
+}
+
+fn developed_under(
+    photo: &Photo,
+    model: &AdjustmentModel,
+    long_edge: u32,
+) -> Result<RgbImage, String> {
     let source = Source::open(photo)?;
     let options = ExportOptions {
         format: ExportFormat::Png,
@@ -30,7 +38,7 @@ pub(crate) fn developed(photo: &Photo, long_edge: u32) -> Result<RgbImage, Strin
         max_long_edge: (long_edge != u32::MAX).then_some(long_edge),
     };
     let never = AtomicBool::new(false);
-    let (width, height, pixels) = export::rendered(&source, &model, &options, &never)?;
+    let (width, height, pixels) = export::rendered(&source, model, &options, &never)?;
     let ExportPixels::Eight(rgb) = pixels else {
         return Err("The develop came back deeper than a preview shows".to_owned());
     };
@@ -64,20 +72,30 @@ impl Browser {
     ) {
         self.viewer.developing = None;
         self.viewer.zoom.forget_full();
+        let was_developed = self
+            .viewer
+            .developed
+            .take()
+            .is_some_and(|(developed, _)| developed == index);
         let Some(photo) = self.photos.get(index).filter(|_| self.shows_edit(index)) else {
+            if was_developed {
+                self.load_preview(index, window, cx);
+            }
             return;
         };
         let photo = photo.clone();
         let viewport = window.viewport_size();
         let edge = f32::from(viewport.width.max(viewport.height)) * window.scale_factor();
         let produced = cx.background_executor().spawn(async move {
-            developed(&photo, pixels::display_tier(edge)).map(pixels::gpu_ready)
+            let model = export::saved(&photo)?;
+            let rgb = developed_under(&photo, &model, pixels::display_tier(edge))?;
+            Ok::<_, String>((pixels::gpu_ready(rgb), model.crop))
         });
         self.viewer.developing = Some(cx.spawn_in(window, async move |this, cx| {
             let produced = produced.await;
             let _ = this.update_in(cx, |this, window, cx| {
-                let pixels = match produced {
-                    Ok(pixels) => pixels,
+                let (pixels, crop) = match produced {
+                    Ok(developed) => developed,
                     Err(error) => {
                         crate::diag::log(format!("preview: develop failed: {error}"));
                         return;
@@ -92,6 +110,7 @@ impl Browser {
                 if let Preview::Ready(_, previous) = previous {
                     free(window, [previous.image]);
                 }
+                this.viewer.developed = Some((index, crop));
                 this.refresh_zoom_detail(window, cx);
                 cx.notify();
             });

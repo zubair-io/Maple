@@ -8,6 +8,7 @@ use gpui::{
     accesskit::Role, div, img, prelude::*, px, uniform_list, AnyElement, Context, ImageSource,
     ObjectFit, RenderImage, SharedString, Task, UniformListScrollHandle, Window,
 };
+use raw_core::stages::crop::CropPresentation;
 
 use crate::{
     app::{free, Browser, Mode, Preview},
@@ -42,6 +43,8 @@ pub struct Viewer {
     pub zoom: Zoom,
     /// The develop that will replace an edited photo's camera preview.
     pub developing: Option<Task<()>>,
+    /// The photo Preview shows developed, with the crop that sizes it.
+    pub developed: Option<(usize, raw_core::types::Crop)>,
     /// Images dropped where no window was at hand; the next frame frees them.
     pub released: Vec<Arc<RenderImage>>,
 }
@@ -57,6 +60,7 @@ impl Viewer {
             rail_scroll: UniformListScrollHandle::new(),
             zoom: Zoom::default(),
             developing: None,
+            developed: None,
             released: Vec::new(),
         }
     }
@@ -119,10 +123,23 @@ impl Browser {
             .as_ref()
             .filter(|(index, _)| Some(*index) == cursor)
             .and_then(|(_, info)| info.dimensions);
-        self.viewer.zoom.native = from_header.map(|(width, height)| (width as f32, height as f32));
+        let cropped = self
+            .viewer
+            .developed
+            .as_ref()
+            .filter(|(index, _)| Some(*index) == cursor)
+            .map(|(_, crop)| crop);
+        self.viewer.zoom.native = from_header
+            .map(|(width, height)| match cropped {
+                Some(crop) => CropPresentation::new(crop, width, height).dims,
+                None => (width, height),
+            })
+            .map(|(width, height)| (width as f32, height as f32));
         self.follow_geometry(window, cx);
         let fitted = |image| {
             img(ImageSource::Render(image))
+                .absolute()
+                .inset_0()
                 .size_full()
                 .object_fit(ObjectFit::Contain)
                 .into_any_element()
