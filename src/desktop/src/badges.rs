@@ -1,63 +1,76 @@
-//! What a grid tile shows besides the pixels, as the Apple app's Mac grid draws it
-//! (PhotoThumbnailCell's desktop badges, MuiRatingFlags read-only): at the bottom-left,
-//! PICK or REJECT, then five stars once the photo is rated.
+//! What a grid tile shows besides the pixels, as the Airport browse design draws it: at
+//! the bottom left a flag for a pick, a star with the rating beside it, or the reject
+//! glyph; at the bottom right an amber dot once the photo has edits.
 use gpui::{div, prelude::*, px, AnyElement, FontWeight};
 use maple_sidecar::Flag;
 
-use crate::{culling::Culling, icons::icon, theme::Theme};
+use crate::{
+    culling::Culling,
+    icons::icon,
+    theme::{self, Theme},
+};
 
-const STARS: u8 = 5;
+const GLYPH: f32 = 14.0;
+const DOT: f32 = 6.0;
 
-/// The flag's word, or `None` when unflagged.
-pub fn flag_word(flag: Flag) -> Option<&'static str> {
-    match flag {
-        Flag::Pick => Some("PICK"),
-        Flag::Reject => Some("REJECT"),
-        Flag::Unflagged => None,
+#[derive(Debug, PartialEq, Eq)]
+pub struct Marks {
+    pub flag: Option<&'static str>,
+    pub rating: Option<u8>,
+    pub edited: bool,
+}
+
+/// A rejected photo shows the reject glyph alone, as the design's dimmed tiles do.
+pub fn marks_of(culling: &Culling) -> Marks {
+    let rejected = culling.flag == Flag::Reject;
+    Marks {
+        flag: match culling.flag {
+            Flag::Pick => Some("flag"),
+            Flag::Reject => Some("block"),
+            Flag::Unflagged => None,
+        },
+        rating: (culling.rating > 0 && !rejected).then_some(culling.rating),
+        edited: culling.edited,
     }
 }
 
-pub fn shows_rating_flags(culling: &Culling) -> bool {
-    culling.rating > 0 || culling.flag != Flag::Unflagged
-}
-
-pub fn rating_flags(theme: &Theme, culling: &Culling) -> Option<AnyElement> {
-    if !shows_rating_flags(culling) {
-        return None;
-    }
-    let flag_colour = if culling.flag == Flag::Pick {
-        theme.done
-    } else {
-        theme.error_text
-    };
-    let flag = flag_word(culling.flag).map(|word| {
-        div()
-            .text_size(px(11.0))
-            .font_weight(FontWeight::BOLD)
-            .text_color(flag_colour)
-            .child(word)
-    });
-    let stars = (culling.rating > 0).then(|| {
-        div().flex().gap(px(1.0)).children((1..=STARS).map(|star| {
-            if star <= culling.rating {
-                icon("star_filled", 14.0, theme.star)
-            } else {
-                icon("star", 14.0, theme.ink_muted)
-            }
-        }))
-    });
-    Some(
+pub fn marks(theme: &Theme, culling: &Culling) -> Vec<AnyElement> {
+    let shown = marks_of(culling);
+    let label = theme::type_role("label");
+    let inset = theme::space(1);
+    let culled = (shown.flag.is_some() || shown.rating.is_some()).then(|| {
         div()
             .absolute()
-            .left(px(4.0))
-            .bottom(px(4.0))
+            .left(px(inset))
+            .bottom(px(inset))
             .flex()
             .items_center()
-            .gap(px(4.0))
-            .children(flag)
-            .children(stars)
-            .into_any_element(),
-    )
+            .gap(px(theme::space(0)))
+            .children(shown.flag.map(|glyph| icon(glyph, GLYPH, theme.ink)))
+            .children(shown.rating.map(|rating| {
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(2.0))
+                    .text_size(px(f32::from(label.size)))
+                    .font_weight(FontWeight::BOLD)
+                    .text_color(theme.ink)
+                    .child(icon("star", GLYPH, theme.ink))
+                    .child(rating.to_string())
+            }))
+            .into_any_element()
+    });
+    let edited = shown.edited.then(|| {
+        div()
+            .absolute()
+            .right(px(inset))
+            .bottom(px(inset + (GLYPH - DOT) / 2.0))
+            .size(px(DOT))
+            .rounded_full()
+            .bg(theme.changed)
+            .into_any_element()
+    });
+    culled.into_iter().chain(edited).collect()
 }
 
 #[cfg(test)]
@@ -65,17 +78,34 @@ mod tests {
     use super::*;
 
     #[test]
-    fn badges_show_only_for_rated_or_flagged_photos() {
-        assert!(!shows_rating_flags(&Culling::default()));
-        assert!(shows_rating_flags(&Culling {
-            rating: 1,
+    fn a_tile_marks_picks_ratings_rejects_and_edits() {
+        assert_eq!(
+            marks_of(&Culling::default()),
+            Marks {
+                flag: None,
+                rating: None,
+                edited: false
+            }
+        );
+        let pick = marks_of(&Culling {
+            flag: Flag::Pick,
+            rating: 3,
+            edited: true,
             ..Culling::default()
-        }));
-        assert!(shows_rating_flags(&Culling {
+        });
+        assert_eq!(
+            pick,
+            Marks {
+                flag: Some("flag"),
+                rating: Some(3),
+                edited: true
+            }
+        );
+        let reject = marks_of(&Culling {
             flag: Flag::Reject,
+            rating: 2,
             ..Culling::default()
-        }));
-        assert_eq!(flag_word(Flag::Pick), Some("PICK"));
-        assert_eq!(flag_word(Flag::Unflagged), None);
+        });
+        assert_eq!((reject.flag, reject.rating), (Some("block"), None));
     }
 }

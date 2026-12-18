@@ -542,15 +542,25 @@ impl Render for Browser {
             )
             .size_full()
             .flex()
-            .flex_row()
+            .flex_col()
             .bg(theme.base)
             .text_color(theme.ink)
             .font_family("Lato")
             .text_size(px(13.0))
-            .when(self.sidebar_visible && self.mode == Mode::Browse, |root| {
-                root.child(self.sidebar(cx))
+            .child(
+                div()
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .flex_row()
+                    .when(self.sidebar_visible && self.mode == Mode::Browse, |row| {
+                        row.child(self.sidebar(cx))
+                    })
+                    .child(content),
+            )
+            .when(self.mode == Mode::Browse, |root| {
+                root.child(self.breadcrumb_bar(cx))
             })
-            .child(content)
             .map(|root| crate::window_controls::over(root, theme, window))
     }
 }

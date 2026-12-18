@@ -15,9 +15,8 @@ use crate::{
     tiles::Tile,
 };
 
-/// PhotoGrid.swift on the Mac: adaptive columns at least 180 pt wide, 4 pt apart,
-/// inside 8 pt of padding; ThumbnailImage clips each square to a 4 pt radius.
-/// The narrowest a tile may be, as the Windows app's three thumbnail sizes.
+/// The narrowest a tile may be. The Airport browse design puts five square-cornered
+/// tiles, 2 pt apart, across its 1512 pt window at the medium size.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TileSize {
     Small,
@@ -31,7 +30,7 @@ impl TileSize {
     pub fn edge(self) -> u32 {
         match self {
             Self::Small => 128,
-            Self::Medium => 180,
+            Self::Medium => 200,
             Self::Large => 240,
         }
     }
@@ -48,14 +47,14 @@ impl TileSize {
     pub fn of(edge: Option<u32>) -> Self {
         match edge {
             Some(edge) if edge <= 150 => Self::Small,
-            Some(edge) if edge >= 210 => Self::Large,
+            Some(edge) if edge >= 220 => Self::Large,
             _ => Self::Medium,
         }
     }
 }
-const GAP: f32 = 4.0;
-const PADDING: f32 = 8.0;
-const TILE_RADIUS: f32 = 4.0;
+const GAP: f32 = 2.0;
+const PADDING: f32 = crate::title_row::MARGIN;
+const REJECTED_OPACITY: f32 = 0.32;
 /// macOS's default (blue) accent colour in dark mode, which the Mac grid's check disc uses.
 const SYSTEM_ACCENT: gpui::Rgba = gpui::Rgba {
     r: 10.0 / 255.0,
@@ -70,8 +69,7 @@ pub struct Layout {
     pub gap: f32,
 }
 
-/// As many columns of at least the tile size as fit, each stretched to fill the row,
-/// like SwiftUI's `GridItem(.adaptive(minimum: 180), spacing: 4)`.
+/// As many columns of at least the tile size as fit, each stretched to fill the row.
 pub fn layout(width: f32, size: TileSize) -> Layout {
     let floor = size.edge() as f32;
     let columns = (((width + GAP) / (floor + GAP)).floor() as usize).max(1);
@@ -293,7 +291,8 @@ impl Browser {
                 .into_any_element()
         };
         let culling = self.culling.get(index).cloned().unwrap_or_default();
-        let badges = badges::rating_flags(theme, &culling);
+        let marks = badges::marks(theme, &culling);
+        let rejected = culling.flag == maple_sidecar::Flag::Reject;
         let selected = self.selection.contains(index);
         // The Mac fills the checked disc with the system accent colour, macOS blue by default.
         let checkmark = self.select_mode.then(|| {
@@ -350,7 +349,7 @@ impl Browser {
             .flex_none()
             .relative()
             .overflow_hidden()
-            .rounded(px(TILE_RADIUS))
+            .rounded(px(crate::theme::radius("photo")))
             .bg(empty_bg)
             .cursor_pointer()
             // As on the Mac: a click opens the photo; in multi-select mode it checks it.
@@ -384,8 +383,13 @@ impl Browser {
                     browser.upgrade()?.read(cx).drag_payload(dragged)
                 }
             })
-            .child(content)
-            .children(badges)
+            .child(
+                div()
+                    .size_full()
+                    .when(rejected, |photo| photo.opacity(REJECTED_OPACITY))
+                    .child(content),
+            )
+            .children(marks)
             .children(checkmark)
             .into_any_element()
     }
@@ -396,18 +400,18 @@ mod tests {
     use super::{layout, TileSize};
 
     #[test]
-    fn columns_match_the_mac_apps_adaptive_grid() {
-        let mac_window = layout(1280.0 - 220.0 - 16.0, TileSize::Medium);
-        assert_eq!(mac_window.columns, 5);
-        assert!((mac_window.tile - 205.0).abs() < 1.0);
-        assert_eq!(layout(180.0, TileSize::Medium).columns, 1);
+    fn the_design_window_holds_five_medium_columns() {
+        let design_window = layout(1512.0 - 320.0 - 64.0, TileSize::Medium);
+        assert_eq!(design_window.columns, 5);
+        assert!((design_window.tile - 224.0).abs() < 1.0);
+        assert_eq!(layout(200.0, TileSize::Medium).columns, 1);
         assert_eq!(layout(100.0, TileSize::Medium).columns, 1);
     }
 
     #[test]
     fn a_smaller_tile_fits_more_columns_and_a_saved_edge_finds_its_size() {
         let columns = TileSize::ALL.map(|size| layout(1044.0, size).columns);
-        assert_eq!(columns, [7, 5, 4]);
+        assert_eq!(columns, [8, 5, 4]);
         assert_eq!(TileSize::of(None), TileSize::Medium);
         for size in TileSize::ALL {
             assert_eq!(TileSize::of(Some(size.edge())), size);
