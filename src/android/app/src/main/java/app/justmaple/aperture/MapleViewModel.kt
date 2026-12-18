@@ -262,7 +262,6 @@ internal constructor(
                     canRedo = false,
                 )
             }
-            prepareNativeDimensions()
             if (nextMode == PhotoMode.Edit) startEditor(token)
         } catch (failure: Exception) {
             if (token == generation) fail(failure)
@@ -284,6 +283,8 @@ internal constructor(
         mutable.update {
             it.copy(rendering = true, values = emptyMap(), canResetRawOnlySliders = false)
         }
+        // The editor's canvas takes the original's shape while it develops; Preview reads it only to zoom.
+        prepareNativeDimensions()
         try {
             renderXml = presentedXml(snapshot.document)
             val opened =
