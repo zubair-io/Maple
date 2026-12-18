@@ -133,7 +133,8 @@ fun PhotoSurface(
                     if (regular && state.showFilmstrip) 136.dp else 12.dp
                 // The phone editor's controls are opaque, so the canvas ends where they begin and
                 // the photo centres in what stays visible, as Preview's does above its bar.
-                val canvasAboveControls = editing && !regular
+                // A landscape phone has no room left above them, so its canvas stays full height.
+                val canvasAboveControls = editing && !regular && maxHeight > maxWidth
                 val badgeBottom =
                     when {
                         regular || canvasAboveControls -> 12.dp
