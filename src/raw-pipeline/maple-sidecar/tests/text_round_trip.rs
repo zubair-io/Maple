@@ -83,3 +83,38 @@ fn a_document_with_no_dublin_core_gains_the_namespace() {
         Some("First")
     );
 }
+
+const DEFAULT_RDF: &str = r#"<x:xmpmeta xmlns:x="adobe:ns:meta/">
+  <RDF xmlns="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+    <Description xmlns:r="http://www.w3.org/1999/02/22-rdf-syntax-ns#" r:about=""
+      xmlns:xmp="http://ns.adobe.com/xap/1.0/"
+      xmp:Rating="2">
+    </Description>
+  </RDF>
+</x:xmpmeta>
+"#;
+
+const UNPREFIXED_RDF: &str = r#"<x:xmpmeta xmlns:x="adobe:ns:meta/">
+  <RDF xmlns="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+    <Description xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmp:Rating="2">
+    </Description>
+  </RDF>
+</x:xmpmeta>
+"#;
+
+#[test]
+fn a_document_with_rdf_as_its_default_namespace_takes_text_and_keywords() {
+    for source in [DEFAULT_RDF, UNPREFIXED_RDF] {
+        let mut document = SidecarDocument::parse(source).unwrap();
+        document.set_text(TextField::Title, "First").unwrap();
+        document.set_keywords(&["sea".to_owned()]).unwrap();
+        document.set_text(TextField::Title, "Second").unwrap();
+        let written = document.serialize().unwrap();
+        let again = SidecarDocument::parse(&written).unwrap();
+        assert_eq!(
+            again.text(TextField::Title).unwrap().as_deref(),
+            Some("Second")
+        );
+        assert_eq!(again.keywords().unwrap(), vec!["sea".to_owned()]);
+    }
+}
