@@ -116,6 +116,7 @@ pub enum Event {
     WhiteBalanceEstimated((f32, f32)),
     Auto(Box<auto::Outcome>),
     WhiteBalanceSampled(Box<white_balance::Sampled>),
+    RangeSampled(Box<masks::sample::Sampled>),
 }
 
 pub struct Session {

@@ -8,6 +8,7 @@ mod keys;
 mod overlay;
 mod panel;
 mod range;
+pub(in crate::editor) mod sample;
 
 use std::{cell::RefCell, collections::HashMap, rc::Rc, sync::Arc};
 
@@ -126,6 +127,8 @@ pub struct Masks {
     pub grabbed: Option<handles::Handle>,
     tracks: Rc<RefCell<HashMap<Slide, Bounds<Pixels>>>>,
     coverage: coverage::Coverage,
+    pub(in crate::editor) pick: super::white_balance::Pick,
+    pick_request: u64,
 }
 
 impl Masks {
@@ -233,6 +236,7 @@ impl Editor {
 
     pub fn close_masks(&mut self) {
         self.masks.open = false;
+        self.masks.pick = super::white_balance::Pick::Off;
         self.masks.keyed = None;
         self.end_mask_slide();
     }

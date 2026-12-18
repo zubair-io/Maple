@@ -180,6 +180,7 @@ impl Browser {
             Event::WhiteBalanceEstimated(pair) => editor.adopt_estimate(pair),
             Event::Auto(outcome) => editor.adopt_auto(*outcome),
             Event::WhiteBalanceSampled(sampled) => editor.adopt_sample(*sampled),
+            Event::RangeSampled(sampled) => editor.adopt_range_sample(*sampled),
             Event::Saved(saved) => {
                 let sidecar = saved.sidecar.clone();
                 let adopted = editor.adopt_saved(*saved).map(|()| {
