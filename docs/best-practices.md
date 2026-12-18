@@ -70,9 +70,9 @@ Compute a value through named, single-assignment bindings and early-return guard
 In TypeScript that means `const` over a reassigned `let`; in Swift `let` over `var`; in Rust `let` over `let mut`. Write it that way the first time.
 
 ```typescript
-const stripped = name.replace(CIVIC_PREFIX, "").trim();
+const stripped = name.replace(CIVIC_PREFIX, '').trim();
 const resolved = stripped.length > 0 ? stripped : name;
-return resolved === "New York" ? "New York City" : resolved;
+return resolved === 'New York' ? 'New York City' : resolved;
 ```
 
 Scope tightly, then finish completely. Build what the ticket requires and no config knob, abstraction layer, or extension point beyond it — every speculative parameter is code that has to be read, tested, and kept at parity across three pipelines. But within that scope, ship the real thing: no stubs, no hard-coded fake data, no empty handlers. If something genuinely can't be finished in one pass, say what's blocking instead of papering over it.
@@ -109,15 +109,15 @@ The workspace is Angular 21 with two apps (`maple`, `maple-syrup`) and one libra
 
 ```typescript
 @Component({
-  selector: "mui-button",
+  selector: 'mui-button',
   standalone: true,
   imports: [MuiIconComponent],
-  templateUrl: "./mui-button.component.html",
-  styleUrl: "./mui-button.component.scss",
+  templateUrl: './mui-button.component.html',
+  styleUrl: './mui-button.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MuiButtonComponent {
-  readonly variant = input<MuiButtonVariant>("secondary");
+  readonly variant = input<MuiButtonVariant>('secondary');
   readonly disabled = input<boolean>(false);
   readonly pressed = output<void>();
   private readonly router = inject(Router);
@@ -172,9 +172,9 @@ New UI composes `mui-*` components from `src/web/projects/maple-ui/src/lib/ui/`,
 **Route families are prefixed Elysia instances**, one exported const per file under `src/api/src/routes/`:
 
 ```typescript
-export const foldersRoutes = new Elysia({ prefix: "/api/folders" })
-  .get("/", listHandler)
-  .post("/", createHandler, {
+export const foldersRoutes = new Elysia({ prefix: '/api/folders' })
+  .get('/', listHandler)
+  .post('/', createHandler, {
     body: t.Object({ name: t.String({ minLength: 1 }) }),
   });
 ```
@@ -198,7 +198,7 @@ Bodies and params validate through Elysia's TypeBox `t` schemas at the route, no
 Scope every environment override to the suite with `withTestEnv` from `src/api/src/test-support/env.test-helpers.ts`:
 
 ```typescript
-withTestEnv("MAPLE_ROOTS", "/tmp/fixture-library"); // this suite only
+withTestEnv('MAPLE_ROOTS', '/tmp/fixture-library'); // this suite only
 ```
 
 This is not a style preference. Bun evaluates every module body during the import phase, before any test runs, so a suite that assigns `process.env.X` at module scope sets it for the whole process: the last import wins and every other suite sees that suite's value. `withTestEnv` claims the value in `beforeAll` and restores it in `afterAll`, so an override is live only while its owner runs. Capturing the previous value at module scope is the same bug in disguise — two suites overriding the same variable capture each other's override as their "prior" and restore the wrong value on the way out.
