@@ -1,7 +1,12 @@
 //! The Mac grid's bar under the photos in multi-select mode (`PanoSelectionBar`): Select
 //! All or Deselect All, how many are selected, Sync, Copy and Paste Settings, Export…,
 //! Keywords…, Merge to Panorama… and Batch Rename….
-use gpui::{accesskit::Role, div, prelude::*, px, Context, FontWeight, SharedString};
+use gpui::{
+    accesskit::{Live, Role},
+    div,
+    prelude::*,
+    px, Context, FontWeight, SharedString,
+};
 
 use crate::{app::Browser, theme::ui_token, transfer_sheet};
 
@@ -174,6 +179,8 @@ impl Browser {
                         .child(
                             div()
                                 .id("selection-bar-count")
+                                .role(Role::Status)
+                                .aria_live(Live::Polite)
                                 .aria_label(SharedString::from(format!(
                                     "{selected} images selected"
                                 )))

@@ -43,6 +43,7 @@ impl Browser {
         if let Some(folder) = presets::folder() {
             sheet.saved = presets::saved(&folder);
         }
+        let said = outcome.clone().unwrap_or_else(|refused| refused);
         match outcome {
             Ok(note) => {
                 sheet.note = Some(note.into());
@@ -53,6 +54,7 @@ impl Browser {
                 sheet.error = Some(refused.into());
             }
         }
+        self.announce(said);
         cx.notify();
     }
 
