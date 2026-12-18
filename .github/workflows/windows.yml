@@ -100,6 +100,15 @@ jobs:
             /DOutputDir="$env:RUNNER_TEMP\installer" `
             src\desktop\installer\maple.iss
           if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
+      # Checks the Store package's manifest, icons and resource index on every change, with a
+      # stand-in identity. release.yml packs the Store bundle with the Partner Center one.
+      - name: Pack the Microsoft Store package (MSIX)
+        shell: pwsh
+        run: |
+          ./src/desktop/packaging/msix/build-msix.ps1 -Exe src/desktop/target/release/maple-desktop.exe `
+            -Architecture '${{ matrix.arch }}' -Version (Get-Content -Raw src/maple/package.json | ConvertFrom-Json).version `
+            -IdentityName Maple.CiCheck -Publisher 'CN=Maple CI Check' -PublisherDisplayName 'Maple CI check' `
+            -OutFile "$env:RUNNER_TEMP\msix\Maple-${{ matrix.arch }}.msix"
       - uses: actions/upload-artifact@v6
         with:
           name: windows-installer-unsigned-${{ matrix.arch }}
