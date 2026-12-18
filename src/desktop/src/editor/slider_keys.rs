@@ -92,10 +92,10 @@ impl Browser {
     }
 
     pub(crate) fn slider_keys(&self, root: gpui::Div, cx: &mut Context<Self>) -> gpui::Div {
-        root.on_key_down(cx.listener(|this, event: &KeyDownEvent, _, cx| {
+        root.on_key_down(cx.listener(|this, event: &KeyDownEvent, window, cx| {
             let modifiers = event.keystroke.modifiers;
             let plain = !(modifiers.control || modifiers.alt || modifiers.platform);
-            if !plain || !this.slider_keys_wanted() {
+            if !plain || !this.slider_keys_wanted() || this.tagging(window, cx) {
                 return;
             }
             let taken = this.editor.as_mut().is_some_and(|editor| {

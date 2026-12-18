@@ -102,8 +102,9 @@ impl Browser {
     /// B and backslash, down and up: a key binding would only report the press.
     pub(crate) fn compare_keys(&self, root: gpui::Div, cx: &mut Context<Self>) -> gpui::Div {
         let ours = |keystroke: &gpui::Keystroke| KEYS.contains(&keystroke.key.as_str());
-        root.on_key_down(cx.listener(move |this, event: &KeyDownEvent, _, cx| {
-            if ours(&event.keystroke) && !event.keystroke.modifiers.modified() {
+        root.on_key_down(cx.listener(move |this, event: &KeyDownEvent, window, cx| {
+            let typing = this.tagging(window, cx);
+            if !typing && ours(&event.keystroke) && !event.keystroke.modifiers.modified() {
                 this.compare(true, cx);
             }
         }))
