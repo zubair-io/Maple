@@ -203,5 +203,11 @@ final class PhotoGridItemTests: XCTestCase {
             item(GridCellOverlays(livePhoto: .still, badge: badge))
                 .accessibilityLabel(multiSelectChecked: true),
             "IMG_1, Live Photo, Kept on the server only, selected")
+        XCTAssertEqual(
+            item(GridCellOverlays(rating: 3, flag: .pick)).accessibilityLabel(multiSelectChecked: nil),
+            "IMG_1, picked, 3 stars")
+        XCTAssertEqual(
+            item(GridCellOverlays(rating: 1, flag: .reject)).accessibilityLabel(multiSelectChecked: nil),
+            "IMG_1, rejected, 1 star")
     }
 }

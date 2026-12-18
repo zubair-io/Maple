@@ -7,11 +7,7 @@
 //
 // Overlay visuals are ported verbatim from the existing cells:
 //   - phone pick-dot + ≥4★ gold   ← LibraryCell.phoneBadgeOverlay
-//   - desktop rating/flag row      ← LibraryCell.badgeOverlay(.desktop), now
-//                                     MapleUI's `MuiRatingFlags(readonly:)`
-//                                     (Maple UI adoption epic #3019, MA4) —
-//                                     replaces the hand-rolled FlagBadge +
-//                                     StarView pair from DesignTokens.swift
+//   - desktop rating/flag mark     ← the Airport tile mark (#6699)
 //
 // M1b additions (#1490):
 //   - accessibilityIdentifier("thumb-\(item.displayName)") — restores the
@@ -325,7 +321,8 @@ private struct GridCellOverlayView: View {
         HStack(spacing: AirportTokens.space[0]) {
           switch flag {
           case .pick: MuiIcon(name: "flag", size: .xs)
-          case .reject: MuiIcon(name: "block", size: .xs)
+          case .reject:
+            MuiIcon(name: "block", size: .xs).padding(.trailing, AirportTokens.space[0])
           case .none: EmptyView()
           }
           if stars > 0 {
