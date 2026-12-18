@@ -162,7 +162,7 @@ Two consequences worth knowing:
   entry resolves from the filesystem and is unaffected by source replacement.
 - **Every build uses the patch**, not just the Apple one — Linux/API, Windows,
   WASM included. That is the point of using `[patch]` rather than only editing
-  the vendor tree. `src/windows/` is its own cargo workspace, and a `[patch]`
+  the vendor tree. `src/desktop/` is its own cargo workspace, and a `[patch]`
   reaches only the workspace that declares it, so it carries a second copy
   of all five entries pointing at the same directories. Keep both tables in
   lockstep.

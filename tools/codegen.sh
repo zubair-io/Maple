@@ -5,35 +5,31 @@
 # (job `codegen-drift`).
 #
 # Schemas emitted:
-#   - color-labels (raw_core::color_labels::COLOR_LABELS) → Swift + Web TS + C#
+#   - color-labels (raw_core::color_labels::COLOR_LABELS) → Swift + Web TS
 #   - adjustment (raw_core::types::ADJUSTMENT_SCHEMA) → Swift + TS + TS tables
 #                                            (the ts-tables target is #2683 —
 #                                            see the Outputs list below)
 #   - airport-tokens (raw_core::airport_tokens) → MapleUI Swift + TS + SCSS
 #   - ui-tokens  (raw_core::ui_tokens::{COLOR_TOKENS, MOTION_TOKENS,
 #                                            RADIUS_TOKENS, SPACING_TOKENS})
-#                                            → Swift + TS + SCSS + WinUI XAML
-#                                            (ticket #606; XAML target closes
-#                                            the Windows drift gap, milestone
-#                                            #22 — motion is intentionally not
-#                                            emitted to XAML, see codegen/src/
-#                                            ui_tokens_xaml.rs::emit_xaml)
+#                                            → Swift + TS + SCSS
+#                                            (ticket #606)
 #   - color-matrices (raw_core::color::{matrices,oklab}) → WGSL + TS
 #                                            (epic #925 P2 / #990; TS #1944)
 #   - agx-coeffs     (src/scripts/derive_agx_lut.py) → WGSL
 #                                            (epic #925 P2 / #990)
-#   - film-catalog   (raw_core::film_catalog::FILM_CATALOG) → Swift + TS + C#
+#   - film-catalog   (raw_core::film_catalog::FILM_CATALOG) → Swift + TS
 #                                            (epic #2683, Task 6)
 #   - capability-registry (raw_core::capability_registry::CAPABILITY_REGISTRY
 #                                            judged against the evidence
 #                                            records in test-fixtures/
 #                                            qualification/) → Swift + TS +
-#                                            C# + markdown + JSON release
+#                                            markdown + JSON release
 #                                            summaries (#2430)
 #   - support-tiers (raw_core::support_tiers, judged against the same
 #                                            evidence records plus the
 #                                            bundled profile index) → Swift +
-#                                            TS + C# + markdown + JSON camera /
+#                                            TS + markdown + JSON camera /
 #                                            lens support summaries (#2440)
 #
 # Outputs:
@@ -53,11 +49,6 @@
 #                                            MapleCore)
 #   - src/web/projects/maple-ui/src/lib/generated/ui-tokens.ts
 #   - src/web/projects/maple-ui/src/lib/generated/_ui-tokens.scss
-#   - src/windows/Maple.WinUI/Themes/Tokens.xaml
-#                                            (colors + radius + spacing only —
-#                                            the 4 hand-written <Style>
-#                                            resources live alongside it, in
-#                                            the NOT-generated Themes/Styles.xaml)
 #   - src/raw-pipeline/raw-gpu/src/generated/color_matrices.wgsl
 #   - src/web/projects/maple-editor/src/lib/generated/color-matrices.generated.ts
 #   - src/raw-pipeline/raw-gpu/src/generated/agx_coeffs.wgsl
@@ -66,12 +57,10 @@
 #   - src/web/projects/maple-editor/src/lib/generated/film-catalog.generated.ts
 #   - src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/CapabilityRegistry+Generated.swift
 #   - src/web/projects/maple-editor/src/lib/generated/capability-registry.generated.ts
-#   - src/windows/Maple.WinUI/Generated/CapabilityRegistry.g.cs
 #   - docs/capability-registry.md
 #   - docs/capability-registry.json
 #   - src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/CameraSupport+Generated.swift
 #   - src/web/projects/maple-editor/src/lib/generated/camera-support.generated.ts
-#   - src/windows/Maple.WinUI/Generated/CameraSupportRegistry.g.cs
 #   - docs/camera-support.md
 #   - docs/camera-support.json
 #
@@ -97,18 +86,13 @@ if [ -f "${BIN}.exe" ]; then
 	BIN="${BIN}.exe"
 fi
 
-# --- Windows scope graticule (#3885) --------------------------------------
-"$BIN" --schema scope-targets --target cs --out "src/windows/Maple.WinUI/Generated/ScopeTargets.g.cs"
-
 # --- Auto Profile fit return codes (#5458) --------------------------------
-"$BIN" --schema auto-fit-codes --target cs --out "src/windows/Maple.WinUI/Generated/AutoFitCodes.g.cs"
 "$BIN" --schema auto-fit-codes --target ts --out "src/web/projects/maple-editor/src/lib/generated/auto-fit-outcome.generated.ts"
 
 # --- Culling metadata vocabulary (#3662) ----------------------------------
 for color_label_out in \
 	"swift:src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/ColorLabel+Generated.swift" \
-	"ts:src/web/projects/maple-editor/src/lib/generated/color-labels.generated.ts" \
-	"cs:src/windows/Maple.WinUI/Generated/ColorLabelVocabulary.g.cs"; do
+	"ts:src/web/projects/maple-editor/src/lib/generated/color-labels.generated.ts"; do
 	"$BIN" --schema color-labels --target "${color_label_out%%:*}" --out "${color_label_out#*:}"
 done
 
@@ -122,7 +106,6 @@ TS_TABLES_OUT="src/web/projects/maple-editor/src/lib/generated/adjustment-tables
 "$BIN" --schema editor-tuning --target swift --out "src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/EditorTuning+Generated.swift"
 "$BIN" --schema adjustment --target ts --out "$TS_OUT"
 "$BIN" --schema adjustment --target ts-tables --out "$TS_TABLES_OUT"
-"$BIN" --schema adjustment --target cs --out "src/windows/Maple.WinUI/Generated/AdjustmentFields.g.cs"
 "$BIN" --schema raster-recipe --target ts --out "src/maple/src/recipe.generated.ts"
 # Panorama stitch memory model (#5835): maple-pano refuses on it, the Apple merge sheet sizes the output with it.
 "$BIN" --schema pano-memory --target swift --out "src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/PanoMemory+Generated.swift"
@@ -130,7 +113,6 @@ TS_TABLES_OUT="src/web/projects/maple-editor/src/lib/generated/adjustment-tables
 "$BIN" --schema maple-id --target swift --out "src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/MapleIdDerivationVersion+Generated.swift"
 "$BIN" --schema maple-id --target ts --out "src/web/projects/maple-editor/src/lib/generated/maple-id-derivation-version.generated.ts"
 "$BIN" --schema filename --target swift --out "src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/FilenameVocabulary+Generated.swift"
-"$BIN" --schema filename --target cs --out "src/windows/Maple.WinUI/Generated/FilenameVocabulary.g.cs"
 
 "$BIN" --schema batch-transfer --target swift --out "src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/BatchTransfer+Generated.swift"
 "$BIN" --schema batch-transfer --target ts --out "src/web/projects/maple-editor/src/lib/generated/batch-transfer.generated.ts"
@@ -150,8 +132,7 @@ for local_mask_out in \
 	"rust:src/raw-pipeline/raw-gpu/src/generated/local_mask_wire.rs" \
 	"wgsl:src/raw-pipeline/raw-gpu/src/generated/local_mask_wire.wgsl" \
 	"swift:src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/LocalMaskWire+Generated.swift" \
-	"ts:src/web/projects/maple-editor/src/lib/generated/local-mask-wire.generated.ts" \
-	"cs:src/windows/Maple.WinUI/Generated/LocalMaskWire.g.cs"; do
+	"ts:src/web/projects/maple-editor/src/lib/generated/local-mask-wire.generated.ts"; do
 	"$BIN" --schema local-mask-wire --target "${local_mask_out%%:*}" --out "${local_mask_out#*:}"
 done
 
@@ -161,11 +142,9 @@ done
 
 "$BIN" --schema white-balance-presets --target swift --out "src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/WhiteBalancePresets+Generated.swift"
 "$BIN" --schema white-balance-presets --target ts --out "src/web/projects/maple-editor/src/lib/generated/white-balance-presets.generated.ts"
-"$BIN" --schema white-balance-presets --target cs --out "src/windows/Maple.WinUI/Generated/WhiteBalancePresets.g.cs"
 
 "$BIN" --schema export-recipe --target ts --out "src/web/projects/maple-editor/src/lib/generated/export-recipe.generated.ts"
 "$BIN" --schema export-recipe --target swift --out "src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/ExportRecipe+Generated.swift"
-"$BIN" --schema export-recipe --target cs --out "src/windows/Maple.WinUI/Generated/ExportRecipe.g.cs"
 
 # --- UI tokens (#606) -----------------------------------------------------
 
@@ -173,7 +152,6 @@ UI_SWIFT_OUT="src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/UITo
 UI_MAPLEUI_SWIFT_OUT="src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Generated/UITokens.swift"
 UI_TS_OUT="src/web/projects/maple-ui/src/lib/generated/ui-tokens.ts"
 UI_SCSS_OUT="src/web/projects/maple-ui/src/lib/generated/_ui-tokens.scss"
-UI_XAML_OUT="src/windows/Maple.WinUI/Themes/Tokens.xaml"
 
 "$BIN" --schema ui-tokens --target swift --out "$UI_SWIFT_OUT"
 # Second Swift emit (Maple UI design-system Apple phase, #3000 lineage):
@@ -184,7 +162,6 @@ UI_XAML_OUT="src/windows/Maple.WinUI/Themes/Tokens.xaml"
 "$BIN" --schema ui-tokens --target swift --out "$UI_MAPLEUI_SWIFT_OUT"
 "$BIN" --schema ui-tokens --target ts --out "$UI_TS_OUT"
 "$BIN" --schema ui-tokens --target scss --out "$UI_SCSS_OUT"
-"$BIN" --schema ui-tokens --target xaml --out "$UI_XAML_OUT"
 
 # --- Airport 2 design tokens ----------------------------------------------
 
@@ -226,16 +203,14 @@ python3 src/scripts/derive_agx_lut.py --wgsl "$AGX_WGSL_OUT"
 # --- Film catalog (epic #2683, Task 6) -------------------------------------
 # `raw_core::film_catalog::FILM_CATALOG` — the FilmCategory enum/union, the
 # FilmLookEntry shape, and the full 100-entry catalog — single-sourced to
-# Swift, TS and C# so no platform hand-maintains the id/name/category
+# Swift and TS so no platform hand-maintains the id/name/category
 # list independently of the ingested cube pack.
 
 FILM_SWIFT_OUT="src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/FilmCatalog+Generated.swift"
 FILM_TS_OUT="src/web/projects/maple-editor/src/lib/generated/film-catalog.generated.ts"
-FILM_CS_OUT="src/windows/Maple.WinUI/Generated/FilmCatalog.g.cs"
 
 "$BIN" --schema film-catalog --target swift --out "$FILM_SWIFT_OUT"
 "$BIN" --schema film-catalog --target ts --out "$FILM_TS_OUT"
-"$BIN" --schema film-catalog --target cs --out "$FILM_CS_OUT"
 "$BIN" --schema portra400 --target wgsl --out "src/raw-pipeline/raw-gpu/src/generated/portra400.wgsl"
 
 # --- Capability registry (#2430) ------------------------------------------
@@ -251,11 +226,10 @@ FILM_CS_OUT="src/windows/Maple.WinUI/Generated/FilmCatalog.g.cs"
 CAP_EVIDENCE_DIR="test-fixtures/qualification"
 CAP_SWIFT_OUT="src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/CapabilityRegistry+Generated.swift"
 CAP_TS_OUT="src/web/projects/maple-editor/src/lib/generated/capability-registry.generated.ts"
-CAP_CS_OUT="src/windows/Maple.WinUI/Generated/CapabilityRegistry.g.cs"
 CAP_MD_OUT="docs/capability-registry.md"
 CAP_JSON_OUT="docs/capability-registry.json"
 
-for target_out in "swift:$CAP_SWIFT_OUT" "ts:$CAP_TS_OUT" "cs:$CAP_CS_OUT" "md:$CAP_MD_OUT" "json:$CAP_JSON_OUT"; do
+for target_out in "swift:$CAP_SWIFT_OUT" "ts:$CAP_TS_OUT" "md:$CAP_MD_OUT" "json:$CAP_JSON_OUT"; do
 	"$BIN" --schema capability-registry --target "${target_out%%:*}" \
 		--evidence-dir "$CAP_EVIDENCE_DIR" --repo-root . --out "${target_out#*:}"
 done
@@ -270,11 +244,10 @@ done
 
 TIER_SWIFT_OUT="src/apple/Packages/MapleCore/Sources/MapleEditModel/Generated/CameraSupport+Generated.swift"
 TIER_TS_OUT="src/web/projects/maple-editor/src/lib/generated/camera-support.generated.ts"
-TIER_CS_OUT="src/windows/Maple.WinUI/Generated/CameraSupportRegistry.g.cs"
 TIER_MD_OUT="docs/camera-support.md"
 TIER_JSON_OUT="docs/camera-support.json"
 
-for target_out in "swift:$TIER_SWIFT_OUT" "ts:$TIER_TS_OUT" "cs:$TIER_CS_OUT" "md:$TIER_MD_OUT" "json:$TIER_JSON_OUT"; do
+for target_out in "swift:$TIER_SWIFT_OUT" "ts:$TIER_TS_OUT" "md:$TIER_MD_OUT" "json:$TIER_JSON_OUT"; do
 	"$BIN" --schema support-tiers --target "${target_out%%:*}" \
 		--evidence-dir "$CAP_EVIDENCE_DIR" --repo-root . --out "${target_out#*:}"
 done
@@ -287,20 +260,16 @@ echo "  - $UI_SWIFT_OUT"
 echo "  - $UI_MAPLEUI_SWIFT_OUT"
 echo "  - $UI_TS_OUT"
 echo "  - $UI_SCSS_OUT"
-echo "  - $UI_XAML_OUT"
 echo "  - $GPU_WGSL_OUT"
 echo "  - $COLOR_MATRICES_TS_OUT"
 echo "  - $AGX_WGSL_OUT"
 echo "  - $FILM_SWIFT_OUT"
 echo "  - $FILM_TS_OUT"
-echo "  - $FILM_CS_OUT"
 echo "  - $CAP_SWIFT_OUT"
 echo "  - $CAP_TS_OUT"
-echo "  - $CAP_CS_OUT"
 echo "  - $CAP_MD_OUT"
 echo "  - $CAP_JSON_OUT"
 echo "  - $TIER_SWIFT_OUT"
 echo "  - $TIER_TS_OUT"
-echo "  - $TIER_CS_OUT"
 echo "  - $TIER_MD_OUT"
 echo "  - $TIER_JSON_OUT"

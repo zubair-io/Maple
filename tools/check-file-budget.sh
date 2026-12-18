@@ -14,18 +14,13 @@
 # corresponding split ticket on the KTLO project, and the allowlist is
 # append-forbidden in CI (#114).
 #
-# Scope: *.rs *.swift *.ts *.tsx *.js *.py *.cs — source code only. Generated
+# Scope: *.rs *.swift *.ts *.tsx *.js *.py — source code only. Generated
 # dirs (node_modules/, target/, dist/, .angular/, pkg/, DerivedData/,
-# .build/, src/windows/*/bin/, src/windows/*/obj/), vendored upstream crate
+# .build/), vendored upstream crate
 # sources (raw-pipeline/vendor/, committed by `cargo vendor`, and
 # raw-pipeline/third_party/, the hand-maintained patched crate copies — neither
 # is our code),
-# and generated wasm bindings under raw-wasm/pkg/ are skipped. `.cs` (#2747)
-# lives entirely under src/windows today; `src/windows/*/bin|obj/` are
-# dotnet's own build-output dirs (already gitignored, `**/bin/` / `**/obj/`),
-# the C# counterparts of `target/`/`dist/` — scoped to src/windows rather
-# than a bare `*/bin/*`/`*/obj/*`, which would also swallow real source
-# under e.g. `raw-pipeline/maple-pano/src/bin/*.rs`.
+# and generated wasm bindings under raw-wasm/pkg/ are skipped.
 #
 # Usage:
 #   tools/check-file-budget.sh                 # scan the whole repo
@@ -110,13 +105,13 @@ collect_files() {
         */vendor/*|*/third_party/*|*/node_modules/*|*/target/*|*/dist/*|*/.git/*|*/.angular/*|*/.build/*|*/DerivedData/*|*/pkg/*) continue ;;
       esac
       case "$f" in
-        *.rs|*.swift|*.ts|*.tsx|*.js|*.py|*.cs) printf '%s\n' "$f" ;;
+        *.rs|*.swift|*.ts|*.tsx|*.js|*.py) printf '%s\n' "$f" ;;
       esac
     done
   else
     find "$REPO_ROOT" -type f \
       \( -name '*.rs' -o -name '*.swift' -o -name '*.ts' \
-         -o -name '*.tsx' -o -name '*.js' -o -name '*.py' -o -name '*.cs' \) \
+         -o -name '*.tsx' -o -name '*.js' -o -name '*.py' \) \
       -not -path '*/node_modules/*' \
       -not -path '*/target/*' \
       -not -path '*/vendor/*' \
@@ -128,8 +123,6 @@ collect_files() {
       -not -path '*/DerivedData/*' \
       -not -path '*/raw-wasm/pkg/*' \
       -not -path '*/pkg/*' \
-      -not -path '*/src/windows/*/bin/*' \
-      -not -path '*/src/windows/*/obj/*' \
       -not -path "$REPO_ROOT/.claude/*" \
       -print
   fi

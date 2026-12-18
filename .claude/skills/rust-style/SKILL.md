@@ -1,6 +1,6 @@
 ---
 name: rust-style
-description: Maple's Rust style rules, adapted from the Google Rust Style Guide (https://google.github.io/styleguide/rustguide.html). Applies to all Rust under src/raw-pipeline/ (raw-core, raw-gpu, raw-ffi, raw-wasm, raw-napi, maple-cli, maple-pano, codegen) or src/windows/.
+description: Maple's Rust style rules, adapted from the Google Rust Style Guide (https://google.github.io/styleguide/rustguide.html). Applies to all Rust under src/raw-pipeline/ (raw-core, raw-gpu, raw-ffi, raw-wasm, raw-napi, maple-cli, maple-pano, codegen) or src/desktop/.
 ---
 
 # Rust style for Maple

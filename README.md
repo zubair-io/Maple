@@ -7,7 +7,7 @@ A professional, non-destructive RAW photo editor and library by Just Maple. One 
 | **Maple** — macOS, iPadOS, iOS (Swift/SwiftUI)         | `src/apple/`   | `RawPipeline.xcframework` built from `raw-ffi` |
 | **Web app `maple-syrup`** — Maple Hosted, browser-only | `src/web/`     | `raw-wasm` (WebAssembly + WebGPU)              |
 | **`@justmaple/maple`** — the core for Node and Bun     | `src/maple/`   | `libraw_ffi` dylib via `bun:ffi`               |
-| **Windows shell** — Rust host + WinUI 3                | `src/windows/` | `raw-ffi` / `raw-gpu` linked directly          |
+| **Maple for Windows** — Rust shell drawn with GPUI     | `src/desktop/` | `raw-core` / `raw-gpu` as Rust crates          |
 
 The Maple server (Bun, Elysia, SQLite, Temporal) and its web app live in the GitLab repository `maple/just-maple`, which builds this repository's Rust core.
 
@@ -21,7 +21,7 @@ src/
   apple/          Xcode project, the universal Maple app target, local packages (MapleCore, MapleUI, MapleMCP)
   web/            Angular workspace: maple-syrup, maple-ui, maple-editor; Playwright e2e; Storybook
   maple/          @justmaple/maple npm package (the core for Node and Bun)
-  windows/        maple-windows crate + Maple.WinUI (C#) + tests
+  desktop/        The Windows app: Rust shell drawn with GPUI (also builds on Linux and macOS)
   cloudflare/     Hosted SSR Worker and Google Drive callback relay
   scripts/        Colour/pano/search harnesses, image-diff metrics
 tools/            File-size budget gates, codegen.sh, Maple UI contract check, calibration helpers

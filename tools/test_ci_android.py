@@ -85,7 +85,7 @@ class AndroidSelectionTests(unittest.TestCase):
         for path in (
             "docs/android.md",
             "src/apple/Maple/App.swift",
-            "src/windows/Maple.WinUI/App.xaml.cs",
+            "src/desktop/src/app.rs",
         ):
             with self.subTest(path=path):
                 self.assertNotIn("android", dependencies(path))

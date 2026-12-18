@@ -83,18 +83,8 @@ is_source_path() {
     */node_modules/* | */target/* | */vendor/* | */third_party/* | */dist/* | \
       */.angular/* | */.build/* | */DerivedData/* | */pkg/*) return 1 ;;
   esac
-  # `src/windows/*/bin|obj/` (#2747) are dotnet's own build-output dirs,
-  # gitignored via `**/bin/` / `**/obj/`, the C# counterparts of
-  # `target/`/`dist/` — scoped to src/windows (rather than a bare
-  # `*/bin/*`/`*/obj/*`, which would also swallow real source under e.g.
-  # `raw-pipeline/maple-pano/src/bin/*.rs`) since that's the only place
-  # `.cs` lives and paths here are always repo-root-relative already, so no
-  # separate bare-prefix form is needed the way `node_modules/*` needed one.
   case "$1" in
-    src/windows/*/bin/* | src/windows/*/obj/*) return 1 ;;
-  esac
-  case "$1" in
-    *.rs | *.swift | *.ts | *.tsx | *.js | *.py | *.cs) return 0 ;;
+    *.rs | *.swift | *.ts | *.tsx | *.js | *.py) return 0 ;;
     *) return 1 ;;
   esac
 }

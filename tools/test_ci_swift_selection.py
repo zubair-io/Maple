@@ -45,7 +45,7 @@ class SwiftSelectionTests(unittest.TestCase):
         outputs, _ = ci.classify_paths(
             [
                 ".github/swift-regressions/run.txt",
-                "src/windows/Maple.WinUI/App.xaml.cs",
+                "src/desktop/src/app.rs",
                 "src/android/app/build.gradle.kts",
             ]
         )
@@ -108,7 +108,7 @@ class SwiftSelectionTests(unittest.TestCase):
             "docs/design/maple-ui/components/slider.md",
             "README.md",
             "src/web/projects/maple-syrup/src/main.ts",
-            "src/windows/Maple.WinUI/App.xaml.cs",
+            "src/desktop/src/app.rs",
             "src/android/app/build.gradle.kts",
             "tools/release_handoff.py",
         ):

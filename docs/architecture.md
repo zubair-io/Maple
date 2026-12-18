@@ -1,6 +1,6 @@
 # Architecture
 
-Maple is a non-destructive RAW photo editor that ships as several apps sharing one image-processing engine. The engine is a Rust cargo workspace under `src/raw-pipeline/`; every app reaches it through a different binding — a static library inside an `.xcframework` for the Apple app, a WebAssembly module for the browser, a `bun:ffi` dynamic library for the server, and a Windows DLL for the WinUI shell. Photos always stay where the user put them: edits are written to `.xmp` sidecar files next to the originals, and everything else (thumbnails, previews, the server's library index) is derived data that can be deleted and rebuilt. On screen, every app runs the same two-phase render — an immediate viewport-resolution pass on each slider tick, then a debounced full-resolution refine — over a scene-referred, unbounded linear Rec.2020 working space that is compressed to display range exactly once, at the end of the chain.
+Maple is a non-destructive RAW photo editor that ships as several apps sharing one image-processing engine. The engine is a Rust cargo workspace under `src/raw-pipeline/`; every app reaches it through a different binding — a static library inside an `.xcframework` for the Apple app, a WebAssembly module for the browser, a `bun:ffi` dynamic library for the server, and plain Rust crates for the Windows app. Photos always stay where the user put them: edits are written to `.xmp` sidecar files next to the originals, and everything else (thumbnails, previews, the server's library index) is derived data that can be deleted and rebuilt. On screen, every app runs the same two-phase render — an immediate viewport-resolution pass on each slider tick, then a debounced full-resolution refine — over a scene-referred, unbounded linear Rec.2020 working space that is compressed to display range exactly once, at the end of the chain.
 
 ## Deploy units
 
@@ -12,11 +12,11 @@ Each row is something you build and ship separately.
 | **`maple`** — Self Hosted web UI   | `src/web/projects/maple/`        | `ng build maple`                                 | The Bun API; served _by_ it                                                    |
 | **`maple-syrup`** — Hosted web UI  | `src/web/projects/maple-syrup/`  | `ng build maple-syrup`                           | Nothing. Browser-only, no account, no database                                 |
 | **Maple API** (Self Hosted server) | `src/api/`                       | `bun src/index.ts`, Docker or systemd            | Nothing external; optionally Cloudflare R2, Nominatim, a describe model server |
-| **Maple.WinUI** (Windows)          | `src/windows/Maple.WinUI/`       | `dotnet build`, .NET 8 + WinUI 3                 | Local files via `raw_ffi.dll`                                                  |
+| **Maple for Windows**              | `src/desktop/`                   | `cargo build --release`, Rust + GPUI             | Local files; links `raw-core` and `raw-gpu` as crates                          |
 
 The two web apps are one codebase. Every component, shell, service, and the whole XMP pipeline live in the `maple-editor` Angular library; the apps differ only in which workspace provider they install — `provideSelfHostedWorkspace()` in `projects/maple/src/app/app.config.ts` versus `provideHostedWorkspace()` in `projects/maple-syrup/src/app/app.config.ts` — and in a handful of capability tokens (folder CRUD, batch rename) that only the server-backed app turns on. Self Hosted redirects `/` to `/browse`; Hosted's `/` is a landing page with "open a photo" / "open a folder" buttons backed by the File System Access API.
 
-`src/windows/` also contains `maple-windows`, a small Rust host crate (`src/windows/src/`) providing sidecar I/O and a folder watcher over `raw-core`, plus a `tauri.conf.json`. The shipping Windows UI is the WinUI 3 C# app, which P/Invokes `raw_ffi.dll` directly (`src/windows/Maple.WinUI/Native/RawFfi.cs`).
+The Windows app is `src/desktop/`, one Rust shell drawn with GPUI that links `raw-core` and `raw-gpu` directly and reads and writes sidecars through the `maple-sidecar` crate. The same crate builds on Linux and macOS, where it is tested but not released. See [windows](windows.md).
 
 The native Linux shell lives in `src/linux/`: Rust with eframe/egui
 on Wayland or X11. It links `raw-core` and `raw-gpu` directly, sharing its wgpu
@@ -50,7 +50,7 @@ How each app gets it:
 - **Apple** — `src/apple/scripts/build-xcframework.sh` compiles `raw-ffi` for `aarch64-apple-ios`, `aarch64-apple-ios-sim`, `aarch64-apple-darwin`, and `x86_64-apple-darwin` with `--features gpu` plus a pano feature (`pano` for macOS, `pano-ios` for the iOS slices, which link ONNX Runtime statically because the iOS sandbox blocks `dlopen`). It runs cbindgen, lipos the two macOS arches, and produces `src/apple/Frameworks/RawPipeline.xcframework`. `MapleCore`'s `Package.swift` consumes that as a `.binaryTarget`; `RawCoreBridge.swift` is the Swift side of the contract. The `.a` files and generated headers are gitignored (the static libs are too large for GitHub), so a fresh clone must run the script once before Xcode will link or SwiftPM can compile.
 - **Web** — `src/raw-pipeline/raw-wasm/build.sh` runs `wasm-pack build --target web --release --features gpu,parallel -Z build-std=panic_abort,std`. The `-Z build-std` is not optional: the crate needs the atomics / bulk-memory target features from `raw-wasm/.cargo/config.toml` for `wasm-bindgen-rayon` to link. The same script then builds `raw-wasm-canvas` into `pkg/canvas/` with no threading features, for the main thread's zoom model ([zoom](zoom.md#web)). `src/web/scripts/sync-raw-wasm.sh` copies the generated `pkg/` into `maple-editor`, where the render worker imports it. `pkg/` is gitignored.
 - **API** — `src/api/scripts/build-raw-ffi.sh` builds the same crate as a dylib into `src/api/native/`, loaded through `bun:ffi` by `src/api/src/ffi/raw_ffi.ts`. It is never `dlopen`'d in the HTTP process: decode runs in a pool of child processes (`src/api/src/ffi/ffi-pool.ts`, `ffi-child-worker.ts`) so a libraw segfault on a malformed RAW kills one child, which the pool respawns, instead of the server.
-- **Windows** — `src/windows/scripts/build-windows.sh` builds `raw-ffi --features gpu` for `x86_64-pc-windows-msvc`; the C# app declares `[DllImport("raw_ffi.dll")]` against it and mirrors the FFI structs field-for-field, with a startup `RawFfi.VerifyAbi()` size assertion.
+- **Windows** — the app in `src/desktop/` is Rust, so it depends on `raw-core` and `raw-gpu` as cargo path dependencies. There is no FFI boundary and no struct mirror to keep in step.
 
 Third-party crates are vendored under `src/raw-pipeline/vendor/` so the Apple and Windows builds work offline.
 
@@ -61,7 +61,7 @@ Details of the stages themselves are in [pipeline](pipeline.md); stitching is in
 Four layers, in decreasing order of authority.
 
 1. **Originals.** The RAW / JPEG / HEIF / video file on disk (or in PhotoKit, or on an SMB share). Never modified, never moved except by an explicit user action.
-2. **`.xmp` sidecars.** Every adjustment the user makes. Images use stem-swap (`IMG_1.ARW` → `IMG_1.xmp`); videos keep their extension (`clip.mov` → `clip.mov.xmp`). Unknown XML from other tools is preserved byte-for-byte on rewrite. The sidecar is the contract, and it has four independent implementations that must agree: Rust (`src/raw-pipeline/raw-core/src/xmp/`), Swift (`src/apple/Packages/MapleCore/Sources/MapleFormats/XMPSerialization*.swift`), TypeScript in the browser (`src/web/projects/maple-editor/src/lib/xmp/`), and C# on Windows (`src/windows/Maple.WinUI/Services/Xmp/`). The server has a narrower fifth writer (`src/api/src/xmp/`) that merges only metadata fields — keywords, ratings, colour labels — into an existing sidecar, reusing the web layer's pure encode helpers. See [xmp-canonical-format](xmp-canonical-format.md).
+2. **`.xmp` sidecars.** Every adjustment the user makes. Images use stem-swap (`IMG_1.ARW` → `IMG_1.xmp`); videos keep their extension (`clip.mov` → `clip.mov.xmp`). Unknown XML from other tools is preserved byte-for-byte on rewrite. The sidecar is the contract, and it has four independent implementations that must agree: Rust (`src/raw-pipeline/raw-core/src/xmp/`), Swift (`src/apple/Packages/MapleCore/Sources/MapleFormats/XMPSerialization*.swift`), TypeScript in the browser (`src/web/projects/maple-editor/src/lib/xmp/`), and the Rust `maple-sidecar` crate the Windows app writes through (`src/desktop/maple-sidecar/`). The server has a narrower fifth writer (`src/api/src/xmp/`) that merges only metadata fields — keywords, ratings, colour labels — into an existing sidecar, reusing the web layer's pure encode helpers. See [xmp-canonical-format](xmp-canonical-format.md).
 3. **`.maple/` folder cache.** A hidden directory created lazily inside each library folder, holding derived bytes: `<folder>/.maple/thumbs/<sha256-prefix16-of-filename>.avif`, `<folder>/.maple/previews/<filename>.<suffix>`, and `<folder>/.maple/trash/<relpath>` for soft-deleted files. Resolved by `src/api/src/fs/xmp.ts`. Deleting it costs only regeneration time.
 4. **The library database.** One SQLite file — named by `MAPLE_SQLITE_PATH`, default `./data/maple.sqlite` — holding the server's searchable index: one row per file, carrying EXIF, geocoded place, faces, description text, and per-stage progress. Explicitly non-authoritative: `src/api/src/db/schema.ts` says so in its header. Tables include `folders`, `assets`, `people`, `jobs`, `imports`, `indexer_queue`, `discover_frontier`, `asset_changes`, `mirror_queue`, and the auth set (`users`, `credentials`, `invites`, `refresh_tokens`, `challenges`). See [sqlite-schema](https://gitlab.lawrence.io/maple/just-maple/-/blob/main/docs/sqlite-schema.md).
 
@@ -107,11 +107,11 @@ Anything that appears in more than one language is generated, never hand-copied.
 | Schema                                      | Source in `raw-core`                                                    | Emitted to                                                                                                                                                                                                              |
 | ------------------------------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Adjustment model                            | `types::ADJUSTMENT_SCHEMA`                                              | Swift (`MapleCore/Sources/MapleEditModel/Generated/AdjustmentModel+Generated.swift`), TS (`maple-editor/src/lib/generated/adjustment-model.generated.ts`, `adjustment-tables.generated.ts`)                             |
-| UI tokens (colour, motion, radius, spacing) | `ui_tokens`                                                             | Swift ×2 (`MapleEditModel`, `MapleUI`), TS, SCSS, WinUI XAML (`Maple.WinUI/Themes/Tokens.xaml`)                                                                                                                         |
+| UI tokens (colour, motion, radius, spacing) | `ui_tokens`                                                             | Swift ×2 (`MapleEditModel`, `MapleUI`), TS, SCSS                                                                                                                                                                        |
 | Colour matrices                             | `color::{matrices, oklab}`                                              | WGSL (`raw-gpu/src/generated/color_matrices.wgsl`), TS                                                                                                                                                                  |
 | AgX coefficients                            | `src/scripts/derive_agx_lut.py`                                         | WGSL (`raw-gpu/src/generated/agx_coeffs.wgsl`)                                                                                                                                                                          |
 | Film catalog                                | `film_catalog::FILM_CATALOG`                                            | Swift, TS                                                                                                                                                                                                               |
-| Capability registry                         | `capability_registry` + `test-fixtures/qualification/*.json`            | Swift, TS, C# (`Maple.WinUI/Generated/CapabilityRegistry.g.cs`), `docs/capability-registry.{md,json}` — release state computed from evidence, see [testing](testing.md)                                                 |
+| Capability registry                         | `capability_registry` + `test-fixtures/qualification/*.json`            | Swift, TS, `docs/capability-registry.{md,json}` — release state computed from evidence, see [testing](testing.md)                                                                                                       |
 | Camera / lens support tiers                 | `support_tiers` + the bundled profile index + the same evidence records | Swift (`MapleCore/Sources/MapleEditModel/Generated/CameraSupport+Generated.swift`), TS (`maple-editor/src/lib/generated/camera-support.generated.ts`), `docs/camera-support.{md,json}` — tiers computed, never asserted |
 
 The C header for the Apple FFI is not generated here — cbindgen runs as part of `build-xcframework.sh`.
@@ -151,10 +151,10 @@ src/
     src/{routes,auth,db,fs,ffi,indexer,workers,enrichment,job-runner,...}
     native/                     libraw_ffi.{dylib,so}
     Dockerfile  docker-compose.yml  maple.service
-  windows/
-    Maple.WinUI/                WinUI 3 C# shell (Native/ = raw_ffi P/Invoke)
-    Maple.WinUI.Tests/          sidecar tests
-    src/                        maple-windows Rust host crate
+  desktop/
+    src/                        the Windows app: Rust shell drawn with GPUI
+    maple-sidecar/              sidecar read/write crate
+    installer/                  Inno Setup script
   cloudflare/                   thumbnail-cache Worker (npm/Node, not Bun)
   scripts/                      colour + pano harnesses, ΔE tooling, AgX derivation
 docs/                           this documentation set
@@ -194,8 +194,8 @@ cd src/api && bun install && bun run dev
 bun test
 ./src/api/scripts/build-raw-ffi.sh
 
-# Windows (on Windows, with MSVC + .NET 8)
-bash src/windows/scripts/build-windows.sh
+# Windows (on Windows, with MSVC)
+cargo build --release --manifest-path src/desktop/Cargo.toml --bin maple-desktop
 
 ```
 

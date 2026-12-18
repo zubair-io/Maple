@@ -15,7 +15,7 @@ SELECTOR_GATE = re.compile(r"needs\.changes\.outputs\.(\w+)")
 NARROWED_TREES = {
     "src/linux": "src/linux/src/main.rs",
     "src/cloudflare": "src/cloudflare/package.json",
-    "src/windows/scripts": "src/windows/scripts/build-windows.sh",
+    "src/desktop/scripts": "src/desktop/scripts/verify-native-architecture.ps1",
 }
 
 # A browser-editor PR: docs, the Hosted app, the shared library and the
@@ -133,7 +133,7 @@ class PathScenarioTests(unittest.TestCase):
         self.assert_raw_pipeline([unknown], True)
 
     def test_windows_change_runs_windows_without_gpu(self):
-        path = "src/windows/Maple.WinUI/App.xaml.cs"
+        path = "src/desktop/src/app.rs"
         self.assertEqual(self.selected([path]), {"windows"})
         self.assert_raw_pipeline([path], False)
 
@@ -153,7 +153,7 @@ class PathScenarioTests(unittest.TestCase):
             for tree in NARROWED_TREES
             if tree in text
         ]
-        self.assertIn("src/windows/scripts", {tree for *_, tree in readers})
+        self.assertIn("src/desktop/scripts", {tree for *_, tree in readers})
         for job, gates, tree in readers:
             with self.subTest(job=job, tree=tree):
                 self.assertLessEqual(gates, self.selected([NARROWED_TREES[tree]]))

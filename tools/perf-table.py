@@ -507,9 +507,8 @@ GAPS_SECTION = """## Platforms without a committed row yet
   `docs/apple.md` § "Build and test" for the `-destination 'platform=iOS
   Simulator,name=...'` invocation — recording a row is a matter of running it
   there and committing the resulting `test-fixtures/perf/apple-ios/<device-id>.json`.
-- **Windows.** No WinUI tick-qualification harness (#2587) writes this JSON
-  row shape yet. `docs/windows.md` documents the existing Windows test setup;
-  wiring its output into this format is separate follow-up work.
+- **Windows.** Nothing writes this JSON row shape for the Rust desktop app
+  yet. `docs/windows.md` documents the Windows test setup.
 - **Web (Chrome), on the 100 MP reference specifically.** The bounded folder-picker
   bridge and `src/web/e2e/production/raw-100mp.spec.ts` now exercise the exact
   `dji-mavic3pro-100mp.dng` through the production editor (#3669), validating its

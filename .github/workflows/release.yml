@@ -83,7 +83,7 @@ jobs:
 
       - name: Verify native payload architecture
         shell: pwsh
-        run: ./src/windows/scripts/verify-native-architecture.ps1 -Architecture '${{ matrix.arch }}' -Paths 'publish/Maple.exe'
+        run: ./src/desktop/scripts/verify-native-architecture.ps1 -Architecture '${{ matrix.arch }}' -Paths 'publish/Maple.exe'
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -118,7 +118,7 @@ jobs:
 
       - name: Verify downloaded payload architecture
         shell: pwsh
-        run: ./src/windows/scripts/verify-native-architecture.ps1 -Architecture '${{ matrix.arch }}' -Paths 'publish/Maple.exe'
+        run: ./src/desktop/scripts/verify-native-architecture.ps1 -Architecture '${{ matrix.arch }}' -Paths 'publish/Maple.exe'
 
       - name: Sign the app (Azure Trusted Signing)
         uses: azure/trusted-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82 # v2

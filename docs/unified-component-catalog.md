@@ -1,5 +1,7 @@
 # Unified Component Catalog
 
+> **Windows:** the Windows details here describe the WinUI app, which was removed in #6716. The Windows app is now the Rust desktop shell (`src/desktop`, see [windows.md](windows.md)). Restating this document for it is tracked in #6717.
+
 Maple UI is one design system implemented three times: as Angular components in `src/web/projects/maple-ui/src/lib/ui/`, as SwiftUI views in `src/apple/Packages/MapleUI/Sources/` (one module per tier: `MapleUIAtoms`, `MapleUIMolecules`, `MapleUITemplates`, `MapleUIOrganisms`, `MapleUIPages`, behind the `MapleUI` umbrella), and as WinUI controls in `src/windows/Maple.WinUI/MapleUI/`. Every element appears once here, under a design name, grouped by **what it is** rather than which product it came from. 164 elements are implemented somewhere. Windows carries nearly all of them. Web and Apple carry far fewer, because Maple keeps on those platforms only what its own apps use (§ Gaps, § Totals).
 
 Elements are grouped in dependency order: **atoms** depend on nothing, **molecules L1** are built only from atoms, **molecules L2** add earlier molecules, **templates** are regions with no content, **organisms** are built from molecules, and **pages** are a template plus organisms. The directory layout on all three platforms mirrors those tiers, and so do the gallery apps.

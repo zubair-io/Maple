@@ -1,5 +1,7 @@
 # XMP Canonical Format
 
+> **Windows:** the Windows details here describe the WinUI app, which was removed in #6716. The Windows app is now the Rust desktop shell (`src/desktop`, see [windows.md](windows.md)). Restating this document for it is tracked in #6717.
+
 Every edit a user makes in Maple is stored in a plain-text `.xmp` sidecar next to the original file — the original bytes are never touched. This document is the contract for those sidecars: exactly which bytes a Maple writer produces, which attribute names carry which slider, and what a reader must do with content it does not recognise. Five independent implementations must agree on it — Rust (`raw-core`, the render-side reader), Swift (Apple apps), TypeScript (Web and the Bun API), C# (the Windows shell), and the Linux shell's Rust writer — because a photo edited on a Mac, re-opened in a browser and then re-saved from Windows has to come back unchanged. Two of those writers (Swift and TypeScript) are held to a **byte-for-byte** golden document; the rest are held to a semantic round trip.
 
 The single rule everything else follows from: a sidecar Maple writes must be a fixed point. Parse it, serialize it again with nothing changed, and you get the identical bytes back — including the parts of the document Maple does not understand.

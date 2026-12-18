@@ -9,7 +9,7 @@ applies to the workspace that declares it:
 [patch.crates-io]
 rav1d = { path = "third_party/rav1d" }
 
-# src/windows/Cargo.toml  — the Windows host, its own workspace
+# src/desktop/Cargo.toml  — the Windows host, its own workspace
 [patch.crates-io]
 rav1d = { path = "../raw-pipeline/third_party/rav1d" }
 ```

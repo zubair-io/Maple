@@ -116,7 +116,7 @@ SIDECAR_CONTRACT_RECORDS = {
     ),
 }
 # Run only by the owning platform's jobs, unlike the shared scripts trees.
-PLATFORM_OWNED_SCRIPT_PREFIXES = ("src/android/", "src/windows/scripts/")
+PLATFORM_OWNED_SCRIPT_PREFIXES = ("src/android/", "src/desktop/scripts/")
 # A workflow edit selects the consumers whose jobs it defines, plus `ci`, which
 # runs the tests that parse every workflow file.
 WORKFLOW_CONSUMERS = {
@@ -259,16 +259,10 @@ def dependencies(path):
             else set()
         )
         return {"web"} | codegen | android | swift
-    if path.startswith("src/windows/"):
-        return (
-            {"windows"}
-            | codegen
-            | (
-                {"codegen"}
-                if path == "src/windows/Maple.WinUI/Themes/Tokens.xaml"
-                else set()
-            )
-        )
+    # windows.yml builds the desktop app on Windows; desktop.yml filters on the
+    # same tree for Linux and macOS.
+    if path.startswith("src/desktop/"):
+        return {"windows"}
     if path.startswith("src/apple/"):
         return {"codegen", "swift"}
     if path in CODEGEN_DOCS:
