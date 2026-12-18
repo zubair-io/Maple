@@ -39,6 +39,8 @@ const CURVE_STEPS: usize = 64;
 pub enum Held {
     Wheel(usize),
     Edge(Control),
+    /// The white balance pad, which shares the section's press-and-follow gesture.
+    Pad,
 }
 
 /// Where the panel last drew the parts a drag reads its position against.
@@ -47,6 +49,7 @@ pub struct Places {
     pub tracks: HashMap<Control, Bounds<Pixels>>,
     wheels: [Option<Bounds<Pixels>>; 4],
     strip: Option<Bounds<Pixels>>,
+    pub(super) pad: Option<Bounds<Pixels>>,
 }
 
 #[derive(Default)]
@@ -169,6 +172,12 @@ impl Browser {
                 let balance = editor.value(Control::GradeBalance).unwrap_or_default();
                 editor.set(control, edge_at(across, balance));
             }
+            Held::Pad => {
+                let Some(bounds) = places.pad else {
+                    return;
+                };
+                editor.drag_pad(bounds, position);
+            }
         }
         cx.notify();
     }
@@ -183,7 +192,7 @@ impl Browser {
                 let radius = f32::from(bounds.size.width) / 2.0;
                 f32::from(offset.x).hypot(f32::from(offset.y)) > radius
             }),
-            Held::Edge(_) => false,
+            Held::Edge(_) | Held::Pad => false,
         };
         if outside_wheel {
             return;
