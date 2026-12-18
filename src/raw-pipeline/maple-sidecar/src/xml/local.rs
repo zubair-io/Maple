@@ -1,12 +1,16 @@
-//! The local adjustments (masks): nested child elements in the shape raw-core's own
-//! serializer writes. A save that left the layers alone keeps their authored bytes. One
-//! that changed them rewrites the corrections Maple reads and keeps every other one
-//! where it stood: a Lightroom subject or sky mask has no Maple recipe, so the reader
-//! skips it and the writer must not drop it. Lightroom's `crs:PaintBasedCorrections` is
-//! not one of Maple's containers and is never touched.
+//! The local adjustments (masks) and the repair spots: nested child elements in the shape
+//! raw-core's own serializers write. A save that left a list alone keeps its authored
+//! bytes. One that changed it rewrites the corrections Maple reads and keeps every other
+//! one where it stood: a Lightroom subject mask has no Maple recipe and a Lightroom
+//! brushed repair is not a circle, so the reader skips them and the writer must not drop
+//! them. Lightroom's `crs:PaintBasedCorrections` is not one of Maple's containers and is
+//! never touched.
 use std::ops::Range;
 
-use raw_core::{types::adjustment::AdjustmentModel, xmp::serialize_local_adjustments};
+use raw_core::{
+    types::adjustment::AdjustmentModel,
+    xmp::{serialize_local_adjustments, serialize_retouch_areas},
+};
 use roxmltree::Node;
 
 use super::{
@@ -14,22 +18,39 @@ use super::{
     key, RDF,
 };
 
-const CONTAINERS: [&str; 4] = [
-    "crs:GradientBasedCorrections",
-    "crs:CircularGradientBasedCorrections",
-    "papp:BrushCorrections",
-    "crs:MaskGroupBasedCorrections",
+struct Family {
+    containers: &'static [&'static str],
+    count: fn(&AdjustmentModel) -> usize,
+    serialize: fn(&AdjustmentModel, &str) -> String,
+}
+
+const FAMILIES: [Family; 2] = [
+    Family {
+        containers: &[
+            "crs:GradientBasedCorrections",
+            "crs:CircularGradientBasedCorrections",
+            "papp:BrushCorrections",
+            "crs:MaskGroupBasedCorrections",
+        ],
+        count: |model| model.local_adjustments.len(),
+        serialize: serialize_local_adjustments,
+    },
+    Family {
+        containers: &["crs:RetouchAreas"],
+        count: |model| model.retouch_spots.len(),
+        serialize: serialize_retouch_areas,
+    },
 ];
 
 fn named(node: &Node<'_, '_>) -> Option<String> {
     key(node.tag_name().namespace(), node.tag_name().name())
 }
 
-/// Whether the reader makes a layer of the correction at `item`: the stack is one
+/// Whether the reader makes an entry of the correction at `item`: the list is one
 /// shorter without it.
-fn read(source: &str, item: &Range<usize>, layers: usize) -> bool {
+fn read(source: &str, item: &Range<usize>, family: &Family, entries: usize) -> bool {
     let without = [&source[..item.start], &source[item.end..]].concat();
-    super::parse(&without).map_or(true, |(model, _)| model.local_adjustments.len() != layers)
+    super::parse(&without).map_or(true, |(model, _)| (family.count)(&model) != entries)
 }
 
 /// `container`'s whole element in the serializer's output, and the corrections in it.
@@ -51,9 +72,30 @@ pub(super) fn changes(
     model: &AdjustmentModel,
     child_indent: &str,
 ) -> (Vec<(Range<usize>, String)>, Vec<String>) {
-    if model.local_adjustments == original.local_adjustments {
-        return Default::default();
-    }
+    let changed = [
+        model.local_adjustments != original.local_adjustments,
+        model.retouch_spots != original.retouch_spots,
+    ];
+    FAMILIES
+        .iter()
+        .zip(changed)
+        .filter(|(_, changed)| *changed)
+        .map(|(family, _)| rewritten(source, descriptions, original, model, child_indent, family))
+        .fold(Default::default(), |(mut edits, mut added), (more, new)| {
+            edits.extend(more);
+            added.extend(new);
+            (edits, added)
+        })
+}
+
+fn rewritten(
+    source: &str,
+    descriptions: &[Node<'_, '_>],
+    original: &AdjustmentModel,
+    model: &AdjustmentModel,
+    child_indent: &str,
+    family: &Family,
+) -> (Vec<(Range<usize>, String)>, Vec<String>) {
     let tag = descriptions
         .last()
         .and_then(|description| description.lookup_prefix(RDF))
@@ -63,16 +105,17 @@ pub(super) fn changes(
         text.replace("<rdf:", &format!("<{tag}"))
             .replace("</rdf:", &format!("</{tag}"))
     };
-    let serialized = serialize_local_adjustments(model, child_indent);
-    let layers = original.local_adjustments.len();
-    let mut pending: Vec<&str> = CONTAINERS.to_vec();
+    let serialized = (family.serialize)(model, child_indent);
+    let entries = (family.count)(original);
+    let mut pending: Vec<&str> = family.containers.to_vec();
     let mut edits = Vec::new();
     let elements = descriptions
         .iter()
         .flat_map(|description| description.children())
         .filter(|child| child.is_element());
     for element in elements {
-        let Some(name) = named(&element).filter(|name| CONTAINERS.contains(&name.as_str())) else {
+        let Some(name) = named(&element).filter(|name| family.containers.contains(&name.as_str()))
+        else {
             continue;
         };
         let sequence = element.children().find(|child| child.is_element());
@@ -84,7 +127,7 @@ pub(super) fn changes(
             .collect();
         let (ours, kept): (Vec<_>, Vec<_>) = items
             .into_iter()
-            .partition(|item| read(source, item, layers));
+            .partition(|item| read(source, item, family, entries));
         let Some(sequence) = sequence.filter(|_| !kept.is_empty()) else {
             edits.push((with_leading_space(source, element.range()), String::new()));
             continue;
