@@ -22,8 +22,8 @@ fn target() -> f32 {
     f32::from(raw_core::airport_tokens::AIRPORT_TARGET)
 }
 
-const TRACK_HEIGHT: f32 = 20.0;
-const THUMB: f32 = 12.0;
+pub(super) const TRACK_HEIGHT: f32 = 20.0;
+pub(super) const THUMB: f32 = 12.0;
 
 /// A slider row's inset from the panel edge: the panel's own, plus the group body's.
 pub(super) fn slider_inset() -> f32 {
@@ -224,9 +224,10 @@ impl Browser {
                     .child(caption("Adjustments"))
                     .child(reset_all),
             )
-            .child(match self.crop_toolbar(cx) {
-                Some(toolbar) => div().id("editor-crop-controls").child(toolbar),
-                None => div()
+            .child(match (self.crop_toolbar(cx), self.mask_panel(cx)) {
+                (Some(toolbar), _) => div().id("editor-crop-controls").child(toolbar),
+                (None, Some(masks)) => masks,
+                (None, None) => div()
                     .id("editor-sliders")
                     .flex_1()
                     .min_h_0()

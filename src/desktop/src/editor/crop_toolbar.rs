@@ -34,6 +34,7 @@ static TABULAR_DIGITS: LazyLock<FontFeatures> =
 impl Browser {
     pub(super) fn open_crop_tool(&mut self, cx: &mut Context<Self>) {
         if let Some(editor) = self.editor.as_mut() {
+            editor.close_masks();
             editor.open_crop();
             cx.notify();
         }
