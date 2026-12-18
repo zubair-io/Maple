@@ -185,6 +185,7 @@ mod scene_linear_chain_haze;
 pub use scene_linear_chain_haze::MapleHazeMap;
 // Multi-format developed export (#2584): the C-ABI shim over
 // raw_core::export (JPEG / 16-bit TIFF / PNG, ICC-tagged, long-edge cap).
+mod browse_query;
 mod export_file;
 mod export_recipe;
 mod preview_probe;
