@@ -11,6 +11,7 @@ use maple_gpu_preview::film;
 use maple_sidecar::SidecarStore;
 use raw_core::{
     export::{encode_pixels, render_export_pixels_with_film, ExportFormat, ExportOptions},
+    export_recipe::ExportRecipe,
     pipeline::{self, ExportDepth, RawInput},
     stages::imported_auto_wb,
     types::adjustment::AdjustmentModel,
@@ -89,12 +90,69 @@ pub(crate) struct Choices {
 }
 
 impl Choices {
+    /// These choices as a recipe another Maple can read. The folder is asked for at each
+    /// export, and a taken name stops that photo's export.
+    pub(crate) fn recipe(self, name: &str) -> ExportRecipe {
+        let options = self.options();
+        ExportRecipe {
+            name: name.trim().to_owned(),
+            format: match options.format {
+                ExportFormat::Tiff16 => "tiff",
+                ExportFormat::Png => "png",
+                _ => "jpeg",
+            }
+            .into(),
+            quality: self.format.has_quality().then_some(u32::from(self.quality)),
+            bit_depth: if options.format == ExportFormat::Tiff16 {
+                16
+            } else {
+                8
+            },
+            max_long_edge: options.max_long_edge,
+            output_profile: match options.target {
+                TargetPrimaries::P3 => "display-p3",
+                _ => "srgb",
+            }
+            .into(),
+            destination: "directory".into(),
+            overwrite_policy: "error".into(),
+            ..ExportRecipe::default()
+        }
+    }
+
     fn options(self) -> ExportOptions {
         ExportOptions {
             format: self.format.container(),
             quality: self.quality,
             target: self.format.primaries(),
             max_long_edge: (self.size == Size::Fit).then_some(FIT_EDGE),
+        }
+    }
+}
+
+/// What an export runs: the sheet's own choices, or a saved recipe.
+#[derive(Clone, Debug)]
+pub(crate) enum Plan {
+    Sheet(Choices),
+    Recipe(Box<ExportRecipe>),
+}
+
+impl Plan {
+    fn options(&self, folder: &Path) -> Result<ExportOptions, String> {
+        match self {
+            Self::Sheet(choices) => Ok(choices.options()),
+            Self::Recipe(recipe) => ExportRecipe {
+                destination: "directory".into(),
+                directory: Some(folder.to_string_lossy().into_owned()),
+                overwrite_policy: match recipe.overwrite_policy.as_str() {
+                    "skip" => "skip",
+                    "replace" => "replace",
+                    _ => "error",
+                }
+                .into(),
+                ..(**recipe).clone()
+            }
+            .options(),
         }
     }
 }
@@ -127,12 +185,11 @@ fn saved(photo: &Photo) -> Result<AdjustmentModel, String> {
 fn developed(
     source: &Source,
     model: &AdjustmentModel,
-    choices: Choices,
+    options: ExportOptions,
     cancel: &AtomicBool,
 ) -> Result<Vec<u8>, String> {
     let (model, film) = film::renderable(model)?;
     let lut = film.as_ref().map(|film| film.lut);
-    let options = choices.options();
     let (width, height, pixels) = match &source.raw {
         Some(raw) => {
             let model = imported_auto_wb::resolve(raw, &model, raw_core::CancelToken::new(cancel))
@@ -198,20 +255,55 @@ fn published(bytes: &[u8], folder: &Path, stem: &str, extension: &str) -> Result
     }
 }
 
-/// Develops one photo into `folder` and returns the new file. A cancel that arrives
-/// while it develops leaves no file behind.
+/// Writes `bytes` under the recipe's own name for the photo, as its policy says when the
+/// name is taken. A photo being exported is never replaced.
+fn placed(
+    bytes: &[u8],
+    folder: &Path,
+    name: &str,
+    policy: &str,
+    original: &Path,
+) -> Result<String, String> {
+    let written = |error: std::io::Error| error.to_string();
+    let target = folder.join(name);
+    let mut file = tempfile::NamedTempFile::new_in(folder).map_err(written)?;
+    file.write_all(bytes).map_err(written)?;
+    file.as_file().sync_all().map_err(written)?;
+    let same = |left: &Path, right: &Path| matches!((left.canonicalize(), right.canonicalize()), (Ok(left), Ok(right)) if left == right);
+    if policy == "replace" && !same(&target, original) {
+        return file
+            .persist(&target)
+            .map(|_| name.to_owned())
+            .map_err(|refused| refused.error.to_string());
+    }
+    file.persist_noclobber(&target)
+        .map(|_| name.to_owned())
+        .map_err(|refused| match refused.error.kind() {
+            std::io::ErrorKind::AlreadyExists if policy == "skip" => {
+                format!("Skipped: {name} is already there")
+            }
+            std::io::ErrorKind::AlreadyExists => format!("{name} is already there"),
+            _ => refused.error.to_string(),
+        })
+}
+
+/// Develops photo number `index` of an export into `folder` and returns the new file. A
+/// cancel that arrives while it develops leaves no file behind.
 pub(crate) fn export(
     job: &Job,
-    choices: Choices,
+    index: u64,
+    plan: &Plan,
     folder: &Path,
     cancel: &AtomicBool,
 ) -> Result<PathBuf, String> {
+    let options = plan.options(folder)?;
+    let extension = options.format.extension();
     let model = match &job.model {
         Some(model) => model.clone(),
         None => saved(&job.photo)?,
     };
     let source = Source::open(&job.photo)?;
-    let bytes = developed(&source, &model, choices, cancel)?;
+    let bytes = developed(&source, &model, options, cancel)?;
     if cancel.load(Ordering::Acquire) {
         return Err("Cancelled".into());
     }
@@ -222,8 +314,16 @@ pub(crate) fn export(
         .map(|stem| stem.to_string_lossy().into_owned())
         .filter(|stem| !stem.is_empty())
         .unwrap_or_else(|| "Photo".into());
-    let extension = choices.format.container().extension();
-    published(&bytes, folder, &stem, extension).map(|name| folder.join(name))
+    match plan {
+        Plan::Sheet(_) => published(&bytes, folder, &stem, extension),
+        Plan::Recipe(recipe) => {
+            let taken = crate::info::captured_at(&job.photo.path);
+            let name = recipe.filename(&stem, taken.as_deref(), index)?;
+            let policy = &recipe.overwrite_policy;
+            placed(&bytes, folder, &name, policy, &job.photo.path)
+        }
+    }
+    .map(|name| folder.join(name))
 }
 
 #[cfg(test)]
@@ -290,7 +390,7 @@ mod tests {
                 size,
                 quality: DEFAULT_QUALITY,
             };
-            let file = export(&job, choices, out.path(), &cancel).unwrap();
+            let file = export(&job, 0, &Plan::Sheet(choices), out.path(), &cancel).unwrap();
             (
                 file.file_name().unwrap().to_string_lossy().into_owned(),
                 image::image_dimensions(&file).unwrap(),
@@ -331,8 +431,66 @@ mod tests {
             size: Size::Fit,
             quality: DEFAULT_QUALITY,
         };
-        assert!(export(&job, choices, out.path(), &AtomicBool::new(true)).is_err());
+        let plan = Plan::Sheet(choices);
+        assert!(export(&job, 0, &plan, out.path(), &AtomicBool::new(true)).is_err());
         assert_eq!(std::fs::read_dir(out.path()).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn a_recipe_names_the_file_and_its_policy_decides_a_taken_name() {
+        let folder = tempfile::tempdir().unwrap();
+        let out = tempfile::tempdir().unwrap();
+        let job = Job {
+            photo: wide_png(folder.path()),
+            model: None,
+        };
+        let cancel = AtomicBool::new(false);
+        let choices = Choices {
+            format: Format::JpegP3,
+            size: Size::Fit,
+            quality: 80,
+        };
+        let recipe = ExportRecipe {
+            naming_template: "{original}-web.{ext}".into(),
+            ..choices.recipe(" Web ")
+        };
+        assert_eq!(recipe.name, "Web");
+        assert_eq!(
+            (recipe.quality, recipe.max_long_edge),
+            (Some(80), Some(2040))
+        );
+        assert_eq!(recipe.output_profile, "display-p3");
+        let run = |recipe: &ExportRecipe| {
+            let plan = Plan::Recipe(Box::new(recipe.clone()));
+            export(&job, 0, &plan, out.path(), &cancel)
+        };
+        let file = run(&recipe).unwrap();
+        assert_eq!(file.file_name().unwrap(), "wide-web.jpg");
+        assert_eq!(image::image_dimensions(&file).unwrap(), (2040, 510));
+        assert_eq!(run(&recipe).unwrap_err(), "wide-web.jpg is already there");
+        let skipping = ExportRecipe {
+            overwrite_policy: "skip".into(),
+            ..recipe.clone()
+        };
+        assert!(run(&skipping).unwrap_err().starts_with("Skipped"));
+        std::fs::write(&file, b"old").unwrap();
+        let replacing = ExportRecipe {
+            overwrite_policy: "replace".into(),
+            ..recipe.clone()
+        };
+        run(&replacing).unwrap();
+        assert!(std::fs::metadata(&file).unwrap().len() > 3);
+        assert_eq!(std::fs::read_dir(out.path()).unwrap().count(), 1);
+
+        let onto_itself = ExportRecipe {
+            format: "png".into(),
+            quality: None,
+            naming_template: "{original}.{ext}".into(),
+            ..replacing
+        };
+        let plan = Plan::Recipe(Box::new(onto_itself));
+        let refused = export(&job, 0, &plan, folder.path(), &cancel).unwrap_err();
+        assert_eq!(refused, "wide.png is already there");
     }
 
     #[test]
