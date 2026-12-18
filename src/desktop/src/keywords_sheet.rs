@@ -1,5 +1,6 @@
-//! The Keywords sheet for the checked photos: what they carry, which to take off, and
-//! what to add. Nothing is written until Apply.
+//! The Metadata sheet for the checked photos: their title, creator, caption and
+//! copyright, the keywords they carry, which to take off, and what to add. Nothing is
+//! written until Apply.
 use std::collections::BTreeSet;
 
 use gpui::{
@@ -17,13 +18,16 @@ use crate::{
     theme,
 };
 
-pub(crate) const LABEL: &str = "Keywords\u{2026}";
+mod texts;
+
+pub(crate) const LABEL: &str = "Metadata\u{2026}";
 
 pub(crate) struct Keywords {
     photos: Vec<Photo>,
     /// None while the sidecars are being read.
     carried: Option<Vec<Tally>>,
     unread: usize,
+    texts: texts::Fields,
     field: Entity<TextField>,
     added: Vec<String>,
     removed: BTreeSet<String>,
@@ -92,10 +96,17 @@ impl Browser {
         let reading = cx.spawn(async move |this, cx| {
             let lists = reading.await;
             let _ = this.update(cx, |this, cx| {
+                let unread = lists.iter().filter(|list| list.is_err()).count();
+                let (words, texts): (Vec<_>, Vec<_>) = lists
+                    .into_iter()
+                    .flatten()
+                    .map(|carried| (carried.words, carried.texts))
+                    .unzip();
+                let fields = this.text_fields(&texts, cx);
                 if let Some(keywords) = this.grid_menu.keywords.as_mut() {
-                    keywords.unread = lists.iter().filter(|list| list.is_err()).count();
-                    let read: Vec<Vec<String>> = lists.into_iter().flatten().collect();
-                    keywords.carried = Some(tally(&read));
+                    keywords.unread = unread;
+                    keywords.texts = fields;
+                    keywords.carried = Some(tally(&words));
                     cx.notify();
                 }
             });
@@ -104,6 +115,7 @@ impl Browser {
             photos,
             carried: None,
             unread: 0,
+            texts: texts::Fields::default(),
             field,
             added: Vec::new(),
             removed: BTreeSet::new(),
@@ -163,15 +175,18 @@ impl Browser {
         };
         let added = keywords.adding(cx);
         let removed = keywords.removed.clone();
+        let texts = keywords.texts.changes(cx);
         let idle = keywords.carried.is_some() && !keywords.busy() && keywords.failures.is_none();
-        if !idle || (added.is_empty() && removed.is_empty()) {
+        if !idle || (added.is_empty() && removed.is_empty() && texts.is_empty()) {
             return;
         }
         let photos = keywords.photos.clone();
         let writing = cx.background_executor().spawn(async move {
             photos
                 .iter()
-                .map(|photo| write(photo, &added, &removed).map_err(|it| (photo.name.clone(), it)))
+                .map(|photo| {
+                    write(photo, &added, &removed, &texts).map_err(|it| (photo.name.clone(), it))
+                })
                 .collect::<Vec<_>>()
         });
         let applying = cx.spawn_in(window, async move |this, cx| {
@@ -247,7 +262,7 @@ impl Browser {
                 .collect();
             return Some(
                 overlays::sheet(
-                    "Keywords Not Saved".into(),
+                    "Metadata Not Saved".into(),
                     "The other photos were updated.".into(),
                     rows,
                     theme,
@@ -317,16 +332,21 @@ impl Browser {
             .flex_col()
             .gap(px(theme::space(2)))
             .on_action(cx.listener(|this, _: &Submit, window, cx| this.submit_keywords(window, cx)))
-            .child(heading("On these photos (click one to remove it)".into()))
+            .children(self.text_rows(&keywords.texts))
+            .child(heading(
+                "Keywords on these photos (click one to remove it)".into(),
+            ))
             .child(carried)
             .children(unread)
-            .child(heading("Add".into()))
+            .child(heading("Add keywords".into()))
             .child(keywords.field.clone())
             .when(!keywords.added.is_empty(), |form| form.child(added))
             .into_any_element();
-        let changes = !keywords.adding(cx).is_empty() || !keywords.removed.is_empty();
+        let changes = !keywords.adding(cx).is_empty()
+            || !keywords.removed.is_empty()
+            || !keywords.texts.changes(cx).is_empty();
         let asked = Dialog {
-            title: format!("Keywords for {}", count_label(total)).into(),
+            title: format!("Metadata for {}", count_label(total)).into(),
             message: SharedString::default(),
             field: Some(form),
             action: "Apply".into(),

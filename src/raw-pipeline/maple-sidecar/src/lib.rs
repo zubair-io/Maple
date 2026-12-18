@@ -5,6 +5,7 @@
 pub mod controls;
 pub mod white_balance;
 mod xml;
+pub use xml::texts::TextField;
 
 use std::fs;
 use std::io::Write;
@@ -156,6 +157,20 @@ impl SidecarDocument {
     pub fn set_keywords(&mut self, keywords: &[String]) -> Result<(), SidecarError> {
         let current = self.serialize()?;
         self.source = Some(xml::keywords::write(&current, keywords)?);
+        Ok(())
+    }
+
+    /// The photo's title, creator, caption or copyright; none when it has none.
+    pub fn text(&self, field: TextField) -> Result<Option<String>, SidecarError> {
+        self.source
+            .as_deref()
+            .map_or(Ok(None), |source| xml::texts::read(source, field))
+    }
+
+    /// Replaces that text; blank removes it.
+    pub fn set_text(&mut self, field: TextField, text: &str) -> Result<(), SidecarError> {
+        let current = self.serialize()?;
+        self.source = Some(xml::texts::write(&current, field, text)?);
         Ok(())
     }
 }
