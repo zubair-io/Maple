@@ -5,7 +5,7 @@ use maple_sidecar::Flag;
 
 use crate::{app::Browser, culling::Change};
 
-fn photos(count: usize) -> String {
+pub(crate) fn photos(count: usize) -> String {
     match count {
         1 => "1 photo".to_owned(),
         many => format!("{many} photos"),

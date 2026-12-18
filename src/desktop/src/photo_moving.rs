@@ -313,6 +313,18 @@ impl Browser {
             .filter(|(_, outcome)| batch.transfer == Transfer::Move && *outcome == Outcome::Done)
             .map(|(photo, _)| photo.clone())
             .collect();
+        let said = crate::announce::finished(
+            match batch.transfer {
+                Transfer::Move => "Moved",
+                Transfer::Copy => "Copied",
+            },
+            batch.succeeded(),
+            batch
+                .lines
+                .iter()
+                .filter(|(_, outcome)| matches!(outcome, Outcome::Failed(_)))
+                .count(),
+        );
         if batch.succeeded() == batch.lines.len() {
             self.grid_menu.moving.batch = None;
         } else {
@@ -332,6 +344,7 @@ impl Browser {
                 self.show(mode, cx);
             }
         }
+        self.announce(said);
         cx.notify();
     }
 

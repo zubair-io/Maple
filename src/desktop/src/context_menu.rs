@@ -294,6 +294,7 @@ impl Browser {
         let leaving: HashSet<&std::path::Path> =
             targets.iter().map(|(path, _)| path.as_path()).collect();
         let next = self.neighbour_of(&leaving);
+        let asked = leaving.len();
         let mode = match self.mode {
             Mode::Edit => Mode::Preview,
             mode => mode,
@@ -311,6 +312,11 @@ impl Browser {
             }
             let _ = this.update_in(cx, |this, window, cx| {
                 this.grid_menu.trashing = None;
+                this.announce(match outcome.failures.len() {
+                    0 => format!("{} moved to the trash", crate::announce::photos(asked)),
+                    1 => "1 file could not be moved to the trash".to_owned(),
+                    stayed => format!("{stayed} files could not be moved to the trash"),
+                });
                 if !outcome.trashed.is_empty() && this.folder.as_deref() == Some(&*folder) {
                     this.open(&folder, window, cx);
                     let landed = next

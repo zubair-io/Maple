@@ -147,6 +147,13 @@ impl Browser {
                     .as_ref()
                     .ok()
                     .and_then(|written| written.parent().map(PathBuf::from));
+                this.announce(match &result {
+                    Ok(written) => {
+                        let name = written.file_name().unwrap_or_default().to_string_lossy();
+                        format!("Panorama saved as {name}")
+                    }
+                    Err(error) => format!("The panorama was not made: {error}"),
+                });
                 if let Some(merging) = this.grid_menu.panorama.as_mut() {
                     merging.running = None;
                     merging.result = Some(result);
