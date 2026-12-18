@@ -28,6 +28,7 @@ fn dock_glyph(group: Group) -> &'static str {
         Group::Color | Group::Hsl => "palette",
         Group::Effects | Group::Grade => "auto_awesome",
         Group::Detail | Group::Film => "camera",
+        Group::Lens => "photo_camera",
     }
 }
 
@@ -109,7 +110,8 @@ impl Browser {
                     .child(circle)
                     .child(label)
             };
-        let items = GROUPS.iter().map(|&group| {
+        let lens = editor_state.lens_corrections().then_some(Group::Lens);
+        let items = GROUPS.into_iter().chain(lens).map(|group| {
             item(
                 SharedString::from(format!("editor-tool-{}", group_name(group))),
                 group_name(group),

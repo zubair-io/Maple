@@ -139,9 +139,11 @@ impl Browser {
                     .into_iter()
                     .flatten()
                     .flatten();
-                let kernel = (control == Control::SharpenAmount)
-                    .then(|| self.demosaic_row(cx))
-                    .flatten();
+                let kernel = match control {
+                    Control::SharpenAmount => self.demosaic_row(cx),
+                    Control::LensDistortion => self.lens_row(cx),
+                    _ => None,
+                };
                 tools
                     .chain(kernel)
                     .chain([self.slider(control, control.label().into(), cx)])

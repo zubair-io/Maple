@@ -4,7 +4,8 @@ use super::{
 use crate::controls::Control;
 use crate::{ColorLabel, Culling, Flag, SidecarError};
 use raw_core::types::adjustment::{
-    AdjustmentModel, Crop, DemosaicChoice, Profile, ToneCurveMode, WbScaleVersion, WbSource,
+    AdjustmentModel, Crop, DemosaicChoice, LensProfileEnable, Profile, ToneCurveMode,
+    WbScaleVersion, WbSource,
 };
 use roxmltree::Document;
 use std::collections::BTreeMap;
@@ -210,6 +211,9 @@ fn attributes(
     if model.tone_curve_mode == ToneCurveMode::RatioPreserving {
         attrs.insert("papp:ToneCurveMode".into(), "RatioPreserving".into());
     }
+    if model.lens_profile_enable == LensProfileEnable::Off {
+        attrs.insert("crs:LensProfileEnable".into(), "0".into());
+    }
     if let Some(kernel) = demosaic_word(model.demosaic) {
         attrs.insert("papp:Demosaic".into(), kernel.into());
     }
@@ -301,6 +305,7 @@ fn owned(key: &str, authored_wb: bool) -> bool {
             "papp:AutoExposure"
                 | "papp:ToneCurveMode"
                 | "papp:Demosaic"
+                | "crs:LensProfileEnable"
                 | "papp:Profile"
                 | "papp:FilmLook"
                 | "papp:FilmGrain"

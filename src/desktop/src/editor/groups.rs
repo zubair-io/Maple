@@ -25,6 +25,7 @@ pub fn group_name(group: Group) -> &'static str {
         Group::Hsl => "HSL",
         Group::Grade => "Color Grading",
         Group::Curve => "Tone Curve",
+        Group::Lens => "Lens",
     }
 }
 
