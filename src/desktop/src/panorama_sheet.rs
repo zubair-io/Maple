@@ -13,13 +13,16 @@ use std::{
 };
 
 use gpui::{
-    accesskit::Role, div, img, prelude::*, px, AnyElement, Context, ImageSource, RenderImage,
-    SharedString, Task, Window,
+    accesskit::Role, div, prelude::*, px, AnyElement, Context, RenderImage, SharedString, Task,
+    Window,
 };
 use maple_pano::{
     ba::RetentionPolicy,
+    seam::SeamRegion,
     stitch::{SolvedAlignment, StrategyRequest},
 };
+
+mod seams;
 
 use crate::{
     app::{free, Browser, Mode},
@@ -33,7 +36,7 @@ pub(crate) const LABEL: &str = "Merge to Panorama\u{2026}";
 const STACK: usize = 64 * 1024 * 1024;
 const TICK: Duration = Duration::from_millis(200);
 /// The room the preview is fitted into.
-const PREVIEW_BOX: (f32, f32) = (400.0, 200.0);
+const PREVIEW_BOX: (f32, f32) = (384.0, 192.0);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum Job {
@@ -50,8 +53,11 @@ struct Shown {
     image: Arc<RenderImage>,
     size: (u32, u32),
     full: (u32, u32),
-    /// The choices this preview was built with.
+    /// Whether the frames were laid out as a mosaic.
+    tile: bool,
+    /// The choices and seam regions this preview was built with.
     choices: Choices,
+    regions: Vec<SeamRegion>,
 }
 
 pub(crate) struct Merging {
@@ -66,6 +72,7 @@ pub(crate) struct Merging {
     alignment: Option<Arc<SolvedAlignment>>,
     /// Why the last preview could not be built.
     refused: Option<String>,
+    seams: seams::Seams,
     result: Option<Result<PathBuf, String>>,
 }
 
@@ -94,14 +101,16 @@ fn progress(reached: u64, stopping: bool) -> String {
     format!("{stage} {}%", (reached & 0xFFFF_FFFF) / 10)
 }
 
-fn outlook(shown: &Shown, choices: Choices) -> String {
-    if shown.choices == choices {
+fn outlook(shown: &Shown, choices: Choices, regions: &[SeamRegion]) -> String {
+    if shown.choices != choices {
+        "The options changed since this preview was built.".to_owned()
+    } else if shown.regions != regions {
+        "The seam regions changed since this preview was built.".to_owned()
+    } else {
         format!(
             "The merged panorama will be about {} \u{00d7} {} pixels.",
             shown.full.0, shown.full.1
         )
-    } else {
-        "The options changed since this preview was built.".to_owned()
     }
 }
 
@@ -142,6 +151,7 @@ impl Browser {
             preview: None,
             alignment: None,
             refused: None,
+            seams: seams::Seams::new(&self.theme, cx),
             result: None,
         });
         cx.notify();
@@ -168,7 +178,7 @@ impl Browser {
     fn adopt_preview(
         &mut self,
         built: Result<Previewed, String>,
-        choices: Choices,
+        (choices, regions): (Choices, Vec<SeamRegion>),
         window: &mut Window,
     ) {
         let Some(merging) = self.grid_menu.panorama.as_mut() else {
@@ -189,11 +199,14 @@ impl Browser {
             return;
         };
         merging.alignment = Some(Arc::new(built.alignment));
+        merging.seams.follow_preview(built.size);
         let previous = merging.preview.replace(Shown {
             image,
             size: built.size,
             full: built.full,
+            tile: built.tile,
             choices,
+            regions,
         });
         free(window, previous.map(|it| it.image));
         self.announce("Panorama preview ready".to_owned());
@@ -209,6 +222,8 @@ impl Browser {
         let (frames, choices) = (merging.frames.clone(), merging.choices);
         let (cancel, reached) = (merging.cancel.clone(), merging.reached.clone());
         let offered = merging.alignment.clone();
+        let seams = merging.seams.request();
+        let regions = merging.seams.regions().to_vec();
         let (send, mut done) = futures::channel::oneshot::channel();
         // The solver recurses deeper than a pool thread's stack allows.
         let spawned = std::thread::Builder::new()
@@ -220,10 +235,10 @@ impl Browser {
                 let offered = offered.as_deref();
                 let _ = send.send(match job {
                     Job::Preview => Outcome::Previewed(Box::new(preview(
-                        &frames, choices, offered, report, &cancel,
+                        &frames, choices, seams, offered, report, &cancel,
                     ))),
                     Job::Merge => {
-                        Outcome::Merged(stitch(&frames, choices, offered, report, &cancel))
+                        Outcome::Merged(stitch(&frames, choices, seams, offered, report, &cancel))
                     }
                 });
             });
@@ -254,7 +269,7 @@ impl Browser {
                 let result = match result {
                     Outcome::Merged(result) => result,
                     Outcome::Previewed(built) => {
-                        this.adopt_preview(*built, choices, window);
+                        this.adopt_preview(*built, (choices, regions), window);
                         cx.notify();
                         return;
                     }
@@ -289,7 +304,11 @@ impl Browser {
 
     fn set_panorama(&mut self, change: impl FnOnce(&mut Choices), cx: &mut Context<Self>) {
         if let Some(merging) = self.grid_menu.panorama.as_mut().filter(|it| !it.busy()) {
+            let before = merging.choices;
             change(&mut merging.choices);
+            if merging.choices != before {
+                merging.seams.clear();
+            }
         }
         cx.notify();
     }
@@ -356,29 +375,11 @@ impl Browser {
         .into();
         let busy = merging.busy();
         let previewing = matches!(merging.running, Some((Job::Preview, _)));
-        let shown = merging.preview.as_ref().map(|shown| {
-            let (width, height) = fitted(shown.size);
-            div()
-                .flex()
-                .flex_col()
-                .items_center()
-                .gap(px(4.0))
-                .child(
-                    img(ImageSource::Render(shown.image.clone()))
-                        .id("panorama-preview")
-                        .role(Role::Image)
-                        .aria_label("Panorama preview")
-                        .w(px(width))
-                        .h(px(height))
-                        .rounded(px(theme::radius("control"))),
-                )
-                .child(
-                    div()
-                        .text_size(px(12.0))
-                        .text_color(muted)
-                        .child(outlook(shown, choices)),
-                )
-        });
+        let shown = merging
+            .preview
+            .is_some()
+            .then(|| self.seam_preview(merging, cx));
+        let regions = self.seam_section(merging, cx);
         let refused = merging.refused.clone().map(|error| {
             div()
                 .text_size(px(12.0))
@@ -417,6 +418,7 @@ impl Browser {
             .children(shown)
             .children(refused)
             .children(build)
+            .child(regions)
             .children(busy.then(|| {
                 let line = progress(reached, stopping);
                 div()
@@ -503,9 +505,9 @@ mod tests {
 
     #[test]
     fn a_preview_fits_its_box_whatever_its_shape() {
-        assert_eq!(fitted((2048, 512)), (400.0, 100.0));
-        assert_eq!(fitted((1000, 2000)), (100.0, 200.0));
-        assert_eq!(fitted((0, 0)), (200.0, 200.0));
+        assert_eq!(fitted((2048, 512)), (384.0, 96.0));
+        assert_eq!(fitted((1000, 2000)), (96.0, 192.0));
+        assert_eq!(fitted((0, 0)), (192.0, 192.0));
     }
 
     #[test]
