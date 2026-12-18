@@ -21,8 +21,8 @@
 //     suppresses the single-select outline. Matches BrowseGrid's original
 //     multi-select chrome exactly.
 
-import MapleLibrary
 import MapleCanvasUI
+import MapleLibrary
 import MapleTheme
 import MapleUI
 import SwiftUI
@@ -139,6 +139,11 @@ public struct PhotoThumbnailCell: View {
     return "Double tap to \(checked ? "deselect" : "select")"
   }
 
+  /// A rejected photo goes quiet in the desktop grid, as in the design.
+  private var isQuietReject: Bool {
+    item.overlays.style == .desktop && item.overlays.flag == .reject
+  }
+
   // MARK: Body
 
   public var body: some View {
@@ -147,7 +152,7 @@ public struct PhotoThumbnailCell: View {
       image: shownBitmap ?? hotImage,
       displayMode: displayMode
     )
-    .opacity(item.overlays.hidden ? 0.4 : 1.0)
+    .opacity(item.overlays.hidden ? 0.4 : (isQuietReject ? AirportTokens.ink4 : 1.0))
     .overlay {
       GridCellOverlayView(overlays: item.overlays)
     }
@@ -306,10 +311,9 @@ private struct GridCellOverlayView: View {
 
   // MARK: Desktop badge layout (iPad / Mac)
 
-  /// Rating/flag row at bottom-leading, via MapleUI's read-only
-  /// `MuiRatingFlags` (Maple UI adoption epic #3019, MA4) — replaces the
-  /// hand-rolled `FlagBadge` + `StarView` pair this cell used to compose
-  /// directly (`LibraryCell.badgeOverlay(.desktop)`'s original shape).
+  /// The Airport tile mark (#6699): a pick flag or reject glyph, then a
+  /// star and the rating's number, in over-photo ink at the bottom-leading
+  /// corner. A tile with neither carries no mark.
   @ViewBuilder
   private var desktopBadges: some View {
     let stars = overlays.rating
@@ -318,12 +322,22 @@ private struct GridCellOverlayView: View {
     if flag != .none || stars > 0 {
       ZStack(alignment: .bottomLeading) {
         Color.clear
-        MuiRatingFlags(
-          rating: .constant(stars),
-          flag: .constant(RatingFlagsRow.muiFlag(for: flag)),
-          readonly: true
-        )
-        .padding(4)
+        HStack(spacing: AirportTokens.space[0]) {
+          switch flag {
+          case .pick: MuiIcon(name: "flag", size: .xs)
+          case .reject: MuiIcon(name: "block", size: .xs)
+          case .none: EmptyView()
+          }
+          if stars > 0 {
+            MuiIcon(name: "star", size: .xs)
+            Text("\(stars)")
+              .font(MuiTokens.airportFont(AirportTokens.Typography.label))
+          }
+        }
+        .foregroundStyle(MuiTokens.overPhotoInk)
+        .shadow(color: MuiTokens.overPhotoPlate, radius: 2, y: 1)
+        .padding(AirportTokens.space[1])
+        .accessibilityHidden(true)
       }
     }
   }
