@@ -265,6 +265,19 @@ class WorkflowTests(unittest.TestCase):
             jobs["publish-release"]["needs"], ["windows-app", "mac-recovery"]
         )
 
+    def test_store_bundle_holds_no_secrets_and_only_stable_tags_submit(self):
+        jobs = workflow("release")["jobs"]
+        package = jobs["windows-store-package"]
+        submit = jobs["windows-store-submit"]
+        self.assertEqual(package["needs"], ["windows-build"])
+        self.assertNotIn("secrets.", str(package))
+        self.assertNotIn("environment", package)
+        self.assertEqual(submit["needs"], ["windows-store-package"])
+        self.assertEqual(submit["environment"], "microsoft-store")
+        for clause in ("github.ref_type == 'tag'", "!contains(github.ref_name, '-')"):
+            self.assertIn(clause, submit["if"])
+        self.assertNotIn("windows-store-submit", jobs["publish-release"]["needs"])
+
     def test_selection_outputs_reach_callers(self):
         config = workflow("ci-changes")
         # PyYAML's YAML 1.1 loader interprets the unquoted Actions 'on' as True.

@@ -21,7 +21,7 @@ There is no FFI boundary on Windows. The app calls `raw-core` and `raw-gpu` as R
 
 ## File Explorer integration
 
-- **Open with.** At launch the app registers a per-user ProgID (`Maple.Exposure.Image`) and adds it to `OpenWithProgids` for each photo extension it opens, so Maple appears in Explorer's "Open with" list. The uninstaller removes the key. Opening a photo that way starts Maple on that photo's folder with the photo selected.
+- **Open with.** At launch the installed app registers a per-user ProgID (`Maple.Exposure.Image`) and adds it to `OpenWithProgids` for each photo extension it opens, so Maple appears in Explorer's "Open with" list. The uninstaller removes the key. The Microsoft Store package skips that registration, because a packaged app's registry writes never reach Explorer; its manifest declares the same extensions instead, and a unit test keeps the two lists equal. Opening a photo that way starts Maple on that photo's folder with the photo selected.
 - **Drop in.** A folder dropped on the window opens it; a photo dropped on the window opens its folder on that photo.
 - **Drag out.** Dragging photos out of the grid hands Explorer the files with their sidecars, as a copy (`src/desktop/src/drag_out.rs`).
 - **Show in Explorer** and **Move to Trash** (the Recycle Bin, with Maple's own `.maple/trash` as the fallback on a volume that has none).
@@ -60,7 +60,7 @@ The crate pins Rust 1.100.1 in its own `rust-toolchain.toml`, because GPUI follo
 
 ## CI
 
-`.github/workflows/windows.yml` runs on x64 (`windows-latest`) and arm64 (`windows-11-arm`). Each architecture checks formatting, runs clippy with warnings as errors, runs the app's tests and the `raw-core` unit tests, builds the release executable, verifies its architecture (`src/desktop/scripts/verify-native-architecture.ps1`), opens a generated folder in a real window to record a benchmark row, and builds an unsigned installer. The installer and the benchmark row are uploaded as `windows-installer-unsigned-<arch>` and `windows-bench-<arch>`.
+`.github/workflows/windows.yml` runs on x64 (`windows-latest`) and arm64 (`windows-11-arm`). Each architecture checks formatting, runs clippy with warnings as errors, runs the app's tests and the `raw-core` unit tests, builds the release executable, verifies its architecture (`src/desktop/scripts/verify-native-architecture.ps1`), opens a generated folder in a real window to record a benchmark row, builds an unsigned installer, and packs the Microsoft Store MSIX with a stand-in identity, which checks its manifest, icons and resource index. The installer and the benchmark row are uploaded as `windows-installer-unsigned-<arch>` and `windows-bench-<arch>`.
 
 The stable `Windows result` check is required on `main`. It requires both architectures to succeed whenever a change touches `src/desktop/` or the core the app builds on. The benchmark row is recorded, never compared: the runners have no physical GPU.
 
@@ -69,3 +69,25 @@ The stable `Windows result` check is required on `main`. It requires both archit
 ## Release and signing
 
 `.github/workflows/release.yml` builds both architectures in `windows-build`, which holds no secrets, and `windows-app` signs the executable and the installer with Azure Trusted Signing on an x64 runner. It attaches `MapleSetup-<arch>-<version>.exe` and `Maple-Windows-<arch>-<version>.zip` to the release. Both installers share one application identity and install folder, so installing arm64 over an x64 installation upgrades the app in place.
+
+## Microsoft Store
+
+The Store build is an MSIX package of the same `Maple.exe`, one per architecture, bundled into one `.msixbundle` (#6724). Everything for it lives in `src/desktop/packaging/msix`: the manifest (`AppxManifest.xml`), the icons, `build-msix.ps1` (fills in the identity and version, builds the resource index with `makepri`, packs with `makeappx`) and `bundle-msix.ps1`. Both need the Windows SDK. The package is not signed: the Store signs what it publishes. Its version is the product's `X.Y.Z` with a `.0` revision, which the Store requires.
+
+`release.yml` adds two jobs:
+
+- `windows-store-package` packs both unsigned builds from `windows-build` and bundles them as the `windows-store-bundle` artifact. It holds no secrets and runs once the Partner Center identity is set in the repository variables. A tag run uses the tag's version; a manual dry run uses the version in `src/maple/package.json`.
+- `windows-store-submit` sends that bundle to Partner Center with the Microsoft Store Developer CLI (`msstore publish --replacePackages`). It runs only for a stable release tag, in the `microsoft-store` environment, and only once `MSSTORE_PRODUCT_ID` is set. With `MSSTORE_FLIGHT_ID` set it submits to that package flight, which only the flight's testers receive; without it, it submits to the product's own submission. The Store then certifies the submission, which can take from hours to a few days.
+
+### Testing before launch
+
+Package flights need a published submission first, so the first test round uses the listing itself: set its visibility to **Private audience** (Partner Center, Pricing and availability), which hides it from the Store and offers it only to the people in a known user group, through the listing's direct link. Once the app is public, set `MSSTORE_FLIGHT_ID` so that release builds reach only the flight group's testers, and publish to everyone from Partner Center.
+
+### One-time setup in Partner Center
+
+1. **Reserve the name.** Apps and games, New product, MSIX or PWA app, reserve "Maple".
+2. **Note the identity.** Product management, Product identity shows `Package/Identity/Name`, `Package/Identity/Publisher` and `Package/Properties/PublisherDisplayName`. Save them as the repository variables `MSSTORE_IDENTITY_NAME`, `MSSTORE_PUBLISHER` and `MSSTORE_PUBLISHER_DISPLAY_NAME`. They are public, not secrets.
+3. **Make a tester group.** Customers, Known user groups (also offered when you make a flight): add the testers' Microsoft account email addresses.
+4. **Make the first submission by hand.** The submission API cannot create an app's first submission. Run a release, or a manual `release.yml` dry run, download the `windows-store-bundle` artifact, and upload it in a new submission with the listing, age rating, pricing, and visibility set to Private audience for the tester group. Choose the version with care: the Store takes each package version once, so a bundle from a dry run carries the version the next release tag will have.
+5. **Connect CI.** Account settings, User management, Microsoft Entra applications: add a new application with the Manager role (the account needs to be linked to a Microsoft Entra tenant first) and create a key. Save as secrets of a GitHub environment named `microsoft-store`: `MSSTORE_TENANT_ID`, `MSSTORE_CLIENT_ID`, `MSSTORE_CLIENT_SECRET`, and `MSSTORE_SELLER_ID` (Account settings, Legal info, Developer, Seller ID). Keys expire: renew the secret before the date Partner Center shows.
+6. **Turn on submissions.** Save the Store ID (Product identity, for example `9N...`) as the variable `MSSTORE_PRODUCT_ID`. From the next stable release tag on, CI submits. After launch, make a package flight for the tester group and save its ID as `MSSTORE_FLIGHT_ID` (`msstore flights list <product id>` prints it).

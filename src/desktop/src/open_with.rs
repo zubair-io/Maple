@@ -55,9 +55,25 @@ fn write(executable: &Path) -> windows_registry::Result<()> {
     Ok(())
 }
 
+/// Whether the app runs from its Microsoft Store package, whose manifest declares the file
+/// types instead: a packaged app's writes under `Software\Classes` never reach Explorer.
+#[cfg(windows)]
+fn packaged() -> bool {
+    use windows_shell::Win32::{
+        Foundation::APPMODEL_ERROR_NO_PACKAGE, Storage::Packaging::Appx::GetCurrentPackageFullName,
+    };
+
+    let mut length = 0;
+    // SAFETY: a zero length with no buffer only asks for the name's length.
+    unsafe { GetCurrentPackageFullName(&mut length, None) != APPMODEL_ERROR_NO_PACKAGE }
+}
+
 /// Lists Maple under Explorer's "Open with" for the running executable, off the UI thread.
 #[cfg(windows)]
 pub fn register() {
+    if packaged() {
+        return;
+    }
     std::thread::spawn(|| {
         let written = std::env::current_exe()
             .map_err(|error| error.to_string())
@@ -124,6 +140,18 @@ mod tests {
             "\"C:\\Program Files\\Maple\\Maple.exe\" \"%1\""
         );
         assert!(!PROG_ID.contains(' '));
+    }
+
+    #[test]
+    fn the_store_package_declares_the_same_types() {
+        let manifest = include_str!("../packaging/msix/AppxManifest.xml");
+        let declared: Vec<String> = manifest
+            .split("<uap:FileType>")
+            .skip(1)
+            .filter_map(|rest| rest.split_once("</uap:FileType>"))
+            .map(|(extension, _)| extension.to_owned())
+            .collect();
+        assert_eq!(declared, extensions());
     }
 
     #[test]
