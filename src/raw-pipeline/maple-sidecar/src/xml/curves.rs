@@ -12,7 +12,7 @@ use raw_core::{
 };
 use roxmltree::Node;
 
-use super::{key, RDF};
+use super::{key, start_tag_end, RDF};
 
 fn curve<'a>(model: &'a AdjustmentModel, field: &str) -> Option<&'a ToneCurve> {
     Some(match field {
@@ -82,7 +82,7 @@ fn rdf_prefix(node: &Node<'_, '_>) -> String {
 /// The opening tag of the element at `at` as it was written, left open: its name and
 /// any namespace it declares on itself stay as authored.
 fn opening_tag(source: &str, at: usize) -> Option<String> {
-    let end = at + source[at..].find('>')?;
+    let end = at + start_tag_end(&source[at..]).ok()? - 1;
     let tag = source[at..end].trim_end_matches('/').trim_end();
     Some(format!("{tag}>"))
 }
