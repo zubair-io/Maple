@@ -79,24 +79,33 @@ fn rdf_prefix(node: &Node<'_, '_>) -> String {
         .map_or_else(String::new, |prefix| format!("{prefix}:"))
 }
 
-/// The qualified name the element opening at `at` was written with.
-fn written_name(source: &str, at: usize) -> &str {
-    let name = source[at..].trim_start_matches('<');
+/// The opening tag of the element at `at` as it was written, left open: its name and
+/// any namespace it declares on itself stay as authored.
+fn opening_tag(source: &str, at: usize) -> Option<String> {
+    let end = at + source[at..].find('>')?;
+    let tag = source[at..end].trim_end_matches('/').trim_end();
+    Some(format!("{tag}>"))
+}
+
+/// The qualified name an opening tag carries.
+fn tag_name(opening: &str) -> &str {
+    let name = opening.trim_start_matches('<');
     let end = name
-        .find(|c: char| c.is_whitespace() || c == '>' || c == '/')
+        .find(|c: char| c.is_whitespace() || c == '>')
         .unwrap_or(name.len());
     &name[..end]
 }
 
-/// `written`, an element named `wire`, under the name its place already binds: an
-/// earlier description may bind the namespace to another prefix than the last one does.
-fn renamed(written: &str, wire: &str, name: &str) -> String {
-    if name == wire || name.is_empty() {
+/// `written`, an element named `wire`, under the opening tag its place already has: an
+/// earlier description may bind the namespace to another prefix than the last one
+/// does, or the element may declare its prefix on itself.
+fn reopened(written: &str, wire: &str, opening: Option<String>) -> String {
+    let Some(opening) = opening else {
         return written.to_owned();
-    }
+    };
     written
-        .replacen(&format!("<{wire}"), &format!("<{name}"), 1)
-        .replace(&format!("</{wire}>"), &format!("</{name}>"))
+        .replacen(&format!("<{wire}>"), &opening, 1)
+        .replace(&format!("</{wire}>"), &format!("</{}>", tag_name(&opening)))
 }
 
 /// The whitespace that opens the line `at` sits on.
@@ -158,11 +167,7 @@ pub(super) fn changes(
         } else {
             let indent = line_indent(source, range.start);
             let written = block(field, now, indent, &rdf_prefix(last));
-            let named = renamed(
-                written.trim_start(),
-                wire,
-                written_name(source, range.start),
-            );
+            let named = reopened(written.trim_start(), wire, opening_tag(source, range.start));
             (range, named)
         });
     }
