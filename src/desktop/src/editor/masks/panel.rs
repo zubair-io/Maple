@@ -55,6 +55,17 @@ impl Browser {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if event.pressed_button == Some(MouseButton::Left) && self.drag_mask_handle(event, cx) {
+            return;
+        }
+        let held = self
+            .editor
+            .as_ref()
+            .is_some_and(|editor| editor.masks.grabbed.is_some());
+        if held {
+            self.release_mask(cx);
+            return;
+        }
         let Some(slide) = self.editor.as_ref().and_then(|editor| editor.masks.held) else {
             return;
         };
@@ -66,7 +77,11 @@ impl Browser {
     }
 
     pub(in crate::editor) fn release_mask(&mut self, cx: &mut Context<Self>) {
-        if let Some(editor) = self.editor.as_mut().filter(|it| it.masks.held.is_some()) {
+        if let Some(editor) = self
+            .editor
+            .as_mut()
+            .filter(|it| it.masks.held.is_some() || it.masks.grabbed.is_some())
+        {
             editor.end_mask_slide();
             cx.notify();
         }
