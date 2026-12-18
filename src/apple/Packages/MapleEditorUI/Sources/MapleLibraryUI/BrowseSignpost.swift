@@ -10,7 +10,6 @@ struct BrowseSignpost: View {
   let model: BrowseHeaderModel
   let vm: BrowseViewModel
   let shownCount: Int
-  @State private var byteTotal: Int64?
 
   var body: some View {
     HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -25,7 +24,7 @@ struct BrowseSignpost: View {
         .layoutPriority(1)
         .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier("browse-title")
-      Text(summary)
+      Text(vm.summaryLine(shownCount: shownCount))
         .font(MuiTokens.airportFont(AirportTokens.Typography.callout))
         .foregroundStyle(MuiTokens.textMuted)
         .lineLimit(1)
@@ -43,10 +42,7 @@ struct BrowseSignpost: View {
     .padding(.bottom, AirportTokens.space[2])
     .background(MuiTokens.bg)
     .task(id: SizeKey(generation: vm.listingGeneration, count: vm.assets.count)) {
-      byteTotal = nil
-      let urls = vm.assets.compactMap(\.primaryURL)
-      guard urls.count == vm.assets.count, !urls.isEmpty else { return }
-      byteTotal = await Task.detached(priority: .utility) { Self.totalBytes(of: urls) }.value
+      await vm.loadListingByteTotal()
     }
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("browse-header")
@@ -55,36 +51,6 @@ struct BrowseSignpost: View {
   private struct SizeKey: Equatable {
     let generation: UInt64
     let count: Int
-  }
-
-  private var summary: String {
-    let total = vm.assets.count
-    let folders = vm.isSelecting ? 0 : vm.subfolders.count
-    let photos =
-      shownCount == total
-      ? Self.plural(total, "photo", "photos")
-      : "\(shownCount) of \(Self.plural(total, "photo", "photos"))"
-    let size = byteTotal.map {
-      ByteCountFormatter.string(fromByteCount: $0, countStyle: .file)
-    }
-    let parts: [String?] = [
-      folders > 0 ? Self.plural(folders, "folder", "folders") : nil,
-      total > 0 || folders == 0 ? photos : nil,
-      total > 0 && shownCount == total ? size : nil,
-    ]
-    return parts.compactMap { $0 }.joined(separator: " · ")
-  }
-
-  private static func plural(_ n: Int, _ one: String, _ many: String) -> String {
-    "\(n) \(n == 1 ? one : many)"
-  }
-
-  private static func totalBytes(of urls: [URL]) -> Int64? {
-    let sizes = urls.map { url in
-      (try? url.resourceValues(forKeys: [.fileSizeKey]).fileSize).map(Int64.init)
-    }
-    guard sizes.allSatisfy({ $0 != nil }) else { return nil }
-    return sizes.compactMap { $0 }.reduce(0, +)
   }
 
   private var actions: some View {
