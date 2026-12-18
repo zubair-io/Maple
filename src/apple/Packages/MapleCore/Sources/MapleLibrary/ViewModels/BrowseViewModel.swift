@@ -24,8 +24,14 @@ public final class BrowseViewModel {
   /// Bumps whenever a load publishes a different listing (never on a page
   /// append), so grids know to return to the top.
   public internal(set) var listingGeneration: UInt64 = 0 {
-    didSet { gridFilterFacts = .empty }
+    didSet {
+      gridFilterFacts = .empty
+      listingByteTotal = nil
+    }
   }
+  /// The listing's photos' total file size, once `loadListingByteTotal()`
+  /// has read it; nil when unknown or when any photo has no local file.
+  public internal(set) var listingByteTotal: Int64?
   public var sortOrder: SortOrder = .nameAscending
   public var gridFilter: GridFilter =
     GridFilter(
