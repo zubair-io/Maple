@@ -29,6 +29,7 @@ mod lens;
 mod lens_import;
 mod lens_profile;
 pub(crate) mod masks;
+mod more;
 mod panel;
 pub(crate) mod pointer;
 mod profile;

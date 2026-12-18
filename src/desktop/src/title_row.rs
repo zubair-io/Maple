@@ -32,6 +32,8 @@ pub(crate) enum TitleMenu {
     More,
     /// More over the full-screen photo.
     Photo,
+    /// More in the editor's header.
+    Editor,
 }
 
 impl TitleMenu {
@@ -39,7 +41,7 @@ impl TitleMenu {
         match self {
             Self::Add => "Add",
             Self::View => "View",
-            Self::More | Self::Photo => "More",
+            Self::More | Self::Photo | Self::Editor => "More",
         }
     }
 
@@ -47,7 +49,7 @@ impl TitleMenu {
         match self {
             Self::Add => "add",
             Self::View => "grid_view",
-            Self::More | Self::Photo => "more_horiz",
+            Self::More | Self::Photo | Self::Editor => "more_horiz",
         }
     }
 }
@@ -241,6 +243,7 @@ impl Browser {
             TitleMenu::View => self.view_rows(cx),
             TitleMenu::More => self.more_rows(&MORE_SECTIONS, cx),
             TitleMenu::Photo => self.more_rows(&[MenuName::Zoom], cx),
+            TitleMenu::Editor => self.editor_more_rows(cx),
         };
         div()
             .id("title-menu")
@@ -260,7 +263,7 @@ impl Browser {
             .children(rows)
     }
 
-    fn menu_row(
+    pub(crate) fn menu_row(
         &self,
         label: impl Into<SharedString>,
         trailing: impl Into<SharedString>,
@@ -360,7 +363,11 @@ impl Browser {
             .collect()
     }
 
-    fn more_rows(&self, sections: &[MenuName], cx: &mut Context<Self>) -> Vec<AnyElement> {
+    pub(crate) fn more_rows(
+        &self,
+        sections: &[MenuName],
+        cx: &mut Context<Self>,
+    ) -> Vec<AnyElement> {
         let theme = &self.theme;
         sections
             .iter()
