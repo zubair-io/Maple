@@ -116,7 +116,7 @@ impl Browser {
             .w_full()
             .overflow_hidden()
             .px(px(PADDING))
-            .pt(px(PADDING))
+            .pt(px(crate::theme::space(3)))
             .bg(self.theme.base)
             .on_scroll(
                 cx.listener(|this, event: &ScrollEvent, window, cx| {
