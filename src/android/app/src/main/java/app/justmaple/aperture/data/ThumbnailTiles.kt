@@ -5,8 +5,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 
 /**
- * Loads grid tiles, visible first. The 512 px ones are remembered, and so is the last larger image,
- * so Preview's photo is back at once when a rotation rebuilds the screen.
+ * Loads grid tiles, visible first. The 512 px ones are remembered, and so is the last larger image
+ * (Preview's, or the editor's settled frame), so the photo is back at once when a rotation rebuilds the screen.
  */
 internal class ThumbnailTiles(
     val cache: ThumbnailBitmapCache,
@@ -19,6 +19,11 @@ internal class ThumbnailTiles(
 
     fun fitted(photo: Photo, revision: String?): Bitmap? =
         lastFitted?.takeIf { (held, _) -> held == key(photo, held.edge, revision) }?.second
+
+    /** The editor's own settled frame of [photo] at [revision], for its stand-in after a rotation. */
+    fun keepFitted(photo: Photo, revision: String?, bitmap: Bitmap) {
+        lastFitted = key(photo, maxOf(bitmap.width, bitmap.height), revision) to bitmap
+    }
 
     suspend fun load(photo: Photo, edge: Int, revision: String?): Bitmap? {
         val bitmap = queue.run(photo.uri.toString()) { decode(photo, edge) } ?: return null
