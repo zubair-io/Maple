@@ -117,7 +117,6 @@ private class RustGridHost(
     private val screenWidth: Float,
     private val screenHeight: Float,
 ) : SurfaceHolder.Callback {
-    private var renderer = 0L
     private var grid = 0L
     private var folders: List<Folder> = emptyList()
     private var photos: List<Photo> = emptyList()
@@ -180,7 +179,8 @@ private class RustGridHost(
     private suspend fun load(handle: Long, started: Int, id: Int, photo: Photo, cell: Int) {
         val pixels = runCatching {
             withContext(Dispatchers.Default) {
-                tiles.load(photo, ThumbnailTiles.TILE_EDGE, null)?.let { centreSquare(it, cell) }
+                (tiles.cached(photo, null) ?: tiles.load(photo, ThumbnailTiles.TILE_EDGE, null))
+                    ?.let { centreSquare(it, cell) }
             }
         }.getOrNull()
         loads.remove(id)
@@ -198,8 +198,7 @@ private class RustGridHost(
     }
 
     override fun surfaceCreated(holder: SurfaceHolder) {
-        if (renderer == 0L) renderer = NativeBridge.createRenderer()
-        grid = NativeBridge.gridOpen(renderer, holder.surface, screenWidth, screenHeight)
+        grid = NativeBridge.gridOpen(GridRenderer.handle(), holder.surface, screenWidth, screenHeight)
         val (width, height, density) = size
         if (width > 0f) NativeBridge.gridResize(grid, width, height, density)
         setColumns(columns)
@@ -212,11 +211,7 @@ private class RustGridHost(
         releaseGrid()
     }
 
-    fun close() {
-        releaseGrid()
-        if (renderer != 0L) NativeBridge.closeRenderer(renderer)
-        renderer = 0L
-    }
+    fun close() = releaseGrid()
 
     private fun releaseGrid() {
         generation += 1
@@ -224,6 +219,16 @@ private class RustGridHost(
         loads.clear()
         if (grid != 0L) NativeBridge.gridClose(grid)
         grid = 0L
+    }
+}
+
+// Kept for the app's life, like the editor's: making a GPU device on every return to Browse stalls the main thread.
+private object GridRenderer {
+    private var renderer = 0L
+
+    fun handle(): Long {
+        if (renderer == 0L) renderer = NativeBridge.createRenderer()
+        return renderer
     }
 }
 
