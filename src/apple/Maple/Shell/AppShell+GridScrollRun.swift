@@ -128,7 +128,7 @@ extension AppShell {
       // An untouched iPad would dim and lock partway through a long run.
       UIApplication.shared.isIdleTimerDisabled = true
     #endif
-    browseVM.setQuery("")
+    browseVM.setQuery("", remember: false)
     let stagedFolder: URL?
     switch request.source {
     case .folder(let seed):

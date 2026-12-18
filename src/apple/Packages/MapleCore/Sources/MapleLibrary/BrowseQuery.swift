@@ -27,6 +27,8 @@ public enum BrowseQuery {
 
     public static let empty = Outcome(matches: [], facets: [:], text: [], counts: [:])
 
+    public var hasCounts: Bool { !counts.isEmpty }
+
     public func value(of facet: Facet) -> String? { facets[facet.rawValue] }
     public func counts(of facet: Facet) -> [Count] { counts[facet.rawValue] ?? [] }
   }
@@ -67,13 +69,14 @@ public enum BrowseQuery {
   private struct Request: Encodable {
     let query: String
     let photos: [Facts]
-    let counts = true
+    let counts: Bool
   }
 
-  /// Matches every photo and counts every facet's values in one pass.
+  /// Matches every photo and, with `withCounts`, counts every facet's values.
   /// Nil when the core refuses the request, which only a bug can cause.
-  public static func run(_ query: String, over photos: [Facts]) -> Outcome? {
-    guard let body = try? JSONEncoder().encode(Request(query: query, photos: photos)) else {
+  public static func run(_ query: String, over photos: [Facts], withCounts: Bool) -> Outcome? {
+    let request = Request(query: query, photos: photos, counts: withCounts)
+    guard let body = try? JSONEncoder().encode(request) else {
       return nil
     }
     var out: UnsafeMutablePointer<CChar>?

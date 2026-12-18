@@ -5,7 +5,7 @@
 use std::ffi::{c_char, CStr, CString};
 
 use maple_browse::query::{
-    facet_counts, matches, parse, with_facet, Facet, Flag, Kind, PhotoFacts,
+    facet_counts, matches, parse, prepare, with_facet, Facet, Flag, Kind, PhotoFacts,
 };
 use serde_json::{json, Value};
 
@@ -39,16 +39,15 @@ fn photo_from(value: &Value) -> PhotoFacts {
         },
         edited: value["edited"].as_bool().unwrap_or(false),
         camera: text("camera"),
-        lens: text("lens"),
         folder: text("folder"),
     }
 }
 
 /// Runs a query over a folder's photos. Request:
-/// `{"query": "...", "photos": [{"name","stars","flag","label","kind","edited","camera","lens","folder"}], "counts": true}`.
-/// Answer: `{"matches": [bool per photo], "facets": {"rating": "3", ...},
+/// `{"query": "...", "photos": [{"name","stars","flag","label","kind","edited","camera","folder"}], "counts": true}`.
+/// Answer: `{"matches": [bool per photo], "facets": {"rating": "3", ...} as written,
 /// "text": ["word"], "counts": {"rating": [{"value": "any", "count": 5}, ...], ...}}`;
-/// `counts` is present only when asked for.
+/// `counts` is empty unless asked for.
 pub fn run_query(request: &Value) -> Result<Value, String> {
     let query_text = request["query"].as_str().unwrap_or_default();
     let photos: Vec<PhotoFacts> = request["photos"]
@@ -58,33 +57,26 @@ pub fn run_query(request: &Value) -> Result<Value, String> {
         .map(photo_from)
         .collect();
     let query = parse(query_text);
-    let matched: Vec<bool> = photos.iter().map(|p| matches(&query, p, None)).collect();
+    let prepared = prepare(&photos);
+    let matched: Vec<bool> = prepared.iter().map(|p| matches(&query, p, None)).collect();
     let facets: serde_json::Map<String, Value> = query
-        .facets
+        .written
         .iter()
         .map(|(f, v)| (f.key().to_string(), json!(v)))
         .collect();
-    let counts = request["counts"].as_bool().unwrap_or(false).then(|| {
-        Facet::ALL
-            .into_iter()
-            .map(|f| {
-                let counts: Vec<Value> = facet_counts(&query, &photos, f)
-                    .into_iter()
-                    .map(|(value, count)| json!({ "value": value, "count": count }))
-                    .collect();
-                (f.key().to_string(), Value::Array(counts))
-            })
-            .collect::<serde_json::Map<String, Value>>()
-    });
-    let answer = json!({ "matches": matched, "facets": facets, "text": query.text });
-    Ok(match counts {
-        Some(counts) => {
-            let mut with_counts = answer;
-            with_counts["counts"] = Value::Object(counts);
-            with_counts
-        }
-        None => answer,
-    })
+    let wants_counts = request["counts"].as_bool().unwrap_or(false);
+    let counts: serde_json::Map<String, Value> = Facet::ALL
+        .into_iter()
+        .filter(|_| wants_counts)
+        .map(|f| {
+            let rows: Vec<Value> = facet_counts(&query, &prepared, f)
+                .into_iter()
+                .map(|(value, count)| json!({ "value": value, "count": count }))
+                .collect();
+            (f.key().to_string(), Value::Array(rows))
+        })
+        .collect();
+    Ok(json!({ "matches": matched, "facets": facets, "text": query.text, "counts": counts }))
 }
 
 unsafe fn write_out(out: *mut *mut c_char, text: String) -> i32 {
