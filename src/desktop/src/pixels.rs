@@ -53,7 +53,6 @@ pub fn produce(photo: &Photo, long_edge: u32) -> Result<Pixels, String> {
 }
 
 pub fn upright_rgb(photo: &Photo, long_edge: u32) -> Result<RgbImage, String> {
-    // An edited RAW still shows its camera preview until developed tiles land (#6471).
     match photo.kind {
         MediaKind::Raw => camera_preview(photo, long_edge).or_else(|preview_error| {
             developed(photo, long_edge)

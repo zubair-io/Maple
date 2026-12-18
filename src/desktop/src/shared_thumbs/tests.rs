@@ -146,3 +146,31 @@ fn a_moved_photo_leaves_no_thumbnail_under_its_old_name() {
     assert!(!folder.entry("IMG_1.JPG").exists());
     assert!(!folder.entry("IMG_2.JPG").exists());
 }
+
+#[test]
+fn a_raster_with_a_colour_profile_is_published_in_srgb() {
+    let folder = Folder(tempfile::tempdir().unwrap());
+    let wide = RgbImage::from_pixel(64, 48, Rgb([200, 100, 50]));
+    let mut bytes = Vec::new();
+    let mut encoder = image::codecs::png::PngEncoder::new(&mut bytes);
+    image::ImageEncoder::set_icc_profile(
+        &mut encoder,
+        raw_core::icc::profile_for(raw_core::view::encode::TargetPrimaries::P3),
+    )
+    .unwrap();
+    image::ImageEncoder::write_image(
+        encoder,
+        wide.as_raw(),
+        64,
+        48,
+        image::ColorType::Rgb8.into(),
+    )
+    .unwrap();
+    fs::write(folder.0.path().join("WIDE.png"), bytes).unwrap();
+    let photo = folder.photo("WIDE.png");
+
+    hot_tier::thumbnail(&photo, None).unwrap();
+    let published = read_fresh(&photo, Inputs::of(&photo)).unwrap();
+    let Rgb([red, green, blue]) = *published.get_pixel(32, 24);
+    assert!(red > 205 && green < 98 && blue < 45, "{red} {green} {blue}");
+}
