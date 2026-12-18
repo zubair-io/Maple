@@ -438,6 +438,10 @@ The visual harnesses in `src/apple/MapleUITests/` all follow one shape: stage a 
 
 Fixture-dependent classes call `XCTSkip` when the RAW isn't present at the repo default, mirroring the shell harnesses — and fail when it isn't present at an explicitly named `TEST_RUNNER_MAPLE_UITEST_FIXTURE_ROOT`.
 
+### Design audit (local, not a CI gate)
+
+`tools/design-audit/browse/run.sh` compares the browse screens with the Airport browse prototype (#6699). `run.sh design <work>` exports each screen of the prototype at the design's sizes with Playwright and writes the prototype's photo list; `run.sh mac <work> <run>` stages that list as a folder library of JPEG and HEIC files with XMP sidecars, then launches an unsandboxed copy of the Debug app under its own bundle identifier once per screen and captures the window; `run.sh report <work> <site>` builds a page with the design, the first run, the latest run, a grey-level distance and each screen's listed differences from `audit.json`. The Debug-only launch hook in `AppShell+DesignAudit.swift` reads `MAPLE_DESIGN_AUDIT` (the screen's `app` state from `screens.json`) and `MAPLE_DESIGN_AUDIT_ROOT`, opens the folder through the production folder path, and writes a `ready` file only when the state was applied. The distance only orders screens for a reader; the differences in `audit.json` are the record.
+
 ### What CI actually builds for Apple
 
 `apple.yml` retains a fast **compile-only** `swift-build` job: `swift build` of the MapleCore package on `macos-15`. It stages a cbindgen-generated `RawPipeline.h` into every xcframework slice and fabricates an empty stub `libraw_ffi.a`, because SwiftPM validates that a binary target's archive exists but never links a static library into a _library_ target. That is enough to catch the recurring failure class — a codegen-added enum case landing beside an exhaustive switch that never gained an arm — without a tens-of-minutes Rust cross-build. `cbindgen` is pinned to 0.29.2 here and in `ci_scripts/ci_post_clone.sh` so generated headers can't drift between the two CIs.

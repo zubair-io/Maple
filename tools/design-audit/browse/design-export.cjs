@@ -5,18 +5,14 @@
 //   node design-export.cjs <built prototype dir> <out dir> [screen id]
 //
 // run.sh builds the prototype (its own build.py) into a scratch copy first.
-const fs = require("fs");
-const path = require("path");
-const { chromium } = require("playwright");
+const fs = require('fs');
+const path = require('path');
+const { chromium } = require('playwright');
 
 const [protoDir, outDir, only] = process.argv.slice(2);
-const screens = JSON.parse(
-  fs.readFileSync(path.join(__dirname, "screens.json"), "utf8"),
-).screens;
-const sizes = JSON.parse(
-  fs.readFileSync(path.join(__dirname, "screens.json"), "utf8"),
-).sizes;
-const url = "file://" + path.resolve(protoDir, "test.html");
+const screens = JSON.parse(fs.readFileSync(path.join(__dirname, 'screens.json'), 'utf8')).screens;
+const sizes = JSON.parse(fs.readFileSync(path.join(__dirname, 'screens.json'), 'utf8')).sizes;
+const url = 'file://' + path.resolve(protoDir, 'test.html');
 
 async function exportFixture(browser) {
   const page = await browser.newPage();
@@ -29,16 +25,13 @@ async function exportFixture(browser) {
       img: p.img || p.id,
     })),
   }));
-  fs.writeFileSync(
-    path.join(outDir, "fixture.json"),
-    JSON.stringify(data, null, 1),
-  );
+  fs.writeFileSync(path.join(outDir, 'fixture.json'), JSON.stringify(data, null, 1));
   await page.close();
 }
 
 async function step(page, action) {
-  if (action.startsWith("key:")) return page.keyboard.press(action.slice(4));
-  if (action.startsWith("js:")) return page.evaluate(action.slice(3));
+  if (action.startsWith('key:')) return page.keyboard.press(action.slice(4));
+  if (action.startsWith('js:')) return page.evaluate(action.slice(3));
   return page.click(action);
 }
 
@@ -55,7 +48,7 @@ async function step(page, action) {
         deviceScaleFactor: 2,
       });
       const errors = [];
-      page.on("pageerror", (e) => errors.push(e.message));
+      page.on('pageerror', (e) => errors.push(e.message));
       await page.goto(url);
       await page.waitForTimeout(400);
       await page.evaluate("S.theme='dark';" + s.design[0]);
@@ -66,7 +59,7 @@ async function step(page, action) {
       }
       // The prototype's own review bar (Sizes, View as) is not product UI.
       await page.addStyleTag({
-        content: ".pmodel{visibility:hidden!important}",
+        content: '.pmodel{visibility:hidden!important}',
       });
       await page.waitForTimeout(600);
       fs.mkdirSync(path.join(outDir, form), { recursive: true });

@@ -175,6 +175,9 @@ def dependencies(path):
     # linux.yml and cloudflare.yml filter on these trees; no selected suite builds them.
     if path.startswith(("src/linux/", "src/cloudflare/")):
         return frozenset()
+    # The local design audit (docs/testing.md) runs on a developer's Mac; no workflow reads it.
+    if path.startswith("tools/design-audit/"):
+        return frozenset()
     if path in WORKFLOW_CONSUMERS:
         return WORKFLOW_CONSUMERS[path]
     if path.startswith(f"{SCRIPT_TREE}/"):

@@ -9,7 +9,8 @@ guard CommandLine.arguments.count > 1, let pid = Int32(CommandLine.arguments[1])
   FileHandle.standardError.write("usage: window-id.swift <pid>\n".data(using: .utf8)!)
   exit(2)
 }
-let windows = CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]] ?? []
+let windows =
+  CGWindowListCopyWindowInfo([.optionOnScreenOnly], kCGNullWindowID) as? [[String: Any]] ?? []
 let owned = windows.filter {
   ($0[kCGWindowOwnerPID as String] as? Int32) == pid
     && ($0[kCGWindowLayer as String] as? Int) == 0

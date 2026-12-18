@@ -17,16 +17,17 @@ WORK=$2
 RUN=$3
 ONLY=${4:-}
 HERE=$(cd "$(dirname "$0")" && pwd)
+mkdir -p "$WORK"
+WORK=$(cd "$WORK" && pwd)
 FIXTURE="$WORK/library"
 READY="$WORK/ready"
 OUT="$WORK/app/$RUN/mac"
 mkdir -p "$OUT"
 APP=$(bash "$HERE/audit-copy.sh" "$APP" "$WORK/bin" | tail -1)
-defaults delete app.justmaple.designaudit >/dev/null 2>&1 || true
 
 python3 "$HERE/make-fixture.py" "$WORK/proto" "$WORK/design/fixture.json" "$FIXTURE" >/dev/null
 
-swiftc -O -o "$WORK/window-id" "$HERE/window-id.swift" 2>/dev/null || true
+swiftc -O -o "$WORK/window-id" "$HERE/window-id.swift"
 
 python3 - "$HERE/screens.json" "$ONLY" >"$WORK/mac-screens.tsv" <<'PY'
 import json, sys
@@ -40,17 +41,30 @@ while IFS=$'\t' read -r id state; do
 	rm -f "$READY"
 	pkill -f "$APP/Contents/MacOS/" 2>/dev/null || true
 	sleep 1
-	MAPLE_DESIGN_AUDIT="$state" MAPLE_DESIGN_AUDIT_ROOT="$FIXTURE" \
-		open -g -n -F "$APP" --env MAPLE_DESIGN_AUDIT="$state" --env MAPLE_DESIGN_AUDIT_ROOT="$FIXTURE"
+	# Each screen starts from empty preferences, so recents never depend on screen order.
+	defaults delete app.justmaple.designaudit >/dev/null 2>&1 || true
+	open -g -n -F "$APP" --env MAPLE_DESIGN_AUDIT="$state" --env MAPLE_DESIGN_AUDIT_ROOT="$FIXTURE"
 	for _ in $(seq 1 60); do
 		[[ -f "$READY" ]] && break
 		sleep 0.5
 	done
-	[[ -f "$READY" ]] || echo "warning: $id never reported ready; capturing anyway" >&2
-	sleep 1.5
-	pid=$(pgrep -nf "$APP/Contents/MacOS/")
-	wid=$("$WORK/window-id" "$pid")
+	if [[ ! -f "$READY" ]]; then
+		echo "$id: the app never reported the state drawn; skipped" >&2
+		continue
+	fi
+	pid=$(pgrep -nf "$APP/Contents/MacOS/") || {
+		echo "$id: the app quit before the capture; skipped" >&2
+		continue
+	}
+	wid=$("$WORK/window-id" "$pid") || {
+		echo "$id: no window on screen; skipped" >&2
+		continue
+	}
 	screencapture -x -o -l "$wid" "$OUT/$id.png"
+	if [[ -s "$READY" ]]; then cp "$READY" "$OUT/$id.notes"; else rm -f "$OUT/$id.notes"; fi
+	width=$(sips -g pixelWidth "$OUT/$id.png" | awk '/pixelWidth/{print $2}')
+	[[ "$width" == 1512 || "$width" == 3024 ]] || echo "$id: captured $width px wide, not 1512 pt" >&2
 	echo "$id -> $OUT/$id.png"
 done <"$WORK/mac-screens.tsv"
 pkill -f "$APP/Contents/MacOS/" 2>/dev/null || true
+/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -u "$APP" 2>/dev/null || true

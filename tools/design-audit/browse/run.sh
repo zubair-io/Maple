@@ -16,6 +16,7 @@ AIRPORT_BROWSE=${AIRPORT_BROWSE:-$HOME/Projects/_Airport/browse}
 cmd=$1
 WORK=$2
 mkdir -p "$WORK"
+WORK=$(cd "$WORK" && pwd)
 
 case "$cmd" in
 design)

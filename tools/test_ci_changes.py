@@ -85,6 +85,8 @@ class ClassificationTests(unittest.TestCase):
             "src/linux/Cargo.lock": set(),
             "src/linux/packaging/install_smoke.py": set(),
             "src/linux/scripts/future.sh": set(),
+            "tools/design-audit/browse/run.sh": set(),
+            "tools/design-audit/browse/window-id.swift": set(),
             # cloudflare.yml owns src/cloudflare/**; no selector suite reads it.
             "src/cloudflare/package.json": set(),
             "src/cloudflare/scripts/patch-jsquash.mjs": set(),
