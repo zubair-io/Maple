@@ -31,6 +31,8 @@ actions!(
         Cut,
         Paste,
         Submit,
+        NextField,
+        PreviousField,
     ]
 );
 
@@ -84,6 +86,8 @@ pub(crate) fn bind_keys(cx: &mut App) {
         KeyBinding::new(cut, Cut, context),
         KeyBinding::new(paste, Paste, context),
         KeyBinding::new("enter", Submit, context),
+        KeyBinding::new("tab", NextField, context),
+        KeyBinding::new("shift-tab", PreviousField, context),
     ]);
 }
 
@@ -117,7 +121,7 @@ impl TextField {
         cx: &mut Context<Self>,
     ) -> Self {
         Self {
-            focus: cx.focus_handle(),
+            focus: cx.focus_handle().tab_stop(true),
             label: label.into(),
             selected: 0..text.len(),
             text,
@@ -263,6 +267,14 @@ impl TextField {
             self.copy(&Copy, window, cx);
             self.replace_text_in_range(None, "", window, cx);
         }
+    }
+
+    fn next_field(&mut self, _: &NextField, window: &mut Window, cx: &mut Context<Self>) {
+        window.focus_next(cx);
+    }
+
+    fn previous_field(&mut self, _: &PreviousField, window: &mut Window, cx: &mut Context<Self>) {
+        window.focus_prev(cx);
     }
 
     fn paste(&mut self, _: &Paste, window: &mut Window, cx: &mut Context<Self>) {
@@ -516,6 +528,8 @@ impl Render for TextField {
             .on_action(cx.listener(Self::copy))
             .on_action(cx.listener(Self::cut))
             .on_action(cx.listener(Self::paste))
+            .on_action(cx.listener(Self::next_field))
+            .on_action(cx.listener(Self::previous_field))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::pressed))
             .on_mouse_move(cx.listener(Self::dragged))
             .on_mouse_up(
