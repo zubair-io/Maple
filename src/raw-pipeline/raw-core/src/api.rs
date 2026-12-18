@@ -109,17 +109,26 @@ fn read_exif_source(source: &RawSource<'_>, hint_path: &str) -> Result<Exif> {
     Ok(summarise(&md.exif, &md.make, &md.model, root.as_deref()))
 }
 
-/// The camera details of a JPEG, read from its EXIF segment the way [`read_exif_from`]
-/// reads a RAW's. Walks only the segments ahead of the image data, so a damaged or huge
-/// file costs a few small reads. Errors when the file is not a JPEG or carries no EXIF.
-pub fn read_jpeg_exif_from(source: RawSource<'_>) -> Result<Exif> {
+/// The camera details of a JPEG or a TIFF, read the way [`read_exif_from`] reads a RAW's.
+/// A JPEG gives its EXIF segment, found by walking only the segments ahead of the image
+/// data; a TIFF is its own directory. Either costs a few small reads. Errors when the
+/// file is neither, or a JPEG carries no EXIF.
+pub fn read_raster_exif_from(source: RawSource<'_>) -> Result<Exif> {
     let decode_error = |reason: &str| Error::Decode {
-        path: std::path::PathBuf::from("image.jpg"),
+        path: std::path::PathBuf::from("image"),
         reason: reason.to_owned(),
     };
-    let tiff = jpeg_exif_tiff(&source).ok_or_else(|| decode_error("no EXIF segment"))?;
-    let root = rawler::formats::tiff::IFD::new_root(&mut std::io::Cursor::new(tiff), 0)
-        .map_err(|e| decode_error(&e.to_string()))?;
+    let is_tiff = matches!(
+        source.subview(0, 4),
+        Ok([0x49, 0x49, 0x2A, 0x00] | [0x4D, 0x4D, 0x00, 0x2A])
+    );
+    let root = if is_tiff {
+        rawler::formats::tiff::IFD::new_root(&mut source.reader(), 0)
+    } else {
+        let tiff = jpeg_exif_tiff(&source).ok_or_else(|| decode_error("no EXIF segment"))?;
+        rawler::formats::tiff::IFD::new_root(&mut std::io::Cursor::new(tiff), 0)
+    }
+    .map_err(|e| decode_error(&e.to_string()))?;
     let exif = rawler::exif::Exif::new(&root).map_err(|e| decode_error(&e.to_string()))?;
     let text = |tag: rawler::tags::TiffCommonTag| {
         root.get_entry(tag)
@@ -432,5 +441,45 @@ mod jpeg_exif_tests {
         ]
         .concat();
         assert_eq!(jpeg_exif_tiff(&RawSource::new_from_slice(&no_exif)), None);
+    }
+
+    /// A little-endian TIFF whose directory holds only Make and Model.
+    fn tiff_naming(make: &[u8; 8], model: &[u8; 8]) -> Vec<u8> {
+        let entry = |tag: u16, offset: u32| {
+            [
+                &tag.to_le_bytes()[..],
+                &2u16.to_le_bytes(),
+                &8u32.to_le_bytes(),
+                &offset.to_le_bytes(),
+            ]
+            .concat()
+        };
+        [
+            b"II*\0\x08\0\0\0".as_slice(),
+            &2u16.to_le_bytes(),
+            &entry(0x010F, 38),
+            &entry(0x0110, 46),
+            &0u32.to_le_bytes(),
+            make,
+            model,
+        ]
+        .concat()
+    }
+
+    #[test]
+    fn a_tiff_names_its_camera_from_its_own_directory() {
+        let tiff = tiff_naming(b"Fujifil\0", b"X-T5 II\0");
+        let exif = read_raster_exif_from(RawSource::new_from_slice(&tiff)).unwrap();
+        assert_eq!(exif.camera_make.as_deref(), Some("Fujifil"));
+        assert_eq!(exif.camera_model.as_deref(), Some("X-T5 II"));
+        let jpeg = [
+            &[0xFF, 0xD8][..],
+            &segment(0xE1, &[b"Exif\0\0".as_slice(), &tiff].concat())[..],
+            &[0xFF, 0xDA][..],
+        ]
+        .concat();
+        let exif = read_raster_exif_from(RawSource::new_from_slice(&jpeg)).unwrap();
+        assert_eq!(exif.camera_model.as_deref(), Some("X-T5 II"));
+        assert!(read_raster_exif_from(RawSource::new_from_slice(b"\x89PNG\r\n\x1a\n")).is_err());
     }
 }
