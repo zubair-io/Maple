@@ -115,13 +115,17 @@ impl Browser {
         self.viewer.zoom.native.is_some() && matches!(self.preview, Preview::Ready(..))
     }
 
-    /// Carries the model across a change of viewport or of the photo's known size.
+    /// Carries the model across a change of viewport or the arrival of the photo's size;
+    /// a photo whose size changes, as a developed crop does, starts again at fit.
     pub(crate) fn follow_geometry(&mut self, window: &Window, cx: &mut Context<Self>) {
         let context = self.zoom_context(window);
         let zoom = &mut self.viewer.zoom;
         if let Some(previous) = zoom.last_context.filter(|previous| *previous != context) {
             let extent_arrived = previous.native_image_size() != context.native_image_size();
-            zoom.model = if extent_arrived {
+            let resized = extent_arrived && previous.native_image_size().width > 0.0;
+            zoom.model = if resized {
+                Default::default()
+            } else if extent_arrived {
                 zoom.model.image_extent_resolved(&previous, &context)
             } else {
                 zoom.model.geometry_changed(&previous, &context)
@@ -301,7 +305,11 @@ impl Browser {
         });
         let photo = img(ImageSource::Render(image));
         let placed = match frame {
+            // Laid out in flow, an image takes its own aspect ratio from its width and a
+            // tall photo runs past the bottom; pinned to the stage it is fitted inside it.
             None => photo
+                .absolute()
+                .inset_0()
                 .size_full()
                 .object_fit(ObjectFit::Contain)
                 .into_any_element(),
@@ -533,32 +541,4 @@ pub(crate) fn wheel_zooms(event: &ScrollEvent) -> bool {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_badge_reads_whole_percentages() {
-        assert_eq!(percent_label(0.184), "18%");
-        assert_eq!(percent_label(1.0), "100%");
-    }
-
-    #[cfg(not(target_os = "macos"))]
-    #[test]
-    fn off_the_mac_ctrl_or_a_notched_wheel_zooms_and_a_touchpad_pans() {
-        use gpui::{px, Modifiers};
-
-        let scroll = |delta, modifiers| ScrollEvent {
-            delta,
-            modifiers,
-            ..ScrollEvent::default()
-        };
-        let smooth = || ScrollDelta::Pixels(gpui::point(px(0.0), px(12.0)));
-        assert!(wheel_zooms(&scroll(
-            ScrollDelta::Lines(gpui::point(0.0, 3.0)),
-            Modifiers::default()
-        )));
-        assert!(wheel_zooms(&scroll(smooth(), Modifiers::control())));
-        assert!(!wheel_zooms(&scroll(smooth(), Modifiers::default())));
-        assert!(!wheel_zooms(&scroll(smooth(), Modifiers::command())));
-    }
-}
+mod tests;
