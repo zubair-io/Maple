@@ -46,6 +46,13 @@ public final class RustGridSurface {
     maple_grid_set_items(handle, UInt32(clamping: folders), UInt32(clamping: photos))
   }
 
+  /// Photo tiles `columns` across (nil for adaptive columns at least 180 pt
+  /// wide), with `gap`, `padding` and corner `radius` in points.
+  public func setSpacing(columns: Int?, gap: CGFloat, padding: CGFloat, radius: CGFloat) {
+    maple_grid_set_spacing(
+      handle, UInt32(clamping: columns ?? 0), Float(gap), Float(padding), Float(radius))
+  }
+
   /// Room in points kept below the last row, for a bar floating over the grid.
   public func setBottomInset(_ inset: CGFloat) {
     maple_grid_set_bottom_inset(handle, Float(inset))

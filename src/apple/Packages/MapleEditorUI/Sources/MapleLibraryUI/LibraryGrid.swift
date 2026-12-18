@@ -180,6 +180,9 @@
               folders: hostSlots.showsSubfolders(in: vm) && !vm.isSelecting ? vm.subfolders : [],
               foldersReversed: true,
               assets: visibleAssets,
+              spacing: RustGridSpacing(
+                columns: columns, gap: LibraryGridZoom.spacing, padding: LibraryGridZoom.spacing,
+                radius: 0),
               source: vm.currentSource,
               selectedID: vm.selectedID,
               provider: provider,

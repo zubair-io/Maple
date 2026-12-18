@@ -2,6 +2,7 @@
 
 use crate::grid::AndroidGrid;
 use crate::guarded;
+use maple_surfaces::layout::Spacing;
 use std::{ffi::c_void, ptr, rc::Rc};
 
 unsafe fn grid<'a>(handle: *mut c_void) -> Result<&'a mut AndroidGrid, String> {
@@ -65,6 +66,26 @@ pub unsafe extern "C" fn maple_android_grid_set_items(
 ) -> i32 {
     guarded(-1, || {
         grid(handle)?.set_items(folders, photos);
+        Ok(0)
+    })
+}
+
+/// `columns` 0 keeps the adaptive columns.
+#[no_mangle]
+pub unsafe extern "C" fn maple_android_grid_set_spacing(
+    handle: *mut c_void,
+    columns: u32,
+    gap: f32,
+    padding: f32,
+    radius: f32,
+) -> i32 {
+    guarded(-1, || {
+        grid(handle)?.set_spacing(Spacing {
+            columns: (columns > 0).then_some(columns),
+            gap: gap.max(0.0),
+            padding: padding.max(0.0),
+            radius: radius.max(0.0),
+        });
         Ok(0)
     })
 }

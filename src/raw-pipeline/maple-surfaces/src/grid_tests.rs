@@ -175,3 +175,22 @@ fn atlas_holds_a_screen_of_folders() {
     let layout = crate::layout::Layout::new(1200.0, 800.0);
     assert!(slots_needed(1200.0, 800.0) >= layout.with_folders(1).max_visible() + SPARE_SLOTS);
 }
+
+#[test]
+fn fixed_columns_stop_at_what_the_atlas_holds() {
+    let mut grid = GridModel::new(small_shape());
+    grid.set_viewport(390.0, 844.0, 3.0);
+    grid.set_spacing(crate::layout::Spacing {
+        columns: Some(7),
+        gap: 2.0,
+        padding: 2.0,
+        radius: 0.0,
+    });
+    grid.set_items(0, 500);
+    let layout_columns = instances(&grid)
+        .iter()
+        .filter(|tile| tile.rect[1] == instances(&grid)[0].rect[1])
+        .count();
+    assert!(layout_columns < 7);
+    assert!(grid.shown_items().len() as u32 <= small_shape().capacity() - SPARE_SLOTS);
+}

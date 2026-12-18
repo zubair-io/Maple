@@ -19,6 +19,9 @@
     /// The phone lists folders last-first (#782).
     var foldersReversed = false
     let assets: [AssetRef]
+    /// The phone Library's fixed columns and hairline gaps; nil keeps the
+    /// adaptive columns.
+    var spacing: RustGridSpacing? = nil
     let source: (any ImageSource)?
     let selectedID: AssetRef.ID?
     let provider: ThumbnailProvider
@@ -34,7 +37,8 @@
       view.onOpen = onOpen
       view.onOpenFolder = onOpenFolder
       view.show(
-        folders: foldersReversed ? folders.reversed() : folders, photos: assets, source: source,
+        folders: foldersReversed ? folders.reversed() : folders, photos: assets, spacing: spacing,
+        source: source,
         selectedID: selectedID,
         colorScheme: context.environment.colorScheme)
     }
@@ -116,10 +120,12 @@
     }
 
     func show(
-      folders: [URL], photos: [AssetRef], source: (any ImageSource)?, selectedID: AssetRef.ID?,
-      colorScheme: ColorScheme
+      folders: [URL], photos: [AssetRef], spacing: RustGridSpacing?, source: (any ImageSource)?,
+      selectedID: AssetRef.ID?, colorScheme: ColorScheme
     ) {
       feeder.colorScheme = colorScheme
+      feeder.setSpacing(spacing)
+      syncContentSize()
       guard
         feeder.show(folders: folders, photos: photos, source: source, selectedID: selectedID)
       else { return }

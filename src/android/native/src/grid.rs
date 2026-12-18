@@ -6,6 +6,7 @@
 
 use maple_surfaces::atlas::AtlasShape;
 use maple_surfaces::grid::{slots_needed, GridModel, TileInstance};
+use maple_surfaces::layout::Spacing;
 use maple_surfaces::render::GridRenderer;
 use raw_window_handle::{
     AndroidDisplayHandle, AndroidNdkWindowHandle, RawDisplayHandle, RawWindowHandle,
@@ -106,6 +107,10 @@ impl AndroidGrid {
 
     pub fn set_items(&mut self, folders: u32, photos: u32) {
         self.model.set_items(folders, photos);
+    }
+
+    pub fn set_spacing(&mut self, spacing: Spacing) {
+        self.model.set_spacing(spacing);
     }
 
     pub fn content_height(&self) -> f32 {

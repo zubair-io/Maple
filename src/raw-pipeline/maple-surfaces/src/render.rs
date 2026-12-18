@@ -6,7 +6,6 @@ use bytemuck::Zeroable;
 use crate::atlas::AtlasShape;
 use crate::atlas::Slot;
 use crate::grid::TileInstance;
-use crate::layout::TILE_RADIUS;
 use crate::theme::GridColours;
 
 const SELECTION_RING: f32 = 3.0;
@@ -15,8 +14,8 @@ const SELECTION_RING: f32 = 3.0;
 #[derive(Debug, Clone, Copy, Pod, Zeroable)]
 struct Globals {
     viewport: [f32; 2],
-    radius: f32,
     ring: f32,
+    unused: f32,
     placeholder: [f32; 4],
     failed: [f32; 4],
     selection: [f32; 4],
@@ -132,7 +131,7 @@ impl GridRenderer {
             push_constant_ranges: &[],
         });
         let attributes = wgpu::vertex_attr_array![
-            0 => Float32x4, 1 => Float32x4, 2 => Uint32, 3 => Uint32, 4 => Uint32
+            0 => Float32x4, 1 => Float32x4, 2 => Uint32, 3 => Uint32, 4 => Uint32, 5 => Float32
         ];
         let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("grid"),
@@ -233,8 +232,8 @@ impl GridRenderer {
     ) {
         let globals = Globals {
             viewport: [size.0 as f32, size.1 as f32],
-            radius: TILE_RADIUS * scale,
             ring: SELECTION_RING * scale,
+            unused: 0.0,
             placeholder: self.colours.placeholder,
             failed: self.colours.failed,
             selection: self.colours.selection,

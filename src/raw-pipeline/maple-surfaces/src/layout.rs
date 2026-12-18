@@ -1,7 +1,9 @@
-//! Grid geometry, matching the Mac's `PhotoGrid`: adaptive columns at least
-//! 180 pt wide, 4 pt apart, inside 8 pt of padding, square tiles. Folders
-//! come first, as the apps' `FolderTile` rows: 180 × 64 pt tiles packed from
-//! the left, one per photo column, with a 12 pt gap above the photos.
+//! Grid geometry. Photos are square tiles in columns: by default the Mac's
+//! `PhotoGrid` (adaptive columns at least 180 pt wide, 4 pt apart, inside
+//! 8 pt of padding, rounded corners), or a host's own [`Spacing`] such as the
+//! phone's fixed columns with hairline gaps. Folders come first, as the apps'
+//! `FolderTile` rows: 180 × 64 pt tiles 4 pt apart, packed from the left,
+//! with a 12 pt gap above the photos.
 
 use std::ops::Range;
 
@@ -12,6 +14,28 @@ pub const TILE_RADIUS: f32 = 4.0;
 pub const FOLDER_WIDTH: f32 = 180.0;
 pub const FOLDER_HEIGHT: f32 = 64.0;
 pub const FOLDER_SECTION_GAP: f32 = 12.0;
+pub const FOLDER_GAP: f32 = 4.0;
+pub const FOLDER_RADIUS: f32 = 4.0;
+
+/// How photo tiles sit in the grid.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Spacing {
+    /// A fixed column count, or `None` for adaptive columns at least
+    /// [`MIN_COLUMN`] wide.
+    pub columns: Option<u32>,
+    pub gap: f32,
+    pub padding: f32,
+    pub radius: f32,
+}
+
+impl Spacing {
+    pub const ADAPTIVE: Self = Self {
+        columns: None,
+        gap: GAP,
+        padding: PADDING,
+        radius: TILE_RADIUS,
+    };
+}
 
 /// The pixels a host draws a folder tile into: the full width of an atlas
 /// cell and the top rows of it, keeping the tile's 180 × 64 shape.
@@ -31,24 +55,40 @@ pub struct Layout {
     pub folders: u32,
     /// Room kept below the last row, for bars that float over the grid.
     pub bottom_inset: f32,
+    pub spacing: Spacing,
+    pub folder_columns: u32,
 }
 
 impl Layout {
     /// `width` and `height` are the viewport in logical pixels.
     #[must_use]
     pub fn new(width: f32, height: f32) -> Self {
-        let inner = (width - PADDING * 2.0).max(1.0);
-        let columns = (((inner + GAP) / (MIN_COLUMN + GAP)).floor() as u32).max(1);
-        let tile = ((inner - GAP * (columns - 1) as f32) / columns as f32)
-            .floor()
-            .max(1.0);
+        Self::with_spacing(width, height, Spacing::ADAPTIVE)
+    }
+
+    #[must_use]
+    pub fn with_spacing(width: f32, height: f32, spacing: Spacing) -> Self {
+        let inner = (width - spacing.padding * 2.0).max(1.0);
+        let gap = spacing.gap;
+        let adaptive = ((inner + gap) / (MIN_COLUMN + gap)).floor() as u32;
+        let columns = spacing.columns.unwrap_or(adaptive).max(1);
+        let tile = (inner - gap * (columns - 1) as f32) / columns as f32;
+        let tile = if spacing.columns.is_some() {
+            tile
+        } else {
+            tile.floor()
+        };
+        let folder_columns =
+            (((inner + FOLDER_GAP) / (FOLDER_WIDTH + FOLDER_GAP)).floor() as u32).max(1);
         Self {
             columns,
-            tile,
+            tile: tile.max(1.0),
             width,
             height,
             folders: 0,
             bottom_inset: 0.0,
+            spacing,
+            folder_columns,
         }
     }
 
@@ -67,26 +107,33 @@ impl Layout {
 
     #[must_use]
     pub fn pitch(&self) -> f32 {
-        self.tile + GAP
+        self.tile + self.spacing.gap
+    }
+
+    fn padding(&self) -> f32 {
+        self.spacing.padding
     }
 
     fn folder_pitch() -> f32 {
-        FOLDER_HEIGHT + GAP
+        FOLDER_HEIGHT + FOLDER_GAP
     }
 
     fn folder_width(&self) -> f32 {
-        FOLDER_WIDTH.min(self.tile)
+        FOLDER_WIDTH.min(self.width - self.padding() * 2.0).max(1.0)
     }
 
     fn folder_rows(&self, count: u32) -> u32 {
-        self.folders.min(count).div_ceil(self.columns)
+        self.folders.min(count).div_ceil(self.folder_columns)
     }
 
     /// Where the first photo row starts in content coordinates.
     fn photo_top(&self, count: u32) -> f32 {
         match self.folder_rows(count) {
-            0 => PADDING,
-            rows => PADDING + rows as f32 * Self::folder_pitch() - GAP + FOLDER_SECTION_GAP,
+            0 => self.padding(),
+            rows => {
+                self.padding() + rows as f32 * Self::folder_pitch() - FOLDER_GAP
+                    + FOLDER_SECTION_GAP
+            }
         }
     }
 
@@ -102,7 +149,7 @@ impl Layout {
     fn row_top(&self, row: u32, count: u32) -> f32 {
         let folder_rows = self.folder_rows(count);
         if row < folder_rows {
-            PADDING + row as f32 * Self::folder_pitch()
+            self.padding() + row as f32 * Self::folder_pitch()
         } else {
             self.photo_top(count) + (row - folder_rows) as f32 * self.pitch()
         }
@@ -121,7 +168,9 @@ impl Layout {
         let folder_rows = self.folder_rows(count);
         let photo_top = self.photo_top(count);
         if y < photo_top {
-            let row = ((y - PADDING) / Self::folder_pitch()).floor().max(0.0) as u32;
+            let row = ((y - self.padding()) / Self::folder_pitch())
+                .floor()
+                .max(0.0) as u32;
             row.min(folder_rows.saturating_sub(1))
         } else {
             folder_rows + ((y - photo_top) / self.pitch()).floor() as u32
@@ -136,7 +185,7 @@ impl Layout {
                 let last = rows - 1;
                 self.row_top(last, count)
                     + self.row_height(last, count)
-                    + PADDING
+                    + self.padding()
                     + self.bottom_inset
             }
         }
@@ -161,7 +210,7 @@ impl Layout {
     #[must_use]
     pub fn page_rows(&self) -> u32 {
         let pitch = if self.folders > 0 {
-            Self::folder_pitch()
+            Self::folder_pitch().min(self.pitch())
         } else {
             self.pitch()
         };
@@ -172,7 +221,12 @@ impl Layout {
     /// and the bottom as well as the full ones.
     #[must_use]
     pub fn max_visible(&self) -> u32 {
-        self.columns * (self.page_rows() + 1)
+        let columns = if self.folders > 0 {
+            self.columns.max(self.folder_columns)
+        } else {
+            self.columns
+        };
+        columns * (self.page_rows() + 1)
     }
 
     /// The most tiles on screen at once in any folder, folders included: what
@@ -188,7 +242,7 @@ impl Layout {
             let folder_rows = self.folder_rows(count);
             let folders = self.folders.min(count);
             if row <= folder_rows {
-                (row * self.columns).min(folders)
+                (row * self.folder_columns).min(folders)
             } else {
                 folders + (row - folder_rows) * self.columns
             }
@@ -199,7 +253,7 @@ impl Layout {
     fn row_of(&self, index: u32, count: u32) -> (u32, u32) {
         let folders = self.folders.min(count);
         if index < folders {
-            (index / self.columns, index % self.columns)
+            (index / self.folder_columns, index % self.folder_columns)
         } else {
             let photo = index - folders;
             (
@@ -214,12 +268,12 @@ impl Layout {
     pub fn origin(&self, index: u32, count: u32) -> (f32, f32) {
         let (row, column) = self.row_of(index, count);
         let column_pitch = if index < self.folders.min(count) {
-            self.folder_width() + GAP
+            self.folder_width() + FOLDER_GAP
         } else {
             self.pitch()
         };
         (
-            PADDING + column as f32 * column_pitch,
+            self.padding() + column as f32 * column_pitch,
             self.row_top(row, count),
         )
     }
@@ -253,7 +307,7 @@ impl Layout {
     /// The item under a point in content coordinates, if any.
     #[must_use]
     pub fn hit(&self, x: f32, y: f32, count: u32) -> Option<u32> {
-        if x < PADDING || y < PADDING || count == 0 {
+        if x < self.padding() || y < self.padding() || count == 0 {
             return None;
         }
         let row = self.row_at(y, count);
@@ -343,5 +397,26 @@ mod tests {
     #[test]
     fn folder_pixels_keep_the_tile_shape() {
         assert_eq!(folder_pixels(320), (320, 114));
+    }
+
+    #[test]
+    fn fixed_columns_fill_the_width_with_hairline_gaps() {
+        let phone = Spacing {
+            columns: Some(3),
+            gap: 2.0,
+            padding: 2.0,
+            radius: 0.0,
+        };
+        let layout = Layout::with_spacing(390.0, 844.0, phone).with_folders(3);
+        assert_eq!(layout.columns, 3);
+        assert_eq!(layout.folder_columns, 2);
+        let count = 3 + 9;
+        let (x, _) = layout.origin(3 + 2, count);
+        assert!((x + layout.tile - (390.0 - 2.0)).abs() < 0.01);
+        assert_eq!(
+            layout.origin(2, count),
+            (2.0, 2.0 + FOLDER_HEIGHT + FOLDER_GAP)
+        );
+        assert_eq!(layout.step(0, 0, 1, count), 2);
     }
 }

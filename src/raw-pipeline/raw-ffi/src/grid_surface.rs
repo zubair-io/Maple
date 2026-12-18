@@ -9,6 +9,7 @@ use std::ffi::c_void;
 
 use maple_surfaces::atlas::AtlasShape;
 use maple_surfaces::grid::{slots_needed, GridModel, TileInstance};
+use maple_surfaces::layout::Spacing;
 use maple_surfaces::render::GridRenderer;
 
 use crate::error::{catch_panic, catch_panic_rc, set_last_error};
@@ -219,6 +220,29 @@ pub unsafe extern "C" fn maple_grid_resize(
 pub unsafe extern "C" fn maple_grid_set_items(grid: *mut MapleGrid, folders: u32, photos: u32) {
     with_grid("grid_set_items", grid, (), |grid| {
         grid.model.set_items(folders, photos)
+    });
+}
+
+/// How photo tiles sit: `columns` fixed across (0 for adaptive columns at
+/// least 180 pt wide), with `gap`, `padding` and corner `radius` in points.
+///
+/// # Safety
+/// `grid` is null or a live grid.
+#[no_mangle]
+pub unsafe extern "C" fn maple_grid_set_spacing(
+    grid: *mut MapleGrid,
+    columns: u32,
+    gap: f32,
+    padding: f32,
+    radius: f32,
+) {
+    with_grid("grid_set_spacing", grid, (), |grid| {
+        grid.model.set_spacing(Spacing {
+            columns: (columns > 0).then_some(columns),
+            gap: gap.max(0.0),
+            padding: padding.max(0.0),
+            radius: radius.max(0.0),
+        })
     });
 }
 

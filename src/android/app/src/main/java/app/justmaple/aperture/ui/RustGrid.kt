@@ -66,6 +66,7 @@ internal fun RustPhotoGrid(
     model: MapleViewModel,
     folders: List<Folder>,
     photos: List<Photo>,
+    columns: Int,
     modifier: Modifier = Modifier,
 ) {
     val density = LocalDensity.current.density
@@ -77,6 +78,7 @@ internal fun RustPhotoGrid(
     }
     DisposableEffect(host) { onDispose { host.close() } }
     LaunchedEffect(folders, photos) { host.setItems(folders, photos) }
+    LaunchedEffect(columns) { host.setColumns(columns) }
     LaunchedEffect(host) {
         while (true) {
             withFrameNanos {}
@@ -106,6 +108,9 @@ internal fun RustPhotoGrid(
     }
 }
 
+private const val PHOTO_GAP = 3f
+private const val PHOTO_PADDING = 4f
+
 private class RustGridHost(
     private val context: Context,
     private val tiles: ThumbnailTiles,
@@ -117,6 +122,7 @@ private class RustGridHost(
     private var folders: List<Folder> = emptyList()
     private var photos: List<Photo> = emptyList()
     private var size = Triple(0f, 0f, 1f)
+    private var columns = 3
     private var scroll = 0f
     private var generation = 0
     private val loads = HashMap<Int, Job>()
@@ -126,6 +132,12 @@ private class RustGridHost(
         photos = nextPhotos
         scroll = 0f
         reset()
+    }
+
+    /** The browse grid's fixed columns, gaps and padding. */
+    fun setColumns(next: Int) {
+        columns = next
+        if (grid != 0L) NativeBridge.gridSetSpacing(grid, columns, PHOTO_GAP, PHOTO_PADDING, 0f)
     }
 
     fun resize(width: Float, height: Float, density: Float) {
@@ -190,6 +202,7 @@ private class RustGridHost(
         grid = NativeBridge.gridOpen(renderer, holder.surface, screenWidth, screenHeight)
         val (width, height, density) = size
         if (width > 0f) NativeBridge.gridResize(grid, width, height, density)
+        setColumns(columns)
         reset()
     }
 
