@@ -256,7 +256,8 @@ fn published(bytes: &[u8], folder: &Path, stem: &str, extension: &str) -> Result
 }
 
 /// Writes `bytes` under the recipe's own name for the photo, as its policy says when the
-/// name is taken. A photo being exported is never replaced.
+/// name is taken. Nothing in the photo's own folder is ever replaced: the files there are
+/// originals, this one's companions and the rest of the batch among them.
 fn placed(
     bytes: &[u8],
     folder: &Path,
@@ -269,8 +270,14 @@ fn placed(
     let mut file = tempfile::NamedTempFile::new_in(folder).map_err(written)?;
     file.write_all(bytes).map_err(written)?;
     file.as_file().sync_all().map_err(written)?;
-    let same = |left: &Path, right: &Path| matches!((left.canonicalize(), right.canonicalize()), (Ok(left), Ok(right)) if left == right);
-    if policy == "replace" && !same(&target, original) {
+    let beside = match (
+        folder.canonicalize(),
+        original.parent().map(Path::canonicalize),
+    ) {
+        (Ok(folder), Some(Ok(home))) => folder == home,
+        _ => true,
+    };
+    if policy == "replace" && !beside {
         return file
             .persist(&target)
             .map(|_| name.to_owned())
@@ -281,6 +288,9 @@ fn placed(
         .map_err(|refused| match refused.error.kind() {
             std::io::ErrorKind::AlreadyExists if policy == "skip" => {
                 format!("Skipped: {name} is already there")
+            }
+            std::io::ErrorKind::AlreadyExists if policy == "replace" => {
+                format!("{name} is already there, and nothing beside the originals is replaced")
             }
             std::io::ErrorKind::AlreadyExists => format!("{name} is already there"),
             _ => refused.error.to_string(),
@@ -482,15 +492,26 @@ mod tests {
         assert!(std::fs::metadata(&file).unwrap().len() > 3);
         assert_eq!(std::fs::read_dir(out.path()).unwrap().count(), 1);
 
-        let onto_itself = ExportRecipe {
-            format: "png".into(),
-            quality: None,
+        let beside = "is already there, and nothing beside the originals is replaced";
+        let onto_another = ExportRecipe {
             naming_template: "{original}.{ext}".into(),
             ..replacing
         };
+        std::fs::write(folder.path().join("wide.jpg"), b"another original").unwrap();
+        let plan = Plan::Recipe(Box::new(onto_another.clone()));
+        let refused = export(&job, 0, &plan, folder.path(), &cancel).unwrap_err();
+        assert_eq!(refused, format!("wide.jpg {beside}"));
+        let kept = std::fs::read(folder.path().join("wide.jpg")).unwrap();
+        assert_eq!(kept, b"another original");
+
+        let onto_itself = ExportRecipe {
+            format: "png".into(),
+            quality: None,
+            ..onto_another
+        };
         let plan = Plan::Recipe(Box::new(onto_itself));
         let refused = export(&job, 0, &plan, folder.path(), &cancel).unwrap_err();
-        assert_eq!(refused, "wide.png is already there");
+        assert_eq!(refused, format!("wide.png {beside}"));
     }
 
     #[test]
