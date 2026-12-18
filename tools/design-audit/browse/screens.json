@@ -1,0 +1,161 @@
+{
+  "sizes": {
+    "desktop": [1512, 982],
+    "tablet": [1180, 820],
+    "phone": [393, 852]
+  },
+  "screens": [
+    {
+      "id": "01-folder-grid",
+      "title": "Folder grid",
+      "forms": ["desktop", "tablet", "phone"],
+      "design": ["setView({t:'folder',id:'lisbon'})"],
+      "app": { "folder": "Studio/2026/Lisbon in March" }
+    },
+    {
+      "id": "01b-sub-folders",
+      "title": "Folder with only sub-folders",
+      "forms": ["desktop", "phone"],
+      "design": ["setView({t:'folder',id:'2026'})"],
+      "app": { "folder": "Studio/2026" }
+    },
+    {
+      "id": "02-filter",
+      "title": "A typed query",
+      "forms": ["desktop", "tablet", "phone"],
+      "design": [
+        "setView({t:'folder',id:'lisbon'}); B.q.lisbon='rating:3 kind:raw'; render()"
+      ],
+      "app": {
+        "folder": "Studio/2026/Lisbon in March",
+        "query": "rating:3 kind:raw"
+      }
+    },
+    {
+      "id": "03-filter-menu",
+      "title": "A filter menu open",
+      "forms": ["desktop", "tablet", "phone"],
+      "design": [
+        "setView({t:'folder',id:'lisbon'}); B.q.lisbon='flag:pick'; render()",
+        "[data-act='bfacet:rating']"
+      ],
+      "app": {
+        "folder": "Studio/2026/Lisbon in March",
+        "query": "flag:pick",
+        "menu": "rating"
+      }
+    },
+    {
+      "id": "04-view-menu",
+      "title": "The view menu open",
+      "forms": ["desktop", "tablet", "phone"],
+      "design": ["setView({t:'folder',id:'lisbon'})", "[data-act='bview']"],
+      "app": { "folder": "Studio/2026/Lisbon in March", "menu": "view" }
+    },
+    {
+      "id": "05-no-match",
+      "title": "No match",
+      "forms": ["desktop", "tablet", "phone"],
+      "design": [
+        "setView({t:'folder',id:'lisbon'}); B.q.lisbon='camera:z8'; render()"
+      ],
+      "app": { "folder": "Studio/2026/Lisbon in March", "query": "camera:z8" }
+    },
+    {
+      "id": "06-wider-scope",
+      "title": "A query over folders inside",
+      "forms": ["desktop", "tablet", "phone"],
+      "design": [
+        "setView({t:'folder',id:'2026'}); B.q['2026']='flag:pick'; render()"
+      ],
+      "app": { "folder": "Studio/2026", "query": "flag:pick" }
+    },
+    {
+      "id": "07-list",
+      "title": "List view",
+      "forms": ["desktop", "tablet", "phone"],
+      "design": [
+        "setView({t:'folder',id:'lisbon'}); B.vs.lisbon={view:'list'}; render()"
+      ],
+      "app": { "folder": "Studio/2026/Lisbon in March", "view": "list" }
+    },
+    {
+      "id": "08-inspect-one",
+      "title": "Inspect one photo",
+      "forms": ["desktop", "tablet"],
+      "design": [
+        "setView({t:'folder',id:'lisbon'})",
+        "js:document.querySelector(\"[data-ph='0011']\").focus()",
+        "key:ArrowRight",
+        "key:i"
+      ],
+      "app": {
+        "folder": "Studio/2026/Lisbon in March",
+        "select": ["DSCF4111"],
+        "inspect": true
+      }
+    },
+    {
+      "id": "09-inspect-many",
+      "title": "Inspect several photos",
+      "forms": ["desktop", "tablet"],
+      "design": [
+        "setView({t:'folder',id:'lisbon'}); B.insp=true; setView({t:'folder',id:'lisbon'})",
+        "js:O.sel=new Set(['0011','L01','0017','L03']);B.cur='L03';render()"
+      ],
+      "app": {
+        "folder": "Studio/2026/Lisbon in March",
+        "select": ["DSCF4111", "DSCF4166", "DSCF4127", "DJI_0678"],
+        "inspect": true
+      }
+    },
+    {
+      "id": "10-select-mode",
+      "title": "Select mode",
+      "forms": ["phone"],
+      "design": [
+        "setView({t:'folder',id:'lisbon'}); O.selecting=true; O.sel=new Set(['0011','0017']); render()"
+      ],
+      "app": {
+        "folder": "Studio/2026/Lisbon in March",
+        "select": ["DSCF4111", "DSCF4127"],
+        "selecting": true
+      }
+    },
+    {
+      "id": "11-photo-full",
+      "title": "Photo full screen",
+      "forms": ["desktop", "tablet", "phone"],
+      "design": [
+        "setView({t:'folder',id:'lisbon'})",
+        "js:enterFull({k:'photo',id:'0017'})"
+      ],
+      "app": { "folder": "Studio/2026/Lisbon in March", "open": "DSCF4127" }
+    },
+    {
+      "id": "12-editor",
+      "title": "Editor",
+      "forms": ["desktop", "tablet", "phone"],
+      "design": [
+        "setView({t:'folder',id:'lisbon'})",
+        "js:enterFull({k:'edit',id:'0011'})"
+      ],
+      "app": { "folder": "Studio/2026/Lisbon in March", "edit": "DSCF4111" }
+    },
+    {
+      "id": "13-editor-more",
+      "title": "Editor, More menu",
+      "forms": ["desktop", "tablet", "phone"],
+      "design": [
+        "setView({t:'folder',id:'lisbon'})",
+        "js:enterFull({k:'edit',id:'0011'})",
+        "[data-fx='emore']"
+      ],
+      "app": {
+        "folder": "Studio/2026/Lisbon in March",
+        "edit": "DSCF4111",
+        "menu": "more"
+      }
+    }
+  ]
+}
