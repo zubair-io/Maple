@@ -232,3 +232,40 @@ fn a_curve_in_an_earlier_description_keeps_that_descriptions_prefixes() {
     let (_, read) = SidecarStore::open(&photo).unwrap();
     assert_eq!(read.model.display_tone_curve_luma, bent());
 }
+
+#[test]
+fn a_curve_that_declares_its_own_prefix_keeps_the_declaration() {
+    let folder = tempfile::tempdir().unwrap();
+    let photo = folder.path().join("a.dng");
+    fs::write(
+        folder.path().join("a.xmp"),
+        concat!(
+            "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n",
+            " <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n",
+            "  <rdf:Description rdf:about=\"\">\n",
+            "   <acr:ToneCurvePV2012 xmlns:acr=\"http://ns.adobe.com/camera-raw-settings/1.0/\">\n",
+            "    <rdf:Seq>\n",
+            "     <rdf:li>0, 0</rdf:li>\n",
+            "     <rdf:li>255, 255</rdf:li>\n",
+            "    </rdf:Seq>\n",
+            "   </acr:ToneCurvePV2012>\n",
+            "  </rdf:Description>\n",
+            " </rdf:RDF>\n",
+            "</x:xmpmeta>\n",
+        ),
+    )
+    .unwrap();
+    let (mut store, mut document) = SidecarStore::open(&photo).unwrap();
+    document.model.display_tone_curve_luma = bent();
+    store.save(&document).unwrap();
+
+    let written = fs::read_to_string(folder.path().join("a.xmp")).unwrap();
+    assert!(
+        written.contains(
+            "<acr:ToneCurvePV2012 xmlns:acr=\"http://ns.adobe.com/camera-raw-settings/1.0/\">"
+        ),
+        "{written}"
+    );
+    let (_, read) = SidecarStore::open(&photo).unwrap();
+    assert_eq!(read.model.display_tone_curve_luma, bent());
+}
