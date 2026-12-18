@@ -18,7 +18,7 @@ use raw_core::{
     view::encode::TargetPrimaries,
 };
 
-use crate::{editor::canvas::Source, library::Photo};
+use crate::{editor::canvas::Source, lens_store, library::Photo};
 
 /// The Mac's fit-size export when no canvas has measured one.
 pub(crate) const FIT_EDGE: u32 = 2040;
@@ -192,6 +192,7 @@ fn developed(
     let lut = film.as_ref().map(|film| film.lut);
     let (width, height, pixels) = match &source.raw {
         Some(raw) => {
+            lens_store::restore(lens_store::folder().as_deref(), &model.lens_profile);
             let model = imported_auto_wb::resolve(raw, &model, raw_core::CancelToken::new(cancel))
                 .map_err(|error| error.to_string())?;
             render_export_pixels_with_film(

@@ -26,6 +26,7 @@ pub mod histogram;
 pub mod history;
 mod hsl;
 mod lens;
+mod lens_import;
 mod lens_profile;
 pub(crate) mod masks;
 mod panel;
@@ -72,7 +73,7 @@ use self::{
     render::Renderer,
     save::{Saved, Saver},
 };
-use crate::library::Photo;
+use crate::{lens_store, library::Photo};
 
 const HISTOGRAM_INTERVAL: Duration = Duration::from_millis(350);
 
@@ -289,6 +290,10 @@ impl Editor {
                 }
             });
         }
+        lens_store::restore(
+            lens_store::folder().as_deref(),
+            &document.model.lens_profile,
+        );
         self.state = State::Ready(Box::new(Session {
             history: History::new(&document),
             opened: document.model.clone(),
