@@ -15,6 +15,8 @@ on:
       - 'src/raw-pipeline/maple-browse/**'
       - 'src/raw-pipeline/maple-sidecar/**'
       - 'src/raw-pipeline/maple-gpu-preview/**'
+      - 'src/raw-pipeline/maple-pano/**'
+      - 'tools/install-nasm.sh'
       - 'src/raw-pipeline/raw-gpu/**'
       - 'resources/film-luts/**'
       - 'test-fixtures/batch-transfer/**'
@@ -28,6 +30,8 @@ on:
       - 'src/raw-pipeline/maple-browse/**'
       - 'src/raw-pipeline/maple-sidecar/**'
       - 'src/raw-pipeline/maple-gpu-preview/**'
+      - 'src/raw-pipeline/maple-pano/**'
+      - 'tools/install-nasm.sh'
       - 'src/raw-pipeline/raw-gpu/**'
       - 'resources/film-luts/**'
       - 'test-fixtures/batch-transfer/**'
@@ -77,6 +81,10 @@ jobs:
         if: runner.os == 'Windows'
         shell: bash
         run: echo "RUSTFLAGS=-C target-feature=+crt-static" >> "$GITHUB_ENV"
+      - name: Install nasm (AV1 encoder x86_64 assembly, #6165)
+        if: runner.arch == 'X64'
+        shell: bash
+        run: bash tools/install-nasm.sh
       - name: Format
         run: cargo +1.100.1 fmt --manifest-path "$MANIFEST" --check
       - name: Lint

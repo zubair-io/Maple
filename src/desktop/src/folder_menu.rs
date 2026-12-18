@@ -339,6 +339,7 @@ impl Browser {
             .chain(self.trash_browser_sheet(window, cx))
             .chain(self.preferences_sheet(window, cx))
             .chain(self.keywords_sheet(window, cx))
+            .chain(self.panorama_sheet(window, cx))
             .collect()
     }
 }

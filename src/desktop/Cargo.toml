@@ -21,6 +21,7 @@ maple-gpu-preview = { path = "../raw-pipeline/maple-gpu-preview" }
 wgpu = "23"
 maple-browse = { path = "../raw-pipeline/maple-browse" }
 maple-sidecar = { path = "../raw-pipeline/maple-sidecar" }
+maple-pano = { path = "../raw-pipeline/maple-pano", features = ["classical-features"] }
 rawler = "0.7"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "tiff", "webp"] }
 serde = { version = "1", features = ["derive"] }
