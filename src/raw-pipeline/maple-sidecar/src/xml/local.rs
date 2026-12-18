@@ -228,6 +228,16 @@ fn superseded(
         .collect()
 }
 
+/// The serializer's `rdf:` names as `node`'s own scope spells them.
+fn spelled(node: Option<&Node<'_, '_>>, text: &str) -> String {
+    let tag = node
+        .and_then(|node| node.lookup_prefix(RDF))
+        .filter(|prefix| !prefix.is_empty())
+        .map_or_else(String::new, |prefix| format!("{prefix}:"));
+    text.replace("<rdf:", &format!("<{tag}"))
+        .replace("</rdf:", &format!("</{tag}"))
+}
+
 /// One of the family's containers as the document holds it.
 struct Held<'a, 'input> {
     slot: usize,
@@ -255,15 +265,6 @@ fn rewritten(
     family: &Family,
 ) -> (Vec<(Range<usize>, String)>, Vec<String>) {
     let last = descriptions.last();
-    let tag = last
-        .and_then(|description| description.lookup_prefix(RDF))
-        .filter(|prefix| !prefix.is_empty())
-        .map_or_else(String::new, |prefix| format!("{prefix}:"));
-    let in_document = |text: &str| {
-        text.replace("<rdf:", &format!("<{tag}"))
-            .replace("</rdf:", &format!("</{tag}"))
-    };
-    let papp = last.and_then(|description| description.lookup_prefix(PAPP));
     let entries = (family.count)(original);
     let found: Vec<Wanted> = (0..(family.count)(model))
         .filter_map(|index| {
@@ -377,7 +378,7 @@ fn rewritten(
             let indent = line_indent(source, at);
             let text: String = fresh
                 .drain(..)
-                .map(|correction| format!("{}\n{indent}", in_document(&correction)))
+                .map(|correction| format!("{}\n{indent}", spelled(Some(&sequence), &correction)))
                 .collect();
             (!text.is_empty()).then_some((at..at, text))
         };
@@ -420,7 +421,7 @@ fn rewritten(
             });
             let kept = found.and_then(|ahead| {
                 let item = &held.ours[next + ahead];
-                let text = match (keyed, papp) {
+                let text = match (keyed, sequence.lookup_prefix(PAPP)) {
                     (false, _) => None,
                     (true, Some(prefix)) => {
                         Some(placed(&source[item.clone()], prefix, wanted.index)?)
@@ -461,10 +462,11 @@ fn rewritten(
                 .collect();
             (!corrections.is_empty()).then(|| {
                 let items = corrections.join(&format!("\n{child_indent}    "));
-                in_document(&format!(
+                let block = format!(
                     "{child_indent}<{container}>\n{child_indent}  <rdf:Seq>\n{child_indent}    \
                      {items}\n{child_indent}  </rdf:Seq>\n{child_indent}</{container}>"
-                ))
+                );
+                spelled(last, &block)
             })
         })
         .collect();

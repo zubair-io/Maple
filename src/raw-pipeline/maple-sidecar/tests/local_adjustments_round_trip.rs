@@ -269,3 +269,73 @@ fn an_empty_self_closing_list_takes_new_masks_inside_it() {
     let xml = std::fs::read_to_string(&path).unwrap();
     assert!(!xml.contains("<rdf:Seq/>"));
 }
+
+fn legacy(path: &std::path::Path) {
+    let json = r#"[{"mask":{"type":"linear","start":[0.0,0.0],"end":[1.0,0.0],"feather":0.5},"adjustments":{"exposure":1.0}}]"#;
+    let doc = format!(
+        r#"<x:xmpmeta xmlns:x="adobe:ns:meta/">
+  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+    <rdf:Description rdf:about=""
+      xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/"
+      xmlns:papp="http://ns.justmaple.app/1.0/"
+      crs:Version="11.0"
+      papp:LocalAdjustments="{}">
+    </rdf:Description>
+  </rdf:RDF>
+</x:xmpmeta>
+"#,
+        json.replace('"', "&quot;")
+    );
+    std::fs::write(path, doc).unwrap();
+}
+
+#[test]
+fn a_list_kept_in_the_older_attribute_moves_out_of_it_when_it_changes() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("legacy.xmp");
+    legacy(&path);
+    let (mut store, mut doc) = SidecarStore::open_sidecar(path.clone()).unwrap();
+    assert_eq!(doc.model.local_adjustments.len(), 1);
+    doc.model.local_adjustments[0].adjustments.exposure = Some(0.5);
+    store.save(&doc).unwrap();
+    let xml = std::fs::read_to_string(&path).unwrap();
+    assert!(!xml.contains("papp:LocalAdjustments"), "got: {xml}");
+    let (_, reopened) = SidecarStore::open_sidecar(path.clone()).unwrap();
+    assert_eq!(
+        reopened.model.local_adjustments,
+        doc.model.local_adjustments
+    );
+
+    legacy(&path);
+    let (mut store, mut doc) = SidecarStore::open_sidecar(path.clone()).unwrap();
+    doc.model.local_adjustments.clear();
+    store.save(&doc).unwrap();
+    let (_, reopened) = SidecarStore::open_sidecar(path).unwrap();
+    assert!(reopened.model.local_adjustments.is_empty());
+}
+
+#[test]
+fn a_mask_edit_spells_rdf_as_its_own_description_does() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("aliases.xmp");
+    let (mut store, mut doc) = SidecarStore::open_sidecar(path.clone()).unwrap();
+    doc.model.local_adjustments = layers();
+    store.save(&doc).unwrap();
+    let second =
+        "<q:Description xmlns:q=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\" q:about=\"\"/>\n";
+    let authored = std::fs::read_to_string(&path).unwrap();
+    let end = authored.rfind("</rdf:RDF>").unwrap();
+    std::fs::write(
+        &path,
+        format!("{}{second}{}", &authored[..end], &authored[end..]),
+    )
+    .unwrap();
+    let (mut store, mut doc) = SidecarStore::open_sidecar(path.clone()).unwrap();
+    doc.model.local_adjustments[1].adjustments.exposure = Some(-0.25);
+    store.save(&doc).unwrap();
+    let (_, reopened) = SidecarStore::open_sidecar(path).unwrap();
+    assert_eq!(
+        reopened.model.local_adjustments,
+        doc.model.local_adjustments
+    );
+}
