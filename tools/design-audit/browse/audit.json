@@ -34,10 +34,14 @@
               "what": "Scope chip and ⌘F. The design has a \"This folder\" scope chip after the field (This folder, Folders inside, Whole library) and ⌘F focuses the field; the app has neither yet (see screen 06)."
             },
             {
-              "what": "Grouping. The design groups photos by day under folding headers (\"Saturday 7 March · 7 photos · 2 picks\"); the app shows one ungrouped grid."
+              "what": "Grouping. The design groups photos by day under folding headers (\"Saturday 7 March · 7 photos · 2 picks\"); the app shows one ungrouped grid.",
+              "status": "fixed",
+              "note": "Run 5: photos fold under \"Saturday, March 7 · 7 photos\" and \"Sunday, March 8 · 7 photos\" headers that fold shut, with the same seven photos on each day as the design. The date reads in the Mac's own date format. Picks join the count once the photos' sidecars have been read (a filter, an open facet menu, or a rating sort reads them), so a folder that has only been opened shows photos alone."
             },
             {
-              "what": "Order. The design sorts by capture time; the app sorts by file name, so the two drone frames lead."
+              "what": "Order. The design sorts by capture time; the app sorts by file name, so the two drone frames lead.",
+              "status": "fixed",
+              "note": "Run 5: the grid sorts by capture time, read from the folder index or, when the index hasn't recorded it yet, from the photo's own header."
             },
             {
               "what": "Tile marks. The design shows a flag glyph, a star and the rating number (\"⚐ ☆ 3\"), a reject glyph (⊘) and an amber dot for an edited photo; the app writes PICK or REJECT in coloured caps beside five stars."
@@ -46,7 +50,8 @@
               "what": "Rejected photos. The design dims a rejected photo to 32 %; the app shows it at full strength."
             },
             {
-              "what": "Grid geometry. The design lines the grid up with the title at a 32 pt margin, five columns at this width with 2 pt gaps; the app starts 8 pt in, six columns, 4 pt gaps."
+              "what": "Grid geometry. The design lines the grid up with the title at a 32 pt margin, five columns at this width with 2 pt gaps; the app starts 8 pt in, six columns, 4 pt gaps.",
+              "note": "Run 5: the grid now lines up with the title at the 32 pt margin with 2 pt gaps. It shows six columns here because the app's sidebar is narrower than the design's (see Sidebar)."
             },
             {
               "what": "Sidebar. The design has a PHOTOS heading with Timeline, Maps, the folder tree, Photo Library and a SETTINGS row, and marks the current folder with a filled rounded row (selected #40271f); the app has FOLDERS and PHOTOS LIBRARY sections and marks the current folder with a red bar on its leading edge."
@@ -102,10 +107,17 @@
           ]
         },
         "04-view-menu": {
-          "status": "missing",
+          "status": "differs",
           "differences": [
             {
-              "what": "No View menu. The design's View button opens View (Grid, List), Group by (Day, Camera, Nothing), Sort by (Capture time, Name, Rating, Size, Changed), Size (Small, Medium, Large with ⌘− and ⌘=), noted as kept for this folder. The app has a fill or fit toggle only."
+              "what": "No View menu. The design's View button opens View (Grid, List), Group by (Day, Camera, Nothing), Sort by (Capture time, Name, Rating, Size, Changed), Size (Small, Medium, Large with ⌘− and ⌘=), noted as kept for this folder. The app has a fill or fit toggle only.",
+              "note": "Run 5: the View button opens a menu with Group by (Day, Camera, Nothing), Sort by (Capture time, Name, Rating, Size, Changed; picking the current one again turns it around, shown as Up or Down) and Size (Small, Medium, Large), each with a maple dot on the current choice and kept for the folder named at its foot. Covered by BrowseArrangementTests and the Rust arrange tests. The capture can't open a menu yet, so this stays open until a picture shows it."
+            },
+            {
+              "what": "View: Grid or List. The design's menu starts with Grid and List; the app keeps its own Fill / Fit tiles choice there instead until the List view exists (screen 07)."
+            },
+            {
+              "what": "Size shortcuts. The design shows ⌘− and ⌘+ beside Small and Large; the app's menu has no shortcuts yet."
             }
           ]
         },
