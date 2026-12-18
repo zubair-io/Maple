@@ -11,8 +11,8 @@ use maple_pano::{
     exif_embed::build_exif_blob,
     render::PngMetadata,
     stitch::{
-        stitch_reusing, DisplayPng, FeatureEngine, PngCanvasSink, StitchError, StitchOptions,
-        StrategyRequest,
+        stitch_reusing, DisplayPng, FeatureEngine, PngCanvasSink, SolvedAlignment, StitchError,
+        StitchOptions, StrategyRequest,
     },
 };
 
@@ -141,24 +141,70 @@ fn metadata(first: &Path) -> PngMetadata {
     }
 }
 
-/// Stitches `frames` and names the file written. Nothing is left behind on a failure or
-/// a cancel: the PNG takes its name only once it is whole.
+fn options(choices: Choices) -> StitchOptions {
+    StitchOptions {
+        retention: choices.retention,
+        local_align: choices.local_align,
+        strategy: choices.strategy,
+        feature_engine: FeatureEngine::Classical,
+        ..StitchOptions::default()
+    }
+}
+
+/// A quick look at the panorama these choices give, about 2048 pixels on its long edge.
+pub(crate) struct Previewed {
+    pub(crate) size: (u32, u32),
+    /// BGRA rows, opaque.
+    pub(crate) bgra: Vec<u8>,
+    /// About how large the merged panorama will be.
+    pub(crate) full: (u32, u32),
+    /// How the frames fit together, which the merge starts from instead of matching again.
+    pub(crate) alignment: SolvedAlignment,
+}
+
+/// Builds the preview from the frames' proxies, starting from `offered` when it still
+/// fits the frames and the strategy. Nothing is written.
+pub(crate) fn preview(
+    frames: &[PathBuf],
+    choices: Choices,
+    offered: Option<&SolvedAlignment>,
+    progress: impl FnMut(u32, f32),
+    cancel: &AtomicBool,
+) -> Result<Previewed, String> {
+    let built = maple_pano::stitch::preview(frames, &options(choices), offered, progress, || {
+        cancel.load(Ordering::Acquire)
+    })
+    .map_err(refusal)?;
+    let byte = |sample: u16| (sample >> 8) as u8;
+    let bgra = built
+        .display_rgb16
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .flat_map(|&[red, green, blue]| [byte(blue), byte(green), byte(red), u8::MAX])
+        .collect();
+    Ok(Previewed {
+        size: (built.width, built.height),
+        bgra,
+        full: built.full_canvas_estimate,
+        alignment: built.alignment,
+    })
+}
+
+/// Stitches `frames` and names the file written, starting from `offered` when a preview
+/// already solved how they fit. Nothing is left behind on a failure or a cancel: the PNG
+/// takes its name only once it is whole.
 pub(crate) fn stitch(
     frames: &[PathBuf],
     choices: Choices,
+    offered: Option<&SolvedAlignment>,
     progress: impl FnMut(u32, f32),
     cancel: &AtomicBool,
 ) -> Result<PathBuf, String> {
     let first = frames.first().ok_or("No frames to merge")?;
     let folder = first.parent().unwrap_or(Path::new("."));
     let staged = folder.join(format!(".{}.pano", uuid::Uuid::new_v4()));
-    let options = StitchOptions {
-        retention: choices.retention,
-        local_align: choices.local_align,
-        strategy: choices.strategy,
-        feature_engine: FeatureEngine::Classical,
-        ..StitchOptions::default()
-    };
+    let options = options(choices);
     let mut sink = PngCanvasSink::new(
         Some(DisplayPng {
             path: staged.clone(),
@@ -167,7 +213,7 @@ pub(crate) fn stitch(
         }),
         None,
     );
-    stitch_reusing(frames, &options, None, &mut sink, progress, || {
+    stitch_reusing(frames, &options, offered, &mut sink, progress, || {
         cancel.load(Ordering::Acquire)
     })
     .map_err(refusal)?;
@@ -231,6 +277,7 @@ mod tests {
         assert!(stitch(
             std::slice::from_ref(&only),
             Choices::default(),
+            None,
             |_, _| {},
             &cancel
         )
