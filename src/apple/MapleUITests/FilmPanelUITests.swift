@@ -24,7 +24,7 @@ import XCTest
 
     /// Arm the Film tool and return the running app, or skip when the
     /// fixture is absent (mirrors every other harness in this target).
-    private func launchWithFilmArmed(showLegacy: Bool = true) throws -> XCUIApplication {
+    private func launchWithFilmArmed(showLegacy: Bool = false) throws -> XCUIApplication {
       let fixture = try UITestFixtureRoot.locate("test_0017.dng", file: #filePath, line: #line)
       let driver = try MapleAppDriver.launch(
         fixtureURL: fixture, launchArguments: [
@@ -54,7 +54,8 @@ import XCTest
 
     func testFilmPanelOpensWithFeaturedLooks() throws {
       let app = try launchWithFilmArmed()
-      XCTAssertTrue(app.buttons["film-category-featured"].waitForExistence(timeout: 10))
+      XCTAssertTrue(app.buttons["film-look-row-\(Self.knownLookID)"].waitForExistence(timeout: 10))
+      XCTAssertFalse(app.buttons["film-category-featured"].exists)
       let simulations = app.buttons.matching(
         NSPredicate(format: "identifier BEGINSWITH 'film-look-row-sim_'")
       ).allElementsBoundByIndex
@@ -74,7 +75,7 @@ import XCTest
     }
 
     func testLegacyLooksRetainCategoryBrowsing() throws {
-      let app = try launchWithFilmArmed()
+      let app = try launchWithFilmArmed(showLegacy: true)
       app.buttons["film-category-black_white"].click()
       let legacyBlackWhite = app.buttons["film-look-row-\(Self.otherCategoryLookID)"]
       XCTAssertTrue(legacyBlackWhite.waitForExistence(timeout: 10))

@@ -21,8 +21,8 @@ design system has no film panel: none of Maple's web apps used it, so it was rem
   "None" pinned first.
 - **Compact** (a phone): the same looks as a sideways-scrolling row of cards, with "None" first.
 
-In both, a scrolling row of capsule chips above picks the category, and only one category's
-looks show at a time.
+Both layouts show a scrolling row of category chips only when there is more than one
+category. With Legacy off, the list starts directly with “None” and the ten looks.
 
 ## States
 

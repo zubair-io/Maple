@@ -20,7 +20,7 @@
 
 import { TestBed } from '@angular/core/testing';
 import { STORAGE_KEYS, TypedStorage } from '@maple-ui/util';
-import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { signal } from '@angular/core';
 
 import { FilmPanelComponent } from './film-panel.component';
@@ -71,8 +71,10 @@ class FakeEditorStateService {
   armedTool = signal<ToolId>('filmLook');
 }
 
-function makeFixture() {
+function makeFixture(showLegacy = false, activeLook?: string) {
+  if (showLegacy) TypedStorage.set(STORAGE_KEYS.SHOW_LEGACY_FILM, true);
   const state = new FakeLibraryStateService();
+  if (activeLook) state.seedLook(ASSET_ID, activeLook);
   const editorState = new FakeEditorStateService();
   TestBed.configureTestingModule({
     imports: [FilmPanelComponent],
@@ -131,6 +133,11 @@ const BW_CATEGORY: FilmCategory = 'black_white';
 describe('FilmPanelComponent', () => {
   beforeEach(() => {
     TestBed.resetTestingModule();
+    TypedStorage.remove(STORAGE_KEYS.SHOW_LEGACY_FILM);
+  });
+
+  afterEach(() => {
+    TypedStorage.remove(STORAGE_KEYS.SHOW_LEGACY_FILM);
   });
 
   it('selects all ten RAW simulations and preserves zero and reset grain', () => {
@@ -138,6 +145,8 @@ describe('FilmPanelComponent', () => {
     state.focusedAsset.set({ filename: 'photo.CR2' });
     fixture.detectChanges();
     const rows = lookButtons(fixture).slice(1);
+    expect(el(fixture).querySelector('[data-testid="film-featured"]')).toBeNull();
+    expect(el(fixture).querySelector('[data-testid="film-legacy"]')).toBeNull();
     expect(rows.map((row) => row.dataset['testid'])).toEqual(
       FILM_SIMULATION_IDS.map((id) => 'film-look-row-' + id),
     );
@@ -158,37 +167,33 @@ describe('FilmPanelComponent', () => {
   });
 
   it('hides legacy categories across photos without modifying applied looks', () => {
-    const { fixture, state } = makeFixture();
+    const { fixture, state } = makeFixture(true);
     state.focusedAsset.set({ filename: 'photo.dng' });
     state.seedLook('edited', BW_LOOK.id);
     state.focusedAssetId.set('edited');
     fixture.detectChanges();
     const toggle = el(fixture).querySelector<HTMLButtonElement>('[role="switch"]')!;
     expect(toggle.getAttribute('aria-checked')).toBe('true');
-    try {
-      toggle.click();
-      fixture.detectChanges();
-      expect(el(fixture).querySelector('[data-testid="film-legacy"]')).toBeNull();
-      expect(categoryChips(fixture)).toHaveLength(0);
-      expect(lookButtons(fixture)).toHaveLength(11);
-      expect(el(fixture).textContent).toContain('Applied · ' + BW_LOOK.name);
-      state.focusedAssetId.set(ASSET_ID);
-      fixture.detectChanges();
-      state.focusedAssetId.set('edited');
-      fixture.detectChanges();
-      expect(categoryChips(fixture)).toHaveLength(0);
-      expect(fixture.componentInstance.activeLookId()).toBe(BW_LOOK.id);
-      toggle.click();
-      fixture.detectChanges();
-      expect(categoryChips(fixture)).toHaveLength(6);
-      expect(state.updateAdjustment).not.toHaveBeenCalled();
-    } finally {
-      TypedStorage.remove(STORAGE_KEYS.SHOW_LEGACY_FILM);
-    }
+    toggle.click();
+    fixture.detectChanges();
+    expect(el(fixture).querySelector('[data-testid="film-legacy"]')).toBeNull();
+    expect(categoryChips(fixture)).toHaveLength(0);
+    expect(lookButtons(fixture)).toHaveLength(11);
+    expect(el(fixture).textContent).toContain('Applied · ' + BW_LOOK.name);
+    state.focusedAssetId.set(ASSET_ID);
+    fixture.detectChanges();
+    state.focusedAssetId.set('edited');
+    fixture.detectChanges();
+    expect(categoryChips(fixture)).toHaveLength(0);
+    expect(fixture.componentInstance.activeLookId()).toBe(BW_LOOK.id);
+    toggle.click();
+    fixture.detectChanges();
+    expect(categoryChips(fixture)).toHaveLength(6);
+    expect(state.updateAdjustment).not.toHaveBeenCalled();
   });
 
   it('reopens a former featured LUT in Legacy Looks on RAW', () => {
-    const { fixture, state } = makeFixture();
+    const { fixture, state } = makeFixture(true);
     state.focusedAsset.set({ filename: 'photo.dng' });
     const OTHER_ASSET_ID = 'raw-with-lut';
     state.seedLook(OTHER_ASSET_ID, FEATURED_FILM_LOOK_IDS[0]);
@@ -204,7 +209,7 @@ describe('FilmPanelComponent', () => {
   });
 
   it('renders 6 category chips in catalog declaration order', () => {
-    const { fixture } = makeFixture();
+    const { fixture } = makeFixture(true);
     openLegacy(fixture);
     const chips = categoryChips(fixture);
     expect(chips.length).toBe(6);
@@ -225,7 +230,7 @@ describe('FilmPanelComponent', () => {
   });
 
   it('clicking a legacy category swaps the list, keeping None pinned', () => {
-    const { fixture } = makeFixture();
+    const { fixture } = makeFixture(true);
     openLegacy(fixture);
     const bwChip = categoryChips(fixture).find(
       (c) => c.dataset['testid'] === `film-category-${BW_CATEGORY}`,
@@ -252,7 +257,7 @@ describe('FilmPanelComponent', () => {
   });
 
   it('clicking a look calls updateAdjustment with { filmLook } and reveals the strength slider', () => {
-    const { fixture, state } = makeFixture();
+    const { fixture, state } = makeFixture(true);
     const target = FILM_CATALOG.find((e) => e.id === 'slide_fuji_velvia_50') ?? FILM_CATALOG[0];
     clickLook(fixture, target);
 
@@ -263,7 +268,7 @@ describe('FilmPanelComponent', () => {
   });
 
   it('clicking None after a look is selected clears filmLook and hides the strength slider', () => {
-    const { fixture, state } = makeFixture();
+    const { fixture, state } = makeFixture(true);
     clickLook(fixture, FILM_CATALOG[0]);
     state.updateAdjustment.mockClear();
 
@@ -275,7 +280,7 @@ describe('FilmPanelComponent', () => {
   });
 
   it('dragging the strength slider calls updateAdjustment with { filmStrength }', () => {
-    const { fixture, state } = makeFixture();
+    const { fixture, state } = makeFixture(true);
     clickLook(fixture, FILM_CATALOG[0]);
 
     fixture.componentInstance.onStrengthChange(65);
@@ -284,21 +289,7 @@ describe('FilmPanelComponent', () => {
   });
 
   it("derives the selected category from the active look's category on init", () => {
-    const state = new FakeLibraryStateService();
-    // Pre-seed an active look BEFORE the component is constructed, so the
-    // constructor effect's initial run is what derives the category.
-    state.seedLook(ASSET_ID, BW_LOOK.id);
-    const editorState = new FakeEditorStateService();
-    TestBed.configureTestingModule({
-      imports: [FilmPanelComponent],
-      providers: [
-        { provide: LibraryStateService, useValue: state },
-        { provide: EditorStateService, useValue: editorState },
-      ],
-    });
-    const fixture = TestBed.createComponent(FilmPanelComponent);
-    fixture.detectChanges();
-
+    const { fixture } = makeFixture(true, BW_LOOK.id);
     const bwChip = categoryChips(fixture).find(
       (c) => c.dataset['testid'] === `film-category-${BW_CATEGORY}`,
     )!;
@@ -307,7 +298,7 @@ describe('FilmPanelComponent', () => {
   });
 
   it('re-derives the selected category when Film is re-armed with a different active look', () => {
-    const { fixture, state, editorState } = makeFixture();
+    const { fixture, state, editorState } = makeFixture(true);
 
     // Arm away from Film, change the active look underneath (as if the user
     // picked a look, then left, then something else changed it), then
@@ -339,7 +330,7 @@ describe('FilmPanelComponent', () => {
   it('re-derives the selected category when the focused asset changes while Film stays armed', () => {
     const OTHER_ASSET_ID = 'local-asset-2';
     const SLIDE_LOOK = FILM_CATALOG.find((e) => e.category === 'slide')!;
-    const { fixture, state, editorState } = makeFixture();
+    const { fixture, state, editorState } = makeFixture(true);
 
     // Arm Film on asset 1 (color_negative, the default — no look set yet).
     expect(editorState.armedTool()).toBe('filmLook');
@@ -365,7 +356,7 @@ describe('FilmPanelComponent', () => {
   // away, since the category identity that drives re-derivation is keyed on
   // `focusedAssetId`/`armedTool`, not on `filmLook` itself.
   it('preserves a manually selected category when picking a look from it on the same asset', () => {
-    const { fixture, state } = makeFixture();
+    const { fixture, state } = makeFixture(true);
 
     fixture.componentInstance.selectCategory(BW_CATEGORY);
     fixture.detectChanges();

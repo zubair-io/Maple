@@ -20,10 +20,10 @@ afterEach(clearAllKeys);
 describe('BrowsePreferencesService.viewMode', () => {
   it('keeps legacy film visibility when the editor reopens', () => {
     const prefs = TestBed.inject(BrowsePreferencesService);
-    expect(prefs.showLegacyFilm()).toBe(true);
-    prefs.setShowLegacyFilm(false);
+    expect(prefs.showLegacyFilm()).toBe(false);
+    prefs.setShowLegacyFilm(true);
     TestBed.resetTestingModule();
-    expect(TestBed.inject(BrowsePreferencesService).showLegacyFilm()).toBe(false);
+    expect(TestBed.inject(BrowsePreferencesService).showLegacyFilm()).toBe(true);
   });
 
   it('defaults to folder with nothing persisted', () => {
