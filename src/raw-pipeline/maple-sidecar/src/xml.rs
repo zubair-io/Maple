@@ -1,5 +1,6 @@
 //! Namespace-aware reading and attribute-preserving document writing.
 mod curves;
+mod gps;
 pub(super) mod keywords;
 mod lists;
 mod local;

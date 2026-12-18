@@ -58,6 +58,22 @@ fn label(kind: Kind) -> &'static str {
         Kind::State => "State",
         Kind::Country => "Country",
         Kind::CountryCode => "Country code",
+        Kind::CaptureTime => "Capture time",
+        Kind::TimeZone => "Time zone",
+        Kind::Latitude => "Latitude",
+        Kind::Longitude => "Longitude",
+        Kind::Altitude => "Altitude",
+    }
+}
+
+fn hint(kind: Kind) -> &'static str {
+    match kind {
+        Kind::CaptureTime => "YYYY-MM-DDThh:mm:ss",
+        Kind::TimeZone => "Such as Europe/Paris",
+        Kind::Latitude => "Degrees, south is negative",
+        Kind::Longitude => "Degrees, west is negative",
+        Kind::Altitude => "Metres above sea level",
+        _ => "",
     }
 }
 
@@ -99,6 +115,14 @@ impl Fields {
             .collect()
     }
 
+    /// Why what is typed cannot be written; none when all of it can.
+    pub(super) fn refusal(&self, cx: &gpui::App) -> Option<&'static str> {
+        self.rows.iter().find_map(|row| match &row.entry {
+            Entry::Typed { input, .. } => row.kind.refusal(input.read(cx).text()),
+            Entry::Chosen(_) => None,
+        })
+    }
+
     fn choose(&mut self, kind: Kind, value: &'static str) {
         if let Some(row) = self.rows.iter_mut().find(|row| row.kind == kind) {
             row.entry = Entry::Chosen(Some(value));
@@ -124,7 +148,7 @@ impl Browser {
                     };
                 }
                 let (hint, text) = match &shared {
-                    Shared::Same(text) => ("", text.clone()),
+                    Shared::Same(text) => (hint(kind), text.clone()),
                     Shared::Mixed => ("Mixed", String::new()),
                 };
                 let input = cx.new(|cx| TextField::new(hint, text, &self.theme, cx));

@@ -243,3 +243,58 @@ fn the_copyright_status_and_country_code_share_one_namespace_declaration_each() 
         Some("Editorial only")
     );
 }
+
+#[test]
+fn the_capture_time_and_position_are_kept_as_every_writer_spells_them() {
+    let mut document = SidecarDocument::parse(BARE).unwrap();
+    document
+        .set_text(TextField::CaptureTime, "2026-12-18T09:30:00")
+        .unwrap();
+    document
+        .set_text(TextField::TimeZone, "Europe/Paris")
+        .unwrap();
+    document.set_text(TextField::Latitude, "48.8566").unwrap();
+    document
+        .set_text(TextField::Longitude, "-122.4194")
+        .unwrap();
+    document.set_text(TextField::Altitude, "-12.5").unwrap();
+    let written = document.serialize().unwrap();
+    for attribute in [
+        r#"exif:DateTimeOriginal="2026-12-18T09:30:00""#,
+        r#"papp:TimeZone="Europe/Paris""#,
+        r#"exif:GPSLatitude="48,51.3960N""#,
+        r#"exif:GPSLongitude="122,25.1640W""#,
+        r#"exif:GPSAltitude="12500/1000""#,
+        r#"exif:GPSAltitudeRef="1""#,
+        r#"xmlns:exif="http://ns.adobe.com/exif/1.0/""#,
+        r#"xmp:Rating="2""#,
+    ] {
+        assert!(written.contains(attribute), "{attribute} in {written}");
+    }
+
+    let mut reread = SidecarDocument::parse(&written).unwrap();
+    let text = |document: &SidecarDocument, field| document.text(field).unwrap();
+    assert_eq!(
+        text(&reread, TextField::Latitude).as_deref(),
+        Some("48.8566")
+    );
+    assert_eq!(
+        text(&reread, TextField::Longitude).as_deref(),
+        Some("-122.4194")
+    );
+    assert_eq!(text(&reread, TextField::Altitude).as_deref(), Some("-12.5"));
+
+    assert!(reread.set_text(TextField::Latitude, "north").is_err());
+    assert!(reread.set_text(TextField::Latitude, "90.5").is_err());
+    assert_eq!(
+        text(&reread, TextField::Latitude).as_deref(),
+        Some("48.8566")
+    );
+
+    reread.set_text(TextField::Altitude, "").unwrap();
+    reread.set_text(TextField::Latitude, " ").unwrap();
+    let cleared = reread.serialize().unwrap();
+    assert!(!cleared.contains("GPSAltitude"), "{cleared}");
+    assert!(!cleared.contains("GPSLatitude"), "{cleared}");
+    assert!(cleared.contains("exif:GPSLongitude"), "{cleared}");
+}
