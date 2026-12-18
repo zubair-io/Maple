@@ -278,7 +278,7 @@ impl Browser {
             .flex()
             .flex_col()
             .bg(self.theme.base)
-            .child(self.toolbar(cx))
+            .child(self.title_row(cx))
             .when(browsing_photos, |content| {
                 content
                     .child(self.filter_chips(cx))

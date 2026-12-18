@@ -71,6 +71,7 @@ mod text_field;
 mod text_offsets;
 pub mod theme;
 pub mod tiles;
+mod title_row;
 mod transfer;
 mod transfer_sheet;
 mod trash;

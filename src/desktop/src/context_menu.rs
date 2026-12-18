@@ -139,9 +139,9 @@ impl Browser {
         cx.notify();
     }
 
-    /// Closes the menu bar's menu and the photo menu, on Escape or a change of screen.
+    /// Closes the title row's menu and the photo menu, on Escape or a change of screen.
     pub(crate) fn close_menus(&mut self) {
-        self.open_menu = None;
+        self.title_menu = None;
         self.grid_menu.open = None;
         self.grid_menu.folders.close();
     }

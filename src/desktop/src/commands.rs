@@ -1,6 +1,6 @@
 //! Every command in one table: its menu, its label and its key. The keymap, the macOS
-//! menu bar and the in-window menu bar on Windows and Linux are all built from it, so a
-//! command can't have a key without a menu entry or show a key it doesn't answer to.
+//! menu bar and the title row's More menu are all built from it, so a menu can't show a
+//! key its command doesn't answer to.
 use std::rc::Rc;
 
 use gpui::{actions, Action, App, KeyBinding, KeyBindingContextPredicate, Menu, MenuItem};
@@ -382,12 +382,6 @@ pub fn in_menu(menu: MenuName) -> impl Iterator<Item = &'static Command> {
         .filter(move |command| command.menu == Some(menu))
 }
 
-/// What the in-window menu lists under `menu`: its own commands, then any submenu's.
-pub fn listed_under(menu: MenuName) -> impl Iterator<Item = &'static Command> {
-    let submenu = (menu == MenuName::View).then_some(MenuName::Zoom);
-    in_menu(menu).chain(submenu.into_iter().flat_map(in_menu))
-}
-
 pub fn bind_keys(cx: &mut App) {
     let context = KeyBindingContextPredicate::parse(CONTEXT).ok().map(Rc::new);
     let bindings: Vec<KeyBinding> = COMMANDS
@@ -421,7 +415,7 @@ fn menu_items(menu: MenuName) -> impl Iterator<Item = MenuItem> {
     })
 }
 
-/// The macOS menu bar; Windows and Linux draw the same menus inside the window.
+/// The macOS menu bar.
 pub fn native_menus() -> Vec<Menu> {
     MenuName::ALL
         .into_iter()

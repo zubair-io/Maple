@@ -16,9 +16,7 @@ use gpui::{
 use maple_browse::thumb_pack::ThumbPack;
 
 use crate::{
-    commands::{
-        MenuName, OpenFolder, Redo, ShowBrowse, ShowPreview, ShowSettings, ToggleSidebar, Undo,
-    },
+    commands::{OpenFolder, Redo, ShowBrowse, ShowPreview, ShowSettings, ToggleSidebar, Undo},
     culling::{self, Culling, Written},
     diag,
     elastic::Elastic,
@@ -87,7 +85,7 @@ pub struct Browser {
     pub(crate) frame_blank: usize,
     pub(crate) frame_failed: usize,
     pub(crate) mode: Mode,
-    pub(crate) open_menu: Option<MenuName>,
+    pub(crate) title_menu: Option<crate::title_row::TitleMenu>,
     pub(crate) grid_menu: crate::context_menu::GridMenu,
     pub(crate) culling: Vec<Culling>,
     pub(crate) writer: culling::Writer,
@@ -203,7 +201,7 @@ impl Browser {
             frame_blank: 0,
             frame_failed: 0,
             mode: Mode::Browse,
-            open_menu: None,
+            title_menu: None,
             grid_menu: crate::context_menu::GridMenu::sorted(saved.grid_sort.as_deref()),
             culling: Vec::new(),
             writer: culling::Writer::start(done),

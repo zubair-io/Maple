@@ -1,10 +1,10 @@
 //! Airport 2 tokens from `raw_core::airport_tokens`, the single source every Maple shell reads.
 use gpui::Hsla;
 use raw_core::airport_tokens::{
-    AirportTheme, AIRPORT_EDITOR, AIRPORT_EDITOR_GLASS, AIRPORT_GRADE_ZONES, AIRPORT_HISTOGRAM,
-    AIRPORT_HISTOGRAM_STRENGTH, AIRPORT_HSL_BANDS, AIRPORT_INK_STEPS, AIRPORT_MARKER,
-    AIRPORT_OVER_PHOTO, AIRPORT_PANORAMA, AIRPORT_RADIUS, AIRPORT_SPACE, AIRPORT_THEMES,
-    AIRPORT_TONE_CURVE,
+    AirportTheme, AirportTypeRole, AIRPORT_EDITOR, AIRPORT_EDITOR_GLASS, AIRPORT_GRADE_ZONES,
+    AIRPORT_HISTOGRAM, AIRPORT_HISTOGRAM_STRENGTH, AIRPORT_HSL_BANDS, AIRPORT_INK_STEPS,
+    AIRPORT_MARKER, AIRPORT_OVER_PHOTO, AIRPORT_PANORAMA, AIRPORT_RADIUS, AIRPORT_SPACE,
+    AIRPORT_THEMES, AIRPORT_TONE_CURVE, AIRPORT_TYPE,
 };
 
 pub struct Theme {
@@ -152,6 +152,13 @@ pub fn ui_radius(name: &str) -> f32 {
         .iter()
         .find(|token| token.name == name)
         .map_or(0.0, |token| token.px as f32)
+}
+
+pub fn type_role(name: &str) -> &'static AirportTypeRole {
+    AIRPORT_TYPE
+        .iter()
+        .find(|role| role.name == name)
+        .unwrap_or(&AIRPORT_TYPE[0])
 }
 
 pub fn radius(name: &str) -> f32 {
