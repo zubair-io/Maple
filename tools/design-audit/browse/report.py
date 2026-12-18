@@ -12,6 +12,7 @@ their status from audit.json beside this script.
 
 import html
 import json
+import re
 import shutil
 import subprocess
 import sys
@@ -43,20 +44,42 @@ def to_jpeg(src: Path, dst: Path, width: int) -> None:
 
 def distance(a: Path, b: Path) -> float | None:
     """Root-mean-square distance (0 to 1) of the two pictures at 378 px wide."""
-    cmd = (
-        f"magick \\( '{a}' -resize 378x245! \\) \\( '{b}' -resize 378x245! \\) "
-        "-colorspace Gray -metric RMSE -compare -format '%[distortion]' info:"
-    )
-    out = subprocess.run(cmd, shell=True, capture_output=True, text=True)
+    cmd = [
+        "magick",
+        "(",
+        str(a),
+        "-resize",
+        "378x245!",
+        ")",
+        "(",
+        str(b),
+        "-resize",
+        "378x245!",
+        ")",
+        "-colorspace",
+        "Gray",
+        "-metric",
+        "RMSE",
+        "-compare",
+        "-format",
+        "%[distortion]",
+        "info:",
+    ]
+    out = subprocess.run(cmd, capture_output=True, text=True, check=False)
     try:
-        return float(out.stdout.strip() or out.stderr.strip().split("(")[-1].rstrip(")"))
+        return float(
+            out.stdout.strip() or out.stderr.strip().split("(")[-1].rstrip(")")
+        )
     except ValueError:
         return None
 
 
 def runs(work: Path) -> list[str]:
     root = work / "app"
-    return sorted(p.name for p in root.iterdir() if p.is_dir()) if root.exists() else []
+    names = [p.name for p in root.iterdir() if p.is_dir()] if root.exists() else []
+    return sorted(
+        names, key=lambda n: (int(m.group()) if (m := re.match(r"\d+", n)) else 0, n)
+    )
 
 
 def esc(text: str) -> str:
@@ -95,7 +118,7 @@ def main() -> None:
             figs = []
             if design.exists():
                 to_jpeg(design, site / "img" / form / f"{s['id']}-design.jpg", width)
-                figs.append(("Design", f"img/{form}/{s['id']}-design.jpg", None))
+                figs.append(("Design", f"img/{form}/{s['id']}-design.jpg", None, ""))
             for label, shot in (("Before", before), ("After", after)):
                 if not shot:
                     continue
@@ -103,26 +126,47 @@ def main() -> None:
                 rel = f"img/{platform}/{s['id']}-{run}.jpg"
                 to_jpeg(path, site / rel, width)
                 d = distance(design, path) if design.exists() else None
-                figs.append((f"{label} · {run}", rel, d))
+                notes = path.with_suffix(".notes")
+                caveat = (
+                    notes.read_text().strip().replace("\n", "; ")
+                    if notes.exists()
+                    else ""
+                )
+                figs.append((f"{label} · {run}", rel, d, caveat))
             diffs = entry.get("differences", [])
             open_count = sum(1 for d in diffs if d.get("status") != "fixed")
             summary.append((pname, s, status, open_count, len(diffs)))
-            fig_html = "".join(
-                f'<figure><figcaption>{esc(lbl)}'
-                + (f' <span class="d">distance {dist:.3f}</span>' if dist is not None else "")
-                + f'</figcaption><img loading="lazy" src="{esc(src)}" alt="{esc(lbl)}: {esc(s["title"])}"></figure>'
-                for lbl, src, dist in figs
-            ) or '<p class="none">No pictures yet.</p>'
-            diff_html = "".join(
-                f'<li class="{esc(d.get("status", "open"))}"><b>{"Fixed" if d.get("status") == "fixed" else "Open"}</b> {esc(d["what"])}'
-                + (f' <i>{esc(d["note"])}</i>' if d.get("note") else "")
-                + "</li>"
-                for d in diffs
-            ) or "<li>No differences listed yet.</li>"
+            fig_html = (
+                "".join(
+                    f"<figure><figcaption>{esc(lbl)}"
+                    + (
+                        f' <span class="d">distance {dist:.3f}</span>'
+                        if dist is not None
+                        else ""
+                    )
+                    + (
+                        f' <span class="d">capture shows only part of the state: {esc(cav)}</span>'
+                        if cav
+                        else ""
+                    )
+                    + f'</figcaption><img loading="lazy" src="{esc(src)}" alt="{esc(lbl)}: {esc(s["title"])}"></figure>'
+                    for lbl, src, dist, cav in figs
+                )
+                or '<p class="none">No pictures yet.</p>'
+            )
+            diff_html = (
+                "".join(
+                    f'<li class="{esc(d.get("status", "open"))}"><b>{"Fixed" if d.get("status") == "fixed" else "Open"}</b> {esc(d["what"])}'
+                    + (f" <i>{esc(d['note'])}</i>" if d.get("note") else "")
+                    + "</li>"
+                    for d in diffs
+                )
+                or "<li>No differences listed yet.</li>"
+            )
             anchor = f"{platform}-{s['id']}"
             rows.append(
                 f'<section class="screen" id="{anchor}"><header><h3>{esc(s["title"])}</h3>'
-                f'<span class="st {status}">{esc(STATUS_WORDS[status])}</span>'
+                f'<span class="st {status}">{esc(STATUS_WORDS.get(status, status))}</span>'
                 f'<span class="cnt">{open_count} open of {len(diffs)}</span></header>'
                 f'<div class="figs n{len(figs)} {form}">{fig_html}</div><ul class="diffs">{diff_html}</ul></section>'
             )
@@ -136,7 +180,7 @@ def main() -> None:
 
     table = "".join(
         f'<tr><td>{esc(p)}</td><td><a href="#{esc(platform_key(p))}-{esc(s["id"])}">{esc(s["title"])}</a></td>'
-        f'<td><span class="st {st}">{esc(STATUS_WORDS[st])}</span></td><td>{o} of {n}</td></tr>'
+        f'<td><span class="st {st}">{esc(STATUS_WORDS.get(st, st))}</span></td><td>{o} of {n}</td></tr>'
         for p, s, st, o, n in summary
     )
     counts = {k: sum(1 for x in summary if x[2] == k) for k in STATUS_WORDS}

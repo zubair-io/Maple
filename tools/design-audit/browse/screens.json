@@ -23,9 +23,7 @@
       "id": "02-filter",
       "title": "A typed query",
       "forms": ["desktop", "tablet", "phone"],
-      "design": [
-        "setView({t:'folder',id:'lisbon'}); B.q.lisbon='rating:3 kind:raw'; render()"
-      ],
+      "design": ["setView({t:'folder',id:'lisbon'}); B.q.lisbon='rating:3 kind:raw'; render()"],
       "app": {
         "folder": "Studio/2026/Lisbon in March",
         "query": "rating:3 kind:raw"
@@ -56,27 +54,21 @@
       "id": "05-no-match",
       "title": "No match",
       "forms": ["desktop", "tablet", "phone"],
-      "design": [
-        "setView({t:'folder',id:'lisbon'}); B.q.lisbon='camera:z8'; render()"
-      ],
+      "design": ["setView({t:'folder',id:'lisbon'}); B.q.lisbon='camera:z8'; render()"],
       "app": { "folder": "Studio/2026/Lisbon in March", "query": "camera:z8" }
     },
     {
       "id": "06-wider-scope",
       "title": "A query over folders inside",
       "forms": ["desktop", "tablet", "phone"],
-      "design": [
-        "setView({t:'folder',id:'2026'}); B.q['2026']='flag:pick'; render()"
-      ],
+      "design": ["setView({t:'folder',id:'2026'}); B.q['2026']='flag:pick'; render()"],
       "app": { "folder": "Studio/2026", "query": "flag:pick" }
     },
     {
       "id": "07-list",
       "title": "List view",
       "forms": ["desktop", "tablet", "phone"],
-      "design": [
-        "setView({t:'folder',id:'lisbon'}); B.vs.lisbon={view:'list'}; render()"
-      ],
+      "design": ["setView({t:'folder',id:'lisbon'}); B.vs.lisbon={view:'list'}; render()"],
       "app": { "folder": "Studio/2026/Lisbon in March", "view": "list" }
     },
     {
@@ -126,20 +118,14 @@
       "id": "11-photo-full",
       "title": "Photo full screen",
       "forms": ["desktop", "tablet", "phone"],
-      "design": [
-        "setView({t:'folder',id:'lisbon'})",
-        "js:enterFull({k:'photo',id:'0017'})"
-      ],
+      "design": ["setView({t:'folder',id:'lisbon'})", "js:enterFull({k:'photo',id:'0017'})"],
       "app": { "folder": "Studio/2026/Lisbon in March", "open": "DSCF4127" }
     },
     {
       "id": "12-editor",
       "title": "Editor",
       "forms": ["desktop", "tablet", "phone"],
-      "design": [
-        "setView({t:'folder',id:'lisbon'})",
-        "js:enterFull({k:'edit',id:'0011'})"
-      ],
+      "design": ["setView({t:'folder',id:'lisbon'})", "js:enterFull({k:'edit',id:'0011'})"],
       "app": { "folder": "Studio/2026/Lisbon in March", "edit": "DSCF4111" }
     },
     {

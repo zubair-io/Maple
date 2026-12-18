@@ -17,6 +17,12 @@ mkdir -p "$DEST"
 cp -R "$SRC" "$APP"
 /usr/libexec/PlistBuddy -c 'Set :CFBundleIdentifier app.justmaple.designaudit' "$APP/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c 'Set :CFBundleName Maple Design Audit' "$APP/Contents/Info.plist" 2>/dev/null || true
+# Without these the copy would claim maple:// links, Maple's document types and
+# its extensions from the everyday app once LaunchServices registers it.
+for key in CFBundleURLTypes CFBundleDocumentTypes UTExportedTypeDeclarations; do
+	/usr/libexec/PlistBuddy -c "Delete :$key" "$APP/Contents/Info.plist" 2>/dev/null || true
+done
+rm -rf "$APP/Contents/PlugIns" "$APP/Contents/Library"
 ENT=$(mktemp)
 cat >"$ENT" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
@@ -27,7 +33,7 @@ cat >"$ENT" <<'PLIST'
 </dict></plist>
 PLIST
 find "$APP/Contents/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) \
-	-exec codesign --force --sign - {} \; 2>/dev/null
+	-exec codesign --force --sign - {} \;
 codesign --force --sign - --entitlements "$ENT" "$APP"
 rm -f "$ENT"
 echo "$APP"
