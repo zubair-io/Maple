@@ -134,6 +134,8 @@ object NativeBridge {
     /** The Rust browse grid (#6599) on [surface]; sizes are in dp. See `grid_abi.rs`. */
     external fun gridOpen(renderer: Long, surface: Surface, screenWidth: Float, screenHeight: Float): Long
     external fun gridClose(grid: Long)
+    external fun gridDetach(grid: Long)
+    external fun gridAttach(grid: Long, surface: Surface)
     external fun gridCell(grid: Long): Int
     external fun gridResize(grid: Long, width: Float, height: Float, density: Float)
     external fun gridSetItems(grid: Long, folders: Int, photos: Int)

@@ -8,6 +8,8 @@ extern "C" {
 const char *maple_android_error();
 void *maple_android_grid_new(void *, void *, float, float);
 void maple_android_grid_free(void *);
+void maple_android_grid_detach(void *);
+int maple_android_grid_attach(void *, void *);
 uint32_t maple_android_grid_cell(void *);
 int maple_android_grid_resize(void *, float, float, float);
 int maple_android_grid_set_items(void *, uint32_t, uint32_t);
@@ -27,7 +29,7 @@ struct Grid {
     ANativeWindow *window;
     ~Grid() {
         maple_android_grid_free(core);
-        ANativeWindow_release(window);
+        if (window) ANativeWindow_release(window);
     }
 };
 Grid *grid(jlong handle) { return reinterpret_cast<Grid *>(handle); }
@@ -44,6 +46,20 @@ extern "C" JNIEXPORT jlong JNICALL Java_app_justmaple_aperture_data_NativeBridge
     return reinterpret_cast<jlong>(new Grid{core, window});
 }
 extern "C" JNIEXPORT void JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridClose(JNIEnv *, jobject, jlong handle) { delete grid(handle); }
+extern "C" JNIEXPORT void JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridDetach(JNIEnv *, jobject, jlong handle) {
+    Grid *target = grid(handle);
+    maple_android_grid_detach(target->core);
+    if (target->window) ANativeWindow_release(target->window);
+    target->window = nullptr;
+}
+extern "C" JNIEXPORT void JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridAttach(JNIEnv *env, jobject, jlong handle, jobject surface) {
+    Grid *target = grid(handle);
+    ANativeWindow *window = ANativeWindow_fromSurface(env, surface);
+    if (!window) { fail(env, "Android surface is unavailable"); return; }
+    if (maple_android_grid_attach(target->core, window) != 0) { ANativeWindow_release(window); fail(env, maple_android_error()); return; }
+    if (target->window) ANativeWindow_release(target->window);
+    target->window = window;
+}
 extern "C" JNIEXPORT jint JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridCell(JNIEnv *, jobject, jlong handle) { return static_cast<jint>(maple_android_grid_cell(grid(handle)->core)); }
 extern "C" JNIEXPORT void JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridResize(JNIEnv *env, jobject, jlong handle, jfloat width, jfloat height, jfloat density) {
     if (maple_android_grid_resize(grid(handle)->core, width, height, density) != 0) fail(env, maple_android_error());

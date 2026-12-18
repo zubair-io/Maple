@@ -298,6 +298,13 @@ impl GridModel {
         None
     }
 
+    /// The host dropped every load it had started (it left the screen); the
+    /// tiles they were for are asked for again, best first.
+    pub fn cancel_requests(&mut self) {
+        self.in_flight.clear();
+        self.cursor = 0;
+    }
+
     /// A decoded tile for `id` arrived; returns the atlas slot to upload its
     /// pixels into, or `None` when it is no longer needed or nothing can be
     /// evicted to make room.

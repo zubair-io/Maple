@@ -164,7 +164,7 @@ internal fun SettingsSheet(
                                         Column(Modifier.weight(1f).padding(end = 12.dp)) {
                                             Text("Rust grid", fontSize = 16.sp)
                                             Text(
-                                                "Draws Browse with Maple's shared Rust grid. Folder tiles, badges and selection are not in it yet.",
+                                                "Draws Browse with Maple's shared Rust grid. Badges and selection are not in it yet.",
                                                 color = MapleColors.muted,
                                                 fontSize = 13.sp,
                                             )
