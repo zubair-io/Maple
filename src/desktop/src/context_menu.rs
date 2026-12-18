@@ -41,11 +41,19 @@ pub(crate) struct GridMenu {
     pub(crate) preferences: Option<crate::preferences::Preferences>,
     pub(crate) keywords: Option<crate::keywords_sheet::Keywords>,
     pub(crate) search: crate::search::Search,
+    pub(crate) sort: crate::sort::Sorting,
     pub(crate) presets: Option<crate::presets_sheet::Presets>,
     pub(crate) panorama: Option<crate::panorama_sheet::Merging>,
 }
 
 impl GridMenu {
+    pub(crate) fn sorted(saved: Option<&str>) -> Self {
+        Self {
+            sort: crate::sort::Sorting::saved(saved),
+            ..Self::default()
+        }
+    }
+
     /// True while photos or folders are being trashed, renamed or moved.
     pub(crate) fn changing_files(&self) -> bool {
         self.trashing.is_some()

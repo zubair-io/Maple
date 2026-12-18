@@ -61,7 +61,7 @@ impl Selection {
             }
             Extend::Range => {
                 let anchor = self.anchor.unwrap_or(index);
-                let at = |photo: usize| shown.binary_search(&photo).ok();
+                let at = |photo: usize| shown.iter().position(|shown| *shown == photo);
                 self.chosen = match (at(anchor), at(index)) {
                     (Some(from), Some(to)) => {
                         shown[from.min(to)..=from.max(to)].iter().copied().collect()
@@ -110,8 +110,8 @@ impl Selection {
     /// Drops chosen photos the grid no longer shows, so commands never reach hidden ones.
     /// The cursor stays, so the arrow keys still move on from where it was.
     pub fn keep_only(&mut self, shown: &[usize]) {
-        self.chosen
-            .retain(|index| shown.binary_search(index).is_ok());
+        let shown: std::collections::HashSet<usize> = shown.iter().copied().collect();
+        self.chosen.retain(|index| shown.contains(index));
     }
 
     pub fn all(&mut self, shown: &[usize]) {

@@ -58,6 +58,7 @@ mod selection_bar;
 pub mod settings;
 mod settle;
 mod sidebar;
+mod sort;
 mod text_field;
 mod text_offsets;
 pub mod theme;

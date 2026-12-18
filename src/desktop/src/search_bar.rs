@@ -8,6 +8,7 @@ use crate::{
     grid::TileSize,
     icons::icon,
     search::{formats, PLACEHOLDER},
+    sort::Sort,
     theme,
 };
 
@@ -104,6 +105,10 @@ impl Browser {
             pill(label_name(label), search.label == Some(label), theme)
                 .on_click(cx.listener(move |this, _, _, cx| this.keep_label(Some(label), cx)))
         });
+        let sort_chips = Sort::ALL.map(|sort| {
+            pill(sort.label(), self.grid_menu.sort.order == sort, theme)
+                .on_click(cx.listener(move |this, _, _, cx| this.set_sort(sort, cx)))
+        });
         let size_chips = TileSize::ALL.map(|size| {
             pill(size.name(), self.tile_size == size, theme).on_click(cx.listener(
                 move |this, _, _, cx| {
@@ -130,6 +135,8 @@ impl Browser {
                 .child(heading("Color label"))
                 .child(all_labels)
                 .children(label_chips)
+                .child(heading("Sort"))
+                .children(sort_chips)
                 .child(heading("Thumbnails"))
                 .children(size_chips),
         )
