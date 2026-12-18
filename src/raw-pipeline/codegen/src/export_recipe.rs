@@ -145,25 +145,6 @@ pub fn emit_swift() -> String {
     out
 }
 
-pub fn emit_cs() -> String {
-    let mut out = format!("{HEADER}#nullable enable\nusing System.Text.Json.Serialization;\n\nnamespace Maple.WinUI.Generated;\n\n[JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]\npublic sealed record ExportRecipe\n{{\n");
-    out.push_str(&format!(
-        "    public const uint CurrentSchemaVersion = {RECIPE_VERSION};\n"
-    ));
-    for f in RECIPE_FIELDS {
-        let ty = match f.kind {
-            WireKind::Text => "string",
-            WireKind::Number => "uint",
-            WireKind::OptionalText => "string?",
-            WireKind::OptionalNumber => "uint?",
-        };
-        let name = format!("{}{}", f.name[..1].to_uppercase(), &f.name[1..]);
-        out.push_str(&format!("    [JsonPropertyName(\"{}\")]\n    [JsonIgnore(Condition = JsonIgnoreCondition.Never)]\n    public required {} {} {{ get; init; }}\n", f.name, ty, name));
-    }
-    out.push_str("}\n");
-    out
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -192,9 +173,7 @@ mod tests {
         for f in RECIPE_FIELDS {
             assert!(emit_ts().contains(f.name));
             assert!(emit_swift().contains(f.name));
-            assert!(emit_cs().contains(f.name));
         }
         assert!(emit_swift().contains("values.encode(watermark"));
-        assert!(emit_cs().contains("JsonIgnoreCondition.Never"));
     }
 }

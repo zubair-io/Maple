@@ -19,7 +19,7 @@ use raw_core::support_tiers::{
     BodyClassification, CameraTier, LensSupport, SupportRegistry, SUPPORT_TIER_SCHEMA_VERSION,
 };
 
-use crate::capability_summary::{json_string, md_findings, print_json, strs, J};
+use crate::capability_summary::{md_findings, print_json, strs, J};
 use crate::support_evidence;
 use crate::support_tiers::fallback_rows;
 
@@ -261,6 +261,7 @@ pub(crate) mod test_support {
 mod tests {
     use super::test_support::{evidence, registry};
     use super::*;
+    use crate::capability_summary::json_string;
 
     #[test]
     fn md_is_table_free_and_lists_every_body() {

@@ -6,8 +6,7 @@
 //! `motion.scss` re-export.
 //!
 //! Driven from `tools/codegen.sh` via the `--schema ui-tokens` flag on the
-//! `codegen` binary. Adjustment-schema emission lives in `main.rs`. The
-//! WinUI/XAML emitter lives in the sibling `ui_tokens_xaml.rs` module.
+//! `codegen` binary. Adjustment-schema emission lives in `main.rs`.
 
 use raw_core::ui_tokens::{ColorToken, MotionToken, RadiusToken, SpacingToken};
 
@@ -28,8 +27,6 @@ fn kebab_case(snake: &str) -> String {
 }
 
 /// snake_case -> PascalCase. `border_hi` -> `BorderHi`.
-///
-/// `pub(crate)` — also used by the `ui_tokens_xaml` sibling module.
 pub(crate) fn pascal_case(snake: &str) -> String {
     let camel = crate::camel_case(snake);
     let mut chars = camel.chars();
@@ -42,8 +39,6 @@ pub(crate) fn pascal_case(snake: &str) -> String {
 /// Render an `f64` pixel value without a trailing `.0` for whole numbers
 /// (`8.0` -> `"8"`, `9999.0` -> `"9999"`) — radius values are whole pixels
 /// today; this keeps emitted Swift/TS/SCSS numeric literals clean.
-///
-/// `pub(crate)` — also used by the `ui_tokens_xaml` sibling module.
 pub(crate) fn format_px(px: f64) -> String {
     if px.fract() == 0.0 {
         format!("{}", px as i64)

@@ -17,10 +17,3 @@ pub fn emit_ts() -> String {
     let values = COLOR_LABELS.map(|label| format!("'{label}'")).join(", ");
     format!("{HEADER}export const COLOR_LABEL_VALUES = [{values}] as const;\n")
 }
-
-pub fn emit_cs() -> String {
-    let values = COLOR_LABELS.map(|label| format!("\"{label}\"")).join(", ");
-    format!(
-        "{HEADER}namespace Maple.WinUI.Generated;\n\npublic static class ColorLabelVocabulary\n{{\n    public static readonly System.Collections.Generic.IReadOnlyList<string> Values =\n        new[] {{ {values} }};\n}}\n"
-    )
-}
