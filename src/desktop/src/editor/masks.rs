@@ -1,6 +1,7 @@
 //! The Mask tool: linear and radial local-adjustment layers, as the Mac's `MaskPanel`.
 //! Layers other hosts author (brushes, groups, people) are listed and their local
 //! sliders work; only gradients and ellipses can be added or reshaped here.
+mod coverage;
 mod group;
 mod handles;
 mod keys;
@@ -8,9 +9,9 @@ mod overlay;
 mod panel;
 mod range;
 
-use std::{cell::RefCell, collections::HashMap, rc::Rc};
+use std::{cell::RefCell, collections::HashMap, rc::Rc, sync::Arc};
 
-use gpui::{Bounds, Pixels};
+use gpui::{Bounds, Pixels, RenderImage};
 use raw_core::types::{
     local_adjustment::controls::LOCAL_CONTROLS, LocalAdjustment, Mask, PartialAdjustments, Point2,
 };
@@ -124,9 +125,14 @@ pub struct Masks {
     pub keyed: Option<Slide>,
     pub grabbed: Option<handles::Handle>,
     tracks: Rc<RefCell<HashMap<Slide, Bounds<Pixels>>>>,
+    coverage: coverage::Coverage,
 }
 
 impl Masks {
+    pub(in crate::editor) fn release_coverage(&mut self) -> Option<Arc<RenderImage>> {
+        self.coverage.release()
+    }
+
     /// The measured tracks belong to the rows drawn last; a panel forgets them as it draws.
     pub(in crate::editor) fn forget_tracks(&self) {
         self.tracks.borrow_mut().clear();
