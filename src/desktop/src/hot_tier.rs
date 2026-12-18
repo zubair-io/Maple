@@ -30,7 +30,7 @@ fn key(photo: &Photo) -> String {
         path: &photo.path.to_string_lossy(),
         modified_ns: i128::try_from(photo.modified_ns).unwrap_or(i128::MAX),
         size: photo.size,
-        sidecar_modified_ns: modified_ns(&photo.path.with_extension("xmp")),
+        sidecar_modified_ns: photo.sidecar_target().as_deref().and_then(modified_ns),
         variant: VARIANT,
     }
     .to_string()

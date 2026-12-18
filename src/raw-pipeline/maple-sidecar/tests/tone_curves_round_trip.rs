@@ -243,7 +243,7 @@ fn a_curve_that_declares_its_own_prefix_keeps_the_declaration() {
             "<x:xmpmeta xmlns:x=\"adobe:ns:meta/\">\n",
             " <rdf:RDF xmlns:rdf=\"http://www.w3.org/1999/02/22-rdf-syntax-ns#\">\n",
             "  <rdf:Description rdf:about=\"\">\n",
-            "   <acr:ToneCurvePV2012 xmlns:acr=\"http://ns.adobe.com/camera-raw-settings/1.0/\">\n",
+            "   <acr:ToneCurvePV2012 xmlns:acr=\"http://ns.adobe.com/camera-raw-settings/1.0/\" x:note=\"a > b\">\n",
             "    <rdf:Seq>\n",
             "     <rdf:li>0, 0</rdf:li>\n",
             "     <rdf:li>255, 255</rdf:li>\n",
@@ -262,7 +262,7 @@ fn a_curve_that_declares_its_own_prefix_keeps_the_declaration() {
     let written = fs::read_to_string(folder.path().join("a.xmp")).unwrap();
     assert!(
         written.contains(
-            "<acr:ToneCurvePV2012 xmlns:acr=\"http://ns.adobe.com/camera-raw-settings/1.0/\">"
+            "<acr:ToneCurvePV2012 xmlns:acr=\"http://ns.adobe.com/camera-raw-settings/1.0/\" x:note=\"a > b\">\n"
         ),
         "{written}"
     );
