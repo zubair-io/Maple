@@ -197,8 +197,10 @@ fn run(
                 refine_due = None;
                 warm = true;
                 last.as_ref().map_or(Ok(false), |request| {
+                    // Timed from here: the wait before a refine is the debounce, not latency.
                     let refine = Request {
                         phase: Phase::Refine,
+                        issued: Instant::now(),
                         ..request.clone()
                     };
                     canvas.submit(&refine, &cancel)

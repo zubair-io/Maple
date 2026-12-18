@@ -7,7 +7,8 @@
 //!
 //! Each burst posts one Exposure tick per drawn frame, as a slider drag does, then
 //! stops until the refine frame lands. A tick's `present_ms` runs from posting the
-//! edit to the window having drawn its frame: the full slider-to-pixels latency;
+//! edit to the window having drawn its frame: the full slider-to-pixels latency. A
+//! refine frame is timed from the moment its pass starts, after the 150 ms debounce;
 //! `received_ms` is when the frame reached the UI thread, before GPUI uploads it;
 //! `paint_ms` is the UI thread's first paint of the frame, which includes that upload.
 mod report;
