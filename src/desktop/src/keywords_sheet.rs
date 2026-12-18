@@ -178,7 +178,10 @@ impl Browser {
         let added = keywords.adding(cx);
         let removed = keywords.removed.clone();
         let texts = keywords.texts.changes(cx);
-        let idle = keywords.carried.is_some() && !keywords.busy() && keywords.failures.is_none();
+        let idle = keywords.carried.is_some()
+            && !keywords.busy()
+            && keywords.failures.is_none()
+            && keywords.texts.refusal(cx).is_none();
         if !idle || (added.is_empty() && removed.is_empty() && texts.is_empty()) {
             return;
         }
@@ -335,6 +338,7 @@ impl Browser {
                     count_label(keywords.unread)
                 ))
         });
+        let refusal = keywords.texts.refusal(cx);
         let form = div()
             .flex()
             .flex_col()
@@ -350,6 +354,12 @@ impl Browser {
                     .overflow_y_scroll()
                     .children(self.text_rows(&keywords.texts, cx)),
             )
+            .children(refusal.map(|refusal| {
+                div()
+                    .text_size(px(12.0))
+                    .text_color(theme.error_text)
+                    .child(refusal)
+            }))
             .child(heading(
                 "Keywords on these photos (click one to remove it)".into(),
             ))
@@ -368,7 +378,7 @@ impl Browser {
             field: Some(form),
             action: "Apply".into(),
             destructive: false,
-            enabled: changes && keywords.carried.is_some() && !keywords.busy(),
+            enabled: changes && refusal.is_none() && keywords.carried.is_some() && !keywords.busy(),
         };
         let browser = cx.entity().downgrade();
         let cancel = {
