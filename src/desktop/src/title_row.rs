@@ -30,6 +30,8 @@ pub(crate) enum TitleMenu {
     Add,
     View,
     More,
+    /// More over the full-screen photo.
+    Photo,
 }
 
 impl TitleMenu {
@@ -37,7 +39,7 @@ impl TitleMenu {
         match self {
             Self::Add => "Add",
             Self::View => "View",
-            Self::More => "More",
+            Self::More | Self::Photo => "More",
         }
     }
 
@@ -45,7 +47,7 @@ impl TitleMenu {
         match self {
             Self::Add => "add",
             Self::View => "grid_view",
-            Self::More => "more_horiz",
+            Self::More | Self::Photo => "more_horiz",
         }
     }
 }
@@ -201,7 +203,7 @@ impl Browser {
             ))
     }
 
-    fn title_menu_button(&self, menu: TitleMenu, cx: &mut Context<Self>) -> AnyElement {
+    pub(crate) fn title_menu_button(&self, menu: TitleMenu, cx: &mut Context<Self>) -> AnyElement {
         let open = self.title_menu == Some(menu);
         let target = f32::from(raw_core::airport_tokens::AIRPORT_TARGET);
         div()
@@ -237,7 +239,8 @@ impl Browser {
         let rows = match menu {
             TitleMenu::Add => self.add_rows(cx),
             TitleMenu::View => self.view_rows(cx),
-            TitleMenu::More => self.more_rows(cx),
+            TitleMenu::More => self.more_rows(&MORE_SECTIONS, cx),
+            TitleMenu::Photo => self.more_rows(&[MenuName::Zoom], cx),
         };
         div()
             .id("title-menu")
@@ -357,10 +360,11 @@ impl Browser {
             .collect()
     }
 
-    fn more_rows(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+    fn more_rows(&self, sections: &[MenuName], cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = &self.theme;
-        MORE_SECTIONS
-            .into_iter()
+        sections
+            .iter()
+            .copied()
             .enumerate()
             .flat_map(|(position, menu)| {
                 let rule = (position > 0).then(|| {
