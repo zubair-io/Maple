@@ -351,6 +351,7 @@ impl Browser {
             .bg(theme.base)
             .child(canvas)
             .children(self.mask_layer(mask_tint, cx))
+            .children(self.brush_surface(cx))
             .children(self.heal_layer(cx))
             .child(rail)
             .child(self.editor_controls(cx))

@@ -5,7 +5,10 @@
 use std::sync::Arc;
 
 use gpui::{Context, RenderImage, Rgba, Task, Window};
-use raw_core::{stages::local_adjustments::mask::evaluate, types::Mask};
+use raw_core::{
+    stages::local_adjustments::mask::evaluate,
+    types::{Mask, MaskRaster},
+};
 
 use super::overlay::Projection;
 use crate::app::{free, Browser};
@@ -16,6 +19,8 @@ const STRENGTH: f32 = 0.45;
 #[derive(Clone, PartialEq)]
 struct Key {
     mask: Mask,
+    /// A brush layer's painted picture; the other shapes are their own geometry.
+    picture: Option<Arc<MaskRaster>>,
     projection: Projection,
     size: (u32, u32),
     tint: [u8; 3],
@@ -53,7 +58,9 @@ fn tinted(key: &Key) -> Vec<u8> {
                 .projection
                 .to_photo((along(column, width), along(row, height)))
                 .filter(|at| (0.0..=1.0).contains(&at.x) && (0.0..=1.0).contains(&at.y))
-                .map_or(0.0, |at| evaluate(&key.mask, None, at.x, at.y));
+                .map_or(0.0, |at| {
+                    evaluate(&key.mask, key.picture.as_deref(), at.x, at.y)
+                });
             let alpha = if weight.is_finite() {
                 (weight.clamp(0.0, 1.0) * STRENGTH * 255.0).round() as u8
             } else {
@@ -67,16 +74,25 @@ fn tinted(key: &Key) -> Vec<u8> {
 impl Browser {
     fn mask_coverage_key(&self) -> Option<Key> {
         let editor = self.editor.as_ref().filter(|editor| editor.masking())?;
-        let held = editor.masks.held.is_some() || editor.masks.grabbed.is_some();
+        let held = editor
+            .masks
+            .held
+            .is_some_and(|slide| !matches!(slide, super::Slide::Tip(_)))
+            || editor.masks.grabbed.is_some();
         if held || editor.showing_original() {
             return None;
         }
         let mask = editor.selected_mask()?.1.mask.clone();
+        let picture = match &mask {
+            Mask::Brush { dabs, .. } => editor.masks.brushes.picture(dabs),
+            _ => None,
+        };
         let (projection, frame) = self.mask_projection()?;
         let tint = Rgba::from(self.theme.active);
         let byte = |channel: f32| (channel.clamp(0.0, 1.0) * 255.0).round() as u8;
         Some(Key {
             mask,
+            picture,
             projection,
             size: sized(f32::from(frame.size.width), f32::from(frame.size.height)),
             tint: [byte(tint.r), byte(tint.g), byte(tint.b)],
@@ -102,12 +118,20 @@ impl Browser {
         if let Some((_, image)) = coverage.shown.as_ref().filter(|(shown, _)| *shown == key) {
             return Some(image.clone());
         }
+        // A stroke changes the mask on every pointer move: the tint in hand stays up, and
+        // the one being painted finishes, rather than each move starting over unseen.
+        let painted = |mask: &Mask| matches!(mask, Mask::Brush { .. });
+        let stale = coverage
+            .shown
+            .as_ref()
+            .filter(|(shown, _)| painted(&shown.mask) && painted(&key.mask))
+            .map(|(_, image)| image.clone());
         if coverage
             .asked
             .as_ref()
-            .is_some_and(|(asked, _)| *asked == key)
+            .is_some_and(|(asked, _)| *asked == key || stale.is_some())
         {
-            return None;
+            return stale;
         }
         let wanted = key.clone();
         let painting = cx.spawn_in(window, async move |this, cx| {
@@ -140,7 +164,7 @@ impl Browser {
             });
         });
         coverage.asked = Some((key, painting));
-        None
+        stale
     }
 }
 
@@ -157,6 +181,7 @@ mod tests {
                 end: Point2::new(0.75, 0.5),
                 feather: 0.0,
             },
+            picture: None,
             projection: Projection::new(&AdjustmentModel::default(), (400, 200)).unwrap(),
             size: sized(400.0, 200.0),
             tint: [200, 40, 30],

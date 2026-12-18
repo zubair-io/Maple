@@ -104,17 +104,47 @@ fn smoothstep(t: f32) -> f32 {
 /// the XMP parsers already reject non-finite numbers, so this is belt-and-
 /// braces for the FFI/wasm dab wires rather than a second validation layer.
 pub fn rasterize_brush(dabs: &[BrushDab], width: u32, height: u32) -> Vec<u8> {
-    let (w, h) = (width as usize, height as usize);
-    let mut acc = vec![0.0f32; w.saturating_mul(h)];
-    if w == 0 || h == 0 {
-        return Vec::new();
+    let mut canvas = BrushCanvas::new(width, height);
+    canvas.stamp(dabs);
+    canvas.bytes()
+}
+
+/// A dab series as it is being painted. An editor keeps one per brush layer, so each
+/// pointer move stamps only the dabs it added instead of the whole series again;
+/// [`bytes`](Self::bytes) is then exactly what [`rasterize_brush`] returns for every
+/// dab stamped so far.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BrushCanvas {
+    acc: Vec<f32>,
+    width: usize,
+    height: usize,
+}
+
+impl BrushCanvas {
+    pub fn new(width: u32, height: u32) -> Self {
+        let (width, height) = (width as usize, height as usize);
+        Self {
+            acc: vec![0.0; width.saturating_mul(height)],
+            width,
+            height,
+        }
     }
-    for dab in dabs {
-        stamp_dab(dab, &mut acc, w, h);
+
+    pub fn stamp(&mut self, dabs: &[BrushDab]) {
+        if self.width == 0 || self.height == 0 {
+            return;
+        }
+        for dab in dabs {
+            stamp_dab(dab, &mut self.acc, self.width, self.height);
+        }
     }
-    acc.iter()
-        .map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)
-        .collect()
+
+    pub fn bytes(&self) -> Vec<u8> {
+        self.acc
+            .iter()
+            .map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8)
+            .collect()
+    }
 }
 
 fn stamp_dab(dab: &BrushDab, acc: &mut [f32], w: usize, h: usize) {
@@ -298,6 +328,20 @@ mod tests {
             101,
         );
         assert_eq!(at(&bytes, 101, 50, 50), (0.5f32 * 255.0).round() as u8);
+    }
+
+    #[test]
+    fn a_canvas_stamped_in_parts_matches_the_series_rasterized_at_once() {
+        let series = [
+            dab(0.3, 0.4, 0.2, 0.5, 0.6, false),
+            dab(0.5, 0.5, 0.2, 1.0, 0.9, false),
+            dab(0.45, 0.5, 0.1, 0.3, 0.7, true),
+        ];
+        let mut canvas = BrushCanvas::new(101, 67);
+        canvas.stamp(&series[..1]);
+        canvas.stamp(&series[1..]);
+        assert_eq!(canvas.bytes(), rasterize_brush(&series, 101, 67));
+        assert!(BrushCanvas::new(0, 64).bytes().is_empty());
     }
 
     #[test]

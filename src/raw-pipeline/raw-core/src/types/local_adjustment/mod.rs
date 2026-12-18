@@ -42,8 +42,8 @@ mod raster;
 mod wire;
 
 pub use brush::{
-    brush_raster_dims, rasterize_brush, with_brush_rasters, BrushDab, BRUSH_RASTER_LONG_EDGE,
-    BRUSH_VERSION,
+    brush_raster_dims, rasterize_brush, with_brush_rasters, BrushCanvas, BrushDab,
+    BRUSH_RASTER_LONG_EDGE, BRUSH_VERSION,
 };
 pub use flat::{layers_from_flat, layers_to_flat, LAYER_FLAT_LEN};
 pub use group::{MaskCombine, MaskComponent, MaskGroup};
