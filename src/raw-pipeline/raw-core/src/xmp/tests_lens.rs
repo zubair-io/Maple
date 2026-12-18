@@ -210,3 +210,19 @@ fn defringe_omits_hue_bands_left_at_their_defaults() {
     assert!(!frag.contains("crs:DefringePurpleHue"), "got: {frag}");
     assert!(!frag.contains("crs:DefringeGreen"), "got: {frag}");
 }
+
+#[test]
+fn a_bundled_lens_reference_round_trips_and_a_malformed_one_is_refused() {
+    let m = AdjustmentModel {
+        lens_profile: "lensfun1:canon/ef-50mm-f-1.8-stm@canon-ef".into(),
+        ..AdjustmentModel::default()
+    };
+    let document = |frag: &str| {
+        format!(
+            r#"<?xml version="1.0"?><x><rdf:Description xmlns:rdf="x" xmlns:papp="x"{frag}/></x>"#
+        )
+    };
+    let parsed = parse(&document(&serialize(&m))).unwrap();
+    assert_eq!(parsed.lens_profile, m.lens_profile);
+    assert!(parse(&document(r#" papp:LensProfile="lensfun1:nothing""#)).is_err());
+}

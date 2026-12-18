@@ -214,6 +214,9 @@ fn attributes(
     if model.lens_profile_enable == LensProfileEnable::Off {
         attrs.insert("crs:LensProfileEnable".into(), "0".into());
     }
+    if !model.lens_profile.is_empty() {
+        attrs.insert("papp:LensProfile".into(), model.lens_profile.clone());
+    }
     if let Some(kernel) = demosaic_word(model.demosaic) {
         attrs.insert("papp:Demosaic".into(), kernel.into());
     }
@@ -306,6 +309,7 @@ fn owned(key: &str, authored_wb: bool) -> bool {
                 | "papp:ToneCurveMode"
                 | "papp:Demosaic"
                 | "crs:LensProfileEnable"
+                | "papp:LensProfile"
                 | "papp:Profile"
                 | "papp:FilmLook"
                 | "papp:FilmGrain"
