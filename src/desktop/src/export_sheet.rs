@@ -298,6 +298,12 @@ impl Browser {
             }
             let _ = this.update_in(cx, |this, window, cx| {
                 let wrote = results.iter().any(|(_, result)| result.is_ok());
+                let done = results.iter().filter(|(_, result)| result.is_ok()).count();
+                this.announce(crate::announce::finished(
+                    "Exported",
+                    done,
+                    results.len() - done,
+                ));
                 if let Some(exporting) = this.grid_menu.export.as_mut() {
                     exporting.running = None;
                     exporting.results = Some(results);
