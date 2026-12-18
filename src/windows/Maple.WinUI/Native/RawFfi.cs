@@ -29,7 +29,7 @@ namespace Maple.WinUI.Native
             RequireSize(sizeof(MapleCanvasPoint), 16, "MapleCanvasPoint", "canvas_math.rs");
             RequireSize(sizeof(MapleCanvasRect), 32, "MapleCanvasRect", "canvas_math.rs");
             RequireSize(sizeof(MapleCanvasInsets), 32, "MapleCanvasInsets", "canvas_zoom_insets.rs");
-            RequireSize(sizeof(MapleCanvasZoomContext), 72, "MapleCanvasZoomContext", "canvas_zoom.rs");
+            RequireSize(sizeof(MapleCanvasZoomContext), 112, "MapleCanvasZoomContext", "canvas_zoom.rs");
             RequireSize(sizeof(MapleCanvasZoomState), 176, "MapleCanvasZoomState", "canvas_zoom.rs");
             RequireSize(sizeof(MapleCanvasZoomTransition), 184, "MapleCanvasZoomTransition", "canvas_zoom.rs");
             RequireSize(sizeof(MapleCanvasMathInput), 64, "MapleCanvasMathInput", "canvas_math.rs");

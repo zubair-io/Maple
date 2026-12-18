@@ -226,21 +226,6 @@ public final class CanvasZoomController {
     return wasOnScreen
   }
 
-  /// The pan area changed. The photo keeps its place unless that leaves it
-  /// outside the new resting range. Returns whether a photo already on
-  /// screen moved.
-  @discardableResult
-  public func panInsetsChanged(_ panInsets: CanvasViewportInsets?) -> Bool {
-    guard panInsets != viewportPanInsets else { return false }
-    viewportPanInsets = panInsets
-    guard viewportPoints != .zero else { return false }
-    let before = model
-    carryIntoCurrentGeometry()
-    guard model != before else { return false }
-    commitToSession()
-    return isChromeMeasured
-  }
-
   /// Hold the frame the host is showing mid-animation as the resting state,
   /// so a pinch or pan that interrupts a settle starts from what is on
   /// screen rather than from where the settle was heading (#5742).
