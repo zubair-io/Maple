@@ -9,19 +9,23 @@ use gpui::{
 use crate::{
     app::{Browser, Mode},
     editor::Editor,
-    icons::icon,
     overlays::{self, Dialog},
     presets::{self, Preset},
     text_field::{Submit, TextField},
     theme,
 };
 
+mod manage;
+
 const LIST_MAX_HEIGHT: f32 = 320.0;
+const NO_STORE: &str = "There is no folder to keep presets in.";
 
 pub(crate) struct Presets {
     saved: Vec<Preset>,
     field: Entity<TextField>,
     error: Option<SharedString>,
+    note: Option<SharedString>,
+    renaming: Option<String>,
     _typed: Subscription,
 }
 
@@ -54,10 +58,11 @@ impl Editor {
 impl Browser {
     fn name_field(
         &self,
+        text: String,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> (Entity<TextField>, Subscription) {
-        let field = cx.new(|cx| TextField::new("Preset name", String::new(), &self.theme, cx));
+        let field = cx.new(|cx| TextField::new("Preset name", text, &self.theme, cx));
         field.update(cx, |field, cx| field.focus(window, cx));
         let typed = cx.observe(&field, |_, _, cx| cx.notify());
         (field, typed)
@@ -71,13 +76,15 @@ impl Browser {
         if self.mode != Mode::Edit || !ready || self.grid_menu.asking() {
             return;
         }
-        let (field, typed) = self.name_field(window, cx);
+        let (field, typed) = self.name_field(String::new(), window, cx);
         self.grid_menu.presets = Some(Presets {
             saved: presets::folder()
                 .map(|folder| presets::saved(&folder))
                 .unwrap_or_default(),
             field,
             error: None,
+            note: None,
+            renaming: None,
             _typed: typed,
         });
         cx.notify();
@@ -124,45 +131,40 @@ impl Browser {
             return;
         };
         let name = sheet.field.read(cx).text().to_owned();
-        let saved = presets::folder()
-            .ok_or_else(|| "There is no folder to keep presets in.".to_owned())
+        let renaming = sheet.renaming.clone();
+        let outcome = presets::folder()
+            .ok_or_else(|| NO_STORE.to_owned())
             .and_then(|folder| {
-                presets::save(&folder, &name, self.captured_settings())
-                    .map(|_| presets::saved(&folder))
-                    .map_err(|refusal| refusal.to_string())
+                match &renaming {
+                    Some(id) => presets::rename(&folder, id, &name)
+                        .map(|preset| format!("Renamed to {}.", preset.name)),
+                    None => presets::save(&folder, &name, self.captured_settings())
+                        .map(|preset| format!("Saved {}.", preset.name)),
+                }
+                .map_err(|refusal| refusal.to_string())
             });
-        let fresh = saved.is_ok().then(|| self.name_field(window, cx));
-        let Some(sheet) = self.grid_menu.presets.as_mut() else {
-            return;
-        };
-        match saved {
-            Ok(list) => {
-                sheet.saved = list;
-                sheet.error = None;
+        if outcome.is_ok() {
+            let (field, typed) = self.name_field(String::new(), window, cx);
+            if let Some(sheet) = self.grid_menu.presets.as_mut() {
+                sheet.field = field;
+                sheet._typed = typed;
+                sheet.renaming = None;
             }
-            Err(refused) => sheet.error = Some(refused.into()),
         }
-        if let Some((field, typed)) = fresh {
-            sheet.field = field;
-            sheet._typed = typed;
-        }
-        cx.notify();
+        self.after_presets(outcome, cx);
     }
 
     fn delete_preset(&mut self, id: &str, cx: &mut Context<Self>) {
         let deleted = presets::folder()
-            .ok_or_else(|| "There is no folder to keep presets in.".to_owned())
-            .and_then(|folder| presets::delete(&folder, id));
+            .ok_or_else(|| NO_STORE.to_owned())
+            .and_then(|folder| presets::delete(&folder, id))
+            .map(|()| "Preset deleted.".to_owned());
         if let Some(sheet) = self.grid_menu.presets.as_mut() {
-            match deleted {
-                Ok(()) => {
-                    sheet.saved.retain(|preset| preset.id != id);
-                    sheet.error = None;
-                }
-                Err(failed) => sheet.error = Some(failed.into()),
+            if sheet.renaming.as_deref() == Some(id) {
+                sheet.renaming = None;
             }
         }
-        cx.notify();
+        self.after_presets(deleted, cx);
     }
 
     fn preset_row(&self, preset: &Preset, cx: &mut Context<Self>) -> AnyElement {
@@ -195,30 +197,18 @@ impl Browser {
                     .text_color(theme.ink_muted)
                     .child(summary(preset)),
             );
-        let delete = (!preset.built_in).then(|| {
-            let id = preset.id.clone();
-            div()
-                .id(SharedString::from(format!("preset-delete-{}", preset.id)))
-                .role(Role::Button)
-                .aria_label(SharedString::from(format!("Delete {}", preset.name)))
-                .size(px(28.0))
-                .flex_none()
-                .flex()
-                .items_center()
-                .justify_center()
-                .rounded(px(theme::radius("control")))
-                .cursor_pointer()
-                .hover(move |style| style.bg(hover))
-                .on_click(cx.listener(move |this, _, _, cx| this.delete_preset(&id, cx)))
-                .child(icon("delete", 16.0, theme.ink_muted))
-        });
+        let actions = if preset.built_in {
+            Vec::new()
+        } else {
+            self.saved_row_actions(preset, cx)
+        };
         div()
             .flex()
             .items_center()
             .gap(px(4.0))
             .text_size(px(14.0))
             .child(apply)
-            .children(delete)
+            .children(actions)
             .into_any_element()
     }
 
@@ -237,7 +227,9 @@ impl Browser {
                 .child(crate::chrome::eyebrow(text))
         };
         let count = self.captured_settings().len();
+        let renaming = sheet.renaming.is_some();
         let hint = match count {
+            _ if renaming => "Enter renames the preset.".to_owned(),
             0 => "No edited settings to save \u{2014} adjust something first.".to_owned(),
             1 => "Saves 1 edited setting.".to_owned(),
             many => format!("Saves {many} edited settings."),
@@ -252,19 +244,38 @@ impl Browser {
             .gap(px(2.0))
             .child(heading("Built-in"))
             .children(built_in.iter().map(|preset| self.preset_row(preset, cx)))
-            .when(!sheet.saved.is_empty(), |list| {
-                list.child(heading("Saved"))
-                    .children(sheet.saved.iter().map(|preset| self.preset_row(preset, cx)))
-            });
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .justify_between()
+                    .child(heading("Saved"))
+                    .child(
+                        crate::chrome::pill("Import\u{2026}", false, theme).on_click(
+                            cx.listener(|this, _, window, cx| this.import_preset(window, cx)),
+                        ),
+                    ),
+            )
+            .children(sheet.saved.iter().map(|preset| self.preset_row(preset, cx)));
         let form = div()
             .flex()
             .flex_col()
             .gap(px(theme::space(2)))
             .on_action(cx.listener(|this, _: &Submit, window, cx| this.save_preset(window, cx)))
             .child(list)
-            .child(heading("Save current settings"))
+            .child(heading(if renaming {
+                "Rename preset"
+            } else {
+                "Save current settings"
+            }))
             .child(sheet.field.clone())
             .child(div().text_size(px(12.0)).text_color(muted).child(hint))
+            .children(
+                sheet
+                    .note
+                    .clone()
+                    .map(|note| div().text_size(px(12.0)).text_color(muted).child(note)),
+            )
             .children(sheet.error.clone().map(|error| {
                 div()
                     .text_size(px(12.0))
@@ -277,9 +288,9 @@ impl Browser {
             title: "Presets".into(),
             message: SharedString::default(),
             field: Some(form),
-            action: "Save Preset".into(),
+            action: if renaming { "Rename" } else { "Save Preset" }.into(),
             destructive: false,
-            enabled: named && count > 0,
+            enabled: named && (renaming || count > 0),
         };
         let browser = cx.entity().downgrade();
         let cancel = {
