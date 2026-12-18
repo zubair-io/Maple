@@ -46,6 +46,7 @@ mod keywords_sheet;
 mod ledger;
 mod lens_store;
 pub mod library;
+mod list;
 mod maple_trash;
 pub mod open_with;
 mod outside_rename;

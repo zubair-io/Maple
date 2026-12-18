@@ -71,6 +71,17 @@ impl Day {
         (year, month, day)
     }
 
+    /// `2 Dec`, as the list view's Changed column words it.
+    pub(crate) fn short(self) -> String {
+        let (_, month, day) = self.civil();
+        let name = usize::try_from(month - 1)
+            .ok()
+            .and_then(|index| MONTHS.get(index))
+            .copied()
+            .unwrap_or_default();
+        format!("{day} {name}")
+    }
+
     /// `Dec 17, 2026`, as the Mac's Trash sheet words it.
     pub(crate) fn label(self) -> String {
         let (year, month, day) = self.civil();

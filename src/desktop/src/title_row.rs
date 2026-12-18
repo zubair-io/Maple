@@ -225,7 +225,11 @@ impl Browser {
             .child(
                 self.title_button(
                     menu.label(),
-                    menu.glyph(),
+                    if menu == TitleMenu::View && self.grid_menu.list {
+                        "list"
+                    } else {
+                        menu.glyph()
+                    },
                     menu.label(),
                     open,
                     cx.listener(move |this, _, _, cx| {
@@ -366,7 +370,21 @@ impl Browser {
                     this.fit = fit
                 })
             });
-        std::iter::once(section("Sort by", theme))
+        let views = [("Grid", false), ("List", true)].map(|(label, list)| {
+            self.menu_row(
+                label,
+                "",
+                Some(self.grid_menu.list == list),
+                cx,
+                move |this, _, _| {
+                    this.grid_menu.list = list;
+                    this.regrid();
+                },
+            )
+        });
+        std::iter::once(section("View", theme))
+            .chain(views)
+            .chain(std::iter::once(section("Sort by", theme)))
             .chain(sorts)
             .chain(std::iter::once(section("Size", theme)))
             .chain(sizes)
