@@ -48,7 +48,7 @@ pub enum Surface {
     Apple,
     /// Angular shell, both Maple Hosted and Self Hosted (`src/web`).
     Web,
-    /// WinUI 3 shell (`src/windows`).
+    /// The Windows app (`src/desktop`).
     Windows,
 }
 

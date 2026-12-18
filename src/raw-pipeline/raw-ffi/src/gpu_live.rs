@@ -80,11 +80,6 @@ struct GpuShared {
     /// until the live chain's first frame; its buffer is reused per upload.
     #[cfg(target_vendor = "apple")]
     placeholder: Option<raw_gpu::PlaceholderSource>,
-    /// The cached WinUI 3 `SwapChainPanel` present surface (#2561) — the
-    /// Windows twin of `present_surface`, created on the first
-    /// `maple_gpu_present_chain_winui` call with identical cache semantics.
-    #[cfg(target_os = "windows")]
-    present_surface_winui: Option<raw_gpu::PersistentSwapChainPanelSurface>,
 }
 
 static GPU_SHARED: Mutex<Option<GpuShared>> = Mutex::new(None);
@@ -149,8 +144,6 @@ fn ensure_context(shared: &mut Option<GpuShared>) -> Result<(), String> {
         overlay_surface: None,
         #[cfg(target_vendor = "apple")]
         placeholder: None,
-        #[cfg(target_os = "windows")]
-        present_surface_winui: None,
     });
     Ok(())
 }
@@ -294,11 +287,6 @@ mod placeholder;
 // without the live session or the develop chain.
 #[cfg(target_vendor = "apple")]
 mod present_overlay;
-
-// The Windows `SwapChainPanel` present entry (`maple_gpu_present_chain_winui`,
-// #2561) — the DX12 twin of `present`, same sibling-module split.
-#[cfg(target_os = "windows")]
-mod present_winui;
 
 // The C-params -> FullChainInputs marshalling lives in a sibling module
 // (600-LOC file budget; same split pattern as raw_gpu's live_session/limits).
