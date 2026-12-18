@@ -76,3 +76,92 @@ fn an_unrelated_edit_keeps_the_authored_mask_bytes_and_a_mask_edit_keeps_lightro
     let (_, reopened) = SidecarStore::open_sidecar(path).unwrap();
     assert_eq!(reopened.model.local_adjustments, layers()[..1]);
 }
+
+const LIGHTROOM_SUBJECT: &str = r#"<rdf:li>
+            <rdf:Description crs:What="Correction" crs:CorrectionAmount="1" crs:CorrectionActive="True" crs:LocalExposure2012="1">
+              <crs:CorrectionMasks>
+                <rdf:Seq>
+                  <rdf:li crs:What="Mask/Image" crs:MaskSubType="0" crs:MaskValue="1" crs:MaskDigest="lightroomownsubjectmaskdigest"/>
+                </rdf:Seq>
+              </crs:CorrectionMasks>
+            </rdf:Description>
+          </rdf:li>"#;
+
+fn authored(container: &str) -> String {
+    format!(
+        r#"<x:xmpmeta xmlns:x="adobe:ns:meta/">
+  <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+    <rdf:Description rdf:about=""
+      xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/"
+      crs:Version="15.0">
+      <{container}>
+        <rdf:Seq>
+          {LIGHTROOM_SUBJECT}
+        </rdf:Seq>
+      </{container}>
+    </rdf:Description>
+  </rdf:RDF>
+</x:xmpmeta>
+"#
+    )
+}
+
+#[test]
+fn a_correction_maple_cannot_read_survives_every_mask_edit() {
+    for container in [
+        "crs:MaskGroupBasedCorrections",
+        "crs:GradientBasedCorrections",
+    ] {
+        let folder = tempfile::tempdir().unwrap();
+        let path = folder.path().join("lightroom.xmp");
+        std::fs::write(&path, authored(container)).unwrap();
+        let kept = |step: &str| {
+            let xml = std::fs::read_to_string(&path).unwrap();
+            assert!(xml.contains(LIGHTROOM_SUBJECT), "{container} {step}: {xml}");
+            assert_eq!(xml.matches(&format!("<{container}>")).count(), 1, "{step}");
+        };
+
+        let (mut store, mut doc) = SidecarStore::open_sidecar(path.clone()).unwrap();
+        assert!(doc.model.local_adjustments.is_empty());
+        doc.model.local_adjustments = layers();
+        store.save(&doc).unwrap();
+        kept("added");
+        let (mut store, mut doc) = SidecarStore::open_sidecar(path.clone()).unwrap();
+        assert_eq!(doc.model.local_adjustments, layers());
+
+        doc.model.local_adjustments.remove(0);
+        store.save(&doc).unwrap();
+        kept("edited");
+        let (mut store, mut doc) = SidecarStore::open_sidecar(path.clone()).unwrap();
+        assert_eq!(doc.model.local_adjustments, layers()[1..]);
+
+        doc.model.local_adjustments.clear();
+        store.save(&doc).unwrap();
+        kept("cleared");
+        let (_, doc) = SidecarStore::open_sidecar(path.clone()).unwrap();
+        assert!(doc.model.local_adjustments.is_empty());
+    }
+}
+
+#[test]
+fn a_document_with_rdf_as_its_default_namespace_takes_masks() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("default.xmp");
+    std::fs::write(
+        &path,
+        r#"<x:xmpmeta xmlns:x="adobe:ns:meta/">
+  <RDF xmlns="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+    <Description xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/" crs:Version="15.0"/>
+  </RDF>
+</x:xmpmeta>
+"#,
+    )
+    .unwrap();
+    let (mut store, mut doc) = SidecarStore::open_sidecar(path.clone()).unwrap();
+    doc.model.local_adjustments = layers();
+    store.save(&doc).unwrap();
+    let xml = std::fs::read_to_string(&path).unwrap();
+    assert!(xml.contains("<Seq>") && !xml.contains("rdf:"), "got: {xml}");
+    let (_, reopened) = SidecarStore::open_sidecar(path).unwrap();
+    assert_eq!(reopened.model.local_adjustments, layers());
+}
