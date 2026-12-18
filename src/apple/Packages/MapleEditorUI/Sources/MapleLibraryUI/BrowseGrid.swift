@@ -105,9 +105,9 @@ public struct BrowseGrid: View {
   /// `View` with its own `@Environment` access. `nil` in previews / flows
   /// that never inject the action (matches every other environment-action
   /// consumer in this file).
-  @Environment(\.assetRename) private var assetRename
+  @Environment(\.assetRename) var assetRename
   @Environment(\.batchAdjustmentLibrary) var batchLibrary
-  @Environment(\.libraryHostSlots) private var hostSlots
+  @Environment(\.libraryHostSlots) var hostSlots
   #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
   #endif
@@ -117,10 +117,10 @@ public struct BrowseGrid: View {
   @State private var localDisplayMode: GridDisplayMode = .fill
   /// The last plain-clicked tile anchors macOS Shift-click ranges. A stale
   /// anchor from another folder is ignored by `selectRange`.
-  @State private var selectionAnchorID: AssetRef.ID?
+  @State var selectionAnchorID: AssetRef.ID?
 
   /// Resolved mode — parent binding wins; otherwise the local @State.
-  private var resolvedDisplayMode: GridDisplayMode {
+  var resolvedDisplayMode: GridDisplayMode {
     displayMode?.wrappedValue ?? localDisplayMode
   }
 
@@ -150,7 +150,7 @@ public struct BrowseGrid: View {
   }
 
   /// Thumbnail provider for normal (local) mode.
-  @State private var localProvider = ThumbnailProvider.local()
+  @State var localProvider = ThumbnailProvider.local()
   @AppStorage(RustGridPreference.defaultsKey) private var useRustGrid = false
 
   /// Drives the selective-paste sheet (#944) — a toggle per
@@ -205,9 +205,10 @@ public struct BrowseGrid: View {
   }
 
   private var grid: some View {
-    let visibleAssets =
+    let filtered =
       onReadGridFilterMetadata == nil
       ? vm.assets : vm.gridAssets(sessions: sessions)
+    let visibleAssets = header == nil ? filtered : vm.arrangedOrder(filtered, sessions: sessions)
     let visibleIDs = Set(visibleAssets.map(\.id))
     let floatingHeader = activeHeader
     return VStack(spacing: 0) {
@@ -359,7 +360,8 @@ public struct BrowseGrid: View {
           // `app.otherElements["browse-grid"]` to confirm browse
           // mode is active before driving thumbnail selection.
           .accessibilityIdentifier("browse-grid")
-          .padding(8)
+          .padding(.vertical, 8)
+          .padding(.horizontal, header == nil ? 8 : AirportTokens.space[5])
           // Bottom padding so the last row isn't hidden under
           // the selection bar when it's shown.
           .padding(.bottom, vm.isSelecting ? 60 : 0)
@@ -395,121 +397,7 @@ public struct BrowseGrid: View {
           }
         }
       }
-      PhotoGrid(
-        data: visibleAssets,
-        columns: .responsiveBySizeClass,
-        provider: localProvider,
-        displayMode: resolvedDisplayMode,
-        selection: vm.isSelecting
-          ? vm.selectedIDs
-          : (vm.selectedID.map { Set([$0]) } ?? []),
-        onAppearItem: { asset in
-          guard vm.currentSource is PhotoKitSource else { return }
-          Task { await vm.loadMorePhotoKitIfNeeded(appearing: asset.id) }
-        },
-        onLoadItem: { asset in await onPrimeVisibleCell?(asset) },
-        multiSelectChecked: vm.isSelecting
-          ? { asset in
-            vm.selectedIDs.contains(asset.id)
-          } : nil,
-        // Drag-onto-source-tree (#2646). PhotoKit has no user-writable
-        // path to relocate, so on iOS it is not a drag source; on macOS
-        // it drags out to Finder as its exported original (#6002) and a
-        // sidebar drop reports that it can't move. Every other asset
-        // (local, SMB) is draggable; if the dragged tile is part of a
-        // larger active selection, the WHOLE selection rides along
-        // ("multi-select drag carries the whole selection if the
-        // dragged item is part of it").
-        //
-        // Performance (#2646 review finding): this closure runs once
-        // per VISIBLE cell on every render — a `vm.assets.filter` here
-        // was an O(library size) scan per cell, so scrolling a 50k-
-        // asset library re-ran millions of comparisons a frame. Build
-        // the payload straight from the (already O(1)-membership) `Set`
-        // of selected ids instead — O(selection size), not O(library
-        // size). Original files are resolved in grid order once, when
-        // the drag starts (#4632). Internal drop routing likewise
-        // restores grid order once in `performAssetDrop`.
-        dragPayload: { asset in
-          #if os(iOS)
-            guard asset.thumbnailProvenance != .photoKit, !(vm.currentSource is PhotoKitSource)
-            else { return nil }
-          #endif
-          let active =
-            vm.isSelecting
-            ? vm.selectedIDs.intersection(visibleIDs)
-            : (vm.selectedID.flatMap { visibleIDs.contains($0) ? Set([$0]) : nil } ?? [])
-          guard active.contains(asset.id), active.count > 1 else {
-            return DraggedAssetPayload(ids: [asset.id], resolveAssets: { [asset] })
-          }
-          return DraggedAssetPayload(ids: Array(active)) {
-            vm.assets.filter { active.contains($0.id) }
-          }
-        },
-        contextMenuItems: { (asset: AssetRef) in
-          // Reveal in Finder (#2658) rides in the same per-cell menu
-          // as Move to Trash rather than a second closure threaded
-          // through every Mac/iPad/iPhone shell — it needs no
-          // external wiring (NSWorkspace is a direct OS call), it's
-          // macOS-only (no Finder on iOS/iPadOS), and it self-gates
-          // on `revealEligible` so the item is HIDDEN — not shown
-          // disabled — for PhotoKit/SMB assets that have no
-          // on-disk `primaryURL`.
-          #if os(macOS)
-            let showReveal = revealEligible(asset)
-            let showCopy = true
-          #else
-            let showReveal = false
-            let showCopy = false
-          #endif
-          guard onTrashAssets != nil || showReveal || showCopy || assetRename != nil else {
-            return nil
-          }
-          return AnyView(
-            Group {
-              #if os(macOS)
-                copyMenuItem(for: asset)
-              #endif
-              if let assetRename {
-                renameMenuItem(for: asset, renameCtx: assetRename)
-              }
-              if let onTrashAssets {
-                trashMenuItem(for: asset, onTrashAssets: onTrashAssets)
-              }
-              #if os(macOS)
-                if showReveal {
-                  revealMenuItem(for: asset)
-                }
-              #endif
-            }
-          )
-        },
-        renameOverlay: { asset in AnyView(GridCellRenameCaption(asset: asset)) },
-        onTap: { asset, _ in
-          if vm.isSelecting {
-            #if os(macOS)
-              if (NSApp.currentEvent?.modifierFlags ?? NSEvent.modifierFlags).contains(.shift) {
-                selectionAnchorID = vm.selectRange(
-                  from: selectionAnchorID, to: asset.id, in: visibleAssets)
-              } else {
-                vm.toggleSelected(asset.id)
-                selectionAnchorID = asset.id
-              }
-            #else
-              vm.toggleSelected(asset.id)
-            #endif
-          } else {
-            // Normal mode: tap opens the editor, unless the host takes it.
-            vm.selectedID = asset.id
-            if !hostSlots.hostOpens(asset) { onOpenEditor?(asset) }
-          }
-        },
-        makeItem: { asset in
-          PhotoGridItem(
-            local: asset, source: vm.currentSource,
-            overlays: desktopOverlays(for: asset))
-        }
-      )
+      arrangedGrid(visibleAssets: visibleAssets, visibleIDs: visibleIDs)
     }
     // ScrollViewReader uses the element's `.id` as the scrollTo anchor.
     // ForEach inside PhotoGrid tags each element by `element.id` (AssetRef.ID),
@@ -554,7 +442,7 @@ public struct BrowseGrid: View {
 
   /// Desktop badge overlays for one asset, derived from `sessions[asset.id]`.
   /// Matches the original LibraryCell `.desktop` badge derivation exactly.
-  private func desktopOverlays(for asset: AssetRef) -> GridCellOverlays {
+  func desktopOverlays(for asset: AssetRef) -> GridCellOverlays {
     let session = sessions[asset.id] ?? sessionBuffer.session(for: asset.id)
     let cullFlag = session?.culling.flag ?? .none
     return GridCellOverlays(

@@ -1,0 +1,200 @@
+import MapleLibrary
+import MapleTheme
+import MapleUI
+import SwiftUI
+
+#if os(macOS)
+  import AppKit
+#endif
+
+/// The grid's photos as the View menu arranges them (#6699): on the Mac
+/// title row, folded under day or camera headers and sized Small, Medium
+/// or Large; elsewhere one run in listing order.
+extension BrowseGrid {
+  @ViewBuilder
+  func arrangedGrid(visibleAssets: [AssetRef], visibleIDs: Set<AssetRef.ID>) -> some View {
+    if header != nil {
+      let sections = vm.arrangedSections(visibleAssets, sessions: sessions)
+      let columns = Self.columns(for: vm.arrangement.size)
+      LazyVStack(alignment: .leading, spacing: 0) {
+        ForEach(sections) { section in
+          if !section.title.isEmpty {
+            BrowseSectionHeader(
+              section: section, isFolded: vm.foldedSections.contains(section.id)
+            ) { vm.toggleSection(section.id) }
+          }
+          if !vm.foldedSections.contains(section.id) {
+            photoGrid(
+              section.assets, columns: columns, visibleAssets: visibleAssets,
+              visibleIDs: visibleIDs)
+          }
+        }
+      }
+    } else {
+      photoGrid(
+        visibleAssets, columns: .responsiveBySizeClass, visibleAssets: visibleAssets,
+        visibleIDs: visibleIDs)
+    }
+  }
+
+  private static func columns(for size: BrowseArrangement.TileSize) -> ColumnStrategy {
+    switch size {
+    case .small: .adaptive(min: AirportTokens.space[6] * 3, spacing: 2)
+    case .medium: .adaptive(min: AirportTokens.space[7] * 3, spacing: 2)
+    case .large: .adaptive(min: AirportTokens.space[8] * 3, spacing: 2)
+    }
+  }
+
+  private func photoGrid(
+    _ assets: [AssetRef], columns: ColumnStrategy, visibleAssets: [AssetRef],
+    visibleIDs: Set<AssetRef.ID>
+  ) -> some View {
+    PhotoGrid(
+      data: assets,
+      columns: columns,
+      provider: localProvider,
+      displayMode: resolvedDisplayMode,
+      selection: vm.isSelecting
+        ? vm.selectedIDs
+        : (vm.selectedID.map { Set([$0]) } ?? []),
+      onAppearItem: { asset in
+        guard vm.currentSource is PhotoKitSource else { return }
+        Task { await vm.loadMorePhotoKitIfNeeded(appearing: asset.id) }
+      },
+      onLoadItem: { asset in await onPrimeVisibleCell?(asset) },
+      multiSelectChecked: vm.isSelecting
+        ? { asset in
+          vm.selectedIDs.contains(asset.id)
+        } : nil,
+      // Drag-onto-source-tree (#2646). PhotoKit has no user-writable
+      // path to relocate, so on iOS it is not a drag source; on macOS
+      // it drags out to Finder as its exported original (#6002) and a
+      // sidebar drop reports that it can't move. Every other asset
+      // (local, SMB) is draggable; if the dragged tile is part of a
+      // larger active selection, the WHOLE selection rides along
+      // ("multi-select drag carries the whole selection if the
+      // dragged item is part of it").
+      //
+      // Performance (#2646 review finding): this closure runs once
+      // per VISIBLE cell on every render — a `vm.assets.filter` here
+      // was an O(library size) scan per cell, so scrolling a 50k-
+      // asset library re-ran millions of comparisons a frame. Build
+      // the payload straight from the (already O(1)-membership) `Set`
+      // of selected ids instead — O(selection size), not O(library
+      // size). Original files are resolved in grid order once, when
+      // the drag starts (#4632). Internal drop routing likewise
+      // restores grid order once in `performAssetDrop`.
+      dragPayload: { asset in
+        #if os(iOS)
+          guard asset.thumbnailProvenance != .photoKit, !(vm.currentSource is PhotoKitSource)
+          else { return nil }
+        #endif
+        let active =
+          vm.isSelecting
+          ? vm.selectedIDs.intersection(visibleIDs)
+          : (vm.selectedID.flatMap { visibleIDs.contains($0) ? Set([$0]) : nil } ?? [])
+        guard active.contains(asset.id), active.count > 1 else {
+          return DraggedAssetPayload(ids: [asset.id], resolveAssets: { [asset] })
+        }
+        return DraggedAssetPayload(ids: Array(active)) {
+          vm.assets.filter { active.contains($0.id) }
+        }
+      },
+      contextMenuItems: { (asset: AssetRef) in
+        // Reveal in Finder (#2658) rides in the same per-cell menu
+        // as Move to Trash rather than a second closure threaded
+        // through every Mac/iPad/iPhone shell — it needs no
+        // external wiring (NSWorkspace is a direct OS call), it's
+        // macOS-only (no Finder on iOS/iPadOS), and it self-gates
+        // on `revealEligible` so the item is HIDDEN — not shown
+        // disabled — for PhotoKit/SMB assets that have no
+        // on-disk `primaryURL`.
+        #if os(macOS)
+          let showReveal = revealEligible(asset)
+          let showCopy = true
+        #else
+          let showReveal = false
+          let showCopy = false
+        #endif
+        guard onTrashAssets != nil || showReveal || showCopy || assetRename != nil else {
+          return nil
+        }
+        return AnyView(
+          Group {
+            #if os(macOS)
+              copyMenuItem(for: asset)
+            #endif
+            if let assetRename {
+              renameMenuItem(for: asset, renameCtx: assetRename)
+            }
+            if let onTrashAssets {
+              trashMenuItem(for: asset, onTrashAssets: onTrashAssets)
+            }
+            #if os(macOS)
+              if showReveal {
+                revealMenuItem(for: asset)
+              }
+            #endif
+          }
+        )
+      },
+      renameOverlay: { asset in AnyView(GridCellRenameCaption(asset: asset)) },
+      onTap: { asset, _ in
+        if vm.isSelecting {
+          #if os(macOS)
+            if (NSApp.currentEvent?.modifierFlags ?? NSEvent.modifierFlags).contains(.shift) {
+              selectionAnchorID = vm.selectRange(
+                from: selectionAnchorID, to: asset.id, in: visibleAssets)
+            } else {
+              vm.toggleSelected(asset.id)
+              selectionAnchorID = asset.id
+            }
+          #else
+            vm.toggleSelected(asset.id)
+          #endif
+        } else {
+          // Normal mode: tap opens the editor, unless the host takes it.
+          vm.selectedID = asset.id
+          if !hostSlots.hostOpens(asset) { onOpenEditor?(asset) }
+        }
+      },
+      makeItem: { asset in
+        PhotoGridItem(
+          local: asset, source: vm.currentSource,
+          overlays: desktopOverlays(for: asset))
+      }
+    )
+  }
+}
+
+/// A folding run's header: a chevron, the day or camera, and what it holds.
+struct BrowseSectionHeader: View {
+  let section: BrowseSection
+  let isFolded: Bool
+  let toggle: () -> Void
+
+  var body: some View {
+    Button(action: toggle) {
+      HStack(spacing: AirportTokens.space[2]) {
+        MuiIcon(name: isFolded ? "chevron_right" : "expand_more", size: .xs)
+          .foregroundStyle(MuiTokens.textMuted)
+        Text(section.title)
+          .font(MuiTokens.airportFont(AirportTokens.Typography.callout))
+          .fontWeight(.bold)
+          .foregroundStyle(MuiTokens.textMain)
+        Text(section.detail)
+          .font(MuiTokens.airportFont(AirportTokens.Typography.callout))
+          .foregroundStyle(MuiTokens.textMuted)
+        Spacer(minLength: 0)
+      }
+      .frame(minHeight: AirportTokens.target)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .padding(.top, AirportTokens.space[2])
+    .accessibilityLabel("\(section.title), \(section.detail)")
+    .accessibilityValue(isFolded ? "Folded" : "Open")
+    .accessibilityHint(isFolded ? "Shows these photos" : "Hides these photos")
+    .accessibilityIdentifier("browse-section-\(section.id)")
+  }
+}

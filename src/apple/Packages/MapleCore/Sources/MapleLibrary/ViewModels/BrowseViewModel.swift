@@ -26,13 +26,23 @@ public final class BrowseViewModel {
   public internal(set) var listingGeneration: UInt64 = 0 {
     didSet {
       gridFilterFacts = .empty
-      listingByteTotal = nil
+      listingFileFacts = [:]
     }
   }
-  /// The listing's photos' total file size, once `loadListingByteTotal()`
-  /// has read it; nil when unknown or when any photo has no local file.
-  public internal(set) var listingByteTotal: Int64?
-  public var sortOrder: SortOrder = .nameAscending
+  /// Each listed photo's file size and sidecar change time, once
+  /// `loadListingFileFacts()` has read them.
+  public internal(set) var listingFileFacts: [AssetRef.ID: ListingFileFacts] = [:] {
+    didSet { listingFileFactsRevision &+= 1 }
+  }
+  @ObservationIgnored var listingFileFactsRevision: UInt64 = 0
+  /// Each folder's arrangement, by folder path; kept across launches.
+  public internal(set) var arrangements: [String: BrowseArrangement] =
+    UserDefaults.standard.data(forKey: "browse.arrangements")
+    .flatMap { try? JSONDecoder().decode([String: BrowseArrangement].self, from: $0) } ?? [:]
+  /// Section ids folded shut in the current folder.
+  public internal(set) var foldedSections: Set<String> = []
+  @ObservationIgnored var arrangementMemo:
+    (key: BrowseArrangementMemoKey, sections: [BrowseSection], ordered: [AssetRef])?
   /// The browse query (#6699): the whole filter state, one string of
   /// `key:value` tokens and words. Kept across launches; a stored Show-row
   /// choice from before the query existed becomes its query.
@@ -84,7 +94,9 @@ public final class BrowseViewModel {
   /// listing it. Nil for every other source, as soon as any other load
   /// begins, and when the listing fails. For a host app that shows something
   /// of its own beside a folder's photos.
-  public internal(set) var currentFolderURL: URL?
+  public internal(set) var currentFolderURL: URL? {
+    didSet { if oldValue != currentFolderURL { foldedSections = [] } }
+  }
   /// The source feeding the grid. Nil until the user picks one.
   /// `@ObservationIgnored` — callers interested in changes should observe
   /// `assets` / `selectedID` which change together with the source.
@@ -114,8 +126,6 @@ public final class BrowseViewModel {
     guard !isLoading, let retryLoader else { return }
     await retryLoader()
   }
-
-  public enum SortOrder: Sendable { case nameAscending, nameDescending, dateDescending }
 
   /// Monotonically increasing load generation. Each `loadFolder` bumps it;
   /// stale in-flight tasks check the captured generation before mutating

@@ -16,10 +16,10 @@ struct BrowseFilterRow: View {
   @State private var text = ""
   @State private var openFacet: BrowseQuery.Facet?
 
-  /// Facts are read only once something needs them: a query, or an open
-  /// menu that counts.
+  /// Facts are read only once something needs them: a query, an open menu
+  /// that counts, or a sort by rating.
   private var loadKey: String? {
-    guard !vm.query.isEmpty || openFacet != nil else { return nil }
+    guard !vm.query.isEmpty || openFacet != nil || vm.arrangementNeedsFacts else { return nil }
     return
       "\(vm.gridFilterLoadRequest)-\(vm.listingGeneration)-\(vm.assets.count)-\(vm.gridFilterAssetIdentityGeneration)"
   }

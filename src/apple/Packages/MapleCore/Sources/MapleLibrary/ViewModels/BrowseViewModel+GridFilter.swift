@@ -144,7 +144,7 @@ extension BrowseViewModel {
     return outcome
   }
 
-  private static func cullingSignature(of sessions: [AssetRef.ID: EditSession]) -> Int {
+  static func cullingSignature(of sessions: [AssetRef.ID: EditSession]) -> Int {
     sessions.reduce(0) { signature, entry in
       var hasher = Hasher()
       hasher.combine(entry.key)
