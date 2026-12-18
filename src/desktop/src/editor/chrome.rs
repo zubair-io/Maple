@@ -60,6 +60,7 @@ impl Browser {
             return div().id("editor-tools");
         };
         let cropping = editor_state.cropping();
+        let masking = editor_state.masking();
         let item =
             |id: SharedString, label: &'static str, glyph, selected: bool, modified: bool| {
                 let accent = theme.active;
@@ -116,12 +117,13 @@ impl Browser {
                 SharedString::from(format!("editor-tool-{}", group_name(group))),
                 group_name(group),
                 dock_glyph(group),
-                !cropping && editor_state.group == group,
+                !cropping && !masking && editor_state.group == group,
                 editor_state.edited_in(group) > 0,
             )
             .on_click(cx.listener(move |this, _, _, cx| {
                 if let Some(editor) = this.editor.as_mut() {
                     editor.close_crop();
+                    editor.close_masks();
                     editor.group = group;
                     editor.keyed = None;
                     cx.notify();
@@ -136,6 +138,14 @@ impl Browser {
             editor_state.can_reset_crop(),
         )
         .on_click(cx.listener(|this, _, _, cx| this.open_crop_tool(cx)));
+        let mask = item(
+            "editor-dock-tool-mask".into(),
+            "Mask",
+            "gradient",
+            masking,
+            !editor_state.mask_layers().is_empty(),
+        )
+        .on_click(cx.listener(|this, _, _, cx| this.open_mask_tool(cx)));
         let divider = div()
             .my(px(space(0)))
             .w(px(editor("dock_divider")))
@@ -158,6 +168,7 @@ impl Browser {
             .children(items)
             .child(divider)
             .child(crop)
+            .child(mask)
     }
 }
 

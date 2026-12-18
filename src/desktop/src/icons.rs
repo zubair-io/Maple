@@ -57,6 +57,7 @@ icons!(
     "search",
     "style",
     "photo_camera",
+    "gradient",
 );
 
 pub struct Icons;

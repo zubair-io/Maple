@@ -26,6 +26,7 @@ pub mod history;
 mod hsl;
 mod lens;
 mod lens_profile;
+pub(crate) mod masks;
 mod panel;
 pub(crate) mod pointer;
 mod profile;
@@ -181,6 +182,7 @@ pub struct Editor {
     detail: detail::Detail,
     comparison: compare::Comparison,
     pub(crate) picker: white_balance::Picker,
+    pub(crate) masks: masks::Masks,
     pub(crate) task: Option<Task<()>>,
 }
 
@@ -214,6 +216,7 @@ impl Editor {
             detail: detail::Detail::default(),
             comparison: compare::Comparison::default(),
             picker: white_balance::Picker::default(),
+            masks: masks::Masks::default(),
             task: None,
         }
     }
@@ -458,6 +461,7 @@ impl Editor {
         session.document = document;
         self.dragging = None;
         self.grade.held = None;
+        self.masks.held = None;
         self.curve.release();
         self.drop_crop_gesture();
         self.generation += 1;

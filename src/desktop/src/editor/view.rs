@@ -373,12 +373,14 @@ impl Browser {
         cx: &mut Context<Self>,
     ) {
         self.drag_slider(event, window, cx);
+        self.drag_mask(event, window, cx);
         self.drag_crop(event, cx);
         self.pan_editor(event, window, cx);
     }
 
     fn release_pointer(&mut self, cx: &mut Context<Self>) {
         self.end_slider_drag(cx);
+        self.release_mask(cx);
         self.release_crop_gesture(cx);
     }
 
