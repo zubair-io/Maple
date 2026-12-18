@@ -1,0 +1,171 @@
+{
+  "headline": "Maple's browse screens against the Airport design",
+  "lede": "Each screen of the \"browsing folders\" design beside the same screen in the app, opened on the design's own photos (the Lisbon in March shoot). The distance is a rough pixel score from 0 (identical) to 1; the list under each screen is the hand audit, and it is what decides the status.",
+  "updated": "18 Dec 2026",
+  "platforms": {
+    "mac": {
+      "note": "Mac app, Debug build of main at 1512 × 982 points, the design's desktop size. The fixture has no RAW files, so names end in .JPG and RAW + JPEG pairs show as single photos; that difference is the fixture's, not the app's. The prototype's own Sizes and View as switches are hidden from the design pictures.",
+      "screens": {
+        "01-folder-grid": {
+          "status": "differs",
+          "differences": [
+            {
+              "what": "No signpost. The design opens with the folder's name in Lato Light 64 (\"Lisbon in March\") and \"20 photos · 995 MB\" beside it; the app shows no title over the grid."
+            },
+            {
+              "what": "Title-row actions. The design has Add, Select, View (grid or list), Inspect and More at the trailing end of the title row; the app has three round buttons (collapse, select, panorama) at the leading edge."
+            },
+            {
+              "what": "Filter row. The design has a filter field (\"Filter Lisbon in March\", ⌘F), a scope chip (\"This folder\") and quiet facet chips: Rating, Flag, Label, Kind, Edits, Camera. The app has five filled pills: All, Picks, Rejected, 4+ stars, Edited."
+            },
+            {
+              "what": "Grouping. The design groups photos by day under folding headers (\"Saturday 7 March · 7 photos · 2 picks\"); the app shows one ungrouped grid."
+            },
+            {
+              "what": "Order. The design sorts by capture time; the app sorts by file name, so the two drone frames lead."
+            },
+            {
+              "what": "Tile marks. The design shows a flag glyph, a star and the rating number (\"⚐ ☆ 3\"), a reject glyph (⊘) and an amber dot for an edited photo; the app writes PICK or REJECT in coloured caps beside five stars."
+            },
+            {
+              "what": "Rejected photos. The design dims a rejected photo to 32 %; the app shows it at full strength."
+            },
+            {
+              "what": "Grid geometry. The design lines the grid up with the title at a 32 pt margin, five columns at this width with 2 pt gaps; the app starts 8 pt in, six columns, 4 pt gaps."
+            },
+            {
+              "what": "Sidebar. The design has a PHOTOS heading with Timeline, Maps, the folder tree, Photo Library and a SETTINGS row, and marks the current folder with a filled rounded row (selected #40271f); the app has FOLDERS and PHOTOS LIBRARY sections and marks the current folder with a red bar on its leading edge."
+            },
+            {
+              "what": "Breadcrumb. The design has a bottom bar with Nav › Lisbon in March; the app has none."
+            }
+          ]
+        },
+        "01b-sub-folders": {
+          "status": "differs",
+          "differences": [
+            {
+              "what": "No signpost. The design shows \"2026\" with \"3 folders · 29 photos inside\"; the app shows no title."
+            },
+            {
+              "what": "No filter row. The design keeps the filter field and chips over a folder of folders; the app shows only its top buttons."
+            },
+            {
+              "what": "Folder tiles are close: a folder glyph in maple and the name on a raised tile, left aligned. The design's tiles sit at the 32 pt margin under the filter row; the app's sit 8 pt in at the top."
+            }
+          ]
+        },
+        "02-filter": {
+          "status": "missing",
+          "differences": [
+            {
+              "what": "No query. The design filters with typed tokens (rating:3 kind:raw); the set chips light up as filled pills with a × (\"Rating: 3+\", \"Kind: RAW\") and the title count reads \"7 of 20 photos · 491 MB\". The app has no filter field or query grammar."
+            }
+          ]
+        },
+        "03-filter-menu": {
+          "status": "missing",
+          "differences": [
+            {
+              "what": "No facet menus. The design's Rating chip opens a menu (Any rating, No rating, 1 star and up … 5 stars) with the count each choice would leave. The app has no facet menus."
+            }
+          ]
+        },
+        "04-view-menu": {
+          "status": "missing",
+          "differences": [
+            {
+              "what": "No View menu. The design's View button opens View (Grid, List), Group by (Day, Camera, Nothing), Sort by (Capture time, Name, Rating, Size, Changed), Size (Small, Medium, Large with ⌘− and ⌘=), noted as kept for this folder. The app has a fill or fit toggle only."
+            }
+          ]
+        },
+        "05-no-match": {
+          "status": "missing",
+          "differences": [
+            {
+              "what": "No-match state. The design shows \"Nothing here matches\" in Light 28, \"No photo in Lisbon in March matches camera:z8\" and buttons for the wider scopes with their counts (\"Search everywhere · 3\") and \"Clear the filter\". The app can only say \"No matching photos\" for its five fixed filters."
+            }
+          ]
+        },
+        "06-wider-scope": {
+          "status": "missing",
+          "differences": [
+            {
+              "what": "No scope. The design offers This folder, With folders inside and Everywhere, and a folder with no photos of its own offers \"Search inside 2026 · 6\". The app filters only the open folder."
+            }
+          ]
+        },
+        "07-list": {
+          "status": "missing",
+          "differences": [
+            {
+              "what": "No List view. The design's List has a small thumbnail, Name, Kind, About (pick, rating, edited) and Changed columns under the same day headers, with sortable headers and more columns to choose. The app has only the grid."
+            }
+          ]
+        },
+        "08-inspect-one": {
+          "status": "missing",
+          "differences": [
+            {
+              "what": "No Inspect panel in Browse. The design opens a 320 pt panel beside the grid (\"Inspect: DSCF4111.RAF\") with the photo, stars, Pick / Unflag / Reject, the facts (Kind, Files, Camera, Lens, Exposure, Focal, Taken, Size, Label, Edits, Folder) and Edit and Open. The app shows facts only inside Preview."
+            },
+            {
+              "what": "Selected tile. The design rings the photo in maple with a check in its corner and the kind badge (RAW+JPEG) on hover or focus; the app's grid has no keyboard selection ring in Browse."
+            }
+          ]
+        },
+        "09-inspect-many": {
+          "status": "missing",
+          "differences": [
+            {
+              "what": "No Inspect for several photos. The design shows \"Inspect: 4 photos\" with a mosaic, a mixed rating, Pick / Unflag / Reject, totals (Size, Picks, Edited, Cameras, Taken), Export and Move to…, and the title reads \"4 selected · 243 MB · Sat 7 Mar\". The app has a selection bar only in select mode."
+            }
+          ]
+        },
+        "11-photo-full": {
+          "status": "differs",
+          "differences": [
+            {
+              "what": "Full screen. The design shows the photo edge to edge with no sidebar; the app keeps the sidebar and opens the Info panel beside the photo."
+            },
+            {
+              "what": "Chrome. The design has the file name in a chip at the top left (\"DSCF4127.RAF\") and a Close circle at the top right over a small rail with Info, More and Edit; the app has a Back chevron, a centred name pill without the extension, and Edit and Info buttons."
+            },
+            {
+              "what": "Filmstrip. The design runs it along the bottom, centred, with the current photo 1.5× wide and underlined; the app runs it down the leading edge."
+            }
+          ]
+        },
+        "12-editor": {
+          "status": "close",
+          "differences": [
+            {
+              "what": "Header is close: the histogram chip, then Auto, Undo and More. The design has no Back button and a Close circle on the trailing edge; the app has a Back chevron on the leading edge."
+            },
+            {
+              "what": "Panel heading. The design says \"Adjust: light\" (verb and object, principle 2) with a Profile row; the app says ADJUSTMENTS in caps with Reset All."
+            },
+            {
+              "what": "Panel contents. The design shows Exposure (0.00 EV), Contrast, Highlights, Shadows, Whites, Blacks; the app adds Brightness and puts the tone curve in the same panel."
+            },
+            {
+              "what": "Tool rail. The design has five tools (Light, Colour, Effects, Detail, Crop); the app has nine (adds Tone Curve, Film, Geometry, Mask)."
+            },
+            {
+              "what": "Filmstrip. The design has none in the editor; the app keeps a vertical one on the leading edge."
+            }
+          ]
+        },
+        "13-editor-more": {
+          "status": "differs",
+          "differences": [
+            {
+              "what": "The capture doesn't open More yet. The design's More holds Compare with Original, Redo, Snapshots and history, Photo Info, Share / Export…, Show Vectorscope, Show Scopes, Zoom to Fit and Zoom to Fill.",
+              "note": "Suite gap: the audit hook can't open menus yet."
+            }
+          ]
+        }
+      }
+    }
+  }
+}
