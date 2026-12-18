@@ -137,8 +137,8 @@ public struct BrowseGrid: View {
   @ViewBuilder
   private func filterBar(matchingCount: Int, axis: Axis) -> some View {
     if !vm.assets.isEmpty, let onReadGridFilterMetadata {
-      GridFilterBar(
-        vm: vm, readMetadata: onReadGridFilterMetadata, matchingCount: matchingCount, axis: axis)
+      filterControls(
+        read: onReadGridFilterMetadata, matchingCount: matchingCount, axis: axis)
     }
   }
 

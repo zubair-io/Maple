@@ -303,14 +303,14 @@ import MapleLibraryUI
       }
     }
 
-    /// Keeps the grid filter the same at every level, so the parent revealed
+    /// Keeps the query the same at every level, so the parent revealed
     /// by a back swipe looks the way the user left the child.
-    func syncPhoneFolderGridFilter(_ filter: GridFilter) {
+    func syncPhoneFolderQuery(_ query: String) {
       let models =
         LibraryDestination.folderLevels(in: libraryPath).map(\.browseVM)
         + [phoneFolderRoot?.browseVM].compactMap { $0 }
-      for model in models where model !== browseVM && model.gridFilter != filter {
-        model.selectGridFilter(filter)
+      for model in models where model !== browseVM && model.query != query {
+        model.setQuery(query)
       }
     }
   }
