@@ -15,7 +15,9 @@ use crate::{
 };
 
 const JPEG_QUALITY: u8 = 85;
-const VARIANT: &str = "desktop-grid-480";
+// Entries kept before edited photos were developed hold the camera's rendering under the
+// earlier name, so the name moved on.
+const VARIANT: &str = "desktop-grid-480-developed";
 static DEVELOPING: Mutex<()> = Mutex::new(());
 
 fn modified_ns(path: &Path) -> Option<i128> {

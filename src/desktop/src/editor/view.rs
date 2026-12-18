@@ -78,7 +78,6 @@ impl Browser {
             self.return_to_preview(cx);
             if let Some(index) = self.selection.cursor() {
                 self.develop_preview(index, window, cx);
-                self.renew_tiles(index);
             }
         }
         cx.notify();
@@ -137,6 +136,7 @@ impl Browser {
             Closing::Done(None) => {}
         }
         if let Some(mut editor) = self.editor.take() {
+            self.renew_tiles(&editor.photo);
             free(
                 window,
                 editor
