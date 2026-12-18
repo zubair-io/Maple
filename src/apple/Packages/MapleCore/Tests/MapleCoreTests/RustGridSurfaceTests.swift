@@ -25,7 +25,7 @@ struct RustGridSurfaceTests {
 
   @Test func asksForVisibleTilesFirstAndDrawsDeliveredOnes() throws {
     let grid = try makeGrid()
-    grid.setCount(700)
+    grid.setItems(folders: 0, photos: 700)
     #expect(grid.cell == 320)
     #expect(grid.contentHeight > 800)
     let first = requests(grid)
@@ -39,14 +39,14 @@ struct RustGridSurfaceTests {
 
   @Test func refusesTilesOfTheWrongSize() throws {
     let grid = try makeGrid()
-    grid.setCount(10)
+    grid.setItems(folders: 0, photos: 10)
     let id = try #require(grid.nextRequest())
     #expect(!grid.deliver(id, rgba: [0, 0, 0, 255]))
   }
 
   @Test func scrollsAndSelects() throws {
     let grid = try makeGrid()
-    grid.setCount(700)
+    grid.setItems(folders: 0, photos: 700)
     grid.scroll = 5_000
     #expect(grid.scroll == 5_000)
     let after = requests(grid)
@@ -60,7 +60,7 @@ struct RustGridSurfaceTests {
 
   @Test func selectingAFarTileScrollsItIntoView() throws {
     let grid = try makeGrid()
-    grid.setCount(700)
+    grid.setItems(folders: 0, photos: 700)
     #expect(grid.select(650) == 650)
     #expect(grid.scroll > 0)
     #expect(grid.select(700) == nil)
