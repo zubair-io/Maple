@@ -15,6 +15,8 @@ pub enum TextField {
     Creator,
     Caption,
     Copyright,
+    /// `True` for a copyrighted photo and `False` for one in the public domain.
+    CopyrightStatus,
     Headline,
     JobTitle,
     Credit,
@@ -25,6 +27,7 @@ pub enum TextField {
     City,
     State,
     Country,
+    CountryCode,
 }
 
 enum Slot {
@@ -42,22 +45,24 @@ fn dublin(name: &'static str, container: &'static str, after: &'static [&'static
     })
 }
 
-fn photoshop(name: &'static str) -> Slot {
+fn plain(uri: &'static str, prefix: &'static str, name: &'static str) -> Slot {
     Slot::Plain(Plain {
-        space: Space {
-            uri: PHOTOSHOP,
-            prefix: "photoshop",
-        },
+        space: Space { uri, prefix },
         name,
     })
 }
 
+fn photoshop(name: &'static str) -> Slot {
+    plain(PHOTOSHOP, "photoshop", name)
+}
+
 impl TextField {
-    pub const ALL: [TextField; 14] = [
+    pub const ALL: [TextField; 16] = [
         TextField::Title,
         TextField::Creator,
         TextField::Caption,
         TextField::Copyright,
+        TextField::CopyrightStatus,
         TextField::Headline,
         TextField::JobTitle,
         TextField::Credit,
@@ -68,6 +73,7 @@ impl TextField {
         TextField::City,
         TextField::State,
         TextField::Country,
+        TextField::CountryCode,
     ];
 
     fn slot(self) -> Slot {
@@ -90,13 +96,9 @@ impl TextField {
                 language: true,
                 after: &["title", "creator", "description", "subject", "rights"],
             }),
-            TextField::Sublocation => Slot::Plain(Plain {
-                space: Space {
-                    uri: IPTC,
-                    prefix: "Iptc4xmpCore",
-                },
-                name: "Location",
-            }),
+            TextField::Sublocation => plain(IPTC, "Iptc4xmpCore", "Location"),
+            TextField::CountryCode => plain(IPTC, "Iptc4xmpCore", "CountryCode"),
+            TextField::CopyrightStatus => plain(RIGHTS, "xmpRights", "Marked"),
             TextField::Headline => photoshop("Headline"),
             TextField::JobTitle => photoshop("AuthorsPosition"),
             TextField::Credit => photoshop("Credit"),

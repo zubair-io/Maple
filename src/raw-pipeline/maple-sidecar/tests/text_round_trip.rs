@@ -209,3 +209,37 @@ fn a_bare_description_takes_the_iptc_texts() {
     );
     assert_eq!(reread.culling.rating, 2);
 }
+
+#[test]
+fn the_copyright_status_and_country_code_share_one_namespace_declaration_each() {
+    let mut document = SidecarDocument::parse(LIGHTROOM).unwrap();
+    document
+        .set_text(TextField::UsageTerms, "Editorial only")
+        .unwrap();
+    document
+        .set_text(TextField::CopyrightStatus, "True")
+        .unwrap();
+    document.set_text(TextField::Sublocation, "Pier 7").unwrap();
+    document.set_text(TextField::CountryCode, "DE").unwrap();
+    let written = document.serialize().unwrap();
+    assert!(written.contains(r#"xmpRights:Marked="True""#));
+    assert!(written.contains(r#"Iptc4xmpCore:CountryCode="DE""#));
+    assert_eq!(written.matches("xmlns:xmpRights=").count(), 1);
+    assert_eq!(written.matches("xmlns:Iptc4xmpCore=").count(), 1);
+    let mut reread = SidecarDocument::parse(&written).unwrap();
+    assert_eq!(
+        reread.text(TextField::CopyrightStatus).unwrap().as_deref(),
+        Some("True")
+    );
+    reread.set_text(TextField::CopyrightStatus, "").unwrap();
+    let cleared = reread.serialize().unwrap();
+    assert!(!cleared.contains("xmpRights:Marked"));
+    assert_eq!(
+        SidecarDocument::parse(&cleared)
+            .unwrap()
+            .text(TextField::UsageTerms)
+            .unwrap()
+            .as_deref(),
+        Some("Editorial only")
+    );
+}

@@ -348,7 +348,7 @@ impl Browser {
                     .gap(px(theme::space(2)))
                     .max_h(px(TEXTS_HEIGHT))
                     .overflow_y_scroll()
-                    .children(self.text_rows(&keywords.texts)),
+                    .children(self.text_rows(&keywords.texts, cx)),
             )
             .child(heading(
                 "Keywords on these photos (click one to remove it)".into(),
