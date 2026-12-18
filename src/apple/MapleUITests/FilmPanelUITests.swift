@@ -24,7 +24,7 @@ import XCTest
 
     /// Arm the Film tool and return the running app, or skip when the
     /// fixture is absent (mirrors every other harness in this target).
-    private func launchWithFilmArmed(showLegacy: Bool = false) throws -> XCUIApplication {
+    private func launchWithFilmArmed(showLegacy: Bool) throws -> XCUIApplication {
       let fixture = try UITestFixtureRoot.locate("test_0017.dng", file: #filePath, line: #line)
       let driver = try MapleAppDriver.launch(
         fixtureURL: fixture, launchArguments: [
@@ -53,7 +53,7 @@ import XCTest
     }
 
     func testFilmPanelOpensWithFeaturedLooks() throws {
-      let app = try launchWithFilmArmed()
+      let app = try launchWithFilmArmed(showLegacy: false)
       XCTAssertTrue(app.buttons["film-look-row-\(Self.knownLookID)"].waitForExistence(timeout: 10))
       XCTAssertFalse(app.buttons["film-category-featured"].exists)
       let simulations = app.buttons.matching(
@@ -89,7 +89,7 @@ import XCTest
     }
 
     func testSelectingALookRevealsTheStrengthSlider() throws {
-      let app = try launchWithFilmArmed()
+      let app = try launchWithFilmArmed(showLegacy: true)
 
       let knownRow = app.buttons["film-look-row-\(Self.knownLookID)"]
       XCTAssertTrue(knownRow.waitForExistence(timeout: 10))
