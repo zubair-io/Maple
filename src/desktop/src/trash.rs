@@ -143,7 +143,9 @@ pub(crate) fn system_trash(path: &Path) -> Result<(), String> {
     };
     #[cfg(not(target_os = "macos"))]
     let moved = trash::delete(path);
-    moved.map_err(|error| error.to_string())
+    moved
+        .map(|()| crate::shared_thumbs::forget(path))
+        .map_err(|error| error.to_string())
 }
 
 /// Sends `photos` to the system trash, then the edit files each one leaves unread. A

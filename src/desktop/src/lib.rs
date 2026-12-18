@@ -64,6 +64,7 @@ pub mod selection;
 mod selection_bar;
 pub mod settings;
 mod settle;
+mod shared_thumbs;
 mod sidebar;
 mod sort;
 mod text_field;
