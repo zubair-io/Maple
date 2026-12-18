@@ -5,8 +5,8 @@
 // The Rust side owns layout, selection, what to load next, the tile atlas and
 // drawing. `RustGridFeeder` keeps it fed with tiles from the same
 // ThumbnailProvider the SwiftUI grid uses; each platform's host view owns the
-// CAMetalLayer, scrolling and input. Sub-folders come first, as square tiles
-// the host draws itself (#6628). First cut: no badges, context menus, drag,
+// CAMetalLayer, scrolling and input. Sub-folders come first, as the
+// `FolderTile` design the host draws itself (#6628, #6688). First cut: no badges, context menus, drag,
 // multi-select or accessibility per tile — the SwiftUI grid stays the
 // default for those.
 
@@ -30,6 +30,15 @@ enum RustGridItem {
   case photo(AssetRef)
 }
 
+/// How photo tiles sit in the Rust grid: `columns` fixed across, or nil for
+/// the Mac's adaptive columns.
+struct RustGridSpacing: Equatable {
+  var columns: Int?
+  var gap: CGFloat
+  var padding: CGFloat
+  var radius: CGFloat
+}
+
 /// Owns the Rust grid and the folders and photos it shows, and makes the
 /// tiles it asks for. One per host view.
 @MainActor
@@ -38,6 +47,7 @@ final class RustGridFeeder {
   private(set) var grid: RustGridSurface?
   private var folders: [URL] = []
   private var assets: [AssetRef] = []
+  private var spacing: RustGridSpacing?
   private var source: (any ImageSource)?
   var colorScheme: ColorScheme = .dark
   private var selectedID: AssetRef.ID?
@@ -55,8 +65,22 @@ final class RustGridFeeder {
     layer.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
     layer.isOpaque = true
     grid = RustGridSurface(layer: layer, screenSize: screenSize)
+    if let spacing { apply(spacing) }
     grid?.setItems(folders: folders.count, photos: assets.count)
     revealPending = true
+  }
+
+  /// Lays photos out as `newSpacing` says; nil keeps the adaptive columns.
+  func setSpacing(_ newSpacing: RustGridSpacing?) {
+    guard newSpacing != spacing, let newSpacing else { return }
+    spacing = newSpacing
+    apply(newSpacing)
+  }
+
+  private func apply(_ spacing: RustGridSpacing) {
+    grid?.setSpacing(
+      columns: spacing.columns, gap: spacing.gap, padding: spacing.padding,
+      radius: spacing.radius)
   }
 
   func teardown() {

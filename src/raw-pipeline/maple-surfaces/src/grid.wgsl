@@ -1,7 +1,7 @@
 struct Globals {
     viewport: vec2<f32>,
-    radius: f32,
     ring: f32,
+    unused: f32,
     placeholder: vec4<f32>,
     failed: vec4<f32>,
     selection: vec4<f32>,
@@ -17,6 +17,7 @@ struct Tile {
     @location(2) layer: u32,
     @location(3) kind: u32,
     @location(4) selected: u32,
+    @location(5) radius: f32,
 }
 
 struct Varyings {
@@ -27,6 +28,7 @@ struct Varyings {
     @location(3) @interpolate(flat) layer: u32,
     @location(4) @interpolate(flat) kind: u32,
     @location(5) @interpolate(flat) selected: u32,
+    @location(6) @interpolate(flat) radius: f32,
 }
 
 @vertex
@@ -50,6 +52,7 @@ fn vs(@builtin(vertex_index) vertex: u32, tile: Tile) -> Varyings {
     out.layer = tile.layer;
     out.kind = tile.kind;
     out.selected = tile.selected;
+    out.radius = tile.radius;
     return out;
 }
 
@@ -61,7 +64,7 @@ fn rounded_box(point: vec2<f32>, half: vec2<f32>, radius: f32) -> f32 {
 @fragment
 fn fs(in: Varyings) -> @location(0) vec4<f32> {
     let half = in.size * 0.5;
-    let distance = rounded_box(in.local - half, half, globals.radius);
+    let distance = rounded_box(in.local - half, half, in.radius);
     let coverage = clamp(0.5 - distance, 0.0, 1.0);
     let sampled = textureSampleLevel(atlas, atlas_sampler, in.uv, i32(in.layer), 0.0);
     var colour = globals.placeholder;

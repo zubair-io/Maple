@@ -11,6 +11,7 @@ use crate::atlas::AtlasShape;
 use crate::atlas::Slot;
 use crate::atlas::SlotAllocator;
 use crate::layout::Layout;
+use crate::layout::Spacing;
 
 /// Slots kept beyond the wanted tiles. Decodes in flight never exceed it,
 /// and the wanted tiles never exceed the rest, so every delivered tile finds
@@ -31,7 +32,8 @@ pub struct TileInstance {
     pub layer: u32,
     pub kind: u32,
     pub selected: u32,
-    pub padding: u32,
+    /// Corner radius in device pixels.
+    pub radius: f32,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -58,6 +60,7 @@ pub struct GridModel {
     count: u32,
     folders: u32,
     bottom_inset: f32,
+    spacing: Spacing,
     layout: Layout,
     scale: f32,
     scroll: f32,
@@ -83,6 +86,7 @@ impl GridModel {
             count: 0,
             folders: 0,
             bottom_inset: 0.0,
+            spacing: Spacing::ADAPTIVE,
             layout: Layout::new(1.0, 1.0),
             scale: 1.0,
             scroll: 0.0,
@@ -113,6 +117,7 @@ impl GridModel {
             layout: self.layout.with_folders(folders),
             scale: self.scale,
             bottom_inset: self.bottom_inset,
+            spacing: self.spacing,
             ..Self::new(self.shape)
         };
         self.folders = folders;
@@ -142,13 +147,47 @@ impl GridModel {
     }
 
     pub fn set_viewport(&mut self, width: f32, height: f32, scale: f32) {
-        self.layout = Layout::new(width, height)
-            .with_folders(self.folders)
-            .with_bottom_inset(self.bottom_inset);
+        self.layout = self.layout_for(width, height);
         self.scale = scale.max(0.5);
         self.scroll = self.scroll.clamp(0.0, self.layout.max_scroll(self.count));
         self.shown_rows = 0..0;
         self.refresh();
+    }
+
+    /// How photo tiles sit in the grid. A fixed column count is capped at
+    /// what the atlas can hold on screen at once.
+    pub fn set_spacing(&mut self, spacing: Spacing) {
+        self.spacing = spacing;
+        self.layout = self.layout_for(self.layout.width, self.layout.height);
+        self.scroll = self.scroll.clamp(0.0, self.layout.max_scroll(self.count));
+        self.shown_rows = 0..0;
+        self.dirty = true;
+        self.refresh();
+    }
+
+    fn layout_for(&self, width: f32, height: f32) -> Layout {
+        let pinnable = self.shape.capacity().saturating_sub(SPARE_SLOTS);
+        let with = |columns: Option<u32>| {
+            Layout::with_spacing(
+                width,
+                height,
+                Spacing {
+                    columns,
+                    ..self.spacing
+                },
+            )
+            .with_folders(self.folders)
+            .with_bottom_inset(self.bottom_inset)
+        };
+        let fits = |layout: &Layout| layout.max_visible_with_folders() <= pinnable;
+        match self.spacing.columns {
+            None => with(None),
+            Some(wanted) => (1..=wanted.max(1))
+                .rev()
+                .map(|columns| with(Some(columns)))
+                .find(fits)
+                .unwrap_or_else(|| with(Some(1))),
+        }
     }
 
     /// The viewport size in device pixels.
@@ -311,9 +350,17 @@ impl GridModel {
                 layer,
                 kind,
                 selected: u32::from(self.selection == Some(id)),
-                padding: 0,
+                radius: self.radius(id) * self.scale,
             }
         }));
+    }
+
+    fn radius(&self, id: u32) -> f32 {
+        if id < self.folders {
+            crate::layout::FOLDER_RADIUS
+        } else {
+            self.layout.spacing.radius
+        }
     }
 
     /// A folder fills only the top of its cell: see [`crate::layout::folder_pixels`].
@@ -364,7 +411,7 @@ impl GridModel {
         self.dirty = true;
         let (_, top) = self.layout.origin(id, self.count);
         let bottom = top + self.layout.size(id, self.count).1;
-        let margin = crate::layout::PADDING;
+        let margin = self.layout.spacing.padding;
         if top - margin < self.scroll {
             self.set_scroll(top - margin);
         } else if bottom + margin + self.bottom_inset > self.scroll + self.layout.height {
