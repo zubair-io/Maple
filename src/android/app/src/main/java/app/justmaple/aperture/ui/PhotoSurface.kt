@@ -127,14 +127,17 @@ fun PhotoSurface(
             )
         PostureKind.Normal ->
             BoxWithConstraints(Modifier.fillMaxSize().background(MapleColors.canvas)) {
-                // A phone turned sideways takes the tablet layout, with the editor panel at the side.
-                val regular = (tablet || posture.isWideLayout || maxWidth > maxHeight) && maxWidth >= 600.dp
+                // A phone turned sideways takes the tablet layout, with the editor panel at the side, when
+                // the panel still leaves the photo a usable width.
+                val wide = tablet || posture.isWideLayout
+                val regular = (wide && maxWidth >= 600.dp) || (maxWidth > maxHeight && maxWidth >= SIDEWAYS_MIN_WIDTH)
                 val dockMaxHeight = (maxHeight - 84.dp).coerceAtLeast(1.dp)
                 val inspectorShown = editing && regular && showInspector && adjustments
                 // A sideways phone's panel would cover half the photo, so the photo keeps clear of the chrome.
-                val photoClearsChrome = inspectorShown && !(tablet || posture.isWideLayout)
-                val badgeStart =
-                    if (regular && state.showFilmstrip && !photoClearsChrome) 136.dp else 12.dp
+                val photoClearsChrome = inspectorShown && !wide
+                // The sideways phone editor gives the filmstrip's room to the photo.
+                val floatingFilmstrip = regular && state.showFilmstrip && !photoClearsChrome
+                val badgeStart = if (floatingFilmstrip) 136.dp else 12.dp
                 // The phone editor's controls are opaque, so the canvas ends where they begin and
                 // the photo centres in what stays visible, as Preview's does above its bar.
                 val canvasAboveControls = editing && !regular && maxHeight > maxWidth
@@ -152,7 +155,7 @@ fun PhotoSurface(
                         modifier =
                             if (photoClearsChrome)
                                 Modifier.fillMaxSize().padding(
-                                    start = if (state.showFilmstrip) 136.dp else 12.dp,
+                                    start = 12.dp,
                                     top = 64.dp,
                                     end = INSPECTOR_REACH + 12.dp,
                                     bottom = 12.dp,
@@ -192,7 +195,7 @@ fun PhotoSurface(
                                 }
                         }
                 }
-                if (regular && state.showFilmstrip)
+                if (floatingFilmstrip)
                     FloatingFilmstrip(
                         model,
                         state,
@@ -277,6 +280,7 @@ fun PhotoSurface(
 }
 
 private val INSPECTOR_REACH = 12.dp + 64.dp + 12.dp + 320.dp
+private val SIDEWAYS_MIN_WIDTH = INSPECTOR_REACH + 24.dp + 300.dp
 
 @Composable
 internal fun ToolDock(group: EditorGroup, onSelect: (EditorGroup) -> Unit, modifier: Modifier, tight: Boolean = false) {
