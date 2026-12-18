@@ -6,7 +6,7 @@ use gpui::{
 };
 use raw_core::types::{local_adjustment::controls::LOCAL_CONTROLS, Mask};
 
-use super::{layer_name, Shape, Slide};
+use super::{group, layer_name, Shape, Slide};
 use crate::{
     app::Browser,
     chrome::eyebrow,
@@ -259,6 +259,7 @@ impl Browser {
                     .on_click(cx.listener(move |this, _, _, cx| {
                         if let Some(editor) = this.editor.as_mut() {
                             editor.masks.selected = Some(index);
+                            editor.masks.component = 0;
                             cx.notify();
                         }
                     }))
@@ -352,7 +353,7 @@ impl Browser {
             .is_empty()
             .then(|| note("Add a linear or radial mask to adjust part of the photo."));
         let controls = state.selected_mask().map(|(_, layer)| {
-            let shape = match layer.mask {
+            let shape = match group::leaf(&layer.mask, state.masks.component) {
                 Mask::Linear { .. } | Mask::Radial { .. } => state
                     .mask_value(Slide::Feather)
                     .map(|feather| self.mask_slider(Slide::Feather, feather, cx)),
@@ -363,6 +364,7 @@ impl Browser {
             let invert = state
                 .mask_inverted()
                 .map(|inverted| self.mask_invert_row(inverted, cx));
+            let composing = self.mask_group_rows(cx);
             let sliders = (0..LOCAL_CONTROLS.len()).filter_map(|index| {
                 let slide = Slide::Local(index);
                 Some(self.mask_slider(slide, state.mask_value(slide)?, cx))
@@ -371,6 +373,7 @@ impl Browser {
                 .mt(px(space(1)))
                 .border_t_1()
                 .border_color(theme.line)
+                .children(composing)
                 .children(shape)
                 .children(invert)
                 .children(sliders.collect::<Vec<_>>())

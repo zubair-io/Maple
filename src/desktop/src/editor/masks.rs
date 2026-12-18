@@ -1,6 +1,7 @@
 //! The Mask tool: linear and radial local-adjustment layers, as the Mac's `MaskPanel`.
 //! Layers other hosts author (brushes, groups, people) are listed and their local
 //! sliders work; only gradients and ellipses can be added or reshaped here.
+mod group;
 mod handles;
 mod keys;
 mod overlay;
@@ -48,6 +49,7 @@ const FIELDS: [(&str, Field); 17] = [
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Slide {
     Feather,
+    Opacity,
     Local(usize),
     Range(RangeField),
     Spot(SpotField),
@@ -70,6 +72,13 @@ impl Slide {
                 max: 100.0,
                 step: 1.0,
                 default: DEFAULT_FEATHER,
+            },
+            Self::Opacity => Spec {
+                label: "Opacity",
+                min: 0.0,
+                max: 100.0,
+                step: 1.0,
+                default: 100.0,
             },
             Self::Spot(field) => field.spec(),
             Self::Range(field) => field.spec(),
@@ -108,6 +117,8 @@ pub enum Shape {
 pub struct Masks {
     pub open: bool,
     pub selected: Option<usize>,
+    /// The shape in hand when the selected layer's mask is a group.
+    pub component: usize,
     pub held: Option<Slide>,
     /// The slider the arrow keys move.
     pub keyed: Option<Slide>,
@@ -141,23 +152,30 @@ fn feather_of(mask: &mut Mask) -> Option<&mut f32> {
     }
 }
 
-fn value_of(layer: &LocalAdjustment, slide: Slide) -> Option<f32> {
+fn value_of(layer: &LocalAdjustment, slide: Slide, component: usize) -> Option<f32> {
     let mut layer = layer.clone();
     match slide {
-        Slide::Feather => feather_of(&mut layer.mask).map(|feather| *feather * 100.0),
+        Slide::Feather => feather_of(&mut group::leaf(&layer.mask, component).clone())
+            .map(|feather| *feather * 100.0),
+        Slide::Opacity => group::opacity(&layer),
         Slide::Local(index) => Some((FIELDS[index].1)(&mut layer.adjustments).unwrap_or(0.0)),
         Slide::Range(field) => range::value(&layer, field),
         Slide::Spot(_) => None,
     }
 }
 
-fn with_value(layer: &mut LocalAdjustment, slide: Slide, value: f32) {
+fn with_value(layer: &mut LocalAdjustment, slide: Slide, value: f32, component: usize) {
     match slide {
         Slide::Feather => {
-            if let Some(feather) = feather_of(&mut layer.mask) {
-                *feather = value / 100.0;
-            }
+            layer.mask = group::with_leaf(&layer.mask, component, |leaf| {
+                let mut leaf = leaf.clone();
+                if let Some(feather) = feather_of(&mut leaf) {
+                    *feather = value / 100.0;
+                }
+                leaf
+            });
         }
+        Slide::Opacity => group::set_opacity(layer, value),
         Slide::Local(index) => {
             *(FIELDS[index].1)(&mut layer.adjustments) = (value != 0.0).then_some(value);
         }
@@ -233,6 +251,7 @@ impl Editor {
         };
         self.edit_masks(|layers| layers.push(fresh(shape, display)));
         self.masks.selected = self.mask_layers().len().checked_sub(1);
+        self.masks.component = 0;
         self.save();
     }
 
@@ -245,11 +264,12 @@ impl Editor {
         });
         let count = self.mask_layers().len();
         self.masks.selected = count.checked_sub(1).map(|last| index.min(last));
+        self.masks.component = 0;
         self.save();
     }
 
     pub fn mask_value(&self, slide: Slide) -> Option<f32> {
-        value_of(self.selected_mask()?.1, slide)
+        value_of(self.selected_mask()?.1, slide, self.masks.component)
     }
 
     /// Moves a slider of the selected layer; the sidecar follows when the drag ends.
@@ -261,9 +281,10 @@ impl Editor {
         let Some(index) = self.masks.selected else {
             return;
         };
+        let component = self.masks.component;
         self.edit_masks(|layers| {
             if let Some(layer) = layers.get_mut(index) {
-                with_value(layer, slide, value);
+                with_value(layer, slide, value, component);
             }
         });
     }
@@ -273,9 +294,12 @@ impl Editor {
         let Some(index) = self.masks.selected else {
             return;
         };
+        let component = self.masks.component;
         self.edit_masks(|layers| {
             if let Some(layer) = layers.get_mut(index) {
-                layer.mask = handles::dragged(&layer.mask, handle, to);
+                layer.mask = group::with_leaf(&layer.mask, component, |leaf| {
+                    handles::dragged(leaf, handle, to)
+                });
             }
         });
     }

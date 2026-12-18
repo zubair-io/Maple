@@ -114,7 +114,7 @@ impl Browser {
 
     pub(in crate::editor) fn mask_layer(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let editor = self.editor.as_ref().filter(|editor| editor.masking())?;
-        let mask = &editor.selected_mask()?.1.mask;
+        let mask = editor.mask_shape()?;
         let (projection, frame) = self.mask_projection()?;
         let place = |at: Point2| Some(on_screen(frame, projection.to_shown(at)?));
         let lines: Vec<Vec<Point<Pixels>>> = outline(mask)
