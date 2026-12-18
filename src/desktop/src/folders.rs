@@ -56,6 +56,24 @@ fn display_name(path: &Path) -> String {
     )
 }
 
+/// Whether two paths name one folder however they were typed: a trailing separator
+/// never matters, and on Windows neither does the case of the letters.
+fn same_place(one: &Path, other: &Path) -> bool {
+    let folded = |path: &Path| {
+        path.components()
+            .map(|part| {
+                let part = part.as_os_str().to_string_lossy();
+                if cfg!(windows) {
+                    part.to_lowercase()
+                } else {
+                    part.into_owned()
+                }
+            })
+            .collect::<Vec<_>>()
+    };
+    one == other || folded(one) == folded(other)
+}
+
 impl FolderTree {
     pub fn with_roots(roots: Vec<PathBuf>) -> Self {
         Self {
@@ -73,7 +91,7 @@ impl FolderTree {
     /// picks, even one inside another; the list stays in Finder's name order.
     /// True when the list of roots changed.
     pub fn add_root(&mut self, folder: &Path) -> bool {
-        if self.roots.iter().any(|root| root == folder) {
+        if self.roots.iter().any(|root| same_place(root, folder)) {
             return false;
         }
         self.roots.push(folder.to_path_buf());
@@ -360,5 +378,14 @@ mod tests {
                 PathBuf::from("/photos")
             ]
         );
+    }
+
+    #[test]
+    fn a_saved_folder_typed_another_way_is_not_saved_twice() {
+        let mut tree = FolderTree::default();
+        assert!(tree.add_root(Path::new("/photos/2025")));
+        assert!(!tree.add_root(Path::new("/photos/2025/")));
+        assert!(!tree.add_root(Path::new("/photos/./2025")));
+        assert_eq!(tree.add_root(Path::new("/Photos/2025")), !cfg!(windows));
     }
 }

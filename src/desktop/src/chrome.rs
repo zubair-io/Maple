@@ -56,6 +56,8 @@ pub fn circle_button(
             .bg(theme.glass)
             .border_color(theme.line)
             .cursor_pointer()
+            // A window drag area underneath takes the press on Windows unless hidden.
+            .occlude()
             .on_click(on_click)
             .child(icon(glyph, 16.0, theme.ink_muted)),
     )
@@ -217,6 +219,7 @@ impl Browser {
                     .when(open, |title| title.bg(theme.raised))
                     .hover(|style| style.bg(theme.raised))
                     .cursor_pointer()
+                    .occlude()
                     .child(menu.title())
                     .on_click(cx.listener(move |this, _, _, cx| {
                         this.open_menu = (this.open_menu != Some(menu)).then_some(menu);
