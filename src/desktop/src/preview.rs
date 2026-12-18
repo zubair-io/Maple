@@ -16,6 +16,7 @@ use crate::{
     editor::pointer::pointer_layer,
     icons::icon,
     info::{self, PhotoInfo},
+    keywords,
     theme::Theme,
     tiles::Tile,
     zoom::Zoom,
@@ -34,6 +35,7 @@ const RAIL_INSET: f32 = 12.0;
 pub struct Viewer {
     pub info_open: bool,
     pub info: Option<(usize, PhotoInfo)>,
+    pub tags: Option<crate::info_keywords::Tags>,
     info_task: Option<Task<()>>,
     pub rail_list: bool,
     rail_scroll: UniformListScrollHandle,
@@ -47,6 +49,7 @@ impl Viewer {
         Self {
             info_open,
             info: None,
+            tags: None,
             info_task: None,
             rail_list: false,
             rail_scroll: UniformListScrollHandle::new(),
@@ -58,6 +61,7 @@ impl Viewer {
     /// Drops what was read for another folder's photos.
     pub fn forget(&mut self) {
         self.info = None;
+        self.tags = None;
         self.info_task = None;
     }
 }
@@ -87,11 +91,12 @@ impl Browser {
         }
         let read = cx
             .background_executor()
-            .spawn(async move { info::read(&photo) });
+            .spawn(async move { (info::read(&photo), keywords::read(&photo)) });
         self.viewer.info_task = Some(cx.spawn(async move |this, cx| {
-            let read = read.await;
+            let (read, carried) = read.await;
             let _ = this.update(cx, |this, cx| {
                 this.viewer.info = Some((index, read));
+                this.show_tags(index, carried.map(|carried| carried.words), cx);
                 cx.notify();
             });
         }));

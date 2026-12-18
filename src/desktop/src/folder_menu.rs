@@ -101,7 +101,7 @@ fn confirm_message(folder: &Path) -> String {
 
 impl Browser {
     pub(crate) fn key_context(&self, window: &Window, cx: &gpui::App) -> &'static str {
-        if self.grid_menu.asking() || self.searching(window, cx) {
+        if self.grid_menu.asking() || self.searching(window, cx) || self.tagging(window, cx) {
             ASKING_CONTEXT
         } else {
             CONTEXT

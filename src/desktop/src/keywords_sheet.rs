@@ -131,6 +131,9 @@ impl Browser {
 
     /// Escape closes the sheet, except while the sidecars are being written.
     pub(crate) fn stop_keywords(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.stop_tagging(window, cx) {
+            return true;
+        }
         let Some(keywords) = self.grid_menu.keywords.as_ref() else {
             return false;
         };

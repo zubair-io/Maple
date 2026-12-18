@@ -32,6 +32,7 @@ mod grid;
 pub mod hot_tier;
 pub mod icons;
 mod info;
+mod info_keywords;
 mod info_panel;
 mod keywords;
 mod keywords_sheet;
