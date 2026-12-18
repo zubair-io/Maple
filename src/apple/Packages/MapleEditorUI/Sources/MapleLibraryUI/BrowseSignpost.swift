@@ -148,3 +148,26 @@ struct BrowseSignpost: View {
       .contentShape(Circle())
   }
 }
+
+extension View {
+  /// On the Mac, puts the title row over the grid in the empty title-bar band,
+  /// where the design's signpost sits; elsewhere the header floats or is absent.
+  @ViewBuilder
+  func browseSignpost(_ model: BrowseHeaderModel?, vm: BrowseViewModel, shownCount: Int)
+    -> some View
+  {
+    #if os(macOS)
+      if let model {
+        VStack(spacing: 0) {
+          BrowseSignpost(model: model, vm: vm, shownCount: shownCount)
+          self
+        }
+        .ignoresSafeArea(.container, edges: .top)
+      } else {
+        self
+      }
+    #else
+      self
+    #endif
+  }
+}
