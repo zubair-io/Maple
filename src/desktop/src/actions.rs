@@ -239,7 +239,8 @@ impl Browser {
 
 /// Where a step of `delta` from the photo `cursor` lands in `shown`, the grid's order.
 /// A cursor the filter now hides still has a place between its neighbours, so unflagging
-/// under Picks moves on rather than back to the start.
+/// under Picks moves on rather than back to the start. That place is exact while the
+/// grid is in name order, and a nearby one under another order.
 pub(crate) fn next_position(
     shown: &[usize],
     cursor: Option<usize>,
@@ -250,7 +251,11 @@ pub(crate) fn next_position(
     let Some(cursor) = cursor else {
         return Some(0);
     };
-    let target = match shown.binary_search(&cursor) {
+    let place = shown
+        .iter()
+        .position(|photo| *photo == cursor)
+        .ok_or_else(|| shown.partition_point(|photo| *photo < cursor));
+    let target = match place {
         Ok(position) => position as isize + delta,
         Err(after) if delta > 0 => after as isize + delta - 1,
         Err(after) => after as isize + delta,

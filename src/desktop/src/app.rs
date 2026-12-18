@@ -204,7 +204,7 @@ impl Browser {
             frame_failed: 0,
             mode: Mode::Browse,
             open_menu: None,
-            grid_menu: Default::default(),
+            grid_menu: crate::context_menu::GridMenu::sorted(saved.grid_sort.as_deref()),
             culling: Vec::new(),
             writer: culling::Writer::start(done),
             pending_writes: HashMap::new(),
@@ -289,6 +289,7 @@ impl Browser {
         self.photos = photos;
         self.written_sidecars.clear();
         self.search_follows(folder, cx);
+        self.sort_follows(cx);
         self.refilter();
         self.folder = Some(folder.to_path_buf());
         let name = folder.file_name().map_or_else(

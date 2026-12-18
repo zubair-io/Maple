@@ -55,14 +55,16 @@ impl Browser {
         self.shown = if self.waits_for_sidecars() {
             Vec::new()
         } else {
-            self.filter
+            let kept = self
+                .filter
                 .shown(&self.photos, &self.culling, &self.written_sidecars)
                 .into_iter()
                 .filter(|index| {
                     let culling = self.culling.get(*index).cloned().unwrap_or_default();
                     !search.narrows() || search.keeps(&self.photos[*index], &culling)
                 })
-                .collect()
+                .collect();
+            crate::sort::ordered(kept, &self.photos, &self.culling, &self.grid_menu.sort)
         }
         .into();
         let shown = self.shown.clone();
@@ -70,8 +72,9 @@ impl Browser {
     }
 
     fn waits_for_sidecars(&self) -> bool {
-        let reads_sidecars =
-            self.filter != GridFilter::All || self.grid_menu.search.label.is_some();
+        let reads_sidecars = self.filter != GridFilter::All
+            || self.grid_menu.search.label.is_some()
+            || self.grid_menu.sort.order == crate::sort::Sort::Rating;
         !self.culling_ready && reads_sidecars
     }
 
@@ -86,7 +89,7 @@ impl Browser {
 
     /// Where photo `index` sits in the grid, if the filter shows it.
     pub(crate) fn position_of(&self, index: usize) -> Option<usize> {
-        self.shown.binary_search(&index).ok()
+        self.shown.iter().position(|shown| *shown == index)
     }
 
     pub(crate) fn set_filter(&mut self, filter: GridFilter, cx: &mut Context<Self>) {
