@@ -18,7 +18,7 @@ fn instances(grid: &GridModel) -> Vec<TileInstance> {
 fn grid(count: u32) -> GridModel {
     let mut grid = GridModel::new(small_shape());
     grid.set_viewport(800.0, 600.0, 2.0);
-    grid.set_count(count);
+    grid.set_items(0, count);
     grid
 }
 
@@ -97,7 +97,7 @@ fn selecting_a_far_tile_scrolls_it_into_view() {
 fn a_screen_larger_than_the_atlas_stops_asking() {
     let mut grid = GridModel::new(small_shape());
     grid.set_viewport(3_840.0, 4_000.0, 1.0);
-    grid.set_count(10_000);
+    grid.set_items(0, 10_000);
     let mut requested = std::collections::HashSet::new();
     for _ in 0..1_000 {
         let Some(id) = grid.next_request() else { break };
@@ -119,7 +119,7 @@ fn an_atlas_sized_for_the_screen_loads_every_visible_tile() {
     };
     let mut grid = GridModel::new(shape);
     grid.set_viewport(width, height, 1.0);
-    grid.set_count(100_000);
+    grid.set_items(0, 100_000);
     while let Some(id) = grid.next_request() {
         grid.deliver(id);
     }
@@ -151,4 +151,27 @@ fn scrolling_reuses_the_wanted_lists() {
     }
     let after = (grid.wanted.as_ptr(), grid.next_wanted.as_ptr());
     assert!(after == buffers || after == (buffers.1, buffers.0));
+}
+
+#[test]
+fn folder_tiles_sample_only_the_top_of_their_cell() {
+    let mut grid = GridModel::new(small_shape());
+    grid.set_viewport(800.0, 600.0, 1.0);
+    grid.set_items(1, 5);
+    let folder = grid.next_request().unwrap();
+    let photo = grid.next_request().unwrap();
+    assert_eq!((folder, photo), (0, 1));
+    grid.deliver(folder);
+    grid.deliver(photo);
+    let tiles = instances(&grid);
+    let [_, top, _, bottom] = tiles[0].uv;
+    let [_, photo_top, _, photo_bottom] = tiles[1].uv;
+    assert!((bottom - top) < (photo_bottom - photo_top) * 0.5);
+    assert_eq!(tiles[0].rect[3], crate::layout::FOLDER_HEIGHT);
+}
+
+#[test]
+fn atlas_holds_a_screen_of_folders() {
+    let layout = crate::layout::Layout::new(1200.0, 800.0);
+    assert!(slots_needed(1200.0, 800.0) >= layout.with_folders(1).max_visible() + SPARE_SLOTS);
 }

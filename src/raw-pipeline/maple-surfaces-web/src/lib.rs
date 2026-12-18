@@ -147,9 +147,15 @@ impl WebGrid {
         self.model.shape().capacity()
     }
 
-    #[wasm_bindgen(js_name = setCount)]
-    pub fn set_count(&mut self, count: u32) {
-        self.model.set_count(count);
+    #[wasm_bindgen(js_name = setItems)]
+    pub fn set_items(&mut self, folders: u32, photos: u32) {
+        self.model.set_items(folders, photos);
+    }
+
+    /// Height in device pixels of the folder picture inside a `cell` square.
+    #[wasm_bindgen(js_name = folderRows)]
+    pub fn folder_rows(&self) -> u32 {
+        maple_surfaces::layout::folder_pixels(self.model.shape().cell).1
     }
 
     /// Viewport in CSS pixels and the device pixel ratio.

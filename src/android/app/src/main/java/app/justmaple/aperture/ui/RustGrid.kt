@@ -181,7 +181,7 @@ private class RustGridHost(
         loads.values.forEach { it.cancel() }
         loads.clear()
         if (grid == 0L) return
-        NativeBridge.gridSetCount(grid, folders.size + photos.size)
+        NativeBridge.gridSetItems(grid, folders.size, photos.size)
         scroll = NativeBridge.gridSetScroll(grid, scroll)
     }
 

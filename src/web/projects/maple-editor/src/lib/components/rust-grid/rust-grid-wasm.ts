@@ -10,7 +10,8 @@ import { GRID_WASM_GLUE_URL, GRID_WASM_URL } from '../../raw-pipeline/wasm-asset
 export interface RustGrid {
   readonly backend: string;
   readonly cell: number;
-  setCount(count: number): void;
+  setItems(folders: number, photos: number): void;
+  folderRows(): number;
   resize(width: number, height: number, scale: number): void;
   contentHeight(): number;
   setScroll(scroll: number): void;
