@@ -212,11 +212,7 @@ impl Browser {
         let viewport = window.viewport_size();
         let scale = window.scale_factor();
         let cropping = self.editor.as_ref().is_some_and(|editor| editor.cropping());
-        let info = if self.viewer.info_open {
-            crate::info_panel::PANEL_WIDTH
-        } else {
-            0.0
-        };
+        let info = self.editor_info_width();
         let room = canvas_room(
             (f32::from(viewport.width), f32::from(viewport.height)),
             info,
@@ -325,7 +321,7 @@ impl Browser {
             let badge = self.zoom_badge(window, cx);
             self.editor_zoom_input(canvas.overflow_hidden().child(badge), cx)
         };
-        div()
+        let screen = div()
             .id("editor")
             .relative()
             .flex_1()
@@ -352,8 +348,27 @@ impl Browser {
                     this.release_pointer(cx);
                     this.end_editor_pan(window, cx);
                 },
-            ))
+            ));
+        div()
+            .size_full()
+            .flex()
+            .child(screen)
+            .when(info > 0.0, |row| row.child(self.info_panel(cx)))
             .into_any_element()
+    }
+
+    /// The width Photo Info takes from the editor's right side, in points.
+    pub(crate) fn editor_info_width(&self) -> f32 {
+        if self.viewer.info_open {
+            crate::info_panel::PANEL_WIDTH
+        } else {
+            0.0
+        }
+    }
+
+    /// The editor's own width, which its floating controls are placed in.
+    pub(crate) fn editor_width(&self, window: &Window) -> f32 {
+        f32::from(window.viewport_size().width) - self.editor_info_width()
     }
 
     fn follow_pointer(
