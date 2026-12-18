@@ -116,6 +116,10 @@ public enum MuiTokens {
     public static let primaryDim = Color(muiDark: MapleUITokens.primaryDim, light: MapleUITokens.Light.primaryDim)
     /// Airport's selection ring, focus ring and current filmstrip frame.
     public static let marker = Color(muiHex: AirportTokens.marker)
+    /// Airport's ink for marks drawn straight on a photo.
+    public static let overPhotoInk = Color(muiHex: AirportTokens.overPhotoInk)
+    /// The plate behind marks drawn on a photo, also their drop shadow.
+    public static let overPhotoPlate = Color(muiHex: AirportTokens.overPhotoPlate)
 
     public static let warn = Color(muiDark: MapleUITokens.warn, light: MapleUITokens.Light.warn)
 

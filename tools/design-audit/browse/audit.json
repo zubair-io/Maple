@@ -44,10 +44,14 @@
               "note": "Run 5: the grid sorts by capture time, read from the folder index or, when the index hasn't recorded it yet, from the photo's own header."
             },
             {
-              "what": "Tile marks. The design shows a flag glyph, a star and the rating number (\"⚐ ☆ 3\"), a reject glyph (⊘) and an amber dot for an edited photo; the app writes PICK or REJECT in coloured caps beside five stars."
+              "what": "Tile marks. The design shows a flag glyph, a star and the rating number (\"⚐ ☆ 3\"), a reject glyph (⊘) and an amber dot for an edited photo; the app writes PICK or REJECT in coloured caps beside five stars.",
+              "status": "differs",
+              "note": "Run 6: tiles carry the design's mark at the bottom-leading corner in over-photo ink: a flag for a pick, ⊘ for a reject, then a star and the rating's number. Still missing: the amber edited dot. Maple has no \"has adjustments\" signal yet (a sidecar can hold only ratings), so the dot waits for one rather than marking every rated photo."
             },
             {
-              "what": "Rejected photos. The design dims a rejected photo to 32 %; the app shows it at full strength."
+              "what": "Rejected photos. The design dims a rejected photo to 32 %; the app shows it at full strength.",
+              "status": "fixed",
+              "note": "Run 6: a rejected photo drops to the 32 % ink step in the Mac and iPad grids."
             },
             {
               "what": "Grid geometry. The design lines the grid up with the title at a 32 pt margin, five columns at this width with 2 pt gaps; the app starts 8 pt in, six columns, 4 pt gaps.",
