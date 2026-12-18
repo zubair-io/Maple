@@ -10,6 +10,7 @@ struct BrowseSignpost: View {
   let model: BrowseHeaderModel
   let vm: BrowseViewModel
   let shownCount: Int
+  @State private var isViewMenuOpen = false
 
   var body: some View {
     HStack(alignment: .firstTextBaseline, spacing: 12) {
@@ -42,7 +43,7 @@ struct BrowseSignpost: View {
     .padding(.bottom, AirportTokens.space[2])
     .background(MuiTokens.bg)
     .task(id: SizeKey(generation: vm.listingGeneration, count: vm.assets.count)) {
-      await vm.loadListingByteTotal()
+      await vm.loadListingFileFacts()
     }
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("browse-header")
@@ -62,21 +63,17 @@ struct BrowseSignpost: View {
         isOn: vm.isSelecting
       ) { vm.isSelecting ? vm.exitSelectMode() : vm.enterSelectMode() }
       if let mode = model.displayMode {
-        Menu {
-          Picker("Photos in tiles", selection: mode) {
-            Text("Fill the tile").tag(GridDisplayMode.fill)
-            Text("Fit inside the tile").tag(GridDisplayMode.fit)
-          }
-          .pickerStyle(.inline)
+        Button {
+          isViewMenuOpen = true
         } label: {
           roundIcon("grid_view")
         }
-        .menuStyle(.button)
         .buttonStyle(.plain)
-        .menuIndicator(.hidden)
-        .fixedSize()
         .accessibilityLabel("View")
         .accessibilityIdentifier("browse-view-menu")
+        .popover(isPresented: $isViewMenuOpen, arrowEdge: .bottom) {
+          BrowseViewMenu(vm: vm, displayMode: mode, placeName: model.title)
+        }
       }
       if let onSettings = model.onSettings {
         Menu {

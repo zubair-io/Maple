@@ -22,7 +22,7 @@ final class BrowseViewModelSummaryTests: XCTestCase {
     browse.assets = try folder(with: [1_000, 2_000])
     browse.subfolders = [URL(fileURLWithPath: "/library/2026/a")]
 
-    await browse.loadListingByteTotal()
+    await browse.loadListingFileFacts()
 
     XCTAssertEqual(browse.listingByteTotal, 3_000)
     let size = ByteCountFormatter.string(fromByteCount: 3_000, countStyle: .file)
@@ -46,7 +46,7 @@ final class BrowseViewModelSummaryTests: XCTestCase {
   func testANewListingForgetsTheOldSize() async throws {
     let browse = BrowseViewModel()
     browse.assets = try folder(with: [500])
-    await browse.loadListingByteTotal()
+    await browse.loadListingFileFacts()
     XCTAssertEqual(browse.listingByteTotal, 500)
 
     browse.listingGeneration &+= 1

@@ -1,0 +1,104 @@
+import Foundation
+import RawPipeline
+
+/// How a folder's grid is ordered, folded and sized (#6699). Kept per folder.
+public struct BrowseArrangement: Codable, Equatable, Sendable {
+  public enum Sort: String, Codable, CaseIterable, Sendable {
+    case captured, name, rating, size, changed
+  }
+
+  public enum Grouping: String, Codable, CaseIterable, Sendable {
+    case day, camera, nothing
+  }
+
+  public enum TileSize: String, Codable, CaseIterable, Sendable {
+    case small, medium, large
+  }
+
+  public let sort: Sort
+  public let ascending: Bool
+  public let grouping: Grouping
+  public let size: TileSize
+
+  public init(
+    sort: Sort = .captured, ascending: Bool = true, grouping: Grouping = .day,
+    size: TileSize = .medium
+  ) {
+    self.sort = sort
+    self.ascending = ascending
+    self.grouping = grouping
+    self.size = size
+  }
+
+  public static let standard = BrowseArrangement()
+
+  /// Picking the current sort again turns its direction around.
+  public func sorting(by newSort: Sort) -> BrowseArrangement {
+    BrowseArrangement(
+      sort: newSort, ascending: newSort == sort ? !ascending : true, grouping: grouping,
+      size: size)
+  }
+
+  public func grouping(by newGrouping: Grouping) -> BrowseArrangement {
+    BrowseArrangement(sort: sort, ascending: ascending, grouping: newGrouping, size: size)
+  }
+
+  public func sized(_ newSize: TileSize) -> BrowseArrangement {
+    BrowseArrangement(sort: sort, ascending: ascending, grouping: grouping, size: newSize)
+  }
+}
+
+/// One folding run of the grid: a day or a camera and its photos.
+public struct BrowseSection: Identifiable, Sendable {
+  public let id: String
+  public let title: String
+  public let detail: String
+  public let assets: [AssetRef]
+}
+
+extension BrowseArrangement {
+  /// What the core needs to place one photo.
+  struct Facts: Encodable, Equatable {
+    let name: String
+    let captured: Int64?
+    let day: String
+    let stars: Int
+    let bytes: Int64
+    let changed: Int64?
+    let camera: String
+    let pick: Bool
+  }
+
+  struct Placed: Decodable, Equatable {
+    struct Group: Decodable, Equatable {
+      let key: String
+      let start: Int
+      let count: Int
+      let picks: Int
+    }
+
+    let order: [Int]
+    let groups: [Group]
+  }
+
+  private struct Request: Encodable {
+    let sort: String
+    let ascending: Bool
+    let group: String
+    let photos: [Facts]
+  }
+
+  /// Orders and folds photos in the shared core. Nil only on a bug.
+  func place(_ photos: [Facts]) -> Placed? {
+    let request = Request(
+      sort: sort.rawValue, ascending: ascending, group: grouping.rawValue, photos: photos)
+    guard let body = try? JSONEncoder().encode(request) else { return nil }
+    var out: UnsafeMutablePointer<CChar>?
+    let code = body.withUnsafeBytes { bytes in
+      maple_browse_arrange(bytes.bindMemory(to: UInt8.self).baseAddress, UInt(bytes.count), &out)
+    }
+    defer { if let out { maple_free_browse_query_json(out) } }
+    guard code == 0, let out else { return nil }
+    return try? JSONDecoder().decode(Placed.self, from: Data(String(cString: out).utf8))
+  }
+}
