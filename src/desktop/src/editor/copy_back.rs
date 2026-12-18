@@ -260,6 +260,7 @@ impl EditorCanvas for CopyBack {
                         ready_ms: ms(developed_at.elapsed()),
                         unpad_ms: 0.0,
                     },
+                    auto_fit: live.preview.auto_fit(),
                 };
                 self.displaced = newest(self.displaced.take(), Some(Finished { sequence, frame }));
                 return Ok(true);
@@ -320,10 +321,19 @@ impl EditorCanvas for CopyBack {
             Some(live) => live.readback.finished(&self.ctx, wait)?,
             None => None,
         };
-        Ok([fast, refine]
+        let finished = [fast, refine]
             .into_iter()
-            .fold(self.displaced.take(), newest)
-            .map(|finished| finished.frame))
+            .fold(self.displaced.take(), newest);
+        Ok(finished.map(|finished| {
+            let session = match finished.frame.phase {
+                Phase::Fast => &self.fast,
+                Phase::Refine => &self.refine,
+            };
+            Frame {
+                auto_fit: session.as_ref().and_then(|live| live.preview.auto_fit()),
+                ..finished.frame
+            }
+        }))
     }
 }
 
