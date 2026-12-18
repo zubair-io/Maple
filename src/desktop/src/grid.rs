@@ -84,7 +84,16 @@ impl Browser {
             0.0
         };
         let width = f32::from(window.viewport_size().width) - beside - PADDING * 2.0;
-        let Layout { columns, tile, gap } = layout(width, self.tile_size);
+        let listing = self.grid_menu.list;
+        let Layout { columns, tile, gap } = if listing {
+            Layout {
+                columns: 1,
+                tile: 0.0,
+                gap: 0.0,
+            }
+        } else {
+            layout(width, self.tile_size)
+        };
         self.columns = columns;
         self.drive_bench(window, cx);
         let now = Instant::now();
@@ -114,12 +123,17 @@ impl Browser {
                     this.scrolled(event, window, cx)
                 }),
             )
+            .children(listing.then(|| self.list_header()))
             .child(
                 uniform_list(
                     "grid",
                     rows,
                     cx.processor(move |this, rows: Range<usize>, window, cx| {
-                        this.rows(rows, columns, tile, gap, window, cx)
+                        if listing {
+                            this.list_rows(rows, window, cx)
+                        } else {
+                            this.rows(rows, columns, tile, gap, window, cx)
+                        }
                     }),
                 )
                 .track_scroll(&self.scroll)
@@ -226,6 +240,32 @@ impl Browser {
             );
         }
         cx.quit();
+    }
+
+    pub(crate) fn photo_clicked(
+        &mut self,
+        index: usize,
+        event: &ClickEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.select_mode {
+            let extend = if event.modifiers().shift {
+                Extend::Range
+            } else {
+                Extend::Toggle
+            };
+            let shown = self.shown.clone();
+            self.selection.mark(index, extend, &shown);
+            cx.notify();
+            return;
+        }
+        if self.inspecting() && event.click_count() < 2 {
+            self.inspect_click(index, event.modifiers(), window, cx);
+            return;
+        }
+        self.choose(index, Extend::Replace, window, cx);
+        self.show(Mode::Preview, cx);
     }
 
     fn rows(
@@ -351,23 +391,7 @@ impl Browser {
             // A click opens the photo; in multi-select mode it checks it, and beside the
             // Inspect panel it selects it, with a double-click to open.
             .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
-                if this.select_mode {
-                    let extend = if event.modifiers().shift {
-                        Extend::Range
-                    } else {
-                        Extend::Toggle
-                    };
-                    let shown = this.shown.clone();
-                    this.selection.mark(index, extend, &shown);
-                    cx.notify();
-                    return;
-                }
-                if this.inspecting() && event.click_count() < 2 {
-                    this.inspect_click(index, event.modifiers(), window, cx);
-                    return;
-                }
-                this.choose(index, Extend::Replace, window, cx);
-                this.show(Mode::Preview, cx);
+                this.photo_clicked(index, event, window, cx)
             }))
             .on_mouse_down(
                 MouseButton::Right,
