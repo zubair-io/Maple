@@ -12,7 +12,7 @@ use maple_sidecar::SidecarStore;
 use raw_core::{
     export::{encode_pixels, render_export_pixels_with_film, ExportFormat, ExportOptions},
     export_recipe::ExportRecipe,
-    pipeline::{self, ExportDepth, RawInput},
+    pipeline::{self, ExportDepth, ExportPixels, RawInput},
     stages::imported_auto_wb,
     types::adjustment::AdjustmentModel,
     view::encode::TargetPrimaries,
@@ -175,7 +175,7 @@ pub(crate) struct Job {
     pub model: Option<AdjustmentModel>,
 }
 
-fn saved(photo: &Photo) -> Result<AdjustmentModel, String> {
+pub(crate) fn saved(photo: &Photo) -> Result<AdjustmentModel, String> {
     let sidecar = photo
         .sidecar_target()
         .ok_or("This photo has no place for a sidecar")?;
@@ -184,15 +184,16 @@ fn saved(photo: &Photo) -> Result<AdjustmentModel, String> {
         .map_err(|error| error.to_string())
 }
 
-fn developed(
+/// The photo developed under `model` as `options` size and colour it, before any encode.
+pub(crate) fn rendered(
     source: &Source,
     model: &AdjustmentModel,
-    options: ExportOptions,
+    options: &ExportOptions,
     cancel: &AtomicBool,
-) -> Result<Vec<u8>, String> {
+) -> Result<(u32, u32, ExportPixels), String> {
     let (model, film) = film::renderable(model)?;
     let lut = film.as_ref().map(|film| film.lut);
-    let (width, height, pixels) = match &source.raw {
+    match &source.raw {
         Some(raw) => {
             lens_store::restore(lens_store::folder().as_deref(), &model.lens_profile);
             let model = imported_auto_wb::resolve(raw, &model, raw_core::CancelToken::new(cancel))
@@ -204,7 +205,7 @@ fn developed(
                     bytes: &source.bytes,
                     ext: &source.ext,
                 }),
-                &options,
+                options,
                 lut,
             )
         }
@@ -221,7 +222,16 @@ fn developed(
             raw_core::CancelToken::new(cancel),
         ),
     }
-    .map_err(|error| error.to_string())?;
+    .map_err(|error| error.to_string())
+}
+
+fn developed(
+    source: &Source,
+    model: &AdjustmentModel,
+    options: ExportOptions,
+    cancel: &AtomicBool,
+) -> Result<Vec<u8>, String> {
+    let (width, height, pixels) = rendered(source, model, &options, cancel)?;
     encode_pixels(width, height, pixels, &options)
         .map(|image| image.bytes)
         .map_err(|error| error.to_string())

@@ -13,6 +13,7 @@ pub mod culling;
 pub mod diag;
 mod dismiss;
 mod drag_out;
+mod edited_preview;
 pub mod editor;
 mod elastic;
 mod export;

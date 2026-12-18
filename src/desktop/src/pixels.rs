@@ -176,7 +176,7 @@ pub type FullImage = std::sync::Arc<std::sync::Mutex<Option<(std::path::PathBuf,
 /// the photo's oriented pixels (`native`), `out` the largest size worth making. Errors
 /// when the photo holds no more detail than the `shown_width` already on screen.
 pub fn produce_region(
-    photo: &Photo,
+    (photo, edited): (&Photo, bool),
     full: &FullImage,
     region: (f64, f64, f64, f64),
     native: (f32, f32),
@@ -191,7 +191,11 @@ pub fn produce_region(
     let image = match cached {
         Some(image) => image,
         None => {
-            let decoded = Arc::new(upright_rgb(photo, u32::MAX)?);
+            let decoded = Arc::new(if edited {
+                crate::edited_preview::developed(photo, u32::MAX)?
+            } else {
+                upright_rgb(photo, u32::MAX)?
+            });
             if let Ok(mut held) = full.lock() {
                 *held = Some((photo.path.clone(), decoded.clone()));
             }
