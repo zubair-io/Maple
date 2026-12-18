@@ -11,6 +11,7 @@
 
 pub mod budget;
 pub mod loader;
+pub mod query;
 pub mod thumb_pack;
 mod thumb_pack_format;
 pub mod wanted;
@@ -19,6 +20,8 @@ pub mod wanted;
 mod budget_tests;
 #[cfg(test)]
 mod loader_tests;
+#[cfg(test)]
+mod query_tests;
 #[cfg(test)]
 mod thumb_pack_tests;
 #[cfg(test)]
