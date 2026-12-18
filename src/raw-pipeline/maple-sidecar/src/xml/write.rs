@@ -1,5 +1,6 @@
 use super::{
-    curves, descriptions, key, prefix, rating_value, replace, start_tag_end, CRS, EMPTY, PAPP, XMP,
+    curves, descriptions, key, local, prefix, rating_value, replace, start_tag_end, CRS, EMPTY,
+    PAPP, XMP,
 };
 use crate::controls::Control;
 use crate::{ColorLabel, Culling, Flag, SidecarError};
@@ -56,8 +57,11 @@ pub(crate) fn serialize(
         .find(|child| child.is_element())
         .map(|child| curves::line_indent(source, child.range().start).to_owned())
         .unwrap_or_else(|| format!("{}  ", curves::line_indent(source, last.range().start)));
-    let (mut replacements, added) =
+    let (mut replacements, mut added) =
         curves::changes(source, &descriptions, &original, model, &child_indent);
+    let (removed, masks) = local::changes(source, &descriptions, &original, model, &child_indent);
+    replacements.extend(removed);
+    added.extend(masks);
     for (index, node) in descriptions.iter().enumerate() {
         let start = node.range().start;
         let end = start + start_tag_end(&source[start..])?;

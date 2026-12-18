@@ -80,7 +80,7 @@ pub(super) fn line_indent(source: &str, at: usize) -> &str {
 
 /// `range` widened back over the whitespace before it, so a removed element takes its
 /// line with it.
-fn with_leading_space(source: &str, range: Range<usize>) -> Range<usize> {
+pub(super) fn with_leading_space(source: &str, range: Range<usize>) -> Range<usize> {
     let before = &source[..range.start];
     before.trim_end_matches(char::is_whitespace).len()..range.end
 }
