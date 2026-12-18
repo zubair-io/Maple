@@ -448,6 +448,7 @@ impl Browser {
                     Ok(pixels) => Preview::Ready(index, pixels),
                     Err(error) => Preview::Failed(index, error.into()),
                 };
+                this.develop_preview(index, window, cx);
                 cx.notify();
             });
         }));

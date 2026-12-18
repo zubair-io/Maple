@@ -55,6 +55,13 @@ impl Zoom {
         };
         detail
     }
+
+    /// Drops the full-size read kept for zooming, so the next one reads the photo again.
+    pub(crate) fn forget_full(&self) {
+        if let Ok(mut held) = self.full.lock() {
+            *held = None;
+        }
+    }
 }
 
 pub(crate) fn point(position: gpui::Point<gpui::Pixels>) -> Point {
@@ -181,6 +188,14 @@ impl Browser {
         cx.notify();
     }
 
+    /// Makes the sharp region again after the photo under it changed.
+    pub(crate) fn refresh_zoom_detail(&mut self, window: &Window, cx: &mut Context<Self>) {
+        if self.zoom_ready() {
+            let context = self.zoom_context(window);
+            self.ensure_detail(&context, window, cx);
+        }
+    }
+
     /// Once zoomed in past what the fitted image holds, makes the part on screen at the
     /// size it is drawn and lays it over the photo, as the Mac's native-detail pass does.
     /// Waits for the view to settle, so a pinch or a drag doesn't decode every frame.
@@ -222,12 +237,14 @@ impl Browser {
         );
         let executor = cx.background_executor().clone();
         let full = self.viewer.zoom.full.clone();
+        let edited = self.shows_edit(index);
         let view = (model.pixel_scale, model.pan_offset);
         self.viewer.zoom.detail_task = Some(cx.spawn_in(window, async move |this, cx| {
             executor.timer(DETAIL_SETTLE).await;
             let produced = executor
                 .spawn(async move {
-                    pixels::produce_region(&photo, &full, region, native, out, shown_width)
+                    let photo = (&photo, edited);
+                    pixels::produce_region(photo, &full, region, native, out, shown_width)
                 })
                 .await;
             let Ok(pixels) = produced else {

@@ -40,6 +40,8 @@ pub struct Viewer {
     pub rail_list: bool,
     rail_scroll: UniformListScrollHandle,
     pub zoom: Zoom,
+    /// The develop that will replace an edited photo's camera preview.
+    pub developing: Option<Task<()>>,
     /// Images dropped where no window was at hand; the next frame frees them.
     pub released: Vec<Arc<RenderImage>>,
 }
@@ -54,6 +56,7 @@ impl Viewer {
             rail_list: false,
             rail_scroll: UniformListScrollHandle::new(),
             zoom: Zoom::default(),
+            developing: None,
             released: Vec::new(),
         }
     }

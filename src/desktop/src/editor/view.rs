@@ -76,6 +76,9 @@ impl Browser {
         let closed = self.close_editor(window);
         if closed {
             self.return_to_preview(cx);
+            if let Some(index) = self.selection.cursor() {
+                self.develop_preview(index, window, cx);
+            }
         }
         cx.notify();
         closed
