@@ -4,7 +4,7 @@ use super::{
 use crate::controls::Control;
 use crate::{ColorLabel, Culling, Flag, SidecarError};
 use raw_core::types::adjustment::{
-    AdjustmentModel, Crop, Profile, ToneCurveMode, WbScaleVersion, WbSource,
+    AdjustmentModel, Crop, DemosaicChoice, Profile, ToneCurveMode, WbScaleVersion, WbSource,
 };
 use roxmltree::Document;
 use std::collections::BTreeMap;
@@ -210,6 +210,9 @@ fn attributes(
     if model.tone_curve_mode == ToneCurveMode::RatioPreserving {
         attrs.insert("papp:ToneCurveMode".into(), "RatioPreserving".into());
     }
+    if let Some(kernel) = demosaic_word(model.demosaic) {
+        attrs.insert("papp:Demosaic".into(), kernel.into());
+    }
     if model.auto_exposure == raw_core::types::adjustment::AutoExposureMode::Off {
         attrs.insert("papp:AutoExposure".into(), "Off".into());
     }
@@ -230,6 +233,18 @@ fn attributes(
         attrs.insert("papp:ColorLabel".into(), label.word().into());
     }
     Ok(attrs)
+}
+
+/// `Auto` is the absent attribute, so an untouched sidecar follows the policy as it improves.
+fn demosaic_word(choice: DemosaicChoice) -> Option<&'static str> {
+    match choice {
+        DemosaicChoice::Auto => None,
+        DemosaicChoice::Amaze => Some("Amaze"),
+        DemosaicChoice::Rcd => Some("Rcd"),
+        DemosaicChoice::DualAmaze => Some("DualAmaze"),
+        DemosaicChoice::DualRcd => Some("DualRcd"),
+        DemosaicChoice::Lmmse => Some("Lmmse"),
+    }
 }
 
 /// The canonical crop group: the rect only when it trims the frame, the angle on its own
@@ -285,6 +300,7 @@ fn owned(key: &str, authored_wb: bool) -> bool {
             key,
             "papp:AutoExposure"
                 | "papp:ToneCurveMode"
+                | "papp:Demosaic"
                 | "papp:Profile"
                 | "papp:FilmLook"
                 | "papp:FilmGrain"

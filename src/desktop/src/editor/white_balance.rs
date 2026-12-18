@@ -53,6 +53,8 @@ pub struct Picker {
     pub frame: Option<Bounds<Pixels>>,
     /// Where the illuminant menu is open.
     menu: Option<Point<Pixels>>,
+    /// Where the demosaic menu is open.
+    pub(super) demosaic_menu: Option<Point<Pixels>>,
     /// Counts the samples asked for, so a cancelled one's late answer is told apart.
     request: u64,
 }
@@ -288,12 +290,17 @@ impl Editor {
 }
 
 impl Browser {
-    /// Escape closes the illuminant menu or puts the eyedropper down. True when it did.
+    /// Escape closes a panel menu or puts the eyedropper down. True when it did.
     pub(crate) fn stop_white_balance_pick(&mut self, cx: &mut Context<Self>) -> bool {
         let Some(editor) = self.editor.as_mut().filter(|_| self.mode == Mode::Edit) else {
             return false;
         };
-        let busy = editor.picker.menu.take().is_some() || editor.picker.state != Pick::Off;
+        let menu = editor
+            .picker
+            .menu
+            .take()
+            .or(editor.picker.demosaic_menu.take());
+        let busy = menu.is_some() || editor.picker.state != Pick::Off;
         editor.picker.state = Pick::Off;
         if busy {
             cx.notify();
