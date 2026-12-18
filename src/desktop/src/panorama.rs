@@ -118,8 +118,9 @@ fn published(staged: &Path, first: &Path) -> Result<PathBuf, String> {
 fn refusal(error: StitchError) -> String {
     match error {
         StitchError::Cancelled => "Cancelled".to_owned(),
-        StitchError::DegenerateGeometry(detail) => {
-            format!("These frames do not turn about one point ({detail}). Try Auto or Tile.")
+        // The core's own wording names command-line flags, which the sheet does not have.
+        StitchError::DegenerateGeometry(_) => {
+            "These frames do not turn about one point. Try Auto or Tile.".to_owned()
         }
         other => other.to_string(),
     }
