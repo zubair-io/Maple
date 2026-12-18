@@ -249,6 +249,7 @@ impl Editor {
         self.masks.open
             && self.brush_layer().is_some()
             && self.masks.pick == Pick::Off
+            && self.picker.state == Pick::Off
             && !self.showing_original()
     }
 

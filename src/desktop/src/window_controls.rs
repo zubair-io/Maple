@@ -22,8 +22,18 @@ pub fn over(root: Div, _: &Theme, _: &Window) -> Div {
 
 #[cfg(target_os = "windows")]
 pub fn over(root: Div, theme: &Theme, window: &Window) -> Div {
-    use gpui::prelude::*;
-    root.relative().child(windows::strip(theme, window))
+    use gpui::{anchored, deferred, point, prelude::*, px, AnchoredPositionMode};
+    let left = window.viewport_size().width - px(WIDTH);
+    // Above a sheet's scrim, so Close still closes the window while a sheet is up.
+    root.child(
+        deferred(
+            anchored()
+                .position_mode(AnchoredPositionMode::Window)
+                .position(point(left, px(0.0)))
+                .child(windows::strip(theme, window)),
+        )
+        .with_priority(2),
+    )
 }
 
 #[cfg(target_os = "windows")]
@@ -76,9 +86,6 @@ mod windows {
             ("crop_square", "Maximize")
         };
         div()
-            .absolute()
-            .top_0()
-            .right_0()
             .flex()
             .child(button(
                 "window-minimize",

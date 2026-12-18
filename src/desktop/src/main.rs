@@ -49,7 +49,10 @@ fn arguments() -> Result<Arguments, String> {
                     .and_then(|value| value.to_str()?.parse().ok())
                     .ok_or("--scroll-speed takes pixels per second")?;
             }
-            _ => parsed.folder = Some(PathBuf::from(item)),
+            _ => {
+                let given = PathBuf::from(item);
+                parsed.folder = Some(std::path::absolute(&given).unwrap_or(given));
+            }
         }
     }
     if parsed.bench.is_some() && parsed.folder.is_none() {
