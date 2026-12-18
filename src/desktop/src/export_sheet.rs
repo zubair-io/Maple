@@ -14,10 +14,12 @@ use gpui::{
     SharedString, Subscription, Task, Window,
 };
 
+use raw_core::export_recipe::ExportRecipe;
+
 use crate::{
     app::{Browser, Mode},
-    export::{export, quality, Choices, Format, Job, Size, DEFAULT_QUALITY},
-    finder,
+    export::{export, quality, Choices, Format, Job, Plan, Size, DEFAULT_QUALITY},
+    export_recipes, finder,
     icons::icon,
     overlays::{self, Dialog},
     text_field::{Submit, TextField},
@@ -32,11 +34,17 @@ pub(crate) struct Exporting {
     format: Format,
     size: Size,
     quality: Entity<TextField>,
+    pub(crate) recipes: Vec<ExportRecipe>,
+    /// The saved recipe the export runs, in place of the choices above.
+    pub(crate) recipe: Option<ExportRecipe>,
+    pub(crate) name: Entity<TextField>,
+    pub(crate) note: Option<SharedString>,
     cancel: Arc<AtomicBool>,
     running: Option<Task<()>>,
     written: usize,
     results: Option<Vec<(String, Result<PathBuf, String>)>>,
     _typed: Subscription,
+    _named: Subscription,
 }
 
 impl Exporting {
@@ -44,7 +52,14 @@ impl Exporting {
         self.running.is_some()
     }
 
-    fn choices(&self, cx: &gpui::App) -> Option<Choices> {
+    fn plan(&self, cx: &gpui::App) -> Option<Plan> {
+        match &self.recipe {
+            Some(recipe) => Some(Plan::Recipe(Box::new(recipe.clone()))),
+            None => self.choices(cx).map(Plan::Sheet),
+        }
+    }
+
+    pub(crate) fn choices(&self, cx: &gpui::App) -> Option<Choices> {
         let typed = quality(self.quality.read(cx).text());
         let quality = if self.format.has_quality() {
             typed?
@@ -84,7 +99,15 @@ impl Browser {
         }
         let theme = &self.theme;
         let quality = cx.new(|cx| TextField::new("92", DEFAULT_QUALITY.to_string(), theme, cx));
+        let name = cx.new(|cx| TextField::new("Recipe name", String::new(), theme, cx));
         self.grid_menu.export = Some(Exporting {
+            recipes: export_recipes::folder()
+                .map(|folder| export_recipes::saved(&folder))
+                .unwrap_or_default(),
+            recipe: None,
+            _named: cx.observe(&name, |_, _, cx| cx.notify()),
+            name,
+            note: None,
             jobs,
             format: Format::JpegSrgb,
             size: Size::Fit,
@@ -159,7 +182,7 @@ impl Browser {
             .grid_menu
             .export
             .as_ref()
-            .is_some_and(|exporting| !exporting.busy() && exporting.choices(cx).is_some());
+            .is_some_and(|exporting| !exporting.busy() && exporting.plan(cx).is_some());
         if !ready {
             return;
         }
@@ -184,22 +207,22 @@ impl Browser {
         let Some(exporting) = self.grid_menu.export.as_ref() else {
             return;
         };
-        let Some(choices) = exporting.choices(cx).filter(|_| !exporting.busy()) else {
+        let Some(plan) = exporting.plan(cx).filter(|_| !exporting.busy()) else {
             return;
         };
         let (jobs, cancel) = (exporting.jobs.clone(), exporting.cancel.clone());
         let running = cx.spawn_in(window, async move |this, cx| {
             let mut results = Vec::with_capacity(jobs.len());
-            for job in jobs {
+            for (index, job) in jobs.into_iter().enumerate() {
                 let name = job.photo.name.clone();
-                let (folder, cancel) = (folder.clone(), cancel.clone());
+                let (folder, cancel, plan) = (folder.clone(), cancel.clone(), plan.clone());
                 let result = cx
                     .background_executor()
                     .spawn(async move {
                         if cancel.load(Ordering::Acquire) {
                             return Err("Cancelled".to_owned());
                         }
-                        export(&job, choices, &folder, &cancel)
+                        export(&job, index as u64, &plan, &folder, &cancel)
                     })
                     .await;
                 results.push((name, result));
@@ -299,17 +322,31 @@ impl Browser {
             .on_action(
                 cx.listener(|this, _: &Submit, window, cx| this.choose_export_folder(window, cx)),
             )
-            .child(group("Format", formats))
-            .child(group("Resolution", sizes))
-            .children(exporting.format.has_quality().then(|| {
+            .child(self.recipe_group(exporting, cx))
+            .children(exporting.recipe.is_none().then(|| group("Format", formats)))
+            .children(
+                exporting
+                    .recipe
+                    .is_none()
+                    .then(|| group("Resolution", sizes)),
+            )
+            .children(exporting.recipe.as_ref().map(|recipe| {
                 div()
-                    .w(px(96.0))
-                    .flex()
-                    .flex_col()
-                    .gap(px(4.0))
-                    .child(heading("Quality (1 to 100)"))
-                    .child(exporting.quality.clone())
+                    .text_size(px(13.0))
+                    .child(export_recipes::summary(recipe))
             }))
+            .children(
+                (exporting.recipe.is_none() && exporting.format.has_quality()).then(|| {
+                    div()
+                        .w(px(96.0))
+                        .flex()
+                        .flex_col()
+                        .gap(px(4.0))
+                        .child(heading("Quality (1 to 100)"))
+                        .child(exporting.quality.clone())
+                }),
+            )
+            .children(self.recipe_saver(exporting, cx))
             .child(div().text_size(px(13.0)).text_color(muted).child(output))
             .children(busy.then(|| {
                 div()
@@ -325,7 +362,7 @@ impl Browser {
             field: Some(form),
             action: if busy { "Exporting\u{2026}" } else { "Export" }.into(),
             destructive: false,
-            enabled: !busy && exporting.choices(cx).is_some(),
+            enabled: !busy && exporting.plan(cx).is_some(),
         };
         let browser = cx.entity().downgrade();
         let cancel = {
