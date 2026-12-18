@@ -33,9 +33,15 @@ public final class BrowseViewModel {
   /// has read it; nil when unknown or when any photo has no local file.
   public internal(set) var listingByteTotal: Int64?
   public var sortOrder: SortOrder = .nameAscending
-  public var gridFilter: GridFilter =
-    GridFilter(
-      rawValue: UserDefaults.standard.string(forKey: "cm.filter") ?? "all") ?? .all
+  /// The browse query (#6699): the whole filter state, one string of
+  /// `key:value` tokens and words. Kept across launches; a stored Show-row
+  /// choice from before the query existed becomes its query.
+  public internal(set) var query: String =
+    UserDefaults.standard.string(forKey: "browse.query")
+    ?? (GridFilter(rawValue: UserDefaults.standard.string(forKey: "cm.filter") ?? "all")
+      ?? .all).query
+  @ObservationIgnored var queryMemo:
+    (query: String, facts: [BrowseQuery.Facts], outcome: BrowseQuery.Outcome)?
   public var gridFilterMetadata: [AssetRef.ID: GridFilterMetadata] = [:]
   public var gridFilterLoading = false
   public var gridFilterError: Error?

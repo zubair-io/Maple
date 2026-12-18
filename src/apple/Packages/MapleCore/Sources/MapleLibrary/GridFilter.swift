@@ -1,12 +1,24 @@
 import Foundation
 
-/// The same persisted choices as the web Library grid's `cm.filter`.
+/// The Show row's presets (All, Picks, Rejected, 4+ stars, Edited). Each is
+/// a browse query (#6699); the query is the state, so a preset is "on" when
+/// the query is exactly its own.
 public enum GridFilter: String, CaseIterable, Sendable {
   case all
   case picks
   case rejected
   case fourStars = "4stars"
   case edited
+
+  public var query: String {
+    switch self {
+    case .all: ""
+    case .picks: "flag:pick"
+    case .rejected: "flag:reject"
+    case .fourStars: "rating:4"
+    case .edited: "edited:yes"
+    }
+  }
 
   public var title: String {
     switch self {
@@ -24,14 +36,20 @@ public enum GridFilter: String, CaseIterable, Sendable {
 public struct GridFilterMetadata: Sendable {
   public let culling: CullingState
   public let hasEdits: Bool
+  /// The camera's model name from the photo's own metadata; empty if unknown.
+  public let camera: String
 
-  public init(culling: CullingState, hasEdits: Bool) {
+  public init(culling: CullingState, hasEdits: Bool, camera: String = "") {
     self.culling = culling
     self.hasEdits = hasEdits
+    self.camera = camera
   }
 
-  public static func read(from store: any SidecarStoreProtocol) async throws -> Self {
+  public static func read(
+    from store: any SidecarStoreProtocol, camera: String = ""
+  ) async throws -> Self {
     let persisted = try await store.loadIfPresent()
-    return Self(culling: persisted?.1 ?? CullingState(), hasEdits: persisted != nil)
+    return Self(
+      culling: persisted?.1 ?? CullingState(), hasEdits: persisted != nil, camera: camera)
   }
 }
