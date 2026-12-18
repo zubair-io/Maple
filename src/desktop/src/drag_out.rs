@@ -6,15 +6,19 @@ use std::path::PathBuf;
 
 use gpui::{ExternalDragPayload, FileDragPaths};
 
-use crate::{app::Browser, photo_moving::DraggedPhoto};
+use crate::{app::Browser, library::Photo, photo_moving::DraggedPhoto};
 
-/// Each photo followed by its sidecar, when it has one.
-fn with_sidecars(photos: Vec<PathBuf>) -> Vec<PathBuf> {
+/// Each photo followed by its sidecar, when it has one: the one the listing found, which
+/// may be spelled in another case than the one Maple writes.
+fn with_sidecars(photos: Vec<PathBuf>, listed: &[Photo]) -> Vec<PathBuf> {
     photos
         .into_iter()
         .flat_map(|photo| {
-            let sidecar = maple_sidecar::sidecar_path(&photo)
-                .ok()
+            let sidecar = listed
+                .iter()
+                .find(|listed| listed.path == photo)
+                .and_then(Photo::sidecar_target)
+                .or_else(|| maple_sidecar::sidecar_path(&photo).ok())
                 .filter(|sidecar| sidecar.is_file());
             std::iter::once(photo).chain(sidecar)
         })
@@ -29,7 +33,7 @@ impl Browser {
             .into_iter()
             .map(|(photo, _)| photo)
             .collect();
-        with_sidecars(photos)
+        with_sidecars(photos, &self.photos)
     }
 
     pub(crate) fn drag_payload(&self, dragged: &DraggedPhoto) -> Option<ExternalDragPayload> {
@@ -127,18 +131,32 @@ mod shell {
 #[cfg(test)]
 mod tests {
     use super::with_sidecars;
+    use crate::library::{MediaKind, Photo};
 
     #[test]
     fn a_photo_takes_its_sidecar_along_when_it_has_one() {
         let folder = tempfile::tempdir().unwrap();
-        let [edited, plain] = ["a.dng", "b.dng"].map(|name| folder.path().join(name));
+        let [edited, plain, shouted] =
+            ["a.dng", "b.dng", "c.dng"].map(|name| folder.path().join(name));
         let sidecar = maple_sidecar::sidecar_path(&edited).unwrap();
-        for file in [&edited, &plain, &sidecar] {
+        let upper = folder.path().join("c.XMP");
+        for file in [&edited, &plain, &shouted, &sidecar, &upper] {
             std::fs::write(file, b"x").unwrap();
         }
+        let listed = [Photo {
+            path: shouted.clone(),
+            name: "c.dng".into(),
+            kind: MediaKind::Raw,
+            modified_ns: 0,
+            size: 0,
+            sidecar: Some(upper.clone()),
+        }];
         assert_eq!(
-            with_sidecars(vec![edited.clone(), plain.clone()]),
-            [edited, sidecar, plain]
+            with_sidecars(
+                vec![edited.clone(), plain.clone(), shouted.clone()],
+                &listed
+            ),
+            [edited, sidecar, plain, shouted, upper]
         );
     }
 }

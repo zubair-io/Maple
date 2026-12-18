@@ -165,3 +165,54 @@ fn a_document_with_rdf_as_its_default_namespace_takes_masks() {
     let (_, reopened) = SidecarStore::open_sidecar(path).unwrap();
     assert_eq!(reopened.model.local_adjustments, layers());
 }
+
+/// A field Maple has no model for, on a gradient it does read.
+const MOIRE: &str = "crs:LocalMoire=\"0.35\"";
+
+fn with_moire(path: &std::path::Path) {
+    let xml = std::fs::read_to_string(path).unwrap();
+    let gradient = xml.find("<crs:GradientBasedCorrections>").unwrap();
+    let what = xml[gradient..].find("crs:What=\"Correction\"").unwrap() + gradient;
+    let authored = format!("{}{MOIRE} {}", &xml[..what], &xml[what..]);
+    std::fs::write(path, authored).unwrap();
+}
+
+#[test]
+fn a_field_maple_does_not_model_survives_edits_to_the_other_masks() {
+    let folder = tempfile::tempdir().unwrap();
+    let path = folder.path().join("moire.xmp");
+    let (mut store, mut doc) = SidecarStore::open_sidecar(path.clone()).unwrap();
+    doc.model.local_adjustments = vec![layers()[1].clone()];
+    store.save(&doc).unwrap();
+    with_moire(&path);
+
+    let (mut store, mut doc) = SidecarStore::open_sidecar(path.clone()).unwrap();
+    assert_eq!(doc.model.local_adjustments, layers()[1..]);
+    doc.model.local_adjustments.push(layers()[0].clone());
+    store.save(&doc).unwrap();
+    let xml = std::fs::read_to_string(&path).unwrap();
+    assert!(xml.contains(MOIRE), "got: {xml}");
+
+    let (mut store, mut doc) = SidecarStore::open_sidecar(path.clone()).unwrap();
+    let expected = vec![layers()[1].clone(), layers()[0].clone()];
+    assert_eq!(doc.model.local_adjustments, expected, "got: {xml}");
+    doc.model.local_adjustments[1].adjustments.exposure = Some(0.5);
+    doc.model.local_adjustments.insert(0, layers()[0].clone());
+    store.save(&doc).unwrap();
+    let xml = std::fs::read_to_string(&path).unwrap();
+    assert!(xml.contains(MOIRE), "got: {xml}");
+    assert!(xml.contains("papp:LayerOrder=\"1\""), "got: {xml}");
+    let wanted = doc.model.local_adjustments.clone();
+    let (mut store, mut doc) = SidecarStore::open_sidecar(path.clone()).unwrap();
+    assert_eq!(doc.model.local_adjustments, wanted);
+
+    doc.model.local_adjustments[1].adjustments.exposure = Some(-1.0);
+    store.save(&doc).unwrap();
+    let xml = std::fs::read_to_string(&path).unwrap();
+    assert!(!xml.contains(MOIRE), "an edited correction is written anew");
+    let (_, reopened) = SidecarStore::open_sidecar(path).unwrap();
+    assert_eq!(
+        reopened.model.local_adjustments,
+        doc.model.local_adjustments
+    );
+}
