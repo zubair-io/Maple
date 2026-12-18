@@ -1,5 +1,5 @@
-//! The folder tiles the Mac grid shows above the photos (FolderTile.swift): one per
-//! subfolder, 180 × 64, a click opens it. Hidden in multi-select mode.
+//! The folder tiles the Airport browse design shows above the photos: one per subfolder,
+//! 180 × 64 at the grid's margin, a click opens it. Hidden in multi-select mode.
 use gpui::{accesskit::Role, div, prelude::*, px, relative, AnyElement, Context, SharedString};
 
 use crate::{app::Browser, icons::icon, photo_moving::DraggedPhoto};
@@ -7,8 +7,7 @@ use crate::{app::Browser, icons::icon, photo_moving::DraggedPhoto};
 const TILE_WIDTH: f32 = 180.0;
 const TILE_HEIGHT: f32 = 64.0;
 const GAP: f32 = 4.0;
-const PADDING: f32 = 8.0;
-const SECTION_GAP: f32 = 12.0;
+const PADDING: f32 = crate::title_row::MARGIN;
 
 impl Browser {
     pub(crate) fn folder_tiles(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
@@ -36,7 +35,7 @@ impl Browser {
                 .flex()
                 .items_center()
                 .gap(px(10.0))
-                .rounded(px(4.0))
+                .rounded(px(2.0))
                 .bg(theme.raised)
                 .cursor_pointer()
                 .active(|tile| tile.bg(theme.selected))
@@ -54,7 +53,7 @@ impl Browser {
                         .flex_1()
                         .min_w_0()
                         .truncate()
-                        .text_size(px(13.0))
+                        .text_size(px(f32::from(crate::theme::type_role("callout").size)))
                         .child(name),
                 )
         });
@@ -71,8 +70,7 @@ impl Browser {
                 .overflow_y_scroll()
                 .gap(px(GAP))
                 .px(px(PADDING))
-                .pt(px(PADDING))
-                .pb(px(SECTION_GAP - PADDING).max(px(0.0)))
+                .pt(px(crate::theme::space(3)))
                 .bg(theme.base)
                 .children(tiles)
                 .into_any_element(),
