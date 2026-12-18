@@ -14,6 +14,8 @@ macro_rules! icons {
 
 icons!(
     "add",
+    "grid_view",
+    "more_horiz",
     "check",
     "check_box",
     "check_circle_filled",

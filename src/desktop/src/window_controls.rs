@@ -5,13 +5,11 @@ use gpui::{Div, Window};
 
 use crate::theme::Theme;
 
-/// The width the buttons cover at the window's top right; none off Windows.
-pub const WIDTH: f32 = if cfg!(target_os = "windows") {
-    BUTTON_WIDTH * 3.0
-} else {
-    0.0
-};
+/// The width the buttons cover at the window's top right.
+#[cfg(target_os = "windows")]
+const WIDTH: f32 = BUTTON_WIDTH * 3.0;
 /// The size Windows 11 draws its own caption buttons at.
+#[cfg(target_os = "windows")]
 const BUTTON_WIDTH: f32 = 46.0;
 
 /// `root` with the buttons laid over its top right corner on Windows.
