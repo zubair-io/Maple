@@ -211,7 +211,7 @@ pub(crate) fn merged(
 }
 
 /// A camera's white balance as its sliders read: for the photo as shot, and as edited.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub(crate) struct Baseline {
     pub as_shot: (f32, f32),
     pub edited: (f32, f32),

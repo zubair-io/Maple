@@ -26,6 +26,9 @@ impl Browser {
         let theme = &self.theme;
         let muted = theme.ink_muted;
         let sync = pasting.sync;
+        if pasting.interrupted {
+            return Some(self.interrupted_paste_sheet(pasting, window, cx));
+        }
         if let Some(failures) = pasting.failures.as_ref() {
             return Some(self.pasting_failures(failures, pasting.targets.len(), window, cx));
         }
@@ -89,11 +92,33 @@ impl Browser {
                     )
                     .child(div().text_size(px(12.0)).text_color(muted).child(caption))
             });
-        let first = pasting
+        let previewed = pasting
             .targets
-            .first()
+            .get(pasting.previewing)
             .map(|photo| photo.name.clone())
             .unwrap_or_default();
+        let another =
+            |id: &'static str, glyph: &'static str, label: &'static str, forward: bool| {
+                div()
+                    .id(id)
+                    .role(Role::Button)
+                    .aria_label(label)
+                    .cursor_pointer()
+                    .p(px(2.0))
+                    .child(icon(glyph, 16.0, muted))
+                    .on_click(cx.listener(move |this, _, _, cx| this.preview_another(forward, cx)))
+            };
+        let stepper = (pasting.targets.len() > 1 && !busy).then(|| {
+            [
+                another(
+                    "paste-preview-previous",
+                    "chevron_left",
+                    "Previous photo",
+                    false,
+                ),
+                another("paste-preview-next", "chevron_right", "Next photo", true),
+            ]
+        });
         let line = |text: SharedString, ink| div().text_size(px(13.0)).text_color(ink).child(text);
         let changes: Vec<gpui::Div> =
             match &pasting.preview {
@@ -154,7 +179,19 @@ impl Browser {
             )
             .children(white_balance)
             .child(div().h(px(0.5)).bg(theme.line))
-            .child(heading(format!("Before \u{2192} After: {first}").into()))
+            .child(
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(4.0))
+                    .child(
+                        heading(format!("Before \u{2192} After: {previewed}").into())
+                            .flex_1()
+                            .min_w_0()
+                            .truncate(),
+                    )
+                    .children(stepper.into_iter().flatten()),
+            )
             .child(
                 div()
                     .id("paste-settings-preview")
