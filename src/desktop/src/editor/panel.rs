@@ -139,6 +139,10 @@ impl Browser {
                     .into_iter()
                     .flatten()
                     .flatten();
+                let pad = match control {
+                    Control::Tint => self.white_balance_pad(cx),
+                    _ => None,
+                };
                 let kernel = match control {
                     Control::SharpenAmount => self.demosaic_row(cx),
                     Control::LensDistortion => self.lens_row(cx),
@@ -147,6 +151,7 @@ impl Browser {
                 tools
                     .chain(kernel)
                     .chain([self.slider(control, control.label().into(), cx)])
+                    .chain(pad)
             })
             .collect::<Vec<_>>();
         let discard = state.close_failed.then(|| {

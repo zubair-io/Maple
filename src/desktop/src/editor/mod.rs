@@ -40,6 +40,7 @@ mod slider_keys;
 #[cfg(target_os = "macos")]
 pub mod surface;
 mod view;
+mod wb_pad;
 mod white_balance;
 mod zoom;
 
