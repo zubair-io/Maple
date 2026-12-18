@@ -51,6 +51,9 @@ pub(crate) fn serialize(
     let original = super::parse(source)
         .map(|(model, _)| model)
         .unwrap_or_default();
+    // An older Maple kept the masks in one attribute, which the reader falls back to
+    // when no container holds any; a changed list leaves it behind.
+    let masks_moved = model.local_adjustments != original.local_adjustments;
     let last = descriptions[descriptions.len() - 1];
     let child_indent = last
         .children()
@@ -78,6 +81,7 @@ pub(crate) fn serialize(
                         matches!(model.wb_source, WbSource::Manual | WbSource::Auto),
                     ) && !(keep_rating && name == "xmp:Rating"))
                         || (name == "papp:Look" && attr.value() == "Neutral")
+                        || (name == "papp:LocalAdjustments" && masks_moved)
                         || (drop_adobe_label
                             && name == "xmp:Label"
                             && ColorLabel::from_adobe_word(attr.value()).is_some())
