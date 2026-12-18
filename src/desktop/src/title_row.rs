@@ -72,7 +72,7 @@ pub(crate) fn holding(photos: usize, shown: usize, bytes: u64, folders: usize) -
     format!("{count} \u{b7} {}", size(bytes))
 }
 
-fn size(bytes: u64) -> String {
+pub(crate) fn size(bytes: u64) -> String {
     const MB: f64 = 1_000_000.0;
     let megabytes = bytes as f64 / MB;
     if megabytes >= 1000.0 {
@@ -107,17 +107,22 @@ impl Browser {
             .as_deref()
             .map(crate::folder_menu::name_of)
             .unwrap_or_else(|| "Maple".to_owned());
-        let bytes = self
-            .shown
-            .iter()
-            .map(|&index| self.photos[index].size)
-            .sum();
-        let holding = holding(
-            self.photos.len(),
-            self.shown.len(),
-            bytes,
-            self.subfolders.len(),
-        );
+        let size_of = |photos: &[usize]| photos.iter().map(|&index| self.photos[index].size).sum();
+        let chosen = self.inspected();
+        let holding = if self.inspecting() && chosen.len() > 1 {
+            format!(
+                "{} \u{b7} {}",
+                crate::selection_bar::count_label(chosen.len()),
+                size(size_of(&chosen))
+            )
+        } else {
+            holding(
+                self.photos.len(),
+                self.shown.len(),
+                size_of(&self.shown),
+                self.subfolders.len(),
+            )
+        };
         div()
             .id("title-row")
             .role(Role::Toolbar)
@@ -168,6 +173,13 @@ impl Browser {
                         cx.listener(|this, _, _, cx| this.toggle_select_mode(cx)),
                     ))
                     .child(self.title_menu_button(TitleMenu::View, cx))
+                    .child(self.title_button(
+                        "inspect-toggle",
+                        "info",
+                        "Inspect",
+                        self.inspecting(),
+                        cx.listener(|this, _, _, cx| this.toggle_inspect(cx)),
+                    ))
                     .child(self.title_menu_button(TitleMenu::More, cx)),
             )
     }

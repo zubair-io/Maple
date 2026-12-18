@@ -17,6 +17,12 @@ impl Browser {
             "Show sidebar"
         };
         let here = self.folder.as_deref().map(crate::folder_menu::name_of);
+        let chosen = self.inspected();
+        let inspected = match (self.inspecting(), chosen.as_slice()) {
+            (false, _) | (true, []) => None,
+            (true, [one]) => self.photos.get(*one).map(|photo| photo.name.clone()),
+            (true, several) => Some(format!("{} photos", several.len())),
+        };
         div()
             .id("breadcrumb-bar")
             .role(Role::Navigation)
@@ -67,6 +73,15 @@ impl Browser {
                             .border_color(theme.marker)
                             .child(name),
                     )
+            }))
+            .children(inspected.map(|name| {
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(theme::space(1)))
+                    .text_color(theme.ink_muted)
+                    .child(icon("chevron_right", 14.0, theme.ink_muted))
+                    .child(name)
             }))
     }
 }
