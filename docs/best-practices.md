@@ -1,6 +1,6 @@
 # Coding Standards
 
-Maple is four codebases held to one contract: a Rust core (`src/raw-pipeline/`), an Angular workspace (`src/web/`), a Swift/SwiftUI Apple app (`src/apple/`), a Bun/Elysia server (`src/api/`), and a WinUI shell (`src/windows/`). The rules below are the ones that are actually enforced — by a pre-commit hook, a CI job, or a generator — plus the handful of design conventions the enforced rules exist to protect. Read the enforcement column first: if a rule has a script behind it, that script is the source of truth and this doc is its summary.
+Maple is four codebases held to one contract: a Rust core (`src/raw-pipeline/`), an Angular workspace (`src/web/`), a Swift/SwiftUI Apple app (`src/apple/`), a Bun/Elysia server (`src/api/`), and a Rust desktop shell for Windows (`src/desktop/`). The rules below are the ones that are actually enforced — by a pre-commit hook, a CI job, or a generator — plus the handful of design conventions the enforced rules exist to protect. Read the enforcement column first: if a rule has a script behind it, that script is the source of truth and this doc is its summary.
 
 Three things bind every language here. Formatting is a tool's job, never yours. Anything that appears in more than one language is generated from `raw-core`, never re-typed. And no file grows past 600 lines, because that's where reviewers stop reading.
 
@@ -48,7 +48,7 @@ Two more repo-wide CI gates worth knowing before you push:
 
 ## File-size budget
 
-`tools/check-file-budget.sh` counts `wc -l` on `*.rs *.swift *.ts *.tsx *.js *.py`. C#, XAML, HTML, and SCSS are out of scope.
+`tools/check-file-budget.sh` counts `wc -l` on `*.rs *.swift *.ts *.tsx *.js *.py`. HTML and SCSS are out of scope.
 
 | Threshold | Line count | Behavior                                                                    |
 | --------- | ---------- | --------------------------------------------------------------------------- |
@@ -70,9 +70,9 @@ Compute a value through named, single-assignment bindings and early-return guard
 In TypeScript that means `const` over a reassigned `let`; in Swift `let` over `var`; in Rust `let` over `let mut`. Write it that way the first time.
 
 ```typescript
-const stripped = name.replace(CIVIC_PREFIX, '').trim();
+const stripped = name.replace(CIVIC_PREFIX, "").trim();
 const resolved = stripped.length > 0 ? stripped : name;
-return resolved === 'New York' ? 'New York City' : resolved;
+return resolved === "New York" ? "New York City" : resolved;
 ```
 
 Scope tightly, then finish completely. Build what the ticket requires and no config knob, abstraction layer, or extension point beyond it — every speculative parameter is code that has to be read, tested, and kept at parity across three pipelines. But within that scope, ship the real thing: no stubs, no hard-coded fake data, no empty handlers. If something genuinely can't be finished in one pass, say what's blocking instead of papering over it.
@@ -109,15 +109,15 @@ The workspace is Angular 21 with two apps (`maple`, `maple-syrup`) and one libra
 
 ```typescript
 @Component({
-  selector: 'mui-button',
+  selector: "mui-button",
   standalone: true,
   imports: [MuiIconComponent],
-  templateUrl: './mui-button.component.html',
-  styleUrl: './mui-button.component.scss',
+  templateUrl: "./mui-button.component.html",
+  styleUrl: "./mui-button.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MuiButtonComponent {
-  readonly variant = input<MuiButtonVariant>('secondary');
+  readonly variant = input<MuiButtonVariant>("secondary");
   readonly disabled = input<boolean>(false);
   readonly pressed = output<void>();
   private readonly router = inject(Router);
@@ -148,7 +148,7 @@ Reserve `replaceUrl: true` for boot-level and guard redirects, for close/dismiss
 
 ### Styling: Tailwind first, tokens always
 
-Design tokens are generated, not authored in CSS. Hex values live in `src/raw-pipeline/raw-core/src/ui_tokens.rs`; `tools/codegen.sh` emits them to `src/web/projects/maple-ui/src/lib/generated/_ui-tokens.scss` (plus `ui-tokens.ts`, Swift `UITokens.swift` for MapleCore _and_ MapleUI, and `src/windows/Maple.WinUI/Themes/Tokens.xaml`). `tokens.scss` wires the SCSS into Tailwind's `@theme` block. **A hex value never appears in a template or a component stylesheet.** If you need a color, add a token and regenerate.
+Design tokens are generated, not authored in CSS. Hex values live in `src/raw-pipeline/raw-core/src/ui_tokens.rs`; `tools/codegen.sh` emits them to `src/web/projects/maple-ui/src/lib/generated/_ui-tokens.scss` (plus `ui-tokens.ts`, and Swift `UITokens.swift` for MapleCore _and_ MapleUI). `tokens.scss` wires the SCSS into Tailwind's `@theme` block. **A hex value never appears in a template or a component stylesheet.** If you need a color, add a token and regenerate.
 
 The conversion recipe at `src/web/projects/maple-ui/src/lib/styles/TAILWIND-CONVERSION.md` is binding for any component you port or write. Its load-bearing rules:
 
@@ -172,9 +172,11 @@ New UI composes `mui-*` components from `src/web/projects/maple-ui/src/lib/ui/`,
 **Route families are prefixed Elysia instances**, one exported const per file under `src/api/src/routes/`:
 
 ```typescript
-export const foldersRoutes = new Elysia({ prefix: '/api/folders' })
-  .get('/', listHandler)
-  .post('/', createHandler, { body: t.Object({ name: t.String({ minLength: 1 }) }) });
+export const foldersRoutes = new Elysia({ prefix: "/api/folders" })
+  .get("/", listHandler)
+  .post("/", createHandler, {
+    body: t.Object({ name: t.String({ minLength: 1 }) }),
+  });
 ```
 
 Bodies and params validate through Elysia's TypeBox `t` schemas at the route, not by hand inside the handler.
@@ -196,7 +198,7 @@ Bodies and params validate through Elysia's TypeBox `t` schemas at the route, no
 Scope every environment override to the suite with `withTestEnv` from `src/api/src/test-support/env.test-helpers.ts`:
 
 ```typescript
-withTestEnv('MAPLE_ROOTS', '/tmp/fixture-library'); // this suite only
+withTestEnv("MAPLE_ROOTS", "/tmp/fixture-library"); // this suite only
 ```
 
 This is not a style preference. Bun evaluates every module body during the import phase, before any test runs, so a suite that assigns `process.env.X` at module scope sets it for the whole process: the last import wins and every other suite sees that suite's value. `withTestEnv` claims the value in `beforeAll` and restores it in `afterAll`, so an override is live only while its owner runs. Capturing the previous value at module scope is the same bug in disguise — two suites overriding the same variable capture each other's override as their "prior" and restore the wrong value on the way out.
@@ -302,7 +304,6 @@ Anything that exists in two languages is single-sourced. Color matrices, the adj
 | Angular components | one standalone component per folder, folder named after the component      |
 | Swift              | PascalCase types; design-system types prefixed `Mui`                       |
 | Rust               | snake_case modules and functions                                           |
-| C# (WinUI)         | PascalCase; design-system types prefixed `Mui`                             |
 
 ---
 

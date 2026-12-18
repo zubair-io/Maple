@@ -10,7 +10,7 @@ applies to the workspace that declares it:
 [patch.crates-io]
 zune-jpeg = { path = "third_party/zune-jpeg" }
 
-# src/windows/Cargo.toml  — the Windows host, its own workspace
+# src/desktop/Cargo.toml  — the Windows host, its own workspace
 [patch.crates-io]
 zune-jpeg = { path = "../raw-pipeline/third_party/zune-jpeg" }
 ```
@@ -26,7 +26,7 @@ Keep the two entries in lockstep. It covers `image`'s JPEG decoding too —
 below it. Three things, all confined to the **non-interleaved multi-scan**
 branch (`!all_components_in_first_scan`):
 
-1. **Per-scan data-unit row count.** The row loop iterated the *interleaved*
+1. **Per-scan data-unit row count.** The row loop iterated the _interleaved_
    MCU row count for every scan. A non-interleaved scan (`Ns=1`) codes its
    component's own data units in raster order, so the count is
    `ceil(component height / 8)` — which for a 4:2:0 luma component is twice
@@ -88,10 +88,10 @@ classes (RGB noise, luma noise, flat chroma, solid) x 4 subsamplings (1x1,
 2x1, 1x2, 2x2) x interleaved and non-interleaved — each decoded with `djpeg`
 and with `raw_core::raster::decode_raster`, compared sample for sample:
 
-| | files whose decode differs from libjpeg-turbo by > 8 codes |
-| :-- | :-- |
-| upstream 0.5.15 | **58 / 224** |
-| with this patch | **0 / 224** |
+|                 | files whose decode differs from libjpeg-turbo by > 8 codes |
+| :-------------- | :--------------------------------------------------------- |
+| upstream 0.5.15 | **58 / 224**                                               |
+| with this patch | **0 / 224**                                                |
 
 All 58 were non-interleaved, at **every** subsampling including 4:4:4. After
 the patch the worst disagreement across the whole corpus is 4 codes

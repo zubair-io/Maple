@@ -11,7 +11,7 @@ import subprocess
 import sys
 
 CORE = ("src/raw-pipeline/",)
-DEPENDANTS = ("src/linux/", "src/windows/", "src/android/native/")
+DEPENDANTS = ("src/linux/", "src/desktop/", "src/android/native/")
 FIX = "git fetch origin main && git rebase origin/main && git push --force-with-lease"
 
 

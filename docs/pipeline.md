@@ -434,13 +434,13 @@ The headless reference renderer. Subcommands (`maple-cli/src/commands/`):
 
 `tools/codegen.sh` builds and runs the `codegen` binary, then writes the cross-language mirrors. It is idempotent, and `.github/workflows/cross.yml`'s `codegen-drift` job fails if the committed outputs differ from a fresh generation.
 
-| Schema           | Source                                 | Outputs                                                                                                           |
-| ---------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
-| `adjustment`     | `raw_core::types::ADJUSTMENT_SCHEMA`   | `AdjustmentModel+Generated.swift`, `adjustment-model.generated.ts`, `adjustment-tables.generated.ts`              |
-| `ui-tokens`      | `raw_core::ui_tokens`                  | `UITokens.swift` (MapleCore **and** MapleUI), `ui-tokens.ts`, `_ui-tokens.scss`, `Maple.WinUI/Themes/Tokens.xaml` |
-| `color-matrices` | `raw_core::color::{matrices,oklab}`    | `raw-gpu/src/generated/color_matrices.wgsl`, `color-matrices.generated.ts`                                        |
-| `agx-coeffs`     | `src/scripts/derive_agx_lut.py`        | `raw-gpu/src/generated/agx_coeffs.wgsl`                                                                           |
-| `film-catalog`   | `raw_core::film_catalog::FILM_CATALOG` | `FilmCatalog+Generated.swift`, `film-catalog.generated.ts`                                                        |
+| Schema           | Source                                 | Outputs                                                                                              |
+| ---------------- | -------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `adjustment`     | `raw_core::types::ADJUSTMENT_SCHEMA`   | `AdjustmentModel+Generated.swift`, `adjustment-model.generated.ts`, `adjustment-tables.generated.ts` |
+| `ui-tokens`      | `raw_core::ui_tokens`                  | `UITokens.swift` (MapleCore **and** MapleUI), `ui-tokens.ts`, `_ui-tokens.scss`                      |
+| `color-matrices` | `raw_core::color::{matrices,oklab}`    | `raw-gpu/src/generated/color_matrices.wgsl`, `color-matrices.generated.ts`                           |
+| `agx-coeffs`     | `src/scripts/derive_agx_lut.py`        | `raw-gpu/src/generated/agx_coeffs.wgsl`                                                              |
+| `film-catalog`   | `raw_core::film_catalog::FILM_CATALOG` | `FilmCatalog+Generated.swift`, `film-catalog.generated.ts`                                           |
 
 `agx_coeffs.rs`, `agx_lut.bin` and the Apple-bundled LUT copy are deliberately _not_ regenerated here; they belong to the AgX derivation workflow in `derive_agx_lut.py`. The cbindgen header step belongs to the xcframework build.
 

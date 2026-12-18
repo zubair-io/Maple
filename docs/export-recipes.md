@@ -1,6 +1,6 @@
 # Export recipes and batch delivery
 
-Export recipes are versioned JSON documents separate from development XMP. The schema and capabilities live in `raw-core/src/export_recipe`; `tools/codegen.sh` generates the TypeScript, Swift and C# mirrors. Every declared field, including nullable fields, must be present. Unknown fields and unsupported schema versions are rejected. Unsupported choice values survive save/import round-trips, but execution reports an actionable capability error.
+Export recipes are versioned JSON documents separate from development XMP. The schema and capabilities live in `raw-core/src/export_recipe`; `tools/codegen.sh` generates the TypeScript and Swift mirrors. Every declared field, including nullable fields, must be present. Unknown fields and unsupported schema versions are rejected. Unsupported choice values survive save/import round-trips, but execution reports an actionable capability error.
 
 ## Supported output
 

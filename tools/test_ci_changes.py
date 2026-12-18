@@ -24,12 +24,7 @@ class ClassificationTests(unittest.TestCase):
             "src/maple/src/index.ts": {"maple", "web"},
             "src/web/package.json": {"web", "swift"},
             "src/web/projects/maple-syrup/src/main.ts": {"web"},
-            "src/windows/Maple.WinUI/App.xaml.cs": {"windows"},
-            "src/windows/Maple.WinUI/Themes/Tokens.xaml": {"windows", "codegen"},
-            "src/windows/Maple.WinUI/Generated/ExportRecipe.g.cs": {
-                "windows",
-                "codegen",
-            },
+            "src/desktop/src/app.rs": {"windows"},
             "src/web/projects/maple-ui/src/lib/generated/ui-tokens.ts": {
                 "web",
                 "codegen",
@@ -91,11 +86,10 @@ class ClassificationTests(unittest.TestCase):
             "src/cloudflare/ssr/src/index.ts": set(),
             "src/cloudflare/src/r2.ts": set(),
             # windows.yml is the only pull-request runner of these scripts.
-            "src/windows/scripts/build-windows.sh": {"windows"},
-            "src/windows/scripts/verify-native-architecture.ps1": {"windows"},
-            "src/windows/scripts/test_build_windows.py": {"windows"},
+            "src/desktop/scripts/verify-native-architecture.ps1": {"windows"},
+            "src/desktop/scripts/material-icons.py": {"windows"},
             # Lookalikes keep the conservative default.
-            "src/windows/Maple.WinUI/scripts/tool.ps1": ci.ALL,
+            "src/desktop/installer/scripts/tool.ps1": ci.ALL,
             "src/linux-tools/build.rs": ci.ALL,
             "src/cloudflare-tools/index.ts": ci.ALL,
             "src/linux": ci.ALL,
@@ -124,7 +118,7 @@ class ClassificationTests(unittest.TestCase):
             self.assertTrue(outputs["release"])
 
     def test_union_and_empty(self):
-        result, _ = ci.classify_paths(["docs/testing.md", "src/web/a", "src/windows/b"])
+        result, _ = ci.classify_paths(["docs/testing.md", "src/web/a", "src/desktop/b"])
         self.assertEqual(
             {key for key, value in result.items() if value}, {"web", "windows"}
         )
@@ -314,13 +308,13 @@ class GitTests(unittest.TestCase):
         )
 
     def test_push_entire_multicommit_range(self):
-        self.commit("src/windows/app.cs")
+        self.commit("src/desktop/app.rs")
         head = self.commit("src/web/app.ts")
         self.assert_selected(self.push(self.base, head), {"windows", "web"})
 
     def test_merge_group_cumulative_range_and_invalid_refs(self):
         self.git("checkout", "-q", "-b", "first-pr")
-        first = self.commit("src/windows/first.cs")
+        first = self.commit("src/desktop/first.rs")
         self.git("checkout", "-q", "--detach", self.base)
         self.git("checkout", "-q", "-b", "second-pr")
         self.commit("src/web/second.ts")
@@ -364,8 +358,8 @@ class GitTests(unittest.TestCase):
         self.assert_selected(
             self.push(before, self.git("rev-parse", "HEAD")), {"maple", "web"}
         )
-        before = self.commit("src/windows/deleted.cs")
-        (self.repo / "src/windows/deleted.cs").unlink()
+        before = self.commit("src/desktop/deleted.rs")
+        (self.repo / "src/desktop/deleted.rs").unlink()
         self.git("add", "-A")
         self.git("commit", "-qm", "delete")
         self.assert_selected(
@@ -373,10 +367,10 @@ class GitTests(unittest.TestCase):
         )
 
     def test_rename_includes_destination(self):
-        before = self.commit("src/windows/source.cs")
+        before = self.commit("src/desktop/source.rs")
         destination = self.repo / "src/web/destination.ts"
         destination.parent.mkdir(parents=True)
-        (self.repo / "src/windows/source.cs").rename(destination)
+        (self.repo / "src/desktop/source.rs").rename(destination)
         self.git("add", "-A")
         self.git("commit", "-qm", "rename")
         self.assert_selected(
@@ -386,7 +380,7 @@ class GitTests(unittest.TestCase):
     def test_pr_merge_base_ignores_base_only_changes_and_ref_drift(self):
         head = self.commit("src/web/app.ts")
         self.git("checkout", "-q", "--detach", self.base)
-        event_base = self.commit("src/windows/base-only.cs")
+        event_base = self.commit("src/desktop/base-only.rs")
         self.git("checkout", "-q", "--detach", head)
         drift = self.commit("src/raw-pipeline/later.rs")
         self.git("update-ref", "refs/remotes/origin/main", drift)

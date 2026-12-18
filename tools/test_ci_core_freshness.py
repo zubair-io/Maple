@@ -118,7 +118,7 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(len(self.repo.verdict(head)), 1)
 
     def test_every_dependant_tree_is_guarded_against_core_changes(self):
-        for path in ("src/linux/a.rs", "src/windows/a.cs", "src/android/native/a.rs"):
+        for path in ("src/linux/a.rs", "src/desktop/a.rs", "src/android/native/a.rs"):
             with self.subTest(path=path):
                 self.setUp()
                 head = self.pull_request(path, ["src/raw-pipeline/Cargo.lock"])
@@ -135,8 +135,8 @@ class VerdictTests(unittest.TestCase):
         for pr_path, main_change in (
             ("src/linux/a.rs", "docs/zoom.md"),
             ("src/raw-pipeline/a.rs", "src/web/a.ts"),
-            ("src/windows/a.cs", "src/linux/a.rs"),
-            ("src/linux/a.rs", "src/windows/a.cs"),
+            ("src/desktop/a.rs", "src/linux/a.rs"),
+            ("src/linux/a.rs", "src/desktop/a.rs"),
         ):
             with self.subTest(pr=pr_path, main=main_change):
                 self.setUp()
@@ -269,7 +269,7 @@ class WorkflowTests(unittest.TestCase):
     def test_the_guarded_trees_are_the_ones_the_native_builds_read(self):
         self.assertEqual(gate.CORE, ("src/raw-pipeline/",))
         self.assertEqual(
-            set(gate.DEPENDANTS), {"src/linux/", "src/windows/", "src/android/native/"}
+            set(gate.DEPENDANTS), {"src/linux/", "src/desktop/", "src/android/native/"}
         )
         for tree in (*gate.CORE, *gate.DEPENDANTS):
             with self.subTest(tree=tree):

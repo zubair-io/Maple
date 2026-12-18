@@ -2,7 +2,7 @@
 
 This copy preserves the upstream MPL-2.0 license and full AVIF decoder API.
 The two workspace patch entries, in `src/raw-pipeline/Cargo.toml` and
-`src/windows/Cargo.toml`, make Apple, Web, API, and Windows resolve the same
+`src/desktop/Cargo.toml`, make Apple, Web, API, and Windows resolve the same
 container parser.
 
 For #3620, `read_avif_layout(Read + Seek)` returns validated primary item

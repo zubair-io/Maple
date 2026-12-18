@@ -1,10 +1,10 @@
-# Maple desktop shell (GPUI spike)
+# Maple desktop shell (GPUI)
 
 One Rust desktop shell for Windows, Linux and macOS on the Maple core, drawn with
-[GPUI](https://gpui.rs) (the UI framework of the Zed editor). It is a spike
-(#6470) toward replacing the WinUI 3 shell (`src/windows`) and the egui shell
-(`src/linux`); the SwiftUI Apple app and the Compose Android app stay. It is not
-a release surface.
+[GPUI](https://gpui.rs) (the UI framework of the Zed editor). It is the
+Windows app Maple releases: it replaced the WinUI 3 shell (#6470, #6641). The
+SwiftUI Apple app and the Compose Android app stay, and on Linux and macOS this
+shell is built and tested but not released.
 
 What it does today: open a folder (it reopens the last one at launch), show
 every photo in a virtualised grid with a 1,280 px preview of the selected photo
@@ -29,8 +29,7 @@ Light/Color/Effects/Detail panel of sliders, saved to the XMP sidecar when each 
 - **Pixels** come from `raw-core`: a RAW's embedded camera preview, read by
   seeking, a develop through the server's preview chain when the RAW has none,
   or a raster's full decode, upright by EXIF orientation. At most four
-  full-size decodes run at once. Edited RAWs
-  still show the camera preview until #6471.
+  full-size decodes run at once. An edited photo is developed with its edits.
 - **Loading** goes through `maple-browse` (#6463): each frame the grid names the
   tiles it wants (visible, then a page ahead, then a page behind) and queued work
   nobody wants any more is dropped before it starts; decoded tiles live under a
@@ -84,9 +83,9 @@ for an empty window.
 
 ## Windows icon, installer and signing
 
-This crate is the Windows app Maple releases (#6641); the WinUI app in `src/windows` is no longer packaged.
+This crate is the Windows app Maple releases (#6641). The WinUI app it replaced is gone from the repository.
 
-A Windows build carries the Maple icon (`build.rs` compiles `src/windows/Maple.WinUI/Assets/maple.ico` into the executable as icon resource 1, which GPUI also uses for the window) and, in release, opens no console. Started from a terminal it borrows that terminal's console for its usage error and diagnostics.
+A Windows build carries the Maple icon (`build.rs` compiles `assets/maple.ico` into the executable as icon resource 1, which GPUI also uses for the window) and, in release, opens no console. Started from a terminal it borrows that terminal's console for its usage error and diagnostics.
 
 `installer/maple.iss` is an Inno Setup script for a per-user install with no UAC prompt. The payload is the one executable, installed as `Maple.exe`, so CI links the C runtime statically (`RUSTFLAGS=-C target-feature=+crt-static`) and the app starts on a PC with no Visual C++ runtime. The script keeps the WinUI installer's AppId, name and folder, so it upgrades a WinUI install in place: it first runs that install's own uninstaller, which removes exactly the files the WinUI installer wrote and its `bin` entry on the user PATH. The `maple` command-line shim and `maple-cli.exe` are no longer installed.
 
@@ -96,5 +95,6 @@ cargo build --release --bin maple-desktop
 & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" /DAppVersion=0.0.0 installer\maple.iss
 ```
 
-- `desktop.yml` builds, tests and packages on x64 and arm64 Windows runners and uploads an unsigned installer from each (`desktop-windows-installer-unsigned-X64`, `-ARM64`).
+- `windows.yml` builds, tests and packages on x64 and arm64 Windows runners and uploads an unsigned installer from each (`windows-installer-unsigned-x64`, `-arm64`). Its `Windows result` job is a required check.
+- `desktop.yml` builds and tests the same crate on Linux and macOS.
 - `release.yml` builds both architectures in `windows-build` (no secrets), and `windows-app` signs the executable and the installer with Azure Trusted Signing on an x64 runner. It attaches `MapleSetup-<arch>-<version>.exe` and `Maple-Windows-<arch>-<version>.zip` to the release, the names the WinUI app used.

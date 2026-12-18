@@ -1,7 +1,7 @@
 name: core-freshness
 
 # A PR that changes the shared native core (src/raw-pipeline), or something that
-# builds against it (src/linux, src/windows, src/android/native), must have its
+# builds against it (src/linux, src/desktop, src/android/native), must have its
 # checks run with every newer core change on main (#6232). The check job fails
 # otherwise and says how to rebase. It is meant to be a required check, named
 # `core-freshness`.

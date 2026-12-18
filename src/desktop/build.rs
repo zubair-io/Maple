@@ -3,7 +3,7 @@
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
-    let icon = "../windows/Maple.WinUI/Assets/maple.ico";
+    let icon = "assets/maple.ico";
     println!("cargo:rerun-if-changed={icon}");
     let for_windows = std::env::var("CARGO_CFG_TARGET_OS").is_ok_and(|os| os == "windows");
     // The resource compiler ships with the Windows toolchain, so a cross build has none.

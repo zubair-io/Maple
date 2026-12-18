@@ -1,7 +1,7 @@
 name: desktop
 
 # The GPUI desktop shell spike (src/desktop, #6470): build, lint and test it on
-# Linux, Windows and macOS, then open a generated 500-photo folder in a real
+# Linux and macOS (windows.yml builds it on Windows), then open a generated 500-photo folder in a real
 # window and record the launch/fill/scroll benchmark row. Hosted runners draw
 # with software or virtual GPUs, so the timings are evidence that the shell
 # runs on each OS, not performance numbers.
@@ -53,7 +53,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-24.04, windows-latest, windows-11-arm, macos-15]
+        os: [ubuntu-24.04, macos-15]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     env:
@@ -76,11 +76,6 @@ jobs:
             libxkbcommon-dev libxkbcommon-x11-dev libwayland-dev libvulkan-dev \
             libx11-xcb-dev libxcb-xkb-dev libfontconfig-dev \
             mesa-vulkan-drivers xvfb
-      # The installed app must start on a PC with no Visual C++ runtime installed.
-      - name: Link the C runtime into the Windows build
-        if: runner.os == 'Windows'
-        shell: bash
-        run: echo "RUSTFLAGS=-C target-feature=+crt-static" >> "$GITHUB_ENV"
       - name: Install nasm (AV1 encoder x86_64 assembly, #6165)
         if: runner.arch == 'X64'
         shell: bash
@@ -111,26 +106,6 @@ jobs:
           for row in cold warm; do
             python3 -c 'import json, sys; share = json.load(open(sys.argv[1]))["failed_tile_share"]; sys.exit(f"{sys.argv[1]}: {share:.0%} of tiles failed" if share else 0)' "$RUNNER_TEMP/bench-$row.json"
           done
-      # Unsigned: checks the installer script on every change and gives a build to try.
-      # release.yml builds the signed one.
-      - name: Build the Windows installer (unsigned)
-        if: runner.os == 'Windows'
-        shell: pwsh
-        run: |
-          $arch = if ($env:RUNNER_ARCH -eq 'ARM64') { 'arm64' } else { 'x64' }
-          choco install innosetup --version=6.5.4 -y --no-progress
-          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" `
-            /DAppArch=$arch `
-            /DAppExe="$env:GITHUB_WORKSPACE\src\desktop\target\release\maple-desktop.exe" `
-            /DOutputDir="$env:RUNNER_TEMP\installer" `
-            src\desktop\installer\maple.iss
-          if ($LASTEXITCODE -ne 0) { throw "ISCC failed ($LASTEXITCODE)" }
-      - uses: actions/upload-artifact@v6
-        if: runner.os == 'Windows'
-        with:
-          name: desktop-windows-installer-unsigned-${{ runner.arch }}
-          path: ${{ runner.temp }}/installer/*.exe
-          if-no-files-found: error
       - uses: actions/upload-artifact@v6
         if: always()
         with:
