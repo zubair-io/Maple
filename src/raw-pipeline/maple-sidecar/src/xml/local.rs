@@ -2,7 +2,7 @@
 //! raw-core's own serializers write. A save that left a list alone keeps its authored
 //! bytes. One that changed it writes only the entries that changed: a correction whose
 //! entry the save left alone keeps its bytes, and with them any field Maple does not
-//! model. A correction the reader skips stays where it stood too: a Lightroom subject
+//! model. An edited correction is written anew and takes those fields along. A correction the reader skips stays where it stood too: a Lightroom subject
 //! mask has no Maple recipe and a Lightroom brushed repair is not a circle. Lightroom's
 //! `crs:PaintBasedCorrections` is not one of Maple's containers and is never touched.
 use std::ops::Range;
@@ -15,7 +15,7 @@ use roxmltree::Node;
 
 use super::{
     curves::{line_indent, with_leading_space},
-    key, PAPP, RDF,
+    key, start_tag_end, CRS, PAPP, RDF,
 };
 
 struct Family {
@@ -24,6 +24,9 @@ struct Family {
     /// The model with entry `index` as its whole list.
     only: fn(&AdjustmentModel, usize) -> AdjustmentModel,
     same: fn(&AdjustmentModel, &AdjustmentModel) -> bool,
+    /// Whether two one-entry models hold one correction before and after an edit: it
+    /// kept its place or its settings. Corrections carry no identity of their own.
+    kin: fn(&AdjustmentModel, &AdjustmentModel) -> bool,
     serialize: fn(&AdjustmentModel, &str) -> String,
 }
 
@@ -41,6 +44,10 @@ const FAMILIES: [Family; 2] = [
             ..model.clone()
         },
         same: |left, right| left.local_adjustments == right.local_adjustments,
+        kin: |left, right| {
+            let (left, right) = (&left.local_adjustments[0], &right.local_adjustments[0]);
+            left.mask == right.mask || left.adjustments == right.adjustments
+        },
         serialize: serialize_local_adjustments,
     },
     Family {
@@ -51,6 +58,10 @@ const FAMILIES: [Family; 2] = [
             ..model.clone()
         },
         same: |left, right| left.retouch_spots == right.retouch_spots,
+        kin: |left, right| {
+            let (left, right) = (left.retouch_spots[0], right.retouch_spots[0]);
+            left.center == right.center || left.source == right.source
+        },
         serialize: serialize_retouch_areas,
     },
 ];
@@ -107,6 +118,53 @@ fn placed(correction: &str, prefix: &str, order: usize) -> Option<String> {
             &correction[name..]
         ),
     })
+}
+
+fn body<'a, 'input>(item: Node<'a, 'input>) -> Option<Node<'a, 'input>> {
+    item.children()
+        .find(|child| child.is_element())
+        .filter(|child| child.has_tag_name((RDF, "Description")))
+}
+
+/// `fresh` with the attributes and child elements of `old` that the serializer's own
+/// writing of that correction (`reference`) lacks: the fields Maple does not model.
+fn inheriting(source: &str, old: Node<'_, '_>, reference: &str, fresh: &str) -> Option<String> {
+    let wrapped =
+        format!("<x xmlns:rdf=\"{RDF}\" xmlns:crs=\"{CRS}\" xmlns:papp=\"{PAPP}\">{reference}</x>");
+    let known = roxmltree::Document::parse(&wrapped).ok()?;
+    let known = body(known.root_element().first_element_child()?)?;
+    let modeled = |namespace: Option<&str>, name: &str| {
+        (namespace == Some(PAPP) && ORDER.starts_with(name))
+            || known
+                .attributes()
+                .any(|attribute| attribute.namespace() == namespace && attribute.name() == name)
+            || known.children().any(|child| {
+                child.tag_name().namespace() == namespace && child.tag_name().name() == name
+            })
+    };
+    let old = body(old)?;
+    let attributes: String = old
+        .attributes()
+        .filter(|attribute| !modeled(attribute.namespace(), attribute.name()))
+        .map(|attribute| format!(" {}", &source[attribute.range()]))
+        .collect();
+    let children: String = old
+        .children()
+        .filter(|child| child.is_element())
+        .filter(|child| !modeled(child.tag_name().namespace(), child.tag_name().name()))
+        .map(|child| format!("{}\n", &source[child.range()]))
+        .collect();
+    let open = fresh.find("Description")?;
+    let tag = open + start_tag_end(&fresh[open..]).ok()? - 1;
+    let close = fresh
+        .rfind("</rdf:Description>")
+        .filter(|close| *close > tag)?;
+    Some(format!(
+        "{}{attributes}{}{children}{}",
+        &fresh[..tag],
+        &fresh[tag..close],
+        &fresh[close..]
+    ))
 }
 
 pub(super) fn changes(
@@ -280,8 +338,37 @@ fn rewritten(
             (!text.is_empty()).then_some((at..at, text))
         };
         let read_as: Vec<Option<AdjustmentModel>> = held.ours.iter().map(entry_of).collect();
+        let reference = |entry: &AdjustmentModel| {
+            let alone = (family.serialize)(entry, child_indent);
+            written(&alone, family.containers[held.slot]).map(|(_, text)| text.to_owned())
+        };
+        // Each correction written anew takes the unmodeled fields of the dropped one it
+        // is an edit of, the first in the same run that kept its place or its settings.
+        let heirs = |run: Range<usize>, fresh: &mut Vec<&Wanted>| -> Vec<String> {
+            let mut left: Vec<usize> = run.collect();
+            fresh
+                .drain(..)
+                .map(|wanted| {
+                    let found = left.iter().position(|&at| {
+                        read_as[at]
+                            .as_ref()
+                            .is_some_and(|read| (family.kin)(read, &wanted.entry))
+                    });
+                    found
+                        .map(|found| left.remove(found))
+                        .and_then(|at| {
+                            let item = sequence
+                                .children()
+                                .find(|child| child.range() == held.ours[at])?;
+                            let reference = reference(read_as[at].as_ref()?)?;
+                            inheriting(source, item, &reference, &wanted.correction)
+                        })
+                        .unwrap_or_else(|| wanted.correction.clone())
+                })
+                .collect()
+        };
         let mut next = 0;
-        let mut fresh = Vec::new();
+        let mut fresh: Vec<&Wanted> = Vec::new();
         for wanted in wanted {
             let found = read_as[next..].iter().position(|read| {
                 read.as_ref()
@@ -299,20 +386,22 @@ fn rewritten(
                 Some((next + ahead, text))
             });
             let Some((at, text)) = kept else {
-                fresh.push(wanted.correction.clone());
+                fresh.push(wanted);
                 continue;
             };
             let dropped = held.ours[next..at].iter();
             edits.extend(
                 dropped.map(|item| (with_leading_space(source, item.clone()), String::new())),
             );
-            edits.extend(insert(held.ours[at].start, &mut fresh));
+            let mut written = heirs(next..at, &mut fresh);
+            edits.extend(insert(held.ours[at].start, &mut written));
             edits.extend(text.map(|text| (held.ours[at].clone(), text)));
             next = at + 1;
         }
         let dropped = held.ours[next..].iter();
         edits.extend(dropped.map(|item| (with_leading_space(source, item.clone()), String::new())));
-        edits.extend(insert(close, &mut fresh));
+        let mut written = heirs(next..held.ours.len(), &mut fresh);
+        edits.extend(insert(close, &mut written));
     }
     let added = family
         .containers

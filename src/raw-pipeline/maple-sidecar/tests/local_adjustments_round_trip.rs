@@ -209,10 +209,33 @@ fn a_field_maple_does_not_model_survives_edits_to_the_other_masks() {
     doc.model.local_adjustments[1].adjustments.exposure = Some(-1.0);
     store.save(&doc).unwrap();
     let xml = std::fs::read_to_string(&path).unwrap();
-    assert!(!xml.contains(MOIRE), "an edited correction is written anew");
-    let (_, reopened) = SidecarStore::open_sidecar(path).unwrap();
+    assert!(xml.contains(MOIRE), "got: {xml}");
+    assert!(xml.contains("crs:LocalExposure2012=\"-1"), "got: {xml}");
+    assert_eq!(
+        xml.matches("papp:LayerOrder=\"1\"").count(),
+        1,
+        "got: {xml}"
+    );
+    let (mut store, mut reopened) = SidecarStore::open_sidecar(path.clone()).unwrap();
     assert_eq!(
         reopened.model.local_adjustments,
         doc.model.local_adjustments
+    );
+
+    reopened.model.local_adjustments.remove(1);
+    reopened
+        .model
+        .local_adjustments
+        .push(LocalAdjustment::linear(
+            point(0.1, 0.1),
+            point(0.9, 0.9),
+            layers()[0].adjustments.clone(),
+        ));
+    store.save(&reopened).unwrap();
+    let xml = std::fs::read_to_string(&path).unwrap();
+    assert!(xml.contains("<crs:GradientBasedCorrections>"), "got: {xml}");
+    assert!(
+        !xml.contains(MOIRE),
+        "a new mask takes nothing from a deleted one"
     );
 }
