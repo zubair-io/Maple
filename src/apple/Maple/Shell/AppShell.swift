@@ -475,6 +475,10 @@ struct AppShell: View {
       // we then skip restoreLastSource() so the harness gets a
       // known empty starting state.
       #if DEBUG
+        if await loadDesignAuditStateIfPresent() {
+          hasRestoredInitialSource = true
+          return
+        }
         if await loadUITestFixtureIfPresent() {
           guard !Task.isCancelled else { return }
           hasRestoredInitialSource = true
