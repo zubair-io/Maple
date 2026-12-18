@@ -437,11 +437,7 @@ impl Browser {
                             .font_weight(FontWeight::SEMIBOLD)
                             .child(eyebrow("Tonal zone weights")),
                     )
-                    .child(
-                        div()
-                            .font_family("Menlo")
-                            .child(format!("Sh {shadow:.2} · Hi {highlight:.2}")),
-                    ),
+                    .child(div().child(format!("Sh {shadow:.2} · Hi {highlight:.2}"))),
             )
             .child(
                 div()

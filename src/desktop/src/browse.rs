@@ -140,9 +140,8 @@ impl Browser {
             .child(icon("photo_library", 36.0, theme.ink_muted))
             .child(
                 div()
-                    .font_family("Merriweather")
-                    .font_weight(gpui::FontWeight::BOLD)
-                    .text_size(px(17.0))
+                    .font_weight(gpui::FontWeight::LIGHT)
+                    .text_size(px(f32::from(crate::theme::type_role("title").size)))
                     .child("No assets yet"),
             )
             .child(
@@ -187,7 +186,6 @@ impl Browser {
                 .id("error-retry")
                 .role(Role::Button)
                 .aria_label("Retry")
-                .font_family(".SystemUIFont")
                 .text_size(px(11.0))
                 .text_color(theme.marker)
                 .cursor_pointer()
@@ -218,7 +216,6 @@ impl Browser {
                                 .flex_1()
                                 .min_w_0()
                                 .line_clamp(2)
-                                .font_family(".SystemUIFont")
                                 .text_size(px(11.0))
                                 .text_color(theme.error_text)
                                 .child(error),

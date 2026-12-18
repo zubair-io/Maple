@@ -32,7 +32,6 @@ pub(crate) fn pill(
             .flex()
             .items_center()
             .rounded_full()
-            .font_family(".SystemUIFont")
             .text_size(px(11.0))
             .font_weight(gpui::FontWeight::BOLD)
             .cursor_pointer()

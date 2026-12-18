@@ -23,7 +23,7 @@ const FONTS: [&[u8]; 4] = [
     include_bytes!("../../apple/Maple/Resources/Fonts/Lato-Regular.ttf"),
     include_bytes!("../../apple/Maple/Resources/Fonts/Lato-Light.ttf"),
     include_bytes!("../../apple/Maple/Resources/Fonts/Lato-Bold.ttf"),
-    include_bytes!("../../apple/Maple/Resources/Fonts/Merriweather-Bold.ttf"),
+    include_bytes!("../../apple/Maple/Resources/Fonts/Lato-Black.ttf"),
 ];
 const DEFAULT_SCROLL_SPEED: f32 = 3000.0;
 
@@ -98,7 +98,7 @@ fn main() {
         .run(move |cx: &mut App| {
             let fonts = FONTS.iter().map(|font| Cow::Borrowed(*font)).collect();
             if let Err(error) = cx.text_system().add_fonts(fonts) {
-                diag::log(format!("could not load Lato and Merriweather: {error}"));
+                diag::log(format!("could not load Lato: {error}"));
             }
             commands::bind_keys(cx);
             if cfg!(target_os = "macos") {
