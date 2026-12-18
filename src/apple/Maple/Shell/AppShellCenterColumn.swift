@@ -258,6 +258,7 @@ struct AppShellCenterColumn: View {
             onEditMetadata: onEditMetadata,
             onBatchRename: onBatchRename,
             onExportRecipes: onExportRecipes,
+            header: browseHeader,
             onTrashAssets: onTrashAssets,
             clipboard: clipboard
           )

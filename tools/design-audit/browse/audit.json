@@ -10,10 +10,20 @@
           "status": "differs",
           "differences": [
             {
-              "what": "No signpost. The design opens with the folder's name in Lato Light 64 (\"Lisbon in March\") and \"20 photos · 995 MB\" beside it; the app shows no title over the grid."
+              "what": "No signpost. The design opens with the folder's name in Lato Light 40 (\"Lisbon in March\") and \"20 photos · 995 MB\" beside it in quiet ink, over a hairline; the app showed no title over the grid.",
+              "status": "fixed",
+              "note": "Run 2: the title row shows the name in Lato Light 40, the photo count and the size of the files (5 MB here, because the fixture holds small JPEGs)."
             },
             {
-              "what": "Title-row actions. The design has Add, Select, View (grid or list), Inspect and More at the trailing end of the title row; the app has three round buttons (collapse, select, panorama) at the leading edge."
+              "what": "Title-row actions. The design has Add, Select, View (grid or list), Inspect and More at the trailing end of the title row; the app has three round buttons (collapse, select, panorama) at the leading edge.",
+              "status": "fixed",
+              "note": "Run 2: Select, View and More moved from the window toolbar to round buttons at the end of the title row. Add and Inspect are listed below."
+            },
+            {
+              "what": "Add. The design starts the title row's buttons with Add (a new folder or an import); the app has no Add there."
+            },
+            {
+              "what": "Inspect. The design has an Inspect button (I) in the title row; the app has no Inspect panel yet (see screens 08 and 09)."
             },
             {
               "what": "Filter row. The design has a filter field (\"Filter Lisbon in March\", ⌘F), a scope chip (\"This folder\") and quiet facet chips: Rating, Flag, Label, Kind, Edits, Camera. The app has five filled pills: All, Picks, Rejected, 4+ stars, Edited."
@@ -45,7 +55,12 @@
           "status": "differs",
           "differences": [
             {
-              "what": "No signpost. The design shows \"2026\" with \"3 folders · 29 photos inside\"; the app shows no title."
+              "what": "No signpost. The design shows \"2026\" with \"3 folders · 29 photos inside\"; the app shows no title.",
+              "status": "fixed",
+              "note": "Run 2: the title row shows \"2026\" and \"3 folders\"."
+            },
+            {
+              "what": "Photos inside. The design counts the photos in the folders below (\"29 photos inside\"); the app counts only the folders."
             },
             {
               "what": "No filter row. The design keeps the filter field and chips over a folder of folders; the app shows only its top buttons."

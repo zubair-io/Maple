@@ -211,6 +211,11 @@ public struct BrowseGrid: View {
     let visibleIDs = Set(visibleAssets.map(\.id))
     let floatingHeader = activeHeader
     return VStack(spacing: 0) {
+      #if os(macOS)
+        if let header {
+          BrowseSignpost(model: header, vm: vm, shownCount: visibleAssets.count)
+        }
+      #endif
       if floatingHeader == nil {
         filterBar(matchingCount: visibleAssets.count, axis: .vertical)
           .padding(.vertical, 8)
@@ -315,6 +320,9 @@ public struct BrowseGrid: View {
     }
     #if os(iOS)
       .toolbar(floatingHeader != nil ? .hidden : .automatic, for: .navigationBar)
+    #else
+      // The title row sits in the empty title-bar band, as the design's signpost does.
+      .ignoresSafeArea(.container, edges: header != nil ? .top : [])
     #endif
     .sheet(item: $adjustmentDraft) { draft in
       AdjustmentGroupPickerSheet(

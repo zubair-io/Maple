@@ -46,6 +46,15 @@ extension AppShell {
     #endif
   }
 
+  /// The Mac Browse title row carries Select, View and Settings (#6699).
+  private var browseTitleRowOwnsControls: Bool {
+    #if os(macOS)
+      true
+    #else
+      false
+    #endif
+  }
+
   @ToolbarContentBuilder
   var browseToolbarContent: some ToolbarContent {
     AppShellToolbar(
@@ -54,7 +63,7 @@ extension AppShell {
       // browse control (fill/fit, select) and Settings (#815, #4326; Fast
       // Preview §1). Both surfaces also hide the toolbar itself on Mac/iPad
       // to run the photo to the top edge (#5435).
-      isEditing: mode == .editing || mode == .preview,
+      isEditing: mode == .editing || mode == .preview || browseTitleRowOwnsControls,
       isCompact: isCompactShell,
       browseDisplayMode: $browseDisplayMode,
       onSettings: { showAppSettings() },
