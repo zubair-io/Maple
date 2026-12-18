@@ -15,8 +15,8 @@
 // `LibraryGrid` can render the same overlay — it was `private` here, and
 // phone consequently had no empty state at all.
 
-import MapleLibrary
 import MapleCanvasUI
+import MapleLibrary
 import MapleTheme
 import MapleUI
 import SwiftUI
@@ -171,7 +171,9 @@ public struct BrowseGrid: View {
     onDropAssetsOnFolder: ((URL, Data, Set<AssetRef.ID>?, Bool) -> Void)? = nil,
     onOpenEditor: ((AssetRef) -> Void)? = nil,
     onPrimeVisibleCell: ((AssetRef) async -> Void)? = nil,
-    onReadGridFilterMetadata: (@MainActor @Sendable (AssetRef) async throws -> GridFilterMetadata)? = nil,
+    onReadGridFilterMetadata: (
+      @MainActor @Sendable (AssetRef) async throws -> GridFilterMetadata
+    )? = nil,
     onMergePanorama: (() -> Void)? = nil,
     onEditMetadata: (() -> Void)? = nil,
     onBatchRename: (() -> Void)? = nil,
@@ -442,6 +444,25 @@ public struct BrowseGrid: View {
 
   /// Desktop badge overlays for one asset, derived from `sessions[asset.id]`.
   /// Matches the original LibraryCell `.desktop` badge derivation exactly.
+  var gridSelection: Set<AssetRef.ID> {
+    vm.isSelecting ? vm.selectedIDs : (vm.selectedID.map { Set([$0]) } ?? [])
+  }
+
+  /// A tile dragged from inside a larger selection carries the whole
+  /// selection; photos are resolved once, when the drag starts.
+  func dragPayload(for asset: AssetRef, visibleIDs: Set<AssetRef.ID>) -> DraggedAssetPayload {
+    let active =
+      vm.isSelecting
+      ? vm.selectedIDs.intersection(visibleIDs)
+      : (vm.selectedID.flatMap { visibleIDs.contains($0) ? Set([$0]) : nil } ?? [])
+    guard active.contains(asset.id), active.count > 1 else {
+      return DraggedAssetPayload(ids: [asset.id], resolveAssets: { [asset] })
+    }
+    return DraggedAssetPayload(ids: Array(active)) {
+      vm.assets.filter { active.contains($0.id) }
+    }
+  }
+
   func desktopOverlays(for asset: AssetRef) -> GridCellOverlays {
     let session = sessions[asset.id] ?? sessionBuffer.session(for: asset.id)
     let cullFlag = session?.culling.flag ?? .none

@@ -21,23 +21,7 @@ struct BrowseViewMenu: View {
       row("Fit inside the tile", id: "fit", isCurrent: displayMode.wrappedValue == .fit) {
         displayMode.wrappedValue = .fit
       }
-      divider
-      heading("Group by")
-      ForEach(BrowseArrangement.Grouping.allCases, id: \.self) { grouping in
-        row(
-          Self.name(of: grouping), id: "group-\(grouping.rawValue)",
-          isCurrent: arrangement.grouping == grouping
-        ) { vm.setArrangement(arrangement.grouping(by: grouping)) }
-      }
-      divider
-      heading("Sort by")
-      ForEach(BrowseArrangement.Sort.allCases, id: \.self) { sort in
-        row(
-          Self.name(of: sort), id: "sort-\(sort.rawValue)",
-          isCurrent: arrangement.sort == sort,
-          trailing: arrangement.sort == sort ? (arrangement.ascending ? "Up" : "Down") : nil
-        ) { vm.setArrangement(arrangement.sorting(by: sort)) }
-      }
+      if vm.arrangesGrid { arrangementRows(arrangement) }
       divider
       heading("Size")
       ForEach(BrowseArrangement.TileSize.allCases, id: \.self) { size in
@@ -47,11 +31,36 @@ struct BrowseViewMenu: View {
         ) { vm.setArrangement(arrangement.sized(size)) }
       }
       divider
-      heading("Kept for \(placeName)")
+      Text("Kept for \(placeName)")
+        .font(MuiTokens.airportFont(AirportTokens.Typography.callout))
+        .foregroundStyle(MuiTokens.textMuted)
+        .padding(.horizontal, AirportTokens.space[3])
+        .padding(.vertical, AirportTokens.space[1])
     }
     .padding(.vertical, AirportTokens.space[3])
     .frame(minWidth: AirportTokens.space[7] * 3 + AirportTokens.space[5])
     .background(MuiTokens.surface)
+  }
+
+  @ViewBuilder
+  private func arrangementRows(_ arrangement: BrowseArrangement) -> some View {
+    divider
+    heading("Group by")
+    ForEach(BrowseArrangement.Grouping.allCases, id: \.self) { grouping in
+      row(
+        Self.name(of: grouping), id: "group-\(grouping.rawValue)",
+        isCurrent: arrangement.grouping == grouping
+      ) { vm.setArrangement(arrangement.grouping(by: grouping)) }
+    }
+    divider
+    heading("Sort by")
+    ForEach(BrowseArrangement.Sort.allCases, id: \.self) { sort in
+      row(
+        Self.name(of: sort), id: "sort-\(sort.rawValue)",
+        isCurrent: arrangement.sort == sort,
+        trailing: arrangement.sort == sort ? (arrangement.ascending ? "Up" : "Down") : nil
+      ) { vm.setArrangement(arrangement.sorting(by: sort)) }
+    }
   }
 
   private var divider: some View {

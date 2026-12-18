@@ -66,7 +66,6 @@ extension BrowseArrangement {
     let bytes: Int64
     let changed: Int64?
     let camera: String
-    let pick: Bool
   }
 
   struct Placed: Decodable, Equatable {
@@ -74,7 +73,6 @@ extension BrowseArrangement {
       let key: String
       let start: Int
       let count: Int
-      let picks: Int
     }
 
     let order: [Int]

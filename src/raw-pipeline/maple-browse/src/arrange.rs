@@ -45,7 +45,7 @@ impl GroupBy {
 }
 
 /// What ordering and grouping know about one photo. `day` is the capture
-/// day in the viewer's time zone (`2026-03-07`), empty when unknown.
+/// day as the shell reads it (`2026-03-07`), empty when unknown.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ArrangeFacts {
     pub name: String,
@@ -55,7 +55,6 @@ pub struct ArrangeFacts {
     pub bytes: u64,
     pub changed: Option<i64>,
     pub camera: String,
-    pub pick: bool,
 }
 
 /// One folding group: its key (a day or a camera; empty for photos with
@@ -65,7 +64,6 @@ pub struct Group {
     pub key: String,
     pub start: usize,
     pub count: usize,
-    pub picks: usize,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -108,9 +106,12 @@ pub fn natural_cmp(a: &str, b: &str) -> Ordering {
     }
 }
 
-fn by_key(sort: SortKey, a: &ArrangeFacts, b: &ArrangeFacts) -> Ordering {
+/// Compares by the sort key in the chosen direction; a photo missing the
+/// key (no capture date, never edited) stays last either way.
+fn by_key(sort: SortKey, ascending: bool, a: &ArrangeFacts, b: &ArrangeFacts) -> Ordering {
+    let directed = |o: Ordering| if ascending { o } else { o.reverse() };
     let missing_last = |x: Option<i64>, y: Option<i64>| match (x, y) {
-        (Some(x), Some(y)) => x.cmp(&y),
+        (Some(x), Some(y)) => directed(x.cmp(&y)),
         (Some(_), None) => Ordering::Less,
         (None, Some(_)) => Ordering::Greater,
         (None, None) => Ordering::Equal,
@@ -118,8 +119,8 @@ fn by_key(sort: SortKey, a: &ArrangeFacts, b: &ArrangeFacts) -> Ordering {
     match sort {
         SortKey::Captured => missing_last(a.captured, b.captured),
         SortKey::Name => Ordering::Equal,
-        SortKey::Rating => a.stars.cmp(&b.stars),
-        SortKey::Size => a.bytes.cmp(&b.bytes),
+        SortKey::Rating => directed(a.stars.cmp(&b.stars)),
+        SortKey::Size => directed(a.bytes.cmp(&b.bytes)),
         SortKey::Changed => missing_last(a.changed, b.changed),
     }
 }
@@ -156,7 +157,7 @@ pub fn arrange(
         indexes.sort_by(|&i, &j| {
             let (a, b) = (&photos[i], &photos[j]);
             group_order(group_key(group, a), group_key(group, b))
-                .then_with(|| directed(by_key(sort, a, b)))
+                .then_with(|| by_key(sort, ascending, a, b))
                 .then_with(|| directed(natural_cmp(&a.name, &b.name)))
                 .then_with(|| i.cmp(&j))
         });
@@ -169,18 +170,13 @@ pub fn arrange(
             .iter()
             .enumerate()
             .fold(Vec::<Group>::new(), |mut groups, (at, &index)| {
-                let photo = &photos[index];
-                let key = group_key(group, photo);
+                let key = group_key(group, &photos[index]);
                 match groups.last_mut() {
-                    Some(last) if last.key == key => {
-                        last.count += 1;
-                        last.picks += usize::from(photo.pick);
-                    }
+                    Some(last) if last.key == key => last.count += 1,
                     _ => groups.push(Group {
                         key: key.to_string(),
                         start: at,
                         count: 1,
-                        picks: usize::from(photo.pick),
                     }),
                 }
                 groups

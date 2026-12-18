@@ -10,7 +10,6 @@ fn photo(name: &str, captured: Option<i64>, day: &str, stars: u8, camera: &str) 
         bytes: u64::from(stars) * 10,
         changed: None,
         camera: camera.into(),
-        pick: stars >= 4,
     }
 }
 
@@ -42,18 +41,14 @@ fn days_follow_capture_time_with_undated_last() {
         names(&photos, &up.order),
         ["IMG_9.JPG", "DJI_1.DNG", "IMG_10.JPG", "scan.tif"]
     );
-    let keys: Vec<(&str, usize, usize, usize)> = up
+    let keys: Vec<(&str, usize, usize)> = up
         .groups
         .iter()
-        .map(|g| (g.key.as_str(), g.start, g.count, g.picks))
+        .map(|g| (g.key.as_str(), g.start, g.count))
         .collect();
     assert_eq!(
         keys,
-        [
-            ("2026-03-07", 0, 2, 1),
-            ("2026-03-08", 2, 1, 1),
-            ("", 3, 1, 0)
-        ]
+        [("2026-03-07", 0, 2), ("2026-03-08", 2, 1), ("", 3, 1)]
     );
     let down = arrange(&photos, SortKey::Captured, false, GroupBy::Day);
     assert_eq!(
@@ -77,4 +72,20 @@ fn other_sorts_order_inside_each_group() {
         ["DJI_1.DNG", "IMG_9.JPG", "IMG_10.JPG", "scan.tif"]
     );
     assert!(by_name.groups.is_empty());
+}
+
+#[test]
+fn photos_missing_the_key_stay_last_either_way() {
+    let photos = library();
+    let down = arrange(&photos, SortKey::Captured, false, GroupBy::Nothing);
+    assert_eq!(names(&photos, &down.order).last().unwrap(), "scan.tif");
+    let edited: Vec<ArrangeFacts> = photos
+        .iter()
+        .map(|p| ArrangeFacts {
+            changed: (p.name == "IMG_9.JPG").then_some(50),
+            ..p.clone()
+        })
+        .collect();
+    let changed = arrange(&edited, SortKey::Changed, false, GroupBy::Nothing);
+    assert_eq!(names(&edited, &changed.order)[0], "IMG_9.JPG");
 }

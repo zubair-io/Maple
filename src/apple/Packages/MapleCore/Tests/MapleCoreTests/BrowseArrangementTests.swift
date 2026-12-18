@@ -74,4 +74,40 @@ struct BrowseArrangementTests {
     vm.currentFolderURL = URL(fileURLWithPath: "/library/Lisbon")
     #expect(vm.arrangement.size == .large)
   }
+
+  @Test("Folded days drop out of keyboard order but stay in the filmstrip")
+  func foldedPhotosLeaveTheKeyboardOrder() {
+    let vm = browse()
+    vm.toggleSection("2026-03-07")
+    #expect(vm.arrangedOrder(vm.assets, sessions: [:]).map(\.displayName) == ["IMG_10", "scan"])
+    #expect(
+      vm.arrangedOrder(vm.assets, sessions: [:], includingFolded: true).map(\.displayName)
+        == ["DJI_1", "IMG_9", "IMG_10", "scan"])
+  }
+
+  @Test("Day headers count picks once every photo's flag is known")
+  func countsPicks() {
+    let vm = browse()
+    #expect(vm.arrangedSections(vm.assets, sessions: [:]).first?.detail == "2 photos")
+    vm.gridFilterMetadata = Dictionary(
+      uniqueKeysWithValues: vm.assets.map { asset in
+        let pick = asset.displayName == "IMG_9"
+        return (
+          asset.id,
+          GridFilterMetadata(
+            culling: CullingState(stars: 3, flag: pick ? .pick : .none), hasEdits: false)
+        )
+      })
+    #expect(vm.arrangedSections(vm.assets, sessions: [:]).first?.detail == "2 photos · 1 pick")
+  }
+
+  @Test("Camera groups and rating sorts ask for sidecar facts; day groups ask for dates")
+  func asksForWhatItNeeds() {
+    let vm = browse()
+    #expect(!vm.arrangementNeedsFacts)
+    #expect(vm.arrangementNeedsDates)
+    vm.setArrangement(vm.arrangement.grouping(by: .camera).sorting(by: .name))
+    #expect(vm.arrangementNeedsFacts)
+    #expect(!vm.arrangementNeedsDates)
+  }
 }
