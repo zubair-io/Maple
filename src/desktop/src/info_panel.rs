@@ -174,6 +174,7 @@ impl Browser {
                     )
                     .child(div().flex().flex_col().gap(px(4.0)).children(grid)),
             )
+            .children(self.tag_section(cx))
     }
 }
 
