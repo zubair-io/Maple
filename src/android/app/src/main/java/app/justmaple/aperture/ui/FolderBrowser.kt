@@ -145,7 +145,8 @@ internal fun BrowseGrid(
             return@Column
         }
         if (RustGridSetting.state(context).value) {
-            RustPhotoGrid(model, directories, visible, columns, bottomInset, Modifier.weight(1f).fillMaxWidth())
+            RustPhotoGrid(model, directories, visible, columns, bottomInset, state.selected, pastedRevisions,
+                Modifier.weight(1f).fillMaxWidth())
             return@Column
         }
         BoxWithConstraints(Modifier.weight(1f)) {
