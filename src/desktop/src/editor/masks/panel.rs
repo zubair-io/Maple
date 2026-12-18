@@ -374,6 +374,7 @@ impl Browser {
                 .children(shape)
                 .children(invert)
                 .children(sliders.collect::<Vec<_>>())
+                .children(self.mask_range_rows(layer.range.is_some(), cx))
         });
         Some(
             div()
