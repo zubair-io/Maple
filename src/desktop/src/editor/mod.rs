@@ -480,6 +480,7 @@ impl Editor {
         self.grade.held = None;
         self.masks.held = None;
         self.masks.grabbed = None;
+        self.masks.brushes.drop_stroke();
         self.heal.grabbed = None;
         self.curve.release();
         self.drop_crop_gesture();
