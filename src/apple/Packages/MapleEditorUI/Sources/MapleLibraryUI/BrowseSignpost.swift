@@ -71,10 +71,11 @@ struct BrowseSignpost: View {
         Button {
           isViewMenuOpen = true
         } label: {
-          roundIcon("grid_view")
+          roundIcon(vm.arrangesGrid && vm.arrangement.layout == .list ? "view_list" : "grid_view")
         }
         .buttonStyle(.plain)
         .accessibilityLabel("View")
+        .accessibilityValue(vm.arrangesGrid && vm.arrangement.layout == .list ? "List" : "Grid")
         .accessibilityIdentifier("browse-view-menu")
         .popover(isPresented: $isViewMenuOpen, arrowEdge: .bottom) {
           BrowseViewMenu(vm: vm, displayMode: mode, placeName: model.title)

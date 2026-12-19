@@ -17,14 +17,16 @@
     let open: String?
     let edit: String?
     let query: String?
+    /// "list" for the List; any other screen is put back to the grid.
+    let view: String?
     /// Keys of the screen's state this hook can't put the app into yet.
     let unsupported: [String]
 
     private static let supportedKeys: Set<String> = [
-      "folder", "select", "selecting", "open", "edit", "query",
+      "folder", "select", "selecting", "open", "edit", "query", "view",
     ]
 
-    private enum Keys: String, CodingKey { case folder, select, selecting, open, edit, query }
+    private enum Keys: String, CodingKey { case folder, select, selecting, open, edit, query, view }
 
     init(from decoder: Decoder) throws {
       let c = try decoder.container(keyedBy: Keys.self)
@@ -34,12 +36,13 @@
       open = try c.decodeIfPresent(String.self, forKey: .open)
       edit = try c.decodeIfPresent(String.self, forKey: .edit)
       query = try c.decodeIfPresent(String.self, forKey: .query)
+      view = try c.decodeIfPresent(String.self, forKey: .view)
       unsupported = []
     }
 
     private init(_ s: Self, unsupported: [String]) {
-      (folder, select, selecting, open, edit, query) = (
-        s.folder, s.select, s.selecting, s.open, s.edit, s.query
+      (folder, select, selecting, open, edit, query, view) = (
+        s.folder, s.select, s.selecting, s.open, s.edit, s.query, s.view
       )
       self.unsupported = unsupported
     }
@@ -100,6 +103,8 @@
       let named = (state.select ?? []) + [state.open, state.edit].compactMap { $0 }
       let missing = named.filter { assetsByStem[$0] == nil }.map { "no photo named \($0)" }
       browseVM.setQuery(state.query ?? "", remember: false)
+      browseVM.setArrangement(
+        browseVM.arrangement.laidOut(as: state.view == "list" ? .list : .grid))
       let stems = Set(state.select ?? [])
       if state.selecting == true || stems.count > 1 { browseVM.enterSelectMode() }
       if !stems.isEmpty {
