@@ -16,9 +16,9 @@ public struct BrowseListRow: Equatable, Sendable {
 }
 
 extension BrowseViewModel {
-  /// `asset`'s row, from the open session's culling when it has one and the
-  /// facts already read otherwise; it touches no file, since every visible
-  /// row is read on each redraw.
+  /// `asset`'s row, from the open session's culling and edits when it has
+  /// one and the facts already read otherwise. Every visible row is read
+  /// on each redraw, so it reads no file beyond an open photo's sidecar.
   public func listRow(for asset: AssetRef, sessions: [AssetRef.ID: EditSession]) -> BrowseListRow {
     let session = sessions[asset.id].flatMap { $0.hasLoadedSidecar ? $0 : nil }
     let metadata = gridFilterMetadata[asset.id]
@@ -28,7 +28,8 @@ extension BrowseViewModel {
       kind: Self.kindWord(of: asset),
       flag: culling.flag,
       stars: culling.stars,
-      edited: (metadata?.hasEdits ?? false) || listingFileFacts[asset.id]?.changed != nil,
+      edited: (metadata?.hasEdits ?? false) || sessions[asset.id]?.asset.hasEdits == true
+        || listingFileFacts[asset.id]?.changed != nil,
       changed: listingFileFacts[asset.id]?.changed.map(Self.changedDay) ?? "")
   }
 
