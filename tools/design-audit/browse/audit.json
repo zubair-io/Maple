@@ -198,16 +198,21 @@
           ]
         },
         "11-photo-full": {
-          "status": "differs",
+          "status": "close",
           "differences": [
             {
-              "what": "Full screen. The design shows the photo edge to edge with no sidebar; the app keeps the sidebar and opens the Info panel beside the photo."
+              "what": "Airport 5.4 replaced this screen's design (Sketch page 7, Maple only, Viewer). The photo fills the window, uncropped, with only a round Close at the top right. A bar lies over its foot on a dark gradient: the title in Lato Light 40 with a mono camera line, the folder's filmstrip with a tall white-ringed current frame, five stars and a white Edit pill. The app had a floating header (back, filename, Edit, Info), a filmstrip rail down the left and the Info inspector open on the right.",
+              "status": "fixed",
+              "note": "Run 11 (#6749, PR 6751): the Mac Preview now draws the 5.4 bar. Return opens the editor, Escape closes, ⌘I opens Info, which starts closed."
             },
             {
-              "what": "Chrome. The design has the file name in a chip at the top left (\"DSCF4127.RAF\") and a Close circle at the top right over a small rail with Info, More and Edit; the app has a Back chevron, a centred name pill without the extension, and Edit and Info buttons."
+              "what": "Title. The design's title is the photo's name (\"Ferry building\"); the app shows the file name (\"DSCF4127\"), because photos have no titles yet."
             },
             {
-              "what": "Filmstrip. The design runs it along the bottom, centred, with the current photo 1.5× wide and underlined; the app runs it down the leading edge."
+              "what": "Narrow windows. Below 1100 pt the design's title is 32 pt; the app uses the 28 pt title token. Below 760 pt the design moves the stars and Edit to a third row; the app doesn't."
+            },
+            {
+              "what": "Small styling. The camera line is 13 pt mono in the app against 12 pt in the design; the frames and Edit have no hover state."
             }
           ]
         },
