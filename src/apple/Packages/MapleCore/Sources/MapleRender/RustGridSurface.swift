@@ -63,6 +63,13 @@ public final class RustGridSurface {
     set { maple_grid_set_scroll(handle, Float(newValue)) }
   }
 
+  /// Follows a native scroller's offset. Past either end, during an elastic
+  /// bounce, the grid stays clamped and draws its tiles pulled by the rest.
+  public func follow(scrollerOffset offset: CGFloat) {
+    scroll = offset
+    maple_grid_set_overscroll(handle, Float(offset - scroll))
+  }
+
   public var contentHeight: CGFloat { CGFloat(maple_grid_content_height(handle)) }
 
   /// The next item index to decode, best first, or `nil` when nothing is wanted.

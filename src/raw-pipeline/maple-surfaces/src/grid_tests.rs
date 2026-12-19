@@ -228,3 +228,36 @@ fn a_reloaded_tile_is_asked_for_again() {
     assert_eq!(grid.next_request(), Some(first));
     assert_eq!(instances(&grid)[first as usize].kind, KIND_LOADING);
 }
+
+#[test]
+fn overscroll_moves_the_drawn_tiles_but_not_the_loading() {
+    let mut grid = grid(1_000);
+    let resting = instances(&grid);
+    let wanted = grid.shown_items();
+    grid.set_overscroll(-40.0);
+    let pulled = instances(&grid);
+    assert_eq!(grid.scroll(), 0.0);
+    assert_eq!(grid.shown_items(), wanted);
+    for (rest, pull) in resting.iter().zip(&pulled) {
+        assert_eq!(pull.rect[1] - rest.rect[1], 40.0 * grid.scale());
+    }
+}
+
+#[test]
+fn a_bad_overscroll_draws_at_rest() {
+    let mut grid = grid(10);
+    grid.set_overscroll(f32::NAN);
+    assert_eq!(grid.overscroll(), 0.0);
+}
+
+#[test]
+fn a_click_during_a_bounce_picks_the_tile_drawn_there() {
+    let mut grid = grid(1_000);
+    grid.set_overscroll(-40.0);
+    let first = instances(&grid)[0].rect;
+    let (x, y) = (
+        (first[0] + first[2] / 2.0) / grid.scale(),
+        (first[1] + first[3]) / grid.scale() - 5.0,
+    );
+    assert_eq!(grid.click(x, y), Some(0));
+}
