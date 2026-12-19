@@ -3,15 +3,15 @@ import Foundation
 /// The Browse title row's count line (#6699), computed here so the view
 /// only draws it.
 extension BrowseViewModel {
-  /// "3 folders · 20 photos · 5 MB", or "12 of 20 photos" while a filter
-  /// hides some.
+  /// "3 folders · 20 photos · 5 MB", "12 of 20 photos" while a filter
+  /// hides some, or "No match in 20 photos" when it hides them all.
   public func summaryLine(shownCount: Int) -> String {
     let total = assets.count
     let folders = isSelecting ? 0 : subfolders.count
+    let all = Self.plural(total, "photo", "photos")
     let photos =
       shownCount == total
-      ? Self.plural(total, "photo", "photos")
-      : "\(shownCount) of \(Self.plural(total, "photo", "photos"))"
+      ? all : shownCount == 0 ? "No match in \(all)" : "\(shownCount) of \(all)"
     let size = listingByteTotal.map {
       ByteCountFormatter.string(fromByteCount: $0, countStyle: .file)
     }

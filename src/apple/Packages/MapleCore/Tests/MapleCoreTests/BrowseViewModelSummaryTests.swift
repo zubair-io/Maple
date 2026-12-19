@@ -34,6 +34,7 @@ final class BrowseViewModelSummaryTests: XCTestCase {
     browse.assets = try folder(with: [10, 10, 10])
 
     XCTAssertEqual(browse.summaryLine(shownCount: 1), "1 of 3 photos")
+    XCTAssertEqual(browse.summaryLine(shownCount: 0), "No match in 3 photos")
   }
 
   func testAFolderOfFoldersOnlyCountsItsFolders() {
