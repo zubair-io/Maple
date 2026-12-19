@@ -13,6 +13,7 @@ struct BrowseFilterRow: View {
   let readMetadata: @MainActor @Sendable (AssetRef) async throws -> GridFilterMetadata
   let matchingCount: Int
   let placeName: String
+  let reload: (URL) -> Void
   @State private var text = ""
   @State private var openFacet: BrowseQuery.Facet?
   @FocusState private var isFieldFocused: Bool
@@ -50,7 +51,8 @@ struct BrowseFilterRow: View {
           }
           .accessibilityIdentifier("browse-query-field")
         if vm.offersSearchScope {
-          BrowseScopeChip(vm: vm, placeName: placeName, readMetadata: readMetadata)
+          BrowseScopeChip(
+            vm: vm, placeName: placeName, readMetadata: readMetadata, reload: reload)
         }
         Rectangle().fill(MuiTokens.border).frame(width: 1, height: AirportTokens.space[4])
         HStack(spacing: 0) {
@@ -289,6 +291,16 @@ enum BrowseFacetNames {
 }
 
 extension BrowseGrid {
+  /// Reloads `folder` through the host's navigation, so its caches and open
+  /// sessions follow a scope change; a grid with no host reloads itself.
+  func reloadFolder(_ folder: URL) {
+    if let onNavigateFolder {
+      onNavigateFolder(folder)
+    } else {
+      Task { await vm.loadFolder(url: folder) }
+    }
+  }
+
   /// The Mac title row's filter row where the design has one; elsewhere the
   /// Show-row chips.
   @ViewBuilder
@@ -300,7 +312,7 @@ extension BrowseGrid {
       if header != nil {
         BrowseFilterRow(
           vm: vm, sessions: sessions, readMetadata: read, matchingCount: matchingCount,
-          placeName: header?.title ?? "this folder"
+          placeName: header?.title ?? "this folder", reload: reloadFolder
         )
         .background(MuiTokens.bg.padding(.vertical, -AirportTokens.space[1]))
       } else {

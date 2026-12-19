@@ -274,7 +274,8 @@ public struct BrowseGrid: View {
                 .background(MapleTokens.bg)
             } else if let header, showsNoMatch(visibleAssets: visibleAssets) {
               BrowseNoMatch(
-                vm: vm, placeName: header.title, readMetadata: onReadGridFilterMetadata
+                vm: vm, placeName: header.title, readMetadata: onReadGridFilterMetadata,
+                reload: reloadFolder
               )
               .background(MapleTokens.bg)
             }
@@ -428,8 +429,11 @@ public struct BrowseGrid: View {
         }
       }
       if showsFolderTiles, queryHidesAll(visibleAssets), let header {
-        BrowseNoMatch(vm: vm, placeName: header.title, readMetadata: onReadGridFilterMetadata)
-          .padding(.horizontal, -AirportTokens.space[5])
+        BrowseNoMatch(
+          vm: vm, placeName: header.title, readMetadata: onReadGridFilterMetadata,
+          reload: reloadFolder
+        )
+        .padding(.horizontal, -AirportTokens.space[5])
       } else {
         arrangedGrid(visibleAssets: visibleAssets, visibleIDs: visibleIDs)
       }

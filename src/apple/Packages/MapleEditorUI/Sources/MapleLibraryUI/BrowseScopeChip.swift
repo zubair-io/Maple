@@ -9,16 +9,19 @@ struct BrowseScopeChip: View {
   let vm: BrowseViewModel
   let placeName: String
   let readMetadata: @MainActor @Sendable (AssetRef) async throws -> GridFilterMetadata
+  /// Reloads the folder through the host once the scope changes.
+  let reload: (URL) -> Void
   @State private var isOpen = false
+  private let quiet = MuiTokens.textMain.opacity(AirportTokens.ink3)
 
   var body: some View {
     Button {
       isOpen = true
     } label: {
       HStack(spacing: AirportTokens.space[0]) {
-        MuiIcon(name: "folder", size: .xs)
+        MuiIcon(name: "folder", size: .xs).foregroundStyle(quiet)
         Text(BrowseScopeNames.chip(vm.searchScope))
-        MuiIcon(name: "expand_more", size: .xs)
+        MuiIcon(name: "expand_more", size: .xs).foregroundStyle(quiet)
       }
       .font(MuiTokens.airportFont(AirportTokens.Typography.callout))
       .foregroundStyle(MuiTokens.textMain)
@@ -28,13 +31,16 @@ struct BrowseScopeChip: View {
     }
     .buttonStyle(.plain)
     .accessibilityLabel("Look in: \(BrowseScopeNames.chip(vm.searchScope))")
+    .accessibilityHint("Opens a menu")
     .accessibilityIdentifier("browse-scope")
     .popover(isPresented: $isOpen, arrowEdge: .bottom) {
       BrowseScopeMenu(vm: vm, placeName: placeName) { picked in
         isOpen = false
-        Task { await vm.setSearchScope(picked) }
+        vm.chooseSearchScope(picked).map(reload)
       }
       .task(id: vm.searchScopeCountKey) {
+        try? await Task.sleep(for: .milliseconds(300))
+        guard !Task.isCancelled else { return }
         await vm.countSearchScopes(read: readMetadata)
       }
     }
@@ -72,12 +78,13 @@ private struct BrowseScopeMenu: View {
     } label: {
       HStack {
         Text(name)
-          .font(MuiTokens.airportFont(AirportTokens.Typography.body))
+          .font(MuiTokens.airportFont(AirportTokens.Typography.callout))
+          .fontWeight(isCurrent ? .bold : .regular)
           .foregroundStyle(MuiTokens.textMain)
         Spacer(minLength: AirportTokens.space[4])
         Text(count.map(String.init) ?? "…")
-          .font(MuiTokens.airportFont(AirportTokens.Typography.callout))
-          .foregroundStyle(MuiTokens.textMuted)
+          .font(MuiTokens.airportFont(AirportTokens.Typography.caption))
+          .foregroundStyle(MuiTokens.textMain.opacity(AirportTokens.ink3))
           .monospacedDigit()
         Circle().fill(isCurrent ? MuiTokens.marker : .clear)
           .frame(width: AirportTokens.space[1] - 2, height: AirportTokens.space[1] - 2)
