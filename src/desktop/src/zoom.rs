@@ -13,7 +13,7 @@ use std::{sync::Arc, time::Instant};
 
 use crate::{
     app::{free, Browser, Mode, Preview},
-    commands::{ActualSize, ZoomIn, ZoomOut, ZoomToFit},
+    commands::{ActualSize, ToggleInfo, ZoomIn, ZoomOut, ZoomToFit},
     pixels,
     settle::{Frame, Settle},
 };
@@ -362,7 +362,8 @@ impl Browser {
                 .on_action(cx.listener(|this, _: &ZoomIn, _, cx| this.step_tile_size(true, cx)))
                 .on_action(cx.listener(|this, _: &ZoomOut, _, cx| this.step_tile_size(false, cx)));
         }
-        root.on_action(cx.listener(|this, _: &ZoomToFit, w, cx| this.zoom_to_fit(w, cx)))
+        root.on_action(cx.listener(|this, _: &ToggleInfo, _, cx| this.toggle_info(cx)))
+            .on_action(cx.listener(|this, _: &ZoomToFit, w, cx| this.zoom_to_fit(w, cx)))
             .on_action(cx.listener(|this, _: &ActualSize, w, cx| this.zoom_to_actual(w, cx)))
             .on_action(cx.listener(|this, _: &ZoomIn, w, cx| this.zoom_in(w, cx)))
             .on_action(cx.listener(|this, _: &ZoomOut, w, cx| this.zoom_out(w, cx)))
