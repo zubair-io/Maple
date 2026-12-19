@@ -106,59 +106,44 @@ impl Browser {
     }
 
     pub(crate) fn culling_actions(&self, root: Div, cx: &mut Context<Self>) -> Div {
-        root.on_action(cx.listener(|this, _: &Rate0, _, cx| this.change(Change::Rating(0), cx)))
-            .on_action(cx.listener(|this, _: &Rate1, _, cx| this.change(Change::Rating(1), cx)))
-            .on_action(cx.listener(|this, _: &Rate2, _, cx| this.change(Change::Rating(2), cx)))
-            .on_action(cx.listener(|this, _: &Rate3, _, cx| this.change(Change::Rating(3), cx)))
-            .on_action(cx.listener(|this, _: &Rate4, _, cx| this.change(Change::Rating(4), cx)))
-            .on_action(cx.listener(|this, _: &Rate5, _, cx| this.change(Change::Rating(5), cx)))
-            .on_action(
-                cx.listener(|this, _: &Pick, _, cx| this.change(Change::Flag(Flag::Pick), cx)),
-            )
-            .on_action(
-                cx.listener(|this, _: &Reject, _, cx| this.change(Change::Flag(Flag::Reject), cx)),
-            )
-            .on_action(
-                cx.listener(|this, _: &Unflag, _, cx| {
-                    this.change(Change::Flag(Flag::Unflagged), cx)
-                }),
-            )
-            .on_action(
-                cx.listener(|this, _: &LabelRed, _, cx| this.toggle_label(ColorLabel::Red, cx)),
-            )
-            .on_action(
-                cx.listener(|this, _: &LabelOrange, _, cx| {
-                    this.toggle_label(ColorLabel::Orange, cx)
-                }),
-            )
-            .on_action(
-                cx.listener(|this, _: &LabelYellow, _, cx| {
-                    this.toggle_label(ColorLabel::Yellow, cx)
-                }),
-            )
-            .on_action(
-                cx.listener(|this, _: &LabelGreen, _, cx| this.toggle_label(ColorLabel::Green, cx)),
-            )
-            .on_action(
-                cx.listener(|this, _: &LabelBlue, _, cx| this.toggle_label(ColorLabel::Blue, cx)),
-            )
-            .on_action(
-                cx.listener(|this, _: &LabelPurple, _, cx| {
-                    this.toggle_label(ColorLabel::Purple, cx)
-                }),
-            )
-            .on_action(
-                cx.listener(|this, _: &ClearLabel, _, cx| this.change(Change::Label(None), cx)),
-            )
-            .on_action(
-                cx.listener(|this, _: &MoveToTrash, window, cx| this.trash_chosen(window, cx)),
-            )
-            .on_action(
-                cx.listener(|this, _: &RenamePhoto, window, cx| this.rename_chosen(window, cx)),
-            )
-            .on_action(
-                cx.listener(|this, _: &FilterFolder, window, cx| this.begin_search(window, cx)),
-            )
+        root.on_action(cx.listener(|this, _: &ToggleInfo, _, cx| {
+            if this.mode != Mode::Browse {
+                this.toggle_info(cx);
+            }
+        }))
+        .on_action(cx.listener(|this, _: &Rate0, _, cx| this.change(Change::Rating(0), cx)))
+        .on_action(cx.listener(|this, _: &Rate1, _, cx| this.change(Change::Rating(1), cx)))
+        .on_action(cx.listener(|this, _: &Rate2, _, cx| this.change(Change::Rating(2), cx)))
+        .on_action(cx.listener(|this, _: &Rate3, _, cx| this.change(Change::Rating(3), cx)))
+        .on_action(cx.listener(|this, _: &Rate4, _, cx| this.change(Change::Rating(4), cx)))
+        .on_action(cx.listener(|this, _: &Rate5, _, cx| this.change(Change::Rating(5), cx)))
+        .on_action(cx.listener(|this, _: &Pick, _, cx| this.change(Change::Flag(Flag::Pick), cx)))
+        .on_action(
+            cx.listener(|this, _: &Reject, _, cx| this.change(Change::Flag(Flag::Reject), cx)),
+        )
+        .on_action(
+            cx.listener(|this, _: &Unflag, _, cx| this.change(Change::Flag(Flag::Unflagged), cx)),
+        )
+        .on_action(cx.listener(|this, _: &LabelRed, _, cx| this.toggle_label(ColorLabel::Red, cx)))
+        .on_action(
+            cx.listener(|this, _: &LabelOrange, _, cx| this.toggle_label(ColorLabel::Orange, cx)),
+        )
+        .on_action(
+            cx.listener(|this, _: &LabelYellow, _, cx| this.toggle_label(ColorLabel::Yellow, cx)),
+        )
+        .on_action(
+            cx.listener(|this, _: &LabelGreen, _, cx| this.toggle_label(ColorLabel::Green, cx)),
+        )
+        .on_action(
+            cx.listener(|this, _: &LabelBlue, _, cx| this.toggle_label(ColorLabel::Blue, cx)),
+        )
+        .on_action(
+            cx.listener(|this, _: &LabelPurple, _, cx| this.toggle_label(ColorLabel::Purple, cx)),
+        )
+        .on_action(cx.listener(|this, _: &ClearLabel, _, cx| this.change(Change::Label(None), cx)))
+        .on_action(cx.listener(|this, _: &MoveToTrash, window, cx| this.trash_chosen(window, cx)))
+        .on_action(cx.listener(|this, _: &RenamePhoto, window, cx| this.rename_chosen(window, cx)))
+        .on_action(cx.listener(|this, _: &FilterFolder, window, cx| this.begin_search(window, cx)))
     }
 
     /// A colour key on photos that all carry that colour takes it off, as in Lightroom.

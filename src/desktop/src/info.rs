@@ -13,6 +13,8 @@ pub struct PhotoInfo {
     pub rows: Vec<(&'static str, String)>,
     /// The oriented pixel size; zoom's 100% is measured against it.
     pub dimensions: Option<(u32, u32)>,
+    /// One line for under the photo's name: camera, lens setting, exposure and day.
+    pub caption: String,
 }
 
 /// Reads only the file's headers: RAWs through a paged file, rasters through their header.
@@ -124,6 +126,7 @@ pub fn rows(
         .map(|gps| format!("{:.6}\u{b0}, {:.6}\u{b0}", gps.lat_deg, gps.lon_deg));
     PhotoInfo {
         dimensions,
+        caption: exif.map(caption).unwrap_or_default(),
         rows: [
             ("Body", or_missing(body)),
             (
@@ -164,6 +167,29 @@ pub fn rows(
         .chain(folder.map(|folder| ("Folder", folder)))
         .collect(),
     }
+}
+
+fn caption(exif: &raw_core::api::Exif) -> String {
+    let day = exif
+        .captured_at
+        .as_deref()
+        .and_then(crate::arranging::seconds)
+        .map(|seconds| crate::maple_trash::Day::of_seconds(seconds).long());
+    [
+        exif.camera_model.clone(),
+        exif.focal_mm.map(|mm| format!("{mm:.0} mm")),
+        exif.aperture.map(|f| format!("f/{f:.1}")),
+        exif.shutter_s
+            .map(shutter)
+            .filter(|shutter| shutter != MISSING)
+            .map(|shutter| shutter.trim_end_matches(" s").to_owned()),
+        exif.iso.map(|iso| format!("ISO {iso}")),
+        day,
+    ]
+    .into_iter()
+    .flatten()
+    .collect::<Vec<_>>()
+    .join(" \u{b7} ")
 }
 
 /// "YYYY:MM:DD HH:MM:SS" with its date colons turned to dashes.

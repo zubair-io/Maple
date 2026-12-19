@@ -36,8 +36,6 @@ pub(crate) enum TitleMenu {
     Add,
     View,
     More,
-    /// More over the full-screen photo.
-    Photo,
     /// More in the editor's header.
     Editor,
 }
@@ -47,7 +45,7 @@ impl TitleMenu {
         match self {
             Self::Add => "Add",
             Self::View => "View",
-            Self::More | Self::Photo | Self::Editor => "More",
+            Self::More | Self::Editor => "More",
         }
     }
 
@@ -55,7 +53,7 @@ impl TitleMenu {
         match self {
             Self::Add => "add",
             Self::View => "grid_view",
-            Self::More | Self::Photo | Self::Editor => "more_horiz",
+            Self::More | Self::Editor => "more_horiz",
         }
     }
 }
@@ -283,7 +281,6 @@ impl Browser {
             TitleMenu::Add => self.add_rows(cx),
             TitleMenu::View => self.view_rows(cx),
             TitleMenu::More => self.more_rows(&MORE_SECTIONS, cx),
-            TitleMenu::Photo => self.more_rows(&[MenuName::Zoom], cx),
             TitleMenu::Editor => self.editor_more_rows(cx),
         };
         div()
