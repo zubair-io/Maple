@@ -209,7 +209,7 @@ impl Browser {
     ) {
         let menu = &self.grid_menu;
         let busy = menu.changing_files() || menu.folders.asking() || menu.naming.asking();
-        let stays = self.folder.as_deref() == Some(into);
+        let stays = photos.iter().all(|photo| photo.parent() == Some(into));
         if busy || stays || photos.is_empty() || self.mode == Mode::Edit {
             return;
         }
@@ -331,7 +331,9 @@ impl Browser {
             batch.finished = true;
         }
         let from = gone.first().and_then(|photo| photo.parent());
-        if let Some(folder) = from.filter(|from| self.folder.as_deref() == Some(*from)) {
+        let wide = self.grid_menu.arranging.scope != crate::scope::Scope::Folder;
+        let listed = |from: &&Path| wide || self.folder.as_deref() == Some(*from);
+        if let Some(folder) = from.filter(listed).and(self.folder.as_deref()) {
             let folder = folder.to_path_buf();
             let leaving: HashSet<&Path> = gone.iter().map(PathBuf::as_path).collect();
             let next = self.neighbour_of(&leaving);

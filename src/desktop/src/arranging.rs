@@ -143,6 +143,10 @@ pub(crate) struct Arranging {
     /// How many photos the folders inside the open one hold, once counted.
     pub(crate) inside: Option<usize>,
     counting: Option<Task<()>>,
+    pub(crate) scope: crate::scope::Scope,
+    pub(crate) scope_open: bool,
+    pub(crate) scoping: Option<Task<()>>,
+    pub(crate) wider: crate::scope::Wider,
 }
 
 impl Arranging {
@@ -190,12 +194,11 @@ fn seconds_changed(photo: &Photo) -> i64 {
 
 /// What the query matches each photo against. `written` holds the sidecars saved since
 /// the folder was listed, which `Photo::sidecar` doesn't know about yet.
-fn photo_facts(
+pub(crate) fn photo_facts(
     photos: &[Photo],
     culling: &[Culling],
     written: &HashSet<PathBuf>,
     taken: &HashMap<PathBuf, Taken>,
-    folder: &str,
 ) -> Vec<PhotoFacts> {
     let unread = Taken::default();
     let unmarked = Culling::default();
@@ -221,7 +224,11 @@ fn photo_facts(
                 kind: kind(photo, read.paired),
                 edited: has_sidecar || marks.edited,
                 camera: read.camera.clone(),
-                folder: folder.to_owned(),
+                folder: photo
+                    .path
+                    .parent()
+                    .map(crate::folder_menu::name_of)
+                    .unwrap_or_default(),
             }
         })
         .collect()
@@ -319,7 +326,7 @@ fn seconds(exif: &str) -> Option<i64> {
     Some(Day::of_seconds(0).days_until(midnight) * 86_400 + hour * 3_600 + minute * 60 + second)
 }
 
-fn read(photo: &Photo, pairs_as_one: bool) -> Taken {
+pub(crate) fn read(photo: &Photo, pairs_as_one: bool) -> Taken {
     let (captured, camera) = info::taken(photo);
     let paired = pairs_as_one
         && photo.kind == MediaKind::Raw
@@ -339,18 +346,12 @@ impl Browser {
     /// Until the sidecars are read, a query about them cannot say what it shows; until
     /// the files are read, the grid stays in name order so it takes its order once.
     pub(crate) fn refilter(&mut self) {
-        let folder = self
-            .folder
-            .as_deref()
-            .map(crate::folder_menu::name_of)
-            .unwrap_or_default();
         let arranging = &self.grid_menu.arranging;
         let facts = photo_facts(
             &self.photos,
             &self.culling,
             &self.written_sidecars,
             &arranging.taken,
-            &folder,
         );
         let found = if self.waits_for_sidecars() {
             Arranged::default()
@@ -437,6 +438,7 @@ impl Browser {
         arranging.query = query::parse(&input);
         arranging.input = input;
         self.regrid();
+        self.count_wider(cx);
         cx.notify();
     }
 

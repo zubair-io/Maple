@@ -190,25 +190,68 @@ impl Browser {
         )
         .child(
             div()
-                .id("clear-filter")
-                .role(Role::Button)
-                .aria_label("Clear the filter")
                 .mt(px(crate::theme::space(2)))
-                .h(px(f32::from(raw_core::airport_tokens::AIRPORT_TARGET)))
-                .px(px(crate::theme::space(3)))
                 .flex()
-                .items_center()
-                .rounded_full()
-                .border_1()
-                .border_color(theme.line)
-                .font_weight(gpui::FontWeight::BOLD)
-                .text_size(px(callout))
-                .cursor_pointer()
-                .hover(|button| button.bg(theme.raised))
-                .on_click(cx.listener(|this, _, window, cx| this.clear_query(window, cx)))
-                .child("Clear the filter"),
+                .flex_wrap()
+                .gap(px(crate::theme::space(1)))
+                .children(self.wider_buttons(&folder, cx))
+                .child(self.clear_button(cx)),
         )
         .into_any_element()
+    }
+
+    fn pill_button(&self, id: &'static str, label: String) -> gpui::Stateful<gpui::Div> {
+        let theme = &self.theme;
+        div()
+            .id(id)
+            .role(Role::Button)
+            .aria_label(label.clone())
+            .h(px(f32::from(raw_core::airport_tokens::AIRPORT_TARGET)))
+            .px(px(crate::theme::space(3)))
+            .flex()
+            .items_center()
+            .rounded_full()
+            .border_1()
+            .border_color(theme.line)
+            .font_weight(gpui::FontWeight::BOLD)
+            .text_size(px(f32::from(crate::theme::type_role("callout").size)))
+            .cursor_pointer()
+            .hover(|button| button.bg(theme.raised))
+            .child(label)
+    }
+
+    fn clear_button(&self, cx: &mut Context<Self>) -> AnyElement {
+        self.pill_button("clear-filter", "Clear the filter".to_owned())
+            .on_click(cx.listener(|this, _, window, cx| this.clear_query(window, cx)))
+            .into_any_element()
+    }
+
+    /// The same query one scope out, with how many photos it finds there once counted.
+    fn wider_buttons(&self, folder: &str, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        use crate::scope::Scope;
+        let arranging = &self.grid_menu.arranging;
+        let counted = |label: String, count: Option<usize>| match count {
+            Some(count) => format!("{label}  {count}"),
+            None => label,
+        };
+        let inside = (arranging.scope == Scope::Folder && !self.subfolders.is_empty()).then(|| {
+            let label = counted(format!("Search inside {folder}"), arranging.wider.inside);
+            self.pill_button("search-inside", label)
+                .on_click(
+                    cx.listener(|this, _, window, cx| this.set_scope(Scope::Inside, window, cx)),
+                )
+                .into_any_element()
+        });
+        let everywhere =
+            (arranging.scope != Scope::Everywhere).then(|| {
+                let label = counted("Search everywhere".to_owned(), arranging.wider.everywhere);
+                self.pill_button("search-everywhere", label)
+                    .on_click(cx.listener(|this, _, window, cx| {
+                        this.set_scope(Scope::Everywhere, window, cx)
+                    }))
+                    .into_any_element()
+            });
+        inside.into_iter().chain(everywhere).collect()
     }
 
     /// ErrorBanner on the Mac: laid over the top of the grid, in the error colour, with
@@ -302,7 +345,7 @@ impl Browser {
                     .into_any_element()
             }
         };
-        let browsing_photos = !self.photos.is_empty();
+        let browsing_photos = self.folder.is_some();
         let inspect = self.inspect_panel(cx);
         let browse = div()
             .flex_1()

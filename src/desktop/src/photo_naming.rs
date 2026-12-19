@@ -223,8 +223,10 @@ impl Browser {
                             diag::log(format!("rename: still there: {left}"));
                         }
                         this.stop_photo_naming(window, cx);
-                        if this.folder.as_deref() == Some(&*folder) {
-                            this.open(&folder, window, cx);
+                        let wide = this.grid_menu.arranging.scope != crate::scope::Scope::Folder;
+                        let listed = |open: &PathBuf| wide || *open == folder;
+                        if let Some(open) = this.folder.clone().filter(listed) {
+                            this.open(&open, window, cx);
                             let landed = this
                                 .photos
                                 .iter()

@@ -294,7 +294,8 @@ impl Browser {
             Mode::Edit => Mode::Preview,
             mode => mode,
         };
-        let root = self.tree.root_of(&folder);
+        let held_in = targets.first().and_then(|(photo, _)| photo.parent());
+        let root = self.tree.root_of(held_in.unwrap_or(&folder));
         self.grid_menu.trashing = Some(cx.spawn_in(window, async move |this, cx| {
             let outcome = cx
                 .background_executor()
