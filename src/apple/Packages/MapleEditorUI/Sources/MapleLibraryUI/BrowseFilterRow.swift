@@ -49,6 +49,9 @@ struct BrowseFilterRow: View {
               .accessibilityHidden(true)
           }
           .accessibilityIdentifier("browse-query-field")
+        if vm.offersSearchScope {
+          BrowseScopeChip(vm: vm, placeName: placeName, readMetadata: readMetadata)
+        }
         Rectangle().fill(MuiTokens.border).frame(width: 1, height: AirportTokens.space[4])
         HStack(spacing: 0) {
           ForEach(BrowseQuery.Facet.allCases, id: \.self) { facet in

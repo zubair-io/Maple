@@ -1,7 +1,7 @@
 {
   "headline": "Maple's browse screens against the Airport design",
   "lede": "Each screen of the \"browsing folders\" design beside the same screen in the app, opened on the design's own photos (the Lisbon in March shoot). The distance is a rough pixel score from 0 (identical) to 1; the list under each screen is the hand audit, and it is what decides the status.",
-  "updated": "2026-12-18",
+  "updated": "2026-12-19",
   "platforms": {
     "mac": {
       "note": "Mac app, Debug build of main at 1512 × 982 points, the design's desktop size. The fixture has no RAW files, so names end in .JPG and RAW + JPEG pairs show as single photos; that difference is the fixture's, not the app's. The prototype's own Sizes and View as switches are hidden from the design pictures.",
@@ -32,7 +32,8 @@
             },
             {
               "what": "Scope chip and ⌘F. The design has a \"This folder\" scope chip after the field (This folder, Folders inside, Whole library) and ⌘F focuses the field; the app has neither yet (see screen 06).",
-              "note": "⌘F now puts the cursor in the filter field, and the empty field shows the ⌘F hint. The scope chip is still to come."
+              "note": "⌘F puts the cursor in the filter field, the empty field shows the ⌘F hint, and the \"This folder\" scope chip follows the field (run 8).",
+              "status": "fixed"
             },
             {
               "what": "Grouping. The design groups photos by day under folding headers (\"Saturday 7 March · 7 photos · 2 picks\"); the app shows one ungrouped grid.",
@@ -131,8 +132,12 @@
           "differences": [
             {
               "what": "No-match state. The design shows \"Nothing here matches\" in Light 28, \"No photo in Lisbon in March matches camera:z8\" and buttons for the wider scopes with their counts (\"Search everywhere · 3\") and \"Clear the filter\". The app can only say \"No matching photos\" for its five fixed filters.",
-              "note": "Run 7: the grid area says \"Nothing here matches\" (title, Light 28), then \"No photo in Lisbon in March matches camera:z8.\" in body at the second ink step with the query in mono, then a quiet Clear the filter button; 48 pt from the filter row, 8 pt between lines, 12 more above the button; the title row reads \"No match in 20 photos\". Still missing: the wider-scope button (\"Search everywhere · 3\"), which waits for the scope chip (screen 06), and the field clears with a filled circle rather than a plain ×.",
+              "note": "Run 7: the grid area says \"Nothing here matches\" (title, Light 28), then \"No photo in Lisbon in March matches camera:z8.\" in body at the second ink step with the query in mono, then a quiet Clear the filter button; 48 pt from the filter row, 8 pt between lines, 12 more above the button; the title row reads \"No match in 20 photos\". The wider-scope buttons now exist (run 8) but stay hidden here: the design's camera:z8 matches three Nikon Z 8 photos, while the app matches the camera's full model name, \"NIKON Z 8\", so no scope finds any.",
               "status": "differs"
+            },
+            {
+              "what": "Short camera names. The design's camera:z8 finds the Nikon Z 8 photos; the app needs the full model name (camera:\"NIKON Z 8\").",
+              "status": "open"
             }
           ]
         },
@@ -140,7 +145,17 @@
           "status": "missing",
           "differences": [
             {
-              "what": "No scope. The design offers This folder, With folders inside and Everywhere, and a folder with no photos of its own offers \"Search inside 2026 · 6\". The app filters only the open folder."
+              "what": "No scope. The design offers This folder, With folders inside and Everywhere, and a folder with no photos of its own offers \"Search inside 2026 · 6\". The app filters only the open folder.",
+              "status": "fixed",
+              "note": "Run 8: the filter row has a \"This folder\" chip whose Look in menu offers 2026 only, 2026 and inside, and Everywhere with their counts, kept per folder. The no-match message sits under the folder tiles and offers \"Search inside 2026 · 6\" and \"Search everywhere · 6\", the same counts as the design. Everywhere reads the whole open source."
+            },
+            {
+              "what": "Count line. The design reads \"3 folders · 29 photos inside\" for a folder of folders; the app reads \"3 folders\".",
+              "status": "open"
+            },
+            {
+              "what": "Group by Folder. With a wider scope the design adds Folder to the View menu's Group by; the app offers Day, Camera and Nothing.",
+              "status": "open"
             }
           ]
         },
