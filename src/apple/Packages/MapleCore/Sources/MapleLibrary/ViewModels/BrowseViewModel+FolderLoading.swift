@@ -46,72 +46,28 @@ extension BrowseViewModel {
         folderEnumerationTask = nil
       }
     }
-    let scope = currentScopeRoot ?? url
+    let sourceRoot = currentScopeRoot ?? url
+    let searchScope = self.searchScope
     let checkpoint = folderEnumerationCheckpoint
     let slots = folderEnumerationSlots
     let stacksPairs = stacksRawJpegPairs()
     // The user is looking at an empty grid until this returns: utility QoS
     // would put the walk on efficiency cores with throttled I/O (#6010).
-    let task = Task.detached(priority: .userInitiated) { () throws -> ([AssetRef], [URL]) in
+    let widened = searchScope != .folder
+    let walkRoot = searchScope == .everywhere ? sourceRoot : url
+    let task = Task.detached(priority: .userInitiated) {
+      () throws -> (photos: [AssetRef], folders: [URL], ownCount: Int) in
       try await slots.acquire()
       do {
-        try Task.checkCancellation()
-        let accessing = scope.startAccessingSecurityScopedResource()
-        defer { if accessing { scope.stopAccessingSecurityScopedResource() } }
-        let fm = FileManager.default
-        let contents: [URL]
-        do {
-          contents = try fm.contentsOfDirectory(
-            at: url,
-            includingPropertiesForKeys: [.isRegularFileKey, .isDirectoryKey, .fileSizeKey],
-            options: [.skipsHiddenFiles]
-          )
-        } catch {
-          if !fm.fileExists(atPath: url.path) { throw BrowseFolderUnavailableError() }
-          throw error
-        }
-
-        // Partition into sub-folders (minus dotfolders like .maple/) and RAW
-        // files at this depth only. Grandchildren are NOT walked — the user
-        // drills down by clicking a sub-folder which triggers another
-        // `loadFolder(url:)`.
-        try Task.checkCancellation()
-        await checkpoint?()
-        try Task.checkCancellation()
-        var subs: [URL] = []
-        var raws: [URL] = []
-        for entry in contents {
-          try Task.checkCancellation()
-          if entry.lastPathComponent.hasPrefix(".") { continue }
-          let isDir =
-            (try? entry.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
-          if isDir {
-            subs.append(entry)
-          } else if SupportedImageExtensions.all.contains(
-            entry.pathExtension.lowercased())
-          {
-            raws.append(entry)
-          }
-        }
-        subs.sort { $0.lastPathComponent < $1.lastPathComponent }
-        raws.sort { $0.lastPathComponent < $1.lastPathComponent }
-        // Stamp each AssetRef with the scope root AppShell set before the
-        // walk. If nothing's been set we fall back to the folder URL itself
-        // — better than nothing when the folder came from `fileImporter` and
-        // is already scope-backed.
-        let links = await LivePhotoPairing.links(for: raws.map(\.path)) { path in
-          let url = URL(fileURLWithPath: path)
-          guard let kind = LivePhotoPairing.Kind(filename: url.lastPathComponent) else {
-            return nil
-          }
-          return await LiveContentIdentifier.read(fileAt: url, kind: kind)
-        }
-        let refs = RawJpegStacking.localRefs(
-          raws, scopeParentURL: scope, livePhotoLinks: links, stacksPairs: stacksPairs)
-
-        try Task.checkCancellation()
+        let listing = try await FolderWalk.list(
+          url, scope: sourceRoot, stacksPairs: stacksPairs, checkpoint: checkpoint)
+        let refs =
+          widened
+          ? try await FolderWalk.photosBelow(
+            walkRoot, scope: sourceRoot, stacksPairs: stacksPairs)
+          : listing.photos
         await slots.release()
-        return (refs, subs)
+        return (refs, listing.folders, listing.photos.count)
       } catch {
         await slots.release()
         throw error
@@ -119,7 +75,7 @@ extension BrowseViewModel {
     }
     folderEnumerationTask = task
     do {
-      let (refs, subs) = try await withTaskCancellationHandler {
+      let (refs, subs, ownCount) = try await withTaskCancellationHandler {
         try await task.value
       } onCancel: {
         task.cancel()
@@ -127,6 +83,7 @@ extension BrowseViewModel {
       try Task.checkCancellation()
       guard gen == loadGeneration else { return }
       assets = refs
+      folderOwnPhotoCount = ownCount
       LaunchTimeline.shared.mark(.gridPublished)
       subfolders = subs
       // Don't auto-select the first image — the user should see the whole
