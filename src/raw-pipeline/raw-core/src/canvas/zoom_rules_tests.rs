@@ -47,9 +47,10 @@ fn pinch_scale_follows_the_fingers_through_the_fit_and_fill_bands() {
 }
 
 #[test]
-fn pinch_scale_clamps_to_the_floor_and_the_cap() {
+fn pinch_scale_caps_and_stretches_below_the_floor() {
     assert_eq!(pinch_scale(0.25, 1000.0, 0.25, 0.25), MAX_PIXEL_SCALE);
-    assert_close(pinch_scale(0.25, 0.01, 0.25, 0.25), 0.125, 1e-12);
+    let stretched = pinch_scale(0.25, 0.01, 0.25, 0.25);
+    assert!(stretched < 0.125 && stretched > 0.125 / 1.25, "{stretched}");
     assert_eq!(pinch_scale(0.25, f64::NAN, 0.25, 0.25), 0.25);
 }
 
@@ -214,4 +215,23 @@ fn pan_derivations_return_the_start_pan_for_a_degenerate_start_scale() {
         live_pinch_pan(Point::ZERO, Point::ZERO, start, f64::NAN, 1.0, viewport),
         start
     );
+}
+
+#[test]
+fn below_the_floor_a_pinch_gives_less_and_less() {
+    let (fit, fill) = (SQUARE_FIT, SQUARE_FILL);
+    let floor = fit * MIN_FIT_FRACTION;
+    let shown: Vec<f64> = [0.5, 0.45, 0.4, 0.3, 0.2, 0.1, 0.0]
+        .iter()
+        .map(|&magnification| pinch_scale(fit, magnification, fit, fill))
+        .collect();
+    assert_close(shown[0], floor, 1e-12);
+    for pair in shown.windows(2) {
+        assert!(pair[1] < pair[0], "{shown:?}");
+    }
+    assert!(
+        floor / shown[1] - 1.0 < 0.1 - 0.05,
+        "the first stretch is damped"
+    );
+    assert!(shown[6] >= floor / (1.0 + 0.25) - 1e-12);
 }

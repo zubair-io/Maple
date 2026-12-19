@@ -126,7 +126,7 @@ final class CanvasZoomModelTests: XCTestCase {
         XCTAssertEqual(model.pixelScale, 0.75, accuracy: 1e-9)
     }
 
-    func testPinchClampsAtMaxAndAtHalfFit() {
+    func testPinchCapsAtMaxAndStretchesBelowHalfFit() {
         var model = CanvasZoomModel()
         model.pinchChanged(magnification: 1, location: .zero, context: context)
         model.pinchChanged(magnification: 1000, location: .zero, context: context)
@@ -135,7 +135,11 @@ final class CanvasZoomModelTests: XCTestCase {
         var out = CanvasZoomModel()
         out.pinchChanged(magnification: 1, location: .zero, context: context)
         out.pinchChanged(magnification: 0.01, location: .zero, context: context)
-        XCTAssertEqual(out.pixelScale, context.fitScale * 0.5, accuracy: 1e-9)
+        let floor = context.fitScale * 0.5
+        XCTAssertLessThan(out.pixelScale, floor)
+        XCTAssertGreaterThan(out.pixelScale, floor / 1.25)
+        out.pinchEnded(magnification: 0.01, context: context)
+        XCTAssertEqual(out.pixelScale, floor, accuracy: 1e-9)
     }
 
     func testPinchEndWithinToleranceSnapsToFit() {

@@ -22,12 +22,12 @@ fn pinch_below_fit_follows_the_fingers_and_rests_centred() {
 }
 
 #[test]
-fn pinch_held_at_the_floor_rests_on_the_floor() {
+fn pinch_past_the_floor_springs_back_to_the_floor() {
     let ctx = square();
     let live = fit_model()
         .pinch_changed(1.0, Point::ZERO, &ctx)
         .pinch_changed(0.1, Point::ZERO, &ctx);
-    assert_close(live.pixel_scale, ctx.min_scale(), 1e-9);
+    assert!(live.pixel_scale < ctx.min_scale());
     assert_close(
         live.pinch_ended(0.1, &ctx).pixel_scale,
         ctx.min_scale(),

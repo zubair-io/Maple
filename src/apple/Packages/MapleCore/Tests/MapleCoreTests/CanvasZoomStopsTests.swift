@@ -67,11 +67,11 @@ final class CanvasZoomStopsTests: XCTestCase {
         XCTAssertNil(model.currentStop)
     }
 
-    func testPinchHeldAtFloorRestsOnTheFloor() {
+    func testPinchPastTheFloorSpringsBackToTheFloor() {
         var model = CanvasZoomModel()
         model.pinchChanged(magnification: 1, location: .zero, context: square)
         model.pinchChanged(magnification: 0.1, location: .zero, context: square)
-        XCTAssertEqual(model.pixelScale, square.minScale, accuracy: 1e-9)
+        XCTAssertLessThan(model.pixelScale, square.minScale)
         model.pinchEnded(magnification: 0.1, context: square)
         XCTAssertEqual(model.pixelScale, square.minScale, accuracy: 1e-9)
     }

@@ -111,11 +111,12 @@ describe('CanvasZoomGestures over the shared model', () => {
     expect(pan).toEqual({ x: 0, y: 0 });
   });
 
-  it('a pinch below fit follows the fingers down to the half-fit floor and rests there, centred', () => {
+  it('a pinch below fit follows the fingers, stretches past the half-fit floor and springs back to it, centred', () => {
     pinch(200, 140, false);
     expect(pixelScale).toBeCloseTo(FIT * 0.7, 9);
     g.onPointerMove({ pointerId: 2, clientX: 510, clientY: 363 });
-    expect(pixelScale).toBeCloseTo(FIT * 0.5, 9);
+    expect(pixelScale).toBeLessThan(FIT * 0.5);
+    expect(pixelScale).toBeGreaterThan((FIT * 0.5) / 1.25);
     g.onPointerUp({ pointerId: 1, clientX: 490, clientY: 363 });
     g.onPointerUp({ pointerId: 2, clientX: 510, clientY: 363 });
     expect(pixelScale).toBeCloseTo(FIT * 0.5, 9);

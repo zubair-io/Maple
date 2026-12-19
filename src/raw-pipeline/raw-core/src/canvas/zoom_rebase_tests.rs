@@ -162,13 +162,13 @@ fn a_pan_clamped_at_the_edge_stays_put_and_then_moves_from_the_edge() {
 }
 
 #[test]
-fn rebasing_a_pinch_held_on_the_floor_keeps_the_floor_and_rests_there() {
+fn rebasing_a_pinch_past_the_floor_keeps_the_view_and_springs_back() {
     let ctx = square();
     let floor = ctx.min_scale();
     let centre = Point::new(500.0, 400.0);
     let model = CanvasZoomModel::default().pinch_changed(1.0, centre, &ctx);
     let shown = model.pinch_changed(0.1, centre, &ctx);
-    assert_close(shown.pixel_scale, floor);
+    assert!(shown.pixel_scale < floor);
     let lifted = Point::new(600.0, 400.0);
     let next = model
         .pinch_rebased(0.1, centre, 0.1, lifted, &ctx)

@@ -59,8 +59,9 @@ import kotlin.math.roundToInt
  * scale and pan into Compose state. Canvas units are Compose pixels.
  * - [pixelScale] == 0f means Fit; 1.0f means 100% (one image pixel per screen pixel); max 8.0f,
  *   or fit or fill when larger.
- * - A live pinch follows the fingers down to half of fit; its release rests where it was let go,
- *   centred below fit, and settles on fit or fill within 4%.
+ * - A live pinch follows the fingers down to half of fit and stretches past it; its release rests
+ *   where it was let go (half of fit at the least), centred below fit, and settles on fit or
+ *   fill within 4%.
  * - Suppresses single-finger pan for [PINCH_COOLDOWN_MS] after a two-finger pinch ends
  *   so lifting one finger slightly before the other never jumps the canvas.
  */

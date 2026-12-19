@@ -274,7 +274,7 @@ class CanvasZoomGestureTest {
         zoom.reset()
         zoom.pinchChanged(1f, 500f, 250f, 2000, 1000, 1000f, 500f)
         zoom.pinchChanged(0.1f, 500f, 250f, 2000, 1000, 1000f, 500f)
-        assertEquals("Zoom out stops at half of fit", 0.25f, zoom.pixelScale, 1e-4f)
+        assertTrue("Zoom out past half of fit stretches", zoom.pixelScale < 0.25f && zoom.pixelScale > 0.2f)
         zoom.pinchEnded(0.1f, 0L, 2000, 1000, 1000f, 500f)
         assertEquals("A release below fit rests on the floor", 0.25f, zoom.pixelScale, 1e-4f)
     }

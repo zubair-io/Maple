@@ -8,9 +8,10 @@
 //! so the new input reproduces the view the last frame showed, and later
 //! frames continue from it.
 
-use super::geometry::Point;
+use super::geometry::{Point, Size};
 use super::zoom::CanvasZoomModel;
 use super::zoom_context::CanvasZoomContext;
+use super::zoom_rules::live_pinch_range;
 
 impl CanvasZoomModel {
     /// The fingers of a live pinch changed. `shown_magnification` at
@@ -39,6 +40,12 @@ impl CanvasZoomModel {
             return self;
         }
         let shown = self.pinch_changed(shown_magnification, shown_location, context);
+        if let Some(start) = self.pinch_start_scale {
+            let (floor, _) = live_pinch_range(start, context.fit_scale(), context.fill_scale());
+            if shown.pixel_scale < floor {
+                return self.rebased_past_the_floor(start, shown, magnification, location, context);
+            }
+        }
         Self {
             pinch_last_magnification: magnification,
             pinch_last_centroid: location,
@@ -49,6 +56,39 @@ impl CanvasZoomModel {
             shown.pan_offset,
             context,
         )
+    }
+
+    /// A rebase while the pinch is stretched past its floor keeps the start
+    /// scale, so the stretch keeps its resistance and the release still
+    /// springs back: the magnification and centroid baselines move instead,
+    /// and the start pan becomes the pan that frames `shown` from the new
+    /// centroid.
+    fn rebased_past_the_floor(
+        self,
+        start: f64,
+        shown: Self,
+        magnification: f64,
+        location: Point,
+        context: &CanvasZoomContext,
+    ) -> Self {
+        let shown_ratio = shown.pinch_last_magnification / self.start_magnification();
+        let half = context.viewport_points();
+        let (centre_x, centre_y) = (
+            location.x - half.width / 2.0,
+            location.y - half.height / 2.0,
+        );
+        let back = start / shown.pixel_scale;
+        Self {
+            pinch_start_magnification: magnification / shown_ratio,
+            pinch_start_centroid: location,
+            pinch_start_pan: Size::new(
+                centre_x - (centre_x - shown.pan_offset.width) * back,
+                centre_y - (centre_y - shown.pan_offset.height) * back,
+            ),
+            pinch_last_magnification: magnification,
+            pinch_last_centroid: location,
+            ..self
+        }
     }
 }
 

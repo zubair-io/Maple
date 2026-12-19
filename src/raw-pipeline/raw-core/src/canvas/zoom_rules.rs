@@ -6,6 +6,11 @@ use super::zoom::{
     DETENT_TOLERANCE, MAX_PIXEL_SCALE, MIN_EXPLICIT_ZOOM, MIN_FIT_FRACTION, ZOOM_STEP,
 };
 
+/// A pinch past the floor can shrink the image to `floor / (1 + FLOOR_STRETCH)`.
+const FLOOR_STRETCH: f64 = 0.25;
+/// UIScrollView's rubber-band coefficient.
+const RUBBER_BAND: f64 = 0.55;
+
 /// A named zoom level a user reaches deliberately.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ZoomStop {
@@ -90,8 +95,9 @@ pub fn max_zoom(fit: f64, fill: f64) -> f64 {
 }
 
 /// Live pinch scale: `start × magnification` (magnification is cumulative
-/// since the gesture began) clamped to `fit × MIN_FIT_FRACTION …
-/// max_zoom(fit, fill)`. No detent applies while the fingers are down —
+/// since the gesture began) capped at `max_zoom(fit, fill)` and rubber-banded
+/// below `fit × MIN_FIT_FRACTION` (`stretched_below`; the release springs
+/// back to the floor). No detent applies while the fingers are down —
 /// snapping onto fit or fill mid-gesture jumped the image — so the scale
 /// follows the fingers continuously and the release settles it
 /// (`pinch_ended`). A NaN product resolves to fit. A pinch that starts
@@ -104,7 +110,24 @@ pub fn pinch_scale(start: f64, magnification: f64, fit: f64, fill: f64) -> f64 {
         return fit;
     }
     let (floor, cap) = live_pinch_range(start, fit, fill);
-    product.min(cap).max(floor)
+    if product < floor {
+        return stretched_below(floor, product);
+    }
+    product.min(cap)
+}
+
+/// Pinched past the floor, the image keeps shrinking with growing resistance,
+/// never below `floor / (1 + FLOOR_STRETCH)`: UIScrollView's rubber band,
+/// `(1 − 1 / (x·c / d + 1))·d`, applied to the log of the scale so the give
+/// feels the same at every size.
+fn stretched_below(floor: f64, product: f64) -> f64 {
+    let limit = (1.0 + FLOOR_STRETCH).ln();
+    if product <= 0.0 {
+        return floor / limit.exp();
+    }
+    let excess = (floor / product).ln();
+    let give = (1.0 - 1.0 / (excess * RUBBER_BAND / limit + 1.0)) * limit;
+    floor / give.exp()
 }
 
 /// The floor and cap of a live pinch that started at `start`: the plain
