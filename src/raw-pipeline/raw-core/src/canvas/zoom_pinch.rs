@@ -13,7 +13,9 @@ use super::geometry::{Point, Size};
 use super::zoom::CanvasZoomModel;
 use super::zoom_context::CanvasZoomContext;
 use super::zoom_continuity::is_magnification;
-use super::zoom_rules::{detent, held_pinch_scale, live_pinch_pan, pinch_scale, ZoomStop};
+use super::zoom_rules::{
+    detent, held_pinch_scale, live_pinch_pan, live_pinch_range, pinch_scale, ZoomStop,
+};
 
 impl CanvasZoomModel {
     /// One pinch frame. The first frame captures the gesture so that it
@@ -82,8 +84,9 @@ impl CanvasZoomModel {
         let fill = context.fill_scale();
         let committed = match self.pinch_start_scale {
             Some(start) if is_magnification(magnification) => {
-                let scale =
+                let stretched =
                     pinch_scale(start, magnification / self.start_magnification(), fit, fill);
+                let scale = stretched.max(live_pinch_range(start, fit, fill).0);
                 let pan = live_pinch_pan(
                     self.pinch_last_centroid,
                     self.pinch_start_centroid,

@@ -198,7 +198,7 @@ fn pinch_anchors_against_the_start_captured_scale() {
 }
 
 #[test]
-fn pinch_clamps_at_max_and_at_half_fit() {
+fn pinch_caps_at_max_and_stretches_below_half_fit() {
     let ctx = landscape();
     let model = fit_model()
         .pinch_changed(1.0, Point::ZERO, &ctx)
@@ -207,7 +207,9 @@ fn pinch_clamps_at_max_and_at_half_fit() {
     let out = fit_model()
         .pinch_changed(1.0, Point::ZERO, &ctx)
         .pinch_changed(0.01, Point::ZERO, &ctx);
-    assert_close(out.pixel_scale, ctx.fit_scale() * 0.5, 1e-9);
+    let floor = ctx.fit_scale() * 0.5;
+    assert!(out.pixel_scale < floor && out.pixel_scale > floor / 1.25);
+    assert_close(out.pinch_ended(0.01, &ctx).pixel_scale, floor, 1e-9);
 }
 
 #[test]
