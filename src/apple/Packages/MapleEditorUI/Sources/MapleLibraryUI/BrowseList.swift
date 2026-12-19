@@ -47,6 +47,9 @@ struct BrowseList: View {
       }
     }
     .accessibilityIdentifier("browse-list")
+    #if os(macOS)
+      .modifier(MacGridDragHost(isEnabled: dragPayload != nil))
+    #endif
   }
 }
 
