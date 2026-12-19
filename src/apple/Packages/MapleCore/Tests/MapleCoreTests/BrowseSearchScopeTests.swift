@@ -130,4 +130,46 @@ import Testing
 
     #expect(browse.searchScopeCount(.everywhere) == 1)
   }
+
+  @Test func anUnreadablePhotoMatchesNoQuery() async throws {
+    let root = try library()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let browse = BrowseViewModel()
+    browse.currentScopeRoot = root
+    let plain = metadata(rejecting: [])
+    let read: @MainActor @Sendable (AssetRef) async throws -> GridFilterMetadata = { asset in
+      if asset.primaryURL?.lastPathComponent == "d.jpg" { throw CocoaError(.fileReadCorruptFile) }
+      return try await plain(asset)
+    }
+
+    await browse.loadFolder(url: root.appendingPathComponent("trip", isDirectory: true))
+    browse.setQuery("edited:no", remember: false)
+    await browse.loadGridFilterMetadata(read: plain)
+    await browse.countSearchScopes(read: read)
+
+    #expect(browse.searchScopeCount(.everywhere) == 3)
+  }
+
+  @Test func freshFactsAreCountedAgain() async throws {
+    let root = try library()
+    defer { try? FileManager.default.removeItem(at: root) }
+    let browse = BrowseViewModel()
+    browse.currentScopeRoot = root
+
+    await browse.loadFolder(url: root.appendingPathComponent("trip", isDirectory: true))
+    browse.setQuery("flag:reject", remember: false)
+    await browse.loadGridFilterMetadata(read: metadata(rejecting: ["c.jpg", "d.jpg"]))
+    await browse.countSearchScopes(read: metadata(rejecting: ["c.jpg", "d.jpg"]))
+    #expect(browse.searchScopeCount(.everywhere) == 2)
+
+    let before = browse.searchScopeCountKey
+    try Data("<x/>".utf8).write(
+      to: SidecarPath.sidecarURL(for: root.appendingPathComponent("a.jpg")))
+    let afterRating = metadata(rejecting: ["a.jpg", "c.jpg", "d.jpg"])
+    await browse.loadGridFilterMetadata(read: afterRating)
+    #expect(browse.searchScopeCountKey != before)
+    await browse.countSearchScopes(read: afterRating)
+
+    #expect(browse.searchScopeCount(.everywhere) == 3)
+  }
 }
