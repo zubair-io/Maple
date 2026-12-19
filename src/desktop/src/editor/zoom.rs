@@ -6,11 +6,11 @@
 //! A gesture moves the frame on screen; once it rests, frames are developed for the
 //! size the photo is drawn at, up to `DEVELOP_PIXELS`; `detail` draws the part on screen
 //! sharp over them from 100 % up.
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use gpui::{
-    prelude::*, Context, MouseButton, MouseDownEvent, MouseMoveEvent, PinchEvent, ScrollDelta,
-    ScrollEvent, Task, TouchPhase, Window,
+    prelude::*, Context, MouseButton, MouseDownEvent, MouseMoveEvent, PinchEvent, ScrollEvent,
+    Task, TouchPhase, Window,
 };
 use raw_core::{
     canvas::{
@@ -23,7 +23,7 @@ use raw_core::{
 use super::room::Room;
 use crate::{
     app::Browser,
-    zoom::{point, wheel_zooms, LINE_POINTS},
+    zoom::{note_input, point, Input, Wheel, WheelReader},
 };
 
 /// The most pixels a zoomed frame is developed at. The whole photo is developed, into
@@ -39,6 +39,7 @@ pub struct EditorZoom {
     last_context: Option<CanvasZoomContext>,
     drag_from: Option<gpui::Point<gpui::Pixels>>,
     magnification: f64,
+    wheel: WheelReader,
     /// The canvas frames are developed for while zoomed, in device pixels.
     developed: Option<(u32, u32)>,
     settling: Option<Task<()>>,
@@ -237,17 +238,17 @@ impl Browser {
                 }),
             )
             .on_scroll(cx.listener(|this, event: &ScrollEvent, window, cx| {
-                let (x, y) = match event.delta {
-                    ScrollDelta::Pixels(delta) => (f32::from(delta.x), f32::from(delta.y)),
-                    ScrollDelta::Lines(delta) => (delta.x * LINE_POINTS, delta.y * LINE_POINTS),
+                let Some(zoom) = this.editor.as_mut().map(|editor| &mut editor.zoom) else {
+                    return;
                 };
-                let (zooms, location) = (wheel_zooms(event), point(event.position));
+                let wheel = zoom.wheel.read(event, Instant::now());
+                let (zooms, location) = (matches!(wheel, Wheel::Zoom(_)), point(event.position));
                 this.editor_zoom_with(window, cx, |model, context| {
-                    match model.wheel_intent(zooms, context) {
-                        WheelIntent::Zoom if y != 0.0 => {
+                    match (model.wheel_intent(zooms, context), wheel) {
+                        (WheelIntent::Zoom, Wheel::Zoom(y)) if y != 0.0 => {
                             model.wheel_zoom(f64::from(y), location, context)
                         }
-                        WheelIntent::Pan => {
+                        (WheelIntent::Pan, Wheel::Pan(x, y)) => {
                             model.wheel_pan(Size::new(f64::from(x), f64::from(y)), context)
                         }
                         _ => model,
@@ -256,6 +257,7 @@ impl Browser {
                 cx.stop_propagation();
             }))
             .on_pinch(cx.listener(|this, event: &PinchEvent, window, cx| {
+                note_input(Input::Pinch);
                 let Some(zoom) = this.editor.as_mut().map(|editor| &mut editor.zoom) else {
                     return;
                 };
