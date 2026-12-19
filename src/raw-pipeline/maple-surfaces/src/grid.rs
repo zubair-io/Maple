@@ -416,7 +416,9 @@ impl GridModel {
 
     /// Selects the tile under a viewport point (logical pixels).
     pub fn click(&mut self, x: f32, y: f32) -> Option<u32> {
-        let hit = self.layout.hit(x, y + self.scroll, self.count);
+        let hit = self
+            .layout
+            .hit(x, y + self.scroll + self.overscroll, self.count);
         if hit != self.selection {
             self.selection = hit;
             self.dirty = true;
