@@ -115,7 +115,7 @@ pub(crate) struct TextField {
 impl TextField {
     /// Starts with `text` selected, as a name about to be replaced.
     pub(crate) fn new(
-        label: &'static str,
+        label: impl Into<SharedString>,
         text: String,
         theme: &Theme,
         cx: &mut Context<Self>,
@@ -137,6 +137,13 @@ impl TextField {
                 fill: theme.base,
             },
         }
+    }
+
+    /// A flat field: `fill` with no edge until it has the keys.
+    pub(crate) fn filled(mut self, fill: gpui::Hsla) -> Self {
+        self.colours.fill = fill;
+        self.colours.edge = fill;
+        self
     }
 
     pub(crate) fn text(&self) -> &str {

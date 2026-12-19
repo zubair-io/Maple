@@ -10,8 +10,6 @@ use gpui::{
 use crate::{
     app::{free, Browser, Mode},
     chrome::hairline,
-    diag,
-    filter::GridFilter,
     icons::icon,
 };
 
@@ -47,37 +45,6 @@ impl Browser {
         }
     }
 
-    /// Recomputes which photos the grid shows, after the photos, their culling or the
-    /// filter changed.
-    /// Until the sidecars are read, only All can say what it shows; the Mac waits too.
-    pub(crate) fn refilter(&mut self) {
-        let search = &self.grid_menu.search;
-        self.shown = if self.waits_for_sidecars() {
-            Vec::new()
-        } else {
-            let kept = self
-                .filter
-                .shown(&self.photos, &self.culling, &self.written_sidecars)
-                .into_iter()
-                .filter(|index| {
-                    let culling = self.culling.get(*index).cloned().unwrap_or_default();
-                    !search.narrows() || search.keeps(&self.photos[*index], &culling)
-                })
-                .collect();
-            crate::sort::ordered(kept, &self.photos, &self.culling, &self.grid_menu.sort)
-        }
-        .into();
-        let shown = self.shown.clone();
-        self.selection.keep_only(&shown);
-    }
-
-    fn waits_for_sidecars(&self) -> bool {
-        let reads_sidecars = self.filter != GridFilter::All
-            || self.grid_menu.search.label.is_some()
-            || self.grid_menu.sort.order == crate::sort::Sort::Rating;
-        !self.culling_ready && reads_sidecars
-    }
-
     /// Filters again and shows the grid from the top.
     pub(crate) fn regrid(&mut self) {
         self.refilter();
@@ -88,23 +55,43 @@ impl Browser {
     }
 
     /// Where photo `index` sits in the grid, if the filter shows it.
-    pub(crate) fn position_of(&self, index: usize) -> Option<usize> {
-        self.shown.iter().position(|shown| *shown == index)
+    /// Brings the photo at `position` into view, moving the grid no further than it must.
+    pub(crate) fn scroll_to_position(&self, position: usize) {
+        use crate::grid_groups::{strips, Placed, Strip, HEADER};
+        let listing = self.grid_menu.list;
+        let header = if listing { self.row_height } else { HEADER };
+        let placed = strips(
+            &self.grid_menu.arranging.sections,
+            self.shown.len(),
+            self.columns,
+            self.row_height,
+            header,
+        );
+        let holds = |placed: &Placed| matches!(&placed.strip, Strip::Photos(range) if range.contains(&position));
+        let Some(at) = placed.iter().position(holds) else {
+            return;
+        };
+        if listing {
+            self.scroll
+                .scroll_to_item(at, gpui::ScrollStrategy::Nearest);
+            return;
+        }
+        let handle = self.scroll.0.borrow().base_handle.clone();
+        let (top, bottom) = (placed[at].top, placed[at].top + placed[at].height);
+        let seen = -f32::from(handle.offset().y);
+        let viewport = f32::from(handle.bounds().size.height);
+        let wanted = if top < seen {
+            top
+        } else if bottom > seen + viewport {
+            bottom - viewport
+        } else {
+            return;
+        };
+        handle.set_offset(gpui::point(px(0.0), px(-wanted)));
     }
 
-    pub(crate) fn set_filter(&mut self, filter: GridFilter, cx: &mut Context<Self>) {
-        self.filter = filter;
-        self.grid_menu.open = None;
-        self.selection.clear();
-        self.regrid();
-        // Saved inline: the write is a few bytes, and two quick clicks must land in order.
-        if let Some(settings) = self.settings.as_ref() {
-            let key = filter.key().to_owned();
-            if let Err(error) = settings.update(|settings| settings.grid_filter = Some(key)) {
-                diag::log(format!("settings: {error}"));
-            }
-        }
-        cx.notify();
+    pub(crate) fn position_of(&self, index: usize) -> Option<usize> {
+        self.shown.iter().position(|shown| *shown == index)
     }
 
     pub(crate) fn toggle_select_mode(&mut self, cx: &mut Context<Self>) {
@@ -153,27 +140,75 @@ impl Browser {
             )
     }
 
-    /// The line under the chips while a filter waits for the sidecars or matches nothing.
-    fn filter_status(&self) -> Option<impl IntoElement> {
-        let search = &self.grid_menu.search;
-        let text = if self.waits_for_sidecars() {
-            "Filtering photos\u{2026}"
-        } else if self.shown.is_empty() && search.typed() && search.reading.is_some() {
-            "Reading cameras and lenses\u{2026}"
-        } else if self.shown.is_empty() && !self.photos.is_empty() {
-            "No matching photos"
-        } else {
-            return None;
-        };
-        Some(
+    /// What stands in for the grid while it has nothing to draw: the wait for what the
+    /// query reads, or the design's "Nothing here matches" with a way back.
+    fn nothing_shown(&self, cx: &mut Context<Self>) -> AnyElement {
+        let theme = &self.theme;
+        let arranging = &self.grid_menu.arranging;
+        let waiting = self.waits_for_sidecars() || arranging.reading();
+        let callout = f32::from(crate::theme::type_role("callout").size);
+        let pane = div()
+            .id("nothing-shown")
+            .flex_1()
+            .flex()
+            .flex_col()
+            .items_start()
+            .gap(px(crate::theme::space(1)))
+            .px(px(crate::title_row::MARGIN))
+            .pt(px(crate::theme::space(6)));
+        if !arranging.filtering() || waiting {
+            let text = if waiting {
+                "Reading photos\u{2026}"
+            } else {
+                ""
+            };
+            return pane
+                .text_size(px(callout))
+                .text_color(theme.ink_muted)
+                .child(text)
+                .into_any_element();
+        }
+        let folder = self
+            .folder
+            .as_deref()
+            .map(crate::folder_menu::name_of)
+            .unwrap_or_default();
+        pane.child(
             div()
-                .px(px(8.0))
-                .pb(px(8.0))
-                .bg(self.theme.bar)
-                .text_size(px(12.0))
-                .text_color(self.theme.ink_muted)
-                .child(text),
+                .font_weight(gpui::FontWeight::LIGHT)
+                .text_size(px(f32::from(crate::theme::type_role("title").size)))
+                .child("Nothing here matches"),
         )
+        .child(
+            div()
+                .text_size(px(callout))
+                .text_color(theme.ink_muted)
+                .child(format!(
+                    "No photo in {folder} matches {}.",
+                    arranging.input.trim()
+                )),
+        )
+        .child(
+            div()
+                .id("clear-filter")
+                .role(Role::Button)
+                .aria_label("Clear the filter")
+                .mt(px(crate::theme::space(2)))
+                .h(px(f32::from(raw_core::airport_tokens::AIRPORT_TARGET)))
+                .px(px(crate::theme::space(3)))
+                .flex()
+                .items_center()
+                .rounded_full()
+                .border_1()
+                .border_color(theme.line)
+                .font_weight(gpui::FontWeight::BOLD)
+                .text_size(px(callout))
+                .cursor_pointer()
+                .hover(|button| button.bg(theme.raised))
+                .on_click(cx.listener(|this, _, window, cx| this.clear_query(window, cx)))
+                .child("Clear the filter"),
+        )
+        .into_any_element()
     }
 
     /// ErrorBanner on the Mac: laid over the top of the grid, in the error colour, with
@@ -253,7 +288,7 @@ impl Browser {
             {
                 let grid = if self.shown.is_empty() {
                     self.drive_bench(window, cx);
-                    div().flex_1().into_any_element()
+                    self.nothing_shown(cx)
                 } else {
                     self.grid(window, cx).into_any_element()
                 };
@@ -278,10 +313,7 @@ impl Browser {
             .bg(self.theme.base)
             .child(self.title_row(cx))
             .when(browsing_photos, |content| {
-                content
-                    .child(self.filter_chips(cx))
-                    .children(self.search_options(cx))
-                    .children(self.filter_status())
+                content.child(self.filter_row(cx))
             })
             .child(
                 div()

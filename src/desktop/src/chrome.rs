@@ -1,7 +1,7 @@
 //! The filter chips over the grid, and the small pieces of chrome other bars share.
-use gpui::{accesskit::Role, div, prelude::*, px, Context, SharedString};
+use gpui::{accesskit::Role, div, prelude::*, px, SharedString};
 
-use crate::{app::Browser, filter::GridFilter, theme::Theme};
+use crate::theme::Theme;
 
 const CHIP_HEIGHT: f32 = 28.0;
 
@@ -56,27 +56,4 @@ pub fn eyebrow(text: &str) -> String {
         .map(String::from)
         .collect::<Vec<_>>()
         .join("\u{2009}")
-}
-
-impl Browser {
-    pub(crate) fn filter_chips(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = &self.theme;
-        div()
-            .id("grid-filter-bar")
-            .role(Role::RadioGroup)
-            .aria_label("Filter photos")
-            .flex()
-            .flex_none()
-            .gap(px(8.0))
-            .px(px(8.0))
-            .py(px(8.0))
-            .bg(theme.bar)
-            .children(GridFilter::ALL.map(|filter| {
-                pill(filter.label(), self.filter == filter, theme)
-                    .role(Role::RadioButton)
-                    .on_click(cx.listener(move |this, _, _, cx| this.set_filter(filter, cx)))
-            }))
-            .child(div().flex_1())
-            .children(self.search_controls(cx))
-    }
 }

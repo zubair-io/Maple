@@ -35,6 +35,15 @@ impl Photo {
     }
 }
 
+/// The file's extension in capitals, as the list and Inspect name its format.
+pub(crate) fn format_of(photo: &Photo) -> String {
+    photo
+        .path
+        .extension()
+        .map(|extension| extension.to_string_lossy().to_uppercase())
+        .unwrap_or_default()
+}
+
 pub fn media_kind(path: &Path) -> Option<MediaKind> {
     let extension = path.extension()?.to_str()?.to_ascii_lowercase();
     if RASTER_EXTENSIONS.contains(&extension.as_str()) {

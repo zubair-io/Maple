@@ -8,12 +8,12 @@ use gpui::{
 
 use crate::{
     app::Browser,
+    arranging::{GROUPS, SORTS},
     chrome::eyebrow,
     commands::{self, MenuName},
     folder_naming::Kind,
     grid::TileSize,
     icons::icon,
-    sort::Sort,
     theme::{self, Theme},
 };
 
@@ -70,6 +70,9 @@ pub(crate) fn holding(photos: usize, shown: usize, bytes: u64, folders: usize) -
         };
     }
     let noun = if photos == 1 { "photo" } else { "photos" };
+    if shown == 0 {
+        return format!("No match in {photos} {noun}");
+    }
     let count = if shown == photos {
         format!("{photos} {noun}")
     } else {
@@ -124,8 +127,12 @@ impl Browser {
         } else {
             holding(
                 self.photos.len(),
-                self.shown.len(),
-                size_of(&self.shown),
+                if self.waits_for_sidecars() {
+                    self.photos.len()
+                } else {
+                    self.grid_menu.arranging.matched.len()
+                },
+                size_of(&self.grid_menu.arranging.matched),
                 self.subfolders.len(),
             )
         };
@@ -359,14 +366,26 @@ impl Browser {
 
     fn view_rows(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let theme = &self.theme;
-        let sorts = Sort::ALL.map(|sort| {
+        let view = self.grid_menu.arranging.view;
+        let groups = GROUPS.map(|(group, _, label)| {
             self.menu_row(
-                sort.label(),
+                label,
                 "",
-                Some(self.grid_menu.sort.order == sort),
+                Some(view.group == group),
                 cx,
-                move |this, _, cx| this.set_sort(sort, cx),
+                move |this, _, cx| this.set_view(|view| view.group = group, cx),
             )
+        });
+        let sorts = SORTS.map(|(sort, _, label)| {
+            let current = view.sort == sort;
+            let direction = match (current, view.ascending) {
+                (false, _) => "",
+                (true, true) => "\u{2191}",
+                (true, false) => "\u{2193}",
+            };
+            self.menu_row(label, direction, Some(current), cx, move |this, _, cx| {
+                this.choose_sort(sort, cx)
+            })
         });
         let sizes = TileSize::ALL.map(|size| {
             let keys = match size {
@@ -390,16 +409,26 @@ impl Browser {
                 cx,
                 move |this, _, _| {
                     this.grid_menu.list = list;
+                    this.save_view();
                     this.regrid();
                 },
             )
         });
+        let kept = self.folder.as_deref().map(|folder| {
+            section(
+                &format!("Kept for {}", crate::folder_menu::name_of(folder)),
+                theme,
+            )
+        });
         std::iter::once(section("View", theme))
             .chain(views)
+            .chain(std::iter::once(section("Group by", theme)))
+            .chain(groups)
             .chain(std::iter::once(section("Sort by", theme)))
             .chain(sorts)
             .chain(std::iter::once(section("Size", theme)))
             .chain(sizes)
+            .chain(kept)
             .collect()
     }
 
@@ -449,6 +478,7 @@ mod tests {
             "7 of 20 photos \u{b7} 491 MB"
         );
         assert_eq!(holding(1, 1, 2_400_000_000, 0), "1 photo \u{b7} 2.4 GB");
+        assert_eq!(holding(20, 0, 0, 0), "No match in 20 photos");
         assert_eq!(holding(3, 3, 4_200, 0), "3 photos \u{b7} 4 KB");
     }
 

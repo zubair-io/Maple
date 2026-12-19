@@ -9,6 +9,7 @@ use gpui::{
 use crate::{
     app::{free, Browser, Mode},
     badges, culling,
+    grid_groups::{strips, Placed, Strip, HEADER},
     icons::icon,
     selection::Extend,
     sidebar::SIDEBAR_WIDTH,
@@ -64,6 +65,8 @@ const GAP: f32 = 2.0;
 const PADDING: f32 = crate::title_row::MARGIN;
 const REJECTED_OPACITY: f32 = 0.32;
 const CHECK: f32 = 20.0;
+/// How far past the window's edges rows are built, so a fast scroll finds them drawn.
+const OVERDRAW: f32 = 400.0;
 pub struct Layout {
     pub columns: usize,
     pub tile: f32,
@@ -83,7 +86,7 @@ pub fn layout(width: f32, size: TileSize) -> Layout {
 }
 
 impl Browser {
-    pub(crate) fn grid(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(crate) fn grid(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let beside = if self.inspecting() {
             crate::inspect::WIDTH
         } else if self.sidebar_shown() {
@@ -113,9 +116,22 @@ impl Browser {
         let stretch = self
             .elastic
             .displacement(f32::from(window.viewport_size().height));
-        let rows = self.shown.len().div_ceil(columns);
         let count = self.shown.len();
-        div()
+        let row = if listing {
+            crate::list::ROW
+        } else {
+            tile + gap
+        };
+        let header = if listing { row } else { HEADER };
+        let placed = strips(
+            &self.grid_menu.arranging.sections,
+            count,
+            columns,
+            row,
+            header,
+        );
+        self.row_height = row;
+        let pane = div()
             .id("grid-pane")
             .role(Role::ListBox)
             .aria_label(format!("{count} photos"))
@@ -124,39 +140,62 @@ impl Browser {
             .w_full()
             .overflow_hidden()
             .px(px(PADDING))
-            .pt(px(crate::theme::space(3)))
+            .pt(px(crate::theme::space(1)))
             .bg(self.theme.base)
-            .on_scroll(
-                cx.listener(|this, event: &ScrollEvent, window, cx| {
-                    this.scrolled(event, window, cx)
-                }),
-            )
-            .when(listing, |pane| pane.flex().flex_col())
-            .children(listing.then(|| self.list_header()))
-            .child(
-                uniform_list(
-                    "grid",
-                    rows,
-                    cx.processor(move |this, rows: Range<usize>, window, cx| {
-                        if listing {
-                            this.list_rows(rows, window, cx)
-                        } else {
-                            this.rows(rows, columns, tile, gap, window, cx)
-                        }
-                    }),
+            .on_scroll(cx.listener(|this, event: &ScrollEvent, window, cx| {
+                this.scrolled(event, window, cx)
+            }));
+        if listing {
+            let strips = placed.len();
+            return pane
+                .flex()
+                .flex_col()
+                .child(self.list_header(cx))
+                .child(
+                    uniform_list(
+                        "grid",
+                        strips,
+                        cx.processor(move |this, rows: Range<usize>, window, cx| {
+                            this.list_rows(&placed[rows], window, cx)
+                        }),
+                    )
+                    .track_scroll(&self.scroll)
+                    .w_full()
+                    .flex_1()
+                    .min_h_0()
+                    .relative()
+                    .top(px(stretch)),
                 )
-                .track_scroll(&self.scroll)
-                .w_full()
-                .map(|list| {
-                    if listing {
-                        list.flex_1().min_h_0()
-                    } else {
-                        list.h_full()
-                    }
-                })
-                .relative()
-                .top(px(stretch)),
-            )
+                .into_any_element();
+        }
+        let handle = self.scroll.0.borrow().base_handle.clone();
+        let seen = f32::from(handle.bounds().size.height);
+        let viewport = if seen > 0.0 {
+            seen
+        } else {
+            f32::from(window.viewport_size().height)
+        };
+        let top = -f32::from(handle.offset().y);
+        let total = placed.last().map_or(0.0, |last| last.top + last.height);
+        let from = placed.partition_point(|strip| strip.top + strip.height < top - OVERDRAW);
+        let to = placed.partition_point(|strip| strip.top < top + viewport + OVERDRAW);
+        let built = self.rows(&placed[from..to], tile, gap, window, cx);
+        pane.child(
+            div()
+                .id("grid")
+                .track_scroll(&handle)
+                .overflow_y_scroll()
+                .size_full()
+                .child(
+                    div()
+                        .relative()
+                        .w_full()
+                        .h(px(total))
+                        .top(px(stretch))
+                        .children(built),
+                ),
+        )
+        .into_any_element()
     }
 
     /// Runs after the list has applied the event, so the offset it reads is
@@ -286,16 +325,27 @@ impl Browser {
 
     fn rows(
         &mut self,
-        rows: Range<usize>,
-        columns: usize,
+        placed: &[Placed],
         tile: f32,
         gap: f32,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
-        let count = self.shown.len();
-        let visible = (rows.start * columns).min(count)..(rows.end * columns).min(count);
-        let page = visible.len().max(columns);
+        let photos = |placed: &Placed| match &placed.strip {
+            Strip::Photos(range) => Some(range.clone()),
+            Strip::Header(_) => None,
+        };
+        let first = placed
+            .iter()
+            .find_map(photos)
+            .map_or(0, |range| range.start);
+        let last = placed
+            .iter()
+            .rev()
+            .find_map(photos)
+            .map_or(first, |range| range.end);
+        let visible = first..last;
+        let page = visible.len().max(self.columns);
         if let Some(tiles) = self.tiles.as_mut() {
             let evicted = tiles.want(visible.clone(), page, &self.shown);
             free(window, evicted);
@@ -303,17 +353,26 @@ impl Browser {
         self.frame_visible = visible.len();
         self.frame_blank = 0;
         self.frame_failed = 0;
-        let built: Vec<AnyElement> = rows
-            .map(|row| {
-                let cells: Vec<AnyElement> = (row * columns..((row + 1) * columns).min(count))
-                    .map(|position| self.cell(position, tile, window, cx))
-                    .collect();
-                div()
-                    .flex()
-                    .gap(px(gap))
-                    .pb(px(gap))
-                    .children(cells)
-                    .into_any_element()
+        let built: Vec<AnyElement> = placed
+            .iter()
+            .map(|placed| {
+                let strip = div()
+                    .absolute()
+                    .left_0()
+                    .right_0()
+                    .top(px(placed.top))
+                    .h(px(placed.height));
+                match &placed.strip {
+                    Strip::Header(section) => strip.child(self.group_header(*section, cx)),
+                    Strip::Photos(range) => {
+                        let cells: Vec<AnyElement> = range
+                            .clone()
+                            .map(|position| self.cell(position, tile, window, cx))
+                            .collect();
+                        strip.flex().gap(px(gap)).children(cells)
+                    }
+                }
+                .into_any_element()
             })
             .collect();
         if let Some(probe) = self.probe.as_mut() {

@@ -47,8 +47,22 @@ impl Browser {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let across_groups = (rows && self.mode == Mode::Browse)
+            .then(|| self.selection.cursor())
+            .flatten()
+            .and_then(|cursor| self.position_of(cursor))
+            .map(|position| {
+                let next = crate::grid_groups::row_neighbour(
+                    &self.grid_menu.arranging.sections,
+                    self.shown.len(),
+                    if self.grid_menu.list { 1 } else { self.columns },
+                    position,
+                    forward,
+                );
+                next.map_or(0, |next| next as isize - position as isize)
+            });
         let size = if rows { self.row_step() } else { 1 };
-        let delta = if forward { size } else { -size };
+        let delta = across_groups.unwrap_or(if forward { size } else { -size });
         // Left and Right wrap round the ends, as on the Mac; rows and Shift ranges stop.
         let wrap = !rows && extend == Extend::Replace;
         self.step(delta, extend, wrap, window, cx);

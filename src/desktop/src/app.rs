@@ -20,7 +20,6 @@ use crate::{
     culling::{self, Culling, Written},
     diag,
     elastic::Elastic,
-    filter::GridFilter,
     fling::Fling,
     folders::FolderTree,
     glide::Glide,
@@ -60,7 +59,8 @@ pub struct Browser {
     pub(crate) photos: Arc<[Photo]>,
     /// The photo indices the grid shows under the current filter, in folder order.
     pub(crate) shown: Arc<[usize]>,
-    pub(crate) filter: GridFilter,
+    /// The height of one grid row as last laid out, which scrolling to a photo measures by.
+    pub(crate) row_height: f32,
     /// Sidecars saved since the folder was listed, so the Edited filter counts them.
     pub(crate) written_sidecars: HashSet<PathBuf>,
     pub(crate) tree: FolderTree,
@@ -173,11 +173,7 @@ impl Browser {
             error: None,
             photos: Arc::from(Vec::new()),
             shown: Arc::from(Vec::new()),
-            filter: saved
-                .grid_filter
-                .as_deref()
-                .and_then(GridFilter::from_key)
-                .unwrap_or_default(),
+            row_height: 0.0,
             written_sidecars: HashSet::new(),
             tree: FolderTree::with_roots(saved.folders),
             sidebar_visible: saved.sidebar_visible.unwrap_or(true),
@@ -200,7 +196,7 @@ impl Browser {
             frame_failed: 0,
             mode: Mode::Browse,
             title_menu: None,
-            grid_menu: crate::context_menu::GridMenu::sorted(saved.grid_sort.as_deref()),
+            grid_menu: crate::context_menu::GridMenu::default(),
             culling: Vec::new(),
             writer: culling::Writer::start(done),
             pending_writes: HashMap::new(),
@@ -284,8 +280,7 @@ impl Browser {
             });
         self.photos = photos;
         self.written_sidecars.clear();
-        self.search_follows(folder, cx);
-        self.sort_follows(cx);
+        self.arranging_follows(folder, cx);
         self.refilter();
         self.folder = Some(folder.to_path_buf());
         let name = folder.file_name().map_or_else(
@@ -327,7 +322,7 @@ impl Browser {
                 if let Some(index) = this
                     .selection
                     .cursor()
-                    .filter(|_| this.filter != GridFilter::All)
+                    .filter(|_| this.grid_menu.arranging.filtering())
                 {
                     this.scroll_to_photo(index);
                 }
@@ -364,10 +359,7 @@ impl Browser {
 
     pub(crate) fn scroll_to_photo(&self, index: usize) {
         if let Some(position) = self.position_of(index) {
-            self.scroll.scroll_to_item(
-                position / self.columns.max(1),
-                gpui::ScrollStrategy::Nearest,
-            );
+            self.scroll_to_position(position);
         }
     }
 

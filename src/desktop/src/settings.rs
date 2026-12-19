@@ -1,6 +1,7 @@
 //! Per-device settings in one JSON file. Every write reloads first, so a long-lived
 //! caller never writes a stale copy over a field another part of the app changed.
 use std::{
+    collections::BTreeMap,
     fs,
     io::Write,
     path::{Path, PathBuf},
@@ -25,10 +26,8 @@ pub struct Settings {
     pub last_folder: Option<PathBuf>,
     /// The sidebar's top-level folders, in the order they were added.
     pub folders: Vec<PathBuf>,
-    /// The grid filter chip last chosen, by its label.
-    pub grid_filter: Option<String>,
-    /// The grid's order, by its label; by name unless chosen.
-    pub grid_sort: Option<String>,
+    /// The View menu's choices, kept for each folder they were made in.
+    pub folder_views: BTreeMap<String, FolderView>,
     /// Whether Preview opens with its Info panel; the Mac opens it unless closed.
     pub preview_info_open: Option<bool>,
     /// Whether the folders sidebar shows; it does unless hidden.
@@ -37,6 +36,27 @@ pub struct Settings {
     pub stack_raw_jpeg: Option<bool>,
     /// The grid's thumbnail size, as its narrowest tile edge; medium unless chosen.
     pub thumbnail_size: Option<u32>,
+}
+
+/// How one folder is shown: the sort and group keys the shared browse code reads.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct FolderView {
+    pub sort: String,
+    pub ascending: bool,
+    pub group: String,
+    pub list: bool,
+}
+
+impl Default for FolderView {
+    fn default() -> Self {
+        Self {
+            sort: "captured".to_owned(),
+            ascending: true,
+            group: "day".to_owned(),
+            list: false,
+        }
+    }
 }
 
 pub struct SettingsStore {
