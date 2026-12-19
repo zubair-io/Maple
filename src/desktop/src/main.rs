@@ -135,6 +135,7 @@ fn main() {
                     window_color::tag_srgb(window);
                     cx.new(|cx| {
                         let mut browser = Browser::new(probe, settings, window, cx);
+                        maple_desktop::touch::listen(window, cx);
                         match folder.or_else(|| browser.last_folder()) {
                             Some(photo) if photo.is_file() => {
                                 browser.open_photo(&photo, window, cx)

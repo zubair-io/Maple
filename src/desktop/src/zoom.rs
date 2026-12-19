@@ -410,31 +410,40 @@ impl Browser {
                 cx.notify();
             }))
             .on_pinch(cx.listener(|this, event: &PinchEvent, window, cx| {
-                if !this.zoom_ready() {
-                    return;
-                }
                 note_input(Input::Pinch);
-                let context = this.zoom_context(window);
-                let zoom = &mut this.viewer.zoom;
-                if event.phase == TouchPhase::Started || zoom.magnification <= 0.0 {
-                    // A pinch the platform cancelled never sent its end; settle it first.
-                    zoom.model = zoom.model.pinch_cancelled(&context);
-                    zoom.magnification = 1.0;
-                }
-                zoom.magnification *= 1.0 + f64::from(event.delta);
-                let magnification = zoom.magnification;
-                if event.phase == TouchPhase::Ended {
-                    zoom.magnification = 0.0;
-                    this.zoom_to(window, cx, |model, context| {
-                        model.pinch_ended(magnification, context)
-                    });
-                } else {
-                    let location = point(event.position);
-                    this.zoom_with(window, cx, |model, context| {
-                        model.pinch_changed(magnification, location, context)
-                    });
-                }
+                this.preview_pinch(event, window, cx);
             }))
+    }
+
+    pub(crate) fn preview_pinch(
+        &mut self,
+        event: &PinchEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if !self.zoom_ready() {
+            return;
+        }
+        let context = self.zoom_context(window);
+        let zoom = &mut self.viewer.zoom;
+        if event.phase == TouchPhase::Started || zoom.magnification <= 0.0 {
+            // A pinch the platform cancelled never sent its end; settle it first.
+            zoom.model = zoom.model.pinch_cancelled(&context);
+            zoom.magnification = 1.0;
+        }
+        zoom.magnification *= 1.0 + f64::from(event.delta);
+        let magnification = zoom.magnification;
+        if event.phase == TouchPhase::Ended {
+            zoom.magnification = 0.0;
+            self.zoom_to(window, cx, |model, context| {
+                model.pinch_ended(magnification, context)
+            });
+        } else {
+            let location = point(event.position);
+            self.zoom_with(window, cx, |model, context| {
+                model.pinch_changed(magnification, location, context)
+            });
+        }
     }
 
     /// Follows a pan anywhere in the window, so it keeps going over the header, rail and panel.

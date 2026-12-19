@@ -258,29 +258,38 @@ impl Browser {
             }))
             .on_pinch(cx.listener(|this, event: &PinchEvent, window, cx| {
                 note_input(Input::Pinch);
-                let Some(zoom) = this.editor.as_mut().map(|editor| &mut editor.zoom) else {
-                    return;
-                };
-                let restarted = event.phase == TouchPhase::Started || zoom.magnification <= 0.0;
-                let before = if restarted { 1.0 } else { zoom.magnification };
-                let magnification = before * (1.0 + f64::from(event.delta));
-                let ended = event.phase == TouchPhase::Ended;
-                zoom.magnification = if ended { 0.0 } else { magnification };
-                let location = point(event.position);
-                this.editor_zoom_with(window, cx, |model, context| {
-                    // A pinch the platform cancelled never sent its end; settle it first.
-                    let model = if restarted {
-                        model.pinch_cancelled(context)
-                    } else {
-                        model
-                    };
-                    if ended {
-                        model.pinch_ended(magnification, context)
-                    } else {
-                        model.pinch_changed(magnification, location, context)
-                    }
-                });
+                this.editor_pinch(event, window, cx);
             }))
+    }
+
+    pub(crate) fn editor_pinch(
+        &mut self,
+        event: &PinchEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(zoom) = self.editor.as_mut().map(|editor| &mut editor.zoom) else {
+            return;
+        };
+        let restarted = event.phase == TouchPhase::Started || zoom.magnification <= 0.0;
+        let before = if restarted { 1.0 } else { zoom.magnification };
+        let magnification = before * (1.0 + f64::from(event.delta));
+        let ended = event.phase == TouchPhase::Ended;
+        zoom.magnification = if ended { 0.0 } else { magnification };
+        let location = point(event.position);
+        self.editor_zoom_with(window, cx, |model, context| {
+            // A pinch the platform cancelled never sent its end; settle it first.
+            let model = if restarted {
+                model.pinch_cancelled(context)
+            } else {
+                model
+            };
+            if ended {
+                model.pinch_ended(magnification, context)
+            } else {
+                model.pinch_changed(magnification, location, context)
+            }
+        });
     }
 
     /// Follows a pan anywhere in the window, over the header, rail and controls too.
