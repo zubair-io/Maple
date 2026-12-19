@@ -23,14 +23,23 @@ extension BrowseViewModel {
     let session = sessions[asset.id].flatMap { $0.hasLoadedSidecar ? $0 : nil }
     let metadata = gridFilterMetadata[asset.id]
     let culling = session?.culling ?? metadata?.culling ?? CullingState()
+    // An open photo's saves move its sidecar without a new listing read.
+    let changed =
+      sessions[asset.id] != nil
+      ? Self.sidecarModified(of: asset) : listingFileFacts[asset.id]?.changed
     return BrowseListRow(
       name: asset.primaryURL?.lastPathComponent ?? asset.displayName,
       kind: Self.kindWord(of: asset),
       flag: culling.flag,
       stars: culling.stars,
-      edited: (metadata?.hasEdits ?? false) || sessions[asset.id]?.asset.hasEdits == true
-        || listingFileFacts[asset.id]?.changed != nil,
-      changed: listingFileFacts[asset.id]?.changed.map(Self.changedDay) ?? "")
+      edited: (metadata?.hasEdits ?? false) || changed != nil,
+      changed: changed.map(Self.changedDay) ?? "")
+  }
+
+  private static func sidecarModified(of asset: AssetRef) -> Date? {
+    guard let sidecar = asset.sidecarURL else { return nil }
+    return (try? FileManager.default.attributesOfItem(atPath: sidecar.path))?[.modificationDate]
+      as? Date
   }
 
   static func kindWord(of asset: AssetRef) -> String {
