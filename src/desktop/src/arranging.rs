@@ -319,7 +319,7 @@ pub(crate) fn arranged(
 
 /// An EXIF "YYYY:MM:DD HH:MM:SS" as seconds, read as if it were UTC: the camera's clock
 /// carries no zone, and only the order and the day matter here.
-fn seconds(exif: &str) -> Option<i64> {
+pub(crate) fn seconds(exif: &str) -> Option<i64> {
     let mut parts = exif
         .trim()
         .split([':', ' ', '-', 'T'])

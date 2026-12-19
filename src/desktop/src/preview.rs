@@ -1,7 +1,6 @@
 //! The photo view a grid click opens, laid out as the Airport design's full-screen
-//! photo: the photo edge to edge on the base colour, its file name in a chip at the top
-//! left, a Close circle at the top right over a small rail (Info, More, Edit), the
-//! filmstrip along the bottom, and the Info panel on the right when asked for.
+//! photo (5.4): the photo edge to edge, a Close circle at the top right, the bar over its
+//! foot (name, camera facts, filmstrip, stars, Edit), and the Info panel when asked for.
 use std::sync::Arc;
 
 use gpui::{
@@ -24,6 +23,7 @@ use crate::{
 };
 
 const INSET: f32 = 16.0;
+const CLOSE: f32 = 48.0;
 /// Windows lays its caption buttons over the top right corner of the photo.
 #[cfg(target_os = "windows")]
 const CAPTION_CLEARANCE: f32 = crate::title_row::CAPTION_HEIGHT;
@@ -104,7 +104,7 @@ impl Browser {
     }
 
     fn photo_layer(&mut self, window: &Window, cx: &mut Context<Self>) -> AnyElement {
-        let base = self.theme.base;
+        let base = self.theme.photo;
         let cursor = self.selection.cursor();
         let from_header = self
             .viewer
@@ -175,97 +175,26 @@ impl Browser {
             .into_any_element()
     }
 
-    fn name_chip(&self) -> impl IntoElement {
-        let name = self
-            .selection
-            .cursor()
-            .and_then(|index| self.photos.get(index))
-            .map(|photo| photo.name.clone())
-            .unwrap_or_default();
-        let target = f32::from(raw_core::airport_tokens::AIRPORT_TARGET);
-        floating(div().id("preview-filename"), &self.theme)
-            .absolute()
-            .top(px(INSET + crate::title_row::TRAFFIC_LIGHTS_CLEARANCE))
-            .left(px(INSET))
-            .max_w(px(480.0))
-            .h(px(target))
-            .px(px(crate::theme::space(3)))
-            .flex()
-            .items_center()
-            .rounded_full()
-            .text_size(px(f32::from(crate::theme::type_role("body").size)))
-            .child(div().truncate().child(name))
-    }
-
-    /// Close, then the rail under it: Info, More and Edit.
-    fn photo_actions(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let theme = &self.theme;
-        let ink = theme.ink;
-        let target = f32::from(raw_core::airport_tokens::AIRPORT_TARGET);
+    fn close_button(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let top = if self.viewer.info_open {
             INSET
         } else {
             INSET + CAPTION_CLEARANCE
         };
-        let cell = |id: &'static str, label: &'static str| {
-            div()
-                .id(id)
-                .role(Role::Button)
-                .aria_label(label)
-                .size(px(target))
-                .flex()
-                .items_center()
-                .justify_center()
-                .cursor_pointer()
-        };
-        div()
+        floating(div().id("preview-close"), &self.theme)
+            .role(Role::Button)
+            .aria_label("Close")
             .absolute()
             .top(px(top))
             .right(px(INSET))
+            .size(px(CLOSE))
             .flex()
-            .flex_col()
-            .gap(px(crate::theme::space(1)))
-            .child(
-                floating(cell("preview-close", "Close"), theme)
-                    .rounded_full()
-                    .on_click(cx.listener(|this, _, _, cx| this.show(Mode::Browse, cx)))
-                    .child(icon("close", 20.0, ink)),
-            )
-            .child(
-                floating(div().id("preview-actions"), theme)
-                    .w(px(target))
-                    .flex()
-                    .flex_col()
-                    .rounded_full()
-                    .child(
-                        cell("preview-info", "Photo information")
-                            .aria_selected(self.viewer.info_open)
-                            .on_click(cx.listener(|this, _, _, cx| this.toggle_info(cx)))
-                            .child(icon(
-                                "info",
-                                20.0,
-                                if self.viewer.info_open {
-                                    theme.active
-                                } else {
-                                    ink
-                                },
-                            )),
-                    )
-                    .child(self.title_menu_button(crate::title_row::TitleMenu::Photo, cx))
-                    .child(
-                        div()
-                            .mx(px(crate::theme::space(1)))
-                            .h(px(1.0))
-                            .bg(theme.line),
-                    )
-                    .child(
-                        cell("preview-edit", "Edit photo")
-                            .text_size(px(f32::from(crate::theme::type_role("label").size)))
-                            .font_weight(gpui::FontWeight::BOLD)
-                            .on_click(cx.listener(|this, _, window, cx| this.edit(window, cx)))
-                            .child("Edit"),
-                    ),
-            )
+            .items_center()
+            .justify_center()
+            .rounded_full()
+            .cursor_pointer()
+            .on_click(cx.listener(|this, _, _, cx| this.show(Mode::Browse, cx)))
+            .child(icon("close", 20.0, self.theme.ink))
     }
 
     pub(crate) fn toggle_info(&mut self, cx: &mut Context<Self>) {
@@ -286,7 +215,13 @@ impl Browser {
         cx: &mut Context<Self>,
     ) -> impl IntoElement {
         let photo = self.photo_layer(window, cx);
-        let filmstrip = self.filmstrip(window, cx);
+        let panel = if self.viewer.info_open {
+            crate::info_panel::PANEL_WIDTH
+        } else {
+            0.0
+        };
+        let width = f32::from(window.viewport_size().width) - panel;
+        let bar = self.preview_bar(width, window, cx);
         let info_open = self.viewer.info_open;
         div()
             .flex_1()
@@ -300,9 +235,8 @@ impl Browser {
                     .min_w_0()
                     .h_full()
                     .child(photo)
-                    .children(filmstrip)
-                    .child(self.name_chip())
-                    .child(self.photo_actions(cx)),
+                    .child(bar)
+                    .child(self.close_button(cx)),
             )
             .when(info_open, |view| view.child(self.info_panel(cx)))
             .child(pointer_layer(

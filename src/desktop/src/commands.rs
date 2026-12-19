@@ -15,6 +15,7 @@ actions!(
         ShowBrowse,
         ShowPreview,
         ToggleSidebar,
+        ToggleInfo,
         ShowSettings,
         ZoomToFit,
         ActualSize,
@@ -181,6 +182,12 @@ pub const COMMANDS: &[Command] = &[
         menu: Some(MenuName::View),
         keys: &[Key::Primary("\\")],
         action: || Box::new(ToggleSidebar),
+    },
+    Command {
+        label: "Photo Info",
+        menu: Some(MenuName::View),
+        keys: &[Key::Primary("i")],
+        action: || Box::new(ToggleInfo),
     },
     Command {
         label: "Zoom to Fit",

@@ -1,5 +1,5 @@
-//! The filmstrip along the foot of the full-screen photo, as the Airport design draws
-//! it: centred, the current photo half as wide again and underlined in maple.
+//! The filmstrip in the bar at the foot of the full-screen photo, as Airport 5.4 draws
+//! it: dimmed frames, the current one larger, at full strength and outlined.
 use std::ops::Range;
 
 use gpui::{
@@ -9,25 +9,19 @@ use gpui::{
 
 use crate::{
     app::{free, Browser},
-    preview::floating,
+    preview_bar::Tier,
     selection::Extend,
-    theme,
     tiles::Tile,
 };
 
-const THUMB: (f32, f32) = (68.0, 60.0);
-const CURRENT_WIDTH: f32 = THUMB.0 * 1.5;
-const GAP: f32 = 2.0;
-const PADDING: f32 = 6.0;
-const UNDERLINE: f32 = 2.0;
-const INSET: f32 = 16.0;
-/// How much of the window's width the strip may take.
-const REACH: f32 = 0.6;
+const GAP: f32 = 4.0;
+const DIMMED: f32 = 0.72;
+const OUTLINE: f32 = 2.0;
 
-/// How many thumbnails fit a strip in a window `width` wide.
-pub fn capacity(width: f32) -> usize {
-    let room = width * REACH - PADDING * 2.0 - CURRENT_WIDTH;
-    1 + (room / (THUMB.0 + GAP)).max(0.0) as usize
+/// How many frames fit `room`, one of them the wider current frame.
+pub fn capacity(room: f32, tier: Tier) -> usize {
+    let (frame, current) = tier.frames();
+    1 + ((room - current.0) / (frame.0 + GAP)).max(0.0) as usize
 }
 
 /// The positions the strip shows: `capacity` of them around the current one, kept inside
@@ -43,23 +37,27 @@ pub fn window(count: usize, current: usize, capacity: usize) -> Range<usize> {
 impl Browser {
     pub(crate) fn filmstrip(
         &mut self,
+        tier: Tier,
+        width: f32,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Option<AnyElement> {
         let cursor = self.selection.cursor()?;
         let current = self.position_of(cursor)?;
-        let fits = capacity(f32::from(window.viewport_size().width));
+        let fits = capacity(tier.strip_room(width), tier);
         let shown = self::window(self.shown.len(), current, fits);
         if let Some(tiles) = self.tiles.as_mut() {
             let evicted = tiles.want(shown.clone(), shown.len().max(1), &self.shown);
             free(window, evicted);
         }
-        let marker = self.theme.marker;
+        let (frame, current_frame) = tier.frames();
+        let outline = self.theme.plate_ink;
         let thumbs: Vec<AnyElement> = shown
             .map(|position| {
                 let index = self.shown[position];
                 let name = self.photos[index].name.clone();
                 let here = position == current;
+                let (wide, tall) = if here { current_frame } else { frame };
                 let image = match self.tiles.as_mut().map(|tiles| tiles.tile(index)) {
                     Some(Tile::Ready(pixels)) => img(ImageSource::Render(pixels.image.clone()))
                         .size_full()
@@ -72,43 +70,41 @@ impl Browser {
                     .role(Role::ListBoxOption)
                     .aria_label(name)
                     .aria_selected(here)
-                    .w(px(if here { CURRENT_WIDTH } else { THUMB.0 }))
-                    .h(px(THUMB.1))
+                    .relative()
+                    .w(px(wide))
+                    .h(px(tall))
                     .flex_none()
                     .overflow_hidden()
-                    .bg(self.theme.base)
-                    .border_b(px(UNDERLINE))
-                    .border_color(if here {
-                        marker
-                    } else {
-                        gpui::transparent_black()
-                    })
+                    .bg(self.theme.photo)
+                    .when(!here, |frame| frame.opacity(DIMMED))
                     .cursor_pointer()
+                    .occlude()
                     .on_click(cx.listener(move |this, _, window, cx| {
                         this.choose(index, Extend::Replace, window, cx);
                     }))
                     .child(image)
+                    .when(here, |frame| {
+                        frame.child(
+                            div()
+                                .absolute()
+                                .inset_0()
+                                .border(px(OUTLINE))
+                                .border_color(outline),
+                        )
+                    })
                     .into_any_element()
             })
             .collect();
         Some(
             div()
-                .absolute()
-                .left_0()
-                .right_0()
-                .bottom(px(INSET))
+                .id("filmstrip")
+                .role(Role::ListBox)
+                .aria_label("Photos in this folder")
+                .flex_none()
                 .flex()
-                .justify_center()
-                .child(
-                    floating(div().id("filmstrip"), &self.theme)
-                        .role(Role::ListBox)
-                        .aria_label("Photos in this folder")
-                        .p(px(PADDING))
-                        .flex()
-                        .gap(px(GAP))
-                        .rounded(px(theme::radius("panel")))
-                        .children(thumbs),
-                )
+                .items_end()
+                .gap(px(GAP))
+                .children(thumbs)
                 .into_any_element(),
         )
     }
@@ -117,6 +113,7 @@ impl Browser {
 #[cfg(test)]
 mod tests {
     use super::{capacity, window};
+    use crate::preview_bar::Tier;
 
     #[test]
     fn the_strip_keeps_the_current_photo_in_view_and_stays_inside_the_folder() {
@@ -128,8 +125,8 @@ mod tests {
     }
 
     #[test]
-    fn the_design_window_fits_a_dozen_photos() {
-        assert_eq!(capacity(1512.0), 12);
-        assert_eq!(capacity(200.0), 1);
+    fn the_design_window_fits_eight_photos() {
+        assert_eq!(capacity(Tier::Wide.strip_room(1512.0), Tier::Wide), 8);
+        assert_eq!(capacity(Tier::Narrow.strip_room(200.0), Tier::Narrow), 1);
     }
 }

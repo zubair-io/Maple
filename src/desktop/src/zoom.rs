@@ -506,7 +506,14 @@ impl Browser {
             raw_core::canvas::ZoomStop::Fill => "Zoom to Fill",
             raw_core::canvas::ZoomStop::ActualSize => "Actual Size",
         };
-        div().absolute().left(px(8.0)).bottom(px(8.0)).child(
+        let corner = div().absolute().left(px(8.0));
+        // Preview's bar holds the photo's name at the bottom left.
+        let corner = if self.mode == Mode::Preview {
+            corner.top(px(8.0 + crate::title_row::TRAFFIC_LIGHTS_CLEARANCE))
+        } else {
+            corner.bottom(px(8.0))
+        };
+        corner.child(
             div()
                 .id("canvas-zoom-indicator")
                 .role(gpui::accesskit::Role::Button)

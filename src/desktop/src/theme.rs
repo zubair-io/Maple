@@ -24,6 +24,8 @@ pub struct Theme {
     pub plate_ink: Hsla,
     /// The Apple app's `surface_alt`: selected sidebar rows, idle chips and empty tiles.
     pub float: Hsla,
+    pub button: Hsla,
+    pub on_button: Hsla,
     pub done: Hsla,
     pub error_text: Hsla,
     pub star: Hsla,
@@ -109,6 +111,8 @@ impl Theme {
             plate_edge: over_photo("edge"),
             plate_ink: over_photo("ink"),
             float: colour(tokens.float),
+            button: colour(tokens.button),
+            on_button: colour(tokens.on_button),
             done: colour(tokens.done),
             error_text: ui_token("error_text"),
             star: ui_token("star"),
@@ -168,7 +172,7 @@ pub fn radius(name: &str) -> f32 {
         .map_or(0.0, |(_, value)| f32::from(*value))
 }
 
-fn ink_step(name: &str) -> f32 {
+pub(crate) fn ink_step(name: &str) -> f32 {
     AIRPORT_INK_STEPS
         .iter()
         .find(|(token, _)| *token == name)
