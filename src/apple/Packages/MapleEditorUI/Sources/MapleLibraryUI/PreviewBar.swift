@@ -130,17 +130,17 @@ struct PreviewBar: View {
 
   private var editButton: some View {
     Button(action: onEdit) {
-        Text("Edit")
-          .font(PreviewBarLayout.editFont)
-          .foregroundStyle(MuiTokens.bg)
-          .padding(.horizontal, layout.editPadding)
-          .frame(minWidth: layout.editMinSize.width, minHeight: layout.editMinSize.height)
-          .background(Capsule().fill(MuiTokens.textMain))
-          .contentShape(Capsule())
-      }
-      .buttonStyle(.plain)
-      .accessibilityLabel("Edit photo")
-      .accessibilityIdentifier("preview-edit")
+      Text("Edit")
+        .font(PreviewBarLayout.editFont)
+        .foregroundStyle(MuiTokens.bg)
+        .padding(.horizontal, layout.editPadding)
+        .frame(minWidth: layout.editMinSize.width, minHeight: layout.editMinSize.height)
+        .background(Capsule().fill(MuiTokens.textMain))
+        .contentShape(Capsule())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel("Edit photo")
+    .accessibilityIdentifier("preview-edit")
   }
 }
 
