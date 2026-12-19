@@ -172,8 +172,8 @@ final class EditorSeedCanvasGeometryTests: XCTestCase {
   /// The 39% regression (#5755): a pinch begun on the seed, the RAW landing
   /// under the fingers, then a release below fit. It used to commit the
   /// stand-in scale as a real one: 39%, larger than fit and pushed under
-  /// the inspector.
-  func testAPinchSpanningTheLandingReleasesAtFitNotAt39Percent() {
+  /// the inspector. It now rests where it was let go, below the real fit.
+  func testAPinchSpanningTheLandingRestsBelowFitNotAt39Percent() {
     let (controller, session) = makeSeededCanvas()
     controller.pinchChanged(magnification: 1, location: CGPoint(x: 900, y: 500))
     controller.pinchChanged(magnification: 0.7, location: CGPoint(x: 950, y: 500))
@@ -182,8 +182,8 @@ final class EditorSeedCanvasGeometryTests: XCTestCase {
     assertSame(shown(controller), underFingers)
     controller.pinchChanged(magnification: 0.39, location: CGPoint(x: 1000, y: 500))
     controller.pinchEnded(magnification: 0.39)
-    XCTAssertFalse(controller.isZoomedIn)
-    XCTAssertEqual(controller.effectivePixelScale, 1858.0 / 6000.0, accuracy: 1e-12)
+    XCTAssertEqual(controller.context.fitScale, 1858.0 / 6000.0, accuracy: 1e-12)
+    XCTAssertEqual(controller.effectivePixelScale, controller.context.minScale, accuracy: 1e-12)
     XCTAssertEqual(controller.panOffset, controller.context.homePan)
   }
 }

@@ -95,7 +95,10 @@ final class CanvasZoomContinuityTests: XCTestCase {
 
     controller.pinchChanged(magnification: 0.39, location: CGPoint(x: 1000, y: 500))
     controller.pinchEnded(magnification: 0.39)
-    XCTAssertFalse(controller.isZoomedIn, "a release below fit settles at fit, not at 39%")
+    XCTAssertLessThan(
+      controller.effectivePixelScale, controller.context.fitScale,
+      "a release below fit rests below the real fit, not at the stand-in 39%")
+    XCTAssertEqual(controller.panOffset, controller.context.homePan)
   }
 
   func testAFrozenFramePinchSpanningTheLandingDoesNotJump() {

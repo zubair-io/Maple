@@ -162,7 +162,7 @@ impl Browser {
     }
 
     /// Anything else that lands the zoom somewhere new (a command, a double-click, a
-    /// release that springs back) commits it and settles the picture from what was shown.
+    /// release onto a detent) commits it and settles the picture from what was shown.
     fn zoom_to(
         &mut self,
         window: &Window,

@@ -504,7 +504,7 @@ public struct CanvasZoomHost<CanvasLeaf: View, Fallback: View>: View {
     CanvasPagingHooks.Frame(
       translation: translation,
       unabsorbed: dragOverflow.horizontal,
-      isZoomedIn: controller.isZoomedIn,
+      isZoomedIn: controller.effectivePixelScale > controller.context.fitScale,
       isPinching: isPinching)
   }
   // MARK: - Scroll wheel (macOS)
