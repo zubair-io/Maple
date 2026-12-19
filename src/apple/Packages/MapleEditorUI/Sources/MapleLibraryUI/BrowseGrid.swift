@@ -253,7 +253,8 @@ public struct BrowseGrid: View {
             {
               rustGrid(visibleAssets: visibleAssets)
             } else {
-              scrollGrid(visibleAssets: visibleAssets, visibleIDs: visibleIDs)
+              scrollGrid(
+                visibleAssets: visibleAssets, sectionAssets: filtered, visibleIDs: visibleIDs)
             }
           }
           .background(MapleTokens.bg)
@@ -382,20 +383,26 @@ public struct BrowseGrid: View {
     )
   }
 
-  private func scrollGrid(visibleAssets: [AssetRef], visibleIDs: Set<AssetRef.ID>) -> some View {
+  /// `sectionAssets` still holds folded sections' photos, so their headers
+  /// stay on screen to unfold them; `visibleAssets` leaves them out.
+  private func scrollGrid(
+    visibleAssets: [AssetRef], sectionAssets: [AssetRef], visibleIDs: Set<AssetRef.ID>
+  ) -> some View {
     ScrollView {
       VStack(spacing: 0) {
         Color.clear.frame(height: 0).id(Self.topAnchorID)
-        normalGrid(visibleAssets: visibleAssets, visibleIDs: visibleIDs)
-          // UITest sentinel — the harness uses
-          // `app.otherElements["browse-grid"]` to confirm browse
-          // mode is active before driving thumbnail selection.
-          .accessibilityIdentifier("browse-grid")
-          .padding(.vertical, 8)
-          .padding(.horizontal, header == nil ? 8 : AirportTokens.space[5])
-          // Bottom padding so the last row isn't hidden under
-          // the selection bar when it's shown.
-          .padding(.bottom, vm.isSelecting ? 60 : 0)
+        normalGrid(
+          visibleAssets: visibleAssets, sectionAssets: sectionAssets, visibleIDs: visibleIDs
+        )
+        // UITest sentinel — the harness uses
+        // `app.otherElements["browse-grid"]` to confirm browse
+        // mode is active before driving thumbnail selection.
+        .accessibilityIdentifier("browse-grid")
+        .padding(.vertical, 8)
+        .padding(.horizontal, header == nil ? 8 : AirportTokens.space[5])
+        // Bottom padding so the last row isn't hidden under
+        // the selection bar when it's shown.
+        .padding(.bottom, vm.isSelecting ? 60 : 0)
       }
     }
     .accessibilityIdentifier("browse-scroll")
@@ -406,7 +413,7 @@ public struct BrowseGrid: View {
   /// Includes folder cells in the `leading:` slot, desktop badge overlays, multi-select, and session priming.
   @ViewBuilder
   private func normalGrid(
-    visibleAssets: [AssetRef], visibleIDs: Set<AssetRef.ID>
+    visibleAssets: [AssetRef], sectionAssets: [AssetRef], visibleIDs: Set<AssetRef.ID>
   ) -> some View {
     VStack(alignment: .leading, spacing: 0) {
       hostSlots.header(in: vm)
@@ -435,7 +442,8 @@ public struct BrowseGrid: View {
         )
         .padding(.horizontal, -AirportTokens.space[5])
       } else {
-        arrangedGrid(visibleAssets: visibleAssets, visibleIDs: visibleIDs)
+        arrangedGrid(
+          visibleAssets: visibleAssets, sectionAssets: sectionAssets, visibleIDs: visibleIDs)
       }
     }
     // ScrollViewReader uses the element's `.id` as the scrollTo anchor.
