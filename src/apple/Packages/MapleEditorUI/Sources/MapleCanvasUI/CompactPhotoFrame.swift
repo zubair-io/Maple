@@ -6,23 +6,27 @@
 // photo, which the user can pan clear of them.
 
 import CoreGraphics
+import MapleUI
 
 public enum CompactPhotoFrame {
-  /// Widths below this use the compact layout: the horizontal filmstrip and
-  /// this frame. Wider screens use Preview's rail.
+  /// Widths below this use the compact layout and this frame. Wider screens
+  /// draw the photo edge to edge.
   public static let maximumWidth: CGFloat = 600
 
   /// The margin either side of the photo.
   public static let sideInset: CGFloat = 8
+
+  /// The band kept clear under the photo. Preview's bar is taller and lies
+  /// over the photo's foot, as the phone editor's controls do.
+  public static let bottomBand = MuiFilmstripRowMetrics.height
 
   public static func applies(toWidth width: CGFloat) -> Bool {
     width < maximumWidth
   }
 
   /// The frame as chrome covering `viewport` (global space): the side
-  /// margins and the filmstrip's band along the bottom.
+  /// margins and the band along the bottom.
   public static func coverFrames(in viewport: CGRect) -> [CGRect] {
-    let bottomBand = AssetFilmstrip.height
     return [
       CGRect(x: viewport.minX, y: viewport.minY, width: sideInset, height: viewport.height),
       CGRect(

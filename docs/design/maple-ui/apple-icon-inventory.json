@@ -1560,24 +1560,6 @@
         "line": 14,
         "source": "Image(systemName: \"wand.and.rays\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
-      },
-      {
-        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/PreviewHeader.swift",
-        "line": 47,
-        "source": "Image(systemName: \"pencil\")",
-        "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
-      },
-      {
-        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/PreviewHeader.swift",
-        "line": 60,
-        "source": "Image(systemName: \"info.circle\")",
-        "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
-      },
-      {
-        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/PreviewHeader.swift",
-        "line": 33,
-        "source": "Image(systemName: playsMotionClip ? \"stop.circle\" : \"play.circle\")",
-        "reason": "Motion Photo play/stop sits in the same approved native Photos-style header (#4003, #5447): SF Symbols with native Liquid Glass controls."
       }
     ]
   }

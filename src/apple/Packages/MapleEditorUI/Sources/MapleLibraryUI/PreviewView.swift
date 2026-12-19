@@ -16,17 +16,10 @@
 //   • The canvas and Info use the asset's `EditSession`, whose init decodes
 //     nothing; Edit hands the editor the canvas as shown (#5764).
 //
-// Layout (spec §4):
-//   ┌──────────────────────────────────────────────┐
-//   │  ‹  filename                Edit       Info    │  ← one floating header,
-//   │                                              │    over the photo (#5435)
-//   │  ┌──────┐                                     │
-//   │  │ film │      FIT IMAGE (full-bleed)         │  ← body + Preview rail
-//   │  │ rail │                                     │    (larger widths; list toggle)
-//   │  └──────┘                                     │
-//   └──────────────────────────────────────────────┘
-// On compact displays the filmstrip is the horizontal `AssetFilmstrip` below
-// the image. Info holds the editable rating and flag controls.
+// Layout (Airport 5.4): the photo across the screen, Close (and Info on touch)
+// at the top right, and `PreviewBar` over the photo's foot with the title,
+// camera line, filmstrip, stars and Edit. A compact iPhone keeps the photo in
+// `CompactPhotoFrame`, which the phone editor shares. Info holds the flag.
 //
 // Prev/next: horizontal swipe (touch) and ←/→ (desktop) move through the
 // current folder's assets, wrapping. Pure selection logic lives in
@@ -53,7 +46,7 @@ public struct PreviewView: View {
   /// `assetsInSelectedFolder()`").
   let assets: [AssetRef]
   /// Source the assets came from — forwarded to `ThumbnailProvider` /
-  /// `AssetFilmstrip` so the sourceless thumb path (PhotoKit / SMB)
+  /// the filmstrip so the sourceless thumb path (PhotoKit / SMB)
   /// resolves. `nil` for filesystem assets.
   let source: (any ImageSource)?
   /// The per-asset session cache (owned by `AppShell`). Preview reads an
@@ -101,19 +94,14 @@ public struct PreviewView: View {
     self.onSelectAsset = onSelectAsset
   }
 
-  /// Info presentation on every iPhone/Duo width and on compact iPad.
-  /// A new Preview starts closed so the photo is never covered on entry.
+  /// Info, as a sheet or an inspector by width. Each Preview starts with it
+  /// closed so the photo is never covered on entry.
   @State private var showInfo = false
-  /// Roomy iPad/Mac inspector preference. An iPhone/Duo never reads or
-  /// writes this value, even when its open display uses an inline pane.
-  @AppStorage("cm.preview.infoOpen") private var infoPaneOpenPreference = true
   /// The session backing Info. Primed by a `.task` keyed on the pane's
-  /// open state (which can default to open on a regular display) — never during
+  /// open state — never during
   /// `body`, so opening Preview to look at a photo costs nothing when the
   /// pane is closed.
   @State private var infoSession: EditSession?
-  /// Kept above the adaptive rail so folding to compact and reopening does
-  /// not reset its mode or either scroll position.
   /// Finger travel of the pull-down (iPhone) — the still follows it.
   @State private var plainPullTranslation: CGSize = .zero
   /// The photo area at rest, in window space (`photoAreaAtRestReporter`).
@@ -139,8 +127,8 @@ public struct PreviewView: View {
 
   private func usesInfoInspector(_ width: CGFloat) -> Bool {
     #if os(iOS)
-      // An open portrait Duo has room for the rail OR an inspector beside
-      // the photo, not both. Keep Info in a sheet until landscape width.
+      // An open portrait Duo is too narrow for an inspector beside the
+      // photo. Keep Info in a sheet until landscape width.
       width >= 900
     #else
       true
@@ -148,16 +136,6 @@ public struct PreviewView: View {
   }
 
   private var isPhoneShell: Bool { MapleShellKind.current == .phoneTab }
-
-  /// The Mac draws Airport 5.4's viewer: the photo across the window, Close
-  /// at the top right and the bottom bar; Info opens with ⌘I.
-  private var usesViewerBar: Bool {
-    #if os(macOS)
-      true
-    #else
-      false
-    #endif
-  }
 
   private var orderedIDs: [AssetRef.ID] { assets.map(\.id) }
 
@@ -172,6 +150,7 @@ public struct PreviewView: View {
     GeometryReader { geometry in
       previewContent(
         width: geometry.size.width,
+        height: geometry.size.height,
         isWide: usesWideLayout(geometry.size.width),
         hasInspector: usesInfoInspector(geometry.size.width),
         isFullBleedAllowed: isFullBleedAllowed(in: geometry)
@@ -183,32 +162,17 @@ public struct PreviewView: View {
   }
 
   private func previewContent(
-    width: CGFloat, isWide: Bool, hasInspector: Bool, isFullBleedAllowed: Bool
+    width: CGFloat, height: CGFloat, isWide: Bool, hasInspector: Bool, isFullBleedAllowed: Bool
   ) -> some View {
     ZStack {
       MapleTokens.bg
         .opacity(PreviewViewVM.plainPullBackdropOpacity(translationY: plainPullTranslation.height))
         .ignoresSafeArea()
 
-      // Body: fit-to-screen still. Larger widths use Preview's vertical
-      // navigation rail (thumbnail/list modes); compact widths use the
-      // horizontal `AssetFilmstrip` at the bottom. A sibling tap remains
-      // in Preview on both surfaces.
-      //
-      // The strips are OVERLAYS on the still, not stacked siblings, and
-      // the still is inset by the compact strip's fixed height —
-      // the same layout, but the chrome can fade independently of the
-      // still during a pull-down.
-      //
-      // The prev/next swipe is scoped to the IMAGE area only — NOT
-      // the whole container — so it doesn't compete with either
-      // strip's own `ScrollView` (a container-wide DragGesture
-      // would swallow the strip's drags and make it un-scrollable).
-      // Copilot review #1810. The rail is a ZStack sibling sized to
-      // its own glass panel: the `.frame(maxWidth:maxHeight:)`
-      // wrapper carries no background or content shape, so hits
-      // outside the panel fall straight through to the image body's
-      // swipe / pager.
+      // The photo, fitted to the screen. Airport 5.4's bar lies over its
+      // foot as an overlay, so the chrome fades apart from the photo during
+      // a pull-down. The prev/next swipe belongs to the photo alone, so it
+      // never takes the filmstrip's own scrolling.
       ZStack {
         imageBody
           .copyPhotoContextMenu(asset, identifier: "preview-copy")
@@ -231,76 +195,28 @@ public struct PreviewView: View {
           .scaleEffect(PreviewViewVM.plainPullScale(translationY: plainPullTranslation.height))
           .offset(plainPullTranslation)
           .background(photoAreaAtRestReporter(inset: Self.photoAreaInset(isWide: isWide)))
-
-        if isWide && !usesViewerBar {
-          // The editor's rail, placed as the editor places it, so it does
-          // not change when the user taps Edit.
-          AssetFilmstripRail(
-            assets: assets,
-            activeID: asset.id,
-            source: source,
-            identifierPrefix: "preview",
-            onSelect: onSelectAsset
-          )
-          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-          .padding(.leading, MuiFilmstripRailMetrics.leadingInset)
-          .ignoresSafeArea(edges: .bottom)
-          .opacity(chromeOpacity)
-        }
       }
-      .padding(.bottom, isWide ? 0 : AssetFilmstrip.height)
-    }
-    .onChange(of: hasInspector) { wasInspector, nowInspector in
-      // Carry Info's open/closed state across the sheet ↔ inspector swap.
-      // Only one presentation is mounted for the new width.
-      guard !isPhoneShell, !usesViewerBar else { return }
-      if nowInspector {
-        infoPaneOpenPreference = showInfo
-      } else if wasInspector {
-        showInfo = infoPaneOpenPreference
-      }
+      .padding(.bottom, isWide ? 0 : CompactPhotoFrame.bottomBand)
     }
     .onChange(of: asset.id) { _, _ in
       // A committed pull is tied to the photo it started on.
       isPlainPullDismissing = false
     }
     .overlay(alignment: .bottom) {
-      VStack(spacing: 0) {
-        if usesViewerBar {
-          PreviewBar(
-            asset: asset, assets: assets, source: source, session: sessions[asset.id],
-            width: width, onSelect: onSelectAsset, onEdit: edit)
-        } else if !isWide {
-          AssetFilmstrip(
-            assets: assets,
-            activeID: asset.id,
-            source: source,
-            onSelect: onSelectAsset
-          )
-        }
-
-      }
+      PreviewBar(
+        asset: asset, assets: assets, source: source, session: sessions[asset.id],
+        width: barWidth(width, hasInspector: hasInspector), height: height,
+        onSelect: onSelectAsset, onEdit: edit
+      )
       .opacity(chromeOpacity)
     }
-    .overlay(alignment: .topTrailing) {
-      if usesViewerBar {
-        PreviewTopControls(
-          hasClip: PreviewMotionClip.hasClip(for: asset), playsMotionClip: $playsMotionClip,
-          onClose: onDismiss,
-          onToggleInfo: { infoPresented(hasInspector: hasInspector).wrappedValue.toggle() }
-        )
-        .opacity(chromeOpacity)
-      }
-    }
     .overlay(alignment: .top) {
-      if !usesViewerBar {
-        PreviewHeader(
-          asset: asset, playsMotionClip: $playsMotionClip,
-          isInfoOpen: infoPresented(hasInspector: hasInspector), onBack: onDismiss, onEdit: edit
-        )
-        .statusRowHeaderPlacement(surface: "preview")
-        .opacity(chromeOpacity)
-      }
+      PreviewTopControls(
+        hasClip: PreviewMotionClip.hasClip(for: asset), playsMotionClip: $playsMotionClip,
+        isInfoOpen: showInfo, onClose: onDismiss,
+        onToggleInfo: { showInfo.toggle() }
+      )
+      .opacity(chromeOpacity)
     }
     // After the chrome overlays, so the reveal fades them.
     .animation(MapleTokens.Motion.chromeHide, value: chromeRevealed)
@@ -317,7 +233,7 @@ public struct PreviewView: View {
       stepNext()
       return .handled
     }
-    .modifier(PreviewViewerKeys(isOn: usesViewerBar, onEdit: edit, onClose: onDismiss))
+    .modifier(PreviewViewerKeys(onEdit: edit, onClose: onDismiss))
     // Drop the primed Info session when the shown asset changes
     // (swipe / arrow / filmstrip) so a re-open primes against the new
     // asset rather than reusing the previous one's session.
@@ -325,20 +241,18 @@ public struct PreviewView: View {
       infoSession = nil
       playsMotionClip = false
     }
-    // Re-prime the Info session whenever the pane is open — on first
-    // appearance (the pane defaults to open, so no tap ever fires) and
-    // again whenever `asset.id` changes while the pane stays open. A
+    // Re-prime the Info session whenever the pane opens and again whenever `asset.id` changes while the pane stays open. A
     // closed pane primes nothing: the task body bails via
     // `needsSessionPriming` before touching `sessions`. This keeps the
     // write out of `body` (the hazard the comments above call out) while
     // covering the case the old tap-only priming could not.
     .task(
       id: InfoPrimeTrigger(
-        assetID: asset.id, isOpen: infoPresented(hasInspector: hasInspector).wrappedValue)
+        assetID: asset.id, isOpen: showInfo)
     ) {
       guard
         PreviewViewVM.needsSessionPriming(
-          isPaneOpen: infoPresented(hasInspector: hasInspector).wrappedValue,
+          isPaneOpen: showInfo,
           hasSession: infoSession != nil
         )
       else { return }
@@ -356,36 +270,25 @@ public struct PreviewView: View {
     // Info inspector.
     .modifier(
       InfoPresentation(
-        isPresented: infoPresented(hasInspector: hasInspector),
+        isPresented: $showInfo,
         isRegular: hasInspector,
         session: infoSession
       )
     )
   }
 
+  /// The width beside an open Info inspector, which shares the screen on iPad.
+  private func barWidth(_ width: CGFloat, hasInspector: Bool) -> CGFloat {
+    #if os(iOS)
+      showInfo && hasInspector ? width - InfoPresentation.inspectorWidth : width
+    #else
+      width
+    #endif
+  }
+
   private func edit() {
     canvasOnScreen.handOff(to: sessions[asset.id])
     onEdit(asset)
-  }
-
-  /// Phone/Duo uses transient state at every width, including the wide
-  /// inline pane. Other idioms retain the existing compact-sheet versus
-  /// persisted-inspector behavior.
-  private func infoPresented(hasInspector: Bool) -> Binding<Bool> {
-    let usesTransientInfo =
-      usesViewerBar
-      || PreviewViewVM.usesTransientInfoState(
-        isPhoneShell: isPhoneShell, hasInspector: hasInspector)
-    return Binding(
-      get: { usesTransientInfo ? showInfo : infoPaneOpenPreference },
-      set: { newValue in
-        if usesTransientInfo {
-          showInfo = newValue
-        } else {
-          infoPaneOpenPreference = newValue
-        }
-      }
-    )
   }
 
   // MARK: - Image body

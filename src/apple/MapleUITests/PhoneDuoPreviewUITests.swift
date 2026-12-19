@@ -41,8 +41,7 @@ import XCTest
       add(screenshot)
     }
 
-    /// Preview's rail follows available width (600pt or more), not orientation;
-    /// the Duo stays under that in landscape and keeps the compact Preview (#5105).
+    /// Landscape Preview starts with Info closed and opens it on a tap (#5105).
     func testLandscapePreviewInfoStartsClosedAndOpensOnTap() throws {
       let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         .appendingPathComponent("Fixtures")
@@ -78,22 +77,31 @@ import XCTest
       XCTAssertTrue(panel.isHittable, "Info panel is covered")
     }
 
-    /// The header, rail and filmstrip share the opening reveal's opacity
-    /// gate, so once the header is visible the other two are settled.
+    /// Close and the bar share the opening reveal's opacity gate, so once
+    /// Close is visible the bar is settled. Below 760 pt the stars and Edit
+    /// take their own row under the title.
     private func assertLayoutFollowsWidth(
       _ app: XCUIApplication, file: StaticString = #filePath, line: UInt = #line
     ) {
       XCTAssertTrue(
-        app.otherElements["preview-header"].waitForExistence(timeout: 5),
-        "Preview header never appeared", file: file, line: line)
+        app.buttons["preview-back"].waitForExistence(timeout: 5),
+        "Preview's Close never appeared", file: file, line: line)
+      XCTAssertTrue(
+        app.descendants(matching: .any)["preview-filmstrip"].exists,
+        "The bar's filmstrip", file: file, line: line)
+      XCTAssertFalse(
+        app.descendants(matching: .any)["preview-filmstrip-rail"].exists,
+        "No left rail", file: file, line: line)
       let width = app.otherElements["preview-view"].frame.width
-      let wide = width >= 600
-      XCTAssertEqual(
-        app.descendants(matching: .any)["preview-filmstrip-rail"].exists, wide,
-        "Navigation rail at \(width)pt", file: file, line: line)
-      XCTAssertEqual(
-        app.descendants(matching: .any)["editor-filmstrip"].exists, !wide,
-        "Bottom filmstrip at \(width)pt", file: file, line: line)
+      let title = app.staticTexts["preview-filename"].frame
+      let edit = app.buttons["preview-edit"].frame
+      if width < 760 {
+        XCTAssertGreaterThanOrEqual(
+          edit.minY, title.maxY, "Edit sits under the title at \(width)pt", file: file, line: line)
+      } else {
+        XCTAssertLessThan(
+          edit.minY, title.maxY, "Edit sits beside the title at \(width)pt", file: file, line: line)
+      }
     }
   }
 #endif

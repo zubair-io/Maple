@@ -9,8 +9,8 @@ photos of the current set. The preview shows it on compact displays, where there
 the [Filmstrip Rail](filmstrip-rail.md).
 
 On Apple there is one row, `MuiFilmstripRow` (`MoleculesL2/MuiFilmstripRow.swift`), with its
-thumbnail drawn by `MuiFilmstripTile`. The preview mounts it through `AssetFilmstrip`, a binding
-in MapleEditorUI that loads each thumbnail. The Filmstrip organism (`MuiFilmstrip`) is this row or
+thumbnail drawn by `MuiFilmstripTile`. Since Airport 5.4 the Apple preview draws its own strip in
+its viewer bar (`PreviewBar`), so only the gallery shows this row there. The Filmstrip organism (`MuiFilmstrip`) is this row or
 the rail, chosen by an orientation. Windows has `MuiFilmstripRow.cs`. Web's design
 system has no filmstrip row or filmstrip: none of Maple's web apps used them, so they were removed
 (#6337).
@@ -62,4 +62,4 @@ itself.
 
 - Each thumbnail is a button labelled by the host (the app uses the file name), with the selected
   trait on the active one.
-- The band carries the host's identifier; the app's is `editor-filmstrip`.
+- The band carries the host's identifier.
