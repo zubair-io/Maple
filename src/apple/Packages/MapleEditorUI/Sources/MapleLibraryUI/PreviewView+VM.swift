@@ -120,13 +120,6 @@ public enum PreviewViewVM {
 
   // MARK: - Info pane presentation (#2405)
 
-  /// Phone/Duo always uses transient Info state, even at wide inspector
-  /// widths. iPad/Mac use transient state only for the compact sheet;
-  /// their roomy inspector reads and writes the saved preference.
-  static func usesTransientInfoState(isPhoneShell: Bool, hasInspector: Bool) -> Bool {
-    isPhoneShell || !hasInspector
-  }
-
   /// Whether the Flag/Info `EditSession` needs priming right now. A closed
   /// pane primes nothing — Preview's whole point is that merely looking at
   /// a photo costs zero session/pipeline work. An open pane with no

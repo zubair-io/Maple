@@ -29,8 +29,9 @@ import XCTest
         let filename = app.staticTexts["preview-filename"]
         XCTAssertTrue(filename.exists)
         XCTAssertLessThanOrEqual(
-          app.buttons["preview-back"].frame.maxX, filename.frame.minX)
-        XCTAssertLessThanOrEqual(filename.frame.maxX, app.buttons["preview-edit"].frame.minX)
+          app.buttons["preview-back"].frame.maxY, filename.frame.minY,
+          "Close sits at the top, the title in the bar at the foot")
+        XCTAssertLessThanOrEqual(filename.frame.maxY, app.buttons["preview-edit"].frame.maxY)
         attach(app, name: "Native Preview \(orientation.rawValue)")
 
         app.buttons["preview-edit"].tap()

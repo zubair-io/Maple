@@ -3,8 +3,8 @@ import XCTest
 #if os(iOS) && targetEnvironment(simulator)
   import UIKit
 
-  /// Preview's header floats over the photo at the top of the iPad pane shell,
-  /// as the editor's does, instead of sitting below a navigation bar (#5435).
+  /// Preview's Close and Info float over the photo at the top of the iPad
+  /// pane shell, with no navigation bar above them (#5435, Airport 5.4).
   final class PreviewFloatingHeaderUITests: XCTestCase {
     func testPreviewHeaderFloatsAtTopOverPhotoOnIPad() throws {
       continueAfterFailure = false
@@ -28,24 +28,26 @@ import XCTest
       let editorBack = app.buttons["editor-back"]
       XCTAssertTrue(editorBack.waitForExistence(timeout: 30))
       editorBack.tap()
-      let header = app.descendants(matching: .any)["preview-header"].firstMatch
-      XCTAssertTrue(header.waitForExistence(timeout: 20))
+      let close = app.buttons["preview-back"]
+      XCTAssertTrue(close.waitForExistence(timeout: 20))
       let image = app.descendants(matching: .any)["preview-image"].firstMatch
       XCTAssertTrue(image.waitForExistence(timeout: 10))
       let window = app.windows.firstMatch.frame
 
       XCTAssertLessThan(
-        header.frame.minY - window.minY, 60,
-        "Only the status-bar inset may sit above the header; no navigation bar row")
+        close.frame.minY - window.minY, 60,
+        "Only the status-bar inset may sit above Close; no navigation bar row")
       XCTAssertLessThan(
         image.frame.minY - window.minY, 60,
-        "The photo area must start at the status-bar inset, behind the header")
+        "The photo area must start at the status-bar inset, behind Close")
       for id in ["preview-back", "preview-edit", "preview-info"] {
         XCTAssertFalse(app.buttons[id].label.isEmpty, "\(id) keeps its accessibility label")
         XCTAssertTrue(app.buttons[id].isHittable)
       }
+      XCTAssertGreaterThan(
+        app.buttons["preview-edit"].frame.minY, window.midY, "Edit sits in the bar at the foot")
       let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-      attachment.name = "iPad Preview floating header"
+      attachment.name = "iPad Preview top controls"
       attachment.lifetime = .keepAlways
       add(attachment)
     }

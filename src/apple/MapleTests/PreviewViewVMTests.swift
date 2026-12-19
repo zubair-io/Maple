@@ -213,18 +213,6 @@ final class PreviewViewVMTests: XCTestCase {
     XCTAssertEqual(ref.id, asset.id)
   }
 
-  // MARK: - usesTransientInfoState (#3856)
-
-  func testPhoneAndDuoInfoUseTransientStateAtEveryWidth() {
-    XCTAssertTrue(PreviewViewVM.usesTransientInfoState(isPhoneShell: true, hasInspector: false))
-    XCTAssertTrue(PreviewViewVM.usesTransientInfoState(isPhoneShell: true, hasInspector: true))
-  }
-
-  func testIPadAndMacInfoPersistOnlyWithInspector() {
-    XCTAssertTrue(PreviewViewVM.usesTransientInfoState(isPhoneShell: false, hasInspector: false))
-    XCTAssertFalse(PreviewViewVM.usesTransientInfoState(isPhoneShell: false, hasInspector: true))
-  }
-
   // MARK: - needsSessionPriming (#2405)
 
   func testOpenPaneWithNoSessionNeedsPriming() {

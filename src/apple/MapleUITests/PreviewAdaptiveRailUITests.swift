@@ -38,17 +38,15 @@ import XCTest
       XCTAssertTrue(filename.exists)
       XCTAssertEqual(filename.label, displayName)
 
-      let rail = element("preview-filmstrip-rail", in: app)
-      XCTAssertTrue(rail.waitForExistence(timeout: 5), "Wide Preview should show its left rail")
-      XCTAssertFalse(app.buttons["preview-navigation-toggle"].exists)
+      let strip = element("preview-filmstrip", in: app)
+      XCTAssertTrue(strip.waitForExistence(timeout: 5), "Wide Preview shows the bar's filmstrip")
+      XCTAssertFalse(element("preview-filmstrip-rail", in: app).exists, "The left rail is gone")
+      XCTAssertGreaterThan(strip.frame.minY, app.frame.midY, "The strip sits in the bar at the foot")
 
       let info = app.buttons["preview-info"]
       XCTAssertTrue(info.exists)
       let panel = element("info-panel", in: app)
-      if info.isSelected {
-        info.tap()
-        XCTAssertFalse(info.isSelected)
-      }
+      XCTAssertFalse(info.isSelected, "Info starts closed so the photo is clear")
       info.tap()
       XCTAssertTrue(info.isSelected, "Info should become selected after opening")
       XCTAssertTrue(panel.waitForExistence(timeout: 5))
@@ -60,7 +58,7 @@ import XCTest
       XCTAssertGreaterThanOrEqual(panel.frame.minX, app.frame.minX)
       XCTAssertEqual(filename.label, displayName)
       let screenshot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-      screenshot.name = "Wide Preview rail with Info"
+      screenshot.name = "Wide Preview bar with Info"
       screenshot.lifetime = .keepAlways
       add(screenshot)
     }

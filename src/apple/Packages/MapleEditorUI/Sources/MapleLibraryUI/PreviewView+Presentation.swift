@@ -18,6 +18,8 @@ import SwiftUI
 /// Preview's pane and the editor's pane read as one thing. Reuses
 /// `InfoPanelView` (the S6 panel) directly.
 struct InfoPresentation: ViewModifier {
+  static let inspectorWidth: CGFloat = 280
+
   @Binding var isPresented: Bool
   let isRegular: Bool
   let session: EditSession?
@@ -52,7 +54,7 @@ struct InfoPresentation: ViewModifier {
               .environment(\.assetRename, assetRename)
               .environment(\.libraryHostSlots, hostSlots)
               .environment(\.initialHistogram, initialHistogram)
-              .frame(width: 280)
+              .frame(width: Self.inspectorWidth)
               .frame(maxHeight: .infinity)
           }
         }
