@@ -3,8 +3,7 @@
 //! 100%, pinch, ⌘-scroll to zoom, and scroll or drag to pan once zoomed in.
 use gpui::{
     div, img, prelude::*, px, AnyElement, Context, ImageSource, MouseButton, MouseDownEvent,
-    MouseMoveEvent, ObjectFit, PinchEvent, RenderImage, ScrollDelta, ScrollEvent, TouchPhase,
-    Window,
+    MouseMoveEvent, ObjectFit, PinchEvent, RenderImage, ScrollEvent, TouchPhase, Window,
 };
 use raw_core::canvas::{
     CanvasZoomContext, CanvasZoomModel, DoubleTapBehavior, Point, Size, WheelIntent,
@@ -21,9 +20,6 @@ use crate::{
 /// The Mac's refine debounce: detail is made once the view has been still this long.
 const DETAIL_SETTLE: std::time::Duration = std::time::Duration::from_millis(150);
 
-/// AppKit's line-based wheels arrive as lines; the Mac scales them by 8 into points.
-pub(crate) const LINE_POINTS: f32 = 8.0;
-
 #[derive(Default)]
 pub struct Zoom {
     pub model: CanvasZoomModel,
@@ -35,6 +31,7 @@ pub struct Zoom {
     last_context: Option<CanvasZoomContext>,
     drag_from: Option<gpui::Point<gpui::Pixels>>,
     magnification: f64,
+    wheel: WheelReader,
     /// The sharp part of the photo on screen, over the fitted image: its region in the
     /// photo's pixels, and the pixels.
     pub detail: Option<((f64, f64, f64, f64), pixels::Pixels)>,
@@ -394,23 +391,19 @@ impl Browser {
                 if !this.zoom_ready() {
                     return;
                 }
-                let (x, y) = match event.delta {
-                    ScrollDelta::Pixels(delta) => (f32::from(delta.x), f32::from(delta.y)),
-                    ScrollDelta::Lines(delta) => (delta.x * LINE_POINTS, delta.y * LINE_POINTS),
-                };
+                let wheel = this.viewer.zoom.wheel.read(event, Instant::now());
                 let context = this.zoom_context(window);
                 let model = this.viewer.zoom.model;
-                match model.wheel_intent(wheel_zooms(event), &context) {
-                    WheelIntent::Zoom if y != 0.0 => {
-                        this.viewer.zoom.model =
-                            model.wheel_zoom(f64::from(y), point(event.position), &context);
+                let zooms = matches!(wheel, Wheel::Zoom(_));
+                this.viewer.zoom.model = match (model.wheel_intent(zooms, &context), wheel) {
+                    (WheelIntent::Zoom, Wheel::Zoom(y)) if y != 0.0 => {
+                        model.wheel_zoom(f64::from(y), point(event.position), &context)
                     }
-                    WheelIntent::Pan => {
-                        this.viewer.zoom.model =
-                            model.wheel_pan(Size::new(f64::from(x), f64::from(y)), &context);
+                    (WheelIntent::Pan, Wheel::Pan(x, y)) => {
+                        model.wheel_pan(Size::new(f64::from(x), f64::from(y)), &context)
                     }
                     _ => return,
-                }
+                };
                 this.viewer.zoom.settle = None;
                 this.ensure_detail(&context, window, cx);
                 cx.stop_propagation();
@@ -420,6 +413,7 @@ impl Browser {
                 if !this.zoom_ready() {
                     return;
                 }
+                note_input(Input::Pinch);
                 let context = this.zoom_context(window);
                 let zoom = &mut this.viewer.zoom;
                 if event.phase == TouchPhase::Started || zoom.magnification <= 0.0 {
@@ -544,15 +538,8 @@ impl Browser {
     }
 }
 
-/// ⌘-scroll zooms on the Mac. Elsewhere Ctrl-scroll does (`platform` is the Windows
-/// key there), and so does a notched mouse wheel alone, which has no pinch to zoom with;
-/// a touchpad's smooth scroll still pans.
-pub(crate) fn wheel_zooms(event: &ScrollEvent) -> bool {
-    if cfg!(target_os = "macos") {
-        return event.modifiers.platform;
-    }
-    event.modifiers.control || matches!(event.delta, ScrollDelta::Lines(_))
-}
+mod wheel;
+pub(crate) use wheel::{note_input, Input, Wheel, WheelReader};
 
 #[cfg(test)]
 mod tests;
