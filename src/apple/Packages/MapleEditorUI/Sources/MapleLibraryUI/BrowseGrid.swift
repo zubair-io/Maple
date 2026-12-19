@@ -249,6 +249,9 @@ public struct BrowseGrid: View {
               BrowseEmptyState(vm: vm, onGrantPhotosAccess: onGrantPhotosAccess)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(MapleTokens.bg)
+            } else if let header, visibleAssets.isEmpty, !vm.query.isEmpty, !vm.gridFilterLoading {
+              BrowseNoMatch(vm: vm, placeName: header.title)
+                .background(MapleTokens.bg)
             }
           }
           .onChange(of: vm.selectedID) { _, newID in
