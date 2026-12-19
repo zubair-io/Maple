@@ -75,6 +75,8 @@ import Testing
     #expect(!browse.listRow(for: asset, sessions: sessions).edited)
 
     try Data("<x/>".utf8).write(to: SidecarPath.sidecarURL(for: photo))
-    #expect(browse.listRow(for: asset, sessions: sessions).edited)
+    let saved = browse.listRow(for: asset, sessions: sessions)
+    #expect(saved.edited)
+    #expect(!saved.changed.isEmpty)
   }
 }
