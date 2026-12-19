@@ -76,7 +76,12 @@ struct PreviewBar: View {
     }
     .task(id: asset.id) {
       exifLine = ""
-      let entries = await DetailPanelVM.loadExif(for: asset)
+      // Only a file on disk: a PhotoKit or server photo would fetch its whole
+      // original just to label it, so its camera line waits for Info.
+      guard let url = asset.primaryURL else { return }
+      let entries = await Task.detached(priority: .utility) {
+        ImageMetadataReader.readExifProperties(from: url)
+      }.value
       guard !Task.isCancelled else { return }
       exifLine = PreviewExifLine.text(from: entries)
     }
@@ -125,17 +130,17 @@ struct PreviewBar: View {
 
   private var editButton: some View {
     Button(action: onEdit) {
-        Text("Edit")
-          .font(PreviewBarLayout.editFont)
-          .foregroundStyle(MuiTokens.bg)
-          .padding(.horizontal, layout.editPadding)
-          .frame(minWidth: layout.editMinSize.width, minHeight: layout.editMinSize.height)
-          .background(Capsule().fill(MuiTokens.textMain))
-          .contentShape(Capsule())
-      }
-      .buttonStyle(.plain)
-      .accessibilityLabel("Edit photo")
-      .accessibilityIdentifier("preview-edit")
+      Text("Edit")
+        .font(PreviewBarLayout.editFont)
+        .foregroundStyle(MuiTokens.bg)
+        .padding(.horizontal, layout.editPadding)
+        .frame(minWidth: layout.editMinSize.width, minHeight: layout.editMinSize.height)
+        .background(Capsule().fill(MuiTokens.textMain))
+        .contentShape(Capsule())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel("Edit photo")
+    .accessibilityIdentifier("preview-edit")
   }
 }
 
@@ -186,23 +191,28 @@ private struct PreviewBarStrip: View {
 
   var body: some View {
     ScrollViewReader { proxy in
-      ViewThatFits(in: .horizontal) {
-        frames
-        ScrollView(.horizontal, showsIndicators: false) { frames }
-      }
-      .frame(height: currentSize.height)
-      .onAppear { proxy.scrollTo(activeID) }
-      .onChange(of: activeID) { _, id in
-        withAnimation(MapleTokens.Motion.chromeHide) { proxy.scrollTo(id) }
-      }
+      ScrollView(.horizontal, showsIndicators: false) { frames }
+        .frame(maxWidth: framesWidth, minHeight: currentSize.height, alignment: .leading)
+        .fixedSize(horizontal: false, vertical: true)
+        .onAppear { proxy.scrollTo(activeID) }
+        .onChange(of: activeID) { _, id in
+          withAnimation(MapleTokens.Motion.chromeHide) { proxy.scrollTo(id) }
+        }
     }
     .accessibilityElement(children: .contain)
     .accessibilityLabel("Photos in this folder")
     .accessibilityIdentifier("preview-filmstrip")
   }
 
+  /// The row's whole width, so a short folder's strip is no wider than its
+  /// frames and leaves the rest of the bar to the photo's gestures.
+  private var framesWidth: CGFloat {
+    let others = CGFloat(max(assets.count - 1, 0))
+    return currentSize.width + others * (size.width + AirportTokens.space[0])
+  }
+
   private var frames: some View {
-    HStack(alignment: .bottom, spacing: AirportTokens.space[0]) {
+    LazyHStack(alignment: .bottom, spacing: AirportTokens.space[0]) {
       ForEach(assets) { item in
         frame(item, isCurrent: item.id == activeID)
       }
