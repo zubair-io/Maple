@@ -57,4 +57,24 @@ import Testing
     #expect(row.edited)
     #expect(row.changed.isEmpty)
   }
+
+  @Test func anOpenPhotosSavedEditsShowWithoutARead() throws {
+    let directory = FileManager.default.temporaryDirectory
+      .appendingPathComponent("list-\(UUID().uuidString)", isDirectory: true)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let photo = directory.appendingPathComponent("a.jpg")
+    try Data(count: 10).write(to: photo)
+    let asset = AssetRef(url: photo)
+    let browse = BrowseViewModel()
+    browse.assets = [asset]
+    browse.gridFilterMetadata = [
+      asset.id: GridFilterMetadata(culling: CullingState(), hasEdits: false)
+    ]
+    let sessions = [asset.id: EditSession(asset: asset)]
+    #expect(!browse.listRow(for: asset, sessions: sessions).edited)
+
+    try Data("<x/>".utf8).write(to: SidecarPath.sidecarURL(for: photo))
+    #expect(browse.listRow(for: asset, sessions: sessions).edited)
+  }
 }

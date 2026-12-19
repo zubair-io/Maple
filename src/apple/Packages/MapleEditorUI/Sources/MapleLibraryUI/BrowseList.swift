@@ -20,6 +20,10 @@ struct BrowseList: View {
   var dragPayload: ((AssetRef) -> DraggedAssetPayload?)? = nil
   var contextMenu: ((AssetRef) -> AnyView?)? = nil
 
+  /// A click focuses the List, so the arrow keys and Return reach the
+  /// Browse key handlers above it.
+  @FocusState private var isFocused: Bool
+
   var body: some View {
     LazyVStack(alignment: .leading, spacing: 0, pinnedViews: [.sectionHeaders]) {
       Section {
@@ -37,7 +41,11 @@ struct BrowseList: View {
                 hidden: sessions[asset.id]?.culling.hidden ?? false,
                 isCurrent: vm.selectedID == asset.id,
                 isChecked: vm.isSelecting && vm.selectedIDs.contains(asset.id),
-                provider: provider, onClick: onClick, onOpen: onOpen, onLoad: onLoad,
+                provider: provider,
+                onClick: { asset in
+                  isFocused = true
+                  onClick(asset)
+                }, onOpen: onOpen, onLoad: onLoad,
                 dragPayload: dragPayload?(asset), contextMenu: contextMenu?(asset))
             }
           }
@@ -47,6 +55,9 @@ struct BrowseList: View {
       }
     }
     .accessibilityIdentifier("browse-list")
+    .focusable()
+    .focusEffectDisabled()
+    .focused($isFocused)
     #if os(macOS)
       .modifier(MacGridDragHost(isEnabled: dragPayload != nil))
     #endif
