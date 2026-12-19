@@ -135,7 +135,7 @@ fun MapleShell(model: MapleViewModel) {
             }
             Box(Modifier.weight(1f)) {
                 Row(Modifier.fillMaxSize()) {
-                    if (pinnedSources) {
+                    if (pinnedSources && browsing) {
                         val sidebarWidth =
                             if (bookBrowseSplit) posture.primaryPaneSpanDp else 220.dp
                         Box(
