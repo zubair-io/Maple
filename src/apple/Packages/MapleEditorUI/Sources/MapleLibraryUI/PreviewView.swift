@@ -294,7 +294,12 @@ public struct PreviewView: View {
     }
     .overlay(alignment: .top) {
       if !usesViewerBar {
-        floatingHeader(hasInspector: hasInspector)
+        PreviewHeader(
+          asset: asset, playsMotionClip: $playsMotionClip,
+          isInfoOpen: infoPresented(hasInspector: hasInspector), onBack: onDismiss, onEdit: edit
+        )
+        .statusRowHeaderPlacement(surface: "preview")
+        .opacity(chromeOpacity)
       }
     }
     // After the chrome overlays, so the reveal fades them.
@@ -356,66 +361,6 @@ public struct PreviewView: View {
         session: infoSession
       )
     )
-  }
-
-  private func floatingHeader(hasInspector: Bool) -> some View {
-    FloatingImageHeader(
-      identifierPrefix: "preview",
-      onBack: onDismiss
-    ) {
-      Text(asset.displayName)
-        .font(.system(size: 16, weight: .medium))
-        .lineLimit(1)
-        .truncationMode(.middle)
-        .padding(.horizontal, 12)
-        .accessibilityIdentifier("preview-filename")
-    } trailing: {
-      if PreviewMotionClip.hasClip(for: asset) {
-        Button {
-          playsMotionClip.toggle()
-        } label: {
-          Image(systemName: playsMotionClip ? "stop.circle" : "play.circle")
-            .font(.system(size: 22))
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(ProTokens.text)
-        .accessibilityLabel(
-          playsMotionClip ? "Show still photo" : PreviewMotionClip.playLabel
-        )
-        .accessibilityIdentifier("preview-motion")
-      }
-
-      Button(action: edit) {
-        Image(systemName: "pencil")
-          .font(.system(size: 22))
-          .frame(minWidth: 44, minHeight: 44)
-          .contentShape(Rectangle())
-      }
-      .buttonStyle(.plain)
-      .foregroundStyle(ProTokens.text)
-      .accessibilityLabel("Edit photo")
-      .accessibilityIdentifier("preview-edit")
-
-      Button {
-        infoPresented(hasInspector: hasInspector).wrappedValue.toggle()
-      } label: {
-        Image(systemName: "info.circle")
-          .font(.system(size: 22))
-          .frame(minWidth: 44, minHeight: 44)
-          .contentShape(Rectangle())
-      }
-      .buttonStyle(.plain)
-      .foregroundStyle(ProTokens.text)
-      .accessibilityLabel("Photo information")
-      .accessibilityAddTraits(
-        infoPresented(hasInspector: hasInspector).wrappedValue ? .isSelected : []
-      )
-      .accessibilityIdentifier("preview-info")
-    }
-    .statusRowHeaderPlacement(surface: "preview")
-    .opacity(chromeOpacity)
   }
 
   private func edit() {

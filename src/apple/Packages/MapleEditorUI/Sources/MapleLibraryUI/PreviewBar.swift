@@ -237,7 +237,7 @@ struct PreviewTopControls: View {
     HStack(spacing: 0) {
       if hasClip {
         roundButton(
-          Image(systemName: playsMotionClip ? "stop.fill" : "play.fill"),
+          MuiIcon(name: playsMotionClip ? "stop" : "play_arrow", size: .sm),
           label: playsMotionClip ? "Show still photo" : PreviewMotionClip.playLabel,
           id: "preview-motion"
         ) { playsMotionClip.toggle() }
