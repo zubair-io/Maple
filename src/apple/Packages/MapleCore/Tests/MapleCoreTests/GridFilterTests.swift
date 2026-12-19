@@ -263,6 +263,25 @@ struct GridFilterTests {
     #expect(vm.gridAssets(sessions: [asset.id: session]).isEmpty)
   }
 
+  @Test("A pasted sidecar on an open photo drops it from edited:no")
+  func pastedSidecarLeavesUnedited() async throws {
+    let (directory, assets) = try localListing(count: 1)
+    defer { try? FileManager.default.removeItem(at: directory) }
+    let vm = BrowseViewModel()
+    vm.assets = assets
+    vm.setQuery("edited:no", remember: false)
+    await vm.loadGridFilterMetadata { _ in
+      GridFilterMetadata(culling: CullingState(), hasEdits: false)
+    }
+    let session = EditSession(asset: assets[0])
+    session.hasLoadedSidecar = true
+    let sessions = [assets[0].id: session]
+    #expect(vm.gridAssets(sessions: sessions).count == 1)
+
+    try await write(assets[0], stars: 0, modified: Date())
+    #expect(vm.gridAssets(sessions: sessions).isEmpty)
+  }
+
   @MainActor
   private final class ReadLog {
     private(set) var names: [String] = []

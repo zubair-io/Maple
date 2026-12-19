@@ -12,9 +12,11 @@ import SwiftUI
 /// or Large; elsewhere one run in listing order.
 extension BrowseGrid {
   @ViewBuilder
-  func arrangedGrid(visibleAssets: [AssetRef], visibleIDs: Set<AssetRef.ID>) -> some View {
+  func arrangedGrid(
+    visibleAssets: [AssetRef], sectionAssets: [AssetRef], visibleIDs: Set<AssetRef.ID>
+  ) -> some View {
     if header != nil, vm.arrangesGrid {
-      let sections = vm.arrangedSections(visibleAssets, sessions: sessions)
+      let sections = vm.arrangedSections(sectionAssets, sessions: sessions)
       let columns = Self.columns(for: vm.arrangement.size)
       LazyVStack(alignment: .leading, spacing: 0) {
         ForEach(sections) { section in
