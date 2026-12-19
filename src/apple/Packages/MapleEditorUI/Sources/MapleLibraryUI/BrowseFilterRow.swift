@@ -29,9 +29,19 @@ struct BrowseFilterRow: View {
     let outcome = vm.queryOutcome(sessions: sessions)
     VStack(alignment: .leading, spacing: AirportTokens.space[1]) {
       HStack(spacing: AirportTokens.space[3]) {
-        MuiSearchBar(value: $text, placeholder: "Filter \(placeName)")
-          .focused($isFieldFocused)
+        MuiSearchBar(value: $text, placeholder: "Filter \(placeName)", focus: $isFieldFocused)
           .frame(width: AirportTokens.space[5] * 8)
+          .overlay(alignment: .trailing) {
+            if text.isEmpty {
+              Text("⌘F")
+                .font(MuiTokens.airportFont(AirportTokens.Typography.value))
+                .foregroundStyle(MuiTokens.textMain.opacity(AirportTokens.ink3))
+                .padding(.trailing, AirportTokens.space[2])
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+          }
+          .help("Filter (⌘F)")
           .background {
             Button("Filter") { isFieldFocused = true }
               .keyboardShortcut("f", modifiers: .command)

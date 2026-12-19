@@ -66,8 +66,11 @@ public struct MuiInput: View {
   public let monospaced: Bool
   public let autocorrectionDisabled: Bool
   public let keyboard: MuiInputKeyboard
+  /// Lets the owner move focus into the field (a shortcut such as ⌘F).
+  public let focus: FocusState<Bool>.Binding?
 
   @FocusState private var isFocused: Bool
+  private var hasFocus: Bool { focus?.wrappedValue ?? isFocused }
 
   /// - Parameters:
   ///   - secure: Renders `SecureField` instead of `TextField` — password
@@ -103,7 +106,8 @@ public struct MuiInput: View {
     secure: Bool = false,
     monospaced: Bool = false,
     autocorrectionDisabled: Bool = false,
-    keyboard: MuiInputKeyboard = .default
+    keyboard: MuiInputKeyboard = .default,
+    focus: FocusState<Bool>.Binding? = nil
   ) {
     self._value = value
     self.accessibilityLabel = accessibilityLabel
@@ -123,6 +127,7 @@ public struct MuiInput: View {
     self.monospaced = monospaced
     self.autocorrectionDisabled = autocorrectionDisabled
     self.keyboard = keyboard
+    self.focus = focus
   }
 
   public var body: some View {
@@ -136,7 +141,7 @@ public struct MuiInput: View {
           .textFieldStyle(.plain)
           .font(fieldFont)
           .foregroundStyle(MuiTokens.textMain)
-          .focused($isFocused)
+          .focused(focus ?? $isFocused)
           .disabled(disabled || readOnly)
           .autocorrectionDisabled(autocorrectionDisabled)
           #if os(iOS)
@@ -274,12 +279,12 @@ public struct MuiInput: View {
   /// error color (input.md §States).
   private var borderColor: Color {
     if error != nil { return MuiTokens.errorText }
-    if isFocused { return MuiTokens.primary }
+    if hasFocus { return MuiTokens.primary }
     return MuiTokens.border
   }
 
   private var ringColor: Color {
-    guard isFocused else { return .clear }
+    guard hasFocus else { return .clear }
     return (error != nil ? MuiTokens.errorText : MuiTokens.primary).opacity(0.2)
   }
 
