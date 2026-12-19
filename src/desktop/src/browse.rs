@@ -329,7 +329,8 @@ impl Browser {
             self.empty_state().into_any_element()
         } else {
             {
-                let grid = if self.shown.is_empty() {
+                let all_folded = !self.grid_menu.arranging.sections.is_empty();
+                let grid = if self.shown.is_empty() && !all_folded {
                     self.drive_bench(window, cx);
                     self.nothing_shown(cx)
                 } else {

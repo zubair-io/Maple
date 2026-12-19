@@ -143,6 +143,7 @@ impl Browser {
         }
         self.stack_pairs = stack;
         self.save_setting(|settings| settings.stack_raw_jpeg = Some(stack));
+        self.grid_menu.arranging.forget_pairs();
         if let Some(folder) = self.folder.clone() {
             self.reload(&folder, window, cx);
         }
