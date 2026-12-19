@@ -140,6 +140,9 @@ pub(crate) struct Arranging {
     facts: Vec<PhotoFacts>,
     taken: HashMap<PathBuf, Taken>,
     reading: Option<Task<()>>,
+    /// How many photos the folders inside the open one hold, once counted.
+    pub(crate) inside: Option<usize>,
+    counting: Option<Task<()>>,
 }
 
 impl Arranging {
@@ -459,6 +462,31 @@ impl Browser {
         arranging.taken.retain(|path, _| listed.contains(path));
         arranging.reading = None;
         self.read_taken(cx);
+        if self.photos.is_empty() && !self.subfolders.is_empty() {
+            self.count_inside(folder, cx);
+        } else {
+            self.grid_menu.arranging.inside = None;
+        }
+    }
+
+    /// Counts the photos in the folders inside `folder` off the UI thread, for the title
+    /// of a folder that holds folders.
+    pub(crate) fn count_inside(&mut self, folder: &Path, cx: &mut Context<Self>) {
+        let (folder, pairs_as_one) = (folder.to_path_buf(), self.stack_pairs);
+        let counted = cx.background_executor().spawn(async move {
+            crate::folders::descendants(&folder)
+                .iter()
+                .filter_map(|inside| crate::library::listing(inside, pairs_as_one).ok())
+                .map(|photos| photos.len())
+                .sum::<usize>()
+        });
+        self.grid_menu.arranging.counting = Some(cx.spawn(async move |this, cx| {
+            let inside = counted.await;
+            let _ = this.update(cx, |this, cx| {
+                this.grid_menu.arranging.inside = Some(inside);
+                cx.notify();
+            });
+        }));
     }
 
     /// Reads the capture times and cameras off the UI thread; the grid takes its order
