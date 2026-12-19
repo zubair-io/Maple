@@ -9,6 +9,7 @@ struct BrowseNoMatch: View {
   let vm: BrowseViewModel
   let placeName: String
   let readMetadata: (@MainActor @Sendable (AssetRef) async throws -> GridFilterMetadata)?
+  let reload: (URL) -> Void
 
   var body: some View {
     let query = Text(vm.query).font(MuiTokens.airportFont(AirportTokens.Typography.value))
@@ -24,12 +25,26 @@ struct BrowseNoMatch: View {
       .foregroundStyle(MuiTokens.textMain.opacity(AirportTokens.ink2))
       HStack(spacing: AirportTokens.space[1]) {
         ForEach(vm.widerSearchScopes, id: \.scope) { wider in
-          MuiButton(
-            label: "\(BrowseScopeNames.widen(to: wider.scope, from: placeName)) · \(wider.count)",
-            variant: .secondary, size: .sm
-          ) {
-            Task { await vm.setSearchScope(wider.scope) }
+          Button {
+            vm.chooseSearchScope(wider.scope).map(reload)
+          } label: {
+            HStack(spacing: AirportTokens.space[1]) {
+              Text(BrowseScopeNames.widen(to: wider.scope, from: placeName))
+                .foregroundStyle(MuiTokens.textMain)
+              Text("\(wider.count)")
+                .foregroundStyle(MuiTokens.textMain.opacity(AirportTokens.ink3))
+                .monospacedDigit()
+            }
+            .font(MuiTokens.airportFont(AirportTokens.Typography.label))
+            .padding(.horizontal, AirportTokens.space[3])
+            .frame(minHeight: AirportTokens.target)
+            .background {
+              Capsule().strokeBorder(MuiTokens.border, lineWidth: 1)
+                .padding(.vertical, AirportTokens.space[0])
+            }
+            .contentShape(Capsule())
           }
+          .buttonStyle(.plain)
           .accessibilityLabel(
             "\(BrowseScopeNames.widen(to: wider.scope, from: placeName)), \(wider.count) \(wider.count == 1 ? "photo" : "photos")"
           )
@@ -49,6 +64,8 @@ struct BrowseNoMatch: View {
     .accessibilityIdentifier("grid-filter-empty")
     .task(id: vm.searchScopeCountKey) {
       guard let readMetadata else { return }
+      try? await Task.sleep(for: .milliseconds(300))
+      guard !Task.isCancelled else { return }
       await vm.countSearchScopes(read: readMetadata)
     }
   }

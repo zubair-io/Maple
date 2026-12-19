@@ -9,11 +9,15 @@ enum FolderWalk {
   struct Listing: Sendable {
     let photos: [AssetRef]
     let folders: [URL]
+    /// How many photo files the folder holds, counted before any pairing.
+    let photoFileCount: Int
   }
 
   /// `url`'s own photos and its subfolders, minus dotfolders like `.maple/`.
+  /// Without `readsPhotos` only the folders and the photo count come back,
+  /// for a widened listing that reads the photos in its own walk.
   static func list(
-    _ url: URL, scope: URL, stacksPairs: Bool,
+    _ url: URL, scope: URL, stacksPairs: Bool, readsPhotos: Bool = true,
     checkpoint: (@Sendable () async -> Void)? = nil
   ) async throws -> Listing {
     try Task.checkCancellation()
@@ -45,8 +49,8 @@ enum FolderWalk {
     }
     folders.sort { $0.lastPathComponent < $1.lastPathComponent }
     files.sort { $0.lastPathComponent < $1.lastPathComponent }
-    return Listing(
-      photos: try await refs(files, scope: scope, stacksPairs: stacksPairs), folders: folders)
+    let photos = readsPhotos ? try await refs(files, scope: scope, stacksPairs: stacksPairs) : []
+    return Listing(photos: photos, folders: folders, photoFileCount: files.count)
   }
 
   /// Every photo in `root` and the folders below it, in path order.

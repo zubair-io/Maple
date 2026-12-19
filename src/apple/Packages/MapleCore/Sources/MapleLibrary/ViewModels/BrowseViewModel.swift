@@ -44,6 +44,8 @@ public final class BrowseViewModel {
   /// How many photos the open folder holds itself, whatever the scope.
   public internal(set) var folderOwnPhotoCount = 0
   var searchScopeCounts: (key: SearchScopeCountKey, counts: [BrowseSearchScope: Int])?
+  @ObservationIgnored var searchScopeFacts:
+    [String: (stamp: GridFilterSidecarStamp?, metadata: GridFilterMetadata)] = [:]
   /// Section ids folded shut in the current folder.
   public internal(set) var foldedSections: Set<String> = []
   @ObservationIgnored var arrangementMemo:
