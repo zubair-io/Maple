@@ -34,6 +34,18 @@ final class BrowseViewModelSummaryTests: XCTestCase {
     browse.assets = try folder(with: [10, 10, 10])
 
     XCTAssertEqual(browse.summaryLine(shownCount: 1), "1 of 3 photos")
+    XCTAssertEqual(browse.summaryLine(shownCount: 0), "No match in 3 photos")
+  }
+
+  func testAFilterStillReadingOrFailedClaimsNoResult() throws {
+    let browse = BrowseViewModel()
+    browse.assets = try folder(with: [10, 10, 10])
+
+    browse.gridFilterLoading = true
+    XCTAssertEqual(browse.summaryLine(shownCount: 0), "3 photos")
+    browse.gridFilterLoading = false
+    browse.gridFilterError = CocoaError(.fileReadUnknown)
+    XCTAssertEqual(browse.summaryLine(shownCount: 0), "3 photos")
   }
 
   func testAFolderOfFoldersOnlyCountsItsFolders() {

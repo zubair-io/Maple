@@ -31,7 +31,8 @@
               "note": "Run 3: a filter field (\"Filter Lisbon in March\") and quiet Rating, Flag, Label, Kind, Edits and Camera chips replace the five pills. The field and chips share one query, parsed and matched in the shared Rust core. The scope chip and ⌘F are listed below."
             },
             {
-              "what": "Scope chip and ⌘F. The design has a \"This folder\" scope chip after the field (This folder, Folders inside, Whole library) and ⌘F focuses the field; the app has neither yet (see screen 06)."
+              "what": "Scope chip and ⌘F. The design has a \"This folder\" scope chip after the field (This folder, Folders inside, Whole library) and ⌘F focuses the field; the app has neither yet (see screen 06).",
+              "note": "⌘F now puts the cursor in the filter field, and the empty field shows the ⌘F hint. The scope chip is still to come."
             },
             {
               "what": "Grouping. The design groups photos by day under folding headers (\"Saturday 7 March · 7 photos · 2 picks\"); the app shows one ungrouped grid.",
@@ -130,7 +131,8 @@
           "differences": [
             {
               "what": "No-match state. The design shows \"Nothing here matches\" in Light 28, \"No photo in Lisbon in March matches camera:z8\" and buttons for the wider scopes with their counts (\"Search everywhere · 3\") and \"Clear the filter\". The app can only say \"No matching photos\" for its five fixed filters.",
-              "note": "Run 3: the filter row now says \"Nothing here matches\" with a \"Clear the filter\" button. Still missing: the Light 28 heading in place of the grid, the sentence naming the query, and the wider-scope buttons with their counts."
+              "note": "Run 7: the grid area says \"Nothing here matches\" (title, Light 28), then \"No photo in Lisbon in March matches camera:z8.\" in body at the second ink step with the query in mono, then a quiet Clear the filter button; 48 pt from the filter row, 8 pt between lines, 12 more above the button; the title row reads \"No match in 20 photos\". Still missing: the wider-scope button (\"Search everywhere · 3\"), which waits for the scope chip (screen 06), and the field clears with a filled circle rather than a plain ×.",
+              "status": "differs"
             }
           ]
         },

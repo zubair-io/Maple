@@ -15,6 +15,7 @@ struct BrowseFilterRow: View {
   let placeName: String
   @State private var text = ""
   @State private var openFacet: BrowseQuery.Facet?
+  @FocusState private var isFieldFocused: Bool
 
   /// Facts are read only once something needs them: a query, an open menu
   /// that counts, or a sort by rating.
@@ -28,8 +29,25 @@ struct BrowseFilterRow: View {
     let outcome = vm.queryOutcome(sessions: sessions)
     VStack(alignment: .leading, spacing: AirportTokens.space[1]) {
       HStack(spacing: AirportTokens.space[3]) {
-        MuiSearchBar(value: $text, placeholder: "Filter \(placeName)")
+        MuiSearchBar(value: $text, placeholder: "Filter \(placeName)", focus: $isFieldFocused)
           .frame(width: AirportTokens.space[5] * 8)
+          .overlay(alignment: .trailing) {
+            if text.isEmpty {
+              Text("⌘F")
+                .font(MuiTokens.airportFont(AirportTokens.Typography.value))
+                .foregroundStyle(MuiTokens.textMain.opacity(AirportTokens.ink3))
+                .padding(.trailing, AirportTokens.space[2])
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+          }
+          .help("Filter (⌘F)")
+          .background {
+            Button("Filter") { isFieldFocused = true }
+              .keyboardShortcut("f", modifiers: .command)
+              .opacity(0)
+              .accessibilityHidden(true)
+          }
           .accessibilityIdentifier("browse-query-field")
         Rectangle().fill(MuiTokens.border).frame(width: 1, height: AirportTokens.space[4])
         HStack(spacing: 0) {
@@ -75,17 +93,6 @@ struct BrowseFilterRow: View {
       .font(MuiTokens.airportFont(AirportTokens.Typography.callout))
       .foregroundStyle(MuiTokens.textMuted)
       .accessibilityIdentifier("grid-filter-error")
-    } else if !vm.query.isEmpty, matchingCount == 0, !vm.assets.isEmpty {
-      HStack(spacing: AirportTokens.space[2]) {
-        Text("Nothing here matches")
-          .foregroundStyle(MuiTokens.textMuted)
-        Button("Clear the filter") { vm.setQuery("") }
-          .buttonStyle(.plain)
-          .foregroundStyle(MuiTokens.textMain)
-          .accessibilityIdentifier("browse-query-clear")
-      }
-      .font(MuiTokens.airportFont(AirportTokens.Typography.callout))
-      .accessibilityIdentifier("grid-filter-empty")
     }
   }
 
