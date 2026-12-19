@@ -55,6 +55,12 @@ struct BrowseList: View {
       }
     }
     .accessibilityIdentifier("browse-list")
+    .task(id: vm.openPhotosSaveKey(sessions)) {
+      // Waits out the sidecar write's debounce before reading its date.
+      try? await Task.sleep(for: .seconds(1))
+      guard !Task.isCancelled else { return }
+      await vm.refreshChangedDates(of: sessions.keys)
+    }
     .focusable()
     .focusEffectDisabled()
     .focused($isFocused)

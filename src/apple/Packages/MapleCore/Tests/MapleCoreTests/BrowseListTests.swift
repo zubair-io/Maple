@@ -58,7 +58,7 @@ import Testing
     #expect(row.changed.isEmpty)
   }
 
-  @Test func anOpenPhotosSavedEditsShowWithoutARead() throws {
+  @Test func anOpenPhotosSaveShowsOnceItsDateIsRead() async throws {
     let directory = FileManager.default.temporaryDirectory
       .appendingPathComponent("list-\(UUID().uuidString)", isDirectory: true)
     try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -71,10 +71,16 @@ import Testing
     browse.gridFilterMetadata = [
       asset.id: GridFilterMetadata(culling: CullingState(), hasEdits: false)
     ]
+    browse.listingFileFacts = [
+      asset.id: ListingFileFacts(id: asset.id, bytes: 10, changed: nil, captured: nil)
+    ]
     let sessions = [asset.id: EditSession(asset: asset)]
+    let before = browse.openPhotosSaveKey(sessions)
     #expect(!browse.listRow(for: asset, sessions: sessions).edited)
 
     try Data("<x/>".utf8).write(to: SidecarPath.sidecarURL(for: photo))
+    #expect(browse.openPhotosSaveKey(sessions) != before)
+    await browse.refreshChangedDates(of: sessions.keys)
     let saved = browse.listRow(for: asset, sessions: sessions)
     #expect(saved.edited)
     #expect(!saved.changed.isEmpty)

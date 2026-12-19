@@ -109,6 +109,10 @@ public struct ListingFileFacts: Equatable, Sendable {
   public let changed: Date?
   public let captured: Date?
 
+  func changed(_ date: Date?) -> ListingFileFacts {
+    ListingFileFacts(id: id, bytes: bytes, changed: date, captured: captured)
+  }
+
   func dated(_ date: Date?) -> ListingFileFacts {
     date.map { ListingFileFacts(id: id, bytes: bytes, changed: changed, captured: $0) } ?? self
   }
