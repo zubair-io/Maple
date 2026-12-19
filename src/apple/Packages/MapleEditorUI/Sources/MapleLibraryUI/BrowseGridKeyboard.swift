@@ -1,11 +1,12 @@
 // BrowseGridKeyboard.swift — the grid's error banner and keyboard shortcuts
 
-import MapleLibrary
 import MapleCanvasUI
+import MapleLibrary
 import MapleTheme
 import MapleUI
 import SwiftUI
 import os
+
 #if os(macOS)
   import AppKit
 #endif
@@ -67,6 +68,11 @@ struct BrowseKeyboardShortcuts: ViewModifier {
   /// shortcut unclaimed (no clipboard wired — e.g. previews).
   var onCopyAdjustments: (() -> Void)? = nil
   var onPasteAdjustments: (() -> Void)? = nil
+  /// The List's rows run down the page, so up and down move as well.
+  var movesByRow = false
+  /// Opens the selected photo; in the List, Return opens, as it does in
+  /// the Mac grid.
+  var onOpenSelected: (() -> Void)? = nil
 
   /// #2638 — Enter on a selected (non-editing, non-multi-select) asset
   /// begins inline rename. Reads the environment action directly rather
@@ -85,12 +91,26 @@ struct BrowseKeyboardShortcuts: ViewModifier {
         vm.selectPrev(in: visibleAssets)
         return .handled
       }
+      .onKeyPress(.downArrow) {
+        guard movesByRow else { return .ignored }
+        vm.selectNext(in: visibleAssets)
+        return .handled
+      }
+      .onKeyPress(.upArrow) {
+        guard movesByRow else { return .ignored }
+        vm.selectPrev(in: visibleAssets)
+        return .handled
+      }
       // #2638: inline rename entry point. Single-select only — Enter
       // during multi-select has no one obvious target and multi-asset
       // rename isn't this ticket's scope (batch rename is #2639).
       // `.ignored` when there's nothing to act on so this doesn't
       // swallow Enter for some other in-focus control.
       .onKeyPress(.return) {
+        if movesByRow, let onOpenSelected, !vm.isSelecting, vm.selectedID != nil {
+          onOpenSelected()
+          return .handled
+        }
         guard !vm.isSelecting,
           let asset = visibleAssets.first(where: { $0.id == vm.selectedID }),
           let assetRename
@@ -187,7 +207,9 @@ extension View {
     sessionBuffer: BrowseSessionBuffer<AssetRef.ID, EditSession>,
     visibleAssets: [AssetRef],
     onCopyAdjustments: (() -> Void)? = nil,
-    onPasteAdjustments: (() -> Void)? = nil
+    onPasteAdjustments: (() -> Void)? = nil,
+    movesByRow: Bool = false,
+    onOpenSelected: (() -> Void)? = nil
   ) -> some View {
     modifier(
       BrowseKeyboardShortcuts(
@@ -196,7 +218,9 @@ extension View {
         sessionBuffer: sessionBuffer,
         visibleAssets: visibleAssets,
         onCopyAdjustments: onCopyAdjustments,
-        onPasteAdjustments: onPasteAdjustments
+        onPasteAdjustments: onPasteAdjustments,
+        movesByRow: movesByRow,
+        onOpenSelected: onOpenSelected
       ))
   }
 }

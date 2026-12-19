@@ -68,6 +68,8 @@ public struct PhotoThumbnailCell: View {
   /// Trash"). `nil` disables the context menu entirely for this cell (the
   /// default — PhotoKit surfaces don't opt in).
   var contextMenuItems: AnyView? = nil
+  /// Width over height of the thumbnail.
+  var aspect: CGFloat = 1
 
   public init(
     item: PhotoGridItem,
@@ -80,7 +82,8 @@ public struct PhotoThumbnailCell: View {
     onFrameChange: ((CGRect) -> Void)? = nil,
     onAppear: (() -> Void)? = nil,
     onLoad: (() async -> Void)? = nil,
-    contextMenuItems: AnyView? = nil
+    contextMenuItems: AnyView? = nil,
+    aspect: CGFloat = 1
   ) {
     self.item = item
     self.provider = provider
@@ -93,6 +96,7 @@ public struct PhotoThumbnailCell: View {
     self.onAppear = onAppear
     self.onLoad = onLoad
     self.contextMenuItems = contextMenuItems
+    self.aspect = aspect
   }
 
   // MARK: State
@@ -146,7 +150,8 @@ public struct PhotoThumbnailCell: View {
     // The sync `cachedImage(forKey:)` peek shows sourceless assets at once.
     ThumbnailImage(
       image: shownBitmap ?? hotImage,
-      displayMode: displayMode
+      displayMode: displayMode,
+      aspect: aspect
     )
     .opacity(item.overlays.hidden ? 0.4 : (isQuietReject ? AirportTokens.ink4 : 1.0))
     .overlay {
@@ -237,7 +242,7 @@ public struct PhotoThumbnailCell: View {
 /// Attaches `.contextMenu` only when `items` is non-nil — an EMPTY
 /// `.contextMenu { }` still shows an empty popup on long-press/right-click,
 /// which would regress every grid surface that doesn't opt in (PhotoKit).
-private struct OptionalContextMenu: ViewModifier {
+struct OptionalContextMenu: ViewModifier {
   let items: AnyView?
 
   func body(content: Content) -> some View {
@@ -349,7 +354,7 @@ private struct GridCellOverlayView: View {
 /// `AssetDragPreview`, with a "N Photos" count badge overlaid only when the
 /// payload carries more than one asset — a single-asset drag shows just the
 /// thumbnail, matching the design doc's Finder/Photos convention.
-private struct DragPayloadModifier: ViewModifier {
+struct DragPayloadModifier: ViewModifier {
   let id: String
   let payload: DraggedAssetPayload?
   /// The cell's already-decoded thumbnail, passed through from
