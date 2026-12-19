@@ -64,6 +64,7 @@ pub struct GridModel {
     layout: Layout,
     scale: f32,
     scroll: f32,
+    overscroll: f32,
     selection: Option<u32>,
     shown_rows: Range<u32>,
     wanted: Vec<u32>,
@@ -90,6 +91,7 @@ impl GridModel {
             layout: Layout::new(1.0, 1.0),
             scale: 1.0,
             scroll: 0.0,
+            overscroll: 0.0,
             selection: None,
             shown_rows: 0..0,
             wanted: Vec::new(),
@@ -223,6 +225,26 @@ impl GridModel {
         }
     }
 
+    /// How far a host's scroller is pulled past the top (negative) or the
+    /// bottom (positive) edge, as an elastic bounce shows it. The tiles are
+    /// drawn that far off; what to load still follows the clamped scroll.
+    pub fn set_overscroll(&mut self, overscroll: f32) {
+        let finite = if overscroll.is_finite() {
+            overscroll
+        } else {
+            0.0
+        };
+        if finite != self.overscroll {
+            self.overscroll = finite;
+            self.dirty = true;
+        }
+    }
+
+    #[must_use]
+    pub fn overscroll(&self) -> f32 {
+        self.overscroll
+    }
+
     /// Recomputes what to load and what to keep when the shown rows change:
     /// on-screen first, then a page ahead, then a page behind, nearest first.
     /// Both lists are reused, so scrolling allocates nothing.
@@ -353,7 +375,7 @@ impl GridModel {
             let (width, height) = self.layout.size(id, self.count);
             let rect = [
                 x * self.scale,
-                (y - self.scroll) * self.scale,
+                (y - self.scroll - self.overscroll) * self.scale,
                 width * self.scale,
                 height * self.scale,
             ];

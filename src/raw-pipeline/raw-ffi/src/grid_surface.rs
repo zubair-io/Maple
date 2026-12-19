@@ -266,6 +266,18 @@ pub unsafe extern "C" fn maple_grid_set_scroll(grid: *mut MapleGrid, scroll: f32
     });
 }
 
+/// How far, in points, the host's scroller is pulled past the top (negative)
+/// or bottom (positive) edge during an elastic bounce; the tiles follow it.
+///
+/// # Safety
+/// `grid` is null or a live grid.
+#[no_mangle]
+pub unsafe extern "C" fn maple_grid_set_overscroll(grid: *mut MapleGrid, overscroll: f32) {
+    with_grid("grid_set_overscroll", grid, (), |grid| {
+        grid.model.set_overscroll(overscroll)
+    });
+}
+
 /// The scroll offset in points, after clamping or a selection move.
 ///
 /// # Safety
