@@ -4,7 +4,8 @@
 // becomes room below the last row. A transparent UIScrollView over it
 // supplies touch scrolling with momentum and bounce, and only its content
 // offset reaches the grid, drawn in the same callback so the tiles move with
-// the finger. A tap opens the folder or photo under the finger.
+// the finger, past either end too. A tap opens the folder or photo under the
+// finger.
 
 #if os(iOS)
   import MapleCanvasUI
@@ -139,8 +140,8 @@
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
-      guard let grid = feeder.grid, grid.scroll != scrollView.contentOffset.y else { return }
-      grid.scroll = scrollView.contentOffset.y
+      guard let grid = feeder.grid else { return }
+      grid.follow(scrollerOffset: scrollView.contentOffset.y)
       feeder.tick()
     }
 

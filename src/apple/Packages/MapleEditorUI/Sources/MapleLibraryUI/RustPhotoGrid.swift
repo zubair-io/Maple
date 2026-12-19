@@ -243,9 +243,22 @@ final class RustGridFeeder {
     }
   }
 
+  /// The scroller's document: as tall as the grid's content and see-through,
+  /// so it only gives the scroller something to scroll. Clicks go to the host.
+  private final class RustGridDocumentView: NSView {
+    var onMouseDown: (NSEvent) -> Void = { _ in }
+    override var isFlipped: Bool { true }
+    override func mouseDown(with event: NSEvent) { onMouseDown(event) }
+  }
+
+  /// A transparent NSScrollView over the Metal layer supplies the Mac's own
+  /// scrolling: eased wheel notches, trackpad momentum and the elastic bounce
+  /// at either end. Only its offset reaches the grid, as on iPhone.
   final class RustGridHostView: NSView {
     private let feeder: RustGridFeeder
     private let metalLayer = CAMetalLayer()
+    private let scroller = NSScrollView()
+    private let document = RustGridDocumentView()
     private var displayLink: CADisplayLink?
     private var selected: Int?
     var onSelect: (AssetRef) -> Void = { _ in }
@@ -256,6 +269,17 @@ final class RustGridFeeder {
       self.feeder = feeder
       super.init(frame: .zero)
       wantsLayer = true
+      scroller.drawsBackground = false
+      scroller.hasVerticalScroller = true
+      scroller.autohidesScrollers = true
+      scroller.verticalScrollElasticity = .allowed
+      scroller.documentView = document
+      scroller.contentView.postsBoundsChangedNotifications = true
+      document.onMouseDown = { [weak self] event in self?.mouseDown(with: event) }
+      addSubview(scroller)
+      NotificationCenter.default.addObserver(
+        self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification,
+        object: scroller.contentView)
       setAccessibilityIdentifier("browse-rust-grid")
       setAccessibilityElement(true)
       setAccessibilityRole(.group)
@@ -297,13 +321,36 @@ final class RustGridFeeder {
     }
 
     private func relayout() {
+      scroller.frame = bounds
       guard let grid = feeder.grid, bounds.width > 0, bounds.height > 0 else { return }
       let scale = window?.backingScaleFactor ?? 2
       metalLayer.contentsScale = scale
       grid.resize(bounds.size, scale: scale)
+      syncScroller()
+    }
+
+    @objc private func scrolled() {
+      feeder.grid?.follow(scrollerOffset: scroller.contentView.bounds.origin.y)
+    }
+
+    /// Keeps the scroller as tall as the grid and at the grid's offset after
+    /// the grid moves itself: a new folder, a resize, or a selection it
+    /// scrolled into view. Left alone while a bounce pulls past either end.
+    private func syncScroller() {
+      guard let grid = feeder.grid else { return }
+      let size = NSSize(width: scroller.contentSize.width, height: grid.contentHeight)
+      if document.frame.size != size { document.setFrameSize(size) }
+      let clip = scroller.contentView
+      let offset = clip.bounds.origin.y
+      let limit = max(0, size.height - clip.bounds.height)
+      guard offset >= 0, offset <= limit, abs(offset - grid.scroll) > 0.5 else { return }
+      clip.scroll(to: NSPoint(x: 0, y: grid.scroll))
+      scroller.reflectScrolledClipView(clip)
     }
 
     func teardown() {
+      NotificationCenter.default.removeObserver(
+        self, name: NSView.boundsDidChangeNotification, object: scroller.contentView)
       displayLink?.invalidate()
       displayLink = nil
       feeder.teardown()
@@ -316,6 +363,7 @@ final class RustGridFeeder {
       feeder.colorScheme = colorScheme
       if feeder.show(folders: folders, photos: photos, source: source, selectedID: selectedID) {
         selected = nil
+        syncScroller()
       }
     }
 
@@ -329,15 +377,10 @@ final class RustGridFeeder {
 
     @objc private func tick(_ link: CADisplayLink) {
       if let revealed = feeder.tick() { selected = revealed }
+      syncScroller()
     }
 
     // MARK: Input
-
-    override func scrollWheel(with event: NSEvent) {
-      guard let grid = feeder.grid else { return }
-      let lines: CGFloat = event.hasPreciseScrollingDeltas ? 1 : 16
-      grid.scroll -= event.scrollingDeltaY * lines
-    }
 
     override func mouseDown(with event: NSEvent) {
       window?.makeFirstResponder(self)
