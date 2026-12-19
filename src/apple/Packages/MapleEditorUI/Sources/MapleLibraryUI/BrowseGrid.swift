@@ -136,7 +136,9 @@ public struct BrowseGrid: View {
 
   @ViewBuilder
   private func filterBar(matchingCount: Int, axis: Axis) -> some View {
-    if !vm.assets.isEmpty, let onReadGridFilterMetadata {
+    if !vm.assets.isEmpty || (header != nil && vm.offersSearchScope),
+      let onReadGridFilterMetadata
+    {
       filterControls(
         read: onReadGridFilterMetadata, matchingCount: matchingCount, axis: axis)
     }
@@ -145,13 +147,23 @@ public struct BrowseGrid: View {
   /// True when the current folder has neither sub-folders nor images. The
   /// empty-state overlay only takes over in that case — otherwise we're
   /// browsing a populated folder.
-  /// Only once every photo's facts are read and none matched, and only
-  /// where no folder tiles would be covered.
-  private func showsNoMatch(visibleAssets: [AssetRef]) -> Bool {
-    visibleAssets.isEmpty && !vm.query.isEmpty && !vm.assets.isEmpty
+  /// Only on the Mac title-row layout, once every photo's facts are read
+  /// and none matched.
+  private func queryHidesAll(_ visibleAssets: [AssetRef]) -> Bool {
+    header != nil && visibleAssets.isEmpty && !vm.query.isEmpty
+      && (!vm.assets.isEmpty || vm.offersSearchScope)
       && !vm.gridFilterLoading && vm.gridFilterError == nil
       && vm.gridFilterMetadata.count == vm.assets.count
-      && (vm.subfolders.isEmpty || !hostSlots.showsSubfolders(in: vm))
+  }
+
+  private var showsFolderTiles: Bool {
+    !vm.isSelecting && !vm.subfolders.isEmpty && hostSlots.showsSubfolders(in: vm)
+  }
+
+  /// With folder tiles on screen the message sits under them, as the design
+  /// draws it; otherwise it fills the grid area.
+  private func showsNoMatch(visibleAssets: [AssetRef]) -> Bool {
+    queryHidesAll(visibleAssets) && !showsFolderTiles
   }
 
   private var isEmpty: Bool {
@@ -236,7 +248,9 @@ public struct BrowseGrid: View {
           Group {
             // Photos pages in as cells appear; the Rust grid has no such
             // callback yet, so a Photos library keeps the SwiftUI grid.
-            if useRustGrid && !(vm.currentSource is PhotoKitSource) {
+            if useRustGrid && !(vm.currentSource is PhotoKitSource)
+              && !queryHidesAll(visibleAssets)
+            {
               rustGrid(visibleAssets: visibleAssets)
             } else {
               scrollGrid(visibleAssets: visibleAssets, visibleIDs: visibleIDs)
@@ -259,8 +273,10 @@ public struct BrowseGrid: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(MapleTokens.bg)
             } else if let header, showsNoMatch(visibleAssets: visibleAssets) {
-              BrowseNoMatch(vm: vm, placeName: header.title)
-                .background(MapleTokens.bg)
+              BrowseNoMatch(
+                vm: vm, placeName: header.title, readMetadata: onReadGridFilterMetadata
+              )
+              .background(MapleTokens.bg)
             }
           }
           .onChange(of: vm.selectedID) { _, newID in
@@ -396,7 +412,7 @@ public struct BrowseGrid: View {
       // Sub-folders first — Finder-style — in their own tile section
       // above the images (#3099). Hidden during multi-select so only
       // image tiles can be checked.
-      if !vm.isSelecting && !vm.subfolders.isEmpty && hostSlots.showsSubfolders(in: vm) {
+      if showsFolderTiles {
         FolderTileSection {
           ForEach(vm.subfolders, id: \.self) { url in
             // Single tap navigates into the folder; the tile's
@@ -411,7 +427,12 @@ public struct BrowseGrid: View {
           }
         }
       }
-      arrangedGrid(visibleAssets: visibleAssets, visibleIDs: visibleIDs)
+      if showsFolderTiles, queryHidesAll(visibleAssets), let header {
+        BrowseNoMatch(vm: vm, placeName: header.title, readMetadata: onReadGridFilterMetadata)
+          .padding(.horizontal, -AirportTokens.space[5])
+      } else {
+        arrangedGrid(visibleAssets: visibleAssets, visibleIDs: visibleIDs)
+      }
     }
     // ScrollViewReader uses the element's `.id` as the scrollTo anchor.
     // ForEach inside PhotoGrid tags each element by `element.id` (AssetRef.ID),
