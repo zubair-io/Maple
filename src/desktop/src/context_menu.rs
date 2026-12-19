@@ -294,14 +294,11 @@ impl Browser {
             Mode::Edit => Mode::Preview,
             mode => mode,
         };
-        let held_in = targets.first().and_then(|(photo, _)| photo.parent());
-        let root = self.tree.root_of(held_in.unwrap_or(&folder));
+        let roots = self.tree.roots().to_vec();
         self.grid_menu.trashing = Some(cx.spawn_in(window, async move |this, cx| {
             let outcome = cx
                 .background_executor()
-                .spawn(
-                    async move { trash::send(&finder::with_companions(&targets), root.as_deref()) },
-                )
+                .spawn(async move { trash::send(&finder::with_companions(&targets), &roots) })
                 .await;
             for failure in &outcome.failures {
                 diag::log(format!("trash: {failure}"));

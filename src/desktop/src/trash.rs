@@ -149,10 +149,14 @@ pub(crate) fn system_trash(path: &Path) -> Result<(), String> {
 }
 
 /// Sends `photos` to the system trash, then the edit files each one leaves unread. A
-/// photo the system trash refuses goes to Maple's own under `root`, edit files included.
-pub fn send(photos: &[PathBuf], root: Option<&Path>) -> Outcome {
+/// photo the system trash refuses goes to Maple's own under its saved folder, edit files included.
+pub fn send(photos: &[PathBuf], roots: &[PathBuf]) -> Outcome {
     send_with(photos, system_trash, |photo| {
-        let root = root.ok_or("no saved folder")?;
+        let root = roots
+            .iter()
+            .filter(|root| photo.starts_with(root))
+            .max_by_key(|root| root.components().count())
+            .ok_or("no saved folder")?;
         crate::maple_trash::keep(photo, root).map(|_| ())
     })
 }
