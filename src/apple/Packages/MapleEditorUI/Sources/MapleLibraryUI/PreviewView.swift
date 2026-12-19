@@ -149,6 +149,16 @@ public struct PreviewView: View {
 
   private var isPhoneShell: Bool { MapleShellKind.current == .phoneTab }
 
+  /// The Mac draws Airport 5.4's viewer: the photo across the window, Close
+  /// at the top right and the bottom bar; Info opens with ⌘I.
+  private var usesViewerBar: Bool {
+    #if os(macOS)
+      true
+    #else
+      false
+    #endif
+  }
+
   private var orderedIDs: [AssetRef.ID] { assets.map(\.id) }
 
   /// Chrome (header and strips) visibility: fades out over the
@@ -161,6 +171,7 @@ public struct PreviewView: View {
   public var body: some View {
     GeometryReader { geometry in
       previewContent(
+        width: geometry.size.width,
         isWide: usesWideLayout(geometry.size.width),
         hasInspector: usesInfoInspector(geometry.size.width),
         isFullBleedAllowed: isFullBleedAllowed(in: geometry)
@@ -172,7 +183,7 @@ public struct PreviewView: View {
   }
 
   private func previewContent(
-    isWide: Bool, hasInspector: Bool, isFullBleedAllowed: Bool
+    width: CGFloat, isWide: Bool, hasInspector: Bool, isFullBleedAllowed: Bool
   ) -> some View {
     ZStack {
       MapleTokens.bg
@@ -221,7 +232,7 @@ public struct PreviewView: View {
           .offset(plainPullTranslation)
           .background(photoAreaAtRestReporter(inset: Self.photoAreaInset(isWide: isWide)))
 
-        if isWide {
+        if isWide && !usesViewerBar {
           // The editor's rail, placed as the editor places it, so it does
           // not change when the user taps Edit.
           AssetFilmstripRail(
@@ -242,7 +253,7 @@ public struct PreviewView: View {
     .onChange(of: hasInspector) { wasInspector, nowInspector in
       // Carry Info's open/closed state across the sheet ↔ inspector swap.
       // Only one presentation is mounted for the new width.
-      guard !isPhoneShell else { return }
+      guard !isPhoneShell, !usesViewerBar else { return }
       if nowInspector {
         infoPaneOpenPreference = showInfo
       } else if wasInspector {
@@ -255,7 +266,11 @@ public struct PreviewView: View {
     }
     .overlay(alignment: .bottom) {
       VStack(spacing: 0) {
-        if !isWide {
+        if usesViewerBar {
+          PreviewBar(
+            asset: asset, assets: assets, source: source, session: sessions[asset.id],
+            width: width, onSelect: onSelectAsset, onEdit: edit)
+        } else if !isWide {
           AssetFilmstrip(
             assets: assets,
             activeID: asset.id,
@@ -267,67 +282,20 @@ public struct PreviewView: View {
       }
       .opacity(chromeOpacity)
     }
-    .overlay(alignment: .top) {
-      FloatingImageHeader(
-        identifierPrefix: "preview",
-        onBack: onDismiss
-      ) {
-        Text(asset.displayName)
-          .font(.system(size: 16, weight: .medium))
-          .lineLimit(1)
-          .truncationMode(.middle)
-          .padding(.horizontal, 12)
-          .accessibilityIdentifier("preview-filename")
-      } trailing: {
-        if PreviewMotionClip.hasClip(for: asset) {
-          Button {
-            playsMotionClip.toggle()
-          } label: {
-            Image(systemName: playsMotionClip ? "stop.circle" : "play.circle")
-              .font(.system(size: 22))
-              .frame(minWidth: 44, minHeight: 44)
-              .contentShape(Rectangle())
-          }
-          .buttonStyle(.plain)
-          .foregroundStyle(ProTokens.text)
-          .accessibilityLabel(
-            playsMotionClip ? "Show still photo" : PreviewMotionClip.playLabel
-          )
-          .accessibilityIdentifier("preview-motion")
-        }
-
-        Button {
-          canvasOnScreen.handOff(to: sessions[asset.id])
-          onEdit(asset)
-        } label: {
-          Image(systemName: "pencil")
-            .font(.system(size: 22))
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(ProTokens.text)
-        .accessibilityLabel("Edit photo")
-        .accessibilityIdentifier("preview-edit")
-
-        Button {
-          infoPresented(hasInspector: hasInspector).wrappedValue.toggle()
-        } label: {
-          Image(systemName: "info.circle")
-            .font(.system(size: 22))
-            .frame(minWidth: 44, minHeight: 44)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .foregroundStyle(ProTokens.text)
-        .accessibilityLabel("Photo information")
-        .accessibilityAddTraits(
-          infoPresented(hasInspector: hasInspector).wrappedValue ? .isSelected : []
+    .overlay(alignment: .topTrailing) {
+      if usesViewerBar {
+        PreviewTopControls(
+          hasClip: PreviewMotionClip.hasClip(for: asset), playsMotionClip: $playsMotionClip,
+          onClose: onDismiss,
+          onToggleInfo: { infoPresented(hasInspector: hasInspector).wrappedValue.toggle() }
         )
-        .accessibilityIdentifier("preview-info")
+        .opacity(chromeOpacity)
       }
-      .statusRowHeaderPlacement(surface: "preview")
-      .opacity(chromeOpacity)
+    }
+    .overlay(alignment: .top) {
+      if !usesViewerBar {
+        floatingHeader(hasInspector: hasInspector)
+      }
     }
     // After the chrome overlays, so the reveal fades them.
     .animation(MapleTokens.Motion.chromeHide, value: chromeRevealed)
@@ -344,6 +312,7 @@ public struct PreviewView: View {
       stepNext()
       return .handled
     }
+    .modifier(PreviewViewerKeys(isOn: usesViewerBar, onEdit: edit, onClose: onDismiss))
     // Drop the primed Info session when the shown asset changes
     // (swipe / arrow / filmstrip) so a re-open primes against the new
     // asset rather than reusing the previous one's session.
@@ -389,12 +358,79 @@ public struct PreviewView: View {
     )
   }
 
+  private func floatingHeader(hasInspector: Bool) -> some View {
+    FloatingImageHeader(
+      identifierPrefix: "preview",
+      onBack: onDismiss
+    ) {
+      Text(asset.displayName)
+        .font(.system(size: 16, weight: .medium))
+        .lineLimit(1)
+        .truncationMode(.middle)
+        .padding(.horizontal, 12)
+        .accessibilityIdentifier("preview-filename")
+    } trailing: {
+      if PreviewMotionClip.hasClip(for: asset) {
+        Button {
+          playsMotionClip.toggle()
+        } label: {
+          Image(systemName: playsMotionClip ? "stop.circle" : "play.circle")
+            .font(.system(size: 22))
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(ProTokens.text)
+        .accessibilityLabel(
+          playsMotionClip ? "Show still photo" : PreviewMotionClip.playLabel
+        )
+        .accessibilityIdentifier("preview-motion")
+      }
+
+      Button(action: edit) {
+        Image(systemName: "pencil")
+          .font(.system(size: 22))
+          .frame(minWidth: 44, minHeight: 44)
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .foregroundStyle(ProTokens.text)
+      .accessibilityLabel("Edit photo")
+      .accessibilityIdentifier("preview-edit")
+
+      Button {
+        infoPresented(hasInspector: hasInspector).wrappedValue.toggle()
+      } label: {
+        Image(systemName: "info.circle")
+          .font(.system(size: 22))
+          .frame(minWidth: 44, minHeight: 44)
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .foregroundStyle(ProTokens.text)
+      .accessibilityLabel("Photo information")
+      .accessibilityAddTraits(
+        infoPresented(hasInspector: hasInspector).wrappedValue ? .isSelected : []
+      )
+      .accessibilityIdentifier("preview-info")
+    }
+    .statusRowHeaderPlacement(surface: "preview")
+    .opacity(chromeOpacity)
+  }
+
+  private func edit() {
+    canvasOnScreen.handOff(to: sessions[asset.id])
+    onEdit(asset)
+  }
+
   /// Phone/Duo uses transient state at every width, including the wide
   /// inline pane. Other idioms retain the existing compact-sheet versus
   /// persisted-inspector behavior.
   private func infoPresented(hasInspector: Bool) -> Binding<Bool> {
-    let usesTransientInfo = PreviewViewVM.usesTransientInfoState(
-      isPhoneShell: isPhoneShell, hasInspector: hasInspector)
+    let usesTransientInfo =
+      usesViewerBar
+      || PreviewViewVM.usesTransientInfoState(
+        isPhoneShell: isPhoneShell, hasInspector: hasInspector)
     return Binding(
       get: { usesTransientInfo ? showInfo : infoPaneOpenPreference },
       set: { newValue in
