@@ -76,7 +76,7 @@ The Store build is an MSIX package of the same `Maple.exe`, one per architecture
 
 `release.yml` adds two jobs:
 
-- `windows-store-package` packs both unsigned builds from `windows-build` and bundles them as the `windows-store-bundle` artifact. It holds no secrets and runs once the Partner Center identity is set in the repository variables. A tag run uses the tag's version; a manual dry run uses the version in `src/maple/package.json`.
+- `windows-store-package` packs both unsigned builds from `windows-build` and bundles them as the `windows-store-bundle` artifact. It holds no secrets. A tag run uses the tag's version; a manual dry run uses the version in `src/maple/package.json`.
 - `windows-store-submit` sends that bundle to Partner Center with the Microsoft Store Developer CLI (`msstore publish --replacePackages`). It runs only for a stable release tag, in the `microsoft-store` environment, and only once `MSSTORE_PRODUCT_ID` is set. With `MSSTORE_FLIGHT_ID` set it submits to that package flight, which only the flight's testers receive; without it, it submits to the product's own submission. The Store then certifies the submission, which can take from hours to a few days.
 
 ### Testing before launch
@@ -86,7 +86,7 @@ Package flights need a published submission first, so the first test round uses 
 ### One-time setup in Partner Center
 
 1. **Reserve the name.** Apps and games, New product, MSIX or PWA app, reserve "Maple".
-2. **Note the identity.** Product management, Product identity shows `Package/Identity/Name`, `Package/Identity/Publisher` and `Package/Properties/PublisherDisplayName`. Save them as the repository variables `MSSTORE_IDENTITY_NAME`, `MSSTORE_PUBLISHER` and `MSSTORE_PUBLISHER_DISPLAY_NAME`. They are public, not secrets.
+2. **Note the identity.** Product management, Product identity shows `Package/Identity/Name`, `Package/Identity/Publisher` and `Package/Properties/PublisherDisplayName`. They are public and set in `windows-store-package` in `release.yml`: Maple is the product "Maple: Raw Photo Editor" (Store ID `9P1D8BCHZR93`), identity `53436HelixTen.MapleRawPhotoEditor`, publisher "Helix Ten".
 3. **Make a tester group.** Customers, Known user groups (also offered when you make a flight): add the testers' Microsoft account email addresses.
 4. **Make the first submission by hand.** The submission API cannot create an app's first submission. Run a release, or a manual `release.yml` dry run, download the `windows-store-bundle` artifact, and upload it in a new submission with the listing, age rating, pricing, and visibility set to Private audience for the tester group. Choose the version with care: the Store takes each package version once, so a bundle from a dry run carries the version the next release tag will have.
 5. **Connect CI.** Account settings, User management, Microsoft Entra applications: add a new application with the Manager role (the account needs to be linked to a Microsoft Entra tenant first) and create a key. Save as secrets of a GitHub environment named `microsoft-store`: `MSSTORE_TENANT_ID`, `MSSTORE_CLIENT_ID`, `MSSTORE_CLIENT_SECRET`, and `MSSTORE_SELLER_ID` (Account settings, Legal info, Developer, Seller ID). Keys expire: renew the secret before the date Partner Center shows.

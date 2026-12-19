@@ -184,10 +184,9 @@ jobs:
 
   # The Microsoft Store package (#6724): the same unsigned Maple.exe builds, packed into one
   # MSIX per architecture and bundled. The Store signs what it publishes, so this job holds
-  # no secrets. It runs once the Partner Center identity is in the repository variables.
+  # no secrets. The identity is the one Partner Center assigned (Product identity); it is public.
   windows-store-package:
     name: Windows Store bundle (MSIX)
-    if: vars.MSSTORE_IDENTITY_NAME != ''
     needs: [windows-build]
     runs-on: windows-latest
     timeout-minutes: 20
@@ -202,9 +201,9 @@ jobs:
       - name: Pack and bundle
         shell: pwsh
         env:
-          IDENTITY_NAME: ${{ vars.MSSTORE_IDENTITY_NAME }}
-          PUBLISHER: ${{ vars.MSSTORE_PUBLISHER }}
-          PUBLISHER_DISPLAY_NAME: ${{ vars.MSSTORE_PUBLISHER_DISPLAY_NAME }}
+          IDENTITY_NAME: 53436HelixTen.MapleRawPhotoEditor
+          PUBLISHER: CN=EB77B390-587D-4BD1-B03E-6233BC27F154
+          PUBLISHER_DISPLAY_NAME: Helix Ten
         run: |
           $version = if ($env:GITHUB_REF_TYPE -eq 'tag') { $env:GITHUB_REF_NAME.TrimStart('v') } else { (Get-Content -Raw src/maple/package.json | ConvertFrom-Json).version }
           foreach ($arch in 'x64', 'arm64') {
