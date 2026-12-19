@@ -16,17 +16,14 @@ public struct BrowseListRow: Equatable, Sendable {
 }
 
 extension BrowseViewModel {
-  /// `asset`'s row, from the open session's culling and edits when it has
-  /// one and the facts already read otherwise. Every visible row is read
-  /// on each redraw, so it reads no file beyond an open photo's sidecar.
+  /// `asset`'s row, from the open session's culling when it has one and the
+  /// facts already read otherwise; it touches no file, since every visible
+  /// row is read on each redraw.
   public func listRow(for asset: AssetRef, sessions: [AssetRef.ID: EditSession]) -> BrowseListRow {
     let session = sessions[asset.id].flatMap { $0.hasLoadedSidecar ? $0 : nil }
     let metadata = gridFilterMetadata[asset.id]
     let culling = session?.culling ?? metadata?.culling ?? CullingState()
-    // An open photo's saves move its sidecar without a new listing read.
-    let changed =
-      sessions[asset.id] != nil
-      ? Self.sidecarModified(of: asset) : listingFileFacts[asset.id]?.changed
+    let changed = listingFileFacts[asset.id]?.changed
     return BrowseListRow(
       name: asset.primaryURL?.lastPathComponent ?? asset.displayName,
       kind: Self.kindWord(of: asset),
@@ -36,7 +33,30 @@ extension BrowseViewModel {
       changed: changed.map(Self.changedDay) ?? "")
   }
 
-  private static func sidecarModified(of asset: AssetRef) -> Date? {
+  /// Moves when an open photo is rated, flagged or given a sidecar, so the
+  /// List knows to read its saved date again.
+  public func openPhotosSaveKey(_ sessions: [AssetRef.ID: EditSession]) -> Int {
+    Self.cullingSignature(of: sessions)
+  }
+
+  /// Reads the open photos' sidecar dates off the main actor, once their
+  /// debounced saves have landed, into the facts the List shows.
+  public func refreshChangedDates(of ids: some Sequence<AssetRef.ID>) async {
+    let open = Set(ids)
+    let targets = assets.filter { open.contains($0.id) && listingFileFacts[$0.id] != nil }
+    guard !targets.isEmpty else { return }
+    let dates = await Task.detached(priority: .utility) {
+      targets.map { asset in (asset.id, Self.sidecarModified(of: asset)) }
+    }.value
+    guard !Task.isCancelled else { return }
+    let changes = dates.filter { listingFileFacts[$0.0]?.changed != $0.1 }
+    guard !changes.isEmpty else { return }
+    listingFileFacts.merge(
+      changes.compactMap { id, date in listingFileFacts[id].map { (id, $0.changed(date)) } },
+      uniquingKeysWith: { _, new in new })
+  }
+
+  nonisolated private static func sidecarModified(of asset: AssetRef) -> Date? {
     guard let sidecar = asset.sidecarURL else { return nil }
     return (try? FileManager.default.attributesOfItem(atPath: sidecar.path))?[.modificationDate]
       as? Date
