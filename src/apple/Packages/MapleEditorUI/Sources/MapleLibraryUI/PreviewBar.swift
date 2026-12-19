@@ -1,9 +1,10 @@
-// PreviewBar.swift — Airport 5.4's viewer bar, on the Mac.
+// PreviewBar.swift — Airport 5.4's viewer bar.
 //
 // It lies over the foot of the photo on a dark gradient: the title in Lato
 // Light with the camera line under it, the folder's filmstrip with the current
 // frame taller and ringed in white, then the stars and a white Edit pill.
-// Narrower than 1100 pt the strip takes its own row above the title.
+// Narrower than 1100 pt the strip takes its own row above the title; on a
+// compact iPhone the stars and Edit take a third row so the title is never cut.
 
 import MapleCanvasUI
 import MapleLibrary
@@ -17,17 +18,19 @@ struct PreviewBar: View {
   let source: (any ImageSource)?
   let session: EditSession?
   let width: CGFloat
+  let height: CGFloat
   let onSelect: (AssetRef) -> Void
   let onEdit: () -> Void
 
   @State private var exifLine = ""
 
-  private var isRoomy: Bool { width >= 1100 }
+  private var layout: PreviewBarLayout { PreviewBarLayout(width: width, height: height) }
   private var space: [CGFloat] { AirportTokens.space }
 
   var body: some View {
     Group {
-      if isRoomy {
+      switch layout {
+      case .roomy:
         HStack(alignment: .bottom, spacing: 28) {
           meta.frame(maxWidth: width * 0.38, alignment: .leading).fixedSize(
             horizontal: true, vertical: false
@@ -37,18 +40,27 @@ struct PreviewBar: View {
           Spacer(minLength: 0)
           actions.padding(.bottom, space[3])
         }
-        .padding(EdgeInsets(top: 56, leading: space[5], bottom: space[4], trailing: space[5]))
-      } else {
-        VStack(alignment: .leading, spacing: 14) {
+      case .phone:
+        VStack(alignment: .leading, spacing: layout.rowGap) {
           strip
-          HStack(alignment: .bottom, spacing: space[3]) {
+          meta
+          HStack(spacing: layout.actionGap) {
+            stars
+            Spacer(minLength: 0)
+            editButton
+          }
+        }
+      case .tablet, .short:
+        VStack(alignment: .leading, spacing: layout.rowGap) {
+          strip
+          HStack(alignment: .bottom, spacing: layout.isSmall ? 12 : space[3]) {
             meta.frame(maxWidth: .infinity, alignment: .leading)
             actions
           }
         }
-        .padding(EdgeInsets(top: 64, leading: space[4], bottom: 18, trailing: space[4]))
       }
     }
+    .padding(layout.padding)
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(alignment: .bottom) {
       LinearGradient(
@@ -59,6 +71,7 @@ struct PreviewBar: View {
         ],
         startPoint: .bottom, endPoint: .top
       )
+      .ignoresSafeArea(edges: .bottom)
       .allowsHitTesting(false)
     }
     .task(id: asset.id) {
@@ -79,46 +92,55 @@ struct PreviewBar: View {
   private var meta: some View {
     VStack(alignment: .leading, spacing: space[1]) {
       Text(asset.displayName)
-        .font(
-          MuiTokens.airportFont(
-            isRoomy ? AirportTokens.Typography.displayS : AirportTokens.Typography.title)
-        )
+        .font(layout.titleFont)
         .foregroundStyle(MuiTokens.textMain)
         .lineLimit(1)
         .truncationMode(.tail)
         .accessibilityIdentifier("preview-filename")
       if !exifLine.isEmpty {
         Text(exifLine)
-          .font(MuiTokens.airportFont(AirportTokens.Typography.value))
+          .font(PreviewBarLayout.cameraLineFont)
+          .tracking(PreviewBarLayout.cameraLineTracking)
           .foregroundStyle(MuiTokens.textMain.opacity(AirportTokens.ink2))
-          .lineLimit(1)
+          .lineLimit(layout == .phone ? 2 : 1)
           .truncationMode(.tail)
           .accessibilityIdentifier("preview-camera-line")
       }
     }
+    // A swipe, pinch or pull-down that starts on the words reaches the photo.
+    .allowsHitTesting(false)
   }
 
   private var strip: some View {
     PreviewBarStrip(
-      assets: assets, activeID: asset.id, source: source, isRoomy: isRoomy, onSelect: onSelect)
+      assets: assets, activeID: asset.id, source: source, size: layout.frameSize,
+      currentSize: layout.currentFrameSize, onSelect: onSelect)
   }
 
   private var actions: some View {
-    HStack(spacing: space[3]) {
-      PreviewBarStars(session: session)
-      Button(action: onEdit) {
+    HStack(spacing: layout.actionGap) {
+      stars
+      editButton
+    }
+  }
+
+  private var stars: some View {
+    PreviewBarStars(session: session, starWidth: layout.starWidth)
+  }
+
+  private var editButton: some View {
+    Button(action: onEdit) {
         Text("Edit")
-          .font(MuiTokens.airportFont(AirportTokens.Typography.body))
+          .font(PreviewBarLayout.editFont)
           .foregroundStyle(MuiTokens.bg)
-          .padding(.horizontal, 22)
-          .frame(minWidth: 88, minHeight: 48)
+          .padding(.horizontal, layout.editPadding)
+          .frame(minWidth: layout.editMinSize.width, minHeight: layout.editMinSize.height)
           .background(Capsule().fill(MuiTokens.textMain))
           .contentShape(Capsule())
       }
       .buttonStyle(.plain)
       .accessibilityLabel("Edit photo")
       .accessibilityIdentifier("preview-edit")
-    }
   }
 }
 
@@ -126,6 +148,7 @@ struct PreviewBar: View {
 /// clears it, as the Info pane's stars do.
 private struct PreviewBarStars: View {
   let session: EditSession?
+  let starWidth: CGFloat
 
   private var stars: Int { session?.culling.stars ?? 0 }
   private var isDisabled: Bool { session == nil || session?.sidecarLoadFailed == true }
@@ -140,7 +163,7 @@ private struct PreviewBarStars: View {
             name: "star", size: .sm, filled: true,
             color: MuiTokens.textMain.opacity(star <= stars ? 1 : AirportTokens.ink4)
           )
-          .frame(width: 40, height: 44)
+          .frame(width: starWidth, height: 44)
           .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -162,15 +185,9 @@ private struct PreviewBarStrip: View {
   let assets: [AssetRef]
   let activeID: AssetRef.ID
   let source: (any ImageSource)?
-  let isRoomy: Bool
+  let size: CGSize
+  let currentSize: CGSize
   let onSelect: (AssetRef) -> Void
-
-  private var size: CGSize {
-    isRoomy ? CGSize(width: 96, height: 66) : CGSize(width: 72, height: 52)
-  }
-  private var currentSize: CGSize {
-    isRoomy ? CGSize(width: 100, height: 88) : CGSize(width: 76, height: 68)
-  }
 
   var body: some View {
     ScrollViewReader { proxy in
@@ -235,16 +252,38 @@ private struct PreviewBarStrip: View {
   }
 }
 
-/// Preview's top controls in Airport 5.4: a round Close at the top right
-/// (with Play beside it for a Live Photo), and Info on ⌘I.
+/// Preview's top controls in Airport 5.4: a round Close at the top right,
+/// with Play beside it for a Live Photo. Touch screens show Info there too;
+/// the Mac keeps the photo clear and opens Info with ⌘I.
 struct PreviewTopControls: View {
   let hasClip: Bool
   @Binding var playsMotionClip: Bool
+  let isInfoOpen: Bool
   let onClose: () -> Void
   let onToggleInfo: () -> Void
 
   var body: some View {
-    HStack(spacing: 0) {
+    #if os(macOS)
+      buttons
+        .padding(AirportTokens.space[3])
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .background {
+          Button("Photo information", action: onToggleInfo)
+            .keyboardShortcut("i", modifiers: .command)
+            .opacity(0)
+            .focusable(false)
+            .accessibilityHidden(true)
+        }
+    #else
+      buttons
+        .padding(.horizontal, AirportTokens.space[3])
+        .frame(maxWidth: .infinity, alignment: .trailing)
+        .statusRowHeaderPlacement(surface: "preview")
+    #endif
+  }
+
+  private var buttons: some View {
+    HStack(spacing: AirportTokens.space[1]) {
       if hasClip {
         roundButton(
           MuiIcon(name: playsMotionClip ? "stop" : "play_arrow", size: .sm),
@@ -252,17 +291,17 @@ struct PreviewTopControls: View {
           id: "preview-motion"
         ) { playsMotionClip.toggle() }
       }
+      #if !os(macOS)
+        roundButton(
+          MuiIcon(name: "info", size: .sm, filled: isInfoOpen), label: "Photo information",
+          id: "preview-info", action: onToggleInfo
+        )
+        .keyboardShortcut("i", modifiers: .command)
+        .accessibilityAddTraits(isInfoOpen ? .isSelected : [])
+      #endif
       roundButton(
         MuiIcon(name: "close", size: .sm), label: "Close", id: "preview-back", action: onClose
       )
-    }
-    .padding(AirportTokens.space[3])
-    .background {
-      Button("Photo information", action: onToggleInfo)
-        .keyboardShortcut("i", modifiers: .command)
-        .opacity(0)
-        .focusable(false)
-        .accessibilityHidden(true)
     }
   }
 
@@ -286,19 +325,16 @@ struct PreviewTopControls: View {
 /// Return opens the editor and Escape closes Preview. Key presses, not button
 /// shortcuts, so a focused field in the Info pane gets them first.
 struct PreviewViewerKeys: ViewModifier {
-  let isOn: Bool
   let onEdit: () -> Void
   let onClose: () -> Void
 
   func body(content: Content) -> some View {
     content
       .onKeyPress(.return) {
-        guard isOn else { return .ignored }
         onEdit()
         return .handled
       }
       .onKeyPress(.escape) {
-        guard isOn else { return .ignored }
         onClose()
         return .handled
       }
