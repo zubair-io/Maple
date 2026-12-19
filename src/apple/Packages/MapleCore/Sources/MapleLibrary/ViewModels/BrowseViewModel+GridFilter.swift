@@ -150,6 +150,9 @@ extension BrowseViewModel {
       hasher.combine(entry.key)
       hasher.combine(entry.value.hasLoadedSidecar)
       hasher.combine(entry.value.culling)
+      // A paste can write an open photo's first sidecar without touching
+      // its culling, and edited:no must drop it.
+      hasher.combine(entry.value.asset.hasEdits)
       return signature ^ hasher.finalize()
     }
   }
