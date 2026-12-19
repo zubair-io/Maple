@@ -249,3 +249,15 @@ fn a_bad_overscroll_draws_at_rest() {
     grid.set_overscroll(f32::NAN);
     assert_eq!(grid.overscroll(), 0.0);
 }
+
+#[test]
+fn a_click_during_a_bounce_picks_the_tile_drawn_there() {
+    let mut grid = grid(1_000);
+    grid.set_overscroll(-40.0);
+    let first = instances(&grid)[0].rect;
+    let (x, y) = (
+        (first[0] + first[2] / 2.0) / grid.scale(),
+        (first[1] + first[3]) / grid.scale() - 5.0,
+    );
+    assert_eq!(grid.click(x, y), Some(0));
+}
