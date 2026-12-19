@@ -40,6 +40,17 @@ pub fn subfolders(folder: &Path) -> Vec<PathBuf> {
     found
 }
 
+/// Every folder under `folder`, at any depth, parents before their children.
+pub fn descendants(folder: &Path) -> Vec<PathBuf> {
+    subfolders(folder)
+        .into_iter()
+        .flat_map(|child| {
+            let deeper = descendants(&child);
+            std::iter::once(child).chain(deeper)
+        })
+        .collect()
+}
+
 /// Where `path` is once `from`, which holds it, has become `to`.
 pub fn rebased(path: &Path, from: &Path, to: &Path) -> PathBuf {
     match path.strip_prefix(from) {

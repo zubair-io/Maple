@@ -61,12 +61,23 @@ impl TitleMenu {
 }
 
 /// "20 photos · 995 MB", or what a folder of folders holds.
-pub(crate) fn holding(photos: usize, shown: usize, bytes: u64, folders: usize) -> String {
+pub(crate) fn holding(
+    photos: usize,
+    shown: usize,
+    bytes: u64,
+    folders: usize,
+    inside: Option<usize>,
+) -> String {
     if photos == 0 {
-        return match folders {
-            0 => String::new(),
+        let held = match folders {
+            0 => return String::new(),
             1 => "1 folder".to_owned(),
             count => format!("{count} folders"),
+        };
+        return match inside {
+            Some(1) => format!("{held} \u{b7} 1 photo inside"),
+            Some(count) if count > 0 => format!("{held} \u{b7} {count} photos inside"),
+            _ => held,
         };
     }
     let noun = if photos == 1 { "photo" } else { "photos" };
@@ -134,6 +145,7 @@ impl Browser {
                 },
                 size_of(&self.grid_menu.arranging.matched),
                 self.subfolders.len(),
+                self.grid_menu.arranging.inside,
             )
         };
         div()
@@ -472,21 +484,32 @@ mod tests {
 
     #[test]
     fn the_signpost_counts_photos_and_their_size() {
-        assert_eq!(holding(20, 20, 995_000_000, 0), "20 photos \u{b7} 995 MB");
         assert_eq!(
-            holding(20, 7, 491_000_000, 2),
+            holding(20, 20, 995_000_000, 0, None),
+            "20 photos \u{b7} 995 MB"
+        );
+        assert_eq!(
+            holding(20, 7, 491_000_000, 2, None),
             "7 of 20 photos \u{b7} 491 MB"
         );
-        assert_eq!(holding(1, 1, 2_400_000_000, 0), "1 photo \u{b7} 2.4 GB");
-        assert_eq!(holding(20, 0, 0, 0), "No match in 20 photos");
-        assert_eq!(holding(3, 3, 4_200, 0), "3 photos \u{b7} 4 KB");
+        assert_eq!(
+            holding(1, 1, 2_400_000_000, 0, None),
+            "1 photo \u{b7} 2.4 GB"
+        );
+        assert_eq!(holding(20, 0, 0, 0, None), "No match in 20 photos");
+        assert_eq!(holding(3, 3, 4_200, 0, None), "3 photos \u{b7} 4 KB");
     }
 
     #[test]
     fn a_folder_of_folders_counts_its_folders() {
-        assert_eq!(holding(0, 0, 0, 3), "3 folders");
-        assert_eq!(holding(0, 0, 0, 1), "1 folder");
-        assert_eq!(holding(0, 0, 0, 0), "");
+        assert_eq!(holding(0, 0, 0, 3, None), "3 folders");
+        assert_eq!(holding(0, 0, 0, 1, None), "1 folder");
+        assert_eq!(holding(0, 0, 0, 0, None), "");
+        assert_eq!(
+            holding(0, 0, 0, 3, Some(29)),
+            "3 folders \u{b7} 29 photos inside"
+        );
+        assert_eq!(holding(0, 0, 0, 1, Some(0)), "1 folder");
     }
 
     #[test]
