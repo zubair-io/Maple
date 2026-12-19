@@ -60,9 +60,10 @@ impl CanvasZoomModel {
 
     /// A rebase while the pinch is stretched past its floor keeps the start
     /// scale, so the stretch keeps its resistance and the release still
-    /// springs back: the magnification and centroid baselines move instead,
-    /// and the start pan becomes the pan that frames `shown` from the new
-    /// centroid.
+    /// springs back: the magnification baseline moves instead, and the start
+    /// pan and centroid are re-chosen so the next frame frames `shown`. The
+    /// start pan keeps the old one's excess over the pan range, so the
+    /// rebase never widens how far the image may be dragged.
     fn rebased_past_the_floor(
         self,
         start: f64,
@@ -73,18 +74,28 @@ impl CanvasZoomModel {
     ) -> Self {
         let shown_ratio = shown.pinch_last_magnification / self.start_magnification();
         let half = context.viewport_points();
-        let (centre_x, centre_y) = (
-            location.x - half.width / 2.0,
-            location.y - half.height / 2.0,
-        );
         let back = start / shown.pixel_scale;
+        let anchored = Size::new(
+            location.x
+                - half.width / 2.0
+                - (location.x - half.width / 2.0 - shown.pan_offset.width) * back,
+            location.y
+                - half.height / 2.0
+                - (location.y - half.height / 2.0 - shown.pan_offset.height) * back,
+        );
+        let held = context.pinch_clamped_pan(self.pinch_start_pan, start);
+        let in_range = context.pinch_clamped_pan(anchored, start);
+        let start_pan = Size::new(
+            in_range.width + self.pinch_start_pan.width - held.width,
+            in_range.height + self.pinch_start_pan.height - held.height,
+        );
         Self {
             pinch_start_magnification: magnification / shown_ratio,
-            pinch_start_centroid: location,
-            pinch_start_pan: Size::new(
-                centre_x - (centre_x - shown.pan_offset.width) * back,
-                centre_y - (centre_y - shown.pan_offset.height) * back,
+            pinch_start_centroid: Point::new(
+                location.x + start_pan.width - anchored.width,
+                location.y + start_pan.height - anchored.height,
             ),
+            pinch_start_pan: start_pan,
             pinch_last_magnification: magnification,
             pinch_last_centroid: location,
             ..self

@@ -242,3 +242,18 @@ fn rebasing_outside_a_pinch_or_with_bad_input_changes_nothing() {
     assert_eq!(live.pinch_rebased(1.6, nan, 1.6, LIFTED_AT, &ctx), live);
     assert_eq!(live.pinch_rebased(1.6, SHOWN_AT, 1.6, nan, &ctx), live);
 }
+
+#[test]
+fn rebasing_a_stretched_pinch_never_widens_the_drag_range() {
+    let ctx = square();
+    let centre = Point::new(500.0, 400.0);
+    let lifted = Point::new(600.0, 400.0);
+    let dragged_far = Point::new(0.0, 400.0);
+    let rebased = CanvasZoomModel::default()
+        .pinch_changed(1.0, centre, &ctx)
+        .pinch_changed(0.1, centre, &ctx)
+        .pinch_rebased(0.1, centre, 0.1, lifted, &ctx);
+    let dragged = rebased.pinch_changed(0.1, dragged_far, &ctx);
+    let limit = ctx.pinch_clamped_pan(Size::new(-1e6, 0.0), dragged.pixel_scale);
+    assert_close(dragged.pan_offset.width, limit.width);
+}
