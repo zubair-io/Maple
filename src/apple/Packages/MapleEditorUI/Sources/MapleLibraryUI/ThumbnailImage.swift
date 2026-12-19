@@ -6,8 +6,8 @@
 // app target — no import needed, no call site changed.
 
 import CoreGraphics
-import MapleTheme
 import MapleLibrary
+import MapleTheme
 import MapleUI
 import SwiftUI
 
@@ -88,6 +88,8 @@ public struct ThumbnailImage: View {
   /// decoding in `body` on the main thread was the original grid-jank source.
   let image: CGImage?
   let displayMode: GridDisplayMode
+  /// Width over height; the List's row thumbnail is wider than a tile.
+  var aspect: CGFloat = 1
 
   public var body: some View {
     Rectangle()
@@ -106,7 +108,7 @@ public struct ThumbnailImage: View {
             .foregroundStyle(MapleTokens.textMuted)
         }
       }
-      .aspectRatio(1, contentMode: .fit)
+      .aspectRatio(aspect, contentMode: .fit)
       .clipShape(RoundedRectangle(cornerRadius: Self.cornerRadius))
   }
 }

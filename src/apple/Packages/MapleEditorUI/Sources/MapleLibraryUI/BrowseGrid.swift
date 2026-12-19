@@ -249,7 +249,7 @@ public struct BrowseGrid: View {
             // Photos pages in as cells appear; the Rust grid has no such
             // callback yet, so a Photos library keeps the SwiftUI grid.
             if useRustGrid && !(vm.currentSource is PhotoKitSource)
-              && !queryHidesAll(visibleAssets)
+              && !queryHidesAll(visibleAssets) && !listsRows
             {
               rustGrid(visibleAssets: visibleAssets)
             } else {
@@ -381,7 +381,9 @@ public struct BrowseGrid: View {
       // (production always wires one; previews don't).
       onCopyAdjustments: clipboard != nil ? { copyAdjustments() } : nil,
       onPasteAdjustments: clipboard != nil
-        ? { pasteAdjustments() } : nil
+        ? { pasteAdjustments() } : nil,
+      movesByRow: listsRows,
+      onOpenSelected: { vm.selectedVisibleAsset(sessions: sessions).map(openRow) }
     )
   }
 

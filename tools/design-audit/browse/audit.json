@@ -160,10 +160,21 @@
           ]
         },
         "07-list": {
-          "status": "missing",
+          "status": "differs",
           "differences": [
             {
-              "what": "No List view. The design's List has a small thumbnail, Name, Kind, About (pick, rating, edited) and Changed columns under the same day headers, with sortable headers and more columns to choose. The app has only the grid."
+              "what": "No List view. The design's List has a small thumbnail, Name, Kind, About (pick, rating, edited) and Changed columns under the same day headers, with sortable headers and more columns to choose. The app has only the grid.",
+              "status": "fixed",
+              "note": "Run 9: View → List shows one row per photo under the day headers, with sticky Name, Kind, About and Changed headings. Name, About and Changed sort. Rejected rows go quiet, and ↑ ↓ move, Return opens. Every row shows Edited because each fixture photo has a sidecar."
+            },
+            {
+              "what": "Columns to choose. The design's View menu adds Rating, Flag, Label, Camera, Lens, ISO, Aperture, Shutter, Size and Taken, and narrow panels drop the later columns first. The app shows the four default columns at every width (#6743)."
+            },
+            {
+              "what": "Kind doesn't sort. The design sorts by Kind; the app has no kind sort yet."
+            },
+            {
+              "what": "Day headers. The design's day header is 15 pt bold over a 13 pt count; the app's shared header is 17 over 15, in both the grid and the List."
             }
           ]
         },
