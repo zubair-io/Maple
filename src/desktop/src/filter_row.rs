@@ -17,7 +17,7 @@ use crate::{
     title_row::MARGIN,
 };
 
-const FIELD_WIDTH: f32 = 320.0;
+const FIELD_WIDTH: f32 = 256.0;
 const CHIP_HEIGHT: f32 = 32.0;
 const MENU_WIDTH: f32 = 240.0;
 const GLYPH: f32 = 16.0;
@@ -146,7 +146,10 @@ impl Browser {
 
     /// Escape in the field: clears the query and gives the keys back to the grid.
     pub(crate) fn stop_search(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        if self.grid_menu.arranging.facet_menu.take().is_some() {
+        let arranging = &mut self.grid_menu.arranging;
+        let menu_open = arranging.facet_menu.take().is_some() || arranging.scope_open;
+        arranging.scope_open = false;
+        if menu_open {
             cx.notify();
             return true;
         }
@@ -241,11 +244,12 @@ impl Browser {
             .flex_none()
             .flex_wrap()
             .items_center()
-            .gap(px(theme::space(1)))
+            .gap(px(theme::space(0)))
             .px(px(MARGIN))
             .pt(px(theme::space(1)))
             .text_size(px(callout))
             .child(field)
+            .child(self.scope_chip(cx))
             .children(Facet::ALL.map(|facet| self.facet_chip(facet, cx)))
     }
 

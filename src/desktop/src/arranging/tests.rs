@@ -2,7 +2,7 @@ use super::*;
 
 fn photo(name: &str, modified: u128, size: u64) -> Photo {
     Photo {
-        path: PathBuf::from(name),
+        path: PathBuf::from("Trip").join(name),
         name: name.into(),
         kind: if name.ends_with(".dng") {
             MediaKind::Raw
@@ -53,7 +53,7 @@ fn folder() -> Folder {
             camera: camera.to_owned(),
             paired,
         };
-        (PathBuf::from(name), taken)
+        (PathBuf::from("Trip").join(name), taken)
     })
     .collect();
     Folder {
@@ -69,7 +69,6 @@ fn run(folder: &Folder, input: &str, view: View, folded: &[&str]) -> Arranged {
         &folder.culling,
         &HashSet::new(),
         &folder.taken,
-        "Trip",
     );
     let ordering: Vec<ArrangeFacts> = folder
         .photos

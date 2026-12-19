@@ -23,7 +23,7 @@ use crate::{
     fling::Fling,
     folders::FolderTree,
     glide::Glide,
-    library::{self, Photo},
+    library::Photo,
     pixels::{self, Pixels},
     preview::Viewer,
     probe::Probe,
@@ -227,7 +227,13 @@ impl Browser {
 
     pub fn open(&mut self, folder: &Path, window: &mut Window, cx: &mut Context<Self>) {
         let started = Instant::now();
-        let photos: Arc<[Photo]> = match library::listing(folder, self.stack_pairs) {
+        let scope = if self.folder.as_deref() == Some(folder) {
+            self.grid_menu.arranging.scope
+        } else {
+            crate::scope::Scope::Folder
+        };
+        let listed = crate::scope::listing(scope, folder, self.tree.roots(), self.stack_pairs);
+        let photos: Arc<[Photo]> = match listed {
             Ok(photos) => photos.into(),
             Err(error) => {
                 diag::log(format!("open {}: {error}", folder.display()));
@@ -237,6 +243,18 @@ impl Browser {
                 return;
             }
         };
+        self.show_listing(folder, photos, started, window, cx);
+    }
+
+    /// Shows `photos` as what `folder` holds, at the scope they were listed for.
+    pub(crate) fn show_listing(
+        &mut self,
+        folder: &Path,
+        photos: Arc<[Photo]>,
+        started: Instant,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if self.editor.is_some() && !self.leave_editor(window, cx) {
             return;
         }
