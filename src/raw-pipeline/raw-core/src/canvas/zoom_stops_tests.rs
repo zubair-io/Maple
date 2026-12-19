@@ -4,7 +4,7 @@
 use super::*;
 
 #[test]
-fn pinch_below_fit_follows_the_fingers_and_springs_back_to_fit() {
+fn pinch_below_fit_follows_the_fingers_and_rests_centred() {
     let ctx = square();
     let live = fit_model()
         .pinch_changed(1.0, Point::new(100.0, 100.0), &ctx)
@@ -16,18 +16,23 @@ fn pinch_below_fit_follows_the_fingers_and_springs_back_to_fit() {
         "below fit the image stays under the fingers"
     );
     let model = live.pinch_ended(0.7, &ctx);
-    assert_eq!(model, fit_model());
-    assert_eq!(model.current_stop(), Some(ZoomStop::Fit));
+    assert_close(model.pixel_scale, FIT * 0.7, 1e-9);
+    assert_eq!(model.pan_offset, ctx.home_pan());
+    assert_eq!(model.current_stop(), None);
 }
 
 #[test]
-fn pinch_held_at_the_floor_releases_to_fit() {
+fn pinch_held_at_the_floor_rests_on_the_floor() {
     let ctx = square();
     let live = fit_model()
         .pinch_changed(1.0, Point::ZERO, &ctx)
         .pinch_changed(0.1, Point::ZERO, &ctx);
     assert_close(live.pixel_scale, ctx.min_scale(), 1e-9);
-    assert_eq!(live.pinch_ended(0.1, &ctx).pixel_scale, 0.0);
+    assert_close(
+        live.pinch_ended(0.1, &ctx).pixel_scale,
+        ctx.min_scale(),
+        1e-9,
+    );
 }
 
 #[test]

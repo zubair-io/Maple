@@ -181,11 +181,12 @@ fn pinch_derives_from_cumulative_magnification_and_settles_on_release() {
     );
     assert_eq!(decode(&state).pixel_scale, 0.25, "the floor is half of fit");
     zoom(&mut state, OP_PINCH_ENDED, [0.01, 0.0, 0.0, 0.0], image);
+    let released = decode(&state);
     assert_eq!(
-        state[..GEOMETRY_SLOT],
-        [0.0; GEOMETRY_SLOT],
-        "a release below fit returns to fit"
+        released.pixel_scale, 0.25,
+        "a release below fit rests there"
     );
+    assert_eq!(released.pinch_start_scale, None);
 }
 
 #[test]

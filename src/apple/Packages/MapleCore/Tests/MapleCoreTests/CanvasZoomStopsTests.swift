@@ -55,25 +55,25 @@ final class CanvasZoomStopsTests: XCTestCase {
 
     // MARK: - Below fit
 
-    func testPinchBelowFitFollowsTheFingersAndReleasesToFit() {
+    func testPinchBelowFitFollowsTheFingersAndRestsCentred() {
         var model = CanvasZoomModel()
         model.pinchChanged(magnification: 1, location: CGPoint(x: 100, y: 100), context: square)
         model.pinchChanged(magnification: 0.7, location: CGPoint(x: 100, y: 100), context: square)
         XCTAssertEqual(model.pixelScale, fit * 0.7, accuracy: 1e-9)
         XCTAssertNotEqual(model.panOffset, .zero, "below fit the photo stays under the fingers")
         model.pinchEnded(magnification: 0.7, context: square)
-        XCTAssertEqual(model.pixelScale, 0, "the release springs back to fit")
+        XCTAssertEqual(model.pixelScale, fit * 0.7, accuracy: 1e-9, "the release rests below fit")
         XCTAssertEqual(model.panOffset, .zero)
-        XCTAssertEqual(model.currentStop, .fit)
+        XCTAssertNil(model.currentStop)
     }
 
-    func testPinchHeldAtFloorReleasesToFit() {
+    func testPinchHeldAtFloorRestsOnTheFloor() {
         var model = CanvasZoomModel()
         model.pinchChanged(magnification: 1, location: .zero, context: square)
         model.pinchChanged(magnification: 0.1, location: .zero, context: square)
         XCTAssertEqual(model.pixelScale, square.minScale, accuracy: 1e-9)
         model.pinchEnded(magnification: 0.1, context: square)
-        XCTAssertEqual(model.pixelScale, 0)
+        XCTAssertEqual(model.pixelScale, square.minScale, accuracy: 1e-9)
     }
 
     func testBelowFitInputsBelongToTheEditingSurface() {
