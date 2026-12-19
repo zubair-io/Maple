@@ -76,7 +76,9 @@ public struct LibraryHostSlots {
     }
   }
 
+  /// A widened search scope lists the photos below instead of the folders.
   @MainActor func showsSubfolders(in vm: BrowseViewModel) -> Bool {
+    guard vm.searchScope == .folder else { return false }
     guard let hidesSubfolders, let folder = vm.currentFolderURL else { return true }
     return !hidesSubfolders(folder)
   }

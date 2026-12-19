@@ -136,7 +136,9 @@ public struct BrowseGrid: View {
 
   @ViewBuilder
   private func filterBar(matchingCount: Int, axis: Axis) -> some View {
-    if !vm.assets.isEmpty, let onReadGridFilterMetadata {
+    if !vm.assets.isEmpty || (header != nil && vm.offersSearchScope),
+      let onReadGridFilterMetadata
+    {
       filterControls(
         read: onReadGridFilterMetadata, matchingCount: matchingCount, axis: axis)
     }
@@ -145,13 +147,23 @@ public struct BrowseGrid: View {
   /// True when the current folder has neither sub-folders nor images. The
   /// empty-state overlay only takes over in that case — otherwise we're
   /// browsing a populated folder.
-  /// Only once every photo's facts are read and none matched, and only
-  /// where no folder tiles would be covered.
-  private func showsNoMatch(visibleAssets: [AssetRef]) -> Bool {
-    visibleAssets.isEmpty && !vm.query.isEmpty && !vm.assets.isEmpty
+  /// Only on the Mac title-row layout, once every photo's facts are read
+  /// and none matched.
+  private func queryHidesAll(_ visibleAssets: [AssetRef]) -> Bool {
+    header != nil && visibleAssets.isEmpty && !vm.query.isEmpty
+      && (!vm.assets.isEmpty || vm.offersSearchScope)
       && !vm.gridFilterLoading && vm.gridFilterError == nil
       && vm.gridFilterMetadata.count == vm.assets.count
-      && (vm.subfolders.isEmpty || !hostSlots.showsSubfolders(in: vm))
+  }
+
+  private var showsFolderTiles: Bool {
+    !vm.isSelecting && !vm.subfolders.isEmpty && hostSlots.showsSubfolders(in: vm)
+  }
+
+  /// With folder tiles on screen the message sits under them, as the design
+  /// draws it; otherwise it fills the grid area.
+  private func showsNoMatch(visibleAssets: [AssetRef]) -> Bool {
+    queryHidesAll(visibleAssets) && !showsFolderTiles
   }
 
   private var isEmpty: Bool {
@@ -236,10 +248,13 @@ public struct BrowseGrid: View {
           Group {
             // Photos pages in as cells appear; the Rust grid has no such
             // callback yet, so a Photos library keeps the SwiftUI grid.
-            if useRustGrid && !(vm.currentSource is PhotoKitSource) {
+            if useRustGrid && !(vm.currentSource is PhotoKitSource)
+              && !queryHidesAll(visibleAssets)
+            {
               rustGrid(visibleAssets: visibleAssets)
             } else {
-              scrollGrid(visibleAssets: visibleAssets, visibleIDs: visibleIDs)
+              scrollGrid(
+                visibleAssets: visibleAssets, sectionAssets: filtered, visibleIDs: visibleIDs)
             }
           }
           .background(MapleTokens.bg)
@@ -259,8 +274,11 @@ public struct BrowseGrid: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .background(MapleTokens.bg)
             } else if let header, showsNoMatch(visibleAssets: visibleAssets) {
-              BrowseNoMatch(vm: vm, placeName: header.title)
-                .background(MapleTokens.bg)
+              BrowseNoMatch(
+                vm: vm, placeName: header.title, readMetadata: onReadGridFilterMetadata,
+                reload: reloadFolder
+              )
+              .background(MapleTokens.bg)
             }
           }
           .onChange(of: vm.selectedID) { _, newID in
@@ -365,20 +383,26 @@ public struct BrowseGrid: View {
     )
   }
 
-  private func scrollGrid(visibleAssets: [AssetRef], visibleIDs: Set<AssetRef.ID>) -> some View {
+  /// `sectionAssets` still holds folded sections' photos, so their headers
+  /// stay on screen to unfold them; `visibleAssets` leaves them out.
+  private func scrollGrid(
+    visibleAssets: [AssetRef], sectionAssets: [AssetRef], visibleIDs: Set<AssetRef.ID>
+  ) -> some View {
     ScrollView {
       VStack(spacing: 0) {
         Color.clear.frame(height: 0).id(Self.topAnchorID)
-        normalGrid(visibleAssets: visibleAssets, visibleIDs: visibleIDs)
-          // UITest sentinel — the harness uses
-          // `app.otherElements["browse-grid"]` to confirm browse
-          // mode is active before driving thumbnail selection.
-          .accessibilityIdentifier("browse-grid")
-          .padding(.vertical, 8)
-          .padding(.horizontal, header == nil ? 8 : AirportTokens.space[5])
-          // Bottom padding so the last row isn't hidden under
-          // the selection bar when it's shown.
-          .padding(.bottom, vm.isSelecting ? 60 : 0)
+        normalGrid(
+          visibleAssets: visibleAssets, sectionAssets: sectionAssets, visibleIDs: visibleIDs
+        )
+        // UITest sentinel — the harness uses
+        // `app.otherElements["browse-grid"]` to confirm browse
+        // mode is active before driving thumbnail selection.
+        .accessibilityIdentifier("browse-grid")
+        .padding(.vertical, 8)
+        .padding(.horizontal, header == nil ? 8 : AirportTokens.space[5])
+        // Bottom padding so the last row isn't hidden under
+        // the selection bar when it's shown.
+        .padding(.bottom, vm.isSelecting ? 60 : 0)
       }
     }
     .accessibilityIdentifier("browse-scroll")
@@ -389,14 +413,14 @@ public struct BrowseGrid: View {
   /// Includes folder cells in the `leading:` slot, desktop badge overlays, multi-select, and session priming.
   @ViewBuilder
   private func normalGrid(
-    visibleAssets: [AssetRef], visibleIDs: Set<AssetRef.ID>
+    visibleAssets: [AssetRef], sectionAssets: [AssetRef], visibleIDs: Set<AssetRef.ID>
   ) -> some View {
     VStack(alignment: .leading, spacing: 0) {
       hostSlots.header(in: vm)
       // Sub-folders first — Finder-style — in their own tile section
       // above the images (#3099). Hidden during multi-select so only
       // image tiles can be checked.
-      if !vm.isSelecting && !vm.subfolders.isEmpty && hostSlots.showsSubfolders(in: vm) {
+      if showsFolderTiles {
         FolderTileSection {
           ForEach(vm.subfolders, id: \.self) { url in
             // Single tap navigates into the folder; the tile's
@@ -411,7 +435,16 @@ public struct BrowseGrid: View {
           }
         }
       }
-      arrangedGrid(visibleAssets: visibleAssets, visibleIDs: visibleIDs)
+      if showsFolderTiles, queryHidesAll(visibleAssets), let header {
+        BrowseNoMatch(
+          vm: vm, placeName: header.title, readMetadata: onReadGridFilterMetadata,
+          reload: reloadFolder
+        )
+        .padding(.horizontal, -AirportTokens.space[5])
+      } else {
+        arrangedGrid(
+          visibleAssets: visibleAssets, sectionAssets: sectionAssets, visibleIDs: visibleIDs)
+      }
     }
     // ScrollViewReader uses the element's `.id` as the scrollTo anchor.
     // ForEach inside PhotoGrid tags each element by `element.id` (AssetRef.ID),

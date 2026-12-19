@@ -39,6 +39,13 @@ public final class BrowseViewModel {
   public internal(set) var arrangements: [String: BrowseArrangement] =
     UserDefaults.standard.data(forKey: "browse.arrangements")
     .flatMap { try? JSONDecoder().decode([String: BrowseArrangement].self, from: $0) } ?? [:]
+  /// Each folder's search scope, by folder path, for this session (#6736).
+  public internal(set) var searchScopes: [String: BrowseSearchScope] = [:]
+  /// How many photos the open folder holds itself, whatever the scope.
+  public internal(set) var folderOwnPhotoCount = 0
+  var searchScopeCounts: (key: SearchScopeCountKey, counts: [BrowseSearchScope: Int])?
+  @ObservationIgnored var searchScopeFacts:
+    [String: (stamp: GridFilterSidecarStamp?, metadata: GridFilterMetadata)] = [:]
   /// Section ids folded shut in the current folder.
   public internal(set) var foldedSections: Set<String> = []
   @ObservationIgnored var arrangementMemo:
@@ -134,7 +141,8 @@ public final class BrowseViewModel {
   /// `assets` / `selectedID`.
   @ObservationIgnored var folderEnumerationCheckpoint: (@Sendable () async -> Void)?
   @ObservationIgnored let folderEnumerationSlots = BoundedAsyncSemaphore(value: 1)
-  @ObservationIgnored var folderEnumerationTask: Task<([AssetRef], [URL]), Error>?
+  @ObservationIgnored var folderEnumerationTask:
+    Task<(photos: [AssetRef], folders: [URL], ownCount: Int), Error>?
   @ObservationIgnored var loadGeneration: UInt64 = 0 {
     didSet {
       folderEnumerationTask?.cancel()
