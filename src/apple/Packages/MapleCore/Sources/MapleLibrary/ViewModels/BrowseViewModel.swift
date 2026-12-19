@@ -63,7 +63,8 @@ public final class BrowseViewModel {
   public var gridFilterMetadata: [AssetRef.ID: GridFilterMetadata] = [:] {
     didSet { gridFilterFactsRevision &+= 1 }
   }
-  @ObservationIgnored var gridFilterFactsRevision: UInt64 = 0
+  /// Observed, so the scope counts' task restarts when the facts are read again.
+  public internal(set) var gridFilterFactsRevision: UInt64 = 0
   /// Bumped when the query needs facts this listing hasn't read yet; the
   /// filter controls key their read task on it.
   public internal(set) var gridFilterLoadRequest: UInt64 = 0

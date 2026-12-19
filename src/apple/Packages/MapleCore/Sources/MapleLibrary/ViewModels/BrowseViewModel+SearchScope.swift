@@ -63,7 +63,8 @@ extension BrowseViewModel {
   /// Walks the widest scope once, reads the facts of the photos it finds,
   /// and counts the query's matches in each wider scope. Facts already read
   /// for this listing or an earlier count are reused; a photo whose facts
-  /// can't be read counts as no match.
+  /// can't be read is left out of every count, so no scope offers a match
+  /// that would then fail to load.
   public func countSearchScopes(
     read: @escaping @MainActor @Sendable (AssetRef) async throws -> GridFilterMetadata
   ) async {
@@ -117,28 +118,21 @@ extension BrowseViewModel {
       uniquingKeysWith: { first, _ in first })
     let kept = gridFilterFacts
     let earlier = searchScopeFacts
-    let load: @Sendable (AssetRef) async -> (String, GridFilterSidecarStamp?, GridFilterMetadata) =
-      {
-        photo in
-        let path = photo.primaryURL?.path ?? ""
-        let stamp = GridFilterSidecarStamp.current(for: photo)
-        let reused =
-          listed[path].flatMap { kept.reusableMetadata(for: $0, stamp: stamp) }
-          ?? earlier[path].flatMap { $0.stamp == stamp ? $0.metadata : nil }
-        let metadata =
-          if let reused { reused } else {
-            (try? await read(photo)) ?? GridFilterMetadata(culling: CullingState(), hasEdits: false)
-          }
-        return (path, stamp, metadata)
-      }
-    let loaded = try await withThrowingTaskGroup(
-      of: (String, GridFilterSidecarStamp?, GridFilterMetadata).self
-    ) { group in
+    let load: @Sendable (AssetRef) async -> ScopeFact = { photo in
+      let path = photo.primaryURL?.path ?? ""
+      let stamp = GridFilterSidecarStamp.current(for: photo)
+      let reused =
+        listed[path].flatMap { kept.reusableMetadata(for: $0, stamp: stamp) }
+        ?? earlier[path].flatMap { $0.stamp == stamp ? $0.metadata : nil }
+      let metadata = if let reused { reused } else { try? await read(photo) }
+      return ScopeFact(path: path, stamp: stamp, metadata: metadata)
+    }
+    let loaded = try await withThrowingTaskGroup(of: ScopeFact.self) { group in
       var pending = photos.makeIterator()
       for _ in 0..<min(8, photos.count) {
         if let photo = pending.next() { group.addTask { await load(photo) } }
       }
-      var read: [(String, GridFilterSidecarStamp?, GridFilterMetadata)] = []
+      var read: [ScopeFact] = []
       read.reserveCapacity(photos.count)
       while let item = try await group.next() {
         try Task.checkCancellation()
@@ -147,10 +141,13 @@ extension BrowseViewModel {
       }
       return read
     }
+    let readable = loaded.compactMap { fact in fact.metadata.map { (fact.path, fact.stamp, $0) } }
     searchScopeFacts = Dictionary(
-      loaded.map { ($0.0, (stamp: $0.1, metadata: $0.2)) }, uniquingKeysWith: { first, _ in first })
-    let byPath = Dictionary(loaded.map { ($0.0, $0.2) }, uniquingKeysWith: { first, _ in first })
-    let facts = photos.map { photo in
+      readable.map { ($0.0, (stamp: $0.1, metadata: $0.2)) },
+      uniquingKeysWith: { first, _ in first })
+    let byPath = Dictionary(readable.map { ($0.0, $0.2) }, uniquingKeysWith: { first, _ in first })
+    let readPhotos = photos.filter { byPath[$0.primaryURL?.path ?? ""] != nil }
+    let facts = readPhotos.map { photo in
       let metadata = byPath[photo.primaryURL?.path ?? ""]
       return BrowseQuery.Facts(
         asset: photo, culling: metadata?.culling ?? CullingState(),
@@ -158,14 +155,22 @@ extension BrowseViewModel {
     }
     let outcome = BrowseQuery.run(query, over: facts, withCounts: false) ?? .empty
     return Set(
-      zip(photos, outcome.matches).compactMap { photo, hit in hit ? photo.primaryURL?.path : nil })
+      zip(readPhotos, outcome.matches).compactMap { photo, hit in
+        hit ? photo.primaryURL?.path : nil
+      })
   }
 
   public var searchScopeCountKey: SearchScopeCountKey {
     SearchScopeCountKey(
       folder: currentFolderURL?.path ?? "", scope: searchScope, query: query,
-      listing: listingGeneration)
+      listing: listingGeneration, facts: gridFilterFactsRevision)
   }
+}
+
+private struct ScopeFact: Sendable {
+  let path: String
+  let stamp: GridFilterSidecarStamp?
+  let metadata: GridFilterMetadata?
 }
 
 public struct SearchScopeCountKey: Equatable, Sendable {
@@ -173,4 +178,7 @@ public struct SearchScopeCountKey: Equatable, Sendable {
   let scope: BrowseSearchScope
   let query: String
   let listing: UInt64
+  /// Moves when the listing's facts are read again, so a changed rating,
+  /// flag or edit is counted afresh.
+  let facts: UInt64
 }
