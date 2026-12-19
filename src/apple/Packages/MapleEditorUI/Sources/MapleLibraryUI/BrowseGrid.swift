@@ -268,17 +268,19 @@ public struct BrowseGrid: View {
           // the viewport and the panel (with its Connect button) centred
           // below the window. The scroll view is always viewport-sized, so
           // its overlay is too.
+          // A search in an empty local folder still says where else it would
+          // find something, so its no-match comes before the empty state.
           .overlay {
-            if isEmpty {
-              BrowseEmptyState(vm: vm, onGrantPhotosAccess: onGrantPhotosAccess)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(MapleTokens.bg)
-            } else if let header, showsNoMatch(visibleAssets: visibleAssets) {
+            if let header, showsNoMatch(visibleAssets: visibleAssets) {
               BrowseNoMatch(
                 vm: vm, placeName: header.title, readMetadata: onReadGridFilterMetadata,
                 reload: reloadFolder
               )
               .background(MapleTokens.bg)
+            } else if isEmpty {
+              BrowseEmptyState(vm: vm, onGrantPhotosAccess: onGrantPhotosAccess)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(MapleTokens.bg)
             }
           }
           .onChange(of: vm.selectedID) { _, newID in
