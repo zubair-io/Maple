@@ -38,6 +38,7 @@ class LayoutWalkthroughTest {
             model.state.value.mode == PhotoMode.Preview && !model.state.value.loading
         }
         compose.onNodeWithContentDescription("Edit").assertIsDisplayed()
+        compose.onNodeWithTag("folder-navigation").assertDoesNotExist()
         val window = compose.onRoot().fetchSemanticsNode().boundsInRoot
         val edit = compose.onNodeWithContentDescription("Edit").fetchSemanticsNode().boundsInRoot
         for (rating in 1..5) {
@@ -66,6 +67,7 @@ class LayoutWalkthroughTest {
         }
         assertNull(model.state.value.error)
         compose.onNodeWithContentDescription("Photo canvas").assertIsDisplayed()
+        compose.onNodeWithTag("folder-navigation").assertDoesNotExist()
         compose.waitUntil(30_000) {
             compose
                 .onNodeWithTag("editor-scopes-chip")

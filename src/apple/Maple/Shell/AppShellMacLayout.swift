@@ -28,9 +28,9 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
   /// the three-column (DetailPanel) layout vs the two-column browse layout.
   let isFullImage: Bool
   /// When true the center column renders the fast static `PreviewView`
-  /// (Fast Preview §1) — a two-leg split (sidebar + full-bleed preview, no
-  /// inspector; Preview owns its own Flag/Info surfaces) — rather than the
-  /// S5 `EditorView`. Only meaningful while `isFullImage` is true.
+  /// (Fast Preview §1) — full-bleed, with no sidebar and no inspector
+  /// (Preview owns its own Flag/Info surfaces) — rather than the S5
+  /// `EditorView`. Only meaningful while `isFullImage` is true.
   let usePreview: Bool
   @Binding var columnVisibility: NavigationSplitViewVisibility
   /// Whether the S5 editor's Info inspector is shown (#875 item 2). Only
@@ -43,7 +43,7 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
   let browseVM: BrowseViewModel
   @Binding var sessions: [AssetRef.ID: EditSession]
   let sessionBuffer: BrowseSessionBuffer<AssetRef.ID, EditSession>
-  /// Pre-built sidebar — both NavigationSplitView legs render this.
+  /// Pre-built sidebar for the Browse and editor split views.
   let sidebar: () -> SidebarContent
   /// Pre-built toolbar — wired to AppShell state in the parent.
   let toolbarContent: () -> ToolbarContentT
@@ -129,23 +129,19 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
     }
   }
 
-  /// Fast Preview pane shell (Fast Preview §1). Two-leg split: sidebar +
-  /// full-bleed `PreviewView`, no persistent inspector — Preview owns its own
-  /// Flag popover + Info panel. Mirrors `editorFullImage`'s shape (which also
-  /// drops the third nav column) so the center subtree stays a plain content
-  /// column.
+  /// Fast Preview pane shell (Fast Preview §1): the full-bleed `PreviewView`
+  /// alone. It has no sources sidebar, not even a hidden one, because a
+  /// hidden split-view sidebar still slides in on iPad from a left-edge
+  /// swipe, right where the filmstrip sits. Preview owns its own Flag
+  /// popover and Info panel.
   private var previewFullImage: some View {
-    NavigationSplitView(columnVisibility: $columnVisibility) {
-      sidebar()
-        .navigationSplitViewColumnWidth(min: 180, ideal: 220, max: 280)
-    } detail: {
+    NavigationStack {
       centerColumn
         // Preview ships its own 44pt header (back + filename), so
         // suppress the navigation title to avoid a duplicate.
         .navigationTitle("")
         .toolbar { toolbarContent() }
     }
-    .navigationSplitViewStyle(.balanced)
   }
 
   /// S5 editor pane shell (#815 / #875). The Info inspector is a
