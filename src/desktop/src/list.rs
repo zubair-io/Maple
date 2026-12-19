@@ -1,27 +1,26 @@
 //! The List view of the Airport browse design: one row a photo, with a small thumbnail,
 //! its name, kind, what is known about it (flag, rating, edits) and the day it changed.
-use std::{
-    ops::Range,
-    time::{Duration, UNIX_EPOCH},
-};
+use std::time::{Duration, UNIX_EPOCH};
 
 use gpui::{
     accesskit::Role, div, img, prelude::*, px, AnyElement, ClickEvent, Context, FontWeight,
     ImageSource, MouseButton, MouseDownEvent, ObjectFit, Window,
 };
+use maple_browse::arrange::SortKey;
 use maple_sidecar::Flag;
 
 use crate::{
     app::{free, Browser},
     chrome::eyebrow,
     culling::{self, Culling},
+    grid_groups::{Placed, Strip},
     library::{MediaKind, Photo},
     maple_trash::Day,
     theme::{self, space},
     tiles::Tile,
 };
 
-const ROW: f32 = 52.0;
+pub(crate) const ROW: f32 = 52.0;
 const THUMB: (f32, f32) = (56.0, 36.0);
 /// The least the name keeps when the pane is narrow; the other columns give way first.
 const NAME_MIN: f32 = 160.0;
@@ -32,7 +31,7 @@ const REJECTED_OPACITY: f32 = 0.32;
 
 /// "RAW \u{b7} RAF" for a RAW file, the bare format for anything else.
 pub fn kind(photo: &Photo) -> String {
-    let format = crate::search::format_of(photo);
+    let format = crate::library::format_of(photo);
     match photo.kind {
         MediaKind::Raw => format!("RAW \u{b7} {format}"),
         MediaKind::Raster => format,
@@ -60,15 +59,28 @@ pub fn changed(photo: &Photo) -> String {
 }
 
 impl Browser {
-    pub(crate) fn list_header(&self) -> impl IntoElement {
+    /// The column titles; the ones the folder can be sorted by sort it when pressed.
+    pub(crate) fn list_header(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = &self.theme;
         let caps = theme::type_role("caps");
-        let column = |title: &str| {
+        let view = self.grid_menu.arranging.view;
+        let sorting = |title: &'static str, sort: SortKey| {
+            let arrow = match (view.sort == sort, view.ascending) {
+                (false, _) => "",
+                (true, true) => " \u{2191}",
+                (true, false) => " \u{2193}",
+            };
             div()
+                .id(title)
+                .role(Role::Button)
+                .aria_label(format!("Sort by {title}"))
                 .min_w_0()
                 .overflow_hidden()
                 .whitespace_nowrap()
-                .child(eyebrow(title))
+                .cursor_pointer()
+                .when(view.sort == sort, |column| column.text_color(theme.ink))
+                .on_click(cx.listener(move |this, _, _, cx| this.choose_sort(sort, cx)))
+                .child(format!("{}{arrow}", eyebrow(title)))
         };
         div()
             .flex_none()
@@ -83,31 +95,51 @@ impl Browser {
             .text_color(theme.ink_muted)
             .child(div().w(px(THUMB.0)).flex_none())
             .child(
-                div()
+                sorting("Name", SortKey::Name)
                     .flex_1()
                     .flex_shrink_0()
-                    .min_w(px(NAME_MIN))
-                    .child(eyebrow("Name")),
+                    .min_w(px(NAME_MIN)),
             )
-            .child(column("Kind").w(px(KIND_COLUMN)))
-            .child(column("About").w(px(ABOUT_COLUMN)))
-            .child(column("Changed").w(px(CHANGED_COLUMN)))
+            .child(
+                div()
+                    .w(px(KIND_COLUMN))
+                    .min_w_0()
+                    .overflow_hidden()
+                    .whitespace_nowrap()
+                    .child(eyebrow("Kind")),
+            )
+            .child(sorting("About", SortKey::Rating).w(px(ABOUT_COLUMN)))
+            .child(sorting("Changed", SortKey::Changed).w(px(CHANGED_COLUMN)))
     }
 
     pub(crate) fn list_rows(
         &mut self,
-        rows: Range<usize>,
+        placed: &[Placed],
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
-        let count = self.shown.len();
-        let visible = rows.start.min(count)..rows.end.min(count);
+        let positions: Vec<usize> = placed
+            .iter()
+            .filter_map(|placed| match &placed.strip {
+                Strip::Photos(range) => Some(range.start),
+                Strip::Header(_) => None,
+            })
+            .collect();
+        let first = positions.first().copied().unwrap_or(0);
+        let visible = first..positions.last().map_or(first, |last| last + 1);
         if let Some(tiles) = self.tiles.as_mut() {
             let evicted = tiles.want(visible.clone(), visible.len().max(1), &self.shown);
             free(window, evicted);
         }
-        visible
-            .map(|position| self.list_row(position, cx))
+        placed
+            .iter()
+            .map(|placed| match &placed.strip {
+                Strip::Photos(range) => self.list_row(range.start, cx),
+                Strip::Header(section) => div()
+                    .h(px(ROW))
+                    .child(self.group_header(*section, cx))
+                    .into_any_element(),
+            })
             .collect()
     }
 

@@ -43,7 +43,7 @@ fn row<'a>(rows: &'a [(&'static str, String)], label: &str) -> Option<&'a str> {
 fn kind(photo: &Photo) -> String {
     match photo.kind {
         MediaKind::Raw => "RAW".to_owned(),
-        MediaKind::Raster => crate::search::format_of(photo),
+        MediaKind::Raster => crate::library::format_of(photo),
     }
 }
 

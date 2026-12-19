@@ -9,6 +9,30 @@ const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
+const LONG_MONTHS: [&str; 12] = [
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+];
+const WEEKDAYS: [&str; 7] = [
+    "Thursday",
+    "Friday",
+    "Saturday",
+    "Sunday",
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+];
+
 /// Days since 1970-01-01.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub(crate) struct Day(i64);
@@ -19,6 +43,27 @@ impl Day {
             .duration_since(UNIX_EPOCH)
             .map_or(0, |since| since.as_secs() / SECONDS);
         Self(i64::try_from(days).unwrap_or(i64::MAX))
+    }
+
+    pub(crate) fn of_seconds(seconds: i64) -> Self {
+        Self(seconds.div_euclid(SECONDS as i64))
+    }
+
+    /// `Saturday 7 March`, as the browse grid heads a day's photos.
+    pub(crate) fn long(self) -> String {
+        let (_, month, day) = self.civil();
+        let named = |names: &[&'static str], index: i64| {
+            usize::try_from(index)
+                .ok()
+                .and_then(|index| names.get(index))
+                .copied()
+                .unwrap_or_default()
+        };
+        format!(
+            "{} {day} {}",
+            named(&WEEKDAYS, self.0.rem_euclid(7)),
+            named(&LONG_MONTHS, month - 1)
+        )
     }
 
     pub(crate) fn today() -> Self {
@@ -113,6 +158,8 @@ mod tests {
         }
         assert_eq!(Day::parse("1970-01-01"), Some(Day(0)));
         assert_eq!(Day::parse("2026-12-17").unwrap().label(), "Dec 17, 2026");
+        assert_eq!(Day::parse("2026-03-07").unwrap().long(), "Saturday 7 March");
+        assert_eq!(Day::of_seconds(-1).to_string(), "1969-12-31");
     }
 
     #[test]

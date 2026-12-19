@@ -52,8 +52,8 @@ fn extension(path: &Path) -> &str {
         .unwrap_or_default()
 }
 
-/// The camera and lens names in lower case, which the folder search matches against.
-pub(crate) fn gear(photo: &Photo) -> String {
+/// The capture time as "YYYY:MM:DD HH:MM:SS" and the camera's model, read from the file.
+pub(crate) fn taken(photo: &Photo) -> (Option<String>, String) {
     let exif = paged(&photo.path).ok().and_then(|paged| match photo.kind {
         MediaKind::Raw => {
             raw_core::api::read_exif_from(RawSource::new_lazy(&paged), extension(&photo.path)).ok()
@@ -61,17 +61,10 @@ pub(crate) fn gear(photo: &Photo) -> String {
         MediaKind::Raster => raw_core::api::read_raster_exif_from(RawSource::new_lazy(&paged)).ok(),
     });
     exif.map(|exif| {
-        [
-            exif.camera_make,
-            exif.camera_model,
-            exif.lens_make,
-            exif.lens_model,
-        ]
-        .into_iter()
-        .flatten()
-        .collect::<Vec<_>>()
-        .join(" ")
-        .to_lowercase()
+        (
+            exif.captured_at,
+            exif.camera_model.or(exif.camera_make).unwrap_or_default(),
+        )
     })
     .unwrap_or_default()
 }
