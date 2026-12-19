@@ -3,9 +3,10 @@ import MapleTheme
 import MapleUI
 import SwiftUI
 
-/// The title row's View menu from the Airport browse design (#6699): how
-/// tiles fill, how photos fold, what orders them and how big they are, kept
-/// for the folder named at the foot. The current choice carries a maple dot.
+/// The title row's View menu from the Airport browse design (#6699): Grid
+/// or List (#6742), how tiles fill, how photos fold, what orders them and
+/// how big tiles are, kept for the folder named at the foot. The current
+/// choice carries a maple dot.
 struct BrowseViewMenu: View {
   let vm: BrowseViewModel
   let displayMode: Binding<GridDisplayMode>
@@ -13,22 +14,37 @@ struct BrowseViewMenu: View {
 
   var body: some View {
     let arrangement = vm.arrangement
+    let isList = vm.arrangesGrid && arrangement.layout == .list
     VStack(alignment: .leading, spacing: 0) {
-      heading("Tiles")
-      row("Fill the tile", id: "fill", isCurrent: displayMode.wrappedValue == .fill) {
-        displayMode.wrappedValue = .fill
+      if vm.arrangesGrid {
+        heading("View")
+        row("Grid", id: "layout-grid", icon: "grid_view", isCurrent: !isList) {
+          vm.setArrangement(arrangement.laidOut(as: .grid))
+        }
+        row("List", id: "layout-list", icon: "view_list", isCurrent: isList) {
+          vm.setArrangement(arrangement.laidOut(as: .list))
+        }
+        divider
       }
-      row("Fit inside the tile", id: "fit", isCurrent: displayMode.wrappedValue == .fit) {
-        displayMode.wrappedValue = .fit
+      if !isList {
+        heading("Tiles")
+        row("Fill the tile", id: "fill", isCurrent: displayMode.wrappedValue == .fill) {
+          displayMode.wrappedValue = .fill
+        }
+        row("Fit inside the tile", id: "fit", isCurrent: displayMode.wrappedValue == .fit) {
+          displayMode.wrappedValue = .fit
+        }
       }
-      if vm.arrangesGrid { arrangementRows(arrangement) }
-      divider
-      heading("Size")
-      ForEach(BrowseArrangement.TileSize.allCases, id: \.self) { size in
-        row(
-          Self.name(of: size), id: "size-\(size.rawValue)",
-          isCurrent: arrangement.size == size
-        ) { vm.setArrangement(arrangement.sized(size)) }
+      if vm.arrangesGrid { arrangementRows(arrangement, first: isList) }
+      if !isList {
+        divider
+        heading("Size")
+        ForEach(BrowseArrangement.TileSize.allCases, id: \.self) { size in
+          row(
+            Self.name(of: size), id: "size-\(size.rawValue)",
+            isCurrent: arrangement.size == size
+          ) { vm.setArrangement(arrangement.sized(size)) }
+        }
       }
       divider
       Text("Kept for \(placeName)")
@@ -43,8 +59,8 @@ struct BrowseViewMenu: View {
   }
 
   @ViewBuilder
-  private func arrangementRows(_ arrangement: BrowseArrangement) -> some View {
-    divider
+  private func arrangementRows(_ arrangement: BrowseArrangement, first: Bool) -> some View {
+    if !first { divider }
     heading("Group by")
     ForEach(BrowseArrangement.Grouping.allCases, id: \.self) { grouping in
       row(
@@ -81,11 +97,16 @@ struct BrowseViewMenu: View {
   }
 
   private func row(
-    _ name: String, id: String, isCurrent: Bool, trailing: String? = nil,
+    _ name: String, id: String, icon: String? = nil, isCurrent: Bool, trailing: String? = nil,
     action: @escaping () -> Void
   ) -> some View {
     Button(action: action) {
       HStack {
+        if let icon {
+          MuiIcon(name: icon, size: .sm)
+            .foregroundStyle(MuiTokens.textMain.opacity(AirportTokens.ink2))
+            .accessibilityHidden(true)
+        }
         Text(name)
           .font(MuiTokens.airportFont(AirportTokens.Typography.body))
           .fontWeight(isCurrent ? .bold : .regular)

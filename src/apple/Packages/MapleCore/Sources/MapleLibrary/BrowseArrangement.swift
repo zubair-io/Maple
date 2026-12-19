@@ -15,19 +15,41 @@ public struct BrowseArrangement: Codable, Equatable, Sendable {
     case small, medium, large
   }
 
+  /// Tiles, or one row per photo with its facts in columns (#6742).
+  public enum Layout: String, Codable, CaseIterable, Sendable {
+    case grid, list
+  }
+
   public let sort: Sort
   public let ascending: Bool
   public let grouping: Grouping
   public let size: TileSize
+  public let layout: Layout
 
   public init(
     sort: Sort = .captured, ascending: Bool = true, grouping: Grouping = .day,
-    size: TileSize = .medium
+    size: TileSize = .medium, layout: Layout = .grid
   ) {
     self.sort = sort
     self.ascending = ascending
     self.grouping = grouping
     self.size = size
+    self.layout = layout
+  }
+
+  private enum CodingKeys: String, CodingKey {
+    case sort, ascending, grouping, size, layout
+  }
+
+  /// Arrangements stored before the List existed read back as grids.
+  public init(from decoder: Decoder) throws {
+    let stored = try decoder.container(keyedBy: CodingKeys.self)
+    self.init(
+      sort: try stored.decode(Sort.self, forKey: .sort),
+      ascending: try stored.decode(Bool.self, forKey: .ascending),
+      grouping: try stored.decode(Grouping.self, forKey: .grouping),
+      size: try stored.decode(TileSize.self, forKey: .size),
+      layout: try stored.decodeIfPresent(Layout.self, forKey: .layout) ?? .grid)
   }
 
   public static let standard = BrowseArrangement()
@@ -36,15 +58,22 @@ public struct BrowseArrangement: Codable, Equatable, Sendable {
   public func sorting(by newSort: Sort) -> BrowseArrangement {
     BrowseArrangement(
       sort: newSort, ascending: newSort == sort ? !ascending : true, grouping: grouping,
-      size: size)
+      size: size, layout: layout)
   }
 
   public func grouping(by newGrouping: Grouping) -> BrowseArrangement {
-    BrowseArrangement(sort: sort, ascending: ascending, grouping: newGrouping, size: size)
+    BrowseArrangement(
+      sort: sort, ascending: ascending, grouping: newGrouping, size: size, layout: layout)
   }
 
   public func sized(_ newSize: TileSize) -> BrowseArrangement {
-    BrowseArrangement(sort: sort, ascending: ascending, grouping: grouping, size: newSize)
+    BrowseArrangement(
+      sort: sort, ascending: ascending, grouping: grouping, size: newSize, layout: layout)
+  }
+
+  public func laidOut(as newLayout: Layout) -> BrowseArrangement {
+    BrowseArrangement(
+      sort: sort, ascending: ascending, grouping: grouping, size: size, layout: newLayout)
   }
 }
 

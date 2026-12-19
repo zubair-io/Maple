@@ -26,9 +26,20 @@ extension BrowseViewModel {
   /// reshuffle the grid as each page arrives.
   public var arrangesGrid: Bool { pagedPhotoKitSource == nil }
 
-  /// Whether placing the photos needs facts only their sidecars hold.
+  /// Whether placing the photos, or the List's About column, needs facts
+  /// only their sidecars hold.
   public var arrangementNeedsFacts: Bool {
-    arrangesGrid && (arrangement.sort == .rating || arrangement.grouping == .camera)
+    arrangesGrid
+      && (arrangement.sort == .rating || arrangement.grouping == .camera || listsOnMac)
+  }
+
+  /// Only the Mac title row shows the List; elsewhere a stored List is a grid.
+  private var listsOnMac: Bool {
+    #if os(macOS)
+      arrangement.layout == .list
+    #else
+      false
+    #endif
   }
 
   /// Whether placing the photos needs their capture dates.

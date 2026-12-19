@@ -15,7 +15,16 @@ extension BrowseGrid {
   func arrangedGrid(
     visibleAssets: [AssetRef], sectionAssets: [AssetRef], visibleIDs: Set<AssetRef.ID>
   ) -> some View {
-    if header != nil, vm.arrangesGrid {
+    if listsRows {
+      BrowseList(
+        vm: vm, sections: vm.arrangedSections(sectionAssets, sessions: sessions),
+        sessions: sessions, provider: localProvider,
+        onClick: { asset in clickRow(asset, visibleAssets: visibleAssets) },
+        onOpen: openRow,
+        onLoad: { asset in await onPrimeVisibleCell?(asset) },
+        dragPayload: { asset in dragPayload(for: asset, visibleIDs: visibleIDs) },
+        contextMenu: cellContextMenu(for:))
+    } else if header != nil, vm.arrangesGrid {
       let sections = vm.arrangedSections(sectionAssets, sessions: sessions)
       let columns = Self.columns(for: vm.arrangement.size)
       LazyVStack(alignment: .leading, spacing: 0) {
@@ -37,6 +46,86 @@ extension BrowseGrid {
         visibleAssets, columns: .responsiveBySizeClass, visibleAssets: visibleAssets,
         visibleIDs: visibleIDs)
     }
+  }
+
+  /// A photo's right-click menu (#2653, #2658), shared by the grid and the
+  /// List; nil when no item applies.
+  func cellContextMenu(for asset: AssetRef) -> AnyView? {
+    // Reveal in Finder (#2658) rides in the same per-cell menu
+    // as Move to Trash rather than a second closure threaded
+    // through every Mac/iPad/iPhone shell — it needs no
+    // external wiring (NSWorkspace is a direct OS call), it's
+    // macOS-only (no Finder on iOS/iPadOS), and it self-gates
+    // on `revealEligible` so the item is HIDDEN — not shown
+    // disabled — for PhotoKit/SMB assets that have no
+    // on-disk `primaryURL`.
+    #if os(macOS)
+      let showReveal = revealEligible(asset)
+      let showCopy = true
+    #else
+      let showReveal = false
+      let showCopy = false
+    #endif
+    guard onTrashAssets != nil || showReveal || showCopy || assetRename != nil else {
+      return nil
+    }
+    return AnyView(
+      Group {
+        #if os(macOS)
+          copyMenuItem(for: asset)
+        #endif
+        if let assetRename {
+          renameMenuItem(for: asset, renameCtx: assetRename)
+        }
+        if let onTrashAssets {
+          trashMenuItem(for: asset, onTrashAssets: onTrashAssets)
+        }
+        #if os(macOS)
+          if showReveal {
+            revealMenuItem(for: asset)
+          }
+        #endif
+      }
+    )
+  }
+
+  /// The Mac title row shows the List when the folder keeps it (#6742).
+  var listsRows: Bool {
+    #if os(macOS)
+      header != nil && vm.arrangesGrid && vm.arrangement.layout == .list
+    #else
+      false
+    #endif
+  }
+
+  func openRow(_ asset: AssetRef) {
+    vm.selectedID = asset.id
+    if !hostSlots.hostOpens(asset) { onOpenEditor?(asset) }
+  }
+
+  /// A row click selects and a double-click opens, as the Mac grid's do;
+  /// while selecting a click checks the row, and Shift checks every row
+  /// from the last one.
+  private func clickRow(_ asset: AssetRef, visibleAssets: [AssetRef]) {
+    #if os(macOS)
+      let event = NSApp.currentEvent
+    #endif
+    guard vm.isSelecting else {
+      #if os(macOS)
+        if (event?.clickCount ?? 1) >= 2 { return openRow(asset) }
+      #endif
+      vm.selectedID = asset.id
+      return
+    }
+    #if os(macOS)
+      if (event?.modifierFlags ?? NSEvent.modifierFlags).contains(.shift) {
+        selectionAnchorID = vm.selectRange(
+          from: selectionAnchorID, to: asset.id, in: visibleAssets)
+        return
+      }
+    #endif
+    vm.toggleSelected(asset.id)
+    selectionAnchorID = asset.id
   }
 
   private static func columns(for size: BrowseArrangement.TileSize) -> ColumnStrategy {
@@ -91,44 +180,7 @@ extension BrowseGrid {
         #endif
         return dragPayload(for: asset, visibleIDs: visibleIDs)
       },
-      contextMenuItems: { (asset: AssetRef) in
-        // Reveal in Finder (#2658) rides in the same per-cell menu
-        // as Move to Trash rather than a second closure threaded
-        // through every Mac/iPad/iPhone shell — it needs no
-        // external wiring (NSWorkspace is a direct OS call), it's
-        // macOS-only (no Finder on iOS/iPadOS), and it self-gates
-        // on `revealEligible` so the item is HIDDEN — not shown
-        // disabled — for PhotoKit/SMB assets that have no
-        // on-disk `primaryURL`.
-        #if os(macOS)
-          let showReveal = revealEligible(asset)
-          let showCopy = true
-        #else
-          let showReveal = false
-          let showCopy = false
-        #endif
-        guard onTrashAssets != nil || showReveal || showCopy || assetRename != nil else {
-          return nil
-        }
-        return AnyView(
-          Group {
-            #if os(macOS)
-              copyMenuItem(for: asset)
-            #endif
-            if let assetRename {
-              renameMenuItem(for: asset, renameCtx: assetRename)
-            }
-            if let onTrashAssets {
-              trashMenuItem(for: asset, onTrashAssets: onTrashAssets)
-            }
-            #if os(macOS)
-              if showReveal {
-                revealMenuItem(for: asset)
-              }
-            #endif
-          }
-        )
-      },
+      contextMenuItems: { (asset: AssetRef) in cellContextMenu(for: asset) },
       renameOverlay: { asset in AnyView(GridCellRenameCaption(asset: asset)) },
       onTap: { asset, _ in
         if vm.isSelecting {
