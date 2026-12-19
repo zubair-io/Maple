@@ -222,7 +222,7 @@ fn pinch_rebased_threads_the_state_through() {
 }
 
 #[test]
-fn insets_reach_the_core_and_a_below_fit_release_returns_to_the_visible_centre() {
+fn insets_reach_the_core_and_a_below_fit_release_rests_at_the_visible_centre() {
     let context = MapleCanvasZoomContext {
         insets: MapleCanvasInsets {
             top: 100.0,
@@ -251,7 +251,7 @@ fn insets_reach_the_core_and_a_below_fit_release_returns_to_the_visible_centre()
     assert!((below.pixel_scale - 0.12).abs() < 1e-12);
     assert_ne!(below.pan_offset, home);
     let released = maple_canvas_zoom_pinch_ended(below, 0.6, context);
-    assert_eq!(released.pixel_scale, 0.0);
+    assert!((released.pixel_scale - 0.12).abs() < 1e-12);
     assert_eq!(released.pan_offset, home);
     assert_eq!(
         maple_canvas_zoom_to_scale(released, 1.0, context).pan_offset,

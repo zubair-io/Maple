@@ -176,22 +176,22 @@ fn a_live_pinch_below_fit_keeps_the_image_inside_the_visible_area() {
 }
 
 #[test]
-fn release_below_fit_settles_to_fit_centred_in_the_visible_area() {
+fn release_below_fit_rests_centred_in_the_visible_area() {
     let ctx = square_with_chrome();
     let fingers = Point::new(600.0, 200.0);
     let released = at_fit(&ctx)
         .pinch_changed(1.0, fingers, &ctx)
         .pinch_changed(0.6, fingers, &ctx)
         .pinch_ended(0.6, &ctx);
-    assert_eq!(released.pixel_scale, 0.0);
+    assert_close(released.pixel_scale, ctx.fit_scale() * 0.6, 1e-12);
     assert_eq!(released.pinch_start_scale, None);
     assert_eq!(released.pan_offset, Size::new(-150.0, 50.0));
     assert_eq!(released.base_pan, released.pan_offset);
     let (min_x, min_y, max_x, max_y) = image_rect(&released, &ctx);
-    assert_close(min_x, 0.0, 1e-9);
-    assert_close(min_y, 100.0, 1e-9);
-    assert_close(max_x, 700.0, 1e-9);
-    assert_close(max_y, 800.0, 1e-9);
+    assert_close(min_x, 140.0, 1e-9);
+    assert_close(min_y, 240.0, 1e-9);
+    assert_close(max_x, 560.0, 1e-9);
+    assert_close(max_y, 660.0, 1e-9);
 }
 
 #[test]
@@ -335,7 +335,7 @@ fn holding_ignores_undrawable_frames_an_unknown_image_and_a_live_pinch() {
 }
 
 #[test]
-fn a_below_fit_pinch_rebased_with_chrome_still_releases_to_the_visible_centre() {
+fn a_below_fit_pinch_rebased_with_chrome_rests_at_the_visible_centre() {
     let ctx = square_with_chrome();
     let fingers = Point::new(500.0, 300.0);
     let below = CanvasZoomModel::default()
@@ -347,7 +347,7 @@ fn a_below_fit_pinch_rebased_with_chrome_still_releases_to_the_visible_centre() 
     let moved = rebased.pinch_changed(0.6, Point::new(600.0, 360.0), &ctx);
     assert_close(moved.pixel_scale, below.pixel_scale, 1e-12);
     let released = moved.pinch_ended(0.6, &ctx);
-    assert_eq!(released.pixel_scale, 0.0);
+    assert_close(released.pixel_scale, below.pixel_scale, 1e-12);
     assert_eq!(released.pan_offset, ctx.home_pan());
 }
 

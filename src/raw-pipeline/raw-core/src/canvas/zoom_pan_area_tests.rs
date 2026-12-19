@@ -84,11 +84,12 @@ fn pinch_released_below_fit_rests_there_with_a_pan_area() {
 }
 
 #[test]
-fn pinch_released_below_fit_returns_to_fit_without_a_pan_area() {
+fn pinch_released_below_fit_rests_centred_without_a_pan_area() {
     let context = phone();
     let model = pinched_to(0.7, &context);
 
-    assert_close(model.pixel_scale, 0.0);
+    assert_close(model.pixel_scale, context.fit_scale() * 0.7);
+    assert_close(model.pan_offset.width, context.home_pan().width);
     assert_close(model.pan_offset.height, context.home_pan().height);
 }
 

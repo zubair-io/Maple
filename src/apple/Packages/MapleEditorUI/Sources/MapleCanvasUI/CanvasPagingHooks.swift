@@ -10,6 +10,7 @@ public struct CanvasPagingHooks {
     public let translation: CGSize
     /// The horizontal drag the photo's pan did not take (`CanvasDragOverflow`).
     public let unabsorbed: CGFloat
+    /// The photo is larger than fit; at fit or below it can still be pulled down.
     public let isZoomedIn: Bool
     /// Two fingers on the canvas are a pinch, never a pull.
     public let isPinching: Bool

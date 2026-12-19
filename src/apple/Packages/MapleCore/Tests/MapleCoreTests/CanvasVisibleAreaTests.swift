@@ -89,7 +89,7 @@ final class CanvasVisibleAreaTests: XCTestCase {
 
   // MARK: - Below fit
 
-  func testPinchBelowFitKeepsTheAnchorAndReleasesToTheVisibleCentre() throws {
+  func testPinchBelowFitKeepsTheAnchorAndRestsAtTheVisibleCentre() throws {
     let controller = makeController(insets: chrome)
     let fingers = CGPoint(x: 600, y: 200)
     controller.pinchChanged(magnification: 1, location: fingers)
@@ -107,13 +107,13 @@ final class CanvasVisibleAreaTests: XCTestCase {
       scale: controller.effectivePixelScale * live.zoom, pan: live.committedPan)
     controller.pinchChanged(magnification: 0.5, location: fingers)
     controller.pinchEnded(magnification: 0.5)
-    XCTAssertEqual(controller.model.pixelScale, 0)
+    XCTAssertEqual(controller.effectivePixelScale, shown.scale, accuracy: 1e-12)
     XCTAssertEqual(controller.panOffset, home)
 
     let start = Date()
     let settle = try XCTUnwrap(
       CanvasSettleAnimation(from: shown, to: controller.restingFrame, start: start))
-    XCTAssertEqual(settle.shown(at: start), shown, "the spring-back starts from what was shown")
+    XCTAssertEqual(settle.shown(at: start), shown, "the move to the centre starts from what was shown")
     XCTAssertEqual(settle.shown(at: start + 1), controller.restingFrame)
   }
 

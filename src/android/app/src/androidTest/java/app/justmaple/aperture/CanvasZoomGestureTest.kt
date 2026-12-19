@@ -26,7 +26,7 @@ class CanvasZoomGestureTest {
     @get:Rule val compose = mainThreadComposeRule<ComponentActivity>()
 
     @Test
-    fun pinchFrom100PercentBelowFitFollowsTheFingersAndReturnsToFitOnRelease() {
+    fun pinchFrom100PercentBelowFitFollowsTheFingersAndRestsWhereReleased() {
         val zoom = CanvasZoomState()
         zoom.advanceStop(800, 600, 1000f, 750f)
         assertEquals(1f, zoom.pixelScale, 0f)
@@ -36,7 +36,7 @@ class CanvasZoomGestureTest {
         zoom.pinchChanged(0.9f, 500f, 375f, 800, 600, 1000f, 750f)
         assertEquals("a live pinch does not snap to fit", 0.9f, zoom.pixelScale, 1e-6f)
         zoom.pinchEnded(0.9f, 0L, 800, 600, 1000f, 750f)
-        assertFalse("a release below fit returns to fit", zoom.isZoomed)
+        assertEquals("a release below fit rests where it was let go", 0.9f, zoom.pixelScale, 1e-6f)
     }
 
     @Test
@@ -276,7 +276,7 @@ class CanvasZoomGestureTest {
         zoom.pinchChanged(0.1f, 500f, 250f, 2000, 1000, 1000f, 500f)
         assertEquals("Zoom out stops at half of fit", 0.25f, zoom.pixelScale, 1e-4f)
         zoom.pinchEnded(0.1f, 0L, 2000, 1000, 1000f, 500f)
-        assertFalse("A release below fit returns to fit", zoom.isZoomed)
+        assertEquals("A release below fit rests on the floor", 0.25f, zoom.pixelScale, 1e-4f)
     }
 
     @Test

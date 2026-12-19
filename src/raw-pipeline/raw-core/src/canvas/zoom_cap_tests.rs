@@ -170,7 +170,7 @@ fn zooming_out_from_100_percent_below_the_floor_never_grows_the_image() {
 }
 
 #[test]
-fn a_pinch_out_from_100_percent_below_the_floor_holds_then_releases_to_fit() {
+fn a_pinch_out_from_100_percent_below_the_floor_holds_and_rests_there() {
     let ctx = tiny();
     let centre = Point::new(500.0, 400.0);
     let live = fit_model()
@@ -178,7 +178,7 @@ fn a_pinch_out_from_100_percent_below_the_floor_holds_then_releases_to_fit() {
         .pinch_changed(1.0, centre, &ctx)
         .pinch_changed(0.5, centre, &ctx);
     assert_eq!(live.pixel_scale, 1.0);
-    assert_eq!(live.pinch_ended(0.5, &ctx).pixel_scale, 0.0);
+    assert_eq!(live.pinch_ended(0.5, &ctx).pixel_scale, 1.0);
 }
 
 #[test]

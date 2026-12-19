@@ -162,7 +162,7 @@ fn a_pan_clamped_at_the_edge_stays_put_and_then_moves_from_the_edge() {
 }
 
 #[test]
-fn rebasing_a_pinch_held_on_the_floor_keeps_the_floor_then_springs_to_fit() {
+fn rebasing_a_pinch_held_on_the_floor_keeps_the_floor_and_rests_there() {
     let ctx = square();
     let floor = ctx.min_scale();
     let centre = Point::new(500.0, 400.0);
@@ -174,7 +174,7 @@ fn rebasing_a_pinch_held_on_the_floor_keeps_the_floor_then_springs_to_fit() {
         .pinch_rebased(0.1, centre, 0.1, lifted, &ctx)
         .pinch_changed(0.1, lifted, &ctx);
     assert_same_view(next, shown, &ctx);
-    assert_eq!(next.pinch_ended(0.1, &ctx).pixel_scale, 0.0);
+    assert_close(next.pinch_ended(0.1, &ctx).pixel_scale, floor);
 }
 
 #[test]

@@ -77,7 +77,7 @@ fn a_pinch_spanning_the_landing_does_not_jump() {
     let released = landed
         .pinch_changed(0.39, LAST, &native)
         .pinch_ended(0.39, &native);
-    assert_eq!(released, CanvasZoomModel::default().reset_to_fit(&native));
+    assert_rests_on_the_floor(released, &native);
 }
 
 #[test]
@@ -146,7 +146,8 @@ fn without_a_provisional_extent_the_landing_opens_at_fit() {
     let released = landed
         .pinch_changed(0.39, LAST, &native)
         .pinch_ended(0.39, &native);
-    assert_eq!(released, CanvasZoomModel::default().reset_to_fit(&native));
+    assert!((released.pixel_scale - native.fit_scale() * 0.39 / 0.7).abs() <= 1e-12);
+    assert_eq!(released.pan_offset, native.home_pan());
 
     let tapped =
         CanvasZoomModel::default().double_tap(FIRST, DoubleTapBehavior::ToggleFitAnd100, &none);
@@ -171,6 +172,12 @@ fn a_crop_keeps_the_pixel_scale_and_the_pan() {
 
 fn ctx_1x(image: (f64, f64)) -> CanvasZoomContext {
     CanvasZoomContext::new(Size::new(1000.0, 800.0), Size::new(image.0, image.1), 1.0)
+}
+
+fn assert_rests_on_the_floor(model: CanvasZoomModel, context: &CanvasZoomContext) {
+    assert!((model.pixel_scale - context.min_scale()).abs() <= 1e-12);
+    assert_eq!(model.pan_offset, context.home_pan());
+    assert_eq!(model.pinch_start_scale, None);
 }
 
 /// The seed at rest at fit, as a host shows it.
