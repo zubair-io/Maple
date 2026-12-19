@@ -154,6 +154,11 @@ impl Arranging {
         !self.query.text.is_empty() || !self.query.facets.is_empty()
     }
 
+    /// Which RAWs have a JPEG beside them was read under the old stacking choice.
+    pub(crate) fn forget_pairs(&mut self) {
+        self.taken.clear();
+    }
+
     pub(crate) fn reading(&self) -> bool {
         self.reading.is_some()
     }
