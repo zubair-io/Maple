@@ -317,6 +317,7 @@ impl Browser {
 
     pub(crate) fn content(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         free(window, self.viewer.released.drain(..));
+        crate::touch::show_canvas(self.mode != Mode::Browse);
         if self.mode == Mode::Preview {
             return self.preview_full(window, cx).into_any_element();
         }
