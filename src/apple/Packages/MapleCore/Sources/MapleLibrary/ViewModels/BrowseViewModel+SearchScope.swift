@@ -11,26 +11,31 @@ extension BrowseViewModel {
   /// folders below it to read.
   public var offersSearchScope: Bool { currentFolderURL != nil }
 
-  /// The scopes the chip's menu offers here, narrowest first: the folder's
-  /// own photos only when it has some (or is already chosen), and
-  /// Everywhere only when the source reaches past this folder.
+  /// The scopes the chip's menu offers here, narrowest first. The folder's
+  /// own photos stay offered even when it has none, so a widened folder of
+  /// folders can always go back to its tiles. Everywhere needs a source
+  /// that reaches past this folder.
   public var searchScopeChoices: [BrowseSearchScope] {
     let reachesPast =
       currentScopeRoot.map { $0.standardizedFileURL != currentFolderURL?.standardizedFileURL }
       ?? false
     return BrowseSearchScope.allCases.filter { choice in
       switch choice {
-      case .folder: folderOwnPhotoCount > 0 || searchScope == .folder
-      case .inside: true
+      case .folder, .inside: true
       case .everywhere: reachesPast
       }
     }
   }
 
-  public func setSearchScope(_ newScope: BrowseSearchScope) async {
-    guard offersSearchScope, newScope != searchScope, let folder = currentFolderURL else { return }
+  /// Keeps `newScope` for this folder. The host then reloads the folder
+  /// through its usual path, so caches and open sessions follow; returns
+  /// the folder to reload, or nil when nothing changed.
+  public func chooseSearchScope(_ newScope: BrowseSearchScope) -> URL? {
+    guard offersSearchScope, newScope != searchScope, let folder = currentFolderURL else {
+      return nil
+    }
     searchScopes[arrangementKey] = newScope
-    await loadFolder(url: folder)
+    return folder
   }
 
   /// The photos the listing would show in `scope` for the current query,
@@ -55,8 +60,10 @@ extension BrowseViewModel {
     }
   }
 
-  /// Reads every wider scope's photos and their facts, and counts the ones
-  /// the query matches. Facts already read for this listing are reused.
+  /// Walks the widest scope once, reads the facts of the photos it finds,
+  /// and counts the query's matches in each wider scope. Facts already read
+  /// for this listing or an earlier count are reused; a photo whose facts
+  /// can't be read counts as no match.
   public func countSearchScopes(
     read: @escaping @MainActor @Sendable (AssetRef) async throws -> GridFilterMetadata
   ) async {
@@ -64,62 +71,94 @@ extension BrowseViewModel {
     let key = searchScopeCountKey
     if let counted = searchScopeCounts, counted.key == key { return }
     let sourceRoot = currentScopeRoot ?? folder
-    let stacksPairs = stacksRawJpegPairs()
-    let current = searchScope
-    let kept = gridFilterFacts
-    let wider = searchScopeChoices.filter { $0 != current }
-    var counts: [BrowseSearchScope: Int] = [:]
+    let wider = searchScopeChoices.filter { $0 != searchScope }
+    guard !wider.isEmpty else { return }
+    let walkRoot = wider.contains(.everywhere) ? sourceRoot : folder
+    let photos: [AssetRef]
     do {
-      for scope in wider {
-        let photos =
-          scope == .folder
-          ? try await FolderWalk.list(folder, scope: sourceRoot, stacksPairs: stacksPairs).photos
-          : try await FolderWalk.photosBelow(
-            scope == .everywhere ? sourceRoot : folder, scope: sourceRoot,
-            stacksPairs: stacksPairs)
-        try Task.checkCancellation()
-        counts[scope] = try await matchCount(of: photos, kept: kept, read: read)
-      }
+      photos = try await FolderWalk.photosBelow(
+        walkRoot, scope: sourceRoot, stacksPairs: stacksRawJpegPairs())
     } catch {
       return
     }
+    let folderPath = folder.standardizedFileURL.path
+    let inScope: [BrowseSearchScope: [AssetRef]] = Dictionary(
+      uniqueKeysWithValues: wider.map { scope in
+        (
+          scope,
+          photos.filter { photo in
+            guard let path = photo.primaryURL?.standardizedFileURL else { return false }
+            return switch scope {
+            case .folder: path.deletingLastPathComponent().path == folderPath
+            case .inside: path.path.hasPrefix(folderPath + "/")
+            case .everywhere: true
+            }
+          }
+        )
+      })
+    guard let matched = try? await matches(among: photos, read: read) else { return }
     guard key == searchScopeCountKey, !Task.isCancelled else { return }
-    searchScopeCounts = (key, counts)
+    searchScopeCounts = (
+      key,
+      inScope.mapValues { scoped in
+        scoped.filter { $0.primaryURL.map { matched.contains($0.path) } ?? false }.count
+      }
+    )
   }
 
-  /// Reads eight photos' facts at a time, as the listing's own filter does.
-  private func matchCount(
-    of photos: [AssetRef], kept: GridFilterFactCache,
+  /// The paths of `photos` the query matches, reading facts eight at a time.
+  private func matches(
+    among photos: [AssetRef],
     read: @escaping @MainActor @Sendable (AssetRef) async throws -> GridFilterMetadata
-  ) async throws -> Int {
-    guard !query.isEmpty else { return photos.count }
-    let load: @Sendable (Int, AssetRef) async throws -> (Int, BrowseQuery.Facts) = { index, photo in
-      let reused = kept.reusableMetadata(
-        for: photo.id, stamp: GridFilterSidecarStamp.current(for: photo))
-      let metadata = if let reused { reused } else { try await read(photo) }
-      return (
-        index,
-        BrowseQuery.Facts(
-          asset: photo, culling: metadata.culling, edited: metadata.hasEdits,
-          camera: metadata.camera)
-      )
-    }
-    let facts = try await withThrowingTaskGroup(of: (Int, BrowseQuery.Facts).self) { group in
-      var pending = photos.enumerated().makeIterator()
-      for _ in 0..<min(8, photos.count) {
-        if let (index, photo) = pending.next() { group.addTask { try await load(index, photo) } }
+  ) async throws -> Set<String> {
+    guard !query.isEmpty else { return Set(photos.compactMap(\.primaryURL?.path)) }
+    let listed = Dictionary(
+      assets.compactMap { asset in asset.primaryURL.map { ($0.path, asset.id) } },
+      uniquingKeysWith: { first, _ in first })
+    let kept = gridFilterFacts
+    let earlier = searchScopeFacts
+    let load: @Sendable (AssetRef) async -> (String, GridFilterSidecarStamp?, GridFilterMetadata) =
+      {
+        photo in
+        let path = photo.primaryURL?.path ?? ""
+        let stamp = GridFilterSidecarStamp.current(for: photo)
+        let reused =
+          listed[path].flatMap { kept.reusableMetadata(for: $0, stamp: stamp) }
+          ?? earlier[path].flatMap { $0.stamp == stamp ? $0.metadata : nil }
+        let metadata =
+          if let reused { reused } else {
+            (try? await read(photo)) ?? GridFilterMetadata(culling: CullingState(), hasEdits: false)
+          }
+        return (path, stamp, metadata)
       }
-      var read: [(Int, BrowseQuery.Facts)] = []
+    let loaded = try await withThrowingTaskGroup(
+      of: (String, GridFilterSidecarStamp?, GridFilterMetadata).self
+    ) { group in
+      var pending = photos.makeIterator()
+      for _ in 0..<min(8, photos.count) {
+        if let photo = pending.next() { group.addTask { await load(photo) } }
+      }
+      var read: [(String, GridFilterSidecarStamp?, GridFilterMetadata)] = []
       read.reserveCapacity(photos.count)
       while let item = try await group.next() {
         try Task.checkCancellation()
         read.append(item)
-        if let (index, photo) = pending.next() { group.addTask { try await load(index, photo) } }
+        if let photo = pending.next() { group.addTask { await load(photo) } }
       }
-      return read.sorted { $0.0 < $1.0 }.map(\.1)
+      return read
+    }
+    searchScopeFacts = Dictionary(
+      loaded.map { ($0.0, (stamp: $0.1, metadata: $0.2)) }, uniquingKeysWith: { first, _ in first })
+    let byPath = Dictionary(loaded.map { ($0.0, $0.2) }, uniquingKeysWith: { first, _ in first })
+    let facts = photos.map { photo in
+      let metadata = byPath[photo.primaryURL?.path ?? ""]
+      return BrowseQuery.Facts(
+        asset: photo, culling: metadata?.culling ?? CullingState(),
+        edited: metadata?.hasEdits ?? false, camera: metadata?.camera ?? "")
     }
     let outcome = BrowseQuery.run(query, over: facts, withCounts: false) ?? .empty
-    return outcome.matches.filter { $0 }.count
+    return Set(
+      zip(photos, outcome.matches).compactMap { photo, hit in hit ? photo.primaryURL?.path : nil })
   }
 
   public var searchScopeCountKey: SearchScopeCountKey {
