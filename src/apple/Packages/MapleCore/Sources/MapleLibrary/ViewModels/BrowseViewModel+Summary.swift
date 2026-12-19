@@ -4,9 +4,13 @@ import Foundation
 /// only draws it.
 extension BrowseViewModel {
   /// "3 folders · 20 photos · 5 MB", "12 of 20 photos" while a filter
-  /// hides some, or "No match in 20 photos" when it hides them all.
-  public func summaryLine(shownCount: Int) -> String {
+  /// hides some, or "No match in 20 photos" when it hides them all. Until
+  /// the filter has read every photo's details, or when it couldn't, the
+  /// line counts the whole folder rather than claim a result.
+  public func summaryLine(shownCount reportedCount: Int) -> String {
     let total = assets.count
+    let filterSettled = !gridFilterLoading && gridFilterError == nil
+    let shownCount = filterSettled ? reportedCount : total
     let folders = isSelecting ? 0 : subfolders.count
     let all = Self.plural(total, "photo", "photos")
     let photos =
