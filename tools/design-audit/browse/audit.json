@@ -32,7 +32,7 @@
             },
             {
               "what": "Scope chip and ⌘F. The design has a \"This folder\" scope chip after the field (This folder, Folders inside, Whole library) and ⌘F focuses the field; the app has neither yet (see screen 06).",
-              "note": "⌘F now puts the cursor in the filter field. The scope chip is still to come; the field has no ⌘F hint."
+              "note": "⌘F now puts the cursor in the filter field, and the empty field shows the ⌘F hint. The scope chip is still to come."
             },
             {
               "what": "Grouping. The design groups photos by day under folding headers (\"Saturday 7 March · 7 photos · 2 picks\"); the app shows one ungrouped grid.",
@@ -131,7 +131,7 @@
           "differences": [
             {
               "what": "No-match state. The design shows \"Nothing here matches\" in Light 28, \"No photo in Lisbon in March matches camera:z8\" and buttons for the wider scopes with their counts (\"Search everywhere · 3\") and \"Clear the filter\". The app can only say \"No matching photos\" for its five fixed filters.",
-              "note": "Run 7: the grid area says \"Nothing here matches\" in Light 28 and \"No photo in Lisbon in March matches camera:z8.\" with the query in mono, then \"Clear the filter\"; the title row reads \"No match in 20 photos\". Still missing: the wider-scope buttons (\"Search everywhere · 3\"), which wait for the scope chip (screen 06).",
+              "note": "Run 7: the grid area says \"Nothing here matches\" (title, Light 28), then \"No photo in Lisbon in March matches camera:z8.\" in body at the second ink step with the query in mono, then a quiet Clear the filter button; 48 pt from the filter row, 8 pt between lines, 12 more above the button; the title row reads \"No match in 20 photos\". Still missing: the wider-scope button (\"Search everywhere · 3\"), which waits for the scope chip (screen 06), and the field clears with a filled circle rather than a plain ×.",
               "status": "differs"
             }
           ]
