@@ -60,14 +60,15 @@ extension BrowseViewModel {
       try await slots.acquire()
       do {
         let listing = try await FolderWalk.list(
-          url, scope: sourceRoot, stacksPairs: stacksPairs, checkpoint: checkpoint)
+          url, scope: sourceRoot, stacksPairs: stacksPairs, readsPhotos: !widened,
+          checkpoint: checkpoint)
         let refs =
           widened
           ? try await FolderWalk.photosBelow(
             walkRoot, scope: sourceRoot, stacksPairs: stacksPairs)
           : listing.photos
         await slots.release()
-        return (refs, listing.folders, listing.photos.count)
+        return (refs, listing.folders, widened ? listing.photoFileCount : listing.photos.count)
       } catch {
         await slots.release()
         throw error
