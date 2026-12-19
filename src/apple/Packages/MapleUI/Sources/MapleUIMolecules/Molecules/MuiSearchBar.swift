@@ -13,6 +13,7 @@ public struct MuiSearchBar: View {
     public let actionIcon: String?
     public let committed: (() -> Void)?
     public let actionPressed: (() -> Void)?
+    public let focus: FocusState<Bool>.Binding?
 
     public init(
         value: Binding<String>,
@@ -21,7 +22,8 @@ public struct MuiSearchBar: View {
         actionLabel: String? = nil,
         actionIcon: String? = nil,
         committed: (() -> Void)? = nil,
-        actionPressed: (() -> Void)? = nil
+        actionPressed: (() -> Void)? = nil,
+        focus: FocusState<Bool>.Binding? = nil
     ) {
         self._value = value
         self.placeholder = placeholder
@@ -30,6 +32,7 @@ public struct MuiSearchBar: View {
         self.actionIcon = actionIcon
         self.committed = committed
         self.actionPressed = actionPressed
+        self.focus = focus
     }
 
     public var body: some View {
@@ -41,7 +44,8 @@ public struct MuiSearchBar: View {
                 prefixIcon: "magnifyingglass",
                 showClear: true,
                 disabled: disabled,
-                onCommit: committed
+                onCommit: committed,
+                focus: focus
             )
 
             if let actionLabel {
