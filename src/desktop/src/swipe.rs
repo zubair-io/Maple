@@ -16,7 +16,6 @@ use raw_core::canvas::{
 };
 
 use crate::{
-    actions::next_position,
     app::{Browser, Mode},
     selection::Extend,
     tiles::Tile,
@@ -239,11 +238,7 @@ impl Browser {
         }
         let cursor = self.selection.cursor();
         if swipe.travel.is_none() || swipe.photo != cursor {
-            let position = cursor.and_then(|cursor| self.shown.iter().position(|p| *p == cursor));
-            let has = |delta| {
-                next_position(&self.shown, cursor, delta, false)
-                    .is_some_and(|next| Some(next) != position)
-            };
+            let has = |delta| cursor.and_then(|at| self.neighbour(at, delta)).is_some();
             let neighbours = (has(-1), has(1));
             let swipe = &mut self.viewer.swipe;
             swipe.photo = cursor;
@@ -413,7 +408,8 @@ impl Browser {
             .into_any_element()
     }
 
-    /// The photo sliding in beside the page as it turns, from the grid's thumbnail.
+    /// The photo sliding in beside the page as it turns: the image Preview read ahead for
+    /// it, fitted as the page's own photo is, or the grid's tile until that arrives.
     pub(crate) fn swipe_neighbour(
         &mut self,
         swiped: Swiped,
@@ -428,15 +424,16 @@ impl Browser {
         } else {
             (-1, -1.0)
         };
-        let cursor = self.selection.cursor();
-        let position = cursor.and_then(|cursor| self.shown.iter().position(|p| *p == cursor));
-        let next =
-            next_position(&self.shown, cursor, delta, false).filter(|n| Some(*n) != position)?;
-        let index = *self.shown.get(next)?;
-        let image = match self.tiles.as_mut()?.tile(index) {
-            Tile::Ready(pixels) => pixels.image.clone(),
-            _ => return None,
+        let index = self.neighbour(self.selection.cursor()?, delta)?;
+        let image = match self.viewer.ahead.image(index) {
+            Some(pixels) => pixels.image.clone(),
+            None => match self.tiles.as_mut()?.tile(index) {
+                Tile::Ready(pixels) => pixels.image.clone(),
+                _ => return None,
+            },
         };
+        // Pinned to its page like Preview's photo (`zoomed_photo`): laid out in flow, an
+        // image sizes itself from its width and a tall photo would overrun the page.
         Some(
             div()
                 .absolute()
@@ -446,6 +443,8 @@ impl Browser {
                 .h_full()
                 .child(
                     img(ImageSource::Render(image))
+                        .absolute()
+                        .inset_0()
                         .size_full()
                         .object_fit(ObjectFit::Contain),
                 )
