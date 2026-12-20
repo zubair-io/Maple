@@ -54,7 +54,7 @@ The pre-commit hooks that scan `src/apple` and `src/web` (module layers, duplica
 
 ## Test fixtures
 
-Only the gitignored entries of the fixtures folder (`raws/`, `references/` and the like) are linked. Committed fixtures such as `budgets.json` stay real files that git tracks. On macOS and Linux the links are symlinks. On Windows, folders are linked as junctions and files as hard links, so neither admin rights nor Developer Mode is needed.
+Only gitignored entries of the fixtures folder (`raws/`, the reference images under `references/`, and the like) are linked. Committed fixtures such as `budgets.json` and `references/film/` stay real files that git tracks: the script walks into a folder that git partly tracks and links only its ignored children. On macOS and Linux the links are symlinks. On Windows, folders are linked as junctions and files as hard links, so neither admin rights nor Developer Mode is needed.
 
 Keep the big files in one place. Either leave them in the main checkout's `test-fixtures/` or move them to a folder outside the repo and set `MAPLE_FIXTURES_DIR` to it.
 
