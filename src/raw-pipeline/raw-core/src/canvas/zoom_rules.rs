@@ -10,6 +10,10 @@ use super::zoom::{
 const FLOOR_STRETCH: f64 = 0.25;
 /// UIScrollView's rubber-band coefficient.
 const RUBBER_BAND: f64 = 0.55;
+/// How deep into the band `unstretched` reads a frame at the stretch limit,
+/// which the band only approaches.
+const DEEPEST_STRETCH: f64 = 0.99;
+const ACTUAL_SIZE: f64 = 1.0;
 
 /// A named zoom level a user reaches deliberately.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -102,18 +106,19 @@ pub fn max_zoom(fit: f64, fill: f64) -> f64 {
 /// follows the fingers continuously and the release settles it
 /// (`pinch_ended`). A NaN product resolves to fit. A pinch that starts
 /// outside that range (100% on an image that fits far above 100%) widens it
-/// to the start, so pinching never moves the scale against the fingers.
+/// to the start, so pinching never moves the scale against the fingers; one
+/// that starts stretched past the floor keeps it (`pinch_origin`).
 #[must_use]
 pub fn pinch_scale(start: f64, magnification: f64, fit: f64, fill: f64) -> f64 {
-    let product = start * magnification;
+    let (floor, baseline) = pinch_origin(start, fit);
+    let product = baseline * magnification;
     if product.is_nan() {
         return fit;
     }
-    let (floor, cap) = live_pinch_range(start, fit, fill);
     if product < floor {
         return stretched_below(floor, product);
     }
-    product.min(cap)
+    product.min(max_zoom(fit, fill).max(start))
 }
 
 /// Pinched past the floor, the image keeps shrinking with growing resistance,
@@ -130,14 +135,44 @@ fn stretched_below(floor: f64, product: f64) -> f64 {
     floor / give.exp()
 }
 
+/// The inverse of `stretched_below`: the scale the fingers asked for to show
+/// `shown`. A frame at the stretch limit reads as the deepest stretch.
+fn unstretched(floor: f64, shown: f64) -> f64 {
+    let limit = (1.0 + FLOOR_STRETCH).ln();
+    let depth = ((floor / shown).ln() / limit).min(DEEPEST_STRETCH);
+    let excess = (1.0 / (1.0 - depth) - 1.0) * limit / RUBBER_BAND;
+    floor / excess.exp()
+}
+
+/// True when `scale` lies in the rubber band below the floor: a stretch
+/// caught mid-spring, by a pinch re-begun with another finger or a settle
+/// the fingers interrupted (#6773). Actual size is a stop, never a stretch,
+/// and so is anything further below the band.
+#[must_use]
+pub(super) fn is_stretched(scale: f64, fit: f64) -> bool {
+    let floor = fit * MIN_FIT_FRACTION;
+    scale < floor && scale >= floor / (1.0 + FLOOR_STRETCH) && scale != ACTUAL_SIZE
+}
+
+/// The floor of a pinch that started at `start`, and the scale its
+/// magnification multiplies. A stretched start keeps the plain floor and
+/// multiplies the unstretched scale, so magnification 1 reproduces it and
+/// the release still springs back to the floor; any other start below the
+/// floor widens the floor to itself.
+fn pinch_origin(start: f64, fit: f64) -> (f64, f64) {
+    let floor = fit * MIN_FIT_FRACTION;
+    if is_stretched(start, fit) {
+        (floor, unstretched(floor, start))
+    } else {
+        (floor.min(start), start)
+    }
+}
+
 /// The floor and cap of a live pinch that started at `start`: the plain
-/// range, widened to include a start outside it.
+/// range, widened to include a start outside it that is not a stretch.
 #[must_use]
 pub fn live_pinch_range(start: f64, fit: f64, fill: f64) -> (f64, f64) {
-    (
-        (fit * MIN_FIT_FRACTION).min(start),
-        max_zoom(fit, fill).max(start),
-    )
+    (pinch_origin(start, fit).0, max_zoom(fit, fill).max(start))
 }
 
 /// A scale a pinch is re-captured at, held to the pinch's own range
@@ -151,6 +186,19 @@ pub fn held_pinch_scale(scale: f64, fit: f64, fill: f64) -> f64 {
         return fit;
     }
     scale.min(max_zoom(fit, fill)).max(fit * MIN_FIT_FRACTION)
+}
+
+/// A frame a settle showed when it was interrupted, held to the zoom range
+/// with the rubber band below the floor included, so a spring-back caught
+/// mid-way stays where it is (`hold_shown`). A NaN scale resolves to fit.
+#[must_use]
+pub(super) fn held_shown_scale(scale: f64, fit: f64, fill: f64) -> f64 {
+    if scale.is_nan() {
+        return fit;
+    }
+    scale
+        .min(max_zoom(fit, fill))
+        .max(fit * MIN_FIT_FRACTION / (1.0 + FLOOR_STRETCH))
 }
 
 /// True when a discrete zoom `current → next` reaches fit's detent band from

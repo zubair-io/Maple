@@ -16,6 +16,9 @@ internal interface CanvasZoomNative {
 
     fun query(state: DoubleArray, which: Int, viewportWidth: Double, viewportHeight: Double,
         imageWidth: Double, imageHeight: Double): Double
+
+    fun settleFrame(out: DoubleArray, fromScale: Double, fromX: Double, fromY: Double,
+        toScale: Double, toX: Double, toY: Double, seconds: Double): Boolean
 }
 
 internal object JniCanvasZoom : CanvasZoomNative {
@@ -29,6 +32,10 @@ internal object JniCanvasZoom : CanvasZoomNative {
         viewportHeight: Double, imageWidth: Double, imageHeight: Double): Double =
         NativeBridge.canvasZoomQuery(state, which, viewportWidth, viewportHeight, imageWidth,
             imageHeight)
+
+    override fun settleFrame(out: DoubleArray, fromScale: Double, fromX: Double, fromY: Double,
+        toScale: Double, toX: Double, toY: Double, seconds: Double): Boolean =
+        NativeBridge.canvasSettleFrame(out, fromScale, fromX, fromY, toScale, toX, toY, seconds)
 }
 
 /**
@@ -125,6 +132,7 @@ internal fun CanvasZoomContinuity(
     viewportHeight: Float,
 ) {
     LaunchedEffect(scope) { zoomState.enterScope(scope) }
+    LaunchedEffect(zoomState.settle.run) { zoomState.settle.animate() }
     LaunchedEffect(nativeImageSize, scope.photoKey, presentedCrop) {
         val size = nativeImageSize ?: return@LaunchedEffect
         zoomState.adoptImage(scope.photoKey, size, presentedCrop, placeholder.first,

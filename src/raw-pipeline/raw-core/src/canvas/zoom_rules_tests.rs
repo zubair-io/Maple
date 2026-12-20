@@ -235,3 +235,29 @@ fn below_the_floor_a_pinch_gives_less_and_less() {
     );
     assert!(shown[6] >= floor / (1.0 + 0.25) - 1e-12);
 }
+
+#[test]
+fn a_pinch_starting_stretched_keeps_the_plain_floor() {
+    let (fit, fill) = (0.25, 0.25);
+    let floor = fit * 0.5;
+    for depth in [0.99, 0.9, 0.85, 0.81] {
+        let start = floor * depth;
+        assert_close(pinch_scale(start, 1.0, fit, fill), start, 1e-12);
+        assert_eq!(live_pinch_range(start, fit, fill).0, floor);
+        let wider = pinch_scale(start, 1.01, fit, fill);
+        let narrower = pinch_scale(start, 0.99, fit, fill);
+        assert!(
+            narrower < start && start < wider,
+            "{depth}: {narrower} {wider}"
+        );
+    }
+}
+
+#[test]
+fn actual_size_and_scales_below_the_band_still_widen_the_floor() {
+    let fit = 2.2;
+    assert_eq!(live_pinch_range(1.0, fit, fit).0, 1.0);
+    assert_eq!(pinch_scale(1.0, 1.0, fit, fit), 1.0);
+    let deep = fit * 0.5 / 1.25 * 0.9;
+    assert_eq!(live_pinch_range(deep, fit, fit).0, deep);
+}

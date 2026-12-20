@@ -312,7 +312,7 @@ fn holding_keeps_the_scale_in_the_zoom_range_and_the_pan_exactly() {
     let floor = ctx.min_scale();
     let pan = Size::new(5000.0, 0.0);
     let held = CanvasZoomModel::default().hold_shown(floor * 0.5, pan, &ctx);
-    assert_close(held.pixel_scale, floor, 1e-12);
+    assert_close(held.pixel_scale, floor / 1.25, 1e-12);
     assert_eq!(held.pan_offset, pan);
 }
 
@@ -415,4 +415,67 @@ fn a_pan_interrupting_a_settle_starts_exactly_where_the_photo_is() {
     assert_eq!(inward.pan_offset.width, 2490.0, "moving it back in is 1:1");
     let (outward, _) = held.drag_changed(Size::new(10.0, 0.0), &ctx);
     assert_eq!(outward.pan_offset.width, 2500.0, "but never further out");
+}
+
+/// #6773: a pinch that grabs a spring-back mid-way starts from the stretched
+/// frame on screen, and its release still springs back to the floor.
+#[test]
+fn a_pinch_taking_over_a_spring_back_keeps_the_stretch_and_springs_back() {
+    let ctx = square_with_chrome();
+    let floor = ctx.min_scale();
+    let shown = floor * 0.9;
+    let held = at_fit(&ctx).hold_shown(shown, ctx.home_pan(), &ctx);
+    assert_eq!(held.pixel_scale, shown);
+
+    let fingers = Point::new(350.0, 450.0);
+    let captured = held.pinch_changed(1.0, fingers, &ctx);
+    let still = captured.pinch_changed(1.0, fingers, &ctx);
+    assert_close(still.pixel_scale, shown, 1e-12);
+    assert!(captured.pinch_changed(0.5, fingers, &ctx).pixel_scale < shown);
+    let opened = captured.pinch_changed(1.5, fingers, &ctx).pixel_scale;
+    assert!(
+        opened > floor,
+        "opening the fingers leaves the stretch: {opened}"
+    );
+
+    let released = still.pinch_ended(1.0, &ctx);
+    assert_close(released.pixel_scale, floor, 1e-12);
+    assert_eq!(released.pan_offset, ctx.home_pan());
+}
+
+/// Codex on #6768: a pinch re-begun with a new finger while stretched rests
+/// at the floor, not below it.
+#[test]
+fn a_pinch_re_begun_while_stretched_rests_at_the_floor() {
+    let ctx = square_with_chrome();
+    let floor = ctx.min_scale();
+    let fingers = Point::new(350.0, 450.0);
+    let stretched = at_fit(&ctx)
+        .pinch_changed(1.0, fingers, &ctx)
+        .pinch_changed(0.2, fingers, &ctx);
+    assert!(stretched.pixel_scale < floor);
+    let re_begun = CanvasZoomModel {
+        pinch_start_scale: None,
+        ..stretched
+    }
+    .pinch_changed(1.0, fingers, &ctx);
+    assert_close(
+        re_begun.pinch_changed(1.0, fingers, &ctx).pixel_scale,
+        stretched.pixel_scale,
+        1e-12,
+    );
+    assert_close(re_begun.pinch_ended(1.0, &ctx).pixel_scale, floor, 1e-12);
+}
+
+#[test]
+fn anything_but_a_pinch_lifts_a_held_stretch_to_the_floor() {
+    let ctx = square_with_chrome();
+    let floor = ctx.min_scale();
+    let held = at_fit(&ctx).hold_shown(floor * 0.9, ctx.home_pan(), &ctx);
+    let panned = held.wheel_pan(Size::new(0.0, 10.0), &ctx);
+    assert_close(panned.pixel_scale, floor, 1e-12);
+    let zoomed_out = held.wheel_zoom(-1.0, Point::new(350.0, 450.0), &ctx);
+    assert_close(zoomed_out.pixel_scale, floor, 1e-12);
+    let rest = at_fit(&ctx);
+    assert_eq!(rest.wheel_pan(Size::new(0.0, 10.0), &ctx), rest);
 }

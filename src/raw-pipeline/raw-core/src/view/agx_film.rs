@@ -14,9 +14,9 @@ pub fn apply_with_film(
     };
     img.assert_space(ColorSpace::SceneLinearRec2020);
     let whites = if model.whites > 0.0 {
-        let anchor = img
-            .whites_anchor_ev
-            .unwrap_or_else(|| crate::view::whites_anchor::measure(img.pixels.len(), |i| img.pixels[i]));
+        let anchor = img.whites_anchor_ev.unwrap_or_else(|| {
+            crate::view::whites_anchor::measure(img.pixels.len(), |i| img.pixels[i])
+        });
         crate::view::whites_anchor::resolve(model.whites, anchor)
     } else {
         model.whites

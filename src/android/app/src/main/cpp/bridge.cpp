@@ -27,6 +27,7 @@ uint64_t maple_android_presentation_dimensions(uint32_t, uint32_t, float, float,
 int32_t maple_android_canvas_zoom(double *, uint32_t, double, double, double, double, double, double, double, double);
 double maple_android_canvas_zoom_query(const double *, uint32_t, double, double, double, double);
 size_t maple_android_canvas_zoom_state_len();
+int32_t maple_android_canvas_settle_frame(double *, double, double, double, double, double, double, double);
 char *maple_android_parametric_curve(const char *);
 double maple_android_crop_overlay_overscan();
 bool maple_android_crop_overlay(const double *, int32_t, uint32_t, uint32_t, size_t, uint8_t *, size_t);
@@ -228,6 +229,20 @@ extern "C" JNIEXPORT jdouble JNICALL Java_app_justmaple_aperture_data_NativeBrid
     const double value = maple_android_canvas_zoom_query(slots, static_cast<uint32_t>(query), viewportWidth, viewportHeight, imageWidth, imageHeight);
     if (value != value) env->ThrowNew(env->FindClass("java/lang/IllegalStateException"), "Canvas zoom query failed");
     return value;
+}
+extern "C" JNIEXPORT jboolean JNICALL Java_app_justmaple_aperture_data_NativeBridge_canvasSettleFrame(JNIEnv *env, jobject, jdoubleArray out, jdouble fromScale, jdouble fromX, jdouble fromY, jdouble toScale, jdouble toX, jdouble toY, jdouble seconds) {
+    if (!out || env->GetArrayLength(out) != CANVAS_ZOOM_SETTLE_FRAME_LEN) {
+        env->ThrowNew(env->FindClass("java/lang/IllegalArgumentException"), "Invalid canvas settle frame");
+        return false;
+    }
+    double frame[CANVAS_ZOOM_SETTLE_FRAME_LEN];
+    const int32_t moving = maple_android_canvas_settle_frame(frame, fromScale, fromX, fromY, toScale, toX, toY, seconds);
+    if (moving < 0) {
+        env->ThrowNew(env->FindClass("java/lang/IllegalStateException"), "Canvas settle frame failed");
+        return false;
+    }
+    if (moving) env->SetDoubleArrayRegion(out, 0, CANVAS_ZOOM_SETTLE_FRAME_LEN, frame);
+    return moving != 0;
 }
 extern "C" JNIEXPORT jobject JNICALL Java_app_justmaple_aperture_data_NativeBridge_renderNativeDetail(JNIEnv *env, jobject, jlong source, jstring xml, jint x, jint y, jint width, jint height, jint target, jlong flag) {
     Utf8 document(env, xml);

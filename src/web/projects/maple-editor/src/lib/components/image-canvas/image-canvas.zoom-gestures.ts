@@ -25,6 +25,8 @@ import {
   type CanvasZoomGeometry,
   type CanvasZoomStop,
 } from './image-canvas.zoom-wasm';
+import { capturePointer, zoomShortcut } from './image-canvas.zoom-dom';
+import { ZoomSettle, shownFrame } from './image-canvas.zoom-settle';
 
 /**
  * Canvas descendants that own their pointer stream: controls (capturing their
@@ -74,29 +76,6 @@ export interface WheelLike {
   deltaY: number;
   clientX: number;
   clientY: number;
-}
-
-/**
- * `setPointerCapture` THROWS (`NotFoundError`) when the browser no longer
- * considers the pointer active — a real race when the contact lifts before
- * the handler runs (and the norm for synthetic test events). A failed
- * capture must degrade to uncaptured tracking, never kill the gesture.
- */
-function capturePointer(el: HTMLElement, pointerId: number): void {
-  try {
-    el.setPointerCapture?.(pointerId);
-  } catch {
-    // Inactive pointer — continue uncaptured.
-  }
-}
-
-/** The zoom shortcut a keydown asks for; text fields keep their own keys. */
-function zoomShortcut(e: KeyboardEvent): 'fit' | 'actual-size' | null {
-  if (!(e.metaKey || e.ctrlKey)) return null;
-  const target = e.target as HTMLElement | null;
-  if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return null;
-  if (e.key === '0') return 'fit';
-  return e.key === '1' ? 'actual-size' : null;
 }
 
 interface Point {
@@ -149,6 +128,8 @@ export class CanvasZoomGestures {
    * at its baseline.
    */
   private syncedView: HostView | null = null;
+  /** Eases a pinch release onto where it landed; the model holds the landing. */
+  private readonly settle = new ZoomSettle();
 
   constructor(private readonly host: ZoomGestureHost) {}
 
@@ -303,6 +284,7 @@ export class CanvasZoomGestures {
     if (e.isPrimary) this.dropStalePointers(e.pointerType);
     this.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY, type: e.pointerType });
     if (this.pointers.size === 2) {
+      this.settle.interrupt();
       const engine = this.engine();
       if (this.dragOrigin && engine) {
         engine.dragEnded();
@@ -378,7 +360,7 @@ export class CanvasZoomGestures {
     if (this.pinchPair?.includes(e.pointerId)) this.pinchPointerLifted(engine);
     else if (this.pointers.size === 0 && this.dragOrigin) {
       this.dragOrigin = null;
-      if (engine?.dragEnded()) this.commit(engine);
+      if (engine?.dragEnded() && !this.settle.running) this.commit(engine);
     }
   }
 
@@ -408,8 +390,10 @@ export class CanvasZoomGestures {
     }
     this.pinchPair = null;
     if (engine) {
+      const released = shownFrame(engine);
       engine.pinchEnded(this.pinchMagnification);
       this.commit(engine);
+      this.settle.start(this.host, released, shownFrame(engine));
     }
     // The remaining finger (if any) continues as a fresh drag.
     const [rest] = this.pointers.values();
@@ -496,15 +480,18 @@ export class CanvasZoomGestures {
     engine.setGeometry(this.geometry());
     const view = this.hostView();
     const synced = this.syncedView;
-    if (
+    const held = this.settle.takeHeld();
+    if (held) engine.holdShown(held.scale, held.x, held.y);
+    else if (this.settle.running) return engine;
+    else if (
       !synced ||
       synced.pixelScale !== view.pixelScale ||
       synced.x !== view.x ||
       synced.y !== view.y
     ) {
       engine.adopt(view.pixelScale, view.x, view.y);
-      this.syncedView = view;
     }
+    this.syncedView = view;
     return engine;
   }
 

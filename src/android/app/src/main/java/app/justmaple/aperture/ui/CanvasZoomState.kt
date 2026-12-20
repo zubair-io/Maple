@@ -33,6 +33,7 @@ import app.justmaple.aperture.generated.CanvasZoomAbi.OP_ADVANCE_STOP
 import app.justmaple.aperture.generated.CanvasZoomAbi.OP_DOUBLE_TAP
 import app.justmaple.aperture.generated.CanvasZoomAbi.OP_DRAG_CHANGED
 import app.justmaple.aperture.generated.CanvasZoomAbi.OP_DRAG_ENDED
+import app.justmaple.aperture.generated.CanvasZoomAbi.OP_HOLD_SHOWN
 import app.justmaple.aperture.generated.CanvasZoomAbi.OP_PINCH_CHANGED
 import app.justmaple.aperture.generated.CanvasZoomAbi.OP_PINCH_ENDED
 import app.justmaple.aperture.generated.CanvasZoomAbi.OP_REBASE_DRAG
@@ -61,7 +62,7 @@ import kotlin.math.roundToInt
  *   or fit or fill when larger.
  * - A live pinch follows the fingers down to half of fit and stretches past it; its release rests
  *   where it was let go (half of fit at the least), centred below fit, and settles on fit or
- *   fill within 4%.
+ *   fill within 4%. The picture eases there from where the fingers left it ([settle]).
  * - Suppresses single-finger pan for [PINCH_COOLDOWN_MS] after a two-finger pinch ends
  *   so lifting one finger slightly before the other never jumps the canvas.
  */
@@ -88,6 +89,13 @@ class CanvasZoomState internal constructor(private val native: CanvasZoomNative)
         private set
 
     private var frame by mutableStateOf<CanvasZoomFrame?>(null)
+
+    /** Eases a pinch release onto where it landed; the model already holds the landing. */
+    internal val settle = CanvasZoomSettle(native)
+
+    /** The frame to draw instead of [pixelScale] and the pan while a release settles. */
+    internal val settling: ShownZoomFrame?
+        get() = settle.shown
 
     val isZoomed: Boolean
         get() = pixelScale > 0f
@@ -152,6 +160,7 @@ class CanvasZoomState internal constructor(private val native: CanvasZoomNative)
         resets += 1
         model.fill(0.0)
         pinchEndedAtMs = null
+        settle.stop()
         publish()
     }
 
@@ -198,10 +207,27 @@ class CanvasZoomState internal constructor(private val native: CanvasZoomNative)
         viewportWidth: Float,
         viewportHeight: Float,
     ) {
+        val released = shown(imageWidth, imageHeight, viewportWidth, viewportHeight)
         transition(OP_PINCH_ENDED, imageWidth, imageHeight, viewportWidth, viewportHeight,
             magnification.toDouble())
         pinchEndedAtMs = nowMs
+        settle.start(released, shown(imageWidth, imageHeight, viewportWidth, viewportHeight))
     }
+
+    /**
+     * A pinch begins: it takes over a settle from the frame on screen, which may still be
+     * stretched past the minimum, and its release springs back again.
+     */
+    fun takeOverSettle(imageWidth: Int, imageHeight: Int, viewportWidth: Float, viewportHeight: Float) {
+        val frame = settle.shown ?: return
+        transition(OP_HOLD_SHOWN, imageWidth, imageHeight, viewportWidth, viewportHeight,
+            frame.scale, frame.x, frame.y)
+        settle.stop()
+    }
+
+    private fun shown(imageWidth: Int, imageHeight: Int, viewportWidth: Float, viewportHeight: Float) =
+        ShownZoomFrame(query(QUERY_EFFECTIVE_SCALE, imageWidth, imageHeight, viewportWidth, viewportHeight),
+            model[1], model[2])
 
     fun isInPinchCooldown(nowMs: Long): Boolean {
         val ended = pinchEndedAtMs ?: return false
@@ -357,8 +383,10 @@ class CanvasZoomState internal constructor(private val native: CanvasZoomNative)
         c: Double = 0.0,
         d: Double = 0.0,
     ): Int {
+        val before = Triple(model[0], model[1], model[2])
         val result = native.transition(model, op, a, b, c, d, viewportWidth.toDouble(),
             viewportHeight.toDouble(), imageWidth.toDouble(), imageHeight.toDouble())
+        if (before != Triple(model[0], model[1], model[2])) settle.stop()
         publish()
         return result
     }

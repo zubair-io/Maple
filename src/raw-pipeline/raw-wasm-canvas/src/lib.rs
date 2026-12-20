@@ -20,7 +20,8 @@ pub mod canvas;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use crate::canvas::{
-    CanvasZoomContext, CanvasZoomModel, DoubleTapBehavior, Point, Size, WheelIntent, ZoomStop,
+    settle_frame, settle_moves, CanvasZoomContext, CanvasZoomModel, DoubleTapBehavior, Point,
+    SettleFrame, Size, WheelIntent, ZoomStop,
 };
 use wasm_bindgen::prelude::*;
 
@@ -57,7 +58,10 @@ pub enum CanvasSlot {
     DragLastTranslationX = 24,
     DragLastTranslationY = 25,
     FillsViewport = 26,
-    Count = 27,
+    SettleScale = 27,
+    SettlePanX = 28,
+    SettlePanY = 29,
+    Count = 30,
 }
 
 /// Double-tap behaviour per surface.
@@ -413,6 +417,49 @@ pub fn canvas_zoom_wheel_intent(command_held: bool) -> CanvasWheelIntent {
 #[must_use]
 pub fn canvas_zoom_effective_scale() -> f64 {
     read_context().effective_scale(read(CanvasSlot::PixelScale))
+}
+
+/// Rest at the frame an interrupted settle was showing (`scale` real pixels
+/// per image pixel, pan `(x, y)` points), so the gesture that takes over
+/// starts from what is on screen.
+#[wasm_bindgen]
+pub fn canvas_zoom_hold_shown(scale: f64, x: f64, y: f64) {
+    transition(|model, context| model.hold_shown(scale, Size::new(x, y), context));
+}
+
+/// The frame a settle from `(from_scale, from_x, from_y)` to
+/// `(to_scale, to_x, to_y)` shows `seconds` after it began, written to the
+/// `Settle*` slots. Returns false, writing nothing, once it has arrived or
+/// when there is nothing to animate.
+#[wasm_bindgen]
+#[must_use]
+#[allow(clippy::too_many_arguments)]
+pub fn canvas_settle_frame(
+    from_scale: f64,
+    from_x: f64,
+    from_y: f64,
+    to_scale: f64,
+    to_x: f64,
+    to_y: f64,
+    seconds: f64,
+) -> bool {
+    let from = SettleFrame {
+        scale: from_scale,
+        pan: Size::new(from_x, from_y),
+    };
+    let to = SettleFrame {
+        scale: to_scale,
+        pan: Size::new(to_x, to_y),
+    };
+    let shown = settle_moves(from, to)
+        .then(|| settle_frame(from, to, seconds))
+        .flatten();
+    if let Some(frame) = shown {
+        write(CanvasSlot::SettleScale, frame.scale);
+        write(CanvasSlot::SettlePanX, frame.pan.width);
+        write(CanvasSlot::SettlePanY, frame.pan.height);
+    }
+    shown.is_some()
 }
 
 /// The stop a badge tap would move to.

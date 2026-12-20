@@ -151,20 +151,24 @@ internal fun PhotoCanvas(
             }
         }
         DisposableEffect(model) { onDispose { model.cancelNativeDetail() } }
+        val settling = zoomState.settling
         val zoomFactor =
-            zoomState.zoomFactorOverFit(
+            settling?.let {
+                (it.scale / zoomState.fitScale(imageDims.first, imageDims.second, viewportPxW, viewportPxH))
+                    .toFloat()
+            } ?: zoomState.zoomFactorOverFit(
                 imageDims.first,
                 imageDims.second,
                 viewportPxW,
                 viewportPxH,
             )
         val zoomModifier =
-            if (zoomState.isZoomed && !showCropOverlay)
+            if ((zoomState.isZoomed || settling != null) && !showCropOverlay)
                 Modifier.graphicsLayer {
                     scaleX = zoomFactor
                     scaleY = zoomFactor
-                    translationX = zoomState.panX
-                    translationY = zoomState.panY
+                    translationX = settling?.x?.toFloat() ?: zoomState.panX
+                    translationY = settling?.y?.toFloat() ?: zoomState.panY
                 }
             else Modifier
 
@@ -234,7 +238,7 @@ internal fun PhotoCanvas(
                     revision = state.document.original,
                 )
             }
-        if (zoomState.isZoomed && nativeReady && !showCropOverlay) state.nativeDetail?.let { frame ->
+        if (zoomState.isZoomed && settling == null && nativeReady && !showCropOverlay) state.nativeDetail?.let { frame ->
             val scale = zoomState.effectiveScale(imageDims.first, imageDims.second, viewportPxW, viewportPxH)
             val left = viewportPxW / 2f + zoomState.panX - imageDims.first * scale / 2f + frame.region.x * scale
             val top = viewportPxH / 2f + zoomState.panY - imageDims.second * scale / 2f + frame.region.y * scale
@@ -249,7 +253,7 @@ internal fun PhotoCanvas(
         // handles and tint follow pinch and pan and stay visible over refined pixels.
         if (state.mode == PhotoMode.Edit && canvasTool != null) {
             Box(Modifier.size(width, canvasHeight).then(zoomModifier)) {
-                val zoom = if (zoomState.isZoomed) zoomFactor else 1f
+                val zoom = if (zoomState.isZoomed || settling != null) zoomFactor else 1f
                 when (canvasTool) {
                     CanvasTool.Mask -> MaskOverlay(model, state, zoom)
                     CanvasTool.Heal -> HealOverlay(model, state, zoom)

@@ -20,6 +20,7 @@ internal suspend fun PointerInputScope.detectCanvasZoomPanAndSwipe(
     var lastTapPos = Offset.Zero
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
+        zoomState.settle.pause()
         imageDimensions().let { (imgW, imgH) ->
             zoomState.settle(imgW, imgH, size.width.toFloat().coerceAtLeast(1f),
                 size.height.toFloat().coerceAtLeast(1f))
@@ -62,6 +63,7 @@ internal suspend fun PointerInputScope.detectCanvasZoomPanAndSwipe(
                         }
                     } ?: PinchTracker(pressed.map { it.position }).also {
                         zoomState.dragEnded()
+                        zoomState.takeOverSettle(imgW, imgH, viewportW, viewportH)
                         pinch = it
                         pinchResets = zoomState.resets
                     }
@@ -123,6 +125,7 @@ internal suspend fun PointerInputScope.detectCanvasZoomPanAndSwipe(
                 size.width.toFloat().coerceAtLeast(1f), size.height.toFloat().coerceAtLeast(1f))
         }
         zoomState.dragEnded()
+        zoomState.settle.resume()
         if (gestureWasMultiTouch) {
             lastTapTimeMs = -1L
         } else if (consumedByChild) {

@@ -5,8 +5,8 @@
 //! viewport and image extents go in as pixels with a display scale of 1.
 
 use raw_core::canvas::{
-    anchored_pan, held_pinch_scale, next_stop, CanvasZoomContext, CanvasZoomModel,
-    DoubleTapBehavior, Point, Rect, Size, ZoomStop,
+    anchored_pan, held_pinch_scale, next_stop, settle_frame, settle_moves, CanvasZoomContext,
+    CanvasZoomModel, DoubleTapBehavior, Point, Rect, SettleFrame, Size, ZoomStop,
 };
 
 #[path = "canvas_zoom_abi.rs"]
@@ -172,6 +172,7 @@ fn apply(
         OP_ZOOM_TO_SCALE => model.zoom_to_scale(a, &context),
         OP_STEP_ZOOM_IN => model.step_zoom_in(&context),
         OP_STEP_ZOOM_OUT => model.step_zoom_out(&context),
+        OP_HOLD_SHOWN => model.hold_shown(a, Size::new(b, c), &context),
         _ => return None,
     };
     Some((transitioned, true))
@@ -273,6 +274,54 @@ pub unsafe extern "C" fn maple_android_canvas_zoom_query(
         let stored = Geometry::read(slots);
         let model = rebased_for_geometry(decode(slots), OP_RECLAMP, stored, geometry);
         Ok(query(model, which, geometry))
+    })
+}
+
+/// Writes the frame a settle from `(from_scale, from_x, from_y)` to
+/// `(to_scale, to_x, to_y)` shows `seconds` after it began into `out`
+/// (`SETTLE_FRAME_LEN` slots: scale, pan x, pan y). Returns 1 while it moves,
+/// 0 (writing nothing) once it has arrived or when nothing moves, and -1 for
+/// a null `out` or a caught panic.
+///
+/// # Safety
+/// `out` is null or points to `SETTLE_FRAME_LEN` writable `f64`s that nothing
+/// else accesses for the duration of the call.
+#[no_mangle]
+#[allow(clippy::too_many_arguments)]
+pub unsafe extern "C" fn maple_android_canvas_settle_frame(
+    out: *mut f64,
+    from_scale: f64,
+    from_x: f64,
+    from_y: f64,
+    to_scale: f64,
+    to_x: f64,
+    to_y: f64,
+    seconds: f64,
+) -> i32 {
+    if out.is_null() {
+        return REJECTED;
+    }
+    // SAFETY: non-null, and the caller guarantees SETTLE_FRAME_LEN exclusive f64s.
+    let slots = unsafe { &mut *out.cast::<[f64; SETTLE_FRAME_LEN]>() };
+    crate::guarded(REJECTED, || {
+        let from = SettleFrame {
+            scale: from_scale,
+            pan: Size::new(from_x, from_y),
+        };
+        let to = SettleFrame {
+            scale: to_scale,
+            pan: Size::new(to_x, to_y),
+        };
+        let shown = settle_moves(from, to)
+            .then(|| settle_frame(from, to, seconds))
+            .flatten();
+        Ok(match shown {
+            Some(frame) => {
+                *slots = [frame.scale, frame.pan.width, frame.pan.height];
+                1
+            }
+            None => 0,
+        })
     })
 }
 

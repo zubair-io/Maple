@@ -24,6 +24,7 @@ pub(crate) const OP_ZOOM_TO_FIT: u32 = 12;
 pub(crate) const OP_ZOOM_TO_SCALE: u32 = 13;
 pub(crate) const OP_STEP_ZOOM_IN: u32 = 14;
 pub(crate) const OP_STEP_ZOOM_OUT: u32 = 15;
+pub(crate) const OP_HOLD_SHOWN: u32 = 16;
 
 pub(crate) const QUERY_EFFECTIVE_SCALE: u32 = 0;
 pub(crate) const QUERY_FIT_SCALE: u32 = 1;
@@ -32,3 +33,6 @@ pub(crate) const QUERY_NEXT_STOP: u32 = 2;
 pub(crate) const STOP_FIT: u32 = 0;
 pub(crate) const STOP_FILL: u32 = 1;
 pub(crate) const STOP_ACTUAL_SIZE: u32 = 2;
+
+/// Slots `maple_android_canvas_settle_frame` writes: scale, pan x, pan y.
+pub(crate) const SETTLE_FRAME_LEN: usize = 3;

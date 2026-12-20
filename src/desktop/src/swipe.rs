@@ -11,8 +11,8 @@ use std::{
 
 use gpui::{div, img, prelude::*, px, AnyElement, Context, ImageSource, ObjectFit, Task, Window};
 use raw_core::canvas::{
-    pull_chrome_opacity, pull_scale, rubber_band, should_commit_pull, PreviewDragRoute,
-    PreviewPageTurn, Size,
+    critically_damped, pull_chrome_opacity, pull_scale, rubber_band, should_commit_pull,
+    PreviewDragRoute, PreviewPageTurn, Size,
 };
 
 use crate::{
@@ -49,9 +49,13 @@ impl Spring {
         if t >= SPRING_DURATION {
             return self.to;
         }
-        let t = t.as_secs_f32();
-        let away = self.from - self.to;
-        self.to + (away + (self.velocity + OMEGA * away) * t) * (-OMEGA * t).exp()
+        critically_damped(
+            f64::from(self.from),
+            f64::from(self.to),
+            f64::from(self.velocity),
+            f64::from(OMEGA),
+            t.as_secs_f64(),
+        ) as f32
     }
 
     fn done(&self, now: Instant) -> bool {

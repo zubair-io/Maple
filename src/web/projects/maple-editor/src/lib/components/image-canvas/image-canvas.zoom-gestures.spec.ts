@@ -83,7 +83,13 @@ describe('CanvasZoomGestures over the shared model', () => {
       moveDivider: () => {},
     };
     g = new CanvasZoomGestures(host);
+    vi.useFakeTimers({ toFake: ['requestAnimationFrame', 'cancelAnimationFrame', 'performance'] });
   });
+
+  afterEach(() => vi.useRealTimers());
+
+  /** Runs a release's eased settle to its landing. */
+  const settled = (): void => void vi.advanceTimersByTime(400);
 
   /** A horizontal two-pointer pinch about the viewport centre. */
   function pinch(fromSpread: number, toSpread: number, release = true): void {
@@ -107,6 +113,8 @@ describe('CanvasZoomGestures over the shared model', () => {
 
   it('a pinch released inside the fit band settles on fit and recentres', () => {
     pinch(200, 197);
+    expect(pixelScale).toBeCloseTo(FIT * 0.985, 9);
+    settled();
     expect(pixelScale).toBe(0);
     expect(pan).toEqual({ x: 0, y: 0 });
   });
@@ -119,12 +127,14 @@ describe('CanvasZoomGestures over the shared model', () => {
     expect(pixelScale).toBeGreaterThan((FIT * 0.5) / 1.25);
     g.onPointerUp({ pointerId: 1, clientX: 490, clientY: 363 });
     g.onPointerUp({ pointerId: 2, clientX: 510, clientY: 363 });
+    settled();
     expect(pixelScale).toBeCloseTo(FIT * 0.5, 9);
     expect(pan).toEqual({ x: 0, y: 0 });
   });
 
   it('a pinch released inside the fill band settles on fill, which follows a resize', () => {
     pinch(200, 230);
+    settled();
     expect(pixelScale).toBeCloseTo(FILL, 9);
     wrap = { w: 726, h: 1000 };
     touched();
