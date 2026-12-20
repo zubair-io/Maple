@@ -50,9 +50,10 @@ The Self Hosted server, its web app and the thumbnail-cache Worker live in the G
 
 ## Operations and CI
 
-| Doc                                                        | Covers                                                                                                 |
-| ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
-| [ci/muse-pr-review-runner.md](ci/muse-pr-review-runner.md) | The Proxmox CT 126 runner setup, its dedicated label, repo-only registration, and Muse review routing. |
+| Doc                                                        | Covers                                                                                                     |
+| ---------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| [ci/muse-pr-review-runner.md](ci/muse-pr-review-runner.md) | The Proxmox CT 126 runner setup, its dedicated label, repo-only registration, and Muse review routing.     |
+| [worktrees.md](worktrees.md)                               | Lean git worktrees: sparse checkouts, shared test fixtures, and sccache instead of a shared target folder. |
 
 ## Design system
 
