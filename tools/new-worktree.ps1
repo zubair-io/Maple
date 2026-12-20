@@ -78,7 +78,7 @@ if ($Only.Count -gt 0) { $checkoutFlag = @('--no-checkout') }
 
 & git -C $mainCheckout show-ref --verify --quiet "refs/heads/$Branch"
 $localExists = $LASTEXITCODE -eq 0
-& git -C $mainCheckout ls-remote --exit-code --heads origin $Branch *> $null
+& git -C $mainCheckout ls-remote --exit-code origin "refs/heads/$Branch" *> $null
 $remoteExists = $LASTEXITCODE -eq 0
 
 if ($localExists) {
