@@ -1,0 +1,9 @@
+[
+  { "tree": "browse.json" },
+  { "click": "View" },
+  { "key": "escape" },
+  { "key": "right" },
+  { "key": "enter" },
+  { "snap": "preview.png" },
+  { "key": "escape" }
+]

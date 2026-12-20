@@ -83,7 +83,9 @@ jobs:
       - name: Format
         run: cargo +1.100.1 fmt --manifest-path "$MANIFEST" --check
       - name: Lint
-        run: cargo +1.100.1 clippy --locked --release --manifest-path "$MANIFEST" --all-targets --no-deps -- -D warnings
+        run: |
+          cargo +1.100.1 clippy --locked --release --manifest-path "$MANIFEST" --all-targets --no-deps -- -D warnings
+          cargo +1.100.1 clippy --locked --release --manifest-path "$MANIFEST" --all-targets --no-deps --features headless -- -D warnings
       - name: Test
         run: cargo +1.100.1 test --locked --release --manifest-path "$MANIFEST"
       - name: Build the app and the benchmark fixture
@@ -106,6 +108,29 @@ jobs:
           for row in cold warm; do
             python3 -c 'import json, sys; share = json.load(open(sys.argv[1]))["failed_tile_share"]; sys.exit(f"{sys.argv[1]}: {share:.0%} of tiles failed" if share else 0)' "$RUNNER_TEMP/bench-$row.json"
           done
+      - name: Walk the app headless (no display)
+        env:
+          MAPLE_THUMB_CACHE: ${{ runner.temp }}/thumbs
+        run: |
+          cargo +1.100.1 build --locked --release --manifest-path "$MANIFEST" --bin maple-desktop --features headless
+          mkdir -p "$RUNNER_TEMP/headless"
+          cd "$RUNNER_TEMP/headless"
+          env -u DISPLAY -u WAYLAND_DISPLAY "$GITHUB_WORKSPACE/src/desktop/target/release/maple-desktop" "$RUNNER_TEMP/fixture" \
+            --script "$GITHUB_WORKSPACE/src/desktop/tests/headless/open-photo.json" --snap end.png --tree end.json
+          python3 - <<'PY'
+          import json
+          names = {node["aria"].get("label") for node in json.load(open("browse.json"))["nodes"].values()}
+          missing = {"View", "Filter photos", "IMG_00000.dng"} - names
+          assert not missing, f"not in the browse tree: {missing}"
+          for shot in ("preview.png", "end.png"):
+              assert open(shot, "rb").read(8) == b"\x89PNG\r\n\x1a\n", f"{shot} is not a PNG"
+          PY
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: desktop-headless-${{ matrix.os }}
+          path: ${{ runner.temp }}/headless/
+          if-no-files-found: warn
       - uses: actions/upload-artifact@v6
         if: always()
         with:

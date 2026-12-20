@@ -139,6 +139,18 @@ impl HeadlessAppContext {
         test_window(&self.app, window).simulate_scale_factor_change(scale_factor);
     }
 
+    /// Simulates a screen reader connecting to the window, so each frame builds its
+    /// accessibility tree (read it with [`Window::debug_a11y_tree_json`]).
+    pub fn simulate_accessibility_activation(&mut self, window: AnyWindowHandle) {
+        test_window(&self.app, window).simulate_accessibility_activation();
+    }
+
+    /// Draws the window if it asked for a frame, as the platform's frame source would.
+    /// Returns whether a frame was drawn.
+    pub fn simulate_scheduled_frame(&mut self, window: AnyWindowHandle) -> bool {
+        test_window(&self.app, window).simulate_scheduled_frame()
+    }
+
     /// Advances the simulated clock.
     pub fn advance_clock(&self, duration: Duration) {
         self.dispatcher.advance_clock(duration);

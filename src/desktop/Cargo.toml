@@ -37,6 +37,10 @@ same-file = "1"
 notify = "9.0.0"
 uuid = { version = "1.29.3", features = ["v4"] }
 
+[features]
+# `--snap`, `--tree` and `--script`: the app in GPUI's headless platform, for checks without a display.
+headless = ["gpui/test-support", "gpui_platform/test-support", "gpui_platform/bench-support"]
+
 [dev-dependencies]
 gpui = { version = "0.3.0", features = ["test-support"] }
 tempfile = "3"
@@ -82,10 +86,8 @@ libc = "0.2"
 # the file pasteboard and Finder selection it lacks.
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2 = "0.6"
-objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "objc2", "CGColorSpace"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "NSArray", "NSString", "NSURL"] }
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "NSPasteboard", "NSWorkspace"] }
-raw-window-handle = "0.6"
 # The editor's zero-copy canvas (#6533) builds IOSurface textures on wgpu-hal 23's Metal device
 # (metal-rs 0.29) and hands their pixel buffers to GPUI's objc2 Metal renderer.
 metal = "0.29"
