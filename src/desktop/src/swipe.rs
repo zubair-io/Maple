@@ -200,10 +200,6 @@ impl Swipe {
         }
         ((to.0 - from.0) / seconds, (to.1 - from.1) / seconds)
     }
-
-    fn moving(&self) -> bool {
-        self.travel.is_some() || self.release.is_some()
-    }
 }
 
 impl Browser {
@@ -327,6 +323,8 @@ impl Browser {
     }
 
     /// Two fingers took over: the swipe springs back to rest.
+    /// Only the Windows touchscreen hands a pinch over from a one-finger drag (`touch.rs`).
+    #[cfg(windows)]
     pub(crate) fn cancel_swipe(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let now = Instant::now();
         let shown = self.viewer.swipe.swiped(self.page_width(window), now);
@@ -453,11 +451,6 @@ impl Browser {
                 )
                 .into_any_element(),
         )
-    }
-
-    /// True while a swipe is moving the photo, which then draws at its fitted frame.
-    pub(crate) fn swipe_moving(&self) -> bool {
-        self.viewer.swipe.moving()
     }
 }
 
