@@ -74,6 +74,7 @@ pub mod settings;
 mod settle;
 mod shared_thumbs;
 mod sidebar;
+mod swipe;
 mod text_field;
 mod text_offsets;
 pub mod theme;

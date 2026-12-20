@@ -97,6 +97,7 @@ impl Browser {
     pub(crate) fn switching_to(&mut self, mode: Mode) {
         match mode {
             Mode::Browse | Mode::Edit => {
+                self.viewer.swipe = Default::default();
                 let released = self.viewer.zoom.reset(None);
                 self.viewer.released.extend(released);
             }
@@ -311,7 +312,11 @@ impl Browser {
                 .object_fit(ObjectFit::Contain)
                 .into_any_element(),
             Some((frame, pan)) => {
-                let viewport = context.viewport_points();
+                // A pull shrinks the stage this is drawn in (`swiped_stage`), so it all scales.
+                let s = f64::from(self.swiped(window).scale());
+                let scaled = |size: Size| Size::new(size.width * s, size.height * s);
+                let (frame, pan) = (scaled(frame), scaled(pan));
+                let viewport = scaled(context.viewport_points());
                 let left = (viewport.width - frame.width) / 2.0 + pan.width;
                 let top = (viewport.height - frame.height) / 2.0 + pan.height;
                 let points_per_pixel = frame.width / f64::from(native_width);
@@ -457,6 +462,7 @@ impl Browser {
             return;
         };
         if event.pressed_button != Some(MouseButton::Left) {
+            self.swipe_released(window, cx);
             self.viewer.zoom.drag_from = None;
             self.viewer.zoom.model = self.viewer.zoom.model.drag_ended().0;
             return;
@@ -465,6 +471,10 @@ impl Browser {
             f64::from(f32::from(event.position.x - from.x)),
             f64::from(f32::from(event.position.y - from.y)),
         );
+        let pans = self.viewer.zoom.model.can_pan(&self.zoom_context(window));
+        if self.swipe_moved(translation, pans, cx) {
+            return;
+        }
         self.zoom_with(window, cx, |model, context| {
             model.drag_changed(translation, context).0
         });
@@ -474,7 +484,9 @@ impl Browser {
         if self.viewer.zoom.drag_from.take().is_none() {
             return;
         }
-        if self.zoom_ready() {
+        if self.swipe_released(window, cx) {
+            self.viewer.zoom.model = self.viewer.zoom.model.drag_ended().0;
+        } else if self.zoom_ready() {
             self.zoom_to(window, cx, |model, _| model.drag_ended().0);
         } else {
             self.viewer.zoom.model = self.viewer.zoom.model.drag_ended().0;
