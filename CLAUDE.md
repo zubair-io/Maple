@@ -278,6 +278,7 @@ Verify with `cargo config get build.rustc-wrapper` and `sccache -s` (hits appear
 - The cache lives outside the worktrees (`~/Library/Caches/Mozilla.sccache`), so deleting a worktree's `target/` is cheap: the next build is mostly cache hits.
 - `build-xcframework.sh` hardcodes `CARGO_TARGET_DIR`; sccache still applies because it wraps `rustc`, not the target dir. Do not point worktrees at one shared `CARGO_TARGET_DIR`: concurrent builds then serialize on cargo's lock and thrash each other's fingerprints.
 - When a build is finished and you are idle, delete your worktree's `target/`, `.build/` and DerivedData; CI, not a local build, is the merge evidence.
+- Create worktrees with `tools/new-worktree.sh` (Windows: `tools/new-worktree.ps1`): it can check out only the folders a change needs and links the gitignored test fixtures instead of copying them. See `docs/worktrees.md`.
 
 ### Parallel agents and shared CI
 
