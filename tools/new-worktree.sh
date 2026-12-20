@@ -72,6 +72,10 @@ main_checkout="$(git worktree list --porcelain | sed -n '1s/^worktree //p')"
 [ -n "$main_checkout" ] || die "run this from inside a Maple checkout"
 
 path="${path:-${main_checkout}-worktrees/${branch//\//-}}"
+case "$path" in
+/*) ;;
+*) path="$PWD/$path" ;;
+esac
 fixtures="${fixtures:-$main_checkout/test-fixtures}"
 [ ! -e "$path" ] || die "$path already exists"
 
@@ -97,19 +101,29 @@ if [ ${#only[@]} -gt 0 ]; then
 fi
 
 linked=0
-if [ -d "$fixtures" ]; then
-	fixtures="$(cd "$fixtures" && pwd -P)"
-	mkdir -p "$path/test-fixtures"
-	for source in "$fixtures"/* "$fixtures"/.[!.]*; do
+# Links each gitignored entry under $1 (relative to test-fixtures/) and recurses into
+# directories git tracks, so a folder like references/ keeps its committed files.
+link_fixtures() {
+	local rel="$1" source name entry target
+	mkdir -p "$path/test-fixtures/$rel"
+	for source in "$fixtures/$rel"* "$fixtures/$rel".[!.]*; do
 		[ -e "$source" ] || continue
 		name="$(basename "$source")"
-		target="$path/test-fixtures/$name"
-		# Only gitignored entries are linked; committed fixtures stay real files under git.
-		[ ! -e "$target" ] && [ ! -L "$target" ] || continue
-		git -C "$path" check-ignore --quiet "test-fixtures/$name" || continue
-		ln -s "$source" "$target"
-		linked=$((linked + 1))
+		entry="$rel$name"
+		target="$path/test-fixtures/$entry"
+		if git -C "$path" check-ignore --quiet "test-fixtures/$entry"; then
+			[ ! -e "$target" ] && [ ! -L "$target" ] || continue
+			ln -s "$source" "$target"
+			linked=$((linked + 1))
+		elif [ -d "$source" ] && [ ! -L "$source" ]; then
+			link_fixtures "$entry/"
+		fi
 	done
+}
+
+if [ -d "$fixtures" ]; then
+	fixtures="$(cd "$fixtures" && pwd -P)"
+	link_fixtures ""
 else
 	echo "new-worktree: no fixtures folder at $fixtures, skipping links" >&2
 fi
