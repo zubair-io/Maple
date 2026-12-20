@@ -84,7 +84,7 @@ checkout_flag=()
 
 if git -C "$main_checkout" show-ref --verify --quiet "refs/heads/$branch"; then
 	git -C "$main_checkout" worktree add ${checkout_flag[@]+"${checkout_flag[@]}"} "$path" "$branch"
-elif git -C "$main_checkout" ls-remote --exit-code --heads origin "$branch" >/dev/null 2>&1; then
+elif git -C "$main_checkout" ls-remote --exit-code origin "refs/heads/$branch" >/dev/null 2>&1; then
 	git -C "$main_checkout" fetch origin "$branch"
 	git -C "$main_checkout" worktree add ${checkout_flag[@]+"${checkout_flag[@]}"} --track -b "$branch" "$path" "origin/$branch"
 else
