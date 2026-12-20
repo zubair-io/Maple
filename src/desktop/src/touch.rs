@@ -28,7 +28,9 @@ impl Browser {
     ) {
         use crate::app::Mode;
         if event.phase == gpui::TouchPhase::Started {
-            // The first finger down was also a mouse press; the pinch takes over from it.
+            // The first finger down was also a mouse press; the pinch takes over from it,
+            // and a swipe it had begun springs back rather than turning the page.
+            self.cancel_swipe(window, cx);
             self.end_preview_pan(window, cx);
             self.end_editor_pan(window, cx);
         }

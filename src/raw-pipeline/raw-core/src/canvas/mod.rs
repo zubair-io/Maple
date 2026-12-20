@@ -18,6 +18,7 @@ mod geometry;
 mod mapping;
 mod native_detail;
 mod overlay;
+mod preview_paging;
 mod render_schedule;
 mod zoom;
 mod zoom_context;
@@ -48,6 +49,10 @@ pub use overlay::{
     CROP_CORNER_DOT_DIAMETER, CROP_FRAME_ALPHA, CROP_FRAME_WIDTH, CROP_GRID_ALPHA, CROP_GRID_WIDTH,
     CROP_MASK_ALPHA, CROP_OVERLAY_OVERSCAN, OVERLAY_CAPACITY, OVERLAY_KIND_DISC, OVERLAY_KIND_FILL,
     OVERLAY_KIND_FILL_OUTSIDE, OVERLAY_KIND_NONE,
+};
+pub use preview_paging::{
+    begins_pull, projected, pull_chrome_opacity, pull_scale, rubber_band, should_commit_pull,
+    PreviewDragRoute, PreviewPageTurn, PREVIEW_DECISION_DISTANCE,
 };
 pub use render_schedule::{
     refine_matches_fast_target, refine_tries_native_detail, RefineContext, RenderSchedule,

@@ -37,6 +37,7 @@ pub struct Viewer {
     pub tags: Option<crate::info_keywords::Tags>,
     info_task: Option<Task<()>>,
     pub zoom: Zoom,
+    pub swipe: crate::swipe::Swipe,
     /// The develop that will replace an edited photo's camera preview.
     pub developing: Option<Task<()>>,
     /// The photo Preview shows developed, with the crop that sizes it.
@@ -53,6 +54,7 @@ impl Viewer {
             tags: None,
             info_task: None,
             zoom: Zoom::default(),
+            swipe: Default::default(),
             developing: None,
             developed: None,
             released: Vec::new(),
@@ -162,14 +164,18 @@ impl Browser {
                 ))
             })
             .unwrap_or_default();
+        let swiped = self.swiped(window);
+        let neighbour = self.swipe_neighbour(swiped, window);
         let layer = div()
             .id("preview-full")
             .role(Role::Image)
             .aria_label(caption)
             .absolute()
             .inset_0()
+            .overflow_hidden()
             .bg(base)
-            .child(body);
+            .child(self.swiped_stage(body, swiped, window))
+            .children(neighbour);
         self.zoom_input(layer, cx)
             .child(self.zoom_badge(window, cx))
             .into_any_element()
@@ -222,6 +228,8 @@ impl Browser {
         };
         let width = f32::from(window.viewport_size().width) - panel;
         let bar = self.preview_bar(width, window, cx);
+        // A pull down fades the bar and Close away as the photo travels.
+        let chrome = self.swiped(window).chrome_opacity();
         let info_open = self.viewer.info_open;
         div()
             .flex_1()
@@ -235,8 +243,14 @@ impl Browser {
                     .min_w_0()
                     .h_full()
                     .child(photo)
-                    .child(bar)
-                    .child(self.close_button(cx)),
+                    .child(div().absolute().inset_0().opacity(chrome).child(bar))
+                    .child(
+                        div()
+                            .absolute()
+                            .inset_0()
+                            .opacity(chrome)
+                            .child(self.close_button(cx)),
+                    ),
             )
             .when(info_open, |view| view.child(self.info_panel(cx)))
             .child(pointer_layer(
