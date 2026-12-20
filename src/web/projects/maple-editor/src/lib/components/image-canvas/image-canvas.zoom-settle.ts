@@ -76,8 +76,13 @@ export class ZoomSettle {
 
   constructor(private readonly clock: SettleClock = BROWSER_CLOCK) {}
 
-  /** True while a settle is painting frames the model does not hold. */
-  get running(): boolean {
+  /**
+   * True while the view shows a frame this settle painted, which the model
+   * does not hold. A view someone else has written since ends the settle.
+   */
+  painting(): boolean {
+    const run = this.run;
+    if (run && !this.showing(run)) this.stop();
     return this.run !== null;
   }
 

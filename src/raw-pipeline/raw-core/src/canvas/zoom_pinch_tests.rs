@@ -476,6 +476,10 @@ fn anything_but_a_pinch_lifts_a_held_stretch_to_the_floor() {
     assert_close(panned.pixel_scale, floor, 1e-12);
     let zoomed_out = held.wheel_zoom(-1.0, Point::new(350.0, 450.0), &ctx);
     assert_close(zoomed_out.pixel_scale, floor, 1e-12);
+    let (dragged, _) = held.drag_changed(Size::new(20.0, 0.0), &ctx);
+    let (released, _) = dragged.drag_ended();
+    assert_close(released.reclamp_pan(&ctx).pixel_scale, floor, 1e-12);
+    assert_close(held.reclamp_pan(&ctx).pixel_scale, floor, 1e-12);
     let rest = at_fit(&ctx);
     assert_eq!(rest.wheel_pan(Size::new(0.0, 10.0), &ctx), rest);
 }
