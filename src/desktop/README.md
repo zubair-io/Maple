@@ -73,6 +73,32 @@ cargo run --release --manifest-path src/desktop/Cargo.toml --example editor-benc
 cargo run --release --manifest-path src/desktop/Cargo.toml --example tile-throughput -- /tmp/fixture
 ```
 
+### Headless checks
+
+A build with `--features headless` opens the app in GPUI's headless platform: no
+X server, compositor or screen recording. It plays a script, then writes the
+window as a PNG (`--snap`) and its accessibility tree as JSON (`--tree`: each
+control's role, name, state and bounds in device pixels). It reads and writes
+none of the user's settings. `--size` sets the window in points (default
+1440x900) and `--scale` the pixel density (default 1).
+
+```bash
+cargo run --manifest-path src/desktop/Cargo.toml --features headless -- \
+  /tmp/fixture --script src/desktop/tests/headless/open-photo.json --snap /tmp/end.png --tree /tmp/end.json
+```
+
+A script is a JSON list of steps, each one of: `{"click": "View"}` and
+`{"double_click": "IMG_00000.dng"}` (the first control with that accessible
+name), `{"click_at": [x, y]}`, `{"key": "ctrl-i"}`, `{"type": "text"}`,
+`{"scroll": {"by": [0, -600], "at": [700, 400]}}`, `{"wait": 500}` (ms),
+`{"snap": "a.png"}` and `{"tree": "a.json"}`. After each step the app runs until
+it has drawn no frame for a second (30 s at most); thumbnails and previews decode
+on worker threads, so use `wait` when a slow decode must land first. Linux
+renders with wgpu (lavapipe or llvmpipe without a GPU) and macOS with Metal;
+Windows has no headless renderer in GPUI 0.3, so there `--tree` and scripts work
+but `--snap` fails. CI walks the benchmark fixture this way on Linux and macOS
+and keeps the PNGs and trees as the `desktop-headless-*` artifact.
+
 The benchmark row: `launch_to_first_frame_ms`, `launch_to_first_screen_ms` (every
 visible tile has pixels), the scroll's frame intervals (`frame_ms_*`,
 `dropped_frames` over 1.5 × 16.7 ms), the time the browser spends building its

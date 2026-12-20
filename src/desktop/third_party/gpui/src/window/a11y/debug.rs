@@ -215,6 +215,12 @@ fn node_to_json(
     // Accessibility semantics for this node, grouped together.
     let mut aria = serde_json::Map::new();
     aria.insert("role".into(), json!(format!("{:?}", node.role())));
+    if let Some(bounds) = node.bounds() {
+        aria.insert(
+            "bounds".into(),
+            json!([bounds.x0, bounds.y0, bounds.x1, bounds.y1]),
+        );
+    }
 
     // Which action types the node supports. AccessKit keeps these in a private
     // bitset with no getter or iterator, so we probe each variant. `Action::n`

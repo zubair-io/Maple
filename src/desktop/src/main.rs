@@ -8,7 +8,8 @@ use std::{
 };
 
 use gpui::{
-    point, px, size, App, AppContext, Bounds, TaskExt, TitlebarOptions, WindowBounds, WindowOptions,
+    point, px, size, App, AppContext, Bounds, Entity, TaskExt, TitlebarOptions, Window,
+    WindowBounds, WindowOptions,
 };
 use maple_desktop::{
     app::Browser,
@@ -16,7 +17,6 @@ use maple_desktop::{
     icons::Icons,
     probe::Probe,
     settings::{settings_folder, SettingsStore},
-    window_color,
 };
 
 const FONTS: [&[u8]; 4] = [
@@ -31,21 +31,47 @@ struct Arguments {
     folder: Option<PathBuf>,
     bench: Option<PathBuf>,
     speed: f32,
+    snap: Option<PathBuf>,
+    tree: Option<PathBuf>,
+    script: Option<PathBuf>,
+    size: Option<String>,
+    scale: Option<f32>,
 }
+
+const USAGE: &str =
+    "usage: maple-desktop <folder or photo> [--bench out.json] [--scroll-speed px/s]\n       \
+     maple-desktop [folder or photo] [--snap out.png] [--tree out.json] [--script steps.json] \
+     [--size 1440x900] [--scale 1]";
 
 fn arguments() -> Result<Arguments, String> {
     let mut parsed = Arguments {
         folder: None,
         bench: None,
         speed: DEFAULT_SCROLL_SPEED,
+        snap: None,
+        tree: None,
+        script: None,
+        size: None,
+        scale: None,
     };
     let mut items = std::env::args_os().skip(1);
     while let Some(item) = items.next() {
+        let mut path = || items.next().map(PathBuf::from);
         match item.to_str() {
-            Some("--bench") => parsed.bench = items.next().map(PathBuf::from),
+            Some("--bench") => parsed.bench = path(),
+            Some("--snap") => parsed.snap = path(),
+            Some("--tree") => parsed.tree = path(),
+            Some("--script") => parsed.script = path(),
+            Some("--size") => parsed.size = path().map(|size| size.display().to_string()),
+            Some("--scale") => {
+                parsed.scale = Some(
+                    path()
+                        .and_then(|value| value.to_str()?.parse().ok())
+                        .ok_or("--scale takes a number, such as 1 or 2")?,
+                );
+            }
             Some("--scroll-speed") => {
-                parsed.speed = items
-                    .next()
+                parsed.speed = path()
                     .and_then(|value| value.to_str()?.parse().ok())
                     .ok_or("--scroll-speed takes pixels per second")?;
             }
@@ -56,10 +82,7 @@ fn arguments() -> Result<Arguments, String> {
         }
     }
     if parsed.bench.is_some() && parsed.folder.is_none() {
-        return Err(
-            "usage: maple-desktop <folder or photo> [--bench out.json] [--scroll-speed px/s]"
-                .into(),
-        );
+        return Err(USAGE.into());
     }
     Ok(parsed)
 }
@@ -92,18 +115,16 @@ fn main() {
             std::process::exit(2);
         }
     };
-    let _workers = maple_desktop::editor::render::WorkersDone(Duration::from_secs(2));
+    let workers = maple_desktop::editor::render::WorkersDone(Duration::from_secs(2));
+    if headless_wanted(&arguments) {
+        let code = run_headless(arguments);
+        drop(workers);
+        std::process::exit(code);
+    }
     gpui_platform::application()
         .with_assets(Icons)
         .run(move |cx: &mut App| {
-            let fonts = FONTS.iter().map(|font| Cow::Borrowed(*font)).collect();
-            if let Err(error) = cx.text_system().add_fonts(fonts) {
-                diag::log(format!("could not load Lato: {error}"));
-            }
-            commands::bind_keys(cx);
-            if cfg!(target_os = "macos") {
-                cx.set_menus(commands::native_menus());
-            }
+            start(cx);
             cx.on_app_quit(|_| async { diag::flush() }).detach();
             if arguments.bench.is_none() {
                 maple_desktop::open_with::register();
@@ -131,25 +152,99 @@ fn main() {
                     app_id: Some("app.justmaple.aperture".into()),
                     ..Default::default()
                 },
-                move |window, cx| {
-                    window_color::tag_srgb(window);
-                    cx.new(|cx| {
-                        let mut browser = Browser::new(probe, settings, window, cx);
-                        maple_desktop::touch::listen(window, cx);
-                        match folder.or_else(|| browser.last_folder()) {
-                            Some(photo) if photo.is_file() => {
-                                browser.open_photo(&photo, window, cx)
-                            }
-                            Some(folder) => browser.open(&folder, window, cx),
-                            None => {}
-                        }
-                        browser.offer_interrupted_export(cx);
-                        browser.offer_interrupted_paste(cx);
-                        browser
-                    })
-                },
+                move |window, cx| browser(probe, settings, folder, Host::Window, window, cx),
             )
             .detach_and_log_err(cx);
             cx.activate(true);
         });
+}
+
+fn start(cx: &mut App) {
+    let fonts = FONTS.iter().map(|font| Cow::Borrowed(*font)).collect();
+    if let Err(error) = cx.text_system().add_fonts(fonts) {
+        diag::log(format!("could not load Lato: {error}"));
+    }
+    commands::bind_keys(cx);
+    if cfg!(target_os = "macos") {
+        cx.set_menus(commands::native_menus());
+    }
+}
+
+/// A headless window has no native handle whose touches could be read, and must not offer
+/// (or, on Escape, discard) the user's interrupted export or paste.
+#[derive(PartialEq)]
+enum Host {
+    Window,
+    #[cfg_attr(not(feature = "headless"), allow(dead_code))]
+    Headless,
+}
+
+fn browser(
+    probe: Option<Probe>,
+    settings: Option<SettingsStore>,
+    folder: Option<PathBuf>,
+    host: Host,
+    window: &mut Window,
+    cx: &mut App,
+) -> Entity<Browser> {
+    cx.new(|cx| {
+        let mut browser = Browser::new(probe, settings, window, cx);
+        if host == Host::Window {
+            maple_desktop::touch::listen(window, cx);
+        }
+        match folder.or_else(|| browser.last_folder()) {
+            Some(photo) if photo.is_file() => browser.open_photo(&photo, window, cx),
+            Some(folder) => browser.open(&folder, window, cx),
+            None => {}
+        }
+        if host == Host::Window {
+            browser.offer_interrupted_export(cx);
+            browser.offer_interrupted_paste(cx);
+        }
+        browser
+    })
+}
+
+fn headless_wanted(arguments: &Arguments) -> bool {
+    arguments.snap.is_some()
+        || arguments.tree.is_some()
+        || arguments.script.is_some()
+        || arguments.size.is_some()
+        || arguments.scale.is_some()
+}
+
+/// A headless run reads and writes none of the user's settings, so it opens the folder it
+/// is given and nothing else.
+#[cfg(feature = "headless")]
+fn run_headless(arguments: Arguments) -> i32 {
+    use maple_desktop::headless;
+
+    let Some(window_size) = headless::parse_size(arguments.size.as_deref().unwrap_or("1440x900"))
+    else {
+        eprintln!("--size takes width x height in points, such as 1440x900");
+        return 2;
+    };
+    let request = headless::Request {
+        snap: arguments.snap,
+        tree: arguments.tree,
+        script: arguments.script,
+        size: window_size,
+        scale: arguments.scale.unwrap_or(1.0),
+    };
+    let folder = arguments.folder;
+    match headless::run(request, start, move |window, cx| {
+        browser(None, None, folder, Host::Headless, window, cx)
+    }) {
+        Ok(()) => 0,
+        Err(error) => {
+            eprintln!("{error}");
+            1
+        }
+    }
+}
+
+#[cfg(not(feature = "headless"))]
+fn run_headless(_arguments: Arguments) -> i32 {
+    eprintln!("--snap, --tree and --script need a build with `--features headless`");
+    2
 }

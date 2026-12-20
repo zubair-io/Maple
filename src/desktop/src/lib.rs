@@ -37,6 +37,8 @@ mod gate;
 mod glide;
 mod grid;
 mod grid_groups;
+#[cfg(feature = "headless")]
+pub mod headless;
 pub mod hot_tier;
 pub mod icons;
 mod info;
@@ -82,6 +84,5 @@ mod transfer;
 mod transfer_sheet;
 mod trash;
 mod trash_browser;
-pub mod window_color;
 mod window_controls;
 mod zoom;
