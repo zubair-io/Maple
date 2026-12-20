@@ -2,7 +2,7 @@
  * Public API Surface of maple-ui
  */
 
-export * from './lib/generated/airport-tokens';
+export * from './lib/generated/transit-tokens';
 export * from './lib/generated/ui-tokens';
 export * from './lib/icons/maple-icon-registry';
 export * from './lib/icons/maple-icon.component';

@@ -403,7 +403,7 @@ public struct BrowseGrid: View {
         // mode is active before driving thumbnail selection.
         .accessibilityIdentifier("browse-grid")
         .padding(.vertical, 8)
-        .padding(.horizontal, header == nil ? 8 : AirportTokens.space[5])
+        .padding(.horizontal, header == nil ? 8 : TransitTokens.space[5])
         // Bottom padding so the last row isn't hidden under
         // the selection bar when it's shown.
         .padding(.bottom, vm.isSelecting ? 60 : 0)
@@ -444,7 +444,7 @@ public struct BrowseGrid: View {
           vm: vm, placeName: header.title, readMetadata: onReadGridFilterMetadata,
           reload: reloadFolder
         )
-        .padding(.horizontal, -AirportTokens.space[5])
+        .padding(.horizontal, -TransitTokens.space[5])
       } else {
         arrangedGrid(
           visibleAssets: visibleAssets, sectionAssets: sectionAssets, visibleIDs: visibleIDs)

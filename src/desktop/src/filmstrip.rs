@@ -1,4 +1,4 @@
-//! The filmstrip in the bar at the foot of the full-screen photo, as Airport 5.4 draws
+//! The filmstrip in the bar at the foot of the full-screen photo, as Transit 5.4 draws
 //! it: dimmed frames, the current one larger, at full strength and outlined.
 use std::ops::Range;
 

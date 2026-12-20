@@ -16,7 +16,7 @@ use crate::{
     tiles::Tile,
 };
 
-/// The narrowest a tile may be. The Airport browse design puts five square-cornered
+/// The narrowest a tile may be. The Transit browse design puts five square-cornered
 /// tiles, 2 pt apart, across its 1512 pt window at the medium size.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TileSize {

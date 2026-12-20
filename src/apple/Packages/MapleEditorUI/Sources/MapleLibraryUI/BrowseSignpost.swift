@@ -3,7 +3,7 @@ import MapleTheme
 import MapleUI
 import SwiftUI
 
-/// The Mac Browse title row from the Airport browse design (#6699): the
+/// The Mac Browse title row from the Transit browse design (#6699): the
 /// place's name as the screen's one signpost, what it holds in quiet ink
 /// beside it, and the browse actions as round buttons on the trailing edge.
 struct BrowseSignpost: View {
@@ -15,9 +15,9 @@ struct BrowseSignpost: View {
   var body: some View {
     HStack(alignment: .firstTextBaseline, spacing: 12) {
       Text(model.title)
-        .font(MuiTokens.airportFont(AirportTokens.Typography.displayS))
+        .font(MuiTokens.transitFont(TransitTokens.Typography.displayS))
         .tracking(
-          AirportTokens.Typography.displayS.tracking * AirportTokens.Typography.displayS.size
+          TransitTokens.Typography.displayS.tracking * TransitTokens.Typography.displayS.size
         )
         .foregroundStyle(MuiTokens.textMain)
         .lineLimit(1)
@@ -26,7 +26,7 @@ struct BrowseSignpost: View {
         .accessibilityAddTraits(.isHeader)
         .accessibilityIdentifier("browse-title")
       Text(vm.summaryLine(shownCount: shownCount))
-        .font(MuiTokens.airportFont(AirportTokens.Typography.callout))
+        .font(MuiTokens.transitFont(TransitTokens.Typography.callout))
         .foregroundStyle(MuiTokens.textMuted)
         .lineLimit(1)
         .accessibilityIdentifier("browse-summary")
@@ -34,13 +34,13 @@ struct BrowseSignpost: View {
       actions
         .alignmentGuide(.firstTextBaseline) { $0[VerticalAlignment.center] + 6 }
     }
-    .padding(.bottom, AirportTokens.space[2])
+    .padding(.bottom, TransitTokens.space[2])
     .overlay(alignment: .bottom) {
       Rectangle().fill(MuiTokens.border).frame(height: 1)
     }
-    .padding(.horizontal, AirportTokens.space[5])
-    .padding(.top, AirportTokens.space[3])
-    .padding(.bottom, AirportTokens.space[2])
+    .padding(.horizontal, TransitTokens.space[5])
+    .padding(.top, TransitTokens.space[3])
+    .padding(.bottom, TransitTokens.space[2])
     .background(MuiTokens.bg)
     .task(
       id: SizeKey(
@@ -113,7 +113,7 @@ struct BrowseSignpost: View {
   private func roundIcon(_ name: String) -> some View {
     MuiIcon(name: name, size: .md)
       .foregroundStyle(MuiTokens.textMain)
-      .frame(width: AirportTokens.target, height: AirportTokens.target)
+      .frame(width: TransitTokens.target, height: TransitTokens.target)
       .contentShape(Circle())
   }
 }

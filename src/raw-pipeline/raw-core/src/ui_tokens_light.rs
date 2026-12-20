@@ -57,8 +57,8 @@ mod tests {
     }
 
     #[test]
-    fn light_colours_follow_the_airport_light_theme() {
-        let light = &crate::airport_tokens::AIRPORT_THEMES[1];
+    fn light_colours_follow_the_transit_light_theme() {
+        let light = &crate::transit_tokens::TRANSIT_THEMES[1];
         assert_eq!(light.name, "light");
         let pairs = [
             ("bg", light.base),
@@ -72,7 +72,7 @@ mod tests {
             ("bg_active", light.selected),
             ("text_main", light.ink),
             ("border", light.line),
-            ("primary", crate::airport_tokens::AIRPORT_MARKER),
+            ("primary", crate::transit_tokens::TRANSIT_MARKER),
             ("warn", light.changed),
             ("success_text", light.done),
             ("error_text", light.active),

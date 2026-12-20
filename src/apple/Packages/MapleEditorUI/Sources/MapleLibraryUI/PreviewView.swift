@@ -16,7 +16,7 @@
 //   • The canvas and Info use the asset's `EditSession`, whose init decodes
 //     nothing; Edit hands the editor the canvas as shown (#5764).
 //
-// Layout (Airport 5.4): the photo across the screen, Close (and Info on touch)
+// Layout (Transit 5.4): the photo across the screen, Close (and Info on touch)
 // at the top right, and `PreviewBar` over the photo's foot with the title,
 // camera line, filmstrip, stars and Edit. A compact iPhone keeps the photo in
 // `CompactPhotoFrame`, which the phone editor shares. Info holds the flag.
@@ -169,7 +169,7 @@ public struct PreviewView: View {
         .opacity(PreviewViewVM.plainPullBackdropOpacity(translationY: plainPullTranslation.height))
         .ignoresSafeArea()
 
-      // The photo, fitted to the screen. Airport 5.4's bar lies over its
+      // The photo, fitted to the screen. Transit 5.4's bar lies over its
       // foot as an overlay, so the chrome fades apart from the photo during
       // a pull-down. The prev/next swipe belongs to the photo alone, so it
       // never takes the filmstrip's own scrolling.

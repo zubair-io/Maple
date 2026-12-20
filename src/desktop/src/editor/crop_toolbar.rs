@@ -9,7 +9,7 @@ use gpui::{
     FontWeight, MouseButton, MouseDownEvent, SharedString,
 };
 use maple_sidecar::controls::Group;
-use raw_core::{airport_tokens::AIRPORT_TARGET, canvas::CROP_ASPECT_PRESETS};
+use raw_core::{transit_tokens::TRANSIT_TARGET, canvas::CROP_ASPECT_PRESETS};
 
 use super::{
     crop::{angle_fraction, angle_label, STRAIGHTEN_LIMIT},
@@ -180,7 +180,7 @@ impl Browser {
                     .child(readout),
             );
         let can_reset = editor_state.can_reset_crop();
-        let target = px(f32::from(AIRPORT_TARGET));
+        let target = px(f32::from(TRANSIT_TARGET));
         let reset = div()
             .id("editor-crop-reset")
             .role(Role::Button)

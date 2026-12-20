@@ -1,4 +1,4 @@
-//! The filter row of the Airport browse design: the query field, then one chip a facet.
+//! The filter row of the Transit browse design: the query field, then one chip a facet.
 //! A chip opens the facet's values with how many photos each would show; a set facet is
 //! an outlined pill that clears with its cross. Chips write tokens into the field's text.
 use gpui::{

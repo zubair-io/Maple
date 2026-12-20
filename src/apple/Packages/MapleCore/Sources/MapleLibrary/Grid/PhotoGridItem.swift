@@ -20,7 +20,7 @@ import Foundation
 /// Controls which badge layout variant `GridCellOverlayView` renders.
 ///
 /// - `.phone`   — S2 phone spec: green pick dot top-left, ≥4★ gold bottom-left.
-/// - `.desktop` — iPad/Mac chrome: the Airport flag, star and rating mark bottom-leading.
+/// - `.desktop` — iPad/Mac chrome: the Transit flag, star and rating mark bottom-leading.
 public enum OverlayStyle: Sendable, Hashable {
     case phone
     case desktop

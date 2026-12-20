@@ -54,7 +54,7 @@ impl Browser {
         let theme = &self.theme;
         let family = editor.curve.family;
         let header = div()
-            .min_h(px(f32::from(raw_core::airport_tokens::AIRPORT_TARGET)))
+            .min_h(px(f32::from(raw_core::transit_tokens::TRANSIT_TARGET)))
             .flex()
             .items_center()
             .text_size(px(11.0))

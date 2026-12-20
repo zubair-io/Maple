@@ -26,7 +26,7 @@ canvas {
   overscroll-behavior: contain;
 
   &:focus-visible {
-    outline: 2px solid var(--airport-marker);
+    outline: 2px solid var(--transit-marker);
     outline-offset: -2px;
   }
 }

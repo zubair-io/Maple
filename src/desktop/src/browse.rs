@@ -206,7 +206,7 @@ impl Browser {
             .id(id)
             .role(Role::Button)
             .aria_label(label.clone())
-            .h(px(f32::from(raw_core::airport_tokens::AIRPORT_TARGET)))
+            .h(px(f32::from(raw_core::transit_tokens::TRANSIT_TARGET)))
             .px(px(crate::theme::space(3)))
             .flex()
             .items_center()

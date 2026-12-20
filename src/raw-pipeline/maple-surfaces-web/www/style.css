@@ -1,13 +1,13 @@
 :root {
   color-scheme: dark;
-  --airport-base: #000;
-  --airport-side: #111;
-  --airport-ink: #eee;
-  --airport-line: #333;
-  --airport-button: #eee;
-  --airport-on-button: #000;
-  --airport-raised: #222;
-  --airport-marker: #c44;
+  --transit-base: #000;
+  --transit-side: #111;
+  --transit-ink: #eee;
+  --transit-line: #333;
+  --transit-button: #eee;
+  --transit-on-button: #000;
+  --transit-raised: #222;
+  --transit-marker: #c44;
 }
 * {
   box-sizing: border-box;
@@ -24,8 +24,8 @@ body {
   margin: 0;
   display: flex;
   flex-direction: column;
-  background: var(--airport-base);
-  color: var(--airport-ink);
+  background: var(--transit-base);
+  color: var(--transit-ink);
   font:
     15px/1.5 Lato,
     system-ui,
@@ -39,8 +39,8 @@ header {
   align-items: center;
   justify-content: space-between;
   padding: 14px 20px;
-  background: var(--airport-side);
-  border-bottom: 1px solid var(--airport-line);
+  background: var(--transit-side);
+  border-bottom: 1px solid var(--transit-line);
 }
 h1 {
   margin: 0;
@@ -64,21 +64,21 @@ h1 {
   min-height: 40px;
   padding: 0 16px;
   border-radius: 20px;
-  border: 1px solid var(--airport-line);
-  background: var(--airport-raised);
-  color: var(--airport-ink);
+  border: 1px solid var(--transit-line);
+  background: var(--transit-raised);
+  color: var(--transit-ink);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
 }
 .button.primary {
-  background: var(--airport-button);
-  color: var(--airport-on-button);
+  background: var(--transit-button);
+  color: var(--transit-on-button);
   border-color: transparent;
 }
 .button:focus-visible,
 #scroller:focus-visible {
-  outline: 2px solid var(--airport-marker);
+  outline: 2px solid var(--transit-marker);
   outline-offset: -2px;
 }
 main {
@@ -123,8 +123,8 @@ footer {
   gap: 4px 24px;
   justify-content: space-between;
   padding: 8px 20px;
-  background: var(--airport-side);
-  border-top: 1px solid var(--airport-line);
+  background: var(--transit-side);
+  border-top: 1px solid var(--transit-line);
   font:
     13px/1.5 'JetBrains Mono',
     ui-monospace,

@@ -1,4 +1,4 @@
-//! What a grid tile shows besides the pixels, as the Airport browse design draws it: at
+//! What a grid tile shows besides the pixels, as the Transit browse design draws it: at
 //! the bottom left a flag for a pick, a star with the rating beside it, or the reject
 //! glyph; at the bottom right an amber dot once the photo has edits.
 use gpui::{div, prelude::*, px, AnyElement, FontWeight};

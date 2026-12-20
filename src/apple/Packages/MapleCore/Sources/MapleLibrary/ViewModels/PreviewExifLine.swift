@@ -1,7 +1,7 @@
 import Foundation
 import MapleFormats
 
-/// The camera line under the title in Preview's bottom bar (Airport 5.4):
+/// The camera line under the title in Preview's bottom bar (Transit 5.4):
 /// "X-T5 · 23 mm · f/8 · 1/500 · ISO 160 · Saturday 7 March". Missing facts
 /// drop out rather than leaving gaps.
 public enum PreviewExifLine {

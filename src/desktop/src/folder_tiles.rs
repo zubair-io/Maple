@@ -1,4 +1,4 @@
-//! The folder tiles the Airport browse design shows above the photos: one per subfolder,
+//! The folder tiles the Transit browse design shows above the photos: one per subfolder,
 //! 180 × 64 at the grid's margin, a click opens it. Hidden in multi-select mode.
 use gpui::{accesskit::Role, div, prelude::*, px, relative, AnyElement, Context, SharedString};
 

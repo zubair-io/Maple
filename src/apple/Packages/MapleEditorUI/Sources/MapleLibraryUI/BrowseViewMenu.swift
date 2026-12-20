@@ -3,7 +3,7 @@ import MapleTheme
 import MapleUI
 import SwiftUI
 
-/// The title row's View menu from the Airport browse design (#6699): Grid
+/// The title row's View menu from the Transit browse design (#6699): Grid
 /// or List (#6742), how tiles fill, how photos fold, what orders them and
 /// how big tiles are, kept for the folder named at the foot. The current
 /// choice carries a maple dot.
@@ -48,13 +48,13 @@ struct BrowseViewMenu: View {
       }
       divider
       Text("Kept for \(placeName)")
-        .font(MuiTokens.airportFont(AirportTokens.Typography.callout))
+        .font(MuiTokens.transitFont(TransitTokens.Typography.callout))
         .foregroundStyle(MuiTokens.textMuted)
-        .padding(.horizontal, AirportTokens.space[3])
-        .padding(.vertical, AirportTokens.space[1])
+        .padding(.horizontal, TransitTokens.space[3])
+        .padding(.vertical, TransitTokens.space[1])
     }
-    .padding(.vertical, AirportTokens.space[3])
-    .frame(minWidth: AirportTokens.space[7] * 3 + AirportTokens.space[5])
+    .padding(.vertical, TransitTokens.space[3])
+    .frame(minWidth: TransitTokens.space[7] * 3 + TransitTokens.space[5])
     .background(MuiTokens.surface)
   }
 
@@ -81,18 +81,18 @@ struct BrowseViewMenu: View {
 
   private var divider: some View {
     Rectangle().fill(MuiTokens.border).frame(height: 1)
-      .padding(.vertical, AirportTokens.space[1])
-      .padding(.horizontal, AirportTokens.space[3])
+      .padding(.vertical, TransitTokens.space[1])
+      .padding(.horizontal, TransitTokens.space[3])
   }
 
   private func heading(_ text: String) -> some View {
     Text(text.uppercased())
-      .font(MuiTokens.airportFont(AirportTokens.Typography.caps))
-      .tracking(AirportTokens.Typography.caps.tracking * AirportTokens.Typography.caps.size)
+      .font(MuiTokens.transitFont(TransitTokens.Typography.caps))
+      .tracking(TransitTokens.Typography.caps.tracking * TransitTokens.Typography.caps.size)
       .foregroundStyle(MuiTokens.textMuted)
       .lineLimit(1)
-      .padding(.horizontal, AirportTokens.space[3])
-      .padding(.vertical, AirportTokens.space[1])
+      .padding(.horizontal, TransitTokens.space[3])
+      .padding(.vertical, TransitTokens.space[1])
       .accessibilityAddTraits(.isHeader)
   }
 
@@ -104,24 +104,24 @@ struct BrowseViewMenu: View {
       HStack {
         if let icon {
           MuiIcon(name: icon, size: .sm)
-            .foregroundStyle(MuiTokens.textMain.opacity(AirportTokens.ink2))
+            .foregroundStyle(MuiTokens.textMain.opacity(TransitTokens.ink2))
             .accessibilityHidden(true)
         }
         Text(name)
-          .font(MuiTokens.airportFont(AirportTokens.Typography.body))
+          .font(MuiTokens.transitFont(TransitTokens.Typography.body))
           .fontWeight(isCurrent ? .bold : .regular)
           .foregroundStyle(MuiTokens.textMain)
-        Spacer(minLength: AirportTokens.space[4])
+        Spacer(minLength: TransitTokens.space[4])
         if let trailing {
           Text(trailing)
-            .font(MuiTokens.airportFont(AirportTokens.Typography.callout))
+            .font(MuiTokens.transitFont(TransitTokens.Typography.callout))
             .foregroundStyle(MuiTokens.textMuted)
         }
         Circle().fill(isCurrent ? MuiTokens.marker : .clear)
-          .frame(width: AirportTokens.space[1] - 2, height: AirportTokens.space[1] - 2)
+          .frame(width: TransitTokens.space[1] - 2, height: TransitTokens.space[1] - 2)
       }
-      .padding(.horizontal, AirportTokens.space[3])
-      .frame(minHeight: AirportTokens.target)
+      .padding(.horizontal, TransitTokens.space[3])
+      .frame(minHeight: TransitTokens.target)
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)

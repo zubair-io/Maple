@@ -4,7 +4,7 @@ import XCTest
   import UIKit
 
   /// Preview's Close and Info float over the photo at the top of the iPad
-  /// pane shell, with no navigation bar above them (#5435, Airport 5.4).
+  /// pane shell, with no navigation bar above them (#5435, Transit 5.4).
   final class PreviewFloatingHeaderUITests: XCTestCase {
     func testPreviewHeaderFloatsAtTopOverPhotoOnIPad() throws {
       continueAfterFailure = false

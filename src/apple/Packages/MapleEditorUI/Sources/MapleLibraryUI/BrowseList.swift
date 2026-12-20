@@ -5,7 +5,7 @@ import MapleTheme
 import MapleUI
 import SwiftUI
 
-/// The Airport browse design's List (#6742): one row per photo under the
+/// The Transit browse design's List (#6742): one row per photo under the
 /// same day or camera headers as the grid, with Name, Kind, About and
 /// Changed columns under sticky headers that sort.
 struct BrowseList: View {
@@ -90,7 +90,7 @@ private struct BrowseListRowView: View {
   static let headerHeight: CGFloat = 36
 
   var body: some View {
-    let quiet = row.flag == .reject ? AirportTokens.ink4 : (hidden ? 0.4 : 1)
+    let quiet = row.flag == .reject ? TransitTokens.ink4 : (hidden ? 0.4 : 1)
     BrowseListColumns {
       PhotoThumbnailCell(
         item: PhotoGridItem(local: asset, source: source, overlays: .init()),
@@ -110,10 +110,10 @@ private struct BrowseListRowView: View {
         .foregroundStyle(row.changed.isEmpty ? MuiTokens.textMuted : MuiTokens.textMain)
         .accessibilityLabel(row.changed.isEmpty ? "Not edited" : "Changed \(row.changed)")
     }
-    .font(MuiTokens.airportFont(AirportTokens.Typography.callout))
+    .font(MuiTokens.transitFont(TransitTokens.Typography.callout))
     .lineLimit(1)
-    .padding(.horizontal, AirportTokens.space[1])
-    .padding(.vertical, AirportTokens.space[0])
+    .padding(.horizontal, TransitTokens.space[1])
+    .padding(.vertical, TransitTokens.space[0])
     .frame(minHeight: 52)
     .background(isChecked ? MuiTokens.primaryDim : .clear)
     .overlay {
@@ -150,7 +150,7 @@ private struct BrowseListAbout: View {
   let row: BrowseListRow
 
   var body: some View {
-    HStack(spacing: AirportTokens.space[0]) {
+    HStack(spacing: TransitTokens.space[0]) {
       if row.flag == .none, row.stars == 0, !row.edited {
         Text("Not rated").foregroundStyle(MuiTokens.textMuted)
       } else {
@@ -166,9 +166,9 @@ private struct BrowseListAbout: View {
         }
         if row.edited {
           if row.flag != .none || row.stars > 0 { separator }
-          HStack(spacing: AirportTokens.space[1] - 2) {
+          HStack(spacing: TransitTokens.space[1] - 2) {
             Circle().fill(MuiTokens.warn)
-              .frame(width: AirportTokens.space[1] - 1, height: AirportTokens.space[1] - 1)
+              .frame(width: TransitTokens.space[1] - 1, height: TransitTokens.space[1] - 1)
               .accessibilityHidden(true)
             Text("Edited").foregroundStyle(MuiTokens.textMuted)
           }
@@ -178,7 +178,7 @@ private struct BrowseListAbout: View {
   }
 
   private var separator: some View {
-    Text("·").foregroundStyle(MuiTokens.textMain.opacity(AirportTokens.ink4))
+    Text("·").foregroundStyle(MuiTokens.textMain.opacity(TransitTokens.ink4))
       .accessibilityHidden(true)
   }
 }
@@ -196,7 +196,7 @@ private struct BrowseListHeader: View {
       BrowseListHeading(vm: vm, name: "About", sort: .rating)
       BrowseListHeading(vm: vm, name: "Changed", sort: .changed)
     }
-    .padding(.horizontal, AirportTokens.space[1])
+    .padding(.horizontal, TransitTokens.space[1])
     .frame(minHeight: BrowseListRowView.headerHeight)
     .background(MapleTokens.bg)
     .overlay(alignment: .bottom) {
@@ -215,10 +215,10 @@ private struct BrowseListHeading: View {
 
   var body: some View {
     let arrangement = vm.arrangement
-    let label = HStack(spacing: AirportTokens.space[0]) {
+    let label = HStack(spacing: TransitTokens.space[0]) {
       Text(name.uppercased())
-        .font(MuiTokens.airportFont(AirportTokens.Typography.caps))
-        .tracking(AirportTokens.Typography.caps.tracking * AirportTokens.Typography.caps.size)
+        .font(MuiTokens.transitFont(TransitTokens.Typography.caps))
+        .tracking(TransitTokens.Typography.caps.tracking * TransitTokens.Typography.caps.size)
       if let sort, arrangement.sort == sort {
         MuiIcon(name: arrangement.ascending ? "arrow_upward" : "arrow_downward", size: .xs)
       }
@@ -251,7 +251,7 @@ private struct BrowseListHeading: View {
 private struct BrowseListColumns: Layout {
   private static let weights: [CGFloat] = [2, 1, 1.5]
   private static let changedWidth: CGFloat = 88
-  private static let gap = AirportTokens.space[3]
+  private static let gap = TransitTokens.space[3]
 
   func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
     let height = subviews.map { $0.sizeThatFits(.unspecified).height }.max() ?? 0

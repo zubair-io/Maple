@@ -123,9 +123,9 @@ pub async fn create_grid(
     })
 }
 
-/// Airport's dark theme as CSS custom properties for the page's chrome.
-#[wasm_bindgen(js_name = airportCss)]
-pub fn airport_css() -> String {
+/// Transit's dark theme as CSS custom properties for the page's chrome.
+#[wasm_bindgen(js_name = transitCss)]
+pub fn transit_css() -> String {
     maple_surfaces::theme::css_variables()
 }
 

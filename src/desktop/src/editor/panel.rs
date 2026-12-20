@@ -1,4 +1,4 @@
-//! The adjustments panel of the Airport editor design: an "Adjust: light" heading naming
+//! The adjustments panel of the Transit editor design: an "Adjust: light" heading naming
 //! the group the tool dock selected and how many of its
 //! sliders are edited, and its sliders. The sliders come from maple-sidecar's
 //! `Control`, so every value, range and default is raw-core's adjustment schema. Drag a
@@ -21,7 +21,7 @@ use crate::{
 
 /// The Mac's minimum hit target, which its panel rows use as their height.
 fn target() -> f32 {
-    f32::from(raw_core::airport_tokens::AIRPORT_TARGET)
+    f32::from(raw_core::transit_tokens::TRANSIT_TARGET)
 }
 
 pub(super) const TRACK_HEIGHT: f32 = 20.0;

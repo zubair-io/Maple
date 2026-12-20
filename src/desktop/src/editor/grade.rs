@@ -16,7 +16,7 @@ use gpui::{
 };
 use maple_sidecar::controls::{Control, GRADE_ZONES};
 use raw_core::{
-    airport_tokens::AIRPORT_GRADE_ZONE_STRENGTH,
+    transit_tokens::TRANSIT_GRADE_ZONE_STRENGTH,
     stages::color_grade::{zone_edges, zone_weights_with_edges},
 };
 
@@ -307,7 +307,7 @@ impl Browser {
                 .child(
                     div()
                         .px(px(super::panel::slider_inset()))
-                        .min_h(px(f32::from(raw_core::airport_tokens::AIRPORT_TARGET)))
+                        .min_h(px(f32::from(raw_core::transit_tokens::TRANSIT_TARGET)))
                         .flex()
                         .items_center()
                         .text_size(px(11.0))
@@ -361,7 +361,7 @@ impl Browser {
                         }
                     }
                     if let Ok(path) = path.build() {
-                        window.paint_path(path, colour.opacity(AIRPORT_GRADE_ZONE_STRENGTH as f32));
+                        window.paint_path(path, colour.opacity(TRANSIT_GRADE_ZONE_STRENGTH as f32));
                     }
                 }
             },

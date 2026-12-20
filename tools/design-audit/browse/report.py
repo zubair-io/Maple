@@ -184,7 +184,7 @@ def main() -> None:
         for p, s, st, o, n in summary
     )
     counts = {k: sum(1 for x in summary if x[2] == k) for k in STATUS_WORDS}
-    headline = audit.get("headline", "Browse screens against the Airport design")
+    headline = audit.get("headline", "Browse screens against the Transit design")
     page = TEMPLATE.format(
         headline=esc(headline),
         lede=esc(audit.get("lede", "")),

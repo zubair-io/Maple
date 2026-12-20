@@ -8,7 +8,7 @@ use crate::{app::Browser, theme::space};
 
 const SWATCH: f32 = 18.0;
 const DOT: f32 = 3.0;
-/// The Mac's chip spacing; no Airport space step has this value.
+/// The Mac's chip spacing; no Transit space step has this value.
 const CHIP_GAP: f32 = 6.0;
 
 impl Browser {
@@ -64,7 +64,7 @@ impl Browser {
             })
             .collect::<Vec<_>>();
         let header = div()
-            .min_h(px(f32::from(raw_core::airport_tokens::AIRPORT_TARGET)))
+            .min_h(px(f32::from(raw_core::transit_tokens::TRANSIT_TARGET)))
             .flex()
             .items_center()
             .text_size(px(11.0))
@@ -110,12 +110,12 @@ impl Browser {
 #[cfg(test)]
 mod tests {
     use maple_sidecar::controls::{Control, Group, HSL_BANDS};
-    use raw_core::airport_tokens::AIRPORT_HSL_BANDS;
+    use raw_core::transit_tokens::TRANSIT_HSL_BANDS;
 
     #[test]
     fn each_band_has_a_swatch_named_for_it() {
-        assert_eq!(AIRPORT_HSL_BANDS.len(), HSL_BANDS.len());
-        for ((token, _), (label, controls)) in AIRPORT_HSL_BANDS.iter().zip(HSL_BANDS) {
+        assert_eq!(TRANSIT_HSL_BANDS.len(), HSL_BANDS.len());
+        for ((token, _), (label, controls)) in TRANSIT_HSL_BANDS.iter().zip(HSL_BANDS) {
             assert_eq!(*token, label.to_lowercase());
             assert_eq!(
                 controls.map(Control::label),

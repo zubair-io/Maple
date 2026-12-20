@@ -33,8 +33,8 @@ identical across all four.
 - Color: `color.surface_alt` (background), `color.border` (outline), `color.text_main` (message),
   `color.primary` (action button), `color.text_muted` / `color.success_text` / `color.warn` /
   `color.error_text` (per-variant icon).
-- Radius: Airport `panel` (14), like every floating panel and menu.
-- Shadow: Airport `shadow` (`shadow-float`), as on every floating thing.
+- Radius: Transit `panel` (14), like every floating panel and menu.
+- Shadow: Transit `shadow` (`shadow-float`), as on every floating thing.
 - Motion: `sheet-present` (enter) / `sheet-dismiss` (exit) — see States above.
 
 ## Props

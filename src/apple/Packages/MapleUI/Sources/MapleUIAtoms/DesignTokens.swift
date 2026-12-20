@@ -114,12 +114,12 @@ public enum MuiTokens {
 
     public static let primary = Color(muiDark: MapleUITokens.primary, light: MapleUITokens.Light.primary)
     public static let primaryDim = Color(muiDark: MapleUITokens.primaryDim, light: MapleUITokens.Light.primaryDim)
-    /// Airport's selection ring, focus ring and current filmstrip frame.
-    public static let marker = Color(muiHex: AirportTokens.marker)
-    /// Airport's ink for marks drawn straight on a photo.
-    public static let overPhotoInk = Color(muiHex: AirportTokens.overPhotoInk)
+    /// Transit's selection ring, focus ring and current filmstrip frame.
+    public static let marker = Color(muiHex: TransitTokens.marker)
+    /// Transit's ink for marks drawn straight on a photo.
+    public static let overPhotoInk = Color(muiHex: TransitTokens.overPhotoInk)
     /// The plate behind marks drawn on a photo, also their drop shadow.
-    public static let overPhotoPlate = Color(muiToken: AirportTokens.overPhotoPlate)
+    public static let overPhotoPlate = Color(muiToken: TransitTokens.overPhotoPlate)
 
     public static let warn = Color(muiDark: MapleUITokens.warn, light: MapleUITokens.Light.warn)
 
@@ -210,9 +210,9 @@ public enum MuiTokens {
         }
     }
 
-    /// An Airport type role in the app's bundled Lato faces. JetBrains Mono
+    /// A Transit type role in the app's bundled Lato faces. JetBrains Mono
     /// is not bundled, so `value` uses the system monospaced face.
-    public static func airportFont(_ role: AirportTokens.TypeRole) -> Font {
+    public static func transitFont(_ role: TransitTokens.TypeRole) -> Font {
         guard role.family == "Lato" else {
             return .system(size: role.size, weight: .medium, design: .monospaced)
         }

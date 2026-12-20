@@ -1,10 +1,10 @@
-//! Airport 2 tokens from `raw_core::airport_tokens`, the single source every Maple shell reads.
+//! Transit 2 tokens from `raw_core::transit_tokens`, the single source every Maple shell reads.
 use gpui::Hsla;
-use raw_core::airport_tokens::{
-    AirportTheme, AirportTypeRole, AIRPORT_EDITOR, AIRPORT_EDITOR_GLASS, AIRPORT_GRADE_ZONES,
-    AIRPORT_HISTOGRAM, AIRPORT_HISTOGRAM_STRENGTH, AIRPORT_HSL_BANDS, AIRPORT_INK_STEPS,
-    AIRPORT_MARKER, AIRPORT_OVER_PHOTO, AIRPORT_PANORAMA, AIRPORT_RADIUS, AIRPORT_SPACE,
-    AIRPORT_THEMES, AIRPORT_TONE_CURVE, AIRPORT_TYPE,
+use raw_core::transit_tokens::{
+    TransitTheme, TransitTypeRole, TRANSIT_EDITOR, TRANSIT_EDITOR_GLASS, TRANSIT_GRADE_ZONES,
+    TRANSIT_HISTOGRAM, TRANSIT_HISTOGRAM_STRENGTH, TRANSIT_HSL_BANDS, TRANSIT_INK_STEPS,
+    TRANSIT_MARKER, TRANSIT_OVER_PHOTO, TRANSIT_PANORAMA, TRANSIT_RADIUS, TRANSIT_SPACE,
+    TRANSIT_THEMES, TRANSIT_TONE_CURVE, TRANSIT_TYPE,
 };
 
 pub struct Theme {
@@ -53,7 +53,7 @@ pub fn ui_token(name: &str) -> Hsla {
         .map_or(gpui::black(), |token| colour(token.value))
 }
 
-/// `#rrggbb` or `rgba(r, g, b, a)`, the two forms the Airport tokens use.
+/// `#rrggbb` or `rgba(r, g, b, a)`, the two forms the Transit tokens use.
 fn colour(token: &str) -> Hsla {
     if let Some(inner) = token
         .strip_prefix("rgba(")
@@ -78,17 +78,17 @@ fn colour(token: &str) -> Hsla {
 }
 
 fn over_photo(name: &str) -> Hsla {
-    AIRPORT_OVER_PHOTO
+    TRANSIT_OVER_PHOTO
         .iter()
         .find(|(token, _)| *token == name)
         .map_or(gpui::black(), |(_, value)| colour(value))
 }
 
-fn dark() -> &'static AirportTheme {
-    AIRPORT_THEMES
+fn dark() -> &'static TransitTheme {
+    TRANSIT_THEMES
         .iter()
         .find(|theme| theme.name == "dark")
-        .unwrap_or(&AIRPORT_THEMES[0])
+        .unwrap_or(&TRANSIT_THEMES[0])
 }
 
 impl Theme {
@@ -106,7 +106,7 @@ impl Theme {
             ink_muted: ink.opacity(ink_step("ink_3")),
             active: colour(tokens.active),
             changed: colour(tokens.changed),
-            marker: colour(AIRPORT_MARKER),
+            marker: colour(TRANSIT_MARKER),
             plate: over_photo("plate"),
             plate_edge: over_photo("edge"),
             plate_ink: over_photo("ink"),
@@ -118,17 +118,17 @@ impl Theme {
             star: ui_token("star"),
             bar: mix(colour(tokens.base), ink, 0.08),
             glass: mix(colour(tokens.base), ink, 0.12),
-            editor_glass: colour(tokens.base).opacity(AIRPORT_EDITOR_GLASS as f32),
+            editor_glass: colour(tokens.base).opacity(TRANSIT_EDITOR_GLASS as f32),
             histogram: ["red", "green", "blue"].map(|name| {
-                AIRPORT_HISTOGRAM
+                TRANSIT_HISTOGRAM
                     .iter()
                     .find(|(token, _)| *token == name)
                     .map_or(gpui::black(), |(_, value)| colour(value))
-                    .opacity(AIRPORT_HISTOGRAM_STRENGTH as f32)
+                    .opacity(TRANSIT_HISTOGRAM_STRENGTH as f32)
             }),
-            hsl_bands: std::array::from_fn(|band| colour(AIRPORT_HSL_BANDS[band].1)),
-            grade_zones: std::array::from_fn(|zone| colour(AIRPORT_GRADE_ZONES[zone].1)),
-            tone_curve: std::array::from_fn(|channel| colour(AIRPORT_TONE_CURVE[channel].1)),
+            hsl_bands: std::array::from_fn(|band| colour(TRANSIT_HSL_BANDS[band].1)),
+            grade_zones: std::array::from_fn(|zone| colour(TRANSIT_GRADE_ZONES[zone].1)),
+            tone_curve: std::array::from_fn(|channel| colour(TRANSIT_TONE_CURVE[channel].1)),
         }
     }
 }
@@ -147,7 +147,7 @@ fn mix(under: Hsla, top: Hsla, amount: f32) -> Hsla {
 }
 
 pub fn space(step: usize) -> f32 {
-    f32::from(AIRPORT_SPACE[step.min(AIRPORT_SPACE.len() - 1)])
+    f32::from(TRANSIT_SPACE[step.min(TRANSIT_SPACE.len() - 1)])
 }
 
 /// A corner radius the Apple app reads from `raw_core::ui_tokens`, such as its chips' `sm`.
@@ -158,36 +158,36 @@ pub fn ui_radius(name: &str) -> f32 {
         .map_or(0.0, |token| token.px as f32)
 }
 
-pub fn type_role(name: &str) -> &'static AirportTypeRole {
-    AIRPORT_TYPE
+pub fn type_role(name: &str) -> &'static TransitTypeRole {
+    TRANSIT_TYPE
         .iter()
         .find(|role| role.name == name)
-        .unwrap_or(&AIRPORT_TYPE[0])
+        .unwrap_or(&TRANSIT_TYPE[0])
 }
 
 pub fn radius(name: &str) -> f32 {
-    AIRPORT_RADIUS
+    TRANSIT_RADIUS
         .iter()
         .find(|(token, _)| *token == name)
         .map_or(0.0, |(_, value)| f32::from(*value))
 }
 
 pub(crate) fn ink_step(name: &str) -> f32 {
-    AIRPORT_INK_STEPS
+    TRANSIT_INK_STEPS
         .iter()
         .find(|(token, _)| *token == name)
         .map_or(1.0, |(_, strength)| *strength as f32)
 }
 
 pub fn panorama(name: &str) -> f32 {
-    AIRPORT_PANORAMA
+    TRANSIT_PANORAMA
         .iter()
         .find(|(token, _)| *token == name)
         .map_or(0.0, |(_, value)| f32::from(*value))
 }
 
 pub fn editor(name: &str) -> f32 {
-    AIRPORT_EDITOR
+    TRANSIT_EDITOR
         .iter()
         .find(|(token, _)| *token == name)
         .map_or(0.0, |(_, value)| f32::from(*value))

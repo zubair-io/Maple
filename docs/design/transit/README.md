@@ -1,16 +1,18 @@
-# Airport 2
+# Transit 2
 
-Airport is the design system for Maple and for the Just Maple client that joins it in this repo. Airport 2 is the version drawn from the One app prototype: one file explorer over a folder tree, with photos, memos, boards, chats and data pages opening as cards beside it. The Sketch file `Airport 2.sketch` is drawn from the same prototype markup, so the two match point for point.
+Transit was called Airport until December 2026. Airport was the first name of Microsoft's Metro, taken from the signage at SeaTac airport; Transit names the roots this system actually draws on, New York City subway signage and Swiss design.
 
-The tokens live in one place, `src/raw-pipeline/raw-core/src/airport_tokens.rs`, and `tools/codegen.sh` writes them out for each platform:
+Transit is the design system for Maple and for the Just Maple client that joins it in this repo. Transit 2 is the version drawn from the One app prototype: one file explorer over a folder tree, with photos, memos, boards, chats and data pages opening as cards beside it. The Sketch file `Transit 2.sketch` is drawn from the same prototype markup, so the two match point for point.
+
+The tokens live in one place, `src/raw-pipeline/raw-core/src/transit_tokens.rs`, and `tools/codegen.sh` writes them out for each platform:
 
 | Platform   | File                                                                            | Use                                                                                               |
 | ---------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| Swift      | `src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Generated/AirportTokens.swift` | `AirportTokens.dark.base`, `AirportTokens.Typography.display`, `AirportTokens.Panorama.cardPhoto` |
-| TypeScript | `src/web/projects/maple-ui/src/lib/generated/airport-tokens.ts`                 | `AIRPORT_THEMES.dark.base`, `AIRPORT_TYPE.caps`, exported from `maple-editor`                     |
-| CSS        | `src/web/projects/maple-ui/src/lib/generated/_airport-tokens.scss`              | `var(--airport-base)`, `font: var(--airport-title-font)`, loaded by `tokens.scss`                 |
+| Swift      | `src/apple/Packages/MapleUI/Sources/MapleUIAtoms/Generated/TransitTokens.swift` | `TransitTokens.dark.base`, `TransitTokens.Typography.display`, `TransitTokens.Panorama.cardPhoto` |
+| TypeScript | `src/web/projects/maple-ui/src/lib/generated/transit-tokens.ts`                 | `TRANSIT_THEMES.dark.base`, `TRANSIT_TYPE.caps`, exported from `maple-editor`                     |
+| CSS        | `src/web/projects/maple-ui/src/lib/generated/_transit-tokens.scss`              | `var(--transit-base)`, `font: var(--transit-title-font)`, loaded by `tokens.scss`                 |
 
-Change a value in the Rust file, run `tools/codegen.sh`, and commit the generated files; the `codegen-drift` job fails otherwise. The older `ui_tokens` set stays as it is until a screen moves to Airport.
+Change a value in the Rust file, run `tools/codegen.sh`, and commit the generated files; the `codegen-drift` job fails otherwise. The older `ui_tokens` set stays as it is until a screen moves to Transit.
 
 ## Principles
 
@@ -68,21 +70,21 @@ Lato for everything, JetBrains Mono for numbers that line up. All roles scale wi
 | `caps`      | Black 900          | 11 / 14     | +12 %, uppercase | Section labels, three words at most                         |
 | `value`     | JetBrains Mono 500 | 13 / 16     | 0                | Slider values, EXIF                                         |
 
-Airport 2 uses Light, never Thin. Both apps bundle Lato Light and Black for the display and caps roles (`assets/fonts/` on the web, `Maple/Resources/Fonts/` on Apple). Signed values use a real minus (−) and zero has no sign.
+Transit 2 uses Light, never Thin. Both apps bundle Lato Light and Black for the display and caps roles (`assets/fonts/` on the web, `Maple/Resources/Fonts/` on Apple). Signed values use a real minus (−) and zero has no sign.
 
-Web applications can use the native Lato widths from the Airport reference by setting
-`--airport-sans-family: var(--airport-reference-sans)` on `:root`. The generated
+Web applications can use the native Lato widths from the Transit reference by setting
+`--transit-sans-family: var(--transit-reference-sans)` on `:root`. The generated
 sans-serif roles use that family. The bundled files are shared with the default
 Lato family. While a font loads, a locally installed Arial or Liberation Sans
 provides a metric-adjusted fallback, followed by the platform sans-serif stack.
 
 ## Space, shape and motion
 
-- **Space:** 4, 8, 12, 16, 24, 32, 48, 64, 96 (`--airport-space-1` to `-9`).
+- **Space:** 4, 8, 12, 16, 24, 32, 48, 64, 96 (`--transit-space-1` to `-9`).
 - **Radius:** photos 0, always; controls 8; panels and cards 14; pills 999.
 - **Targets:** 44 × 44 pt at least, even when the visible glyph is smaller.
 - **Motion:** `tick` 90 ms for value changes; `move` 220 ms `cubic-bezier(0.2, 0, 0, 1)` for a card opening or a panel appearing; `travel` 360 ms `cubic-bezier(0.3, 0, 0, 1)` for the strip scrolling to a card; `reduce` is a 120 ms linear fade used instead of all three under Reduce Motion. Nothing animates while a slider is being dragged.
-- **Shadow:** only floating things (panels, menus, pills, the batch bar) have a shadow, `--airport-shadow`. Cards sit flat on the strip.
+- **Shadow:** only floating things (panels, menus, pills, the batch bar) have a shadow, `--transit-shadow`. Cards sit flat on the strip.
 
 ## Panorama
 
@@ -127,7 +129,7 @@ The tree is the data model; every folder works like a Finder folder.
 
 ## Sketch file
 
-`Airport 2.sketch` has four pages:
+`Transit 2.sketch` has four pages:
 
 1. **Foundations:** colour in dark and light, type, space, shape and motion, and the symbols.
 2. **Patterns:** Panorama, Explorer, Cards, Photo.

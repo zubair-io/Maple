@@ -1,4 +1,4 @@
-// PreviewBarLayout.swift — the viewer bar's four sizes from Airport 5.4:
+// PreviewBarLayout.swift — the viewer bar's four sizes from Transit 5.4:
 // roomy (one row), tablet (strip above), short (a landscape phone: strip
 // above, smaller) and phone (stars and Edit on a third row).
 
@@ -33,9 +33,9 @@ enum PreviewBarLayout: Equatable {
 
   var titleFont: Font {
     switch self {
-    case .roomy: MuiTokens.airportFont(AirportTokens.Typography.displayS)
+    case .roomy: MuiTokens.transitFont(TransitTokens.Typography.displayS)
     case .tablet: .custom("Lato-Light", size: 32)
-    case .short, .phone: MuiTokens.airportFont(AirportTokens.Typography.title)
+    case .short, .phone: MuiTokens.transitFont(TransitTokens.Typography.title)
     }
   }
 

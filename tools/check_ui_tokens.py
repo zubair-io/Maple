@@ -171,7 +171,7 @@ def run(
         messages.append(
             f"FAIL: {len(grown) + len(raised)} file(s) gained a hard-coded colour. "
             "Read colours from the generated tokens or MapleTheme; a value with no "
-            "token goes in docs/design/airport-token-gaps.md, not in a view."
+            "token goes in docs/design/transit-token-gaps.md, not in a view."
         )
         return 1, messages
     messages.append(

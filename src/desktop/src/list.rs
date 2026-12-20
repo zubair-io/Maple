@@ -1,4 +1,4 @@
-//! The List view of the Airport browse design: one row a photo, with a small thumbnail,
+//! The List view of the Transit browse design: one row a photo, with a small thumbnail,
 //! its name, kind, what is known about it (flag, rating, edits) and the day it changed.
 use std::time::{Duration, UNIX_EPOCH};
 
@@ -84,7 +84,7 @@ impl Browser {
         };
         div()
             .flex_none()
-            .h(px(f32::from(raw_core::airport_tokens::AIRPORT_TARGET)))
+            .h(px(f32::from(raw_core::transit_tokens::TRANSIT_TARGET)))
             .flex()
             .items_center()
             .gap(px(space(2)))

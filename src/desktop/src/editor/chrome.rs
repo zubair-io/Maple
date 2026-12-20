@@ -1,6 +1,6 @@
 //! The editor's right-hand controls, as the Mac editor floats them over the canvas: the
 //! 320-wide adjustments panel and, beside it, the 64-wide tool dock whose Light, Color,
-//! Effects and Detail entries switch the panel's group. Every size is an Airport token.
+//! Effects and Detail entries switch the panel's group. Every size is a Transit token.
 use gpui::{accesskit::Role, div, prelude::*, px, Context, FontWeight, SharedString};
 use maple_sidecar::controls::Group;
 

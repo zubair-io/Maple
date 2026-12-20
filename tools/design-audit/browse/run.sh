@@ -5,14 +5,14 @@
 #   run.sh mac <work dir> <run label> [<Maple.app>] capture the Mac app
 #   run.sh report <work dir> <site dir>             build the audit page
 #
-# AIRPORT_BROWSE defaults to ~/Projects/_Airport/browse, the design's
+# TRANSIT_BROWSE defaults to ~/Projects/_Transit/browse, the design's
 # prototype folder. It is copied into <work dir>/proto and built there, so
 # the design folder itself is never written to.
 set -euo pipefail
 
 HERE=$(cd "$(dirname "$0")" && pwd)
 REPO=$(cd "$HERE/../../.." && pwd)
-AIRPORT_BROWSE=${AIRPORT_BROWSE:-$HOME/Projects/_Airport/browse}
+TRANSIT_BROWSE=${TRANSIT_BROWSE:-$HOME/Projects/_Transit/browse}
 cmd=$1
 WORK=$2
 mkdir -p "$WORK"
@@ -21,7 +21,7 @@ WORK=$(cd "$WORK" && pwd)
 case "$cmd" in
 design)
 	rm -rf "$WORK/proto"
-	cp -R "$AIRPORT_BROWSE" "$WORK/proto"
+	cp -R "$TRANSIT_BROWSE" "$WORK/proto"
 	python3 "$WORK/proto/build.py" >/dev/null
 	# Playwright comes from the web workspace's dependencies.
 	NODE_PATH="${NODE_PATH:-$REPO/src/web/node_modules}" \

@@ -22,7 +22,7 @@ const LABEL_COLUMN: f32 = 70.0;
 const MOSAIC: usize = 4;
 
 fn target() -> f32 {
-    f32::from(raw_core::airport_tokens::AIRPORT_TARGET)
+    f32::from(raw_core::transit_tokens::TRANSIT_TARGET)
 }
 
 impl Browser {
