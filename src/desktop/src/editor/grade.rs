@@ -16,8 +16,8 @@ use gpui::{
 };
 use maple_sidecar::controls::{Control, GRADE_ZONES};
 use raw_core::{
-    transit_tokens::TRANSIT_GRADE_ZONE_STRENGTH,
     stages::color_grade::{zone_edges, zone_weights_with_edges},
+    transit_tokens::TRANSIT_GRADE_ZONE_STRENGTH,
 };
 
 use crate::{app::Browser, chrome::eyebrow, theme::space};

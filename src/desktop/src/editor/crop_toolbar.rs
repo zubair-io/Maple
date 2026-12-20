@@ -9,7 +9,7 @@ use gpui::{
     FontWeight, MouseButton, MouseDownEvent, SharedString,
 };
 use maple_sidecar::controls::Group;
-use raw_core::{transit_tokens::TRANSIT_TARGET, canvas::CROP_ASPECT_PRESETS};
+use raw_core::{canvas::CROP_ASPECT_PRESETS, transit_tokens::TRANSIT_TARGET};
 
 use super::{
     crop::{angle_fraction, angle_label, STRAIGHTEN_LIMIT},
