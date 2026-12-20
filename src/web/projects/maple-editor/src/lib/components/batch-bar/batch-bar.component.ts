@@ -1,7 +1,7 @@
 // Batch bar (#6433) — the floating bar at the bottom centre of the browse
 // grid while a batch of photos is selected: how many are selected, a star
 // rating and Pick / Reject for all of them at once, and ✕ to clear the
-// selection and leave Select mode. Matches the Airport reference
+// selection and leave Select mode. Matches the Transit reference
 // 3-desktop-batch-selection.
 //
 // It shows for a real batch only: two or more photos, or any photo while

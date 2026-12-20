@@ -1,4 +1,4 @@
-//! The editor's floating header in the Airport design: the capsule with the rendered
+//! The editor's floating header in the Transit design: the capsule with the rendered
 //! frame's histogram (a click on it opens the scopes), then Auto, Undo and More, with a
 //! Close circle at the window's top right. More holds the rest of the editor's commands.
 use gpui::{accesskit::Role, div, prelude::*, px, Context, SharedString};

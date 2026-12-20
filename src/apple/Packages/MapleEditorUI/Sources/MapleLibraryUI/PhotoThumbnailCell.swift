@@ -7,7 +7,7 @@
 //
 // Overlay visuals are ported verbatim from the existing cells:
 //   - phone pick-dot + ≥4★ gold   ← LibraryCell.phoneBadgeOverlay
-//   - desktop rating/flag mark     ← the Airport tile mark (#6699)
+//   - desktop rating/flag mark     ← the Transit tile mark (#6699)
 //
 // M1b additions (#1490):
 //   - accessibilityIdentifier("thumb-\(item.displayName)") — restores the
@@ -153,7 +153,7 @@ public struct PhotoThumbnailCell: View {
       displayMode: displayMode,
       aspect: aspect
     )
-    .opacity(item.overlays.hidden ? 0.4 : (isQuietReject ? AirportTokens.ink4 : 1.0))
+    .opacity(item.overlays.hidden ? 0.4 : (isQuietReject ? TransitTokens.ink4 : 1.0))
     .overlay {
       GridCellOverlayView(overlays: item.overlays)
     }
@@ -312,7 +312,7 @@ private struct GridCellOverlayView: View {
 
   // MARK: Desktop badge layout (iPad / Mac)
 
-  /// The Airport tile mark (#6699): a pick flag or reject glyph, then a
+  /// The Transit tile mark (#6699): a pick flag or reject glyph, then a
   /// star and the rating's number, in over-photo ink at the bottom-leading
   /// corner. A tile with neither carries no mark.
   @ViewBuilder
@@ -323,22 +323,22 @@ private struct GridCellOverlayView: View {
     if flag != .none || stars > 0 {
       ZStack(alignment: .bottomLeading) {
         Color.clear
-        HStack(spacing: AirportTokens.space[0]) {
+        HStack(spacing: TransitTokens.space[0]) {
           switch flag {
           case .pick: MuiIcon(name: "flag", size: .xs)
           case .reject:
-            MuiIcon(name: "block", size: .xs).padding(.trailing, AirportTokens.space[0])
+            MuiIcon(name: "block", size: .xs).padding(.trailing, TransitTokens.space[0])
           case .none: EmptyView()
           }
           if stars > 0 {
             MuiIcon(name: "star", size: .xs)
             Text("\(stars)")
-              .font(MuiTokens.airportFont(AirportTokens.Typography.label))
+              .font(MuiTokens.transitFont(TransitTokens.Typography.label))
           }
         }
         .foregroundStyle(MuiTokens.overPhotoInk)
         .shadow(color: MuiTokens.overPhotoPlate, radius: 2, y: 1)
-        .padding(AirportTokens.space[1])
+        .padding(TransitTokens.space[1])
         .accessibilityHidden(true)
       }
     }

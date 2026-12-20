@@ -47,7 +47,7 @@ Light/Color/Effects/Detail panel of sliders, saved to the XMP sidecar when each 
   develop on the CPU instead. The `editor-canvas` example already shares raw-gpu's
   texture with the window without a copy; moving that path behind `EditorCanvas`
   is #6533.
-- **Design tokens** are read from `raw_core::airport_tokens` (Airport 2), with
+- **Design tokens** are read from `raw_core::transit_tokens` (Transit 2), with
   Lato from `src/apple/Maple/Resources/Fonts`.
 
 GPUI 0.3 follows the latest stable Rust, so this crate pins 1.100.1 in its own

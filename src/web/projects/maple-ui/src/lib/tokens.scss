@@ -18,9 +18,9 @@
 
 @use 'generated/ui-tokens' as ui;
 
-// Airport 2 (docs/design/airport/README.md): `--airport-*` custom properties,
-// dark on `:root`, light under `[data-airport-theme='light']`.
-@use 'generated/airport-tokens';
+// Transit 2 (docs/design/transit/README.md): `--transit-*` custom properties,
+// dark on `:root`, light under `[data-transit-theme='light']`.
+@use 'generated/transit-tokens';
 
 // Bundled webfont @font-face declarations. Must come before @theme so the
 // font-family stack references are valid by the time Tailwind expands them.
@@ -70,14 +70,14 @@
   --color-error-text: #{ui.$maple-color-error-text};
   --color-star: #{ui.$maple-color-star};
 
-  /* Airport: one scrim behind dialogs and sheets, one shadow under floating panels */
-  --color-scrim: var(--airport-scrim);
-  --shadow-float: var(--airport-shadow);
+  /* Transit: one scrim behind dialogs and sheets, one shadow under floating panels */
+  --color-scrim: var(--transit-scrim);
+  --shadow-float: var(--transit-shadow);
 
-  /* Airport: badges, HUDs and notices over the photo, fixed in every theme */
-  --color-over-photo: var(--airport-over-photo-plate);
-  --color-over-photo-edge: var(--airport-over-photo-edge);
-  --color-over-photo-ink: var(--airport-over-photo-ink);
+  /* Transit: badges, HUDs and notices over the photo, fixed in every theme */
+  --color-over-photo: var(--transit-over-photo-plate);
+  --color-over-photo-edge: var(--transit-over-photo-edge);
+  --color-over-photo-ink: var(--transit-over-photo-ink);
 
   /* Typography — bundled per docs/design/responsive-program/s0-primitives.md §3.3 */
   --font-sans:
@@ -129,10 +129,10 @@
   --text-filename--line-height: 1.3;
   --text-filename--font-weight: 400;
 
-  /* Airport radii: photos 0, controls 8, panels, cards and menus 14, pills 999. */
-  --radius-control: var(--airport-radius-control);
-  --radius-panel: var(--airport-radius-panel);
-  --radius-pill: var(--airport-radius-pill);
+  /* Transit radii: photos 0, controls 8, panels, cards and menus 14, pills 999. */
+  --radius-control: var(--transit-radius-control);
+  --radius-panel: var(--transit-radius-panel);
+  --radius-pill: var(--transit-radius-pill);
 
   /* Motion */
   --ease-default: #{ui.$maple-motion-drawer-ease};

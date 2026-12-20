@@ -326,7 +326,7 @@ impl Browser {
                 }))
         };
         let header = div()
-            .min_h(px(f32::from(raw_core::airport_tokens::AIRPORT_TARGET)))
+            .min_h(px(f32::from(raw_core::transit_tokens::TRANSIT_TARGET)))
             .px(px(editor("panel_row_inset")))
             .flex()
             .items_center()

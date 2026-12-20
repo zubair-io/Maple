@@ -12,35 +12,35 @@ struct BrowseNoMatch: View {
   let reload: (URL) -> Void
 
   var body: some View {
-    let query = Text(vm.query).font(MuiTokens.airportFont(AirportTokens.Typography.value))
-    VStack(alignment: .leading, spacing: AirportTokens.space[1]) {
+    let query = Text(vm.query).font(MuiTokens.transitFont(TransitTokens.Typography.value))
+    VStack(alignment: .leading, spacing: TransitTokens.space[1]) {
       Text("Nothing here matches")
-        .font(MuiTokens.airportFont(AirportTokens.Typography.title))
+        .font(MuiTokens.transitFont(TransitTokens.Typography.title))
         .foregroundStyle(MuiTokens.textMain)
         .accessibilityAddTraits(.isHeader)
       Text(
         "No photo in \(BrowseScopeNames.sentence(vm.searchScope, in: placeName)) matches \(query)."
       )
-      .font(MuiTokens.airportFont(AirportTokens.Typography.body))
-      .foregroundStyle(MuiTokens.textMain.opacity(AirportTokens.ink2))
-      HStack(spacing: AirportTokens.space[1]) {
+      .font(MuiTokens.transitFont(TransitTokens.Typography.body))
+      .foregroundStyle(MuiTokens.textMain.opacity(TransitTokens.ink2))
+      HStack(spacing: TransitTokens.space[1]) {
         ForEach(vm.widerSearchScopes, id: \.scope) { wider in
           Button {
             vm.chooseSearchScope(wider.scope).map(reload)
           } label: {
-            HStack(spacing: AirportTokens.space[1]) {
+            HStack(spacing: TransitTokens.space[1]) {
               Text(BrowseScopeNames.widen(to: wider.scope, from: placeName))
                 .foregroundStyle(MuiTokens.textMain)
               Text("\(wider.count)")
-                .foregroundStyle(MuiTokens.textMain.opacity(AirportTokens.ink3))
+                .foregroundStyle(MuiTokens.textMain.opacity(TransitTokens.ink3))
                 .monospacedDigit()
             }
-            .font(MuiTokens.airportFont(AirportTokens.Typography.label))
-            .padding(.horizontal, AirportTokens.space[3])
-            .frame(minHeight: AirportTokens.target)
+            .font(MuiTokens.transitFont(TransitTokens.Typography.label))
+            .padding(.horizontal, TransitTokens.space[3])
+            .frame(minHeight: TransitTokens.target)
             .background {
               Capsule().strokeBorder(MuiTokens.border, lineWidth: 1)
-                .padding(.vertical, AirportTokens.space[0])
+                .padding(.vertical, TransitTokens.space[0])
             }
             .contentShape(Capsule())
           }
@@ -53,12 +53,12 @@ struct BrowseNoMatch: View {
         MuiButton(label: "Clear the filter", variant: .ghost, size: .sm) { vm.setQuery("") }
           .accessibilityIdentifier("browse-query-clear")
       }
-      .frame(minHeight: AirportTokens.target)
-      .padding(.top, AirportTokens.space[2])
+      .frame(minHeight: TransitTokens.target)
+      .padding(.top, TransitTokens.space[2])
     }
     .frame(maxWidth: 560, alignment: .leading)
-    .padding(.horizontal, AirportTokens.space[5])
-    .padding(.top, AirportTokens.space[6])
+    .padding(.horizontal, TransitTokens.space[5])
+    .padding(.top, TransitTokens.space[6])
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("grid-filter-empty")

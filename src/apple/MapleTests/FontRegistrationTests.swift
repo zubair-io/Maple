@@ -52,7 +52,7 @@ final class FontRegistrationTests: XCTestCase {
             "app bundle.")
     }
 
-    /// Lato Light (300) — Airport 2 display, display_s and title.
+    /// Lato Light (300) — Transit 2 display, display_s and title.
     func testLatoLightResolves() {
         XCTAssertNotNil(
             PlatformFont(name: "Lato-Light", size: 28),
@@ -61,7 +61,7 @@ final class FontRegistrationTests: XCTestCase {
             "Fonts/Lato-Light.ttf is in the app bundle.")
     }
 
-    /// Lato Black (900) — Airport 2 caps.
+    /// Lato Black (900) — Transit 2 caps.
     func testLatoBlackResolves() {
         XCTAssertNotNil(
             PlatformFont(name: "Lato-Black", size: 11),

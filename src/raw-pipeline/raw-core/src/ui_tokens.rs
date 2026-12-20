@@ -24,9 +24,9 @@
 // Colors
 // -------------------------------------------------------------------------
 //
-// Every colour with an Airport counterpart takes the Airport dark theme's
-// value (`crate::airport_tokens`), so the Maple UI components wear Airport
-// without each call site moving; `colours_follow_the_airport_dark_theme`
+// Every colour with a Transit counterpart takes the Transit dark theme's
+// value (`crate::transit_tokens`), so the Maple UI components wear Transit
+// without each call site moving; `colours_follow_the_transit_dark_theme`
 // pins the pairs.
 
 /// A single UI color token. `value` is the literal string emitted to all
@@ -378,9 +378,9 @@ mod tests {
             .unwrap_or_else(|| panic!("no colour token `{name}`"))
     }
 
-    fn airport_ink(step: &str) -> String {
-        let dark = &crate::airport_tokens::AIRPORT_THEMES[0];
-        let alpha = crate::airport_tokens::AIRPORT_INK_STEPS
+    fn transit_ink(step: &str) -> String {
+        let dark = &crate::transit_tokens::TRANSIT_THEMES[0];
+        let alpha = crate::transit_tokens::TRANSIT_INK_STEPS
             .iter()
             .find(|(name, _)| *name == step)
             .map(|(_, alpha)| *alpha)
@@ -395,8 +395,8 @@ mod tests {
     }
 
     #[test]
-    fn colours_follow_the_airport_dark_theme() {
-        let dark = &crate::airport_tokens::AIRPORT_THEMES[0];
+    fn colours_follow_the_transit_dark_theme() {
+        let dark = &crate::transit_tokens::TRANSIT_THEMES[0];
         assert_eq!(dark.name, "dark");
         let pairs = [
             ("bg", dark.base),
@@ -407,15 +407,15 @@ mod tests {
             ("image_canvas", dark.photo),
             ("text_main", dark.ink),
             ("border", dark.line),
-            ("primary", crate::airport_tokens::AIRPORT_MARKER),
+            ("primary", crate::transit_tokens::TRANSIT_MARKER),
             ("warn", dark.changed),
             ("success_text", dark.done),
         ];
         for (name, expected) in pairs {
             assert_eq!(value_of(name), expected, "{name}");
         }
-        assert_eq!(value_of("text_muted"), airport_ink("ink_3"));
-        assert_eq!(value_of("border_hi"), airport_ink("ink_4"));
+        assert_eq!(value_of("text_muted"), transit_ink("ink_3"));
+        assert_eq!(value_of("border_hi"), transit_ink("ink_4"));
     }
 
     #[test]

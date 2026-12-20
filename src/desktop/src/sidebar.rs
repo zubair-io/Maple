@@ -1,4 +1,4 @@
-//! The sidebar of the Airport browse design: a PHOTOS heading over the folders the user
+//! The sidebar of the Transit browse design: a PHOTOS heading over the folders the user
 //! added, each opening onto its subfolders, the open folder as a filled rounded row, and
 //! a SETTINGS row at the foot of the list. The design's Timeline, Maps and Photo Library
 //! rows have nothing behind them on this platform, so they are not drawn.

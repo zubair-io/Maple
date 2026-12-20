@@ -116,7 +116,7 @@
     },
     {
       "id": "11-photo-full",
-      "title": "Photo full screen (Airport 5.4 Preview)",
+      "title": "Photo full screen (Transit 5.4 Preview)",
       "forms": ["desktop", "tablet", "phone"],
       "design": ["setView({t:'folder',id:'lisbon'})", "js:enterFull({k:'photo',id:'0017'})"],
       "app": { "folder": "Studio/2026/Lisbon in March", "open": "DSCF4127" }

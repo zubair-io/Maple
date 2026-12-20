@@ -1,4 +1,4 @@
-//! The bar along the foot of the Browse window in the Airport design: the sidebar toggle,
+//! The bar along the foot of the Browse window in the Transit design: the sidebar toggle,
 //! then the open folder underlined in maple.
 use gpui::{accesskit::Role, div, prelude::*, px, Context, SharedString};
 
@@ -43,7 +43,7 @@ impl Browser {
                     .role(Role::Button)
                     .aria_label(toggle)
                     .aria_expanded(self.sidebar_visible)
-                    .h(px(f32::from(raw_core::airport_tokens::AIRPORT_TARGET)))
+                    .h(px(f32::from(raw_core::transit_tokens::TRANSIT_TARGET)))
                     .flex()
                     .items_center()
                     .gap(px(theme::space(1)))

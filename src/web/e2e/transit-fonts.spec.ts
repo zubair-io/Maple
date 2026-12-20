@@ -4,7 +4,7 @@ import path from 'node:path';
 import { compileString } from 'sass';
 
 const web = path.resolve(__dirname, '..');
-const css = compileString('@use "fonts"; @use "generated/airport-tokens";', {
+const css = compileString('@use "fonts"; @use "generated/transit-tokens";', {
   loadPaths: [path.join(web, 'projects/maple-ui/src/lib')],
 }).css;
 
@@ -18,12 +18,12 @@ const samples = [
   { text: 'NEEDS YOU', role: 'caps', font: 'Lato-Black.woff2' },
 ];
 
-test('Airport type keeps reference advances when warm and row geometry through a font outage and reload', async ({
+test('Transit type keeps reference advances when warm and row geometry through a font outage and reload', async ({
   page,
 }) => {
   let available = false;
   const blocked = new Set<string>();
-  await page.route('https://airport.test/**', async (route) => {
+  await page.route('https://transit.test/**', async (route) => {
     const url = new URL(route.request().url());
     if (url.pathname.startsWith('/assets/fonts/')) {
       if (!available) {
@@ -42,7 +42,7 @@ test('Airport type keeps reference advances when warm and row geometry through a
     const rows = samples
       .map(
         ({ text, role, weight }) =>
-          `<div style="font:var(--airport-${role}-font);${weight ? 'font-weight:' + weight : ''}"><span>${text}</span></div>`,
+          `<div style="font:var(--transit-${role}-font);${weight ? 'font-weight:' + weight : ''}"><span>${text}</span></div>`,
       )
       .join('');
     await route.fulfill({
@@ -51,25 +51,25 @@ test('Airport type keeps reference advances when warm and row geometry through a
     });
   });
 
-  await page.goto('https://airport.test/');
+  await page.goto('https://transit.test/');
   const rows = page.locator('body > div > span');
   expect(await rows.first().evaluate((el) => getComputedStyle(el).fontFamily)).toMatch(
     /^["']?Lato["']?,/,
   );
-  const selectAirport = () =>
+  const selectTransit = () =>
     page.evaluate(async () => {
       document.documentElement.style.setProperty(
-        '--airport-sans-family',
-        'var(--airport-reference-sans)',
+        '--transit-sans-family',
+        'var(--transit-reference-sans)',
       );
       document.body.getBoundingClientRect();
       return Promise.allSettled(
-        [300, 400, 700, 900].map((weight) => document.fonts.load(weight + ' 16px "Airport Lato"')),
+        [300, 400, 700, 900].map((weight) => document.fonts.load(weight + ' 16px "Transit Lato"')),
       ).then((states) =>
         states.every((state) => state.status === 'fulfilled' && state.value.length > 0),
       );
     });
-  expect(await selectAirport()).toBe(false);
+  expect(await selectTransit()).toBe(false);
   expect(blocked.size).toBe(4);
   const geometry = () =>
     rows.evaluateAll((els) =>
@@ -81,7 +81,7 @@ test('Airport type keeps reference advances when warm and row geometry through a
   const cold = await geometry();
   available = true;
   await page.reload();
-  expect(await selectAirport()).toBe(true);
+  expect(await selectTransit()).toBe(true);
   await page.evaluate(() => document.fonts.ready.then(() => true));
   const warm = await geometry();
   const referenceWidths = await rows.evaluateAll(async (els, samples) => {

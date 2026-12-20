@@ -1,4 +1,4 @@
-//! The editor's More menu, in the order of the Airport design: compare, redo, presets,
+//! The editor's More menu, in the order of the Transit design: compare, redo, presets,
 //! photo info, export and scopes, then the zoom commands, then Reset All.
 use gpui::{div, prelude::*, px, AnyElement, Context};
 

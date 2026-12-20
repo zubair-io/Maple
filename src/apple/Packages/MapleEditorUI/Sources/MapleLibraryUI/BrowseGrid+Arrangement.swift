@@ -130,9 +130,9 @@ extension BrowseGrid {
 
   private static func columns(for size: BrowseArrangement.TileSize) -> ColumnStrategy {
     switch size {
-    case .small: .adaptive(min: AirportTokens.space[6] * 3, spacing: 2)
-    case .medium: .adaptive(min: AirportTokens.space[7] * 3, spacing: 2)
-    case .large: .adaptive(min: AirportTokens.space[8] * 3, spacing: 2)
+    case .small: .adaptive(min: TransitTokens.space[6] * 3, spacing: 2)
+    case .medium: .adaptive(min: TransitTokens.space[7] * 3, spacing: 2)
+    case .large: .adaptive(min: TransitTokens.space[8] * 3, spacing: 2)
     }
   }
 
@@ -218,23 +218,23 @@ struct BrowseSectionHeader: View {
 
   var body: some View {
     Button(action: toggle) {
-      HStack(spacing: AirportTokens.space[2]) {
+      HStack(spacing: TransitTokens.space[2]) {
         MuiIcon(name: isFolded ? "chevron_right" : "expand_more", size: .xs)
           .foregroundStyle(MuiTokens.textMuted)
         Text(section.title)
-          .font(MuiTokens.airportFont(AirportTokens.Typography.body))
+          .font(MuiTokens.transitFont(TransitTokens.Typography.body))
           .fontWeight(.bold)
           .foregroundStyle(MuiTokens.textMain)
         Text(section.detail)
-          .font(MuiTokens.airportFont(AirportTokens.Typography.callout))
+          .font(MuiTokens.transitFont(TransitTokens.Typography.callout))
           .foregroundStyle(MuiTokens.textMuted)
         Spacer(minLength: 0)
       }
-      .frame(minHeight: AirportTokens.target)
+      .frame(minHeight: TransitTokens.target)
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
-    .padding(.top, AirportTokens.space[2])
+    .padding(.top, TransitTokens.space[2])
     .accessibilityLabel("\(section.title), \(section.detail)")
     .accessibilityValue(isFolded ? "Folded" : "Open")
     .accessibilityHint(isFolded ? "Shows these photos" : "Hides these photos")

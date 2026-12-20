@@ -1,12 +1,12 @@
-//! Airport 2 design tokens: the one design system Maple and the new Just
-//! Maple client share (docs/design/airport/README.md).
+//! Transit 2 design tokens: the one design system Maple and the new Just
+//! Maple client share (docs/design/transit/README.md).
 //!
 //! Values come from the One app prototype of 27 November 2026 and match
-//! `Airport 2.sketch`. `tools/codegen.sh` emits them to Swift (MapleUI),
+//! `Transit 2.sketch`. `tools/codegen.sh` emits them to Swift (MapleUI),
 //! TypeScript and SCSS custom properties. The older `ui_tokens` set stays
-//! as it is until each screen moves to Airport.
+//! as it is until each screen moves to Transit.
 
-pub struct AirportTheme {
+pub struct TransitTheme {
     pub name: &'static str,
     pub base: &'static str,
     pub side: &'static str,
@@ -25,9 +25,9 @@ pub struct AirportTheme {
 }
 
 /// Dark is the default: Maple's own warm-stone palette. Its ink is Maple's
-/// editor text colour, so moving Maple onto Airport does not dim it.
-pub const AIRPORT_THEMES: &[AirportTheme] = &[
-    AirportTheme {
+/// editor text colour, so moving Maple onto Transit does not dim it.
+pub const TRANSIT_THEMES: &[TransitTheme] = &[
+    TransitTheme {
         name: "dark",
         base: "#1c1917",
         side: "#211e1b",
@@ -44,7 +44,7 @@ pub const AIRPORT_THEMES: &[AirportTheme] = &[
         done: "#4fb37a",
         shadow: "0 16px 40px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.07)",
     },
-    AirportTheme {
+    TransitTheme {
         name: "light",
         base: "#ececec",
         side: "#e4e4e4",
@@ -64,29 +64,29 @@ pub const AIRPORT_THEMES: &[AirportTheme] = &[
 ];
 
 /// Selection ring, focus ring and the current filmstrip frame, in both themes.
-pub const AIRPORT_MARKER: &str = "#c4493a";
+pub const TRANSIT_MARKER: &str = "#c4493a";
 
 /// Dims what sits behind a dialog or sheet, in both themes.
-pub const AIRPORT_SCRIM: &str = "rgba(0, 0, 0, 0.5)";
+pub const TRANSIT_SCRIM: &str = "rgba(0, 0, 0, 0.5)";
 
 /// Badges, HUDs and notices drawn over the photo: a translucent dark plate
 /// with a hairline edge and light ink, the same in both themes, because a
 /// solid panel would take the photo's room.
-pub const AIRPORT_OVER_PHOTO: &[(&str, &str)] = &[
+pub const TRANSIT_OVER_PHOTO: &[(&str, &str)] = &[
     ("plate", "rgba(0, 0, 0, 0.6)"),
     ("edge", "rgba(255, 255, 255, 0.15)"),
     ("ink", "#f2efe9"),
 ];
 
 /// One ink, four strengths. ink.4 is for disabled text and decoration only.
-pub const AIRPORT_INK_STEPS: &[(&str, f64)] = &[
+pub const TRANSIT_INK_STEPS: &[(&str, f64)] = &[
     ("ink_1", 1.0),
     ("ink_2", 0.76),
     ("ink_3", 0.64),
     ("ink_4", 0.32),
 ];
 
-pub struct AirportTypeRole {
+pub struct TransitTypeRole {
     pub name: &'static str,
     pub family: &'static str,
     pub weight: u16,
@@ -104,8 +104,8 @@ const fn role(
     size: u16,
     line_height: u16,
     tracking: f64,
-) -> AirportTypeRole {
-    AirportTypeRole {
+) -> TransitTypeRole {
+    TransitTypeRole {
         name,
         family,
         weight,
@@ -116,7 +116,7 @@ const fn role(
     }
 }
 
-pub const AIRPORT_TYPE: &[AirportTypeRole] = &[
+pub const TRANSIT_TYPE: &[TransitTypeRole] = &[
     role("display", "Lato", 300, 64, 68, -0.015),
     role("display_s", "Lato", 300, 40, 44, -0.01),
     role("title", "Lato", 300, 28, 34, 0.0),
@@ -125,21 +125,21 @@ pub const AIRPORT_TYPE: &[AirportTypeRole] = &[
     role("callout", "Lato", 400, 15, 21, 0.0),
     role("label", "Lato", 700, 13, 16, 0.0),
     role("caption", "Lato", 400, 13, 18, 0.0),
-    AirportTypeRole {
+    TransitTypeRole {
         uppercase: true,
         ..role("caps", "Lato", 900, 11, 14, 0.12)
     },
     role("value", "JetBrains Mono", 500, 13, 16, 0.0),
 ];
 
-pub const AIRPORT_SPACE: &[u16] = &[4, 8, 12, 16, 24, 32, 48, 64, 96];
+pub const TRANSIT_SPACE: &[u16] = &[4, 8, 12, 16, 24, 32, 48, 64, 96];
 
-pub const AIRPORT_RADIUS: &[(&str, u16)] =
+pub const TRANSIT_RADIUS: &[(&str, u16)] =
     &[("photo", 0), ("control", 8), ("panel", 14), ("pill", 999)];
 
-pub const AIRPORT_TARGET: u16 = 44;
+pub const TRANSIT_TARGET: u16 = 44;
 
-pub const AIRPORT_MOTION: &[(&str, u32, &str)] = &[
+pub const TRANSIT_MOTION: &[(&str, u32, &str)] = &[
     ("tick", 90, "cubic-bezier(0.2, 0, 0, 1)"),
     ("move", 220, "cubic-bezier(0.2, 0, 0, 1)"),
     ("travel", 360, "cubic-bezier(0.3, 0, 0, 1)"),
@@ -148,7 +148,7 @@ pub const AIRPORT_MOTION: &[(&str, u32, &str)] = &[
 
 /// Panorama widths in points: the folder list, one grid column and its gap,
 /// the gap between cards, then each kind of card.
-pub const AIRPORT_PANORAMA: &[(&str, u16)] = &[
+pub const TRANSIT_PANORAMA: &[(&str, u16)] = &[
     ("folder_list", 252),
     ("grid_column", 166),
     ("grid_gap", 2),
@@ -164,7 +164,7 @@ pub const AIRPORT_PANORAMA: &[(&str, u16)] = &[
 /// Editor chrome in points, as the Mac editor lays it out: the adjustments panel and
 /// tool dock floating over the canvas on the right, the header capsules with the
 /// histogram in the centre, and the filmstrip rail on the left.
-pub const AIRPORT_EDITOR: &[(&str, u16)] = &[
+pub const TRANSIT_EDITOR: &[(&str, u16)] = &[
     ("panel_width", 320),
     ("panel_row_inset", 14),
     ("dock_width", 64),
@@ -186,20 +186,20 @@ pub const AIRPORT_EDITOR: &[(&str, u16)] = &[
 ];
 
 /// How opaque the editor's floating glass is: the base colour at this strength.
-pub const AIRPORT_EDITOR_GLASS: f64 = 0.72;
+pub const TRANSIT_EDITOR_GLASS: f64 = 0.72;
 
 /// The editor header's histogram curves: the platform's dark-mode red, green and
-/// blue, each stroked at `AIRPORT_HISTOGRAM_STRENGTH`, as the Mac's MiniHistogram draws.
-pub const AIRPORT_HISTOGRAM: &[(&str, &str)] = &[
+/// blue, each stroked at `TRANSIT_HISTOGRAM_STRENGTH`, as the Mac's MiniHistogram draws.
+pub const TRANSIT_HISTOGRAM: &[(&str, &str)] = &[
     ("red", "#ff453a"),
     ("green", "#32d74b"),
     ("blue", "#0a84ff"),
 ];
 
-pub const AIRPORT_HISTOGRAM_STRENGTH: f64 = 0.7;
+pub const TRANSIT_HISTOGRAM_STRENGTH: f64 = 0.7;
 
 /// The HSL mixer's band swatches, in `stages::hsl::HUE_CENTERS_DEG` order.
-pub const AIRPORT_HSL_BANDS: &[(&str, &str)] = &[
+pub const TRANSIT_HSL_BANDS: &[(&str, &str)] = &[
     ("red", "#c4493a"),
     ("orange", "#e8a33d"),
     ("yellow", "#e3d24a"),
@@ -212,19 +212,19 @@ pub const AIRPORT_HSL_BANDS: &[(&str, &str)] = &[
 
 /// Colour grading's tonal zone weights strip: the platform's dark-mode cyan, orange and
 /// yellow for the shadow, midtone and highlight curves, edge lines and handles. The
-/// curves are stroked at `AIRPORT_GRADE_ZONE_STRENGTH`; the Mac draws its highlight
+/// curves are stroked at `TRANSIT_GRADE_ZONE_STRENGTH`; the Mac draws its highlight
 /// curve a touch stronger, at 0.90.
-pub const AIRPORT_GRADE_ZONES: &[(&str, &str)] = &[
+pub const TRANSIT_GRADE_ZONES: &[(&str, &str)] = &[
     ("shadows", "#64d2ff"),
     ("midtones", "#ff9f0a"),
     ("highlights", "#ffd60a"),
 ];
 
-pub const AIRPORT_GRADE_ZONE_STRENGTH: f64 = 0.85;
+pub const TRANSIT_GRADE_ZONE_STRENGTH: f64 = 0.85;
 
 /// The tone curve plot's red, green and blue channel strokes, as the Mac's ProTokens
 /// curve colours; the Luma (Master) curve takes the theme's accent.
-pub const AIRPORT_TONE_CURVE: &[(&str, &str)] = &[
+pub const TRANSIT_TONE_CURVE: &[(&str, &str)] = &[
     ("red", "#d1584a"),
     ("green", "#5aa361"),
     ("blue", "#4f7fc4"),
@@ -263,7 +263,7 @@ mod tests {
 
     #[test]
     fn every_colour_is_a_lowercase_six_digit_hex() {
-        for t in AIRPORT_THEMES {
+        for t in TRANSIT_THEMES {
             for v in [
                 t.base,
                 t.side,
@@ -278,7 +278,7 @@ mod tests {
                 t.active,
                 t.changed,
                 t.done,
-                AIRPORT_MARKER,
+                TRANSIT_MARKER,
             ] {
                 assert!(v.len() == 7 && v.starts_with('#'), "{v}");
                 assert_eq!(v, v.to_lowercase(), "{v}");
@@ -288,32 +288,32 @@ mod tests {
 
     #[test]
     fn histogram_curves_are_lowercase_hex() {
-        for (_, v) in AIRPORT_HISTOGRAM {
+        for (_, v) in TRANSIT_HISTOGRAM {
             assert!(
                 v.len() == 7 && v.starts_with('#') && *v == v.to_lowercase(),
                 "{v}"
             );
         }
-        assert!((0.0..=1.0).contains(&AIRPORT_HISTOGRAM_STRENGTH));
+        assert!((0.0..=1.0).contains(&TRANSIT_HISTOGRAM_STRENGTH));
     }
 
     #[test]
     fn grade_zones_are_lowercase_hex() {
-        assert_eq!(AIRPORT_GRADE_ZONES.len(), 3);
-        for (_, v) in AIRPORT_GRADE_ZONES {
+        assert_eq!(TRANSIT_GRADE_ZONES.len(), 3);
+        for (_, v) in TRANSIT_GRADE_ZONES {
             assert!(
                 v.len() == 7 && v.starts_with('#') && *v == v.to_lowercase(),
                 "{v}"
             );
         }
-        assert!((0.0..=1.0).contains(&AIRPORT_GRADE_ZONE_STRENGTH));
+        assert!((0.0..=1.0).contains(&TRANSIT_GRADE_ZONE_STRENGTH));
     }
 
     #[test]
     fn tone_curve_channels_are_lowercase_hex() {
-        let names: Vec<&str> = AIRPORT_TONE_CURVE.iter().map(|(name, _)| *name).collect();
+        let names: Vec<&str> = TRANSIT_TONE_CURVE.iter().map(|(name, _)| *name).collect();
         assert_eq!(names, ["red", "green", "blue"]);
-        for (_, v) in AIRPORT_TONE_CURVE {
+        for (_, v) in TRANSIT_TONE_CURVE {
             assert!(
                 v.len() == 7 && v.starts_with('#') && *v == v.to_lowercase(),
                 "{v}"
@@ -324,10 +324,10 @@ mod tests {
     #[test]
     fn hsl_bands_follow_the_stage_and_are_lowercase_hex() {
         assert_eq!(
-            AIRPORT_HSL_BANDS.len(),
+            TRANSIT_HSL_BANDS.len(),
             crate::stages::hsl::HUE_CENTERS_DEG.len()
         );
-        for (_, v) in AIRPORT_HSL_BANDS {
+        for (_, v) in TRANSIT_HSL_BANDS {
             assert!(
                 v.len() == 7 && v.starts_with('#') && *v == v.to_lowercase(),
                 "{v}"
@@ -337,9 +337,9 @@ mod tests {
 
     #[test]
     fn readable_ink_steps_pass_aa_on_every_surface() {
-        for t in AIRPORT_THEMES {
+        for t in TRANSIT_THEMES {
             for surface in [t.base, t.side, t.raised, t.float, t.selected] {
-                for &(step, alpha) in &AIRPORT_INK_STEPS[..3] {
+                for &(step, alpha) in &TRANSIT_INK_STEPS[..3] {
                     let ratio = contrast(over(rgb(t.ink), rgb(surface), alpha), rgb(surface));
                     assert!(ratio >= 4.5, "{} {step} on {surface}: {ratio:.2}", t.name);
                 }
@@ -349,7 +349,7 @@ mod tests {
 
     #[test]
     fn state_colours_pass_aa_as_text_on_the_base() {
-        for t in AIRPORT_THEMES {
+        for t in TRANSIT_THEMES {
             for state in [t.active, t.changed, t.done] {
                 let ratio = contrast(rgb(state), rgb(t.base));
                 assert!(ratio >= 4.5, "{} {state}: {ratio:.2}", t.name);
@@ -358,7 +358,7 @@ mod tests {
     }
 
     fn over_photo(name: &str) -> &'static str {
-        AIRPORT_OVER_PHOTO
+        TRANSIT_OVER_PHOTO
             .iter()
             .find(|(n, _)| *n == name)
             .map(|(_, v)| *v)
@@ -378,20 +378,20 @@ mod tests {
 
     #[test]
     fn names_are_unique_and_dark_comes_first() {
-        assert_eq!(AIRPORT_THEMES[0].name, "dark");
-        let mut names: Vec<&str> = AIRPORT_TYPE.iter().map(|r| r.name).collect();
+        assert_eq!(TRANSIT_THEMES[0].name, "dark");
+        let mut names: Vec<&str> = TRANSIT_TYPE.iter().map(|r| r.name).collect();
         names.sort_unstable();
         names.dedup();
-        assert_eq!(names.len(), AIRPORT_TYPE.len());
+        assert_eq!(names.len(), TRANSIT_TYPE.len());
     }
 
     #[test]
     fn display_roles_use_light_never_thin() {
-        assert!(AIRPORT_TYPE.iter().all(|r| r.weight >= 300));
+        assert!(TRANSIT_TYPE.iter().all(|r| r.weight >= 300));
     }
 
     #[test]
     fn space_scale_rises() {
-        assert!(AIRPORT_SPACE.windows(2).all(|w| w[0] < w[1]));
+        assert!(TRANSIT_SPACE.windows(2).all(|w| w[0] < w[1]));
     }
 }

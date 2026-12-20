@@ -1,11 +1,11 @@
-//! Airport 2 colours, read from raw-core's single source.
+//! Transit 2 colours, read from raw-core's single source.
 
 #[allow(dead_code)]
-mod airport_tokens {
-    include!(concat!(env!("OUT_DIR"), "/airport_tokens.rs"));
+mod transit_tokens {
+    include!(concat!(env!("OUT_DIR"), "/transit_tokens.rs"));
 }
 
-use airport_tokens::{AIRPORT_MARKER, AIRPORT_THEMES};
+use transit_tokens::{TRANSIT_MARKER, TRANSIT_THEMES};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GridColours {
@@ -19,12 +19,12 @@ impl GridColours {
     /// Dark theme, as straight sRGB-encoded components.
     #[must_use]
     pub fn dark() -> Self {
-        let dark = &AIRPORT_THEMES[0];
+        let dark = &TRANSIT_THEMES[0];
         Self {
             background: hex(dark.base),
             placeholder: hex(dark.raised),
             failed: hex(dark.selected),
-            selection: hex(AIRPORT_MARKER),
+            selection: hex(TRANSIT_MARKER),
         }
     }
 
@@ -43,7 +43,7 @@ impl GridColours {
 /// The dark theme as CSS custom properties, for a host page's own chrome.
 #[must_use]
 pub fn css_variables() -> String {
-    let dark = &AIRPORT_THEMES[0];
+    let dark = &TRANSIT_THEMES[0];
     [
         ("base", dark.base),
         ("side", dark.side),
@@ -53,10 +53,10 @@ pub fn css_variables() -> String {
         ("ink", dark.ink),
         ("button", dark.button),
         ("on-button", dark.on_button),
-        ("marker", AIRPORT_MARKER),
+        ("marker", TRANSIT_MARKER),
     ]
     .iter()
-    .map(|(name, value)| format!("--airport-{name}:{value};"))
+    .map(|(name, value)| format!("--transit-{name}:{value};"))
     .collect()
 }
 
@@ -87,7 +87,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn reads_airport_hex() {
+    fn reads_transit_hex() {
         assert_eq!(hex("#ff0080"), [1.0, 0.0, 128.0 / 255.0, 1.0]);
         let colours = GridColours::dark();
         assert!(colours.background[0] < 0.2);

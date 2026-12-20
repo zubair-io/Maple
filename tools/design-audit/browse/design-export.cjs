@@ -1,4 +1,4 @@
-// Renders the Airport "browsing folders" prototype into one PNG per screen and
+// Renders the Transit "browsing folders" prototype into one PNG per screen and
 // form factor, and writes the prototype's photo data as fixture.json, so the
 // app captures and the design references come from the same source.
 //

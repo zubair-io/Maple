@@ -1,4 +1,4 @@
-//! Inspect: the Airport design's panel beside the grid. With it open a click selects
+//! Inspect: the Transit design's panel beside the grid. With it open a click selects
 //! photos instead of opening them, and the panel shows what is selected: one photo's
 //! facts, or the totals of several, with the rating and flag controls for all of them.
 use std::{collections::BTreeSet, path::PathBuf};

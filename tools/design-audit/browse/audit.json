@@ -1,5 +1,5 @@
 {
-  "headline": "Maple's browse screens against the Airport design",
+  "headline": "Maple's browse screens against the Transit design",
   "lede": "Each screen of the \"browsing folders\" design beside the same screen in the app, opened on the design's own photos (the Lisbon in March shoot). The distance is a rough pixel score from 0 (identical) to 1; the list under each screen is the hand audit, and it is what decides the status.",
   "updated": "2026-12-19",
   "platforms": {
@@ -201,7 +201,7 @@
           "status": "close",
           "differences": [
             {
-              "what": "Airport 5.4 replaced this screen's design (Sketch page 7, Maple only, Viewer). The photo fills the window, uncropped, with only a round Close at the top right. A bar lies over its foot on a dark gradient: the title in Lato Light 40 with a mono camera line, the folder's filmstrip with a tall white-ringed current frame, five stars and a white Edit pill. The app had a floating header (back, filename, Edit, Info), a filmstrip rail down the left and the Info inspector open on the right.",
+              "what": "Transit 5.4 replaced this screen's design (Sketch page 7, Maple only, Viewer). The photo fills the window, uncropped, with only a round Close at the top right. A bar lies over its foot on a dark gradient: the title in Lato Light 40 with a mono camera line, the folder's filmstrip with a tall white-ringed current frame, five stars and a white Edit pill. The app had a floating header (back, filename, Edit, Info), a filmstrip rail down the left and the Info inspector open on the right.",
               "status": "fixed",
               "note": "Run 11 (#6749, PR 6751): the Mac Preview now draws the 5.4 bar. Return opens the editor, Escape closes, ⌘I opens Info, which starts closed."
             },

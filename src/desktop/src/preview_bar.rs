@@ -1,4 +1,4 @@
-//! The bar over the foot of the full-screen photo, as Airport 5.4 draws it: the photo's
+//! The bar over the foot of the full-screen photo, as Transit 5.4 draws it: the photo's
 //! name over one line of camera facts, the filmstrip, then the stars and Edit.
 use gpui::{
     accesskit::Role, div, linear_color_stop, linear_gradient, prelude::*, px, relative, AnyElement,

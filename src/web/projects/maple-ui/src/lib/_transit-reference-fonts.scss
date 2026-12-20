@@ -3,8 +3,8 @@
 @use 'sass:math';
 
 :root {
-  --airport-reference-sans:
-    'Airport Lato', 'Airport Lato Fallback', -apple-system, 'Helvetica Neue', sans-serif;
+  --transit-reference-sans:
+    'Transit Lato', 'Transit Lato Fallback', -apple-system, 'Helvetica Neue', sans-serif;
 }
 
 // Fallback scales compare advances of the bundled Lato and Arial faces at
@@ -16,7 +16,7 @@
   (700, 'Bold', 94.28%), (900, 'Black', 95.89%)
 {
   @font-face {
-    font-family: 'Airport Lato';
+    font-family: 'Transit Lato';
     font-style: normal;
     font-weight: $weight;
     font-display: swap;
@@ -24,7 +24,7 @@
   }
 
   @font-face {
-    font-family: 'Airport Lato Fallback';
+    font-family: 'Transit Lato Fallback';
     font-style: normal;
     font-weight: $weight;
     @if $weight >= 700 {

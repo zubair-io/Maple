@@ -1,6 +1,6 @@
-# Airport token gaps
+# Transit token gaps
 
-Facts for deciding the Airport values on Apple. Nothing here is a recommendation. The Airport design system itself is described in [airport/README.md](airport/README.md).
+Facts for deciding the Transit values on Apple. Nothing here is a recommendation. The Transit design system itself is described in [transit/README.md](transit/README.md).
 
 The Apple app reads colour from three places today:
 
@@ -8,7 +8,7 @@ The Apple app reads colour from three places today:
 - **The Pro palette** (`ProTokens`, `ProGlass`, `ProMotion` in `MapleTheme/ProTokens.swift`), written by hand. The editor uses it.
 - **Values stated in a view.** `tools/check_ui_tokens.py` counts the colours; this page lists the values that came up when the editor's views became shared components (#6309).
 
-A fourth set exists and no view reads it yet: the generated **Airport tokens** (`AirportTokens`, from `raw-core`'s `airport_tokens.rs`). Its values are listed in the last section.
+A fourth set exists and no view reads it yet: the generated **Transit tokens** (`TransitTokens`, from `raw-core`'s `transit_tokens.rs`). Its values are listed in the last section.
 
 "Nearest" for a colour means the smallest straight-line distance between the two colours' sRGB values, 0 to 441. For a size or a font it is the token a reader would reach for in that place.
 
@@ -63,9 +63,9 @@ Sizes that belong to one component and have no token of their kind (the colour w
 
 ### Colours
 
-Nearest is by sRGB distance, against the 17 generated colour tokens and against the 13 colours of the generated Airport dark theme.
+Nearest is by sRGB distance, against the 17 generated colour tokens and against the 13 colours of the generated Transit dark theme.
 
-| Pro static             | Value     | Nearest generated token | Its value | Distance | Nearest Airport dark | Its value | Distance |
+| Pro static             | Value     | Nearest generated token | Its value | Distance | Nearest Transit dark | Its value | Distance |
 | ---------------------- | --------- | ----------------------- | --------- | -------- | -------------------- | --------- | -------- |
 | `ProTokens.bg`         | `#15130F` | `image-canvas`          | `#141210` | 2        | `photo`              | `#141210` | 2        |
 | `ProTokens.canvasAlt`  | `#08070A` | `image-canvas`          | `#141210` | 17       | `photo`              | `#141210` | 17       |
@@ -138,9 +138,9 @@ The generated motion tokens, for reference:
 
 `ProMotion.groupCrossFade` and the generated `group-swap` are both 120 ms ease-in-out. No other Pro duration equals a generated one.
 
-## 3. The generated Airport tokens
+## 3. The generated Transit tokens
 
-`AirportTokens` is generated into `MapleUIAtoms/Generated/AirportTokens.swift` and no Apple view reads it today.
+`TransitTokens` is generated into `MapleUIAtoms/Generated/TransitTokens.swift` and no Apple view reads it today.
 
 | Role       | Dark      | Light     |
 | ---------- | --------- | --------- |
@@ -160,7 +160,7 @@ The generated motion tokens, for reference:
 
 `marker` is `#c4493a` in both themes, the same value as `primary` and `ProTokens.accent`. Views read it as `MuiTokens.marker`: the tone curve's focus rings and the preview rail's current frame do today. Ink is applied at four strengths: 1, 0.76, 0.64 and 0.32.
 
-Airport has no separate colours for secondary text: it draws `ink` at one of the four strengths. The distance columns in section 2 compare against Airport's solid colours only, so for the three text rows (`text`, `textMuted`, `textDim`) they say nothing useful. What dark `ink` (`#dddad8`) comes to at each strength, over the two surfaces text most often sits on:
+Transit has no separate colours for secondary text: it draws `ink` at one of the four strengths. The distance columns in section 2 compare against Transit's solid colours only, so for the three text rows (`text`, `textMuted`, `textDim`) they say nothing useful. What dark `ink` (`#dddad8`) comes to at each strength, over the two surfaces text most often sits on:
 
 | Ink strength | Over `base` `#1c1917` | Over `raised` `#262524` |
 | ------------ | --------------------- | ----------------------- |

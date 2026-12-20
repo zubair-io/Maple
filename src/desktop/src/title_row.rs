@@ -1,4 +1,4 @@
-//! The signpost over the grid, as the Airport browse design draws it: the folder's name,
+//! The signpost over the grid, as the Transit browse design draws it: the folder's name,
 //! what it holds, and the Add, Select, View and More buttons over a hairline. The menu
 //! bar's commands live under More; macOS also lists them in its own menu bar.
 use gpui::{
@@ -216,7 +216,7 @@ impl Browser {
         on_click: impl Fn(&ClickEvent, &mut Window, &mut gpui::App) + 'static,
     ) -> gpui::Stateful<gpui::Div> {
         let theme = &self.theme;
-        let target = f32::from(raw_core::airport_tokens::AIRPORT_TARGET);
+        let target = f32::from(raw_core::transit_tokens::TRANSIT_TARGET);
         div()
             .id(id)
             .role(Role::Button)
@@ -242,7 +242,7 @@ impl Browser {
 
     pub(crate) fn title_menu_button(&self, menu: TitleMenu, cx: &mut Context<Self>) -> AnyElement {
         let open = self.title_menu == Some(menu);
-        let target = f32::from(raw_core::airport_tokens::AIRPORT_TARGET);
+        let target = f32::from(raw_core::transit_tokens::TRANSIT_TARGET);
         div()
             .flex_none()
             .child(

@@ -1,4 +1,4 @@
-// PreviewBar.swift — Airport 5.4's viewer bar.
+// PreviewBar.swift — Transit 5.4's viewer bar.
 //
 // It lies over the foot of the photo on a dark gradient: the title in Lato
 // Light with the camera line under it, the folder's filmstrip with the current
@@ -25,7 +25,7 @@ struct PreviewBar: View {
   @State private var exifLine = ""
 
   private var layout: PreviewBarLayout { PreviewBarLayout(width: width, height: height) }
-  private var space: [CGFloat] { AirportTokens.space }
+  private var space: [CGFloat] { TransitTokens.space }
 
   var body: some View {
     Group {
@@ -101,7 +101,7 @@ struct PreviewBar: View {
         Text(exifLine)
           .font(PreviewBarLayout.cameraLineFont)
           .tracking(PreviewBarLayout.cameraLineTracking)
-          .foregroundStyle(MuiTokens.textMain.opacity(AirportTokens.ink2))
+          .foregroundStyle(MuiTokens.textMain.opacity(TransitTokens.ink2))
           .lineLimit(layout == .phone ? 2 : 1)
           .truncationMode(.tail)
           .accessibilityIdentifier("preview-camera-line")
@@ -161,7 +161,7 @@ private struct PreviewBarStars: View {
         } label: {
           MuiIcon(
             name: "star", size: .sm, filled: true,
-            color: MuiTokens.textMain.opacity(star <= stars ? 1 : AirportTokens.ink4)
+            color: MuiTokens.textMain.opacity(star <= stars ? 1 : TransitTokens.ink4)
           )
           .frame(width: starWidth, height: 44)
           .contentShape(Rectangle())
@@ -208,11 +208,11 @@ private struct PreviewBarStrip: View {
   /// frames and leaves the rest of the bar to the photo's gestures.
   private var framesWidth: CGFloat {
     let others = CGFloat(max(assets.count - 1, 0))
-    return currentSize.width + others * (size.width + AirportTokens.space[0])
+    return currentSize.width + others * (size.width + TransitTokens.space[0])
   }
 
   private var frames: some View {
-    LazyHStack(alignment: .bottom, spacing: AirportTokens.space[0]) {
+    LazyHStack(alignment: .bottom, spacing: TransitTokens.space[0]) {
       ForEach(assets) { item in
         frame(item, isCurrent: item.id == activeID)
       }
@@ -252,7 +252,7 @@ private struct PreviewBarStrip: View {
   }
 }
 
-/// Preview's top controls in Airport 5.4: a round Close at the top right,
+/// Preview's top controls in Transit 5.4: a round Close at the top right,
 /// with Play beside it for a Live Photo. Touch screens show Info there too;
 /// the Mac keeps the photo clear and opens Info with ⌘I.
 struct PreviewTopControls: View {
@@ -265,7 +265,7 @@ struct PreviewTopControls: View {
   var body: some View {
     #if os(macOS)
       buttons
-        .padding(AirportTokens.space[3])
+        .padding(TransitTokens.space[3])
         .frame(maxWidth: .infinity, alignment: .trailing)
         .background {
           Button("Photo information", action: onToggleInfo)
@@ -276,14 +276,14 @@ struct PreviewTopControls: View {
         }
     #else
       buttons
-        .padding(.horizontal, AirportTokens.space[3])
+        .padding(.horizontal, TransitTokens.space[3])
         .frame(maxWidth: .infinity, alignment: .trailing)
         .statusRowHeaderPlacement(surface: "preview")
     #endif
   }
 
   private var buttons: some View {
-    HStack(spacing: AirportTokens.space[1]) {
+    HStack(spacing: TransitTokens.space[1]) {
       if hasClip {
         roundButton(
           MuiIcon(name: playsMotionClip ? "stop" : "play_arrow", size: .sm),

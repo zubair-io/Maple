@@ -1,6 +1,6 @@
 //! GPUI leaves the macOS window's Metal layer untagged, so the compositor shows its
 //! pixels in the display's own gamut: on a Display P3 panel every sRGB photo and
-//! Airport colour comes out oversaturated. Everything the shell draws is sRGB
+//! Transit colour comes out oversaturated. Everything the shell draws is sRGB
 //! (decoded JPEG previews, raw-gpu's present pass, the design tokens), so the layer
 //! is tagged sRGB and the compositor matches it to the display, as AppKit does for
 //! the SwiftUI app.

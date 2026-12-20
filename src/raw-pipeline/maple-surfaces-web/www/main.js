@@ -1,4 +1,4 @@
-import init, { createGrid, airportCss } from './pkg/maple_surfaces_web.js';
+import init, { createGrid, transitCss } from './pkg/maple_surfaces_web.js';
 
 const RAW = new Set([
   'dng',
@@ -52,7 +52,7 @@ const selectionLine = $('selection');
 
 {
   await init();
-  document.documentElement.style.cssText += airportCss();
+  document.documentElement.style.cssText += transitCss();
 
   let grid;
   try {

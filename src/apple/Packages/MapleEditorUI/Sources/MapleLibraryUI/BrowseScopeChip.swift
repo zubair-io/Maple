@@ -12,21 +12,21 @@ struct BrowseScopeChip: View {
   /// Reloads the folder through the host once the scope changes.
   let reload: (URL) -> Void
   @State private var isOpen = false
-  private let quiet = MuiTokens.textMain.opacity(AirportTokens.ink3)
+  private let quiet = MuiTokens.textMain.opacity(TransitTokens.ink3)
 
   var body: some View {
     Button {
       isOpen = true
     } label: {
-      HStack(spacing: AirportTokens.space[0]) {
+      HStack(spacing: TransitTokens.space[0]) {
         MuiIcon(name: "folder", size: .xs).foregroundStyle(quiet)
         Text(BrowseScopeNames.chip(vm.searchScope))
         MuiIcon(name: "expand_more", size: .xs).foregroundStyle(quiet)
       }
-      .font(MuiTokens.airportFont(AirportTokens.Typography.callout))
+      .font(MuiTokens.transitFont(TransitTokens.Typography.callout))
       .foregroundStyle(MuiTokens.textMain)
-      .padding(.horizontal, AirportTokens.space[2])
-      .frame(minHeight: AirportTokens.target)
+      .padding(.horizontal, TransitTokens.space[2])
+      .frame(minHeight: TransitTokens.target)
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
@@ -55,17 +55,17 @@ private struct BrowseScopeMenu: View {
   var body: some View {
     VStack(alignment: .leading, spacing: 0) {
       Text("LOOK IN")
-        .font(MuiTokens.airportFont(AirportTokens.Typography.caps))
-        .tracking(AirportTokens.Typography.caps.tracking * AirportTokens.Typography.caps.size)
+        .font(MuiTokens.transitFont(TransitTokens.Typography.caps))
+        .tracking(TransitTokens.Typography.caps.tracking * TransitTokens.Typography.caps.size)
         .foregroundStyle(MuiTokens.textMuted)
-        .padding(.horizontal, AirportTokens.space[3])
-        .padding(.bottom, AirportTokens.space[1])
+        .padding(.horizontal, TransitTokens.space[3])
+        .padding(.bottom, TransitTokens.space[1])
       ForEach(vm.searchScopeChoices, id: \.self) { choice in
         entry(choice)
       }
     }
-    .padding(.vertical, AirportTokens.space[3])
-    .frame(minWidth: AirportTokens.space[7] * 4)
+    .padding(.vertical, TransitTokens.space[3])
+    .frame(minWidth: TransitTokens.space[7] * 4)
     .background(MuiTokens.surface)
   }
 
@@ -78,19 +78,19 @@ private struct BrowseScopeMenu: View {
     } label: {
       HStack {
         Text(name)
-          .font(MuiTokens.airportFont(AirportTokens.Typography.callout))
+          .font(MuiTokens.transitFont(TransitTokens.Typography.callout))
           .fontWeight(isCurrent ? .bold : .regular)
           .foregroundStyle(MuiTokens.textMain)
-        Spacer(minLength: AirportTokens.space[4])
+        Spacer(minLength: TransitTokens.space[4])
         Text(count.map(String.init) ?? "…")
-          .font(MuiTokens.airportFont(AirportTokens.Typography.caption))
-          .foregroundStyle(MuiTokens.textMain.opacity(AirportTokens.ink3))
+          .font(MuiTokens.transitFont(TransitTokens.Typography.caption))
+          .foregroundStyle(MuiTokens.textMain.opacity(TransitTokens.ink3))
           .monospacedDigit()
         Circle().fill(isCurrent ? MuiTokens.marker : .clear)
-          .frame(width: AirportTokens.space[1] - 2, height: AirportTokens.space[1] - 2)
+          .frame(width: TransitTokens.space[1] - 2, height: TransitTokens.space[1] - 2)
       }
-      .padding(.horizontal, AirportTokens.space[3])
-      .frame(minHeight: AirportTokens.target)
+      .padding(.horizontal, TransitTokens.space[3])
+      .frame(minHeight: TransitTokens.target)
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)

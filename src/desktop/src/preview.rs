@@ -1,4 +1,4 @@
-//! The photo view a grid click opens, laid out as the Airport design's full-screen
+//! The photo view a grid click opens, laid out as the Transit design's full-screen
 //! photo (5.4): the photo edge to edge, a Close circle at the top right, the bar over its
 //! foot (name, camera facts, filmstrip, stars, Edit), and the Info panel when asked for.
 use std::sync::Arc;
@@ -67,7 +67,7 @@ impl Viewer {
     }
 }
 
-/// The Mac's floating glass, from the Airport palette: base at 92 % with a line edge.
+/// The Mac's floating glass, from the Transit palette: base at 92 % with a line edge.
 pub(crate) fn floating(
     element: gpui::Stateful<gpui::Div>,
     theme: &Theme,

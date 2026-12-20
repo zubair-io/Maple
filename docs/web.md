@@ -45,7 +45,7 @@ The Vite harnesses under `e2e/` take all three aliases from `tsconfig.json` thro
 | `icons/`                                                                                                       | `MapleIconComponent`, the icon registry and the tool glyph shapes                                             |
 | `tokens.ts`, `motion.ts`, `layout-service.ts`                                                                  | Token and motion values for TypeScript, and the breakpoint service                                            |
 | `styles/`, `tokens.scss`, `pro-tokens.scss`, `motion.scss`, `safe-area.scss`, `base-chrome.scss`, `fonts.scss` | Tailwind theme, generated tokens, shared chrome classes                                                       |
-| `generated/`                                                                                                   | Codegen output from `raw-core`: `ui-tokens.ts`, `airport-tokens.ts` and their `.scss` partials                |
+| `generated/`                                                                                                   | Codegen output from `raw-core`: `ui-tokens.ts`, `transit-tokens.ts` and their `.scss` partials                |
 | `util/`                                                                                                        | Dependency-free helpers: typed local storage, IndexedDB open, error message, natural sort, filename extension |
 
 The font and brand files the styles refer to are still under `projects/maple-editor/src/assets/`.

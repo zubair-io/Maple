@@ -3,7 +3,7 @@ import MapleTheme
 import MapleUI
 import SwiftUI
 
-/// The Mac Browse filter row from the Airport browse design (#6699): a field
+/// The Mac Browse filter row from the Transit browse design (#6699): a field
 /// holding the query, then one chip per facet. A chip at rest is quiet text;
 /// a set chip is a pill with its value and a ×. The query string is the only
 /// state, so typing a token lights its chip and a chip writes its token.
@@ -28,16 +28,16 @@ struct BrowseFilterRow: View {
 
   var body: some View {
     let outcome = vm.queryOutcome(sessions: sessions)
-    VStack(alignment: .leading, spacing: AirportTokens.space[1]) {
-      HStack(spacing: AirportTokens.space[3]) {
+    VStack(alignment: .leading, spacing: TransitTokens.space[1]) {
+      HStack(spacing: TransitTokens.space[3]) {
         MuiSearchBar(value: $text, placeholder: "Filter \(placeName)", focus: $isFieldFocused)
-          .frame(width: AirportTokens.space[5] * 8)
+          .frame(width: TransitTokens.space[5] * 8)
           .overlay(alignment: .trailing) {
             if text.isEmpty {
               Text("⌘F")
-                .font(MuiTokens.airportFont(AirportTokens.Typography.value))
-                .foregroundStyle(MuiTokens.textMain.opacity(AirportTokens.ink3))
-                .padding(.trailing, AirportTokens.space[2])
+                .font(MuiTokens.transitFont(TransitTokens.Typography.value))
+                .foregroundStyle(MuiTokens.textMain.opacity(TransitTokens.ink3))
+                .padding(.trailing, TransitTokens.space[2])
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             }
@@ -54,7 +54,7 @@ struct BrowseFilterRow: View {
           BrowseScopeChip(
             vm: vm, placeName: placeName, readMetadata: readMetadata, reload: reload)
         }
-        Rectangle().fill(MuiTokens.border).frame(width: 1, height: AirportTokens.space[4])
+        Rectangle().fill(MuiTokens.border).frame(width: 1, height: TransitTokens.space[4])
         HStack(spacing: 0) {
           ForEach(BrowseQuery.Facet.allCases, id: \.self) { facet in
             chip(facet, outcome: outcome)
@@ -64,8 +64,8 @@ struct BrowseFilterRow: View {
       }
       status
     }
-    .padding(.horizontal, AirportTokens.space[5])
-    .padding(.vertical, AirportTokens.space[2])
+    .padding(.horizontal, TransitTokens.space[5])
+    .padding(.vertical, TransitTokens.space[2])
     .onAppear { text = vm.query }
     .onChange(of: vm.query) { _, query in
       if text != query { text = query }
@@ -86,7 +86,7 @@ struct BrowseFilterRow: View {
   private var status: some View {
     if !vm.query.isEmpty, vm.gridFilterLoading {
       Text("Filtering photos…")
-        .font(MuiTokens.airportFont(AirportTokens.Typography.callout))
+        .font(MuiTokens.transitFont(TransitTokens.Typography.callout))
         .foregroundStyle(MuiTokens.textMuted)
         .accessibilityIdentifier("grid-filter-loading")
     } else if let error = vm.gridFilterError {
@@ -95,7 +95,7 @@ struct BrowseFilterRow: View {
         Button("Retry") { Task { await loadFacts() } }
           .accessibilityIdentifier("grid-filter-retry")
       }
-      .font(MuiTokens.airportFont(AirportTokens.Typography.callout))
+      .font(MuiTokens.transitFont(TransitTokens.Typography.callout))
       .foregroundStyle(MuiTokens.textMuted)
       .accessibilityIdentifier("grid-filter-error")
     }
@@ -106,11 +106,11 @@ struct BrowseFilterRow: View {
     let isOpen = Binding(
       get: { openFacet == facet },
       set: { openFacet = $0 ? facet : nil })
-    return HStack(spacing: AirportTokens.space[1]) {
+    return HStack(spacing: TransitTokens.space[1]) {
       Button {
         openFacet = facet
       } label: {
-        HStack(spacing: AirportTokens.space[0]) {
+        HStack(spacing: TransitTokens.space[0]) {
           if let value {
             Text("\(BrowseFacetNames.title(facet)):")
               .foregroundStyle(MuiTokens.textMuted)
@@ -121,8 +121,8 @@ struct BrowseFilterRow: View {
             MuiIcon(name: "expand_more", size: .xs).foregroundStyle(MuiTokens.textMuted)
           }
         }
-        .font(MuiTokens.airportFont(AirportTokens.Typography.callout))
-        .frame(minHeight: AirportTokens.target)
+        .font(MuiTokens.transitFont(TransitTokens.Typography.callout))
+        .frame(minHeight: TransitTokens.target)
         .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
@@ -144,7 +144,7 @@ struct BrowseFilterRow: View {
           vm.setQueryFacet(facet, to: nil)
         } label: {
           MuiIcon(name: "close", size: .xs).foregroundStyle(MuiTokens.textMuted)
-            .frame(width: AirportTokens.space[4], height: AirportTokens.target)
+            .frame(width: TransitTokens.space[4], height: TransitTokens.target)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -152,11 +152,11 @@ struct BrowseFilterRow: View {
         .accessibilityIdentifier("browse-facet-\(facet.rawValue)-clear")
       }
     }
-    .padding(.horizontal, AirportTokens.space[3])
+    .padding(.horizontal, TransitTokens.space[3])
     .background {
       if value != nil {
         Capsule().strokeBorder(MuiTokens.primary, lineWidth: 1)
-          .padding(.vertical, AirportTokens.space[1] / 2 + AirportTokens.space[0])
+          .padding(.vertical, TransitTokens.space[1] / 2 + TransitTokens.space[0])
       }
     }
   }
@@ -188,16 +188,16 @@ private struct BrowseFacetMenu: View {
     let counts = vm.queryOutcome(sessions: sessions, withCounts: true).counts(of: facet)
     VStack(alignment: .leading, spacing: 0) {
       Text(BrowseFacetNames.title(facet).uppercased())
-        .font(MuiTokens.airportFont(AirportTokens.Typography.caps))
-        .tracking(AirportTokens.Typography.caps.tracking * AirportTokens.Typography.caps.size)
+        .font(MuiTokens.transitFont(TransitTokens.Typography.caps))
+        .tracking(TransitTokens.Typography.caps.tracking * TransitTokens.Typography.caps.size)
         .foregroundStyle(MuiTokens.textMuted)
-        .padding(.horizontal, AirportTokens.space[3])
-        .padding(.bottom, AirportTokens.space[1])
+        .padding(.horizontal, TransitTokens.space[3])
+        .padding(.bottom, TransitTokens.space[1])
       if vm.gridFilterLoading || vm.gridFilterMetadata.count != vm.assets.count {
         Text("Counting…")
-          .font(MuiTokens.airportFont(AirportTokens.Typography.callout))
+          .font(MuiTokens.transitFont(TransitTokens.Typography.callout))
           .foregroundStyle(MuiTokens.textMuted)
-          .padding(.horizontal, AirportTokens.space[3])
+          .padding(.horizontal, TransitTokens.space[3])
           .accessibilityIdentifier("browse-facet-counting")
       } else {
         ForEach(counts, id: \.value) { count in
@@ -205,8 +205,8 @@ private struct BrowseFacetMenu: View {
         }
       }
     }
-    .padding(.vertical, AirportTokens.space[3])
-    .frame(minWidth: AirportTokens.space[7] * 3)
+    .padding(.vertical, TransitTokens.space[3])
+    .frame(minWidth: TransitTokens.space[7] * 3)
     .background(MuiTokens.surface)
   }
 
@@ -218,18 +218,18 @@ private struct BrowseFacetMenu: View {
     } label: {
       HStack {
         Text(name)
-          .font(MuiTokens.airportFont(AirportTokens.Typography.body))
+          .font(MuiTokens.transitFont(TransitTokens.Typography.body))
           .foregroundStyle(MuiTokens.textMain)
-        Spacer(minLength: AirportTokens.space[4])
+        Spacer(minLength: TransitTokens.space[4])
         Text("\(row.count)")
-          .font(MuiTokens.airportFont(AirportTokens.Typography.callout))
+          .font(MuiTokens.transitFont(TransitTokens.Typography.callout))
           .foregroundStyle(MuiTokens.textMuted)
           .monospacedDigit()
         Circle().fill(isCurrent ? MuiTokens.marker : .clear)
-          .frame(width: AirportTokens.space[1] - 2, height: AirportTokens.space[1] - 2)
+          .frame(width: TransitTokens.space[1] - 2, height: TransitTokens.space[1] - 2)
       }
-      .padding(.horizontal, AirportTokens.space[3])
-      .frame(minHeight: AirportTokens.target)
+      .padding(.horizontal, TransitTokens.space[3])
+      .frame(minHeight: TransitTokens.target)
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
@@ -314,7 +314,7 @@ extension BrowseGrid {
           vm: vm, sessions: sessions, readMetadata: read, matchingCount: matchingCount,
           placeName: header?.title ?? "this folder", reload: reloadFolder
         )
-        .background(MuiTokens.bg.padding(.vertical, -AirportTokens.space[1]))
+        .background(MuiTokens.bg.padding(.vertical, -TransitTokens.space[1]))
       } else {
         GridFilterBar(vm: vm, readMetadata: read, matchingCount: matchingCount, axis: axis)
       }
