@@ -47,6 +47,10 @@ object NativeBridge {
 
     external fun canvasZoomQuery(state: DoubleArray, query: Int, viewportWidth: Double,
         viewportHeight: Double, imageWidth: Double, imageHeight: Double): Double
+
+    /** Writes the shared settle's frame `seconds` in to [out]; false once it has arrived. */
+    external fun canvasSettleFrame(out: DoubleArray, fromScale: Double, fromX: Double,
+        fromY: Double, toScale: Double, toX: Double, toY: Double, seconds: Double): Boolean
     external fun renderNativeDetail(source: Long, xml: String, x: Int, y: Int, width: Int,
         height: Int, target: Int, flag: Long): Bitmap
 

@@ -176,20 +176,24 @@ impl CanvasZoomModel {
     /// Two-finger scroll / wheel pan by `delta` points while zoomed.
     #[must_use]
     pub fn wheel_pan(self, delta: Size, context: &CanvasZoomContext) -> Self {
-        if !self.is_zoomed_in() || !delta.is_finite() {
+        if !delta.is_finite() {
             return self;
+        }
+        let this = self.out_of_the_stretch(context);
+        if !this.is_zoomed_in() {
+            return this;
         }
         let pan = context.clamped_pan(
             Size::new(
-                self.pan_offset.width + delta.width,
-                self.pan_offset.height + delta.height,
+                this.pan_offset.width + delta.width,
+                this.pan_offset.height + delta.height,
             ),
-            self.pixel_scale,
+            this.pixel_scale,
         );
         Self {
             pan_offset: pan,
             base_pan: pan,
-            ..self
+            ..this
         }
         .continuing(context)
     }
@@ -207,22 +211,23 @@ impl CanvasZoomModel {
         if !normalized_delta_y.is_finite() || !location.is_finite() {
             return self;
         }
-        let current = context.effective_scale(self.pixel_scale);
+        let this = self.out_of_the_stretch(context);
+        let current = context.effective_scale(this.pixel_scale);
         let factor = (normalized_delta_y * WHEEL_ZOOM_SENSITIVITY).exp2();
         let next = (current * factor)
             .min(context.max_scale().max(current))
             .max(context.min_scale().min(current));
         if next == current {
-            return self;
+            return this;
         }
         if crosses_fit(current, next, context.fit_scale()) {
-            return self.reset_to_fit(context);
+            return this.reset_to_fit(context);
         }
         let pan = context.clamped_pan(
             anchored_pan(
                 location,
                 context.viewport_points(),
-                self.pan_offset,
+                this.pan_offset,
                 current,
                 next,
             ),
@@ -233,7 +238,7 @@ impl CanvasZoomModel {
             fills_viewport: false,
             pan_offset: pan,
             base_pan: pan,
-            ..self
+            ..this
         }
         .continuing(context)
     }

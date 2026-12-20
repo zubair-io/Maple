@@ -32,4 +32,7 @@ internal class RecordingCanvasZoom : CanvasZoomNative {
 
     override fun query(state: DoubleArray, which: Int, viewportWidth: Double,
         viewportHeight: Double, imageWidth: Double, imageHeight: Double) = 1.0
+
+    override fun settleFrame(out: DoubleArray, fromScale: Double, fromX: Double, fromY: Double,
+        toScale: Double, toX: Double, toY: Double, seconds: Double) = false
 }

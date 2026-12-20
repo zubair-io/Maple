@@ -19,10 +19,12 @@ object CanvasZoomAbi {
     const val OP_ZOOM_TO_SCALE = 13
     const val OP_STEP_ZOOM_IN = 14
     const val OP_STEP_ZOOM_OUT = 15
+    const val OP_HOLD_SHOWN = 16
     const val QUERY_EFFECTIVE_SCALE = 0
     const val QUERY_FIT_SCALE = 1
     const val QUERY_NEXT_STOP = 2
     const val STOP_FIT = 0
     const val STOP_FILL = 1
     const val STOP_ACTUAL_SIZE = 2
+    const val SETTLE_FRAME_LEN = 3
 }

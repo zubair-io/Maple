@@ -254,3 +254,65 @@ fn non_finite_geometry_degrades_instead_of_panicking() {
 fn the_exported_state_length_is_the_layout_length() {
     assert_eq!(maple_android_canvas_zoom_state_len(), STATE_LEN);
 }
+
+#[test]
+fn a_settle_frame_is_the_core_settle() {
+    let mut out = [0.0; SETTLE_FRAME_LEN];
+    // SAFETY: `out` holds SETTLE_FRAME_LEN writable f64s.
+    let moving = unsafe {
+        maple_android_canvas_settle_frame(out.as_mut_ptr(), 0.1, 30.0, -10.0, 0.125, 0.0, 0.0, 0.1)
+    };
+    assert_eq!(moving, 1);
+    let from = SettleFrame {
+        scale: 0.1,
+        pan: Size::new(30.0, -10.0),
+    };
+    let to = SettleFrame {
+        scale: 0.125,
+        pan: Size::ZERO,
+    };
+    let expected = settle_frame(from, to, 0.1).expect("still moving");
+    assert_eq!(
+        out,
+        [expected.scale, expected.pan.width, expected.pan.height]
+    );
+    // SAFETY: as above.
+    let (arrived, null) = unsafe {
+        (
+            maple_android_canvas_settle_frame(
+                out.as_mut_ptr(),
+                0.1,
+                30.0,
+                -10.0,
+                0.125,
+                0.0,
+                0.0,
+                1.0,
+            ),
+            maple_android_canvas_settle_frame(
+                std::ptr::null_mut(),
+                0.1,
+                0.0,
+                0.0,
+                0.2,
+                0.0,
+                0.0,
+                0.0,
+            ),
+        )
+    };
+    assert_eq!((arrived, null), (0, REJECTED));
+}
+
+#[test]
+fn holding_a_shown_frame_is_the_core_hold() {
+    let mut state = [0.0; STATE_LEN];
+    let image = (4000.0, 3000.0);
+    assert_eq!(
+        zoom(&mut state, OP_HOLD_SHOWN, [0.1, 12.0, 0.0, 0.0], image),
+        1
+    );
+    let context = Geometry::new(VIEWPORT.0, VIEWPORT.1, image.0, image.1).context();
+    let expected = CanvasZoomModel::default().hold_shown(0.1, Size::new(12.0, 0.0), &context);
+    assert_eq!(decode(&state), expected);
+}

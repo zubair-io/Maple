@@ -39,6 +39,8 @@ export type CanvasZoomGlue = Pick<
   | 'canvas_zoom_wheel_intent'
   | 'canvas_zoom_effective_scale'
   | 'canvas_zoom_next_badge_stop'
+  | 'canvas_zoom_hold_shown'
+  | 'canvas_settle_frame'
 >;
 
 export type CanvasWheelIntent = RawWasm.CanvasWheelIntent;
@@ -158,6 +160,13 @@ export class CanvasZoomEngine {
     this.slots[slot.FillsViewport] = 0;
     this.reclampPan();
     return true;
+  }
+
+  /** Rest at the frame an interrupted settle was showing (effective scale, pan). */
+  holdShown(scale: number, panX: number, panY: number): void {
+    this.enter();
+    this.glue.canvas_zoom_hold_shown(scale, panX, panY);
+    this.leave();
   }
 
   /** Drop the pinch capture so the next pinch frame captures afresh. */

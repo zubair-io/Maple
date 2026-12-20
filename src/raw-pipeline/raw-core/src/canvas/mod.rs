@@ -20,6 +20,7 @@ mod native_detail;
 mod overlay;
 mod preview_paging;
 mod render_schedule;
+mod settle;
 mod zoom;
 mod zoom_context;
 mod zoom_continuity;
@@ -58,6 +59,7 @@ pub use render_schedule::{
     refine_matches_fast_target, refine_tries_native_detail, RefineContext, RenderSchedule,
     REFINE_DEBOUNCE_MS,
 };
+pub use settle::{critically_damped, settle_frame, settle_moves, SettleFrame, SETTLE_SECONDS};
 pub use zoom::{
     CanvasZoomModel, DoubleTapBehavior, DETENT_TOLERANCE, MAX_PIXEL_SCALE, MIN_EXPLICIT_ZOOM,
     MIN_FIT_FRACTION, WHEEL_ZOOM_SENSITIVITY, ZOOM_STEP,

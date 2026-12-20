@@ -14,7 +14,7 @@ use super::zoom::CanvasZoomModel;
 use super::zoom_context::CanvasZoomContext;
 use super::zoom_continuity::is_magnification;
 use super::zoom_rules::{
-    detent, held_pinch_scale, live_pinch_pan, live_pinch_range, pinch_scale, ZoomStop,
+    detent, held_shown_scale, is_stretched, live_pinch_pan, live_pinch_range, pinch_scale, ZoomStop,
 };
 
 impl CanvasZoomModel {
@@ -146,7 +146,11 @@ impl CanvasZoomModel {
     /// pan is kept exactly, even outside the new geometry's range (a settle
     /// after a chrome change interpolates from the old geometry): the
     /// gesture's clamp widens to include it, and its release settles into
-    /// range. The scale is held to the zoom range. Ignored while a pinch is
+    /// range. The scale is held to the zoom range, the rubber band below the
+    /// floor included: a spring-back caught mid-way stays stretched, and the
+    /// pinch that takes it over still springs back on release (#6773).
+    /// Anything but a pinch lifts it to the floor (`out_of_the_stretch`).
+    /// Ignored while a pinch is
     /// live, before the image size is known, or for a frame that cannot be
     /// drawn.
     #[must_use]
@@ -157,13 +161,33 @@ impl CanvasZoomModel {
             return self;
         }
         Self {
-            pixel_scale: held_pinch_scale(scale, context.fit_scale(), context.fill_scale()),
+            pixel_scale: held_shown_scale(scale, context.fit_scale(), context.fill_scale()),
             pan_offset: pan,
             base_pan: pan,
             fills_viewport: false,
             ..self
         }
         .continuing(context)
+    }
+
+    /// A frame held mid-spring (`hold_shown`) may rest stretched past the
+    /// floor. A pinch takes the stretch over and its release springs back;
+    /// any other input starts from the floor the spring was heading to.
+    #[must_use]
+    pub(super) fn out_of_the_stretch(self, context: &CanvasZoomContext) -> Self {
+        let scale = context.effective_scale(self.pixel_scale);
+        if self.pinch_start_scale.is_some() || !is_stretched(scale, context.fit_scale()) {
+            return self;
+        }
+        let floor = context.min_scale();
+        let pan = context.clamped_pan(self.pan_offset, floor);
+        Self {
+            pixel_scale: floor,
+            fills_viewport: false,
+            pan_offset: pan,
+            base_pan: pan,
+            ..self
+        }
     }
 }
 

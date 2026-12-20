@@ -28,7 +28,11 @@ fn slots_cover_the_block_in_order() {
         CanvasSlot::DisplayScale as usize + 1,
         CanvasSlot::PixelScale as usize
     );
-    assert_eq!(CanvasSlot::FillsViewport as usize + 1, SLOT_COUNT);
+    assert_eq!(
+        CanvasSlot::FillsViewport as usize + 1,
+        CanvasSlot::SettleScale as usize
+    );
+    assert_eq!(CanvasSlot::SettlePanY as usize + 1, SLOT_COUNT);
     assert_eq!(
         canvas_scratch_ptr() % 8,
         0,
@@ -242,5 +246,39 @@ fn a_landed_extent_keeps_the_photo_where_it_was_like_the_core_model() {
     );
 
     canvas_zoom_image_extent_resolved(vw, vh, nw, nh, ds);
+    assert_eq!(read_model(), expected);
+}
+
+#[test]
+fn a_settle_frame_is_the_core_settle() {
+    let _guard = exclusive_scratch();
+    let from = SettleFrame {
+        scale: 0.1,
+        pan: Size::new(30.0, -10.0),
+    };
+    let to = SettleFrame {
+        scale: 0.125,
+        pan: Size::ZERO,
+    };
+    assert!(canvas_settle_frame(0.1, 30.0, -10.0, 0.125, 0.0, 0.0, 0.1));
+    let expected = settle_frame(from, to, 0.1).expect("still moving");
+    assert_eq!(read(CanvasSlot::SettleScale), expected.scale);
+    assert_eq!(read(CanvasSlot::SettlePanX), expected.pan.width);
+    assert_eq!(read(CanvasSlot::SettlePanY), expected.pan.height);
+    assert!(!canvas_settle_frame(0.1, 30.0, -10.0, 0.125, 0.0, 0.0, 1.0));
+    assert!(!canvas_settle_frame(0.1, 0.0, 0.0, 0.1, 0.0, 0.0, 0.1));
+}
+
+#[test]
+fn holding_a_shown_frame_is_the_core_hold() {
+    let _guard = exclusive_scratch();
+    write(CanvasSlot::ViewportWidth, 1000.0);
+    write(CanvasSlot::ViewportHeight, 726.0);
+    write(CanvasSlot::NativeWidth, 1500.0);
+    write(CanvasSlot::NativeHeight, 1000.0);
+    write(CanvasSlot::DisplayScale, 2.0);
+    canvas_zoom_reset_to_fit();
+    let expected = read_model().hold_shown(0.2, Size::new(12.0, 0.0), &read_context());
+    canvas_zoom_hold_shown(0.2, 12.0, 0.0);
     assert_eq!(read_model(), expected);
 }
