@@ -360,7 +360,7 @@ export class CanvasZoomGestures {
     if (this.pinchPair?.includes(e.pointerId)) this.pinchPointerLifted(engine);
     else if (this.pointers.size === 0 && this.dragOrigin) {
       this.dragOrigin = null;
-      if (engine?.dragEnded() && !this.settle.running) this.commit(engine);
+      if (engine?.dragEnded() && !this.settle.painting()) this.commit(engine);
     }
   }
 
@@ -482,7 +482,7 @@ export class CanvasZoomGestures {
     const synced = this.syncedView;
     const held = this.settle.takeHeld();
     if (held) engine.holdShown(held.scale, held.x, held.y);
-    else if (this.settle.running) return engine;
+    else if (this.settle.painting()) return engine;
     else if (
       !synced ||
       synced.pixelScale !== view.pixelScale ||

@@ -102,7 +102,7 @@ impl CanvasZoomModel {
         }
         let tracked = Self {
             drag_last_translation: Some(translation),
-            ..self
+            ..self.out_of_the_stretch(context)
         };
         if tracked.pinch_start_scale.is_some() {
             return (
@@ -396,8 +396,13 @@ impl CanvasZoomModel {
             .continuing_in_new_geometry(context)
     }
 
-    /// `reclamp_pan` without re-capturing a live gesture.
+    /// `reclamp_pan` without re-capturing a live gesture. A frame held
+    /// stretched past the floor rests at the floor.
     pub(super) fn resolved_at_rest(self, context: &CanvasZoomContext) -> Self {
+        self.out_of_the_stretch(context).resolved_in_range(context)
+    }
+
+    fn resolved_in_range(self, context: &CanvasZoomContext) -> Self {
         if !self.is_zoomed_in() {
             let home = context.home_pan();
             return Self {

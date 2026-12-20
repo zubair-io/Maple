@@ -111,6 +111,17 @@ describe('the eased settle after a pinch release', () => {
     expect(pixelScale).toBe(stepped);
   });
 
+  it('a zoom written to the view mid-settle is adopted, not overwritten by the landing', () => {
+    press(200, 20);
+    lift(20);
+    vi.advanceTimersByTime(48);
+    pixelScale = 1;
+    pan = { x: 0, y: 0 };
+    g.reclamp();
+    vi.advanceTimersByTime(400);
+    expect(pixelScale).toBe(1);
+  });
+
   it('a settle frame is the core settle, and nothing moves between equal frames', () => {
     const from = { scale: 0.2, x: 30, y: -10 };
     const to = { scale: 0.25, x: 0, y: 0 };

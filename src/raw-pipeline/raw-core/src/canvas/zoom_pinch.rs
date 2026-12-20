@@ -149,7 +149,8 @@ impl CanvasZoomModel {
     /// range. The scale is held to the zoom range, the rubber band below the
     /// floor included: a spring-back caught mid-way stays stretched, and the
     /// pinch that takes it over still springs back on release (#6773).
-    /// Anything but a pinch lifts it to the floor (`out_of_the_stretch`).
+    /// Anything but a pinch (a drag, a wheel, a reclamp) lifts it to the
+    /// floor (`out_of_the_stretch`).
     /// Ignored while a pinch is
     /// live, before the image size is known, or for a frame that cannot be
     /// drawn.
