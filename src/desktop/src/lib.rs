@@ -65,6 +65,7 @@ mod presets;
 mod presets_sheet;
 mod preview;
 mod preview_bar;
+mod preview_load;
 pub mod probe;
 mod relocate;
 mod scope;

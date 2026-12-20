@@ -98,6 +98,8 @@ impl Browser {
         match mode {
             Mode::Browse | Mode::Edit => {
                 self.viewer.swipe = Default::default();
+                let ahead = self.viewer.ahead.forget();
+                self.viewer.released.extend(ahead);
                 let released = self.viewer.zoom.reset(None);
                 self.viewer.released.extend(released);
             }

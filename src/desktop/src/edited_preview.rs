@@ -25,7 +25,7 @@ pub(crate) fn developed(photo: &Photo, long_edge: u32) -> Result<RgbImage, Strin
     developed_under(photo, &export::saved(photo)?, long_edge)
 }
 
-fn developed_under(
+pub(crate) fn developed_under(
     photo: &Photo,
     model: &AdjustmentModel,
     long_edge: u32,
@@ -60,6 +60,9 @@ impl Browser {
         if let Some(tiles) = self.tiles.as_mut() {
             backed.into_iter().for_each(|index| tiles.renew(index));
         }
+        // Whatever Preview read ahead may show the edits this replaces.
+        let ahead = self.viewer.ahead.forget();
+        self.viewer.released.extend(ahead);
     }
 
     /// Develops the photo Preview is on when it has edits, and shows that in place of
@@ -70,6 +73,7 @@ impl Browser {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.read_ahead(index, window, cx);
         self.viewer.developing = None;
         self.viewer.zoom.forget_full();
         let was_developed = self

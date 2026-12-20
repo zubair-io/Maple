@@ -18,7 +18,7 @@ use crate::{
 const JPEG_QUALITY: u8 = 85;
 // Earlier names held 480 px tiles, some of them the camera's rendering of an edited photo.
 const VARIANT: &str = "desktop-grid-512";
-static DEVELOPING: Mutex<()> = Mutex::new(());
+pub(crate) static DEVELOPING: Mutex<()> = Mutex::new(());
 
 fn modified_ns(path: &Path) -> Option<i128> {
     let modified = std::fs::metadata(path).ok()?.modified().ok()?;

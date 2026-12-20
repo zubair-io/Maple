@@ -38,6 +38,7 @@ pub struct Viewer {
     info_task: Option<Task<()>>,
     pub zoom: Zoom,
     pub swipe: crate::swipe::Swipe,
+    pub ahead: crate::preview_load::ReadAhead,
     /// The develop that will replace an edited photo's camera preview.
     pub developing: Option<Task<()>>,
     /// The photo Preview shows developed, with the crop that sizes it.
@@ -55,6 +56,7 @@ impl Viewer {
             info_task: None,
             zoom: Zoom::default(),
             swipe: Default::default(),
+            ahead: Default::default(),
             developing: None,
             developed: None,
             released: Vec::new(),

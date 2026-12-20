@@ -24,7 +24,7 @@ use crate::{
     folders::FolderTree,
     glide::Glide,
     library::Photo,
-    pixels::{self, Pixels},
+    pixels::Pixels,
     preview::Viewer,
     probe::Probe,
     selection::{Extend, Selection},
@@ -99,7 +99,7 @@ pub struct Browser {
     pub(crate) frame_started: Instant,
     wake_task: Option<Task<()>>,
     pub(crate) watch: Option<crate::folder_watch::Watch>,
-    preview_task: Option<Task<()>>,
+    pub(crate) preview_task: Option<Task<()>>,
     culling_task: Option<Task<()>>,
     /// False while the folder's sidecars are still being read.
     pub(crate) culling_ready: bool,
@@ -388,6 +388,7 @@ impl Browser {
         if let Preview::Ready(_, previous) = std::mem::replace(&mut self.preview, Preview::Empty) {
             free(window, [previous.image]);
         }
+        free(window, self.viewer.ahead.forget());
     }
 
     fn settle(&mut self, window: &mut Window, cx: &mut Context<Self>) {
@@ -419,45 +420,6 @@ impl Browser {
         }
         self.scroll_to_photo(index);
         cx.notify();
-    }
-
-    pub(crate) fn load_preview(
-        &mut self,
-        index: usize,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
-        let Some(photo) = self.photos.get(index).cloned() else {
-            return;
-        };
-        if let Preview::Ready(_, previous) =
-            std::mem::replace(&mut self.preview, Preview::Loading(index))
-        {
-            free(window, [previous.image]);
-        }
-        self.load_info(index, cx);
-        let viewport = window.viewport_size();
-        let edge = f32::from(viewport.width.max(viewport.height)) * window.scale_factor();
-        let produced = cx
-            .background_executor()
-            .spawn(async move { pixels::produce(&photo, pixels::display_tier(edge)) });
-        self.preview_task = Some(cx.spawn_in(window, async move |this, cx| {
-            let produced = produced.await;
-            let _ = this.update_in(cx, |this, window, cx| {
-                if this.selection.cursor() != Some(index) {
-                    if let Ok(pixels) = produced {
-                        free(window, [pixels.image]);
-                    }
-                    return;
-                }
-                this.preview = match produced {
-                    Ok(pixels) => Preview::Ready(index, pixels),
-                    Err(error) => Preview::Failed(index, error.into()),
-                };
-                this.develop_preview(index, window, cx);
-                cx.notify();
-            });
-        }));
     }
 
     pub(crate) fn show(&mut self, mode: Mode, cx: &mut Context<Self>) {
