@@ -114,7 +114,9 @@ pub struct Swipe {
     /// The drag's travel from where it began, while the finger is down.
     travel: Option<(f32, f32)>,
     samples: VecDeque<(Instant, (f32, f32))>,
-    /// Which neighbours exist, read when the drag began: (previous, next).
+    /// The photo the drag began on, and which neighbours it had: (previous, next). A
+    /// swipe belongs to that photo; choosing another one drops it.
+    photo: Option<usize>,
     neighbours: (bool, bool),
     release: Option<Release>,
     finishing: Option<Task<()>>,
@@ -172,6 +174,20 @@ impl Swipe {
         }
     }
 
+    /// Notes where the finger is at `now`, keeping only the last moment's positions, so a
+    /// finger held still before it lifts releases at no speed.
+    fn record(&mut self, now: Instant, travel: (f32, f32)) {
+        self.samples.push_back((now, travel));
+        while self.samples.len() > 1
+            && self
+                .samples
+                .front()
+                .is_some_and(|(at, _)| now.saturating_duration_since(*at) > VELOCITY_WINDOW)
+        {
+            self.samples.pop_front();
+        }
+    }
+
     /// The finger's speed over the last moment, in points per second.
     fn velocity(&self) -> (f32, f32) {
         let (Some((first, from)), Some((last, to))) = (self.samples.front(), self.samples.back())
@@ -204,6 +220,9 @@ impl Browser {
     /// What the photo shows of a swipe now; asks for the next frame while one moves.
     pub(crate) fn swiped(&self, window: &Window) -> Swiped {
         let swipe = &self.viewer.swipe;
+        if swipe.photo != self.selection.cursor() {
+            return Swiped::default();
+        }
         if swipe.release.is_some() {
             window.request_animation_frame();
         }
@@ -222,8 +241,8 @@ impl Browser {
         if swipe.travel.is_none() && (pans || swipe.release.is_some()) {
             return false;
         }
-        if swipe.travel.is_none() {
-            let cursor = self.selection.cursor();
+        let cursor = self.selection.cursor();
+        if swipe.travel.is_none() || swipe.photo != cursor {
             let position = cursor.and_then(|cursor| self.shown.iter().position(|p| *p == cursor));
             let has = |delta| {
                 next_position(&self.shown, cursor, delta, false)
@@ -231,6 +250,7 @@ impl Browser {
             };
             let neighbours = (has(-1), has(1));
             let swipe = &mut self.viewer.swipe;
+            swipe.photo = cursor;
             swipe.neighbours = neighbours;
             swipe.route = PreviewDragRoute::Undecided;
             swipe.samples.clear();
@@ -239,16 +259,7 @@ impl Browser {
         let travel = (translation.width as f32, translation.height as f32);
         swipe.route = swipe.route.classify(translation, true);
         swipe.travel = Some(travel);
-        let now = Instant::now();
-        swipe.samples.push_back((now, travel));
-        while swipe.samples.len() > 2
-            && swipe
-                .samples
-                .front()
-                .is_some_and(|(at, _)| now.saturating_duration_since(*at) > VELOCITY_WINDOW)
-        {
-            swipe.samples.pop_front();
-        }
+        swipe.record(Instant::now(), travel);
         cx.notify();
         true
     }
@@ -262,6 +273,7 @@ impl Browser {
             return false;
         };
         let now = Instant::now();
+        swipe.record(now, travel);
         let velocity = swipe.velocity();
         let spring = |from: f32, to: f32, velocity: f32| Spring {
             from,
@@ -360,6 +372,12 @@ impl Browser {
         }
         swipe.release = None;
         swipe.finishing = None;
+        // Another photo chosen while the swipe settled (an arrow key, the filmstrip) wins:
+        // the swipe that began on the last one turns no page and closes nothing.
+        if swipe.photo != self.selection.cursor() {
+            cx.notify();
+            return;
+        }
         match release {
             Release::Page(_, PreviewPageTurn::Next) => {
                 self.step(1, Extend::Replace, false, window, cx)
@@ -504,6 +522,28 @@ mod tests {
         assert!(stretched > 0.0 && stretched < 150.0, "{stretched}");
         swipe.neighbours = (true, true);
         assert_eq!(swipe.page_offset(300.0, 1000.0), 300.0);
+    }
+
+    #[test]
+    fn a_finger_held_still_before_it_lifts_releases_at_no_speed() {
+        let start = Instant::now();
+        let mut swipe = Swipe::default();
+        swipe.record(start, (0.0, 0.0));
+        swipe.record(start + Duration::from_millis(30), (-300.0, 0.0));
+        assert!(swipe.velocity().0 < -5000.0);
+        swipe.record(start + Duration::from_millis(400), (-300.0, 0.0));
+        assert_eq!(swipe.velocity(), (0.0, 0.0));
+    }
+
+    #[test]
+    fn a_short_pause_slows_the_release_by_the_time_held() {
+        let start = Instant::now();
+        let mut swipe = Swipe::default();
+        swipe.record(start, (0.0, 0.0));
+        swipe.record(start + Duration::from_millis(20), (-100.0, 0.0));
+        swipe.record(start + Duration::from_millis(80), (-100.0, 0.0));
+        let (x, _) = swipe.velocity();
+        assert!((x + 1250.0).abs() < 1.0, "{x}");
     }
 
     #[test]
