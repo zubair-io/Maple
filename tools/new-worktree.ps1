@@ -31,6 +31,9 @@ $ErrorActionPreference = 'Stop'
 $Only = @($Only | ForEach-Object { $_ -split ',' } | Where-Object { $_ })
 
 function Invoke-Git {
+  # Windows PowerShell 5.1 turns git's stderr progress into a terminating error under
+  # 'Stop' when output is redirected, so failure is judged by the exit code alone.
+  $ErrorActionPreference = 'Continue'
   & git @args
   if ($LASTEXITCODE -ne 0) { throw "git $($args -join ' ') failed with exit code $LASTEXITCODE" }
 }
