@@ -42,21 +42,8 @@ struct BrowseSignpost: View {
     .padding(.top, TransitTokens.space[3])
     .padding(.bottom, TransitTokens.space[2])
     .background(MuiTokens.bg)
-    .task(
-      id: SizeKey(
-        generation: vm.listingGeneration, count: vm.assets.count,
-        needsDates: vm.arrangementNeedsDates)
-    ) {
-      await vm.loadListingFileFacts()
-    }
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("browse-header")
-  }
-
-  private struct SizeKey: Equatable {
-    let generation: UInt64
-    let count: Int
-    let needsDates: Bool
   }
 
   private var actions: some View {
@@ -118,9 +105,17 @@ struct BrowseSignpost: View {
   }
 }
 
+private struct ListingFactsKey: Equatable {
+  let generation: UInt64
+  let count: Int
+  let needsDates: Bool
+}
+
 extension View {
   /// On the Mac, puts the title row over the grid in the empty title-bar band,
   /// where the design's signpost sits; elsewhere the header floats or is absent.
+  /// Every platform reads the listing's sizes and capture dates, so day groups
+  /// work on iPhone and iPad, which have no signpost.
   @ViewBuilder
   func browseSignpost(_ model: BrowseHeaderModel?, vm: BrowseViewModel, shownCount: Int)
     -> some View
@@ -132,11 +127,22 @@ extension View {
           self
         }
         .ignoresSafeArea(.container, edges: .top)
+        .loadsListingFacts(vm)
       } else {
-        self
+        loadsListingFacts(vm)
       }
     #else
-      self
+      loadsListingFacts(vm)
     #endif
+  }
+
+  private func loadsListingFacts(_ vm: BrowseViewModel) -> some View {
+    task(
+      id: ListingFactsKey(
+        generation: vm.listingGeneration, count: vm.assets.count,
+        needsDates: vm.arrangementNeedsDates)
+    ) {
+      await vm.loadListingFileFacts()
+    }
   }
 }
