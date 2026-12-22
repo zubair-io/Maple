@@ -1,5 +1,6 @@
 //! What the shell takes from outside itself, as the WinUI app did (#2797): Explorer's
-//! "Open with" list on Windows, and folders or photos dropped on the window.
+//! "Open with" list on Windows, the desktop entry's file associations on Linux, and folders
+//! or photos dropped on the window.
 //!
 //! The registration is additive and per user: an `OpenWithProgids` entry for each type the
 //! shell opens, never the type's default handler, so a double-click stays with whatever
@@ -87,6 +88,67 @@ pub fn register() {
 #[cfg(not(windows))]
 pub fn register() {}
 
+/// On Linux the desktop entry and Maple's MIME package carry the associations: each type the
+/// shell opens, its MIME type, and the comment Maple declares for types shared-mime-info lacks.
+#[cfg(test)]
+const LINUX_TYPES: &[(&str, &str, Option<&str>)] = &[
+    ("ari", "image/x-arri-ari", Some("ARRI raw image")),
+    ("arw", "image/x-sony-arw", None),
+    ("cr2", "image/x-canon-cr2", None),
+    ("cr3", "image/x-canon-cr3", None),
+    (
+        "crm",
+        "image/x-canon-crm",
+        Some("Canon Cinema RAW Light image"),
+    ),
+    ("crw", "image/x-canon-crw", None),
+    ("dcr", "image/x-kodak-dcr", None),
+    ("dcs", "image/x-kodak-dcs", Some("Kodak DCS raw image")),
+    ("dng", "image/x-adobe-dng", None),
+    ("erf", "image/x-epson-erf", Some("Epson ERF raw image")),
+    (
+        "iiq",
+        "image/x-phaseone-iiq",
+        Some("Phase One IIQ raw image"),
+    ),
+    ("kdc", "image/x-kodak-kdc", None),
+    ("mef", "image/x-mamiya-mef", Some("Mamiya MEF raw image")),
+    ("mos", "image/x-leaf-mos", Some("Leaf MOS raw image")),
+    ("mrw", "image/x-minolta-mrw", None),
+    ("nef", "image/x-nikon-nef", None),
+    ("nrw", "image/x-nikon-nrw", None),
+    ("orf", "image/x-olympus-orf", None),
+    ("ori", "image/x-olympus-ori", Some("Olympus ORI raw image")),
+    ("pef", "image/x-pentax-pef", None),
+    ("raf", "image/x-fuji-raf", None),
+    ("raw", "image/x-panasonic-rw", None),
+    ("rw2", "image/x-panasonic-rw2", None),
+    ("rwl", "image/x-leica-rwl", Some("Leica RWL raw image")),
+    ("srw", "image/x-samsung-srw", Some("Samsung SRW raw image")),
+    (
+        "3fr",
+        "image/x-hasselblad-3fr",
+        Some("Hasselblad 3FR raw image"),
+    ),
+    (
+        "fff",
+        "image/x-hasselblad-fff",
+        Some("Hasselblad FFF raw image"),
+    ),
+    ("x3f", "image/x-sigma-x3f", None),
+    (
+        "qtk",
+        "image/x-apple-quicktake",
+        Some("Apple QuickTake raw image"),
+    ),
+    ("jpg", "image/jpeg", None),
+    ("jpeg", "image/jpeg", None),
+    ("png", "image/png", None),
+    ("webp", "image/webp", None),
+    ("tif", "image/tiff", None),
+    ("tiff", "image/tiff", None),
+];
+
 /// What a drop opens: the first folder, or else the first photo the shell can show.
 fn dropped(paths: &[std::path::PathBuf]) -> Option<&Path> {
     paths
@@ -152,6 +214,96 @@ mod tests {
             .map(|(extension, _)| extension.to_owned())
             .collect();
         assert_eq!(declared, extensions());
+    }
+
+    #[test]
+    fn the_linux_table_covers_every_type_the_shell_opens() {
+        let mut listed: Vec<String> = LINUX_TYPES
+            .iter()
+            .map(|(extension, _, _)| format!(".{extension}"))
+            .collect();
+        listed.sort();
+        assert_eq!(listed, extensions());
+    }
+
+    #[test]
+    fn the_linux_desktop_entry_associates_exactly_those_types() {
+        let entry = include_str!("../packaging/linux/app.justmaple.aperture.desktop");
+        let mut seen = std::collections::HashSet::new();
+        let expected: Vec<&str> = LINUX_TYPES
+            .iter()
+            .map(|(_, mime, _)| *mime)
+            .filter(|mime| seen.insert(*mime))
+            .collect();
+        let declared = entry
+            .lines()
+            .find_map(|line| line.strip_prefix("MimeType="))
+            .expect("the desktop entry declares MimeType");
+        assert_eq!(declared, format!("{};", expected.join(";")));
+        assert!(entry.lines().any(|line| line == "Exec=maple %f"));
+    }
+
+    #[test]
+    fn maples_mime_package_declares_exactly_the_types_shared_mime_info_lacks() {
+        let package = include_str!("../packaging/linux/app.justmaple.aperture.xml");
+        let attribute = |text: &str, name: &str| {
+            let (_, rest) = text.split_once(&format!("{name}=\"")).expect(name);
+            rest.split_once('"').expect(name).0.to_owned()
+        };
+        let declared: std::collections::BTreeSet<(String, String, String)> = package
+            .split("<mime-type ")
+            .skip(1)
+            .map(|block| {
+                let block = block.split_once("</mime-type>").expect("closed").0;
+                assert_eq!(attribute(block, "sub-class-of type"), "image/x-dcraw");
+                let comment = block
+                    .split_once("<comment>")
+                    .and_then(|(_, rest)| rest.split_once("</comment>"))
+                    .expect("comment")
+                    .0;
+                (
+                    attribute(block, "type"),
+                    attribute(block, "glob pattern"),
+                    comment.to_owned(),
+                )
+            })
+            .collect();
+        let expected = LINUX_TYPES
+            .iter()
+            .filter_map(|(extension, mime, comment)| {
+                Some((
+                    (*mime).to_owned(),
+                    format!("*.{extension}"),
+                    (*comment)?.to_owned(),
+                ))
+            })
+            .collect();
+        assert_eq!(declared, expected);
+    }
+
+    /// The installed database is the ground truth for the types Maple does not declare;
+    /// skip-passes where shared-mime-info is absent (macOS, Windows).
+    #[test]
+    fn the_system_mime_database_knows_every_type_maple_relies_on() {
+        let Ok(globs) = std::fs::read_to_string("/usr/share/mime/globs2") else {
+            return;
+        };
+        let entries: std::collections::BTreeSet<(&str, &str)> = globs
+            .lines()
+            .filter_map(|line| {
+                let mut fields = line.split(':');
+                let _weight = fields.next()?;
+                Some((fields.next()?, fields.next()?))
+            })
+            .collect();
+        let missing: Vec<String> = LINUX_TYPES
+            .iter()
+            .filter(|(_, _, comment)| comment.is_none())
+            .map(|(extension, mime, _)| (*mime, format!("*.{extension}")))
+            .filter(|(mime, glob)| !entries.contains(&(*mime, glob.as_str())))
+            .map(|(mime, glob)| format!("{mime} {glob}"))
+            .collect();
+        assert!(missing.is_empty(), "not in shared-mime-info: {missing:?}");
     }
 
     #[test]

@@ -19,8 +19,8 @@ Every document in this directory describes the code as it is in the tree today. 
 
 ## Core and pipeline
 
-The [native Linux shell](../src/linux/README.md) documents its Rust UI, local and
-cloud editor, build/package commands and current qualification limits.
+Maple for Linux is the `src/desktop` app; its [Linux packaging README](../src/desktop/packaging/linux/README.md)
+covers the .deb, AppImage and Flatpak, `maple --diagnose` and the support matrix.
 
 | Doc                                                  | Covers                                                                                                                                                                                             |
 | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

@@ -17,7 +17,7 @@ Apple's tile consumer is `NativeDetailRenderer`: it develops a single viewport-s
 | Keyboard commands | F / ⌘0 fit, Z / ⌘1 100%, ⌘= / ⌘- step                      | F / ⌘/Ctrl+0 fit, Z / ⌘/Ctrl+1 100%, ⌘/Ctrl+= / ⌘/Ctrl+- step         | F / ⌘/Ctrl+0 fit, Z / ⌘/Ctrl+1 100%, ⌘/Ctrl+= / ⌘/Ctrl+- step |
 | Wheel zoom        | `exp2(deltaY × wheelZoomSensitivity)`, sensitivity `0.015` | same, with `-deltaY` (browser wheel sign); Cmd/Ctrl-wheel or trackpad | none                                                          |
 
-The zoom model and the viewport ↔ image mapping live in the Rust core, in `src/raw-pipeline/raw-core/src/canvas/` (#5714): `zoom.rs` is the state machine, `zoom_rules.rs` the detents, steps, stops and anchored-pan formulas, `zoom_context.rs` the per-call geometry with the pan clamp, and `mapping.rs` the `CanvasMath` snapshot (fit and fill scales, display frame, render targets, visible source rect). Every function there is a total function of plain `Copy` values: no allocation, no panics, and NaN or negative sizes degrade to "unknown" instead of propagating. `raw-ffi` exposes them by value (`canvas_zoom.rs`, `canvas_math.rs`, `maple_canvas_*`): the host passes its `MapleCanvasZoomState` into each transition and keeps the state that comes back, so Rust holds nothing between gesture frames. Apple was the first adopter: `src/apple/Packages/MapleCore/Sources/MapleRender/Editor/CanvasZoomModel.swift` and `CanvasMath.swift` are thin wrappers that convert CoreGraphics values, and the Rust unit tests pin every rule the Swift tests check. Every other platform runs the same model: Linux links raw-core directly (`src/linux/src/app/zoom.rs`; see [Linux native canvas](#linux-native-canvas-4317)), Web loads it as a small WebAssembly module built from that source (see [Web](#web)), the Windows app links raw-core directly (`src/desktop/src/zoom.rs` and `src/desktop/src/editor/zoom.rs`; see [Desktop shell](#desktop-shell-gpui)), and Android reaches it through its JNI bridge (see [Android canvas](#android-canvas-5714)).
+The zoom model and the viewport ↔ image mapping live in the Rust core, in `src/raw-pipeline/raw-core/src/canvas/` (#5714): `zoom.rs` is the state machine, `zoom_rules.rs` the detents, steps, stops and anchored-pan formulas, `zoom_context.rs` the per-call geometry with the pan clamp, and `mapping.rs` the `CanvasMath` snapshot (fit and fill scales, display frame, render targets, visible source rect). Every function there is a total function of plain `Copy` values: no allocation, no panics, and NaN or negative sizes degrade to "unknown" instead of propagating. `raw-ffi` exposes them by value (`canvas_zoom.rs`, `canvas_math.rs`, `maple_canvas_*`): the host passes its `MapleCanvasZoomState` into each transition and keeps the state that comes back, so Rust holds nothing between gesture frames. Apple was the first adopter: `src/apple/Packages/MapleCore/Sources/MapleRender/Editor/CanvasZoomModel.swift` and `CanvasMath.swift` are thin wrappers that convert CoreGraphics values, and the Rust unit tests pin every rule the Swift tests check. Every other platform runs the same model: Web loads it as a small WebAssembly module built from that source (see [Web](#web)), the Windows and Linux app links raw-core directly (`src/desktop/src/zoom.rs` and `src/desktop/src/editor/zoom.rs`; see [Desktop shell](#desktop-shell-gpui)), and Android reaches it through its JNI bridge (see [Android canvas](#android-canvas-5714)).
 
 The same module holds the rest of the canvas's pure rules. `native_detail.rs` is deep-zoom tile selection: the 1:1 gate, the detail rect (the visible rect rounded outward and clamped), the pan-reuse margin (#2063), the decode halo with its texture-edge fallback (#5169), and the visible-region decision that keeps a published patch across a small pan. `render_schedule.rs` is the two-phase scheduling rules: generation advance and staleness, refusing a stale fast tail's refine (#3363), the native-detail-or-whole-image refine route, and the skip when the refine target is no larger than the fast one. `crop.rs` is the crop tool's geometry: the fit footprint (the canvas fit rule exactly — an image smaller than the viewport is upscaled to fit, as the canvas paints it, so the crop overlay lies on the photo), view ↔ normalized mapping, handle hit-testing, handle resizes with an aspect lock, moves and centred aspect presets. On Apple `NativeDetailLOD` (in `NativeDetailRenderer.swift`), `RenderActor`, `EditSession+RenderScheduling.swift`, `EditSession+DeepZoom.swift` and `Editor/CropGeometry.swift` read them through `canvas_native_detail.rs`, `canvas_render_schedule.rs` and `canvas_crop.rs` in `raw-ffi`. The crop tool's overlay itself — mask, frame, grid and corner dots — is drawn by the shared overlay renderer in `overlay.rs` onto its own upright layer above the rotated image, and Apple positions one accessible element per handle from `crop_handle_centers` (#5715, see [pipeline § the GPU path](pipeline.md#the-gpu-path)). There is no straighten-to-fit rule to share: straighten rotates the image under the crop rect with no corner fill on every platform, by design. Web, Windows, Android and Linux still carry their own copies of these rules, which later slices of #5714 move here.
 
@@ -329,86 +329,6 @@ One rule governs every discontinuity that is not finger motion: a change of view
 A hardware keyboard drives the same model (#5945): F or ⌘/Ctrl+0 zooms to fit, Z or ⌘/Ctrl+1 to 100%, and ⌘/Ctrl+= (or +) and ⌘/Ctrl+- step in and out about the visible centre, through the model's `reset_to_fit`, `zoom_to_scale`, `step_zoom_in` and `step_zoom_out` (`OP_ZOOM_TO_FIT`, `OP_ZOOM_TO_SCALE`, `OP_STEP_ZOOM_IN`, `OP_STEP_ZOOM_OUT`). A step stops once at fit, a live pinch or drag continues from the result, and the keys do nothing while the crop tool holds the canvas at fit. `MainActivity` sees only keys that no focused view consumed, so a focused text field keeps F and Z as text and a focused slider keeps its arrow keys; the canvas offers its zoom to the activity through `PhotoKeyTargets` (`CanvasZoomKeys` in `ui/PhotoKeyCommands.kt`).
 
 The state length, op codes, query codes and stop codes have one definition, `src/android/native/src/canvas_zoom_abi.rs`; `tools/codegen.sh` (`android-codegen`) emits them as `generated/CanvasZoomAbi.kt` and `cpp/generated/canvas_zoom_abi.h`, and the codegen-drift job keeps those current. The state tests that call the model run on a device (`CanvasZoomGestureTest`, `CanvasZoomContinuityGestureTest`, and `CanvasKeyCommandsTest`, which presses the zoom keys through the window); `CanvasZoomContinuityTest` and `CanvasZoomKeysTest` check on the JVM what the state saves and which transition each change or key sends; the Rust binding is covered by `cargo test --lib canvas_zoom` in `src/android/native`. `bridge.cpp` checks the slot count against the library at every call and turns a failed transition or query into an `IllegalStateException`.
-
-## Linux native canvas (#4317)
-
-Linux follows the same zoom rules as Apple's editor, with no chrome insets:
-the visible area is the whole canvas. Zoom runs from half of fit to 800% (raised to fit or fill when that is larger), with
-stops at fit, fill and 100%: the Fit, Fill and 100% controls and the F / Z keys
-select them, and double-click toggles fit and 100% anchored at the click.
-Ctrl-wheel and trackpad pinch zoom around the pointer. Both are wheel zooms in
-the model, so a pinch follows the wheel's rules rather than Apple's pinch
-release: it can rest below fit and has no fill detent. Zooming out continues
-below fit, where the photo stays centred and cannot be panned; zooming back in
-stops once at fit, and any zoom toward fit that lands within 4% of it settles
-there. Fill covers the viewport, only the overflowing axis pans, and a window
-resize re-resolves it: each frame carries the zoom from the previous frame's
-geometry into the laid-out one (`geometry_changed`), so a resize or a change of
-display density (another monitor, egui's own UI zoom) keeps the image point at
-the viewport centre there. Fit is resolved from the native
-DefaultCrop/EXIF-oriented dimensions, and 100% is one source pixel per physical
-pixel. Focused text fields retain their keyboard input.
-
-The rules are the shared `raw_core::canvas::CanvasZoomModel` (#5714), called
-natively from `src/linux/src/app/zoom.rs`. Each frame builds a
-`CanvasZoomContext` from the viewport in egui points, the cropped source extent
-and egui's points-to-pixels factor. egui smooths a Ctrl+wheel notch over
-several frames in `zoom_delta()`, and the tail of a smoothed notch would carry
-the photo past the fit stop, so the canvas reads the raw wheel and pinch events
-and applies one model step per wheel or pinch event (#5747). Each step becomes
-the model's wheel zoom (so it has no fill detent). egui reports per-frame drag
-deltas, which the canvas sums into the drag translation the model measures from
-the drag start. Below both fit and 100% the fit preview
-already holds more pixels than the screen shows, so no native detail is
-requested there.
-
-At 100% and above a 150ms idle interval requests one source-coordinate native
-patch through the shared
-`render_detail_base` / `render_detail_tile` API. The matching bounded CPU base
-stays beneath that patch, sharing its exposure and Auto-profile anchors and film
-resource. A 25% total pan margin (512 source-pixel total cap) avoids repeated
-work while the view stays inside the existing patch.
-
-The preview/I/O worker and an independent CPU detail worker share one immutable
-decoded RAW/source snapshot. The detail worker retains one anchor reference and
-one latest pending request; GPU previews and XMP saves do not wait behind a
-patch. Source identity, rather than only a numeric session ID, invalidates its
-anchors on reopen. Canvas image/edit and detail-request
-generations guard publication; Fit invalidates old results. Core filter overlap
-counts toward the 8,388,608 working-pixel cap. Crops and rotations use the core's window mapping for native RAW/raster patches.
-Orthogonal rotations map integer source pixels; off-axis straighten uses the
-canonical bilinear sampler with full-image coordinates and bounded source windows.
-Filters, masks, grain and dither remain anchored to the full image; geometry
-runs after the normal display tail. RAW tiles retain sensor witnesses through
-demosaic and highlight recovery, then clip to DefaultCrop before spatial color
-filters. Dehaze, global or per mask, tiles from the frame's haze maps (#3287);
-perspective requests bounded whole-image refinement through the existing renderer. Other native tile rejections attempt a bounded whole-image fallback,
-releasing patch-only anchors/source buffers first. The result preserves the
-originating viewport request identity but paints the full cropped canvas.
-Source/session/request guards remain in force. Pans reuse a successful fallback;
-edits, Fit and source changes reset that decision. Failure of both paths retains
-the base and an explicit error.
-Raster patches retain one oriented, colour-managed linear Rec.2020 source and
-use the shared non-RAW window chain without AgX. Their source decode limits are
-separate from the patch cap; the source is replaced on reopen.
-
-Below 100%, an explicit zoom instead requests a debounced whole-image CPU render
-at the physical display resolution. Crop-relative scale determines its pre-crop
-develop size, bounded to 8,388,608 pixels. The same whole-frame path handles
-perspective at native zoom; large sources receive a
-scaled refinement at the cap, including pixels hidden by a crop. RAW refinement
-uses export-quality demosaicing to avoid enlarging a half-resolution preview.
-At native zoom, the canvas labels a capped refinement with its actual source
-resolution percentage. The existing renderer applies crop and
-perspective; a scaled whole-image result cannot satisfy a later native patch
-request. Fit releases the refinement textures and cancels outstanding requests.
-Request cancellation reaches supported RAW develop kernels; raster renders
-check between f32 stages and within supported sharpening and luminance/chroma
-NR kernels. Container decode and remaining display/geometry kernels still check
-at boundaries. Remaining kernel cancellation/latency, full memory and
-CPU contention qualification, full-resolution corrected windows,
-and physical-GPU/reference-corpus acceptance remain part of #4317. This does
-not establish the 16ms slider target.
 
 ## Desktop shell (GPUI)
 

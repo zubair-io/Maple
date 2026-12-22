@@ -1,7 +1,6 @@
 # maple-gpu-preview — the Rust shells' resident RAW preview on raw-gpu's live chain:
 # cancellable open, prefix re-open, the embedded film LUTs and the crop/perspective
-# present geometry. Moved from the egui Linux shell so the GPUI desktop editor
-# draws through the same production path (#6517).
+# present geometry, the production path the GPUI desktop editor draws through (#6517).
 [package]
 name = "maple-gpu-preview"
 version = "0.1.0"

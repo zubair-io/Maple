@@ -13,7 +13,6 @@ WORKFLOWS = ROOT / ".github/workflows"
 PLATFORM_BUILDS = ("android", "windows")
 SELECTOR_GATE = re.compile(r"needs\.changes\.outputs\.(\w+)")
 NARROWED_TREES = {
-    "src/linux": "src/linux/src/main.rs",
     "src/cloudflare": "src/cloudflare/package.json",
     "src/desktop/scripts": "src/desktop/scripts/verify-native-architecture.ps1",
 }
@@ -138,7 +137,7 @@ class PathScenarioTests(unittest.TestCase):
         self.assert_raw_pipeline([path], False)
 
     def test_self_filtered_workflows_cover_their_whole_tree(self):
-        for name in ("linux", "cloudflare"):
+        for name in ("cloudflare",):
             workflow = yaml.safe_load((WORKFLOWS / f"{name}.yml").read_text())
             for event in ("pull_request", "push"):
                 with self.subTest(workflow=name, event=event):

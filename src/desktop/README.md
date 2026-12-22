@@ -3,8 +3,10 @@
 One Rust desktop shell for Windows, Linux and macOS on the Maple core, drawn with
 [GPUI](https://gpui.rs) (the UI framework of the Zed editor). It is the
 Windows app Maple releases: it replaced the WinUI 3 shell (#6470, #6641). The
-SwiftUI Apple app and the Compose Android app stay, and on Linux and macOS this
-shell is built and tested but not released.
+SwiftUI Apple app and the Compose Android app stay. It is also Maple for Linux,
+packaged as a .deb, AppImage and Flatpak (see
+[packaging/linux/README.md](packaging/linux/README.md)); on macOS it is built and
+tested but not released.
 
 What it does today: open a folder (it reopens the last one at launch), show
 every photo in a virtualised grid with a 1,280 px preview of the selected photo
@@ -17,8 +19,8 @@ Light/Color/Effects/Detail panel of sliders, saved to the XMP sidecar when each 
 - **Commands** live in one table (`src/commands.rs`): the keymap, the macOS menu
   bar and the menu bar drawn inside the window on Windows and Linux are built
   from it.
-- **Sidecars** are read and written through `maple-sidecar`, the store the egui
-  Linux shell uses too; each tile's accessible name carries its rating, flag and
+- **Sidecars** are read and written through `maple-sidecar`, the store shared with the
+  core's sidecar tests; each tile's accessible name carries its rating, flag and
   whether it has edits.
 - **Settings** are one JSON file (`desktop-settings.json` under Application
   Support, `%APPDATA%\Maple` or `$XDG_CONFIG_HOME/Maple`; `MAPLE_SETTINGS_DIR`
@@ -39,7 +41,7 @@ Light/Color/Effects/Detail panel of sliders, saved to the XMP sidecar when each 
   `MAPLE_THUMB_CACHE` overrides it).
 - **Editing** draws through one `EditorCanvas` trait (`src/editor/canvas.rs`).
   The copy-back backend develops each slider tick with `maple-gpu-preview`, the
-  resident GPU preview the Linux shell uses, into a BGRA texture sized for the
+  resident GPU preview, into a BGRA texture sized for the
   viewport, reads it back through two staging buffers without stalling, and hands
   it to GPUI as an image. A drag develops at half the viewport's long edge; 150 ms
   after the last tick a full-size refine replaces it. Only the newest tick is
@@ -122,5 +124,5 @@ cargo build --release --bin maple-desktop
 ```
 
 - `windows.yml` builds, tests and packages on x64 and arm64 Windows runners and uploads an unsigned installer from each (`windows-installer-unsigned-x64`, `-arm64`). Its `Windows result` job is a required check.
-- `desktop.yml` builds and tests the same crate on Linux and macOS.
+- `desktop.yml` builds and tests the same crate on Linux and macOS, then builds the Linux .deb, AppImage and Flatpak and smoke-tests them (X11, nested Weston with an AT-SPI walk, and clean distro containers).
 - `release.yml` builds both architectures in `windows-build` (no secrets), and `windows-app` signs the executable and the installer with Azure Trusted Signing on an x64 runner. It attaches `MapleSetup-<arch>-<version>.exe` and `Maple-Windows-<arch>-<version>.zip` to the release, the names the WinUI app used.

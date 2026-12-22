@@ -27,7 +27,8 @@ fn dock_glyph(group: Group) -> &'static str {
         Group::Light | Group::Curve => "light_mode",
         Group::Color | Group::Hsl => "palette",
         Group::Effects | Group::Grade => "auto_awesome",
-        Group::Detail | Group::Film => "camera",
+        Group::Detail => "camera",
+        Group::Film => "movie",
         Group::Lens => "photo_camera",
     }
 }

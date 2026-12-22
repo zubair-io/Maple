@@ -2,9 +2,10 @@
 //! the group the tool dock selected and how many of its
 //! sliders are edited, and its sliders. The sliders come from maple-sidecar's
 //! `Control`, so every value, range and default is raw-core's adjustment schema. Drag a
-//! slider to move it, double-click it to return it to its default.
+//! slider to move it, double-click it to return it to its default. A screen reader sets or
+//! steps a slider through its accessibility actions; each is one saved edit.
 use gpui::{
-    accesskit::{Live, Role},
+    accesskit::{Action, ActionData, Live, Role},
     canvas, div,
     prelude::*,
     px, relative, AnyElement, Context, Div, FontWeight, MouseButton, MouseDownEvent,
@@ -22,6 +23,23 @@ use crate::{
 /// The Mac's minimum hit target, which its panel rows use as their height.
 fn target() -> f32 {
     f32::from(raw_core::transit_tokens::TRANSIT_TARGET)
+}
+
+/// The value a screen reader's request moves `control` to from `value`, kept in range.
+fn requested_value(
+    control: Control,
+    value: f32,
+    action: Action,
+    data: Option<&ActionData>,
+) -> Option<f32> {
+    let (min, max) = control.spec().range;
+    let wanted = match (action, data) {
+        (Action::SetValue, Some(ActionData::NumericValue(target))) => *target as f32,
+        (Action::Increment, _) => value + control.step(),
+        (Action::Decrement, _) => value - control.step(),
+        _ => return None,
+    };
+    Some(wanted.clamp(min, max))
 }
 
 pub(super) const TRACK_HEIGHT: f32 = 20.0;
@@ -133,9 +151,11 @@ impl Browser {
         state.grade.places.borrow_mut().tracks.clear();
         let row_inset = editor("panel_row_inset");
         let edited = state.edited_in(state.group);
+        let film_on = state.film_look().is_some_and(|look| !look.is_empty());
         let rows = Control::ALL
             .iter()
             .filter(|control| control.group() == state.group)
+            .filter(|control| **control != Control::FilmStrength || film_on)
             .flat_map(|&control| {
                 let tools = match control {
                     Control::Exposure => self.profile_row(cx),
@@ -232,6 +252,11 @@ impl Browser {
                         .min_h_0()
                         .overflow_y_scroll()
                         .pb(px(space(1)))
+                        .children(
+                            (state.group == Group::Film)
+                                .then(|| self.film_section(cx))
+                                .flatten(),
+                        )
                         .children(rows)
                         .children(
                             (state.group == Group::Color)
@@ -251,6 +276,35 @@ impl Browser {
                 },
             )
             .children(error)
+    }
+
+    fn screen_reader_actions(
+        &self,
+        row: Stateful<Div>,
+        control: Control,
+        cx: &mut Context<Self>,
+    ) -> Stateful<Div> {
+        [Action::SetValue, Action::Increment, Action::Decrement]
+            .into_iter()
+            .fold(row, |row, action| {
+                let browser = cx.entity().downgrade();
+                row.on_a11y_action(action, move |data, _, cx| {
+                    let _ = browser.update(cx, |this, cx| {
+                        let Some(editor) = this.editor.as_mut() else {
+                            return;
+                        };
+                        let requested = editor
+                            .value(control)
+                            .and_then(|value| requested_value(control, value, action, data));
+                        if let Some(value) = requested {
+                            editor.keyed = Some(control);
+                            editor.set(control, value);
+                            editor.save();
+                            cx.notify();
+                        }
+                    });
+                })
+            })
     }
 
     /// `name` is what a screen reader announces; HSL sliders add their band to it.
@@ -340,6 +394,7 @@ impl Browser {
             .px(px(inset))
             .py(px(space(1)))
             .when(!enabled, |row| row.opacity(0.4))
+            .when(enabled, |row| self.screen_reader_actions(row, control, cx))
             .when(enabled, |row| {
                 row.cursor_pointer().on_mouse_down(
                     MouseButton::Left,
@@ -382,6 +437,34 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_screen_reader_sets_and_steps_a_slider_within_its_range() {
+        let (min, max) = Control::Exposure.spec().range;
+        let set = |target| {
+            requested_value(
+                Control::Exposure,
+                0.0,
+                Action::SetValue,
+                Some(&ActionData::NumericValue(target)),
+            )
+        };
+        assert_eq!(set(0.75), Some(0.75));
+        assert_eq!(set(f64::from(max) + 3.0), Some(max));
+        let step = Control::Exposure.step();
+        assert_eq!(
+            requested_value(Control::Exposure, 0.0, Action::Increment, None),
+            Some(step)
+        );
+        assert_eq!(
+            requested_value(Control::Exposure, min, Action::Decrement, None),
+            Some(min)
+        );
+        assert_eq!(
+            requested_value(Control::Exposure, 0.0, Action::SetValue, None),
+            None
+        );
+    }
+
+    #[test]
     fn the_track_maps_the_panel_width_onto_the_control_range() {
         let window = 1440.0;
         let left = panel_left(window) + slider_inset();
@@ -398,10 +481,9 @@ mod tests {
     }
 
     #[test]
-    fn the_panel_offers_four_groups_with_their_sliders() {
+    fn the_panel_offers_five_groups_with_their_sliders() {
         for group in super::super::GROUPS {
             assert!(Control::ALL.iter().any(|control| control.group() == group));
         }
-        assert!(!super::super::GROUPS.contains(&maple_sidecar::controls::Group::Film));
     }
 }

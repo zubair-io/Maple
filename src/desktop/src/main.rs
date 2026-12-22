@@ -102,9 +102,26 @@ fn borrow_parent_console() {
     }
 }
 
+/// `--diagnose` reports on the installation and exits before anything is logged or cached.
+#[cfg(target_os = "linux")]
+fn diagnose_if_asked() {
+    use maple_desktop::diagnose;
+    if std::env::args_os().nth(1).as_deref() != Some(std::ffi::OsStr::new("--diagnose")) {
+        return;
+    }
+    let findings = diagnose::run();
+    print!("{}", diagnose::render(&findings));
+    let problem = findings
+        .iter()
+        .any(|finding| finding.status == diagnose::Status::Problem);
+    std::process::exit(i32::from(problem));
+}
+
 fn main() {
     #[cfg(all(windows, not(debug_assertions)))]
     borrow_parent_console();
+    #[cfg(target_os = "linux")]
+    diagnose_if_asked();
     let launched = Instant::now();
     env_logger::init();
     diag::start(maple_desktop::settings::cache_folder());
