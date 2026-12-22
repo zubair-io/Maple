@@ -322,7 +322,7 @@ impl Browser {
             .map(Path::to_path_buf)
             .collect();
         if let Some(open) = self.folder.clone().filter(|open| parents.contains(open)) {
-            self.subfolders = folders::subfolders(&open);
+            self.refresh_subfolders(&open, cx);
         }
         if let Some(landed) = to.parent() {
             self.tree.expand(landed);

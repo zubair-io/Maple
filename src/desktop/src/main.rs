@@ -21,11 +21,12 @@ use maple_desktop::{
     settings::{settings_folder, SettingsStore},
 };
 
-const FONTS: [&[u8]; 4] = [
+const FONTS: [&[u8]; 5] = [
     include_bytes!("../../apple/Maple/Resources/Fonts/Lato-Regular.ttf"),
     include_bytes!("../../apple/Maple/Resources/Fonts/Lato-Light.ttf"),
     include_bytes!("../../apple/Maple/Resources/Fonts/Lato-Bold.ttf"),
     include_bytes!("../../apple/Maple/Resources/Fonts/Lato-Black.ttf"),
+    include_bytes!("../assets/fonts/JetBrainsMono-Regular.ttf"),
 ];
 const DEFAULT_SCROLL_SPEED: f32 = 3000.0;
 

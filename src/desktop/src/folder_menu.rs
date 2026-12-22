@@ -13,7 +13,7 @@ use crate::{
     diag, finder,
     folder_moving::{self, FolderMoving},
     folder_naming::{Kind, Naming},
-    folders, maple_trash,
+    maple_trash,
     overlays::{self, Dialog},
     photo_moving::{COPY_LABEL, MOVE_LABEL},
     relocate::Transfer,
@@ -243,7 +243,7 @@ impl Browser {
         if open.starts_with(gone) {
             self.open_what_is_left(window, cx);
         } else if gone.parent() == Some(open.as_path()) {
-            self.subfolders = folders::subfolders(&open);
+            self.refresh_subfolders(&open, cx);
         }
     }
 

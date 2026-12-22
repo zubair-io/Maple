@@ -1,5 +1,8 @@
-//! The bar along the foot of the Browse window in the Transit design: the sidebar toggle,
-//! then the open folder underlined in maple.
+//! The path line along the foot of the Browse window in the Transit design: the camera
+//! and "Photos", which shows or hides the folder tree, then the folders down to the open
+//! one, which is underlined in maple.
+use std::path::{Path, PathBuf};
+
 use gpui::{accesskit::Role, div, prelude::*, px, Context, SharedString};
 
 use crate::{app::Browser, icons::icon, theme};
@@ -17,6 +20,12 @@ impl Browser {
             "Show sidebar"
         };
         let here = self.folder.as_deref().map(crate::folder_menu::name_of);
+        let above = self
+            .folder
+            .as_deref()
+            .map(|folder| self.folders_above(folder))
+            .unwrap_or_default();
+        let below_top = !above.is_empty();
         let chosen = self.inspected();
         let inspected = match (self.inspecting(), chosen.as_slice()) {
             (false, _) | (true, []) => None,
@@ -50,16 +59,42 @@ impl Browser {
                     .text_color(theme.ink_muted)
                     .cursor_pointer()
                     .on_click(cx.listener(|this, _, _, cx| this.toggle_sidebar(cx)))
-                    .child(icon("dock_to_left", 18.0, theme.ink_muted))
-                    .child("Nav"),
+                    .child(icon("photo_camera", 18.0, theme.ink_muted))
+                    .when(here.is_none(), |toggle| toggle.child("Photos")),
             )
+            .children(above.into_iter().enumerate().map(|(depth, folder)| {
+                let name = crate::folder_menu::name_of(&folder);
+                div()
+                    .flex()
+                    .items_center()
+                    .gap(px(theme::space(1)))
+                    .min_w_0()
+                    .text_color(theme.ink_muted)
+                    .when(depth > 0, |crumb| {
+                        crumb.child(icon("chevron_right", 14.0, theme.ink_muted))
+                    })
+                    .child(
+                        div()
+                            .id(SharedString::from(format!("breadcrumb:{}", folder.display())))
+                            .role(Role::Link)
+                            .aria_label(SharedString::from(name.clone()))
+                            .truncate()
+                            .cursor_pointer()
+                            .on_click(cx.listener(move |this, _, window, cx| {
+                                this.open(&folder, window, cx)
+                            }))
+                            .child(name),
+                    )
+            }))
             .children(here.map(|name| {
                 div()
                     .flex()
                     .items_center()
                     .gap(px(theme::space(1)))
                     .min_w_0()
-                    .child(icon("chevron_right", 14.0, theme.ink_muted))
+                    .when(below_top, |crumb| {
+                        crumb.child(icon("chevron_right", 14.0, theme.ink_muted))
+                    })
                     .child(
                         div()
                             .id("breadcrumb-here")
@@ -83,5 +118,20 @@ impl Browser {
                     .child(icon("chevron_right", 14.0, theme.ink_muted))
                     .child(name)
             }))
+    }
+
+    /// The folders between the saved folder holding `folder` and `folder` itself, from
+    /// the top down, the saved folder included.
+    fn folders_above(&self, folder: &Path) -> Vec<PathBuf> {
+        let Some(root) = self.tree.root_of(folder) else {
+            return Vec::new();
+        };
+        let upward: Vec<PathBuf> = folder
+            .ancestors()
+            .skip(1)
+            .take_while(|parent| parent.starts_with(&root))
+            .map(Path::to_path_buf)
+            .collect();
+        upward.into_iter().rev().collect()
     }
 }
