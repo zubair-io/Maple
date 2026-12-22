@@ -521,7 +521,9 @@ impl Render for Browser {
                     .min_h_0()
                     .flex()
                     .flex_row()
-                    .when(self.sidebar_shown(), |row| row.child(self.sidebar(cx)))
+                    .when(self.sidebar_shown(window), |row| {
+                        row.child(self.sidebar(cx))
+                    })
                     .child(content),
             )
             .when(self.mode == Mode::Browse, |root| {

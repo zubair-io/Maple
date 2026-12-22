@@ -89,7 +89,7 @@ impl Browser {
     pub(crate) fn grid(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let beside = if self.inspecting() {
             crate::inspect::WIDTH
-        } else if self.sidebar_shown() {
+        } else if self.sidebar_shown(window) {
             SIDEBAR_WIDTH
         } else {
             0.0
