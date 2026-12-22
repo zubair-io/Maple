@@ -9,7 +9,6 @@ use crate::{
     chrome::hairline,
     diag,
     folder_menu::name_of,
-    folders,
     icons::icon,
     maple_trash::{self, Day, Trashed},
     overlays::{self, Dialog},
@@ -184,7 +183,7 @@ impl Browser {
         match self.folder.clone() {
             Some(open) if open == folder => self.open(&open, window, cx),
             Some(open) if folder.starts_with(&open) => {
-                self.subfolders = folders::subfolders(&open);
+                self.refresh_subfolders(&open, cx);
             }
             _ => {}
         }

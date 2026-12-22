@@ -169,7 +169,7 @@ impl Browser {
         self.tree.expand(parent);
         self.list_folders(vec![parent.to_path_buf()], cx);
         if self.folder.as_deref() == Some(parent) {
-            self.subfolders = folders::subfolders(parent);
+            self.refresh_subfolders(parent, cx);
         }
     }
 
@@ -189,7 +189,7 @@ impl Browser {
         if open.starts_with(from) {
             self.open(&folders::rebased(&open, from, to), window, cx);
         } else if from.parent() == Some(open.as_path()) {
-            self.subfolders = folders::subfolders(&open);
+            self.refresh_subfolders(&open, cx);
         }
     }
 

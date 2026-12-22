@@ -105,6 +105,7 @@ pub struct Browser {
     pub(crate) culling_ready: bool,
     /// The folder's subfolders, shown as tiles above the photos as on the Mac.
     pub(crate) subfolders: Vec<PathBuf>,
+    pub(crate) subfolder_counts: crate::folder_tiles::Counts,
     /// The folder a failed open was for, so the error banner's Retry can try it again.
     pub(crate) retry: Option<PathBuf>,
     _written_task: Task<()>,
@@ -211,6 +212,7 @@ impl Browser {
             culling_task: None,
             culling_ready: false,
             subfolders: Vec::new(),
+            subfolder_counts: Default::default(),
             retry: None,
             _written_task: written_task,
         }
@@ -279,7 +281,7 @@ impl Browser {
         }));
         self.error = None;
         self.retry = None;
-        self.subfolders = crate::folders::subfolders(folder);
+        self.refresh_subfolders(folder, cx);
         self.read_culling(photos.clone(), window, cx);
         self.follow_outside_renames(folder, window, cx);
         self.watch_folder(folder, window, cx);
