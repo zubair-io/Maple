@@ -7,6 +7,10 @@ use raw_core::transit_tokens::{
     TRANSIT_THEMES, TRANSIT_TONE_CURVE, TRANSIT_TYPE,
 };
 
+/// Lato Light's file names no typographic family, so every text system files it as its
+/// own family; asking "Lato" for weight 300 falls back to Regular.
+pub(crate) const LIGHT_FAMILY: &str = "Lato Light";
+
 pub struct Theme {
     pub base: Hsla,
     pub side: Hsla,

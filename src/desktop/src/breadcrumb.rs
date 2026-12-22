@@ -75,7 +75,10 @@ impl Browser {
                     })
                     .child(
                         div()
-                            .id(SharedString::from(format!("breadcrumb:{}", folder.display())))
+                            .id(SharedString::from(format!(
+                                "breadcrumb:{}",
+                                folder.display()
+                            )))
                             .role(Role::Link)
                             .aria_label(SharedString::from(name.clone()))
                             .truncate()

@@ -66,7 +66,11 @@ impl Browser {
                 .file_name()
                 .map(|name| name.to_string_lossy().into_owned())
                 .unwrap_or_default();
-            let count = self.subfolder_counts.photos.get(folder).map(|n| count_label(*n));
+            let count = self
+                .subfolder_counts
+                .photos
+                .get(folder)
+                .map(|n| count_label(*n));
             let path = folder.clone();
             let drop_fill = theme.selected;
             div()

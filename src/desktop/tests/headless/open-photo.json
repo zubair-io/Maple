@@ -1,6 +1,6 @@
 [
   { "tree": "browse.json" },
-  { "click": "View" },
+  { "click": "More" },
   { "key": "escape" },
   { "key": "right" },
   { "key": "enter" },
