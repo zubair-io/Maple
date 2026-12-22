@@ -242,7 +242,8 @@ impl Browser {
         let in_use = self.searching(window, cx)
             || arranging.filtering()
             || arranging.facet_menu.is_some()
-            || arranging.scope_open;
+            || arranging.scope_open
+            || arranging.scope != crate::scope::Scope::Folder;
         if !in_use {
             return None;
         }
