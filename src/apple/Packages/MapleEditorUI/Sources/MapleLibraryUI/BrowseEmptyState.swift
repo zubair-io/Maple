@@ -28,19 +28,29 @@ struct BrowseEmptyState: View {
   let onGrantPhotosAccess: (() -> Void)?
 
   var body: some View {
-    VStack(spacing: 12) {
-      MuiIcon(name: iconName, size: .xl)
-        .font(.system(size: 48))
+    if secondaryCase == .sourceHasNoRaws {
+      Text("This folder has no photos of its own.")
+        .font(MapleTokens.Typography.rowLabel)
         .foregroundStyle(MapleTokens.textMuted)
+        .padding(.horizontal, TransitTokens.space[5])
+        .padding(.top, TransitTokens.space[4])
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .accessibilityIdentifier("browse-empty-folder")
+    } else {
+      VStack(spacing: 12) {
+        MuiIcon(name: iconName, size: .xl)
+          .font(.system(size: 48))
+          .foregroundStyle(MapleTokens.textMuted)
 
-      Text(primaryTitle)
-        .font(MapleTokens.Typography.sheetTitle)
-        .foregroundStyle(MapleTokens.textMain)
+        Text(primaryTitle)
+          .font(MapleTokens.Typography.sheetTitle)
+          .foregroundStyle(MapleTokens.textMain)
 
-      secondary
+        secondary
+      }
+      .padding(24)
+      .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
-    .padding(24)
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
   }
 
   private var iconName: String {
@@ -62,7 +72,7 @@ struct BrowseEmptyState: View {
         photosAuthCanRequest: vm.photosAuthCanRequest,
         isLoading: vm.isLoading,
         hasLoadError: vm.loadError != nil,
-        hasCurrentSource: vm.currentSource != nil
+        hasCurrentSource: vm.currentSource != nil || vm.currentFolderURL != nil
       ))
   }
 
@@ -132,10 +142,7 @@ struct BrowseEmptyState: View {
         .buttonStyle(.bordered)
       }
     case .sourceHasNoRaws:
-      Text("This folder has no supported RAW files.")
-        .font(MapleTokens.Typography.rowLabel)
-        .foregroundStyle(MapleTokens.textMuted)
-        .multilineTextAlignment(.center)
+      EmptyView()
     case .noSourcePicked:
       Text("Pick a folder or Photos Library filter in the sidebar.")
         .font(MapleTokens.Typography.rowLabel)
