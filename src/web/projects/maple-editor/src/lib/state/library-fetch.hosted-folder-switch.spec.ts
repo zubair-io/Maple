@@ -46,6 +46,7 @@ import {
 import { SidecarSaveStateService } from '../xmp/sidecar-save-state.service';
 import { defaultAdjustmentModel } from '../models/adjustment-model';
 import { LibraryStateService } from './library-state.service';
+import { findSidebarEntry } from '../models/folder';
 
 const RAW_BYTES = new Uint8Array([0x49, 0x49, 0x2a, 0x00, 0xde, 0xad, 0xbe, 0xef]);
 const NO_CULLING = { rating: 0, flag: 'unflagged' as const, colorLabel: null, keywords: [] };
@@ -289,5 +290,40 @@ describe('Hosted openFolder with a stale focused asset (#4683)', () => {
     expect(library.assets().map((asset) => asset.id)).toContain('a:other.dng');
     expect(library.adjustmentModels().get('a:other.dng')?.exposure).toBe(6);
     expect(library.adjustmentModels().get('a:photo.dng')?.exposure).toBe(0);
+  });
+  it("lists the folder's own sub-folders as tiles and tree children, without dot folders", async () => {
+    await fs.mkdir(join(folderA.persistedKey!, 'Drone'));
+    await fs.mkdir(join(folderA.persistedKey!, 'Portraits'));
+    await fs.mkdir(join(folderA.persistedKey!, '.maple'), { recursive: true });
+    library.sidebarTree.set([
+      { kind: 'section', id: 'folders', label: 'Folders', count: null, children: [] },
+    ]);
+
+    await library.openFolder(folderA);
+
+    expect(library.foldersInSelectedFolder().map((f) => f.name)).toEqual(['Drone', 'Portraits']);
+    const node = findSidebarEntry(library.sidebarTree(), 'f-a');
+    expect(node?.children?.map((c) => c.label)).toEqual(['Drone', 'Portraits']);
+  });
+
+  it('opens a sub-folder from its tile and keeps it under its parent in the tree', async () => {
+    const drone = join(folderA.persistedKey!, 'Drone');
+    await fs.mkdir(drone);
+    await fs.writeFile(join(drone, 'aerial.dng'), RAW_BYTES);
+    library.sidebarTree.set([
+      { kind: 'section', id: 'folders', label: 'Folders', count: null, children: [] },
+    ]);
+    await library.openFolder(folderA);
+    const [tile] = library.foldersInSelectedFolder();
+
+    expect(library.activateHostedFolder(tile.id)).toBe(true);
+    await vi.waitFor(() => expect(library.selectedSourceId()).toBe(tile.id));
+    await vi.waitFor(() =>
+      expect(library.assetsInSelectedFolder().map((a) => a.filename)).toEqual(['aerial.dng']),
+    );
+
+    const folders = library.sidebarTree().find((s) => s.id === 'folders')?.children ?? [];
+    expect(folders.map((f) => f.id)).not.toContain(tile.id);
+    expect(findSidebarEntry(library.sidebarTree(), tile.id)?.label).toBe('Drone');
   });
 });

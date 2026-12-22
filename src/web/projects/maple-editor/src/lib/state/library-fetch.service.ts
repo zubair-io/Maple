@@ -21,7 +21,7 @@ import { WorkflowVariantStoreService } from '../xmp/workflow-variant-store.servi
 import { PRIMARY_VARIANT_ID } from '../generated/workflow.generated';
 import { PassthroughBucket, XmpMetadata } from '../xmp/xmp.types';
 import { SidecarMergeAdoptionService } from './sidecar-merge-adoption.service';
-import { MapleFolderHandle } from '../folder-access/folder-access.types';
+import { FolderEntry, MapleFolderHandle } from '../folder-access/folder-access.types';
 import { IndexedAsset } from '../maple-cache/maple-cache.types';
 import { mergePreservingRefs } from './merge-by-id';
 import { LibraryStore } from './library-store.service';
@@ -82,7 +82,7 @@ export class LibraryFetch {
       if (this.store.currentFolder() === folder) {
         this.selection.selectedSourceId.set(folderId);
       } else {
-        await this.openFolder(folder);
+        await this.openFolder(folder, folderId);
       }
       this.status.backendError.set(null);
     });
@@ -110,7 +110,7 @@ export class LibraryFetch {
    * browse-shell.component.ts's onKeydown suppression (PR #2293).
    */
   // fallow-ignore-next-line complexity
-  async openFolder(folder: MapleFolderHandle): Promise<void> {
+  async openFolder(folder: MapleFolderHandle, knownFolderId?: string): Promise<void> {
     // A re-open must observe the latest authored sidecars, including a debounce
     // that has not fired yet. Leave the old workspace active if publication fails.
     if (this.store.currentFolder()) await this.xmpStore.flushAll();
@@ -137,12 +137,13 @@ export class LibraryFetch {
 
     const folderSlug = await hostedFolderSlug(this.slugRegistry, folder);
     const newAssets: Asset[] = [];
-    const folderId = `f-${folderSlug}`;
+    const folderId = knownFolderId ?? `f-${folderSlug}`;
     const newAdjustments = new Map<AssetId, AdjustmentModel>();
     const newPassthroughs = new Map<AssetId, PassthroughBucket>();
     const newMetadata = new Map<AssetId, XmpMetadata>();
     const newDocuments = new Map<string, string | null>();
     const sidecarLoadErrors = new Map<AssetId, string>();
+    const childFolders = await this.hostedChildFolders(entries, folderId);
     const previousAssetIds = this.store
       .assets()
       .filter((asset) => asset.folderId === folderId)
@@ -273,12 +274,39 @@ export class LibraryFetch {
     // last-second edit to the wrong directory.
     this.store.currentFolder.set(folder);
     this.hostedFolderHandles.set(folderId, folder);
+    for (const child of childFolders) this.hostedFolderHandles.set(child.id, child.handle);
+    this.store.gridFolders.update((list) => [
+      ...list.filter((f) => f.parentSourceId !== folderId),
+      ...childFolders.map(({ id, name }) => ({ id, name, parentSourceId: folderId })),
+    ]);
 
-    // 3. Ensure the folder appears in the sidebar tree.
+    // 3. Ensure the folder appears in the sidebar tree, with its sub-folders under it.
     this.store.ensureFolder(folderId, folder.name);
+    this.serverTree.attachFolderChildren(
+      folderId,
+      childFolders.map(({ id, name }) => ({ name, address: id })),
+    );
     // A different folder drops the stale focus a rating key would otherwise hit (#4683).
     if (this.selection.selectedSourceId() !== folderId) this.selection.resetForSourceChange();
     this.selection.selectedSourceId.set(folderId);
+  }
+
+  /** A local folder's own sub-folders, each reachable by an id under its parent's. The
+   * fallback backend (a flat file list) cannot open sub-folders, so it lists none. */
+  private async hostedChildFolders(
+    entries: readonly FolderEntry[],
+    parentId: string,
+  ): Promise<{ id: string; name: string; handle: MapleFolderHandle }[]> {
+    const directories = entries.filter((e) => e.kind === 'directory' && !e.name.startsWith('.'));
+    const opened = await Promise.all(
+      directories.map((entry) =>
+        entry.getSubFolder().then(
+          (handle) => ({ id: `${parentId}/${entry.name}`, name: entry.name, handle }),
+          () => null,
+        ),
+      ),
+    );
+    return opened.filter((child) => child !== null);
   }
 
   // ── Server-backed folders (see LibraryServerFolders) ───────────────────────
