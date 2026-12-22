@@ -18,9 +18,17 @@ use crate::{
 };
 
 pub const SIDEBAR_WIDTH: f32 = 320.0;
+/// Below this window width the folder tree hides (Transit 5.4).
+const SIDEBAR_BREAKPOINT: f32 = 760.0;
 const ROW_HEIGHT: f32 = 32.0;
 const ROW_INDENT: f32 = 16.0;
 const INSET: f32 = 12.0;
+
+/// A window below the design's narrow breakpoint: no folder tree, and the title on a
+/// line of its own.
+pub(crate) fn narrow(window: &Window) -> bool {
+    f32::from(window.viewport_size().width) < SIDEBAR_BREAKPOINT
+}
 
 impl Browser {
     pub(crate) fn sidebar(&self, cx: &mut Context<Self>) -> impl IntoElement {
@@ -184,9 +192,13 @@ impl Browser {
             .into_any_element()
     }
 
-    /// The sidebar steps aside for the Inspect panel, as in the design.
-    pub(crate) fn sidebar_shown(&self) -> bool {
-        self.sidebar_visible && self.mode == crate::app::Mode::Browse && !self.inspecting()
+    /// The sidebar steps aside for the Inspect panel, and below the design's
+    /// narrow breakpoint, where the folder tree would crowd the photos off screen.
+    pub(crate) fn sidebar_shown(&self, window: &Window) -> bool {
+        self.sidebar_visible
+            && self.mode == crate::app::Mode::Browse
+            && !self.inspecting()
+            && !narrow(window)
     }
 
     pub(crate) fn toggle_sidebar(&mut self, cx: &mut Context<Self>) {

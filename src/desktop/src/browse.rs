@@ -106,14 +106,22 @@ impl Browser {
         cx.notify();
     }
 
-    /// BrowseEmptyState on the Mac: the photo stack, a title and one line of help.
-    fn empty_state(&self) -> impl IntoElement {
+    /// An open folder with no photos says so quietly under its head (Transit 5.4); with
+    /// no folder open, the photo stack, a title and one line of help.
+    fn empty_state(&self) -> AnyElement {
         let theme = &self.theme;
-        let detail = if self.folder.is_some() {
-            "This folder has no supported RAW files."
-        } else {
-            "Pick a folder in the sidebar, or open one with \u{2318}O."
-        };
+        if self.folder.is_some() {
+            return div()
+                .id("empty-state")
+                .flex_1()
+                .px(px(crate::title_row::MARGIN))
+                .pt(px(16.0))
+                .bg(theme.base)
+                .text_size(px(14.0))
+                .text_color(theme.ink_muted)
+                .child("This folder has no photos of its own.")
+                .into_any_element();
+        }
         div()
             .id("empty-state")
             .flex_1()
@@ -136,8 +144,9 @@ impl Browser {
                     .text_size(px(14.0))
                     .text_color(theme.ink_muted)
                     .text_center()
-                    .child(detail),
+                    .child("Pick a folder in the sidebar, or open one with \u{2318}O."),
             )
+            .into_any_element()
     }
 
     /// What stands in for the grid while it has nothing to draw: the wait for what the
@@ -327,7 +336,7 @@ impl Browser {
         let nothing_here = self.photos.is_empty() && self.subfolders.is_empty();
         let body = if nothing_here {
             self.drive_bench(window, cx);
-            self.empty_state().into_any_element()
+            self.empty_state()
         } else {
             {
                 let all_folded = !self.grid_menu.arranging.sections.is_empty();
@@ -356,7 +365,7 @@ impl Browser {
             .flex()
             .flex_col()
             .bg(self.theme.base)
-            .child(self.title_row(cx))
+            .child(self.title_row(crate::sidebar::narrow(window), cx))
             .when(browsing_photos, |content| {
                 content.child(self.filter_row(cx))
             })

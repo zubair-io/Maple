@@ -116,7 +116,7 @@ fn section(title: &str, theme: &Theme) -> AnyElement {
 }
 
 impl Browser {
-    pub(crate) fn title_row(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    pub(crate) fn title_row(&self, narrow: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = &self.theme;
         let title = theme::type_role("display_s");
         let callout = theme::type_role("callout");
@@ -146,6 +146,21 @@ impl Browser {
                 self.grid_menu.arranging.inside,
             )
         };
+        let heading = div()
+            .id("folder-title")
+            .role(Role::Heading)
+            .aria_label(SharedString::from(name.clone()))
+            .min_w_0()
+            .truncate()
+            .font_weight(FontWeight::LIGHT)
+            .text_size(px(f32::from(title.size)))
+            .line_height(px(f32::from(title.line_height)))
+            .child(name);
+        let (above, inline) = if narrow {
+            (Some(heading), None)
+        } else {
+            (None, Some(heading))
+        };
         div()
             .id("title-row")
             .role(Role::Toolbar)
@@ -154,6 +169,7 @@ impl Browser {
             .px(px(MARGIN))
             .pt(px(CAPTION_HEIGHT))
             .window_control_area(gpui::WindowControlArea::Drag)
+            .children(above)
             .child(
                 div()
                     .flex()
@@ -162,18 +178,7 @@ impl Browser {
                     .pb(px(theme::space(2)))
                     .border_b_1()
                     .border_color(theme.line)
-                    .child(
-                        div()
-                            .id("folder-title")
-                            .role(Role::Heading)
-                            .aria_label(SharedString::from(name.clone()))
-                            .min_w_0()
-                            .truncate()
-                            .font_weight(FontWeight::LIGHT)
-                            .text_size(px(f32::from(title.size)))
-                            .line_height(px(f32::from(title.line_height)))
-                            .child(name),
-                    )
+                    .children(inline)
                     .child(
                         div()
                             .flex_none()
