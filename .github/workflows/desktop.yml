@@ -143,7 +143,7 @@ jobs:
           python3 - <<'PY'
           import json
           names = {node["aria"].get("label") for node in json.load(open("browse.json"))["nodes"].values()}
-          missing = {"View", "Filter photos", "IMG_00000.dng"} - names
+          missing = {"More", "Filter", "IMG_00000.dng"} - names
           assert not missing, f"not in the browse tree: {missing}"
           for shot in ("preview.png", "end.png"):
               assert open(shot, "rb").read(8) == b"\x89PNG\r\n\x1a\n", f"{shot} is not a PNG"

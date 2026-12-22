@@ -136,6 +136,7 @@ impl Browser {
             .child(
                 div()
                     .font_weight(gpui::FontWeight::LIGHT)
+                    .font_family(crate::theme::LIGHT_FAMILY)
                     .text_size(px(f32::from(crate::theme::type_role("title").size)))
                     .child("No assets yet"),
             )
@@ -185,6 +186,7 @@ impl Browser {
         pane.child(
             div()
                 .font_weight(gpui::FontWeight::LIGHT)
+                .font_family(crate::theme::LIGHT_FAMILY)
                 .text_size(px(f32::from(crate::theme::type_role("title").size)))
                 .child("Nothing here matches"),
         )
@@ -367,7 +369,7 @@ impl Browser {
             .bg(self.theme.base)
             .child(self.title_row(crate::sidebar::narrow(window), cx))
             .when(browsing_photos, |content| {
-                content.child(self.filter_row(cx))
+                content.children(self.filter_row(window, cx))
             })
             .child(
                 div()

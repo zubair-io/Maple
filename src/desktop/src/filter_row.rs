@@ -1,6 +1,7 @@
-//! The filter row of the Transit browse design: the query field, then one chip a facet.
-//! A chip opens the facet's values with how many photos each would show; a set facet is
-//! an outlined pill that clears with its cross. Chips write tokens into the field's text.
+//! Filtering in the Transit 5.4 folder head: the query field sits on the title's line, and
+//! while it is in use the row under the head offers the scope and one chip a facet. A chip
+//! opens the facet's values with how many photos each would show; a set facet is an
+//! outlined pill that clears with its cross. Chips write tokens into the field's text.
 use gpui::{
     accesskit::Role, anchored, deferred, div, point, prelude::*, px, Anchor, AnchoredPositionMode,
     AnyElement, Context, FontWeight, SharedString, Window,
@@ -17,7 +18,7 @@ use crate::{
     title_row::MARGIN,
 };
 
-const FIELD_WIDTH: f32 = 256.0;
+const FIELD_WIDTH: f32 = 204.0;
 const CHIP_HEIGHT: f32 = 32.0;
 const MENU_WIDTH: f32 = 240.0;
 const GLYPH: f32 = 16.0;
@@ -86,12 +87,7 @@ fn pill_label(facet: Facet, value: &str) -> String {
 
 impl Browser {
     fn placeholder(&self) -> String {
-        let folder = self
-            .folder
-            .as_deref()
-            .map(crate::folder_menu::name_of)
-            .unwrap_or_default();
-        format!("Filter {folder}")
+        "Filter".to_owned()
     }
 
     fn query_field(
@@ -182,7 +178,8 @@ impl Browser {
         self.set_query(input, cx);
     }
 
-    pub(crate) fn filter_row(&self, cx: &mut Context<Self>) -> impl IntoElement {
+    /// The field on the head's line: a search button until first used, then the field.
+    pub(crate) fn filter_field(&self, cx: &mut Context<Self>) -> AnyElement {
         let theme = &self.theme;
         let arranging = &self.grid_menu.arranging;
         let callout = f32::from(theme::type_role("callout").size);
@@ -236,7 +233,21 @@ impl Browser {
                 .child(commands::Key::Primary("F").shown())
                 .into_any_element(),
         };
-        div()
+        field
+    }
+
+    /// The scope and the facet chips, under the head while the filter is in use.
+    pub(crate) fn filter_row(&self, window: &Window, cx: &mut Context<Self>) -> Option<AnyElement> {
+        let arranging = &self.grid_menu.arranging;
+        let in_use = self.searching(window, cx)
+            || arranging.filtering()
+            || arranging.facet_menu.is_some()
+            || arranging.scope_open;
+        if !in_use {
+            return None;
+        }
+        let callout = f32::from(theme::type_role("callout").size);
+        let row = div()
             .id("filter-row")
             .role(Role::Toolbar)
             .aria_label("Filter photos")
@@ -247,10 +258,11 @@ impl Browser {
             .gap(px(theme::space(0)))
             .px(px(MARGIN))
             .pt(px(theme::space(1)))
+            .pb(px(theme::space(2)))
             .text_size(px(callout))
-            .child(field)
             .child(self.scope_chip(cx))
-            .children(Facet::ALL.map(|facet| self.facet_chip(facet, cx)))
+            .children(Facet::ALL.map(|facet| self.facet_chip(facet, cx)));
+        Some(row.into_any_element())
     }
 
     fn facet_chip(&self, facet: Facet, cx: &mut Context<Self>) -> AnyElement {

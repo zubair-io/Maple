@@ -89,6 +89,7 @@ impl Browser {
                     .child(
                         div()
                             .font_weight(FontWeight::LIGHT)
+                            .font_family(crate::theme::LIGHT_FAMILY)
                             .text_color(theme.ink_muted)
                             .truncate()
                             .child(subject),

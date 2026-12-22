@@ -1,6 +1,7 @@
-//! The signpost over the grid, as the Transit browse design draws it: the folder's name,
-//! what it holds, and the Add, Select, View and More buttons over a hairline. The menu
-//! bar's commands live under More; macOS also lists them in its own menu bar.
+//! The folder head of the Transit 5.4 design: the folder's name in big Light type, and on
+//! its line the filter field, Select and More, with what the folder holds under them.
+//! More holds Add, Inspect, the view options and the menu bar's commands; macOS also
+//! lists the commands in its own menu bar.
 use gpui::{
     accesskit::Role, anchored, deferred, div, point, prelude::*, px, Anchor, AnchoredPositionMode,
     AnyElement, ClickEvent, Context, FontWeight, SharedString, Window,
@@ -29,12 +30,12 @@ pub(crate) const TRAFFIC_LIGHTS_CLEARANCE: f32 = 28.0;
 pub(crate) const TRAFFIC_LIGHTS_CLEARANCE: f32 = 0.0;
 const GLYPH: f32 = 20.0;
 const MENU_WIDTH: f32 = 260.0;
+/// More holds every view option; past this it scrolls rather than leave the window.
+const MENU_MAX_HEIGHT: f32 = 560.0;
 const MORE_SECTIONS: [MenuName; 3] = [MenuName::File, MenuName::Edit, MenuName::View];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum TitleMenu {
-    Add,
-    View,
     More,
     /// More in the editor's header.
     Editor,
@@ -42,19 +43,11 @@ pub(crate) enum TitleMenu {
 
 impl TitleMenu {
     fn label(self) -> &'static str {
-        match self {
-            Self::Add => "Add",
-            Self::View => "View",
-            Self::More | Self::Editor => "More",
-        }
+        "More"
     }
 
     fn glyph(self) -> &'static str {
-        match self {
-            Self::Add => "add",
-            Self::View => "grid_view",
-            Self::More | Self::Editor => "more_horiz",
-        }
+        "more_horiz"
     }
 }
 
@@ -118,7 +111,7 @@ fn section(title: &str, theme: &Theme) -> AnyElement {
 impl Browser {
     pub(crate) fn title_row(&self, narrow: bool, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = &self.theme;
-        let title = theme::type_role("display_s");
+        let title = theme::type_role(if narrow { "display_s" } else { "display" });
         let callout = theme::type_role("callout");
         let name = self
             .folder
@@ -153,14 +146,39 @@ impl Browser {
             .min_w_0()
             .truncate()
             .font_weight(FontWeight::LIGHT)
+            .font_family(crate::theme::LIGHT_FAMILY)
             .text_size(px(f32::from(title.size)))
             .line_height(px(f32::from(title.line_height)))
             .child(name);
-        let (above, inline) = if narrow {
-            (Some(heading), None)
-        } else {
-            (None, Some(heading))
-        };
+        let controls = div()
+            .flex()
+            .items_center()
+            .gap(px(theme::space(1)))
+            .child(self.filter_field(cx))
+            .child(self.title_button(
+                "multi-select-toggle",
+                "check_circle",
+                if self.select_mode {
+                    "Stop selecting"
+                } else {
+                    "Select"
+                },
+                self.select_mode,
+                cx.listener(|this, _, _, cx| this.toggle_select_mode(cx)),
+            ))
+            .child(self.title_menu_button(TitleMenu::More, cx));
+        let meta = div()
+            .id("folder-holding")
+            .text_size(px(f32::from(callout.size)))
+            .text_color(theme.ink_muted)
+            .child(holding);
+        let side = div()
+            .flex_none()
+            .flex()
+            .flex_col()
+            .items_end()
+            .child(controls)
+            .child(meta);
         div()
             .id("title-row")
             .role(Role::Toolbar)
@@ -168,48 +186,19 @@ impl Browser {
             .flex_none()
             .px(px(MARGIN))
             .pt(px(CAPTION_HEIGHT))
+            .pb(px(theme::space(3)))
+            .flex()
+            .gap(px(theme::space(3)))
+            .map(|row| {
+                if narrow {
+                    row.flex_col().child(heading).child(side)
+                } else {
+                    row.items_start()
+                        .child(div().flex_1().min_w_0().child(heading))
+                        .child(side)
+                }
+            })
             .window_control_area(gpui::WindowControlArea::Drag)
-            .children(above)
-            .child(
-                div()
-                    .flex()
-                    .items_end()
-                    .gap(px(theme::space(2)))
-                    .pb(px(theme::space(2)))
-                    .border_b_1()
-                    .border_color(theme.line)
-                    .children(inline)
-                    .child(
-                        div()
-                            .flex_none()
-                            .pb(px(theme::space(0) + 2.0))
-                            .text_size(px(f32::from(callout.size)))
-                            .text_color(theme.ink_muted)
-                            .child(holding),
-                    )
-                    .child(div().flex_1())
-                    .child(self.title_menu_button(TitleMenu::Add, cx))
-                    .child(self.title_button(
-                        "multi-select-toggle",
-                        "check",
-                        if self.select_mode {
-                            "Stop selecting"
-                        } else {
-                            "Select"
-                        },
-                        self.select_mode,
-                        cx.listener(|this, _, _, cx| this.toggle_select_mode(cx)),
-                    ))
-                    .child(self.title_menu_button(TitleMenu::View, cx))
-                    .child(self.title_button(
-                        "inspect-toggle",
-                        "info",
-                        "Inspect",
-                        self.inspecting(),
-                        cx.listener(|this, _, _, cx| this.toggle_inspect(cx)),
-                    ))
-                    .child(self.title_menu_button(TitleMenu::More, cx)),
-            )
     }
 
     fn title_button(
@@ -253,11 +242,7 @@ impl Browser {
             .child(
                 self.title_button(
                     menu.label(),
-                    if menu == TitleMenu::View && self.grid_menu.list {
-                        "list"
-                    } else {
-                        menu.glyph()
-                    },
+                    menu.glyph(),
                     menu.label(),
                     open,
                     cx.listener(move |this, _, _, cx| {
@@ -283,9 +268,7 @@ impl Browser {
     fn title_menu_list(&self, menu: TitleMenu, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = &self.theme;
         let rows = match menu {
-            TitleMenu::Add => self.add_rows(cx),
-            TitleMenu::View => self.view_rows(cx),
-            TitleMenu::More => self.more_rows(&MORE_SECTIONS, cx),
+            TitleMenu::More => self.folder_more_rows(cx),
             TitleMenu::Editor => self.editor_more_rows(cx),
         };
         div()
@@ -293,6 +276,8 @@ impl Browser {
             .role(Role::Menu)
             .aria_label(menu.label())
             .w(px(MENU_WIDTH))
+            .max_h(px(MENU_MAX_HEIGHT))
+            .overflow_y_scroll()
             .p(px(theme::space(1)))
             .bg(theme.raised)
             .border_1()
@@ -349,6 +334,25 @@ impl Browser {
                 cx.notify();
             }))
             .into_any_element()
+    }
+
+    /// More over the folder: Add's rows, Inspect, the view options, then the commands.
+    fn folder_more_rows(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let inspect = self.menu_row("Inspect", "", Some(self.inspecting()), cx, |this, _, cx| {
+            this.toggle_inspect(cx)
+        });
+        let rule = div()
+            .my(px(theme::space(0)))
+            .h(px(1.0))
+            .bg(self.theme.line)
+            .into_any_element();
+        self.add_rows(cx)
+            .into_iter()
+            .chain(std::iter::once(inspect))
+            .chain(self.view_rows(cx))
+            .chain(std::iter::once(rule))
+            .chain(self.more_rows(&MORE_SECTIONS, cx))
+            .collect()
     }
 
     fn add_rows(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {

@@ -64,6 +64,7 @@ icons!(
     "photo_camera",
     "gradient",
     "healing",
+    "check_circle",
 );
 
 pub struct Icons;

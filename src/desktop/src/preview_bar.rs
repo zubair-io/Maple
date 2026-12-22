@@ -164,6 +164,7 @@ impl Browser {
                     .aria_label(SharedString::from(name.clone()))
                     .truncate()
                     .font_weight(FontWeight::LIGHT)
+                    .font_family(crate::theme::LIGHT_FAMILY)
                     .text_size(px(size))
                     .line_height(px(line))
                     .child(name),
