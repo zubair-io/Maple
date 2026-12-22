@@ -46,7 +46,7 @@ export function selectSidebarEntry(state: LibraryStateService, id: string): void
 }
 
 /** Parse the relPath out of a `slug:relPath` id, or '' for legacy/unparseable ids. */
-function tryParseRelPath(id: string): string {
+export function tryParseRelPath(id: string): string {
   try {
     return parseAddress(id).relPath;
   } catch {
