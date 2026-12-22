@@ -137,6 +137,7 @@ WORKFLOW_CONSUMERS = {
             "deploy-drive-connect",
             "deploy-hosted",
             "desktop",
+            "macos-app-signing",
             "muse-pr-review",
             "raw-pipeline",
         )

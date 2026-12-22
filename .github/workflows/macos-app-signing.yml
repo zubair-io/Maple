@@ -1,0 +1,46 @@
+name: macos-app-signing
+
+# Signs a Maple Syrup build (the GPUI desktop app on macOS, #6790) with the Developer ID
+# certificate and notarizes it, on request only. It takes the ad hoc bundle a desktop.yml
+# run uploaded and publishes nothing: the notarized zip is a workflow artifact.
+
+on:
+  workflow_dispatch:
+    inputs:
+      desktop_run_id:
+        description: 'A desktop.yml run whose macos-app job uploaded maple-syrup-macos-adhoc'
+        required: true
+
+permissions:
+  contents: read
+  actions: read
+
+jobs:
+  sign:
+    environment: apple-signing
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: maple-syrup-macos-adhoc
+          path: ${{ runner.temp }}/adhoc
+          run-id: ${{ inputs.desktop_run_id }}
+          github-token: ${{ github.token }}
+      - name: Sign with Developer ID and notarize (not published)
+        env:
+          MACOS_CERT_P12_BASE64: ${{ secrets.MACOS_CERT_P12_BASE64 }}
+          MACOS_CERT_PASSWORD: ${{ secrets.MACOS_CERT_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          AC_PRIVATE_KEY: ${{ secrets.APPSTORE_PRIVATE_KEY }}
+          AC_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          AC_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+        run: bash src/desktop/packaging/macos/sign-and-notarize.sh "$RUNNER_TEMP"/adhoc/*-adhoc.zip "$RUNNER_TEMP/signed"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: maple-syrup-macos-notarized
+          path: ${{ runner.temp }}/signed/*.zip
+          if-no-files-found: error

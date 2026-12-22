@@ -5,8 +5,9 @@ One Rust desktop shell for Windows, Linux and macOS on the Maple core, drawn wit
 Windows app Maple releases: it replaced the WinUI 3 shell (#6470, #6641). The
 SwiftUI Apple app and the Compose Android app stay. It is also Maple for Linux,
 packaged as a .deb, AppImage and Flatpak (see
-[packaging/linux/README.md](packaging/linux/README.md)); on macOS it is built and
-tested but not released.
+[packaging/linux/README.md](packaging/linux/README.md)). On macOS it is bundled as its
+own app, Maple Syrup (`app.justmaple.maplesyrup`), beside the store app (see
+[packaging/macos/README.md](packaging/macos/README.md)); it is not released yet.
 
 What it does today: open a folder (it reopens the last one at launch), show
 every photo in a virtualised grid with a 1,280 px preview of the selected photo

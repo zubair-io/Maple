@@ -10,6 +10,11 @@ name: desktop
 # Flatpak bundle (#6786), launched under Xvfb and headless Weston, and each package
 # is installed, launched, opened through Open With, updated and removed in a clean
 # container for every row src/desktop/packaging/linux/support-matrix.json marks ci-smoke.
+#
+# On macOS the app is bundled as its own Mac app, Maple Syrup (app.justmaple.maplesyrup,
+# #6790), from a universal binary, signed ad hoc and opened on a photo through Launch
+# Services, as Finder's Open With does. macos-app-signing.yml signs and notarizes that
+# build on request; nothing is published.
 
 on:
   push:
@@ -28,7 +33,7 @@ on:
       - 'test-fixtures/file-operations/**'
       - 'src/raw-pipeline/third_party/**'
       - 'src/apple/MapleUITests/Fixtures/synthetic/**'
-      - 'src/apple/Maple/Assets.xcassets/AppIcon.appiconset/maple512.png'
+      - 'src/apple/Maple/Assets.xcassets/AppIcon.appiconset/**'
       - 'src/apple/Maple/Resources/Fonts/**'
       - '.github/workflows/desktop.yml'
   pull_request:
@@ -46,7 +51,7 @@ on:
       - 'test-fixtures/file-operations/**'
       - 'src/raw-pipeline/third_party/**'
       - 'src/apple/MapleUITests/Fixtures/synthetic/**'
-      - 'src/apple/Maple/Assets.xcassets/AppIcon.appiconset/maple512.png'
+      - 'src/apple/Maple/Assets.xcassets/AppIcon.appiconset/**'
       - 'src/apple/Maple/Resources/Fonts/**'
       - '.github/workflows/desktop.yml'
   workflow_dispatch:
@@ -276,3 +281,69 @@ jobs:
           esac
           python3 src/desktop/packaging/linux/install_smoke.py '${{ matrix.package }}' "$artifact" \
             --sessions '${{ matrix.sessions }}'
+
+  macos-app:
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      CARGO_INCREMENTAL: '0'
+      MANIFEST: src/desktop/Cargo.toml
+      MACOSX_DEPLOYMENT_TARGET: '12.0'
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: '1.100.1'
+          targets: aarch64-apple-darwin, x86_64-apple-darwin
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src/desktop -> target
+          key: macos-universal
+      - name: Install nasm (the x86_64 slice's AV1 encoder assembly, #6165)
+        run: bash tools/install-nasm.sh
+      - name: Test the bundle script
+        run: python3 -m unittest discover -s src/desktop/packaging/macos
+      - name: Build both architectures
+        run: |
+          for target in aarch64-apple-darwin x86_64-apple-darwin; do
+            cargo +1.100.1 build --locked --release --manifest-path "$MANIFEST" --bin maple-desktop --target "$target"
+          done
+      - name: Bundle a universal app, signed ad hoc
+        run: |
+          python3 src/desktop/packaging/macos/bundle.py build \
+            src/desktop/target/aarch64-apple-darwin/release/maple-desktop \
+            src/desktop/target/x86_64-apple-darwin/release/maple-desktop \
+            --output-dir "$RUNNER_TEMP/dist"
+      - name: Open a photo with the app through Launch Services
+        run: |
+          app="$RUNNER_TEMP/dist/Maple Syrup.app"
+          lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/maple-desktop"
+          mkdir -p "$RUNNER_TEMP/shoot"
+          cp src/apple/MapleUITests/Fixtures/synthetic/grey-l018-rggb.dng "$RUNNER_TEMP/shoot/"
+          before=$(shasum -a 256 "$RUNNER_TEMP/shoot/grey-l018-rggb.dng")
+          /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister -f "$app"
+          open -a "$app" "$RUNNER_TEMP/shoot/grey-l018-rggb.dng"
+          settings="$HOME/Library/Application Support/Maple/desktop-settings.json"
+          expected=$(cd "$RUNNER_TEMP/shoot" && pwd -P)
+          for _ in $(seq 1 60); do
+            if [ -f "$settings" ] && python3 -c 'import json, os, sys; sys.exit(0 if os.path.realpath(json.load(open(sys.argv[1])).get("last_folder") or "") == sys.argv[2] else 1)' "$settings" "$expected"; then
+              opened=yes
+              break
+            fi
+            sleep 2
+          done
+          pid=$(pgrep -f "$app/Contents/MacOS/maple-desktop" || true)
+          [ -n "$pid" ] && kill "$pid"
+          if [ "${opened:-}" != yes ]; then
+            echo "Maple Syrup did not open the photo's folder"
+            cat "$settings" 2>/dev/null || true
+            cat "$HOME/Library/Caches/Maple/maple.log" 2>/dev/null || true
+            exit 1
+          fi
+          [ "$before" = "$(shasum -a 256 "$RUNNER_TEMP/shoot/grey-l018-rggb.dng")" ]
+          echo "Opened the photo's folder through Launch Services; the original is unchanged"
+      - uses: actions/upload-artifact@v6
+        with:
+          name: maple-syrup-macos-adhoc
+          path: ${{ runner.temp }}/dist/*-adhoc.zip
+          if-no-files-found: error
