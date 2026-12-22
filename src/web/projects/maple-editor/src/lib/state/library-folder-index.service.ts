@@ -91,7 +91,8 @@ export class LibraryFolderIndex {
     // Rebuild the index from current signal state.
     let index = this.mapleCache.emptyIndex();
     const folderSlug = await hostedFolderSlug(this.slugRegistry, folder);
-    const assets = this.store.assets().filter((a) => a.folderId === `f-${folderSlug}`);
+    const folderId = this.store.currentFolderId ?? `f-${folderSlug}`;
+    const assets = this.store.assets().filter((a) => a.folderId === folderId);
 
     for (const asset of assets) {
       const sha = await sha256Prefix16(asset.filename);

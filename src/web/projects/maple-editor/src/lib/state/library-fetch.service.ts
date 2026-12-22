@@ -272,6 +272,7 @@ export class LibraryFetch {
     // and sidecars have finished loading. Until this point the previous view
     // can still be rendered, so attaching the new folder sooner could route a
     // last-second edit to the wrong directory.
+    this.store.currentFolderId = folderId;
     this.store.currentFolder.set(folder);
     this.hostedFolderHandles.set(folderId, folder);
     for (const child of childFolders) this.hostedFolderHandles.set(child.id, child.handle);
