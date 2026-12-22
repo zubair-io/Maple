@@ -241,8 +241,10 @@ export class LibraryFetch {
     }
 
     this.store.assets.update((list) => {
-      // Remove previous assets for the same folder; keep other folders.
-      const others = list.filter((a) => a.folderId !== folderId);
+      // Replace this folder's assets, and any record of the same directory opened by
+      // another path (the picker vs its parent's tile), which shares their ids.
+      const listed = new Set(newAssets.map((a) => a.id));
+      const others = list.filter((a) => a.folderId !== folderId && !listed.has(a.id));
       const previous = list.filter((a) => a.folderId === folderId);
       const merged = mergePreservingRefs(previous, newAssets, assetsEqualForRender);
       return [...others, ...merged];
