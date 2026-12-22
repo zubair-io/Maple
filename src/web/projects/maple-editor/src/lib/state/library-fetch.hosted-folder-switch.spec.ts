@@ -344,4 +344,19 @@ describe('Hosted openFolder with a stale focused asset (#4683)', () => {
     expect(TestBed.inject(XmpParserService).parseCulling(saved).rating).toBe(4);
     expect(TestBed.inject(SidecarSaveStateService).phase()).not.toBe('error');
   });
+  it('keeps one record per photo when a folder is opened by the picker and then its tile', async () => {
+    const drone = join(folderA.persistedKey!, 'Drone');
+    await fs.mkdir(drone);
+    await fs.writeFile(join(drone, 'aerial.dng'), RAW_BYTES);
+    await library.openFolder(folderHandle(drone, 'Drone'));
+    await library.openFolder(folderA);
+
+    library.activateHostedFolder(library.foldersInSelectedFolder()[0].id);
+    await vi.waitFor(() =>
+      expect(library.assetsInSelectedFolder().map((a) => a.filename)).toEqual(['aerial.dng']),
+    );
+
+    const ids = library.assets().map((a) => a.id);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
 });
