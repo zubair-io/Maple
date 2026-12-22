@@ -114,6 +114,8 @@ export class LibrarySidecarWrites {
   private _refuseForeignFolderWrite(id: AssetId, asset: Asset, folder: MapleFolderHandle): boolean {
     const folderSlug = this.slugRegistry.slugFor(folder);
     if (folderSlug && `f-${folderSlug}` === asset.folderId) return false;
+    const openFolderId = folder === this.store.currentFolder() ? this.store.currentFolderId : null;
+    if (openFolderId === asset.folderId) return false;
     const revision = this.sidecarSave.queued(id);
     this.sidecarSave.failed(
       id,

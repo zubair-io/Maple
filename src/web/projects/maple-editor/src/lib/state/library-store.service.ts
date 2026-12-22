@@ -155,6 +155,8 @@ export class LibraryStore {
   // ── Current folder handle ─────────────────────────────────────────────────
   /** The folder the user most recently opened via openFolder(). */
   readonly currentFolder = signal<MapleFolderHandle | null>(null);
+  /** The open folder's asset `folderId`; a sub-folder opened from its parent has one under the parent's. */
+  currentFolderId: string | null = null;
   private readonly destroyRef = inject(DestroyRef, { optional: true });
 
   constructor() {

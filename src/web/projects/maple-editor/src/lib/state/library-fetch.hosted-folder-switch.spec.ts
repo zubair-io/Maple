@@ -326,4 +326,22 @@ describe('Hosted openFolder with a stale focused asset (#4683)', () => {
     expect(folders.map((f) => f.id)).not.toContain(tile.id);
     expect(findSidebarEntry(library.sidebarTree(), tile.id)?.label).toBe('Drone');
   });
+  it('saves an edit made in a sub-folder opened from its tile', async () => {
+    const drone = join(folderA.persistedKey!, 'Drone');
+    await fs.mkdir(drone);
+    await fs.writeFile(join(drone, 'aerial.dng'), RAW_BYTES);
+    await library.openFolder(folderA);
+    library.activateHostedFolder(library.foldersInSelectedFolder()[0].id);
+    await vi.waitFor(() =>
+      expect(library.assetsInSelectedFolder().map((a) => a.filename)).toEqual(['aerial.dng']),
+    );
+    const [aerial] = library.assetsInSelectedFolder();
+
+    library.setRating(aerial.id, 4);
+    await TestBed.inject(XmpStoreService).settleAsset(aerial.id);
+
+    const saved = await fs.readFile(join(drone, 'aerial.xmp'), 'utf8');
+    expect(TestBed.inject(XmpParserService).parseCulling(saved).rating).toBe(4);
+    expect(TestBed.inject(SidecarSaveStateService).phase()).not.toBe('error');
+  });
 });
