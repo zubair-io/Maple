@@ -431,14 +431,9 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
       return;
     }
 
-    if (this.state.backend === 'hosted' && this.state.activateHostedFolder(folder.id)) {
-      this.state.setFolderOpen(this.state.selectedSourceId(), true);
-      return;
-    }
-    // Single click drills into the folder — same path the sidebar uses, so
-    // selection state, sidebar expansion, and grid contents stay in sync.
-    // After M2, folder.id is slug:relPath; derive relPath from it for the first
-    // parameter (which openSelfHostedSubfolder now accepts as relPath).
+    if (this.state.backend === 'hosted' && this.state.activateHostedFolder(folder.id))
+      return this.state.setFolderOpen(this.state.selectedSourceId(), true);
+    // A plain click drills in by the sidebar's path; folder.id is slug:relPath since M2.
     let relPath = folder.absPath ?? '';
     if (!relPath && folder.id.includes(':')) {
       try {
