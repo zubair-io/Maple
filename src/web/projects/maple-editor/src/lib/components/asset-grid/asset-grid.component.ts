@@ -34,7 +34,6 @@ import { MuiButtonComponent } from '@maple-ui';
 import { MuiEmptyStateComponent } from '@maple-ui';
 import type { CullFilter } from '../../state/browse-preferences.service';
 import { STORAGE_KEYS, TypedStorage } from '@maple-ui/util';
-import { parseAddress } from '../../addressing/maple-address';
 import { viewRouteCommands } from '../../addressing/route-address';
 import { DRAG_MOVE_CAPABILITY } from '../../workspace/capabilities/drag-move-capability';
 import {
@@ -44,6 +43,7 @@ import {
 import { TRASH_CAPABILITY } from '../../workspace/capabilities/trash-capability';
 import { ASSET_OPEN_HANDLER } from './asset-open-handler';
 import { tileMenuFor } from './asset-context-menu';
+import { tryParseRelPath } from '../../shells/browse-shell/source-selection';
 import { RustGridComponent } from '../rust-grid/rust-grid.component';
 import { rustGridEnabled } from '../rust-grid/rust-grid.pref';
 
@@ -431,17 +431,14 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
       return;
     }
 
+    this.drillInto(folder);
+  }
+
+  /** A plain click drills in by the sidebar's path; folder.id is slug:relPath since M2. */
+  private drillInto(folder: GridFolderItem): void {
     if (this.state.backend === 'hosted' && this.state.activateHostedFolder(folder.id))
       return this.state.setFolderOpen(this.state.selectedSourceId(), true);
-    // A plain click drills in by the sidebar's path; folder.id is slug:relPath since M2.
-    let relPath = folder.absPath ?? '';
-    if (!relPath && folder.id.includes(':')) {
-      try {
-        relPath = parseAddress(folder.id).relPath;
-      } catch {
-        /* ignore */
-      }
-    }
+    const relPath = folder.absPath || (folder.id.includes(':') ? tryParseRelPath(folder.id) : '');
     this.state.openSelfHostedSubfolder(relPath, folder.id);
     this.state.setFolderOpen(folder.id, true);
   }
