@@ -76,7 +76,7 @@ src/
     projects/maple-editor/    # Editor library (components, stores, render worker, XMP), built on maple-ui
     e2e/                      # Playwright
   maple/                      # @justmaple/maple npm package: the Rust core for Node/Bun via bun:ffi
-  desktop/                    # The Windows and Linux app: one Rust shell drawn with GPUI over raw-core/raw-gpu (also builds on macOS)
+  desktop/                    # The Windows and Linux app: one Rust shell drawn with GPUI over raw-core/raw-gpu (on macOS: Maple Syrup)
   android/                    # Kotlin / Jetpack Compose app over raw-core/raw-gpu (#4623, in progress)
   cloudflare/                 # Hosted SSR Worker and Google Drive callback relay
   scripts/                    # Colour/pano/search harnesses, compare_images.py
@@ -348,7 +348,7 @@ If a new feature adds allocation inside the render loop, it does not ship. If it
 - **Prefer SPM modules** over a monolithic app target as soon as a feature has more than ~3 files. The edit model, sidecar formats, render path, source adapters and library values are separate modules of `src/apple/Packages/MapleCore` (`Sources/<Module>`); dependencies only point downward, as listed in `docs/apple.md` § MapleCore.
 - **Prefer Angular library projects** — `projects/maple-ui` for design-system components and tokens, `projects/maple-editor` for cross-cutting editor code (the browser editor here and the Just Maple web app both build on it).
 - **No mocks for the sidecar layer in tests.** Round-trip against real `.xmp` files in a temp directory. XMP is the contract; mocks let bugs through.
-- **Bundle ID:** `app.justmaple.aperture` (tests append `.Tests` / `.UITests`).
+- **Bundle ID:** `app.justmaple.aperture` (tests append `.Tests` / `.UITests`). The GPUI desktop app bundled for macOS is a separate app, `app.justmaple.maplesyrup` (`src/desktop/packaging/macos`).
 - **Every PR closes a ticket.** Before starting work, ensure a GitHub issue exists for it — if not, open one (`gh issue create`) and add it to the right Project board (Files for FP work, KTLO for hygiene/bugs/refactors). Every PR description must include a `Closes #N` (or `Fixes #N`) line so the ticket auto-closes on merge. No drive-by PRs without a ticket.
 - **Open PRs as ready for review, not draft.** Drafts don't trigger CI or code review; open every PR ready so the gates run and reviewers see it immediately. If a branch genuinely isn't ready, don't push the PR yet.
 - **Merge PRs with "Rebase and merge," keep feature branches rebase-clean.** This repo uses GitHub's "Rebase and merge" as the standard merge strategy, not "Create a merge commit" or "Squash and merge" — it keeps `main`'s history linear and matches each landed commit to a real, individually-reviewable change. That means a feature branch must itself stay linear: when `main` has moved ahead, bring it up to date with `git fetch origin main && git rebase origin/main` (resolving any per-commit conflicts as they come up) and `git push --force-with-lease`, not `git merge origin/main`. A branch containing merge commits can't be rebased onto `main` by GitHub's UI ("This branch cannot be rebased due to conflicts") even when the actual content has no conflicts — if that happens, rebase the branch onto `main` locally to linearize it (dropping the merge commits) before pushing again.

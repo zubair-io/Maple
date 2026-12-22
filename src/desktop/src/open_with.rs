@@ -1,6 +1,6 @@
 //! What the shell takes from outside itself, as the WinUI app did (#2797): Explorer's
-//! "Open with" list on Windows, the desktop entry's file associations on Linux, and folders
-//! or photos dropped on the window.
+//! "Open with" list on Windows, the desktop entry's file associations on Linux, Finder's
+//! Open With and the Dock icon on macOS, and folders or photos dropped on the window.
 //!
 //! The registration is additive and per user: an `OpenWithProgids` entry for each type the
 //! shell opens, never the type's default handler, so a double-click stays with whatever
@@ -162,20 +162,39 @@ fn dropped(paths: &[std::path::PathBuf]) -> Option<&Path> {
         .map(std::path::PathBuf::as_path)
 }
 
+/// The local paths among the `file://` URLs macOS hands over when Finder opens files or
+/// folders with the app, or they are dropped on its Dock icon.
+pub fn finder_paths(urls: &[String]) -> Vec<std::path::PathBuf> {
+    urls.iter()
+        .filter_map(|url| url::Url::parse(url).ok())
+        .filter(|url| url.scheme() == "file")
+        .filter_map(|url| url.to_file_path().ok())
+        .collect()
+}
+
 impl Browser {
-    /// A folder dropped on the window joins the sidebar and opens; a photo opens in its
-    /// folder, as `maple-desktop <photo>` does.
+    /// A folder joins the sidebar and opens; a photo opens in its folder, as
+    /// `maple-desktop <photo>` does. Used for drops on the window and Finder's Open With.
+    pub fn open_external(
+        &mut self,
+        paths: &[std::path::PathBuf],
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.grid_menu.asking() {
+            return;
+        }
+        match dropped(paths) {
+            Some(folder) if folder.is_dir() => self.pick(folder, window, cx),
+            Some(photo) => self.open_photo(photo, window, cx),
+            None => {}
+        }
+    }
+
     pub(crate) fn drop_target(&self, root: gpui::Div, cx: &mut Context<Self>) -> gpui::Div {
         root.on_drop(
             cx.listener(|this, paths: &ExternalPaths, window: &mut Window, cx| {
-                if this.grid_menu.asking() {
-                    return;
-                }
-                match dropped(paths.paths()) {
-                    Some(folder) if folder.is_dir() => this.pick(folder, window, cx),
-                    Some(photo) => this.open_photo(photo, window, cx),
-                    None => {}
-                }
+                this.open_external(paths.paths(), window, cx);
             }),
         )
     }
@@ -184,6 +203,26 @@ impl Browser {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finder_urls_become_local_paths_and_other_schemes_are_ignored() {
+        let urls = [
+            "file:///Users/me/Shoot%20One/IMG_0001.CR3".to_owned(),
+            "file:///Users/me/Caf%C3%A9/".to_owned(),
+            "https://example.com/photo.dng".to_owned(),
+            "not a url".to_owned(),
+        ];
+        #[cfg(unix)]
+        assert_eq!(
+            finder_paths(&urls),
+            [
+                std::path::PathBuf::from("/Users/me/Shoot One/IMG_0001.CR3"),
+                std::path::PathBuf::from("/Users/me/Café/"),
+            ]
+        );
+        #[cfg(windows)]
+        assert_eq!(finder_paths(&urls).len(), 0);
+    }
 
     #[test]
     fn the_registration_names_every_type_once_and_quotes_the_command() {

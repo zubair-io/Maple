@@ -7,14 +7,16 @@ use std::{
     time::{Duration, Instant},
 };
 
+use futures::StreamExt;
 use gpui::{
-    point, px, size, App, AppContext, Bounds, Entity, TaskExt, TitlebarOptions, Window,
-    WindowBounds, WindowOptions,
+    point, px, size, App, AppContext, Bounds, Entity, TitlebarOptions, Window, WindowBounds,
+    WindowOptions,
 };
 use maple_desktop::{
     app::Browser,
     commands, diag,
     icons::Icons,
+    open_with,
     probe::Probe,
     settings::{settings_folder, SettingsStore},
 };
@@ -138,42 +140,58 @@ fn main() {
         drop(workers);
         std::process::exit(code);
     }
-    gpui_platform::application()
-        .with_assets(Icons)
-        .run(move |cx: &mut App| {
-            start(cx);
-            cx.on_app_quit(|_| async { diag::flush() }).detach();
-            if arguments.bench.is_none() {
-                maple_desktop::open_with::register();
+    // Finder hands over files before the window exists, so they wait here until it does.
+    let (finder_urls, mut finder_opened) = futures::channel::mpsc::unbounded();
+    let application = gpui_platform::application().with_assets(Icons);
+    application.on_open_urls(move |urls| {
+        let _ = finder_urls.unbounded_send(urls);
+    });
+    application.run(move |cx: &mut App| {
+        start(cx);
+        cx.on_app_quit(|_| async { diag::flush() }).detach();
+        if arguments.bench.is_none() {
+            maple_desktop::open_with::register();
+        }
+        let probe = arguments
+            .bench
+            .clone()
+            .map(|out| Probe::new(launched, out, arguments.speed));
+        let folder = arguments.folder.clone();
+        // A benchmark run neither reads nor rewrites the user's settings.
+        let settings = probe
+            .is_none()
+            .then(settings_folder)
+            .flatten()
+            .map(|folder| SettingsStore::in_folder(&folder));
+        let bounds = Bounds::centered(None, size(px(1440.0), px(900.0)), cx);
+        let opening = cx.open_window(
+            WindowOptions {
+                window_bounds: Some(WindowBounds::Windowed(bounds)),
+                titlebar: Some(TitlebarOptions {
+                    title: Some("Library \u{2014} All".into()),
+                    appears_transparent: true,
+                    traffic_light_position: Some(point(px(18.0), px(18.0))),
+                }),
+                app_id: Some("app.justmaple.aperture".into()),
+                ..Default::default()
+            },
+            move |window, cx| browser(probe, settings, folder, Host::Window, window, cx),
+        );
+        cx.spawn(async move |cx| {
+            let handle = match opening.await {
+                Ok(handle) => handle,
+                Err(error) => return diag::log(format!("could not open the window: {error}")),
+            };
+            while let Some(urls) = finder_opened.next().await {
+                let paths = open_with::finder_paths(&urls);
+                let _ = handle.update(cx, |browser, window, cx| {
+                    browser.open_external(&paths, window, cx);
+                });
             }
-            let probe = arguments
-                .bench
-                .clone()
-                .map(|out| Probe::new(launched, out, arguments.speed));
-            let folder = arguments.folder.clone();
-            // A benchmark run neither reads nor rewrites the user's settings.
-            let settings = probe
-                .is_none()
-                .then(settings_folder)
-                .flatten()
-                .map(|folder| SettingsStore::in_folder(&folder));
-            let bounds = Bounds::centered(None, size(px(1440.0), px(900.0)), cx);
-            cx.open_window(
-                WindowOptions {
-                    window_bounds: Some(WindowBounds::Windowed(bounds)),
-                    titlebar: Some(TitlebarOptions {
-                        title: Some("Library \u{2014} All".into()),
-                        appears_transparent: true,
-                        traffic_light_position: Some(point(px(18.0), px(18.0))),
-                    }),
-                    app_id: Some("app.justmaple.aperture".into()),
-                    ..Default::default()
-                },
-                move |window, cx| browser(probe, settings, folder, Host::Window, window, cx),
-            )
-            .detach_and_log_err(cx);
-            cx.activate(true);
-        });
+        })
+        .detach();
+        cx.activate(true);
+    });
 }
 
 fn start(cx: &mut App) {
