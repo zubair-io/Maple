@@ -16,7 +16,7 @@ import { type ImportedAutoPair, whiteBalanceAuthoredPatch } from '../models/part
 //
 import { Injectable, computed, inject, signal, DestroyRef } from '@angular/core';
 import { Asset, AssetId, Flag, ColorLabel } from '../models/asset';
-import { SidebarEntry, GridFolderItem } from '../models/folder';
+import { SidebarEntry, GridFolderItem, findSidebarEntry } from '../models/folder';
 import {
   AdjustmentModel,
   defaultAdjustmentModel,
@@ -433,7 +433,7 @@ export class LibraryStore {
     this.sidebarTree.update((tree) => {
       const foldersSection = tree.find((s) => s.id === 'folders');
       if (!foldersSection || !foldersSection.children) return tree;
-      if (foldersSection.children.some((c) => c.id === folderId)) return tree;
+      if (findSidebarEntry(tree, folderId)) return tree;
       return tree.map((s) =>
         s.id === 'folders'
           ? {
