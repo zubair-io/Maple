@@ -89,7 +89,7 @@ class ReleaseCITests(unittest.TestCase):
                     ci.waiting_for(runs, "pull_request")
 
     def test_path_filtered_workflows_optional_but_must_pass_when_present(self):
-        for name in ("linux", "raw-pipeline"):
+        for name in ("raw-pipeline",):
             for event in ("pull_request", "push"):
                 runs = self.runs(event)
                 optional = {

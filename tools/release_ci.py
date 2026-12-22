@@ -17,12 +17,11 @@ REQUIRED_WORKFLOWS = {
     "web": ("pull_request", "push", "merge_group"),
     "windows": ("pull_request", "push", "merge_group"),
     "cloudflare": ("merge_group",),
-    "linux": ("merge_group",),
     "raw-pipeline": ("merge_group",),
 }
 # Their path filters exclude the version-only handoff diff. Missing runs are
 # legitimate; a run that does exist must finish successfully, never skip.
-PATH_FILTERED_WORKFLOWS = {"linux", "raw-pipeline"}
+PATH_FILTERED_WORKFLOWS = {"raw-pipeline"}
 
 
 def waiting_for(runs, event, sha=None):

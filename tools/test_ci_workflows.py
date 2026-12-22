@@ -131,7 +131,6 @@ class WorkflowTests(unittest.TestCase):
             "apple",
             "cloudflare",
             "cross",
-            "linux",
             "maple-types",
             "publish-package",
             "raw-pipeline",
