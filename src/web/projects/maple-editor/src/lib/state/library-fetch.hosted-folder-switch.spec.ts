@@ -47,6 +47,8 @@ import { SidecarSaveStateService } from '../xmp/sidecar-save-state.service';
 import { defaultAdjustmentModel } from '../models/adjustment-model';
 import { LibraryStateService } from './library-state.service';
 import { findSidebarEntry } from '../models/folder';
+import { LibrarySlugRegistry } from '../addressing/library-slug-registry';
+import { LibraryFolderIndex } from './library-folder-index.service';
 
 const RAW_BYTES = new Uint8Array([0x49, 0x49, 0x2a, 0x00, 0xde, 0xad, 0xbe, 0xef]);
 const NO_CULLING = { rating: 0, flag: 'unflagged' as const, colorLabel: null, keywords: [] };
@@ -358,5 +360,30 @@ describe('Hosted openFolder with a stale focused asset (#4683)', () => {
 
     const ids = library.assets().map((a) => a.id);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+  it("never writes the next folder's photos into the index of a folder left mid-write", async () => {
+    await fs.writeFile(join(folderB.persistedKey!, 'only-b.dng'), RAW_BYTES);
+    await library.flushPendingIndexWrites();
+    const registry = TestBed.inject(LibrarySlugRegistry);
+    const register = registry.register.bind(registry);
+    let releaseSlug!: () => void;
+    const slugHeld = new Promise<void>((resolve) => (releaseSlug = resolve));
+    vi.spyOn(registry, 'register').mockImplementation(async (handle) => {
+      if (handle === folderA.native) await slugHeld;
+      return register(handle);
+    });
+
+    const folderIndex = TestBed.inject(LibraryFolderIndex) as unknown as {
+      _startIndexWrite(): void;
+    };
+    folderIndex._startIndexWrite();
+    await library.openFolder(folderB);
+    releaseSlug();
+    await library.flushPendingIndexWrites();
+
+    const indexA = await fs
+      .readFile(join(folderA.persistedKey!, '.maple', 'index.json'), 'utf8')
+      .catch(() => '');
+    expect(indexA).not.toContain('only-b.dng');
   });
 });

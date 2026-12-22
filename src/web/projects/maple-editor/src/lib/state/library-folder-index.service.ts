@@ -90,8 +90,10 @@ export class LibraryFolderIndex {
 
     // Rebuild the index from current signal state.
     let index = this.mapleCache.emptyIndex();
+    const openFolderId = this.store.currentFolderId;
     const folderSlug = await hostedFolderSlug(this.slugRegistry, folder);
-    const folderId = this.store.currentFolderId ?? `f-${folderSlug}`;
+    if (this.store.currentFolder() !== folder) return;
+    const folderId = openFolderId ?? `f-${folderSlug}`;
     const assets = this.store.assets().filter((a) => a.folderId === folderId);
 
     for (const asset of assets) {
