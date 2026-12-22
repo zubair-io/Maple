@@ -345,6 +345,8 @@ impl Browser {
                 self.select(index, window, cx);
                 self.show(mode, cx);
             }
+        } else if let Some(open) = self.folder.clone() {
+            self.refresh_subfolders(&open, cx);
         }
         self.announce(said);
         cx.notify();
