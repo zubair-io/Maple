@@ -82,6 +82,10 @@ raw-window-handle = "0.6"
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
 
+# `--diagnose` asks the session bus whether the desktop portal's file chooser is there.
+[target.'cfg(target_os = "linux")'.dependencies]
+zbus = { version = "5.19", default-features = false, features = ["async-io", "blocking-api"] }
+
 # objc2-foundation and objc2-app-kit are already linked through GPUI's macOS platform:
 # the file pasteboard and Finder selection it lacks.
 [target.'cfg(target_os = "macos")'.dependencies]

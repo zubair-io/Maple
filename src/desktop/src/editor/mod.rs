@@ -17,6 +17,7 @@ mod curve_splits;
 mod curve_view;
 mod demosaic;
 mod detail;
+mod film;
 mod framing;
 mod grade;
 mod groups;
@@ -155,6 +156,8 @@ pub struct Editor {
     pub group: Group,
     /// The HSL band whose sliders the Color group shows, as an index into `HSL_BANDS`.
     pub hsl_band: usize,
+    /// The film category tab chosen in the Film group; until one is, the applied look's.
+    pub film_category: Option<raw_core::film_catalog::FilmCategory>,
     /// Colour grading's wheel or edge being dragged, and where the panel drew its parts.
     pub grade: grade::Gestures,
     /// The tone curve's shown family and channel, and the point or split a drag holds.
@@ -200,6 +203,7 @@ impl Editor {
             photo,
             group: Group::Light,
             hsl_band: 0,
+            film_category: None,
             grade: grade::Gestures::default(),
             curve: curve::CurveState::default(),
             crop: None,
@@ -501,7 +505,8 @@ impl Editor {
                 .filter(|control| control.get(model) != control.spec().default_f32)
                 .count();
             let curves = (group == Group::Light).then(|| curve::edited_curves(model));
-            sliders + curves.unwrap_or(0)
+            let look = usize::from(group == Group::Film && !model.film_look.is_empty());
+            sliders + curves.unwrap_or(0) + look
         })
     }
 

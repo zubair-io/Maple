@@ -220,7 +220,7 @@ jobs:
       - name: cargo fmt --check -p maple-browse
         working-directory: src/raw-pipeline
         run: cargo fmt --check -p maple-browse
-      # The Rust shells' XMP sidecar store (#6488), shared by src/linux and src/desktop.
+      # The Rust desktop shell's XMP sidecar store (#6488), used by src/desktop.
       - name: cargo test -p maple-sidecar
         working-directory: src/raw-pipeline
         run: cargo test -p maple-sidecar
@@ -495,7 +495,7 @@ jobs:
         working-directory: src/raw-pipeline
         run: cargo test -p raw-gpu -- --test-threads=1
       # The resident preview the Rust shells develop through (#6517): the
-      # src/linux viewer and the src/desktop editor both drive this crate.
+      # src/desktop editor drives this crate.
       - name: cargo test -p maple-gpu-preview
         working-directory: src/raw-pipeline
         run: cargo test -p maple-gpu-preview -- --test-threads=1

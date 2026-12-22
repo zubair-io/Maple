@@ -13,6 +13,8 @@ pub mod commands;
 mod context_menu;
 pub mod culling;
 pub mod diag;
+#[cfg(target_os = "linux")]
+pub mod diagnose;
 mod dismiss;
 mod drag_out;
 mod edited_preview;

@@ -137,7 +137,6 @@ WORKFLOW_CONSUMERS = {
             "deploy-drive-connect",
             "deploy-hosted",
             "desktop",
-            "linux",
             "muse-pr-review",
             "raw-pipeline",
         )
@@ -172,8 +171,8 @@ def dependencies(path):
     # Linux and Windows jobs install nasm with it; apple.yml does not (test_ci_script_and_workflow_selection.py).
     if path in ("tools/install-nasm.sh", "tools/test_ci_install_nasm.py"):
         return ALL - {"swift"}
-    # linux.yml and cloudflare.yml filter on these trees; no selected suite builds them.
-    if path.startswith(("src/linux/", "src/cloudflare/")):
+    # cloudflare.yml filters on this tree; no selected suite builds it.
+    if path.startswith("src/cloudflare/"):
         return frozenset()
     # The local design audit (docs/testing.md) runs on a developer's Mac; no workflow reads it.
     if path.startswith("tools/design-audit/"):

@@ -75,11 +75,6 @@ class ClassificationTests(unittest.TestCase):
 
     def test_platform_owned_trees_select_only_their_readers(self):
         cases = {
-            # linux.yml owns src/linux/**; no selector suite reads it.
-            "src/linux/src/main.rs": set(),
-            "src/linux/Cargo.lock": set(),
-            "src/linux/packaging/install_smoke.py": set(),
-            "src/linux/scripts/future.sh": set(),
             "tools/design-audit/browse/run.sh": set(),
             "tools/design-audit/browse/window-id.swift": set(),
             # cloudflare.yml owns src/cloudflare/**; no selector suite reads it.
@@ -92,9 +87,7 @@ class ClassificationTests(unittest.TestCase):
             "src/desktop/scripts/material-icons.py": {"windows"},
             # Lookalikes keep the conservative default.
             "src/desktop/installer/scripts/tool.ps1": ci.ALL,
-            "src/linux-tools/build.rs": ci.ALL,
             "src/cloudflare-tools/index.ts": ci.ALL,
-            "src/linux": ci.ALL,
             "src/cloudflare": ci.ALL,
         }
         for path, expected in cases.items():

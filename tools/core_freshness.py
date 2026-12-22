@@ -1,7 +1,7 @@
 """Fail a pull request whose checks ran on a base that lacks a newer shared-core change (#6232).
 
-The shared Rust core (src/raw-pipeline) is compiled by the Linux, Windows and Android
-native builds. A PR that changes one side can pass its checks on a base from before a
+The shared Rust core (src/raw-pipeline) is compiled by the desktop (Windows, Linux and
+macOS) and Android native builds. A PR that changes one side can pass its checks on a base from before a
 PR that changes the other, and both then merge. This gate makes such a PR rebase first.
 """
 
@@ -11,7 +11,7 @@ import subprocess
 import sys
 
 CORE = ("src/raw-pipeline/",)
-DEPENDANTS = ("src/linux/", "src/desktop/", "src/android/native/")
+DEPENDANTS = ("src/desktop/", "src/android/native/")
 FIX = "git fetch origin main && git rebase origin/main && git push --force-with-lease"
 
 

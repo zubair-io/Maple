@@ -16,7 +16,7 @@ Treat these as invariants. If you're about to violate one, stop and ask.
 
 1. **Non-destructive only.** Original files are never modified. All edits go to `.xmp` sidecars. The sidecar is the contract; the pixels are derived.
 2. **Scene-referred pipeline.** The working space is linear Rec.2020 D65 at f32. Exposure is a linear multiply. A single view transform at the end of the chain compresses scene range into display range. Nothing before the view transform clips.
-3. **One Rust core, one GPU chain, four bindings.** Color math (decode, demosaic, calibration, LUT generation, dehaze, deconvolution) lives in `src/raw-pipeline/raw-core`; the GPU develop chain is a single wgpu/WGSL implementation in `src/raw-pipeline/raw-gpu` gated against the CPU reference. The core reaches Apple as a C-FFI static library (xcframework), browsers as WebAssembly, Node/Bun hosts (the `@justmaple/maple` package in `src/maple`) as a `bun:ffi` dylib, and the Windows app (`src/desktop`) as plain Rust crates. See `docs/architecture.md`.
+3. **One Rust core, one GPU chain, four bindings.** Color math (decode, demosaic, calibration, LUT generation, dehaze, deconvolution) lives in `src/raw-pipeline/raw-core`; the GPU develop chain is a single wgpu/WGSL implementation in `src/raw-pipeline/raw-gpu` gated against the CPU reference. The core reaches Apple as a C-FFI static library (xcframework), browsers as WebAssembly, Node/Bun hosts (the `@justmaple/maple` package in `src/maple`) as a `bun:ffi` dylib, and the Windows and Linux app (`src/desktop`) as plain Rust crates. See `docs/architecture.md`.
 4. **Parity before features.** Pixel parity between Apple and Web is a merge gate, not an aspiration. See `docs/testing.md` for the harness.
 5. **Performance is a product feature.** Target: slider tick renders a new preview inside 16ms on supported hardware. No feature ships that breaks that budget on the reference scene set.
 6. **Finish the work — no placeholder shortcuts.** Ship complete, working implementations. Never leave stubs, `TODO`/`FIXME` gaps, hard-coded fake data, empty handlers, or "wire this up later" holes dressed up to look done. If something genuinely can't be completed in one pass, **stop and say what's blocking** — don't paper over it. The only allowed exception is deliberate, incremental staging that is tracked by a referenced ticket and called out explicitly in the code (e.g. an overlay gated behind `#629` with a comment saying so); a silent placeholder is never acceptable. When in doubt, do the real thing.
@@ -76,9 +76,8 @@ src/
     projects/maple-editor/    # Editor library (components, stores, render worker, XMP), built on maple-ui
     e2e/                      # Playwright
   maple/                      # @justmaple/maple npm package: the Rust core for Node/Bun via bun:ffi
-  desktop/                    # The Windows app: one Rust shell drawn with GPUI over raw-core/raw-gpu (also builds on Linux and macOS)
+  desktop/                    # The Windows and Linux app: one Rust shell drawn with GPUI over raw-core/raw-gpu (also builds on macOS)
   android/                    # Kotlin / Jetpack Compose app over raw-core/raw-gpu (#4623, in progress)
-  linux/                      # Native Rust Linux host (#4317, not a release surface yet)
   cloudflare/                 # Hosted SSR Worker and Google Drive callback relay
   scripts/                    # Colour/pano/search harnesses, compare_images.py
 tools/                        # File-budget gates, codegen.sh, maple-ui contract check, calibration

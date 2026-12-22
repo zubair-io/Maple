@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Maple
+GenericName=RAW Photo Editor
+Comment=Non-destructive RAW photo editor
+Exec=maple %f
+TryExec=maple
+Icon=app.justmaple.aperture
+Terminal=false
+Categories=Graphics;Photography;
+MimeType=image/x-arri-ari;image/x-sony-arw;image/x-canon-cr2;image/x-canon-cr3;image/x-canon-crm;image/x-canon-crw;image/x-kodak-dcr;image/x-kodak-dcs;image/x-adobe-dng;image/x-epson-erf;image/x-phaseone-iiq;image/x-kodak-kdc;image/x-mamiya-mef;image/x-leaf-mos;image/x-minolta-mrw;image/x-nikon-nef;image/x-nikon-nrw;image/x-olympus-orf;image/x-olympus-ori;image/x-pentax-pef;image/x-fuji-raf;image/x-panasonic-rw;image/x-panasonic-rw2;image/x-leica-rwl;image/x-samsung-srw;image/x-hasselblad-3fr;image/x-hasselblad-fff;image/x-sigma-x3f;image/x-apple-quicktake;image/jpeg;image/png;image/webp;image/tiff;
+StartupNotify=true
+StartupWMClass=app.justmaple.aperture

@@ -75,7 +75,7 @@ class VerdictTests(unittest.TestCase):
 
     def test_a_caller_branched_before_a_core_change_is_stale(self):
         head = self.pull_request(
-            "src/linux/src/thumbnail.rs", ["src/raw-pipeline/raw-core/src/preview.rs"]
+            "src/desktop/src/thumbnail.rs", ["src/raw-pipeline/raw-core/src/preview.rs"]
         )
         commits = self.repo.verdict(head)
         self.assertEqual(len(commits), 1)
@@ -83,7 +83,7 @@ class VerdictTests(unittest.TestCase):
 
     def test_rebasing_onto_main_clears_it(self):
         head = self.pull_request(
-            "src/linux/src/thumbnail.rs", ["src/raw-pipeline/raw-core/src/preview.rs"]
+            "src/desktop/src/thumbnail.rs", ["src/raw-pipeline/raw-core/src/preview.rs"]
         )
         self.repo.git("checkout", "-q", "pr")
         self.repo.git("rebase", "-q", "main")
@@ -92,7 +92,7 @@ class VerdictTests(unittest.TestCase):
 
     def test_a_core_change_branched_before_a_new_caller_is_stale(self):
         head = self.pull_request(
-            "src/raw-pipeline/raw-core/src/preview.rs", ["src/linux/src/thumbnail.rs"]
+            "src/raw-pipeline/raw-core/src/preview.rs", ["src/desktop/src/thumbnail.rs"]
         )
         self.assertEqual(len(self.repo.verdict(head)), 1)
 
@@ -108,7 +108,7 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(len(self.repo.verdict(head)), 1)
 
     def test_a_non_ascii_core_path_is_seen(self):
-        head = self.pull_request("src/raw-pipeline/caf\u00e9.rs", ["src/linux/a.rs"])
+        head = self.pull_request("src/raw-pipeline/caf\u00e9.rs", ["src/desktop/a.rs"])
         self.assertEqual(len(self.repo.verdict(head)), 1)
 
     def test_a_core_change_branched_before_another_core_change_is_stale(self):
@@ -118,7 +118,7 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(len(self.repo.verdict(head)), 1)
 
     def test_every_dependant_tree_is_guarded_against_core_changes(self):
-        for path in ("src/linux/a.rs", "src/desktop/a.rs", "src/android/native/a.rs"):
+        for path in ("src/desktop/a.rs", "src/android/native/a.rs"):
             with self.subTest(path=path):
                 self.setUp()
                 head = self.pull_request(path, ["src/raw-pipeline/Cargo.lock"])
@@ -133,10 +133,10 @@ class VerdictTests(unittest.TestCase):
 
     def test_unrelated_main_commits_do_not_make_a_pull_request_stale(self):
         for pr_path, main_change in (
-            ("src/linux/a.rs", "docs/zoom.md"),
+            ("src/desktop/a.rs", "docs/zoom.md"),
             ("src/raw-pipeline/a.rs", "src/web/a.ts"),
-            ("src/desktop/a.rs", "src/linux/a.rs"),
-            ("src/linux/a.rs", "src/desktop/a.rs"),
+            ("src/desktop/a.rs", "src/android/native/a.rs"),
+            ("src/android/native/a.rs", "src/desktop/a.rs"),
         ):
             with self.subTest(pr=pr_path, main=main_change):
                 self.setUp()
@@ -146,16 +146,16 @@ class VerdictTests(unittest.TestCase):
     def test_a_pull_request_on_current_main_passes(self):
         self.repo.commit("src/raw-pipeline/a.rs", "core change on main")
         self.repo.branch_from_main("pr")
-        head = self.repo.commit("src/linux/a.rs", "caller")
+        head = self.repo.commit("src/desktop/a.rs", "caller")
         self.assertEqual(self.repo.verdict(head), [])
 
     def test_only_commits_after_the_branch_point_count(self):
         self.repo.commit("src/raw-pipeline/a.rs", "core change before the branch")
-        head = self.pull_request("src/linux/a.rs", ["docs/zoom.md"])
+        head = self.pull_request("src/desktop/a.rs", ["docs/zoom.md"])
         self.assertEqual(self.repo.verdict(head), [])
 
     def test_check_exit_status_and_message(self):
-        head = self.pull_request("src/linux/a.rs", ["src/raw-pipeline/a.rs"])
+        head = self.pull_request("src/desktop/a.rs", ["src/raw-pipeline/a.rs"])
         self.repo.publish_main()
         for head_ref, status in ((head, 1), ("main", 0)):
             with self.subTest(head=head_ref):
@@ -269,7 +269,7 @@ class WorkflowTests(unittest.TestCase):
     def test_the_guarded_trees_are_the_ones_the_native_builds_read(self):
         self.assertEqual(gate.CORE, ("src/raw-pipeline/",))
         self.assertEqual(
-            set(gate.DEPENDANTS), {"src/linux/", "src/desktop/", "src/android/native/"}
+            set(gate.DEPENDANTS), {"src/desktop/", "src/android/native/"}
         )
         for tree in (*gate.CORE, *gate.DEPENDANTS):
             with self.subTest(tree=tree):

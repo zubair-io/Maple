@@ -16,17 +16,13 @@ Each row is something you build and ship separately.
 
 The two web apps are one codebase. Every component, shell, service, and the whole XMP pipeline live in the `maple-editor` Angular library; the apps differ only in which workspace provider they install — `provideSelfHostedWorkspace()` in `projects/maple/src/app/app.config.ts` versus `provideHostedWorkspace()` in `projects/maple-syrup/src/app/app.config.ts` — and in a handful of capability tokens (folder CRUD, batch rename) that only the server-backed app turns on. Self Hosted redirects `/` to `/browse`; Hosted's `/` is a landing page with "open a photo" / "open a folder" buttons backed by the File System Access API.
 
-The Windows app is `src/desktop/`, one Rust shell drawn with GPUI that links `raw-core` and `raw-gpu` directly and reads and writes sidecars through the `maple-sidecar` crate. The same crate builds on Linux and macOS, where it is tested but not released. See [windows](windows.md).
+The Windows app is `src/desktop/`, one Rust shell drawn with GPUI that links `raw-core` and `raw-gpu` directly and reads and writes sidecars through the `maple-sidecar` crate. The same crate builds on Linux and macOS; macOS is tested but not released. See [windows](windows.md).
 
-The native Linux shell lives in `src/linux/`: Rust with eframe/egui
-on Wayland or X11. It links `raw-core` and `raw-gpu` directly, sharing its wgpu
-device and queue with the UI compositor. This adds no foreign-language binding.
-Local files and a Maple server feed the same editor; cloud writes use conditional
-XMP requests and a durable recovery journal. Its implementation, build commands,
-packaging and outstanding qualification limits are documented in the
-[Linux README](../src/linux/README.md). Linux is still under development and is
-not yet a release surface: CI builds, tests and packages it, but releases do not
-publish a Linux build.
+The same `src/desktop/` app is Maple for Linux (#6786). It ships as a .deb, an
+AppImage and a Flatpak built from that crate, and installs as `maple`; `maple --diagnose`
+reports what a Linux system lacks. Packaging, install notes and the support matrix are in
+the [Linux packaging README](../src/desktop/packaging/linux/README.md). CI builds, tests
+and packages it, but releases do not publish a Linux build yet.
 
 See [features](features.md) for what each surface actually does, and [apple](apple.md), [web](web.md), [api](https://gitlab.lawrence.io/maple/just-maple/-/blob/main/docs/api.md), [windows](windows.md) for the per-unit detail.
 
@@ -199,7 +195,7 @@ cargo build --release --manifest-path src/desktop/Cargo.toml --bin maple-desktop
 
 ```
 
-CI mirrors these in `.github/workflows/`: `raw-pipeline.yml` (`build-raw-ffi`, `raw-gpu`, `perf-gate-core`, `rust-tests`, `color-pipeline`, `pano-pipeline`), `web.yml`, `apple.yml` (MapleCore compile, selected executable regressions linked to a real release Rust archive, and test-class inventory gates), `windows.yml`, `android.yml`, `linux.yml`, `cloudflare.yml`, and `cross.yml` for the repo-wide gates — Prettier, oxlint, the 400-soft / 600-hard line budget, `codegen-drift`, and the one-way budget ratchets. `deploy-hosted.yml` publishes `maple-syrup` on every push to `main` that touches `src/web/` or `src/raw-pipeline/`. Full detail in [testing](testing.md).
+CI mirrors these in `.github/workflows/`: `raw-pipeline.yml` (`build-raw-ffi`, `raw-gpu`, `perf-gate-core`, `rust-tests`, `color-pipeline`, `pano-pipeline`), `web.yml`, `apple.yml` (MapleCore compile, selected executable regressions linked to a real release Rust archive, and test-class inventory gates), `windows.yml`, `android.yml`, `desktop.yml` (Windows app plus the Linux packages), `cloudflare.yml`, and `cross.yml` for the repo-wide gates — Prettier, oxlint, the 400-soft / 600-hard line budget, `codegen-drift`, and the one-way budget ratchets. `deploy-hosted.yml` publishes `maple-syrup` on every push to `main` that touches `src/web/` or `src/raw-pipeline/`. Full detail in [testing](testing.md).
 
 ## Where things run at runtime
 

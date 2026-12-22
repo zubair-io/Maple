@@ -1,7 +1,13 @@
 //! The panel's groups, which controls each shows, and how a slider value lands on its step.
 use maple_sidecar::controls::{Control, Group};
 
-pub const GROUPS: [Group; 4] = [Group::Light, Group::Color, Group::Effects, Group::Detail];
+pub const GROUPS: [Group; 5] = [
+    Group::Light,
+    Group::Color,
+    Group::Effects,
+    Group::Detail,
+    Group::Film,
+];
 
 /// Color holds the HSL mixer, Effects the colour grading and Light the tone curve, so their
 /// edits count there.

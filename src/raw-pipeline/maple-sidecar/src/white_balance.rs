@@ -1,5 +1,5 @@
 //! Camera-aware white-balance slider values, resolved exclusively through raw-core (#4317).
-//! Moved from the egui Linux shell so the GPUI desktop editor shows the same values.
+//! White balance values the GPUI desktop editor shows, matching the Apple editor.
 use crate::controls::Control;
 use raw_core::{
     color::dcp::{self, DcpProfile, ProfileSource},
