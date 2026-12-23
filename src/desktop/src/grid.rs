@@ -100,6 +100,9 @@ impl Browser {
                 Strip::Header(_) | Strip::Room => None,
             })
             .unwrap_or(1);
+        if let Some(position) = self.reveal.take() {
+            self.reveal_now(position, &placed);
+        }
         let pane = div()
             .id("grid-pane")
             .role(Role::ListBox)

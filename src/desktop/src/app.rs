@@ -64,6 +64,8 @@ pub struct Browser {
     pub(crate) grid_width: f32,
     /// Each shown photo's width over its height, in the grid's order.
     pub(crate) aspects: Vec<f32>,
+    /// A photo to bring into view once the grid is next laid out.
+    pub(crate) reveal: std::cell::Cell<Option<usize>>,
     /// Whether the last grid drew days beside a gutter, for scrolling to a photo.
     pub(crate) day_gutter_shown: bool,
     /// Sidecars saved since the folder was listed, so the Edited filter counts them.
@@ -181,6 +183,7 @@ impl Browser {
             shown: Arc::from(Vec::new()),
             grid_width: 0.0,
             aspects: Vec::new(),
+            reveal: std::cell::Cell::new(None),
             day_gutter_shown: false,
             written_sidecars: HashSet::new(),
             tree: FolderTree::with_roots(saved.folders),
