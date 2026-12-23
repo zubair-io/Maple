@@ -9,7 +9,7 @@ import yaml
 
 ROOT = Path(__file__).resolve().parents[1]
 # Verified in dtolnay/rust-toolchain master history with GitHub's compare API.
-RUST_TOOLCHAIN_MASTER_SHA = "683b588c487a69d01f6c6ddf40f036ff682cc2c8"
+RUST_TOOLCHAIN_MASTER_SHA = "d915a31d3cb64096b97269d1c7dd6373c82e7d31"
 # GPUI follows the latest stable Rust, so the desktop shell pins its own toolchain.
 DESKTOP_TOOLCHAIN = tomllib.loads((ROOT / "src/desktop/rust-toolchain.toml").read_text())[
     "toolchain"
