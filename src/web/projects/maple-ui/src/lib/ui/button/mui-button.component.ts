@@ -160,7 +160,10 @@ export class MuiButtonComponent {
     if (this.toggled()) return 'bg-[rgba(255,255,255,0.04)] border-border text-text-main';
     switch (this.variant()) {
       case 'primary':
-        return 'bg-primary text-text-main border-primary enabled:hover:brightness-110 enabled:hover:-translate-y-0.5';
+        // Transit: "the one primary button" is `button` / `on_button`
+        // (ink fill, light label). The marker red only says selection or
+        // focus, and dark ink on it was 3.8:1, under WCAG's 4.5:1.
+        return 'bg-[var(--transit-button)] text-[var(--transit-on-button)] border-[var(--transit-button)] enabled:hover:brightness-110 enabled:hover:-translate-y-0.5';
       case 'ghost':
         return 'bg-transparent text-text-muted border-transparent enabled:hover:bg-surface-hover enabled:hover:text-text-main';
       case 'destructive':
