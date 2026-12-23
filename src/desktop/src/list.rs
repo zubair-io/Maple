@@ -122,7 +122,7 @@ impl Browser {
             .iter()
             .filter_map(|placed| match &placed.strip {
                 Strip::Photos(range) => Some(range.start),
-                Strip::Header(_) => None,
+                Strip::Header(_) | Strip::Room => None,
             })
             .collect();
         let first = positions.first().copied().unwrap_or(0);
@@ -139,6 +139,7 @@ impl Browser {
                     .h(px(ROW))
                     .child(self.group_header(*section, cx))
                     .into_any_element(),
+                Strip::Room => div().into_any_element(),
             })
             .collect()
     }

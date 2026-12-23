@@ -21,6 +21,8 @@ fn folded_day() -> f32 {
 pub(crate) enum Strip {
     Header(usize),
     Photos(Range<usize>),
+    /// Space under a day whose lines are shorter than its gutter label.
+    Room,
 }
 
 /// One header or one row of photos, and where it sits down the grid.
@@ -59,13 +61,19 @@ pub(crate) fn strips(
         .into_iter()
         .enumerate()
         .flat_map(|(section, run)| {
-            let lines = lines_of(run)
-                .into_iter()
-                .map(|(range, height)| (Strip::Photos(range), height));
+            let lines = lines_of(run);
+            let day = header_of(section) + lines.iter().map(|(_, height)| height).sum::<f32>();
+            let short = (gutter && !lines.is_empty() && day < folded_day())
+                .then(|| (Strip::Room, folded_day() - day));
             headed
                 .then(|| (Strip::Header(section), header_of(section)))
                 .into_iter()
-                .chain(lines)
+                .chain(
+                    lines
+                        .into_iter()
+                        .map(|(range, height)| (Strip::Photos(range), height)),
+                )
+                .chain(short)
         })
         .scan(0.0, |top, (strip, height)| {
             let placed = Placed {
@@ -249,5 +257,13 @@ mod tests {
             + f32::from(theme::type_role("display_s").line_height)
             + f32::from(theme::type_role("caption").line_height);
         assert!(folded_day() > label);
+        let panorama = |run: Range<usize>| vec![(run, 30.0)];
+        let placed = strips(&[section(0, 1)], 1, panorama, 40.0, true);
+        let total: f32 = placed.iter().map(|placed| placed.height).sum();
+        assert_eq!(
+            placed.last().map(|placed| placed.strip.clone()),
+            Some(Strip::Room)
+        );
+        assert_eq!(total, folded_day());
     }
 }

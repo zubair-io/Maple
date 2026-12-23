@@ -81,7 +81,7 @@ pub(crate) fn line_neighbour(
         .iter()
         .filter_map(|placed| match &placed.strip {
             Strip::Photos(range) => Some((range.clone(), placed.height - GAP)),
-            Strip::Header(_) => None,
+            Strip::Header(_) | Strip::Room => None,
         })
         .collect();
     let at = photo_lines

@@ -97,7 +97,7 @@ impl Browser {
             .iter()
             .find_map(|placed| match &placed.strip {
                 Strip::Photos(range) => Some(range.len()),
-                Strip::Header(_) => None,
+                Strip::Header(_) | Strip::Room => None,
             })
             .unwrap_or(1);
         let pane = div()
@@ -301,7 +301,7 @@ impl Browser {
     ) -> Vec<AnyElement> {
         let photos = |placed: &Placed| match &placed.strip {
             Strip::Photos(range) => Some(range.clone()),
-            Strip::Header(_) => None,
+            Strip::Header(_) | Strip::Room => None,
         };
         let first = placed
             .iter()
@@ -335,6 +335,7 @@ impl Browser {
                         strip.child(self.gutter_label(*section, cx))
                     }
                     Strip::Header(section) => strip.child(self.group_header(*section, cx)),
+                    Strip::Room => strip,
                     Strip::Photos(range) => {
                         let height = placed.height - GAP;
                         let cells: Vec<AnyElement> = range
