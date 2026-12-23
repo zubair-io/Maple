@@ -37,7 +37,8 @@ struct BrowseFrame: ViewModifier {
         content
         if model != nil, isInspecting {
           Rectangle().fill(MuiTokens.border).frame(width: 1)
-          InfoPanelView(session: inspected, isInsideSheet: false, showsHistogram: false)
+          BrowseInspector(session: inspected)
+            .id(inspected.map(ObjectIdentifier.init))
             .frame(width: InfoPresentation.inspectorWidth)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("browse-inspector")
@@ -57,6 +58,25 @@ struct BrowseFrame: ViewModifier {
     #endif
     .task(id: factsKey) { await vm.loadListingFileFacts(drawsShapes: factsKey.drawsShapes) }
     .task(id: vm.subfolderCountKey) { await vm.loadSubfolderCounts() }
+  }
+}
+
+/// The Info pane for one photo. A grid session holds only what its cell
+/// shows, and keeps an edit in memory until its sidecar is read, so the pane
+/// reads the sidecar when it opens and saves when it moves on.
+struct BrowseInspector: View {
+  let session: EditSession?
+
+  var body: some View {
+    InfoPanelView(session: session, isInsideSheet: false, showsHistogram: false)
+      .onAppear {
+        guard let session else { return }
+        Task { await session.loadSidecar() }
+      }
+      .onDisappear {
+        guard let session else { return }
+        Task { await session.flushPendingSidecarWrite() }
+      }
   }
 }
 
