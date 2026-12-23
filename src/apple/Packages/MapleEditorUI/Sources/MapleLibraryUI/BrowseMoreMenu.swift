@@ -7,6 +7,7 @@ import SwiftUI
 /// lie, fold and sort and how big they are, kept for the folder named under
 /// them, and Settings. The current choice carries a maple dot.
 struct BrowseMoreMenu: View {
+  @Environment(\.standardTileSize) private var standardSize
   let vm: BrowseViewModel
   let model: BrowseHeaderModel
   @Binding var isInspecting: Bool
@@ -90,7 +91,7 @@ struct BrowseMoreMenu: View {
         ForEach(BrowseArrangement.TileSize.allCases, id: \.self) { size in
           row(
             Self.name(of: size), id: "size-\(size.rawValue)",
-            isCurrent: arrangement.size == size
+            isCurrent: (arrangement.size ?? standardSize) == size
           ) { vm.setArrangement(arrangement.sized(size)) }
         }
       }

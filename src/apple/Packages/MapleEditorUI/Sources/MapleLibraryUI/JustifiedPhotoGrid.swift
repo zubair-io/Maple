@@ -12,23 +12,22 @@ struct JustifiedPhotoGrid: View {
   let sessions: [AssetRef.ID: EditSession]
   /// Folded days' photos included, so their headings stay to unfold them.
   let assets: [AssetRef]
-  let target: CGFloat
   /// The cells' looks and actions, the same as every other photo grid's.
   let cells: PhotoGrid<AssetRef>
   /// Outlines the photo the Info pane shows.
   let isInspecting: Bool
+  @Environment(\.standardTileSize) private var standardSize
   @State private var width: CGFloat
   @State private var viewport: ClosedRange<CGFloat> = 0...2000
   @State private var wanted = GridWantedTracker<AssetRef>()
 
   init(
     vm: BrowseViewModel, sessions: [AssetRef.ID: EditSession], assets: [AssetRef],
-    target: CGFloat, cells: PhotoGrid<AssetRef>, isInspecting: Bool
+    cells: PhotoGrid<AssetRef>, isInspecting: Bool
   ) {
     self.vm = vm
     self.sessions = sessions
     self.assets = assets
-    self.target = target
     self.cells = cells
     self.isInspecting = isInspecting
     _width = State(initialValue: vm.lastGridWidth ?? 0)
@@ -42,6 +41,14 @@ struct JustifiedPhotoGrid: View {
   /// Scrolling redraws only when the viewport crosses one of these steps.
   private static let step: CGFloat = 256
 
+  private static func lineHeight(for size: BrowseArrangement.TileSize) -> CGFloat {
+    switch size {
+    case .small: TransitTokens.space[6] * 3
+    case .medium: TransitTokens.space[7] * 3
+    case .large: TransitTokens.space[8] * 3
+    }
+  }
+
   private var hasGutter: Bool { width >= BrowseHead.narrow - 2 * BrowseHead.margin }
 
   private var metrics: BrowseGridMetrics {
@@ -54,7 +61,9 @@ struct JustifiedPhotoGrid: View {
         width: width >= Self.wide ? Self.wideGutter : Self.slimGutter,
         above: TransitTokens.space[4], label: label)
       : .bar(height: TransitTokens.target + TransitTokens.space[2])
-    return BrowseGridMetrics(width: width, target: target, gap: Self.gap, heading: heading)
+    return BrowseGridMetrics(
+      width: width, target: Self.lineHeight(for: vm.arrangement.size ?? standardSize),
+      gap: Self.gap, heading: heading)
   }
 
   var body: some View {

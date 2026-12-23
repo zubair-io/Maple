@@ -3,6 +3,12 @@ import MapleTheme
 import MapleUI
 import SwiftUI
 
+extension EnvironmentValues {
+  /// The photo size a folder has until someone picks one. Taken from the whole
+  /// screen, so opening the Info pane doesn't change it.
+  @Entry var standardTileSize: BrowseArrangement.TileSize = .medium
+}
+
 /// The folder screen around its grid (#6791): the head above, the path line
 /// at the foot, and the Info pane beside the photos while inspecting. With no
 /// header model the grid stands alone.
@@ -17,8 +23,10 @@ struct BrowseFrame: ViewModifier {
   /// The Mac List, which draws no photo in its own shape.
   let listsRows: Bool
   @Binding var isInspecting: Bool
-  let inspected: EditSession?
-  @State private var width: CGFloat = 0
+  let inspector: BrowseInspector
+  @State private var measured: CGFloat?
+
+  private var width: CGFloat { measured ?? vm.folderScreenWidth }
 
   private var factsKey: ListingFactsKey {
     ListingFactsKey(
@@ -37,8 +45,7 @@ struct BrowseFrame: ViewModifier {
         content
         if model != nil, isInspecting {
           Rectangle().fill(MuiTokens.border).frame(width: 1)
-          BrowseInspector(session: inspected)
-            .id(inspected.map(ObjectIdentifier.init))
+          inspector
             .frame(width: InfoPresentation.inspectorWidth)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("browse-inspector")
@@ -48,10 +55,12 @@ struct BrowseFrame: ViewModifier {
         BrowsePathLine(model: model, trail: vm.folderTrail, onNavigateFolder: onNavigateFolder)
       }
     }
+    .environment(\.standardTileSize, .standard(width: width))
     .onGeometryChange(for: CGFloat.self) {
       $0.size.width
     } action: {
-      width = $0
+      measured = $0
+      vm.folderScreenWidth = $0
     }
     #if os(macOS)
       .ignoresSafeArea(.container, edges: model == nil ? [] : .top)
@@ -61,10 +70,37 @@ struct BrowseFrame: ViewModifier {
   }
 }
 
-/// The Info pane for one photo. A grid session holds only what its cell
-/// shows, and keeps an edit in memory until its sidecar is read, so the pane
-/// reads the sidecar when it opens and saves when it moves on.
+/// The Info pane for the selected photo. It opens the photo's session itself,
+/// since a grid opens one only for the cells it draws, and the Rust grid for
+/// none.
 struct BrowseInspector: View {
+  let asset: AssetRef?
+  @Binding var sessions: [AssetRef.ID: EditSession]
+  let sessionBuffer: BrowseSessionBuffer<AssetRef.ID, EditSession>
+  let onPrime: ((AssetRef) async -> Void)?
+
+  var body: some View {
+    let session = openSession()
+    InspectedPhoto(session: session)
+      .id(session.map(ObjectIdentifier.init))
+      .task(id: asset?.id) {
+        guard let asset, sessions[asset.id] == nil else { return }
+        await onPrime?(asset)
+        guard !Task.isCancelled else { return }
+        _ = sessionBuffer.adopt(asset.id, into: &sessions)
+      }
+  }
+
+  private func openSession() -> EditSession? {
+    guard let asset else { return nil }
+    return sessions[asset.id] ?? sessionBuffer.session(for: asset.id)
+  }
+}
+
+/// One photo's Info. A grid session holds only what its cell shows, and keeps
+/// an edit in memory until its sidecar is read, so this reads the sidecar when
+/// it opens and saves when it moves on.
+private struct InspectedPhoto: View {
   let session: EditSession?
 
   var body: some View {

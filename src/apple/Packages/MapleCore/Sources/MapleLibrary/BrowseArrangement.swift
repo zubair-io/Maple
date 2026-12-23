@@ -1,3 +1,4 @@
+import CoreGraphics
 import Foundation
 import RawPipeline
 
@@ -13,6 +14,11 @@ public struct BrowseArrangement: Codable, Equatable, Sendable {
 
   public enum TileSize: String, Codable, CaseIterable, Sendable {
     case small, medium, large
+
+    /// The size a folder screen starts with (#6791): on a wide one Large, the
+    /// nearest to the 5.4 design's 300 pt lines. Large would break the design's
+    /// lines on an 11-inch iPad beside its sidebar, so that keeps Medium.
+    public static func standard(width: CGFloat) -> TileSize { width >= 1063 ? .large : .medium }
   }
 
   /// Tiles, or one row per photo with its facts in columns (#6742).
@@ -23,12 +29,13 @@ public struct BrowseArrangement: Codable, Equatable, Sendable {
   public let sort: Sort
   public let ascending: Bool
   public let grouping: Grouping
-  public let size: TileSize
+  /// Nil until someone picks one: the screen's own `TileSize.standard(width:)`.
+  public let size: TileSize?
   public let layout: Layout
 
   public init(
     sort: Sort = .captured, ascending: Bool = true, grouping: Grouping = .day,
-    size: TileSize = .medium, layout: Layout = .grid
+    size: TileSize? = nil, layout: Layout = .grid
   ) {
     self.sort = sort
     self.ascending = ascending
@@ -48,7 +55,7 @@ public struct BrowseArrangement: Codable, Equatable, Sendable {
       sort: try stored.decode(Sort.self, forKey: .sort),
       ascending: try stored.decode(Bool.self, forKey: .ascending),
       grouping: try stored.decode(Grouping.self, forKey: .grouping),
-      size: try stored.decode(TileSize.self, forKey: .size),
+      size: try stored.decodeIfPresent(TileSize.self, forKey: .size),
       layout: try stored.decodeIfPresent(Layout.self, forKey: .layout) ?? .grid)
   }
 
