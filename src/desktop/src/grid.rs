@@ -9,7 +9,7 @@ use gpui::{
 use crate::{
     app::{free, Browser, Mode},
     badges, culling,
-    grid_groups::{strips, Placed, Strip, HEADER},
+    grid_groups::{strips, Placed, Strip, GUTTER, HEADER},
     icons::icon,
     selection::Extend,
     sidebar::SIDEBAR_WIDTH,
@@ -94,7 +94,10 @@ impl Browser {
         } else {
             0.0
         };
-        let width = f32::from(window.viewport_size().width) - beside - PADDING * 2.0;
+        let gutter = self.day_gutter(window);
+        self.day_gutter_shown = gutter;
+        let gutter_width = if gutter { GUTTER } else { 0.0 };
+        let width = f32::from(window.viewport_size().width) - beside - PADDING * 2.0 - gutter_width;
         let listing = self.grid_menu.list;
         let Layout { columns, tile, gap } = if listing {
             Layout {
@@ -129,6 +132,7 @@ impl Browser {
             columns,
             row,
             header,
+            gutter,
         );
         self.row_height = row;
         let pane = div()
@@ -179,7 +183,7 @@ impl Browser {
         let total = placed.last().map_or(0.0, |last| last.top + last.height);
         let from = placed.partition_point(|strip| strip.top + strip.height < top - OVERDRAW);
         let to = placed.partition_point(|strip| strip.top < top + viewport + OVERDRAW);
-        let built = self.rows(&placed[from..to], tile, gap, window, cx);
+        let built = self.rows(&placed[from..to], tile, gap, gutter_width, window, cx);
         pane.child(
             div()
                 .id("grid")
@@ -328,6 +332,7 @@ impl Browser {
         placed: &[Placed],
         tile: f32,
         gap: f32,
+        gutter: f32,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Vec<AnyElement> {
@@ -363,13 +368,16 @@ impl Browser {
                     .top(px(placed.top))
                     .h(px(placed.height));
                 match &placed.strip {
+                    Strip::Header(section) if gutter > 0.0 => {
+                        strip.child(self.gutter_label(*section, cx))
+                    }
                     Strip::Header(section) => strip.child(self.group_header(*section, cx)),
                     Strip::Photos(range) => {
                         let cells: Vec<AnyElement> = range
                             .clone()
                             .map(|position| self.cell(position, tile, window, cx))
                             .collect();
-                        strip.flex().gap(px(gap)).children(cells)
+                        strip.pl(px(gutter)).flex().gap(px(gap)).children(cells)
                     }
                 }
                 .into_any_element()

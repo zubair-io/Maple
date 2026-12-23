@@ -66,6 +66,21 @@ impl Day {
         )
     }
 
+    /// `sat 7` and `March`, as the day gutter beside a day's photos names it.
+    pub(crate) fn gutter(self) -> (String, &'static str) {
+        let (_, month, day) = self.civil();
+        let weekday = usize::try_from(self.0.rem_euclid(7))
+            .ok()
+            .and_then(|index| WEEKDAYS.get(index))
+            .map_or(String::new(), |name| name[..3].to_lowercase());
+        let month = usize::try_from(month - 1)
+            .ok()
+            .and_then(|index| LONG_MONTHS.get(index))
+            .copied()
+            .unwrap_or_default();
+        (format!("{weekday} {day}"), month)
+    }
+
     pub(crate) fn today() -> Self {
         Self::of(SystemTime::now())
     }

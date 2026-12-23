@@ -1,5 +1,6 @@
-//! The grid's folding groups: where each group's header and rows of photos sit, the
-//! header itself, and how the arrow keys cross from one group to the next.
+//! The grid's groups: where each group's header and rows of photos sit, the header itself
+//! (a folding bar, or for days the Transit 5.4 gutter beside the photos), and how the
+//! arrow keys cross from one group to the next.
 use std::ops::Range;
 
 use gpui::{accesskit::Role, div, prelude::*, px, AnyElement, Context, FontWeight};
@@ -7,6 +8,12 @@ use gpui::{accesskit::Role, div, prelude::*, px, AnyElement, Context, FontWeight
 use crate::{app::Browser, arranging::Section, icons::icon, theme};
 
 pub(crate) const HEADER: f32 = 44.0;
+/// The column left of a day's photos that names the day.
+pub(crate) const GUTTER: f32 = 192.0;
+/// The space above each day in the gutter layout, where the header bar would be.
+const DAY_GAP: f32 = 24.0;
+/// A folded day keeps room for its gutter label.
+const FOLDED_DAY: f32 = 80.0;
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Strip {
@@ -38,8 +45,14 @@ pub(crate) fn strips(
     columns: usize,
     row: f32,
     header: f32,
+    gutter: bool,
 ) -> Vec<Placed> {
     let columns = columns.max(1);
+    let header_of = |section: usize| match sections.get(section) {
+        Some(day) if gutter && day.shown == 0 => FOLDED_DAY,
+        Some(_) if gutter => DAY_GAP,
+        _ => header,
+    };
     let headed = !sections.is_empty();
     runs(sections, count)
         .into_iter()
@@ -56,7 +69,7 @@ pub(crate) fn strips(
         })
         .scan(0.0, |top, strip| {
             let height = match strip {
-                Strip::Header(_) => header,
+                Strip::Header(section) => header_of(section),
                 Strip::Photos(_) => row,
             };
             let placed = Placed {
@@ -106,6 +119,66 @@ pub(crate) fn row_neighbour(
 }
 
 impl Browser {
+    /// Days sit beside a gutter that names them, in the grid but not the list, and not in
+    /// a narrow window, where the gutter would leave too little room for the photos.
+    pub(crate) fn day_gutter(&self, window: &gpui::Window) -> bool {
+        let arranging = &self.grid_menu.arranging;
+        !self.grid_menu.list
+            && !crate::sidebar::narrow(window)
+            && arranging.view.group == maple_browse::arrange::GroupBy::Day
+            && !arranging.sections.is_empty()
+    }
+
+    /// "sat 7" in Light over "March · 2 · 1 pick"; a click folds the day.
+    pub(crate) fn gutter_label(&self, section: usize, cx: &mut Context<Self>) -> AnyElement {
+        let theme = &self.theme;
+        let Some(group) = self.grid_menu.arranging.sections.get(section) else {
+            return div().into_any_element();
+        };
+        let key = group.key.clone();
+        let (day, month) = crate::maple_trash::Day::parse(&group.key)
+            .map_or(("No date".to_owned(), ""), crate::maple_trash::Day::gutter);
+        let counted = std::iter::once(month.to_owned())
+            .chain(std::iter::once(group.count.to_string()))
+            .chain((group.picks > 0).then(|| {
+                let plural = if group.picks == 1 { "" } else { "s" };
+                format!("{} pick{plural}", group.picks)
+            }))
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join(" \u{b7} ");
+        let big = theme::type_role("display_s");
+        div()
+            .id(("group", section))
+            .role(Role::Button)
+            .aria_label(format!("{}, {}", group.title, group.holding()))
+            .aria_expanded(!group.folded)
+            .absolute()
+            .left_0()
+            .top(px(DAY_GAP))
+            .w(px(GUTTER - theme::space(3)))
+            .flex()
+            .flex_col()
+            .gap(px(theme::space(0)))
+            .cursor_pointer()
+            .on_click(cx.listener(move |this, _, _, cx| this.toggle_fold(&key, cx)))
+            .child(
+                div()
+                    .font_family(theme::LIGHT_FAMILY)
+                    .font_weight(FontWeight::LIGHT)
+                    .text_size(px(f32::from(big.size)))
+                    .line_height(px(f32::from(big.line_height)))
+                    .child(day),
+            )
+            .child(
+                div()
+                    .text_size(px(f32::from(theme::type_role("caption").size)))
+                    .text_color(theme.ink_muted)
+                    .child(counted),
+            )
+            .into_any_element()
+    }
+
     pub(crate) fn group_header(&self, section: usize, cx: &mut Context<Self>) -> AnyElement {
         let theme = &self.theme;
         let Some(group) = self.grid_menu.arranging.sections.get(section) else {
@@ -164,7 +237,7 @@ mod tests {
 
     #[test]
     fn an_ungrouped_grid_is_rows_alone() {
-        let placed = strips(&[], 5, 2, 100.0, 40.0);
+        let placed = strips(&[], 5, 2, 100.0, 40.0, false);
         let rows: Vec<_> = placed.iter().map(|placed| placed.strip.clone()).collect();
         assert_eq!(
             rows,
@@ -180,7 +253,7 @@ mod tests {
     #[test]
     fn each_group_starts_its_own_row_under_its_header() {
         let sections = [section(0, 3), section(3, 0), section(3, 1)];
-        let placed = strips(&sections, 4, 2, 100.0, 40.0);
+        let placed = strips(&sections, 4, 2, 100.0, 40.0, false);
         let laid: Vec<_> = placed
             .iter()
             .map(|placed| (placed.top, placed.strip.clone()))
