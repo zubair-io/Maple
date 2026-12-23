@@ -55,11 +55,16 @@ impl Browser {
     }
 
     /// Where photo `index` sits in the grid, if the filter shows it.
-    /// Brings the photo at `position` into view, moving the grid no further than it must.
+    /// Brings the photo at `position` into view at the next draw of the grid, once its
+    /// width and day gutter match the photos and groups it shows.
     pub(crate) fn scroll_to_position(&self, position: usize) {
+        self.reveal.set(Some(position));
+    }
+
+    /// Moves the grid no further than it must to show the photo at `position`.
+    pub(crate) fn reveal_now(&self, position: usize, placed: &[crate::grid_groups::Placed]) {
         use crate::grid_groups::{Placed, Strip};
         let listing = self.grid_menu.list;
-        let placed = self.placed();
         let holds = |placed: &Placed| matches!(&placed.strip, Strip::Photos(range) if range.contains(&position));
         let Some(at) = placed.iter().position(holds) else {
             return;
