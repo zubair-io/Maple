@@ -118,29 +118,34 @@ public struct BrowseGrid: View {
   /// The last plain-clicked tile anchors macOS Shift-click ranges. A stale
   /// anchor from another folder is ignored by `selectRange`.
   @State var selectionAnchorID: AssetRef.ID?
+  /// More's Inspect: the Info pane beside the photos.
+  @State var isInspecting = false
 
   /// Resolved mode — parent binding wins; otherwise the local @State.
   var resolvedDisplayMode: GridDisplayMode {
     displayMode?.wrappedValue ?? localDisplayMode
   }
 
-  /// The floating header only replaces the navigation bar at regular width; a
+  /// On iPad the head only replaces the navigation bar at regular width; a
   /// compact (collapsed split view) column keeps its bar and back button.
-  private var activeHeader: BrowseHeaderModel? {
+  var activeHeader: BrowseHeaderModel? {
     #if os(iOS)
       horizontalSizeClass == .regular ? header : nil
     #else
-      nil
+      header
     #endif
   }
 
+  private func inspectedSession() -> EditSession? {
+    guard let id = vm.selectedID else { return nil }
+    return sessions[id] ?? sessionBuffer.session(for: id)
+  }
+
+  /// The Show-row chips, where there is no head to hold the filter.
   @ViewBuilder
-  private func filterBar(matchingCount: Int, axis: Axis) -> some View {
-    if !vm.assets.isEmpty || (header != nil && vm.offersSearchScope),
-      let onReadGridFilterMetadata
-    {
-      filterControls(
-        read: onReadGridFilterMetadata, matchingCount: matchingCount, axis: axis)
+  private func filterBar(matchingCount: Int) -> some View {
+    if !vm.assets.isEmpty, let onReadGridFilterMetadata {
+      GridFilterBar(vm: vm, readMetadata: onReadGridFilterMetadata, matchingCount: matchingCount)
     }
   }
 
@@ -233,10 +238,10 @@ public struct BrowseGrid: View {
       ? vm.assets : vm.gridAssets(sessions: sessions)
     let visibleAssets = header == nil ? filtered : vm.arrangedOrder(filtered, sessions: sessions)
     let visibleIDs = Set(visibleAssets.map(\.id))
-    let floatingHeader = activeHeader
+    let head = activeHeader
     return VStack(spacing: 0) {
-      if floatingHeader == nil {
-        filterBar(matchingCount: visibleAssets.count, axis: .vertical)
+      if head == nil {
+        filterBar(matchingCount: visibleAssets.count)
           .padding(.vertical, 8)
       }
       ZStack(alignment: .top) {
@@ -317,13 +322,6 @@ public struct BrowseGrid: View {
         }
 
       }
-      .safeAreaInset(edge: .top, spacing: 0) {
-        if let floatingHeader {
-          BrowseHeaderBar(model: floatingHeader, vm: vm) {
-            filterBar(matchingCount: visibleAssets.count, axis: .horizontal)
-          }
-        }
-      }
 
       if let controller = clipboard?.batchTransfers {
         BatchAdjustmentProgressView(controller: controller, library: batchLibrary)
@@ -348,9 +346,15 @@ public struct BrowseGrid: View {
         )
       }
     }
-    .browseSignpost(header, vm: vm, shownCount: visibleAssets.count)
+    .modifier(
+      BrowseFrame(
+        model: head, vm: vm, sessions: sessions, shown: filtered,
+        readMetadata: onReadGridFilterMetadata, reload: reloadFolder,
+        onNavigateFolder: onNavigateFolder, listsRows: listsRows, isInspecting: $isInspecting,
+        inspected: inspectedSession())
+    )
     #if os(iOS)
-      .toolbar(floatingHeader != nil ? .hidden : .automatic, for: .navigationBar)
+      .toolbar(head != nil ? .hidden : .automatic, for: .navigationBar)
     #endif
     .sheet(item: $adjustmentDraft) { draft in
       AdjustmentGroupPickerSheet(
@@ -383,6 +387,7 @@ public struct BrowseGrid: View {
       onPasteAdjustments: clipboard != nil
         ? { pasteAdjustments() } : nil,
       movesByRow: listsRows,
+      movesByLine: head != nil && vm.arrangesGrid && !listsRows && !useRustGrid,
       onOpenSelected: { vm.selectedVisibleAsset(sessions: sessions).map(openRow) }
     )
   }
@@ -425,13 +430,14 @@ public struct BrowseGrid: View {
       // above the images (#3099). Hidden during multi-select so only
       // image tiles can be checked.
       if showsFolderTiles {
-        FolderTileSection {
+        FolderTileSection(spacing: header == nil ? FolderTile.spacing : TransitTokens.space[1]) {
           ForEach(vm.subfolders, id: \.self) { url in
             // Single tap navigates into the folder; the tile's
             // button style gives press feedback before the grid
             // reloads.
             FolderTile(
               url: url,
+              holding: vm.holdingLabel(of: url),
               rootBookmark: currentRootBookmark,
               onDropAssets: onDropAssetsOnFolder,
               onNavigate: { onNavigateFolder?(url) }

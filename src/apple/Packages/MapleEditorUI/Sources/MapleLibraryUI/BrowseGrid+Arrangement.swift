@@ -7,9 +7,9 @@ import SwiftUI
   import AppKit
 #endif
 
-/// The grid's photos as the View menu arranges them (#6699): on the Mac
-/// title row, folded under day or camera headers and sized Small, Medium
-/// or Large; elsewhere one run in listing order.
+/// The grid's photos as the More menu arranges them (#6699, #6791): in a
+/// folder screen's own head, on justified lines folded under days or
+/// cameras; elsewhere one run in listing order.
 extension BrowseGrid {
   @ViewBuilder
   func arrangedGrid(
@@ -25,26 +25,18 @@ extension BrowseGrid {
         dragPayload: { asset in dragPayload(for: asset, visibleIDs: visibleIDs) },
         contextMenu: cellContextMenu(for:))
     } else if header != nil, vm.arrangesGrid {
-      let sections = vm.arrangedSections(sectionAssets, sessions: sessions)
-      let columns = Self.columns(for: vm.arrangement.size)
-      LazyVStack(alignment: .leading, spacing: 0) {
-        ForEach(sections) { section in
-          if !section.title.isEmpty {
-            BrowseSectionHeader(
-              section: section, isFolded: vm.foldedSections.contains(section.id)
-            ) { vm.toggleSection(section.id) }
-          }
-          if !vm.foldedSections.contains(section.id) {
-            photoGrid(
-              section.assets, columns: columns, visibleAssets: visibleAssets,
-              visibleIDs: visibleIDs)
-          }
-        }
-      }
+      JustifiedPhotoGrid(
+        vm: vm, sessions: sessions, assets: sectionAssets,
+        target: Self.tileHeight(for: vm.arrangement.size),
+        cells: photoGrid(
+          visibleAssets, columns: .responsiveBySizeClass,
+          displayMode: vm.knowsShapes ? .fill : resolvedDisplayMode,
+          visibleAssets: visibleAssets, visibleIDs: visibleIDs),
+        isInspecting: isInspecting)
     } else {
       photoGrid(
-        visibleAssets, columns: .responsiveBySizeClass, visibleAssets: visibleAssets,
-        visibleIDs: visibleIDs)
+        visibleAssets, columns: .responsiveBySizeClass, displayMode: resolvedDisplayMode,
+        visibleAssets: visibleAssets, visibleIDs: visibleIDs)
     }
   }
 
@@ -89,7 +81,7 @@ extension BrowseGrid {
     )
   }
 
-  /// The Mac title row shows the List when the folder keeps it (#6742).
+  /// The Mac shows the List when the folder keeps it (#6742).
   var listsRows: Bool {
     #if os(macOS)
       header != nil && vm.arrangesGrid && vm.arrangement.layout == .list
@@ -128,23 +120,23 @@ extension BrowseGrid {
     selectionAnchorID = asset.id
   }
 
-  private static func columns(for size: BrowseArrangement.TileSize) -> ColumnStrategy {
+  private static func tileHeight(for size: BrowseArrangement.TileSize) -> CGFloat {
     switch size {
-    case .small: .adaptive(min: TransitTokens.space[6] * 3, spacing: 2)
-    case .medium: .adaptive(min: TransitTokens.space[7] * 3, spacing: 2)
-    case .large: .adaptive(min: TransitTokens.space[8] * 3, spacing: 2)
+    case .small: TransitTokens.space[6] * 3
+    case .medium: TransitTokens.space[7] * 3
+    case .large: TransitTokens.space[8] * 3
     }
   }
 
   private func photoGrid(
-    _ assets: [AssetRef], columns: ColumnStrategy, visibleAssets: [AssetRef],
-    visibleIDs: Set<AssetRef.ID>
-  ) -> some View {
+    _ assets: [AssetRef], columns: ColumnStrategy, displayMode: GridDisplayMode,
+    visibleAssets: [AssetRef], visibleIDs: Set<AssetRef.ID>
+  ) -> PhotoGrid<AssetRef> {
     PhotoGrid(
       data: assets,
       columns: columns,
       provider: localProvider,
-      displayMode: resolvedDisplayMode,
+      displayMode: displayMode,
       selection: gridSelection,
       onAppearItem: { asset in
         guard vm.currentSource is PhotoKitSource else { return }
@@ -196,8 +188,11 @@ extension BrowseGrid {
             vm.toggleSelected(asset.id)
           #endif
         } else {
-          // Normal mode: tap opens the editor, unless the host takes it.
+          // Normal mode: tap opens the editor, unless the host takes it or
+          // the Info pane is open, where the first tap shows the photo there.
+          let showsInPane = isInspecting && activeHeader != nil && vm.selectedID != asset.id
           vm.selectedID = asset.id
+          guard !showsInPane else { return }
           if !hostSlots.hostOpens(asset) { onOpenEditor?(asset) }
         }
       },

@@ -11,7 +11,7 @@ struct BrowseScopeChip: View {
   let readMetadata: @MainActor @Sendable (AssetRef) async throws -> GridFilterMetadata
   /// Reloads the folder through the host once the scope changes.
   let reload: (URL) -> Void
-  @State private var isOpen = false
+  @Binding var isOpen: Bool
   private let quiet = MuiTokens.textMain.opacity(TransitTokens.ink3)
 
   var body: some View {

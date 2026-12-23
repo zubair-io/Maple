@@ -1,7 +1,7 @@
 import Foundation
 import MapleEditModel
 
-/// The grid's order and folding (#6699): the View menu's Sort by, Group by
+/// The grid's order and folding (#6699): the More menu's Sort by, Group by
 /// and Size, kept per folder and placed by the shared core.
 extension BrowseViewModel {
   public var arrangement: BrowseArrangement {
@@ -26,6 +26,15 @@ extension BrowseViewModel {
   /// reshuffle the grid as each page arrives.
   public var arrangesGrid: Bool { pagedPhotoKitSource == nil }
 
+  /// Whether placing the photos needs their capture dates.
+  public var arrangementNeedsDates: Bool {
+    arrangesGrid && (arrangement.sort == .captured || arrangement.grouping == .day)
+  }
+
+  /// Whether every photo's own shape can be read: one with no local file
+  /// (an SMB share's) is drawn square, so it needs the fill or fit choice.
+  public var knowsShapes: Bool { arrangesGrid && !assets.contains { $0.primaryURL == nil } }
+
   /// Whether placing the photos, or the List's About column, needs facts
   /// only their sidecars hold.
   public var arrangementNeedsFacts: Bool {
@@ -33,18 +42,13 @@ extension BrowseViewModel {
       && (arrangement.sort == .rating || arrangement.grouping == .camera || listsOnMac)
   }
 
-  /// Only the Mac title row shows the List; elsewhere a stored List is a grid.
+  /// Only the Mac shows the List; elsewhere a stored List is a grid.
   private var listsOnMac: Bool {
     #if os(macOS)
       arrangement.layout == .list
     #else
       false
     #endif
-  }
-
-  /// Whether placing the photos needs their capture dates.
-  public var arrangementNeedsDates: Bool {
-    arrangesGrid && (arrangement.sort == .captured || arrangement.grouping == .day)
   }
 
   public func toggleSection(_ id: String) {
@@ -61,7 +65,8 @@ extension BrowseViewModel {
       return [BrowseSection(id: "all", title: "", detail: "", assets: visible)]
     }
     let placed = placement(visible, sessions: sessions)
-    guard gridFilterMetadata.count == assets.count, placed.sections.count > 1 else {
+    guard gridFilterMetadata.count == assets.count || listingCullingRead, placed.sections.count > 1
+    else {
       return placed.sections
     }
     let culling = Self.cullingSignature(of: sessions)
@@ -73,7 +78,7 @@ extension BrowseViewModel {
       return BrowseSection(
         id: section.id, title: section.title,
         detail: Self.sectionDetail(count: section.assets.count, picks: picks),
-        assets: section.assets)
+        assets: section.assets, day: section.day, picks: picks)
     }
     pickedSectionsMemo = (placed.key, culling, picked)
     return picked
@@ -103,7 +108,7 @@ extension BrowseViewModel {
 
   /// Live culling only moves photos when sorting by rating, so other
   /// arrangements ignore rating and flag keystrokes.
-  private func memoKey(
+  func memoKey(
     _ visible: [AssetRef], sessions: [AssetRef.ID: EditSession]
   ) -> BrowseArrangementMemoKey {
     BrowseArrangementMemoKey(
@@ -115,7 +120,7 @@ extension BrowseViewModel {
 
   private func culling(of asset: AssetRef, sessions: [AssetRef.ID: EditSession]) -> CullingState? {
     sessions[asset.id].flatMap { $0.hasLoadedSidecar ? $0.culling : nil }
-      ?? gridFilterMetadata[asset.id]?.culling
+      ?? gridFilterMetadata[asset.id]?.culling ?? listingFileFacts[asset.id]?.culling
   }
 
   private func arrange(
@@ -141,7 +146,8 @@ extension BrowseViewModel {
           id: group.key.isEmpty ? "-" : group.key,
           title: sectionTitle(for: group.key),
           detail: Self.sectionDetail(count: group.count, picks: 0),
-          assets: Array(ordered[group.start..<group.start + group.count]))
+          assets: Array(ordered[group.start..<group.start + group.count]),
+          day: arrangement.grouping == .day ? Self.dayName(group.key) : nil)
       } ?? []
     let result =
       sections.isEmpty
@@ -176,6 +182,18 @@ extension BrowseViewModel {
   /// Capture dates carry the camera's wall-clock time as UTC, so days are
   /// read in UTC to land on the day the photographer saw.
   static func dayKey(_ date: Date) -> String { dayKeyFormatter.string(from: date) }
+
+  /// "sat 7" and "March", as the gutter beside a day's photos names it.
+  private static func dayName(_ key: String) -> BrowseDayName {
+    guard let date = dayKeyFormatter.date(from: key) else {
+      return BrowseDayName(day: "No date", month: "")
+    }
+    let utc = TimeZone(identifier: "UTC") ?? .current
+    let style = Date.FormatStyle(timeZone: utc)
+    let weekday = date.formatted(style.weekday(.abbreviated)).lowercased()
+    return BrowseDayName(
+      day: "\(weekday) \(date.formatted(style.day()))", month: date.formatted(style.month(.wide)))
+  }
 
   private static func dayTitle(_ key: String) -> String {
     guard let date = dayKeyFormatter.date(from: key) else { return key }

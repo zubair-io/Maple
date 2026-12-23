@@ -64,7 +64,7 @@ import XCTest
       XCTAssertTrue(select.waitForExistence(timeout: 30))
       select.click()
       let selectionMode = XCTNSPredicateExpectation(
-        predicate: NSPredicate(format: "label == %@", "Exit selection mode"), object: select)
+        predicate: NSPredicate(format: "label == %@", "Stop selecting"), object: select)
       XCTAssertEqual(XCTWaiter.wait(for: [selectionMode], timeout: 5), .completed)
       app.buttons["Select all images"].click()
       XCTAssertTrue(app.staticTexts["2 images selected"].exists)

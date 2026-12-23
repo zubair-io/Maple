@@ -278,7 +278,7 @@ PhotoGrid(
 
 ### The browse header over a screen of the app's own
 
-On the iPad the folder grid has no navigation bar: a header floats over it with the sidebar toggle, the title, the grid controls and Settings. A screen of the app's own that replaces the grid (a timeline, a map) keeps that header with `floatingBrowseHeader(_:)`:
+On the Mac and iPad the folder grid draws its own head (the title, Filter, Select, More and what the folder holds) and, at the foot, a path line whose camera shows or hides the sidebar. Both come from the `BrowseHeaderModel` passed to `BrowseGrid`. On the iPad a screen of the app's own that replaces the grid (a timeline, a map) floats a header with the sidebar toggle, the title and Settings with `floatingBrowseHeader(_:)`:
 
 ```swift
 MyMapView()
@@ -291,8 +291,9 @@ MyMapView()
 
 - `displayMode` is the grid's fill or fit toggle; `nil` leaves it out, for a screen with no grid.
 - `onSearch` adds a Search button for the app's own search; `nil`, the default, leaves it out.
+- `onAddFolder` and `onNewFolder` add those rows to the folder grid's More menu; `nil`, the default, leaves them out.
 - The selection toggle belongs to the folder grid and is not shown here.
-- It shows under the same conditions as over the grid (regular width, not the phone layout) and hides the navigation bar while it does. On the Mac it does nothing.
+- It shows under the same conditions as the folder grid's head (regular width, not the phone layout) and hides the navigation bar while it does. On the Mac it does nothing.
 
 ### Where an edited remote photo's preview is saved
 

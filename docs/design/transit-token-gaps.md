@@ -184,3 +184,7 @@ From `python3 tools/check_ui_tokens.py --totals` at the time of writing:
 | **Total**          | **94**             | **31** |
 
 `MapleUIOrganisms` and `MapleUIPages` have none. Most of the 94 are white and black at an opacity (thumbs, scrims, shadows) and the channel colours of plots. The count does not include colours read from `ProTokens`: those are in `MapleTheme`, and section 2 lists them.
+
+## 5. The folder screen's sizes (#6791)
+
+The 5.4 folder screen uses sizes that have no token yet. The views name them as constants: the gap between photos (2 pt), the day gutter (192 pt, or 136 pt under 1063 pt of content), the widths where the head stacks (600 pt) and where the filter field shows its shortcut (1000 pt), the filter field (200 or 116 pt) and the path line's height (56 pt).

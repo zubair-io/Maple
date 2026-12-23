@@ -1,0 +1,188 @@
+import MapleLibrary
+import MapleTheme
+import MapleUI
+import SwiftUI
+
+/// The Transit 5.4 folder grid (#6791): photos in their own shapes on lines
+/// that fill the width, each day named in a gutter left of them, or in a bar
+/// above them where the grid is narrow. Only what is near the viewport is
+/// built; a photo keeps its view when lines re-form around it.
+struct JustifiedPhotoGrid: View {
+  let vm: BrowseViewModel
+  let sessions: [AssetRef.ID: EditSession]
+  /// Folded days' photos included, so their headings stay to unfold them.
+  let assets: [AssetRef]
+  let target: CGFloat
+  /// The cells' looks and actions, the same as every other photo grid's.
+  let cells: PhotoGrid<AssetRef>
+  /// Outlines the photo the Info pane shows.
+  let isInspecting: Bool
+  @State private var width: CGFloat
+  @State private var viewport: ClosedRange<CGFloat> = 0...2000
+  @State private var wanted = GridWantedTracker<AssetRef>()
+
+  init(
+    vm: BrowseViewModel, sessions: [AssetRef.ID: EditSession], assets: [AssetRef],
+    target: CGFloat, cells: PhotoGrid<AssetRef>, isInspecting: Bool
+  ) {
+    self.vm = vm
+    self.sessions = sessions
+    self.assets = assets
+    self.target = target
+    self.cells = cells
+    self.isInspecting = isInspecting
+    _width = State(initialValue: vm.lastGridWidth ?? 0)
+  }
+
+  private static let gap: CGFloat = 2
+  private static let wideGutter: CGFloat = 192
+  private static let slimGutter: CGFloat = 136
+  /// Content width, margins left out, from which the gutter has its full width.
+  private static let wide: CGFloat = 1063 - 2 * BrowseHead.margin
+  /// Scrolling redraws only when the viewport crosses one of these steps.
+  private static let step: CGFloat = 256
+
+  private var hasGutter: Bool { width >= BrowseHead.narrow - 2 * BrowseHead.margin }
+
+  private var metrics: BrowseGridMetrics {
+    let label =
+      TransitTokens.Typography.displayS.lineHeight + TransitTokens.space[0]
+      + TransitTokens.Typography.caption.lineHeight + TransitTokens.space[2]
+    let heading: BrowseGridMetrics.Heading =
+      hasGutter && vm.arrangement.grouping == .day
+      ? .gutter(
+        width: width >= Self.wide ? Self.wideGutter : Self.slimGutter,
+        above: TransitTokens.space[4], label: label)
+      : .bar(height: TransitTokens.target + TransitTokens.space[2])
+    return BrowseGridMetrics(width: width, target: target, gap: Self.gap, heading: heading)
+  }
+
+  var body: some View {
+    Group {
+      if width > 0 {
+        placedGrid
+      } else {
+        Color.clear.frame(height: 1)
+      }
+    }
+    .frame(minWidth: 0, maxWidth: .infinity, alignment: .topLeading)
+    .onGeometryChange(for: CGFloat.self) {
+      $0.size.width
+    } action: {
+      width = $0
+    }
+    .onGeometryChange(for: ClosedRange<CGFloat>.self) { proxy in
+      guard let seen = proxy.bounds(of: .scrollView) else { return 0...2000 }
+      let top = (seen.minY / Self.step).rounded(.down) * Self.step
+      let bottom = (seen.maxY / Self.step).rounded(.up) * Self.step
+      return top...max(top, bottom)
+    } action: {
+      viewport = $0
+    }
+    .onDisappear { wanted.gridDisappeared() }
+    #if os(macOS)
+      .modifier(MacGridDragHost(isEnabled: cells.dragPayload != nil))
+    #endif
+  }
+
+  private var placedGrid: some View {
+    let metrics = metrics
+    let layout = vm.gridLayout(assets, sessions: sessions, metrics: metrics)
+    let sections = vm.arrangedSections(assets, sessions: sessions)
+    let near = (viewport.lowerBound - 2 * Self.step)...(viewport.upperBound + 2 * Self.step)
+    let shown = layout.shown(in: near, keeping: vm.selectedID)
+    return PlacedLayout(size: CGSize(width: width, height: layout.height)) {
+      ForEach(shown.headings) { heading in
+        sectionHeading(sections[heading.section], metrics: metrics)
+          .accessibilitySortPriority(0.5 - heading.frame.minY)
+          .layoutValue(key: PlacedFrame.self, value: heading.frame)
+      }
+      ForEach(shown.photos) { photo in
+        PhotoGridCell(element: photo.asset, grid: cells, wanted: wanted, aspect: photo.aspect)
+          .overlay {
+            if isInspecting, vm.selectedID == photo.id {
+              Rectangle().strokeBorder(MuiTokens.marker, lineWidth: 2).allowsHitTesting(false)
+            }
+          }
+          .accessibilitySortPriority(-photo.frame.minY)
+          .layoutValue(key: PlacedFrame.self, value: photo.frame)
+      }
+    }
+    .accessibilityElement(children: .contain)
+  }
+
+  @ViewBuilder
+  private func sectionHeading(
+    _ section: BrowseSection, metrics: BrowseGridMetrics
+  ) -> some View {
+    let isFolded = vm.foldedSections.contains(section.id)
+    if case .gutter = metrics.heading, let day = section.day {
+      BrowseDayLabel(section: section, day: day, isFolded: isFolded) {
+        vm.toggleSection(section.id)
+      }
+    } else {
+      BrowseSectionHeader(section: section, isFolded: isFolded) { vm.toggleSection(section.id) }
+    }
+  }
+}
+
+/// "sat 7" in Light over "March · 4 · 1 pick"; a click folds the day.
+struct BrowseDayLabel: View {
+  let section: BrowseSection
+  let day: BrowseDayName
+  let isFolded: Bool
+  let toggle: () -> Void
+
+  var body: some View {
+    let big = TransitTokens.Typography.displayS
+    Button(action: toggle) {
+      VStack(alignment: .leading, spacing: TransitTokens.space[0]) {
+        Text(day.day)
+          .font(MuiTokens.transitFont(big))
+          .tracking(big.tracking * big.size)
+          .foregroundStyle(MuiTokens.textMain)
+          .minimumScaleFactor(0.6)
+          .frame(height: big.lineHeight)
+        Text(section.gutterDetail)
+          .font(MuiTokens.transitFont(TransitTokens.Typography.caption))
+          .foregroundStyle(MuiTokens.textMuted)
+      }
+      .lineLimit(1)
+      .opacity(isFolded ? TransitTokens.ink3 : 1)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      .padding(.trailing, TransitTokens.space[3])
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel("\(section.title), \(section.detail)")
+    .accessibilityValue(isFolded ? "Folded" : "Open")
+    .accessibilityHint(isFolded ? "Shows these photos" : "Hides these photos")
+    .accessibilityAddTraits(.isHeader)
+    .accessibilityIdentifier("browse-section-\(section.id)")
+  }
+}
+
+private struct PlacedFrame: LayoutValueKey {
+  static let defaultValue = CGRect.zero
+}
+
+/// Puts each view at the frame it carries, as real layout frames, so the
+/// scroll view can scroll to them.
+private struct PlacedLayout: Layout {
+  let size: CGSize
+
+  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+    CGSize(width: proposal.width ?? size.width, height: size.height)
+  }
+
+  func placeSubviews(
+    in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
+  ) {
+    for view in subviews {
+      let frame = view[PlacedFrame.self]
+      view.place(
+        at: CGPoint(x: bounds.minX + frame.minX, y: bounds.minY + frame.minY),
+        proposal: ProposedViewSize(frame.size))
+    }
+  }
+}

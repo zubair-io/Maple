@@ -46,7 +46,7 @@ extension AppShell {
     #endif
   }
 
-  /// The Mac Browse title row carries Select, View and Settings (#6699).
+  /// The Mac folder head carries Select and More (#6791).
   private var browseTitleRowOwnsControls: Bool {
     #if os(macOS)
       true

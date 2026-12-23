@@ -22,9 +22,10 @@
 // `PhotoThumbnailCell.multiSelectChecked`. `nil` (default) keeps the existing
 // single-select outline behaviour unchanged.
 
-import MapleLibrary
 import MapleCanvasUI
+import MapleLibrary
 import MapleTheme
+import MapleUI
 import SwiftUI
 
 // MARK: - ColumnStrategy
@@ -136,7 +137,7 @@ public struct PhotoGrid<Element: Identifiable>: View {
   let makeItem: (Element) -> PhotoGridItem
 
   @Environment(\.mapleLayout) private var layout
-  @State fileprivate var wanted = GridWantedTracker<Element>()
+  @State private var wanted = GridWantedTracker<Element>()
 
   public init(
     data: [Element],
@@ -178,7 +179,7 @@ public struct PhotoGrid<Element: Identifiable>: View {
       spacing: columns.rowSpacing(for: layout)
     ) {
       ForEach(data) { element in
-        PhotoGridCell(element: element, grid: self)
+        PhotoGridCell(element: element, grid: self, wanted: wanted)
       }
     }
     .onDisappear { wanted.gridDisappeared() }
@@ -191,9 +192,13 @@ public struct PhotoGrid<Element: Identifiable>: View {
 // Badge reads belong to this leaf's Observation scope. Deriving every item's
 // overlays in PhotoGrid.body subscribes the whole grid to each visible session,
 // so a rating/sidecar arrival rebuilds unrelated tiles during a scroll.
-private struct PhotoGridCell<Element: Identifiable>: View {
+struct PhotoGridCell<Element: Identifiable>: View {
   let element: Element
   let grid: PhotoGrid<Element>
+  let wanted: GridWantedTracker<Element>
+  /// Nil draws the shared square tile; the folder grid gives each photo its
+  /// own shape and the design's square corners.
+  var aspect: CGFloat? = nil
 
   var body: some View {
     // Map to a PhotoGridItem here, inside the LazyVGrid's ForEach, so
@@ -215,7 +220,9 @@ private struct PhotoGridCell<Element: Identifiable>: View {
         onFrameChange: grid.selection.contains(element.id) ? grid.onSelectedFrameChange : nil,
         onAppear: grid.onAppearItem.map { cb in { cb(element) } },
         onLoad: grid.onLoadItem.map { cb in { await cb(element) } },
-        contextMenuItems: grid.contextMenuItems?(element)
+        contextMenuItems: grid.contextMenuItems?(element),
+        aspect: aspect ?? 1,
+        cornerRadius: aspect == nil ? ThumbnailImage.cornerRadius : TransitTokens.Radius.photo
       )
       .overlay(alignment: .bottom) {
         grid.renameOverlay?(element)
@@ -224,12 +231,12 @@ private struct PhotoGridCell<Element: Identifiable>: View {
       .opacity(grid.isHidden?(element) == true ? 0 : 1)
     }
     .onAppear {
-      grid.wanted.appeared(
+      wanted.appeared(
         element.id,
         item: ThumbnailWantedSet.Item(id: item.id, path: item.thumbnailSource.localAssetURL?.path),
         in: grid.data)
     }
-    .onDisappear { grid.wanted.disappeared(element.id) }
+    .onDisappear { wanted.disappeared(element.id) }
     // Tag each photo cell so ScrollViewReader.scrollTo can target it.
     .id(element.id)
   }

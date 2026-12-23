@@ -3,83 +3,112 @@ import MapleTheme
 import MapleUI
 import SwiftUI
 
-/// The Mac Browse filter row from the Transit browse design (#6699): a field
-/// holding the query, then one chip per facet. A chip at rest is quiet text;
-/// a set chip is a pill with its value and a ×. The query string is the only
-/// state, so typing a token lights its chip and a chip writes its token.
-struct BrowseFilterRow: View {
+/// What the filter field and its chips share: the text being typed and the
+/// menu that is open.
+@Observable
+final class BrowseFilterState {
+  var text = ""
+  var openFacet: BrowseQuery.Facet?
+  var isScopeOpen = false
+}
+
+/// The head's filter field (#6699, #6791), holding the query. ⌘F focuses it.
+struct BrowseFilterField: View {
+  let vm: BrowseViewModel
+  @Bindable var state: BrowseFilterState
+  let isFocused: FocusState<Bool>.Binding
+  let showsKeys: Bool
+
+  var body: some View {
+    MuiSearchBar(value: $state.text, placeholder: "Filter", focus: isFocused)
+      .overlay(alignment: .trailing) {
+        if showsKeys, state.text.isEmpty {
+          Text("⌘F")
+            .font(MuiTokens.transitFont(TransitTokens.Typography.value))
+            .foregroundStyle(MuiTokens.textMain.opacity(TransitTokens.ink3))
+            .padding(.trailing, TransitTokens.space[2])
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+        }
+      }
+      .help("Filter (⌘F)")
+      .background {
+        Button("Filter") { isFocused.wrappedValue = true }
+          .keyboardShortcut("f", modifiers: .command)
+          .opacity(0)
+          .accessibilityHidden(true)
+      }
+      .accessibilityIdentifier("browse-query-field")
+      .onAppear { state.text = vm.query }
+      .onChange(of: vm.query) { _, query in
+        if state.text != query { state.text = query }
+      }
+      .task(id: state.text) {
+        guard state.text != vm.query else { return }
+        try? await Task.sleep(for: .milliseconds(250))
+        guard !Task.isCancelled else { return }
+        vm.setQuery(state.text)
+      }
+  }
+}
+
+/// The filter's chips (#6699), one per facet, under the head while the field
+/// is focused, a query is set or a chip's menu is open. A chip at rest is
+/// quiet text; a set chip is a pill with its value and a ×. The query string
+/// is the only state, so typing a token lights its chip and a chip writes
+/// its token.
+struct BrowseFilterChips: View {
   let vm: BrowseViewModel
   let sessions: [AssetRef.ID: EditSession]
   let readMetadata: @MainActor @Sendable (AssetRef) async throws -> GridFilterMetadata
-  let matchingCount: Int
   let placeName: String
   let reload: (URL) -> Void
-  @State private var text = ""
-  @State private var openFacet: BrowseQuery.Facet?
-  @FocusState private var isFieldFocused: Bool
+  @Bindable var state: BrowseFilterState
+  let isFieldFocused: Bool
+
+  private var isFiltering: Bool {
+    isFieldFocused || !vm.query.isEmpty || state.openFacet != nil || state.isScopeOpen
+      || vm.searchScope != .folder
+  }
 
   /// Facts are read only once something needs them: a query, an open menu
   /// that counts, or a sort by rating.
   private var loadKey: String? {
-    guard !vm.query.isEmpty || openFacet != nil || vm.arrangementNeedsFacts else { return nil }
+    guard
+      !vm.query.isEmpty || state.openFacet != nil || vm.arrangementNeedsFacts
+    else { return nil }
     return
       "\(vm.gridFilterLoadRequest)-\(vm.listingGeneration)-\(vm.assets.count)-\(vm.gridFilterAssetIdentityGeneration)"
   }
 
   var body: some View {
-    let outcome = vm.queryOutcome(sessions: sessions)
-    VStack(alignment: .leading, spacing: TransitTokens.space[1]) {
-      HStack(spacing: TransitTokens.space[3]) {
-        MuiSearchBar(value: $text, placeholder: "Filter \(placeName)", focus: $isFieldFocused)
-          .frame(width: TransitTokens.space[5] * 8)
-          .overlay(alignment: .trailing) {
-            if text.isEmpty {
-              Text("⌘F")
-                .font(MuiTokens.transitFont(TransitTokens.Typography.value))
-                .foregroundStyle(MuiTokens.textMain.opacity(TransitTokens.ink3))
-                .padding(.trailing, TransitTokens.space[2])
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-            }
-          }
-          .help("Filter (⌘F)")
-          .background {
-            Button("Filter") { isFieldFocused = true }
-              .keyboardShortcut("f", modifiers: .command)
-              .opacity(0)
-              .accessibilityHidden(true)
-          }
-          .accessibilityIdentifier("browse-query-field")
-        if vm.offersSearchScope {
-          BrowseScopeChip(
-            vm: vm, placeName: placeName, readMetadata: readMetadata, reload: reload)
-        }
-        Rectangle().fill(MuiTokens.border).frame(width: 1, height: TransitTokens.space[4])
-        HStack(spacing: 0) {
-          ForEach(BrowseQuery.Facet.allCases, id: \.self) { facet in
-            chip(facet, outcome: outcome)
-          }
-        }
-        Spacer(minLength: 0)
-      }
-      status
-    }
-    .padding(.horizontal, TransitTokens.space[5])
-    .padding(.vertical, TransitTokens.space[2])
-    .onAppear { text = vm.query }
-    .onChange(of: vm.query) { _, query in
-      if text != query { text = query }
-    }
-    .task(id: text) {
-      guard text != vm.query else { return }
-      try? await Task.sleep(for: .milliseconds(250))
-      guard !Task.isCancelled else { return }
-      vm.setQuery(text)
+    VStack(alignment: .leading, spacing: 0) {
+      if isFiltering { chips }
+      if isFiltering || vm.arrangementNeedsFacts { status }
     }
     .task(id: loadKey) {
       guard loadKey != nil else { return }
       await loadFacts()
     }
+  }
+
+  private var chips: some View {
+    let outcome = vm.queryOutcome(sessions: sessions)
+    return ScrollView(.horizontal, showsIndicators: false) {
+      HStack(spacing: 0) {
+        if vm.offersSearchScope {
+          BrowseScopeChip(
+            vm: vm, placeName: placeName, readMetadata: readMetadata, reload: reload,
+            isOpen: $state.isScopeOpen)
+          Rectangle().fill(MuiTokens.border).frame(width: 1, height: TransitTokens.space[4])
+        }
+        ForEach(BrowseQuery.Facet.allCases, id: \.self) { facet in
+          chip(facet, outcome: outcome)
+        }
+      }
+    }
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("browse-filter-chips")
   }
 
   @ViewBuilder
@@ -104,11 +133,11 @@ struct BrowseFilterRow: View {
   private func chip(_ facet: BrowseQuery.Facet, outcome: BrowseQuery.Outcome) -> some View {
     let value = outcome.value(of: facet)
     let isOpen = Binding(
-      get: { openFacet == facet },
-      set: { openFacet = $0 ? facet : nil })
+      get: { state.openFacet == facet },
+      set: { state.openFacet = $0 ? facet : nil })
     return HStack(spacing: TransitTokens.space[1]) {
       Button {
-        openFacet = facet
+        state.openFacet = facet
       } label: {
         HStack(spacing: TransitTokens.space[0]) {
           if let value {
@@ -135,7 +164,7 @@ struct BrowseFilterRow: View {
       .accessibilityIdentifier("browse-facet-\(facet.rawValue)")
       .popover(isPresented: isOpen, arrowEdge: .bottom) {
         BrowseFacetMenu(vm: vm, sessions: sessions, facet: facet, current: value) { picked in
-          openFacet = nil
+          state.openFacet = nil
           vm.setQueryFacet(facet, to: picked)
         }
       }
@@ -299,27 +328,5 @@ extension BrowseGrid {
     } else {
       Task { await vm.loadFolder(url: folder) }
     }
-  }
-
-  /// The Mac title row's filter row where the design has one; elsewhere the
-  /// Show-row chips.
-  @ViewBuilder
-  func filterControls(
-    read: @escaping @MainActor @Sendable (AssetRef) async throws -> GridFilterMetadata,
-    matchingCount: Int, axis: Axis
-  ) -> some View {
-    #if os(macOS)
-      if header != nil {
-        BrowseFilterRow(
-          vm: vm, sessions: sessions, readMetadata: read, matchingCount: matchingCount,
-          placeName: header?.title ?? "this folder", reload: reloadFolder
-        )
-        .background(MuiTokens.bg.padding(.vertical, -TransitTokens.space[1]))
-      } else {
-        GridFilterBar(vm: vm, readMetadata: read, matchingCount: matchingCount, axis: axis)
-      }
-    #else
-      GridFilterBar(vm: vm, readMetadata: read, matchingCount: matchingCount, axis: axis)
-    #endif
   }
 }

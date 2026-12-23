@@ -57,18 +57,18 @@ Two themes. Dark is the default and is Maple's warm-stone palette; light is the 
 
 Lato for everything, JetBrains Mono for numbers that line up. All roles scale with Dynamic Type; titles wrap, never truncate.
 
-| Role        | Weight             | Size / line | Tracking         | Use                                                         |
-| ----------- | ------------------ | ----------- | ---------------- | ----------------------------------------------------------- |
-| `display`   | Light 300          | 64 / 68     | −1.5 %           | A signpost with the screen to itself, with no grid under it |
-| `display_s` | Light 300          | 40 / 44     | −1 %             | The folder title while the grid has three or more columns   |
-| `title`     | Light 300          | 28 / 34     | 0                | The folder title at two columns, a card's object name       |
-| `heading`   | Regular 400        | 20 / 26     | 0                | Section heads inside a card                                 |
-| `body`      | Regular 400        | 17 / 26     | 0                | Memo text, messages                                         |
-| `callout`   | Regular 400        | 15 / 21     | 0                | List rows, summaries                                        |
-| `label`     | Bold 700           | 13 / 16     | 0                | Buttons, slider names, the verb in a heading                |
-| `caption`   | Regular 400        | 13 / 18     | 0                | Dates, counts, secondary rows                               |
-| `caps`      | Black 900          | 11 / 14     | +12 %, uppercase | Section labels, three words at most                         |
-| `value`     | JetBrains Mono 500 | 13 / 16     | 0                | Slider values, EXIF                                         |
+| Role        | Weight             | Size / line | Tracking         | Use                                                       |
+| ----------- | ------------------ | ----------- | ---------------- | --------------------------------------------------------- |
+| `display`   | Light 300          | 64 / 68     | −1.5 %           | A folder's name in its head, or a signpost of its own     |
+| `display_s` | Light 300          | 40 / 44     | −1 %             | The folder title while the grid has three or more columns |
+| `title`     | Light 300          | 28 / 34     | 0                | The folder title at two columns, a card's object name     |
+| `heading`   | Regular 400        | 20 / 26     | 0                | Section heads inside a card                               |
+| `body`      | Regular 400        | 17 / 26     | 0                | Memo text, messages                                       |
+| `callout`   | Regular 400        | 15 / 21     | 0                | List rows, summaries                                      |
+| `label`     | Bold 700           | 13 / 16     | 0                | Buttons, slider names, the verb in a heading              |
+| `caption`   | Regular 400        | 13 / 18     | 0                | Dates, counts, secondary rows                             |
+| `caps`      | Black 900          | 11 / 14     | +12 %, uppercase | Section labels, three words at most                       |
+| `value`     | JetBrains Mono 500 | 13 / 16     | 0                | Slider values, EXIF                                       |
 
 Transit 2 uses Light, never Thin. Both apps bundle Lato Light and Black for the display and caps roles (`assets/fonts/` on the web, `Maple/Resources/Fonts/` on Apple). Signed values use a real minus (−) and zero has no sign.
 
@@ -103,7 +103,7 @@ Everything opens in one horizontal strip of cards.
 The tree is the data model; every folder works like a Finder folder.
 
 - The folder list holds the tree. Under the current folder it lists that folder's pages, grouped **Chats**, **Notes**, **Boards**, **Data** and **Maple**, then its child folders under **Folders**. Show (Picks, Rejected, Edited) and New stay pinned at the foot of the list.
-- Opening a folder shows, in the browse pane: the title row (the folder's name, its count, **Show:** a kind filter, Select, grid or list, More), a summary of what's inside, its child folders, then its photos.
+- Opening a folder shows, in the browse pane: the head (the folder's name; Filter, Select and More; its count and size), a summary of what's inside, its child folders, then its photos.
 - A folder shows only its own items; nothing rolls up from children. A child folder inherits its parent's permissions and documents.
 - Pages (memos, boards, chats, data pages) live only in the folder list; the grid holds photos and video.
 - A folder without photos shows its child folders as cover cards that fill the pane, up to three across: the first photo inside, the name in `title`, and what is inside in `caption`.
