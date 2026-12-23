@@ -77,6 +77,31 @@ struct BrowseArrangementTests {
     #expect(vm.arrangement.size == .large)
   }
 
+  @Test("Wide screens start with large photos, narrower ones with medium")
+  func startingSize() {
+    typealias Size = BrowseArrangement.TileSize
+    #expect(Size.standard(width: 1292) == .large)
+    #expect(Size.standard(width: 1063) == .large)
+    #expect(Size.standard(width: 1032) == .medium)
+    #expect(Size.standard(width: 886) == .medium)
+    #expect(Size.standard(width: 0) == .medium)
+  }
+
+  @Test("A stored size is kept as it was; other choices store no size")
+  func storedSizeIsKept() throws {
+    let before = Data(
+      #"{"/a":{"sort":"name","ascending":true,"grouping":"day","size":"medium"}}"#.utf8)
+    let read = try JSONDecoder().decode([String: BrowseArrangement].self, from: before)
+    #expect(read["/a"]?.size == .medium)
+
+    let sorted = BrowseArrangement.standard.sorting(by: .name).grouping(by: .nothing)
+    #expect(sorted.size == nil)
+    let kept = try JSONDecoder().decode(
+      BrowseArrangement.self, from: JSONEncoder().encode(sorted))
+    #expect(kept == sorted)
+    #expect(kept.sized(.small).sorting(by: .size).size == .small)
+  }
+
   @Test("Folded days drop out of keyboard order but stay in the filmstrip")
   func foldedPhotosLeaveTheKeyboardOrder() {
     let vm = browse()

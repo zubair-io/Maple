@@ -27,7 +27,6 @@ extension BrowseGrid {
     } else if header != nil, vm.arrangesGrid {
       JustifiedPhotoGrid(
         vm: vm, sessions: sessions, assets: sectionAssets,
-        target: Self.tileHeight(for: vm.arrangement.size),
         cells: photoGrid(
           visibleAssets, columns: .responsiveBySizeClass,
           displayMode: vm.knowsShapes ? .fill : resolvedDisplayMode,
@@ -118,14 +117,6 @@ extension BrowseGrid {
     #endif
     vm.toggleSelected(asset.id)
     selectionAnchorID = asset.id
-  }
-
-  private static func tileHeight(for size: BrowseArrangement.TileSize) -> CGFloat {
-    switch size {
-    case .small: TransitTokens.space[6] * 3
-    case .medium: TransitTokens.space[7] * 3
-    case .large: TransitTokens.space[8] * 3
-    }
   }
 
   private func photoGrid(
