@@ -81,4 +81,31 @@ final class SavedFolderStoreTests: XCTestCase {
         let names = SavedFolderStore.load(from: defaults).map(\.displayName)
         XCTAssertEqual(names, ["Apple", "Mango"])
     }
+
+    /// A folder moved in Finder and added again is one folder, not two rows;
+    /// a saved folder that can't be reached stays.
+    func testAMovedFolderAddedAgainReplacesItsOldEntry() throws {
+        let base = FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
+            .appendingPathComponent("moved-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: base) }
+        let old = base.appendingPathComponent("Old/Photos", isDirectory: true)
+        try FileManager.default.createDirectory(at: old, withIntermediateDirectories: true)
+        func save(_ url: URL) throws {
+            SavedFolderStore.upsert(
+                SavedFolder(
+                    path: url.path, displayName: url.lastPathComponent,
+                    bookmark: try SavedFolderBookmark.makeBookmark(for: url), lastOpened: Date()),
+                into: defaults)
+        }
+        SavedFolderStore.upsert(folder("Unplugged", openedSecondsAgo: 0), into: defaults)
+        try save(old)
+        try FileManager.default.moveItem(
+            at: base.appendingPathComponent("Old"), to: base.appendingPathComponent("New"))
+        let new = base.appendingPathComponent("New/Photos", isDirectory: true)
+
+        try save(new)
+
+        XCTAssertEqual(
+            SavedFolderStore.load(from: defaults).map(\.path), [new.path, "/Volumes/Unplugged"])
+    }
 }

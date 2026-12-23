@@ -72,11 +72,17 @@ public enum SavedFolderStore {
     }
 
     /// Insert or refresh an entry. If a folder with the same `path` already
-    /// exists it's replaced (updating the bookmark + lastOpened timestamp).
+    /// exists it's replaced (updating the bookmark + lastOpened timestamp), and
+    /// so is one saved under the path this same folder had before it moved.
     /// LRU-evicts to `capacity` on overflow — the least-recently-opened entries
     /// are dropped (eviction tracks `lastOpened`, independent of display order).
     public static func upsert(_ folder: SavedFolder, into defaults: UserDefaults = .standard) {
-        let others = load(from: defaults).filter { $0.path != folder.path }
+        let saved = load(from: defaults)
+        let isKnown = saved.contains { $0.path == folder.path }
+        let others = saved.filter {
+            $0.path != folder.path
+                && (isKnown || !SavedFolderBookmark.isBookmark($0.bookmark, of: folder.path))
+        }
         let combined = [folder] + others
         let kept =
             combined.count > capacity

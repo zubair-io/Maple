@@ -36,6 +36,19 @@ public enum SavedFolderBookmark {
       options: creationOptions, includingResourceValuesForKeys: nil, relativeTo: nil)
   }
 
+  /// Whether the bookmarked folder is now at `path`, asked with no UI, no
+  /// mounting and nothing re-saved; false when it can't be reached.
+  static func isBookmark(_ bookmark: Data, of path: String) -> Bool {
+    var isStale = false
+    guard
+      let url = try? URL(
+        resolvingBookmarkData: bookmark, options: resolutionOptions.union(unattendedOptions),
+        relativeTo: nil, bookmarkDataIsStale: &isStale)
+    else { return false }
+    return url.resolvingSymlinksInPath().path
+      == URL(fileURLWithPath: path).resolvingSymlinksInPath().path
+  }
+
   /// Persists a re-created bookmark when the system reports the stored one stale.
   ///
   /// `.invalid` is the one verdict that makes the restore forget a source, so it
