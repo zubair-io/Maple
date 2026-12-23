@@ -9,8 +9,8 @@ use std::{
 
 use futures::StreamExt;
 use gpui::{
-    point, px, size, App, AppContext, Bounds, Entity, TitlebarOptions, Window, WindowBounds,
-    WindowOptions,
+    point, px, size, App, AppContext, AsyncApp, Bounds, Entity, Task, TaskExt, TitlebarOptions,
+    Window, WindowBounds, WindowHandle, WindowOptions,
 };
 use maple_desktop::{
     app::Browser,
@@ -146,6 +146,12 @@ fn main() {
     application.on_open_urls(move |urls| {
         let _ = finder_urls.unbounded_send(urls);
     });
+    // macOS keeps the app running with no window; the Dock icon brings the library back.
+    application.on_reopen(|cx| {
+        if cx.windows().is_empty() {
+            open_library(None, None, cx).detach_and_log_err(cx);
+        }
+    });
     application.run(move |cx: &mut App| {
         start(cx);
         cx.on_app_quit(|_| async { diag::flush() }).detach();
@@ -156,42 +162,69 @@ fn main() {
             .bench
             .clone()
             .map(|out| Probe::new(launched, out, arguments.speed));
-        let folder = arguments.folder.clone();
-        // A benchmark run neither reads nor rewrites the user's settings.
-        let settings = probe
-            .is_none()
-            .then(settings_folder)
-            .flatten()
-            .map(|folder| SettingsStore::in_folder(&folder));
-        let bounds = Bounds::centered(None, size(px(1440.0), px(900.0)), cx);
-        let opening = cx.open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                titlebar: Some(TitlebarOptions {
-                    title: Some("Library \u{2014} All".into()),
-                    appears_transparent: true,
-                    traffic_light_position: Some(point(px(18.0), px(18.0))),
-                }),
-                app_id: Some("app.justmaple.aperture".into()),
-                ..Default::default()
-            },
-            move |window, cx| browser(probe, settings, folder, Host::Window, window, cx),
-        );
+        let opening = open_library(probe, arguments.folder.clone(), cx);
         cx.spawn(async move |cx| {
-            let handle = match opening.await {
-                Ok(handle) => handle,
-                Err(error) => return diag::log(format!("could not open the window: {error}")),
-            };
+            let mut library = opening.await.ok();
             while let Some(urls) = finder_opened.next().await {
                 let paths = open_with::finder_paths(&urls);
-                let _ = handle.update(cx, |browser, window, cx| {
-                    browser.open_external(&paths, window, cx);
+                let open = |library: WindowHandle<Browser>, cx: &mut AsyncApp| {
+                    library
+                        .update(cx, |browser, window, cx| {
+                            browser.open_external(&paths, window, cx)
+                        })
+                        .is_ok()
+                };
+                if library.is_some_and(|library| open(library, cx)) {
+                    continue;
+                }
+                library = cx.update(|cx| {
+                    cx.windows()
+                        .into_iter()
+                        .find_map(|window| window.downcast::<Browser>())
                 });
+                if library.is_some_and(|library| open(library, cx)) {
+                    continue;
+                }
+                let folder = paths.first().cloned();
+                library = cx.update(|cx| open_library(None, folder, cx)).await.ok();
             }
         })
         .detach();
         cx.activate(true);
     });
+}
+
+/// Opens the library window. Only the first window can carry a benchmark probe.
+fn open_library(
+    probe: Option<Probe>,
+    folder: Option<PathBuf>,
+    cx: &mut App,
+) -> Task<gpui::Result<WindowHandle<Browser>>> {
+    // A benchmark run neither reads nor rewrites the user's settings.
+    let settings = probe
+        .is_none()
+        .then(settings_folder)
+        .flatten()
+        .map(|folder| SettingsStore::in_folder(&folder));
+    let bounds = Bounds::centered(None, size(px(1440.0), px(900.0)), cx);
+    let opening = cx.open_window(
+        WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(bounds)),
+            titlebar: Some(TitlebarOptions {
+                title: Some("Library \u{2014} All".into()),
+                appears_transparent: true,
+                traffic_light_position: Some(point(px(18.0), px(18.0))),
+            }),
+            app_id: Some("app.justmaple.aperture".into()),
+            ..Default::default()
+        },
+        move |window, cx| browser(probe, settings, folder, Host::Window, window, cx),
+    );
+    cx.spawn(async move |_| {
+        opening.await.inspect_err(|error| {
+            diag::log(format!("could not open the window: {error}"));
+        })
+    })
 }
 
 fn start(cx: &mut App) {
