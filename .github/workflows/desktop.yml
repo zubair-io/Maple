@@ -317,7 +317,7 @@ jobs:
       - name: Open a photo with the app through Launch Services
         run: |
           app="$RUNNER_TEMP/dist/Maple Syrup.app"
-          lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/maple-desktop"
+          lipo "$app/Contents/MacOS/maple-desktop" -verify_arch arm64 x86_64
           mkdir -p "$RUNNER_TEMP/shoot"
           cp src/apple/MapleUITests/Fixtures/synthetic/grey-l018-rggb.dng "$RUNNER_TEMP/shoot/"
           before=$(shasum -a 256 "$RUNNER_TEMP/shoot/grey-l018-rggb.dng")
