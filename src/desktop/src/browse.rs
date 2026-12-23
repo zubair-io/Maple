@@ -377,9 +377,9 @@ impl Browser {
                     .flex()
                     .flex_col()
                     .child(body)
+                    .children(self.selection_bar(cx))
                     .children(self.error_banner(cx)),
             )
-            .children(self.selection_bar(cx))
             .children(self.context_menu(cx))
             .children(self.folder_overlays(window, cx));
         div()

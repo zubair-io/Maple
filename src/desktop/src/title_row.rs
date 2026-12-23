@@ -39,15 +39,23 @@ pub(crate) enum TitleMenu {
     More,
     /// More in the editor's header.
     Editor,
+    /// The stars on the selection bar.
+    Rate,
 }
 
 impl TitleMenu {
     fn label(self) -> &'static str {
-        "More"
+        match self {
+            Self::More | Self::Editor => "More",
+            Self::Rate => "Rate",
+        }
     }
 
     fn glyph(self) -> &'static str {
-        "more_horiz"
+        match self {
+            Self::More | Self::Editor => "more_horiz",
+            Self::Rate => "star_filled",
+        }
     }
 }
 
@@ -201,7 +209,7 @@ impl Browser {
             .window_control_area(gpui::WindowControlArea::Drag)
     }
 
-    fn title_button(
+    pub(crate) fn title_button(
         &self,
         id: &'static str,
         glyph: &'static str,
@@ -237,6 +245,15 @@ impl Browser {
     pub(crate) fn title_menu_button(&self, menu: TitleMenu, cx: &mut Context<Self>) -> AnyElement {
         let open = self.title_menu == Some(menu);
         let target = f32::from(raw_core::transit_tokens::TRANSIT_TARGET);
+        // Measured from under the button. The selection bar sits at the window's foot, so
+        // its menu opens upwards.
+        let (anchor, at) = match menu {
+            TitleMenu::Rate => (
+                Anchor::BottomLeft,
+                point(px(0.0), px(-target - theme::space(1))),
+            ),
+            _ => (Anchor::TopRight, point(px(target), px(theme::space(0)))),
+        };
         div()
             .flex_none()
             .child(
@@ -256,8 +273,8 @@ impl Browser {
                 button.child(deferred(
                     anchored()
                         .position_mode(AnchoredPositionMode::Local)
-                        .anchor(Anchor::TopRight)
-                        .position(point(px(target), px(target + theme::space(0))))
+                        .anchor(anchor)
+                        .position(at)
                         .snap_to_window()
                         .child(self.title_menu_list(menu, cx)),
                 ))
@@ -270,6 +287,7 @@ impl Browser {
         let rows = match menu {
             TitleMenu::More => self.folder_more_rows(cx),
             TitleMenu::Editor => self.editor_more_rows(cx),
+            TitleMenu::Rate => self.rating_rows(cx),
         };
         div()
             .id("title-menu")
@@ -336,7 +354,8 @@ impl Browser {
             .into_any_element()
     }
 
-    /// More over the folder: Add's rows, Inspect, the view options, then the commands.
+    /// More over the folder: what the checked photos can do, Add's rows, Inspect, the view
+    /// options, then the commands.
     fn folder_more_rows(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
         let inspect = self.menu_row("Inspect", "", Some(self.inspecting()), cx, |this, _, cx| {
             this.toggle_inspect(cx)
@@ -346,8 +365,9 @@ impl Browser {
             .h(px(1.0))
             .bg(self.theme.line)
             .into_any_element();
-        self.add_rows(cx)
+        self.selection_rows(cx)
             .into_iter()
+            .chain(self.add_rows(cx))
             .chain(std::iter::once(inspect))
             .chain(self.view_rows(cx))
             .chain(std::iter::once(rule))
