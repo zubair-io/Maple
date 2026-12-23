@@ -3,10 +3,11 @@ import XCTest
 #if os(iOS) && targetEnvironment(simulator)
   import UIKit
 
-  /// iPad Browse keeps the folder name, filters and controls on one floating
-  /// row at the top, with no navigation-bar title band above it (#5435).
-  final class BrowseFloatingHeaderUITests: XCTestCase {
-    func testBrowseHeaderIsOneRowAtTopOnIPad() throws {
+  /// iPad Browse opens with the folder's name and its controls on one line and
+  /// ends with the path line (#6791), with no navigation-bar title band above
+  /// the head (#5435).
+  final class BrowseHeadUITests: XCTestCase {
+    func testHeadAndPathLineOnIPad() throws {
       continueAfterFailure = false
       guard UIDevice.current.userInterfaceIdiom == .pad else {
         throw XCTSkip("The iPhone Library has its own tab-shell header.")
@@ -35,36 +36,38 @@ import XCTest
         guard app.windows.firstMatch.frame.width >= 768 else {
           throw XCTSkip("Below 768pt the pane shell renders the phone LibraryGrid.")
         }
-        try assertOneRowHeader(app, folder: directory.lastPathComponent)
+        try assertHead(app, folder: directory.lastPathComponent)
 
         let sidebar = app.buttons["browse-sidebar-toggle"]
         sidebar.tap()
-        try assertOneRowHeader(app, folder: directory.lastPathComponent)
+        try assertHead(app, folder: directory.lastPathComponent)
         sidebar.tap()
         app.terminate()
       }
     }
 
-    private func assertOneRowHeader(_ app: XCUIApplication, folder: String) throws {
+    private func assertHead(_ app: XCUIApplication, folder: String) throws {
       let title = app.staticTexts["browse-title"].firstMatch
       XCTAssertTrue(title.waitForExistence(timeout: 10))
       XCTAssertEqual(title.label, folder)
       let window = app.windows.firstMatch.frame
       XCTAssertLessThan(
-        title.frame.minY - window.minY, 60, "No title band may sit above the header row")
-      for id in [
-        "browse-sidebar-toggle", "grid-filter-all", "browse-grid-display-mode-toggle",
-        "multi-select-toggle", "settings-button",
-      ] {
+        title.frame.minY - window.minY, 80, "No title band may sit above the head")
+      for id in ["multi-select-toggle", "browse-more-menu"] {
         let control = app.buttons[id].firstMatch
         XCTAssertEqual(
-          app.buttons.matching(identifier: id).count, 1, "\(id) appears once, in the header")
-        XCTAssertFalse(control.label.isEmpty, "\(id) keeps its accessibility label")
-        XCTAssertEqual(
-          control.frame.midY, title.frame.midY, accuracy: 4, "\(id) shares the title's row")
+          app.buttons.matching(identifier: id).count, 1, "\(id) appears once, in the head")
+        XCTAssertFalse(control.label.isEmpty, "\(id) has an accessibility label")
+        XCTAssertTrue(
+          (title.frame.minY...title.frame.maxY).contains(control.frame.midY),
+          "\(id) sits on the title's line")
       }
+      XCTAssertEqual(app.staticTexts["browse-summary"].firstMatch.label.prefix(7), "1 photo")
+      let here = app.staticTexts["browse-crumb-here"].firstMatch
+      XCTAssertTrue(here.exists)
+      XCTAssertGreaterThan(here.frame.midY, window.maxY - 90, "The path line is at the foot")
       let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-      attachment.name = "iPad Browse floating header"
+      attachment.name = "iPad Browse head and path line"
       attachment.lifetime = .keepAlways
       add(attachment)
     }

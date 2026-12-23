@@ -90,6 +90,7 @@ public struct ThumbnailImage: View {
   let displayMode: GridDisplayMode
   /// Width over height; the List's row thumbnail is wider than a tile.
   var aspect: CGFloat = 1
+  var cornerRadius: CGFloat = Self.cornerRadius
 
   public var body: some View {
     Rectangle()
@@ -109,7 +110,7 @@ public struct ThumbnailImage: View {
         }
       }
       .aspectRatio(aspect, contentMode: .fit)
-      .clipShape(RoundedRectangle(cornerRadius: Self.cornerRadius))
+      .clipShape(RoundedRectangle(cornerRadius: cornerRadius))
   }
 }
 

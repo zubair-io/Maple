@@ -74,6 +74,30 @@ enum FolderWalk {
     return try await refs(files, scope: scope, stacksPairs: stacksPairs)
   }
 
+  /// How many photos `folder` shows, a RAW and its JPEG as one when they are
+  /// stacked; with `below`, those of every folder inside it too. Nil when it
+  /// can't be read or the caller goes away.
+  static func photoCount(
+    in folder: URL, scope: URL, stacksPairs: Bool, below: Bool = false
+  ) -> Int? {
+    let accessing = scope.startAccessingSecurityScopedResource()
+    defer { if accessing { scope.stopAccessingSecurityScopedResource() } }
+    let options: FileManager.DirectoryEnumerationOptions =
+      below
+      ? [.skipsHiddenFiles, .skipsPackageDescendants]
+      : [.skipsHiddenFiles, .skipsSubdirectoryDescendants]
+    guard !Task.isCancelled, access(folder.path, R_OK) == 0,
+      let walk = FileManager.default.enumerator(
+        at: folder, includingPropertiesForKeys: [.isDirectoryKey], options: options)
+    else { return nil }
+    var paths: [String] = []
+    while let entry = walk.nextObject() as? URL {
+      guard !Task.isCancelled else { return nil }
+      if isPhoto(entry), !isDirectory(entry) { paths.append(entry.path) }
+    }
+    return paths.count - (stacksPairs ? RawJpegPairing.pairs(in: paths).count : 0)
+  }
+
   private static func refs(_ files: [URL], scope: URL, stacksPairs: Bool) async throws
     -> [AssetRef]
   {

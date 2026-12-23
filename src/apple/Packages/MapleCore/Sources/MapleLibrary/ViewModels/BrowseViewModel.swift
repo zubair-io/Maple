@@ -27,6 +27,7 @@ public final class BrowseViewModel {
     didSet {
       gridFilterFacts = .empty
       listingFileFacts = [:]
+      listingCullingRead = false
     }
   }
   /// Each listed photo's file size and sidecar change time, once
@@ -34,7 +35,11 @@ public final class BrowseViewModel {
   public internal(set) var listingFileFacts: [AssetRef.ID: ListingFileFacts] = [:] {
     didSet { listingFileFactsRevision &+= 1 }
   }
-  @ObservationIgnored var listingFileFactsRevision: UInt64 = 0
+  /// Observed: a grid drawn from its memo reads only this, and must still
+  /// redraw when shapes and dates arrive.
+  var listingFileFactsRevision: UInt64 = 0
+  /// Whether every listed photo's flag is known from its own sidecar.
+  var listingCullingRead = false
   /// Each folder's arrangement, by folder path; kept across launches.
   public internal(set) var arrangements: [String: BrowseArrangement] =
     UserDefaults.standard.data(forKey: "browse.arrangements")
@@ -48,6 +53,15 @@ public final class BrowseViewModel {
     [String: (stamp: GridFilterSidecarStamp?, metadata: GridFilterMetadata)] = [:]
   /// Section ids folded shut in the current folder.
   public internal(set) var foldedSections: Set<String> = []
+  /// Each subfolder's own photos, once `loadSubfolderCounts()` counted them.
+  public internal(set) var subfolderPhotoCounts: [URL: Int] = [:]
+  /// Every photo in the folders inside a folder with none of its own.
+  public internal(set) var photosInsideCount: Int?
+  /// Bumped when files moved into or out of the folders shown as tiles.
+  var subfolderCountRequest: UInt64 = 0
+  /// Each photo's last read width over height, by path.
+  @ObservationIgnored var knownAspects: [String: CGFloat] = [:]
+  @ObservationIgnored var gridLayoutMemo: (key: BrowseGridLayoutKey, layout: BrowseGridLayout)?
   @ObservationIgnored var arrangementMemo:
     (key: BrowseArrangementMemoKey, sections: [BrowseSection], ordered: [AssetRef])?
   @ObservationIgnored var pickedSectionsMemo:

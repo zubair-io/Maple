@@ -16,18 +16,30 @@ extension ImageMetadataReader {
     return trimmed.isEmpty ? nil : trimmed
   }
 
-  /// When the photo was taken (EXIF `DateTimeOriginal`, its wall-clock time
-  /// read as UTC like every other capture date), for a folder whose index
-  /// hasn't recorded it yet. Reads the header only.
-  public static func readCaptureDate(from url: URL) -> Date? {
+  /// What the Browse grid needs from a photo's own header, in one read: when
+  /// it was taken (EXIF `DateTimeOriginal`, its wall-clock time read as UTC
+  /// like every other capture date) and its displayed width over its height.
+  public static func readGridHeader(from url: URL) -> (captured: Date?, aspect: CGFloat?) {
     let options = [kCGImageSourceShouldCache: false] as CFDictionary
     guard let source = CGImageSourceCreateWithURL(url as CFURL, options),
       let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, options)
-        as? [CFString: Any],
-      let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any],
-      let original = exif[kCGImagePropertyExifDateTimeOriginal] as? String,
-      let iso = ExifCaptureDate.iso8601UTC(fromExifString: original)
-    else { return nil }
-    return ISO8601FlexibleDateDecoding.date(from: iso)
+        as? [CFString: Any]
+    else { return (nil, readPixelSize(from: url).flatMap(aspect(of:))) }
+    let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any]
+    let captured = (exif?[kCGImagePropertyExifDateTimeOriginal] as? String)
+      .flatMap(ExifCaptureDate.iso8601UTC(fromExifString:))
+      .flatMap(ISO8601FlexibleDateDecoding.date(from:))
+    let stored = number(properties[kCGImagePropertyPixelWidth]).flatMap { width in
+      number(properties[kCGImagePropertyPixelHeight]).map { height in
+        orientedPixelSize(
+          width: width, height: height,
+          orientationValue: number(properties[kCGImagePropertyOrientation]).map { Int($0) })
+      }
+    }
+    return (captured, (stored ?? readPixelSize(from: url)).flatMap(aspect(of:)))
+  }
+
+  private static func aspect(of size: PixelSize) -> CGFloat? {
+    size.width > 0 && size.height > 0 ? size.width / size.height : nil
   }
 }

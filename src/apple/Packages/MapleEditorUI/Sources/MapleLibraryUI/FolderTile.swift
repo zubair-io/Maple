@@ -35,6 +35,8 @@ struct FolderTile: View {
   static let spacing: CGFloat = 4
 
   let url: URL
+  /// How many photos it holds, such as "3 photos"; nil until counted.
+  var holding: String? = nil
   var rootBookmark: Data? = nil
   var onDropAssets: ((URL, Data, Set<AssetRef.ID>?, Bool) -> Void)? = nil
   let onNavigate: () -> Void
@@ -46,12 +48,19 @@ struct FolderTile: View {
       HStack(spacing: 10) {
         MuiIcon(name: "folder", size: .md)
           .font(.system(size: 20))
-          .foregroundStyle(MapleTokens.primary)
-        Text(url.lastPathComponent)
-          .font(MapleTokens.Typography.body)
-          .foregroundStyle(MapleTokens.textMain)
-          .lineLimit(1)
-          .truncationMode(.tail)
+          .foregroundStyle(MuiTokens.marker)
+        VStack(alignment: .leading, spacing: 0) {
+          Text(url.lastPathComponent)
+            .font(MuiTokens.transitFont(TransitTokens.Typography.callout))
+            .foregroundStyle(MuiTokens.textMain)
+            .truncationMode(.tail)
+          if let holding {
+            Text(holding)
+              .font(MuiTokens.transitFont(TransitTokens.Typography.value))
+              .foregroundStyle(MuiTokens.textMuted)
+          }
+        }
+        .lineLimit(1)
         Spacer(minLength: 0)
       }
       .padding(.horizontal, 14)
@@ -73,6 +82,7 @@ struct FolderTile: View {
     }
     .buttonStyle(FolderTileButtonStyle())
     .accessibilityLabel("Folder \(url.lastPathComponent)")
+    .accessibilityValue(holding ?? "")
     .modifier(
       FolderDropTarget(
         url: url,
@@ -120,6 +130,7 @@ struct FolderTileSection<Tiles: View>: View {
   /// Gap between the folder block and the first photo row.
   static var sectionGap: CGFloat { 12 }
 
+  var spacing: CGFloat = FolderTile.spacing
   @ViewBuilder let tiles: () -> Tiles
 
   var body: some View {
@@ -127,12 +138,12 @@ struct FolderTileSection<Tiles: View>: View {
       columns: [
         GridItem(
           .adaptive(minimum: FolderTile.width, maximum: FolderTile.width),
-          spacing: FolderTile.spacing,
+          spacing: spacing,
           alignment: .leading
         )
       ],
       alignment: .leading,
-      spacing: FolderTile.spacing
+      spacing: spacing
     ) {
       tiles()
     }

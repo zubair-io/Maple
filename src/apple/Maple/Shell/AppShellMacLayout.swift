@@ -87,7 +87,7 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
   var onBatchRename: (() -> Void)? = nil
   /// #5435: macOS "Export with Recipe…" from the BrowseGrid selection bar.
   var onExportRecipes: (() -> Void)? = nil
-  /// #5435: iPad Browse's floating header, which also owns the sidebar toggle.
+  /// The folder head and path line (#6791), which also own the sidebar toggle.
   var browseHeader: BrowseHeaderModel? = nil
   /// #2653: Delete key / "Move to Trash" context-menu item, forwarded
   /// through to BrowseGrid.

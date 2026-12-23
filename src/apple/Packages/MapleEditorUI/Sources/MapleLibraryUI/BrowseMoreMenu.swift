@@ -3,20 +3,66 @@ import MapleTheme
 import MapleUI
 import SwiftUI
 
-/// The title row's View menu from the Transit browse design (#6699): Grid
-/// or List (#6742), how tiles fill, how photos fold, what orders them and
-/// how big tiles are, kept for the folder named at the foot. The current
-/// choice carries a maple dot.
-struct BrowseViewMenu: View {
+/// The head's More menu (#6699, #6791): Add's rows, Inspect, then how photos
+/// lie, fold and sort and how big they are, kept for the folder named under
+/// them, and Settings. The current choice carries a maple dot.
+struct BrowseMoreMenu: View {
   let vm: BrowseViewModel
-  let displayMode: Binding<GridDisplayMode>
-  let placeName: String
+  let model: BrowseHeaderModel
+  @Binding var isInspecting: Bool
+  let nameNewFolder: () -> Void
+  /// Closes the menu; the action runs once it is gone, since a sheet or
+  /// alert can't open over it.
+  let close: ((() -> Void)?) -> Void
+  @State private var contentHeight: CGFloat = Self.maxHeight
+
+  private static let maxHeight: CGFloat = 560
 
   var body: some View {
+    ScrollView {
+      rows.onGeometryChange(for: CGFloat.self) {
+        $0.size.height
+      } action: {
+        contentHeight = $0
+      }
+    }
+    .frame(
+      width: TransitTokens.space[7] * 3 + TransitTokens.space[8],
+      height: min(contentHeight, Self.maxHeight)
+    )
+    .background(MuiTokens.surface)
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("browse-more-rows")
+  }
+
+  private var showsList: Bool {
+    #if os(macOS)
+      vm.arrangesGrid
+    #else
+      false
+    #endif
+  }
+
+  @ViewBuilder private var commands: some View {
+    if let onAddFolder = model.onAddFolder {
+      row("Add a Folder to Maple…", id: "add-folder", action: { close(onAddFolder) })
+    }
+    if model.onNewFolder != nil, vm.currentFolderURL != nil {
+      row("New Folder", id: "new-folder", action: { close(nameNewFolder) })
+    }
+    row("Inspect", id: "inspect", isCurrent: isInspecting) {
+      isInspecting.toggle()
+      close(nil)
+    }
+    divider
+  }
+
+  @ViewBuilder private var rows: some View {
     let arrangement = vm.arrangement
-    let isList = vm.arrangesGrid && arrangement.layout == .list
+    let isList = showsList && arrangement.layout == .list
     VStack(alignment: .leading, spacing: 0) {
-      if vm.arrangesGrid {
+      commands
+      if showsList {
         heading("View")
         row("Grid", id: "layout-grid", icon: "grid_view", isCurrent: !isList) {
           vm.setArrangement(arrangement.laidOut(as: .grid))
@@ -26,7 +72,10 @@ struct BrowseViewMenu: View {
         }
         divider
       }
-      if !isList {
+      if vm.arrangesGrid {
+        arrangementRows(arrangement)
+      }
+      if !vm.knowsShapes, !isList, let displayMode = model.displayMode {
         heading("Tiles")
         row("Fill the tile", id: "fill", isCurrent: displayMode.wrappedValue == .fill) {
           displayMode.wrappedValue = .fill
@@ -35,8 +84,7 @@ struct BrowseViewMenu: View {
           displayMode.wrappedValue = .fit
         }
       }
-      if vm.arrangesGrid { arrangementRows(arrangement, first: isList) }
-      if !isList {
+      if vm.arrangesGrid, !isList {
         divider
         heading("Size")
         ForEach(BrowseArrangement.TileSize.allCases, id: \.self) { size in
@@ -46,21 +94,24 @@ struct BrowseViewMenu: View {
           ) { vm.setArrangement(arrangement.sized(size)) }
         }
       }
-      divider
-      Text("Kept for \(placeName)")
-        .font(MuiTokens.transitFont(TransitTokens.Typography.callout))
-        .foregroundStyle(MuiTokens.textMuted)
-        .padding(.horizontal, TransitTokens.space[3])
-        .padding(.vertical, TransitTokens.space[1])
+      if vm.arrangesGrid {
+        Text("Kept for \(model.title)")
+          .font(MuiTokens.transitFont(TransitTokens.Typography.callout))
+          .foregroundStyle(MuiTokens.textMuted)
+          .padding(.horizontal, TransitTokens.space[3])
+          .padding(.vertical, TransitTokens.space[1])
+      }
+      if let onSettings = model.onSettings {
+        divider
+        row("Settings…", id: "settings", action: { close(onSettings) })
+      }
     }
     .padding(.vertical, TransitTokens.space[3])
-    .frame(minWidth: TransitTokens.space[7] * 3 + TransitTokens.space[5])
-    .background(MuiTokens.surface)
+    .frame(maxWidth: .infinity, alignment: .leading)
   }
 
   @ViewBuilder
-  private func arrangementRows(_ arrangement: BrowseArrangement, first: Bool) -> some View {
-    if !first { divider }
+  private func arrangementRows(_ arrangement: BrowseArrangement) -> some View {
     heading("Group by")
     ForEach(BrowseArrangement.Grouping.allCases, id: \.self) { grouping in
       row(
@@ -97,7 +148,8 @@ struct BrowseViewMenu: View {
   }
 
   private func row(
-    _ name: String, id: String, icon: String? = nil, isCurrent: Bool, trailing: String? = nil,
+    _ name: String, id: String, icon: String? = nil, isCurrent: Bool = false,
+    trailing: String? = nil,
     action: @escaping () -> Void
   ) -> some View {
     Button(action: action) {

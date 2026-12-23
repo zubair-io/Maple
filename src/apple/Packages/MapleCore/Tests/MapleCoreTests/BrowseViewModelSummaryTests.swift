@@ -17,24 +17,29 @@ final class BrowseViewModelSummaryTests: XCTestCase {
     }
   }
 
-  func testTheLineCountsFoldersPhotosAndTheirSize() async throws {
+  private func size(_ bytes: Int64) -> String {
+    ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file)
+  }
+
+  func testTheLineCountsPhotosAndTheirSize() async throws {
     let browse = BrowseViewModel()
     browse.assets = try folder(with: [1_000, 2_000])
     browse.subfolders = [URL(fileURLWithPath: "/library/2026/a")]
+    XCTAssertEqual(browse.summaryLine(shown: browse.assets), "2 photos")
 
     await browse.loadListingFileFacts()
 
-    XCTAssertEqual(browse.listingByteTotal, 3_000)
-    let size = ByteCountFormatter.string(fromByteCount: 3_000, countStyle: .file)
-    XCTAssertEqual(browse.summaryLine(shownCount: 2), "1 folder · 2 photos · \(size)")
+    XCTAssertEqual(browse.summaryLine(shown: browse.assets), "2 photos · \(size(3_000))")
   }
 
-  func testAFilterShowsHowManyOfTheFolderAreLeft() throws {
+  func testAFilterShowsHowManyOfTheFolderAreLeftAndTheirSize() async throws {
     let browse = BrowseViewModel()
-    browse.assets = try folder(with: [10, 10, 10])
+    browse.assets = try folder(with: [1_000, 2_000, 4_000])
+    await browse.loadListingFileFacts()
 
-    XCTAssertEqual(browse.summaryLine(shownCount: 1), "1 of 3 photos")
-    XCTAssertEqual(browse.summaryLine(shownCount: 0), "No match in 3 photos")
+    XCTAssertEqual(
+      browse.summaryLine(shown: [browse.assets[1]]), "1 of 3 photos · \(size(2_000))")
+    XCTAssertEqual(browse.summaryLine(shown: []), "No match in 3 photos")
   }
 
   func testAFilterStillReadingOrFailedClaimsNoResult() throws {
@@ -42,27 +47,32 @@ final class BrowseViewModelSummaryTests: XCTestCase {
     browse.assets = try folder(with: [10, 10, 10])
 
     browse.gridFilterLoading = true
-    XCTAssertEqual(browse.summaryLine(shownCount: 0), "3 photos")
+    XCTAssertEqual(browse.summaryLine(shown: []), "3 photos")
     browse.gridFilterLoading = false
     browse.gridFilterError = CocoaError(.fileReadUnknown)
-    XCTAssertEqual(browse.summaryLine(shownCount: 0), "3 photos")
+    XCTAssertEqual(browse.summaryLine(shown: []), "3 photos")
   }
 
-  func testAFolderOfFoldersOnlyCountsItsFolders() {
+  func testAFolderOfFoldersCountsThemAndThePhotosInside() {
     let browse = BrowseViewModel()
+    XCTAssertEqual(browse.summaryLine(shown: []), "")
     browse.subfolders = ["a", "b", "c"].map { URL(fileURLWithPath: "/library/\($0)") }
 
-    XCTAssertEqual(browse.summaryLine(shownCount: 0), "3 folders")
+    XCTAssertEqual(browse.summaryLine(shown: []), "3 folders")
+    browse.photosInsideCount = 29
+    XCTAssertEqual(browse.summaryLine(shown: []), "3 folders · 29 photos inside")
+    browse.photosInsideCount = 0
+    XCTAssertEqual(browse.summaryLine(shown: []), "3 folders")
   }
 
   func testANewListingForgetsTheOldSize() async throws {
     let browse = BrowseViewModel()
     browse.assets = try folder(with: [500])
     await browse.loadListingFileFacts()
-    XCTAssertEqual(browse.listingByteTotal, 500)
+    XCTAssertEqual(browse.summaryLine(shown: browse.assets), "1 photo · \(size(500))")
 
     browse.listingGeneration &+= 1
 
-    XCTAssertNil(browse.listingByteTotal)
+    XCTAssertEqual(browse.summaryLine(shown: browse.assets), "1 photo")
   }
 }

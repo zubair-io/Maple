@@ -316,31 +316,29 @@ struct AppShell: View {
     browseVM.selectedID.flatMap { sessions[$0] }
   }
 
-  /// iPad Browse puts the page name, filters and controls on one floating
-  /// row (#5435); the Mac keeps its window toolbar.
+  /// The folder screen's head and path line on the Mac and iPad (#6791).
   var browseHeaderModel: BrowseHeaderModel? {
     #if os(iOS)
       let isSidebarVisible = columnVisibility == .all || columnVisibility == .doubleColumn
-      return BrowseHeaderModel(
-        title: libraryTitle,
-        displayMode: $browseDisplayMode,
-        onBack: browseParentFolderAction,
-        isSidebarVisible: isSidebarVisible,
-        onSettings: { showAppSettings() },
-        onToggleSidebar: {
-          withAnimation { columnVisibility = isSidebarVisible ? .detailOnly : .all }
-        }
-      )
+      let onBack = browseParentFolderAction
     #else
-      return BrowseHeaderModel(
-        title: libraryTitle,
-        displayMode: $browseDisplayMode,
-        onBack: nil,
-        isSidebarVisible: columnVisibility != .detailOnly,
-        onSettings: { showAppSettings() },
-        onToggleSidebar: nil
-      )
+      let isSidebarVisible = columnVisibility != .detailOnly
+      let onBack: (() -> Void)? = nil
     #endif
+    return BrowseHeaderModel(
+      title: libraryTitle,
+      displayMode: $browseDisplayMode,
+      onBack: onBack,
+      isSidebarVisible: isSidebarVisible,
+      onSettings: { showAppSettings() },
+      onToggleSidebar: {
+        withAnimation { columnVisibility = isSidebarVisible ? .detailOnly : .all }
+      },
+      onAddFolder: { showFilePicker = true },
+      onNewFolder: currentRootBookmark.map { bookmark in
+        { createLocalFolder(name: $1, in: $0, rootBookmark: bookmark) }
+      }
+    )
   }
 
   /// Export recipes is macOS-only; the selection bar hides it elsewhere (#5435).

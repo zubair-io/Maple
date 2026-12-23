@@ -70,6 +70,9 @@ struct BrowseKeyboardShortcuts: ViewModifier {
   var onPasteAdjustments: (() -> Void)? = nil
   /// The List's rows run down the page, so up and down move as well.
   var movesByRow = false
+  /// The justified grid moves up and down to the nearest photo on the next
+  /// line.
+  var movesByLine = false
   /// Opens the selected photo; in the List, Return opens, as it does in
   /// the Mac grid.
   var onOpenSelected: (() -> Void)? = nil
@@ -92,11 +95,13 @@ struct BrowseKeyboardShortcuts: ViewModifier {
         return .handled
       }
       .onKeyPress(.downArrow) {
+        if movesByLine, vm.selectOnNextLine(forward: true, in: visibleAssets) { return .handled }
         guard movesByRow else { return .ignored }
         vm.selectNext(in: visibleAssets)
         return .handled
       }
       .onKeyPress(.upArrow) {
+        if movesByLine, vm.selectOnNextLine(forward: false, in: visibleAssets) { return .handled }
         guard movesByRow else { return .ignored }
         vm.selectPrev(in: visibleAssets)
         return .handled
@@ -209,6 +214,7 @@ extension View {
     onCopyAdjustments: (() -> Void)? = nil,
     onPasteAdjustments: (() -> Void)? = nil,
     movesByRow: Bool = false,
+    movesByLine: Bool = false,
     onOpenSelected: (() -> Void)? = nil
   ) -> some View {
     modifier(
@@ -220,6 +226,7 @@ extension View {
         onCopyAdjustments: onCopyAdjustments,
         onPasteAdjustments: onPasteAdjustments,
         movesByRow: movesByRow,
+        movesByLine: movesByLine,
         onOpenSelected: onOpenSelected
       ))
   }

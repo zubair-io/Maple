@@ -70,6 +70,7 @@ public struct PhotoThumbnailCell: View {
   var contextMenuItems: AnyView? = nil
   /// Width over height of the thumbnail.
   var aspect: CGFloat = 1
+  var cornerRadius: CGFloat = ThumbnailImage.cornerRadius
 
   public init(
     item: PhotoGridItem,
@@ -83,7 +84,8 @@ public struct PhotoThumbnailCell: View {
     onAppear: (() -> Void)? = nil,
     onLoad: (() async -> Void)? = nil,
     contextMenuItems: AnyView? = nil,
-    aspect: CGFloat = 1
+    aspect: CGFloat = 1,
+    cornerRadius: CGFloat = ThumbnailImage.cornerRadius
   ) {
     self.item = item
     self.provider = provider
@@ -97,6 +99,7 @@ public struct PhotoThumbnailCell: View {
     self.onLoad = onLoad
     self.contextMenuItems = contextMenuItems
     self.aspect = aspect
+    self.cornerRadius = cornerRadius
   }
 
   // MARK: State
@@ -151,7 +154,8 @@ public struct PhotoThumbnailCell: View {
     ThumbnailImage(
       image: shownBitmap ?? hotImage,
       displayMode: displayMode,
-      aspect: aspect
+      aspect: aspect,
+      cornerRadius: cornerRadius
     )
     .opacity(item.overlays.hidden ? 0.4 : (isQuietReject ? TransitTokens.ink4 : 1.0))
     .overlay {

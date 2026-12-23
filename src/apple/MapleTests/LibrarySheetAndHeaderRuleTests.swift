@@ -35,14 +35,13 @@ final class LibrarySheetAndHeaderRuleTests: XCTestCase {
     let bare = BrowseHeaderModel(
       title: "Map", displayMode: nil, onBack: nil, isSidebarVisible: false,
       onSearch: nil, onSettings: nil, onToggleSidebar: nil)
-    XCTAssertFalse(bare.hasTrailingControls(selectable: false))
-    XCTAssertTrue(bare.hasTrailingControls(selectable: true))
+    XCTAssertFalse(bare.hasTrailingControls)
   }
 
   func testSettingsAloneKeepsTheTrailingGroup() {
     let model = BrowseHeaderModel(
       title: "Map", displayMode: nil, onBack: nil, isSidebarVisible: true,
       onSettings: {}, onToggleSidebar: {})
-    XCTAssertTrue(model.hasTrailingControls(selectable: false))
+    XCTAssertTrue(model.hasTrailingControls)
   }
 }

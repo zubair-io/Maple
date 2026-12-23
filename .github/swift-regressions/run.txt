@@ -224,6 +224,9 @@ SavedFolderStoreTests
 SelectionFileCapabilityTests
 BrowseViewModelHostListingTests
 BrowseViewModelSummaryTests
+JustifiedLinesTests
+BrowseGridLayoutTests
+BrowseFolderPlaceTests
 BrowseNavigationTicketTests
 SceneLinearChainF32BandingTests
 ChainCurvesWiringTests

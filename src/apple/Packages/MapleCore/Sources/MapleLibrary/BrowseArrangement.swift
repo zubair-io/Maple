@@ -83,6 +83,36 @@ public struct BrowseSection: Identifiable, Sendable {
   public let title: String
   public let detail: String
   public let assets: [AssetRef]
+  /// Set when the section is a day.
+  public let day: BrowseDayName?
+  let picks: Int
+
+  init(
+    id: String, title: String, detail: String, assets: [AssetRef], day: BrowseDayName? = nil,
+    picks: Int = 0
+  ) {
+    self.id = id
+    self.title = title
+    self.detail = detail
+    self.assets = assets
+    self.day = day
+    self.picks = picks
+  }
+
+  /// "March · 4 · 1 pick", under the day in the gutter.
+  public var gutterDetail: String {
+    let counted = [
+      day?.month ?? "", "\(assets.count)",
+      picks > 0 ? "\(picks) \(picks == 1 ? "pick" : "picks")" : "",
+    ]
+    return counted.filter { !$0.isEmpty }.joined(separator: " · ")
+  }
+}
+
+/// A day as the gutter names it: "sat 7" over its month.
+public struct BrowseDayName: Equatable, Sendable {
+  public let day: String
+  public let month: String
 }
 
 extension BrowseArrangement {

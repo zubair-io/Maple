@@ -210,6 +210,7 @@ extension AppShell {
     // M2: panorama merge view (#5662): a sheet on Mac, a full-screen cover on
     // iPad; Cancel dismisses back to Browse and exits select mode.
     .panoMergePresentation(isPresented: panoMergeIsPresented) { panoMergeView }
+    .onChange(of: folderRefreshGeneration) { Task { await browseVM.refreshSubfolders() } }
     .onChange(of: mode == .panoramaMerge) { wasOpen, isOpen in
       if wasOpen && !isOpen { releasePanoramaMerge() }
     }

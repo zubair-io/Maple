@@ -43,6 +43,8 @@ struct BrowseArrangementTests {
     #expect(names(sections) == [["DJI_1", "IMG_9"], ["IMG_10"], ["scan"]])
     #expect(sections.map(\.detail) == ["2 photos", "1 photo", "1 photo"])
     #expect(sections.last?.title == "No capture date")
+    #expect(sections.map { $0.day?.day } == ["sat 7", "sun 8", "No date"])
+    #expect(sections.map(\.gutterDetail) == ["March · 2", "March · 1", "1"])
     #expect(sections.first?.title.contains("7") == true)
   }
 
@@ -98,16 +100,16 @@ struct BrowseArrangementTests {
             culling: CullingState(stars: 3, flag: pick ? .pick : .none), hasEdits: false)
         )
       })
-    #expect(vm.arrangedSections(vm.assets, sessions: [:]).first?.detail == "2 photos · 1 pick")
+    let first = vm.arrangedSections(vm.assets, sessions: [:]).first
+    #expect(first?.detail == "2 photos · 1 pick")
+    #expect(first?.gutterDetail == "March · 2 · 1 pick")
   }
 
   @Test("Camera groups and rating sorts ask for sidecar facts; day groups ask for dates")
   func asksForWhatItNeeds() {
     let vm = browse()
     #expect(!vm.arrangementNeedsFacts)
-    #expect(vm.arrangementNeedsDates)
     vm.setArrangement(vm.arrangement.grouping(by: .camera).sorting(by: .name))
     #expect(vm.arrangementNeedsFacts)
-    #expect(!vm.arrangementNeedsDates)
   }
 }
