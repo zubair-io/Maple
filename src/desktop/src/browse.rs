@@ -77,7 +77,7 @@ impl Browser {
         let handle = self.scroll.0.borrow().base_handle.clone();
         let (top, bottom) = (placed[at].top, placed[at].top + placed[at].height);
         let seen = -f32::from(handle.offset().y);
-        let viewport = f32::from(handle.bounds().size.height);
+        let viewport = f32::from(handle.bounds().size.height) - self.selection_bar_room();
         let wanted = if top < seen {
             top
         } else if bottom > seen + viewport {
