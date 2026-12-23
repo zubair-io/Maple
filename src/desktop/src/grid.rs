@@ -9,15 +9,15 @@ use gpui::{
 use crate::{
     app::{free, Browser, Mode},
     badges, culling,
-    grid_groups::{strips, Placed, Strip, GUTTER, HEADER},
+    grid_groups::{Placed, Strip, GUTTER},
+    grid_lines::GAP,
     icons::icon,
     selection::Extend,
     sidebar::SIDEBAR_WIDTH,
     tiles::Tile,
 };
 
-/// The narrowest a tile may be. The Transit browse design puts five square-cornered
-/// tiles, 2 pt apart, across its 1512 pt window at the medium size.
+/// The height the grid's lines are laid out near; each photo keeps its own shape.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum TileSize {
     Small,
@@ -61,30 +61,11 @@ impl TileSize {
         }
     }
 }
-const GAP: f32 = 2.0;
 const PADDING: f32 = crate::title_row::MARGIN;
 const REJECTED_OPACITY: f32 = 0.32;
 const CHECK: f32 = 20.0;
 /// How far past the window's edges rows are built, so a fast scroll finds them drawn.
 const OVERDRAW: f32 = 400.0;
-pub struct Layout {
-    pub columns: usize,
-    pub tile: f32,
-    pub gap: f32,
-}
-
-/// As many columns of at least the tile size as fit, each stretched to fill the row.
-pub fn layout(width: f32, size: TileSize) -> Layout {
-    let floor = size.edge() as f32;
-    let columns = (((width + GAP) / (floor + GAP)).floor() as usize).max(1);
-    let tile = ((width - GAP * (columns - 1) as f32) / columns as f32).floor();
-    Layout {
-        columns,
-        tile,
-        gap: GAP,
-    }
-}
-
 impl Browser {
     pub(crate) fn grid(&mut self, window: &mut Window, cx: &mut Context<Self>) -> AnyElement {
         let beside = if self.inspecting() {
@@ -97,18 +78,9 @@ impl Browser {
         let gutter = self.day_gutter(window);
         self.day_gutter_shown = gutter;
         let gutter_width = if gutter { GUTTER } else { 0.0 };
-        let width = f32::from(window.viewport_size().width) - beside - PADDING * 2.0 - gutter_width;
+        self.grid_width =
+            f32::from(window.viewport_size().width) - beside - PADDING * 2.0 - gutter_width;
         let listing = self.grid_menu.list;
-        let Layout { columns, tile, gap } = if listing {
-            Layout {
-                columns: 1,
-                tile: 0.0,
-                gap: 0.0,
-            }
-        } else {
-            layout(width, self.tile_size)
-        };
-        self.columns = columns;
         self.drive_bench(window, cx);
         let now = Instant::now();
         let gliding = self.glide_frame(now);
@@ -120,21 +92,14 @@ impl Browser {
             .elastic
             .displacement(f32::from(window.viewport_size().height));
         let count = self.shown.len();
-        let row = if listing {
-            crate::list::ROW
-        } else {
-            tile + gap
-        };
-        let header = if listing { row } else { HEADER };
-        let placed = strips(
-            &self.grid_menu.arranging.sections,
-            count,
-            columns,
-            row,
-            header,
-            gutter,
-        );
-        self.row_height = row;
+        let placed = self.placed();
+        self.columns = placed
+            .iter()
+            .find_map(|placed| match &placed.strip {
+                Strip::Photos(range) => Some(range.len()),
+                Strip::Header(_) => None,
+            })
+            .unwrap_or(1);
         let pane = div()
             .id("grid-pane")
             .role(Role::ListBox)
@@ -183,7 +148,7 @@ impl Browser {
         let total = placed.last().map_or(0.0, |last| last.top + last.height);
         let from = placed.partition_point(|strip| strip.top + strip.height < top - OVERDRAW);
         let to = placed.partition_point(|strip| strip.top < top + viewport + OVERDRAW);
-        let built = self.rows(&placed[from..to], tile, gap, gutter_width, window, cx);
+        let built = self.rows(&placed[from..to], gutter_width, window, cx);
         pane.child(
             div()
                 .id("grid")
@@ -330,8 +295,6 @@ impl Browser {
     fn rows(
         &mut self,
         placed: &[Placed],
-        tile: f32,
-        gap: f32,
         gutter: f32,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -373,11 +336,16 @@ impl Browser {
                     }
                     Strip::Header(section) => strip.child(self.group_header(*section, cx)),
                     Strip::Photos(range) => {
+                        let height = placed.height - GAP;
                         let cells: Vec<AnyElement> = range
                             .clone()
-                            .map(|position| self.cell(position, tile, window, cx))
+                            .map(|position| {
+                                let width =
+                                    self.aspects.get(position).copied().unwrap_or(1.0) * height;
+                                self.cell(position, width, height, window, cx)
+                            })
                             .collect();
-                        strip.pl(px(gutter)).flex().gap(px(gap)).children(cells)
+                        strip.pl(px(gutter)).flex().gap(px(GAP)).children(cells)
                     }
                 }
                 .into_any_element()
@@ -392,7 +360,8 @@ impl Browser {
     fn cell(
         &mut self,
         position: usize,
-        tile: f32,
+        width: f32,
+        height: f32,
         _window: &mut Window,
         cx: &mut Context<Self>,
     ) -> AnyElement {
@@ -459,7 +428,8 @@ impl Browser {
             .aria_selected(selected)
             .aria_position_in_set(position + 1)
             .aria_size_of_set(self.shown.len())
-            .size(px(tile))
+            .w(px(width))
+            .h(px(height))
             .flex_none()
             .relative()
             .overflow_hidden()
@@ -501,7 +471,7 @@ impl Browser {
 
 #[cfg(test)]
 mod tests {
-    use super::{layout, TileSize};
+    use super::TileSize;
 
     #[test]
     fn the_size_keys_stop_at_the_smallest_and_largest_tiles() {
@@ -513,18 +483,7 @@ mod tests {
     }
 
     #[test]
-    fn the_design_window_holds_five_medium_columns() {
-        let design_window = layout(1512.0 - 320.0 - 64.0, TileSize::Medium);
-        assert_eq!(design_window.columns, 5);
-        assert!((design_window.tile - 224.0).abs() < 1.0);
-        assert_eq!(layout(200.0, TileSize::Medium).columns, 1);
-        assert_eq!(layout(100.0, TileSize::Medium).columns, 1);
-    }
-
-    #[test]
-    fn a_smaller_tile_fits_more_columns_and_a_saved_edge_finds_its_size() {
-        let columns = TileSize::ALL.map(|size| layout(1044.0, size).columns);
-        assert_eq!(columns, [8, 5, 4]);
+    fn a_saved_edge_finds_its_size() {
         assert_eq!(TileSize::of(None), TileSize::Medium);
         for size in TileSize::ALL {
             assert_eq!(TileSize::of(Some(size.edge())), size);

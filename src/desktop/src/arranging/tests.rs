@@ -52,6 +52,7 @@ fn folder() -> Folder {
             at,
             camera: camera.to_owned(),
             paired,
+            dimensions: None,
         };
         (PathBuf::from("Trip").join(name), taken)
     })

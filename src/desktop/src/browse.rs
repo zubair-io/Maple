@@ -57,17 +57,9 @@ impl Browser {
     /// Where photo `index` sits in the grid, if the filter shows it.
     /// Brings the photo at `position` into view, moving the grid no further than it must.
     pub(crate) fn scroll_to_position(&self, position: usize) {
-        use crate::grid_groups::{strips, Placed, Strip, HEADER};
+        use crate::grid_groups::{Placed, Strip};
         let listing = self.grid_menu.list;
-        let header = if listing { self.row_height } else { HEADER };
-        let placed = strips(
-            &self.grid_menu.arranging.sections,
-            self.shown.len(),
-            self.columns,
-            self.row_height,
-            header,
-            self.day_gutter_shown,
-        );
+        let placed = self.placed();
         let holds = |placed: &Placed| matches!(&placed.strip, Strip::Photos(range) if range.contains(&position));
         let Some(at) = placed.iter().position(holds) else {
             return;

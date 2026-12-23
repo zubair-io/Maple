@@ -1,6 +1,5 @@
-//! The grid's groups: where each group's header and rows of photos sit, the header itself
-//! (a folding bar, or for days the Transit 5.4 gutter beside the photos), and how the
-//! arrow keys cross from one group to the next.
+//! The grid's groups: where each group's header and lines of photos sit, and the header
+//! itself (a folding bar, or for days the Transit 5.4 gutter beside the photos).
 use std::ops::Range;
 
 use gpui::{accesskit::Role, div, prelude::*, px, AnyElement, Context, FontWeight};
@@ -38,16 +37,15 @@ fn runs(sections: &[Section], count: usize) -> Vec<Range<usize>> {
     grouped.chain(ungrouped).collect()
 }
 
-/// Every header and row from the top down. A folded group keeps its header alone.
+/// Every header and line from the top down. A folded group keeps its header alone;
+/// `lines_of` splits a group's photos into lines, each with its height.
 pub(crate) fn strips(
     sections: &[Section],
     count: usize,
-    columns: usize,
-    row: f32,
+    lines_of: impl Fn(Range<usize>) -> Vec<(Range<usize>, f32)>,
     header: f32,
     gutter: bool,
 ) -> Vec<Placed> {
-    let columns = columns.max(1);
     let header_of = |section: usize| match sections.get(section) {
         Some(day) if gutter && day.shown == 0 => FOLDED_DAY,
         Some(_) if gutter => DAY_GAP,
@@ -58,20 +56,15 @@ pub(crate) fn strips(
         .into_iter()
         .enumerate()
         .flat_map(|(section, run)| {
-            let rows = run
-                .clone()
-                .step_by(columns)
-                .map(move |start| Strip::Photos(start..(start + columns).min(run.end)));
-            headed
-                .then_some(Strip::Header(section))
+            let lines = lines_of(run)
                 .into_iter()
-                .chain(rows)
+                .map(|(range, height)| (Strip::Photos(range), height));
+            headed
+                .then(|| (Strip::Header(section), header_of(section)))
+                .into_iter()
+                .chain(lines)
         })
-        .scan(0.0, |top, strip| {
-            let height = match strip {
-                Strip::Header(section) => header_of(section),
-                Strip::Photos(_) => row,
-            };
+        .scan(0.0, |top, (strip, height)| {
             let placed = Placed {
                 top: *top,
                 height,
@@ -81,41 +74,6 @@ pub(crate) fn strips(
             Some(placed)
         })
         .collect()
-}
-
-/// The photo a row up or down from `position`, in the same column where the row has one;
-/// the last row of a group leads to the first of the next.
-pub(crate) fn row_neighbour(
-    sections: &[Section],
-    count: usize,
-    columns: usize,
-    position: usize,
-    forward: bool,
-) -> Option<usize> {
-    let columns = columns.max(1);
-    let runs: Vec<Range<usize>> = runs(sections, count)
-        .into_iter()
-        .filter(|run| !run.is_empty())
-        .collect();
-    let at = runs.iter().position(|run| run.contains(&position))?;
-    let run = &runs[at];
-    let column = (position - run.start) % columns;
-    let row_start = position - column;
-    if forward {
-        let below = row_start + columns;
-        if below < run.end {
-            return Some((below + column).min(run.end - 1));
-        }
-        let next = runs.get(at + 1)?;
-        Some((next.start + column).min(next.end - 1))
-    } else {
-        if row_start > run.start {
-            return Some(position - columns);
-        }
-        let previous = runs.get(at.checked_sub(1)?)?;
-        let last_row = previous.start + (previous.len() - 1) / columns * columns;
-        Some((last_row + column).min(previous.end - 1))
-    }
 }
 
 impl Browser {
@@ -235,9 +193,16 @@ mod tests {
         }
     }
 
+    fn columns(run: Range<usize>) -> Vec<(Range<usize>, f32)> {
+        run.clone()
+            .step_by(2)
+            .map(|start| (start..(start + 2).min(run.end), 100.0))
+            .collect()
+    }
+
     #[test]
     fn an_ungrouped_grid_is_rows_alone() {
-        let placed = strips(&[], 5, 2, 100.0, 40.0, false);
+        let placed = strips(&[], 5, columns, 40.0, false);
         let rows: Vec<_> = placed.iter().map(|placed| placed.strip.clone()).collect();
         assert_eq!(
             rows,
@@ -253,7 +218,7 @@ mod tests {
     #[test]
     fn each_group_starts_its_own_row_under_its_header() {
         let sections = [section(0, 3), section(3, 0), section(3, 1)];
-        let placed = strips(&sections, 4, 2, 100.0, 40.0, false);
+        let placed = strips(&sections, 4, columns, 40.0, false);
         let laid: Vec<_> = placed
             .iter()
             .map(|placed| (placed.top, placed.strip.clone()))
@@ -272,19 +237,10 @@ mod tests {
     }
 
     #[test]
-    fn up_and_down_keep_the_column_across_groups() {
-        let sections = [section(0, 5), section(5, 0), section(5, 2)];
-        let step = |position, forward| row_neighbour(&sections, 7, 3, position, forward);
-        assert_eq!(step(1, true), Some(4));
-        assert_eq!(step(2, true), Some(4));
-        assert_eq!(step(4, true), Some(6));
-        assert_eq!(step(3, true), Some(5));
-        assert_eq!(step(6, true), None);
-        assert_eq!(step(6, false), Some(4));
-        assert_eq!(step(5, false), Some(3));
-        assert_eq!(step(4, false), Some(1));
-        assert_eq!(step(0, false), None);
-        assert_eq!(row_neighbour(&[], 7, 3, 5, true), Some(6));
-        assert_eq!(row_neighbour(&[], 7, 3, 6, false), Some(3));
+    fn beside_the_gutter_a_day_leaves_a_gap_and_a_folded_day_room_for_its_label() {
+        let sections = [section(0, 2), section(2, 0)];
+        let placed = strips(&sections, 2, columns, 40.0, true);
+        let heights: Vec<_> = placed.iter().map(|placed| placed.height).collect();
+        assert_eq!(heights, [DAY_GAP, 100.0, FOLDED_DAY]);
     }
 }

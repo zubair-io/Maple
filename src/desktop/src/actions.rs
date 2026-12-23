@@ -52,10 +52,9 @@ impl Browser {
             .flatten()
             .and_then(|cursor| self.position_of(cursor))
             .map(|position| {
-                let next = crate::grid_groups::row_neighbour(
-                    &self.grid_menu.arranging.sections,
-                    self.shown.len(),
-                    if self.grid_menu.list { 1 } else { self.columns },
+                let next = crate::grid_lines::line_neighbour(
+                    &self.placed(),
+                    &self.aspects,
                     position,
                     forward,
                 );
