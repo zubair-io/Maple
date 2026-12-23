@@ -66,6 +66,7 @@ impl Browser {
             self.columns,
             self.row_height,
             header,
+            self.day_gutter_shown,
         );
         let holds = |placed: &Placed| matches!(&placed.strip, Strip::Photos(range) if range.contains(&position));
         let Some(at) = placed.iter().position(holds) else {
