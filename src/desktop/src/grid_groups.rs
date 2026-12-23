@@ -11,8 +11,11 @@ pub(crate) const HEADER: f32 = 44.0;
 pub(crate) const GUTTER: f32 = 192.0;
 /// The space above each day in the gutter layout, where the header bar would be.
 const DAY_GAP: f32 = 24.0;
-/// A folded day keeps room for its gutter label.
-const FOLDED_DAY: f32 = 80.0;
+/// A folded day keeps room for its whole gutter label, so the last one scrolls into view.
+fn folded_day() -> f32 {
+    let line = |role: &str| f32::from(theme::type_role(role).line_height);
+    DAY_GAP + line("display_s") + theme::space(0) + line("caption") + theme::space(2)
+}
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Strip {
@@ -47,7 +50,7 @@ pub(crate) fn strips(
     gutter: bool,
 ) -> Vec<Placed> {
     let header_of = |section: usize| match sections.get(section) {
-        Some(day) if gutter && day.shown == 0 => FOLDED_DAY,
+        Some(day) if gutter && day.shown == 0 => folded_day(),
         Some(_) if gutter => DAY_GAP,
         _ => header,
     };
@@ -241,6 +244,10 @@ mod tests {
         let sections = [section(0, 2), section(2, 0)];
         let placed = strips(&sections, 2, columns, 40.0, true);
         let heights: Vec<_> = placed.iter().map(|placed| placed.height).collect();
-        assert_eq!(heights, [DAY_GAP, 100.0, FOLDED_DAY]);
+        assert_eq!(heights, [DAY_GAP, 100.0, folded_day()]);
+        let label = DAY_GAP
+            + f32::from(theme::type_role("display_s").line_height)
+            + f32::from(theme::type_role("caption").line_height);
+        assert!(folded_day() > label);
     }
 }
