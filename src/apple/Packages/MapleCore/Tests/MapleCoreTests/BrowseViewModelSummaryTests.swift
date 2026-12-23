@@ -2,6 +2,7 @@ import XCTest
 
 @testable import MapleCore
 @testable import MapleLibrary
+@testable import MapleSourcePhotos
 
 @MainActor
 final class BrowseViewModelSummaryTests: XCTestCase {
@@ -74,5 +75,50 @@ final class BrowseViewModelSummaryTests: XCTestCase {
     browse.listingGeneration &+= 1
 
     XCTAssertEqual(browse.summaryLine(shown: browse.assets), "1 photo")
+  }
+
+  private func date(_ text: String) throws -> Date {
+    try XCTUnwrap(ISO8601DateFormatter().date(from: "\(text)Z"))
+  }
+
+  func testTheLineEndsWithTheDaysOnceEveryDateIsKnown() throws {
+    let browse = BrowseViewModel()
+    let (first, last) = (try date("2026-03-07T09:00:00"), try date("2026-03-08T18:00:00"))
+    let url = URL(fileURLWithPath: "/p/a.jpg")
+    let dated = [first, last].map {
+      AssetRef(url: url.appendingPathExtension("\($0.hashValue)"), captureDate: $0)
+    }
+    browse.assets = dated
+    XCTAssertEqual(
+      browse.summaryLine(shown: dated),
+      "2 photos · \(BrowseViewModel.dateRange(from: first, to: last))")
+    XCTAssertEqual(
+      browse.summaryLine(shown: [dated[0]]),
+      "1 of 2 photos · \(BrowseViewModel.dateRange(from: first, to: first))")
+
+    browse.pagedPhotoKitSource = PhotoKitSource(
+      sidecarOverride: AppSupportSidecarStore(root: FileManager.default.temporaryDirectory))
+    XCTAssertEqual(browse.summaryLine(shown: dated), "2 photos")
+    browse.pagedPhotoKitSource = nil
+
+    browse.assets = dated + [AssetRef(url: url)]
+    XCTAssertEqual(browse.summaryLine(shown: browse.assets), "3 photos")
+  }
+
+  /// Compared without spaces: how a range is spaced differs between OS versions.
+  func testDateRangesFollowTheLocale() throws {
+    func range(_ first: String, _ last: String, _ locale: String = "en_GB") throws -> String {
+      BrowseViewModel.dateRange(
+        from: try date(first), to: try date(last), locale: Locale(identifier: locale)
+      )
+      .replacingOccurrences(of: "\\s", with: "", options: .regularExpression)
+    }
+    XCTAssertEqual(try range("2026-03-07T09:00:00", "2026-03-07T23:59:00"), "7Mar")
+    XCTAssertEqual(try range("2026-03-07T00:10:00", "2026-03-08T23:50:00"), "7–8Mar")
+    XCTAssertEqual(try range("2026-03-30T09:00:00", "2026-04-02T09:00:00"), "30Mar–2Apr")
+    XCTAssertEqual(
+      try range("2025-12-30T09:00:00", "2026-01-02T09:00:00"), "30Dec2025–2Jan2026")
+    XCTAssertEqual(try range("2026-03-07T09:00:00", "2026-03-08T09:00:00", "en_US"), "Mar7–8")
+    XCTAssertEqual(try range("2026-03-07T09:00:00", "2026-03-08T09:00:00", "de_DE"), "7.–8.März")
   }
 }

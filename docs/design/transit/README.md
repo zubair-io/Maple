@@ -103,7 +103,7 @@ Everything opens in one horizontal strip of cards.
 The tree is the data model; every folder works like a Finder folder.
 
 - The folder list holds the tree. Under the current folder it lists that folder's pages, grouped **Chats**, **Notes**, **Boards**, **Data** and **Maple**, then its child folders under **Folders**. Show (Picks, Rejected, Edited) and New stay pinned at the foot of the list.
-- Opening a folder shows, in the browse pane: the head (the folder's name; Filter, Select and More; its count and size), a summary of what's inside, its child folders, then its photos.
+- Opening a folder shows, in the browse pane: the head (the folder's name; Filter, Select and More; its count and size, then its capture dates once every photo's date is known), a summary of what's inside, its child folders, then its photos.
 - A folder shows only its own items; nothing rolls up from children. A child folder inherits its parent's permissions and documents.
 - Pages (memos, boards, chats, data pages) live only in the folder list; the grid holds photos and video.
 - A folder without photos shows its child folders as cover cards that fill the pane, up to three across: the first photo inside, the name in `title`, and what is inside in `caption`.

@@ -3,7 +3,7 @@ import Foundation
 /// The folder head's count line (#6699), computed here so the view
 /// only draws it.
 extension BrowseViewModel {
-  /// "20 photos · 995 MB", "7 of 20 photos · 491 MB" while a filter hides
+  /// "20 photos · 995 MB · 7–8 Mar", "7 of 20 photos · 491 MB" while a filter hides
   /// some, "No match in 20 photos" when it hides them all, or, for a folder
   /// of folders, "3 folders · 29 photos inside". Until the filter has read
   /// every photo's details, or when it couldn't, the line counts the whole
@@ -18,7 +18,7 @@ extension BrowseViewModel {
     let size = byteTotal(of: shown).map {
       ByteCountFormatter.string(fromByteCount: $0, countStyle: .file)
     }
-    return [shown.count == total ? all : "\(shown.count) of \(all)", size]
+    return [shown.count == total ? all : "\(shown.count) of \(all)", size, dates(of: shown)]
       .compactMap { $0 }.joined(separator: " · ")
   }
 
@@ -27,6 +27,30 @@ extension BrowseViewModel {
     let folders = Self.plural(subfolders.count, "folder", "folders")
     let inside = photosInsideCount.flatMap { $0 > 0 ? $0 : nil }
     return inside.map { "\(folders) · \(Self.plural($0, "photo", "photos")) inside" } ?? folders
+  }
+
+  /// The days `photos` were taken on; nil until each one's date is known, and
+  /// for a Photos library, which lists only the pages loaded so far.
+  private func dates(of photos: [AssetRef]) -> String? {
+    guard arrangesGrid else { return nil }
+    let known = photos.compactMap { $0.captureDate ?? listingFileFacts[$0.id]?.captured }
+    guard known.count == photos.count, let first = known.min(), let last = known.max() else {
+      return nil
+    }
+    return Self.dateRange(from: first, to: last)
+  }
+
+  /// "7–8 Mar" as `locale` writes it, with years only when they differ. Read
+  /// in UTC, like the days (`dayKey`).
+  static func dateRange(from first: Date, to last: Date, locale: Locale = .current) -> String {
+    let utc = TimeZone(identifier: "UTC") ?? .current
+    let calendar = Calendar(identifier: .gregorian)
+    let formatter = DateIntervalFormatter()
+    formatter.locale = locale
+    formatter.timeZone = utc
+    let years = [first, last].map { calendar.dateComponents(in: utc, from: $0).year }
+    formatter.dateTemplate = years[0] == years[1] ? "MMMd" : "yMMMd"
+    return formatter.string(from: first, to: last)
   }
 
   /// `photos`' total file size; nil until each one's size is known, or when

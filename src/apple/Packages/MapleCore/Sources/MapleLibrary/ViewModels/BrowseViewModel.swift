@@ -61,6 +61,9 @@ public final class BrowseViewModel {
   var subfolderCountRequest: UInt64 = 0
   /// Each photo's last read width over height, by path.
   @ObservationIgnored var knownAspects: [String: CGFloat] = [:]
+  /// The folder screen's last width, so a grid that comes back starts at the
+  /// photo size it had.
+  @ObservationIgnored public var folderScreenWidth: CGFloat = 0
   @ObservationIgnored var gridLayoutMemo: (key: BrowseGridLayoutKey, layout: BrowseGridLayout)?
   @ObservationIgnored var arrangementMemo:
     (key: BrowseArrangementMemoKey, sections: [BrowseSection], ordered: [AssetRef])?

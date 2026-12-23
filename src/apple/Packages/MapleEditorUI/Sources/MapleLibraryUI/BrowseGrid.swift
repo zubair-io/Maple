@@ -136,9 +136,10 @@ public struct BrowseGrid: View {
     #endif
   }
 
-  private func inspectedSession() -> EditSession? {
-    guard let id = vm.selectedID else { return nil }
-    return sessions[id] ?? sessionBuffer.session(for: id)
+  private func inspector() -> BrowseInspector {
+    BrowseInspector(
+      asset: isInspecting ? vm.selectedAsset : nil,
+      sessions: $sessions, sessionBuffer: sessionBuffer, onPrime: onPrimeVisibleCell)
   }
 
   /// The Show-row chips, where there is no head to hold the filter.
@@ -351,7 +352,7 @@ public struct BrowseGrid: View {
         model: head, vm: vm, sessions: sessions, shown: filtered,
         readMetadata: onReadGridFilterMetadata, reload: reloadFolder,
         onNavigateFolder: onNavigateFolder, listsRows: listsRows, isInspecting: $isInspecting,
-        inspected: inspectedSession())
+        inspector: inspector())
     )
     #if os(iOS)
       .toolbar(head != nil ? .hidden : .automatic, for: .navigationBar)
