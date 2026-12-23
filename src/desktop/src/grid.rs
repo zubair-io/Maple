@@ -63,7 +63,9 @@ impl TileSize {
 }
 const PADDING: f32 = crate::title_row::MARGIN;
 const REJECTED_OPACITY: f32 = 0.32;
-const CHECK: f32 = 20.0;
+const CHECK: f32 = 24.0;
+/// How far a checked photo draws back from its ring.
+const CHECKED_INSET: f32 = 10.0;
 /// How far past the window's edges rows are built, so a fast scroll finds them drawn.
 const OVERDRAW: f32 = 400.0;
 impl Browser {
@@ -113,6 +115,7 @@ impl Browser {
             .overflow_hidden()
             .px(px(PADDING))
             .pt(px(crate::theme::space(1)))
+            .when(listing, |pane| pane.pb(px(self.selection_bar_room())))
             .bg(self.theme.base)
             .on_scroll(cx.listener(|this, event: &ScrollEvent, window, cx| {
                 this.scrolled(event, window, cx)
@@ -148,7 +151,8 @@ impl Browser {
             f32::from(window.viewport_size().height)
         };
         let top = -f32::from(handle.offset().y);
-        let total = placed.last().map_or(0.0, |last| last.top + last.height);
+        let total =
+            placed.last().map_or(0.0, |last| last.top + last.height) + self.selection_bar_room();
         let from = placed.partition_point(|strip| strip.top + strip.height < top - OVERDRAW);
         let to = placed.partition_point(|strip| strip.top < top + viewport + OVERDRAW);
         let built = self.rows(&placed[from..to], gutter_width, window, cx);
@@ -388,7 +392,7 @@ impl Browser {
         let checking = self.select_mode || self.inspecting();
         let marker = theme.marker;
         let ring = (checking && selected)
-            .then(|| div().absolute().inset_0().border_2().border_color(marker));
+            .then(|| div().absolute().inset_0().border_3().border_color(marker));
         let checkmark = (checking && (selected || self.select_mode)).then(|| {
             div()
                 .absolute()
@@ -463,6 +467,9 @@ impl Browser {
             .child(
                 div()
                     .size_full()
+                    .when(self.select_mode && selected, |photo| {
+                        photo.p(px(CHECKED_INSET))
+                    })
                     .when(rejected, |photo| photo.opacity(REJECTED_OPACITY))
                     .child(content),
             )

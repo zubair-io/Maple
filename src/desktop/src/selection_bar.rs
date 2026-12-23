@@ -1,16 +1,29 @@
-//! The Mac grid's bar under the photos in multi-select mode (`PanoSelectionBar`): Select
-//! All or Deselect All, how many are selected, Sync, Copy and Paste Settings, Export…,
-//! Keywords…, Merge to Panorama… and Batch Rename….
+//! The Transit 5.4 selection bar: it floats over the foot of the grid while photos are
+//! checked, with how many, their stars, a pick flag, Move to, Export and Done. More holds
+//! what else the checked photos can do.
 use gpui::{
     accesskit::{Live, Role},
-    div,
+    div, point,
     prelude::*,
-    px, Context, FontWeight, SharedString,
+    px, AnyElement, BoxShadow, Context, FontWeight, SharedString,
+};
+use maple_sidecar::Flag;
+
+use crate::{
+    app::Browser,
+    culling::{Change, Culling},
+    inspect::{shared_flag, shared_rating},
+    theme,
+    title_row::TitleMenu,
+    transfer_sheet,
 };
 
-use crate::{app::Browser, theme::ui_token, transfer_sheet};
+/// What the grid leaves under its last line so the bar never covers a photo for good.
+const ROOM: f32 = 96.0;
+const RATINGS: [&str; 6] = [
+    "No stars", "1 star", "2 stars", "3 stars", "4 stars", "5 stars",
+];
 
-/// The Mac's wording for the count under the grid.
 pub(crate) fn count_label(selected: usize) -> String {
     match selected {
         0 => "Nothing selected".to_owned(),
@@ -19,7 +32,28 @@ pub(crate) fn count_label(selected: usize) -> String {
     }
 }
 
+/// The flag button picks the checked photos, or unpicks them when all are picks.
+fn flag_after(shared: Option<Flag>) -> Flag {
+    if shared == Some(Flag::Pick) {
+        Flag::Unflagged
+    } else {
+        Flag::Pick
+    }
+}
+
 impl Browser {
+    fn selection_bar_shown(&self) -> bool {
+        self.select_mode && !self.selection.is_empty()
+    }
+
+    pub(crate) fn selection_bar_room(&self) -> f32 {
+        if self.selection_bar_shown() {
+            ROOM
+        } else {
+            0.0
+        }
+    }
+
     fn all_shown_selected(&self) -> bool {
         !self.shown.is_empty()
             && self
@@ -28,187 +62,215 @@ impl Browser {
                 .all(|&index| self.selection.contains(index))
     }
 
+    fn checked_culling(&self) -> Vec<Culling> {
+        self.selection
+            .targets()
+            .into_iter()
+            .map(|index| self.culling.get(index).cloned().unwrap_or_default())
+            .collect()
+    }
+
+    /// The Rate menu: no stars to five, with the rating the checked photos share marked.
+    pub(crate) fn rating_rows(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        let shared = shared_rating(&self.checked_culling());
+        (0u8..)
+            .zip(RATINGS)
+            .map(|(rating, label)| {
+                self.menu_row(
+                    label,
+                    "",
+                    Some(shared == Some(rating)),
+                    cx,
+                    move |this, _, cx| this.change(Change::Rating(rating), cx),
+                )
+            })
+            .collect()
+    }
+
+    /// More's rows while selecting: only those the checked photos allow.
+    pub(crate) fn selection_rows(&self, cx: &mut Context<Self>) -> Vec<AnyElement> {
+        if !self.select_mode || self.shown.is_empty() {
+            return Vec::new();
+        }
+        let checked = !self.selection.is_empty();
+        let all = if self.all_shown_selected() {
+            self.menu_row("Deselect All", "", None, cx, |this, _, _| {
+                this.selection.clear_chosen()
+            })
+        } else {
+            self.menu_row("Select All", "", None, cx, |this, _, _| {
+                let shown = this.shown.clone();
+                this.selection.all(&shown);
+            })
+        };
+        let sync = self.can_sync_settings().then(|| {
+            self.menu_row(transfer_sheet::SYNC_LABEL, "", None, cx, |this, _, cx| {
+                this.sync_settings(cx)
+            })
+        });
+        let copy = self.can_copy_settings().then(|| {
+            self.menu_row(transfer_sheet::COPY_LABEL, "", None, cx, |this, _, cx| {
+                this.copy_settings(cx)
+            })
+        });
+        let paste = self.can_paste_settings().then(|| {
+            self.menu_row(transfer_sheet::PASTE_LABEL, "", None, cx, |this, _, cx| {
+                this.paste_settings(cx)
+            })
+        });
+        let keywords = checked.then(|| {
+            self.menu_row(
+                crate::keywords_sheet::LABEL,
+                "",
+                None,
+                cx,
+                |this, window, cx| this.begin_keywords(window, cx),
+            )
+        });
+        let panorama = self.can_merge_panorama().then(|| {
+            self.menu_row(crate::panorama_sheet::LABEL, "", None, cx, |this, _, cx| {
+                this.begin_panorama(cx)
+            })
+        });
+        let rename = checked.then(|| {
+            self.menu_row(
+                crate::batch_rename_sheet::LABEL,
+                "",
+                None,
+                cx,
+                |this, window, cx| this.begin_batch_rename(window, cx),
+            )
+        });
+        let rule = div()
+            .my(px(theme::space(0)))
+            .h(px(1.0))
+            .bg(self.theme.line)
+            .into_any_element();
+        std::iter::once(all)
+            .chain(sync)
+            .chain(copy)
+            .chain(paste)
+            .chain(keywords)
+            .chain(panorama)
+            .chain(rename)
+            .chain(std::iter::once(rule))
+            .collect()
+    }
+
     pub(crate) fn selection_bar(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
-        if !self.select_mode {
+        if !self.selection_bar_shown() {
             return None;
         }
         let theme = &self.theme;
-        let all_selected = self.all_shown_selected();
-        let (label, spoken) = if all_selected {
-            ("Deselect All", "Deselect all images")
-        } else {
-            ("Select All", "Select all images")
-        };
         let selected = self.selection.len();
-        let enabled = !self.shown.is_empty();
-        let toggle = div()
-            .id("selection-bar-select-all")
-            .aria_label(SharedString::from(spoken))
-            .min_w(px(44.0))
-            .min_h(px(44.0))
-            .flex()
-            .items_center()
-            .justify_center()
-            .px(px(8.0))
-            .py(px(4.0))
-            .rounded(px(8.0))
-            .text_size(px(13.0))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(theme.ink)
-            .when(!enabled, |button| button.opacity(0.4))
-            .when(enabled, |button| {
-                button
-                    .hover(|button| button.bg(ui_token("surface_hover")))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        if this.all_shown_selected() {
-                            this.selection.clear_chosen();
-                        } else {
-                            let shown = this.shown.clone();
-                            this.selection.all(&shown);
-                        }
-                        cx.notify();
-                    }))
-            })
-            .child(label);
-        let has_chosen = selected > 0;
-        let action = |id: &'static str, label: &'static str, spoken: String, has_chosen: bool| {
+        let flag = flag_after(shared_flag(&self.checked_culling()));
+        let (flag_glyph, flag_label) = if flag == Flag::Pick {
+            ("flag", "Pick")
+        } else {
+            ("flag_filled", "Unpick")
+        };
+        let label = theme::type_role("label");
+        let words = |id: &'static str, text: &'static str| {
             div()
                 .id(id)
                 .role(Role::Button)
-                .aria_label(SharedString::from(spoken))
-                .min_h(px(44.0))
-                .flex()
-                .items_center()
-                .px(px(8.0))
-                .py(px(4.0))
-                .rounded(px(8.0))
-                .text_size(px(13.0))
-                .font_weight(FontWeight::SEMIBOLD)
-                .text_color(theme.ink)
-                .when(!has_chosen, |button| button.opacity(0.4))
-                .when(has_chosen, |button| {
-                    button.hover(|button| button.bg(ui_token("surface_hover")))
-                })
-                .child(label)
-        };
-        let export = action(
-            "selection-bar-export",
-            crate::export_sheet::LABEL,
-            format!("Export {selected} selected images"),
-            has_chosen,
-        )
-        .when(has_chosen, |button| {
-            button.on_click(cx.listener(|this, _, _, cx| this.export_selected(cx)))
-        });
-        let (can_sync, can_copy, can_paste) = (
-            self.can_sync_settings(),
-            self.can_copy_settings(),
-            self.can_paste_settings(),
-        );
-        let sync = action(
-            "selection-bar-sync-settings",
-            transfer_sheet::SYNC_LABEL,
-            "Sync adjustments from one selected image to the rest of the selection".into(),
-            can_sync,
-        )
-        .when(can_sync, |button| {
-            button.on_click(cx.listener(|this, _, _, cx| this.sync_settings(cx)))
-        });
-        let copy = action(
-            "selection-bar-copy-settings",
-            transfer_sheet::COPY_LABEL,
-            "Copy settings from the focused photo".into(),
-            can_copy,
-        )
-        .when(can_copy, |button| {
-            button.on_click(cx.listener(|this, _, _, cx| this.copy_settings(cx)))
-        });
-        let paste = action(
-            "selection-bar-paste-settings",
-            transfer_sheet::PASTE_LABEL,
-            format!("Paste all copied adjustments onto {selected} selected images"),
-            can_paste,
-        )
-        .when(can_paste, |button| {
-            button.on_click(cx.listener(|this, _, _, cx| this.paste_settings(cx)))
-        });
-        let batch_rename = action(
-            "selection-bar-batch-rename",
-            crate::batch_rename_sheet::LABEL,
-            format!("Batch rename {selected} selected images"),
-            has_chosen,
-        )
-        .when(has_chosen, |button| {
-            button.on_click(cx.listener(|this, _, window, cx| this.begin_batch_rename(window, cx)))
-        });
-        let keywords = action(
-            "selection-bar-keywords",
-            crate::keywords_sheet::LABEL,
-            format!("Edit metadata of {selected} selected images"),
-            has_chosen,
-        )
-        .when(has_chosen, |button| {
-            button.on_click(cx.listener(|this, _, window, cx| this.begin_keywords(window, cx)))
-        });
-        let can_merge = self.can_merge_panorama();
-        let panorama = action(
-            "selection-bar-panorama",
-            crate::panorama_sheet::LABEL,
-            "Merge the selected RAW frames into a panorama".into(),
-            can_merge,
-        )
-        .when(can_merge, |button| {
-            button.on_click(cx.listener(|this, _, _, cx| this.begin_panorama(cx)))
-        });
-        Some(
-            div()
+                .aria_label(text)
+                .h(px(f32::from(raw_core::transit_tokens::TRANSIT_TARGET)))
                 .flex_none()
                 .flex()
-                .flex_col()
-                .child(div().h(px(0.5)).bg(theme.line))
-                .child(
-                    div()
-                        .flex()
-                        .items_center()
-                        .gap(px(16.0))
-                        .px(px(16.0))
-                        .py(px(10.0))
-                        .bg(theme.bar)
-                        .child(toggle)
-                        .child(div().flex_1())
-                        .child(
-                            div()
-                                .id("selection-bar-count")
-                                .role(Role::Status)
-                                .aria_live(Live::Polite)
-                                .aria_label(SharedString::from(format!(
-                                    "{selected} images selected"
-                                )))
-                                .text_size(px(15.0))
-                                .text_color(theme.ink_muted)
-                                .child(count_label(selected)),
-                        )
-                        .child(div().flex_1())
-                        .child(sync)
-                        .child(copy)
-                        .child(paste)
-                        .child(export)
-                        .child(keywords)
-                        .child(panorama)
-                        .child(batch_rename),
-                ),
+                .items_center()
+                .px(px(theme::space(2)))
+                .rounded(px(theme::radius("control")))
+                .text_size(px(f32::from(label.size)))
+                .font_weight(FontWeight::BOLD)
+                .hover(|button| button.bg(theme.raised))
+                .cursor_pointer()
+                .child(text)
+        };
+        let bar = div()
+            .id("selection-bar")
+            .role(Role::Toolbar)
+            .aria_label("Selected photos")
+            .flex()
+            .items_center()
+            .gap(px(theme::space(0)))
+            .p(px(6.0))
+            .pl(px(20.0))
+            .rounded(px(theme::radius("control")))
+            .bg(theme.float)
+            .border_1()
+            .border_color(theme.line)
+            .shadow(vec![BoxShadow {
+                color: gpui::black().opacity(0.4),
+                offset: point(px(0.0), px(12.0)),
+                blur_radius: px(32.0),
+                spread_radius: px(0.0),
+                inset: false,
+            }])
+            .occlude()
+            .child(
+                div()
+                    .id("selection-bar-count")
+                    .role(Role::Status)
+                    .aria_live(Live::Polite)
+                    .aria_label(SharedString::from(count_label(selected)))
+                    .flex_none()
+                    .mr(px(12.0))
+                    .text_size(px(f32::from(theme::type_role("callout").size)))
+                    .font_weight(FontWeight::BOLD)
+                    .child(count_label(selected)),
+            )
+            .child(self.title_menu_button(TitleMenu::Rate, cx))
+            .child(self.title_button(
+                "selection-bar-flag",
+                flag_glyph,
+                flag_label,
+                false,
+                cx.listener(move |this, _, _, cx| this.change(Change::Flag(flag), cx)),
+            ))
+            .child(
+                words("selection-bar-move", "Move to")
+                    .on_click(cx.listener(|this, _, window, cx| this.begin_photo_move(window, cx))),
+            )
+            .child(self.title_button(
+                "selection-bar-export",
+                "ios_share",
+                "Export",
+                false,
+                cx.listener(|this, _, _, cx| this.export_selected(cx)),
+            ))
+            .child(
+                words("selection-bar-done", "Done")
+                    .on_click(cx.listener(|this, _, _, cx| this.toggle_select_mode(cx))),
+            );
+        Some(
+            div()
+                .absolute()
+                .left_0()
+                .right_0()
+                .bottom(px(theme::space(2)))
+                .flex()
+                .justify_center()
+                .child(bar),
         )
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::count_label;
+    use super::*;
 
     #[test]
-    fn counts_read_as_on_the_mac() {
+    fn the_count_reads_in_words() {
         assert_eq!(count_label(0), "Nothing selected");
         assert_eq!(count_label(1), "1 selected");
         assert_eq!(count_label(12), "12 selected");
+    }
+
+    #[test]
+    fn the_flag_button_unpicks_only_when_every_photo_is_a_pick() {
+        assert_eq!(flag_after(Some(Flag::Pick)), Flag::Unflagged);
+        assert_eq!(flag_after(Some(Flag::Reject)), Flag::Pick);
+        assert_eq!(flag_after(None), Flag::Pick);
     }
 }
