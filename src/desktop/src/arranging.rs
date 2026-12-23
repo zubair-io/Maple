@@ -33,6 +33,8 @@ pub(crate) struct Taken {
     at: Option<i64>,
     camera: String,
     paired: bool,
+    /// The oriented pixel size, which gives the photo its shape in the grid.
+    pub(crate) dimensions: Option<(u32, u32)>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -332,7 +334,7 @@ pub(crate) fn seconds(exif: &str) -> Option<i64> {
 }
 
 pub(crate) fn read(photo: &Photo, pairs_as_one: bool) -> Taken {
-    let (captured, camera) = info::taken(photo);
+    let (captured, camera, dimensions) = info::taken(photo);
     let paired = pairs_as_one
         && photo.kind == MediaKind::Raw
         && JPEG_EXTENSIONS
@@ -342,6 +344,7 @@ pub(crate) fn read(photo: &Photo, pairs_as_one: bool) -> Taken {
         at: captured.as_deref().and_then(seconds),
         camera,
         paired,
+        dimensions,
     }
 }
 
@@ -379,6 +382,14 @@ impl Browser {
             arranged(&facts, &ordering, &arranging.query, view, &arranging.folded)
         };
         self.shown = found.shown.into();
+        self.aspects = self
+            .shown
+            .iter()
+            .map(|&index| {
+                let taken = self.grid_menu.arranging.taken.get(&self.photos[index].path);
+                crate::grid_lines::aspect(taken.and_then(|taken| taken.dimensions))
+            })
+            .collect();
         let arranging = &mut self.grid_menu.arranging;
         arranging.facts = facts;
         arranging.matched = found.matched.into();

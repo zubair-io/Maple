@@ -54,21 +54,19 @@ fn extension(path: &Path) -> &str {
         .unwrap_or_default()
 }
 
-/// The capture time as "YYYY:MM:DD HH:MM:SS" and the camera's model, read from the file.
-pub(crate) fn taken(photo: &Photo) -> (Option<String>, String) {
-    let exif = paged(&photo.path).ok().and_then(|paged| match photo.kind {
-        MediaKind::Raw => {
-            raw_core::api::read_exif_from(RawSource::new_lazy(&paged), extension(&photo.path)).ok()
-        }
-        MediaKind::Raster => raw_core::api::read_raster_exif_from(RawSource::new_lazy(&paged)).ok(),
-    });
-    exif.map(|exif| {
-        (
-            exif.captured_at,
-            exif.camera_model.or(exif.camera_make).unwrap_or_default(),
-        )
-    })
-    .unwrap_or_default()
+/// The capture time as "YYYY:MM:DD HH:MM:SS", the camera's model and the oriented pixel
+/// size, read from the file's headers.
+pub(crate) fn taken(photo: &Photo) -> (Option<String>, String, Option<(u32, u32)>) {
+    let (exif, dimensions) = header(&photo.path, photo.kind).unwrap_or_default();
+    let (captured, camera) = exif
+        .map(|exif| {
+            (
+                exif.captured_at,
+                exif.camera_model.or(exif.camera_make).unwrap_or_default(),
+            )
+        })
+        .unwrap_or_default();
+    (captured, camera, dimensions)
 }
 
 /// The camera details and the oriented pixel size, as the Mac's ImageIO reports them.

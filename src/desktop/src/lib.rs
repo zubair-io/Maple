@@ -39,6 +39,7 @@ mod gate;
 mod glide;
 mod grid;
 mod grid_groups;
+mod grid_lines;
 #[cfg(feature = "headless")]
 pub mod headless;
 pub mod hot_tier;

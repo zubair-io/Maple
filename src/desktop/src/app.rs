@@ -60,7 +60,10 @@ pub struct Browser {
     /// The photo indices the grid shows under the current filter, in folder order.
     pub(crate) shown: Arc<[usize]>,
     /// The height of one grid row as last laid out, which scrolling to a photo measures by.
-    pub(crate) row_height: f32,
+    /// The width the grid's lines fill, beside the day gutter.
+    pub(crate) grid_width: f32,
+    /// Each shown photo's width over its height, in the grid's order.
+    pub(crate) aspects: Vec<f32>,
     /// Whether the last grid drew days beside a gutter, for scrolling to a photo.
     pub(crate) day_gutter_shown: bool,
     /// Sidecars saved since the folder was listed, so the Edited filter counts them.
@@ -176,7 +179,8 @@ impl Browser {
             error: None,
             photos: Arc::from(Vec::new()),
             shown: Arc::from(Vec::new()),
-            row_height: 0.0,
+            grid_width: 0.0,
+            aspects: Vec::new(),
             day_gutter_shown: false,
             written_sidecars: HashSet::new(),
             tree: FolderTree::with_roots(saved.folders),
