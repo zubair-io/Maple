@@ -199,6 +199,7 @@ impl Browser {
         let field = match arranging.field.clone() {
             Some(field) => div()
                 .relative()
+                .occlude()
                 .w(px(FIELD_WIDTH))
                 .flex_none()
                 .child(field)
@@ -220,6 +221,8 @@ impl Browser {
                 .text_size(px(callout))
                 .text_color(theme.ink_muted)
                 .cursor_text()
+                // A window drag area underneath takes the press on Windows unless hidden.
+                .occlude()
                 .on_click(cx.listener(|this, _, window, cx| this.begin_search(window, cx)))
                 .child(icon("search", GLYPH, theme.ink_muted))
                 .child(
