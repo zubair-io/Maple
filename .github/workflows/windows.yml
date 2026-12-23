@@ -109,12 +109,12 @@ jobs:
             -Architecture '${{ matrix.arch }}' -Version (Get-Content -Raw src/maple/package.json | ConvertFrom-Json).version `
             -IdentityName Maple.CiCheck -Publisher 'CN=Maple CI Check' -PublisherDisplayName 'Maple CI check' `
             -OutFile "$env:RUNNER_TEMP\msix\Maple-${{ matrix.arch }}.msix"
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: windows-installer-unsigned-${{ matrix.arch }}
           path: ${{ runner.temp }}/installer/*.exe
           if-no-files-found: error
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: windows-bench-${{ matrix.arch }}

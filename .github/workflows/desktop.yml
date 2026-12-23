@@ -111,7 +111,7 @@ jobs:
             "$RUNNER_TEMP/fixture" 500 4
       - name: Keep the Linux release executable for the package jobs
         if: runner.os == 'Linux'
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: maple-desktop-linux-x86_64
           path: src/desktop/target/release/maple-desktop
@@ -148,13 +148,13 @@ jobs:
           for shot in ("preview.png", "end.png"):
               assert open(shot, "rb").read(8) == b"\x89PNG\r\n\x1a\n", f"{shot} is not a PNG"
           PY
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: desktop-headless-${{ matrix.os }}
           path: ${{ runner.temp }}/headless/
           if-no-files-found: warn
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: desktop-bench-${{ matrix.os }}
@@ -342,7 +342,7 @@ jobs:
           fi
           [ "$before" = "$(shasum -a 256 "$RUNNER_TEMP/shoot/grey-l018-rggb.dng")" ]
           echo "Opened the photo's folder through Launch Services; the original is unchanged"
-      - uses: actions/upload-artifact@v6
+      - uses: actions/upload-artifact@v7
         with:
           name: maple-syrup-macos-adhoc
           path: ${{ runner.temp }}/dist/*-adhoc.zip
