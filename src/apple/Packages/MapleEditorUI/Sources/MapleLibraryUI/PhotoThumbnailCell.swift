@@ -174,7 +174,7 @@ public struct PhotoThumbnailCell: View {
         .foregroundStyle(checked ? .white : Color.white.opacity(0.90))
         .background(
           Circle()
-            .fill(checked ? Color.accentColor : Color.black.opacity(0.45))
+            .fill(checked ? MuiTokens.marker : Color.black.opacity(0.45))
             .padding(-2)
         )
         .padding(6)

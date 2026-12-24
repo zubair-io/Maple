@@ -34,6 +34,13 @@ struct BrowseFrame: ViewModifier {
       drawsShapes: model != nil && !listsRows, needsDates: vm.arrangementNeedsDates)
   }
 
+  private var panes: BrowsePanes {
+    BrowsePanes(
+      showsInfo: model != nil && isInspecting,
+      showsSidebar: model?.onToggleSidebar != nil && model?.isSidebarVisible == true,
+      photoWidth: width - InfoPresentation.inspectorWidth)
+  }
+
   func body(content: Content) -> some View {
     VStack(spacing: 0) {
       if let model {
@@ -61,6 +68,13 @@ struct BrowseFrame: ViewModifier {
     } action: {
       measured = $0
       vm.folderScreenWidth = $0
+    }
+    .onChange(of: panes) { old, new in
+      switch new.paneToClose(after: old) {
+      case .sidebar: model?.onToggleSidebar?()
+      case .info: isInspecting = false
+      case nil: break
+      }
     }
     #if os(macOS)
       .ignoresSafeArea(.container, edges: model == nil ? [] : .top)
