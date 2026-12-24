@@ -14,8 +14,14 @@ final class BrowsePanesTests: XCTestCase {
   }
 
   func testOpeningTheSidebarClosesInfoWhenBothDoNotFit() {
-    let before = panes(info: true, sidebar: true, photos: 554)
+    let before = panes(info: true, sidebar: false, photos: 274)
     XCTAssertEqual(panes(info: true, sidebar: true, photos: 274).paneToClose(after: before), .info)
+  }
+
+  func testLosingWidthWithBothOpenClosesInfo() {
+    let before = panes(info: true, sidebar: true, photos: 420)
+    XCTAssertNil(before.paneToClose(after: panes(info: false, sidebar: true, photos: 420)))
+    XCTAssertEqual(panes(info: true, sidebar: true, photos: 419).paneToClose(after: before), .info)
   }
 
   func testNothingClosesWithRoomForBothOrOnlyOneOpen() {
