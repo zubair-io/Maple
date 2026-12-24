@@ -123,7 +123,7 @@ final class ExportPanelVMTests: XCTestCase {
     XCTAssertNil(vm.exportError)
     XCTAssertFalse(vm.isExporting)
     let url = try XCTUnwrap(vm.stagedFile?.url)
-    XCTAssertEqual(url.lastPathComponent, "\(session.asset.displayName).heic")
+    XCTAssertEqual(url.lastPathComponent, "DSC_0100.heic")
     XCTAssertEqual(
       url.deletingLastPathComponent().standardizedFileURL, directory.standardizedFileURL)
     XCTAssertEqual(try Data(contentsOf: url), bytes)
@@ -341,11 +341,11 @@ final class ExportPanelVMTests: XCTestCase {
   func testOutputFileNameAndQualityControlFollowTheFormat() {
     let vm = ExportPanelVM()
     let asset = AssetRef.preview(displayName: "IMG_0042.dng")
-    XCTAssertEqual(vm.outputFileName(for: asset), "\(asset.displayName).jpg")
+    XCTAssertEqual(vm.outputFileName(for: asset), "IMG_0042.jpg")
     XCTAssertTrue(vm.showsQualityControl)
 
     vm.format = .tiff16
-    XCTAssertEqual(vm.outputFileName(for: asset), "\(asset.displayName).tiff")
+    XCTAssertEqual(vm.outputFileName(for: asset), "IMG_0042.tiff")
     XCTAssertFalse(vm.showsQualityControl)
 
     vm.format = .png
@@ -436,10 +436,10 @@ final class ExportPanelVMTests: XCTestCase {
 
     await vm.stageForSharing(session: session, in: directory)
     let firstURL = try XCTUnwrap(vm.stagedFile?.url)
-    XCTAssertEqual(firstURL.lastPathComponent, "DSC_0200.dng.jpg")
+    XCTAssertEqual(firstURL.lastPathComponent, "DSC_0200.jpg")
     vm.finishSharing(completed: false)
 
     XCTAssertFalse(FileManager.default.fileExists(atPath: firstURL.path))
-    XCTAssertEqual(vm.outputFileName(for: session.asset, in: directory), "DSC_0200.dng.jpg")
+    XCTAssertEqual(vm.outputFileName(for: session.asset, in: directory), "DSC_0200.jpg")
   }
 }

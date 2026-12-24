@@ -37,7 +37,7 @@
       await vm.begin(assets: [first, second], in: directory).value
 
       let staged = try XCTUnwrap(vm.stagedBatch)
-      XCTAssertEqual(staged.files.map(\.lastPathComponent), ["Same.dng.png", "Same.dng-2.png"])
+      XCTAssertEqual(staged.files.map(\.lastPathComponent), ["Same.png", "Same-2.png"])
       XCTAssertEqual(try Data(contentsOf: staged.files[0]), Data(first.id.uuidString.utf8))
       XCTAssertEqual(try Data(contentsOf: staged.files[1]), Data(second.id.uuidString.utf8))
       XCTAssertEqual(vm.completedCount, 2)

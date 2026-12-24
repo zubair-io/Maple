@@ -192,7 +192,7 @@ public struct MapleExporter: Sendable {
     {
       let panel = NSSavePanel()
       panel.title = "Export"
-      panel.nameFieldStringValue = "\(session.asset.displayName).\(options.format.fileExtension)"
+      panel.nameFieldStringValue = "\(session.asset.exportStem).\(options.format.fileExtension)"
       panel.allowedFileTypes = [options.format.fileExtension]
       guard panel.runModal() == .OK, let url = panel.url else { return }
 

@@ -137,7 +137,7 @@ final class ExportPanelVM {
     // PhotoKit uses its slash-bearing localIdentifier as the display name
     // until the original filename is looked up. Keep that identity in the
     // name, but never let it create subdirectories in the staging location.
-    let safeName = asset.displayName
+    let safeName = asset.exportStem
       .components(separatedBy: CharacterSet(charactersIn: "/\\:"))
       .joined(separator: "_")
       .trimmingCharacters(in: .whitespacesAndNewlines)
