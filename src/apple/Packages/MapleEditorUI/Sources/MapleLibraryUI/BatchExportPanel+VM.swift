@@ -163,7 +163,7 @@
     private static func uniqueFileName(
       for asset: AssetRef, format: ExportFileFormat, usedNames: inout Set<String>
     ) -> String {
-      let safeStem = asset.displayName
+      let safeStem = asset.exportStem
         .replacingOccurrences(of: "/", with: "_")
         .replacingOccurrences(of: ":", with: "_")
         .replacingOccurrences(of: "\\", with: "_")
