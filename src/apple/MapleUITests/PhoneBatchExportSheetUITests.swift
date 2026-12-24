@@ -29,11 +29,11 @@ import XCTest
       let select = app.buttons["multi-select-toggle"]
       XCTAssertTrue(select.waitForExistence(timeout: 10))
       select.tap()
-      XCTAssertTrue(app.otherElements["phone-selection-bar"].waitForExistence(timeout: 5))
+      XCTAssertTrue(app.otherElements["selection-bar"].waitForExistence(timeout: 5))
       for tile in tiles.prefix(3) { tile.tap() }
-      XCTAssertTrue(app.staticTexts["phone-selection-count"].label.contains("3"))
+      XCTAssertTrue(app.staticTexts["selection-count"].label.contains("3"))
 
-      app.buttons["phone-selection-export"].tap()
+      app.buttons["selection-export"].tap()
       XCTAssertTrue(app.navigationBars["Export Photos"].waitForExistence(timeout: 5))
       let summary = app.descendants(matching: .any)
         .matching(NSPredicate(format: "label == %@", "3 photos")).firstMatch

@@ -10,6 +10,7 @@ struct BrowseNoMatch: View {
   let placeName: String
   let readMetadata: (@MainActor @Sendable (AssetRef) async throws -> GridFilterMetadata)?
   let reload: (URL) -> Void
+  @Environment(\.browseStyle) private var style
 
   var body: some View {
     let query = Text(vm.query).font(MuiTokens.transitFont(TransitTokens.Typography.value))
@@ -23,7 +24,11 @@ struct BrowseNoMatch: View {
       )
       .font(MuiTokens.transitFont(TransitTokens.Typography.body))
       .foregroundStyle(MuiTokens.textMain.opacity(TransitTokens.ink2))
-      HStack(spacing: TransitTokens.space[1]) {
+      let row =
+        style == .phone
+        ? AnyLayout(FlowLayout(spacing: TransitTokens.space[1]))
+        : AnyLayout(HStackLayout(spacing: TransitTokens.space[1]))
+      row {
         ForEach(vm.widerSearchScopes, id: \.scope) { wider in
           Button {
             vm.chooseSearchScope(wider.scope).map(reload)
@@ -57,7 +62,7 @@ struct BrowseNoMatch: View {
       .padding(.top, TransitTokens.space[2])
     }
     .frame(maxWidth: 560, alignment: .leading)
-    .padding(.horizontal, TransitTokens.space[5])
+    .padding(.horizontal, style.margin)
     .padding(.top, TransitTokens.space[6])
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .accessibilityElement(children: .contain)

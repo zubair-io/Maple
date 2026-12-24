@@ -1,6 +1,6 @@
 // BatchMetadataSheet.swift — top-level sheet for the Batch Metadata editor.
 // Presented as a modal sheet from AppShell when the user taps "Edit Metadata…"
-// in the PanoSelectionBar. Hosts the two content sections + toolbar.
+// in the selecting bar or More. Hosts the two content sections + toolbar.
 //
 // Ticket #1629 / epic #1575.
 

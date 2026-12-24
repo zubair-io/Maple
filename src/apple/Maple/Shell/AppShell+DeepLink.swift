@@ -56,7 +56,6 @@ extension AppShell {
   @MainActor
   private func navigateToImage(id: String) {
     dismissAnyActiveSheet()
-    switchToLibraryTab()
 
     Task { @MainActor in
       await resolveAndOpenImage(id: id)
@@ -113,7 +112,6 @@ extension AppShell {
   private func navigateToSource(id: String) {
     deepLinkLog.info("deep-link source id=\(id, privacy: .private)")
     dismissAnyActiveSheet()
-    switchToLibraryTab()
 
     // 1. PhotoKit Filters
     if let filter = resolvePhotoKitFilter(id: id) {
@@ -168,14 +166,5 @@ extension AppShell {
   @MainActor
   private func dismissAnyActiveSheet() {
     dismissAllTransientUI()
-  }
-
-  /// Flip the phone tab shell to the Library tab. No-op on Mac/iPad
-  /// (those shells don't use the tab @AppStorage key). The key is
-  /// `cm.tab.shell` — same one `PhoneTabShell` reads via
-  /// `@AppStorage`. SwiftUI propagates the change automatically.
-  @MainActor
-  private func switchToLibraryTab() {
-    UserDefaults.standard.set("library", forKey: "cm.tab.shell")
   }
 }

@@ -14,7 +14,10 @@ import XCTest
       app.launch()
       defer { app.terminate() }
 
-      let settings = app.buttons["Settings"]
+      let more = app.buttons["browse-more-menu"]
+      XCTAssertTrue(more.waitForExistence(timeout: 15))
+      more.tap()
+      let settings = app.buttons["browse-view-settings"]
       XCTAssertTrue(settings.waitForExistence(timeout: 15))
       settings.tap()
       let sources = app.buttons["settings.tab.sources"]

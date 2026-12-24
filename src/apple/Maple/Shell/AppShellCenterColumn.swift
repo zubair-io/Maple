@@ -20,10 +20,8 @@ import MapleLibraryUI
 import SwiftUI
 
 struct AppShellCenterColumn: View {
-  /// Layout density signal from AppShell. The iPhone shell renders the
-  /// responsive S2 `LibraryGrid`; iPad / Mac keep the mature
-  /// `BrowseGrid` (folders, error banner, keyboard shortcuts) to avoid
-  /// regressing desktop behaviour in this PR.
+  /// A narrow iPad window has the `.phone` layout and shows `LibraryGrid`;
+  /// everything else, the iPhone included, shows `BrowseGrid`.
   @Environment(\.mapleLayout) private var layout
 
   /// True iff an image is open (either the Fast Preview surface or the S5
@@ -59,12 +57,8 @@ struct AppShellCenterColumn: View {
   // Center-column callbacks — forward into AppShell action methods.
   let onGrantPhotosAccess: () -> Void
   let onNavigateFolder: (URL) -> Void
-  /// iPhone only: live window-space frame of the Library grid's selected
-  /// tile, for the Preview hero (`PhoneLibraryView`).
-  var onSelectedTileFrameChange: ((CGRect) -> Void)? = nil
-  /// iPhone only: the photo whose tile is blanked while the Preview hero
-  /// carries it.
-  var hiddenTileID: AssetRef.ID? = nil
+  /// iPhone only: how a tile opens into the Preview hero (`PhoneLibraryView`).
+  var phone: BrowsePhoneHooks? = nil
   /// Security-scope bookmark for the currently-browsed local folder,
   /// forwarded to `BrowseGrid`'s folder tiles as drop targets (#2779).
   /// `nil` outside a local-folder browse (PhotoKit/SMB) — see
@@ -74,10 +68,6 @@ struct AppShellCenterColumn: View {
   /// disables it (e.g. previews).
   var onDropAssetsOnFolder: ((URL, Data, Set<AssetRef.ID>?, Bool) -> Void)? = nil
   let onOpenEditor: (AssetRef) -> Void
-  /// iPhone only: a Library tile tap with the tile's window-space frame,
-  /// for the Preview hero to grow out of. Mac / iPad surfaces keep
-  /// `onOpenEditor`.
-  var onOpenTile: (AssetRef, CGRect) -> Void = { _, _ in }
   let onPrimeSession: (AssetRef) async -> Void
   let onPrimeVisibleCell: (AssetRef) async -> Void
   let onReadGridFilterMetadata: @MainActor @Sendable (AssetRef) async throws -> GridFilterMetadata
@@ -193,32 +183,18 @@ struct AppShellCenterColumn: View {
         }
       }
     } else {
-      // Responsive-program S2 (#623): on phone, the Library tab
-      // renders the new responsive 3-col edge-bleed grid with
-      // filter chips. iPad / Mac keep BrowseGrid for now to
-      // preserve folder navigation, the error banner, and the
-      // existing keyboard-cull shortcuts. The two share the
-      // `LibraryCell` thumbnail component so visual chrome stays
-      // consistent. A follow-up will unify the tablet / desktop
-      // paths onto `LibraryGrid`.
       #if os(iOS)
-        if layout == .phone {
+        if layout == .phone, phone == nil {
           LibraryGrid(
             vm: browseVM,
             sessions: $sessions,
             sessionBuffer: sessionBuffer,
             displayMode: $browseDisplayMode,
-            onOpenEditor: onOpenTile,
+            onOpenEditor: { asset, _ in onOpenEditor(asset) },
             onPrimeVisibleCell: onPrimeVisibleCell,
             onReadGridFilterMetadata: onReadGridFilterMetadata,
             onNavigateFolder: onNavigateFolder,
-            // #2924: the phone branch used to drop this on the
-            // floor, leaving the Photos permission panel with a
-            // dead Connect button (and, before the empty state
-            // itself landed, no panel at all).
             onGrantPhotosAccess: onGrantPhotosAccess,
-            onSelectedFrameChange: onSelectedTileFrameChange,
-            hiddenTileID: hiddenTileID,
             onMergePanorama: onMergePanorama,
             onEditMetadata: onEditMetadata,
             onBatchRename: onBatchRename,
@@ -228,49 +204,37 @@ struct AppShellCenterColumn: View {
             clipboard: clipboard
           )
         } else {
-          BrowseGrid(
-            vm: browseVM,
-            sessions: $sessions,
-            sessionBuffer: sessionBuffer,
-            displayMode: $browseDisplayMode,
-            onGrantPhotosAccess: onGrantPhotosAccess,
-            onNavigateFolder: onNavigateFolder,
-            currentRootBookmark: currentRootBookmark,
-            onDropAssetsOnFolder: onDropAssetsOnFolder,
-            onOpenEditor: onOpenEditor,
-            onPrimeVisibleCell: onPrimeVisibleCell,
-            onReadGridFilterMetadata: onReadGridFilterMetadata,
-            onMergePanorama: onMergePanorama,
-            onEditMetadata: onEditMetadata,
-            onBatchRename: onBatchRename,
-            onExportRecipes: onExportRecipes,
-            header: browseHeader,
-            onTrashAssets: onTrashAssets,
-            clipboard: clipboard
-          )
+          browseGrid
         }
       #else
-        BrowseGrid(
-          vm: browseVM,
-          sessions: $sessions,
-          sessionBuffer: sessionBuffer,
-          displayMode: $browseDisplayMode,
-          onGrantPhotosAccess: onGrantPhotosAccess,
-          onNavigateFolder: onNavigateFolder,
-          currentRootBookmark: currentRootBookmark,
-          onDropAssetsOnFolder: onDropAssetsOnFolder,
-          onOpenEditor: onOpenEditor,
-          onPrimeVisibleCell: onPrimeVisibleCell,
-          onReadGridFilterMetadata: onReadGridFilterMetadata,
-          onMergePanorama: onMergePanorama,
-          onEditMetadata: onEditMetadata,
-          onBatchRename: onBatchRename,
-          onExportRecipes: onExportRecipes,
-          header: browseHeader,
-          onTrashAssets: onTrashAssets,
-          clipboard: clipboard
-        )
+        browseGrid
       #endif
     }
+  }
+
+  private var browseGrid: some View {
+    BrowseGrid(
+      vm: browseVM,
+      sessions: $sessions,
+      sessionBuffer: sessionBuffer,
+      displayMode: $browseDisplayMode,
+      onGrantPhotosAccess: onGrantPhotosAccess,
+      onNavigateFolder: onNavigateFolder,
+      currentRootBookmark: currentRootBookmark,
+      onDropAssetsOnFolder: onDropAssetsOnFolder,
+      onOpenEditor: onOpenEditor,
+      onPrimeVisibleCell: onPrimeVisibleCell,
+      onReadGridFilterMetadata: onReadGridFilterMetadata,
+      onMergePanorama: onMergePanorama,
+      onEditMetadata: onEditMetadata,
+      onBatchRename: onBatchRename,
+      onExportRecipes: onExportRecipes,
+      onExport: onExport,
+      onMove: onMove,
+      header: browseHeader,
+      phone: phone,
+      onTrashAssets: onTrashAssets,
+      clipboard: clipboard
+    )
   }
 }

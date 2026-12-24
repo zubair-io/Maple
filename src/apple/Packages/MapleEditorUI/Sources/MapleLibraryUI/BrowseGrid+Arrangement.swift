@@ -24,7 +24,7 @@ extension BrowseGrid {
         onLoad: { asset in await onPrimeVisibleCell?(asset) },
         dragPayload: { asset in dragPayload(for: asset, visibleIDs: visibleIDs) },
         contextMenu: cellContextMenu(for:))
-    } else if header != nil, vm.arrangesGrid {
+    } else if header != nil, vm.arrangesGrid, !isPhone || vm.knowsShapes {
       JustifiedPhotoGrid(
         vm: vm, sessions: sessions, assets: sectionAssets,
         cells: photoGrid(
@@ -33,9 +33,27 @@ extension BrowseGrid {
           visibleAssets: visibleAssets, visibleIDs: visibleIDs),
         isInspecting: isInspecting)
     } else {
-      photoGrid(
-        visibleAssets, columns: .responsiveBySizeClass, displayMode: resolvedDisplayMode,
+      #if os(iOS)
+        let columns: ColumnStrategy =
+          isPhone
+          ? .fixed(
+            LibraryGridZoom.validatedColumns(storedColumns), spacing: LibraryGridZoom.spacing)
+          : .responsiveBySizeClass
+      #else
+        let columns = ColumnStrategy.responsiveBySizeClass
+      #endif
+      let cells = photoGrid(
+        visibleAssets, columns: columns, displayMode: resolvedDisplayMode,
         visibleAssets: visibleAssets, visibleIDs: visibleIDs)
+      #if os(iOS)
+        if isPhone {
+          ColumnPinchCells(pinch: pinch, storedColumns: $storedColumns, cells: cells)
+        } else {
+          cells
+        }
+      #else
+        cells
+      #endif
     }
   }
 
@@ -158,14 +176,20 @@ extension BrowseGrid {
       // restores grid order once in `performAssetDrop`.
       dragPayload: { asset in
         #if os(iOS)
-          guard asset.thumbnailProvenance != .photoKit, !(vm.currentSource is PhotoKitSource)
+          guard !isPhone, asset.thumbnailProvenance != .photoKit,
+            !(vm.currentSource is PhotoKitSource)
           else { return nil }
         #endif
         return dragPayload(for: asset, visibleIDs: visibleIDs)
       },
       contextMenuItems: { (asset: AssetRef) in cellContextMenu(for: asset) },
       renameOverlay: { asset in AnyView(GridCellRenameCaption(asset: asset)) },
-      onTap: { asset, _ in
+      onSelectedFrameChange: phone?.onSelectedFrameChange,
+      isHidden: phone?.hiddenTileID.map { hidden in { $0.id == hidden } },
+      onTap: { asset, frame in
+        #if os(iOS)
+          if let phone { return tapPhoneTile(asset, frame: frame, phone: phone) }
+        #endif
         if vm.isSelecting {
           #if os(macOS)
             if (NSApp.currentEvent?.modifierFlags ?? NSEvent.modifierFlags).contains(.shift) {

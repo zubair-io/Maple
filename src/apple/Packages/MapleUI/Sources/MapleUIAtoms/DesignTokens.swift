@@ -211,8 +211,11 @@ public enum MuiTokens {
     }
 
     /// A Transit type role in the app's bundled Lato faces. JetBrains Mono
-    /// is not bundled, so `value` uses the system monospaced face.
-    public static func transitFont(_ role: TransitTokens.TypeRole) -> Font {
+    /// is not bundled, so `value` uses the system monospaced face. It grows
+    /// with Dynamic Type as `textStyle` does.
+    public static func transitFont(
+        _ role: TransitTokens.TypeRole, relativeTo textStyle: Font.TextStyle = .body
+    ) -> Font {
         guard role.family == "Lato" else {
             return .system(size: role.size, weight: .medium, design: .monospaced)
         }
@@ -222,6 +225,6 @@ public enum MuiTokens {
         case ..<800: "Lato-Bold"
         default: "Lato-Black"
         }
-        return .custom(face, size: role.size)
+        return .custom(face, size: role.size, relativeTo: textStyle)
     }
 }

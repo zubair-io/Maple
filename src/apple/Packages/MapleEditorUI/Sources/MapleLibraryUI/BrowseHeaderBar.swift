@@ -7,7 +7,14 @@ import SwiftUI
 /// What the Browse head and path line show and do (#5435, #6791). Built by
 /// `AppShell`, which owns the sidebar visibility and Settings state.
 public struct BrowseHeaderModel {
+  /// `phone` stacks the head, starts photos small, and keeps the path line to
+  /// one short line; `pane` is the Mac's and iPad's.
+  public enum Style: Sendable {
+    case pane, phone
+  }
+
   let title: String
+  let style: Style
   /// The grid's fill or fit toggle; nil for a screen with no grid.
   let displayMode: Binding<GridDisplayMode>?
   /// Opens the parent folder; nil at a source's root.
@@ -25,9 +32,12 @@ public struct BrowseHeaderModel {
   /// Makes a folder of the given name inside the open one; nil leaves
   /// More's row out.
   let onNewFolder: ((URL, String) -> Void)?
+  /// Goes back to a folder above the open one; nil opens it as any folder.
+  let onOpenAncestor: ((URL) -> Void)?
 
   public init(
     title: String,
+    style: Style = .pane,
     displayMode: Binding<GridDisplayMode>?,
     onBack: (() -> Void)?,
     isSidebarVisible: Bool,
@@ -35,9 +45,11 @@ public struct BrowseHeaderModel {
     onSettings: (() -> Void)?,
     onToggleSidebar: (() -> Void)?,
     onAddFolder: (() -> Void)? = nil,
-    onNewFolder: ((URL, String) -> Void)? = nil
+    onNewFolder: ((URL, String) -> Void)? = nil,
+    onOpenAncestor: ((URL) -> Void)? = nil
   ) {
     self.title = title
+    self.style = style
     self.displayMode = displayMode
     self.onBack = onBack
     self.isSidebarVisible = isSidebarVisible
@@ -46,6 +58,7 @@ public struct BrowseHeaderModel {
     self.onToggleSidebar = onToggleSidebar
     self.onAddFolder = onAddFolder
     self.onNewFolder = onNewFolder
+    self.onOpenAncestor = onOpenAncestor
   }
 
   /// Whether the trailing group has any button to show, so an empty glass
@@ -53,6 +66,18 @@ public struct BrowseHeaderModel {
   var hasTrailingControls: Bool {
     displayMode != nil || onSearch != nil || onSettings != nil
   }
+}
+
+extension BrowseHeaderModel.Style {
+  /// The space either side of everything on the folder screen.
+  var margin: CGFloat {
+    self == .phone ? TransitTokens.space[3] + TransitTokens.space[0] : BrowseHead.margin
+  }
+}
+
+extension EnvironmentValues {
+  /// How the folder screen around a view is laid out.
+  @Entry var browseStyle: BrowseHeaderModel.Style = .pane
 }
 
 /// The iPad header over a host's own screen: the sidebar toggle, the back

@@ -3,21 +3,10 @@
 //
 // Spec: docs/design/responsive-program/s2-library-grid.md.
 //
-// Pinch-to-resize (Photos-style): the grid sits in one of a few column
-// tiers (`LibraryGridZoom.columnTiers`, persisted under
-// `cm.library.gridColumns`). A pinch moves continuously between tiers — the
-// cells grow or shrink and re-flow under the fingers, the photo under the
-// pinch stays put, a tick fires as the nearest tier changes, and release
-// springs to the nearest tier. A `LazyVGrid` cannot be re-laid out
-// continuously, so for the duration of a pinch the lazy grid is hidden and
-// the visible slice of cells is drawn by `InterpolatedGridLayout`, whose
-// per-cell frames blend between the two tiers the pinch is between. When
-// the spring settles, the lazy grid switches to that tier and the scroll
-// offset is shifted by exactly what the focal photo moved, so swapping the
-// overlay out is invisible.
+// Pinch-to-resize lives in ColumnPinch.swift.
 //
 // Preview hand-off: a tap reports the tile's frame and the `PreviewHero`
-// grows the photo out of it (see `PhoneTabShell`); paging in Preview moves
+// grows the photo out of it (see `PhoneShell`); paging in Preview moves
 // `vm.selectedID`, and the grid scrolls that photo's tile into view while
 // it is covered and reports its frame, so a close always has a live tile
 // to shrink back into.
@@ -71,30 +60,13 @@
 
     /// Persisted column tier. Read through `columns` so a stale value from
     /// an older tier list can never produce an unknown layout.
-    @AppStorage("cm.library.gridColumns") private var storedColumns = LibraryGridZoom.defaultColumns
+    @AppStorage(ColumnPinch.storageKey) private var storedColumns = LibraryGridZoom.defaultColumns
     private var columns: Int { LibraryGridZoom.validatedColumns(storedColumns) }
 
-    /// The live pinch, if one is in progress (or springing to rest).
-    @State private var pinch: PinchSession?
-    /// Flips back to false when the magnify gesture ends OR is cancelled by
-    /// the system — `onEnded` alone never fires for a cancellation, which
-    /// would leave the overlay up for good.
-    @GestureState private var isMagnifying = false
-    @State private var scrollPosition = ScrollPosition()
-    /// Scroll geometry the pinch reads on demand. A reference type on
-    /// purpose: it is written every scroll frame, and a value in `@State`
-    /// would re-render the whole grid on each one.
-    @State private var scroll = ScrollGeometryBox()
+    @State private var pinch = ColumnPinch()
     /// The id the grid itself just tapped, so the selection change that tap
     /// produces is not mistaken for Preview paging (which scrolls the grid).
     @State private var lastTappedID: AssetRef.ID?
-
-    private static let scrollSpace = "library-grid-scroll"
-    /// Release spring: quick enough to read as a snap, soft enough that a
-    /// re-flow of every visible cell never overshoots into the next tier.
-    private static let settleSpring = Animation.spring(response: 0.42, dampingFraction: 0.86)
-    /// A hand-back shift smaller than this is sub-pixel: not worth a scroll.
-    private static let minimumShift: CGFloat = 0.5
 
     /// Mirrors `BrowseGrid.isEmpty` — the empty state takes over only when
     /// the source yields neither images nor sub-folders.
@@ -115,7 +87,9 @@
       displayMode: Binding<GridDisplayMode>,
       onOpenEditor: @escaping (AssetRef, CGRect) -> Void,
       onPrimeVisibleCell: @escaping (AssetRef) async -> Void,
-      onReadGridFilterMetadata: (@MainActor @Sendable (AssetRef) async throws -> GridFilterMetadata)? = nil,
+      onReadGridFilterMetadata: (
+        @MainActor @Sendable (AssetRef) async throws -> GridFilterMetadata
+      )? = nil,
       onNavigateFolder: @escaping (URL) -> Void,
       onGrantPhotosAccess: (() -> Void)? = nil,
       onSelectedFrameChange: ((CGRect) -> Void)? = nil,
@@ -201,7 +175,12 @@
           vm: vm, displayedAssets: visibleAssets, clipboard: clipboard,
           onMergePanorama: onMergePanorama, onEditMetadata: onEditMetadata,
           onBatchRename: onBatchRename, onTrashAssets: onTrashAssets,
-          onExport: onExport, onMove: onMove
+          onExport: onExport, onMove: onMove,
+          onEditCulling: { photos, edit in
+            await SelectionCulling.apply(
+              edit, to: photos, session: { sessions[$0] ?? sessionBuffer.session(for: $0) },
+              prime: onPrimeVisibleCell)
+          }
         )
       }
       .accessibilityElement(children: .contain)
@@ -236,75 +215,49 @@
               .allowsHitTesting(!vm.isSelecting)
               .accessibilityHidden(vm.isSelecting)
             }
-            PhotoGrid(
-              data: visibleAssets,
-              columns: .fixed(columns, spacing: LibraryGridZoom.spacing),
-              provider: provider,
-              displayMode: displayMode,
-              selection: vm.isSelecting
-                ? vm.selectedIDs : (vm.selectedID.map { Set([$0]) } ?? []),
-              onAppearItem: { asset in
-                Task { await vm.loadMorePhotoKitIfNeeded(appearing: asset.id) }
-              },
-              onLoadItem: { asset in await onPrimeVisibleCell(asset) },
-              multiSelectChecked: vm.isSelecting
-                ? { asset in vm.selectedIDs.contains(asset.id) } : nil,
-              onSelectedFrameChange: onSelectedFrameChange,
-              isHidden: { $0.id == hiddenTileID },
-              onTap: { asset, frame in
-                if vm.isSelecting {
+            ColumnPinchCells(
+              pinch: pinch, storedColumns: $storedColumns,
+              cells: PhotoGrid(
+                data: visibleAssets,
+                columns: .fixed(columns, spacing: LibraryGridZoom.spacing),
+                provider: provider,
+                displayMode: displayMode,
+                selection: vm.isSelecting
+                  ? vm.selectedIDs : (vm.selectedID.map { Set([$0]) } ?? []),
+                onAppearItem: { asset in
+                  Task { await vm.loadMorePhotoKitIfNeeded(appearing: asset.id) }
+                },
+                onLoadItem: { asset in await onPrimeVisibleCell(asset) },
+                multiSelectChecked: vm.isSelecting
+                  ? { asset in vm.selectedIDs.contains(asset.id) } : nil,
+                onSelectedFrameChange: onSelectedFrameChange,
+                isHidden: { $0.id == hiddenTileID },
+                onTap: { asset, frame in
+                  if vm.isSelecting {
+                    lastTappedID = asset.id
+                    vm.selectedID = asset.id
+                    vm.toggleSelected(asset.id)
+                    return
+                  }
                   lastTappedID = asset.id
                   vm.selectedID = asset.id
-                  vm.toggleSelected(asset.id)
-                  return
-                }
-                lastTappedID = asset.id
-                vm.selectedID = asset.id
-                #if canImport(UIKit)
-                  UISelectionFeedbackGenerator().selectionChanged()
-                #endif
-                if !hostSlots.hostOpens(asset) { onOpenEditor(asset, frame) }
-              },
-              makeItem: makeItem
+                  #if canImport(UIKit)
+                    UISelectionFeedbackGenerator().selectionChanged()
+                  #endif
+                  if !hostSlots.hostOpens(asset) { onOpenEditor(asset, frame) }
+                },
+                makeItem: makeItem
+              )
             )
-            // While a pinch is live the lazy grid keeps the scroll
-            // content's size but the overlay does the drawing — and
-            // it must neither take taps (its cells sit at the old
-            // tier's positions) nor speak to VoiceOver twice.
-            .opacity(pinch == nil ? 1 : 0)
-            .allowsHitTesting(pinch == nil)
-            .accessibilityHidden(pinch != nil)
-            .overlay(alignment: .topLeading) {
-              if let pinch {
-                pinchOverlay(pinch, assets: visibleAssets)
-              }
-            }
-            .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .named(Self.scrollSpace)) }) {
-              frame in
-              scroll.gridFrame = frame
-              // Drop stale overlay geometry after rotation or resize.
-              if let pinch, abs(frame.width - pinch.width) > 0.5 {
-                abandonPinch(pinch)
-              }
-            }
           }
           .padding(LibraryGridZoom.spacing)
-          .padding(.bottom, vm.isSelecting ? 112 : 0)
+          .padding(.bottom, vm.isSelecting ? SelectionBar.clearance : 0)
         }
-        .coordinateSpace(.named(Self.scrollSpace))
-        .scrollPosition($scrollPosition)
-        .onChange(of: vm.listingGeneration) { scrollPosition.scrollTo(edge: .top) }
-        .onScrollGeometryChange(for: ScrollGeometry.self, of: { $0 }) { _, geometry in
-          scroll.geometry = geometry
-        }
-        .simultaneousGesture(magnifyGesture)
-        .onChange(of: isMagnifying) { _, active in
-          // The system cancelled the pinch (a phone call, a system
-          // gesture): settle from the last value we saw.
-          if !active, let pinch, !pinch.isSettling {
-            settlePinch(magnification: pinch.lastMagnification)
-          }
-        }
+        .modifier(
+          ColumnPinchScroll(
+            pinch: pinch, storedColumns: $storedColumns, count: visibleAssets.count)
+        )
+        .onChange(of: vm.listingGeneration) { pinch.scrollPosition.scrollTo(edge: .top) }
         .onChange(of: vm.selectedID) { _, newID in
           guard let newID else { return }
           if newID == lastTappedID {
@@ -325,197 +278,6 @@
     // `currentSource` is unobserved; a copy taken by the parent is stale when a share connects.
     private func makeItem(_ asset: AssetRef) -> PhotoGridItem {
       PhotoGridItem(local: asset, source: vm.currentSource, overlays: overlays(for: asset))
-    }
-
-    // MARK: - Pinch-to-resize
-
-    private var magnifyGesture: some Gesture {
-      MagnifyGesture(minimumScaleDelta: 0.01)
-        .updating($isMagnifying) { _, state, _ in state = true }
-        .onChanged { value in
-          // Finish the old spring before reading live geometry for a new pinch.
-          if let settling = pinch, settling.isSettling {
-            swapPinchOut(settling, columns: settling.interpolation.settledColumns)
-            return
-          }
-          if pinch == nil {
-            beginPinch(at: value.startLocation)
-          }
-          updatePinch(magnification: value.magnification)
-        }
-        .onEnded { value in
-          settlePinch(magnification: value.magnification)
-        }
-    }
-
-    private func beginPinch(at startLocation: CGPoint) {
-      let frame = scroll.gridFrame
-      let assets = displayedAssets
-      guard frame.width > 0, !assets.isEmpty else { return }
-      let geometry = LibraryGridZoom.Geometry(width: frame.width, count: assets.count)
-      // The finger's point in grid coordinates, and the photo under it.
-      let focal = CGPoint(x: startLocation.x - frame.minX, y: startLocation.y - frame.minY)
-      guard let cell = geometry.focalCell(at: focal, columns: columns) else { return }
-      // Draw cells within two viewports of the focal photo at each tier.
-      guard
-        let slice = geometry.overlaySlice(
-          focalIndex: cell.index, focalFraction: cell.fraction,
-          reach: 2 * scroll.geometry.containerSize.height)
-      else { return }
-      let interpolation = LibraryGridZoom.interpolation(
-        baseColumns: columns, magnification: 1, width: frame.width)
-      pinch = PinchSession(
-        baseColumns: columns,
-        geometry: geometry,
-        focalIndex: cell.index,
-        focalFraction: cell.fraction,
-        focalPoint: focal,
-        slice: slice,
-        interpolation: interpolation,
-        nearestColumns: columns,
-        lastMagnification: 1,
-        isSettling: false,
-        scrollRoom: scroll.room(
-          geometry: geometry, baseColumns: columns, targetColumns: interpolation.to)
-      )
-    }
-
-    private func updatePinch(magnification: CGFloat) {
-      guard var session = pinch, !session.isSettling else { return }
-      session.lastMagnification = magnification
-      session.interpolation = LibraryGridZoom.interpolation(
-        baseColumns: session.baseColumns, magnification: magnification, width: session.width)
-      session.scrollRoom = scroll.room(
-        geometry: session.geometry, baseColumns: session.baseColumns,
-        targetColumns: session.interpolation.to)
-      let nearest = LibraryGridZoom.nearestColumns(
-        cellWidth: LibraryGridZoom.cellSize(columns: session.baseColumns, width: session.width)
-          * magnification,
-        width: session.width)
-      if nearest != session.nearestColumns {
-        session.nearestColumns = nearest
-        #if canImport(UIKit)
-          UISelectionFeedbackGenerator().selectionChanged()
-        #endif
-      }
-      // Gesture-driven: no implicit animation, the fingers are the clock.
-      var transaction = Transaction()
-      transaction.disablesAnimations = true
-      withTransaction(transaction) { pinch = session }
-    }
-
-    private func settlePinch(magnification: CGFloat) {
-      guard var session = pinch, !session.isSettling else { return }
-      session.lastMagnification = magnification
-      let live = LibraryGridZoom.interpolation(
-        baseColumns: session.baseColumns, magnification: magnification, width: session.width)
-      let target = live.settledColumns
-      session.isSettling = true
-      // Spring the blend to the chosen tier (and any rubber-band back to
-      // rest). `Interpolation` keeps `from`/`to` fixed for the spring;
-      // only `progress`/`overscale` move — `InterpolatedGridLayout` and the
-      // overlay's offset both animate from those.
-      let rest = LibraryGridZoom.Interpolation(
-        from: live.from, to: live.to, progress: target == live.to && live.to != live.from ? 1 : 0,
-        overscale: 1)
-      var start = session
-      start.interpolation = live
-      var end = session
-      end.interpolation = rest
-      var snap = Transaction()
-      snap.disablesAnimations = true
-      withTransaction(snap) { pinch = start }
-      withAnimation(Self.settleSpring, completionCriteria: .logicallyComplete) {
-        pinch = end
-      } completion: {
-        swapPinchOut(end, columns: target)
-      }
-      #if canImport(UIKit)
-        if target != session.baseColumns {
-          UIImpactFeedbackGenerator(style: .light).impactOccurred()
-        }
-      #endif
-    }
-
-    /// Hand drawing back to the lazy grid at the settled tier. The grid's
-    /// focal photo moves to its place in the new tier; shifting the scroll
-    /// offset by that same amount puts it exactly where the overlay was
-    /// showing it, so the swap is invisible. All in one non-animated
-    /// transaction so the relayout and the scroll land on the same frame.
-    private func swapPinchOut(_ session: PinchSession, columns target: Int) {
-      guard pinch?.isSettling == true else { return }
-      // The overlay is showing the focal photo `shift` points below where
-      // the lazy grid will lay it out; scrolling up by that much puts the
-      // real tile exactly there. (`shift` is already clamped to the room
-      // the scroll view has, so this never asks for an offset it cannot
-      // reach and then jumps.)
-      let shift = session.overlayShift(at: session.interpolation)
-      var transaction = Transaction()
-      transaction.disablesAnimations = true
-      withTransaction(transaction) {
-        storedColumns = target
-        if abs(shift) > Self.minimumShift {
-          scrollPosition.scrollTo(y: scroll.geometry.contentOffset.y - shift)
-        }
-        pinch = nil
-      }
-    }
-
-    /// Drop the overlay without a hand-back shift (the geometry it was
-    /// computed against is gone): the lazy grid lays out at the tier the
-    /// pinch was heading for.
-    private func abandonPinch(_ session: PinchSession) {
-      var transaction = Transaction()
-      transaction.disablesAnimations = true
-      withTransaction(transaction) {
-        storedColumns = session.interpolation.settledColumns
-        pinch = nil
-      }
-    }
-
-    @ViewBuilder
-    private func pinchOverlay(_ session: PinchSession, assets: [AssetRef]) -> some View {
-      let interpolation = session.interpolation
-      let focalNow = session.focalPoint(at: interpolation)
-      let baseHeight = session.geometry.gridHeight(columns: session.baseColumns)
-      // Clamped: a PhotoKit page can land (or a folder reload shrink the
-      // list) while the pinch is live. The layout's first index is the
-      // clamped one so the cells it lays out are the ones iterated.
-      let slice = session.slice.clamped(to: assets.indices)
-      InterpolatedGridLayout(
-        geometry: session.geometry,
-        from: interpolation.from,
-        to: interpolation.to,
-        progress: interpolation.progress,
-        firstIndex: slice.lowerBound
-      ) {
-        ForEach(Array(assets[slice])) { asset in
-          PhotoThumbnailCell(
-            item: makeItem(asset),
-            provider: provider,
-            displayMode: displayMode,
-            isSelected: vm.isSelecting
-              ? vm.selectedIDs.contains(asset.id) : vm.selectedID == asset.id,
-            multiSelectChecked: vm.isSelecting
-              ? vm.selectedIDs.contains(asset.id) : nil,
-            onTap: { _ in }
-          )
-        }
-      }
-      .frame(width: session.width, height: baseHeight, alignment: .topLeading)
-      // Rubber-band past the end tiers: scale about the focal photo.
-      .scaleEffect(
-        interpolation.overscale,
-        anchor: UnitPoint(x: focalNow.x / session.width, y: focalNow.y / max(1, baseHeight))
-      )
-      // Keep the focal photo under the fingers as the tiers re-flow: the
-      // overlay slides by exactly what that photo moved — within the room
-      // the scroll view will have at the target tier, so the hand-back to
-      // the lazy grid can always reproduce it (at the very top of the grid
-      // the photo drifts instead, as it does in Photos).
-      .offset(y: session.overlayShift(at: interpolation))
-      .allowsHitTesting(false)
-      .accessibilityHidden(true)
     }
 
     // MARK: - Overlay derivation

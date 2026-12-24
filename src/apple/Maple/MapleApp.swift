@@ -1,12 +1,12 @@
 // MapleApp.swift — Entry point: SwiftUI App with three-column shell.
 //
 // Mac/iPad: NavigationSplitView (AppShell).
-// iPhone: TabView collapse in AppShell.
+// iPhone: one stack of folder screens (PhoneShell).
 
 import CoreText
-import MapleLibraryUI
-import MapleEditorUI
 import MapleCore
+import MapleEditorUI
+import MapleLibraryUI
 import MapleUI
 import SwiftUI
 
@@ -40,11 +40,6 @@ struct MapleApp: App {
     // 2.0 is the default since the M2 flip). See Auto1Flag's module doc
     // for why `open -n` needs the launch-argument form.
     Auto1Flag.propagateToProcessEnvironmentIfNeeded()
-    #if os(iOS)
-      // The phone opens on Library every launch (#4433). `cm.tab.shell` only
-      // carries in-session switches, which arrive after this runs.
-      UserDefaults.standard.set("library", forKey: "cm.tab.shell")
-    #endif
     #if os(macOS)
       AgentBridgeController.shared.syncWithPreference()
       // #6209: copies a crashed run staged for the clipboard go as the model is created.

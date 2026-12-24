@@ -2,7 +2,7 @@
 // (Fast Preview epic §1/§4).
 //
 // Sibling of `EditorDestination`. On the Library tab it is drawn by the
-// `PreviewHero` overlay (`PhoneTabShell`) with the grid live beneath. It
+// `PreviewHero` overlay (`PhoneShell`) with the grid live beneath. It
 // hands the current-folder asset list, the browse source, and the session
 // cache to `PreviewView` and wires:
 //   • back / pull-down → `onClose` / `onPullDownCommitted` (the host closes)

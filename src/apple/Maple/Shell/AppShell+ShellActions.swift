@@ -35,17 +35,6 @@ extension AppShell {
   /// `AppShellToolbar.swift`). Kept as a small computed property so each
   /// call site can write `.toolbar { browseToolbarContent }` without
   /// repeating the parameter list.
-  /// True on the iPhone tab-bar shell, where Library / Settings
-  /// live in the bottom tab bar (so the toolbar omits them). Mirrors the
-  /// `MapleShellKind.current` check in `body`. Always false on macOS.
-  private var isCompactShell: Bool {
-    #if os(iOS)
-      return MapleShellKind.current == .phoneTab
-    #else
-      return false
-    #endif
-  }
-
   /// The Mac folder head carries Select and More (#6791).
   private var browseTitleRowOwnsControls: Bool {
     #if os(macOS)
@@ -64,7 +53,6 @@ extension AppShell {
       // Preview §1). Both surfaces also hide the toolbar itself on Mac/iPad
       // to run the photo to the top edge (#5435).
       isEditing: mode == .editing || mode == .preview || browseTitleRowOwnsControls,
-      isCompact: isCompactShell,
       browseDisplayMode: $browseDisplayMode,
       onSettings: { showAppSettings() },
       // M1 multi-select (#1236): show the Select/Done toggle in browse mode only.

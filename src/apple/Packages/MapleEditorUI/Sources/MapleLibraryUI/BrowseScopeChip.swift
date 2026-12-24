@@ -33,7 +33,7 @@ struct BrowseScopeChip: View {
     .accessibilityLabel("Look in: \(BrowseScopeNames.chip(vm.searchScope))")
     .accessibilityHint("Opens a menu")
     .accessibilityIdentifier("browse-scope")
-    .popover(isPresented: $isOpen, arrowEdge: .bottom) {
+    .popover(isPresented: $isOpen, arrowEdge: .underAnchor) {
       BrowseScopeMenu(vm: vm, placeName: placeName) { picked in
         isOpen = false
         vm.chooseSearchScope(picked).map(reload)
@@ -43,6 +43,7 @@ struct BrowseScopeChip: View {
         guard !Task.isCancelled else { return }
         await vm.countSearchScopes(read: readMetadata)
       }
+      .presentationCompactAdaptation(.popover)
     }
   }
 }
@@ -66,6 +67,7 @@ private struct BrowseScopeMenu: View {
     }
     .padding(.vertical, TransitTokens.space[3])
     .frame(minWidth: TransitTokens.space[7] * 4)
+    .scrollsAsMenu()
     .background(MuiTokens.surface)
   }
 

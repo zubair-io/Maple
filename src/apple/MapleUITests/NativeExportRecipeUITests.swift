@@ -66,9 +66,10 @@ import XCTest
       let selectionMode = XCTNSPredicateExpectation(
         predicate: NSPredicate(format: "label == %@", "Stop selecting"), object: select)
       XCTAssertEqual(XCTWaiter.wait(for: [selectionMode], timeout: 5), .completed)
-      app.buttons["Select all images"].click()
-      XCTAssertTrue(app.staticTexts["2 images selected"].exists)
-      app.buttons["pano-selection-bar-export-recipes"].click()
+      app.buttons["browse-more-menu"].click()
+      app.buttons["browse-view-select-all"].click()
+      XCTAssertEqual(app.staticTexts["selection-count"].label, "2 selected")
+      app.buttons["selection-export"].click()
       let captured = app.staticTexts[
         "2 photos; captured edits and sequence numbers stay fixed during retry."]
       XCTAssertTrue(captured.waitForExistence(timeout: 10))

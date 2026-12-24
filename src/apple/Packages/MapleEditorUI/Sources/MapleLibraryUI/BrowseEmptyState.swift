@@ -26,13 +26,14 @@ import SwiftUI
 struct BrowseEmptyState: View {
   let vm: BrowseViewModel
   let onGrantPhotosAccess: (() -> Void)?
+  @Environment(\.browseStyle) private var style
 
   var body: some View {
     if secondaryCase == .sourceHasNoRaws {
       Text("This folder has no photos of its own.")
         .font(MapleTokens.Typography.rowLabel)
         .foregroundStyle(MapleTokens.textMuted)
-        .padding(.horizontal, TransitTokens.space[5])
+        .padding(.horizontal, style.margin)
         .padding(.top, TransitTokens.space[4])
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .accessibilityIdentifier("browse-empty-folder")

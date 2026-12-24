@@ -32,23 +32,9 @@ final class PanoSeamEditorUITests: XCTestCase {
     defer { app.terminate() }
 
     activate(app.buttons["multi-select-toggle"])
-    let phoneSelectAll = app.buttons["phone-select-all"]
-    if phoneSelectAll.exists {
-      activate(phoneSelectAll)
-      activate(app.buttons["phone-selection-more"])
-      activate(app.buttons["Merge to Panorama…"])
-    } else {
-      activate(app.buttons["Select all images"])
-      let merge = app.buttons["Merge 3 selected images into a panorama"]
-      let bar = app.scrollViews.containing(.button, identifier: merge.label).firstMatch
-      for _ in 0..<6 where !merge.isHittable {
-        #if os(macOS)
-          bar.scroll(byDeltaX: -400, deltaY: 0)
-        #else
-          bar.swipeLeft()
-        #endif
-      }
-      activate(merge)
+    for row in ["browse-view-select-all", "browse-view-merge-panorama"] {
+      activate(app.buttons["browse-more-menu"])
+      activate(app.buttons[row])
     }
     let edit = app.buttons["pano-seam-editor"]
     XCTAssertTrue(edit.waitForExistence(timeout: 600), "The real panorama preview must finish")

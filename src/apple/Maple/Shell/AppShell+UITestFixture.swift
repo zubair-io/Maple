@@ -20,9 +20,9 @@
 // the entire restore path in an `else` branch.
 //
 // #2795: on the iPhone shell (`MapleShellKind.current == .phoneTab`),
-// flipping `mode = .editing` is a no-op — `PhoneTabShell` never reads
+// flipping `mode = .editing` is a no-op — `PhoneShell` never reads
 // `mode` for navigation, it drives push/pop off its own
-// `[LibraryDestination]` `NavigationStack` path (see `PhoneTabShell.swift`
+// `[LibraryDestination]` `NavigationStack` path (see `PhoneShell.swift`
 // header and `pushPreview`). Setting `mode` alone left the fixture asset
 // loaded into the grid but unreachable: no cell tap, no Preview/Edit
 // buttons. The fix pushes the SAME two-entry path a real grid tap +
@@ -78,11 +78,8 @@
         browseVM.selectedID = asset.id
         #if os(iOS)
           if MapleShellKind.current == .phoneTab {
-            // Phone navigates purely by `libraryPath`. Leave `mode`
-            // alone: production never flips it on this shell, and
-            // `AppShellIPhoneToolbar` gates the browse-only sources
-            // hamburger on it — flipping it here would hide the
-            // hamburger once the stack pops back to the grid.
+            // Phone navigates purely by `libraryPath`; production never
+            // flips `mode` on this shell.
             let start = ProcessInfo.processInfo.environment["MAPLE_UITEST_START"]
             libraryPath =
               start == "preview"

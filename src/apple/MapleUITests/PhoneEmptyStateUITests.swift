@@ -34,7 +34,7 @@ import XCTest
       continueAfterFailure = false
       try XCTSkipUnless(
         UIDevice.current.userInterfaceIdiom == .phone,
-        "Phone-shell gate — the iPad/Mac path renders BrowseGrid, covered elsewhere."
+        "Phone-shell gate: opens the sources from the path line."
       )
     }
 
@@ -46,19 +46,18 @@ import XCTest
       app.launch()
 
       // The grid surface itself must exist before anything else is
-      // meaningful — it's the identifier the empty state and the
-      // populated grid share, so its absence is a shell failure rather
-      // than an empty-state failure.
-      let grid = app.otherElements["library-grid"]
+      // meaningful: its absence is a shell failure rather than an
+      // empty-state failure.
+      let grid = app.otherElements["browse-header"]
       XCTAssertTrue(
         grid.waitForExistence(timeout: 30),
-        "Library grid never appeared on the phone shell.")
+        "The folder screen never appeared on the phone shell.")
 
       // Open the drawer and pick All Photos. Deliberately NOT relying on
       // the cold-start auto-pick: this test asserts the panel is
       // reachable by the route a user actually takes, and stays valid
       // whatever `autoPickInitialSource()` chooses.
-      app.navigationBars.buttons["Library"].tap()
+      app.buttons["browse-sidebar-toggle"].tap()
       let allPhotos = app.buttons["All Photos"]
       XCTAssertTrue(
         allPhotos.waitForExistence(timeout: 10),
@@ -81,7 +80,7 @@ import XCTest
           "Photo library is authorized on this simulator — no permission panel to assert. "
             + "Erase the simulator (xcrun simctl erase) to exercise this gate."
         )
-        return XCTFail("No permission panel and no photos: the phone Library tab is blank.")
+        return XCTFail("No permission panel and no photos: the phone library is blank.")
       }
 
       // The panel is only useful if its action is live. `onGrantPhotosAccess`

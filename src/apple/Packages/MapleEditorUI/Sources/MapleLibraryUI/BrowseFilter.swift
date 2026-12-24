@@ -65,6 +65,7 @@ struct BrowseFilterChips: View {
   let reload: (URL) -> Void
   @Bindable var state: BrowseFilterState
   let isFieldFocused: Bool
+  @Environment(\.browseStyle) private var style
 
   private var isFiltering: Bool {
     isFieldFocused || !vm.query.isEmpty || state.openFacet != nil || state.isScopeOpen
@@ -92,6 +93,11 @@ struct BrowseFilterChips: View {
     }
   }
 
+  /// Lines the first chip's text up with the phone's page margin.
+  private var firstChipInset: CGFloat {
+    vm.offersSearchScope ? TransitTokens.space[2] : TransitTokens.space[3]
+  }
+
   private var chips: some View {
     let outcome = vm.queryOutcome(sessions: sessions)
     return ScrollView(.horizontal, showsIndicators: false) {
@@ -106,6 +112,7 @@ struct BrowseFilterChips: View {
           chip(facet, outcome: outcome)
         }
       }
+      .padding(.leading, style == .phone ? -firstChipInset : 0)
     }
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("browse-filter-chips")
@@ -162,11 +169,12 @@ struct BrowseFilterChips: View {
           ?? BrowseFacetNames.title(facet)
       )
       .accessibilityIdentifier("browse-facet-\(facet.rawValue)")
-      .popover(isPresented: isOpen, arrowEdge: .bottom) {
+      .popover(isPresented: isOpen, arrowEdge: .underAnchor) {
         BrowseFacetMenu(vm: vm, sessions: sessions, facet: facet, current: value) { picked in
           state.openFacet = nil
           vm.setQueryFacet(facet, to: picked)
         }
+        .presentationCompactAdaptation(.popover)
       }
       if value != nil {
         Button {
@@ -236,6 +244,7 @@ private struct BrowseFacetMenu: View {
     }
     .padding(.vertical, TransitTokens.space[3])
     .frame(minWidth: TransitTokens.space[7] * 3)
+    .scrollsAsMenu()
     .background(MuiTokens.surface)
   }
 

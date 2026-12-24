@@ -29,18 +29,12 @@ struct AppShellToolbar: ToolbarContent {
   /// pane shell). Those views render their own header (back + filename),
   /// so the window toolbar suppresses every browse-specific control (grid
   /// fill/fit, select) and Settings.
-  /// Always false on iPhone (it never enters these pane-shell modes).
   var isEditing: Bool = false
-  /// True on the compact (iPhone) shell, where Library / Settings
-  /// live in the bottom tab bar. Desktop (Mac / iPad) renders them as a
-  /// trailing toolbar group instead.
-  let isCompact: Bool
   /// Grid fill/fit toggle — toolbar both reads (icon) and writes (tap).
   @Binding var browseDisplayMode: GridDisplayMode
   /// Tapped when the user hits the Settings gear (also ⌘, on macOS).
   let onSettings: () -> Void
   /// True when BrowseViewModel is in multi-select mode (M1, #1236).
-  /// Drives the checkbox / compact completion-icon toolbar toggle.
   var isSelecting: Bool = false
   /// Tapped when the user hits the "Select" / "Done" multi-select toggle.
   /// nil hides the button (edit mode).
@@ -48,9 +42,9 @@ struct AppShellToolbar: ToolbarContent {
 
   /// Whether the Settings control appears in the window toolbar. Visible in
   /// Browse mode on desktop (Mac / iPad), but hidden on Preview and Editor pages
-  /// (#4326). iPhone renders Settings in the bottom tab bar.
+  /// (#4326).
   var showsSettingsInToolbar: Bool {
-    !isCompact && !isEditing
+    !isEditing
   }
 
   /// Whether the grid fill/fit display mode control appears in the toolbar.
@@ -104,9 +98,8 @@ struct AppShellToolbar: ToolbarContent {
         .accessibilityIdentifier("multi-select-toggle")
       }
     }
-    // Trailing primary nav — desktop (Mac / iPad) only. iPhone gets these
-    // as the bottom tab bar (Library / Settings), so the compact shell
-    // renders nothing here. Mirrors the iOS footer. #692.
+    // Trailing primary nav. The iPhone has no window toolbar; its Settings
+    // is in More.
     // Note: the sidebar-toggle button (sidebar.left / "Library") has been
     // removed from this group — sidebar visibility is controlled via the
     // NavigationSplitView's built-in toggle and the ⌘\ shortcut.

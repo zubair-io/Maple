@@ -85,8 +85,12 @@ public struct BrowseGrid: View {
   var onBatchRename: (() -> Void)? = nil
   /// macOS Export recipes for the checked selection (#5435). `nil` hides the button.
   var onExportRecipes: (() -> Void)? = nil
+  /// Exports the checked photos, and moves them through a folder picker.
+  var onExport: (([AssetRef]) -> Void)? = nil
+  var onMove: (([AssetRef.ID]) -> Void)? = nil
   /// iPad: the floating one-row header that replaces the navigation bar (#5435).
   var header: BrowseHeaderModel? = nil
+  var phone: BrowsePhoneHooks? = nil
   /// Delete key / "Move to Trash" context-menu item (#2653). Fires with
   /// the currently-active selection (multi-select checked set, or just
   /// the focused single asset). `nil` disables both the Delete-key
@@ -110,6 +114,8 @@ public struct BrowseGrid: View {
   @Environment(\.libraryHostSlots) var hostSlots
   #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
+    @State var pinch = ColumnPinch()
+    @AppStorage(ColumnPinch.storageKey) var storedColumns = LibraryGridZoom.defaultColumns
   #endif
 
   /// Local fallback when no parent binding is supplied (e.g. previews).
@@ -120,17 +126,19 @@ public struct BrowseGrid: View {
   @State var selectionAnchorID: AssetRef.ID?
   /// More's Inspect: the Info pane beside the photos.
   @State var isInspecting = false
+  @State var trashCandidates: [AssetRef.ID] = []
 
   /// Resolved mode — parent binding wins; otherwise the local @State.
   var resolvedDisplayMode: GridDisplayMode {
     displayMode?.wrappedValue ?? localDisplayMode
   }
 
-  /// On iPad the head only replaces the navigation bar at regular width; a
-  /// compact (collapsed split view) column keeps its bar and back button.
+  /// On iPhone the head is the only chrome. On iPad it replaces the
+  /// navigation bar at regular width; a compact (collapsed split view) column
+  /// keeps its bar and back button.
   var activeHeader: BrowseHeaderModel? {
     #if os(iOS)
-      horizontalSizeClass == .regular ? header : nil
+      horizontalSizeClass == .regular || isPhone ? header : nil
     #else
       header
     #endif
@@ -163,7 +171,7 @@ public struct BrowseGrid: View {
   }
 
   private var showsFolderTiles: Bool {
-    !vm.isSelecting && !vm.subfolders.isEmpty && hostSlots.showsSubfolders(in: vm)
+    (!vm.isSelecting || isPhone) && !vm.subfolders.isEmpty && hostSlots.showsSubfolders(in: vm)
   }
 
   /// With folder tiles on screen the message sits under them, as the design
@@ -205,7 +213,10 @@ public struct BrowseGrid: View {
     onEditMetadata: (() -> Void)? = nil,
     onBatchRename: (() -> Void)? = nil,
     onExportRecipes: (() -> Void)? = nil,
+    onExport: (([AssetRef]) -> Void)? = nil,
+    onMove: (([AssetRef.ID]) -> Void)? = nil,
     header: BrowseHeaderModel? = nil,
+    phone: BrowsePhoneHooks? = nil,
     onTrashAssets: (([AssetRef.ID]) -> Void)? = nil,
     clipboard: AdjustmentClipboard? = nil
   ) {
@@ -224,7 +235,10 @@ public struct BrowseGrid: View {
     self.onEditMetadata = onEditMetadata
     self.onBatchRename = onBatchRename
     self.onExportRecipes = onExportRecipes
+    self.onExport = onExport
+    self.onMove = onMove
     self.header = header
+    self.phone = phone
     self.onTrashAssets = onTrashAssets
     self.clipboard = clipboard
   }
@@ -240,6 +254,7 @@ public struct BrowseGrid: View {
     let visibleAssets = header == nil ? filtered : vm.arrangedOrder(filtered, sessions: sessions)
     let visibleIDs = Set(visibleAssets.map(\.id))
     let head = activeHeader
+    let actions = vm.isSelecting ? selectionActions(shown: visibleAssets) : nil
     return VStack(spacing: 0) {
       if head == nil {
         filterBar(matchingCount: visibleAssets.count)
@@ -258,6 +273,7 @@ public struct BrowseGrid: View {
               && !queryHidesAll(visibleAssets) && !listsRows
             {
               rustGrid(visibleAssets: visibleAssets)
+                .padding(.bottom, vm.isSelecting ? SelectionBar.clearance : 0)
             } else {
               scrollGrid(
                 visibleAssets: visibleAssets, sectionAssets: filtered, visibleIDs: visibleIDs)
@@ -296,7 +312,7 @@ public struct BrowseGrid: View {
             // land on the wrong cell. Keyboard arrow nav still works:
             // when the next/prev cell is offscreen, SwiftUI scrolls just
             // enough to expose it.
-            if let id = newID { proxy.scrollTo(id, anchor: nil) }
+            if let id = newID, !takesOwnTap(id) { proxy.scrollTo(id, anchor: nil) }
           }
           .task {
             // Preview replaces the Browse surface. When Back creates this
@@ -321,30 +337,13 @@ public struct BrowseGrid: View {
           )
           .padding(8)
         }
-
+      }
+      .overlay(alignment: .bottom) {
+        if let actions { SelectionBar(actions: actions, showsMore: head == nil) }
       }
 
       if let controller = clipboard?.batchTransfers {
         BatchAdjustmentProgressView(controller: controller, library: batchLibrary)
-      }
-
-      // Multi-select action bar — shown only when in select mode and an
-      // onMergePanorama handler was wired (prevents showing in previews).
-      if vm.isSelecting, let onMergePanorama {
-        PanoSelectionBar(
-          vm: vm,
-          displayedAssets: visibleAssets,
-          onMerge: onMergePanorama,
-          onEditMetadata: onEditMetadata,
-          onBatchRename: onBatchRename,
-          onExportRecipes: onExportRecipes,
-          onPasteAdjustments: clipboard != nil ? { pasteAdjustments() } : nil,
-          onCopyAdjustments: clipboard != nil ? { copyAdjustments() } : nil,
-          onSyncSettings: clipboard != nil ? { syncSettings() } : nil,
-          canPaste: (clipboard?.hasContents ?? false)
-            && !vm.selectedAssets(sessions: sessions).isEmpty,
-          canSync: canSyncSettings
-        )
       }
     }
     .modifier(
@@ -352,8 +351,9 @@ public struct BrowseGrid: View {
         model: head, vm: vm, sessions: sessions, shown: filtered,
         readMetadata: onReadGridFilterMetadata, reload: reloadFolder,
         onNavigateFolder: onNavigateFolder, listsRows: listsRows, isInspecting: $isInspecting,
-        inspector: inspector())
+        inspector: isPhone ? nil : inspector(), selectionRows: actions?.rows ?? [])
     )
+    .modifier(SelectionTrashPrompt(candidates: $trashCandidates, vm: vm, onTrash: onTrashAssets))
     #if os(iOS)
       .toolbar(head != nil ? .hidden : .automatic, for: .navigationBar)
     #endif
@@ -409,13 +409,20 @@ public struct BrowseGrid: View {
         // mode is active before driving thumbnail selection.
         .accessibilityIdentifier("browse-grid")
         .padding(.vertical, 8)
-        .padding(.horizontal, header == nil ? 8 : TransitTokens.space[5])
+        .padding(.horizontal, header?.style.margin ?? 8)
         // Bottom padding so the last row isn't hidden under
         // the selection bar when it's shown.
-        .padding(.bottom, vm.isSelecting ? 60 : 0)
+        .padding(.bottom, vm.isSelecting ? SelectionBar.clearance : 0)
       }
     }
     .accessibilityIdentifier("browse-scroll")
+    #if os(iOS)
+      .scrollDismissesKeyboard(.immediately)
+      .modifier(
+        PhoneGridPinch(
+          vm: vm, pinch: pinch, storedColumns: $storedColumns, count: visibleAssets.count,
+          isPhone: isPhone))
+    #endif
   }
 
   // MARK: - Normal grid (local assets + subfolders)
@@ -429,10 +436,11 @@ public struct BrowseGrid: View {
       hostSlots.header(in: vm)
       // Sub-folders first — Finder-style — in their own tile section
       // above the images (#3099). Hidden during multi-select so only
-      // image tiles can be checked.
+      // image tiles can be checked; the phone keeps them, so the photos
+      // don't jump when selecting starts.
       if showsFolderTiles {
         FolderTileSection(spacing: header == nil ? FolderTile.spacing : TransitTokens.space[1]) {
-          ForEach(vm.subfolders, id: \.self) { url in
+          ForEach(isPhone ? vm.subfolders.reversed() : vm.subfolders, id: \.self) { url in
             // Single tap navigates into the folder; the tile's
             // button style gives press feedback before the grid
             // reloads.
@@ -451,7 +459,7 @@ public struct BrowseGrid: View {
           vm: vm, placeName: header.title, readMetadata: onReadGridFilterMetadata,
           reload: reloadFolder
         )
-        .padding(.horizontal, -TransitTokens.space[5])
+        .padding(.horizontal, -header.style.margin)
       } else {
         arrangedGrid(
           visibleAssets: visibleAssets, sectionAssets: sectionAssets, visibleIDs: visibleIDs)
@@ -471,7 +479,7 @@ public struct BrowseGrid: View {
     }
     // The same folders, in the same order, as the SwiftUI grid's tiles.
     let folders =
-      !vm.isSelecting && hostSlots.showsSubfolders(in: vm) ? vm.subfolders : []
+      (!vm.isSelecting || isPhone) && hostSlots.showsSubfolders(in: vm) ? vm.subfolders : []
     #if os(macOS)
       return RustPhotoGrid(
         folders: folders,
@@ -486,11 +494,15 @@ public struct BrowseGrid: View {
     #else
       return RustPhotoGrid(
         folders: folders,
+        foldersReversed: isPhone,
         assets: visibleAssets,
         source: vm.currentSource,
         selectedID: vm.selectedID,
         provider: localProvider,
-        onOpen: { asset, _ in open(asset) },
+        onOpen: { asset, frame in
+          guard let phone else { return open(asset) }
+          tapPhoneTile(asset, frame: frame, phone: phone)
+        },
         onOpenFolder: { url in onNavigateFolder?(url) }
       )
     #endif

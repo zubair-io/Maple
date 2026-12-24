@@ -48,6 +48,14 @@ struct BrowseArrangementTests {
     #expect(sections.first?.title.contains("7") == true)
   }
 
+  @Test("A pinch steps through the sizes More lists and stops at the ends")
+  func sizeSteps() {
+    typealias Size = BrowseArrangement.TileSize
+    #expect(Size.phone == .small)
+    #expect(Size.allCases.map { $0.stepped(larger: true) } == [.medium, .large, .large])
+    #expect(Size.allCases.map { $0.stepped(larger: false) } == [.small, .small, .medium])
+  }
+
   @Test("Picking the current sort again turns it around")
   func sortTurnsAround() {
     let vm = browse()

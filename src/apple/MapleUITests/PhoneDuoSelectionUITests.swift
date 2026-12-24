@@ -26,33 +26,41 @@ import XCTest
       XCTAssertTrue(select.waitForExistence(timeout: 10))
       XCTAssertTrue(tile.waitForExistence(timeout: 10))
       select.tap()
-      XCTAssertTrue(app.otherElements["phone-selection-bar"].waitForExistence(timeout: 5))
-      XCTAssertFalse(app.buttons["phone-selection-export"].isEnabled)
-      XCTAssertFalse(app.buttons["phone-selection-more"].isEnabled)
+      XCTAssertTrue(app.otherElements["selection-bar"].waitForExistence(timeout: 5))
+      XCTAssertFalse(app.buttons["selection-export"].isEnabled)
+      XCTAssertFalse(app.buttons["selection-rate"].isEnabled)
       XCTAssertTrue(tile.label.contains("not selected"))
       tile.tap()
       XCTAssertTrue(tile.label.contains("selected"))
-      XCTAssertTrue(app.staticTexts["phone-selection-count"].label.contains("1"))
+      XCTAssertTrue(app.staticTexts["selection-count"].label.contains("1"))
       XCTAssertFalse(app.otherElements["preview-view"].exists)
-      XCTAssertTrue(app.buttons["phone-selection-export"].isEnabled)
-      app.buttons["phone-selection-export"].tap()
+      XCTAssertTrue(app.buttons["selection-export"].isEnabled)
+      app.buttons["selection-export"].tap()
       XCTAssertTrue(app.navigationBars["Export Photos"].waitForExistence(timeout: 5))
       app.buttons["batch-export-cancel"].tap()
-      XCTAssertTrue(app.buttons["phone-selection-more"].waitForExistence(timeout: 5))
+      XCTAssertTrue(app.buttons["selection-done"].waitForExistence(timeout: 5))
 
       let closedScreenshot = XCTAttachment(screenshot: app.screenshot())
       closedScreenshot.name = "Duo Browse selection closed"
       closedScreenshot.lifetime = .keepAlways
       add(closedScreenshot)
 
-      app.buttons["phone-selection-clear"].tap()
-      XCTAssertTrue(tile.label.contains("not selected"))
-      app.buttons["phone-select-all"].tap()
-      XCTAssertTrue(tile.label.contains("selected"))
+      app.buttons["browse-more-menu"].tap()
+      app.buttons["browse-view-select-all"].tap()
+      waitForLabel("not selected", of: tile)
+      app.buttons["browse-more-menu"].tap()
+      app.buttons["browse-view-select-all"].tap()
+      waitForLabel(", selected", of: tile)
 
-      select.tap()
-      XCTAssertFalse(app.otherElements["phone-selection-bar"].exists)
+      app.buttons["selection-done"].tap()
+      XCTAssertFalse(app.otherElements["selection-bar"].exists)
       XCTAssertTrue(tile.exists)
+    }
+
+    private func waitForLabel(_ text: String, of element: XCUIElement) {
+      let matches = expectation(
+        for: NSPredicate(format: "label CONTAINS %@", text), evaluatedWith: element)
+      wait(for: [matches], timeout: 5)
     }
   }
 #endif

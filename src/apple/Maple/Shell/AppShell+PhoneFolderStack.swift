@@ -1,8 +1,9 @@
 import MapleLibraryUI
-// AppShell+PhoneFolderStack.swift — the iPhone Library tab's folder stack
+
+// AppShell+PhoneFolderStack.swift — the iPhone's folder stack
 // (#5674).
 //
-// On iPhone every opened subfolder is its own entry on the Library tab's
+// On iPhone every opened subfolder is its own entry on the library's
 // NavigationStack with its own `BrowseViewModel`, so the system back swipe
 // shows the real parent underneath and can be cancelled. `browseVM` always
 // points at the TOP level's model: every existing action (rename, trash,
@@ -33,14 +34,14 @@ import MapleLibraryUI
     let title: String
   }
 
-  /// The cheap inputs that decide where the Library tab is browsing. The
+  /// The cheap inputs that decide where the library is browsing. The
   /// stack reconciles only when this changes.
   struct PhoneFolderLocationKey: Equatable {
     let selection: LibrarySelection
     let scopeRoot: URL?
   }
 
-  /// Where the Library tab is browsing, resolved against its source's root.
+  /// Where the library is browsing, resolved against its source's root.
   struct PhoneFolderLocation: Equatable {
     let rootPath: String
     let currentPath: String
@@ -104,7 +105,7 @@ import MapleLibraryUI
     /// browse model still records the root it enumerates under.
     var phoneLocalScopeRoot: URL? { activeScopeURL ?? browseVM.currentScopeRoot }
 
-    /// The model the Library tab's root screen renders.
+    /// The model the library's root screen renders.
     var phoneRootBrowseVM: BrowseViewModel { phoneFolderRoot?.browseVM ?? browseVM }
 
     var phoneRootTitle: String { phoneFolderRoot?.title ?? libraryTitle }
@@ -142,6 +143,40 @@ import MapleLibraryUI
         + [.folder(FolderLevel(path: url.path, title: url.lastPathComponent, browseVM: child))]
     }
 
+    /// The head and path line of the root screen (nil) or a folder level.
+    func phoneBrowseHeader(for folder: FolderLevel?) -> BrowseHeaderModel {
+      BrowseHeaderModel(
+        title: folder?.title ?? phoneRootTitle,
+        style: .phone,
+        displayMode: $browseDisplayMode,
+        onBack: folder.map { _ in { _ = libraryPath.popLast() } },
+        isSidebarVisible: false,
+        onSettings: { showAppSettings() },
+        onToggleSidebar: {
+          withAnimation(.spring(response: 0.3, dampingFraction: 0.85)) { isDrawerOpen = true }
+        },
+        onAddFolder: { showFilePicker = true },
+        onNewFolder: currentRootBookmark.map { bookmark in
+          { createLocalFolder(name: $1, in: $0, rootBookmark: bookmark) }
+        },
+        onOpenAncestor: { openPhoneAncestor($0) })
+    }
+
+    /// A folder on the path line: pops back to its level, so it is where the
+    /// user left it.
+    private func openPhoneAncestor(_ url: URL) {
+      let entries = LibraryDestination.folderEntries(in: libraryPath)
+      if let root = phoneFolderRoot, PhoneFolderLocation.samePath(root.path, url.path) {
+        libraryPath = []
+      } else if let index = entries.firstIndex(where: {
+        $0.folderLevel.map { PhoneFolderLocation.samePath($0.path, url.path) } == true
+      }) {
+        libraryPath = Array(entries.prefix(index + 1))
+      } else {
+        navigateFolder(url)
+      }
+    }
+
     /// The folder the top level shows, in the location's own terms.
     private var phoneCurrentFolderPath: String? {
       switch librarySelection {
@@ -150,8 +185,8 @@ import MapleLibraryUI
       }
     }
 
-    /// Follows NavigationStack write-backs. A pop (back swipe completed, back
-    /// button, or an ancestor picked from the back button's menu) moves
+    /// Follows NavigationStack write-backs. A pop (back swipe completed, or a
+    /// folder picked on the path line) moves
     /// `browseVM` and the browsing location to the new top level. A cancelled
     /// swipe never writes the path, so nothing changes.
     func phoneLibraryPathChanged(from old: [LibraryDestination], to new: [LibraryDestination]) {
