@@ -87,7 +87,8 @@ extension BrowseGrid {
           renameMenuItem(for: asset, renameCtx: assetRename)
         }
         if let onTrashAssets {
-          trashMenuItem(for: asset, onTrashAssets: onTrashAssets)
+          trashMenuItem(
+            for: asset, onTrashAssets: isPhone ? { trashCandidates = $0 } : onTrashAssets)
         }
         #if os(macOS)
           if showReveal {

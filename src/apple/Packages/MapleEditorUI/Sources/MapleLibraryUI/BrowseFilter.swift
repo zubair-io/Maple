@@ -181,7 +181,10 @@ struct BrowseFilterChips: View {
           vm.setQueryFacet(facet, to: nil)
         } label: {
           MuiIcon(name: "close", size: .xs).foregroundStyle(MuiTokens.textMuted)
-            .frame(width: TransitTokens.space[4], height: TransitTokens.target)
+            .frame(
+              width: style == .phone ? TransitTokens.target : TransitTokens.space[4],
+              height: TransitTokens.target
+            )
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

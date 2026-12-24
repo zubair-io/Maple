@@ -32,6 +32,14 @@ struct BrowseHead: View {
   /// From here the filter field has room for its shortcut.
   static let roomy: CGFloat = 1000
 
+  #if os(iOS)
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
+    /// A phone on its side, too short for the big title.
+    private var isShort: Bool { model.style == .phone && verticalSizeClass == .compact }
+  #else
+    private let isShort = false
+  #endif
+
   private var isNarrow: Bool { width > 0 && width < Self.narrow }
   /// A phone on its side, or a folding one opened, has the pane's width.
   private var stacks: Bool { model.style == .phone && (width == 0 || isNarrow) }
@@ -43,7 +51,11 @@ struct BrowseHead: View {
   var body: some View {
     let style = model.style
     VStack(alignment: .leading, spacing: TransitTokens.space[1]) {
-      if stacks { phoneHead } else { paneHead }
+      if stacks {
+        phoneHead
+      } else {
+        paneHead.dynamicTypeSize(...(isShort ? .accessibility1 : .accessibility5))
+      }
       if filters, let readMetadata {
         BrowseFilterChips(
           vm: vm, sessions: sessions, readMetadata: readMetadata, placeName: model.title,
@@ -51,8 +63,8 @@ struct BrowseHead: View {
       }
     }
     .padding(.horizontal, style.margin)
-    .padding(.top, stacks ? TransitTokens.space[2] : Self.topInset)
-    .padding(.bottom, TransitTokens.space[stacks ? 1 : 3])
+    .padding(.top, stacks || isShort ? TransitTokens.space[2] : Self.topInset)
+    .padding(.bottom, TransitTokens.space[stacks || isShort ? 1 : 3])
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(MuiTokens.bg)
     .modifier(
@@ -75,8 +87,9 @@ struct BrowseHead: View {
       }
       .padding(.trailing, -TransitTokens.space[2])
       .dynamicTypeSize(...DynamicTypeSize.accessibility1)
-      if !phoneSummary.isEmpty {
-        summary(phoneSummary)
+      let line = phoneSummary
+      if !line.isEmpty {
+        summary(line)
           .dynamicTypeSize(...DynamicTypeSize.accessibility2)
       }
     }
@@ -129,7 +142,8 @@ struct BrowseHead: View {
   private var title: some View {
     let isPhone = model.style == .phone
     let role =
-      isNarrow || stacks ? TransitTokens.Typography.displayS : TransitTokens.Typography.display
+      isNarrow || stacks || isShort
+      ? TransitTokens.Typography.displayS : TransitTokens.Typography.display
     return Text(model.title)
       .font(MuiTokens.transitFont(role, relativeTo: isPhone ? .largeTitle : .body))
       .tracking(role.tracking * role.size)

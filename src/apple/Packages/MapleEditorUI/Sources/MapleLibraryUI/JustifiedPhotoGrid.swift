@@ -53,7 +53,12 @@ struct JustifiedPhotoGrid: View {
     }
   }
 
-  private var hasGutter: Bool { width >= BrowseHead.narrow - 2 * BrowseHead.margin }
+  /// The gutter's names have a fixed height, so very large type on a phone
+  /// takes the heading that grows.
+  private var hasGutter: Bool {
+    width >= BrowseHead.narrow - 2 * BrowseHead.margin
+      && !(style == .phone && typeSize.isAccessibilitySize)
+  }
 
   private var metrics: BrowseGridMetrics {
     let label =

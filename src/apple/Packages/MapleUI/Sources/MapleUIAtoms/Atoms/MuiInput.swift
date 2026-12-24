@@ -156,6 +156,10 @@ public struct MuiInput: View {
             value = ""
           } label: {
             MuiIcon(name: "cancel", size: .xs, filled: true, color: MuiTokens.textMuted)
+              #if os(iOS)
+                // A finger's target without growing the field.
+                .contentShape(Rectangle().inset(by: -TransitTokens.space[3]))
+              #endif
           }
           .buttonStyle(.plain)
           .accessibilityLabel("Clear")
