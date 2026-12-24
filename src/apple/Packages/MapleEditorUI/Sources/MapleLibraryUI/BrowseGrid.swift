@@ -1,6 +1,6 @@
 // BrowseGrid.swift — Lazy thumbnail grid for the Browse column.
 //
-// Mac/iPad: column in NavigationSplitView. iPhone: main view in TabView.
+// Mac/iPad: column in NavigationSplitView. iPhone: each folder level.
 // Supports selection, keyboard culling (stars 1-5, P/X flags, arrow nav).
 //
 // M1b (#1490): migrated onto the shared PhotoGrid / PhotoThumbnailCell /
@@ -254,7 +254,7 @@ public struct BrowseGrid: View {
     let visibleAssets = header == nil ? filtered : vm.arrangedOrder(filtered, sessions: sessions)
     let visibleIDs = Set(visibleAssets.map(\.id))
     let head = activeHeader
-    let actions = vm.isSelecting ? selectionActions(shown: visibleAssets) : nil
+    let actions = vm.isSelecting ? selectionActions(shown: visibleAssets, all: filtered) : nil
     return VStack(spacing: 0) {
       if head == nil {
         filterBar(matchingCount: visibleAssets.count)
@@ -453,6 +453,8 @@ public struct BrowseGrid: View {
             )
           }
         }
+        .allowsHitTesting(!vm.isSelecting)
+        .accessibilityHidden(vm.isSelecting)
       }
       if showsFolderTiles, queryHidesAll(visibleAssets), let header {
         BrowseNoMatch(

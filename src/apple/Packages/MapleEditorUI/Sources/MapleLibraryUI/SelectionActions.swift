@@ -6,8 +6,10 @@ import SwiftUI
 @MainActor
 struct SelectionActions {
   let vm: BrowseViewModel
+  /// What Select All checks: the photos on screen.
   let shown: [AssetRef]
-  /// The checked photos on screen, in the grid's order.
+  /// Every checked photo, those in folded days too, as each batch action
+  /// takes them.
   let selected: [AssetRef]
   /// The phone dims what a source can't do; elsewhere the action's own sheet
   /// explains it.
@@ -27,10 +29,12 @@ struct SelectionActions {
   /// Rates or flags the photos, and says how many could not be written.
   var onEditCulling: (@MainActor ([AssetRef], @escaping (inout CullingState) -> Void) async -> Int)?
 
-  init(vm: BrowseViewModel, shown: [AssetRef], dimsUnsupported: Bool) {
+  init(
+    vm: BrowseViewModel, shown: [AssetRef], all: [AssetRef]? = nil, dimsUnsupported: Bool
+  ) {
     self.vm = vm
     self.shown = shown
-    self.selected = vm.selectedAssets(in: shown)
+    self.selected = vm.selectedAssets(in: all ?? shown)
     self.dimsUnsupported = dimsUnsupported
   }
 
@@ -59,14 +63,16 @@ struct SelectionActions {
       && (!dimsUnsupported || selected.allSatisfy { $0.adjustmentTransferTarget != nil })
   }
 
-  private var allSelected: Bool { !shown.isEmpty && selected.count == shown.count }
+  private var allSelected: Bool {
+    !shown.isEmpty && shown.allSatisfy { vm.selectedIDs.contains($0.id) }
+  }
 
   var rows: [BrowseMenuRow] {
     let selectAll = BrowseMenuRow(
       id: "select-all", name: allSelected ? "Deselect All" : "Select All",
       isEnabled: !shown.isEmpty
     ) { [vm, shown, allSelected] in
-      vm.selectedIDs = allSelected ? [] : Set(shown.map(\.id))
+      vm.selectedIDs = allSelected ? [] : vm.selectedIDs.union(shown.map(\.id))
     }
     let clear = BrowseMenuRow(id: "clear-selection", name: "Clear the Selection") { [vm] in
       vm.clearSelection()
@@ -118,30 +124,43 @@ struct SelectionActions {
 }
 
 /// Rates or flags photos through their own edit sessions, so a photo never
-/// scrolled to still merges over its saved settings.
+/// scrolled to still merges over its saved settings. Holds each session until
+/// its sidecar is written, so leaving the folder cannot drop the change.
 @MainActor
 enum SelectionCulling {
   static func apply(
     _ edit: @escaping (inout CullingState) -> Void, to assets: [AssetRef],
     session: @escaping (AssetRef.ID) -> EditSession?, prime: ((AssetRef) async -> Void)?
   ) async -> Int {
-    var failed = 0
+    var changed: [EditSession] = []
     for asset in assets {
       if session(asset.id) == nil { await prime?(asset) }
-      do {
+      await attempt {
         guard let open = session(asset.id) else { throw CocoaError(.fileReadUnknown) }
         try await open.setCulling(edit)
-      } catch {
-        failed += 1
-        browseGridLogger.error(
-          "rating not saved: \(error.localizedDescription, privacy: .public)")
+        changed.append(open)
       }
     }
-    return failed
+    var saved = 0
+    for open in changed {
+      await attempt {
+        try await open.flushPendingSidecarWriteConfirmed()
+        saved += 1
+      }
+    }
+    return assets.count - saved
+  }
+
+  private static func attempt(_ step: () async throws -> Void) async {
+    do {
+      try await step()
+    } catch {
+      browseGridLogger.error("rating not saved: \(error.localizedDescription, privacy: .public)")
+    }
   }
 }
 
-/// Asks before the checked photos move to the Trash.
+/// Asks before photos move to the Trash.
 struct SelectionTrashPrompt: ViewModifier {
   @Binding var candidates: [AssetRef.ID]
   let vm: BrowseViewModel
@@ -150,14 +169,14 @@ struct SelectionTrashPrompt: ViewModifier {
   func body(content: Content) -> some View {
     content.confirmationDialog(
       candidates.count == 1
-        ? "Move 1 selected photo to Trash?"
-        : "Move \(candidates.count) selected photos to Trash?",
+        ? "Move 1 photo to Trash?" : "Move \(candidates.count) photos to Trash?",
       isPresented: Binding(get: { !candidates.isEmpty }, set: { if !$0 { candidates = [] } }),
       titleVisibility: .visible, presenting: candidates
     ) { asked in
       Button("Move to Trash", role: .destructive) {
-        let stillChecked = asked.filter { vm.selectedIDs.contains($0) }
-        if !stillChecked.isEmpty { onTrash?(stillChecked) }
+        let here = Set(vm.assets.map(\.id))
+        let stillHere = asked.filter { here.contains($0) }
+        if !stillHere.isEmpty { onTrash?(stillHere) }
       }
     }
   }

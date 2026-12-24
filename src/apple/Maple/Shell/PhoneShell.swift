@@ -129,7 +129,9 @@ import MapleTheme
           // A tap pushes the fast Preview surface (Fast Preview §1), not
           // the editor; Preview's Edit button pushes `.edit`.
           onOpenTile: { asset, frame in pushPreview(asset, tileFrame: frame) },
-          onSelectedTileFrameChange: { selectedTileFrame = $0 },
+          // Only an open photo needs it: storing it while the grid scrolls
+          // would redraw the whole screen on every frame.
+          onSelectedTileFrameChange: { if previewEntry != nil { selectedTileFrame = $0 } },
           hiddenTileID: hero == nil || heroPhase == .open ? nil : hero?.asset.id,
           onPrimeSession: onPrimeSession,
           onPrimeVisibleCell: onPrimeVisibleCell,
@@ -209,9 +211,12 @@ import MapleTheme
     private func previewContent(for ref: AssetRef) -> some View {
       PreviewDestination(
         asset: ref,
-        // The current folder's assets for the filmstrip + prev/next; a
-        // deep-linked photo outside the folder degrades to `[ref]`.
-        assets: browseVM.assets.contains(ref) ? browseVM.assets : [ref],
+        // The current folder's photos, in the grid's order, for the
+        // filmstrip + prev/next; a deep-linked photo outside the folder
+        // degrades to `[ref]`.
+        assets: browseVM.assets.contains(ref)
+          ? browseVM.arrangedOrder(browseVM.assets, sessions: sessions, includingFolded: true)
+          : [ref],
         source: browseVM.currentSource,
         sessions: $sessions,
         onClose: { heroClose = PreviewHeroCloseRequest(fromRect: nil) },

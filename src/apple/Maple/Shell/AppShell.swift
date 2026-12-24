@@ -193,7 +193,7 @@ struct AppShell: View {
     @State var isDrawerOpen: Bool = false
     @Environment(\.accessibilityReduceMotion) var reduceMotion
 
-    /// The iPhone Library tab's NavigationStack path (Fast Preview §1).
+    /// The iPhone library's NavigationStack path (Fast Preview §1).
     /// Hoisted here from `PhoneShell` (and passed back down as a binding)
     /// so the non-tap image-open paths — deep link + document open, which run
     /// in `AppShell` extensions and can't reach `PhoneShell`'s private

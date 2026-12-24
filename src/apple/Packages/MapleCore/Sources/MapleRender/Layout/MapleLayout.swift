@@ -52,7 +52,7 @@ public enum MapleDeviceIdiom: Equatable, Sendable {
 // MARK: - MapleShellKind (idiom-derived shell selector)
 
 public enum MapleShellKind: Equatable, Sendable {
-    case phoneTab   // iPhone idiom — bottom tab bar shell
+    case phoneTab   // iPhone idiom — one stack of folder screens
     case pane       // iPad, Mac, web ≥768pt — three-column pane shell
 
     /// Pure-function shell selection. Tested directly; production callers go

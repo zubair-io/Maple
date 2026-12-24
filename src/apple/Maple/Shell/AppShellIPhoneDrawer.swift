@@ -64,7 +64,7 @@ struct AppShellIPhoneDrawer<MainContent: View, SidebarContent: View>: View {
 
     var body: some View {
         ZStack(alignment: .leading) {
-            // Base — the actual Library tab content. Wrapped by the
+            // Base — the library itself. Wrapped by the
             // caller in a NavigationStack so navigationTitle +
             // toolbar work. Block taps to the base when the drawer
             // is open so a mis-aimed tap behind the drawer doesn't
@@ -72,9 +72,8 @@ struct AppShellIPhoneDrawer<MainContent: View, SidebarContent: View>: View {
             //
             // Kept OUTSIDE the GeometryReader: a geometry change (every
             // keyboard-animation frame) re-runs the reader's closure, and
-            // re-building the TabView there made SwiftUI re-issue
-            // `setTabs`, which re-moved the keyboard — a main-thread loop
-            // the watchdog killed on iOS 27.
+            // re-building a TabView there once re-moved the keyboard, a
+            // main-thread loop the watchdog killed on iOS 27.
             mainContent()
                 .disabled(isDrawerOpen)
 

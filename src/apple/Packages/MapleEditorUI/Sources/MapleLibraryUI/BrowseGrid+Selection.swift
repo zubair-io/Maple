@@ -24,8 +24,8 @@ public struct BrowsePhoneHooks {
 extension BrowseGrid {
   var isPhone: Bool { header?.style == .phone }
 
-  func selectionActions(shown: [AssetRef]) -> SelectionActions {
-    var actions = SelectionActions(vm: vm, shown: shown, dimsUnsupported: isPhone)
+  func selectionActions(shown: [AssetRef], all: [AssetRef]) -> SelectionActions {
+    var actions = SelectionActions(vm: vm, shown: shown, all: all, dimsUnsupported: isPhone)
     actions.onExport = onExport ?? onExportRecipes.map { recipes in { _ in recipes() } }
     actions.onMove = onMove
     actions.onEditMetadata = onEditMetadata

@@ -114,7 +114,10 @@ import MapleLibraryUI
     private func editor(for ref: AssetRef) -> some View {
       EditorDestination(
         asset: ref,
-        filmstripAssets: activeBrowseVM.assets.contains(ref) ? activeBrowseVM.assets : [ref],
+        filmstripAssets: activeBrowseVM.assets.contains(ref)
+          ? activeBrowseVM.arrangedOrder(
+            activeBrowseVM.assets, sessions: sessions, includingFolded: true)
+          : [ref],
         filmstripSource: activeBrowseVM.currentSource,
         onSelectAsset: { sibling in
           guard sibling.id != ref.id else { return }

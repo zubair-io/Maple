@@ -212,15 +212,19 @@ struct BrowsePathLine: View {
 
   private var crumbs: some View {
     ForEach(trail.dropLast(), id: \.self) { folder in
-      Button(folder.lastPathComponent) { openAncestor?(folder) }
-        .buttonStyle(.plain)
-        .foregroundStyle(MuiTokens.textMuted)
-        .lineLimit(1)
-        .frame(minWidth: model.style == .phone ? TransitTokens.target : nil)
-        .frame(minHeight: TransitTokens.target)
-        .contentShape(Rectangle())
-        .accessibilityLabel("Open \(folder.lastPathComponent)")
-        .accessibilityIdentifier("browse-crumb-\(folder.lastPathComponent)")
+      Button {
+        openAncestor?(folder)
+      } label: {
+        Text(folder.lastPathComponent)
+          .foregroundStyle(MuiTokens.textMuted)
+          .lineLimit(1)
+          .frame(minWidth: model.style == .phone ? TransitTokens.target : nil)
+          .frame(minHeight: TransitTokens.target)
+          .contentShape(Rectangle())
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel("Open \(folder.lastPathComponent)")
+      .accessibilityIdentifier("browse-crumb-\(folder.lastPathComponent)")
       MuiIcon(name: "chevron_right", size: .xs, color: MuiTokens.textMuted)
     }
   }

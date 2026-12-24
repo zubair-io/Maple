@@ -1,5 +1,5 @@
-// LibraryGrid.swift — responsive-program S2 (#623). Responsive photo
-// grid for the Library tab.
+// LibraryGrid.swift — responsive-program S2 (#623). The square photo grid
+// of a narrow iPad window.
 //
 // Spec: docs/design/responsive-program/s2-library-grid.md.
 //
