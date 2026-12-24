@@ -233,7 +233,7 @@ struct BrowsePathLine: View {
   @ViewBuilder private var foldedCrumbs: some View {
     if let parent = trail.dropLast().last {
       Menu {
-        ForEach(trail.dropLast().reversed(), id: \.self) { folder in
+        ForEach(trail.dropLast(), id: \.self) { folder in
           Button(folder.lastPathComponent) { openAncestor?(folder) }
         }
       } label: {
@@ -244,6 +244,7 @@ struct BrowsePathLine: View {
       } primaryAction: {
         openAncestor?(parent)
       }
+      .menuOrder(.fixed)
       .buttonStyle(.plain)
       .accessibilityLabel("Open \(parent.lastPathComponent)")
       .accessibilityHint("Touch and hold for every folder above")

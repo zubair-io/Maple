@@ -19,7 +19,11 @@ public final class BrowseViewModel {
   /// explorer can render a Finder-style mix of folders + images at the
   /// current depth. Empty for non-filesystem sources (PhotoKit, SMB,
   /// SelfHosted).
-  public var subfolders: [URL] = []
+  public var subfolders: [URL] = [] {
+    didSet { subfoldersLastFirst = subfolders.reversed() }
+  }
+  /// The phone's order for `subfolders` (#782).
+  public private(set) var subfoldersLastFirst: [URL] = []
   public var selectedID: AssetRef.ID? = nil
   /// Bumps whenever a load publishes a different listing (never on a page
   /// append), so grids know to return to the top.

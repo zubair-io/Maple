@@ -440,7 +440,7 @@ public struct BrowseGrid: View {
       // don't jump when selecting starts.
       if showsFolderTiles {
         FolderTileSection(spacing: header == nil ? FolderTile.spacing : TransitTokens.space[1]) {
-          ForEach(isPhone ? vm.subfolders.reversed() : vm.subfolders, id: \.self) { url in
+          ForEach(isPhone ? vm.subfoldersLastFirst : vm.subfolders, id: \.self) { url in
             // Single tap navigates into the folder; the tile's
             // button style gives press feedback before the grid
             // reloads.
@@ -505,7 +505,7 @@ public struct BrowseGrid: View {
           guard let phone else { return open(asset) }
           tapPhoneTile(asset, frame: frame, phone: phone)
         },
-        onOpenFolder: { url in onNavigateFolder?(url) }
+        onOpenFolder: { url in if !vm.isSelecting { onNavigateFolder?(url) } }
       )
     #endif
   }
