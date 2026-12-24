@@ -14,6 +14,7 @@ struct SelectionBar: View {
   @State private var width: CGFloat = 0
   @State private var failure: String?
 
+  private static let starChoices = [5, 4, 3, 2, 1]
   static let height: CGFloat = 56
   private static let inset = TransitTokens.space[3]
   /// What the grid leaves clear under its last row while selecting.
@@ -33,7 +34,7 @@ struct SelectionBar: View {
       if width < BrowseHead.narrow { Spacer(minLength: 0) }
       if actions.onEditCulling != nil {
         menu("star", label: "Rate", id: "selection-rate") {
-          ForEach((1...5).reversed(), id: \.self) { stars in
+          ForEach(Self.starChoices, id: \.self) { stars in
             Button(stars == 1 ? "1 star" : "\(stars) stars") { cull { $0.stars = stars } }
           }
           Button("No rating") { cull { $0.stars = 0 } }

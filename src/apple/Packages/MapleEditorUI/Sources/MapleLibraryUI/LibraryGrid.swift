@@ -208,7 +208,7 @@
             // first-level folders read newest/last-first on the phone.
             if !vm.subfolders.isEmpty && hostSlots.showsSubfolders(in: vm) {
               FolderTileSection {
-                ForEach(Array(vm.subfolders.reversed()), id: \.self) { url in
+                ForEach(vm.subfoldersLastFirst, id: \.self) { url in
                   FolderTile(url: url) { onNavigateFolder(url) }
                 }
               }

@@ -17,10 +17,9 @@
 3 src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/BrowseGrid.swift
 1 src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/BrowseGridKeyboard.swift
 2 src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/FolderTile.swift
-2 src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/LibraryGrid.swift
+1 src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/LibraryGrid.swift
 1 src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/NativeExportRecipePanel.swift
 2 src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/PanoOutputSizeSection.swift
-4 src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/PhoneSelectionBar.swift
 1 src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/PhoneSelectionControls.swift
 3 src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/PreviewCanvasPager.swift
 3 src/apple/Packages/MapleEditorUI/Sources/MapleLibraryUI/PreviewHero.swift
