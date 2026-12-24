@@ -25,6 +25,11 @@ export class FolderTreeLegacySectionComponent {
   protected readonly state = inject(LibraryStateService);
 
   readonly section = input.required<SidebarEntry>();
+  /** Off, the section is always open and its folders start at the edge. */
+  readonly headed = input(true);
+  protected readonly open = computed(
+    () => !this.headed() || !!this.state.sectionOpen()[this.section().id],
+  );
 
   readonly crudRequested = output<FolderCrudRequestEvent>();
 

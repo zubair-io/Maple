@@ -1,0 +1,33 @@
+<h1 class="title">{{ title() }}</h1>
+<div class="side">
+  <div class="controls">
+    <label class="filter">
+      <mui-icon name="search" size="sm" />
+      <input
+        #filterField
+        type="text"
+        placeholder="Filter"
+        autocomplete="off"
+        spellcheck="false"
+        [attr.aria-label]="'Filter ' + title()"
+        [value]="state.searchQuery()"
+        (input)="onFilterInput($event)"
+        (keydown.escape)="clearFilter($event)"
+      />
+      <kbd aria-hidden="true">{{ shortcut }}</kbd>
+    </label>
+    <button
+      type="button"
+      class="folder-button"
+      title="Select"
+      aria-label="Select"
+      [class.on]="state.isSelecting()"
+      [attr.aria-pressed]="state.isSelecting()"
+      (click)="state.toggleSelectMode()"
+    >
+      <mui-icon name="search-check-circled" size="sm" />
+    </button>
+    <app-folder-more [settings]="settings()" (action)="action.emit($event)" />
+  </div>
+  <p class="summary" role="status">{{ summary() }}</p>
+</div>

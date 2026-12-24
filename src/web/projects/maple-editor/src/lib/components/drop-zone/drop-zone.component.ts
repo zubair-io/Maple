@@ -4,10 +4,14 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  ElementRef,
   HostListener,
+  computed,
   inject,
+  input,
   output,
   signal,
+  viewChild,
 } from '@angular/core';
 import { LibraryStateService, isSupportedRaw } from '../../state/library-state.service';
 import { errorMessage } from '@maple-ui/util';
@@ -19,6 +23,7 @@ import type { DropSnapshot } from '../../folder-access/drop-snapshot';
 import { KnownFolder, MapleFolderHandle } from '../../folder-access/folder-access.types';
 import { viewRouteCommands } from '../../addressing/route-address';
 import { MuiButtonComponent } from '@maple-ui';
+import { NgTemplateOutlet } from '@angular/common';
 
 /** Result of resolving a drop to a mounted folder — the branch of
  * `DropResolution` this component acts on once reference-mounting succeeded. */
@@ -42,12 +47,19 @@ interface DropStatus {
 @Component({
   selector: 'app-drop-zone',
   standalone: true,
-  imports: [MuiButtonComponent],
+  imports: [MuiButtonComponent, NgTemplateOutlet],
   templateUrl: './drop-zone.component.html',
   host: { class: 'contents' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DropZoneComponent {
+  /** A host with its own Open and Import controls turns the bar off; what a
+   * drop or an import has to say still shows, in a line that is there only
+   * while it says something. */
+  readonly bar = input(true);
+  private readonly filePicker = viewChild.required<ElementRef<HTMLInputElement>>('filePicker');
+  private readonly folderPicker = viewChild<ElementRef<HTMLInputElement>>('folderPicker');
+
   readonly imported = output<AssetId[]>();
   readonly folderOpened = output<MapleFolderHandle>();
 
@@ -75,6 +87,23 @@ export class DropZoneComponent {
 
   dropStatusColorClass(kind: DropStatus['kind']): string {
     return DropZoneComponent.DROP_STATUS_COLOR[kind];
+  }
+
+  readonly hasNotice = computed(
+    () => this.importing() || this.openError() !== null || this.dropStatus() !== null,
+  );
+
+  // Called by the folder screen through viewChild, which fallow does not follow.
+  // fallow-ignore-next-line unused-class-member
+  pickFiles(): void {
+    this.filePicker().nativeElement.click();
+  }
+
+  /** Opens a folder with the browser's folder access, or, where it has none,
+   * imports one read-only. */
+  pickFolder(): void {
+    if (this.folderAccess.hasFsAccess) void this.openFolder();
+    else this.folderPicker()?.nativeElement.click();
   }
 
   readonly showReadOnlyBanner = () => {

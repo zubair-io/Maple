@@ -1,0 +1,13 @@
+@let a = asset();
+<div class="caption">
+  @if (picked()) {
+    <maple-icon name="flag" [size]="11" data-testid="tile-pick" />
+  }
+  @if (a.rating > 0) {
+    <span class="stars"><maple-icon name="star-filled" [size]="11" />{{ a.rating }}</span>
+  }
+  <span class="name">{{ a.filename }}</span>
+</div>
+@if (a.edited) {
+  <span class="edited" title="Edited" data-testid="tile-edited"></span>
+}

@@ -9,7 +9,7 @@
  * reports as "MacIntel" in `navigator.platform` (Apple's documented Safari
  * desktop-mode spoof), which is what we want here too — iPadOS trackpad/
  * mouse drag uses the same Option modifier as macOS. */
-function isApplePlatform(): boolean {
+export function isApplePlatform(): boolean {
   return /Mac|iPad|iPhone|iPod/.test(navigator.platform ?? navigator.userAgent ?? '');
 }
 

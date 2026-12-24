@@ -1,3 +1,4 @@
+import { chooseFromMore, moreRow } from '../support/folder-screen';
 import { PREVIEW_IMAGE_SELECTOR } from '../support/preview-surface';
 import { basename, join } from 'node:path';
 import { writeFile } from 'node:fs/promises';
@@ -89,25 +90,27 @@ test('Hosted Browse and Preview visible actions work in installed Chrome', async
   // Hosted owns local browser files. Server registration/import controls are
   // absent; the writable File System Access action and one-off RAW action stay.
   await expect(page.getByRole('button', { name: 'Add folder' })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /Import folder/ })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Import RAW files' })).toBeVisible();
+  await expect(await moreRow(page, 'Import files…')).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: /Import folder/ })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   expect(apiRequests).toEqual([]);
 
   const sidebar = page.getByTestId('source-sidebar');
   await expect(sidebar).toBeVisible();
-  await page.getByRole('button', { name: 'Hide sidebar' }).click();
-  await expect(sidebar).toHaveCSS('width', '0px');
-  await page.getByRole('button', { name: 'Show sidebar' }).click();
-  await expect(sidebar).not.toHaveCSS('width', '0px');
+  await page.getByRole('button', { name: 'Hide folders' }).click();
+  await expect(sidebar).toHaveCount(0);
+  await page.getByRole('button', { name: 'Show folders' }).click();
+  await expect(sidebar).toBeVisible();
 
-  const size = page.getByRole('slider', { name: 'Thumbnail size' });
-  await size.fill('180');
-  await expect(size).toHaveValue('180');
-  await expect(size).toHaveAttribute('aria-valuetext', '180 pixels');
+  const target = page.getByRole('button', { name: TARGET, exact: true });
+  const height = async () => (await target.boundingBox())!.height;
+  const medium = await height();
+  await chooseFromMore(page, 'Photo size', 'Small');
+  await expect.poll(height).toBeLessThan(medium);
+  await chooseFromMore(page, 'Photo size', 'Medium');
 
-  await page.getByRole('button', { name: 'Sort: Date' }).click();
-  await expect(page.getByRole('button', { name: 'Sort: Name' })).toBeVisible();
-  expect(await gridNames(page)).toEqual([SOURCE, TARGET]);
+  await chooseFromMore(page, 'Sort by', 'Name');
+  await expect.poll(() => gridNames(page)).toEqual([SOURCE, TARGET]);
 
   // Select mode is the non-keyboard multi-select path. Copy, selective Paste,
   // and Sync run against real restored sidecars in the disposable folder.
@@ -116,13 +119,8 @@ test('Hosted Browse and Preview visible actions work in installed Chrome', async
   await page.getByRole('button', { name: TARGET, exact: true }).click();
   await page.getByRole('button', { name: SOURCE, exact: true }).click();
   await expect(page.getByText('2 selected', { exact: true })).toBeVisible();
-  const copy = page.getByRole('button', { name: 'Copy settings' });
-  await expect(copy).toBeEnabled();
-  await copy.click();
-
-  const paste = page.getByRole('button', { name: 'Paste settings' });
-  await expect(paste).toBeEnabled();
-  await paste.click();
+  await chooseFromMore(page, 'Copy settings');
+  await chooseFromMore(page, 'Paste settings…');
   const dialog = page.getByRole('dialog', { name: 'Paste settings' });
   await expect(dialog).toContainText(`Paste from ${SOURCE} onto 2 photos`);
   await dialog.getByRole('button', { name: 'Paste', exact: true }).click();
@@ -132,43 +130,27 @@ test('Hosted Browse and Preview visible actions work in installed Chrome', async
 
   // Reset the real browser sidecar so Sync must perform a second durable write.
   await picker.writeText(basename(targetXmp), seedXmp(-0.5));
-  const sync = page.getByRole('button', { name: 'Sync settings' });
-  await expect(sync).toBeEnabled();
-  await sync.click();
+  await chooseFromMore(page, 'Sync settings…');
   await expect(dialog).toContainText(`Paste from ${SOURCE} onto 1 photo`);
   await dialog.getByRole('button', { name: 'Paste', exact: true }).click();
   await expect
     .poll(() => picker.readText(basename(targetXmp)), { timeout: 15_000 })
     .toMatch(/crs:Exposure2012="1\.25"/);
 
-  // Rating and flag shortcuts drive Filter's complete visible state cycle.
+  // Rating and flag shortcuts drive what each choice under Show leaves.
   await page.keyboard.press('4');
   await page.keyboard.press('p');
-  await page.getByRole('button', { name: 'Filter: All' }).click();
-  await expect(page.getByRole('button', { name: 'Filter: Picks' })).toBeVisible();
-  await expect(page.getByRole('button', { name: SOURCE, exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: TARGET, exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Filter: Picks' }).click();
-  await expect(page.getByRole('button', { name: 'Filter: 4+ stars' })).toBeVisible();
-  await expect(page.getByRole('button', { name: SOURCE, exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Filter: 4+ stars' }).click();
-  await expect(page.getByRole('button', { name: 'Filter: Edited' })).toBeVisible();
+  for (const only of ['Picks', '4+ stars']) {
+    await chooseFromMore(page, 'Show', only);
+    await expect(page.getByRole('button', { name: SOURCE, exact: true })).toBeVisible();
+    if (only === 'Picks') {
+      await expect(page.getByRole('button', { name: TARGET, exact: true })).toHaveCount(0);
+    }
+  }
+  await chooseFromMore(page, 'Show', 'Edited');
   await expectAssets(page);
-  await page.getByRole('button', { name: 'Filter: Edited' }).click();
-  await expect(page.getByRole('button', { name: 'Filter: All' })).toBeVisible();
+  await chooseFromMore(page, 'Show', 'All photos');
   await expectAssets(page);
-
-  // Tablet presentation collapses the same actions into the overflow menu.
-  await page.setViewportSize({ width: 1000, height: 900 });
-  const more = page.getByRole('button', { name: 'More actions' });
-  await expect(more).toBeVisible();
-  await more.click();
-  const menu = page.getByRole('menu');
-  await expect(menu.getByRole('button', { name: 'Select' })).toBeVisible();
-  await expect(menu.getByRole('button', { name: 'Copy settings' })).toBeVisible();
-  await expect(menu.getByRole('button', { name: 'Paste settings' })).toBeVisible();
-  await expect(menu.getByRole('button', { name: 'Sync settings' })).toBeVisible();
-  await page.setViewportSize({ width: 1440, height: 900 });
 
   // Exit Select mode, then a plain thumbnail action opens Preview.
   await page.getByRole('button', { name: 'Select', exact: true }).click();
@@ -264,7 +246,7 @@ test('Hosted cache refreshes Browse and Preview after an external XMP change', a
   await page.getByRole('button', { name: 'Back', exact: true }).click();
 
   await picker.writeText('test_0006.xmp', seedXmp(0));
-  await page.getByRole('button', { name: 'Open folder', exact: true }).click();
+  await chooseFromMore(page, 'Open folder…');
   await expectAssets(page);
   await expect(async () => {
     await expect(tileImage).toBeVisible();

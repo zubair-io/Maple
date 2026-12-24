@@ -1,0 +1,46 @@
+@if (shown()) {
+  <div role="toolbar" class="bar" aria-label="Selected photos">
+    <span class="count" role="status">{{ photos.count() }} selected</span>
+    <span class="relative inline-flex">
+      <button
+        type="button"
+        class="folder-button"
+        title="Rate"
+        aria-label="Rate"
+        aria-haspopup="menu"
+        [attr.aria-expanded]="ratingOpen()"
+        (click)="ratingOpen.set(!ratingOpen())"
+      >
+        <mui-icon name="star-filled" size="sm" />
+      </button>
+      <mui-context-menu
+        placement="top"
+        [open]="ratingOpen()"
+        [entries]="ratings()"
+        (select)="rate($event)"
+        (closeRequested)="ratingOpen.set(false)"
+      />
+    </span>
+    <button
+      type="button"
+      class="folder-button"
+      title="Pick"
+      aria-label="Pick"
+      [class.on]="picked()"
+      [attr.aria-pressed]="picked()"
+      (click)="togglePick()"
+    >
+      <mui-icon name="flag" size="sm" />
+    </button>
+    <button
+      type="button"
+      class="folder-button"
+      title="Export"
+      aria-label="Export"
+      (click)="exportPhotos.emit()"
+    >
+      <mui-icon name="share-up-square" size="sm" />
+    </button>
+    <button type="button" class="done" title="Done  Esc" (click)="photos.clear()">Done</button>
+  </div>
+}

@@ -1,42 +1,42 @@
-<!-- Import toolbar row -->
-<div
-  class="flex h-8 flex-shrink-0 items-center gap-2 border-b-[0.5px] border-border bg-surface px-2.5"
->
-  <!-- FS Access "Open folder" button (Chromium only) -->
-  @if (folderAccess.hasFsAccess) {
-    <mui-button variant="primary" size="sm" [disabled]="opening()" (pressed)="openFolder()">
-      {{ opening() ? 'Opening...' : 'Open folder' }}
-    </mui-button>
-    <div class="h-[18px] w-px bg-border"></div>
-  }
-
-  <!-- Legacy import buttons (always available as fallback / one-off imports) -->
-  <mui-button
-    variant="secondary"
-    size="sm"
-    ariaLabel="Import RAW files"
-    (pressed)="filePicker.click()"
+@if (bar()) {
+  <!-- Import toolbar row -->
+  <div
+    class="flex h-8 flex-shrink-0 items-center gap-2 border-b-[0.5px] border-border bg-surface px-2.5"
   >
-    + Import files
-  </mui-button>
-  @if (!folderAccess.hasFsAccess) {
-    <!-- Browsers without File System Access cannot grant Maple a writable
-         folder handle. Keep the read-only fallback there, but do not expose
-         it alongside Chrome's production folder workflow: that duplicate
-         path cannot persist XMP or `.maple` caches. -->
-    <input
-      #folderPicker
-      type="file"
-      class="hidden"
-      multiple
-      webkitdirectory
-      (change)="onFileInputChange($event)"
-    />
-    <mui-button variant="secondary" size="sm" (pressed)="folderPicker.click()">
-      Import folder (read-only)
-    </mui-button>
-  }
+    <!-- FS Access "Open folder" button (Chromium only) -->
+    @if (folderAccess.hasFsAccess) {
+      <mui-button variant="primary" size="sm" [disabled]="opening()" (pressed)="openFolder()">
+        {{ opening() ? 'Opening...' : 'Open folder' }}
+      </mui-button>
+      <div class="h-[18px] w-px bg-border"></div>
+    }
 
+    <!-- Legacy import buttons (always available as fallback / one-off imports) -->
+    <mui-button
+      variant="secondary"
+      size="sm"
+      ariaLabel="Import RAW files"
+      (pressed)="filePicker.click()"
+    >
+      + Import files
+    </mui-button>
+    @if (!folderAccess.hasFsAccess) {
+      <mui-button variant="secondary" size="sm" (pressed)="pickFolder()">
+        Import folder (read-only)
+      </mui-button>
+    }
+    <ng-container *ngTemplateOutlet="notice" />
+  </div>
+} @else if (hasNotice()) {
+  <div
+    class="flex min-h-9 flex-shrink-0 items-center gap-3 border-b border-[var(--transit-line)] bg-[var(--transit-side)] px-4 py-2"
+    role="status"
+  >
+    <ng-container *ngTemplateOutlet="notice" />
+  </div>
+}
+
+<ng-template #notice>
   @if (importing()) {
     <span class="text-[11px] text-text-muted">Importing {{ pendingCount() }} file(s)...</span>
   }
@@ -52,17 +52,31 @@
       {{ status.message }}
     </span>
   }
+</ng-template>
 
-  <!-- Hidden file inputs -->
+<!-- Hidden file inputs -->
+<input
+  #filePicker
+  type="file"
+  class="hidden"
+  multiple
+  accept=".dng,.cr2,.cr3,.nef,.arw,.raf,.orf,.rw2,.pef,.srw,.x3f,.3fr,.mef,.erf,.fff,.dcr,.mos,.iiq,.mrw,.raw"
+  (change)="onFileInputChange($event)"
+/>
+@if (!folderAccess.hasFsAccess) {
+  <!-- Browsers without File System Access cannot grant Maple a writable
+       folder handle. Keep the read-only fallback there, but do not expose
+       it alongside Chrome's production folder workflow: that duplicate
+       path cannot persist XMP or `.maple` caches. -->
   <input
-    #filePicker
+    #folderPicker
     type="file"
     class="hidden"
     multiple
-    accept=".dng,.cr2,.cr3,.nef,.arw,.raf,.orf,.rw2,.pef,.srw,.x3f,.3fr,.mef,.erf,.fff,.dcr,.mos,.iiq,.mrw,.raw"
+    webkitdirectory
     (change)="onFileInputChange($event)"
   />
-</div>
+}
 
 <!-- Read-only banner: shown when folder was opened without write permission -->
 @if (showReadOnlyBanner()) {

@@ -11,7 +11,7 @@ cdk-virtual-scroll-viewport.grid-scroll {
   /* cdk-virtual-scroll-viewport ships its own scroll container; padding goes
      on the inner content wrapper so the absolute-positioned items don't get
      clipped at the edges. */
-  ::ng-deep .cdk-virtual-scroll-content-wrapper {
+  &.own-scroll ::ng-deep .cdk-virtual-scroll-content-wrapper {
     padding: 3px;
   }
 

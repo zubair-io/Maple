@@ -10,3 +10,13 @@
   background: var(--color-border);
   border-radius: 3px;
 }
+
+:host([data-tree-look='roomy']) {
+  padding: 20px 0 80px;
+  border-right: 1px solid var(--transit-line);
+  background: var(--transit-base);
+
+  .section-bar {
+    display: none;
+  }
+}

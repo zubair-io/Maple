@@ -4,6 +4,7 @@
 // parent already sized (a justified-grid row's fixed-aspect cell), rather
 // than the sm/md fixed pixel widths below.
 :host(.size-fill) {
+  display: block;
   width: 100%;
   height: 100%;
 }
@@ -62,9 +63,21 @@
   &.is-dimmed mui-image {
     opacity: 0.45;
   }
+
+  &.is-inset.is-selected {
+    background: var(--transit-photo);
+
+    mui-image {
+      transform: scale(0.94);
+    }
+  }
 }
 
 .overlay.is-selected .thumb-ring,
 .overlay:focus-visible .thumb-ring {
   border-color: var(--color-primary);
+}
+
+.overlay.is-inset.is-selected .thumb-ring {
+  border: 3px solid var(--transit-marker);
 }

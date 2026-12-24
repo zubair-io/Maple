@@ -7,13 +7,26 @@
   [src]="url ?? ''"
   alt=""
   [placeholderBackground]="placeholderBackground()"
-  [dimmed]="!!a.hidden"
+  [dimmed]="!!a.hidden || (quiet() && a.flag === 'reject')"
   [selected]="selected()"
   [ariaLabel]="a.filename"
-  [rating]="a.rating"
-  [flag]="mappedFlag()"
+  [selectedLook]="selectedLook()"
+  [rating]="quiet() ? 0 : a.rating"
+  [flag]="quiet() ? 'none' : mappedFlag()"
   (pressed)="thumbClick.emit($event)"
 >
+  @if (quiet()) {
+    <span
+      mediaCellTopLeft
+      data-testid="select-checkbox"
+      aria-hidden="true"
+      [class]="selectCircleClasses()"
+    >
+      @if (selected() && isSelecting()) {
+        <maple-icon name="check" [size]="14" [strokeWidth]="2" color="white" />
+      }
+    </span>
+  }
   @if (livePhoto()) {
     <div
       mediaCellTopLeft
@@ -74,17 +87,19 @@
        `isSelectCircleClick`), so it re-enables pointer events that the
        overlay slot turns off. It stays inside the tile's <button> and is
        not itself interactive, so there is no nested control. -->
-  <span
-    mediaCellTopRight
-    data-testid="select-checkbox"
-    aria-hidden="true"
-    [class]="selectCircleClasses()"
-  >
-    @if (selected() && isSelecting()) {
-      <maple-icon name="check" [size]="10" [strokeWidth]="2.5" color="white" />
-    }
-  </span>
-  @if (a.edited) {
+  @if (!quiet()) {
+    <span
+      mediaCellTopRight
+      data-testid="select-checkbox"
+      aria-hidden="true"
+      [class]="selectCircleClasses()"
+    >
+      @if (selected() && isSelecting()) {
+        <maple-icon name="check" [size]="10" [strokeWidth]="2.5" color="white" />
+      }
+    </span>
+  }
+  @if (a.edited && !quiet()) {
     <div
       mediaCellTopRight
       class="flex h-[14px] w-[14px] items-center justify-center rounded-[3px] border-[0.5px] border-success-text bg-success-bg backdrop-blur-[4px]"
@@ -94,6 +109,9 @@
   }
 
   <ng-container mediaCellFooter>
+    @if (quiet()) {
+      <maple-asset-tile-marks [asset]="a" />
+    }
     @if (livePhoto()?.role === 'clip') {
       @if (clipSrc(); as clip) {
         <video

@@ -1,3 +1,4 @@
+import { chooseFromMore } from './support/folder-screen';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -51,9 +52,9 @@ test('real Hosted dialog previews values and commits relative WB through the per
   await page.getByRole('button', { name: 'Select', exact: true }).click();
   await page.getByRole('button', { name: 'target.dng', exact: true }).click();
   await page.getByRole('button', { name: 'source.dng', exact: true }).click();
-  await page.getByRole('button', { name: 'Copy settings', exact: true }).click();
+  await chooseFromMore(page, 'Copy settings');
   await page.screenshot({ path: testInfo.outputPath('before-paste.png'), fullPage: true });
-  await page.getByRole('button', { name: 'Paste settings', exact: true }).click();
+  await chooseFromMore(page, 'Paste settings…');
   const dialog = page.getByRole('dialog', { name: /Paste Settings/ });
   await expect(dialog).toBeVisible();
   await expect(dialog).toContainText('Exposure');
@@ -101,8 +102,8 @@ test('two photos sharing one sidecar are rejected before any batch write', async
   await page.getByRole('button', { name: 'Select', exact: true }).click();
   await page.getByRole('button', { name: 'source.nef', exact: true }).click();
   await page.getByRole('button', { name: 'source.dng', exact: true }).click();
-  await page.getByRole('button', { name: 'Copy settings', exact: true }).click();
-  await page.getByRole('button', { name: 'Paste settings', exact: true }).click();
+  await chooseFromMore(page, 'Copy settings');
+  await chooseFromMore(page, 'Paste settings…');
   const dialog = page.getByRole('dialog', { name: /Paste Settings/ });
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Paste', exact: true }).click();
@@ -133,8 +134,8 @@ test('a resumed sidecar writer waits for the main-thread write lock', async ({ p
   await page.getByRole('button', { name: 'Select', exact: true }).click();
   await page.getByRole('button', { name: 'target.dng', exact: true }).click();
   await page.getByRole('button', { name: 'source.dng', exact: true }).click();
-  await page.getByRole('button', { name: 'Copy settings', exact: true }).click();
-  await page.getByRole('button', { name: 'Paste settings', exact: true }).click();
+  await chooseFromMore(page, 'Copy settings');
+  await chooseFromMore(page, 'Paste settings…');
   const dialog = page.getByRole('dialog', { name: /Paste Settings/ });
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Paste', exact: true }).click();

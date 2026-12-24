@@ -59,6 +59,9 @@ export class MuiMediaCellComponent {
    * (error/success/dark tones) this generic pill list doesn't cover. */
   readonly badges = input<readonly string[]>([]);
   readonly selected = input<boolean>(false);
+  /** `overlay` layout: `inset` draws a marker-red edge and pulls the photo in
+   * from it, so a checked photo reads at a glance among unchecked ones. */
+  readonly selectedLook = input<'ring' | 'inset'>('ring');
   readonly size = input<MuiMediaCellSize>('md');
   readonly layout = input<MuiMediaCellLayout>('stacked');
   readonly rating = model<number>(0);

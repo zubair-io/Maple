@@ -1,0 +1,45 @@
+.caption {
+  position: absolute;
+  inset: auto 0 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 24px 28px 8px 10px;
+  background: linear-gradient(transparent, rgb(0 0 0 / 0.55));
+  color: #fff;
+  font:
+    500 11px / 1 'JetBrains Mono',
+    ui-monospace,
+    monospace;
+  opacity: 0;
+  transition: opacity 160ms ease;
+}
+
+:host-context(maple-asset-tile:hover) .caption,
+:host-context(maple-asset-tile:focus-within) .caption {
+  opacity: 1;
+}
+
+.stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.name {
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.edited {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--transit-changed);
+  box-shadow: 0 0 0 2px rgb(0 0 0 / 0.35);
+}

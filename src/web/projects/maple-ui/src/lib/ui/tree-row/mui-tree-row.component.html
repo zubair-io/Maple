@@ -3,6 +3,7 @@
   role="treeitem"
   tabindex="0"
   [style.padding-left.px]="indentPx()"
+  [style.--tree-row-depth]="depth()"
   [class.is-active]="active()"
   [class.is-disabled]="disabled()"
   [class.opacity-50]="disabled()"

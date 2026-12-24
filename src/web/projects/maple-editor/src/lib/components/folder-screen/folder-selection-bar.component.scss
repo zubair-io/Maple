@@ -1,0 +1,49 @@
+@use 'folder-button' as button;
+
+@include button.folder-button;
+
+.bar {
+  position: absolute;
+  bottom: 16px;
+  left: 50%;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  padding: 6px 6px 6px 20px;
+  border-radius: 4px;
+  background: var(--transit-float);
+  box-shadow:
+    0 0 0 1px var(--transit-line),
+    var(--transit-shadow);
+  transform: translateX(-50%);
+}
+
+.count {
+  margin-right: 10px;
+  color: var(--transit-ink-1);
+  font-size: 16px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.done {
+  height: 44px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--transit-ink-1);
+  font: 700 14px / 16px var(--font-sans);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--transit-raised);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--transit-active);
+    outline-offset: -2px;
+  }
+}

@@ -43,12 +43,19 @@ import {
 import { MuiMediaCellComponent } from '@maple-ui';
 import type { MuiRatingFlagState } from '@maple-ui';
 import { ASSET_RENAME_CAPABILITY } from '../../workspace/capabilities/asset-rename-capability';
+import { showsBatchBar } from '../batch-bar/batch-bar.component';
+import { AssetTileMarksComponent } from './asset-tile-marks.component';
 import { InlineRenameFieldComponent } from '../inline-rename-field/inline-rename-field.component';
 
 @Component({
   selector: 'maple-asset-tile',
   standalone: true,
-  imports: [MapleIconComponent, MuiMediaCellComponent, InlineRenameFieldComponent],
+  imports: [
+    AssetTileMarksComponent,
+    MapleIconComponent,
+    MuiMediaCellComponent,
+    InlineRenameFieldComponent,
+  ],
   templateUrl: './asset-tile.component.html',
   host: { class: 'group/tile block w-full h-full' },
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -60,6 +67,10 @@ export class AssetTileComponent {
 
   /** Multi-select highlight (browse). */
   selected = input<boolean>(false);
+
+  /** The Transit 5.4 look: an amber dot for an edited photo instead of badges,
+   * with the flag, stars and name on hover, and the select circle top left. */
+  quiet = input<boolean>(false);
 
   /** Click events bubble up so the parent decides what selection /
    * navigation actions mean. Don't put click handlers in here. */
@@ -108,15 +119,36 @@ export class AssetTileComponent {
   /** The select circle's look: shown while selecting, otherwise revealed
    * only by hovering or focusing the tile; filled once selected. */
   readonly selectCircleClasses = computed(() => {
-    const checked = this.selected() && this.isSelecting();
     return [
-      'select-circle pointer-events-auto flex h-[18px] w-[18px] cursor-pointer items-center justify-center rounded-full border-[1.5px] shadow-[0_1px_3px_rgba(0,0,0,0.35)] transition-opacity duration-[120ms]',
-      checked ? 'bg-primary border-primary' : 'bg-black/20 border-white',
+      'select-circle pointer-events-auto flex cursor-pointer items-center justify-center rounded-full border-[1.5px] transition-opacity duration-[120ms]',
+      ...this.circleLook(this.selected() && this.isSelecting()),
       this.isSelecting()
         ? 'opacity-100'
         : 'opacity-0 group-hover/tile:opacity-100 group-focus-within/tile:opacity-100',
     ].join(' ');
   });
+
+  /** A checked photo in a batch, as opposed to the one last opened. */
+  readonly selectedLook = computed(() =>
+    this.quiet() && showsBatchBar(this.state.selectedCount(), this.isSelecting())
+      ? 'inset'
+      : 'ring',
+  );
+
+  private circleLook(checked: boolean): string[] {
+    if (this.quiet()) {
+      return [
+        'mt-[3px] ml-[3px] h-7 w-7',
+        checked
+          ? 'border-[var(--transit-marker)] bg-[var(--transit-marker)]'
+          : 'border-white/85 bg-black/35',
+      ];
+    }
+    return [
+      'h-[18px] w-[18px] shadow-[0_1px_3px_rgba(0,0,0,0.35)]',
+      checked ? 'bg-primary border-primary' : 'bg-black/20 border-white',
+    ];
+  }
 
   /** The blob URL for this asset, or undefined until it loads (gradient
    * placeholder stays) — see `createAssetThumbnailUrlSignal`'s doc for the

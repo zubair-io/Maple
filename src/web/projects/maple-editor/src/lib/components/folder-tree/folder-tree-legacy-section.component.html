@@ -1,26 +1,28 @@
-<div
-  class="mx-2 box-border flex h-[28px] cursor-pointer items-center gap-1.5 rounded-md pl-2 pr-3 hover:bg-bg-hover"
-  (click)="toggle()"
->
-  <maple-icon
-    [name]="state.sectionOpen()[section().id] ? 'chevron-down' : 'chevron-right'"
-    [size]="10"
-    color="var(--color-text-muted)"
-    [strokeWidth]="2"
-  />
-  <span class="flex-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-text-muted">{{
-    section().label
-  }}</span>
-</div>
+@if (headed()) {
+  <div
+    class="mx-2 box-border flex h-[28px] cursor-pointer items-center gap-1.5 rounded-md pl-2 pr-3 hover:bg-bg-hover"
+    (click)="toggle()"
+  >
+    <maple-icon
+      [name]="open() ? 'chevron-down' : 'chevron-right'"
+      [size]="10"
+      color="var(--color-text-muted)"
+      [strokeWidth]="2"
+    />
+    <span class="flex-1 text-[10px] font-semibold uppercase tracking-[0.06em] text-text-muted">{{
+      section().label
+    }}</span>
+  </div>
+}
 
-@if (state.sectionOpen()[section().id]) {
-  <div class="mt-1">
+@if (open()) {
+  <div [class.mt-1]="headed()">
     @for (row of childRows(); track row.node.id) {
       <app-folder-tree-node
         [node]="row.node"
         [open]="row.open"
         [selected]="row.selected"
-        [level]="1"
+        [level]="headed() ? 1 : 0"
         (crudRequested)="crudRequested.emit($event)"
       />
     }

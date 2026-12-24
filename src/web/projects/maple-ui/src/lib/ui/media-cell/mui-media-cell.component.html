@@ -14,6 +14,7 @@
     class="mui-media-cell overlay relative block h-full w-full cursor-pointer overflow-hidden rounded-[2px] border-none bg-transparent p-0 text-left outline-none"
     [class.is-selected]="selected()"
     [class.is-dimmed]="dimmed()"
+    [class.is-inset]="selectedLook() === 'inset'"
     [attr.aria-label]="ariaLabel()"
     [attr.aria-pressed]="selected()"
     (click)="onCellClick($event)"

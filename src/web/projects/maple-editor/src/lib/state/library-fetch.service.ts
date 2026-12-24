@@ -32,6 +32,7 @@ import { isSupportedRaw } from './raw-extensions';
 import { LibrarySlugRegistry } from '../addressing/library-slug-registry';
 import { SingleFileXmpService, assertValidSingleFileXmp } from '../xmp/single-file-xmp.service';
 import { hostedFolderSlug } from './hosted-folder-slug';
+import { HostedFolderFacts } from './hosted-folder-facts.service';
 import { assetsEqualForRender } from './library-fetch.asset-mapping';
 import { LibraryFolderIndex } from './library-folder-index.service';
 import { LibraryServerFolders } from './library-server-folders.service';
@@ -65,6 +66,7 @@ export class LibraryFetch {
   private readonly serverTree = inject(LibraryServerTree);
   private readonly sidecarWrites = inject(LibrarySidecarWrites);
   private readonly folderIndex = inject(LibraryFolderIndex);
+  private readonly facts = inject(HostedFolderFacts);
   private readonly hostedFolderHandles = new Map<string, MapleFolderHandle>();
   private hostedFolderActivation: Promise<void> = Promise.resolve();
 
@@ -246,7 +248,11 @@ export class LibraryFetch {
       const listed = new Set(newAssets.map((a) => a.id));
       const others = list.filter((a) => a.folderId !== folderId && !listed.has(a.id));
       const previous = list.filter((a) => a.folderId === folderId);
-      const merged = mergePreservingRefs(previous, newAssets, assetsEqualForRender);
+      const merged = mergePreservingRefs(
+        previous,
+        this.facts.recall(newAssets),
+        assetsEqualForRender,
+      );
       return [...others, ...merged];
     });
 
@@ -292,6 +298,15 @@ export class LibraryFetch {
     // A different folder drops the stale focus a rating key would otherwise hit (#4683).
     if (this.selection.selectedSourceId() !== folderId) this.selection.resetForSourceChange();
     this.selection.selectedSourceId.set(folderId);
+
+    void this.facts.load(
+      folderId,
+      rawEntries.map((entry) => ({
+        id: formatAddress({ slug: folderSlug, relPath: entry.name }),
+        entry,
+      })),
+      childFolders,
+    );
   }
 
   /** A local folder's own sub-folders, each reachable by an id under its parent's. The
@@ -368,6 +383,7 @@ export class LibraryFetch {
         aspectRatio: 3 / 2,
       };
       this.store.assets.update((list) => [...list, asset]);
+      void this.facts.loadImported(id, bytes);
     }
     // Populate both paths so bytesFor() and bytesForAsset() both work.
     this.cache_.primeBytes(id, bytes);

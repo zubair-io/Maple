@@ -18,7 +18,7 @@ import {
   signal,
 } from '@angular/core';
 import { Router } from '@angular/router';
-import { ScrollingModule } from '@angular/cdk/scrolling';
+import { ScrollingModule, VIRTUAL_SCROLLABLE } from '@angular/cdk/scrolling';
 import { RowHeightsVirtualScrollDirective } from './row-heights-virtual-scroll';
 import { GridThumbPriorityDirective } from './grid-thumb-priority';
 import { BrowseReturnPositionService } from './browse-return-position.service';
@@ -46,36 +46,27 @@ import { tileMenuFor } from './asset-context-menu';
 import { tryParseRelPath } from '../../shells/browse-shell/source-selection';
 import { RustGridComponent } from '../rust-grid/rust-grid.component';
 import { rustGridEnabled } from '../rust-grid/rust-grid.pref';
+import {
+  FILTER_EMPTY_ROW,
+  FOLDER_TILE_WIDTH,
+  stripRows,
+  type GridItem,
+  type GridRow,
+} from './grid-rows';
+import { dayRows } from './day-rows';
+import { DayLabelComponent } from './day-label.component';
+import { HostedFolderFacts } from '../../state/hosted-folder-facts.service';
 
 /** `full` is Maple's toolbar. `compact` fits a one-column grid: sort and
  * filter as icon buttons and the bare count. `hidden` leaves it out. */
 export type AssetGridToolbarMode = 'full' | 'compact' | 'hidden';
 
-export type GridItem = { kind: 'folder'; folder: GridFolderItem } | { kind: 'image'; asset: Asset };
+/** `strip` is one run of photos with their badges, in the grid's own scroll
+ * area. `days` is the Transit 5.4 folder: photos by day with quiet marks,
+ * scrolling with whatever `cdkVirtualScrollingElement` holds the grid. */
+export type AssetGridArrangement = 'strip' | 'days';
 
-/** One rendered grid row. Folder rows hold fixed 180×64 tiles wrapped
- * left-to-right in their own section above the photos (#3099 — the Windows
- * `BrowseFolderTiles` layout); image rows are justified to the container. */
-interface GridRow {
-  kind: 'folders' | 'images' | 'filter-empty';
-  items: GridItem[];
-  height: number;
-  /** Space between tiles in this row, in px. */
-  gap: number;
-  /** Space below this row, in px — the last folder row carries the wider
-   * section gap that separates the folder block from the photos. */
-  spacingBelow: number;
-}
-
-/** Folder tile geometry, matching the Windows template (180×64, 4px apart). */
-export const FOLDER_TILE_WIDTH = 180;
-export const FOLDER_TILE_HEIGHT = 64;
-const FOLDER_TILE_GAP = 4;
-/** Gap between the folder section and the first photo row. */
-const FOLDER_SECTION_GAP = 12;
-const IMAGE_GAP = 3;
-/** Tall enough for the empty state's icon, title, two-line message and button. */
-export const FILTER_EMPTY_ROW_HEIGHT = 220;
+export { FILTER_EMPTY_ROW_HEIGHT, FOLDER_TILE_HEIGHT, FOLDER_TILE_WIDTH } from './grid-rows';
 
 const FILTER_EMPTY_SUBJECTS: Record<Exclude<CullFilter, 'all'>, string> = {
   picks: 'picks',
@@ -100,6 +91,7 @@ const FILTER_EMPTY_SUBJECTS: Record<Exclude<CullFilter, 'all'>, string> = {
     FolderTileComponent,
     BatchBarComponent,
     RustGridComponent,
+    DayLabelComponent,
   ],
   templateUrl: './asset-grid.component.html',
   styleUrl: './asset-grid.component.scss',
@@ -118,6 +110,7 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
   // fallow-ignore-next-line unused-class-member
   trackRow = (_: number, row: GridRow): string => {
     if (row.kind === 'filter-empty') return 'filter-empty';
+    if (row.kind === 'day') return `day:${row.day?.name}:${row.day?.detail}:${_}`;
     const head = row.items[0];
     if (!head) return `r${_}`;
     return head.kind === 'image' ? head.asset.id : head.folder.id;
@@ -128,9 +121,12 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
   /** Rendered width of a tile: folders are fixed-width; images scale with
    * their justified row height. */
   itemWidth = (item: GridItem, row: GridRow): number =>
-    item.kind === 'folder' ? FOLDER_TILE_WIDTH : item.asset.aspectRatio * row.height;
+    item.kind === 'folder'
+      ? (row.tileWidth ?? FOLDER_TILE_WIDTH)
+      : item.asset.aspectRatio * row.height;
 
   readonly toolbar = input<AssetGridToolbarMode>('full');
+  readonly arrangement = input<AssetGridArrangement>('strip');
   /** A host that draws child folders itself (Just Maple's folder covers) turns the folder tiles off. */
   readonly showFolders = input(true);
 
@@ -145,6 +141,9 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
   protected readonly assetGridDropListId = ASSET_GRID_DROP_LIST_ID;
   protected readonly rustGrid = rustGridEnabled();
 
+  private readonly facts = inject(HostedFolderFacts);
+  private readonly outerScroller = inject(VIRTUAL_SCROLLABLE, { optional: true });
+
   private containerWidth = signal<number>(800);
   private ro?: ResizeObserver;
   private restoreFrame: number | null = null;
@@ -154,7 +153,7 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
       const sourceId = this.state.selectedSourceId();
       const rows = this.gridRows();
       const position = this.returnPosition.forSource(sourceId);
-      const grid = this.gridContainerRef?.nativeElement;
+      const grid = this.scroller();
       if (!position || !grid) return;
       if (
         !rows.some((row) =>
@@ -188,69 +187,17 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
   readonly gridRows = computed((): GridRow[] => {
     const folders = this.showFolders() ? this.state.foldersInSelectedFolder() : [];
     const assets = this.state.assetsInSelectedFolder();
-    const targetH = this.state.thumbSize();
-    const containerW = this.containerWidth();
-    const GAP = IMAGE_GAP;
-
-    // Folders first (Finder-style) in their own fixed-tile rows, then the
-    // justified image rows.
-    const perFolderRow = Math.max(
-      1,
-      Math.floor((containerW - 6 + FOLDER_TILE_GAP) / (FOLDER_TILE_WIDTH + FOLDER_TILE_GAP)),
-    );
-    const folderRowCount = Math.ceil(folders.length / perFolderRow);
-    const folderRows: GridRow[] = Array.from({ length: folderRowCount }, (_, i) => ({
-      kind: 'folders',
-      items: folders
-        .slice(i * perFolderRow, (i + 1) * perFolderRow)
-        .map<GridItem>((f) => ({ kind: 'folder', folder: f })),
-      height: FOLDER_TILE_HEIGHT,
-      gap: FOLDER_TILE_GAP,
-      spacingBelow: i === folderRowCount - 1 ? FOLDER_SECTION_GAP : FOLDER_TILE_GAP,
-    }));
-
-    const rows: GridRow[] = [...folderRows];
-    let row: GridItem[] = [];
-    let rowAr = 0;
-
-    for (const asset of assets) {
-      row.push({ kind: 'image', asset });
-      rowAr += asset.aspectRatio;
-      const rowWidth = rowAr * targetH + (row.length - 1) * GAP;
-      if (rowWidth >= containerW * 0.92) {
-        const availW = containerW - (row.length - 1) * GAP - 6;
-        const h = Math.min(targetH * 1.4, availW / rowAr);
-        rows.push({ kind: 'images', items: [...row], height: h, gap: GAP, spacingBelow: GAP });
-        row = [];
-        rowAr = 0;
-      }
-    }
-
-    if (row.length) {
-      const availW = containerW - (row.length - 1) * GAP - 6;
-      const h = Math.min(targetH, availW / rowAr);
-      rows.push({
-        kind: 'images',
-        items: row,
-        height: Math.max(h, 40),
-        gap: GAP,
-        spacingBelow: GAP,
-      });
-    }
-
-    return this.filterHidesAllPhotos()
-      ? [
-          ...rows,
-          {
-            kind: 'filter-empty',
-            items: [],
-            height: FILTER_EMPTY_ROW_HEIGHT,
-            gap: 0,
-            spacingBelow: 0,
-          },
-        ]
-      : rows;
+    const [width, thumbSize] = [this.containerWidth(), this.state.thumbSize()];
+    const rows =
+      this.arrangement() === 'days'
+        ? dayRows(folders, assets, width, thumbSize, this.byDay())
+        : stripRows(folders, assets, width, thumbSize);
+    return this.filterHidesAllPhotos() ? [...rows, FILTER_EMPTY_ROW] : rows;
   });
+
+  private readonly byDay = computed(
+    () => this.state.sort() === 'date' && this.facts.datesKnown(this.state.selectedSourceId()),
+  );
 
   /** Without this a persisted filter that matches nothing reads as a broken
    * or empty folder (#5712). */
@@ -329,7 +276,15 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
     });
     this.ro.observe(grid);
     this.containerWidth.set(grid.clientWidth || 800);
-    this.scrollToTopOnFolderChange(grid);
+    this.scrollToTopOnFolderChange(this.scroller() ?? grid);
+  }
+
+  /** The element that scrolls the photos: the grid's own, or the one a host
+   * put around it. */
+  private scroller(): HTMLElement | undefined {
+    return (
+      this.outerScroller?.getElementRef().nativeElement ?? this.gridContainerRef?.nativeElement
+    );
   }
 
   private scrollToTopOnFolderChange(grid: HTMLElement): void {
@@ -403,7 +358,7 @@ export class AssetGridComponent implements AfterViewInit, OnDestroy {
       this.returnPosition.remember({
         sourceId,
         assetId: asset.id,
-        scrollTop: this.gridContainerRef?.nativeElement.scrollTop ?? 0,
+        scrollTop: this.scroller()?.scrollTop ?? 0,
       });
     }
 
