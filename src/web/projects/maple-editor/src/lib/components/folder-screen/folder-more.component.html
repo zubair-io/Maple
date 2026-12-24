@@ -1,0 +1,17 @@
+<button
+  type="button"
+  class="folder-button"
+  title="More"
+  aria-label="More"
+  aria-haspopup="menu"
+  [attr.aria-expanded]="open()"
+  (click)="open.set(!open())"
+>
+  <mui-icon name="ellipsis-horizontal" size="sm" />
+</button>
+<mui-context-menu
+  [open]="open()"
+  [entries]="entries()"
+  (select)="choose($event)"
+  (closeRequested)="open.set(false)"
+/>

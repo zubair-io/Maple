@@ -65,6 +65,8 @@ export interface GridFolderItem {
   name: string;
   absPath?: string;
   parentSourceId: string;
+  /** Photos directly inside it, once counted. */
+  photoCount?: number;
 }
 
 /** Depth-first search for the entry with `id` in a sidebar tree. */

@@ -1,0 +1,30 @@
+<!-- `cdkDropListGroup` lets a photo dragged from the grid enter any folder in
+     the tree, as it does in Browse's toolbar layout (#2644). -->
+<div class="body" cdkDropListGroup>
+  @if (treeShown()) {
+    <app-folder-tree class="tree" look="roomy" data-testid="source-sidebar" />
+  }
+  <main class="folder">
+    <app-drop-zone [bar]="false" />
+    <div class="pane" cdkVirtualScrollingElement>
+      <div class="pad">
+        <app-folder-head [settings]="settings()" (action)="onAction($event)" />
+        <app-asset-grid class="photos" toolbar="hidden" arrangement="days" />
+        @switch (message()) {
+          @case ('no-match') {
+            <p class="message">
+              Nothing here matches <b>{{ query() }}</b
+              >.
+              <button type="button" (click)="state.searchQuery.set('')">Clear the filter</button>
+            </p>
+          }
+          @case ('empty') {
+            <p class="message">This folder has no photos of its own.</p>
+          }
+        }
+      </div>
+    </div>
+    <app-folder-selection-bar (exportPhotos)="onAction('export-recipes')" />
+  </main>
+</div>
+<app-folder-path-line (openSources)="openSources.emit()" />

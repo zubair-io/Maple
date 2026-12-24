@@ -34,6 +34,10 @@ import { ToolbarActionsComponent } from './toolbar-actions/toolbar-actions.compo
 import { ToolbarRoomDirective } from './toolbar-actions/toolbar-room.directive';
 import { AssetGridComponent } from '../../components/asset-grid/asset-grid.component';
 import { ASSET_OPEN_HANDLER } from '../../components/asset-grid/asset-open-handler';
+import { FolderScreenComponent } from '../../components/folder-screen/folder-screen.component';
+import type { FolderAction } from '../../components/folder-screen/folder-more-menu';
+import { rustGridEnabled } from '../../components/rust-grid/rust-grid.pref';
+import { BROWSE_SCREEN } from './browse-screen';
 import { DropZoneComponent } from '../../components/drop-zone/drop-zone.component';
 import { MuiButtonComponent } from '@maple-ui';
 import { PasteSettingsDialogComponent } from '../../editor/copy-paste/paste-settings-dialog.component';
@@ -68,6 +72,7 @@ import { DragMoveSummaryBannerComponent } from '../../components/drag-move/drag-
   selector: 'browse-shell',
   standalone: true,
   imports: [
+    FolderScreenComponent,
     FolderTreeComponent,
     AssetGridComponent,
     DropZoneComponent,
@@ -91,6 +96,8 @@ export class BrowseShellComponent {
   readonly exportAssets = computed(() =>
     this.state.assets().filter((asset) => this.state.selectedAssetIds().has(asset.id)),
   );
+  /** The experimental Rust grid scrolls itself, so it keeps the toolbar layout. */
+  protected readonly folderScreen = inject(BROWSE_SCREEN) === 'folder' && !rustGridEnabled();
   readonly showServerSearch = input(false);
   readonly serverSearchRequested = output<void>();
 
@@ -104,6 +111,13 @@ export class BrowseShellComponent {
   private readonly layoutService = inject(LayoutService);
   private readonly renameSvc = inject(ASSET_RENAME_CAPABILITY);
   protected readonly dragMove = inject(DRAG_MOVE_CAPABILITY);
+
+  onFolderAction(action: FolderAction): void {
+    if (action === 'copy-settings') void this.onCopySettings();
+    if (action === 'paste-settings') void this.onOpenPasteDialog();
+    if (action === 'sync-settings') void this.onSyncSettings();
+    if (action === 'export-recipes') this.exportRecipesVisible.set(true);
+  }
 
   onDragMoveCollisionResolved(policy: DragMoveCollisionPolicy): void {
     this.dragMove.resolveCollision(policy);

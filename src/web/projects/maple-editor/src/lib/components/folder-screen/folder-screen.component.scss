@@ -1,0 +1,93 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: var(--transit-base);
+  // Lato at the size the design measures it: the app's own Lato is scaled up
+  // to match the system font it replaces while loading.
+  --font-sans: var(--transit-reference-sans);
+  --text-row-label: 16px;
+  --text-body: 15px;
+  font-family: var(--font-sans);
+}
+
+.body {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  // The design measures the title and its breakpoints on the whole window.
+  container-type: inline-size;
+}
+
+.tree {
+  flex: none;
+  width: clamp(220px, 22%, 300px);
+}
+
+.folder {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.pane {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-color: var(--transit-line) transparent;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+
+.pad {
+  padding: 40px 64px 96px;
+}
+
+.photos {
+  margin-top: 24px;
+}
+
+.message {
+  margin: 0;
+  padding: 24px 0 48px;
+  color: var(--transit-ink-3);
+  font-size: 15px;
+  line-height: 21px;
+
+  b {
+    color: var(--transit-ink-1);
+  }
+
+  button {
+    min-height: 44px;
+    margin-left: 2px;
+    padding: 0 4px;
+    border: 0;
+    background: none;
+    color: var(--transit-ink-1);
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+  }
+}
+
+@container (max-width: 999px) {
+  .pad {
+    padding: 32px 40px 96px;
+  }
+}
+
+@container (max-width: 599px) {
+  .pad {
+    padding: 20px 20px 96px;
+  }
+
+  .photos {
+    margin-top: 16px;
+  }
+}

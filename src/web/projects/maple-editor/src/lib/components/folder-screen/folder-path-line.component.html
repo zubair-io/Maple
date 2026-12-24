@@ -1,0 +1,36 @@
+@if (phone()) {
+  <span data-testid="source-drawer-toggle">
+    <button
+      type="button"
+      class="folder-button"
+      title="Open sources"
+      aria-label="Open sources"
+      (click)="openSources.emit()"
+    >
+      <mui-icon name="camera" size="sm" />
+    </button>
+  </span>
+} @else {
+  <button
+    type="button"
+    class="folder-button"
+    [title]="treeLabel()"
+    [attr.aria-label]="treeLabel()"
+    [attr.aria-expanded]="state.sidebarVisible()"
+    (click)="state.toggleSidebar()"
+  >
+    <mui-icon name="camera" size="sm" />
+  </button>
+}
+<ol>
+  @for (crumb of crumbs(); track crumb.id; let last = $last) {
+    <li>
+      @if (last) {
+        <span class="crumb here" aria-current="page">{{ crumb.label }}</span>
+      } @else {
+        <button type="button" class="crumb" (click)="go(crumb.id)">{{ crumb.label }}</button>
+        <mui-icon name="chevron-right" size="xs" class="step" />
+      }
+    </li>
+  }
+</ol>

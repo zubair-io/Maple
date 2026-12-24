@@ -19,7 +19,7 @@
 //     (`folder-tree-crud-capability.ts`), so `FolderTreeNodeComponent`'s
 //     row handlers never even open the menu on Hosted.
 
-import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, input, signal } from '@angular/core';
 import { NgComponentOutlet } from '@angular/common';
 import { LibraryStateService } from '../../state/library-state.service';
 import { SERVER_LIBRARY_IO } from '../../workspace/server-library-io';
@@ -45,6 +45,7 @@ import { TRASH_CAPABILITY } from '../../workspace/capabilities/trash-capability'
   ],
   styleUrl: './folder-tree.component.scss',
   host: {
+    '[attr.data-tree-look]': 'look()',
     class:
       'block w-full h-full box-border overflow-y-auto pb-3 border-r-[0.5px] border-border bg-sidebar',
   },
@@ -52,6 +53,8 @@ import { TRASH_CAPABILITY } from '../../workspace/capabilities/trash-capability'
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FolderTreeComponent {
+  /** `roomy` is the Transit 5.4 tree: 44px rows and no headings. */
+  readonly look = input<'compact' | 'roomy'>('compact');
   state = inject(LibraryStateService);
   private readonly server = inject(SERVER_LIBRARY_IO, { optional: true });
   /** Restricted members (#2893) see no Library tree — Timeline/Map only. */

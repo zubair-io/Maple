@@ -11,6 +11,7 @@ import { provideServiceWorker } from '@angular/service-worker';
 import {
   AppUpdateService,
   UiStallLogService,
+  provideFolderScreen,
   provideHostedWorkspace,
   rememberRustGridChoice,
 } from '@maple-editor';
@@ -27,6 +28,7 @@ export const appConfig: ApplicationConfig = {
     ),
     provideHttpClient(withFetch()),
     provideHostedWorkspace(),
+    provideFolderScreen(),
     provideServiceWorker('ngsw-worker.js', {
       enabled: !isDevMode() && !window.location.pathname.startsWith('/connect/google-drive'),
       registrationStrategy: 'registerWhenStable:30000',

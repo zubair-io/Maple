@@ -12,6 +12,35 @@
   }
 }
 
+// The Transit 5.4 folder tree: `data-tree-look="roomy"` on a tree gives its
+// rows a full touch target, 22px a level, and a straight red line at the
+// current one.
+:host-context([data-tree-look='roomy']) .mui-tree-row {
+  gap: 10px;
+  min-height: var(--transit-target);
+  // The indent is an inline style.
+  padding-left: calc(16px + var(--tree-row-depth) * 22px) !important;
+  border-left: 0;
+  color: var(--transit-ink-2);
+
+  &:not(.is-active, :hover) .row-label {
+    --color-text-main: var(--transit-ink-2);
+  }
+
+  &:hover {
+    background: rgb(from var(--transit-ink) r g b / 0.04);
+  }
+
+  &.is-active {
+    background: rgb(from var(--transit-ink) r g b / 0.06);
+    box-shadow: inset 3px 0 0 var(--transit-active);
+  }
+
+  .row-icon {
+    color: inherit;
+  }
+}
+
 // Drag-over highlight when a consumer attaches CDK's `cdkDropList` directly
 // to `<mui-tree-row>` itself — lands on this component's own host tag, not
 // the inner `.mui-tree-row` div, hence `:host(...)` rather than a

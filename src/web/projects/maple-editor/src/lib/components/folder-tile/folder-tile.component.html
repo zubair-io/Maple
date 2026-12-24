@@ -4,15 +4,31 @@
   role="button"
   tabindex="0"
   [class.selected]="selected()"
+  [class.quiet]="quiet()"
   [attr.aria-pressed]="selected()"
   (click)="folderClick.emit($event)"
   (dblclick)="folderDblClick.emit($event)"
   (keydown)="onKeydown($event)"
 >
-  <mui-icon name="folder" size="md" color="var(--color-primary)" class="shrink-0" />
-  <mui-text variant="body" color="main" [truncate]="true" [block]="true" class="min-w-0 flex-1">{{
-    f.name
-  }}</mui-text>
+  <mui-icon
+    name="folder"
+    [size]="quiet() ? 'sm' : 'md'"
+    color="var(--color-primary)"
+    class="shrink-0"
+  />
+  <span class="flex min-w-0 flex-1 flex-col gap-1">
+    <mui-text
+      variant="body"
+      color="main"
+      [truncate]="true"
+      [block]="true"
+      class="folder-name min-w-0"
+      >{{ f.name }}</mui-text
+    >
+    @if (detail()) {
+      <span class="folder-detail">{{ detail() }}</span>
+    }
+  </span>
   <div
     class="folder-ring pointer-events-none absolute inset-0 rounded-sm border-2 border-transparent transition-[border-color] duration-[80ms] group-[.selected]:border-primary group-focus-visible:border-primary"
     aria-hidden="true"

@@ -124,7 +124,7 @@
   [id]="assetGridDropListId"
   cdkDropListSortingDisabled
 >
-  @if (rustGrid) {
+  @if (rustGrid && arrangement() === 'strip') {
     <maple-rust-grid
       [folders]="showFolders() ? state.foldersInSelectedFolder() : []"
       [assets]="state.assetsInSelectedFolder()"
@@ -133,7 +133,9 @@
     />
   } @else {
     <cdk-virtual-scroll-viewport
-      class="grid-scroll flex-1 bg-bg"
+      class="grid-scroll flex-1"
+      [class.own-scroll]="arrangement() === 'strip'"
+      [class.bg-bg]="arrangement() === 'strip'"
       #gridContainer
       [mapleRowHeights]="rowBoxHeights()"
       [mapleThumbPriority]="gridRows()"
@@ -146,10 +148,14 @@
            about (#3103). -->
       <div
         *cdkVirtualFor="let row of gridRows(); trackBy: trackRow"
-        class="flex"
+        class="relative flex"
         [style.gap.px]="row.gap"
+        [style.padding-left.px]="row.gutter"
         [style.padding-bottom.px]="row.spacingBelow"
       >
+        @if (row.day; as day) {
+          <app-day-label [day]="day" [beside]="!!row.gutter" />
+        }
         @if (row.kind === 'filter-empty') {
           <div class="flex flex-1 items-center justify-center" [style.height.px]="row.height">
             <mui-empty-state
@@ -183,12 +189,14 @@
               <maple-asset-tile
                 [asset]="item.asset"
                 [selected]="isSelected"
+                [quiet]="arrangement() === 'days'"
                 (thumbClick)="onThumbClick(item.asset, $event)"
                 (contextmenu)="tileMenu.open(item.asset, $event)"
               />
             } @else {
               <maple-folder-tile
                 [folder]="item.folder"
+                [quiet]="arrangement() === 'days'"
                 [selected]="state.selectedFolderIds().has(item.folder.id)"
                 (folderClick)="onFolderTileClick(item.folder, $event)"
               />
@@ -205,7 +213,8 @@
     !filterHidesAllPhotos() &&
     !state.backendLoading() &&
     !state.backendError() &&
-    state.selectedSourceId()
+    state.selectedSourceId() &&
+    arrangement() === 'strip'
   ) {
     <div
       class="absolute inset-0 flex items-center justify-center pointer-events-none font-sans text-xs text-text-muted"
@@ -215,7 +224,9 @@
   }
 
   <!-- Floating batch bar, bottom centre of the photos (#6433). -->
-  <maple-batch-bar />
+  @if (arrangement() === 'strip') {
+    <maple-batch-bar />
+  }
 </div>
 
 <!-- Keyed by the open itself: a right-click on another photo while the menu

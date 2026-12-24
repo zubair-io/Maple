@@ -200,6 +200,7 @@ describe('AssetGridComponent — thumbnail size accessibility (#2462)', () => {
             thumbSize,
             sort: () => 'date',
             filter: () => 'all',
+            isSelecting: () => false,
             selectedCount: () => 0,
             selectedTotalCount: () => 0,
             foldersInSelectedFolder: () => [],

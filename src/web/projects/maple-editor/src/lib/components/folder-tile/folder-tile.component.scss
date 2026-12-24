@@ -1,0 +1,18 @@
+.quiet {
+  gap: 14px;
+  padding-inline: 16px;
+  border-radius: 4px;
+  background: var(--transit-raised);
+
+  &:hover {
+    background: var(--transit-float);
+  }
+}
+
+.folder-detail {
+  font:
+    500 11px / 14px 'JetBrains Mono',
+    ui-monospace,
+    monospace;
+  color: var(--transit-ink-3);
+}

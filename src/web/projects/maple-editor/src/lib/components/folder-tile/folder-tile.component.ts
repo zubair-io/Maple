@@ -15,8 +15,9 @@
 // incidental a11y fix that composing onto the shared activation helper
 // gives for free (this tile previously had no keyboard affordance at all).
 
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { GridFolderItem } from '../../models/folder';
+import { tileDetail } from '../folder-screen/folder-summary';
 import { MuiIconComponent } from '@maple-ui';
 import { MuiTextComponent } from '@maple-ui';
 import { handleActivationKeydown } from '@maple-ui';
@@ -26,12 +27,16 @@ import { handleActivationKeydown } from '@maple-ui';
   standalone: true,
   imports: [MuiIconComponent, MuiTextComponent],
   templateUrl: './folder-tile.component.html',
+  styleUrl: './folder-tile.component.scss',
   host: { class: 'block w-full h-full' },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FolderTileComponent {
   folder = input.required<GridFolderItem>();
   selected = input<boolean>(false);
+  /** The Transit 5.4 tile: raised, with how many photos the folder holds. */
+  quiet = input<boolean>(false);
+  readonly detail = computed(() => (this.quiet() ? tileDetail(this.folder()) : ''));
 
   folderClick = output<MouseEvent>();
   folderDblClick = output<MouseEvent>();
