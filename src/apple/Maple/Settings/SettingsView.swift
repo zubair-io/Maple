@@ -91,9 +91,6 @@ struct SettingsView: View {
   /// (e.g. the PanoMergeView "Configure in Settings → Pano" action).
   var initialTab: SettingsTab? = nil
 
-  /// Called once `initialTab` has been applied, so the owner can clear it.
-  var onInitialTabApplied: (() -> Void)? = nil
-
   #if os(macOS)
     @Bindable private var navigation = SettingsNavigation.shared
   #else
@@ -147,7 +144,6 @@ struct SettingsView: View {
     guard let tab = initialTab else { return }
     selectedTab = tab
     pushedTab = tab
-    onInitialTabApplied?()
   }
 
   private var narrowView: some View {

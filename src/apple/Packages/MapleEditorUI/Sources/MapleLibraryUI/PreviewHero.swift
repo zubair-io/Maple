@@ -125,7 +125,7 @@ public struct PreviewHero<Content: View>: View {
                 .opacity(phase == .open ? 1 : 0)
                 .allowsHitTesting(phase == .open)
                 .onPreferenceChange(PreviewPhotoAreaKey.self) { photoArea = $0 }
-                // The tab bar hides (animated, by UIKit) as the hero mounts,
+                // A host's tab bar hides (animated, by UIKit) as the hero mounts,
                 // and its share of the bottom safe area would shrink under
                 // Preview mid-open, sliding its still while the hero's is
                 // in flight. Preview gets the window's own bottom inset

@@ -23,10 +23,14 @@ struct BrowseFrame: ViewModifier {
   /// The Mac List, which draws no photo in its own shape.
   let listsRows: Bool
   @Binding var isInspecting: Bool
-  let inspector: BrowseInspector
+  /// Nil where there is no room for the pane, which leaves Inspect out of More.
+  let inspector: BrowseInspector?
+  /// What More offers for the checked photos.
+  var selectionRows: [BrowseMenuRow] = []
   @State private var measured: CGFloat?
 
   private var width: CGFloat { measured ?? vm.folderScreenWidth }
+  private var style: BrowseHeaderModel.Style { model?.style ?? .pane }
 
   private var factsKey: ListingFactsKey {
     ListingFactsKey(
@@ -39,11 +43,12 @@ struct BrowseFrame: ViewModifier {
       if let model {
         BrowseHead(
           model: model, vm: vm, sessions: sessions, shown: shown, width: width,
-          readMetadata: readMetadata, reload: reload, isInspecting: $isInspecting)
+          readMetadata: readMetadata, reload: reload,
+          isInspecting: inspector == nil ? nil : $isInspecting, selectionRows: selectionRows)
       }
       HStack(spacing: 0) {
         content
-        if model != nil, isInspecting {
+        if model != nil, isInspecting, let inspector {
           Rectangle().fill(MuiTokens.border).frame(width: 1)
           inspector
             .frame(width: InfoPresentation.inspectorWidth)
@@ -55,7 +60,11 @@ struct BrowseFrame: ViewModifier {
         BrowsePathLine(model: model, trail: vm.folderTrail, onNavigateFolder: onNavigateFolder)
       }
     }
-    .environment(\.standardTileSize, .standard(width: width))
+    .environment(
+      \.standardTileSize,
+      style == .phone && width < BrowseHead.narrow ? .phone : .standard(width: width)
+    )
+    .environment(\.browseStyle, style)
     .onGeometryChange(for: CGFloat.self) {
       $0.size.width
     } action: {
@@ -126,6 +135,8 @@ private struct ListingFactsKey: Equatable {
 /// The path line along the foot (#6791): the camera, which shows or hides the
 /// sidebar, then the folders from the saved root down to the open one, which
 /// is underlined. "Photos" stands beside the camera only with no folder open.
+/// On a phone a path that doesn't fit keeps the open folder and folds the
+/// rest into "…".
 struct BrowsePathLine: View {
   let model: BrowseHeaderModel
   let trail: [URL]
@@ -133,9 +144,12 @@ struct BrowsePathLine: View {
 
   static let height: CGFloat = 56
 
+  private var openAncestor: ((URL) -> Void)? { model.onOpenAncestor ?? onNavigateFolder }
+
   var body: some View {
     HStack(spacing: TransitTokens.space[1]) {
       camera
+        .padding(.trailing, model.style == .phone ? -TransitTokens.space[1] : 0)
       if let onBack = model.onBack, trail.count < 2 {
         Button(action: onBack) {
           MuiIcon(name: "chevron_left", size: .sm, color: MuiTokens.textMuted)
@@ -146,40 +160,89 @@ struct BrowsePathLine: View {
         .accessibilityLabel("Back")
         .accessibilityIdentifier("browse-back")
       }
-      ForEach(trail.dropLast(), id: \.self) { folder in
-        Button(folder.lastPathComponent) { onNavigateFolder?(folder) }
-          .buttonStyle(.plain)
-          .foregroundStyle(MuiTokens.textMuted)
-          .lineLimit(1)
-          .frame(minHeight: TransitTokens.target)
-          .contentShape(Rectangle())
-          .accessibilityLabel("Open \(folder.lastPathComponent)")
-          .accessibilityIdentifier("browse-crumb-\(folder.lastPathComponent)")
-        MuiIcon(name: "chevron_right", size: .xs, color: MuiTokens.textMuted)
-      }
-      if let here = trail.last {
-        Text(here.lastPathComponent)
-          .fontWeight(.bold)
-          .foregroundStyle(MuiTokens.textMain)
-          .lineLimit(1)
-          .layoutPriority(1)
-          .frame(height: Self.height)
-          .overlay(alignment: .bottom) {
-            Rectangle().fill(MuiTokens.marker).frame(height: 2)
+      if model.style == .phone {
+        ViewThatFits(in: .horizontal) {
+          HStack(spacing: TransitTokens.space[1]) {
+            crumbs
+            here
           }
-          .accessibilityLabel("\(here.lastPathComponent), open folder")
-          .accessibilityIdentifier("browse-crumb-here")
+          HStack(spacing: TransitTokens.space[1]) {
+            foldedCrumbs
+            here
+          }
+        }
+      } else {
+        crumbs
+        here
       }
       Spacer(minLength: 0)
     }
     .font(MuiTokens.transitFont(TransitTokens.Typography.callout))
-    .padding(.horizontal, TransitTokens.space[3])
+    .dynamicTypeSize(...(model.style == .phone ? .accessibility2 : .accessibility5))
+    .padding(.horizontal, model.style == .phone ? TransitTokens.space[1] : TransitTokens.space[3])
     .frame(height: Self.height)
-    .background(MuiTokens.surface.ignoresSafeArea(.container, edges: .bottom))
+    .background(
+      (model.style == .phone ? MuiTokens.bg : MuiTokens.surface)
+        .ignoresSafeArea(
+          .container, edges: model.style == .phone ? [.bottom, .horizontal] : .bottom)
+    )
     .overlay(alignment: .top) { Rectangle().fill(MuiTokens.border).frame(height: 1) }
     .accessibilityElement(children: .contain)
     .accessibilityLabel("Where you are")
     .accessibilityIdentifier("browse-path-line")
+  }
+
+  private var crumbs: some View {
+    ForEach(trail.dropLast(), id: \.self) { folder in
+      Button(folder.lastPathComponent) { openAncestor?(folder) }
+        .buttonStyle(.plain)
+        .foregroundStyle(MuiTokens.textMuted)
+        .lineLimit(1)
+        .frame(minWidth: model.style == .phone ? TransitTokens.target : nil)
+        .frame(minHeight: TransitTokens.target)
+        .contentShape(Rectangle())
+        .accessibilityLabel("Open \(folder.lastPathComponent)")
+        .accessibilityIdentifier("browse-crumb-\(folder.lastPathComponent)")
+      MuiIcon(name: "chevron_right", size: .xs, color: MuiTokens.textMuted)
+    }
+  }
+
+  /// "…": a tap opens the folder above, a long press lists all of them.
+  @ViewBuilder private var foldedCrumbs: some View {
+    if let parent = trail.dropLast().last {
+      Menu {
+        ForEach(trail.dropLast().reversed(), id: \.self) { folder in
+          Button(folder.lastPathComponent) { openAncestor?(folder) }
+        }
+      } label: {
+        Text("…")
+          .foregroundStyle(MuiTokens.textMuted)
+          .frame(width: TransitTokens.target, height: TransitTokens.target)
+          .contentShape(Rectangle())
+      } primaryAction: {
+        openAncestor?(parent)
+      }
+      .buttonStyle(.plain)
+      .accessibilityLabel("Open \(parent.lastPathComponent)")
+      .accessibilityHint("Touch and hold for every folder above")
+      .accessibilityIdentifier("browse-crumb-more")
+    }
+  }
+
+  @ViewBuilder private var here: some View {
+    if let here = trail.last {
+      Text(here.lastPathComponent)
+        .fontWeight(.bold)
+        .foregroundStyle(MuiTokens.textMain)
+        .lineLimit(1)
+        .layoutPriority(1)
+        .frame(height: Self.height)
+        .overlay(alignment: .bottom) {
+          Rectangle().fill(MuiTokens.marker).frame(height: 2)
+        }
+        .accessibilityLabel("\(here.lastPathComponent), open folder")
+        .accessibilityIdentifier("browse-crumb-here")
+    }
   }
 
   @ViewBuilder private var camera: some View {
@@ -192,7 +255,10 @@ struct BrowsePathLine: View {
     if let onToggleSidebar = model.onToggleSidebar {
       Button(action: onToggleSidebar) { mark }
         .buttonStyle(.plain)
-        .accessibilityLabel(model.isSidebarVisible ? "Hide sidebar" : "Show sidebar")
+        .accessibilityLabel(
+          model.isSidebarVisible
+            ? "Hide sidebar" : model.style == .phone ? "Sources" : "Show sidebar"
+        )
         .accessibilityIdentifier("browse-sidebar-toggle")
     } else {
       mark.accessibilityHidden(true)

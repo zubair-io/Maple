@@ -1,7 +1,9 @@
 import MapleLibraryUI
+
 #if os(iOS)
   import Foundation
   import MapleCore
+  import SwiftUI
 
   struct PhoneAssetMoveRequest: Identifiable {
     let id = UUID()
@@ -32,6 +34,22 @@ import MapleLibraryUI
         let bookmark = currentRootBookmark
       else { return nil }
       return .local(rootURL: root, rootBookmark: bookmark)
+    }
+
+    /// Exports the checked photos one at a time (#6085), on iPhone and iPad.
+    func batchExportPanel(for request: PhoneBatchExportRequest) -> some View {
+      BatchExportPanel(assets: request.assets) { asset in
+        ensureSession(for: asset)
+        guard let session = sessions[asset.id] else {
+          throw FileOperationError.unsupportedSource("Could not prepare this photo for export.")
+        }
+        // A 100 MP session retains its decoded/render buffers. Release the
+        // previous export before resolving the next photo, as the editor
+        // does when its filmstrip switches assets (#1660).
+        browseSessionBuffer.removeAll(keeping: [asset.id])
+        if sessions.count > 1 { sessions = [asset.id: session] }
+        return session
+      }
     }
 
     func beginPhoneBatchExport(_ assets: [AssetRef]) {

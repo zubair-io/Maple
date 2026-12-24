@@ -15,9 +15,28 @@
     let onTrashAssets: (([AssetRef.ID]) -> Void)?
     let onExport: (([AssetRef]) -> Void)?
     let onMove: (([AssetRef.ID]) -> Void)?
+    let onEditCulling: @MainActor ([AssetRef], @escaping (inout CullingState) -> Void) async -> Int
 
     @Environment(\.batchAdjustmentLibrary) private var batchLibrary
     @State private var adjustmentDraft: AdjustmentTransferDraft?
+
+    @State private var trashCandidates: [AssetRef.ID] = []
+
+    private var actions: SelectionActions {
+      var actions = SelectionActions(vm: vm, shown: displayedAssets, dimsUnsupported: true)
+      actions.onExport = onExport
+      actions.onMove = onMove
+      actions.onEditMetadata = onEditMetadata
+      actions.onBatchRename = onBatchRename
+      actions.onPasteSettings = clipboard != nil ? pasteSettings : nil
+      actions.onSyncSettings = clipboard != nil ? syncSettings : nil
+      actions.canPaste = canPaste
+      actions.canSync = canSync
+      actions.onMergePanorama = onMergePanorama
+      if onTrashAssets != nil { actions.onTrash = { trashCandidates = $0 } }
+      actions.onEditCulling = onEditCulling
+      return actions
+    }
 
     private var canPaste: Bool {
       guard let library = batchLibrary, let contents = clipboard?.contents,
@@ -41,24 +60,12 @@
             .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
         }
         if vm.isSelecting {
-          PhoneSelectionBar(
-            vm: vm,
-            displayedAssets: displayedAssets,
-            onMergePanorama: onMergePanorama,
-            onEditMetadata: onEditMetadata,
-            onBatchRename: onBatchRename,
-            onTrashAssets: onTrashAssets,
-            onExport: onExport,
-            onMove: onMove,
-            onPasteSettings: clipboard != nil ? pasteSettings : nil,
-            onSyncSettings: clipboard != nil ? syncSettings : nil,
-            canPasteSettings: canPaste,
-            canSyncSettings: canSync
-          )
+          SelectionBar(actions: actions, showsMore: true)
         }
       }
-      .padding(.leading, 12)
-      .padding(.bottom, 12)
+      .modifier(
+        SelectionTrashPrompt(candidates: $trashCandidates, vm: vm, onTrash: onTrashAssets)
+      )
       .sheet(item: $adjustmentDraft) { draft in
         AdjustmentGroupPickerSheet(
           draft: draft,

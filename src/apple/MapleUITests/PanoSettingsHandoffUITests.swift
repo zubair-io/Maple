@@ -46,20 +46,13 @@ import XCTest
         XCTAssertTrue(
           app.navigationBars["Pano"].waitForExistence(timeout: 10),
           "Settings did not show the Pano page (\(attempt))")
-        let selectedSettingsTab = app.buttons.matching(
-          NSPredicate(format: "label == 'Settings' AND selected == true")
-        ).firstMatch
-        if isPhone {
-          XCTAssertTrue(selectedSettingsTab.exists, "Settings tab not selected (\(attempt))")
-        }
-
         app.buttons["BackButton"].tap()
         XCTAssertTrue(
           app.navigationBars["Settings"].waitForExistence(timeout: 10),
           "Back from Pano did not reach the Settings root (\(attempt))")
 
         if isPhone {
-          app.buttons["Library"].firstMatch.tap()
+          app.buttons["settings-done"].tap()
         } else {
           dismissSheet(app)
         }
@@ -80,29 +73,17 @@ import XCTest
     private func tapPanoNote(_ app: XCUIApplication, _ attempt: String) throws {
       let toggle = app.buttons["multi-select-toggle"]
       XCTAssertTrue(toggle.waitForExistence(timeout: 60), "Browse never appeared (\(attempt))")
-      if UIDevice.current.userInterfaceIdiom == .phone {
-        if !app.buttons["phone-select-all"].exists { toggle.tap() }
-        let all = app.buttons["phone-select-all"]
-        XCTAssertTrue(all.waitForExistence(timeout: 30))
-        all.tap()
-        app.buttons["phone-selection-more"].tap()
-        app.buttons["Merge to Panorama…"].tap()
-      } else {
-        toggle.tap()
-        let all = app.buttons["Select all images"]
-        XCTAssertTrue(all.waitForExistence(timeout: 30))
-        all.tap()
-        let merge = app.buttons.matching(
-          NSPredicate(format: "label CONTAINS 'into a panorama'")
-        ).firstMatch
-        XCTAssertTrue(merge.waitForExistence(timeout: 10))
-        let screen = app.windows.firstMatch.frame
-        let bar = app.buttons.matching(
-          NSPredicate(format: "label CONTAINS 'elect all images'")
-        ).firstMatch
-        for _ in 0..<5 where merge.frame.maxX > screen.maxX { bar.swipeLeft() }
-        merge.tap()
+      if !app.otherElements["selection-bar"].exists { toggle.tap() }
+      let selectAll = app.buttons["browse-view-select-all"]
+      app.buttons["browse-more-menu"].tap()
+      XCTAssertTrue(selectAll.waitForExistence(timeout: 30))
+      if selectAll.label == "Select All" {
+        selectAll.tap()
+        app.buttons["browse-more-menu"].tap()
       }
+      let merge = app.buttons["browse-view-merge-panorama"]
+      XCTAssertTrue(merge.waitForExistence(timeout: 10))
+      merge.tap()
       let note = app.descendants(matching: .any)["pano-matcher-note"]
       let previewReady = app.buttons.matching(
         NSPredicate(format: "label CONTAINS 'reusing the preview'")

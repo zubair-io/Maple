@@ -3,6 +3,14 @@ import MapleTheme
 import MapleUI
 import SwiftUI
 
+/// One command More offers for the checked photos.
+struct BrowseMenuRow: Identifiable {
+  let id: String
+  let name: String
+  var isEnabled = true
+  let action: () -> Void
+}
+
 /// The head's More menu (#6699, #6791): Add's rows, Inspect, then how photos
 /// lie, fold and sort and how big they are, kept for the folder named under
 /// them, and Settings. The current choice carries a maple dot.
@@ -10,30 +18,20 @@ struct BrowseMoreMenu: View {
   @Environment(\.standardTileSize) private var standardSize
   let vm: BrowseViewModel
   let model: BrowseHeaderModel
-  @Binding var isInspecting: Bool
+  let isInspecting: Binding<Bool>?
+  var selectionRows: [BrowseMenuRow] = []
   let nameNewFolder: () -> Void
   /// Closes the menu; the action runs once it is gone, since a sheet or
   /// alert can't open over it.
   let close: ((() -> Void)?) -> Void
-  @State private var contentHeight: CGFloat = Self.maxHeight
-
-  private static let maxHeight: CGFloat = 560
 
   var body: some View {
-    ScrollView {
-      rows.onGeometryChange(for: CGFloat.self) {
-        $0.size.height
-      } action: {
-        contentHeight = $0
-      }
-    }
-    .frame(
-      width: TransitTokens.space[7] * 3 + TransitTokens.space[8],
-      height: min(contentHeight, Self.maxHeight)
-    )
-    .background(MuiTokens.surface)
-    .accessibilityElement(children: .contain)
-    .accessibilityIdentifier("browse-more-rows")
+    rows
+      .scrollsAsMenu(upTo: 560)
+      .frame(width: TransitTokens.space[7] * 3 + TransitTokens.space[8])
+      .background(MuiTokens.surface)
+      .accessibilityElement(children: .contain)
+      .accessibilityIdentifier("browse-more-rows")
   }
 
   private var showsList: Bool {
@@ -44,18 +42,35 @@ struct BrowseMoreMenu: View {
     #endif
   }
 
+  /// The phone lays photos with no shape of their own out in plain columns,
+  /// which a pinch resizes, so there is nothing to group or size.
+  private var placesPhotos: Bool {
+    vm.arrangesGrid && (model.style == .pane || vm.knowsShapes)
+  }
+
   @ViewBuilder private var commands: some View {
+    if vm.isSelecting, !selectionRows.isEmpty {
+      heading("Selected photos")
+      ForEach(selectionRows) { item in
+        row(item.name, id: item.id, isEnabled: item.isEnabled, action: { close(item.action) })
+      }
+      divider
+    }
     if let onAddFolder = model.onAddFolder {
       row("Add a Folder to Maple…", id: "add-folder", action: { close(onAddFolder) })
     }
     if model.onNewFolder != nil, vm.currentFolderURL != nil {
       row("New Folder", id: "new-folder", action: { close(nameNewFolder) })
     }
-    row("Inspect", id: "inspect", isCurrent: isInspecting) {
-      isInspecting.toggle()
-      close(nil)
+    if let isInspecting {
+      row("Inspect", id: "inspect", isCurrent: isInspecting.wrappedValue) {
+        isInspecting.wrappedValue.toggle()
+        close(nil)
+      }
+      divider
+    } else if model.onAddFolder != nil || model.onNewFolder != nil {
+      divider
     }
-    divider
   }
 
   @ViewBuilder private var rows: some View {
@@ -85,7 +100,7 @@ struct BrowseMoreMenu: View {
           displayMode.wrappedValue = .fit
         }
       }
-      if vm.arrangesGrid, !isList {
+      if placesPhotos, !isList {
         divider
         heading("Size")
         ForEach(BrowseArrangement.TileSize.allCases, id: \.self) { size in
@@ -113,14 +128,16 @@ struct BrowseMoreMenu: View {
 
   @ViewBuilder
   private func arrangementRows(_ arrangement: BrowseArrangement) -> some View {
-    heading("Group by")
-    ForEach(BrowseArrangement.Grouping.allCases, id: \.self) { grouping in
-      row(
-        Self.name(of: grouping), id: "group-\(grouping.rawValue)",
-        isCurrent: arrangement.grouping == grouping
-      ) { vm.setArrangement(arrangement.grouping(by: grouping)) }
+    if placesPhotos {
+      heading("Group by")
+      ForEach(BrowseArrangement.Grouping.allCases, id: \.self) { grouping in
+        row(
+          Self.name(of: grouping), id: "group-\(grouping.rawValue)",
+          isCurrent: arrangement.grouping == grouping
+        ) { vm.setArrangement(arrangement.grouping(by: grouping)) }
+      }
+      divider
     }
-    divider
     heading("Sort by")
     ForEach(BrowseArrangement.Sort.allCases, id: \.self) { sort in
       row(
@@ -150,7 +167,7 @@ struct BrowseMoreMenu: View {
 
   private func row(
     _ name: String, id: String, icon: String? = nil, isCurrent: Bool = false,
-    trailing: String? = nil,
+    isEnabled: Bool = true, trailing: String? = nil,
     action: @escaping () -> Void
   ) -> some View {
     Button(action: action) {
@@ -163,7 +180,7 @@ struct BrowseMoreMenu: View {
         Text(name)
           .font(MuiTokens.transitFont(TransitTokens.Typography.body))
           .fontWeight(isCurrent ? .bold : .regular)
-          .foregroundStyle(MuiTokens.textMain)
+          .foregroundStyle(MuiTokens.textMain.opacity(isEnabled ? 1 : TransitTokens.ink4))
         Spacer(minLength: TransitTokens.space[4])
         if let trailing {
           Text(trailing)
@@ -178,6 +195,7 @@ struct BrowseMoreMenu: View {
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
+    .disabled(!isEnabled)
     .accessibilityLabel(trailing.map { "\(name), \($0)" } ?? name)
     .accessibilityAddTraits(isCurrent ? .isSelected : [])
     .accessibilityIdentifier("browse-view-\(id)")

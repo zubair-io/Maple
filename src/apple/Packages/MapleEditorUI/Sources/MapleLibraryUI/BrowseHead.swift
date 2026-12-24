@@ -9,6 +9,7 @@ import SwiftUI
 /// filtering.
 struct BrowseHead: View {
   let model: BrowseHeaderModel
+  @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   let vm: BrowseViewModel
   let sessions: [AssetRef.ID: EditSession]
   let shown: [AssetRef]
@@ -16,7 +17,9 @@ struct BrowseHead: View {
   /// Nil leaves the filter out.
   let readMetadata: (@MainActor @Sendable (AssetRef) async throws -> GridFilterMetadata)?
   let reload: (URL) -> Void
-  let isInspecting: Binding<Bool>
+  /// Nil leaves Inspect out of More.
+  let isInspecting: Binding<Bool>?
+  var selectionRows: [BrowseMenuRow] = []
   @State private var filter = BrowseFilterState()
   @State private var isMoreOpen = false
   @State private var afterMenu: (() -> Void)?
@@ -30,42 +33,26 @@ struct BrowseHead: View {
   static let roomy: CGFloat = 1000
 
   private var isNarrow: Bool { width > 0 && width < Self.narrow }
+  /// A phone on its side, or a folding one opened, has the pane's width.
+  private var stacks: Bool { model.style == .phone && (width == 0 || isNarrow) }
   private var isRoomy: Bool { width >= Self.roomy }
   private var filters: Bool {
     readMetadata != nil && (!vm.assets.isEmpty || vm.offersSearchScope)
   }
 
   var body: some View {
-    let layout =
-      isNarrow
-      ? AnyLayout(VStackLayout(alignment: .leading, spacing: TransitTokens.space[1]))
-      : AnyLayout(HStackLayout(alignment: .top, spacing: TransitTokens.space[3]))
+    let style = model.style
     VStack(alignment: .leading, spacing: TransitTokens.space[1]) {
-      layout {
-        title
-        if !isNarrow { Spacer(minLength: 0) }
-        VStack(alignment: .trailing, spacing: 0) {
-          controls
-          Text(vm.summaryLine(shown: shown))
-            .font(MuiTokens.transitFont(TransitTokens.Typography.callout))
-            .foregroundStyle(MuiTokens.textMuted)
-            .lineLimit(1)
-            .padding(.trailing, TransitTokens.space[1])
-            .accessibilityIdentifier("browse-summary")
-        }
-        .frame(maxWidth: isNarrow ? .infinity : nil, alignment: .trailing)
-        .fixedSize(horizontal: !isNarrow, vertical: false)
-        .padding(.top, isNarrow ? 0 : TransitTokens.space[1])
-      }
+      if stacks { phoneHead } else { paneHead }
       if filters, let readMetadata {
         BrowseFilterChips(
           vm: vm, sessions: sessions, readMetadata: readMetadata, placeName: model.title,
           reload: reload, state: filter, isFieldFocused: isFieldFocused)
       }
     }
-    .padding(.horizontal, Self.margin)
-    .padding(.top, Self.topInset)
-    .padding(.bottom, TransitTokens.space[3])
+    .padding(.horizontal, style.margin)
+    .padding(.top, stacks ? TransitTokens.space[2] : Self.topInset)
+    .padding(.bottom, TransitTokens.space[stacks ? 1 : 3])
     .frame(maxWidth: .infinity, alignment: .leading)
     .background(MuiTokens.bg)
     .modifier(
@@ -74,6 +61,59 @@ struct BrowseHead: View {
     )
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("browse-header")
+  }
+
+  /// The title, the controls on a row of their own across the screen, and
+  /// what the folder holds right under them. It stays put while the photos
+  /// scroll, so large type is held to what leaves them room.
+  private var phoneHead: some View {
+    VStack(alignment: .leading, spacing: TransitTokens.space[1]) {
+      title
+      HStack(spacing: 0) {
+        if !filters { Spacer(minLength: 0) }
+        controls
+      }
+      .padding(.trailing, -TransitTokens.space[2])
+      .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+      if !phoneSummary.isEmpty {
+        summary(phoneSummary)
+          .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+      }
+    }
+  }
+
+  /// An empty folder says so in numbers too.
+  private var phoneSummary: String {
+    let line = vm.summaryLine(shown: shown)
+    let isEmptyFolder = vm.currentFolderURL != nil && !vm.isLoading && vm.loadError == nil
+    return line.isEmpty && isEmptyFolder ? "0 photos" : line
+  }
+
+  private func summary(_ line: String) -> some View {
+    Text(line)
+      .font(MuiTokens.transitFont(TransitTokens.Typography.callout))
+      .foregroundStyle(MuiTokens.textMuted)
+      .lineLimit(model.style == .phone ? 2 : 1)
+      .accessibilityIdentifier("browse-summary")
+  }
+
+  private var paneHead: some View {
+    let layout =
+      isNarrow
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: TransitTokens.space[1]))
+      : AnyLayout(HStackLayout(alignment: .top, spacing: TransitTokens.space[3]))
+    return layout {
+      title
+      if !isNarrow { Spacer(minLength: 0) }
+      VStack(alignment: .trailing, spacing: 0) {
+        controls
+        summary(vm.summaryLine(shown: shown))
+          .padding(.trailing, TransitTokens.space[1])
+      }
+      .frame(maxWidth: isNarrow ? .infinity : nil, alignment: .trailing)
+      .fixedSize(horizontal: !isNarrow, vertical: false)
+      .padding(.top, isNarrow ? 0 : TransitTokens.space[1])
+    }
   }
 
   /// The Mac head reaches into the title bar, so it starts below the window's
@@ -87,12 +127,14 @@ struct BrowseHead: View {
   }
 
   private var title: some View {
-    let role = isNarrow ? TransitTokens.Typography.displayS : TransitTokens.Typography.display
+    let isPhone = model.style == .phone
+    let role =
+      isNarrow || stacks ? TransitTokens.Typography.displayS : TransitTokens.Typography.display
     return Text(model.title)
-      .font(MuiTokens.transitFont(role))
+      .font(MuiTokens.transitFont(role, relativeTo: isPhone ? .largeTitle : .body))
       .tracking(role.tracking * role.size)
       .foregroundStyle(MuiTokens.textMain)
-      .lineLimit(2)
+      .lineLimit(dynamicTypeSize.isAccessibilitySize ? 4 : 2)
       .minimumScaleFactor(0.6)
       .fixedSize(horizontal: false, vertical: true)
       .accessibilityAddTraits(.isHeader)
@@ -103,7 +145,7 @@ struct BrowseHead: View {
     HStack(spacing: TransitTokens.space[0]) {
       if filters {
         BrowseFilterField(vm: vm, state: filter, isFocused: $isFieldFocused, showsKeys: isRoomy)
-          .frame(width: isNarrow ? nil : isRoomy ? 200 : 116)
+          .frame(width: isNarrow || stacks ? nil : isRoomy ? 200 : 116)
       }
       if let onSearch = model.onSearch {
         iconButton("search", label: "Search", id: "search-toggle", action: onSearch)
@@ -111,19 +153,24 @@ struct BrowseHead: View {
       iconButton(
         "check_circle", label: vm.isSelecting ? "Stop selecting" : "Select",
         id: "multi-select-toggle", isOn: vm.isSelecting
-      ) { vm.isSelecting ? vm.exitSelectMode() : vm.enterSelectMode() }
+      ) {
+        isFieldFocused = false
+        vm.isSelecting ? vm.exitSelectMode() : vm.enterSelectMode()
+      }
       iconButton("more_horiz", label: "More", id: "browse-more-menu", isOn: isMoreOpen) {
+        isFieldFocused = false
         isMoreOpen = true
       }
-      .popover(isPresented: $isMoreOpen, arrowEdge: .bottom) {
+      .popover(isPresented: $isMoreOpen, arrowEdge: .underAnchor) {
         BrowseMoreMenu(
-          vm: vm, model: model, isInspecting: isInspecting,
+          vm: vm, model: model, isInspecting: isInspecting, selectionRows: selectionRows,
           nameNewFolder: { namesNewFolder = true },
           close: { action in
             afterMenu = action
             isMoreOpen = false
           }
         )
+        .presentationCompactAdaptation(.popover)
         .onDisappear {
           afterMenu?()
           afterMenu = nil

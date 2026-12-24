@@ -102,6 +102,8 @@ public struct PhotoThumbnailCell: View {
     self.cornerRadius = cornerRadius
   }
 
+  @Environment(\.browseStyle) private var style
+
   // MARK: State
 
   /// Decoded thumbnail bitmap. Fetched + decoded OFF the main actor in the
@@ -147,6 +149,8 @@ public struct PhotoThumbnailCell: View {
     item.overlays.style == .desktop && item.overlays.flag == .reject
   }
 
+  private var marksOnPhone: Bool { style == .phone && multiSelectChecked != nil }
+
   // MARK: Body
 
   public var body: some View {
@@ -161,12 +165,15 @@ public struct PhotoThumbnailCell: View {
     .overlay {
       GridCellOverlayView(overlays: item.overlays)
     }
-    .overlay(alignment: .topLeading) {
+    .overlay(alignment: marksOnPhone ? .topTrailing : .topLeading) {
       GridCornerBadges(overlays: item.overlays)
+    }
+    .overlay {
+      if marksOnPhone, let checked = multiSelectChecked { PhoneSelectMark(isChecked: checked) }
     }
     .overlay(alignment: .topTrailing) {
       // Multi-select badge — only present when multiSelectChecked is non-nil.
-      if let checked = multiSelectChecked {
+      if !marksOnPhone, let checked = multiSelectChecked {
         MuiIcon(
           name: checked ? "check_circle" : "radio_button_unchecked", size: .md, filled: checked
         )

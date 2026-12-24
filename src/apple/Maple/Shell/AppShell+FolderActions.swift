@@ -158,11 +158,11 @@ extension AppShell {
     Task { await ensured.session.loadSidecar() }
     browseVM.selectedID = asset.id
     #if os(iOS)
-      // iPhone: the shell renders images via the Library tab's
+      // iPhone: the shell renders images via the library's
       // NavigationStack, NOT the pane-shell `mode`. Push `.preview` onto that
       // stack (same target as a grid tap) so deep-link / document-open
       // actually surface the photo — `mode = .preview` alone would leave the
-      // grid on screen because `AppShellIPhoneShell` never consumes `mode`
+      // grid on screen because `PhoneShell` never consumes `mode`
       // to pick the center surface; only the `libraryPath` push does. Reset
       // the photo first so an in-flight editor push is replaced, not
       // stacked under, the new open. The folder levels stay.

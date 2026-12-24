@@ -41,6 +41,7 @@ struct FolderTile: View {
   var onDropAssets: ((URL, Data, Set<AssetRef.ID>?, Bool) -> Void)? = nil
   let onNavigate: () -> Void
 
+  @Environment(\.browseStyle) private var style
   @State private var isDropTargeted = false
 
   var body: some View {
@@ -64,7 +65,8 @@ struct FolderTile: View {
         Spacer(minLength: 0)
       }
       .padding(.horizontal, 14)
-      .frame(width: Self.width, height: Self.height)
+      .frame(width: style == .phone ? nil : Self.width)
+      .frame(minHeight: Self.height)
       // The `surface` ground is painted by `FolderTileButtonStyle`
       // (with the press tint layered on top of it), not here — an
       // opaque background on the label would hide the tint.
@@ -132,22 +134,26 @@ struct FolderTileSection<Tiles: View>: View {
 
   var spacing: CGFloat = FolderTile.spacing
   @ViewBuilder let tiles: () -> Tiles
+  @Environment(\.browseStyle) private var style
+  @Environment(\.dynamicTypeSize) private var typeSize
+
+  /// The phone's tiles fill the width, two across; one when type is very large.
+  private var column: GridItem.Size {
+    guard style == .phone else {
+      return .adaptive(minimum: FolderTile.width, maximum: FolderTile.width)
+    }
+    return typeSize.isAccessibilitySize ? .flexible() : .adaptive(minimum: 150)
+  }
 
   var body: some View {
     LazyVGrid(
-      columns: [
-        GridItem(
-          .adaptive(minimum: FolderTile.width, maximum: FolderTile.width),
-          spacing: spacing,
-          alignment: .leading
-        )
-      ],
+      columns: [GridItem(column, spacing: spacing, alignment: .leading)],
       alignment: .leading,
       spacing: spacing
     ) {
       tiles()
     }
-    .padding(.bottom, Self.sectionGap)
+    .padding(.bottom, style == .phone ? 0 : Self.sectionGap)
   }
 }
 

@@ -1,9 +1,10 @@
 // PhoneFolderStackUITests.swift — iPhone Library folder stack (#5674).
 //
-// Opening a subfolder pushes it onto the Library tab's navigation stack.
-// The left-edge swipe walks back to the parent, interactively and
-// cancellably, and opens the side menu only at the source root. Tapping
-// the selected Library tab opens the side menu from any depth.
+// Opening a subfolder pushes it onto the library's navigation stack. The
+// back swipe walks up to the parent, interactively and cancellably, and
+// opens the sources only at the source root. The path line at the foot
+// opens any folder above, and its camera opens the sources from any depth
+// (#6806).
 //
 //   xcodebuild test -project src/apple/Maple.xcodeproj -scheme Maple \
 //     -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
@@ -24,7 +25,7 @@ import XCTest
       continueAfterFailure = false
       try XCTSkipUnless(
         UIDevice.current.userInterfaceIdiom == .phone,
-        "The folder stack is the iPhone Library tab; iPad and Mac load folders in place.")
+        "The folder stack is the iPhone's; iPad and Mac load folders in place.")
       let image = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         .appendingPathComponent("Fixtures/layout/rgb-gradient.png")
       root = FileManager.default.temporaryDirectory
@@ -54,13 +55,10 @@ import XCTest
       if let root { try? FileManager.default.removeItem(at: root) }
     }
 
-    func testSwipeWalksUpTheFolderStackThenOpensTheSideMenu() throws {
+    func testSwipeWalksUpTheFolderStackThenOpensTheSources() throws {
       let rootTitle = root.lastPathComponent
-      XCTAssertTrue(menuButton.exists, "The root offers the side-menu button.")
-
       openFolder("Day 1")
       assertTitle("Day 1", backTo: rootTitle)
-      XCTAssertFalse(menuButton.exists, "Below the root the back button replaces the menu.")
 
       openFolder("Picks")
       assertTitle("Picks", backTo: "Day 1")
@@ -75,9 +73,8 @@ import XCTest
         app.buttons["Folder Picks"].waitForExistence(timeout: 5),
         "The parent's listing is still there after the pop.")
 
-      app.navigationBars.buttons[rootTitle].tap()
+      crumb(rootTitle).tap()
       waitForTitle(rootTitle)
-      XCTAssertTrue(menuButton.waitForExistence(timeout: 5))
       XCTAssertFalse(isSideMenuOpen, "Popping to the root must not open the menu.")
 
       swipeRight(from: 0, to: 0.85, slowly: false)
@@ -89,8 +86,8 @@ import XCTest
       let picks = app.buttons["Folder Picks"]
       XCTAssertTrue(picks.waitForExistence(timeout: 10))
       let unscrolledY = picks.frame.minY
-      let grid = app.scrollViews["library-grid"].firstMatch
-      // A short scroll that keeps the Picks tile below the navigation bar.
+      let grid = app.scrollViews["browse-scroll"].firstMatch
+      // A short scroll that keeps the Picks tile below the head.
       let start = grid.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
       start.press(
         forDuration: 0.05,
@@ -110,29 +107,44 @@ import XCTest
         "Back lands on the parent exactly where the user left it.")
     }
 
-    func testRetappingLibraryTabOpensSideMenuAtAnyDepth() throws {
-      let libraryTab = app.tabBars.buttons["Library"]
-      XCTAssertTrue(libraryTab.waitForExistence(timeout: 10))
-
+    func testPathLineOpensAnyFolderAboveAndTheSourcesAtAnyDepth() throws {
+      let rootTitle = root.lastPathComponent
       openFolder("Day 1")
       openFolder("Picks")
-      libraryTab.tap()
-      XCTAssertTrue(waitForSideMenu(), "Re-tapping Library opens the side menu while deep.")
+      sources.tap()
+      XCTAssertTrue(waitForSideMenu(), "The camera opens the sources while deep.")
       app.windows.firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
       XCTAssertTrue(waitForSideMenuClosed())
       waitForTitle("Picks")
 
-      app.navigationBars.buttons["Day 1"].tap()
-      app.navigationBars.buttons[root.lastPathComponent].tap()
-      waitForTitle(root.lastPathComponent)
-      libraryTab.tap()
-      XCTAssertTrue(waitForSideMenu(), "Re-tapping Library opens the side menu at the root.")
+      if crumb(rootTitle).exists {
+        crumb(rootTitle).tap()
+      } else {
+        app.buttons["browse-crumb-more"].tap()
+        waitForTitle("Day 1")
+        crumb(rootTitle).tap()
+      }
+      waitForTitle(rootTitle)
+      sources.tap()
+      XCTAssertTrue(waitForSideMenu(), "The camera opens the sources at the root.")
+    }
+
+    func testSettingsOpenFromMoreAndClose() throws {
+      app.buttons["browse-more-menu"].tap()
+      let settings = app.buttons["browse-view-settings"]
+      XCTAssertTrue(settings.waitForExistence(timeout: 5))
+      settings.tap()
+      XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 5))
+      app.buttons["settings-done"].tap()
+      XCTAssertTrue(app.navigationBars["Settings"].waitForNonExistence(timeout: 5))
     }
 
     // MARK: - Helpers
 
-    private var menuButton: XCUIElement {
-      app.navigationBars.buttons["Library"]
+    private var sources: XCUIElement { app.buttons["browse-sidebar-toggle"].firstMatch }
+
+    private func crumb(_ name: String) -> XCUIElement {
+      app.buttons["browse-crumb-\(name)"].firstMatch
     }
 
     /// The side menu stays in the hierarchy while closed, parked off screen.
@@ -149,7 +161,9 @@ import XCTest
     }
 
     private func waitForTitle(_ title: String, file: StaticString = #filePath, line: UInt = #line) {
-      let found = app.navigationBars[title].waitForExistence(timeout: 10)
+      let found = app.staticTexts.matching(
+        NSPredicate(format: "identifier == 'browse-title' AND label == %@", title)
+      ).firstMatch.waitForExistence(timeout: 10)
       if !found {
         let tree = XCTAttachment(string: app.debugDescription)
         tree.name = "Hierarchy without \(title)"
@@ -165,8 +179,8 @@ import XCTest
     ) {
       waitForTitle(title, file: file, line: line)
       XCTAssertTrue(
-        app.navigationBars[title].buttons[parent].exists,
-        "The back button names the parent \(parent). \(message)", file: file, line: line)
+        crumb(parent).exists || app.buttons["browse-crumb-more"].exists,
+        "The path line leads back to \(parent). \(message)", file: file, line: line)
     }
 
     /// A short, slow left-to-right drag that a user abandons part way.
@@ -185,7 +199,7 @@ import XCTest
     /// A committed left-to-right swipe across the folder's grid. Below the
     /// root iOS pops from anywhere on the content, not only the edge.
     private func swipeBack() {
-      app.scrollViews["library-grid"].firstMatch.swipeRight(velocity: .fast)
+      app.scrollViews["browse-scroll"].firstMatch.swipeRight(velocity: .fast)
     }
 
     private func waitForSideMenu() -> Bool {

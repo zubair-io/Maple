@@ -112,14 +112,14 @@ struct AppShellIPhoneDrawer<MainContent: View, SidebarContent: View>: View {
                         )
                     )
                     .shadow(
-                        color: Color.black.opacity(0.5),
+                        color: Color.black.opacity(0.5 * drawerProgress),
                         radius: 20, // ~ Figma 40px blur → SwiftUI radius 20
                         x: 6,
                         y: 0
                     )
                     .offset(x: drawerXOffset)
                     .gesture(drawerCloseDragGesture)
-                    // Span the full screen — over the tab bar + home indicator
+                    // Span the full screen — over the path line + home indicator
                     // at the bottom and under the status bar at the top (#692).
                     .ignoresSafeArea()
             }

@@ -3,7 +3,7 @@
 //
 // Scope: macOS + iPadOS only (the `.dropDestination(for: URL.self, …)`
 // modifier is wired onto `paneShellWithLayout` in `AppShell.swift`, which
-// iPhone's `phoneTabShell` never renders — see `MapleShellKind`). The
+// iPhone's `phoneShell` never renders — see `MapleShellKind`). The
 // SAME entry point (`handleWindowDrop`) is also wired onto every sidebar
 // row's own `URL.self` drop target (`LibrarySidebar.onDropURLs`) — SwiftUI
 // does not let a differently-typed drop fall through from a nested

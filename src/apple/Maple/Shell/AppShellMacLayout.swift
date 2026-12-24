@@ -77,16 +77,18 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
   /// Fast Preview §1.
   var onPreviewDismiss: () -> Void = {}
   /// M2: called when the user taps "Merge to Panorama…" from BrowseGrid
-  /// (forwarded from AppShellCenterColumn → BrowseGrid → PanoSelectionBar).
+  /// (forwarded from AppShellCenterColumn → BrowseGrid → More).
   var onMergePanorama: (() -> Void)? = nil
   /// M4: called when the user taps "Edit Metadata…" from BrowseGrid
-  /// (forwarded from AppShellCenterColumn → BrowseGrid → PanoSelectionBar).
+  /// (forwarded from AppShellCenterColumn → BrowseGrid → More).
   var onEditMetadata: (() -> Void)? = nil
   /// #2641: called when the user taps "Batch Rename…" from BrowseGrid
-  /// (forwarded from AppShellCenterColumn → BrowseGrid → PanoSelectionBar).
+  /// (forwarded from AppShellCenterColumn → BrowseGrid → More).
   var onBatchRename: (() -> Void)? = nil
   /// #5435: macOS "Export with Recipe…" from the BrowseGrid selection bar.
   var onExportRecipes: (() -> Void)? = nil
+  /// iPad: exports the checked photos.
+  var onExport: (([AssetRef]) -> Void)? = nil
   /// The folder head and path line (#6791), which also own the sidebar toggle.
   var browseHeader: BrowseHeaderModel? = nil
   /// #2653: Delete key / "Move to Trash" context-menu item, forwarded
@@ -234,6 +236,7 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
       onExportRecipes: onExportRecipes,
       browseHeader: browseHeader,
       onTrashAssets: onTrashAssets,
+      onExport: onExport,
       clipboard: clipboard
     )
   }

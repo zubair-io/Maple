@@ -1,36 +1,20 @@
 import MapleLibraryUI
-// PhoneLibraryView.swift — content for the Library tab of the iPhone
-// tab-bar shell (responsive-program S1a, #597; S2, #623).
+
+// PhoneLibraryView.swift — the screens of the iPhone library's stack: the
+// folder screen at the root, one per pushed folder level, and the editor.
 //
-// Thin wrapper around the existing `AppShellIPhoneShell` (drawer-over-
-// center-column). The center column renders the S2 `LibraryGrid`
-// (responsive 3-col edge-bleed on phone) via `AppShellCenterColumn`'s
-// layout-aware switch — the original "stub" placeholder text has been
-// retired.
-//
-// We also implement the **tab-bar hide on push** contract: a Library
-// cell tap appends `.preview(asset)` to `PhoneTabShell`'s `libraryPath`,
-// which the tab's `NavigationStack(path:)` pushes and the
-// `.navigationDestination(for: LibraryDestination.self)` here resolves.
-// Both cases call `.toolbar(.hidden, for: .tabBar)` so the bottom tab
-// bar disappears for the duration (#625, #791). The modifier pattern is
-// the contract that all push destinations in the phone shell follow.
-//
-// Fast Preview epic (§1): a grid tap now lands on `.preview` (the fast
-// static Preview surface); Preview's Edit button appends `.edit` to the
-// SAME `libraryPath` (→ `EditorDestination → EditorView`). Back stack is
-// `grid → Preview → Editor`; each back pops one level.
+// A photo tap appends `.preview(asset)` to `PhoneShell`'s `libraryPath`;
+// Preview's Edit button appends `.edit` to the same path. Each back pops one
+// level: editor → Preview → folder → parent folder → root.
 
 #if os(iOS)
 
   import SwiftUI
   import MapleCore
 
-  struct PhoneLibraryView<ToolbarContentT: ToolbarContent>: View {
-    @Binding var isDrawerOpen: Bool
-    let mode: AppShell.Mode
-    let selectedSession: EditSession?
-    let libraryTitle: String
+  struct PhoneLibraryView: View {
+    /// The head and path line of the root screen (nil) or a folder level.
+    let header: (FolderLevel?) -> BrowseHeaderModel
 
     @Binding var browseDisplayMode: GridDisplayMode
     /// The root screen's model. Pushed folder levels carry their own.
@@ -39,16 +23,13 @@ import MapleLibraryUI
     let activeBrowseVM: BrowseViewModel
     @Binding var sessions: [AssetRef.ID: EditSession]
     let sessionBuffer: BrowseSessionBuffer<AssetRef.ID, EditSession>
-    /// The Library tab's navigation stack (owned by `PhoneTabShell`). Preview's
+    /// The navigation stack (owned by `PhoneShell`). Preview's
     /// Edit button appends `.edit(asset)` to it, so this view needs write access
     /// to push the editor from inside the resolved `.preview` destination.
     @Binding var libraryPath: [LibraryDestination]
 
-    let toolbarContent: () -> ToolbarContentT
-
     let onGrantPhotosAccess: () -> Void
     let onNavigateFolder: (URL) -> Void
-    let onOpenEditor: (AssetRef) -> Void
     /// A Library tile tap with the tile's window-space frame (Preview hero).
     var onOpenTile: (AssetRef, CGRect) -> Void = { _, _ in }
     /// Live window-space frame of the selected tile (Preview hero close).
@@ -59,7 +40,6 @@ import MapleLibraryUI
     let onPrimeVisibleCell: (AssetRef) async -> Void
     let onReadGridFilterMetadata: @MainActor @Sendable (AssetRef) async throws -> GridFilterMetadata
     let makeEditSession: (AssetRef) -> EditSession
-    let onFullImageFallback: () -> Void
     /// M2: opens the panorama merge view when the user taps "Merge to Panorama…".
     var onMergePanorama: (() -> Void)? = nil
     /// M4: opens the batch metadata editor when the user taps "Edit Metadata…".
@@ -67,12 +47,12 @@ import MapleLibraryUI
     /// #2641: opens the batch rename sheet when the user taps "Batch Rename…".
     var onBatchRename: (() -> Void)? = nil
     /// #2653: Delete key / "Move to Trash" context-menu item, forwarded
-    /// through to BrowseGrid via AppShellIPhoneShell.
+    /// through to BrowseGrid.
     var onTrashAssets: (([AssetRef.ID]) -> Void)? = nil
     var onExport: (([AssetRef]) -> Void)? = nil
     var onMove: (([AssetRef.ID]) -> Void)? = nil
     /// #944: app-level copy/paste/sync-adjustments clipboard, forwarded
-    /// through to BrowseGrid via AppShellIPhoneShell.
+    /// through to BrowseGrid.
     var clipboard: AdjustmentClipboard? = nil
 
     var body: some View {
@@ -80,60 +60,55 @@ import MapleLibraryUI
         // Fast Preview epic §1: a grid tap puts `.preview`
         // in `libraryPath` and Preview's Edit pushes `.edit` on top. Only
         // `.edit` and folder levels reach the stack
-        // (`PhoneTabShell.pushedLibraryPath`); `.preview` is drawn by the
-        // hero overlay, with the grid live beneath it. The tab bar hides
-        // for the editor (#625/#791) and stays for folders.
+        // (`PhoneShell.pushedLibraryPath`); `.preview` is drawn by the
+        // hero overlay, with the grid live beneath it.
         .navigationDestination(for: LibraryDestination.self) { destination in
           switch destination {
           case .folder(let level):
             libraryScreen(folder: level)
+              .keepsBackSwipe()
           case .preview:
-            // Never pushed — see `PhoneTabShell.pushedLibraryPath`.
+            // Never pushed — see `PhoneShell.pushedLibraryPath`.
             EmptyView()
           case .edit(let ref):
             editor(for: ref)
-              .toolbar(.hidden, for: .tabBar)
           }
         }
     }
 
-    /// The root screen, or one pushed folder level. Only the root offers the
-    /// side-menu button; a folder level gets the system back button named
-    /// after its parent.
+    /// The root screen, or one pushed folder level.
     private func libraryScreen(folder: FolderLevel?) -> some View {
       let screenVM = folder?.browseVM ?? browseVM
       // Only the top screen drives the Preview hero's tile frames.
       let isTop = screenVM === activeBrowseVM
-      return AppShellIPhoneShell(
-        isDrawerOpen: $isDrawerOpen,
-        mode: mode,
-        selectedSession: selectedSession,
-        libraryTitle: folder?.title ?? libraryTitle,
+      return AppShellCenterColumn(
+        isFullImage: false,
+        selectedSession: nil,
         browseDisplayMode: $browseDisplayMode,
         browseVM: screenVM,
         sessions: $sessions,
         sessionBuffer: sessionBuffer,
-        toolbarContent: toolbarContent,
-        showsBrowseToolbar: !LibraryDestination.presentsPreviewHero(in: libraryPath),
-        showsDrawerButton: folder == nil,
         onGrantPhotosAccess: onGrantPhotosAccess,
         onNavigateFolder: onNavigateFolder,
-        onOpenEditor: onOpenEditor,
-        onOpenTile: onOpenTile,
+        phone: BrowsePhoneHooks(
+          onOpenTile: onOpenTile,
+          onSelectedFrameChange: isTop ? onSelectedTileFrameChange : nil,
+          hiddenTileID: isTop ? hiddenTileID : nil),
+        onOpenEditor: { onOpenTile($0, .null) },
         onPrimeSession: onPrimeSession,
         onPrimeVisibleCell: onPrimeVisibleCell,
         onReadGridFilterMetadata: onReadGridFilterMetadata,
-        onFullImageFallback: onFullImageFallback,
-        onSelectedTileFrameChange: isTop ? onSelectedTileFrameChange : nil,
-        hiddenTileID: isTop ? hiddenTileID : nil,
+        onFullImageFallback: {},
         onMergePanorama: onMergePanorama,
         onEditMetadata: onEditMetadata,
         onBatchRename: onBatchRename,
+        browseHeader: header(folder),
         onTrashAssets: onTrashAssets,
         onExport: onExport,
         onMove: onMove,
         clipboard: clipboard
       )
+      .toolbar(.hidden, for: .navigationBar)
     }
 
     private func editor(for ref: AssetRef) -> some View {

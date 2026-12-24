@@ -19,6 +19,16 @@ public struct BrowseArrangement: Codable, Equatable, Sendable {
     /// nearest to the 5.4 design's 300 pt lines. Large would break the design's
     /// lines on an 11-inch iPad beside its sidebar, so that keeps Medium.
     public static func standard(width: CGFloat) -> TileSize { width >= 1063 ? .large : .medium }
+
+    /// On a phone Small, whose lines are nearest to the 5.4 design's 150 pt.
+    public static let phone = TileSize.small
+
+    /// The next size up or down; the end sizes stay as they are.
+    public func stepped(larger: Bool) -> TileSize {
+      let sizes = Self.allCases
+      let next = (sizes.firstIndex(of: self) ?? 0) + (larger ? 1 : -1)
+      return sizes.indices.contains(next) ? sizes[next] : self
+    }
   }
 
   /// Tiles, or one row per photo with its facts in columns (#6742).

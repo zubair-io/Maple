@@ -117,6 +117,66 @@
       XCTAssertNil(vm.selectedAsset?.adjustmentTransferTarget)
     }
 
+    private func actions(_ vm: BrowseViewModel, dims: Bool = true) -> SelectionActions {
+      var actions = SelectionActions(vm: vm, shown: vm.assets, dimsUnsupported: dims)
+      actions.onExport = { _ in }
+      actions.onMove = { _ in }
+      actions.onEditMetadata = {}
+      actions.onBatchRename = {}
+      actions.onCopySettings = {}
+      actions.onPasteSettings = {}
+      actions.onSyncSettings = {}
+      actions.onMergePanorama = {}
+      actions.onTrash = { _ in }
+      return actions
+    }
+
+    private func enabled(_ actions: SelectionActions) -> [String] {
+      actions.rows.filter(\.isEnabled).map(\.id)
+    }
+
+    func testMoreKeepsEveryActionTheOldBarsHad() {
+      let vm = selection([local("a.dng"), local("b.dng"), local("c.dng")])
+      vm.select(vm.assets[0].id)
+      XCTAssertEqual(
+        actions(vm).rows.map(\.id),
+        [
+          "select-all", "clear-selection", "move-to", "edit-metadata", "batch-rename",
+          "copy-settings", "paste-settings", "sync-settings", "merge-panorama", "move-to-trash",
+        ])
+      let bare = SelectionActions(vm: vm, shown: vm.assets, dimsUnsupported: true)
+      XCTAssertEqual(bare.rows.map(\.id), ["select-all", "clear-selection"])
+    }
+
+    func testNothingCheckedLeavesOnlySelectAll() {
+      let vm = selection([local("a.dng"), local("b.dng")])
+      let none = actions(vm)
+      XCTAssertEqual(none.countLabel, "None selected")
+      XCTAssertFalse(none.canExport)
+      XCTAssertEqual(enabled(none), ["select-all"])
+    }
+
+    func testSelectAllTurnsIntoDeselectAll() throws {
+      let vm = selection([local("a.dng"), local("b.dng")])
+      try XCTUnwrap(actions(vm).rows.first).action()
+      XCTAssertEqual(vm.selectedIDs, Set(vm.assets.map(\.id)))
+      let all = actions(vm)
+      XCTAssertEqual(all.countLabel, "2 selected")
+      XCTAssertEqual(all.rows.first?.name, "Deselect All")
+      XCTAssertFalse(all.rows.contains { $0.id == "clear-selection" })
+      try XCTUnwrap(all.rows.first).action()
+      XCTAssertTrue(vm.selectedIDs.isEmpty)
+    }
+
+    func testThePhoneDimsWhatAVideoCannotDo() {
+      let vm = selection([local("a.dng"), local("clip.mov")])
+      vm.selectedIDs = Set(vm.assets.map(\.id))
+      XCTAssertFalse(actions(vm).canExport)
+      XCTAssertFalse(enabled(actions(vm)).contains("merge-panorama"))
+      XCTAssertTrue(actions(vm, dims: false).canExport)
+      XCTAssertTrue(enabled(actions(vm, dims: false)).contains("merge-panorama"))
+    }
+
     func testClipboardScopeMustMatchConnectedLibraryForPaste() {
       let clipboard = AdjustmentClipboard()
       let asset = local("target.dng")

@@ -8,10 +8,10 @@
 //                            callbacks fanned out (file: AppShellSidebar.swift)
 //   • AppShellMacLayout    — Mac/iPad NavigationSplitView, Browse +
 //                            Full-image variants  (file: AppShellMacLayout.swift)
-//   • PhoneTabShell        — iPhone bottom-tab shell (Library / Settings)
-//                            with a per-tab NavigationStack.
-//                            (file: PhoneTabShell.swift, #if os(iOS);
-//                            wraps PhoneLibraryView → AppShellIPhoneShell)
+//   • PhoneShell           — iPhone shell: one NavigationStack of folder
+//                            screens with the sources drawer over it.
+//                            (file: PhoneShell.swift, #if os(iOS);
+//                            wraps PhoneLibraryView)
 //
 // Action methods live in sibling extensions (slice 3):
 //   • AppShell+FolderActions   — local folder source + sandbox scope
@@ -20,7 +20,6 @@
 //
 // Toolbar content is its own struct (slice 2):
 //   • AppShellToolbar.swift     — shared Browse/Full-image content
-//   • AppShellIPhoneToolbar.swift — iPhone-only hamburger + Info (slice 6, #if os(iOS))
 //
 // Keyboard shortcuts per spec § 09:
 //   Stars 1-5, P/X/U flags — handled in BrowseGrid
@@ -195,9 +194,9 @@ struct AppShell: View {
     @Environment(\.accessibilityReduceMotion) var reduceMotion
 
     /// The iPhone Library tab's NavigationStack path (Fast Preview §1).
-    /// Hoisted here from `PhoneTabShell` (and passed back down as a binding)
+    /// Hoisted here from `PhoneShell` (and passed back down as a binding)
     /// so the non-tap image-open paths — deep link + document open, which run
-    /// in `AppShell` extensions and can't reach `PhoneTabShell`'s private
+    /// in `AppShell` extensions and can't reach `PhoneShell`'s private
     /// state — can push `.preview(asset)` onto the SAME stack a grid tap uses,
     /// instead of the pane-shell `mode` flip that the iPhone shell doesn't
     /// render. Default-internal (not `private`) so `openEditor` /
@@ -350,6 +349,14 @@ struct AppShell: View {
     #endif
   }
 
+  var browseExportAction: (([AssetRef]) -> Void)? {
+    #if os(iOS)
+      { beginPhoneBatchExport($0) }
+    #else
+      nil
+    #endif
+  }
+
   #if os(macOS)
     private func openNativeExportRecipes() {
       let assets = browseVM.selectedAssets(sessions: sessions)
@@ -365,15 +372,13 @@ struct AppShell: View {
       // Shell selection goes through `MapleShellKind.current`
       // (responsive-program S0a, #581). Direct `UIDevice.userInterfaceIdiom`
       // calls are forbidden elsewhere — grep should show zero hits outside
-      // MapleCore/Layout/MapleLayout.swift. `phoneTabShell` is `#if os(iOS)`
-      // only (it's the iPhone tab-bar shell from S1a, #597), so the macOS
+      // MapleCore/Layout/MapleLayout.swift. `phoneShell` is `#if os(iOS)`
+      // only, so the macOS
       // branch never references it and always renders the pane shell directly.
       #if os(iOS)
         if MapleShellKind.current == .phoneTab {
-          // iPhone idiom → bottom-tab shell (Library / Settings),
-          // each tab a NavigationStack. Always phone-tier; no
-          // GeometryReader needed (width is implicitly <768pt).
-          phoneTabShell
+          // Always phone-tier; no GeometryReader needed.
+          phoneShell
             .environment(\.mapleLayout, .phone)
         } else {
           paneShellWithLayout

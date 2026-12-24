@@ -17,6 +17,10 @@ struct JustifiedPhotoGrid: View {
   /// Outlines the photo the Info pane shows.
   let isInspecting: Bool
   @Environment(\.standardTileSize) private var standardSize
+  @Environment(\.browseStyle) private var style
+  /// The phone's day headings grow with the reader's text size.
+  @ScaledMetric(relativeTo: .body) private var textScale = 1.0
+  @Environment(\.dynamicTypeSize) private var typeSize
   @State private var width: CGFloat
   @State private var viewport: ClosedRange<CGFloat> = 0...2000
   @State private var wanted = GridWantedTracker<AssetRef>()
@@ -33,7 +37,7 @@ struct JustifiedPhotoGrid: View {
     _width = State(initialValue: vm.lastGridWidth ?? 0)
   }
 
-  private static let gap: CGFloat = 2
+  private var gap: CGFloat { style == .phone ? TransitTokens.space[0] : 2 }
   private static let wideGutter: CGFloat = 192
   private static let slimGutter: CGFloat = 136
   /// Content width, margins left out, from which the gutter has its full width.
@@ -60,10 +64,13 @@ struct JustifiedPhotoGrid: View {
       ? .gutter(
         width: width >= Self.wide ? Self.wideGutter : Self.slimGutter,
         above: TransitTokens.space[4], label: label)
-      : .bar(height: TransitTokens.target + TransitTokens.space[2])
+      : .bar(
+        height: style == .phone
+          ? BrowsePhoneHeading.height(scale: textScale, stacks: typeSize.isAccessibilitySize)
+          : TransitTokens.target + TransitTokens.space[2])
     return BrowseGridMetrics(
       width: width, target: Self.lineHeight(for: vm.arrangement.size ?? standardSize),
-      gap: Self.gap, heading: heading)
+      gap: gap, heading: heading)
   }
 
   var body: some View {
@@ -129,6 +136,8 @@ struct JustifiedPhotoGrid: View {
       BrowseDayLabel(section: section, day: day, isFolded: isFolded) {
         vm.toggleSection(section.id)
       }
+    } else if style == .phone {
+      BrowsePhoneHeading(section: section, isFolded: isFolded) { vm.toggleSection(section.id) }
     } else {
       BrowseSectionHeader(section: section, isFolded: isFolded) { vm.toggleSection(section.id) }
     }
@@ -160,6 +169,58 @@ struct BrowseDayLabel: View {
       .opacity(isFolded ? TransitTokens.ink3 : 1)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
       .padding(.trailing, TransitTokens.space[3])
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel("\(section.title), \(section.detail)")
+    .accessibilityValue(isFolded ? "Folded" : "Open")
+    .accessibilityHint(isFolded ? "Shows these photos" : "Hides these photos")
+    .accessibilityAddTraits(.isHeader)
+    .accessibilityIdentifier("browse-section-\(section.id)")
+  }
+}
+
+/// The phone's heading over a day or camera: its name in Light, and beside it
+/// what it holds. A tap folds it. Very large type puts the two on lines of
+/// their own.
+struct BrowsePhoneHeading: View {
+  let section: BrowseSection
+  let isFolded: Bool
+  let toggle: () -> Void
+  @Environment(\.dynamicTypeSize) private var typeSize
+
+  private static let above = TransitTokens.space[3] + TransitTokens.space[0]
+  private static let below = TransitTokens.space[1]
+
+  static func height(scale: CGFloat, stacks: Bool) -> CGFloat {
+    let name = TransitTokens.Typography.title.lineHeight * scale
+    let detail = stacks ? TransitTokens.Typography.callout.lineHeight * scale : 0
+    return (above + name + detail + below).rounded(.up)
+  }
+
+  var body: some View {
+    let big = TransitTokens.Typography.title
+    let layout =
+      typeSize.isAccessibilitySize
+      ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+      : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: TransitTokens.space[2]))
+    Button(action: toggle) {
+      layout {
+        Text(section.day?.day ?? section.title)
+          .font(MuiTokens.transitFont(big))
+          .tracking(big.tracking * big.size)
+          .foregroundStyle(MuiTokens.textMain)
+          .minimumScaleFactor(0.7)
+          .layoutPriority(1)
+        Text(section.day == nil ? section.detail : section.gutterDetail)
+          .font(MuiTokens.transitFont(TransitTokens.Typography.callout))
+          .foregroundStyle(MuiTokens.textMuted)
+          .minimumScaleFactor(0.8)
+      }
+      .lineLimit(1)
+      .opacity(isFolded ? TransitTokens.ink3 : 1)
+      .padding(.bottom, Self.below)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)

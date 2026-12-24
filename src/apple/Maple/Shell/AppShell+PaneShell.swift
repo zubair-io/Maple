@@ -45,7 +45,7 @@ extension AppShell {
       .hidden()
     }
     // OS file/folder drop-to-mount (#2649), macOS + iPad only — iPhone
-    // renders `phoneTabShell` instead of this view. Routing lives in
+    // renders `phoneShell` instead of this view. Routing lives in
     // `AppShell+FolderDrop.swift`; this modifier is the only wiring.
     .urlDropDestination(
       isTargeted: { targeted in
@@ -72,7 +72,7 @@ extension AppShell {
       isFullImage: isImageOpen,
       // Fast Preview §1: the static Preview surface on `.preview`;
       // otherwise (i.e. `.editing`) the S5 EditorView. iPhone never
-      // gets here — `phoneTabShell` is the iPhone path.
+      // gets here — `phoneShell` is the iPhone path.
       usePreview: mode == .preview,
       columnVisibility: $columnVisibility,
       editorDetailVisible: $editorDetailVisible,
@@ -151,6 +151,7 @@ extension AppShell {
       // #2641 batch rename.
       onBatchRename: { openBatchRename() },
       onExportRecipes: browseExportRecipesAction,
+      onExport: browseExportAction,
       browseHeader: browseHeaderModel,
       // #2653: grid Delete-key/context-menu trash.
       onTrashAssets: { ids in trashSelectedAssets(ids: Set(ids)) },
@@ -174,6 +175,9 @@ extension AppShell {
           SettingsView(initialTab: request.tab)
         }
         .frame(minWidth: 540, minHeight: 480)
+      }
+      .sheet(item: $phoneBatchExport) { request in
+        batchExportPanel(for: request)
       }
     #endif
     .sheet(item: $batchMetadataVM) { vm in
