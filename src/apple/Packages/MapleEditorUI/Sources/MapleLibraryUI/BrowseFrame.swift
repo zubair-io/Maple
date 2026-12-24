@@ -71,8 +71,12 @@ struct BrowseFrame: ViewModifier {
     }
     .onChange(of: panes) { old, new in
       switch new.paneToClose(after: old) {
-      case .sidebar: model?.onToggleSidebar?()
-      case .info: isInspecting = false
+      case .sidebar:
+        model?.onToggleSidebar?()
+        AccessibilityNotification.Announcement("Sidebar hidden").post()
+      case .info:
+        isInspecting = false
+        AccessibilityNotification.Announcement("Info closed").post()
       case nil: break
       }
     }
