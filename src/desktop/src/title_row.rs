@@ -135,7 +135,7 @@ impl Browser {
                 size(size_of(&chosen))
             )
         } else {
-            holding(
+            let held = holding(
                 self.photos.len(),
                 if self.waits_for_sidecars() {
                     self.photos.len()
@@ -145,7 +145,11 @@ impl Browser {
                 size_of(&self.grid_menu.arranging.matched),
                 self.subfolders.len(),
                 self.grid_menu.arranging.inside,
-            )
+            );
+            match &self.grid_menu.arranging.dates {
+                Some(dates) => format!("{held} \u{b7} {dates}"),
+                None => held,
+            }
         };
         let heading = div()
             .id("folder-title")

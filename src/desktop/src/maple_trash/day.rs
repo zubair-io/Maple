@@ -142,6 +142,24 @@ impl Day {
         format!("{day} {name}")
     }
 
+    /// `7–8 Mar`, with years only when the two days fall in different ones.
+    pub(crate) fn span(self, last: Day) -> String {
+        let ((year, month, day), (last_year, last_month, _)) = (self.civil(), last.civil());
+        if self == last {
+            self.short()
+        } else if year != last_year {
+            format!(
+                "{} {year} \u{2013} {} {last_year}",
+                self.short(),
+                last.short()
+            )
+        } else if month != last_month {
+            format!("{} \u{2013} {}", self.short(), last.short())
+        } else {
+            format!("{day}\u{2013}{}", last.short())
+        }
+    }
+
     /// `Dec 17, 2026`, as the Mac's Trash sheet words it.
     pub(crate) fn label(self) -> String {
         let (year, month, day) = self.civil();
@@ -175,6 +193,18 @@ mod tests {
         assert_eq!(Day::parse("2026-12-17").unwrap().label(), "Dec 17, 2026");
         assert_eq!(Day::parse("2026-03-07").unwrap().long(), "Saturday 7 March");
         assert_eq!(Day::of_seconds(-1).to_string(), "1969-12-31");
+    }
+
+    #[test]
+    fn a_span_names_a_month_or_year_once_when_both_days_share_it() {
+        let span = |first, last| Day::parse(first).unwrap().span(Day::parse(last).unwrap());
+        assert_eq!(span("2026-03-07", "2026-03-07"), "7 Mar");
+        assert_eq!(span("2026-03-07", "2026-03-08"), "7\u{2013}8 Mar");
+        assert_eq!(span("2026-03-30", "2026-04-02"), "30 Mar \u{2013} 2 Apr");
+        assert_eq!(
+            span("2025-12-30", "2026-01-02"),
+            "30 Dec 2025 \u{2013} 2 Jan 2026"
+        );
     }
 
     #[test]

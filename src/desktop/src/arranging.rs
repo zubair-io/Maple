@@ -139,6 +139,8 @@ pub(crate) struct Arranging {
     folded: HashSet<String>,
     pub(crate) sections: Vec<Section>,
     pub(crate) matched: Arc<[usize]>,
+    /// The days the matched photos were taken on, once every one's capture time is known.
+    pub(crate) dates: Option<String>,
     facts: Vec<PhotoFacts>,
     taken: HashMap<PathBuf, Taken>,
     reading: Option<Task<()>>,
@@ -254,6 +256,12 @@ fn order_facts(photo: &Photo, facts: &PhotoFacts, taken: Option<&Taken>) -> Arra
         changed: Some(changed),
         camera: facts.camera.clone(),
     }
+}
+
+fn dates(taken: impl Iterator<Item = Option<i64>>) -> Option<String> {
+    let days: Vec<i64> = taken.collect::<Option<_>>()?;
+    let (first, last) = (days.iter().min()?, days.iter().max()?);
+    Some(Day::of_seconds(*first).span(Day::of_seconds(*last)))
 }
 
 fn title(group: GroupBy, key: &str) -> String {
@@ -391,6 +399,10 @@ impl Browser {
             })
             .collect();
         let arranging = &mut self.grid_menu.arranging;
+        arranging.dates = dates(found.matched.iter().map(|&index| {
+            let taken = arranging.taken.get(&self.photos[index].path);
+            taken.and_then(|taken| taken.at)
+        }));
         arranging.facts = facts;
         arranging.matched = found.matched.into();
         arranging.sections = found.sections;
