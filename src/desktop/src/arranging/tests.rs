@@ -188,3 +188,15 @@ fn a_view_is_saved_by_the_keys_the_shared_code_reads() {
     };
     assert_eq!(View::saved(&unknown), View::default());
 }
+
+#[test]
+fn the_dates_wait_until_every_photo_s_capture_time_is_known() {
+    let at = |exif| seconds(exif);
+    let (late, early) = (at("2026:03:08 23:50:00"), at("2026:03:07 00:10:00"));
+    assert_eq!(
+        dates([late, early].into_iter()).as_deref(),
+        Some("7\u{2013}8 Mar")
+    );
+    assert_eq!(dates([late, None].into_iter()), None);
+    assert_eq!(dates(std::iter::empty()), None);
+}
