@@ -292,6 +292,7 @@ MyMapView()
 - `displayMode` is the grid's fill or fit toggle; `nil` leaves it out, for a screen with no grid.
 - `onSearch` adds a Search button for the app's own search; `nil`, the default, leaves it out.
 - `onAddFolder` and `onNewFolder` add those rows to the folder grid's More menu; `nil`, the default, leaves them out.
+- `showsPathLine: false` leaves the folder grid's path line out, for an app that shows where you are itself. The line's camera and Back button go with it, so that app offers its own.
 - The selection toggle belongs to the folder grid and is not shown here.
 - It shows under the same conditions as the folder grid's head (regular width, not the phone layout) and hides the navigation bar while it does. On the Mac it does nothing.
 

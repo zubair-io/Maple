@@ -34,6 +34,9 @@ public struct BrowseHeaderModel {
   let onNewFolder: ((URL, String) -> Void)?
   /// Goes back to a folder above the open one; nil opens it as any folder.
   let onOpenAncestor: ((URL) -> Void)?
+  /// Draws the path line along the foot; false for a host that shows where
+  /// you are itself.
+  let showsPathLine: Bool
 
   public init(
     title: String,
@@ -46,7 +49,8 @@ public struct BrowseHeaderModel {
     onToggleSidebar: (() -> Void)?,
     onAddFolder: (() -> Void)? = nil,
     onNewFolder: ((URL, String) -> Void)? = nil,
-    onOpenAncestor: ((URL) -> Void)? = nil
+    onOpenAncestor: ((URL) -> Void)? = nil,
+    showsPathLine: Bool = true
   ) {
     self.title = title
     self.style = style
@@ -59,6 +63,7 @@ public struct BrowseHeaderModel {
     self.onAddFolder = onAddFolder
     self.onNewFolder = onNewFolder
     self.onOpenAncestor = onOpenAncestor
+    self.showsPathLine = showsPathLine
   }
 
   /// Whether the trailing group has any button to show, so an empty glass
