@@ -10,6 +10,7 @@ import type { FolderEntry, MapleFolderHandle } from '../folder-access/folder-acc
 import type { Asset, AssetId } from '../models/asset';
 import { LibraryStore } from './library-store.service';
 import { takenAt } from './photo-dates';
+import { rafJpegOrWhole } from './raf-embedded-jpeg';
 import { isSupportedRaw } from './raw-extensions';
 
 const PARALLEL_READS = 8;
@@ -135,7 +136,7 @@ export class HostedFolderFacts {
 
 async function readCapturedAt(reader: ByteRangeReader): Promise<string | null> {
   try {
-    const dates = await readRawCaptureDates(reader);
+    const dates = await readRawCaptureDates(await rafJpegOrWhole(reader));
     return dates ? capturedAtFromExif({ ...dates }) : null;
   } catch {
     return null;

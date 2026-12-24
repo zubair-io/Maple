@@ -12,6 +12,33 @@ const file = (name: string, day: number, bytes = 4) =>
 const opened = (id: string, getFile: () => Promise<File>) =>
   ({ id, entry: { name: `${id}.dng`, kind: 'file', getFile } }) as never;
 
+function rafTakenAt(taken: string): Uint8Array<ArrayBuffer> {
+  const jpegAt = 148;
+  const tiffAt = jpegAt + 12;
+  const bytes = new Uint8Array(tiffAt + 66);
+  const view = new DataView(bytes.buffer);
+  const text = (at: number, value: string) => bytes.set(new TextEncoder().encode(value), at);
+  text(0, 'FUJIFILMCCD-RAW 0201');
+  view.setUint32(84, jpegAt);
+  view.setUint32(88, bytes.length - jpegAt);
+  bytes.set([0xff, 0xd8, 0xff, 0xe1, 0, 74], jpegAt);
+  text(jpegAt + 6, 'Exif\0\0');
+  text(tiffAt, 'MM');
+  view.setUint16(tiffAt + 2, 42);
+  view.setUint32(tiffAt + 4, 8);
+  const pointTo = (at: number, tag: number, type: number, count: number, value: number) => {
+    view.setUint16(at, 1);
+    view.setUint16(at + 2, tag);
+    view.setUint16(at + 4, type);
+    view.setUint32(at + 6, count);
+    view.setUint32(at + 10, value);
+  };
+  pointTo(tiffAt + 8, 0x8769, 4, 1, 26);
+  pointTo(tiffAt + 26, 0x9003, 2, 20, 44);
+  text(tiffAt + 44, taken);
+  return bytes;
+}
+
 describe('HostedFolderFacts', () => {
   let facts: HostedFolderFacts;
   let store: LibraryStore;
@@ -56,6 +83,16 @@ describe('HostedFolderFacts', () => {
       ['a', 4],
       ['c', undefined],
     ]);
+  });
+
+  it('dates a Fujifilm RAF by the JPEG inside it, opened or imported', async () => {
+    const raf = rafTakenAt('2025:11:02 08:30:00');
+    const saved = { lastModified: new Date(2026, 2, 9).getTime() };
+    await facts.load('f', [opened('a', async () => new File([raf], 'a.raf', saved))], []);
+    expect(store.assets().find((a) => a.id === 'a')?.capturedAt).toContain('2025-11-02T08:30:00');
+    store.assets.set([{ ...asset('i'), folderId: 'f-imported' }]);
+    await facts.loadImported('i', raf);
+    expect(store.assets()[0].capturedAt).toContain('2025-11-02T08:30:00');
   });
 
   it('remembers a folder, so opening it again shows its days at once', async () => {
