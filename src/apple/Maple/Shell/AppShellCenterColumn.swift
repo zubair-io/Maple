@@ -46,14 +46,13 @@ struct AppShellCenterColumn: View {
   let browseVM: BrowseViewModel
   @Binding var sessions: [AssetRef.ID: EditSession]
 
-  /// Full image steps through photos in the order the Mac grid shows them,
-  /// folded days included.
+  /// Full image steps through photos in the order the grid shows them, folded
+  /// days included. A narrow iPad window's grid doesn't arrange them.
   private var fullImageOrder: [AssetRef] {
-    #if os(macOS)
-      browseVM.arrangedOrder(browseVM.assets, sessions: sessions, includingFolded: true)
-    #else
-      browseVM.assets
+    #if os(iOS)
+      if layout == .phone { return browseVM.assets }
     #endif
+    return browseVM.arrangedOrder(browseVM.assets, sessions: sessions, includingFolded: true)
   }
   let sessionBuffer: BrowseSessionBuffer<AssetRef.ID, EditSession>
 
