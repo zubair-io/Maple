@@ -44,4 +44,15 @@ final class LibrarySheetAndHeaderRuleTests: XCTestCase {
       onSettings: {}, onToggleSidebar: {})
     XCTAssertTrue(model.hasTrailingControls)
   }
+
+  func testTheFolderGridKeepsItsPathLineUnlessTheHostHasOne() {
+    let standard = BrowseHeaderModel(
+      title: "Trip", displayMode: nil, onBack: nil, isSidebarVisible: false,
+      onSettings: nil, onToggleSidebar: nil)
+    let hosted = BrowseHeaderModel(
+      title: "Trip", displayMode: nil, onBack: nil, isSidebarVisible: false,
+      onSettings: nil, onToggleSidebar: nil, showsPathLine: false)
+    XCTAssertTrue(standard.showsPathLine)
+    XCTAssertFalse(hosted.showsPathLine)
+  }
 }

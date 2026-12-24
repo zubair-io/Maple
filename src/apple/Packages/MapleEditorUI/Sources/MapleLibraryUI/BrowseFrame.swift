@@ -63,7 +63,7 @@ struct BrowseFrame: ViewModifier {
             .accessibilityIdentifier("browse-inspector")
         }
       }
-      if let model {
+      if let model, model.showsPathLine {
         BrowsePathLine(model: model, trail: vm.folderTrail, onNavigateFolder: onNavigateFolder)
       }
     }
