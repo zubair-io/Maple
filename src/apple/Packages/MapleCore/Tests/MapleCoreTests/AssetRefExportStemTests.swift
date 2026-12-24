@@ -19,8 +19,8 @@ final class AssetRefExportStemTests: XCTestCase {
     XCTAssertEqual(stem("ED7AC36B-A150/L0/001"), "ED7AC36B-A150/L0/001")
   }
 
-  func testLocalFileKeepsItsStem() {
-    let asset = AssetRef(url: URL(fileURLWithPath: "/photos/IMG_1.v2.dng"))
-    XCTAssertEqual(asset.exportStem, "IMG_1.v2")
+  func testLocalFileLosesOnlyItsOwnExtension() {
+    let asset = AssetRef(url: URL(fileURLWithPath: "/photos/harbour.jpg.dng"))
+    XCTAssertEqual(asset.exportStem, "harbour.jpg")
   }
 }
