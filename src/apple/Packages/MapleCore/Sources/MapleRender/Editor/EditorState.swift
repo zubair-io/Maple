@@ -206,7 +206,11 @@ public final class EditorState {
   /// tool-pill row for a group must call this instead of
   /// `Tool.tools(in:)` so the row reacts to the toggle.
   public func visibleTools(in group: ToolGroup) -> [Tool] {
-    Tool.tools(in: group).filter { !($0 == .hsl && session.model.blackWhite == .on) }
+    visible(among: Tool.tools(in: group))
+  }
+
+  public func visible(among tools: [Tool]) -> [Tool] {
+    tools.filter { !($0 == .hsl && session.model.blackWhite == .on) }
   }
 
   /// True while the HSL 8-band surface may be rendered (#274 × #276).

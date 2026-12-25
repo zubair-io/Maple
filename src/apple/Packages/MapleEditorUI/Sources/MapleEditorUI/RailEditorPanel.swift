@@ -33,7 +33,7 @@ struct RailEditorPanel: View {
   private var group: ToolGroup { state.armedGroup }
   private var showsSliders: Bool { !Self.bodies.contains(state.armedTool) }
   private var subtools: [Tool] {
-    (Self.subtools[group] ?? []).filter(state.visibleTools(in: group).contains)
+    state.visible(among: Self.subtools[group] ?? [])
   }
   private var isInGroup: Bool { showsSliders || subtools.contains(state.armedTool) }
   private var showsSetup: Bool { layout.usesRuler && showsSliders && setupGroup == group }

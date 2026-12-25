@@ -40,13 +40,12 @@ enum RailEditorTool: String, CaseIterable {
   }
 
   /// The tools whose edits mark this entry as changed.
-  var tools: [Tool] {
-    switch self {
-    case .crop: [.crop]
-    case .more: Self.extras
-    default: group.map(Tool.tools(in:))?.filter { $0 != .crop && !Self.extras.contains($0) } ?? []
-    }
-  }
+  var tools: [Tool] { Self.toolsByEntry[self] ?? [] }
+
+  private static let toolsByEntry = Dictionary(
+    uniqueKeysWithValues: allCases.map { entry in
+      (entry, Tool.allCases.filter { open(for: $0) == entry })
+    })
 }
 
 struct RailEditorTools: View {
@@ -119,7 +118,7 @@ struct RailEditorTools: View {
       }
     }
     .overlay(alignment: .topTrailing) {
-      if entry.tools.contains(where: { state.session.hasEdits($0) }) {
+      if state.session.hasEdits(among: entry.tools) {
         Circle().fill(MuiTokens.changed)
           .frame(
             width: TransitTokens.Editor.modifiedDot, height: TransitTokens.Editor.modifiedDot
