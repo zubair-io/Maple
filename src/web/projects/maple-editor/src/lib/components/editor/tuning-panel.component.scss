@@ -242,40 +242,6 @@ app-presets-panel {
   }
 }
 
-@media (max-width: 1199px) {
-  .panel {
-    top: 50%;
-    right: 96px;
-    max-height: calc(100% - 100px);
-    transform: translateY(-50%);
-  }
-}
-
-@media (min-width: 760px) and (max-width: 1199px) and (orientation: landscape) {
-  .panel {
-    display: flex;
-    flex-direction: column;
-    top: 66px;
-    right: 0;
-    bottom: 78px;
-    width: var(--editor-dock);
-    max-height: none;
-    padding: 8px 16px;
-    border-radius: 0;
-    background: var(--transit-side);
-    box-shadow: none;
-    transform: none;
-  }
-
-  .sliders {
-    flex: 1 0 auto;
-
-    mui-living-slider {
-      flex: 1 0 54px;
-    }
-  }
-}
-
 @media (max-width: 759px), (orientation: portrait) {
   .panel {
     top: auto;
@@ -310,6 +276,8 @@ app-presets-panel {
 
 @media (max-height: 560px) and (orientation: landscape) {
   .panel {
+    display: flex;
+    flex-direction: column;
     top: 56px;
     right: 0;
     bottom: 62px;

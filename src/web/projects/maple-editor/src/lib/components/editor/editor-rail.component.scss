@@ -83,21 +83,6 @@ button {
   }
 }
 
-@media (min-width: 760px) and (max-width: 1199px) and (orientation: landscape) {
-  .rail {
-    @include row;
-
-    right: auto;
-    bottom: 6px;
-    left: calc((100% - var(--editor-dock, 0px)) / 2);
-    width: min(560px, 90%);
-    background: none;
-    box-shadow: none;
-    backdrop-filter: none;
-    transform: translateX(-50%);
-  }
-}
-
 @media (max-width: 759px), (orientation: portrait) {
   .rail {
     @include row;

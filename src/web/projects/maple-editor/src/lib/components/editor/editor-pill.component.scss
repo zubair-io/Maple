@@ -62,15 +62,6 @@ button {
   border-radius: 50%;
 }
 
-@media (min-width: 760px) and (max-width: 1199px) and (orientation: landscape) {
-  .pill {
-    left: calc((100% - var(--editor-dock, 0px)) / 2);
-    background: none;
-    box-shadow: none;
-    backdrop-filter: none;
-  }
-}
-
 @media (max-width: 759px), (orientation: portrait) {
   .pill,
   .close {
