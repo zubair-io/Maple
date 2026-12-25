@@ -1,5 +1,12 @@
+/// Rows a band needs before it can reject a fit, as for the regions and the
+/// validation set in `assess_with`. With fewer, a couple of edge pixels that
+/// don't line up with the preview can discard the whole frame's correction.
+const MINIMUM_ROWS: usize = 32;
+
 #[derive(Default)]
 pub(super) struct NativeBands {
+    rows: [usize; 5],
+    inner_rows: [usize; 5],
     counts: [usize; 5],
     inner_counts: [usize; 5],
     absolute: [[[f64; 3]; 5]; 2],
@@ -20,8 +27,10 @@ fn band(target: [f64; 3]) -> usize {
     [0.1, 0.25, 0.5, 0.75].partition_point(|edge| luma >= *edge)
 }
 
-fn preserves(before: f64, after: f64, count: usize) -> bool {
-    count == 0 || (before / count as f64).abs() > 0.05 || (after / count as f64).abs() <= 0.05
+fn preserves(before: f64, after: f64, count: usize, rows: usize) -> bool {
+    rows < MINIMUM_ROWS
+        || (before / count as f64).abs() > 0.05
+        || (after / count as f64).abs() <= 0.05
 }
 
 impl NativeBands {
@@ -33,6 +42,8 @@ impl NativeBands {
         population: usize,
     ) {
         let band = band(target);
+        self.rows[band] += 1;
+        self.inner_rows[band] += usize::from(inner);
         self.counts[band] += population;
         self.inner_counts[band] += if inner { population } else { 0 };
         for (i, output) in outputs.into_iter().enumerate() {
@@ -75,10 +86,12 @@ impl NativeBands {
                     self.absolute[1][band][c],
                     self.absolute[0][band][c],
                     self.counts[band],
+                    self.rows[band],
                 ) && preserves(
                     self.inner_signed[1][band][c],
                     self.inner_signed[0][band][c],
                     self.inner_counts[band],
+                    self.inner_rows[band],
                 )
             })
         })
@@ -92,19 +105,43 @@ mod tests {
     #[test]
     fn population_weighted_band_cannot_hide_a_large_cell_regression() {
         let mut weighted = NativeBands::default();
-        weighted.observe([0.625; 3], true, [[0.685; 3], [0.665; 3]], 19);
-        weighted.observe([0.625; 3], true, [[0.625; 3], [0.665; 3]], 1);
-        assert!(!weighted.preserved());
         let mut expanded = NativeBands::default();
-        for _ in 0..19 {
-            expanded.observe([0.625; 3], true, [[0.685; 3], [0.665; 3]], 1);
-        }
-        expanded.observe([0.625; 3], true, [[0.625; 3], [0.665; 3]], 1);
-        assert_eq!(weighted.preserved(), expanded.preserved());
         let mut equal_samples = NativeBands::default();
-        equal_samples.observe([0.625; 3], true, [[0.685; 3], [0.665; 3]], 1);
-        equal_samples.observe([0.625; 3], true, [[0.625; 3], [0.665; 3]], 1);
+        for _ in 0..MINIMUM_ROWS {
+            weighted.observe([0.625; 3], true, [[0.685; 3], [0.665; 3]], 19);
+            weighted.observe([0.625; 3], true, [[0.625; 3], [0.665; 3]], 1);
+            for _ in 0..19 {
+                expanded.observe([0.625; 3], true, [[0.685; 3], [0.665; 3]], 1);
+            }
+            expanded.observe([0.625; 3], true, [[0.625; 3], [0.665; 3]], 1);
+            equal_samples.observe([0.625; 3], true, [[0.685; 3], [0.665; 3]], 1);
+            equal_samples.observe([0.625; 3], true, [[0.625; 3], [0.665; 3]], 1);
+        }
+        assert!(!weighted.preserved());
+        assert_eq!(weighted.preserved(), expanded.preserved());
         assert!(equal_samples.preserved());
+    }
+
+    #[test]
+    fn a_band_needs_enough_rows_before_it_can_reject_a_fit() {
+        let regressed = |rows: usize| {
+            let mut bands = NativeBands::default();
+            for _ in 0..rows {
+                bands.observe([0.05; 3], true, [[0.115; 3], [0.099; 3]], 10);
+            }
+            bands
+        };
+        assert!(regressed(MINIMUM_ROWS - 1).preserved());
+        assert!(!regressed(MINIMUM_ROWS).preserved());
+    }
+
+    #[test]
+    fn a_band_with_few_inner_rows_is_still_held_to_its_absolute_error() {
+        let mut bands = NativeBands::default();
+        for i in 0..MINIMUM_ROWS {
+            bands.observe([0.05; 3], i < 4, [[0.115; 3], [0.099; 3]], 1);
+        }
+        assert!(!bands.preserved());
     }
 
     #[test]
@@ -166,7 +203,9 @@ mod tests {
     #[test]
     fn existing_failed_band_does_not_discard_a_useful_correction() {
         let mut bands = NativeBands::default();
-        bands.observe([0.625; 3], true, [[0.725; 3], [0.685; 3]], 1);
+        for _ in 0..MINIMUM_ROWS {
+            bands.observe([0.625; 3], true, [[0.725; 3], [0.685; 3]], 1);
+        }
         assert!(bands.preserved());
         assert!(NativeBands::default().preserved());
         assert_eq!(band([1.; 3]), 4);
