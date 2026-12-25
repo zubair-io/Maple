@@ -25,6 +25,8 @@ public struct MuiCropToolbar: View {
   /// Namespaces the accessibility identifiers for the host.
   let idPrefix: String
   let background: Color
+  /// Draws the straighten slider as Transit's line, on a row of its own.
+  let usesLineSlider: Bool
   let onSelectPreset: (String) -> Void
   let onStraightenEnded: () -> Void
   let onReset: () -> Void
@@ -33,7 +35,7 @@ public struct MuiCropToolbar: View {
   public init(
     presets: [Preset], selectedPresetId: String, angle: Binding<Double>,
     angleRange: ClosedRange<Double> = -45...45, canReset: Bool, idPrefix: String = "crop",
-    background: Color = MuiTokens.bg,
+    background: Color = MuiTokens.bg, usesLineSlider: Bool = false,
     onSelectPreset: @escaping (String) -> Void, onStraightenEnded: @escaping () -> Void = {},
     onReset: @escaping () -> Void, onDone: @escaping () -> Void
   ) {
@@ -44,6 +46,7 @@ public struct MuiCropToolbar: View {
     self.canReset = canReset
     self.idPrefix = idPrefix
     self.background = background
+    self.usesLineSlider = usesLineSlider
     self.onSelectPreset = onSelectPreset
     self.onStraightenEnded = onStraightenEnded
     self.onReset = onReset
@@ -59,10 +62,19 @@ public struct MuiCropToolbar: View {
   public var body: some View {
     VStack(spacing: MuiTokens.spacingSm) {
       aspectChips
-      HStack(spacing: Self.controlSpacing) {
-        straightenSlider
-        resetButton
-        doneButton
+      if usesLineSlider {
+        lineSlider
+        HStack(spacing: Self.controlSpacing) {
+          Spacer(minLength: 0)
+          resetButton
+          doneButton
+        }
+      } else {
+        HStack(spacing: Self.controlSpacing) {
+          straightenSlider
+          resetButton
+          doneButton
+        }
       }
     }
     .padding(.horizontal, MuiTokens.spacingMd)
@@ -115,6 +127,14 @@ public struct MuiCropToolbar: View {
   }
 
   // MARK: - Straighten
+
+  private var lineSlider: some View {
+    MuiLivingSlider(
+      label: "Straighten", value: $angle, range: angleRange, isBipolar: true,
+      displayValue: Self.angleLabel(angle), style: .line, onCommit: onStraightenEnded
+    )
+    .accessibilityIdentifier("\(idPrefix)-straighten")
+  }
 
   private var straightenSlider: some View {
     HStack(spacing: MuiTokens.spacingSm) {

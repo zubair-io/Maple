@@ -222,7 +222,7 @@ extension AppShell {
     // right inspector — when an image is open, so the canvas-first chrome
     // floats over a full-bleed canvas (matching the web/design, where the
     // floating filmstrip/dock replace the side panels). The sidebar
-    // returns on dismiss; ⌘\ and the Info button reopen them mid-session.
+    // returns on dismiss; the Info button reopens the inspector.
     .onChange(of: mode) { _, newMode in
       StallWatchdog.shared.setActivity("\(newMode)")
       let imageOpen = (newMode == .preview || newMode == .editing)
