@@ -2,7 +2,6 @@ package app.justmaple.aperture.ui
 
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ExpandMore
 import androidx.compose.material.icons.outlined.Replay
@@ -25,7 +24,6 @@ import app.justmaple.aperture.MapleViewModel
 import app.justmaple.aperture.data.XmpDocument
 import app.justmaple.aperture.generated.AdjustmentField
 import app.justmaple.aperture.generated.FilmCatalog
-import app.justmaple.aperture.generated.TransitTokens
 
 private val INSET = Modifier.padding(horizontal = 18.dp, vertical = 4.dp)
 
@@ -93,28 +91,8 @@ private fun MapleState.isGroupChanged(group: EditorGroup): Boolean =
 
 @Composable
 private fun PanelTabs(tabs: List<EditorSubTool>, open: String, modifier: Modifier, onOpen: (String) -> Unit) {
-    Row(
-        modifier.fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 18.dp)
-            .testTag("sub-tool-selector"),
-        horizontalArrangement = Arrangement.spacedBy(18.dp),
-    ) {
-        for (tab in tabs) Box(
-            Modifier.height(44.dp)
-                .selectable(tab.id == open, role = Role.Tab) { onOpen(tab.id) }
-                .testTag("sub-tool-${tab.id}"),
-            contentAlignment = Alignment.Center,
-        ) {
-            Text(
-                tab.label,
-                Modifier.padding(vertical = 6.dp).underlined(tab.id == open).padding(vertical = 4.dp),
-                color = MapleColors.ink.copy(alpha = if (tab.id == open) 1f else TransitTokens.ink_3),
-                fontFamily = Lato,
-                fontSize = 14.sp,
-                maxLines = 1,
-            )
-        }
+    ChoiceRow(modifier.testTag("sub-tool-selector").padding(horizontal = 18.dp)) {
+        for (tab in tabs) ChoiceWord(tab.label, tab.id == open, Modifier.testTag("sub-tool-${tab.id}")) { onOpen(tab.id) }
     }
 }
 

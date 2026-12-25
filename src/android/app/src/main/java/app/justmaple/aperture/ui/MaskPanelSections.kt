@@ -3,7 +3,6 @@ package app.justmaple.aperture.ui
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Colorize
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
@@ -59,16 +58,15 @@ internal fun MaskComposition(model: MapleViewModel, state: MapleState, layer: Ma
             }
         }
         val component = group.components[selected]
-        Row(Modifier.testTag("editor-mask-component-combine"), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        ChoiceRow(Modifier.testTag("editor-mask-component-combine")) {
             for (combine in MaskCombine.entries)
-                FilterChip(
+                ChoiceWord(
+                    combine.label,
                     component.combine == combine,
-                    { if (component.combine != combine) model.setMaskComponentCombine(combine) },
-                    { Text(combine.label, fontSize = 12.sp) },
                     Modifier.testTag("editor-mask-component-combine-${combine.name.lowercase()}")
                         .semantics { contentDescription = "Set component to ${combine.label}" },
                     enabled = editable,
-                )
+                ) { if (component.combine != combine) model.setMaskComponentCombine(combine) }
         }
         MaskSwitch("Invert component", component.invert, editable, "editor-mask-component-invert") {
             model.setMaskComponentInverted(it)
