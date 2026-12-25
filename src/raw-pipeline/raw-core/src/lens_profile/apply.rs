@@ -1,7 +1,10 @@
 //! Decode-tier LCP correction uses the DNG opcode gather/sampling sink.
 //! Illumination is corrected in recorded coordinates before geometric gather.
 
-use super::model::{Calibration, Vignette};
+use super::{
+    model::{Calibration, Vignette},
+    Fill,
+};
 use crate::{
     cancel::CancelToken,
     pipeline::pano::{opcode_apply::LensCorrectionScales, opcodes::ActiveAreaRect},
@@ -31,7 +34,7 @@ pub fn apply_windowed(
         image,
         calibration,
         area,
-        scales,
+        (scales, Fill::NONE),
         (origin, full_dims),
         CancelToken::never(),
     )
@@ -43,7 +46,7 @@ pub fn apply_windowed_cancellable(
     image: &mut Image,
     calibration: &Calibration,
     area: ActiveAreaRect,
-    scales: LensCorrectionScales,
+    (scales, fill): (LensCorrectionScales, Fill),
     (origin, full_dims): ((u32, u32), (u32, u32)),
     cancel: CancelToken<'_>,
 ) -> Result<(), String> {
@@ -72,7 +75,7 @@ pub fn apply_windowed_cancellable(
         for y in [0.0, height * 0.5, height] {
             for x in [0.0, width * 0.5, width] {
                 for channel in 0..3 {
-                    if source(calibration, scales, width, height, [x, y], channel)
+                    if source(calibration, scales, fill, width, height, [x, y], channel)
                         .iter()
                         .any(|v| !v.is_finite())
                     {
@@ -149,11 +152,12 @@ pub fn apply_windowed_cancellable(
                 let x = (ox + col) - aa_left;
                 let point = [x as f64, y as f64];
                 if common {
-                    let [sx, sy] = source(calibration, scales, width, height, point, 1);
+                    let [sx, sy] = source(calibration, scales, fill, width, height, point, 1);
                     row[col] = sample_windowed(&input, &bounds, sx, sy);
                 } else {
                     for channel in 0..3 {
-                        let [sx, sy] = source(calibration, scales, width, height, point, channel);
+                        let [sx, sy] =
+                            source(calibration, scales, fill, width, height, point, channel);
                         row[col][channel] = sample_windowed_ch(&input, &bounds, sx, sy, channel);
                     }
                 }
@@ -163,11 +167,11 @@ pub fn apply_windowed_cancellable(
 }
 
 /// Conservative upper bound on source-pixel displacement across `area` for the
-/// active distortion and lateral CA warp, plus the bilinear stencil margin (#4729).
+/// active distortion, lateral CA warp and zoom, plus the bilinear stencil margin (#4729).
 pub fn reach_px(
     calibration: &Calibration,
     area: ActiveAreaRect,
-    scales: LensCorrectionScales,
+    (scales, fill): (LensCorrectionScales, Fill),
 ) -> usize {
     let warp = (scales.distortion > 0.0 && calibration.distortion.is_some())
         || (scales.ca > 0.0 && calibration.ca.is_some());
@@ -206,7 +210,9 @@ pub fn reach_px(
     if !peak.is_finite() {
         return max_extent;
     }
-    (peak.ceil() as usize).saturating_add(2).min(max_extent)
+    (peak.ceil() as usize)
+        .saturating_add(2 + fill.reach_px(width, height))
+        .min(max_extent)
 }
 
 /// Upper-bounds `|p.frame.pixels(p.normalized(ref_frame.coordinates(pt))) - pt|`
@@ -315,14 +321,16 @@ fn sample_windowed_ch(src: &[[f32; 3]], b: &WindowBounds, x: f64, y: f64, c: usi
     top + (bot - top) * fy
 }
 
-fn source(
+pub(super) fn source(
     calibration: &Calibration,
     scales: LensCorrectionScales,
+    fill: Fill,
     width: f64,
     height: f64,
     point: [f64; 2],
     channel: usize,
 ) -> [f64; 2] {
+    let point = fill.point(width, height, point);
     let distorted = calibration
         .distortion
         .map(|m| m.map(width, height, point))
@@ -480,7 +488,7 @@ mod tests {
             width: 44,
             height: 36,
         };
-        let reach = reach_px(&cal, area, LensCorrectionScales::FULL);
+        let reach = reach_px(&cal, area, (LensCorrectionScales::FULL, Fill::NONE));
         assert!(reach >= 3, "expected positive warp reach, got {reach}");
         let mut full = Image::new(
             full_w,
@@ -527,12 +535,13 @@ mod tests {
             ..calibration()
         };
         let rect = ActiveAreaRect::full(200, 200);
-        let bound = reach_px(&interior, rect, LensCorrectionScales::FULL);
+        let bound = reach_px(&interior, rect, (LensCorrectionScales::FULL, Fill::NONE));
         let mut peak = 0.0_f64;
         for x in 0..200 {
             let [sx, _] = source(
                 &interior,
                 LensCorrectionScales::FULL,
+                Fill::NONE,
                 200.0,
                 200.0,
                 [x as f64, 100.0],
@@ -548,6 +557,9 @@ mod tests {
             distortion: Some(lobe(1.0e30, 1.0)),
             ..calibration()
         };
-        assert_eq!(reach_px(&huge, rect, LensCorrectionScales::FULL), 200);
+        assert_eq!(
+            reach_px(&huge, rect, (LensCorrectionScales::FULL, Fill::NONE)),
+            200
+        );
     }
 }

@@ -94,7 +94,9 @@ pub use demosaic_choice::DemosaicChoice;
 // AutoLateralCa split into its own submodule for the same reason (#3411),
 // same shape as `hot_pixel_suppression`.
 mod auto_lateral_ca;
+mod lens_frame;
 pub use auto_lateral_ca::AutoLateralCa;
+pub use lens_frame::LensFrame;
 
 /// Per-image develop settings.
 ///
@@ -279,6 +281,8 @@ pub struct AdjustmentModel {
     pub retouch_spots: Vec<super::retouch::RetouchSpot>,
     /// Frame `retouch_spots` is expressed in (#4473, not part of `ADJUSTMENT_SCHEMA`).
     pub retouch_frame: super::retouch::RetouchFrame,
+    /// Framing the crop, masks and spots were placed on. Parse state, outside codegen.
+    pub lens_frame: LensFrame,
     /// Tone-curve application mode (#436): `PerChannel` (default) vs `RatioPreserving`.
     pub tone_curve_mode: ToneCurveMode,
 

@@ -554,6 +554,7 @@ public let adjustmentNonCopyableFields: [String] = [
   "inpaint_removals",
   "retouch_spots",
   "retouch_frame",
+  "lens_frame",
   "mask_rasters",
   "capture_sharpening_radius",
   "wb_sample_x",

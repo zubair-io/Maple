@@ -294,6 +294,7 @@ export const CAPABILITY_REGISTRY: readonly CapabilityRecord[] = [
       'defringe_green_hue_hi',
       'capture_sharpening_radius',
       'lens_profile',
+      'lens_frame',
     ],
     integration: ['sidecar_contract_apple', 'gpu_chain_parity_lavapipe'],
     qualification: [

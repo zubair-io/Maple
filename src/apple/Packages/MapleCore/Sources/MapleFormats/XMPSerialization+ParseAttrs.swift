@@ -351,6 +351,7 @@ extension _XMPParserDelegate {
     // stamp existed, so an unstamped list is read as upright; the writer
     // restamps it on the next save.
     case "papp:RetouchFrameVersion": break
+    case "papp:LensFrameVersion": break  // document level (#6836)
     // Lightroom culling
     case "xmp:Rating":
       culling.stars = XMPParser.ratingValue(value)

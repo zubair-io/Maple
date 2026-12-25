@@ -107,7 +107,7 @@ pub const CAPABILITY_REGISTRY: &[Capability] = &[
         // a different reason: it is in `NON_COPYABLE_FIELDS` because a
         // profile id names the lens THIS frame was shot with, so it never
         // joins a paste group, but the capability must still account for it.
-        fields: &["capture_sharpening_radius", "lens_profile"],
+        fields: &["capture_sharpening_radius", "lens_profile", "lens_frame"],
         integration: DEVELOP_INTEGRATION,
         qualification: COLOR_QUALIFICATION,
     },

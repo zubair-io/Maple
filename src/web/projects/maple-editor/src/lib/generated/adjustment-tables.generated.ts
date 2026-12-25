@@ -330,6 +330,7 @@ export const ADJUSTMENT_NON_COPYABLE_FIELDS: readonly string[] = [
   'inpaint_removals',
   'retouch_spots',
   'retouch_frame',
+  'lens_frame',
   'mask_rasters',
   'capture_sharpening_radius',
   'wb_sample_x',

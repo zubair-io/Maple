@@ -147,6 +147,7 @@ object AdjustmentTransfer {
         "inpaint_removals" to AdjustmentTransferMode.Unsupported,
         "retouch_spots" to AdjustmentTransferMode.Unsupported,
         "retouch_frame" to AdjustmentTransferMode.Unsupported,
+        "lens_frame" to AdjustmentTransferMode.Unsupported,
         "mask_rasters" to AdjustmentTransferMode.Unsupported,
         "capture_sharpening_radius" to AdjustmentTransferMode.Unsupported,
         "wb_sample_x" to AdjustmentTransferMode.Unsupported,

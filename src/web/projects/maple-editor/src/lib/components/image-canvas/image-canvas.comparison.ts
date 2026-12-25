@@ -60,6 +60,10 @@ export class ImageCanvasComparison {
       const asset = this.host.state.focusedAsset();
       return asset ? this.host.state.adjustmentFor(asset.id)().crop : null;
     });
+    const lensFrameLegacy = computed(() => {
+      const asset = this.host.state.focusedAsset();
+      return asset ? this.host.state.adjustmentFor(asset.id)().lensFrameLegacy : false;
+    });
     // The opening sidecar's imported Auto (#4669) shows its pair once resolved.
     const importedAuto = computed(() => {
       const asset = this.host.state.focusedAsset();
@@ -102,7 +106,11 @@ export class ImageCanvasComparison {
           });
           return;
         }
-        const model = this.library.hydrateAdjustment(asset.id, { ...baseline, crop: crop()! });
+        const model = this.library.hydrateAdjustment(asset.id, {
+          ...baseline,
+          crop: crop()!,
+          lensFrameLegacy: lensFrameLegacy(),
+        });
         const xmp = this.host.serializeForRender(model);
         const key = JSON.stringify([xmp, target, colorSpace, retry]);
         untracked(() => this.request(key, model, xmp, target, colorSpace));

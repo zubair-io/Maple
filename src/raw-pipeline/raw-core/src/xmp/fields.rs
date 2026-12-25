@@ -460,6 +460,7 @@ pub(super) fn set_field(
         "crs:CropConstrainToWarp" => {}  // ACR compat — no Maple semantics
         "papp:WbScaleVersion" => {}      // consumed at document level in `parse` (#1780)
         "papp:RetouchFrameVersion" => {} // consumed at document level in `parse` (#4473)
+        "papp:LensFrameVersion" => {}    // consumed at document level in `parse` (#6836)
         // Black & white mix (#276) — ACR-compatible `crs:ConvertToGrayscale`
         // + `crs:GrayMixer*`, handled in the sibling module (600-LOC budget).
         _ => {

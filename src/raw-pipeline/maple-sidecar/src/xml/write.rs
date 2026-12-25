@@ -216,6 +216,9 @@ fn attributes(
     if let (false, Some(stamp)) = (model.retouch_spots.is_empty(), model.retouch_frame.stamp()) {
         attrs.insert("papp:RetouchFrameVersion".into(), stamp.into());
     }
+    if let Some(stamp) = model.lens_frame.stamp(model) {
+        attrs.insert("papp:LensFrameVersion".into(), stamp.into());
+    }
     if model.tone_curve_mode == ToneCurveMode::RatioPreserving {
         attrs.insert("papp:ToneCurveMode".into(), "RatioPreserving".into());
     }
@@ -329,6 +332,7 @@ fn owned(key: &str, authored_wb: bool) -> bool {
                 | "papp:ColorLabel"
                 | "papp:WbScaleVersion"
                 | "papp:RetouchFrameVersion"
+                | "papp:LensFrameVersion"
                 | "crs:HasCrop"
                 | "crs:CropTop"
                 | "crs:CropLeft"

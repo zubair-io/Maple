@@ -175,6 +175,11 @@ export interface AdjustmentModel extends GeneratedAdjustmentModel {
    */
   retouchFrameLegacy: boolean;
   /**
+   * `true` when the crop, masks or spots were placed on the sensor's frame
+   * (#6836), so the picture keeps that framing until it is reset. Parse-state.
+   */
+  lensFrameLegacy: boolean;
+  /**
    * WB slider-scale version of this model's temperature/tint
    * (#1780/#1875/#1893/#1894). `1` = pre-#1756 scale (post-DCP CAT16,
    * 6500 K identity) — raw-core converts on use; `5` = the Robertson
@@ -201,6 +206,7 @@ export function defaultAdjustmentModel(): AdjustmentModel {
     localAdjustments: [],
     retouchSpots: [],
     retouchFrameLegacy: false,
+    lensFrameLegacy: false,
     wbScaleVersion: 5,
     partialWhiteBalance: null,
   };
@@ -234,7 +240,7 @@ export function isDefaultAdjustment(m: AdjustmentModel): boolean {
     // Parse-state, not an adjustment (#1780): a pristine pre-#1756 sidecar
     // parses to wbScaleVersion 1 with every slider at default — that must
     // not read as "has edits".
-    if (k === 'wbScaleVersion') return true;
+    if (k === 'wbScaleVersion' || k === 'lensFrameLegacy') return true;
     return m[k] === d[k];
   });
 }

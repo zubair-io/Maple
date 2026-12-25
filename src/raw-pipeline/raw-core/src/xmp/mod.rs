@@ -3,6 +3,7 @@
 //! `AdjustmentModel` value.
 
 use crate::error::{Error, Result};
+use crate::types::adjustment::LensFrame;
 use crate::types::retouch::RetouchFrame;
 use quick_xml::escape::escape;
 use quick_xml::events::BytesStart;
@@ -69,6 +70,7 @@ fn apply_attributes(
     papp_seen: &mut bool,
     stamp: &mut Option<WbScaleVersion>,
     retouch_stamp: &mut Option<RetouchFrame>,
+    lens_stamp: &mut Option<LensFrame>,
 ) -> Result<()> {
     // Track whether the new-style `papp:CaptureSharpeningSigma`
     // attribute has been written into `capture_sharpening_sigma`
@@ -133,6 +135,12 @@ fn apply_attributes(
                     Error::Xmp(format!("unknown RetouchFrameVersion: {}", value))
                 })?);
         }
+        if key == "papp:LensFrameVersion" {
+            *lens_stamp = Some(
+                LensFrame::from_stamp(value.as_ref())
+                    .ok_or_else(|| Error::Xmp(format!("unknown LensFrameVersion: {}", value)))?,
+            );
+        }
         set_field(
             model,
             key,
@@ -177,6 +185,9 @@ pub fn serialize(model: &AdjustmentModel) -> String {
     out.push_str(&format!(r#" papp:Profile="{profile}""#));
     if let (false, Some(stamp)) = (model.retouch_spots.is_empty(), model.retouch_frame.stamp()) {
         out.push_str(&format!(r#" papp:RetouchFrameVersion="{stamp}""#));
+    }
+    if let Some(stamp) = model.lens_frame.stamp(model) {
+        out.push_str(&format!(r#" papp:LensFrameVersion="{stamp}""#));
     }
     // Brightness (#1102) — emitted only when non-default (0), matching the
     // Swift/TS writers' omit-on-default convention.
@@ -479,6 +490,8 @@ mod tests_film;
 mod tests_import;
 #[cfg(test)]
 mod tests_lens;
+#[cfg(test)]
+mod tests_lens_frame;
 #[cfg(test)]
 mod tests_local_adjustments;
 #[cfg(test)]

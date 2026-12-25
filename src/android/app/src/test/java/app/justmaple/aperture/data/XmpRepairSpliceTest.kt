@@ -45,7 +45,7 @@ class XmpRepairSpliceTest {
             (0 until list.length()).map { list.getJSONObject(it).getString("xml") }
         }
 
-    private val replacement = "<crs:RetouchAreas><rdf:Seq/></crs:RetouchAreas>"
+    private val replacement = "<crs:RetouchAreas><rdf:Seq><rdf:li/></rdf:Seq></crs:RetouchAreas>"
     private val stamp = "papp:RetouchFrameVersion=\"2\""
 
     @Test
