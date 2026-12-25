@@ -1436,58 +1436,82 @@
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
       },
       {
-        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
-        "line": 103,
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/EditorMoreMenu.swift",
+        "line": 28,
         "source": "systemImage: \"circle.lefthalf.filled\"",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
       },
       {
-        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
-        "line": 113,
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/EditorMoreMenu.swift",
+        "line": 39,
         "source": "Label(\"Redo\", systemImage: \"arrow.uturn.forward\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
       },
       {
-        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
-        "line": 129,
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/EditorMoreMenu.swift",
+        "line": 63,
         "source": "Label(\"Photo Info\", systemImage: \"info.circle\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
       },
       {
-        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
-        "line": 134,
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/EditorMoreMenu.swift",
+        "line": 68,
         "source": "Label(\"Share / Export…\", systemImage: \"square.and.arrow.up\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
       },
       {
-        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
-        "line": 139,
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/EditorMoreMenu.swift",
+        "line": 73,
         "source": "Label(\"Show Vectorscope\", systemImage: \"circle.hexagongrid\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
       },
       {
-        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
-        "line": 145,
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/EditorMoreMenu.swift",
+        "line": 79,
         "source": "Label(\"Show Scopes\", systemImage: \"waveform.path.ecg.rectangle\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
       },
       {
-        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
-        "line": 155,
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/EditorMoreMenu.swift",
+        "line": 89,
         "source": "Label(\"Zoom to Fit\", systemImage: \"arrow.up.left.and.arrow.down.right\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
       },
       {
-        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
-        "line": 168,
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/EditorMoreMenu.swift",
+        "line": 102,
         "source": "Label(\"Zoom to Fill\", systemImage: \"aspectratio\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls; fill zoom stop added by #5710."
       },
       {
-        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/PillHeader.swift",
-        "line": 174,
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/EditorMoreMenu.swift",
+        "line": 108,
         "source": "Image(systemName: \"ellipsis\")",
         "reason": "Approved native Photos-style header and system overflow menu (#4003): use SF Symbols with native Liquid Glass controls."
+      },
+      {
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/EditorMoreMenu.swift",
+        "line": 46,
+        "source": "Label(\"Reset All\", systemImage: \"arrow.counterclockwise\")",
+        "reason": "Transit 5.4 editor rail (#6832): SF Symbols in the native header buttons, tool rail and system menu."
+      },
+      {
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/RailEditorTools.swift",
+        "line": 102,
+        "source": "Image(systemName: entry.symbol)",
+        "reason": "Transit 5.4 editor rail (#6832): SF Symbols in the native header buttons, tool rail and system menu."
+      },
+      {
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/RailEditorTopBar.swift",
+        "line": 66,
+        "source": "Image(systemName: \"arrow.uturn.backward\")",
+        "reason": "Transit 5.4 editor rail (#6832): SF Symbols in the native header buttons, tool rail and system menu."
+      },
+      {
+        "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/RailEditorTopBar.swift",
+        "line": 92,
+        "source": "Image(systemName: \"xmark\")",
+        "reason": "Transit 5.4 editor rail (#6832): SF Symbols in the native header buttons, tool rail and system menu."
       },
       {
         "file": "src/apple/Packages/MapleEditorUI/Sources/MapleEditorUI/EditorAutoButton.swift",

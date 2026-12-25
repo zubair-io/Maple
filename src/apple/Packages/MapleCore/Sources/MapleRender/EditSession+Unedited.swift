@@ -39,7 +39,11 @@ extension EditSession {
 
   /// Whether any tool in `group` carries an edit.
   public func hasEdits(in group: ToolGroup) -> Bool {
-    Tool.tools(in: group).contains { hasEdits($0) }
+    hasEdits(among: Tool.tools(in: group))
+  }
+
+  public func hasEdits(among tools: [Tool]) -> Bool {
+    tools.contains { hasEdits($0) }
   }
 
   /// How many tools in `group` carry an edit.
