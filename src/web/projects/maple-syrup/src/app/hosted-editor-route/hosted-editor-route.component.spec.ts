@@ -6,9 +6,9 @@
 // notice renders through `<mui-toast>`, has no close button, and its action
 // button calls through to the exporter + xmp service.
 //
-// `<editor-shell>` is stubbed out via `TestBed.overrideComponent` (only
+// `<rail-editor-shell>` is stubbed out via `TestBed.overrideComponent` (only
 // `imports` is overridden, never `template`, so this still exercises the
-// real `.html` file) — the real EditorShellComponent pulls in the canvas/
+// real `.html` file) — the real RailEditorShellComponent pulls in the canvas/
 // WASM pipeline graph, which every other spec that needs it avoids
 // instantiating too (see editor-shell.component.spec.ts's header comment).
 
@@ -29,7 +29,7 @@ import {
 import { MuiToastComponent } from '@maple-ui';
 import { HostedEditorRouteComponent } from './hosted-editor-route.component';
 
-@Component({ selector: 'editor-shell', template: '', standalone: true })
+@Component({ selector: 'rail-editor-shell', template: '', standalone: true })
 class StubEditorShell {}
 
 const ASSET = { id: 'asset-1', filename: 'IMG_0042.CR3' } as Asset;
