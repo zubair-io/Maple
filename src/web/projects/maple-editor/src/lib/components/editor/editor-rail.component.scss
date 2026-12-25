@@ -130,6 +130,8 @@ button {
 
 @media (max-height: 560px) and (orientation: landscape) {
   .rail {
+    @include row;
+
     right: 0;
     bottom: 0;
     left: auto;

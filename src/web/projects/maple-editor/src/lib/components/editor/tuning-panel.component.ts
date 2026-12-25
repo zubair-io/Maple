@@ -12,6 +12,7 @@ import { PresetsPanelComponent } from '../../editor/presets/presets-panel.compon
 import { SubParamRowComponent } from '../../editor/sub-param-row.component';
 import { TOOL_DISPLAY, fieldFor, type ToolGroup, type ToolId } from '../../editor/tool-model';
 import { ValueChipComponent } from '../../editor/value-chip.component';
+import { isIdentityToneCurve, isToneCurveValue } from '../../models/adjustment-model';
 import { isAsShotField } from '../../models/partial-white-balance';
 import { ColorCurvesRibbonComponent } from '../develop/color-curves-ribbon.component';
 import { ColorGradingPanelComponent } from '../develop/color-grading-panel.component';
@@ -126,11 +127,12 @@ export class TuningPanelComponent extends ControlCardComponent {
   protected readonly groupChanged = computed(() => {
     const current = this.currentAdj();
     if (!current) return false;
-    return Object.entries(this.groupDefaults(this.activeGroup())).some(
-      ([field, value]) =>
-        current[field as keyof typeof current] !== value &&
-        !isAsShotField(current, field as keyof typeof current),
-    );
+    return Object.entries(this.groupDefaults(this.activeGroup())).some(([name, value]) => {
+      const field = name as keyof typeof current;
+      const now = current[field];
+      if (isToneCurveValue(now)) return !isIdentityToneCurve(now);
+      return now !== value && !isAsShotField(current, field);
+    });
   });
 
   /** The slider the ruler moves: the armed one, or the group's first. */
@@ -139,6 +141,10 @@ export class TuningPanelComponent extends ControlCardComponent {
     const armed = this.activeTool();
     return armed && sliders.includes(armed) ? armed : sliders[0];
   });
+
+  /** What the ruler moves. A drag keeps the slider it started on, even when
+   * another one is picked before the finger lifts. */
+  protected readonly ruled = computed<ToolId>(() => this.dragged() ?? this.picked());
 
   protected openSubtool(id: ToolId | null): void {
     this.setupFor.set(null);
