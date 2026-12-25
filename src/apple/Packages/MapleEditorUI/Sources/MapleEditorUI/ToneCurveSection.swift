@@ -282,8 +282,8 @@ public struct ToneCurveSection: View {
       Spacer(minLength: 6)
       Button(action: resetChannel) {
         Text("Reset curve")
-          .font(.system(size: 9, weight: .regular))
-          .foregroundStyle(ProTokens.textMuted)
+          .toneCurveCaption(ProTokens.textMuted)
+          .fixedSize()
       }
       .buttonStyle(.plain)
       .disabled(points.isEmpty)
