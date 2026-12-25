@@ -70,35 +70,16 @@ class AdjustmentSliderTest {
     }
 
     @Test
-    fun whiteBalanceTracksShowTheirColorsInInspectorAndPhoneBar() {
+    fun theLineTurnsAmberFromItsRestingPlaceToTheValue() {
+        val field = AdjustmentFields.byName.getValue("shadows")
         compose.setContent {
             MapleTheme {
-                Column(Modifier.width(320.dp)) {
-                    for (name in listOf("temperature", "tint")) {
-                        val field = AdjustmentFields.byName.getValue(name)
-                        Box(Modifier.testTag("inspector-$name")) {
-                            AdjustmentSlider(field, field.initial, true, {}, {})
-                        }
-                        Box(Modifier.testTag("phone-$name")) {
-                            DragBar(field, field.initial, {}, {}, {})
-                        }
-                    }
-                }
+                Box(Modifier.width(320.dp).testTag("slider")) { AdjustmentSlider(field, 80f, true, {}, {}) }
             }
         }
-        for (surface in listOf("inspector", "phone")) {
-            for (name in listOf("temperature", "tint")) {
-                val pixels = compose.onNodeWithTag("$surface-$name").captureToImage().toPixelMap()
-                val left = pixels[(pixels.width * .15f).toInt(), pixels.height / 2]
-                val right = pixels[(pixels.width * .85f).toInt(), pixels.height / 2]
-                if (name == "temperature") {
-                    assertTrue("$surface temperature starts blue", left.blue > left.red)
-                    assertTrue("$surface temperature ends warm", right.red > right.blue)
-                } else {
-                    assertTrue("$surface tint starts green", left.green > left.red)
-                    assertTrue("$surface tint ends magenta", right.red > right.green)
-                }
-            }
-        }
+        val pixels = compose.onNodeWithTag("slider").captureToImage().toPixelMap()
+        fun at(position: Float) = pixels[(pixels.width * position).toInt(), pixels.height / 2]
+        assertTrue("Changed part is amber", at(.7f).red - at(.7f).blue > .3f)
+        assertTrue("Unchanged part is neutral", at(.2f).red - at(.2f).blue < .1f)
     }
 }

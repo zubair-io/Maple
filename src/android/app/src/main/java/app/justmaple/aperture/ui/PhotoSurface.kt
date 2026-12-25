@@ -1,34 +1,26 @@
 package app.justmaple.aperture.ui
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.*
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChevronLeft
 import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.Layout
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.*
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.justmaple.aperture.*
-import app.justmaple.aperture.generated.AdjustmentFields
-import kotlinx.coroutines.delay
 
 /** Floating chrome shares one bounded canvas; reflow never recreates the editor model. */
 @Composable
@@ -42,288 +34,193 @@ fun PhotoSurface(
     posture: FoldablePosture = rememberFoldablePosture(),
     onExportSidecar: () -> Unit = {},
 ) {
-    var group by rememberSaveable { mutableStateOf(EditorGroup.Light) }
-    var subTool by rememberSaveable { mutableStateOf("basic") }
-    var armed by rememberSaveable { mutableStateOf("exposure") }
-    var more by rememberSaveable { mutableStateOf(false) }
-    var adjustments by rememberSaveable { mutableStateOf(true) }
+    val rail = rememberRailEditorState()
     var histogram by remember { mutableStateOf<Result<RgbHistogram>?>(null) }
-    var hud by remember { mutableStateOf(false) }
     val zoomState = rememberCanvasZoomState()
     val editing = state.mode == PhotoMode.Edit
-    val cropActive = editing && group == EditorGroup.Detail && subTool == "crop"
-    val canvasTool = canvasToolFor(editing, group, subTool, raw = state.values["_raw"] == 1f)
-    val field = if (cropActive) null else AdjustmentFields.byName[armed]?.takeIf(state::supportsField)
-    val value = field?.let { state.values[it.name] ?: it.initial } ?: 0f
     if (state.selected == null) return
     LaunchedEffect(editing) { UiActivity.tag = if (editing) "editor" else "preview" }
-    VisibleGroupKeys(group.takeIf { editing })
-    val selectGroup: (EditorGroup) -> Unit = {
-        group = it
-        subTool = subToolsFor(it, raw = state.values["_raw"] == 1f).first().id
-        armed = it.tools.first().field
-    }
-    val toggleAdjustments: () -> Unit = {
-        if (!showInspector) {
-            onInfo()
-            adjustments = true
-        } else adjustments = !adjustments
-    }
-    LaunchedEffect(field?.name, value) {
-        hud = false
-        if (field != null && !state.loading && state.values.isNotEmpty()) {
-            hud = true
-            delay(1_000)
-            hud = false
-        }
-    }
+    LaunchedEffect(editing, state.selected.key) { rail.endDrag() }
+    VisibleGroupKeys(rail.group.takeIf { editing })
+    val scene =
+        PhotoScene(
+            model, state, rail, zoomState, histogram, { histogram = it }, showInspector, onInfo, onExport, onExportSidecar,
+        )
     when (posture.kind) {
-        PostureKind.BookVerticalSplit ->
-            BookSplitPhotoSurface(
-                model = model,
-                state = state,
-                posture = posture,
-                zoomState = zoomState,
-                group = group,
-                subTool = subTool,
-                onSubTool = { subTool = it },
-                selectGroup = selectGroup,
-                armedField = field,
-                armedValue = value,
-                hud = hud,
-                histogram = histogram,
-                onHistogram = { histogram = it },
-                adjustments = adjustments,
-                showInspector = showInspector,
-                onToggleAdjustments = toggleAdjustments,
-                onInfo = onInfo,
-                onExport = onExport,
-                onExportSidecar = onExportSidecar,
-            )
-        PostureKind.TabletopHorizontalSplit ->
-            TabletopSplitPhotoSurface(
-                model = model,
-                state = state,
-                posture = posture,
-                zoomState = zoomState,
-                group = group,
-                subTool = subTool,
-                onSubTool = { subTool = it },
-                armed = armed,
-                selectGroup = selectGroup,
-                onSelectArmed = { armed = it },
-                onMore = { more = true },
-                armedField = field,
-                armedValue = value,
-                hud = hud,
-                histogram = histogram,
-                onHistogram = { histogram = it },
-                adjustments = adjustments,
-                showInspector = showInspector,
-                onToggleAdjustments = toggleAdjustments,
-                onInfo = onInfo,
-                onExport = onExport,
-                onExportSidecar = onExportSidecar,
-            )
-        PostureKind.Normal ->
-            BoxWithConstraints(Modifier.fillMaxSize().background(MapleColors.canvas)) {
-                // A phone turned sideways takes the tablet layout, with the editor panel at the side, when
-                // the panel still leaves the photo a usable width.
-                val wide = tablet || posture.isWideLayout
-                val regular = (wide && maxWidth >= 600.dp) || (maxWidth > maxHeight && maxWidth >= SIDEWAYS_MIN_WIDTH)
-                val dockMaxHeight = (maxHeight - 84.dp).coerceAtLeast(1.dp)
-                val inspectorShown = editing && regular && showInspector && adjustments
-                // A sideways phone's panel would cover half the photo, so the photo keeps clear of the chrome.
-                val photoClearsChrome = inspectorShown && !wide
-                // The sideways phone editor gives the filmstrip's room to the photo.
-                val floatingFilmstrip = regular && state.showFilmstrip && !photoClearsChrome
-                val badgeStart = if (floatingFilmstrip) 136.dp else 12.dp
-                // The phone editor's controls are opaque, so the canvas ends where they begin and
-                // the photo centres in what stays visible, as Preview's does above its bar.
-                val canvasAboveControls = editing && !regular && maxHeight > maxWidth
-                val badgeBottom =
-                    when {
-                        regular || canvasAboveControls -> 12.dp
-                        state.showFilmstrip -> 132.dp
-                        else -> 72.dp
-                    }
-                CanvasOverControls(canvasAboveControls) {
-                    PhotoCanvas(
-                        model = model,
-                        state = state,
-                        onHistogram = { histogram = it },
-                        modifier =
-                            if (photoClearsChrome)
-                                Modifier.fillMaxSize().padding(
-                                    start = 12.dp,
-                                    top = 64.dp,
-                                    end = INSPECTOR_REACH + 12.dp,
-                                    bottom = 12.dp,
-                                )
-                            else Modifier.fillMaxSize(),
-                        zoomState = zoomState,
-                        badgeStartPadding = badgeStart,
-                        badgeBottomPadding = badgeBottom,
-                        showCropOverlay = cropActive,
-                        canvasTool = canvasTool,
-                    )
-                    if (!regular)
-                        Column(Modifier.fillMaxWidth()) {
-                            if (state.showFilmstrip)
-                                MapleGlass(
-                                    Modifier.fillMaxWidth(),
-                                    RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp),
-                                ) {
-                                    HorizontalFilmstrip(model, state)
-                                }
-                            if (editing && adjustments)
-                                MapleGlass(
-                                    Modifier.fillMaxWidth(),
-                                    RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp),
-                                ) {
-                                    PhoneEditorControls(
-                                        model,
-                                        state,
-                                        group,
-                                        armed,
-                                        selectGroup,
-                                        { armed = it },
-                                        { more = true },
-                                        activeSubTool = subTool,
-                                        onSubToolChange = { subTool = it },
-                                    )
-                                }
-                        }
-                }
-                if (floatingFilmstrip)
-                    FloatingFilmstrip(
-                        model,
-                        state,
-                        Modifier.align(Alignment.CenterStart)
-                            .padding(start = 12.dp)
-                            .heightIn(max = (maxHeight - 96.dp).coerceAtLeast(1.dp)),
-                    )
-                if (inspectorShown) {
-                    Row(
-                        Modifier.align(Alignment.TopEnd)
-                            .padding(top = 72.dp, bottom = 12.dp, end = 12.dp)
-                            .fillMaxHeight(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        MapleGlass(
-                            Modifier.width(320.dp).fillMaxHeight().testTag("adjustments-panel"),
-                            RoundedCornerShape(16.dp),
-                        ) {
-                            ControlsInspector(
-                                model,
-                                state,
-                                group,
-                                Modifier.fillMaxSize(),
-                                activeSubTool = subTool,
-                                onSubToolChange = { subTool = it },
-                            )
-                        }
-                        ToolDock(group, selectGroup, Modifier.heightIn(max = dockMaxHeight), tight = photoClearsChrome)
-                    }
-                }
-                if (!editing)
-                    MapleGlass(
-                        Modifier.align(Alignment.BottomCenter)
-                            .padding(bottom = if (!regular && state.showFilmstrip) 76.dp else 16.dp)
-                            .widthIn(max = 348.dp)
-                            .fillMaxWidth(),
-                        CircleShape,
-                    ) {
-                        PreviewActions(model, state)
-                    }
-                if (editing && field != null)
-                    AnimatedVisibility(hud, Modifier.align(Alignment.Center)) {
-                        MapleGlass(shape = CircleShape) {
-                            Text(
-                                "${group.label.uppercase()}  │  ${fieldLabel(field).uppercase()}  ${displayValue(field, value)}",
-                                Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                                fontSize = 10.sp,
-                                fontFamily = FontFamily.Monospace,
-                            )
-                        }
-                    }
-                FloatingPhotoHeader(
-                    model = model,
-                    state = state,
-                    histogram = histogram,
-                    adjustments = adjustments && showInspector,
-                    onAdjustments = toggleAdjustments,
-                    onInfo = onInfo,
-                    onExport = onExport,
-                    modifier = Modifier.align(Alignment.TopCenter).padding(top = 8.dp),
-                    zoomState = zoomState,
-                )
-            }
-    }
-    if (more) {
-        @OptIn(ExperimentalMaterial3Api::class)
-        ModalBottomSheet(
-            onDismissRequest = { more = false },
-            containerColor = MapleColors.surface,
-        ) {
-            ControlsInspector(
-                model,
-                state,
-                group,
-                Modifier.fillMaxWidth().heightIn(max = 540.dp).height(460.dp),
-                activeSubTool = subTool,
-                onSubToolChange = { subTool = it },
-            )
-        }
+        PostureKind.BookVerticalSplit -> BookSplitPhotoSurface(scene, posture)
+        PostureKind.TabletopHorizontalSplit -> TabletopSplitPhotoSurface(scene, posture)
+        PostureKind.Normal -> FullPhotoSurface(scene, wide = tablet || posture.isWideLayout)
     }
 }
 
-private val INSPECTOR_REACH = 12.dp + 64.dp + 12.dp + 320.dp
-private val SIDEWAYS_MIN_WIDTH = INSPECTOR_REACH + 24.dp + 300.dp
+/** One photo with its chrome; every posture arranges the same pieces. */
+internal class PhotoScene(
+    val model: MapleViewModel,
+    val state: MapleState,
+    val rail: RailEditorState,
+    val zoomState: CanvasZoomState,
+    val histogram: Result<RgbHistogram>?,
+    val onHistogram: (Result<RgbHistogram>?) -> Unit,
+    val showInspector: Boolean,
+    val onInfo: () -> Unit,
+    val onExport: () -> Unit,
+    val onExportSidecar: () -> Unit,
+) {
+    val editing = state.mode == PhotoMode.Edit
+    val cropping = editing && rail.subTool == CROP
+    val canvasTool = canvasToolFor(editing, rail.group, rail.subTool, raw = state.values["_raw"] == 1f)
+
+    /** Handles on the photo need the whole frame clear of the controls. */
+    val authoring = cropping || canvasTool != null
+
+    /** Info takes the panel's place where the two share the side of the window. */
+    fun showsPanel(layout: RailLayout) = rail.panelOpen && (showInspector || layout.usesRuler)
+
+    fun onPicked() {
+        if (!showInspector) onInfo()
+    }
+}
 
 @Composable
-internal fun ToolDock(group: EditorGroup, onSelect: (EditorGroup) -> Unit, modifier: Modifier, tight: Boolean = false) {
-    MapleGlass(modifier.width(64.dp).testTag("editor-tool-dock"), RoundedCornerShape(18.dp)) {
-        Column(
-            Modifier.verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            for (next in EditorGroup.entries) Column(
-                Modifier.fillMaxWidth()
-                    .selectable(next == group, role = Role.Tab, onClick = { onSelect(next) })
-                    .padding(vertical = if (tight) 2.dp else 6.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Box(
-                    Modifier.size(40.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (next == group) MapleColors.primaryDim else MapleColors.canvas
-                        )
-                        .border(
-                            .5.dp,
-                            if (next == group) MapleColors.primary else MapleColors.border,
-                            CircleShape,
-                        ),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(
-                        painterResource(toolGlyph(next.tools.first().field)),
-                        next.label,
-                        Modifier.size(20.dp),
-                        tint = if (next == group) MapleColors.primary else MapleColors.text,
-                    )
-                }
-                Text(
-                    next.label,
-                    fontSize = 10.sp,
-                    color = if (next == group) MapleColors.primary else MapleColors.muted,
-                )
+internal fun SceneCanvas(
+    scene: PhotoScene,
+    modifier: Modifier = Modifier.fillMaxSize(),
+    badgeStartPadding: Dp = 12.dp,
+    badgeBottomPadding: Dp = 12.dp,
+) =
+    PhotoCanvas(
+        model = scene.model,
+        state = scene.state,
+        onHistogram = scene.onHistogram,
+        modifier = modifier,
+        zoomState = scene.zoomState,
+        badgeStartPadding = badgeStartPadding,
+        badgeBottomPadding = badgeBottomPadding,
+        showCropOverlay = scene.cropping,
+        canvasTool = scene.canvasTool,
+    )
+
+@Composable
+internal fun SceneHeader(scene: PhotoScene, layout: RailLayout, modifier: Modifier) =
+    if (scene.editing)
+        EditorTopBar(
+            scene.model, scene.state, scene.rail, layout, scene.histogram, scene.onInfo, scene.onExport, modifier, scene.zoomState,
+        )
+    else FloatingPhotoHeader(scene.model, scene.state, scene.onInfo, scene.onExport, modifier, scene.zoomState)
+
+@Composable
+internal fun SceneRail(scene: PhotoScene, row: Boolean, modifier: Modifier = Modifier) =
+    EditorRail(scene.model, scene.state, scene.rail, row, modifier, scene::onPicked)
+
+@Composable
+internal fun ScenePanel(scene: PhotoScene, layout: RailLayout, maxHeight: Dp, modifier: Modifier = Modifier) =
+    EditorPanel(scene.model, scene.state, scene.rail, layout, maxHeight, modifier)
+
+@Composable
+private fun FullPhotoSurface(scene: PhotoScene, wide: Boolean) {
+    val state = scene.state
+    val editing = scene.editing
+    BoxWithConstraints(Modifier.fillMaxSize().background(MapleColors.canvas)) {
+        val width = maxWidth
+        val height = maxHeight
+        val layout = RailLayout.of(width, height)
+        // Preview only: a phone turned sideways takes the tablet's floating chrome.
+        val regular = (wide && width >= 600.dp) || (width > height && width >= SIDEWAYS_MIN_WIDTH)
+        val floatingFilmstrip = !editing && regular && state.showFilmstrip
+        val canvasAboveControls = editing && (layout == RailLayout.Ruler || (layout == RailLayout.Stacked && scene.authoring))
+        val sideReach = RAIL_WIDTH + 38.dp + if (scene.showsPanel(layout)) layout.panelWidth(width) + 12.dp else 0.dp
+        val clearance =
+            when {
+                editing && layout == RailLayout.Short ->
+                    PaddingValues(start = 12.dp, top = 12.dp, end = SHORT_COLUMN_WIDTH + 12.dp, bottom = 12.dp)
+                layout == RailLayout.Side && scene.authoring ->
+                    PaddingValues(start = 12.dp, top = 64.dp, end = sideReach, bottom = 12.dp)
+                else -> PaddingValues()
+            }
+        CanvasOverControls(canvasAboveControls) {
+            SceneCanvas(
+                scene,
+                Modifier.fillMaxSize().padding(clearance),
+                badgeStartPadding = if (floatingFilmstrip) 136.dp else 12.dp,
+                badgeBottomPadding =
+                    when {
+                        editing || regular -> 12.dp
+                        state.showFilmstrip -> 132.dp
+                        else -> 72.dp
+                    },
+            )
+            when {
+                editing && layout == RailLayout.Ruler ->
+                    Column(Modifier.fillMaxWidth().editorSheet()) {
+                        if (scene.showsPanel(layout)) ScenePanel(scene, layout, layout.panelMaxHeight(height))
+                        SceneRail(scene, row = true, Modifier.padding(horizontal = 2.dp))
+                    }
+                editing && layout == RailLayout.Stacked ->
+                    Box(Modifier.fillMaxWidth().padding(vertical = 12.dp), Alignment.Center) {
+                        FloatingControls(scene, layout, width, height)
+                    }
+                !editing && !regular && state.showFilmstrip ->
+                    MapleGlass(Modifier.fillMaxWidth(), RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp)) {
+                        HorizontalFilmstrip(scene.model, state)
+                    }
             }
         }
+        if (editing && layout == RailLayout.Side)
+            Box(Modifier.align(Alignment.TopEnd).padding(top = railSideTop(height), end = 14.dp)) {
+                FloatingControls(scene, layout, width, height)
+            }
+        if (editing && layout == RailLayout.Short)
+            Column(
+                Modifier.align(Alignment.CenterEnd).width(SHORT_COLUMN_WIDTH).fillMaxHeight().editorSheet(),
+                verticalArrangement = Arrangement.Bottom,
+            ) {
+                if (scene.showsPanel(layout)) ScenePanel(scene, layout, layout.panelMaxHeight(height))
+                SceneRail(scene, row = true)
+            }
+        if (floatingFilmstrip)
+            FloatingFilmstrip(
+                scene.model,
+                state,
+                Modifier.align(Alignment.CenterStart)
+                    .padding(start = 12.dp)
+                    .heightIn(max = (height - 96.dp).coerceAtLeast(1.dp)),
+            )
+        if (!editing)
+            MapleGlass(
+                Modifier.align(Alignment.BottomCenter)
+                    .padding(bottom = if (!regular && state.showFilmstrip) 76.dp else 16.dp)
+                    .widthIn(max = 348.dp)
+                    .fillMaxWidth(),
+                CircleShape,
+            ) {
+                PreviewActions(scene.model, state)
+            }
+        SceneHeader(scene, layout, Modifier.align(Alignment.TopCenter).padding(top = 8.dp))
     }
 }
+
+/** The panel and the rail on plates of their own over the photo. */
+@Composable
+private fun FloatingControls(scene: PhotoScene, layout: RailLayout, width: Dp, height: Dp) {
+    val fade = editorFade(scene.rail)
+    val panelWidth = layout.panelWidth(width)
+    val panel: @Composable () -> Unit = {
+        if (scene.showsPanel(layout))
+            ScenePanel(scene, layout, layout.panelMaxHeight(height), Modifier.width(panelWidth).editorPlate(fade))
+    }
+    if (layout == RailLayout.Side)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            panel()
+            SceneRail(scene, row = false, Modifier.width(RAIL_WIDTH).editorPlate(fade))
+        }
+    else
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            panel()
+            SceneRail(scene, row = true, Modifier.width(panelWidth).editorPlate(fade))
+        }
+}
+
+private val SIDEWAYS_MIN_WIDTH = 732.dp
 
 @Composable
 private fun FloatingFilmstrip(model: MapleViewModel, state: MapleState, modifier: Modifier) {

@@ -128,7 +128,7 @@ class PasteSettingsTest {
         assertEquals(source.name, model.state.value.copiedSettings?.sourceName)
         compose.setContent {
             val state by model.state.collectAsState()
-            FloatingPhotoHeader(model, state, null, adjustments = false, onAdjustments = {}, onInfo = {}, onExport = {})
+            EditorTopBar(model, state, RailEditorState(), RailLayout.Side, null, onInfo = {}, onExport = {})
         }
         compose.onNodeWithContentDescription("More photo actions").performClick()
         compose.onNodeWithTag("paste-settings").performClick()

@@ -4,8 +4,12 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
+import app.justmaple.aperture.R
+import app.justmaple.aperture.generated.TransitTokens
 import app.justmaple.aperture.generated.UiTokens
 
 object MapleColors {
@@ -30,11 +34,20 @@ object MapleColors {
     val star = color(UiTokens.star)
     val error = color(UiTokens.error_text)
 
+    val base = color(TransitTokens.base)
+    val plate = color(TransitTokens.raised).copy(alpha = .92f)
+    val ink = color(TransitTokens.ink)
+    val active = color(TransitTokens.active)
+    val changed = color(TransitTokens.changed)
+
     // Point-curve channel strokes; mirror Apple ProTokens.curve* and web --pro-curve-{r,g,b}.
     val curveRed = Color(0xFFD1584A)
     val curveGreen = Color(0xFF5AA361)
     val curveBlue = Color(0xFF4F7FC4)
 }
+
+internal val Lato =
+    FontFamily(Font(R.font.lato_regular), Font(R.font.lato_bold, FontWeight.Bold))
 
 @Composable
 fun MapleTheme(content: @Composable () -> Unit) {
