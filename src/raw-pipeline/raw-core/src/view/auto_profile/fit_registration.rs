@@ -2,6 +2,7 @@ use super::paired_observations::ObservationSet;
 mod features;
 mod optimizer;
 mod radial;
+mod zoom;
 use features::Gray;
 use optimizer::Pixels;
 
@@ -158,7 +159,8 @@ fn register(source: Gray, target: Gray, aspect: [f64; 2]) -> Option<Registration
     })
 }
 
-pub(super) fn estimate(observations: &ObservationSet) -> Option<Registration> {
+/// The RAW render's and the preview's luma on the observation grid.
+fn luma_grids(observations: &ObservationSet) -> Option<(Gray, Gray)> {
     if observations.rows.len()
         != observations
             .grid_width
@@ -176,14 +178,16 @@ pub(super) fn estimate(observations: &ObservationSet) -> Option<Registration> {
         pixels: observations.rows.iter().map(|r| luma(r.target)).collect(),
         ..source.clone()
     };
-    if !source
+    source
         .pixels
         .iter()
         .chain(&target.pixels)
         .all(|v| v.is_finite())
-    {
-        return None;
-    }
+        .then_some((source, target))
+}
+
+pub(super) fn estimate(observations: &ObservationSet) -> Option<Registration> {
+    let (source, target) = luma_grids(observations)?;
     register(
         source,
         target,
@@ -191,7 +195,15 @@ pub(super) fn estimate(observations: &ObservationSet) -> Option<Registration> {
     )
 }
 
+/// See [`zoom::estimate`].
+pub(super) fn estimate_zoom(observations: &ObservationSet) -> Option<f64> {
+    let (source, target) = luma_grids(observations)?;
+    zoom::estimate(&source, &target)
+}
+
 #[cfg(test)]
 mod radial_tests;
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod zoom_tests;

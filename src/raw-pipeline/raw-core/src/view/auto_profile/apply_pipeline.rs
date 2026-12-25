@@ -26,6 +26,7 @@ use super::curve::ProfileCurve;
 use super::lut::{self, ColorLut};
 use super::pairs::sample_display_pairs_cancellable;
 use super::preview::ExtractedPreview;
+use super::preview_framing;
 use super::{apply_curve, fit_display};
 
 /// #1740 M2 escape hatch: restore the Auto 1.0 fit (curve + free residual
@@ -215,6 +216,13 @@ fn fit_via_acr2(
     let Some(p) = preview else {
         return Ok((None, None));
     };
+    let framed = crate::pipeline::stage("auto_framing", || {
+        preview_framing::shared_view(pixels, w, h, orientation, p)
+    });
+    cancel.check()?;
+    let (pixels, w, h) = framed.as_ref().map_or((&*pixels, w, h), |view| {
+        (view.pixels.as_slice(), view.width, view.height)
+    });
     let pairs = crate::pipeline::stage("auto_pairs", || {
         sample_display_pairs_cancellable(
             pixels,

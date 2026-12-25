@@ -208,6 +208,12 @@ fn warp(p: &[f64; PARAMETERS], w: f64, h: f64, aspect: [f64; 2]) -> Warp {
     }
 }
 
+/// Correlation of `source` sampled through `at` with `target`.
+pub(super) fn correlation(source: &Gray, target: &Gray, at: Warp) -> Option<f64> {
+    let p = parameters(at, target.width as f64, target.height as f64);
+    evaluate(source, target, &p, false, Pixels::All, at.aspect).map(|e| e.correlation)
+}
+
 /// Gauss-Newton refinement from `warp`, fitting on `fit` and scoring on
 /// `score`. With `radial == false` the radial unknown stays at its start.
 pub(super) fn stage(
