@@ -428,14 +428,14 @@ describe('EditorStateService', () => {
       expect(after.crop).toEqual(dirtyCrop);
     });
 
-    it('keeps the framing a kept crop was drawn on, and only then (#6836)', () => {
+    it('keeps the framing older edits were placed on, with or without a crop (#6836)', () => {
       dirty();
       lib.updateAdjustment(ID, { lensFrameLegacy: true });
       svc.resetAll();
       expect(lib.adjustmentFor(ID)().lensFrameLegacy).toBe(true);
       lib.updateAdjustment(ID, { crop: defaultAdjustmentModel().crop });
       svc.resetAll();
-      expect(lib.adjustmentFor(ID)().lensFrameLegacy).toBe(false);
+      expect(lib.adjustmentFor(ID)().lensFrameLegacy).toBe(true);
     });
 
     it('handles defaults and unbound images on resetAll', () => {
