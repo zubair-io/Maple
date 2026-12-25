@@ -60,3 +60,33 @@ fn a_preview_of_the_whole_frame_is_not_cropped() {
         .is_none());
     }
 }
+
+#[test]
+fn a_zoomed_preview_teaches_the_same_look_as_a_full_one() {
+    let mean_error = |scale: f64| {
+        let mut pixels = develop();
+        let (_, look) = crate::view::auto_profile::apply_pipeline::fit_auto_profile_artifacts(
+            &mut pixels,
+            WIDTH,
+            HEIGHT,
+            ExifOrientation::Normal,
+            Some(&preview(scale)),
+            None,
+            None,
+            None,
+        );
+        let look = look.expect("a fitted look");
+        let error: f32 = pixels
+            .chunks_exact(3)
+            .map(|rgb| {
+                let fitted = look.sample([rgb[0], rgb[1], rgb[2]]);
+                (0..3)
+                    .map(|c| (fitted[c] - rgb[c].powi(2)).abs())
+                    .sum::<f32>()
+            })
+            .sum();
+        error / pixels.len() as f32
+    };
+    let (full, zoomed) = (mean_error(1.), mean_error(0.9));
+    assert!(zoomed < full + 0.005, "full {full}, zoomed {zoomed}");
+}
