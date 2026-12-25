@@ -1,6 +1,8 @@
 package app.justmaple.aperture
 
 import app.justmaple.aperture.data.*
+import app.justmaple.aperture.generated.AdjustmentField
+import app.justmaple.aperture.generated.AdjustmentFields
 
 enum class PhotoMode {
     Browse,
@@ -70,21 +72,20 @@ data class MapleState(
     val canEdit: Boolean
         get() = mode == PhotoMode.Edit && canChangeMetadata && values.isNotEmpty()
 
+    /** Where a field's slider rests: a RAW's white balance rests at the shot's own values. */
+    fun restingValue(field: AdjustmentField): Float =
+        when (field.name) {
+            "temperature" -> values["_shot_temperature"]
+            "tint" -> values["_shot_tint"]
+            else -> null
+        } ?: field.initial
+
+    fun isChanged(field: AdjustmentField): Boolean =
+        values[field.name]?.let { kotlin.math.abs(it - restingValue(field)) > 1e-4f } == true
+
     val hasActiveEdits: Boolean
         get() =
-            values.any { (name, v) ->
-                val spec = app.justmaple.aperture.generated.AdjustmentFields.byName[name]
-                if (spec == null) false
-                else {
-                    val baseline =
-                        when (name) {
-                            "temperature" -> values["_shot_temperature"] ?: spec.initial
-                            "tint" -> values["_shot_tint"] ?: spec.initial
-                            else -> spec.initial
-                        }
-                    kotlin.math.abs(v - baseline) > 1e-4f
-                }
-            } ||
+            values.keys.any { AdjustmentFields.byName[it]?.let(::isChanged) == true } ||
                 document.attribute("papp:Profile") == "Neutral" ||
                 document.attribute("papp:Look") == "Neutral" ||
                 document.attribute("crs:ConvertToGrayscale")?.let {

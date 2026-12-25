@@ -38,10 +38,12 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import org.robolectric.RuntimeEnvironment
 import kotlin.math.roundToInt
 
 @RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w412dp-h915dp")
 class CropToolTest {
     @get:Rule val compose = createComposeRule()
 
@@ -275,50 +277,31 @@ class CropToolTest {
     }
 
     @Test
-    fun phoneCropDisarmsAndHidesBasicControlsUntilReturningToBasic() {
+    fun cropReplacesThePhonesRulerUntilAnotherToolOpens() {
         val application: Application = RuntimeEnvironment.getApplication()
         val model = MapleViewModel(application, PhotoLibrary(application), IdleRenderer())
         val photo = Photo(Uri.parse("content://maple/photo/crop-controls"), "crop.dng", 1024, 0, null)
         val state = MapleState(selected = photo, photos = listOf(photo), mode = PhotoMode.Edit,
             documentLoaded = true, values = mapOf("_raw" to 1f, "_aspect" to 1.5f, "sharpen_amount" to 40f))
-        var armed by mutableStateOf("sharpen_amount")
-        var subTool by mutableStateOf("basic")
-        compose.setContent {
-            PhoneEditorControls(model, state, EditorGroup.Detail, armed, {}, { armed = it }, {},
-                activeSubTool = subTool, onSubToolChange = { subTool = it })
-        }
-        val sharpeningSlider = hasContentDescription(fieldLabel(app.justmaple.aperture.generated.AdjustmentFields.byName.getValue("sharpen_amount"))) and
-            SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
-        val sharpeningDock = hasContentDescription(fieldLabel(app.justmaple.aperture.generated.AdjustmentFields.byName.getValue("sharpen_amount"))) and
-            !SemanticsMatcher.keyIsDefined(SemanticsProperties.ProgressBarRangeInfo)
-        compose.onNode(sharpeningSlider).assertExists()
-        compose.onNode(sharpeningDock).assertExists()
-        compose.onNodeWithText("Crop").performClick()
+        val rail = RailEditorState(EditorGroup.Detail)
+        compose.setContent { RailUnderPanel(model, state, rail, RailLayout.Ruler) }
+        compose.onNodeWithTag("editor-drag-bar").assertExists()
+        compose.onNodeWithTag("editor-rail-crop").performClick()
         compose.onNodeWithTag("editor-crop-toolbar").assertIsDisplayed()
-        compose.onNode(sharpeningSlider).assertDoesNotExist()
-        compose.onNode(sharpeningDock).assertDoesNotExist()
-        compose.onNodeWithContentDescription("All Detail controls").assertDoesNotExist()
-        compose.runOnIdle { assertEquals("", armed) }
-        compose.onNodeWithText("Basic").performClick()
-        compose.onNode(sharpeningSlider).assertExists()
-        compose.onNode(sharpeningDock).assertExists()
-        compose.runOnIdle {
-            assertEquals("sharpen_amount", armed)
-            subTool = "crop"
-        }
-        compose.onNodeWithTag("editor-crop-toolbar").assertIsDisplayed()
-        compose.onNode(sharpeningSlider).assertDoesNotExist()
-        compose.runOnIdle { assertEquals("", armed) }
+        compose.onNodeWithTag("editor-drag-bar").assertDoesNotExist()
+        compose.onNodeWithTag("editor-tool-row").assertDoesNotExist()
+        compose.onNodeWithTag("editor-rail-detail").performClick()
+        compose.onNodeWithTag("editor-crop-toolbar").assertDoesNotExist()
+        compose.onNodeWithTag("editor-tool-sharpen_amount").assertExists()
     }
 
     @Test
-    fun selectingCropInThePhoneSurfaceDoesNotShowAScalarHud() {
+    fun theRailsCropToolArmsTheCanvasInThePhoneSurface() {
         val application: Application = RuntimeEnvironment.getApplication()
         val model = MapleViewModel(application, PhotoLibrary(application), IdleRenderer())
         val photo = Photo(Uri.parse("content://maple/photo/crop-hud"), "crop.dng", 1024, 0, null)
         val state = MapleState(selected = photo, photos = listOf(photo), mode = PhotoMode.Edit,
             documentLoaded = true, values = mapOf("_raw" to 1f, "_aspect" to 1.5f, "exposure" to 0f, "sharpen_amount" to 40f))
-        compose.mainClock.autoAdvance = false
         compose.setContent {
             Box(Modifier.size(400.dp, 800.dp)) {
                 CompositionLocalProvider(LocalCropOverlaySurface provides RecordingSurface()) {
@@ -327,15 +310,10 @@ class CropToolTest {
                 }
             }
         }
-        compose.mainClock.advanceTimeByFrame()
-        compose.onNodeWithText("Detail").performClick()
-        compose.mainClock.advanceTimeByFrame()
-        compose.onNodeWithText("Crop").performClick()
-        compose.mainClock.advanceTimeByFrame()
+        compose.onNodeWithTag("crop-overlay").assertDoesNotExist()
+        compose.onNodeWithTag("editor-rail-crop").performClick()
         compose.onNodeWithTag("editor-crop-toolbar").assertIsDisplayed()
-        compose.onNode(hasText("DETAIL  │", substring = true)).assertDoesNotExist()
-        compose.mainClock.advanceTimeBy(500)
-        compose.onNode(hasText("DETAIL  │", substring = true)).assertDoesNotExist()
+        compose.onNodeWithTag("crop-overlay").assertExists()
     }
 
     @Test
@@ -377,7 +355,7 @@ class CropToolTest {
     }
 
     @Test
-    fun selectingCropHidesPhoneDragBarAndDockWhileGeometryExposesPerspectiveFields() {
+    fun geometryOpensFromMoreWithEveryPerspectiveSlider() {
         val app: Application = RuntimeEnvironment.getApplication()
         val model = MapleViewModel(app, PhotoLibrary(app), IdleRenderer())
         val photo =
@@ -397,28 +375,12 @@ class CropToolTest {
                 documentLoaded = true,
                 values = mapOf("exposure" to 0f, "sharpen_amount" to 40f, "_raw" to 1f),
             )
-        var armed by mutableStateOf("sharpen_amount")
-        var subTool by mutableStateOf("crop")
-        compose.setContent {
-            Box(Modifier.size(400.dp, 300.dp)) {
-                PhoneEditorControls(
-                    model = model,
-                    state = state,
-                    group = EditorGroup.Detail,
-                    armed = armed,
-                    onGroup = {},
-                    onArmed = { armed = it },
-                    onMore = {},
-                    activeSubTool = subTool,
-                    onSubToolChange = { subTool = it },
-                )
-            }
-        }
+        val rail = RailEditorState(EditorGroup.Detail, CROP)
+        compose.setContent { RailUnderPanel(model, state, rail, RailLayout.Ruler) }
         compose.onNodeWithTag("editor-crop-toolbar").assertIsDisplayed()
-        compose.onNodeWithTag("sub-tool-geometry").performClick()
-        compose.runOnIdle {
-            assertEquals("geometry", subTool)
-            assertEquals("perspective_vertical", armed)
-        }
+        compose.onNodeWithTag("editor-rail-more").performClick()
+        compose.onNodeWithTag("editor-tool-geometry").performClick()
+        compose.onNodeWithTag("editor-crop-toolbar").assertDoesNotExist()
+        for (field in geometryFields) compose.onNodeWithContentDescription("${fieldLabel(field)} adjustment").assertExists()
     }
 }

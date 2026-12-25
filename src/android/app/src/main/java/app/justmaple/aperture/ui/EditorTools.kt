@@ -1,54 +1,51 @@
 package app.justmaple.aperture.ui
 
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.*
-import androidx.compose.ui.graphics.vector.ImageVector
 import app.justmaple.aperture.generated.AdjustmentField
 import app.justmaple.aperture.generated.AdjustmentFields
 
-data class EditorTool(val label: String, val field: String, val icon: ImageVector)
+data class EditorTool(val label: String, val field: String)
 
 enum class EditorGroup(val label: String, val tools: List<EditorTool>) {
     Light(
         "Light",
         listOf(
-            EditorTool("Exposure", "exposure", Icons.Outlined.Exposure),
-            EditorTool("Brightness", "brightness", Icons.Outlined.BrightnessMedium),
-            EditorTool("Contrast", "contrast", Icons.Outlined.Contrast),
-            EditorTool("Highlights", "highlights", Icons.Outlined.LightMode),
-            EditorTool("Shadows", "shadows", Icons.Outlined.Tonality),
-            EditorTool("Whites", "whites", Icons.Outlined.RadioButtonUnchecked),
-            EditorTool("Blacks", "blacks", Icons.Outlined.Circle),
+            EditorTool("Exposure", "exposure"),
+            EditorTool("Brightness", "brightness"),
+            EditorTool("Contrast", "contrast"),
+            EditorTool("Highlights", "highlights"),
+            EditorTool("Shadows", "shadows"),
+            EditorTool("Whites", "whites"),
+            EditorTool("Blacks", "blacks"),
         ),
     ),
     Color(
         "Color",
         listOf(
-            EditorTool("Temp", "temperature", Icons.Outlined.Thermostat),
-            EditorTool("Tint", "tint", Icons.Outlined.Tune),
-            EditorTool("Vibrance", "vibrance", Icons.Outlined.FilterVintage),
-            EditorTool("Saturation", "saturation", Icons.Outlined.Palette),
-            EditorTool("Richness", "richness", Icons.Outlined.ColorLens),
+            EditorTool("Temp", "temperature"),
+            EditorTool("Tint", "tint"),
+            EditorTool("Vibrance", "vibrance"),
+            EditorTool("Saturation", "saturation"),
+            EditorTool("Richness", "richness"),
         ),
     ),
     Effects(
         "Effects",
         listOf(
-            EditorTool("Clarity", "clarity", Icons.Outlined.BlurOn),
-            EditorTool("Texture", "texture", Icons.Outlined.Texture),
-            EditorTool("Dehaze", "dehaze", Icons.Outlined.Dehaze),
-            EditorTool("Vignette", "vignette_amount", Icons.Outlined.Vignette),
-            EditorTool("Grain", "grain_amount", Icons.Outlined.Grain),
+            EditorTool("Clarity", "clarity"),
+            EditorTool("Texture", "texture"),
+            EditorTool("Dehaze", "dehaze"),
+            EditorTool("Vignette", "vignette_amount"),
+            EditorTool("Grain", "grain_amount"),
         ),
     ),
     Detail(
         "Detail",
         listOf(
-            EditorTool("Sharpen", "sharpen_amount", Icons.Outlined.Details),
-            EditorTool("Noise", "nr_luminance", Icons.Outlined.BlurOff),
-            EditorTool("Color NR", "nr_color", Icons.Outlined.FilterBAndW),
-            EditorTool("Deconv", "capture_sharpening_amount", Icons.Outlined.CenterFocusStrong),
-            EditorTool("Deconv σ", "capture_sharpening_sigma", Icons.Outlined.Adjust),
+            EditorTool("Sharpen", "sharpen_amount"),
+            EditorTool("Noise", "nr_luminance"),
+            EditorTool("Color NR", "nr_color"),
+            EditorTool("Deconv", "capture_sharpening_amount"),
+            EditorTool("Deconv σ", "capture_sharpening_sigma"),
         ),
     );
 
@@ -58,6 +55,15 @@ enum class EditorGroup(val label: String, val tools: List<EditorTool>) {
                 Light -> listOf("papp:ToneCurveMode")
                 Color -> listOf("crs:ConvertToGrayscale")
                 Effects -> listOf("papp:FilmLook")
+                else -> emptyList()
+            }
+
+    /** The tone-curve and HSL sliders have controls of their own, but resetting the group resets them too. */
+    val extraResetFields: List<AdjustmentField>
+        get() =
+            when (this) {
+                Light -> toneCurveFields
+                Color -> HslBand.entries.flatMap(::hslBandFields)
                 else -> emptyList()
             }
 

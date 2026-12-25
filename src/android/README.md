@@ -8,22 +8,39 @@ This is an **incremental port, not full iOS feature parity**. The implemented
 surface opens local photos and writable document-tree folders, browses nested
 folders, previews images, rates/picks, develops the shared scalar adjustments,
 selects Auto/Neutral, supports undo/redo, persists XMP, and exports JPEG/XMP.
-The adjustment inspector lists the existing iOS controls explicitly; loose
-parametric curve and per-band HSL rows are excluded (#4662).
-Slider and phone drag-bar palettes are generated from the
-same Rust catalog as iOS; vertical swipes over tracks scroll the inspector.
+The editor follows the Transit 5.4 design: a rail with Light, Color, Effects, Detail,
+Crop and More, and one panel for the open tool (see [Editor](#editor)). Its sliders are
+listed explicitly, so schema growth never adds one (#4662).
 Phone navigation is Library / Search / Settings with a sources drawer.
-Tablets use a sources column, image area, and controls or Info inspector, with a vertical
-filmstrip. Search filters names in the open folder. The app has no server connection.
+Tablets use a sources column while browsing and a vertical filmstrip in Preview. Search filters names in the open folder. The app has no server connection.
 Device-library backup, brush and person masks, and remaining
 specialized editor surfaces are not implemented; the per-surface status is
 the audit on #4623, which remains open. Android delegates
 SMB access to OS document providers through the existing folder picker; a direct
 SMB client and credential manager are outside the Android scope.
 
+## Editor
+
+`RailLayout` picks the arrangement from the window, with the same rules as Apple's
+`RailEditorLayout`:
+
+- **Side** (wide windows): the panel beside a column of tools, floating over the photo.
+- **Stacked** (upright, 760 dp and wider): the panel in two columns above a row of tools.
+- **Ruler** (narrower than 760 dp): one tape ruler, a strip of slider names and the tools
+  below the photo.
+- **Short** (sideways, up to 560 dp tall): the ruler and tools in a column beside the photo.
+
+A half-open foldable puts the same panel and tools on its second pane. Tone Curve, Film
+Look, Geometry, Mask, Heal and Presets open from More. Pressing the open tool, or the
+panel's chevron, folds the panel. While a slider moves, everything but that slider and the
+histogram fades. Changed values and edited tools are marked in amber. On the ruler,
+holding still before dragging moves four times finer and a double tap resets the value.
+The canvas makes room for the controls while Crop, Mask or Heal has handles on the photo.
+The design's Auto button is left out: Android has no automatic tone yet.
+
 ## Tone curves
 
-Light → Tone Curve edits both point-curve families from the iPad section: Scene
+More → Tone Curve edits both point-curve families from the iPad section: Scene
 (`papp:SceneLinearToneCurve*`, with the Per-Channel / Ratio-Preserving mode) and
 Display (`crs:ToneCurvePV2012*`), each with Luma (Master)/R/G/B channel chips that
 mark modified channels. Dragging empty plot space adds a knot; dragging a knot moves
@@ -104,7 +121,7 @@ these editor keyboard commands.
 
 ## Masks
 
-Detail → Mask authors linear and radial local adjustments
+More → Mask authors linear and radial local adjustments
 (`docs/design/maple-ui/components/mask-panel.md` and `mask-overlay.md`). The panel lists
 the layers with Add linear / Add radial, select and delete; the selected layer shows its
 ordered composition (Add / Subtract / Intersect a linear or radial component, then select,
@@ -112,8 +129,8 @@ combine, invert or delete components, the last one going only with its layer), g
 opacity and inversion, feather, a radial layer's Invert, the seventeen local controls, Reset
 and the colour range: an enable toggle, the band centre, an eyedropper and the five range
 sliders. The eyedropper samples the open RAW through raw-core's `sample_mask_range`; a
-refused pick only replaces the panel's message line. Tablets mount the panel in the
-scrolling inspector and phones in the bottom control bar.
+refused pick only replaces the panel's message line. The panel scrolls inside the
+editor's panel on every layout.
 
 While the tool is armed the canvas snaps to fit and `MaskOverlay` draws the selected
 layer's (or selected component's) handles: gradient start, end and body; radial centre,
@@ -297,9 +314,8 @@ numbers then measure a CPU-rendered surface.
 ## Shared design and persistence
 
 `tools/codegen.sh` emits Kotlin tokens, XML colors, adjustment ranges/defaults,
-XMP attribute names, and Rust scalar access from the canonical Rust schemas.
-`bun src/android/scripts/sync-tool-glyphs.ts` copies the exact Apple/Web tool
-paths into Android vectors. The launcher icon is the existing Maple artwork.
+XMP attribute names, and Rust scalar access from the canonical Rust schemas. The editor's
+colours are Transit's dark theme (`TransitTokens.kt`). The launcher icon is the existing Maple artwork.
 
 Original URIs are opened for reading only. Folder grants persist through the Storage Access
 Framework. Folder edits use adjacent stem-swapped XMP files; single-file/share intents use private
@@ -457,13 +473,11 @@ metadata](https://developer.android.com/reference/android/graphics/ColorSpace.Rg
 converts it to scene-linear Rec.2020. Non-parametric HDR transfer curves fail explicitly rather than
 being reinterpreted as SDR. Older PNG stages are excluded by the versioned stage identity.
 
-Tablet editing now uses a floating capsule header, centered collapsible filmstrip, a translucent
-trailing inspector and tool dock over a bounded full canvas. Phone controls use the compact bottom
-surface; the same editor state survives panel changes and activity recreation. The header RGB
-histogram samples the presented surface after 300 ms idle through Android PixelCopy, with one
+The editor's state survives folding, rotation and activity recreation. Its RGB histogram, always
+shown from 446 dp up and otherwise during a drag or when turned on under More photo actions, samples the presented surface after 300 ms idle through Android PixelCopy, with one
 reusable 256×128 bitmap, outside the Rust render loop. See
-[PixelCopy](https://developer.android.com/reference/android/view/PixelCopy). The inspector can be
-hidden, and resetting its current slider group creates one undo step. Auto/Neutral profiles remain
+[PixelCopy](https://developer.android.com/reference/android/view/PixelCopy). Resetting
+a group of sliders creates one undo step. Auto/Neutral profiles remain
 available under More photo actions.
 
 Library uses floating source/action controls and a page title. Folder browsing
@@ -482,7 +496,7 @@ are bundled in the APK.
 Settings is a
 centered grouped sheet with working General, Sources and About panes.
 The walkthrough captures Library, Preview, Edit, Settings and Sources Settings;
-it verifies capsule/inspector separation, panel collapse/reopen, real histogram
+it verifies header/panel separation, panel collapse/reopen, real histogram
 readiness, ratings (including authored decimals), reset/undo and nested navigation.
 `FolderNavigationTest` opens a real OS document folder, creates nested/hidden
 folders and long names, and verifies tile layout, selection/reveal, independent

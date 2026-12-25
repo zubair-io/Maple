@@ -323,44 +323,17 @@ internal fun CropControlsSection(
                 )
             }
         }
-        TextButton(
-            onClick = {
-                val aspect = state.lockedCropAspect() ?: return@TextButton
-                model.setCropAspect(state.cropAspect, !state.cropAspectSwapped)
-                model.applyCropRect(CropGeometry.centeredCropForAspect(1f / aspect, imgW, imgH, crop.angle))
-            },
-            enabled = state.canEdit && state.lockedCropAspect() != null,
-            modifier = Modifier.testTag("crop-swap-aspect-button"),
-        ) { Text("Swap aspect orientation", fontSize = 11.sp) }
         Column(Modifier.fillMaxWidth()) {
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text("Straighten", fontSize = 12.sp, color = MapleColors.text)
-                Text(
-                    String.format(Locale.US, "%+.1f°", crop.angle),
-                    fontSize = 11.sp,
-                    color = MapleColors.muted,
-                    fontFamily = FontFamily.Monospace,
-                )
-            }
-            Slider(
+            SliderHeading("Straighten", String.format(Locale.US, "%+.1f°", crop.angle), changed = abs(crop.angle) >= 1e-4f)
+            LineSlider(
                 value = crop.angle,
-                onValueChange = { nextAngle ->
-                    model.applyCropRect(
-                        crop.copy(angle = nextAngle.coerceIn(-45f, 45f)),
-                        commit = false,
-                    )
-                },
-                onValueChangeFinished = model::commitGesture,
-                valueRange = -45f..45f,
+                range = -45f..45f,
+                resting = 0f,
+                description = "Straighten angle",
                 enabled = state.canEdit,
-                modifier =
-                    Modifier.fillMaxWidth()
-                        .semantics { contentDescription = "Straighten angle" }
-                        .testTag("crop-straighten-slider"),
+                onChange = { model.applyCropRect(crop.copy(angle = it), commit = false) },
+                onCommit = model::commitGesture,
+                modifier = Modifier.testTag("crop-straighten-slider"),
             )
         }
         Row(
@@ -368,6 +341,15 @@ internal fun CropControlsSection(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            TextButton(
+                onClick = {
+                    val aspect = state.lockedCropAspect() ?: return@TextButton
+                    model.setCropAspect(state.cropAspect, !state.cropAspectSwapped)
+                    model.applyCropRect(CropGeometry.centeredCropForAspect(1f / aspect, imgW, imgH, crop.angle))
+                },
+                enabled = state.canEdit && state.lockedCropAspect() != null,
+                modifier = Modifier.testTag("crop-swap-aspect-button"),
+            ) { Text("Swap aspect orientation", fontSize = 11.sp) }
             // Image rotation and mirroring remain tracked by #5191.
             // Moving crop bounds alone does not transform image pixels.
             TextButton(

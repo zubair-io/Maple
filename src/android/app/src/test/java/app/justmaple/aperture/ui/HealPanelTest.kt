@@ -46,6 +46,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * The real Heal panel drives the real ViewModel, undo history and PhotoLibrary sidecar
@@ -54,6 +55,7 @@ import org.robolectric.RobolectricTestRunner
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w412dp-h915dp")
 class HealPanelTest {
     @get:Rule val compose = createComposeRule()
 
@@ -247,24 +249,22 @@ class HealPanelTest {
     fun theInspectorOffersHealOnlyForRawsAndTheCanvasArmsItAtFit() {
         fixture = MaskFixture("heal-wiring-")
         val zoom = CanvasZoomState(RecordingCanvasZoom())
-        var tool by mutableStateOf<String?>(null)
+        val rail = RailEditorState(EditorGroup.Detail)
         compose.setContent {
             val state by model.state.collectAsState()
             Column {
-                Box(Modifier.size(360.dp, 480.dp)) {
-                    ControlsInspector(model, state, EditorGroup.Detail, Modifier, activeSubTool = tool,
-                        onSubToolChange = { tool = it })
-                }
+                RailUnderPanel(model, state, rail, RailLayout.Side, height = 300.dp)
                 Box(Modifier.size(300.dp, 200.dp)) {
                     PhotoCanvas(model, state, onHistogram = {}, zoomState = zoom,
-                        canvasTool = canvasToolFor(true, EditorGroup.Detail, tool.orEmpty(), state.values["_raw"] == 1f))
+                        canvasTool = canvasToolFor(true, rail.group, rail.subTool, state.values["_raw"] == 1f))
                 }
             }
         }
         compose.onNodeWithTag("editor-heal-overlay").assertDoesNotExist()
         compose.runOnIdle { zoom.doubleTap(150f, 100f, 3000, 2000, 300f, 200f) }
         compose.runOnIdle { assertTrue(zoom.isZoomed) }
-        compose.onNodeWithTag("sub-tool-heal").performClick()
+        compose.onNodeWithTag("editor-rail-more").performClick()
+        compose.onNodeWithTag("editor-tool-heal").performClick()
         compose.onNodeWithTag("editor-heal-scroll").assertExists()
         compose.onNodeWithTag("adjustment-sliders").assertDoesNotExist()
         compose.runOnIdle { assertFalse("Arming the heal tool snaps to fit", zoom.isZoomed) }
@@ -276,12 +276,12 @@ class HealPanelTest {
         fixture = MaskFixture("heal-raster-", rawSource = false)
         compose.setContent {
             val state by model.state.collectAsState()
-            Box(Modifier.size(360.dp, 640.dp)) {
-                ControlsInspector(model, state, EditorGroup.Detail, Modifier, activeSubTool = "heal")
-            }
+            RailUnderPanel(model, state, RailEditorState(EditorGroup.Detail, "heal"), RailLayout.Side)
         }
-        compose.onNodeWithTag("sub-tool-heal").assertDoesNotExist()
         compose.onNodeWithTag("editor-heal-scroll").assertDoesNotExist()
         compose.onNodeWithTag("adjustment-sliders").assertExists()
+        compose.onNodeWithTag("editor-rail-more").performClick()
+        compose.onNodeWithTag("editor-tool-mask").assertExists()
+        compose.onNodeWithTag("editor-tool-heal").assertDoesNotExist()
     }
 }

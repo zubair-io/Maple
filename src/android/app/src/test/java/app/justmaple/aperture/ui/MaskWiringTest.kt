@@ -26,10 +26,12 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /** The Mask sub-tool mounts the panel on both control surfaces and arms the canvas overlay at fit. */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
+@Config(qualifiers = "w412dp-h915dp")
 class MaskWiringTest {
     @get:Rule val compose = createComposeRule()
 
@@ -49,13 +51,15 @@ class MaskWiringTest {
     }
 
     @Test
-    fun theInspectorsMaskSubToolMountsTheScrollablePanel() {
+    fun moreOpensTheMaskPanelInPlaceOfTheSliders() {
+        val rail = RailEditorState(EditorGroup.Detail)
         compose.setContent {
             val state by model.state.collectAsState()
-            Box(Modifier.size(360.dp, 640.dp)) { ControlsInspector(model, state, EditorGroup.Detail, Modifier) }
+            RailUnderPanel(model, state, rail, RailLayout.Side)
         }
         compose.onNodeWithTag("adjustment-sliders").assertExists()
-        compose.onNodeWithTag("sub-tool-mask").performClick()
+        compose.onNodeWithTag("editor-rail-more").performClick()
+        compose.onNodeWithTag("editor-tool-mask").performClick()
         compose.onNodeWithTag("editor-mask-scroll").assertExists()
         compose.onNodeWithTag("adjustment-sliders").assertDoesNotExist()
         compose.onNodeWithTag("editor-mask-add-radial").performScrollTo().performClick()
@@ -63,16 +67,14 @@ class MaskWiringTest {
     }
 
     @Test
-    fun thePhoneControlsMountThePanelWithoutADragBar() {
-        var armed by mutableStateOf("sharpen_amount")
+    fun thePhoneMountsThePanelWithoutARuler() {
+        val rail = RailEditorState(EditorGroup.Detail, "mask")
         compose.setContent {
             val state by model.state.collectAsState()
-            Box(Modifier.size(400.dp, 600.dp)) {
-                PhoneEditorControls(model, state, EditorGroup.Detail, armed, {}, { armed = it }, {}, activeSubTool = "mask")
-            }
+            RailUnderPanel(model, state, rail, RailLayout.Ruler, height = 340.dp)
         }
         compose.onNodeWithTag("editor-mask-section").assertExists()
-        compose.runOnIdle { assertEquals("", armed) }
+        compose.onNodeWithTag("editor-drag-bar").assertDoesNotExist()
         compose.onNodeWithTag("editor-mask-add-linear").performScrollTo().performClick()
         compose.runOnIdle { assertEquals(0, model.state.value.maskSelection) }
     }

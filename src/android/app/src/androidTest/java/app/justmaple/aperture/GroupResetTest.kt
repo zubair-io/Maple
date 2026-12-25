@@ -61,8 +61,8 @@ class GroupResetTest {
                 assertEquals(-75f, model.state.value.values.getValue("richness"), .001f)
             }
             awaitSaved()
-            compose.onNodeWithText("Color").performClick()
-            compose.onNodeWithText("Reset Color").performClick()
+            compose.onNodeWithTag("editor-rail-color").performClick()
+            compose.onNodeWithContentDescription("Reset Color").performClick()
             assertSaved("crs:ConvertToGrayscale", null, "vibrance", 0f)
             assertSaved("papp:Richness", null, "richness", 0f)
             compose.runOnIdle { model.undo() }
@@ -80,8 +80,8 @@ class GroupResetTest {
                 model.commitGesture()
             }
             awaitSaved()
-            compose.onNodeWithText("Effects").performClick()
-            compose.onNodeWithText("Reset Effects").performClick()
+            compose.onNodeWithTag("editor-rail-effects").performClick()
+            compose.onNodeWithContentDescription("Reset Effects").performClick()
             assertSaved("papp:FilmLook", null, "film_strength", 100f)
             assertEquals(0f, model.state.value.values.getValue("grain_amount"), .001f)
             compose.runOnIdle { model.undo() }

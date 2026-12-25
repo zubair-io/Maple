@@ -6,10 +6,32 @@ import org.junit.Test
 
 class EditorSubToolsTest {
     @Test
-    fun lightExposesBasicAndToneCurveSubTools() {
-        val subTools = subToolsFor(EditorGroup.Light, raw = true)
-        assertEquals(listOf("basic", "curve"), subTools.map { it.id })
-        assertEquals(listOf("Basic", "Tone Curve"), subTools.map { it.label })
+    fun everyGroupFieldShowsUnderExactlyOneTabOrExtraTool() {
+        for (group in EditorGroup.entries) {
+            val places =
+                (tabsFor(group).map { it.id } + BASIC).distinct() + ExtraTool.entries.filter { it.group == group }.map { it.id }
+            val shown = places.filter { it != "curve" }.flatMap { fieldsForSubTool(group, it) }.map { it.name }
+            assertEquals(group.fields.map { it.name }.sorted(), shown.sorted())
+        }
+    }
+
+    @Test
+    fun inspectorDoesNotExposeCurveHslOrTechnicalFieldsAsLooseSliders() {
+        val names = EditorGroup.entries.flatMap { it.fields }.map { it.name }
+        assertFalse(names.any { it.startsWith("parametric_") })
+        assertFalse(names.any { it.contains("_adjustment_") })
+        assertFalse(names.any { it.startsWith("wb_") })
+        assertFalse(names.contains("capture_sharpening_radius"))
+        assertEquals(names.size, names.distinct().size)
+    }
+
+    @Test
+    fun retainsIosNoiseControlsAndEveryNamedTool() {
+        val detail = fieldsForSubTool(EditorGroup.Detail, BASIC).map { it.name }
+        assertTrue(detail.containsAll(listOf("nr_luminance", "nr_color", "deep_denoise", "chroma_prefilter")))
+        for (group in EditorGroup.entries) {
+            assertTrue(fieldsForSubTool(group, BASIC).map { it.name }.containsAll(group.tools.map { it.field }))
+        }
     }
 
     @Test
@@ -31,12 +53,6 @@ class EditorSubToolsTest {
         for (field in fields) {
             assertSame(AdjustmentFields.byName.getValue(field.name), field)
         }
-    }
-
-    @Test
-    fun colorExposesBasicWbPresetsAndHslSubTools() {
-        val subTools = subToolsFor(EditorGroup.Color, raw = true)
-        assertEquals(listOf("basic", "wb", "hsl"), subTools.map { it.id })
     }
 
     @Test
@@ -121,37 +137,44 @@ class EditorSubToolsTest {
     }
 
     @Test
-    fun groupsExposeExpectedSubToolsAndFullInspectorFields() {
-        assertEquals(listOf("basic", "presets"), subToolsFor(EditorGroup.Effects, raw = true).map { it.id })
+    fun railToolsGroupTheTabsAndMoreHoldsTheRest() {
+        assertTrue(tabsFor(EditorGroup.Light).isEmpty())
+        assertEquals(listOf("basic", "wb", "hsl", "bw"), tabsFor(EditorGroup.Color).map { it.id })
+        assertEquals(listOf("basic", "grade"), tabsFor(EditorGroup.Effects).map { it.id })
+        assertEquals(listOf("basic", "lens", "defringe"), tabsFor(EditorGroup.Detail).map { it.id })
         assertEquals(
-            listOf("basic", "crop", "geometry", "mask", "heal"),
-            subToolsFor(EditorGroup.Detail, raw = true).map { it.id },
+            listOf("Tone Curve", "Film Look", "Geometry", "Mask", "Heal", "Presets"),
+            extraToolsFor(raw = true).map { it.label },
         )
-        assertEquals(
+        assertFalse(
             "Repair spots are RAW-only, so a raster photo is not offered Heal",
-            listOf("basic", "crop", "geometry", "mask"),
-            subToolsFor(EditorGroup.Detail, raw = false).map { it.id },
+            ExtraTool.Heal in extraToolsFor(raw = false),
         )
+        assertEquals(RailTool.Crop, railToolFor(EditorGroup.Detail, CROP))
+        assertEquals(RailTool.More, railToolFor(EditorGroup.Detail, "geometry"))
+        assertEquals(RailTool.Color, railToolFor(EditorGroup.Color, "hsl"))
+        assertEquals(BASIC, availableSubTool("heal", raw = false))
+        assertEquals("heal", availableSubTool("heal", raw = true))
+    }
+
+    @Test
+    fun onlyMaskAndHealArmTheCanvas() {
         assertEquals(CanvasTool.Heal, canvasToolFor(true, EditorGroup.Detail, "heal", raw = true))
         assertNull(canvasToolFor(true, EditorGroup.Detail, "heal", raw = false))
         assertEquals(CanvasTool.Mask, canvasToolFor(true, EditorGroup.Detail, "mask", raw = false))
         assertNull(canvasToolFor(false, EditorGroup.Detail, "mask", raw = true))
-        assertEquals(
-            EditorGroup.Detail.fields.map { it.name },
-            fieldsForSubTool(EditorGroup.Detail, "basic", fullInspector = true).map { it.name },
-        )
-        assertTrue(fieldsForSubTool(EditorGroup.Detail, "crop", fullInspector = false).isEmpty())
-        assertTrue(fieldsForSubTool(EditorGroup.Detail, "crop", fullInspector = true).isEmpty())
-        assertTrue(fieldsForSubTool(EditorGroup.Detail, "mask", fullInspector = true).isEmpty())
-        assertTrue(fieldsForSubTool(EditorGroup.Detail, "heal", fullInspector = true).isEmpty())
-        assertTrue(fieldsForSubTool(EditorGroup.Detail, "heal", fullInspector = false).isEmpty())
-        assertEquals(
-            geometryFieldNames,
-            fieldsForSubTool(EditorGroup.Detail, "geometry", fullInspector = false).map { it.name },
-        )
-        assertEquals(
-            geometryFieldNames,
-            fieldsForSubTool(EditorGroup.Detail, "geometry", fullInspector = true).map { it.name },
-        )
+        for (tool in listOf(CROP, "mask", "heal")) assertTrue(fieldsForSubTool(EditorGroup.Detail, tool).isEmpty())
+        assertEquals(geometryFieldNames, fieldsForSubTool(EditorGroup.Detail, "geometry").map { it.name })
+    }
+
+    @Test
+    fun valuesThatGoBothWaysCarryTheirSign() {
+        fun shown(field: String, value: Float) = displayValue(AdjustmentFields.byName.getValue(field), value)
+        assertEquals("+0.35 EV", shown("exposure", .35f))
+        assertEquals("+18", shown("shadows", 18f))
+        assertEquals("-18", shown("shadows", -18f))
+        assertEquals("0", shown("shadows", 0f))
+        assertEquals("5178 K", shown("temperature", 5178f))
+        assertEquals("40", shown("sharpen_amount", 40f))
     }
 }

@@ -68,6 +68,11 @@ class LayoutWalkthroughTest {
         assertNull(model.state.value.error)
         compose.onNodeWithContentDescription("Photo canvas").assertIsDisplayed()
         compose.onNodeWithTag("folder-navigation").assertDoesNotExist()
+        val tablet = context.resources.configuration.smallestScreenWidthDp >= 600
+        if (!tablet) {
+            compose.onNodeWithContentDescription("More photo actions").performClick()
+            compose.onNodeWithText("Show histogram").performClick()
+        }
         compose.waitUntil(30_000) {
             compose
                 .onNodeWithTag("editor-scopes-chip")
@@ -75,54 +80,36 @@ class LayoutWalkthroughTest {
                 .config[SemanticsProperties.StateDescription] == "Ready"
         }
         compose.captureWalkthrough("03-edit")
-        if (context.resources.configuration.smallestScreenWidthDp >= 600) {
+        if (tablet) {
             val header = compose.onNodeWithTag("photo-header").fetchSemanticsNode().boundsInRoot
             val panel = compose.onNodeWithTag("adjustments-panel").fetchSemanticsNode().boundsInRoot
-            assertTrue("Floating inspector must clear the header", panel.top >= header.bottom)
-            compose.onNodeWithContentDescription("Collapse filmstrip").performClick()
-            compose.onNodeWithContentDescription("Expand filmstrip").performClick()
-            compose.onNodeWithContentDescription("More photo actions").performClick()
-            compose.onNodeWithText("Hide adjustments").performClick()
+            assertTrue("The panel must clear the header", panel.top >= header.bottom)
+            compose.onNodeWithContentDescription("Hide adjustments").performClick()
             compose.onNodeWithTag("adjustments-panel").assertDoesNotExist()
-            compose.onNodeWithContentDescription("More photo actions").performClick()
-            compose.onNodeWithText("Show adjustments").performClick()
+            compose.onNodeWithTag("editor-rail-light").performClick()
             compose.onNodeWithTag("adjustments-panel").assertIsDisplayed()
-            compose.onNodeWithText("Color").performClick()
+            compose.onNodeWithTag("editor-rail-color").performClick()
             compose.onNodeWithContentDescription("Temp adjustment").assertIsDisplayed()
             compose.onNodeWithContentDescription("Tint adjustment").assertIsDisplayed()
-            compose.onNodeWithContentDescription("Gray Mixer Red adjustment").assertDoesNotExist()
-            compose.captureWalkthrough("03-edit-color")
-            compose.onNodeWithText("Detail").performClick()
-            compose.onNodeWithTag("adjustment-sliders").performScrollToNode(
-                hasContentDescription("Defringe Green Hue Hi adjustment")
-            )
-            compose.onNodeWithContentDescription("Defringe Green Hue Hi adjustment").assertIsDisplayed()
-            compose.onNodeWithText("Light").performClick()
-            compose.onNodeWithContentDescription("Exposure adjustment").assertIsDisplayed()
         } else {
-            compose.onNodeWithText("Color").performClick()
-            compose.onNodeWithContentDescription("All Color controls").performClick()
-            compose.onNodeWithContentDescription("Temp adjustment").assertIsDisplayed()
-            compose.onNodeWithContentDescription("Tint adjustment").assertIsDisplayed()
-            compose.captureWalkthrough("03-edit-color")
-            compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss))
-                .performSemanticsAction(SemanticsActions.Dismiss) { it() }
-            compose.onNodeWithTag("adjustment-sliders").assertDoesNotExist()
-            compose.onNodeWithText("Detail").performClick()
-            compose.onNodeWithContentDescription("All Detail controls").performClick()
-            compose.onNodeWithTag("adjustment-sliders").performScrollToNode(
-                hasContentDescription("Defringe Green Hue Hi adjustment")
-            )
-            compose.onNodeWithContentDescription("Defringe Green Hue Hi adjustment").assertIsDisplayed()
-            compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.Dismiss))
-                .performSemanticsAction(SemanticsActions.Dismiss) { it() }
-            compose.onNodeWithText("Light").performClick()
+            compose.onNodeWithTag("editor-rail-color").performClick()
+            compose.onNodeWithTag("editor-tool-temperature").assertIsSelected()
+            compose.onNodeWithTag("editor-tool-tint").assertIsDisplayed()
         }
+        compose.captureWalkthrough("03-edit-color")
+        compose.onNodeWithTag("sub-tool-bw").performClick()
+        compose.onNodeWithContentDescription("Gray Mixer Red adjustment").assertDoesNotExist()
+        compose.onNodeWithTag("editor-rail-detail").performClick()
+        compose.onNodeWithTag("sub-tool-defringe").performClick()
+        compose.onNodeWithContentDescription("Defringe Green Hue Hi adjustment").performScrollTo().assertIsDisplayed()
+        compose.onNodeWithTag("editor-rail-crop").performClick()
+        compose.onNodeWithTag("editor-crop-toolbar").assertIsDisplayed()
+        compose.captureWalkthrough("03-edit-crop")
+        compose.onNodeWithTag("editor-rail-light").performClick()
         compose.waitForIdle()
         compose.waitUntil(30_000) { !model.state.value.rendering }
         val sliderLabel =
-            if (context.resources.configuration.smallestScreenWidthDp >= 600) "Exposure adjustment"
-            else "Exposure"
+            if (tablet) "Exposure adjustment" else "Exposure"
         compose
             .onNode(
                 hasContentDescription(sliderLabel) and
@@ -132,15 +119,15 @@ class LayoutWalkthroughTest {
                 it(.25f)
             }
         assertEquals(.25f, model.state.value.values.getValue("exposure"))
-        if (context.resources.configuration.smallestScreenWidthDp >= 600) {
-            compose.onNodeWithText("Reset Light").performClick()
+        if (tablet) {
+            compose.onNodeWithContentDescription("Reset Light").performClick()
             assertEquals(0f, model.state.value.values.getValue("exposure"))
             compose.onNodeWithContentDescription("Undo").performClick()
             assertEquals(.25f, model.state.value.values.getValue("exposure"))
         }
         compose.onNodeWithContentDescription("Undo").performClick()
         assertEquals(0f, model.state.value.values.getValue("exposure"))
-        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithContentDescription("Close").performClick()
         compose.waitUntil(30_000) { model.state.value.mode == PhotoMode.Preview }
         compose.onNodeWithContentDescription("Edit").assertIsDisplayed()
         compose.onNodeWithContentDescription("Back").performClick()
