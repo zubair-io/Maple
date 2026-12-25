@@ -107,6 +107,15 @@ describe('HostedFolderFacts', () => {
     await again;
   });
 
+  it('drops a remembered capture date once the changed file has none', async () => {
+    const raf = new File([rafTakenAt('2025:11:02 08:30:00')], 'a.raf', { lastModified: 1 });
+    await facts.load('f', [opened('a', async () => raf)], []);
+    store.assets.set(facts.recall([asset('a')]));
+    expect(store.assets()[0].capturedAt).toBeDefined();
+    await facts.load('f', [opened('a', async () => file('a.raf', 9))], []);
+    expect(store.assets()[0].capturedAt).toBeUndefined();
+  });
+
   it('drops what it read for a folder that is no longer open', async () => {
     const first = facts.load('f', [opened('a', async () => file('a.dng', 9))], []);
     await Promise.all([first, facts.load('g', [], [])]);

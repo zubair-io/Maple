@@ -79,7 +79,7 @@ export class HostedFolderFacts {
       read: async (offset, length) => bytes.slice(offset, offset + length),
     };
     const capturedAt = await readCapturedAt(reader);
-    this.publish('f-imported', new Map([[id, { size, ...(capturedAt ? { capturedAt } : {}) }]]));
+    this.publish('f-imported', new Map([[id, { size, capturedAt }]]));
   }
 
   private async readFacts(id: AssetId, entry: FolderEntry): Promise<FileFacts | null> {
@@ -89,7 +89,7 @@ export class HostedFolderFacts {
       const before = this.known.get(id);
       if (before && before.size === file.size && before.mtime === mtime) return before;
       const capturedAt = await readCapturedAt(blobReader(file));
-      const facts = { size: file.size, mtime, ...(capturedAt ? { capturedAt } : {}) };
+      const facts = { size: file.size, mtime, capturedAt };
       this.known.set(id, facts);
       return facts;
     } catch {
@@ -134,12 +134,12 @@ export class HostedFolderFacts {
   }
 }
 
-async function readCapturedAt(reader: ByteRangeReader): Promise<string | null> {
+async function readCapturedAt(reader: ByteRangeReader): Promise<string | undefined> {
   try {
     const dates = await readRawCaptureDates(await rafJpegOrWhole(reader));
-    return dates ? capturedAtFromExif({ ...dates }) : null;
+    return (dates && capturedAtFromExif({ ...dates })) ?? undefined;
   } catch {
-    return null;
+    return undefined;
   }
 }
 
