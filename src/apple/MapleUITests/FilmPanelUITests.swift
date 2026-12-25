@@ -42,13 +42,7 @@ import XCTest
         NSPredicate(format: "identifier == 'canvas-render-ready' OR (label == 'Editor canvas' AND value == 'canvas-render-ready')")
       ).firstMatch
       XCTAssertTrue(ready.waitForExistence(timeout: 30), app.debugDescription)
-      let filmButton = app.buttons["editor-dock-tool-filmLook"]
-      XCTAssertTrue(
-        filmButton.waitForExistence(timeout: 10),
-        "Film dock button missing — the film tool lost its only route "
-          + "into the shared adjustments panel."
-      )
-      filmButton.click()
+      app.openEditorTool("filmLook")
       return app
     }
 

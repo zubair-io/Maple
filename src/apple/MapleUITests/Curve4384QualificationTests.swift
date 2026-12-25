@@ -39,7 +39,7 @@ import XCTest
       app.launch()
       defer { app.terminate() }
       XCTAssertTrue(app.buttons["editor-back"].waitForExistence(timeout: 120))
-      app.buttons["editor-dock-tool-toneCurve"].tap()
+      app.openEditorTool("toneCurve")
       let plot = app.descendants(matching: .any)["editor-tone-curve-plot"].firstMatch
       XCTAssertTrue(plot.waitForExistence(timeout: 30))
       XCTAssertTrue(
@@ -93,7 +93,7 @@ import XCTest
       app.launch()
       defer { app.terminate() }
       XCTAssertTrue(app.buttons["editor-back"].waitForExistence(timeout: 120))
-      app.buttons["editor-dock-tool-toneCurve"].tap()
+      app.openEditorTool("toneCurve")
 
       let knot = app.descendants(matching: .any)["editor-tone-curve-knot-1"].firstMatch
       XCTAssertTrue(knot.waitForExistence(timeout: 30))

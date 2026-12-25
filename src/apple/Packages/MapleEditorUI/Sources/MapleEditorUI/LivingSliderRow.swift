@@ -20,12 +20,26 @@ public struct LivingSliderRow: View {
   @Bindable var state: EditorState
   let tool: Tool
   var style: MuiLivingSlider.Style = .living
+  var onInteraction: (Bool) -> Void = { _ in }
 
-  public init(state: EditorState, tool: Tool, style: MuiLivingSlider.Style = .living) {
+  public init(
+    state: EditorState, tool: Tool, style: MuiLivingSlider.Style = .living,
+    onInteraction: @escaping (Bool) -> Void = { _ in }
+  ) {
     self.state = state
     self.tool = tool
     self.style = style
+    self.onInteraction = onInteraction
   }
+
+  private var isTransit: Bool { style == .line || style == .tape }
+
+  /// What the row reads, for a host that shows it away from the slider.
+  var readout: String {
+    displayString ?? MuiLivingSlider.readout(value: valueBinding.wrappedValue, range: range)
+  }
+
+  var isChanged: Bool { abs(valueBinding.wrappedValue - defaultValue) > 1e-6 }
 
   /// The armed sub-param when it belongs to THIS row's tool (#1876).
   /// Selecting a pill in `SubParamRow` arms a (tool, subParam) pair on
@@ -67,6 +81,8 @@ public struct LivingSliderRow: View {
   private var displayString: String? {
     switch tool {
     case .temp: return String(format: "%.0f K", state.session.model.temperature)
+    case .exposure where isTransit && abs(valueBinding.wrappedValue) >= 0.005:
+      return String(format: "%+.2f EV", valueBinding.wrappedValue)
     case .captureSigma: return String(format: "%.2f px", state.session.model.captureSharpeningSigma)
     default: return nil
     }
@@ -101,7 +117,7 @@ public struct LivingSliderRow: View {
 
   public var slider: EditorSlider {
     let stops: [GradientStop]? =
-      (tool.group == .light || tool.group == .color)
+      !isTransit && (tool.group == .light || tool.group == .color)
       ? (armedSub.flatMap { GradientCatalog.stops(for: tool, subParamId: $0.id) }
         ?? GradientCatalog.stops(for: tool))
       : nil
@@ -117,6 +133,7 @@ public struct LivingSliderRow: View {
       // An unarmed row displays the primary field. Do not restore a
       // remembered secondary parameter underneath its first value write.
       onEditingChanged: { editing in
+        onInteraction(editing)
         if editing {
           state.beginSliderInteraction(
             tool: tool, subParamID: armedSub?.id ?? tool.subParams.first?.id)

@@ -28,8 +28,8 @@ import XCTest
 
     func testWhiteBalancePadDragIsOneUndoStep() throws {
       let app = try launchEditor()
-      app.buttons[phone ? "editor-group-color" : "editor-dock-group-color"].tap()
-      if phone { tapTool(app, "temp") }
+      app.openEditorGroup("color")
+      if phone { app.buttons["editor-subtool-setup"].tap() }
 
       let pad = element(app, "editor-wb-pad")
       XCTAssertTrue(pad.waitForExistence(timeout: 10), "White-balance pad is not reachable")
@@ -50,12 +50,7 @@ import XCTest
 
     func testToneCurveFingertipAddsThenGrabsAPoint() throws {
       let app = try launchEditor()
-      if phone {
-        app.buttons["editor-group-light"].tap()
-        tapTool(app, "toneCurve")
-      } else {
-        app.buttons["editor-dock-tool-toneCurve"].tap()
-      }
+      app.openEditorTool("toneCurve")
       let plot = element(app, "editor-tone-curve-plot")
       XCTAssertTrue(plot.waitForExistence(timeout: 10), "Tone-curve plot is not reachable")
       XCTAssertTrue(element(app, "editor-tone-curve-knot-1").waitForExistence(timeout: 5))
@@ -121,15 +116,6 @@ import XCTest
 
     private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
       app.descendants(matching: .any).matching(identifier: identifier).firstMatch
-    }
-
-    private func tapTool(_ app: XCUIApplication, _ tool: String) {
-      let button = app.buttons["editor-tool-\(tool)"]
-      let row = element(app, "editor-tool-row")
-      if !button.isHittable { row.swipeRight() }
-      for _ in 0..<3 where !button.isHittable { row.swipeLeft() }
-      XCTAssertTrue(button.isHittable, "Missing tool pill: \(tool)")
-      button.tap()
     }
 
     private func tapUndo(_ app: XCUIApplication) {

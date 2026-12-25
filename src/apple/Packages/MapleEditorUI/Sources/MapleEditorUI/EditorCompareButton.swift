@@ -1,9 +1,8 @@
 import MapleRender
-import MapleTheme
 import MapleUI
 import SwiftUI
 
-/// Pointer/touch and hardware keys share the tap-latches / hold-peeks contract.
+/// "Before": pointer/touch and hardware keys share the tap-latches / hold-peeks contract.
 struct EditorCompareButton: View {
   @Bindable var state: EditorState
   @Environment(\.editorCommandRouter) private var router
@@ -12,12 +11,12 @@ struct EditorCompareButton: View {
   @FocusState private var focused: Bool
 
   var body: some View {
-    MuiIcon(name: "contrast", size: .sm)
-      .rotationEffect(.degrees(state.session.showingOriginal ? 0 : 180))
-      .font(.system(size: 15)).foregroundStyle(
-        state.session.showingOriginal ? ProTokens.accent : ProTokens.textMuted
-      )
-      .frame(minWidth: 44, minHeight: 44).contentShape(Rectangle())
+    Text("Before")
+      .font(MuiTokens.transitFont(TransitTokens.Typography.callout))
+      .fixedSize()
+      .foregroundStyle(state.session.showingOriginal ? MuiTokens.changed : MuiTokens.textMain)
+      .padding(.horizontal, TransitTokens.space[2])
+      .frame(minHeight: 44).contentShape(Rectangle())
       .gesture(
         DragGesture(minimumDistance: 0)
           .updating($dragging) { _, active, _ in active = true }

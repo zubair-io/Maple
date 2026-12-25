@@ -62,6 +62,7 @@ import MapleLibraryUI
             onSelectAsset: onSelectAsset,
             filmstripSource: filmstripSource
           )
+          .environment(\.editorArrangement, .rail)
           .environment(\.editorExportPanel) { session in AnyView(ExportPanel(session: session)) }
           .sheet(isPresented: $showInfo) {
             NavigationStack {

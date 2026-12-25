@@ -89,99 +89,10 @@ public struct PillHeader: View {
     .accessibilityIdentifier("editor-undo")
     .help("Undo (⌘Z)")
 
-    overflowMenu
-  }
-
-  private var overflowMenu: some View {
-    Menu {
-      Section {
-        Button {
-          perform(.compareToggle)
-        } label: {
-          Label(
-            state.session.showingOriginal ? "Show Edited" : "Compare with Original",
-            systemImage: "circle.lefthalf.filled"
-          )
-        }
-        .disabled(!state.isDirty && !state.session.showingOriginal)
-        .accessibilityIdentifier("editor-before-after")
-        .accessibilityValue(state.session.showingOriginal ? "Original" : "Edited")
-
-        Button {
-          perform(.redo)
-        } label: {
-          Label("Redo", systemImage: "arrow.uturn.forward")
-        }
-        .disabled(!state.canRedo)
-        .accessibilityIdentifier("editor-redo")
-      }
-
-      Section {
-        Button("Snapshots and history", action: onWorkflow)
-          .disabled(
-            state.session.workflow.isBusy || state.autoInProgress
-              || state.whiteBalancePicker.isSampling
-          )
-          .accessibilityLabel("Snapshots and history")
-          .accessibilityIdentifier("editor-workflow")
-
-        Button(action: onInfo) {
-          Label("Photo Info", systemImage: "info.circle")
-        }
-        .accessibilityIdentifier("editor-info")
-
-        Button(action: onShare) {
-          Label("Share / Export…", systemImage: "square.and.arrow.up")
-        }
-        .accessibilityIdentifier("editor-share")
-
-        Toggle(isOn: $showsScope) {
-          Label("Show Vectorscope", systemImage: "circle.hexagongrid")
-        }
-        .accessibilityIdentifier("editor-pill-scope")
-
-        if scopesPanelAvailable {
-          Toggle(isOn: $showsScopesPanel) {
-            Label("Show Scopes", systemImage: "waveform.path.ecg.rectangle")
-          }
-          .accessibilityIdentifier("editor-pill-scopes")
-        }
-      }
-
-      Section {
-        Button {
-          perform(.fit)
-        } label: {
-          Label("Zoom to Fit", systemImage: "arrow.up.left.and.arrow.down.right")
-        }
-        .disabled(state.zoom.displayFrameInPoints == nil || state.zoom.isZoomLocked)
-        .accessibilityValue(
-          state.zoom.provisionalImageSize == nil
-            ? FullImageViewVM.zoomAccessibilityLabel(for: state.zoom.effectivePixelScale)
-            : CanvasZoomBadge.unknownZoomAccessibilityValue
-        )
-        .accessibilityIdentifier("editor-pill-zoom")
-
-        Button {
-          state.zoom.zoomToFill()
-        } label: {
-          Label("Zoom to Fill", systemImage: "aspectratio")
-        }
-        .disabled(state.zoom.displayFrameInPoints == nil || state.zoom.isZoomLocked)
-        .accessibilityIdentifier("editor-pill-zoom-fill")
-      }
-    } label: {
-      Image(systemName: "ellipsis")
-        .font(.system(size: 22))
-        .frame(width: 44, height: 44)
-        .contentShape(Rectangle())
-    }
-    #if os(macOS)
-      .menuStyle(.borderlessButton)
-      .menuIndicator(.hidden)
-    #endif
-    .accessibilityLabel("More photo actions")
-    .accessibilityIdentifier("editor-more")
+    EditorMoreMenu(
+      state: state, onShare: onShare, onInfo: onInfo, onWorkflow: onWorkflow,
+      showsScope: $showsScope, showsScopesPanel: $showsScopesPanel,
+      scopesPanelAvailable: scopesPanelAvailable)
   }
 
   private func perform(_ command: EditorCommandRouter.Command) {

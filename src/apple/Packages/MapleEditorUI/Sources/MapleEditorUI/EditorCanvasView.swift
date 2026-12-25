@@ -16,6 +16,7 @@ struct EditorCanvasView: View {
   /// The seed still drawn as the canvas until real pixels land (#5755).
   var seedStore: EditorSeedStore { state.seed }
   @Environment(\.mapleLayout) private var layout
+  @Environment(\.editorArrangement) private var arrangement
   private var isRegular: Bool { layout != .phone }
 
   // MARK: - Canvas layer
@@ -166,6 +167,12 @@ struct EditorCanvasView: View {
   /// it never moves a zoomed photo (#5749).
   private func canvasInsets(size: CGSize) -> EdgeInsets {
     guard state.armedTool == .crop else { return EdgeInsets() }
+    if arrangement == .rail {
+      let atBottom = RailEditorLayout(size: size).controlsAtBottom
+      return EditorCropGeometry.insets(
+        size: size, controlsFrame: wheelExclusionFrame, isRegular: !atBottom,
+        hasFilmstrip: false, controlsAtBottom: atBottom)
+    }
     let controlsAtBottom = EditorCropGeometry.stacksControlsAtBottom(
       size: size, isTablet: EditorCropGeometry.isTabletClass,
       hasFilmstrip: hasFilmstrip, usesVerticalBar: EditorVerticalControlBar.fits(in: size))

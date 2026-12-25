@@ -78,6 +78,7 @@ struct EditorSurface: View {
   let usesDuoToolRail: Bool
 
   @Environment(\.mapleLayout) private var layout
+  @Environment(\.editorArrangement) private var arrangement
 
   /// Presets sheet / popover.
   @State private var presetsOpen = false
@@ -130,112 +131,11 @@ struct EditorSurface: View {
         hasFilmstrip: !filmstripAssets.isEmpty
       )
 
-      // ── LAYER 1 : value HUD (center, fades in during scrub) ───────
-      // The overlay owns its value observation and idle timer, so input
-      // does not invalidate the surrounding editor shell.
-      EditorValueHUD(state: state)
-
-      // ── LAYER 2 : left filmstrip rail (regular only) ───────────────
-      // Vertically centered with its own max-height cap (set inside
-      // FilmstripRail) so it floats mid-canvas instead of spanning the
-      // full height.  `alignment: .leading` = left edge + vertical center.
-      if isRegular && !filmstripAssets.isEmpty {
-        AssetFilmstripRail(
-          assets: filmstripAssets,
-          activeID: state.session.asset.id,
-          source: filmstripSource,
-          onSelect: onSelectAsset
-        )
-        .coversCanvas()
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
-        .padding(.leading, EditorCropGeometry.filmstripLeadingPadding)
-        .ignoresSafeArea(edges: .bottom)
+      switch arrangement {
+      case .inspector: inspectorChrome
+      case .rail: railChrome
       }
 
-      // ── LAYER 2b : scopes panel (regular only, #3251) ──────────────
-      // Top-leading, beside the filmstrip rail and under the pill: the
-      // trailing edge is owned by the shared inspector and dock, and the
-      // rail is vertically centred, so this corner is the one spot the
-      // four-up panel sits without covering a control.
-      if isRegular && showsScopesPanel {
-        EditorScopesPanel(state: state)
-          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-          .padding(
-            .leading,
-            EditorCropGeometry.filmstripLeadingPadding + EditorCropGeometry.filmstripWidth
-              + EditorCropGeometry.filmstripLeadingPadding
-          )
-          .padding(.top, 60)
-      }
-
-      // The open landscape Duo uses the vertical control bar. Its closed
-      // display keeps the compact slider controls but moves group selection
-      // into the trailing side rail. EditorState survives either reflow.
-      Group {
-        if usesPhoneControls {
-          GeometryReader { geometry in
-            VStack {
-              Spacer(minLength: 0)
-              IPhoneControlBar(
-                state: state, onPresetsTap: { presetsOpen = true },
-                maximumPanelHeight: min(300, geometry.size.height * 0.4),
-                showsGroupTabs: !usesDuoToolRail, showsScope: showsScope
-              )
-              .reportsWheelExclusion(in: "editorCanvas", active: true)
-              .coversCanvas()
-            }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .ignoresSafeArea(edges: .bottom)
-          }
-        } else {
-          EditorControls(
-            state: state, onPresetsTap: { presetsOpen = true },
-            hasFilmstrip: !filmstripAssets.isEmpty, showsScope: showsScope
-          )
-        }
-      }
-      .disabled(!state.session.hasLoadedSidecar)
-      .popover(isPresented: presetsPresented(asSheet: false), arrowEdge: .trailing) {
-        presetsPanel.frame(width: 340, height: 460)
-      }
-      #if os(iOS)
-        .mapleBottomSheet(isPresented: presetsPresented(asSheet: true)) { presetsPanel }
-      #endif
-
-      // Navigation and actions remain visible while adjusting the photo.
-      VStack(spacing: 0) {
-        HStack {
-          Spacer(minLength: 0)
-          PillHeader(
-            state: state,
-            onBack: onDismiss,
-            onShare: { showExport = true },
-            onInfo: onInfo,
-            onWorkflow: {
-              state.endGesture()
-              state.whiteBalancePicker.cancel()
-              state.session.workflow.isPresented = true
-              workflowOpen = true
-            },
-            showsScope: $showsScope,
-            showsScopesPanel: $showsScopesPanel,
-            scopesPanelAvailable: isRegular,
-            showsGroupSwitcher: headerCarriesGroups
-          )
-          .coversCanvas()
-          Spacer(minLength: 0)
-        }
-        EditorSidecarLoadNotice(session: state.session)
-          .padding(.top, 8)
-        Spacer()
-      }
-      .statusRowHeaderPlacement(surface: "editor")
-      .ignoresSafeArea(edges: .bottom)
-      #if os(iOS)
-        if sideRailCarriesGroups {
-          EditorSideGroupRail(state: state)
-        }
-      #endif
       // Keep per-frame rendering observations inside the status leaf.
       EditorRenderStatus(session: state.session)
       #if os(iOS)
@@ -320,6 +220,124 @@ struct EditorSurface: View {
     // claim a key first and the shell only handles what is left.
     .modifier(EditorCommandScope(state: state, navigate: navigateFilmstrip))
     .id(ObjectIdentifier(state.session))
+  }
+
+  private var railChrome: some View {
+    RailEditorChrome(
+      state: state, presets: presetStore, onClose: onDismiss, onShare: { showExport = true },
+      onInfo: onInfo, onWorkflow: openWorkflow, showsScope: $showsScope,
+      showsScopesPanel: $showsScopesPanel)
+  }
+
+  private func openWorkflow() {
+    state.endGesture()
+    state.whiteBalancePicker.cancel()
+    state.session.workflow.isPresented = true
+    workflowOpen = true
+  }
+
+  @ViewBuilder private var inspectorChrome: some View {
+    // ── LAYER 1 : value HUD (center, fades in during scrub) ───────
+    // The overlay owns its value observation and idle timer, so input
+    // does not invalidate the surrounding editor shell.
+    EditorValueHUD(state: state)
+
+    // ── LAYER 2 : left filmstrip rail (regular only) ───────────────
+    // Vertically centered with its own max-height cap (set inside
+    // FilmstripRail) so it floats mid-canvas instead of spanning the
+    // full height.  `alignment: .leading` = left edge + vertical center.
+    if isRegular && !filmstripAssets.isEmpty {
+      AssetFilmstripRail(
+        assets: filmstripAssets,
+        activeID: state.session.asset.id,
+        source: filmstripSource,
+        onSelect: onSelectAsset
+      )
+      .coversCanvas()
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+      .padding(.leading, EditorCropGeometry.filmstripLeadingPadding)
+      .ignoresSafeArea(edges: .bottom)
+    }
+
+    // ── LAYER 2b : scopes panel (regular only, #3251) ──────────────
+    // Top-leading, beside the filmstrip rail and under the pill: the
+    // trailing edge is owned by the shared inspector and dock, and the
+    // rail is vertically centred, so this corner is the one spot the
+    // four-up panel sits without covering a control.
+    if isRegular && showsScopesPanel {
+      EditorScopesPanel(state: state)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .padding(
+          .leading,
+          EditorCropGeometry.filmstripLeadingPadding + EditorCropGeometry.filmstripWidth
+            + EditorCropGeometry.filmstripLeadingPadding
+        )
+        .padding(.top, 60)
+    }
+
+    // The open landscape Duo uses the vertical control bar. Its closed
+    // display keeps the compact slider controls but moves group selection
+    // into the trailing side rail. EditorState survives either reflow.
+    Group {
+      if usesPhoneControls {
+        GeometryReader { geometry in
+          VStack {
+            Spacer(minLength: 0)
+            IPhoneControlBar(
+              state: state, onPresetsTap: { presetsOpen = true },
+              maximumPanelHeight: min(300, geometry.size.height * 0.4),
+              showsGroupTabs: !usesDuoToolRail, showsScope: showsScope
+            )
+            .reportsWheelExclusion(in: "editorCanvas", active: true)
+            .coversCanvas()
+          }
+          .frame(maxWidth: .infinity, maxHeight: .infinity)
+          .ignoresSafeArea(edges: .bottom)
+        }
+      } else {
+        EditorControls(
+          state: state, onPresetsTap: { presetsOpen = true },
+          hasFilmstrip: !filmstripAssets.isEmpty, showsScope: showsScope
+        )
+      }
+    }
+    .disabled(!state.session.hasLoadedSidecar)
+    .popover(isPresented: presetsPresented(asSheet: false), arrowEdge: .trailing) {
+      presetsPanel.frame(width: 340, height: 460)
+    }
+    #if os(iOS)
+      .mapleBottomSheet(isPresented: presetsPresented(asSheet: true)) { presetsPanel }
+    #endif
+
+    // Navigation and actions remain visible while adjusting the photo.
+    VStack(spacing: 0) {
+      HStack {
+        Spacer(minLength: 0)
+        PillHeader(
+          state: state,
+          onBack: onDismiss,
+          onShare: { showExport = true },
+          onInfo: onInfo,
+          onWorkflow: openWorkflow,
+          showsScope: $showsScope,
+          showsScopesPanel: $showsScopesPanel,
+          scopesPanelAvailable: isRegular,
+          showsGroupSwitcher: headerCarriesGroups
+        )
+        .coversCanvas()
+        Spacer(minLength: 0)
+      }
+      EditorSidecarLoadNotice(session: state.session)
+        .padding(.top, 8)
+      Spacer()
+    }
+    .statusRowHeaderPlacement(surface: "editor")
+    .ignoresSafeArea(edges: .bottom)
+    #if os(iOS)
+      if sideRailCarriesGroups {
+        EditorSideGroupRail(state: state)
+      }
+    #endif
   }
 
   /// The closed Duo's compact controls hand group selection to the trailing

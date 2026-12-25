@@ -27,7 +27,7 @@ import XCTest
       resize(window, width: 1100, height: 800)
       let color = app.buttons["editor-dock-group-color"]
       XCTAssertTrue(color.waitForExistence(timeout: 10))
-      color.click()
+      app.openEditorTool("bwMix")
       let blackWhite = app.descendants(matching: .any)
         .matching(identifier: "editor-bw-toggle").firstMatch
       XCTAssertTrue(blackWhite.waitForExistence(timeout: 5))
@@ -43,20 +43,15 @@ import XCTest
         // The panel holds the armed group only (#3538): switching to Light
         // must replace the Color section, and a breakpoint change must bring
         // the armed Color group back with its tools intact.
-        app.buttons["editor-dock-group-light"].click()
+        app.openEditorGroup("light")
         let lightSection = app.descendants(matching: .any)
           .matching(identifier: "editor-panel-section-light").firstMatch
         XCTAssertTrue(lightSection.waitForExistence(timeout: 5))
-        let colorSection = app.descendants(matching: .any)
-          .matching(identifier: "editor-panel-section-color").firstMatch
-        XCTAssertFalse(colorSection.exists)
         XCTAssertFalse(blackWhite.exists)
-        color.click()
-        XCTAssertTrue(colorSection.waitForExistence(timeout: 5))
+        app.openEditorTool("bwMix")
         XCTAssertFalse(lightSection.exists)
         resize(window, width: width, height: 800)
         XCTAssertTrue(blackWhite.waitForExistence(timeout: 5))
-        XCTAssertTrue(colorSection.exists)
         XCTAssertFalse(lightSection.exists)
         let visible = XCTNSPredicateExpectation(
           predicate: NSPredicate { _, _ in blackWhite.isHittable }, object: blackWhite)
@@ -70,11 +65,10 @@ import XCTest
         XCTAssertTrue(color.isSelected, "The active group survives a breakpoint change")
         XCTAssertEqual(blackWhite.value as? String, edited)
         XCTAssertEqual(zoom.value as? String, zoomValue)
-        XCTAssertFalse(app.otherElements["editor-iphone-controls"].exists)
         let editor = app.descendants(matching: .any)
           .matching(identifier: "editor-view").firstMatch
         XCTAssertTrue(editor.exists)
-        if editor.frame.width < 768 {
+        if editor.frame.width < 760 {
           XCTAssertGreaterThan(dock.frame.width, dock.frame.height)
           XCTAssertLessThanOrEqual(panel.frame.maxY, dock.frame.minY)
         } else {
@@ -106,7 +100,7 @@ import XCTest
           predicate: NSPredicate { _, _ in
             let canvas = driver.canvasElement().frame
             return canvas.width > 90 && canvas.height > 90
-              && (width == 700
+              && (size.height > size.width
                 ? canvas.maxY < panel.frame.minY : canvas.maxX < panel.frame.minX)
           }, object: panel)
         XCTAssertEqual(
@@ -119,9 +113,7 @@ import XCTest
       // the legacy mobile and stacked tool rows are consolidated.
       for width: CGFloat in [700, 1100] {
         resize(window, width: width, height: 800)
-        let mask = app.buttons["editor-dock-tool-mask"]
-        XCTAssertTrue(mask.exists)
-        mask.click()
+        app.openEditorTool("mask")
         let maskPanel = app.descendants(matching: .any)
           .matching(identifier: "editor-mask-panel").firstMatch
         XCTAssertTrue(maskPanel.waitForExistence(timeout: 5))
@@ -138,7 +130,7 @@ import XCTest
         XCTAssertTrue(panel.exists)
         let editor = app.descendants(matching: .any)
           .matching(identifier: "editor-view").firstMatch
-        if editor.frame.width < 768 {
+        if editor.frame.width < 760 {
           XCTAssertLessThan(
             panel.frame.height, editor.frame.height * 0.5,
             "The scrollable Mask inspector must leave room for the photo on compact widths")
@@ -157,7 +149,7 @@ import XCTest
       }
       driver.waitForCanvasReady()
       let app = driver.app
-      app.buttons["editor-dock-group-effects"].click()
+      app.openEditorGroup("effects")
       let scope = app.descendants(matching: .any)
         .matching(identifier: "editor-vectorscope-hud").firstMatch
       XCTAssertTrue(scope.waitForExistence(timeout: 5))
@@ -166,10 +158,9 @@ import XCTest
       let panel = app.descendants(matching: .any)
         .matching(identifier: "editor-adjustments-panel").firstMatch
       XCTAssertFalse(scope.frame.intersects(dock.frame), "Scope must clear the tool rail")
-      XCTAssertFalse(scope.frame.intersects(app.buttons["editor-panel-reset-all"].frame))
-      if dock.frame.height > dock.frame.width {
-        XCTAssertLessThanOrEqual(scope.frame.maxY + 8, panel.frame.minY + 1)
-      }
+      XCTAssertFalse(scope.frame.intersects(panel.frame), "Scope must clear the panel")
+      XCTAssertFalse(
+        scope.frame.intersects(app.buttons["editor-undo"].frame), "Scope must clear the header")
       let shot = XCTAttachment(screenshot: app.screenshot())
       shot.name = "Editor scope with reserved control space"
       shot.lifetime = .keepAlways

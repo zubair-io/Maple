@@ -30,7 +30,7 @@ import XCTest
       XCTAssertTrue(hud.waitForExistence(timeout: 5), "vectorscope HUD didn't appear")
 
       // 2. Arm Mask through the shared adaptive dock and add the person.
-      app.buttons["editor-dock-tool-mask"].click()
+      app.openEditorTool("mask")
       let addMenu = firstExisting([
         app.buttons["editor-mask-add-menu"],
         app.menuButtons["editor-mask-add-menu"],

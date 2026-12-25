@@ -26,7 +26,8 @@ under Platform differences.
   ruler turned on end, with the maximum at the top. It's the right-hand column of the landscape
   vertical control bar on iPad and the open Duo (`EditorVerticalControlBar`), next to the group
   tabs and the tool buttons. Web and Windows have no landscape vertical bar and no vertical ruler.
-- **Tape** (Web, `look="tape"`): Transit's phone ruler. The scale is three rulers long and moves
+- **Tape** (Web, `look="tape"`; Apple, `MuiLivingSlider` with `style: .tape`): Transit's phone
+  ruler. The scale is three rulers long and moves
   under a fixed red needle, with a taller tick at the default. Dragging left raises the value,
   because the finger pushes the scale. The needle turns `--transit-changed` in fine mode.
 - **Gradient track:** for tools whose values follow a colour or tone gradient (Temperature, Tint,
