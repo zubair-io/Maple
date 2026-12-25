@@ -210,7 +210,7 @@ import XCTest
       wait(blackWhite, predicate: NSPredicate(format: "value != %@", initial))
 
       app.buttons["editor-more"].tap()
-      let resetAll = element(app, "editor-reset-all")
+      let resetAll = app.buttons["Reset All"]
       XCTAssertTrue(resetAll.waitForExistence(timeout: 5))
       resetAll.tap()
       wait(blackWhite, predicate: NSPredicate(format: "value == %@", initial))

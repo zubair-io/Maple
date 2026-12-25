@@ -25,8 +25,8 @@
 // requested value. A second wall-clock gate here could skip alternate 60Hz
 // events; the plot paints locally and forwards every changed value.
 
-import MapleRender
 import MapleCanvasUI
+import MapleRender
 import MapleTheme
 import MapleUI
 import SwiftUI
@@ -61,6 +61,7 @@ struct ToneCurvePlot: View {
 
   @FocusState private var focusedKnot: Int?
   @Environment(\.mapleLayout) private var layout
+  @Environment(\.editorArrangement) private var arrangement
   #if os(iOS)
     @State private var knotResponders = ToneCurveKnotResponders()
   #endif
@@ -77,6 +78,11 @@ struct ToneCurvePlot: View {
   /// The knots as the overlay draws them — always materialised, so an
   /// identity curve still shows its two corner anchors to grab.
   private var knots: [ToneCurvePoint] { ToneCurveEditing.materialize(shownPoints) }
+
+  /// The rail's panel shows the whole plot without scrolling.
+  private var maxSide: CGFloat {
+    layout == .phone ? 176 : arrangement == .rail ? 280 : .infinity
+  }
 
   var body: some View {
     GeometryReader { geo in
@@ -116,10 +122,7 @@ struct ToneCurvePlot: View {
       .frame(maxWidth: .infinity, alignment: .center)
     }
     .aspectRatio(1, contentMode: .fit)
-    .frame(
-      maxWidth: layout == .phone ? 176 : .infinity,
-      maxHeight: layout == .phone ? 176 : .infinity
-    )
+    .frame(maxWidth: maxSide, maxHeight: maxSide)
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("editor-tone-curve-plot")
     .onChange(of: knots.count) { _, _ in
