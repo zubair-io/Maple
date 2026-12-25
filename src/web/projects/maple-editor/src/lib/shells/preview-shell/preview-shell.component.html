@@ -1,67 +1,73 @@
 <div class="flex h-full w-full flex-row">
-  <div class="preview-main relative min-w-0 flex-1">
-    <div
-      class="preview-top-bar absolute top-[14px] left-1/2 z-10 flex h-11 max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-2 rounded-[var(--pro-glass-radius-bar)] border-[0.5px] border-[color:var(--pro-glass-border)] bg-[color:var(--pro-glass-bg)] px-2 [backdrop-filter:var(--pro-glass-blur)]"
-    >
-      <mui-button
-        class="shrink-0 [&_button]:h-11 [&_button]:w-11"
-        variant="ghost"
-        [iconOnly]="true"
-        iconLeading="back"
-        ariaLabel="Back"
-        title="Back"
-        (pressed)="goBack()"
-      />
-      <span
-        data-testid="preview-filename"
-        class="max-w-[min(200px,40vw)] shrink overflow-hidden text-[12px] text-ellipsis whitespace-nowrap text-[color:var(--pro-text)]"
-        >{{ assetName() }}</span
+  <div
+    class="preview-main relative min-w-0 flex-1"
+    [class.viewer]="bar"
+    [attr.data-transit-theme]="bar ? 'dark' : null"
+  >
+    @if (!bar) {
+      <div
+        class="preview-top-bar absolute top-[14px] left-1/2 z-10 flex h-11 max-w-[calc(100vw-32px)] -translate-x-1/2 items-center gap-2 rounded-[var(--pro-glass-radius-bar)] border-[0.5px] border-[color:var(--pro-glass-border)] bg-[color:var(--pro-glass-bg)] px-2 [backdrop-filter:var(--pro-glass-blur)]"
       >
-      <div class="preview-top-actions ml-auto flex items-center gap-1">
-        @if (motion.available()) {
+        <mui-button
+          class="shrink-0 [&_button]:h-11 [&_button]:w-11"
+          variant="ghost"
+          [iconOnly]="true"
+          iconLeading="back"
+          ariaLabel="Back"
+          title="Back"
+          (pressed)="goBack()"
+        />
+        <span
+          data-testid="preview-filename"
+          class="max-w-[min(200px,40vw)] shrink overflow-hidden text-[12px] text-ellipsis whitespace-nowrap text-[color:var(--pro-text)]"
+          >{{ assetName() }}</span
+        >
+        <div class="preview-top-actions ml-auto flex items-center gap-1">
+          @if (motion.available()) {
+            <mui-button
+              class="[&_button]:h-11 [&_button]:w-11"
+              variant="ghost"
+              [iconOnly]="true"
+              iconLeading="play-circle"
+              [ariaLabel]="'Play ' + motion.noun()"
+              [ariaPressed]="motion.playing()"
+              [toggled]="motion.playing()"
+              (pressed)="motion.toggle()"
+            />
+          }
           <mui-button
             class="[&_button]:h-11 [&_button]:w-11"
             variant="ghost"
             [iconOnly]="true"
-            iconLeading="play-circle"
-            [ariaLabel]="'Play ' + motion.noun()"
-            [ariaPressed]="motion.playing()"
-            [toggled]="motion.playing()"
-            (pressed)="motion.toggle()"
+            iconLeading="flag"
+            ariaLabel="Flag"
+            [disabled]="!!sidecarLoadError()"
+            [ariaExpanded]="flagOpen()"
+            ariaControls="preview-flag-popover"
+            (pressed)="flagOpen.set(!flagOpen())"
           />
-        }
-        <mui-button
-          class="[&_button]:h-11 [&_button]:w-11"
-          variant="ghost"
-          [iconOnly]="true"
-          iconLeading="flag"
-          ariaLabel="Flag"
-          [disabled]="!!sidecarLoadError()"
-          [ariaExpanded]="flagOpen()"
-          ariaControls="preview-flag-popover"
-          (pressed)="flagOpen.set(!flagOpen())"
-        />
-        <mui-button
-          class="preview-top-edit [&_button]:h-11 [&_button]:w-11"
-          variant="ghost"
-          [iconOnly]="true"
-          iconLeading="edit"
-          ariaLabel="Edit"
-          [disabled]="!!sidecarLoadError()"
-          (pressed)="edit()"
-        />
-        <mui-button
-          class="preview-top-info [&_button]:h-11 [&_button]:w-11"
-          variant="ghost"
-          [iconOnly]="true"
-          iconLeading="info"
-          ariaLabel="Info"
-          [ariaPressed]="infoOpen()"
-          [toggled]="infoOpen()"
-          (pressed)="toggleInfo()"
-        />
+          <mui-button
+            class="preview-top-edit [&_button]:h-11 [&_button]:w-11"
+            variant="ghost"
+            [iconOnly]="true"
+            iconLeading="edit"
+            ariaLabel="Edit"
+            [disabled]="!!sidecarLoadError()"
+            (pressed)="edit()"
+          />
+          <mui-button
+            class="preview-top-info [&_button]:h-11 [&_button]:w-11"
+            variant="ghost"
+            [iconOnly]="true"
+            iconLeading="info"
+            ariaLabel="Info"
+            [ariaPressed]="infoOpen()"
+            [toggled]="infoOpen()"
+            (pressed)="toggleInfo()"
+          />
+        </div>
       </div>
-    </div>
+    }
 
     <div
       class="absolute inset-0 isolate grid place-items-center select-none [touch-action:pan-y_pinch-zoom]"
@@ -102,6 +108,8 @@
           <img
             draggable="false"
             class="absolute max-h-full max-w-full object-contain"
+            [class.h-full]="bar"
+            [class.w-full]="bar"
             [src]="t"
             alt=""
             data-preview-stage="thumbnail"
@@ -120,6 +128,8 @@
             <img
               draggable="false"
               class="absolute max-h-full max-w-full animate-[preview-fade_160ms_ease-out] object-contain"
+              [class.h-full]="bar"
+              [class.w-full]="bar"
               data-preview-stage="preview"
               data-preview-resolved="true"
               [src]="p"
@@ -135,7 +145,9 @@
         @if (sidecarLoadError(); as error) {
           <p
             role="alert"
-            class="pointer-events-none absolute bottom-24 max-w-md rounded bg-over-photo px-4 py-2 text-center text-sm text-over-photo-ink"
+            class="pointer-events-none absolute max-w-md rounded bg-over-photo px-4 py-2 text-center text-sm text-over-photo-ink"
+            [class.bottom-24]="!bar"
+            [class.top-20]="bar"
           >
             {{ error }}
           </p>
@@ -143,74 +155,90 @@
       }
     </div>
 
-    <div
-      class="preview-filmstrip-rail absolute top-[74px] bottom-[82px] left-3 z-10 overflow-hidden rounded-[var(--pro-glass-radius-bar)] border-[0.5px] border-[color:var(--pro-glass-border)] bg-[color:var(--pro-glass-bg-heavy)] pointer-events-auto shadow-[var(--pro-glass-shadow)] [backdrop-filter:var(--pro-glass-blur-heavy)]"
-      [class.w-[110px]]="!filmstripCollapsed()"
-      [class.w-[30px]]="filmstripCollapsed()"
-    >
-      <editor-filmstrip routeMode="view" [(collapsed)]="filmstripCollapsed" />
-    </div>
+    @if (viewer; as chrome) {
+      <app-viewer-bar
+        [asset]="state.focusedAsset()"
+        [photos]="state.assetsInSelectedFolder()"
+        [quiet]="chrome.quiet()"
+        [infoOpen]="infoOpen()"
+        [settled]="!!thumbUrl() || !!previewUrl() || imageUnavailable()"
+        [locked]="!!sidecarLoadError()"
+        (close)="goBack()"
+        (info)="toggleInfo()"
+        (openPhoto)="open($event)"
+        (rate)="onFlagPopoverRatingChange($event)"
+        (edit)="edit()"
+      />
+    } @else {
+      <div
+        class="preview-filmstrip-rail absolute top-[74px] bottom-[82px] left-3 z-10 overflow-hidden rounded-[var(--pro-glass-radius-bar)] border-[0.5px] border-[color:var(--pro-glass-border)] bg-[color:var(--pro-glass-bg-heavy)] pointer-events-auto shadow-[var(--pro-glass-shadow)] [backdrop-filter:var(--pro-glass-blur-heavy)]"
+        [class.w-[110px]]="!filmstripCollapsed()"
+        [class.w-[30px]]="filmstripCollapsed()"
+      >
+        <editor-filmstrip routeMode="view" [(collapsed)]="filmstripCollapsed" />
+      </div>
 
-    <div
-      class="preview-action-bar action-bar absolute bottom-[14px] left-1/2 z-10 flex h-[52px] -translate-x-1/2 items-center gap-1 rounded-[var(--pro-glass-radius-bar)] border-[0.5px] border-[color:var(--pro-glass-border)] bg-[color:var(--pro-glass-bg)] px-2 [backdrop-filter:var(--pro-glass-blur)]"
-      role="toolbar"
-      aria-label="Preview actions"
-    >
-      @if (motion.available()) {
+      <div
+        class="preview-action-bar action-bar absolute bottom-[14px] left-1/2 z-10 flex h-[52px] -translate-x-1/2 items-center gap-1 rounded-[var(--pro-glass-radius-bar)] border-[0.5px] border-[color:var(--pro-glass-border)] bg-[color:var(--pro-glass-bg)] px-2 [backdrop-filter:var(--pro-glass-blur)]"
+        role="toolbar"
+        aria-label="Preview actions"
+      >
+        @if (motion.available()) {
+          <mui-action-button
+            class="[&_button]:min-h-11 [&_button]:min-w-14"
+            icon="play-circle"
+            [label]="motion.label()"
+            [title]="'Play ' + motion.noun()"
+            orientation="stacked"
+            [selected]="motion.playing()"
+            (pressed)="motion.toggle()"
+          />
+        }
         <mui-action-button
           class="[&_button]:min-h-11 [&_button]:min-w-14"
-          icon="play-circle"
-          [label]="motion.label()"
-          [title]="'Play ' + motion.noun()"
+          icon="flag"
+          label="Flag"
+          [disabled]="!!sidecarLoadError()"
           orientation="stacked"
-          [selected]="motion.playing()"
-          (pressed)="motion.toggle()"
+          [selected]="null"
+          [ariaExpanded]="flagOpen()"
+          ariaControls="preview-flag-popover"
+          (pressed)="flagOpen.set(!flagOpen())"
         />
-      }
-      <mui-action-button
-        class="[&_button]:min-h-11 [&_button]:min-w-14"
-        icon="flag"
-        label="Flag"
-        [disabled]="!!sidecarLoadError()"
-        orientation="stacked"
-        [selected]="null"
-        [ariaExpanded]="flagOpen()"
-        ariaControls="preview-flag-popover"
-        (pressed)="flagOpen.set(!flagOpen())"
-      />
-      <mui-action-button
-        class="[&_button]:min-h-11 [&_button]:min-w-14"
-        icon="edit"
-        label="Edit"
-        [disabled]="!!sidecarLoadError()"
-        orientation="stacked"
-        [selected]="null"
-        (pressed)="edit()"
-      />
-      <mui-action-button
-        class="[&_button]:min-h-11 [&_button]:min-w-14"
-        icon="info"
-        label="Info"
-        orientation="stacked"
-        [selected]="infoOpen()"
-        (pressed)="toggleInfo()"
-      />
-    </div>
-
-    @if (flagOpen()) {
-      <div
-        id="preview-flag-popover"
-        class="flag-popover absolute bottom-[74px] left-1/2 z-[11] -translate-x-1/2 rounded-[var(--pro-glass-radius-bar)] border-[0.5px] border-[color:var(--pro-glass-border)] bg-[color:var(--pro-glass-bg)] px-3 py-2 [backdrop-filter:var(--pro-glass-blur)]"
-      >
-        <mui-rating-flags
-          variant="pills"
-          [rating]="flagPopoverRating()"
-          (ratingChange)="onFlagPopoverRatingChange($event)"
-          [flag]="flagPopoverFlag()"
-          (flagChange)="onFlagPopoverFlagChange($event)"
-          [disabled]="flagPopoverDisabled()"
+        <mui-action-button
+          class="[&_button]:min-h-11 [&_button]:min-w-14"
+          icon="edit"
+          label="Edit"
+          [disabled]="!!sidecarLoadError()"
+          orientation="stacked"
+          [selected]="null"
+          (pressed)="edit()"
+        />
+        <mui-action-button
+          class="[&_button]:min-h-11 [&_button]:min-w-14"
+          icon="info"
+          label="Info"
+          orientation="stacked"
+          [selected]="infoOpen()"
+          (pressed)="toggleInfo()"
         />
       </div>
+
+      @if (flagOpen()) {
+        <div
+          id="preview-flag-popover"
+          class="flag-popover absolute bottom-[74px] left-1/2 z-[11] -translate-x-1/2 rounded-[var(--pro-glass-radius-bar)] border-[0.5px] border-[color:var(--pro-glass-border)] bg-[color:var(--pro-glass-bg)] px-3 py-2 [backdrop-filter:var(--pro-glass-blur)]"
+        >
+          <mui-rating-flags
+            variant="pills"
+            [rating]="flagPopoverRating()"
+            (ratingChange)="onFlagPopoverRatingChange($event)"
+            [flag]="flagPopoverFlag()"
+            (flagChange)="onFlagPopoverFlagChange($event)"
+            [disabled]="flagPopoverDisabled()"
+          />
+        </div>
+      }
     }
   </div>
 

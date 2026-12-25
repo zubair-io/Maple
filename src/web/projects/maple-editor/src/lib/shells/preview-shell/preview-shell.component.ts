@@ -47,6 +47,9 @@ import {
   editRouteCommands,
 } from '../../addressing/route-address';
 import { previewKeyAction } from './preview-shell-keyboard';
+import { PREVIEW_SCREEN } from './preview-screen';
+import { ViewerChrome } from './viewer-chrome';
+import { ViewerBarComponent } from '../../components/viewer-bar/viewer-bar.component';
 import { FilmstripComponent } from '../../components/filmstrip/filmstrip.component';
 import { STORAGE_KEYS, TypedStorage } from '@maple-ui/util';
 import { PREVIEW_VIDEO_ACCESS } from './preview-video-access';
@@ -67,6 +70,7 @@ const SWIPE_THRESHOLD_PX = 40;
     InfoPanelComponent,
     MuiSheetShellComponent,
     FilmstripComponent,
+    ViewerBarComponent,
   ],
   templateUrl: './preview-shell.component.html',
   styleUrl: './preview-shell.component.scss',
@@ -80,6 +84,8 @@ export class PreviewShellComponent implements OnDestroy {
   private layoutService = inject(LayoutService);
   private videoAccess = inject(PREVIEW_VIDEO_ACCESS);
   readonly motion = new PreviewMotionClip(this.state.focusedAsset, this.videoAccess);
+
+  protected readonly bar = inject(PREVIEW_SCREEN) === 'bar';
 
   readonly thumbUrl = signal<string | undefined>(undefined);
   readonly previewUrl = signal<string | undefined>(undefined);
@@ -106,6 +112,10 @@ export class PreviewShellComponent implements OnDestroy {
    * a sheet covering the photo on every Preview open is the wrong default
    * for the surface whose whole purpose is showing the photo). */
   readonly infoOpen = signal(this.initialInfoOpen());
+
+  protected readonly viewer = this.bar
+    ? new ViewerChrome({ infoOpen: this.infoOpen, close: () => this.goBack() })
+    : null;
 
   /** Pointer position at the last `pointerdown` on `.preview-image-wrap`,
    * used to classify the matching `pointerup` as a horizontal swipe. */
@@ -172,7 +182,7 @@ export class PreviewShellComponent implements OnDestroy {
     // toggle at a steady width, and it deliberately does not write through to
     // storage: crossing a breakpoint is not the user expressing a preference.
     effect(() => {
-      this.infoOpen.set(this.isTabletPlus() ? this.persistedInfoOpen() : false);
+      this.infoOpen.set(this.isTabletPlus() && !this.bar ? this.persistedInfoOpen() : false);
     });
     // If focused on an fs: asset, canonicalise the route to its slug:relPath address
     // as soon as registeredFolders are available.
@@ -228,9 +238,10 @@ export class PreviewShellComponent implements OnDestroy {
 
   /** `infoOpen`'s seed value, read once at construction. Tablet+ reads the
    * persisted preference (defaulting open); below the tablet breakpoint the
-   * phone sheet always starts closed and the preference is never consulted. */
+   * phone sheet always starts closed and the preference is never consulted.
+   * Under the viewer bar the photo has the whole screen until Info is asked for. */
   private initialInfoOpen(): boolean {
-    return this.layoutService.layout() === 'phone' ? false : this.persistedInfoOpen();
+    return this.bar || this.layoutService.layout() === 'phone' ? false : this.persistedInfoOpen();
   }
 
   /** Info button toggle handler. Writes through to the persisted preference
@@ -243,9 +254,14 @@ export class PreviewShellComponent implements OnDestroy {
 
   setInfoOpen(open: boolean): void {
     this.infoOpen.set(open);
-    if (this.isTabletPlus()) {
+    if (this.isTabletPlus() && !this.bar) {
       TypedStorage.set(STORAGE_KEYS.PREVIEW_INFO_OPEN, open);
     }
+  }
+
+  protected open(id: AssetId): void {
+    this.state.selectAsset(id);
+    void this.router.navigate(viewRouteCommands(id), { queryParamsHandling: 'preserve' });
   }
 
   // ── Prev/next navigation (swipe + arrow keys) ────────────────────────────
@@ -271,12 +287,13 @@ export class PreviewShellComponent implements OnDestroy {
   // fallow-ignore-next-line complexity
   onKeydown(e: KeyboardEvent): void {
     // Focused controls own their keys; photo tiles retain Preview paging (#4034).
+    if (this.viewer?.handleKey(e)) return;
     const target = e.target as HTMLElement;
     if (
       target instanceof HTMLInputElement ||
       target instanceof HTMLTextAreaElement ||
       (target instanceof HTMLButtonElement &&
-        !target.closest('editor-filmstrip maple-asset-thumb')) ||
+        !target.closest('editor-filmstrip maple-asset-thumb, app-viewer-bar')) ||
       target instanceof HTMLSelectElement ||
       target.isContentEditable
     )
@@ -354,6 +371,7 @@ export class PreviewShellComponent implements OnDestroy {
     this.clearSwipe();
     const dx = e.clientX - start.x;
     const dy = e.clientY - start.y;
+    this.viewer?.release(dx, dy);
     if (Math.abs(dx) <= SWIPE_THRESHOLD_PX || Math.abs(dx) <= Math.abs(dy)) return;
     if (dx > 0) {
       this.goPrev();

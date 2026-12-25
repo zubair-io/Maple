@@ -16,6 +16,7 @@ import { Component, signal } from '@angular/core';
 import { of } from 'rxjs';
 import { InfoPanelComponent } from './info-panel.component';
 import { provideInfoPanelExtension } from './info-panel-extension';
+import { LibraryCache } from '../state/library-cache.service';
 import { LibraryStateService } from '../state/library-state.service';
 import { ExifReaderService } from '../addressing/exif-reader.service';
 import { HOSTED_INFO_EXIF_ENABLED } from './hosted-info-exif';
@@ -78,6 +79,7 @@ function makeFixture(
       ...(opts.hostedExif
         ? [
             { provide: HOSTED_INFO_EXIF_ENABLED, useValue: true },
+            { provide: LibraryCache, useValue: { fileHandles: new Map() } },
             {
               provide: ExifReaderService,
               useValue: { parse: vi.fn().mockResolvedValue(opts.hostedExif) },

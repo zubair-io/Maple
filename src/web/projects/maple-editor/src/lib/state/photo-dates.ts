@@ -1,6 +1,6 @@
 import type { Asset } from '../models/asset';
 
-const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 const MONTHS = [
   'January',
   'February',
@@ -38,6 +38,11 @@ const parts = (day: string): [number, number, number] => {
   return [year, month, date];
 };
 
+const weekdayOf = (day: string): string => {
+  const [year, month, date] = parts(day);
+  return WEEKDAYS[new Date(Date.UTC(year, month - 1, date)).getUTCDay()];
+};
+
 const short = (day: string): string => {
   const [, month, date] = parts(day);
   return `${date} ${MONTHS[month - 1].slice(0, 3)}`;
@@ -45,9 +50,17 @@ const short = (day: string): string => {
 
 /** "sat 7" and "March", for a day's place beside its photos. */
 export function dayGutter(day: string): { name: string; month: string } {
-  const [year, month, date] = parts(day);
-  const weekday = WEEKDAYS[new Date(Date.UTC(year, month - 1, date)).getUTCDay()];
-  return { name: `${weekday} ${date}`, month: MONTHS[month - 1] };
+  const [, month, date] = parts(day);
+  return {
+    name: `${weekdayOf(day).slice(0, 3).toLowerCase()} ${date}`,
+    month: MONTHS[month - 1],
+  };
+}
+
+/** "Saturday 7 March", for one photo's own day. */
+export function longDay(day: string): string {
+  const [, month, date] = parts(day);
+  return `${weekdayOf(day)} ${date} ${MONTHS[month - 1]}`;
 }
 
 /** `7–8 Mar`, with years only when the two days fall in different ones. */

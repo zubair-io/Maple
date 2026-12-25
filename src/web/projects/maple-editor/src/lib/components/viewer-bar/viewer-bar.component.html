@@ -1,0 +1,48 @@
+<button type="button" class="close" title="Close  Esc" aria-label="Close" (click)="close.emit()">
+  <mui-icon name="x" size="sm" />
+</button>
+<div class="bar">
+  <div class="meta">
+    <h1 data-testid="preview-filename">{{ name() }}</h1>
+    <button
+      type="button"
+      class="camera"
+      title="Info  I"
+      [attr.aria-label]="'Info, ' + caption()"
+      [attr.aria-pressed]="infoOpen()"
+      (click)="info.emit()"
+    >
+      {{ caption() }}
+    </button>
+  </div>
+  @if (photos().length > 1) {
+    <nav #strip class="strip" aria-label="Photos in this folder" (wheel)="scroll($event)">
+      @for (photo of photos(); track photo.id) {
+        <button
+          type="button"
+          [attr.aria-label]="photo.filename"
+          [attr.aria-current]="photo.id === id() ? 'true' : null"
+          (click)="openPhoto.emit(photo.id)"
+        >
+          <app-viewer-frame [asset]="photo" />
+        </button>
+      }
+    </nav>
+  }
+  <div class="actions">
+    <div class="stars" role="group" [attr.aria-label]="'Rating, ' + rating() + ' of 5'">
+      @for (star of stars; track star) {
+        <button
+          type="button"
+          [disabled]="locked()"
+          [attr.aria-label]="star === 1 ? '1 star' : star + ' stars'"
+          [attr.aria-pressed]="star <= rating()"
+          (click)="rate.emit(star === rating() ? 0 : star)"
+        >
+          <mui-icon name="star-filled" size="sm" />
+        </button>
+      }
+    </div>
+    <button type="button" class="edit" [disabled]="locked()" (click)="edit.emit()">Edit</button>
+  </div>
+</div>

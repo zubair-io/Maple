@@ -13,6 +13,7 @@ import {
   UiStallLogService,
   provideFolderScreen,
   provideHostedWorkspace,
+  provideViewerBar,
   rememberRustGridChoice,
 } from '@maple-editor';
 import { routes } from './app.routes';
@@ -29,6 +30,7 @@ export const appConfig: ApplicationConfig = {
     provideHttpClient(withFetch()),
     provideHostedWorkspace(),
     provideFolderScreen(),
+    provideViewerBar(),
     provideServiceWorker('ngsw-worker.js', {
       enabled: !isDevMode() && !window.location.pathname.startsWith('/connect/google-drive'),
       registrationStrategy: 'registerWhenStable:30000',
