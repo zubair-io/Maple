@@ -24,7 +24,7 @@ struct RailEditorChrome: View {
       let layout = RailEditorLayout(size: geometry.size)
       ZStack {
         #if os(iOS)
-          StatusBarFade()
+          if geometry.safeAreaInsets.top > 0 { StatusBarFade() }
         #endif
         // A hidden panel shows no value, so the photo does.
         if isFolded { EditorValueHUD(state: state) }
