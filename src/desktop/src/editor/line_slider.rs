@@ -64,6 +64,8 @@ pub(super) fn readout(control: Control, value: f32) -> String {
     let unit = match control {
         Control::Exposure => " EV",
         Control::Temperature => " K",
+        Control::PerspectiveRotate => "\u{b0}",
+        Control::PerspectiveScale => "%",
         _ => "",
     };
     format!(
@@ -73,7 +75,11 @@ pub(super) fn readout(control: Control, value: f32) -> String {
 }
 
 pub(super) fn signed(value: f32, step: f32, both_ways: bool) -> String {
-    let decimals = if step < 1.0 { 2 } else { 0 };
+    let decimals = match step {
+        step if step >= 1.0 => 0,
+        step if step >= 0.1 => 1,
+        _ => 2,
+    };
     let plain = format!("{value:.decimals$}");
     if plain.trim_start_matches('-').parse() == Ok(0.0) {
         format!("{:.decimals$}", 0.0)
@@ -96,5 +102,7 @@ mod tests {
         assert_eq!(readout(Control::Shadows, -18.0), "-18");
         assert_eq!(readout(Control::Temperature, 7050.0), "7050 K");
         assert_eq!(readout(Control::SharpenAmount, 40.0), "40");
+        assert_eq!(readout(Control::PerspectiveRotate, -2.3), "-2.3\u{b0}");
+        assert_eq!(readout(Control::PerspectiveScale, 110.0), "110%");
     }
 }
