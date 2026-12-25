@@ -247,6 +247,33 @@ describe('RailEditorShellComponent', () => {
     expect(dialog.componentInstance.visible()).toBe(true);
   });
 
+  it.each([
+    ['the open tool', () => press('Light'), 'Light'],
+    ['another tool', () => press('Color'), 'Color'],
+    ['Crop', () => press('Crop'), 'Crop'],
+    ['Presets', () => pick('More tools', 'Presets'), 'Presets'],
+    ['a number key', () => key('2'), 'Color'],
+  ])('closes Info when %s is picked', (_, choose, heading) => {
+    open();
+    pick('More', 'Info');
+    expect(panel().hidden).toBe(true);
+    choose();
+    expect(fixture.nativeElement.querySelector('app-info-panel')).toBeNull();
+    expect(panel().hidden).toBe(false);
+    expect(title()).toBe(heading);
+  });
+
+  it('brings a hidden panel back for a tool picked from the keyboard', () => {
+    open();
+    press('Hide adjustments');
+    key('2');
+    expect(panel().hidden).toBe(false);
+    expect(title()).toBe('Color');
+    pick('More', 'Scopes');
+    key('1');
+    expect(title()).toBe('Light');
+  });
+
   it('hides everything on Space and steps back out with Escape', () => {
     const host = open();
     const leave = vi.spyOn(fixture.componentInstance, 'goBack').mockResolvedValue(undefined);
@@ -277,6 +304,19 @@ describe('RailEditorShellComponent', () => {
     expect(reset()).toBeNull();
   });
 
+  it('offers no Color reset for curves without points', () => {
+    open();
+    press('Color');
+    const reset = () => panel().querySelector('[aria-label="Reset Color adjustments"]');
+    modelFor(ASSET_ID).update((model) => ({ ...model, temperature: 5150, tint: 12 }));
+    fixture.detectChanges();
+    expect(reset()).toBeNull();
+    const colorCurveHueVsSat = { points: [[0.5, 0.7]] as [number, number][] };
+    modelFor(ASSET_ID).update((model) => ({ ...model, colorCurveHueVsSat }));
+    fixture.detectChanges();
+    expect(reset()).not.toBeNull();
+  });
+
   it("does not call the camera's own white balance a change", () => {
     open();
     const color = () => button('Color');
@@ -287,6 +327,21 @@ describe('RailEditorShellComponent', () => {
     modelFor(ASSET_ID).update((model) => ({ ...model, wbSource: 'Manual' }));
     fixture.detectChanges();
     expect(color().classList).toContain('changed');
+  });
+
+  it('keeps the ruler on the slider its drag started on', () => {
+    open({ compact: true });
+    const bar = fixture.debugElement.query(
+      (node) => node.nativeElement?.localName === 'mui-drag-bar',
+    );
+    const state = TestBed.inject(EditorStateService);
+    bar.triggerEventHandler('dragStart');
+    key('2');
+    bar.triggerEventHandler('valueChange', 1);
+    expect(modelFor(ASSET_ID)().exposure).toBe(1);
+    expect(modelFor(ASSET_ID)().temperature).toBe(defaultAdjustmentModel().temperature);
+    bar.triggerEventHandler('dragEnd');
+    expect(state.gestureActive()).toBe(false);
   });
 
   it('gives a small screen one ruler and a name for each slider', () => {

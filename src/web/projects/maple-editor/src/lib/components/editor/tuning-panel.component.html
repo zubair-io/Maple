@@ -126,22 +126,22 @@
             </button>
           }
         </div>
-        <div class="ruler" [class.changed]="changed(picked())">
-          <output>{{ chipReadout(picked()) }}</output>
+        <div class="ruler" [class.changed]="changed(ruled())">
+          <output>{{ chipReadout(ruled()) }}</output>
           <mui-drag-bar
             look="tape"
             resetBy="host"
             testId="editor-ruler"
-            [label]="labelFor(picked())"
-            [displayValue]="chipReadout(picked())"
-            [value]="valueFor(picked())"
-            [min]="minFor(picked())"
-            [max]="maxFor(picked())"
-            [defaultValue]="defaultFor(picked())"
-            (dragStart)="onSliderDragStart(picked())"
-            (dragEnd)="onSliderDragEnd(picked())"
-            (valueChange)="onSliderChange(picked(), $event)"
-            (resetRequest)="onSliderReset(picked())"
+            [label]="labelFor(ruled())"
+            [displayValue]="chipReadout(ruled())"
+            [value]="valueFor(ruled())"
+            [min]="minFor(ruled())"
+            [max]="maxFor(ruled())"
+            [defaultValue]="defaultFor(ruled())"
+            (dragStart)="onSliderDragStart(ruled())"
+            (dragEnd)="onSliderDragEnd(ruled())"
+            (valueChange)="onSliderChange(ruled(), $event)"
+            (resetRequest)="onSliderReset(ruled())"
             (feedback)="onSliderFeedback($event)"
           />
         </div>

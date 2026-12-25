@@ -61,27 +61,36 @@ export class RailEditorShellComponent extends EditorShellComponent {
 
   /** Pressing the open group again hides the panel. */
   protected openGroup(group: ToolGroup): void {
-    const holding = HOLDS_PANEL.has(this.activeTool());
-    const same = group === this.activeGroup() && this.surface() === null && !holding;
-    this.folded.set(same && !this.folded());
-    if (same) return;
-    this.closeSurface();
-    if (holding) this.armSliders(group);
+    const open =
+      group === this.activeGroup() &&
+      this.surface() === null &&
+      !this.panelHeld() &&
+      !this.covered();
+    if (open) this.folded.set(true);
     else this.onGroupChange(group);
   }
 
-  protected openTool(tool: ToolId): void {
-    this.folded.set(false);
-    this.closeSurface();
-    this.onToolChange(tool);
+  /** The rail, the number keys and the command menu all arm tools through
+   * these two, so whatever is armed always comes into view. */
+  override onGroupChange(group: ToolGroup): void {
+    if (this.panelHeld()) {
+      this.armSliders(group);
+      return;
+    }
+    this.showPanel();
+    super.onGroupChange(group);
+  }
+
+  override onToolChange(tool: ToolId): void {
+    this.showPanel();
+    super.onToolChange(tool);
   }
 
   protected openSurface(surface: TuningSurface): void {
-    const reopen = this.surface() !== surface || this.folded();
-    if (HOLDS_PANEL.has(this.activeTool())) this.armSliders('light');
-    this.closeSurface();
+    const reopen = this.surface() !== surface || this.covered();
+    if (this.panelHeld()) this.armSliders('light');
+    this.showPanel();
     this[SURFACES[surface]].set(reopen);
-    this.folded.set(false);
   }
 
   protected closeSurface(): void {
@@ -126,6 +135,20 @@ export class RailEditorShellComponent extends EditorShellComponent {
     const open = [this.menuOpen, this.quiet, this.infoOpen].find((state) => state());
     open?.set(false);
     return open !== undefined;
+  }
+
+  private panelHeld(): boolean {
+    return HOLDS_PANEL.has(this.activeTool());
+  }
+
+  private covered(): boolean {
+    return this.folded() || this.infoOpen();
+  }
+
+  private showPanel(): void {
+    this.folded.set(false);
+    this.infoOpen.set(false);
+    this.closeSurface();
   }
 
   private armSliders(group: ToolGroup): void {
