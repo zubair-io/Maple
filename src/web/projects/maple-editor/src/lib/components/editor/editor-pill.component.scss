@@ -121,3 +121,21 @@ button {
     display: none;
   }
 }
+
+/* Dragging a slider leaves only the histogram. */
+:host-context(.dragging) {
+  .pill {
+    background: none;
+    box-shadow: none;
+    backdrop-filter: none;
+  }
+
+  .pill > :not(.graph),
+  .close {
+    visibility: hidden;
+  }
+
+  .graph {
+    display: inline-flex;
+  }
+}
