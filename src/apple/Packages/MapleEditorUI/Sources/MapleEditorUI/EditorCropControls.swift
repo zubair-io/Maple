@@ -11,6 +11,7 @@ import SwiftUI
 
 public struct EditorCropControls: View {
   @Bindable var state: EditorState
+  @Environment(\.editorArrangement) private var arrangement
 
   public init(state: EditorState) {
     self.state = state
@@ -30,6 +31,7 @@ public struct EditorCropControls: View {
       angleRange: Self.straightenRange,
       canReset: canReset,
       idPrefix: "editor-crop",
+      background: arrangement == .rail ? .clear : MuiTokens.bg,
       onSelectPreset: { id in
         if let aspect = CropAspectId(rawValue: id) { selectAspect(aspect) }
       },

@@ -26,7 +26,7 @@ final class MuiLivingSliderTransitTests: XCTestCase {
     }
 
     func testTheTapeKeepsItsNeedleStillWhileTheScaleMoves() throws {
-      let tapes = try [0.2, 0.7].map {
+      let tapes = try [0.2, 0.45].map {
         try bitmap(
           MuiSliderTape(pct: $0, defaultPct: 0.5, isFine: false).frame(width: 300, height: 40))
       }

@@ -24,6 +24,7 @@ public struct MuiCropToolbar: View {
   let canReset: Bool
   /// Namespaces the accessibility identifiers for the host.
   let idPrefix: String
+  let background: Color
   let onSelectPreset: (String) -> Void
   let onStraightenEnded: () -> Void
   let onReset: () -> Void
@@ -32,6 +33,7 @@ public struct MuiCropToolbar: View {
   public init(
     presets: [Preset], selectedPresetId: String, angle: Binding<Double>,
     angleRange: ClosedRange<Double> = -45...45, canReset: Bool, idPrefix: String = "crop",
+    background: Color = MuiTokens.bg,
     onSelectPreset: @escaping (String) -> Void, onStraightenEnded: @escaping () -> Void = {},
     onReset: @escaping () -> Void, onDone: @escaping () -> Void
   ) {
@@ -41,6 +43,7 @@ public struct MuiCropToolbar: View {
     self.angleRange = angleRange
     self.canReset = canReset
     self.idPrefix = idPrefix
+    self.background = background
     self.onSelectPreset = onSelectPreset
     self.onStraightenEnded = onStraightenEnded
     self.onReset = onReset
@@ -65,7 +68,7 @@ public struct MuiCropToolbar: View {
     .padding(.horizontal, MuiTokens.spacingMd)
     .padding(.vertical, Self.chipSpacing)
     .frame(maxWidth: .infinity)
-    .background(MuiTokens.bg)
+    .background(background)
     .accessibilityElement(children: .contain)
     .accessibilityIdentifier("\(idPrefix)-toolbar")
   }

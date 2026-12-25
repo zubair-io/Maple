@@ -23,46 +23,15 @@ struct WhiteBalanceControls: View {
 
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
-      HStack(spacing: 8) {
-        Picker("White balance", selection: presetSelection) {
-          ForEach(WhiteBalancePreset.allCases, id: \.self) { preset in
-            Text(preset.rawValue).tag(preset)
-              .disabled(
-                (preset == .auto && !state.session.asset.isRaw)
-                  || (preset == .asShot
-                    && (state.session.asShotCCT == nil || state.session.asShotTint == nil))
-              )
-          }
+      ViewThatFits(in: .horizontal) {
+        HStack(spacing: 8) {
+          presetPicker
+          Spacer(minLength: 4)
+          actions
         }
-        .pickerStyle(.menu)
-        .frame(minHeight: 34)
-        .disabled(state.autoInProgress || state.session.showingOriginal)
-        .accessibilityIdentifier("editor-wb-preset")
-
-        Spacer(minLength: 4)
-
-        MuiButton(
-          label: picker.isArmed ? "Cancel pick" : "Pick WB",
-          variant: .ghost,
-          leadingIcon: "eyedropper",
-          disabled: !state.session.asset.isRaw || state.session.showingOriginal
-            || state.autoInProgress
-        ) {
-          if picker.isArmed {
-            picker.cancel()
-          } else {
-            state.arm(tool: .temp)
-            picker.arm()
-          }
-        }
-        .accessibilityLabel(picker.isArmed ? "Cancel pick" : "Pick white balance")
-        .accessibilityIdentifier("editor-wb-eyedropper")
-
-        if state.session.asShotCCT != nil, state.session.asShotTint != nil {
-          MuiButton(label: "As Shot", variant: .ghost) { picker.resetToAsShot() }
-            .disabled(state.autoInProgress || state.session.showingOriginal)
-            .accessibilityLabel("Reset white balance to as-shot")
-            .accessibilityIdentifier("editor-as-shot-wb")
+        VStack(alignment: .leading, spacing: 4) {
+          presetPicker
+          HStack(spacing: 8) { actions }
         }
       }
       Text(picker.provenance)
@@ -82,5 +51,48 @@ struct WhiteBalanceControls: View {
     }
     .onDisappear { presetTask?.cancel() }
     .onChange(of: ObjectIdentifier(state.session)) { _, _ in presetTask?.cancel() }
+  }
+
+  private var presetPicker: some View {
+    Picker("White balance", selection: presetSelection) {
+      ForEach(WhiteBalancePreset.allCases, id: \.self) { preset in
+        Text(preset.rawValue).tag(preset)
+          .disabled(
+            (preset == .auto && !state.session.asset.isRaw)
+              || (preset == .asShot
+                && (state.session.asShotCCT == nil || state.session.asShotTint == nil))
+          )
+      }
+    }
+    .pickerStyle(.menu)
+    .frame(minHeight: 34)
+    .disabled(state.autoInProgress || state.session.showingOriginal)
+    .accessibilityIdentifier("editor-wb-preset")
+  }
+
+  @ViewBuilder private var actions: some View {
+    MuiButton(
+      label: picker.isArmed ? "Cancel pick" : "Pick WB",
+      variant: .ghost,
+      leadingIcon: "eyedropper",
+      disabled: !state.session.asset.isRaw || state.session.showingOriginal
+        || state.autoInProgress
+    ) {
+      if picker.isArmed {
+        picker.cancel()
+      } else {
+        state.arm(tool: .temp)
+        picker.arm()
+      }
+    }
+    .accessibilityLabel(picker.isArmed ? "Cancel pick" : "Pick white balance")
+    .accessibilityIdentifier("editor-wb-eyedropper")
+
+    if state.session.asShotCCT != nil, state.session.asShotTint != nil {
+      MuiButton(label: "As Shot", variant: .ghost) { picker.resetToAsShot() }
+        .disabled(state.autoInProgress || state.session.showingOriginal)
+        .accessibilityLabel("Reset white balance to as-shot")
+        .accessibilityIdentifier("editor-as-shot-wb")
+    }
   }
 }
