@@ -1,12 +1,12 @@
 {
   "backend": "xctest-macos",
   "command": "swift test --package-path src/apple/Packages/MapleCore --filter SidecarTransactionContract",
-  "corpus_hash": "blake3:dcdb1230cf7d461926b5d928741d851715216120e43271b8721818e8b0d01f82",
+  "corpus_hash": "blake3:1a7a95027727fa04b89381b85233ae5834d62f7e7c41a48dd78572c67c73a257",
   "executed_cases": 9,
   "expected_cases": 9,
   "failed_cases": 0,
-  "git_sha": "b9e24877e78e7b90e697c57cd97e5cce5d4c9ed5",
-  "recorded_at": "2026-12-03T16:25:55Z",
+  "git_sha": "719ee73bc0f169ce0d53e895e2e3a08c7095065c",
+  "recorded_at": "2026-12-25T09:14:20Z",
   "skipped_cases": 0,
   "source": "sidecar_contract_apple"
 }
