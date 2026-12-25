@@ -335,11 +335,12 @@ public final class EditSession {
   // MARK: Undo / redo
   public let workflow = EditorWorkflowState()
 
-  /// Storage only — the ring behaviour (`canUndo`/`canRedo`, `beginEdit`,
-  /// `undo`, `redo`, `resetToOriginal`, `undoStackCap`) lives in
-  /// `EditSession+UndoRedo.swift`. Internal rather than private so that
-  /// sibling file can reach them.
-  @ObservationIgnored var transactions = EditTransactionRing()
+  /// Storage only — the ring behaviour lives in `EditSession+UndoRedo.swift`.
+  /// Internal rather than private so that sibling file can reach it.
+  @ObservationIgnored var transactions = EditTransactionRing() {
+    didSet { historySteps.update(from: transactions) }
+  }
+  let historySteps = EditHistorySteps()
   /// The most recently recorded, undone, or redone transaction.
   public internal(set) var lastCommittedTransaction: EditTransaction?
   /// Speaks every committed / undone / redone transaction (tests inject a recorder).
@@ -561,6 +562,8 @@ public final class EditSession {
   }
 
   deinit {
-    for task in [sidecarErrorTask, sidecarReconciliationTask, importedAuto.request] { task?.cancel() }
+    for task in [sidecarErrorTask, sidecarReconciliationTask, importedAuto.request] {
+      task?.cancel()
+    }
   }
 }

@@ -57,6 +57,35 @@ final class EditHistoryEventTests: XCTestCase {
     XCTAssertEqual(Set(atOnce), [.auto, .paste, .preset, .reset, .variant])
   }
 
+  func testAViewShowingOnlyUndoAndRedoHearsEachStep() {
+    let session = EditSession(
+      asset: AssetRef(displayName: "t.dng", hintExtension: "dng") { Data() },
+      model: .default, culling: CullingState())
+    func isHeard(_ step: () -> Void) -> Bool {
+      let heard = expectation(description: "The history step is observed")
+      withObservationTracking {
+        _ = (session.canUndo, session.canRedo)
+      } onChange: {
+        heard.fulfill()
+      }
+      step()
+      return XCTWaiter.wait(for: [heard], timeout: 0) == .completed
+    }
+
+    XCTAssertTrue(
+      isHeard {
+        session.beginEdit(kind: .crop, description: "Straighten")
+        session.model.crop.angle = 7.9
+        session.endEdit()
+      })
+    XCTAssertTrue(session.canUndo)
+    XCTAssertTrue(isHeard { session.undo() })
+    XCTAssertFalse(session.canUndo)
+    XCTAssertTrue(session.canRedo)
+    XCTAssertTrue(isHeard { session.redo() })
+    XCTAssertFalse(session.canRedo)
+  }
+
   func testASessionReportsEachStepOfItsHistory() {
     let session = EditSession.preview()
     session.hasLoadedSidecar = true

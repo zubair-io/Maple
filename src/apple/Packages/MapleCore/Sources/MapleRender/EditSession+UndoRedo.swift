@@ -17,6 +17,7 @@
 // FIFO drop off the bottom, and a symmetric cap on the redo side.
 
 import Foundation
+import Observation
 
 extension EditSession {
   /// Ring-buffer cap on the undo/redo stacks. S5 Editor (#625) bounds
@@ -29,12 +30,12 @@ extension EditSession {
   /// moved the model (it will become one at the next boundary).
   public var canUndo: Bool {
     guard !workflow.isBusy else { return false }
-    if !transactions.undoStack.isEmpty { return true }
+    if historySteps.hasUndo { return true }
     guard let pending = transactions.pending else { return false }
     return pending.before != model
   }
 
-  public var canRedo: Bool { !workflow.isBusy && !transactions.redoStack.isEmpty }
+  public var canRedo: Bool { !workflow.isBusy && historySteps.hasRedo }
 
   /// Open a transaction before a user gesture or discrete edit. Closes
   /// any transaction still open (recording it if it changed anything) so
@@ -159,4 +160,18 @@ struct EditTransactionRing {
   var nextID: UInt64 = 0
   /// Bitmap rasters only these snapshots still reference (#5122).
   var rasters = HistoryRasters()
+}
+
+/// Whether the ring holds entries, observed: a view that reads nothing but
+/// `canUndo` still hears the first edit. Written only when an answer changes.
+@Observable
+@MainActor
+final class EditHistorySteps {
+  private(set) var hasUndo = false
+  private(set) var hasRedo = false
+
+  func update(from ring: EditTransactionRing) {
+    if hasUndo == ring.undoStack.isEmpty { hasUndo.toggle() }
+    if hasRedo == ring.redoStack.isEmpty { hasRedo.toggle() }
+  }
 }
