@@ -1,7 +1,12 @@
 //! The Film group: the film look picker, as a row of category
 //! tabs over that category's looks, with None to take the look off. Picking is one undo
 //! step; the Strength slider below it only shows while a look is on.
-use gpui::{accesskit::Role, div, prelude::*, px, AnyElement, Context, FontWeight, SharedString};
+use gpui::{
+    accesskit::{Action, Role},
+    div,
+    prelude::*,
+    px, AnyElement, Context, FontWeight, SharedString,
+};
 use raw_core::{
     film_catalog::{FilmCategory, FilmLookEntry, FILM_CATALOG},
     types::adjustment::AdjustmentModel,
@@ -62,6 +67,13 @@ impl Editor {
 }
 
 impl Browser {
+    fn pick_film_look(&mut self, id: &str, cx: &mut Context<Self>) {
+        if let Some(editor) = self.editor.as_mut() {
+            editor.set_film_look(id);
+            cx.notify();
+        }
+    }
+
     pub(super) fn film_section(&self, cx: &mut Context<Self>) -> Option<AnyElement> {
         let editor = self.editor.as_ref()?;
         let applied = editor.film_look()?.to_owned();
@@ -105,6 +117,7 @@ impl Browser {
             + 1;
         let rows = none.chain(looks).enumerate().map(|(position, (id, name))| {
             let selected = id == applied;
+            let browser = cx.entity().downgrade();
             div()
                 .id(SharedString::from(format!(
                     "editor-film-look-{}",
@@ -129,12 +142,12 @@ impl Browser {
                 })
                 .when(!selected, |row| row.text_color(theme.ink_muted))
                 .child(name)
-                .on_click(cx.listener(move |this, _, _, cx| {
-                    if let Some(editor) = this.editor.as_mut() {
-                        editor.set_film_look(id);
-                        cx.notify();
-                    }
-                }))
+                // A screen reader's click is otherwise a press at the row's place on
+                // screen, which misses a row scrolled out of the panel.
+                .on_a11y_action(Action::Click, move |_, _, cx| {
+                    let _ = browser.update(cx, |this, cx| this.pick_film_look(id, cx));
+                })
+                .on_click(cx.listener(move |this, _, _, cx| this.pick_film_look(id, cx)))
         });
         Some(
             div()

@@ -129,8 +129,8 @@ starts Maple with `DISPLAY` unset. `wayland_smoke.py` follows Maple's own xdg
 toplevel and requires an acknowledged configuration and a committed content
 buffer. With `--accessibility` it then runs `accessibility_smoke.py` over the
 AT-SPI bus: it opens a staged RAW, sets Exposure through the slider's Value,
-waits for the XMP autosave, presses Undo, picks Film → Kodak Portra 400 and
-waits for `photo:FilmLook` in the sidecar, then checks the original RAW bytes are
+waits for the XMP autosave, presses Undo, picks More → Film → Kodak Portra 400
+and waits for `photo:FilmLook` in the sidecar, then checks the original RAW bytes are
 unchanged. It needs dbus-python and runs inside `dbus-run-session`.
 
 Each package then runs `install_smoke.py` in a clean `ubuntu:24.04` container
