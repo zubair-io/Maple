@@ -27,6 +27,8 @@ differences.
   at the middle of the track.
 - **Gradient track:** the capsule is filled with the stops the host gives. Without stops it runs
   from the track colour to the highlighted track colour.
+- **Line** (Web, `look="line"`): Transit's slider. A 2 px track, filled in `--transit-changed` from
+  the default to the value, with a readout in the same colour and no gradient or thumb ring.
 - **Drag bar** and **vertical drag bar** (Apple): the ruler styles, described in
   [drag-bar.md](drag-bar.md). They have no label row and no thumb.
 
@@ -83,7 +85,7 @@ The four track and text colours are a palette a host can replace. The editor pas
   - `onCommit` and `onEditingChanged`
 - Web (`mui-living-slider`):
   - Inputs: `label`, `value` (two-way), `min`, `max`, `bipolar`, `defaultValue`, `gradient` (a
-    CSS gradient), `displayValue`, `resetBy`, `disabled`, `ariaLabel`
+    CSS gradient), `displayValue`, `resetBy`, `disabled`, `ariaLabel`, `look` (`capsule` or `line`)
   - Outputs: `dragStart`, `dragEnd`, `feedback`, `resetRequest`
 
 Without `displayValue` the readout follows the range: whole numbers for a range wider than 10

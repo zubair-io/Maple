@@ -6,6 +6,7 @@ import {
   openDisposableHostedEditor,
   sha256File,
 } from '../support/production-editor-actions';
+import { runEditorAction } from '../support/editor-rail';
 
 test('Hosted editor chrome, metadata, export, and Back are complete actions', async ({
   page,
@@ -18,11 +19,8 @@ test('Hosted editor chrome, metadata, export, and Back are complete actions', as
   );
   await expect(page.locator('editor-image-canvas canvas[data-gpu-live]')).toBeVisible();
 
-  const reset = page.getByTestId('editor-shell-reset');
   const beforeAfter = page.getByTestId('editor-shell-before-after');
-  const info = page.getByTestId('editor-shell-info');
-  const exportButton = page.getByTestId('editor-shell-export');
-  await expect(reset).toBeEnabled();
+  const more = page.getByTestId('editor-shell-more');
   await expect(page.getByTestId('editor-shell-auto')).toBeEnabled();
   await expect(page.getByTestId('editor-shell-undo')).toBeDisabled();
 
@@ -30,7 +28,7 @@ test('Hosted editor chrome, metadata, export, and Back are complete actions', as
   await exposure.focus();
   await exposure.press('ArrowRight');
   await expect(exposure).not.toHaveAttribute('aria-valuenow', '0');
-  await reset.click();
+  await runEditorAction(page, 'Reset photo');
   await expect(exposure).toHaveAttribute('aria-valuenow', '0');
   await expect
     .poll(async () => {
@@ -58,9 +56,7 @@ test('Hosted editor chrome, metadata, export, and Back are complete actions', as
   await expect(beforeAfter).toHaveAttribute('aria-pressed', 'false');
   await expect(divider).toHaveCount(0);
 
-  await expect(info).toHaveAttribute('aria-pressed', 'false');
-  await info.click();
-  await expect(info).toHaveAttribute('aria-pressed', 'true');
+  await runEditorAction(page, 'Info');
   const infoPanel = page.getByTestId('info-panel');
   await expect(infoPanel).toBeVisible();
   await page.getByRole('button', { name: 'Pick', exact: true }).click();
@@ -75,10 +71,10 @@ test('Hosted editor chrome, metadata, export, and Back are complete actions', as
   await keyword.fill('audit');
   await keyword.press('Enter');
   await expect(infoPanel.getByRole('button', { name: 'Remove audit' })).toBeVisible();
-  await info.click();
+  await runEditorAction(page, 'Info');
   await expect(infoPanel).toHaveCount(0);
 
-  await exportButton.click();
+  await runEditorAction(page, 'Export');
   const dialog = page.getByRole('dialog', { name: 'Export image' });
   await expect(dialog).toBeVisible();
   await expect(dialog).toBeFocused();
@@ -97,16 +93,16 @@ test('Hosted editor chrome, metadata, export, and Back are complete actions', as
   await expect(dialog).toContainText(/Exported test_0006\.(?:jpg|jpeg)/i);
   await dialog.getByRole('button', { name: 'Done' }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(exportButton).toBeFocused();
+  await expect(more).toBeFocused();
 
-  await exportButton.click();
+  await runEditorAction(page, 'Export');
   await expect(dialog).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(page).toHaveURL(/\/edit\//);
-  await expect(exportButton).toBeFocused();
+  await expect(more).toBeFocused();
 
-  await page.getByRole('button', { name: 'Back to Library' }).click();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(page).toHaveURL(/\/view\//);
   await expect(page.getByRole('button', { name: 'Edit', exact: true })).toBeVisible();
   expect(await sha256File(rawPath)).toBe(originalHash);

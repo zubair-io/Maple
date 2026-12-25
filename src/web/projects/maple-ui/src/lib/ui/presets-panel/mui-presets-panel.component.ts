@@ -29,6 +29,8 @@ export interface MuiPresetItem {
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class MuiPresetsPanelComponent {
+  /** Off when the host already names the panel. */
+  readonly showTitle = input<boolean>(true);
   readonly builtIn = input.required<readonly MuiPresetItem[]>();
   readonly saved = input.required<readonly MuiPresetItem[]>();
   readonly loading = input<boolean>(false);

@@ -72,7 +72,8 @@ matching token, kept as they were in the editor:
   - `onSave`, `onApply` and `onDelete`, the last two given the preset's `id`
 - Web (`mui-presets-panel`):
   - Inputs: `builtIn` and `saved`, each a list of items with an `id`, a `name` and a `summary`;
-    `loading`, `draftName` (two-way), `canSave`, `saveHint`, `errorText`, and `testId`, the
+    `loading`, `draftName` (two-way), `canSave`, `saveHint`, `errorText`,
+    `showTitle` (on by default; off when the host already names the panel), and `testId`, the
     panel's identifier
   - Outputs: `saveRequested`, and `applied` and `deleted`, each given the preset's `id`
 

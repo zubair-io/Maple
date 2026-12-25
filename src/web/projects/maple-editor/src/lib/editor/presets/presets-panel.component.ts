@@ -18,6 +18,7 @@ import {
   OnInit,
   computed,
   inject,
+  input,
   output,
   signal,
 } from '@angular/core';
@@ -40,6 +41,7 @@ export class PresetsPanelComponent implements OnInit {
   protected readonly presets = inject(PresetsService);
   protected readonly state = inject(EditorStateService);
 
+  readonly showTitle = input<boolean>(true);
   /** Fires after a preset was applied so the host can close the sheet. */
   readonly applied = output<void>();
 

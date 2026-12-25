@@ -10,6 +10,7 @@ import {
   highlightsChronology,
   type HighlightTick,
 } from './support/highlights-performance';
+import { openEditorTool } from './support/editor-rail';
 
 const SPEC_TARGET_MS = 16;
 const SPEC_HARD_LIMIT_MS = 50;
@@ -62,7 +63,7 @@ async function openEditor(page: Page, route: Route): Promise<{ slider: Locator; 
   await page.goto('/');
   await page.locator('input[type="file"]').first().setInputFiles(FIXTURE);
   await page.waitForURL(/\/edit\//, { timeout: SETTLE_TIMEOUT_MS });
-  await page.getByRole('button', { name: 'Light', exact: true }).click();
+  await openEditorTool(page, 'Light');
   const slider = page.getByRole('slider', { name: 'Highlights', exact: true });
   await expect(slider).toBeVisible({ timeout: SETTLE_TIMEOUT_MS });
   const canvas = page.locator(route.canvas);

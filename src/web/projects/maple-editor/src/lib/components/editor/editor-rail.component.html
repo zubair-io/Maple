@@ -1,0 +1,37 @@
+<div class="rail" role="toolbar" aria-label="Editor tools" data-testid="editor-tool-dock">
+  @for (tool of main(); track tool.id) {
+    <button
+      type="button"
+      [class.changed]="tool.modified"
+      [attr.aria-label]="tool.label"
+      [attr.aria-pressed]="tool.selected"
+      [attr.data-testid]="tool.testId"
+      (click)="onDockToolSelected(tool.id)"
+    >
+      <maple-icon [name]="tool.icon" [size]="18" />
+      <span>{{ tool.label }}</span>
+    </button>
+  }
+  <span class="more">
+    <button
+      type="button"
+      aria-label="More tools"
+      aria-haspopup="menu"
+      data-testid="editor-rail-more"
+      [class.changed]="extraChanged()"
+      [attr.aria-pressed]="extraOpen()"
+      [attr.aria-expanded]="moreOpen()"
+      (click)="moreOpen.set(!moreOpen())"
+    >
+      <maple-icon name="ellipsis-horizontal" [size]="18" />
+      <span>More</span>
+    </button>
+    <mui-context-menu
+      placement="top"
+      [open]="moreOpen()"
+      [entries]="entries()"
+      (select)="choose($event)"
+      (closeRequested)="moreOpen.set(false)"
+    />
+  </span>
+</div>

@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { openEditorTool } from './support/editor-rail';
 
 // #5146: on a JPEG or PNG the eyedroppers used to arm, click, then surface the decoder's error.
 
@@ -42,7 +43,7 @@ for (const [name, mimeType] of [
     await expect(wb).toBeDisabled();
     await expect(wb).toHaveAttribute('title', REASON);
 
-    await page.getByRole('button', { name: 'Mask', exact: true }).click();
+    await openEditorTool(page, 'Mask');
     await page.getByRole('button', { name: 'Add linear mask', exact: true }).click();
     await page.getByRole('checkbox', { name: /colour range|color range/i }).check();
     const range = page.getByTestId('mask-range-eyedropper');

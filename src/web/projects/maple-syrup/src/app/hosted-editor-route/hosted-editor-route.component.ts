@@ -10,7 +10,7 @@
 
 import { ChangeDetectionStrategy, Component, computed, inject } from '@angular/core';
 import {
-  EditorShellComponent,
+  RailEditorShellComponent,
   ImageExportService,
   LibraryStateService,
   SingleFileXmpService,
@@ -22,7 +22,7 @@ import { MuiToastComponent } from '@maple-ui';
 @Component({
   selector: 'maple-syrup-editor-route',
   standalone: true,
-  imports: [EditorShellComponent, MuiToastComponent],
+  imports: [RailEditorShellComponent, MuiToastComponent],
   templateUrl: './hosted-editor-route.component.html',
   host: { class: 'contents' },
   changeDetection: ChangeDetectionStrategy.OnPush,

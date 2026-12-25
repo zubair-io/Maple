@@ -11,6 +11,7 @@ import {
   renderedPixelSample,
   type RenderedPixelSample,
 } from '../support/rendered-pixels';
+import { runEditorAction } from '../support/editor-rail';
 
 const FILENAME = 'test_0006.DNG';
 
@@ -87,13 +88,7 @@ test('Hosted editor commits Undo/Redo and Auto as visible, bounded, persistent a
   const undonePixels = await stableCanvasSample(canvas);
   expect(renderedPixelDistance(undonePixels, initialPixels)).toBeLessThan(editDistance);
 
-  const undoBox = await undo.boundingBox();
-  expect(undoBox).not.toBeNull();
-  await undo.hover();
-  await page.mouse.move(undoBox!.x + undoBox!.width / 2, undoBox!.y + undoBox!.height / 2);
-  await page.mouse.down();
-  await page.waitForTimeout(550);
-  await page.mouse.up();
+  await runEditorAction(page, 'Redo');
   await expect(exposure).toHaveAttribute('aria-valuenow', String(editedExposure));
   await expect.poll(() => xmpExposure(sidecarPath)).toBe(editedExposure);
   const redonePixels = await stableCanvasSample(canvas);

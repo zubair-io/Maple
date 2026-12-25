@@ -22,37 +22,18 @@ import {
   EDITOR_PARITY_MANIFEST,
   parityPlaceholders,
 } from '../../projects/maple-editor/src/lib/editor/parity/editor-parity';
+import { openEditorTool, runEditorAction } from '../support/editor-rail';
 
 const VIEWPORTS = [
-  { name: 'desktop', width: 1440, height: 900, dockColumn: true },
-  { name: 'tablet', width: 800, height: 1024, dockColumn: true },
-  { name: 'phone', width: 390, height: 844, dockColumn: false },
+  { name: 'desktop', width: 1440, height: 900, sliders: true },
+  { name: 'tablet', width: 800, height: 1024, sliders: true },
+  { name: 'phone', width: 390, height: 844, sliders: false },
 ] as const;
 
 /** Top-bar actions in visible (left → right) order. */
-const TOP_BAR = [
-  'Back to Library',
-  'Commands',
-  'Snapshots and history',
-  'Scopes',
-  'Auto adjust',
-  'Reset all adjustments',
-  'Toggle before/after',
-  'Undo',
-  'Info',
-  'Export',
-] as const;
+const TOP_BAR = ['Auto adjust', 'Undo', 'Toggle before/after', 'More', 'Close'] as const;
 
-const DOCK = [
-  'Light',
-  'Color',
-  'Effects',
-  'Detail',
-  'Crop',
-  'Tone Curve',
-  'Film',
-  'Presets',
-] as const;
+const DOCK = ['Light', 'Color', 'Effects', 'Detail', 'Crop', 'More tools'] as const;
 const GROUPS = ['light', 'color', 'effects', 'detail'] as const;
 
 type Viewport = (typeof VIEWPORTS)[number];
@@ -122,16 +103,8 @@ async function expectNoHorizontalOverflow(page: Page): Promise<void> {
   expect(overflow.scrollWidth, JSON.stringify(overflow)).toBeLessThanOrEqual(overflow.innerWidth);
 }
 
-async function expectInViewport(
-  locator: Locator,
-  label: string,
-  scroll: 'none' | 'into-view' = 'none',
-): Promise<void> {
+async function expectInViewport(locator: Locator, label: string): Promise<void> {
   await expect(locator, label).toBeVisible();
-  // The phone dock is a horizontally scrolling bar; its entries count as
-  // reachable once scrolled into view. Everything else must be on screen
-  // without scrolling.
-  if (scroll === 'into-view') await locator.scrollIntoViewIfNeeded();
   const box = await locator.boundingBox();
   const size = locator.page().viewportSize()!;
   expect(box, `${label} has a box`).not.toBeNull();
@@ -148,15 +121,15 @@ async function expectPrimaryActionsReachable(page: Page): Promise<void> {
     await expectInViewport(page.getByRole('button', { name, exact: true }), name);
   }
   const dock = page.getByRole('toolbar', { name: 'Editor tools' });
-  const scrolls = (await page.locator('pro-tool-dock.dock-host--horizontal').count()) > 0;
   for (const name of DOCK) {
-    await expectInViewport(
-      dock.getByRole('button', { name, exact: true }),
-      `dock ${name}`,
-      scrolls ? 'into-view' : 'none',
-    );
+    await expectInViewport(dock.getByRole('button', { name, exact: true }), `dock ${name}`);
   }
   await expectInViewport(page.getByRole('slider', { name: 'Exposure' }), 'Exposure slider');
+}
+
+/** A phone has one ruler: pick the adjustment it moves by its name first. */
+async function pickSlider(page: Page, name: string, sliders: boolean): Promise<void> {
+  if (!sliders) await page.getByRole('tab', { name: new RegExp(`^${name}`) }).click();
 }
 
 /** Slider tools the manifest says the web card must expose per group. */
@@ -186,7 +159,7 @@ async function tabOrder(page: Page, limit: number): Promise<string[]> {
   // resumes Tab from wherever focus last was, and neither a body click nor a
   // blur reliably rewinds that to the top of the document, so without an
   // anchor the SAME ring reads rotated depending on what ran before.
-  const anchor = TOP_BAR[0];
+  const anchor = 'Undo';
   await page.getByRole('button', { name: anchor, exact: true }).focus();
   const seen: string[] = [anchor];
   for (let i = 0; i < limit; i++) {
@@ -225,34 +198,31 @@ for (const viewport of VIEWPORTS) {
         );
         await page.setViewportSize(viewport);
       }
-      if (!viewport.dockColumn) {
+      if (!viewport.sliders) {
         const card = await page.locator('[data-editor-region="tool-controls"]').boundingBox();
-        const dock = await page.locator('[data-editor-region="tools"]').boundingBox();
+        const dock = await page.getByRole('toolbar', { name: 'Editor tools' }).boundingBox();
         expect(card, 'phone adjustment card has a box').not.toBeNull();
         expect(dock, 'phone tool dock has a box').not.toBeNull();
         expect(card!.y + card!.height, 'phone card clears the dock').toBeLessThanOrEqual(
-          dock!.y - 4,
+          dock!.y + 0.5,
         );
         await page.evaluate(() =>
           document.documentElement.style.setProperty('--safe-area-inset-top', '24px'),
         );
-        const back = await page.getByRole('button', { name: 'Back to Library' }).boundingBox();
+        const back = await page.getByRole('button', { name: 'Close', exact: true }).boundingBox();
         expect(back!.y, 'phone header clears the top safe area').toBeGreaterThanOrEqual(24);
         await page.evaluate(() =>
           document.documentElement.style.removeProperty('--safe-area-inset-top'),
         );
       }
       // Panels open inside the viewport too.
-      await page.getByRole('button', { name: 'Scopes', exact: true }).click();
+      await runEditorAction(page, 'Scopes');
       await expectInViewport(page.getByRole('region', { name: 'Scopes' }), 'scopes panel');
       await expectNoHorizontalOverflow(page);
-      await page.getByRole('button', { name: 'Scopes', exact: true }).click();
-      await page.getByRole('button', { name: 'Info', exact: true }).click();
+      await runEditorAction(page, 'Info');
       const inspector = page.locator('[data-editor-region="inspector"]');
       await expect(inspector).toBeVisible();
       await expectNoHorizontalOverflow(page);
-      const dockClass = await page.locator('pro-tool-dock').getAttribute('class');
-      expect(dockClass?.includes('dock-host--horizontal')).toBe(!viewport.dockColumn);
       await recordGate(page, testInfo, viewport, 'pointer');
     });
 
@@ -278,15 +248,13 @@ for (const viewport of VIEWPORTS) {
         topBar.every((i) => i >= 0),
         JSON.stringify(order),
       ).toBe(true);
-      // Tools then controls on tablet/desktop (dock column beside the card);
-      // controls then tools on phone (card stacked above the bottom dock).
+      // The panel sits before the rail at every width: left of it on desktop,
+      // above it on tablet and phone.
       const light = indexOf(order, 'Light');
       const exposure = indexOf(order, 'Exposure');
       expect(light, JSON.stringify(order)).toBeGreaterThanOrEqual(0);
       expect(exposure, JSON.stringify(order)).toBeGreaterThanOrEqual(0);
-      expect(viewport.dockColumn ? light < exposure : exposure < light, JSON.stringify(order)).toBe(
-        true,
-      );
+      expect(exposure, JSON.stringify(order)).toBeLessThan(light);
       // Disabled placeholders never take focus. Which tools ARE placeholders
       // comes from the manifest, not a hard-coded list — a tool that ships
       // (Mask, #1541) leaves the manifest and must then be reachable.
@@ -313,12 +281,13 @@ for (const viewport of VIEWPORTS) {
       // Every slider the manifest promises per group is exposed by name.
       for (const group of GROUPS) {
         const label = group[0].toUpperCase() + group.slice(1);
-        await dock.getByRole('button', { name: label, exact: true }).click();
+        await openEditorTool(page, label);
         await expect(dock.getByRole('button', { name: label, exact: true })).toHaveAttribute(
           'aria-pressed',
           'true',
         );
         for (const name of manifestSliders(group)) {
+          await pickSlider(page, name, viewport.sliders);
           const slider = page.getByRole('slider', { name, exact: true });
           await expect(slider, `${group}/${name}`).toBeVisible();
           await expect(slider).toHaveAttribute('aria-valuemin', /.+/);
@@ -338,6 +307,7 @@ for (const viewport of VIEWPORTS) {
       }
       // Change and reset a value by name.
       await dock.getByRole('button', { name: 'Color', exact: true }).click();
+      await pickSlider(page, 'Tint', viewport.sliders);
       const tint = page.getByRole('slider', { name: 'Tint', exact: true });
       const initial = await tint.getAttribute('aria-valuenow');
       await tint.focus();
@@ -353,7 +323,7 @@ for (const viewport of VIEWPORTS) {
       await expect(compare).toHaveAttribute('aria-pressed', 'false');
       // Export — Escape closes the modal, and only the modal (the router
       // lets an open dialog own the key rather than leaving the editor).
-      await page.getByRole('button', { name: 'Export', exact: true }).click();
+      await runEditorAction(page, 'Export');
       await expect(page.getByRole('dialog')).toBeVisible();
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -361,7 +331,7 @@ for (const viewport of VIEWPORTS) {
       // Navigate: Back returns to the Preview for this image; Edit re-enters,
       // with the armed group (Color, above) still armed — so the sliders that
       // come back are that group's, not Light's.
-      await page.getByRole('button', { name: 'Back to Library', exact: true }).click();
+      await page.getByRole('button', { name: 'Close', exact: true }).click();
       await expect(page).toHaveURL(/\/view\//);
       for (const name of ['Close', '3 stars', 'Edit']) {
         await expectInViewport(page.getByRole('button', { name, exact: true }), `Preview ${name}`);
@@ -382,12 +352,11 @@ for (const viewport of VIEWPORTS) {
       await page.emulateMedia({ reducedMotion: 'reduce' });
       await openEditor(page);
       await expectPrimaryActionsReachable(page);
-      const scopes = page.getByRole('button', { name: 'Scopes', exact: true });
-      await scopes.click();
+      await runEditorAction(page, 'Scopes');
       await expect(page.getByRole('region', { name: 'Scopes' })).toBeVisible();
-      await scopes.click();
+      await runEditorAction(page, 'Scopes');
       await expect(page.getByRole('region', { name: 'Scopes' })).toHaveCount(0);
-      await page.getByRole('button', { name: 'Info', exact: true }).click();
+      await runEditorAction(page, 'Info');
       await expect(page.locator('[data-editor-region="inspector"]')).toBeVisible();
       await expectNoHorizontalOverflow(page);
       await recordGate(page, testInfo, viewport, 'reduced-motion');
@@ -405,7 +374,7 @@ async function zoomedPage(browser: Browser, viewport: Viewport, baseURL: string)
   return context.newPage();
 }
 
-for (const viewport of VIEWPORTS.filter((v) => v.dockColumn)) {
+for (const viewport of VIEWPORTS.filter((v) => v.sliders)) {
   test(`200% browser zoom: every primary action still reachable — ${viewport.name}`, async ({
     browser,
   }, testInfo) => {
@@ -414,7 +383,7 @@ for (const viewport of VIEWPORTS.filter((v) => v.dockColumn)) {
     try {
       await openEditor(page);
       await expectPrimaryActionsReachable(page);
-      await page.getByRole('button', { name: 'Info', exact: true }).click();
+      await runEditorAction(page, 'Info');
       await expect(page.locator('[data-editor-region="inspector"]')).toBeVisible();
       await expectNoHorizontalOverflow(page);
       await recordGate(
@@ -445,6 +414,7 @@ test('touch: tools and compare by tap — phone', async ({ browser }, testInfo) 
     const box = (await color.boundingBox())!;
     await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
     await expect(color).toHaveAttribute('aria-pressed', 'true');
+    await pickSlider(page, 'Tint', false);
     await expect(page.getByRole('slider', { name: 'Tint', exact: true })).toBeVisible();
     const compare = page.getByRole('button', { name: 'Toggle before/after', exact: true });
     const cbox = (await compare.boundingBox())!;

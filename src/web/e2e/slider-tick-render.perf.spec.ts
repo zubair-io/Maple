@@ -1,6 +1,7 @@
 import { test, expect, type Page, type Worker as PWWorker } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { openEditorTool } from './support/editor-rail';
 
 // slider-tick-render.perf.spec.ts — REAL web slider-tick perf benchmark (#1939).
 //
@@ -181,7 +182,7 @@ async function driveExposure(page: Page, worker: PWWorker): Promise<number[]> {
   // Short timeouts so an undrivable editor UI throws (→ skip) rather than hangs.
   // `exact` — the panel also contains a "Reset Light adjustments" button, which
   // a substring match resolves to as well (a strict-mode violation).
-  await page.getByRole('button', { name: 'Light', exact: true }).click({ timeout: 10_000 });
+  await openEditorTool(page, 'Light');
   const exposure = page.getByRole('slider', { name: /exposure/i });
   await expect(exposure).toBeVisible({ timeout: 10_000 });
   await exposure.focus();

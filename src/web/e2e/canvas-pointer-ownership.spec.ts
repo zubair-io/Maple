@@ -99,7 +99,7 @@ function drawnWidth(page: Page): Promise<number | undefined> {
 function exposure(page: Page): Promise<number | undefined> {
   return page.evaluate(() => {
     const ng = (window as unknown as { ng: { getComponent(el: Element): unknown } }).ng;
-    const shell = ng.getComponent(document.querySelector('editor-shell')!) as {
+    const shell = ng.getComponent(document.querySelector('rail-editor-shell')!) as {
       editorState: { currentAdjustment(): { exposure: number } | null };
     };
     return shell.editorState.currentAdjustment()?.exposure;
