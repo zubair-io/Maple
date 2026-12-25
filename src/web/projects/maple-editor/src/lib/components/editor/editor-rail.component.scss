@@ -51,7 +51,8 @@ button {
     content: '';
   }
 
-  &[aria-pressed='true'] {
+  &[aria-pressed='true'],
+  &[aria-pressed='true']:not(:disabled):hover {
     color: var(--transit-ink-1);
     font-weight: 700;
 

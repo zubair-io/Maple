@@ -99,19 +99,21 @@
       @if (compact() && setupOpen()) {
         <ng-container [ngTemplateOutlet]="setup" />
       } @else if (compact()) {
-        <div class="names" role="tablist" aria-label="Adjustments">
-          @for (tool of slidersFor(activeGroup()); track tool) {
-            <button
-              type="button"
-              role="tab"
-              [class.changed]="changed(tool)"
-              [attr.aria-selected]="tool === picked()"
-              (click)="toolChange.emit(tool)"
-            >
-              <span>{{ labelFor(tool) }}</span>
-              <small>{{ chipReadout(tool) }}</small>
-            </button>
-          }
+        <div class="adjustments">
+          <div class="names" role="tablist" aria-label="Adjustments">
+            @for (tool of slidersFor(activeGroup()); track tool) {
+              <button
+                type="button"
+                role="tab"
+                [class.changed]="changed(tool)"
+                [attr.aria-selected]="tool === picked()"
+                (click)="toolChange.emit(tool)"
+              >
+                <span>{{ labelFor(tool) }}</span>
+                <small>{{ chipReadout(tool) }}</small>
+              </button>
+            }
+          </div>
           @if (groupChanged()) {
             <button
               type="button"
