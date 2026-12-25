@@ -30,6 +30,7 @@ impl Session {
         }
         AdjustmentModel {
             crop: self.document.model.crop,
+            lens_frame: self.document.model.lens_frame,
             ..self.opened.clone()
         }
     }

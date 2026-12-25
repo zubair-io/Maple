@@ -47,6 +47,7 @@ pub const SUBJECT_EXTRA_ATTRIBUTES: &[&str] = &[
     "crs:WhiteBalance",
     "papp:WbScaleVersion",
     "papp:RetouchFrameVersion",
+    "papp:LensFrameVersion",
     "papp:InpaintRemovals",
     "papp:LensProfile",
     "papp:LocalAdjustments",

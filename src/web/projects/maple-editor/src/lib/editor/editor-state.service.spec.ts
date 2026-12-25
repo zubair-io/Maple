@@ -12,7 +12,11 @@ import { makeLibraryStub, type LibraryStub } from './editor-state.test-helpers';
 import { LibraryStateService } from '../state/library-state.service';
 import { RawPipelineService } from '../raw-pipeline/raw-pipeline.service';
 import { ALL_TOOLS, TOOLS_IN_GROUP, defaultDisplayValue, groupOf, isWired } from './tool-model';
-import { defaultGeneratedAdjustmentModel, type AdjustmentModel } from '../models/adjustment-model';
+import {
+  defaultAdjustmentModel,
+  defaultGeneratedAdjustmentModel,
+  type AdjustmentModel,
+} from '../models/adjustment-model';
 import type { AutoAdjustPatch } from '../raw-pipeline/raw-pipeline.types';
 
 // Fake RawPipelineService — returns a configurable auto-adjust patch.
@@ -422,6 +426,16 @@ describe('EditorStateService', () => {
       expect(after.whiteBalancePreset).toBe('As Shot');
       expect(after.profile).toBe('Auto');
       expect(after.crop).toEqual(dirtyCrop);
+    });
+
+    it('keeps the framing a kept crop was drawn on, and only then (#6836)', () => {
+      dirty();
+      lib.updateAdjustment(ID, { lensFrameLegacy: true });
+      svc.resetAll();
+      expect(lib.adjustmentFor(ID)().lensFrameLegacy).toBe(true);
+      lib.updateAdjustment(ID, { crop: defaultAdjustmentModel().crop });
+      svc.resetAll();
+      expect(lib.adjustmentFor(ID)().lensFrameLegacy).toBe(false);
     });
 
     it('handles defaults and unbound images on resetAll', () => {

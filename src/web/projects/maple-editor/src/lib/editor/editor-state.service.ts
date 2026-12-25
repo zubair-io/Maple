@@ -38,6 +38,7 @@ import {
   type AdjustmentModel,
   type BlackWhiteMode,
   defaultAdjustmentModel,
+  isIdentityCrop,
 } from '../models/adjustment-model';
 import { buildApplyPatch, type Preset } from './presets/preset-model';
 import { manualAdjustmentPatch, sampleWhiteBalanceInto } from './editor-state.wb-sample';
@@ -499,10 +500,12 @@ export class EditorStateService {
   resetAll(): boolean {
     if (this.workflowBusy()) return false;
     const id = this.imageId();
-    if (id == null || this.currentAdjustment() == null) return false;
+    const current = this.currentAdjustment();
+    if (id == null || current == null) return false;
 
     const patch: Partial<AdjustmentModel> = { ...defaultAdjustmentModel() };
     delete patch.crop;
+    patch.lensFrameLegacy = current.lensFrameLegacy && !isIdentityCrop(current.crop);
 
     const asShot = this.library.asShotWbFor(id);
     patch.temperature = asShot?.temperature ?? patch.temperature;

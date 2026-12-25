@@ -1,11 +1,12 @@
 //! Content-addressed process cache. Hosts persist imported bytes and reload
 //! them before opening a sidecar; no proprietary profile pack is bundled.
 
-use super::{LensProfile, Resolution};
+use super::{Fill, LensProfile, Resolution};
 use crate::{
     cancel::CancelToken,
     pipeline::pano::opcode_apply::{scale_active_area, LensCorrectionScales},
     pipeline::pano::opcodes::ActiveAreaRect,
+    types::adjustment::LensFrame,
     AdjustmentModel, Image, RawImage,
 };
 use std::{
@@ -240,11 +241,45 @@ fn apply_for_raw_window(
         image,
         &resolution.calibration,
         scaled,
-        scales,
+        (scales, fill_for(raw, model, &resolution, area)),
         (origin, full_dims),
         cancel,
     )
     .map_err(crate::Error::Pipeline)
+}
+
+fn fill_for(
+    raw: &RawImage,
+    model: &AdjustmentModel,
+    resolution: &Resolution,
+    area: ActiveAreaRect,
+) -> Fill {
+    match model.lens_frame {
+        LensFrame::Recorded => Fill::NONE,
+        LensFrame::Filled => Fill::for_frame(
+            &resolution.calibration,
+            area,
+            raw.crop_rect,
+            LensCorrectionScales::from_model(model),
+        ),
+    }
+}
+
+/// Whether [`LensFrame::Filled`] and [`LensFrame::Recorded`] frame `raw` differently.
+pub fn zooms_to_fill(raw: &RawImage, model: &AdjustmentModel) -> bool {
+    if !super::applies(raw, model) {
+        return false;
+    }
+    let area = raw
+        .lens_metadata
+        .active_area
+        .unwrap_or(ActiveAreaRect::full(raw.width, raw.height));
+    let filled = AdjustmentModel {
+        lens_frame: LensFrame::Filled,
+        ..model.clone()
+    };
+    matches!(super::auto::resolve_for_model(raw, &filled), Ok(Some(resolution))
+        if fill_for(raw, &filled, &resolution, area) != Fill::NONE)
 }
 
 /// Maximum source-pixel displacement in demosaiced pixels at `divisor` for the
@@ -266,7 +301,11 @@ pub fn reach_for_raw(raw: &RawImage, model: &AdjustmentModel, divisor: u32) -> u
         .active_area
         .unwrap_or(ActiveAreaRect::full(raw.width, raw.height));
     let scaled = scale_active_area(area, 1.0 / qd as f32, raw.width / qd, raw.height / qd);
-    super::reach_px(&resolution.calibration, scaled, scales)
+    super::reach_px(
+        &resolution.calibration,
+        scaled,
+        (scales, fill_for(raw, model, &resolution, area)),
+    )
 }
 
 impl Resolution {

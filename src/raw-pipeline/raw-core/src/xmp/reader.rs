@@ -54,6 +54,7 @@ pub(super) fn parse_events<'a>(
     // (every render read it that way); a document with no `papp:` namespace
     // (Lightroom) is expressed over the upright image.
     let mut retouch_stamp: Option<RetouchFrame> = None;
+    let mut lens_stamp: Option<LensFrame> = None;
     // Persisted authoring records are never current development attributes.
     // Their scoped namespace must not reclassify foreign WB as legacy Maple.
     let mut workflow_depth = 0usize;
@@ -128,6 +129,7 @@ pub(super) fn parse_events<'a>(
                         &mut papp_seen,
                         &mut stamp,
                         &mut retouch_stamp,
+                        &mut lens_stamp,
                     )?;
                 }
             }
@@ -165,6 +167,7 @@ pub(super) fn parse_events<'a>(
                         &mut papp_seen,
                         &mut stamp,
                         &mut retouch_stamp,
+                        &mut lens_stamp,
                     )?;
                 }
             }
@@ -214,6 +217,7 @@ pub(super) fn parse_events<'a>(
         } else {
             RetouchFrame::Upright
         });
+    model.lens_frame = lens_stamp.unwrap_or_else(|| LensFrame::unstamped(&model, papp_seen));
     let unstamped_is_v1 = papp_seen && (model.temperature_seen || model.tint_seen);
     // Unstamped, non-Maple (or WB-less) documents are V5 (#1894): an
     // ACR/Lightroom-authored crs:Tint is expressed in ACR's own convention,

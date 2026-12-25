@@ -65,6 +65,18 @@ private constructor(
                 }
             }
         }
+        /** The masks, spots or crop were placed before Maple stamped the framing (#6836). */
+        val legacyLensFrame by lazy {
+            when (attributes[XmpLensFrame.KEY]) {
+                null ->
+                    pappPresent &&
+                        (XmpLensFrame.placesEdits(attributes::get) ||
+                            children.values.flatten().any { (child, _) ->
+                                LIST_ENTRY.containsMatchIn(xml.substring(child.start, child.end + 1))
+                            })
+                else -> attributes[XmpLensFrame.KEY] == "1"
+            }
+        }
         /**
          * raw-core reads the source's repair list as upright without a frame stamp, because
          * the source carries no Maple markup (Lightroom). Any save adds Maple markup, so it must
@@ -73,7 +85,7 @@ private constructor(
         val unstampedUprightRepairs by lazy {
             !pappPresent &&
                 children.getValue(ChildFamily.Repairs).any { (child, _) ->
-                    REPAIR_ENTRY.containsMatchIn(xml.substring(child.start, child.end + 1))
+                    LIST_ENTRY.containsMatchIn(xml.substring(child.start, child.end + 1))
                 }
         }
     }
@@ -235,6 +247,16 @@ private constructor(
         return source.attributes[name]
     }
 
+    /** The framing stamp a save writes; a crop lifted while cropping must not change the framing. */
+    private fun lensFrame(): String? {
+        val placed =
+            XmpLensFrame.placesEdits(::attribute) ||
+                ChildFamily.entries.any { family ->
+                    (childTexts(family) + edits[family]?.appended.orEmpty()).any(LIST_ENTRY::containsMatchIn)
+                }
+        return if (source.legacyLensFrame) "1" else "2".takeIf { placed }
+    }
+
     fun serialize(): String {
         val tags = source.tags
         val profile =
@@ -255,6 +277,7 @@ private constructor(
                 mapOf(
                     "papp:Profile" to profile,
                     "papp:WbScaleVersion" to wbScale,
+                    XmpLensFrame.KEY to lensFrame(),
                     "crs:HasSettings" to "True",
                     "crs:Version" to (attribute("crs:Version") ?: "11.0"),
                     "crs:ProcessVersion" to (attribute("crs:ProcessVersion") ?: "11.0"),
@@ -344,8 +367,8 @@ private constructor(
         private const val LEGACY_MASKS = "papp:LocalAdjustments"
         /** The repair list's frame stamp (`docs/xmp-canonical-format.md` § "Repair spots"). */
         private const val RETOUCH_FRAME = "papp:RetouchFrameVersion"
-        /** An entry of a repair list's sequence. */
-        private val REPAIR_ENTRY = Regex("""<(?:[^\s/>:]+:)?li[\s/>]""")
+        /** An entry of a mask or repair list's sequence. */
+        private val LIST_ENTRY = Regex("""<(?:[^\s/>:]+:)?li[\s/>]""")
 
         /** [bindings] as [serialize] leaves them: a local legacy `papp` declaration is rewritten. */
         private fun effectiveBindings(tag: String, bindings: Map<String, String>): Map<String, String> =

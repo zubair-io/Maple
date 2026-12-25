@@ -319,6 +319,7 @@ public enum CapabilityRegistry {
         "defringe_green_hue_hi",
         "capture_sharpening_radius",
         "lens_profile",
+        "lens_frame",
       ],
       integration: [.sidecarContractApple, .gpuChainParityLavapipe],
       qualification: [

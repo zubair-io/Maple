@@ -25,6 +25,7 @@ const RAW_CORE_ONLY_FIELDS: ReadonlySet<string> = new Set([
   'inpaint_removals',
   'mask_rasters',
   'retouch_frame',
+  'lens_frame',
 ]);
 
 /** Web model keys that are not canonical schema fields: the WB preset
@@ -34,6 +35,7 @@ const WEB_ONLY_KEYS: ReadonlySet<string> = new Set([
   'whiteBalancePreset',
   'partialWhiteBalance',
   'retouchFrameLegacy',
+  'lensFrameLegacy',
 ]);
 
 const WEB_COVERING: readonly CapabilityEvidenceSource[] = ['gpu_chain_parity_lavapipe'];

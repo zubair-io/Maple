@@ -435,6 +435,7 @@ const CANONICAL_GOLDEN_DOCUMENT = `<?xpacket begin="\uFEFF" id="W5M0MpCehiHzreSz
       papp:Flag="pick"
       papp:HighlightRecoveryMode="Blend"
       papp:HotPixelSuppression="On"
+      papp:LensFrameVersion="2"
       papp:Profile="Neutral"
       papp:RetouchFrameVersion="2"
       papp:Richness="-37.25"

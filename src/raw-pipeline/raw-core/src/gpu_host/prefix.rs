@@ -64,6 +64,7 @@ prefix_policy! {
         inpaint_removals,
         retouch_spots,
         retouch_frame,
+        lens_frame,
         chroma_prefilter,
         hot_pixel_suppression,
         deep_denoise,

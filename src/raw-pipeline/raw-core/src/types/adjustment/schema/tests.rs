@@ -124,6 +124,7 @@ fn schema_matches_struct() {
         inpaint_removals,
         retouch_spots,
         retouch_frame: _,
+        lens_frame: _,
         tone_curve_mode,
         tone_curve_luma,
         tone_curve_red,

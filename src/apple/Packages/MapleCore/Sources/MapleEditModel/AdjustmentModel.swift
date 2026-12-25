@@ -323,6 +323,11 @@ public struct AdjustmentModel: Codable, Sendable, Equatable, Hashable {
   /// unstamped, and becomes upright when a spot is edited. Never set by authoring.
   public var retouchListIsLegacy: Bool?
 
+  /// `true` (nil otherwise) when the crop, masks or spots were placed on the
+  /// sensor's frame (#6836), before lens-corrected pictures were zoomed to hide
+  /// their stretched edges. The picture keeps that framing until it is reset.
+  public var lensFrameIsLegacy: Bool?
+
   /// DNG-embedded lens corrections (#376) — the master switch plus the
   /// per-family strength of the distortion (`WarpRectilinear`), lateral-CA
   /// (each plane's deviation from the green reference plane) and vignetting
