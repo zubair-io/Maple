@@ -16,6 +16,7 @@ struct RailEditorPanel: View {
   /// The group whose choices, not its sliders, fill a phone's panel.
   @State private var setupGroup: ToolGroup?
   @State private var contentHeight: CGFloat = 0
+  @Environment(\.mapleLayout) private var density
 
   /// Tools without a slider of their own. Those of `subtools` open inside
   /// their group; the others take the whole panel.
@@ -54,6 +55,7 @@ struct RailEditorPanel: View {
         ScrollView(.vertical) {
           content
             .environment(\.editorSliderStyle, .line)
+            .environment(\.mapleLayout, layout.usesRuler ? .phone : density)
             .fixedSize(horizontal: false, vertical: true)
             .onGeometryChange(for: CGFloat.self) {
               $0.size.height
@@ -99,7 +101,8 @@ struct RailEditorPanel: View {
           state.resetGroup(group, includingSubParams: true)
         }
       }
-      headerButton("expand_more", label: "Hide adjustments", id: "editor-panel-hide", action: onFold)
+      headerButton(
+        "expand_more", label: "Hide adjustments", id: "editor-panel-hide", action: onFold)
     }
     .padding(.leading, 18)
     .padding(.trailing, TransitTokens.space[1])
@@ -127,7 +130,8 @@ struct RailEditorPanel: View {
   private var subtoolRow: some View {
     ScrollView(.horizontal, showsIndicators: false) {
       HStack(spacing: 18) {
-        subtoolButton("Basic", isOpen: showsSliders && !showsSetup, id: "basic", action: openSliders)
+        subtoolButton(
+          "Basic", isOpen: showsSliders && !showsSetup, id: "basic", action: openSliders)
         ForEach(subtools, id: \.self) { tool in
           subtoolButton(tool.displayName, isOpen: state.armedTool == tool, id: tool.rawValue) {
             state.arm(tool: tool)

@@ -29,11 +29,13 @@ import XCTest
     func testWhiteBalancePadDragIsOneUndoStep() throws {
       let app = try launchEditor()
       app.openEditorGroup("color")
-      if phone { app.buttons["editor-subtool-setup"].tap() }
+      let setup = app.buttons["editor-subtool-setup"]
+      if setup.waitForExistence(timeout: phone ? 5 : 2) { setup.tap() }
 
       let pad = element(app, "editor-wb-pad")
       XCTAssertTrue(pad.waitForExistence(timeout: 10), "White-balance pad is not reachable")
       XCTAssertEqual(pad.label, "White balance pad")
+      scrollIntoPanel(pad, of: app)
       let initial = try XCTUnwrap(pad.value as? String)
 
       let start = pad.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5))
@@ -89,6 +91,30 @@ import XCTest
         predicate: NSPredicate(format: "exists == 0"))
     }
 
+    func testSwipingUpASliderScrollsThePanelAndDraggingItMovesTheValue() throws {
+      let app = try launchEditor()
+      app.openEditorTool("colorGrade")
+      let slider = element(app, "editor-color-grading-blending")
+      XCTAssertTrue(slider.waitForExistence(timeout: 10))
+      scrollIntoPanel(slider, of: app)
+      let initial = try XCTUnwrap(slider.value as? String)
+
+      let line = slider.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.75))
+      let top = slider.frame.minY
+      line.press(forDuration: 0.05, thenDragTo: line.withOffset(CGVector(dx: 0, dy: -60)))
+      XCTAssertEqual(slider.value as? String, initial, "A swipe up the panel moved the slider")
+      XCTAssertLessThan(slider.frame.minY, top - 20, "The panel did not scroll")
+
+      line.press(forDuration: 0.05, thenDragTo: line.withOffset(CGVector(dx: -60, dy: 0)))
+      waitForChange(of: slider, from: initial)
+      let quick = try shift(of: slider, from: initial)
+
+      let dragged = try XCTUnwrap(slider.value as? String)
+      line.press(forDuration: 0.9, thenDragTo: line.withOffset(CGVector(dx: -60, dy: 0)))
+      waitForChange(of: slider, from: dragged)
+      XCTAssertLessThan(try shift(of: slider, from: dragged), quick / 2, "A hold must drag finely")
+    }
+
     // MARK: - Helpers
 
     private func launchEditor() throws -> XCUIApplication {
@@ -116,6 +142,28 @@ import XCTest
 
     private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
       app.descendants(matching: .any).matching(identifier: identifier).firstMatch
+    }
+
+    private func shift(of slider: XCUIElement, from old: String) throws -> Double {
+      let new = try XCTUnwrap(Double(try XCTUnwrap(slider.value as? String)))
+      return abs(new - (try XCTUnwrap(Double(old))))
+    }
+
+    /// Drags in the panel's margin. A touch still reaches a control some 25 pt
+    /// away, so the drag starts 48 pt above the target.
+    private func scrollIntoPanel(_ target: XCUIElement, of app: XCUIApplication) {
+      let panel = element(app, "editor-adjustments-panel")
+      for _ in 0..<4 where !panel.frame.contains(target.frame) {
+        let start = panel.coordinate(withNormalizedOffset: .zero)
+          .withOffset(
+            CGVector(
+              dx: target.frame.minX - panel.frame.minX - 8,
+              dy: min(target.frame.minY - panel.frame.minY - 48, panel.frame.height * 0.8)))
+        start.press(
+          forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -120)),
+          withVelocity: .slow, thenHoldForDuration: 0.2)
+      }
+      XCTAssertTrue(panel.frame.contains(target.frame), "\(target) stays outside the panel")
     }
 
     private func tapUndo(_ app: XCUIApplication) {

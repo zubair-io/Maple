@@ -252,11 +252,18 @@ public struct MuiLivingSlider: View {
 
         case .line:
           MuiSliderLine(pct: pct, defaultPct: defaultPct, isFocused: focused)
-            .contentShape(Rectangle().inset(by: -12))
-            .gesture(drag(travelLength: max(width - MuiSliderLine.thumb, 1)))
+            .padding(.vertical, 12)
+            .contentShape(Rectangle())
+            .sidewaysDrag(
+              or: drag(travelLength: max(width - MuiSliderLine.thumb, 1))
+                .simultaneously(
+                  with: LongPressGesture(minimumDuration: 0.5).onEnded { _ in enableFineMode() }),
+              onChanged: { move(by: $0, travelLength: max(width - MuiSliderLine.thumb, 1)) },
+              onHold: enableFineMode,
+              onEnded: finish
+            )
             .highPriorityGesture(TapGesture(count: 2).onEnded { reset() })
-            .simultaneousGesture(
-              LongPressGesture(minimumDuration: 0.5).onEnded { _ in enableFineMode() })
+            .padding(.vertical, -12)
 
         case .tape:
           MuiSliderTape(pct: pct, defaultPct: defaultPct, isFine: fineMode)
@@ -329,14 +336,7 @@ public struct MuiLivingSlider: View {
     return DragGesture(minimumDistance: 0)
       .updating($dragging) { _, active, _ in active = true }
       .onChanged { gesture in
-        guard isEnabled else { return }
-        focused = true
-        if dragStart == nil { dragStart = value }
-        lastTranslation = travel(gesture)
-        let delta =
-          (lastTranslation - dragStartTranslation) / travelLength
-          * (range.upperBound - range.lowerBound)
-        update((dragStart ?? value) + delta * (fineMode ? 0.25 : 1))
+        move(by: travel(gesture), travelLength: travelLength)
       }
       .onEnded { gesture in
         if let start = dragStart {
@@ -347,6 +347,16 @@ public struct MuiLivingSlider: View {
         }
         finish()
       }
+  }
+
+  private func move(by translation: CGFloat, travelLength: CGFloat) {
+    guard isEnabled else { return }
+    focused = true
+    if dragStart == nil { dragStart = value }
+    lastTranslation = translation
+    let delta =
+      (translation - dragStartTranslation) / travelLength * (range.upperBound - range.lowerBound)
+    update((dragStart ?? value) + delta * (fineMode ? 0.25 : 1))
   }
 
   private func update(_ proposed: Double) {
