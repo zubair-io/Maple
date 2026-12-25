@@ -89,25 +89,6 @@ editor-rail {
   z-index: 210;
 }
 
-@media (min-width: 760px) and (max-width: 1199px) and (orientation: landscape) {
-  :host {
-    --editor-dock: clamp(248px, 28vw, 300px);
-  }
-
-  :host(.folded) {
-    --editor-dock: 0px;
-  }
-
-  .photo {
-    inset: 66px var(--editor-dock) 78px 0;
-  }
-
-  .info {
-    right: 0;
-    bottom: 78px;
-  }
-}
-
 @media (min-width: 760px) and (orientation: portrait) {
   .info {
     right: 24px;
