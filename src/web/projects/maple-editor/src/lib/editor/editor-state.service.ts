@@ -34,12 +34,8 @@ import type { AssetId } from '../models/asset';
 import { applyAutoInto } from './editor-state.auto';
 import { applyWhiteBalancePresetInto } from './editor-state.wb-preset';
 import type { WhiteBalancePreset } from '../generated/white-balance-presets.generated';
-import {
-  type AdjustmentModel,
-  type BlackWhiteMode,
-  defaultAdjustmentModel,
-  isIdentityCrop,
-} from '../models/adjustment-model';
+import { type AdjustmentModel, type BlackWhiteMode } from '../models/adjustment-model';
+import { resetPatch } from './editor-state.reset';
 import { buildApplyPatch, type Preset } from './presets/preset-model';
 import { manualAdjustmentPatch, sampleWhiteBalanceInto } from './editor-state.wb-sample';
 import {
@@ -503,18 +499,8 @@ export class EditorStateService {
     const current = this.currentAdjustment();
     if (id == null || current == null) return false;
 
-    const patch: Partial<AdjustmentModel> = { ...defaultAdjustmentModel() };
-    delete patch.crop;
-    patch.lensFrameLegacy = current.lensFrameLegacy && !isIdentityCrop(current.crop);
-
-    const asShot = this.library.asShotWbFor(id);
-    patch.temperature = asShot?.temperature ?? patch.temperature;
-    patch.tint = asShot?.tint ?? patch.tint;
-    patch.whiteBalancePreset = 'As Shot';
-    patch.profile = 'Auto';
-
     this.commit('reset', 'Reset all adjustments');
-    this.library.updateAdjustment(id, patch);
+    this.library.updateAdjustment(id, resetPatch(current, this.library.asShotWbFor(id)));
     this.endEdit();
     this.haptic('reset');
     return true;
