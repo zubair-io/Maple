@@ -369,6 +369,7 @@ def inspect(binary):
                         process,
                         "the Undo sidecar autosave",
                     )
+                    click("More tools")
                     click("Film")
                     click(FILM_LOOK[1])
                     wait_for(
