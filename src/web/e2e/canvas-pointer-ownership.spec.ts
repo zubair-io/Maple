@@ -1,4 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
+import { openEditorTool } from './support/editor-rail';
 
 // #5745: each canvas layer keeps the pointer stream it started. The editor
 // shell's scrub used to capture the pointer on its outer wrap, so a pinch at
@@ -226,7 +227,7 @@ test('leaving crop releases the hold', async ({ page }) => {
 for (const tool of ['Mask', 'Heal']) {
   test(`${tool.toLowerCase()} holds the canvas at fit`, async ({ page }) => {
     await openImage(page);
-    await page.getByRole('button', { name: tool, exact: true }).first().click();
+    await openEditorTool(page, tool);
     await expect(page.getByTestId(tool === 'Mask' ? 'mask-panel' : 'retouch-panel')).toBeVisible();
     await ctrlWheelIn(page, await canvasCentre(page));
     expect(await pixelScale(page)).toBe(0);
