@@ -71,7 +71,7 @@ struct PreviewBar: View {
         ],
         startPoint: .bottom, endPoint: .top
       )
-      .ignoresSafeArea(edges: .bottom)
+      .ignoresSafeArea(edges: [.horizontal, .bottom])
       .allowsHitTesting(false)
     }
     .task(id: asset.id) {
