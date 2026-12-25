@@ -40,6 +40,7 @@ struct RailEditorChrome: View {
         .ignoresSafeArea(edges: .bottom)
       }
     }
+    .tint(MuiTokens.primary)
     .animation(.easeOut(duration: 0.16), value: dragged)
     .onChange(of: state.armedTool) { isFolded = false }
   }
