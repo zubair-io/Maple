@@ -66,6 +66,20 @@ final class EditorStateAutoResetTests: EditorTestCase {
     XCTAssertEqual(state.session.model.profile, .neutral)
   }
 
+  /// The sidecar can still carry removals placed on the older framing (#6836).
+  func testResetToFactoryDefaultsKeepsTheOlderLensFramingWithoutACrop() {
+    let session = makeSession()
+    let state = EditorState(session: session)
+    var older = session.model
+    older.exposure = 1
+    older.lensFrameIsLegacy = true
+    session.model = older
+
+    state.resetToFactoryDefaults()
+
+    XCTAssertEqual(state.session.model.lensFrameIsLegacy, true)
+  }
+
   func testResetToFactoryDefaultsFallsBackToNeutralWBWithoutAsShot() {
     let session = makeSession()
     let state = EditorState(session: session)

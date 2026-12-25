@@ -108,7 +108,8 @@ extension EditorState {
     defer { session.endEdit() }
     var m = AdjustmentModel.default
     m.crop = session.model.crop  // preserve crop / rotation
-    m.lensFrameIsLegacy = m.crop.isIdentity ? nil : session.model.lensFrameIsLegacy
+    // The sidecar can hold older removals that the model doesn't list (#6836).
+    m.lensFrameIsLegacy = session.model.lensFrameIsLegacy
     if let cct = session.asShotCCT, let tint = session.asShotTint {
       m.temperature = cct
       m.tint = tint
