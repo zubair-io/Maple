@@ -5,7 +5,8 @@ use crate::app::Browser;
 
 impl Browser {
     pub(crate) fn dismiss(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
-        self.stop_photo_naming(window, cx)
+        self.close_title_menu(cx)
+            || self.stop_photo_naming(window, cx)
             || self.stop_photo_moving(window, cx)
             || self.stop_folder_moving(window, cx)
             || self.stop_batch_rename(window, cx)
@@ -21,5 +22,13 @@ impl Browser {
             || self.stop_presets(window, cx)
             || self.stop_panorama(window, cx)
             || self.stop_inspecting(cx)
+    }
+
+    fn close_title_menu(&mut self, cx: &mut Context<Self>) -> bool {
+        let open = self.title_menu.take().is_some();
+        if open {
+            cx.notify();
+        }
+        open
     }
 }

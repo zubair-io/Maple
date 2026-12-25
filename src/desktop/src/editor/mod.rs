@@ -29,6 +29,7 @@ mod hsl;
 mod lens;
 mod lens_import;
 mod lens_profile;
+mod line_slider;
 pub(crate) mod masks;
 mod more;
 mod panel;
@@ -170,6 +171,8 @@ pub struct Editor {
     pub dragging: Option<Control>,
     /// The slider the arrow keys move.
     pub keyed: Option<Control>,
+    /// The panel is put away, leaving the tool rail.
+    pub(crate) folded: bool,
     pub error: Option<SharedString>,
     /// Leaving failed because the last save didn't reach the sidecar; the editor stays
     /// open to retry, or to leave without saving.
@@ -211,6 +214,7 @@ impl Editor {
             shown: None,
             dragging: None,
             keyed: None,
+            folded: false,
             error: None,
             close_failed: false,
             histogram: None,
@@ -495,7 +499,7 @@ impl Editor {
         true
     }
 
-    /// How many of a group's sliders, and for Light its drawn curves, are edited.
+    /// How many of a group's sliders are edited, with the tone curve's drawn curves.
     pub fn edited_in(&self, group: Group) -> usize {
         self.session().map_or(0, |session| {
             let model = &session.document.model;
@@ -504,7 +508,7 @@ impl Editor {
                 .filter(|control| in_group(**control, group))
                 .filter(|control| control.get(model) != control.spec().default_f32)
                 .count();
-            let curves = (group == Group::Light).then(|| curve::edited_curves(model));
+            let curves = (group == Group::Curve).then(|| curve::edited_curves(model));
             let look = usize::from(group == Group::Film && !model.film_look.is_empty());
             sliders + curves.unwrap_or(0) + look
         })

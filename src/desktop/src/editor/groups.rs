@@ -1,23 +1,14 @@
-//! The panel's groups, which controls each shows, and how a slider value lands on its step.
+//! The tool rail's groups, which controls each shows, and how a slider value lands on its step.
 use maple_sidecar::controls::{Control, Group};
 
-pub const GROUPS: [Group; 5] = [
-    Group::Light,
-    Group::Color,
-    Group::Effects,
-    Group::Detail,
-    Group::Film,
-];
+pub const GROUPS: [Group; 4] = [Group::Light, Group::Color, Group::Effects, Group::Detail];
 
-/// Color holds the HSL mixer, Effects the colour grading and Light the tone curve, so their
-/// edits count there.
+/// Color holds the HSL mixer and Effects the colour grading, so their edits count there.
 pub fn in_group(control: Control, group: Group) -> bool {
     control.group() == group
         || matches!(
             (group, control.group()),
-            (Group::Color, Group::Hsl)
-                | (Group::Effects, Group::Grade)
-                | (Group::Light, Group::Curve)
+            (Group::Color, Group::Hsl) | (Group::Effects, Group::Grade)
         )
 }
 

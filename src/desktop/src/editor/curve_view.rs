@@ -53,14 +53,6 @@ impl Browser {
         let editor = self.editor.as_ref()?;
         let theme = &self.theme;
         let family = editor.curve.family;
-        let header = div()
-            .min_h(px(f32::from(raw_core::transit_tokens::TRANSIT_TARGET)))
-            .flex()
-            .items_center()
-            .text_size(px(11.0))
-            .font_weight(FontWeight::SEMIBOLD)
-            .text_color(theme.ink_muted)
-            .child("Tone Curve");
         let families = [Family::Scene, Family::Display].map(|choice| {
             self.chip(
                 format!("editor-tone-curve-family-{}", choice.id()),
@@ -81,7 +73,6 @@ impl Browser {
             .flex()
             .flex_col()
             .gap(px(space(2)))
-            .child(header)
             .child(row().children(families))
             .when(family == Family::Scene, |body| {
                 body.child(self.mode_row(cx))

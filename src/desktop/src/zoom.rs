@@ -525,8 +525,10 @@ impl Browser {
             raw_core::canvas::ZoomStop::ActualSize => "Actual Size",
         };
         let corner = div().absolute().left(px(8.0));
-        // Preview's bar holds the photo's name at the bottom left.
-        let corner = if self.mode == Mode::Preview {
+        // Preview's bar holds the photo's name at the bottom left, and a narrow editor's
+        // tool rail lies there.
+        let foot_taken = self.mode == Mode::Preview || self.editor_rail_at_foot(window);
+        let corner = if foot_taken {
             corner.top(px(8.0 + crate::title_row::TRAFFIC_LIGHTS_CLEARANCE))
         } else {
             corner.bottom(px(8.0))

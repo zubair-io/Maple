@@ -50,6 +50,12 @@ enum Step {
         by: [f32; 2],
         at: [f32; 2],
     },
+    /// Presses the left button at `from`, drags to `to` and holds it there. The next click
+    /// lets go.
+    Hold {
+        from: [f32; 2],
+        to: [f32; 2],
+    },
     /// Lets the app run this many milliseconds, then waits for it to settle.
     Wait(u64),
     Snap(PathBuf),
@@ -143,6 +149,29 @@ fn play(cx: &mut HeadlessAppContext, window: AnyWindowHandle, step: &Step) -> Re
                 ..Default::default()
             }),
         ),
+        Step::Hold { from, to } => {
+            let modifiers = Modifiers::default();
+            send(
+                cx,
+                window,
+                PlatformInput::MouseDown(MouseDownEvent {
+                    button: MouseButton::Left,
+                    position: point(px(from[0]), px(from[1])),
+                    modifiers,
+                    click_count: 1,
+                    first_mouse: false,
+                }),
+            )?;
+            send(
+                cx,
+                window,
+                PlatformInput::MouseMove(MouseMoveEvent {
+                    position: point(px(to[0]), px(to[1])),
+                    pressed_button: Some(MouseButton::Left),
+                    modifiers,
+                }),
+            )
+        }
         Step::Wait(milliseconds) => {
             let until = Instant::now() + Duration::from_millis(*milliseconds);
             while Instant::now() < until {

@@ -1,31 +1,25 @@
 //! The Mask tool's panel: the layer list, the selected layer's shape controls and its
 //! local sliders.
 use gpui::{
-    accesskit::Role, canvas, div, prelude::*, px, relative, AnyElement, Context, Div, FontWeight,
-    MouseButton, MouseDownEvent, MouseMoveEvent, SharedString, Stateful, Window,
+    accesskit::Role, canvas, div, prelude::*, px, AnyElement, Context, Div, FontWeight,
+    MouseButton, MouseDownEvent, MouseMoveEvent, SharedString, Stateful,
 };
 use raw_core::types::{local_adjustment::controls::LOCAL_CONTROLS, Mask};
 
 use super::{group, layer_name, Shape, Slide};
 use crate::{
     app::Browser,
-    chrome::eyebrow,
-    editor::panel::{slider_inset, track_fraction, THUMB, TRACK_HEIGHT},
+    editor::{
+        line_slider::{line_label, line_track, signed},
+        panel::{slider_inset, ROW_PADDING},
+    },
     icons::icon,
-    theme::{editor, radius, space},
+    theme::{radius, space},
 };
 
 const LABEL_SIZE: f32 = 12.0;
 const NOTE_SIZE: f32 = 11.0;
 const ROW_HEIGHT: f32 = 32.0;
-
-fn shown(slide: Slide, value: f32) -> String {
-    if slide.spec().step < 1.0 {
-        format!("{value:.2}")
-    } else {
-        format!("{value:.0}")
-    }
-}
 
 impl Browser {
     pub(in crate::editor) fn open_mask_tool(&mut self, cx: &mut Context<Self>) {
@@ -35,27 +29,21 @@ impl Browser {
         }
     }
 
-    fn slide_mask_to(&mut self, slide: Slide, x: f32, window: &Window, cx: &mut Context<Self>) {
-        let width = self.editor_width(window);
+    fn slide_mask_to(&mut self, slide: Slide, x: f32, cx: &mut Context<Self>) {
         let Some(editor) = self.editor.as_mut() else {
             return;
         };
-        let measured = editor.masks.tracks.borrow().get(&slide).copied();
-        let fraction = measured.map_or_else(
-            || track_fraction(x, width),
-            |track| ((x - f32::from(track.origin.x)) / f32::from(track.size.width)).clamp(0.0, 1.0),
-        );
+        let Some(track) = editor.masks.tracks.borrow().get(&slide).copied() else {
+            return;
+        };
+        let fraction =
+            ((x - f32::from(track.origin.x)) / f32::from(track.size.width)).clamp(0.0, 1.0);
         let spec = slide.spec();
         editor.set_mask(slide, spec.min + fraction * (spec.max - spec.min));
         cx.notify();
     }
 
-    pub(in crate::editor) fn drag_mask(
-        &mut self,
-        event: &MouseMoveEvent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(in crate::editor) fn drag_mask(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) {
         if self.drag_brush(event, cx) {
             return;
         }
@@ -74,7 +62,7 @@ impl Browser {
             return;
         };
         if event.pressed_button == Some(MouseButton::Left) {
-            self.slide_mask_to(slide, f32::from(event.position.x), window, cx);
+            self.slide_mask_to(slide, f32::from(event.position.x), cx);
         } else {
             self.release_mask(cx);
         }
@@ -102,7 +90,7 @@ impl Browser {
         let spec = slide.spec();
         let span = spec.max - spec.min;
         let at = ((value - spec.min) / span).clamp(0.0, 1.0);
-        let origin = (-spec.min / span).clamp(0.0, 1.0);
+        let origin = ((spec.default - spec.min) / span).clamp(0.0, 1.0);
         let (tracks, keyed) = self
             .editor
             .as_ref()
@@ -113,40 +101,16 @@ impl Browser {
                 )
             })
             .unwrap_or_default();
-        let bar = |left: f32, width: f32| {
-            div()
-                .absolute()
-                .top(px(TRACK_HEIGHT / 2.0 - 1.0))
-                .left(relative(left))
-                .w(relative(width))
-                .h(px(2.0))
-        };
-        let track = div()
-            .relative()
-            .h(px(TRACK_HEIGHT))
-            .child(
-                canvas(
-                    move |bounds, _, _| {
-                        tracks.borrow_mut().insert(slide, bounds);
-                    },
-                    |_, _, _, _| {},
-                )
-                .absolute()
-                .size_full(),
+        let track = line_track(theme, at, origin, keyed).child(
+            canvas(
+                move |bounds, _, _| {
+                    tracks.borrow_mut().insert(slide, bounds);
+                },
+                |_, _, _, _| {},
             )
-            .child(bar(0.0, 1.0).rounded_full().bg(theme.line))
-            .child(bar(at.min(origin), (at - origin).abs()).bg(theme.marker))
-            .child(
-                div()
-                    .absolute()
-                    .top(px((TRACK_HEIGHT - THUMB) / 2.0))
-                    .left(relative(at))
-                    .ml(px(-THUMB / 2.0))
-                    .size(px(THUMB))
-                    .rounded_full()
-                    .bg(theme.ink)
-                    .when(keyed, |thumb| thumb.border_2().border_color(theme.marker)),
-            );
+            .absolute()
+            .size_full(),
+        );
         div()
             .id(SharedString::from(format!(
                 "editor-mask-slider-{}",
@@ -159,11 +123,11 @@ impl Browser {
             .aria_max_numeric_value(f64::from(spec.max))
             .aria_numeric_value_step(f64::from(spec.step))
             .px(px(slider_inset()))
-            .py(px(space(1)))
+            .py(px(ROW_PADDING))
             .cursor_pointer()
             .on_mouse_down(
                 MouseButton::Left,
-                cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                cx.listener(move |this, event: &MouseDownEvent, _, cx| {
                     let Some(editor) = this.editor.as_mut() else {
                         return;
                     };
@@ -175,17 +139,15 @@ impl Browser {
                         cx.notify();
                         return;
                     }
-                    this.slide_mask_to(slide, f32::from(event.position.x), window, cx);
+                    this.slide_mask_to(slide, f32::from(event.position.x), cx);
                 }),
             )
-            .child(
-                div()
-                    .flex()
-                    .justify_between()
-                    .text_size(px(LABEL_SIZE))
-                    .child(spec.label)
-                    .child(div().text_color(theme.ink_muted).child(shown(slide, value))),
-            )
+            .child(line_label(
+                theme,
+                spec.label,
+                signed(value, spec.step, spec.min < 0.0),
+                value != spec.default,
+            ))
             .child(track)
             .into_any_element()
     }
@@ -245,7 +207,7 @@ impl Browser {
                     .role(Role::ListItem)
                     .aria_label(name.clone())
                     .aria_selected(chosen)
-                    .mx(px(editor("panel_row_inset")))
+                    .mx(px(slider_inset()))
                     .px(px(space(2)))
                     .h(px(ROW_HEIGHT))
                     .flex()
@@ -327,17 +289,10 @@ impl Browser {
         };
         let header = div()
             .min_h(px(f32::from(raw_core::transit_tokens::TRANSIT_TARGET)))
-            .px(px(editor("panel_row_inset")))
+            .px(px(slider_inset()))
             .flex()
             .items_center()
             .justify_between()
-            .child(
-                div()
-                    .text_size(px(NOTE_SIZE))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(theme.ink_muted)
-                    .child(eyebrow("Mask")),
-            )
             .child(
                 div()
                     .flex()

@@ -9,7 +9,7 @@ use crate::{
     app::Browser,
     editor::{panel::slider_inset, Editor},
     icons::icon,
-    theme::{editor, radius, space},
+    theme::{radius, space},
 };
 
 const LABEL_SIZE: f32 = 12.0;
@@ -268,7 +268,7 @@ impl Browser {
                     .role(Role::ListItem)
                     .aria_label(format!("{name}, {how}"))
                     .aria_selected(on)
-                    .mx(px(editor("panel_row_inset")))
+                    .mx(px(slider_inset()))
                     .pl(px(space(3)))
                     .pr(px(space(2)))
                     .h(px(ROW_HEIGHT))
