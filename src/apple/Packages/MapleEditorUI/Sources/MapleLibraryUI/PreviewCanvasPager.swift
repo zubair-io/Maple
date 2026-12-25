@@ -6,12 +6,20 @@
 // page; zoomed in, it pans, and once the photo's edge reaches the screen's
 // the rest of the same drag moves the page. A turned page keeps its still, so
 // the photo that slides in never reloads. macOS pages with the arrow keys and
-// shows the visible page alone. Edit hands the editor the zoom and the still
+// shows the visible page alone, as a host does that turns off
+// `previewSwipeNavigation`. Edit hands the editor the zoom and the still
 // on screen, and coming back picks up where the editor left it (#5764).
 
 import MapleLibrary
 import MapleCanvasUI
 import SwiftUI
+
+extension EnvironmentValues {
+  /// Whether a drag on Preview's photo, at fit, turns to the next photo or pulls Preview
+  /// closed. A host that turns it off leaves the filmstrip, the arrow keys and Close;
+  /// pinching, double-tapping and panning a zoomed photo work either way.
+  @Entry public var previewSwipeNavigation = true
+}
 
 struct PreviewCanvasPager: View {
   let asset: AssetRef
@@ -27,6 +35,7 @@ struct PreviewCanvasPager: View {
   var onPlainPullEnded: (CGSize, CGSize, CGRect?) -> Void = { _, _, _ in }
 
   @Environment(\.previewCanvasIsCovered) private var isCovered
+  @Environment(\.previewSwipeNavigation) private var swipes
   @State private var isOnScreen = true
   @State private var stills = PreviewStillStore()
   @State private var zoom: CanvasZoomController?
@@ -146,7 +155,9 @@ struct PreviewCanvasPager: View {
   private var window: [Page] {
     let current = Page(asset: asset, position: 0)
     #if os(iOS)
-      guard assets.count > 1, let index = assets.firstIndex(where: { $0.id == asset.id }) else {
+      guard swipes, assets.count > 1,
+        let index = assets.firstIndex(where: { $0.id == asset.id })
+      else {
         return [current]
       }
       let previous = assets[(index - 1 + assets.count) % assets.count]
@@ -168,12 +179,13 @@ struct PreviewCanvasPager: View {
 
   private func paging(pageWidth: CGFloat) -> CanvasPagingHooks? {
     #if os(iOS)
-      CanvasPagingHooks(
+      guard swipes else { return nil }
+      return CanvasPagingHooks(
         changed: { dragChanged($0) },
         ended: { dragEnded($0, pageWidth: pageWidth) },
         cancelled: { dragCancelled() })
     #else
-      nil
+      return nil
     #endif
   }
 
