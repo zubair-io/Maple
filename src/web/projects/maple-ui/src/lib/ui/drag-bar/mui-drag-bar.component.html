@@ -1,6 +1,8 @@
 <div
   #barEl
-  class="mui-drag-bar bar relative h-[30px] touch-none cursor-ew-resize outline-offset-4 focus-visible:outline-2 focus-visible:outline-primary"
+  class="mui-drag-bar bar relative min-h-[30px] touch-none cursor-ew-resize outline-offset-4 focus-visible:outline-2 focus-visible:outline-primary"
+  [class.h-10]="look() === 'tape'"
+  [class.overflow-hidden]="look() === 'tape'"
   [class.is-disabled]="disabled()"
   [class.mui-chrome-control-disabled]="disabled()"
   [class.is-dragging]="dragging()"
@@ -21,24 +23,43 @@
   (pointercancel)="onPointerUp($event)"
   (keydown)="onKeydown($event)"
 >
-  @if (gradient(); as fill) {
+  @if (look() === 'tape') {
     <div
-      class="rail absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 rounded-full ring-[0.5px] ring-inset ring-border-hi/50"
-      [style.background]="fill"
+      class="tape absolute top-1/2 h-7 -translate-y-1/2 bg-no-repeat [background-image:repeating-linear-gradient(90deg,var(--transit-ink-4)_0_1px,transparent_1px_10px),repeating-linear-gradient(90deg,var(--transit-ink-2)_0_1px,transparent_1px_50px)] [background-position:0_100%] [background-size:100%_10px,100%_20px]"
+      [style.width.%]="tape().width"
+      [style.left.%]="tape().left"
+    >
+      <div
+        class="zero absolute bottom-0 h-5 w-0.5 -translate-x-1/2 bg-[color:var(--transit-ink-1)]"
+        [style.left.%]="tape().zero"
+      ></div>
+    </div>
+    <div
+      class="needle absolute inset-y-0 left-1/2 w-0.5 -translate-x-1/2"
+      [class]="
+        fineMode() ? 'bg-[color:var(--transit-changed)]' : 'bg-[color:var(--transit-active)]'
+      "
     ></div>
   } @else {
-    <div class="baseline absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-border"></div>
-  }
-  @for (tick of ticks; track tick.pct) {
+    @if (gradient(); as fill) {
+      <div
+        class="rail absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 rounded-full ring-[0.5px] ring-inset ring-border-hi/50"
+        [style.background]="fill"
+      ></div>
+    } @else {
+      <div class="baseline absolute inset-x-0 top-1/2 h-px -translate-y-1/2 bg-border"></div>
+    }
+    @for (tick of ticks; track tick.pct) {
+      <div
+        class="tick absolute top-1/2 w-px -translate-x-1/2 -translate-y-1/2"
+        [class]="tick.emphasized ? 'h-[14px] bg-border-hi' : 'h-[6px] bg-border'"
+        [class.emphasized]="tick.emphasized"
+        [style.left.%]="tick.pct"
+      ></div>
+    }
     <div
-      class="tick absolute top-1/2 w-px -translate-x-1/2 -translate-y-1/2"
-      [class]="tick.emphasized ? 'h-[14px] bg-border-hi' : 'h-[6px] bg-border'"
-      [class.emphasized]="tick.emphasized"
-      [style.left.%]="tick.pct"
+      class="marker absolute top-1/2 h-[22px] w-[2px] -translate-x-1/2 -translate-y-1/2 bg-primary"
+      [style.left.%]="markerPct()"
     ></div>
   }
-  <div
-    class="marker absolute top-1/2 h-[22px] w-[2px] -translate-x-1/2 -translate-y-1/2 bg-primary"
-    [style.left.%]="markerPct()"
-  ></div>
 </div>

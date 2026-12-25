@@ -1,0 +1,36 @@
+@mixin plate {
+  background: color-mix(in srgb, var(--transit-side) 92%, transparent);
+  box-shadow: 0 1px 10px rgb(0 0 0 / 0.2);
+  backdrop-filter: blur(16px);
+}
+
+@mixin button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: var(--transit-callout-font);
+  cursor: pointer;
+  pointer-events: auto;
+
+  @media (hover: hover) {
+    &:not(:disabled):hover {
+      color: var(--transit-changed);
+    }
+  }
+
+  &:disabled {
+    color: var(--transit-ink-4);
+    cursor: default;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--transit-active);
+    outline-offset: -2px;
+  }
+}

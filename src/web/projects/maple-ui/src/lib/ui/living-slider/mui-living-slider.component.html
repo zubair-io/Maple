@@ -1,16 +1,20 @@
 <div
   class="mui-living-slider mui-chrome-control-column"
+  [class.is-line]="look() === 'line'"
   [class.is-disabled]="disabled()"
   [class.is-modified]="modified()"
   [class.mui-chrome-control-disabled]="disabled()"
 >
   <div class="row mui-chrome-control-row" aria-hidden="true">
-    <mui-text variant="tool-label" color="muted" class="label">{{ label() }}</mui-text>
-    <span
-      class="readout text-value-chip tabular-nums"
-      [class]="modified() ? 'text-primary' : 'text-text-muted'"
-      >{{ valueLabel() }}</span
+    <mui-text
+      [variant]="look() === 'line' ? 'body' : 'tool-label'"
+      [color]="look() === 'line' ? 'main' : 'muted'"
+      class="label"
+      >{{ label() }}</mui-text
     >
+    <span class="readout text-value-chip tabular-nums" [class]="readoutClass()">{{
+      valueLabel()
+    }}</span>
   </div>
   <div
     #trackEl
@@ -32,11 +36,24 @@
     (pointercancel)="onPointerUp($event)"
     (keydown)="onKeydown($event)"
   >
-    <div
-      class="rail absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 rounded-full ring-[0.5px] ring-inset ring-border-hi"
-      [style.background]="gradient()"
-    ></div>
-    @if (bipolar()) {
+    @if (look() === 'line') {
+      <div
+        class="rail absolute inset-x-0 top-1/2 h-0.5 -translate-y-1/2 bg-[color:var(--transit-ink-4)]"
+      ></div>
+      <div class="absolute inset-x-2 inset-y-0">
+        <div
+          class="fill absolute top-1/2 h-0.5 -translate-y-1/2 bg-[color:var(--transit-changed)]"
+          [style.left.%]="fill().from"
+          [style.width.%]="fill().width"
+        ></div>
+      </div>
+    } @else {
+      <div
+        class="rail absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 rounded-full ring-[0.5px] ring-inset ring-border-hi"
+        [style.background]="gradient()"
+      ></div>
+    }
+    @if (bipolar() && look() === 'capsule') {
       <div
         class="zero-notch absolute top-1/2 left-1/2 h-2 w-[1.5px] -translate-x-1/2 -translate-y-1/2 bg-white/80"
       ></div>
@@ -44,7 +61,7 @@
     <div class="absolute inset-x-2 inset-y-0">
       <div
         class="thumb pointer-events-none absolute top-1/2 h-4 w-4 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white shadow-[0_0.5px_1px_rgb(0_0_0/0.45)] ring-inset ring-primary group-focus-visible:ring-2"
-        [class.ring-2]="modified() || dragging()"
+        [class.ring-2]="look() === 'capsule' && (modified() || dragging())"
         [style.left.%]="thumbPct()"
       ></div>
     </div>

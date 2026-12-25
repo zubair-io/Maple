@@ -316,4 +316,20 @@ describe('MuiLivingSliderComponent', () => {
       expect(fixture.componentInstance.value()).toBeCloseTo(2, 10);
     });
   });
+
+  it('draws the line look filled from the default to the value', () => {
+    const { fixture } = render();
+    fixture.componentRef.setInput('look', 'line');
+    fixture.componentRef.setInput('value', 2.5);
+    fixture.detectChanges();
+    const fill: HTMLElement = fixture.nativeElement.querySelector('.fill');
+    expect([fill.style.left, fill.style.width]).toEqual(['50%', '25%']);
+  });
+
+  it('keeps the thumb on the track when a stored value is out of range', () => {
+    const { fixture } = render();
+    fixture.componentRef.setInput('value', 9);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.thumb').style.left).toBe('100%');
+  });
 });

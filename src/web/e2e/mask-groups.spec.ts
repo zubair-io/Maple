@@ -2,6 +2,7 @@ import { test, expect, type Page } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { readFile, writeFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
+import { openEditorTool } from './support/editor-rail';
 
 const RAW = resolve(__dirname, '../../../test-fixtures/raws/test_0017.dng');
 test.use({
@@ -76,7 +77,7 @@ test('mask composition edits render live, undo whole gestures, and survive a sav
   await waitForLiveSession(page);
   expect(await page.evaluate(async () => !!(await navigator.gpu?.requestAdapter()))).toBe(true);
   await page.screenshot({ path: testInfo.outputPath('before.png') });
-  await page.getByRole('button', { name: 'Mask', exact: true }).click();
+  await openEditorTool(page, 'Mask');
   await page.getByRole('button', { name: 'Add radial mask', exact: true }).click();
   await expect(page.getByTestId('mask-handle-radialCenter')).toBeVisible();
   await page.getByRole('button', { name: 'subtract linear component', exact: true }).click();
@@ -124,7 +125,7 @@ test('mask composition edits render live, undo whole gestures, and survive a sav
   await page.locator('input[type="file"]').first().setInputFiles([RAW, sidecar]);
   await expect(page).toHaveURL(/\/edit\//);
   await waitForLiveSession(page);
-  await page.getByRole('button', { name: 'Mask', exact: true }).click();
+  await openEditorTool(page, 'Mask');
   await page.getByTestId('mask-row-0').click();
   await expect(page.getByTestId('mask-components').locator('mui-list-row')).toHaveCount(2);
   await page.getByTestId('mask-component-1').click();

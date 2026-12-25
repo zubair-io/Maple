@@ -1,5 +1,6 @@
 import { expect, test } from '../support/production-test';
 import { openDisposableHostedEditor, sha256File } from '../support/production-editor-actions';
+import { openEditorTool } from '../support/editor-rail';
 
 test('Hosted editor dock exposes only working, intentional panel actions', async ({
   page,
@@ -12,14 +13,14 @@ test('Hosted editor dock exposes only working, intentional panel actions', async
 
   // Optics has no dock entry at all (#2531 — Apple has no equivalent button).
   await expect(dock.getByText('Optics', { exact: true })).toHaveCount(0);
-  await dock.getByRole('button', { name: 'Mask', exact: true }).click();
+  await openEditorTool(page, 'Mask');
   await expect(page.getByTestId('mask-panel')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Add linear mask' })).toBeEnabled();
-  await dock.getByRole('button', { name: 'Heal', exact: true }).click();
+  await openEditorTool(page, 'Heal');
   await expect(page.getByTestId('retouch-panel')).toBeVisible();
   await expect(page.getByRole('slider', { name: 'Size' })).toBeVisible();
 
-  await dock.getByRole('button', { name: 'Light', exact: true }).click();
+  await openEditorTool(page, 'Light');
   await expect(dock.getByRole('button', { name: 'Light', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true',
@@ -31,7 +32,7 @@ test('Hosted editor dock exposes only working, intentional panel actions', async
   // deliberately uses `aria-pressed` rather than the WAI-ARIA tabs pattern
   // (control-card.component.html — three reviewers flagged the former
   // role="tablist"/role="tab" markup as accessibility-incomplete).
-  await dock.getByRole('button', { name: 'Color', exact: true }).click();
+  await openEditorTool(page, 'Color');
   await expect(page.getByRole('slider', { name: 'Tint' })).toBeVisible();
   const colorSubtools = page.getByRole('group', { name: 'Color sub-tools' });
   await colorSubtools.getByRole('button', { name: 'HSL', exact: true }).click();
@@ -51,7 +52,7 @@ test('Hosted editor dock exposes only working, intentional panel actions', async
 
   // Colour Grading's real group is Effects (#2531 review correction), so its
   // chip lives in the Effects sub-tool row, not Colour's.
-  await dock.getByRole('button', { name: 'Effects', exact: true }).click();
+  await openEditorTool(page, 'Effects');
   await expect(page.getByRole('slider', { name: 'Dehaze' })).toBeVisible();
   const effectsSubtools = page.getByRole('group', { name: 'Effects sub-tools' });
   await effectsSubtools.getByRole('button', { name: 'Grade', exact: true }).click();
@@ -62,17 +63,17 @@ test('Hosted editor dock exposes only working, intentional panel actions', async
     ).toBeVisible();
   }
 
-  await dock.getByRole('button', { name: 'Detail', exact: true }).click();
+  await openEditorTool(page, 'Detail');
   await expect(page.getByRole('slider', { name: 'Sharpen' })).toBeVisible();
 
-  await dock.getByRole('button', { name: 'Light', exact: true }).click();
-  await dock.getByRole('button', { name: 'Tone Curve', exact: true }).click();
+  await openEditorTool(page, 'Light');
+  await openEditorTool(page, 'Tone Curve');
   await expect(page.getByTestId('tone-curve-panel')).toBeVisible();
   await expect(page.getByRole('application', { name: /Luma tone curve/ })).toBeVisible();
-  await dock.getByRole('button', { name: 'Tone Curve', exact: true }).click();
+  await openEditorTool(page, 'Tone Curve');
   await expect(page.getByTestId('tone-curve-panel')).toHaveCount(0);
 
-  await dock.getByRole('button', { name: 'Crop', exact: true }).click();
+  await openEditorTool(page, 'Crop');
   await expect(page.getByTestId('crop-toolbar')).toBeVisible();
   const squareAspect = page.getByRole('button', { name: 'Aspect 1:1', exact: true });
   await expect(squareAspect).toBeEnabled();
@@ -86,7 +87,7 @@ test('Hosted editor dock exposes only working, intentional panel actions', async
   const exposure = page.getByRole('slider', { name: 'Exposure' });
   await exposure.focus();
   await exposure.press('ArrowRight');
-  await dock.getByRole('button', { name: 'Presets', exact: true }).click();
+  await openEditorTool(page, 'Presets');
   const presets = page.getByTestId('presets-panel');
   await expect(presets).toBeVisible();
   await page.getByRole('textbox', { name: 'New preset name' }).fill('Action audit');

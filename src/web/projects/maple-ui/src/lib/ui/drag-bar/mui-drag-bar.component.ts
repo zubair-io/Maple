@@ -22,6 +22,11 @@ export interface MuiDragBarTick {
   readonly emphasized: boolean;
 }
 
+/** `scale` moves a marker along a fixed scale. `tape` is Transit's ruler: the
+ * scale moves under a fixed needle, so a small screen gets a long scale. */
+export type MuiDragBarLook = 'scale' | 'tape';
+
+const TAPE_WIDTHS = 3;
 const TICK_COUNT = 21;
 const CENTER_TICK_INDEX = 10;
 
@@ -40,6 +45,7 @@ function buildTicks(): readonly MuiDragBarTick[] {
   host: { class: 'block' },
 })
 export class MuiDragBarComponent extends ScrubGestureBase {
+  readonly look = input<MuiDragBarLook>('scale');
   /** The accessible name; the ruler draws no label row. */
   readonly label = input<string>('Scrub');
   /** A value-carrying accessible name that replaces `label`, for a host
@@ -62,6 +68,13 @@ export class MuiDragBarComponent extends ScrubGestureBase {
     percentInRange(this.value(), this.min(), this.max(), 50),
   );
 
+  /** Where the tape's start and its default tick sit, in ruler widths. */
+  protected readonly tape = computed(() => ({
+    width: TAPE_WIDTHS * 100,
+    left: 50 - this.markerPct() * TAPE_WIDTHS,
+    zero: percentInRange(this.defaultValue(), this.min(), this.max(), 50),
+  }));
+
   protected readonly valueText = computed(
     () => this.displayValue() ?? formatScrubValue(this.value(), this.min(), this.max()),
   );
@@ -71,6 +84,11 @@ export class MuiDragBarComponent extends ScrubGestureBase {
   }
 
   protected scrubTravel(element: HTMLElement): number {
-    return Math.max(element.getBoundingClientRect().width, 1);
+    const widths = this.look() === 'tape' ? TAPE_WIDTHS : 1;
+    return Math.max(element.getBoundingClientRect().width * widths, 1);
+  }
+
+  protected override scrubDirection(): 1 | -1 {
+    return this.look() === 'tape' ? -1 : 1;
   }
 }

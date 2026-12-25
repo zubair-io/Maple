@@ -76,6 +76,12 @@ export abstract class ScrubGestureBase implements OnDestroy {
   /** How far the pointer travels for the whole range, in CSS pixels. */
   protected abstract scrubTravel(element: HTMLElement): number;
 
+  /** `-1` where the scale moves under a fixed marker, so the finger pushes
+   * the scale rather than the marker. */
+  protected scrubDirection(): 1 | -1 {
+    return 1;
+  }
+
   onPointerDown(event: PointerEvent): void {
     if (this.disabled() || event.button !== 0 || this.dragging()) return;
     const element = this.scrubElement();
@@ -100,7 +106,7 @@ export abstract class ScrubGestureBase implements OnDestroy {
     const sensitivity = this.fineMode() ? FINE_MODE_SENSITIVITY : 1;
     const delta =
       ((this.lastPosition - this.anchorPosition) / this.travelLength) * (this.max() - this.min());
-    this.move(this.anchorValue + delta * sensitivity);
+    this.move(this.anchorValue + delta * sensitivity * this.scrubDirection());
   }
 
   onPointerUp(event: PointerEvent): void {

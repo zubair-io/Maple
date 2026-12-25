@@ -9,13 +9,12 @@ import {
 } from '../support/production-fixtures';
 
 const TARGET = 'test_0006.DNG';
-const OTHER_ASSET = 'test_0008.RAF';
 const TARGET_THUMB_PATTERN = /^\.maple\/thumbs\/test_0006\.DNG\.(?:avif|jpg)$/;
 
 const VIEWPORTS = [
-  { name: 'desktop', width: 1440, height: 900, hasFilmstrip: true },
-  { name: 'tablet', width: 800, height: 1024, hasFilmstrip: true },
-  { name: 'phone', width: 390, height: 844, hasFilmstrip: false },
+  { name: 'desktop', width: 1440, height: 900 },
+  { name: 'tablet', width: 800, height: 1024 },
+  { name: 'phone', width: 390, height: 844 },
 ] as const;
 
 async function tabTo(page: Page, target: Locator, limit = 40): Promise<void> {
@@ -145,36 +144,7 @@ for (const viewport of VIEWPORTS) {
     await expect(page).toHaveURL(/\/edit\//);
     await expect(page.locator('[data-editor-region="identity"]')).toHaveText(TARGET);
 
-    const filmstrip = page.locator('editor-filmstrip');
-    if (viewport.hasFilmstrip) {
-      await expect(filmstrip).toBeVisible();
-      const targetFilmstripAsset = filmstrip.getByRole('button', { name: TARGET, exact: true });
-      const otherFilmstripAsset = filmstrip.getByRole('button', {
-        name: OTHER_ASSET,
-        exact: true,
-      });
-      await expect(targetFilmstripAsset).toMatchAriaSnapshot(`- button "${TARGET}" [pressed=true]`);
-      await expect(otherFilmstripAsset).toMatchAriaSnapshot(
-        `- button "${OTHER_ASSET}" [pressed=false]`,
-      );
-      await expect(targetFilmstripAsset).toHaveAttribute('aria-current', 'true');
-      await expect(otherFilmstripAsset).not.toHaveAttribute('aria-current', 'true');
-
-      await tabTo(page, otherFilmstripAsset);
-      await page.keyboard.press('Enter');
-      await expect(page.locator('[data-editor-region="identity"]')).toHaveText(OTHER_ASSET);
-      await expect(otherFilmstripAsset).toHaveAttribute('aria-current', 'true');
-      await expect(targetFilmstripAsset).not.toHaveAttribute('aria-current', 'true');
-      await expect(otherFilmstripAsset).toMatchAriaSnapshot(
-        `- button "${OTHER_ASSET}" [pressed=true]`,
-      );
-      await expect(targetFilmstripAsset).toMatchAriaSnapshot(
-        `- button "${TARGET}" [pressed=false]`,
-      );
-    } else {
-      await expect(filmstrip).toHaveCount(0);
-      await page.getByRole('button', { name: 'Light', exact: true }).click();
-    }
+    await expect(page.locator('editor-filmstrip')).toHaveCount(0);
 
     const exposure = page.getByRole('slider', { name: 'Exposure' });
     await expect(exposure).toBeVisible({ timeout: 60_000 });
@@ -184,12 +154,6 @@ for (const viewport of VIEWPORTS) {
     await exposure.press('ArrowRight');
     await expect(exposure).not.toHaveAttribute('aria-valuenow', before ?? '0');
     expect(page.url()).toBe(selectedUrl);
-    const selectedAsset = viewport.hasFilmstrip ? OTHER_ASSET : TARGET;
-    await expect(page.locator('[data-editor-region="identity"]')).toHaveText(selectedAsset);
-    if (viewport.hasFilmstrip) {
-      await expect(
-        filmstrip.getByRole('button', { name: selectedAsset, exact: true }),
-      ).toHaveAttribute('aria-current', 'true');
-    }
+    await expect(page.locator('[data-editor-region="identity"]')).toHaveText(TARGET);
   });
 }

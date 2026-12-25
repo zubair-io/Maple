@@ -1,6 +1,7 @@
 import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 import { gatePng } from './support/gate-image';
+import { openEditorTool } from './support/editor-rail';
 
 async function openGeometry(page: Page): Promise<void> {
   await page.goto('/');
@@ -13,7 +14,7 @@ async function openGeometry(page: Page): Promise<void> {
       buffer: gatePng(1024),
     });
   await page.waitForURL(/\/edit\//);
-  await page.getByRole('button', { name: 'Geometry', exact: true }).click();
+  await openEditorTool(page, 'Geometry');
   await expect(page.getByRole('slider', { name: 'Vertical', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Four guides', exact: true })).toBeEnabled();
 }

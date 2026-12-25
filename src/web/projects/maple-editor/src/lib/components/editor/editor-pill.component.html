@@ -1,0 +1,83 @@
+<div class="pill" role="toolbar" aria-label="Editor actions" data-editor-region="top-bar">
+  @if (adjustment(); as adj) {
+    <button
+      type="button"
+      class="graph"
+      title="Scopes"
+      aria-label="Scopes"
+      data-testid="editor-shell-scopes"
+      data-editor-region="scopes"
+      [attr.aria-pressed]="scopesOpen()"
+      (click)="menu.emit('scopes')"
+    >
+      <editor-histogram [adjustment]="adj" />
+    </button>
+  }
+  <button
+    type="button"
+    title="Auto"
+    aria-label="Auto adjust"
+    data-testid="editor-shell-auto"
+    [disabled]="autoDisabled()"
+    [attr.aria-busy]="autoBusy() ? 'true' : null"
+    (click)="auto.emit()"
+  >
+    <maple-icon name="auto-wand" [size]="18" />
+  </button>
+  <button
+    type="button"
+    title="Undo  ⌘Z"
+    aria-label="Undo"
+    data-testid="editor-shell-undo"
+    [disabled]="!canUndo()"
+    (click)="undo.emit()"
+  >
+    <maple-icon name="undo-loop" [size]="18" />
+  </button>
+  <button
+    type="button"
+    class="before"
+    title="Before  \ (hold to peek)"
+    aria-label="Toggle before/after"
+    data-testid="editor-shell-before-after"
+    data-editor-region="comparison"
+    [class.on]="before()"
+    [attr.aria-pressed]="beforeLatched()"
+    (pointerdown)="comparePress.emit($event)"
+    (pointerup)="compareRelease.emit()"
+    (pointercancel)="compareCancel.emit()"
+    (click)="compareClick.emit($event)"
+  >
+    Before
+  </button>
+  <span class="more">
+    <button
+      #more
+      type="button"
+      title="More"
+      aria-label="More"
+      aria-haspopup="menu"
+      data-testid="editor-shell-more"
+      [attr.aria-expanded]="menuOpen()"
+      (click)="menuOpen.set(!menuOpen())"
+    >
+      <maple-icon name="ellipsis-horizontal" [size]="18" />
+    </button>
+    <mui-context-menu
+      [open]="menuOpen()"
+      [entries]="entries()"
+      (select)="choose($event)"
+      (closeRequested)="menuOpen.set(false)"
+    />
+  </span>
+</div>
+<button
+  type="button"
+  class="close"
+  title="Close  Esc"
+  aria-label="Close"
+  data-editor-region="navigation"
+  (click)="close.emit()"
+>
+  <maple-icon name="x" [size]="18" />
+</button>

@@ -107,6 +107,11 @@ export type MapleIconName =
   // Windows drew these first (#3022); path data copied verbatim from
   // MapleIconShapes.cs so the glyphs stay pixel-identical across platforms.
   | 'cloud'
+  // --- Transit editor: Effects, Detail, Auto and Undo. ---
+  | 'spark'
+  | 'crosshair'
+  | 'auto-wand'
+  | 'undo-loop'
   | 'calendar'
   // --- Full image "play the embedded clip" toggle (#5447). ---
   | 'play-circle'
@@ -184,6 +189,13 @@ export const ICON_SHAPES: Record<MapleIconName, readonly IconShape[]> = {
   back: [path('M10 3L5 8l5 5M5 8h9')],
   'zoom-in': [circle(7, 7, 4), path('M10 10l3 3M7 5v4M5 7h4')],
   'zoom-out': [circle(7, 7, 4), path('M10 10l3 3M5 7h4')],
+  spark: [path('M8 3c.4 2.8 2.2 4.6 5 5-2.8.4-4.6 2.2-5 5-.4-2.8-2.2-4.6-5-5 2.8-.4 4.6-2.2 5-5z')],
+  crosshair: [circle(8, 8, 3.5), path('M8 2.5v3M8 10.5v3M2.5 8h3M10.5 8h3')],
+  'auto-wand': [
+    path('M3 13l7-7M9 5l2 2'),
+    path('M12 2.5v2M11 3.5h2M13.2 6.7v1.4M12.5 7.4h1.4M6 2.7v1.4M5.3 3.4h1.4'),
+  ],
+  'undo-loop': [path('M6 5L3.5 7.5 6 10'), path('M3.5 7.5H10a2.6 2.6 0 010 5.2H8.7')],
   split: [rect(2.5, 3.5, 11, 9, 1), path('M8 3.5v9')],
   export: [path('M8 2.5v8M5 5.5l3-3 3 3M3 11v2a1 1 0 001 1h8a1 1 0 001-1v-2')],
   // Pencil — reuses the proven glyph from `SettingsIconName`'s 'edit' case

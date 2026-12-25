@@ -147,7 +147,7 @@
   }
 
   <!-- Filename overlay -->
-  @if (state.focusedAsset()) {
+  @if (state.focusedAsset() && !hideName()) {
     <div
       class="absolute left-3 bottom-2.5 font-mono text-[10px] text-white/35 pointer-events-none z-[5]"
     >

@@ -1,0 +1,198 @@
+<div class="panel" role="region" [attr.aria-label]="title()" data-editor-region="tool-controls">
+  @if (!compact() || !inGroup()) {
+    <header>
+      <h2>{{ title() }}</h2>
+      @if (inGroup() && groupChanged()) {
+        <button
+          type="button"
+          title="Reset {{ title() }}"
+          aria-label="Reset {{ title() }} adjustments"
+          (click)="resetGroup()"
+        >
+          <mui-icon name="revert" size="sm" />
+        </button>
+      }
+      <button type="button" title="Hide" aria-label="Hide adjustments" (click)="collapse.emit()">
+        <mui-icon name="chevron-down" size="sm" />
+      </button>
+    </header>
+  }
+
+  @if (inGroup() && showSubtools()) {
+    <div class="subtools" role="group" [attr.aria-label]="groupLabel(activeGroup()) + ' sub-tools'">
+      @for (sub of subtools(); track sub.label) {
+        <button
+          type="button"
+          class="subtool-chip"
+          [attr.aria-pressed]="!setupOpen() && isSubtoolActive(sub.id)"
+          (click)="openSubtool(sub.id)"
+        >
+          {{ sub.label }}
+        </button>
+      }
+      @if (compact() && setupLabel(); as label) {
+        <button
+          type="button"
+          class="subtool-chip"
+          [attr.aria-pressed]="setupOpen()"
+          (click)="openSetup()"
+        >
+          {{ label }}
+        </button>
+      }
+    </div>
+  }
+
+  @switch (body()) {
+    @case ('curve') {
+      <pro-tone-curve />
+    }
+    @case ('presets') {
+      <app-presets-panel [showTitle]="false" (applied)="surfaceClosed.emit()" />
+    }
+    @case ('scopes') {
+      <editor-scopes-panel data-testid="editor-shell-scopes-panel" />
+    }
+    @case ('crop') {
+      <app-crop-toolbar />
+    }
+    @case ('mask') {
+      <editor-mask-panel />
+    }
+    @case ('heal') {
+      <editor-retouch-panel />
+    }
+    @case ('colorGrade') {
+      <pro-color-grading-panel />
+    }
+    @case ('filmLook') {
+      <film-panel />
+    }
+    @case ('lensCorrections') {
+      <lens-corrections-panel />
+    }
+    @case ('geometry') {
+      <geometry-panel />
+    }
+    @case ('bwMix') {
+      <mui-toggle
+        class="bw"
+        label="Black & White"
+        data-testid="bw-toggle"
+        [checked]="blackWhiteOn()"
+        (checkedChange)="blackWhiteToggle.emit()"
+      />
+      <div [class.off]="!blackWhiteOn()" [attr.inert]="blackWhiteOn() ? null : ''">
+        <ng-container [ngTemplateOutlet]="subParams" />
+      </div>
+    }
+    @case ('hsl') {
+      <pro-color-curves-ribbon #colorCurves />
+      @if (!colorCurves.curvesMode()) {
+        <ng-container [ngTemplateOutlet]="subParams" />
+      }
+    }
+    @case ('captureSharpen') {
+      <ng-container [ngTemplateOutlet]="subParams" />
+    }
+    @default {
+      @if (compact() && setupOpen()) {
+        <ng-container [ngTemplateOutlet]="setup" />
+      } @else if (compact()) {
+        <div class="names" role="tablist" aria-label="Adjustments">
+          @for (tool of slidersFor(activeGroup()); track tool) {
+            <button
+              type="button"
+              role="tab"
+              [class.changed]="changed(tool)"
+              [attr.aria-selected]="tool === picked()"
+              (click)="toolChange.emit(tool)"
+            >
+              <span>{{ labelFor(tool) }}</span>
+              <small>{{ chipReadout(tool) }}</small>
+            </button>
+          }
+          @if (groupChanged()) {
+            <button
+              type="button"
+              class="reset"
+              title="Reset {{ title() }}"
+              aria-label="Reset {{ title() }} adjustments"
+              (click)="resetGroup()"
+            >
+              <mui-icon name="revert" size="sm" />
+            </button>
+          }
+        </div>
+        <div class="ruler" [class.changed]="changed(picked())">
+          <output>{{ chipReadout(picked()) }}</output>
+          <mui-drag-bar
+            look="tape"
+            resetBy="host"
+            testId="editor-ruler"
+            [label]="labelFor(picked())"
+            [displayValue]="chipReadout(picked())"
+            [value]="valueFor(picked())"
+            [min]="minFor(picked())"
+            [max]="maxFor(picked())"
+            [defaultValue]="defaultFor(picked())"
+            (dragStart)="onSliderDragStart(picked())"
+            (dragEnd)="onSliderDragEnd(picked())"
+            (valueChange)="onSliderChange(picked(), $event)"
+            (resetRequest)="onSliderReset(picked())"
+            (feedback)="onSliderFeedback($event)"
+          />
+        </div>
+      } @else {
+        <div class="sliders">
+          @for (tool of slidersFor(activeGroup()); track tool) {
+            <mui-living-slider
+              look="line"
+              resetBy="host"
+              [class.dragged]="dragged() === tool"
+              [label]="labelFor(tool)"
+              [displayValue]="readout(tool)"
+              [value]="valueFor(tool)"
+              [min]="minFor(tool)"
+              [max]="maxFor(tool)"
+              [defaultValue]="defaultFor(tool)"
+              (dragStart)="onSliderDragStart(tool)"
+              (dragEnd)="onSliderDragEnd(tool)"
+              (valueChange)="onSliderChange(tool, $event)"
+              (resetRequest)="onSliderReset(tool)"
+              (feedback)="onSliderFeedback($event)"
+            />
+          }
+        </div>
+      }
+      @if (activeTool() === 'noise') {
+        <div role="region" aria-label="Noise">
+          <ng-container [ngTemplateOutlet]="subParams" />
+        </div>
+      }
+      @if (!compact()) {
+        <ng-container [ngTemplateOutlet]="setup" />
+      }
+    }
+  }
+</div>
+
+<ng-template #subParams>
+  <div class="sub-params">
+    <app-value-chip />
+    <div class="chips"><app-sub-param-row /></div>
+    <app-drag-bar />
+  </div>
+</ng-template>
+
+<ng-template #setup>
+  @if (activeGroup() === 'color') {
+    <div class="lead">
+      <editor-profile-section />
+      <pro-wb-pad [showPad]="false" />
+    </div>
+  }
+  @if (activeGroup() === 'detail') {
+    <demosaic-panel class="lead" />
+  }
+</ng-template>

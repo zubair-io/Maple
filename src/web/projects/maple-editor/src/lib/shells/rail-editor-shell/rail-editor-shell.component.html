@@ -1,0 +1,117 @@
+<editor-workflow-controls #history />
+<div class="screen" [attr.inert]="editorState.workflowBusy() ? '' : null">
+  <h1 class="sr-only" data-editor-region="identity">{{ assetName() }}</h1>
+  <div
+    #canvasWrap
+    class="photo"
+    (pointerdown)="onCanvasPointerDown($event)"
+    (wheel)="onCanvasWheel($event)"
+  >
+    <editor-image-canvas class="h-full w-full" [hideToolbar]="true" [hideName]="true" />
+  </div>
+
+  <div class="over" [attr.inert]="quiet() ? '' : null">
+    @if (sidecarLoadError(); as error) {
+      <p class="message" role="alert">{{ error }}</p>
+    }
+    <p class="message" role="status" aria-live="polite">{{ editorState.autoResult() }}</p>
+
+    <editor-pill
+      [adjustment]="currentAdj()"
+      [autoDisabled]="autoDisabled()"
+      [autoBusy]="editorState.autoInFlight()"
+      [canUndo]="editorState.canUndo()"
+      [canRedo]="editorState.canRedo()"
+      [before]="canvasSvc.showBeforeAfter()"
+      [beforeLatched]="canvasSvc.latchedBeforeAfter()"
+      [scopesOpen]="scopesOpen()"
+      [(menuOpen)]="menuOpen"
+      (auto)="onAuto()"
+      (undo)="editorState.undo()"
+      (comparePress)="onComparePointerDown($event)"
+      (compareRelease)="onComparePointerUp()"
+      (compareCancel)="onComparePointerCancel()"
+      (compareClick)="onCompareClick($event)"
+      (menu)="runMenu($event, history)"
+      (close)="goBack()"
+    />
+
+    <editor-tuning-panel
+      [hidden]="folded() || infoOpen()"
+      [activeGroup]="activeGroup()"
+      [activeTool]="activeTool()"
+      [blackWhiteOn]="blackWhiteOn()"
+      [surface]="surface()"
+      (groupChange)="onGroupChange($event)"
+      (toolChange)="onToolChange($event)"
+      (blackWhiteToggle)="onBlackWhiteToggle()"
+      (surfaceClosed)="closeSurface()"
+      (collapse)="folded.set(true)"
+    />
+
+    <editor-rail
+      [activeGroup]="activeGroup()"
+      [activeTool]="activeTool()"
+      [curveOpen]="curveOpen()"
+      [presetsOpen]="presetsOpen()"
+      (groupChange)="openGroup($event)"
+      (toolChange)="openTool($event)"
+      (curvePanelToggle)="openSurface('curve')"
+      (presetsPanelToggle)="openSurface('presets')"
+    />
+
+    @if (isTabletPlus() && infoOpen()) {
+      <div class="info" role="region" aria-label="Info" data-editor-region="inspector">
+        <app-info-panel
+          [asset]="state.focusedAsset()"
+          [insideSheet]="false"
+          [allowServerHistogramFallback]="false"
+          (close)="infoOpen.set(false)"
+        />
+      </div>
+    }
+  </div>
+
+  <div class="hud">
+    <pro-value-hud
+      [visible]="hudVisible()"
+      [eyebrow]="hudEyebrow()"
+      [valueText]="hudValueText()"
+      [progress]="hudProgress()"
+    />
+  </div>
+
+  @if (!isTabletPlus()) {
+    <mui-sheet-shell
+      [open]="infoOpen()"
+      [detents]="[0.74]"
+      data-editor-region="inspector"
+      (dismissed)="infoOpen.set(false)"
+    >
+      <app-info-panel
+        [asset]="state.focusedAsset()"
+        [insideSheet]="true"
+        [visible]="infoOpen()"
+        [allowServerHistogramFallback]="false"
+        (close)="infoOpen.set(false)"
+      />
+    </mui-sheet-shell>
+  }
+
+  <div class="commands" data-testid="editor-shell-command-palette">
+    <mui-command-menu
+      [open]="commandMenuOpen()"
+      [commands]="commandMenuItems"
+      placeholder="Type a command"
+      (select)="onCommandMenuSelect($event)"
+      (closeRequested)="commandMenuOpen.set(false)"
+    />
+  </div>
+
+  <app-export-dialog
+    [visible]="exportOpen()"
+    [asset]="state.focusedAsset()"
+    [crop]="editorState.currentAdjustment()?.crop ?? null"
+    (dismiss)="exportOpen.set(false)"
+  />
+</div>

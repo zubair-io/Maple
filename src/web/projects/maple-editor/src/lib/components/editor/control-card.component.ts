@@ -427,22 +427,22 @@ export class ControlCardComponent {
     const id = this.libraryState.focusedAssetId();
     if (!id) return;
     const group = this.activeGroup();
-    const tools = this.slidersFor(group);
-    if (tools.length === 0) return;
+    if (this.slidersFor(group).length === 0) return;
     this.editorState.commit();
-    const patch: Partial<AdjustmentModel> = {};
-    for (const tool of tools) {
-      const field = fieldFor(tool);
-      if (field) {
-        (patch as Record<string, number>)[field] = defaultDisplayValue(tool);
-      }
-    }
-    if (group === 'color') {
-      addColorSubtoolDefaults(patch);
-    } else if (group === 'effects') {
-      addEffectsSubtoolDefaults(patch);
-    }
+    const patch = this.groupDefaults(group);
     this.libraryState.updateAdjustment(id, manualAdjustmentPatch(patch, current));
     this.editorState.haptic('reset');
+  }
+
+  /** Every field `resetGroup` writes for a group, at its default. */
+  protected groupDefaults(group: ToolGroup): Partial<AdjustmentModel> {
+    const sliders = this.slidersFor(group).flatMap((tool) => {
+      const field = fieldFor(tool);
+      return field ? [[field, defaultDisplayValue(tool)]] : [];
+    });
+    const patch: Partial<AdjustmentModel> = Object.fromEntries(sliders);
+    if (group === 'color') addColorSubtoolDefaults(patch);
+    if (group === 'effects') addEffectsSubtoolDefaults(patch);
+    return patch;
   }
 }

@@ -96,6 +96,8 @@ export class ImageCanvasComponent
    * (#1535) supplies both itself, so this would duplicate it. Defaults false
    * so the classic 3-column editor keeps its toolbar. */
   readonly hideToolbar = input<boolean>(false);
+  /** Leaves out the file name in the corner, for a host that shows only the photo. */
+  readonly hideName = input<boolean>(false);
 
   state = inject(LibraryStateService);
   canvasSvc = inject(ImageCanvasService);

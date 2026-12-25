@@ -223,4 +223,15 @@ describe('MuiDragBarComponent', () => {
       expect(fixture.componentInstance.value()).toBeCloseTo(40, 10);
     });
   });
+
+  it('moves a tape under a fixed marker, so dragging left raises the value', () => {
+    const { fixture, bar } = render();
+    fixture.componentRef.setInput('look', 'tape');
+    fixture.detectChanges();
+    const start = fixture.componentInstance.value();
+    bar.dispatchEvent(pointerEvent('pointerdown', 100));
+    bar.dispatchEvent(pointerEvent('pointermove', 60));
+    bar.dispatchEvent(pointerEvent('pointerup', 60));
+    expect(fixture.componentInstance.value()).toBeGreaterThan(start);
+  });
 });

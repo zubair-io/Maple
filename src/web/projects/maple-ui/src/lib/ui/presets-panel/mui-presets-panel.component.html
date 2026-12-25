@@ -2,7 +2,9 @@
   class="mui-presets-panel flex h-full min-h-0 flex-col gap-2.5 p-4"
   [attr.data-testid]="testId()"
 >
-  <mui-text variant="sheet-title" [block]="true">Presets</mui-text>
+  @if (showTitle()) {
+    <mui-text variant="sheet-title" [block]="true">Presets</mui-text>
+  }
 
   <div class="save-row flex gap-2">
     <input
