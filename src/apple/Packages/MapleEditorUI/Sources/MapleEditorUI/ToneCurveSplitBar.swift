@@ -146,8 +146,7 @@ struct ToneCurveSplitBar: View {
         Text(
           "Splits: \(Int(shadowSplit.rounded())) / \(Int(midtoneSplit.rounded())) / \(Int(highlightSplit.rounded()))"
         )
-        .font(.system(size: 9, weight: .regular).monospacedDigit())
-        .foregroundStyle(ProTokens.textDim)
+        .toneCurveCaption()
         Spacer()
         if shadowSplit != ToneCurveSplits.defaultShadow
           || midtoneSplit != ToneCurveSplits.defaultMidtone
@@ -164,8 +163,7 @@ struct ToneCurveSplitBar: View {
             }
           } label: {
             Text("Reset splits")
-              .font(.system(size: 9, weight: .regular))
-              .foregroundStyle(ProTokens.textMuted)
+              .toneCurveCaption(ProTokens.textMuted)
           }
           .buttonStyle(.plain)
           .accessibilityIdentifier("editor-tone-curve-reset-splits")
@@ -233,8 +231,7 @@ struct ToneCurveModeRow: View {
   var body: some View {
     HStack(spacing: 4) {
       Text("Mode")
-        .font(.system(size: 9, weight: .regular))
-        .foregroundStyle(ProTokens.textDim)
+        .toneCurveCaption()
       Spacer(minLength: 6)
       modeButton(.perChannel, label: "Per-Channel")
       modeButton(.ratioPreserving, label: "Ratio-Preserving")
@@ -248,8 +245,9 @@ struct ToneCurveModeRow: View {
       onSelect(target)
     } label: {
       Text(label)
-        .font(.system(size: 9, weight: selected ? .semibold : .regular))
-        .foregroundStyle(selected ? ProTokens.accent : ProTokens.textDim)
+        .toneCurveCaption(
+          selected ? ProTokens.accent : ProTokens.textDim,
+          weight: selected ? .semibold : .regular)
         .padding(.horizontal, 6)
         .padding(.vertical, 3)
         .background(
@@ -278,14 +276,12 @@ struct ToneCurveKnotReadout: View {
   var body: some View {
     HStack(spacing: 6) {
       Text("In \(Int((knot.x * 100).rounded()))% · Out \(Int((knot.y * 100).rounded()))%")
-        .font(.system(size: 9, weight: .regular).monospacedDigit())
-        .foregroundStyle(ProTokens.textMuted)
+        .toneCurveCaption(ProTokens.textMuted)
         .accessibilityIdentifier("editor-tone-curve-knot-readout")
       if !isEndpoint {
         Button(action: onDelete) {
           Text("Delete point")
-            .font(.system(size: 9, weight: .regular))
-            .foregroundStyle(ProTokens.accent)
+            .toneCurveCaption(ProTokens.accent)
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Delete selected curve point")

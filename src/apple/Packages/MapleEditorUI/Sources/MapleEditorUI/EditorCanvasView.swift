@@ -82,7 +82,7 @@ struct EditorCanvasView: View {
               .id(ObjectIdentifier(state.session))
           }
         }
-        .padding(canvasInsets(size: geometry.size))
+        .padding(canvasInsets(in: geometry))
         .ignoresSafeArea(edges: isFullBleed(in: geometry) ? .all : [])
         // Before/after "BEFORE" badge — surfaced while the session is
         // showing the original (the canvas itself falls back to the
@@ -162,11 +162,19 @@ struct EditorCanvasView: View {
   /// The badge's footprint: 44 pt plus its padding, with margin.
   private static let badgeClearance: CGFloat = 80
 
-  /// Only the crop tool insets the canvas. Elsewhere it spans the editor and
+  /// The crop tool insets the canvas. Elsewhere it spans the editor and
   /// the chrome becomes visible-area insets, so showing, hiding or resizing
   /// it never moves a zoomed photo (#5749).
-  private func canvasInsets(size: CGSize) -> EdgeInsets {
-    guard state.armedTool == .crop else { return EdgeInsets() }
+  /// A phone on its side keeps the photo beside the solid control column.
+  private func canvasInsets(in geometry: GeometryProxy) -> EdgeInsets {
+    let size = geometry.size
+    let isShortRail = arrangement == .rail && RailEditorLayout(size: size) == .short
+    guard state.armedTool == .crop else {
+      let safeTrailing = isFullBleed(in: geometry) ? geometry.safeAreaInsets.trailing : 0
+      return EdgeInsets(
+        top: 0, leading: 0, bottom: 0,
+        trailing: isShortRail ? RailEditorLayout.shortColumnWidth + safeTrailing : 0)
+    }
     if arrangement == .rail {
       let atBottom = RailEditorLayout(size: size).controlsAtBottom
       return EditorCropGeometry.insets(
