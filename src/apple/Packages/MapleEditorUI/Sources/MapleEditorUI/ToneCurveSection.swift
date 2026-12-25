@@ -356,6 +356,7 @@ public struct ToneCurveSection: View {
     keyboardBridge?.resign?()
     state.commit()
     writeCurve([])
+    state.session.endEdit()
   }
 }
 

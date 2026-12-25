@@ -24,14 +24,17 @@ public struct EditorFilmLooks: View {
   private static let looksByCategory = Dictionary(grouping: FilmCatalog.all, by: \.category)
     .mapValues { rows($0) }
   private static let simulations = rows(FilmCatalog.simulations)
-  private static let featured = rows(FilmCatalog.featuredIDs.compactMap { id in
-    FilmCatalog.all.first { $0.id == id }
-  })
+  private static let featured = rows(
+    FilmCatalog.featuredIDs.compactMap { id in
+      FilmCatalog.all.first { $0.id == id }
+    })
   private static let legacy = FilmCategory.allCases.map {
     MuiFilmCategory(id: $0.rawValue, label: "Legacy · " + categoryDisplayName($0))
   }
-  private static let rawCategories = [MuiFilmCategory(id: "featured", label: "Simulations")] + legacy
-  private static let rasterCategories = [MuiFilmCategory(id: "featured", label: "Featured")] + legacy
+  private static let rawCategories =
+    [MuiFilmCategory(id: "featured", label: "Simulations")] + legacy
+  private static let rasterCategories =
+    [MuiFilmCategory(id: "featured", label: "Featured")] + legacy
   @AppStorage(LegacyFilmPreference.defaultsKey)
   private var showLegacy = LegacyFilmPreference.defaultValue
   @State private var selectedCategory = "featured"
@@ -48,7 +51,8 @@ public struct EditorFilmLooks: View {
     return showLegacy ? all : [all[0]]
   }
 
-  private static let names = Dictionary(uniqueKeysWithValues: FilmCatalog.all.map { ($0.id, $0.name) })
+  private static let names = Dictionary(
+    uniqueKeysWithValues: FilmCatalog.all.map { ($0.id, $0.name) })
 
   private var hiddenSelectionName: String? {
     guard !showLegacy, state.session.asset.isRaw || !FilmCatalog.featuredIDs.contains(activeLookId)
@@ -102,7 +106,8 @@ public struct EditorFilmLooks: View {
     if !state.session.asset.isRaw && FilmCatalog.featuredIDs.contains(activeLookId) {
       selectedCategory = "featured"
     } else {
-      selectedCategory = FilmCatalog.all.first { $0.id == activeLookId }?.category.rawValue ?? "featured"
+      selectedCategory =
+        FilmCatalog.all.first { $0.id == activeLookId }?.category.rawValue ?? "featured"
     }
   }
 
@@ -155,12 +160,14 @@ public struct EditorFilmLooks: View {
     guard !alreadySelected else { return }
     state.commit()
     state.session.model.filmLook = id
+    state.session.endEdit()
   }
 
   private func clearLook() {
     guard isLookActive else { return }
     state.commit()
     state.session.model.filmLook = ""
+    state.session.endEdit()
   }
 }
 

@@ -61,8 +61,8 @@
 //     the user can see it round-trips even though it does nothing here.
 
 import Foundation
-import MapleTheme
 import MapleRender
+import MapleTheme
 import MapleUI
 import SwiftUI
 
@@ -106,6 +106,7 @@ struct LensCorrectionsSection: View {
       set: { newValue in
         state.commit()
         session.model.autoLateralCa = newValue ? .on : .off
+        session.endEdit()
       }
     )
   }
@@ -116,6 +117,7 @@ struct LensCorrectionsSection: View {
       set: { newValue in
         state.commit()
         session.model.lensProfileEnable = newValue ? .on : .off
+        session.endEdit()
       }
     )
   }
@@ -242,7 +244,9 @@ struct LensCorrectionsSection: View {
         value: Binding(
           get: { session.model.lensProfile },
           set: { newValue in
-            guard let option = vm?.options.first(where: { $0.modelValue == newValue }) else { return }
+            guard let option = vm?.options.first(where: { $0.modelValue == newValue }) else {
+              return
+            }
             vm?.select(option)
           }
         ),
