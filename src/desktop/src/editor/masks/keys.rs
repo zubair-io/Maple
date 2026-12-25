@@ -73,7 +73,7 @@ mod tests {
     }
 
     #[test]
-    fn a_keyed_slider_of_the_selected_mask_moves_and_one_that_is_not_drawn_does_not() {
+    fn a_keyed_slider_of_the_selected_mask_moves_and_one_that_is_hidden_does_not() {
         let folder = tempfile::tempdir().unwrap();
         let mut editor = crate::editor::curve::tests::editor(&folder);
         editor.open_masks();
@@ -90,6 +90,11 @@ mod tests {
             .insert(Slide::Feather, track);
         assert!(editor.key_tool_slider("tab", false));
         assert!(editor.key_tool_slider("right", false));
+        assert_eq!(editor.mask_value(Slide::Feather), Some(51.0));
+
+        editor.fold();
+        assert!(!editor.key_tool_slider("right", false));
+        assert!(!editor.key_tool_slider("tab", false));
         assert_eq!(editor.mask_value(Slide::Feather), Some(51.0));
     }
 }

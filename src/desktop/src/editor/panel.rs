@@ -73,6 +73,15 @@ impl Editor {
             .filter(|control| control.group() == self.group && self.group != Group::Curve)
     }
 
+    /// Hides the panel, and takes the arrow keys from every slider on it.
+    pub(super) fn fold(&mut self) {
+        self.folded = true;
+        self.keyed = None;
+        self.masks.keyed = None;
+        self.grade.places.borrow_mut().tracks.clear();
+        self.masks.forget_tracks();
+    }
+
     pub(super) fn tool_name(&self) -> &'static str {
         if self.cropping() {
             "Crop"
@@ -284,9 +293,7 @@ impl Browser {
 
     pub(super) fn fold_panel(&mut self, cx: &mut Context<Self>) {
         if let Some(editor) = self.editor.as_mut() {
-            editor.folded = true;
-            editor.keyed = None;
-            editor.grade.places.borrow_mut().tracks.clear();
+            editor.fold();
             cx.notify();
         }
     }
