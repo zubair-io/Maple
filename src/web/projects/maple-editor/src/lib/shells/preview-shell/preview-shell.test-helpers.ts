@@ -5,7 +5,7 @@
 
 import { TestBed } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
-import { signal, type WritableSignal } from '@angular/core';
+import { signal, type Provider, type WritableSignal } from '@angular/core';
 import { of } from 'rxjs';
 import { vi } from 'vitest';
 
@@ -37,6 +37,8 @@ export function setupFixture(
     navigate?: ReturnType<typeof vi.fn>;
     layout?: MapleLayout;
     videoAccess?: PreviewVideoAccess;
+    providers?: Provider[];
+    photos?: Asset[];
   } = {},
 ) {
   const navigate = opts.navigate ?? vi.fn();
@@ -44,7 +46,7 @@ export function setupFixture(
   const state = {
     backend: 'self-hosted',
     assets: () => [{ id: STUB_ASSET.id, filename: STUB_ASSET.filename }],
-    assetsInSelectedFolder: () => [],
+    assetsInSelectedFolder: () => opts.photos ?? [],
     focusedAsset: signal<Asset | null>(STUB_ASSET),
     focusedAssetId: signal<string | undefined>(STUB_ASSET.id),
     selectAsset: vi.fn(),
@@ -84,6 +86,7 @@ export function setupFixture(
       { provide: LibraryStateService, useValue: state },
       { provide: LIBRARY_BACKEND, useValue: 'self-hosted' },
       { provide: LayoutService, useValue: { layout } },
+      ...(opts.providers ?? []),
     ],
   });
   const fixture = TestBed.createComponent(PreviewShellComponent);

@@ -159,7 +159,7 @@ test('Hosted Browse and Preview visible actions work in installed Chrome', async
   await expect(page.getByTestId('preview-filename')).toHaveText(SOURCE);
   await expectPreviewPixels(page.locator(PREVIEW_IMAGE_SELECTOR).last());
 
-  const filmstrip = page.locator('editor-filmstrip');
+  const filmstrip = page.getByRole('navigation', { name: 'Photos in this folder' });
   const sourceThumb = filmstrip.getByRole('button', { name: SOURCE, exact: true });
   const targetThumb = filmstrip.getByRole('button', { name: TARGET, exact: true });
   await expect(sourceThumb).toHaveAttribute('aria-current', 'true');
@@ -169,31 +169,29 @@ test('Hosted Browse and Preview visible actions work in installed Chrome', async
   await page.keyboard.press('ArrowLeft');
   await expect(page.getByTestId('preview-filename')).toHaveText(SOURCE);
 
-  const filmstripToggle = page.getByRole('button', { name: 'Hide filmstrip' });
-  await filmstripToggle.click();
-  await expect(page.getByRole('button', { name: 'Show filmstrip' })).toBeVisible();
-  await page.getByRole('button', { name: 'Show filmstrip' }).click();
-  await expect(sourceThumb).toBeVisible();
+  const surface = page.getByTestId('preview-surface');
+  const close = page.getByRole('button', { name: 'Close', exact: true });
+  await surface.click({ position: { x: 40, y: 200 } });
+  await expect(page.locator('app-viewer-bar')).toHaveClass(/quiet/);
+  await page.keyboard.press('Escape');
+  await expect(page.locator('app-viewer-bar')).not.toHaveClass(/quiet/);
 
-  const info = page.getByRole('button', { name: 'Info', exact: true });
-  await expect(info).toHaveAttribute('aria-pressed', 'true');
-  await info.click();
+  const info = page.getByRole('button', { name: /^Info/ });
   await expect(info).toHaveAttribute('aria-pressed', 'false');
   await info.click();
   await expect(info).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByTestId('info-panel')).toBeVisible();
+  await page.keyboard.press('i');
+  await expect(info).toHaveAttribute('aria-pressed', 'false');
 
-  const flag = page.getByRole('button', { name: 'Flag', exact: true });
-  await flag.click();
-  await expect(flag).toHaveAttribute('aria-expanded', 'true');
-  await page
-    .locator('#preview-flag-popover')
-    .getByRole('button', { name: 'Reject', exact: true })
-    .click();
+  await page.getByRole('button', { name: '2 stars', exact: true }).click();
+  await expect(page.getByRole('group', { name: 'Rating, 2 of 5' })).toBeVisible();
+  await page.keyboard.press('x');
   await expect
     .poll(() => picker.readText(basename(sourceXmp)), { timeout: 15_000 })
     .toMatch(/papp:Flag="reject"/);
 
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await close.click();
   await expect(page).toHaveURL(/\/browse$/);
   await expectAssets(page);
   expect(apiRequests).toEqual([]);
@@ -243,7 +241,7 @@ test('Hosted cache refreshes Browse and Preview after an external XMP change', a
   const preview = page.locator(PREVIEW_IMAGE_SELECTOR).last();
   await expectPreviewPixels(preview);
   const editedPreview = await preview.screenshot();
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
 
   await picker.writeText('test_0006.xmp', seedXmp(0));
   await chooseFromMore(page, 'Open folder…');

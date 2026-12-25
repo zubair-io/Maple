@@ -363,22 +363,8 @@ for (const viewport of VIEWPORTS) {
       // come back are that group's, not Light's.
       await page.getByRole('button', { name: 'Back to Library', exact: true }).click();
       await expect(page).toHaveURL(/\/view\//);
-      if (!viewport.dockColumn) {
-        const header = page.locator('.preview-top-bar');
-        const flag = header.getByRole('button', { name: 'Flag' });
-        await expectInViewport(flag, 'Preview Flag');
-        await expectInViewport(header.getByRole('button', { name: 'Edit' }), 'Preview Edit');
-        await expectInViewport(header.getByRole('button', { name: 'Info' }), 'Preview Info');
-        await flag.click();
-        const popover = await page.locator('#preview-flag-popover').boundingBox();
-        const filmstrip = await page.locator('.preview-filmstrip-rail').boundingBox();
-        expect(popover, 'Preview flag popover has a box').not.toBeNull();
-        expect(filmstrip, 'Preview filmstrip has a box').not.toBeNull();
-        expect(
-          popover!.y + popover!.height,
-          'flag controls clear the filmstrip',
-        ).toBeLessThanOrEqual(filmstrip!.y - 4);
-        await flag.click();
+      for (const name of ['Close', '3 stars', 'Edit']) {
+        await expectInViewport(page.getByRole('button', { name, exact: true }), `Preview ${name}`);
       }
       await page.getByRole('button', { name: 'Edit', exact: true }).click();
       await expect(page).toHaveURL(/\/edit\//);

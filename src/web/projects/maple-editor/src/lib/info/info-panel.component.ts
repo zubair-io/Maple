@@ -56,14 +56,10 @@ import { ImageCanvasService } from '../components/image-canvas/image-canvas.serv
 import { computeRgbHistograms } from '../raw-pipeline/image-utils';
 import { SERVER_LIBRARY_IO } from '../workspace/server-library-io';
 import { LibraryStateService } from '../state/library-state.service';
-import { ExifReaderService } from '../addressing/exif-reader.service';
 import { InfoFilenameRowComponent } from './info-filename-row.component';
 import { InfoStackFilesComponent } from './info-stack-files.component';
-import {
-  HOSTED_INFO_EXIF_ENABLED,
-  HOSTED_INFO_EXIF_TAGS,
-  hostedInfoFields,
-} from './hosted-info-exif';
+import { HostedCameraFacts } from './hosted-camera-facts.service';
+import { HOSTED_INFO_EXIF_ENABLED } from './hosted-info-exif';
 import { MuiTextComponent } from '@maple-ui';
 import { INFO_PANEL_EXTENSION } from './info-panel-extension';
 import {
@@ -117,8 +113,9 @@ export class InfoPanelComponent {
   }
   private readonly state = inject(LibraryStateService);
   private readonly serverIo = inject(SERVER_LIBRARY_IO, { optional: true });
-  private readonly exifReader = inject(ExifReaderService);
-  private readonly hostedExifEnabled = inject(HOSTED_INFO_EXIF_ENABLED, { optional: true });
+  private readonly hostedFacts = inject(HOSTED_INFO_EXIF_ENABLED, { optional: true })
+    ? inject(HostedCameraFacts)
+    : null;
   private readonly canvas = inject(ImageCanvasService);
 
   /** Focused asset whose info to render. `null` keeps the layout stable
@@ -251,20 +248,18 @@ export class InfoPanelComponent {
 
   constructor() {
     // Hosted folder listings deliberately avoid reading EXIF from every RAW.
-    // Parse only the Info panel's selected photo, using bytes already held by
-    // the open-image cache when available. Ignore late results after a switch.
+    // Read only the Info panel's selected photo. Ignore late results after a switch.
     effect((onCleanup) => {
       const id = this.assetId();
-      if (!id || !this.hostedExifEnabled || !this.visible()) return;
+      if (!id || !this.hostedFacts || !this.visible()) return;
       let cancelled = false;
       onCleanup(() => {
         cancelled = true;
       });
-      void this.state
-        .bytesForAsset(id)
-        .then((bytes) => this.exifReader.parse(bytes, HOSTED_INFO_EXIF_TAGS, true))
-        .then((raw) => {
-          if (!cancelled) this.hostedExif.set({ id, fields: hostedInfoFields(raw) });
+      void this.hostedFacts
+        .read(id)
+        .then((fields) => {
+          if (!cancelled) this.hostedExif.set({ id, fields });
         })
         .catch(() => {
           // Corrupt or unreadable files keep truthful placeholders in Info.
