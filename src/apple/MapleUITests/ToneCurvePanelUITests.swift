@@ -71,13 +71,7 @@ import XCTest
       driver.cleanupStagedFixture()
 
       let app = XCUIApplication()
-      let curveButton = app.buttons["editor-dock-tool-toneCurve"]
-      XCTAssertTrue(
-        curveButton.waitForExistence(timeout: 10),
-        "Curve dock button missing — the tone-curve tool lost its only route "
-          + "into the shared adjustments panel."
-      )
-      curveButton.click()
+      app.openEditorTool("toneCurve")
       return app
     }
 

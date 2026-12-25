@@ -42,7 +42,7 @@ public struct EditorHistogramChip: View {
 
   public var body: some View {
     ZStack {
-      if showsLoadingIndicator {
+      if Self.isLoading(session) {
         IndeterminateLoadingBar()
           .padding(.horizontal, 8)
       } else {
@@ -57,7 +57,8 @@ public struct EditorHistogramChip: View {
     .accessibilityIdentifier("editor-pill-histogram")
   }
 
-  private var showsLoadingIndicator: Bool {
+  /// True until the photo's first frame, while the chip shows progress.
+  static func isLoading(_ session: EditSession) -> Bool {
     let gpuActive = FullImageViewVM.shouldPresentViaGpuCanvas(
       flagEnabled: GpuLiveFlag.isEnabled,
       isRaw: session.asset.isRaw,

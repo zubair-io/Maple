@@ -9,9 +9,9 @@ changes, so Temperature runs from blue to amber and Exposure from dark to light.
 relative to where it started, so touching the slider never makes the value jump.
 
 On Apple there is one slider, `MuiLivingSlider` (`Molecules/MuiLivingSlider.swift`), with its
-math in `MuiLivingSliderMath`. The editor draws it through `EditorSlider`, a binding in
+math in `MuiLivingSliderMath` and Transit's looks in `MuiLivingSliderTransit.swift`. The editor draws it through `EditorSlider`, a binding in
 MapleEditorUI that passes the editor's palette and plays its haptics. The same view also draws the
-[Drag Bar](drag-bar.md) ruler as two of its styles. The web has `lib/ui/living-slider/`, which
+[Drag Bar](drag-bar.md) ruler as three of its styles. The web has `lib/ui/living-slider/`, which
 shares its drag, fine-mode, reset and keyboard code with the web drag bar
 (`lib/ui/internal/scrub-gesture.ts`), and Windows has `MuiLivingSlider.cs`.
 
@@ -27,8 +27,9 @@ differences.
   at the middle of the track.
 - **Gradient track:** the capsule is filled with the stops the host gives. Without stops it runs
   from the track colour to the highlighted track colour.
-- **Line** (Web, `look="line"`): Transit's slider. A 2 px track, filled in `--transit-changed` from
-  the default to the value, with a readout in the same colour and no gradient or thumb ring.
+- **Line** (Web, `look="line"`; Apple, `style: .line`): Transit's slider. A 2 px track, filled in
+  Transit's `changed` colour from the default to the value, with a readout in the same colour and no
+  gradient. The thumb has a ring only while it is focused, and only on Apple.
 - **Drag bar** and **vertical drag bar** (Apple): the ruler styles, described in
   [drag-bar.md](drag-bar.md). They have no label row and no thumb.
 
@@ -79,7 +80,7 @@ The four track and text colours are a palette a host can replace. The editor pas
   - `defaultValue`, the reset target and the notch for feedback
   - `gradient` (optional stops)
   - `displayValue` (optional), a readout the host formats itself, such as "6500 K"
-  - `style`: `.living`, `.dragBar` or `.verticalDragBar`
+  - `style`: `.living`, `.line`, `.dragBar`, `.verticalDragBar` or `.tape`
   - `palette`
   - `onFeedback`
   - `onCommit` and `onEditingChanged`
@@ -110,7 +111,7 @@ and two decimals otherwise, signed, with a plain "0" at zero.
 
 These are kept on purpose; they are not gaps to close.
 
-- **One view or two.** On Apple the ruler is two styles of the slider. On Web the slider and
+- **One view or two.** On Apple the ruler is three styles of the slider. On Web the slider and
   the [Drag Bar](drag-bar.md) are two components over one shared gesture class.
 - **Who resets.** Web has `resetBy`. With `slider`, the default, it resets itself as Apple does.
   With `host` it only reports `resetRequest`, for a host whose reset is more than a value: the

@@ -20,18 +20,6 @@ struct ColorAccessoryRow: View {
     )
   }
 
-  /// Black & white mix toggle (#276). Routes through
-  /// `EditorState.setBlackWhite(_:)` rather than writing
-  /// `session.model.blackWhite` directly — that method commits an undo
-  /// snapshot and re-arms off `.hsl` if it was the armed tool (`.hsl`
-  /// disappears from the Color pill row the moment B&W engages).
-  private var blackWhiteBinding: Binding<Bool> {
-    Binding(
-      get: { state.session.model.blackWhite == .on },
-      set: { state.setBlackWhite($0 ? .on : .off) }
-    )
-  }
-
   var body: some View {
     VStack(alignment: .leading, spacing: 6) {
       if compactStyle {
@@ -85,11 +73,28 @@ struct ColorAccessoryRow: View {
     }
   }
 
-  private var blackWhiteToggle: some View {
-    Toggle(isOn: blackWhiteBinding) { Text("Black & White").font(.caption) }
+  private var blackWhiteToggle: some View { EditorBlackWhiteToggle(state: state) }
+}
+
+/// Black & white mix toggle (#276). Routes through
+/// `EditorState.setBlackWhite(_:)` rather than writing
+/// `session.model.blackWhite` directly — that method commits an undo
+/// snapshot and re-arms off `.hsl` if it was the armed tool (`.hsl`
+/// disappears from the Color pill row the moment B&W engages).
+struct EditorBlackWhiteToggle: View {
+  @Bindable var state: EditorState
+
+  private var isOn: Binding<Bool> {
+    Binding(
+      get: { state.session.model.blackWhite == .on },
+      set: { state.setBlackWhite($0 ? .on : .off) }
+    )
+  }
+
+  var body: some View {
+    Toggle(isOn: isOn) { Text("Black & White").font(.caption) }
       .accessibilityValue(state.session.model.blackWhite == .on ? "On" : "Off")
       .accessibilityIdentifier("editor-bw-toggle")
       .accessibilityLabel("Convert to black and white")
   }
-
 }

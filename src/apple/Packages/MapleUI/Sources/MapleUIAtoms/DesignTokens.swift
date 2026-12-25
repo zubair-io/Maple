@@ -121,6 +121,10 @@ public enum MuiTokens {
     /// The plate behind marks drawn on a photo, also their drop shadow.
     public static let overPhotoPlate = Color(muiToken: TransitTokens.overPhotoPlate)
 
+    /// Transit's mark for the open tool, and for a value that was changed.
+    public static let active = Color(muiDark: TransitTokens.dark.active, light: TransitTokens.light.active)
+    public static let changed = Color(muiDark: TransitTokens.dark.changed, light: TransitTokens.light.changed)
+
     public static let warn = Color(muiDark: MapleUITokens.warn, light: MapleUITokens.Light.warn)
 
     public static let bgHover = Color(muiDark: MapleUITokens.bgHover, light: MapleUITokens.Light.bgHover)

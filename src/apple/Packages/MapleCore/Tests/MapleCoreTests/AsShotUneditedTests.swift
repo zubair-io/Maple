@@ -102,4 +102,18 @@ final class AsShotUneditedTests: EditorTestCase {
     XCTAssertEqual(session.model.wbSource, .asShot)
     XCTAssertEqual(session.editedToolCount(in: .color), 0)
   }
+
+  func testResetGroupReachesSecondaryValuesOnlyWhenAsked() throws {
+    let session = freshSession()
+    let state = EditorState(session: session)
+    let sub = try XCTUnwrap(Tool.vignette.subParams.dropFirst().first)
+    let start = sub.defaultDisplayValue
+    session.model[keyPath: sub.keyPath] = start + 5
+
+    state.resetGroup(.effects)
+    XCTAssertEqual(session.model[keyPath: sub.keyPath], start + 5, accuracy: 1e-9)
+
+    state.resetGroup(.effects, includingSubParams: true)
+    XCTAssertEqual(session.model[keyPath: sub.keyPath], start, accuracy: 1e-9)
+  }
 }

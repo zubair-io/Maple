@@ -1,5 +1,6 @@
 // MuiLivingSlider.swift — Maple UI Molecules-L1 (unified-component-catalog.md
-// §2.1). The gradient-track slider and its two ruler styles.
+// §2.1). The gradient-track slider, its two ruler styles and Transit's two
+// looks, which `MuiLivingSliderTransit.swift` draws.
 
 import SwiftUI
 
@@ -20,6 +21,10 @@ public struct MuiLivingSlider: View {
     case living
     case dragBar
     case verticalDragBar
+    /// Transit's slider: a hairline filled from the default to the value.
+    case line
+    /// Transit's phone ruler: a long scale that moves under a fixed needle.
+    case tape
   }
 
   /// The colours a host's theme may replace.
@@ -100,8 +105,13 @@ public struct MuiLivingSlider: View {
     MuiScrubMath.formatSignedValue(value, step: step, unit: unit)
   }
 
+  /// The readout a slider over `range` shows, for a host that draws it elsewhere.
+  public static func readout(value: Double, range: ClosedRange<Double>) -> String {
+    MuiLivingSliderMath.format(value: value, range: range)
+  }
+
   private var formattedValue: String {
-    displayValue ?? MuiLivingSliderMath.format(value: value, range: range)
+    displayValue ?? Self.readout(value: value, range: range)
   }
 
   private var isModified: Bool {
@@ -109,6 +119,16 @@ public struct MuiLivingSlider: View {
   }
 
   private var isRuler: Bool { style != .living }
+
+  private var trackHeight: CGFloat? {
+    switch style {
+    case .living: 28
+    case .dragBar: 30
+    case .verticalDragBar: nil
+    case .line: 18
+    case .tape: 40
+    }
+  }
 
   private var gradient: LinearGradient {
     let stops =
@@ -132,9 +152,13 @@ public struct MuiLivingSlider: View {
         }
         .accessibilityHidden(true)
       }
+      if style == .line {
+        MuiSliderLineReadout(label: label, value: formattedValue, isModified: isModified)
+      }
       GeometryReader { geometry in
         let width = geometry.size.width
         let pct = MuiLivingSliderMath.pctUnipolar(value: value, range: range)
+        let defaultPct = MuiLivingSliderMath.pctUnipolar(value: defaultValue, range: range)
         switch style {
         case .living:
           ZStack(alignment: .leading) {
@@ -221,13 +245,29 @@ public struct MuiLivingSlider: View {
               .position(x: centerX, y: height * (1 - pct))
           }
           .frame(maxWidth: .infinity).contentShape(Rectangle())
-          .gesture(drag(travelLength: max(height, 1), vertical: true))
+          .gesture(drag(travelLength: max(height, 1), axis: .up))
           .highPriorityGesture(TapGesture(count: 2).onEnded { reset() })
           .simultaneousGesture(
             LongPressGesture(minimumDuration: 0.5).onEnded { _ in enableFineMode() })
+
+        case .line:
+          MuiSliderLine(pct: pct, defaultPct: defaultPct, isFocused: focused)
+            .contentShape(Rectangle().inset(by: -12))
+            .gesture(drag(travelLength: max(width - MuiSliderLine.thumb, 1)))
+            .highPriorityGesture(TapGesture(count: 2).onEnded { reset() })
+            .simultaneousGesture(
+              LongPressGesture(minimumDuration: 0.5).onEnded { _ in enableFineMode() })
+
+        case .tape:
+          MuiSliderTape(pct: pct, defaultPct: defaultPct, isFine: fineMode)
+            .contentShape(Rectangle())
+            .gesture(drag(travelLength: max(width * MuiSliderTape.widths, 1), axis: .left))
+            .highPriorityGesture(TapGesture(count: 2).onEnded { reset() })
+            .simultaneousGesture(
+              LongPressGesture(minimumDuration: 0.5).onEnded { _ in enableFineMode() })
         }
       }
-      .frame(height: style == .verticalDragBar ? nil : (style == .dragBar ? 30 : 28))
+      .frame(height: trackHeight)
       .accessibilityHidden(true)
     }
     .padding(.horizontal, isRuler ? 0 : 16)
@@ -275,9 +315,16 @@ public struct MuiLivingSlider: View {
     .onDisappear { finish() }
   }
 
-  private func drag(travelLength: CGFloat, vertical: Bool = false) -> some Gesture {
+  /// The way a finger moves to raise the value.
+  private enum DragAxis { case right, left, up }
+
+  private func drag(travelLength: CGFloat, axis: DragAxis = .right) -> some Gesture {
     let travel = { (gesture: DragGesture.Value) in
-      vertical ? -gesture.translation.height : gesture.translation.width
+      switch axis {
+      case .right: gesture.translation.width
+      case .left: -gesture.translation.width
+      case .up: -gesture.translation.height
+      }
     }
     return DragGesture(minimumDistance: 0)
       .updating($dragging) { _, active, _ in active = true }

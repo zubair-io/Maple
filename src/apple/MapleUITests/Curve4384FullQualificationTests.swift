@@ -34,7 +34,7 @@ import XCTest
       app.launch()
       defer { app.terminate() }
       XCTAssertTrue(app.buttons["editor-back"].waitForExistence(timeout: 120))
-      app.buttons["editor-dock-tool-toneCurve"].tap()
+      app.openEditorTool("toneCurve")
       let plot = app.descendants(matching: .any)["editor-tone-curve-plot"].firstMatch
       XCTAssertTrue(plot.waitForExistence(timeout: 30))
       plot.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
@@ -54,9 +54,8 @@ import XCTest
         waitCurve { $0.count == 3 && abs($0[1][1] - firstRaised[1][1] - 255 * 3 / 64) < 0.03 })
       let raised = try curve()
       XCTAssertEqual(raised[1][0], initial[1][0], accuracy: 0.001)
-      XCTAssertTrue(app.buttons["editor-dock-group-light"].isSelected)
       XCTAssertTrue(app.descendants(matching: .any)["editor-tone-curve-plot"].firstMatch.exists)
-      capture(app, "Up changes XMP; inspector remains Light")
+      capture(app, "Up changes XMP; the curve stays open")
       app.typeKey("z", modifierFlags: .command)
       XCTAssertTrue(waitCurve { $0.count == 3 && abs($0[1][1] - raised[1][1] + 255 / 64) < 0.02 })
       capture(app, "Command Z restores actual midpoint XMP")
@@ -69,7 +68,7 @@ import XCTest
       let selected = try curve()
       app.typeKey(.rightArrow, modifierFlags: [])
       XCTAssertTrue(waitCurve { $0.count == 3 && $0[1][0] > selected[1][0] })
-      XCTAssertTrue(app.buttons["editor-dock-group-light"].isSelected)
+      XCTAssertTrue(app.descendants(matching: .any)["editor-tone-curve-plot"].firstMatch.exists)
       let shifted = try curve()
       capture(app, "Existing knot pointer focus and Right")
       app.typeKey(.tab, modifierFlags: [])
@@ -95,7 +94,7 @@ import XCTest
       XCTAssertEqual(
         try curve(), endpoint0, "Reverse boundary must leave knot0 rather than trapping focus")
       capture(app, "Reverse native boundary departure")
-      app.buttons["editor-dock-tool-toneCurve"].tap()
+      app.openEditorTool("toneCurve")
       app.descendants(matching: .any)["editor-tone-curve-knot-0"].firstMatch.tap()
       app.typeKey(.tab, modifierFlags: [])
       let beforeMiddle = try curve()

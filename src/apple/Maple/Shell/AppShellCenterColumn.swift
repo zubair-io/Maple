@@ -171,6 +171,7 @@ struct AppShellCenterColumn: View {
           onSessionActive: { AgentEditService.shared.activate($0) },
           onSessionInactive: { AgentEditService.shared.deactivate($0) }
         )
+        .environment(\.editorArrangement, .rail)
         .environment(\.editorExportPanel) { session in AnyView(ExportPanel(session: session)) }
       } else {
         // The session is missing while editing: prime it through the

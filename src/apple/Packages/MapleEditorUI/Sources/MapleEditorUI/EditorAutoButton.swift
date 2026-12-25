@@ -4,6 +4,7 @@ import SwiftUI
 /// Shared editor chrome on Mac, iPad and iPhone (#3249).
 struct EditorAutoButton: View {
   @Bindable var state: EditorState
+  var iconSize: CGFloat = 22
   @State private var requested = false
 
   var body: some View {
@@ -12,7 +13,7 @@ struct EditorAutoButton: View {
     } label: {
       ZStack {
         Image(systemName: "wand.and.rays")
-          .font(.system(size: 22))
+          .font(.system(size: iconSize))
           .opacity(requested || state.autoInProgress ? 0 : 1)
         if requested || state.autoInProgress {
           ProgressView().controlSize(.small)

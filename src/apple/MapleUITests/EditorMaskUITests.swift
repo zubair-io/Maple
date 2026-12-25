@@ -26,12 +26,7 @@ import XCTest
 
     func testCreateEditHideDeleteAndUndoALinearMask() throws {
       let app = try launchEditor()
-      if phone {
-        app.buttons["editor-group-detail"].tap()
-        tapTool(app, "mask")
-      } else {
-        app.buttons["editor-dock-tool-mask"].tap()
-      }
+      app.openEditorTool("mask")
       let rows = app.buttons.matching(
         NSPredicate(format: "identifier BEGINSWITH 'editor-mask-select-'"))
       XCTAssertEqual(rows.count, 0)
@@ -119,15 +114,6 @@ import XCTest
 
     private func element(_ app: XCUIApplication, _ identifier: String) -> XCUIElement {
       app.descendants(matching: .any).matching(identifier: identifier).firstMatch
-    }
-
-    private func tapTool(_ app: XCUIApplication, _ tool: String) {
-      let button = app.buttons["editor-tool-\(tool)"]
-      let row = element(app, "editor-tool-row")
-      if !button.isHittable { row.swipeRight() }
-      for _ in 0..<3 where !button.isHittable { row.swipeLeft() }
-      XCTAssertTrue(button.isHittable, "Missing tool pill: \(tool)")
-      button.tap()
     }
 
     private func tapUndo(_ app: XCUIApplication) {

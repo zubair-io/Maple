@@ -44,8 +44,9 @@ extension EditorState {
   /// (#274), with 24 band fields and no primary — reset every declared
   /// sub-param instead; otherwise "Reset Color" would silently leave
   /// all 24 HSL fields set. Multi-param tools that DO have a
-  /// tool-level range keep their existing primary-only semantics.
-  public func resetGroup(_ group: ToolGroup) {
+  /// tool-level range keep their existing primary-only semantics, unless
+  /// `includingSubParams` asks for all of them.
+  public func resetGroup(_ group: ToolGroup, includingSubParams: Bool = false) {
     let tools = Tool.tools(in: group).filter(\.isWired)
     guard !tools.isEmpty else { return }
     var reset = session.model
@@ -56,6 +57,11 @@ extension EditorState {
           to: &reset,
           tool: tool
         )
+        if includingSubParams {
+          for sub in tool.subParams {
+            reset[keyPath: sub.keyPath] = sub.defaultDisplayValue
+          }
+        }
       } else {
         for sub in tool.subParams {
           reset[keyPath: sub.keyPath] = sub.defaultDisplayValue
