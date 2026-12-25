@@ -173,7 +173,8 @@ describe('reopened editor history ring', () => {
     const redone = await reopened();
     expect(redone.undo).toHaveLength(2);
     expect(redone.redo).toEqual([]);
-  });
+    // The first test here also pays for the Rust module's cold start.
+  }, 20000);
 
   it('seeds the ring so Undo and Redo replay the persisted checkpoints', async () => {
     for (const contrast of [10, 20, 30]) await commit(contrast);
