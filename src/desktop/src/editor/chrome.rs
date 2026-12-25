@@ -105,6 +105,7 @@ impl Editor {
             Some(Extra::Group(Group::Curve)),
             Some(Extra::Group(Group::Film)),
             self.lens_corrections().then_some(Extra::Group(Group::Lens)),
+            Some(Extra::Group(Group::Geometry)),
             Some(Extra::Mask),
             self.can_heal().then_some(Extra::Heal),
         ]

@@ -15,7 +15,7 @@ beside it, and fill the window with that photo in Preview (Enter or a
 double-click; Esc returns to Browse). Arrow keys move the selection. The pencil
 in Preview opens the editor: the photo developed on the GPU under a floating panel of
 sliders and a tool rail (Light, Color, Effects, Detail, Crop, and More for Tone Curve,
-Film, Lens, Mask and Heal), saved to the XMP sidecar when each drag ends. Dragging a
+Film, Lens, Geometry, Mask and Heal), saved to the XMP sidecar when each drag ends. Dragging a
 slider hides everything but that slider. Under 760 points wide the rail runs along the
 window's foot. Close or Esc leaves the editor.
 

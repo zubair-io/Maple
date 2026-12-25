@@ -15,6 +15,7 @@ pub enum Group {
     Grade,
     Curve,
     Lens,
+    Geometry,
 }
 
 macro_rules! controls {
@@ -76,6 +77,23 @@ controls!(
         "Vignetting",
         Lens
     ),
+    (
+        PerspectiveVertical,
+        perspective_vertical,
+        "Vertical",
+        Geometry
+    ),
+    (
+        PerspectiveHorizontal,
+        perspective_horizontal,
+        "Horizontal",
+        Geometry
+    ),
+    (PerspectiveRotate, perspective_rotate, "Rotate", Geometry),
+    (PerspectiveScale, perspective_scale, "Scale", Geometry),
+    (PerspectiveAspect, perspective_aspect, "Aspect", Geometry),
+    (PerspectiveX, perspective_x, "X Offset", Geometry),
+    (PerspectiveY, perspective_y, "Y Offset", Geometry),
     (
         ParametricHighlights,
         parametric_highlights,
@@ -364,6 +382,9 @@ impl Control {
     }
 
     pub fn step(self) -> f32 {
+        if self == Self::PerspectiveRotate {
+            return 0.1;
+        }
         let (min, max) = self.spec().range;
         match max - min {
             span if span <= 10.0 => 0.01,
@@ -476,6 +497,27 @@ mod tests {
         assert_eq!(
             (model.parametric_darks, model.parametric_midtone_split),
             (-30.0, 55.0)
+        );
+    }
+
+    #[test]
+    fn the_geometry_controls_are_the_seven_perspective_keys() {
+        let geometry: Vec<(&str, f32, f32)> = Control::ALL
+            .iter()
+            .filter(|control| control.group() == Group::Geometry)
+            .map(|control| (control.xmp(), control.spec().default_f32, control.step()))
+            .collect();
+        assert_eq!(
+            geometry,
+            [
+                ("crs:PerspectiveVertical", 0.0, 1.0),
+                ("crs:PerspectiveHorizontal", 0.0, 1.0),
+                ("crs:PerspectiveRotate", 0.0, 0.1),
+                ("crs:PerspectiveScale", 100.0, 1.0),
+                ("crs:PerspectiveAspect", 0.0, 1.0),
+                ("crs:PerspectiveX", 0.0, 1.0),
+                ("crs:PerspectiveY", 0.0, 1.0),
+            ]
         );
     }
 

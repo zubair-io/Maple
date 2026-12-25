@@ -23,6 +23,7 @@ pub fn group_name(group: Group) -> &'static str {
         Group::Grade => "Color Grading",
         Group::Curve => "Tone Curve",
         Group::Lens => "Lens",
+        Group::Geometry => "Geometry",
     }
 }
 
@@ -59,5 +60,6 @@ mod tests {
         let anchor = Control::ShadowEdge.spec().default_f32;
         assert_eq!(snap(Control::ShadowEdge, anchor + 0.003), anchor);
         assert_eq!(snap(Control::ShadowEdge, 0.3), 0.3);
+        assert_eq!(snap(Control::PerspectiveRotate, -2.34), -2.3);
     }
 }
