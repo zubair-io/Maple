@@ -35,11 +35,8 @@ editor-rail {
   transition: opacity 160ms;
 }
 
-:host(.dragging) {
-  editor-pill,
-  editor-rail {
-    opacity: 0;
-  }
+:host(.dragging) editor-rail {
+  opacity: 0;
 }
 
 [hidden] {
