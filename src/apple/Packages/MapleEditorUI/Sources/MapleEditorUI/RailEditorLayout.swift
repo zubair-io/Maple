@@ -40,6 +40,8 @@ enum RailEditorLayout: Equatable {
   static let railItemHeight: CGFloat = 58
   static let railPadding: CGFloat = 4
   static let shortColumnWidth: CGFloat = 300
+  /// The column and a gap between it and the photo.
+  static let shortPhotoInset: CGFloat = shortColumnWidth + 12
   /// The pill's height with its margins.
   static let headerClearance: CGFloat = 76
 
