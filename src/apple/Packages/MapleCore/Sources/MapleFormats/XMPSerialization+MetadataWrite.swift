@@ -59,6 +59,7 @@ extension XMPSerializer {
         model: model, culling: culling, omitWhiteBalance: omitWhiteBalance)
       + _ratingAndLabelAttrs(culling: culling, passthrough: passthrough)
       + metaAttrs.map { ($0.0, escapeXMLAttr($0.1)) }
+      + _lensFrameAttrs(model: model, passthrough: passthrough)
       + _passthroughAttrs(passthrough)
 
     // Keywords block (dc:subject), shared with the base serializer.

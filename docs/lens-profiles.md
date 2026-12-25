@@ -37,6 +37,12 @@ The supported model is the legacy `PerspectiveModel`, in both its version 1/2 at
 
 Calibration selection interpolates in log focal length and reciprocal focus distance, plus APEX aperture for vignetting. A RAW that records no subject distance (most bodies do not) is treated as focused at infinity, as Adobe does; a missing focal length or aperture stays a reported approximation. Profiles without `ImageWidth`/`ImageLength` are the normal Adobe shape and are normalised by `SensorFormatFactor`, so their absence is not an approximation either. When a frame falls outside the calibrated range the resolver still resolves, but reports the result as an approximation; applying one requires a separate, explicit acceptance recorded in the sidecar. Acceptance covers approximation only. It cannot bypass a camera/lens mismatch or an unsupported model.
 
+## Framing
+
+A distortion correction that pushes the picture's edges outward asks for pixels the camera never recorded. `lens_profile/fill.rs` finds the gentlest zoom about the calibration's centre at which the border of the visible picture (`DefaultCrop`) comes from recorded pixels, and applies it with the warp, so the edges are never repeated (#6836). It depends only on the RAW, the calibration and the correction strengths, so tiles, sized and full renders agree; a correction that stays inside the recorded area is not zoomed. Embedded DNG opcodes are not affected: their vendor already chose the framing.
+
+A sidecar whose crop, masks, repair spots or removals were placed before this keeps the unzoomed picture (`LensFrame::Recorded`, stamped `papp:LensFrameVersion`; see [the sidecar format](xmp-canonical-format.md)). The Auto profile's fit is always made on the unzoomed picture, which is what the embedded preview shows, so the zoom does not change Auto's colours.
+
 ## Persistence
 
 `papp:LensProfile` carries `lcp1:<BLAKE3>` for the exact imported UTF-8 bytes, or `lcp1-ack:<BLAKE3>` when the user also accepted the resolver's approximations. The `lcp1` prefix pins Maple's interpretation of the document. The field is free-form text on every host, omitted when empty, and passes through the Apple writer verbatim so a selection made on Web or Windows survives a Mac edit.

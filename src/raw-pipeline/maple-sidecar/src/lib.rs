@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use raw_core::types::adjustment::AdjustmentModel;
+use raw_core::types::adjustment::{AdjustmentModel, LensFrame};
 use raw_core::workflow::SidecarWorkflow;
 use tempfile::NamedTempFile;
 use thiserror::Error;
@@ -132,6 +132,9 @@ impl SidecarDocument {
         let cleared = xml::reset(&current)?;
         let (model, _) = xml::parse(&cleared)?;
         self.model = model;
+        if !LensFrame::places_edits(&self.model) {
+            self.model.lens_frame = LensFrame::default();
+        }
         self.source = Some(cleared);
         Ok(())
     }

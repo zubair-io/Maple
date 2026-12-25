@@ -75,6 +75,7 @@ public struct XMPParser {
     m.retouchListIsLegacy =
       !m.retouchSpots.isEmpty && !delegate.sawRetouchFrameStamp && delegate.sawPappNamespace
       ? true : nil
+    m.lensFrameIsLegacy = delegate.lensFrame.isLegacy(m, mapleAuthored: delegate.sawPappNamespace)
     // WB scale versioning (#1780/#1875/#1893/#1894), resolved at
     // document level: an explicit `papp:WbScaleVersion` stamp wins;
     // otherwise a document carrying the Maple `papp:` namespace AND an
@@ -163,6 +164,7 @@ final class _XMPParserDelegate: NSObject, XMLParserDelegate {
   var tintSeen = false
   var wbScaleStamp: Int? = nil
   var sawRetouchFrameStamp: Bool = false
+  var lensFrame = LensFrameStamp()
   /// Namespace aliases identify Maple provenance without changing the
   /// historical prefix-based WB-scale migration above.
   var sawMapleNamespaceURI: Bool = false
@@ -312,6 +314,7 @@ final class _XMPParserDelegate: NSObject, XMLParserDelegate {
       sawExplicitWb = true
     }
     if attributeDict["papp:RetouchFrameVersion"] == "2" { sawRetouchFrameStamp = true }
+    lensFrame.read(attributeDict)
     if let stamp = attributeDict["papp:WbScaleVersion"], let v = Int(stamp),
       (1...5).contains(v)
     {
@@ -516,7 +519,7 @@ public struct XMPSerializer {
     let attrs =
       _buildAttrs(model: model, culling: culling, omitWhiteBalance: omitWhiteBalance)
       + _ratingAndLabelAttrs(culling: culling, passthrough: passthrough)
-      + _passthroughAttrs(passthrough)
+      + _lensFrameAttrs(model: model, passthrough: passthrough) + _passthroughAttrs(passthrough)
     let developChildren = _developChildren(model: model, passthrough: passthrough)
     let children = ([_buildKeywordsBlock(culling: culling)] + developChildren)
       .filter { !$0.isEmpty }

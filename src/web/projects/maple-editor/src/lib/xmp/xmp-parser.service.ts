@@ -15,6 +15,7 @@ import { resolveWbScaleVersion, normalizeParsedWb, inferForeignWbSource } from '
 import { parseMetadataBlock } from './xmp-metadata';
 import { authoredCullingOf, parseCullingBlock } from './xmp-culling';
 import { collectXmpPassthrough } from './xmp-passthrough';
+import { markLegacyLensFrame } from './xmp-lens-frame';
 import { markLegacyRetouchFrame } from './xmp-retouch';
 import { finalizeCrop } from './xmp-crop';
 import { walkAdjustmentAttributes, applyLegacyAliases } from './xmp-adjustment-walk';
@@ -138,6 +139,7 @@ export class XmpParserService {
 
     const bucket = collectXmpPassthrough(sourceDescription ?? desc, model, document);
     markLegacyRetouchFrame(model, desc, sawPappAnywhere);
+    markLegacyLensFrame(model, bucket, desc, sawPappAnywhere);
 
     return {
       model,

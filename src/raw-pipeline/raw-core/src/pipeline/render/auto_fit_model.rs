@@ -1,6 +1,10 @@
 use crate::{
-    film::FilmLut, image::RawImage, types::adjustment::AutoExposureMode,
-    view::auto_profile::preview::ExtractedPreview, view::auto_profile::preview_vignetting,
+    film::FilmLut,
+    image::RawImage,
+    lens_profile,
+    types::adjustment::{AutoExposureMode, LensFrame},
+    view::auto_profile::preview::ExtractedPreview,
+    view::auto_profile::preview_vignetting,
     xmp::AdjustmentModel,
 };
 
@@ -48,14 +52,24 @@ pub(in crate::pipeline::render) fn fit_develop_model(model: &AdjustmentModel) ->
 /// darkens the whole frame to cancel the bright corners. The scale is
 /// measured from the RAW and its own preview
 /// ([`preview_vignetting::scale`]), so the fit stays a function of the RAW
-/// alone. Without a preview there is nothing to fit and the scale stays the
+/// alone. A develop zoomed in to its recorded edges would show the preview's
+/// scene at another size, so a RAW that zooms is fitted before the zoom.
+/// Without a preview there is nothing to fit and the scale stays the
 /// default.
 pub fn fit_develop_model_for(
     model: &AdjustmentModel,
     raw: &RawImage,
     preview: Option<&ExtractedPreview>,
 ) -> AdjustmentModel {
-    let pinned = fit_develop_model(model);
+    let same_framing = fit_develop_model(model);
+    let pinned = AdjustmentModel {
+        lens_frame: if lens_profile::zooms_to_fill(raw, &same_framing) {
+            LensFrame::Recorded
+        } else {
+            model.lens_frame
+        },
+        ..same_framing
+    };
     match preview {
         Some(preview) => AdjustmentModel {
             lens_correction_vignetting: preview_vignetting::scale(raw, preview),

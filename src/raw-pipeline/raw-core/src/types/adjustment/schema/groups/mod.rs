@@ -358,6 +358,8 @@ pub const NON_COPYABLE_FIELDS: &[&str] = &[
     "retouch_spots",
     // Frame stamp for the list above (#4473); meaningless without it.
     "retouch_frame",
+    // Framing the source photo's own crop, masks and spots sit on (#6836).
+    "lens_frame",
     // Bitmap-mask raster registry (#3271). Each `MaskRaster` is a decoded
     // pixel buffer keyed to THIS image's Vision-generated skin mask — like
     // `inpaint_removals`, raster-derived and meaningless on another image.

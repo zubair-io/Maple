@@ -125,6 +125,7 @@ object XmpSubject {
         "papp:HighlightRecoveryMode",
         "papp:HotPixelSuppression",
         "papp:InpaintRemovals",
+        "papp:LensFrameVersion",
         "papp:LensProfile",
         "papp:LocalAdjustments",
         "papp:Look",

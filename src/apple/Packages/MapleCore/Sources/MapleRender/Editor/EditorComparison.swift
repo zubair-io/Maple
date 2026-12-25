@@ -24,6 +24,7 @@ public final class EditorComparison {
   public func request(viewport: CGSize) -> Request {
     var model = session.originalModel
     model.crop = session.effectiveCrop
+    model.lensFrameIsLegacy = session.model.lensFrameIsLegacy
     let target = CGSize(width: max(1, viewport.width), height: max(1, viewport.height))
     return Request(
       model: model, target: target, nativeSize: session.nativeImageSize,

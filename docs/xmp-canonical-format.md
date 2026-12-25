@@ -232,6 +232,7 @@ The schema's single source of truth is `ADJUSTMENT_SCHEMA` in `src/raw-pipeline/
 | `papp:Profile`                            | `profile`                            | `Auto` \| `Neutral`               | `Auto`                |
 | `papp:Look`                               | `look`                               | `Default` \| `Neutral`            | `Default` (legacy)    |
 | `crs:LensProfileEnable`                   | `lensProfileEnable`                  | `1` \| `0`                        | `On`                  |
+| `papp:LensFrameVersion`                   | `lensFrame`                          | `1`–`2`                           | 2                     |
 | `crs:LensProfileDistortionScale`          | `lensCorrectionDistortion`           | 0 – 100                           | 100                   |
 | `crs:LensProfileChromaticAberrationScale` | `lensCorrectionCa`                   | 0 – 100                           | 100                   |
 | `crs:LensProfileVignettingScale`          | `lensCorrectionVignetting`           | 0 – 100                           | 100                   |
@@ -632,13 +633,29 @@ The "known" set each implementation subtracts is hand-maintained (`XMPKnownField
 
 A document that will not parse yields an empty passthrough bucket: malformed bytes are not trustworthy to carry forward, and the caller is about to replace the file either way. One exception: a sidecar whose only defect is a start tag naming the same attribute twice — what Apple builds before #4686 wrote on the second save of a film-look edit (`papp:FilmLook`, unclaimed by `XMPKnownFields`) — is read with the repeats removed, keeping the first copy (the model's, in every writer's output). The Apple parser (`XMPDuplicateAttributes.swift`), the Web reads (`readSidecar` in `xmp-dom-utils.ts`: the parser, the folder load, the Hosted RAW develop, which hands the repaired text to WASM, and the batch preview) and the API thumbnail/preview develop (`xmp-duplicate-attributes.ts`, which the API imports) apply it only after the strict parse fails, and only if the repaired text then parses; any other malformation keeps its error. The file on disk is not rewritten by reading it; the next save writes a clean sidecar. The Windows reader, raw-core's `xmp::parse` and the API's batch settings transfer (`transfer-document.ts`, a write path) still reject such a file.
 
+## Lens framing (`papp:LensFrameVersion`, #6836)
+
+A distortion correction can reach past the recorded picture. Maple used to repeat the last recorded pixels there, which smeared the edges; it now zooms the picture in just enough to hide them (see [lens profiles](lens-profiles.md) § "Framing"). Crops, masks, repair spots and removals are placed as fractions of the corrected picture, so the zoom would move them. The stamp says which framing they were placed on: `1` for the unzoomed one, `2` for the current one.
+
+| Sidecar                                                                      | Framing  | Written back                  |
+| ---------------------------------------------------------------------------- | -------- | ----------------------------- |
+| `papp:LensFrameVersion="1"`                                                  | Unzoomed | `1`                           |
+| `papp:LensFrameVersion="2"`                                                  | Zoomed   | `2` while something is placed |
+| Unstamped, with a `papp:` namespace and a crop, mask, repair spot or removal | Unzoomed | `1`                           |
+| Any other unstamped sidecar (nothing placed, or Lightroom's)                 | Zoomed   | `2` once something is placed  |
+
+An older sidecar keeps the unzoomed framing for as long as it is stamped `1`, so lifting its crop inside the crop tool never changes the picture. Resetting all adjustments leaves it when no crop is kept. A writer that adds `papp:` markup to an unstamped Lightroom sidecar with placed edits must stamp it `2`, or the next reader takes it for an older Maple one.
+
+Implementations: `LensFrame` in raw-core (also `maple-sidecar`, so Windows and Linux), `XMPSerialization+LensFrame.swift` (Apple), `xmp-lens-frame.ts` (Web) and `XmpLensFrame.kt` (Android).
+
 ## Schema versioning
 
-Three independent version numbers appear in or around a sidecar, and they mean different things:
+Several independent version numbers appear in or around a sidecar, and they mean different things:
 
 - **`crs:Version` / `crs:ProcessVersion` (`"11.0"`)** — Adobe process-version signalling, written unconditionally, retained from an import.
 - **`papp:WbScaleVersion` (`1`–`5`)** — a _semantics_ version; see above. An unknown value is a hard parse error in `raw-core`.
 - **`papp:RetouchFrameVersion` (`2`)** — the second _semantics_ version: the frame the repair-spot list is expressed in; see "Repair spots". Absent means the legacy sensor frame. An unknown value is a hard parse error in `raw-core`.
+- **`papp:LensFrameVersion` (`1`–`2`)** — the third _semantics_ version: the framing of a lens-corrected picture; see "Lens framing". An unknown value is a hard parse error in `raw-core`.
 - **`"schema": 2`** inside the `papp:InpaintRemovals` JSON payload — versioning local to that payload. Any other value makes `raw-core` refuse that removal (it is not applied; the sidecar still parses); an absent key reads as `2`.
 - **`papp:SchemaVersion` (`2`)** inside the `papp:Workflow` record — the version of the authoring record itself; see "Edit history, lineage and conflicts". A newer version is a hard error for an older reader and is never erased.
 

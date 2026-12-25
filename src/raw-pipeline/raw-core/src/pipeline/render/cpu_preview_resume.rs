@@ -75,7 +75,7 @@ classify_model! {
         gray_mixer_yellow, gray_mixer_green, gray_mixer_aqua, gray_mixer_blue,
         gray_mixer_purple, gray_mixer_magenta, highlight_recovery, auto_exposure, look,
         profile, local_adjustments, mask_rasters, inpaint_removals, retouch_spots,
-        retouch_frame, tone_curve_mode, tone_curve_luma, tone_curve_red,
+        retouch_frame, lens_frame, tone_curve_mode, tone_curve_luma, tone_curve_red,
         tone_curve_green, tone_curve_blue, chroma_prefilter, hot_pixel_suppression,
         deep_denoise, crop, lens_profile_enable, lens_correction_distortion,
         lens_correction_ca, lens_correction_vignetting, perspective_vertical,

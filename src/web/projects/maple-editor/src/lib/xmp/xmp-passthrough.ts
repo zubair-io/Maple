@@ -11,6 +11,7 @@ import {
   localAdjustmentContainerKind,
   parseLocalAdjustmentsContainer,
 } from './xmp-local-adjustments';
+import { LENS_FRAME_VERSION_KEY } from './xmp-lens-frame';
 import {
   parseRetouchAreasContainer,
   parseRetouchInfoContainer,
@@ -54,6 +55,7 @@ const KNOWN_ATTRIBUTES = new Set<string>([
   'crs:ConvertToGrayscale',
   'papp:WbScaleVersion',
   RETOUCH_FRAME_VERSION_KEY,
+  LENS_FRAME_VERSION_KEY,
   'crs:HasCrop',
   'crs:CropTop',
   'crs:CropLeft',

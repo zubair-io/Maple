@@ -22,6 +22,7 @@ import { toneCurveBlocks } from './xmp-tone-curves';
 import { localAdjustmentBlocksWithPassthrough } from './xmp-mask-group-passthrough';
 import { planLayerOrder } from './xmp-verbatim-layer-order';
 import { passthroughForMetadataReplacement } from './xmp-metadata-passthrough';
+import { lensFrameParts } from './xmp-lens-frame';
 import { retouchAreasBlock, retouchFrameParts } from './xmp-retouch';
 import { DESCRIPTION_CHILD_INDENT, canonicalDocument } from './xmp-canonical';
 import {
@@ -120,6 +121,7 @@ export class XmpSerializerService {
     // `xmp-serializer-parts.ts`.
     parts.push(...enumFieldParts(model));
     parts.push(...retouchFrameParts(model));
+    parts.push(...lensFrameParts(model, passthrough));
     // Crop / straighten (#277) — see `xmp-serializer-parts.ts`.
     parts.push(...cropParts(model.crop));
     // Rating / flag / colorLabel.
