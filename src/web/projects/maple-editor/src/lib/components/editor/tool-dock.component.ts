@@ -32,6 +32,7 @@
 // turns a press back into the four typed outputs its callers depend on
 // (`groupChange`/`toolChange`/`curvePanelToggle`/`presetsPanelToggle`).
 
+import { isAsShotField } from '../../models/partial-white-balance';
 import { ChangeDetectionStrategy, Component, computed, inject, input, output } from '@angular/core';
 import { MuiToolDockComponent } from '@maple-ui';
 import type { MuiToolDockEntry } from '@maple-ui';
@@ -256,7 +257,7 @@ export class ToolDockComponent {
         : anySubParamModified;
     }
     const field = fieldFor(tool);
-    if (!field) return false;
+    if (!field || isAsShotField(adj, field)) return false;
     return Math.abs((adj[field] as number) - defaultDisplayValue(tool)) > 1e-6;
   }
 

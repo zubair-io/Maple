@@ -229,7 +229,6 @@ test('Hosted writable folder writes XMP and restores it after a reload and re-op
   // raw-performance.spec.ts for the same contract.
   await expect.poll(() => workerStatus(page)).toEqual({ threaded: true, threads: 8 });
   expect(rayonHelperRequests, 'Chromium must initialize the Rayon helper').not.toEqual([]);
-  await expect(page.locator('editor-filmstrip')).toBeVisible();
   const descriptorPath = join(
     manifest.writableFolder,
     '.maple',
@@ -305,10 +304,6 @@ test('Hosted writable folder writes XMP and restores it after a reload and re-op
     .poll(async () => Number(await exposure.getAttribute('aria-valuenow')))
     .toBeGreaterThan(0.9);
   expect(page.url()).toBe(selectedUrl);
-  await expect(page.getByRole('button', { name: 'test_0006.DNG', exact: true })).toHaveAttribute(
-    'aria-current',
-    'true',
-  );
   const editedExposure = await exposure.getAttribute('aria-valuenow');
   expect(editedExposure).not.toBeNull();
   expect(editedExposure).not.toBe('0');

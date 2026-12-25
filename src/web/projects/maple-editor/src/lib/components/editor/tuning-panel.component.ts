@@ -10,8 +10,9 @@ import { CropToolbarComponent } from '../../editor/crop-toolbar.component';
 import { DragBarComponent } from '../../editor/drag-bar.component';
 import { PresetsPanelComponent } from '../../editor/presets/presets-panel.component';
 import { SubParamRowComponent } from '../../editor/sub-param-row.component';
-import { TOOL_DISPLAY, type ToolGroup, type ToolId } from '../../editor/tool-model';
+import { TOOL_DISPLAY, fieldFor, type ToolGroup, type ToolId } from '../../editor/tool-model';
 import { ValueChipComponent } from '../../editor/value-chip.component';
+import { isAsShotField } from '../../models/partial-white-balance';
 import { ColorCurvesRibbonComponent } from '../develop/color-curves-ribbon.component';
 import { ColorGradingPanelComponent } from '../develop/color-grading-panel.component';
 import { ToneCurveComponent } from '../develop/tone-curve.component';
@@ -126,7 +127,9 @@ export class TuningPanelComponent extends ControlCardComponent {
     const current = this.currentAdj();
     if (!current) return false;
     return Object.entries(this.groupDefaults(this.activeGroup())).some(
-      ([field, value]) => current[field as keyof typeof current] !== value,
+      ([field, value]) =>
+        current[field as keyof typeof current] !== value &&
+        !isAsShotField(current, field as keyof typeof current),
     );
   });
 
@@ -163,6 +166,9 @@ export class TuningPanelComponent extends ControlCardComponent {
   }
 
   protected changed(tool: ToolId): boolean {
+    const current = this.currentAdj();
+    const field = fieldFor(tool);
+    if (current && field && isAsShotField(current, field)) return false;
     return Math.abs(this.valueFor(tool) - this.defaultFor(tool)) > 1e-6;
   }
 

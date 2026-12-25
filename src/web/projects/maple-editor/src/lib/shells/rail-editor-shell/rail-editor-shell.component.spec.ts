@@ -277,6 +277,18 @@ describe('RailEditorShellComponent', () => {
     expect(reset()).toBeNull();
   });
 
+  it("does not call the camera's own white balance a change", () => {
+    open();
+    const color = () => button('Color');
+    modelFor(ASSET_ID).update((model) => ({ ...model, temperature: 5150, tint: 12 }));
+    fixture.detectChanges();
+    expect(color().classList).not.toContain('changed');
+
+    modelFor(ASSET_ID).update((model) => ({ ...model, wbSource: 'Manual' }));
+    fixture.detectChanges();
+    expect(color().classList).toContain('changed');
+  });
+
   it('gives a small screen one ruler and a name for each slider', () => {
     open({ compact: true });
     expect(panel().querySelectorAll('mui-living-slider').length).toBe(0);

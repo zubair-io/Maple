@@ -115,3 +115,9 @@ export function whiteBalanceAuthoredPatch(
     ? { ...patch, partialWhiteBalance: null }
     : patch;
 }
+
+/** True for a temperature or tint that still is the camera's own reading. It differs from
+ * the schema default, but nobody edited it. */
+export function isAsShotField(model: AdjustmentModel, field: keyof AdjustmentModel): boolean {
+  return (field === 'temperature' || field === 'tint') && model.wbSource === 'AsShot';
+}
