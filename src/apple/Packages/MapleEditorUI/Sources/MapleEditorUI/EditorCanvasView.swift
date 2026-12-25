@@ -173,8 +173,7 @@ struct EditorCanvasView: View {
       let safeTrailing = isFullBleed(in: geometry) ? geometry.safeAreaInsets.trailing : 0
       return EdgeInsets(
         top: 0, leading: 0, bottom: 0,
-        trailing: isShortRail
-          ? RailEditorLayout.shortColumnWidth + TransitTokens.space[1] + 4 + safeTrailing : 0)
+        trailing: isShortRail ? RailEditorLayout.shortPhotoInset + safeTrailing : 0)
     }
     if arrangement == .rail {
       let atBottom = RailEditorLayout(size: size).controlsAtBottom
