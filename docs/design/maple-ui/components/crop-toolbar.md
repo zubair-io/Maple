@@ -66,6 +66,7 @@ Values with no matching token, kept as they were in the editor:
   - `angleRange`
   - `canReset`
   - `idPrefix`, which names the accessibility identifiers for this host
+  - `background`, the page colour by default; clear when the host draws its own plate
   - `onSelectPreset`, given the preset's `id`
   - `onStraightenEnded`
   - `onReset` and `onDone`

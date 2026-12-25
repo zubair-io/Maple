@@ -111,7 +111,8 @@ struct EditorMoreMenu: View {
         .contentShape(Rectangle())
     }
     #if os(macOS)
-      .menuStyle(.borderlessButton)
+      .menuStyle(.button)
+      .buttonStyle(.plain)
       .menuIndicator(.hidden)
     #endif
     .accessibilityLabel("More photo actions")
