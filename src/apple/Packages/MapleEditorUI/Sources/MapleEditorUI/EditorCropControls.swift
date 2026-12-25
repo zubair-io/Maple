@@ -32,6 +32,7 @@ public struct EditorCropControls: View {
       canReset: canReset,
       idPrefix: "editor-crop",
       background: arrangement == .rail ? .clear : MuiTokens.bg,
+      usesLineSlider: arrangement == .rail,
       onSelectPreset: { id in
         if let aspect = CropAspectId(rawValue: id) { selectAspect(aspect) }
       },

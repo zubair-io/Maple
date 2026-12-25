@@ -7,8 +7,8 @@
 //
 // What's in here:
 //   • `AppShellMacLayout` — the top-level `macShell` switch (Browse vs
-//     Full-image) plus the two flavours of `NavigationSplitView`
-//     (`fullImage`, `browse`). The center column itself lives in
+//     Full-image), the browse `NavigationSplitView` and the image
+//     surfaces, which have no sidebar. The center column itself lives in
 //     `AppShellCenterColumn.swift`.
 //
 // State surface (kept deliberately small): the layout struct receives a
@@ -43,7 +43,7 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
   let browseVM: BrowseViewModel
   @Binding var sessions: [AssetRef.ID: EditSession]
   let sessionBuffer: BrowseSessionBuffer<AssetRef.ID, EditSession>
-  /// Pre-built sidebar for the Browse and editor split views.
+  /// Pre-built sidebar for the Browse split view.
   let sidebar: () -> SidebarContent
   /// Pre-built toolbar — wired to AppShell state in the parent.
   let toolbarContent: () -> ToolbarContentT
@@ -151,13 +151,10 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
   /// than a persistent `detail:` column — so the editor's `(i)` button
   /// can show/hide it, and toggling never changes the center subtree's
   /// identity (the `EditorSessionHost`'s `@State` armed-tool / fine-mode
-  /// survives, #816). Two-leg split (sidebar + content); the inspector
-  /// floats over / beside the content without being a third nav column.
+  /// survives, #816). Like Preview it has no sources sidebar, so the photo
+  /// always has the whole window.
   private var editorFullImage: some View {
-    NavigationSplitView(columnVisibility: $columnVisibility) {
-      sidebar()
-        .navigationSplitViewColumnWidth(min: 180, ideal: 220, max: 280)
-    } detail: {
+    NavigationStack {
       centerColumn
         // The EditorView's own PillHeader shows the filename, so
         // suppress the navigation title to avoid a duplicate
@@ -172,7 +169,6 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
             .inspectorColumnWidth(min: 240, ideal: 280, max: 360)
         }
     }
-    .navigationSplitViewStyle(.balanced)
   }
 
   #if os(iOS)
