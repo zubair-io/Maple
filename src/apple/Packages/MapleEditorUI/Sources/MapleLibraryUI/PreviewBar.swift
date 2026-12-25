@@ -252,6 +252,16 @@ private struct PreviewBarStrip: View {
   }
 }
 
+extension EnvironmentValues {
+  /// Whether Preview shows its Info button beside Close. Maple's Mac app opens Info with ⌘I
+  /// alone; a host whose Mac has no other way in turns the button on.
+  #if os(macOS)
+    @Entry public var previewShowsInfoButton = false
+  #else
+    @Entry public var previewShowsInfoButton = true
+  #endif
+}
+
 /// Preview's top controls in Transit 5.4: a round Close at the top right,
 /// with Play beside it for a Live Photo. Touch screens show Info there too;
 /// the Mac keeps the photo clear and opens Info with ⌘I.
@@ -261,6 +271,7 @@ struct PreviewTopControls: View {
   let isInfoOpen: Bool
   let onClose: () -> Void
   let onToggleInfo: () -> Void
+  @Environment(\.previewShowsInfoButton) private var showsInfoButton
 
   var body: some View {
     #if os(macOS)
@@ -291,14 +302,17 @@ struct PreviewTopControls: View {
           id: "preview-motion"
         ) { playsMotionClip.toggle() }
       }
-      #if !os(macOS)
+      if showsInfoButton {
         roundButton(
           MuiIcon(name: "info", size: .sm, filled: isInfoOpen), label: "Photo information",
           id: "preview-info", action: onToggleInfo
         )
-        .keyboardShortcut("i", modifiers: .command)
+        #if !os(macOS)
+          // The Mac's shortcut is in `body`, there with or without the button.
+          .keyboardShortcut("i", modifiers: .command)
+        #endif
         .accessibilityAddTraits(isInfoOpen ? .isSelected : [])
-      #endif
+      }
       roundButton(
         MuiIcon(name: "close", size: .sm), label: "Close", id: "preview-back", action: onClose
       )
