@@ -2,7 +2,7 @@
 //! from Preview to the editor never moves or resizes it: the header and the controls
 //! float over it. The crop tool insets the photo and its overlay together by
 //! the Mac's crop margins, so every handle stays clear of the chrome and can be grabbed.
-use super::chrome::controls_width;
+use super::chrome::{controls_width, rail_is_row, row_height};
 
 /// The crop tool's insets, the Mac's `EditorCropGeometry.insets`, in points.
 /// The top clears the floating header.
@@ -11,6 +11,8 @@ const CROP_TOP: f32 = 76.0;
 const CROP_HANDLE_MARGIN: f32 = 32.0;
 /// The gap kept clear of the side controls.
 const CROP_CONTROLS_CLEARANCE: f32 = 16.0;
+/// The crop panel over a rail along the foot.
+const CROP_PANEL_HEIGHT: f32 = 212.0;
 
 /// A rect in window points.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -32,7 +34,14 @@ impl Room {
 /// Preview's frame: the window less Preview's `info` pane, `0.0` when that is closed.
 pub fn canvas_room(window: (f32, f32), info: f32, cropping: bool) -> Room {
     let (width, height) = window;
-    let (left, top, right, bottom) = if cropping {
+    let (left, top, right, bottom) = if cropping && rail_is_row(width - info) {
+        (
+            CROP_HANDLE_MARGIN,
+            CROP_TOP,
+            width - info - CROP_HANDLE_MARGIN,
+            height - row_height() - CROP_PANEL_HEIGHT - CROP_HANDLE_MARGIN,
+        )
+    } else if cropping {
         (
             CROP_HANDLE_MARGIN,
             CROP_TOP,

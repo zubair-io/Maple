@@ -9,10 +9,9 @@ use raw_core::types::RetouchKind;
 use super::{spot_name, SpotField};
 use crate::{
     app::Browser,
-    chrome::eyebrow,
     editor::{masks::Slide, panel::slider_inset},
     icons::icon,
-    theme::{editor, radius, space},
+    theme::{radius, space},
 };
 
 const LABEL_SIZE: f32 = 12.0;
@@ -89,7 +88,7 @@ impl Browser {
                     .role(Role::ListItem)
                     .aria_label(name.clone())
                     .aria_selected(chosen)
-                    .mx(px(editor("panel_row_inset")))
+                    .mx(px(slider_inset()))
                     .px(px(space(2)))
                     .h(px(ROW_HEIGHT))
                     .flex()
@@ -120,15 +119,6 @@ impl Browser {
         let state = self.editor.as_ref().filter(|editor| editor.healing())?;
         let theme = &self.theme;
         state.masks.forget_tracks();
-        let header = div()
-            .min_h(px(f32::from(raw_core::transit_tokens::TRANSIT_TARGET)))
-            .px(px(editor("panel_row_inset")))
-            .flex()
-            .items_center()
-            .text_size(px(NOTE_SIZE))
-            .font_weight(FontWeight::BOLD)
-            .text_color(theme.ink_muted)
-            .child(eyebrow("Heal"));
         let note = div()
             .px(px(slider_inset()))
             .py(px(space(1)))
@@ -156,7 +146,6 @@ impl Browser {
                 .min_h_0()
                 .overflow_y_scroll()
                 .pb(px(space(1)))
-                .child(header)
                 .child(self.heal_kind_row(state.heal.kind, cx))
                 .children(self.heal_rows(cx))
                 .child(note)

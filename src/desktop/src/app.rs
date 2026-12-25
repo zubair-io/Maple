@@ -91,7 +91,7 @@ pub struct Browser {
     pub(crate) frame_blank: usize,
     pub(crate) frame_failed: usize,
     pub(crate) mode: Mode,
-    pub(crate) title_menu: Option<crate::title_row::TitleMenu>,
+    pub(crate) title_menu: Option<crate::title_menu::TitleMenu>,
     pub(crate) grid_menu: crate::context_menu::GridMenu,
     pub(crate) culling: Vec<Culling>,
     pub(crate) writer: culling::Writer,

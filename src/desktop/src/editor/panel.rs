@@ -1,24 +1,30 @@
-//! The adjustments panel of the Transit editor design: an "Adjust: light" heading naming
-//! the group the tool dock selected and how many of its
-//! sliders are edited, and its sliders. The sliders come from maple-sidecar's
+//! The adjustments panel of the Transit editor design: the open tool's name with a chevron
+//! that folds the panel away, and its sliders. The sliders come from maple-sidecar's
 //! `Control`, so every value, range and default is raw-core's adjustment schema. Drag a
-//! slider to move it, double-click it to return it to its default. A screen reader sets or
-//! steps a slider through its accessibility actions; each is one saved edit.
+//! slider to move it, which leaves only that slider over the photo until release;
+//! double-click it to return it to its default. A screen reader sets or steps a slider
+//! through its accessibility actions; each is one saved edit.
 use gpui::{
     accesskit::{Action, ActionData, Live, Role},
     canvas, div,
     prelude::*,
-    px, relative, AnyElement, Context, Div, FontWeight, MouseButton, MouseDownEvent,
-    MouseMoveEvent, SharedString, Stateful, Window,
+    px, AnyElement, Context, Div, MouseButton, MouseDownEvent, MouseMoveEvent, SharedString,
+    Stateful,
 };
 use maple_sidecar::controls::{Control, Group};
 
-use super::{chrome::panel_left, group_name};
-use crate::{
-    app::Browser,
-    chrome::hairline,
-    theme::{editor, radius, space},
+use super::{
+    chrome::{floating_plate, PANEL_WIDTH},
+    group_name,
+    line_slider::{line_label, line_track, readout},
+    Editor,
 };
+use crate::{app::Browser, icons::icon, theme::space};
+
+/// A slider row's inset from the panel edge.
+const ROW_INSET: f32 = 18.0;
+const HEADING_SIZE: f32 = 18.0;
+pub(super) const ROW_PADDING: f32 = 5.0;
 
 /// The Mac's minimum hit target, which its panel rows use as their height.
 fn target() -> f32 {
@@ -42,22 +48,12 @@ fn requested_value(
     Some(wanted.clamp(min, max))
 }
 
-pub(super) const TRACK_HEIGHT: f32 = 20.0;
-pub(super) const THUMB: f32 = 12.0;
-
-/// A slider row's inset from the panel edge: the panel's own, plus the group body's.
 pub(super) fn slider_inset() -> f32 {
-    editor("panel_row_inset") + space(3)
+    ROW_INSET
 }
 
 pub(super) fn track_width() -> f32 {
-    editor("panel_width") - 2.0 * slider_inset()
-}
-
-/// Where along the track `x` (window points) falls, 0 at its left end and 1 at its right.
-pub fn track_fraction(x: f32, window_width: f32) -> f32 {
-    let left = panel_left(window_width) + slider_inset();
-    ((x - left) / track_width()).clamp(0.0, 1.0)
+    PANEL_WIDTH - 2.0 * ROW_INSET
 }
 
 fn fraction_of(control: Control, value: f32) -> f32 {
@@ -70,37 +66,41 @@ fn value_at(control: Control, fraction: f32) -> f32 {
     min + fraction * (max - min)
 }
 
-fn shown(control: Control, value: f32) -> String {
-    if control.step() < 1.0 {
-        format!("{value:.2}")
-    } else {
-        format!("{value:.0}")
+impl Editor {
+    /// The panel's own slider a drag holds, which is then all that shows over the photo.
+    pub(super) fn dragged_row(&self) -> Option<Control> {
+        self.dragging
+            .filter(|control| control.group() == self.group && self.group != Group::Curve)
+    }
+
+    pub(super) fn tool_name(&self) -> &'static str {
+        if self.cropping() {
+            "Crop"
+        } else if self.masks.open {
+            "Mask"
+        } else if self.heal.open {
+            "Heal"
+        } else {
+            group_name(self.group)
+        }
     }
 }
 
 impl Browser {
-    fn slide_to(&mut self, control: Control, x: f32, window: &Window, cx: &mut Context<Self>) {
-        let measured = self
-            .editor
-            .as_ref()
-            .and_then(|editor| editor.grade.places.borrow().tracks.get(&control).copied());
-        let width = self.editor_width(window);
-        let fraction = measured.map_or_else(
-            || track_fraction(x, width),
-            |track| ((x - f32::from(track.origin.x)) / f32::from(track.size.width)).clamp(0.0, 1.0),
-        );
-        if let Some(editor) = self.editor.as_mut() {
-            editor.set(control, value_at(control, fraction));
-            cx.notify();
-        }
+    /// Moves `control` to where `x` (window points) falls on its track as last drawn.
+    fn slide_to(&mut self, control: Control, x: f32, cx: &mut Context<Self>) {
+        let Some(editor) = self.editor.as_mut() else {
+            return;
+        };
+        let Some(track) = editor.grade.places.borrow().tracks.get(&control).copied() else {
+            return;
+        };
+        let fraction = (x - f32::from(track.origin.x)) / f32::from(track.size.width);
+        editor.set(control, value_at(control, fraction.clamp(0.0, 1.0)));
+        cx.notify();
     }
 
-    pub(crate) fn drag_slider(
-        &mut self,
-        event: &MouseMoveEvent,
-        window: &mut Window,
-        cx: &mut Context<Self>,
-    ) {
+    pub(crate) fn drag_slider(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) {
         let dragging = self.editor.as_ref().and_then(|editor| editor.dragging);
         let grade_held = self.editor.as_ref().and_then(|editor| editor.grade.held);
         let curve_held = self.editor.as_ref().and_then(|editor| editor.curve.held);
@@ -114,9 +114,7 @@ impl Browser {
         match (grade_held, curve_held, dragging) {
             (Some(held), _, _) => self.drag_grade(held, event.position, cx),
             (None, Some(held), _) => self.drag_curve_held(held, event.position, cx),
-            (None, None, Some(control)) => {
-                self.slide_to(control, f32::from(event.position.x), window, cx)
-            }
+            (None, None, Some(control)) => self.slide_to(control, f32::from(event.position.x), cx),
             (None, None, None) => {}
         }
     }
@@ -134,33 +132,31 @@ impl Browser {
 
     pub(crate) fn editor_panel(&self, cx: &mut Context<Self>) -> Stateful<Div> {
         let theme = &self.theme;
-        let panel = hairline(div().id("editor-adjustments"))
+        let panel = div()
+            .id("editor-adjustments")
             .role(Role::Group)
             .aria_label("Adjustments")
             .occlude()
             .flex()
             .flex_col()
-            .overflow_hidden()
-            .rounded(px(radius("panel")))
-            .bg(theme.editor_glass)
-            .border_color(theme.line);
+            .overflow_hidden();
         let Some(state) = self.editor.as_ref() else {
             return panel;
         };
         // Each drawn slider records its track again, so the map holds what is on screen.
         state.grade.places.borrow_mut().tracks.clear();
-        let row_inset = editor("panel_row_inset");
-        let edited = state.edited_in(state.group);
+        let dragged = state.dragged_row();
+        let quiet = dragged.is_some();
+        let hushed = |element: Div| element.when(quiet, |element| element.opacity(0.0));
         let film_on = state.film_look().is_some_and(|look| !look.is_empty());
         let rows = Control::ALL
             .iter()
-            .filter(|control| control.group() == state.group)
+            .filter(|control| control.group() == state.group && state.group != Group::Curve)
             .filter(|control| **control != Control::FilmStrength || film_on)
             .flat_map(|&control| {
                 let tools = match control {
-                    Control::Exposure => self.profile_row(cx),
-                    Control::Temperature => self.white_balance_row(cx),
-                    _ => None,
+                    Control::Temperature => [self.profile_row(cx), self.white_balance_row(cx)],
+                    _ => [None, None],
                 };
                 let pad = match control {
                     Control::Tint => self.white_balance_pad(cx),
@@ -171,11 +167,20 @@ impl Browser {
                     Control::LensDistortion => self.lens_row(cx),
                     _ => None,
                 };
+                let held = dragged == Some(control);
+                let slider = div()
+                    .when(quiet && !held, |row| row.opacity(0.0))
+                    .when(held, |row| {
+                        row.bg(theme.side.opacity(0.92)).rounded(px(5.0))
+                    })
+                    .child(self.slider(control, control.label().into(), cx));
                 tools
                     .into_iter()
+                    .flatten()
                     .chain(kernel)
-                    .chain([self.slider(control, control.label().into(), cx)])
-                    .chain(pad)
+                    .map(|tool| hushed(div()).child(tool))
+                    .chain([slider])
+                    .chain(pad.map(|pad| hushed(div()).child(pad)))
             })
             .collect::<Vec<_>>();
         let discard = state.close_failed.then(|| {
@@ -197,48 +202,45 @@ impl Browser {
                 .role(Role::Status)
                 .aria_live(Live::Polite)
                 .aria_label(error.clone())
-                .px(px(row_inset))
+                .px(px(ROW_INSET))
                 .py(px(space(1)))
                 .text_color(theme.error_text)
                 .text_size(px(12.0))
                 .child(error)
                 .children(discard)
         });
-        let heading_type = crate::theme::type_role("heading");
-        let subject = if state.cropping() {
-            "crop"
-        } else if state.masks.open {
-            "mask"
-        } else if state.heal.open {
-            "heal"
-        } else {
-            group_name(state.group)
-        }
-        .to_lowercase();
+        let name = state.tool_name();
         let heading = div()
-            .id("editor-panel-heading")
-            .role(Role::Heading)
-            .aria_label(format!("Adjust: {subject}"))
+            .flex_none()
             .min_h(px(target()))
-            .px(px(row_inset))
+            .pl(px(ROW_INSET))
             .flex()
             .items_center()
-            .gap(px(space(0)))
-            .border_b_1()
-            .border_color(theme.line)
-            .text_size(px(f32::from(heading_type.size)))
-            .child(div().font_weight(FontWeight::BOLD).child("Adjust:"))
-            .child(div().flex_1().text_color(theme.ink_muted).child(subject))
-            .when(edited > 0, |heading| {
-                heading.child(
-                    div()
-                        .text_size(px(f32::from(crate::theme::type_role("label").size)))
-                        .text_color(theme.active)
-                        .child(format!("{edited} edited")),
-                )
-            });
+            .text_size(px(HEADING_SIZE))
+            .child(
+                div()
+                    .id("editor-panel-heading")
+                    .role(Role::Heading)
+                    .aria_label(name)
+                    .flex_1()
+                    .child(name),
+            )
+            .child(
+                div()
+                    .id("editor-panel-fold")
+                    .role(Role::Button)
+                    .aria_label("Hide adjustments")
+                    .size(px(target()))
+                    .flex()
+                    .items_center()
+                    .justify_center()
+                    .cursor_pointer()
+                    .on_click(cx.listener(|this, _, _, cx| this.fold_panel(cx)))
+                    .child(icon("expand_more", 18.0, theme.ink)),
+            );
         panel
-            .child(heading)
+            .when(!quiet, |panel| floating_plate(panel, theme))
+            .child(hushed(heading))
             .child(
                 match (
                     self.crop_toolbar(cx),
@@ -261,21 +263,32 @@ impl Browser {
                         .children(
                             (state.group == Group::Color)
                                 .then(|| self.hsl_section(cx))
-                                .flatten(),
+                                .flatten()
+                                .map(|section| hushed(div()).child(section)),
                         )
                         .children(
                             (state.group == Group::Effects)
                                 .then(|| self.grade_section(cx))
-                                .flatten(),
+                                .flatten()
+                                .map(|section| hushed(div()).child(section)),
                         )
                         .children(
-                            (state.group == Group::Light)
+                            (state.group == Group::Curve)
                                 .then(|| self.curve_section(cx))
                                 .flatten(),
                         ),
                 },
             )
             .children(error)
+    }
+
+    pub(super) fn fold_panel(&mut self, cx: &mut Context<Self>) {
+        if let Some(editor) = self.editor.as_mut() {
+            editor.folded = true;
+            editor.keyed = None;
+            editor.grade.places.borrow_mut().tracks.clear();
+            cx.notify();
+        }
     }
 
     fn screen_reader_actions(
@@ -337,49 +350,16 @@ impl Browser {
         let at = fraction_of(control, value);
         let origin = fraction_of(control, control.spec().default_f32);
         let places = editor.grade.places.clone();
-        let track = div()
-            .relative()
-            .h(px(TRACK_HEIGHT))
-            .child(
-                canvas(
-                    move |bounds, _, _| {
-                        places.borrow_mut().tracks.insert(control, bounds);
-                    },
-                    |_, _, _, _| {},
-                )
-                .absolute()
-                .size_full(),
+        let track = line_track(theme, at, origin, keyed).child(
+            canvas(
+                move |bounds, _, _| {
+                    places.borrow_mut().tracks.insert(control, bounds);
+                },
+                |_, _, _, _| {},
             )
-            .child(
-                div()
-                    .absolute()
-                    .top(px(TRACK_HEIGHT / 2.0 - 1.0))
-                    .left_0()
-                    .right_0()
-                    .h(px(2.0))
-                    .rounded_full()
-                    .bg(theme.line),
-            )
-            .child(
-                div()
-                    .absolute()
-                    .top(px(TRACK_HEIGHT / 2.0 - 1.0))
-                    .left(relative(at.min(origin)))
-                    .w(relative((at - origin).abs()))
-                    .h(px(2.0))
-                    .bg(theme.marker),
-            )
-            .child(
-                div()
-                    .absolute()
-                    .top(px((TRACK_HEIGHT - THUMB) / 2.0))
-                    .left(relative(at))
-                    .ml(px(-THUMB / 2.0))
-                    .size(px(THUMB))
-                    .rounded_full()
-                    .bg(theme.ink)
-                    .when(keyed, |thumb| thumb.border_2().border_color(theme.marker)),
-            );
+            .absolute()
+            .size_full(),
+        );
         div()
             .id(super::curve_view::region_slider_id(control).map_or_else(
                 || SharedString::from(format!("editor-slider-{}", control.name())),
@@ -392,13 +372,13 @@ impl Browser {
             .aria_max_numeric_value(f64::from(max))
             .aria_numeric_value_step(f64::from(control.step()))
             .px(px(inset))
-            .py(px(space(1)))
+            .py(px(ROW_PADDING))
             .when(!enabled, |row| row.opacity(0.4))
             .when(enabled, |row| self.screen_reader_actions(row, control, cx))
             .when(enabled, |row| {
                 row.cursor_pointer().on_mouse_down(
                     MouseButton::Left,
-                    cx.listener(move |this, event: &MouseDownEvent, window, cx| {
+                    cx.listener(move |this, event: &MouseDownEvent, _, cx| {
                         if event.click_count == 2 {
                             if let Some(editor) = this.editor.as_mut() {
                                 editor.dragging = None;
@@ -411,22 +391,16 @@ impl Browser {
                             editor.dragging = Some(control);
                             editor.keyed = Some(control);
                         }
-                        this.slide_to(control, f32::from(event.position.x), window, cx);
+                        this.slide_to(control, f32::from(event.position.x), cx);
                     }),
                 )
             })
-            .child(
-                div()
-                    .flex()
-                    .justify_between()
-                    .text_size(px(12.0))
-                    .child(control.label())
-                    .child(
-                        div()
-                            .text_color(theme.ink_muted)
-                            .child(shown(control, value)),
-                    ),
-            )
+            .child(line_label(
+                theme,
+                control.label(),
+                readout(control, value),
+                value != control.spec().default_f32,
+            ))
             .child(track)
             .into_any_element()
     }
@@ -465,23 +439,16 @@ mod tests {
     }
 
     #[test]
-    fn the_track_maps_the_panel_width_onto_the_control_range() {
-        let window = 1440.0;
-        let left = panel_left(window) + slider_inset();
-        assert_eq!(track_fraction(left, window), 0.0);
-        assert_eq!(track_fraction(left + track_width(), window), 1.0);
-        assert_eq!(track_width(), 260.0, "the Mac's slider track");
-        assert_eq!(track_fraction(0.0, window), 0.0);
+    fn a_track_maps_onto_the_control_range() {
+        assert_eq!(track_width(), 262.0, "Transit's slider track");
         let (min, max) = Control::Exposure.spec().range;
         assert_eq!(value_at(Control::Exposure, 0.0), min);
         assert_eq!(value_at(Control::Exposure, 1.0), max);
         assert_eq!(fraction_of(Control::Exposure, max + 1.0), 1.0);
-        assert_eq!(shown(Control::Exposure, 0.5), "0.50");
-        assert_eq!(shown(Control::Contrast, 12.0), "12");
     }
 
     #[test]
-    fn the_panel_offers_five_groups_with_their_sliders() {
+    fn the_rail_offers_four_groups_with_their_sliders() {
         for group in super::super::GROUPS {
             assert!(Control::ALL.iter().any(|control| control.group() == group));
         }

@@ -1,4 +1,4 @@
-//! The editor's More menu, in the order of the Transit design: compare, redo, presets,
+//! The editor's More menu, in the order of the Transit design: redo, presets,
 //! photo info, export and scopes, then the zoom commands, then Reset All.
 use gpui::{div, prelude::*, px, AnyElement, Context};
 
@@ -22,16 +22,6 @@ impl Browser {
             "Show Scopes"
         };
         [
-            self.menu_row(
-                "Compare with Original",
-                "B",
-                Some(state.showing_original()),
-                cx,
-                |this, _, cx| {
-                    this.compare(true, cx);
-                    this.compare(false, cx);
-                },
-            ),
             self.menu_row("Redo", "", None, cx, |this, _, cx| this.redo_edit(cx)),
             self.menu_row("Presets\u{2026}", "", None, cx, |this, window, cx| {
                 this.show_presets(window, cx)

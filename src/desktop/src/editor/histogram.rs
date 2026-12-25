@@ -1,6 +1,6 @@
 //! The header's histogram: red, green and blue counts read from the frame the canvas
 //! shows, drawn as three curves as the Mac editor's MiniHistogram does.
-use gpui::{canvas, point, prelude::*, px, Bounds, Hsla, PathBuilder, Pixels, RenderImage};
+use gpui::{canvas, point, prelude::*, Bounds, Hsla, PathBuilder, Pixels, RenderImage};
 
 pub const BINS: usize = 64;
 /// Every pixel of a large frame is not needed for a 140-point-wide curve.
@@ -40,22 +40,21 @@ impl Histogram {
     }
 }
 
-/// The three curves, filling `bounds`.
+/// The three channels as filled shapes over one another.
 pub fn curves(histogram: Histogram, colours: [Hsla; 3]) -> impl IntoElement {
     canvas(
         |_, _, _| {},
         move |bounds: Bounds<Pixels>, _, window, _| {
             for (channel, colour) in histogram.channels.iter().zip(colours) {
-                let mut path = PathBuilder::stroke(px(1.0));
+                let mut path = PathBuilder::fill();
+                path.move_to(bounds.bottom_left());
                 for (bin, height) in channel.iter().enumerate() {
                     let x = bounds.origin.x + bounds.size.width * (bin as f32 / (BINS - 1) as f32);
                     let y = bounds.origin.y + bounds.size.height * (1.0 - height);
-                    if bin == 0 {
-                        path.move_to(point(x, y));
-                    } else {
-                        path.line_to(point(x, y));
-                    }
+                    path.line_to(point(x, y));
                 }
+                path.line_to(bounds.bottom_right());
+                path.close();
                 if let Ok(path) = path.build() {
                     window.paint_path(path, colour);
                 }

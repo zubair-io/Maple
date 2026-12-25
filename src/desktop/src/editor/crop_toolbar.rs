@@ -5,8 +5,8 @@
 use std::sync::{Arc, LazyLock};
 
 use gpui::{
-    accesskit::Role, canvas, div, prelude::*, px, relative, AnyElement, Context, FontFeatures,
-    FontWeight, MouseButton, MouseDownEvent, SharedString,
+    accesskit::Role, canvas, div, prelude::*, px, AnyElement, Context, FontFeatures, FontWeight,
+    MouseButton, MouseDownEvent, SharedString,
 };
 use maple_sidecar::controls::Group;
 use raw_core::{canvas::CROP_ASPECT_PRESETS, transit_tokens::TRANSIT_TARGET};
@@ -14,6 +14,8 @@ use raw_core::{canvas::CROP_ASPECT_PRESETS, transit_tokens::TRANSIT_TARGET};
 use super::{
     crop::{angle_fraction, angle_label, STRAIGHTEN_LIMIT},
     crop_view::track_angle,
+    line_slider::line_track,
+    panel::slider_inset,
 };
 use crate::{
     app::Browser,
@@ -22,8 +24,6 @@ use crate::{
     theme::{editor, radius, space},
 };
 
-const TRACK_HEIGHT: f32 = 20.0;
-const THUMB: f32 = 12.0;
 /// The Mac's readout column, wide enough for "-45.0°".
 const READOUT: f32 = 44.0;
 
@@ -106,47 +106,14 @@ impl Browser {
             });
         let places = tool.places.clone();
         let at = angle_fraction(angle) as f32;
-        let track = div()
-            .relative()
-            .flex_1()
-            .h(px(TRACK_HEIGHT))
-            .child(
-                canvas(
-                    move |bounds, _, _| places.borrow_mut().track = Some(bounds),
-                    |_, _, _, _| {},
-                )
-                .absolute()
-                .size_full(),
+        let track = line_track(theme, at, 0.5, false).flex_1().child(
+            canvas(
+                move |bounds, _, _| places.borrow_mut().track = Some(bounds),
+                |_, _, _, _| {},
             )
-            .child(
-                div()
-                    .absolute()
-                    .top(px(TRACK_HEIGHT / 2.0 - 1.0))
-                    .left_0()
-                    .right_0()
-                    .h(px(2.0))
-                    .rounded_full()
-                    .bg(theme.line),
-            )
-            .child(
-                div()
-                    .absolute()
-                    .top(px(TRACK_HEIGHT / 2.0 - 1.0))
-                    .left(relative(at.min(0.5)))
-                    .w(relative((at - 0.5).abs()))
-                    .h(px(2.0))
-                    .bg(theme.marker),
-            )
-            .child(
-                div()
-                    .absolute()
-                    .top(px((TRACK_HEIGHT - THUMB) / 2.0))
-                    .left(relative(at))
-                    .ml(px(-THUMB / 2.0))
-                    .size(px(THUMB))
-                    .rounded_full()
-                    .bg(theme.ink),
-            );
+            .absolute()
+            .size_full(),
+        );
         let readout = angle_label(angle);
         let straighten = div()
             .id("editor-crop-straighten")
@@ -223,7 +190,7 @@ impl Browser {
                 .id("editor-crop-toolbar")
                 .role(Role::Toolbar)
                 .aria_label("Crop")
-                .px(px(editor("panel_row_inset")))
+                .px(px(slider_inset()))
                 .py(px(space(1)))
                 .flex()
                 .flex_col()

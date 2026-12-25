@@ -1,5 +1,6 @@
 //! Material Symbols Rounded outlines, the icon set the Apple app's MuiIcon draws,
-//! written to `assets/icons` by `scripts/material-icons.py` and compiled in.
+//! written to `assets/icons` by `scripts/material-icons.py` and compiled in. The last five
+//! are Transit's own editor glyphs, the shapes in `maple-ui`'s icon registry.
 use std::borrow::Cow;
 
 use gpui::{prelude::*, px, svg, AssetSource, Hsla, SharedString, Svg};
@@ -65,6 +66,11 @@ icons!(
     "gradient",
     "healing",
     "check_circle",
+    "spark",
+    "crosshair",
+    "auto_wand",
+    "undo_loop",
+    "droplet",
 );
 
 pub struct Icons;

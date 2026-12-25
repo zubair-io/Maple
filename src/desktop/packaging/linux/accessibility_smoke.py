@@ -343,6 +343,8 @@ def inspect(binary):
                         "the Maple frame",
                     )
                     click("Edit photo")
+                    # The open group's own button folds the panel, so arrive from another.
+                    click("Color")
                     click("Light")
                     slider = wait_for(
                         lambda: named("Exposure", VALUE, 51),

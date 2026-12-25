@@ -1,5 +1,5 @@
-//! The editor's floating header in the Transit design: the capsule with the rendered
-//! frame's histogram (a click on it opens the scopes), then Auto, Undo and More, with a
+//! The editor's floating header in the Transit design: one capsule with the rendered
+//! frame's histogram (a click on it opens the scopes), Auto, Undo, Before and More, and a
 //! Close circle at the window's top right. More holds the rest of the editor's commands.
 use gpui::{accesskit::Role, div, prelude::*, px, Context, SharedString};
 
@@ -8,11 +8,13 @@ use crate::{
     app::Browser,
     icons::icon,
     preview::floating,
-    theme::{editor, space},
-    title_row::TitleMenu,
+    theme::{space, type_role},
+    title_menu::TitleMenu,
 };
 
-const HEADER_HEIGHT: f32 = 44.0;
+const HEADER_HEIGHT: f32 = 48.0;
+const GLYPH: f32 = 18.0;
+const HISTOGRAM: (f32, f32) = (76.0, 28.0);
 /// Windows lays its caption buttons over the window's top right corner.
 #[cfg(target_os = "windows")]
 const CAPTION_CLEARANCE: f32 = crate::title_row::CAPTION_HEIGHT;
@@ -21,11 +23,10 @@ const CAPTION_CLEARANCE: f32 = 0.0;
 
 /// The header's distance from the window's top, in points.
 fn header_top() -> f32 {
-    space(1)
+    space(3)
 }
 
 /// How far down the window the header reaches, in points.
-#[cfg(test)]
 pub(super) fn header_bottom() -> f32 {
     header_top() + HEADER_HEIGHT
 }
@@ -37,20 +38,21 @@ impl Browser {
         let Some(state) = self.editor.as_ref() else {
             return div();
         };
-        let glyph = editor("header_icon");
+        // A slider being dragged leaves only the histogram of the header.
+        let quiet = state.dragged_row().is_some();
         let button = |id: &'static str, label: &'static str, name: &'static str, on: bool| {
             div()
                 .id(id)
                 .role(Role::Button)
                 .aria_label(label)
-                .size(px(HEADER_HEIGHT))
+                .size(px(f32::from(raw_core::transit_tokens::TRANSIT_TARGET)))
                 .flex()
                 .items_center()
                 .justify_center()
                 .when(on, |button| button.cursor_pointer())
                 .child(icon(
                     name,
-                    glyph,
+                    GLYPH,
                     if on {
                         ink
                     } else {
@@ -59,18 +61,34 @@ impl Browser {
                 ))
         };
         let (auto, undo) = (state.auto_available(), state.can_undo());
-        let histogram = state.histogram.clone().map(|histogram| {
-            div()
-                .w_full()
-                .max_w(px(editor("histogram_width")))
-                .h(px(editor("histogram_height")))
-                .child(curves(histogram, theme.histogram))
-        });
+        let histogram = state
+            .histogram
+            .clone()
+            .map(|histogram| div().size_full().child(curves(histogram, theme.histogram)));
+        let original = state.showing_original();
+        let before = div()
+            .id("editor-before")
+            .role(Role::Button)
+            .aria_label("Before")
+            .aria_keyshortcuts("B")
+            .aria_selected(original)
+            .h(px(f32::from(raw_core::transit_tokens::TRANSIT_TARGET)))
+            .px(px(space(2)))
+            .flex()
+            .items_center()
+            .cursor_pointer()
+            .text_size(px(f32::from(type_role("callout").size)))
+            .text_color(if original { theme.changed } else { ink })
+            .on_click(cx.listener(|this, _, _, cx| {
+                this.compare(true, cx);
+                this.compare(false, cx);
+            }))
+            .child("Before");
         let close = floating(div().id("editor-done"), theme)
             .role(Role::Button)
             .aria_label("Done editing")
             .absolute()
-            .top(px(header_top() + CAPTION_CLEARANCE))
+            .top(px(CAPTION_CLEARANCE))
             .right(px(space(3)))
             .size(px(HEADER_HEIGHT))
             .flex()
@@ -81,7 +99,7 @@ impl Browser {
             .on_click(cx.listener(|this, _, window, cx| {
                 this.leave_editor(window, cx);
             }))
-            .child(icon("close", glyph, ink));
+            .child(icon("close", GLYPH, ink));
         div()
             .absolute()
             .top(px(header_top()))
@@ -89,16 +107,22 @@ impl Browser {
             .right_0()
             .flex()
             .justify_center()
-            .child(close)
+            .when(!quiet, |header| header.child(close))
             .child(
-                div()
-                    .w_full()
-                    .max_w(px(editor("header_max_width")))
-                    .px(px(20.0))
+                floating(div().id("editor-actions"), theme)
+                    .h(px(HEADER_HEIGHT))
+                    .px(px(2.0))
                     .flex()
-                    .gap(px(space(2)))
+                    .items_center()
+                    .rounded_full()
+                    .when(quiet, |capsule| {
+                        capsule
+                            .bg(gpui::transparent_black())
+                            .border_color(gpui::transparent_black())
+                    })
                     .child(
-                        floating(div().id("editor-histogram"), theme)
+                        div()
+                            .id("editor-histogram")
                             .role(Role::Button)
                             .aria_label(SharedString::from(format!(
                                 "Histogram of {}. {} scopes",
@@ -113,25 +137,18 @@ impl Browser {
                                     cx.notify();
                                 }
                             }))
-                            .flex_1()
-                            .min_w_0()
-                            .h(px(HEADER_HEIGHT))
-                            .px(px(space(2)))
-                            .flex()
-                            .items_center()
-                            .justify_center()
-                            .rounded_full()
+                            .w(px(HISTOGRAM.0))
+                            .h(px(HISTOGRAM.1))
+                            .ml(px(14.0))
+                            .mr(px(space(1)))
                             .children(histogram),
                     )
                     .child(
-                        floating(div().id("editor-actions"), theme)
-                            .h(px(HEADER_HEIGHT))
-                            .px(px(space(0)))
+                        div()
                             .flex()
-                            .flex_none()
                             .items_center()
-                            .rounded_full()
-                            .child(button("editor-auto", "Auto", "auto_fix_high", auto).when(
+                            .when(quiet, |buttons| buttons.invisible())
+                            .child(button("editor-auto", "Auto", "auto_wand", auto).when(
                                 auto,
                                 |button| {
                                     button.on_click(cx.listener(|this, _, _, cx| {
@@ -142,13 +159,14 @@ impl Browser {
                                     }))
                                 },
                             ))
-                            .child(button("editor-undo", "Undo", "undo", undo).when(
+                            .child(button("editor-undo", "Undo", "undo_loop", undo).when(
                                 undo,
                                 |button| {
                                     button
                                         .on_click(cx.listener(|this, _, _, cx| this.undo_edit(cx)))
                                 },
                             ))
+                            .child(before)
                             .child(self.title_menu_button(TitleMenu::Editor, cx)),
                     ),
             )

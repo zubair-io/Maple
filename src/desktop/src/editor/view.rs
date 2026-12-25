@@ -1,6 +1,6 @@
 //! The editor screen, laid out as the Mac editor: the photo developed live on the
 //! canvas, with the floating header across the top and the adjustments panel and tool
-//! dock floating on the right. Opened by Preview's Edit; Close or Esc returns to
+//! rail floating on the right. Opened by Preview's Edit; Close or Esc returns to
 //! Preview.
 use std::sync::Arc;
 
@@ -225,6 +225,7 @@ impl Browser {
         } else {
             f32::from(viewport.width)
         };
+        let within = (self.editor_width(window), f32::from(viewport.height));
         let crop_layer = self.crop_layer(
             raw_core::canvas::Size::new(f64::from(room.width), f64::from(room.height)),
             cx,
@@ -327,12 +328,12 @@ impl Browser {
             .flex_1()
             .min_w_0()
             .h_full()
-            .bg(theme.base)
+            .bg(theme.photo)
             .child(canvas)
             .children(self.mask_layer(mask_tint, cx))
             .children(self.brush_surface(cx))
             .children(self.heal_layer(cx))
-            .child(self.editor_controls(cx))
+            .child(self.editor_controls(within, cx))
             .child(self.editor_header(cx))
             .children(self.export_sheet(window, cx))
             .children(self.presets_sheet(window, cx))
@@ -377,8 +378,8 @@ impl Browser {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.drag_slider(event, window, cx);
-        self.drag_mask(event, window, cx);
+        self.drag_slider(event, cx);
+        self.drag_mask(event, cx);
         self.drag_heal(event, cx);
         self.drag_crop(event, cx);
         self.pan_editor(event, window, cx);

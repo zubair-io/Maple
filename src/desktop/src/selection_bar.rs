@@ -14,7 +14,7 @@ use crate::{
     culling::{Change, Culling},
     inspect::{shared_flag, shared_rating},
     theme,
-    title_row::TitleMenu,
+    title_menu::TitleMenu,
     transfer_sheet,
 };
 

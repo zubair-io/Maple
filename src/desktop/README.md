@@ -13,9 +13,11 @@ What it does today: open a folder (it reopens the last one at launch), show
 every photo in a virtualised grid with a 1,280 px preview of the selected photo
 beside it, and fill the window with that photo in Preview (Enter or a
 double-click; Esc returns to Browse). Arrow keys move the selection. The pencil
-in Preview opens the editor: the photo developed on the GPU beside a
-Light/Color/Effects/Detail panel of sliders, saved to the XMP sidecar when each drag ends
-(Done or Esc closes it).
+in Preview opens the editor: the photo developed on the GPU under a floating panel of
+sliders and a tool rail (Light, Color, Effects, Detail, Crop, and More for Tone Curve,
+Film, Lens, Mask and Heal), saved to the XMP sidecar when each drag ends. Dragging a
+slider hides everything but that slider. Under 760 points wide the rail runs along the
+window's foot. Close or Esc leaves the editor.
 
 - **Commands** live in one table (`src/commands.rs`): the keymap, the macOS menu
   bar and the menu bar drawn inside the window on Windows and Linux are built
@@ -93,7 +95,9 @@ cargo run --manifest-path src/desktop/Cargo.toml --features headless -- \
 A script is a JSON list of steps, each one of: `{"click": "View"}` and
 `{"double_click": "IMG_00000.dng"}` (the first control with that accessible
 name), `{"click_at": [x, y]}`, `{"key": "ctrl-i"}`, `{"type": "text"}`,
-`{"scroll": {"by": [0, -600], "at": [700, 400]}}`, `{"wait": 500}` (ms),
+`{"scroll": {"by": [0, -600], "at": [700, 400]}}`,
+`{"hold": {"from": [x, y], "to": [x, y]}}` (a drag held until the next click),
+`{"wait": 500}` (ms),
 `{"snap": "a.png"}` and `{"tree": "a.json"}`. After each step the app runs until
 it has drawn no frame for a second (30 s at most); thumbnails and previews decode
 on worker threads, so use `wait` when a slow decode must land first. Linux
