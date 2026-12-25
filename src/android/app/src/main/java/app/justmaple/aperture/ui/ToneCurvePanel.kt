@@ -1,20 +1,16 @@
 package app.justmaple.aperture.ui
 
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Replay
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -22,9 +18,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -67,46 +61,46 @@ internal fun ToneCurvePanel(
     var selectedKnot by remember(family, channel) { mutableStateOf<Int?>(null) }
     val curve = family.curves[channel]
     val knots = state.document.curve(curve)
-    Column(modifier.fillMaxWidth().testTag("editor-tone-curve-section"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Column(modifier.fillMaxWidth().testTag("editor-tone-curve-section"), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        ChoiceRow {
             for (option in ToneCurveFamily.entries)
-                CurveChip(option.label, option == family, false, MapleColors.primary, "tone-curve-family-${option.name.lowercase()}") {
+                ChoiceWord(option.label, option == family, Modifier.testTag("tone-curve-family-${option.name.lowercase()}")) {
                     onFamily(option)
                 }
         }
         if (family == ToneCurveFamily.Scene) {
             val ratio = state.document.attribute("papp:ToneCurveMode") == "RatioPreserving"
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Mode", fontSize = 10.sp, color = MapleColors.muted, modifier = Modifier.padding(end = 4.dp))
-                CurveChip("Per-Channel", !ratio, false, MapleColors.primary, "tone-curve-mode-per-channel") {
+            ChoiceRow {
+                ChoiceWord("Per-Channel", !ratio, Modifier.testTag("tone-curve-mode-per-channel")) {
                     if (ratio && state.canEdit) model.attribute("papp:ToneCurveMode", null)
                 }
-                CurveChip("Ratio-Preserving", ratio, false, MapleColors.primary, "tone-curve-mode-ratio") {
+                ChoiceWord("Ratio-Preserving", ratio, Modifier.testTag("tone-curve-mode-ratio")) {
                     if (!ratio && state.canEdit) model.attribute("papp:ToneCurveMode", "RatioPreserving")
                 }
             }
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            family.curves.forEachIndexed { index, channelCurve ->
-                val label = family.channelLabel(index)
-                CurveChip(
-                    label,
-                    index == channel,
-                    state.document.curve(channelCurve).isNotEmpty(),
-                    channelColor(index),
-                    "tone-curve-channel-${label.lowercase()}",
-                    Modifier.weight(1f),
-                ) { channel = index }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            ChoiceRow(Modifier.weight(1f)) {
+                family.curves.forEachIndexed { index, channelCurve ->
+                    val label = family.channelLabel(index)
+                    ChoiceWord(
+                        label,
+                        index == channel,
+                        Modifier.testTag("tone-curve-channel-${label.lowercase()}"),
+                        changed = state.document.curve(channelCurve).isNotEmpty(),
+                    ) { channel = index }
+                }
             }
-            TextButton(
-                {
-                    selectedKnot = null
-                    model.setCurve(curve, emptyList())
-                    model.commitGesture()
-                },
-                Modifier.testTag("tone-curve-reset").semantics { contentDescription = "Reset ${family.channelLabel(channel)} curve" },
+            MuiIconButton(
+                "Reset ${family.channelLabel(channel)} curve",
+                Icons.Outlined.Replay,
                 enabled = state.canEdit && knots.isNotEmpty(),
-            ) { Text("Reset curve", fontSize = 10.sp) }
+                testTag = "tone-curve-reset",
+            ) {
+                selectedKnot = null
+                model.setCurve(curve, emptyList())
+                model.commitGesture()
+            }
         }
         ToneCurvePlot(
             knots,
@@ -142,32 +136,6 @@ internal fun ToneCurvePanel(
                 ) { Text("Delete point", fontSize = 11.sp) }
             }
         }
-    }
-}
-
-@Composable
-private fun CurveChip(
-    label: String,
-    selected: Boolean,
-    modified: Boolean,
-    tint: Color,
-    tag: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit,
-) {
-    Column(
-        modifier
-            .clip(RoundedCornerShape(4.dp))
-            .background(if (selected) MapleColors.primary.copy(alpha = .16f) else Color.Transparent)
-            .border(.5.dp, if (selected) tint else Color.Transparent, RoundedCornerShape(4.dp))
-            .clickable(role = Role.Tab, onClick = onClick)
-            .semantics { this.selected = selected }
-            .testTag(tag)
-            .padding(horizontal = 8.dp, vertical = 3.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(label, fontSize = 10.sp, color = if (selected) tint else MapleColors.muted, maxLines = 1)
-        Box(Modifier.padding(top = 2.dp).size(3.dp).background(if (modified) tint else Color.Transparent, CircleShape))
     }
 }
 

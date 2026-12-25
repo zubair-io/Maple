@@ -1,12 +1,11 @@
 package app.justmaple.aperture.ui
 
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
@@ -23,7 +22,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -417,10 +415,12 @@ class CanvasZoomState internal constructor(private val native: CanvasZoomNative)
 
 enum class CanvasZoomCommand { Fit, ActualSize, ZoomIn, ZoomOut }
 
+internal const val UNKNOWN_ZOOM = "Zoom not known until the photo loads"
+
+/** The zoom, as on Apple; a null [label] means the photo's real size isn't known yet. */
 @Composable
 internal fun CanvasZoomBadge(
-    label: String,
-    isZoomed: Boolean,
+    label: String?,
     actionDescription: String,
     enabled: Boolean,
     onClick: () -> Unit,
@@ -433,30 +433,19 @@ internal fun CanvasZoomBadge(
             .padding(8.dp)
             .semantics {
                 contentDescription = actionDescription
-                stateDescription = label
+                stateDescription = label ?: UNKNOWN_ZOOM
                 role = Role.Button
             }
             .testTag("canvas-zoom-indicator"),
         contentAlignment = Alignment.Center,
     ) {
-        Surface(
-            shape = RoundedCornerShape(6.dp),
-            color = Color.Black.copy(alpha = 0.58f),
-            border =
-                BorderStroke(
-                    0.5.dp,
-                    if (isZoomed) MapleColors.primary.copy(alpha = 0.7f)
-                    else MapleColors.borderHi.copy(alpha = 0.4f),
-                ),
-        ) {
-            Text(
-                text = label,
-                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                color = if (isZoomed) MapleColors.primary else Color.White,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Medium,
-                fontFamily = FontFamily.Monospace,
-            )
-        }
+        Text(
+            label ?: "–",
+            Modifier.background(Color.Black.copy(alpha = .55f), RoundedCornerShape(4.dp)).padding(horizontal = 8.dp, vertical = 4.dp),
+            color = Color.White,
+            fontFamily = Lato,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Medium,
+        )
     }
 }

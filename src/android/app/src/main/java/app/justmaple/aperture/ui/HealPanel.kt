@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -53,19 +52,15 @@ internal fun HealPanel(model: MapleViewModel, state: MapleState, modifier: Modif
         modifier.fillMaxWidth().testTag("editor-heal-section").semantics { contentDescription = "Heal" },
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        ChoiceRow {
             for (kind in RepairKind.entries) {
-                val active = brush.kind == kind
-                FilterChip(
-                    active,
-                    { model.setRepairKind(kind) },
-                    { Text(kind.label, fontSize = 12.sp) },
-                    Modifier.testTag("editor-heal-kind-${kind.wire}").semantics {
-                        contentDescription = "${kind.label} mode"
-                        selected = active
-                    },
+                ChoiceWord(
+                    kind.label,
+                    brush.kind == kind,
+                    Modifier.testTag("editor-heal-kind-${kind.wire}")
+                        .semantics { contentDescription = "${kind.label} mode" },
                     enabled = editable,
-                )
+                ) { model.setRepairKind(kind) }
             }
         }
         MaskSliderRow(SIZE, brush.radius, editable, "editor-heal-size", model::setRepairRadius, model::commitGesture)

@@ -36,7 +36,6 @@ class CanvasZoomAndBeforeAfterTest {
         compose.setContent {
             CanvasZoomBadge(
                 label = "100%",
-                isZoomed = true,
                 actionDescription = "Zoom to Fit",
                 enabled = true,
                 onClick = { clicks++ },

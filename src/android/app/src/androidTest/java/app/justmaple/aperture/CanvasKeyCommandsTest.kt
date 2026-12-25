@@ -1,5 +1,6 @@
 package app.justmaple.aperture
 
+import app.justmaple.aperture.ui.UNKNOWN_ZOOM
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -55,7 +56,7 @@ class CanvasKeyCommandsTest {
             model.await("photo opens") { it.canChangeMetadata && it.mode == PhotoMode.Preview }
             // The canvas enters the photo's zoom scope (at fit) in an effect; keys follow it.
             compose.waitUntil(30_000) {
-                runCatching { badge().getOrNull(SemanticsProperties.StateDescription) }.getOrNull() == "FIT"
+                runCatching { badge().getOrNull(SemanticsProperties.StateDescription) }.getOrNull() == UNKNOWN_ZOOM
             }
             compose.waitForIdle()
             press(KeyEvent.KEYCODE_Z)

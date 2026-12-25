@@ -208,14 +208,8 @@ internal fun HslBandChips(
     onBand: (HslBand) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    LazyRow(modifier.testTag("hsl-bands")) {
-        items(HslBand.entries, key = { it.key }) { entry ->
-            FilterChip(
-                entry == band,
-                { onBand(entry) },
-                { Text(entry.label) },
-                Modifier.padding(end = 8.dp).testTag("hsl-band-${entry.key}"),
-            )
-        }
+    ChoiceRow(modifier.testTag("hsl-bands")) {
+        for (entry in HslBand.entries)
+            ChoiceWord(entry.label, entry == band, Modifier.testTag("hsl-band-${entry.key}")) { onBand(entry) }
     }
 }
