@@ -2,7 +2,8 @@ import Foundation
 
 extension DJIDroneSession {
   public var isScanning: Bool {
-    phase == .browsing && !contents.scan.isComplete && contents.failure == nil
+    phase == .browsing && !contents.scan.isComplete && !contents.isPaused
+      && contents.failure == nil
   }
 
   public func open(_ storage: Storage) {
@@ -15,8 +16,17 @@ extension DJIDroneSession {
     discover()
   }
 
+  /// Leaves the search where it is; `tryAgain` goes on from there.
+  public func stopReading() {
+    guard isScanning else { return }
+    contents.isPaused = true
+    pauseDiscovery()
+    listSelectedPanoramas()
+  }
+
   public func tryAgain() {
     contents.failure = nil
+    contents.isPaused = false
     discover()
   }
 
@@ -30,7 +40,7 @@ extension DJIDroneSession {
   func discover() {
     pauseDiscovery()
     listSelectedPanoramas()
-    guard !contents.scan.isComplete || !contents.hasReadPhotos else { return }
+    guard !contents.isPaused, !contents.scan.isComplete || !contents.hasReadPhotos else { return }
     let storage = storage
     let list = environment.list
     let identity = identity
@@ -69,7 +79,12 @@ extension DJIDroneSession {
 
   private func add(_ found: [DJIImportItem]) {
     let known = Set(contents.items.map(\.id))
-    contents.items = (contents.items + found.filter { !known.contains($0.id) }).sorted {
+    contents.items = Self.newestFirst(
+      contents.items + found.filter { !known.contains($0.id) })
+  }
+
+  static func newestFirst(_ items: [DJIImportItem]) -> [DJIImportItem] {
+    items.sorted {
       ($0.captured ?? .distantPast, $0.name) > ($1.captured ?? .distantPast, $1.name)
     }
   }
