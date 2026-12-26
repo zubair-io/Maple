@@ -20,11 +20,10 @@ public struct DJIScanProgress: Equatable, Sendable {
 }
 
 public enum DJIDiscovery: Sendable {
-  /// The photos, in one go and before any panorama, with what kept the list
-  /// from being whole.
-  case photos([DJIImportItem], DJIListProblem?)
+  /// The photos, in one go and before any panorama, with how the reading went.
+  case photos([DJIImportItem], DJIListReport)
   /// The drone's list of photos could not be read; panoramas still can.
-  case photosUnavailable(DJIListProblem)
+  case photosUnavailable(DJIListReport)
   case panorama(DJIImportItem)
   case progress(DJIScanProgress)
 }
@@ -71,8 +70,13 @@ actor DJILibrary {
     photos: @MainActor @Sendable () async throws -> DJIPhotoListing,
     found: @Sendable (DJIDiscovery) -> Void
   ) async throws {
-    guard try await head("DCIM/", storage: storage) != nil else { throw DJIFailure.noStorage }
+    // Asking the internal storage for its list comes before any file request, as
+    // that is the order a Mavic 4 Pro is known to answer in (#5877). A slot may
+    // hold no card, and then its list is not worth waiting for.
+    let isInternal = storage == DJIDroneSession.Storage.internal.rawValue
+    if !isInternal { try await requireStorage(storage) }
     let list = try await photos()
+    if isInternal { try await requireStorage(storage) }
     let clock = try await clockOffset(of: list.photos)
     if let problem = list.problem, list.photos.isEmpty {
       found(.photosUnavailable(problem))
@@ -86,7 +90,7 @@ actor DJILibrary {
           }
         items.append(DJIImportItem(kind: .photo(photo), captured: captured))
       }
-      found(.photos(items, list.problem))
+      found(.photos(items, list.report))
     }
     var progress = start
     found(.progress(progress))
@@ -113,6 +117,10 @@ actor DJILibrary {
       found(.progress(progress))
     }
     guard try await head("DCIM/", storage: storage) != nil else { throw DJIFailure.connectionLost }
+  }
+
+  private func requireStorage(_ storage: Int) async throws {
+    guard try await head("DCIM/", storage: storage) != nil else { throw DJIFailure.noStorage }
   }
 
   /// Every original of a panorama, its DNGs or its JPEGs when the drone was

@@ -71,12 +71,6 @@ extension DroneImportModel {
 
   static func size(_ bytes: Int64) -> String { bytes.formatted(.byteCount(style: .file)) }
 
-  /// What "Copy details" puts on the clipboard.
-  static func report(of problem: DJIListProblem) -> String {
-    let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
-    return "Maple build \(build), drone photo list\n\(problem.details)"
-  }
-
   // MARK: Copying
 
   var copiedLine: String {

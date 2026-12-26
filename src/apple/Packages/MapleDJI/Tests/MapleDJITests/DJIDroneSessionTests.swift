@@ -310,7 +310,7 @@ final class DJIDroneSessionTests: XCTestCase {
   func testAPhotoListThatFailsIsToldAndCanBeReadAgain() async throws {
     let photos = list.photos
     list.photos = []
-    list.problem = DJIListProblem(["Reason: lost"])
+    list.problem = DJIListReport(["Reason: lost"])
     let session = session()
     try await browse(session)
     XCTAssertTrue(session.contents.photosUnavailable)
@@ -331,6 +331,41 @@ final class DJIDroneSessionTests: XCTestCase {
     try await until("read") { !session.isScanning }
     XCTAssertNil(session.contents.photoProblem)
     XCTAssertEqual(session.contents.items.count, 4)
+  }
+
+  func testTheListIsOpenedAndAskedForBeforeAnyFile() async throws {
+    var asked: [Int] = []
+    list.onOpen = { [drone, wifi] in
+      XCTAssertTrue(wifi.isJoined)
+      asked.append(drone.questions)
+      if asked.count < 3 { throw DJIFailure.noAnswer }
+    }
+    list.onRead = { [drone] in asked.append(drone.questions) }
+    let session = session()
+    try await browse(session)
+    XCTAssertEqual(asked, [0, 0, 0, 0])
+    XCTAssertEqual(session.contents.items.count, 4)
+  }
+
+  func testAListThatDoesNotOpenStillLeavesTheFiles() async throws {
+    var opened = 0
+    list.onOpen = {
+      opened += 1
+      throw DJIFailure.message("refused")
+    }
+    let session = session()
+    try await browse(session)
+    XCTAssertEqual(opened, 1)
+    XCTAssertEqual(session.contents.items.count, 4)
+  }
+
+  func testTheListReportIsKeptForAComputerToRead() async throws {
+    list.problem = DJIListReport(["Reason: lost"])
+    try await browse(session())
+    let kept = try String(
+      contentsOf: root.appending(path: "ledger/last-photo-list.txt"), encoding: .utf8)
+    XCTAssertTrue(kept.hasPrefix("Maple build "), kept)
+    XCTAssertTrue(kept.hasSuffix("Reason: lost"), kept)
   }
 
   func testAPhotoWhoseListedSizeIsWrongIsStillCopied() async throws {
@@ -473,7 +508,8 @@ final class DJIDroneSessionTests: XCTestCase {
       try await until(scene.rawValue) {
         switch (scene, session.phase) {
         case (.find, .finding), (.approve, .approving), (.wifi, .joining), (.manual, .joinYourself),
-          (.read, .browsing), (.choose, .browsing), (.unlisted, .browsing), (.picked, .browsing),
+          (.read, .browsing), (.choose, .browsing), (.unlisted, .browsing),
+          (.unlistedReading, .browsing), (.picked, .browsing),
           (.copying, .copying),
           (.stopped, .stopped(.wifiDropped)), (.done, .done):
           true

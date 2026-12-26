@@ -151,9 +151,20 @@
       XCTAssertTrue(model.session.contents.photosUnavailable)
       XCTAssertEqual(model.shown.count, 3)
       let problem = try XCTUnwrap(model.session.contents.photoProblem)
-      let report = DroneImportModel.report(of: problem)
+      let report = problem.text
       XCTAssertTrue(report.hasPrefix("Maple build "), report)
       XCTAssertTrue(report.hasSuffix(problem.details), report)
+    }
+
+    func testAListThatFailsWhileReadingCanBeTriedAgainAtOnce() async throws {
+      let model = try await model(.unlistedReading)
+      XCTAssertTrue(model.isReading)
+      XCTAssertNotNil(model.session.contents.photoProblem)
+      model.skipReading()
+      XCTAssertFalse(model.isReading)
+      model.tryAgain()
+      XCTAssertTrue(model.isReading)
+      XCTAssertNil(model.session.contents.photoProblem)
     }
 
     func testPanoramasOpenOneAfterAnotherUntilOneIsLeftUnfinished() {

@@ -37,6 +37,7 @@ protocol DJIWiFi: AnyObject {
 
 @MainActor
 protocol DJIPhotoList: AnyObject {
+  func open(identity: String) async throws
   func photos(storage: Int, identity: String) async throws -> DJIPhotoListing
   func stop()
 }

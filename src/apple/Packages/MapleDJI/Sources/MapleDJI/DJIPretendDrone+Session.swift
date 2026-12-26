@@ -53,9 +53,15 @@
   @MainActor
   final class DJIPretendList: DJIPhotoList {
     var photos: [DJIPhoto] = []
-    var problem: DJIListProblem?
+    var problem: DJIListReport?
+    var onOpen: () throws -> Void = {}
+    var onRead: () -> Void = {}
+    func open(identity: String) async throws { try onOpen() }
     func photos(storage: Int, identity: String) async throws -> DJIPhotoListing {
-      DJIPhotoListing(photos: photos.filter { $0.storage == storage }, problem: problem)
+      onRead()
+      return DJIPhotoListing(
+        photos: photos.filter { $0.storage == storage },
+        report: problem ?? DJIListReport(["Reason: none"], isWhole: true))
     }
     func stop() {}
   }
@@ -70,7 +76,8 @@
   extension DJIDroneSession {
     /// A moment of an import, for the design audit to hold still.
     public enum PretendScene: String, CaseIterable, Sendable {
-      case find, approve, wifi, read, manual, choose, unlisted, picked, copying, stopped, done
+      case find, approve, wifi, read, manual, choose, unlisted,
+        unlistedReading, picked, copying, stopped, done
     }
 
     /// A session brought to `scene` with a drone that is not there. Copies go
@@ -86,13 +93,13 @@
       pairing.asksForApproval = scene == .approve
       pairing.waitsForApproval = scene == .approve
       pairing.failure = scene == .manual ? .encryptedPairing : nil
-      if scene == .unlisted {
+      if scene == .unlisted || scene == .unlistedReading {
         list.photos = []
-        list.problem = DJIListProblem(["Reason: No complete media list arrived."])
+        list.problem = DJIListReport(["Reason: No complete media list arrived."])
       }
       wifi.neverJoins = scene == .wifi
       switch scene {
-      case .read: drone.behaviour.holdsScanAfter = 3200
+      case .read, .unlistedReading: drone.behaviour.holdsScanAfter = 3200
       case .copying: drone.behaviour.holdsAfter = 9
       case .stopped: drone.behaviour.dropsAfter = 9
       default: break
@@ -120,7 +127,7 @@
       case .manual:
         try await session.reaches { $0.phase == .joinYourself }
         return session
-      case .read:
+      case .read, .unlistedReading:
         try await session.reaches { $0.contents.scan.checked >= 4000 }
         session.markOldestDay()
         return session

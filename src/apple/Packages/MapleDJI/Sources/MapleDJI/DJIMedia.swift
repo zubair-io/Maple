@@ -37,6 +37,8 @@ struct DJICatalogue {
   /// Records that made no sense, and the first of them.
   var unreadCount = 0
   var unreadSample: [UInt8]?
+  /// How many records there are by storage, kind and ending, as "1:0.DNG".
+  var kinds: [String: Int] = [:]
 }
 
 enum DJIMedia {
@@ -120,6 +122,14 @@ struct DJIManifest {
   var complete: Bool {
     guard let last = chunks.keys.max(), chunks[last]?.final == true else { return false }
     return chunks[0] != nil && chunks.count == Int(last) + 1
+  }
+
+  var summary: String {
+    guard let last = chunks.keys.max() else { return "no part of it came" }
+    let end = chunks[last]?.final == true ? "the last among them" : "the last not among them"
+    let first =
+      chunks[0].map { "\($0.count ?? 0) records declared" } ?? "the first not among them"
+    return "\(chunks.count) of at least \(last + 1) parts came, \(first), \(end)"
   }
 
   func photos() throws -> [DJIPhoto] { try catalogue().photos }

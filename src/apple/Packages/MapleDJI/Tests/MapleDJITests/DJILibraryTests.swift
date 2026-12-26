@@ -31,7 +31,7 @@ final class DJILibraryTests: XCTestCase {
     {
       switch event {
       case .photos(let items, let problem):
-        XCTAssertNil(problem)
+        XCTAssertTrue(problem.isWhole)
         order += items.map(\.name)
         XCTAssertEqual(
           items.first?.captured, ISO8601DateFormatter().date(from: "2026-03-09T14:22:33Z"))
@@ -69,9 +69,9 @@ final class DJILibraryTests: XCTestCase {
   func testPanoramasAreStillFoundWhenThePhotoListCannotBeRead() async throws {
     let library = DJILibrary(http: drone(panoramas: ["001_0002": 1]))
     var events: [String] = []
-    let problem = DJIListProblem(["The drone refused to list its photos."])
+    let problem = DJIListReport(["The drone refused to list its photos."])
     let found = library.discover(
-      storage: 1, photos: { DJIPhotoListing(photos: [], problem: problem) })
+      storage: 1, photos: { DJIPhotoListing(photos: [], report: problem) })
     for try await event in found {
       switch event {
       case .photosUnavailable(let told):

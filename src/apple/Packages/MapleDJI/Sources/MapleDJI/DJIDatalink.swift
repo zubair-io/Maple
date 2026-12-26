@@ -4,7 +4,11 @@ import Network
 /// The drone's media session over UDP, used only to list its photos (#5877).
 @MainActor
 final class DJIDatalink: DJIPhotoList {
-  private func log(_ text: String) { djiLog.info("\(text, privacy: .public)") }
+  private func log(_ text: String) {
+    djiLog.info("\(text, privacy: .public)")
+    trace.note(text)
+  }
+  private var trace = DJITrace()
   private var connection: NWConnection?
   private var ready = false
   /// The drone has let this session in, which a socket alone does not mean.
@@ -12,9 +16,9 @@ final class DJIDatalink: DJIPhotoList {
   private let remotePort: NWEndpoint.Port = 9003
   private var error: Error?
   private var generation = UUID()
-  private let session = UInt16.random(in: 0x1000..<0xfffe)
-  private let base = UInt16.random(in: 0x1000..<0xf000) & 0xfff8
-  private let beaconSession = UInt16.random(in: 1...UInt16.max)
+  private var session: UInt16 = 0
+  private var base: UInt16 = 0
+  private var beaconSession: UInt16 = 1
   private let startedAt = ProcessInfo.processInfo.systemUptime
   private var sequence: UInt16 = 0
   private var dumlSequence: UInt16 = 0xa000
@@ -29,11 +33,7 @@ final class DJIDatalink: DJIPhotoList {
   private var identity = ""
   private var identityCounter: UInt32 = 0
   private var querySequence: UInt16 = 12
-  /// What the last list query was sent, for telling why it could not be read.
-  private var listFrames = 0
-  private var listStart: [UInt8] = []
   private var activeTransfer: UInt16?
-  private var packetCounts: [UInt8: Int] = [:]
   private var controlCounts: [UInt8: Int] = [:]
   private var modernRegistrationSeen = false
   private var modernRegistrationAnswered = false
@@ -44,6 +44,31 @@ final class DJIDatalink: DJIPhotoList {
 
   func open(identity: String) async throws {
     stop()
+    let token = generation
+    do { try await begin(identity: identity) } catch {
+      if generation == token {
+        log("The session did not open: \(error.localizedDescription)")
+        stop()
+      }
+      throw error
+    }
+  }
+
+  /// A drone that lost track of a session is not asked to go on with it.
+  private func renumber() {
+    session = UInt16.random(in: 0x1000..<0xfffe)
+    base = UInt16.random(in: 0x1000..<0xf000) & 0xfff8
+    beaconSession = UInt16.random(in: 1...UInt16.max)
+    sequence = 0
+    dumlSequence = 0xa000
+    counter = 0
+    tunnelSequence = 0
+    identityCounter = 0
+  }
+
+  private func begin(identity: String) async throws {
+    renumber()
+    trace.beginSession()
     self.identity = String(identity.prefix(19))
     localDeviceID = try DJIWLM.deviceID(identity: self.identity)
     ready = false
@@ -80,9 +105,9 @@ final class DJIDatalink: DJIPhotoList {
       try await Task.sleep(for: .milliseconds(350))
     }
     guard handshakeReceived else {
-      throw DJIFailure.message(
-        "The drone did not answer over Wi-Fi. Close DJI Fly and try again.")
+      throw DJIFailure.noAnswer
     }
+    log("The drone answered the handshake.")
     sequence = base &+ 8
     heartbeat = Task { [weak self] in
       var ticks = 0
@@ -109,8 +134,7 @@ final class DJIDatalink: DJIPhotoList {
     querySequence &+= 1
     let query = querySequence
     activeTransfer = query
-    listFrames = 0
-    listStart = []
+    trace.beginPage()
     defer {
       mediaRequest(DJIMedia.transfer(sequence: query, release: true))
       // A cancelled query can end after the next one has begun.
@@ -120,6 +144,7 @@ final class DJIDatalink: DJIPhotoList {
     stream = DJIStream()
     let requestSequence = mediaRequest(
       DJIMedia.listQuery(sequence: query, cursor: cursor))
+    log("Asked for a page of the list.")
     var manifest = DJIManifest(sequence: query)
     let deadline = ContinuousClock.now.advanced(by: .seconds(12))
     var proceeded = false
@@ -134,10 +159,6 @@ final class DJIDatalink: DJIPhotoList {
             String(format: "The drone refused to list its photos (code %02X).", code))
         }
         guard frame.command == 0x27 else { continue }
-        listFrames += 1
-        if listStart.isEmpty, frame.payload.count > 1, frame.payload[1] == 1 {
-          listStart = Array(frame.payload.prefix(256))
-        }
         if frame.payload.count >= 10, frame.payload[0] == 0x4a, frame.payload[1] == 4,
           frame.payload.u16(4) == query
         {
@@ -153,6 +174,7 @@ final class DJIDatalink: DJIPhotoList {
         try manifest.accept(frame.payload)
       }
       guard ContinuousClock.now < deadline else {
+        log("The page did not end: \(manifest.summary)")
         throw DJIFailure.message(
           "No complete media list arrived before the request timed out. Try again."
         )
@@ -165,26 +187,23 @@ final class DJIDatalink: DJIPhotoList {
   }
 
   func photos(storage: Int, identity: String) async throws -> DJIPhotoListing {
+    log("Reading the list of storage \(storage).")
     let listing = try await DJIPhotoListing.read(storage: storage) { cursor, attempt in
-      if attempt == DJIPhotoListing.tries || !self.isOpen || self.error != nil {
+      if attempt > 1 || !self.isOpen || self.error != nil {
         try await self.open(identity: identity)
       }
-      return try await self.catalogue(cursor: cursor)
+      do { return try await self.catalogue(cursor: cursor) } catch {
+        self.log("Try \(attempt) of a page failed: \(error.localizedDescription)")
+        throw error
+      }
     } facts: {
-      [
-        "List messages \(self.listFrames), packets \(self.packetCensus)",
-        "Page start: \(DJIListProblem.masked(pageStart: self.listStart))",
-      ]
+      self.trace.facts
     }
     if let problem = listing.problem {
+      stop()
       djiLog.error("Photo list: \(problem.details, privacy: .public)")
     }
     return listing
-  }
-
-  private var packetCensus: String {
-    packetCounts.sorted { $0.key < $1.key }
-      .map { String(format: "%02x=%d", $0.key, $0.value) }.joined(separator: " ")
   }
 
   func stop() {
@@ -204,7 +223,6 @@ final class DJIDatalink: DJIPhotoList {
     downloadCursor = 0
     handshakeReceived = false
     activeTransfer = nil
-    packetCounts = [:]
     controlCounts = [:]
     modernRegistrationSeen = false
     modernRegistrationAnswered = false
@@ -238,7 +256,7 @@ final class DJIDatalink: DJIPhotoList {
       packet.prefix(7).reduce(UInt8(0), ^) == packet[7], packet.u16(2) == session
     else { return }
     let type = packet[6]
-    packetCounts[type, default: 0] += 1
+    trace.receive(packet: packet)
     if type == 0 {
       handshakeReceived = true
       return
@@ -282,6 +300,7 @@ final class DJIDatalink: DJIPhotoList {
           sendTunnel(reply)
         }
       } else if DJIMedia.isListResponse(frame) && activeTransfer != nil {
+        trace.receive(message: frame)
         frames.append(frame)
       } else if frame.set == 7, frame.command == 0x93, frame.sequence == identityReportID,
         frame.flags & 0x80 != 0

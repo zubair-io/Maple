@@ -27,7 +27,7 @@ extension DJIDroneSession {
     contents.failure = nil
     contents.isPaused = false
     if contents.photoProblem != nil {
-      contents.photoProblem = nil
+      contents.listReport = nil
       contents.hasReadPhotos = false
     }
     discover()
@@ -44,6 +44,7 @@ extension DJIDroneSession {
     pauseDiscovery()
     listSelectedPanoramas()
     guard !contents.isPaused, !contents.isRead else { return }
+    if contents.photoProblem != nil { contents.listReport = nil }
     let storage = storage
     let list = environment.list
     let identity = identity
@@ -70,14 +71,19 @@ extension DJIDroneSession {
 
   private func take(_ event: DJIDiscovery) {
     switch event {
-    case .photos(let photos, let problem):
+    case .photos(let photos, let report):
       contents.hasReadPhotos = true
-      contents.photoProblem = problem
+      keep(report)
       add(photos)
-    case .photosUnavailable(let problem): contents.photoProblem = problem
+    case .photosUnavailable(let report): keep(report)
     case .panorama(let panorama): add([panorama])
     case .progress(let progress): contents.scan = progress
     }
+  }
+
+  private func keep(_ report: DJIListReport) {
+    contents.listReport = report
+    report.keep(in: environment.ledgerFolder)
   }
 
   private func add(_ found: [DJIImportItem]) {

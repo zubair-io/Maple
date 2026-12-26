@@ -11,16 +11,17 @@ enum DJICompositeManifest {
   /// A record that makes no sense is left out and counted, so one odd file
   /// does not hide every other.
   static func catalogue(bytes: [UInt8], count: Int) throws -> DJICatalogue {
-    let anchors = anchors(in: bytes)
-    guard (1...4096).contains(count), !anchors.isEmpty else {
+    let found = starts(in: bytes)
+    guard (1...4096).contains(count), !found.isEmpty else {
       throw DJIFailure.message("None of the drone\u{2019}s photo records could be read.")
     }
-    let starts = anchors.map { $0 - anchorOffset } + [bytes.count]
+    let starts = found + [bytes.count]
     let records = zip(starts, starts.dropFirst()).map { Array(bytes[$0..<$1]) }
     var handles: Set<UInt32> = []
     var unnamedHandles: Set<UInt32> = []
     var photos: [String: DJIPhoto] = [:]
     var unread: [[UInt8]] = []
+    var kinds: [String: Int] = [:]
     for record in records {
       let handle = record.u32(8)
       let hasHandle = handle != 0 && handle >> 30 <= 2
@@ -30,6 +31,7 @@ enum DJICompositeManifest {
         continue
       }
       handles.insert(handle)
+      kinds["\(handle >> 30):\(record[16]).\(ending.uppercased())", default: 0] += 1
       let format: DJIPhotoFormat
       switch (record[16], ending.uppercased()) {
       case (_, "DNG") where !path.hasPrefix("DCIM/PANORAMA/"): format = .dng
@@ -47,8 +49,10 @@ enum DJICompositeManifest {
       // the photos between.
       handles: handles.isEmpty ? unnamedHandles : handles,
       unreadCount: max(unread.count, count - (records.count - unread.count)),
-      unreadSample: unread.first)
+      unreadSample: unread.first, kinds: kinds)
   }
+
+  static func starts(in bytes: [UInt8]) -> [Int] { anchors(in: bytes).map { $0 - anchorOffset } }
 
   static func holdsRecords(_ bytes: [UInt8]) -> Bool { !anchors(in: bytes).isEmpty }
 

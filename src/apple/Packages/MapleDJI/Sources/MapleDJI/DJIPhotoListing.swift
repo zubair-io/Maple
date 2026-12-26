@@ -3,7 +3,8 @@ import Foundation
 /// The drone's own list of photos, and what went wrong if it is not whole.
 struct DJIPhotoListing: Sendable {
   let photos: [DJIPhoto]
-  var problem: DJIListProblem?
+  var report = DJIListReport([], isWhole: true)
+  var problem: DJIListReport? { report.isWhole ? nil : report }
 
   /// How often a page is asked for. It is sent as many packets, and one lost
   /// on the way loses it.
@@ -22,14 +23,18 @@ struct DJIPhotoListing: Sendable {
     var number = 0
     var unreadCount = 0
     var unreadSample: [UInt8]?
-    func partial(_ reason: String) -> DJIPhotoListing {
+    var kinds: [String: Int] = [:]
+    func listing(_ reason: String, isWhole: Bool = false) -> DJIPhotoListing {
       let place =
         "Storage \(storage), page \(number), photos read \(walk.photos.count), records unread \(unreadCount)"
-      let sample = unreadSample.map { "Unread record: \(DJIListProblem.masked(record: $0))" }
+      let sample = unreadSample.map { "Unread record: \(DJIListReport.masked(record: $0))" }
       return DJIPhotoListing(
         photos: walk.photos,
-        problem: DJIListProblem(
-          ["Reason: \(reason)", place] + facts() + [sample].compactMap { $0 }))
+        report: DJIListReport(
+          [
+            "Reason: \(reason)", place,
+            "Records: \(DJITrace.census(kinds.map { ($0.key, $0.value) }))",
+          ] + facts() + [sample].compactMap { $0 }, isWhole: isWhole))
     }
     func read(attempt: Int = 1) async throws -> DJICatalogue {
       do { return try await page(walk.cursor, attempt) } catch let error
@@ -45,25 +50,46 @@ struct DJIPhotoListing: Sendable {
         let catalogue = try await read()
         unreadCount += catalogue.unreadCount
         unreadSample = unreadSample ?? catalogue.unreadSample
+        kinds.merge(catalogue.kinds, uniquingKeysWith: +)
         if try walk.accept(catalogue) {
           return unreadCount == 0
-            ? DJIPhotoListing(photos: walk.photos) : partial("Some records could not be read.")
+            ? listing("none, the list was read to its end.", isWhole: true)
+            : listing("Some records could not be read.")
         }
       }
-      return partial("The list never ended.")
+      return listing("The list never ended.")
     } catch let error where !(error is CancellationError) {
       try Task.checkCancellation()
-      return partial(error.localizedDescription)
+      return listing(error.localizedDescription)
     }
   }
 }
 
-/// Why the drone's list of photos is missing or short, for the reader to pass
-/// on. It names no device, network or picture.
-public struct DJIListProblem: Equatable, Sendable {
+/// How reading the drone's list of photos went, for the reader to pass on. It
+/// names no device, network or picture.
+public struct DJIListReport: Equatable, Sendable {
   public let details: String
+  /// False when the list is missing or short.
+  public let isWhole: Bool
 
-  init(_ facts: [String]) { details = facts.joined(separator: "\n") }
+  init(_ facts: [String], isWhole: Bool = false) {
+    details = facts.joined(separator: "\n")
+    self.isWhole = isWhole
+  }
+
+  public var text: String {
+    let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
+    return "Maple build \(build), drone photo list\n\(details)"
+  }
+
+  /// Keeps the newest report where a computer the phone trusts can read it.
+  func keep(in folder: URL) {
+    do {
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      try Data(text.utf8).write(
+        to: folder.appending(path: "last-photo-list.txt"), options: .atomic)
+    } catch { djiLog.error("The photo list report was not kept: \(error.localizedDescription)") }
+  }
 
   /// Bytes as hex, without what they tell of the pictures: digits in text are
   /// zeroed, as a file name carries the time its picture was taken, and so are
@@ -100,6 +126,9 @@ public struct DJIListProblem: Equatable, Sendable {
 
   /// Nobody knows what a record's first four bytes hold; it may be a time.
   static func masked(record: [UInt8]) -> String { masked(record, hiding: 0..<4) }
-  /// The same bytes of the first record, after the headers of the message.
-  static func masked(pageStart: [UInt8]) -> String { masked(pageStart, hiding: 18..<22) }
+  /// The first record, after the headers of the message.
+  static func masked(pageStart: [UInt8]) -> String {
+    let second = DJICompositeManifest.starts(in: pageStart).dropFirst().first ?? pageStart.count
+    return masked(Array(pageStart.prefix(min(second, 256))), hiding: 18..<22)
+  }
 }
