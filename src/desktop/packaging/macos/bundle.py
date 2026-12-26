@@ -115,12 +115,13 @@ def icon(destination: Path) -> None:
         run("iconutil", "--convert", "icns", "--output", str(destination), str(iconset))
 
 
-def local_identity() -> str:
+def local_identity() -> str | None:
     script = ROOT / "tools/apple/mac-signing-identity.sh"
     found = subprocess.run([str(script)], stdout=subprocess.PIPE, text=True)
     if found.returncode != 0:
         raise SystemExit("Maple Syrup was not signed; `build --adhoc` makes it without a certificate")
-    return found.stdout.strip()
+    identity = found.stdout.strip()
+    return None if identity == "-" else identity
 
 
 def sign(app: Path, identity: str | None) -> None:
