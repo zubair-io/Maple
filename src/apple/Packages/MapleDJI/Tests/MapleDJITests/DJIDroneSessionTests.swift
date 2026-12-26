@@ -248,6 +248,103 @@ final class DJIDroneSessionTests: XCTestCase {
     XCTAssertFalse(wifi.isJoined)
   }
 
+  func testThePictureOfAPanoramaImportedWithoutItIsFetchedAlone() async throws {
+    let first = "DCIM/PANORAMA/001_0002/PANO_0001.DNG"
+    let taken = try XCTUnwrap(DJIClock.moment("20260309142230"))
+    drone.add(
+      first,
+      .init(
+        head: DJIPretendDrone.dng(preview: Data([11]), taken: taken), bytes: 4000, date: taken))
+    let earlier = session()
+    try await browse(earlier)
+    earlier.setChosen(earlier.contents.items.filter(\.isPanorama), to: true)
+    await earlier.importChosen(into: folder)?.value
+    XCTAssertEqual(earlier.phase, .done)
+    let before = drone.downloadedPaths.count
+
+    let name = "DJI_20260309142230_0002_D.JPG"
+    let picture = DJIPretendDrone.preview(2)
+    drone.add(
+      "DCIM/DJI_001/\(name)", .init(head: picture, bytes: Int64(picture.count) + 3905, date: taken))
+    let later = session()
+    try await browse(later)
+    let panorama = try XCTUnwrap(later.contents.items.first(where: \.isPanorama))
+    XCTAssertEqual(later.standing(of: panorama), .unfinished)
+    later.toggle(panorama)
+    try await until("measured") { later.chosenSize.unmeasured == 0 }
+    XCTAssertEqual(
+      later.chosenSize(besides: later.originalsHere(in: folder)).bytes,
+      Int64(picture.count) + 3905)
+    await later.importChosen(into: folder)?.value
+    XCTAssertEqual(later.phase, .done)
+    XCTAssertEqual(drone.downloadedPaths.count, before + 1)
+    let home = folder.appending(path: "001_0002")
+    XCTAssertEqual(try originals(in: home).count, 6)
+    XCTAssertEqual(
+      try Data(contentsOf: home.appending(path: name)), picture + Data(count: 3905),
+      "never re-encoded, trailer and all")
+    XCTAssertEqual(
+      later.result.panoramas.first?.originals.count, 5, "the picture is not stitched again")
+    XCTAssertEqual(later.standing(of: panorama), .imported)
+  }
+
+  func testABrokenPanoramaPictureHoldsUpNothingElse() async throws {
+    let taken = try XCTUnwrap(DJIClock.moment("20260309142230"))
+    drone.add(
+      "DCIM/PANORAMA/001_0002/PANO_0001.DNG",
+      .init(
+        head: DJIPretendDrone.dng(preview: Data([11]), taken: taken), bytes: 4000, date: taken))
+    drone.add(
+      "DCIM/DJI_001/DJI_20260309142230_0002_D.JPG",
+      .init(head: Data([0xff, 0xd8, 0xff]), bytes: 5000, date: taken))
+    let session = session()
+    try await browse(session)
+    session.setChosen(session.contents.items, to: true)
+    await session.importChosen(into: folder)?.value
+    XCTAssertEqual(session.phase, .done)
+    XCTAssertEqual(session.result.panoramas.first?.originals.count, 5)
+    let panorama = try XCTUnwrap(session.contents.items.first(where: \.isPanorama))
+    XCTAssertEqual(session.standing(of: panorama), .unfinished, "the picture can be tried again")
+  }
+
+  func testAPhotoListThatFailsIsToldAndCanBeReadAgain() async throws {
+    let photos = list.photos
+    list.photos = []
+    list.problem = DJIListProblem(["Reason: lost"])
+    let session = session()
+    try await browse(session)
+    XCTAssertTrue(session.contents.photosUnavailable)
+    XCTAssertEqual(session.contents.photoProblem?.details, "Reason: lost")
+    XCTAssertFalse(session.isScanning)
+
+    list.photos = Array(photos.prefix(1))
+    session.tryAgain()
+    XCTAssertTrue(session.isScanning)
+    try await until("read in part") { !session.isScanning }
+    XCTAssertFalse(session.contents.photosUnavailable)
+    XCTAssertNotNil(session.contents.photoProblem)
+    XCTAssertEqual(session.contents.items.count, 2)
+
+    list.photos = photos
+    list.problem = nil
+    session.tryAgain()
+    try await until("read") { !session.isScanning }
+    XCTAssertNil(session.contents.photoProblem)
+    XCTAssertEqual(session.contents.items.count, 4)
+  }
+
+  func testAPhotoWhoseListedSizeIsWrongIsStillCopied() async throws {
+    let photo = list.photos[0]
+    list.photos = [
+      DJIPhoto(id: photo.handle, listedBytes: 9999, originalPath: photo.originalPath)
+    ]
+    let session = session()
+    try await browse(session)
+    session.setChosen(session.contents.items.filter { !$0.isPanorama }, to: true)
+    await session.importChosen(into: folder)?.value
+    XCTAssertEqual(session.phase, .done)
+  }
+
   func testAnotherDroneStartsWithNothingOfTheLast() async throws {
     let session = session()
     try await browse(session)
@@ -259,7 +356,7 @@ final class DJIDroneSessionTests: XCTestCase {
     session.connect(to: DJIDevice(id: UUID(), name: "Another", strength: -50))
     XCTAssertTrue(session.contents.items.isEmpty)
     XCTAssertTrue(session.selection.isEmpty)
-    XCTAssertNil(session.originals(in: panorama))
+    XCTAssertNil(session.sources[panorama.id])
     let kept = await session.thumbnail(for: panorama)
     XCTAssertNil(kept)
     session.close()
@@ -376,7 +473,8 @@ final class DJIDroneSessionTests: XCTestCase {
       try await until(scene.rawValue) {
         switch (scene, session.phase) {
         case (.find, .finding), (.approve, .approving), (.wifi, .joining), (.manual, .joinYourself),
-          (.read, .browsing), (.choose, .browsing), (.picked, .browsing), (.copying, .copying),
+          (.read, .browsing), (.choose, .browsing), (.unlisted, .browsing), (.picked, .browsing),
+          (.copying, .copying),
           (.stopped, .stopped(.wifiDropped)), (.done, .done):
           true
         default: false

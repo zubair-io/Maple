@@ -124,7 +124,12 @@
   extension DJIPretendDrone {
     /// The smallest file that passes for a whole DNG, with a preview after its
     /// raw data where this camera's own files keep one.
-    static func dng(preview: Data = Data()) -> Data {
+    static func dng(preview: Data = Data(), taken: Date? = nil) -> Data {
+      let written = DateFormatter()
+      written.locale = Locale(identifier: "en_US_POSIX")
+      written.timeZone = .gmt
+      written.dateFormat = "yyyy:MM:dd HH:mm:ss"
+      let time = Data((taken.map(written.string(from:)) ?? "").utf8)
       let tags: [(UInt16, UInt16, UInt32, [UInt8])] = [
         (256, 4, 1, .le32(2)), (257, 4, 1, .le32(2)), (258, 3, 1, .le16(16) + [0, 0]),
         (259, 3, 1, .le16(1) + [0, 0]), (262, 3, 1, .le16(32803) + [0, 0]),
@@ -138,12 +143,12 @@
         .le16(tag) + .le16(type) + .le32(count) + value
       }
       let head: [UInt8] = [0x49, 0x49, 42, 0] + .le32(8) + .le16(UInt16(tags.count)) + entries
-      return Data(head + [0, 0, 0, 0, 16, 0, 32, 0, 48, 0, 64, 0]) + preview
+      return Data(head + [0, 0, 0, 0, 16, 0, 32, 0, 48, 0, 64, 0]) + time + preview
     }
 
     /// A plain landscape, one for each number.
-    static func preview(_ number: Int) -> Data {
-      let size = CGSize(width: 480, height: 320)
+    static func preview(_ number: Int, width: Int = 480) -> Data {
+      let size = CGSize(width: width, height: 320)
       let space = CGColorSpaceCreateDeviceRGB()
       guard
         let context = CGContext(
@@ -169,11 +174,11 @@
         let shade = 0.3 - Double(ridge) * 0.09
         context.setFillColor(colour(shade * (0.8 + warmth * 0.4), shade, shade * 0.9))
         context.move(to: .zero)
-        for x in stride(from: 0.0, through: 480, by: 8) {
+        for x in stride(from: 0.0, through: size.width, by: 8) {
           let wave = sin(x / (70 - Double(ridge) * 14) + Double(number * (ridge + 2)))
           context.addLine(to: CGPoint(x: x, y: 170 - Double(ridge) * 50 + wave * 26))
         }
-        context.addLine(to: CGPoint(x: 480, y: 0))
+        context.addLine(to: CGPoint(x: size.width, y: 0))
         context.fillPath()
       }
       let data = NSMutableData()

@@ -45,7 +45,13 @@ public final class DJIDroneSession {
     public internal(set) var items: [DJIImportItem] = []
     public internal(set) var scan = DJIScanProgress()
     public internal(set) var hasReadPhotos = false
-    public internal(set) var photosUnavailable = false
+    /// What kept the drone's list of photos from being whole.
+    public internal(set) var photoProblem: DJIListProblem?
+    /// Something is wrong with the list and there is no photo to show.
+    public var photosUnavailable: Bool {
+      photoProblem != nil && items.allSatisfy(\.isPanorama)
+    }
+    var isRead: Bool { scan.isComplete && (hasReadPhotos || photoProblem != nil) }
     /// The reader stopped the search; what was found stays.
     public internal(set) var isPaused = false
     public internal(set) var failure: String?

@@ -20,10 +20,11 @@ public struct DJIScanProgress: Equatable, Sendable {
 }
 
 public enum DJIDiscovery: Sendable {
-  /// Every photo, in one go and before any panorama.
-  case photos([DJIImportItem])
+  /// The photos, in one go and before any panorama, with what kept the list
+  /// from being whole.
+  case photos([DJIImportItem], DJIListProblem?)
   /// The drone's list of photos could not be read; panoramas still can.
-  case photosUnavailable
+  case photosUnavailable(DJIListProblem)
   case panorama(DJIImportItem)
   case progress(DJIScanProgress)
 }
@@ -42,7 +43,7 @@ actor DJILibrary {
   /// search that was stopped.
   nonisolated func discover(
     storage: Int, from progress: DJIScanProgress = DJIScanProgress(),
-    photos: @escaping @MainActor @Sendable () async throws -> [DJIPhoto]
+    photos: @escaping @MainActor @Sendable () async throws -> DJIPhotoListing
   ) -> AsyncThrowingStream<DJIDiscovery, any Error> {
     AsyncThrowingStream { stream in
       let task = Task {
@@ -67,25 +68,25 @@ actor DJILibrary {
 
   private func discover(
     storage: Int, from start: DJIScanProgress,
-    photos: @MainActor @Sendable () async throws -> [DJIPhoto],
+    photos: @MainActor @Sendable () async throws -> DJIPhotoListing,
     found: @Sendable (DJIDiscovery) -> Void
   ) async throws {
     guard try await head("DCIM/", storage: storage) != nil else { throw DJIFailure.noStorage }
-    var clock: TimeInterval = 0
-    do {
-      let list = try await photos()
-      clock = try await clockOffset(of: list)
+    let list = try await photos()
+    let clock = try await clockOffset(of: list.photos)
+    if let problem = list.problem, list.photos.isEmpty {
+      found(.photosUnavailable(problem))
+    } else {
       var items: [DJIImportItem] = []
-      for photo in list {
+      for photo in list.photos {
         let captured =
           if let named = photo.named { named } else {
-            try await head(photo.path, storage: storage)?.date?.addingTimeInterval(clock)
+            try await answered { try await self.head(photo.path, storage: storage) }?.date?
+              .addingTimeInterval(clock)
           }
         items.append(DJIImportItem(kind: .photo(photo), captured: captured))
       }
-      found(.photos(items))
-    } catch let failure as DJIFailure where failure != .connectionLost {
-      found(.photosUnavailable)
+      found(.photos(items, list.problem))
     }
     var progress = start
     found(.progress(progress))
@@ -114,15 +115,15 @@ actor DJILibrary {
     guard try await head("DCIM/", storage: storage) != nil else { throw DJIFailure.connectionLost }
   }
 
-  /// Every original of a panorama: its DNGs, or its JPEGs when the drone was
-  /// set to keep only those.
+  /// Every original of a panorama, its DNGs or its JPEGs when the drone was
+  /// set to keep only those, and then its finished picture.
   func sources(in folder: DJIPanoramaFolder) async throws -> [DJIPanoramaSource] {
     guard try await head(folder.path, storage: folder.storage) != nil else {
       throw DJIFailure.message("Panorama \(folder.name) is no longer on the drone.")
     }
     for ending in ["DNG", "JPG"] {
       let files = try await numbered(ending, in: folder)
-      if !files.isEmpty { return files }
+      if !files.isEmpty { return files + (folder.finished.map { [$0] } ?? []) }
     }
     throw DJIFailure.message("Panorama \(folder.name) has no originals on the drone.")
   }
@@ -156,10 +157,58 @@ actor DJILibrary {
     let first = file.flatMap { file in
       file.bytes.map { DJIPanoramaSource(path: file.path, bytes: $0) }
     }
+    let start: Data? =
+      if let first {
+        try await answered {
+          let url = try Self.url(path: first.path, storage: storage)
+          return try await self.again {
+            try await self.http.prefix(of: url, limit: Self.exifLength)
+          }
+        }
+      } else { nil }
+    let taken = start.flatMap(DJIClock.moment(inStartOf:))
+    let finished: DJIPanoramaSource? =
+      if let taken {
+        try await answered {
+          try await self.finishedPicture(of: path, taken: taken, storage: storage)
+        }
+      } else { nil }
     return DJIImportItem(
       kind: .panorama(
-        DJIPanoramaFolder(storage: storage, path: path, first: first, fileDate: file?.date)),
-      captured: file?.date?.addingTimeInterval(clock))
+        DJIPanoramaFolder(
+          storage: storage, path: path, first: first, finished: finished, fileDate: file?.date)),
+      captured: taken ?? file?.date?.addingTimeInterval(clock))
+  }
+
+  /// Enough of an original to hold the time it was taken.
+  private static let exifLength = 16_384
+
+  /// The finished picture carries the panorama's number and the second its
+  /// first original was taken. Seconds either side are asked for as well, as
+  /// the two are not written at the same moment.
+  private func finishedPicture(of path: String, taken: Date, storage: Int) async throws
+    -> DJIPanoramaSource?
+  {
+    let parts = URL(fileURLWithPath: path).lastPathComponent.split(separator: "_")
+    guard parts.count == 2 else { return nil }
+    let seconds = [0, 1, -1, 2, -2, 3, -3]
+    let paths = seconds.map {
+      let time = DJIClock.digits(taken.addingTimeInterval(TimeInterval($0)))
+      return "DCIM/DJI_\(parts[0])/DJI_\(time)_\(parts[1])_D.JPG"
+    }
+    let files = try await scan(paths, storage: storage)
+    return paths.lazy.compactMap { path in files.first { $0.path == path } }.first
+      .flatMap { file in
+        file.bytes.map { DJIPanoramaSource(path: file.path, bytes: $0, isOriginal: false) }
+      }
+  }
+
+  /// Nil when the drone answers in a way that is no use. A lost connection
+  /// still ends the search.
+  private func answered<T: Sendable>(_ request: () async throws -> T?) async throws -> T? {
+    do { return try await request() } catch let failure as DJIFailure
+      where failure != .connectionLost
+    { return nil }
   }
 
   /// What to add to the server's file dates to get the drone's clock, read off
@@ -167,7 +216,9 @@ actor DJILibrary {
   /// them.
   private func clockOffset(of photos: [DJIPhoto]) async throws -> TimeInterval {
     guard let photo = photos.first(where: { $0.named != nil }), let named = photo.named,
-      let filed = try await head(photo.path, storage: photo.storage)?.date
+      let filed = try await answered({
+        try await self.head(photo.path, storage: photo.storage)
+      })?.date
     else { return 0 }
     let quarter: TimeInterval = 15 * 60
     let offset = (named.timeIntervalSince(filed) / quarter).rounded() * quarter
@@ -192,14 +243,18 @@ actor DJILibrary {
     }
   }
 
+  /// One lost answer is not yet a lost drone.
+  private func again<T: Sendable>(_ request: () async throws -> T) async throws -> T {
+    do { return try await request() } catch DJIFailure.connectionLost {
+      try Task.checkCancellation()
+      return try await request()
+    }
+  }
+
   /// Nil when the drone says there is no such file.
   private func head(_ path: String, storage: Int) async throws -> Entry? {
     let url = try Self.url(path: path, storage: storage)
-    let response: HTTPURLResponse
-    do { response = try await http.head(url) } catch DJIFailure.connectionLost {
-      try Task.checkCancellation()
-      response = try await http.head(url)
-    }
+    let response = try await again { try await self.http.head(url) }
     return try Self.classify(response, path: path, storage: storage)
   }
 }
@@ -212,7 +267,8 @@ extension DJILibrary {
   }
 
   static func url(path: String, storage: Int) throws -> URL {
-    guard (0...2).contains(storage), path.hasPrefix("DCIM/"), !path.contains("//"),
+    guard (0...2).contains(storage), path.hasPrefix("DCIM/") || path.hasPrefix("MISC/THM/"),
+      !path.contains("//"),
       path.split(separator: "/").allSatisfy({ $0 != "." && $0 != ".." }),
       path.utf8.allSatisfy({
         (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0)

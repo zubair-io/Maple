@@ -8,6 +8,7 @@ struct DJILedger: Codable, Equatable {
     /// The name on the drone.
     let source: String
     let name: String
+    /// The size the drone lists, by which the file is known again.
     let bytes: Int64
     let sha256: String
   }
@@ -20,6 +21,15 @@ struct DJILedger: Codable, Equatable {
 
     func home(in chosen: URL) -> URL {
       folder.map { chosen.appending(path: $0, directoryHint: .isDirectory) } ?? chosen
+    }
+
+    /// Builds before 1436 copied a panorama without the picture the drone made
+    /// of it. A record with no files says only that the item is here.
+    func holdsFinishedPicture(of item: DJIImportItem) -> Bool {
+      guard case .panorama(let panorama) = item.kind, let finished = panorama.finished else {
+        return true
+      }
+      return files.isEmpty || files.contains { $0.source == finished.name }
     }
 
     /// The originals an earlier attempt left in the folder, by their name on
@@ -35,7 +45,9 @@ struct DJILedger: Codable, Equatable {
 
   func originalsHere(in chosen: URL) -> DJIOriginalsHere {
     DJIOriginalsHere(
-      items: items.filter { !$1.isComplete }.mapValues { $0.originalsHere(in: chosen) })
+      items: items.filter { !$1.isComplete || $1.folder != nil }.mapValues {
+        $0.originalsHere(in: chosen)
+      })
   }
 
   var items: [String: Item] = [:]
