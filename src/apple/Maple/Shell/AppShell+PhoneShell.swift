@@ -45,8 +45,14 @@ extension AppShell {
         clipboard: adjustmentClipboard
       )
       // Folder stack (#5674): see AppShell+PhoneFolderStack.swift.
+      .onChange(of: librarySelection) { dropPhoneDrone() }
       .onChange(of: phoneFolderLocationKey) { reconcilePhoneFolderStack() }
-      .onChange(of: libraryPath) { old, new in phoneLibraryPathChanged(from: old, to: new) }
+      .onChange(of: libraryPath) { old, new in
+        phoneLibraryPathChanged(from: old, to: new)
+        if LibraryDestination.hasDrone(in: old), !LibraryDestination.hasDrone(in: new) {
+          dronePanelClosed()
+        }
+      }
       .onChange(of: browseVM.query) { _, query in syncPhoneFolderQuery(query) }
       .onChange(of: folderRefreshGeneration) { refreshPhoneFolderSubfolders() }
       .onChange(of: ObjectIdentifier(browseVM)) {

@@ -3,8 +3,8 @@
 
 The app target holds the app entry, the app shell, navigation, deep links, the
 settings screen and platform glue. Screens' parts live in the view modules
-(MapleCanvasUI, MapleEditorUI, MapleLibraryUI), so another app can present
-them by importing a module.
+(MapleCanvasUI, MapleDroneUI, MapleEditorUI, MapleLibraryUI), so another app
+can present them by importing a module.
 
 A Swift file in the app target that declares a SwiftUI view, or a view
 modifier or a platform view wrapper, must be under one of SHELL_FOLDERS or be
@@ -77,7 +77,8 @@ def run(root: Path, update_baseline: bool = False) -> tuple[int, list[str]]:
     if added:
         messages.append(
             f"FAIL: {len(added)} new view file(s) in the app target. Put a screen's "
-            "parts in a view module (MapleCanvasUI, MapleEditorUI, MapleLibraryUI); "
+            "parts in a view module (MapleCanvasUI, MapleDroneUI, MapleEditorUI, "
+            "MapleLibraryUI); "
             f"the app shell and navigation go under {', '.join(SHELL_FOLDERS)}. "
             "See docs/apple.md."
         )

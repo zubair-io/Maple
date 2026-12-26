@@ -20,6 +20,19 @@ import SwiftUI
 /// by `FolderMoveVM.begin` from `AppShell.beginLocalFolderMove` /
 /// `beginSMBFolderMove`; consumed by `AppShell.confirmFolderMove`.
 public struct FolderMovePrompt: Identifiable {
+  /// What the picker calls itself and its button.
+  public struct Wording: Sendable {
+    let title: String
+    let confirm: String
+
+    public init(title: String, confirm: String) {
+      self.title = title
+      self.confirm = confirm
+    }
+
+    public static let move = Self(title: "Move To", confirm: "Move")
+  }
+
   public enum Target {
     case local(folderURL: URL, rootBookmark: Data)
     case smb(share: SMBCredentialStore.SavedShare, path: String)
@@ -59,9 +72,11 @@ private struct FolderMoveModalHost: View {
 
   var body: some View {
     ZStack {
-      FolderMovePreparingSheet(isPresented: vm.isPreparing) { vm.cancel() }
+      FolderMovePreparingSheet(isPresented: vm.isPreparing, title: vm.wording.title) { vm.cancel() }
       MuiMoveToModal(
         isPresented: vm.prompt != nil,
+        title: vm.wording.title,
+        confirmLabel: vm.wording.confirm,
         nodes: (vm.prompt?.nodes ?? []).map { node in
           MuiMoveToTreeNode(
             id: node.id, parentId: node.parentID, name: node.name,
@@ -83,11 +98,12 @@ private struct FolderMoveModalHost: View {
 /// that stops the walk. Dismissing via the scrim cancels too.
 private struct FolderMovePreparingSheet: View {
   let isPresented: Bool
+  let title: String
   let cancel: () -> Void
 
   var body: some View {
-    MuiOverlayShell(isPresented: isPresented, size: .sm, accessibilityLabel: "Move To") {
-      MuiText("Move To", variant: .sheetTitle)
+    MuiOverlayShell(isPresented: isPresented, size: .sm, accessibilityLabel: title) {
+      MuiText(title, variant: .sheetTitle)
     } content: {
       HStack(spacing: MuiTokens.spacingSm) {
         MuiSpinner(size: .md, label: "Finding folders")

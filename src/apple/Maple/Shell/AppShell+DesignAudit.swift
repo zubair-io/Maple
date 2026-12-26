@@ -8,6 +8,8 @@
   @testable import MapleCore
   #if os(macOS)
     import AppKit
+  #else
+    import MapleDJI
   #endif
 
   struct DesignAuditState: Decodable {
@@ -19,14 +21,18 @@
     let query: String?
     /// "list" for the List; any other screen is put back to the grid.
     let view: String?
+    /// A moment of a drone import to hold, from `DJIDroneSession.PretendScene`.
+    let drone: String?
     /// Keys of the screen's state this hook can't put the app into yet.
     let unsupported: [String]
 
     private static let supportedKeys: Set<String> = [
-      "folder", "select", "selecting", "open", "edit", "query", "view",
+      "folder", "select", "selecting", "open", "edit", "query", "view", "drone",
     ]
 
-    private enum Keys: String, CodingKey { case folder, select, selecting, open, edit, query, view }
+    private enum Keys: String, CodingKey {
+      case folder, select, selecting, open, edit, query, view, drone
+    }
 
     init(from decoder: Decoder) throws {
       let c = try decoder.container(keyedBy: Keys.self)
@@ -37,12 +43,13 @@
       edit = try c.decodeIfPresent(String.self, forKey: .edit)
       query = try c.decodeIfPresent(String.self, forKey: .query)
       view = try c.decodeIfPresent(String.self, forKey: .view)
+      drone = try c.decodeIfPresent(String.self, forKey: .drone)
       unsupported = []
     }
 
     private init(_ s: Self, unsupported: [String]) {
-      (folder, select, selecting, open, edit, query, view) = (
-        s.folder, s.select, s.selecting, s.open, s.edit, s.query, s.view
+      (folder, select, selecting, open, edit, query, view, drone) = (
+        s.folder, s.select, s.selecting, s.open, s.edit, s.query, s.view, s.drone
       )
       self.unsupported = unsupported
     }
@@ -118,10 +125,26 @@
           mode = .editing
         }
       }
+      let droneNotes = try await holdDroneScene(state.drone)
       try await Task.sleep(for: .seconds(2))
       sizeDesignAuditWindow()
       try await Task.sleep(for: .milliseconds(300))
       return state.unsupported.map { "\($0) is not supported by the hook yet" } + missing
+        + droneNotes
+    }
+
+    private func holdDroneScene(_ name: String?) async throws -> [String] {
+      guard let name else { return [] }
+      #if os(iOS)
+        guard let scene = DJIDroneSession.PretendScene(rawValue: name),
+          let folder = browseVM.currentFolderURL
+        else { return ["no drone scene named \(name)"] }
+        let session = try await DJIDroneSession.pretend(scene, into: folder)
+        openDronePanel(into: folder) { session }
+        return []
+      #else
+        return ["the drone import is iPhone and iPad only"]
+      #endif
     }
 
     private func sizeDesignAuditWindow() {

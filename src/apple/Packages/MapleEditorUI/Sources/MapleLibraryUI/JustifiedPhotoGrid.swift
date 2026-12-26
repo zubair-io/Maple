@@ -18,6 +18,7 @@ struct JustifiedPhotoGrid: View {
   let isInspecting: Bool
   @Environment(\.standardTileSize) private var standardSize
   @Environment(\.browseStyle) private var style
+  @Environment(\.isBrowseIdle) private var isIdle
   /// The phone's day headings grow with the reader's text size.
   @ScaledMetric(relativeTo: .body) private var textScale = 1.0
   @Environment(\.dynamicTypeSize) private var typeSize
@@ -120,6 +121,7 @@ struct JustifiedPhotoGrid: View {
       }
       ForEach(shown.photos) { photo in
         PhotoGridCell(element: photo.asset, grid: cells, wanted: wanted, aspect: photo.aspect)
+          .opacity(isIdle ? TransitTokens.ink3 : 1)
           .overlay {
             if isInspecting, vm.selectedID == photo.id {
               Rectangle().strokeBorder(MuiTokens.marker, lineWidth: 2).allowsHitTesting(false)
@@ -237,20 +239,24 @@ struct BrowsePhoneHeading: View {
   }
 }
 
-private struct PlacedFrame: LayoutValueKey {
-  static let defaultValue = CGRect.zero
+package struct PlacedFrame: LayoutValueKey {
+  package static let defaultValue = CGRect.zero
 }
 
 /// Puts each view at the frame it carries, as real layout frames, so the
 /// scroll view can scroll to them.
-private struct PlacedLayout: Layout {
+package struct PlacedLayout: Layout {
   let size: CGSize
 
-  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+  package init(size: CGSize) { self.size = size }
+
+  package func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ())
+    -> CGSize
+  {
     CGSize(width: proposal.width ?? size.width, height: size.height)
   }
 
-  func placeSubviews(
+  package func placeSubviews(
     in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()
   ) {
     for view in subviews {

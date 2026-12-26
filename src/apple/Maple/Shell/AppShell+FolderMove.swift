@@ -37,7 +37,7 @@ extension AppShell {
   /// Cancel stops it at the next directory (`FolderMoveDestinations`
   /// checks `Task.isCancelled` per level) instead of finishing a listing
   /// nobody will see.
-  private static func walkLocalTree(root: URL, excluding folderURL: URL) async
+  static func walkLocalTree(root: URL, excluding folderURL: URL?) async
     -> [FolderMoveDestination]
   {
     let walk = Task.detached(priority: .userInitiated) { () -> [FolderMoveDestination] in
@@ -83,8 +83,10 @@ extension AppShell {
         folderURL, into: URL(fileURLWithPath: destinationID), rootBookmark: rootBookmark)
     case .smb(let share, let path):
       moveSMBFolder(path, into: destinationID, share: share)
-    case .host:
-      return
+    case .host(let target):
+      if target == Self.droneDestinationTarget {
+        moveDroneDestination(to: URL(fileURLWithPath: destinationID, isDirectory: true))
+      }
     }
   }
 

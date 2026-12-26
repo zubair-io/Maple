@@ -98,6 +98,7 @@ struct AppShell: View {
   @State var librarySelection: LibrarySelection = .none
 
   #if os(iOS)
+    @State var dronePanel = DronePanelState()
     @State var browseBackTarget: String?
   #endif
 
@@ -139,6 +140,7 @@ struct AppShell: View {
   /// cancel or navigation away. Uses RustPanoStitcher (M4, #1234) so the
   /// real FFI stitch runs; MockPanoStitcher is retained for unit tests only.
   @State var panoMergeSession = PanoMergeSession(stitcher: RustPanoStitcher())
+  @State var panoMergeQueue = PanoMergeQueue()
 
   /// True when an image surface is open (`.preview` or `.editing`) — i.e.
   /// the center column is showing an image, not the browse grid. The
@@ -336,7 +338,8 @@ struct AppShell: View {
       onAddFolder: { showFilePicker = true },
       onNewFolder: currentRootBookmark.map { bookmark in
         { createLocalFolder(name: $1, in: $0, rootBookmark: bookmark) }
-      }
+      },
+      onImport: droneImportAction
     )
   }
 
@@ -411,6 +414,7 @@ struct AppShell: View {
       )
     )
     .preferredColorScheme(.dark)
+    .onChange(of: isHoldingPhotos) { reloadDroneFolders() }
     .onReceive(NotificationCenter.default.publisher(for: RawJpegStackPreference.didChange)) { _ in
       reloadForRawJpegStackChange()
     }

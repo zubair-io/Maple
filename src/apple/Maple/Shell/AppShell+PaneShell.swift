@@ -169,7 +169,11 @@ extension AppShell {
       }
     #endif
     #if os(iOS)
-      .onChange(of: phoneFolderLocationKey, initial: true) { refreshBrowseBackTarget() }
+      .environment(\.dronePanel, dronePanel.isOpen ? dronePanel.model : nil)
+      .onChange(of: phoneFolderLocationKey, initial: true) {
+        refreshBrowseBackTarget()
+        closeDronePanel()
+      }
       .sheet(item: $settingsRequest) { request in
         NavigationStack {
           SettingsView(initialTab: request.tab)
@@ -239,7 +243,7 @@ extension AppShell {
       var noAnim = Transaction()
       noAnim.disablesAnimations = true
       withTransaction(noAnim) {
-        columnVisibility = imageOpen ? .detailOnly : .all
+        columnVisibility = imageOpen || isDronePanelOpen ? .detailOnly : .all
         if newMode == .editing { editorDetailVisible = false }
       }
     }

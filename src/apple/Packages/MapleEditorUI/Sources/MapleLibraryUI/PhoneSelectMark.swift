@@ -4,12 +4,14 @@ import SwiftUI
 
 /// The phone's check on a tile while selecting: a filled maple circle and an
 /// outline when checked, a hollow ring when not.
-struct PhoneSelectMark: View {
+package struct PhoneSelectMark: View {
   let isChecked: Bool
 
-  private static let size = TransitTokens.space[4] + TransitTokens.space[0]
+  package static let size = TransitTokens.space[4] + TransitTokens.space[0]
 
-  var body: some View {
+  package init(isChecked: Bool) { self.isChecked = isChecked }
+
+  package var body: some View {
     ZStack(alignment: .topLeading) {
       Rectangle()
         .strokeBorder(MuiTokens.marker, lineWidth: isChecked ? 3 : 0)

@@ -14,7 +14,7 @@ public struct BrowseHeaderModel {
   }
 
   let title: String
-  let style: Style
+  private(set) var style: Style
   /// The grid's fill or fit toggle; nil for a screen with no grid.
   let displayMode: Binding<GridDisplayMode>?
   /// Opens the parent folder; nil at a source's root.
@@ -32,6 +32,9 @@ public struct BrowseHeaderModel {
   /// Makes a folder of the given name inside the open one; nil leaves
   /// More's row out.
   let onNewFolder: ((URL, String) -> Void)?
+  /// Opens the host's import, which copies photos into the given folder; nil
+  /// leaves the button out.
+  let onImport: ((URL) -> Void)?
   /// Goes back to a folder above the open one; nil opens it as any folder.
   let onOpenAncestor: ((URL) -> Void)?
   /// Draws the path line along the foot; false for a host that shows where
@@ -49,6 +52,7 @@ public struct BrowseHeaderModel {
     onToggleSidebar: (() -> Void)?,
     onAddFolder: (() -> Void)? = nil,
     onNewFolder: ((URL, String) -> Void)? = nil,
+    onImport: ((URL) -> Void)? = nil,
     onOpenAncestor: ((URL) -> Void)? = nil,
     showsPathLine: Bool = true
   ) {
@@ -62,8 +66,16 @@ public struct BrowseHeaderModel {
     self.onToggleSidebar = onToggleSidebar
     self.onAddFolder = onAddFolder
     self.onNewFolder = onNewFolder
+    self.onImport = onImport
     self.onOpenAncestor = onOpenAncestor
     self.showsPathLine = showsPathLine
+  }
+
+  /// The same head for a folder that has only a narrow panel.
+  var compact: Self {
+    var copy = self
+    copy.style = .phone
+    return copy
   }
 
   /// Whether the trailing group has any button to show, so an empty glass
@@ -75,14 +87,20 @@ public struct BrowseHeaderModel {
 
 extension BrowseHeaderModel.Style {
   /// The space either side of everything on the folder screen.
-  var margin: CGFloat {
+  package var margin: CGFloat {
     self == .phone ? TransitTokens.space[3] + TransitTokens.space[0] : BrowseHead.margin
   }
 }
 
 extension EnvironmentValues {
   /// How the folder screen around a view is laid out.
-  @Entry var browseStyle: BrowseHeaderModel.Style = .pane
+  @Entry package var browseStyle: BrowseHeaderModel.Style = .pane
+  /// The folder screen stands beside the panel in use, so it is laid
+  /// out compactly and a tap anywhere on it goes back to it.
+  @Entry package var isBrowseIdle = false
+
+  /// The colour the folder screen lies on.
+  var browseGround: Color { isBrowseIdle ? MuiTokens.sidebar : MuiTokens.bg }
 }
 
 /// The iPad header over a host's own screen: the sidebar toggle, the back

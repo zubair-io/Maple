@@ -35,6 +35,7 @@ public final class FolderMoveVM {
   }
 
   private(set) var phase: Phase = .idle
+  private(set) var wording = FolderMovePrompt.Wording.move
   private var preparation: Task<Void, Never>?
 
   var isPreparing: Bool {
@@ -56,11 +57,13 @@ public final class FolderMoveVM {
   @discardableResult
   public func begin(
     _ target: FolderMovePrompt.Target,
+    wording: FolderMovePrompt.Wording = .move,
     load: @escaping Loader,
     onFailure: @escaping @MainActor (Error) -> Void = { _ in }
   ) -> Bool {
     guard case .idle = phase else { return false }
     phase = .preparing(target)
+    self.wording = wording
     preparation = Task { [weak self] in
       let outcome: Result<[FolderMoveDestination], Error>
       do {

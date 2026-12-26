@@ -170,6 +170,7 @@ extension AppShell {
         libraryPath = LibraryDestination.folderEntries(in: libraryPath) + [.preview(asset)]
         return
       }
+      closeDronePanel()
     #endif
     // Mac/iPad pane shell: flip the center column to the Preview surface.
     mode = imageOpenMode

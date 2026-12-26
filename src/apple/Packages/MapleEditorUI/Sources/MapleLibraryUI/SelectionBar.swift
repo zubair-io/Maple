@@ -3,6 +3,20 @@ import MapleTheme
 import MapleUI
 import SwiftUI
 
+/// What a bar floating over photos stands on.
+package struct FloatingBarPlate: View {
+  package init() {}
+
+  package var body: some View {
+    RoundedRectangle(cornerRadius: TransitTokens.space[0])
+      .fill(MuiTokens.surfaceHover)
+      .strokeBorder(MuiTokens.borderHi, lineWidth: 1)
+      .shadow(
+        color: MuiTokens.overPhotoPlate, radius: TransitTokens.space[3], y: TransitTokens.space[2]
+      )
+  }
+}
+
 /// The bar that floats over the grid while selecting (#6806): how many photos
 /// are checked, rate, flag, export and Done. Everything else is in More.
 struct SelectionBar: View {
@@ -83,14 +97,7 @@ struct SelectionBar: View {
     .padding(.leading, TransitTokens.space[3])
     .padding(.trailing, TransitTokens.space[0])
     .frame(minHeight: Self.height)
-    .background {
-      RoundedRectangle(cornerRadius: TransitTokens.space[0])
-        .fill(MuiTokens.surfaceHover)
-        .strokeBorder(MuiTokens.borderHi, lineWidth: 1)
-        .shadow(
-          color: MuiTokens.overPhotoPlate, radius: TransitTokens.space[3], y: TransitTokens.space[2]
-        )
-    }
+    .background { FloatingBarPlate() }
     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
     .padding(.horizontal, style.margin)
     .padding(.bottom, Self.inset)
