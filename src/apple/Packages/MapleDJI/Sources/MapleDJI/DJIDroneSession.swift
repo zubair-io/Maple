@@ -98,6 +98,8 @@ public final class DJIDroneSession {
   public internal(set) var storage = Storage.internal
   public internal(set) var contents = Contents()
   public internal(set) var selection: Set<DJIImportItem.ID> = []
+  /// What was last chosen to copy, newest first.
+  public internal(set) var itemsToCopy: [DJIImportItem] = []
   public internal(set) var copying = Copying()
   public internal(set) var result = Result()
   /// True while Maple itself put this device on the drone's Wi-Fi.
@@ -107,7 +109,7 @@ public final class DJIDroneSession {
 
   @ObservationIgnored let environment: DJIEnvironment
   @ObservationIgnored let library: DJILibrary
-  @ObservationIgnored let thumbnails: DJIThumbnails
+  @ObservationIgnored var thumbnails: DJIThumbnails
   @ObservationIgnored var credentials: DJICredentials?
   @ObservationIgnored var read: [Storage: Contents] = [:]
   @ObservationIgnored var connecting: Task<Void, Never>?
@@ -149,19 +151,23 @@ public final class DJIDroneSession {
   }
 
   public func find() {
+    guard !isImporting else { return stopImport() }
+    let ending = connecting
     endConnection()
-    drone = nil
-    credentials = nil
+    forgetDrone()
     phase = .finding
-    environment.pairing.scan()
+    connecting = Task {
+      await ending?.value
+      guard !Task.isCancelled else { return }
+      environment.pairing.scan()
+    }
   }
 
   public func connect(to device: DJIDevice) {
+    forgetDrone()
     drone = device
-    read = [:]
-    contents = Contents()
-    selection = []
     findingFailure = nil
+    phase = .pairing
     reach { try await self.pairAndJoin(device) }
   }
 
@@ -171,9 +177,25 @@ public final class DJIDroneSession {
   }
 
   public func joinYourself() {
+    guard !isImporting else { return stopImport() }
     connecting?.cancel()
     environment.pairing.stop()
+    credentials = nil
     phase = .joinYourself
+  }
+
+  /// Two drones name their folders alike, so nothing of one is kept for the
+  /// next.
+  private func forgetDrone() {
+    drone = nil
+    credentials = nil
+    read = [:]
+    contents = Contents()
+    selection = []
+    sources = [:]
+    itemsToCopy = []
+    copying = Copying()
+    thumbnails = DJIThumbnails(http: environment.http)
   }
 
   /// Picks up after the Wi-Fi dropped or Maple left the drone, with what was
@@ -192,9 +214,12 @@ public final class DJIDroneSession {
   }
 
   private func reach(_ connect: @escaping @MainActor () async throws -> Void) {
-    connecting?.cancel()
+    let ending = connecting
+    ending?.cancel()
     connecting = Task {
+      await ending?.value
       do {
+        try Task.checkCancellation()
         try await connect()
         try Task.checkCancellation()
         ledger = store.read()
@@ -234,20 +259,33 @@ public final class DJIDroneSession {
       throw CancellationError()
     }
     isOnDroneWiFi = true
+    try await reachFiles()
+  }
+
+  /// Joining reports success before the drone's network is up, or even there.
+  private func reachFiles() async throws {
+    for _ in 0..<8 {
+      if try await library.answers() { return }
+      try await Task.sleep(for: .seconds(1))
+    }
+    leaveWiFi()
+    throw DJIFailure.message("Could not join the drone\u{2019}s Wi-Fi.")
   }
 
   private func failToReach(_ error: any Error) {
     leaveWiFi()
     environment.pairing.stop()
     switch error as? DJIFailure {
-    case .encryptedPairing: phase = .joinYourself
+    case .encryptedPairing:
+      credentials = nil
+      phase = .joinYourself
     case .notApproved: phase = .notApproved
     default:
       if contents.hasReadPhotos || !contents.items.isEmpty {
         phase = .lost(error.localizedDescription)
       } else {
         findingFailure = error.localizedDescription
-        drone = nil
+        forgetDrone()
         phase = .finding
         environment.pairing.scan()
       }

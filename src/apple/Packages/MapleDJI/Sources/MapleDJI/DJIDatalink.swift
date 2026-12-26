@@ -7,6 +7,8 @@ final class DJIDatalink: DJIPhotoList {
   private func log(_ text: String) { djiLog.info("\(text, privacy: .public)") }
   private var connection: NWConnection?
   private var ready = false
+  /// The drone has let this session in, which a socket alone does not mean.
+  private var isOpen = false
   private let remotePort: NWEndpoint.Port = 9003
   private var error: Error?
   private var generation = UUID()
@@ -53,7 +55,7 @@ final class DJIDatalink: DJIPhotoList {
         guard let self, self.generation == token else { return }
         switch state {
         case .ready: self.ready = true
-        case .failed(let error): self.error = error
+        case .failed(let error): self.fail(error)
         case .waiting(let error): self.log("UDP waiting: \(error.localizedDescription)")
         default: break
         }
@@ -94,10 +96,11 @@ final class DJIDatalink: DJIPhotoList {
     try await wait(seconds: 6) { self.modernRegistrationAnswered }
     log("Answered peer-addressed WLM registration; catalogue access must still be verified.")
     try await Task.sleep(for: .milliseconds(200))
+    isOpen = true
   }
 
   func catalogue(cursor: UInt32) async throws -> DJICatalogue {
-    guard ready, connection != nil else {
+    guard isOpen, connection != nil else {
       throw DJIFailure.message("Connect the media session first.")
     }
     querySequence &+= 1
@@ -155,7 +158,7 @@ final class DJIDatalink: DJIPhotoList {
   }
 
   func photos(storage: Int, identity: String) async throws -> [DJIPhoto] {
-    if !ready || error != nil { try await open(identity: identity) }
+    if !isOpen || error != nil { try await open(identity: identity) }
     var walk = DJICatalogueWalk(storage: storage)
     for _ in 0..<512 {
       let page = try await catalogue(cursor: walk.cursor)
@@ -174,6 +177,7 @@ final class DJIDatalink: DJIPhotoList {
     connection = nil
     generation = UUID()
     ready = false
+    isOpen = false
     frames = []
     stream = DJIStream()
     handshakeReceived = false
@@ -188,12 +192,16 @@ final class DJIDatalink: DJIPhotoList {
     identityReportAccepted = false
   }
 
+  private func fail(_ error: NWError) {
+    self.error = DJIFailure.message(error.localizedDescription)
+  }
+
   private func receive(_ connection: NWConnection, token: UUID) {
     connection.receiveMessage { [weak self] data, _, _, error in
       Task { @MainActor in
         guard let self, self.generation == token else { return }
         if let error {
-          self.error = error
+          self.fail(error)
           return
         }
         if let data { self.accept([UInt8](data)) }
@@ -311,7 +319,7 @@ final class DJIDatalink: DJIPhotoList {
     connection.send(
       content: Data(bytes),
       completion: .contentProcessed { [weak self] error in
-        if let error { Task { @MainActor in if self?.generation == token { self?.error = error } } }
+        if let error { Task { @MainActor in if self?.generation == token { self?.fail(error) } } }
       })
   }
 

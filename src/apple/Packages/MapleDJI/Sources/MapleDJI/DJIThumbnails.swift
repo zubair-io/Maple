@@ -14,6 +14,8 @@ actor DJIThumbnails {
 
   init(http: any DJIHTTP) { self.http = http }
 
+  func known(_ item: DJIImportItem) -> Data? { kept[item.id] }
+
   /// JPEG data, or nil when the original holds no preview that can be read.
   func thumbnail(for item: DJIImportItem) async throws -> Data? {
     if let known = kept[item.id] { return known }

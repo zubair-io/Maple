@@ -62,7 +62,14 @@ final class DJIDroneHTTP: DJIHTTP {
 
   private func connected<T>(_ request: () async throws -> T) async throws -> T {
     do { return try await request() } catch let error as URLError {
-      throw error.code == .cancelled ? CancellationError() : DJIFailure.connectionLost
+      switch error.code {
+      case .cancelled: throw CancellationError()
+      case .cannotCreateFile, .cannotOpenFile, .cannotWriteToFile, .cannotCloseFile,
+        .cannotMoveFile:
+        throw DJIFailure.message(
+          "This device could not store the copy. Check how much room is left.")
+      default: throw DJIFailure.connectionLost
+      }
     }
   }
 
@@ -83,18 +90,17 @@ private class NoRedirects: NSObject, URLSessionTaskDelegate, @unchecked Sendable
   ) async -> URLRequest? { nil }
 }
 
-private final class DownloadObserver: NoRedirects, URLSessionDownloadDelegate, @unchecked Sendable {
+/// The async download never calls `didWriteData`, so the task's own count is
+/// watched instead.
+private final class DownloadObserver: NoRedirects, @unchecked Sendable {
   private let progress: @Sendable (Int64) -> Void
+  private var watching: NSKeyValueObservation?
 
   init(progress: @escaping @Sendable (Int64) -> Void) { self.progress = progress }
 
-  func urlSession(
-    _ session: URLSession, downloadTask: URLSessionDownloadTask,
-    didFinishDownloadingTo location: URL
-  ) {}
-
-  func urlSession(
-    _ session: URLSession, downloadTask: URLSessionDownloadTask,
-    didWriteData bytesWritten: Int64, totalBytesWritten: Int64, totalBytesExpectedToWrite: Int64
-  ) { progress(totalBytesWritten) }
+  func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) {
+    watching = task.observe(\.countOfBytesReceived) { [progress] task, _ in
+      progress(task.countOfBytesReceived)
+    }
+  }
 }

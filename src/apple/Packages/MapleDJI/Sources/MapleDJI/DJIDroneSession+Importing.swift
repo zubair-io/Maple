@@ -10,6 +10,7 @@ extension DJIDroneSession {
     let items = chosen
     guard phase == .browsing, !items.isEmpty else { return nil }
     result = Result()
+    itemsToCopy = Self.newestFirst(items)
     copying = Copying(items: items.map(\.id))
     return copy(items, into: folder) {}
   }
@@ -17,8 +18,8 @@ extension DJIDroneSession {
   /// Goes on with a stopped import. Whole files already in the folder stay.
   @discardableResult
   public func carryOn(into folder: URL) -> Task<Void, Never>? {
-    let items = allItems.filter {
-      copying.items.contains($0.id) && !copying.finished.contains($0.id)
+    let items = allItems.filter { item in
+      itemsToCopy.contains { $0.id == item.id } && !copying.finished.contains(item.id)
     }
     guard case .stopped = phase, !items.isEmpty else { return nil }
     return copy(items, into: folder) { try await self.rejoin() }
@@ -27,12 +28,6 @@ extension DJIDroneSession {
   public func stopImport() { stopImport(.byReader) }
 
   public var isImporting: Bool { importing != nil }
-
-  /// What was last chosen to copy, newest first.
-  public var itemsToCopy: [DJIImportItem] {
-    let ids = Set(copying.items)
-    return Self.newestFirst(allItems.filter { ids.contains($0.id) })
-  }
 
   private func stopImport(_ reason: Stop) {
     guard importing != nil else { return }
@@ -104,8 +99,12 @@ extension DJIDroneSession {
 
   private func run(_ plans: [DJIImportPlan], into folder: URL, store: DJILedgerStore) async throws {
     let sizes = plans.flatMap(\.sources).map(\.bytes)
-    let needed = sizes.reduce(0, +)
-    copying.totalBytes = copying.copiedBytes + needed
+    let chosen = sizes.reduce(0, +)
+    copying.totalBytes = copying.copiedBytes + chosen
+    let written = store.read()
+    let needed = plans.reduce(chosen) { left, plan in
+      left - (written.items[plan.item.ledgerKey]?.bytesHere(of: plan.sources, in: folder) ?? 0)
+    }
     if let free = environment.freeBytes(folder), free < needed + (sizes.max() ?? 0) {
       throw DJIFailure.message(
         "There is not enough room here: this needs \(needed.formatted(.byteCount(style: .file))).")
@@ -125,7 +124,9 @@ extension DJIDroneSession {
       }
     }
     let panoramas = Set(plans.filter(\.item.isPanorama).map(\.item.id))
-    await withTaskCancellationHandler {
+    // A cancelled task stops hearing its stream, so another one listens: a file
+    // that lands as the reader stops still counts.
+    let listening = Task {
       for await event in events {
         switch event {
         case .step(let step):
@@ -154,6 +155,9 @@ extension DJIDroneSession {
           }
         }
       }
+    }
+    await withTaskCancellationHandler {
+      await listening.value
     } onCancel: {
       work.cancel()
     }

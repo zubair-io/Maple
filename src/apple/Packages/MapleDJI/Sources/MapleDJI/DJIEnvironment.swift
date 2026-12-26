@@ -99,19 +99,30 @@ struct DJIEnvironment {
         ssid: credentials.ssid, passphrase: credentials.password, isWEP: false)
       configuration.joinOnce = true
       joined = credentials.ssid
+      let forget = {
+        NEHotspotConfigurationManager.shared.removeConfiguration(forSSID: credentials.ssid)
+      }
       do {
         try await NEHotspotConfigurationManager.shared.apply(configuration)
         try Task.checkCancellation()
       } catch {
         let code = (error as NSError).code
         if (error as NSError).domain == NEHotspotConfigurationErrorDomain {
-          if code == NEHotspotConfigurationError.alreadyAssociated.rawValue { return }
-          leave()
+          if code == NEHotspotConfigurationError.alreadyAssociated.rawValue, !Task.isCancelled {
+            return
+          }
+          forget()
           throw code == NEHotspotConfigurationError.userDenied.rawValue
             ? DJIFailure.wifiDeclined : DJIFailure.message("Could not join the drone's Wi-Fi.")
         }
-        leave()
+        forget()
         throw error
+      }
+    }
+
+    deinit {
+      if let joined {
+        NEHotspotConfigurationManager.shared.removeConfiguration(forSSID: joined)
       }
     }
 

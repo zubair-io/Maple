@@ -216,6 +216,93 @@ final class DJIDroneSessionTests: XCTestCase {
     XCTAssertEqual(session.phase, .finding)
   }
 
+  func testStoppingWhilePairingLooksForDronesAgain() async throws {
+    let session = session()
+    pairing.asksForApproval = true
+    pairing.waitsForApproval = true
+    session.connect(to: pairing.device)
+    try await until("asking") { if case .approving = session.phase { true } else { false } }
+    session.find()
+    try await until("scanning") { pairing.isScanning }
+    try await Task.sleep(for: .milliseconds(50))
+    XCTAssertTrue(pairing.isScanning)
+    XCTAssertEqual(session.phase, .finding)
+  }
+
+  func testStoppingAnImportThatIsPairingAgainStopsTheImport() async throws {
+    let session = session()
+    try await browse(session)
+    session.setChosen(session.contents.items, to: true)
+    drone.behaviour.dropsAfter = 1
+    await session.importChosen(into: folder)?.value
+    XCTAssertEqual(session.phase, .stopped(.wifiDropped))
+
+    wifi.refusals = 1
+    pairing.asksForApproval = true
+    pairing.waitsForApproval = true
+    session.carryOn(into: folder)
+    try await until("asking") { if case .approving = session.phase { true } else { false } }
+    session.find()
+    try await until("stopped again") { session.phase == .stopped(.byReader) }
+    XCTAssertFalse(session.isImporting)
+    XCTAssertFalse(wifi.isJoined)
+  }
+
+  func testAnotherDroneStartsWithNothingOfTheLast() async throws {
+    let session = session()
+    try await browse(session)
+    session.setChosen(session.contents.items, to: true)
+    try await until("measured") { session.chosenSize.unmeasured == 0 }
+    let panorama = try XCTUnwrap(session.contents.items.first(where: \.isPanorama))
+    _ = await session.thumbnail(for: panorama)
+
+    session.connect(to: DJIDevice(id: UUID(), name: "Another", strength: -50))
+    XCTAssertTrue(session.contents.items.isEmpty)
+    XCTAssertTrue(session.selection.isEmpty)
+    XCTAssertNil(session.originals(in: panorama))
+    let kept = await session.thumbnail(for: panorama)
+    XCTAssertNil(kept)
+    session.close()
+  }
+
+  func testPhotosWithTheSameShortNameAreBothCopied() async throws {
+    list.photos = [100, 101].map { directory in
+      let photo = DJIPhoto(id: 0x4000_0000 | UInt32(directory) << 16 | 1, listedBytes: 4000)
+      drone.add(photo.path, file(directory))
+      return photo
+    }
+    let session = session()
+    try await browse(session)
+    session.setChosen(session.contents.items.filter { !$0.isPanorama }, to: true)
+    await session.importChosen(into: folder)?.value
+    XCTAssertEqual(session.phase, .done)
+    XCTAssertEqual(try originals(in: folder), ["DJI_0001 2.DNG", "DJI_0001.DNG"])
+  }
+
+  func testAFilePlacedButNotWrittenDownIsNotCopiedTwice() async throws {
+    let first = session()
+    try await browse(first)
+    first.setChosen(first.contents.items.filter { !$0.isPanorama }, to: true)
+    await first.importChosen(into: folder)?.value
+    let names = try originals(in: folder)
+    try FileManager.default.removeItem(at: root.appending(path: "ledger"))
+
+    let second = session()
+    try await browse(second)
+    second.setChosen(second.contents.items.filter { !$0.isPanorama }, to: true)
+    await second.importChosen(into: folder)?.value
+    XCTAssertEqual(second.phase, .done)
+    XCTAssertEqual(try originals(in: folder), names)
+  }
+
+  func testConnectingShowsAtOnceSoNothingStartsLookingAgain() {
+    let session = session()
+    session.connect(to: pairing.device)
+    XCTAssertEqual(session.phase, .pairing)
+    XCTAssertEqual(session.drone, pairing.device)
+    session.close()
+  }
+
   func testStoppingTheSearchKeepsWhatWasFoundAndGoesOnLater() async throws {
     drone.behaviour.holdsScanAfter = 150
     let session = session()

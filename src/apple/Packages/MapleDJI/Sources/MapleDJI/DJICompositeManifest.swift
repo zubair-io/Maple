@@ -12,9 +12,12 @@ enum DJICompositeManifest {
     guard (1...4096).contains(count), !bytes.isEmpty, bytes.count <= count * 518 else {
       throw invalid()
     }
-    let anchors = (0..<max(0, bytes.count - 1)).filter {
+    let candidates = (0..<max(0, bytes.count - 1)).filter {
       bytes[$0] == 0x19 && bytes[$0 + 1] == 6
     }
+    // A size or a handle can hold the same two bytes, but no path follows it.
+    let anchors =
+      candidates.count == count ? candidates : candidates.filter { pathFollows($0, in: bytes) }
     guard anchors.count == count, anchors.first == 18 else { throw invalid() }
     let starts = anchors.map { $0 - 18 } + [bytes.count]
     var handles: Set<UInt32> = []
@@ -47,6 +50,13 @@ enum DJICompositeManifest {
     }
     return DJICatalogue(
       photos: photos, cursor: handles.min(), recordCount: count, handles: handles)
+  }
+
+  private static func pathFollows(_ anchor: Int, in bytes: [UInt8]) -> Bool {
+    let path = anchor + 7
+    return path + 11 <= bytes.count && bytes[path] == 0x1a
+      && Array(bytes[(path + 2)..<(path + 6)]) == [0, 0, 0, 1]
+      && Array(bytes[(path + 6)..<(path + 11)]) == Array("DCIM/".utf8)
   }
 
   private static func names(_ record: [UInt8]) throws -> (String, String) {

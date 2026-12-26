@@ -40,7 +40,7 @@ actor DJIImporter {
       var entry = try resumable(ledger.items[key], for: plan, in: folder)
       ledger.items[key] = entry
       try store.write(ledger)
-      let home = Self.home(of: entry, in: folder)
+      let home = entry.home(in: folder)
       for (index, source) in plan.sources.enumerated() {
         try Task.checkCancellation()
         let report = { @Sendable (received: Int64, isDone: Bool) in
@@ -73,17 +73,13 @@ actor DJIImporter {
     }
   }
 
-  private static func home(of entry: DJILedger.Item, in folder: URL) -> URL {
-    entry.folder.map { folder.appending(path: $0, directoryHint: .isDirectory) } ?? folder
-  }
-
   /// The earlier attempt at this item, less any file that is not here as it
   /// was written. One made in another folder starts over in this one.
   private func resumable(_ entry: DJILedger.Item?, for plan: DJIImportPlan, in folder: URL) throws
     -> DJILedger.Item
   {
     if var entry {
-      let home = Self.home(of: entry, in: folder)
+      let home = entry.home(in: folder)
       entry.files = try entry.files.filter { file in
         let url = home.appending(path: file.name)
         guard files.fileExists(atPath: url.path) else { return false }
@@ -102,7 +98,7 @@ actor DJIImporter {
 
   private func isEmptyFolder(_ entry: DJILedger.Item, in folder: URL) -> Bool {
     guard entry.folder != nil else { return true }
-    let held = try? files.contentsOfDirectory(atPath: Self.home(of: entry, in: folder).path)
+    let held = try? files.contentsOfDirectory(atPath: entry.home(in: folder).path)
     return held?.isEmpty == true
   }
 
@@ -112,6 +108,7 @@ actor DJIImporter {
     -> String
   {
     defer { try? files.removeItem(at: receipt.url) }
+    if try isAlreadyHere(receipt, as: folder.appending(path: name)) { return name }
     let part = folder.appending(path: ".\(UUID().uuidString).part")
     do {
       try files.moveItem(at: receipt.url, to: part)
@@ -122,6 +119,12 @@ actor DJIImporter {
       try? files.removeItem(at: part)
       throw error
     }
+  }
+
+  /// Maple can be ended after placing a file and before writing it down.
+  private func isAlreadyHere(_ receipt: DJIOriginalReceipt, as url: URL) throws -> Bool {
+    guard files.fileExists(atPath: url.path) else { return false }
+    return try DJIOriginalTransfer.sha256(of: url) == receipt.sha256
   }
 
   private func freeName(_ name: String, in folder: URL) -> String {
