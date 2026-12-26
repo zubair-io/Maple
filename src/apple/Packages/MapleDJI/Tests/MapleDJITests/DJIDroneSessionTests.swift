@@ -279,6 +279,21 @@ final class DJIDroneSessionTests: XCTestCase {
     XCTAssertEqual(try originals(in: folder), ["DJI_0001 2.DNG", "DJI_0001.DNG"])
   }
 
+  func testTheSamePanoramaNameOnAnotherStorageIsStillNew() async throws {
+    let session = session()
+    try await browse(session)
+    session.setChosen(session.contents.items.filter(\.isPanorama), to: true)
+    await session.importChosen(into: folder)?.value
+    XCTAssertEqual(session.phase, .done)
+    session.reconnect()
+    try await until("browsing") { session.phase == .browsing }
+
+    session.open(.microSD)
+    try await until("the card read") { session.contents.scan.isComplete }
+    let panorama = try XCTUnwrap(session.contents.items.first { $0.isPanorama })
+    XCTAssertEqual(session.standing(of: panorama), .new)
+  }
+
   func testAFilePlacedButNotWrittenDownIsNotCopiedTwice() async throws {
     let first = session()
     try await browse(first)
