@@ -30,6 +30,8 @@ struct PreviewCanvasPage: View {
   let zoom: CanvasZoomController?
   let isVisible: Bool
   var paging: CanvasPagingHooks? = nil
+  /// Keeps the zoom badge clear of the viewer's bar.
+  var badgeInsets = EdgeInsets()
 
   @Environment(\.displayScale) private var displayScale
   @Environment(\.previewCanvasIsCovered) private var isCovered
@@ -149,6 +151,7 @@ struct PreviewCanvasPage: View {
       controller: zoom,
       doubleTapBehavior: .toggleFitAnd100,
       canvasReady: loader.image != nil || zoom.session.effectiveImageSize != .zero,
+      badgeInsets: badgeInsets,
       paging: paging,
       canvasLeaf: { leaf(zoom) },
       // Before the canvas knows its viewport, the still a neighbour showed

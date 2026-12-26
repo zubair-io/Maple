@@ -92,6 +92,11 @@ import XCTest
       XCTAssertFalse(
         app.descendants(matching: .any)["preview-filmstrip-rail"].exists,
         "No left rail", file: file, line: line)
+      let badge = app.buttons["canvas-zoom-indicator"]
+      XCTAssertTrue(badge.waitForExistence(timeout: 5), "The zoom badge", file: file, line: line)
+      XCTAssertLessThanOrEqual(
+        badge.frame.maxY, app.descendants(matching: .any)["preview-filmstrip"].frame.minY,
+        "The zoom badge sits above the bar's controls (#6851)", file: file, line: line)
       let width = app.otherElements["preview-view"].frame.width
       let title = app.staticTexts["preview-filename"].frame
       let edit = app.buttons["preview-edit"].frame

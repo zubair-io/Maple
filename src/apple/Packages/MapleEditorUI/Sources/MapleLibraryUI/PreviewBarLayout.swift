@@ -60,6 +60,14 @@ enum PreviewBarLayout: Equatable {
     }
   }
 
+  /// How far the zoom badge steps up from the canvas's bottom edge so it sits just above the
+  /// bar's strip, title and stars. The fade above them (`padding.top`) stays the photo's.
+  /// `canvasBelowBar` is how far the canvas runs past the bar's bottom edge: the safe area
+  /// under a full-bleed photo, negative where the photo stops short of it.
+  func badgeLift(barHeight: CGFloat, canvasBelowBar: CGFloat) -> CGFloat {
+    max(0, barHeight - padding.top + canvasBelowBar)
+  }
+
   static let editFont = Font.custom("Lato-Regular", size: 16)
   static let cameraLineFont = Font.system(size: 12, design: .monospaced)
   static let cameraLineTracking: CGFloat = 12 * 0.02
