@@ -4,8 +4,7 @@ import Foundation
 struct DJIVideo: Identifiable, Equatable, Sendable {
   let handle: UInt32
   let path: String
-  /// The drone's list has room for 4 GB only, so a longer video's is asked of
-  /// its file server.
+  /// The drone's list starts over at 4 GB, so this is asked of its file server.
   var bytes: Int64
   let seconds: Int
   /// Where the file holds a picture of itself.

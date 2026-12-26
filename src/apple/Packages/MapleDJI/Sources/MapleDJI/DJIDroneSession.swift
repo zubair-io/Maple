@@ -59,9 +59,7 @@ public final class DJIDroneSession {
     public var photosUnavailable: Bool {
       photoProblem != nil && items.allSatisfy(\.isPanorama)
     }
-    var isRead: Bool {
-      scan.isComplete && !isReadingEveryFile && (hasReadEveryFile || photoProblem != nil)
-    }
+    var isRead: Bool { scan.isComplete && hasReadEveryFile }
     /// The reader stopped the search; what was found stays.
     public internal(set) var isPaused = false
     public internal(set) var failure: String?

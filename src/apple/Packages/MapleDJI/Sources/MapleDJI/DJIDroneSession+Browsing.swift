@@ -87,7 +87,10 @@ extension DJIDroneSession {
       contents.isReadingEveryFile = false
       keep(report)
       add(files)
-    case .photosUnavailable(let report): keep(report)
+    case .photosUnavailable(let report):
+      // No second list follows, and what an earlier try gave stays.
+      contents.hasReadEveryFile = true
+      keep(report)
     case .panorama(let panorama): add([panorama])
     case .progress(let progress): contents.scan = progress
     }

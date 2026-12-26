@@ -186,4 +186,27 @@ extension DJIDroneSessionTests {
     XCTAssertNotNil(session.contents.photoProblem)
     XCTAssertFalse(session.isScanning)
   }
+
+  func testARetryThatFailsDoesNotHoldBackAShootsPicture() async throws {
+    addShoot()
+    let lead = try XCTUnwrap(list.shots.first)
+    for photo in list.shots where photo.id != lead.id { drone.remove(photo.path) }
+    list.shots = []
+    list.shotsProblem = DJIListReport(["Reason: refused"])
+    let session = session()
+    try await browse(session)
+    session.setChosen(session.contents.items.filter(\.isPartOfShoot), to: true)
+    XCTAssertEqual(session.chosen.count, 1)
+    XCTAssertNil(session.storageWithUnreadShoot)
+
+    list.photos = []
+    list.problem = DJIListReport(["Reason: lost"])
+    session.tryAgain()
+    XCTAssertEqual(session.storageWithUnreadShoot, .internal)
+    try await until("the retry failed") {
+      session.contents.photoProblem != nil && !session.isScanning
+    }
+    XCTAssertEqual(session.chosen.count, 1)
+    XCTAssertNil(session.storageWithUnreadShoot)
+  }
 }
