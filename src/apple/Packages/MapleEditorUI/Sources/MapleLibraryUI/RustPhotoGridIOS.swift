@@ -5,7 +5,7 @@
 // supplies touch scrolling with momentum and bounce, and only its content
 // offset reaches the grid, drawn in the same callback so the tiles move with
 // the finger, past either end too. A tap opens the folder or photo under the
-// finger.
+// finger. A host's folder header sits in the same scroller, above the tiles.
 
 #if os(iOS)
   import MapleCanvasUI
@@ -26,21 +26,25 @@
     let source: (any ImageSource)?
     let selectedID: AssetRef.ID?
     let provider: ThumbnailProvider
+    var header: AnyView? = nil
+    let listing: UInt64
+    let place: RustGridPlace
     /// The photo under a tap, with the tap point in window space.
     let onOpen: (AssetRef, CGRect) -> Void
     let onOpenFolder: (URL) -> Void
 
     func makeUIView(context: Context) -> RustGridHostUIView {
-      RustGridHostUIView(feeder: RustGridFeeder(provider: provider))
+      RustGridHostUIView(feeder: RustGridFeeder(provider: provider), place: place)
     }
 
     func updateUIView(_ view: RustGridHostUIView, context: Context) {
       view.onOpen = onOpen
       view.onOpenFolder = onOpenFolder
+      view.showHeader(header, environment: context.environment)
       view.show(
         folders: foldersReversed ? folders.reversed() : folders, photos: assets, spacing: spacing,
         source: source,
-        selectedID: selectedID,
+        selectedID: selectedID, listing: listing,
         colorScheme: context.environment.colorScheme)
     }
 
@@ -54,24 +58,30 @@
     var metalLayer: CAMetalLayer { layer as! CAMetalLayer }
   }
 
-  final class RustGridHostUIView: UIView, UIScrollViewDelegate {
+  final class RustGridHostUIView: UIView, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     private let feeder: RustGridFeeder
     private let canvas = MetalLayerView()
     private let scroller = UIScrollView()
+    private let header = RustGridHeaderHost()
+    private let place: RustGridPlace
+    private var listing: UInt64?
     private var displayLink: CADisplayLink?
     var onOpen: (AssetRef, CGRect) -> Void = { _, _ in }
     var onOpenFolder: (URL) -> Void = { _ in }
 
-    init(feeder: RustGridFeeder) {
+    init(feeder: RustGridFeeder, place: RustGridPlace) {
       self.feeder = feeder
+      self.place = place
       super.init(frame: .zero)
       canvas.isUserInteractionEnabled = false
       scroller.backgroundColor = .clear
       scroller.contentInsetAdjustmentBehavior = .never
       scroller.alwaysBounceVertical = true
       scroller.delegate = self
-      scroller.addGestureRecognizer(
-        UITapGestureRecognizer(target: self, action: #selector(tapped(_:))))
+      let tap = UITapGestureRecognizer(target: self, action: #selector(tapped(_:)))
+      tap.delegate = self
+      scroller.addGestureRecognizer(tap)
+      header.onResize = { [weak self] old in self?.headerResized(from: old) }
       addSubview(canvas)
       addSubview(scroller)
       accessibilityIdentifier = "browse-rust-grid"
@@ -89,6 +99,7 @@
       let screen = window.windowScene?.screen.bounds.size ?? window.bounds.size
       let side = max(screen.width, screen.height)
       feeder.attach(to: canvas.metalLayer, screenSize: CGSize(width: side, height: side))
+      header.join(self)
       setNeedsLayout()
       let link = CADisplayLink(target: self, selector: #selector(tick))
       link.preferredFrameRateRange = CAFrameRateRange(minimum: 60, maximum: 120, preferred: 120)
@@ -110,45 +121,87 @@
       let scale = window?.screen.scale ?? traitCollection.displayScale
       canvas.metalLayer.contentsScale = scale
       grid.resize(area.size, scale: scale)
-      grid.setBottomInset(bottom)
+      feeder.bottomInset = bottom
+      header.setWidth(area.width)
       syncContentSize()
+      if let listing, let rest = place.takeRest(listing: listing) {
+        feeder.resume(rest)
+        let limit = max(0, scroller.contentSize.height - area.height)
+        scroller.contentOffset.y = min(max(0, rest.offset), limit)
+      }
+      follow()
+    }
+
+    private var offset: CGFloat { scroller.contentOffset.y }
+
+    private func follow() {
+      feeder.grid?.follow(scrollerOffset: header.layout.gridOffset(at: offset))
+    }
+
+    func showHeader(_ view: AnyView?, environment: EnvironmentValues) {
+      header.show(view, environment: environment, in: scroller)
+    }
+
+    private func headerResized(from old: RustGridHeaderLayout) {
+      let kept = old.offset(keeping: offset, newHeight: header.layout.height)
+      syncContentSize()
+      if kept != offset { scroller.contentOffset.y = kept }
+      follow()
     }
 
     func teardown() {
+      if let listing {
+        place.leave(
+          topPhotoID: feeder.topPhotoID,
+          rest: .init(listing: listing, offset: offset, selectedID: feeder.selectedID))
+      }
       displayLink?.invalidate()
       displayLink = nil
       feeder.teardown()
+      header.remove()
     }
 
     func show(
       folders: [URL], photos: [AssetRef], spacing: RustGridSpacing?, source: (any ImageSource)?,
-      selectedID: AssetRef.ID?, colorScheme: ColorScheme
+      selectedID: AssetRef.ID?, listing newListing: UInt64, colorScheme: ColorScheme
     ) {
+      let isNewFolder = listing != nil && listing != newListing
+      listing = newListing
       feeder.colorScheme = colorScheme
       feeder.setSpacing(spacing)
       syncContentSize()
-      guard
-        feeder.show(folders: folders, photos: photos, source: source, selectedID: selectedID)
-      else { return }
+      let changed = feeder.show(
+        folders: folders, photos: photos, source: source, selectedID: selectedID)
+      guard changed || (isNewFolder && header.layout.height > 0) else { return }
       scroller.contentOffset = .zero
       syncContentSize()
     }
 
     private func syncContentSize() {
       guard let grid = feeder.grid else { return }
-      scroller.contentSize = CGSize(width: scroller.bounds.width, height: grid.contentHeight)
+      scroller.contentSize = CGSize(
+        width: scroller.bounds.width,
+        height: header.layout.contentHeight(
+          grid: grid.contentHeight, bottomInset: feeder.bottomInset))
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
-      guard let grid = feeder.grid else { return }
-      grid.follow(scrollerOffset: scrollView.contentOffset.y)
+      follow()
       feeder.tick()
     }
 
     @objc private func tick(_ link: CADisplayLink) {
-      guard feeder.tick() != nil, let grid = feeder.grid else { return }
-      syncContentSize()
-      scroller.contentOffset.y = grid.scroll
+      if let move = feeder.revealSelection(under: header.layout, at: offset) {
+        syncContentSize()
+        scroller.contentOffset.y = move.offset
+        follow()
+      }
+      feeder.tick()
+    }
+
+    func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool
+    {
+      !header.contains(touch.view)
     }
 
     @objc private func tapped(_ recognizer: UITapGestureRecognizer) {
