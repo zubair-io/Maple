@@ -279,6 +279,29 @@ final class DJIDroneSessionTests: XCTestCase {
     XCTAssertEqual(try originals(in: folder), ["DJI_0001 2.DNG", "DJI_0001.DNG"])
   }
 
+  func testWhatAnInterruptedImportLeftNeedsNoMoreRoom() async throws {
+    drone.behaviour.dropsAfter = 5
+    let first = session()
+    try await browse(first)
+    first.setChosen(first.contents.items, to: true)
+    await first.importChosen(into: folder)?.value
+    XCTAssertEqual(first.copying.copiedFiles, 5)
+
+    drone.behaviour.dropsAfter = .max
+    free = 4 * 4000
+    let second = session()
+    try await browse(second)
+    second.setChosen(second.contents.items, to: true)
+    try await until("measured") { second.chosenSize.unmeasured == 0 }
+    XCTAssertEqual(
+      second.chosenSize(besides: second.originalsHere(in: folder)).bytes, 3 * 4000)
+    XCTAssertGreaterThan(second.chosenSize.bytes, 3 * 4000)
+    let elsewhere = second.originalsHere(in: root.appending(path: "Other"))
+    XCTAssertEqual(second.chosenSize(besides: elsewhere).bytes, second.chosenSize.bytes)
+    await second.importChosen(into: folder)?.value
+    XCTAssertEqual(second.phase, .done)
+  }
+
   func testTheSamePanoramaNameOnAnotherStorageIsStillNew() async throws {
     let session = session()
     try await browse(session)

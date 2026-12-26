@@ -71,6 +71,18 @@
       XCTAssertFalse(model.leave(), "a finished import is not kept")
     }
 
+    func testTheBarCountsOnlyWhatIsStillToCopy() async throws {
+      let model = try await model(.stopped)
+      model.importMore()
+      try await until("browsing") { model.session.phase == .browsing }
+      try await until("measured") { model.session.chosenSize.unmeasured == 0 }
+      model.measureRoom()
+      let left = model.session.chosenSize(besides: model.originalsHere).bytes
+      XCTAssertLessThan(left, model.session.chosenSize.bytes)
+      let bar = try XCTUnwrap(model.bar)
+      XCTAssertTrue(bar.size.hasPrefix(DroneImportModel.size(left)), bar.size)
+    }
+
     func testLeavingKeepsACopyThatCanStillGoOn() async throws {
       let copying = try await model(.copying)
       XCTAssertTrue(copying.leave())

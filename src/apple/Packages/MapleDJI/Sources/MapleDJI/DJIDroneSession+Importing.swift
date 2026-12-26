@@ -3,6 +3,8 @@ import Foundation
 extension DJIDroneSession {
   public func freeBytes(at folder: URL) -> Int64? { environment.freeBytes(folder) }
 
+  public func originalsHere(in folder: URL) -> DJIOriginalsHere { ledger.originalsHere(in: folder) }
+
   /// Copies what is chosen into a folder. The caller keeps access to it until
   /// the task ends, which is when the copy is done or has stopped.
   @discardableResult
@@ -99,12 +101,9 @@ extension DJIDroneSession {
 
   private func run(_ plans: [DJIImportPlan], into folder: URL, store: DJILedgerStore) async throws {
     let sizes = plans.flatMap(\.sources).map(\.bytes)
-    let chosen = sizes.reduce(0, +)
-    copying.totalBytes = copying.copiedBytes + chosen
-    let written = store.read()
-    let needed = plans.reduce(chosen) { left, plan in
-      left - (written.items[plan.item.ledgerKey]?.bytesHere(of: plan.sources, in: folder) ?? 0)
-    }
+    copying.totalBytes = copying.copiedBytes + sizes.reduce(0, +)
+    let here = store.read().originalsHere(in: folder)
+    let needed = plans.reduce(0) { $0 + here.bytesMissing(of: $1.item, sources: $1.sources) }
     if let free = environment.freeBytes(folder), free < needed + (sizes.max() ?? 0) {
       throw DJIFailure.message(
         "There is not enough room here: this needs \(needed.formatted(.byteCount(style: .file))).")

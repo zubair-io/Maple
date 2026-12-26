@@ -22,20 +22,36 @@ struct DJILedger: Codable, Equatable {
       folder.map { chosen.appending(path: $0, directoryHint: .isDirectory) } ?? chosen
     }
 
-    /// How much of these originals an earlier attempt left in the folder.
-    func bytesHere(of sources: [DJIPanoramaSource], in chosen: URL) -> Int64 {
+    /// The originals an earlier attempt left in the folder, by their name on
+    /// the drone.
+    func originalsHere(in chosen: URL) -> [String: Int64] {
       let home = home(in: chosen)
-      return sources.reduce(0) { total, source in
-        let isHere = files.contains {
-          $0.source == source.name && $0.bytes == source.bytes
-            && FileManager.default.fileExists(atPath: home.appending(path: $0.name).path)
-        }
-        return isHere ? total + source.bytes : total
+      let here = files.filter {
+        FileManager.default.fileExists(atPath: home.appending(path: $0.name).path)
       }
+      return Dictionary(here.map { ($0.source, $0.bytes) }) { $1 }
     }
   }
 
+  func originalsHere(in chosen: URL) -> DJIOriginalsHere {
+    DJIOriginalsHere(
+      items: items.filter { !$1.isComplete }.mapValues { $0.originalsHere(in: chosen) })
+  }
+
   var items: [String: Item] = [:]
+}
+
+/// What unfinished imports already left in a folder, which needs no more room.
+public struct DJIOriginalsHere: Sendable {
+  var items: [String: [String: Int64]] = [:]
+
+  public init() {}
+  init(items: [String: [String: Int64]]) { self.items = items }
+
+  func bytesMissing(of item: DJIImportItem, sources: [DJIPanoramaSource]) -> Int64 {
+    let here = items[item.ledgerKey] ?? [:]
+    return sources.reduce(0) { here[$1.name] == $1.bytes ? $0 : $0 + $1.bytes }
+  }
 }
 
 /// One ledger file per drone.
