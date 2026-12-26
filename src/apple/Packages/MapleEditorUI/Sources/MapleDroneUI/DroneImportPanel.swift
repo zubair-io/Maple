@@ -116,7 +116,7 @@ struct DroneImportPanel: View {
           .accessibilityIdentifier("drone-meta")
       }
       if session.phase == .browsing {
-        DroneActions {
+        VStack(alignment: .leading, spacing: TransitTokens.space[2]) {
           DroneSwitch(
             choices: [.internal, .microSD, .ssd], current: session.storage,
             name: DroneImportModel.name(of:),
