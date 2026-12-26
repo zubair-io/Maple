@@ -3,7 +3,8 @@ import Foundation
 // Experimental WLM beacon (#5877). Mutable field offsets corroborated against
 // DJI Fly 1.21.18 libsdk_jni.so, wlm_xmit_beacon at 0x5352ad4.
 // Initial profile 5 is loaded by wlm_parse_config at 0x534bdc8.
-// Remaining capability fields retain the pinned Mavic 3 reference defaults.
+// Byte 53, files over Wi-Fi, is as in the owner's DJI Fly trace. Remaining
+// capability fields retain the pinned Mavic 3 reference defaults.
 enum DJIWLM {
   // APK WlmAssistantLogic::SendDeviceSnAndWifiLinkInfo (0x260a768),
   // corroborated by the owner's DJI Fly trace: raw 07/93 precedes 51/17.
@@ -61,7 +62,7 @@ enum DJIWLM {
     payload.replaceSubrange(39..<43, with: [UInt8].le32(counter))
     payload.replaceSubrange(43..<47, with: [UInt8].le32(uptimeMilliseconds))
     payload.replaceSubrange(49..<51, with: [UInt8].le16(session))
-    payload[53] = 1  // This phone takes files over Wi-Fi.
+    payload[53] = 1
     return payload
   }
 
