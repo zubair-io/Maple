@@ -29,6 +29,7 @@ extension DJIDroneSession {
     if contents.photoProblem != nil {
       contents.listReport = nil
       contents.hasReadPhotos = false
+      contents.hasReadEveryFile = false
     }
     discover()
   }
@@ -49,7 +50,9 @@ extension DJIDroneSession {
     let list = environment.list
     let identity = identity
     let found = library.discover(storage: storage.rawValue, from: contents.scan) {
-      try await list.photos(storage: storage.rawValue, identity: identity)
+      try await list.files(storage: storage.rawValue, mode: .album, identity: identity)
+    } everyFile: {
+      try await list.files(storage: storage.rawValue, mode: .everyFile, identity: identity)
     }
     discovering = Task {
       do {
@@ -75,6 +78,10 @@ extension DJIDroneSession {
       contents.hasReadPhotos = true
       keep(report)
       add(photos)
+    case .everyFile(let files, let report):
+      contents.hasReadEveryFile = true
+      keep(report)
+      add(files)
     case .photosUnavailable(let report): keep(report)
     case .panorama(let panorama): add([panorama])
     case .progress(let progress): contents.scan = progress
@@ -88,10 +95,17 @@ extension DJIDroneSession {
 
   private func add(_ found: [DJIImportItem]) {
     let known = Dictionary(contents.items.map { ($0.id, $0) }) { $1 }
+    let grouped = contents.items.reduce(into: Set<DJIImportItem.ID>()) { $0.formUnion($1.shotIDs) }
     let better = found.filter { item in
-      known[item.id].map { !$0.hasFinishedPicture && item.hasFinishedPicture } ?? true
+      guard let known = known[item.id] else { return !grouped.contains(item.id) }
+      return !known.hasFinishedPicture && item.hasFinishedPicture
+        || known.shots ?? 0 < item.shots ?? 0
     }
-    let replaced = Set(better.map(\.id))
+    for item in better where !selection.isDisjoint(with: item.shotIDs) {
+      selection.subtract(item.shotIDs)
+      selection.insert(item.id)
+    }
+    let replaced = better.reduce(into: Set(better.map(\.id))) { $0.formUnion($1.shotIDs) }
     for id in replaced { sources[id] = nil }
     contents.items = Self.newestFirst(
       contents.items.filter { !replaced.contains($0.id) } + better)
@@ -105,7 +119,7 @@ extension DJIDroneSession {
 
   public func standing(of item: DJIImportItem) -> Standing {
     guard let entry = ledger.items[item.ledgerKey] else { return .new }
-    if entry.isComplete, entry.holdsFinishedPicture(of: item) { return .imported }
+    if entry.isComplete, entry.holdsAll(of: item) { return .imported }
     return entry.files.isEmpty && !entry.isComplete ? .new : .unfinished
   }
 
@@ -143,7 +157,7 @@ extension DJIDroneSession {
   /// The same, without what an earlier attempt already copied.
   public func chosenSize(besides here: DJIOriginalsHere) -> (bytes: Int64, unmeasured: Int) {
     chosen.reduce(into: (0, 0)) { total, item in
-      if let sources = sources[item.id] ?? (item.isPanorama ? nil : item.cover.map { [$0] }) {
+      if let sources = sources[item.id] ?? item.listedSources {
         total.0 += here.bytesMissing(of: item, sources: sources)
       } else {
         total.1 += 1

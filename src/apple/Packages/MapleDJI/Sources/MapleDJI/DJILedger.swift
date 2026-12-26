@@ -14,7 +14,8 @@ struct DJILedger: Codable, Equatable {
   }
 
   struct Item: Codable, Equatable {
-    /// A panorama's own folder inside the chosen one; nil for a photo.
+    /// The own folder of a panorama or a shoot inside the chosen one; nil for
+    /// a photo or a video.
     var folder: String?
     var files: [File] = []
     var isComplete = false
@@ -24,12 +25,17 @@ struct DJILedger: Codable, Equatable {
     }
 
     /// Builds before 1436 copied a panorama without the picture the drone made
-    /// of it. A record with no files says only that the item is here.
-    func holdsFinishedPicture(of item: DJIImportItem) -> Bool {
-      guard case .panorama(let panorama) = item.kind, let finished = panorama.finished else {
-        return true
-      }
-      return files.isEmpty || files.contains { $0.source == finished.name }
+    /// of it, and a shoot the drone listed in part may have grown. A record
+    /// with no files says only that the item is here.
+    func holdsAll(of item: DJIImportItem) -> Bool {
+      let wanted: [DJISource] =
+        switch item.kind {
+        case .panorama(let panorama): panorama.finished.map { [$0] } ?? []
+        case .series: item.listedSources ?? []
+        case .photo, .video: []
+        }
+      let held = Set(files.map(\.source))
+      return files.isEmpty || wanted.allSatisfy { held.contains($0.name) }
     }
 
     /// The originals an earlier attempt left in the folder, by their name on
@@ -56,13 +62,18 @@ struct DJILedger: Codable, Equatable {
 /// What unfinished imports already left in a folder, which needs no more room.
 public struct DJIOriginalsHere: Sendable {
   var items: [String: [String: Int64]] = [:]
+  /// The videos that are here in part.
+  var parts: DJIParts?
 
   public init() {}
   init(items: [String: [String: Int64]]) { self.items = items }
 
-  func bytesMissing(of item: DJIImportItem, sources: [DJIPanoramaSource]) -> Int64 {
+  func bytesMissing(of item: DJIImportItem, sources: [DJISource]) -> Int64 {
     let here = items[item.ledgerKey] ?? [:]
-    return sources.reduce(0) { here[$1.name] == $1.bytes ? $0 : $0 + $1.bytes }
+    return sources.reduce(0) { missing, source in
+      if here[source.name] == source.bytes { return missing }
+      return missing + max(0, source.bytes - (parts?.bytesHeld(of: source, in: item) ?? 0))
+    }
   }
 }
 

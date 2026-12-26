@@ -25,6 +25,7 @@ actor DJIThumbnails {
     try Task.checkCancellation()
     reading += 1
     defer { reading -= 1 }
+    if case .video(let video) = item.kind { return try await picture(in: video) }
     let paths = item.previewPaths
     for path in paths where path == paths.last || !skipsSmallCopies {
       let start: Data
@@ -37,11 +38,24 @@ actor DJIThumbnails {
         continue
       }
       guard let picture = JPEGWalk.largestPicture(in: start) else { continue }
-      kept[item.id] = picture
-      order.append(item.id)
-      if order.count > Self.limit { kept[order.removeFirst()] = nil }
-      return picture
+      return keep(picture, for: item.id)
     }
     return nil
+  }
+
+  /// The drone's list tells where a video holds its own picture.
+  private func picture(in video: DJIVideo) async throws -> Data? {
+    guard let place = video.picture else { return nil }
+    let bytes = try await http.read(
+      DJILibrary.url(path: video.path, storage: video.storage), from: place.lowerBound,
+      limit: place.count)
+    return JPEGWalk.largestPicture(in: bytes).map { keep($0, for: video.id) }
+  }
+
+  private func keep(_ picture: Data, for id: DJIImportItem.ID) -> Data {
+    kept[id] = picture
+    order.append(id)
+    if order.count > Self.limit { kept[order.removeFirst()] = nil }
+    return picture
   }
 }

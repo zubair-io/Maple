@@ -46,7 +46,7 @@ final class DJIPhotoListingTests: XCTestCase {
     XCTAssertEqual(listing.photos.count, 41)
     XCTAssertEqual(
       listing.problem?.details,
-      "Reason: lost\nStorage 1, page 2, photos read 41, panoramas 0, records unread 0\nRecords: none\npackets 3"
+      "Reason: lost\nStorage 1, page 2, photos read 41, videos 0, panoramas 0, records unread 0\nRecords: none\npackets 3"
     )
   }
 

@@ -40,4 +40,21 @@ final class DJICatalogueWalkTests: XCTestCase {
     let elsewhere = DJICatalogue(photos: [], recordCount: 1, handles: [0x0000_0002])
     XCTAssertThrowsError(try walk.accept(elsewhere))
   }
+
+  func testTheAlbumAndEveryFileAreAskedForByOneByte() {
+    let album = DJIMedia.listQuery(sequence: 7, cursor: 0x4000_0001)
+    let every = DJIMedia.listQuery(sequence: 7, cursor: 0x4000_0001, mode: .everyFile)
+    XCTAssertEqual(album[16], 0x0d)
+    XCTAssertEqual(every[16], 0)
+    XCTAssertEqual(album.indices.filter { album[$0] != every[$0] }, [16])
+  }
+
+  func testAShootThatFillsAPageWithOneNumberDoesNotEndTheWalk() throws {
+    var walk = DJICatalogueWalk(storage: 1, mode: .everyFile)
+    let full = DJICatalogue(photos: [], recordCount: 45, handles: [0x4000_0010])
+    XCTAssertFalse(try walk.accept(full))
+    XCTAssertEqual(walk.cursor, 0x4000_0010)
+    XCTAssertFalse(try walk.accept(full))
+    XCTAssertEqual(walk.cursor, 0x4000_000f)
+  }
 }

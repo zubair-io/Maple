@@ -1,17 +1,21 @@
 import Foundation
 
-enum DJIPhotoFormat: String, Sendable {
+enum DJIFileFormat: String, Sendable {
   case dng = "DNG"
   case jpeg = "JPG"
+  case mp4 = "MP4"
+  case mov = "MOV"
+
+  var isVideo: Bool { self == .mp4 || self == .mov }
 }
 
 struct DJIPhoto: Identifiable, Equatable, Sendable {
   let handle: UInt32
   let listedBytes: UInt32
   let originalPath: String?
-  let format: DJIPhotoFormat
+  let format: DJIFileFormat
   init(
-    id: UInt32, listedBytes: UInt32, originalPath: String? = nil, format: DJIPhotoFormat = .dng
+    id: UInt32, listedBytes: UInt32, originalPath: String? = nil, format: DJIFileFormat = .dng
   ) {
     self.handle = id
     self.listedBytes = listedBytes
@@ -21,8 +25,7 @@ struct DJIPhoto: Identifiable, Equatable, Sendable {
   var id: String { "\(storage):\(path)" }
   var storage: Int { Int(handle >> 30) }
   var stem: String {
-    originalPath.map { URL(fileURLWithPath: $0).deletingPathExtension().lastPathComponent }
-      ?? String(format: "DJI_%04d", handle & 0xffff)
+    originalPath?.fileStem ?? String(format: "DJI_%04d", handle & 0xffff)
   }
   var path: String {
     originalPath ?? "DCIM/\((handle >> 16) & 0x3fff)MEDIA/\(stem).DNG"
@@ -54,9 +57,10 @@ struct DJIListedPanorama: Equatable, Sendable {
 
 struct DJICatalogue {
   let photos: [DJIPhoto]
+  var videos: [DJIVideo] = []
   var panoramas: [DJIListedPanorama] = []
   var recordCount = 0
-  // Pagination follows all records, including videos and panoramas.
+  // Pagination follows all records, including panoramas.
   var handles: Set<UInt32> = []
   /// Records that made no sense, and the first of them.
   var unreadCount = 0
@@ -65,8 +69,16 @@ struct DJICatalogue {
   var kinds: [String: Int] = [:]
 }
 
+/// The two ways DJI's own app asks for the list.
+enum DJIListMode: UInt8, Sendable {
+  /// One picture for each interval or burst shoot.
+  case album = 0x0d
+  /// Every file.
+  case everyFile = 0
+}
+
 enum DJIMedia {
-  static func originalURL(path: String, storage: Int, format: DJIPhotoFormat = .dng) throws -> URL {
+  static func originalURL(path: String, storage: Int, format: DJIFileFormat = .dng) throws -> URL {
     let trimmed = path.trimmingCharacters(in: .whitespacesAndNewlines)
     let parts = trimmed.split(separator: "/", omittingEmptySubsequences: false)
     guard (0...2).contains(storage), parts.count >= 3, parts[0] == "DCIM",
@@ -85,10 +97,13 @@ enum DJIMedia {
     return url.url!
   }
 
-  static func listQuery(sequence: UInt16, cursor: UInt32) -> [UInt8] {
+  static func listQuery(sequence: UInt16, cursor: UInt32, mode: DJIListMode = .album)
+    -> [UInt8]
+  {
     var bytes = [UInt8].hex("4a0021100c0000000000010000002d000d0100ffffffffffffffff000100000000")
     bytes.replaceSubrange(4..<6, with: [UInt8].le16(sequence))
     bytes.replaceSubrange(10..<14, with: [UInt8].le32(cursor))
+    bytes[16] = mode.rawValue
     return bytes
   }
 
@@ -198,15 +213,19 @@ struct DJIManifest {
 
 struct DJICatalogueWalk {
   let storage: Int
+  let mode: DJIListMode
   private(set) var cursor: UInt32
   private var pages = 0
   private var handles: Set<UInt32> = []
   private var originals: [String: DJIPhoto] = [:]
+  private var films: [String: DJIVideo] = [:]
   private(set) var panoramas: [DJIListedPanorama] = []
+  var videos: [DJIVideo] { films.values.sorted { $0.path > $1.path } }
   var photos: [DJIPhoto] { originals.values.sorted { $0.path > $1.path } }
 
-  init(storage: Int) {
+  init(storage: Int, mode: DJIListMode = .album) {
     self.storage = storage
+    self.mode = mode
     cursor = UInt32(storage) << 30 | 1
   }
 
@@ -214,14 +233,18 @@ struct DJICatalogueWalk {
     let fresh = page.handles.subtracting(handles)
     handles.formUnion(page.handles)
     for photo in page.photos { originals[photo.id] = photo }
+    for video in page.videos { films[video.id] = video }
     panoramas += page.panoramas.filter { !panoramas.contains($0) }
     // APK uses no new cache additions + a short response as its positive-count
     // terminal condition. A short page containing fresh records is not the end.
     if page.recordCount == 0 || (fresh.isEmpty && page.recordCount < 45) { return true }
     // Another storage's numbers would send the drone to the wrong place.
-    guard let next = page.handles.filter({ $0 >> 30 == storage }).min() else {
+    guard let lowest = page.handles.filter({ $0 >> 30 == storage }).min() else {
       throw DJIFailure.message("A page of the photo catalogue held nothing from this storage.")
     }
+    // The pictures of a shoot may share one number and fill a page with it.
+    let isStuck = mode == .everyFile && pages > 0 && lowest == cursor && lowest << 2 != 0
+    let next = isStuck ? lowest - 1 : lowest
     guard pages == 0 || next < cursor else {
       throw DJIFailure.message("The normal photo catalogue did not advance. Reconnect and retry.")
     }

@@ -116,7 +116,16 @@ struct DroneImportPanel: View {
       }
       if session.phase == .browsing {
         DroneActions {
-          DroneStorageSwitch(storage: session.storage) { model.open($0) }
+          DroneSwitch(
+            choices: [.internal, .microSD, .ssd], current: session.storage,
+            name: DroneImportModel.name(of:), kind: "storage"
+          ) { model.open($0) }
+          if model.hasBothShelves {
+            DroneSwitch(
+              choices: DroneImportModel.Shelf.allCases, current: model.shelf, name: \.rawValue,
+              kind: "shelf"
+            ) { model.open($0) }
+          }
           if model.hasNewToChoose {
             BrowsePill("Select all new", id: "drone-select-all") { model.chooseAllNew() }
           }
@@ -153,20 +162,23 @@ private struct DroneCloseButton: View {
   }
 }
 
-private struct DroneStorageSwitch: View {
-  let storage: DJIDroneSession.Storage
-  let open: (DJIDroneSession.Storage) -> Void
-
-  private static let order: [DJIDroneSession.Storage] = [.internal, .microSD, .ssd]
+/// A few words of which one is current.
+private struct DroneSwitch<Choice: Hashable>: View {
+  let choices: [Choice]
+  let current: Choice
+  let name: (Choice) -> String
+  /// "storage", which is spoken after its name.
+  let kind: String
+  let open: (Choice) -> Void
 
   var body: some View {
     HStack(spacing: TransitTokens.space[1]) {
-      ForEach(Self.order, id: \.self) { place in
-        let isCurrent = place == storage
+      ForEach(choices, id: \.self) { place in
+        let isCurrent = place == current
         Button {
           open(place)
         } label: {
-          Text(DroneImportModel.name(of: place))
+          Text(name(place))
             .font(MuiTokens.transitFont(TransitTokens.Typography.callout))
             .fontWeight(isCurrent ? .bold : nil)
             .foregroundStyle(isCurrent ? MuiTokens.textMain : MuiTokens.textMuted)
@@ -180,9 +192,9 @@ private struct DroneStorageSwitch: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("\(DroneImportModel.name(of: place)) storage")
+        .accessibilityLabel(kind == "storage" ? "\(name(place)) storage" : name(place))
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
-        .accessibilityIdentifier("drone-storage-\(DroneImportModel.name(of: place))")
+        .accessibilityIdentifier("drone-\(kind)-\(name(place))")
       }
     }
     .dynamicTypeSize(...DynamicTypeSize.accessibility1)

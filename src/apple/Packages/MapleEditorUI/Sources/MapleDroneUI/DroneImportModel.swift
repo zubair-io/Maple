@@ -11,6 +11,13 @@ public final class DroneImportModel {
   public let session: DJIDroneSession
   public internal(set) var destination: DroneImportDestination
   let hooks: DroneImportHooks
+  /// Videos are apart from photos, as one can be larger than all of those.
+  enum Shelf: String, CaseIterable {
+    case photos = "Photos"
+    case videos = "Videos"
+  }
+
+  private var pickedShelf = Shelf.photos
   private(set) var freeBytes: Int64?
   private(set) var originalsHere = DJIOriginalsHere()
   @ObservationIgnored private var laidOut: (key: DroneGridLayout.Key, rows: [DroneGridRow])?
@@ -81,12 +88,30 @@ public final class DroneImportModel {
 
   // MARK: The grid
 
-  /// What the grid shows: everything on this storage while choosing, and only
-  /// what is being copied from then on.
+  /// The switch between photos and videos is there only with both to show.
+  var hasBothShelves: Bool {
+    let items = session.contents.items
+    return items.contains(where: \.isVideo) && !items.allSatisfy(\.isVideo)
+  }
+
+  var shelf: Shelf {
+    if hasBothShelves { return pickedShelf }
+    return session.contents.items.contains(where: \.isVideo) ? .videos : .photos
+  }
+
+  func open(_ shelf: Shelf) { pickedShelf = shelf }
+
+  #if DEBUG
+    /// For the design audit, which cannot tap.
+    public func openVideos() { open(.videos) }
+  #endif
+
+  /// What the grid shows: the photos or the videos on this storage while
+  /// choosing, and only what is being copied from then on.
   var shown: [DJIImportItem] {
     switch session.phase {
     case .copying, .stopped, .done: session.itemsToCopy
-    default: session.contents.items
+    default: session.contents.items.filter { $0.isVideo == (shelf == .videos) }
     }
   }
 
@@ -126,10 +151,10 @@ public final class DroneImportModel {
 
   func choose(_ day: DJIDay, isChosen: Bool) { session.setChosen(day.items, to: isChosen) }
 
-  func chooseAllNew() { session.setChosen(session.contents.items, to: true) }
+  func chooseAllNew() { session.setChosen(shown, to: true) }
 
   var hasNewToChoose: Bool {
-    session.contents.items.contains {
+    shown.contains {
       session.standing(of: $0) != .imported && !session.selection.contains($0.id)
     }
   }

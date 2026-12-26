@@ -44,9 +44,9 @@ struct DroneStatus: View {
   /// Kept low, so that the photos already listed lead the screen.
   @ViewBuilder private var searching: some View {
     let scan = session.contents.scan
-    if session.contents.listReport == nil {
+    if let listReading = model.listReading {
       DroneActions {
-        DroneFact(text: Text("Reading the list of photos")) { DroneWaitingDot() }
+        DroneFact(text: Text(listReading)) { DroneWaitingDot() }
         stopReading
       }
     } else {
@@ -81,8 +81,8 @@ struct DroneStatus: View {
     } else if contents.isPaused {
       DroneDetail(
         text:
-          contents.listReport == nil
-          ? "Maple stopped before the list of photos was read."
+          model.listReading != nil
+          ? "Maple stopped before the list was read to its end."
           : "\(model.panoramaSearch) stopped at \(contents.scan.checked.formatted()) of \(contents.scan.total.formatted())."
       )
       if contents.photoProblem == nil {
@@ -90,8 +90,8 @@ struct DroneStatus: View {
       }
     } else if contents.photoProblem == nil, contents.items.isEmpty, contents.scan.isComplete {
       DroneMessage(
-        title: "There are no photos on \(place).",
-        detail: "Look on another storage, or take some first. Videos stay on the drone.")
+        title: "There are no photos or videos on \(place).",
+        detail: "Look on another storage, or take some first.")
     }
     if contents.failure == nil, let problem = contents.photoProblem {
       DroneListProblem(text: listProblem(contents), problem: problem) { model.tryAgain() }

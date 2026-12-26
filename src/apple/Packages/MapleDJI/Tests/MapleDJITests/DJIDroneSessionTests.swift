@@ -4,16 +4,16 @@ import XCTest
 
 @MainActor
 final class DJIDroneSessionTests: XCTestCase {
-  private var root: URL!
-  private var folder: URL!
+  var root: URL!
+  var folder: URL!
   private var defaults: UserDefaults!
   private var suite = ""
-  private let drone = DJIPretendDrone()
-  private let pairing = DJIPretendPairing()
+  let drone = DJIPretendDrone()
+  let pairing = DJIPretendPairing()
   private let wifi = DJIPretendWiFi()
-  private let list = DJIPretendList()
+  let list = DJIPretendList()
   private let awake = DJIPretendAwake()
-  private var free: Int64 = 1_000_000_000
+  var free: Int64 = 1_000_000_000
 
   override func setUp() async throws {
     root = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
@@ -37,23 +37,24 @@ final class DJIDroneSessionTests: XCTestCase {
     defaults.removePersistentDomain(forName: suite)
   }
 
-  private func file(_ number: Int) -> DJIPretendDrone.File {
+  func file(_ number: Int) -> DJIPretendDrone.File {
     .init(
       head: DJIPretendDrone.dng(preview: Data([UInt8(number)])), bytes: 4000,
       date: Date(timeIntervalSince1970: 1_773_066_150))
   }
 
-  private func session() -> DJIDroneSession {
+  func session() -> DJIDroneSession {
     let free = free
     return DJIDroneSession(
       environment: DJIEnvironment(
         pairing: pairing, wifi: wifi, list: list, http: drone, wakefulness: awake,
         freeBytes: { _ in free }, ledgerFolder: root.appending(path: "ledger"),
+        partsFolder: root.appending(path: "parts"),
         defaults: defaults))
   }
 
-  private func until(
-    _ what: String, line: UInt = #line, _ condition: () -> Bool
+  func until(
+    _ what: String, line: UInt = #line, _ condition: @escaping () -> Bool
   ) async throws {
     for _ in 0..<2000 {
       if condition() { return }
@@ -63,7 +64,7 @@ final class DJIDroneSessionTests: XCTestCase {
     throw CancellationError()
   }
 
-  private func browse(_ session: DJIDroneSession) async throws {
+  func browse(_ session: DJIDroneSession) async throws {
     session.find()
     session.connect(to: pairing.device)
     try await until("everything read") {
@@ -71,7 +72,7 @@ final class DJIDroneSessionTests: XCTestCase {
     }
   }
 
-  private func originals(in folder: URL) throws -> [String] {
+  func originals(in folder: URL) throws -> [String] {
     try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted()
   }
 
@@ -223,7 +224,7 @@ final class DJIDroneSessionTests: XCTestCase {
     session.connect(to: pairing.device)
     try await until("asking") { if case .approving = session.phase { true } else { false } }
     session.find()
-    try await until("scanning") { pairing.isScanning }
+    try await until("scanning") { self.pairing.isScanning }
     try await Task.sleep(for: .milliseconds(50))
     XCTAssertTrue(pairing.isScanning)
     XCTAssertEqual(session.phase, .finding)
@@ -365,7 +366,7 @@ final class DJIDroneSessionTests: XCTestCase {
     let kept = try String(
       contentsOf: root.appending(path: "ledger/last-photo-list.txt"), encoding: .utf8)
     XCTAssertTrue(kept.hasPrefix("Maple build "), kept)
-    XCTAssertTrue(kept.hasSuffix("Reason: lost"), kept)
+    XCTAssertTrue(kept.contains("\nReason: lost\nEvery file:\nReason: none"), kept)
   }
 
   func testAPhotoWhoseListedSizeIsWrongIsStillCopied() async throws {
@@ -509,7 +510,7 @@ final class DJIDroneSessionTests: XCTestCase {
         switch (scene, session.phase) {
         case (.find, .finding), (.approve, .approving), (.wifi, .joining), (.manual, .joinYourself),
           (.read, .browsing), (.choose, .browsing), (.unlisted, .browsing),
-          (.unlistedReading, .browsing), (.picked, .browsing),
+          (.unlistedReading, .browsing), (.picked, .browsing), (.videos, .browsing),
           (.copying, .copying),
           (.stopped, .stopped(.wifiDropped)), (.done, .done):
           true

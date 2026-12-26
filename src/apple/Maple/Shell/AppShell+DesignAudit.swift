@@ -141,6 +141,7 @@
         else { return ["no drone scene named \(name)"] }
         let session = try await DJIDroneSession.pretend(scene, into: folder)
         openDronePanel(into: folder) { session }
+        if scene == .videos { dronePanel.model?.openVideos() }
         return []
       #else
         return ["the drone import is iPhone and iPad only"]

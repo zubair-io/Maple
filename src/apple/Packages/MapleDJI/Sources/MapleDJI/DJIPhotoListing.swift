@@ -1,8 +1,9 @@
 import Foundation
 
-/// The drone's own list of photos, and what went wrong if it is not whole.
+/// The drone's own list of photos and videos, and what went wrong if it is not whole.
 struct DJIPhotoListing: Sendable {
   let photos: [DJIPhoto]
+  var videos: [DJIVideo] = []
   var panoramas: [DJIListedPanorama] = []
   var report = DJIListReport([], isWhole: true)
   var problem: DJIListReport? { report.isWhole ? nil : report }
@@ -29,20 +30,21 @@ struct DJIPhotoListing: Sendable {
   /// what the connection knows to a problem.
   @MainActor
   static func read(
-    storage: Int, page: (_ cursor: UInt32, _ attempt: Int) async throws -> DJICatalogue,
+    storage: Int, mode: DJIListMode = .album,
+    page: (_ cursor: UInt32, _ attempt: Int) async throws -> DJICatalogue,
     facts: () -> [String]
   ) async throws -> DJIPhotoListing {
-    var walk = DJICatalogueWalk(storage: storage)
+    var walk = DJICatalogueWalk(storage: storage, mode: mode)
     var number = 0
     var unreadCount = 0
     var unreadSample: [UInt8]?
     var kinds: [String: Int] = [:]
     func listing(_ reason: String, isWhole: Bool = false) -> DJIPhotoListing {
       let place =
-        "Storage \(storage), page \(number), photos read \(walk.photos.count), panoramas \(walk.panoramas.count), records unread \(unreadCount)"
+        "Storage \(storage), page \(number), photos read \(walk.photos.count), videos \(walk.videos.count), panoramas \(walk.panoramas.count), records unread \(unreadCount)"
       let sample = unreadSample.map { "Unread record: \(DJIListReport.masked(record: $0))" }
       return DJIPhotoListing(
-        photos: walk.photos, panoramas: walk.panoramas,
+        photos: walk.photos, videos: walk.videos, panoramas: walk.panoramas,
         report: DJIListReport(
           [
             "Reason: \(reason)", place,
@@ -93,6 +95,11 @@ public struct DJIListReport: Equatable, Sendable {
   public var text: String {
     let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
     return "Maple build \(build), drone photo list\n\(details)"
+  }
+
+  /// Both reports in one, whole only when both lists are.
+  func adding(_ title: String, _ other: DJIListReport) -> DJIListReport {
+    DJIListReport([details, title, other.details], isWhole: isWhole && other.isWhole)
   }
 
   /// Keeps the newest report where a computer the phone trusts can read it.

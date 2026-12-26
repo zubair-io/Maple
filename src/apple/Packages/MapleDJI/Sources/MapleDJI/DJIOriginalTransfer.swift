@@ -6,9 +6,10 @@ struct DJIOriginalReceipt: Sendable {
   let url: URL
   let bytes: Int64
   let sha256: String
-  let width: Int
-  let height: Int
-  let format: DJIPhotoFormat
+  /// Nil for a video.
+  var width: Int?
+  var height: Int?
+  let format: DJIFileFormat
 }
 
 /// Downloads an original and proves it whole. Never re-encodes it.
@@ -19,11 +20,11 @@ actor DJIOriginalTransfer {
 
   /// The receipt names a temporary file, which the caller moves or removes.
   func fetch(
-    path: String, storage: Int, format: DJIPhotoFormat, listedBytes: Int64,
+    path: String, storage: Int, format: DJIFileFormat, listedBytes: Int64,
     progress: @escaping @Sendable (Int64) -> Void
   ) async throws -> DJIOriginalReceipt {
     let url = try DJIMedia.originalURL(path: path, storage: storage, format: format)
-    let (file, response) = try await http.download(url, progress: progress)
+    let (file, response) = try await http.download(url, part: nil, progress: progress)
     do {
       try Task.checkCancellation()
       guard response.statusCode == 200 else {
@@ -45,12 +46,102 @@ actor DJIOriginalTransfer {
     }
   }
 
-  func inspect(_ url: URL, format: DJIPhotoFormat = .dng) throws -> DJIOriginalReceipt {
-    let image: TIFFPayloadValidator.ImageInfo =
-      try format == .dng ? TIFFPayloadValidator.validate(url) : jpegDimensions(url)
+  /// Fetches a video piece by piece onto what `partial` already holds, so a
+  /// lost connection costs one piece. The receipt names `partial` itself.
+  func fetchVideo(
+    _ source: DJISource, storage: Int, partial: URL,
+    progress: @escaping @Sendable (Int64) -> Void
+  ) async throws -> DJIOriginalReceipt {
+    let url = try DJIMedia.originalURL(
+      path: source.path, storage: storage, format: source.format)
+    let files = FileManager.default
+    if !files.fileExists(atPath: partial.path) {
+      try files.createDirectory(
+        at: partial.deletingLastPathComponent(), withIntermediateDirectories: true)
+      try Data().write(to: partial)
+    }
+    // The list's size can be wrong; the server's is always this file's.
+    var total = source.bytes
+    var held = try Self.size(of: partial)
+    if held > total {
+      try Data().write(to: partial)
+      held = 0
+    }
+    while held < total {
+      try Task.checkCancellation()
+      total = try await fetch(
+        held..<min(held + Self.pieceBytes, total), at: url, onto: partial, progress: progress)
+      held = try Self.size(of: partial)
+      progress(held)
+    }
+    do { return try inspect(partial, format: source.format) } catch let failure as DJIFailure {
+      try? files.removeItem(at: partial)
+      throw failure
+    }
+  }
+
+  static let pieceBytes: Int64 = 64 * 1024 * 1024
+
+  /// Returns the size the server gives the whole file.
+  private func fetch(
+    _ part: Range<Int64>, at url: URL, onto partial: URL,
+    progress: @escaping @Sendable (Int64) -> Void
+  ) async throws -> Int64 {
+    let (file, response) = try await http.download(url, part: part) {
+      progress(part.lowerBound + $0)
+    }
+    defer { try? FileManager.default.removeItem(at: file) }
+    try Task.checkCancellation()
+    let received = try Self.size(of: file)
+    switch response.statusCode {
+    case 206:
+      guard
+        let range = response.value(forHTTPHeaderField: "Content-Range")?
+          .wholeMatch(of: /bytes (\d+)-(\d+)\/(\d+)/),
+        Int64(range.1) == part.lowerBound, let last = Int64(range.2), let total = Int64(range.3),
+        last == min(part.upperBound, total) - 1, received == last + 1 - part.lowerBound
+      else { throw DJIFailure.message("A part of a video arrived with the wrong size.") }
+      try Self.append(file, to: partial)
+      return total
+    case 200:
+      // A server that does not know parts sends the whole file.
+      guard received > 0, response.expectedContentLength == received else {
+        throw DJIFailure.message("A video arrived with the wrong size.")
+      }
+      _ = try FileManager.default.replaceItemAt(partial, withItemAt: file)
+      return received
+    default:
+      throw DJIFailure.message(
+        "The drone did not send a complete original (HTTP \(response.statusCode)).")
+    }
+  }
+
+  private static func append(_ file: URL, to partial: URL) throws {
+    let reading = try FileHandle(forReadingFrom: file)
+    defer { try? reading.close() }
+    let writing = try FileHandle(forWritingTo: partial)
+    defer { try? writing.close() }
+    try writing.seekToEnd()
+    while try autoreleasepool(invoking: {
+      guard let block = try reading.read(upToCount: 1024 * 1024), !block.isEmpty else {
+        return false
+      }
+      try writing.write(contentsOf: block)
+      return true
+    }) {}
+  }
+
+  func inspect(_ url: URL, format: DJIFileFormat = .dng) throws -> DJIOriginalReceipt {
+    let image: TIFFPayloadValidator.ImageInfo? =
+      switch format {
+      case .dng: try TIFFPayloadValidator.validate(url)
+      case .jpeg: try jpegDimensions(url)
+      case .mp4, .mov: nil
+      }
+    if format.isVideo { try DJIVideoFile.validate(url) }
     return DJIOriginalReceipt(
       url: url, bytes: try Self.size(of: url), sha256: try Self.sha256(of: url),
-      width: image.width, height: image.height, format: format)
+      width: image?.width, height: image?.height, format: format)
   }
 
   /// Asked of the disk each time; a URL keeps the size it was first told.

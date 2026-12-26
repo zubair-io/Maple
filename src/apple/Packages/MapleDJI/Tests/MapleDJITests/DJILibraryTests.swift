@@ -43,6 +43,7 @@ final class DJILibraryTests: XCTestCase {
       case .progress(let progress):
         XCTAssertGreaterThanOrEqual(progress.checked, last.checked)
         last = progress
+      case .everyFile: XCTFail("only one list was asked for")
       case .photosUnavailable: XCTFail("the list was read")
       }
     }

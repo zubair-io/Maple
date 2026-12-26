@@ -181,7 +181,7 @@ final class DJIDatalink: DJIPhotoList {
     }
   }
 
-  private func catalogue(cursor: UInt32) async throws -> DJICatalogue {
+  private func catalogue(cursor: UInt32, mode: DJIListMode) async throws -> DJICatalogue {
     guard isOpen, connection != nil else {
       throw DJIFailure.message("Connect the media session first.")
     }
@@ -196,7 +196,7 @@ final class DJIDatalink: DJIPhotoList {
     }
     frames = []
     stream = DJIStream()
-    let request = DJIMedia.listQuery(sequence: query, cursor: cursor)
+    let request = DJIMedia.listQuery(sequence: query, cursor: cursor, mode: mode)
     let requestSequence = mediaRequest(request)
     log("Asked for a page of the list: " + request.map { String(format: "%02x", $0) }.joined())
     var manifest = DJIManifest(sequence: query)
@@ -240,13 +240,13 @@ final class DJIDatalink: DJIPhotoList {
     return catalogue
   }
 
-  func photos(storage: Int, identity: String) async throws -> DJIPhotoListing {
-    log("Reading the list of storage \(storage).")
-    let listing = try await DJIPhotoListing.read(storage: storage) { cursor, attempt in
+  func files(storage: Int, mode: DJIListMode, identity: String) async throws -> DJIPhotoListing {
+    log("Reading the list of storage \(storage), mode \(mode.rawValue).")
+    let listing = try await DJIPhotoListing.read(storage: storage, mode: mode) { cursor, attempt in
       if attempt > 1 || !self.isOpen || self.error != nil {
         try await self.open(identity: identity)
       }
-      do { return try await self.catalogue(cursor: cursor) } catch {
+      do { return try await self.catalogue(cursor: cursor, mode: mode) } catch {
         self.log("Try \(attempt) of a page failed: \(error.localizedDescription)")
         throw error
       }
