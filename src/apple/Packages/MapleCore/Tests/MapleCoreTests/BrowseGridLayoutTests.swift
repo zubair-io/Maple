@@ -162,6 +162,21 @@ final class BrowseFolderPlaceTests: XCTestCase {
     XCTAssertTrue(browse.holdingLabel(of: folders[0]) == "3 photos")
   }
 
+  /// A folder that holds a panorama's originals counts them as originals.
+  func testPanoramaFolderCountsOriginals() async throws {
+    let root = try library(
+      [
+        "001_0437/PANO_0001.DNG", "001_0437/PANO_0002.DNG", "mixed/PANO_0001.DNG", "mixed/1.jpg",
+        "phone/PANO_20210101_120000.jpg", "phone/PANO_20210102_120000.jpg",
+      ], folders: ["001_0437", "mixed", "phone"])
+    defer { try? FileManager.default.removeItem(at: root) }
+    let browse = BrowseViewModel()
+    let folders = ["001_0437", "mixed", "phone"].map { root.appendingPathComponent($0) }
+    browse.subfolders = folders
+    await browse.loadSubfolderCounts()
+    XCTAssertTrue(folders.map(browse.holdingLabel(of:)) == ["2 originals", "2 photos", "2 photos"])
+  }
+
   /// A photo's shape comes from its header, turned as it is shown.
   func testShapes() async throws {
     let root = try library([])

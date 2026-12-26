@@ -27,6 +27,8 @@ public struct MuiMoveToTreeNode: Identifiable, Sendable {
 public struct MuiMoveToModal: View {
   public let isPresented: Bool
   public let contained: Bool
+  public let title: String
+  public let confirmLabel: String
   public let nodes: [MuiMoveToTreeNode]
   @Binding public var selectedId: String?
   public let moveConfirmed: ((String) -> Void)?
@@ -38,6 +40,8 @@ public struct MuiMoveToModal: View {
   public init(
     isPresented: Bool,
     contained: Bool = false,
+    title: String = "Move To",
+    confirmLabel: String = "Move",
     nodes: [MuiMoveToTreeNode],
     selectedId: Binding<String?>,
     moveConfirmed: ((String) -> Void)? = nil,
@@ -45,6 +49,8 @@ public struct MuiMoveToModal: View {
   ) {
     self.isPresented = isPresented
     self.contained = contained
+    self.title = title
+    self.confirmLabel = confirmLabel
     self.nodes = nodes
     self._selectedId = selectedId
     self.moveConfirmed = moveConfirmed
@@ -56,8 +62,8 @@ public struct MuiMoveToModal: View {
   }
 
   public var body: some View {
-    MuiOverlayShell(isPresented: isPresented, accessibilityLabel: "Move To", contained: contained) {
-      MuiText("Move To", variant: .sheetTitle)
+    MuiOverlayShell(isPresented: isPresented, accessibilityLabel: title, contained: contained) {
+      MuiText(title, variant: .sheetTitle)
     } content: {
       VStack(alignment: .leading, spacing: MuiTokens.spacingSm) {
         MuiSearchBar(value: $searchQuery, placeholder: "Search folders…")
@@ -77,7 +83,9 @@ public struct MuiMoveToModal: View {
       HStack {
         Spacer()
         MuiButton(label: "Cancel", variant: .ghost) { dismissed?() }
-        MuiButton(label: "Move", variant: .primary, disabled: selectedId == nil) { confirmMove() }
+        MuiButton(label: confirmLabel, variant: .primary, disabled: selectedId == nil) {
+          confirmMove()
+        }
       }
     } dismissed: {
       dismissed?()
