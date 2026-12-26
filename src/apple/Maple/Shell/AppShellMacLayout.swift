@@ -21,6 +21,10 @@ import MapleCore
 import MapleLibraryUI
 import SwiftUI
 
+#if os(iOS)
+  import MapleDroneUI
+#endif
+
 struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>: View {
   /// True iff an image is open (either Preview or the editor). Read-only —
   /// Preview and the editor own their own back affordances now (the old
@@ -172,6 +176,7 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
   }
 
   #if os(iOS)
+    @Environment(\.dronePanel) private var dronePanel
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
   #endif
   @Environment(\.mapleLayout) private var layout
@@ -196,11 +201,28 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
           .toolbar(removing: showsBrowseHeader ? .sidebarToggle : nil)
         #endif
     } detail: {
-      centerColumn
+      browseColumn
         .navigationTitle("Library — \(libraryTitle)")
         .toolbar { toolbarContent() }
     }
     .navigationSplitViewStyle(.balanced)
+  }
+
+  /// The folder, with the drone beside it while importing.
+  @ViewBuilder private var browseColumn: some View {
+    #if os(iOS)
+      if let browseHeader {
+        DroneImportPanels(
+          model: dronePanel, header: browseHeader, isPhone: false, trail: browseVM.folderTrail
+        ) {
+          centerColumn
+        }
+      } else {
+        centerColumn
+      }
+    #else
+      centerColumn
+    #endif
   }
 
   private var centerColumn: AppShellCenterColumn {

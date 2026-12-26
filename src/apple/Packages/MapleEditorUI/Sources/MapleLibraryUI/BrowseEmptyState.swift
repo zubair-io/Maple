@@ -26,17 +26,17 @@ import SwiftUI
 struct BrowseEmptyState: View {
   let vm: BrowseViewModel
   let onGrantPhotosAccess: (() -> Void)?
+  /// Nil leaves the offer to import out.
+  var onImport: ((URL) -> Void)? = nil
   @Environment(\.browseStyle) private var style
+  @Environment(\.isBrowseIdle) private var isIdle
 
   var body: some View {
     if secondaryCase == .sourceHasNoRaws {
-      Text("This folder has no photos of its own.")
-        .font(MapleTokens.Typography.rowLabel)
-        .foregroundStyle(MapleTokens.textMuted)
+      emptyFolder
         .padding(.horizontal, style.margin)
         .padding(.top, TransitTokens.space[4])
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .accessibilityIdentifier("browse-empty-folder")
     } else {
       VStack(spacing: 12) {
         MuiIcon(name: iconName, size: .xl)
@@ -52,6 +52,26 @@ struct BrowseEmptyState: View {
       .padding(24)
       .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
+  }
+
+  @ViewBuilder private var emptyFolder: some View {
+    if let onImport, !isIdle, let folder = vm.currentFolderURL {
+      VStack(alignment: .leading, spacing: TransitTokens.space[3]) {
+        emptyText("This folder has no photos yet.")
+        BrowsePill("Import from a drone", icon: "download", id: "browse-empty-import") {
+          onImport(folder)
+        }
+      }
+    } else {
+      emptyText("This folder has no photos of its own.")
+    }
+  }
+
+  private func emptyText(_ text: String) -> some View {
+    Text(text)
+      .font(MuiTokens.transitFont(TransitTokens.Typography.callout))
+      .foregroundStyle(MuiTokens.textMuted)
+      .accessibilityIdentifier("browse-empty-folder")
   }
 
   private var iconName: String {

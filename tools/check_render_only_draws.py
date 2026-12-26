@@ -18,7 +18,7 @@ not counted because `ForEach(items.map(...))`-style projections of small
 fixed lists are common and cheap. Comments and everything from a file's
 first `#Preview` are ignored.
 
-Scanned: MapleLibraryUI, MapleEditorUI and MapleCanvasUI. Today's counts
+Scanned: MapleLibraryUI, MapleEditorUI, MapleCanvasUI and MapleDroneUI. Today's counts
 are in tools/render-only-draws-baseline.txt; a file whose count grows fails,
 and so does an unlisted file with any. `--shrinks-from OLD` fails when the
 baseline itself grew.
@@ -35,7 +35,7 @@ import sys
 from pathlib import Path
 
 VIEW_MODULES = Path("src/apple/Packages/MapleEditorUI/Sources")
-SCANNED = ("MapleLibraryUI", "MapleEditorUI", "MapleCanvasUI")
+SCANNED = ("MapleLibraryUI", "MapleEditorUI", "MapleCanvasUI", "MapleDroneUI")
 BASELINE = Path("tools/render-only-draws-baseline.txt")
 
 DECLARES_VIEW = re.compile(r"\b(?:struct|extension)\s+\w+[^{\n]*:\s*[^{\n]*\bView\b")

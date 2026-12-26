@@ -10,14 +10,16 @@ Rules, from docs/unified-component-catalog.md:
   ui-core     the design system imports nothing from the editor core
   core-ui     the editor core imports no UI framework and none of the app's
               own view modules (MapleTheme, MapleCanvasUI, MapleEditorUI,
-              MapleLibraryUI)
+              MapleLibraryUI, MapleDroneUI)
   ui-editor   the design system imports none of the app's own view modules
   editor-app  the app's view modules do not import the app
   view-layer  a view module imports only the view modules beneath it:
-              MapleTheme < MapleCanvasUI < MapleEditorUI and MapleLibraryUI.
+              MapleTheme < MapleCanvasUI < MapleEditorUI and MapleLibraryUI,
+              and MapleLibraryUI < MapleDroneUI.
               The editor and the library do not import each other; what both
               show (the image canvas, the filmstrip bindings) is in
               MapleCanvasUI
+  drone       of the view modules only MapleDroneUI imports MapleDJI
   shell       shared modules (MapleUI and the view modules) hold components, never an
               app shell or a navigation container: no NavigationStack,
               NavigationSplitView, NavigationView, TabView, WindowGroup,
@@ -115,8 +117,10 @@ VIEW_LAYERS = {
     "MapleCanvasUI": frozenset({"MapleTheme"}),
     "MapleEditorUI": frozenset({"MapleTheme", "MapleCanvasUI"}),
     "MapleLibraryUI": frozenset({"MapleTheme", "MapleCanvasUI"}),
+    "MapleDroneUI": frozenset({"MapleTheme", "MapleCanvasUI", "MapleLibraryUI"}),
 }
 EDITOR_UI_MODULES = frozenset(VIEW_LAYERS)
+DRONE_ENGINE, DRONE_UI = "MapleDJI", "MapleDroneUI"
 UI_FRAMEWORKS = {"SwiftUI", "MapleUI"} | EDITOR_UI_MODULES
 APP_MODULE = "Maple"
 SHELL_CONTAINERS = (
@@ -240,6 +244,10 @@ def swift_violations(root: Path) -> tuple[set[str], dict[str, int]]:
             - VIEW_LAYERS.get(module, frozenset())
             - {module}
         }
+        if DRONE_ENGINE in imports and module != DRONE_UI:
+            violations.add(
+                f"drone|{path.relative_to(root).as_posix()}|{DRONE_ENGINE}"
+            )
 
     for directory in (ui_root, root / EDITOR_UI):
         for path in swift_sources(directory):

@@ -1,0 +1,103 @@
+import CoreGraphics
+import MapleDJI
+import MapleLibrary
+import MapleUI
+
+enum DroneTileState: Equatable {
+  case open(isChosen: Bool, isUnfinished: Bool)
+  case imported
+  case waiting
+  case current(fraction: Double, original: Int, of: Int)
+  case finished
+
+  /// The small words on the picture: what it is, and where it stands.
+  func tag(isPanorama: Bool) -> String? {
+    let standing: String? =
+      switch self {
+      case .imported: "IN MAPLE"
+      case .open(_, isUnfinished: true): "UNFINISHED"
+      case .current(_, let original, let count) where isPanorama && count > 0:
+        "\(original) OF \(count)"
+      default: nil
+      }
+    guard isPanorama else { return standing }
+    return standing.map { "PANORAMA · \($0)" } ?? "PANORAMA"
+  }
+
+  var spoken: String {
+    switch self {
+    case .open(let isChosen, let isUnfinished):
+      (isChosen ? "Chosen" : "Not chosen") + (isUnfinished ? ", unfinished" : "")
+    case .imported: "Already in Maple"
+    case .waiting: "Waiting"
+    case .current(_, let original, let count):
+      count > 1 ? "Copying original \(original) of \(count)" : "Copying"
+    case .finished: "Copied"
+    }
+  }
+}
+
+extension DJIDay {
+  /// "March · 4 photos and 2 panoramas"
+  var detail: String { month().map { "\($0) · \(count.text)" } ?? count.text }
+}
+
+enum DroneDayChoice: Equatable {
+  case none, select, clear, allImported
+}
+
+/// One line down the grid. A day is either named on a line of its own or left
+/// of its first line of photos.
+struct DroneGridRow: Identifiable, Equatable {
+  struct Tile: Identifiable, Equatable {
+    let item: DJIImportItem
+    let width: CGFloat
+    var id: DJIImportItem.ID { item.id }
+  }
+
+  let id: String
+  /// The day this row names, if it names one.
+  let day: DJIDay?
+  let tiles: [Tile]
+  let height: CGFloat
+}
+
+enum DroneGridLayout {
+  struct Key: Equatable {
+    let items: [DJIImportItem]
+    let width: CGFloat
+    let isPhone: Bool
+  }
+
+  static let gutter = TransitTokens.space[8] + TransitTokens.space[2]
+  /// From this width on, days are named left of their photos.
+  static let roomForGutter: CGFloat = 560
+
+  static func hasGutter(width: CGFloat) -> Bool { width >= roomForGutter }
+  static func gap(isPhone: Bool) -> CGFloat { isPhone ? TransitTokens.space[0] : 2 }
+
+  /// A tile's shape is known before its preview is, so nothing moves when the
+  /// preview arrives.
+  static func aspect(of item: DJIImportItem) -> CGFloat { item.isPanorama ? 2 : 1.5 }
+
+  static func rows(for key: Key) -> [DroneGridRow] {
+    guard key.width > 0 else { return [] }
+    let hasGutter = hasGutter(width: key.width)
+    let width = hasGutter ? key.width - gutter : key.width
+    let target = TransitTokens.space[hasGutter ? 7 : 6] * 2
+    return DJIDay.days(of: key.items).flatMap { day in
+      let aspects = day.items.map(aspect)
+      let lines = JustifiedLines.split(
+        aspects, width: width, target: target, gap: gap(isPhone: key.isPhone))
+      let photos = lines.enumerated().map { index, line in
+        DroneGridRow(
+          id: "\(day.id)#\(index)", day: hasGutter && index == 0 ? day : nil,
+          tiles: line.range.map {
+            DroneGridRow.Tile(item: day.items[$0], width: aspects[$0] * line.height)
+          }, height: line.height)
+      }
+      let heading = DroneGridRow(id: "\(day.id)#", day: day, tiles: [], height: 0)
+      return hasGutter ? photos : [heading] + photos
+    }
+  }
+}

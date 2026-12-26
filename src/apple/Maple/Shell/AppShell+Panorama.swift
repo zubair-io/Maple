@@ -5,6 +5,27 @@ import MapleCore
 import MapleLibraryUI
 import SwiftUI
 
+/// Panoramas to stitch one after another, each opened when the one before it
+/// was finished and closed.
+struct PanoMergeQueue: Equatable {
+  private(set) var waiting: [[AssetRef]] = []
+  private(set) var isFirstDone = false
+
+  init(_ panoramas: [[AssetRef]] = []) { waiting = panoramas }
+
+  var current: [AssetRef]? { waiting.first }
+
+  mutating func finishFirst() { isFirstDone = true }
+
+  /// Moves on once the first is closed. Closing it unfinished gives up the
+  /// rest. Returns whether there is another to open.
+  mutating func closeFirst() -> Bool {
+    waiting = isFirstDone ? Array(waiting.dropFirst()) : []
+    isFirstDone = false
+    return !waiting.isEmpty
+  }
+}
+
 @MainActor
 extension AppShell {
   // MARK: - Panorama merge actions (M2, #1236)
@@ -13,12 +34,23 @@ extension AppShell {
   /// Only called when `browseVM.canMergePanorama` is true.
   func openPanoramaMerge() {
     guard browseVM.canMergePanorama else { return }
+    openPanoramaMerge(PanoMergeQueue())
+  }
+
+  /// Opens each of `queue`'s panoramas in turn; an empty one opens the grid's
+  /// selection.
+  func openPanoramaMerge(_ queue: PanoMergeQueue) {
+    panoMergeQueue = queue
     panoMergeSession.reset()
     mode = .panoramaMerge
   }
 
   func completePanoramaMerge(_ result: PanoResult) {
-    browseVM.injectPanoResult(url: result.outputURL)
+    guard panoMergeQueue.current != nil else {
+      return browseVM.injectPanoResult(url: result.outputURL)
+    }
+    panoMergeQueue.finishFirst()
+    folderRefreshGeneration += 1
   }
 
   /// Dismiss the panorama merge view and return to browse. Exits select
@@ -30,6 +62,7 @@ extension AppShell {
   /// cover no swipe can close.
   func dismissPanoramaMerge() {
     releasePanoramaMerge()
+    if panoMergeQueue.closeFirst() { return panoMergeSession.reset() }
     mode = .browse
     browseVM.exitSelectMode()
   }
@@ -49,16 +82,18 @@ extension AppShell {
 
   var panoMergeView: some View {
     PanoMergeView(
-      assets: browseVM.selectedAssets(sessions: sessions),
+      assets: panoMergeQueue.current ?? browseVM.selectedAssets(sessions: sessions),
       source: browseVM.currentSource,
       session: panoMergeSession,
       onDismiss: { dismissPanoramaMerge() },
       onComplete: { result in completePanoramaMerge(result) },
       onOpenPanoSettings: {
+        panoMergeQueue = PanoMergeQueue()
         dismissPanoramaMerge()
         showAppSettings(initialTab: .pano)
       }
     )
+    .id(panoMergeQueue.waiting.count)
   }
 }
 
