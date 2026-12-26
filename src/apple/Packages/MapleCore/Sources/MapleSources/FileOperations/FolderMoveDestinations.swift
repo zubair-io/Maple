@@ -23,64 +23,71 @@ import Foundation
 /// share-relative path (SMB) — exactly what the matching engine's
 /// `moveFolder(_:into:)` takes as the new parent.
 public struct FolderMoveDestination: Sendable, Hashable, Identifiable {
-    public let id: String
-    public let parentID: String?
-    public let name: String
-    public let depth: Int
-    public let hasChildren: Bool
+  public let id: String
+  public let parentID: String?
+  public let name: String
+  public let depth: Int
+  public let hasChildren: Bool
 
-    public init(id: String, parentID: String?, name: String, depth: Int, hasChildren: Bool) {
-        self.id = id
-        self.parentID = parentID
-        self.name = name
-        self.depth = depth
-        self.hasChildren = hasChildren
-    }
+  public init(id: String, parentID: String?, name: String, depth: Int, hasChildren: Bool) {
+    self.id = id
+    self.parentID = parentID
+    self.name = name
+    self.depth = depth
+    self.hasChildren = hasChildren
+  }
 }
 
 public enum FolderMoveDestinations {
 
-    // MARK: - Local Filesystem
+  // MARK: - Local Filesystem
 
-    /// Every directory under `root` (root included, at depth 0, shown as
-    /// `rootName`), pre-order and name-sorted, minus dot-directories and
-    /// `excluding`'s whole subtree. The caller holds security scope on
-    /// `root` for the duration — this reads directories at every depth.
-    public static func localTree(root: URL, rootName: String, excluding moving: URL) -> [FolderMoveDestination] {
-        localSubtree(root, name: rootName, parentID: nil, depth: 0,
-                     excludedPath: moving.standardizedFileURL.path)
-    }
+  /// Every directory under `root` (root included, at depth 0, shown as
+  /// `rootName`), pre-order and name-sorted, minus dot-directories and
+  /// `excluding`'s whole subtree. The caller holds security scope on
+  /// `root` for the duration — this reads directories at every depth.
+  public static func localTree(root: URL, rootName: String, excluding moving: URL)
+    -> [FolderMoveDestination]
+  {
+    localSubtree(
+      root, name: rootName, parentID: nil, depth: 0,
+      excludedPath: moving.standardizedFileURL.path)
+  }
 
-    private static func localSubtree(
-        _ dir: URL, name: String, parentID: String?, depth: Int, excludedPath: String
-    ) -> [FolderMoveDestination] {
-        // The picker cancels the walk when the user dismisses its
-        // "Finding folders…" sheet (`FolderMoveVM.cancel`); a large library
-        // is a deep tree, so stop at the next directory rather than
-        // finishing a listing nobody will see.
-        guard !Task.isCancelled else { return [] }
-        let id = dir.standardizedFileURL.path
-        let children = localChildDirectories(of: dir)
-            .filter { $0.standardizedFileURL.path != excludedPath }
-        let node = FolderMoveDestination(
-            id: id, parentID: parentID, name: name, depth: depth, hasChildren: !children.isEmpty)
-        return [node] + children.flatMap {
-            localSubtree($0, name: $0.lastPathComponent, parentID: id, depth: depth + 1,
-                         excludedPath: excludedPath)
-        }
-    }
+  private static func localSubtree(
+    _ dir: URL, name: String, parentID: String?, depth: Int, excludedPath: String
+  ) -> [FolderMoveDestination] {
+    // The picker cancels the walk when the user dismisses its
+    // "Finding folders…" sheet (`FolderMoveVM.cancel`); a large library
+    // is a deep tree, so stop at the next directory rather than
+    // finishing a listing nobody will see.
+    guard !Task.isCancelled else { return [] }
+    let id = dir.standardizedFileURL.path
+    let children = localChildDirectories(of: dir)
+      .filter { $0.standardizedFileURL.path != excludedPath }
+    let node = FolderMoveDestination(
+      id: id, parentID: parentID, name: name, depth: depth, hasChildren: !children.isEmpty)
+    return [node]
+      + children.flatMap {
+        localSubtree(
+          $0, name: $0.lastPathComponent, parentID: id, depth: depth + 1,
+          excludedPath: excludedPath)
+      }
+  }
 
-    /// Direct, visible subdirectories of `dir`, name-sorted — the same
-    /// rule `FolderTreeRow.enumerateChildren` uses for the sidebar, so the
-    /// picker and the tree agree on what a folder "contains."
-    private static func localChildDirectories(of dir: URL) -> [URL] {
-        let contents = (try? FileManager.default.contentsOfDirectory(
-            at: dir, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])) ?? []
-        return contents
-            .filter {
-                !$0.lastPathComponent.hasPrefix(".")
-                    && (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
-            }
-            .sorted { $0.lastPathComponent < $1.lastPathComponent }
-    }
+  /// Direct, visible subdirectories of `dir`, name-sorted — the same
+  /// rule `FolderTreeRow.enumerateChildren` uses for the sidebar, so the
+  /// picker and the tree agree on what a folder "contains."
+  private static func localChildDirectories(of dir: URL) -> [URL] {
+    let contents =
+      (try? FileManager.default.contentsOfDirectory(
+        at: dir, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])) ?? []
+    return
+      contents
+      .filter {
+        !$0.lastPathComponent.hasPrefix(".")
+          && (try? $0.resourceValues(forKeys: [.isDirectoryKey]).isDirectory) == true
+      }
+      .sorted { $0.lastPathComponent < $1.lastPathComponent }
+  }
 }
