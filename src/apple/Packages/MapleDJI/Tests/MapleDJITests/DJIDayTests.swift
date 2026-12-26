@@ -42,5 +42,12 @@ final class DJIDayTests: XCTestCase {
     XCTAssertEqual(DJICount([]).text, "0 photos")
     XCTAssertEqual(DJICount([item, item]).text, "2 photos")
     XCTAssertEqual(DJICount([item, panorama("001_0002", nil)]).text, "1 photo and 1 panorama")
+    let video = DJIImportItem(
+      kind: .video(DJIVideo(handle: 1, path: "DCIM/DJI_001/A.MP4", bytes: 1, seconds: 1)),
+      captured: nil)
+    let first = DJIPhoto(id: 1, listedBytes: 1, originalPath: "DCIM/DJI_001/A.DNG")
+    let series = DJIImportItem(kind: .series(DJISeries(photos: [first, first])), captured: nil)
+    XCTAssertEqual(DJICount([video, video]).text, "2 videos")
+    XCTAssertEqual(DJICount([item, video, series]).text, "1 photo, 1 series and 1 video")
   }
 }

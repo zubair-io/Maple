@@ -53,15 +53,27 @@
   @MainActor
   final class DJIPretendList: DJIPhotoList {
     var photos: [DJIPhoto] = []
+    var videos: [DJIVideo] = []
+    /// What only the list of every file names.
+    var shots: [DJIPhoto] = []
+    var shotsProblem: DJIListReport?
+    var beforeEveryFile: () async throws -> Void = {}
     var panoramas: [DJIListedPanorama] = []
     var problem: DJIListReport?
     var onOpen: () throws -> Void = {}
     var onRead: () -> Void = {}
     func open(identity: String) async throws { try onOpen() }
-    func photos(storage: Int, identity: String) async throws -> DJIPhotoListing {
+    func files(storage: Int, mode: DJIListMode, identity: String) async throws -> DJIPhotoListing {
+      if mode == .everyFile {
+        try await beforeEveryFile()
+        return DJIPhotoListing(
+          photos: (photos + shots).filter { $0.storage == storage },
+          report: shotsProblem ?? DJIListReport(["Reason: none"], isWhole: true))
+      }
       onRead()
       return DJIPhotoListing(
         photos: photos.filter { $0.storage == storage },
+        videos: videos.filter { $0.storage == storage },
         panoramas: storage == DJIDroneSession.Storage.internal.rawValue ? panoramas : [],
         report: problem ?? DJIListReport(["Reason: none"], isWhole: true))
     }
@@ -79,7 +91,7 @@
     /// A moment of an import, for the design audit to hold still.
     public enum PretendScene: String, CaseIterable, Sendable {
       case find, approve, wifi, read, manual, choose, unlisted,
-        unlistedReading, picked, copying, stopped, done
+        unlistedReading, videos, picked, copying, stopped, done
     }
 
     /// A session brought to `scene` with a drone that is not there. Copies go
@@ -92,12 +104,16 @@
       let wifi = DJIPretendWiFi()
       let list = DJIPretendList()
       list.photos = drone.addHoliday()
+      list.videos = drone.addFilms()
+      list.shots = drone.addShoot()
       list.panoramas = DJIPretendDrone.holidayPanoramas
       pairing.asksForApproval = scene == .approve
       pairing.waitsForApproval = scene == .approve
       pairing.failure = scene == .manual ? .encryptedPairing : nil
       if scene == .unlisted || scene == .unlistedReading {
         list.photos = []
+        list.videos = []
+        list.shots = []
         list.panoramas = []
         list.problem = DJIListReport(["Reason: No complete media list arrived."])
       }
@@ -117,6 +133,7 @@
           pairing: pairing, wifi: wifi, list: list, http: drone, wakefulness: DJIPretendAwake(),
           freeBytes: { _ in 212_000_000_000 },
           ledgerFolder: URL.temporaryDirectory.appending(path: UUID().uuidString),
+          partsFolder: URL.temporaryDirectory.appending(path: UUID().uuidString),
           defaults: defaults))
       session.find()
       guard scene != .find else { return session }
@@ -138,12 +155,12 @@
         }
         session.markOldestDay()
         return session
-      case .choose, .unlisted, .picked, .copying, .stopped, .done: break
+      case .choose, .unlisted, .videos, .picked, .copying, .stopped, .done: break
       }
       try await session.reaches { $0.contents.scan.isComplete }
       session.markOldestDay()
       let days = DJIDay.days(of: session.contents.items)
-      guard scene != .choose, scene != .unlisted else { return session }
+      guard ![.choose, .unlisted, .videos].contains(scene) else { return session }
       session.setChosen(days.first?.items ?? [], to: true)
       try await session.reaches { $0.chosenSize.unmeasured == 0 }
       guard scene != .picked else { return session }
@@ -212,6 +229,37 @@
             date: Self.moment(shot)))
         return DJIPhoto(
           id: 0x4001_0000 | UInt32(number), listedBytes: UInt32(photoBytes), originalPath: path)
+      }
+    }
+
+    /// Three videos on the holiday's second day, and one on its first.
+    fileprivate func addFilms() -> [DJIVideo] {
+      [
+        ("20260308180011", 55, 71), ("20260308174820", 204, 96), ("20260308162907", 12, 24),
+        ("20260228111209", 3_725, 118),
+      ].enumerated().map { index, film in
+        let (shot, seconds, megabytes) = film
+        let path = String(format: "DCIM/DJI_001/DJI_\(shot)_%04d_D.MP4", 100 + index)
+        let bytes = Int64(megabytes) * 1_000_000
+        let (head, picture) = Self.mp4(bytes: bytes, picture: Self.preview(60 + index * 7))
+        add(path, File(head: head, bytes: bytes, date: Self.moment(shot)))
+        return DJIVideo(
+          handle: 0x4001_0064 + UInt32(index), path: path, bytes: bytes, seconds: seconds,
+          picture: picture)
+      }
+    }
+
+    /// An interval shoot of 24 pictures.
+    fileprivate func addShoot() -> [DJIPhoto] {
+      (1...24).map { number in
+        let path = String(format: "DCIM/DJI_001/DJI_20260308171500_0286_D_%03d.DNG", number)
+        let bytes: Int64 = 41_000_000
+        add(
+          path,
+          File(
+            head: Self.dng(preview: number == 1 ? Self.preview(90) : Data()), bytes: bytes,
+            date: Self.moment("20260308171500")))
+        return DJIPhoto(id: 0x4001_011e, listedBytes: UInt32(bytes), originalPath: path)
       }
     }
 

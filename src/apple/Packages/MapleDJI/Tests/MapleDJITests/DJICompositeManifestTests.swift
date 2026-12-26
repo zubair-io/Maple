@@ -209,17 +209,53 @@ final class DJICompositeManifestTests: XCTestCase {
     XCTAssertEqual(page.panoramas.map(\.folder), [nil], "so the folders are searched as well")
   }
 
-  func testAVideoThatCannotBeReadIsNoMissingPhoto() throws {
+  func testAVideoThatCannotBeReadIsCountedAndHoldsUpNoPage() throws {
     let photo = [UInt8].hex(try fixture().recordHex)
     var video = photo
     video[16] = 3
     video[219] = 0x58
     let page = try DJICompositeManifest.catalogue(bytes: photo + video, count: 2)
-    XCTAssertEqual(page.unreadCount, 0)
-    XCTAssertNil(page.unreadSample)
+    XCTAssertEqual(page.unreadCount, 1)
+    XCTAssertEqual(page.unreadSample, video)
     XCTAssertEqual(page.handles.count, 1)
     video.replaceSubrange(8..<12, with: [UInt8].le32(0x4004_0002))
     let next = try DJICompositeManifest.catalogue(bytes: photo + video, count: 2)
     XCTAssertEqual(next.handles.min(), 0x4004_0002, "the next page starts after it")
+  }
+
+  /// A video as a Mavic 4 Pro lists it. Its name and times are zeroed.
+  private static let video =
+    [UInt8].hex(
+      "00000000053c8425100004403700061003ff190600000015011a2c000000014443494d2f444a495f"
+        + "3030302f444a495f30303030303030303030303030305f303030305f44001b0e0000000401000301"
+        + "03020312131d1c000000a6210000997d020038e65a25000000008768582500000000") + [0x0d, 29]
+    + Array("DJI_00000000000000_0000_D.MP4".utf8)
+
+  func testAVideoIsListedWithItsLengthSizeAndPicture() throws {
+    let page = try DJICompositeManifest.catalogue(bytes: Self.video, count: 1)
+    let video = try XCTUnwrap(page.videos.first)
+    XCTAssertTrue(page.photos.isEmpty)
+    XCTAssertEqual(page.unreadCount, 0)
+    XCTAssertEqual(video.path, "DCIM/DJI_000/DJI_00000000000000_0000_D.MP4")
+    XCTAssertEqual(video.seconds, 55)
+    XCTAssertEqual(video.bytes, 629_423_109)
+    XCTAssertEqual(video.picture, 0x2558_6887..<(0x2558_6887 + 0x27d99))
+    XCTAssertTrue(video.isMeasured)
+    XCTAssertEqual(page.kinds, ["1:3.MP4": 1])
+  }
+
+  func testAVideoWhosePictureCannotBePlacedIsStillListed() throws {
+    var record = Self.video
+    record.replaceSubrange(84..<88, with: [UInt8].le32(0xffff_fff0))
+    let odd = try DJICompositeManifest.catalogue(bytes: record, count: 1)
+    XCTAssertNil(odd.videos.first?.picture)
+    XCTAssertEqual(odd.videos.first?.isMeasured, false)
+  }
+
+  func testAVideoOver4GBDoesNotPassForMeasured() throws {
+    var record = Self.video
+    record.replaceSubrange(4..<8, with: [UInt8].le32(1_000))
+    let page = try DJICompositeManifest.catalogue(bytes: record, count: 1)
+    XCTAssertEqual(page.videos.first?.isMeasured, false)
   }
 }

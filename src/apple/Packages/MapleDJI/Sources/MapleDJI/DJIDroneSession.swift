@@ -45,6 +45,8 @@ public final class DJIDroneSession {
     public internal(set) var items: [DJIImportItem] = []
     public internal(set) var scan = DJIScanProgress()
     public internal(set) var hasReadPhotos = false
+    /// The shoots are whole as well.
+    public internal(set) var hasReadEveryFile = false
     public internal(set) var listReport: DJIListReport?
     /// What kept the drone's list of photos from being whole.
     public var photoProblem: DJIListReport? { listReport?.isWhole == false ? listReport : nil }
@@ -52,7 +54,7 @@ public final class DJIDroneSession {
     public var photosUnavailable: Bool {
       photoProblem != nil && items.allSatisfy(\.isPanorama)
     }
-    var isRead: Bool { scan.isComplete && (hasReadPhotos || photoProblem != nil) }
+    var isRead: Bool { scan.isComplete && (hasReadEveryFile || photoProblem != nil) }
     /// The reader stopped the search; what was found stays.
     public internal(set) var isPaused = false
     public internal(set) var failure: String?
@@ -87,6 +89,7 @@ public final class DJIDroneSession {
 
   /// The originals that landed, for the host to do something with.
   public struct Result: Equatable, Sendable {
+    /// Every original but a panorama's.
     public internal(set) var photos: [URL] = []
     public internal(set) var panoramas: [Panorama] = []
 
@@ -111,7 +114,7 @@ public final class DJIDroneSession {
   public internal(set) var result = Result()
   /// True while Maple itself put this device on the drone's Wi-Fi.
   public internal(set) var isOnDroneWiFi = false
-  var sources: [DJIImportItem.ID: [DJIPanoramaSource]] = [:]
+  var sources: [DJIImportItem.ID: [DJISource]] = [:]
   var ledger = DJILedger()
 
   @ObservationIgnored let environment: DJIEnvironment
@@ -327,8 +330,7 @@ public final class DJIDroneSession {
   }
 
   /// A drone reached without Bluetooth has no identity of its own to go by.
-  var store: DJILedgerStore {
-    DJILedgerStore(
-      folder: environment.ledgerFolder, drone: drone?.id.uuidString.lowercased() ?? "wifi")
-  }
+  private var droneKey: String { drone?.id.uuidString.lowercased() ?? "wifi" }
+  var store: DJILedgerStore { DJILedgerStore(folder: environment.ledgerFolder, drone: droneKey) }
+  var parts: DJIParts { DJIParts(folder: environment.partsFolder, drone: droneKey) }
 }

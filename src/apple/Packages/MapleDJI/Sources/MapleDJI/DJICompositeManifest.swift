@@ -20,6 +20,7 @@ enum DJICompositeManifest {
     var handles: Set<UInt32> = []
     var unnamedHandles: Set<UInt32> = []
     var photos: [String: DJIPhoto] = [:]
+    var videos: [String: DJIVideo] = [:]
     var panoramas: [DJIListedPanorama] = []
     var unread: [[UInt8]] = []
     var kinds: [String: Int] = [:]
@@ -38,24 +39,23 @@ enum DJICompositeManifest {
         let ending = ending(of: path, after: end, in: record)
       else {
         if hasHandle { unnamedHandles.insert(handle) }
-        if record[16] == video, place != nil, hasHandle {
-          handles.insert(handle)
-          continue
-        }
+        if record[16] == video, place != nil, hasHandle { handles.insert(handle) }
         unread.append(record)
         continue
       }
       handles.insert(handle)
       kinds["\(handle >> 30):\(record[16]).\(ending.uppercased())", default: 0] += 1
-      let format: DJIPhotoFormat
-      switch (record[16], ending.uppercased()) {
-      case (_, "DNG"): format = .dng
-      // Type 4 is a panorama's finished JPEG.
-      case (0, "JPG"), (4, "JPG"): format = .jpeg
-      default: continue
+      guard let format = DJIFileFormat(rawValue: ending.uppercased()) else { continue }
+      if format.isVideo {
+        let video = DJIVideo(
+          handle: handle, path: "\(path).\(ending)", bytes: Int64(record.u32(4)),
+          seconds: Int(record.u16(12)), picture: picture(in: record))
+        videos[video.id] = video
+        continue
       }
       let photo = DJIPhoto(
         id: handle, listedBytes: record.u32(4), originalPath: "\(path).\(ending)", format: format)
+      // Type 4 is a panorama's finished JPEG.
       if record[16] == 4, format == .jpeg {
         panoramas.append(DJIListedPanorama(finished: photo))
         guard panoramas.last?.folder == nil else { continue }
@@ -63,7 +63,8 @@ enum DJICompositeManifest {
       if photo.listedBytes > 0 { photos[photo.id] = photo } else { unread.append(record) }
     }
     return DJICatalogue(
-      photos: photos.values.sorted { $0.path > $1.path }, panoramas: panoramas,
+      photos: photos.values.sorted { $0.path > $1.path },
+      videos: videos.values.sorted { $0.path > $1.path }, panoramas: panoramas,
       recordCount: count,
       // The next page starts at the lowest handle, so a wrong one would skip
       // the photos between.
@@ -119,6 +120,45 @@ enum DJICompositeManifest {
         && (2...5).contains(file.pathExtension.count) ? file.pathExtension : nil
     }
     return endings.first { $0.uppercased() == "DNG" } ?? endings.first
+  }
+
+  /// Where the file holds a picture the size of a phone's screen: after two
+  /// sizes come two places, the smaller picture's first.
+  private static func picture(in record: [UInt8]) -> Range<Int64>? {
+    guard let tag = pictures(in: record), tag + 29 <= record.count,
+      record.u32(tag + 1) == 28
+    else { return nil }
+    let count = Int64(record.u32(tag + 9))
+    let place = UInt64(record.u32(tag + 21)) | UInt64(record.u32(tag + 25)) << 32
+    guard (1...mostPictureBytes).contains(count), place > 0, place < 1 << 48 else { return nil }
+    return Int64(place)..<(Int64(place) + count)
+  }
+
+  private static let mostPictureBytes: Int64 = 4 * 1024 * 1024
+
+  /// Follows the record's tags to the one that places its pictures.
+  private static func pictures(in record: [UInt8]) -> Int? {
+    var tag = anchorOffset + 7
+    while tag + 5 <= record.count {
+      if record[tag] == 0x1d { return tag }
+      let length =
+        switch record[tag] {
+        case 0x03, 0x07, 0x0c, 0x13: 2
+        case 0x12: 3
+        case 0x05: 4
+        case 0x01, 0x02, 0x16: 5
+        case 0x04, 0x1c, 0x2c: 6
+        case 0x0f: 9
+        case 0x0a: 11
+        case 0x11: 13
+        case 0x1f: 17
+        case 0x10: 18
+        case 0x0d: 2 + Int(record[tag + 1])
+        default: 1 + Int(record.u32(tag + 1))
+        }
+      tag += length
+    }
+    return nil
   }
 
   private static func safe(_ value: String, path: Bool) -> Bool {

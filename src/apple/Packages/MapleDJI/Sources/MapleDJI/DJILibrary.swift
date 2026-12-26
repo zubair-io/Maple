@@ -27,8 +27,11 @@ public struct DJIScanProgress: Equatable, Sendable {
 }
 
 public enum DJIDiscovery: Sendable {
-  /// The photos, in one go and before any panorama, with how the reading went.
+  /// The photos and videos, in one go and before any panorama, with how the
+  /// reading went. A shoot may still be there by one picture only.
   case photos([DJIImportItem], DJIListReport)
+  /// The same with every shoot whole.
+  case everyFile([DJIImportItem], DJIListReport)
   /// The drone's list of photos could not be read; panoramas still can.
   case photosUnavailable(DJIListReport)
   /// A panorama, or only its finished picture when its originals are gone.
@@ -46,18 +49,19 @@ actor DJILibrary {
 
   init(http: any DJIHTTP) { self.http = http }
 
-  /// Photos first, then each panorama as it is found. `progress` picks up a
+  /// Photos and videos first, then what `everyFile` adds to them, then each panorama as it is found. `progress` picks up a
   /// search that was stopped.
   nonisolated func discover(
     storage: Int, from progress: DJIScanProgress = DJIScanProgress(),
-    photos: @escaping @MainActor @Sendable () async throws -> DJIPhotoListing
+    photos: @escaping @MainActor @Sendable () async throws -> DJIPhotoListing,
+    everyFile: (@MainActor @Sendable () async throws -> DJIPhotoListing)? = nil
   ) -> AsyncThrowingStream<DJIDiscovery, any Error> {
     AsyncThrowingStream { stream in
       let task = Task {
         do {
-          try await self.discover(storage: storage, from: progress, photos: photos) {
-            stream.yield($0)
-          }
+          try await self.discover(
+            storage: storage, from: progress, photos: photos, everyFile: everyFile
+          ) { stream.yield($0) }
           stream.finish()
         } catch { stream.finish(throwing: error) }
       }
@@ -76,6 +80,7 @@ actor DJILibrary {
   private func discover(
     storage: Int, from start: DJIScanProgress,
     photos: @MainActor @Sendable () async throws -> DJIPhotoListing,
+    everyFile: (@MainActor @Sendable () async throws -> DJIPhotoListing)?,
     found: @Sendable (DJIDiscovery) -> Void
   ) async throws {
     // Asking the internal storage for its list comes before any file request, as
@@ -86,19 +91,14 @@ actor DJILibrary {
     let list = try await photos()
     if isInternal { try await requireStorage(storage) }
     let clock = try await clockOffset(of: list.photos)
-    if let problem = list.problem, list.photos.isEmpty {
+    if let problem = list.problem, list.photos.isEmpty, list.videos.isEmpty {
       found(.photosUnavailable(problem))
     } else {
-      var items: [DJIImportItem] = []
-      for photo in list.photos {
-        let captured =
-          if let named = photo.named { named } else {
-            try await answered { try await self.head(photo.path, storage: storage) }?.date?
-              .addingTimeInterval(clock)
-          }
-        items.append(DJIImportItem(kind: .photo(photo), captured: captured))
+      found(.photos(try await items(of: list, storage: storage, clock: clock), list.report))
+      if let everyFile {
+        let whole = try await shoots(in: list, and: everyFile())
+        found(.everyFile(try await items(of: whole, storage: storage, clock: clock), whole.report))
       }
-      found(.photos(items, list.report))
     }
     let places = list.panoramaPlaces
     if !places.isEmpty {
@@ -185,7 +185,7 @@ actor DJILibrary {
 
   /// Every original of a panorama, its DNGs or its JPEGs when the drone was
   /// set to keep only those, and then its finished picture.
-  func sources(in folder: DJIPanoramaFolder) async throws -> [DJIPanoramaSource] {
+  func sources(in folder: DJIPanoramaFolder) async throws -> [DJISource] {
     guard try await head(folder.path, storage: folder.storage) != nil else {
       throw DJIFailure.message("Panorama \(folder.name) is no longer on the drone.")
     }
@@ -197,9 +197,9 @@ actor DJILibrary {
   }
 
   private func numbered(_ ending: String, in folder: DJIPanoramaFolder) async throws
-    -> [DJIPanoramaSource]
+    -> [DJISource]
   {
-    var found: [DJIPanoramaSource] = []
+    var found: [DJISource] = []
     var last = 0
     var next = 1
     while next < 10_000, next - last <= Self.clearRun {
@@ -208,7 +208,7 @@ actor DJILibrary {
         numbers.map { folder.path + String(format: "PANO_%04d.\(ending)", $0) },
         storage: folder.storage)
       found += files.compactMap { file in
-        file.bytes.map { DJIPanoramaSource(path: file.path, bytes: $0) }
+        file.bytes.map { DJISource(path: file.path, bytes: $0) }
       }
       if !files.isEmpty { last = numbers.upperBound - 1 }
       next = numbers.upperBound
@@ -224,7 +224,7 @@ actor DJILibrary {
     let file =
       if let raw { raw } else { try await head(path + "PANO_0001.JPG", storage: storage) }
     let first = file.flatMap { file in
-      file.bytes.map { DJIPanoramaSource(path: file.path, bytes: $0) }
+      file.bytes.map { DJISource(path: file.path, bytes: $0) }
     }
     let start: Data? =
       if let first {
@@ -236,11 +236,11 @@ actor DJILibrary {
         }
       } else { nil }
     let taken = start.flatMap(DJIClock.moment(inStartOf:))
-    let finished: DJIPanoramaSource? =
+    let finished: DJISource? =
       if let listed {
         try await answered { try await self.head(listed.path, storage: storage) }
           .flatMap { file in
-            file.bytes.map { DJIPanoramaSource(path: file.path, bytes: $0, isOriginal: false) }
+            file.bytes.map { DJISource(path: file.path, bytes: $0, isOriginal: false) }
           }
       } else if let taken {
         try await answered {
@@ -261,7 +261,7 @@ actor DJILibrary {
   /// first original was taken. Seconds either side are asked for as well, as
   /// the two are not written at the same moment.
   private func finishedPicture(of path: String, taken: Date, storage: Int) async throws
-    -> DJIPanoramaSource?
+    -> DJISource?
   {
     let parts = URL(fileURLWithPath: path).lastPathComponent.split(separator: "_")
     guard parts.count == 2 else { return nil }
@@ -273,13 +273,13 @@ actor DJILibrary {
     let files = try await scan(paths, storage: storage)
     return paths.lazy.compactMap { path in files.first { $0.path == path } }.first
       .flatMap { file in
-        file.bytes.map { DJIPanoramaSource(path: file.path, bytes: $0, isOriginal: false) }
+        file.bytes.map { DJISource(path: file.path, bytes: $0, isOriginal: false) }
       }
   }
 
   /// Nil when the drone answers in a way that is no use. A lost connection
   /// still ends the search.
-  private func answered<T: Sendable>(_ request: () async throws -> T?) async throws -> T? {
+  func answered<T: Sendable>(_ request: () async throws -> T?) async throws -> T? {
     do { return try await request() } catch let failure as DJIFailure
       where failure != .connectionLost
     { return nil }
@@ -299,7 +299,7 @@ actor DJILibrary {
     return abs(offset) <= 14 * 3600 ? offset : 0
   }
 
-  private func scan(_ paths: [String], storage: Int) async throws -> [Entry] {
+  func scan(_ paths: [String], storage: Int) async throws -> [Entry] {
     try await withThrowingTaskGroup(of: Entry?.self) { group in
       var waiting = paths.makeIterator()
       var results: [Entry] = []
@@ -326,7 +326,7 @@ actor DJILibrary {
   }
 
   /// Nil when the drone says there is no such file.
-  private func head(_ path: String, storage: Int) async throws -> Entry? {
+  func head(_ path: String, storage: Int) async throws -> Entry? {
     let url = try Self.url(path: path, storage: storage)
     let response = try await again { try await self.http.head(url) }
     return try Self.classify(response, path: path, storage: storage)
@@ -374,9 +374,10 @@ extension DJILibrary {
     let validType =
       mediaType == "application/octet-stream"
       || (path.hasSuffix(".JPG") && mediaType == "image/jpeg")
+      || (DJISource(path: path, bytes: 0).format.isVideo && mediaType?.hasPrefix("video/") == true)
     guard !path.hasSuffix("/"), response.statusCode == 200,
       let length = response.value(forHTTPHeaderField: "Content-Length"),
-      let bytes = Int64(length), (1...Int64(UInt32.max)).contains(bytes),
+      let bytes = Int64(length), bytes > 0,
       validType
     else {
       throw DJIFailure.message(

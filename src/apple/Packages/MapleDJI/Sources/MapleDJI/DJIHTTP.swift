@@ -4,12 +4,19 @@ import Foundation
 /// can write to the drone.
 protocol DJIHTTP: Sendable {
   func head(_ url: URL) async throws -> HTTPURLResponse
-  /// The first `limit` bytes, or the whole file when it is shorter.
-  func prefix(of url: URL, limit: Int) async throws -> Data
-  /// Downloads to a temporary file the caller removes. `progress` gets the
-  /// bytes received so far.
-  func download(_ url: URL, progress: @escaping @Sendable (Int64) -> Void) async throws
-    -> (file: URL, response: HTTPURLResponse)
+  /// `limit` bytes from `start` on, or what there is of them.
+  func read(_ url: URL, from start: Int64, limit: Int) async throws -> Data
+  /// Downloads all of a file, or a part, to a temporary one the caller
+  /// removes. `progress` gets the bytes received so far.
+  func download(
+    _ url: URL, part: Range<Int64>?, progress: @escaping @Sendable (Int64) -> Void
+  ) async throws -> (file: URL, response: HTTPURLResponse)
+}
+
+extension DJIHTTP {
+  func prefix(of url: URL, limit: Int) async throws -> Data {
+    try await read(url, from: 0, limit: limit)
+  }
 }
 
 final class DJIDroneHTTP: DJIHTTP {
@@ -33,15 +40,21 @@ final class DJIDroneHTTP: DJIHTTP {
     return try await Self.http(connected { try await self.session.data(for: request).1 })
   }
 
-  func prefix(of url: URL, limit: Int) async throws -> Data {
+  private static func ask(for part: Range<Int64>, in request: inout URLRequest) {
+    request.setValue(
+      "bytes=\(part.lowerBound)-\(part.upperBound - 1)", forHTTPHeaderField: "Range")
+  }
+
+  func read(_ url: URL, from start: Int64, limit: Int) async throws -> Data {
     var request = URLRequest(url: url, timeoutInterval: 10)
-    request.setValue("bytes=0-\(limit - 1)", forHTTPHeaderField: "Range")
+    Self.ask(for: start..<(start + Int64(limit)), in: &request)
     return try await connected {
       let (bytes, response) = try await self.session.bytes(for: request)
       // A server that ignores Range answers 200 with the whole original, so
       // the read ends at the limit either way.
       defer { bytes.task.cancel() }
-      guard [200, 206].contains(try Self.http(response).statusCode) else { return Data() }
+      let status = try Self.http(response).statusCode
+      guard status == 206 || (status == 200 && start == 0) else { return Data() }
       var data = Data(capacity: limit)
       for try await byte in bytes {
         data.append(byte)
@@ -51,11 +64,13 @@ final class DJIDroneHTTP: DJIHTTP {
     }
   }
 
-  func download(_ url: URL, progress: @escaping @Sendable (Int64) -> Void) async throws
-    -> (file: URL, response: HTTPURLResponse)
-  {
-    let (file, response) = try await connected {
-      try await self.session.download(from: url, delegate: DownloadObserver(progress: progress))
+  func download(
+    _ url: URL, part: Range<Int64>?, progress: @escaping @Sendable (Int64) -> Void
+  ) async throws -> (file: URL, response: HTTPURLResponse) {
+    var request = URLRequest(url: url)
+    if let part { Self.ask(for: part, in: &request) }
+    let (file, response) = try await connected { [request] in
+      try await self.session.download(for: request, delegate: DownloadObserver(progress: progress))
     }
     return (file, try Self.http(response))
   }

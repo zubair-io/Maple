@@ -22,6 +22,8 @@
       var dropsAfter = Int.max
       /// Scan requests after this many are never answered.
       var holdsScanAfter = Int.max
+      /// Whether a part of a file can be asked for.
+      var sendsParts = true
     }
 
     private let lock = NSLock()
@@ -85,13 +87,14 @@
         ])
     }
 
-    func prefix(of url: URL, limit: Int) async throws -> Data {
-      lock.withLock { held[path(url)] }?.head.prefix(limit) ?? Data()
+    func read(_ url: URL, from start: Int64, limit: Int) async throws -> Data {
+      guard let file = lock.withLock({ held[path(url)] }), start < file.bytes else { return Data() }
+      return file.head.dropFirst(Int(start)).prefix(limit)
     }
 
-    func download(_ url: URL, progress: @escaping @Sendable (Int64) -> Void) async throws
-      -> (file: URL, response: HTTPURLResponse)
-    {
+    func download(
+      _ url: URL, part: Range<Int64>?, progress: @escaping @Sendable (Int64) -> Void
+    ) async throws -> (file: URL, response: HTTPURLResponse) {
       let path = path(url)
       let rules = behaviour
       let (count, file) = lock.withLock {
@@ -99,18 +102,27 @@
         return (downloads, held[path])
       }
       guard let file else { return (temporary(), response(url, 404, [:])) }
-      progress(file.bytes / 3)
+      let range = (rules.sendsParts ? part : nil)?.clamped(to: 0..<file.bytes) ?? 0..<file.bytes
+      let bytes = Int64(range.count)
+      progress(bytes / 3)
       if count > rules.dropsAfter { throw DJIFailure.connectionLost }
-      progress(file.bytes * 5 / 8)
+      progress(bytes * 5 / 8)
       if count > rules.holdsAfter { try await hold() }
       if rules.downloadDelay > .zero { try await Task.sleep(for: rules.downloadDelay) }
       let copy = temporary()
-      try file.head.write(to: copy)
+      try file.head.dropFirst(Int(range.lowerBound)).prefix(range.count).write(to: copy)
       let handle = try FileHandle(forWritingTo: copy)
-      try handle.truncate(atOffset: UInt64(file.bytes))
+      try handle.truncate(atOffset: UInt64(bytes))
       try handle.close()
       lock.withLock { log.append(path) }
-      return (copy, response(url, 200, ["Content-Length": String(file.bytes)]))
+      let isPart = part != nil && rules.sendsParts
+      let place = "bytes \(range.lowerBound)-\(range.upperBound - 1)/\(file.bytes)"
+      return (
+        copy,
+        response(
+          url, isPart ? 206 : 200,
+          ["Content-Length": String(bytes)].merging(isPart ? ["Content-Range": place] : [:]) { $1 })
+      )
     }
 
     private func temporary() -> URL {
@@ -148,6 +160,17 @@
       }
       let head: [UInt8] = [0x49, 0x49, 42, 0] + .le32(8) + .le16(UInt16(tags.count)) + entries
       return Data(head + [0, 0, 0, 0, 16, 0, 32, 0, 48, 0, 64, 0]) + time + preview
+    }
+
+    /// The start of an MP4 of `bytes` that holds a picture, and where that is.
+    static func mp4(bytes: Int64, picture: Data) -> (head: Data, picture: Range<Int64>) {
+      func box(_ kind: String, _ length: Int) -> Data {
+        Data([UInt8]([UInt8].le32(UInt32(length)).reversed()) + Array(kind.utf8))
+      }
+      let index = box("ftyp", 16) + Data("isom".utf8) + Data(count: 4) + box("moov", 8)
+      let start = Int64(index.count + 8)
+      let head = index + box("mdat", Int(bytes) - index.count) + picture
+      return (head, start..<(start + Int64(picture.count)))
     }
 
     /// A plain landscape, one for each number.

@@ -38,7 +38,7 @@ protocol DJIWiFi: AnyObject {
 @MainActor
 protocol DJIPhotoList: AnyObject {
   func open(identity: String) async throws
-  func photos(storage: Int, identity: String) async throws -> DJIPhotoListing
+  func files(storage: Int, mode: DJIListMode, identity: String) async throws -> DJIPhotoListing
   func stop()
 }
 
@@ -62,6 +62,8 @@ struct DJIEnvironment {
   /// The room left where this folder is, or nil when it can't be told.
   let freeBytes: @Sendable (URL) -> Int64?
   let ledgerFolder: URL
+  /// Where a video waits until all of it is here.
+  let partsFolder: URL
   let defaults: UserDefaults
 
   nonisolated static func freeBytes(at folder: URL) -> Int64? {
@@ -87,6 +89,7 @@ struct DJIEnvironment {
         pairing: DJIBluetooth(), wifi: DJIHotspot(), list: DJIDatalink(), http: DJIDroneHTTP(),
         wakefulness: DJIAwake(), freeBytes: { freeBytes(at: $0) },
         ledgerFolder: URL.applicationSupportDirectory.appending(path: "Drone Imports"),
+        partsFolder: URL.cachesDirectory.appending(path: "Drone Imports"),
         defaults: .standard)
     }
   }

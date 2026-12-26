@@ -3,7 +3,11 @@ import Foundation
 extension DJIDroneSession {
   public func freeBytes(at folder: URL) -> Int64? { environment.freeBytes(folder) }
 
-  public func originalsHere(in folder: URL) -> DJIOriginalsHere { ledger.originalsHere(in: folder) }
+  public func originalsHere(in folder: URL) -> DJIOriginalsHere {
+    var here = ledger.originalsHere(in: folder)
+    here.parts = parts
+    return here
+  }
 
   /// Copies what is chosen into a folder. The caller keeps access to it until
   /// the task ends, which is when the copy is done or has stopped.
@@ -92,18 +96,16 @@ extension DJIDroneSession {
     return items.map { DJIImportPlan(item: $0, sources: sources(of: $0.id)) }
   }
 
-  private func sources(of id: DJIImportItem.ID) -> [DJIPanoramaSource] {
+  private func sources(of id: DJIImportItem.ID) -> [DJISource] {
     if let listed = sources[id] { return listed }
-    guard let item = allItems.first(where: { $0.id == id }), case .photo = item.kind else {
-      return []
-    }
-    return item.cover.map { [$0] } ?? []
+    return allItems.first { $0.id == id }?.listedSources ?? []
   }
 
   private func run(_ plans: [DJIImportPlan], into folder: URL, store: DJILedgerStore) async throws {
     let sizes = plans.flatMap(\.sources).map(\.bytes)
     copying.totalBytes = copying.copiedBytes + sizes.reduce(0, +)
-    let here = store.read().originalsHere(in: folder)
+    var here = store.read().originalsHere(in: folder)
+    here.parts = parts
     let needed = plans.reduce(0) { $0 + here.bytesMissing(of: $1.item, sources: $1.sources) }
     if let free = environment.freeBytes(folder), free < needed + (sizes.max() ?? 0) {
       throw DJIFailure.message(
@@ -114,7 +116,7 @@ extension DJIDroneSession {
       case finished(DJIImportItem.ID, URL, [URL])
     }
     let (events, sender) = AsyncStream.makeStream(of: Event.self)
-    let importer = DJIImporter(http: environment.http, store: store)
+    let importer = DJIImporter(http: environment.http, store: store, parts: parts)
     let work = Task {
       defer { sender.finish() }
       try await importer.run(plans, into: folder) {
@@ -133,7 +135,7 @@ extension DJIDroneSession {
           let received = step.isDone ? 0 : step.received
           guard
             step.isDone || step.item != copying.current || step.number != copying.original
-              || received - copying.received >= step.bytes / 100
+              || received - copying.received >= min(step.bytes / 100, 4_000_000)
           else { continue }
           var next = copying
           next.current = step.item

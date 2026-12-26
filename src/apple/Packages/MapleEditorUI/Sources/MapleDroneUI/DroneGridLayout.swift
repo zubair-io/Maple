@@ -11,17 +11,22 @@ enum DroneTileState: Equatable {
   case finished
 
   /// The small words on the picture: what it is, and where it stands.
-  func tag(isPanorama: Bool) -> String? {
+  func tag(for item: DJIImportItem) -> String? {
+    let kind = item.isPanorama ? "PANORAMA" : item.isSeries ? "SERIES" : nil
     let standing: String? =
       switch self {
       case .imported: "IN MAPLE"
       case .open(_, isUnfinished: true): "UNFINISHED"
-      case .current(_, let original, let count) where isPanorama && count > 0:
+      case .current(_, let original, let count) where kind != nil && count > 0:
         "\(original) OF \(count)"
       default: nil
       }
-    guard isPanorama else { return standing }
-    return standing.map { "PANORAMA · \($0)" } ?? "PANORAMA"
+    let parts =
+      item.isVideo
+      ? ["VIDEO", standing ?? item.playingTime, standing == nil ? item.size : nil]
+      : [kind, standing ?? item.shots?.formatted()]
+    let words = parts.compactMap { $0 }
+    return words.isEmpty ? nil : words.joined(separator: " · ")
   }
 
   var spoken: String {
@@ -34,6 +39,35 @@ enum DroneTileState: Equatable {
       count > 1 ? "Copying file \(original) of \(count)" : "Copying"
     case .finished: "Copied"
     }
+  }
+}
+
+extension DJIImportItem {
+  /// "Panorama", "Series", "Video" or "Photo"
+  var kindName: String {
+    isPanorama ? "Panorama" : isSeries ? "Series" : isVideo ? "Video" : "Photo"
+  }
+
+  /// "0:55", or "1:02:05"
+  var playingTime: String? {
+    seconds.map {
+      Duration.seconds($0).formatted(
+        .time(pattern: $0 < 3600 ? .minuteSecond : .hourMinuteSecond))
+    }
+  }
+
+  var size: String? { bytes.map(DroneImportModel.size) }
+
+  /// What VoiceOver says of it.
+  var spokenName: String {
+    let length = seconds.map {
+      Duration.seconds($0).formatted(
+        .units(allowed: [.hours, .minutes, .seconds], width: .wide))
+    }
+    let more = [
+      length, isVideo ? size : nil, shots.map { DJICount.plural($0, "photo") },
+    ]
+    return (["\(kindName) \(name)"] + more.compactMap { $0 }).joined(separator: ", ")
   }
 }
 
@@ -80,7 +114,9 @@ enum DroneGridLayout {
 
   /// A tile's shape is known before its preview is, so nothing moves when the
   /// preview arrives.
-  static func aspect(of item: DJIImportItem) -> CGFloat { item.isPanorama ? 2 : 1.5 }
+  static func aspect(of item: DJIImportItem) -> CGFloat {
+    item.isPanorama ? 2 : item.isVideo ? 16 / 9 : 1.5
+  }
 
   /// A last line short of the width by less than half a tile fills it, and a
   /// shorter one is as tall as the line over it, so its edge never falls just

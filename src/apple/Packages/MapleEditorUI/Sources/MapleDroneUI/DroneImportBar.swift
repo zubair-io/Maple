@@ -46,7 +46,7 @@ struct DroneImportBar: View {
           }
         }
       } else {
-        Text("Tap photos, a day, or Select all new.")
+        Text("Tap one, a day, or Select all new.")
           .font(MuiTokens.transitFont(TransitTokens.Typography.callout))
           .foregroundStyle(MuiTokens.textMuted)
           .frame(minHeight: TransitTokens.target)

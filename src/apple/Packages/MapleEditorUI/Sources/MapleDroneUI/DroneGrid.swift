@@ -166,7 +166,7 @@ struct DroneTile: View {
       picture = await model.picture(of: item)
     }
     .accessibilityElement(children: .ignore)
-    .accessibilityLabel("\(item.isPanorama ? "Panorama" : "Photo") \(item.name)")
+    .accessibilityLabel(item.spokenName)
     .accessibilityValue(state.spoken)
     .accessibilityAddTraits(isOpen ? .isButton : [])
     .accessibilityAddTraits(isChosen ? .isSelected : [])
@@ -214,7 +214,7 @@ struct DroneTile: View {
   }
 
   @ViewBuilder private var tag: some View {
-    if let words = state.tag(isPanorama: item.isPanorama) {
+    if let words = state.tag(for: item) {
       Text(words)
         .font(MuiTokens.transitFont(TransitTokens.Typography.value))
         .foregroundStyle(MuiTokens.overPhotoInk)

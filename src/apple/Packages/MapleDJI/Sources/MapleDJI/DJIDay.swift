@@ -71,20 +71,27 @@ extension Calendar {
 
 public struct DJICount: Equatable, Sendable {
   public let photos: Int
+  public let series: Int
   public let panoramas: Int
+  public let videos: Int
 
   public init(_ items: [DJIImportItem]) {
     panoramas = items.count { $0.isPanorama }
-    photos = items.count - panoramas
+    series = items.count { $0.isSeries }
+    videos = items.count { $0.isVideo }
+    photos = items.count - panoramas - series - videos
   }
 
-  /// "4 photos and 2 panoramas"
+  /// "4 photos, 1 series and 2 panoramas"
   public var text: String {
-    let parts = [
-      photos > 0 || panoramas == 0 ? Self.plural(photos, "photo") : nil,
+    let others = [
+      series > 0 ? "\(series.formatted()) series" : nil,
       panoramas > 0 ? Self.plural(panoramas, "panorama") : nil,
-    ]
-    return parts.compactMap { $0 }.joined(separator: " and ")
+      videos > 0 ? Self.plural(videos, "video") : nil,
+    ].compactMap { $0 }
+    let parts = photos > 0 || others.isEmpty ? [Self.plural(photos, "photo")] + others : others
+    guard let last = parts.last, parts.count > 1 else { return parts[0] }
+    return parts.dropLast().joined(separator: ", ") + " and " + last
   }
 
   public static func plural(_ count: Int, _ word: String) -> String {

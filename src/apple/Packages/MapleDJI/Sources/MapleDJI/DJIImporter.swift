@@ -3,7 +3,7 @@ import Foundation
 /// One picture to copy, with the originals it is made of.
 struct DJIImportPlan: Sendable {
   let item: DJIImportItem
-  let sources: [DJIPanoramaSource]
+  let sources: [DJISource]
 }
 
 struct DJIImportStep: Sendable {
@@ -21,11 +21,13 @@ struct DJIImportStep: Sendable {
 actor DJIImporter {
   private let transfer: DJIOriginalTransfer
   private let store: DJILedgerStore
+  private let parts: DJIParts
   private let files = FileManager.default
 
-  init(http: any DJIHTTP, store: DJILedgerStore) {
+  init(http: any DJIHTTP, store: DJILedgerStore, parts: DJIParts) {
     transfer = DJIOriginalTransfer(http: http)
     self.store = store
+    self.parts = parts
   }
 
   /// Calls back with each item's folder and originals once all of it is here.
@@ -34,6 +36,7 @@ actor DJIImporter {
     step: @escaping @Sendable (DJIImportStep) -> Void,
     finished: @Sendable (DJIImportItem.ID, _ folder: URL, _ files: [URL]) -> Void
   ) async throws {
+    try parts.keepOnly(plans)
     var ledger = store.read()
     for plan in plans {
       let key = plan.item.ledgerKey
@@ -56,10 +59,7 @@ actor DJIImporter {
         }
         let receipt: DJIOriginalReceipt
         do {
-          receipt = try await transfer.fetch(
-            path: source.path, storage: plan.item.storage, format: source.format,
-            listedBytes: source.bytes
-          ) { report($0, false) }
+          receipt = try await fetch(source, of: plan.item) { report($0, false) }
         } catch let failure as DJIFailure where !source.isOriginal && failure != .connectionLost {
           // The drone can leave its own panorama picture broken. The originals
           // are whole without it, and the item stays marked as unfinished.
@@ -84,6 +84,18 @@ actor DJIImporter {
     }
   }
 
+  private func fetch(
+    _ source: DJISource, of item: DJIImportItem, progress: @escaping @Sendable (Int64) -> Void
+  ) async throws -> DJIOriginalReceipt {
+    guard source.format.isVideo else {
+      return try await transfer.fetch(
+        path: source.path, storage: item.storage, format: source.format,
+        listedBytes: source.bytes, progress: progress)
+    }
+    return try await transfer.fetchVideo(
+      source, storage: item.storage, partial: parts.url(of: source, in: item), progress: progress)
+  }
+
   /// The earlier attempt at this item, less any file that is not here as it
   /// was written. One made in another folder starts over in this one.
   private func resumable(_ entry: DJILedger.Item?, for plan: DJIImportPlan, in folder: URL) throws
@@ -99,7 +111,7 @@ actor DJIImporter {
       entry.isComplete = false
       if !entry.files.isEmpty || isEmptyFolder(entry, in: folder) { return entry }
     }
-    guard plan.item.isPanorama else { return DJILedger.Item() }
+    guard plan.item.hasOwnFolder else { return DJILedger.Item() }
     let name = freeName(plan.item.name, in: folder)
     try files.createDirectory(
       at: folder.appending(path: name, directoryHint: .isDirectory),

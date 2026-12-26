@@ -42,7 +42,9 @@
     func testChoosingSaysWhatIsChosenAndWhetherItFits() async throws {
       let model = try await model(.choose)
       XCTAssertEqual(model.title, "Mavic 4 Pro")
-      XCTAssertTrue(model.meta.hasPrefix("Internal · 8 photos and 3 panoramas · "), model.meta)
+      XCTAssertTrue(
+        model.meta.hasPrefix("Internal · 8 photos, 1 series, 3 panoramas and 4 videos · "),
+        model.meta)
       XCTAssertEqual(model.bar?.canImport, false)
       XCTAssertNil(model.bar?.count)
 
@@ -56,6 +58,40 @@
       model.chooseAllNew()
       XCTAssertFalse(model.hasNewToChoose)
       XCTAssertEqual(model.tile(for: days[2].items[0]), .imported)
+    }
+
+    func testVideosAreApartAndNeverChosenWithThePhotos() async throws {
+      let model = try await model(.choose)
+      XCTAssertTrue(model.hasBothShelves)
+      XCTAssertEqual(model.shelf, .photos)
+      XCTAssertFalse(model.shown.contains(where: \.isVideo))
+      model.chooseAllNew()
+      XCTAssertFalse(model.session.chosen.contains(where: \.isVideo))
+      let photos = model.session.chosen.count
+
+      model.open(.videos)
+      XCTAssertEqual(model.shown.count, 4)
+      XCTAssertTrue(model.shown.allSatisfy(\.isVideo))
+      XCTAssertTrue(model.hasNewToChoose)
+      model.chooseAllNew()
+      XCTAssertEqual(model.session.chosen.count, photos + 3, "one is already in Maple")
+      XCTAssertEqual(model.bar?.count, DJICount(model.session.chosen).text)
+    }
+
+    func testATileSaysWhatAVideoAndAShootAre() async throws {
+      let model = try await model(.choose)
+      let video = try XCTUnwrap(model.session.contents.items.first(where: \.isVideo))
+      let size = DroneImportModel.size(71_000_000)
+      let open = DroneTileState.open(isChosen: false, isUnfinished: false)
+      XCTAssertEqual(open.tag(for: video), "VIDEO · 0:55 · \(size)")
+      XCTAssertEqual(DroneTileState.imported.tag(for: video), "VIDEO · IN MAPLE")
+      XCTAssertEqual(video.spokenName, "Video \(video.name), 55 seconds, \(size)")
+      let series = try XCTUnwrap(model.session.contents.items.first(where: \.isSeries))
+      XCTAssertEqual(open.tag(for: series), "SERIES · 24")
+      let copying = DroneTileState.current(fraction: 0, original: 3, of: 24)
+      XCTAssertEqual(copying.tag(for: series), "SERIES · 3 OF 24")
+      let photo = try XCTUnwrap(model.session.contents.items.first)
+      XCTAssertNil(photo.isPanorama ? nil : open.tag(for: photo))
     }
 
     func testAnImportTellsTheHostWhatLandedAndThenShowsOnlyThat() async throws {

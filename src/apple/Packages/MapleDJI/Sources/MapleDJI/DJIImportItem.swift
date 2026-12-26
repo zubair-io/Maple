@@ -5,30 +5,34 @@ public struct DJIPanoramaFolder: Equatable, Sendable {
   /// "DCIM/PANORAMA/001_0437/"
   let path: String
   /// The first original, which names the panorama's day and thumbnail.
-  let first: DJIPanoramaSource?
+  let first: DJISource?
   /// The whole picture the drone made of the originals, if it made one. It
   /// lies among the camera's photos: "DCIM/DJI_001/DJI_<time>_0437_D.JPG".
-  var finished: DJIPanoramaSource?
+  var finished: DJISource?
   let fileDate: Date?
 
   var name: String { URL(fileURLWithPath: path).lastPathComponent }
 }
 
-struct DJIPanoramaSource: Equatable, Sendable {
+struct DJISource: Equatable, Sendable {
   let path: String
   let bytes: Int64
   /// False for the picture the drone made of a panorama's originals.
   var isOriginal = true
 
   var name: String { URL(fileURLWithPath: path).lastPathComponent }
-  var format: DJIPhotoFormat { path.hasSuffix(".JPG") ? .jpeg : .dng }
+  var format: DJIFileFormat {
+    DJIFileFormat(rawValue: URL(fileURLWithPath: path).pathExtension.uppercased()) ?? .dng
+  }
 }
 
-/// One photo, or one panorama with all its originals.
+/// One photo or video, or one panorama or shoot with all its originals.
 public struct DJIImportItem: Identifiable, Equatable, Sendable {
   enum Kind: Equatable, Sendable {
     case photo(DJIPhoto)
     case panorama(DJIPanoramaFolder)
+    case video(DJIVideo)
+    case series(DJISeries)
   }
 
   let kind: Kind
@@ -40,6 +44,8 @@ public struct DJIImportItem: Identifiable, Equatable, Sendable {
     switch kind {
     case .photo(let photo): photo.id
     case .panorama(let folder): "\(folder.storage):\(folder.path)"
+    case .video(let video): video.id
+    case .series(let series): series.id
     }
   }
 
@@ -47,11 +53,50 @@ public struct DJIImportItem: Identifiable, Equatable, Sendable {
     switch kind {
     case .photo(let photo): photo.stem
     case .panorama(let folder): folder.name
+    case .video(let video): video.stem
+    case .series(let series): series.name
     }
   }
 
   public var isPanorama: Bool {
     if case .panorama = kind { true } else { false }
+  }
+
+  /// The pictures of one interval or burst shoot.
+  public var isSeries: Bool { shots != nil }
+
+  /// How many pictures a shoot has.
+  public var shots: Int? {
+    if case .series(let series) = kind { series.photos.count } else { nil }
+  }
+
+  public var isVideo: Bool { seconds != nil }
+
+  /// How long a video plays.
+  public var seconds: Int? {
+    if case .video(let video) = kind { video.seconds } else { nil }
+  }
+
+  /// The size of its originals; nil for a panorama, whose drone lists none.
+  public var bytes: Int64? { listedSources.map { $0.reduce(0) { $0 + $1.bytes } } }
+
+  /// It has more than one original, and so gets a folder of its own.
+  var hasOwnFolder: Bool { isPanorama || isSeries }
+
+  /// The originals the drone's list names; nil for a panorama, whose own
+  /// folder has to be read.
+  var listedSources: [DJISource]? {
+    switch kind {
+    case .panorama: nil
+    case .series(let series):
+      series.photos.map { DJISource(path: $0.path, bytes: Int64($0.listedBytes)) }
+    case .photo, .video: cover.map { [$0] }
+    }
+  }
+
+  /// The single photos a shoot takes the place of.
+  var shotIDs: Set<ID> {
+    if case .series(let series) = kind { Set(series.photos.map(\.id)) } else { [] }
   }
 
   var hasFinishedPicture: Bool {
@@ -62,6 +107,8 @@ public struct DJIImportItem: Identifiable, Equatable, Sendable {
     switch kind {
     case .photo(let photo): photo.storage
     case .panorama(let folder): folder.storage
+    case .video(let video): video.storage
+    case .series(let series): series.lead.storage
     }
   }
 
@@ -77,11 +124,14 @@ public struct DJIImportItem: Identifiable, Equatable, Sendable {
     return (small ?? []) + (folder.first.map { [$0.path] } ?? [])
   }
 
-  /// The photo itself, or the first original of a panorama.
-  var cover: DJIPanoramaSource? {
+  /// The photo or video itself, or the first original of the others.
+  var cover: DJISource? {
     switch kind {
-    case .photo(let photo): DJIPanoramaSource(path: photo.path, bytes: Int64(photo.listedBytes))
+    case .photo(let photo): DJISource(path: photo.path, bytes: Int64(photo.listedBytes))
     case .panorama(let folder): folder.first
+    case .video(let video): DJISource(path: video.path, bytes: video.bytes)
+    case .series(let series):
+      DJISource(path: series.lead.path, bytes: Int64(series.lead.listedBytes))
     }
   }
 
@@ -96,21 +146,27 @@ public struct DJIImportItem: Identifiable, Equatable, Sendable {
         : "photo:\(photo.id):\(photo.listedBytes)"
     case .panorama(let folder):
       "panorama:\(folder.storage):\(folder.name):\(folder.first?.bytes ?? 0):\(Int(folder.fileDate?.timeIntervalSince1970 ?? 0))"
+    case .video(let video):
+      "video:\(video.id):\(video.bytes):\(Int(captured?.timeIntervalSince1970 ?? 0))"
+    case .series(let series):
+      "series:\(series.id):\(Int(captured?.timeIntervalSince1970 ?? 0))"
     }
   }
 }
 
 extension DJIPhoto {
   /// "DJI_20260309142233_0001_D" names the moment on the drone's clock.
-  var named: Date? {
-    stem.firstMatch(of: /_(20\d{12})_/).flatMap { DJIClock.moment(String($0.1)) }
-  }
+  var named: Date? { DJIClock.moment(inName: stem) }
 }
 
 /// Times on the drone's own clock, as "20260309142233" and as if in UTC.
 enum DJIClock {
   static func moment(_ digits: String) -> Date? { formatter.date(from: digits) }
   static func digits(_ moment: Date) -> String { formatter.string(from: moment) }
+
+  static func moment(inName stem: String) -> Date? {
+    stem.firstMatch(of: /_(20\d{12})_/).flatMap { moment(String($0.1)) }
+  }
 
   /// The first time written in an original's start, which is when it was taken.
   static func moment(inStartOf original: Data) -> Date? {

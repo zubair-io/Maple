@@ -33,9 +33,18 @@ extension DroneImportModel {
     let parts: [String?] = [
       place, DJICount(contents.items).text,
       session.isScanning
-        ? panoramaSearch.lowercased() : DJIDay.range(of: DJIDay.days(of: contents.items)),
+        ? (listReading ?? panoramaSearch).lowercased()
+        : DJIDay.range(of: DJIDay.days(of: contents.items)),
     ]
     return parts.compactMap { $0 }.joined(separator: " · ")
+  }
+
+  /// What the drone's list is asked for, or nil once it is done.
+  var listReading: String? {
+    let contents = session.contents
+    if contents.listReport == nil { return "Reading the list of photos and videos" }
+    return contents.hasReadPhotos && !contents.hasReadEveryFile
+      ? "Reading interval and burst photos" : nil
   }
 
   /// The drone names its panoramas in its list, or Maple looks for them.
@@ -83,9 +92,9 @@ extension DroneImportModel {
   var currentLine: String {
     guard let item = currentItem else { return "Getting ready" }
     let copying = session.copying
-    return item.isPanorama && copying.originals > 0
-      ? "Panorama \(item.name) · file \(copying.original) of \(copying.originals)"
-      : item.isPanorama ? "Panorama \(item.name)" : item.name
+    let name = item.kindName == "Photo" ? item.name : "\(item.kindName) \(item.name)"
+    return copying.originals > 1
+      ? "\(name) · file \(copying.original) of \(copying.originals)" : name
   }
 
   var stoppedDetail: String {
@@ -95,8 +104,10 @@ extension DroneImportModel {
       session.copying.copiedFiles > 0
       ? "The finished ones are safe in \(destination.name)." : nil
     let unfinished = currentItem.flatMap { item in
-      item.isPanorama && session.copying.copiedFiles > 0
-        ? "Panorama \(item.name) is not complete yet, so it is marked unfinished." : nil
+      item.isVideo
+        ? "What came of the last video is kept, and carries on from there."
+        : session.copying.originals > 1 && session.copying.copiedFiles > 0
+          ? "\(item.kindName) \(item.name) is not complete yet, so it is marked unfinished." : nil
     }
     return [reason, safe, unfinished].compactMap { $0 }.joined(separator: " ")
   }
