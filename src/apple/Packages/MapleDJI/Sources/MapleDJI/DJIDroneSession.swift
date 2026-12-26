@@ -25,7 +25,12 @@ public final class DJIDroneSession {
 
   public enum Stop: Equatable, Sendable {
     case byReader, wifiDropped, leftMaple
+    /// Carrying on found no way back to the drone.
+    case unreachable
     case failed(String)
+
+    /// For a record that names no picture.
+    var kind: String { if case .failed = self { "failed" } else { "\(self)" } }
   }
 
   /// The drone's three places to keep photos, numbered as it numbers them.
@@ -68,6 +73,8 @@ public final class DJIDroneSession {
   public struct Copying: Equatable, Sendable {
     public internal(set) var items: [DJIImportItem.ID] = []
     public internal(set) var finished: Set<DJIImportItem.ID> = []
+    /// What the drone did not send, and was left out for the rest.
+    public internal(set) var skipped: Set<DJIImportItem.ID> = []
     /// The item being copied, or the one the copy stopped in.
     public internal(set) var current: DJIImportItem.ID?
     /// The current item's original being copied, counted from 1.
@@ -118,6 +125,10 @@ public final class DJIDroneSession {
   public internal(set) var itemsToCopy: [DJIImportItem] = []
   public internal(set) var copying = Copying()
   public internal(set) var result = Result()
+  /// How the last imports ended, for the reader to pass on.
+  public internal(set) var importRecord: String?
+  /// Goes up with each picture that was read while copying.
+  public internal(set) var picturesRead = 0
   /// True while Maple itself put this device on the drone's Wi-Fi.
   public internal(set) var isOnDroneWiFi = false
   var sources: [DJIImportItem.ID: [DJISource]] = [:]
@@ -249,11 +260,35 @@ public final class DJIDroneSession {
   }
 
   func rejoin() async throws {
-    guard let credentials, let drone else { return }
     phase = .joining
-    do { try await join(credentials) } catch DJIFailure.message {
-      try await pairAndJoin(drone)
+    guard let credentials, let drone else {
+      // The reader joined the drone's Wi-Fi, and only they can do it again.
+      if try await !openList(tries: 1) { try await reachFiles(tries: 2) }
+      return
     }
+    do { return try await join(credentials) } catch  where Self.canTryAgain(error) {}
+    try Task.checkCancellation()
+    // A drone that gave up its Wi-Fi is asked for it again. Its Bluetooth is
+    // often gone the first time.
+    do { return try await pairAndJoin(drone) } catch  where Self.canTryAgain(error) {
+      guard phase != .joining else { throw error }
+    }
+    try Task.checkCancellation()
+    try await pairAndJoin(drone)
+  }
+
+  /// False for what the reader or the drone decided.
+  static func canTryAgain(_ error: any Error) -> Bool {
+    switch error as? DJIFailure {
+    case .wifiDeclined, .notApproved, .encryptedPairing: false
+    default: !(error is CancellationError)
+    }
+  }
+
+  /// The system's own words for a lost connection help nobody.
+  private static func words(for error: any Error) -> String {
+    (error as? DJIFailure)?.localizedDescription
+      ?? "The drone could not be reached. Switch it on, keep it close and close DJI Fly."
   }
 
   private func pairAndJoin(_ device: DJIDevice) async throws {
@@ -280,27 +315,31 @@ public final class DJIDroneSession {
 
   /// False when the list did not open; reading it tries again. More than one
   /// try is for a network that is not up yet.
-  private func openList(tries: Int) async throws -> Bool {
+  func openList(tries: Int) async throws -> Bool {
     for _ in 0..<tries {
       do {
         try await environment.list.open(identity: identity)
         return true
       } catch {
         try Task.checkCancellation()
-        guard error as? DJIFailure == .noAnswer else { return false }
+        // Nothing asks for the list again while importing.
+        guard error as? DJIFailure == .noAnswer || isImporting else { return false }
       }
     }
     return false
   }
 
   /// Joining reports success before the drone's network is up, or even there.
-  private func reachFiles() async throws {
-    for _ in 0..<8 {
+  func reachFiles(tries: Int = 8) async throws {
+    for _ in 0..<tries {
       if try await library.answers() { return }
       try await Task.sleep(for: .seconds(1))
     }
     leaveWiFi()
-    throw DJIFailure.message("Could not join the drone\u{2019}s Wi-Fi.")
+    throw DJIFailure.message(
+      joinsForYou
+        ? "Could not join the drone\u{2019}s Wi-Fi."
+        : "Join the drone\u{2019}s Wi-Fi in Settings first.")
   }
 
   private func failToReach(_ error: any Error) {
@@ -313,9 +352,9 @@ public final class DJIDroneSession {
     case .notApproved: phase = .notApproved
     default:
       if contents.hasReadPhotos || !contents.items.isEmpty {
-        phase = .lost(error.localizedDescription)
+        phase = .lost(Self.words(for: error))
       } else {
-        findingFailure = error.localizedDescription
+        findingFailure = Self.words(for: error)
         forgetDrone()
         phase = .finding
         environment.pairing.scan()

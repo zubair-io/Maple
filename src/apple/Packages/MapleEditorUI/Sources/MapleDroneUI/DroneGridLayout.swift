@@ -7,6 +7,7 @@ enum DroneTileState: Equatable {
   case open(isChosen: Bool, isUnfinished: Bool)
   case imported
   case waiting
+  case leftOut
   case current(fraction: Double, original: Int, of: Int)
   case finished
 
@@ -16,6 +17,7 @@ enum DroneTileState: Equatable {
     let standing: String? =
       switch self {
       case .imported: "IN MAPLE"
+      case .leftOut: "NOT COPIED"
       case .open(_, isUnfinished: true): "UNFINISHED"
       case .current(_, let original, let count) where kind != nil && count > 0:
         "\(original) OF \(count)"
@@ -35,6 +37,7 @@ enum DroneTileState: Equatable {
       (isChosen ? "Chosen" : "Not chosen") + (isUnfinished ? ", unfinished" : "")
     case .imported: "Already in Maple"
     case .waiting: "Waiting"
+    case .leftOut: "Not copied"
     case .current(_, let original, let count):
       count > 1 ? "Copying file \(original) of \(count)" : "Copying"
     case .finished: "Copied"

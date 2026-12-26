@@ -65,9 +65,8 @@ public struct DJIImportItem: Identifiable, Equatable, Sendable {
   /// The pictures of one interval or burst shoot.
   public var isSeries: Bool { shots != nil }
 
-  /// One picture of a shoot whose others are not known yet.
-  public var isPartOfShoot: Bool {
-    if case .photo(let photo) = kind { DJISeries.place(of: photo.path) != nil } else { false }
+  var isPhoto: Bool {
+    if case .photo = kind { true } else { false }
   }
 
   /// How many pictures a shoot has.

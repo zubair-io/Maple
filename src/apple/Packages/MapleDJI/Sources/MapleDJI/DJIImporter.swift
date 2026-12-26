@@ -19,26 +19,34 @@ struct DJIImportStep: Sendable {
 
 /// Copies originals into a folder on this device, one at a time.
 actor DJIImporter {
+  private let http: any DJIHTTP
   private let transfer: DJIOriginalTransfer
   private let store: DJILedgerStore
   private let parts: DJIParts
   private let files = FileManager.default
 
   init(http: any DJIHTTP, store: DJILedgerStore, parts: DJIParts) {
+    self.http = http
     transfer = DJIOriginalTransfer(http: http)
     self.store = store
     self.parts = parts
   }
 
-  /// Calls back with each item's folder and originals once all of it is here.
+  /// Calls back with each item's folder and originals once all of it is here,
+  /// or with why it was left out, so one bad file holds up nothing else. Throws
+  /// when nothing can be copied.
   func run(
     _ plans: [DJIImportPlan], into folder: URL,
     step: @escaping @Sendable (DJIImportStep) -> Void,
-    finished: @Sendable (DJIImportItem.ID, _ folder: URL, _ files: [URL]) -> Void
+    finished: @Sendable (DJIImportItem.ID, _ folder: URL, _ files: [URL]) -> Void,
+    skipped: @Sendable (DJIImportItem.ID, _ failure: DJIFailure) -> Void
   ) async throws {
     try parts.keepOnly(plans)
     var ledger = store.read()
-    for plan in plans {
+    var isAnyHere = false
+    var lastFailure: DJIFailure?
+    var skippedInARow = 0
+    items: for plan in plans {
       let key = plan.item.ledgerKey
       var entry = try resumable(ledger.items[key], for: plan, in: folder)
       ledger.items[key] = entry
@@ -60,11 +68,24 @@ actor DJIImporter {
         let receipt: DJIOriginalReceipt
         do {
           receipt = try await fetch(source, of: plan.item) { report($0, false) }
-        } catch let failure as DJIFailure where !source.isOriginal && failure != .connectionLost {
+        } catch let failure as DJIFailure
+          where !source.isOriginal && failure != .connectionLost
+          && failure != .notStored
+        {
           // The drone can leave its own panorama picture broken. The originals
           // are whole without it, and the item stays marked as unfinished.
           djiLog.error("Finished picture: \(failure.localizedDescription, privacy: .public)")
           continue
+        } catch let failure as DJIFailure where failure != .connectionLost && failure != .notStored
+        {
+          lastFailure = failure
+          skipped(plan.item.id, failure)
+          skippedInARow += 1
+          if skippedInARow == Self.mostSkippedInARow {
+            throw DJIFailure.message(
+              "The drone stopped sending files. Switch it off and on, then carry on.")
+          }
+          continue items
         }
         let name = try place(receipt, named: source.name, in: home)
         entry.files.append(
@@ -80,11 +101,59 @@ actor DJIImporter {
       let originals = entry.files.filter { file in
         plan.sources.contains { $0.name == file.source && $0.isOriginal }
       }
+      isAnyHere = true
+      skippedInARow = 0
       finished(plan.item.id, home, originals.map { home.appending(path: $0.name) })
+    }
+    if !isAnyHere, let lastFailure { throw lastFailure }
+  }
+
+  /// So many files that do not come are the drone's fault and not their own.
+  private static let mostSkippedInARow = 3
+
+  /// How large the pieces of a second try are.
+  private static let retryBytes: Int64 = 16 * 1024 * 1024
+
+  /// A file that does not come is asked for once more, in small pieces. A drone
+  /// that then still answers has a problem with this file, not with its Wi-Fi.
+  private func fetch(
+    _ source: DJISource, of item: DJIImportItem, progress: @escaping @Sendable (Int64) -> Void
+  ) async throws -> DJIOriginalReceipt {
+    do { return try await fetchOnce(source, of: item, progress: progress) } catch let failure
+      as DJIFailure where failure != .notStored
+    {
+      // All of a video arrived before it was found damaged, and it may be large.
+      if source.format.isVideo, failure != .connectionLost { throw failure }
+      djiLog.error("First try at a file: \(failure.localizedDescription, privacy: .public)")
+      try await checkConnection(source, of: item)
+    }
+    do {
+      return try await transfer.fetchInPieces(
+        source, storage: item.storage, partial: parts.url(of: source, in: item),
+        pieceBytes: Self.retryBytes, progress: progress)
+    } catch DJIFailure.connectionLost {
+      try await checkConnection(source, of: item)
+      throw DJIFailure.message("The drone stopped sending \(source.name).")
     }
   }
 
-  private func fetch(
+  private func checkConnection(_ source: DJISource, of item: DJIImportItem) async throws {
+    // A router of another Wi-Fi can have the drone's address, but only the
+    // drone knows its own folder.
+    let folder = String(
+      source.path.prefix(through: source.path.lastIndex(of: "/") ?? source.path.startIndex))
+    let url = try DJILibrary.url(path: folder, storage: item.storage)
+    let answer: HTTPURLResponse
+    do { answer = try await http.head(url) } catch DJIFailure.connectionLost {
+      try await Task.sleep(for: .seconds(1))
+      answer = try await http.head(url)
+    }
+    guard let entry = try? DJILibrary.classify(answer, path: folder, storage: item.storage),
+      entry.path == folder
+    else { throw DJIFailure.connectionLost }
+  }
+
+  private func fetchOnce(
     _ source: DJISource, of item: DJIImportItem, progress: @escaping @Sendable (Int64) -> Void
   ) async throws -> DJIOriginalReceipt {
     guard source.format.isVideo else {
@@ -92,7 +161,7 @@ actor DJIImporter {
         path: source.path, storage: item.storage, format: source.format,
         listedBytes: source.bytes, progress: progress)
     }
-    return try await transfer.fetchVideo(
+    return try await transfer.fetchInPieces(
       source, storage: item.storage, partial: parts.url(of: source, in: item), progress: progress)
   }
 

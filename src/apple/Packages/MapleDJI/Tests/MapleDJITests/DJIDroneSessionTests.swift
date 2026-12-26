@@ -10,7 +10,7 @@ final class DJIDroneSessionTests: XCTestCase {
   private var suite = ""
   let drone = DJIPretendDrone()
   let pairing = DJIPretendPairing()
-  private let wifi = DJIPretendWiFi()
+  let wifi = DJIPretendWiFi()
   let list = DJIPretendList()
   private let awake = DJIPretendAwake()
   var free: Int64 = 1_000_000_000
@@ -512,7 +512,8 @@ final class DJIDroneSessionTests: XCTestCase {
           (.read, .browsing), (.choose, .browsing), (.unlisted, .browsing),
           (.unlistedReading, .browsing), (.picked, .browsing), (.videos, .browsing),
           (.copying, .copying),
-          (.stopped, .stopped(.wifiDropped)), (.done, .done):
+          (.stopped, .stopped(.wifiDropped)), (.unreachable, .stopped(.unreachable)),
+          (.partly, .done), (.done, .done):
           true
         default: false
         }

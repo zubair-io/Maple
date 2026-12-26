@@ -46,10 +46,10 @@ actor DJIOriginalTransfer {
     }
   }
 
-  /// Fetches a video piece by piece onto what `partial` already holds, so a
+  /// Fetches a file piece by piece onto what `partial` already holds, so a
   /// lost connection costs one piece. The receipt names `partial` itself.
-  func fetchVideo(
-    _ source: DJISource, storage: Int, partial: URL,
+  func fetchInPieces(
+    _ source: DJISource, storage: Int, partial: URL, pieceBytes: Int64 = pieceBytes,
     progress: @escaping @Sendable (Int64) -> Void
   ) async throws -> DJIOriginalReceipt {
     let url = try DJIMedia.originalURL(
@@ -73,7 +73,7 @@ actor DJIOriginalTransfer {
     while held < total {
       try Task.checkCancellation()
       total = try await fetch(
-        held..<min(held + Self.pieceBytes, total), at: url, onto: partial, progress: progress)
+        held..<min(held + pieceBytes, total), at: url, onto: partial, progress: progress)
       held = try Self.size(of: partial)
       progress(held)
     }
@@ -103,13 +103,13 @@ actor DJIOriginalTransfer {
           .wholeMatch(of: /bytes (\d+)-(\d+)\/(\d+)/),
         Int64(range.1) == part.lowerBound, let last = Int64(range.2), let total = Int64(range.3),
         last == min(part.upperBound, total) - 1, received == last + 1 - part.lowerBound
-      else { throw DJIFailure.message("A part of a video arrived with the wrong size.") }
+      else { throw DJIFailure.message("A part of a file arrived with the wrong size.") }
       try Self.append(file, to: partial)
       return total
     case 200:
       // A server that does not know parts sends the whole file.
       guard received > 0, response.expectedContentLength == received else {
-        throw DJIFailure.message("A video arrived with the wrong size.")
+        throw DJIFailure.message("A file arrived with the wrong size.")
       }
       _ = try FileManager.default.replaceItemAt(partial, withItemAt: file)
       return received

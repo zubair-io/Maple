@@ -12,7 +12,7 @@ final class DJIDatalink: DJIPhotoList {
   private var connection: NWConnection?
   private var ready = false
   /// The drone has let this session in, which a socket alone does not mean.
-  private var isOpen = false
+  private(set) var isOpen = false
   private let remotePort: NWEndpoint.Port = 9003
   private var error: Error?
   private var generation = UUID()
@@ -41,6 +41,13 @@ final class DJIDatalink: DJIPhotoList {
   private var peerDeviceID: [UInt8]?
   private var peerModes: DJILinkModes?
   private var linkSwitch: DJILinkSwitch?
+  private var lastHeard: ContinuousClock.Instant?
+
+  var summary: String {
+    let heard = lastHeard.map { "\(Int((ContinuousClock.now - $0) / .seconds(1))) s ago" }
+    return "drone last heard \(heard ?? "never"), \(peerModes?.summary ?? "links unknown")"
+  }
+
   private var identityReportID: UInt16?
   private var identityReportAccepted = false
 
@@ -284,6 +291,7 @@ final class DJIDatalink: DJIPhotoList {
     peerDeviceID = nil
     peerModes = nil
     linkSwitch = nil
+    lastHeard = nil
     identityReportID = nil
     identityReportAccepted = false
   }
@@ -313,6 +321,7 @@ final class DJIDatalink: DJIPhotoList {
     else { return }
     let type = packet[6]
     trace.receive(packet: packet)
+    lastHeard = .now
     if type == 0 {
       handshakeReceived = true
       return

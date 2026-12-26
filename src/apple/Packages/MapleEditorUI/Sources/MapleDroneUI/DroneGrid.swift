@@ -139,6 +139,8 @@ struct DroneTile: View {
   private struct Request: Equatable {
     let id: DJIImportItem.ID
     let canRead: Bool
+    /// More may be known now.
+    let picturesRead: Int
   }
 
   private var isOpen: Bool {
@@ -161,7 +163,11 @@ struct DroneTile: View {
     }
     .buttonStyle(.plain)
     .allowsHitTesting(isOpen)
-    .task(id: Request(id: item.id, canRead: model.session.phase == .browsing)) {
+    .task(
+      id: Request(
+        id: item.id, canRead: model.session.phase == .browsing,
+        picturesRead: model.session.picturesRead)
+    ) {
       guard picture == nil else { return }
       picture = await model.picture(of: item)
     }
@@ -209,7 +215,7 @@ struct DroneTile: View {
       Rectangle().fill(MuiTokens.active)
         .frame(height: 3)
         .scaleEffect(x: min(max(fraction, 0), 1), anchor: .leading)
-    case .imported, .waiting: EmptyView()
+    case .imported, .waiting, .leftOut: EmptyView()
     }
   }
 

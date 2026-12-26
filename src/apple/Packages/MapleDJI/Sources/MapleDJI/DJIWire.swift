@@ -12,6 +12,8 @@ enum DJIFailure: LocalizedError, Equatable {
   case timedOut
   case wifiDeclined
   case connectionLost
+  /// This device could not write the copy.
+  case notStored
   /// Nothing answered where the drone lists its photos.
   case noAnswer
   case noStorage
@@ -25,6 +27,7 @@ enum DJIFailure: LocalizedError, Equatable {
     case .timedOut: "The drone did not answer over Bluetooth. Hold it close and try again."
     case .wifiDeclined: "Maple needs the drone\u{2019}s Wi-Fi to read its photos."
     case .connectionLost: "The drone\u{2019}s Wi-Fi dropped."
+    case .notStored: "This device could not store the copy. Check how much room is left."
     case .noAnswer: "The drone did not answer over Wi-Fi. Close DJI Fly and try again."
     case .noStorage:
       "Nothing to read here. The drone has no card in this slot, or it has no photos."

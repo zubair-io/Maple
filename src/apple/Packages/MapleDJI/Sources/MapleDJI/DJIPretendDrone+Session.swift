@@ -62,7 +62,10 @@
     var problem: DJIListReport?
     var onOpen: () throws -> Void = {}
     var onRead: () -> Void = {}
-    func open(identity: String) async throws { try onOpen() }
+    func open(identity: String) async throws {
+      try onOpen()
+      isOpen = true
+    }
     func files(storage: Int, mode: DJIListMode, identity: String) async throws -> DJIPhotoListing {
       if mode == .everyFile {
         try await beforeEveryFile()
@@ -77,7 +80,9 @@
         panoramas: storage == DJIDroneSession.Storage.internal.rawValue ? panoramas : [],
         report: problem ?? DJIListReport(["Reason: none"], isWhole: true))
     }
-    func stop() {}
+    private(set) var isOpen = false
+    var summary: String { "drone last heard 0 s ago" }
+    func stop() { isOpen = false }
   }
 
   @MainActor
@@ -91,7 +96,7 @@
     /// A moment of an import, for the design audit to hold still.
     public enum PretendScene: String, CaseIterable, Sendable {
       case find, approve, wifi, read, manual, choose, unlisted,
-        unlistedReading, videos, picked, copying, stopped, done
+        unlistedReading, videos, picked, copying, stopped, unreachable, partly, done
     }
 
     /// A session brought to `scene` with a drone that is not there. Copies go
@@ -122,7 +127,8 @@
       case .read: drone.behaviour.holdsScanAfter = 2
       case .unlistedReading: drone.behaviour.holdsScanAfter = 3200
       case .copying: drone.behaviour.holdsAfter = 9
-      case .stopped: drone.behaviour.dropsAfter = 9
+      case .stopped, .unreachable: drone.behaviour.dropsAfter = 9
+      case .partly: drone.behaviour.broken = [list.photos[0].path]
       default: break
       }
       let suite = "drone.pretend"
@@ -155,7 +161,8 @@
         }
         session.markOldestDay()
         return session
-      case .choose, .unlisted, .videos, .picked, .copying, .stopped, .done: break
+      case .choose, .unlisted, .videos, .picked, .copying, .stopped, .unreachable, .partly, .done:
+        break
       }
       try await session.reaches { $0.contents.isRead }
       session.markOldestDay()
@@ -174,6 +181,12 @@
         case .stopped, .done: true
         default: false
         }
+      }
+      drone.behaviour.isGone = false
+      if scene == .unreachable {
+        wifi.refusals = .max
+        pairing.failure = .timedOut
+        await session.carryOn(into: folder)?.value
       }
       return session
     }

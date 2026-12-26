@@ -123,10 +123,10 @@
       model.session.contents.isReadingEveryFile = true
       XCTAssertEqual(model.bar?.canImport, false)
       XCTAssertEqual(model.listReading, "Reading interval and burst photos")
-      XCTAssertEqual(model.bar?.size, "Reading the rest of a shoot")
+      XCTAssertEqual(model.bar?.size, "Reading the rest of the photos")
 
       model.session.stopReading()
-      XCTAssertEqual(model.bar?.size, "Reading stopped before the rest of a shoot")
+      XCTAssertEqual(model.bar?.size, "Reading stopped before all photos were listed")
       XCTAssertEqual(model.bar?.canImport, false)
 
       model.open(.microSD)
@@ -139,7 +139,7 @@
               originalPath: "DCIM/DJI_001/DJI_20260309150000_0001_D.DNG")), captured: nil)
       ]
       model.session.contents.hasReadEveryFile = true
-      XCTAssertEqual(model.bar?.size, "Open Internal to read the rest of a shoot")
+      XCTAssertEqual(model.bar?.size, "Open Internal to read the rest of its photos")
       XCTAssertEqual(model.bar?.canImport, false)
       XCTAssertNil(model.session.importChosen(into: folder))
     }
@@ -167,6 +167,24 @@
       XCTAssertLessThan(left, model.session.chosenSize.bytes)
       let bar = try XCTUnwrap(model.bar)
       XCTAssertTrue(bar.size.hasPrefix(DroneImportModel.size(left)), bar.size)
+    }
+
+    func testAnImportThatEndedEarlySaysHowToGoOn() async throws {
+      let unreachable = try await model(.unreachable)
+      XCTAssertEqual(unreachable.meta, "Maple could not reach the drone")
+      XCTAssertTrue(
+        unreachable.stoppedDetail.hasPrefix("Switch the drone on"), unreachable.stoppedDetail)
+      XCTAssertNotNil(unreachable.leftLine)
+
+      let partly = try await model(.partly)
+      XCTAssertEqual(partly.meta, "Import ended early")
+      let chosen = partly.session.itemsToCopy.count
+      XCTAssertEqual(
+        partly.leftLine, "1 of the \(chosen) you chose could not be copied. Carry on tries again.")
+      XCTAssertEqual(partly.shown.count { partly.tile(for: $0) == .leftOut }, 1)
+      XCTAssertTrue(partly.leave(), "it can still be carried on")
+      let done = try await model(.done)
+      XCTAssertNil(done.leftLine)
     }
 
     func testLeavingKeepsACopyThatCanStillGoOn() async throws {

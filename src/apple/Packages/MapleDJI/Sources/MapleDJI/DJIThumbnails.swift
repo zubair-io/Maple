@@ -43,6 +43,24 @@ actor DJIThumbnails {
     return nil
   }
 
+  /// Takes the picture out of an original that was copied, for an item the
+  /// drone gave none of.
+  func readCopy(_ file: URL, of item: DJIImportItem) {
+    guard kept[item.id] == nil else { return }
+    var place = 0..<Int64(Self.readLength)
+    if case .video(let video) = item.kind {
+      guard let picture = video.picture else { return }
+      place = picture
+    }
+    guard let handle = try? FileHandle(forReadingFrom: file) else { return }
+    defer { try? handle.close() }
+    try? handle.seek(toOffset: UInt64(place.lowerBound))
+    guard let bytes = try? handle.read(upToCount: place.count),
+      let picture = JPEGWalk.largestPicture(in: bytes)
+    else { return }
+    _ = keep(picture, for: item.id)
+  }
+
   /// The drone's list tells where a video holds its own picture.
   private func picture(in video: DJIVideo) async throws -> Data? {
     guard let place = video.picture else { return nil }

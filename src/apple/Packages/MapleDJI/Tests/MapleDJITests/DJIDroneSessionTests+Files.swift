@@ -135,7 +135,7 @@ extension DJIDroneSessionTests {
     second.find()
     second.connect(to: pairing.device)
     try await until("the photos") { second.contents.hasReadPhotos }
-    second.setChosen(second.contents.items.filter(\.isPartOfShoot), to: true)
+    second.setChosen(second.contents.items.filter { $0.name.hasSuffix("_001") }, to: true)
     XCTAssertEqual(second.chosen.count, 1)
     mayGoOn = true
     try await until("everything read") { second.contents.hasReadEveryFile }
@@ -195,18 +195,18 @@ extension DJIDroneSessionTests {
     list.shotsProblem = DJIListReport(["Reason: refused"])
     let session = session()
     try await browse(session)
-    session.setChosen(session.contents.items.filter(\.isPartOfShoot), to: true)
+    session.setChosen(session.contents.items.filter { $0.name.hasSuffix("_001") }, to: true)
     XCTAssertEqual(session.chosen.count, 1)
-    XCTAssertNil(session.storageWithUnreadShoot)
+    XCTAssertNil(session.storageWithUnreadPhotos)
 
     list.photos = []
     list.problem = DJIListReport(["Reason: lost"])
     session.tryAgain()
-    XCTAssertEqual(session.storageWithUnreadShoot, .internal)
+    XCTAssertEqual(session.storageWithUnreadPhotos, .internal)
     try await until("the retry failed") {
       session.contents.photoProblem != nil && !session.isScanning
     }
     XCTAssertEqual(session.chosen.count, 1)
-    XCTAssertNil(session.storageWithUnreadShoot)
+    XCTAssertNil(session.storageWithUnreadPhotos)
   }
 }
