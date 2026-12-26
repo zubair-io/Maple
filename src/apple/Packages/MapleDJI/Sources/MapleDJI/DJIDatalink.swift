@@ -39,6 +39,8 @@ final class DJIDatalink: DJIPhotoList {
   private var modernRegistrationAnswered = false
   private var localDeviceID: [UInt8] = []
   private var peerDeviceID: [UInt8]?
+  private var peerModes: DJILinkModes?
+  private var linkSwitch: DJILinkSwitch?
   private var identityReportID: UInt16?
   private var identityReportAccepted = false
 
@@ -124,7 +126,41 @@ final class DJIDatalink: DJIPhotoList {
     try await wait(seconds: 6) { self.modernRegistrationAnswered }
     log("Answered peer-addressed WLM registration; catalogue access must still be verified.")
     try await Task.sleep(for: .milliseconds(200))
+    try await moveFilesToWiFi()
     isOpen = true
+  }
+
+  /// A drone that does not say it moved is asked for its list all the same, as
+  /// only the list tells whether it can answer.
+  private func moveFilesToWiFi() async throws {
+    guard let peerDeviceID, let modes = peerModes else { return }
+    guard !modes.filesUseWiFi else {
+      log("The drone sends its files over Wi-Fi: \(modes.summary).")
+      return
+    }
+    log("Asking the drone to send its files over Wi-Fi: \(modes.summary).")
+    linkSwitch = DJILinkSwitch(localID: localDeviceID, peerID: peerDeviceID)
+    for _ in 0..<5 {
+      dumlSequence &+= 1
+      guard let message = linkSwitch?.message(modes: modes, sequence: dumlSequence) else { break }
+      sendTunnel(message)
+      let stage = linkSwitch?.stage
+      let deadline = ContinuousClock.now.advanced(by: .seconds(1))
+      while linkSwitch?.stage == stage && ContinuousClock.now < deadline {
+        if let error { throw error }
+        try await Task.sleep(for: .milliseconds(50))
+      }
+    }
+    let settled = ContinuousClock.now.advanced(by: .seconds(2))
+    while linkSwitch?.stage == .done, peerModes?.filesUseWiFi != true,
+      ContinuousClock.now < settled
+    {
+      if let error { throw error }
+      try await Task.sleep(for: .milliseconds(50))
+    }
+    log(
+      "The change to Wi-Fi: \(linkSwitch.map { "\($0.stage)" } ?? "none"), now \(peerModes?.summary ?? "unknown")."
+    )
   }
 
   private func catalogue(cursor: UInt32) async throws -> DJICatalogue {
@@ -228,6 +264,8 @@ final class DJIDatalink: DJIPhotoList {
     modernRegistrationAnswered = false
     localDeviceID = []
     peerDeviceID = nil
+    peerModes = nil
+    linkSwitch = nil
     identityReportID = nil
     identityReportAccepted = false
   }
@@ -286,7 +324,11 @@ final class DJIDatalink: DJIPhotoList {
             )
           }
           peerDeviceID = peerID
+          let modes = DJILinkModes(beacon: frame)
+          if let modes, modes != peerModes { log("The drone's beacon: \(modes.summary).") }
+          peerModes = modes
         }
+        if let answer = linkSwitch?.accept(frame) { sendTunnel(answer) }
         if let peerDeviceID,
           let reply = DJIWLM.registrationReply(
             to: frame, localID: localDeviceID, peerID: peerDeviceID)

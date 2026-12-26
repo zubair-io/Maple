@@ -23,6 +23,7 @@ final class DJIWLMTests: XCTestCase {
     XCTAssertEqual(first.u32(39), 0x1234_5678)
     XCTAssertEqual(first.u32(43), 0x3456_789a)
     XCTAssertEqual(first.u16(49), 0xabcd)
+    XCTAssertEqual(Array(first[51..<55]), [0, 0, 1, 0])
     let next = try DJIWLM.identityBeacon(
       identity: identity, counter: 2, uptimeMilliseconds: 1000, session: 0xbcde)
     XCTAssertEqual(Array(first[..<39]), Array(next[..<39]))

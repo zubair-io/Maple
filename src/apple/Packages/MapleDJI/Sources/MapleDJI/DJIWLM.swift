@@ -61,6 +61,7 @@ enum DJIWLM {
     payload.replaceSubrange(39..<43, with: [UInt8].le32(counter))
     payload.replaceSubrange(43..<47, with: [UInt8].le32(uptimeMilliseconds))
     payload.replaceSubrange(49..<51, with: [UInt8].le16(session))
+    payload[53] = 1  // This phone takes files over Wi-Fi.
     return payload
   }
 
