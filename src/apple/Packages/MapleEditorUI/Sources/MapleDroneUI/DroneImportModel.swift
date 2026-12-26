@@ -11,8 +11,6 @@ public final class DroneImportModel {
   public let session: DJIDroneSession
   public internal(set) var destination: DroneImportDestination
   let hooks: DroneImportHooks
-  /// The reader chose to see the photos rather than wait for the panoramas.
-  private(set) var skipsReading = false
   private(set) var freeBytes: Int64?
   private(set) var originalsHere = DJIOriginalsHere()
   @ObservationIgnored private var laidOut: (key: DroneGridLayout.Key, rows: [DroneGridRow])?
@@ -50,22 +48,9 @@ public final class DroneImportModel {
     session.find()
   }
 
-  func skipReading() { skipsReading = true }
-
-  func tryAgain() {
-    skipsReading = false
-    session.tryAgain()
-  }
-
-  func open(_ storage: DJIDroneSession.Storage) {
-    skipsReading = false
-    session.open(storage)
-  }
-
-  func importMore() {
-    skipsReading = false
-    session.reconnect()
-  }
+  func tryAgain() { session.tryAgain() }
+  func open(_ storage: DJIDroneSession.Storage) { session.open(storage) }
+  func importMore() { session.reconnect() }
 
   func importChosen() { copy { session.importChosen(into: $0) } }
   func carryOn() { copy { session.carryOn(into: $0) } }

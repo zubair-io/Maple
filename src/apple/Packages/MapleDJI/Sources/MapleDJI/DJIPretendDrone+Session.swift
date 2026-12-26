@@ -53,6 +53,7 @@
   @MainActor
   final class DJIPretendList: DJIPhotoList {
     var photos: [DJIPhoto] = []
+    var panoramas: [DJIListedPanorama] = []
     var problem: DJIListReport?
     var onOpen: () throws -> Void = {}
     var onRead: () -> Void = {}
@@ -61,6 +62,7 @@
       onRead()
       return DJIPhotoListing(
         photos: photos.filter { $0.storage == storage },
+        panoramas: storage == DJIDroneSession.Storage.internal.rawValue ? panoramas : [],
         report: problem ?? DJIListReport(["Reason: none"], isWhole: true))
     }
     func stop() {}
@@ -90,16 +92,19 @@
       let wifi = DJIPretendWiFi()
       let list = DJIPretendList()
       list.photos = drone.addHoliday()
+      list.panoramas = DJIPretendDrone.holidayPanoramas
       pairing.asksForApproval = scene == .approve
       pairing.waitsForApproval = scene == .approve
       pairing.failure = scene == .manual ? .encryptedPairing : nil
       if scene == .unlisted || scene == .unlistedReading {
         list.photos = []
+        list.panoramas = []
         list.problem = DJIListReport(["Reason: No complete media list arrived."])
       }
       wifi.neverJoins = scene == .wifi
       switch scene {
-      case .read, .unlistedReading: drone.behaviour.holdsScanAfter = 3200
+      case .read: drone.behaviour.holdsScanAfter = 2
+      case .unlistedReading: drone.behaviour.holdsScanAfter = 3200
       case .copying: drone.behaviour.holdsAfter = 9
       case .stopped: drone.behaviour.dropsAfter = 9
       default: break
@@ -128,7 +133,9 @@
         try await session.reaches { $0.phase == .joinYourself }
         return session
       case .read, .unlistedReading:
-        try await session.reaches { $0.contents.scan.checked >= 4000 }
+        try await session.reaches {
+          $0.contents.scan.checked >= (scene == .read ? 2 : 4000)
+        }
         session.markOldestDay()
         return session
       case .choose, .unlisted, .picked, .copying, .stopped, .done: break
@@ -206,6 +213,18 @@
         return DJIPhoto(
           id: 0x4001_0000 | UInt32(number), listedBytes: UInt32(photoBytes), originalPath: path)
       }
+    }
+
+    /// The drone's list names the newest by its picture, the others by where
+    /// their originals are.
+    fileprivate static var holidayPanoramas: [DJIListedPanorama] {
+      let picture = DJIPhoto(
+        id: 0x4001_01b5, listedBytes: 63_400_000,
+        originalPath: "DCIM/DJI_001/DJI_20260309142600_0437_D.JPG", format: .jpeg)
+      return [DJIListedPanorama(finished: picture)]
+        + ["0412", "0398"].compactMap {
+          DJIListedPanorama(original: "DCIM/PANORAMA/001_\($0)/PANO_0001")
+        }
     }
 
     private static func moment(_ digits: String) -> Date {

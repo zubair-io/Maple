@@ -162,4 +162,64 @@ final class DJICompositeManifestTests: XCTestCase {
     record[16] = 4
     XCTAssertTrue(try DJICompositeManifest.photos(bytes: record, count: 1).isEmpty)
   }
+
+  /// A panorama the drone made no picture of. What is not text, and not needed
+  /// to read it, is zeroed.
+  private static let unfinishedPanorama: [UInt8] =
+    [0, 0, 0, 0] + .le32(6_000_000) + .le32(0x4004_0030) + [0, 0, 0, 0, 0x1d, 0xdf, 0x19, 6]
+    + [0, 0, 0, 0, 0, 0x1a, 38, 0, 0, 0, 1] + Array("DCIM/PANORAMA/000_0000/PANO_0000".utf8)
+    + [UInt8](repeating: 0, count: 100) + [0x0d, 25] + Array("DJI_00000000000000_0000_D".utf8)
+    + [0]
+
+  func testAPanoramaWithNoFinishedPictureIsReadAsOne() throws {
+    let photo = [UInt8].hex(try fixture().recordHex)
+    let page = try DJICompositeManifest.catalogue(
+      bytes: photo + Self.unfinishedPanorama, count: 2)
+    XCTAssertEqual(page.unreadCount, 0)
+    XCTAssertEqual(page.photos.count, 1)
+    XCTAssertEqual(page.panoramas.map(\.folder), ["DCIM/PANORAMA/000_0000/"])
+    XCTAssertNil(page.panoramas.first?.finished)
+    XCTAssertTrue(page.handles.contains(0x4004_0030), "its number counts for the next page")
+  }
+
+  func testAFinishedPictureNamesItsPanorama() throws {
+    var record = [UInt8].hex(try fixture().recordHex)
+    record[16] = 4
+    record.replaceSubrange(245..<248, with: Array("JPG".utf8))
+    let page = try DJICompositeManifest.catalogue(bytes: record, count: 1)
+    let camera = page.panoramas.first?.finished?.path.split(separator: "/")[1].suffix(3)
+    XCTAssertEqual(
+      page.panoramas.map(\.folder), ["DCIM/PANORAMA/\(try XCTUnwrap(camera))_0001/"])
+    let renamed = DJIListedPanorama(
+      finished: DJIPhoto(id: 1, listedBytes: 1, originalPath: "DCIM/Lake/a.JPG", format: .jpeg))
+    XCTAssertNil(renamed.folder)
+  }
+
+  func testAFinishedPictureWithNoKnownPlaceIsStillAPicture() throws {
+    var record = [UInt8].hex(try fixture().recordHex)
+    record[16] = 4
+    record.replaceSubrange(245..<248, with: Array("JPG".utf8))
+    let text = Array("DJI_20000101000000".utf8)
+    for start in record.indices.dropLast(text.count)
+    where Array(record[start..<(start + text.count)]) == text {
+      record.replaceSubrange(start..<(start + 4), with: Array("DJX_".utf8))
+    }
+    let page = try DJICompositeManifest.catalogue(bytes: record, count: 1)
+    XCTAssertEqual(page.photos.count, 1)
+    XCTAssertEqual(page.panoramas.map(\.folder), [nil], "so the folders are searched as well")
+  }
+
+  func testAVideoThatCannotBeReadIsNoMissingPhoto() throws {
+    let photo = [UInt8].hex(try fixture().recordHex)
+    var video = photo
+    video[16] = 3
+    video[219] = 0x58
+    let page = try DJICompositeManifest.catalogue(bytes: photo + video, count: 2)
+    XCTAssertEqual(page.unreadCount, 0)
+    XCTAssertNil(page.unreadSample)
+    XCTAssertEqual(page.handles.count, 1)
+    video.replaceSubrange(8..<12, with: [UInt8].le32(0x4004_0002))
+    let next = try DJICompositeManifest.catalogue(bytes: photo + video, count: 2)
+    XCTAssertEqual(next.handles.min(), 0x4004_0002, "the next page starts after it")
+  }
 }

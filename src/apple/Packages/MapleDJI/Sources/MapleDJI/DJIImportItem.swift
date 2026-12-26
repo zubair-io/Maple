@@ -54,6 +54,10 @@ public struct DJIImportItem: Identifiable, Equatable, Sendable {
     if case .panorama = kind { true } else { false }
   }
 
+  var hasFinishedPicture: Bool {
+    if case .panorama(let folder) = kind { folder.finished != nil } else { false }
+  }
+
   var storage: Int {
     switch kind {
     case .photo(let photo): photo.storage

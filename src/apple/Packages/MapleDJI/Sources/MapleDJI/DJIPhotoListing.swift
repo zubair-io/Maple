@@ -3,8 +3,21 @@ import Foundation
 /// The drone's own list of photos, and what went wrong if it is not whole.
 struct DJIPhotoListing: Sendable {
   let photos: [DJIPhoto]
+  var panoramas: [DJIListedPanorama] = []
   var report = DJIListReport([], isWhole: true)
   var problem: DJIListReport? { report.isWhole ? nil : report }
+
+  /// Each panorama's folder and the picture the drone made of it.
+  var panoramaPlaces: [String: DJIPhoto?] {
+    Dictionary(
+      panoramas.compactMap { panorama in panorama.folder.map { ($0, panorama.finished) } }
+    ) { $0 ?? $1 }
+  }
+
+  /// Whether no panorama can be missing from `panoramaPlaces`.
+  var placesEveryPanorama: Bool {
+    report.isWhole && !panoramas.isEmpty && panoramas.allSatisfy { $0.folder != nil }
+  }
 
   /// How often a page is asked for. It is sent as many packets, and one lost
   /// on the way loses it.
@@ -26,10 +39,10 @@ struct DJIPhotoListing: Sendable {
     var kinds: [String: Int] = [:]
     func listing(_ reason: String, isWhole: Bool = false) -> DJIPhotoListing {
       let place =
-        "Storage \(storage), page \(number), photos read \(walk.photos.count), records unread \(unreadCount)"
+        "Storage \(storage), page \(number), photos read \(walk.photos.count), panoramas \(walk.panoramas.count), records unread \(unreadCount)"
       let sample = unreadSample.map { "Unread record: \(DJIListReport.masked(record: $0))" }
       return DJIPhotoListing(
-        photos: walk.photos,
+        photos: walk.photos, panoramas: walk.panoramas,
         report: DJIListReport(
           [
             "Reason: \(reason)", place,

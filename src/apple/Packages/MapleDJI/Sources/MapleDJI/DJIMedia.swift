@@ -29,8 +29,32 @@ struct DJIPhoto: Identifiable, Equatable, Sendable {
   }
 }
 
+/// A panorama as the drone's list names it. The list does not tell how many
+/// originals it has, only where they are.
+struct DJIListedPanorama: Equatable, Sendable {
+  /// "DCIM/PANORAMA/001_0437/", or nil when the finished picture's name does
+  /// not tell.
+  let folder: String?
+  /// The picture the drone made of the originals, if it made one.
+  var finished: DJIPhoto?
+
+  /// A finished picture carries its panorama's camera folder and number.
+  init(finished: DJIPhoto) {
+    self.finished = finished
+    folder = finished.path.wholeMatch(of: /DCIM\/DJI_(\d{3})\/DJI_\d{14}_(\d{4})_.*/)
+      .map { "DCIM/PANORAMA/\($0.1)_\($0.2)/" }
+  }
+
+  /// Nil unless `path` lies in a panorama's own folder.
+  init?(original path: String) {
+    guard let match = path.firstMatch(of: /^DCIM\/PANORAMA\/[^\/]+\//) else { return nil }
+    folder = String(match.0)
+  }
+}
+
 struct DJICatalogue {
   let photos: [DJIPhoto]
+  var panoramas: [DJIListedPanorama] = []
   var recordCount = 0
   // Pagination follows all records, including videos and panoramas.
   var handles: Set<UInt32> = []
@@ -178,6 +202,7 @@ struct DJICatalogueWalk {
   private var pages = 0
   private var handles: Set<UInt32> = []
   private var originals: [String: DJIPhoto] = [:]
+  private(set) var panoramas: [DJIListedPanorama] = []
   var photos: [DJIPhoto] { originals.values.sorted { $0.path > $1.path } }
 
   init(storage: Int) {
@@ -189,6 +214,7 @@ struct DJICatalogueWalk {
     let fresh = page.handles.subtracting(handles)
     handles.formUnion(page.handles)
     for photo in page.photos { originals[photo.id] = photo }
+    panoramas += page.panoramas.filter { !panoramas.contains($0) }
     // APK uses no new cache additions + a short response as its positive-count
     // terminal condition. A short page containing fresh records is not the end.
     if page.recordCount == 0 || (fresh.isEmpty && page.recordCount < 45) { return true }
