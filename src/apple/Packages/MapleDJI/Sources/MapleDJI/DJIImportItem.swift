@@ -74,7 +74,7 @@ public struct DJIImportItem: Identifiable, Equatable, Sendable {
         ? "photo:\(photo.id):\(photo.listedBytes):\(Int(captured?.timeIntervalSince1970 ?? 0))"
         : "photo:\(photo.id):\(photo.listedBytes)"
     case .panorama(let folder):
-      "panorama:\(folder.name):\(folder.first?.bytes ?? 0):\(Int(folder.fileDate?.timeIntervalSince1970 ?? 0))"
+      "panorama:\(folder.storage):\(folder.name):\(folder.first?.bytes ?? 0):\(Int(folder.fileDate?.timeIntervalSince1970 ?? 0))"
     }
   }
 }
