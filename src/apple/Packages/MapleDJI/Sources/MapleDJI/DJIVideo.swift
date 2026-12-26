@@ -15,10 +15,6 @@ struct DJIVideo: Identifiable, Equatable, Sendable {
   var storage: Int { Int(handle >> 30) }
   var stem: String { path.fileStem }
   var named: Date? { DJIClock.moment(inName: stem) }
-
-  /// The picture lies inside the file, so a size it does not fit in is one
-  /// that ran over.
-  var isMeasured: Bool { picture.map { $0.upperBound <= bytes } ?? false }
 }
 
 /// The pictures of one interval or burst shoot, which share a number:

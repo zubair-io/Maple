@@ -31,7 +31,7 @@ extension DJIDroneSession {
   @discardableResult
   public func importChosen(into folder: URL) -> Task<Void, Never>? {
     let items = chosen
-    guard phase == .browsing, !items.isEmpty else { return nil }
+    guard phase == .browsing, !items.isEmpty, storageWithUnreadShoot == nil else { return nil }
     result = Result()
     itemsToCopy = Self.newestFirst(items)
     copying = Copying(items: items.map(\.id))

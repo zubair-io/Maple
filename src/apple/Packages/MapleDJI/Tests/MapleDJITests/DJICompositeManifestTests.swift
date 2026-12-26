@@ -241,7 +241,6 @@ final class DJICompositeManifestTests: XCTestCase {
     XCTAssertEqual(video.seconds, 55)
     XCTAssertEqual(video.bytes, 629_423_109)
     XCTAssertEqual(video.picture, 0x2558_6887..<(0x2558_6887 + 0x27d99))
-    XCTAssertTrue(video.isMeasured)
     XCTAssertEqual(page.kinds, ["1:3.MP4": 1])
   }
 
@@ -250,13 +249,5 @@ final class DJICompositeManifestTests: XCTestCase {
     record.replaceSubrange(84..<88, with: [UInt8].le32(0xffff_fff0))
     let odd = try DJICompositeManifest.catalogue(bytes: record, count: 1)
     XCTAssertNil(odd.videos.first?.picture)
-    XCTAssertEqual(odd.videos.first?.isMeasured, false)
-  }
-
-  func testAVideoOver4GBDoesNotPassForMeasured() throws {
-    var record = Self.video
-    record.replaceSubrange(4..<8, with: [UInt8].le32(1_000))
-    let page = try DJICompositeManifest.catalogue(bytes: record, count: 1)
-    XCTAssertEqual(page.videos.first?.isMeasured, false)
   }
 }

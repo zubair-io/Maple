@@ -97,7 +97,7 @@ actor DJILibrary {
     } else {
       let photos = try await photoItems(of: list, storage: storage, clock: clock)
       // Measuring videos can take a while, and the connection can go in it.
-      if !photos.isEmpty, list.videos.contains(where: { !$0.isMeasured }) {
+      if !photos.isEmpty, !list.videos.isEmpty {
         found(.photos(photos, list.report))
       }
       let videos = try await videoItems(of: list, storage: storage, clock: clock)

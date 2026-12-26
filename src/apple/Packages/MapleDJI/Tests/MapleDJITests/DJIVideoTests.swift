@@ -110,17 +110,21 @@ final class DJIVideoTests: XCTestCase {
   func testAVideoTooLongForTheListIsMeasuredOnTheDrone() async throws {
     let long: Int64 = 5_000_000_000
     drone.add(path, .init(head: Data(), bytes: long, date: .now))
-    let video = DJIVideo(
-      handle: 0x4001_0001, path: path, bytes: Int64(UInt32(truncatingIfNeeded: long)), seconds: 600,
-      picture: 4_999_000_000..<4_999_100_000)
-    let events = DJILibrary(http: drone).discover(
-      storage: 1, photos: { DJIPhotoListing(photos: [], videos: [video]) })
-    for try await event in events {
-      guard case .photos(let items, _) = event else { continue }
-      XCTAssertEqual(items.map(\.bytes), [long])
-      XCTAssertEqual(items.first?.seconds, 600)
-      return
+    // A picture near the start fits in the listed size too.
+    for picture in [4_999_000_000..<4_999_100_000, 4_000..<9_000] as [Range<Int64>] {
+      let video = DJIVideo(
+        handle: 0x4001_0001, path: path, bytes: Int64(UInt32(truncatingIfNeeded: long)),
+        seconds: 600, picture: picture)
+      let events = DJILibrary(http: drone).discover(
+        storage: 1, photos: { DJIPhotoListing(photos: [], videos: [video]) })
+      var listed: [DJIImportItem] = []
+      for try await event in events {
+        guard case .photos(let items, _) = event else { continue }
+        listed = items
+        break
+      }
+      XCTAssertEqual(listed.map(\.bytes), [long])
+      XCTAssertEqual(listed.first?.seconds, 600)
     }
-    XCTFail("the video was not listed")
   }
 }
