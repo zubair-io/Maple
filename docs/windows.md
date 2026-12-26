@@ -72,22 +72,25 @@ The stable `Windows result` check is required on `main`. It requires both archit
 
 ## Microsoft Store
 
-The Store build is an MSIX package of the same `Maple.exe`, one per architecture, bundled into one `.msixbundle` (#6724). Everything for it lives in `src/desktop/packaging/msix`: the manifest (`AppxManifest.xml`), the icons, `build-msix.ps1` (fills in the identity and version, builds the resource index with `makepri`, packs with `makeappx`) and `bundle-msix.ps1`. Both need the Windows SDK. The package is not signed: the Store signs what it publishes. Its version is the product's `X.Y.Z` with a `.0` revision, which the Store requires.
+The Store signs one `.msixbundle` containing both native architectures. The manifest, artwork and Windows SDK packaging scripts live under `src/desktop/packaging/msix`. The package identity is `53436HelixTen.MapleRawPhotoEditor`, published by Helix Ten as **Maple: Raw Photo Editor** (Store ID `9P1D8BCHZR93`).
 
-`release.yml` adds two jobs:
+### What ships
 
-- `windows-store-package` packs both unsigned builds from `windows-build` and bundles them as the `windows-store-bundle` artifact. It holds no secrets. A tag run uses the tag's version; a manual dry run uses the version in `src/maple/package.json`.
-- `windows-store-submit` sends that bundle to Partner Center with the Microsoft Store Developer CLI (`msstore publish --replacePackages`). It runs only for a stable release tag, in the `microsoft-store` environment, and only once `MSSTORE_PRODUCT_ID` is set. With `MSSTORE_FLIGHT_ID` set it submits to that package flight, which only the flight's testers receive; without it, it submits to the product's own submission. The Store then certifies the submission, which can take from hours to a few days.
+- Each push to `main` queues a Windows beta in `release.yml`, including merges that only change other platforms. Both native builds run the desktop tests and verify the executable architecture. The app shows the version from `src/maple/package.json` with a `-beta.<run number>` suffix. Only the **Maple Windows Beta** package flight can receive this build.
+- A stable `vX.Y.Z` tag targets the product submission. The optional `MSSTORE_FLIGHT_ID` overrides the destination for stable tags only. Keep it unset for normal releases. Store visibility follows the product's settings in Partner Center.
+- A manual run with empty inputs produces a bundle without submitting. Pull requests and prerelease tags never submit. The Windows installer signing, Mac archive and GitHub release jobs do not run on a push to `main`.
 
-### Testing before launch
+The build and bundle jobs have no Store credentials. The `windows-store-bundle` artifact contains the exact file used by the submission job. To keep stable and beta packages in increasing order even when the app version stays the same, both use the release workflow run number. Run 42 becomes `1.0.42.0`, and run 65536 becomes `1.1.0.0`. The last component is reserved for the Store. Rerunning a workflow retains its number. Start a fresh run for a new package.
 
-Package flights need a published submission first, so the first test round uses the listing itself: set its visibility to **Private audience** (Partner Center, Pricing and availability), which hides it from the Store and offers it only to the people in a known user group, through the listing's direct link. Once the app is public, set `MSSTORE_FLIGHT_ID` so that release builds reach only the flight group's testers, and publish to everyone from Partner Center.
+### First publication
 
-### One-time setup in Partner Center
+1. In Partner Center, create the **Maple Windows Beta** known user group with the testers' personal Microsoft accounts. In the first submission, set **Pricing and availability → Visibility → Private audience** to that group. Save its numeric group ID in the repository Actions variable `MSSTORE_BETA_GROUP_ID`.
+2. Upload the bundle from a fresh run to the first submission. Complete the listing, properties, age rating, pricing and submission options, then submit for certification. Leave `MSSTORE_PRODUCT_ID` unset until the private submission is published. Microsoft requires this first submission before [package flights](https://learn.microsoft.com/en-us/windows/apps/publish/package-flights) are available.
+3. Link the publisher's Entra tenant in Partner Center and give the CI application the Manager role. Allow only the `main` branch and `v*` tags in the GitHub `microsoft-store` environment. Store `MSSTORE_TENANT_ID`, `MSSTORE_CLIENT_ID`, `MSSTORE_CLIENT_SECRET` and `MSSTORE_SELLER_ID` there as secrets. Renew the client secret before it expires.
+4. Once the private submission is published, set the repository Actions variable `MSSTORE_PRODUCT_ID` to `9P1D8BCHZR93`. The next push to `main` creates the first beta flight if there are no flights yet. Later runs look up the flight by its exact name and group. No beta flight ID needs to be copied to GitHub.
 
-1. **Reserve the name.** Apps and games, New product, MSIX or PWA app, reserve "Maple".
-2. **Note the identity.** Product management, Product identity shows `Package/Identity/Name`, `Package/Identity/Publisher` and `Package/Properties/PublisherDisplayName`. They are public and set in `windows-store-package` in `release.yml`: Maple is the product "Maple: Raw Photo Editor" (Store ID `9P1D8BCHZR93`), identity `53436HelixTen.MapleRawPhotoEditor`, publisher "Helix Ten".
-3. **Make a tester group.** Customers, Known user groups (also offered when you make a flight): add the testers' Microsoft account email addresses.
-4. **Make the first submission by hand.** The submission API cannot create an app's first submission. Run a release, or a manual `release.yml` dry run, download the `windows-store-bundle` artifact, and upload it in a new submission with the listing, age rating, pricing, and visibility set to Private audience for the tester group. Choose the version with care: the Store takes each package version once, so a bundle from a dry run carries the version the next release tag will have.
-5. **Connect CI.** Account settings, User management, Microsoft Entra applications: add a new application with the Manager role (the account needs to be linked to a Microsoft Entra tenant first) and create a key. Save as secrets of a GitHub environment named `microsoft-store`: `MSSTORE_TENANT_ID`, `MSSTORE_CLIENT_ID`, `MSSTORE_CLIENT_SECRET`, and `MSSTORE_SELLER_ID` (Account settings, Legal info, Developer, Seller ID). Keys expire: renew the secret before the date Partner Center shows.
-6. **Turn on submissions.** Save the Store ID (Product identity, for example `9N...`) as the variable `MSSTORE_PRODUCT_ID`. From the next stable release tag on, CI submits. After launch, make a package flight for the tester group and save its ID as `MSSTORE_FLIGHT_ID` (`msstore flights list <product id>` prints it).
+Testers install Maple from the private Store listing with the account in the group. The Store delivers certified updates through its usual update mechanism. Add or remove testers in the known user group. Keep testers out of higher-ranked flights that would take precedence.
+
+### If a submission stops
+
+The submit job serializes writes and checks the destination before calling `msstore publish --replacePackages`. A missing or ambiguous flight, an unexpected audience, an existing draft or a failed submission stops the upload. Check Partner Center before retrying. CI waits up to two hours for an earlier flight submission to clear. If that times out, rerun the failed submit job after certification finishes, provided a newer build has not already shipped. Removing `MSSTORE_BETA_GROUP_ID` pauses beta submissions. Removing `MSSTORE_PRODUCT_ID` pauses all Store uploads.

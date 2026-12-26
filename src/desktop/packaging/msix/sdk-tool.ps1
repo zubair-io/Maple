@@ -8,7 +8,7 @@ function Get-SdkTool([string] $Name) {
     $tool.FullName
 }
 
-# A Store package version: the product's X.Y.Z with the revision the Store requires to be 0.
+# The release workflow supplies the three-part Store build number. The Store owns revision.
 function ConvertTo-PackageVersion([string] $Version) {
     if ($Version -notmatch '^(\d+)\.(\d+)\.(\d+)$') { throw "Package version must be X.Y.Z, got '$Version'." }
     foreach ($part in $Version.Split('.')) {

@@ -264,7 +264,7 @@ class WorkflowTests(unittest.TestCase):
             jobs["publish-release"]["needs"], ["windows-app", "mac-recovery"]
         )
 
-    def test_store_bundle_holds_no_secrets_and_only_stable_tags_submit(self):
+    def test_store_build_and_submission_are_isolated(self):
         jobs = workflow("release")["jobs"]
         package = jobs["windows-store-package"]
         submit = jobs["windows-store-submit"]
@@ -273,8 +273,9 @@ class WorkflowTests(unittest.TestCase):
         self.assertNotIn("environment", package)
         self.assertEqual(submit["needs"], ["windows-store-package"])
         self.assertEqual(submit["environment"], "microsoft-store")
-        for clause in ("github.ref_type == 'tag'", "!contains(github.ref_name, '-')"):
-            self.assertIn(clause, submit["if"])
+        self.assertNotIn("secrets.", str(jobs["windows-build"]))
+        self.assertNotIn("environment", jobs["windows-build"])
+        self.assertEqual(submit["permissions"], {"contents": "read"})
         self.assertNotIn("windows-store-submit", jobs["publish-release"]["needs"])
 
     def test_selection_outputs_reach_callers(self):
