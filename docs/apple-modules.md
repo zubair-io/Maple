@@ -139,7 +139,7 @@ library.environment(
     selectedFolderAccessory: { folder, depth in AnyView(PagesList(folder: folder, depth: depth)) }))
 ```
 
-- **`folderHeader`** is drawn above the grid's content while a local folder is on screen, in `BrowseGrid` and in the phone's `LibraryGrid`. With a header, a local folder with no photos and no folders shows the header, not the empty state. Maple's own strip of sub-folders still follows it, unless the next slot says otherwise.
+- **`folderHeader`** is drawn above the grid's content while a local folder is on screen, in `BrowseGrid` and in the phone's `LibraryGrid`. With a header, a local folder with no photos and no folders shows the header, not the empty state. Maple's own strip of sub-folders still follows it, unless the next slot says otherwise. The experimental Rust grid draws it too, inside its own scroller, so it scrolls with the photos; it is handed the environment around the grid and may change height at any time.
 - **`hidesSubfolders`** is asked for the local folder on screen. Returning `true` leaves out the grid's own strip of sub-folders, for an app that draws them itself in its header (covers for a folder that holds only folders, say).
 - **`gridContainer`** wraps the whole grid, so the app can put a panel beside or over it.
 - **`onOpenAsset`** is asked on a photo tap before the grid opens it. Returning `true` means the app handled the tap. The photo is selected either way.

@@ -187,6 +187,7 @@ public struct BrowseGrid: View {
   /// Thumbnail provider for normal (local) mode.
   @State var localProvider = ThumbnailProvider.local()
   @AppStorage(RustGridPreference.defaultsKey) private var useRustGrid = false
+  @State private var rustGridPlace = RustGridPlace()
 
   /// Drives the selective-paste sheet (#944) — a toggle per
   /// `AdjustmentGroup`, presented from the selection bar's "Paste
@@ -254,6 +255,9 @@ public struct BrowseGrid: View {
     let visibleAssets = header == nil ? filtered : vm.arrangedOrder(filtered, sessions: sessions)
     let visibleIDs = Set(visibleAssets.map(\.id))
     let head = activeHeader
+    let drawsRustGrid =
+      RustGridPreference.drawsGrid(enabled: useRustGrid, in: vm)
+      && !queryHidesAll(visibleAssets) && !listsRows
     let actions = vm.isSelecting ? selectionActions(shown: visibleAssets, all: filtered) : nil
     return VStack(spacing: 0) {
       if head == nil {
@@ -267,16 +271,16 @@ public struct BrowseGrid: View {
         // loaded at all.
         ScrollViewReader { proxy in
           Group {
-            // Photos pages in as cells appear; the Rust grid has no such
-            // callback yet, so a Photos library keeps the SwiftUI grid.
-            if useRustGrid && !(vm.currentSource is PhotoKitSource)
-              && !queryHidesAll(visibleAssets) && !listsRows
-            {
+            if drawsRustGrid {
               rustGrid(visibleAssets: visibleAssets)
-                .padding(.bottom, vm.isSelecting ? SelectionBar.clearance : 0)
             } else {
               scrollGrid(
-                visibleAssets: visibleAssets, sectionAssets: filtered, visibleIDs: visibleIDs)
+                visibleAssets: visibleAssets, sectionAssets: filtered, visibleIDs: visibleIDs
+              )
+              .task {
+                await Task.yield()
+                if let id = rustGridPlace.takeTopPhoto() { proxy.scrollTo(id, anchor: .top) }
+              }
             }
           }
           .background(MapleTokens.bg)
@@ -390,7 +394,7 @@ public struct BrowseGrid: View {
       onPasteAdjustments: clipboard != nil
         ? { pasteAdjustments() } : nil,
       movesByRow: listsRows,
-      movesByLine: head != nil && vm.arrangesGrid && !listsRows && !useRustGrid,
+      movesByLine: head != nil && vm.arrangesGrid && !listsRows && !drawsRustGrid,
       onOpenSelected: { vm.selectedVisibleAsset(sessions: sessions).map(openRow) }
     )
   }
@@ -482,8 +486,14 @@ public struct BrowseGrid: View {
       if !hostSlots.hostOpens(asset) { onOpenEditor?(asset) }
     }
     // The same folders, in the same order, as the SwiftUI grid's tiles.
-    let folders =
-      (!vm.isSelecting || isPhone) && hostSlots.showsSubfolders(in: vm) ? vm.subfolders : []
+    let folders = hostSlots.showsSubfolders(in: vm) ? vm.subfolders : []
+    let hostHeader =
+      hostSlots.headerFolder(in: vm) == nil
+      ? nil
+      : AnyView(
+        VStack(alignment: .leading, spacing: 0) { hostSlots.header(in: vm) }
+          .padding(.top, 8)
+          .padding(.horizontal, header?.style.margin ?? 8))
     #if os(macOS)
       return RustPhotoGrid(
         folders: folders,
@@ -491,6 +501,9 @@ public struct BrowseGrid: View {
         source: vm.currentSource,
         selectedID: vm.selectedID,
         provider: localProvider,
+        header: hostHeader,
+        listing: vm.listingGeneration,
+        place: rustGridPlace,
         onSelect: { asset in vm.selectedID = asset.id },
         onOpen: open,
         onOpenFolder: { url in onNavigateFolder?(url) }
@@ -503,11 +516,14 @@ public struct BrowseGrid: View {
         source: vm.currentSource,
         selectedID: vm.selectedID,
         provider: localProvider,
+        header: hostHeader,
+        listing: vm.listingGeneration,
+        place: rustGridPlace,
         onOpen: { asset, frame in
           guard let phone else { return open(asset) }
           tapPhoneTile(asset, frame: frame, phone: phone)
         },
-        onOpenFolder: { url in if !vm.isSelecting { onNavigateFolder?(url) } }
+        onOpenFolder: { url in onNavigateFolder?(url) }
       )
     #endif
   }

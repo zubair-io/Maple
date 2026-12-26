@@ -57,6 +57,7 @@
     /// Local-only thumbnail provider.
     @State private var provider = ThumbnailProvider.local()
     @AppStorage(RustGridPreference.defaultsKey) private var useRustGrid = false
+    @State private var rustGridPlace = RustGridPlace()
 
     /// Persisted column tier. Read through `columns` so a stale value from
     /// an older tier list can never produce an unknown layout.
@@ -136,22 +137,16 @@
         // empty ScrollView, i.e. nothing.
         if isEmpty {
           BrowseEmptyState(vm: vm, onGrantPhotosAccess: onGrantPhotosAccess)
-        } else if useRustGrid && !(vm.currentSource is PhotoKitSource) {
-          // The shared Rust grid (#6604): photos only, a tap opens. Photos
-          // libraries keep the SwiftUI grid, which pages them in. The filter
-          // bar stays: its task is what loads the filter metadata.
+        } else if RustGridPreference.drawsGrid(enabled: useRustGrid, in: vm) {
+          // The shared Rust grid (#6604): photos only, a tap opens. The filter
+          // bar stays: its task is what loads the filter metadata. It scrolls
+          // away under a host's header, as in the SwiftUI grid.
+          let hasHeader = hostSlots.headerFolder(in: vm) != nil
           VStack(spacing: 0) {
-            if !vm.assets.isEmpty, let onReadGridFilterMetadata {
-              GridFilterBar(
-                vm: vm, readMetadata: onReadGridFilterMetadata,
-                matchingCount: visibleAssets.count
-              )
-              .padding(.vertical, 8)
-            }
+            if !hasHeader { filterBar(matchingCount: visibleAssets.count) }
             RustPhotoGrid(
-              // The same folders, in the same order, as the SwiftUI grid's
-              // tiles; none while selecting, so a tap can't navigate away.
-              folders: hostSlots.showsSubfolders(in: vm) && !vm.isSelecting ? vm.subfolders : [],
+              // The same folders, in the same order, as the SwiftUI grid's tiles.
+              folders: hostSlots.showsSubfolders(in: vm) ? vm.subfolders : [],
               foldersReversed: true,
               assets: visibleAssets,
               spacing: RustGridSpacing(
@@ -160,6 +155,15 @@
               source: vm.currentSource,
               selectedID: vm.selectedID,
               provider: provider,
+              header: hasHeader
+                ? AnyView(
+                  VStack(alignment: .leading, spacing: 0) {
+                    hostSlots.header(in: vm)
+                    filterBar(matchingCount: visibleAssets.count)
+                  }
+                  .padding([.top, .horizontal], LibraryGridZoom.spacing)) : nil,
+              listing: vm.listingGeneration,
+              place: rustGridPlace,
               onOpen: { asset, frame in
                 vm.selectedID = asset.id
                 if !hostSlots.hostOpens(asset) { onOpenEditor(asset, frame) }
@@ -190,18 +194,20 @@
       .background(MapleTokens.bg.ignoresSafeArea())
     }
 
+    @ViewBuilder
+    private func filterBar(matchingCount: Int) -> some View {
+      if !vm.assets.isEmpty, let onReadGridFilterMetadata {
+        GridFilterBar(vm: vm, readMetadata: onReadGridFilterMetadata, matchingCount: matchingCount)
+          .padding(.vertical, 8)
+      }
+    }
+
     private func grid(visibleAssets: [AssetRef]) -> some View {
       ScrollViewReader { proxy in
         ScrollView {
           VStack(alignment: .leading, spacing: 0) {
             hostSlots.header(in: vm)
-            if !vm.assets.isEmpty, let onReadGridFilterMetadata {
-              GridFilterBar(
-                vm: vm, readMetadata: onReadGridFilterMetadata,
-                matchingCount: visibleAssets.count
-              )
-              .padding(.vertical, 8)
-            }
+            filterBar(matchingCount: visibleAssets.count)
             // Sub-folders first (Finder-style) in their own tile section
             // above the images (#3099) — the same `FolderTile` the desktop
             // BrowseGrid renders. Order stays reversed per #782 so the
@@ -271,6 +277,10 @@
           // grid is covered, so this is invisible) so the pop's zoom
           // has a live tile to land on. Minimal scroll, no animation.
           proxy.scrollTo(newID, anchor: nil)
+        }
+        .task {
+          await Task.yield()
+          if let id = rustGridPlace.takeTopPhoto() { proxy.scrollTo(id, anchor: .top) }
         }
       }
     }
