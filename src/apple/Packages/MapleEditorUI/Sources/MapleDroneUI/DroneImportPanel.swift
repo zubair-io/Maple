@@ -4,7 +4,7 @@ import MapleTheme
 import MapleUI
 import SwiftUI
 
-/// The drone as a panel: its name, the way to it, and then its photos browsed
+/// The drone itself: its name, the way to it, and then its photos browsed
 /// like a folder.
 struct DroneImportPanel: View {
   let model: DroneImportModel
@@ -17,6 +17,8 @@ struct DroneImportPanel: View {
     isPhone || width < BrowseHead.narrow
       ? BrowseHeaderModel.Style.phone.margin : BrowseHead.margin
   }
+
+  private var topInset: CGFloat { TransitTokens.space[isPhone ? 2 : 3] }
 
   /// Whether the photos are on screen, or only the way to them.
   private var showsPhotos: Bool {
@@ -32,6 +34,12 @@ struct DroneImportPanel: View {
     }
     .scrollBounceBehavior(.basedOnSize)
     .background(MuiTokens.bg)
+    .overlay(alignment: .topTrailing) {
+      DroneCloseButton(action: model.hooks.onClose)
+        .padding(.top, topInset)
+        .padding(.trailing, margin - DroneCloseButton.inset)
+        .accessibilitySortPriority(1)
+    }
     .safeAreaInset(edge: .bottom, spacing: 0) {
       if let bar = model.bar {
         DroneImportBar(model: model, bar: bar, isWide: width >= BrowseHead.narrow)
@@ -95,6 +103,7 @@ struct DroneImportPanel: View {
           .minimumScaleFactor(0.6)
           .accessibilityAddTraits(.isHeader)
           .accessibilityIdentifier("drone-title")
+          .padding(.trailing, TransitTokens.target)
         Text(model.meta)
           .font(MuiTokens.transitFont(TransitTokens.Typography.callout))
           .foregroundStyle(MuiTokens.textMuted)
@@ -115,7 +124,28 @@ struct DroneImportPanel: View {
         DroneRouteLine(current: stop)
       }
     }
-    .padding(.top, TransitTokens.space[isPhone ? 2 : 3])
+    .padding(.top, topInset)
+  }
+}
+
+/// Stays put while the photos scroll under it.
+private struct DroneCloseButton: View {
+  let action: () -> Void
+  private static let disc = TransitTokens.space[5] + TransitTokens.space[0]
+  /// The disc stands this far inside its touch target.
+  static let inset = (TransitTokens.target - disc) / 2
+
+  var body: some View {
+    Button(action: action) {
+      MuiIcon(name: "close", size: .sm, color: MuiTokens.textMain)
+        .frame(width: Self.disc, height: Self.disc)
+        .background { Circle().fill(MuiTokens.surfaceHover) }
+        .frame(width: TransitTokens.target, height: TransitTokens.target)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel("Close")
+    .accessibilityIdentifier("drone-close")
   }
 }
 

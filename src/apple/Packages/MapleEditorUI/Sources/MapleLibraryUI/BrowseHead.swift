@@ -10,7 +10,6 @@ import SwiftUI
 package struct BrowseHead: View {
   let model: BrowseHeaderModel
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-  @Environment(\.browseGround) private var ground
   let vm: BrowseViewModel
   let sessions: [AssetRef.ID: EditSession]
   let shown: [AssetRef]
@@ -67,7 +66,7 @@ package struct BrowseHead: View {
     .padding(.top, stacks || isShort ? TransitTokens.space[2] : Self.topInset)
     .padding(.bottom, TransitTokens.space[stacks || isShort ? 1 : 3])
     .frame(maxWidth: .infinity, alignment: .leading)
-    .background(ground)
+    .background(MuiTokens.bg)
     .modifier(
       NewFolderPrompt(
         isPresented: $namesNewFolder, folder: vm.currentFolderURL, onCreate: model.onNewFolder)

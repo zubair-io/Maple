@@ -1,4 +1,4 @@
-// Opens the drone beside the folder it was asked for from, and puts what it
+// Opens the drone over the folder it was asked for from, and puts what it
 // brings into the library.
 
 import MapleCore
@@ -9,13 +9,11 @@ import SwiftUI
   import MapleDJI
   import MapleDroneUI
 
-  /// The drone panel. It outlives being closed only while it is still copying,
+  /// The drone screen. It outlives being closed only while it is still copying,
   /// or holds a copy that can be carried on.
   struct DronePanelState {
     var model: DroneImportModel?
     var isOpen = false
-    /// The sidebar made room for the panel and comes back after it.
-    var restoresSidebar = false
     /// Gives access to the source the import copies into, which may not be the
     /// one that is open by the time it ends.
     var rootBookmark: Data?
@@ -50,14 +48,6 @@ extension AppShell {
     #endif
   }
 
-  var isDronePanelOpen: Bool {
-    #if os(iOS)
-      dronePanel.isOpen
-    #else
-      false
-    #endif
-  }
-
   /// Listing a folder again replaces its photos, so an open or selected one
   /// would be lost.
   var isHoldingPhotos: Bool {
@@ -87,11 +77,7 @@ extension AppShell {
       if MapleShellKind.current == .phoneTab {
         libraryPath = LibraryDestination.folderEntries(in: libraryPath) + [.drone(model)]
       } else {
-        dronePanel.restoresSidebar = columnVisibility != .detailOnly
-        withAnimation {
-          columnVisibility = .detailOnly
-          dronePanel.isOpen = true
-        }
+        withAnimation { dronePanel.isOpen = true }
       }
     }
 
@@ -114,7 +100,7 @@ extension AppShell {
       return PhoneFolderLocation.samePath(path, folder.path)
     }
 
-    /// The source was switched under the phone's drone screen.
+    /// Takes the drone off the phone's stack, back to the folder under it.
     func dropPhoneDrone() {
       guard LibraryDestination.hasDrone(in: libraryPath) else { return }
       libraryPath = LibraryDestination.folderEntries(in: libraryPath)
@@ -137,10 +123,7 @@ extension AppShell {
 
     func closeDronePanel() {
       guard dronePanel.isOpen else { return }
-      withAnimation {
-        dronePanel.isOpen = false
-        if dronePanel.restoresSidebar { columnVisibility = .all }
-      }
+      withAnimation { dronePanel.isOpen = false }
       dronePanelClosed()
     }
 
@@ -151,6 +134,9 @@ extension AppShell {
     private var droneImportHooks: DroneImportHooks {
       DroneImportHooks(
         onImported: { _, destination in droneOriginalsLanded(in: destination.folder) },
+        onClose: {
+          if MapleShellKind.current == .phoneTab { dropPhoneDrone() } else { closeDronePanel() }
+        },
         onOpenFolder: { folder in leaveDronePanel(for: folder) },
         onShow: { destination in showDroneOriginals(in: destination.folder) },
         onChangeDestination: { chooseDroneDestination() },

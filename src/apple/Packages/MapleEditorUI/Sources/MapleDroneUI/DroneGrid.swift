@@ -33,6 +33,7 @@ struct DroneGridLine: View {
           }
         }
       }
+      .frame(height: row.hasMore ? row.height : nil, alignment: .top)
       .padding(.top, hasGutter && row.day != nil ? TransitTokens.space[4] : 0)
       .frame(maxWidth: .infinity, alignment: .leading)
     }
@@ -52,6 +53,7 @@ private struct DroneDayLabel: View {
       DroneDayLink(model: model, day: day)
     }
     .padding(.trailing, TransitTokens.space[2])
+    .fixedSize(horizontal: false, vertical: true)
     .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
   }
 }

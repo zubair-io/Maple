@@ -25,8 +25,8 @@
         session: try await DJIDroneSession.pretend(scene, into: folder),
         destination: DroneImportDestination(name: "Aerials", folder: folder, scope: folder),
         hooks: DroneImportHooks(
-          onImported: { result, _ in self.landed.append(result) }, onOpenFolder: { _ in },
-          onShow: { _ in },
+          onImported: { result, _ in self.landed.append(result) }, onClose: {},
+          onOpenFolder: { _ in }, onShow: { _ in },
           onStitch: { _, _ in }))
     }
 
@@ -112,6 +112,48 @@
           XCTAssertLessThanOrEqual(total, width + 0.5)
         }
       }
+    }
+
+    private func panoramaRows(_ count: Int, width: CGFloat) -> [DroneGridRow] {
+      let items = (1...count).map { number in
+        DJIImportItem(
+          kind: .panorama(
+            DJIPanoramaFolder(
+              storage: 1, path: "DCIM/PANORAMA/001_000\(number)/", first: nil, fileDate: nil)),
+          captured: Date(timeIntervalSince1970: 1_773_066_150))
+      }
+      return DroneGridLayout.rows(for: .init(items: items, width: width, isPhone: true))
+        .filter { !$0.tiles.isEmpty }
+    }
+
+    func testADaysLastPanoramasAreAsWideAsTheOnesOverThem() throws {
+      let gap = DroneGridLayout.gap(isPhone: true)
+      let gutter = DroneGridLayout.gutter
+      for width in stride(from: 330.0, through: 1300, by: 7) {
+        let perRow = try XCTUnwrap(panoramaRows(9, width: width).first).tiles.count
+        let grid = DroneGridLayout.hasGutter(width: width) ? width - gutter : width
+        guard perRow * 2 <= 9 else { continue }
+        for rows in [panoramaRows(perRow * 2, width: width), panoramaRows(perRow, width: width)] {
+          for row in rows {
+            let total = row.tiles.map(\.width).reduce(0, +) + gap * CGFloat(row.tiles.count - 1)
+            XCTAssertEqual(total, grid, accuracy: 0.01, "\(rows.count) rows at \(width)")
+          }
+        }
+        let short = panoramaRows(perRow + 1, width: width)
+        if perRow > 1, short.count == 2 {
+          XCTAssertEqual(short[0].height, short[1].height, accuracy: 0.01)
+        }
+      }
+    }
+
+    func testAListThatCannotBeReadCanBePassedOn() async throws {
+      let model = try await model(.unlisted)
+      XCTAssertTrue(model.session.contents.photosUnavailable)
+      XCTAssertEqual(model.shown.count, 3)
+      let problem = try XCTUnwrap(model.session.contents.photoProblem)
+      let report = DroneImportModel.report(of: problem)
+      XCTAssertTrue(report.hasPrefix("Maple build "), report)
+      XCTAssertTrue(report.hasSuffix(problem.details), report)
     }
 
     func testPanoramasOpenOneAfterAnotherUntilOneIsLeftUnfinished() {

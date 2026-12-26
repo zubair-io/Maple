@@ -30,7 +30,7 @@ Four local packages under `src/apple/Packages`, in the order they depend on each
 | `MapleCanvasUI`  | The image canvas and what the editor and library both show around it                                               | `MapleTheme`, `MapleUI`, `MapleRender`, `MapleSourcePhotos`           |
 | `MapleEditorUI`  | The editor: the editor screen and every view it is built from                                                      | `MapleTheme`, `MapleCanvasUI`, `MapleUI`, `MapleRender`               |
 | `MapleLibraryUI` | The library: sources tree, browse grid, detail and info panel, preview, batch and file-operation sheets, export UI | `MapleTheme`, `MapleCanvasUI`, `MapleUI`, `MapleLibrary`              |
-| `MapleDroneUI`   | The drone import's panel, beside the folder it copies into                                                         | `MapleTheme`, `MapleLibraryUI`, `MapleUI`, `MapleLibrary`, `MapleDJI` |
+| `MapleDroneUI`   | The drone import's screen, over the folder it copies into                                                          | `MapleTheme`, `MapleLibraryUI`, `MapleUI`, `MapleLibrary`, `MapleDJI` |
 
 **The drone engine, `MapleDJI`.** Finds a drone, joins its Wi-Fi and copies its originals into a folder it is given. It imports nothing of ours and has no UI. iPhone and iPad only.
 

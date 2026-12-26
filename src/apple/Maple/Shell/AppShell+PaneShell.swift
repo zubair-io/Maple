@@ -243,7 +243,7 @@ extension AppShell {
       var noAnim = Transaction()
       noAnim.disablesAnimations = true
       withTransaction(noAnim) {
-        columnVisibility = imageOpen || isDronePanelOpen ? .detailOnly : .all
+        columnVisibility = imageOpen ? .detailOnly : .all
         if newMode == .editing { editorDetailVisible = false }
       }
     }

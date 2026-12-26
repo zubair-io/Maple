@@ -117,11 +117,9 @@ import MapleLibraryUI
 
     private func drone(_ model: DroneImportModel) -> some View {
       let folder = LibraryDestination.folderLevels(in: libraryPath).last
-      return DroneImportPanels(
+      return DroneImportScreen(
         model: model, header: header(folder), isPhone: true, trail: activeBrowseVM.folderTrail
-      ) {
-        libraryScreen(folder: folder)
-      }
+      )
       .toolbar(.hidden, for: .navigationBar)
     }
 
