@@ -79,16 +79,30 @@ extension DJIDroneSessionTests {
       [])
   }
 
-  func testAVideoNeedsRoomForItselfAndOnePiece() {
+  func testAVideoNeedsRoomForItselfAndOnePiece() throws {
     let video = addVideo(bytes: pieces * 10)
     let item = DJIImportItem(kind: .video(video), captured: nil)
     let wanted = [(item: item, sources: item.listedSources ?? [])]
-    func shortage(_ folder: Int64, _ parts: Int64) -> Int64? {
-      DJIRoom(folder: folder, parts: parts).shortage(for: wanted, besides: DJIOriginalsHere())
+    var here = DJIOriginalsHere()
+    func shortage(_ folder: Int64, _ parts: Int64, isOneDisk: Bool = true) -> Int64? {
+      DJIRoom(folder: folder, parts: parts, isOneDisk: isOneDisk)
+        .shortage(for: wanted, besides: here)
     }
     XCTAssertNil(shortage(pieces * 11, pieces * 11))
     XCTAssertEqual(shortage(pieces * 11 - 1, .max), pieces * 11)
     XCTAssertEqual(shortage(.max, pieces * 10), pieces * 11, "it waits on another disk")
+
+    let kept = DJIParts(folder: root.appending(path: "kept"), drone: "a")
+    let source = try XCTUnwrap(item.cover)
+    try kept.keepOnly([])
+    XCTAssertTrue(
+      FileManager.default.createFile(atPath: kept.url(of: source, in: item).path, contents: nil))
+    let file = try FileHandle(forWritingTo: kept.url(of: source, in: item))
+    try file.truncate(atOffset: UInt64(pieces * 9))
+    try file.close()
+    here.parts = kept
+    XCTAssertNil(shortage(pieces * 2, pieces * 2))
+    XCTAssertEqual(shortage(pieces * 2, pieces * 2, isOneDisk: false), pieces * 11)
   }
 
   func testAShootTakesThePlaceOfItsFirstPictureAndStaysChosen() async throws {
