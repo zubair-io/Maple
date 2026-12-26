@@ -125,7 +125,7 @@ extension DroneImportModel {
     guard !chosen.isEmpty else {
       return isReading ? nil : Bar(count: nil, size: "", isShort: false, canImport: false)
     }
-    let (bytes, unmeasured) = session.chosenSize
+    let (bytes, unmeasured) = session.chosenSize(besides: originalsHere)
     let isShort = freeBytes.map { $0 < bytes } ?? false
     let needed = [
       bytes > 0 || unmeasured == 0 ? Self.size(bytes) : nil,

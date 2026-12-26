@@ -123,16 +123,15 @@ extension DJIDroneSession {
 
   /// The size of what is chosen, and how many panoramas are still being
   /// measured and so are not in it.
-  public var chosenSize: (bytes: Int64, unmeasured: Int) {
+  public var chosenSize: (bytes: Int64, unmeasured: Int) { chosenSize(besides: DJIOriginalsHere()) }
+
+  /// The same, without what an earlier attempt already copied.
+  public func chosenSize(besides here: DJIOriginalsHere) -> (bytes: Int64, unmeasured: Int) {
     chosen.reduce(into: (0, 0)) { total, item in
-      switch item.kind {
-      case .photo(let photo): total.0 += Int64(photo.listedBytes)
-      case .panorama:
-        if let sources = sources[item.id] {
-          total.0 += sources.reduce(0) { $0 + $1.bytes }
-        } else {
-          total.1 += 1
-        }
+      if let sources = sources[item.id] ?? (item.isPanorama ? nil : item.cover.map { [$0] }) {
+        total.0 += here.bytesMissing(of: item, sources: sources)
+      } else {
+        total.1 += 1
       }
     }
   }

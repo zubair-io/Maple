@@ -46,7 +46,8 @@ struct DroneImportPanel: View {
       height = $0.height
     }
     .task { model.start() }
-    .onChange(of: session.phase) { _, _ in
+    .onChange(of: session.phase) { _, phase in
+      if phase == .browsing { model.measureRoom() }
       AccessibilityNotification.Announcement("\(model.title). \(model.meta)").post()
     }
     .accessibilityElement(children: .contain)

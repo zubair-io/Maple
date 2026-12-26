@@ -14,6 +14,7 @@ public final class DroneImportModel {
   /// The reader chose to see the photos rather than wait for the panoramas.
   private(set) var skipsReading = false
   private(set) var freeBytes: Int64?
+  private(set) var originalsHere = DJIOriginalsHere()
   @ObservationIgnored private var laidOut: (key: DroneGridLayout.Key, rows: [DroneGridRow])?
   @ObservationIgnored private let pictures = NSCache<NSString, CGImage>()
 
@@ -76,8 +77,11 @@ public final class DroneImportModel {
     }
   }
 
-  private func measureRoom() {
-    freeBytes = destination.withAccess { session.freeBytes(at: destination.folder) }
+  func measureRoom() {
+    destination.withAccess {
+      freeBytes = session.freeBytes(at: destination.folder)
+      originalsHere = session.originalsHere(in: destination.folder)
+    }
   }
 
   /// Two drones name their folders alike.
