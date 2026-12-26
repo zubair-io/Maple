@@ -3,8 +3,8 @@
 # last folder browsable (grid published) in under 1 s from process start.
 #
 # Runs a copy of the given Release build: extensions, launch agents and the
-# provisioning profile removed, bundle id app.justmaple.aperture.perfaudit, ad-hoc
-# signed, and launched with CFFIXED_USER_HOME pointing into the run's temp folder, so
+# provisioning profile removed, bundle id app.justmaple.aperture.perfaudit, signed
+# again (tools/apple/mac-signing-identity.sh), and launched with CFFIXED_USER_HOME pointing into the run's temp folder, so
 # its caches and Application Support files are private to the run. Preferences still go
 # through the system under the copy's own bundle id, which is deleted afterwards; any
 # other file newer than the run under ~/Library is listed (never deleted) so residue is
@@ -84,7 +84,8 @@ cat >"$work/entitlements.plist" <<'PLIST'
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict><key>com.apple.security.get-task-allow</key><true/></dict></plist>
 PLIST
-codesign --force --deep --sign - --entitlements "$work/entitlements.plist" "$app"
+identity=$("$repo/tools/apple/mac-signing-identity.sh")
+codesign --force --deep --timestamp=none --sign "$identity" --entitlements "$work/entitlements.plist" "$app"
 
 folder=$work/folder
 mkdir -p "$folder/.maple/thumbs"
@@ -119,7 +120,7 @@ defaults.synchronize()
 SWIFT
 swiftc -O -o "$work/seed" "$work/seed.swift"
 # A security-scoped bookmark only resolves in a process with the same signing identifier.
-codesign --force --sign - --identifier "$bundle_id" "$work/seed"
+codesign --force --timestamp=none --sign "$identity" --identifier "$bundle_id" "$work/seed"
 "$work/seed" "$folder" "$bundle_id"
 echo "app: $built_app; folder: $photos clones of ${#sources[@]} fixtures"
 

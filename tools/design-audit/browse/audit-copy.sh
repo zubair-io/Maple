@@ -3,7 +3,7 @@
 #
 #   audit-copy.sh <built Maple.app> <destination dir>
 #
-# The copy gets its own bundle identifier and an ad hoc signature without the
+# The copy gets its own bundle identifier and a signature without the
 # sandbox, so its preferences, recent folders and caches never touch the
 # Maple the person uses every day (which shares the Debug build's identifier
 # and container).
@@ -11,6 +11,7 @@ set -euo pipefail
 
 SRC=$1
 DEST=$2
+IDENTITY=$("$(dirname "$0")/../../apple/mac-signing-identity.sh")
 APP="$DEST/Maple Design Audit.app"
 rm -rf "$APP"
 mkdir -p "$DEST"
@@ -33,7 +34,7 @@ cat >"$ENT" <<'PLIST'
 </dict></plist>
 PLIST
 find "$APP/Contents/Frameworks" -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' \) \
-	-exec codesign --force --sign - {} \;
-codesign --force --sign - --entitlements "$ENT" "$APP"
+	-exec codesign --force --timestamp=none --sign "$IDENTITY" {} \;
+codesign --force --timestamp=none --sign "$IDENTITY" --entitlements "$ENT" "$APP"
 rm -f "$ENT"
 echo "$APP"

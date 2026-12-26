@@ -25,7 +25,9 @@ python3 src/desktop/packaging/macos/bundle.py build \
 
 `build` joins the two executables into one universal binary with `lipo`, writes the
 `Info.plist`, makes `AppIcon.icns` from the store app's icon set with `iconutil`, signs
-the bundle ad hoc with the hardened runtime and zips it with `ditto`. The x86_64 build
+the bundle with the hardened runtime and this Mac's Developer ID certificate
+(`tools/apple/mac-signing-identity.sh`) and zips it with `ditto`. It stops when there is no
+certificate; `--adhoc` signs without one, for CI. The x86_64 build
 needs `nasm` (`brew install nasm`). One executable also works, for a one-architecture
 build.
 

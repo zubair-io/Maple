@@ -190,7 +190,10 @@ package_mac() {
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict><key>com.apple.security.get-task-allow</key><true/></dict></plist>
 PLIST
-  codesign --force --deep --sign - --entitlements "$OUT/mac/entitlements.plist" "$MAC_APP" \
+  local identity
+  identity=$("$REPO/tools/apple/mac-signing-identity.sh") \
+    || blocker "could not pick a certificate for the measured copy"
+  codesign --force --deep --timestamp=none --sign "$identity" --entitlements "$OUT/mac/entitlements.plist" "$MAC_APP" \
     > "$OUT/logs/codesign.log" 2>&1 || blocker "could not sign the measured copy (see $OUT/logs/codesign.log)"
 }
 

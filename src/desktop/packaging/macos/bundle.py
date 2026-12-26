@@ -2,8 +2,8 @@
 """Package the GPUI desktop app as its own Mac app, beside the store app (#6790).
 
 `build` makes `Maple Syrup.app` from one or two release executables (lipo makes them one
-universal binary), signs it ad hoc and zips it with ditto, which keeps the executable bit and
-the signature. `sign` re-signs a bundle with a Developer ID identity and the hardened runtime.
+universal binary), signs it with this Mac's certificate and zips it with ditto, which keeps the
+executable bit and the signature. `build --adhoc` needs no certificate, for CI. `sign` re-signs a bundle with a Developer ID identity and the hardened runtime.
 `notarize` sends a signed bundle to Apple's notary service, staples the ticket and zips the
 result. All run only on macOS."""
 
@@ -115,6 +115,14 @@ def icon(destination: Path) -> None:
         run("iconutil", "--convert", "icns", "--output", str(destination), str(iconset))
 
 
+def local_identity() -> str:
+    script = ROOT / "tools/apple/mac-signing-identity.sh"
+    found = subprocess.run([str(script)], stdout=subprocess.PIPE, text=True)
+    if found.returncode != 0:
+        raise SystemExit("Maple Syrup was not signed; `build --adhoc` makes it without a certificate")
+    return found.stdout.strip()
+
+
 def sign(app: Path, identity: str | None) -> None:
     signer = ["codesign", "--force", "--options", "runtime"]
     signer += ["--timestamp", "--sign", identity] if identity else ["--sign", "-"]
@@ -130,6 +138,7 @@ def archive(app: Path, output_dir: Path, suffix: str) -> Path:
 
 
 def build(arguments: argparse.Namespace) -> Path:
+    identity = None if arguments.adhoc else local_identity()
     app = arguments.output_dir / f"{DISPLAY_NAME}.app"
     if app.exists():
         shutil.rmtree(app)
@@ -141,8 +150,8 @@ def build(arguments: argparse.Namespace) -> Path:
         plistlib.dump(info_plist(version()), plist)
     run("plutil", "-lint", str(contents / "Info.plist"))
     icon(contents / "Resources" / "AppIcon.icns")
-    sign(app, None)
-    archive(app, arguments.output_dir, "-adhoc")
+    sign(app, identity)
+    archive(app, arguments.output_dir, "-signed" if identity else "-adhoc")
     return app
 
 
@@ -167,6 +176,7 @@ def main() -> None:
     built = commands.add_parser("build", help="make and sign the .app")
     built.add_argument("binary", type=Path, nargs="+", help="one or two release executables")
     built.add_argument("--output-dir", type=Path, default=Path("dist"))
+    built.add_argument("--adhoc", action="store_true", help="sign without a certificate")
     signed = commands.add_parser("sign", help="re-sign a bundle with a Developer ID identity")
     signed.add_argument("app", type=Path)
     signed.add_argument("--identity", required=True)
