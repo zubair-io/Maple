@@ -125,6 +125,8 @@ cd Packages/MapleCore && swift test
 
 The xcframework's iOS simulator slice is arm64 only today, so `-destination 'generic/platform=iOS Simulator'` fails on the x86_64 link step — pass a specific simulator destination instead.
 
+**A Mac app that gets opened is always signed with the team's certificate.** The keychain remembers "Always Allow" by an app's signature, and an unsigned or ad hoc build is a new app every time, so it asks again. Build with the project's own signing settings. `CODE_SIGNING_ALLOWED=NO`, `CODE_SIGN_IDENTITY=-` and `codesign --sign -` are only for simulator builds, compile checks and CI. Scripts that re-sign a copy use `tools/apple/mac-signing-identity.sh`. If signing fails, stop and say why; don't turn it off.
+
 When testing a UI change:
 
 1. Build via `xcodebuild` or open `Maple.xcodeproj` in Xcode.

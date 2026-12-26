@@ -310,7 +310,7 @@ jobs:
           done
       - name: Bundle a universal app, signed ad hoc
         run: |
-          python3 src/desktop/packaging/macos/bundle.py build \
+          python3 src/desktop/packaging/macos/bundle.py build --adhoc \
             src/desktop/target/aarch64-apple-darwin/release/maple-desktop \
             src/desktop/target/x86_64-apple-darwin/release/maple-desktop \
             --output-dir "$RUNNER_TEMP/dist"
