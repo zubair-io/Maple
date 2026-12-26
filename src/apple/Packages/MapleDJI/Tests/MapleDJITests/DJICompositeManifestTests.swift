@@ -27,6 +27,13 @@ final class DJICompositeManifestTests: XCTestCase {
     XCTAssertEqual(photo.stem, "DJI_20000101000000_0001_D")
   }
 
+  func testASizeThatLooksLikeARecordStartIsNotOne() throws {
+    var record = [UInt8].hex(try fixture().recordHex)
+    record.replaceSubrange(4..<8, with: [0x19, 0x06, 0x00, 0x01])
+    let photo = try XCTUnwrap(DJICompositeManifest.photos(bytes: record, count: 1).first)
+    XCTAssertEqual(photo.listedBytes, 0x0100_0619)
+  }
+
   func testRejectsTruncationUnsafePathsAndCrossRecordConfusion() throws {
     let record = [UInt8].hex(try fixture().recordHex)
     var unsafe = record

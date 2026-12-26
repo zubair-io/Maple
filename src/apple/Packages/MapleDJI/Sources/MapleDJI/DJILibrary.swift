@@ -57,6 +57,14 @@ actor DJILibrary {
     }
   }
 
+  /// Whether the drone's file server can be reached from this Wi-Fi.
+  func answers() async throws -> Bool {
+    do {
+      _ = try await http.head(Self.url(path: "DCIM/", storage: 1))
+      return true
+    } catch DJIFailure.connectionLost { return false }
+  }
+
   private func discover(
     storage: Int, from start: DJIScanProgress,
     photos: @MainActor @Sendable () async throws -> [DJIPhoto],
@@ -238,7 +246,7 @@ extension DJILibrary {
       || (path.hasSuffix(".JPG") && mediaType == "image/jpeg")
     guard !path.hasSuffix("/"), response.statusCode == 200,
       let length = response.value(forHTTPHeaderField: "Content-Length"),
-      let bytes = Int64(length), bytes > 0,
+      let bytes = Int64(length), (1...Int64(UInt32.max)).contains(bytes),
       validType
     else {
       throw DJIFailure.message(

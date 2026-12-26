@@ -10,16 +10,20 @@
     var asksForApproval = false
     var waitsForApproval = false
     private(set) var connections = 0
+    private(set) var isScanning = false
 
     func scan() {
+      isScanning = true
       onState(.looking)
       onDevices([device])
     }
-    func stop() {}
+    func stop() { isScanning = false }
     func connect(_ id: UUID, identity: String, onApproval: (Date) -> Void) async throws
       -> DJICredentials
     {
       connections += 1
+      stop()
+      defer { stop() }
       if asksForApproval { onApproval(Date(timeIntervalSinceNow: 52)) }
       if waitsForApproval { try await Task.sleep(for: .seconds(3600)) }
       if let failure { throw failure }
@@ -30,10 +34,16 @@
   @MainActor
   final class DJIPretendWiFi: DJIWiFi {
     var neverJoins = false
+    /// How many more tries fail.
+    var refusals = 0
     private(set) var isJoined = false
     private(set) var joins = 0
     func join(_ credentials: DJICredentials) async throws {
       if neverJoins { try await Task.sleep(for: .seconds(3600)) }
+      if refusals > 0 {
+        refusals -= 1
+        throw DJIFailure.message("Could not join.")
+      }
       joins += 1
       isJoined = true
     }
@@ -95,21 +105,30 @@
       guard scene != .find else { return session }
       session.connect(to: pairing.device)
       switch scene {
-      case .find, .approve, .wifi, .manual: return session
+      case .find: return session
+      case .approve:
+        try await session.reaches { if case .approving = $0.phase { true } else { false } }
+        return session
+      case .wifi:
+        try await session.reaches { $0.phase == .joining }
+        return session
+      case .manual:
+        try await session.reaches { $0.phase == .joinYourself }
+        return session
       case .read:
         try await session.reaches { $0.contents.scan.checked >= 4000 }
+        session.markOldestDay()
         return session
       case .choose, .picked, .copying, .stopped, .done: break
       }
       try await session.reaches { $0.contents.scan.isComplete }
+      session.markOldestDay()
       let days = DJIDay.days(of: session.contents.items)
-      for item in days.last?.items ?? [] {
-        session.ledger.items[item.ledgerKey] = DJILedger.Item(isComplete: true)
-      }
       guard scene != .choose else { return session }
       session.setChosen(days.first?.items ?? [], to: true)
       try await session.reaches { $0.chosenSize.unmeasured == 0 }
       guard scene != .picked else { return session }
+      for item in session.chosen { _ = await session.thumbnail(for: item) }
       session.importChosen(into: folder)
       try await session.reaches { session in
         switch session.phase {
@@ -121,6 +140,12 @@
         }
       }
       return session
+    }
+
+    private func markOldestDay() {
+      for item in DJIDay.days(of: contents.items).last?.items ?? [] {
+        ledger.items[item.ledgerKey] = DJILedger.Item(isComplete: true)
+      }
     }
 
     private func reaches(_ goal: (DJIDroneSession) -> Bool) async throws {

@@ -65,11 +65,14 @@ public struct DJIImportItem: Identifiable, Equatable, Sendable {
   }
 
   /// Names the same picture across connections. The drone reuses its folder
-  /// numbers after a format, so a panorama also carries its first file.
+  /// and file numbers after a format, so what carries no time in its name also
+  /// carries when it was written.
   var ledgerKey: String {
     switch kind {
     case .photo(let photo):
-      "photo:\(URL(fileURLWithPath: photo.path).lastPathComponent):\(photo.listedBytes)"
+      photo.named == nil
+        ? "photo:\(photo.id):\(photo.listedBytes):\(Int(captured?.timeIntervalSince1970 ?? 0))"
+        : "photo:\(photo.id):\(photo.listedBytes)"
     case .panorama(let folder):
       "panorama:\(folder.name):\(folder.first?.bytes ?? 0):\(Int(folder.fileDate?.timeIntervalSince1970 ?? 0))"
     }

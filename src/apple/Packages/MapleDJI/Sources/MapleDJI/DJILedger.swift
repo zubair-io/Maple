@@ -17,6 +17,22 @@ struct DJILedger: Codable, Equatable {
     var folder: String?
     var files: [File] = []
     var isComplete = false
+
+    func home(in chosen: URL) -> URL {
+      folder.map { chosen.appending(path: $0, directoryHint: .isDirectory) } ?? chosen
+    }
+
+    /// How much of these originals an earlier attempt left in the folder.
+    func bytesHere(of sources: [DJIPanoramaSource], in chosen: URL) -> Int64 {
+      let home = home(in: chosen)
+      return sources.reduce(0) { total, source in
+        let isHere = files.contains {
+          $0.source == source.name && $0.bytes == source.bytes
+            && FileManager.default.fileExists(atPath: home.appending(path: $0.name).path)
+        }
+        return isHere ? total + source.bytes : total
+      }
+    }
   }
 
   var items: [String: Item] = [:]

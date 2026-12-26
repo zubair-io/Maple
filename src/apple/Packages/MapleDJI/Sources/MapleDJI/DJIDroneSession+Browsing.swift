@@ -96,7 +96,8 @@ extension DJIDroneSession {
 
   /// JPEG data of the camera's own preview; nil when there is none to show.
   public func thumbnail(for item: DJIImportItem) async -> Data? {
-    try? await thumbnails.thumbnail(for: item)
+    phase == .browsing
+      ? try? await thumbnails.thumbnail(for: item) : await thumbnails.known(item)
   }
 
   // MARK: Choosing
