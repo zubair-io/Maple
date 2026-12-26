@@ -52,6 +52,93 @@ final class DJILibraryTests: XCTestCase {
     XCTAssertTrue(last.isComplete)
   }
 
+  private func finished(_ number: Int) -> DJIPhoto {
+    DJIPhoto(
+      id: 0x4001_0000 | UInt32(number), listedBytes: 0,
+      originalPath: String(format: "DCIM/DJI_001/DJI_20260309142601_%04d_D.JPG", number),
+      format: .jpeg)
+  }
+
+  private func read(
+    _ listing: DJIPhotoListing, from server: DJIPretendDrone,
+    progress: DJIScanProgress = DJIScanProgress()
+  ) async throws -> (found: [DJIImportItem], last: DJIScanProgress) {
+    var found: [DJIImportItem] = []
+    var last = progress
+    let events = DJILibrary(http: server).discover(
+      storage: 1, from: progress, photos: { listing })
+    for try await event in events {
+      if case .panorama(let item) = event { found.append(item) }
+      if case .progress(let progress) = event { last = progress }
+    }
+    return (found, last)
+  }
+
+  func testPanoramasTheListNamesAreNotSearchedFor() async throws {
+    let server = drone(panoramas: ["001_0437": 3, "001_0438": 2])
+    let picture = DJIPretendDrone.File(
+      head: DJIPretendDrone.preview(1), bytes: 63_000_000, date: .distantPast)
+    for number in [437, 500] { server.add(finished(number).path, picture) }
+    let unfinished = try XCTUnwrap(
+      DJIListedPanorama(original: "DCIM/PANORAMA/001_0438/PANO_0001"))
+    let listing = DJIPhotoListing(
+      photos: [photo],
+      panoramas: [
+        DJIListedPanorama(finished: finished(437)), unfinished,
+        DJIListedPanorama(finished: finished(500)), DJIListedPanorama(finished: finished(501)),
+      ])
+    let (found, last) = try await read(listing, from: server)
+    XCTAssertEqual(
+      found.map(\.name), ["DJI_20260309142601_0500_D", "001_0438", "001_0437"],
+      "a picture whose originals are gone is still a picture")
+    XCTAssertEqual(found.map(\.isPanorama), [false, true, true])
+    XCTAssertEqual(found[0].cover?.bytes, 63_000_000, "the list may give no size")
+    guard case .panorama(let folder) = found[2].kind else { return XCTFail("a panorama") }
+    XCTAssertEqual(folder.finished?.path, finished(437).path)
+    XCTAssertEqual(last.checked, 4)
+    XCTAssertEqual(last.total, 4)
+    XCTAssertTrue(last.isComplete)
+    XCTAssertLessThan(server.questions, 40)
+
+    var half = DJIScanProgress()
+    half.listed = 4
+    half.checked = 3
+    let rest = try await read(listing, from: server, progress: half)
+    XCTAssertEqual(rest.found.map(\.name), ["001_0437"])
+  }
+
+  func testAListThatCannotVouchForItsPanoramasIsSearchedPast() async throws {
+    let server = drone(panoramas: ["001_0437": 1, "001_0438": 1])
+    let named = DJIListedPanorama(finished: finished(437))
+    let unnamed = DJIListedPanorama(
+      finished: DJIPhoto(id: 1, listedBytes: 1, originalPath: "DCIM/Lake/a.JPG", format: .jpeg))
+    for listing in [
+      DJIPhotoListing(photos: [photo], panoramas: [named, unnamed]),
+      DJIPhotoListing(photos: [photo]),
+      DJIPhotoListing(photos: [photo], panoramas: [named], report: DJIListReport(["short"])),
+    ] {
+      let (found, last) = try await read(listing, from: server)
+      XCTAssertEqual(Set(found.map(\.name)), ["001_0437", "001_0438"])
+      XCTAssertEqual(Set(found.map(\.ledgerKey)).count, 2, "both ways name it alike")
+      XCTAssertEqual(last.total, 11_000)
+    }
+  }
+
+  func testAPictureWithoutOriginalsAndABrokenOneStopNothing() async throws {
+    let server = drone(panoramas: ["001_0437": 1])
+    let file = DJIPretendDrone.File(head: Data(), bytes: 5, date: .distantPast)
+    server.add("DCIM/PANORAMA/001_0500/note.TXT", file)
+    server.add(finished(500).path, file)
+    server.add(
+      finished(501).path, DJIPretendDrone.File(head: Data(), bytes: 0, date: .distantPast))
+    let listing = DJIPhotoListing(
+      photos: [photo],
+      panoramas: [501, 500, 437].map { DJIListedPanorama(finished: finished($0)) })
+    let (found, last) = try await read(listing, from: server)
+    XCTAssertEqual(found.map(\.name), ["DJI_20260309142601_0500_D", "001_0437"])
+    XCTAssertTrue(last.isComplete)
+  }
+
   func testAStoppedSearchPicksUpWhereItLeftOff() async throws {
     let library = DJILibrary(http: drone(panoramas: ["001_0100": 1, "001_5000": 1]))
     var half = DJIScanProgress()

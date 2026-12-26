@@ -1,7 +1,8 @@
 import Foundation
 
-/// How far the search for panoramas has got. The drone has no list of them, so
-/// every folder name its layout allows is asked for in turn.
+/// How far the panoramas have got. Those the drone's list names are looked up
+/// one by one. Without them every folder name its layout allows is asked for in
+/// turn.
 public struct DJIScanProgress: Equatable, Sendable {
   static let cameraNames = 1000
   static let captureNames = 10_000
@@ -9,12 +10,18 @@ public struct DJIScanProgress: Equatable, Sendable {
   /// "001" for each DCIM/DJI_001 folder found.
   var cameras: [String] = []
   public internal(set) var checked = 0
+  /// How many panoramas the drone's list names; nil while every folder is
+  /// searched instead.
+  public internal(set) var listed: Int?
 
   public init() {}
 
-  public var total: Int { Self.cameraNames + max(cameras.count, 1) * Self.captureNames }
+  public var total: Int {
+    listed ?? (Self.cameraNames + max(cameras.count, 1) * Self.captureNames)
+  }
   public var isComplete: Bool {
-    checked >= Self.cameraNames
+    if let listed { return checked >= listed }
+    return checked >= Self.cameraNames
       && checked >= Self.cameraNames + cameras.count * Self.captureNames
   }
 }
@@ -24,6 +31,7 @@ public enum DJIDiscovery: Sendable {
   case photos([DJIImportItem], DJIListReport)
   /// The drone's list of photos could not be read; panoramas still can.
   case photosUnavailable(DJIListReport)
+  /// A panorama, or only its finished picture when its originals are gone.
   case panorama(DJIImportItem)
   case progress(DJIScanProgress)
 }
@@ -92,7 +100,60 @@ actor DJILibrary {
       }
       found(.photos(items, list.report))
     }
-    var progress = start
+    let places = list.panoramaPlaces
+    if !places.isEmpty {
+      try await lookUp(places, storage: storage, from: start, clock: clock, found: found)
+    }
+    if !list.placesEveryPanorama {
+      try await search(storage: storage, from: start, clock: clock, found: found)
+    }
+    guard try await head("DCIM/", storage: storage) != nil else { throw DJIFailure.connectionLost }
+  }
+
+  private func lookUp(
+    _ places: [String: DJIPhoto?], storage: Int, from start: DJIScanProgress, clock: TimeInterval,
+    found: @Sendable (DJIDiscovery) -> Void
+  ) async throws {
+    var progress = start.listed == places.count ? start : DJIScanProgress()
+    progress.listed = places.count
+    found(.progress(progress))
+    for (folder, finished) in places.sorted(by: { $0.key > $1.key }).dropFirst(progress.checked) {
+      try Task.checkCancellation()
+      let panorama = try await listed(folder, finished: finished, storage: storage, clock: clock)
+      if let panorama { found(.panorama(panorama)) }
+      progress.checked += 1
+      found(.progress(progress))
+    }
+  }
+
+  /// The panorama in `folder`, or its finished picture when the originals are
+  /// gone.
+  private func listed(
+    _ folder: String, finished: DJIPhoto?, storage: Int, clock: TimeInterval
+  ) async throws -> DJIImportItem? {
+    if try await head(folder, storage: storage) != nil {
+      let item = try await panorama(at: folder, finished: finished, storage: storage, clock: clock)
+      guard finished != nil, item.cover == nil, case .panorama(let place) = item.kind else {
+        return item
+      }
+      if try await answered({ try await self.sources(in: place) }) != nil { return item }
+    }
+    guard let finished,
+      let file = try await answered({ try await self.head(finished.path, storage: storage) }),
+      let bytes = file.bytes
+    else { return nil }
+    let picture = DJIPhoto(
+      id: finished.handle, listedBytes: UInt32(clamping: bytes), originalPath: finished.path,
+      format: finished.format)
+    return DJIImportItem(
+      kind: .photo(picture), captured: picture.named ?? file.date?.addingTimeInterval(clock))
+  }
+
+  private func search(
+    storage: Int, from start: DJIScanProgress, clock: TimeInterval,
+    found: @Sendable (DJIDiscovery) -> Void
+  ) async throws {
+    var progress = start.listed == nil ? start : DJIScanProgress()
     found(.progress(progress))
     while !progress.isComplete {
       try Task.checkCancellation()
@@ -116,7 +177,6 @@ actor DJILibrary {
       progress.checked += Self.block
       found(.progress(progress))
     }
-    guard try await head("DCIM/", storage: storage) != nil else { throw DJIFailure.connectionLost }
   }
 
   private func requireStorage(_ storage: Int) async throws {
@@ -156,9 +216,10 @@ actor DJILibrary {
     return found
   }
 
-  private func panorama(at path: String, storage: Int, clock: TimeInterval) async throws
-    -> DJIImportItem
-  {
+  /// `finished` is the drone's own word on the picture it made, if it gave any.
+  private func panorama(
+    at path: String, finished listed: DJIPhoto? = nil, storage: Int, clock: TimeInterval
+  ) async throws -> DJIImportItem {
     let raw = try await head(path + "PANO_0001.DNG", storage: storage)
     let file =
       if let raw { raw } else { try await head(path + "PANO_0001.JPG", storage: storage) }
@@ -176,7 +237,12 @@ actor DJILibrary {
       } else { nil }
     let taken = start.flatMap(DJIClock.moment(inStartOf:))
     let finished: DJIPanoramaSource? =
-      if let taken {
+      if let listed {
+        try await answered { try await self.head(listed.path, storage: storage) }
+          .flatMap { file in
+            file.bytes.map { DJIPanoramaSource(path: file.path, bytes: $0, isOriginal: false) }
+          }
+      } else if let taken {
         try await answered {
           try await self.finishedPicture(of: path, taken: taken, storage: storage)
         }

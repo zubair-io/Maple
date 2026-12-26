@@ -158,13 +158,19 @@
 
     func testAListThatFailsWhileReadingCanBeTriedAgainAtOnce() async throws {
       let model = try await model(.unlistedReading)
-      XCTAssertTrue(model.isReading)
       XCTAssertNotNil(model.session.contents.photoProblem)
-      model.skipReading()
-      XCTAssertFalse(model.isReading)
       model.tryAgain()
-      XCTAssertTrue(model.isReading)
+      XCTAssertTrue(model.session.isScanning)
       XCTAssertNil(model.session.contents.photoProblem)
+    }
+
+    func testPhotosLeadTheScreenWhilePanoramasAreStillRead() async throws {
+      let model = try await model(.read)
+      XCTAssertTrue(model.session.isScanning)
+      XCTAssertFalse(model.shown.isEmpty)
+      XCTAssertFalse(model.isReading, "the photos are not kept waiting")
+      XCTAssertTrue(model.meta.hasSuffix("reading panoramas"), model.meta)
+      XCTAssertNotNil(model.bar)
     }
 
     func testPanoramasOpenOneAfterAnotherUntilOneIsLeftUnfinished() {

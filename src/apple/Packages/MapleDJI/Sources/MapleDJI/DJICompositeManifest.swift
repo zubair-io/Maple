@@ -20,13 +20,28 @@ enum DJICompositeManifest {
     var handles: Set<UInt32> = []
     var unnamedHandles: Set<UInt32> = []
     var photos: [String: DJIPhoto] = [:]
+    var panoramas: [DJIListedPanorama] = []
     var unread: [[UInt8]] = []
     var kinds: [String: Int] = [:]
     for record in records {
       let handle = record.u32(8)
       let hasHandle = handle != 0 && handle >> 30 <= 2
-      guard hasHandle, let (path, ending) = name(in: record) else {
+      let place = path(in: record)
+      // A panorama the drone has not made a picture of has no file to name.
+      if hasHandle, let place, let panorama = DJIListedPanorama(original: place.path) {
+        handles.insert(handle)
+        kinds["\(handle >> 30):\(record[16]).PANORAMA", default: 0] += 1
+        panoramas.append(panorama)
+        continue
+      }
+      guard hasHandle, let (path, end) = place,
+        let ending = ending(of: path, after: end, in: record)
+      else {
         if hasHandle { unnamedHandles.insert(handle) }
+        if record[16] == video, place != nil, hasHandle {
+          handles.insert(handle)
+          continue
+        }
         unread.append(record)
         continue
       }
@@ -34,17 +49,22 @@ enum DJICompositeManifest {
       kinds["\(handle >> 30):\(record[16]).\(ending.uppercased())", default: 0] += 1
       let format: DJIPhotoFormat
       switch (record[16], ending.uppercased()) {
-      case (_, "DNG") where !path.hasPrefix("DCIM/PANORAMA/"): format = .dng
-      // Type 4 is a panorama's finished JPEG, found with its originals.
-      case (0, "JPG"): format = .jpeg
+      case (_, "DNG"): format = .dng
+      // Type 4 is a panorama's finished JPEG.
+      case (0, "JPG"), (4, "JPG"): format = .jpeg
       default: continue
       }
       let photo = DJIPhoto(
         id: handle, listedBytes: record.u32(4), originalPath: "\(path).\(ending)", format: format)
+      if record[16] == 4, format == .jpeg {
+        panoramas.append(DJIListedPanorama(finished: photo))
+        guard panoramas.last?.folder == nil else { continue }
+      }
       if photo.listedBytes > 0 { photos[photo.id] = photo } else { unread.append(record) }
     }
     return DJICatalogue(
-      photos: photos.values.sorted { $0.path > $1.path }, recordCount: count,
+      photos: photos.values.sorted { $0.path > $1.path }, panoramas: panoramas,
+      recordCount: count,
       // The next page starts at the lowest handle, so a wrong one would skip
       // the photos between.
       handles: handles.isEmpty ? unnamedHandles : handles,
@@ -57,6 +77,7 @@ enum DJICompositeManifest {
   static func holdsRecords(_ bytes: [UInt8]) -> Bool { !anchors(in: bytes).isEmpty }
 
   private static let anchorOffset = 18
+  private static let video: UInt8 = 3
 
   /// A size or a handle can hold the same two bytes, but no path follows it.
   private static func anchors(in bytes: [UInt8]) -> [Int] {
@@ -72,15 +93,20 @@ enum DJICompositeManifest {
       && Array(bytes[(path + 6)..<(path + 11)]) == Array("DCIM/".utf8)
   }
 
-  /// The path after the record's anchor and the ending of its file: the DNG's
-  /// when a photo was kept as both. Anything later may be a damaged neighbour's.
-  private static func name(in record: [UInt8]) -> (path: String, ending: String)? {
+  /// The path after the record's anchor, and where it ends.
+  private static func path(in record: [UInt8]) -> (path: String, end: Int)? {
     let start = anchorOffset + 7
     let end = start + Int(record[start + 1])
     guard end > start + 6, end <= record.count,
       let path = String(bytes: record[(start + 6)..<end], encoding: .ascii),
       safe(path, path: true), path.split(separator: "/").count >= 3
     else { return nil }
+    return (path, end)
+  }
+
+  /// The ending of the file at `path`: the DNG's when a photo was kept as both.
+  /// Anything later may be a damaged neighbour's.
+  private static func ending(of path: String, after end: Int, in record: [UInt8]) -> String? {
     let stem = URL(fileURLWithPath: path).lastPathComponent
     let endings = (end..<max(end, record.count - 1)).compactMap { i -> String? in
       let nameEnd = i + 2 + Int(record[i + 1])
@@ -92,7 +118,7 @@ enum DJICompositeManifest {
       return file.deletingPathExtension().lastPathComponent == stem
         && (2...5).contains(file.pathExtension.count) ? file.pathExtension : nil
     }
-    return (endings.first { $0.uppercased() == "DNG" } ?? endings.first).map { (path, $0) }
+    return endings.first { $0.uppercased() == "DNG" } ?? endings.first
   }
 
   private static func safe(_ value: String, path: Bool) -> Bool {

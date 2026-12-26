@@ -34,6 +34,10 @@ struct DroneImportPanel: View {
     }
     .scrollBounceBehavior(.basedOnSize)
     .background(MuiTokens.bg)
+    .overlay(alignment: .top) {
+      // Keeps what scrolls away from under the clock.
+      Color.clear.frame(height: 0).background(MuiTokens.bg, ignoresSafeAreaEdges: .top)
+    }
     .overlay(alignment: .topTrailing) {
       DroneCloseButton(action: model.hooks.onClose)
         .padding(.top, topInset)
@@ -113,7 +117,7 @@ struct DroneImportPanel: View {
       if session.phase == .browsing {
         DroneActions {
           DroneStorageSwitch(storage: session.storage) { model.open($0) }
-          if !model.isReading, model.hasNewToChoose {
+          if model.hasNewToChoose {
             BrowsePill("Select all new", id: "drone-select-all") { model.chooseAllNew() }
           }
         }

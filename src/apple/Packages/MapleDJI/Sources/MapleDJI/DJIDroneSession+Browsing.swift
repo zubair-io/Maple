@@ -87,9 +87,14 @@ extension DJIDroneSession {
   }
 
   private func add(_ found: [DJIImportItem]) {
-    let known = Set(contents.items.map(\.id))
+    let known = Dictionary(contents.items.map { ($0.id, $0) }) { $1 }
+    let better = found.filter { item in
+      known[item.id].map { !$0.hasFinishedPicture && item.hasFinishedPicture } ?? true
+    }
+    let replaced = Set(better.map(\.id))
+    for id in replaced { sources[id] = nil }
     contents.items = Self.newestFirst(
-      contents.items + found.filter { !known.contains($0.id) })
+      contents.items.filter { !replaced.contains($0.id) } + better)
   }
 
   static func newestFirst(_ items: [DJIImportItem]) -> [DJIImportItem] {

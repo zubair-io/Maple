@@ -123,22 +123,38 @@ final class DJIDatalink: DJIPhotoList {
     }
     sendIdentity()
     try await reportIdentity()
-    try await wait(seconds: 6) { self.modernRegistrationAnswered }
-    log("Answered peer-addressed WLM registration; catalogue access must still be verified.")
-    try await Task.sleep(for: .milliseconds(200))
-    try await moveFilesToWiFi()
+    try await wait(seconds: 6) { self.modernRegistrationAnswered || self.answersByRadio }
+    if answersByRadio {
+      try await moveFilesToWiFi()
+    } else {
+      log("The drone sends its files over Wi-Fi: \(peerModes?.summary ?? "unknown").")
+      try await Task.sleep(for: .milliseconds(200))
+    }
     guard generation == token else { throw CancellationError() }
     isOpen = true
   }
 
-  /// A drone that does not say it moved is asked for its list all the same, as
-  /// only the list tells whether it can answer.
+  /// A drone on its radio may never answer the identity report, so nothing is
+  /// gained by waiting for that before it is moved.
+  private var answersByRadio: Bool { peerModes.map { !$0.filesUseWiFi } ?? false }
+
+  /// A drone that registered this phone but does not say it moved is asked for
+  /// its list all the same, as only the list tells whether it can answer.
   private func moveFilesToWiFi() async throws {
-    guard let peerDeviceID, let modes = peerModes else { return }
-    guard !modes.filesUseWiFi else {
-      log("The drone sends its files over Wi-Fi: \(modes.summary).")
-      return
+    try await pause(.milliseconds(300)) { !self.modernRegistrationAnswered }
+    let wasRegistered = modernRegistrationAnswered
+    try await askForWiFi()
+    if linkSwitch?.step != .done, !wasRegistered {
+      try await pause(.seconds(3)) { !self.modernRegistrationAnswered }
+      if modernRegistrationAnswered { try await askForWiFi() }
     }
+    guard modernRegistrationAnswered || linkSwitch?.step == .done else {
+      throw DJIFailure.message(Self.unanswered)
+    }
+  }
+
+  private func askForWiFi() async throws {
+    guard let peerDeviceID, let modes = peerModes else { return }
     log("Asking the drone to send its files over Wi-Fi: \(modes.summary).")
     linkSwitch = DJILinkSwitch(
       localID: localDeviceID, peerID: peerDeviceID, modes: modes, sequence: dumlSequence &+ 1)
@@ -146,18 +162,19 @@ final class DJIDatalink: DJIPhotoList {
     while let turn = linkSwitch?.turn(), turn != .over {
       if case .send(let message) = turn { sendTunnel(message) }
       let step = linkSwitch?.step
-      try await pause(seconds: 1) { self.linkSwitch?.step == step }
+      if step == .ask, !modernRegistrationAnswered { try sendIdentityReport() }
+      try await pause(.seconds(1)) { self.linkSwitch?.step == step }
     }
     if linkSwitch?.step == .done {
-      try await pause(seconds: 2) { self.peerModes?.filesUseWiFi != true }
+      try await pause(.seconds(2)) { self.answersByRadio || !self.modernRegistrationAnswered }
     }
     log(
       "The change to Wi-Fi: \(linkSwitch.map { "\($0.step)" } ?? "none"), now \(peerModes?.summary ?? "unknown")."
     )
   }
 
-  private func pause(seconds: Int, while condition: () -> Bool) async throws {
-    let deadline = ContinuousClock.now.advanced(by: .seconds(seconds))
+  private func pause(_ limit: Duration, while condition: () -> Bool) async throws {
+    let deadline = ContinuousClock.now.advanced(by: limit)
     while condition(), ContinuousClock.now < deadline {
       if let error { throw error }
       try await Task.sleep(for: .milliseconds(50))
@@ -335,6 +352,7 @@ final class DJIDatalink: DJIPhotoList {
             to: frame, localID: localDeviceID, peerID: peerDeviceID)
         {
           sendTunnel(reply)
+          if !modernRegistrationAnswered { log("Answered the drone's registration (51/17).") }
           modernRegistrationAnswered = true
         }
         if let peerDeviceID,
@@ -365,23 +383,26 @@ final class DJIDatalink: DJIPhotoList {
     }
   }
 
-  private func reportIdentity() async throws {
+  private static let unanswered = "The drone did not answer Maple. Close DJI Fly and try again."
+
+  private func sendIdentityReport() throws {
     let payload = try DJIWLM.identityReport(identity: identity, remotePort: remotePort.rawValue)
-    let id = dumlSequence &+ 1
+    let id = identityReportID ?? dumlSequence &+ 1
     identityReportID = id
+    command(set: 7, id: 0x93, payload: payload, receiver: 7, frameID: id)
+  }
+
+  private func reportIdentity() async throws {
     log("Reporting the local WLM identity and drone UDP port (07/93; identity omitted).")
     for _ in 0..<3 {
-      command(set: 7, id: 0x93, payload: payload, receiver: 7, frameID: id)
-      let deadline = ContinuousClock.now.advanced(by: .milliseconds(800))
-      while !identityReportAccepted && !modernRegistrationAnswered && ContinuousClock.now < deadline
-      {
-        if let error { throw error }
-        try await Task.sleep(for: .milliseconds(50))
+      try sendIdentityReport()
+      func isWaiting() -> Bool {
+        !identityReportAccepted && !modernRegistrationAnswered && !answersByRadio
       }
-      if identityReportAccepted || modernRegistrationAnswered { return }
+      try await pause(.milliseconds(800), while: isWaiting)
+      if !isWaiting() { return }
     }
-    throw DJIFailure.message(
-      "The drone did not answer Maple. Close DJI Fly and try again.")
+    throw DJIFailure.message(Self.unanswered)
   }
 
   @discardableResult

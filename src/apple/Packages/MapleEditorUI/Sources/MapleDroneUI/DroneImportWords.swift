@@ -29,20 +29,22 @@ extension DroneImportModel {
   private var browsingMeta: String {
     let contents = session.contents
     let place = Self.name(of: session.storage)
-    guard !contents.items.isEmpty else {
-      return session.isScanning ? "\(place) · reading" : place
-    }
-    if isReading { return "\(place) · reading" }
+    guard !contents.items.isEmpty else { return isReading ? "\(place) · reading" : place }
     let parts: [String?] = [
       place, DJICount(contents.items).text,
       session.isScanning
-        ? "still looking for panoramas" : DJIDay.range(of: DJIDay.days(of: contents.items)),
+        ? panoramaSearch.lowercased() : DJIDay.range(of: DJIDay.days(of: contents.items)),
     ]
     return parts.compactMap { $0 }.joined(separator: " · ")
   }
 
-  /// The search for panoramas has the screen, until it ends or is skipped.
-  var isReading: Bool { session.isScanning && !skipsReading }
+  /// The drone names its panoramas in its list, or Maple looks for them.
+  var panoramaSearch: String {
+    session.contents.scan.listed == nil ? "Looking for panoramas" : "Reading panoramas"
+  }
+
+  /// The way to the photos has the screen until there is one to show.
+  var isReading: Bool { session.isScanning && session.contents.items.isEmpty }
 
   static func name(of storage: DJIDroneSession.Storage) -> String {
     switch storage {
@@ -123,7 +125,7 @@ extension DroneImportModel {
     guard session.phase == .browsing, !session.contents.items.isEmpty else { return nil }
     let chosen = session.chosen
     guard !chosen.isEmpty else {
-      return isReading ? nil : Bar(count: nil, size: "", isShort: false, canImport: false)
+      return Bar(count: nil, size: "", isShort: false, canImport: false)
     }
     let (bytes, unmeasured) = session.chosenSize(besides: originalsHere)
     let isShort = freeBytes.map { $0 < bytes } ?? false

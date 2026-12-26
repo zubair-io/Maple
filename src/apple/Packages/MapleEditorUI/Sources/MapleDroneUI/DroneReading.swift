@@ -32,40 +32,44 @@ struct DroneStatus: View {
   @ViewBuilder private var reading: some View {
     let contents = session.contents
     DroneMessage(title: "Reading the drone.")
-    VStack(alignment: .leading, spacing: TransitTokens.space[2]) {
-      if let problem = contents.photoProblem {
-        DroneListProblem(text: listProblem(contents), problem: problem) { model.tryAgain() }
-      }
-      if contents.hasReadPhotos, !contents.photosUnavailable {
-        DroneFact(
-          text: Text("\(DJICount.plural(DJICount(contents.items).photos, "photo")) found")
-        ) { DroneTick() }
-      } else if contents.photoProblem == nil {
+    if let problem = contents.photoProblem {
+      DroneListProblem(text: listProblem(contents), problem: problem) { model.tryAgain() }
+    }
+    searching
+    if contents.photoProblem == nil, let report = contents.listReport {
+      DroneCopyDetails(report: report)
+    }
+  }
+
+  /// Kept low, so that the photos already listed lead the screen.
+  @ViewBuilder private var searching: some View {
+    let scan = session.contents.scan
+    if session.contents.listReport == nil {
+      DroneActions {
         DroneFact(text: Text("Reading the list of photos")) { DroneWaitingDot() }
+        stopReading
       }
-      if contents.listReport != nil {
-        DroneFact(
-          text: Text("Looking for panoramas"),
-          detail:
-            "\(contents.scan.checked.formatted()) of \(contents.scan.total.formatted()) checked"
-        ) { DroneWaitingDot() }
+    } else {
+      VStack(alignment: .leading, spacing: TransitTokens.space[0]) {
+        DroneActions {
+          DroneFact(
+            text: Text(model.panoramaSearch),
+            detail: "\(scan.checked.formatted()) of \(scan.total.formatted())"
+          ) { DroneWaitingDot() }
+          stopReading
+        }
+        DroneProgressLine(
+          fraction: Double(scan.checked) / Double(max(scan.total, 1)), label: model.panoramaSearch)
       }
-    }
-    DroneProgressLine(
-      fraction: Double(contents.scan.checked) / Double(max(contents.scan.total, 1)),
-      label: "Looking for panoramas")
-    DroneDetail(
-      text:
-        "Panoramas take a few minutes: the drone has no list of them, so Maple checks each possible place."
-        + (contents.items.isEmpty ? "" : " You can start choosing photos now.")
-    )
-    DroneActions {
-      BrowsePill("Stop", id: "drone-stop-reading") { session.stopReading() }
-      DroneLink(title: "Skip to the result", id: "drone-skip-reading") { model.skipReading() }
-      if contents.photoProblem == nil, let report = contents.listReport {
-        DroneCopyDetails(report: report)
+      if scan.listed == nil {
+        DroneDetail(
+          text: "Maple checks each place a panorama can be. This takes a few minutes.")
       }
     }
+  }
+
+  private var stopReading: some View {
+    DroneLink(title: "Stop", id: "drone-stop-reading") { session.stopReading() }
   }
 
   @ViewBuilder private var readingEnded: some View {
@@ -77,10 +81,12 @@ struct DroneStatus: View {
     } else if contents.isPaused {
       DroneDetail(
         text:
-          "The search for panoramas stopped at \(contents.scan.checked.formatted()) of \(contents.scan.total.formatted()) places."
+          contents.listReport == nil
+          ? "Maple stopped before the list of photos was read."
+          : "\(model.panoramaSearch) stopped at \(contents.scan.checked.formatted()) of \(contents.scan.total.formatted())."
       )
       if contents.photoProblem == nil {
-        DroneLink(title: "Go on looking", id: "drone-read-on") { model.tryAgain() }
+        DroneLink(title: "Go on", id: "drone-read-on") { model.tryAgain() }
       }
     } else if contents.photoProblem == nil, contents.items.isEmpty, contents.scan.isComplete {
       DroneMessage(
@@ -92,6 +98,7 @@ struct DroneStatus: View {
     } else if let report = contents.listReport, contents.items.allSatisfy(\.isPanorama) {
       DroneCopyDetails(report: report)
     }
+    if session.isScanning { searching }
   }
 
   private func listProblem(_ contents: DJIDroneSession.Contents) -> String {
@@ -194,8 +201,4 @@ private struct DroneCopyDetails: View {
     }
     .onChange(of: report) { isCopied = false }
   }
-}
-
-private struct DroneTick: View {
-  var body: some View { MuiIcon(name: "check", size: .sm, color: MuiTokens.successText) }
 }
