@@ -219,6 +219,15 @@ jobs:
       - name: Execute MapleUI tests
         working-directory: src/apple/Packages/MapleUI
         run: swift test
+      - name: Execute DJI connection probe protocol tests
+        working-directory: src/apple/Packages/MapleDJI
+        run: swift test --jobs 2
+      - name: Build the standalone iPad DJI connection probe
+        run: |
+          xcodebuild -project src/apple/DJIProbe/DJIProbe.xcodeproj -scheme DJIProbe \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/maple-dji-probe" -jobs 2 \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES CODE_SIGNING_ALLOWED=NO build
       # Agent transport over authenticated loopback HTTP, plus the
       # Claude Desktop adapter against the same server.
       - name: Verify bundled Claude Desktop extension

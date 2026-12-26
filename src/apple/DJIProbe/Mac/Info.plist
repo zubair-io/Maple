@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>CFBundleIdentifier</key><string>app.justmaple.aperture.DJIProbeMac</string>
+  <key>CFBundleExecutable</key><string>MapleDJIMacProbe</string>
+  <key>CFBundleName</key><string>Maple DJI Mac Probe</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleVersion</key><string>1</string>
+  <key>LSUIElement</key><true/>
+  <key>NSBluetoothAlwaysUsageDescription</key><string>Pair with your DJI drone to test downloading its original panorama RAW photos.</string>
+  <key>NSLocalNetworkUsageDescription</key><string>Test original photo transfers directly from your drone over Wi-Fi.</string>
+</dict></plist>
