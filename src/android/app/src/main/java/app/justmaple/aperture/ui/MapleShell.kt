@@ -109,8 +109,12 @@ fun MapleShell(model: MapleViewModel) {
         val floatingTabs = !tablet && browsing
         Column(
             Modifier.fillMaxSize().background(MapleColors.background).windowInsetsPadding(
-                if (floatingTabs) WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
-                else WindowInsets.safeDrawing
+                when {
+                    // Text over a photo is typed in dialogs; the keyboard must not relayout the editor behind them.
+                    !browsing -> WindowInsets.systemBars.union(WindowInsets.displayCutout)
+                    floatingTabs -> WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+                    else -> WindowInsets.safeDrawing
+                }
             )
         ) {
             state.error?.let { message ->
