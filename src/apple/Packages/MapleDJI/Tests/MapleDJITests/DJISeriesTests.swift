@@ -72,6 +72,27 @@ final class DJISeriesTests: XCTestCase {
     XCTAssertTrue(found.report?.details.contains("Every file:\nReason: refused") == true)
   }
 
+  func testAShootOfMoreThanAThousandCountsEachPictureOnce() async throws {
+    let shots = (1...1005).map { shot($0) }
+    add(shots)
+    let found = try await read(DJIPhotoListing(photos: [shots[0]]), DJIPhotoListing(photos: shots))
+    XCTAssertEqual(found.whole.compactMap(\.shots), [1005])
+  }
+
+  func testAShotKeptTwiceAndAPanoramasPictureAreNotAddedAgain() async throws {
+    let finished = DJIPhoto(
+      id: 0x4001_0437, listedBytes: 1,
+      originalPath: "DCIM/DJI_001/DJI_20260309142600_0437_D.JPG", format: .jpeg)
+    let jpeg = DJIPhoto(
+      id: single.handle, listedBytes: 1,
+      originalPath: single.path.replacingOccurrences(of: ".DNG", with: ".JPG"), format: .jpeg)
+    add([single])
+    let found = try await read(
+      DJIPhotoListing(photos: [single], panoramas: [DJIListedPanorama(finished: finished)]),
+      DJIPhotoListing(photos: [jpeg, single, finished]))
+    XCTAssertEqual(found.whole.map(\.id), [single.id])
+  }
+
   func testARefusedSecondListLeavesTheFirstAsItWas() async throws {
     add([single])
     let refused = DJIPhotoListing(photos: [], report: DJIListReport(["Reason: refused"]))

@@ -47,14 +47,21 @@ public final class DJIDroneSession {
     public internal(set) var hasReadPhotos = false
     /// The shoots are whole as well.
     public internal(set) var hasReadEveryFile = false
+    public internal(set) var isReadingEveryFile = false
     public internal(set) var listReport: DJIListReport?
     /// What kept the drone's list of photos from being whole.
     public var photoProblem: DJIListReport? { listReport?.isWhole == false ? listReport : nil }
+    var hasWholeAlbum = false
+    /// The drone named every photo and video, but maybe not every picture of
+    /// each shoot.
+    public var lacksOnlyShoots: Bool { photoProblem != nil && hasWholeAlbum }
     /// Something is wrong with the list and there is no photo to show.
     public var photosUnavailable: Bool {
       photoProblem != nil && items.allSatisfy(\.isPanorama)
     }
-    var isRead: Bool { scan.isComplete && (hasReadEveryFile || photoProblem != nil) }
+    var isRead: Bool {
+      scan.isComplete && !isReadingEveryFile && (hasReadEveryFile || photoProblem != nil)
+    }
     /// The reader stopped the search; what was found stays.
     public internal(set) var isPaused = false
     public internal(set) var failure: String?
@@ -108,6 +115,7 @@ public final class DJIDroneSession {
   public internal(set) var storage = Storage.internal
   public internal(set) var contents = Contents()
   public internal(set) var selection: Set<DJIImportItem.ID> = []
+  var heldVideos: [DJIImportItem.ID: Int64] = [:]
   /// What was last chosen to copy, newest first.
   public internal(set) var itemsToCopy: [DJIImportItem] = []
   public internal(set) var copying = Copying()

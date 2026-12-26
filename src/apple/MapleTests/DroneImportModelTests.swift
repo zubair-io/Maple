@@ -90,8 +90,39 @@
       XCTAssertEqual(open.tag(for: series), "SERIES · 24")
       let copying = DroneTileState.current(fraction: 0, original: 3, of: 24)
       XCTAssertEqual(copying.tag(for: series), "SERIES · 3 OF 24")
-      let photo = try XCTUnwrap(model.session.contents.items.first)
-      XCTAssertNil(photo.isPanorama ? nil : open.tag(for: photo))
+      let photo = try XCTUnwrap(
+        model.session.contents.items.first { !$0.isPanorama && !$0.isSeries && !$0.isVideo })
+      XCTAssertNil(open.tag(for: photo))
+    }
+
+    func testTheShelfOnScreenStaysWhenMoreTurnsUp() async throws {
+      let model = try await model(.choose)
+      let all = model.session.contents.items
+      model.session.contents.items = all.filter(\.isVideo)
+      XCTAssertEqual(model.shelf, .videos)
+      XCTAssertFalse(model.hasBothShelves)
+      model.settleShelf()
+      model.session.contents.items = all
+      XCTAssertEqual(model.shelf, .videos)
+      XCTAssertTrue(model.hasBothShelves)
+      model.choose(try XCTUnwrap(DJIDay.days(of: model.shown).first), isChosen: true)
+      XCTAssertTrue(model.session.chosen.allSatisfy(\.isVideo))
+    }
+
+    func testAShootIsNotCopiedBeforeAllOfItIsKnown() async throws {
+      let model = try await model(.choose)
+      let lead = DJIImportItem(
+        kind: .photo(
+          DJIPhoto(
+            id: 0x4001_0400, listedBytes: 1000,
+            originalPath: "DCIM/DJI_001/DJI_20260309150000_0400_D_001.DNG")), captured: nil)
+      model.session.contents.items.append(lead)
+      model.session.setChosen([lead], to: true)
+      XCTAssertEqual(model.bar?.canImport, true, "nothing more is being read")
+      model.session.contents.hasReadEveryFile = false
+      model.session.contents.isReadingEveryFile = true
+      XCTAssertEqual(model.bar?.canImport, false)
+      XCTAssertEqual(model.listReading, "Reading interval and burst photos")
     }
 
     func testAnImportTellsTheHostWhatLandedAndThenShowsOnlyThat() async throws {

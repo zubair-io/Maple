@@ -23,6 +23,7 @@ enum DJICompositeManifest {
     var videos: [String: DJIVideo] = [:]
     var panoramas: [DJIListedPanorama] = []
     var unread: [[UInt8]] = []
+    var unreadVideos = 0
     var kinds: [String: Int] = [:]
     for record in records {
       let handle = record.u32(8)
@@ -39,7 +40,10 @@ enum DJICompositeManifest {
         let ending = ending(of: path, after: end, in: record)
       else {
         if hasHandle { unnamedHandles.insert(handle) }
-        if record[16] == video, place != nil, hasHandle { handles.insert(handle) }
+        if record[16] == video, place != nil {
+          unreadVideos += 1
+          if hasHandle { handles.insert(handle) }
+        }
         unread.append(record)
         continue
       }
@@ -70,7 +74,7 @@ enum DJICompositeManifest {
       // the photos between.
       handles: handles.isEmpty ? unnamedHandles : handles,
       unreadCount: max(unread.count, count - (records.count - unread.count)),
-      unreadSample: unread.first, kinds: kinds)
+      unreadVideos: unreadVideos, unreadSample: unread.first, kinds: kinds)
   }
 
   static func starts(in bytes: [UInt8]) -> [Int] { anchors(in: bytes).map { $0 - anchorOffset } }
@@ -97,6 +101,7 @@ enum DJICompositeManifest {
   /// The path after the record's anchor, and where it ends.
   private static func path(in record: [UInt8]) -> (path: String, end: Int)? {
     let start = anchorOffset + 7
+    guard record.count > start + 1 else { return nil }
     let end = start + Int(record[start + 1])
     guard end > start + 6, end <= record.count,
       let path = String(bytes: record[(start + 6)..<end], encoding: .ascii),

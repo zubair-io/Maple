@@ -130,8 +130,13 @@ actor DJIImporter {
   private func place(_ receipt: DJIOriginalReceipt, named name: String, in folder: URL) throws
     -> String
   {
-    defer { try? files.removeItem(at: receipt.url) }
-    if try isAlreadyHere(receipt, as: folder.appending(path: name)) { return name }
+    // What came of a video is kept until it is in the folder.
+    let isVideo = receipt.format.isVideo
+    defer { if !isVideo { try? files.removeItem(at: receipt.url) } }
+    if try isAlreadyHere(receipt, as: folder.appending(path: name)) {
+      try? files.removeItem(at: receipt.url)
+      return name
+    }
     let part = folder.appending(path: ".\(UUID().uuidString).part")
     do {
       try files.moveItem(at: receipt.url, to: part)
@@ -139,6 +144,9 @@ actor DJIImporter {
       try files.moveItem(at: part, to: folder.appending(path: free))
       return free
     } catch {
+      if isVideo, !files.fileExists(atPath: receipt.url.path) {
+        try? files.moveItem(at: part, to: receipt.url)
+      }
       try? files.removeItem(at: part)
       throw error
     }

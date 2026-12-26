@@ -49,8 +49,9 @@ actor DJILibrary {
 
   init(http: any DJIHTTP) { self.http = http }
 
-  /// Photos and videos first, then what `everyFile` adds to them, then each panorama as it is found. `progress` picks up a
-  /// search that was stopped.
+  /// Photos and videos first, then the panoramas they name, then what
+  /// `everyFile` adds, then each panorama that has to be searched for.
+  /// `progress` picks up a search that was stopped.
   nonisolated func discover(
     storage: Int, from progress: DJIScanProgress = DJIScanProgress(),
     photos: @escaping @MainActor @Sendable () async throws -> DJIPhotoListing,
@@ -94,15 +95,26 @@ actor DJILibrary {
     if let problem = list.problem, list.photos.isEmpty, list.videos.isEmpty {
       found(.photosUnavailable(problem))
     } else {
-      found(.photos(try await items(of: list, storage: storage, clock: clock), list.report))
-      if let everyFile {
-        let whole = try await shoots(in: list, and: everyFile())
-        found(.everyFile(try await items(of: whole, storage: storage, clock: clock), whole.report))
+      let photos = try await photoItems(of: list, storage: storage, clock: clock)
+      // Measuring videos can take a while, and the connection can go in it.
+      if !photos.isEmpty, list.videos.contains(where: { !$0.isMeasured }) {
+        found(.photos(photos, list.report))
       }
+      let videos = try await videoItems(of: list, storage: storage, clock: clock)
+      found(.photos(photos + videos, list.report))
     }
     let places = list.panoramaPlaces
     if !places.isEmpty {
       try await lookUp(places, storage: storage, from: start, clock: clock, found: found)
+    }
+    // After the panoramas, as a drone that refuses this list takes long to.
+    if let everyFile, !(list.photos.isEmpty && list.videos.isEmpty && list.problem != nil) {
+      try Task.checkCancellation()
+      let whole = try await shoots(in: list, and: everyFile())
+      let items =
+        try await photoItems(of: whole, storage: storage, clock: clock)
+        + videoItems(of: whole, storage: storage, clock: clock)
+      found(.everyFile(items, whole.report))
     }
     if !list.placesEveryPanorama {
       try await search(storage: storage, from: start, clock: clock, found: found)

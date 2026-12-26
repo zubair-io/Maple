@@ -17,8 +17,8 @@ public final class DroneImportModel {
     case videos = "Videos"
   }
 
-  private var pickedShelf = Shelf.photos
-  private(set) var freeBytes: Int64?
+  private var pickedShelf: Shelf?
+  private(set) var room: DJIRoom?
   private(set) var originalsHere = DJIOriginalsHere()
   @ObservationIgnored private var laidOut: (key: DroneGridLayout.Key, rows: [DroneGridRow])?
   @ObservationIgnored private let pictures = NSCache<NSString, CGImage>()
@@ -56,7 +56,11 @@ public final class DroneImportModel {
   }
 
   func tryAgain() { session.tryAgain() }
-  func open(_ storage: DJIDroneSession.Storage) { session.open(storage) }
+  func open(_ storage: DJIDroneSession.Storage) {
+    guard storage != session.storage else { return }
+    pickedShelf = nil
+    session.open(storage)
+  }
   func importMore() { session.reconnect() }
 
   func importChosen() { copy { session.importChosen(into: $0) } }
@@ -76,7 +80,7 @@ public final class DroneImportModel {
 
   func measureRoom() {
     destination.withAccess {
-      freeBytes = session.freeBytes(at: destination.folder)
+      room = session.room(at: destination.folder)
       originalsHere = session.originalsHere(in: destination.folder)
     }
   }
@@ -95,8 +99,17 @@ public final class DroneImportModel {
   }
 
   var shelf: Shelf {
-    if hasBothShelves { return pickedShelf }
-    return session.contents.items.contains(where: \.isVideo) ? .videos : .photos
+    let items = session.contents.items
+    if let pickedShelf, items.contains(where: { $0.isVideo == (pickedShelf == .videos) }) {
+      return pickedShelf
+    }
+    return items.contains { !$0.isVideo } || items.isEmpty ? .photos : .videos
+  }
+
+  /// Panoramas that turn up later leave the shelf that is on screen there.
+  func settleShelf() {
+    guard pickedShelf == nil, !session.contents.items.isEmpty else { return }
+    pickedShelf = shelf
   }
 
   func open(_ shelf: Shelf) { pickedShelf = shelf }

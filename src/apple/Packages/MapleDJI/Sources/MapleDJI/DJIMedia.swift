@@ -64,6 +64,8 @@ struct DJICatalogue {
   var handles: Set<UInt32> = []
   /// Records that made no sense, and the first of them.
   var unreadCount = 0
+  /// How many of those are known to be videos.
+  var unreadVideos = 0
   var unreadSample: [UInt8]?
   /// How many records there are by storage, kind and ending, as "1:0.DNG".
   var kinds: [String: Int] = [:]

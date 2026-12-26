@@ -20,9 +20,9 @@ struct DJISource: Equatable, Sendable {
   /// False for the picture the drone made of a panorama's originals.
   var isOriginal = true
 
-  var name: String { URL(fileURLWithPath: path).lastPathComponent }
+  var name: String { path.fileURL.lastPathComponent }
   var format: DJIFileFormat {
-    DJIFileFormat(rawValue: URL(fileURLWithPath: path).pathExtension.uppercased()) ?? .dng
+    DJIFileFormat(rawValue: path.fileURL.pathExtension.uppercased()) ?? .dng
   }
 }
 
@@ -64,6 +64,11 @@ public struct DJIImportItem: Identifiable, Equatable, Sendable {
 
   /// The pictures of one interval or burst shoot.
   public var isSeries: Bool { shots != nil }
+
+  /// One picture of a shoot whose others are not known yet.
+  public var isPartOfShoot: Bool {
+    if case .photo(let photo) = kind { DJISeries.place(of: photo.path) != nil } else { false }
+  }
 
   /// How many pictures a shoot has.
   public var shots: Int? {

@@ -46,10 +46,12 @@ struct DroneImportBar: View {
           }
         }
       } else {
-        Text("Tap one, a day, or Select all new.")
-          .font(MuiTokens.transitFont(TransitTokens.Typography.callout))
-          .foregroundStyle(MuiTokens.textMuted)
-          .frame(minHeight: TransitTokens.target)
+        Text(
+          model.hasNewToChoose ? "Tap one, a day, or Select all new." : "All of these are in Maple."
+        )
+        .font(MuiTokens.transitFont(TransitTokens.Typography.callout))
+        .foregroundStyle(MuiTokens.textMuted)
+        .frame(minHeight: TransitTokens.target)
       }
     }
     .padding(.horizontal, TransitTokens.space[3])

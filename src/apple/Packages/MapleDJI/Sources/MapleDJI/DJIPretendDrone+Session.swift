@@ -157,7 +157,7 @@
         return session
       case .choose, .unlisted, .videos, .picked, .copying, .stopped, .done: break
       }
-      try await session.reaches { $0.contents.scan.isComplete }
+      try await session.reaches { $0.contents.isRead }
       session.markOldestDay()
       let days = DJIDay.days(of: session.contents.items)
       guard ![.choose, .unlisted, .videos].contains(scene) else { return session }

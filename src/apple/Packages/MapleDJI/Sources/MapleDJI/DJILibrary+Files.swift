@@ -6,9 +6,9 @@ extension DJILibrary {
   /// Numbers in a row with no picture after which a shoot has no more.
   private static let shootRun = 8
 
-  /// The videos and photos the list names. A photo with no time in its name
+  /// The photos and shoots the list names. A photo with no time in its name
   /// takes its file's.
-  func items(of list: DJIPhotoListing, storage: Int, clock: TimeInterval) async throws
+  func photoItems(of list: DJIPhotoListing, storage: Int, clock: TimeInterval) async throws
     -> [DJIImportItem]
   {
     let (single, series) = DJISeries.sort(list.photos)
@@ -17,6 +17,13 @@ extension DJILibrary {
       let captured = try await captured(photo.named, path: photo.path, storage, clock)
       items.append(DJIImportItem(kind: .photo(photo), captured: captured))
     }
+    return items
+  }
+
+  func videoItems(of list: DJIPhotoListing, storage: Int, clock: TimeInterval) async throws
+    -> [DJIImportItem]
+  {
+    var items: [DJIImportItem] = []
     for video in list.videos {
       guard let video = try await measured(video) else { continue }
       let captured = try await captured(video.named, path: video.path, storage, clock)
@@ -48,9 +55,14 @@ extension DJILibrary {
   func shoots(in list: DJIPhotoListing, and every: DJIPhotoListing) async throws
     -> DJIPhotoListing
   {
-    let names = Set(list.photos.map(\.id))
+    // One shot can be named twice, as its DNG and its JPEG, and the whole
+    // picture of a panorama is not a photo of its own.
+    let panoramas = list.panoramas.compactMap(\.finished)
+    var names = Set((list.photos + panoramas).map(\.shot))
     let videos = Set(list.videos.map(\.id))
-    var photos = list.photos + every.photos.filter { !names.contains($0.id) }
+    let added = every.photos.sorted { $0.format == .dng && $1.format != .dng }
+      .filter { names.insert($0.shot).inserted }
+    var photos = list.photos + added
     let shoots = Dictionary(grouping: photos.filter { DJISeries.place(of: $0.path) != nil }) {
       "\($0.storage):\(DJISeries.place(of: $0.path)?.key ?? "")"
     }
@@ -64,11 +76,12 @@ extension DJILibrary {
   /// The pictures after the last known one that share all of its name but the
   /// number.
   private func rest(of shoot: [DJIPhoto]) async throws -> [DJIPhoto] {
-    guard let last = shoot.max(by: { $0.path < $1.path }),
-      let place = DJISeries.place(of: last.path), var number = Int(place.digits)
+    guard let last = shoot.max(by: { $0.order < $1.order }),
+      let place = DJISeries.place(of: last.path)
     else { return [] }
     var found: [DJIPhoto] = []
-    while true {
+    var number = last.order
+    while number < DJISeries.mostPictures {
       try Task.checkCancellation()
       let paths = (1...Self.shootRun).map {
         "\(place.start)\(String(format: "%0\(place.digits.count)d", number + $0)).\(place.ending)"
@@ -84,5 +97,6 @@ extension DJILibrary {
       guard !files.isEmpty else { return found }
       number += Self.shootRun
     }
+    return found
   }
 }

@@ -71,9 +71,9 @@ extension Calendar {
 
 public struct DJICount: Equatable, Sendable {
   public let photos: Int
-  public let series: Int
+  let series: Int
   public let panoramas: Int
-  public let videos: Int
+  let videos: Int
 
   public init(_ items: [DJIImportItem]) {
     panoramas = items.count { $0.isPanorama }

@@ -1,7 +1,19 @@
 import Foundation
 
 extension DJIDroneSession {
-  public func freeBytes(at folder: URL) -> Int64? { environment.freeBytes(folder) }
+  public func room(at folder: URL) -> DJIRoom {
+    DJIRoom(
+      folder: environment.freeBytes(folder),
+      parts: environment.freeBytes(environment.partsFolder.deletingLastPathComponent()))
+  }
+
+  /// What copying the chosen takes when `room` has less; nil when it fits.
+  public func shortage(in room: DJIRoom, besides here: DJIOriginalsHere) -> Int64? {
+    let measured = chosen.compactMap { item in
+      (sources[item.id] ?? item.listedSources).map { (item, $0) }
+    }
+    return room.shortage(for: measured, besides: here)
+  }
 
   public func originalsHere(in folder: URL) -> DJIOriginalsHere {
     var here = ledger.originalsHere(in: folder)
@@ -73,6 +85,7 @@ extension DJIDroneSession {
       importing = nil
       copying.received = 0
       ledger = store.read()
+      measureParts(of: allItems)
       selection.subtract(copying.finished)
       environment.wakefulness.end()
       leaveWiFi()
@@ -106,8 +119,8 @@ extension DJIDroneSession {
     copying.totalBytes = copying.copiedBytes + sizes.reduce(0, +)
     var here = store.read().originalsHere(in: folder)
     here.parts = parts
-    let needed = plans.reduce(0) { $0 + here.bytesMissing(of: $1.item, sources: $1.sources) }
-    if let free = environment.freeBytes(folder), free < needed + (sizes.max() ?? 0) {
+    let wanted = plans.map { ($0.item, $0.sources) }
+    if let needed = room(at: folder).shortage(for: wanted, besides: here) {
       throw DJIFailure.message(
         "There is not enough room here: this needs \(needed.formatted(.byteCount(style: .file))).")
     }

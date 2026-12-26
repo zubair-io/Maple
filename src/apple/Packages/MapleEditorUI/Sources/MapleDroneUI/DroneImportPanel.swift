@@ -58,6 +58,7 @@ struct DroneImportPanel: View {
       height = $0.height
     }
     .task { model.start() }
+    .onChange(of: session.contents.hasReadPhotos, initial: true) { model.settleShelf() }
     .onChange(of: session.phase) { _, phase in
       if phase == .browsing { model.measureRoom() }
       AccessibilityNotification.Announcement("\(model.title). \(model.meta)").post()
@@ -118,16 +119,22 @@ struct DroneImportPanel: View {
         DroneActions {
           DroneSwitch(
             choices: [.internal, .microSD, .ssd], current: session.storage,
-            name: DroneImportModel.name(of:), kind: "storage"
+            name: DroneImportModel.name(of:),
+            spoken: { "\(DroneImportModel.name(of: $0)) storage" },
+            id: "storage"
           ) { model.open($0) }
-          if model.hasBothShelves {
-            DroneSwitch(
-              choices: DroneImportModel.Shelf.allCases, current: model.shelf, name: \.rawValue,
-              kind: "shelf"
-            ) { model.open($0) }
-          }
-          if model.hasNewToChoose {
-            BrowsePill("Select all new", id: "drone-select-all") { model.chooseAllNew() }
+          DroneActions {
+            if model.hasBothShelves {
+              DroneSwitch(
+                choices: DroneImportModel.Shelf.allCases, current: model.shelf, name: \.rawValue,
+                spoken: \.rawValue, id: "shelf"
+              ) { model.open($0) }
+            }
+            if !model.shown.isEmpty {
+              // Always there, so that choosing the last one moves nothing.
+              BrowsePill("Select all new", id: "drone-select-all") { model.chooseAllNew() }
+                .disabled(!model.hasNewToChoose)
+            }
           }
         }
       }
@@ -167,8 +174,8 @@ private struct DroneSwitch<Choice: Hashable>: View {
   let choices: [Choice]
   let current: Choice
   let name: (Choice) -> String
-  /// "storage", which is spoken after its name.
-  let kind: String
+  let spoken: (Choice) -> String
+  let id: String
   let open: (Choice) -> Void
 
   var body: some View {
@@ -192,9 +199,9 @@ private struct DroneSwitch<Choice: Hashable>: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(kind == "storage" ? "\(name(place)) storage" : name(place))
+        .accessibilityLabel(spoken(place))
         .accessibilityAddTraits(isCurrent ? .isSelected : [])
-        .accessibilityIdentifier("drone-\(kind)-\(name(place))")
+        .accessibilityIdentifier("drone-\(id)-\(name(place))")
       }
     }
     .dynamicTypeSize(...DynamicTypeSize.accessibility1)
