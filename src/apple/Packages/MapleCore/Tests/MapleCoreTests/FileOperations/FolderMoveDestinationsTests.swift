@@ -48,6 +48,14 @@ final class FolderMoveDestinationsTests: XCTestCase {
     XCTAssertEqual(tree.map(\.hasChildren), [true, true, false, false, false])
   }
 
+  func testLocalTreeWithNothingToExcludeHoldsEveryFolder() {
+    makeDirs("2024/Paris", "2025")
+
+    let tree = FolderMoveDestinations.localTree(root: root, rootName: "Library", excluding: nil)
+
+    XCTAssertEqual(tree.map(\.name), ["Library", "2024", "Paris", "2025"])
+  }
+
   /// The moving folder can't land inside itself — its whole subtree is
   /// absent, and its parent's `hasChildren` reflects that absence.
   func testLocalTreeExcludesTheMovingFoldersOwnSubtree() {

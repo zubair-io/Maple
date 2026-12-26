@@ -2,16 +2,16 @@ import CoreGraphics
 
 /// The Transit 5.4 justified grid: each line of photos keeps every photo's
 /// own shape and fills the width, at a height near the tile size.
-enum JustifiedLines {
-  struct Line: Equatable, Sendable {
-    let range: Range<Int>
-    let height: CGFloat
+public enum JustifiedLines {
+  public struct Line: Equatable, Sendable {
+    public let range: Range<Int>
+    public let height: CGFloat
   }
 
   /// Splits photos into lines that fill `width`. A line ends where its height
   /// comes nearest to `target`; the photos left at the end keep `target`
   /// rather than stretch.
-  static func split(
+  public static func split(
     _ aspects: [CGFloat], width: CGFloat, target: CGFloat, gap: CGFloat
   ) -> [Line] {
     func height(_ sum: CGFloat, _ count: Int) -> CGFloat {

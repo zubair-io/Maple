@@ -59,6 +59,8 @@ public final class BrowseViewModel {
   public internal(set) var foldedSections: Set<String> = []
   /// Each subfolder's own photos, once `loadSubfolderCounts()` counted them.
   public internal(set) var subfolderPhotoCounts: [URL: Int] = [:]
+  /// The folders among them that hold one drone panorama, and its originals.
+  public internal(set) var subfolderOriginalCounts: [URL: Int] = [:]
   /// Every photo in the folders inside a folder with none of its own.
   public internal(set) var photosInsideCount: Int?
   /// Bumped when files moved into or out of the folders shown as tiles.

@@ -44,18 +44,18 @@ public enum FolderMoveDestinations {
 
   /// Every directory under `root` (root included, at depth 0, shown as
   /// `rootName`), pre-order and name-sorted, minus dot-directories and
-  /// `excluding`'s whole subtree. The caller holds security scope on
+  /// `excluding`'s whole subtree; nil offers every folder. The caller holds security scope on
   /// `root` for the duration — this reads directories at every depth.
-  public static func localTree(root: URL, rootName: String, excluding moving: URL)
+  public static func localTree(root: URL, rootName: String, excluding moving: URL?)
     -> [FolderMoveDestination]
   {
     localSubtree(
       root, name: rootName, parentID: nil, depth: 0,
-      excludedPath: moving.standardizedFileURL.path)
+      excludedPath: moving?.standardizedFileURL.path)
   }
 
   private static func localSubtree(
-    _ dir: URL, name: String, parentID: String?, depth: Int, excludedPath: String
+    _ dir: URL, name: String, parentID: String?, depth: Int, excludedPath: String?
   ) -> [FolderMoveDestination] {
     // The picker cancels the walk when the user dismisses its
     // "Finding folders…" sheet (`FolderMoveVM.cancel`); a large library

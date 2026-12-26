@@ -34,9 +34,13 @@ extension BrowseViewModel {
       folders: subfolders, listing: listingGeneration, request: subfolderCountRequest)
   }
 
-  /// "3 photos", "1 photo" or "Empty" once `folder` is counted.
+  /// "3 photos", "1 photo" or "Empty" once `folder` is counted, or
+  /// "21 originals" for a drone's panorama.
   public func holdingLabel(of folder: URL) -> String? {
-    subfolderPhotoCounts[folder].map { $0 == 0 ? "Empty" : Self.plural($0, "photo", "photos") }
+    if let originals = subfolderOriginalCounts[folder] { return "\(originals) originals" }
+    return subfolderPhotoCounts[folder].map {
+      $0 == 0 ? "Empty" : Self.plural($0, "photo", "photos")
+    }
   }
 
   /// Lists the open folder's subfolders and counts them again, after a
@@ -54,6 +58,7 @@ extension BrowseViewModel {
     let key = subfolderCountKey
     let kept = Set(key.folders)
     subfolderPhotoCounts = subfolderPhotoCounts.filter { kept.contains($0.key) }
+    subfolderOriginalCounts = subfolderOriginalCounts.filter { kept.contains($0.key) }
     photosInsideCount = nil
     let scope = currentScopeRoot ?? currentFolderURL
     let stacksPairs = stacksRawJpegPairs()
@@ -61,11 +66,15 @@ extension BrowseViewModel {
       let batch = key.folders[start..<min(start + Self.countBatch, key.folders.count)]
       let counted = await Self.offMain {
         batch.map {
-          ($0, FolderWalk.photoCount(in: $0, scope: scope ?? $0, stacksPairs: stacksPairs))
+          ($0, FolderWalk.holding(in: $0, scope: scope ?? $0, stacksPairs: stacksPairs))
         }
       }
       guard !Task.isCancelled, key == subfolderCountKey else { return }
-      subfolderPhotoCounts.merge(counted.compactMap { url, n in n.map { (url, $0) } }) { $1 }
+      for (url, held) in counted {
+        guard let held else { continue }
+        subfolderPhotoCounts[url] = held.photos
+        subfolderOriginalCounts[url] = held.originals
+      }
     }
     guard assets.isEmpty, !key.folders.isEmpty else { return }
     let inside = await Self.offMain {
