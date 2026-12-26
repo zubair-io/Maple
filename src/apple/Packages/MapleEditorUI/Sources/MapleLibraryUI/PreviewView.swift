@@ -107,6 +107,8 @@ public struct PreviewView: View {
   /// The photo area at rest, in window space (`photoAreaAtRestReporter`).
   @State private var photoArea: CGRect = .zero
   @State private var isPlainPullDismissing = false
+  /// The bar's laid-out height, which the zoom badge sits above.
+  @State private var barHeight: CGFloat = 0
   @State private var canvasOnScreen = PreviewCanvasOnScreen()
   /// Whether the user asked to play this Live Photo still's clip.
   @State private var playsMotionClip = false
@@ -153,7 +155,8 @@ public struct PreviewView: View {
         height: geometry.size.height,
         isWide: usesWideLayout(geometry.size.width),
         hasInspector: usesInfoInspector(geometry.size.width),
-        isFullBleedAllowed: isFullBleedAllowed(in: geometry)
+        isFullBleedAllowed: isFullBleedAllowed(in: geometry),
+        safeArea: geometry.safeAreaInsets
       )
       .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
@@ -162,9 +165,14 @@ public struct PreviewView: View {
   }
 
   private func previewContent(
-    width: CGFloat, height: CGFloat, isWide: Bool, hasInspector: Bool, isFullBleedAllowed: Bool
+    width: CGFloat, height: CGFloat, isWide: Bool, hasInspector: Bool, isFullBleedAllowed: Bool,
+    safeArea: EdgeInsets
   ) -> some View {
-    ZStack {
+    let barWidth = barWidth(width, hasInspector: hasInspector)
+    let badgeInsets = badgeInsets(
+      bar: PreviewBarLayout(width: barWidth, height: height), isWide: isWide,
+      safeArea: isWide && isFullBleedAllowed ? safeArea : EdgeInsets())
+    return ZStack {
       MapleTokens.bg
         .opacity(PreviewViewVM.plainPullBackdropOpacity(translationY: plainPullTranslation.height))
         .ignoresSafeArea()
@@ -174,7 +182,7 @@ public struct PreviewView: View {
       // a pull-down. The prev/next swipe belongs to the photo alone, so it
       // never takes the filmstrip's own scrolling.
       ZStack {
-        imageBody
+        imageBody(badgeInsets: badgeInsets)
           .copyPhotoContextMenu(asset, identifier: "preview-copy")
           .overlay {
             if playsMotionClip {
@@ -205,9 +213,10 @@ public struct PreviewView: View {
     .overlay(alignment: .bottom) {
       PreviewBar(
         asset: asset, assets: assets, source: source, session: sessions[asset.id],
-        width: barWidth(width, hasInspector: hasInspector), height: height,
+        width: barWidth, height: height,
         onSelect: onSelectAsset, onEdit: edit
       )
+      .onGeometryChange(for: CGFloat.self, of: \.size.height) { barHeight = $0 }
       .opacity(chromeOpacity)
     }
     .overlay(alignment: .top) {
@@ -286,6 +295,17 @@ public struct PreviewView: View {
     #endif
   }
 
+  /// The zoom badge steps up past the bar, and in from the side where the photo runs beneath
+  /// the system's own insets (`safeArea`, zero where it does not).
+  private func badgeInsets(
+    bar: PreviewBarLayout, isWide: Bool, safeArea: EdgeInsets
+  ) -> EdgeInsets {
+    let lift = bar.badgeLift(
+      barHeight: barHeight,
+      canvasBelowBar: isWide ? safeArea.bottom : -CompactPhotoFrame.bottomBand)
+    return EdgeInsets(top: 0, leading: safeArea.leading, bottom: lift, trailing: 0)
+  }
+
   private func edit() {
     canvasOnScreen.handOff(to: sessions[asset.id])
     onEdit(asset)
@@ -295,7 +315,7 @@ public struct PreviewView: View {
 
   /// The photo through the editor's shared canvas (#5762, #5764).
   @ViewBuilder
-  private var imageBody: some View {
+  private func imageBody(badgeInsets: EdgeInsets) -> some View {
     if asset.isVideo {
       PreviewVideoView(asset: asset, source: source)
     } else {
@@ -306,6 +326,7 @@ public struct PreviewView: View {
         provider: provider,
         session: sessions[asset.id],
         onScreen: canvasOnScreen,
+        badgeInsets: badgeInsets,
         onSelectAsset: onSelectAsset,
         onPlainPullChanged: updatePlainPull,
         onPlainPullEnded: finishPlainPull

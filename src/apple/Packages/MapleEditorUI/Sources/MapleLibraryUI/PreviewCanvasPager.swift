@@ -30,6 +30,8 @@ struct PreviewCanvasPager: View {
   let session: EditSession?
   /// Where Edit finds the canvas on screen to hand to the editor.
   let onScreen: PreviewCanvasOnScreen
+  /// Keeps the zoom badge clear of the viewer's bar.
+  var badgeInsets = EdgeInsets()
   let onSelectAsset: (AssetRef) -> Void
   var onPlainPullChanged: (CGSize) -> Void = { _ in }
   var onPlainPullEnded: (CGSize, CGSize, CGRect?) -> Void = { _, _, _ in }
@@ -57,7 +59,8 @@ struct PreviewCanvasPager: View {
             loader: loader,
             zoom: page.position == 0 ? currentZoom : nil,
             isVisible: page.position == 0,
-            paging: page.position == 0 ? paging(pageWidth: stride) : nil
+            paging: page.position == 0 ? paging(pageWidth: stride) : nil,
+            badgeInsets: badgeInsets
           )
           .id(ObjectIdentifier(loader))
           .offset(x: CGFloat(page.position) * stride + pageOffset)
