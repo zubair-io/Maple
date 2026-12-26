@@ -2,8 +2,7 @@ import Foundation
 
 extension DJIDroneSession {
   public var isScanning: Bool {
-    phase == .browsing && !contents.scan.isComplete && !contents.isPaused
-      && contents.failure == nil
+    phase == .browsing && !contents.isRead && !contents.isPaused && contents.failure == nil
   }
 
   public func open(_ storage: Storage) {
@@ -27,6 +26,10 @@ extension DJIDroneSession {
   public func tryAgain() {
     contents.failure = nil
     contents.isPaused = false
+    if contents.photoProblem != nil {
+      contents.photoProblem = nil
+      contents.hasReadPhotos = false
+    }
     discover()
   }
 
@@ -40,7 +43,7 @@ extension DJIDroneSession {
   func discover() {
     pauseDiscovery()
     listSelectedPanoramas()
-    guard !contents.isPaused, !contents.scan.isComplete || !contents.hasReadPhotos else { return }
+    guard !contents.isPaused, !contents.isRead else { return }
     let storage = storage
     let list = environment.list
     let identity = identity
@@ -67,11 +70,11 @@ extension DJIDroneSession {
 
   private func take(_ event: DJIDiscovery) {
     switch event {
-    case .photos(let photos):
+    case .photos(let photos, let problem):
       contents.hasReadPhotos = true
-      contents.photosUnavailable = false
+      contents.photoProblem = problem
       add(photos)
-    case .photosUnavailable: contents.photosUnavailable = true
+    case .photosUnavailable(let problem): contents.photoProblem = problem
     case .panorama(let panorama): add([panorama])
     case .progress(let progress): contents.scan = progress
     }
@@ -91,7 +94,8 @@ extension DJIDroneSession {
 
   public func standing(of item: DJIImportItem) -> Standing {
     guard let entry = ledger.items[item.ledgerKey] else { return .new }
-    return entry.isComplete ? .imported : entry.files.isEmpty ? .new : .unfinished
+    if entry.isComplete, entry.holdsFinishedPicture(of: item) { return .imported }
+    return entry.files.isEmpty && !entry.isComplete ? .new : .unfinished
   }
 
   /// JPEG data of the camera's own preview; nil when there is none to show.
@@ -134,10 +138,6 @@ extension DJIDroneSession {
         total.1 += 1
       }
     }
-  }
-
-  public func originals(in item: DJIImportItem) -> Int? {
-    item.isPanorama ? sources[item.id]?.count : 1
   }
 
   /// A panorama's originals are counted when it is chosen, so its size is

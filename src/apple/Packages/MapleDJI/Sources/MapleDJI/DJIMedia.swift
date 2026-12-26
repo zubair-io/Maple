@@ -31,19 +31,12 @@ struct DJIPhoto: Identifiable, Equatable, Sendable {
 
 struct DJICatalogue {
   let photos: [DJIPhoto]
+  var recordCount = 0
   // Pagination follows all records, including videos and panoramas.
-  let cursor: UInt32?
-  let recordCount: Int
-  let handles: Set<UInt32>
-  init(
-    photos: [DJIPhoto], cursor: UInt32?, recordCount: Int = 0,
-    handles: Set<UInt32> = []
-  ) {
-    self.photos = photos
-    self.cursor = cursor
-    self.recordCount = recordCount
-    self.handles = handles
-  }
+  var handles: Set<UInt32> = []
+  /// Records that made no sense, and the first of them.
+  var unreadCount = 0
+  var unreadSample: [UInt8]?
 }
 
 enum DJIMedia {
@@ -139,7 +132,7 @@ struct DJIManifest {
         "Incomplete or unsupported media catalogue. No partial list was accepted.")
     }
     let bytes = chunks.keys.sorted().flatMap { chunks[$0]!.bytes }
-    if count > 0, total == 8 + count * 518 {
+    if count > 0, total == 8 + count * 518 || DJICompositeManifest.holdsRecords(bytes) {
       return try DJICompositeManifest.catalogue(bytes: bytes, count: Int(count))
     }
     guard bytes.count == Int(total) - 8 else {
@@ -148,7 +141,7 @@ struct DJIManifest {
     }
     guard count > 0 else {
       guard bytes.isEmpty else { throw DJIFailure.message("Invalid empty catalogue.") }
-      return DJICatalogue(photos: [], cursor: nil)
+      return DJICatalogue(photos: [])
     }
     let stride = bytes.count / Int(count)
     guard bytes.count % Int(count) == 0, (16...1024).contains(stride) else {
@@ -165,8 +158,7 @@ struct DJIManifest {
         ? DJIPhoto(id: id, listedBytes: bytes.u32(offset + 4)) : nil
     }
     return DJICatalogue(
-      photos: photos, cursor: offsets.map { bytes.u32($0 + 8) }.min(),
-      recordCount: Int(count), handles: Set(offsets.map { bytes.u32($0 + 8) }))
+      photos: photos, recordCount: Int(count), handles: Set(offsets.map { bytes.u32($0 + 8) }))
   }
 }
 
@@ -190,10 +182,10 @@ struct DJICatalogueWalk {
     // APK uses no new cache additions + a short response as its positive-count
     // terminal condition. A short page containing fresh records is not the end.
     if page.recordCount == 0 || (fresh.isEmpty && page.recordCount < 45) { return true }
-    guard let minimum = page.cursor else {
-      throw DJIFailure.message("The photo catalogue is incomplete.")
+    // Another storage's numbers would send the drone to the wrong place.
+    guard let next = page.handles.filter({ $0 >> 30 == storage }).min() else {
+      throw DJIFailure.message("A page of the photo catalogue held nothing from this storage.")
     }
-    let next = minimum & 0x3fff_ffff | UInt32(storage) << 30
     guard pages == 0 || next < cursor else {
       throw DJIFailure.message("The normal photo catalogue did not advance. Reconnect and retry.")
     }

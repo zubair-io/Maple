@@ -29,6 +29,9 @@ final class DJIDatalink: DJIPhotoList {
   private var identity = ""
   private var identityCounter: UInt32 = 0
   private var querySequence: UInt16 = 12
+  /// What the last list query was sent, for telling why it could not be read.
+  private var listFrames = 0
+  private var listStart: [UInt8] = []
   private var activeTransfer: UInt16?
   private var packetCounts: [UInt8: Int] = [:]
   private var controlCounts: [UInt8: Int] = [:]
@@ -99,16 +102,19 @@ final class DJIDatalink: DJIPhotoList {
     isOpen = true
   }
 
-  func catalogue(cursor: UInt32) async throws -> DJICatalogue {
+  private func catalogue(cursor: UInt32) async throws -> DJICatalogue {
     guard isOpen, connection != nil else {
       throw DJIFailure.message("Connect the media session first.")
     }
     querySequence &+= 1
     let query = querySequence
     activeTransfer = query
+    listFrames = 0
+    listStart = []
     defer {
       mediaRequest(DJIMedia.transfer(sequence: query, release: true))
-      activeTransfer = nil
+      // A cancelled query can end after the next one has begun.
+      if activeTransfer == query { activeTransfer = nil }
     }
     frames = []
     stream = DJIStream()
@@ -128,6 +134,10 @@ final class DJIDatalink: DJIPhotoList {
             String(format: "The drone refused to list its photos (code %02X).", code))
         }
         guard frame.command == 0x27 else { continue }
+        listFrames += 1
+        if listStart.isEmpty, frame.payload.count > 1, frame.payload[1] == 1 {
+          listStart = Array(frame.payload.prefix(256))
+        }
         if frame.payload.count >= 10, frame.payload[0] == 0x4a, frame.payload[1] == 4,
           frame.payload.u16(4) == query
         {
@@ -143,9 +153,6 @@ final class DJIDatalink: DJIPhotoList {
         try manifest.accept(frame.payload)
       }
       guard ContinuousClock.now < deadline else {
-        log(
-          "UDP packet counts: \(packetCounts.sorted { $0.key < $1.key }.map { String(format: "%02x=%d", $0.key, $0.value) }.joined(separator: ", "))"
-        )
         throw DJIFailure.message(
           "No complete media list arrived before the request timed out. Try again."
         )
@@ -153,18 +160,31 @@ final class DJIDatalink: DJIPhotoList {
       try await Task.sleep(for: .milliseconds(50))
     }
     let catalogue = try manifest.catalogue()
-    log("Read a page of \(catalogue.recordCount) records.")
+    log("Read a page of \(catalogue.recordCount) records, \(catalogue.unreadCount) unread.")
     return catalogue
   }
 
-  func photos(storage: Int, identity: String) async throws -> [DJIPhoto] {
-    if !isOpen || error != nil { try await open(identity: identity) }
-    var walk = DJICatalogueWalk(storage: storage)
-    for _ in 0..<512 {
-      let page = try await catalogue(cursor: walk.cursor)
-      if try walk.accept(page) { return walk.photos }
+  func photos(storage: Int, identity: String) async throws -> DJIPhotoListing {
+    let listing = try await DJIPhotoListing.read(storage: storage) { cursor, attempt in
+      if attempt == DJIPhotoListing.tries || !self.isOpen || self.error != nil {
+        try await self.open(identity: identity)
+      }
+      return try await self.catalogue(cursor: cursor)
+    } facts: {
+      [
+        "List messages \(self.listFrames), packets \(self.packetCensus)",
+        "Page start: \(DJIListProblem.masked(pageStart: self.listStart))",
+      ]
     }
-    throw DJIFailure.message("The drone\u{2019}s photo list never ended.")
+    if let problem = listing.problem {
+      djiLog.error("Photo list: \(problem.details, privacy: .public)")
+    }
+    return listing
+  }
+
+  private var packetCensus: String {
+    packetCounts.sorted { $0.key < $1.key }
+      .map { String(format: "%02x=%d", $0.key, $0.value) }.joined(separator: " ")
   }
 
   func stop() {
@@ -180,6 +200,8 @@ final class DJIDatalink: DJIPhotoList {
     isOpen = false
     frames = []
     stream = DJIStream()
+    videoCursor = 0
+    downloadCursor = 0
     handshakeReceived = false
     activeTransfer = nil
     packetCounts = [:]

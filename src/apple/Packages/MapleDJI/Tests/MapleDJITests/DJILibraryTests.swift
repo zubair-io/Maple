@@ -26,9 +26,12 @@ final class DJILibraryTests: XCTestCase {
     var order: [String] = []
     var last = DJIScanProgress()
     let photo = photo
-    for try await event in library.discover(storage: 1, photos: { [photo] }) {
+    for try await event in library.discover(
+      storage: 1, photos: { DJIPhotoListing(photos: [photo]) })
+    {
       switch event {
-      case .photos(let items):
+      case .photos(let items, let problem):
+        XCTAssertNil(problem)
         order += items.map(\.name)
         XCTAssertEqual(
           items.first?.captured, ISO8601DateFormatter().date(from: "2026-03-09T14:22:33Z"))
@@ -55,7 +58,9 @@ final class DJILibraryTests: XCTestCase {
     half.cameras = ["001"]
     half.checked = 1_000 + 4_900
     var found: [String] = []
-    for try await event in library.discover(storage: 1, from: half, photos: { [] }) {
+    for try await event in library.discover(
+      storage: 1, from: half, photos: { DJIPhotoListing(photos: []) })
+    {
       if case .panorama(let item) = event { found.append(item.name) }
     }
     XCTAssertEqual(found, ["001_5000"])
@@ -64,11 +69,14 @@ final class DJILibraryTests: XCTestCase {
   func testPanoramasAreStillFoundWhenThePhotoListCannotBeRead() async throws {
     let library = DJILibrary(http: drone(panoramas: ["001_0002": 1]))
     var events: [String] = []
+    let problem = DJIListProblem(["The drone refused to list its photos."])
     let found = library.discover(
-      storage: 1, photos: { throw DJIFailure.message("The drone refused to list its photos.") })
+      storage: 1, photos: { DJIPhotoListing(photos: [], problem: problem) })
     for try await event in found {
       switch event {
-      case .photosUnavailable: events.append("unavailable")
+      case .photosUnavailable(let told):
+        XCTAssertEqual(told, problem)
+        events.append("unavailable")
       case .panorama(let item): events.append(item.name)
       default: break
       }
@@ -76,10 +84,48 @@ final class DJILibraryTests: XCTestCase {
     XCTAssertEqual(events, ["unavailable", "001_0002"])
   }
 
+  func testAPanoramaBringsThePictureTheDroneMadeOfIt() async throws {
+    let taken = try XCTUnwrap(DJIClock.moment("20260309142600"))
+    let server = drone(panoramas: ["001_0437": 3, "001_0438": 3])
+    let picture = DJIPretendDrone.preview(1)
+    for name in ["001_0437", "001_0438"] {
+      server.add(
+        "DCIM/PANORAMA/\(name)/PANO_0001.DNG",
+        .init(head: DJIPretendDrone.dng(taken: taken), bytes: 209, date: .distantPast))
+    }
+    let path = "DCIM/DJI_001/DJI_20260309142601_0437_D.JPG"
+    server.add(path, .init(head: picture, bytes: 63_000_000, date: taken))
+    server.add(
+      "DCIM/DJI_001/DJI_20260309142604_0438_D.JPG",
+      .init(head: picture, bytes: 63_000_000, date: taken))
+    let library = DJILibrary(http: server)
+    var panoramas: [DJIImportItem] = []
+    for try await event in library.discover(storage: 1, photos: { DJIPhotoListing(photos: []) }) {
+      if case .panorama(let item) = event { panoramas.append(item) }
+    }
+    XCTAssertEqual(panoramas.map(\.captured), [taken, taken], "read with no photo to go by")
+    let folders = panoramas.compactMap { item -> DJIPanoramaFolder? in
+      if case .panorama(let folder) = item.kind { folder } else { nil }
+    }
+    XCTAssertEqual(folders.map(\.finished?.path), [path, nil], "a photo taken later is not it")
+    let sources = try await library.sources(in: folders[0])
+    XCTAssertEqual(sources.map(\.isOriginal), [true, true, true, false])
+    XCTAssertEqual(sources.last?.format, .jpeg)
+
+    let thumbnails = DJIThumbnails(http: server)
+    let missing = try await thumbnails.thumbnail(for: panoramas[0])
+    XCTAssertNil(missing)
+    server.add(
+      "MISC/THM/DJI_001/DJI_20260309142601_0437_D.SCR",
+      .init(head: picture, bytes: 9000, date: taken))
+    let shown = try await thumbnails.thumbnail(for: panoramas[0])
+    XCTAssertEqual(shown, picture)
+  }
+
   func testAnEmptyStorageSaysSo() async {
     let library = DJILibrary(http: DJIPretendDrone())
     do {
-      for try await _ in library.discover(storage: 2, photos: { [] }) {}
+      for try await _ in library.discover(storage: 2, photos: { DJIPhotoListing(photos: []) }) {}
       XCTFail("there is no DCIM folder")
     } catch { XCTAssertEqual(error as? DJIFailure, .noStorage) }
   }

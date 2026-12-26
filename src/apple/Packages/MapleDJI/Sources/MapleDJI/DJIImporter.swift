@@ -28,7 +28,7 @@ actor DJIImporter {
     self.store = store
   }
 
-  /// Calls back with each item's folder and files once all of it is here.
+  /// Calls back with each item's folder and originals once all of it is here.
   func run(
     _ plans: [DJIImportPlan], into folder: URL,
     step: @escaping @Sendable (DJIImportStep) -> Void,
@@ -54,14 +54,22 @@ actor DJIImporter {
           report(source.bytes, true)
           continue
         }
-        let receipt = try await transfer.fetch(
-          path: source.path, storage: plan.item.storage, format: source.format,
-          listedBytes: source.bytes
-        ) { report($0, false) }
+        let receipt: DJIOriginalReceipt
+        do {
+          receipt = try await transfer.fetch(
+            path: source.path, storage: plan.item.storage, format: source.format,
+            listedBytes: source.bytes
+          ) { report($0, false) }
+        } catch let failure as DJIFailure where !source.isOriginal && failure != .connectionLost {
+          // The drone can leave its own panorama picture broken. The originals
+          // are whole without it, and the item stays marked as unfinished.
+          djiLog.error("Finished picture: \(failure.localizedDescription, privacy: .public)")
+          continue
+        }
         let name = try place(receipt, named: source.name, in: home)
         entry.files.append(
           DJILedger.File(
-            source: source.name, name: name, bytes: receipt.bytes, sha256: receipt.sha256))
+            source: source.name, name: name, bytes: source.bytes, sha256: receipt.sha256))
         ledger.items[key] = entry
         try store.write(ledger)
         report(source.bytes, true)
@@ -69,7 +77,10 @@ actor DJIImporter {
       entry.isComplete = true
       ledger.items[key] = entry
       try store.write(ledger)
-      finished(plan.item.id, home, entry.files.map { home.appending(path: $0.name) })
+      let originals = entry.files.filter { file in
+        plan.sources.contains { $0.name == file.source && $0.isOriginal }
+      }
+      finished(plan.item.id, home, originals.map { home.appending(path: $0.name) })
     }
   }
 

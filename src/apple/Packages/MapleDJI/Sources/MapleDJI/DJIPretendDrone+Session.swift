@@ -53,8 +53,9 @@
   @MainActor
   final class DJIPretendList: DJIPhotoList {
     var photos: [DJIPhoto] = []
-    func photos(storage: Int, identity: String) async throws -> [DJIPhoto] {
-      photos.filter { $0.storage == storage }
+    var problem: DJIListProblem?
+    func photos(storage: Int, identity: String) async throws -> DJIPhotoListing {
+      DJIPhotoListing(photos: photos.filter { $0.storage == storage }, problem: problem)
     }
     func stop() {}
   }
@@ -69,7 +70,7 @@
   extension DJIDroneSession {
     /// A moment of an import, for the design audit to hold still.
     public enum PretendScene: String, CaseIterable, Sendable {
-      case find, approve, wifi, read, manual, choose, picked, copying, stopped, done
+      case find, approve, wifi, read, manual, choose, unlisted, picked, copying, stopped, done
     }
 
     /// A session brought to `scene` with a drone that is not there. Copies go
@@ -85,6 +86,10 @@
       pairing.asksForApproval = scene == .approve
       pairing.waitsForApproval = scene == .approve
       pairing.failure = scene == .manual ? .encryptedPairing : nil
+      if scene == .unlisted {
+        list.photos = []
+        list.problem = DJIListProblem(["Reason: No complete media list arrived."])
+      }
       wifi.neverJoins = scene == .wifi
       switch scene {
       case .read: drone.behaviour.holdsScanAfter = 3200
@@ -119,12 +124,12 @@
         try await session.reaches { $0.contents.scan.checked >= 4000 }
         session.markOldestDay()
         return session
-      case .choose, .picked, .copying, .stopped, .done: break
+      case .choose, .unlisted, .picked, .copying, .stopped, .done: break
       }
       try await session.reaches { $0.contents.scan.isComplete }
       session.markOldestDay()
       let days = DJIDay.days(of: session.contents.items)
-      guard scene != .choose else { return session }
+      guard scene != .choose, scene != .unlisted else { return session }
       session.setChosen(days.first?.items ?? [], to: true)
       try await session.reaches { $0.chosenSize.unmeasured == 0 }
       guard scene != .picked else { return session }
@@ -154,7 +159,8 @@
   }
 
   extension DJIPretendDrone {
-    /// Eight photos and three panoramas over three days.
+    /// Eight photos and three panoramas over three days. The drone has made
+    /// the newest panorama's picture itself.
     fileprivate func addHoliday() -> [DJIPhoto] {
       let photoBytes: Int64 = 41_000_000
       let originalBytes: Int64 = 25_400_000
@@ -165,11 +171,20 @@
       for (camera, first) in [
         (437, "20260309142600"), (412, "20260309094100"), (398, "20260308170100"),
       ] {
+        if camera == 437 {
+          let stem = "DJI_001/DJI_\(first)_0437_D"
+          let picture = Self.preview(camera + 5, width: 960)
+          let file = File(head: picture, bytes: 63_400_000, date: Self.moment(first))
+          add("DCIM/\(stem).JPG", file)
+          add("MISC/THM/\(stem).SCR", file)
+        }
         for original in 1...(camera == 412 ? 9 : 21) {
           add(
             String(format: "DCIM/PANORAMA/001_%04d/PANO_%04d.DNG", camera, original),
             File(
-              head: Self.dng(preview: original == 1 ? Self.preview(camera) : Data()),
+              head: Self.dng(
+                preview: original == 1 ? Self.preview(camera) : Data(),
+                taken: Self.moment(first)),
               bytes: originalBytes, date: Self.moment(first)))
         }
       }

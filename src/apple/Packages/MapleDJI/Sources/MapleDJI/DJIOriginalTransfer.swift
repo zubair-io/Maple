@@ -31,9 +31,13 @@ actor DJIOriginalTransfer {
           "The drone did not send a complete original (HTTP \(response.statusCode)).")
       }
       let received = try Self.size(of: file)
-      guard received == listedBytes,
-        response.expectedContentLength < 0 || response.expectedContentLength == received
-      else { throw DJIFailure.message("An original arrived with the wrong size.") }
+      // The list's size can be another file's, such as of a JPEG kept beside
+      // the DNG; the server's is always this one's.
+      let expected =
+        response.expectedContentLength < 0 ? listedBytes : response.expectedContentLength
+      guard received == expected else {
+        throw DJIFailure.message("An original arrived with the wrong size.")
+      }
       return try inspect(file, format: format)
     } catch {
       try? FileManager.default.removeItem(at: file)
