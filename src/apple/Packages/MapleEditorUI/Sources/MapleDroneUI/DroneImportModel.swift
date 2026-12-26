@@ -52,6 +52,11 @@ public final class DroneImportModel {
 
   func skipReading() { skipsReading = true }
 
+  func tryAgain() {
+    skipsReading = false
+    session.tryAgain()
+  }
+
   func open(_ storage: DJIDroneSession.Storage) {
     skipsReading = false
     session.open(storage)

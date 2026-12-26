@@ -45,8 +45,9 @@ public final class DJIDroneSession {
     public internal(set) var items: [DJIImportItem] = []
     public internal(set) var scan = DJIScanProgress()
     public internal(set) var hasReadPhotos = false
+    public internal(set) var listReport: DJIListReport?
     /// What kept the drone's list of photos from being whole.
-    public internal(set) var photoProblem: DJIListProblem?
+    public var photoProblem: DJIListReport? { listReport?.isWhole == false ? listReport : nil }
     /// Something is wrong with the list and there is no photo to show.
     public var photosUnavailable: Bool {
       photoProblem != nil && items.allSatisfy(\.isPanorama)
@@ -179,7 +180,7 @@ public final class DJIDroneSession {
 
   /// The reader has joined the drone's Wi-Fi in Settings.
   public func useJoinedWiFi() {
-    reach {}
+    reach { _ = try await self.openList(tries: 1) }
   }
 
   public func joinYourself() {
@@ -265,7 +266,22 @@ public final class DJIDroneSession {
       throw CancellationError()
     }
     isOnDroneWiFi = true
-    try await reachFiles()
+    if try await !openList(tries: 3) { try await reachFiles() }
+  }
+
+  /// False when the list did not open; reading it tries again. More than one
+  /// try is for a network that is not up yet.
+  private func openList(tries: Int) async throws -> Bool {
+    for _ in 0..<tries {
+      do {
+        try await environment.list.open(identity: identity)
+        return true
+      } catch {
+        try Task.checkCancellation()
+        guard error as? DJIFailure == .noAnswer else { return false }
+      }
+    }
+    return false
   }
 
   /// Joining reports success before the drone's network is up, or even there.
@@ -301,11 +317,11 @@ public final class DJIDroneSession {
   func endConnection() {
     connecting?.cancel()
     pauseDiscovery()
-    environment.list.stop()
     leaveWiFi()
   }
 
   func leaveWiFi() {
+    environment.list.stop()
     environment.wifi.leave()
     isOnDroneWiFi = false
   }

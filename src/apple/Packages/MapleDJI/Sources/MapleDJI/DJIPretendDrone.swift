@@ -29,12 +29,15 @@
     private var rules = Behaviour()
     private var downloads = 0
     private var folderReads = 0
+    private var asked = 0
     private var log: [String] = []
 
     var behaviour: Behaviour {
       get { lock.withLock { rules } }
       set { lock.withLock { rules = newValue } }
     }
+    /// How often a file or folder was asked about.
+    var questions: Int { lock.withLock { asked } }
     var downloadedPaths: [String] { lock.withLock { log } }
 
     func add(_ path: String, _ file: File) { lock.withLock { held[path] = file } }
@@ -50,6 +53,7 @@
     }
 
     func head(_ url: URL) async throws -> HTTPURLResponse {
+      lock.withLock { asked += 1 }
       let path = path(url)
       let rules = behaviour
       if path.hasPrefix("DCIM/PANORAMA/"), path.hasSuffix("/") {

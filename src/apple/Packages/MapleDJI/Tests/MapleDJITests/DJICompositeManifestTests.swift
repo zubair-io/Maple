@@ -120,9 +120,9 @@ final class DJICompositeManifestTests: XCTestCase {
   }
 
   func testDetailsToPassOnHideWhenAPictureWasTaken() {
-    let masked = DJIListProblem.masked([1, 2] + Array("DJI_20260309_1".utf8) + [0, 0x39])
+    let masked = DJIListReport.masked([1, 2] + Array("DJI_20260309_1".utf8) + [0, 0x39])
     XCTAssertEqual(masked, "0102" + "444a495f30303030303030305f30" + "0039")
-    let named = DJIListProblem.masked(record: [1, 2, 3, 4, 5] + Array("DCIM/Anna_2/a.JPG".utf8))
+    let named = DJIListReport.masked(record: [1, 2, 3, 4, 5] + Array("DCIM/Anna_2/a.JPG".utf8))
     let shown = "DCIM/xxxx_0/x.JPG".utf8.map { String(format: "%02x", $0) }.joined()
     XCTAssertEqual(named, "0000000005" + shown)
   }

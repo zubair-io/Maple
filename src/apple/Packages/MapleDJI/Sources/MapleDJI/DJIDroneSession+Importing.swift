@@ -58,6 +58,7 @@ extension DJIDroneSession {
     let task = Task {
       do {
         try await connect()
+        environment.list.stop()
         phase = .copying
         try await run(try await plans(for: items), into: folder, store: store)
         copying.current = nil

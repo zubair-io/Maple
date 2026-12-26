@@ -33,16 +33,17 @@ struct DroneStatus: View {
     let contents = session.contents
     DroneMessage(title: "Reading the drone.")
     VStack(alignment: .leading, spacing: TransitTokens.space[2]) {
-      if contents.photosUnavailable {
-        DroneProblem(text: "The drone’s list of photos could not be read")
-      } else if contents.hasReadPhotos {
+      if let problem = contents.photoProblem {
+        DroneListProblem(text: listProblem(contents), problem: problem) { model.tryAgain() }
+      }
+      if contents.hasReadPhotos, !contents.photosUnavailable {
         DroneFact(
           text: Text("\(DJICount.plural(DJICount(contents.items).photos, "photo")) found")
         ) { DroneTick() }
-      } else {
+      } else if contents.photoProblem == nil {
         DroneFact(text: Text("Reading the list of photos")) { DroneWaitingDot() }
       }
-      if contents.hasReadPhotos || contents.photosUnavailable {
+      if contents.listReport != nil {
         DroneFact(
           text: Text("Looking for panoramas"),
           detail:
@@ -55,11 +56,15 @@ struct DroneStatus: View {
       label: "Looking for panoramas")
     DroneDetail(
       text:
-        "Panoramas take a few minutes: the drone has no list of them, so Maple checks each possible place. You can start choosing photos now."
+        "Panoramas take a few minutes: the drone has no list of them, so Maple checks each possible place."
+        + (contents.items.isEmpty ? "" : " You can start choosing photos now.")
     )
     DroneActions {
       BrowsePill("Stop", id: "drone-stop-reading") { session.stopReading() }
       DroneLink(title: "Skip to the result", id: "drone-skip-reading") { model.skipReading() }
+      if contents.photoProblem == nil, let report = contents.listReport {
+        DroneCopyDetails(report: report)
+      }
     }
   }
 
@@ -68,20 +73,24 @@ struct DroneStatus: View {
     let place = DroneImportModel.name(of: session.storage)
     if let failure = contents.failure {
       DroneProblem(text: failure)
-      BrowsePill("Try again", id: "drone-read-again") { session.tryAgain() }
+      BrowsePill("Try again", id: "drone-read-again") { model.tryAgain() }
     } else if contents.isPaused {
       DroneDetail(
         text:
           "The search for panoramas stopped at \(contents.scan.checked.formatted()) of \(contents.scan.total.formatted()) places."
       )
-      DroneLink(title: "Go on looking", id: "drone-read-on") { session.tryAgain() }
+      if contents.photoProblem == nil {
+        DroneLink(title: "Go on looking", id: "drone-read-on") { model.tryAgain() }
+      }
     } else if contents.photoProblem == nil, contents.items.isEmpty, contents.scan.isComplete {
       DroneMessage(
         title: "There are no photos on \(place).",
         detail: "Look on another storage, or take some first. Videos stay on the drone.")
     }
     if contents.failure == nil, let problem = contents.photoProblem {
-      DroneListProblem(text: listProblem(contents), problem: problem) { session.tryAgain() }
+      DroneListProblem(text: listProblem(contents), problem: problem) { model.tryAgain() }
+    } else if let report = contents.listReport, contents.items.allSatisfy(\.isPanorama) {
+      DroneCopyDetails(report: report)
     }
   }
 
@@ -160,21 +169,30 @@ struct DroneStatus: View {
 
 private struct DroneListProblem: View {
   let text: String
-  let problem: DJIListProblem
+  let problem: DJIListReport
   let tryAgain: () -> Void
-  @State private var isCopied = false
 
   var body: some View {
     DroneProblem(text: text)
     DroneActions {
       BrowsePill("Try again", id: "drone-list-again", action: tryAgain)
-      DroneLink(title: isCopied ? "Copied" : "Copy details", id: "drone-copy-details") {
-        #if os(iOS)
-          UIPasteboard.general.string = DroneImportModel.report(of: problem)
-        #endif
-        isCopied = true
-      }
+      DroneCopyDetails(report: problem)
     }
+  }
+}
+
+private struct DroneCopyDetails: View {
+  let report: DJIListReport
+  @State private var isCopied = false
+
+  var body: some View {
+    DroneLink(title: isCopied ? "Copied" : "Copy details", id: "drone-copy-details") {
+      #if os(iOS)
+        UIPasteboard.general.string = report.text
+      #endif
+      isCopied = true
+    }
+    .onChange(of: report) { isCopied = false }
   }
 }
 
