@@ -2,9 +2,14 @@ import Foundation
 
 extension DJIDroneSession {
   public func room(at folder: URL) -> DJIRoom {
-    DJIRoom(
-      folder: environment.freeBytes(folder),
-      parts: environment.freeBytes(environment.partsFolder.deletingLastPathComponent()))
+    let waiting = environment.partsFolder.deletingLastPathComponent()
+    return DJIRoom(
+      folder: environment.freeBytes(folder), parts: environment.freeBytes(waiting),
+      isOneDisk: Self.disk(of: folder).map { $0.isEqual(Self.disk(of: waiting)) } ?? false)
+  }
+
+  private static func disk(of folder: URL) -> (any NSObjectProtocol)? {
+    try? folder.resourceValues(forKeys: [.volumeIdentifierKey]).volumeIdentifier
   }
 
   /// What copying the chosen takes when `room` has less; nil when it fits.
