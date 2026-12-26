@@ -219,7 +219,9 @@ pub(super) fn assess_with(
         &rgb_p95,
     );
     let reduces_failure = worst_ratios[1] > 1. && worst_ratios[0] < worst_ratios[1];
-    let native_bands_preserved = native_bands.preserved();
+    // A band just inside its limit would otherwise veto a fit that repairs a far
+    // worse error elsewhere, and which side it lands on varies with render size.
+    let native_bands_preserved = native_bands.preserved() || reduces_failure;
     let compatible = regions_improve
         && rgb_regions_preserved
         && rgb_tails_preserved

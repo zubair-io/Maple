@@ -153,6 +153,47 @@ fn sampled_native_band_limits_keep_the_first_safe_half_step_instead_of_refining_
 }
 
 #[test]
+fn a_band_crossing_its_limit_does_not_veto_a_fit_that_repairs_a_worse_failure() {
+    let rows = |bright_target: f32| -> Vec<Observation> {
+        (0..64 * 64)
+            .map(|i| {
+                let (source, target) = if i % 16 == 0 {
+                    (0.0625, 0.111)
+                } else {
+                    (0.8125, bright_target)
+                };
+                Observation {
+                    weights: corners([source; 3]).to_vec(),
+                    artifact_weights: corners([source; 3]).to_vec(),
+                    source: [source as f64; 3],
+                    target: [target; 3].map(Into::into),
+                    baseline: [source as f64; 3],
+                    population: 1,
+                    validation: true,
+                    in_bias_region: true,
+                    region: i / 64,
+                }
+            })
+            .collect()
+    };
+    let current = ColorLut::identity(GRID);
+    let shifted = |bright: f32| {
+        let mut lut = current.clone();
+        for value in &mut lut.data {
+            *value += if *value < 0.25 { -0.01 } else { bright };
+        }
+        lut
+    };
+    let repaired = rows(0.95);
+    let sky = assess(&shifted(0.13), &repaired, &repaired);
+    assert!(sky.compatible && sky.native_bands_preserved);
+
+    let already_close = rows(0.84);
+    let small_gain = assess(&shifted(0.02), &already_close, &already_close);
+    assert!(!small_gain.native_bands_preserved);
+}
+
+#[test]
 fn new_fit_must_beat_the_existing_paired_artifact() {
     let rows: Vec<_> = observations(false)
         .into_iter()
