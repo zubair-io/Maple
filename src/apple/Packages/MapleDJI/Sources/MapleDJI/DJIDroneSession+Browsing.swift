@@ -163,6 +163,17 @@ extension DJIDroneSession {
     listSelectedPanoramas()
   }
 
+  /// Where a chosen picture belongs to a shoot whose others the drone has not
+  /// named yet. Copied now, it would pass for a photo of its own.
+  public var storageWithUnreadShoot: Storage? {
+    var all = read
+    all[storage] = contents
+    return Storage.allCases.first { place in
+      guard let contents = all[place], !contents.hasReadEveryFile else { return false }
+      return contents.items.contains { $0.isPartOfShoot && selection.contains($0.id) }
+    }
+  }
+
   public var chosen: [DJIImportItem] { allItems.filter { selection.contains($0.id) } }
 
   var allItems: [DJIImportItem] {

@@ -148,10 +148,7 @@ extension DroneImportModel {
     let (bytes, unmeasured) = session.chosenSize(besides: originalsHere)
     let shortage = room.flatMap { session.shortage(in: $0, besides: originalsHere) }
     let isShort = shortage != nil
-    // Copying now would take one picture for a whole shoot.
-    let waits =
-      session.isScanning && !session.contents.hasReadEveryFile
-      && chosen.contains(where: \.isPartOfShoot)
+    let unread = session.storageWithUnreadShoot.map(unreadShoot)
     let needed = [
       bytes > 0 || unmeasured == 0 ? Self.size(shortage ?? bytes) : nil,
       unmeasured > 0 ? DJICount.plural(unmeasured, "panorama") : nil,
@@ -161,9 +158,15 @@ extension DroneImportModel {
       count: DJICount(chosen).text,
       size: isShort
         ? "Not enough room: needs \(needed), \(free ?? "")"
-        : waits
-          ? "Reading the rest of a shoot"
-          : [needed, free].compactMap { $0 }.joined(separator: " · "),
-      isShort: isShort, canImport: !isShort && !waits)
+        : unread ?? [needed, free].compactMap { $0 }.joined(separator: " · "),
+      isShort: isShort, canImport: !isShort && unread == nil)
+  }
+
+  private func unreadShoot(on storage: DJIDroneSession.Storage) -> String {
+    if storage != session.storage {
+      return "Open \(Self.name(of: storage)) to read the rest of a shoot"
+    }
+    return session.isScanning
+      ? "Reading the rest of a shoot" : "Reading stopped before the rest of a shoot"
   }
 }

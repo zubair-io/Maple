@@ -123,6 +123,25 @@
       model.session.contents.isReadingEveryFile = true
       XCTAssertEqual(model.bar?.canImport, false)
       XCTAssertEqual(model.listReading, "Reading interval and burst photos")
+      XCTAssertEqual(model.bar?.size, "Reading the rest of a shoot")
+
+      model.session.stopReading()
+      XCTAssertEqual(model.bar?.size, "Reading stopped before the rest of a shoot")
+      XCTAssertEqual(model.bar?.canImport, false)
+
+      model.open(.microSD)
+      model.session.contents = DJIDroneSession.Contents()
+      model.session.contents.items = [
+        DJIImportItem(
+          kind: .photo(
+            DJIPhoto(
+              id: 0x0001_0001, listedBytes: 1000,
+              originalPath: "DCIM/DJI_001/DJI_20260309150000_0001_D.DNG")), captured: nil)
+      ]
+      model.session.contents.hasReadEveryFile = true
+      XCTAssertEqual(model.bar?.size, "Open Internal to read the rest of a shoot")
+      XCTAssertEqual(model.bar?.canImport, false)
+      XCTAssertNil(model.session.importChosen(into: folder))
     }
 
     func testAnImportTellsTheHostWhatLandedAndThenShowsOnlyThat() async throws {

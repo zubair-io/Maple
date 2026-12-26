@@ -40,9 +40,9 @@ extension DJILibrary {
       .addingTimeInterval(clock)
   }
 
-  /// Nil when neither the list nor the file server gives the video a size.
+  /// The list's size starts over at 4 GB and nothing in it tells, so each
+  /// video is measured. Nil when nothing gives it a size.
   private func measured(_ video: DJIVideo) async throws -> DJIVideo? {
-    if video.isMeasured { return video }
     let file = try await answered { try await self.head(video.path, storage: video.storage) }
     guard let bytes = file?.bytes else { return video.bytes > 0 ? video : nil }
     var video = video
@@ -50,8 +50,9 @@ extension DJILibrary {
     return video
   }
 
-  /// Everything in `list` and `every`, with each shoot followed by name to its
-  /// last picture, so one the drone lists in part still comes whole.
+  /// Every photo in `list` and `every`, with each shoot followed by name to its
+  /// last picture, so one the drone lists in part still comes whole, and the
+  /// videos only `every` has.
   func shoots(in list: DJIPhotoListing, and every: DJIPhotoListing) async throws
     -> DJIPhotoListing
   {
@@ -68,7 +69,7 @@ extension DJILibrary {
     }
     for shoot in shoots.values { photos += try await rest(of: shoot) }
     return DJIPhotoListing(
-      photos: photos, videos: list.videos + every.videos.filter { !videos.contains($0.id) },
+      photos: photos, videos: every.videos.filter { !videos.contains($0.id) },
       panoramas: list.panoramas,
       report: list.report.adding("Every file:", every.report))
   }
