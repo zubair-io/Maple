@@ -13,7 +13,7 @@ extension EnvironmentValues {
 /// at the foot, and the Info pane beside the photos while inspecting. With no
 /// header model the grid stands alone.
 struct BrowseFrame: ViewModifier {
-  let header: BrowseHeaderModel?
+  let model: BrowseHeaderModel?
   let vm: BrowseViewModel
   let sessions: [AssetRef.ID: EditSession]
   let shown: [AssetRef]
@@ -28,10 +28,8 @@ struct BrowseFrame: ViewModifier {
   /// What More offers for the checked photos.
   var selectionRows: [BrowseMenuRow] = []
   @State private var measured: CGFloat?
-  @Environment(\.isBrowseIdle) private var isIdle
 
   private var width: CGFloat { measured ?? vm.folderScreenWidth }
-  private var model: BrowseHeaderModel? { isIdle ? header?.compact : header }
   private var style: BrowseHeaderModel.Style { model?.style ?? .pane }
 
   private var factsKey: ListingFactsKey {
@@ -65,7 +63,7 @@ struct BrowseFrame: ViewModifier {
             .accessibilityIdentifier("browse-inspector")
         }
       }
-      if let model, model.showsPathLine, !isIdle {
+      if let model, model.showsPathLine {
         BrowsePathLine(model: model, trail: vm.folderTrail, onNavigateFolder: onNavigateFolder)
       }
     }
@@ -293,7 +291,8 @@ package struct BrowsePathLine: View {
     }
     .frame(minWidth: TransitTokens.target, minHeight: TransitTokens.target)
     .contentShape(Rectangle())
-    if let onToggleSidebar = model.onToggleSidebar {
+    // A pane's sidebar lies under whatever covers the folder.
+    if let onToggleSidebar = model.onToggleSidebar, place == nil || model.style == .phone {
       Button(action: onToggleSidebar) { mark }
         .buttonStyle(.plain)
         .accessibilityLabel(

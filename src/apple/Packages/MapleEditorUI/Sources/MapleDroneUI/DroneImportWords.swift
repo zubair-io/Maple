@@ -71,18 +71,24 @@ extension DroneImportModel {
 
   static func size(_ bytes: Int64) -> String { bytes.formatted(.byteCount(style: .file)) }
 
+  /// What "Copy details" puts on the clipboard.
+  static func report(of problem: DJIListProblem) -> String {
+    let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
+    return "Maple build \(build), drone photo list\n\(problem.details)"
+  }
+
   // MARK: Copying
 
   var copiedLine: String {
-    "\(DJICount.plural(session.copying.copiedFiles, "original")) copied"
+    "\(DJICount.plural(session.copying.copiedFiles, "file")) copied"
   }
 
-  /// "Panorama 001_0437 · original 8 of 21"
+  /// "Panorama 001_0437 · file 8 of 22"
   var currentLine: String {
     guard let item = currentItem else { return "Getting ready" }
     let copying = session.copying
     return item.isPanorama && copying.originals > 0
-      ? "Panorama \(item.name) · original \(copying.original) of \(copying.originals)"
+      ? "Panorama \(item.name) · file \(copying.original) of \(copying.originals)"
       : item.isPanorama ? "Panorama \(item.name)" : item.name
   }
 

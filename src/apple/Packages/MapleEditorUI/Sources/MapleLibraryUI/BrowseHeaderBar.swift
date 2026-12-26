@@ -14,7 +14,7 @@ public struct BrowseHeaderModel {
   }
 
   let title: String
-  private(set) var style: Style
+  let style: Style
   /// The grid's fill or fit toggle; nil for a screen with no grid.
   let displayMode: Binding<GridDisplayMode>?
   /// Opens the parent folder; nil at a source's root.
@@ -71,13 +71,6 @@ public struct BrowseHeaderModel {
     self.showsPathLine = showsPathLine
   }
 
-  /// The same head for a folder that has only a narrow panel.
-  var compact: Self {
-    var copy = self
-    copy.style = .phone
-    return copy
-  }
-
   /// Whether the trailing group has any button to show, so an empty glass
   /// capsule is never drawn.
   var hasTrailingControls: Bool {
@@ -94,13 +87,7 @@ extension BrowseHeaderModel.Style {
 
 extension EnvironmentValues {
   /// How the folder screen around a view is laid out.
-  @Entry package var browseStyle: BrowseHeaderModel.Style = .pane
-  /// The folder screen stands beside the panel in use, so it is laid
-  /// out compactly and a tap anywhere on it goes back to it.
-  @Entry package var isBrowseIdle = false
-
-  /// The colour the folder screen lies on.
-  var browseGround: Color { isBrowseIdle ? MuiTokens.sidebar : MuiTokens.bg }
+  @Entry var browseStyle: BrowseHeaderModel.Style = .pane
 }
 
 /// The iPad header over a host's own screen: the sidebar toggle, the back

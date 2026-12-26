@@ -109,8 +109,6 @@ public struct BrowseGrid: View {
   /// `View` with its own `@Environment` access. `nil` in previews / flows
   /// that never inject the action (matches every other environment-action
   /// consumer in this file).
-  @Environment(\.browseGround) private var ground
-  @Environment(\.isBrowseIdle) private var isIdle
   @Environment(\.assetRename) var assetRename
   @Environment(\.batchAdjustmentLibrary) var batchLibrary
   @Environment(\.libraryHostSlots) var hostSlots
@@ -281,7 +279,7 @@ public struct BrowseGrid: View {
                 visibleAssets: visibleAssets, sectionAssets: filtered, visibleIDs: visibleIDs)
             }
           }
-          .background(ground)
+          .background(MapleTokens.bg)
           .opacity(isEmpty ? 0 : 1)
           // Empty state — only when the folder has zero folders AND zero
           // images. An OVERLAY of the scroll view, not a ZStack sibling
@@ -300,13 +298,13 @@ public struct BrowseGrid: View {
                 vm: vm, placeName: header.title, readMetadata: onReadGridFilterMetadata,
                 reload: reloadFolder
               )
-              .background(ground)
+              .background(MapleTokens.bg)
             } else if isEmpty {
               BrowseEmptyState(
                 vm: vm, onGrantPhotosAccess: onGrantPhotosAccess, onImport: head?.onImport
               )
               .frame(maxWidth: .infinity, maxHeight: .infinity)
-              .background(ground)
+              .background(MapleTokens.bg)
             }
           }
           .onChange(of: vm.selectedID) { _, newID in
@@ -352,7 +350,7 @@ public struct BrowseGrid: View {
     }
     .modifier(
       BrowseFrame(
-        header: head, vm: vm, sessions: sessions, shown: filtered,
+        model: head, vm: vm, sessions: sessions, shown: filtered,
         readMetadata: onReadGridFilterMetadata, reload: reloadFolder,
         onNavigateFolder: onNavigateFolder, listsRows: listsRows, isInspecting: $isInspecting,
         inspector: isPhone ? nil : inspector(), selectionRows: actions?.rows ?? [])
@@ -413,7 +411,7 @@ public struct BrowseGrid: View {
         // mode is active before driving thumbnail selection.
         .accessibilityIdentifier("browse-grid")
         .padding(.vertical, 8)
-        .padding(.horizontal, (isIdle ? .phone : header?.style)?.margin ?? 8)
+        .padding(.horizontal, header?.style.margin ?? 8)
         // Bottom padding so the last row isn't hidden under
         // the selection bar when it's shown.
         .padding(.bottom, vm.isSelecting ? SelectionBar.clearance : 0)
@@ -465,7 +463,7 @@ public struct BrowseGrid: View {
           vm: vm, placeName: header.title, readMetadata: onReadGridFilterMetadata,
           reload: reloadFolder
         )
-        .padding(.horizontal, -(isIdle ? .phone : header.style).margin)
+        .padding(.horizontal, -header.style.margin)
       } else {
         arrangedGrid(
           visibleAssets: visibleAssets, sectionAssets: sectionAssets, visibleIDs: visibleIDs)

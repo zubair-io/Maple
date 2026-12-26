@@ -4,6 +4,10 @@ import MapleTheme
 import MapleUI
 import SwiftUI
 
+#if os(iOS)
+  import UIKit
+#endif
+
 /// The words over the grid: how the search goes, how the copy goes, and how
 /// it ended.
 struct DroneStatus: View {
@@ -71,13 +75,21 @@ struct DroneStatus: View {
           "The search for panoramas stopped at \(contents.scan.checked.formatted()) of \(contents.scan.total.formatted()) places."
       )
       DroneLink(title: "Go on looking", id: "drone-read-on") { session.tryAgain() }
-    } else if contents.items.isEmpty, contents.scan.isComplete {
+    } else if contents.photoProblem == nil, contents.items.isEmpty, contents.scan.isComplete {
       DroneMessage(
         title: "There are no photos on \(place).",
         detail: "Look on another storage, or take some first. Videos stay on the drone.")
-    } else if contents.photosUnavailable {
-      DroneProblem(text: "The drone’s list of photos could not be read, so only panoramas show")
     }
+    if contents.failure == nil, let problem = contents.photoProblem {
+      DroneListProblem(text: listProblem(contents), problem: problem) { session.tryAgain() }
+    }
+  }
+
+  private func listProblem(_ contents: DJIDroneSession.Contents) -> String {
+    if !contents.photosUnavailable { return "Some of the drone’s photos could not be listed" }
+    return contents.items.isEmpty
+      ? "The drone’s list of photos could not be read"
+      : "The drone’s list of photos could not be read, so only panoramas show"
   }
 
   @ViewBuilder private func lost(_ reason: String) -> some View {
@@ -107,7 +119,7 @@ struct DroneStatus: View {
     let count = session.copying.copiedFiles
     DroneMessage(
       title: count == 0
-        ? "Nothing was copied." : "Stopped at \(DJICount.plural(count, "original")).",
+        ? "Nothing was copied." : "Stopped at \(DJICount.plural(count, "file")).",
       detail: model.stoppedDetail)
     DroneActions {
       BrowsePill("Carry on", isFilled: true, id: "drone-carry-on") { model.carryOn() }
@@ -119,7 +131,7 @@ struct DroneStatus: View {
     let copying = session.copying
     DroneMessage(
       title:
-        "\(DJICount.plural(copying.copiedFiles, "original")) in \(model.destination.name).",
+        "\(DJICount.plural(copying.copiedFiles, "file")) in \(model.destination.name).",
       detail:
         "\(DroneImportModel.size(copying.copiedBytes)) · every file checked against the drone · nothing was changed or removed on the drone."
     )
@@ -143,6 +155,26 @@ struct DroneStatus: View {
       }
     }
     DroneLink(title: "Import more", id: "drone-import-more") { model.importMore() }
+  }
+}
+
+private struct DroneListProblem: View {
+  let text: String
+  let problem: DJIListProblem
+  let tryAgain: () -> Void
+  @State private var isCopied = false
+
+  var body: some View {
+    DroneProblem(text: text)
+    DroneActions {
+      BrowsePill("Try again", id: "drone-list-again", action: tryAgain)
+      DroneLink(title: isCopied ? "Copied" : "Copy details", id: "drone-copy-details") {
+        #if os(iOS)
+          UIPasteboard.general.string = DroneImportModel.report(of: problem)
+        #endif
+        isCopied = true
+      }
+    }
   }
 }
 

@@ -199,29 +199,27 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
           // The header carries the only toggle; the sidebar column itself
           // always reports compact, so the width is decided here.
           .toolbar(removing: showsBrowseHeader ? .sidebarToggle : nil)
+          .accessibilityHidden(dronePanel != nil)
         #endif
     } detail: {
-      browseColumn
+      centerColumn
+        #if os(iOS)
+          .accessibilityHidden(dronePanel != nil)
+        #endif
         .navigationTitle("Library — \(libraryTitle)")
         .toolbar { toolbarContent() }
     }
     .navigationSplitViewStyle(.balanced)
-  }
-
-  /// The folder, with the drone beside it while importing.
-  @ViewBuilder private var browseColumn: some View {
     #if os(iOS)
-      if let browseHeader {
-        DroneImportPanels(
-          model: dronePanel, header: browseHeader, isPhone: false, trail: browseVM.folderTrail
-        ) {
-          centerColumn
+      // The covered folder must not answer the keyboard.
+      .disabled(dronePanel != nil)
+      .overlay {
+        if let dronePanel, let browseHeader {
+          DroneImportScreen(
+            model: dronePanel, header: browseHeader, isPhone: false, trail: browseVM.folderTrail
+          )
         }
-      } else {
-        centerColumn
       }
-    #else
-      centerColumn
     #endif
   }
 

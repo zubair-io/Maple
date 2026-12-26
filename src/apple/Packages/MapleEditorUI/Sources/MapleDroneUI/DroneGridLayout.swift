@@ -31,7 +31,7 @@ enum DroneTileState: Equatable {
     case .imported: "Already in Maple"
     case .waiting: "Waiting"
     case .current(_, let original, let count):
-      count > 1 ? "Copying original \(original) of \(count)" : "Copying"
+      count > 1 ? "Copying file \(original) of \(count)" : "Copying"
     case .finished: "Copied"
     }
   }
@@ -60,6 +60,8 @@ struct DroneGridRow: Identifiable, Equatable {
   let day: DJIDay?
   let tiles: [Tile]
   let height: CGFloat
+  /// More of the same day follows, which a tall day label may stand beside.
+  var hasMore = false
 }
 
 enum DroneGridLayout {
@@ -80,6 +82,21 @@ enum DroneGridLayout {
   /// preview arrives.
   static func aspect(of item: DJIImportItem) -> CGFloat { item.isPanorama ? 2 : 1.5 }
 
+  /// A last line that nearly fills the width does fill it, and a shorter one is
+  /// as tall as the line over it, so its edge never falls just short.
+  private static func lastHeight(
+    of lines: [JustifiedLines.Line], aspects: [CGFloat], width: CGFloat, target: CGFloat,
+    gap: CGFloat
+  ) -> CGFloat {
+    guard let last = lines.last else { return target }
+    let full =
+      (width - gap * CGFloat(last.range.count - 1)) / aspects[last.range].reduce(0, +)
+    let beside = lines.dropLast().last?.height ?? target
+    return full <= beside * nearlyFull ? full : beside
+  }
+
+  private static let nearlyFull: CGFloat = 1.15
+
   static func rows(for key: Key) -> [DroneGridRow] {
     guard key.width > 0 else { return [] }
     let hasGutter = hasGutter(width: key.width)
@@ -87,14 +104,16 @@ enum DroneGridLayout {
     let target = TransitTokens.space[hasGutter ? 7 : 6] * 2
     return DJIDay.days(of: key.items).flatMap { day in
       let aspects = day.items.map(aspect)
-      let lines = JustifiedLines.split(
-        aspects, width: width, target: target, gap: gap(isPhone: key.isPhone))
+      let gap = gap(isPhone: key.isPhone)
+      let lines = JustifiedLines.split(aspects, width: width, target: target, gap: gap)
+      let last = lastHeight(of: lines, aspects: aspects, width: width, target: target, gap: gap)
       let photos = lines.enumerated().map { index, line in
-        DroneGridRow(
+        let height = index == lines.count - 1 ? last : line.height
+        return DroneGridRow(
           id: "\(day.id)#\(index)", day: hasGutter && index == 0 ? day : nil,
           tiles: line.range.map {
-            DroneGridRow.Tile(item: day.items[$0], width: aspects[$0] * line.height)
-          }, height: line.height)
+            DroneGridRow.Tile(item: day.items[$0], width: aspects[$0] * height)
+          }, height: height, hasMore: index < lines.count - 1)
       }
       let heading = DroneGridRow(id: "\(day.id)#", day: day, tiles: [], height: 0)
       return hasGutter ? photos : [heading] + photos

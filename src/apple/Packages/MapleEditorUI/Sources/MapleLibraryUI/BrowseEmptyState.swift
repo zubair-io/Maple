@@ -29,7 +29,6 @@ struct BrowseEmptyState: View {
   /// Nil leaves the offer to import out.
   var onImport: ((URL) -> Void)? = nil
   @Environment(\.browseStyle) private var style
-  @Environment(\.isBrowseIdle) private var isIdle
 
   var body: some View {
     if secondaryCase == .sourceHasNoRaws {
@@ -55,7 +54,7 @@ struct BrowseEmptyState: View {
   }
 
   @ViewBuilder private var emptyFolder: some View {
-    if let onImport, !isIdle, let folder = vm.currentFolderURL {
+    if let onImport, let folder = vm.currentFolderURL {
       VStack(alignment: .leading, spacing: TransitTokens.space[3]) {
         emptyText("This folder has no photos yet.")
         BrowsePill("Import from a drone", icon: "download", id: "browse-empty-import") {

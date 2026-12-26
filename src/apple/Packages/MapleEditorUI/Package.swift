@@ -6,7 +6,7 @@
 // every view module and the app read. MapleCanvasUI holds the image canvas
 // and the pieces the editor and the library both show around it. MapleEditorUI
 // holds the editor tool views and MapleLibraryUI the library views; neither
-// imports the other. MapleDroneUI holds the drone import's panel, apart from
+// imports the other. MapleDroneUI holds the drone import's screen, apart from
 // the library so that only an app that offers it links Bluetooth and Wi-Fi
 // joining. Nothing in MapleUI or MapleCore may import any of these.
 
