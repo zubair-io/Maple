@@ -82,20 +82,20 @@ enum DroneGridLayout {
   /// preview arrives.
   static func aspect(of item: DJIImportItem) -> CGFloat { item.isPanorama ? 2 : 1.5 }
 
-  /// A last line that nearly fills the width does fill it, and a shorter one is
-  /// as tall as the line over it, so its edge never falls just short.
+  /// A last line short of the width by less than half a tile fills it, and a
+  /// shorter one is as tall as the line over it, so its edge never falls just
+  /// short.
   private static func lastHeight(
     of lines: [JustifiedLines.Line], aspects: [CGFloat], width: CGFloat, target: CGFloat,
     gap: CGFloat
   ) -> CGFloat {
-    guard let last = lines.last else { return target }
-    let full =
-      (width - gap * CGFloat(last.range.count - 1)) / aspects[last.range].reduce(0, +)
+    guard let last = lines.last, let lastAspect = aspects.last else { return target }
+    let aspect = aspects[last.range].reduce(0, +)
+    let room = width - gap * CGFloat(last.range.count - 1)
     let beside = lines.dropLast().last?.height ?? target
-    return full <= beside * nearlyFull ? full : beside
+    let missing = room - aspect * beside
+    return missing < lastAspect * beside / 2 ? room / aspect : beside
   }
-
-  private static let nearlyFull: CGFloat = 1.15
 
   static func rows(for key: Key) -> [DroneGridRow] {
     guard key.width > 0 else { return [] }
