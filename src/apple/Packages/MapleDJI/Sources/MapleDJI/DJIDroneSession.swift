@@ -46,12 +46,15 @@ public final class DJIDroneSession {
     public internal(set) var scan = DJIScanProgress()
     public internal(set) var hasReadPhotos = false
     public internal(set) var photosUnavailable = false
+    /// The reader stopped the search; what was found stays.
+    public internal(set) var isPaused = false
     public internal(set) var failure: String?
   }
 
   public struct Copying: Equatable, Sendable {
     public internal(set) var items: [DJIImportItem.ID] = []
     public internal(set) var finished: Set<DJIImportItem.ID> = []
+    /// The item being copied, or the one the copy stopped in.
     public internal(set) var current: DJIImportItem.ID?
     /// The current item's original being copied, counted from 1.
     public internal(set) var original = 0
@@ -65,6 +68,13 @@ public final class DJIDroneSession {
     /// 0 to 1 over every chosen original.
     public var fraction: Double {
       totalBytes > 0 ? min(1, Double(copiedBytes + received) / Double(totalBytes)) : 0
+    }
+
+    /// 0 to 1 over the current item's originals.
+    public var currentFraction: Double {
+      guard originals > 0 else { return 0 }
+      let file = fileBytes > 0 ? min(1, Double(received) / Double(fileBytes)) : 0
+      return min(1, (Double(max(original - 1, 0)) + file) / Double(originals))
     }
   }
 
@@ -125,6 +135,10 @@ public final class DJIDroneSession {
   #endif
 
   public var name: String? { drone?.name }
+
+  /// Maple joins and leaves the drone's Wi-Fi itself; false when the reader
+  /// joined it, and so has to leave it too.
+  public var joinsForYou: Bool { credentials != nil }
 
   /// Whether this device has been let in by the drone before.
   public func isKnown(_ device: DJIDevice) -> Bool { known.contains(device.id.uuidString) }

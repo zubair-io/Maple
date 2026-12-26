@@ -3,26 +3,36 @@ import Foundation
 extension DJIDroneSession {
   public func freeBytes(at folder: URL) -> Int64? { environment.freeBytes(folder) }
 
-  /// Copies what is chosen into a folder the caller keeps access to until
-  /// `phase` leaves `copying`.
-  public func importChosen(into folder: URL) {
+  /// Copies what is chosen into a folder. The caller keeps access to it until
+  /// the task ends, which is when the copy is done or has stopped.
+  @discardableResult
+  public func importChosen(into folder: URL) -> Task<Void, Never>? {
     let items = chosen
-    guard phase == .browsing, !items.isEmpty else { return }
+    guard phase == .browsing, !items.isEmpty else { return nil }
     result = Result()
     copying = Copying(items: items.map(\.id))
-    copy(items, into: folder) {}
+    return copy(items, into: folder) {}
   }
 
   /// Goes on with a stopped import. Whole files already in the folder stay.
-  public func carryOn(into folder: URL) {
+  @discardableResult
+  public func carryOn(into folder: URL) -> Task<Void, Never>? {
     let items = allItems.filter {
       copying.items.contains($0.id) && !copying.finished.contains($0.id)
     }
-    guard case .stopped = phase, !items.isEmpty else { return }
-    copy(items, into: folder) { try await self.rejoin() }
+    guard case .stopped = phase, !items.isEmpty else { return nil }
+    return copy(items, into: folder) { try await self.rejoin() }
   }
 
   public func stopImport() { stopImport(.byReader) }
+
+  public var isImporting: Bool { importing != nil }
+
+  /// What was last chosen to copy, newest first.
+  public var itemsToCopy: [DJIImportItem] {
+    let ids = Set(copying.items)
+    return Self.newestFirst(allItems.filter { ids.contains($0.id) })
+  }
 
   private func stopImport(_ reason: Stop) {
     guard importing != nil else { return }
@@ -38,7 +48,7 @@ extension DJIDroneSession {
   private func copy(
     _ items: [DJIImportItem], into folder: URL,
     after connect: @escaping @MainActor () async throws -> Void
-  ) {
+  ) -> Task<Void, Never> {
     pauseDiscovery()
     environment.list.stop()
     stopReason = nil
@@ -48,23 +58,25 @@ extension DJIDroneSession {
     copying.copiedBytes = held.reduce(0) { $0 + $1.bytes }
     environment.wakefulness.begin { [weak self] in self?.stopImport(.leftMaple) }
     let store = store
-    importing = Task {
+    let task = Task {
       do {
         try await connect()
         phase = .copying
         try await run(try await plans(for: items), into: folder, store: store)
+        copying.current = nil
         phase = .done
       } catch {
         phase = .stopped(Self.reason(for: error, asked: stopReason))
       }
       importing = nil
-      copying.current = nil
       copying.received = 0
       ledger = store.read()
       selection.subtract(copying.finished)
       environment.wakefulness.end()
       leaveWiFi()
     }
+    importing = task
+    return task
   }
 
   private static func reason(for error: any Error, asked: Stop?) -> Stop {
@@ -113,23 +125,26 @@ extension DJIDroneSession {
       }
     }
     let panoramas = Set(plans.filter(\.item.isPanorama).map(\.item.id))
-    var held = copying.copiedFiles
-    var heldBytes = copying.copiedBytes
     await withTaskCancellationHandler {
       for await event in events {
         switch event {
         case .step(let step):
-          copying.current = step.item
-          copying.original = step.number
-          copying.originals = step.count
-          copying.fileBytes = step.bytes
+          let received = step.isDone ? 0 : step.received
+          guard
+            step.isDone || step.item != copying.current || step.number != copying.original
+              || received - copying.received >= step.bytes / 100
+          else { continue }
+          var next = copying
+          next.current = step.item
+          next.original = step.number
+          next.originals = step.count
+          next.fileBytes = step.bytes
+          next.received = received
           if step.isDone {
-            held += 1
-            heldBytes += step.bytes
+            next.copiedFiles += 1
+            next.copiedBytes += step.bytes
           }
-          copying.copiedFiles = held
-          copying.copiedBytes = heldBytes
-          copying.received = step.isDone ? 0 : step.received
+          copying = next
         case .finished(let id, let folder, let files):
           copying.finished.insert(id)
           if panoramas.contains(id) {

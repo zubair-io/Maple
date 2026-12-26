@@ -3,67 +3,16 @@ import XCTest
 @testable import MapleDJI
 
 @MainActor
-private final class PretendPairing: DJIPairing {
-  var onDevices: ([DJIDevice]) -> Void = { _ in }
-  var onState: (DJIBluetoothState) -> Void = { _ in }
-  let device = DJIDevice(id: UUID(), name: "Mavic 4 Pro", strength: -40)
-  var failure: DJIFailure?
-  var asksForApproval = false
-  private(set) var connections = 0
-
-  func scan() {
-    onState(.looking)
-    onDevices([device])
-  }
-  func stop() {}
-  func connect(_ id: UUID, identity: String, onApproval: (Date) -> Void) async throws
-    -> DJICredentials
-  {
-    connections += 1
-    if asksForApproval { onApproval(Date(timeIntervalSinceNow: 60)) }
-    if let failure { throw failure }
-    return DJICredentials(ssid: "drone", password: "test-only-value")
-  }
-}
-
-@MainActor
-private final class PretendWiFi: DJIWiFi {
-  private(set) var isJoined = false
-  private(set) var joins = 0
-  func join(_ credentials: DJICredentials) async throws {
-    joins += 1
-    isJoined = true
-  }
-  func leave() { isJoined = false }
-}
-
-@MainActor
-private final class PretendList: DJIPhotoList {
-  var photos: [DJIPhoto] = []
-  func photos(storage: Int, identity: String) async throws -> [DJIPhoto] {
-    photos.filter { $0.storage == storage }
-  }
-  func stop() {}
-}
-
-@MainActor
-private final class PretendAwake: DJIWakefulness {
-  private(set) var expire: (@MainActor () -> Void)?
-  func begin(expired: @escaping @MainActor () -> Void) { expire = expired }
-  func end() { expire = nil }
-}
-
-@MainActor
 final class DJIDroneSessionTests: XCTestCase {
   private var root: URL!
   private var folder: URL!
   private var defaults: UserDefaults!
   private var suite = ""
   private let drone = DJIPretendDrone()
-  private let pairing = PretendPairing()
-  private let wifi = PretendWiFi()
-  private let list = PretendList()
-  private let awake = PretendAwake()
+  private let pairing = DJIPretendPairing()
+  private let wifi = DJIPretendWiFi()
+  private let list = DJIPretendList()
+  private let awake = DJIPretendAwake()
   private var free: Int64 = 1_000_000_000
 
   override func setUp() async throws {
@@ -265,5 +214,50 @@ final class DJIDroneSessionTests: XCTestCase {
     session.connect(to: pairing.device)
     try await until("finding again") { session.findingFailure != nil }
     XCTAssertEqual(session.phase, .finding)
+  }
+
+  func testStoppingTheSearchKeepsWhatWasFoundAndGoesOnLater() async throws {
+    drone.behaviour.holdsScanAfter = 150
+    let session = session()
+    session.connect(to: pairing.device)
+    try await until("a panorama") { session.contents.items.contains(where: \.isPanorama) }
+    session.stopReading()
+    XCTAssertFalse(session.isScanning)
+    XCTAssertEqual(session.contents.items.count, 4)
+
+    drone.behaviour.holdsScanAfter = .max
+    session.tryAgain()
+    try await until("everything read") { session.contents.scan.isComplete }
+    XCTAssertEqual(session.contents.items.count, 4)
+  }
+
+  func testAStoppedImportNamesTheItemItStoppedIn() async throws {
+    drone.behaviour.dropsAfter = 5
+    let session = session()
+    try await browse(session)
+    session.setChosen(session.contents.items, to: true)
+    await session.importChosen(into: folder)?.value
+    XCTAssertEqual(session.phase, .stopped(.wifiDropped))
+    let current = try XCTUnwrap(session.copying.current)
+    XCTAssertFalse(session.copying.finished.contains(current))
+    XCTAssertEqual(session.copying.received, 0)
+  }
+
+  func testEveryPretendSceneIsReached() async throws {
+    for scene in DJIDroneSession.PretendScene.allCases {
+      let home = folder.appending(path: scene.rawValue)
+      try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true)
+      let session = try await DJIDroneSession.pretend(scene, into: home)
+      try await until(scene.rawValue) {
+        switch (scene, session.phase) {
+        case (.find, .finding), (.approve, .approving), (.wifi, .joining), (.manual, .joinYourself),
+          (.read, .browsing), (.choose, .browsing), (.picked, .browsing), (.copying, .copying),
+          (.stopped, .stopped(.wifiDropped)), (.done, .done):
+          true
+        default: false
+        }
+      }
+      session.close()
+    }
   }
 }

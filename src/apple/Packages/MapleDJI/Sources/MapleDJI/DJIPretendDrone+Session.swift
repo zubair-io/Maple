@@ -1,0 +1,169 @@
+#if DEBUG
+  import Foundation
+
+  @MainActor
+  final class DJIPretendPairing: DJIPairing {
+    var onDevices: ([DJIDevice]) -> Void = { _ in }
+    var onState: (DJIBluetoothState) -> Void = { _ in }
+    let device = DJIDevice(id: UUID(), name: "Mavic 4 Pro", strength: -40)
+    var failure: DJIFailure?
+    var asksForApproval = false
+    var waitsForApproval = false
+    private(set) var connections = 0
+
+    func scan() {
+      onState(.looking)
+      onDevices([device])
+    }
+    func stop() {}
+    func connect(_ id: UUID, identity: String, onApproval: (Date) -> Void) async throws
+      -> DJICredentials
+    {
+      connections += 1
+      if asksForApproval { onApproval(Date(timeIntervalSinceNow: 52)) }
+      if waitsForApproval { try await Task.sleep(for: .seconds(3600)) }
+      if let failure { throw failure }
+      return DJICredentials(ssid: "drone", password: "test-only-value")
+    }
+  }
+
+  @MainActor
+  final class DJIPretendWiFi: DJIWiFi {
+    var neverJoins = false
+    private(set) var isJoined = false
+    private(set) var joins = 0
+    func join(_ credentials: DJICredentials) async throws {
+      if neverJoins { try await Task.sleep(for: .seconds(3600)) }
+      joins += 1
+      isJoined = true
+    }
+    func leave() { isJoined = false }
+  }
+
+  @MainActor
+  final class DJIPretendList: DJIPhotoList {
+    var photos: [DJIPhoto] = []
+    func photos(storage: Int, identity: String) async throws -> [DJIPhoto] {
+      photos.filter { $0.storage == storage }
+    }
+    func stop() {}
+  }
+
+  @MainActor
+  final class DJIPretendAwake: DJIWakefulness {
+    private(set) var expire: (@MainActor () -> Void)?
+    func begin(expired: @escaping @MainActor () -> Void) { expire = expired }
+    func end() { expire = nil }
+  }
+
+  extension DJIDroneSession {
+    /// A moment of an import, for the design audit to hold still.
+    public enum PretendScene: String, CaseIterable, Sendable {
+      case find, approve, wifi, read, manual, choose, picked, copying, stopped, done
+    }
+
+    /// A session brought to `scene` with a drone that is not there. Copies go
+    /// into `folder`.
+    public static func pretend(_ scene: PretendScene, into folder: URL) async throws
+      -> DJIDroneSession
+    {
+      let drone = DJIPretendDrone()
+      let pairing = DJIPretendPairing()
+      let wifi = DJIPretendWiFi()
+      let list = DJIPretendList()
+      list.photos = drone.addHoliday()
+      pairing.asksForApproval = scene == .approve
+      pairing.waitsForApproval = scene == .approve
+      pairing.failure = scene == .manual ? .encryptedPairing : nil
+      wifi.neverJoins = scene == .wifi
+      switch scene {
+      case .read: drone.behaviour.holdsScanAfter = 3200
+      case .copying: drone.behaviour.holdsAfter = 9
+      case .stopped: drone.behaviour.dropsAfter = 9
+      default: break
+      }
+      let suite = "drone.pretend"
+      let defaults = UserDefaults(suiteName: suite) ?? .standard
+      defaults.removePersistentDomain(forName: suite)
+      let session = DJIDroneSession(
+        environment: DJIEnvironment(
+          pairing: pairing, wifi: wifi, list: list, http: drone, wakefulness: DJIPretendAwake(),
+          freeBytes: { _ in 212_000_000_000 },
+          ledgerFolder: URL.temporaryDirectory.appending(path: UUID().uuidString),
+          defaults: defaults))
+      session.find()
+      guard scene != .find else { return session }
+      session.connect(to: pairing.device)
+      switch scene {
+      case .find, .approve, .wifi, .manual: return session
+      case .read:
+        try await session.reaches { $0.contents.scan.checked >= 4000 }
+        return session
+      case .choose, .picked, .copying, .stopped, .done: break
+      }
+      try await session.reaches { $0.contents.scan.isComplete }
+      let days = DJIDay.days(of: session.contents.items)
+      for item in days.last?.items ?? [] {
+        session.ledger.items[item.ledgerKey] = DJILedger.Item(isComplete: true)
+      }
+      guard scene != .choose else { return session }
+      session.setChosen(days.first?.items ?? [], to: true)
+      try await session.reaches { $0.chosenSize.unmeasured == 0 }
+      guard scene != .picked else { return session }
+      session.importChosen(into: folder)
+      try await session.reaches { session in
+        switch session.phase {
+        case .copying:
+          scene == .copying && session.copying.copiedFiles == 9
+            && session.copying.received > 0
+        case .stopped, .done: true
+        default: false
+        }
+      }
+      return session
+    }
+
+    private func reaches(_ goal: (DJIDroneSession) -> Bool) async throws {
+      while !goal(self) { try await Task.sleep(for: .milliseconds(20)) }
+    }
+  }
+
+  extension DJIPretendDrone {
+    /// Eight photos and three panoramas over three days.
+    fileprivate func addHoliday() -> [DJIPhoto] {
+      let photoBytes: Int64 = 41_000_000
+      let originalBytes: Int64 = 25_400_000
+      let shots = [
+        "20260309142233", "20260309141502", "20260309140911", "20260309093044",
+        "20260308171230", "20260308165518", "20260228110405", "20260228105930",
+      ]
+      for (camera, first) in [
+        (437, "20260309142600"), (412, "20260309094100"), (398, "20260308170100"),
+      ] {
+        for original in 1...(camera == 412 ? 9 : 21) {
+          add(
+            String(format: "DCIM/PANORAMA/001_%04d/PANO_%04d.DNG", camera, original),
+            File(
+              head: Self.dng(preview: original == 1 ? Self.preview(camera) : Data()),
+              bytes: originalBytes, date: Self.moment(first)))
+        }
+      }
+      return shots.enumerated().map { index, shot in
+        let number = shots.count - index
+        let path = String(format: "DCIM/DJI_001/DJI_\(shot)_%04d_D.DNG", number)
+        add(
+          path,
+          File(
+            head: Self.dng(preview: Self.preview(number)), bytes: photoBytes,
+            date: Self.moment(shot)))
+        return DJIPhoto(
+          id: 0x4001_0000 | UInt32(number), listedBytes: UInt32(photoBytes), originalPath: path)
+      }
+    }
+
+    private static func moment(_ digits: String) -> Date {
+      DJIPhoto(id: 0, listedBytes: 0, originalPath: "DCIM/DJI_001/DJI_\(digits)_0001_D.DNG").named
+        ?? .distantPast
+    }
+  }
+#endif
