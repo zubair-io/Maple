@@ -6,7 +6,7 @@ This page says which modules exist, what each may import, and the least code ano
 
 ## The modules
 
-Three local packages under `src/apple/Packages`, in the order they depend on each other.
+Four local packages under `src/apple/Packages`, in the order they depend on each other.
 
 **The core, `MapleCore`.** No UI.
 
@@ -24,18 +24,21 @@ Three local packages under `src/apple/Packages`, in the order they depend on eac
 
 **The view modules, package `MapleEditorUI`.** The app's own views, bound to the core.
 
-| Module           | Holds                                                                                                              | May import                                                  |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------- |
-| `MapleTheme`     | The app's SwiftUI tokens                                                                                           | `MapleEditModel`                                            |
-| `MapleCanvasUI`  | The image canvas and what the editor and library both show around it                                               | `MapleTheme`, `MapleUI`, `MapleRender`, `MapleSourcePhotos` |
-| `MapleEditorUI`  | The editor: the editor screen and every view it is built from                                                      | `MapleTheme`, `MapleCanvasUI`, `MapleUI`, `MapleRender`     |
-| `MapleLibraryUI` | The library: sources tree, browse grid, detail and info panel, preview, batch and file-operation sheets, export UI | `MapleTheme`, `MapleCanvasUI`, `MapleUI`, `MapleLibrary`    |
+| Module           | Holds                                                                                                              | May import                                                            |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------- |
+| `MapleTheme`     | The app's SwiftUI tokens                                                                                           | `MapleEditModel`                                                      |
+| `MapleCanvasUI`  | The image canvas and what the editor and library both show around it                                               | `MapleTheme`, `MapleUI`, `MapleRender`, `MapleSourcePhotos`           |
+| `MapleEditorUI`  | The editor: the editor screen and every view it is built from                                                      | `MapleTheme`, `MapleCanvasUI`, `MapleUI`, `MapleRender`               |
+| `MapleLibraryUI` | The library: sources tree, browse grid, detail and info panel, preview, batch and file-operation sheets, export UI | `MapleTheme`, `MapleCanvasUI`, `MapleUI`, `MapleLibrary`              |
+| `MapleDroneUI`   | The drone import's screen, over the folder it copies into                                                          | `MapleTheme`, `MapleLibraryUI`, `MapleUI`, `MapleLibrary`, `MapleDJI` |
+
+**The drone engine, `MapleDJI`.** Finds a drone, joins its Wi-Fi and copies its originals into a folder it is given. It imports nothing of ours and has no UI. iPhone and iPad only.
 
 Rules that hold across all of them, each enforced by `tools/check_module_layers.py`:
 
 - The core imports no UI framework and none of the view modules.
 - The design system imports neither the core nor the view modules.
-- The view modules do not import the app, and each imports only the view modules beneath it. `MapleEditorUI` and `MapleLibraryUI` do not import each other.
+- The view modules do not import the app, and each imports only the view modules beneath it. `MapleEditorUI` and `MapleLibraryUI` do not import each other. Of them only `MapleDroneUI` imports `MapleDJI`, so an app that offers no drone import links neither Bluetooth nor Wi-Fi joining.
 - No shared module holds an app shell or a navigation container. Screens differ between apps because navigation does, so a module offers a screen's parts and the app arranges and navigates between them. A sheet that carries its own title bar is the listed exception.
 
 `tools/check_app_target_views.py` keeps new SwiftUI views out of Maple's app target, so new screens' parts land in a module where a second app can reach them.

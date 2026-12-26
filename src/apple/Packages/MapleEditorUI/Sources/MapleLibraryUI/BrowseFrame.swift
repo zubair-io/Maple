@@ -155,20 +155,36 @@ private struct ListingFactsKey: Equatable {
 /// is underlined. "Photos" stands beside the camera only with no folder open.
 /// On a phone a path that doesn't fit keeps the open folder and folds the
 /// rest into "…".
-struct BrowsePathLine: View {
+package struct BrowsePathLine: View {
   let model: BrowseHeaderModel
   let trail: [URL]
+  /// Where you are when that is not a folder but something opened from the
+  /// last one.
+  let place: String?
   let onNavigateFolder: ((URL) -> Void)?
+
+  package init(
+    model: BrowseHeaderModel, trail: [URL], place: String? = nil,
+    onNavigateFolder: ((URL) -> Void)?
+  ) {
+    self.model = model
+    self.trail = trail
+    self.place = place
+    self.onNavigateFolder = onNavigateFolder
+  }
 
   static let height: CGFloat = 56
 
-  private var openAncestor: ((URL) -> Void)? { model.onOpenAncestor ?? onNavigateFolder }
+  private var openAncestor: ((URL) -> Void)? {
+    place == nil ? model.onOpenAncestor ?? onNavigateFolder : onNavigateFolder
+  }
+  private var above: ArraySlice<URL> { place == nil ? trail.dropLast() : trail[...] }
 
-  var body: some View {
+  package var body: some View {
     HStack(spacing: TransitTokens.space[1]) {
       camera
         .padding(.trailing, model.style == .phone ? -TransitTokens.space[1] : 0)
-      if let onBack = model.onBack, trail.count < 2 {
+      if place == nil, let onBack = model.onBack, trail.count < 2 {
         Button(action: onBack) {
           MuiIcon(name: "chevron_left", size: .sm, color: MuiTokens.textMuted)
             .frame(width: TransitTokens.target, height: TransitTokens.target)
@@ -211,7 +227,7 @@ struct BrowsePathLine: View {
   }
 
   private var crumbs: some View {
-    ForEach(trail.dropLast(), id: \.self) { folder in
+    ForEach(above, id: \.self) { folder in
       Button {
         openAncestor?(folder)
       } label: {
@@ -231,9 +247,9 @@ struct BrowsePathLine: View {
 
   /// "…": a tap opens the folder above, a long press lists all of them.
   @ViewBuilder private var foldedCrumbs: some View {
-    if let parent = trail.dropLast().last {
+    if let parent = above.last {
       Menu {
-        ForEach(trail.dropLast(), id: \.self) { folder in
+        ForEach(above, id: \.self) { folder in
           Button(folder.lastPathComponent) { openAncestor?(folder) }
         }
       } label: {
@@ -253,8 +269,8 @@ struct BrowsePathLine: View {
   }
 
   @ViewBuilder private var here: some View {
-    if let here = trail.last {
-      Text(here.lastPathComponent)
+    if let here = place ?? trail.last?.lastPathComponent {
+      Text(here)
         .fontWeight(.bold)
         .foregroundStyle(MuiTokens.textMain)
         .lineLimit(1)
@@ -263,7 +279,7 @@ struct BrowsePathLine: View {
         .overlay(alignment: .bottom) {
           Rectangle().fill(MuiTokens.marker).frame(height: 2)
         }
-        .accessibilityLabel("\(here.lastPathComponent), open folder")
+        .accessibilityLabel(place == nil ? "\(here), open folder" : here)
         .accessibilityIdentifier("browse-crumb-here")
     }
   }
@@ -275,7 +291,8 @@ struct BrowsePathLine: View {
     }
     .frame(minWidth: TransitTokens.target, minHeight: TransitTokens.target)
     .contentShape(Rectangle())
-    if let onToggleSidebar = model.onToggleSidebar {
+    // A pane's sidebar lies under whatever covers the folder.
+    if let onToggleSidebar = model.onToggleSidebar, place == nil || model.style == .phone {
       Button(action: onToggleSidebar) { mark }
         .buttonStyle(.plain)
         .accessibilityLabel(

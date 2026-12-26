@@ -219,6 +219,9 @@ jobs:
       - name: Execute MapleUI tests
         working-directory: src/apple/Packages/MapleUI
         run: swift test
+      - name: Execute MapleDJI tests
+        working-directory: src/apple/Packages/MapleDJI
+        run: swift test
       # Agent transport over authenticated loopback HTTP, plus the
       # Claude Desktop adapter against the same server.
       - name: Verify bundled Claude Desktop extension

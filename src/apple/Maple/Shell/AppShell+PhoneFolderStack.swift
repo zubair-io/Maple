@@ -159,12 +159,13 @@ import MapleLibraryUI
         onNewFolder: currentRootBookmark.map { bookmark in
           { createLocalFolder(name: $1, in: $0, rootBookmark: bookmark) }
         },
+        onImport: droneImportAction,
         onOpenAncestor: { openPhoneAncestor($0) })
     }
 
     /// A folder on the path line: pops back to its level, so it is where the
     /// user left it.
-    private func openPhoneAncestor(_ url: URL) {
+    func openPhoneAncestor(_ url: URL) {
       let entries = LibraryDestination.folderEntries(in: libraryPath)
       if let root = phoneFolderRoot, PhoneFolderLocation.samePath(root.path, url.path) {
         libraryPath = []

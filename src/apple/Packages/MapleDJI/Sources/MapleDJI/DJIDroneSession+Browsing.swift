@@ -1,0 +1,163 @@
+import Foundation
+
+extension DJIDroneSession {
+  public var isScanning: Bool {
+    phase == .browsing && !contents.isRead && !contents.isPaused && contents.failure == nil
+  }
+
+  public func open(_ storage: Storage) {
+    guard storage != self.storage, phase == .browsing else { return }
+    pauseDiscovery()
+    read[self.storage] = contents
+    self.storage = storage
+    contents = read[storage] ?? Contents()
+    contents.failure = nil
+    discover()
+  }
+
+  /// Leaves the search where it is; `tryAgain` goes on from there.
+  public func stopReading() {
+    guard isScanning else { return }
+    contents.isPaused = true
+    pauseDiscovery()
+    listSelectedPanoramas()
+  }
+
+  public func tryAgain() {
+    contents.failure = nil
+    contents.isPaused = false
+    if contents.photoProblem != nil {
+      contents.listReport = nil
+      contents.hasReadPhotos = false
+    }
+    discover()
+  }
+
+  func pauseDiscovery() {
+    discovering?.cancel()
+    discovering = nil
+    for task in listing.values { task.cancel() }
+    listing = [:]
+  }
+
+  func discover() {
+    pauseDiscovery()
+    listSelectedPanoramas()
+    guard !contents.isPaused, !contents.isRead else { return }
+    if contents.photoProblem != nil { contents.listReport = nil }
+    let storage = storage
+    let list = environment.list
+    let identity = identity
+    let found = library.discover(storage: storage.rawValue, from: contents.scan) {
+      try await list.photos(storage: storage.rawValue, identity: identity)
+    }
+    discovering = Task {
+      do {
+        for try await event in found {
+          guard !Task.isCancelled else { return }
+          take(event)
+        }
+      } catch {
+        guard !Task.isCancelled else { return }
+        if error as? DJIFailure == .connectionLost {
+          endConnection()
+          phase = .lost(error.localizedDescription)
+        } else {
+          contents.failure = error.localizedDescription
+        }
+      }
+    }
+  }
+
+  private func take(_ event: DJIDiscovery) {
+    switch event {
+    case .photos(let photos, let report):
+      contents.hasReadPhotos = true
+      keep(report)
+      add(photos)
+    case .photosUnavailable(let report): keep(report)
+    case .panorama(let panorama): add([panorama])
+    case .progress(let progress): contents.scan = progress
+    }
+  }
+
+  private func keep(_ report: DJIListReport) {
+    contents.listReport = report
+    report.keep(in: environment.ledgerFolder)
+  }
+
+  private func add(_ found: [DJIImportItem]) {
+    let known = Set(contents.items.map(\.id))
+    contents.items = Self.newestFirst(
+      contents.items + found.filter { !known.contains($0.id) })
+  }
+
+  static func newestFirst(_ items: [DJIImportItem]) -> [DJIImportItem] {
+    items.sorted {
+      ($0.captured ?? .distantPast, $0.name) > ($1.captured ?? .distantPast, $1.name)
+    }
+  }
+
+  public func standing(of item: DJIImportItem) -> Standing {
+    guard let entry = ledger.items[item.ledgerKey] else { return .new }
+    if entry.isComplete, entry.holdsFinishedPicture(of: item) { return .imported }
+    return entry.files.isEmpty && !entry.isComplete ? .new : .unfinished
+  }
+
+  /// JPEG data of the camera's own preview; nil when there is none to show.
+  public func thumbnail(for item: DJIImportItem) async -> Data? {
+    phase == .browsing
+      ? try? await thumbnails.thumbnail(for: item) : await thumbnails.known(item)
+  }
+
+  // MARK: Choosing
+
+  public func toggle(_ item: DJIImportItem) {
+    setChosen([item], to: !selection.contains(item.id))
+  }
+
+  /// Already imported pictures are left out.
+  public func setChosen(_ items: [DJIImportItem], to isChosen: Bool) {
+    let ids = items.filter { standing(of: $0) != .imported }.map(\.id)
+    if isChosen { selection.formUnion(ids) } else { selection.subtract(ids) }
+    listSelectedPanoramas()
+  }
+
+  public var chosen: [DJIImportItem] { allItems.filter { selection.contains($0.id) } }
+
+  var allItems: [DJIImportItem] {
+    var all = read
+    all[storage] = contents
+    return Storage.allCases.flatMap { all[$0]?.items ?? [] }
+  }
+
+  /// The size of what is chosen, and how many panoramas are still being
+  /// measured and so are not in it.
+  public var chosenSize: (bytes: Int64, unmeasured: Int) { chosenSize(besides: DJIOriginalsHere()) }
+
+  /// The same, without what an earlier attempt already copied.
+  public func chosenSize(besides here: DJIOriginalsHere) -> (bytes: Int64, unmeasured: Int) {
+    chosen.reduce(into: (0, 0)) { total, item in
+      if let sources = sources[item.id] ?? (item.isPanorama ? nil : item.cover.map { [$0] }) {
+        total.0 += here.bytesMissing(of: item, sources: sources)
+      } else {
+        total.1 += 1
+      }
+    }
+  }
+
+  /// A panorama's originals are counted when it is chosen, so its size is
+  /// known before the copy starts.
+  private func listSelectedPanoramas() {
+    guard phase == .browsing else { return }
+    for item in chosen where sources[item.id] == nil && listing[item.id] == nil {
+      guard case .panorama(let folder) = item.kind else { continue }
+      listing[item.id] = Task {
+        let found = try? await library.sources(in: folder)
+        guard !Task.isCancelled else { return }
+        listing[item.id] = nil
+        if let found { sources[item.id] = found }
+      }
+    }
+  }
+}

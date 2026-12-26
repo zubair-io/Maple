@@ -1,0 +1,109 @@
+import Foundation
+
+// Mavic 4 Pro CompositePack layout (#5877), corroborated against 16 complete
+// pages in the owner's working Fly trace. Header total is nominal allocation
+// (8 + count * 518), not the variable-length serialized body size.
+enum DJICompositeManifest {
+  static func photos(bytes: [UInt8], count: Int) throws -> [DJIPhoto] {
+    try catalogue(bytes: bytes, count: count).photos
+  }
+
+  /// A record that makes no sense is left out and counted, so one odd file
+  /// does not hide every other.
+  static func catalogue(bytes: [UInt8], count: Int) throws -> DJICatalogue {
+    let found = starts(in: bytes)
+    guard (1...4096).contains(count), !found.isEmpty else {
+      throw DJIFailure.message("None of the drone\u{2019}s photo records could be read.")
+    }
+    let starts = found + [bytes.count]
+    let records = zip(starts, starts.dropFirst()).map { Array(bytes[$0..<$1]) }
+    var handles: Set<UInt32> = []
+    var unnamedHandles: Set<UInt32> = []
+    var photos: [String: DJIPhoto] = [:]
+    var unread: [[UInt8]] = []
+    var kinds: [String: Int] = [:]
+    for record in records {
+      let handle = record.u32(8)
+      let hasHandle = handle != 0 && handle >> 30 <= 2
+      guard hasHandle, let (path, ending) = name(in: record) else {
+        if hasHandle { unnamedHandles.insert(handle) }
+        unread.append(record)
+        continue
+      }
+      handles.insert(handle)
+      kinds["\(handle >> 30):\(record[16]).\(ending.uppercased())", default: 0] += 1
+      let format: DJIPhotoFormat
+      switch (record[16], ending.uppercased()) {
+      case (_, "DNG") where !path.hasPrefix("DCIM/PANORAMA/"): format = .dng
+      // Type 4 is a panorama's finished JPEG, found with its originals.
+      case (0, "JPG"): format = .jpeg
+      default: continue
+      }
+      let photo = DJIPhoto(
+        id: handle, listedBytes: record.u32(4), originalPath: "\(path).\(ending)", format: format)
+      if photo.listedBytes > 0 { photos[photo.id] = photo } else { unread.append(record) }
+    }
+    return DJICatalogue(
+      photos: photos.values.sorted { $0.path > $1.path }, recordCount: count,
+      // The next page starts at the lowest handle, so a wrong one would skip
+      // the photos between.
+      handles: handles.isEmpty ? unnamedHandles : handles,
+      unreadCount: max(unread.count, count - (records.count - unread.count)),
+      unreadSample: unread.first, kinds: kinds)
+  }
+
+  static func starts(in bytes: [UInt8]) -> [Int] { anchors(in: bytes).map { $0 - anchorOffset } }
+
+  static func holdsRecords(_ bytes: [UInt8]) -> Bool { !anchors(in: bytes).isEmpty }
+
+  private static let anchorOffset = 18
+
+  /// A size or a handle can hold the same two bytes, but no path follows it.
+  private static func anchors(in bytes: [UInt8]) -> [Int] {
+    (0..<max(0, bytes.count - 1)).filter {
+      $0 >= anchorOffset && bytes[$0] == 0x19 && bytes[$0 + 1] == 6 && pathFollows($0, in: bytes)
+    }
+  }
+
+  private static func pathFollows(_ anchor: Int, in bytes: [UInt8]) -> Bool {
+    let path = anchor + 7
+    return path + 11 <= bytes.count && bytes[path] == 0x1a
+      && Array(bytes[(path + 2)..<(path + 6)]) == [0, 0, 0, 1]
+      && Array(bytes[(path + 6)..<(path + 11)]) == Array("DCIM/".utf8)
+  }
+
+  /// The path after the record's anchor and the ending of its file: the DNG's
+  /// when a photo was kept as both. Anything later may be a damaged neighbour's.
+  private static func name(in record: [UInt8]) -> (path: String, ending: String)? {
+    let start = anchorOffset + 7
+    let end = start + Int(record[start + 1])
+    guard end > start + 6, end <= record.count,
+      let path = String(bytes: record[(start + 6)..<end], encoding: .ascii),
+      safe(path, path: true), path.split(separator: "/").count >= 3
+    else { return nil }
+    let stem = URL(fileURLWithPath: path).lastPathComponent
+    let endings = (end..<max(end, record.count - 1)).compactMap { i -> String? in
+      let nameEnd = i + 2 + Int(record[i + 1])
+      guard record[i] == 0x0d, nameEnd <= record.count,
+        let value = String(bytes: record[(i + 2)..<nameEnd], encoding: .ascii),
+        safe(value, path: false)
+      else { return nil }
+      let file = URL(fileURLWithPath: value)
+      return file.deletingPathExtension().lastPathComponent == stem
+        && (2...5).contains(file.pathExtension.count) ? file.pathExtension : nil
+    }
+    return (endings.first { $0.uppercased() == "DNG" } ?? endings.first).map { (path, $0) }
+  }
+
+  private static func safe(_ value: String, path: Bool) -> Bool {
+    guard !value.isEmpty,
+      value.utf8.allSatisfy({ byte in
+        (48...57).contains(byte) || (65...90).contains(byte) || (97...122).contains(byte)
+          || [0x5f, 0x2e, 0x2d].contains(byte) || (path && byte == 0x2f)
+      })
+    else { return false }
+    return value.split(separator: "/", omittingEmptySubsequences: false).allSatisfy {
+      !$0.isEmpty && $0 != "." && $0 != ".."
+    }
+  }
+}

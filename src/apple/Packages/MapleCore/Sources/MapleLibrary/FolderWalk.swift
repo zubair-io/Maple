@@ -80,6 +80,12 @@ enum FolderWalk {
   static func photoCount(
     in folder: URL, scope: URL, stacksPairs: Bool, below: Bool = false
   ) -> Int? {
+    photoPaths(in: folder, scope: scope, below: below).map {
+      photoCount(of: $0, stacksPairs: stacksPairs)
+    }
+  }
+
+  private static func photoPaths(in folder: URL, scope: URL, below: Bool = false) -> [String]? {
     let accessing = scope.startAccessingSecurityScopedResource()
     defer { if accessing { scope.stopAccessingSecurityScopedResource() } }
     let options: FileManager.DirectoryEnumerationOptions =
@@ -95,7 +101,30 @@ enum FolderWalk {
       guard !Task.isCancelled else { return nil }
       if isPhoto(entry), !isDirectory(entry) { paths.append(entry.path) }
     }
-    return paths.count - (stacksPairs ? RawJpegPairing.pairs(in: paths).count : 0)
+    return paths
+  }
+
+  /// What a folder tile counts: the photos, and how many of them are a drone's
+  /// panorama when that is most of the folder.
+  static func holding(in folder: URL, scope: URL, stacksPairs: Bool)
+    -> (photos: Int, originals: Int?)?
+  {
+    photoPaths(in: folder, scope: scope).map { paths in
+      let originals = paths.count { isPanoramaOriginal(($0 as NSString).lastPathComponent) }
+      return (
+        photoCount(of: paths, stacksPairs: stacksPairs),
+        originals > 1 && originals * 2 > paths.count ? originals : nil
+      )
+    }
+  }
+
+  /// "PANO_0007.DNG". Phones name a stitched panorama with its date instead.
+  private static func isPanoramaOriginal(_ name: String) -> Bool {
+    name.wholeMatch(of: #/PANO_\d{4}\.(DNG|JPG)/#) != nil
+  }
+
+  private static func photoCount(of paths: [String], stacksPairs: Bool) -> Int {
+    paths.count - (stacksPairs ? RawJpegPairing.pairs(in: paths).count : 0)
   }
 
   private static func refs(_ files: [URL], scope: URL, stacksPairs: Bool) async throws

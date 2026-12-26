@@ -300,9 +300,11 @@ public struct BrowseGrid: View {
               )
               .background(MapleTokens.bg)
             } else if isEmpty {
-              BrowseEmptyState(vm: vm, onGrantPhotosAccess: onGrantPhotosAccess)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(MapleTokens.bg)
+              BrowseEmptyState(
+                vm: vm, onGrantPhotosAccess: onGrantPhotosAccess, onImport: head?.onImport
+              )
+              .frame(maxWidth: .infinity, maxHeight: .infinity)
+              .background(MapleTokens.bg)
             }
           }
           .onChange(of: vm.selectedID) { _, newID in

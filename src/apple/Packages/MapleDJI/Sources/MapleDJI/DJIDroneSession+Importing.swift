@@ -1,0 +1,166 @@
+import Foundation
+
+extension DJIDroneSession {
+  public func freeBytes(at folder: URL) -> Int64? { environment.freeBytes(folder) }
+
+  public func originalsHere(in folder: URL) -> DJIOriginalsHere { ledger.originalsHere(in: folder) }
+
+  /// Copies what is chosen into a folder. The caller keeps access to it until
+  /// the task ends, which is when the copy is done or has stopped.
+  @discardableResult
+  public func importChosen(into folder: URL) -> Task<Void, Never>? {
+    let items = chosen
+    guard phase == .browsing, !items.isEmpty else { return nil }
+    result = Result()
+    itemsToCopy = Self.newestFirst(items)
+    copying = Copying(items: items.map(\.id))
+    return copy(items, into: folder) {}
+  }
+
+  /// Goes on with a stopped import. Whole files already in the folder stay.
+  @discardableResult
+  public func carryOn(into folder: URL) -> Task<Void, Never>? {
+    let items = allItems.filter { item in
+      itemsToCopy.contains { $0.id == item.id } && !copying.finished.contains(item.id)
+    }
+    guard case .stopped = phase, !items.isEmpty else { return nil }
+    return copy(items, into: folder) { try await self.rejoin() }
+  }
+
+  public func stopImport() { stopImport(.byReader) }
+
+  public var isImporting: Bool { importing != nil }
+
+  private func stopImport(_ reason: Stop) {
+    guard importing != nil else { return }
+    stopReason = stopReason ?? reason
+    importing?.cancel()
+  }
+
+  public func keepWhatIsHere() {
+    guard case .stopped = phase else { return }
+    phase = .done
+  }
+
+  private func copy(
+    _ items: [DJIImportItem], into folder: URL,
+    after connect: @escaping @MainActor () async throws -> Void
+  ) -> Task<Void, Never> {
+    pauseDiscovery()
+    environment.list.stop()
+    stopReason = nil
+    phase = .copying
+    let held = copying.finished.flatMap { sources(of: $0) }
+    copying.copiedFiles = held.count
+    copying.copiedBytes = held.reduce(0) { $0 + $1.bytes }
+    environment.wakefulness.begin { [weak self] in self?.stopImport(.leftMaple) }
+    let store = store
+    let task = Task {
+      do {
+        try await connect()
+        environment.list.stop()
+        phase = .copying
+        try await run(try await plans(for: items), into: folder, store: store)
+        copying.current = nil
+        phase = .done
+      } catch {
+        phase = .stopped(Self.reason(for: error, asked: stopReason))
+      }
+      importing = nil
+      copying.received = 0
+      ledger = store.read()
+      selection.subtract(copying.finished)
+      environment.wakefulness.end()
+      leaveWiFi()
+    }
+    importing = task
+    return task
+  }
+
+  private static func reason(for error: any Error, asked: Stop?) -> Stop {
+    if let asked { return asked }
+    if error as? DJIFailure == .connectionLost { return .wifiDropped }
+    return .failed(error.localizedDescription)
+  }
+
+  private func plans(for items: [DJIImportItem]) async throws -> [DJIImportPlan] {
+    for item in items where sources(of: item.id).isEmpty {
+      guard case .panorama(let folder) = item.kind else { continue }
+      copying.current = item.id
+      sources[item.id] = try await library.sources(in: folder)
+    }
+    return items.map { DJIImportPlan(item: $0, sources: sources(of: $0.id)) }
+  }
+
+  private func sources(of id: DJIImportItem.ID) -> [DJIPanoramaSource] {
+    if let listed = sources[id] { return listed }
+    guard let item = allItems.first(where: { $0.id == id }), case .photo = item.kind else {
+      return []
+    }
+    return item.cover.map { [$0] } ?? []
+  }
+
+  private func run(_ plans: [DJIImportPlan], into folder: URL, store: DJILedgerStore) async throws {
+    let sizes = plans.flatMap(\.sources).map(\.bytes)
+    copying.totalBytes = copying.copiedBytes + sizes.reduce(0, +)
+    let here = store.read().originalsHere(in: folder)
+    let needed = plans.reduce(0) { $0 + here.bytesMissing(of: $1.item, sources: $1.sources) }
+    if let free = environment.freeBytes(folder), free < needed + (sizes.max() ?? 0) {
+      throw DJIFailure.message(
+        "There is not enough room here: this needs \(needed.formatted(.byteCount(style: .file))).")
+    }
+    enum Event: Sendable {
+      case step(DJIImportStep)
+      case finished(DJIImportItem.ID, URL, [URL])
+    }
+    let (events, sender) = AsyncStream.makeStream(of: Event.self)
+    let importer = DJIImporter(http: environment.http, store: store)
+    let work = Task {
+      defer { sender.finish() }
+      try await importer.run(plans, into: folder) {
+        sender.yield(.step($0))
+      } finished: {
+        sender.yield(.finished($0, $1, $2))
+      }
+    }
+    let panoramas = Set(plans.filter(\.item.isPanorama).map(\.item.id))
+    // A cancelled task stops hearing its stream, so another one listens: a file
+    // that lands as the reader stops still counts.
+    let listening = Task {
+      for await event in events {
+        switch event {
+        case .step(let step):
+          let received = step.isDone ? 0 : step.received
+          guard
+            step.isDone || step.item != copying.current || step.number != copying.original
+              || received - copying.received >= step.bytes / 100
+          else { continue }
+          var next = copying
+          next.current = step.item
+          next.original = step.number
+          next.originals = step.count
+          next.fileBytes = step.bytes
+          next.received = received
+          if step.isDone {
+            next.copiedFiles += 1
+            next.copiedBytes += step.bytes
+          }
+          copying = next
+        case .finished(let id, let folder, let files):
+          copying.finished.insert(id)
+          if panoramas.contains(id) {
+            result.panoramas.append(Result.Panorama(folder: folder, originals: files))
+          } else {
+            result.photos += files
+          }
+        }
+      }
+    }
+    await withTaskCancellationHandler {
+      await listening.value
+    } onCancel: {
+      work.cancel()
+    }
+    try await work.value
+  }
+}

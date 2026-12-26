@@ -15,6 +15,8 @@
 		E3DD94B32FB56013009392B4 /* MapleTheme in Frameworks */ = {isa = PBXBuildFile; productRef = E3DD94B42FB56014009392B4 /* MapleTheme */; };
 		E3DD94B52FB56015009392B4 /* MapleCanvasUI in Frameworks */ = {isa = PBXBuildFile; productRef = E3DD94B62FB56016009392B4 /* MapleCanvasUI */; };
 		E3DD94B72FB56017009392B4 /* MapleLibraryUI in Frameworks */ = {isa = PBXBuildFile; productRef = E3DD94B82FB56018009392B4 /* MapleLibraryUI */; };
+		E3DD94B92FB56019009392B4 /* MapleDroneUI in Frameworks */ = {isa = PBXBuildFile; platformFilter = ios; productRef = E3DD94BA2FB5601A009392B4 /* MapleDroneUI */; };
+		E3DD94BB2FB5601B009392B4 /* MapleDJI in Frameworks */ = {isa = PBXBuildFile; platformFilter = ios; productRef = E3DD94BC2FB5601C009392B4 /* MapleDJI */; };
 		E3DD94A02FB56001009392B4 /* MapleUI in Frameworks */ = {isa = PBXBuildFile; productRef = E3DD94A12FB56002009392B4 /* MapleUI */; };
 		E3DD94A32FB56004009392B4 /* MapleUIGallery in Frameworks */ = {isa = PBXBuildFile; productRef = E3DD94A42FB56005009392B4 /* MapleUIGallery */; };
 		E3DD94D12FB50E55009392B4 /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = E3DD94D02FB50E55009392B4 /* LaunchScreen.storyboard */; platformFilter = ios; };
@@ -83,6 +85,8 @@
 				E3DD94B32FB56013009392B4 /* MapleTheme in Frameworks */,
 				E3DD94B52FB56015009392B4 /* MapleCanvasUI in Frameworks */,
 				E3DD94B72FB56017009392B4 /* MapleLibraryUI in Frameworks */,
+				E3DD94B92FB56019009392B4 /* MapleDroneUI in Frameworks */,
+				E3DD94BB2FB5601B009392B4 /* MapleDJI in Frameworks */,
 				E3DD94A32FB56004009392B4 /* MapleUIGallery in Frameworks */,
 				A1F0000300000000000000A1 /* RawPipeline.xcframework in Frameworks */,
 				A1F0000100000000000000A1 /* MapleCore in Frameworks */,
@@ -200,6 +204,8 @@
 				E3DD94B42FB56014009392B4 /* MapleTheme */,
 				E3DD94B62FB56016009392B4 /* MapleCanvasUI */,
 				E3DD94B82FB56018009392B4 /* MapleLibraryUI */,
+				E3DD94BA2FB5601A009392B4 /* MapleDroneUI */,
+				E3DD94BC2FB5601C009392B4 /* MapleDJI */,
 				E3DD94A42FB56005009392B4 /* MapleUIGallery */,
 			);
 			productName = Maple;
@@ -284,6 +290,7 @@
 				A1F0001C00000000000000A1 /* XCLocalSwiftPackageReference "Packages/MapleCore" */,
 				E3DD94A22FB56003009392B4 /* XCLocalSwiftPackageReference "Packages/MapleUI" */,
 				E3DD94B02FB56010009392B4 /* XCLocalSwiftPackageReference "Packages/MapleEditorUI" */,
+				E3DD94BD2FB5601D009392B4 /* XCLocalSwiftPackageReference "Packages/MapleDJI" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = A1F0000F00000000000000A1 /* Products */;
@@ -582,6 +589,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				AUTOMATION_APPLE_EVENTS = NO;
 				CODE_SIGN_ENTITLEMENTS = Maple/Maple.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphone*]" = "Maple/Maple-iOS.entitlements";
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -608,10 +616,11 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.photography";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Maple finds your drone over Bluetooth to import its photos.";
 				INFOPLIST_KEY_NSBonjourServices = _smb._tcp;
 				INFOPLIST_KEY_NSHighResolutionCapable = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright (c) 2026 Just Maple. All rights reserved.";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Maple connects to SMB servers on your local network.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Maple connects to SMB servers on your local network, and copies photos from a drone over its own Wi-Fi.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Maple can save edited photos back to your library.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Maple needs access to your photo library to import RAW files.";
 				INFOPLIST_KEY_UIAppFonts = "Lato-Light.ttf Lato-Regular.ttf Lato-Bold.ttf Lato-Black.ttf Merriweather-Bold.ttf";
@@ -660,6 +669,7 @@
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				AUTOMATION_APPLE_EVENTS = NO;
 				CODE_SIGN_ENTITLEMENTS = Maple/Maple.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphone*]" = "Maple/Maple-iOS.entitlements";
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
@@ -686,10 +696,11 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.photography";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Maple finds your drone over Bluetooth to import its photos.";
 				INFOPLIST_KEY_NSBonjourServices = _smb._tcp;
 				INFOPLIST_KEY_NSHighResolutionCapable = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright (c) 2026 Just Maple. All rights reserved.";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Maple connects to SMB servers on your local network.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Maple connects to SMB servers on your local network, and copies photos from a drone over its own Wi-Fi.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Maple can save edited photos back to your library.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Maple needs access to your photo library to import RAW files.";
 				INFOPLIST_KEY_UIAppFonts = "Lato-Light.ttf Lato-Regular.ttf Lato-Bold.ttf Lato-Black.ttf Merriweather-Bold.ttf";
@@ -873,6 +884,10 @@
 			isa = XCLocalSwiftPackageReference;
 			relativePath = Packages/MapleEditorUI;
 		};
+		E3DD94BD2FB5601D009392B4 /* XCLocalSwiftPackageReference "Packages/MapleDJI" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = Packages/MapleDJI;
+		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
@@ -909,6 +924,16 @@
 			isa = XCSwiftPackageProductDependency;
 			package = E3DD94B02FB56010009392B4 /* XCLocalSwiftPackageReference "Packages/MapleEditorUI" */;
 			productName = MapleLibraryUI;
+		};
+		E3DD94BA2FB5601A009392B4 /* MapleDroneUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = E3DD94B02FB56010009392B4 /* XCLocalSwiftPackageReference "Packages/MapleEditorUI" */;
+			productName = MapleDroneUI;
+		};
+		E3DD94BC2FB5601C009392B4 /* MapleDJI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = E3DD94BD2FB5601D009392B4 /* XCLocalSwiftPackageReference "Packages/MapleDJI" */;
+			productName = MapleDJI;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

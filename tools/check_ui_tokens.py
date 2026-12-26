@@ -17,8 +17,8 @@ itself:
 `Color.clear` is not a colour choice and is not counted. Comments are ignored,
 and so is everything from a file's first `#Preview` to its end.
 
-Scanned: the MapleUI tier modules, MapleCanvasUI, MapleEditorUI and
-MapleLibraryUI. Not scanned: the token definitions (`DesignTokens.swift`,
+Scanned: the MapleUI tier modules, MapleCanvasUI, MapleDroneUI, MapleEditorUI
+and MapleLibraryUI. Not scanned: the token definitions (`DesignTokens.swift`,
 everything under a `Generated` folder, the MapleTheme module), the gallery,
 and `+Previews.swift` files.
 
@@ -52,7 +52,7 @@ SCANNED = {
         "MapleUIOrganisms",
         "MapleUIPages",
     ),
-    VIEW_MODULES: ("MapleCanvasUI", "MapleEditorUI", "MapleLibraryUI"),
+    VIEW_MODULES: ("MapleCanvasUI", "MapleDroneUI", "MapleEditorUI", "MapleLibraryUI"),
 }
 TOKEN_DEFINITIONS = frozenset({"DesignTokens.swift"})
 GENERATED_FOLDER = "Generated"

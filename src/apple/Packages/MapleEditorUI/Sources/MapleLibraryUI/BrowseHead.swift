@@ -7,7 +7,7 @@ import SwiftUI
 /// big Light type and, on its line, the filter field, Select and More, with
 /// what the folder holds under them. The filter's chips show only while
 /// filtering.
-struct BrowseHead: View {
+package struct BrowseHead: View {
   let model: BrowseHeaderModel
   @Environment(\.dynamicTypeSize) private var dynamicTypeSize
   let vm: BrowseViewModel
@@ -26,9 +26,9 @@ struct BrowseHead: View {
   @State private var namesNewFolder = false
   @FocusState private var isFieldFocused: Bool
 
-  static let margin = TransitTokens.space[5]
+  package static let margin = TransitTokens.space[5]
   /// Under this the title sits above the controls, and days get a header bar.
-  static let narrow: CGFloat = 600
+  package static let narrow: CGFloat = 600
   /// From here the filter field has room for its shortcut.
   static let roomy: CGFloat = 1000
 
@@ -48,7 +48,7 @@ struct BrowseHead: View {
     readMetadata != nil && (!vm.assets.isEmpty || vm.offersSearchScope)
   }
 
-  var body: some View {
+  package var body: some View {
     let style = model.style
     VStack(alignment: .leading, spacing: TransitTokens.space[1]) {
       if stacks {
@@ -163,6 +163,12 @@ struct BrowseHead: View {
       }
       if let onSearch = model.onSearch {
         iconButton("search", label: "Search", id: "search-toggle", action: onSearch)
+      }
+      if let onImport = model.onImport, let folder = vm.currentFolderURL {
+        iconButton("download", label: "Import", id: "browse-import") {
+          isFieldFocused = false
+          onImport(folder)
+        }
       }
       iconButton(
         "check_circle", label: vm.isSelecting ? "Stop selecting" : "Select",

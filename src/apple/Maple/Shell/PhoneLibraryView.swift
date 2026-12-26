@@ -11,6 +11,7 @@ import MapleLibraryUI
 
   import SwiftUI
   import MapleCore
+  import MapleDroneUI
 
   struct PhoneLibraryView: View {
     /// The head and path line of the root screen (nil) or a folder level.
@@ -72,6 +73,9 @@ import MapleLibraryUI
             EmptyView()
           case .edit(let ref):
             editor(for: ref)
+          case .drone(let model):
+            drone(model)
+              .keepsBackSwipe()
           }
         }
     }
@@ -107,6 +111,14 @@ import MapleLibraryUI
         onExport: onExport,
         onMove: onMove,
         clipboard: clipboard
+      )
+      .toolbar(.hidden, for: .navigationBar)
+    }
+
+    private func drone(_ model: DroneImportModel) -> some View {
+      let folder = LibraryDestination.folderLevels(in: libraryPath).last
+      return DroneImportScreen(
+        model: model, header: header(folder), isPhone: true, trail: activeBrowseVM.folderTrail
       )
       .toolbar(.hidden, for: .navigationBar)
     }

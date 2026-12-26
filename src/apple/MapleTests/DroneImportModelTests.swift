@@ -1,0 +1,197 @@
+#if os(iOS)
+
+  import MapleCore
+  import XCTest
+
+  @testable import Maple
+  @testable import MapleDJI
+  @testable import MapleDroneUI
+
+  @MainActor
+  final class DroneImportModelTests: XCTestCase {
+    private var folder: URL!
+    private var landed: [DJIDroneSession.Result] = []
+
+    override func setUp() async throws {
+      folder = URL.temporaryDirectory.appending(path: UUID().uuidString)
+      try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+      landed = []
+    }
+
+    override func tearDown() async throws { try? FileManager.default.removeItem(at: folder) }
+
+    private func model(_ scene: DJIDroneSession.PretendScene) async throws -> DroneImportModel {
+      DroneImportModel(
+        session: try await DJIDroneSession.pretend(scene, into: folder),
+        destination: DroneImportDestination(name: "Aerials", folder: folder, scope: folder),
+        hooks: DroneImportHooks(
+          onImported: { result, _ in self.landed.append(result) }, onClose: {},
+          onOpenFolder: { _ in }, onShow: { _ in },
+          onStitch: { _, _ in }))
+    }
+
+    private func until(_ what: String, _ condition: () -> Bool) async throws {
+      for _ in 0..<2000 {
+        if condition() { return }
+        try await Task.sleep(for: .milliseconds(5))
+      }
+      XCTFail("never: \(what)")
+      throw CancellationError()
+    }
+
+    func testChoosingSaysWhatIsChosenAndWhetherItFits() async throws {
+      let model = try await model(.choose)
+      XCTAssertEqual(model.title, "Mavic 4 Pro")
+      XCTAssertTrue(model.meta.hasPrefix("Internal · 8 photos and 3 panoramas · "), model.meta)
+      XCTAssertEqual(model.bar?.canImport, false)
+      XCTAssertNil(model.bar?.count)
+
+      let days = DJIDay.days(of: model.shown)
+      XCTAssertEqual(days.map { model.choice(in: $0) }, [.select, .select, .allImported])
+      model.choose(days[0], isChosen: true)
+      XCTAssertEqual(model.choice(in: days[0]), .clear)
+      XCTAssertEqual(model.bar?.count, days[0].count.text)
+      XCTAssertEqual(model.bar?.canImport, true)
+      XCTAssertTrue(model.hasNewToChoose)
+      model.chooseAllNew()
+      XCTAssertFalse(model.hasNewToChoose)
+      XCTAssertEqual(model.tile(for: days[2].items[0]), .imported)
+    }
+
+    func testAnImportTellsTheHostWhatLandedAndThenShowsOnlyThat() async throws {
+      let model = try await model(.picked)
+      let chosen = model.session.chosen.count
+      model.importChosen()
+      try await until("landed") { !landed.isEmpty }
+      XCTAssertEqual(model.session.phase, .done)
+      XCTAssertEqual(model.shown.count, chosen)
+      XCTAssertTrue(model.shown.allSatisfy { model.tile(for: $0) == .finished })
+      XCTAssertEqual(landed.count, 1)
+      XCTAssertEqual(landed[0].panoramas.count, model.session.result.panoramas.count)
+      XCTAssertFalse(model.leave(), "a finished import is not kept")
+    }
+
+    func testTheBarCountsOnlyWhatIsStillToCopy() async throws {
+      let model = try await model(.stopped)
+      model.importMore()
+      try await until("browsing") { model.session.phase == .browsing }
+      try await until("measured") { model.session.chosenSize.unmeasured == 0 }
+      model.measureRoom()
+      let left = model.session.chosenSize(besides: model.originalsHere).bytes
+      XCTAssertLessThan(left, model.session.chosenSize.bytes)
+      let bar = try XCTUnwrap(model.bar)
+      XCTAssertTrue(bar.size.hasPrefix(DroneImportModel.size(left)), bar.size)
+    }
+
+    func testLeavingKeepsACopyThatCanStillGoOn() async throws {
+      let copying = try await model(.copying)
+      XCTAssertTrue(copying.leave())
+      XCTAssertEqual(copying.session.phase, .copying)
+      copying.session.close()
+
+      let stopped = try await model(.stopped)
+      XCTAssertEqual(stopped.meta, "The drone’s Wi-Fi dropped")
+      XCTAssertTrue(stopped.leave())
+
+      let choosing = try await model(.choose)
+      XCTAssertFalse(choosing.leave())
+      XCTAssertFalse(choosing.session.isOnDroneWiFi)
+    }
+
+    func testRowsNameEachDayOnceAndHoldEveryPicture() async throws {
+      let model = try await model(.choose)
+      for width in [353.0, 760.0] {
+        let rows = model.rows(width: width, isPhone: width < 600)
+        XCTAssertEqual(rows.compactMap(\.day).count, 3)
+        XCTAssertEqual(rows.flatMap(\.tiles).map(\.id), model.shown.map(\.id))
+        XCTAssertEqual(Set(rows.map(\.id)).count, rows.count)
+        let gap = DroneGridLayout.gap(isPhone: width < 600)
+        for row in rows {
+          let total =
+            row.tiles.map(\.width).reduce(0, +) + gap * CGFloat(max(row.tiles.count - 1, 0))
+          XCTAssertLessThanOrEqual(total, width + 0.5)
+        }
+      }
+    }
+
+    private func panoramaRows(_ count: Int, width: CGFloat) -> [DroneGridRow] {
+      let items = (1...count).map { number in
+        DJIImportItem(
+          kind: .panorama(
+            DJIPanoramaFolder(
+              storage: 1, path: "DCIM/PANORAMA/001_000\(number)/", first: nil, fileDate: nil)),
+          captured: Date(timeIntervalSince1970: 1_773_066_150))
+      }
+      return DroneGridLayout.rows(for: .init(items: items, width: width, isPhone: true))
+        .filter { !$0.tiles.isEmpty }
+    }
+
+    func testADaysLastPanoramasAreAsWideAsTheOnesOverThem() throws {
+      let gap = DroneGridLayout.gap(isPhone: true)
+      let gutter = DroneGridLayout.gutter
+      for width in stride(from: 330.0, through: 1300, by: 7) {
+        let perRow = try XCTUnwrap(panoramaRows(9, width: width).first).tiles.count
+        let grid = DroneGridLayout.hasGutter(width: width) ? width - gutter : width
+        guard perRow * 2 <= 9 else { continue }
+        for rows in [panoramaRows(perRow * 2, width: width), panoramaRows(perRow, width: width)] {
+          for row in rows {
+            let total = row.tiles.map(\.width).reduce(0, +) + gap * CGFloat(row.tiles.count - 1)
+            XCTAssertEqual(total, grid, accuracy: 0.01, "\(rows.count) rows at \(width)")
+          }
+        }
+        let short = panoramaRows(perRow + 1, width: width)
+        if perRow > 1, short.count == 2 {
+          XCTAssertEqual(short[0].height, short[1].height, accuracy: 0.01)
+        }
+      }
+    }
+
+    func testAListThatCannotBeReadCanBePassedOn() async throws {
+      let model = try await model(.unlisted)
+      XCTAssertTrue(model.session.contents.photosUnavailable)
+      XCTAssertEqual(model.shown.count, 3)
+      let problem = try XCTUnwrap(model.session.contents.photoProblem)
+      let report = problem.text
+      XCTAssertTrue(report.hasPrefix("Maple build "), report)
+      XCTAssertTrue(report.hasSuffix(problem.details), report)
+    }
+
+    func testAListThatFailsWhileReadingCanBeTriedAgainAtOnce() async throws {
+      let model = try await model(.unlistedReading)
+      XCTAssertTrue(model.isReading)
+      XCTAssertNotNil(model.session.contents.photoProblem)
+      model.skipReading()
+      XCTAssertFalse(model.isReading)
+      model.tryAgain()
+      XCTAssertTrue(model.isReading)
+      XCTAssertNil(model.session.contents.photoProblem)
+    }
+
+    func testPanoramasOpenOneAfterAnotherUntilOneIsLeftUnfinished() {
+      let sets = (1...3).map { [AssetRef.preview(displayName: "PANO_\($0).DNG")] }
+      var queue = PanoMergeQueue(sets)
+      queue.finishFirst()
+      XCTAssertTrue(queue.closeFirst())
+      XCTAssertEqual(queue.current, sets[1])
+      XCTAssertFalse(queue.closeFirst())
+      XCTAssertNil(queue.current)
+      var empty = PanoMergeQueue()
+      XCTAssertFalse(empty.closeFirst())
+    }
+
+    func testTheDroneStandsOnTheFolderItWasOpenedFrom() async throws {
+      let model = try await model(.find)
+      let level = FolderLevel(path: "/a/b", title: "b", browseVM: BrowseViewModel())
+      let path: [LibraryDestination] = [.folder(level), .drone(model)]
+      XCTAssertEqual(LibraryDestination.pushedDestinations(in: path), path)
+      XCTAssertEqual(LibraryDestination.folderEntries(in: path), [.folder(level)])
+      XCTAssertEqual(
+        LibraryDestination.applyingPushedDestinations([.folder(level)], to: path),
+        [.folder(level)])
+      XCTAssertTrue(LibraryDestination.hasDrone(in: path))
+      XCTAssertFalse(LibraryDestination.hasDrone(in: [.folder(level)]))
+      model.session.close()
+    }
+  }
+
+#endif

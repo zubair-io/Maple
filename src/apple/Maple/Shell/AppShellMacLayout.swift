@@ -21,6 +21,10 @@ import MapleCore
 import MapleLibraryUI
 import SwiftUI
 
+#if os(iOS)
+  import MapleDroneUI
+#endif
+
 struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>: View {
   /// True iff an image is open (either Preview or the editor). Read-only —
   /// Preview and the editor own their own back affordances now (the old
@@ -172,6 +176,7 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
   }
 
   #if os(iOS)
+    @Environment(\.dronePanel) private var dronePanel
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
   #endif
   @Environment(\.mapleLayout) private var layout
@@ -194,13 +199,28 @@ struct AppShellMacLayout<SidebarContent: View, ToolbarContentT: ToolbarContent>:
           // The header carries the only toggle; the sidebar column itself
           // always reports compact, so the width is decided here.
           .toolbar(removing: showsBrowseHeader ? .sidebarToggle : nil)
+          .accessibilityHidden(dronePanel != nil)
         #endif
     } detail: {
       centerColumn
+        #if os(iOS)
+          .accessibilityHidden(dronePanel != nil)
+        #endif
         .navigationTitle("Library — \(libraryTitle)")
         .toolbar { toolbarContent() }
     }
     .navigationSplitViewStyle(.balanced)
+    #if os(iOS)
+      // The covered folder must not answer the keyboard.
+      .disabled(dronePanel != nil)
+      .overlay {
+        if let dronePanel, let browseHeader {
+          DroneImportScreen(
+            model: dronePanel, header: browseHeader, isPhone: false, trail: browseVM.folderTrail
+          )
+        }
+      }
+    #endif
   }
 
   private var centerColumn: AppShellCenterColumn {
