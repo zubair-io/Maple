@@ -1,0 +1,189 @@
+#if DEBUG
+  import CoreGraphics
+  import Foundation
+  import ImageIO
+
+  /// A drone that is not there, for tests and the design audit. It answers the
+  /// same reads as the real file server, down to its redirects.
+  final class DJIPretendDrone: DJIHTTP, @unchecked Sendable {
+    struct File: Sendable {
+      let head: Data
+      /// Padded with zeros to this length, as a file with a hole.
+      let bytes: Int64
+      let date: Date
+    }
+
+    struct Behaviour: Sendable {
+      var answerDelay: Duration = .zero
+      var downloadDelay: Duration = .zero
+      /// Downloads after this many never finish.
+      var holdsAfter = Int.max
+      /// Downloads after this many fail as a dropped Wi-Fi would.
+      var dropsAfter = Int.max
+      /// Scan requests after this many are never answered.
+      var holdsScanAfter = Int.max
+    }
+
+    private let lock = NSLock()
+    private var held: [String: File] = [:]
+    private var rules = Behaviour()
+    private var downloads = 0
+    private var folderReads = 0
+    private var log: [String] = []
+
+    var behaviour: Behaviour {
+      get { lock.withLock { rules } }
+      set { lock.withLock { rules = newValue } }
+    }
+    var downloadedPaths: [String] { lock.withLock { log } }
+
+    func add(_ path: String, _ file: File) { lock.withLock { held[path] = file } }
+    func remove(_ path: String) { lock.withLock { held[path] = nil } }
+
+    private func path(_ url: URL) -> String {
+      URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?
+        .first { $0.name == "path" }?.value ?? ""
+    }
+
+    private func hold() async throws -> Never {
+      while true { try await Task.sleep(for: .seconds(60)) }
+    }
+
+    func head(_ url: URL) async throws -> HTTPURLResponse {
+      let path = path(url)
+      let rules = behaviour
+      if path.hasPrefix("DCIM/PANORAMA/"), path.hasSuffix("/") {
+        let count = lock.withLock {
+          folderReads += 1
+          return folderReads
+        }
+        if count > rules.holdsScanAfter { try await hold() }
+      }
+      if rules.answerDelay > .zero { try await Task.sleep(for: rules.answerDelay) }
+      if path.hasSuffix("/") {
+        let exists = lock.withLock { held.keys.contains { $0.hasPrefix(path) } }
+        return response(
+          url, exists ? 301 : 404,
+          exists
+            ? ["Location": url.absoluteString.replacingOccurrences(of: "/v2?", with: "/v2/?")]
+            : [:])
+      }
+      guard let file = lock.withLock({ held[path] }) else { return response(url, 404, [:]) }
+      let formatter = DateFormatter()
+      formatter.locale = Locale(identifier: "en_US_POSIX")
+      formatter.timeZone = .gmt
+      formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss 'GMT'"
+      return response(
+        url, 200,
+        [
+          "Content-Length": String(file.bytes), "Content-Type": "application/octet-stream",
+          "Last-Modified": formatter.string(from: file.date),
+        ])
+    }
+
+    func prefix(of url: URL, limit: Int) async throws -> Data {
+      lock.withLock { held[path(url)] }?.head.prefix(limit) ?? Data()
+    }
+
+    func download(_ url: URL, progress: @escaping @Sendable (Int64) -> Void) async throws
+      -> (file: URL, response: HTTPURLResponse)
+    {
+      let path = path(url)
+      let rules = behaviour
+      let (count, file) = lock.withLock {
+        downloads += 1
+        return (downloads, held[path])
+      }
+      guard let file else { return (temporary(), response(url, 404, [:])) }
+      progress(file.bytes / 3)
+      if count > rules.dropsAfter { throw DJIFailure.connectionLost }
+      progress(file.bytes * 5 / 8)
+      if count > rules.holdsAfter { try await hold() }
+      if rules.downloadDelay > .zero { try await Task.sleep(for: rules.downloadDelay) }
+      let copy = temporary()
+      try file.head.write(to: copy)
+      let handle = try FileHandle(forWritingTo: copy)
+      try handle.truncate(atOffset: UInt64(file.bytes))
+      try handle.close()
+      lock.withLock { log.append(path) }
+      return (copy, response(url, 200, ["Content-Length": String(file.bytes)]))
+    }
+
+    private func temporary() -> URL {
+      FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+    }
+
+    private func response(_ url: URL, _ status: Int, _ headers: [String: String])
+      -> HTTPURLResponse
+    {
+      HTTPURLResponse(
+        url: url, statusCode: status, httpVersion: "HTTP/1.1", headerFields: headers)!
+    }
+  }
+
+  extension DJIPretendDrone {
+    /// The smallest file that passes for a whole DNG, with a preview after its
+    /// raw data where this camera's own files keep one.
+    static func dng(preview: Data = Data()) -> Data {
+      let tags: [(UInt16, UInt16, UInt32, [UInt8])] = [
+        (256, 4, 1, .le32(2)), (257, 4, 1, .le32(2)), (258, 3, 1, .le16(16) + [0, 0]),
+        (259, 3, 1, .le16(1) + [0, 0]), (262, 3, 1, .le16(32803) + [0, 0]),
+        (273, 4, 1, .le32(182)), (277, 3, 1, .le16(1) + [0, 0]),
+        (278, 4, 1, .le32(2)), (279, 4, 1, .le32(8)),
+        (33421, 3, 2, [2, 0, 2, 0]), (33422, 1, 4, [0, 1, 1, 2]),
+        (50706, 1, 4, [1, 4, 0, 0]), (50707, 1, 4, [1, 1, 0, 0]),
+        (50717, 4, 1, .le32(65535)),
+      ]
+      let entries = tags.flatMap { tag, type, count, value -> [UInt8] in
+        .le16(tag) + .le16(type) + .le32(count) + value
+      }
+      let head: [UInt8] = [0x49, 0x49, 42, 0] + .le32(8) + .le16(UInt16(tags.count)) + entries
+      return Data(head + [0, 0, 0, 0, 16, 0, 32, 0, 48, 0, 64, 0]) + preview
+    }
+
+    /// A plain landscape, one for each number.
+    static func preview(_ number: Int) -> Data {
+      let size = CGSize(width: 480, height: 320)
+      let space = CGColorSpaceCreateDeviceRGB()
+      guard
+        let context = CGContext(
+          data: nil, width: Int(size.width), height: Int(size.height), bitsPerComponent: 8,
+          bytesPerRow: 0, space: space, bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+      else { return Data() }
+      func colour(_ red: Double, _ green: Double, _ blue: Double) -> CGColor {
+        CGColor(red: red, green: green, blue: blue, alpha: 1)
+      }
+      let warmth = Double((number * 37) % 100) / 100
+      let sky = [
+        colour(0.85, 0.55 + 0.2 * warmth, 0.4 + 0.3 * warmth),
+        colour(0.25 + 0.2 * warmth, 0.35, 0.5),
+      ]
+      if let gradient = CGGradient(colorsSpace: space, colors: sky as CFArray, locations: [0, 1]) {
+        context.drawLinearGradient(
+          gradient, start: CGPoint(x: 0, y: 110), end: CGPoint(x: 0, y: 320),
+          options: [
+            .drawsBeforeStartLocation
+          ])
+      }
+      for ridge in 0..<3 {
+        let shade = 0.3 - Double(ridge) * 0.09
+        context.setFillColor(colour(shade * (0.8 + warmth * 0.4), shade, shade * 0.9))
+        context.move(to: .zero)
+        for x in stride(from: 0.0, through: 480, by: 8) {
+          let wave = sin(x / (70 - Double(ridge) * 14) + Double(number * (ridge + 2)))
+          context.addLine(to: CGPoint(x: x, y: 170 - Double(ridge) * 50 + wave * 26))
+        }
+        context.addLine(to: CGPoint(x: 480, y: 0))
+        context.fillPath()
+      }
+      let data = NSMutableData()
+      guard let image = context.makeImage(),
+        let destination = CGImageDestinationCreateWithData(
+          data, "public.jpeg" as CFString, 1, nil)
+      else { return Data() }
+      CGImageDestinationAddImage(destination, image, nil)
+      CGImageDestinationFinalize(destination)
+      return data as Data
+    }
+  }
+#endif

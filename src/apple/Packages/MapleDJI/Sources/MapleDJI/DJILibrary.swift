@@ -1,0 +1,254 @@
+import Foundation
+
+/// How far the search for panoramas has got. The drone has no list of them, so
+/// every folder name its layout allows is asked for in turn.
+public struct DJIScanProgress: Equatable, Sendable {
+  static let cameraNames = 1000
+  static let captureNames = 10_000
+
+  /// "001" for each DCIM/DJI_001 folder found.
+  var cameras: [String] = []
+  public internal(set) var checked = 0
+
+  public init() {}
+
+  public var total: Int { Self.cameraNames + max(cameras.count, 1) * Self.captureNames }
+  public var isComplete: Bool {
+    checked >= Self.cameraNames
+      && checked >= Self.cameraNames + cameras.count * Self.captureNames
+  }
+}
+
+public enum DJIDiscovery: Sendable {
+  /// Every photo, in one go and before any panorama.
+  case photos([DJIImportItem])
+  /// The drone's list of photos could not be read; panoramas still can.
+  case photosUnavailable
+  case panorama(DJIImportItem)
+  case progress(DJIScanProgress)
+}
+
+/// Reads what is on the drone over its file server.
+actor DJILibrary {
+  private let http: any DJIHTTP
+  private static let block = 100
+  /// Numbers in a row with no file after which a panorama has no more. Its
+  /// originals are numbered from 1; the largest panorama has a few dozen.
+  static let clearRun = 500
+
+  init(http: any DJIHTTP) { self.http = http }
+
+  /// Photos first, then each panorama as it is found. `progress` picks up a
+  /// search that was stopped.
+  nonisolated func discover(
+    storage: Int, from progress: DJIScanProgress = DJIScanProgress(),
+    photos: @escaping @MainActor @Sendable () async throws -> [DJIPhoto]
+  ) -> AsyncThrowingStream<DJIDiscovery, any Error> {
+    AsyncThrowingStream { stream in
+      let task = Task {
+        do {
+          try await self.discover(storage: storage, from: progress, photos: photos) {
+            stream.yield($0)
+          }
+          stream.finish()
+        } catch { stream.finish(throwing: error) }
+      }
+      stream.onTermination = { _ in task.cancel() }
+    }
+  }
+
+  private func discover(
+    storage: Int, from start: DJIScanProgress,
+    photos: @MainActor @Sendable () async throws -> [DJIPhoto],
+    found: @Sendable (DJIDiscovery) -> Void
+  ) async throws {
+    guard try await head("DCIM/", storage: storage) != nil else { throw DJIFailure.noStorage }
+    var clock: TimeInterval = 0
+    do {
+      let list = try await photos()
+      clock = try await clockOffset(of: list)
+      var items: [DJIImportItem] = []
+      for photo in list {
+        let captured =
+          if let named = photo.named { named } else {
+            try await head(photo.path, storage: storage)?.date?.addingTimeInterval(clock)
+          }
+        items.append(DJIImportItem(kind: .photo(photo), captured: captured))
+      }
+      found(.photos(items))
+    } catch let failure as DJIFailure where failure != .connectionLost {
+      found(.photosUnavailable)
+    }
+    var progress = start
+    found(.progress(progress))
+    while !progress.isComplete {
+      try Task.checkCancellation()
+      if progress.checked < DJIScanProgress.cameraNames {
+        let numbers = progress.checked..<(progress.checked + Self.block)
+        let folders = try await scan(
+          numbers.map { String(format: "DCIM/DJI_%03d/", $0) }, storage: storage)
+        progress.cameras += folders.map { String($0.path.dropFirst(9).prefix(3)) }
+      } else {
+        let position = progress.checked - DJIScanProgress.cameraNames
+        let camera = progress.cameras[position / DJIScanProgress.captureNames]
+        let first = position % DJIScanProgress.captureNames
+        let folders = try await scan(
+          (first..<(first + Self.block)).map {
+            "DCIM/PANORAMA/\(camera)_\(String(format: "%04d", $0))/"
+          }, storage: storage)
+        for folder in folders {
+          found(.panorama(try await panorama(at: folder.path, storage: storage, clock: clock)))
+        }
+      }
+      progress.checked += Self.block
+      found(.progress(progress))
+    }
+    guard try await head("DCIM/", storage: storage) != nil else { throw DJIFailure.connectionLost }
+  }
+
+  /// Every original of a panorama: its DNGs, or its JPEGs when the drone was
+  /// set to keep only those.
+  func sources(in folder: DJIPanoramaFolder) async throws -> [DJIPanoramaSource] {
+    guard try await head(folder.path, storage: folder.storage) != nil else {
+      throw DJIFailure.message("Panorama \(folder.name) is no longer on the drone.")
+    }
+    for ending in ["DNG", "JPG"] {
+      let files = try await numbered(ending, in: folder)
+      if !files.isEmpty { return files }
+    }
+    throw DJIFailure.message("Panorama \(folder.name) has no originals on the drone.")
+  }
+
+  private func numbered(_ ending: String, in folder: DJIPanoramaFolder) async throws
+    -> [DJIPanoramaSource]
+  {
+    var found: [DJIPanoramaSource] = []
+    var last = 0
+    var next = 1
+    while next < 10_000, next - last <= Self.clearRun {
+      let numbers = next..<min(next + Self.block, 10_000)
+      let files = try await scan(
+        numbers.map { folder.path + String(format: "PANO_%04d.\(ending)", $0) },
+        storage: folder.storage)
+      found += files.compactMap { file in
+        file.bytes.map { DJIPanoramaSource(path: file.path, bytes: $0) }
+      }
+      if !files.isEmpty { last = numbers.upperBound - 1 }
+      next = numbers.upperBound
+    }
+    return found
+  }
+
+  private func panorama(at path: String, storage: Int, clock: TimeInterval) async throws
+    -> DJIImportItem
+  {
+    let raw = try await head(path + "PANO_0001.DNG", storage: storage)
+    let file =
+      if let raw { raw } else { try await head(path + "PANO_0001.JPG", storage: storage) }
+    let first = file.flatMap { file in
+      file.bytes.map { DJIPanoramaSource(path: file.path, bytes: $0) }
+    }
+    return DJIImportItem(
+      kind: .panorama(
+        DJIPanoramaFolder(storage: storage, path: path, first: first, fileDate: file?.date)),
+      captured: file?.date?.addingTimeInterval(clock))
+  }
+
+  /// What to add to the server's file dates to get the drone's clock, read off
+  /// one photo that has both. Without one the dates stand as the drone gives
+  /// them.
+  private func clockOffset(of photos: [DJIPhoto]) async throws -> TimeInterval {
+    guard let photo = photos.first(where: { $0.named != nil }), let named = photo.named,
+      let filed = try await head(photo.path, storage: photo.storage)?.date
+    else { return 0 }
+    let quarter: TimeInterval = 15 * 60
+    let offset = (named.timeIntervalSince(filed) / quarter).rounded() * quarter
+    return abs(offset) <= 14 * 3600 ? offset : 0
+  }
+
+  private func scan(_ paths: [String], storage: Int) async throws -> [Entry] {
+    try await withThrowingTaskGroup(of: Entry?.self) { group in
+      var waiting = paths.makeIterator()
+      var results: [Entry] = []
+      func ask() -> Bool {
+        guard let path = waiting.next() else { return false }
+        group.addTask { try await self.head(path, storage: storage) }
+        return true
+      }
+      for _ in 0..<4 where !ask() { break }
+      while let result = try await group.next() {
+        if let result { results.append(result) }
+        _ = ask()
+      }
+      return results.sorted { $0.path < $1.path }
+    }
+  }
+
+  /// Nil when the drone says there is no such file.
+  private func head(_ path: String, storage: Int) async throws -> Entry? {
+    let url = try Self.url(path: path, storage: storage)
+    let response: HTTPURLResponse
+    do { response = try await http.head(url) } catch DJIFailure.connectionLost {
+      try Task.checkCancellation()
+      response = try await http.head(url)
+    }
+    return try Self.classify(response, path: path, storage: storage)
+  }
+}
+
+extension DJILibrary {
+  struct Entry: Sendable {
+    let path: String
+    let bytes: Int64?
+    let date: Date?
+  }
+
+  static func url(path: String, storage: Int) throws -> URL {
+    guard (0...2).contains(storage), path.hasPrefix("DCIM/"), !path.contains("//"),
+      path.split(separator: "/").allSatisfy({ $0 != "." && $0 != ".." }),
+      path.utf8.allSatisfy({
+        (48...57).contains($0) || (65...90).contains($0) || (97...122).contains($0)
+          || [0x2f, 0x5f, 0x2d, 0x2e].contains($0)
+      })
+    else { throw DJIFailure.message("Invalid drone storage path.") }
+    var components = URLComponents(string: "http://192.168.2.1/v2")!
+    components.queryItems = [
+      URLQueryItem(name: "storage", value: String(storage)), .init(name: "path", value: path),
+    ]
+    return components.url!
+  }
+
+  static func classify(_ response: HTTPURLResponse, path: String, storage: Int) throws -> Entry? {
+    if response.statusCode == 404 { return nil }
+    if path.hasSuffix("/"), response.statusCode == 301 {
+      guard let location = response.value(forHTTPHeaderField: "Location"),
+        let redirect = URLComponents(string: location), redirect.scheme == "http",
+        redirect.host == "192.168.2.1", redirect.port == nil,
+        redirect.user == nil, redirect.password == nil, redirect.path == "/v2/",
+        redirect.queryItems?.count == 2,
+        redirect.queryItems?.filter({ $0.name == "storage" }).map(\.value) == [String(storage)],
+        redirect.queryItems?.filter({ $0.name == "path" }).map(\.value) == [path]
+      else { throw DJIFailure.message("The drone answered in a way Maple does not know.") }
+      return Entry(path: path, bytes: nil, date: nil)
+    }
+    let mediaType = response.value(forHTTPHeaderField: "Content-Type")?
+      .split(separator: ";").first?.trimmingCharacters(in: .whitespaces).lowercased()
+    let validType =
+      mediaType == "application/octet-stream"
+      || (path.hasSuffix(".JPG") && mediaType == "image/jpeg")
+    guard !path.hasSuffix("/"), response.statusCode == 200,
+      let length = response.value(forHTTPHeaderField: "Content-Length"),
+      let bytes = Int64(length), bytes > 0,
+      validType
+    else {
+      throw DJIFailure.message(
+        "The drone stopped answering (HTTP \(response.statusCode)). Try again.")
+    }
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.timeZone = TimeZone(secondsFromGMT: 0)
+    formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"
+    let date = response.value(forHTTPHeaderField: "Last-Modified").flatMap(formatter.date(from:))
+    return Entry(path: path, bytes: bytes, date: date)
+  }
+}

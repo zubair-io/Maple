@@ -1,0 +1,139 @@
+import Foundation
+
+/// One picture to copy, with the originals it is made of.
+struct DJIImportPlan: Sendable {
+  let item: DJIImportItem
+  let sources: [DJIPanoramaSource]
+}
+
+struct DJIImportStep: Sendable {
+  let item: DJIImportItem.ID
+  /// Counted from 1.
+  let number: Int
+  let count: Int
+  let received: Int64
+  let bytes: Int64
+  /// The original is checked and in its folder.
+  let isDone: Bool
+}
+
+/// Copies originals into a folder on this device, one at a time.
+actor DJIImporter {
+  private let transfer: DJIOriginalTransfer
+  private let store: DJILedgerStore
+  private let files = FileManager.default
+
+  init(http: any DJIHTTP, store: DJILedgerStore) {
+    transfer = DJIOriginalTransfer(http: http)
+    self.store = store
+  }
+
+  /// Calls back with each item's folder and files once all of it is here.
+  func run(
+    _ plans: [DJIImportPlan], into folder: URL,
+    step: @escaping @Sendable (DJIImportStep) -> Void,
+    finished: @Sendable (DJIImportItem.ID, _ folder: URL, _ files: [URL]) -> Void
+  ) async throws {
+    var ledger = store.read()
+    for plan in plans {
+      let key = plan.item.ledgerKey
+      var entry = try resumable(ledger.items[key], for: plan, in: folder)
+      ledger.items[key] = entry
+      try store.write(ledger)
+      let home = Self.home(of: entry, in: folder)
+      for (index, source) in plan.sources.enumerated() {
+        try Task.checkCancellation()
+        let report = { @Sendable (received: Int64, isDone: Bool) in
+          step(
+            DJIImportStep(
+              item: plan.item.id, number: index + 1, count: plan.sources.count,
+              received: received, bytes: source.bytes, isDone: isDone))
+        }
+        report(0, false)
+        if entry.files.contains(where: { $0.source == source.name && $0.bytes == source.bytes }) {
+          report(source.bytes, true)
+          continue
+        }
+        let receipt = try await transfer.fetch(
+          path: source.path, storage: plan.item.storage, format: source.format,
+          listedBytes: source.bytes
+        ) { report($0, false) }
+        let name = try place(receipt, named: source.name, in: home)
+        entry.files.append(
+          DJILedger.File(
+            source: source.name, name: name, bytes: receipt.bytes, sha256: receipt.sha256))
+        ledger.items[key] = entry
+        try store.write(ledger)
+        report(source.bytes, true)
+      }
+      entry.isComplete = true
+      ledger.items[key] = entry
+      try store.write(ledger)
+      finished(plan.item.id, home, entry.files.map { home.appending(path: $0.name) })
+    }
+  }
+
+  private static func home(of entry: DJILedger.Item, in folder: URL) -> URL {
+    entry.folder.map { folder.appending(path: $0, directoryHint: .isDirectory) } ?? folder
+  }
+
+  /// The earlier attempt at this item, less any file that is not here as it
+  /// was written. One made in another folder starts over in this one.
+  private func resumable(_ entry: DJILedger.Item?, for plan: DJIImportPlan, in folder: URL) throws
+    -> DJILedger.Item
+  {
+    if var entry {
+      let home = Self.home(of: entry, in: folder)
+      entry.files = try entry.files.filter { file in
+        let url = home.appending(path: file.name)
+        guard files.fileExists(atPath: url.path) else { return false }
+        return try DJIOriginalTransfer.sha256(of: url) == file.sha256
+      }
+      entry.isComplete = false
+      if !entry.files.isEmpty || isEmptyFolder(entry, in: folder) { return entry }
+    }
+    guard plan.item.isPanorama else { return DJILedger.Item() }
+    let name = freeName(plan.item.name, in: folder)
+    try files.createDirectory(
+      at: folder.appending(path: name, directoryHint: .isDirectory),
+      withIntermediateDirectories: false)
+    return DJILedger.Item(folder: name)
+  }
+
+  private func isEmptyFolder(_ entry: DJILedger.Item, in folder: URL) -> Bool {
+    guard entry.folder != nil else { return true }
+    let held = try? files.contentsOfDirectory(atPath: Self.home(of: entry, in: folder).path)
+    return held?.isEmpty == true
+  }
+
+  /// Moves a checked file into the folder under a name nothing else has. It
+  /// arrives under a hidden name first, so the folder never shows half of one.
+  private func place(_ receipt: DJIOriginalReceipt, named name: String, in folder: URL) throws
+    -> String
+  {
+    defer { try? files.removeItem(at: receipt.url) }
+    let part = folder.appending(path: ".\(UUID().uuidString).part")
+    do {
+      try files.moveItem(at: receipt.url, to: part)
+      let free = freeName(name, in: folder)
+      try files.moveItem(at: part, to: folder.appending(path: free))
+      return free
+    } catch {
+      try? files.removeItem(at: part)
+      throw error
+    }
+  }
+
+  private func freeName(_ name: String, in folder: URL) -> String {
+    let url = URL(filePath: name)
+    let ending = url.pathExtension.isEmpty ? "" : "." + url.pathExtension
+    let stem = url.deletingPathExtension().lastPathComponent
+    var candidate = name
+    var number = 2
+    while files.fileExists(atPath: folder.appending(path: candidate).path) {
+      candidate = "\(stem) \(number)\(ending)"
+      number += 1
+    }
+    return candidate
+  }
+}
