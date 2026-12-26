@@ -217,6 +217,7 @@ final class DJICompositeManifestTests: XCTestCase {
     let page = try DJICompositeManifest.catalogue(bytes: photo + video, count: 2)
     XCTAssertEqual(page.unreadCount, 1)
     XCTAssertEqual(page.unreadSample, video)
+    XCTAssertEqual(page.unreadVideos, 1)
     XCTAssertEqual(page.handles.count, 1)
     video.replaceSubrange(8..<12, with: [UInt8].le32(0x4004_0002))
     let next = try DJICompositeManifest.catalogue(bytes: photo + video, count: 2)

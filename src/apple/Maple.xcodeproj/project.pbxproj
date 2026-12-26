@@ -616,11 +616,11 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.photography";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
-				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Maple finds your drone over Bluetooth to import its photos.";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Maple finds your drone over Bluetooth to import its photos and videos.";
 				INFOPLIST_KEY_NSBonjourServices = _smb._tcp;
 				INFOPLIST_KEY_NSHighResolutionCapable = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright (c) 2026 Just Maple. All rights reserved.";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Maple connects to SMB servers on your local network, and copies photos from a drone over its own Wi-Fi.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Maple connects to SMB servers on your local network, and copies photos and videos from a drone over its own Wi-Fi.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Maple can save edited photos back to your library.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Maple needs access to your photo library to import RAW files.";
 				INFOPLIST_KEY_UIAppFonts = "Lato-Light.ttf Lato-Regular.ttf Lato-Bold.ttf Lato-Black.ttf Merriweather-Bold.ttf";
@@ -696,11 +696,11 @@
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.photography";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
-				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Maple finds your drone over Bluetooth to import its photos.";
+				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Maple finds your drone over Bluetooth to import its photos and videos.";
 				INFOPLIST_KEY_NSBonjourServices = _smb._tcp;
 				INFOPLIST_KEY_NSHighResolutionCapable = YES;
 				INFOPLIST_KEY_NSHumanReadableCopyright = "Copyright (c) 2026 Just Maple. All rights reserved.";
-				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Maple connects to SMB servers on your local network, and copies photos from a drone over its own Wi-Fi.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "Maple connects to SMB servers on your local network, and copies photos and videos from a drone over its own Wi-Fi.";
 				INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription = "Maple can save edited photos back to your library.";
 				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Maple needs access to your photo library to import RAW files.";
 				INFOPLIST_KEY_UIAppFonts = "Lato-Light.ttf Lato-Regular.ttf Lato-Bold.ttf Lato-Black.ttf Merriweather-Bold.ttf";

@@ -68,7 +68,7 @@ final class DJIDroneSessionTests: XCTestCase {
     session.find()
     session.connect(to: pairing.device)
     try await until("everything read") {
-      session.phase == .browsing && session.contents.scan.isComplete
+      session.phase == .browsing && session.contents.isRead
     }
   }
 
@@ -445,7 +445,7 @@ final class DJIDroneSessionTests: XCTestCase {
     try await until("browsing") { session.phase == .browsing }
 
     session.open(.microSD)
-    try await until("the card read") { session.contents.scan.isComplete }
+    try await until("the card read") { session.contents.isRead }
     let panorama = try XCTUnwrap(session.contents.items.first { $0.isPanorama })
     XCTAssertEqual(session.standing(of: panorama), .new)
   }
@@ -485,7 +485,7 @@ final class DJIDroneSessionTests: XCTestCase {
 
     drone.behaviour.holdsScanAfter = .max
     session.tryAgain()
-    try await until("everything read") { session.contents.scan.isComplete }
+    try await until("everything read") { session.contents.isRead }
     XCTAssertEqual(session.contents.items.count, 4)
   }
 

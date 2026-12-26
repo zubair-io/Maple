@@ -68,10 +68,27 @@ extension DJIDroneSessionTests {
     try await browse(second)
     second.setChosen(second.contents.items.filter(\.isVideo), to: true)
     XCTAssertEqual(second.chosenSize(besides: second.originalsHere(in: folder)).bytes, 9000)
+    let video = try XCTUnwrap(second.chosen.first)
+    XCTAssertEqual(second.standing(of: video), .unfinished)
+    XCTAssertEqual(second.bytesHeld(of: video), pieces)
     await second.importChosen(into: folder)?.value
     XCTAssertEqual(second.phase, .done)
     XCTAssertEqual(drone.downloadedPaths.count, 2)
-    XCTAssertEqual(second.chosenSize(besides: second.originalsHere(in: folder)).bytes, 0)
+    XCTAssertEqual(
+      try originals(in: root.appending(path: "parts/\(pairing.device.id.uuidString.lowercased())")),
+      [])
+  }
+
+  func testAVideoNeedsRoomForItselfAndOnePiece() {
+    let video = addVideo(bytes: pieces * 10)
+    let item = DJIImportItem(kind: .video(video), captured: nil)
+    let wanted = [(item: item, sources: item.listedSources ?? [])]
+    func shortage(_ folder: Int64, _ parts: Int64) -> Int64? {
+      DJIRoom(folder: folder, parts: parts).shortage(for: wanted, besides: DJIOriginalsHere())
+    }
+    XCTAssertNil(shortage(pieces * 11, pieces * 11))
+    XCTAssertEqual(shortage(pieces * 11 - 1, .max), pieces * 11)
+    XCTAssertEqual(shortage(.max, pieces * 10), pieces * 11, "it waits on another disk")
   }
 
   func testAShootTakesThePlaceOfItsFirstPictureAndStaysChosen() async throws {
@@ -86,9 +103,42 @@ extension DJIDroneSessionTests {
     let lead = try XCTUnwrap(session.contents.items.first { $0.name.hasSuffix("_001") })
     session.toggle(lead)
     mayGoOn = true
-    try await until("everything read") { session.contents.scan.isComplete }
+    try await until("everything read") { session.contents.isRead }
     XCTAssertEqual(session.chosen.map(\.shots), [12])
     XCTAssertFalse(session.contents.items.contains { $0.id == lead.id })
+  }
+
+  func testAnImportedShootIsNotChosenThroughItsFirstPicture() async throws {
+    addShoot()
+    let first = session()
+    try await browse(first)
+    first.setChosen(first.contents.items.filter(\.isSeries), to: true)
+    await first.importChosen(into: folder)?.value
+
+    var mayGoOn = false
+    list.beforeEveryFile = { while !mayGoOn { try await Task.sleep(for: .milliseconds(5)) } }
+    let second = session()
+    second.find()
+    second.connect(to: pairing.device)
+    try await until("the photos") { second.contents.hasReadPhotos }
+    second.setChosen(second.contents.items.filter(\.isPartOfShoot), to: true)
+    XCTAssertEqual(second.chosen.count, 1)
+    mayGoOn = true
+    try await until("everything read") { second.contents.hasReadEveryFile }
+    XCTAssertTrue(second.chosen.isEmpty)
+  }
+
+  func testAVideoThatCannotBePutInItsFolderIsKept() async throws {
+    addVideo(bytes: 5000)
+    let files = FileManager.default
+    try files.setAttributes([.posixPermissions: 0o500], ofItemAtPath: folder.path)
+    defer { try? files.setAttributes([.posixPermissions: 0o700], ofItemAtPath: folder.path) }
+    let session = session()
+    try await browse(session)
+    session.setChosen(session.contents.items.filter(\.isVideo), to: true)
+    await session.importChosen(into: folder)?.value
+    guard case .stopped(.failed) = session.phase else { return XCTFail("\(session.phase)") }
+    XCTAssertEqual(session.bytesHeld(of: try XCTUnwrap(session.chosen.first)), 5000)
   }
 
   func testAShootThatGrewIsFinishedInItsOwnFolder() async throws {

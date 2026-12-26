@@ -102,7 +102,10 @@ struct DroneStatus: View {
   }
 
   private func listProblem(_ contents: DJIDroneSession.Contents) -> String {
-    if !contents.photosUnavailable { return "Some of the drone’s photos could not be listed" }
+    if contents.lacksOnlyShoots { return "Interval and burst photos may not all be listed" }
+    if !contents.photosUnavailable {
+      return "Some of the drone’s photos or videos could not be listed"
+    }
     return contents.items.isEmpty
       ? "The drone’s list of photos could not be read"
       : "The drone’s list of photos could not be read, so only panoramas show"

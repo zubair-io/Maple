@@ -24,11 +24,13 @@ struct DJIVideo: Identifiable, Equatable, Sendable {
 /// The pictures of one interval or burst shoot, which share a number:
 /// "DJI_20260309142233_0286_D_001", "…_002" and so on.
 struct DJISeries: Equatable, Sendable {
+  /// The number in a name has four digits at most.
+  static let mostPictures = 9999
+
   /// In the order they were taken; never empty.
   let photos: [DJIPhoto]
 
   var lead: DJIPhoto { photos[0] }
-  var bytes: Int64 { photos.reduce(0) { $0 + Int64($1.listedBytes) } }
   /// "DJI_20260309142233_0286_D"
   var name: String { Self.place(of: lead.path)?.name ?? lead.stem }
   var id: String { "\(lead.storage):\(Self.place(of: lead.path)?.key ?? lead.path)" }
@@ -70,12 +72,17 @@ struct DJISeries: Equatable, Sendable {
 }
 
 extension DJIPhoto {
-  fileprivate var order: Int { DJISeries.place(of: path).flatMap { Int($0.digits) } ?? 0 }
+  /// The same for each file the drone keeps of one shot.
+  var shot: String { "\(storage):\(path.prefix { $0 != "." })" }
+
+  /// The number inside its shoot.
+  var order: Int { DJISeries.place(of: path).flatMap { Int($0.digits) } ?? 0 }
 }
 
 extension String {
+  /// Without a hint, making the URL asks the disk about each path.
+  var fileURL: URL { URL(filePath: self, directoryHint: .notDirectory) }
+
   /// The file's name without its folder and ending.
-  var fileStem: String {
-    URL(fileURLWithPath: self).deletingPathExtension().lastPathComponent
-  }
+  var fileStem: String { fileURL.deletingPathExtension().lastPathComponent }
 }

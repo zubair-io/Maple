@@ -127,7 +127,7 @@ struct DroneConnecting: View {
     DroneMessage(
       title: "Let Maple join the drone’s Wi-Fi.",
       detail:
-        "The photos come over the drone’s own Wi-Fi, so this \(DroneImportModel.deviceName) is off the internet until the import ends. Maple puts your Wi-Fi back afterwards."
+        "Photos and videos come over the drone’s own Wi-Fi, so this \(DroneImportModel.deviceName) is off the internet until the import ends. Maple puts your Wi-Fi back afterwards."
     )
     if session.isImporting {
       BrowsePill("Stop", id: "drone-stop") { session.stopImport() }

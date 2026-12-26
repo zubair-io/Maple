@@ -46,13 +46,16 @@ extension DJIDroneSession {
     listSelectedPanoramas()
     guard !contents.isPaused, !contents.isRead else { return }
     if contents.photoProblem != nil { contents.listReport = nil }
+    contents.isReadingEveryFile = false
     let storage = storage
     let list = environment.list
     let identity = identity
     let found = library.discover(storage: storage.rawValue, from: contents.scan) {
       try await list.files(storage: storage.rawValue, mode: .album, identity: identity)
-    } everyFile: {
-      try await list.files(storage: storage.rawValue, mode: .everyFile, identity: identity)
+    } everyFile: { [weak self] in
+      try Task.checkCancellation()
+      self?.contents.isReadingEveryFile = true
+      return try await list.files(storage: storage.rawValue, mode: .everyFile, identity: identity)
     }
     discovering = Task {
       do {
@@ -76,10 +79,12 @@ extension DJIDroneSession {
     switch event {
     case .photos(let photos, let report):
       contents.hasReadPhotos = true
+      contents.hasWholeAlbum = report.isWhole
       keep(report)
       add(photos)
     case .everyFile(let files, let report):
       contents.hasReadEveryFile = true
+      contents.isReadingEveryFile = false
       keep(report)
       add(files)
     case .photosUnavailable(let report): keep(report)
@@ -103,10 +108,11 @@ extension DJIDroneSession {
     }
     for item in better where !selection.isDisjoint(with: item.shotIDs) {
       selection.subtract(item.shotIDs)
-      selection.insert(item.id)
+      if standing(of: item) != .imported { selection.insert(item.id) }
     }
     let replaced = better.reduce(into: Set(better.map(\.id))) { $0.formUnion($1.shotIDs) }
     for id in replaced { sources[id] = nil }
+    measureParts(of: better)
     contents.items = Self.newestFirst(
       contents.items.filter { !replaced.contains($0.id) } + better)
   }
@@ -117,7 +123,19 @@ extension DJIDroneSession {
     }
   }
 
+  /// How much of an unfinished video is here.
+  public func bytesHeld(of item: DJIImportItem) -> Int64 { heldVideos[item.id] ?? 0 }
+
+  /// Asked of the disk only when it can have changed, as each tile shows it.
+  func measureParts(of items: [DJIImportItem]) {
+    for item in items where item.isVideo {
+      let bytes = item.cover.map { parts.bytesHeld(of: $0, in: item) } ?? 0
+      heldVideos[item.id] = bytes > 0 ? bytes : nil
+    }
+  }
+
   public func standing(of item: DJIImportItem) -> Standing {
+    if bytesHeld(of: item) > 0 { return .unfinished }
     guard let entry = ledger.items[item.ledgerKey] else { return .new }
     if entry.isComplete, entry.holdsAll(of: item) { return .imported }
     return entry.files.isEmpty && !entry.isComplete ? .new : .unfinished
@@ -137,8 +155,11 @@ extension DJIDroneSession {
 
   /// Already imported pictures are left out.
   public func setChosen(_ items: [DJIImportItem], to isChosen: Bool) {
-    let ids = items.filter { standing(of: $0) != .imported }.map(\.id)
-    if isChosen { selection.formUnion(ids) } else { selection.subtract(ids) }
+    if isChosen {
+      selection.formUnion(items.filter { standing(of: $0) != .imported }.map(\.id))
+    } else {
+      selection.subtract(items.map(\.id))
+    }
     listSelectedPanoramas()
   }
 

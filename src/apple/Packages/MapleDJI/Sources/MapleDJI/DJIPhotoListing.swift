@@ -6,6 +6,8 @@ struct DJIPhotoListing: Sendable {
   var videos: [DJIVideo] = []
   var panoramas: [DJIListedPanorama] = []
   var report = DJIListReport([], isWhole: true)
+  /// The list was read to its end, and only videos in it could not be read.
+  var lacksOnlyVideos = false
   var problem: DJIListReport? { report.isWhole ? nil : report }
 
   /// Each panorama's folder and the picture the drone made of it.
@@ -17,7 +19,8 @@ struct DJIPhotoListing: Sendable {
 
   /// Whether no panorama can be missing from `panoramaPlaces`.
   var placesEveryPanorama: Bool {
-    report.isWhole && !panoramas.isEmpty && panoramas.allSatisfy { $0.folder != nil }
+    (report.isWhole || lacksOnlyVideos) && !panoramas.isEmpty
+      && panoramas.allSatisfy { $0.folder != nil }
   }
 
   /// How often a page is asked for. It is sent as many packets, and one lost
@@ -37,6 +40,7 @@ struct DJIPhotoListing: Sendable {
     var walk = DJICatalogueWalk(storage: storage, mode: mode)
     var number = 0
     var unreadCount = 0
+    var unreadVideos = 0
     var unreadSample: [UInt8]?
     var kinds: [String: Int] = [:]
     func listing(_ reason: String, isWhole: Bool = false) -> DJIPhotoListing {
@@ -64,12 +68,16 @@ struct DJIPhotoListing: Sendable {
         number += 1
         let catalogue = try await read()
         unreadCount += catalogue.unreadCount
+        unreadVideos += catalogue.unreadVideos
         unreadSample = unreadSample ?? catalogue.unreadSample
         kinds.merge(catalogue.kinds, uniquingKeysWith: +)
         if try walk.accept(catalogue) {
-          return unreadCount == 0
-            ? listing("none, the list was read to its end.", isWhole: true)
-            : listing("Some records could not be read.")
+          guard unreadCount > 0 else {
+            return listing("none, the list was read to its end.", isWhole: true)
+          }
+          var short = listing("Some records could not be read.")
+          short.lacksOnlyVideos = unreadCount == unreadVideos
+          return short
         }
       }
       return listing("The list never ended.")

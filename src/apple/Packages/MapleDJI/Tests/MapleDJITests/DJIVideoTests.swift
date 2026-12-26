@@ -1,3 +1,4 @@
+import CryptoKit
 import XCTest
 
 @testable import MapleDJI
@@ -25,7 +26,12 @@ final class DJIVideoTests: XCTestCase {
   }
 
   func testAVideoComesInPiecesAndGoesOnWhereItStopped() async throws {
-    _ = add()
+    let (start, _) = DJIPretendDrone.mp4(bytes: bytes, picture: Data())
+    var whole = start + Data(count: Int(bytes) - start.count)
+    for piece in 0..<3 {
+      whole[Int(DJIOriginalTransfer.pieceBytes) * piece + 500] = UInt8(piece + 1)
+    }
+    drone.add(path, .init(head: whole, bytes: bytes, date: .now))
     drone.behaviour.dropsAfter = 1
     do {
       _ = try await fetch()
@@ -37,6 +43,8 @@ final class DJIVideoTests: XCTestCase {
     XCTAssertEqual(drone.downloadedPaths.count, 3, "the first piece is not asked for again")
     XCTAssertEqual(receipt.bytes, bytes)
     XCTAssertEqual(receipt.url, partial)
+    XCTAssertEqual(
+      receipt.sha256, SHA256.hash(data: whole).map { String(format: "%02x", $0) }.joined())
   }
 
   func testAServerWithoutPartsAndAWrongListedSizeBothGiveTheWholeFile() async throws {
@@ -49,6 +57,21 @@ final class DJIVideoTests: XCTestCase {
     drone.behaviour.sendsParts = false
     let receipt = try await fetch()
     XCTAssertEqual(receipt.bytes, bytes)
+  }
+
+  func testWhatIsHereIsKeptWhenTheListGivesTheWrongSize() async throws {
+    _ = add()
+    drone.behaviour.dropsAfter = 1
+    _ = try? await fetch(listed: 1000)
+    drone.behaviour.dropsAfter = .max
+    let left = drone.downloadedPaths.count
+    let receipt = try await fetch(listed: 1000)
+    XCTAssertEqual(receipt.bytes, bytes)
+    XCTAssertEqual(drone.downloadedPaths.count - left, 2, "the first of three pieces was here")
+
+    let again = try await fetch(listed: bytes * 2)
+    XCTAssertEqual(again.sha256, receipt.sha256)
+    XCTAssertEqual(drone.downloadedPaths.count - left, 2, "nothing was left to ask for")
   }
 
   func testAFileThatIsNoWholeVideoIsNotKept() async throws {

@@ -43,7 +43,7 @@ extension DroneImportModel {
   var listReading: String? {
     let contents = session.contents
     if contents.listReport == nil { return "Reading the list of photos and videos" }
-    return contents.hasReadPhotos && !contents.hasReadEveryFile
+    return contents.isReadingEveryFile
       ? "Reading interval and burst photos" : nil
   }
 
@@ -80,7 +80,9 @@ extension DroneImportModel {
     #endif
   }
 
-  static func size(_ bytes: Int64) -> String { bytes.formatted(.byteCount(style: .file)) }
+  nonisolated static func size(_ bytes: Int64) -> String {
+    bytes.formatted(.byteCount(style: .file))
+  }
 
   // MARK: Copying
 
@@ -105,11 +107,16 @@ extension DroneImportModel {
       ? "The finished ones are safe in \(destination.name)." : nil
     let unfinished = currentItem.flatMap { item in
       item.isVideo
-        ? "What came of the last video is kept, and carries on from there."
+        ? heldLine(of: item)
         : session.copying.originals > 1 && session.copying.copiedFiles > 0
           ? "\(item.kindName) \(item.name) is not complete yet, so it is marked unfinished." : nil
     }
     return [reason, safe, unfinished].compactMap { $0 }.joined(separator: " ")
+  }
+
+  private func heldLine(of video: DJIImportItem) -> String? {
+    let held = session.bytesHeld(of: video)
+    return held > 0 ? "\(Self.size(held)) of the last video is kept for when you carry on." : nil
   }
 
   private var currentItem: DJIImportItem? {
@@ -139,17 +146,24 @@ extension DroneImportModel {
       return Bar(count: nil, size: "", isShort: false, canImport: false)
     }
     let (bytes, unmeasured) = session.chosenSize(besides: originalsHere)
-    let isShort = freeBytes.map { $0 < bytes } ?? false
+    let shortage = room.flatMap { session.shortage(in: $0, besides: originalsHere) }
+    let isShort = shortage != nil
+    // Copying now would take one picture for a whole shoot.
+    let waits =
+      session.isScanning && !session.contents.hasReadEveryFile
+      && chosen.contains(where: \.isPartOfShoot)
     let needed = [
-      bytes > 0 || unmeasured == 0 ? Self.size(bytes) : nil,
+      bytes > 0 || unmeasured == 0 ? Self.size(shortage ?? bytes) : nil,
       unmeasured > 0 ? DJICount.plural(unmeasured, "panorama") : nil,
     ].compactMap { $0 }.joined(separator: ", plus ")
-    let free = freeBytes.map { "\(Self.size($0)) free" }
+    let free = room?.folder.map { "\(Self.size($0)) free" }
     return Bar(
       count: DJICount(chosen).text,
       size: isShort
         ? "Not enough room: needs \(needed), \(free ?? "")"
-        : [needed, free].compactMap { $0 }.joined(separator: " · "),
-      isShort: isShort, canImport: !isShort)
+        : waits
+          ? "Reading the rest of a shoot"
+          : [needed, free].compactMap { $0 }.joined(separator: " · "),
+      isShort: isShort, canImport: !isShort && !waits)
   }
 }

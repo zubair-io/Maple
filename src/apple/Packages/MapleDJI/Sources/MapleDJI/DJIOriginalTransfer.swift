@@ -61,7 +61,10 @@ actor DJIOriginalTransfer {
       try Data().write(to: partial)
     }
     // The list's size can be wrong; the server's is always this file's.
-    var total = source.bytes
+    let answer = try await http.head(url)
+    var total =
+      answer.statusCode == 200 && answer.expectedContentLength > 0
+      ? answer.expectedContentLength : source.bytes
     var held = try Self.size(of: partial)
     if held > total {
       try Data().write(to: partial)
