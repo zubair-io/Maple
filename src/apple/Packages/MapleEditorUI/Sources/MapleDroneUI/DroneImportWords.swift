@@ -68,6 +68,7 @@ extension DroneImportModel {
     case .byReader: "You stopped the import"
     case .wifiDropped: "The drone’s Wi-Fi dropped"
     case .leftMaple: "Maple was in the background too long"
+    case .unreachable: "Maple could not reach the drone"
     case .failed: "The import could not go on"
     }
   }
@@ -101,7 +102,17 @@ extension DroneImportModel {
 
   var stoppedDetail: String {
     let reason: String? =
-      if case .stopped(.failed(let message)) = session.phase { message } else { nil }
+      switch session.phase {
+      case .stopped(.failed(let message)): message
+      case .stopped(.unreachable):
+        session.joinsForYou
+          ? "Switch the drone on, keep it close and close DJI Fly, then try again."
+          : "Switch the drone on, join its Wi-Fi in Settings, then try again."
+      case .stopped where session.joinsForYou:
+        "Carry on connects to the drone again and goes on from here."
+      case .stopped: "Join the drone’s Wi-Fi in Settings, then carry on."
+      default: nil
+      }
     let safe =
       session.copying.copiedFiles > 0
       ? "The finished ones are safe in \(destination.name)." : nil
@@ -112,6 +123,19 @@ extension DroneImportModel {
           ? "\(item.kindName) \(item.name) is not complete yet, so it is marked unfinished." : nil
     }
     return [reason, safe, unfinished].compactMap { $0 }.joined(separator: " ")
+  }
+
+  /// What an import that ended early left on the drone.
+  var leftLine: String? {
+    let left = session.leftToCopy
+    guard left > 0 else { return nil }
+    let some = "\(left) of the \(session.itemsToCopy.count) you chose"
+    let line =
+      session.copying.skipped.count == left
+      ? "\(some) could not be copied."
+      : "\(some) \(left == 1 ? "is" : "are") not all here yet."
+    return session.joinsForYou
+      ? "\(line) Carry on tries again." : "\(line) Carry on needs the drone’s Wi-Fi."
   }
 
   private func heldLine(of video: DJIImportItem) -> String? {
@@ -148,7 +172,7 @@ extension DroneImportModel {
     let (bytes, unmeasured) = session.chosenSize(besides: originalsHere)
     let shortage = room.flatMap { session.shortage(in: $0, besides: originalsHere) }
     let isShort = shortage != nil
-    let unread = session.storageWithUnreadShoot.map(unreadShoot)
+    let unread = session.storageWithUnreadPhotos.map(unreadPhotos)
     let needed = [
       bytes > 0 || unmeasured == 0 ? Self.size(shortage ?? bytes) : nil,
       unmeasured > 0 ? DJICount.plural(unmeasured, "panorama") : nil,
@@ -162,11 +186,11 @@ extension DroneImportModel {
       isShort: isShort, canImport: !isShort && unread == nil)
   }
 
-  private func unreadShoot(on storage: DJIDroneSession.Storage) -> String {
+  private func unreadPhotos(on storage: DJIDroneSession.Storage) -> String {
     if storage != session.storage {
-      return "Open \(Self.name(of: storage)) to read the rest of a shoot"
+      return "Open \(Self.name(of: storage)) to read the rest of its photos"
     }
     return session.isScanning
-      ? "Reading the rest of a shoot" : "Reading stopped before the rest of a shoot"
+      ? "Reading the rest of the photos" : "Reading stopped before all photos were listed"
   }
 }

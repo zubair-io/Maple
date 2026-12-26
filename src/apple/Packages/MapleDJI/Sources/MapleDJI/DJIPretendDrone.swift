@@ -19,7 +19,13 @@
       /// Downloads after this many never finish.
       var holdsAfter = Int.max
       /// Downloads after this many fail as a dropped Wi-Fi would.
-      var dropsAfter = Int.max
+      var dropsAfter = Int.max { didSet { isGone = false } }
+      /// Files that never come, though the drone still answers for them.
+      var broken: Set<String> = []
+      /// The whole file does not come, but its parts do.
+      var needsParts: Set<String> = []
+      /// Nothing is answered at all.
+      var isGone = false
       /// Scan requests after this many are never answered.
       var holdsScanAfter = Int.max
       /// Whether a part of a file can be asked for.
@@ -58,6 +64,7 @@
       lock.withLock { asked += 1 }
       let path = path(url)
       let rules = behaviour
+      if rules.isGone { throw DJIFailure.connectionLost }
       if path.hasPrefix("DCIM/PANORAMA/"), path.hasSuffix("/") {
         let count = lock.withLock {
           folderReads += 1
@@ -88,6 +95,7 @@
     }
 
     func read(_ url: URL, from start: Int64, limit: Int) async throws -> Data {
+      if behaviour.isGone { throw DJIFailure.connectionLost }
       guard let file = lock.withLock({ held[path(url)] }), start < file.bytes else { return Data() }
       return file.head.dropFirst(Int(start)).prefix(limit)
     }
@@ -105,7 +113,13 @@
       let range = (rules.sendsParts ? part : nil)?.clamped(to: 0..<file.bytes) ?? 0..<file.bytes
       let bytes = Int64(range.count)
       progress(bytes / 3)
-      if count > rules.dropsAfter { throw DJIFailure.connectionLost }
+      if count > rules.dropsAfter {
+        behaviour.isGone = true
+        throw DJIFailure.connectionLost
+      }
+      if rules.broken.contains(path) || part == nil && rules.needsParts.contains(path) {
+        throw DJIFailure.connectionLost
+      }
       progress(bytes * 5 / 8)
       if count > rules.holdsAfter { try await hold() }
       if rules.downloadDelay > .zero { try await Task.sleep(for: rules.downloadDelay) }

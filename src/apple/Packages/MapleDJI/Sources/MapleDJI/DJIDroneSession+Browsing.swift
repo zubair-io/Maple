@@ -139,16 +139,38 @@ extension DJIDroneSession {
 
   public func standing(of item: DJIImportItem) -> Standing {
     if bytesHeld(of: item) > 0 { return .unfinished }
-    guard let entry = ledger.items[item.ledgerKey] else { return .new }
+    guard let entry = ledger.items[item.ledgerKey] else {
+      return standingOfShots(in: item)
+    }
     if entry.isComplete, entry.holdsAll(of: item) { return .imported }
     return entry.files.isEmpty && !entry.isComplete ? .new : .unfinished
   }
 
+  /// The pictures of a shoot may have been imported one by one.
+  private func standingOfShots(in item: DJIImportItem) -> Standing {
+    guard case .series(let series) = item.kind else { return .new }
+    let here = series.photos.count { photo in
+      let single = DJIImportItem(kind: .photo(photo), captured: photo.named)
+      return ledger.items[single.ledgerKey]?.isComplete == true
+    }
+    return here == series.photos.count ? .imported : here > 0 ? .unfinished : .new
+  }
+
   /// JPEG data of the camera's own preview; nil when there is none to show.
   public func thumbnail(for item: DJIImportItem) async -> Data? {
-    phase == .browsing
-      ? try? await thumbnails.thumbnail(for: item) : await thumbnails.known(item)
+    if let known = await thumbnails.known(item) { return known }
+    for wait in Self.pictureWaits {
+      do {
+        try await Task.sleep(for: wait)
+        guard phase == .browsing else { return nil }
+        return try await thumbnails.thumbnail(for: item)
+      } catch { if Task.isCancelled { return nil } }
+    }
+    return nil
   }
+
+  /// How long to wait before each try at a picture.
+  private static let pictureWaits: [Duration] = [.zero, .seconds(1), .seconds(4)]
 
   // MARK: Choosing
 
@@ -166,14 +188,14 @@ extension DJIDroneSession {
     listSelectedPanoramas()
   }
 
-  /// Where a chosen picture belongs to a shoot whose others the drone has not
+  /// Where a chosen picture may belong to a shoot whose others the drone has not
   /// named yet. Copied now, it would pass for a photo of its own.
-  public var storageWithUnreadShoot: Storage? {
+  public var storageWithUnreadPhotos: Storage? {
     var all = read
     all[storage] = contents
     return Storage.allCases.first { place in
       guard let contents = all[place], !contents.hasReadEveryFile else { return false }
-      return contents.items.contains { $0.isPartOfShoot && selection.contains($0.id) }
+      return contents.items.contains { $0.isPhoto && selection.contains($0.id) }
     }
   }
 

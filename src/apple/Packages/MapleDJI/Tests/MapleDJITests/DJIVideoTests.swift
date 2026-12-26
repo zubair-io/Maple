@@ -20,7 +20,7 @@ final class DJIVideoTests: XCTestCase {
   }
 
   private func fetch(listed: Int64? = nil) async throws -> DJIOriginalReceipt {
-    try await DJIOriginalTransfer(http: drone).fetchVideo(
+    try await DJIOriginalTransfer(http: drone).fetchInPieces(
       DJISource(path: path, bytes: listed ?? bytes), storage: 1, partial: partial
     ) { _ in }
   }

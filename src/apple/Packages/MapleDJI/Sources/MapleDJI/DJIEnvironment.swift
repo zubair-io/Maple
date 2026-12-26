@@ -37,9 +37,12 @@ protocol DJIWiFi: AnyObject {
 
 @MainActor
 protocol DJIPhotoList: AnyObject {
+  var isOpen: Bool { get }
   func open(identity: String) async throws
   func files(storage: Int, mode: DJIListMode, identity: String) async throws -> DJIPhotoListing
   func stop()
+  /// How the connection stands, for a record of what went wrong.
+  var summary: String { get }
 }
 
 /// What keeps an import going while the screen or the app would stop it.

@@ -46,6 +46,7 @@ public final class DroneImportModel {
   public func leave() -> Bool {
     if session.isImporting { return true }
     if case .stopped = session.phase { return true }
+    if session.phase == .done, session.leftToCopy > 0 { return true }
     session.close()
     return false
   }
@@ -145,7 +146,7 @@ public final class DroneImportModel {
         return .current(
           fraction: copying.currentFraction, original: copying.original, of: copying.originals)
       }
-      return .waiting
+      return session.phase == .done ? .leftOut : .waiting
     default:
       let standing = session.standing(of: item)
       return standing == .imported

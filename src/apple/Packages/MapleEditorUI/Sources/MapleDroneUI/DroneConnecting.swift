@@ -18,6 +18,7 @@ struct DroneConnecting: View {
     VStack(alignment: .leading, spacing: TransitTokens.space[4]) {
       switch session.phase {
       case .finding: finding
+      case .pairing where session.isImporting, .joining where session.isImporting: returning
       case .pairing:
         DroneMessage(
           title: "Connecting to the drone.",
@@ -25,6 +26,11 @@ struct DroneConnecting: View {
         stop
       case .approving(let deadline): approving(until: deadline)
       case .notApproved: notApproved
+      case .joining where !session.joinsForYou:
+        DroneMessage(
+          title: "Connecting to the drone again.",
+          detail: "Keep it switched on and close, and stay on its Wi-Fi.")
+        stop
       case .joining: joining
       case .joinYourself: joinYourself
       case .browsing, .lost, .copying, .stopped, .done: EmptyView()
@@ -129,11 +135,18 @@ struct DroneConnecting: View {
       detail:
         "Photos and videos come over the drone’s own Wi-Fi, so this \(DroneImportModel.deviceName) is off the internet until the import ends. Maple puts your Wi-Fi back afterwards."
     )
-    if session.isImporting {
-      BrowsePill("Stop", id: "drone-stop") { session.stopImport() }
-    } else {
-      stop
-    }
+    stop
+  }
+
+  @ViewBuilder private var returning: some View {
+    DroneMessage(
+      title: "Connecting to the drone again.",
+      detail:
+        session.joinsForYou
+        ? "Keep it switched on and close. If your \(DroneImportModel.deviceName) asks, let Maple join its Wi-Fi. The import then goes on where it stopped."
+        : "Keep it switched on and close, and stay on its Wi-Fi. The import then goes on where it stopped."
+    )
+    BrowsePill("Stop", id: "drone-stop") { session.stopImport() }
   }
 
   @ViewBuilder private var joinYourself: some View {

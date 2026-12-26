@@ -71,6 +71,11 @@ extension AppShell {
       if let kept = dronePanel.model?.destination.folder,
         !PhoneFolderLocation.samePath(kept.path, folder.path)
       {
+        // A finished import that left something out waits only in its own folder.
+        if dronePanel.model?.session.phase == .done {
+          dronePanel.model?.session.close()
+          dronePanel.model = nil
+        }
         dronePanelClosed()
       }
       let model = dronePanel.model ?? newDroneImport(into: folder, session: session())

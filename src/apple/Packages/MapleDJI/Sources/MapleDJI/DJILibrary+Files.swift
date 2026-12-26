@@ -11,8 +11,11 @@ extension DJILibrary {
   func photoItems(of list: DJIPhotoListing, storage: Int, clock: TimeInterval) async throws
     -> [DJIImportItem]
   {
-    let (single, series) = DJISeries.sort(list.photos)
-    var items = series.map { DJIImportItem(kind: .series($0), captured: $0.lead.named) }
+    let grouped = Set(list.shoots.flatMap(\.photos).map(\.id))
+    let (single, series) = DJISeries.sort(list.photos.filter { !grouped.contains($0.id) })
+    var items = (series + list.shoots).map {
+      DJIImportItem(kind: .series($0), captured: $0.lead.named)
+    }
     for photo in single {
       let captured = try await captured(photo.named, path: photo.path, storage, clock)
       items.append(DJIImportItem(kind: .photo(photo), captured: captured))
@@ -71,6 +74,8 @@ extension DJILibrary {
     return DJIPhotoListing(
       photos: photos, videos: every.videos.filter { !videos.contains($0.id) },
       panoramas: list.panoramas,
+      // What a short album lacks need not belong to a shoot.
+      shoots: list.report.isWhole ? DJISeries.runs(leads: list.photos, others: added) : [],
       report: list.report.adding("Every file:", every.report))
   }
 

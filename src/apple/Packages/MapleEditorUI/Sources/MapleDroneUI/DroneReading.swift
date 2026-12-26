@@ -37,7 +37,7 @@ struct DroneStatus: View {
     }
     searching
     if contents.photoProblem == nil, let report = contents.listReport {
-      DroneCopyDetails(report: report)
+      DroneCopyDetails(text: report.text)
     }
   }
 
@@ -96,7 +96,7 @@ struct DroneStatus: View {
     if contents.failure == nil, let problem = contents.photoProblem {
       DroneListProblem(text: listProblem(contents), problem: problem) { model.tryAgain() }
     } else if let report = contents.listReport, contents.items.allSatisfy(\.isPanorama) {
-      DroneCopyDetails(report: report)
+      DroneCopyDetails(text: report.text)
     }
     if session.isScanning { searching }
   }
@@ -141,8 +141,18 @@ struct DroneStatus: View {
         ? "Nothing was copied." : "Stopped at \(DJICount.plural(count, "file")).",
       detail: model.stoppedDetail)
     DroneActions {
-      BrowsePill("Carry on", isFilled: true, id: "drone-carry-on") { model.carryOn() }
-      BrowsePill("Keep what I have", id: "drone-keep") { session.keepWhatIsHere() }
+      BrowsePill(
+        session.phase == .stopped(.unreachable) ? "Try again" : "Carry on", isFilled: true,
+        id: "drone-carry-on"
+      ) { model.carryOn() }
+      if count == 0 {
+        BrowsePill("Choose again", id: "drone-choose-again") { model.importMore() }
+      } else {
+        BrowsePill("Keep what I have", id: "drone-keep") { session.keepWhatIsHere() }
+      }
+    }
+    if session.phase != .stopped(.byReader), let record = session.importRecord {
+      DroneCopyDetails(text: record)
     }
   }
 
@@ -154,6 +164,7 @@ struct DroneStatus: View {
       detail:
         "\(DroneImportModel.size(copying.copiedBytes)) · every file checked against the drone · nothing was changed or removed on the drone."
     )
+    if let left = model.leftLine { DroneDetail(text: left) }
     if session.joinsForYou {
       DroneFact(text: Text("Back on your Wi-Fi")) {
         MuiIcon(name: "wifi", size: .sm, color: MuiTokens.successText)
@@ -167,6 +178,9 @@ struct DroneStatus: View {
       BrowsePill("Show them", isFilled: true, id: "drone-show") {
         model.hooks.onShow(model.destination)
       }
+      if model.leftLine != nil {
+        BrowsePill("Carry on", id: "drone-carry-on") { model.carryOn() }
+      }
       if let title = model.stitchTitle {
         BrowsePill(title, id: "drone-stitch") {
           model.hooks.onStitch?(session.result.panoramas, model.destination)
@@ -174,6 +188,12 @@ struct DroneStatus: View {
       }
     }
     DroneLink(title: "Import more", id: "drone-import-more") { model.importMore() }
+    if model.leftLine != nil {
+      DroneLink(title: "Find another drone", id: "drone-find-another") { session.find() }
+    }
+    if !session.copying.skipped.isEmpty, let record = session.importRecord {
+      DroneCopyDetails(text: record)
+    }
   }
 }
 
@@ -186,22 +206,22 @@ private struct DroneListProblem: View {
     DroneProblem(text: text)
     DroneActions {
       BrowsePill("Try again", id: "drone-list-again", action: tryAgain)
-      DroneCopyDetails(report: problem)
+      DroneCopyDetails(text: problem.text)
     }
   }
 }
 
 private struct DroneCopyDetails: View {
-  let report: DJIListReport
+  let text: String
   @State private var isCopied = false
 
   var body: some View {
     DroneLink(title: isCopied ? "Copied" : "Copy details", id: "drone-copy-details") {
       #if os(iOS)
-        UIPasteboard.general.string = report.text
+        UIPasteboard.general.string = text
       #endif
       isCopied = true
     }
-    .onChange(of: report) { isCopied = false }
+    .onChange(of: text) { isCopied = false }
   }
 }

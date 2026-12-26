@@ -5,6 +5,8 @@ struct DJIPhotoListing: Sendable {
   let photos: [DJIPhoto]
   var videos: [DJIVideo] = []
   var panoramas: [DJIListedPanorama] = []
+  /// Shoots whose pictures each have a number of their own.
+  var shoots: [DJISeries] = []
   var report = DJIListReport([], isWhole: true)
   /// The list was read to its end, and only videos in it could not be read.
   var lacksOnlyVideos = false

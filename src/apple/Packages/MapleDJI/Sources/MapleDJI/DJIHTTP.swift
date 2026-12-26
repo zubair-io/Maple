@@ -1,8 +1,12 @@
 import Foundation
+import os
 
 /// The three kinds of read the drone's file server is asked for. Nothing here
 /// can write to the drone.
 protocol DJIHTTP: Sendable {
+  /// The last network error, by its number.
+  var lastFailure: String? { get }
+  func forgetFailure()
   func head(_ url: URL) async throws -> HTTPURLResponse
   /// `limit` bytes from `start` on, or what there is of them.
   func read(_ url: URL, from start: Int64, limit: Int) async throws -> Data
@@ -14,6 +18,8 @@ protocol DJIHTTP: Sendable {
 }
 
 extension DJIHTTP {
+  var lastFailure: String? { nil }
+  func forgetFailure() {}
   func prefix(of url: URL, limit: Int) async throws -> Data {
     try await read(url, from: 0, limit: limit)
   }
@@ -21,6 +27,9 @@ extension DJIHTTP {
 
 final class DJIDroneHTTP: DJIHTTP {
   private let session: URLSession
+  private let failure = OSAllocatedUnfairLock<String?>(initialState: nil)
+  var lastFailure: String? { failure.withLock { $0 } }
+  func forgetFailure() { failure.withLock { $0 = nil } }
 
   init() {
     let configuration = URLSessionConfiguration.ephemeral
@@ -77,12 +86,14 @@ final class DJIDroneHTTP: DJIHTTP {
 
   private func connected<T>(_ request: () async throws -> T) async throws -> T {
     do { return try await request() } catch let error as URLError {
+      if error.code != .cancelled {
+        failure.withLock { $0 = "network error \(error.code.rawValue)" }
+      }
       switch error.code {
       case .cancelled: throw CancellationError()
       case .cannotCreateFile, .cannotOpenFile, .cannotWriteToFile, .cannotCloseFile,
         .cannotMoveFile:
-        throw DJIFailure.message(
-          "This device could not store the copy. Check how much room is left.")
+        throw DJIFailure.notStored
       default: throw DJIFailure.connectionLost
       }
     }

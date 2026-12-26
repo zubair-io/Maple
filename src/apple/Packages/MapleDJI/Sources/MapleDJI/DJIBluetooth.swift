@@ -56,6 +56,11 @@ final class DJIBluetooth: NSObject, DJIPairing, @preconcurrency CBCentralManager
     stop()
     var completed = false
     defer { if !completed { stop() } }
+    // The end of an earlier connection would pass for the end of this one.
+    let settled = ContinuousClock.now.advanced(by: .seconds(3))
+    while peripheral.state != .disconnected, ContinuousClock.now < settled {
+      try await Task.sleep(for: .milliseconds(80))
+    }
     selected = peripheral
     peripheral.delegate = self
     connectionError = nil

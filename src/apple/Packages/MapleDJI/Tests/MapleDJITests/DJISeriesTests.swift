@@ -93,6 +93,58 @@ final class DJISeriesTests: XCTestCase {
     XCTAssertEqual(found.whole.map(\.id), [single.id])
   }
 
+  private func numbered(_ number: Int, at time: String) -> DJIPhoto {
+    DJIPhoto(
+      id: 0x4001_0000 | UInt32(number), listedBytes: 190,
+      originalPath: String(
+        format: "DCIM/DJI_001/DJI_20261025\(time)_%04d_D.DNG", number))
+  }
+
+  /// As a Mavic 4 Pro names them: its album has the last of each bracket.
+  func testABracketWithANumberForEachShotIsOneShoot() async throws {
+    let single = numbered(482, at: "164514")
+    let first = (484...487).map { numbered($0, at: "164723") } + [numbered(488, at: "164724")]
+    let second = (489...493).map { numbered($0, at: "172505") }
+    let album = [single, first[4], second[4]]
+    add([single] + first + second)
+    let found = try await read(
+      DJIPhotoListing(photos: album), DJIPhotoListing(photos: [single] + first + second))
+    XCTAssertEqual(found.first.map(\.shots), [nil, nil, nil])
+    XCTAssertEqual(found.whole.count, 3)
+    let shoots = found.whole.filter(\.isSeries)
+    XCTAssertEqual(
+      Set(shoots.map { $0.listedSources?.map(\.path) }), [first.map(\.path), second.map(\.path)])
+    XCTAssertEqual(shoots.first?.name.contains("_D"), true)
+  }
+
+  func testPicturesFarFromAnyOtherStayPhotos() {
+    let lead = numbered(20, at: "164724")
+    XCTAssertEqual(
+      DJISeries.runs(
+        leads: [lead], others: [numbered(19, at: "150000"), numbered(12, at: "164724")]),
+      [])
+    let after = (21...23).map { numbered($0, at: "16472\($0 - 16)") }
+    XCTAssertEqual(
+      DJISeries.runs(leads: [lead], others: after).map(\.photos), [[lead] + after])
+  }
+
+  func testAPhotoTakenJustBeforeAShootIsNotPartOfIt() {
+    let test = numbered(10, at: "164700")
+    let shoot = (11...14).map { numbered($0, at: "1647\($0 * 10 - 95)") }
+    XCTAssertEqual(
+      DJISeries.runs(leads: [test, shoot[3]], others: Array(shoot.prefix(3))).map(\.photos),
+      [shoot])
+  }
+
+  func testAShortAlbumMakesNoShoots() async throws {
+    let shots = (1...3).map { numbered($0, at: "164724") }
+    add(shots)
+    let found = try await read(
+      DJIPhotoListing(photos: [shots[2]], report: DJIListReport(["Reason: lost"])),
+      DJIPhotoListing(photos: shots))
+    XCTAssertEqual(found.whole.map(\.shots), [nil, nil, nil])
+  }
+
   func testARefusedSecondListLeavesTheFirstAsItWas() async throws {
     add([single])
     let refused = DJIPhotoListing(photos: [], report: DJIListReport(["Reason: refused"]))
