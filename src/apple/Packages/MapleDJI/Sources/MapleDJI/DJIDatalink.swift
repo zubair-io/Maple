@@ -142,9 +142,9 @@ final class DJIDatalink: DJIPhotoList {
     }
     frames = []
     stream = DJIStream()
-    let requestSequence = mediaRequest(
-      DJIMedia.listQuery(sequence: query, cursor: cursor))
-    log("Asked for a page of the list.")
+    let request = DJIMedia.listQuery(sequence: query, cursor: cursor)
+    let requestSequence = mediaRequest(request)
+    log("Asked for a page of the list: " + request.map { String(format: "%02x", $0) }.joined())
     var manifest = DJIManifest(sequence: query)
     let deadline = ContinuousClock.now.advanced(by: .seconds(12))
     var proceeded = false
@@ -269,6 +269,7 @@ final class DJIDatalink: DJIPhotoList {
       type == 3 && packet.count > 20
       ? stream.append(Array(packet.dropFirst(20))) : DJIFrame.scan(Array(packet.dropFirst(8)))
     for frame in incoming {
+      trace.receive(frame: frame)
       if frame.set == 0x51 && frame.command != 1 {
         controlCounts[frame.command, default: 0] += 1
         if controlCounts[frame.command, default: 0] <= 3 {

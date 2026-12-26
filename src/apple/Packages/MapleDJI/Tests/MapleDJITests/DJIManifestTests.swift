@@ -57,6 +57,13 @@ final class DJIManifestTests: XCTestCase {
       DJIMedia.transfer(sequence: 12, release: true), [UInt8].hex("4a040e100c000000000001000000"))
   }
 
+  /// The request a Mavic 4 Pro answered with its internal photos (#5877).
+  func testInternalListQueryIsTheOneTheDroneAnswered() {
+    XCTAssertEqual(
+      DJIMedia.listQuery(sequence: 13, cursor: DJICatalogueWalk(storage: 1).cursor),
+      [UInt8].hex("4a0021100d0000000000010000402d000d0100ffffffffffffffff000100000000"))
+  }
+
   func testParameterRejectionFromOwnerRecordingIsMatchedToItsRequest() {
     let reply = DJIFrame(
       sender: 1, receiver: 2, sequence: 123, flags: 0xc0, set: 0, command: 0x26, payload: [0xd6])
