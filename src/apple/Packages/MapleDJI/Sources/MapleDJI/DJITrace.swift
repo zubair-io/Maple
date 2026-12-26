@@ -13,6 +13,7 @@ struct DJITrace {
   private var lastStep: UInt16?
   private var messages: [String: Int] = [:]
   private var pageStart: [UInt8] = []
+  private var stream: [String: Int] = [:]
 
   mutating func note(_ text: String) {
     let elapsed = (ContinuousClock.now - start) / .seconds(1)
@@ -37,6 +38,13 @@ struct DJITrace {
     lastStep = number
   }
 
+  /// Tells what the drone sends when it does not answer: the kinds only, as
+  /// "00/99>02" for a message of that kind to receiver 02.
+  mutating func receive(frame: DJIFrame) {
+    stream[
+      String(format: "%02x/%02x>%02x", frame.set, frame.command, frame.receiver), default: 0] += 1
+  }
+
   mutating func receive(message: DJIFrame) {
     let kind = message.payload.count > 1 ? String(format: "%02x", message.payload[1]) : "-"
     messages[
@@ -49,16 +57,17 @@ struct DJITrace {
   var facts: [String] {
     [
       "Packets: \(Self.census(packets.map { (String(format: "%02x", $0.key), $0.value) }))",
+      "Kinds sent: \(Self.census(stream.map { ($0.key, $0.value) }, most: 60))",
       "Packet steps: \(Self.census(steps.map { (String($0.key), $0.value) }))",
       "List messages: \(Self.census(messages.map { ($0.key, $0.value) }))",
       "Page start: \(DJIListReport.masked(pageStart: pageStart))",
     ] + lines
   }
 
-  static func census(_ counts: [(String, Int)]) -> String {
+  static func census(_ counts: [(String, Int)], most: Int = 12) -> String {
     counts.isEmpty
       ? "none"
-      : counts.sorted { $0.1 == $1.1 ? $0.0 < $1.0 : $0.1 > $1.1 }.prefix(12)
+      : counts.sorted { $0.1 == $1.1 ? $0.0 < $1.0 : $0.1 > $1.1 }.prefix(most)
         .map { "\($0.0)=\($0.1)" }.joined(separator: " ")
   }
 }

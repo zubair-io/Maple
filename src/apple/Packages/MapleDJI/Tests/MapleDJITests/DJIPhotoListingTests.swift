@@ -64,6 +64,14 @@ final class DJIPhotoListingTests: XCTestCase {
     XCTAssertEqual(listing.problem?.details.hasSuffix("Unread record: 00000000ab"), true)
   }
 
+  func testTheRecordNamesWhatTheDroneSentAndToWhom() {
+    var trace = DJITrace()
+    let update = DJIFrame(sender: 1, receiver: 2, set: 0, command: 0x99, payload: [1, 2])
+    trace.receive(frame: update)
+    trace.receive(frame: update)
+    XCTAssertTrue(trace.facts.contains("Kinds sent: 00/99>02=2"))
+  }
+
   func testATraceTellsWhatCameWithoutTheTimeTaken() {
     var trace = DJITrace()
     trace.beginPage()
