@@ -97,11 +97,16 @@ public enum ThumbnailDecoder {
     guard !Task.isCancelled else { return nil }
     do { try await decodeSlots.acquire(rankKey: key) } catch { return nil }
     // A different surface may have populated the cache while we queued.
-    let decoded = cache.object(forKey: key) ?? autoreleasepool { decodeSync(data) }
+    var decoded = cache.object(forKey: key)
+    if decoded == nil { decoded = await decodeOffPool(data) }
     await decodeSlots.release()
 
     guard let decoded else { return nil }
     return storeUnlessCached(decoded, forKey: key)
+  }
+
+  private static func decodeOffPool(_ data: Data) async -> CGImage? {
+    (try? await PictureDecoding.run { decodeSync(data) }) ?? nil
   }
 
   /// Serializes every cache write that must not interleave with another
@@ -147,7 +152,7 @@ public enum ThumbnailDecoder {
   static func replaceImage(for data: Data, keys: [String]) async -> CGImage? {
     guard !Task.isCancelled else { return nil }
     do { try await decodeSlots.acquire(rankKey: keys.first) } catch { return nil }
-    let decoded = autoreleasepool { decodeSync(data) }
+    let decoded = await decodeOffPool(data)
     await decodeSlots.release()
     if let decoded { storeReplacing(decoded, keys: keys) }
     return decoded
@@ -241,14 +246,11 @@ public enum ThumbnailDecoder {
   }
 
   /// Full-resolution decode for the Preview tier, off the main actor and
-  /// cancellation-aware. Like `image(for:)` this is `nonisolated async`, so
-  /// the synchronous `decodeFullSync` below runs on the cooperative pool
-  /// (SE-0338) rather than the caller's actor — no `Task.detached` needed,
-  /// and cancellation propagates so a superseded page (prev/next swipe) stops
-  /// decoding. Returns nil on a non-image or a cancelled caller.
+  /// cancellation-aware, so a superseded page (prev/next swipe) stops
+  /// decoding. It runs outside the grid's places, as the one picture being
+  /// looked at. Returns nil on a non-image or a cancelled caller.
   public static func decodeFull(_ data: Data) async -> CGImage? {
-    guard !Task.isCancelled else { return nil }
-    return decodeFullSync(data)
+    (try? await BlockingWork.run { decodeFullSync(data) }) ?? nil
   }
 
   /// Decode `data` at **full resolution** (no downsample), eagerly. For the

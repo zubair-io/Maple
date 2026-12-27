@@ -90,9 +90,10 @@ extension ThumbnailLoader {
       return nil
     }
     let scope = asset.scopeParentURL ?? url.deletingLastPathComponent()
-    if let cached = Self.scopedFreshDisplayPreviewData(assetURL: url, scope: scope) {
-      return cached
+    let stored = try? await FileReads.run(url) {
+      Self.scopedFreshDisplayPreviewData(assetURL: url, scope: scope)
     }
+    if let stored { return stored }
     guard !Task.isCancelled else { return nil }
     return await joinDisplayPreviewProducer(for: asset, url: url, scope: scope)
   }
@@ -138,10 +139,18 @@ extension ThumbnailLoader {
     defer { if accessing { scope.stopAccessingSecurityScopedResource() } }
 
     let previewURL = MapleSidecarPaths.previewURL(for: url)
-    if let cached = freshDisplayPreviewData(previewURL: previewURL, assetURL: url) {
-      return cached
-    }
-    let sourceSignature = LocalDerivativeSourceStamp.signature(for: url)
+    guard
+      let stored = try? await FileReads.run(
+        url,
+        {
+          (
+            preview: freshDisplayPreviewData(previewURL: previewURL, assetURL: url),
+            sourceSignature: LocalDerivativeSourceStamp.signature(for: url)
+          )
+        })
+    else { return nil }
+    if let cached = stored.preview { return cached }
+    let sourceSignature = stored.sourceSignature
     let developed: Data?
     let gridThumbnail: SiblingBitmap?
     do {
@@ -174,8 +183,14 @@ extension ThumbnailLoader {
     if !isRaw && developed == nil && sidecarHasVisualEdits(assetURL: url) {
       return nil
     }
-    guard LocalDerivativeSourceStamp.matches(sourceSignature, for: url) else { return nil }
-    guard let data = developed ?? displayPreviewAVIF(at: url, isRaw: isRaw) else { return nil }
+    guard
+      let data = try? await FileReads.run(
+        url,
+        { () -> Data? in
+          guard LocalDerivativeSourceStamp.matches(sourceSignature, for: url) else { return nil }
+          return developed ?? displayPreviewAVIF(at: url, isRaw: isRaw)
+        })
+    else { return nil }
     let persisted = DisplayPreviewStore.shared.store(
       data, assetURL: url, sourceSignature: sourceSignature, keepFresh: false)
     // Only changed-source pixels are rejected; disk-cache writes are best-effort.

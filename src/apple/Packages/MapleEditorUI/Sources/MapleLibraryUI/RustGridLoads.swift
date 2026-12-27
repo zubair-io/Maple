@@ -170,9 +170,10 @@ final class RustGridLoads {
   }
 
   private nonisolated static func tile(from data: Data, side: Int) async -> [UInt8]? {
-    await Task.detached(priority: .userInitiated) { () -> [UInt8]? in
+    let decoded = try? await PictureDecoding.run { () -> [UInt8]? in
       guard let image = ThumbnailDecoder.decodeSync(data) else { return nil }
       return RustGridSurface.tile(from: image, side: side)
-    }.value
+    }
+    return decoded ?? nil
   }
 }
