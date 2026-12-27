@@ -13,6 +13,8 @@ extension ThumbnailLoader {
   /// has: none when the photo and its edits are here, else the stored thumbnail
   /// when there is one, as it is far smaller, else the photo and its edits.
   nonisolated func fetchFiles(forThumbnailOf assetURL: URL, scope: URL) async throws {
+    // Not worth a download, which can be gigabytes.
+    guard !ThumbnailRetry.hasNoThumbnail(assetURL) else { return }
     let accessing = scope.startAccessingSecurityScopedResource()
     defer { if accessing { scope.stopAccessingSecurityScopedResource() } }
     let files = files
@@ -78,9 +80,7 @@ extension ThumbnailLoader {
     // BEFORE the embedded-preview / Rust-develop paths below so these
     // never reach ImageIO or libraw.
     let ext = assetURL.pathExtension.lowercased()
-    if StubExtensions.all.contains(ext) || AudioExtensions.all.contains(ext) {
-      return nil
-    }
+    if ThumbnailRetry.hasNoThumbnail(assetURL) { return nil }
 
     // A sidecar on either RAW or non-RAW sources is authoritative. Rebuild
     // authored pixels before trying a camera-original thumbnail (#3973/#5346).
@@ -88,6 +88,11 @@ extension ThumbnailLoader {
       let sourceSignature = try? await FileReads.run(
         assetURL, { LocalDerivativeSourceStamp.signature(for: assetURL) })
     else { return nil }
+    // Edits that arrive while the photo is read must not get its old pixels.
+    let storeIfCurrent = { @Sendable (data: Data) async -> Data? in
+      await ThumbnailDiskCache.shared.storeThumbnailDataIfCurrent(
+        data, for: assetURL, sourceSignature: sourceSignature) ? data : nil
+    }
     if NonRawImageExtensions.all.contains(ext) {
       do {
         if let data = try await renderNonRawSidecarDerivative(
@@ -95,8 +100,7 @@ extension ThumbnailLoader {
           targetLongEdge: CGFloat(MapleThumbCacheKey.onShareThumbLongEdgePx),
           quality: MapleThumbCacheKey.onShareThumbAVIFQuality
         ) {
-          return await ThumbnailDiskCache.shared.storeThumbnailDataIfCurrent(
-            data, for: assetURL, sourceSignature: sourceSignature) ? data : nil
+          return await storeIfCurrent(data)
         }
       } catch {
         thumbnailLoaderLogger.error(
@@ -125,10 +129,7 @@ extension ThumbnailLoader {
             sibling: read.hasPreview ? nil : .displayPreview
           )
         {
-          guard
-            await ThumbnailDiskCache.shared.storeThumbnailDataIfCurrent(
-              rendered.data, for: assetURL, sourceSignature: sourceSignature)
-          else { return nil }
+          guard await storeIfCurrent(rendered.data) != nil else { return nil }
           if let preview = rendered.sibling {
             Self.storeSiblingLater(preview, scope: scope) { data in
               _ = try? await FileReads.run(assetURL, qos: .utility) {
@@ -165,8 +166,7 @@ extension ThumbnailLoader {
       thumbnailLoaderLogger.debug(
         "thumb fast-path \(assetURL.lastPathComponent, privacy: .public) \(ms)ms")
       guard !Task.isCancelled else { return nil }
-      await ThumbnailDiskCache.shared.storeThumbnailData(data, for: assetURL)
-      return data
+      return await storeIfCurrent(data)
     }
     thumbnailLoaderLogger.warning(
       "thumb fast-path MISS for \(assetURL.lastPathComponent, privacy: .public) — falling through to slow path"
@@ -194,8 +194,7 @@ extension ThumbnailLoader {
       thumbnailLoaderLogger.debug(
         "thumb non-RAW slow-path \(assetURL.lastPathComponent, privacy: .public) \(ms)ms")
       guard !Task.isCancelled else { return nil }
-      await ThumbnailDiskCache.shared.storeThumbnailData(data, for: assetURL)
-      return data
+      return await storeIfCurrent(data)
     }
 
     do {
@@ -205,8 +204,7 @@ extension ThumbnailLoader {
         return nil
       }
       guard !Task.isCancelled else { return nil }
-      await ThumbnailDiskCache.shared.storeThumbnailData(data, for: assetURL)
-      return data
+      return await storeIfCurrent(data)
     } catch is CancellationError {
       return nil
     } catch {

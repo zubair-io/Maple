@@ -12,7 +12,7 @@ extension ThumbnailLoader {
     let sidecar = SidecarPath.sidecarURL(for: url)
     let xml: Data
     do {
-      xml = try Data(contentsOf: sidecar)
+      xml = try await FileReads.run(sidecar) { try Data(contentsOf: sidecar) }
     } catch let error as CocoaError where error.code == .fileReadNoSuchFile {
       return nil
     }
@@ -37,9 +37,14 @@ extension ThumbnailLoader {
     let fraction = min(crop.right - crop.left, crop.bottom - crop.top)
     let decodeEdge = min(4_096, targetLongEdge / CGFloat(max(fraction, 0.125)))
     let pipeline = ImageEditPipeline()
+    // Read here, so that a file that never arrives holds no shared thread.
+    let bytes = try await FileReads.run(url) { try Data(contentsOf: url) }
+    let original = AssetRef(
+      displayName: url.lastPathComponent, hintExtension: url.pathExtension, stableID: url.path,
+      bytesProvider: { bytes })
     guard
       let decoded = await pipeline.decodeSceneLinearNonRaw(
-        asset: AssetRef(url: url),
+        asset: original,
         targetSize: CGSize(width: decodeEdge, height: decodeEdge))
     else { throw RawSidecarDerivativeError.decodeFailed }
 

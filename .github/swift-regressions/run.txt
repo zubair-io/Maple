@@ -371,6 +371,7 @@ ThumbnailLoaderDevelopLaneTests
 ThumbnailLoaderAbandonedDevelopTests
 ThumbnailRetryTests
 ThumbnailStuckFileTests
+ThumbnailOverdueWorkTests
 QuickImageTests
 
 AgentHTTPIntegrationTests

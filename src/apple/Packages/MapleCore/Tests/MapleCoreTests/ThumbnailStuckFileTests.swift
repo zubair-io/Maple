@@ -237,6 +237,53 @@ final class ThumbnailStuckFileTests: XCTestCase {
     try await FileReads.run(stuck, tracker: tracker) {}
   }
 
+  func testAskingForOneStuckFileAgainLeavesItsFolderAnswering() async throws {
+    let tracker = OverdueReads(limit: 2, patience: .milliseconds(50))
+    let stuck = folder.appendingPathComponent("stuck.jpg")
+    let release = DispatchSemaphore(value: 0)
+    defer { for _ in 0..<3 { release.signal() } }
+    for _ in 0..<3 {
+      Task { try await FileReads.run(stuck, tracker: tracker) { release.wait() } }
+      try await Task.sleep(for: .milliseconds(150))
+    }
+    let fine = folder.appendingPathComponent("fine.jpg")
+    try await FileReads.run(fine, tracker: tracker) {}
+  }
+
+  /// Dispatch has a limited number of threads for the whole app, too.
+  func testAFolderHasOnlySoManyReadsAtOnce() async throws {
+    let tracker = OverdueReads(limit: 100, patience: .seconds(30), width: 4)
+    let running = OSAllocatedUnfairLock(initialState: (now: 0, most: 0))
+    try await withThrowingTaskGroup(of: Void.self) { group in
+      for index in 0..<40 {
+        let url = folder.appendingPathComponent("\(index).jpg")
+        group.addTask {
+          try await FileReads.run(url, tracker: tracker) {
+            running.withLock { $0 = ($0.now + 1, max($0.most, $0.now + 1)) }
+            Thread.sleep(forTimeInterval: 0.01)
+            running.withLock { $0.now -= 1 }
+          }
+        }
+      }
+      try await group.waitForAll()
+    }
+    XCTAssertEqual(running.withLock { $0.most }, 4)
+  }
+
+  /// A film or sound file in the cloud can be gigabytes, and has no thumbnail.
+  func testAFileThatHasNoThumbnailIsNotDownloaded() async throws {
+    let url = folder.appendingPathComponent("memo.WAV")
+    try Data([1]).write(to: url)
+    let cloud = FakeCloud()
+    cloud.hold(url)
+    defer { cloud.releaseAll() }
+    let loader = ThumbnailLoader(files: cloud.arrival)
+    let load = Task { await loader.load(for: url) }
+    try await Task.sleep(for: .milliseconds(500))
+    XCTAssertEqual(cloud.requested, 0)
+    load.cancel()
+  }
+
   private func writeJPEG(to url: URL) throws {
     let context = CGContext(
       data: nil, width: 64, height: 48, bitsPerComponent: 8, bytesPerRow: 0,

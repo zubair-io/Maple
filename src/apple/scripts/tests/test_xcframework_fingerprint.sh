@@ -10,7 +10,7 @@ trap 'rm -rf "$scratch"' EXIT
 make_root() {
 	local root="$1" path
 	mkdir -p "$root/src/apple/scripts" "$root/src/raw-pipeline"
-	for path in raw-core raw-ffi maple-pano raw-gpu; do
+	for path in raw-core raw-ffi maple-pano raw-gpu maple-surfaces maple-browse; do
 		mkdir -p "$root/src/raw-pipeline/$path/src"
 		printf 'crate = "%s"\n' "$path" >"$root/src/raw-pipeline/$path/Cargo.toml"
 		printf 'pub fn %s() {}\n' "${path//-/_}" >"$root/src/raw-pipeline/$path/src/lib.rs"
@@ -94,6 +94,12 @@ done
 printf 'changed\n' >>"$second/src/raw-pipeline/raw-core/src/lib.rs"
 expect_changed 'Rust source content'
 cp "$first/src/raw-pipeline/raw-core/src/lib.rs" "$second/src/raw-pipeline/raw-core/src/lib.rs"
+
+for path in maple-surfaces maple-browse; do
+	printf 'changed\n' >>"$second/src/raw-pipeline/$path/src/lib.rs"
+	expect_changed "$path source content"
+	cp "$first/src/raw-pipeline/$path/src/lib.rs" "$second/src/raw-pipeline/$path/src/lib.rs"
+done
 
 printf 'changed\n' >>"$second/src/raw-pipeline/raw-gpu/src/render.wgsl"
 expect_changed 'shader content'

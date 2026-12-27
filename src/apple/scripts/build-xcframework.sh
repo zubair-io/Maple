@@ -175,12 +175,15 @@ compute_input_hash() {
                 # profile-only regeneration touches no `.rs`/`.wgsl`
                 # file, so without hashing these a stale xcframework would ship — the same
                 # bug class #1513 fixed for `.wgsl`, never extended to the `.bin` files.
+                # maple-surfaces (the photo grid) and maple-browse are linked in too (#6860).
                 find raw-core/src raw-ffi/src maple-pano/src raw-gpu/src \
+                    maple-surfaces/src maple-browse/src \
                     -type f \( -name '*.rs' -o -name '*.wgsl' -o -name '*.bin' \) -print0 || return 1
                 for f in \
                     Cargo.lock Cargo.toml \
                     raw-core/Cargo.toml raw-ffi/Cargo.toml \
                     maple-pano/Cargo.toml raw-gpu/Cargo.toml \
+                    maple-surfaces/Cargo.toml maple-browse/Cargo.toml \
                     raw-ffi/cbindgen.toml; do
                     if [[ ! -f "$f" ]]; then
                         echo "ERROR: missing xcframework input: $f" >&2
@@ -386,9 +389,15 @@ TARGETS=(
 # Run rustup from the workspace so it resolves the same pinned toolchain
 # (src/raw-pipeline/rust-toolchain.toml) that cargo builds with (#5226).
 for target in "${TARGETS[@]}"; do
-    if ! (cd "$RAW_PIPELINE_DIR" || exit 1; rustup target list --installed) | grep -q "^${target}$"; then
+    if ! (
+        cd "$RAW_PIPELINE_DIR" || exit 1
+        rustup target list --installed
+    ) | grep -q "^${target}$"; then
         echo "==> Installing Rust target: $target"
-        (cd "$RAW_PIPELINE_DIR" || exit 1; rustup target add "$target")
+        (
+            cd "$RAW_PIPELINE_DIR" || exit 1
+            rustup target add "$target"
+        )
     fi
 done
 

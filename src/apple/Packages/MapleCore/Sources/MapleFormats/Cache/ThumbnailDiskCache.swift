@@ -350,12 +350,16 @@ public actor ThumbnailDiskCache {
     return isUsable
   }
 
-  static func stampWrite(_ data: Data, at fileURL: URL, sourceSignature: String) throws {
-    if ThumbnailReadability.isUsable(data) {
+  static func stampWrite(
+    _ data: Data, at fileURL: URL, sourceSignature: String
+  ) throws -> Bool {
+    let isUsable = ThumbnailReadability.isUsable(data)
+    if isUsable {
       try LocalDerivativeSourceStamp.recordOwnWrite(fileURL, sourceSignature: sourceSignature)
     } else {
       try LocalDerivativeSourceStamp.record(fileURL, sourceSignature: sourceSignature)
     }
+    return isUsable
   }
 
   /// Store pre-encoded AVIF bytes under an opaque stable key. Sibling of the
