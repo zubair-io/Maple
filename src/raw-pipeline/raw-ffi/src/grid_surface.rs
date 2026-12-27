@@ -313,6 +313,17 @@ pub unsafe extern "C" fn maple_grid_content_height(grid: *mut MapleGrid) -> f32 
     })
 }
 
+/// The first item of the topmost row on screen, or -1 when the grid is empty.
+///
+/// # Safety
+/// `grid` is null or a live grid.
+#[no_mangle]
+pub unsafe extern "C" fn maple_grid_first_shown(grid: *mut MapleGrid) -> i32 {
+    with_grid("grid_first_shown", grid, -1, |grid| {
+        grid.model.shown_items().next().map_or(-1, |id| id as i32)
+    })
+}
+
 /// The side, in pixels, of the square RGBA8 tiles `maple_grid_deliver` takes.
 ///
 /// # Safety

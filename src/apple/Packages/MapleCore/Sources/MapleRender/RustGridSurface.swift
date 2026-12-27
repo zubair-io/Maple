@@ -77,6 +77,12 @@ public final class RustGridSurface {
 
   public var contentHeight: CGFloat { CGFloat(maple_grid_content_height(handle)) }
 
+  /// The first item of the topmost row on screen, or `nil` when the grid is empty.
+  public var firstShown: Int? {
+    let id = maple_grid_first_shown(handle)
+    return id < 0 ? nil : Int(id)
+  }
+
   /// The next item index to decode, best first, or `nil` when nothing is wanted.
   public func nextRequest() -> Int? {
     let id = maple_grid_next_request(handle)

@@ -261,3 +261,14 @@ fn a_click_during_a_bounce_picks_the_tile_drawn_there() {
     );
     assert_eq!(grid.click(x, y), Some(0));
 }
+
+#[test]
+fn the_first_shown_item_is_the_top_row_below_the_folders() {
+    let mut grid = grid(0);
+    assert_eq!(grid.shown_items().next(), None);
+    grid.set_items(100, 300);
+    let layout = crate::layout::Layout::new(800.0, 600.0).with_folders(100);
+    let photo = 100 + 30 * layout.columns;
+    grid.set_scroll(layout.origin(photo, 400).1 + 1.0);
+    assert_eq!(grid.shown_items().next(), Some(photo));
+}
