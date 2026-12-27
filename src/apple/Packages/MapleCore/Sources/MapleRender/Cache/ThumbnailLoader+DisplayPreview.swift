@@ -94,8 +94,11 @@ extension ThumbnailLoader {
       Self.scopedFreshDisplayPreviewData(assetURL: url, scope: scope)
     }
     if let stored { return stored }
-    guard !Task.isCancelled else { return nil }
-    return await joinDisplayPreviewProducer(for: asset, url: url, scope: scope)
+    guard !Task.isCancelled,
+      let memoryKey = try? await FileReads.run(url, { ThumbnailDiskCache.memoryKey(for: url) })
+    else { return nil }
+    return await joinDisplayPreviewProducer(
+      for: asset, url: url, memoryKey: memoryKey, scope: scope)
   }
 
   private nonisolated static func scopedFreshDisplayPreviewData(assetURL: URL, scope: URL) -> Data?
@@ -106,8 +109,9 @@ extension ThumbnailLoader {
       previewURL: MapleSidecarPaths.previewURL(for: assetURL), assetURL: assetURL)
   }
 
-  private func joinDisplayPreviewProducer(for asset: AssetRef, url: URL, scope: URL) async -> Data?
-  {
+  private func joinDisplayPreviewProducer(
+    for asset: AssetRef, url: URL, memoryKey: String, scope: URL
+  ) async -> Data? {
 
     // Coalesce duplicate requests (a pager scrub can ask for the same
     // page twice) under a namespaced key so it never collides with the
@@ -117,7 +121,7 @@ extension ThumbnailLoader {
     // happens INSIDE the task instead of before the insert (which would
     // suspend the actor mid-registration and reopen the race — Jules
     // review, PR #1907).
-    let coalescingKey = "display-preview:" + ThumbnailDiskCache.memoryKey(for: url)
+    let coalescingKey = "display-preview:" + memoryKey
     if let existing = inFlight[coalescingKey], !existing.isCancelled {
       return await awaitThumbnail(existing)
     }
@@ -156,7 +160,7 @@ extension ThumbnailLoader {
     do {
       if isRaw {
         let rendered =
-          try await Self.hasRawSidecar(at: url)
+          try await FileReads.run(url, { Self.hasRawSidecar(at: url) })
           ? loader.developRawSidecar(
             at: url, targetLongEdge: displayPreviewLongEdge,
             quality: displayPreviewAvifQuality,
@@ -180,22 +184,19 @@ extension ThumbnailLoader {
       )
       return nil
     }
-    if !isRaw && developed == nil && sidecarHasVisualEdits(assetURL: url) {
-      return nil
+    let made = try? await FileReads.run(url) { () -> (data: Data, isStored: Bool)? in
+      if !isRaw && developed == nil && sidecarHasVisualEdits(assetURL: url) { return nil }
+      guard LocalDerivativeSourceStamp.matches(sourceSignature, for: url),
+        let data = developed ?? displayPreviewAVIF(at: url, isRaw: isRaw)
+      else { return nil }
+      let isStored = DisplayPreviewStore.shared.store(
+        data, assetURL: url, sourceSignature: sourceSignature, keepFresh: false)
+      // Only changed-source pixels are rejected; disk-cache writes are best-effort.
+      guard LocalDerivativeSourceStamp.matches(sourceSignature, for: url) else { return nil }
+      return (data, isStored)
     }
-    guard
-      let data = try? await FileReads.run(
-        url,
-        { () -> Data? in
-          guard LocalDerivativeSourceStamp.matches(sourceSignature, for: url) else { return nil }
-          return developed ?? displayPreviewAVIF(at: url, isRaw: isRaw)
-        })
-    else { return nil }
-    let persisted = DisplayPreviewStore.shared.store(
-      data, assetURL: url, sourceSignature: sourceSignature, keepFresh: false)
-    // Only changed-source pixels are rejected; disk-cache writes are best-effort.
-    guard LocalDerivativeSourceStamp.matches(sourceSignature, for: url) else { return nil }
-    if persisted, let gridThumbnail {
+    guard let (data, isStored) = made else { return nil }
+    if isStored, let gridThumbnail {
       Self.storeSiblingLater(gridThumbnail, scope: scope) { thumbnail in
         _ = await ThumbnailDiskCache.shared.storeThumbnailDataIfCurrent(
           thumbnail, for: url, sourceSignature: sourceSignature)

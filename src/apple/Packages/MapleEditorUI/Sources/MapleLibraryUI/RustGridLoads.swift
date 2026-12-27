@@ -98,7 +98,8 @@ final class RustGridLoads {
         guard !Task.isCancelled, let data else { return nil }
         return await Self.tile(from: data, side: side)
       }
-      if let rgba { self?.report(.final(rgba, file), for: load) }
+      guard !Task.isCancelled else { return }
+      self?.report(rgba.map { .final($0, file) } ?? .unavailable, for: load)
     }
   }
 

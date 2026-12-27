@@ -56,7 +56,12 @@ public actor ThumbnailLoader {
   // One grid develop at a time, plus one permit reserved so a photo being opened never waits behind the grid.
   let gridDevelopLane = BoundedAsyncSemaphore(value: 1)
   let interactiveDevelopLane = BoundedAsyncSemaphore(value: 1)
-  var slotlessProducers: Set<UUID> = []
+  /// The slot each producer holds now. It outlives `cancelAll`, as the work
+  /// that holds it may still be running.
+  var heldSlots: [UUID: BoundedAsyncSemaphore.Lease] = [:]
+  /// Producers that outlasted a limit. One nobody waits for is given up, so a
+  /// tile scrolled back starts afresh instead of joining it.
+  var overdueProducers: Set<UUID> = []
   /// Sourceless originals whose bytes decoded to nothing: a retry asks the
   /// source again but never re-reads the original.
   var unrenderableSourcelessKeys: Set<String> = []
@@ -67,6 +72,9 @@ public actor ThumbnailLoader {
   /// bytes for such a source still takes a decode slot.
   public static let maxConcurrentSourceFetches = 16
   let sourceFetchSlots = BoundedAsyncSemaphore(value: maxConcurrentSourceFetches)
+  /// Whole originals being fetched and rendered at once. A download can take
+  /// minutes, so it holds no decode slot.
+  let originalSlots = BoundedAsyncSemaphore(value: maxConcurrentDecodes)
 
   enum ProducerGate {
     case decode
@@ -102,14 +110,20 @@ public actor ThumbnailLoader {
   /// How long one photo keeps a slot. Past it the slot goes to the next one
   /// and the photo carries on without (#6860).
   let slotLimit: Duration
+  /// The same for a whole develop or a whole original, which take longer.
+  let longWorkLimit: Duration
 
   public init() {
     self.init(files: .system)
   }
 
-  init(files: FileArrival, slotLimit: Duration = .seconds(8)) {
+  init(
+    files: FileArrival, slotLimit: Duration = .seconds(8),
+    longWorkLimit: Duration = .seconds(60)
+  ) {
     self.files = files
     self.slotLimit = slotLimit
+    self.longWorkLimit = longWorkLimit
   }
 
   // MARK: - Concurrency gate
@@ -242,6 +256,7 @@ public actor ThumbnailLoader {
     thumbnailWaiters.removeAll()
     activeProducers.removeAll()
     abandonedProducers.removeAll()
+    overdueProducers.removeAll()
     taskProducerIDs.removeAll()
   }
 

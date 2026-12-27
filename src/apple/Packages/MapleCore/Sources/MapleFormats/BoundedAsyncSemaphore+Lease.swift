@@ -29,6 +29,8 @@ extension BoundedAsyncSemaphore {
       }
     }
 
+    package var isOver: Bool { expiry.withLock { $0 == nil } }
+
     /// Gives the permit back, once however often it is called.
     @discardableResult
     package func end() async -> Bool {

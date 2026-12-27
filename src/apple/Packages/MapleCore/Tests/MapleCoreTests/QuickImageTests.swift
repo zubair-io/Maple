@@ -103,4 +103,18 @@ final class QuickImageTests: XCTestCase {
     for cell in stuck { cell.cancel() }
     await fulfillment(of: [cancelled], timeout: 5)
   }
+
+  func testALibraryThatNeverAcceptsTheRequestIsGivenUp() async {
+    let release = DispatchSemaphore(value: 0)
+    defer { release.signal() }
+    let started = ContinuousClock.now
+    let image: Int? = await QuickImageRequest.run(
+      patience: .milliseconds(200),
+      begin: { _ in
+        release.wait()
+        return {}
+      }, showStandIn: { _ in })
+    XCTAssertNil(image)
+    XCTAssertLessThan(ContinuousClock.now - started, .seconds(5))
+  }
 }

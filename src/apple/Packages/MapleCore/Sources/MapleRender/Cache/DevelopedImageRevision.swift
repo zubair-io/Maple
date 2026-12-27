@@ -65,6 +65,8 @@ public final class DevelopedImageRevision {
 
   static let sourceStampLookupWidth = 16
   static let sourceStampSlots = BoundedAsyncSemaphore(value: sourceStampLookupWidth)
+  /// A lookup out for longer gives its slot to the next tile (#6860).
+  private static let sourceStampLimit = Duration.seconds(5)
 
   /// Resolve the same decoded key as `decodedKey(for:source:)` after the view
   /// starts its load, with filesystem metadata work off the main actor. A
@@ -88,14 +90,17 @@ public final class DevelopedImageRevision {
   ) async -> String {
     let base = decodedBaseKey(for: id, source: source)
     guard let url = source.localAssetURL, url.isFileURL else { return base }
-    do { try await Self.sourceStampSlots.acquire(priority: priority) } catch { return base }
+    guard
+      let slot = try? await Self.sourceStampSlots.lease(
+        priority: priority, limit: Self.sourceStampLimit)
+    else { return base }
     guard !Task.isCancelled else {
-      await Self.sourceStampSlots.release()
+      await slot.end()
       return base
     }
     // Detached so the file-system lookup can never inherit the main actor.
     let stamp = await Task.detached(priority: .userInitiated) { await sourceStamp(url) }.value
-    await Self.sourceStampSlots.release()
+    await slot.end()
     guard let stamp else { return base }
     return "\(base):source:\(MapleThumbCacheKey.sha256Prefix16(stamp))"
   }

@@ -112,7 +112,7 @@ final class ThumbnailLoaderAbandonedDevelopTests: XCTestCase {
       let derivative = try? await loader.developRawSidecar(
         at: raw, targetLongEdge: 64, quality: 0.5)
       guard derivative == nil, let id = ThumbnailLoader.producerID else { return nil }
-      let holdsSlot = await !loader.slotlessProducers.contains(id)
+      let holdsSlot = await loader.heldSlots[id] != nil
       return holdsSlot ? Data([1]) : nil
     }
 

@@ -62,6 +62,8 @@ public enum ThumbnailDecoder {
   private static let decodeSlots = BoundedAsyncSemaphore(value: 4) {
     ThumbnailWantedSet.shared.rank(forDecodeKey: $0)
   }
+  /// A decode out for longer gives its slot to the next tile (#6860).
+  private static let decodeLimit = Duration.seconds(8)
 
   /// Evict unshown bitmaps until the cache is back under budget; called when
   /// a grid's shown set changes.
@@ -95,11 +97,12 @@ public enum ThumbnailDecoder {
     // Scrolled past before the decode started — don't burn a decode on a
     // tile that's no longer visible.
     guard !Task.isCancelled else { return nil }
-    do { try await decodeSlots.acquire(rankKey: key) } catch { return nil }
+    guard let slot = try? await decodeSlots.lease(rankKey: key, limit: decodeLimit)
+    else { return nil }
     // A different surface may have populated the cache while we queued.
     var decoded = cache.object(forKey: key)
     if decoded == nil { decoded = await decodeOffPool(data) }
-    await decodeSlots.release()
+    await slot.end()
 
     guard let decoded else { return nil }
     return storeUnlessCached(decoded, forKey: key)
@@ -151,9 +154,10 @@ public enum ThumbnailDecoder {
   /// stale bitmaps of the same photo. Returns nil when the bytes do not decode.
   static func replaceImage(for data: Data, keys: [String]) async -> CGImage? {
     guard !Task.isCancelled else { return nil }
-    do { try await decodeSlots.acquire(rankKey: keys.first) } catch { return nil }
+    guard let slot = try? await decodeSlots.lease(rankKey: keys.first, limit: decodeLimit)
+    else { return nil }
     let decoded = await decodeOffPool(data)
-    await decodeSlots.release()
+    await slot.end()
     if let decoded { storeReplacing(decoded, keys: keys) }
     return decoded
   }

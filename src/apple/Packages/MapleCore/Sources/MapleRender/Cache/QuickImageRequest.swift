@@ -33,18 +33,31 @@ public enum QuickImageRequest {
         try? await Task.sleep(until: deadline)
       }
     }
-    let stop = try? await BlockingWork.run {
-      begin { event in
+    // Accepting the request may take the library time, too, so what stops it
+    // can arrive after this has given up.
+    let ending = OSAllocatedUnfairLock<Ending>(initialState: .notBegun)
+    DispatchQueue.global(qos: .userInitiated).async {
+      if case .over = ending.withLock({ $0 }) { return }
+      let stop = begin { event in
         lastEvent.withLock { $0 = .now }
         continuation.yield(event)
         if case .final = event { continuation.finish() }
       }
+      let isOver = ending.withLock { ending -> Bool in
+        if case .over = ending { return true }
+        ending = .begun(stop: stop)
+        return false
+      }
+      if isOver { stop() }
     }
     defer {
       watchdog.cancel()
-      stop?()
+      let last = ending.withLock { ending in
+        defer { ending = .over }
+        return ending
+      }
+      if case .begun(let stop) = last { stop() }
     }
-    guard stop != nil else { return nil }
     for await event in events {
       switch event {
       case .standIn(let image): await showStandIn(image)
@@ -53,5 +66,11 @@ public enum QuickImageRequest {
       }
     }
     return nil
+  }
+
+  private enum Ending {
+    case notBegun
+    case begun(stop: @Sendable () -> Void)
+    case over
   }
 }
