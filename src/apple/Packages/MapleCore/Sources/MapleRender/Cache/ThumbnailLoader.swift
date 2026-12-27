@@ -179,7 +179,11 @@ public actor ThumbnailLoader {
       return nil
     }
     if hit.isKnownDecodable { return hit.data }
-    if isUsableImageData(hit.data) {
+    // Nobody wants it any more, which says nothing about the bytes.
+    guard let isUsable = try? await PictureDecoding.run({ isUsableImageData(hit.data) }) else {
+      return nil
+    }
+    if isUsable {
       await cache.markDecodable(hit)
       return hit.data
     }
