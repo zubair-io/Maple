@@ -60,6 +60,74 @@ final class ThumbnailStuckFileTests: XCTestCase {
     wait(for: [loaded], timeout: 10)
   }
 
+  /// Opening another folder forgets the first one's loads, not the places
+  /// they still hold.
+  func testLeavingAStuckFolderStillGivesItsPlacesBack() throws {
+    let loader = ThumbnailLoader(files: .system, slotLimit: .seconds(3))
+    let stuck = try openStuckPhotos(ThumbnailLoader.maxConcurrentDecodes + 2, with: loader)
+    defer { for task in stuck { task.cancel() } }
+    let elsewhere = folder.appendingPathComponent("elsewhere")
+    try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+    let photo = elsewhere.appendingPathComponent("fine.jpg")
+    try writeJPEG(to: photo)
+    let loaded = expectation(description: "a photo in the new folder loads")
+    Task.detached {
+      await loader.cancelAll()
+      if await loader.load(for: photo) != nil { loaded.fulfill() }
+    }
+    wait(for: [loaded], timeout: 12)
+  }
+
+  /// Each grid tile looks its file up before it loads.
+  func testStuckLookupsLeaveOtherTilesLookingUp() throws {
+    let release = DispatchSemaphore(value: 0)
+    let count = DevelopedImageRevision.sourceStampLookupWidth + 1
+    defer { for _ in 0..<count { release.signal() } }
+    let tile = ThumbnailSource.local(
+      AssetRef(url: folder.appendingPathComponent("tile.dng")), source: nil)
+    for _ in 0..<count {
+      Task { @MainActor in
+        _ = await DevelopedImageRevision.shared.decodedKeyAsync(for: "stuck", source: tile) { _ in
+          await withCheckedContinuation { done in
+            DispatchQueue.global().async {
+              release.wait()
+              done.resume()
+            }
+          }
+          return nil
+        }
+      }
+    }
+    Thread.sleep(forTimeInterval: 0.5)
+    let found = expectation(description: "another tile finds its file")
+    Task { @MainActor in
+      let key = await DevelopedImageRevision.shared.decodedKeyAsync(for: "fine", source: tile) {
+        _ in "stamp"
+      }
+      if key != "fine" { found.fulfill() }
+    }
+    wait(for: [found], timeout: 10)
+  }
+
+  /// Offline, with the photo here and its stored thumbnail not.
+  func testAStoredThumbnailThatCannotArriveLeavesThePhotoItself() async throws {
+    let url = folder.appendingPathComponent("here.jpg")
+    try writeJPEG(to: url)
+    for download in [
+      { @Sendable (_: URL) async throws in throw CocoaError(.ubiquitousFileUnavailable) },
+      { @Sendable (_: URL) async throws in try await Task.sleep(for: .seconds(60)) },
+    ] {
+      let loader = ThumbnailLoader(
+        files: FileArrival(isHere: { $0 == url || $0.pathExtension == "xmp" }, download: download))
+      let loaded = expectation(description: "the thumbnail comes from the photo")
+      Task {
+        if await loader.load(for: url) != nil { loaded.fulfill() }
+      }
+      await fulfillment(of: [loaded], timeout: 10)
+      await ThumbnailDiskCache.shared.removeThumbnail(for: url)
+    }
+  }
+
   /// A photo still in the cloud holds no place while it downloads, and its
   /// thumbnail follows once it has arrived.
   func testAPhotoStillDownloadingHoldsNoPlaceAndLoadsOnceItArrives() async throws {

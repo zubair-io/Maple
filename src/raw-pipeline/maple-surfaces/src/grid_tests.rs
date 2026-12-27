@@ -394,3 +394,13 @@ fn a_short_list_of_previous_items_starts_the_rest_new() {
     assert_eq!(grid.stats().loaded, 1);
     assert_eq!(fill_requests(&mut grid).len(), 9);
 }
+
+#[test]
+fn a_new_listing_stays_below_the_header_it_was_drawn_under() {
+    let mut grid = grid(10);
+    grid.set_overscroll(-40.0);
+    let resting = instances(&grid)[0].rect;
+    let same: Vec<i32> = (0..10).collect();
+    grid.keep_items(0, 10, &same);
+    assert_eq!(instances(&grid)[0].rect, resting);
+}

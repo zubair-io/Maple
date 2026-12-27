@@ -38,6 +38,7 @@ impl GridModel {
         }
         self.stats = before.stats;
         self.scroll = before.scroll.clamp(0.0, self.layout.max_scroll(self.count));
+        self.overscroll = before.overscroll;
         self.shown_rows = 0..0;
         self.refresh();
     }

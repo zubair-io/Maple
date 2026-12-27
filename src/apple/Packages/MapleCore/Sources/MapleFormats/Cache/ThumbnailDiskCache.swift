@@ -57,6 +57,8 @@ public actor ThumbnailDiskCache {
     capacity: ThumbnailDiskCache.maxDataEntries)
   /// `dataMemCache` keys whose current bytes a caller has seen decode.
   private var decodableDataKeys: Set<String> = []
+  /// The last change to each photo's stored thumbnail still being made.
+  var lastWrites: [String: Task<Void, Never>] = [:]
   /// The source's change token each sourceless entry's bytes were fetched for.
   private var fetchedTokens = RecencyOrderedStore<String, String>(
     capacity: ThumbnailDiskCache.maxFetchedTokens)
@@ -116,14 +118,6 @@ public actor ThumbnailDiskCache {
     return c
   }()
 
-  // MARK: - Configure
-
-  /// Prepare the open folder's `.maple/thumbs/`.
-  public func configure(folderURL: URL) {
-    let thumbDir = folderURL.appendingPathComponent(".maple").appendingPathComponent("thumbs")
-    try? fm.createDirectory(at: thumbDir, withIntermediateDirectories: true)
-  }
-
   // MARK: - Read
 
   /// Return a CIImage thumbnail for the given asset URL, or nil if not cached.
@@ -132,7 +126,7 @@ public actor ThumbnailDiskCache {
     // 1. Memory
     if let img = memCache.touch(key) { return img }
     // 2. Disk
-    let fileURL = thumbFileURL(for: assetURL)
+    let fileURL = Self.thumbFileURL(for: assetURL)
     guard LocalDerivativeSourceStamp.isFresh(fileURL, for: assetURL),
       let data = readThumb(at: fileURL, legacyKey: cacheKey(for: assetURL)),
       let ci = CIImage(data: data)
@@ -198,23 +192,21 @@ public actor ThumbnailDiskCache {
     return CachedThumbnail(data: data, isKnownDecodable: isKnownDecodable, memoryKey: key)
   }
 
+  func remember(_ data: Data, forMemoryKey key: String, isKnownDecodable: Bool = false) {
+    rememberData(data, forMemoryKey: key)
+    if isKnownDecodable { decodableDataKeys.insert(key) }
+  }
+
+  func forget(memoryKey key: String) {
+    memCache.remove(key)
+    forgetData(forMemoryKey: key)
+    syncPeekCache.removeObject(forKey: key as NSString)
+  }
+
   /// Record that `hit`'s bytes decoded, unless the entry was replaced since.
   public func markDecodable(_ hit: CachedThumbnail) {
     guard dataMemCache.peek(hit.memoryKey) == hit.data else { return }
     decodableDataKeys.insert(hit.memoryKey)
-  }
-
-  /// Evict an unreadable URL-backed thumbnail so `ThumbnailLoader` can
-  /// rebuild the disposable derivative from the source image.
-  public func removeThumbnail(for assetURL: URL) {
-    let key = Self.memoryKey(for: assetURL)
-    memCache.remove(key)
-    forgetData(forMemoryKey: key)
-    syncPeekCache.removeObject(forKey: key as NSString)
-    LocalDerivativeSourceStamp.remove(thumbFileURL(for: assetURL))
-    MapleSidecarPaths.removeDerivative(
-      at: MapleSidecarPaths.thumbURL(for: assetURL),
-      legacy: MapleSidecarPaths.legacyThumbURL(for: assetURL), fileManager: fm)
   }
 
   /// Return AVIF bytes for an opaque stable key (e.g. an SMB content id or a
@@ -337,7 +329,7 @@ public actor ThumbnailDiskCache {
     let key = Self.memoryKey(for: assetURL)
     memCache.set(image, for: key)
 
-    let fileURL = thumbFileURL(for: assetURL, creatingDirectory: true)
+    let fileURL = Self.thumbFileURL(for: assetURL, creatingDirectory: true)
     let ctx = CIContext()
     guard let data = ThumbnailEncoder.encode(image, ctx: ctx) else { return }
     rememberData(data, forMemoryKey: key)
@@ -348,7 +340,7 @@ public actor ThumbnailDiskCache {
 
   // A bad encode keeps the plain stamp, so the next read's readability check still removes it.
   // True when the bytes were seen to decode, which spares the next read that check.
-  private static func stampWrite(_ data: Data, at fileURL: URL, for assetURL: URL) -> Bool {
+  static func stampWrite(_ data: Data, at fileURL: URL, for assetURL: URL) -> Bool {
     let isUsable = ThumbnailReadability.isUsable(data)
     if isUsable {
       LocalDerivativeSourceStamp.recordOwnWrite(fileURL, for: assetURL)
@@ -358,51 +350,12 @@ public actor ThumbnailDiskCache {
     return isUsable
   }
 
-  private static func stampWrite(_ data: Data, at fileURL: URL, sourceSignature: String) throws {
+  static func stampWrite(_ data: Data, at fileURL: URL, sourceSignature: String) throws {
     if ThumbnailReadability.isUsable(data) {
       try LocalDerivativeSourceStamp.recordOwnWrite(fileURL, sourceSignature: sourceSignature)
     } else {
       try LocalDerivativeSourceStamp.record(fileURL, sourceSignature: sourceSignature)
     }
-  }
-
-  /// Store pre-encoded AVIF bytes. Used by `ThumbnailLoader` which encodes
-  /// off-actor (avoids blocking the cache actor on the encode round-trip).
-  ///
-  /// Does NOT delegate to `storeThumbnailData(_:forKey:)` (#2763) — see
-  /// `thumbnailData(for:)`'s doc comment: the two write to different
-  /// directories.
-  public func storeThumbnailData(_ data: Data, for assetURL: URL) {
-    let key = Self.memoryKey(for: assetURL)
-    rememberData(data, forMemoryKey: key)
-    let fileURL = thumbFileURL(for: assetURL, creatingDirectory: true)
-    if (try? data.write(to: fileURL, options: .atomic)) != nil {
-      if Self.stampWrite(data, at: fileURL, for: assetURL) { decodableDataKeys.insert(key) }
-    }
-  }
-
-  /// A sidecar render may outlive an external XMP replacement. Publish only
-  /// under the signature captured before its source was read, never under a
-  /// newer signature sampled after pixels were produced.
-  public func storeThumbnailDataIfCurrent(
-    _ data: Data, for assetURL: URL, sourceSignature: String
-  ) -> Bool {
-    guard LocalDerivativeSourceStamp.matches(sourceSignature, for: assetURL) else { return false }
-    let key = Self.memoryKey(for: assetURL, sourceSignature: sourceSignature)
-    let fileURL = thumbFileURL(for: assetURL, creatingDirectory: true)
-    LocalDerivativeSourceStamp.remove(fileURL)
-    let persisted =
-      (try? data.write(to: fileURL, options: .atomic)) != nil
-      && LocalDerivativeSourceStamp.matches(sourceSignature, for: assetURL)
-      && (try? Self.stampWrite(data, at: fileURL, sourceSignature: sourceSignature)) != nil
-    if !persisted {
-      LocalDerivativeSourceStamp.remove(fileURL)
-      try? fm.removeItem(at: fileURL)
-    }
-    // Cache persistence is optional; a current render is still usable now.
-    guard LocalDerivativeSourceStamp.matches(sourceSignature, for: assetURL) else { return false }
-    rememberData(data, forMemoryKey: key)
-    return true
   }
 
   /// Store pre-encoded AVIF bytes under an opaque stable key. Sibling of the
@@ -447,10 +400,10 @@ public actor ThumbnailDiskCache {
 
   /// `<asset folder>/.maple/thumbs/<filename.ext>.avif`, the shared unhashed
   /// thumb name (#4793) in the asset's own folder (#5033).
-  private func thumbFileURL(for assetURL: URL, creatingDirectory: Bool = false) -> URL {
+  nonisolated static func thumbFileURL(for assetURL: URL, creatingDirectory: Bool = false) -> URL {
     let fileURL = MapleSidecarPaths.thumbURL(for: assetURL)
     if creatingDirectory {
-      try? fm.createDirectory(
+      try? FileManager.default.createDirectory(
         at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
     }
     return fileURL
@@ -488,7 +441,7 @@ public actor ThumbnailDiskCache {
     memoryKey(for: url, sourceSignature: LocalDerivativeSourceStamp.signature(for: url))
   }
 
-  private static func memoryKey(for url: URL, sourceSignature: String) -> String {
+  static func memoryKey(for url: URL, sourceSignature: String) -> String {
     MapleThumbCacheKey.sha256Prefix16(
       "path:" + url.standardizedFileURL.path + "|" + sourceSignature)
   }

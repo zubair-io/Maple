@@ -76,7 +76,7 @@ extension ThumbnailLoader {
     {
       await self.produceSourcelessThumbnail(
         source: source, ref: ref, key: key, coalescingKey: coalescingKey,
-        provider: provider, hint: hint, producerHoldsDecodeSlot: !waitsOnNetwork)
+        provider: provider, hint: hint)
     }
     return await awaitThumbnail(task)
   }
@@ -90,8 +90,7 @@ extension ThumbnailLoader {
 
   private nonisolated func produceSourcelessThumbnail(
     source: (any ImageSource)?, ref: ImageRef?, key: String, coalescingKey: String,
-    provider: (@Sendable () async throws -> Data)?, hint: String,
-    producerHoldsDecodeSlot: Bool
+    provider: (@Sendable () async throws -> Data)?, hint: String
   ) async -> Data? {
     let token = ref.flatMap { source?.thumbnailChangeToken(for: $0) }
     let removals = await ThumbnailDiskCache.shared.sourcelessRemovalCount(forKey: key)
@@ -111,18 +110,13 @@ extension ThumbnailLoader {
     // Fallback: read the original and render it here. Only worth starting
     // while a cell still wants this thumbnail, and never for an original
     // that already failed to render.
-    guard let provider, await fallbackIsWanted(key: key, coalescingKey: coalescingKey) else {
-      return nil
-    }
-    var slot: BoundedAsyncSemaphore.Lease?
-    if !producerHoldsDecodeSlot {
-      slot = await tradeFetchSlotForDecodeSlot(coalescingKey: coalescingKey)
-      guard slot != nil else { return nil }
-    }
+    guard let provider, await fallbackIsWanted(key: key, coalescingKey: coalescingKey),
+      let place = await tradeSlotForOriginalSlot(coalescingKey: coalescingKey)
+    else { return nil }
     let rendered = await renderFallback(
       provider: provider, hint: hint, key: key, source: source, ref: ref, token: token,
       removals: removals)
-    await slot?.end()
+    await place.end()
     return rendered
   }
 
@@ -140,33 +134,43 @@ extension ThumbnailLoader {
     !unrenderableSourcelessKeys.contains(key) && waiterCount(forKey: coalescingKey) > 0
   }
 
-  /// A fetch slot is for the small request to the source: a producer that
+  /// The producer's slot is for the small request to the source: one that
   /// moves on to reading the original hands it to the next queued tile, and
-  /// waits for its decode slot inactive, so a cell that scrolls away cancels it.
-  /// A download can take minutes, so that slot too goes back after `slotLimit`.
-  private func tradeFetchSlotForDecodeSlot(
+  /// waits for its place inactive, so a cell that scrolls away cancels it.
+  private func tradeSlotForOriginalSlot(
     coalescingKey: String
   ) async -> BoundedAsyncSemaphore.Lease? {
     let producer = Self.producerID
     if let producer {
       setProducerActive(producer, false)
-      await giveBackSlot(producer, gate: Self.producerGate)
+      await giveBackSlot(producer)
     }
-    guard let slot = try? await decodeSlots.lease(limit: slotLimit) else { return nil }
+    let place = try? await originalSlots.lease(
+      limit: longWorkLimit,
+      onExpiry: { [weak self] in if let producer { await self?.markOverdue(producer) } })
+    guard let place else { return nil }
     guard !Task.isCancelled, waiterCount(forKey: coalescingKey) > 0 else {
-      await slot.end()
+      await place.end()
       return nil
     }
     if let producer { setProducerActive(producer, true) }
-    return slot
+    return place
   }
 
   private nonisolated func renderFallback(
     provider: @Sendable () async throws -> Data, hint: String, key: String,
     source: (any ImageSource)?, ref: ImageRef?, token: String?, removals: Int
   ) async -> Data? {
-    guard let bytes = try? await provider(), !Task.isCancelled else { return nil }
-    guard let encoded = Self.fallbackThumbnails(from: bytes, hint: hint) else {
+    guard let bytes = try? await provider(), !Task.isCancelled,
+      let slot = try? await decodeSlots.lease(limit: slotLimit)
+    else { return nil }
+    let rendered = try? await BlockingWork.run(qos: .utility) {
+      Self.fallbackThumbnails(from: bytes, hint: hint)
+    }
+    await slot.end()
+    guard let encoded = rendered else {
+      // One that was cancelled says nothing about the original.
+      guard !Task.isCancelled else { return nil }
       await markUnrenderable(key)
       return nil
     }

@@ -69,7 +69,7 @@ extension ThumbnailLoader {
     let producer = Self.producerID
     if let producer {
       setProducerActive(producer, false)
-      await giveBackSlot(producer, gate: Self.producerGate)
+      await giveBackSlot(producer)
       // An active producer is never cancelled when its last consumer leaves, so that is only recorded.
       guard !abandonedProducers.contains(producer) else {
         stopJoining(producer)
@@ -78,9 +78,11 @@ extension ThumbnailLoader {
     }
     let isInteractive = priority == .interactive
     let lane = isInteractive ? interactiveDevelopLane : gridDevelopLane
-    try await lane.acquire()
+    let place = try await lane.lease(
+      limit: longWorkLimit,
+      onExpiry: { [weak self] in if let producer { await self?.markOverdue(producer) } })
     guard !Task.isCancelled else {
-      await lane.release()
+      await place.end()
       throw CancellationError()
     }
     if let producer { setProducerActive(producer, true) }
@@ -91,33 +93,21 @@ extension ThumbnailLoader {
     } catch {
       outcome = .failure(error)
     }
-    await lane.release()
+    await place.end()
     return try outcome.get()
-  }
-
-  func giveBackSlot(_ producer: UUID, gate: ProducerGate) async {
-    guard slotlessProducers.insert(producer).inserted else { return }
-    await slots(for: gate).release()
   }
 
   private func retakeSlot(
     _ producer: UUID, gate: ProducerGate, priority: BoundedAsyncSemaphore.Priority
   ) async throws {
-    guard slotlessProducers.contains(producer) else { return }
+    guard heldSlots[producer] == nil else { return }
     guard !abandonedProducers.contains(producer) else {
       stopJoining(producer)
       throw CancellationError()
     }
     setProducerActive(producer, false)
-    let slots = slots(for: gate)
-    try await slots.acquire(priority: priority)
-    guard !Task.isCancelled else {
-      await slots.release()
-      throw CancellationError()
-    }
-    slotlessProducers.remove(producer)
+    try await takeSlot(for: producer, gate: gate, priority: priority)
     setProducerActive(producer, true)
-    limitSlot(of: producer, gate: gate)
   }
 }
 

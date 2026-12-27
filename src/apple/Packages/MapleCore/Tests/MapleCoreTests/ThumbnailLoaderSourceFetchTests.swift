@@ -145,7 +145,7 @@ final class ThumbnailLoaderSourceFetchTests: XCTestCase {
     defer { removeSourcelessThumbCacheFile(forKey: stableID) }
     let source = EmptySource()
     let loader = ThumbnailLoader()
-    for _ in 0..<ThumbnailLoader.maxConcurrentDecodes { try await loader.acquireDecodeSlot() }
+    for _ in 0..<ThumbnailLoader.maxConcurrentDecodes { try await loader.originalSlots.acquire() }
 
     let cell = Task { await loader.load(for: asset, from: source) }
     let deadline = ContinuousClock.now + .seconds(5)
@@ -155,12 +155,13 @@ final class ThumbnailLoaderSourceFetchTests: XCTestCase {
     try? await Task.sleep(for: .milliseconds(50))
     cell.cancel()
     try? await Task.sleep(for: .milliseconds(50))
-    for _ in 0..<ThumbnailLoader.maxConcurrentDecodes { await loader.releaseDecodeSlot() }
+    for _ in 0..<ThumbnailLoader.maxConcurrentDecodes { await loader.originalSlots.release() }
     _ = await cell.value
 
     let count = await downloads.count
     XCTAssertEqual(
-      count, 0, "a cell that scrolled away while the decode gate was full gets no RAW download")
+      count, 0,
+      "a cell that scrolled away while every place for originals was taken gets no RAW download")
   }
 
   func testAnUnreachableSourceDoesNotReadTheOriginal() async {

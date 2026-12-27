@@ -152,4 +152,9 @@ final class ThumbnailRetryTests: XCTestCase {
     func rawBytes(for ref: ImageRef) async throws -> Data { throw CancellationError() }
     func writeXMP(_ sidecar: Sidecar, for ref: ImageRef) async throws {}
   }
+
+  func testAFileThatHasNoThumbnailIsAskedForOnce() {
+    let audio = AssetRef(url: URL(fileURLWithPath: "/photos/memo.MP3"))
+    XCTAssertTrue(Array(ThumbnailRetry.schedule(for: audio, from: nil).prefix(1)).isEmpty)
+  }
 }

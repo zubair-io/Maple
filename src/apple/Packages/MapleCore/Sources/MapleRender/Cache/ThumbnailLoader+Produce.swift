@@ -10,18 +10,27 @@ extension ThumbnailLoader {
   }
 
   /// Waits for the files a thumbnail is made from that a cloud provider still
-  /// has: the stored thumbnail when it is there, as it is far smaller, else
-  /// the original and its edits.
+  /// has: none when the photo and its edits are here, else the stored thumbnail
+  /// when there is one, as it is far smaller, else the photo and its edits.
   nonisolated func fetchFiles(forThumbnailOf assetURL: URL, scope: URL) async throws {
     let accessing = scope.startAccessingSecurityScopedResource()
     defer { if accessing { scope.stopAccessingSecurityScopedResource() } }
     let files = files
     let stored = ThumbnailDiskCache.cloudFiles(of: assetURL)
-    if try await FileReads.run(assetURL, { !stored.allSatisfy(files.isHere) }) {
-      try await files.wait(for: stored)
+    let originals = [SidecarPath.sidecarURL(for: assetURL), assetURL]
+    let isHere = try await FileReads.run(assetURL) {
+      (originals: originals.allSatisfy(files.isHere), stored: stored.allSatisfy(files.isHere))
+    }
+    guard !isHere.originals else { return }
+    if !isHere.stored {
+      do {
+        try await files.wait(for: stored)
+      } catch {
+        try Task.checkCancellation()
+      }
       if await Self.decodableCachedThumbnail(for: assetURL) != nil { return }
     }
-    try await files.wait(for: [SidecarPath.sidecarURL(for: assetURL), assetURL])
+    try await files.wait(for: originals)
   }
 
   /// The produce path behind the URL-keyed `load`: asset-relative
@@ -122,8 +131,10 @@ extension ThumbnailLoader {
           else { return nil }
           if let preview = rendered.sibling {
             Self.storeSiblingLater(preview, scope: scope) { data in
-              _ = DisplayPreviewStore.shared.store(
-                data, assetURL: assetURL, sourceSignature: sourceSignature, keepFresh: true)
+              _ = try? await FileReads.run(assetURL, qos: .utility) {
+                DisplayPreviewStore.shared.store(
+                  data, assetURL: assetURL, sourceSignature: sourceSignature, keepFresh: true)
+              }
             }
           }
           return rendered.data

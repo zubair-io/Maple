@@ -38,7 +38,7 @@ extension ThumbnailLoader {
       let result = await Self.$producerID.withValue(producerID) {
         await Self.$producerGate.withValue(gate) { await operation() }
       }
-      await self.endActiveProducer(producerID, key: key, gate: gate)
+      await self.endActiveProducer(producerID, key: key)
       return result
     }
     taskProducerIDs[task] = producerID
@@ -52,28 +52,45 @@ extension ThumbnailLoader {
     _ id: UUID, gate: ProducerGate, slotPriority: BoundedAsyncSemaphore.Priority,
     rankKey: String?
   ) async throws {
-    try await slots(for: gate).acquire(priority: slotPriority, rankKey: rankKey)
+    try await takeSlot(for: id, gate: gate, priority: slotPriority, rankKey: rankKey)
+    activeProducers.insert(id)
+  }
+
+  /// Past `slotLimit` the slot goes to the next photo: a read that never
+  /// returns must not stop the ones queued behind it.
+  func takeSlot(
+    for id: UUID, gate: ProducerGate, priority: BoundedAsyncSemaphore.Priority,
+    rankKey: String? = nil
+  ) async throws {
+    let slot = try await slots(for: gate).lease(
+      priority: priority, rankKey: rankKey, limit: slotLimit,
+      onExpiry: { [weak self] in await self?.slotExpired(of: id) })
     guard !Task.isCancelled else {
-      await slots(for: gate).release()
+      await slot.end()
       throw CancellationError()
     }
-    activeProducers.insert(id)
-    limitSlot(of: id, gate: gate)
+    heldSlots[id] = slot
   }
 
-  /// Takes the slot back from a producer that still has it after `slotLimit`:
-  /// a read that never returns must not stop the photos queued behind it.
-  func limitSlot(of id: UUID, gate: ProducerGate) {
-    let limit = slotLimit
-    Task.detached(priority: .utility) { [weak self] in
-      try? await Task.sleep(for: limit)
-      await self?.expireSlot(of: id, gate: gate)
-    }
+  func giveBackSlot(_ id: UUID) async {
+    await heldSlots.removeValue(forKey: id)?.end()
   }
 
-  private func expireSlot(of id: UUID, gate: ProducerGate) async {
-    guard activeProducers.contains(id) else { return }
-    await giveBackSlot(id, gate: gate)
+  private func slotExpired(of id: UUID) {
+    if heldSlots[id]?.isOver == true { heldSlots[id] = nil }
+    markOverdue(id)
+  }
+
+  /// `id` has taken longer than its work should.
+  func markOverdue(_ id: UUID) {
+    guard let task = taskProducerIDs.first(where: { $0.value == id })?.key else { return }
+    overdueProducers.insert(id)
+    if thumbnailWaiters[task] == nil { giveUp(task, id) }
+  }
+
+  private func giveUp(_ task: Task<Data?, Never>, _ id: UUID) {
+    stopJoining(id)
+    task.cancel()
   }
 
   /// Number of callers currently waiting on `key`'s producer: whether a
@@ -96,17 +113,16 @@ extension ThumbnailLoader {
   private func cleanupLocalProducer(_ id: UUID, key: String) {
     activeProducers.remove(id)
     abandonedProducers.remove(id)
-    slotlessProducers.remove(id)
+    overdueProducers.remove(id)
     if let task = inFlight[key], taskProducerIDs[task] == id {
       inFlight.removeValue(forKey: key)
     }
     taskProducerIDs = taskProducerIDs.filter { $0.value != id }
   }
 
-  private func endActiveProducer(_ id: UUID, key: String, gate: ProducerGate) async {
-    let holdsSlot = !slotlessProducers.contains(id)
+  private func endActiveProducer(_ id: UUID, key: String) async {
     cleanupLocalProducer(id, key: key)
-    if holdsSlot { await slots(for: gate).release() }
+    await giveBackSlot(id)
   }
 
   private func isProducerActive(_ task: Task<Data?, Never>) -> Bool {
@@ -122,6 +138,7 @@ extension ThumbnailLoader {
     if !isProducerActive(task) {
       task.cancel()
     } else if let producer = taskProducerIDs[task] {
+      guard !overdueProducers.contains(producer) else { return giveUp(task, producer) }
       abandonedProducers.insert(producer)
     }
   }
