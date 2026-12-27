@@ -77,6 +77,7 @@ ProTokensAccentTests host talks to a host service (keychain, FileProvider, netwo
 RawCameraSupportTests fixture needs the gitignored RAW fixtures (skip-passes without them; the gate rejects skips)
 RawDecodeCancellationTests slow render or decode workload that costs minutes on the runner
 RawImageCacheConcurrencyTests slow render or decode workload that costs minutes on the runner
+RawThumbnailPictureTests fixture needs the gitignored RAW fixtures (skip-passes without them; the gate rejects skips)
 RefineDecodeQualityTests fixture needs the gitignored RAW fixtures (skip-passes without them; the gate rejects skips)
 RelocateParityTests slow render or decode workload that costs minutes on the runner
 RenderActorSchedulerTests slow render or decode workload that costs minutes on the runner

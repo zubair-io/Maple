@@ -19,7 +19,7 @@ final class ThumbnailLoaderSourceFetchTests: XCTestCase {
     }
 
     func releaseAll() {
-      waiting.forEach { $0.resume() }
+      for waiter in waiting { waiter.resume() }
       waiting.removeAll()
     }
   }
@@ -92,7 +92,7 @@ final class ThumbnailLoaderSourceFetchTests: XCTestCase {
     let assets = (0..<fetchCount).map { _ in
       makeAsset(bytesProvider: { throw URLError(.notConnectedToInternet) })
     }
-    defer { assets.forEach { removeSourcelessThumbCacheFile(forKey: $0.1) } }
+    defer { for (_, key) in assets { removeSourcelessThumbCacheFile(forKey: key) } }
 
     let cells = assets.map { asset in Task { await loader.load(for: asset.0, from: source) } }
     let deadline = ContinuousClock.now + .seconds(5)
@@ -115,7 +115,7 @@ final class ThumbnailLoaderSourceFetchTests: XCTestCase {
     let assets = (0..<fetchCount).map { _ in
       makeAsset(bytesProvider: { throw URLError(.notConnectedToInternet) })
     }
-    defer { assets.forEach { removeSourcelessThumbCacheFile(forKey: $0.1) } }
+    defer { for (_, key) in assets { removeSourcelessThumbCacheFile(forKey: key) } }
 
     let cells = assets.map { asset in Task { await loader.load(for: asset.0, from: source) } }
     let deadline = ContinuousClock.now + .seconds(5)
@@ -125,7 +125,8 @@ final class ThumbnailLoaderSourceFetchTests: XCTestCase {
     }
     try? await Task.sleep(for: .milliseconds(100))
     let started = await source.probe.started
-    XCTAssertEqual(started, ThumbnailLoader.maxConcurrentDecodes, "Photos and SMB keep the decode cap")
+    XCTAssertEqual(
+      started, ThumbnailLoader.maxConcurrentDecodes, "Photos and SMB keep the decode cap")
 
     while await source.probe.started < fetchCount {
       await source.probe.releaseAll()
@@ -158,7 +159,8 @@ final class ThumbnailLoaderSourceFetchTests: XCTestCase {
     _ = await cell.value
 
     let count = await downloads.count
-    XCTAssertEqual(count, 0, "a cell that scrolled away while the decode gate was full gets no RAW download")
+    XCTAssertEqual(
+      count, 0, "a cell that scrolled away while the decode gate was full gets no RAW download")
   }
 
   func testAnUnreachableSourceDoesNotReadTheOriginal() async {
@@ -190,6 +192,32 @@ final class ThumbnailLoaderSourceFetchTests: XCTestCase {
     let count = await downloads.count
     XCTAssertEqual(
       count, 1, "a source that answered it has no thumbnail still gets the local fallback")
+  }
+
+  /// A server that has no thumbnails sends each tile to the original, which
+  /// can take minutes; photos on this device must not wait for that.
+  func testOriginalsThatNeverArriveGiveTheirPlacesToOtherPhotos() async throws {
+    let loader = ThumbnailLoader(files: .system, slotLimit: .milliseconds(100))
+    let downloads = DownloadCounter()
+    let stuck = (0..<ThumbnailLoader.maxConcurrentDecodes).map { _ in
+      makeAsset(bytesProvider: {
+        await downloads.record()
+        try await Task.sleep(for: .seconds(60))
+        throw URLError(.timedOut)
+      }).0
+    }
+    let loads = stuck.map { asset in Task { await loader.load(for: asset, from: EmptySource()) } }
+    defer { for load in loads { load.cancel() } }
+    while await downloads.count < stuck.count { try await Task.sleep(for: .milliseconds(5)) }
+
+    let other = expectation(description: "another photo gets a place")
+    let waiting = Task {
+      try await loader.acquireDecodeSlot()
+      other.fulfill()
+      await loader.releaseDecodeSlot()
+    }
+    await fulfillment(of: [other], timeout: 3)
+    waiting.cancel()
   }
 
   func testTransientClassification() {

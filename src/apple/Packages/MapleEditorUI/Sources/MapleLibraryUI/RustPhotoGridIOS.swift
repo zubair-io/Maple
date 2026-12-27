@@ -192,7 +192,7 @@
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) {
       follow()
-      feeder.tick()
+      feeder.scrolled()
     }
 
     @objc private func tick(_ link: CADisplayLink) {

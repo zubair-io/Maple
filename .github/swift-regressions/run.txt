@@ -370,6 +370,8 @@ ThumbnailLoaderSlotPriorityTests
 ThumbnailLoaderDevelopLaneTests
 ThumbnailLoaderAbandonedDevelopTests
 ThumbnailRetryTests
+ThumbnailStuckFileTests
+QuickImageTests
 
 AgentHTTPIntegrationTests
 AgentExportTests # default JPEG export, originals, revision races and cancellation

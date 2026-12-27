@@ -77,7 +77,10 @@ unsafe fn create(
         width: 1,
         height: 1,
         present_mode: wgpu::PresentMode::Fifo,
-        desired_maximum_frame_latency: 1,
+        // Three drawables. With two, one on screen and one queued, asking for
+        // the next blocks the main thread until the display lets one go,
+        // which on a 120 Hz phone missed almost every refresh while scrolling.
+        desired_maximum_frame_latency: 2,
         alpha_mode: wgpu::CompositeAlphaMode::Opaque,
         view_formats: vec![],
     };

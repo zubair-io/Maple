@@ -36,9 +36,14 @@ final class RustGridLoads {
     }
   }
 
+  private struct LoadedFile: Sendable {
+    let url: URL
+    let state: String
+  }
+
   private enum Event {
     case standIn([UInt8])
-    case final([UInt8])
+    case final([UInt8], LoadedFile?)
     case waiting
     case unavailable
   }
@@ -52,6 +57,8 @@ final class RustGridLoads {
   private let pause: @Sendable (Duration) async throws -> Void
   private var loads: [Int: Load] = [:]
   private var events: [(load: Load, event: Event)] = []
+  /// The files behind finished tiles, as they were when read.
+  private var loadedFiles: [Int: LoadedFile] = [:]
   /// Told how long each photo took from being asked for.
   var onTile: (CFTimeInterval) -> Void = { _ in }
 
@@ -74,6 +81,7 @@ final class RustGridLoads {
   func startPhoto(_ index: Int, source: ThumbnailSource, side: Int) {
     let load = begin(index)
     load.task = Task { [weak self, fetch, pause] in
+      var file: LoadedFile?
       let rgba = await ThumbnailRetry.load(
         delays: ThumbnailRetry.schedule(for: source), sleep: pause,
         onEmpty: { count in
@@ -81,6 +89,8 @@ final class RustGridLoads {
           self?.report(looksUnavailable ? .unavailable : .waiting, for: load)
         }
       ) { () async -> [UInt8]? in
+        // Before the read, so a change during it is not missed.
+        file = await Self.file(of: source)
         let data = await fetch(source) { [weak self] standIn in
           guard let rgba = await Self.tile(from: standIn, side: side) else { return }
           await self?.report(.standIn(rgba), for: load)
@@ -88,7 +98,7 @@ final class RustGridLoads {
         guard !Task.isCancelled, let data else { return nil }
         return await Self.tile(from: data, side: side)
       }
-      if let rgba { self?.report(.final(rgba), for: load) }
+      if let rgba { self?.report(.final(rgba, file), for: load) }
     }
   }
 
@@ -97,17 +107,19 @@ final class RustGridLoads {
     let load = begin(index)
     load.task = Task { [weak self] in
       let rgba = await RustGridFolderTile.rgba(for: url, side: side, colorScheme: colorScheme)
-      self?.report(rgba.map(Event.final) ?? .unavailable, for: load)
+      self?.report(rgba.map { .final($0, nil) } ?? .unavailable, for: load)
     }
   }
 
   func stop(_ index: Int) {
+    loadedFiles[index] = nil
     loads.removeValue(forKey: index)?.stop()
   }
 
   func stopAll() {
     for load in loads.values { load.stop() }
     loads = [:]
+    loadedFiles = [:]
     events = []
   }
 
@@ -121,6 +133,20 @@ final class RustGridLoads {
     }
     for load in loads.values { load.stop() }
     loads = moved
+    let files = previous.enumerated().compactMap { new, old in
+      old.flatMap { loadedFiles[$0] }.map { (new, $0) }
+    }
+    loadedFiles = Dictionary(uniqueKeysWithValues: files)
+  }
+
+  /// The finished tiles whose photo or edits are no longer what was read.
+  func changedSinceLoaded() async -> Set<Int> {
+    let files = loadedFiles
+    guard let folder = files.values.first?.url else { return [] }
+    let changed = try? await FileReads.run(folder, qos: .utility) {
+      files.filter { FileState.of($0.value.url) != $0.value.state }.map(\.key)
+    }
+    return Set(changed ?? [])
   }
 
   /// Hands `grid` what has arrived, as far as the frame's time allows.
@@ -144,8 +170,9 @@ final class RustGridLoads {
       case .standIn(let rgba):
         if grid.deliverPreview(index, rgba: rgba) { standInsShown += 1 }
         LaunchTimeline.shared.mark(.firstThumbnail)
-      case .final(let rgba):
+      case .final(let rgba, let file):
         grid.deliver(index, rgba: rgba)
+        loadedFiles[index] = file
         LaunchTimeline.shared.mark(.firstThumbnail)
         loads[index] = nil
         onTile(CACurrentMediaTime() - load.started)
@@ -167,6 +194,11 @@ final class RustGridLoads {
     // A stand-in that has not been drawn yet is no longer needed.
     if case .final = event { events.removeAll { $0.load === load } }
     events.append((load, event))
+  }
+
+  private nonisolated static func file(of source: ThumbnailSource) async -> LoadedFile? {
+    guard let url = source.localAssetURL else { return nil }
+    return try? await FileReads.run(url) { LoadedFile(url: url, state: FileState.of(url)) }
   }
 
   private nonisolated static func tile(from data: Data, side: Int) async -> [UInt8]? {

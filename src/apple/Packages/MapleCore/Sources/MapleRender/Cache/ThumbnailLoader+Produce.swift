@@ -97,11 +97,15 @@ extension ThumbnailLoader {
       }
     } else {
       do {
+        // Without edits the stored preview is not needed, and it may still be
+        // in the cloud when the photo is here.
         let read = try await FileReads.run(assetURL) {
-          (
-            hasSidecar: Self.hasRawSidecar(at: assetURL),
-            hasPreview: Self.freshDisplayPreviewData(
-              previewURL: MapleSidecarPaths.previewURL(for: assetURL), assetURL: assetURL) != nil
+          let hasSidecar = Self.hasRawSidecar(at: assetURL)
+          return (
+            hasSidecar: hasSidecar,
+            hasPreview: hasSidecar
+              && Self.freshDisplayPreviewData(
+                previewURL: MapleSidecarPaths.previewURL(for: assetURL), assetURL: assetURL) != nil
           )
         }
         if read.hasSidecar,
