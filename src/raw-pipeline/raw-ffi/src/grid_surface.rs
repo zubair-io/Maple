@@ -6,7 +6,7 @@
 //! shares the process GPU device with the editor but keeps its own surface.
 
 use std::ffi::c_void;
-use std::time::{Duration, Instant};
+use std::time::Instant;
 
 use maple_surfaces::atlas::{AtlasShape, Slot};
 use maple_surfaces::grid::{slots_needed, GridModel, TileInstance};
@@ -14,6 +14,7 @@ use maple_surfaces::layout::Spacing;
 use maple_surfaces::render::GridRenderer;
 use maple_surfaces::theme::GridColours;
 
+use crate::drawable_backlog::DrawableBacklog;
 use crate::error::{catch_panic, catch_panic_rc, set_last_error};
 use crate::gpu_live::{shared_device, SharedDevice};
 
@@ -21,29 +22,6 @@ use crate::gpu_live::{shared_device, SharedDevice};
 const CELL: u32 = 320;
 const MIN_LAYERS: u32 = 3;
 const MAX_ATLAS_SIDE: u32 = 4096;
-
-/// Longest wait for a drawable that still counts as one being free: a quarter
-/// of a 120 Hz refresh.
-const FREE_DRAWABLE_WAIT: Duration = Duration::from_millis(2);
-
-/// Lets the display catch up when every drawable is taken. Without it, one
-/// late frame fills the queue and each frame after it waits a whole refresh on
-/// the main thread; leaving one refresh out frees a drawable for the rest.
-#[derive(Default)]
-struct DrawableBacklog {
-    is_full: bool,
-}
-
-impl DrawableBacklog {
-    fn waited(&mut self, wait: Duration) {
-        self.is_full = wait > FREE_DRAWABLE_WAIT;
-    }
-
-    /// Whether to leave this refresh out; never two in a row.
-    fn takes_a_break(&mut self) -> bool {
-        std::mem::take(&mut self.is_full)
-    }
-}
 
 pub struct MapleGrid {
     surface: wgpu::Surface<'static>,
@@ -550,28 +528,4 @@ pub unsafe extern "C" fn maple_grid_render(grid: *mut MapleGrid) -> i32 {
             -1
         }
     })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_full_queue_leaves_one_refresh_out() {
-        let mut backlog = DrawableBacklog::default();
-        assert!(!backlog.takes_a_break());
-        backlog.waited(Duration::from_millis(8));
-        assert!(backlog.takes_a_break());
-        assert!(!backlog.takes_a_break());
-    }
-
-    #[test]
-    fn a_free_drawable_leaves_none_out() {
-        let mut backlog = DrawableBacklog::default();
-        backlog.waited(Duration::from_micros(300));
-        assert!(!backlog.takes_a_break());
-        backlog.waited(Duration::from_millis(8));
-        backlog.waited(Duration::from_micros(300));
-        assert!(!backlog.takes_a_break());
-    }
 }
