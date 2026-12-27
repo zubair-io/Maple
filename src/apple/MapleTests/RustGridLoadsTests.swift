@@ -185,6 +185,7 @@ final class RustGridLoadsTests: XCTestCase {
     let photos = try Photos()
     let (feeder, loads) = makeGrid(photos, showing: urls.map { AssetRef(url: $0) })
     await run(feeder, "all photos") { loads.count == 0 && photos.asked.count == 6 }
+    XCTAssertEqual(feeder.grid?.select(2), 2)
 
     try Data([1, 2]).write(to: urls[2])
     try Data([3]).write(to: urls[4].deletingPathExtension().appendingPathExtension("xmp"))
@@ -192,6 +193,8 @@ final class RustGridLoadsTests: XCTestCase {
       folders: [], photos: urls.map { AssetRef(url: $0) }, source: nil, selectedID: nil)
     await run(feeder, "the changed photos") { loads.count == 0 && photos.asked.count == 8 }
     XCTAssertEqual(Set(photos.asked.suffix(2)), ["2.dng", "4.dng"])
+    XCTAssertEqual(
+      feeder.grid?.moveSelection(columns: 0, rows: 0), 2, "the changed photo stays selected")
   }
 
   /// A second frame in a refresh has no drawable to go to and holds up the

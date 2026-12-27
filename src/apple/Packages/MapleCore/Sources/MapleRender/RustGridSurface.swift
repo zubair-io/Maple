@@ -136,6 +136,12 @@ public final class RustGridSurface {
     maple_grid_fail(handle, UInt32(index))
   }
 
+  /// Drops the tile of a photo that changed and asks for it again. Stop a
+  /// load that was started for it.
+  public func reload(_ index: Int) {
+    maple_grid_reload(handle, UInt32(index))
+  }
+
   /// Selects the tile under a viewport point (points); returns its index.
   public func click(at point: CGPoint) -> Int? {
     let id = maple_grid_click(handle, Float(point.x), Float(point.y))

@@ -470,6 +470,16 @@ pub unsafe extern "C" fn maple_grid_fail(grid: *mut MapleGrid, id: u32) {
     with_grid("grid_fail", grid, (), |grid| grid.model.fail(id));
 }
 
+/// The photo behind `id` changed: its tile is dropped and asked for again.
+/// The host stops a load it had started for it.
+///
+/// # Safety
+/// `grid` is null or a live grid.
+#[no_mangle]
+pub unsafe extern "C" fn maple_grid_reload(grid: *mut MapleGrid, id: u32) {
+    with_grid("grid_reload", grid, (), |grid| grid.model.reload(id));
+}
+
 /// Selects the tile under a viewport point (points); returns it or -1.
 ///
 /// # Safety

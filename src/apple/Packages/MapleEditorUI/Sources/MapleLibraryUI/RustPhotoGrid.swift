@@ -188,7 +188,10 @@ final class RustGridFeeder {
     check = Task { [weak self, loads] in
       let changed = await loads.changedSinceLoaded()
       guard !Task.isCancelled, !changed.isEmpty, let self else { return }
-      self.keep(previous: self.keys.indices.map { changed.contains($0) ? nil : $0 })
+      for index in changed {
+        self.loads.stop(index)
+        self.grid?.reload(index)
+      }
     }
   }
 
