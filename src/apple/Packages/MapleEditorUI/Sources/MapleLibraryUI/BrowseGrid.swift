@@ -491,9 +491,11 @@ public struct BrowseGrid: View {
       hostSlots.headerFolder(in: vm) == nil
       ? nil
       : AnyView(
-        hostSlots.header(in: vm, keptWhileSelecting: true)
-          .padding(.top, 8)
-          .padding(.horizontal, header?.style.margin ?? 8))
+        VStack(alignment: .leading, spacing: 0) {
+          hostSlots.header(in: vm, keptWhileSelecting: true)
+        }
+        .padding(.top, 8)
+        .padding(.horizontal, header?.style.margin ?? 8))
     #if os(macOS)
       return RustPhotoGrid(
         folders: folders,
