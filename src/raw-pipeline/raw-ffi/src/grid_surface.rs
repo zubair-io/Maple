@@ -6,6 +6,7 @@
 //! shares the process GPU device with the editor but keeps its own surface.
 
 use std::ffi::c_void;
+use std::time::{Duration, Instant};
 
 use maple_surfaces::atlas::{AtlasShape, Slot};
 use maple_surfaces::grid::{slots_needed, GridModel, TileInstance};
@@ -21,6 +22,29 @@ const CELL: u32 = 320;
 const MIN_LAYERS: u32 = 3;
 const MAX_ATLAS_SIDE: u32 = 4096;
 
+/// Longest wait for a drawable that still counts as one being free: a quarter
+/// of a 120 Hz refresh.
+const FREE_DRAWABLE_WAIT: Duration = Duration::from_millis(2);
+
+/// Lets the display catch up when every drawable is taken. Without it, one
+/// late frame fills the queue and each frame after it waits a whole refresh on
+/// the main thread; leaving one refresh out frees a drawable for the rest.
+#[derive(Default)]
+struct DrawableBacklog {
+    is_full: bool,
+}
+
+impl DrawableBacklog {
+    fn waited(&mut self, wait: Duration) {
+        self.is_full = wait > FREE_DRAWABLE_WAIT;
+    }
+
+    /// Whether to leave this refresh out; never two in a row.
+    fn takes_a_break(&mut self) -> bool {
+        std::mem::take(&mut self.is_full)
+    }
+}
+
 pub struct MapleGrid {
     surface: wgpu::Surface<'static>,
     device: std::sync::Arc<wgpu::Device>,
@@ -31,6 +55,7 @@ pub struct MapleGrid {
     tiles: Vec<TileInstance>,
     /// The last frame could not be drawn; draw again even if nothing changed.
     redraw: bool,
+    backlog: DrawableBacklog,
 }
 
 fn atlas_shape(adapter: &wgpu::Adapter, screen_width: f32, screen_height: f32) -> AtlasShape {
@@ -96,6 +121,7 @@ unsafe fn create(
         model: GridModel::new(shape),
         tiles: Vec::new(),
         redraw: false,
+        backlog: DrawableBacklog::default(),
     })
 }
 
@@ -116,12 +142,17 @@ impl MapleGrid {
         if !dirty && !self.redraw {
             return Ok(false);
         }
+        if self.backlog.takes_a_break() {
+            self.redraw = true;
+            return Ok(false);
+        }
         let drawn = self.draw();
         self.redraw = drawn.is_err();
         drawn.map(|()| true)
     }
 
     fn draw(&mut self) -> Result<(), String> {
+        let asked = Instant::now();
         let frame = match self.surface.get_current_texture() {
             Ok(frame) => frame,
             Err(wgpu::SurfaceError::Lost | wgpu::SurfaceError::Outdated) => {
@@ -132,6 +163,7 @@ impl MapleGrid {
             }
             Err(error) => return Err(format!("grid frame: {error}")),
         };
+        self.backlog.waited(asked.elapsed());
         let view = frame
             .texture
             .create_view(&wgpu::TextureViewDescriptor::default());
@@ -518,4 +550,28 @@ pub unsafe extern "C" fn maple_grid_render(grid: *mut MapleGrid) -> i32 {
             -1
         }
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_full_queue_leaves_one_refresh_out() {
+        let mut backlog = DrawableBacklog::default();
+        assert!(!backlog.takes_a_break());
+        backlog.waited(Duration::from_millis(8));
+        assert!(backlog.takes_a_break());
+        assert!(!backlog.takes_a_break());
+    }
+
+    #[test]
+    fn a_free_drawable_leaves_none_out() {
+        let mut backlog = DrawableBacklog::default();
+        backlog.waited(Duration::from_micros(300));
+        assert!(!backlog.takes_a_break());
+        backlog.waited(Duration::from_millis(8));
+        backlog.waited(Duration::from_micros(300));
+        assert!(!backlog.takes_a_break());
+    }
 }
