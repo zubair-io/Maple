@@ -162,6 +162,19 @@ final class RustGridLoadsTests: XCTestCase {
     XCTAssertTrue(photos.left.isEmpty, "the slow ones go on")
   }
 
+  /// The Mac grid opens the highlighted photo on Return by its place.
+  func testAPhotoIsFoundAgainAfterTheOrderChanges() async throws {
+    let (feeder, _) = makeGrid(try Photos(), showing: assets(0..<6))
+    let key = feeder.key(at: 1)
+    XCTAssertNotNil(key)
+    XCTAssertEqual(
+      feeder.show(folders: [], photos: assets(0..<6).reversed(), source: nil, selectedID: nil),
+      .kept)
+    XCTAssertEqual(feeder.index(ofKey: key), 4)
+    feeder.show(folders: [], photos: assets(2..<6), source: nil, selectedID: nil)
+    XCTAssertNil(feeder.index(ofKey: key), "a photo that is filtered out")
+  }
+
   func testAPhotoChangedOnDiskIsLoadedAgainWhenItsFolderIs() async throws {
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent(
       "changed-\(UUID().uuidString)")

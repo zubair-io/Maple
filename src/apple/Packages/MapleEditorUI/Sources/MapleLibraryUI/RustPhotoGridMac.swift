@@ -204,10 +204,12 @@
       scrolled()
       let isNewFolder = listing != nil && listing != newListing
       listing = newListing
+      let selectedKey = feeder.key(at: selected)
       let changed = feeder.show(
         folders: folders, photos: photos, source: source, selectedID: selectedID)
       if changed != .none {
-        selected = nil
+        // The grid keeps its highlight on a tile it kept, so Return opens it.
+        selected = changed == .kept ? feeder.index(ofKey: selectedKey) : nil
         syncScroller()
         // The grid started over and forgot how far the header pushes its tiles.
         scrolled()
