@@ -144,6 +144,46 @@ final class RustGridHeaderTests: XCTestCase {
     XCTAssertEqual(feeder.topPhotoID, photos[0].id)
   }
 
+  /// Such as after choosing a filter: the grid starts over, still under the
+  /// header.
+  func testANewListAtTheTopStaysBelowTheHeader() throws {
+    let feeder = RustGridFeeder(provider: .local())
+    let frame = CGRect(origin: .zero, size: viewport)
+    #if os(macOS)
+      let host = RustGridHostView(feeder: feeder, place: RustGridPlace())
+      let window = NSWindow(
+        contentRect: frame, styleMask: .borderless, backing: .buffered, defer: false)
+      window.isReleasedWhenClosed = false
+      window.contentView = host
+      let layOut = { host.layoutSubtreeIfNeeded() }
+      let show = { (photos: [AssetRef]) in
+        host.show(
+          folders: [], photos: photos, source: nil, selectedID: nil, listing: 1,
+          colorScheme: .dark)
+      }
+    #else
+      let host = RustGridHostUIView(feeder: feeder, place: RustGridPlace())
+      let window = UIWindow(frame: frame)
+      host.frame = frame
+      window.addSubview(host)
+      let layOut = { host.layoutIfNeeded() }
+      let show = { (photos: [AssetRef]) in
+        host.show(
+          folders: [], photos: photos, spacing: nil, source: nil, selectedID: nil, listing: 1,
+          colorScheme: .dark)
+      }
+    #endif
+    defer { host.teardown() }
+    host.showHeader(AnyView(Color.red.frame(height: 200)), environment: EnvironmentValues())
+    show(assets(300))
+    layOut()
+    show(assets(40))
+    let grid = try XCTUnwrap(feeder.grid)
+    XCTAssertNil(grid.click(at: CGPoint(x: 20, y: 100)))
+    XCTAssertEqual(grid.click(at: CGPoint(x: 20, y: 220)), 0)
+    _ = window
+  }
+
   func testAPlaceIsUsedOnceAndOnlyInTheSameFolder() {
     let place = RustGridPlace()
     let photo = assets(1)[0].id
