@@ -69,6 +69,14 @@ final class ThumbnailCacheDecodeProofTests: XCTestCase {
       try Self.jpegBytes(width: 32, height: 32), for: asset)
     let stored = await ThumbnailDiskCache.shared.cachedThumbnail(for: asset)
     XCTAssertEqual(stored?.isKnownDecodable, true)
+
+    let current = try writeAsset(named: "current.png")
+    let isStored = await ThumbnailDiskCache.shared.storeThumbnailDataIfCurrent(
+      try Self.jpegBytes(width: 32, height: 32), for: current,
+      sourceSignature: LocalDerivativeSourceStamp.signature(for: current))
+    XCTAssertTrue(isStored)
+    let hit = await ThumbnailDiskCache.shared.cachedThumbnail(for: current)
+    XCTAssertEqual(hit?.isKnownDecodable, true)
   }
 
   func testLoaderProvesUsableBytesAndRemovesUndecodableOnes() async throws {

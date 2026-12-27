@@ -46,13 +46,14 @@ public enum ThumbnailRetry {
   public static func schedule(
     for asset: AssetRef, from source: (any ImageSource)?
   ) -> AnySequence<Duration> {
-    if let ext = asset.primaryURL?.pathExtension.lowercased(),
-      StubExtensions.all.contains(ext) || AudioExtensions.all.contains(ext)
-    {
-      return AnySequence([])
-    }
+    if let url = asset.primaryURL, hasNoThumbnail(url) { return AnySequence([]) }
     return asset.primaryURL == nil && source?.thumbnailsWaitOnNetwork == true
       ? AnySequence(networkDelays) : AnySequence(delays)
+  }
+
+  static func hasNoThumbnail(_ url: URL) -> Bool {
+    let ext = url.pathExtension.lowercased()
+    return StubExtensions.all.contains(ext) || AudioExtensions.all.contains(ext)
   }
 
   public static func schedule(for source: ThumbnailSource) -> AnySequence<Duration> {

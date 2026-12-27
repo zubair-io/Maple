@@ -42,12 +42,13 @@ extension ThumbnailDiskCache {
     _ data: Data, for assetURL: URL, sourceSignature: String
   ) async -> Bool {
     await inTurn(for: assetURL) { [self] in
-      let isCurrent = try? await FileReads.run(assetURL) {
+      let written = try? await FileReads.run(assetURL) {
         Self.write(data, for: assetURL, sourceSignature: sourceSignature)
       }
-      guard isCurrent == true else { return false }
+      guard let written, written.isCurrent else { return false }
       await remember(
-        data, forMemoryKey: Self.memoryKey(for: assetURL, sourceSignature: sourceSignature))
+        data, forMemoryKey: Self.memoryKey(for: assetURL, sourceSignature: sourceSignature),
+        isKnownDecodable: written.isKnownDecodable)
       return true
     }
   }
@@ -56,19 +57,25 @@ extension ThumbnailDiskCache {
   /// optional; a current render is still usable now.
   private nonisolated static func write(
     _ data: Data, for assetURL: URL, sourceSignature: String
-  ) -> Bool {
-    guard LocalDerivativeSourceStamp.matches(sourceSignature, for: assetURL) else { return false }
+  ) -> (isCurrent: Bool, isKnownDecodable: Bool) {
+    guard LocalDerivativeSourceStamp.matches(sourceSignature, for: assetURL) else {
+      return (false, false)
+    }
     let fileURL = thumbFileURL(for: assetURL, creatingDirectory: true)
     LocalDerivativeSourceStamp.remove(fileURL)
-    let persisted =
-      (try? data.write(to: fileURL, options: .atomic)) != nil
-      && LocalDerivativeSourceStamp.matches(sourceSignature, for: assetURL)
-      && (try? stampWrite(data, at: fileURL, sourceSignature: sourceSignature)) != nil
-    if !persisted {
+    var isKnownDecodable: Bool?
+    if (try? data.write(to: fileURL, options: .atomic)) != nil,
+      LocalDerivativeSourceStamp.matches(sourceSignature, for: assetURL)
+    {
+      isKnownDecodable = try? stampWrite(data, at: fileURL, sourceSignature: sourceSignature)
+    }
+    if isKnownDecodable == nil {
       LocalDerivativeSourceStamp.remove(fileURL)
       try? FileManager.default.removeItem(at: fileURL)
     }
-    return LocalDerivativeSourceStamp.matches(sourceSignature, for: assetURL)
+    return (
+      LocalDerivativeSourceStamp.matches(sourceSignature, for: assetURL), isKnownDecodable ?? false
+    )
   }
 
   /// Evict an unreadable URL-backed thumbnail so `ThumbnailLoader` can
