@@ -162,6 +162,45 @@ final class RustGridLoadsTests: XCTestCase {
     XCTAssertTrue(photos.left.isEmpty, "the slow ones go on")
   }
 
+  func testAPhotoChangedOnDiskIsLoadedAgainWhenItsFolderIs() async throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(
+      "changed-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let urls = names(0..<6).map { folder.appendingPathComponent($0) }
+    for url in urls { try Data([1]).write(to: url) }
+    let photos = try Photos()
+    let (feeder, loads) = makeGrid(photos, showing: urls.map { AssetRef(url: $0) })
+    await run(feeder, "all photos") { loads.count == 0 && photos.asked.count == 6 }
+
+    try Data([1, 2]).write(to: urls[2])
+    try Data([3]).write(to: urls[4].deletingPathExtension().appendingPathExtension("xmp"))
+    feeder.show(
+      folders: [], photos: urls.map { AssetRef(url: $0) }, source: nil, selectedID: nil)
+    await run(feeder, "the changed photos") { loads.count == 0 && photos.asked.count == 8 }
+    XCTAssertEqual(Set(photos.asked.suffix(2)), ["2.dng", "4.dng"])
+  }
+
+  /// A second frame in a refresh has no drawable to go to and holds up the
+  /// main thread.
+  func testARefreshDrawsOnceHoweverOftenItScrolls() async throws {
+    let photos = try Photos()
+    let (feeder, loads) = makeGrid(photos, showing: assets(0..<300))
+    await run(feeder, "the first screen") { loads.count == 0 && photos.asked.count > 16 }
+    feeder.tick()
+    let before = feeder.framesDrawn
+    for refresh in 1...10 {
+      feeder.grid?.scroll = CGFloat(refresh * 20)
+      feeder.scrolled()
+      feeder.grid?.scroll = CGFloat(refresh * 20 + 5)
+      feeder.scrolled()
+      feeder.tick()
+    }
+    XCTAssertEqual(feeder.framesDrawn - before, 10)
+    feeder.tick()
+    XCTAssertEqual(feeder.framesDrawn - before, 11, "the last position is drawn too")
+  }
+
   func testTheStandInIsShownWhileTheSharpTileIsOnItsWay() async throws {
     let photos = try Photos(standIn: true)
     photos.set(.never, for: names(0..<1))

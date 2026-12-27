@@ -114,13 +114,15 @@ extension ThumbnailLoader {
     guard let provider, await fallbackIsWanted(key: key, coalescingKey: coalescingKey) else {
       return nil
     }
+    var slot: BoundedAsyncSemaphore.Lease?
     if !producerHoldsDecodeSlot {
-      guard await tradeFetchSlotForDecodeSlot(coalescingKey: coalescingKey) else { return nil }
+      slot = await tradeFetchSlotForDecodeSlot(coalescingKey: coalescingKey)
+      guard slot != nil else { return nil }
     }
     let rendered = await renderFallback(
       provider: provider, hint: hint, key: key, source: source, ref: ref, token: token,
       removals: removals)
-    if !producerHoldsDecodeSlot { await releaseDecodeSlot() }
+    await slot?.end()
     return rendered
   }
 
@@ -141,19 +143,22 @@ extension ThumbnailLoader {
   /// A fetch slot is for the small request to the source: a producer that
   /// moves on to reading the original hands it to the next queued tile, and
   /// waits for its decode slot inactive, so a cell that scrolls away cancels it.
-  private func tradeFetchSlotForDecodeSlot(coalescingKey: String) async -> Bool {
+  /// A download can take minutes, so that slot too goes back after `slotLimit`.
+  private func tradeFetchSlotForDecodeSlot(
+    coalescingKey: String
+  ) async -> BoundedAsyncSemaphore.Lease? {
     let producer = Self.producerID
     if let producer {
       setProducerActive(producer, false)
       await giveBackSlot(producer, gate: Self.producerGate)
     }
-    do { try await acquireDecodeSlot() } catch { return false }
+    guard let slot = try? await decodeSlots.lease(limit: slotLimit) else { return nil }
     guard !Task.isCancelled, waiterCount(forKey: coalescingKey) > 0 else {
-      await releaseDecodeSlot()
-      return false
+      await slot.end()
+      return nil
     }
     if let producer { setProducerActive(producer, true) }
-    return true
+    return slot
   }
 
   private nonisolated func renderFallback(

@@ -76,6 +76,10 @@ final class RustGridFeeder {
     didSet { if bottomInset != oldValue { grid?.setBottomInset(bottomInset) } }
   }
   private var stats = RustGridTimings()
+  /// Whether a scroll has drawn since the last refresh.
+  private var hasDrawn = false
+  private(set) var framesDrawn = 0
+  private var check: Task<Void, Never>?
 
   convenience init(provider: ThumbnailProvider) {
     self.init(loads: RustGridLoads { await provider.thumbnail(for: $0, initialImage: $1) })
@@ -99,6 +103,7 @@ final class RustGridFeeder {
   }
 
   private func startOver() {
+    check?.cancel()
     loads.stopAll()
     grid?.setItems(folders: folders.count, photos: assets.count)
     revealPending = true
@@ -123,6 +128,7 @@ final class RustGridFeeder {
   }
 
   func teardown() {
+    check?.cancel()
     loads.stopAll()
     grid = nil
   }
@@ -171,7 +177,19 @@ final class RustGridFeeder {
       return .startedOver
     }
     keep(previous: previous)
+    reloadChangedFiles()
     return .kept
+  }
+
+  /// Another app may have replaced a photo or its edits, which is often why
+  /// the folder is listed again, so kept tiles are compared with their files.
+  private func reloadChangedFiles() {
+    check?.cancel()
+    check = Task { [weak self, loads] in
+      let changed = await loads.changedSinceLoaded()
+      guard !Task.isCancelled, !changed.isEmpty, let self else { return }
+      self.keep(previous: self.keys.indices.map { changed.contains($0) ? nil : $0 })
+    }
   }
 
   private func key(of asset: AssetRef) -> String {
@@ -212,8 +230,22 @@ final class RustGridFeeder {
     return asset(at: max(folders.count, first))?.id
   }
 
-  /// Starts every tile the grid wants and draws if anything changed.
+  /// Moves the tiles with a scroll, in the same callback. A refresh has one
+  /// free drawable: a second frame would make the main thread wait for the
+  /// next refresh, so what comes later is drawn then.
+  func scrolled() {
+    advance(draws: !hasDrawn)
+    hasDrawn = true
+  }
+
+  /// Called once per display refresh; draws unless a scroll already has.
   func tick() {
+    advance(draws: !hasDrawn)
+    hasDrawn = false
+  }
+
+  /// Starts every tile the grid wants and draws if anything changed.
+  private func advance(draws: Bool) {
     guard let grid else { return }
     loads.apply(to: grid)
     while let index = grid.nextDropped() { loads.stop(index) }
@@ -228,8 +260,10 @@ final class RustGridFeeder {
         grid.fail(index)
       }
     }
+    guard draws else { return }
     let start = CACurrentMediaTime()
     if grid.render() {
+      framesDrawn += 1
       stats.frame(CACurrentMediaTime() - start)
     }
   }
