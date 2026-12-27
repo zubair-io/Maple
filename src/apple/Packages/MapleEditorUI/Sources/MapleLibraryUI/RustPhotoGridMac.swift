@@ -204,13 +204,19 @@
       scrolled()
       let isNewFolder = listing != nil && listing != newListing
       listing = newListing
-      if feeder.show(folders: folders, photos: photos, source: source, selectedID: selectedID) {
+      let changed = feeder.show(
+        folders: folders, photos: photos, source: source, selectedID: selectedID)
+      if changed != .none {
         selected = nil
         syncScroller()
         // The grid started over and forgot how far the header pushes its tiles.
         scrolled()
       }
-      if isNewFolder, header.layout.height > 0 { scroll(to: 0) }
+      // The same folder listed again stays where the reader is; another
+      // folder, or another filter or order, starts at the top.
+      if changed == .kept ? !isNewFolder : isNewFolder && header.layout.height > 0 {
+        scroll(to: 0)
+      }
     }
 
     private func open(_ index: Int?) {

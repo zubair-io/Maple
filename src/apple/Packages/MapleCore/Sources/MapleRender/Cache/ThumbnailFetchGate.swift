@@ -34,9 +34,19 @@ public actor ThumbnailFetchGate {
   /// Producers whose fetch has started. A started fetch runs to completion
   /// so its result reaches the backend's cache even if every cell left.
   private var running: Set<UUID> = []
+  /// Started fetches that gave their permit back because they took too long.
+  private var overdue: Set<UUID> = []
+  /// The quick stand-in each fetch has shown, and who wants to see it.
+  private var standIns: [UUID: Data] = [:]
+  private var standInHandlers: [UUID: [UUID: StandInHandler]] = [:]
+  private let permitLimit: Duration
 
-  public init(maxConcurrent: Int) {
+  public typealias StandInHandler = @Sendable (Data) async -> Void
+
+  /// A fetch that runs for longer than `permitLimit` lets the next one start.
+  public init(maxConcurrent: Int, permitLimit: Duration = .seconds(8)) {
     self.semaphore = BoundedAsyncSemaphore(value: maxConcurrent)
+    self.permitLimit = permitLimit
   }
 
   /// Run `work` for `key`, admitting at most `maxConcurrent` concurrent
@@ -55,35 +65,67 @@ public actor ThumbnailFetchGate {
   /// no caller is left waiting AND it has not started yet — so a fetch still
   /// queued behind the cap never holds a slot for nobody (jules review,
   /// PR #3159), while one already on the wire finishes for the cells that
-  /// remain or for the backend's cache.
+  /// remain or for the backend's cache. One that has outlived its permit is
+  /// cancelled like a queued one: nothing else bounds how many there are.
   public func fetch(key: String, _ work: @escaping @Sendable () async -> Data?) async -> Data? {
+    await fetch(key: key, showStandIn: nil) { _ in await work() }
+  }
+
+  /// As above, for a `work` that can offer a stand-in ahead of its result.
+  /// Every caller sees it, including one that joins later.
+  public func fetch(
+    key: String, showStandIn: StandInHandler?,
+    _ work: @escaping @Sendable (_ offer: @escaping StandInHandler) async -> Data?
+  ) async -> Data? {
     if let existing = inFlight[key] {
-      return await wait(on: existing, key: key)
+      return await wait(on: existing, key: key, showStandIn: showStandIn)
     }
 
     let id = UUID()
     let sem = semaphore
+    let limit = permitLimit
     let task = Task.detached(priority: .utility) { () -> Data? in
+      let permit: BoundedAsyncSemaphore.Lease
       do {
-        try await sem.acquire()
+        permit = try await sem.lease(limit: limit) { await self.outlivedPermit(id, key: key) }
       } catch {
         // Cancelled while queued behind the cap: no permit to release.
         await self.retire(id, key: key)
         return nil
       }
       guard await self.claimRun(id) else {
-        await sem.release()
+        await permit.end()
         await self.retire(id, key: key)
         return nil
       }
-      let result = await work()
-      await sem.release()
+      let result = await work { await self.offer($0, from: id) }
+      await permit.end()
       await self.retire(id, key: key)
       return result
     }
     let producer = Producer(id: id, task: task)
     inFlight[key] = producer
-    return await wait(on: producer, key: key)
+    return await wait(on: producer, key: key, showStandIn: showStandIn)
+  }
+
+  private func offer(_ standIn: Data, from id: UUID) async {
+    standIns[id] = standIn
+    for handler in standInHandlers[id].map({ Array($0.values) }) ?? [] { await handler(standIn) }
+  }
+
+  private func outlivedPermit(_ id: UUID, key: String) {
+    guard running.contains(id) else { return }
+    overdue.insert(id)
+    if waiters[id] == nil, let producer = inFlight[key], producer.id == id {
+      abandon(producer, key: key)
+    }
+  }
+
+  private func abandon(_ producer: Producer, key: String) {
+    producer.task.cancel()
+    if inFlight[key]?.id == producer.id {
+      inFlight.removeValue(forKey: key)
+    }
   }
 
   /// Number of callers currently waiting on `key`'s fetch (test seam).
@@ -91,10 +133,17 @@ public actor ThumbnailFetchGate {
     inFlight[key].map { waiters[$0.id]?.count ?? 0 } ?? 0
   }
 
-  private func wait(on producer: Producer, key: String) async -> Data? {
+  private func wait(
+    on producer: Producer, key: String, showStandIn: StandInHandler?
+  ) async -> Data? {
     let waiter = UUID()
     waiters[producer.id, default: []].insert(waiter)
+    let shown = standIns[producer.id]
+    if let showStandIn, shown == nil {
+      standInHandlers[producer.id, default: [:]][waiter] = showStandIn
+    }
     return await withTaskCancellationHandler {
+      if let showStandIn, let shown { await showStandIn(shown) }
       let result = await producer.task.value
       leave(producer, key: key, waiter: waiter, cancelled: false)
       return Task.isCancelled ? nil : result
@@ -114,13 +163,12 @@ public actor ThumbnailFetchGate {
 
   private func leave(_ producer: Producer, key: String, waiter: UUID, cancelled: Bool) {
     guard waiters[producer.id]?.remove(waiter) != nil else { return }
+    standInHandlers[producer.id]?[waiter] = nil
     guard waiters[producer.id]?.isEmpty == true else { return }
     waiters.removeValue(forKey: producer.id)
-    guard cancelled, !running.contains(producer.id) else { return }
-    producer.task.cancel()
-    if inFlight[key]?.id == producer.id {
-      inFlight.removeValue(forKey: key)
-    }
+    let isWorthFinishing = running.contains(producer.id) && !overdue.contains(producer.id)
+    guard cancelled, !isWorthFinishing else { return }
+    abandon(producer, key: key)
   }
 
   /// Conditional removal: a newer producer may already own `key` (the last
@@ -128,6 +176,9 @@ public actor ThumbnailFetchGate {
   /// drop that producer's coalescing entry out from under it.
   private func retire(_ id: UUID, key: String) {
     running.remove(id)
+    overdue.remove(id)
+    standIns[id] = nil
+    standInHandlers[id] = nil
     if inFlight[key]?.id == id {
       inFlight.removeValue(forKey: key)
     }

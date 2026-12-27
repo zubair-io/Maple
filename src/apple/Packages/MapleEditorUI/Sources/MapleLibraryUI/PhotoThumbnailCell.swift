@@ -109,6 +109,8 @@ public struct PhotoThumbnailCell: View {
   /// Decoded thumbnail bitmap. Fetched + decoded OFF the main actor in the
   /// `.task` below and cached by asset id + saved revision; never decoded in `body`.
   @State private var tile = TileBitmapDisplay()
+  /// The reload key that has given no picture several times over.
+  @State private var unavailableKey: String?
   private var isLocalSource: Bool { item.thumbnailSource.localAssetURL != nil }
 
   private var shownBitmap: CGImage? {
@@ -157,6 +159,7 @@ public struct PhotoThumbnailCell: View {
     // The sync `cachedImage(forKey:)` peek shows sourceless assets at once.
     ThumbnailImage(
       image: shownBitmap ?? hotImage,
+      isUnavailable: unavailableKey == reloadKey,
       displayMode: displayMode,
       aspect: aspect,
       cornerRadius: cornerRadius
@@ -227,7 +230,12 @@ public struct PhotoThumbnailCell: View {
           // at once, hitches the scroll. An empty answer is retried on a
           // backoff while the cell stays on screen (#5735).
           let image = await ThumbnailRetry.load(
-            delays: ThumbnailRetry.schedule(for: item.thumbnailSource)
+            delays: ThumbnailRetry.schedule(for: item.thumbnailSource),
+            onEmpty: { count in
+              if ThumbnailRetry.looksUnavailable(afterEmptyAnswers: count) {
+                unavailableKey = reloadKey
+              }
+            }
           ) { () async -> CGImage? in
             let bytes = await provider.thumbnail(for: item.thumbnailSource) { camera in
               let image = await ThumbnailDecoder.image(for: camera, key: "camera:" + key)
@@ -245,7 +253,10 @@ public struct PhotoThumbnailCell: View {
         LaunchTimeline.shared.mark(.firstThumbnail)
       }
     }
-    .onDisappear { tile.disappear() }
+    .onDisappear {
+      tile.disappear()
+      unavailableKey = nil
+    }
   }
 
 }

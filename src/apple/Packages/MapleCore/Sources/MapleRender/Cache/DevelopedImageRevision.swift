@@ -100,9 +100,11 @@ public final class DevelopedImageRevision {
     return "\(base):source:\(MapleThumbCacheKey.sha256Prefix16(stamp))"
   }
 
-  nonisolated static func localSourceStamp(_ url: URL) -> String? {
-    guard FileManager.default.fileExists(atPath: url.path) else { return nil }
-    return LocalDerivativeSourceStamp.signature(for: url)
+  nonisolated static func localSourceStamp(_ url: URL) async -> String? {
+    try? await FileReads.run(url) { () -> String? in
+      guard FileManager.default.fileExists(atPath: url.path) else { return nil }
+      return LocalDerivativeSourceStamp.signature(for: url)
+    }
   }
 
   /// Publish only after both derived-image writes have completed, so a reload

@@ -13,6 +13,9 @@ use crate::atlas::SlotAllocator;
 use crate::layout::Layout;
 use crate::layout::Spacing;
 
+#[path = "grid_loading.rs"]
+mod loading;
+
 /// Slots kept beyond the wanted tiles. Decodes in flight never exceed it,
 /// and the wanted tiles never exceed the rest, so every delivered tile finds
 /// a slot.
@@ -73,7 +76,11 @@ pub struct GridModel {
     keep: Range<u32>,
     slot_of: HashMap<u32, Slot>,
     slots: SlotAllocator,
+    /// Loaded with a stand-in; the sharp tile is still to come.
+    previews: HashSet<u32>,
     in_flight: HashSet<u32>,
+    /// Started, but now waiting for a download or a retry.
+    waiting: HashSet<u32>,
     failed: HashSet<u32>,
     stats: GridStats,
     dirty: bool,
@@ -100,7 +107,9 @@ impl GridModel {
             keep: 0..0,
             slot_of: HashMap::with_capacity(shape.capacity() as usize),
             slots: SlotAllocator::new(shape),
+            previews: HashSet::new(),
             in_flight: HashSet::with_capacity(SPARE_SLOTS as usize),
+            waiting: HashSet::new(),
             failed: HashSet::new(),
             stats: GridStats::default(),
             dirty: true,
@@ -115,16 +124,18 @@ impl GridModel {
     /// Starts over with `folders` folder tiles followed by `photos` photos;
     /// results still in flight are ignored.
     pub fn set_items(&mut self, folders: u32, photos: u32) {
-        *self = Self {
-            layout: self.layout.with_folders(folders),
-            scale: self.scale,
-            bottom_inset: self.bottom_inset,
-            spacing: self.spacing,
-            ..Self::new(self.shape)
-        };
+        let before = std::mem::replace(self, Self::new(self.shape));
+        self.set_from(&before, folders, photos);
+        self.refresh();
+    }
+
+    fn set_from(&mut self, before: &Self, folders: u32, photos: u32) {
+        self.layout = before.layout.with_folders(folders);
+        self.scale = before.scale;
+        self.bottom_inset = before.bottom_inset;
+        self.spacing = before.spacing;
         self.folders = folders;
         self.count = folders.saturating_add(photos);
-        self.refresh();
     }
 
     #[must_use]
@@ -276,91 +287,6 @@ impl GridModel {
         self.stats.skipped_before_start += skipped as u64;
         std::mem::swap(&mut self.wanted, &mut self.next_wanted);
         self.cursor = 0;
-    }
-
-    fn needs_load(&self, id: u32) -> bool {
-        !self.slot_of.contains_key(&id)
-            && !self.failed.contains(&id)
-            && !self.in_flight.contains(&id)
-    }
-
-    /// Frees the slot of the loaded tile furthest outside the wanted span.
-    fn evict_one(&mut self) -> Option<Slot> {
-        let distance = |id: u32| {
-            if id < self.keep.start {
-                self.keep.start - id
-            } else {
-                id.saturating_sub(self.keep.end.saturating_sub(1))
-            }
-        };
-        let victim = self
-            .slot_of
-            .keys()
-            .copied()
-            .filter(|id| !self.keep.contains(id))
-            .max_by_key(|id| distance(*id))?;
-        self.stats.evicted += 1;
-        self.slot_of.remove(&victim)
-    }
-
-    /// The next item the host should decode, best first. The host calls this
-    /// while it has a free decoder and reports back with [`Self::deliver`] or
-    /// [`Self::fail`].
-    pub fn next_request(&mut self) -> Option<u32> {
-        if self.in_flight.len() >= SPARE_SLOTS as usize {
-            return None;
-        }
-        while let Some(&id) = self.wanted.get(self.cursor) {
-            self.cursor += 1;
-            if self.needs_load(id) {
-                self.in_flight.insert(id);
-                return Some(id);
-            }
-        }
-        None
-    }
-
-    /// The host dropped every load it had started (it left the screen); the
-    /// tiles they were for are asked for again, best first.
-    pub fn cancel_requests(&mut self) {
-        self.in_flight.clear();
-        self.cursor = 0;
-    }
-
-    /// The pixels for `id` changed (its photo was edited); it is loaded again.
-    pub fn reload(&mut self, id: u32) {
-        if let Some(slot) = self.slot_of.remove(&id) {
-            self.slots.give_back(slot);
-        }
-        self.failed.remove(&id);
-        self.in_flight.remove(&id);
-        self.cursor = 0;
-        self.dirty = true;
-    }
-
-    /// A decoded tile for `id` arrived; returns the atlas slot to upload its
-    /// pixels into, or `None` when it is no longer needed or nothing can be
-    /// evicted to make room.
-    pub fn deliver(&mut self, id: u32) -> Option<Slot> {
-        self.in_flight.remove(&id);
-        if !self.keep.contains(&id) || self.slot_of.contains_key(&id) {
-            return None;
-        }
-        let slot = self.slots.take().or_else(|| self.evict_one())?;
-        self.slot_of.insert(id, slot);
-        self.stats.delivered += 1;
-        if self.shown_items().contains(&id) {
-            self.dirty = true;
-        }
-        self.slot_of.get(&id).copied()
-    }
-
-    /// Decoding `id` failed (no usable preview); it shows as failed.
-    pub fn fail(&mut self, id: u32) {
-        self.in_flight.remove(&id);
-        if id < self.count && self.failed.insert(id) {
-            self.dirty = true;
-        }
     }
 
     /// Replaces `tiles` with the tiles on screen, ready for the renderer.

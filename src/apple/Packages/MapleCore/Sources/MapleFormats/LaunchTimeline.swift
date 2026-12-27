@@ -39,7 +39,8 @@ public final class LaunchTimeline: @unchecked Sendable {
     }
     guard isFirst else { return nil }
     let milliseconds = Int((elapsed * 1000).rounded())
-    signposter.emitEvent("LaunchMilestone", "\(milestone.rawValue, privacy: .public) \(milliseconds) ms")
+    signposter.emitEvent(
+      "LaunchMilestone", "\(milestone.rawValue, privacy: .public) \(milliseconds) ms")
     logger.notice("launch \(milestone.rawValue, privacy: .public) at \(milliseconds) ms")
     return elapsed
   }
@@ -47,6 +48,9 @@ public final class LaunchTimeline: @unchecked Sendable {
   public func elapsed(for milestone: LaunchMilestone) -> TimeInterval? {
     lock.withLock { elapsedByMilestone[milestone] }
   }
+
+  /// Seconds since the process started.
+  public func elapsedNow() -> TimeInterval { Date().timeIntervalSince(processStart) }
 
   static func processStartDate() -> Date {
     var info = kinfo_proc()

@@ -46,6 +46,18 @@ public final class RustGridSurface {
     maple_grid_set_items(handle, UInt32(clamping: folders), UInt32(clamping: photos))
   }
 
+  /// Lists the items anew where the reader is. `previous` holds the index each
+  /// item had before, folders first, or nil for a new one; items that stay
+  /// keep their tiles and loads.
+  public func keepItems(folders: Int, photos: Int, previous: [Int?]) {
+    precondition(previous.count == folders + photos)
+    let indices = previous.map { $0.map { Int32(clamping: $0) } ?? -1 }
+    indices.withUnsafeBufferPointer {
+      maple_grid_keep_items(
+        handle, UInt32(clamping: folders), UInt32(clamping: photos), $0.baseAddress)
+    }
+  }
+
   /// Photo tiles `columns` across (nil for adaptive columns at least 180 pt
   /// wide), with `gap`, `padding` and corner `radius` in points.
   public func setSpacing(columns: Int?, gap: CGFloat, padding: CGFloat, radius: CGFloat) {
@@ -83,6 +95,13 @@ public final class RustGridSurface {
     return id < 0 ? nil : Int(id)
   }
 
+  /// The next item whose load, or whose retries, the reader scrolled away
+  /// from. Stop them, and ask until `nil` before `nextRequest`.
+  public func nextDropped() -> Int? {
+    let id = maple_grid_next_dropped(handle)
+    return id < 0 ? nil : Int(id)
+  }
+
   /// The next item index to decode, best first, or `nil` when nothing is wanted.
   public func nextRequest() -> Int? {
     let id = maple_grid_next_request(handle)
@@ -97,6 +116,22 @@ public final class RustGridSurface {
     }
   }
 
+  /// A quick stand-in, drawn until `deliver` replaces it; the load goes on.
+  @discardableResult
+  public func deliverPreview(_ index: Int, rgba: [UInt8]) -> Bool {
+    rgba.withUnsafeBufferPointer { buffer in
+      maple_grid_deliver_preview(handle, UInt32(index), buffer.baseAddress, UInt(buffer.count))
+        == 1
+    }
+  }
+
+  /// The load waits for a download or a retry and leaves its place to the
+  /// next tile. It still ends in `deliver` or `fail`.
+  public func wait(_ index: Int) {
+    maple_grid_wait(handle, UInt32(index))
+  }
+
+  /// Shows the tile as unavailable until a later `deliver`.
   public func fail(_ index: Int) {
     maple_grid_fail(handle, UInt32(index))
   }

@@ -49,23 +49,23 @@ struct RustGridMove: Equatable {
 /// tiles it asks for. One per host view.
 @MainActor
 final class RustGridFeeder {
-  private let provider: ThumbnailProvider
+  private let loads: RustGridLoads
   private(set) var grid: RustGridSurface?
   private var folders: [URL] = []
   private var assets: [AssetRef] = []
+  /// What each tile shows, folders first, the same in every listing of it.
+  private var keys: [String] = []
   private var spacing: RustGridSpacing?
   private var source: (any ImageSource)?
-  /// Folder tiles are drawn in the scheme's colours, so a change makes the
-  /// tiles again, where the reader is.
+  /// Folder tiles are drawn in the scheme's colours, so a change makes them
+  /// again.
   var colorScheme: ColorScheme = .dark {
     didSet {
       guard colorScheme != oldValue else { return }
       grid?.setLight(colorScheme == .light)
-      guard let grid, !folders.isEmpty else { return }
-      let scroll = grid.scroll
-      startOver()
-      grid.scroll = scroll
-      staysPut = true
+      guard !folders.isEmpty else { return }
+      let photos = folders.count..<folders.count + assets.count
+      keep(previous: folders.map { _ in nil } + photos.map { $0 })
     }
   }
   private(set) var selectedID: AssetRef.ID?
@@ -75,11 +75,15 @@ final class RustGridFeeder {
   var bottomInset: CGFloat = 0 {
     didSet { if bottomInset != oldValue { grid?.setBottomInset(bottomInset) } }
   }
-  private var generation = 0
   private var stats = RustGridTimings()
 
-  init(provider: ThumbnailProvider) {
-    self.provider = provider
+  convenience init(provider: ThumbnailProvider) {
+    self.init(loads: RustGridLoads { await provider.thumbnail(for: $0, initialImage: $1) })
+  }
+
+  init(loads: RustGridLoads) {
+    self.loads = loads
+    loads.onTile = { [weak self] in self?.stats.tile($0) }
   }
 
   /// Opens the grid on `layer` the first time a host is on screen.
@@ -95,9 +99,14 @@ final class RustGridFeeder {
   }
 
   private func startOver() {
-    generation += 1
+    loads.stopAll()
     grid?.setItems(folders: folders.count, photos: assets.count)
     revealPending = true
+  }
+
+  private func keep(previous: [Int?]) {
+    loads.move(previous: previous)
+    grid?.keepItems(folders: folders.count, photos: assets.count, previous: previous)
   }
 
   /// Lays photos out as `newSpacing` says; nil keeps the adaptive columns.
@@ -114,30 +123,66 @@ final class RustGridFeeder {
   }
 
   func teardown() {
-    generation += 1
+    loads.stopAll()
     grid = nil
   }
 
-  /// Returns whether the folders or photos changed, which starts the grid
-  /// over. A new list or a selection made elsewhere (such as the photo a
-  /// viewer was showing) is scrolled into view on the next tick.
+  enum Change {
+    case none
+    /// Some of the items were here before; they keep their tiles and the
+    /// grid its place.
+    case kept
+    case startedOver
+  }
+
+  /// A folder listed again, as when a file in it changes, has new photo ids
+  /// for the same photos, so what stays is told by `keys`. A new folder or a
+  /// selection made elsewhere (such as the photo a viewer was showing) is
+  /// scrolled into view on the next tick.
   @discardableResult
   func show(
     folders newFolders: [URL], photos newAssets: [AssetRef],
     source newSource: (any ImageSource)?, selectedID newSelection: AssetRef.ID?
-  ) -> Bool {
+  ) -> Change {
+    let sourceKept = (source as AnyObject?) === (newSource as AnyObject?)
     source = newSource
-    if newSelection != selectedID {
-      selectedID = newSelection
-      revealPending = true
+    let selectedKey = photoKey(of: selectedID)
+    let selectionMoved = newSelection != selectedID
+    selectedID = newSelection
+    guard newFolders != folders || newAssets.map(\.id) != assets.map(\.id) else {
+      if selectionMoved { revealPending = true }
+      return .none
     }
-    guard newFolders != folders || newAssets.map(\.id) != assets.map(\.id) else { return false }
+    let oldIndices = Dictionary(
+      keys.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
     folders = newFolders
     assets = newAssets
-    stats = RustGridTimings()
-    staysPut = false
-    startOver()
-    return true
+    keys = folders.map { "folder:" + $0.path } + assets.map(key(of:))
+    if selectionMoved, newSelection == nil || photoKey(of: newSelection) != selectedKey {
+      revealPending = true
+    }
+    let previous = keys.map { oldIndices[$0] }
+    guard sourceKept, previous.contains(where: { $0 != nil }),
+      Set(keys).count == keys.count
+    else {
+      stats = RustGridTimings()
+      staysPut = false
+      startOver()
+      return .startedOver
+    }
+    keep(previous: previous)
+    return .kept
+  }
+
+  private func key(of asset: AssetRef) -> String {
+    let item = PhotoGridItem(local: asset, source: source, overlays: .init())
+    return "photo:"
+      + DevelopedImageRevision.shared.reloadKey(
+        for: item.id, source: item.thumbnailSource)
+  }
+
+  private func photoKey(of id: AssetRef.ID?) -> String? {
+    id.flatMap { id in assets.firstIndex { $0.id == id } }.map { keys[folders.count + $0] }
   }
 
   /// The grid's own selection, so a click or tap is not scrolled to again
@@ -170,12 +215,15 @@ final class RustGridFeeder {
   /// Starts every tile the grid wants and draws if anything changed.
   func tick() {
     guard let grid else { return }
+    loads.apply(to: grid)
+    while let index = grid.nextDropped() { loads.stop(index) }
     while let index = grid.nextRequest() {
       switch item(at: index) {
       case .folder(let url):
-        loadFolder(index, url: url, side: grid.cell, generation: generation)
+        loads.startFolder(index, url: url, side: grid.cell, colorScheme: colorScheme)
       case .photo(let asset):
-        load(index, asset: asset, side: grid.cell, generation: generation)
+        let item = PhotoGridItem(local: asset, source: source, overlays: .init())
+        loads.startPhoto(index, source: item.thumbnailSource, side: grid.cell)
       case nil:
         grid.fail(index)
       }
@@ -222,53 +270,6 @@ final class RustGridFeeder {
     if covered > 0 { grid.setBottomInset(bottomInset) }
     return index.map {
       RustGridMove(index: $0, offset: header.offset(from: offset, gridScroll: scroll))
-    }
-  }
-
-  /// Drawn in its own main-actor task, not in the frame callback, and
-  /// handed over later like a thumbnail, so it counts against the grid's
-  /// in-flight limit.
-  private func loadFolder(_ index: Int, url: URL, side: Int, generation: Int) {
-    let colorScheme = colorScheme
-    Task { @MainActor [weak self] in
-      let rgba = await RustGridFolderTile.rgba(for: url, side: side, colorScheme: colorScheme)
-      guard let self, let grid = self.grid, generation == self.generation else { return }
-      guard let rgba else {
-        grid.fail(index)
-        return
-      }
-      grid.deliver(index, rgba: rgba)
-    }
-  }
-
-  private func load(_ index: Int, asset: AssetRef, side: Int, generation: Int) {
-    let thumbnailSource = PhotoGridItem(local: asset, source: source, overlays: .init())
-      .thumbnailSource
-    let provider = provider
-    let requested = CACurrentMediaTime()
-    Task { @MainActor [weak self] in
-      let rgba = await ThumbnailRetry.load(
-        // Bounded: an unfinished request holds one of the grid's in-flight
-        // slots, and a network source's schedule never ends on its own.
-        delays: ThumbnailRetry.schedule(for: thumbnailSource).prefix(4),
-        sleep: { [weak self] delay in
-          try await Task.sleep(for: delay)
-          guard let self, generation == self.generation else { throw CancellationError() }
-        }
-      ) { () async -> [UInt8]? in
-        let data = await provider.thumbnail(for: thumbnailSource)
-        return await Task.detached(priority: .userInitiated) { () -> [UInt8]? in
-          guard let data, let image = ThumbnailDecoder.decodeSync(data) else { return nil }
-          return RustGridSurface.tile(from: image, side: side)
-        }.value
-      }
-      guard let self, let grid = self.grid, generation == self.generation else { return }
-      guard let rgba else {
-        grid.fail(index)
-        return
-      }
-      grid.deliver(index, rgba: rgba)
-      self.stats.tile(CACurrentMediaTime() - requested)
     }
   }
 }

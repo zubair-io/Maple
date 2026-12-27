@@ -272,3 +272,125 @@ fn the_first_shown_item_is_the_top_row_below_the_folders() {
     grid.set_scroll(layout.origin(photo, 400).1 + 1.0);
     assert_eq!(grid.shown_items().next(), Some(photo));
 }
+
+fn fill_requests(grid: &mut GridModel) -> Vec<u32> {
+    std::iter::from_fn(|| grid.next_request()).collect()
+}
+
+#[test]
+fn a_waiting_load_leaves_its_place_and_is_not_asked_for_twice() {
+    let mut grid = grid(1_000);
+    let stuck = fill_requests(&mut grid);
+    assert_eq!(grid.next_request(), None, "every place is taken");
+    stuck.iter().for_each(|id| grid.wait(*id));
+    let next = fill_requests(&mut grid);
+    assert!(!next.is_empty());
+    assert!(next.iter().all(|id| !stuck.contains(id)));
+    assert!(
+        grid.deliver(stuck[0]).is_some(),
+        "a waiting load can still end"
+    );
+}
+
+#[test]
+fn loads_scrolled_away_from_are_dropped_and_asked_for_again_later() {
+    let mut grid = grid(10_000);
+    let started = fill_requests(&mut grid);
+    grid.wait(started[0]);
+    grid.fail(started[1]);
+    assert_eq!(grid.next_dropped(), None);
+    grid.set_scroll(50_000.0);
+    let mut dropped: Vec<u32> = std::iter::from_fn(|| grid.next_dropped()).collect();
+    dropped.sort_unstable();
+    assert_eq!(dropped, started);
+    assert!(grid.shown_items().contains(&grid.next_request().unwrap()));
+    grid.set_scroll(0.0);
+    while grid.next_dropped().is_some() {}
+    assert_eq!(fill_requests(&mut grid), started, "failed tiles too");
+}
+
+#[test]
+fn a_stand_in_is_drawn_until_the_sharp_tile_takes_its_slot() {
+    let mut grid = grid(100);
+    let id = grid.next_request().unwrap();
+    let quick = grid.deliver_preview(id).expect("a slot");
+    assert_eq!(instances(&grid)[id as usize].kind, KIND_IMAGE);
+    assert_eq!(grid.stats().in_flight, 1, "the load goes on");
+    assert_eq!(grid.deliver(id), Some(quick));
+    assert_eq!(grid.stats().loaded, 1);
+    assert_eq!(grid.deliver_preview(id), None, "never back to the stand-in");
+    assert_eq!(grid.deliver(id), None);
+}
+
+#[test]
+fn a_failed_tile_keeps_its_stand_in_and_a_later_tile_replaces_it() {
+    let mut grid = grid(100);
+    let (seeded, bare) = (grid.next_request().unwrap(), grid.next_request().unwrap());
+    grid.deliver_preview(seeded);
+    grid.fail(seeded);
+    grid.fail(bare);
+    assert_eq!(instances(&grid)[seeded as usize].kind, KIND_IMAGE);
+    assert_eq!(instances(&grid)[bare as usize].kind, KIND_FAILED);
+    assert!(grid.deliver(seeded).is_some());
+    assert!(grid.deliver(bare).is_some());
+    assert_eq!(instances(&grid)[bare as usize].kind, KIND_IMAGE);
+    assert_eq!(grid.stats().failed, 0);
+}
+
+#[test]
+fn an_evicted_stand_in_is_loaded_again() {
+    let mut grid = grid(5_000);
+    let id = grid.next_request().unwrap();
+    grid.deliver_preview(id);
+    grid.set_scroll(20_000.0);
+    while grid.next_dropped().is_some() {}
+    while let Some(next) = grid.next_request() {
+        grid.deliver(next);
+    }
+    grid.set_scroll(0.0);
+    while grid.next_dropped().is_some() {}
+    assert!(fill_requests(&mut grid).contains(&id));
+}
+
+#[test]
+fn a_new_listing_keeps_the_tiles_and_loads_of_items_that_stay() {
+    let mut grid = grid(1_000);
+    grid.set_scroll(300.0);
+    let started = fill_requests(&mut grid);
+    let (loaded, removed, loading) = (started[0], started[1], started[2]);
+    let slot = grid.deliver(loaded);
+    grid.deliver(removed);
+    grid.select(loaded);
+    let scroll = grid.scroll();
+    // One item is gone and a new one is first.
+    let previous: Vec<i32> = std::iter::once(-1)
+        .chain((0..1_000).filter(|id| *id != removed as i32))
+        .collect();
+    let moved = |id: u32| previous.iter().position(|old| *old == id as i32).unwrap() as u32;
+    grid.keep_items(0, 1_000, &previous);
+    assert_eq!(grid.scroll(), scroll);
+    assert_eq!(grid.selection(), Some(moved(loaded)));
+    assert_eq!(
+        grid.stats().loaded,
+        1,
+        "the removed item gave its slot back"
+    );
+    assert_eq!(grid.stats().in_flight, started.len() - 2);
+    assert!(!fill_requests(&mut grid).contains(&moved(loading)));
+    assert_eq!(
+        grid.deliver(moved(loaded)),
+        None,
+        "still loaded in {slot:?}"
+    );
+    assert!(grid.deliver(moved(loading)).is_some());
+}
+
+#[test]
+fn a_short_list_of_previous_items_starts_the_rest_new() {
+    let mut grid = grid(10);
+    let id = grid.next_request().unwrap();
+    grid.deliver(id);
+    grid.keep_items(0, 10, &[id as i32]);
+    assert_eq!(grid.stats().loaded, 1);
+    assert_eq!(fill_requests(&mut grid).len(), 9);
+}

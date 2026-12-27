@@ -10,9 +10,16 @@ import Foundation
 
 public enum ThumbnailRetry {
   /// Waits before each retry of an empty thumbnail: two more attempts over
-  /// about 8 seconds. Few, because an asset that cannot be rendered repeats
-  /// its whole render.
-  public static let delays: [Duration] = [.seconds(2), .seconds(6)]
+  /// about 8 seconds, then further and further apart for as long as the cell
+  /// stays on screen, because an asset that cannot be rendered repeats its
+  /// whole render (#6860).
+  public static var delays: some Sequence<Duration> {
+    repeatingLast(of: [.seconds(2), .seconds(6), .seconds(30), .seconds(60), .seconds(120)])
+  }
+
+  /// Whether a cell should look unavailable rather than loading after this
+  /// many empty answers. It is still retried.
+  public static func looksUnavailable(afterEmptyAnswers count: Int) -> Bool { count > 2 }
 
   /// Waits before each retry of a thumbnail a source answers over the
   /// network: a growing backoff, then every 30 seconds for as long as the
@@ -20,12 +27,18 @@ public enum ThumbnailRetry {
   /// a whole first screen for longer than `delays` lasts, and asking it
   /// again is one small request.
   public static var networkDelays: some Sequence<Duration> {
-    (0...).lazy.map { networkRamp[min($0, networkRamp.count - 1)] }
+    repeatingLast(of: [.seconds(2), .seconds(6), .seconds(15), .seconds(30)])
   }
 
-  private static let networkRamp: [Duration] = [
-    .seconds(2), .seconds(6), .seconds(15), .seconds(30),
-  ]
+  private static func repeatingLast(of ramp: [Duration]) -> some Sequence<Duration> {
+    (0...).lazy.map { ramp[min($0, ramp.count - 1)] }
+  }
+
+  /// The wait between two attempts, cut short when the app comes to the
+  /// front or the network returns.
+  public static func pause(for delay: Duration) async throws {
+    try await RetryWake.shared.sleep(for: delay)
+  }
 
   /// `networkDelays` for an asset with no file on this device whose source
   /// answers thumbnails over the network, `delays` otherwise.
@@ -44,15 +57,21 @@ public enum ThumbnailRetry {
   }
 
   /// `attempt`'s result, retried after each delay while it comes back empty
-  /// and the calling task has not been cancelled.
+  /// and the calling task has not been cancelled. `onEmpty` hears of each
+  /// empty answer with the number of them so far.
   public static func load<Value>(
     isolation: isolated (any Actor)? = #isolation,
     delays: some Sequence<Duration> = delays,
-    sleep: (Duration) async throws -> Void = { try await Task.sleep(for: $0) },
+    sleep: (Duration) async throws -> Void = { try await pause(for: $0) },
+    onEmpty: (Int) async -> Void = { _ in },
     _ attempt: () async -> Value?
   ) async -> Value? {
     if let value = await attempt() { return value }
+    var empty = 0
     for delay in delays {
+      empty += 1
+      guard !Task.isCancelled else { return nil }
+      await onEmpty(empty)
       do { try await sleep(delay) } catch { return nil }
       guard !Task.isCancelled else { return nil }
       if let value = await attempt() { return value }

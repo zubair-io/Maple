@@ -15,16 +15,20 @@ extension ThumbnailLoader {
     }
   }
 
+  /// `before` waits for what `operation` reads, without a slot, and is
+  /// cancelled once nobody waits for the thumbnail.
   func startLocalProducer(
     key: String,
     gate: ProducerGate = .decode,
     slotPriority: BoundedAsyncSemaphore.Priority = .standard,
     rankKey: String? = nil,
+    before: (@Sendable () async throws -> Void)? = nil,
     operation: @escaping @Sendable () async -> Data?
   ) -> Task<Data?, Never> {
     let producerID = UUID()
     let task = Task.detached(priority: .utility) { () -> Data? in
       do {
+        try await before?()
         try await self.beginActiveProducer(
           producerID, gate: gate, slotPriority: slotPriority, rankKey: rankKey)
       } catch {
@@ -54,6 +58,22 @@ extension ThumbnailLoader {
       throw CancellationError()
     }
     activeProducers.insert(id)
+    limitSlot(of: id, gate: gate)
+  }
+
+  /// Takes the slot back from a producer that still has it after `slotLimit`:
+  /// a read that never returns must not stop the photos queued behind it.
+  func limitSlot(of id: UUID, gate: ProducerGate) {
+    let limit = slotLimit
+    Task.detached(priority: .utility) { [weak self] in
+      try? await Task.sleep(for: limit)
+      await self?.expireSlot(of: id, gate: gate)
+    }
+  }
+
+  private func expireSlot(of id: UUID, gate: ProducerGate) async {
+    guard activeProducers.contains(id) else { return }
+    await giveBackSlot(id, gate: gate)
   }
 
   /// Number of callers currently waiting on `key`'s producer: whether a

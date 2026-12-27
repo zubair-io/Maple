@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// The folder head's count line (#6699), computed here so the view
 /// only draws it.
@@ -72,8 +73,8 @@ extension BrowseViewModel {
       asset.primaryURL.map { ListedFile(id: asset.id, url: $0, sidecar: asset.sidecarURL) }
     }
     guard !listed.isEmpty else { return }
-    let read = await Task.detached(priority: .utility) { Self.fileFacts(of: listed) }.value
-    guard generation == listingGeneration, !Task.isCancelled else { return }
+    let read = try? await FileReads.run(listed[0].url, qos: .utility) { Self.fileFacts(of: listed) }
+    guard let read, generation == listingGeneration, !Task.isCancelled else { return }
     let known = listingFileFacts
     listingFileFacts = read.mapValues { fact in
       known[fact.id].map { fact.keepingHeader(of: $0) } ?? fact
@@ -92,8 +93,8 @@ extension BrowseViewModel {
     var size = Self.firstScreen
     while start < unread.count {
       let batch = Array(unread[start..<min(start + size, unread.count)])
-      let headers = await Self.offMain { Self.headers(of: batch) }
-      guard generation == listingGeneration, !Task.isCancelled else { return }
+      let headers = await Self.headers(of: batch)
+      guard let headers, generation == listingGeneration, !Task.isCancelled else { return }
       for file in batch { knownAspects[file.url.path] = headers[file.id]?.aspect }
       listingFileFacts = listingFileFacts.mapValues { headers[$0.id].map($0.headed) ?? $0 }
       start += size
@@ -168,14 +169,27 @@ extension BrowseViewModel {
     return Dictionary(read, uniquingKeysWith: { first, _ in first })
   }
 
+  /// Nil when cancelled or when the folder has stopped answering.
   private nonisolated static func headers(
     of files: [ListedFile]
-  ) -> [AssetRef.ID: (captured: Date?, aspect: CGFloat)] {
-    let read = files.prefix { _ in !Task.isCancelled }.map { file in
-      let header = ImageMetadataReader.readGridHeader(from: file.url)
-      return (file.id, (captured: header.captured, aspect: header.aspect ?? 1))
+  ) async -> [AssetRef.ID: (captured: Date?, aspect: CGFloat)]? {
+    let isCancelled = OSAllocatedUnfairLock(initialState: false)
+    return await withTaskCancellationHandler {
+      try? await FileReads.run(files[0].url, qos: .utility) {
+        // A header a cloud provider still has is read once the file arrives
+        // and the folder is listed again; reading it now would wait for the
+        // download.
+        let read = files.prefix { _ in !isCancelled.withLock { $0 } }
+          .filter { FileArrival.isOnDevice($0.url) }
+          .map { file in
+            let header = ImageMetadataReader.readGridHeader(from: file.url)
+            return (file.id, (captured: header.captured, aspect: header.aspect ?? 1))
+          }
+        return Dictionary(read, uniquingKeysWith: { first, _ in first })
+      }
+    } onCancel: {
+      isCancelled.withLock { $0 = true }
     }
-    return Dictionary(read, uniquingKeysWith: { first, _ in first })
   }
 }
 

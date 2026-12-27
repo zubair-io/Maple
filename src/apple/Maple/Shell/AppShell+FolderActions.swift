@@ -378,10 +378,13 @@ extension AppShell {
     } else {
       throw ImageSourceError.unsupported("No sidecar reader for \(asset.displayName)")
     }
-    let camera = await Task.detached(priority: .utility) {
-      asset.primaryURL.flatMap(ImageMetadataReader.readCameraModel(from:)) ?? ""
-    }.value
-    return try await GridFilterMetadata.read(from: store, camera: camera)
+    var camera: String?
+    if let url = asset.primaryURL {
+      camera = try await FileReads.run(url, qos: .utility) {
+        ImageMetadataReader.readCameraModel(from: url)
+      }
+    }
+    return try await GridFilterMetadata.read(from: store, camera: camera ?? "")
   }
 
   func browseSession(for asset: AssetRef, smbSource: SMBSource? = nil) -> EditSession {

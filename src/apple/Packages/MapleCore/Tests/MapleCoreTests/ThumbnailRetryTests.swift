@@ -5,6 +5,7 @@
 import XCTest
 
 @testable import MapleCore
+@testable import MapleRender
 
 final class ThumbnailRetryTests: XCTestCase {
   private actor Attempts {
@@ -88,20 +89,59 @@ final class ThumbnailRetryTests: XCTestCase {
       ])
   }
 
-  func testOnlyASourceThatWaitsOnTheNetworkGetsTheOpenEndedSchedule() {
+  func testASourceThatWaitsOnTheNetworkIsAskedMoreOften() {
     let remote = AssetRef(
       displayName: "a.cr2", hintExtension: "cr2", stableID: "remote-a",
       bytesProvider: { throw CancellationError() })
     let local = AssetRef(url: URL(fileURLWithPath: "/tmp/a.cr2"))
-    let short = ThumbnailRetry.delays
-    XCTAssertEqual(Array(ThumbnailRetry.schedule(for: local, from: nil)), short)
-    XCTAssertEqual(Array(ThumbnailRetry.schedule(for: local, from: NetworkSource())), short)
-    XCTAssertEqual(Array(ThumbnailRetry.schedule(for: remote, from: nil)), short)
-    XCTAssertEqual(Array(ThumbnailRetry.schedule(for: remote, from: SMBSource())), short)
+    let short = Array(ThumbnailRetry.delays.prefix(7))
+    XCTAssertEqual(Array(ThumbnailRetry.schedule(for: local, from: nil).prefix(7)), short)
+    XCTAssertEqual(
+      Array(ThumbnailRetry.schedule(for: local, from: NetworkSource()).prefix(7)), short)
+    XCTAssertEqual(Array(ThumbnailRetry.schedule(for: remote, from: nil).prefix(7)), short)
+    XCTAssertEqual(Array(ThumbnailRetry.schedule(for: remote, from: SMBSource()).prefix(7)), short)
     XCTAssertEqual(
       Array(ThumbnailRetry.schedule(for: remote, from: NetworkSource()).prefix(5)),
       Array(ThumbnailRetry.networkDelays.prefix(5)))
-    XCTAssertEqual(Array(ThumbnailRetry.schedule(for: .photoKit(localID: "x"))), short)
+    XCTAssertEqual(Array(ThumbnailRetry.schedule(for: .photoKit(localID: "x")).prefix(7)), short)
+  }
+
+  func testALocalPhotoIsRetriedLessAndLessOftenWhileOnScreen() {
+    XCTAssertEqual(
+      Array(ThumbnailRetry.delays.prefix(7)),
+      [
+        .seconds(2), .seconds(6), .seconds(30), .seconds(60), .seconds(120), .seconds(120),
+        .seconds(120),
+      ])
+  }
+
+  func testAPhotoThatFailsAndLaterSucceedsLooksUnavailableInBetween() async {
+    let attempts = Attempts()
+    var looks: [Bool] = []
+    let attempt = { () async -> String? in await attempts.next() == 5 ? "thumbnail" : nil }
+    let result = await ThumbnailRetry.load(
+      sleep: { _ in },
+      onEmpty: { looks.append(ThumbnailRetry.looksUnavailable(afterEmptyAnswers: $0)) },
+      attempt)
+    XCTAssertEqual(result, "thumbnail")
+    XCTAssertEqual(looks, [false, false, true, true])
+  }
+
+  func testComingBackToTheAppOrTheNetworkEndsTheWait() async throws {
+    let wake = RetryWake()
+    let sleeper = Task { try await wake.sleep(for: .seconds(600)) }
+    let waker = Task {
+      while !Task.isCancelled {
+        wake.wake()
+        try await Task.sleep(for: .milliseconds(10))
+      }
+    }
+    try await sleeper.value
+    waker.cancel()
+    let cancelled = Task { try await wake.sleep(for: .seconds(600)) }
+    cancelled.cancel()
+    let result = await cancelled.result
+    XCTAssertThrowsError(try result.get())
   }
 
   private actor NetworkSource: ImageSource {

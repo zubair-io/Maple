@@ -20,6 +20,10 @@
 // window throughout every pass, which it records as `framesVisible`.
 // `MAPLE_SCROLL_RUN_REUSE=1` keeps the folder and its thumbnails from the
 // previous run, so "first" becomes the reopened-folder case.
+// `MAPLE_SCROLL_RUN_SETTLE=1` leaves the opened grid alone until its thumbnails
+// have loaded, so the report's `firstThumbnailSeconds` and `settledSeconds`
+// say how long an opened folder takes to fill; "first" then has nothing left
+// to load at the top.
 // `MAPLE_SCROLL_RUN_PHOTOS=1` measures the Photos library instead of a folder:
 // no seed, and step 1 opens "All Photos" the way the sidebar does, failing the
 // run if access was not already granted or the library does not hold exactly
@@ -54,6 +58,7 @@ struct GridScrollRunRequest {
   let count: Int
   let report: URL
   let reuse: Bool
+  let settles: Bool
 
   /// A count that does not parse is kept as zero so the run fails with a
   /// report instead of turning into a normal launch that never quits.
@@ -73,7 +78,8 @@ struct GridScrollRunRequest {
     return GridScrollRunRequest(
       source: source,
       count: environment["MAPLE_SCROLL_RUN_COUNT"].flatMap(Int.init) ?? 0,
-      report: report, reuse: environment["MAPLE_SCROLL_RUN_REUSE"] == "1")
+      report: report, reuse: environment["MAPLE_SCROLL_RUN_REUSE"] == "1",
+      settles: environment["MAPLE_SCROLL_RUN_SETTLE"] == "1")
   }()
 
   private static func resolve(_ path: String) -> URL {
@@ -156,13 +162,26 @@ extension AppShell {
     report.displayMaximumHz = grid.displayMaximumHz
     report.viewportWidth = grid.viewport.width
     report.viewportHeight = grid.viewport.height
+    if request.settles {
+      try await waitForThumbnailLoads()
+      report.settledSeconds = Self.sinceGridPublished(LaunchTimeline.shared.elapsedNow())
+    }
 
     try await measurePass("first", on: grid, into: &report)
     let primeStart = CACurrentMediaTime()
     try await cacheEveryThumbnail(on: grid)
     report.primeSeconds = CACurrentMediaTime() - primeStart
+    report.firstThumbnailSeconds = Self.sinceGridPublished(
+      LaunchTimeline.shared.elapsed(for: .firstThumbnail))
     report.cachedThumbnails = cachedThumbnailCount(in: stagedFolder)
     try await measurePass("cached", on: grid, into: &report)
+  }
+
+  private static func sinceGridPublished(_ elapsed: TimeInterval?) -> Double? {
+    guard let elapsed, let published = LaunchTimeline.shared.elapsed(for: .gridPublished) else {
+      return nil
+    }
+    return elapsed - published
   }
 
   /// Photos thumbnails have no folder: the loader keeps them under the app's

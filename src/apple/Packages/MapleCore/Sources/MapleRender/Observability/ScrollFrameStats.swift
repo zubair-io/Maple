@@ -146,6 +146,10 @@ public struct ScrollRunReport: Codable, Sendable {
   public var thermalState = ""
   public var lowPowerMode = false
   public var primeSeconds = 0.0
+  /// From the published listing to the first tile, and to the last thumbnail
+  /// of an opened grid left alone.
+  public var firstThumbnailSeconds: Double?
+  public var settledSeconds: Double?
   public var cachedThumbnails = 0
 
   public init() {}
