@@ -98,7 +98,19 @@ public actor ThumbnailLoader {
     ThumbnailWantedSet.shared.rank(forPath: $0)
   }
 
-  public init() {}
+  let files: FileArrival
+  /// How long one photo keeps a slot. Past it the slot goes to the next one
+  /// and the photo carries on without (#6860).
+  let slotLimit: Duration
+
+  public init() {
+    self.init(files: .system)
+  }
+
+  init(files: FileArrival, slotLimit: Duration = .seconds(8)) {
+    self.files = files
+    self.slotLimit = slotLimit
+  }
 
   // MARK: - Concurrency gate
 
@@ -147,8 +159,12 @@ public actor ThumbnailLoader {
     guard !Task.isCancelled else { return nil }
     // 1. Fast path: cached AVIF bytes.
     if let cached = await Self.decodableCachedThumbnail(for: assetURL) { return cached }
-    guard !Task.isCancelled else { return nil }
-    return await joinOrStartProducer(for: assetURL, scopeParentURL: scopeParentURL)
+    guard
+      let coalescingKey = try? await FileReads.run(
+        assetURL, { ThumbnailDiskCache.memoryKey(for: assetURL) })
+    else { return nil }
+    return await joinOrStartProducer(
+      for: assetURL, coalescingKey: coalescingKey, scopeParentURL: scopeParentURL)
   }
 
   /// Cached bytes ImageIO can decode. Bytes read from disk are decoded once,
@@ -174,7 +190,9 @@ public actor ThumbnailLoader {
     return nil
   }
 
-  private func joinOrStartProducer(for assetURL: URL, scopeParentURL: URL?) async -> Data? {
+  private func joinOrStartProducer(
+    for assetURL: URL, coalescingKey: String, scopeParentURL: URL?
+  ) async -> Data? {
     // 2. Coalesce duplicate requests. If a prior call for the same URL
     //    is still in-flight, await its Task instead of starting a new
     //    one. Eliminates the ~30% wasted CPU during grid scroll+layout
@@ -185,7 +203,6 @@ public actor ThumbnailLoader {
     //    `await acquireDecodeSlot()` here would suspend the actor
     //    mid-registration and reopen the race — the Jules finding on
     //    PR #1907's display-preview path, same fix).
-    let coalescingKey = ThumbnailDiskCache.memoryKey(for: assetURL)
     if let existing = inFlight[coalescingKey], !existing.isCancelled {
       return await awaitThumbnail(existing)
     }
@@ -196,9 +213,12 @@ public actor ThumbnailLoader {
     //    span of the FFI call so the mmap inside `std::fs::read` sees
     //    an active scope.
     let scope = scopeParentURL ?? assetURL.deletingLastPathComponent()
-    let task = startLocalProducer(key: coalescingKey, rankKey: assetURL.path) { [self] in
-      await Self.produceThumbnail(loader: self, assetURL: assetURL, scope: scope)
-    }
+    let task = startLocalProducer(
+      key: coalescingKey, rankKey: assetURL.path,
+      before: { try await self.fetchFiles(forThumbnailOf: assetURL, scope: scope) },
+      operation: { [self] in
+        await Self.produceThumbnail(loader: self, assetURL: assetURL, scope: scope)
+      })
     return await awaitThumbnail(task)
   }
 

@@ -173,8 +173,10 @@
       follow()
       let changed = feeder.show(
         folders: folders, photos: photos, source: source, selectedID: selectedID)
-      guard changed || (isNewFolder && header.layout.height > 0) else { return }
-      scroller.contentOffset = .zero
+      guard changed != .none || (isNewFolder && header.layout.height > 0) else { return }
+      // The same folder listed again stays where the reader is; another
+      // folder, or another filter or order, starts at the top.
+      if !(changed == .kept && isNewFolder) { scroller.contentOffset = .zero }
       syncContentSize()
       // The grid started over and forgot how far the header pushes its tiles.
       follow()

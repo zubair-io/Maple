@@ -4,6 +4,26 @@ import ImageIO
 import os
 
 extension ThumbnailLoader {
+  private enum CameraDerivative {
+    case read(Data?)
+    case sourceChanged
+  }
+
+  /// Waits for the files a thumbnail is made from that a cloud provider still
+  /// has: the stored thumbnail when it is there, as it is far smaller, else
+  /// the original and its edits.
+  nonisolated func fetchFiles(forThumbnailOf assetURL: URL, scope: URL) async throws {
+    let accessing = scope.startAccessingSecurityScopedResource()
+    defer { if accessing { scope.stopAccessingSecurityScopedResource() } }
+    let files = files
+    let stored = ThumbnailDiskCache.cloudFiles(of: assetURL)
+    if try await FileReads.run(assetURL, { !stored.allSatisfy(files.isHere) }) {
+      try await files.wait(for: stored)
+      if await Self.decodableCachedThumbnail(for: assetURL) != nil { return }
+    }
+    try await files.wait(for: [SidecarPath.sidecarURL(for: assetURL), assetURL])
+  }
+
   /// The produce path behind the URL-keyed `load`: asset-relative
   /// `.maple/thumbs`, video poster, stub/audio bail, embedded-preview fast
   /// path, Rust-develop slow path. Runs on a detached task under the
@@ -55,7 +75,10 @@ extension ThumbnailLoader {
 
     // A sidecar on either RAW or non-RAW sources is authoritative. Rebuild
     // authored pixels before trying a camera-original thumbnail (#3973/#5346).
-    let sourceSignature = LocalDerivativeSourceStamp.signature(for: assetURL)
+    guard
+      let sourceSignature = try? await FileReads.run(
+        assetURL, { LocalDerivativeSourceStamp.signature(for: assetURL) })
+    else { return nil }
     if NonRawImageExtensions.all.contains(ext) {
       do {
         if let data = try await renderNonRawSidecarDerivative(
@@ -74,14 +97,19 @@ extension ThumbnailLoader {
       }
     } else {
       do {
-        if Self.hasRawSidecar(at: assetURL),
+        let read = try await FileReads.run(assetURL) {
+          (
+            hasSidecar: Self.hasRawSidecar(at: assetURL),
+            hasPreview: Self.freshDisplayPreviewData(
+              previewURL: MapleSidecarPaths.previewURL(for: assetURL), assetURL: assetURL) != nil
+          )
+        }
+        if read.hasSidecar,
           let rendered = try await loader.developRawSidecar(
             at: assetURL,
             targetLongEdge: DerivativeTarget.gridThumbnail.longEdge,
             quality: DerivativeTarget.gridThumbnail.quality,
-            sibling: Self.freshDisplayPreviewData(
-              previewURL: MapleSidecarPaths.previewURL(for: assetURL), assetURL: assetURL) == nil
-              ? .displayPreview : nil
+            sibling: read.hasPreview ? nil : .displayPreview
           )
         {
           guard
@@ -105,13 +133,19 @@ extension ThumbnailLoader {
         return nil
       }
     }
-    guard LocalDerivativeSourceStamp.matches(sourceSignature, for: assetURL) else { return nil }
 
     // FAST PATH — the shared Rust extractor reads the camera JPEG for
     // RAWs; ImageIO handles ordinary bitmaps. Neither synthesizes an
     // Apple RAW develop. The sidecar gate above preserves authored edits.
     let t0 = Date()
-    if let data = embeddedPreviewAVIF(at: assetURL) {
+    let camera = try? await FileReads.run(assetURL, qos: .utility) { () -> CameraDerivative in
+      guard LocalDerivativeSourceStamp.matches(sourceSignature, for: assetURL) else {
+        return .sourceChanged
+      }
+      return .read(embeddedPreviewAVIF(at: assetURL))
+    }
+    guard case .read(let embedded) = camera else { return nil }
+    if let data = embedded {
       let ms = Int(Date().timeIntervalSince(t0) * 1000)
       thumbnailLoaderLogger.debug(
         "thumb fast-path \(assetURL.lastPathComponent, privacy: .public) \(ms)ms")
@@ -133,7 +167,10 @@ extension ThumbnailLoader {
     // extensions — same "assume RAW" default as `AssetRef.isRaw`) keeps
     // the full develop + downscale path.
     if NonRawImageExtensions.all.contains(ext) {
-      guard let data = nonRawSlowPathAVIF(at: assetURL) else {
+      let decoded = try? await FileReads.run(assetURL, qos: .utility) {
+        nonRawSlowPathAVIF(at: assetURL)
+      }
+      guard let data = decoded else {
         thumbnailLoaderLogger.warning(
           "non-RAW slow-path decode failed for \(assetURL.lastPathComponent, privacy: .public)")
         return nil

@@ -62,12 +62,14 @@ extension ThumbnailLoader {
   public nonisolated func loadCameraPreview(for asset: AssetRef) async -> Data? {
     guard !Task.isCancelled, let url = asset.primaryURL, asset.isRaw else { return nil }
     if await Self.decodableCachedThumbnail(for: url) != nil { return nil }
-    guard !Task.isCancelled else { return nil }
-    return await joinCameraPreview(for: asset, url: url)
+    guard
+      let memoryKey = try? await FileReads.run(url, { ThumbnailDiskCache.memoryKey(for: url) })
+    else { return nil }
+    return await joinCameraPreview(for: asset, url: url, memoryKey: memoryKey)
   }
 
-  private func joinCameraPreview(for asset: AssetRef, url: URL) async -> Data? {
-    let cacheKey = ThumbnailDiskCache.memoryKey(for: url) as NSString
+  private func joinCameraPreview(for asset: AssetRef, url: URL, memoryKey: String) async -> Data? {
+    let cacheKey = memoryKey as NSString
     if let cached = Self.cameraPreviewCache.object(forKey: cacheKey) as Data? {
       return cached
     }
@@ -90,16 +92,24 @@ extension ThumbnailLoader {
   ) -> Task<Data?, Never> {
     if let existing = inFlight[key], !existing.isCancelled { return existing }
     let gate = cameraPreviewGate
+    let files = files
+    let limit = slotLimit
     let cache = Self.cameraPreviewCache
     let task = Task.detached(priority: .userInitiated) { () -> Data? in
-      do { try await gate.acquire(rankKey: url.path) } catch { return nil }
       let accessing = scope.startAccessingSecurityScopedResource()
-      let data = Task.isCancelled ? nil : Self.embeddedCameraJPEG(at: url)
-      if accessing { scope.stopAccessingSecurityScopedResource() }
+      defer { if accessing { scope.stopAccessingSecurityScopedResource() } }
+      // A stored thumbnail still in the cloud is far smaller than the
+      // original and is about to be asked for, so it comes first.
+      let stored = ThumbnailDiskCache.cloudFiles(of: url)
+      guard (try? await FileReads.run(url, { stored.allSatisfy(files.isHere) })) == true,
+        (try? await files.wait(for: [url])) != nil,
+        let slot = try? await gate.lease(rankKey: url.path, limit: limit)
+      else { return nil }
+      let data = try? await FileReads.run(url) { Self.embeddedCameraJPEG(at: url) }
       if let data {
         cache.setObject(data as NSData, forKey: cacheKey)
       }
-      await gate.release()
+      await slot.end()
       // The synchronous Rust extractor cannot be interrupted mid-call.
       // Always release its permit, then discard canceled extraction results.
       return Task.isCancelled ? nil : data

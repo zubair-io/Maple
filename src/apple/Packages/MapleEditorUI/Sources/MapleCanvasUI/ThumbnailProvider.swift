@@ -58,7 +58,8 @@ public actor ThumbnailProvider {
   /// Each backend keeps its established target size (no caller override):
   ///   - local:    ThumbnailLoader's own sizing (256 px disk cache)
   ///   - PhotoKit: ThumbnailDiskCache.defaultThumbSize (Photos' own cache)
-  /// Deliver a transient camera seed before authored RAW regeneration.
+  /// `initialImage` gets a quick stand-in first when there is one: the camera's
+  /// own preview of a RAW, or the small copy Photos keeps on the device.
   /// A nil final result leaves that seed visible; it is not an edited cache entry.
   public func thumbnail(
     for source: ThumbnailSource,
@@ -76,8 +77,8 @@ public actor ThumbnailProvider {
       return await ThumbnailLoader.shared.load(for: ref, from: box?.source)
 
     case .photoKit(let localID):
-      return await photoKitGate.fetch(key: localID) {
-        await Self.fetchPhotoKitThumb(localID: localID)
+      return await photoKitGate.fetch(key: localID, showStandIn: initialImage) { offer in
+        await Self.fetchPhotoKitThumb(localID: localID, offer: offer)
       }
     }
   }
@@ -163,55 +164,64 @@ public actor ThumbnailProvider {
 // MARK: - PhotoKit fast path
 
 extension ThumbnailProvider {
-  /// PHImageManager fast path — Photos' preview cache makes this ~5–50 ms.
-  ///
-  /// The `Latch` pattern prevents the completion handler from
-  /// resuming the continuation twice (Photos can call back multiple times for
-  /// opportunistic delivery).
-  fileprivate static func fetchPhotoKitThumb(localID: String) async -> Data? {
+  /// The grid tile of a Photos-library photo. Photos answers with the small
+  /// copy it has on the device first, which `offer` passes on, and then with
+  /// the full one, downloading it from iCloud if it must. Offline that second
+  /// answer may never come, so a silent request is given up; the cell keeps
+  /// the small copy and asks again (#6860).
+  fileprivate static func fetchPhotoKitThumb(
+    localID: String, offer: @escaping ThumbnailFetchGate.StandInHandler
+  ) async -> Data? {
+    let full = await QuickImageRequest.run(patience: photoKitPatience) { report in
+      beginGridRequest(localID: localID, report: report)
+    } showStandIn: { image in
+      if let bytes = await encodedForGrid(image) { await offer(bytes) }
+    }
+    guard let full else { return nil }
+    return await encodedForGrid(full)
+  }
+
+  /// How long Photos may go without an answer or any download progress.
+  private static let photoKitPatience = Duration.seconds(30)
+
+  private static func beginGridRequest(
+    localID: String, report: @escaping @Sendable (QuickImageRequest.Event<PhotoImage>) -> Void
+  ) -> @Sendable () -> Void {
     guard
-      let phAsset =
-        PHAsset
-        .fetchAssets(withLocalIdentifiers: [localID], options: nil)
-        .firstObject
-    else { return nil }
-
-    let target = ThumbnailDiskCache.defaultThumbSize
-    return await withCheckedContinuation { cont in
-      let options = PHImageRequestOptions()
-      options.deliveryMode = .opportunistic
-      options.resizeMode = .fast
-      options.isNetworkAccessAllowed = true
-      options.isSynchronous = false
-
-      final class Latch: @unchecked Sendable {
-        let lock = NSLock()
-        var fired = false
-        func tryFire() -> Bool {
-          lock.lock()
-          defer { lock.unlock() }
-          if fired { return false }
-          fired = true
-          return true
-        }
-      }
-      let latch = Latch()
-
-      PHImageManager.default().requestImage(
-        for: phAsset,
-        targetSize: target,
-        contentMode: .aspectFill,
-        options: options
-      ) { image, info in
-        if (info?[PHImageResultIsDegradedKey] as? Bool) == true { return }
-        guard latch.tryFire() else { return }
-        guard let image else {
-          cont.resume(returning: nil)
-          return
-        }
-        cont.resume(returning: gridBytes(from: image))
+      let phAsset = PHAsset.fetchAssets(withLocalIdentifiers: [localID], options: nil).firstObject
+    else {
+      report(.final(nil))
+      return {}
+    }
+    let options = PHImageRequestOptions()
+    options.deliveryMode = .opportunistic
+    options.resizeMode = .fast
+    options.isNetworkAccessAllowed = true
+    options.isSynchronous = false
+    options.progressHandler = { _, _, _, _ in report(.progress) }
+    // Photos calls back on the main thread, so the image is only passed on.
+    let request = PHImageManager.default().requestImage(
+      for: phAsset, targetSize: ThumbnailDiskCache.defaultThumbSize, contentMode: .aspectFill,
+      options: options
+    ) { image, info in
+      let image = image.map(PhotoImage.init)
+      if (info?[PHImageResultIsDegradedKey] as? Bool) == true {
+        if let image { report(.standIn(image)) }
+      } else {
+        report(.final(image))
       }
     }
+    return { PHImageManager.default().cancelImageRequest(request) }
+  }
+
+  private static func encodedForGrid(_ image: PhotoImage) async -> Data? {
+    try? await BlockingWork.run { gridBytes(from: image.platform) }
+  }
+
+  /// Photos hands over a finished image that nothing changes afterwards.
+  private struct PhotoImage: @unchecked Sendable {
+    let platform: PlatformImage
+    init(_ platform: PlatformImage) { self.platform = platform }
   }
 
   fileprivate static func fetchPhotoKitPreview(localID: String, maxDimension: CGFloat) async

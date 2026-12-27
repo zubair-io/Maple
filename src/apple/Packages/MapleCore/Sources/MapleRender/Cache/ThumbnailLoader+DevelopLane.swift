@@ -117,6 +117,7 @@ extension ThumbnailLoader {
     }
     slotlessProducers.remove(producer)
     setProducerActive(producer, true)
+    limitSlot(of: producer, gate: gate)
   }
 }
 

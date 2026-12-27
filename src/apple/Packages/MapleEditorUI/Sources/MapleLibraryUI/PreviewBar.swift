@@ -79,10 +79,10 @@ struct PreviewBar: View {
       // Only a file on disk: a PhotoKit or server photo would fetch its whole
       // original just to label it, so its camera line waits for Info.
       guard let url = asset.primaryURL else { return }
-      let entries = await Task.detached(priority: .utility) {
+      let entries = try? await FileReads.run(url, qos: .utility) {
         ImageMetadataReader.readExifProperties(from: url)
-      }.value
-      guard !Task.isCancelled else { return }
+      }
+      guard let entries, !Task.isCancelled else { return }
       exifLine = PreviewExifLine.text(from: entries)
     }
     .accessibilityElement(children: .contain)

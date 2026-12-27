@@ -7,7 +7,7 @@
 
 use std::ffi::c_void;
 
-use maple_surfaces::atlas::AtlasShape;
+use maple_surfaces::atlas::{AtlasShape, Slot};
 use maple_surfaces::grid::{slots_needed, GridModel, TileInstance};
 use maple_surfaces::layout::Spacing;
 use maple_surfaces::render::GridRenderer;
@@ -224,6 +224,32 @@ pub unsafe extern "C" fn maple_grid_set_items(grid: *mut MapleGrid, folders: u32
     });
 }
 
+/// Lists `folders` folder tiles and `photos` photos anew where the reader is.
+/// `previous` holds `folders + photos` entries: the index each item had
+/// before, or a negative number for a new one. Items that stay keep their
+/// tiles and loads.
+///
+/// # Safety
+/// `grid` is null or a live grid; `previous` points at `folders + photos`
+/// readable entries.
+#[no_mangle]
+pub unsafe extern "C" fn maple_grid_keep_items(
+    grid: *mut MapleGrid,
+    folders: u32,
+    photos: u32,
+    previous: *const i32,
+) {
+    with_grid("grid_keep_items", grid, (), |grid| {
+        let count = folders.saturating_add(photos) as usize;
+        let previous = if previous.is_null() {
+            &[]
+        } else {
+            std::slice::from_raw_parts(previous, count)
+        };
+        grid.model.keep_items(folders, photos, previous);
+    });
+}
+
 /// How photo tiles sit: `columns` fixed across (0 for adaptive columns at
 /// least 180 pt wide), with `gap`, `padding` and corner `radius` in points.
 ///
@@ -357,6 +383,32 @@ pub unsafe extern "C" fn maple_grid_deliver(
     rgba: *const u8,
     len: usize,
 ) -> i32 {
+    deliver(grid, id, rgba, len, GridModel::deliver)
+}
+
+/// A quick stand-in for `id`, drawn until `maple_grid_deliver` replaces it;
+/// the load for `id` goes on. Takes and returns what `maple_grid_deliver`
+/// does.
+///
+/// # Safety
+/// `grid` is null or a live grid; `rgba` points at `len` readable bytes.
+#[no_mangle]
+pub unsafe extern "C" fn maple_grid_deliver_preview(
+    grid: *mut MapleGrid,
+    id: u32,
+    rgba: *const u8,
+    len: usize,
+) -> i32 {
+    deliver(grid, id, rgba, len, GridModel::deliver_preview)
+}
+
+unsafe fn deliver(
+    grid: *mut MapleGrid,
+    id: u32,
+    rgba: *const u8,
+    len: usize,
+    place: fn(&mut GridModel, u32) -> Option<Slot>,
+) -> i32 {
     let Some(grid) = grid.as_mut() else {
         return 0;
     };
@@ -367,10 +419,32 @@ pub unsafe extern "C" fn maple_grid_deliver(
             return -1;
         }
         let pixels = std::slice::from_raw_parts(rgba, len);
-        match grid.model.deliver(id) {
+        match place(&mut grid.model, id) {
             Some(slot) => i32::from(grid.renderer.upload(&grid.queue, slot, pixels)),
             None => 0,
         }
+    })
+}
+
+/// The load for `id` waits for a download or a retry and leaves its place to
+/// the next tile.
+///
+/// # Safety
+/// `grid` is null or a live grid.
+#[no_mangle]
+pub unsafe extern "C" fn maple_grid_wait(grid: *mut MapleGrid, id: u32) {
+    with_grid("grid_wait", grid, (), |grid| grid.model.wait(id));
+}
+
+/// The next item whose load the reader scrolled away from, or -1. The host
+/// stops it; ask until -1 before `maple_grid_next_request`.
+///
+/// # Safety
+/// `grid` is null or a live grid.
+#[no_mangle]
+pub unsafe extern "C" fn maple_grid_next_dropped(grid: *mut MapleGrid) -> i32 {
+    with_grid("grid_next_dropped", grid, -1, |grid| {
+        grid.model.next_dropped().map_or(-1, |id| id as i32)
     })
 }
 

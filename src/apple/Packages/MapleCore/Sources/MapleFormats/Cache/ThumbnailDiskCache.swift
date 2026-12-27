@@ -160,26 +160,47 @@ public actor ThumbnailDiskCache {
   public nonisolated func cachedThumbnail(
     for assetURL: URL, priority: BoundedAsyncSemaphore.Priority = .standard
   ) async -> CachedThumbnail? {
-    let signature = LocalDerivativeSourceStamp.signature(for: assetURL)
+    guard
+      let signature = try? await FileReads.run(
+        assetURL, { LocalDerivativeSourceStamp.signature(for: assetURL) })
+    else { return nil }
     let key = Self.memoryKey(for: assetURL, sourceSignature: signature)
     if let hit = await rememberedThumbnail(forMemoryKey: key) { return hit }
-    do { try await Self.diskReadSlots.acquire(priority: priority) } catch { return nil }
+    guard
+      let slot = try? await Self.diskReadSlots.lease(
+        priority: priority, limit: Self.diskReadLimit)
+    else { return nil }
+    let read = try? await FileReads.run(assetURL) { [hotTier] in
+      Self.readStored(for: assetURL, signature: signature, hotTier: hotTier)
+    }
+    await slot.end()
+    guard let stored = read else { return nil }
+    if let hotKey = stored.copyToHotKey { hotTier?.copyLater(stored.data, forKey: hotKey) }
+    return await rememberReadThumbnail(
+      stored.data, forMemoryKey: key, isKnownDecodable: stored.isKnownDecodable)
+  }
+
+  private typealias StoredThumbnail = (
+    data: Data, isKnownDecodable: Bool, copyToHotKey: String?
+  )
+
+  /// The packed copy when there is one, else the file in `.maple/thumbs/`.
+  private nonisolated static func readStored(
+    for assetURL: URL, signature: String, hotTier: HotThumbTier?
+  ) -> StoredThumbnail? {
     let hotKey = hotTier.flatMap { _ in
       HotThumbTier.key(
         sourceSignature: signature, thumbURL: MapleSidecarPaths.thumbURL(for: assetURL),
         assetURL: assetURL)
     }
-    if let hotKey, let jpeg = hotTier?.jpeg(forKey: hotKey) {
-      await Self.diskReadSlots.release()
-      return await rememberReadThumbnail(jpeg, forMemoryKey: key, isKnownDecodable: true)
+    if let hotKey, let jpeg = hotTier?.jpeg(forKey: hotKey) { return (jpeg, true, nil) }
+    return readFreshThumb(for: assetURL, signature: signature).map {
+      ($0.data, $0.isUnchangedOwnWrite, hotKey)
     }
-    let read = Self.readFreshThumb(for: assetURL, signature: signature)
-    await Self.diskReadSlots.release()
-    guard let read else { return nil }
-    if let hotKey { hotTier?.copyLater(read.data, forKey: hotKey) }
-    return await rememberReadThumbnail(
-      read.data, forMemoryKey: key, isKnownDecodable: read.isUnchangedOwnWrite)
   }
+
+  /// A read out for longer gives its slot to the next tile.
+  private static let diskReadLimit = Duration.seconds(5)
 
   /// Disk reads block the thread they run on, and on a network share each one
   /// is a round trip. A large folder scrolled into view would otherwise put
@@ -192,6 +213,8 @@ public actor ThumbnailDiskCache {
     for assetURL: URL, signature: String
   ) -> (data: Data, isUnchangedOwnWrite: Bool)? {
     let fileURL = MapleSidecarPaths.thumbURL(for: assetURL)
+    // One a cloud provider still has is a miss here; the producer fetches it.
+    guard cloudFiles(of: assetURL).allSatisfy(FileArrival.isOnDevice) else { return nil }
     let reading = LocalDerivativeSourceStamp.read(fileURL, signature: signature)
     guard reading.isFresh,
       let data = readThumb(at: fileURL, legacyKey: cacheKey(for: assetURL))
@@ -199,6 +222,12 @@ public actor ThumbnailDiskCache {
     let isUnchangedOwnWrite =
       reading.ownWrite.map { LocalDerivativeSourceStamp.fileMatches($0, at: fileURL) } ?? false
     return (data, isUnchangedOwnWrite)
+  }
+
+  /// The stored thumbnail and its stamp, which a cloud provider may hold back.
+  package nonisolated static func cloudFiles(of assetURL: URL) -> [URL] {
+    let thumbnail = MapleSidecarPaths.thumbURL(for: assetURL)
+    return [thumbnail, LocalDerivativeSourceStamp.stampURL(for: thumbnail)]
   }
 
   private func rememberedThumbnail(forMemoryKey key: String) -> CachedThumbnail? {

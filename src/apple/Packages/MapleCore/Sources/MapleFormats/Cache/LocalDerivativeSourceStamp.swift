@@ -89,7 +89,7 @@ package enum LocalDerivativeSourceStamp {
     try? FileManager.default.removeItem(at: stampURL(for: derivativeURL))
   }
 
-  private static func stampURL(for derivativeURL: URL) -> URL {
+  static func stampURL(for derivativeURL: URL) -> URL {
     derivativeURL.appendingPathExtension("source")
   }
 

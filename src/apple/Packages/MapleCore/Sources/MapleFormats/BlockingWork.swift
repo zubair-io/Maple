@@ -32,11 +32,20 @@ public enum BlockingWork {
     qos: DispatchQoS.QoSClass = .userInitiated,
     _ work: @escaping @Sendable () throws -> T
   ) async throws -> T {
+    try await run(qos: qos, onSettled: {}, work)
+  }
+
+  /// `onSettled` runs once `work` has returned, thrown or been skipped.
+  static func run<T: Sendable>(
+    qos: DispatchQoS.QoSClass, onSettled: @escaping @Sendable () -> Void,
+    _ work: @escaping @Sendable () throws -> T
+  ) async throws -> T {
     let cancelled = CancellationFlag()
     return try await withTaskCancellationHandler {
       try await withCheckedThrowingContinuation {
         (continuation: CheckedContinuation<T, Error>) in
         DispatchQueue.global(qos: qos).async {
+          defer { onSettled() }
           guard !cancelled.isSet else {
             continuation.resume(throwing: CancellationError())
             return

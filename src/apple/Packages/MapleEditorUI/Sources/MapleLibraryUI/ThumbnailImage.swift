@@ -87,6 +87,8 @@ public struct ThumbnailImage: View {
   /// `ThumbnailDecoder`); this view is a pure renderer and never decodes —
   /// decoding in `body` on the main thread was the original grid-jank source.
   let image: CGImage?
+  /// No picture could be made, as opposed to one still loading.
+  var isUnavailable = false
   let displayMode: GridDisplayMode
   /// Width over height; the List's row thumbnail is wider than a tile.
   var aspect: CGFloat = 1
@@ -105,7 +107,7 @@ public struct ThumbnailImage: View {
             .resizable()
             .aspectRatio(contentMode: displayMode.contentMode)
         } else {
-          MuiIcon(name: "photo", size: .sm)
+          MuiIcon(name: isUnavailable ? "broken_image" : "photo", size: .sm)
             .foregroundStyle(MapleTokens.textMuted)
         }
       }
