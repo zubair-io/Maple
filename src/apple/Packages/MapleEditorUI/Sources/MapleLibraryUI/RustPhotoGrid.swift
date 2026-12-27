@@ -160,12 +160,11 @@ final class RustGridFeeder {
     return asset
   }
 
-  /// The photo in the first row on screen, judged by how far down the grid it
-  /// is; nil at the top.
+  /// The photo in the first row on screen, or the first photo while the top
+  /// row still holds folders; nil at the top.
   var topPhotoID: AssetRef.ID? {
-    guard let grid, grid.scroll > 0, grid.contentHeight > 0 else { return nil }
-    let row = Double(grid.scroll / grid.contentHeight) * Double(folders.count + assets.count)
-    return asset(at: max(folders.count, Int(row)))?.id
+    guard let grid, grid.scroll > 0, let first = grid.firstShown else { return nil }
+    return asset(at: max(folders.count, first))?.id
   }
 
   /// Starts every tile the grid wants and draws if anything changed.

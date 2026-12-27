@@ -125,9 +125,23 @@ final class RustGridHeaderTests: XCTestCase {
     let feeder = try makeFeeder(photos)
     XCTAssertNil(feeder.topPhotoID)
     let grid = try XCTUnwrap(feeder.grid)
-    grid.scroll = 60 * (tile + 2)
+    grid.scroll = 2 + 60 * (tile + 2) + 1
     let index = try XCTUnwrap(photos.firstIndex { $0.id == feeder.topPhotoID })
-    XCTAssertEqual(Double(index), 180, accuracy: 3)
+    XCTAssertEqual(index, 180)
+  }
+
+  func testFoldersAboveThePhotosDoNotShiftTheTopPhoto() throws {
+    let photos = assets(300)
+    let folders = (0..<100).map { URL(fileURLWithPath: "/tmp/rust-grid/folder-\($0)") }
+    let feeder = try makeFeeder(photos)
+    feeder.show(folders: folders, photos: photos, source: nil, selectedID: nil)
+    let grid = try XCTUnwrap(feeder.grid)
+    // Two folders across: 50 rows of 64 pt, 4 pt apart, then 12 pt of room.
+    let photosTop: CGFloat = 2 + 50 * 68 - 4 + 12
+    grid.scroll = photosTop + 30 * (tile + 2) + 5
+    XCTAssertEqual(feeder.topPhotoID, photos[90].id)
+    grid.scroll = 200
+    XCTAssertEqual(feeder.topPhotoID, photos[0].id)
   }
 
   func testAPlaceIsUsedOnceAndOnlyInTheSameFolder() {
