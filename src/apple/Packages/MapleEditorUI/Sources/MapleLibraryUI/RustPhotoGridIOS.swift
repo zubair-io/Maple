@@ -176,6 +176,8 @@
       guard changed || (isNewFolder && header.layout.height > 0) else { return }
       scroller.contentOffset = .zero
       syncContentSize()
+      // The grid started over and forgot how far the header pushes its tiles.
+      follow()
     }
 
     private func syncContentSize() {

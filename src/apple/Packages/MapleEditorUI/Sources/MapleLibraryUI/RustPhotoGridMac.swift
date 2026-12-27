@@ -207,6 +207,8 @@
       if feeder.show(folders: folders, photos: photos, source: source, selectedID: selectedID) {
         selected = nil
         syncScroller()
+        // The grid started over and forgot how far the header pushes its tiles.
+        scrolled()
       }
       if isNewFolder, header.layout.height > 0 { scroll(to: 0) }
     }
