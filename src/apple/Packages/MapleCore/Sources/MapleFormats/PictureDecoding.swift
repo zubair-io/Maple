@@ -4,7 +4,7 @@
 // for them. On Swift's shared threads, one per core, enough decodes at once
 // leave no thread for the helpers: all of them wait forever, and so does every
 // other load in the app. Decodes therefore run on Dispatch threads, a few at a
-// time.
+// time, and one that hangs gives its place back.
 
 import Foundation
 
@@ -17,13 +17,13 @@ public enum PictureDecoding {
   public static func run<T: Sendable>(
     _ decode: @escaping @Sendable () throws -> T
   ) async throws -> T {
-    try await places.acquire()
+    let place = try await places.lease(limit: .seconds(8))
     do {
       let decoded = try await BlockingWork.run(decode)
-      await places.release()
+      await place.end()
       return decoded
     } catch {
-      await places.release()
+      await place.end()
       throw error
     }
   }
