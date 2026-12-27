@@ -199,6 +199,15 @@ final class RustGridFeeder {
         for: item.id, source: item.thumbnailSource)
   }
 
+  /// The name a tile keeps while its place in the listing changes.
+  func key(at index: Int?) -> String? {
+    index.flatMap { keys.indices.contains($0) ? keys[$0] : nil }
+  }
+
+  func index(ofKey key: String?) -> Int? {
+    key.flatMap { keys.firstIndex(of: $0) }
+  }
+
   private func photoKey(of id: AssetRef.ID?) -> String? {
     id.flatMap { id in assets.firstIndex { $0.id == id } }.map { keys[folders.count + $0] }
   }
