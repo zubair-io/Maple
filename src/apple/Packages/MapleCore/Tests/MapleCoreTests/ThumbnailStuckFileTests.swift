@@ -102,6 +102,32 @@ final class ThumbnailStuckFileTests: XCTestCase {
     XCTAssertNotNil(again, "coming back loads it")
   }
 
+  /// A memory warning empties the caches, not the loads that are under way.
+  func testAMemoryWarningLosesNoThumbnail() async throws {
+    let cloud = FakeCloud()
+    let loader = ThumbnailLoader(files: cloud.arrival)
+    let urls = try (0..<24).map { index in
+      let url = folder.appendingPathComponent("warned-\(index).jpg")
+      try writeJPEG(to: url)
+      if index.isMultiple(of: 2) { cloud.hold(url) }
+      return url
+    }
+    let loads = urls.map { url in Task { await loader.load(for: url) } }
+    while cloud.requested < urls.count / 2 { try await Task.sleep(for: .milliseconds(10)) }
+    await loader.handleMemoryPressure()
+    cloud.releaseAll()
+    for load in loads {
+      let data = await load.value
+      XCTAssertNotNil(data)
+    }
+
+    await loader.handleMemoryPressure()
+    for url in urls {
+      let data = await loader.load(for: url)
+      XCTAssertNotNil(data, "still there after another warning")
+    }
+  }
+
   /// The system's own wait, held up by another program writing the file.
   func testTheSystemWaitForAFileEndsWhenItIsFreeOrNobodyWantsIt() async throws {
     let url = folder.appendingPathComponent("busy.jpg")
