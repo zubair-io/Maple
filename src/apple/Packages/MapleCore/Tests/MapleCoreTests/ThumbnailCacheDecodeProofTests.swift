@@ -50,7 +50,7 @@ final class ThumbnailCacheDecodeProofTests: XCTestCase {
     let hit = try XCTUnwrap(hitHit)
     await cache.markDecodable(hit)
 
-    let replacement = try Self.jpegBytes(width: 32, height: 32)
+    let replacement = Data("not a picture".utf8)
     await cache.storeThumbnailData(replacement, for: asset)
     let afterStoreHit = await cache.cachedThumbnail(for: asset)
     let afterStore = try XCTUnwrap(afterStoreHit)
@@ -61,6 +61,14 @@ final class ThumbnailCacheDecodeProofTests: XCTestCase {
     let staleHit = await cache.cachedThumbnail(for: asset)
     let stale = try XCTUnwrap(staleHit)
     XCTAssertFalse(stale.isKnownDecodable, "a proof for the old bytes must not attach to new ones")
+  }
+
+  func testAThumbnailCheckedWhenItWasStoredIsNotCheckedAgain() async throws {
+    let asset = try writeAsset(named: "stored.png")
+    await ThumbnailDiskCache.shared.storeThumbnailData(
+      try Self.jpegBytes(width: 32, height: 32), for: asset)
+    let stored = await ThumbnailDiskCache.shared.cachedThumbnail(for: asset)
+    XCTAssertEqual(stored?.isKnownDecodable, true)
   }
 
   func testLoaderProvesUsableBytesAndRemovesUndecodableOnes() async throws {

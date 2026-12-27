@@ -10,7 +10,7 @@ import Foundation
 
 public enum PictureDecoding {
   private static let places = BoundedAsyncSemaphore(
-    value: max(2, min(4, ProcessInfo.processInfo.activeProcessorCount / 2)))
+    value: max(2, min(8, ProcessInfo.processInfo.activeProcessorCount)))
 
   /// Runs `decode` and suspends the caller until it returns. Throws only when
   /// the caller is cancelled first, or what `decode` throws.

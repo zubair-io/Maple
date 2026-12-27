@@ -342,17 +342,20 @@ public actor ThumbnailDiskCache {
     guard let data = ThumbnailEncoder.encode(image, ctx: ctx) else { return }
     rememberData(data, forMemoryKey: key)
     if (try? data.write(to: fileURL, options: .atomic)) != nil {
-      Self.stampWrite(data, at: fileURL, for: assetURL)
+      if Self.stampWrite(data, at: fileURL, for: assetURL) { decodableDataKeys.insert(key) }
     }
   }
 
   // A bad encode keeps the plain stamp, so the next read's readability check still removes it.
-  private static func stampWrite(_ data: Data, at fileURL: URL, for assetURL: URL) {
-    if ThumbnailReadability.isUsable(data) {
+  // True when the bytes were seen to decode, which spares the next read that check.
+  private static func stampWrite(_ data: Data, at fileURL: URL, for assetURL: URL) -> Bool {
+    let isUsable = ThumbnailReadability.isUsable(data)
+    if isUsable {
       LocalDerivativeSourceStamp.recordOwnWrite(fileURL, for: assetURL)
     } else {
       LocalDerivativeSourceStamp.record(fileURL, for: assetURL)
     }
+    return isUsable
   }
 
   private static func stampWrite(_ data: Data, at fileURL: URL, sourceSignature: String) throws {
@@ -374,7 +377,7 @@ public actor ThumbnailDiskCache {
     rememberData(data, forMemoryKey: key)
     let fileURL = thumbFileURL(for: assetURL, creatingDirectory: true)
     if (try? data.write(to: fileURL, options: .atomic)) != nil {
-      Self.stampWrite(data, at: fileURL, for: assetURL)
+      if Self.stampWrite(data, at: fileURL, for: assetURL) { decodableDataKeys.insert(key) }
     }
   }
 
