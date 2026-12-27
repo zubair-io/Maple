@@ -37,6 +37,15 @@ struct RustGridSurfaceTests {
     #expect(!grid.render())
   }
 
+  @Test func redrawsInTheOtherTheme() throws {
+    let grid = try makeGrid()
+    #expect(grid.render())
+    #expect(!grid.render())
+    grid.setLight(true)
+    #expect(grid.render())
+    #expect(!grid.render())
+  }
+
   @Test func refusesTilesOfTheWrongSize() throws {
     let grid = try makeGrid()
     grid.setItems(folders: 0, photos: 10)

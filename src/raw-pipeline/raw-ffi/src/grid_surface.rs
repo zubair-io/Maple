@@ -11,6 +11,7 @@ use maple_surfaces::atlas::AtlasShape;
 use maple_surfaces::grid::{slots_needed, GridModel, TileInstance};
 use maple_surfaces::layout::Spacing;
 use maple_surfaces::render::GridRenderer;
+use maple_surfaces::theme::GridColours;
 
 use crate::error::{catch_panic, catch_panic_rc, set_last_error};
 use crate::gpu_live::{shared_device, SharedDevice};
@@ -243,6 +244,22 @@ pub unsafe extern "C" fn maple_grid_set_spacing(
             padding: padding.max(0.0),
             radius: radius.max(0.0),
         })
+    });
+}
+
+/// Draws in the light theme's colours, or in the dark theme's, as a new grid does.
+///
+/// # Safety
+/// `grid` is null or a live grid.
+#[no_mangle]
+pub unsafe extern "C" fn maple_grid_set_light(grid: *mut MapleGrid, light: bool) {
+    with_grid("grid_set_light", grid, (), |grid| {
+        grid.renderer.set_colours(if light {
+            GridColours::light()
+        } else {
+            GridColours::dark()
+        });
+        grid.redraw = true;
     });
 }
 

@@ -55,7 +55,19 @@ final class RustGridFeeder {
   private var assets: [AssetRef] = []
   private var spacing: RustGridSpacing?
   private var source: (any ImageSource)?
-  var colorScheme: ColorScheme = .dark
+  /// Folder tiles are drawn in the scheme's colours, so a change makes the
+  /// tiles again, where the reader is.
+  var colorScheme: ColorScheme = .dark {
+    didSet {
+      guard colorScheme != oldValue else { return }
+      grid?.setLight(colorScheme == .light)
+      guard let grid, !folders.isEmpty else { return }
+      let scroll = grid.scroll
+      startOver()
+      grid.scroll = scroll
+      staysPut = true
+    }
+  }
   private(set) var selectedID: AssetRef.ID?
   private var revealPending = false
   private var staysPut = false
@@ -78,6 +90,12 @@ final class RustGridFeeder {
     grid = RustGridSurface(layer: layer, screenSize: screenSize)
     if let spacing { apply(spacing) }
     if bottomInset > 0 { grid?.setBottomInset(bottomInset) }
+    grid?.setLight(colorScheme == .light)
+    startOver()
+  }
+
+  private func startOver() {
+    generation += 1
     grid?.setItems(folders: folders.count, photos: assets.count)
     revealPending = true
   }
@@ -116,10 +134,9 @@ final class RustGridFeeder {
     guard newFolders != folders || newAssets.map(\.id) != assets.map(\.id) else { return false }
     folders = newFolders
     assets = newAssets
-    generation += 1
     stats = RustGridTimings()
-    grid?.setItems(folders: folders.count, photos: assets.count)
-    revealPending = true
+    staysPut = false
+    startOver()
     return true
   }
 

@@ -201,6 +201,7 @@
       listing newListing: UInt64, colorScheme: ColorScheme
     ) {
       feeder.colorScheme = colorScheme
+      scrolled()
       let isNewFolder = listing != nil && listing != newListing
       listing = newListing
       if feeder.show(folders: folders, photos: photos, source: source, selectedID: selectedID) {

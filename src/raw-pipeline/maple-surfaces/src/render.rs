@@ -30,6 +30,8 @@ pub struct GridRenderer {
     instances: wgpu::Buffer,
     instance_capacity: usize,
     colours: GridColours,
+    /// Whether the target encodes to sRGB itself.
+    srgb: bool,
 }
 
 impl GridRenderer {
@@ -162,11 +164,6 @@ impl GridRenderer {
             multiview: None,
             cache: None,
         });
-        let colours = if srgb {
-            GridColours::dark().linear()
-        } else {
-            GridColours::dark()
-        };
         let instance_capacity = 256;
         Self {
             shape,
@@ -176,7 +173,21 @@ impl GridRenderer {
             globals,
             instances: Self::instance_buffer(device, instance_capacity),
             instance_capacity,
-            colours,
+            colours: Self::encoded(GridColours::dark(), srgb),
+            srgb,
+        }
+    }
+
+    /// The colours to draw with from the next frame on; dark until set.
+    pub fn set_colours(&mut self, colours: GridColours) {
+        self.colours = Self::encoded(colours, self.srgb);
+    }
+
+    fn encoded(colours: GridColours, srgb: bool) -> GridColours {
+        if srgb {
+            colours.linear()
+        } else {
+            colours
         }
     }
 
