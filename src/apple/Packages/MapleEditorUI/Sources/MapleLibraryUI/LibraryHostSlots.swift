@@ -69,9 +69,11 @@ public struct LibraryHostSlots {
     folderHeader == nil ? nil : vm.currentFolderURL
   }
 
+  /// A grid that makes way for another while photos are selected keeps its
+  /// header until it is gone, so the place it leaves is the one last drawn.
   @MainActor @ViewBuilder
-  func header(in vm: BrowseViewModel) -> some View {
-    if !vm.isSelecting, let folderHeader, let folder = vm.currentFolderURL {
+  func header(in vm: BrowseViewModel, keptWhileSelecting: Bool = false) -> some View {
+    if keptWhileSelecting || !vm.isSelecting, let folderHeader, let folder = vm.currentFolderURL {
       folderHeader(folder)
     }
   }

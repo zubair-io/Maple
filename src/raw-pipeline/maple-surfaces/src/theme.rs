@@ -5,7 +5,7 @@ mod transit_tokens {
     include!(concat!(env!("OUT_DIR"), "/transit_tokens.rs"));
 }
 
-use transit_tokens::{TRANSIT_MARKER, TRANSIT_THEMES};
+use transit_tokens::{TransitTheme, TRANSIT_MARKER, TRANSIT_THEMES};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct GridColours {
@@ -19,11 +19,20 @@ impl GridColours {
     /// Dark theme, as straight sRGB-encoded components.
     #[must_use]
     pub fn dark() -> Self {
-        let dark = &TRANSIT_THEMES[0];
+        Self::theme(&TRANSIT_THEMES[0])
+    }
+
+    /// Light theme, as straight sRGB-encoded components.
+    #[must_use]
+    pub fn light() -> Self {
+        Self::theme(&TRANSIT_THEMES[1])
+    }
+
+    fn theme(theme: &TransitTheme) -> Self {
         Self {
-            background: hex(dark.base),
-            placeholder: hex(dark.raised),
-            failed: hex(dark.selected),
+            background: hex(theme.base),
+            placeholder: hex(theme.raised),
+            failed: hex(theme.selected),
             selection: hex(TRANSIT_MARKER),
         }
     }
@@ -91,5 +100,15 @@ mod tests {
         assert_eq!(hex("#ff0080"), [1.0, 0.0, 128.0 / 255.0, 1.0]);
         let colours = GridColours::dark();
         assert!(colours.background[0] < 0.2);
+    }
+
+    #[test]
+    fn each_theme_reads_its_own_colours() {
+        assert_eq!(TRANSIT_THEMES[1].name, "light");
+        let (dark, light) = (GridColours::dark(), GridColours::light());
+        assert_eq!(light.background, hex(TRANSIT_THEMES[1].base));
+        assert!(light.background[0] > 0.8);
+        assert_ne!(light.placeholder, dark.placeholder);
+        assert_eq!(light.selection, dark.selection);
     }
 }

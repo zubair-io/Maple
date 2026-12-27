@@ -170,6 +170,7 @@
       feeder.colorScheme = colorScheme
       feeder.setSpacing(spacing)
       syncContentSize()
+      follow()
       let changed = feeder.show(
         folders: folders, photos: photos, source: source, selectedID: selectedID)
       guard changed || (isNewFolder && header.layout.height > 0) else { return }

@@ -158,7 +158,7 @@
               header: hasHeader
                 ? AnyView(
                   VStack(alignment: .leading, spacing: 0) {
-                    hostSlots.header(in: vm)
+                    hostSlots.header(in: vm, keptWhileSelecting: true)
                     filterBar(matchingCount: visibleAssets.count)
                   }
                   .padding([.top, .horizontal], LibraryGridZoom.spacing)) : nil,

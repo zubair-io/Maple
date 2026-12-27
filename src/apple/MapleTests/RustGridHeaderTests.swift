@@ -1,7 +1,9 @@
 import MapleCore
 import QuartzCore
+import SwiftUI
 import XCTest
 
+@testable import MapleLibrary
 @testable import MapleLibraryUI
 
 /// #6858: a host's header above the Rust grid's tiles, and which grid draws.
@@ -161,6 +163,34 @@ final class RustGridHeaderTests: XCTestCase {
     XCTAssertFalse(RustGridPreference.drawsGrid(enabled: true, in: vm))
     vm.exitSelectMode()
     XCTAssertTrue(RustGridPreference.drawsGrid(enabled: true, in: vm))
+  }
+
+  /// A header that emptied as selecting starts would shorten the content, and
+  /// the grid would leave a place the reader never saw.
+  func testTheRustGridKeepsItsHeaderAsSelectingStarts() {
+    var drawn = 0
+    let slots = LibraryHostSlots(folderHeader: { _ in
+      drawn += 1
+      return AnyView(EmptyView())
+    })
+    let vm = BrowseViewModel()
+    vm.currentFolderURL = URL(fileURLWithPath: "/tmp/rust-grid")
+    vm.enterSelectMode()
+    _ = slots.header(in: vm)
+    XCTAssertEqual(drawn, 0)
+    _ = slots.header(in: vm, keptWhileSelecting: true)
+    XCTAssertEqual(drawn, 1)
+  }
+
+  func testChangingTheThemeKeepsTheReadersPlace() throws {
+    let feeder = try makeFeeder(assets(300))
+    let folders = [URL(fileURLWithPath: "/tmp/rust-grid/inside")]
+    feeder.show(folders: folders, photos: assets(300), source: nil, selectedID: nil)
+    let grid = try XCTUnwrap(feeder.grid)
+    grid.scroll = 900
+    feeder.colorScheme = .light
+    XCTAssertEqual(grid.scroll, 900)
+    XCTAssertNil(feeder.revealSelection(under: header, at: 1250))
   }
 
   func testAPhotosLibraryKeepsTheStandardGrid() throws {

@@ -53,6 +53,11 @@ public final class RustGridSurface {
       handle, UInt32(clamping: columns ?? 0), Float(gap), Float(padding), Float(radius))
   }
 
+  /// Draws in the light or the dark theme's colours; dark until set.
+  public func setLight(_ light: Bool) {
+    maple_grid_set_light(handle, light)
+  }
+
   /// Room in points kept below the last row, for a bar floating over the grid.
   public func setBottomInset(_ inset: CGFloat) {
     maple_grid_set_bottom_inset(handle, Float(inset))
@@ -144,7 +149,8 @@ public final class RustGridSurface {
       in: CGRect(x: 0, y: CGFloat(side) - height, width: CGFloat(side), height: height))
   }
 
-  private nonisolated static func pixels(of image: CGImage, side: Int, in rect: CGRect) -> [UInt8]? {
+  private nonisolated static func pixels(of image: CGImage, side: Int, in rect: CGRect) -> [UInt8]?
+  {
     guard side > 0, let space = CGColorSpace(name: CGColorSpace.sRGB) else { return nil }
     var pixels = [UInt8](repeating: 0, count: side * side * 4)
     let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
