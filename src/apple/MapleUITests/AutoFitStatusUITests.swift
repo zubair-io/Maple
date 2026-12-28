@@ -9,7 +9,7 @@ import XCTest
         for (name, expected) in [
           (
             "test_0006.DNG",
-            "Color and contrast matched to this image’s embedded camera preview."
+            "Color and contrast matched to the camera’s own rendering."
           ),
           (
             "test_0018.dng",

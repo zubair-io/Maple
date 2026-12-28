@@ -6,7 +6,7 @@ import type { AdjustmentModel } from '../../models/adjustment-model';
 import type { AutoFitOutcome } from '../../raw-pipeline/auto-fit-outcome';
 
 const AUTO_STATUS: Readonly<Record<AutoFitOutcome, string>> = {
-  applied: 'Color and contrast matched to this image’s embedded camera preview.',
+  applied: 'Color and contrast matched to the camera’s own rendering.',
   'no-preview': 'Auto unavailable: no camera preview — showing Neutral.',
   unfitted: 'Auto matching is unavailable for this image; camera-preview matching was not applied.',
 };

@@ -353,6 +353,11 @@ fn render_display_scene_with_context_cancellable(
         _ => None,
     };
     let missing_preview = probe.as_ref().and_then(|p| p.as_ref().err().copied());
+    let (cached_curve, cached_lut) =
+        match auto_profile::camera_look::artifacts(raw, missing_preview) {
+            Some((curve, lut)) => (Some(curve), Some(lut)),
+            None => (cached_curve, cached_lut),
+        };
     let preview = probe.and_then(std::result::Result::ok);
     let auto_will_fit = cached_curve.is_some() || cached_lut.is_some() || preview.is_some();
     // Profile::Auto pins auto-exposure OFF because the Auto Profile tail owns the

@@ -19,6 +19,8 @@
 //!   that short-circuits the fit on second-and-after slider ticks. Sound as a
 //!   RAW-identity key because every fit samples the PINNED develop (#1085) —
 //!   see `pipeline::render::auto_fit_model::fit_develop_model_for`.
+//! - [`camera_look`]: the measured tail for bodies whose RAWs carry no
+//!   preview to fit.
 //! - `preview_framing`: crops the fit buffer to the view a zoomed-in preview
 //!   shows, so the fits pair the same scene points.
 //! - [`preview_presence`]: whether a source has a usable embedded preview,
@@ -31,6 +33,7 @@ pub mod apply;
 pub mod apply_pipeline;
 pub mod bake;
 pub mod cache;
+pub mod camera_look;
 pub mod curve;
 pub mod fit_display;
 mod fit_registration;

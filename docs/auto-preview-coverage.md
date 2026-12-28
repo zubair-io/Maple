@@ -12,15 +12,25 @@ Auto Profile fits colour and contrast against the camera's own embedded JPEG pre
 
    On the server, `exiftool` is the last resort. It is not available in the Apple sandbox or in the browser.
 
-2. If a preview is found, Auto fits against it. If not, the photo renders exactly as Neutral.
+2. If a preview is found, Auto fits against it. If not, and the camera body has a measured look, Auto applies that look (see [Bodies with a measured look](#bodies-with-a-measured-look)). Otherwise the photo renders exactly as Neutral.
 3. The core reports which of three outcomes happened:
-   - Auto applied.
+   - Auto applied, from the preview or from the measured look.
    - No camera preview.
    - Auto not fitted for another reason, such as a degenerate fit or a file that could not be read.
 
    Every client reads that outcome. None of them guess from the file type.
 
 4. When Auto is selected and the outcome is "no camera preview", the profile picker shows **"Auto unavailable: no camera preview — showing Neutral."** The text is also exposed to screen readers. This applies on Apple (macOS and iOS), Web, Windows and Linux.
+
+## Bodies with a measured look
+
+Some cameras never write a preview into their RAWs, so there is nothing to fit. For those bodies the core carries a fixed tail (`raw-core/src/view/auto_profile/camera_look.rs`): a tone curve and a saturation, measured once from RAW+JPEG pairs of that body. The look is keyed on the RAW's make and model, and the same tail reaches the CPU render and every GPU host. As with a fitted photo, auto-exposure is off, so the camera's own exposure stands.
+
+| Body              | Fitted on | Checked on | Mean ΔE76 to the camera JPEG, Neutral → Auto |
+| ----------------- | --------- | ---------- | -------------------------------------------- |
+| Panasonic DMC-LX2 | 59 pairs  | 13 others  | 22.9 → 5.6                                   |
+
+ΔE76 is measured on renders and JPEGs reduced to 240 px. To add a body, develop its RAWs as Neutral with `papp:AutoExposure="Off"`, fit the curve and saturation to the JPEGs shot alongside, and check them on pairs left out of the fit.
 
 ## Running the audit
 
@@ -102,7 +112,7 @@ The audit covers the 20 colour fixtures in `test-fixtures/raws/`: `test_0000` to
   - the Panasonic DMC-LX2 RW2 (`test_0001`), a real camera;
   - the three metadata-less synthetic DNGs (`test_0018` to `test_0020`).
 
-  These are the files that now show the "Auto unavailable" status.
+  The three DNGs show the "Auto unavailable" status. The LX2 renders with its measured look.
 
 - **`exiftool` never rescues a file.** Wherever it finds a preview, the in-process sources had already found one the same size or larger. Examples:
   - Nikon D850: `exiftool` finds 640×424, against an 8256×5504 full image.

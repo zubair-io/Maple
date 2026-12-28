@@ -25,7 +25,7 @@ for (const gpu of [false, true])
       { files, gpu },
     );
     const status = page.getByTestId('profile-auto-status');
-    await expect(status).toContainText('matched to this image’s embedded camera preview', {
+    await expect(status).toContainText('matched to the camera’s own rendering', {
       timeout: 120000,
     });
     expect(await page.evaluate(() => Reflect.get(window, 'autoFitStatusUI').state())).toEqual({
@@ -42,7 +42,7 @@ for (const gpu of [false, true])
     );
     await expect(status).toContainText('fixed base rendering');
     await page.getByRole('radio', { name: 'Auto', exact: true }).click();
-    await expect(status).toContainText('matched to this image’s embedded camera preview', {
+    await expect(status).toContainText('matched to the camera’s own rendering', {
       timeout: 120000,
     });
     await page.evaluate(
@@ -64,7 +64,7 @@ for (const gpu of [false, true])
       (filename) => Reflect.get(window, 'autoFitStatusUI').focus(filename),
       files[0],
     );
-    await expect(status).toContainText('matched to this image’s embedded camera preview', {
+    await expect(status).toContainText('matched to the camera’s own rendering', {
       timeout: 120000,
     });
     await expectProfileCanvas(page, gpu);

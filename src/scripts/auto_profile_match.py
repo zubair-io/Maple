@@ -41,6 +41,9 @@ EXTENSIONS = {
 
 UNSUPPORTED_EXTENSIONS = {".x3f"}
 
+# Previewless bodies with a measured look (raw-core camera_look.rs).
+CAMERA_LOOK_FIXTURES = {"test_0001"}
+
 
 def sha(path):
     with Path(path).open("rb") as source:
@@ -132,7 +135,7 @@ def compare(candidate, reference, budget):
     }
 
 
-def validate_previewless(cli, raw, folder, env):
+def validate_previewless(cli, raw, folder, env, camera_look=False):
     images = []
     for profile in ["auto", "neutral"]:
         target = folder / f"fallback-{profile}.png"
@@ -160,15 +163,20 @@ def validate_previewless(cli, raw, folder, env):
     with Image.open(images[0]) as first, Image.open(images[1]) as second:
         if first.mode != "RGB" or second.mode != "RGB" or first.size != second.size:
             raise ValueError("previewless Auto/Neutral output geometry or mode differs")
-        for y in range(0, first.height, 64):
-            box = (0, y, first.width, min(first.height, y + 64))
-            if not np.array_equal(
-                np.asarray(first.crop(box)), np.asarray(second.crop(box))
-            ):
-                raise ValueError("previewless Auto does not equal Neutral")
+        same = all(
+            np.array_equal(np.asarray(first.crop(box)), np.asarray(second.crop(box)))
+            for y in range(0, first.height, 64)
+            for box in [(0, y, first.width, min(first.height, y + 64))]
+        )
+    if camera_look and same:
+        raise ValueError("previewless Auto did not apply the measured camera look")
+    if not camera_look and not same:
+        raise ValueError("previewless Auto does not equal Neutral")
     return {
         "status": "passed",
-        "metric": "exact decoded RGB equality: Auto versus Neutral",
+        "metric": "Auto differs from Neutral: measured camera look"
+        if camera_look
+        else "exact decoded RGB equality: Auto versus Neutral",
         "auto_sha256": sha(images[0]),
         "neutral_sha256": sha(images[1]),
     }
@@ -243,7 +251,9 @@ def qualify(cli, selected, out, budget, skipped=()):
                     row.update(
                         status="no-preview",
                         reason="explicit CLI no-preview sentinel; not a JPEG match pass",
-                        fallback=validate_previewless(cli, raw, folder, env),
+                        fallback=validate_previewless(
+                            cli, raw, folder, env, name in CAMERA_LOOK_FIXTURES
+                        ),
                     )
                     break
                 if result.returncode:

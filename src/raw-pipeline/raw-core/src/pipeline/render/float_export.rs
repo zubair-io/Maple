@@ -95,7 +95,12 @@ fn auto_has_fit(
     }) {
         return true;
     }
-    source.is_some_and(|source| auto_fit::preview_for_fit(&source, key.as_ref()).is_ok())
+    source.is_some_and(
+        |source| match auto_fit::preview_for_fit(&source, key.as_ref()) {
+            Ok(_) => true,
+            Err(outcome) => auto_profile::camera_look::artifacts(raw, Some(outcome)).is_some(),
+        },
+    )
 }
 
 fn finish(

@@ -52,7 +52,7 @@ describe('ProfileSectionComponent', () => {
     expect(status.getAttribute('aria-live')).toBe('polite');
     outcomes.set({ [assetId]: 'applied' });
     fixture.detectChanges();
-    expect(status.textContent).toContain('matched to this image’s embedded camera preview');
+    expect(status.textContent).toContain('matched to the camera’s own rendering');
     outcomes.set({ [assetId]: 'unfitted' });
     fixture.detectChanges();
     expect(status.textContent.trim()).toBe(
@@ -67,7 +67,7 @@ describe('ProfileSectionComponent', () => {
     expect(status.textContent).toContain('Checking Auto matching');
     library.focusedAssetId.set(assetId);
     fixture.detectChanges();
-    expect(status.textContent).toContain('matched to this image’s embedded camera preview');
+    expect(status.textContent).toContain('matched to the camera’s own rendering');
   });
 
   it('announces the Neutral fallback when Auto has no camera preview to match', () => {

@@ -136,8 +136,8 @@ pub(crate) fn is_untileable_model_error(msg: &str) -> bool {
 /// CLI/WASM Auto buffer the curve was authored against.
 ///
 /// Gated EXACTLY on the render path's `auto_will_fit`: `profile == Auto`
-/// AND an embedded preview is extractable (the cube only applies when a
-/// curve actually fits, and a fit needs the preview). `Profile::Neutral`
+/// AND an embedded preview is extractable or the body has a measured camera
+/// look (the cube only applies when there is a tail to bake). `Profile::Neutral`
 /// is returned unchanged — its decode is byte-identical to before.
 pub(crate) fn force_ae_off_if_auto_will_fit_path(
     model: &xmp::AdjustmentModel,
@@ -146,7 +146,7 @@ pub(crate) fn force_ae_off_if_auto_will_fit_path(
     if model.profile != xmp::Profile::Auto {
         return model.clone();
     }
-    let will_fit = raw_core::view::auto_profile::preview_presence::has_preview(raw_path);
+    let will_fit = raw_core::view::auto_profile::camera_look::auto_applies(raw_path);
     apply_ae_off(model, will_fit)
 }
 
@@ -159,8 +159,7 @@ pub(crate) fn force_ae_off_if_auto_will_fit_bytes(
     if model.profile != xmp::Profile::Auto {
         return model.clone();
     }
-    let will_fit =
-        raw_core::view::auto_profile::preview_presence::has_preview_from_bytes(bytes, ext);
+    let will_fit = raw_core::view::auto_profile::camera_look::auto_applies_from_bytes(bytes, ext);
     apply_ae_off(model, will_fit)
 }
 

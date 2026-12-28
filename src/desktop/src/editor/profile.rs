@@ -20,7 +20,7 @@ fn status(profile: Profile, fit: Option<AutoFitOutcome>) -> &'static str {
             "Checking Auto matching for this image\u{2026}"
         }
         (Profile::Auto, Some(AutoFitOutcome::Applied)) => {
-            "Color and contrast matched to this image\u{2019}s embedded camera preview."
+            "Color and contrast matched to the camera\u{2019}s own rendering."
         }
         (Profile::Auto, Some(AutoFitOutcome::NoPreview)) => {
             "Auto unavailable: no camera preview \u{2014} showing Neutral."
