@@ -174,6 +174,7 @@ final class RustGridLoads {
       case .final(let rgba, let file):
         grid.deliver(index, rgba: rgba)
         loadedFiles[index] = file
+        NotificationCenter.default.post(name: .init("MapleTileShown"), object: file?.url.lastPathComponent)
         LaunchTimeline.shared.mark(.firstThumbnail)
         loads[index] = nil
         onTile(CACurrentMediaTime() - load.started)

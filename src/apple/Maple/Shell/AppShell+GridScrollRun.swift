@@ -101,7 +101,16 @@ extension AppShell {
   /// and ends the process; any other window stays empty, because a restored
   /// folder there would load thumbnails into the measurement.
   func runGridScrollMeasurementIfRequested() async -> Bool {
+    if let seed = ProcessInfo.processInfo.environment["MAPLE_FRAME_LOG_SEED"] {
+      hasRestoredInitialSource = true
+      let url = seed.hasPrefix("/") ? URL(fileURLWithPath: seed) : URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent(seed)
+      let count = Int(ProcessInfo.processInfo.environment["MAPLE_FRAME_LOG_COUNT"] ?? "") ?? 12
+      if let staged = try? ScrollRunFolder.stage(seed: url, count: count, reuse: false) { loadFolder(url: staged.url) }
+      FrameLog.shared.start()
+      return true
+    }
     guard let request = GridScrollRunRequest.current else { return false }
+    DisplayLog.shared.start()
     hasRestoredInitialSource = true
     guard GridScrollEnvironment.claimRun() else { return true }
     var report = ScrollRunReport()
@@ -120,6 +129,7 @@ extension AppShell {
     report.loadAverageAtEnd = GridScrollEnvironment.loadAverage
     report.thermalState = GridScrollEnvironment.thermalState
     report.lowPowerMode = ProcessInfo.processInfo.isLowPowerModeEnabled
+    DisplayLog.shared.save(beside: request.report)
     GridScrollEnvironment.finish(report, at: request.report)
   }
 
@@ -133,6 +143,12 @@ extension AppShell {
     #else
       // An untouched iPad would dim and lock partway through a long run.
       UIApplication.shared.isIdleTimerDisabled = true
+    #endif
+    #if os(iOS)
+      try await waitUntil("the phone was held upright", timeout: .seconds(120)) {
+        let size = UIApplication.shared.connectedScenes.compactMap { ($0 as? UIWindowScene)?.windows.first }.first?.bounds.size ?? .zero
+        return size.height > size.width
+      }
     #endif
     browseVM.setQuery("", remember: false)
     let stagedFolder: URL?

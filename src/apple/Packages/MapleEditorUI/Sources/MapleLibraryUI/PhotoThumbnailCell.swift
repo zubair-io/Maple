@@ -250,6 +250,7 @@ public struct PhotoThumbnailCell: View {
           return image.map { ThumbnailDecoder.latest($0, forKey: key) }
         })
       if outcome == .adopted || outcome == .loaded {
+        NotificationCenter.default.post(name: .init("MapleTileShown"), object: item.thumbnailSource.localAssetURL?.lastPathComponent)
         LaunchTimeline.shared.mark(.firstThumbnail)
       }
     }

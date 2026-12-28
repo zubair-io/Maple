@@ -41,6 +41,7 @@ extension AppShell {
     // The picker returns a scope-backed URL; claim it before enumeration
     // so the sandbox grants both the listing and later background reads.
     claimScope(for: url)
+    ICloudLog.record(url)
     // Invalidate the OLD folder's bookmark in the SAME synchronous
     // prefix as the `claimScope` call above — `activeScopeURL` just
     // flipped to `url`, but the real bookmark for `url` isn't known
