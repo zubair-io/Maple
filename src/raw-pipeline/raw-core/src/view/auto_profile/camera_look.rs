@@ -12,6 +12,7 @@
 
 use std::panic::AssertUnwindSafe;
 use std::path::Path;
+use std::sync::OnceLock;
 
 use rawler::decoders::RawDecodeParams;
 use rawler::rawsource::RawSource;
@@ -33,6 +34,9 @@ struct CameraLook {
     tone: [f32; DEFAULT_LUT_SIZE],
     /// Distance from luma after the tone curve, relative to before.
     saturation: f32,
+    /// The look baked once; every render shares it, as a fitted photo shares
+    /// its cached LUT.
+    baked: OnceLock<ColorLut>,
 }
 
 /// Panasonic DMC-LX2, fitted on 59 RAW+JPEG pairs and checked on 13 others:
@@ -46,11 +50,12 @@ const LX2_TONE: [f32; DEFAULT_LUT_SIZE] = [
     1.0000,
 ];
 
-const LOOKS: [CameraLook; 1] = [CameraLook {
+static LOOKS: [CameraLook; 1] = [CameraLook {
     make: "Panasonic",
     model: "DMC-LX2",
     tone: LX2_TONE,
     saturation: 1.24,
+    baked: OnceLock::new(),
 }];
 
 impl CameraLook {
@@ -61,7 +66,11 @@ impl CameraLook {
         })
     }
 
-    fn lut(&self) -> ColorLut {
+    fn lut(&self) -> &ColorLut {
+        self.baked.get_or_init(|| self.bake())
+    }
+
+    fn bake(&self) -> ColorLut {
         let mut lut = ColorLut::identity(DEFAULT_LUT_SIZE);
         let last = (DEFAULT_LUT_SIZE - 1) as f32;
         for node in lut.data.chunks_exact_mut(3) {
@@ -87,7 +96,7 @@ pub(crate) fn artifacts(
         return None;
     }
     let look = CameraLook::for_body(&raw.camera_make, &raw.camera_model)?;
-    Some((ProfileCurve::identity(), look.lut()))
+    Some((ProfileCurve::identity(), look.lut().clone()))
 }
 
 /// Whether Auto renders the RAW at `path` with a tail of its own: fitted to
