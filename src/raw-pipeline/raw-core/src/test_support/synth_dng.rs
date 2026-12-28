@@ -55,6 +55,8 @@ pub(crate) const TAG_ACTIVE_AREA: u16 = 50829;
 // pair (tags 50719 / 50720): the inputs of the display-oriented dimensions
 // query, so its equivalence with the pixel decoder can be pinned on synthetic
 // files (#5163).
+pub(crate) const TAG_MAKE: u16 = 271;
+pub(crate) const TAG_MODEL: u16 = 272;
 pub(crate) const TAG_ORIENTATION: u16 = 274;
 pub(crate) const TAG_DEFAULT_CROP_ORIGIN: u16 = 50719;
 pub(crate) const TAG_DEFAULT_CROP_SIZE: u16 = 50720;
@@ -75,6 +77,8 @@ pub struct SyntheticGreyDng {
     pub height: u32,
     pub cfa: CfaPattern,
     pub illuminant: Illuminant,
+    /// EXIF `Make` and `Model`, for tests keyed on the camera body.
+    pub body: Option<(&'static str, &'static str)>,
 
     // Phase 1 DCP additions — None preserves existing test behavior.
     pub color_matrix_1_override: Option<[[f32; 3]; 3]>,
@@ -154,6 +158,7 @@ impl Default for SyntheticGreyDng {
             height: 64,
             cfa: CfaPattern::Rggb,
             illuminant: Illuminant::D65,
+            body: None,
             color_matrix_1_override: None,
             color_matrix_2: None,
             calibration_illuminant_1_override: None,
@@ -277,6 +282,10 @@ impl SyntheticGreyDng {
         ifd.add_bytes(TAG_DNG_VERSION, vec![1, 4, 0, 0]);
         ifd.add_bytes(TAG_DNG_BACKWARD_VERSION, vec![1, 0, 0, 0]);
         ifd.add_ascii(TAG_UNIQUE_CAMERA_MODEL, "Maple Synthetic");
+        if let Some((make, model)) = self.body {
+            ifd.add_ascii(TAG_MAKE, make);
+            ifd.add_ascii(TAG_MODEL, model);
+        }
 
         // Linearisation
         match &self.black_level_table {

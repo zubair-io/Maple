@@ -54,8 +54,11 @@ pub fn fit_auto_profile_from_raw_at_cap_cancellable(
     let preview = preview_for_fit(&raw_source, auto_cache_key.as_ref());
     let missing_preview = preview.as_ref().err().copied();
     let (curve, residual) = match preview {
-        // No embedded preview: nothing beyond the cache can be fit.
-        Err(_) => (cached_curve, cached_lut),
+        // No embedded preview: the body's measured look, or what is cached.
+        Err(outcome) => auto_profile::camera_look::artifacts(raw, Some(outcome))
+            .map_or((cached_curve, cached_lut), |(curve, lut)| {
+                (Some(curve), (!lut_disabled).then_some(lut))
+            }),
         Ok(preview) => {
             // Proxy develop + matching JPEG shrink (#3510) — or, for the
             // evidence harness only, the pre-#3510 native develop.

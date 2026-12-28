@@ -11,7 +11,8 @@ use raw_gpu::FullChainInputs;
 
 /// Mirror the browser CPU renderer's `auto_will_fit` probe: Auto Profile will fit
 /// for this RAW iff `Profile::Auto` AND (the shared `auto_profile::cache` already
-/// holds a curve/LUT for these bytes OR an embedded preview is extractable). The
+/// holds a curve/LUT for these bytes OR an embedded preview is extractable OR
+/// the body has a measured camera look). The
 /// probe drives the develop's effective `auto_exposure` mode, so it MUST match
 /// the CPU render's gate byte-for-byte — see the module docs on why the fit
 /// RESULT is not a sound substitute.
@@ -25,7 +26,7 @@ pub fn auto_will_fit(model: &AdjustmentModel, bytes: &[u8], ext: &str) -> bool {
     let key = auto_profile::cache::CacheKey::from_bytes(bytes, RenderQuality::Amaze);
     auto_profile::cache::get(&key).is_some()
         || auto_profile::cache::get_lut(&key).is_some()
-        || auto_profile::preview_presence::has_preview_from_bytes(bytes, ext)
+        || auto_profile::camera_look::auto_applies_from_bytes(bytes, ext)
 }
 
 /// The effective auto-exposure mode the stripped-prefix develop must use — the

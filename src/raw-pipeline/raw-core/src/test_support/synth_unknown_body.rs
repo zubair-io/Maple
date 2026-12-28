@@ -8,8 +8,6 @@ pub const MODEL: &str = "Hasselblad H0D";
 pub const PREVIEW_WIDTH: u32 = 320;
 pub const PREVIEW_HEIGHT: u32 = 160;
 
-const TAG_MAKE: u16 = 271;
-const TAG_MODEL: u16 = 272;
 const TAG_SUB_IFDS: u16 = 330;
 const PHOTOMETRIC_CFA: u16 = 32803;
 const CFA_SIDE: u32 = 2;

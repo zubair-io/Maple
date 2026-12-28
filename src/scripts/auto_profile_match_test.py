@@ -161,6 +161,22 @@ class AutoJpegGateTests(unittest.TestCase):
             self.assertRaisesRegex(ValueError, "does not equal Neutral"),
         ):
             gate.validate_previewless(self.cli, self.raw, self.out, {})
+        with patch.object(gate.subprocess, "run", side_effect=command):
+            result = gate.validate_previewless(self.cli, self.raw, self.out, {}, True)
+        self.assertEqual(result["status"], "passed")
+
+    def test_missing_camera_look_fails(self):
+        def command(args, **kwargs):
+            Image.new("RGB", (64, 64), (128, 128, 128)).save(
+                args[args.index("--out") + 1]
+            )
+            return subprocess.CompletedProcess(args, 0)
+
+        with (
+            patch.object(gate.subprocess, "run", side_effect=command),
+            self.assertRaisesRegex(ValueError, "did not apply"),
+        ):
+            gate.validate_previewless(self.cli, self.raw, self.out, {}, True)
 
     def test_locally_tone_mapped_preview_is_not_comparable_and_never_passes(self):
         tiff_with_software(self.raw, "HDR+ 1.0.471358035zd")

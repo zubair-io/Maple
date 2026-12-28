@@ -9,7 +9,7 @@ public enum AutoFitStatus: Sendable, Equatable {
     guard profile == .auto else { return "Neutral uses a fixed base rendering." }
     switch self {
     case .pending: return "Checking Auto matching for this image…"
-    case .active: return "Color and contrast matched to this image’s embedded camera preview."
+    case .active: return "Color and contrast matched to the camera’s own rendering."
     case .noPreview: return "Auto unavailable: no camera preview — showing Neutral."
     case .unavailable:
       return "Auto matching is unavailable for this image; camera-preview matching was not applied."

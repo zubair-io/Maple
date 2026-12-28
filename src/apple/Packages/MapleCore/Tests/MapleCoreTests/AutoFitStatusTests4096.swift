@@ -113,7 +113,7 @@ extension EditSessionFilmLutSyncTests {
       AutoFitStatus.pending.description(profile: .auto), "Checking Auto matching for this image…")
     XCTAssertEqual(
       AutoFitStatus.active.description(profile: .auto),
-      "Color and contrast matched to this image’s embedded camera preview.")
+      "Color and contrast matched to the camera’s own rendering.")
     XCTAssertEqual(
       AutoFitStatus.noPreview.description(profile: .auto),
       "Auto unavailable: no camera preview — showing Neutral.")
@@ -269,7 +269,7 @@ extension AutoProfileCanvasParityTests {
         session.autoFitStatus.description(profile: .auto),
         expected == .noPreview
           ? "Auto unavailable: no camera preview — showing Neutral."
-          : "Color and contrast matched to this image’s embedded camera preview.")
+          : "Color and contrast matched to the camera’s own rendering.")
       let renderedModel = session.model
       let renderedRevision = session.autoFitRevision
       let frame = session.renderedPreview
