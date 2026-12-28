@@ -2,6 +2,7 @@
 //! file name, the rating and flag controls, then CAMERA & LOCATION.
 use gpui::{accesskit::Role, div, prelude::*, px, Context, FontWeight, SharedString};
 use maple_sidecar::Flag;
+use transit_gpui::scroll_area;
 
 use crate::{app::Browser, chrome::eyebrow, culling::Change, icons::icon};
 
@@ -136,45 +137,52 @@ impl Browser {
             .w(px(PANEL_WIDTH))
             .flex_none()
             .h_full()
-            .overflow_y_scroll()
             .bg(theme.side)
-            .p(px(16.0))
-            .flex()
-            .flex_col()
-            .gap(px(16.0))
-            .child(filename)
-            .child(
+            .child(scroll_area(
                 div()
-                    .id("info-rating-flags")
-                    .flex()
-                    .items_center()
-                    .gap(px(4.0))
-                    .child(
-                        div()
-                            .id("info-stars")
-                            .flex()
-                            .gap(px(2.0))
-                            .aria_label(format!("Rating, {} of {STARS} stars", culling.rating))
-                            .children(stars),
-                    )
-                    .children(badge)
-                    .child(flag),
-            )
-            .child(
-                div()
+                    .id("preview-info-scroll")
+                    .size_full()
+                    .p(px(16.0))
                     .flex()
                     .flex_col()
-                    .gap(px(6.0))
+                    .gap(px(16.0))
+                    .child(filename)
                     .child(
                         div()
-                            .text_size(px(10.0))
-                            .font_weight(FontWeight::BOLD)
-                            .text_color(theme.ink_muted)
-                            .child(eyebrow("Camera & Location")),
+                            .id("info-rating-flags")
+                            .flex()
+                            .items_center()
+                            .gap(px(4.0))
+                            .child(
+                                div()
+                                    .id("info-stars")
+                                    .flex()
+                                    .gap(px(2.0))
+                                    .aria_label(format!(
+                                        "Rating, {} of {STARS} stars",
+                                        culling.rating
+                                    ))
+                                    .children(stars),
+                            )
+                            .children(badge)
+                            .child(flag),
                     )
-                    .child(div().flex().flex_col().gap(px(4.0)).children(grid)),
-            )
-            .children(self.tag_section(cx))
+                    .child(
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(6.0))
+                            .child(
+                                div()
+                                    .text_size(px(10.0))
+                                    .font_weight(FontWeight::BOLD)
+                                    .text_color(theme.ink_muted)
+                                    .child(eyebrow("Camera & Location")),
+                            )
+                            .child(div().flex().flex_col().gap(px(4.0)).children(grid)),
+                    )
+                    .children(self.tag_section(cx)),
+            ))
     }
 }
 

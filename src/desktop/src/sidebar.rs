@@ -8,6 +8,7 @@ use gpui::{
     accesskit::Role, div, prelude::*, px, AnyElement, Context, PathPromptOptions, SharedString,
     Window,
 };
+use transit_gpui::scroll_area;
 
 use crate::{
     app::Browser,
@@ -53,12 +54,11 @@ impl Browser {
                     .flex_none()
                     .window_control_area(gpui::WindowControlArea::Drag),
             )
-            .child(
+            .child(scroll_area(
                 div()
                     .id("sidebar-scroll")
                     .flex_1()
                     .min_h_0()
-                    .overflow_y_scroll()
                     .px(px(INSET))
                     .child(self.section_header(cx))
                     .when(has_folders && self.tree.section_open, |list| {
@@ -70,7 +70,7 @@ impl Browser {
                         )
                     })
                     .child(self.settings_row(cx)),
-            )
+            ))
     }
 
     fn heading(
