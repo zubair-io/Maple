@@ -373,7 +373,6 @@ impl Browser {
                 .aria_label("Mask")
                 .flex_1()
                 .min_h_0()
-                .overflow_y_scroll()
                 .pb(px(space(1)))
                 .child(header)
                 .children(self.mask_rows(cx))

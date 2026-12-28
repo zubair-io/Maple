@@ -12,6 +12,7 @@ use gpui::{
     Stateful,
 };
 use maple_sidecar::controls::{Control, Group};
+use transit_gpui::scroll_area;
 
 use super::{
     chrome::{floating_plate, PANEL_WIDTH},
@@ -255,37 +256,42 @@ impl Browser {
                     self.crop_toolbar(cx),
                     self.mask_panel(cx).or_else(|| self.heal_panel(cx)),
                 ) {
-                    (Some(toolbar), _) => div().id("editor-crop-controls").child(toolbar),
-                    (None, Some(masks)) => masks,
-                    (None, None) => div()
-                        .id("editor-sliders")
-                        .flex_1()
-                        .min_h_0()
-                        .overflow_y_scroll()
-                        .pb(px(space(1)))
-                        .children(
-                            (state.group == Group::Film)
-                                .then(|| self.film_section(cx))
-                                .flatten(),
-                        )
-                        .children(rows)
-                        .children(
-                            (state.group == Group::Color)
-                                .then(|| self.hsl_section(cx))
-                                .flatten()
-                                .map(|section| hushed(div()).child(section)),
-                        )
-                        .children(
-                            (state.group == Group::Effects)
-                                .then(|| self.grade_section(cx))
-                                .flatten()
-                                .map(|section| hushed(div()).child(section)),
-                        )
-                        .children(
-                            (state.group == Group::Curve)
-                                .then(|| self.curve_section(cx))
-                                .flatten(),
-                        ),
+                    (Some(toolbar), _) => div()
+                        .id("editor-crop-controls")
+                        .child(toolbar)
+                        .into_any_element(),
+                    (None, Some(masks)) => scroll_area(masks).into_any_element(),
+                    (None, None) => scroll_area(
+                        div()
+                            .id("editor-sliders")
+                            .flex_1()
+                            .min_h_0()
+                            .pb(px(space(1)))
+                            .children(
+                                (state.group == Group::Film)
+                                    .then(|| self.film_section(cx))
+                                    .flatten(),
+                            )
+                            .children(rows)
+                            .children(
+                                (state.group == Group::Color)
+                                    .then(|| self.hsl_section(cx))
+                                    .flatten()
+                                    .map(|section| hushed(div()).child(section)),
+                            )
+                            .children(
+                                (state.group == Group::Effects)
+                                    .then(|| self.grade_section(cx))
+                                    .flatten()
+                                    .map(|section| hushed(div()).child(section)),
+                            )
+                            .children(
+                                (state.group == Group::Curve)
+                                    .then(|| self.curve_section(cx))
+                                    .flatten(),
+                            ),
+                    )
+                    .into_any_element(),
                 },
             )
             .children(error)

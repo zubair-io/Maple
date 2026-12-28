@@ -144,7 +144,6 @@ impl Browser {
                 .aria_label("Heal")
                 .flex_1()
                 .min_h_0()
-                .overflow_y_scroll()
                 .pb(px(space(1)))
                 .child(self.heal_kind_row(state.heal.kind, cx))
                 .children(self.heal_rows(cx))

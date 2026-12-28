@@ -60,6 +60,10 @@ GPUI 0.3 follows the latest stable Rust, so this crate pins 1.100.1 in its own
 X11/Wayland/xkbcommon development packages and a Vulkan driver (see
 `.github/workflows/desktop.yml`).
 
+The sidebar, the info panel and the editor's panels scroll through
+[`transit-gpui`](https://github.com/zubair-io/transit-gpui), which pins one exact GPUI
+version, so the two move together. The photo grid has its own scrolling: don't wrap it.
+
 ```bash
 cargo run --release --manifest-path src/desktop/Cargo.toml -- ~/Pictures/shoot
 

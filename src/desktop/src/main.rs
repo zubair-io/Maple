@@ -229,6 +229,7 @@ fn open_library(
 }
 
 fn start(cx: &mut App) {
+    transit_gpui::init(cx);
     let fonts = FONTS.iter().map(|font| Cow::Borrowed(*font)).collect();
     if let Err(error) = cx.text_system().add_fonts(fonts) {
         diag::log(format!("could not load Lato: {error}"));
