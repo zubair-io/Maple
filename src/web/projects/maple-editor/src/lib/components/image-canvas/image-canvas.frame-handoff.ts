@@ -5,6 +5,7 @@ import {
   computed,
   effect,
   signal,
+  untracked,
   type EffectRef,
   type Injector,
   type Signal,
@@ -42,8 +43,10 @@ export interface ShownFrame {
 
 export interface FrameHandoffHost {
   readonly canvasSvc: ImageCanvasService;
-  /** The photo's own pixels are up, not a stand-in for them. */
-  readonly ownFrameShown: Signal<boolean>;
+  /** What the 2D canvas shows: the last photo's picture until the next one has its own. */
+  readonly imageBitmap: Signal<ImageBitmap | null>;
+  /** A live GPU session, always of the photo that is open, is presenting. */
+  readonly gpuShown: Signal<boolean>;
 }
 
 function fittedWidth(aspect: number, wrapW: number, wrapH: number): number {
@@ -128,7 +131,7 @@ function framePixels(canvas: ImageCanvasComponent, assetId: AssetId): FramePixel
   const surface = canvas.gpuPresent.surface;
   const painted = canvas.canvasSvc.paintedAspect();
   if (surface) return painted && { pixels: surface, width: painted.w, height: painted.h };
-  const bitmap = canvas.imageBitmap();
+  const bitmap = canvas.frameHandoff.ownBitmap();
   // The camera's own preview has none of the photo's edits.
   if (!bitmap || canvas.hasProvisionalPreview(assetId)) return null;
   return { pixels: bitmap, width: bitmap.width, height: bitmap.height };
@@ -140,6 +143,13 @@ export class ImageCanvasFrameHandoff {
   readonly openingView = signal<PhotoFrameView | null>(null);
   /** The viewer's picture, shown until the photo's own pixels are up. */
   readonly picture = computed(() => this.held()?.image ?? null);
+  /** The last photo's bitmap, still up when this one opened. */
+  private readonly inherited = signal<ImageBitmap | null>(null);
+  /** The bitmap, if it shows the photo that is open. */
+  readonly ownBitmap = computed(() => {
+    const bitmap = this.host.imageBitmap();
+    return bitmap === this.inherited() ? null : bitmap;
+  });
   private frames: number[] = [];
   private release?: EffectRef;
 
@@ -151,7 +161,7 @@ export class ImageCanvasFrameHandoff {
   wire(injector: Injector): void {
     this.release = effect(
       () => {
-        if (this.held() && this.host.ownFrameShown()) this.releaseAfterPaint();
+        if (this.held() && (this.host.gpuShown() || this.ownBitmap())) this.releaseAfterPaint();
       },
       { injector },
     );
@@ -166,6 +176,7 @@ export class ImageCanvasFrameHandoff {
 
   open(assetId: AssetId): void {
     this.drop();
+    this.inherited.set(untracked(this.host.imageBitmap));
     const frame = this.service.claim(assetId, 'viewer');
     this.held.set(frame);
     this.openingView.set(frame?.view ?? null);
