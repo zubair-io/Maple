@@ -115,7 +115,126 @@ import XCTest
       XCTAssertLessThan(try shift(of: slider, from: dragged), quick / 2, "A hold must drag finely")
     }
 
+    func testRulerIgnoresAShakyDoubleTap() throws {
+      let app = try launchEditor()
+      let ruler = try openRuler(app)
+      let undo = app.buttons["editor-undo"]
+      let middle = ruler.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+      let shaken = middle.withOffset(CGVector(dx: 2, dy: 1))
+
+      middle.tap()
+      sleep(1)
+      middle.press(forDuration: 0.05, thenDragTo: shaken)
+      middle.press(forDuration: 0.05, thenDragTo: shaken)
+      sleep(1)
+      XCTAssertEqual(try amount(of: ruler), 0, "A tap moved the value")
+      XCTAssertFalse(undo.exists && undo.isEnabled, "A tap left an Undo step")
+    }
+
+    func testRulerMovesWithTheFingerFromTheStart() throws {
+      let app = try launchEditor()
+      let ruler = try openRuler(app)
+      let steps = element(app, "uitest-steps")
+      XCTAssertEqual(steps.value as? String, "0")
+      slowDrag(from: ruler.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)), by: -30)
+      let count = try XCTUnwrap(Int(try XCTUnwrap(steps.value as? String)))
+      XCTAssertGreaterThan(count, 6, "The ruler held the drag back, then jumped to its end")
+    }
+
+    func testRulerFollowsAShortSlowDragAndResets() throws {
+      let app = try launchEditor()
+      let ruler = try openRuler(app)
+      let middle = ruler.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+      let perPoint = 10 / (Double(ruler.frame.width) * 3)
+      slowDrag(from: middle, by: -30)
+      let dragged = try amount(of: ruler)
+      XCTAssertGreaterThan(
+        abs(dragged), 20 * perPoint, "The ruler ignored the start of a slow drag")
+      XCTAssertLessThan(abs(dragged), 31 * perPoint, "The value ran ahead of the finger")
+
+      slowDrag(from: middle, by: -10)
+      let nudge = abs(try amount(of: ruler) - dragged)
+      XCTAssertGreaterThan(nudge, 0)
+      XCTAssertLessThan(nudge, 8 * perPoint, "The value leapt when the drag began")
+
+      let beforeReset = try amount(of: ruler)
+      middle.doubleTap()
+      sleep(1)
+      XCTAssertEqual(try amount(of: ruler), 0, "A double tap did not reset the value")
+      tapUndo(app)
+      sleep(1)
+      XCTAssertEqual(try amount(of: ruler), beforeReset, "A reset must be one Undo step")
+      tapUndo(app)
+      sleep(1)
+      XCTAssertEqual(try amount(of: ruler), dragged, "A drag must be one Undo step")
+    }
+
+    func testTwoQuickNudgesAddUpInsteadOfResetting() throws {
+      let app = try launchEditor()
+      let ruler = try openRuler(app)
+      let middle = ruler.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+      let left = middle.withOffset(CGVector(dx: -20, dy: 0))
+      for _ in 0..<2 {
+        middle.press(forDuration: 0, thenDragTo: left, withVelocity: 400, thenHoldForDuration: 0)
+      }
+      sleep(1)
+      let perPoint = 10 / (Double(ruler.frame.width) * 3)
+      XCTAssertGreaterThan(abs(try amount(of: ruler)), 24 * perPoint)
+    }
+
+    func testHoldingTheRulerDragsFinely() throws {
+      let app = try launchEditor()
+      let ruler = try openRuler(app)
+      let middle = ruler.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+      slowDrag(from: middle, by: -60)
+      let quick = abs(try amount(of: ruler))
+      XCTAssertGreaterThan(quick, 0)
+      slowDrag(from: middle, by: -60, hold: 0.9)
+      let fine = abs(try amount(of: ruler)) - quick
+      XCTAssertGreaterThan(fine, 0)
+      XCTAssertLessThan(fine, quick / 2, "A hold must drag finely")
+    }
+
+    func testLineSliderFollowsAShortSlowDragAndResets() throws {
+      let app = try launchEditor()
+      app.openEditorTool("colorGrade")
+      let slider = element(app, "editor-color-grading-blending")
+      XCTAssertTrue(slider.waitForExistence(timeout: 10))
+      scrollIntoPanel(slider, of: app)
+      let initial = try XCTUnwrap(slider.value as? String)
+      let line = slider.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.75))
+      slowDrag(from: line, by: -30)
+      XCTAssertNotEqual(slider.value as? String, initial, "The slider ignored a slow drag")
+      line.doubleTap()
+      sleep(1)
+      XCTAssertEqual(slider.value as? String, initial, "A double tap did not reset the value")
+    }
+
     // MARK: - Helpers
+
+    private func openRuler(_ app: XCUIApplication) throws -> XCUIElement {
+      try XCTSkipUnless(phone, "Only a phone shows the tape ruler")
+      app.openEditorGroup("light")
+      let ruler = element(app, "editor-drag-bar")
+      XCTAssertTrue(ruler.waitForExistence(timeout: 5))
+      return ruler
+    }
+
+    private func slowDrag(
+      from start: XCUICoordinate, by distance: CGFloat, hold: TimeInterval = 0.05
+    ) {
+      start.press(
+        forDuration: hold, thenDragTo: start.withOffset(CGVector(dx: distance, dy: 0)),
+        withVelocity: 60, thenHoldForDuration: 0.1)
+      sleep(1)
+    }
+
+    private func amount(of ruler: XCUIElement) throws -> Double {
+      let text = try XCTUnwrap(ruler.value as? String)
+      let number = text.replacingOccurrences(of: " EV", with: "")
+        .replacingOccurrences(of: "\u{2212}", with: "-")
+      return try XCTUnwrap(Double(number), text)
+    }
 
     private func launchEditor() throws -> XCUIApplication {
       let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
@@ -132,6 +251,7 @@ import XCTest
       app.launchEnvironment["MAPLE_UITEST_FIXTURE"] = staged.lastPathComponent
       app.launchEnvironment["MAPLE_UITEST_FIXTURE_ROOT"] = directory.path
       app.launchEnvironment["MAPLE_GPU_LIVE"] = "0"
+      app.launchEnvironment["MAPLE_UITEST_STEPS"] = "1"
       XCUIDevice.shared.orientation = .portrait
       app.launch()
       let canvas = app.descendants(matching: .any)

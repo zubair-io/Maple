@@ -45,7 +45,7 @@ across the axis and the middle tick is 14 pt.
 - **Dragging:**
   - The value moves relative to where the drag started, so touching the ruler never makes the
     value jump. Horizontal drags track left and right; vertical drags go up for more and down
-    for less. The value is continuous.
+    for less. The value is continuous. The first 4 points are a tap's reach and do not count.
 - **Fine mode:** a 0.5 s long press scales the rest of the drag to 0.25×, starting from the
   value already shown.
 - **Reset:** a double tap or double click sets the value to `defaultValue`.

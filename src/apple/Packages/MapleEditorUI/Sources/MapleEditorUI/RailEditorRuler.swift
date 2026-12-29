@@ -31,6 +31,9 @@ struct RailEditorRuler: View {
         .accessibilityHidden(true)
       row.accessibilityIdentifier("editor-drag-bar")
     }
+    #if DEBUG
+      .modifier(UITestStepCount(value: state.armedDisplayValue))
+    #endif
   }
 
   private var names: some View {

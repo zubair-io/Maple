@@ -39,7 +39,8 @@ differences.
 - **Modified** (Apple and Web): when the value differs from the default, the readout turns
   `primary` and the thumb gains a 2 pt `primary` ring. Windows does not mark a modified value.
 - **Focused:** the thumb shows the same ring.
-- **Dragging:** the value moves by the distance dragged, in proportion to the track.
+- **Dragging:** the value moves by the distance dragged, in proportion to the track. The first 4 points
+  are a tap's reach and do not count.
   - Apple and Web keep a continuous value. Windows snaps it to `step`.
   - The slider reports the start and the end of an edit (`onEditingChanged` and a commit on
     Apple, `dragStart` and `dragEnd` on Web), so a host can make a whole drag or a run of held

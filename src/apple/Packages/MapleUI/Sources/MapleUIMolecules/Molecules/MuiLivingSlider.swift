@@ -67,9 +67,12 @@ public struct MuiLivingSlider: View {
   @State private var lastTranslation: CGFloat = 0
   @State private var interacting = false
   @State private var fineMode = false
+  @State private var lastDragEnd = Date.distantPast
 
   static let tickCount = 21
   static let centerTickIndex = 10
+  /// How far a finger may shake during a tap without moving the value.
+  private static let tapReach: CGFloat = 4
 
   public init(
     label: String, value: Binding<Double>, range: ClosedRange<Double>,
@@ -178,7 +181,7 @@ public struct MuiLivingSlider: View {
           }
           .frame(height: 16).frame(maxHeight: .infinity).contentShape(Rectangle())
           .gesture(drag(travelLength: max(width - 16, 1)))
-          .highPriorityGesture(TapGesture(count: 2).onEnded { reset() })
+          .simultaneousGesture(TapGesture(count: 2).onEnded(doubleTapped))
           .simultaneousGesture(
             LongPressGesture(minimumDuration: 0.5).onEnded { _ in enableFineMode() })
 
@@ -211,7 +214,7 @@ public struct MuiLivingSlider: View {
           }
           .frame(height: 30).frame(maxHeight: .infinity).contentShape(Rectangle())
           .gesture(drag(travelLength: max(width, 1)))
-          .highPriorityGesture(TapGesture(count: 2).onEnded { reset() })
+          .simultaneousGesture(TapGesture(count: 2).onEnded(doubleTapped))
           .simultaneousGesture(
             LongPressGesture(minimumDuration: 0.5).onEnded { _ in enableFineMode() })
 
@@ -246,7 +249,7 @@ public struct MuiLivingSlider: View {
           }
           .frame(maxWidth: .infinity).contentShape(Rectangle())
           .gesture(drag(travelLength: max(height, 1), axis: .up))
-          .highPriorityGesture(TapGesture(count: 2).onEnded { reset() })
+          .simultaneousGesture(TapGesture(count: 2).onEnded(doubleTapped))
           .simultaneousGesture(
             LongPressGesture(minimumDuration: 0.5).onEnded { _ in enableFineMode() })
 
@@ -262,14 +265,14 @@ public struct MuiLivingSlider: View {
               onHold: enableFineMode,
               onEnded: finish
             )
-            .highPriorityGesture(TapGesture(count: 2).onEnded { reset() })
+            .simultaneousGesture(TapGesture(count: 2).onEnded(doubleTapped))
             .padding(.vertical, -12)
 
         case .tape:
           MuiSliderTape(pct: pct, defaultPct: defaultPct, isFine: fineMode)
             .contentShape(Rectangle())
             .gesture(drag(travelLength: max(width * MuiSliderTape.widths, 1), axis: .left))
-            .highPriorityGesture(TapGesture(count: 2).onEnded { reset() })
+            .simultaneousGesture(TapGesture(count: 2).onEnded(doubleTapped))
             .simultaneousGesture(
               LongPressGesture(minimumDuration: 0.5).onEnded { _ in enableFineMode() })
         }
@@ -325,26 +328,28 @@ public struct MuiLivingSlider: View {
   /// The way a finger moves to raise the value.
   private enum DragAxis { case right, left, up }
 
+  /// The double-tap must run alongside this, not above it: a high-priority tap
+  /// holds the drag back until the finger has moved about 50 points.
   private func drag(travelLength: CGFloat, axis: DragAxis = .right) -> some Gesture {
-    let travel = { (gesture: DragGesture.Value) in
-      switch axis {
-      case .right: gesture.translation.width
-      case .left: -gesture.translation.width
-      case .up: -gesture.translation.height
+    let follow = { (gesture: DragGesture.Value) in
+      let travel =
+        switch axis {
+        case .right: gesture.translation.width
+        case .left: -gesture.translation.width
+        case .up: -gesture.translation.height
+        }
+      if dragStart == nil {
+        if isEnabled { focused = true }
+        guard abs(travel) >= Self.tapReach else { return }
+        dragStartTranslation = travel < 0 ? -Self.tapReach : Self.tapReach
       }
+      move(by: travel, travelLength: travelLength)
     }
     return DragGesture(minimumDistance: 0)
       .updating($dragging) { _, active, _ in active = true }
-      .onChanged { gesture in
-        move(by: travel(gesture), travelLength: travelLength)
-      }
+      .onChanged(follow)
       .onEnded { gesture in
-        if let start = dragStart {
-          let delta =
-            (travel(gesture) - dragStartTranslation) / travelLength
-            * (range.upperBound - range.lowerBound)
-          update(start + delta * (fineMode ? 0.25 : 1))
-        }
+        follow(gesture)
         finish()
       }
   }
@@ -380,6 +385,7 @@ public struct MuiLivingSlider: View {
       onCommit?()
     }
     interacting = false
+    if dragStart != nil { lastDragEnd = Date() }
     dragStart = nil
     dragStartTranslation = 0
     lastTranslation = 0
@@ -397,6 +403,12 @@ public struct MuiLivingSlider: View {
     }
     fineMode = true
     onFeedback(.selection)
+  }
+
+  /// Two quick drags also pass for a double tap; they must not undo themselves.
+  private func doubleTapped() {
+    guard dragStart == nil, Date().timeIntervalSince(lastDragEnd) > 0.4 else { return }
+    reset()
   }
 
   private func reset() {
