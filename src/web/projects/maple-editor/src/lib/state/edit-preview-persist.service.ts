@@ -276,7 +276,7 @@ export class EditPreviewPersistService {
     if (this.isDestroyed || !current()) return;
 
     if (this.store.backend === 'self-hosted') {
-      await this._persistServerBacked(id, img, current);
+      await this._persistServerBacked(id, img, xmp, current);
     } else if (hostedTarget) {
       await this._persistHosted(id, img, hostedTarget, xmp, current);
     }
@@ -290,19 +290,20 @@ export class EditPreviewPersistService {
   private async _persistServerBacked(
     id: AssetId,
     img: DecodedImage,
+    renderedXmp: string,
     current: () => boolean,
   ): Promise<void> {
     const absPath = this.store.absPathFor(id);
     if (!absPath || !this.serverPersistence) return;
     const avif = await encodeDevelopedRenderToAvif(img);
-    if (avif) {
-      if (this.isDestroyed || !current()) return;
-      await firstValueFrom(this.serverPersistence.writePreview(absPath, avif, 'image/avif'));
-      return;
-    }
-    const jpeg = await encodeDevelopedRenderToJpeg(img);
+    const preview = avif ?? (await encodeDevelopedRenderToJpeg(img));
     if (this.isDestroyed || !current()) return;
-    await firstValueFrom(this.serverPersistence.writePreview(absPath, jpeg, 'image/jpeg'));
+    await firstValueFrom(
+      this.serverPersistence.writePreview(absPath, preview, avif ? 'image/avif' : 'image/jpeg'),
+    );
+    // An edit made during the write has its own preview coming.
+    if (this.isDestroyed || !current()) return;
+    this.cache.publishPreview(id, preview, renderedXmp);
   }
 
   /** Hosted (File System Access folder handle): genuine AVIF when supported,
@@ -351,6 +352,8 @@ export class EditPreviewPersistService {
       target.sourceBefore,
       await hostedSidecarFingerprint(xml),
     );
+    if (this.isDestroyed || !current()) return;
+    this.cache.publishPreview(id, blob, renderedXmp);
   }
 
   private isPrimary(id: AssetId): boolean {

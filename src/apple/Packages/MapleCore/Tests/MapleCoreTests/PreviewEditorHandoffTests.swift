@@ -5,6 +5,7 @@
 // showed, and going back to Preview keeps where the editor left it.
 
 import CoreGraphics
+import CoreImage
 import XCTest
 
 @testable import MapleCore
@@ -224,6 +225,142 @@ final class EditorCanvasHandBackTests: XCTestCase {
     XCTAssertEqual(handoff?.still?.isDisplayPreview, false)
     preview.receive(handoff!)
     XCTAssertEqual(preview.effectivePixelScale, 1, accuracy: 0.0001)
+  }
+
+  /// What Preview gets is what the editor drew, not the still it opened with.
+  func testClosingTheEditorHandsPreviewThePictureItDrew() async {
+    let session = EditSession.preview()
+    session.nativeImageSize = CGSize(width: 6000, height: 4000)
+    let state = EditorState(session: session)
+    state.zoom.viewportChanged(points: CGSize(width: 402, height: 874), displayScale: 3)
+    // The photo has no file: let its own render fail before staging a good one.
+    _ = await session.latestRenderSchedule?.value
+    await session.renderActor.awaitCurrentRenderIfInFlight()
+    session.renderError = nil
+    session.renderedPreview = CIImage(color: .red).cropped(
+      to: CGRect(x: 0, y: 0, width: 300, height: 200))
+    session.previewIsFullRender = true
+
+    await state.handOffDevelopedCanvas()
+    let still = session.takeCanvasHandoff()?.still
+    XCTAssertEqual(still?.isDeveloped, true)
+    XCTAssertEqual(still?.image.width, 300)
+    XCTAssertEqual(still?.image.height, 200)
+  }
+
+  func testClosingBeforeTheEditorDrewThePhotoHandsBackTheStillItOpenedWith() async {
+    let session = EditSession.preview()
+    session.nativeImageSize = CGSize(width: 6000, height: 4000)
+    let state = EditorState(session: session)
+    state.zoom.viewportChanged(points: CGSize(width: 402, height: 874), displayScale: 3)
+    let still = CGContext(
+      data: nil, width: 4, height: 4, bitsPerComponent: 8, bytesPerRow: 0,
+      space: CGColorSpaceCreateDeviceRGB(),
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.makeImage()!
+    state.seed.begin(session.asset.id)
+    state.seed.publish(still, for: session.asset.id, isDisplayPreview: false)
+
+    await state.handOffDevelopedCanvas()
+    let handed = session.takeCanvasHandoff()?.still
+    XCTAssertTrue(handed?.image === still)
+    XCTAssertEqual(handed?.isDeveloped, false)
+  }
+
+  /// Opened with a picture an earlier editor drew and closed again before
+  /// drawing its own: Preview gets it back with the edits it shows, and can
+  /// tell whether the photo still has those.
+  func testAnEarlierEditorsPictureKeepsItsEditsThroughTheNextOne() async {
+    let session = EditSession.preview()
+    session.nativeImageSize = CGSize(width: 6000, height: 4000)
+    let preview = CanvasZoomController(session: session, rendersSession: false)
+    preview.viewportChanged(points: CGSize(width: 402, height: 874), displayScale: 3)
+    let picture = CGContext(
+      data: nil, width: 4, height: 4, bitsPerComponent: 8, bytesPerRow: 0,
+      space: CGColorSpaceCreateDeviceRGB(),
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.makeImage()!
+    let edits = session.model
+    session.canvasHandoff = preview.handoff(
+      still: CanvasHandoffStill(image: picture, isDisplayPreview: true, developedFrom: edits))
+
+    let state = EditorState(session: session)
+    session.model.exposure = 1.25
+    await state.handOffDevelopedCanvas()
+    let handed = session.takeCanvasHandoff()?.still
+    XCTAssertTrue(handed?.image === picture)
+    XCTAssertEqual(handed?.developedFrom, edits)
+    XCTAssertNotEqual(handed?.developedFrom, session.model)
+  }
+
+  func testAReadbackKeepsItsPixels() throws {
+    let image = try XCTUnwrap(
+      EditSession.still(
+        rgb: [255, 0, 0, 0, 0, 255], width: 2, height: 1, colors: .displayP3))
+    XCTAssertEqual(image.colorSpace?.name, CGColorSpace.displayP3)
+    let bytes = try XCTUnwrap(image.dataProvider?.data as Data?)
+    XCTAssertEqual([UInt8](bytes), [255, 0, 0, 0, 0, 255])
+    XCTAssertEqual(image.width, 2)
+    XCTAssertNil(EditSession.still(rgb: [0], width: 2, height: 1, colors: .srgb))
+  }
+
+  /// The read may take as long as it is allowed to; the edit does not wait for it.
+  func testClosingSavesTheEditWhileThePictureIsStillBeingRead() async throws {
+    let folder = FileManager.default.temporaryDirectory
+      .appendingPathComponent("close-saves-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let photo = folder.appendingPathComponent("photo.dng")
+    try Data("not a raw file".utf8).write(to: photo)
+
+    let session = EditSession(asset: AssetRef(url: photo))
+    await session.loadSidecar()
+    session.nativeImageSize = CGSize(width: 6000, height: 4000)
+    let state = EditorState(session: session)
+    state.zoom.viewportChanged(points: CGSize(width: 402, height: 874), displayScale: 3)
+    session.model.exposure = 1.25
+    let store = try XCTUnwrap(session.sidecarStore)
+    // The store also saves by itself once edits pause. They don't here, so
+    // only closing can have written the file.
+    let (edited, culling) = (session.model, session.culling)
+    let editing = Task {
+      while !Task.isCancelled {
+        await store.update(model: edited, culling: culling)
+        try? await Task<Never, Never>.sleep(for: .milliseconds(50))
+      }
+    }
+    defer { editing.cancel() }
+    let stuck = Task<UInt64, Never> {
+      try? await Task<Never, Never>.sleep(for: .seconds(60))
+      return 0
+    }
+    defer { stuck.cancel() }
+    session.latestRenderSchedule = stuck
+
+    var isClosed = false
+    let closing = Task {
+      await state.handOffDevelopedCanvas()
+      isClosed = true
+    }
+    var saved: AdjustmentModel?
+    while !isClosed, saved?.exposure != 1.25 {
+      saved = try await XMPSidecarStore(rawURL: photo).loadIfPresent()?.0
+      try await Task.sleep(for: .milliseconds(20))
+    }
+    XCTAssertFalse(isClosed, "the edit is in the file before the picture is given up on")
+    XCTAssertEqual(try XCTUnwrap(saved).exposure, 1.25, accuracy: 0.001)
+    await closing.value
+    XCTAssertNotEqual(session.takeCanvasHandoff()?.still?.isDeveloped, true)
+  }
+
+  func testAnAnswerThatComesTooLateIsNotWaitedFor() async {
+    let slow = Task<Int?, Never> {
+      try? await Task<Never, Never>.sleep(for: .seconds(5))
+      return 1
+    }
+    let answer = await slow.value(within: .milliseconds(20))
+    XCTAssertNil(answer)
+    slow.cancel()
+    let quick = await Task<Int?, Never> { 2 }.value(within: .seconds(5))
+    XCTAssertEqual(quick, 2)
   }
 
   func testClosingTheEditorWithCropArmedHandsPreviewTheCroppedPhoto() {

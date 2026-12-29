@@ -13,11 +13,14 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
+import { STORAGE_KEYS, TypedStorage } from '@maple-ui/util';
 import { Asset } from '../../models/asset';
 import { GridFolderItem } from '../../models/folder';
 import { LibraryStateService } from '../../state/library-state.service';
 import { RustGrid, createRustGrid } from './rust-grid-wasm';
-import { tilePixels } from './rust-grid-tile';
+import { RustGridPinch } from './rust-grid-pinch';
+import { GridPicture, tilePixels } from './rust-grid-tile';
+import { RustGridWholes } from './rust-grid-wholes';
 import { folderTileColors, folderTilePixels } from './rust-grid-folder';
 
 interface TileLoad {
@@ -43,6 +46,9 @@ const ARROWS: Readonly<Record<string, readonly [number, number]>> = {
   ArrowUp: [0, -1],
   ArrowDown: [0, 1],
 };
+
+/** Keys that go one level larger or smaller. */
+const STEPS: Readonly<Record<string, number>> = { '+': -1, '=': -1, '-': 1 };
 
 /** Browse's photo grid drawn by Rust (`maple-surfaces`) in one canvas
  * (#6598, behind the Rust grid setting). The page scrolls a tall spacer and
@@ -79,6 +85,10 @@ export class RustGridComponent implements AfterViewInit, OnDestroy {
   private readonly folderColors = computed(() => folderTileColors(this.stage().nativeElement));
 
   private grid: RustGrid | null = null;
+  private pinch: RustGridPinch | null = null;
+  private readonly wholes = new RustGridWholes(this.state);
+  private isZooming = false;
+  private lastFrame = 0;
   private readonly loads = new Map<number, TileLoad>();
   private generation = 0;
   private selected = -1;
@@ -105,6 +115,12 @@ export class RustGridComponent implements AfterViewInit, OnDestroy {
       return;
     }
     this.grid = grid;
+    grid.setZoom(TypedStorage.get<number>(STORAGE_KEYS.RUST_GRID_ZOOM) ?? -1);
+    this.pinch = new RustGridPinch(
+      this.scroller().nativeElement,
+      this.canvas().nativeElement,
+      grid,
+    );
     this.resizer = new ResizeObserver(() => this.resize());
     this.resizer.observe(this.stage().nativeElement);
     this.resize();
@@ -117,6 +133,7 @@ export class RustGridComponent implements AfterViewInit, OnDestroy {
     cancelAnimationFrame(this.frame);
     this.resizer?.disconnect();
     this.dropLoads();
+    this.pinch?.stop();
     this.grid?.free();
     this.grid = null;
   }
@@ -132,6 +149,13 @@ export class RustGridComponent implements AfterViewInit, OnDestroy {
     if (event.key === 'Enter') {
       event.stopPropagation();
       this.open(this.selected, event);
+      return;
+    }
+    const step = event.ctrlKey || event.metaKey ? undefined : STEPS[event.key];
+    if (step !== undefined) {
+      event.preventDefault();
+      event.stopPropagation();
+      this.pinch?.step(step);
       return;
     }
     const move = ARROWS[event.key];
@@ -182,16 +206,38 @@ export class RustGridComponent implements AfterViewInit, OnDestroy {
     this.spacer().nativeElement.style.height = `${this.grid.contentHeight()}px`;
   }
 
-  private readonly tick = (): void => {
+  /** The page goes where the grid put itself: after a pinch, or when photos
+   * above turned out taller or lower. A scroll since the last frame is kept. */
+  private followGrid(grid: RustGrid): void {
+    const scroller = this.scroller().nativeElement;
+    const scrolled = scroller.scrollTop - Math.max(0, this.lastScroll);
+    const target = grid.scroll + scrolled;
+    this.spacer().nativeElement.style.height = `${grid.contentHeight()}px`;
+    scroller.scrollTop = target;
+    this.lastScroll = -1;
+  }
+
+  /** Moves a zoom on, and remembers its level once it rests. */
+  private advance(grid: RustGrid, now: number): void {
+    const wasZooming = this.isZooming;
+    this.isZooming = grid.advance((now - this.lastFrame) / 1000);
+    this.lastFrame = now;
+    if (wasZooming && !this.isZooming) TypedStorage.set(STORAGE_KEYS.RUST_GRID_ZOOM, grid.zoom);
+  }
+
+  private readonly tick = (now: number): void => {
     const grid = this.grid;
     if (!grid) return;
+    if (grid.takeMoved()) this.followGrid(grid);
     const top = this.scroller().nativeElement.scrollTop;
     if (top !== this.lastScroll) {
       this.lastScroll = top;
       grid.setScroll(top);
     }
+    this.advance(grid, now);
     this.startLoads(grid);
     this.failLoads(grid);
+    this.wholes.update(grid, (id) => this.assetAt(id), now);
     try {
       grid.render();
     } catch (error) {
@@ -243,18 +289,22 @@ export class RustGridComponent implements AfterViewInit, OnDestroy {
 
   private async decode(grid: RustGrid, id: number, load: TileLoad, url: string): Promise<void> {
     load.decoding = true;
-    const pixels = await tilePixels(url, grid.cell).catch(() => null);
+    const picture = await tilePixels(url, grid.cell).catch(() => null);
     if (load.generation !== this.generation || this.grid !== grid) return;
-    this.finish(grid, id, pixels);
+    this.finish(grid, id, picture);
   }
 
-  private finish(grid: RustGrid, id: number, pixels: Uint8Array | null): void {
+  private finish(grid: RustGrid, id: number, picture: GridPicture | null): void {
     const load = this.loads.get(id);
     if (!load) return;
     this.loads.delete(id);
     load.unsubscribe();
-    if (pixels) grid.deliver(id, pixels);
-    else grid.fail(id);
+    if (!picture) {
+      grid.fail(id);
+      return;
+    }
+    grid.setAspect(id, picture.aspect);
+    grid.deliver(id, picture.pixels);
   }
 
   private dropLoads(): void {
@@ -263,5 +313,6 @@ export class RustGridComponent implements AfterViewInit, OnDestroy {
       this.state.cancelQueuedThumbnail(load.asset.id);
     }
     this.loads.clear();
+    this.wholes.stopAll();
   }
 }

@@ -197,6 +197,24 @@ export class LibraryCache {
     return unsubscribe;
   }
 
+  /** The edits in each preview published below. They count only while its URL is cached. */
+  private readonly publishedEdits = new Map<AssetId, { url: string; edits: string }>();
+
+  /** The preview just saved with these edits replaces the one from before them,
+   * where one is loaded, loading or shown. */
+  publishPreview(id: AssetId, preview: Blob, edits: string): void {
+    if (!this.previewChannel.isInUse(id)) return;
+    const url = URL.createObjectURL(preview);
+    this.publishedEdits.set(id, { url, edits });
+    this.previewChannel.cacheUrl(id, url);
+  }
+
+  /** Whether the preview is known to show exactly these edits. */
+  previewShows(id: AssetId, edits: string): boolean {
+    const published = this.publishedEdits.get(id);
+    return published?.edits === edits && this.previewChannel.get(id) === published.url;
+  }
+
   // ── Reset ──────────────────────────────────────────────────────────────────
 
   /** Clear all in-memory state. Called on folder switch. */
@@ -222,6 +240,7 @@ export class LibraryCache {
 
     // Preview cache/subscribers: same hard-reset treatment as thumbnails above.
     this.previewChannel.clearAll();
+    this.publishedEdits.clear();
   }
 
   // ── Direct cache primitives (used by fetch / imports) ─────────────────────

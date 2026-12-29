@@ -31,7 +31,7 @@
   </div>
 
   <div
-    class="strip-scroll overflow-y-auto p-1 flex flex-col gap-[3px] max-h-[calc(100dvh-56px)]"
+    class="strip-scroll overflow-y-auto p-1 flex flex-col gap-[3px] max-h-[calc(100dvh-56px-var(--editor-chrome-foot,0px))]"
     #scrollContainer
   >
     @for (asset of state.assetsInSelectedFolder(); track asset.id) {

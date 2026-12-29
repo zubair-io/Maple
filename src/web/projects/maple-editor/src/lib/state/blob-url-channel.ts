@@ -73,6 +73,11 @@ export class BlobUrlChannel<TId extends string> {
     if (subs) for (const cb of subs) cb(url);
   }
 
+  /** Whether `id` is cached, on its way or watched. */
+  isInUse(id: TId): boolean {
+    return this.lru.get(id) !== undefined || this.loadingIds.has(id) || this.hasSubscribers(id);
+  }
+
   /** Cache a resolved URL for `id` and notify its subscribers. On LRU
    * eviction, the evicted id's subscribers are pushed `undefined` so a
    * still-mounted consumer clears its (now-revoked) blob URL. */
@@ -93,7 +98,8 @@ export class BlobUrlChannel<TId extends string> {
     this.loadingIds.add(id);
     void loader(id)
       .then((blob) => {
-        if (blob) this.cacheUrl(id, URL.createObjectURL(blob));
+        // A picture published meanwhile is newer than the one asked for.
+        if (blob && this.lru.get(id) === undefined) this.cacheUrl(id, URL.createObjectURL(blob));
       })
       .catch((err) => {
         console.warn('[state] blob load failed for', id, err);

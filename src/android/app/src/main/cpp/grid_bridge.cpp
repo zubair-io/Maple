@@ -24,6 +24,21 @@ void maple_android_grid_fail(void *, uint32_t);
 void maple_android_grid_reload(void *, uint32_t);
 int32_t maple_android_grid_click(void *, float, float);
 int maple_android_grid_render(void *);
+bool maple_android_grid_pinch_begin(void *, float, float);
+void maple_android_grid_pinch_move(void *, float, float, float, double);
+void maple_android_grid_pinch_end(void *, double);
+bool maple_android_grid_advance(void *, float);
+float maple_android_grid_scroll(void *);
+void maple_android_grid_set_calm(void *, bool);
+float maple_android_grid_zoom(void *);
+void maple_android_grid_set_zoom(void *, float);
+void maple_android_grid_set_aspect(void *, uint32_t, float);
+uint32_t maple_android_grid_whole_side(void *);
+int32_t maple_android_grid_next_whole_request(void *);
+int32_t maple_android_grid_next_whole_dropped(void *);
+void maple_android_grid_wait_whole(void *, uint32_t);
+void maple_android_grid_fail_whole(void *, uint32_t);
+bool maple_android_grid_deliver_whole(void *, uint32_t, uint32_t, uint32_t, const uint8_t *, size_t, bool);
 }
 
 namespace {
@@ -83,6 +98,26 @@ extern "C" JNIEXPORT jboolean JNICALL Java_app_justmaple_aperture_data_NativeBri
 }
 extern "C" JNIEXPORT void JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridFail(JNIEnv *, jobject, jlong handle, jint id) { maple_android_grid_fail(grid(handle)->core, static_cast<uint32_t>(id)); }
 extern "C" JNIEXPORT jint JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridClick(JNIEnv *, jobject, jlong handle, jfloat x, jfloat y) { return maple_android_grid_click(grid(handle)->core, x, y); }
+extern "C" JNIEXPORT jboolean JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridPinchBegin(JNIEnv *, jobject, jlong handle, jfloat x, jfloat y) { return maple_android_grid_pinch_begin(grid(handle)->core, x, y) ? JNI_TRUE : JNI_FALSE; }
+extern "C" JNIEXPORT void JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridPinchMove(JNIEnv *, jobject, jlong handle, jfloat x, jfloat y, jfloat scale, jdouble time) { maple_android_grid_pinch_move(grid(handle)->core, x, y, scale, time); }
+extern "C" JNIEXPORT void JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridPinchEnd(JNIEnv *, jobject, jlong handle, jdouble time) { maple_android_grid_pinch_end(grid(handle)->core, time); }
+extern "C" JNIEXPORT jboolean JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridAdvance(JNIEnv *, jobject, jlong handle, jfloat seconds) { return maple_android_grid_advance(grid(handle)->core, seconds) ? JNI_TRUE : JNI_FALSE; }
+extern "C" JNIEXPORT jfloat JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridScroll(JNIEnv *, jobject, jlong handle) { return maple_android_grid_scroll(grid(handle)->core); }
+extern "C" JNIEXPORT void JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridSetCalm(JNIEnv *, jobject, jlong handle, jboolean calm) { maple_android_grid_set_calm(grid(handle)->core, calm == JNI_TRUE); }
+extern "C" JNIEXPORT jfloat JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridZoom(JNIEnv *, jobject, jlong handle) { return maple_android_grid_zoom(grid(handle)->core); }
+extern "C" JNIEXPORT void JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridSetZoom(JNIEnv *, jobject, jlong handle, jfloat zoom) { maple_android_grid_set_zoom(grid(handle)->core, zoom); }
+extern "C" JNIEXPORT void JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridSetAspect(JNIEnv *, jobject, jlong handle, jint id, jfloat aspect) { maple_android_grid_set_aspect(grid(handle)->core, static_cast<uint32_t>(id), aspect); }
+extern "C" JNIEXPORT jint JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridWholeSide(JNIEnv *, jobject, jlong handle) { return static_cast<jint>(maple_android_grid_whole_side(grid(handle)->core)); }
+extern "C" JNIEXPORT jint JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridNextWholeRequest(JNIEnv *, jobject, jlong handle) { return maple_android_grid_next_whole_request(grid(handle)->core); }
+extern "C" JNIEXPORT jint JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridNextWholeDropped(JNIEnv *, jobject, jlong handle) { return maple_android_grid_next_whole_dropped(grid(handle)->core); }
+extern "C" JNIEXPORT void JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridWaitWhole(JNIEnv *, jobject, jlong handle, jint id) { maple_android_grid_wait_whole(grid(handle)->core, static_cast<uint32_t>(id)); }
+extern "C" JNIEXPORT void JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridFailWhole(JNIEnv *, jobject, jlong handle, jint id) { maple_android_grid_fail_whole(grid(handle)->core, static_cast<uint32_t>(id)); }
+extern "C" JNIEXPORT jboolean JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridDeliverWhole(JNIEnv *env, jobject, jlong handle, jint id, jint width, jint height, jobject pixels, jboolean sharp) {
+    const auto *bytes = static_cast<const uint8_t *>(env->GetDirectBufferAddress(pixels));
+    const jlong length = env->GetDirectBufferCapacity(pixels);
+    if (!bytes || length < 0) { fail(env, "Whole photo pixels must be a direct buffer"); return JNI_FALSE; }
+    return maple_android_grid_deliver_whole(grid(handle)->core, static_cast<uint32_t>(id), static_cast<uint32_t>(width), static_cast<uint32_t>(height), bytes, static_cast<size_t>(length), sharp == JNI_TRUE) ? JNI_TRUE : JNI_FALSE;
+}
 extern "C" JNIEXPORT void JNICALL Java_app_justmaple_aperture_data_NativeBridge_gridRender(JNIEnv *env, jobject, jlong handle) {
     if (maple_android_grid_render(grid(handle)->core) < 0) fail(env, maple_android_error());
 }

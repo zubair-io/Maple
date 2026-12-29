@@ -156,6 +156,15 @@ On a cold Files-backed RAW, Browse and Preview first display an embedded camera 
 
 `MapleApp.installMemoryPressureObserver` responds to macOS memory-pressure events and iOS memory warnings by shrinking `ThumbnailDiskCache`'s in-memory tiers to 25 %, dropping `RenderedPreviewCache`'s memory front entirely (disk untouched — the next read just pays a JPEG decode), and bumping a `MemoryPressureSignal` that `AppShell` fans out to every inactive edit session.
 
+## Rust photo grid
+
+The shared grid (`maple-surfaces`) holds its pictures in GPU memory only, on every platform that draws it. Nothing here is written to disk.
+
+- **Tiles:** a square, 320 px crop of each thumbnail in one atlas, evicted farthest from the viewport first.
+- **Whole photos (#6876):** the largest zoom shows each photo uncropped at the full width. A texture array holds 4 to 11 of them, up to 2048 px on the longest edge and about 84 MB together, for the photos nearest the viewport. A photo's thumbnail stands in until its larger picture is decoded.
+
+A reload (the photo was edited) drops both. A window that goes away cancels the loads and keeps the textures.
+
 ## Web
 
 Caches under `src/web/projects/maple-editor/src/lib/` unless noted.

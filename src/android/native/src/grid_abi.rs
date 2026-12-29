@@ -5,7 +5,7 @@ use crate::guarded;
 use maple_surfaces::layout::Spacing;
 use std::{ffi::c_void, ptr, rc::Rc};
 
-unsafe fn grid<'a>(handle: *mut c_void) -> Result<&'a mut AndroidGrid, String> {
+pub(super) unsafe fn grid<'a>(handle: *mut c_void) -> Result<&'a mut AndroidGrid, String> {
     handle
         .cast::<AndroidGrid>()
         .as_mut()

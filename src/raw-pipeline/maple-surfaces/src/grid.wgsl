@@ -5,11 +5,16 @@ struct Globals {
     placeholder: vec4<f32>,
     failed: vec4<f32>,
     selection: vec4<f32>,
+    background: vec4<f32>,
 }
 
 @group(0) @binding(0) var<uniform> globals: Globals;
 @group(0) @binding(1) var atlas: texture_2d_array<f32>;
 @group(0) @binding(2) var atlas_sampler: sampler;
+@group(0) @binding(3) var wholes: texture_2d_array<f32>;
+
+const WHOLE: u32 = 3u;
+const GROUND: u32 = 4u;
 
 struct Tile {
     @location(0) rect: vec4<f32>,
@@ -18,6 +23,8 @@ struct Tile {
     @location(3) kind: u32,
     @location(4) selected: u32,
     @location(5) radius: f32,
+    // Alpha, opacity and margin: see TileInstance.
+    @location(6) blend: vec3<f32>,
 }
 
 struct Varyings {
@@ -29,6 +36,10 @@ struct Varyings {
     @location(4) @interpolate(flat) kind: u32,
     @location(5) @interpolate(flat) selected: u32,
     @location(6) @interpolate(flat) radius: f32,
+    @location(7) @interpolate(flat) blend: vec3<f32>,
+    @location(8) @interpolate(flat) bounds: vec4<f32>,
+    // Where a pixel that covers several texels looks for them.
+    @location(9) @interpolate(flat) spread: vec2<f32>,
 }
 
 @vertex
@@ -38,7 +49,8 @@ fn vs(@builtin(vertex_index) vertex: u32, tile: Tile) -> Varyings {
         vec2<f32>(0.0, 1.0), vec2<f32>(1.0, 0.0), vec2<f32>(1.0, 1.0),
     );
     let corner = corners[vertex];
-    let pixel = tile.rect.xy + corner * tile.rect.zw;
+    let place = corner * (tile.rect.zw + vec2<f32>(max(tile.blend.z, 0.0)));
+    let pixel = tile.rect.xy + place;
     var out: Varyings;
     out.position = vec4<f32>(
         pixel.x / globals.viewport.x * 2.0 - 1.0,
@@ -46,13 +58,23 @@ fn vs(@builtin(vertex_index) vertex: u32, tile: Tile) -> Varyings {
         0.0,
         1.0,
     );
-    out.local = corner * tile.rect.zw;
+    out.local = place;
     out.size = tile.rect.zw;
-    out.uv = mix(tile.uv.xy, tile.uv.zw, corner);
+    let size = max(tile.rect.zw, vec2<f32>(0.001));
+    out.uv = mix(tile.uv.xy, tile.uv.zw, place / size);
+    out.bounds = tile.uv;
+    var side = f32(textureDimensions(atlas).x);
+    if tile.kind == WHOLE {
+        side = f32(textureDimensions(wholes).x);
+    }
+    let per_pixel = (tile.uv.zw - tile.uv.xy) / size;
+    let texels = max(per_pixel.x, per_pixel.y) * side;
+    out.spread = select(vec2<f32>(0.0), per_pixel * 0.25, texels > 1.3);
     out.layer = tile.layer;
     out.kind = tile.kind;
     out.selected = tile.selected;
     out.radius = tile.radius;
+    out.blend = tile.blend;
     return out;
 }
 
@@ -61,20 +83,48 @@ fn rounded_box(point: vec2<f32>, half: vec2<f32>, radius: f32) -> f32 {
     return length(max(q, vec2<f32>(0.0))) + min(max(q.x, q.y), 0.0) - radius;
 }
 
+fn photo(in: Varyings, offset: vec2<f32>) -> vec3<f32> {
+    let uv = clamp(in.uv + offset, in.bounds.xy, in.bounds.zw);
+    if in.kind == WHOLE {
+        return textureSampleLevel(wholes, atlas_sampler, uv, i32(in.layer), 0.0).rgb;
+    }
+    return textureSampleLevel(atlas, atlas_sampler, uv, i32(in.layer), 0.0).rgb;
+}
+
+// Four looks where the photo is drawn smaller than it is stored, so it does
+// not shimmer while it changes size.
+fn sampled(in: Varyings) -> vec3<f32> {
+    if in.spread.x == 0.0 {
+        return photo(in, vec2<f32>(0.0));
+    }
+    let across = vec2<f32>(in.spread.x, 0.0);
+    let down = vec2<f32>(0.0, in.spread.y);
+    let sum = photo(in, across + down) + photo(in, across - down) + photo(in, down - across)
+        + photo(in, -across - down);
+    return sum * 0.25;
+}
+
 @fragment
 fn fs(in: Varyings) -> @location(0) vec4<f32> {
+    let alpha = in.blend.x;
+    let ground = globals.background.rgb;
+    if in.kind == GROUND {
+        return vec4<f32>(ground * alpha, alpha);
+    }
     let half = in.size * 0.5;
     let distance = rounded_box(in.local - half, half, in.radius);
-    let coverage = clamp(0.5 - distance, 0.0, 1.0);
-    let sampled = textureSampleLevel(atlas, atlas_sampler, in.uv, i32(in.layer), 0.0);
-    var colour = globals.placeholder;
-    if in.kind == 0u {
-        colour = vec4<f32>(sampled.rgb, 1.0);
+    let coverage = clamp(0.5 - distance, 0.0, 1.0) * in.blend.y;
+    var colour = globals.placeholder.rgb;
+    if in.kind == 0u || in.kind == WHOLE {
+        colour = sampled(in);
     } else if in.kind == 2u {
-        colour = globals.failed;
+        colour = globals.failed.rgb;
     }
     if in.selected == 1u && distance > -globals.ring {
-        colour = globals.selection;
+        colour = globals.selection.rgb;
     }
-    return vec4<f32>(colour.rgb * coverage, coverage);
+    if in.blend.z >= 0.0 {
+        return vec4<f32>(mix(ground, colour, coverage) * alpha, alpha);
+    }
+    return vec4<f32>(colour * coverage * alpha, coverage * alpha);
 }

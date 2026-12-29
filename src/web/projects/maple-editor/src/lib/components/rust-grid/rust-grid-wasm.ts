@@ -21,6 +21,34 @@ export interface RustGrid {
   fail(id: number): void;
   click(x: number, y: number): number;
   moveSelection(columns: number, rows: number): number;
+  /** Pinch to zoom (#6876); points are in the canvas's CSS pixels, times in
+   * seconds. The grid ignores `setScroll` between begin and end. */
+  pinchBegin(x: number, y: number): boolean;
+  pinchMove(x: number, y: number, scale: number, time: number): void;
+  pinchEnd(time: number): void;
+  zoomStep(by: number): void;
+  advance(seconds: number): boolean;
+  /** True once after the grid changed its own scroll or height. */
+  takeMoved(): boolean;
+  setCalm(isCalm: boolean): void;
+  /** 0 for whole photos, negative for the grid's own columns, or else a
+   * tile's side. */
+  readonly zoom: number;
+  setZoom(zoom: number): void;
+  readonly columns: number;
+  setAspect(id: number, aspect: number): void;
+  readonly wholeSide: number;
+  nextWholeRequest(): number;
+  nextWholeDropped(): number;
+  waitWhole(id: number): void;
+  deliverWhole(
+    id: number,
+    width: number,
+    height: number,
+    rgba: Uint8Array,
+    isSharp: boolean,
+  ): boolean;
+  failWhole(id: number): void;
   render(): boolean;
   free(): void;
 }

@@ -39,6 +39,23 @@ struct RustGridSpacing: Equatable {
   var radius: CGFloat
 }
 
+/// How far the reader pinched in or out, as `RustGridSurface.zoom` has it, and
+/// where a new level is kept.
+struct RustGridLevel {
+  private static let defaultsKey = "cm.browse.rustGridZoom"
+
+  var zoom: CGFloat
+  var onChange: (CGFloat) -> Void
+
+  /// Browse's own level, the same in every folder.
+  static var remembered: Self {
+    let stored = UserDefaults.standard.object(forKey: defaultsKey) as? Double
+    return Self(zoom: stored.map { CGFloat($0) } ?? RustGridSurface.ownZoom) {
+      UserDefaults.standard.set(Double($0), forKey: defaultsKey)
+    }
+  }
+}
+
 /// A tile the grid selected, and the scroller offset that shows it.
 struct RustGridMove: Equatable {
   var index: Int
@@ -50,6 +67,7 @@ struct RustGridMove: Equatable {
 @MainActor
 final class RustGridFeeder {
   private let loads: RustGridLoads
+  private let wholes: RustGridWholes
   private(set) var grid: RustGridSurface?
   private var folders: [URL] = []
   private var assets: [AssetRef] = []
@@ -75,6 +93,15 @@ final class RustGridFeeder {
   var bottomInset: CGFloat = 0 {
     didSet { if bottomInset != oldValue { grid?.setBottomInset(bottomInset) } }
   }
+  /// The level the reader pinched to, as `RustGridSurface.zoom` has it.
+  private var zoom = RustGridSurface.ownZoom
+  /// Told of the reader's new level once the grid rests there.
+  var onZoom: (CGFloat) -> Void = { _ in }
+  /// Told when the grid moved itself, for the host's scroller to follow.
+  var onMoved: () -> Void = {}
+  private var isZooming = false
+  private var lastTick: CFTimeInterval?
+  private var isAdvancing = false
   private var stats = RustGridTimings()
   /// Whether a scroll has drawn since the last refresh.
   private var hasDrawn = false
@@ -82,11 +109,14 @@ final class RustGridFeeder {
   private var check: Task<Void, Never>?
 
   convenience init(provider: ThumbnailProvider) {
-    self.init(loads: RustGridLoads { await provider.thumbnail(for: $0, initialImage: $1) })
+    self.init(
+      loads: RustGridLoads { await provider.thumbnail(for: $0, initialImage: $1) },
+      wholes: RustGridWholes(provider: provider))
   }
 
-  init(loads: RustGridLoads) {
+  init(loads: RustGridLoads, wholes: RustGridWholes) {
     self.loads = loads
+    self.wholes = wholes
     loads.onTile = { [weak self] in self?.stats.tile($0) }
   }
 
@@ -99,18 +129,22 @@ final class RustGridFeeder {
     if let spacing { apply(spacing) }
     if bottomInset > 0 { grid?.setBottomInset(bottomInset) }
     grid?.setLight(colorScheme == .light)
+    grid?.zoom = zoom
     startOver()
   }
 
   private func startOver() {
     check?.cancel()
     loads.stopAll()
+    wholes.stopAll()
     grid?.setItems(folders: folders.count, photos: assets.count)
     revealPending = true
   }
 
   private func keep(previous: [Int?]) {
     loads.move(previous: previous)
+    // The grid asks again for the whole photos it still wants.
+    wholes.stopAll()
     grid?.keepItems(folders: folders.count, photos: assets.count, previous: previous)
   }
 
@@ -127,9 +161,22 @@ final class RustGridFeeder {
       radius: spacing.radius)
   }
 
+  /// Goes to the level the host remembers, unless the grid is there already.
+  func setLevel(_ level: RustGridLevel) {
+    onZoom = level.onChange
+    setZoom(level.zoom)
+  }
+
+  func setZoom(_ newZoom: CGFloat) {
+    guard newZoom != zoom else { return }
+    zoom = newZoom
+    grid?.zoom = newZoom
+  }
+
   func teardown() {
     check?.cancel()
     loads.stopAll()
+    wholes.stopAll()
     grid = nil
   }
 
@@ -190,6 +237,7 @@ final class RustGridFeeder {
       guard !Task.isCancelled, !changed.isEmpty, let self else { return }
       for index in changed {
         self.loads.stop(index)
+        self.wholes.stop(index)
         self.grid?.reload(index)
       }
     }
@@ -246,20 +294,37 @@ final class RustGridFeeder {
   /// free drawable: a second frame would make the main thread wait for the
   /// next refresh, so what comes later is drawn then.
   func scrolled() {
+    guard !isAdvancing else { return }
     advance(draws: !hasDrawn)
     hasDrawn = true
   }
 
   /// Called once per display refresh; draws unless a scroll already has.
-  func tick() {
+  func tick(at time: CFTimeInterval = CACurrentMediaTime()) {
+    if let grid {
+      let isStillZooming = grid.advance(by: time - (lastTick ?? time))
+      if isZooming, !isStillZooming { reportZoom() }
+      isZooming = isStillZooming
+    }
+    lastTick = time
     advance(draws: !hasDrawn)
     hasDrawn = false
+  }
+
+  private func reportZoom() {
+    guard let grid, grid.zoom != zoom else { return }
+    zoom = grid.zoom
+    onZoom(zoom)
   }
 
   /// Starts every tile the grid wants and draws if anything changed.
   private func advance(draws: Bool) {
     guard let grid else { return }
+    isAdvancing = true
+    defer { isAdvancing = false }
     loads.apply(to: grid)
+    wholes.apply(to: grid)
+    if grid.takeMoved() { onMoved() }
     while let index = grid.nextDropped() { loads.stop(index) }
     while let index = grid.nextRequest() {
       switch item(at: index) {
@@ -271,6 +336,15 @@ final class RustGridFeeder {
       case nil:
         grid.fail(index)
       }
+    }
+    while let index = grid.nextWholeDropped() { wholes.stop(index) }
+    while let index = grid.nextWholeRequest() {
+      guard let asset = asset(at: index) else {
+        grid.failWhole(index)
+        continue
+      }
+      let item = PhotoGridItem(local: asset, source: source, overlays: .init())
+      wholes.start(index, source: item.thumbnailSource, side: grid.wholeSide)
     }
     guard draws else { return }
     let start = CACurrentMediaTime()

@@ -153,12 +153,14 @@ export * from './lib/components/asset-grid/asset-grid.component';
 export * from './lib/components/asset-grid/asset-open-handler';
 export { provideFolderScreen } from './lib/shells/browse-shell/browse-screen';
 export { provideViewerBar } from './lib/shells/preview-shell/preview-screen';
+export * from './lib/shells/host-way-back';
 export * from './lib/components/asset-grid/asset-context-menu';
 export { rememberRustGridChoice } from './lib/components/rust-grid/rust-grid.pref';
 export * from './lib/components/asset-thumb/asset-thumb.component';
 export * from './lib/components/inline-rename-field/inline-rename-field.component';
 export * from './lib/components/drop-zone/drop-zone.component';
 export * from './lib/components/image-canvas/image-canvas.service';
+export * from './lib/components/image-canvas/photo-frame-handoff.service';
 export * from './lib/components/image-canvas/image-canvas.component';
 export * from './lib/components/filmstrip/filmstrip.component';
 

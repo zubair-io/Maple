@@ -16,6 +16,8 @@ use std::{ffi::c_void, ptr::NonNull, rc::Rc};
 
 #[path = "grid_abi.rs"]
 mod abi;
+#[path = "grid_zoom.rs"]
+mod zoom;
 
 const CELL: u32 = 320;
 const MAX_ATLAS_SIDE: u32 = 4096;

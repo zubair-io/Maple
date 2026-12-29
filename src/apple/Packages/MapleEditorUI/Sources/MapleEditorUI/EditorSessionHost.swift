@@ -66,6 +66,8 @@ public struct EditorSessionHost: View {
     self.onSessionInactive = onSessionInactive
   }
 
+  @Environment(\.editorCloser) private var closer
+
   /// Owned for the editor's lifetime so armed-tool / fine-mode survive
   /// re-renders. Rebuilt on `session.asset.id` change.
   @State private var state: EditorState?
@@ -80,8 +82,11 @@ public struct EditorSessionHost: View {
   /// Set together with `state` inside the same `.task` closure so the
   /// two can never disagree.
   @State private var builtAssetID: UUID?
+  @State private var exit = EditorExit()
+  @State private var closing = EditorClose()
 
   public var body: some View {
+    let _ = keepExitCurrent()
     Group {
       // Only render the editor when `state` was built for the
       // currently-selected asset. On a sibling switch this is false
@@ -90,15 +95,13 @@ public struct EditorSessionHost: View {
       if let state, builtAssetID == session.asset.id {
         EditorView(
           state: state,
-          onDismiss: {
-            state.handOffCanvas()
-            onDismiss()
-          },
+          onDismiss: { close(state) },
           onInfo: onInfo,
           filmstripAssets: filmstripAssets,
           onSelectAsset: onSelectAsset,
           filmstripSource: filmstripSource
         )
+        .environment(\.editorIsClosing, closing.isUnderWay)
       } else {
         Color.clear
       }
@@ -110,18 +113,43 @@ public struct EditorSessionHost: View {
     // never sees a state that doesn't match the live session.
     // Built on appear too, so an open from Preview has its first frame
     // (#5764) rather than an empty one before the task runs.
-    .onAppear(perform: buildState)
+    .onAppear {
+      buildState()
+      closer?.editor = exit
+      keepExitCurrent()
+    }
     .task(id: session.asset.id) {
       onSessionActive(session)
       buildState()
     }
     .onDisappear {
       onSessionInactive(session)
+      if closer?.editor === exit { closer?.editor = nil }
+      // It holds this view, and so the photo, until it is let go.
+      exit.close = nil
+      closing.drop()
       // S5 spec risk #4b — flush the debounced sidecar write before
       // tear-down so an undo-then-leave persists the right value.
       let session = self.session
       Task.detached { await session.flushPendingSidecarWrite() }
     }
+  }
+
+  /// Gives `EditorCloser` this render's `state` and `onDismiss`, as the editor's own button has.
+  private func keepExitCurrent() {
+    guard closer?.editor === exit else { return }
+    if let state, builtAssetID == session.asset.id {
+      exit.close = { close(state) }
+    } else {
+      exit.close = nil
+    }
+  }
+
+  /// Every way back to Preview. Preview takes over the picture on the canvas,
+  /// so it is read first: the tools leave at once, the photo stays, and
+  /// `onDismiss` follows, if this editor still shows this photo.
+  private func close(_ state: EditorState) {
+    closing.start(after: { await state.handOffDevelopedCanvas() }, then: onDismiss)
   }
 
   /// `.task(id:)` can fire more than once for the same asset (a re-appear, or
@@ -132,6 +160,7 @@ public struct EditorSessionHost: View {
   /// with no way to zoom out (#3540). One state per asset.
   private func buildState() {
     if let state, state.session === session, builtAssetID == session.asset.id { return }
+    closing.drop()
     state = EditorState(session: session)
     builtAssetID = session.asset.id
   }

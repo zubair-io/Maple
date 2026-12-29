@@ -59,6 +59,8 @@ export const STORAGE_KEYS = {
   CANVAS_COLOR_SPACE: 'cm.canvasColorSpace',
   /** Whether Browse draws the experimental Rust grid (boolean, #6598). */
   RUST_GRID: 'cm.rustGrid',
+  /** How far the reader pinched in or out in the Rust grid (number, #6876). */
+  RUST_GRID_ZOOM: 'cm.rustGridZoom',
 } as const;
 
 export type StorageKey = (typeof STORAGE_KEYS)[keyof typeof STORAGE_KEYS];

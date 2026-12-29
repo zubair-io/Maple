@@ -12,6 +12,7 @@
   struct RustPhotoGrid: NSViewRepresentable {
     let folders: [URL]
     let assets: [AssetRef]
+    var level = RustGridLevel.remembered
     let source: (any ImageSource)?
     let selectedID: AssetRef.ID?
     let provider: ThumbnailProvider
@@ -32,7 +33,8 @@
       view.onOpenFolder = onOpenFolder
       view.showHeader(header, environment: context.environment)
       view.show(
-        folders: folders, photos: assets, source: source, selectedID: selectedID, listing: listing,
+        folders: folders, photos: assets, level: level, source: source, selectedID: selectedID,
+        listing: listing,
         colorScheme: context.environment.colorScheme)
     }
 
@@ -45,8 +47,10 @@
   /// so it only gives the scroller something to scroll. Clicks go to the host.
   private final class RustGridDocumentView: NSView {
     var onMouseDown: (NSEvent) -> Void = { _ in }
+    var onMagnify: (NSEvent) -> Void = { _ in }
     override var isFlipped: Bool { true }
     override func mouseDown(with event: NSEvent) { onMouseDown(event) }
+    override func magnify(with event: NSEvent) { onMagnify(event) }
   }
 
   /// A transparent NSScrollView over the Metal layer supplies the Mac's own
@@ -65,6 +69,8 @@
     var onSelect: (AssetRef) -> Void = { _ in }
     var onOpen: (AssetRef) -> Void = { _ in }
     var onOpenFolder: (URL) -> Void = { _ in }
+    /// How far apart the fingers are on the trackpad against the start.
+    private var pinchScale: CGFloat = 1
 
     init(feeder: RustGridFeeder, place: RustGridPlace) {
       self.feeder = feeder
@@ -78,6 +84,8 @@
       scroller.documentView = document
       scroller.contentView.postsBoundsChangedNotifications = true
       document.onMouseDown = { [weak self] event in self?.mouseDown(with: event) }
+      document.onMagnify = { [weak self] event in self?.magnify(with: event) }
+      feeder.onMoved = { [weak self] in self?.followGrid() }
       addSubview(scroller)
       header.onResize = { [weak self] old in self?.headerResized(from: old) }
       NotificationCenter.default.addObserver(
@@ -130,6 +138,7 @@
       metalLayer.contentsScale = scale
       grid.resize(bounds.size, scale: scale)
       header.setWidth(scroller.contentSize.width)
+      grid.setTopInset(header.layout.height)
       syncScroller()
       if let listing, let rest = place.takeRest(listing: listing) {
         feeder.resume(rest)
@@ -155,7 +164,17 @@
       header.show(view, environment: environment, in: document)
     }
 
+    /// The scroller goes where the grid put itself: after a pinch, or when
+    /// the photos above it turned out taller or lower.
+    private func followGrid() {
+      guard let grid = feeder.grid else { return }
+      let shown = header.layout.height + grid.offset
+      resizeDocument()
+      if abs(shown - offset) > 0.01 { scroll(to: shown) }
+    }
+
     private func headerResized(from old: RustGridHeaderLayout) {
+      feeder.grid?.setTopInset(header.layout.height)
       let kept = old.offset(keeping: offset, newHeight: header.layout.height)
       resizeDocument()
       scroll(to: kept)
@@ -197,10 +216,11 @@
     }
 
     func show(
-      folders: [URL], photos: [AssetRef], source: (any ImageSource)?, selectedID: AssetRef.ID?,
-      listing newListing: UInt64, colorScheme: ColorScheme
+      folders: [URL], photos: [AssetRef], level: RustGridLevel, source: (any ImageSource)?,
+      selectedID: AssetRef.ID?, listing newListing: UInt64, colorScheme: ColorScheme
     ) {
       feeder.colorScheme = colorScheme
+      feeder.setLevel(level)
       scrolled()
       let isNewFolder = listing != nil && listing != newListing
       listing = newListing
@@ -231,8 +251,10 @@
 
     @objc private func tick(_ link: CADisplayLink) {
       if let move = feeder.revealSelection(under: header.layout, at: offset) { follow(move) }
-      feeder.tick()
-      syncScroller()
+      feeder.tick(at: link.targetTimestamp)
+      guard let grid = feeder.grid else { return }
+      if !grid.isZooming { syncScroller() }
+      header.follow(grid, scrollerOffset: offset)
     }
 
     private func follow(_ move: RustGridMove) {
@@ -260,6 +282,32 @@
       }
     }
 
+    override func magnify(with event: NSEvent) {
+      guard let grid = feeder.grid else { return }
+      switch event.phase {
+      case .began:
+        pinchScale = 1
+        grid.setCalm(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        _ = grid.pinchBegin(at: convert(event.locationInWindow, from: nil))
+      case .changed:
+        pinchScale *= max(0.1, 1 + event.magnification)
+        grid.pinchMove(
+          to: convert(event.locationInWindow, from: nil), scale: pinchScale, time: event.timestamp)
+      default:
+        grid.pinchEnd(time: event.timestamp)
+        if grid.takeMoved() { followGrid() }
+      }
+    }
+
+    /// The + and - keys go one level larger or smaller.
+    private func zoomStep(for event: NSEvent) -> Int? {
+      switch event.charactersIgnoringModifiers {
+      case "+", "=": -1
+      case "-": 1
+      default: nil
+      }
+    }
+
     override func keyDown(with event: NSEvent) {
       guard feeder.grid != nil else { return super.keyDown(with: event) }
       let step: (columns: Int, rows: Int)? =
@@ -284,6 +332,11 @@
         feeder.item(at: selected) != nil
       {
         open(selected)
+        return
+      }
+      if let step = zoomStep(for: event), let grid = feeder.grid {
+        grid.setCalm(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
+        grid.zoomStep(step)
         return
       }
       super.keyDown(with: event)

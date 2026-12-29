@@ -26,6 +26,7 @@ canvas {
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
+  touch-action: pan-y;
 
   &:focus-visible {
     outline: 2px solid var(--transit-marker);

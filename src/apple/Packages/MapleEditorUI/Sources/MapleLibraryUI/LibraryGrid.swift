@@ -150,8 +150,11 @@
               foldersReversed: true,
               assets: visibleAssets,
               spacing: RustGridSpacing(
-                columns: columns, gap: LibraryGridZoom.spacing, padding: LibraryGridZoom.spacing,
+                columns: LibraryGridZoom.defaultColumns, gap: LibraryGridZoom.spacing, padding: LibraryGridZoom.spacing,
                 radius: ThumbnailImage.cornerRadius),
+              level: RustGridLevel(zoom: LibraryGridZoom.rustZoom(columns: storedColumns)) {
+                storedColumns = LibraryGridZoom.columns(rustZoom: $0)
+              },
               source: vm.currentSource,
               selectedID: vm.selectedID,
               provider: provider,

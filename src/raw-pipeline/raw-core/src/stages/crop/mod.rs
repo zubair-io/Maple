@@ -65,7 +65,7 @@ use crate::types::Crop;
 /// orthogonal rotation. 0.01° is well below any UI-detectable slop and
 /// above the f32 ULP noise that creeps in when serializing through XMP
 /// (text representation can introduce ~1e-7 error).
-const EXACT_ANGLE_EPS: f32 = 0.01;
+pub const EXACT_ANGLE_EPS: f32 = 0.01;
 
 /// Apply the crop to a packed `[f32; 4]` RGBA buffer (straight alpha; alpha
 /// lane carried through). Returns the new `(width, height, buffer)` triple,

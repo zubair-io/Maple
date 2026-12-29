@@ -38,8 +38,17 @@ final class PreviewStillLoader {
   @ObservationIgnored private var displayTierUnavailable = false
   @ObservationIgnored private var firstPaintFailed = false
   @ObservationIgnored private var preparedKey: String?
-  /// A still the editor handed back: a smaller thumbnail does not replace it.
+  /// The still the editor opened with, handed back: no smaller thumbnail
+  /// replaces it before the page reloads.
   @ObservationIgnored private var handedOffLongEdge = 0
+  /// The edits in the editor's own picture, while that is on screen. A saved
+  /// preview is from before them, or this picture compressed, so none is
+  /// loaded over it; zoomed past it, the page renders the photo. One save
+  /// reloads the page more than once where the photo is on a server.
+  private var editorPictureEdits: AdjustmentModel?
+  private var showsEditorPicture: Bool { editorPictureEdits != nil }
+  /// How often the photo's edits moved on from the editor's picture.
+  private var releasedPictures = 0
 
   init(asset: AssetRef, source: (any ImageSource)?, provider: ThumbnailProvider) {
     self.asset = asset
@@ -52,9 +61,11 @@ final class PreviewStillLoader {
     image.map { CGFloat(max($0.width, $0.height)) } ?? 0
   }
 
-  /// Changes when an editor save re-develops the photo, so the page reloads.
+  /// Changes when an editor save re-develops the photo, or the editor's
+  /// picture no longer shows its edits, so the page reloads.
   var reloadKey: String {
-    DevelopedImageRevision.shared.reloadKey(for: seedKey, source: source)
+    let saved = DevelopedImageRevision.shared.reloadKey(for: seedKey, source: source)
+    return releasedPictures == 0 ? saved : "\(saved):released:\(releasedPictures)"
   }
 
   /// The grid cell's decoded tile is cached under the same key
@@ -68,9 +79,13 @@ final class PreviewStillLoader {
     guard key != preparedKey else { return }
     let isReload = preparedKey != nil
     preparedKey = key
-    guard isReload else { return }
+    if isReload { forgetTiers() }
+  }
+
+  private func forgetTiers() {
     hasDisplayTier = false
-    isDisplayTierSettled = false
+    // Nothing sharper will load over the editor's picture: zoomed past it, render.
+    isDisplayTierSettled = showsEditorPicture
     displayTierUnavailable = false
     firstPaintFailed = false
     handedOffLongEdge = 0
@@ -81,6 +96,7 @@ final class PreviewStillLoader {
   /// on a single-tier source the visible page's own display-tier load is that
   /// same artifact, so it is not fetched twice.
   func loadFirstPaint(displayTierDimension: CGFloat, isVisible: Bool) async {
+    guard !showsEditorPicture else { return }
     let key = await DevelopedImageRevision.shared.decodedKeyAsync(
       for: seedKey, source: source, priority: .interactive)
     if image == nil, !Task.isCancelled, let tile = ThumbnailDecoder.cachedImage(forKey: key) {
@@ -123,7 +139,7 @@ final class PreviewStillLoader {
   /// failure for as long as the calling task runs.
   func loadDisplayTier(maxDimension: CGFloat) async {
     var backoff = PreviewRefinementBackoff()
-    while !Task.isCancelled, !hasDisplayTier, !displayTierUnavailable {
+    while !Task.isCancelled, !hasDisplayTier, !displayTierUnavailable, !showsEditorPicture {
       let started = ContinuousClock.now
       log(.refine, .start, targetPx: maxDimension)
       let outcome = await provider.previewOutcome(for: source, maxDimension: maxDimension)
@@ -154,28 +170,53 @@ final class PreviewStillLoader {
 
   /// The still on screen, for the editor to open with (#5764).
   var handoffStill: CanvasHandoffStill? {
-    image.map { CanvasHandoffStill(image: $0, isDisplayPreview: hasDisplayTier) }
+    image.map {
+      CanvasHandoffStill(
+        image: $0, isDisplayPreview: hasDisplayTier || handedOffLongEdge > 0 || showsEditorPicture,
+        developedFrom: editorPictureEdits)
+    }
   }
 
-  /// The still the editor showed, until this page's own loads land. It may
-  /// predate the edits, so it never stands in for the display tier.
+  /// The editor's own picture replaces what this page showed before the
+  /// edit. A still the editor only opened with fills an empty page, until
+  /// this page's own loads land.
   func showHandedOff(_ still: CanvasHandoffStill) {
-    guard image == nil else { return }
-    show(still.image, isDisplayTier: false)
+    guard image == nil || still.isDeveloped else { return }
+    image = still.image
+    phase = .loaded
     handedOffLongEdge = max(still.image.width, still.image.height)
+    editorPictureEdits = still.developedFrom
+    // Zoomed past it, the photo renders at once.
+    if still.isDeveloped { isDisplayTierSettled = true }
   }
 
-  /// Nothing smaller replaces the display tier once it is shown.
+  /// The editor's picture stands only for the edits it shows. Once the photo
+  /// has others, the page loads again: the save those belong to may already
+  /// have reloaded it, while the picture still kept every load out. The
+  /// picture stays up until something newer lands.
+  func releaseEditorPicture(unlessShowing edits: AdjustmentModel) {
+    guard let shown = editorPictureEdits, shown != edits else { return }
+    editorPictureEdits = nil
+    releasedPictures += 1
+    forgetTiers()
+    // A load from before may still land until the page's loads restart, and
+    // must not count as the new one: `prepare` forgets the tiers once more.
+    preparedKey = preparedKey ?? ""
+  }
+
+  /// No thumbnail replaces the display tier, or a larger still the editor
+  /// handed back. The display tier may be the smaller one, of a tight crop.
   private func show(_ still: CGImage, isDisplayTier: Bool) {
-    guard isDisplayTier || !hasDisplayTier,
-      isDisplayTier || max(still.width, still.height) >= handedOffLongEdge
-    else { return }
-    image = still
-    phase = .loaded
     if isDisplayTier {
       hasDisplayTier = true
       isDisplayTierSettled = true
     }
+    guard !showsEditorPicture,
+      isDisplayTier
+        || (!hasDisplayTier && max(still.width, still.height) >= handedOffLongEdge)
+    else { return }
+    image = still
+    phase = .loaded
   }
 
   private func log(

@@ -2,10 +2,15 @@
 // State belongs to EditorSessionHost or EditorDestination and is never
 // recreated by a resize or rotation.
 
-import MapleRender
 import MapleCanvasUI
+import MapleRender
 import MapleTheme
 import SwiftUI
+
+extension EnvironmentValues {
+  /// Close was asked for: only the photo stays, until Preview takes it over.
+  @Entry public var editorIsClosing = false
+}
 
 /// iPad/Mac measure the offered width, including Split View or an Info
 /// inspector. iPhone keeps its compact control family in both orientations.
@@ -79,10 +84,12 @@ struct EditorSurface: View {
 
   @Environment(\.mapleLayout) private var layout
   @Environment(\.editorArrangement) private var arrangement
+  @Environment(\.editorControlsKeepBottomSafeArea) private var keepsBottomSafeArea
 
   /// Presets sheet / popover.
   @State private var presetsOpen = false
   @Environment(\.editorExportPanel) private var exportPanel
+  @Environment(\.editorIsClosing) private var isClosing
   @State private var presetStore = PresetStore()
 
   /// Export panel (#3403). Owned here, not by the hosts, so the pill's
@@ -130,11 +137,19 @@ struct EditorSurface: View {
         coverFrames: canvasCoverFrames,
         hasFilmstrip: !filmstripAssets.isEmpty
       )
+      #if os(iOS)
+        StatusFade()
+      #endif
 
-      switch arrangement {
-      case .inspector: inspectorChrome
-      case .rail: railChrome
+      ZStack {
+        switch arrangement {
+        case .inspector: inspectorChrome
+        case .rail: railChrome
+        }
       }
+      .opacity(isClosing ? 0 : 1)
+      .allowsHitTesting(!isClosing)
+      .animation(MapleTokens.Motion.chromeHide, value: isClosing)
 
       // Keep per-frame rendering observations inside the status leaf.
       EditorRenderStatus(session: state.session)
@@ -292,7 +307,7 @@ struct EditorSurface: View {
             .coversCanvas()
           }
           .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .ignoresSafeArea(edges: .bottom)
+          .ignoresSafeArea(edges: keepsBottomSafeArea ? [] : .bottom)
         }
       } else {
         EditorControls(

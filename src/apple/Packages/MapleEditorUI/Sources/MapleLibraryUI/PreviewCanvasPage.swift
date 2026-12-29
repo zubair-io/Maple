@@ -14,8 +14,8 @@
 
 import CoreImage
 import MapleCanvasUI
-import MapleTheme
 import MapleLibrary
+import MapleTheme
 import MapleUI
 import SwiftUI
 
@@ -138,10 +138,20 @@ struct PreviewCanvasPage: View {
       isPinching: false)
   }
 
+  /// Every edge on a whole pixel, as the system places the editor's canvas:
+  /// a fraction off, a still with a pixel for each on screen would blur.
   private func stillImage(_ image: CGImage) -> some View {
     Image(decorative: image, scale: 1)
       .resizable()
       .interpolation(.high)
+      .visualEffect { [displayScale] content, geometry in
+        let snap = PixelSnap(
+          of: geometry.frame(in: .global), size: geometry.size, displayScale: displayScale)
+        return
+          content
+          .scaleEffect(x: snap.scale.width, y: snap.scale.height, anchor: .topLeading)
+          .offset(snap.offset)
+      }
   }
 
   // MARK: - The shared canvas
