@@ -1,0 +1,206 @@
+// The editor canvas's side of `PhotoFrameHandoffService`: it opens on the
+// picture and view the viewer was showing, and leaves its own behind on close.
+
+import { computed, effect, signal, type Injector, type Signal } from '@angular/core';
+import type { AssetId } from '../../models/asset';
+import { isIdentityCrop, type Crop } from '../../models/adjustment-model';
+import type { ImageCanvasComponent } from './image-canvas.component';
+import type { ImageCanvasService } from './image-canvas.service';
+import type {
+  PhotoFrame,
+  PhotoFrameHandoffService,
+  PhotoFrameView,
+} from './photo-frame-handoff.service';
+
+/** The longest edge a frame is kept at: every browser can hold a canvas this size. */
+export const MAX_FRAME_LONG_EDGE = 4096;
+
+export interface FramePixels {
+  readonly pixels: ImageBitmap | HTMLCanvasElement;
+  /** A canvas a worker draws into doesn't tell its own size reliably. */
+  readonly width: number;
+  readonly height: number;
+}
+
+/** What the canvas is showing at the moment it closes. */
+export interface ShownFrame {
+  readonly assetId: AssetId;
+  readonly source: FramePixels | null;
+  /** The crop to apply when `source` is the whole photo (the Crop tool is up). */
+  readonly pendingCrop: Crop | null;
+  readonly wrapW: number;
+  readonly wrapH: number;
+}
+
+export interface FrameHandoffHost {
+  readonly canvasSvc: ImageCanvasService;
+  /** The photo's own pixels are up, not a stand-in for them. */
+  readonly ownFrameShown: Signal<boolean>;
+}
+
+function fittedWidth(aspect: number, wrapW: number, wrapH: number): number {
+  return Math.min(wrapW, wrapH * aspect);
+}
+
+/** The editor's zoom and pan, freed of the photo's pixel size. */
+export function viewOf(
+  shown: { canvasW: number; canvasH: number } | null,
+  pan: { x: number; y: number },
+  wrapW: number,
+  wrapH: number,
+): PhotoFrameView {
+  if (!shown?.canvasW || !shown.canvasH) return { zoom: 1, x: 0, y: 0 };
+  const zoom = shown.canvasW / fittedWidth(shown.canvasW / shown.canvasH, wrapW, wrapH);
+  return Math.abs(zoom - 1) < 0.005 ? { zoom: 1, x: 0, y: 0 } : { zoom, x: pan.x, y: pan.y };
+}
+
+/** `pixelScale` (0 = fit) that shows a photo of `extent` at `view`. */
+export function pixelScaleFor(
+  view: PhotoFrameView,
+  extent: { w: number; h: number },
+  wrapW: number,
+  wrapH: number,
+  dpr: number,
+): number {
+  if (view.zoom === 1) return 0;
+  return view.zoom * Math.min(wrapW / extent.w, wrapH / extent.h) * dpr;
+}
+
+/** Some browsers read a canvas a worker draws into as empty instead of failing. */
+function isBlank(canvas: HTMLCanvasElement): boolean {
+  const probe = document.createElement('canvas');
+  probe.width = probe.height = 8;
+  const ctx = probe.getContext('2d');
+  if (!ctx) return true;
+  ctx.drawImage(canvas, 0, 0, 8, 8);
+  return !ctx.getImageData(0, 0, 8, 8).data.some((value, i) => i % 4 === 3 && value > 0);
+}
+
+/** Copies the picture, since the canvas and its GPU session go with the editor. */
+export function snapshotFrame(
+  { pixels, width, height }: FramePixels,
+  crop: Crop | null,
+): HTMLCanvasElement | null {
+  if (!width || !height) return null;
+  const cut = crop && !isIdentityCrop(crop) ? crop : null;
+  const cutW = cut ? (cut.right - cut.left) * width : width;
+  const cutH = cut ? (cut.bottom - cut.top) * height : height;
+  if (!(cutW > 0 && cutH > 0)) return null;
+  const scale = Math.min(1, MAX_FRAME_LONG_EDGE / Math.max(cutW, cutH));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(cutW * scale));
+  canvas.height = Math.max(1, Math.round(cutH * scale));
+  const ctx = canvas.getContext('2d', { colorSpace: 'display-p3' });
+  if (!ctx) return null;
+  try {
+    ctx.imageSmoothingQuality = 'high';
+    ctx.scale(canvas.width / cutW, canvas.height / cutH);
+    if (cut) {
+      // The renderer turns the photo about its own middle, then cuts.
+      ctx.translate(width / 2 - cut.left * width, height / 2 - cut.top * height);
+      ctx.rotate((cut.angle * Math.PI) / 180);
+      ctx.translate(-width / 2, -height / 2);
+    }
+    ctx.drawImage(pixels, 0, 0, width, height);
+    return isBlank(canvas) ? null : canvas;
+  } catch {
+    // A surface that can't be read back: the viewer loads its own preview.
+    return null;
+  }
+}
+
+/** Reads what the canvas shows, before its session and bitmap are let go. */
+export function shownFrameOf(canvas: ImageCanvasComponent): ShownFrame | null {
+  const assetId = canvas.currentAssetId;
+  if (!assetId) return null;
+  return {
+    assetId,
+    source: framePixels(canvas, assetId),
+    pendingCrop: canvas.cropSession.active() ? canvas.state.adjustmentFor(assetId)().crop : null,
+    wrapW: canvas.wrapW(),
+    wrapH: canvas.wrapH(),
+  };
+}
+
+function framePixels(canvas: ImageCanvasComponent, assetId: AssetId): FramePixels | null {
+  const surface = canvas.gpuPresent.surface;
+  const painted = canvas.canvasSvc.paintedAspect();
+  if (surface) return painted && { pixels: surface, width: painted.w, height: painted.h };
+  const bitmap = canvas.imageBitmap();
+  // The camera's own preview has none of the photo's edits.
+  if (!bitmap || canvas.hasProvisionalPreview(assetId)) return null;
+  return { pixels: bitmap, width: bitmap.width, height: bitmap.height };
+}
+
+export class ImageCanvasFrameHandoff {
+  private readonly held = signal<PhotoFrame | null>(null);
+  /** The view to open at, until the photo's real size is known. */
+  readonly openingView = signal<PhotoFrameView | null>(null);
+  /** The viewer's picture, shown until the photo's own pixels are up. */
+  readonly picture = computed(() => this.held()?.image ?? null);
+  private frames: number[] = [];
+
+  constructor(
+    private readonly host: FrameHandoffHost,
+    private readonly service: PhotoFrameHandoffService,
+  ) {}
+
+  wire(injector: Injector): () => void {
+    const ref = effect(
+      () => {
+        if (this.held() && this.host.ownFrameShown()) this.releaseAfterPaint();
+      },
+      { injector },
+    );
+    return () => {
+      ref.destroy();
+      this.drop();
+    };
+  }
+
+  open(assetId: AssetId): void {
+    this.drop();
+    const frame = this.service.claim(assetId, 'viewer');
+    this.held.set(frame);
+    this.openingView.set(frame?.view ?? null);
+    const image = frame?.image;
+    if (!image) return;
+    const [w, h] =
+      image instanceof HTMLImageElement
+        ? [image.naturalWidth, image.naturalHeight]
+        : [image.width, image.height];
+    if (w && h) this.host.canvasSvc.paintedAspect.set({ w, h });
+  }
+
+  close(shown: ShownFrame): void {
+    const { canvasSvc } = this.host;
+    this.service.hand({
+      assetId: shown.assetId,
+      from: 'editor',
+      image: shown.source
+        ? snapshotFrame(shown.source, shown.pendingCrop)
+        : // Closed before its own pixels came up: the viewer gets its picture back.
+          this.picture(),
+      view: shown.pendingCrop
+        ? { zoom: 1, x: 0, y: 0 }
+        : viewOf(canvasSvc.effectivePx(), canvasSvc.pan(), shown.wrapW, shown.wrapH),
+    });
+  }
+
+  /** The GPU frame reaches the screen up to a frame after its session reports it. */
+  private releaseAfterPaint(): void {
+    if (this.frames.length) return;
+    this.frames.push(
+      requestAnimationFrame(() => {
+        this.frames.push(requestAnimationFrame(() => this.drop(false)));
+      }),
+    );
+  }
+
+  private drop(withView = true): void {
+    for (const id of this.frames) cancelAnimationFrame(id);
+    this.frames = [];
+    this.held.set(null);
+    if (withView) this.openingView.set(null);
+  }
+}
