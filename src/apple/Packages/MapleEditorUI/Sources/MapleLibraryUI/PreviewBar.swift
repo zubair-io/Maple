@@ -272,6 +272,7 @@ struct PreviewTopControls: View {
   let onClose: () -> Void
   let onToggleInfo: () -> Void
   @Environment(\.previewShowsInfoButton) private var showsInfoButton
+  @Environment(\.photoShowsClose) private var showsClose
 
   var body: some View {
     #if os(macOS)
@@ -313,9 +314,11 @@ struct PreviewTopControls: View {
         #endif
         .accessibilityAddTraits(isInfoOpen ? .isSelected : [])
       }
-      roundButton(
-        MuiIcon(name: "close", size: .sm), label: "Close", id: "preview-back", action: onClose
-      )
+      if showsClose {
+        roundButton(
+          MuiIcon(name: "close", size: .sm), label: "Close", id: "preview-back", action: onClose
+        )
+      }
     }
   }
 
