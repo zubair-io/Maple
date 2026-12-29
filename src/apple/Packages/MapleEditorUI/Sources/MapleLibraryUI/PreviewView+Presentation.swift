@@ -124,3 +124,17 @@ struct PreviewTopBleed: ViewModifier {
     #endif
   }
 }
+
+/// The room a host keeps free at the foot, for a bar of its own. The Mac's
+/// Info column is a system split view, which doesn't pass it on.
+struct PreviewHostFoot: ViewModifier {
+  let height: CGFloat
+
+  func body(content: Content) -> some View {
+    #if os(macOS)
+      content.safeAreaPadding(.bottom, height)
+    #else
+      content
+    #endif
+  }
+}

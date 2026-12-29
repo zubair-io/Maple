@@ -270,6 +270,7 @@ public struct PreviewView: View {
     .accessibilityIdentifier("preview-view")
     // Before Info so the inspector column keeps its own safe area.
     .modifier(PreviewTopBleed(isPhoneShell: isPhoneShell))
+    .modifier(PreviewHostFoot(height: safeArea.bottom))
     // Info: inspector column (regular) / bottom sheet (compact), mirroring
     // how `AppShellMacLayout` / `DetailPanel` present the editor's own
     // Info inspector.
