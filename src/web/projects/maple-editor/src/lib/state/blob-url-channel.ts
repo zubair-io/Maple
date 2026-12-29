@@ -73,6 +73,11 @@ export class BlobUrlChannel<TId extends string> {
     if (subs) for (const cb of subs) cb(url);
   }
 
+  /** Whether `id` is cached, on its way or watched. */
+  isInUse(id: TId): boolean {
+    return this.lru.get(id) !== undefined || this.loadingIds.has(id) || this.hasSubscribers(id);
+  }
+
   /** Cache a resolved URL for `id` and notify its subscribers. On LRU
    * eviction, the evicted id's subscribers are pushed `undefined` so a
    * still-mounted consumer clears its (now-revoked) blob URL. */

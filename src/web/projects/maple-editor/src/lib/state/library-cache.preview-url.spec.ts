@@ -70,6 +70,28 @@ describe('LibraryCache.subscribePreviewUrl', () => {
     }
   });
 
+  it('keeps the preview just saved when an older one lands with nobody watching', async () => {
+    let load!: (blob: Blob) => void;
+    const previewBlob = vi.fn(() => new Promise<Blob>((resolve) => (load = resolve)));
+    const { svc } = setup({ previewBlob, thumbBlob: vi.fn() });
+    const id = 'lib:2026/a.jpg' as AssetId;
+
+    const originalCreate = URL.createObjectURL;
+    URL.createObjectURL = vi.fn((blob: Blob) => `blob:${blob.size}`) as typeof originalCreate;
+    try {
+      svc.subscribePreviewUrl(id, () => {})();
+      await settle();
+      svc.publishPreview(id, new Blob(['new']), 'exposure 2');
+      load(new Blob(['before the edit']));
+      await settle();
+      const seen: (string | undefined)[] = [];
+      svc.subscribePreviewUrl(id, (url) => seen.push(url))();
+      expect(seen).toEqual(['blob:3']);
+    } finally {
+      URL.createObjectURL = originalCreate;
+    }
+  });
+
   it('shows the preview just saved, also over one that was still loading', async () => {
     let load!: (blob: Blob) => void;
     const previewBlob = vi.fn(() => new Promise<Blob>((resolve) => (load = resolve)));

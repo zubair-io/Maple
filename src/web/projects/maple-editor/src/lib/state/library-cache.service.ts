@@ -201,9 +201,9 @@ export class LibraryCache {
   private readonly publishedEdits = new Map<AssetId, string>();
 
   /** The preview just saved with these edits replaces the one from before them,
-   * where one is loaded or shown. */
+   * where one is loaded, loading or shown. */
   publishPreview(id: AssetId, preview: Blob, edits: string): void {
-    if (!this.previewChannel.get(id) && !this.previewChannel.hasSubscribers(id)) return;
+    if (!this.previewChannel.isInUse(id)) return;
     this.publishedEdits.set(id, edits);
     this.previewChannel.cacheUrl(id, URL.createObjectURL(preview));
   }
