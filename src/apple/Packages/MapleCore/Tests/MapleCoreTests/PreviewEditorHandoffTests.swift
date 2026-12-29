@@ -233,6 +233,10 @@ final class EditorCanvasHandBackTests: XCTestCase {
     session.nativeImageSize = CGSize(width: 6000, height: 4000)
     let state = EditorState(session: session)
     state.zoom.viewportChanged(points: CGSize(width: 402, height: 874), displayScale: 3)
+    // The photo has no file: let its own render fail before staging a good one.
+    _ = await session.latestRenderSchedule?.value
+    await session.renderActor.awaitCurrentRenderIfInFlight()
+    session.renderError = nil
     session.renderedPreview = CIImage(color: .red).cropped(
       to: CGRect(x: 0, y: 0, width: 300, height: 200))
     session.previewIsFullRender = true

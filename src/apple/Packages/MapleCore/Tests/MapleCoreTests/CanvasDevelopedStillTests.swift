@@ -48,6 +48,39 @@ final class CanvasDevelopedStillTests: XCTestCase {
     await driver.closeSession()
   }
 
+  /// The upload stays open when the decode an edit needs fails. It shows the
+  /// photo from before that edit, which Preview would then keep.
+  func testAnUploadFromBeforeAFailedDecodeIsNotHandedOver() async throws {
+    let model = AdjustmentModel()
+    let (session, driver) = try await makeCanvas(of: model, size: full)
+    let current = await session.developedStill()
+    XCTAssertNotNil(current)
+
+    session.model.highlightRecovery = .off
+    session.renderError = nil
+    let stale = await session.developedStill()
+    XCTAssertNil(stale)
+    await driver.closeSession()
+  }
+
+  /// The same without the GPU: the last good render stays up, still marked
+  /// complete, when the next one fails. The photo has no file, so it does.
+  func testARenderFromBeforeAFailedOneIsNotHandedOver() async {
+    let session = EditSession.preview()
+    session.nativeImageSize = full
+    session.renderedPreview = CIImage(color: .red).cropped(to: CGRect(origin: .zero, size: full))
+    session.previewIsFullRender = true
+    let current = await session.developedStill()
+    XCTAssertNotNil(current)
+
+    session.previewSize = CGSize(width: 300, height: 200)
+    session.model.exposure = 1
+    let stale = await session.developedStill()
+    XCTAssertNotNil(session.renderError)
+    XCTAssertTrue(session.previewIsFullRender)
+    XCTAssertNil(stale)
+  }
+
   /// From 100% the canvas has a sharp patch over the photo. It isn't in the
   /// picture handed over: Preview opens at the same place on the same session
   /// and draws that patch itself.
@@ -84,8 +117,14 @@ final class CanvasDevelopedStillTests: XCTestCase {
   ) async throws -> (EditSession, GpuLiveDriver) {
     let session = EditSession.preview(model: model)
     session.nativeImageSize = full
+    session.hasLoadedSidecar = true
     let driver = GpuLiveDriver()
     session.gpuLiveDriver = driver
+    await session.renderActor._testSeedDecodedCache(
+      asset: session.asset,
+      decoded: CIImage(color: .gray).cropped(to: CGRect(origin: .zero, size: full)),
+      rawResolution: full, bakedModel: session.decodeKey(model), profile: model.profile,
+      autoExposure: model.autoExposure)
     let snapshot = await session.renderActor.snapshot(
       forAsset: session.asset, liveModel: session.decodeKey(model))
     let pixels = flat(size)

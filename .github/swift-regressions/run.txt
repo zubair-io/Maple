@@ -35,6 +35,7 @@ PreviewCanvasZoomTests
 PreviewCanvasPagingTests
 PreviewEditorHandoffTests
 EditorCanvasHandBackTests
+CanvasDevelopedStillTests
 EditorFirstFrameTests
 GpuPrescaledExtentTests
 GpuReadbackFreshnessTests
