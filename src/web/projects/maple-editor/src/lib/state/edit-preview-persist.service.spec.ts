@@ -95,6 +95,7 @@ function setup(opts: Setup = {}) {
             })),
             identityFor: vi.fn(async () => ({ size: 3, lastModified: 1234 })),
           },
+          publishPreview: vi.fn(),
           ...opts.cache,
         },
       },
@@ -244,6 +245,9 @@ describe('EditPreviewPersistService — non-RAW persistence (#3048)', () => {
     expect(path).toBe('/lib/2026/a.jpg');
     expect(body.type).toBe('image/avif');
     expect(contentType).toBe('image/avif');
+    // The one on screen from before the edit gives way to it.
+    const edits = TestBed.inject(XmpSerializerService).serialize(defaultAdjustmentModel());
+    expect(TestBed.inject(LibraryCache).publishPreview).toHaveBeenCalledWith('a', body, edits);
   });
 
   it('hosted: non-RAW asset stays gated — the narrowed branch never decodes or writes', async () => {

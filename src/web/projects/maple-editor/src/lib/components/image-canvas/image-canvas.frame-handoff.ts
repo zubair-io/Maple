@@ -42,6 +42,9 @@ export interface ShownFrame {
   readonly source: FramePixels | null;
   /** The crop to apply when `source` is the whole photo (the Crop tool is up). */
   readonly pendingCrop: Crop | null;
+  /** The photo's edits, if `source` shows them all: a render may still be on
+   * its way, or have failed. */
+  readonly edits: string | null;
   readonly wrapW: number;
   readonly wrapH: number;
 }
@@ -158,10 +161,13 @@ function copyFrame(
 export function shownFrameOf(canvas: ImageCanvasComponent): ShownFrame | null {
   const assetId = canvas.currentAssetId;
   if (!assetId) return null;
+  const model = canvas.state.adjustmentFor(assetId)();
+  const showsEdits = canvas.lastRenderedXmp === canvas.serializeForRender(model);
   return {
     assetId,
     source: framePixels(canvas, assetId),
-    pendingCrop: canvas.cropSession.active() ? canvas.state.adjustmentFor(assetId)().crop : null,
+    pendingCrop: canvas.cropSession.active() ? model.crop : null,
+    edits: showsEdits ? canvas.xmpSerializer.serialize(model) : null,
     wrapW: canvas.wrapW(),
     wrapH: canvas.wrapH(),
   };
@@ -245,6 +251,7 @@ export class ImageCanvasFrameHandoff {
         ? snapshotFrame(shown.source, shown.pendingCrop, shownLongEdge)
         : // Closed before its own pixels came up: the viewer gets its picture back.
           this.picture(),
+      edits: shown.source ? shown.edits : this.held()?.edits,
       view: shown.pendingCrop
         ? { zoom: 1, x: 0, y: 0 }
         : viewOf(px, canvasSvc.pan(), shown.wrapW, shown.wrapH),

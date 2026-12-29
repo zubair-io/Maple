@@ -16,13 +16,15 @@ import Foundation
 public struct CanvasHandoffStill {
   public let image: CGImage
   public let isDisplayPreview: Bool
+  /// The edits the editor drew the picture with; `nil` for any other still.
+  public let developedFrom: AdjustmentModel?
   /// The editor's own picture of the photo, with its edits.
-  public let isDeveloped: Bool
+  public var isDeveloped: Bool { developedFrom != nil }
 
-  public init(image: CGImage, isDisplayPreview: Bool, isDeveloped: Bool = false) {
+  public init(image: CGImage, isDisplayPreview: Bool, developedFrom: AdjustmentModel? = nil) {
     self.image = image
     self.isDisplayPreview = isDisplayPreview
-    self.isDeveloped = isDeveloped
+    self.developedFrom = developedFrom
   }
 }
 
@@ -98,7 +100,9 @@ extension EditorState {
     endCropEditing()
     let id = session.asset.id
     let still = seed.image(for: id).map {
-      CanvasHandoffStill(image: $0, isDisplayPreview: seed.hasDisplayPreview(for: id))
+      CanvasHandoffStill(
+        image: $0, isDisplayPreview: seed.hasDisplayPreview(for: id),
+        developedFrom: seed.developedFrom(for: id))
     }
     session.canvasHandoff = zoom.handoff(still: still)
   }

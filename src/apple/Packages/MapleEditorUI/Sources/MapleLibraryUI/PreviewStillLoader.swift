@@ -41,11 +41,14 @@ final class PreviewStillLoader {
   /// The still the editor opened with, handed back: nothing smaller replaces
   /// it before the page reloads.
   @ObservationIgnored private var handedOffLongEdge = 0
-  /// The editor's own picture is on screen, for as long as the page lives. A
-  /// saved preview is from before the edit, or this picture compressed, so
-  /// none is loaded over it; zoomed past it, the page renders the photo. One
-  /// save reloads the page more than once where the photo is on a server.
-  private var showsEditorPicture = false
+  /// The edits in the editor's own picture, while that is on screen. A saved
+  /// preview is from before them, or this picture compressed, so none is
+  /// loaded over it; zoomed past it, the page renders the photo. One save
+  /// reloads the page more than once where the photo is on a server.
+  private var editorPictureEdits: AdjustmentModel?
+  private var showsEditorPicture: Bool { editorPictureEdits != nil }
+  /// How often the photo's edits moved on from the editor's picture.
+  private var releasedPictures = 0
 
   init(asset: AssetRef, source: (any ImageSource)?, provider: ThumbnailProvider) {
     self.asset = asset
@@ -58,9 +61,11 @@ final class PreviewStillLoader {
     image.map { CGFloat(max($0.width, $0.height)) } ?? 0
   }
 
-  /// Changes when an editor save re-develops the photo, so the page reloads.
+  /// Changes when an editor save re-develops the photo, or the editor's
+  /// picture no longer shows its edits, so the page reloads.
   var reloadKey: String {
-    DevelopedImageRevision.shared.reloadKey(for: seedKey, source: source)
+    let saved = DevelopedImageRevision.shared.reloadKey(for: seedKey, source: source)
+    return releasedPictures == 0 ? saved : "\(saved):released:\(releasedPictures)"
   }
 
   /// The grid cell's decoded tile is cached under the same key
@@ -74,7 +79,10 @@ final class PreviewStillLoader {
     guard key != preparedKey else { return }
     let isReload = preparedKey != nil
     preparedKey = key
-    guard isReload else { return }
+    if isReload { forgetTiers() }
+  }
+
+  private func forgetTiers() {
     hasDisplayTier = false
     // Nothing sharper will load over the editor's picture: zoomed past it, render.
     isDisplayTierSettled = showsEditorPicture
@@ -164,7 +172,8 @@ final class PreviewStillLoader {
   var handoffStill: CanvasHandoffStill? {
     image.map {
       CanvasHandoffStill(
-        image: $0, isDisplayPreview: hasDisplayTier || handedOffLongEdge > 0 || showsEditorPicture)
+        image: $0, isDisplayPreview: hasDisplayTier || handedOffLongEdge > 0 || showsEditorPicture,
+        developedFrom: editorPictureEdits)
     }
   }
 
@@ -176,9 +185,21 @@ final class PreviewStillLoader {
     image = still.image
     phase = .loaded
     handedOffLongEdge = max(still.image.width, still.image.height)
-    showsEditorPicture = still.isDeveloped
+    editorPictureEdits = still.developedFrom
     // Zoomed past it, the photo renders at once.
     if still.isDeveloped { isDisplayTierSettled = true }
+  }
+
+  /// The editor's picture stands only for the edits it shows. Once the photo
+  /// has others, the page loads again: the save those belong to may already
+  /// have reloaded it, while the picture still kept every load out. The
+  /// picture stays up until something newer lands.
+  func releaseEditorPicture(unlessShowing edits: AdjustmentModel) {
+    guard let shown = editorPictureEdits, shown != edits else { return }
+    editorPictureEdits = nil
+    releasedPictures += 1
+    preparedKey = reloadKey
+    forgetTiers()
   }
 
   /// Nothing smaller replaces the display tier, or the still the editor

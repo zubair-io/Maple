@@ -196,7 +196,7 @@ describe('ImageCanvasFrameHandoff', () => {
       ),
     };
   }
-  const shown = { assetId: A, pendingCrop: null, wrapW: 400, wrapH: 300 };
+  const shown = { assetId: A, pendingCrop: null, edits: null, wrapW: 400, wrapH: 300 };
 
   it("opens on the viewer's picture, at its shape and view", () => {
     const { service, canvasSvc, handoff } = harness();
@@ -234,6 +234,10 @@ describe('ImageCanvasFrameHandoff', () => {
     const shownFor = (assetId: AssetId) =>
       shownFrameOf({
         currentAssetId: assetId,
+        lastRenderedXmp: 'exposure 2',
+        state: { adjustmentFor: () => () => ({ crop: null }) },
+        serializeForRender: () => 'exposure 2',
+        xmpSerializer: { serialize: () => 'exposure 2' },
         frameHandoff: handoff,
         imageBitmap,
         gpuPresent: { surface: null },
@@ -248,6 +252,7 @@ describe('ImageCanvasFrameHandoff', () => {
     handoff.open(A);
     imageBitmap.set(bitmapOf(20));
     expect(shownFor(A)?.source?.width).toBe(20);
+    expect(shownFor(A)?.edits).toBe('exposure 2');
     expect(shownFor(A)?.source?.detail).toBe(detail);
 
     // B is open but not decoded: A's bitmap is still the one on the canvas.
@@ -260,5 +265,34 @@ describe('ImageCanvasFrameHandoff', () => {
 
     handoff.leave(loading);
     expect(service.claim(B, 'editor')?.image).toBeNull();
+  });
+
+  it('says which edits the picture shows, and none when the last one is not in it', () => {
+    const { service, handoff } = harness();
+    const source = { pixels: picture(10, 10), width: 10, height: 10 };
+    const canvas = {
+      currentAssetId: A,
+      lastRenderedXmp: 'exposure 1',
+      frameHandoff: handoff,
+      gpuPresent: { surface: source.pixels },
+      canvasSvc: { paintedAspect: () => ({ w: 10, h: 10 }) },
+      cropSession: { active: () => false },
+      state: { adjustmentFor: () => () => ({}) },
+      serializeForRender: () => 'exposure 2',
+      xmpSerializer: { serialize: () => 'exposure 2' },
+      wrapW: () => 400,
+      wrapH: () => 300,
+    };
+    // Still on its way, or failed: the canvas shows the edit before it.
+    const shownNow = () => shownFrameOf(canvas as unknown as ImageCanvasComponent);
+    expect(shownNow()?.edits).toBeNull();
+    canvas.lastRenderedXmp = 'exposure 2';
+    expect(shownNow()?.edits).toBe('exposure 2');
+
+    // Closed before anything was drawn, the picture goes back as it came.
+    service.hand(frame({ image: picture(10, 10), edits: 'exposure 1' }));
+    handoff.open(A);
+    handoff.leave({ ...shown, source: null });
+    expect(service.claim(A, 'editor')?.edits).toBe('exposure 1');
   });
 });

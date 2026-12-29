@@ -293,6 +293,13 @@ export class LibraryStateService {
     return this.cache_.subscribePreviewUrl(id, cb);
   }
 
+  /** Whether the preview is known to show exactly these edits (a serialized sidecar). */
+  // A host's own viewer asks this; the one here has no picture to keep.
+  // fallow-ignore-next-line unused-class-member
+  previewShows(id: AssetId, edits: string): boolean {
+    return this.cache_.previewShows(id, edits);
+  }
+
   ensureThumbnailUrl(asset: Asset): void {
     this.cache_.ensureThumbnailUrl(asset, (id) => this.fetch_.updateIndexThumb(id));
   }
