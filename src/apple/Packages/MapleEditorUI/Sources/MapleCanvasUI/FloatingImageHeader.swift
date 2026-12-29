@@ -27,6 +27,8 @@ public struct FloatingImageHeader<Center: View, Trailing: View, Accessory: View>
     self.accessory = accessory
   }
 
+  @Environment(\.photoShowsClose) private var showsClose
+
   private var hasAccessory: Bool { Accessory.self != EmptyView.self }
 
   public var body: some View {
@@ -48,17 +50,19 @@ public struct FloatingImageHeader<Center: View, Trailing: View, Accessory: View>
 
   private var controls: some View {
     HStack(spacing: 12) {
-      Button(action: onBack) {
-        Image(systemName: "chevron.left")
-          .font(.system(size: 22, weight: .medium))
-          .frame(width: 44, height: 44)
-          .contentShape(Circle())
+      if showsClose {
+        Button(action: onBack) {
+          Image(systemName: "chevron.left")
+            .font(.system(size: 22, weight: .medium))
+            .frame(width: 44, height: 44)
+            .contentShape(Circle())
+        }
+        .buttonStyle(.plain)
+        .modifier(PhotoHeaderGlass())
+        .accessibilityLabel("Back")
+        .accessibilityIdentifier("\(identifierPrefix)-back")
+        .fixedSize()
       }
-      .buttonStyle(.plain)
-      .modifier(PhotoHeaderGlass())
-      .accessibilityLabel("Back")
-      .accessibilityIdentifier("\(identifierPrefix)-back")
-      .fixedSize()
 
       center()
         .frame(maxWidth: .infinity)

@@ -2,8 +2,8 @@
 // State belongs to EditorSessionHost or EditorDestination and is never
 // recreated by a resize or rotation.
 
-import MapleRender
 import MapleCanvasUI
+import MapleRender
 import MapleTheme
 import SwiftUI
 
@@ -79,6 +79,7 @@ struct EditorSurface: View {
 
   @Environment(\.mapleLayout) private var layout
   @Environment(\.editorArrangement) private var arrangement
+  @Environment(\.editorControlsKeepBottomSafeArea) private var keepsBottomSafeArea
 
   /// Presets sheet / popover.
   @State private var presetsOpen = false
@@ -292,7 +293,7 @@ struct EditorSurface: View {
             .coversCanvas()
           }
           .frame(maxWidth: .infinity, maxHeight: .infinity)
-          .ignoresSafeArea(edges: .bottom)
+          .ignoresSafeArea(edges: keepsBottomSafeArea ? [] : .bottom)
         }
       } else {
         EditorControls(
