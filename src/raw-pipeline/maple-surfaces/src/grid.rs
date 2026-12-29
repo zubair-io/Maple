@@ -12,9 +12,17 @@ use crate::atlas::Slot;
 use crate::atlas::SlotAllocator;
 use crate::layout::Layout;
 use crate::layout::Spacing;
+use crate::wholes::WholeShape;
+use crate::wholes::Wholes;
 
 #[path = "grid_loading.rs"]
 mod loading;
+#[path = "grid_pinch.rs"]
+mod pinch;
+#[path = "zoom_scene.rs"]
+mod scene;
+#[path = "grid_zoom.rs"]
+mod zooming;
 
 /// Slots kept beyond the wanted tiles. Decodes in flight never exceed it,
 /// and the wanted tiles never exceed the rest, so every delivered tile finds
@@ -24,6 +32,10 @@ pub const SPARE_SLOTS: u32 = 16;
 pub const KIND_IMAGE: u32 = 0;
 pub const KIND_LOADING: u32 = 1;
 pub const KIND_FAILED: u32 = 2;
+/// A photo from the texture of whole photos.
+pub const KIND_WHOLE: u32 = 3;
+/// Nothing but the background, over a layout that is fading out.
+pub const KIND_GROUND: u32 = 4;
 
 /// One tile as the shader reads it. `rect` is x, y, width, height in device
 /// pixels from the viewport's top left.
@@ -37,6 +49,15 @@ pub struct TileInstance {
     pub selected: u32,
     /// Corner radius in device pixels.
     pub radius: f32,
+    /// How opaque the tile's layout is, over the one drawn before it.
+    pub alpha: f32,
+    /// How visible the tile is against the background.
+    pub opacity: f32,
+    /// Device pixels right of and below the tile that are painted in the
+    /// background colour with it, so a layout covers all of what it fades
+    /// over; negative for a tile that leaves what is around it alone.
+    pub margin: f32,
+    pub unused: f32,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -84,6 +105,11 @@ pub struct GridModel {
     failed: HashSet<u32>,
     stats: GridStats,
     dirty: bool,
+    zoom: zooming::Zoom,
+    /// Each photo's width over its height; 0 until the host tells it.
+    aspects: Vec<f32>,
+    wholes: Wholes,
+    moved: bool,
 }
 
 impl GridModel {
@@ -113,6 +139,10 @@ impl GridModel {
             failed: HashSet::new(),
             stats: GridStats::default(),
             dirty: true,
+            zoom: zooming::Zoom::new(),
+            aspects: Vec::new(),
+            wholes: Wholes::new(WholeShape::for_width(1)),
+            moved: false,
         }
     }
 
@@ -126,16 +156,18 @@ impl GridModel {
     pub fn set_items(&mut self, folders: u32, photos: u32) {
         let before = std::mem::replace(self, Self::new(self.shape));
         self.set_from(&before, folders, photos);
+        self.relevel(before.layout.width, before.layout.height);
         self.refresh();
     }
 
     fn set_from(&mut self, before: &Self, folders: u32, photos: u32) {
-        self.layout = before.layout.with_folders(folders);
         self.scale = before.scale;
         self.bottom_inset = before.bottom_inset;
         self.spacing = before.spacing;
         self.folders = folders;
         self.count = folders.saturating_add(photos);
+        self.zoom = before.zoom.restarted();
+        self.wholes = Wholes::new(before.wholes.shape());
     }
 
     #[must_use]
@@ -147,7 +179,7 @@ impl GridModel {
     /// clear of a bar floating over the bottom of the grid.
     pub fn set_bottom_inset(&mut self, inset: f32) {
         self.bottom_inset = inset.max(0.0);
-        self.layout = self.layout.with_bottom_inset(self.bottom_inset);
+        self.layout.bottom_inset = self.bottom_inset;
         self.scroll = self.scroll.clamp(0.0, self.layout.max_scroll(self.count));
         self.dirty = true;
         self.shown_rows = 0..0;
@@ -160,8 +192,16 @@ impl GridModel {
     }
 
     pub fn set_viewport(&mut self, width: f32, height: f32, scale: f32) {
-        self.layout = self.layout_for(width, height);
-        self.scale = scale.max(0.5);
+        let scale = scale.max(0.5);
+        if (width, height, scale) == (self.layout.width, self.layout.height, self.scale) {
+            return;
+        }
+        self.scale = scale;
+        self.relevel(width, height);
+        let whole_shape = WholeShape::for_width(self.device_size().0);
+        if whole_shape != self.wholes.shape() {
+            self.wholes = Wholes::new(whole_shape);
+        }
         self.scroll = self.scroll.clamp(0.0, self.layout.max_scroll(self.count));
         self.shown_rows = 0..0;
         self.refresh();
@@ -171,36 +211,11 @@ impl GridModel {
     /// what the atlas can hold on screen at once.
     pub fn set_spacing(&mut self, spacing: Spacing) {
         self.spacing = spacing;
-        self.layout = self.layout_for(self.layout.width, self.layout.height);
+        self.relevel(self.layout.width, self.layout.height);
         self.scroll = self.scroll.clamp(0.0, self.layout.max_scroll(self.count));
         self.shown_rows = 0..0;
         self.dirty = true;
         self.refresh();
-    }
-
-    fn layout_for(&self, width: f32, height: f32) -> Layout {
-        let pinnable = self.shape.capacity().saturating_sub(SPARE_SLOTS);
-        let with = |columns: Option<u32>| {
-            Layout::with_spacing(
-                width,
-                height,
-                Spacing {
-                    columns,
-                    ..self.spacing
-                },
-            )
-            .with_folders(self.folders)
-            .with_bottom_inset(self.bottom_inset)
-        };
-        let fits = |layout: &Layout| layout.max_visible_with_folders() <= pinnable;
-        match self.spacing.columns {
-            None => with(None),
-            Some(wanted) => (1..=wanted.max(1))
-                .rev()
-                .map(|columns| with(Some(columns)))
-                .find(fits)
-                .unwrap_or_else(|| with(Some(1))),
-        }
     }
 
     /// The viewport size in device pixels.
@@ -227,7 +242,11 @@ impl GridModel {
         self.scroll
     }
 
+    /// Ignored while fingers pinch the grid, which then moves by itself.
     pub fn set_scroll(&mut self, scroll: f32) {
+        if self.zoom.is_pinching() {
+            return;
+        }
         let clamped = scroll.clamp(0.0, self.layout.max_scroll(self.count));
         if clamped != self.scroll {
             self.scroll = clamped;
@@ -245,7 +264,7 @@ impl GridModel {
         } else {
             0.0
         };
-        if finite != self.overscroll {
+        if finite != self.overscroll && !self.zoom.is_pinching() {
             self.overscroll = finite;
             self.dirty = true;
         }
@@ -260,6 +279,10 @@ impl GridModel {
     /// on-screen first, then a page ahead, then a page behind, nearest first.
     /// Both lists are reused, so scrolling allocates nothing.
     fn refresh(&mut self) {
+        if self.zoom.is_pinching() {
+            self.refresh_pinch();
+            return;
+        }
         let shown = self.layout.visible_rows(self.scroll, self.count);
         if shown == self.shown_rows {
             return;
@@ -279,6 +302,17 @@ impl GridModel {
             .take(pinnable);
         self.next_wanted.clear();
         self.next_wanted.extend(wanted);
+        self.take_next_wanted();
+        let shown = self.shown_items();
+        if self.layout.is_whole() && shown.end > self.folders {
+            let middle = (shown.start.max(self.folders) + shown.end - 1) / 2;
+            self.want_wholes(middle - self.folders);
+        } else {
+            self.wholes.want(std::iter::empty());
+        }
+    }
+
+    fn take_next_wanted(&mut self) {
         self.keep = contiguous_span(&self.next_wanted);
         let skipped = self.wanted[self.cursor.min(self.wanted.len())..]
             .iter()
@@ -292,33 +326,17 @@ impl GridModel {
     /// Replaces `tiles` with the tiles on screen, ready for the renderer.
     /// The caller keeps `tiles` between frames, so drawing allocates nothing.
     pub fn fill_instances(&self, tiles: &mut Vec<TileInstance>) {
-        let items = self
-            .layout
-            .items_in_rows(self.shown_rows.clone(), self.count);
         tiles.clear();
-        tiles.extend(items.map(|id| {
-            let (x, y) = self.layout.origin(id, self.count);
-            let (width, height) = self.layout.size(id, self.count);
-            let rect = [
-                x * self.scale,
-                (y - self.scroll - self.overscroll) * self.scale,
-                width * self.scale,
-                height * self.scale,
-            ];
-            let (kind, uv, layer) = match self.slot_of.get(&id) {
-                Some(slot) => (KIND_IMAGE, self.uv(id, *slot), slot.layer),
-                None if self.failed.contains(&id) => (KIND_FAILED, [0.0; 4], 0),
-                None => (KIND_LOADING, [0.0; 4], 0),
-            };
-            TileInstance {
-                rect,
-                uv,
-                layer,
-                kind,
-                selected: u32::from(self.selection == Some(id)),
-                radius: self.radius(id) * self.scale,
-            }
-        }));
+        if self.is_zooming() {
+            self.fill_zoom(tiles);
+            return;
+        }
+        for id in self
+            .layout
+            .items_in_rows(self.shown_rows.clone(), self.count)
+        {
+            self.push_at_rest(tiles, id, self.scroll + self.overscroll);
+        }
     }
 
     fn radius(&self, id: u32) -> f32 {
@@ -342,6 +360,9 @@ impl GridModel {
 
     /// Selects the tile under a viewport point (logical pixels).
     pub fn click(&mut self, x: f32, y: f32) -> Option<u32> {
+        if self.zoom.is_pinching() {
+            return None;
+        }
         let hit = self
             .layout
             .hit(x, y + self.scroll + self.overscroll, self.count);
@@ -393,6 +414,12 @@ impl GridModel {
         std::mem::take(&mut self.dirty)
     }
 
+    /// The square whole photos have to fit in, and how many are kept.
+    #[must_use]
+    pub fn whole_shape(&self) -> WholeShape {
+        self.wholes.shape()
+    }
+
     #[must_use]
     pub fn stats(&self) -> GridStats {
         GridStats {
@@ -425,3 +452,6 @@ fn contiguous_span(ids: &[u32]) -> Range<u32> {
 #[cfg(test)]
 #[path = "grid_tests.rs"]
 mod tests;
+#[cfg(test)]
+#[path = "grid_zoom_tests.rs"]
+mod zoom_tests;

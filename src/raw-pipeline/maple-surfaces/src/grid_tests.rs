@@ -173,7 +173,7 @@ fn folder_tiles_sample_only_the_top_of_their_cell() {
 #[test]
 fn atlas_holds_a_screen_of_folders() {
     let layout = crate::layout::Layout::new(1200.0, 800.0);
-    assert!(slots_needed(1200.0, 800.0) >= layout.with_folders(1).max_visible() + SPARE_SLOTS);
+    assert!(slots_needed(1200.0, 800.0) >= layout.max_visible_with_folders() + SPARE_SLOTS);
 }
 
 #[test]

@@ -6,6 +6,7 @@ use std::collections::HashSet;
 use super::GridModel;
 use super::SPARE_SLOTS;
 use crate::atlas::Slot;
+use crate::wholes::Whole;
 
 impl GridModel {
     /// Lists the items anew where the reader is. `previous` holds, for each
@@ -13,7 +14,13 @@ impl GridModel {
     /// an item that was there keeps its tile, its load and the selection.
     pub fn keep_items(&mut self, folders: u32, photos: u32, previous: &[i32]) {
         let mut before = std::mem::replace(self, Self::new(self.shape));
+        let was_zooming = before.is_zooming();
         self.set_from(&before, folders, photos);
+        self.aspects = self.moved_aspects(&before, previous);
+        self.relevel(before.layout.width, before.layout.height);
+        if self.layout.columns == before.layout.columns {
+            self.layout.skip = before.layout.skip;
+        }
         let moved: HashMap<u32, u32> = previous
             .iter()
             .zip(0..self.count)
@@ -36,11 +43,35 @@ impl GridModel {
                 None => self.slots.give_back(slot),
             }
         }
+        let pinched = moved
+            .get(&(before.folders + before.zoom.photo))
+            .and_then(|id| id.checked_sub(self.folders));
+        if let (true, Some(photo)) = (was_zooming, pinched) {
+            self.zoom = before.zoom;
+            self.zoom.photo = photo;
+        }
+        self.wholes = before.wholes.moved(&moved);
         self.stats = before.stats;
         self.scroll = before.scroll.clamp(0.0, self.layout.max_scroll(self.count));
         self.overscroll = before.overscroll;
         self.shown_rows = 0..0;
         self.refresh();
+    }
+
+    fn moved_aspects(&self, before: &Self, previous: &[i32]) -> Vec<f32> {
+        let known = |old: i32| {
+            let photo = u32::try_from(old).ok()?.checked_sub(before.folders)?;
+            before.aspects.get(photo as usize).copied()
+        };
+        (self.folders..self.count)
+            .map(|id| {
+                previous
+                    .get(id as usize)
+                    .copied()
+                    .and_then(known)
+                    .unwrap_or(0.0)
+            })
+            .collect()
     }
 
     pub(super) fn needs_load(&self, id: u32) -> bool {
@@ -122,6 +153,7 @@ impl GridModel {
         self.in_flight.clear();
         self.waiting.clear();
         self.cursor = 0;
+        self.wholes.cancel_requests();
     }
 
     /// The pixels for `id` changed (its photo was edited); it is loaded again.
@@ -133,6 +165,7 @@ impl GridModel {
         self.failed.remove(&id);
         self.in_flight.remove(&id);
         self.waiting.remove(&id);
+        self.wholes.forget(id);
         self.cursor = 0;
         self.dirty = true;
     }
@@ -175,7 +208,7 @@ impl GridModel {
             None => self.slots.take().or_else(|| self.evict_one())?,
         };
         self.slot_of.insert(id, slot);
-        if self.shown_items().contains(&id) {
+        if self.is_zooming() || self.shown_items().contains(&id) {
             self.dirty = true;
         }
         Some(slot)
@@ -189,5 +222,36 @@ impl GridModel {
         if id < self.count && self.failed.insert(id) {
             self.dirty = true;
         }
+    }
+
+    /// The next photo to load whole and large, for the biggest zoom. Handled
+    /// like [`Self::next_request`], and reported to [`Self::deliver_whole`]
+    /// or [`Self::fail_whole`].
+    pub fn next_whole_request(&mut self) -> Option<u32> {
+        self.wholes.next_request()
+    }
+
+    /// A whole photo nobody waits for any more; its load can stop.
+    pub fn next_whole_dropped(&mut self) -> Option<u32> {
+        self.wholes.next_dropped()
+    }
+
+    /// A whole photo of `width` × `height` pixels arrived, or a quick stand-in
+    /// for it while its load goes on. Returns where to upload it, or `None`
+    /// when it is not needed or larger than [`Self::whole_shape`].
+    pub fn deliver_whole(
+        &mut self,
+        id: u32,
+        width: u32,
+        height: u32,
+        is_sharp: bool,
+    ) -> Option<Whole> {
+        let whole = self.wholes.deliver(id, width, height, is_sharp)?;
+        self.dirty = true;
+        Some(whole)
+    }
+
+    pub fn fail_whole(&mut self, id: u32) {
+        self.wholes.fail(id);
     }
 }
