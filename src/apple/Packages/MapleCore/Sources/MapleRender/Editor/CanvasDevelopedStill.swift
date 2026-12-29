@@ -36,9 +36,10 @@ extension EditSession {
     // An edit or a crop just applied may still be on its way to the canvas.
     _ = await latestRenderSchedule?.value
     await renderActor.awaitCurrentRenderIfInFlight()
-    guard model == wanted, !isFullQualityDecoding, !wanted.awaitsImportedAutoPair else {
-      return nil
-    }
+    // A render that failed leaves the picture from before the edit up.
+    guard model == wanted, renderError == nil, !isFullQualityDecoding,
+      !wanted.awaitsImportedAutoPair
+    else { return nil }
     if gpuFramePresented, !gpuPresentFailed { return await gpuStill(of: wanted) }
     guard previewIsFullRender, let preview = renderedPreview else { return nil }
     return await Task.detached(priority: .userInitiated) { Self.raster(preview) }.value
@@ -54,9 +55,13 @@ extension EditSession {
     // the ones switched off left out.
     let shown = await renderModel(
       remappedThrough: .cropToFullFrame(wanted.crop, nativeSize: nativeImageSize))
-    guard model == wanted, driver.isOpen(coveringWidth: 1, height: 1, identity: identity) else {
-      return nil
-    }
+    // The upload outlives a decode that failed: only one made for this model
+    // shows its edits (as `refreshThumbnailFromCurrentGpuFrame` checks too).
+    guard model == wanted, snapshot.image != nil, snapshot.isFresh,
+      !isRaw
+        || (snapshot.profile == wanted.profile && snapshot.autoExposure == wanted.autoExposure),
+      driver.isOpen(coveringWidth: 1, height: 1, identity: identity)
+    else { return nil }
     guard let live = driver.session, let size = driver.sessionDims else { return nil }
     let revision = driver.sessionRevision
     // The canvas's own colors: the driver's sRGB readback would clip vivid ones.

@@ -107,15 +107,31 @@ export function snapshotFrame(
   );
 }
 
+/** The patch has the photo's own pixels: at the size of the smaller picture
+ * beneath it, it would go soft. */
+function frameSize({ width, height, detail }: FramePixels): { width: number; height: number } {
+  return detail ? { width: detail.nativeW, height: detail.nativeH } : { width, height };
+}
+
+/** Draws the picture, then the sharp patch over it, into a `width` by `height` space. */
+function drawFrame(
+  ctx: CanvasRenderingContext2D,
+  { pixels, detail }: FramePixels,
+  width: number,
+  height: number,
+): void {
+  ctx.drawImage(pixels, 0, 0, width, height);
+  if (!detail) return;
+  const { rect } = detail;
+  ctx.drawImage(detail.bitmap, rect.x, rect.y, rect.width, rect.height);
+}
+
 function copyFrame(
-  { pixels, detail, ...size }: FramePixels,
+  source: FramePixels,
   crop: Crop | null,
   maxLongEdge: number,
 ): HTMLCanvasElement | null {
-  // The patch has the photo's own pixels: at the size of the smaller picture
-  // beneath it, it would go soft.
-  const width = detail?.nativeW ?? size.width;
-  const height = detail?.nativeH ?? size.height;
+  const { width, height } = frameSize(source);
   if (!width || !height) return null;
   const cut = cropCut(crop, width, height);
   const scale = Math.min(1, maxLongEdge / Math.max(cut.width, cut.height));
@@ -130,11 +146,7 @@ function copyFrame(
     ctx.translate(cut.lands.x, cut.lands.y);
     ctx.rotate((cut.angle * Math.PI) / 180);
     ctx.translate(-cut.pivot.x, -cut.pivot.y);
-    ctx.drawImage(pixels, 0, 0, width, height);
-    if (detail) {
-      const { x, y, width: w, height: h } = detail.rect;
-      ctx.drawImage(detail.bitmap, x, y, w, h);
-    }
+    drawFrame(ctx, source, width, height);
     return isBlank(canvas) ? null : canvas;
   } catch {
     // A surface that can't be read back: the viewer loads its own preview.
