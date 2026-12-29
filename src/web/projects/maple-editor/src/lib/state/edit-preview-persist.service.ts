@@ -301,6 +301,8 @@ export class EditPreviewPersistService {
     await firstValueFrom(
       this.serverPersistence.writePreview(absPath, preview, avif ? 'image/avif' : 'image/jpeg'),
     );
+    // An edit made during the write has its own preview coming.
+    if (this.isDestroyed || !current()) return;
     this.cache.publishPreview(id, preview, renderedXmp);
   }
 
@@ -350,6 +352,7 @@ export class EditPreviewPersistService {
       target.sourceBefore,
       await hostedSidecarFingerprint(xml),
     );
+    if (this.isDestroyed || !current()) return;
     this.cache.publishPreview(id, blob, renderedXmp);
   }
 

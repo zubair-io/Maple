@@ -535,6 +535,28 @@ describe('EditPreviewPersistService — failure isolation', () => {
   });
 });
 
+describe('an edit made while the preview is written', () => {
+  for (const backend of ['hosted', 'self-hosted'])
+    it(`${backend}: the older picture is saved, but not put back on screen`, async () => {
+      let model = defaultAdjustmentModel();
+      const folder = { write: true };
+      const edit = () => (model = { ...model, exposure: 1 });
+      const putPreview = vi.fn(() => (edit(), of(undefined)));
+      const writePreview = vi.fn(async () => void edit());
+      convertToBlobImpl = async ({ type }) => new Blob(['x'], { type });
+      const svc = setup({
+        store: { backend, currentFolder: () => folder, adjustmentFor: () => () => model },
+        api: { putPreview },
+        mapleCache: { writePreview },
+      });
+      svc.schedule('lib:2026/a.dng');
+      await vi.advanceTimersByTimeAsync(PAST_DEBOUNCE_MS);
+      await svc.whenIdle();
+      expect(backend === 'hosted' ? writePreview : putPreview).toHaveBeenCalledTimes(1);
+      expect(TestBed.inject(LibraryCache).publishPreview).not.toHaveBeenCalled();
+    });
+});
+
 describe('selected variants never replace the canonical primary preview (#4063)', () => {
   for (const backend of ['hosted', 'self-hosted']) {
     for (const changeAt of ['before-decode', 'during-decode', 'during-encode']) {
