@@ -175,17 +175,11 @@ public struct CanvasZoomHost<CanvasLeaf: View, Fallback: View>: View {
           canvasLeaf()
             .frame(width: frame.width, height: frame.height)
             .modifier(CanvasSettleTransform(controller: controller))
-          // #2288 — 0×0 marker carrying the photo's rect as text; see imageRectAccessibilityValue's doc.
           // The rect the photo rests at: the body is not redrawn per settle frame.
           let shown = controller.settledGeometry
-          Color.clear.frame(width: 0, height: 0)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Editor canvas image rect")
-            .accessibilityIdentifier("canvas-image-rect")
-            .accessibilityValue(
-              FullImageViewVM.imageRectAccessibilityValue(
-                containerSize: geo.size, imageSize: shown?.displayFrame ?? frame,
-                panOffset: shown?.panOffset ?? controller.panOffset))
+          CanvasImageRectMarker(
+            containerSize: geo.size, imageSize: shown?.displayFrame ?? frame,
+            panOffset: shown?.panOffset ?? controller.panOffset)
         } else if controller.isChromeMeasured {
           fallback()
         }
