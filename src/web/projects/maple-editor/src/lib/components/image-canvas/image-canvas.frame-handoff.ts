@@ -10,7 +10,8 @@ import {
   type Signal,
 } from '@angular/core';
 import type { AssetId } from '../../models/asset';
-import { isIdentityCrop, type Crop } from '../../models/adjustment-model';
+import type { Crop } from '../../models/adjustment-model';
+import { cropCut } from './image-canvas.crop-cut';
 import type { ImageCanvasComponent } from './image-canvas.component';
 import type { ImageCanvasService } from './image-canvas.service';
 import type {
@@ -89,25 +90,19 @@ export function snapshotFrame(
   crop: Crop | null,
 ): HTMLCanvasElement | null {
   if (!width || !height) return null;
-  const cut = crop && !isIdentityCrop(crop) ? crop : null;
-  const cutW = cut ? (cut.right - cut.left) * width : width;
-  const cutH = cut ? (cut.bottom - cut.top) * height : height;
-  if (!(cutW > 0 && cutH > 0)) return null;
-  const scale = Math.min(1, MAX_FRAME_LONG_EDGE / Math.max(cutW, cutH));
+  const cut = cropCut(crop, width, height);
+  const scale = Math.min(1, MAX_FRAME_LONG_EDGE / Math.max(cut.width, cut.height));
   const canvas = document.createElement('canvas');
-  canvas.width = Math.max(1, Math.round(cutW * scale));
-  canvas.height = Math.max(1, Math.round(cutH * scale));
+  canvas.width = Math.max(1, Math.round(cut.width * scale));
+  canvas.height = Math.max(1, Math.round(cut.height * scale));
   const ctx = canvas.getContext('2d', { colorSpace: 'display-p3' });
   if (!ctx) return null;
   try {
     ctx.imageSmoothingQuality = 'high';
-    ctx.scale(canvas.width / cutW, canvas.height / cutH);
-    if (cut) {
-      // The renderer turns the photo about its own middle, then cuts.
-      ctx.translate(width / 2 - cut.left * width, height / 2 - cut.top * height);
-      ctx.rotate((cut.angle * Math.PI) / 180);
-      ctx.translate(-width / 2, -height / 2);
-    }
+    ctx.scale(canvas.width / cut.width, canvas.height / cut.height);
+    ctx.translate(cut.lands.x, cut.lands.y);
+    ctx.rotate((cut.angle * Math.PI) / 180);
+    ctx.translate(-cut.pivot.x, -cut.pivot.y);
     ctx.drawImage(pixels, 0, 0, width, height);
     return isBlank(canvas) ? null : canvas;
   } catch {
