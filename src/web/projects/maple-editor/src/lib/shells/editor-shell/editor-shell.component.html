@@ -90,9 +90,11 @@
 
   <!-- ── Chrome layers (float above canvas) ──────────────────────────── -->
 
-  <!-- Chrome opacity wrapper — transitions on recede/scrub -->
+  <!-- Chrome opacity wrapper — transitions on recede/scrub. A host with a bar over
+       the foot of the window sets `--editor-chrome-foot` to its height: the tools
+       end above it, and the canvas keeps the whole window. -->
   <div
-    class="pointer-events-none absolute inset-0 z-10 transition-opacity [transition-duration:var(--pro-motion-recede)]"
+    class="pointer-events-none absolute inset-x-0 top-0 bottom-[var(--editor-chrome-foot,0px)] z-10 transition-opacity [transition-duration:var(--pro-motion-recede)]"
     [class]="chromeLayerOpacityClass()"
   >
     @if (sidecarLoadError(); as error) {
