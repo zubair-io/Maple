@@ -38,8 +38,10 @@ final class PreviewStillLoader {
   @ObservationIgnored private var displayTierUnavailable = false
   @ObservationIgnored private var firstPaintFailed = false
   @ObservationIgnored private var preparedKey: String?
-  /// A still the editor handed back: nothing smaller replaces it.
+  /// A still the editor handed back: nothing smaller replaces it, and its own
+  /// picture only gives way to a larger one. Saved, it is the same, compressed.
   @ObservationIgnored private var handedOffLongEdge = 0
+  @ObservationIgnored private var handedOffIsDeveloped = false
   /// The editor's own picture is on screen. The preview on disk may predate
   /// its edits, so none replaces it before the editor's save reloads the page.
   private var awaitsEditorSave = false
@@ -172,6 +174,7 @@ final class PreviewStillLoader {
     phase = .loaded
     handedOffLongEdge = max(still.image.width, still.image.height)
     awaitsEditorSave = still.isDeveloped
+    handedOffIsDeveloped = still.isDeveloped
     // Zoomed past it, the photo renders at once.
     if still.isDeveloped { isDisplayTierSettled = true }
   }
@@ -183,7 +186,8 @@ final class PreviewStillLoader {
       hasDisplayTier = true
       isDisplayTierSettled = true
     }
-    guard !awaitsEditorSave, max(still.width, still.height) >= handedOffLongEdge,
+    let needed = handedOffLongEdge + (handedOffLongEdge > 0 && handedOffIsDeveloped ? 1 : 0)
+    guard !awaitsEditorSave, max(still.width, still.height) >= needed,
       isDisplayTier || !hasDisplayTier
     else { return }
     image = still
