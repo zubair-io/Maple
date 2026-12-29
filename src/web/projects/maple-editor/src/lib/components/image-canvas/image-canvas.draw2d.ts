@@ -119,6 +119,9 @@ export function computeRefineTargetLongEdge(args: {
   return t > args.paintedLongEdge ? t : null;
 }
 
+/** The photo's own bitmap, or the picture the viewer handed over until it lands. */
+export type PaintedPixels = ImageBitmap | HTMLCanvasElement | HTMLImageElement;
+
 /** Inputs for `drawCanvas2d`, gathered from the component's signals. */
 export interface Draw2dInputs {
   /** Wrap (viewport) size in CSS px — the backing store is this × dpr. */
@@ -130,7 +133,7 @@ export interface Draw2dInputs {
   /** Pan offset in CSS px, applied inside the draw transform. */
   pan: { x: number; y: number };
   /** Decoded pixels; `null` falls back to the gradient placeholder. */
-  bitmap: ImageBitmap | null;
+  bitmap: PaintedPixels | null;
   detail?: DetailOverlay | null;
   before?: ImageBitmap | null;
   overlayOnly?: boolean;
@@ -285,7 +288,7 @@ function drawClipped(
 
 function drawBitmap(
   ctx: CanvasRenderingContext2D,
-  bitmap: ImageBitmap,
+  bitmap: PaintedPixels,
   bounds: { dx: number; dy: number; dw: number; dh: number; bw: number; bh: number },
   split: number | null,
   detail: DetailOverlay | null | undefined,
