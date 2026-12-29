@@ -184,7 +184,7 @@ describe('ImageCanvasFrameHandoff', () => {
     const image = picture(10, 10);
     service.hand(frame({ image }));
     handoff.open(A);
-    handoff.close({ ...shown, source: null });
+    handoff.leave({ ...shown, source: null });
     expect(service.claim(A, 'editor')?.image).toBe(image);
   });
 });

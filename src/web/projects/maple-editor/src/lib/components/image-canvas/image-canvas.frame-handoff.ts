@@ -1,7 +1,14 @@
 // The editor canvas's side of `PhotoFrameHandoffService`: it opens on the
 // picture and view the viewer was showing, and leaves its own behind on close.
 
-import { computed, effect, signal, type Injector, type Signal } from '@angular/core';
+import {
+  computed,
+  effect,
+  signal,
+  type EffectRef,
+  type Injector,
+  type Signal,
+} from '@angular/core';
 import type { AssetId } from '../../models/asset';
 import { isIdentityCrop, type Crop } from '../../models/adjustment-model';
 import type { ImageCanvasComponent } from './image-canvas.component';
@@ -139,23 +146,27 @@ export class ImageCanvasFrameHandoff {
   /** The viewer's picture, shown until the photo's own pixels are up. */
   readonly picture = computed(() => this.held()?.image ?? null);
   private frames: number[] = [];
+  private release?: EffectRef;
 
   constructor(
     private readonly host: FrameHandoffHost,
     private readonly service: PhotoFrameHandoffService,
   ) {}
 
-  wire(injector: Injector): () => void {
-    const ref = effect(
+  wire(injector: Injector): void {
+    this.release = effect(
       () => {
         if (this.held() && this.host.ownFrameShown()) this.releaseAfterPaint();
       },
       { injector },
     );
-    return () => {
-      ref.destroy();
-      this.drop();
-    };
+  }
+
+  /** Hands the viewer what was shown, and lets go of the picture. */
+  leave(shown: ShownFrame | null): void {
+    if (shown) this.close(shown);
+    this.release?.destroy();
+    this.drop();
   }
 
   open(assetId: AssetId): void {
@@ -172,7 +183,7 @@ export class ImageCanvasFrameHandoff {
     if (w && h) this.host.canvasSvc.paintedAspect.set({ w, h });
   }
 
-  close(shown: ShownFrame): void {
+  private close(shown: ShownFrame): void {
     const { canvasSvc } = this.host;
     this.service.hand({
       assetId: shown.assetId,
