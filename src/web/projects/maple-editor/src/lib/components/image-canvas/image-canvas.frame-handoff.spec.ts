@@ -7,6 +7,7 @@ import { computeEffectivePx } from './image-canvas.draw2d';
 import {
   ImageCanvasFrameHandoff,
   MAX_FRAME_LONG_EDGE,
+  MAX_ZOOMED_FRAME_LONG_EDGE,
   pixelScaleFor,
   shownFrameOf,
   snapshotFrame,
@@ -121,6 +122,14 @@ describe('snapshotFrame', () => {
     const copy = snapshotFrame({ pixels: picture(1, 1), width: 12000, height: 8000 }, null);
     expect(copy?.width).toBe(MAX_FRAME_LONG_EDGE);
     expect(copy?.height).toBe(Math.round((MAX_FRAME_LONG_EDGE * 2) / 3));
+  });
+
+  it('keeps every pixel a zoomed photo shows, up to a larger limit', () => {
+    const source = { pixels: picture(1, 1), width: 12000, height: 8000 };
+    expect(snapshotFrame(source, null, 6000)?.width).toBe(6000);
+    expect(snapshotFrame(source, null, 2560)?.width).toBe(MAX_FRAME_LONG_EDGE);
+    expect(snapshotFrame(source, null, 48000)?.width).toBe(MAX_ZOOMED_FRAME_LONG_EDGE);
+    expect(snapshotFrame({ ...source, width: 5000, height: 4000 }, null, 6000)?.width).toBe(5000);
   });
 
   it('applies the crop when the Crop tool was showing the whole photo', () => {

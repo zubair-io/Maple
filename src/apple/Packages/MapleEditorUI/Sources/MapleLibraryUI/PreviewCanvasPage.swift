@@ -138,17 +138,19 @@ struct PreviewCanvasPage: View {
       isPinching: false)
   }
 
-  /// On whole pixels, as the editor's canvas is: half a pixel off, a still
-  /// with a pixel for each on screen would blur.
+  /// Every edge on a whole pixel, as the system places the editor's canvas:
+  /// a fraction off, a still with a pixel for each on screen would blur.
   private func stillImage(_ image: CGImage) -> some View {
     Image(decorative: image, scale: 1)
       .resizable()
       .interpolation(.high)
       .visualEffect { [displayScale] content, geometry in
-        let origin = geometry.frame(in: .global).origin
-        return content.offset(
-          x: (origin.x * displayScale).rounded() / displayScale - origin.x,
-          y: (origin.y * displayScale).rounded() / displayScale - origin.y)
+        let snap = PixelSnap(
+          of: geometry.frame(in: .global), size: geometry.size, displayScale: displayScale)
+        return
+          content
+          .scaleEffect(x: snap.scale.width, y: snap.scale.height, anchor: .topLeading)
+          .offset(snap.offset)
       }
   }
 
