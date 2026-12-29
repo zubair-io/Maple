@@ -275,29 +275,51 @@ final class EditorCanvasHandBackTests: XCTestCase {
 
   /// The read may take as long as it is allowed to; the edit does not wait for it.
   func testClosingSavesTheEditWhileThePictureIsStillBeingRead() async throws {
-    let store = SavesStore()
-    let session = EditSession(asset: .preview(), remoteSidecarStore: store)
+    let folder = FileManager.default.temporaryDirectory
+      .appendingPathComponent("close-saves-\(UUID().uuidString)")
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    let photo = folder.appendingPathComponent("photo.dng")
+    try Data("not a raw file".utf8).write(to: photo)
+
+    let session = EditSession(asset: AssetRef(url: photo))
     await session.loadSidecar()
     session.nativeImageSize = CGSize(width: 6000, height: 4000)
     let state = EditorState(session: session)
     state.zoom.viewportChanged(points: CGSize(width: 402, height: 874), displayScale: 3)
     session.model.exposure = 1.25
+    let store = try XCTUnwrap(session.sidecarStore)
+    // The store also saves by itself once edits pause. They don't here, so
+    // only closing can have written the file.
+    let (edited, culling) = (session.model, session.culling)
+    let editing = Task {
+      while !Task.isCancelled {
+        await store.update(model: edited, culling: culling)
+        try? await Task<Never, Never>.sleep(for: .milliseconds(50))
+      }
+    }
+    defer { editing.cancel() }
     let stuck = Task<UInt64, Never> {
       try? await Task<Never, Never>.sleep(for: .seconds(60))
       return 0
     }
+    defer { stuck.cancel() }
     session.latestRenderSchedule = stuck
-    let saved = expectation(description: "saved")
-    await store.onSave { if $0.exposure == 1.25 { saved.fulfill() } }
 
-    let closed = expectation(description: "closed")
-    Task {
+    var isClosed = false
+    let closing = Task {
       await state.handOffDevelopedCanvas()
-      closed.fulfill()
+      isClosed = true
     }
-    await fulfillment(of: [saved, closed], timeout: 30, enforceOrder: true)
+    var saved: AdjustmentModel?
+    while !isClosed, saved?.exposure != 1.25 {
+      saved = try await XMPSidecarStore(rawURL: photo).loadIfPresent()?.0
+      try await Task.sleep(for: .milliseconds(20))
+    }
+    XCTAssertFalse(isClosed, "the edit is in the file before the picture is given up on")
+    XCTAssertEqual(try XCTUnwrap(saved).exposure, 1.25, accuracy: 0.001)
+    await closing.value
     XCTAssertNotEqual(session.takeCanvasHandoff()?.still?.isDeveloped, true)
-    stuck.cancel()
   }
 
   func testAnAnswerThatComesTooLateIsNotWaitedFor() async {
@@ -329,24 +351,4 @@ final class EditorCanvasHandBackTests: XCTestCase {
     XCTAssertEqual(preview.context.nativeImageSize.width, 3000, accuracy: 0.5)
     XCTAssertFalse(preview.isZoomLocked)
   }
-}
-
-/// Tells when an edit is written for good. A debounced update alone is not a save.
-private actor SavesStore: SidecarStoreProtocol {
-  private var pending: AdjustmentModel?
-  private var tell: (@Sendable (AdjustmentModel) -> Void)?
-
-  func onSave(_ tell: @escaping @Sendable (AdjustmentModel) -> Void) { self.tell = tell }
-  func load() async throws -> (AdjustmentModel, CullingState) { (.default, CullingState()) }
-  func loadIfPresent() async throws -> (AdjustmentModel, CullingState)? { nil }
-  func update(model: AdjustmentModel, culling: CullingState) { pending = model }
-  func flush() {
-    if let pending { tell?(pending) }
-    pending = nil
-  }
-  func writeConfirmed(model: AdjustmentModel, culling: CullingState) async throws {
-    pending = nil
-    tell?(model)
-  }
-  func errors() -> AsyncStream<Error> { AsyncStream { $0.finish() } }
 }
