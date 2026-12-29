@@ -15,3 +15,5 @@ pub mod grid;
 pub mod layout;
 pub mod render;
 pub mod theme;
+pub mod wholes;
+pub mod zoom;
