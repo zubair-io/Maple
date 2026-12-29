@@ -18,6 +18,8 @@ export class BlobUrlChannel<TId extends string> {
   private readonly lru: ThumbLruCache;
   private readonly subscribersById = new Map<TId, Set<(url: string | undefined) => void>>();
   private readonly loadingIds = new Set<TId>();
+  /** What a cached URL is known to show, for as long as it is cached. */
+  private readonly notes = new Map<TId, string>();
 
   constructor(maxCount: number) {
     this.lru = new ThumbLruCache(maxCount);
@@ -26,6 +28,11 @@ export class BlobUrlChannel<TId extends string> {
   /** Non-reactive point read of the current cached URL. */
   get(id: TId): string | undefined {
     return this.lru.get(id);
+  }
+
+  /** The note the cached URL was given, if it has one. */
+  noteOf(id: TId): string | undefined {
+    return this.notes.get(id);
   }
 
   /** Number of distinct ids with at least one live subscriber. Test hook. */
@@ -80,9 +87,15 @@ export class BlobUrlChannel<TId extends string> {
 
   /** Cache a resolved URL for `id` and notify its subscribers. On LRU
    * eviction, the evicted id's subscribers are pushed `undefined` so a
-   * still-mounted consumer clears its (now-revoked) blob URL. */
-  cacheUrl(id: TId, url: string): void {
-    this.lru.set(id, url, (evictedId) => this.notify(evictedId as TId, undefined));
+   * still-mounted consumer clears its (now-revoked) blob URL. A `note` lives
+   * exactly as long as its URL: an eviction or the next URL drops it. */
+  cacheUrl(id: TId, url: string, note?: string): void {
+    if (note === undefined) this.notes.delete(id);
+    else this.notes.set(id, note);
+    this.lru.set(id, url, (evictedId) => {
+      this.notes.delete(evictedId as TId);
+      this.notify(evictedId as TId, undefined);
+    });
     this.notify(id, url);
   }
 
@@ -117,6 +130,7 @@ export class BlobUrlChannel<TId extends string> {
    * (sign-out / forced wipe) — normal browsing evicts gradually via the LRU. */
   clearAll(): void {
     this.lru.clearAll();
+    this.notes.clear();
     for (const subs of this.subscribersById.values()) for (const cb of subs) cb(undefined);
     this.subscribersById.clear();
     // Without this, an id whose `loader` promise is still in flight at the
