@@ -115,7 +115,8 @@ public final class EditorState {
       seed.begin(session.asset.id)
       if let still = handoff.still {
         seed.adoptHandedOver(
-          still.image, for: session.asset.id, isDisplayPreview: still.isDisplayPreview)
+          still.image, for: session.asset.id, isDisplayPreview: still.isDisplayPreview,
+          developedFrom: still.developedFrom)
       }
     }
   }

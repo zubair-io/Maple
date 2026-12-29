@@ -10,8 +10,8 @@
 // `previewSwipeNavigation`. Edit hands the editor the zoom and the still
 // on screen, and coming back picks up where the editor left it (#5764).
 
-import MapleLibrary
 import MapleCanvasUI
+import MapleLibrary
 import SwiftUI
 
 extension EnvironmentValues {
@@ -82,6 +82,7 @@ struct PreviewCanvasPager: View {
       guard !covered, let zoom = currentZoom else { return }
       receiveHandoff(into: zoom)
     }
+    .onChange(of: shownEdits) { checkEditorPicture() }
     .onChange(of: OnScreenKey(zoom: currentZoom, loader: visibleLoader), initial: true) {
       onScreen.zoom = currentZoom
       onScreen.loader = visibleLoader
@@ -136,8 +137,24 @@ struct PreviewCanvasPager: View {
     if let zoom { receiveHandoff(into: zoom) }
   }
 
+  /// The photo's edits, once read, and only while this Preview shows the
+  /// photo: the editor over it changes them with every step of a slider.
+  private var shownEdits: AdjustmentModel? {
+    guard !isCovered, isOnScreen, let session = currentZoom?.session, session.hasLoadedSidecar
+    else { return nil }
+    return session.model
+  }
+
+  /// An edit made without the editor (a paste, an undo), or one the editor
+  /// closed on without a picture of it, leaves the kept picture out of date.
+  private func checkEditorPicture() {
+    guard let shownEdits else { return }
+    visibleLoader.releaseEditorPicture(unlessShowing: shownEdits)
+  }
+
   /// The editor closed over this photo: show it as the editor left it.
   private func receiveHandoff(into zoom: CanvasZoomController) {
+    defer { checkEditorPicture() }
     guard let handoff = zoom.session.takeCanvasHandoff() else { return }
     zoom.receive(handoff)
     if let still = handoff.still {

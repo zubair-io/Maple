@@ -20,6 +20,10 @@ export interface PhotoFrame {
   /** Null when the screen had no picture up yet: only its view carries over. */
   readonly image: HTMLCanvasElement | HTMLImageElement | null;
   readonly view: PhotoFrameView;
+  /** The edits (as a sidecar) the picture shows. None for a picture that is
+   * not known to show the photo's edits, such as a saved preview: it only
+   * stands in until the next screen has its own. */
+  readonly edits?: string | null;
 }
 
 /** A frame nobody claimed by now belongs to a screen that never opened. */

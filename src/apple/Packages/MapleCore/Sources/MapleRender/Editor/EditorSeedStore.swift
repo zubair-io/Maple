@@ -15,6 +15,8 @@ public final class EditorSeedStore {
   /// until the RAW is on screen, so the only change the user sees is the
   /// RAW arriving.
   private var isHandedOver = false
+  /// The edits a handed-over still shows, if an earlier editor drew it.
+  private var handedOverEdits: AdjustmentModel?
 
   public init() {}
 
@@ -26,6 +28,10 @@ public final class EditorSeedStore {
     assetID == id && isDisplayPreview
   }
 
+  public func developedFrom(for id: AssetRef.ID) -> AdjustmentModel? {
+    assetID == id ? handedOverEdits : nil
+  }
+
   /// Drop the previous asset's seed before loading this one's, so its
   /// thumbnail never flashes over the new photo. Repeating it for the same
   /// asset keeps what is already loaded.
@@ -35,14 +41,19 @@ public final class EditorSeedStore {
     image = nil
     isDisplayPreview = false
     isHandedOver = false
+    handedOverEdits = nil
   }
 
   /// Show the still Preview handed over for `id`; no later load replaces it.
-  public func adoptHandedOver(_ image: CGImage, for id: AssetRef.ID, isDisplayPreview: Bool) {
+  public func adoptHandedOver(
+    _ image: CGImage, for id: AssetRef.ID, isDisplayPreview: Bool,
+    developedFrom edits: AdjustmentModel? = nil
+  ) {
     begin(id)
     self.image = image
     self.isDisplayPreview = isDisplayPreview
     isHandedOver = true
+    handedOverEdits = edits
   }
 
   /// A thumbnail arriving after the display preview does not replace it,
