@@ -128,9 +128,9 @@ test('a small image does not jump when a pinch starts', async ({ page }) => {
   const box = await page.locator('editor-image-canvas .canvas-wrap').boundingBox();
   if (!box) throw new Error('canvas has no bounds');
   // 800×600 fitted into the 1280-wide canvas: the model's fit fills it.
-  await expect
-    .poll(() => drawnWidth(page))
-    .toBe(Math.round(Math.min(box.width / 800, box.height / 600) * 800));
+  // Each edge is on its nearest whole pixel, so the width may be off by one.
+  const fit = Math.min(box.width / 800, box.height / 600) * 800;
+  await expect.poll(async () => Math.abs((await drawnWidth(page))! - fit)).toBeLessThanOrEqual(1);
   const fitted = (await drawnWidth(page))!;
 
   // Read while the fingers are still down: a 1% pinch is inside the fit

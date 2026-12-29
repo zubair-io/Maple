@@ -122,6 +122,7 @@ export class MaskOverlayComponent implements AfterViewInit, OnDestroy {
   private readonly placement = new OverlayPlacement(
     () => this.host.nativeElement,
     this.library,
+    this.canvasSvc,
     'source-frame',
   );
   protected readonly footprint = this.placement.footprint;

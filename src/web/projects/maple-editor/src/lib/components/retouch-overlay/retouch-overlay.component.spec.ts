@@ -35,7 +35,11 @@ describe('RetouchOverlayComponent projected pointer bounds', () => {
         { provide: RawPipelineService, useValue: {} },
         {
           provide: ImageCanvasService,
-          useValue: { zoomToFit: vi.fn(), setFitFootprintOverlay: vi.fn() },
+          useValue: {
+            zoomToFit: vi.fn(),
+            setFitFootprintOverlay: vi.fn(),
+            effectivePx: () => null,
+          },
         },
       ],
     });

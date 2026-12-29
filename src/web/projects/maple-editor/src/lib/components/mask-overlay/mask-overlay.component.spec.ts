@@ -73,7 +73,11 @@ describe('MaskOverlayComponent tint gate (#1541)', () => {
         },
         {
           provide: ImageCanvasService,
-          useValue: { zoomToFit: vi.fn(), setFitFootprintOverlay: vi.fn() },
+          useValue: {
+            zoomToFit: vi.fn(),
+            setFitFootprintOverlay: vi.fn(),
+            effectivePx: () => null,
+          },
         },
       ],
     });

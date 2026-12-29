@@ -19,7 +19,7 @@ import {
 import { ImageCanvasService } from './image-canvas.service';
 import { CanvasPickService } from './canvas-pick.service';
 import { normalisedImagePoint } from './image-canvas.wb-pick';
-import { computeEffectivePx } from './image-canvas.draw2d';
+import { computeEffectivePx, type EffectivePx } from './image-canvas.draw2d';
 import { resolveCanvasImageExtent } from './image-canvas.crop';
 import { CropSessionService } from '../crop-overlay/crop-session.service';
 import { LibraryStateService } from '../../state/library-state.service';
@@ -67,18 +67,12 @@ export class CanvasPickOverlayComponent {
    */
   private pointFor(e: MouseEvent) {
     const rect = (this.host.nativeElement as HTMLElement).getBoundingClientRect();
-    const { canvasW, canvasH } = this.canvasSvc.effectivePx() ?? this.unpublishedLayout(rect);
-    return normalisedImagePoint(e.clientX - rect.left, e.clientY - rect.top, {
-      wrapW: rect.width,
-      wrapH: rect.height,
-      canvasW,
-      canvasH,
-      pan: this.canvasSvc.pan(),
-    });
+    const shown = this.canvasSvc.effectivePx() ?? this.unpublishedLayout(rect);
+    return normalisedImagePoint(e.clientX - rect.left, e.clientY - rect.top, shown);
   }
 
-  /** The canvas's size before it has published one, from the same inputs. */
-  private unpublishedLayout(rect: DOMRect): { canvasW: number; canvasH: number } {
+  /** The photo's place before it has published one, from the same inputs. */
+  private unpublishedLayout(rect: DOMRect): EffectivePx {
     const asset = this.state.focusedAsset();
     const extent = resolveCanvasImageExtent({
       painted: this.canvasSvc.paintedAspect(),
@@ -91,6 +85,9 @@ export class CanvasPickOverlayComponent {
     const scale = this.canvasSvc.pixelScale();
     const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
     const zoom = scale === 0 ? 'fit' : scale / dpr;
-    return computeEffectivePx(zoom, extent?.w, extent?.h, rect.width, rect.height);
+    return computeEffectivePx(zoom, extent?.w, extent?.h, rect.width, rect.height, {
+      pan: this.canvasSvc.pan(),
+      dpr,
+    });
   }
 }

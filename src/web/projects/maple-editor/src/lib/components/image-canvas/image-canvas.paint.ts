@@ -4,16 +4,17 @@
 import type { ImageCanvasComponent } from './image-canvas.component';
 import { drawCanvas2d, type EffectivePx } from './image-canvas.draw2d';
 
-export function paintCanvas(host: ImageCanvasComponent, { canvasW, canvasH }: EffectivePx): void {
+export function paintCanvas(host: ImageCanvasComponent, shown: EffectivePx): void {
   const canvas = host.canvasRef?.nativeElement;
   if (!canvas) return;
   const handed = host.frameHandoff.picture();
   drawCanvas2d(canvas, {
     wrapW: host.wrapW(),
     wrapH: host.wrapH(),
-    canvasW,
-    canvasH,
-    pan: host.canvasSvc.pan(),
+    left: shown.left,
+    top: shown.top,
+    canvasW: shown.canvasW,
+    canvasH: shown.canvasH,
     bitmap: host.frameHandoff.ownBitmap() ?? handed ?? host.imageBitmap(),
     before: host.comparison.bitmap(),
     overlayOnly: host.gpuPresent.active() && !handed,

@@ -161,6 +161,9 @@ export * from './lib/components/inline-rename-field/inline-rename-field.componen
 export * from './lib/components/drop-zone/drop-zone.component';
 export * from './lib/components/image-canvas/image-canvas.service';
 export * from './lib/components/image-canvas/photo-frame-handoff.service';
+export * from './lib/components/image-canvas/photo-rect';
+export { watchDevicePixelRatio } from './lib/components/image-canvas/image-canvas.zoom-density';
+export { resolveCanvasImageExtent } from './lib/components/image-canvas/image-canvas.crop';
 export * from './lib/components/image-canvas/image-canvas.component';
 export * from './lib/components/filmstrip/filmstrip.component';
 

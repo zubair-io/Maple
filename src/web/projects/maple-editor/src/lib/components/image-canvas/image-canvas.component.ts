@@ -37,10 +37,10 @@ import {
   type GpuKillSwitchHost,
 } from './image-canvas.gpu-present';
 import {
-  computeEffectivePx,
   computeRefineTargetLongEdge,
   computeViewportTargetLongEdge,
   clearCanvas2d,
+  type EffectivePx,
 } from './image-canvas.draw2d';
 import { TwoPhaseRenderScheduler, type RenderSizing } from './image-canvas.two-phase';
 import { CropOverlayComponent } from '../crop-overlay/crop-overlay.component';
@@ -64,7 +64,12 @@ import { ImageCanvasRawOpen } from './image-canvas.raw-open';
 import { ImageCanvasFilmSync } from './image-canvas.film';
 import { FilmLutService } from '../../film/film-lut.service';
 import { ImageCanvasZoomHost } from './image-canvas.zoom-host';
-import { createImageExtent, createNativeDetail } from './image-canvas.native-detail-host';
+import {
+  createEffectivePx,
+  createImageExtent,
+  createNativeDetail,
+  createShownExtent,
+} from './image-canvas.native-detail-host';
 import { ImageCanvasFrameHandoff, shownFrameOf } from './image-canvas.frame-handoff';
 import { PhotoFrameHandoffService } from './photo-frame-handoff.service';
 import { paintCanvas } from './image-canvas.paint';
@@ -223,10 +228,8 @@ export class ImageCanvasComponent
 
   /** One extent for the zoom model and the draw, so neither jumps (#5746). */
   readonly imageExtent = createImageExtent(this);
-  private effectivePx = computed(() => {
-    const { w, h } = this.imageExtent() ?? {};
-    return computeEffectivePx(this.zoomHost.cssZoom(), w, h, this.wrapW(), this.wrapH());
-  });
+  readonly shownExtent = createShownExtent(this, this.zoomHost);
+  private effectivePx = createEffectivePx(this, this.zoomHost);
 
   // Crop shows the full frame + live straighten under its interactive rect.
   /** CSS transform for the live straighten preview (rotate only). */
@@ -475,9 +478,8 @@ export class ImageCanvasComponent
   }
 
   /** The GPU canvas's CSS layout, mirrored from the 2D canvas. */
-  currentLayout(): { canvasW: number; canvasH: number; pan: { x: number; y: number } } {
-    const { canvasW, canvasH } = this.effectivePx();
-    return { canvasW, canvasH, pan: this.canvasSvc.pan() };
+  currentLayout(): EffectivePx & { pan: { x: number; y: number } } {
+    return { ...this.effectivePx(), pan: this.canvasSvc.pan() };
   }
   /** GPU develop target (#1080): viewport long edge in real px; `undefined` → WASM's 2048 cap. */
   viewportTargetLongEdge(): number | undefined {

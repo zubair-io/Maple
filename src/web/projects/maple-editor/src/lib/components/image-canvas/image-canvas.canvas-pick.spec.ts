@@ -7,7 +7,7 @@ import { computeEffectivePx } from './image-canvas.draw2d';
 import { CROP_IDENTITY } from '../../models/adjustment-model';
 
 /** A 400×300 image fitted, unpanned, in an 800×600 viewport. */
-const FITTED = { wrapW: 800, wrapH: 600, canvasW: 400, canvasH: 300, pan: { x: 0, y: 0 } };
+const FITTED = { left: 200, top: 150, canvasW: 400, canvasH: 300 };
 
 describe('normalisedImagePoint (#2434)', () => {
   it('maps the centre of the painted rect to the centre of the image', () => {
@@ -28,7 +28,7 @@ describe('normalisedImagePoint (#2434)', () => {
   });
 
   it('follows the pan so a click resolves to the pixel under the cursor', () => {
-    const panned = { ...FITTED, pan: { x: 100, y: -50 } };
+    const panned = { ...FITTED, left: 300, top: 100 };
     // The rect moved right 100 and up 50, so its centre did too.
     expect(normalisedImagePoint(500, 250, panned)).toEqual({ nx: 0.5, ny: 0.5 });
     // What used to be the centre is now left and below of centre.
@@ -38,7 +38,7 @@ describe('normalisedImagePoint (#2434)', () => {
   });
 
   it('resolves against the zoomed rect, not the fitted one', () => {
-    const zoomed = { ...FITTED, canvasW: 1600, canvasH: 1200 };
+    const zoomed = { left: -400, top: -300, canvasW: 1600, canvasH: 1200 };
     // Image rect: x -400..1200, y -300..900. The viewport centre is still
     // the image centre; a quarter of the way across the VIEWPORT is not.
     expect(normalisedImagePoint(400, 300, zoomed)).toEqual({ nx: 0.5, ny: 0.5 });
@@ -65,15 +65,8 @@ describe('zoomed pick geometry (#4677)', () => {
     expect(dims).toEqual(native);
     const canvas = computeEffectivePx(1, dims?.w, dims?.h, 800, 600);
     expect(canvas).toMatchObject({ canvasW: 6000, canvasH: 4000 });
-    const geom = {
-      wrapW: 800,
-      wrapH: 600,
-      canvasW: canvas.canvasW,
-      canvasH: canvas.canvasH,
-      pan: { x: 0, y: 0 },
-    };
-    expect(normalisedImagePoint(400, 300, geom)).toEqual({ nx: 0.5, ny: 0.5 });
-    expect(normalisedImagePoint(1000, 300, geom)?.nx).toBeCloseTo(0.6, 6);
+    expect(normalisedImagePoint(400, 300, canvas)).toEqual({ nx: 0.5, ny: 0.5 });
+    expect(normalisedImagePoint(1000, 300, canvas)?.nx).toBeCloseTo(0.6, 6);
   });
 
   it('sizes an applied crop by the cropped native extent, not the painted bitmap', () => {

@@ -1,5 +1,6 @@
 import { Injectable } from '@angular/core';
 import type { AssetId } from '../../models/asset';
+import type { PhotoSize } from './photo-rect';
 
 /** Which screen showed the photo. */
 export type PhotoFrameSource = 'viewer' | 'editor';
@@ -24,6 +25,9 @@ export interface PhotoFrame {
    * not known to show the photo's edits, such as a saved preview: it only
    * stands in until the next screen has its own. */
   readonly edits?: string | null;
+  /** The size the photo was fitted by, so the next screen puts every edge on the
+   * same pixel. */
+  readonly extent?: PhotoSize | null;
 }
 
 /** A frame nobody claimed by now belongs to a screen that never opened. */

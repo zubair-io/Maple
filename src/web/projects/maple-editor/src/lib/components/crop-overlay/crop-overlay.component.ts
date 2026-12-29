@@ -31,6 +31,7 @@ import { CropSessionService } from './crop-session.service';
 import { resolveAspect } from './crop-aspect';
 import type { Crop } from '../../models/adjustment-model';
 import { defaultCrop } from '../../models/adjustment-model';
+import { readDevicePixelRatio } from '../image-canvas/image-canvas.zoom-density';
 import { focusedImageDims, hostLocalPoint, observeHostSize } from './overlay-host';
 import {
   type CropHandle,
@@ -38,6 +39,7 @@ import {
   type Footprint,
   cropRectToPx,
   fitFootprint,
+  footprintOnCanvas,
   hitTestHandle,
   moveCrop,
   pxToNormalized,
@@ -88,7 +90,9 @@ export class CropOverlayComponent implements AfterViewInit, OnDestroy {
 
   protected readonly footprint = computed<Footprint>(() => {
     const { w, h } = this.imgDims();
-    return fitFootprint(this.wrapW(), this.wrapH(), w, h);
+    const dpr = readDevicePixelRatio();
+    const own = fitFootprint(this.wrapW(), this.wrapH(), w, h, dpr);
+    return footprintOnCanvas(own, this.canvasSvc.effectivePx(), dpr);
   });
 
   /** Screen-space crop rectangle (CSS px). */

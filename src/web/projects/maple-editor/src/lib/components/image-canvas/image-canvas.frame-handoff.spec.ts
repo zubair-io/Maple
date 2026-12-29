@@ -82,14 +82,14 @@ describe('the view handed between screens', () => {
     const dpr = 3;
     const pixelScale = pixelScaleFor(view, extent, wrap.w, wrap.h, dpr);
     const shown = computeEffectivePx(pixelScale / dpr, extent.w, extent.h, wrap.w, wrap.h);
-    const back = viewOf(shown, { x: view.x, y: view.y }, wrap.w, wrap.h);
-    expect(back.zoom).toBeCloseTo(view.zoom, 1);
+    const back = viewOf(shown, { x: view.x, y: view.y });
+    expect(back.zoom).toBeCloseTo(view.zoom, 9);
     expect(back).toMatchObject({ x: view.x, y: view.y });
   });
 
   it('keeps fit as fit', () => {
     const shown = computeEffectivePx('fit', 6000, 4000, wrap.w, wrap.h);
-    expect(viewOf(shown, { x: 0, y: 0 }, wrap.w, wrap.h)).toEqual(FIT);
+    expect(viewOf(shown, { x: 0, y: 0 })).toEqual(FIT);
     expect(pixelScaleFor(FIT, { w: 6000, h: 4000 }, wrap.w, wrap.h, 3)).toBe(0);
   });
 });
@@ -200,7 +200,7 @@ describe('ImageCanvasFrameHandoff', () => {
       ),
     };
   }
-  const shown = { assetId: A, pendingCrop: null, edits: null, wrapW: 400, wrapH: 300 };
+  const shown = { assetId: A, pendingCrop: null, edits: null, extent: { w: 40, h: 30 } };
 
   it("opens on the viewer's picture, at its shape and view", () => {
     const { service, canvasSvc, handoff } = harness();
@@ -231,6 +231,18 @@ describe('ImageCanvasFrameHandoff', () => {
     expect(service.claim(A, 'editor')?.image).toBe(image);
   });
 
+  it('carries the size the photo is fitted by both ways', () => {
+    const { service, handoff } = harness();
+    service.hand(frame({ image: picture(10, 10), extent: { w: 1280, h: 853 } }));
+    handoff.open(A);
+    expect(handoff.viewerExtent()).toEqual({ w: 1280, h: 853 });
+    handoff.leave({ ...shown, source: null });
+    expect(service.claim(A, 'editor')?.extent).toEqual({ w: 40, h: 30 });
+    // Another photo brings its own size, or none.
+    handoff.open(B);
+    expect(handoff.viewerExtent()).toBeNull();
+  });
+
   it("never takes the last photo's bitmap for the one that is still loading", () => {
     const { service, handoff, imageBitmap } = harness();
     const bitmapOf = (width: number) => ({ width, height: 10 }) as ImageBitmap;
@@ -249,8 +261,7 @@ describe('ImageCanvasFrameHandoff', () => {
         canvasSvc: { paintedAspect: () => null },
         cropSession: { active: () => false },
         hasProvisionalPreview: () => false,
-        wrapW: () => 400,
-        wrapH: () => 300,
+        shownExtent: () => ({ w: 40, h: 30 }),
       } as unknown as ImageCanvasComponent);
 
     handoff.open(A);
@@ -284,8 +295,7 @@ describe('ImageCanvasFrameHandoff', () => {
       state: { adjustmentFor: () => () => ({}) },
       serializeForRender: () => 'exposure 2',
       xmpSerializer: { serialize: () => 'exposure 2' },
-      wrapW: () => 400,
-      wrapH: () => 300,
+      shownExtent: () => ({ w: 40, h: 30 }),
     };
     // Still on its way, or failed: the canvas shows the edit before it.
     const shownNow = () => shownFrameOf(canvas as unknown as ImageCanvasComponent);

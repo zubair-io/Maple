@@ -9,7 +9,9 @@
 import { computed, signal, type Signal, type WritableSignal } from '@angular/core';
 import type { LibraryStateService } from '../../state/library-state.service';
 import { defaultCrop, type Crop } from '../../models/adjustment-model';
-import { fitFootprint, type Footprint } from './crop-geometry';
+import type { ImageCanvasService } from '../image-canvas/image-canvas.service';
+import { readDevicePixelRatio } from '../image-canvas/image-canvas.zoom-density';
+import { fitFootprint, footprintOnCanvas, type Footprint } from './crop-geometry';
 import {
   makeMaskCanvasMap,
   perspectiveGeometryOf,
@@ -85,6 +87,7 @@ export class OverlayPlacement {
   constructor(
     private readonly hostEl: () => HTMLElement,
     library: OverlayLibrary,
+    canvas: Pick<ImageCanvasService, 'effectivePx'>,
     coordinateSpace: 'post-perspective' | 'source-frame' = 'post-perspective',
   ) {
     const imgDims = focusedImageDims(library);
@@ -102,7 +105,9 @@ export class OverlayPlacement {
     });
     this.footprint = computed(() => {
       const { w, h } = displayDims();
-      return fitFootprint(this.wrapW(), this.wrapH(), w, h);
+      const dpr = readDevicePixelRatio();
+      const own = fitFootprint(this.wrapW(), this.wrapH(), w, h, dpr);
+      return footprintOnCanvas(own, canvas.effectivePx(), dpr);
     });
     this.map = computed(() => {
       const { w, h } = imgDims();

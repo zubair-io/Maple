@@ -14,6 +14,8 @@ import type { AssetId } from '../../models/asset';
 import type { Crop } from '../../models/adjustment-model';
 import { cropCut } from './image-canvas.crop-cut';
 import type { ImageCanvasComponent } from './image-canvas.component';
+import type { EffectivePx } from './image-canvas.draw2d';
+import type { PhotoSize } from './photo-rect';
 import type { DetailOverlay } from './image-canvas.native-detail';
 import type { ImageCanvasService } from './image-canvas.service';
 import type {
@@ -48,8 +50,8 @@ export interface ShownFrame {
   /** The photo's edits, if `source` shows them all: a render may still be on
    * its way, or have failed. */
   readonly edits: string | null;
-  readonly wrapW: number;
-  readonly wrapH: number;
+  /** The size the photo is shown by; null where the picture's own shape is the better one. */
+  readonly extent: PhotoSize | null;
 }
 
 export interface FrameHandoffHost {
@@ -60,19 +62,13 @@ export interface FrameHandoffHost {
   readonly gpuShown: Signal<boolean>;
 }
 
-function fittedWidth(aspect: number, wrapW: number, wrapH: number): number {
-  return Math.min(wrapW, wrapH * aspect);
-}
-
 /** The editor's zoom and pan, freed of the photo's pixel size. */
 export function viewOf(
-  shown: { canvasW: number; canvasH: number } | null,
+  shown: Pick<EffectivePx, 'scale' | 'fitScale'> | null,
   pan: { x: number; y: number },
-  wrapW: number,
-  wrapH: number,
 ): PhotoFrameView {
-  if (!shown?.canvasW || !shown.canvasH) return { zoom: 1, x: 0, y: 0 };
-  const zoom = shown.canvasW / fittedWidth(shown.canvasW / shown.canvasH, wrapW, wrapH);
+  if (!shown?.scale || !shown.fitScale) return { zoom: 1, x: 0, y: 0 };
+  const zoom = shown.scale / shown.fitScale;
   return Math.abs(zoom - 1) < 0.005 ? { zoom: 1, x: 0, y: 0 } : { zoom, x: pan.x, y: pan.y };
 }
 
@@ -175,8 +171,7 @@ export function shownFrameOf(canvas: ImageCanvasComponent): ShownFrame | null {
     source: framePixels(canvas, assetId),
     pendingCrop: canvas.cropSession.active() ? model.crop : null,
     edits: showsEdits ? canvas.xmpSerializer.serialize(model) : null,
-    wrapW: canvas.wrapW(),
-    wrapH: canvas.wrapH(),
+    extent: canvas.shownExtent(),
   };
 }
 
@@ -195,10 +190,21 @@ function framePixels(canvas: ImageCanvasComponent, assetId: AssetId): FramePixel
   };
 }
 
+/** A picture's own pixels; null while it has none. */
+function pictureSize(image: HTMLImageElement | HTMLCanvasElement): PhotoSize | null {
+  const [w, h] =
+    image instanceof HTMLImageElement
+      ? [image.naturalWidth, image.naturalHeight]
+      : [image.width, image.height];
+  return w && h ? { w, h } : null;
+}
+
 export class ImageCanvasFrameHandoff {
   private readonly held = signal<PhotoFrame | null>(null);
   /** The view to open at, until the photo's real size is known. */
   readonly openingView = signal<PhotoFrameView | null>(null);
+  /** The size the viewer fitted the photo by, for as long as the photo is open. */
+  readonly viewerExtent = signal<PhotoSize | null>(null);
   /** The viewer's picture, shown until the photo's own pixels are up. */
   readonly picture = computed(() => this.held()?.image ?? null);
   /** The last photo's bitmap, still up when this one opened. */
@@ -238,13 +244,9 @@ export class ImageCanvasFrameHandoff {
     const frame = this.service.claim(assetId, 'viewer');
     this.held.set(frame);
     this.openingView.set(frame?.view ?? null);
-    const image = frame?.image;
-    if (!image) return;
-    const [w, h] =
-      image instanceof HTMLImageElement
-        ? [image.naturalWidth, image.naturalHeight]
-        : [image.width, image.height];
-    if (w && h) this.host.canvasSvc.paintedAspect.set({ w, h });
+    this.viewerExtent.set(frame?.extent ?? null);
+    const size = frame?.image && pictureSize(frame.image);
+    if (size) this.host.canvasSvc.paintedAspect.set(size);
   }
 
   private close(shown: ShownFrame): void {
@@ -259,9 +261,8 @@ export class ImageCanvasFrameHandoff {
         : // Closed before its own pixels came up: the viewer gets its picture back.
           this.picture(),
       edits: shown.source ? shown.edits : this.held()?.edits,
-      view: shown.pendingCrop
-        ? { zoom: 1, x: 0, y: 0 }
-        : viewOf(px, canvasSvc.pan(), shown.wrapW, shown.wrapH),
+      extent: shown.pendingCrop ? null : shown.extent,
+      view: shown.pendingCrop ? { zoom: 1, x: 0, y: 0 } : viewOf(px, canvasSvc.pan()),
     });
   }
 

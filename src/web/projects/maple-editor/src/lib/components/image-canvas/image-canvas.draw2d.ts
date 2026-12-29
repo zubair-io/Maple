@@ -11,20 +11,27 @@
 // viewport-sized backing store.
 
 import type { DetailOverlay } from './image-canvas.native-detail';
+import { fitScale, photoRect } from './photo-rect';
 
-/** Canvas CSS size + scale for a zoom level (the `effectivePx` derivation). */
+/** The displayed photo in CSS px for a zoom level (the `effectivePx` derivation). */
 export interface EffectivePx {
   scale: number;
+  /** The scale the photo fits at; the zoom is `scale / fitScale`. */
+  fitScale: number;
+  /** From the wrap's top-left corner, the pan included. */
+  left: number;
+  top: number;
   canvasW: number;
   canvasH: number;
 }
 
 /**
- * Derive the displayed image size in CSS px for the current zoom: `'fit'`
- * scales the image into the wrap by the shared zoom model's fit rule (a small
- * image fills the wrap too, so the first pinch frame continues from it,
- * #5746), a numeric zoom applies directly. Falls back to the reference
- * 6240×4160 asset dims while the real dimensions are unknown (pre-decode).
+ * Derive the displayed image rect in CSS px for the current zoom and pan, on
+ * whole device pixels (`photoRect`): `'fit'` scales the image into the wrap by
+ * the shared zoom model's fit rule (a small image fills the wrap too, so the
+ * first pinch frame continues from it, #5746), a numeric zoom applies
+ * directly. Falls back to the reference 6240×4160 asset dims while the real
+ * dimensions are unknown (pre-decode).
  */
 export function computeEffectivePx(
   zoom: 'fit' | number,
@@ -32,15 +39,20 @@ export function computeEffectivePx(
   assetH: number | undefined,
   wrapW: number,
   wrapH: number,
+  { pan, dpr = 1 }: { pan?: { x: number; y: number }; dpr?: number } = {},
 ): EffectivePx {
-  const aw = assetW ?? 6240;
-  const ah = assetH ?? 4160;
-  if (zoom === 'fit') {
-    const scale = Math.min(wrapW / aw, wrapH / ah);
-    return { scale, canvasW: Math.round(aw * scale), canvasH: Math.round(ah * scale) };
-  }
-  const scale = zoom;
-  return { scale, canvasW: Math.round(aw * scale), canvasH: Math.round(ah * scale) };
+  const photo = { w: assetW ?? 6240, h: assetH ?? 4160 };
+  const frame = { w: wrapW, h: wrapH };
+  const { left, top, width, height } = photoRect({ photo, frame, dpr, scale: zoom, pan });
+  const fit = fitScale(photo, frame);
+  return {
+    scale: zoom === 'fit' ? fit : zoom,
+    fitScale: fit,
+    left,
+    top,
+    canvasW: width,
+    canvasH: height,
+  };
 }
 
 /**
@@ -127,11 +139,11 @@ export interface Draw2dInputs {
   /** Wrap (viewport) size in CSS px — the backing store is this × dpr. */
   wrapW: number;
   wrapH: number;
-  /** Displayed image size in CSS px (from `computeEffectivePx`). */
+  /** Displayed image rect in CSS px, the pan included (from `computeEffectivePx`). */
+  left: number;
+  top: number;
   canvasW: number;
   canvasH: number;
-  /** Pan offset in CSS px, applied inside the draw transform. */
-  pan: { x: number; y: number };
   /** Decoded pixels; `null` falls back to the gradient placeholder. */
   bitmap: PaintedPixels | null;
   detail?: DetailOverlay | null;
@@ -214,7 +226,7 @@ export function clearCanvas2d(canvas: HTMLCanvasElement): void {
 }
 
 export function drawCanvas2d(canvas: HTMLCanvasElement, inputs: Draw2dInputs): void {
-  const { wrapW, wrapH, canvasW, canvasH, pan, bitmap, split, gradientUrl } = inputs;
+  const { wrapW, wrapH, left, top, canvasW, canvasH, bitmap, split, gradientUrl } = inputs;
   const generation = (canvasPaintGeneration.get(canvas) ?? 0) + 1;
   canvasPaintGeneration.set(canvas, generation);
   const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
@@ -231,12 +243,9 @@ export function drawCanvas2d(canvas: HTMLCanvasElement, inputs: Draw2dInputs): v
   ctx.imageSmoothingEnabled = true;
   ctx.imageSmoothingQuality = 'high';
 
-  // Destination rect in real (backing-store) pixels: the displayed image
-  // size centered in the viewport, offset by the pan.
-  const dw = canvasW * dpr;
-  const dh = canvasH * dpr;
-  const dx = (wrapW / 2 + pan.x) * dpr - dw / 2;
-  const dy = (wrapH / 2 + pan.y) * dpr - dh / 2;
+  // Destination rect in real (backing-store) pixels. It is whole already; the
+  // rounding only takes out what the trip through CSS px added.
+  const [dx, dy, dw, dh] = [left, top, canvasW, canvasH].map((px) => Math.round(px * dpr));
 
   if (inputs.overlayOnly) {
     drawComparisonOverlay(ctx, inputs.before, { dx, dy, dw, dh, bw, bh }, split);

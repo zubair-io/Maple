@@ -30,7 +30,8 @@ describe('crop-geometry', () => {
     it('scales a small image up to the viewport, like the canvas fit', () => {
       const fp = fitFootprint(4000, 4000, 600, 400);
       expect(fp.width).toBeCloseTo(4000, 6);
-      expect(fp.height).toBeCloseTo(4000 / 1.5, 6);
+      // 2666.67, with both edges on a whole pixel.
+      expect([fp.top, fp.height]).toEqual([667, 2666]);
     });
   });
 

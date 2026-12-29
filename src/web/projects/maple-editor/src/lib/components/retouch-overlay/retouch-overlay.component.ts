@@ -83,6 +83,7 @@ export class RetouchOverlayComponent implements AfterViewInit, OnDestroy {
   private readonly placement = new OverlayPlacement(
     () => this.host.nativeElement,
     this.library,
+    this.canvasSvc,
     'source-frame',
   );
   protected readonly map = this.placement.map;
