@@ -82,9 +82,11 @@ public struct EditorSessionHost: View {
   /// Set together with `state` inside the same `.task` closure so the
   /// two can never disagree.
   @State private var builtAssetID: UUID?
+  @State private var exit = EditorExit()
   @State private var isClosing = false
 
   public var body: some View {
+    let _ = keepExitCurrent()
     Group {
       // Only render the editor when `state` was built for the
       // currently-selected asset. On a sibling switch this is false
@@ -111,18 +113,34 @@ public struct EditorSessionHost: View {
     // never sees a state that doesn't match the live session.
     // Built on appear too, so an open from Preview has its first frame
     // (#5764) rather than an empty one before the task runs.
-    .onAppear(perform: buildState)
+    .onAppear {
+      buildState()
+      closer?.editor = exit
+      keepExitCurrent()
+    }
     .task(id: session.asset.id) {
       onSessionActive(session)
       buildState()
     }
     .onDisappear {
       onSessionInactive(session)
-      closer?.close = nil
+      if closer?.editor === exit { closer?.editor = nil }
+      // It holds this view, and so the photo, until it is let go.
+      exit.close = nil
       // S5 spec risk #4b — flush the debounced sidecar write before
       // tear-down so an undo-then-leave persists the right value.
       let session = self.session
       Task.detached { await session.flushPendingSidecarWrite() }
+    }
+  }
+
+  /// Gives `EditorCloser` this render's `state` and `onDismiss`, as the editor's own button has.
+  private func keepExitCurrent() {
+    guard closer?.editor === exit else { return }
+    if let state, builtAssetID == session.asset.id {
+      exit.close = { close(state) }
+    } else {
+      exit.close = nil
     }
   }
 
@@ -150,6 +168,5 @@ public struct EditorSessionHost: View {
     let built = EditorState(session: session)
     state = built
     builtAssetID = session.asset.id
-    closer?.close = { close(built) }
   }
 }
