@@ -48,7 +48,7 @@ internal fun BrowseGrid(
 ) {
     val context = LocalContext.current.applicationContext
     val gridPreferences = remember(context) { context.getSharedPreferences("browse-grid", Context.MODE_PRIVATE) }
-    var columns by rememberSaveable { mutableIntStateOf(gridPreferences.getInt("columns", 3).coerceIn(1, 7)) }
+    var columns by rememberSaveable { mutableIntStateOf(gridPreferences.getInt("columns", 3).coerceIn(1, MOST_GRID_COLUMNS)) }
     LaunchedEffect(columns) { gridPreferences.edit().putInt("columns", columns).apply() }
     var filter by rememberSaveable { mutableStateOf(BrowseFilter.All) }
     var sort by rememberSaveable { mutableStateOf(BrowseSort.Name) }
@@ -145,7 +145,7 @@ internal fun BrowseGrid(
             return@Column
         }
         if (RustGridSetting.state(context).value) {
-            RustPhotoGrid(model, directories, visible, columns, bottomInset, state.selected, pastedRevisions,
+            RustPhotoGrid(model, directories, visible, columns, { columns = it }, bottomInset, state.selected, pastedRevisions,
                 Modifier.weight(1f).fillMaxWidth())
             return@Column
         }

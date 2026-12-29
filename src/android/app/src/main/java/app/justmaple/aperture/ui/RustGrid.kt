@@ -1,5 +1,6 @@
 package app.justmaple.aperture.ui
 
+import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -19,6 +20,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.pointerInput
@@ -37,6 +39,7 @@ import app.justmaple.aperture.data.NativeBridge
 import app.justmaple.aperture.data.Photo
 import app.justmaple.aperture.data.ThumbnailTiles
 import java.nio.ByteBuffer
+import kotlin.math.roundToInt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -70,6 +73,7 @@ internal fun RustPhotoGrid(
     folders: List<Folder>,
     photos: List<Photo>,
     columns: Int,
+    onColumns: (Int) -> Unit,
     bottomInset: Dp,
     opened: Photo?,
     pastedRevisions: Map<String, String>,
@@ -84,13 +88,15 @@ internal fun RustPhotoGrid(
     }
     DisposableEffect(host) { onDispose { host.park() } }
     LaunchedEffect(folders, photos) { host.setItems(folders, photos) }
-    LaunchedEffect(columns) { host.setColumns(columns) }
+    val changeColumns = rememberUpdatedState(onColumns)
+    LaunchedEffect(host) { host.onZoom = { changeColumns.value(rustGridColumns(it)) } }
+    LaunchedEffect(columns) { host.setZoom(rustGridZoom(columns)) }
     LaunchedEffect(bottomInset) { host.setBottomInset(bottomInset.value) }
     LaunchedEffect(opened, pastedRevisions) { host.setEdits(opened, pastedRevisions) }
     LaunchedEffect(host) {
         while (true) {
-            withFrameNanos {}
-            host.frame(this)
+            val now = withFrameNanos { it }
+            host.frame(this, now)
         }
     }
     val elastic = remember(host, density) { ElasticOverscroll { pull -> host.pull(-pull / density) } }
@@ -102,6 +108,7 @@ internal fun RustPhotoGrid(
         )
         Box(
             Modifier.fillMaxSize()
+                .rustGridPinch(host, density)
                 .scrollable(scrolling, Orientation.Vertical, overscrollEffect = elastic)
                 .pointerInput(folders, photos) {
                     detectTapGestures { offset ->
@@ -115,6 +122,22 @@ internal fun RustPhotoGrid(
                 .semantics { contentDescription = "Photos" }
         )
     }
+}
+
+/** Columns at the grid's own level; a pinch goes from whole photos to 13 across. */
+private const val OWN_COLUMNS = 3
+
+/** The regular grid's column count as the Rust grid's zoom: 0 is whole photos, negative its own columns. */
+internal fun rustGridZoom(columns: Int): Float = when (columns) {
+    1 -> 0f
+    OWN_COLUMNS -> -1f
+    else -> columns.toFloat()
+}
+
+internal fun rustGridColumns(zoom: Float): Int = when {
+    zoom == 0f -> 1
+    zoom < 0f -> OWN_COLUMNS
+    else -> zoom.roundToInt()
 }
 
 private const val PHOTO_GAP = 3f
@@ -132,17 +155,22 @@ private object RustGridHosts {
             }
 }
 
-private class RustGridHost(
+internal class RustGridHost(
     private val context: Context,
     val tiles: ThumbnailTiles,
     private val screenWidth: Float,
     private val screenHeight: Float,
-) : SurfaceHolder.Callback {
+) : SurfaceHolder.Callback, PinchTarget {
     private var grid = 0L
     private var folders: List<Folder> = emptyList()
     private var photos: List<Photo> = emptyList()
     private var size = Triple(0f, 0f, 1f)
-    private var columns = 3
+    private var zoom = -1f
+    private var zooming = false
+    private var lastFrame = 0L
+    private val wholes = RustGridWholes(tiles)
+    /** Told of the reader's new level once the grid rests there. */
+    var onZoom: (Float) -> Unit = {}
     private var bottomInset = 0f
     private var scroll = 0f
     private var generation = 0
@@ -159,10 +187,38 @@ private class RustGridHost(
         reset()
     }
 
-    /** The browse grid's fixed columns, gaps and padding. */
-    fun setColumns(next: Int) {
-        columns = next
-        if (grid != 0L) NativeBridge.gridSetSpacing(grid, columns, PHOTO_GAP, PHOTO_PADDING, 0f)
+    /** The level the reader pinched to before, unless the grid is there already. */
+    fun setZoom(next: Float) {
+        if (next == zoom) return
+        zoom = next
+        if (grid != 0L) NativeBridge.gridSetZoom(grid, zoom)
+    }
+
+    override fun pinchBegin(x: Float, y: Float): Boolean {
+        if (grid == 0L) return false
+        pull(0f)
+        NativeBridge.gridSetCalm(grid, !ValueAnimator.areAnimatorsEnabled())
+        return NativeBridge.gridPinchBegin(grid, x, y)
+    }
+
+    override fun pinchMove(x: Float, y: Float, scale: Float, seconds: Double) {
+        if (grid != 0L) NativeBridge.gridPinchMove(grid, x, y, scale, seconds)
+    }
+
+    override fun pinchEnd(seconds: Double) {
+        if (grid != 0L) NativeBridge.gridPinchEnd(grid, seconds)
+    }
+
+    /** Moves a zoom on and reports its level once it rests. */
+    private fun advance(now: Long) {
+        val moving = NativeBridge.gridAdvance(grid, (now - lastFrame) / 1e9f)
+        lastFrame = now
+        val rested = zooming && !moving
+        zooming = moving
+        val next = NativeBridge.gridZoom(grid)
+        if (!rested || next == zoom) return
+        zoom = next
+        onZoom(next)
     }
 
     /** Room under the floating tab bar, in dp, so the last row scrolls clear of it. */
@@ -178,7 +234,7 @@ private class RustGridHost(
 
     fun scrollBy(delta: Float): Float {
         if (grid == 0L) return 0f
-        val before = scroll
+        val before = NativeBridge.gridScroll(grid)
         scroll = NativeBridge.gridSetScroll(grid, before + delta)
         return scroll - before
     }
@@ -189,8 +245,10 @@ private class RustGridHost(
 
     fun click(x: Float, y: Float): Int = if (grid == 0L) -1 else NativeBridge.gridClick(grid, x, y)
 
-    fun frame(scope: CoroutineScope) {
+    fun frame(scope: CoroutineScope, now: Long) {
         if (grid == 0L) return
+        advance(now)
+        scroll = NativeBridge.gridScroll(grid)
         val handle = grid
         val cell = NativeBridge.gridCell(handle)
         val started = generation
@@ -203,6 +261,7 @@ private class RustGridHost(
                 else -> loads[id] = scope.launch { load(handle, started, id, photo, cell) }
             }
         }
+        wholes.update(handle, scope, stale) { id -> photos.getOrNull(id - folders.size) }
         NativeBridge.gridRender(handle)
     }
 
@@ -224,6 +283,7 @@ private class RustGridHost(
                 val id = folders.size + index
                 loads.remove(id)?.cancel()
                 stale += id
+                wholes.stop(id)
                 NativeBridge.gridReload(grid, id)
             }
         }
@@ -237,23 +297,30 @@ private class RustGridHost(
 
     private suspend fun load(handle: Long, started: Int, id: Int, photo: Photo, cell: Int) {
         val edited = id in stale
-        val pixels = runCatching {
+        val tile = runCatching {
             withContext(Dispatchers.Default) {
                 (tiles.cached(photo, null).takeIf { !edited } ?: tiles.load(photo, ThumbnailTiles.TILE_EDGE, null))
-                    ?.let { centreSquare(it, cell) }
+                    ?.let { centreSquare(it, cell) to it.width.toFloat() / it.height }
             }
         }.getOrNull()
         if (!currentCoroutineContext().isActive) return
         loads.remove(id)
         stale -= id
         if (handle != grid || started != generation) return
-        if (pixels == null) NativeBridge.gridFail(handle, id) else NativeBridge.gridDeliver(handle, id, pixels)
+        if (tile == null) {
+            NativeBridge.gridFail(handle, id)
+            return
+        }
+        val (pixels, aspect) = tile
+        NativeBridge.gridSetAspect(handle, id, aspect)
+        NativeBridge.gridDeliver(handle, id, pixels)
     }
 
     private fun reset() {
         generation += 1
         loads.values.forEach { it.cancel() }
         loads.clear()
+        wholes.stopAll()
         if (grid == 0L) return
         NativeBridge.gridSetItems(grid, folders.size, photos.size)
         scroll = NativeBridge.gridSetScroll(grid, scroll)
@@ -268,7 +335,8 @@ private class RustGridHost(
         val (width, height, density) = size
         if (width > 0f) NativeBridge.gridResize(grid, width, height, density)
         if (!reattached) {
-            setColumns(columns)
+            NativeBridge.gridSetSpacing(grid, OWN_COLUMNS, PHOTO_GAP, PHOTO_PADDING, 0f)
+            NativeBridge.gridSetZoom(grid, zoom)
             setBottomInset(bottomInset)
             reset()
         }
@@ -286,6 +354,7 @@ private class RustGridHost(
         generation += 1
         loads.values.forEach { it.cancel() }
         loads.clear()
+        wholes.stopAll()
         if (grid != 0L) NativeBridge.gridDetach(grid)
     }
 

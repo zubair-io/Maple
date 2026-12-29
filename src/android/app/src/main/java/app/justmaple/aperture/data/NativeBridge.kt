@@ -159,4 +159,25 @@ object NativeBridge {
     /** The photo index under a point in dp, or -1. */
     external fun gridClick(grid: Long, x: Float, y: Float): Int
     external fun gridRender(grid: Long)
+
+    /** Pinch to zoom on the Rust grid (#6876): points in dp, times in seconds. See `grid_zoom.rs`. */
+    external fun gridPinchBegin(grid: Long, x: Float, y: Float): Boolean
+    external fun gridPinchMove(grid: Long, x: Float, y: Float, scale: Float, time: Double)
+    external fun gridPinchEnd(grid: Long, time: Double)
+    /** Moves the zoom on, once a frame; returns whether it is still moving. */
+    external fun gridAdvance(grid: Long, seconds: Float): Boolean
+    external fun gridScroll(grid: Long): Float
+    external fun gridSetCalm(grid: Long, calm: Boolean)
+    /** 0 for whole photos, negative for the host's own columns, or else the columns across. */
+    external fun gridZoom(grid: Long): Float
+    external fun gridSetZoom(grid: Long, zoom: Float)
+    external fun gridSetAspect(grid: Long, id: Int, aspect: Float)
+    /** The longest edge in pixels of what [gridDeliverWhole] takes. */
+    external fun gridWholeSide(grid: Long): Int
+    external fun gridNextWholeRequest(grid: Long): Int
+    external fun gridNextWholeDropped(grid: Long): Int
+    external fun gridWaitWhole(grid: Long, id: Int)
+    external fun gridDeliverWhole(
+        grid: Long, id: Int, width: Int, height: Int, pixels: java.nio.ByteBuffer, sharp: Boolean): Boolean
+    external fun gridFailWhole(grid: Long, id: Int)
 }

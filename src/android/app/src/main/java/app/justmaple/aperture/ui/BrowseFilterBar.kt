@@ -18,6 +18,9 @@ import app.justmaple.aperture.data.XmpDocument
 
 val GRID_COLUMN_TIERS = listOf(1, 2, 3, 4, 5, 7)
 
+/** The Rust grid pinches to more columns than the regular one, which keeps what it is given. */
+const val MOST_GRID_COLUMNS = 13
+
 fun nextGridColumnsForPinch(current: Int, zoom: Float): Int {
     val tiers = GRID_COLUMN_TIERS
     val clamped = current.coerceIn(tiers.first(), tiers.last())
