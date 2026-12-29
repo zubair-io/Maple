@@ -264,11 +264,40 @@ final class EditorCanvasHandBackTests: XCTestCase {
 
   func testAReadbackKeepsItsPixels() throws {
     let image = try XCTUnwrap(
-      EditSession.still(rgb: [255, 0, 0, 0, 0, 255], width: 2, height: 1))
+      EditSession.still(
+        rgb: [255, 0, 0, 0, 0, 255], width: 2, height: 1, colors: .displayP3))
+    XCTAssertEqual(image.colorSpace?.name, CGColorSpace.displayP3)
     let bytes = try XCTUnwrap(image.dataProvider?.data as Data?)
     XCTAssertEqual([UInt8](bytes), [255, 0, 0, 0, 0, 255])
     XCTAssertEqual(image.width, 2)
-    XCTAssertNil(EditSession.still(rgb: [0], width: 2, height: 1))
+    XCTAssertNil(EditSession.still(rgb: [0], width: 2, height: 1, colors: .srgb))
+  }
+
+  /// The read may take as long as it is allowed to; the edit does not wait for it.
+  func testClosingSavesTheEditWhileThePictureIsStillBeingRead() async throws {
+    let store = SavesStore()
+    let session = EditSession(asset: .preview(), remoteSidecarStore: store)
+    await session.loadSidecar()
+    session.nativeImageSize = CGSize(width: 6000, height: 4000)
+    let state = EditorState(session: session)
+    state.zoom.viewportChanged(points: CGSize(width: 402, height: 874), displayScale: 3)
+    session.model.exposure = 1.25
+    let stuck = Task<UInt64, Never> {
+      try? await Task<Never, Never>.sleep(for: .seconds(60))
+      return 0
+    }
+    session.latestRenderSchedule = stuck
+    let saved = expectation(description: "saved")
+    await store.onSave { if $0.exposure == 1.25 { saved.fulfill() } }
+
+    let closed = expectation(description: "closed")
+    Task {
+      await state.handOffDevelopedCanvas()
+      closed.fulfill()
+    }
+    await fulfillment(of: [saved, closed], timeout: 30, enforceOrder: true)
+    XCTAssertNotEqual(session.takeCanvasHandoff()?.still?.isDeveloped, true)
+    stuck.cancel()
   }
 
   func testAnAnswerThatComesTooLateIsNotWaitedFor() async {
@@ -300,4 +329,24 @@ final class EditorCanvasHandBackTests: XCTestCase {
     XCTAssertEqual(preview.context.nativeImageSize.width, 3000, accuracy: 0.5)
     XCTAssertFalse(preview.isZoomLocked)
   }
+}
+
+/// Tells when an edit is written for good. A debounced update alone is not a save.
+private actor SavesStore: SidecarStoreProtocol {
+  private var pending: AdjustmentModel?
+  private var tell: (@Sendable (AdjustmentModel) -> Void)?
+
+  func onSave(_ tell: @escaping @Sendable (AdjustmentModel) -> Void) { self.tell = tell }
+  func load() async throws -> (AdjustmentModel, CullingState) { (.default, CullingState()) }
+  func loadIfPresent() async throws -> (AdjustmentModel, CullingState)? { nil }
+  func update(model: AdjustmentModel, culling: CullingState) { pending = model }
+  func flush() {
+    if let pending { tell?(pending) }
+    pending = nil
+  }
+  func writeConfirmed(model: AdjustmentModel, culling: CullingState) async throws {
+    pending = nil
+    tell?(model)
+  }
+  func errors() -> AsyncStream<Error> { AsyncStream { $0.finish() } }
 }

@@ -79,10 +79,10 @@ final class PreviewStillLoaderTests: XCTestCase {
 
   /// Closing the editor: its own picture replaces the preview from before the
   /// edit, and nothing older or smaller comes back over it.
-  func testTheEditorsOwnPictureStaysUntilItsSaveLandsAtLeastAsLarge() async throws {
+  func testTheEditorsOwnPictureStaysUntilALargerOneOfItsSaveLands() async throws {
     let source = ScriptedPreviewSource([
       .bytes(try encodedImage(size: 32)), .bytes(try encodedImage(size: 90)),
-      .bytes(try encodedImage(size: 48)), .bytes(try encodedImage(size: 60)),
+      .bytes(try encodedImage(size: 64)), .bytes(try encodedImage(size: 60)),
     ])
     let loader = PreviewStillLoader(asset: makeShareRef(), source: source, provider: .local())
     loader.prepare(for: "opened")
@@ -105,7 +105,7 @@ final class PreviewStillLoaderTests: XCTestCase {
 
     fresh.prepare(for: "saved")
     await fresh.loadDisplayTier(maxDimension: 2048)
-    XCTAssertTrue(fresh.image === developed, "the saved preview is smaller")
+    XCTAssertTrue(fresh.image === developed, "the saved preview is the same, compressed")
 
     fresh.prepare(for: "changed elsewhere")
     XCTAssertTrue(fresh.image === developed)
