@@ -110,6 +110,7 @@ public struct PreviewView: View {
   /// The bar's laid-out height, which the zoom badge sits above.
   @State private var barHeight: CGFloat = 0
   @State private var canvasOnScreen = PreviewCanvasOnScreen()
+  @Environment(\.photoCanvasFillsWindow) private var fillsWindow
   /// Whether the user asked to play this Live Photo still's clip.
   @State private var playsMotionClip = false
   /// The open Duo can retain a compact size class. Use available width for
@@ -120,11 +121,6 @@ public struct PreviewView: View {
     #else
       true
     #endif
-  }
-
-  private func isFullBleedAllowed(in geometry: GeometryProxy) -> Bool {
-    FullBleedCanvas.isAllowed(
-      idiom: MapleShellKind.currentIdiom, screen: FullBleedCanvas.screen(of: geometry))
   }
 
   private func usesInfoInspector(_ width: CGFloat) -> Bool {
@@ -155,7 +151,7 @@ public struct PreviewView: View {
         height: geometry.size.height,
         isWide: usesWideLayout(geometry.size.width),
         hasInspector: usesInfoInspector(geometry.size.width),
-        isFullBleedAllowed: isFullBleedAllowed(in: geometry),
+        photo: PhotoCanvasArea(in: geometry, fillsWindow: fillsWindow),
         safeArea: geometry.safeAreaInsets
       )
       .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -165,13 +161,13 @@ public struct PreviewView: View {
   }
 
   private func previewContent(
-    width: CGFloat, height: CGFloat, isWide: Bool, hasInspector: Bool, isFullBleedAllowed: Bool,
+    width: CGFloat, height: CGFloat, isWide: Bool, hasInspector: Bool, photo: PhotoCanvasArea,
     safeArea: EdgeInsets
   ) -> some View {
     let barWidth = barWidth(width, hasInspector: hasInspector)
     let badgeInsets = badgeInsets(
-      bar: PreviewBarLayout(width: barWidth, height: height), isWide: isWide,
-      safeArea: isWide && isFullBleedAllowed ? safeArea : EdgeInsets())
+      bar: PreviewBarLayout(width: barWidth, height: height), photo: photo,
+      safeArea: photo.reachesEdges ? safeArea : EdgeInsets())
     return ZStack {
       MapleTokens.bg
         .opacity(PreviewViewVM.plainPullBackdropOpacity(translationY: plainPullTranslation.height))
@@ -196,15 +192,15 @@ public struct PreviewView: View {
             }
           }
           .background(photoAreaReporter)
-          .padding(.horizontal, Self.photoAreaInset(isWide: isWide))
+          .padding(.horizontal, Self.photoAreaInset(photo))
           // Wider layouts draw the photo edge to edge, beneath the status
           // bar, header and rail, so fit is the whole screen (#5710).
-          .ignoresSafeArea(edges: isWide && isFullBleedAllowed ? .all : [])
+          .ignoresSafeArea(edges: photo.reachesEdges ? .all : [])
           .scaleEffect(PreviewViewVM.plainPullScale(translationY: plainPullTranslation.height))
           .offset(plainPullTranslation)
-          .background(photoAreaAtRestReporter(inset: Self.photoAreaInset(isWide: isWide)))
+          .background(photoAreaAtRestReporter(inset: Self.photoAreaInset(photo)))
       }
-      .padding(.bottom, isWide ? 0 : CompactPhotoFrame.bottomBand)
+      .padding(.bottom, photo.isCompact ? CompactPhotoFrame.bottomBand : 0)
     }
     .onChange(of: asset.id) { _, _ in
       // A committed pull is tied to the photo it started on.
@@ -298,11 +294,11 @@ public struct PreviewView: View {
   /// The zoom badge steps up past the bar, and in from the side where the photo runs beneath
   /// the system's own insets (`safeArea`, zero where it does not).
   private func badgeInsets(
-    bar: PreviewBarLayout, isWide: Bool, safeArea: EdgeInsets
+    bar: PreviewBarLayout, photo: PhotoCanvasArea, safeArea: EdgeInsets
   ) -> EdgeInsets {
     let lift = bar.badgeLift(
       barHeight: barHeight,
-      canvasBelowBar: isWide ? safeArea.bottom : -CompactPhotoFrame.bottomBand)
+      canvasBelowBar: photo.isCompact ? -CompactPhotoFrame.bottomBand : safeArea.bottom)
     return EdgeInsets(top: 0, leading: safeArea.leading, bottom: lift, trailing: 0)
   }
 
@@ -383,8 +379,8 @@ public struct PreviewView: View {
     onSelectAsset(prev)
   }
 
-  private static func photoAreaInset(isWide: Bool) -> CGFloat {
-    isWide ? 0 : CompactPhotoFrame.sideInset
+  private static func photoAreaInset(_ photo: PhotoCanvasArea) -> CGFloat {
+    photo.isCompact ? CompactPhotoFrame.sideInset : 0
   }
 
   /// Publishes where the photo is drawn (window space) so the iPhone hero

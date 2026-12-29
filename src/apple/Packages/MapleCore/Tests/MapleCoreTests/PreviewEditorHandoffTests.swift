@@ -5,6 +5,7 @@
 // showed, and going back to Preview keeps where the editor left it.
 
 import CoreGraphics
+import CoreImage
 import XCTest
 
 @testable import MapleCore
@@ -224,6 +225,62 @@ final class EditorCanvasHandBackTests: XCTestCase {
     XCTAssertEqual(handoff?.still?.isDisplayPreview, false)
     preview.receive(handoff!)
     XCTAssertEqual(preview.effectivePixelScale, 1, accuracy: 0.0001)
+  }
+
+  /// What Preview gets is what the editor drew, not the still it opened with.
+  func testClosingTheEditorHandsPreviewThePictureItDrew() async {
+    let session = EditSession.preview()
+    session.nativeImageSize = CGSize(width: 6000, height: 4000)
+    let state = EditorState(session: session)
+    state.zoom.viewportChanged(points: CGSize(width: 402, height: 874), displayScale: 3)
+    session.renderedPreview = CIImage(color: .red).cropped(
+      to: CGRect(x: 0, y: 0, width: 300, height: 200))
+    session.previewIsFullRender = true
+
+    await state.handOffDevelopedCanvas()
+    let still = session.takeCanvasHandoff()?.still
+    XCTAssertEqual(still?.isDeveloped, true)
+    XCTAssertEqual(still?.image.width, 300)
+    XCTAssertEqual(still?.image.height, 200)
+  }
+
+  func testClosingBeforeTheEditorDrewThePhotoHandsBackTheStillItOpenedWith() async {
+    let session = EditSession.preview()
+    session.nativeImageSize = CGSize(width: 6000, height: 4000)
+    let state = EditorState(session: session)
+    state.zoom.viewportChanged(points: CGSize(width: 402, height: 874), displayScale: 3)
+    let still = CGContext(
+      data: nil, width: 4, height: 4, bitsPerComponent: 8, bytesPerRow: 0,
+      space: CGColorSpaceCreateDeviceRGB(),
+      bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!.makeImage()!
+    state.seed.begin(session.asset.id)
+    state.seed.publish(still, for: session.asset.id, isDisplayPreview: false)
+
+    await state.handOffDevelopedCanvas()
+    let handed = session.takeCanvasHandoff()?.still
+    XCTAssertTrue(handed?.image === still)
+    XCTAssertEqual(handed?.isDeveloped, false)
+  }
+
+  func testAReadbackKeepsItsPixels() throws {
+    let image = try XCTUnwrap(
+      EditSession.still(rgb: [255, 0, 0, 0, 0, 255], width: 2, height: 1))
+    let bytes = try XCTUnwrap(image.dataProvider?.data as Data?)
+    XCTAssertEqual([UInt8](bytes), [255, 0, 0, 0, 0, 255])
+    XCTAssertEqual(image.width, 2)
+    XCTAssertNil(EditSession.still(rgb: [0], width: 2, height: 1))
+  }
+
+  func testAnAnswerThatComesTooLateIsNotWaitedFor() async {
+    let slow = Task<Int?, Never> {
+      try? await Task<Never, Never>.sleep(for: .seconds(5))
+      return 1
+    }
+    let answer = await slow.value(within: .milliseconds(20))
+    XCTAssertNil(answer)
+    slow.cancel()
+    let quick = await Task<Int?, Never> { 2 }.value(within: .seconds(5))
+    XCTAssertEqual(quick, 2)
   }
 
   func testClosingTheEditorWithCropArmedHandsPreviewTheCroppedPhoto() {
