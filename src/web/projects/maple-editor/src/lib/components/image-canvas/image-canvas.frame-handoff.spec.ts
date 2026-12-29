@@ -2,11 +2,13 @@ import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AssetId } from '../../models/asset';
+import type { ImageCanvasComponent } from './image-canvas.component';
 import { computeEffectivePx } from './image-canvas.draw2d';
 import {
   ImageCanvasFrameHandoff,
   MAX_FRAME_LONG_EDGE,
   pixelScaleFor,
+  shownFrameOf,
   snapshotFrame,
   viewOf,
 } from './image-canvas.frame-handoff';
@@ -157,12 +159,15 @@ describe('ImageCanvasFrameHandoff', () => {
   function harness() {
     const service = TestBed.inject(PhotoFrameHandoffService);
     const canvasSvc = TestBed.inject(ImageCanvasService);
-    const ownFrameShown = signal(false);
+    const imageBitmap = signal<ImageBitmap | null>(null);
     return {
       service,
       canvasSvc,
-      ownFrameShown,
-      handoff: new ImageCanvasFrameHandoff({ canvasSvc, ownFrameShown }, service),
+      imageBitmap,
+      handoff: new ImageCanvasFrameHandoff(
+        { canvasSvc, imageBitmap, gpuShown: signal(false) },
+        service,
+      ),
     };
   }
   const shown = { assetId: A, pendingCrop: null, wrapW: 400, wrapH: 300 };
@@ -194,5 +199,37 @@ describe('ImageCanvasFrameHandoff', () => {
     handoff.open(A);
     handoff.leave({ ...shown, source: null });
     expect(service.claim(A, 'editor')?.image).toBe(image);
+  });
+
+  it("never takes the last photo's bitmap for the one that is still loading", () => {
+    const { service, handoff, imageBitmap } = harness();
+    const bitmapOf = (width: number) => ({ width, height: 10 }) as ImageBitmap;
+    const shownFor = (assetId: AssetId) =>
+      shownFrameOf({
+        currentAssetId: assetId,
+        frameHandoff: handoff,
+        imageBitmap,
+        gpuPresent: { surface: null },
+        canvasSvc: { paintedAspect: () => null },
+        cropSession: { active: () => false },
+        hasProvisionalPreview: () => false,
+        wrapW: () => 400,
+        wrapH: () => 300,
+      } as unknown as ImageCanvasComponent);
+
+    handoff.open(A);
+    imageBitmap.set(bitmapOf(20));
+    expect(shownFor(A)?.source?.width).toBe(20);
+
+    // B is open but not decoded: A's bitmap is still the one on the canvas.
+    handoff.open(B);
+    const loading = shownFor(B);
+    expect(loading?.source).toBeNull();
+
+    imageBitmap.set(bitmapOf(30));
+    expect(shownFor(B)?.source?.width).toBe(30);
+
+    handoff.leave(loading);
+    expect(service.claim(B, 'editor')?.image).toBeNull();
   });
 });
