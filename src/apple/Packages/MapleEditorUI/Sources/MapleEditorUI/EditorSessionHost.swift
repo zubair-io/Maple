@@ -66,6 +66,8 @@ public struct EditorSessionHost: View {
     self.onSessionInactive = onSessionInactive
   }
 
+  @Environment(\.editorCloser) private var closer
+
   /// Owned for the editor's lifetime so armed-tool / fine-mode survive
   /// re-renders. Rebuilt on `session.asset.id` change.
   @State private var state: EditorState?
@@ -116,6 +118,7 @@ public struct EditorSessionHost: View {
     }
     .onDisappear {
       onSessionInactive(session)
+      closer?.close = nil
       // S5 spec risk #4b — flush the debounced sidecar write before
       // tear-down so an undo-then-leave persists the right value.
       let session = self.session
@@ -144,7 +147,9 @@ public struct EditorSessionHost: View {
   /// with no way to zoom out (#3540). One state per asset.
   private func buildState() {
     if let state, state.session === session, builtAssetID == session.asset.id { return }
-    state = EditorState(session: session)
+    let built = EditorState(session: session)
+    state = built
     builtAssetID = session.asset.id
+    closer?.close = { close(built) }
   }
 }
